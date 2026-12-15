@@ -92,6 +92,12 @@ class ProjectLifecycleWsgiApp:
             # The Apply Actuals dialog pages its runs register and names the row it shows
             # from the project list, both through the query string.
             or (path.startswith("/api/projects/") and "/p6/apply-actuals" in path)
+            # The Tools menu read decides Help's two display rules from the shell's open
+            # projects, and a launch substitutes tokens from the same selection (corpus
+            # 23048, 23089-23091, 23092); the register list filters with ?visible and ?limit,
+            # and the guarded delete names its row only as ?expected_revision. Dropping the
+            # query here would silently answer every Tools read with the unfiltered default.
+            or (path.startswith("/api/projects/") and "/external-applications" in path)
             # The authorization server reads its request - client, scope, PKCE
             # challenge and callback state - from the query string.
             or path.startswith("/api/oauth/")

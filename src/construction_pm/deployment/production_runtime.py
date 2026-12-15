@@ -322,6 +322,8 @@ from ..p6_formula_definition_repository import (
     PostgresP6FormulaDefinitionRepository,
 )
 from ..document_api import DocumentAPI
+from ..external_application_api import ExternalApplicationAPI, ExternalApplicationService
+from ..external_application_persistence import PostgresExternalApplicationStore
 from ..document_application import DocumentApplicationService
 from ..document_content_repository import PostgresDocumentContentRepository
 from ..document_object_storage import (
@@ -2090,6 +2092,24 @@ class ProductionRuntime:
             # /p6/issues stays unreachable (ROUTE_NOT_FOUND) in production.
             p6_issue_api=issue_api,
             document_api=document_api,
+            # TOOLS-003: Tools > Launching External Applications is a stored dictionary in
+            # a deployment too, not only in the preview. The relation comes from migration
+            # step 53, and the entitlement answer comes from the same profile service the
+            # Admin > Users window writes through, so the two Ch.14 boxes ("Administer
+            # Global External Applications", p.485, and "Administer Project External
+            # Applications", p.489) decide which half an account may edit.
+            external_application_api=ExternalApplicationAPI(
+                ExternalApplicationService(
+                    PostgresExternalApplicationStore(connection),
+                    policy,
+                    transaction_manager,
+                    privilege_granted=lambda context, key: (
+                        administration_api.security_write_allowed(
+                            Actor(context.user_id, context.tenant_id, frozenset(context.roles)), key
+                        )
+                    ),
+                )
+            ),
             form_builder_api=form_builder_api,
             # Baselines and Schedule Variance are product surfaces, not test
             # fixtures: capture writes immutable rows from published facts and

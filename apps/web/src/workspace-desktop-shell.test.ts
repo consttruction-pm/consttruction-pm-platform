@@ -22,6 +22,11 @@ import {
 import { DEFAULT_PRESENTATION, type WorkspacePresentation } from "./workspace-presentation.js";
 import { workspaceIcon } from "./workspace-icons.js";
 import { WORKSPACE_TOOLBAR_GROUPS, type WorkspaceToolbarGroup } from "./workspace-toolbars.js";
+// TOOLS-003: the Tools rows come from the dictionary read, so the shell test feeds served rows.
+import {
+  NO_OPEN_PROJECT_REASON,
+  type ExternalApplicationMenuRow,
+} from "./workspace-external-applications.js";
 
 const capable: DesktopShellCapabilities = {
   canUndoLayout: true,
@@ -2148,4 +2153,149 @@ test("an open whose handler re-renders shows the dialog that render produced", (
   );
   openDesktopDialog(host as unknown as HTMLElement, "report-wizard");
   assert.deepEqual(shown, ["after"], "showing a dialog the render threw away throws InvalidStateError in the browser");
+});
+
+// ---------------------------------------------------------------- TOOLS-003 dictionary rows
+//
+// Help v26 Ch.11 (matrix row 113) puts the administrator's applications on the Tools menu, and its two
+// display rules — VisibleInMenu hides a row (23092) and a token that needs an open project is disabled
+// when none is (23048, 23089-23091) — arrive as the served row's enabled pair. The shell renders that
+// pair in the served order; it neither counts open projects nor hides a row on its own.
+
+const DICTIONARY_ROWS: ExternalApplicationMenuRow[] = [
+  {
+    entryName: "status-report",
+    scope: "global",
+    projectId: "",
+    label: "Status Report",
+    sortOrder: 10,
+    revision: 2,
+    apiApplication: false,
+    enabled: true,
+    disabledReason: "",
+  },
+  {
+    entryName: "site-tool",
+    scope: "project",
+    projectId: "p1",
+    label: "Site Tool",
+    sortOrder: 20,
+    revision: 1,
+    apiApplication: false,
+    enabled: false,
+    disabledReason: NO_OPEN_PROJECT_REASON,
+  },
+  {
+    entryName: "odd-tool",
+    scope: "global",
+    projectId: "",
+    label: "Odd Tool",
+    sortOrder: 30,
+    revision: 4,
+    apiApplication: true,
+    enabled: false,
+    disabledReason: "EXTERNAL_APPLICATION_A_FUTURE_REASON",
+  },
+];
+
+test("the Tools menu lists the dictionary in the served order under the shipped rows", () => {
+  const tools = getDesktopMenus({ ...shellState(), externalApplications: DICTIONARY_ROWS })
+    .find((entry) => entry.id === "tools");
+  const ids = tools?.items.map((entry) => entry.id) ?? [];
+  assert.deepEqual(
+    ids.filter((id) => id.startsWith("tools.application.")),
+    [
+      "tools.application.global.status-report",
+      "tools.application.project.site-tool",
+      "tools.application.global.odd-tool",
+    ],
+    "the order and the scope prefix are the server's, not a local sort",
+  );
+  assert.ok(
+    ids.indexOf("tools.issue-navigation") < ids.indexOf("tools.application.global.status-report"),
+    "dictionary rows come after the Tools rows CUBI already ships",
+  );
+  assert.equal(ids[ids.indexOf("tools.application.global.status-report") - 1], "tools.sep-applications");
+  const item = (id: string): DesktopMenuItem | undefined => tools?.items.find((entry) => entry.id === id);
+  assert.equal(item("tools.application.global.status-report")?.command, undefined);
+  assert.equal(item("tools.application.global.status-report")?.window, undefined);
+  assert.deepEqual(item("tools.application.global.status-report")?.externalApplication, {
+    entryName: "status-report",
+    scope: "global",
+  });
+  assert.equal(item("tools.application.global.status-report")?.label.en, "Status Report");
+  assert.equal(item("tools.application.global.status-report")?.disabledReason, undefined);
+  assert.equal(item("tools.application.project.site-tool")?.disabledReason?.en, "No project is open");
+  assert.equal(item("tools.application.project.site-tool")?.disabledReason?.fa, "هیچ پروژه‌ای باز نیست");
+  // A reason this shell has never seen shows its own code rather than a borrowed sentence.
+  assert.equal(item("tools.application.global.odd-tool")?.disabledReason?.en, "EXTERNAL_APPLICATION_A_FUTURE_REASON");
+
+  // With no dictionary read there is no block and no orphan separator.
+  const bare = getDesktopMenus(shellState()).find((entry) => entry.id === "tools");
+  assert.ok(!bare?.items.some((entry) => entry.id.startsWith("tools.application.")));
+  assert.ok(!bare?.items.some((entry) => entry.id === "tools.sep-applications"));
+});
+
+test("pressing a dictionary row hands the host the entry identity and nothing else", () => {
+  const render = (locale: string): { host: { innerHTML: string }; click: ((event: Event) => void) | undefined } => {
+    const listeners = new Map<string, (event: Event) => void>();
+    const host = {
+      innerHTML: "",
+      addEventListener: (type: string, listener: (event: Event) => void) => listeners.set(type, listener),
+      querySelectorAll: () => [],
+      querySelector: () => null,
+      contains: () => true,
+    };
+    renderDesktopShell(
+      host as unknown as HTMLElement,
+      { ...shellState({}, locale), externalApplications: DICTIONARY_ROWS },
+      { onWindowOpen: () => {}, onWindowClose: () => {}, onCommand: () => {}, onExternalApplicationLaunch: () => {} },
+    );
+    return { host, click: listeners.get("click") };
+  };
+  const english = render("en");
+  assert.match(
+    english.host.innerHTML,
+    /data-desktop-application="status-report" data-desktop-application-scope="global"/,
+  );
+  assert.match(
+    english.host.innerHTML,
+    /data-desktop-application="site-tool" data-desktop-application-scope="project"[^>]*disabled/,
+    "Help's disable rule renders as a disabled row, not a live one",
+  );
+  assert.match(english.host.innerHTML, /No project is open/);
+  const persian = render("fa-IR");
+  assert.match(persian.host.innerHTML, /هیچ پروژه‌ای باز نیست/);
+
+  const launched: string[] = [];
+  const listeners = new Map<string, (event: Event) => void>();
+  const host = {
+    innerHTML: "",
+    addEventListener: (type: string, listener: (event: Event) => void) => listeners.set(type, listener),
+    querySelectorAll: () => [],
+    querySelector: () => null,
+    contains: () => true,
+  };
+  renderDesktopShell(
+    host as unknown as HTMLElement,
+    { ...shellState(), externalApplications: DICTIONARY_ROWS },
+    {
+      onWindowOpen: () => {},
+      onWindowClose: () => {},
+      onCommand: () => {},
+      onExternalApplicationLaunch: (row) => launched.push(`${row.scope}:${row.entryName}`),
+    },
+  );
+  const fire = (entryName: string, scope: string, disabled: boolean): void => {
+    const target = {
+      dataset: { desktopApplication: entryName, desktopApplicationScope: scope },
+      hasAttribute: (name: string) => disabled && name === "disabled",
+      closest: (selector: string) => (selector === "[data-desktop-application]" ? target : null),
+    };
+    listeners.get("click")?.({ target, stopPropagation: () => {} } as unknown as Event);
+  };
+  fire("status-report", "global", false);
+  assert.deepEqual(launched, ["global:status-report"], "the press carries only the dictionary identity");
+  fire("site-tool", "project", true);
+  assert.deepEqual(launched, ["global:status-report"], "a row the server disabled is not launchable");
 });

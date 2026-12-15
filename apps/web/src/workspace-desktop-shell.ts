@@ -91,6 +91,11 @@ import {
   type ShortcutOverrides,
 } from "./workspace-shortcut-preferences.js";
 import { commandHelp, windowHelp, type CommandHelp } from "./workspace-command-help.js";
+import {
+  DISABLED_REASON_LABELS,
+  type ExternalApplicationMenuRow,
+  type ExternalApplicationScope,
+} from "./workspace-external-applications.js";
 
 /**
  * Desktop chrome for the professional workspace: the application menu bar, the
@@ -365,6 +370,13 @@ export type DesktopMenuItem = {
    * writing session or database state itself.
    */
   projectId?: string;
+  /**
+   * Set on a Tools row that came from the external-application dictionary. It is an identity,
+   * not a command: `command` is the closed DesktopCommand union, and an administrator can add
+   * or rename a Tools row at any moment without a release. The click handler hands this pair to
+   * the host, which asks the server to resolve it — the row itself launches nothing (D1).
+   */
+  externalApplication?: { entryName: string; scope: ExternalApplicationScope };
 };
 
 export type DesktopMenu = {
@@ -453,6 +465,13 @@ export type DesktopShellState = {
    */
   recentProjects?: readonly { id: string; name: string }[];
   /**
+   * Tools rows the administrator defined in the external-application dictionary (Help v26
+   * Ch.11: "You can add menu items for other applications to the Tools menu"). Read from the
+   * served `/menu` endpoint, which already applies Help's visibility and disabling rules;
+   * absent means the dictionary was never read for this window, not that it is empty.
+   */
+  externalApplications?: readonly ExternalApplicationMenuRow[];
+  /**
    * The project Help p.68's Set Default Project marked for this user on this
    * browser. The Project menu row checks itself against it so the command shows
    * its own result; `null` means no default was ever chosen.
@@ -513,6 +532,13 @@ export type DesktopShellHandlers = {
   onWindowClose: (window: WorkspaceMenuKey) => void;
   onWindowReorder?: (open: readonly WorkspaceMenuKey[]) => void;
   onProjectTabOpen?: (projectId: string) => void;
+  /**
+   * A Tools row the administrator defined (Help v26 Ch.11) was pressed. The shell reports the
+   * dictionary identity only; the host asks the server to resolve the entry and shows the
+   * command line. Nothing here starts a process — the server's own payload says
+   * `execution: "not_performed"` (owner decision D1).
+   */
+  onExternalApplicationLaunch?: (row: { entryName: string; scope: ExternalApplicationScope }) => void;
   onProjectTabClose?: (projectId: string) => void;
   onCommand: (command: DesktopCommand) => void;
   onLayoutOptions?: (patch: DesktopLayoutPatch) => void;
@@ -949,7 +975,7 @@ function assignItemAccessKeys(items: DesktopMenuItem[]): void {
   }
   for (const item of items) {
     if (item.accessKey || item.separator || letterlessRow(item.id)) continue;
-    const actionable = Boolean(item.command) || Boolean(item.window) || Boolean(item.projectId) || Boolean(item.submenu?.length);
+    const actionable = Boolean(item.command) || Boolean(item.window) || Boolean(item.projectId) || Boolean(item.externalApplication) || Boolean(item.submenu?.length);
     if (!actionable) continue;
     for (const ch of pick(item.label, "en").toLowerCase()) {
       if (ch >= "a" && ch <= "z" && !used.has(ch)) {
@@ -1021,6 +1047,29 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
         label: { en: "Recent Projects", fa: "پروژه‌های اخیر" },
         disabledReason: unavailable(REASONS.noRecentProjects, locale),
       };
+  // Tools rows the administrator defined (Help v26 Ch.11: "You can add menu items for other
+  // applications to the Tools menu", and "<Menu_Name> Required. The text to be shown in the Tools
+  // menu"). They go straight onto the Tools menu in the served order — the tenant's entries first,
+  // then the open project's own — because the /menu read already applied Help's rules: a
+  // <VisibleInMenu>N</VisibleInMenu> row is absent (23092) and a row Help disables through 23048
+  // or 23089-23091 arrives with `enabled: false` plus the reason, which this shell states instead
+  // of re-deriving from its own guess about which projects are open.
+  const externalApplicationItems: DesktopMenuItem[] = (state.externalApplications ?? []).map(
+    (row) => ({
+      id: `tools.application.${row.scope}.${row.entryName}`,
+      label: { en: row.label, fa: row.label },
+      externalApplication: { entryName: row.entryName, scope: row.scope },
+      disabledReason: row.enabled
+        ? undefined
+        : unavailable(
+            DISABLED_REASON_LABELS[row.disabledReason] ?? {
+              en: row.disabledReason,
+              fa: row.disabledReason,
+            },
+            locale,
+          ),
+    }),
+  );
   // Edit commands need a server-issued write role first, then a row to act on.
   // The server re-checks PROJECT_WRITE; these reasons only explain the button.
   const writeReason = caps.canWrite ? undefined : unavailable(REASONS.noWrite, locale);
@@ -1566,6 +1615,9 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
         // (workspace-issue-navigator.ts over p6-issue-navigator.v1) instead of switching to the current
         // project's register, which covered only one project.
         { id: "tools.issue-navigation", label: { en: "Issue Navigation…", fa: "پیمایش مسائل…" }, command: "tools.issue-navigation" },
+        // Help's dictionary rows follow the Tools commands it documents, so an administrator
+        // adding an entry never renumbers a hot key that already works.
+        ...(externalApplicationItems.length ? [separator("tools.sep-applications"), ...externalApplicationItems] : []),
         separator("tools.sep1"),
         { id: "tools.forms", label: { en: "Forms & Workflows…", fa: "فرم‌ها و گردش‌کار…" }, command: "forms.open" },
         // The Tools row runs the same command as Edit > Find, and Help's Find searches "a value you
@@ -1812,9 +1864,11 @@ function renderMenuItem(item: DesktopMenuItem, locale: string): string {
     ? ` data-desktop-window="${escapeHtml(item.window)}"`
     : item.projectId
       ? ` data-desktop-project="${escapeHtml(item.projectId)}"`
-      : item.command
-        ? ` data-desktop-command="${escapeHtml(item.command)}"`
-        : "";
+      : item.externalApplication
+        ? ` data-desktop-application="${escapeHtml(item.externalApplication.entryName)}" data-desktop-application-scope="${escapeHtml(item.externalApplication.scope)}"`
+        : item.command
+          ? ` data-desktop-command="${escapeHtml(item.command)}"`
+          : "";
   const icon = desktopMenuIcon(item.id);
   const access = item.accessKey ? ` data-desktop-item-access="${escapeHtml(item.accessKey)}"` : "";
   return `<button type="button" role="menuitem" class="cp-menubar-item${disabled ? " is-disabled" : ""}${item.checked ? " is-checked" : ""}" data-desktop-item="${escapeHtml(item.id)}"${target}${access}${disabled ? ' disabled aria-disabled="true"' : ""}${item.checked ? ' aria-checked="true"' : ""}${reason ? ` title="${escapeHtml(reason)}"` : ""}>
@@ -3534,6 +3588,18 @@ function bindHost(host: HTMLElement): void {
       // Same canonical switch the project tab strip performs; the server decides
       // whether this session may open the project.
       runtime.handlers.onProjectTabOpen?.(recentProject.dataset.desktopProject);
+      return;
+    }
+    const applicationRow = target.closest<HTMLElement>("[data-desktop-application]");
+    if (applicationRow?.dataset.desktopApplication) {
+      if (applicationRow.hasAttribute("disabled")) return;
+      closeMenus(host);
+      // The host resolves the entry through the server and shows the command line; a Tools row
+      // from the dictionary launches nothing here, which is what the served payload states too.
+      runtime.handlers.onExternalApplicationLaunch?.({
+        entryName: applicationRow.dataset.desktopApplication,
+        scope: applicationRow.dataset.desktopApplicationScope === "project" ? "project" : "global",
+      });
       return;
     }
     const commandTarget = target.closest<HTMLElement>("[data-desktop-command], [data-desktop-window]");
