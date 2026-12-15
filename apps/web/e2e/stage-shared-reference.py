@@ -37,23 +37,18 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
-def _repo_root() -> Path:
-    """Find the checkout that owns src/construction_pm.
+from staging_checkout import assert_own_checkout, checkout_root  # noqa: E402
 
-    A fixed parents[] index is wrong for this path (e2e -> web -> apps -> repo) and
-    would silently fall back to the editable-installed copy of another clone.
-    """
-    for candidate in Path(__file__).resolve().parents:
-        if (candidate / "src" / "construction_pm").is_dir():
-            return candidate
-    raise SystemExit("repo root with src/construction_pm not found")
-
-
-ROOT = _repo_root()
+ROOT = checkout_root(__file__)
 sys.path.insert(0, str(ROOT / "src"))
 
 from construction_pm.importing.reference_journal import SQLiteReferenceJournal  # noqa: E402
 from construction_pm.preview.storage import PREVIEW_TENANT_ID, PreviewStore  # noqa: E402
+
+# `parents[2]`, which this file had until now, is `apps`, so every module this helper used came from a different
+# checkout: measured, 379 `construction_pm` modules resolved outside this tree while 0 resolved inside it.
+# See `staging_checkout.py`.
+assert_own_checkout(ROOT)
 
 SHARED_PROJECT_ID = "CUBI-DAM-001"
 SHARED_PROJECT_NAME = "Dam Reference Build (shared)"
