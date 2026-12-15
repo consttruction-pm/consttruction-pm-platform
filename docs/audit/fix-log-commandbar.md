@@ -2299,6 +2299,12 @@ with the same cause and owner named.
   `apps/web/public/styles.css` 544 028 bytes, sha256 prefix `87835a4ab53ef21dbb7f399f`, byte-identical to the
   served `/styles.css` - the hash moved from the run-8 value because main's #2459 RTL work is now inside the
   tree, which is why the gate compares bytes rather than trusting an mtime.
+- **Which head the witness actually ran against, stated instead of glossed**: the artifact records
+  `gitHead` = `testedCodeSha` = `a8972a851`, the merge commit that was checked out while the two scenario-04
+  repairs above were still uncommitted. The product code is identical between that head and the branch tip:
+  `apps/web/src` is tree object `5d9349276ed0d9eb3dfa9946bc3438c8048ce449` on both, and `git diff --name-only`
+  between them returns only `apps/web/e2e/`, `docs/` and the evidence directory - nothing the browser loads.
+  So the run measured the code this branch ships, and the instrument that measured it is committed beside it.
 - **Register row refreshed instead of left drifting**: `activity-shortcuts-v26` in
   `docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv` still described the 2026-12-02 spec re-run at head
   `c6a2098` (`passed` 1, `scenarios` "1+1-2", evidence "spec re-run (isolated runtime)"), so anyone reading the
