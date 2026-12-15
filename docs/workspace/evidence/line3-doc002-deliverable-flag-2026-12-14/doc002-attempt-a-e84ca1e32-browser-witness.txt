@@ -1,0 +1,23 @@
+
+[01] پنجرهٔ Documents فهرست خالی، پالایه‌ها و جزئیات بدون انتخاب نشان می‌دهد
+  captured documents-v26\01-empty-register.png
+  PASS 01. پنجرهٔ Documents فهرست خالی، پالایه‌ها و جزئیات بدون انتخاب نشان می‌دهد
+
+[02] ایجاد سند از فرم واقعی به‌صورت پیش‌نویس با نسخهٔ ۱ و هش صریح
+  captured documents-v26\02-created.png
+  PASS 02. ایجاد سند از فرم واقعی به‌صورت پیش‌نویس با نسخهٔ ۱ و هش صریح
+
+[03] ویرایش فراداده با Revision: عنوان ذخیره می‌شود، نسخه ۲ و تاریخچهٔ created/updated ثبت می‌شود
+  captured documents-v26\03-edited-history.png
+  PASS 03. ویرایش فراداده با Revision: عنوان ذخیره می‌شود، نسخه ۲ و تاریخچهٔ created/updated ثبت می‌شود
+
+[04] نوشتن فراداده نمی‌تواند وضعیت را تغییر دهد: DOCUMENT_STATUS_REQUIRES_TRANSITION و رکورد پیش‌نویس می‌ماند
+  PASS 04. نوشتن فراداده نمی‌تواند وضعیت را تغییر دهد: DOCUMENT_STATUS_REQUIRES_TRANSITION و رکورد پیش‌نویس می‌ماند
+
+[05] نوشتن همزمان بیرونی: ارسال فرم کهنه 409 می‌دهد و رکورد معتبر حفظ می‌شود
+  FAIL 05. نوشتن همزمان بیرونی: ارسال فرم کهنه 409 می‌دهد و رکورد معتبر حفظ می‌شود
+Error: ASSERTION_FAILED: authoritative revision after conflict undefined
+    at assert (file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-line3-res007/apps/web/e2e/documents-v26.mjs:70:25)
+    at file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-line3-res007/apps/web/e2e/documents-v26.mjs:494:7
+    at async scenario (file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-line3-res007/apps/web/e2e/documents-v26.mjs:83:22)
+    at async main (file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-line3-res007/apps/web/e2e/documents-v26.mjs:473:5)

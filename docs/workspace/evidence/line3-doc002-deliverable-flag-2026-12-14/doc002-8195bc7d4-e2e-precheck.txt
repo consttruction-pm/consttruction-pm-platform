@@ -1,0 +1,10 @@
+DOC-002 e2e static precheck re-run — head 8195bc7d4
+ran_utc=2026-12-14T17:45:15Z
+cwd=apps/web command=node cubi-gates/doc002-e2e-precheck.mjs
+
+STATE_READER_COMPILED length=3664
+READER_FIELDS_OK 7
+CLIENT_NEEDLES_OK 8
+HEADER_ORDER_OK Document ID|Title|Type|Status|Deliverable|Links|Rev
+DOC002_E2E_PRECHECK_PASS
+PRECHECK_EXIT=0

@@ -1,0 +1,373 @@
+Refreshing checks status every 30 seconds. Press Ctrl+C to quit.
+
+Vercel Preview Comments	pass	0	https://vercel.com/github	
+test (3.12)	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458050/job/151508844722	
+web	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247457940/job/151508844287	
+typecheck (apps/web)	pass	1m21s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508845379	
+test (3.13)	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458050/job/151508845209	
+typecheck (apps/desktop)	pass	41s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508844930	
+test (3.11)	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458050/job/151508845227	
+Vercel – cubi-web-preview	pass	0	https://vercel.com/hasan-28ad/cubi-web-preview/5njDAun55exjc5Q9PD6KhkyCgtNT	Deployment has completed
+postgres	pass	1m30s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247457927/job/151508843907	
+typecheck (apps/client-sync)	pass	36s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508845551	
+typecheck (apps/mobile)	pass	42s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508845462	
+Refreshing checks status every 30 seconds. Press Ctrl+C to quit.
+
+Vercel Preview Comments	pass	0	https://vercel.com/github	
+test (3.12)	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458050/job/151508844722	
+web	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247457940/job/151508844287	
+typecheck (apps/web)	pass	1m21s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508845379	
+test (3.13)	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458050/job/151508845209	
+typecheck (apps/desktop)	pass	41s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508844930	
+test (3.11)	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458050/job/151508845227	
+Vercel – cubi-web-preview	pass	0	https://vercel.com/hasan-28ad/cubi-web-preview/5njDAun55exjc5Q9PD6KhkyCgtNT	Deployment has completed
+postgres	pass	1m30s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247457927/job/151508843907	
+typecheck (apps/client-sync)	pass	36s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508845551	
+typecheck (apps/mobile)	pass	42s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508845462	
+Refreshing checks status every 30 seconds. Press Ctrl+C to quit.
+
+Vercel Preview Comments	pass	0	https://vercel.com/github	
+test (3.12)	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458050/job/151508844722	
+web	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247457940/job/151508844287	
+typecheck (apps/web)	pass	1m21s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508845379	
+test (3.13)	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458050/job/151508845209	
+typecheck (apps/desktop)	pass	41s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508844930	
+test (3.11)	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458050/job/151508845227	
+Vercel – cubi-web-preview	pass	0	https://vercel.com/hasan-28ad/cubi-web-preview/5njDAun55exjc5Q9PD6KhkyCgtNT	Deployment has completed
+postgres	pass	1m30s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247457927/job/151508843907	
+typecheck (apps/client-sync)	pass	36s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508845551	
+typecheck (apps/mobile)	pass	42s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508845462	
+Refreshing checks status every 30 seconds. Press Ctrl+C to quit.
+
+Vercel Preview Comments	pass	0	https://vercel.com/github	
+test (3.12)	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458050/job/151508844722	
+web	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247457940/job/151508844287	
+typecheck (apps/web)	pass	1m21s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508845379	
+test (3.13)	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458050/job/151508845209	
+typecheck (apps/desktop)	pass	41s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508844930	
+test (3.11)	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458050/job/151508845227	
+Vercel – cubi-web-preview	pass	0	https://vercel.com/hasan-28ad/cubi-web-preview/5njDAun55exjc5Q9PD6KhkyCgtNT	Deployment has completed
+postgres	pass	1m30s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247457927/job/151508843907	
+typecheck (apps/client-sync)	pass	36s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508845551	
+typecheck (apps/mobile)	pass	42s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508845462	
+Refreshing checks status every 30 seconds. Press Ctrl+C to quit.
+
+Vercel Preview Comments	pass	0	https://vercel.com/github	
+test (3.12)	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458050/job/151508844722	
+web	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247457940/job/151508844287	
+typecheck (apps/web)	pass	1m21s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508845379	
+test (3.13)	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458050/job/151508845209	
+typecheck (apps/desktop)	pass	41s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508844930	
+test (3.11)	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458050/job/151508845227	
+Vercel – cubi-web-preview	pass	0	https://vercel.com/hasan-28ad/cubi-web-preview/5njDAun55exjc5Q9PD6KhkyCgtNT	Deployment has completed
+postgres	pass	1m30s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247457927/job/151508843907	
+typecheck (apps/client-sync)	pass	36s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508845551	
+typecheck (apps/mobile)	pass	42s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508845462	
+Refreshing checks status every 30 seconds. Press Ctrl+C to quit.
+
+Vercel Preview Comments	pass	0	https://vercel.com/github	
+web	pass	4m4s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247457940/job/151508844287	
+test (3.12)	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458050/job/151508844722	
+typecheck (apps/web)	pass	1m21s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508845379	
+test (3.13)	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458050/job/151508845209	
+typecheck (apps/desktop)	pass	41s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508844930	
+test (3.11)	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458050/job/151508845227	
+Vercel – cubi-web-preview	pass	0	https://vercel.com/hasan-28ad/cubi-web-preview/5njDAun55exjc5Q9PD6KhkyCgtNT	Deployment has completed
+postgres	pass	1m30s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247457927/job/151508843907	
+typecheck (apps/client-sync)	pass	36s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508845551	
+typecheck (apps/mobile)	pass	42s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508845462	
+Refreshing checks status every 30 seconds. Press Ctrl+C to quit.
+
+Vercel Preview Comments	pass	0	https://vercel.com/github	
+web	pass	4m4s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247457940/job/151508844287	
+test (3.12)	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458050/job/151508844722	
+typecheck (apps/web)	pass	1m21s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508845379	
+test (3.13)	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458050/job/151508845209	
+typecheck (apps/desktop)	pass	41s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508844930	
+test (3.11)	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458050/job/151508845227	
+Vercel – cubi-web-preview	pass	0	https://vercel.com/hasan-28ad/cubi-web-preview/5njDAun55exjc5Q9PD6KhkyCgtNT	Deployment has completed
+postgres	pass	1m30s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247457927/job/151508843907	
+typecheck (apps/client-sync)	pass	36s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508845551	
+typecheck (apps/mobile)	pass	42s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508845462	
+Refreshing checks status every 30 seconds. Press Ctrl+C to quit.
+
+Vercel Preview Comments	pass	0	https://vercel.com/github	
+web	pass	4m4s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247457940/job/151508844287	
+test (3.12)	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458050/job/151508844722	
+typecheck (apps/web)	pass	1m21s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508845379	
+test (3.13)	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458050/job/151508845209	
+typecheck (apps/desktop)	pass	41s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508844930	
+test (3.11)	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458050/job/151508845227	
+Vercel – cubi-web-preview	pass	0	https://vercel.com/hasan-28ad/cubi-web-preview/5njDAun55exjc5Q9PD6KhkyCgtNT	Deployment has completed
+postgres	pass	1m30s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247457927/job/151508843907	
+typecheck (apps/client-sync)	pass	36s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508845551	
+typecheck (apps/mobile)	pass	42s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508845462	
+Refreshing checks status every 30 seconds. Press Ctrl+C to quit.
+
+Vercel Preview Comments	pass	0	https://vercel.com/github	
+web	pass	4m4s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247457940/job/151508844287	
+test (3.12)	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458050/job/151508844722	
+typecheck (apps/web)	pass	1m21s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508845379	
+test (3.13)	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458050/job/151508845209	
+typecheck (apps/desktop)	pass	41s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508844930	
+test (3.11)	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458050/job/151508845227	
+Vercel – cubi-web-preview	pass	0	https://vercel.com/hasan-28ad/cubi-web-preview/5njDAun55exjc5Q9PD6KhkyCgtNT	Deployment has completed
+postgres	pass	1m30s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247457927/job/151508843907	
+typecheck (apps/client-sync)	pass	36s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508845551	
+typecheck (apps/mobile)	pass	42s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508845462	
+Refreshing checks status every 30 seconds. Press Ctrl+C to quit.
+
+Vercel Preview Comments	pass	0	https://vercel.com/github	
+web	pass	4m4s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247457940/job/151508844287	
+test (3.12)	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458050/job/151508844722	
+typecheck (apps/web)	pass	1m21s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508845379	
+test (3.13)	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458050/job/151508845209	
+typecheck (apps/desktop)	pass	41s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508844930	
+test (3.11)	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458050/job/151508845227	
+Vercel – cubi-web-preview	pass	0	https://vercel.com/hasan-28ad/cubi-web-preview/5njDAun55exjc5Q9PD6KhkyCgtNT	Deployment has completed
+postgres	pass	1m30s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247457927/job/151508843907	
+typecheck (apps/client-sync)	pass	36s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508845551	
+typecheck (apps/mobile)	pass	42s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508845462	
+Refreshing checks status every 30 seconds. Press Ctrl+C to quit.
+
+Vercel Preview Comments	pass	0	https://vercel.com/github	
+web	pass	4m4s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247457940/job/151508844287	
+test (3.12)	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458050/job/151508844722	
+typecheck (apps/web)	pass	1m21s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508845379	
+test (3.13)	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458050/job/151508845209	
+typecheck (apps/desktop)	pass	41s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508844930	
+test (3.11)	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458050/job/151508845227	
+Vercel – cubi-web-preview	pass	0	https://vercel.com/hasan-28ad/cubi-web-preview/5njDAun55exjc5Q9PD6KhkyCgtNT	Deployment has completed
+postgres	pass	1m30s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247457927/job/151508843907	
+typecheck (apps/client-sync)	pass	36s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508845551	
+typecheck (apps/mobile)	pass	42s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508845462	
+Refreshing checks status every 30 seconds. Press Ctrl+C to quit.
+
+Vercel Preview Comments	pass	0	https://vercel.com/github	
+web	pass	4m4s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247457940/job/151508844287	
+test (3.12)	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458050/job/151508844722	
+typecheck (apps/web)	pass	1m21s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508845379	
+test (3.13)	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458050/job/151508845209	
+typecheck (apps/desktop)	pass	41s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508844930	
+test (3.11)	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458050/job/151508845227	
+Vercel – cubi-web-preview	pass	0	https://vercel.com/hasan-28ad/cubi-web-preview/5njDAun55exjc5Q9PD6KhkyCgtNT	Deployment has completed
+postgres	pass	1m30s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247457927/job/151508843907	
+typecheck (apps/client-sync)	pass	36s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508845551	
+typecheck (apps/mobile)	pass	42s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508845462	
+Refreshing checks status every 30 seconds. Press Ctrl+C to quit.
+
+Vercel Preview Comments	pass	0	https://vercel.com/github	
+web	pass	4m4s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247457940/job/151508844287	
+test (3.12)	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458050/job/151508844722	
+typecheck (apps/web)	pass	1m21s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508845379	
+test (3.13)	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458050/job/151508845209	
+typecheck (apps/desktop)	pass	41s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508844930	
+test (3.11)	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458050/job/151508845227	
+Vercel – cubi-web-preview	pass	0	https://vercel.com/hasan-28ad/cubi-web-preview/5njDAun55exjc5Q9PD6KhkyCgtNT	Deployment has completed
+postgres	pass	1m30s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247457927/job/151508843907	
+typecheck (apps/client-sync)	pass	36s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508845551	
+typecheck (apps/mobile)	pass	42s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508845462	
+Refreshing checks status every 30 seconds. Press Ctrl+C to quit.
+
+Vercel Preview Comments	pass	0	https://vercel.com/github	
+web	pass	4m4s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247457940/job/151508844287	
+test (3.12)	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458050/job/151508844722	
+typecheck (apps/web)	pass	1m21s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508845379	
+test (3.13)	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458050/job/151508845209	
+typecheck (apps/desktop)	pass	41s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508844930	
+test (3.11)	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458050/job/151508845227	
+Vercel – cubi-web-preview	pass	0	https://vercel.com/hasan-28ad/cubi-web-preview/5njDAun55exjc5Q9PD6KhkyCgtNT	Deployment has completed
+postgres	pass	1m30s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247457927/job/151508843907	
+typecheck (apps/client-sync)	pass	36s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508845551	
+typecheck (apps/mobile)	pass	42s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508845462	
+Refreshing checks status every 30 seconds. Press Ctrl+C to quit.
+
+Vercel Preview Comments	pass	0	https://vercel.com/github	
+web	pass	4m4s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247457940/job/151508844287	
+test (3.12)	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458050/job/151508844722	
+typecheck (apps/web)	pass	1m21s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508845379	
+test (3.13)	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458050/job/151508845209	
+typecheck (apps/desktop)	pass	41s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508844930	
+test (3.11)	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458050/job/151508845227	
+Vercel – cubi-web-preview	pass	0	https://vercel.com/hasan-28ad/cubi-web-preview/5njDAun55exjc5Q9PD6KhkyCgtNT	Deployment has completed
+postgres	pass	1m30s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247457927/job/151508843907	
+typecheck (apps/client-sync)	pass	36s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508845551	
+typecheck (apps/mobile)	pass	42s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508845462	
+Refreshing checks status every 30 seconds. Press Ctrl+C to quit.
+
+Vercel Preview Comments	pass	0	https://vercel.com/github	
+web	pass	4m4s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247457940/job/151508844287	
+test (3.12)	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458050/job/151508844722	
+typecheck (apps/web)	pass	1m21s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508845379	
+test (3.13)	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458050/job/151508845209	
+typecheck (apps/desktop)	pass	41s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508844930	
+test (3.11)	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458050/job/151508845227	
+Vercel – cubi-web-preview	pass	0	https://vercel.com/hasan-28ad/cubi-web-preview/5njDAun55exjc5Q9PD6KhkyCgtNT	Deployment has completed
+postgres	pass	1m30s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247457927/job/151508843907	
+typecheck (apps/client-sync)	pass	36s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508845551	
+typecheck (apps/mobile)	pass	42s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508845462	
+Refreshing checks status every 30 seconds. Press Ctrl+C to quit.
+
+Vercel Preview Comments	pass	0	https://vercel.com/github	
+web	pass	4m4s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247457940/job/151508844287	
+test (3.12)	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458050/job/151508844722	
+typecheck (apps/web)	pass	1m21s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508845379	
+test (3.13)	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458050/job/151508845209	
+typecheck (apps/desktop)	pass	41s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508844930	
+test (3.11)	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458050/job/151508845227	
+Vercel – cubi-web-preview	pass	0	https://vercel.com/hasan-28ad/cubi-web-preview/5njDAun55exjc5Q9PD6KhkyCgtNT	Deployment has completed
+postgres	pass	1m30s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247457927/job/151508843907	
+typecheck (apps/client-sync)	pass	36s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508845551	
+typecheck (apps/mobile)	pass	42s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508845462	
+Refreshing checks status every 30 seconds. Press Ctrl+C to quit.
+
+Vercel Preview Comments	pass	0	https://vercel.com/github	
+web	pass	4m4s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247457940/job/151508844287	
+test (3.12)	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458050/job/151508844722	
+typecheck (apps/web)	pass	1m21s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508845379	
+test (3.13)	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458050/job/151508845209	
+Vercel – cubi-web-preview	pass	0	https://vercel.com/hasan-28ad/cubi-web-preview/5njDAun55exjc5Q9PD6KhkyCgtNT	Deployment has completed
+postgres	pass	1m30s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247457927/job/151508843907	
+test (3.11)	pass	10m41s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458050/job/151508845227	
+typecheck (apps/client-sync)	pass	36s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508845551	
+typecheck (apps/desktop)	pass	41s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508844930	
+typecheck (apps/mobile)	pass	42s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508845462	
+Refreshing checks status every 30 seconds. Press Ctrl+C to quit.
+
+Vercel Preview Comments	pass	0	https://vercel.com/github	
+web	pass	4m4s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247457940/job/151508844287	
+test (3.12)	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458050/job/151508844722	
+typecheck (apps/web)	pass	1m21s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508845379	
+test (3.13)	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458050/job/151508845209	
+Vercel – cubi-web-preview	pass	0	https://vercel.com/hasan-28ad/cubi-web-preview/5njDAun55exjc5Q9PD6KhkyCgtNT	Deployment has completed
+postgres	pass	1m30s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247457927/job/151508843907	
+test (3.11)	pass	10m41s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458050/job/151508845227	
+typecheck (apps/client-sync)	pass	36s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508845551	
+typecheck (apps/desktop)	pass	41s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508844930	
+typecheck (apps/mobile)	pass	42s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508845462	
+Refreshing checks status every 30 seconds. Press Ctrl+C to quit.
+
+Vercel Preview Comments	pass	0	https://vercel.com/github	
+web	pass	4m4s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247457940/job/151508844287	
+test (3.12)	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458050/job/151508844722	
+typecheck (apps/web)	pass	1m21s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508845379	
+test (3.13)	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458050/job/151508845209	
+Vercel – cubi-web-preview	pass	0	https://vercel.com/hasan-28ad/cubi-web-preview/5njDAun55exjc5Q9PD6KhkyCgtNT	Deployment has completed
+postgres	pass	1m30s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247457927/job/151508843907	
+test (3.11)	pass	10m41s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458050/job/151508845227	
+typecheck (apps/client-sync)	pass	36s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508845551	
+typecheck (apps/desktop)	pass	41s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508844930	
+typecheck (apps/mobile)	pass	42s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508845462	
+Refreshing checks status every 30 seconds. Press Ctrl+C to quit.
+
+Vercel Preview Comments	pass	0	https://vercel.com/github	
+web	pass	4m4s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247457940/job/151508844287	
+test (3.12)	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458050/job/151508844722	
+typecheck (apps/web)	pass	1m21s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508845379	
+test (3.13)	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458050/job/151508845209	
+Vercel – cubi-web-preview	pass	0	https://vercel.com/hasan-28ad/cubi-web-preview/5njDAun55exjc5Q9PD6KhkyCgtNT	Deployment has completed
+postgres	pass	1m30s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247457927/job/151508843907	
+test (3.11)	pass	10m41s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458050/job/151508845227	
+typecheck (apps/client-sync)	pass	36s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508845551	
+typecheck (apps/desktop)	pass	41s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508844930	
+typecheck (apps/mobile)	pass	42s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508845462	
+Refreshing checks status every 30 seconds. Press Ctrl+C to quit.
+
+Vercel Preview Comments	pass	0	https://vercel.com/github	
+web	pass	4m4s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247457940/job/151508844287	
+test (3.12)	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458050/job/151508844722	
+Vercel – cubi-web-preview	pass	0	https://vercel.com/hasan-28ad/cubi-web-preview/5njDAun55exjc5Q9PD6KhkyCgtNT	Deployment has completed
+postgres	pass	1m30s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247457927/job/151508843907	
+test (3.11)	pass	10m41s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458050/job/151508845227	
+test (3.13)	pass	13m11s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458050/job/151508845209	
+typecheck (apps/client-sync)	pass	36s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508845551	
+typecheck (apps/desktop)	pass	41s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508844930	
+typecheck (apps/mobile)	pass	42s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508845462	
+typecheck (apps/web)	pass	1m21s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508845379	
+Refreshing checks status every 30 seconds. Press Ctrl+C to quit.
+
+Vercel Preview Comments	pass	0	https://vercel.com/github	
+web	pass	4m4s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247457940/job/151508844287	
+test (3.12)	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458050/job/151508844722	
+Vercel – cubi-web-preview	pass	0	https://vercel.com/hasan-28ad/cubi-web-preview/5njDAun55exjc5Q9PD6KhkyCgtNT	Deployment has completed
+postgres	pass	1m30s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247457927/job/151508843907	
+test (3.11)	pass	10m41s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458050/job/151508845227	
+test (3.13)	pass	13m11s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458050/job/151508845209	
+typecheck (apps/client-sync)	pass	36s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508845551	
+typecheck (apps/desktop)	pass	41s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508844930	
+typecheck (apps/mobile)	pass	42s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508845462	
+typecheck (apps/web)	pass	1m21s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508845379	
+Refreshing checks status every 30 seconds. Press Ctrl+C to quit.
+
+Vercel Preview Comments	pass	0	https://vercel.com/github	
+web	pass	4m4s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247457940/job/151508844287	
+test (3.12)	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458050/job/151508844722	
+Vercel – cubi-web-preview	pass	0	https://vercel.com/hasan-28ad/cubi-web-preview/5njDAun55exjc5Q9PD6KhkyCgtNT	Deployment has completed
+postgres	pass	1m30s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247457927/job/151508843907	
+test (3.11)	pass	10m41s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458050/job/151508845227	
+test (3.13)	pass	13m11s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458050/job/151508845209	
+typecheck (apps/client-sync)	pass	36s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508845551	
+typecheck (apps/desktop)	pass	41s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508844930	
+typecheck (apps/mobile)	pass	42s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508845462	
+typecheck (apps/web)	pass	1m21s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508845379	
+Refreshing checks status every 30 seconds. Press Ctrl+C to quit.
+
+Vercel Preview Comments	pass	0	https://vercel.com/github	
+web	pass	4m4s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247457940/job/151508844287	
+test (3.12)	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458050/job/151508844722	
+Vercel – cubi-web-preview	pass	0	https://vercel.com/hasan-28ad/cubi-web-preview/5njDAun55exjc5Q9PD6KhkyCgtNT	Deployment has completed
+postgres	pass	1m30s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247457927/job/151508843907	
+test (3.11)	pass	10m41s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458050/job/151508845227	
+test (3.13)	pass	13m11s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458050/job/151508845209	
+typecheck (apps/client-sync)	pass	36s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508845551	
+typecheck (apps/desktop)	pass	41s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508844930	
+typecheck (apps/mobile)	pass	42s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508845462	
+typecheck (apps/web)	pass	1m21s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508845379	
+Refreshing checks status every 30 seconds. Press Ctrl+C to quit.
+
+Vercel Preview Comments	pass	0	https://vercel.com/github	
+web	pass	4m4s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247457940/job/151508844287	
+test (3.12)	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458050/job/151508844722	
+Vercel – cubi-web-preview	pass	0	https://vercel.com/hasan-28ad/cubi-web-preview/5njDAun55exjc5Q9PD6KhkyCgtNT	Deployment has completed
+postgres	pass	1m30s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247457927/job/151508843907	
+test (3.11)	pass	10m41s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458050/job/151508845227	
+test (3.13)	pass	13m11s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458050/job/151508845209	
+typecheck (apps/client-sync)	pass	36s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508845551	
+typecheck (apps/desktop)	pass	41s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508844930	
+typecheck (apps/mobile)	pass	42s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508845462	
+typecheck (apps/web)	pass	1m21s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508845379	
+Refreshing checks status every 30 seconds. Press Ctrl+C to quit.
+
+Vercel Preview Comments	pass	0	https://vercel.com/github	
+web	pass	4m4s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247457940/job/151508844287	
+test (3.12)	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458050/job/151508844722	
+Vercel – cubi-web-preview	pass	0	https://vercel.com/hasan-28ad/cubi-web-preview/5njDAun55exjc5Q9PD6KhkyCgtNT	Deployment has completed
+postgres	pass	1m30s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247457927/job/151508843907	
+test (3.11)	pass	10m41s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458050/job/151508845227	
+test (3.13)	pass	13m11s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458050/job/151508845209	
+typecheck (apps/client-sync)	pass	36s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508845551	
+typecheck (apps/desktop)	pass	41s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508844930	
+typecheck (apps/mobile)	pass	42s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508845462	
+typecheck (apps/web)	pass	1m21s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508845379	
+Vercel Preview Comments	pass	0	https://vercel.com/github	
+Vercel – cubi-web-preview	pass	0	https://vercel.com/hasan-28ad/cubi-web-preview/5njDAun55exjc5Q9PD6KhkyCgtNT	Deployment has completed
+postgres	pass	1m30s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247457927/job/151508843907	
+test (3.11)	pass	10m41s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458050/job/151508845227	
+test (3.12)	pass	16m1s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458050/job/151508844722	
+test (3.13)	pass	13m11s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458050/job/151508845209	
+typecheck (apps/client-sync)	pass	36s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508845551	
+typecheck (apps/desktop)	pass	41s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508844930	
+typecheck (apps/mobile)	pass	42s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508845462	
+typecheck (apps/web)	pass	1m21s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508845379	
+web	pass	4m4s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247457940/job/151508844287	
+Vercel Preview Comments	pass	0	https://vercel.com/github	
+Vercel – cubi-web-preview	pass	0	https://vercel.com/hasan-28ad/cubi-web-preview/5njDAun55exjc5Q9PD6KhkyCgtNT	Deployment has completed
+postgres	pass	1m30s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247457927/job/151508843907	
+test (3.11)	pass	10m41s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458050/job/151508845227	
+test (3.12)	pass	16m1s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458050/job/151508844722	
+test (3.13)	pass	13m11s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458050/job/151508845209	
+typecheck (apps/client-sync)	pass	36s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508845551	
+typecheck (apps/desktop)	pass	41s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508844930	
+typecheck (apps/mobile)	pass	42s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508845462	
+typecheck (apps/web)	pass	1m21s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247458253/job/151508845379	
+web	pass	4m4s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49247457940/job/151508844287	

@@ -1,0 +1,46 @@
+DOC-002 combined-tree merge gate — attribution
+ran_utc=2026-12-14T07:19:44Z
+HEAD=64ea5dcb1 (combined)
+combined_head=64ea5dcb19a9277c31a7d5589f0ff9466fade2bb
+origin_main=f7aa8d4d48b7994bf884e0a4d5375a63a9b3b460
+merge_base=25f96e7ee682dd5bc482693435a21e44fdfd4c1f
+parents=64ea5dcb19a9277c31a7d5589f0ff9466fade2bb 9311191bad6a64d4ef94176fa054c74c1f3aeea8 f7aa8d4d48b7994bf884e0a4d5375a63a9b3b460
+merged_tree=bca0dee287155455890d844c1cfd5fd72a9ab5ca
+merge_tree_written=bca0dee287155455890d844c1cfd5fd72a9ab5ca
+
+unit delta files (merge_base..HEAD^1):
+201	3	apps/web/e2e/documents-v26.mjs
+5	0	apps/web/public/styles.css
+3	3	apps/web/src/workspace-activity-details.test.ts
+167	5	apps/web/src/workspace-documents.test.ts
+31	5	apps/web/src/workspace-documents.ts
+5	0	apps/web/styles.css
+2	0	src/construction_pm/document_api.py
+2	0	src/construction_pm/document_application.py
+29	3	src/construction_pm/document_persistence.py
+28	0	src/construction_pm/http/project_lifecycle_routes.py
+121	0	tests/integration/test_document_postgres_live.py
+186	0	tests/test_document_http_routes.py
+52	0	tests/test_document_persistence.py
+
+main delta files (merge_base..origin/main):
+192	15	src/construction_pm/deployment/migrations.py
+336	0	tests/test_migrations_body_change_detection.py
+4	3	tests/test_migrations_tracking_registers.py
+
+shared files between the two deltas: []
+conflict_list_from_merge_tree: []
+
+blob identity: HEAD src vs HEAD^1 src, HEAD apps vs HEAD^1 apps
+src_HEAD=9d1d7b4660e3daf599f4d73c71f479cde2157196 src_unit=6708137d5dea96ec0306bedc856ba1fcb4e8d8ef
+apps_HEAD=74a5150cd64c625e5a62f243bf56cb8c709a0449 apps_unit=74a5150cd64c625e5a62f243bf56cb8c709a0449
+src_main=93fd8ca8397dace886e68c896f1e9c6314962649
+
+reading of the blob lines above (the negative control for the identity claim):
+- merged_tree equals the tree `git merge-tree --write-tree` printed, so the merge commit holds
+  exactly the predicted combined content; merge-tree listed no conflicted path.
+- apps_HEAD == apps_unit while src_HEAD != src_unit: the merge moved src/ (main's migrations.py)
+  and left apps/ alone. A comparator that always reported "identical" could not print that split,
+  so the equality claims above are discriminating rather than vacuous.
+- the two deltas share no file, so no hunk of this unit's code competes with main's, and the
+  matrix file is not in main's delta at all.

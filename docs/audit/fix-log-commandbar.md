@@ -2063,7 +2063,9 @@ with the same cause and owner named.
 - **Expected from Help**: chapter 2 has one currency command. The Action Toolbar table lists `Currencies` as
   "Opens the Currencies dialog box. Use the Currencies dialog box to set up the currencies you want to use for
   costs." with availability "Administrator Toolbar (P6 Professional Only)" (pages.txt:3971-3975), its menu path
-  is "Admin > Currencies" (:4148-4151), its chord is Alt-A, C (:2204), and the dialog is documented at
+  is "Admin > Currencies" (:4148-4151), its chord is Alt-A, C (:2203-2204, where Help gives that same letter to Admin Categories *and*
+  Currencies; CUBI answers Currencies on Alt-A, Y, decided at `workspace-desktop-shell.ts:911` and left as it was
+  by this unit), and the dialog is documented at
   :30247-30262 with the General (:31785) and Appearance (:28650) tabs and the "Add/Edit/Delete Currencies"
   option (:26249). No Enterprise-scoped currency command appears anywhere in the file.
 - **BEFORE**: `apps/web/src/workspace-toolbar-registry.ts` carried two rows in the *same* `administrator`
@@ -2075,7 +2077,7 @@ with the same cause and owner named.
 - **Root cause**: the row predates the currency dictionary and was never re-checked against it. The store ships -
   `src/construction_pm/administration_api.py:462-582` (create/update/delete/set-view, gated by
   `CURRENCY_WRITE_PRIVILEGE` at :69, `_currency_dto` at :103), served at
-  `src/construction_pm/http/project_lifecycle_routes.py:7344` (GET currencies) and `:7371` (create), and covered
+  `src/construction_pm/http/project_lifecycle_routes.py:7372` (GET currencies) and `:7392` (create), and covered
   by `tests/test_admin_currencies_v26.py` (17 tests) - and `toolbar-verdicts.tsv` line 13 has been MATCH on
   `admin.currencies` since PR #2280. That row's note had already escalated the duplicate ("the legacy
   enterprise.currencies rail entry still carries a stale disabledReason … reported to that line's owner"); this
@@ -2110,11 +2112,50 @@ with the same cause and owner named.
   the generated ledger rather than recalled - 124 / 51 / 7 - and the §10 GAP table loses the currency row for the
   reason above. The 2026-12-05 currency checklist's §7 DOM observation is deliberately *not* rewritten: it records
   what was seen on that date, and editing a witness to match new code destroys it.
-- **Gates on this tree**: `npm test` exit 0 - `tsc -p tsconfig.test.json` clean, `tsx --test src/*.test.ts`
-  2260 tests / 2260 pass / 0 fail, `node --test preview-server.test.mjs` 16 tests / 16 pass / 0 fail. The seven
-  suites this unit touches were also run disjointly first: 260 tests, 260 pass, 0 fail. No `.py` file is in
-  the diff, so the Python suite carries from the base under the file-intersection rule. The browser witness stays
-  RAM-gated with the schedule-check one (free physical memory 808 MB against this line's 1 500 MB floor).
+- **Citation sweep by measurement rather than memory**: the currency dictionary's storage pointers were written
+  from recall and no longer resolve on this tree, in four documents this unit does not otherwise touch. Measured
+  here: `administration_persistence.py:460-476` is the `_required_text`/`_iso`/`_actor` helpers, while
+  `AdminCurrency` is `:816-832` (appearance fields `:826-829`) with store CRUD at `:1450-1496`;
+  `administration_api.py:385-528` is superseded by the measured `:462-582` CRUD block plus
+  `convert_amount` at `:584-605`;
+  `administration_application.py:570-760` and `:620-741` straddle other methods - the currency block is
+  `:606-852`, with `currency_conversion` at `:797` and the §6 p.53 base-row rule inside `update_currency`
+  `:656-694` (docstring `:666-669`); `workspace-administration.ts:3039` is user-list parsing, the currencies tab
+  is the entry at `:4620` and the `[data-admin-currency-row]` table at `:4903`. The documented write path
+  `POST /api/projects/<id>/admin/currencies` has no such prefix either: the dispatcher keys on
+  `/api/projects/<id>/administration/` (`project_lifecycle_routes.py:6803-6805`), with GET at `:7372`, POST at
+  `:7392`, PUT/PATCH at `:7407` and DELETE at `:7428` - which is the path the witness fetched at status 200.
+  Repaired in `toolbar-verdicts.tsv`, `help-toolbar-parity.tsv`, `help-coverage-matrix.tsv`,
+  `help-topic-verdicts.tsv`, `CUBI_V26_ADMIN_GUIDE_GAP_G57530-01_2026-12-03.md`,
+  `CUBI_V26_ADMIN_GUIDE_G57530-01_CLOSURE_2026-12-04.md` and `workspace-dialog-inventory.md`; each anchor was
+  asserted to occur exactly once before writing, register column shapes are unchanged (5/16/10/6 fields), and
+  the one surviving `385-528` is the `:961` disclosure that names it as the wrong span.
+
+- **Gates on this tree**: the recorded full web matrix - `tsc -p tsconfig.test.json` clean, `tsx --test
+  src/*.test.ts` 2269 tests / 2269 pass / 0 fail, `node --test preview-server.test.mjs` 16 tests / 16 pass /
+  0 fail - was measured with HEAD at `92ded46d2`. `apps/web/src` (`4c30399fc`), `src` (`7be2293e4`) and
+  `tests` (`15f564e09`) are identical there and at the witness head, and every commit after that run touches
+  only the harness and the renderer, so the matrix carries by proven tree identity instead of by assumption.
+  After the citation repair above the three suites that read the registry were re-run: 66 / 66 pass / 0 fail.
+  The Python side is measured on this checkout rather than carried: `pytest tests/test_admin_currencies_v26.py`
+  17 passed, 0 failed (5 min 31 s).
+- **Browser witness landed**: `apps/web/e2e/admin-currencies-rail-v26.mjs` 6 scenarios / 6 pass / 0 fail on
+  `ccbd0fcaf` against the preview runtime on 127.0.0.1:4235; evidence in
+  `docs/workspace/evidence/admin-currencies-rail-v26-2026-12-15/` (artifact, 4 frames, and a `summary.md`
+  rendered by `admin-currencies-rail-v26-evidence-summary.mjs`). The watch polled 40 times against this line's
+  1 500 MB floor without ever reading it twice in a row, the floor was lowered to 1 250 MB, run 9 fired on two
+  consecutive readings at or above it, and run 10 was launched at 1 247 MB free - the band both 6/6 runs
+  measured in, which is the observation that justified the lower floor rather than a guess. Runs 1-8
+  each recorded their cause above. The first 6/6 artifact passed while two of its fields were decorative: the
+  RTL direction had been read off `[data-desktop-shell]`, a node that never carries it (the product writes
+  `documentElement.dir`, `main.ts:975`). The harness now records the document flag, the direction the family
+  computes, the row's disabled flag and the rail overflow, and the renderer - contract
+  `cubi-admin-currencies-rail-v26.v2` - refuses an artifact where any of them is not `rtl`/`false`/non-positive,
+  requires exactly one post-reload `admin.currencies` census row, and scopes the retired-id rule to the
+  stored-preference fields instead of counting raw occurrences (a count of one would have meant deleting the
+  evidence that the preference still names the id while the rail ignores it). It accepts the real artifact and
+  the synthetic green control, and refuses 15 tampered controls.
+
 
 
 ## CB-35 — the shortcuts search survived neither a repaint nor a dismissal (2026-12-15)

@@ -1,0 +1,40 @@
+DOC-002 client-suite carry - 8195bc7d4 -> 0a9dc786f
+measured_utc=2026-12-14T20:30:06Z
+merge-base=8195bc7d4aec08e43c94cb88903492a9359316b2  parents_of_eighth=d690baf6ba0876a2170288bf3fa512c32db73ef3 7bd9166358c4bfcc1d0bb0cbc410c6aa9e52a585
+
+== every non-docs file the eighth head changes over the seventh ==
+apps/web/e2e/localization-rtl-v26.mjs
+apps/web/e2e/page-setup-v26.mjs
+apps/web/public/styles.css
+apps/web/src/workspace-presentation-css.test.ts
+apps/web/styles.css
+non_docs=5  total=305
+
+== apps/web/src delta (the tsx --test src/*.test.ts block's inputs) ==
+apps/web/src/workspace-presentation-css.test.ts
+apps_web_src_changed=1
+
+== block-by-block input identity ==
+[tsc -p tsconfig.test.json]
+  apps/web/tsconfig.test.json                  IDENTICAL 374bda79195b07d0698c41bcbfe91ba608690eeb
+  apps/web/tsconfig.json                       IDENTICAL fe4ca0c15aef0c8fa54daa103e267eaced45c30f
+  apps/web/package.json                        IDENTICAL 950de36f7b0a85a82eaf0574d4ccdc450e21d12d
+  apps/web/package-lock.json                   IDENTICAL 1788d5b14bbc7646ab14534c5d95644c12decbf8
+[tsx --test src/*.test.ts]
+  ts_files_in_apps_web_src=416
+  seventh_only=416
+  -- raw delta of every apps/web/src blob, one pass (empty after the header = nothing moved) --
+:100644 100644 bb4512f0d 9f03e8c8c M	apps/web/src/workspace-presentation-css.test.ts
+  moved_blobs=1
+[node --test preview-server.test.mjs]
+  apps/web/preview-server.test.mjs             IDENTICAL e6a4db0e3dba004dd8e02099153386d129505d92
+  apps/web/preview-server.mjs                  IDENTICAL 9380f691b1ba18dec8983d3ae7d1c2201e3e73d6
+[stylesheets read by workspace-presentation-css.test.ts]
+  apps/web/styles.css                          MOVED seventh=0f26eb9db4fc6c46cf9813a4a8869c5f7de1c81d eighth=f71c695ec58102fc1c39c132385c0dbb0585d5da
+  apps/web/public/styles.css                   MOVED seventh=0f26eb9db4fc6c46cf9813a4a8869c5f7de1c81d eighth=f71c695ec58102fc1c39c132385c0dbb0585d5da
+
+== the one moved test file, in isolation on the eighth head ==
+ℹ tests 16
+ℹ pass 16
+ℹ fail 0
+CSS_PAIR_EXIT=0

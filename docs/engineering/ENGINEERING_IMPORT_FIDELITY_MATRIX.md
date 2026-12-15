@@ -54,19 +54,19 @@ test does not produce any of them.
 | Resources (hierarchy, calendar link, units) | yes | yes | yes | yes | yes | blocked |
 | WBS with project-root policy | yes | yes | yes | yes | yes | blocked |
 | Activities with `activity_id` identity | yes | yes | yes | yes | yes | blocked |
-| Assignments (resource + role + costs) | yes | yes | yes | yes | no — 0 rows in the browser fixture | blocked |
-| Costs / expenses | yes | yes | yes | yes | no — 0 rows in the browser fixture | blocked |
-| Relationships: FS, SS, FF, SF with lag and lead | yes | yes | yes | yes | partial — FS and SS(lag 2) only | blocked |
-| Activity constraints: all six types, pinned date, activity link | yes | yes | yes | yes | no — the browser run predates this sheet | blocked |
+| Assignments (resource + role + costs) | yes | yes | yes | yes | yes — 240/240 rows identical in the browser workbook diff | blocked |
+| Costs / expenses | yes | yes | yes | yes | yes — 233/233 rows identical in the browser workbook diff | blocked |
+| Relationships: FS, SS, FF, SF with lag and lead | yes | yes | yes | yes | yes — 238/238 rows identical in the browser workbook diff | blocked |
+| Activity constraints: all six types, pinned date, activity link | yes | yes | yes | yes | yes — 10/10 rows identical in the browser workbook diff | blocked |
 | Seven-stage staging trail and audit | yes | yes | yes | yes | yes | blocked |
-| Transaction-safe commit, rollback, idempotency | yes | yes | yes | yes | partial — replay in UI, rollback in witness | blocked |
+| Transaction-safe commit, rollback, idempotency | yes | yes | yes | yes | yes — replay re-validates, apply stays disabled and the inventory is stable | blocked |
 | Project-level authorization on all workbook routes | yes | yes | yes | yes | yes | blocked |
 | `project` sheet | yes | yes | no | read-only by contract | yes | n/a |
-| `risks` sheet | yes | yes | no | read-only by contract | no — 0-row sheet, no refusal rendered | n/a |
-| Baselines and baseline activity values | yes | yes | yes | yes | no — the browser run predates these sheets | blocked |
-| User-defined fields | yes | yes | yes | yes | no — the browser run predates these sheets | blocked |
-| Activity codes | yes | yes | yes | yes | no — the browser run predates these sheets | blocked |
-| Roles | yes | yes | yes | yes | no — the browser run predates these sheets | blocked |
+| `risks` sheet | yes | yes | yes | yes — 16 columns, real import through `SQLiteRiskStore` | yes — 15/15 rows identical in the browser workbook diff | blocked |
+| Baselines and baseline activity values | yes | yes | yes | yes | yes — 1/1 and 180/180 rows identical in the browser workbook diff | blocked |
+| User-defined fields | yes | yes | yes | yes | sheet round-trips; the browser fixture holds 0 UDF rows, field-level fidelity is covered by the persisted round-trip tests | blocked |
+| Activity codes | yes | yes | yes | yes | sheet round-trips; the browser fixture holds 0 code rows, field-level fidelity is covered by the persisted round-trip tests | blocked |
+| Roles | yes | yes | yes | yes | yes — 30/30 rows identical in the browser workbook diff | blocked |
 
 `REAL_ACCOUNT_VERIFIED` is blocked for every row: no authenticated production account
 was reachable during this work, and the reachable Render viewer and the local admin
@@ -138,7 +138,7 @@ sheet and does not appear as a row of its own.
 | `project` | 1 | 1 |
 | `relationships` | 4 | 4 |
 | `resources` | 3 | 3 |
-| `risks` | 0 | 0 |
+| `risks` | 0 — that fixture seeded none | 0 |
 | `roles` | 3 | 3 |
 | `udf_definitions` | 6 | 6 |
 | `udf_values` | 10 | 10 |
@@ -146,7 +146,10 @@ sheet and does not appear as a row of its own.
 
 `calendars` gains one row on the target because the target project has its own base
 calendar; `wbs` keeps the same count because the file's root row is replaced by the
-target's root row.
+target's root row. This table is a snapshot of one persisted fixture; the risks round
+trip is measured separately — 2 risks with every field in
+`tests/test_exchange_workbook.py::test_workbook_risks_round_trip_field_by_field`, and
+15/15 rows identical in the browser witness (`workbook-roundtrip-truth-p*.json`).
 
 ### round-trip fidelity per dataset
 
@@ -257,7 +260,7 @@ table: for `calendars` they are derived from the stored calendar definition, and
 | 14 | `relationships` | yes | 6 | 4 | — |
 | 15 | `baselines` | yes | 6 | 2 | — |
 | 16 | `baseline_activity_values` | yes | 8 | 3 | — |
-| 17 | `risks` | no | 11 | 0 | `WORKBOOK_SHEET_DATASET_READ_ONLY` |
+| 17 | `risks` | yes | 16 | 0 — that fixture seeded none | real import through `SQLiteRiskStore` since the R-01 fix; see the risks round-trip rows above |
 
 `manifest` is the eighteenth sheet (`WORKBOOK_SHEET_MANIFEST_READONLY`) and carries 18 rows.
 The same file lists, as its own rows, the entities it does not carry; for this run that
@@ -561,8 +564,10 @@ not score as a Gantt inversion.
 - It measures the workbook routes. XER, P6 XML and MS Project XML fidelity have their
   own modules, listed with their own counts above; those numbers are not restated as
   workbook evidence.
-- The `project` and `risks` sheets are exported read-only by contract, so no
-  persistence claim exists for them.
+- The `project` sheet is exported read-only by contract, so no persistence claim exists
+  for it. The `risks` sheet is a real dataset since the R-01 fix: 16 columns, imported
+  through `SQLiteRiskStore`, and its 15 rows round-trip field-by-field in the browser
+  witness.
 - The browser run produced no screenshot: the Browser panel could not be made visible in
   that session, so `PREVIEW_END_TO_END_VERIFIED` rests on the accessibility tree, DOM text
   and attributes, files saved to disk and HTTP status codes. The visual layout of the

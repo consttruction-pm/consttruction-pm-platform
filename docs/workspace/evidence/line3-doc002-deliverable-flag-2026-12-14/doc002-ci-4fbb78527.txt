@@ -1,0 +1,25 @@
+watch_start_utc=2026-12-14T17:12:01Z pr=2446 head=4fbb78527 repo=consttruction-pm/consttruction-pm-platform
+Vercel Preview Comments	pass	0	https://vercel.com/github	
+test (3.11)	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49341805871/job/151838858520	
+Vercel – cubi-web-preview	pass	0	https://vercel.com/foroughichamshir-7811/cubi-web-preview/9Kt6XX2peTCzQkafJfaEZRbjsAZj	Deployment has completed
+postgres	pass	1m29s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49341805850/job/151838858778	
+test (3.12)	pass	10m41s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49341805871/job/151838859389	
+test (3.13)	pass	8m33s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49341805871/job/151838859079	
+typecheck (apps/client-sync)	pass	37s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49341805917/job/151838859461	
+typecheck (apps/desktop)	pass	47s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49341805917/job/151838860053	
+typecheck (apps/mobile)	pass	36s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49341805917/job/151838860096	
+typecheck (apps/web)	pass	1m27s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49341805917/job/151838860593	
+web	pass	4m5s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49341805716/job/151838864729	
+poll_error_utc=2026-12-14T17:13:50Z gh returned nothing :: HTTP 499: 499  (https://api.github.com/graphql) , retrying
+Vercel Preview Comments	pass	0	https://vercel.com/github	
+Vercel – cubi-web-preview	pass	0	https://vercel.com/foroughichamshir-7811/cubi-web-preview/9Kt6XX2peTCzQkafJfaEZRbjsAZj	Deployment has completed
+postgres	pass	1m29s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49341805850/job/151838858778	
+test (3.11)	pass	13m47s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49341805871/job/151838858520	
+test (3.12)	pass	10m41s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49341805871/job/151838859389	
+test (3.13)	pass	8m33s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49341805871/job/151838859079	
+typecheck (apps/client-sync)	pass	37s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49341805917/job/151838859461	
+typecheck (apps/desktop)	pass	47s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49341805917/job/151838860053	
+typecheck (apps/mobile)	pass	36s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49341805917/job/151838860096	
+typecheck (apps/web)	pass	1m27s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49341805917/job/151838860593	
+web	pass	4m5s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49341805716/job/151838864729	
+watch_done_utc=2026-12-14T17:16:31Z ALL_GREEN
