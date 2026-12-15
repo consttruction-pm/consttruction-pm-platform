@@ -38,6 +38,9 @@ from construction_pm.ai_action_read_tools import (
     ResourceLevelingReadDependencies,
     WBSReadDependencies,
 )
+from construction_pm.ai_action_scenario_tools import (
+    ScenarioSimulationDependencies,
+)
 from construction_pm.ai_action_data_date_tools import (
     DataDateReadDependencies,
     DataDateUpdateDependencies,
@@ -2252,6 +2255,52 @@ def open_preview_runtime(
     ai_action_runtime = None
     ai_tool_names: tuple[str, ...] = ()
     ai_action_tools: tuple[AIActionToolDefinition, ...] = ()
+    # The same append-only central audit register production uses, on the
+    # preview's SQLite connection. Project, activity and baseline writes record
+    # here and the Administration "Audit History" tab reads it back. Built at
+    # function scope because the scenario services below and the AI action tools
+    # both record through it, and the scenario routes run whether or not the
+    # assistant is enabled.
+    central_audit_store = SQLiteCentralAuditStore(connection)
+    central_audit_api = CentralAuditAPI(central_audit_store, policy)
+    central_audit_recorder = CentralAuditRecorder(central_audit_store)
+    from construction_pm.scenario_api import ScenarioService
+    from construction_pm.scenario_diff import ScenarioDifferenceService
+    from construction_pm.scenario_merge import ScenarioMergeService
+    from construction_pm.scenario_repository import SQLiteScenarioRepository
+
+    scenario_store = SQLiteScenarioRepository(connection)
+    scenario_service = ScenarioService(
+        lifecycle=lifecycle_api,
+        scenarios=scenario_store,
+        wbs=repositories.wbs,
+        activities=repositories.activities,
+        relationships=repositories.relationships,
+        baselines=repositories.baselines,
+        baseline_activities=repositories.baseline_activities,
+        baseline_role_assignments=repositories.baseline_assignments,
+        clock=PreviewClock().now,
+        audit=central_audit_recorder,
+    )
+    scenario_differences = ScenarioDifferenceService(
+        scenarios=scenario_store,
+        lifecycle=lifecycle_api,
+        wbs=repositories.wbs,
+        activities=repositories.activities,
+        relationships=repositories.relationships,
+        clock=PreviewClock().now,
+        audit=central_audit_recorder,
+    )
+    calendar_assignment_api = P6CalendarAssignmentAPI(
+        assignment_repository=repositories.calendar_assignments,
+        calendar_repository=repositories.calendars,
+        snapshot_repository=repositories.calendar_snapshots,
+        activity_repository=repositories.activities,
+        authorization_policy=policy,
+        # The AI runtime owns the execution transaction; the
+        # assignment repository commits only on its own.
+        transaction_manager=None,
+    )
     if ai_actions_enabled:
         action_store = SQLiteAIActionRuntimeStore(connection)
         idempotency_store = SQLiteAIActionExecutionIdempotencyStore(connection)
@@ -2321,22 +2370,32 @@ def open_preview_runtime(
                         resource_repository=repositories.resources,
                         authorization_policy=policy,
                     ),
-                    calendar_assignment=P6CalendarAssignmentAPI(
-                        assignment_repository=repositories.calendar_assignments,
-                        calendar_repository=repositories.calendars,
-                        snapshot_repository=repositories.calendar_snapshots,
-                        activity_repository=repositories.activities,
-                        authorization_policy=policy,
-                        # The AI runtime owns the execution transaction; the
-                        # assignment repository commits only on its own.
-                        transaction_manager=None,
-                    ),
+                    calendar_assignment=calendar_assignment_api,
                     earned_value_read=EarnedValueReadDependencies(
                         earned_value_read_api=earned_value_read_api,
                         baseline_repository=repositories.baselines,
                         baseline_activity_repository=repositories.baseline_activities,
                     ),
                     schedule_facts=facts_provider,
+                    scenario_simulation=ScenarioSimulationDependencies(
+                        scenario_service=scenario_service,
+                        difference=scenario_differences,
+                        lifecycle=lifecycle_api,
+                        publication_api=snapshot_api,
+                        schedule_facts_provider=facts_provider,
+                        activity_api=activity_api,
+                        calendar_api=P6CalendarAPI(
+                            repositories.calendars,
+                            repositories.calendar_snapshots,
+                            repositories.calendar_exceptions,
+                            policy,
+                            work_hours_repository=repositories.calendar_work_hours,
+                            transaction_manager=repositories.transaction_manager,
+                        ),
+                        settings_repository=repositories.settings,
+                        relationship_api=relationship_api,
+                        calendar_assignment=calendar_assignment_api,
+                    ),
                     baseline_variance=BaselineVarianceReadDependencies(
                         baseline_update_api=baseline_update_api,
                         baseline_repository=repositories.baselines,
@@ -2552,12 +2611,6 @@ def open_preview_runtime(
             role_repository=repositories.roles,
         )
     )
-    # The same append-only central audit register production uses, on the
-    # preview's SQLite connection. Project, activity and baseline writes record
-    # here and the Administration "Audit History" tab reads it back.
-    central_audit_store = SQLiteCentralAuditStore(connection)
-    central_audit_api = CentralAuditAPI(central_audit_store, policy)
-    central_audit_recorder = CentralAuditRecorder(central_audit_store)
     backup_api = BackupAPI(
         BackupService(
             repositories.backup,
@@ -2949,33 +3002,6 @@ def open_preview_runtime(
     # scenario services unimportable in that order, so the composition seam — the only
     # place they are used — takes them lazily, the way ``_date_based_mode`` does.
     from construction_pm.http.scenario_routes import ScenarioHttpMiddleware
-    from construction_pm.scenario_api import ScenarioService
-    from construction_pm.scenario_diff import ScenarioDifferenceService
-    from construction_pm.scenario_merge import ScenarioMergeService
-    from construction_pm.scenario_repository import SQLiteScenarioRepository
-
-    scenario_store = SQLiteScenarioRepository(connection)
-    scenario_service = ScenarioService(
-        lifecycle=lifecycle_api,
-        scenarios=scenario_store,
-        wbs=repositories.wbs,
-        activities=repositories.activities,
-        relationships=repositories.relationships,
-        baselines=repositories.baselines,
-        baseline_activities=repositories.baseline_activities,
-        baseline_role_assignments=repositories.baseline_assignments,
-        clock=PreviewClock().now,
-        audit=central_audit_recorder,
-    )
-    scenario_differences = ScenarioDifferenceService(
-        scenarios=scenario_store,
-        lifecycle=lifecycle_api,
-        wbs=repositories.wbs,
-        activities=repositories.activities,
-        relationships=repositories.relationships,
-        clock=PreviewClock().now,
-        audit=central_audit_recorder,
-    )
     scenario_merge = ScenarioMergeService(
         lifecycle=lifecycle_api,
         scenarios=scenario_store,

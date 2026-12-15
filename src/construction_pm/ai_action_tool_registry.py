@@ -43,6 +43,10 @@ from .ai_action_read_tools import (
     build_schedule_critical_path_tool,
     build_wbs_tree_tool,
 )
+from .ai_action_scenario_tools import (
+    ScenarioSimulationDependencies,
+    build_simulate_schedule_impact_tool,
+)
 from .ai_action_data_date_tools import (
     DataDateReadDependencies,
     DataDateUpdateDependencies,
@@ -235,6 +239,7 @@ def build_ai_action_tools(
     earned_value_read: EarnedValueReadDependencies | None = None,
     schedule_facts: PublishedScheduleFactsProvider | None = None,
     baseline_variance: BaselineVarianceReadDependencies | None = None,
+    scenario_simulation: ScenarioSimulationDependencies | None = None,
     wbs_read: WBSReadDependencies | None = None,
     resource_capacity_read: ResourceCapacityReadDependencies | None = None,
     resource_leveling_read: ResourceLevelingReadDependencies | None = None,
@@ -369,6 +374,15 @@ def build_ai_action_tools(
                     resource_capacity_read=resource_capacity_read,
                     resource_leveling_read=resource_leveling_read,
                 ),
+                idempotency_store=idempotency_store,
+                transaction_manager=transaction_manager,
+            )
+        )
+
+    if scenario_simulation is not None:
+        tools.append(
+            build_simulate_schedule_impact_tool(
+                simulation=scenario_simulation,
                 idempotency_store=idempotency_store,
                 transaction_manager=transaction_manager,
             )
