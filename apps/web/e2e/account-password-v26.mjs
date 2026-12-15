@@ -201,6 +201,53 @@ async function capture(page, name) {
  * and the measurement is what the report carries: a section that is present in the DOM but not
  * painted fails here instead of producing another set of identical pictures.
  */
+/**
+ * What the A10 frame actually contains, measured rather than assumed.
+ *
+ * The merged main commit (`d27fd5837`, CB-34 / PR #2470) deletes one administrator-rail row, and the
+ * seven screenshots of run 10 came out byte-identical to run 9's. `renderFamily` drops a stored button
+ * whose command definition is gone (`workspace-toolbar-view.ts:122` returns "" for `!command`), so a
+ * frame that painted that row before the merge cannot paint it after, and identical pictures would be
+ * impossible. Either the row was never in these frames, or the capture is stale - and a rule that says
+ * "hash the screenshots" is worthless if the answer to that question is inferred from the identity
+ * itself. So A10 records the painted rail: every rail button on screen, the administrator family's
+ * share of them, its geometry, and whether the retired id exists in the DOM at all.
+ */
+const RAIL_PROBE = `(() => {
+  const vh = window.innerHeight;
+  const buttons = Array.from(document.querySelectorAll("[data-tool-rail-button]"));
+  const painted = [];
+  let retired = null;
+  for (const button of buttons) {
+    const rect = button.getBoundingClientRect();
+    const id = button.getAttribute("data-tool-command-id");
+    const family = button.getAttribute("data-tool-family-id");
+    const onScreen = rect.height > 0 && rect.width > 0 && rect.top >= 0 && rect.bottom <= vh;
+    if (onScreen) painted.push(family + "/" + id);
+    if (id === "enterprise.currencies") {
+      retired = { family, top: Math.round(rect.top), bottom: Math.round(rect.bottom), height: Math.round(rect.height), onScreen };
+    }
+  }
+  const families = Array.from(document.querySelectorAll("[data-tool-family]")).map((node) => {
+    const rect = node.getBoundingClientRect();
+    return {
+      id: node.getAttribute("data-tool-family"),
+      rail: node.getAttribute("data-tool-family-rail"),
+      top: Math.round(rect.top),
+      bottom: Math.round(rect.bottom),
+      buttons: node.querySelectorAll("[data-tool-rail-button]").length,
+    };
+  });
+  return {
+    rail_buttons: buttons.length,
+    painted_in_viewport: painted.length,
+    administrator_painted: painted.filter((p) => p.indexOf("administrator/") === 0),
+    administrator_family: families.find((f) => f.id === "administrator") || null,
+    retired_row_in_dom: retired,
+    viewport: vh,
+  };
+})()`;
+
 async function showPanel(page, where) {
   const rect = await pageEval(page, `(() => {
     const fields = document.querySelector("[data-account-password-fields]");
@@ -858,10 +905,18 @@ async function main() {
       assert(stale.payload?.code === "SESSION_REQUIRED", `it answers ${stale.payload?.code}, not SESSION_REQUIRED`);
       await page.cdp.send("Page.navigate", { url: `${baseUrl}/app?project=${encodeURIComponent(PROJECT)}&view=live` });
       await waitValue(page, `location.pathname === "/app" && Boolean(document.querySelector(".cp-workspace"))`, "workspace after the change", 30000);
+      const rails = await pageEval(page, RAIL_PROBE);
+      note("rails painted in the A10 frame", rails);
       await capture(page, "A10-workspace-after-rotation");
       return {
         pre_change_token: { status: stale.status, code: stale.payload?.code },
         browser_session_survives_reload: true,
+        rails_in_frame: {
+          rail_buttons: rails.rail_buttons,
+          painted_in_viewport: rails.painted_in_viewport,
+          administrator_painted: rails.administrator_painted,
+          retired_row_in_dom: rails.retired_row_in_dom,
+        },
       };
     });
 
