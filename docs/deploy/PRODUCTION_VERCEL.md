@@ -5536,3 +5536,137 @@ shape it exposes, not from platform documentation. Two landings on main passed w
 build, so the cross-deployment case - whether a `HIT` can serve the previous deployment's login document
 after a promotion - is stated as unobserved rather than settled. An authenticated deployed read was not
 attempted: logging in writes a session row, which the standing no-production-write clause forbids.
+
+## 2026-12-15 17:09Z
+
+## 2026-12-15 17:09Z -> 17:26Z — step 53 puts the two out-of-registry summarize registers under a version, and a replay of production's own history converges them without moving one column: 154 -> 156 reproduced, applied list `[53]`, `drift` null, fingerprint identical before and after the boot
+
+**Why this row exists.** On 2026-12-14 at 02:25:53Z an owner-authorized session issued six DDL
+statements against the production database and wrote them down in `@migration-ddl-1797215148.json`:
+three `ALTER TABLE activity_master ADD COLUMN` and, in order, `CREATE TABLE project_summary_rollup`,
+`CREATE TABLE project_summarize_state`, `CREATE INDEX idx_project_summary_rollup_project`. The artifact
+records `before.public_tables` 154 with both store regclasses `null` and `after.public_tables` 156 with
+both present, `activity_master_column_count` 24 -> 27, `ledger_rows` 51 -> 51 and `ledger_version_max`
+51 -> 51, so the shape moved while the registry stayed where it was. It then names its own cost:
+"deployment/migrations.py schema_fingerprint will report drift.structural =['structure'] on the next cold
+start (applied list empty, previous_hash != current_hash, policy report) until a registry step records the
+new fingerprint", and the remedy it deliberately did not take: "the durable fix
+is migrations.py rule 2 - a NEW migration step with the next free version - which is a repository write
+outside this task's scope". This unit is that repository write. Nothing in `PRODUCTION_STEPS` created
+those two relations because their DDL lives with the sqlite store
+(`src/construction_pm/summarize_persistence.py:48`, `:69`, `:81`) and is executed only by
+`SQLiteProjectSummaryStore.initialize()` at `:177`; the deployed composition builds that store only when
+it is handed a sqlite connection (`src/construction_pm/http/production_composition.py:470`), so a
+Postgres-backed deployment carried two registers that no recorded version owned. The capability they
+serve is the one the Option A row above documents from the Help edition this line treats as authority, so
+this row changes who owns those relations in the registry, not what the product claims to do.
+
+**What the step is.** `summarize-store-registers`, version 53, revision 1, appended at the registry tail
+(`src/construction_pm/deployment/migrations.py:1394` for the body, `:1578` for the entry). Its body
+imports the store's three constants and executes them in dependency order, unchanged - no paraphrased
+copy of the DDL, so a future edit to the register moves the step with it. It is additive by text
+(`CREATE TABLE IF NOT EXISTS` and `CREATE INDEX IF NOT EXISTS` only, no `ALTER`, `DROP`, `TRUNCATE`,
+`INSERT` or `UPDATE`) and by
+execution. Rule 2 is honoured in the strict sense the neighbouring tests pin: the version space stays
+contiguous `1..53`, no recorded step's identity moved, and `_validate_registry` accepts both the new
+tail and the old one. `migrations.py` went 82,338 -> 85,318 staged bytes (+2,980) at 1,981
+LF lines; the checkout copy is 87,299 bytes because `core.autocrlf=true` writes CRLF into the
+working tree.
+
+**The local gate, in three stages plus a compile pass.** `gate-step53.py`
+(@`gate-step53-1797354900.json`, `pass true`) ran the new file with `CONSTRUCTION_PM_POSTGRES_DSN`
+stripped: `6 passed, 2 skipped in 1.25s` - the two skips are precisely the two `@_live` tests, at lines 317
+and 351. The six-file migration neighbourhood - step 52's test, body-change detection, revision drift, the
+baseline-register test, the tracking-register test, and schema bootstrap, not including the new file - came
+through `33 passed, 1 skipped in 10.28s`, that single skip being step 52's own live test in a
+DSN-stripped environment. With the DSN restored, the same file under
+`-k "cold_boot or converges"` gave `2 passed, 6 deselected in 30.42s`. The first pass of this gate,
+@`gate-step53-1797354560.json` (17:09:20Z), is kept as red and is the record of three real defects:
+`1 failed, 5 passed, 2 skipped` in the new file, where a test asserted `ledger_version` 53 against a static
+double that can only answer 52; `4 failed, 29 passed, 1 skipped` in the neighbourhood, where four tests
+pinned the registry tail that step 53 extends; and `2 failed` live, where the loopback cluster was not
+running. All three were fixed on the evidence, not by loosening an assertion.
+
+One published figure from that green stage needs correcting against the raw bytes: it reports `cr: 0` for
+both touched files because it read them through universal newlines, which fold CRLF before counting. The
+working tree disagrees - `wc -l` answers 1,981 for `migrations.py` with 1,981 CR pairs present, and 407 for
+the new test file with none, because `core.autocrlf=true` normalizes the checkout but not a file this unit
+wrote. The end-of-line claim that matters is the committed one, and it is measured on the blobs of this
+commit rather than on that stage's output. After the last citation fix to the step's docstring - a line range, not a behaviour -
+both static halves re-ran together: `39 passed, 3 skipped in 14.49s`, the three skips being the two
+live tests of this unit and step 52's one live test, all gated on the same absent DSN.
+
+**The deployed gap, reproduced and retired on a real PostgreSQL.**
+`registry-parity-step53.py` (@`registry-parity-step53-1797355118.json`, `pass true`) booted both shapes on
+a loopback trust-auth PostgreSQL 16.9 cluster, database `construction_pm_test`, in three scratch schemas
+it created and dropped (`cleanup.schemas_dropped` 3), with no production connection and no write outside
+them.
+
+| phase | what ran | applied | tables | fingerprint first 16 | drift |
+| --- | --- | --- | --- | --- | --- |
+| A | registry through step 52, empty schema | 52 | 154 | `ecb09daab5aff8af` | null |
+| B | the store's three statements issued by hand, same schema | - | 156 | `0bf5edcddbf59896` | - |
+| C | full registry boot on the hand-shaped schema | `[53]` | 156 | `0bf5edcddbf59896` | null |
+| D | a second boot, nothing pending | 0 | 156 | `0bf5edcddbf59896` | null |
+| E | full registry boot on a second empty schema | 53 | 156 | `0bf5edcddbf59896` | null |
+
+Phase A is production's pre-DDL state reached through code alone: 154 tables, neither register present,
+`idx_project_summary_rollup_project` absent, and the numbers match the artifact's own
+`before.public_tables` 154. Phase B is what the 02:25Z session did - the same three constants, issued
+directly - and it moves the count to 156 and the hash, matching `after.public_tables` 156. Phase C is the
+claim this unit exists for: the next boot applies exactly one step, `[53]`, reports `table_names_gained`
+empty because the relations already exist, leaves the fingerprint exactly where the hand DDL put it, and
+reports no drift of any category. The ledger row it writes carries both hashes
+(`ledger_row_53`: `duration_ms` 1, `body_hash` true, `structure_hash` true), which is the mechanism by
+which the predicted `drift.structural` entry stops being reported. Phase D shows an idle boot applying
+nothing at all (`already_applied` 53), so a converged deployment is never re-cut - the property whose
+violation took production down on 2026-12-14, per the row above titled for the body-hash re-run. Phase E
+is the registry alone: 53 steps, 156 tables, both registers and the index present. Seven controls ran,
+all true, including a planted `ALTER TABLE project_summary_rollup ADD COLUMN l4_planted TEXT` moving the
+fingerprint and returning it when dropped, dropping both registers taking the count back by exactly 2,
+and the 16-hex comparator detecting a single-hex edit; ten verdict clauses are true in the same artifact.
+
+**What this does not change, stated so no reader infers it.** The Summarize capability is untouched.
+`_build_project_summary_store` still returns `None` for a non-sqlite connection, so the deployed route
+keeps answering `POST` 503 `SUMMARIZE_STORE_UNAVAILABLE` and `GET` 200 with `store_available=false`
+exactly as the Option A row recorded for the same database. Step 53 changes which version owns two
+relations, not which store the deployment builds. It also hardens nothing: the two registers arrive
+without row-level security, because production does not have it on them and adding it here would be a
+new divergence from the deployed shape - and, on production, a write this brief forbids.
+
+**The deployment's own fingerprint is not the one this boot produces, and that gap is now measured
+rather than assumed.** At 2026-12-15T00:27:32Z the alias that follows main answered
+`/api/health/ready` with `tables` 156, `version` 52, and `current_hash` and `recorded_hash` both
+`421eb7f3d904642b`, `drift.structural` empty and one `drift.revision` item
+(@`alias-contract-v3-1797294416.json`). A cold boot of this registry reports `0bf5edcddbf59896` at the
+same 156 tables. The two values are comparable rather than merely different: `schema_fingerprint` and its
+query are byte-identical between the served commit `1cbb18702` and the commit this branch was cut from
+(both `migrations.py` blobs hash `71899a61aa2062528ea8610c4c95a7d617a1082472a653ee4d041fab97cb1742`), and
+the function hashes `table.column:data_type:is_nullable:coalesce(default,'')` per column in
+`ORDER BY table_name, ordinal_position`. The obvious ordering explanation was tested and rejected:
+`fingerprint-order-step53.py` (@`fingerprint-order-step53-1797355454.json`) booted the registry on a
+scratch schema in 7.79 s with 53 applied and 0 failed, then read `activity_master` - 27 columns, the same
+set as the artifact's post-DDL list, the same order, and `suspend_date`/`resume_date`/`primary_resource_id`
+at ordinal positions 25/26/27 on both sides. So at least one other object in the deployed `public` schema
+differs from a cold boot at column level, and it cannot be named from local evidence: no artifact holds a
+production table or column inventory, and the read-only production DSN is no longer on disk. That
+divergence is the next unit's scope, not this one's claim; the readiness `tables` 156 and `version` 52 are
+quoted from that named probe, not from a connection.
+
+**Cluster state left behind.** The witnesses above ran while this line owned a started cluster. The
+background task that wrapped its `pg_ctl start` was stopped at its 600-second limit at 17:24:49Z, which
+terminated the postmaster tree: `pg.log` records "terminating any other active server processes" then
+"database system is shut down", `pg_controldata` reads `Database cluster state: in production` (not a
+clean shutdown) with `Latest checkpoint location 0/73CBFCE0`, and port 5432 refuses. A detached restart
+attempt did not survive either - the probe hit `0xC0000142` with 1.95 GB free of 7.91 GB, which on this
+host is memory pressure, not a Postgres fault (@`cluster-state-after-step53-1797355582.json`). The
+databases involved are this line's scratch only, and the next live unit must start the cluster, let WAL
+recovery replay from that checkpoint, and stop it with `-m fast` before releasing.
+
+**Limits, and the state of the merge.** Everything numbered here is a local boot on loopback, a git blob
+comparison, or a production figure quoted from an earlier named probe; no statement in this row is
+backed by a production connection or a production write, and none was made. The gate is the local suite
+because the account still allocates no Actions runners - the census and the blocked #2473 are recorded in
+the rows above - so this PR has no check-run rows to gate on and nothing was merged on its account. It is
+stacked on #2473's branch, which is where the register's newest row currently lives; retargeting to main
+is mechanical once that PR lands, and until then no CI claim is made for this head.

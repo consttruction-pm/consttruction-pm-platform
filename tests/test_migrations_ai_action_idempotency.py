@@ -149,7 +149,11 @@ def test_the_step_is_registered_at_the_tail_of_a_contiguous_registry() -> None:
     assert step.version == 52
     assert step.run is _initialize_ai_action_idempotency_column
     assert step.revision == 1
-    assert PRODUCTION_STEPS[-1].version == step.version
+    # Step 53 (summarize-store-registers) is the tail now. Rule 2 says a later change
+    # arrives as a new version, which is exactly why this step keeps version 52 rather
+    # than being renumbered or re-run.
+    assert PRODUCTION_STEPS[51].version == step.version
+    assert PRODUCTION_STEPS[-1].name == "summarize-store-registers"
     assert [entry.version for entry in PRODUCTION_STEPS] == list(
         range(1, len(PRODUCTION_STEPS) + 1)
     )
@@ -166,8 +170,10 @@ def test_a_database_recorded_through_step_51_applies_only_the_new_step() -> None
 
     report = apply_migrations(connection)  # type: ignore[arg-type]
 
-    assert [step["version"] for step in report.applied] == [52]
-    assert [step["name"] for step in report.applied] == [_STEP_NAME]
+    # 53 is the summarize store registers, pending here for the same reason 52 is.
+    assert [step["version"] for step in report.applied] == [52, 53]
+    assert [step["name"] for step in report.applied] == [_STEP_NAME,
+                                                         "summarize-store-registers"]
     assert not report.failed
     assert report.drift is None, report.drift
     assert sorted(report.already_applied) == list(range(1, 52))
