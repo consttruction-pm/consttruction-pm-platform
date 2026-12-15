@@ -1051,7 +1051,7 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
   // applications to the Tools menu", and "<Menu_Name> Required. The text to be shown in the Tools
   // menu"). They go straight onto the Tools menu in the served order — the tenant's entries first,
   // then the open project's own — because the /menu read already applied Help's rules: a
-  // <VisibleInMenu>N</VisibleInMenu> row is absent (23092) and a row Help disables through 23048
+  // <VisibleInMenu>N</VisibleInMenu> row is absent (23092-23093) and a row Help disables through 23048-23049
   // or 23089-23091 arrives with `enabled: false` plus the reason, which this shell states instead
   // of re-deriving from its own guess about which projects are open.
   const externalApplicationItems: DesktopMenuItem[] = (state.externalApplications ?? []).map(

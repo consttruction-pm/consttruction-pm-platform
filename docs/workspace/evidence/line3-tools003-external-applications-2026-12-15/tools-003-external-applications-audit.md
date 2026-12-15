@@ -33,9 +33,9 @@ requiredness and value domains:
 | --- | --- | --- | --- |
 | `<Menu_Name>` | 23042 | 425 | "Required. The text to be shown in the Tools menu." |
 | `<APIApplication>` | 23043-23044 | 425 | "Required. Specifies whether to invoke the P6 Integration API when opening the application. Possible values are Y" and "N." |
-| `<Application>` | 23046 | 425 | "Required. The path and name of the .exe file to be opened." |
+| `<Application>` | 23046-23047 | 425 | "Required. The path and name of the .exe file to be opened." |
 | `<EnableIfNoProjects>` | 23048-23049 | 425 | "Required. Specifies whether the application should show in the tools menu even if there are no projects open." |
-| `<Parameters>` | 23064 | 426 | "Optional. Specifies any parameters to be passed to the application." Then 22 tokens (23067-23088), beginning `$USER`, `$ENC_PASSWORD`, `$PROJECT_IDS`, `$CURRENT_DBNAME`. |
+| `<Parameters>` | 23064-23065 | 426 | "Optional. Specifies any parameters to be passed to the application." Then 22 tokens (23067-23088), beginning `$USER`, `$ENC_PASSWORD`, `$PROJECT_IDS`, `$CURRENT_DBNAME`. |
 | `<VisibleInMenu>` | 23092-23093 | 426 | "Required. Specifies whether the menu item should be visible in the Tools menu. Possible values are Y and N." |
 | `<Working_Dir>` | 23094-23096 | 426 | "Required. The working directory of the application to be called." |
 
@@ -43,8 +43,8 @@ Two display rules decide the menu, and they are the row's acceptance criteria:
 
 * 23089-23091 (p. 426): "If you specify the $PROJECT_CODES or $PROJECT_IDS parameters, the menu
   item will be disabled on the Tools menu when you do not have any projects open." `<EnableIfNoProjects>`
-  (23048) is the override for showing a row with nothing open, and 23089-23091 is the exception to it.
-* 23092 (p. 426): `<VisibleInMenu>` N keeps the entry defined but out of the menu.
+  (23048-23049) is the override for showing a row with nothing open, and 23089-23091 is the exception to it.
+* 23092-23093 (p. 426): `<VisibleInMenu>` N keeps the entry defined but out of the menu.
 
 Who may change the dictionary is Chapter 14's Admin > Security Profiles, two separate options
 (pages 485 and 489 of the corpus; footers "Page 31 of 49" and "Page 35 of 49"):
@@ -52,7 +52,7 @@ Who may change the dictionary is Chapter 14's Admin > Security Profiles, two sep
 * 26202-26204: "Administer Global External Applications option — Determines whether the profile will
   enable users to create, modify, and remove entries in the list of global external applications in
   P6 Professional."
-* 26415-26416: "Administer Project External Applications option — Determines whether the profile will
+* 26415-26417: "Administer Project External Applications option — Determines whether the profile will
   enable users to modify entries in the External Applications feature in P6 Professional."
 
 ## 2. Obligations this unit takes on
@@ -87,7 +87,17 @@ a fiction; the commit chain is:
 `eff697ea3` (Help citation repair) → `05efd2ae7` (step-53 registry-tail sweep) → `41b974a77` (merge of
 main `d27fd5837`, CB-34) → `948f6b96b` (regenerated shortcut catalogue) → `5cef18e10` (Help's parameter
 sentence quoted verbatim) → `e040804e9` (merge of main `c4c69644c`, CB-34b) → `c6b2ba486` (merge of main
-`1ab097a32`: SC-30 #2469 and the AI-assistant tool wiring #2468) = final head.
+`1ab097a32`: SC-30 #2469 and the AI-assistant tool wiring #2468) → `0da8ff9f8` (the Chromium walk and
+this evidence bundle committed) → `5b197b73c` (merge of main `bb9cb6863`: CB-35 #2474 and the assistant
+tools #2476 #2477 #2479) → `86089397b` (the witness gate reads available commit, not free RAM) →
+`c0674cb8b` (the gate may escalate to a reachable commit floor) → `3c330c648` (the witness leg reports
+its own exit) = landing head.
+
+Only `docs/` paths changed from `5b197b73c` onward — `tools003-c0674cb8b-merge-attribution.txt` prints the
+tree-wide diff (one file, the witness driver) next to the area blobs, which are identical on both heads:
+`src=5a28cf796`, `tests=24ddbbdf4`, `apps=ae9be77f5`, `pyproject.toml=9137a06b3`, matrix
+`2e9739e14`. Its negative control is the witness driver itself, `ae51510f5` versus `9e5f1482c`, so the
+identical rows are a carry finding rather than a comparator that cannot see a change.
 
 **Merge attribution, first main move** — `tools003-948f6b96b-merge-attribution.txt` (attributed against
 the merge commit itself, not a later tip): merge_base `fee8081b5`, unit delta 34 files, incoming main
@@ -111,6 +121,28 @@ attributed per side from the pre-merge tips and both wirings survive the auto-me
 mine +290 with 36 `external_application` references present; runtime: their +69/−43 / mine +31 with 8
 `external_application` and 30 `scenario` references coexisting. `styles_HEAD == styles_unit`, so
 `apps/web/styles.css` is still this unit's version.
+
+**Merge attribution, fourth main move** — `tools003-5b197b73c-merge-attribution.txt`: merge_base
+`1ab097a32`, unit delta 62 files (this branch now carries the evidence bundle and the Chromium walk),
+incoming main delta 28, `merge-tree` exit 0 with an empty conflict list, predicted
+`8c4bce338913fa181e6093dac0657ee02a7e6894` == the merge commit's tree. Main arrived as four commits —
+CB-35 #2474 (the shortcuts search surviving a repaint and a dismissal) and the assistant tools #2476
+#2477 #2479 — and four files moved on **both** sides: `apps/web/src/workspace-desktop-shell.ts`, its
+test, `src/construction_pm/deployment/production_runtime.py` and `src/construction_pm/preview/runtime.py`.
+So `src_HEAD=5a28cf796`, `tests_HEAD=24ddbbdf4` and `client_src_HEAD=7e849c5b3` each differ from both
+parents and no leg carries. `styles_base == styles_main == f71c695e58` while `styles_unit ==
+styles_HEAD == 889d47ed28`: main moved `apps/web/styles.css` not at all since the merge base, so the
+difference there is this unit's own edit and the auto-merge kept it whole. The one mechanical risk CB-35 carried was the generated shortcut
+catalogue, whose second column is each `DESKTOP_SHORTCUTS` row's physical line number and whose rows live
+in the file CB-35 edited; `scan-shortcut-catalogue.mjs --check` on the merged tree still prints
+`CHECK OK: 26 shortcut rows match DESKTOP_SHORTCUTS.` with `check_exit=0`
+(`tools003-shortcut-catalogue-check.txt`), so CB-35 added no rows above the Tools block and no
+regeneration was owed this time. `matrix_HEAD == matrix_main == 2e9739e14`: the matrix row is stamped
+after this gate, on main's version. Both sides' wiring was read back out of the merged blobs rather than
+assumed from a clean exit: `preview/runtime.py` carries 8 `external_application` and 30 `scenario`
+references, `deployment/production_runtime.py` carries 3 `external_application` references, and
+`workspace-desktop-shell.ts` carries 12 `externalApplication` references next to CB-35's 16
+shortcut-search references.
 
 SC-30 is the same defect class this unit repaired by hand: it makes "a cite of a printed page must be
 given the sentence that page prints" a committed test. Two of its new instruments scan the tree, so the
@@ -159,7 +191,94 @@ keyed bytecode on `co_firstlineno`, so a comment that added one physical line re
 change on 883 shifted lines. Fixing that is the negative-control rule applied to the tool, not the code.
 
 
+**Why the local gate reads commit and not free RAM** — `tools003-86089397b-legs.txt` and
+`tools003-5b197b73c-legs.txt`. The first combined-head chain admitted a pure `compile()` sweep at
+`FREE_GB=1.8 BUSY_NODE=0` and the interpreter died with `MemoryError` after 3,276 ms, and admitted
+`npm test` on the same tree, which died with SIGABRT (`NPM_TEST_EXIT=134`) after 40,370 ms. Those are
+this machine's verdicts, not the tree's, and the readout named the reason: `FREE_GB=2.13 COMMIT_GB=0.55`
+with `BUSY_NODE=0 PYTHON=1 CHROME=0`. Windows reports free physical RAM from the standby list, while a
+malloc fails against the commit limit (RAM plus `D:\pagefile.sys`), and four sibling lines' node and
+Chrome hold most of that charge. `tools003-host-readout.ps1` therefore prints
+`GlobalMemoryStatusEx().ullAvailPageFile` as `COMMIT_GB`, every leg requires both numbers, and a failed
+attempt is classified before anything is concluded from it: `MemoryError`, "cannot allocate memory", "No
+space left on device", "Insufficient system resources" and exit 137 are retried on a fresh window, a
+syntax or assertion failure is not. `tools003-86089397b-legs.floorhistory.txt` keeps the rounds where even
+the new floor was unreachable (`COMMIT_GB` 0.43/0.81/0.54) instead of quietly deleting them.
+
+**Gates on the landing head** — `tools003-c0674cb8b-legs.txt`. Three of the four legs are green there, and
+each number is quoted from the transcript that produced it:
+
+- compile sweep over every `.py` under `src` and `tests`: `COMPILE_SWEEP files=1450 failures=0`,
+  `compile_attempt=1 compile_exit=0 compile_ms=72952`, granted at round 8 in `mode=escalated` with
+  `FREE_GB=2.07 COMMIT_GB=0.52`.
+- served HTTP witness (`tools003-served-witness.py`, port 4202, no browser): `SERVED_EXIT=0
+  served_ms=23372` and `TOOLS003_SERVED_SUMMARY checks=36 passed=36 failed=0`
+  (`tools003-c0674cb8b-legs.txt.served.1`, per-check lines in `tools003-served.json`).
+- `npm test` in `apps/web` — `tsc -p tsconfig.test.json`, then `tsx --test src/*.test.ts`, then two
+  Node runners: `NPM_attempt=1 NPM_TEST_EXIT=0 npm_test_ms=68155`, with the three runners reporting
+  2,292, 16 and 2 tests and `fail 0`, `cancelled 0`, `skipped 0` in each (`tools003-c0674cb8b-npm-test.txt`).
+  The three are stated separately on purpose: they are three processes over disjoint files, and a single
+  total would be arithmetic nobody measured.
+
+The fourth leg, the Chromium walk of `apps/web/e2e/external-applications-v26.mjs`, is **not** green on
+this head and the reason is the host: `WITNESS_EXIT=1` in `tools003-c0674cb8b-browser-witness-r8.txt`.
+Everything up to the browser worked — `build_exit=0 build_ms=87839` and `server_ready_after_s=7
+health_code=200` — then the profile-grant interpreter died inside `enum.py` with `MemoryError: Out of
+memory interning an attribute name` while importing `construction_pm.p6_field_registry`, and Chromium
+exited with `Failed to load Chrome DLL … Insufficient system resources exist to complete the requested
+service. (0x5AA)`. The host at the end of that run read `FREE_GB=1.52 COMMIT_GB=0.16`. That attempt is
+kept rather than erased because it also exposed an instrument defect: the chain's summary line printed
+`legs_summary … browser=0` while the transcript said `WITNESS_EXIT=1`, because the driver ended on an
+`echo`, so a wrapper's exit stood in for the leg's. `3c330c648` makes the driver exit with the witness's
+code, label a memory failure `witness_starved=yes`, demand three consecutive quiet rounds at a 3.0 GB
+commit floor instead of one spike at 2.4, and record `host_pre_grant` and `host_pre_witness` so the spend
+between a grant and a launch is visible.
+
+**Citation ranges made exact, second sweep** — `tools003-help-citations-verify.py` and
+`tools003-cite-range-ast-proof.py`. The first sweep (`tools003-citation-fix-ast-proof.py`, three files)
+corrected numbers that pointed at the wrong line; this one checked whether a cite naming a *single* line
+actually named the whole sentence, which a grep for the first line cannot distinguish. The verifier
+therefore matches each phrase against the joined text of the cited range, so a range that stops short of a
+wrapped sentence fails: `CITATION_VERIFY quotes=20 problems=0 controls_fired=3/3 controls_ok=True`, with two
+negative controls and one positive control — the positive one matters, because a checker that reports no
+problems proves nothing until the same phrase is shown to still pass at its real range (`23089-23091`). The
+short cites were the sentence "Possible values are Y and N", held at 23044 where it runs to 23045 and
+at 23092 where the whole sentence sits on 23093 (23092-23093 where a cite names tag and sentence together);
+`<EnableIfNoProjects>` 23048 → 23048-23049; and the project box 26415-26416 → 26415-26417, with the
+quoted sentence 26416 → 26416-26417. §1's table separately widens `<Application>` 23046 → 23046-23047
+and `<Parameters>` 23064 → 23064-23065. Nine committed files carry
+the repair — `src/construction_pm/external_application_api.py`, `external_application_persistence.py`,
+`http/wsgi.py`, `tests/test_external_application_api.py`, and under `apps/web` the two shell modules,
+`main.ts`, their test, and the walk — and every one of them is comment-only: the four Python files report
+`ast_equal=True code_equal=True` and the five TypeScript/JavaScript files report
+`comment_only_lines=True`, against four controls that each fire (`planted_literal_caught=True
+docstring_only_ignored=True planted_statement_caught=True comment_shift_ignored=True`), so
+`CITATION_SWEEP files=9 behaviour_changes=0`. Under that proof the three green legs above carry across the
+repair — no statement, literal, error code or bytecode object moved — and the legs still to be measured run
+on the repaired tree.
+
+**What the Chromium walk covers** — `apps/web/e2e/external-applications-v26.mjs`, eleven `scenario(...)`
+calls whose names the source keeps in Persian. The list is this unit's own coverage claim, and it is a
+description of the code, not a pass record; the pass record is the `Scenarios: N passed, M failed` line a
+run appends to its transcript.
+
+| id | source line | what it drives |
+| --- | --- | --- |
+| 01 | 299 | an empty dictionary: no Tools rows, and both read endpoints answer `[]` |
+| 02 | 311 | four entries written with Help's seven tags plus an idempotency key — three global, one project |
+| 03 | 338 | after a reload the menu shows the served order, a `VisibleInMenu=N` row is absent from the DOM, and no row is disabled while a project is open (`:350`) |
+| 04 | 357 | a row click opens the window saying the command line is ready but not run, and no password is sent |
+| 05 | 389 | the project-scoped row opens its own window carrying the "this project" label |
+| 06 | 404 | Close removes the window from the DOM |
+| 07 | 412 | an edit saves with the right revision and a stale one answers 409 without touching the record |
+| 08 | 431 | a row's history shows every revision-guarded write with its edit number |
+| 09 | 444 | a delete without the row's revision is refused; with it, the row leaves both the list and the menu |
+| 10 | 466 | a role without the Chapter 14 box can read the menu but is refused every write |
+| 11 | 493 | the window and the menu render at 1280×720 without overflow |
+
 ## 5. Decisions left to the owner
+
+
 
 Five decisions are recorded in the code rather than resolved by invention, and they are the reason
 this row is WIRED_WRITE and not VERIFIED.
@@ -178,7 +297,7 @@ addition because the XML file's document order has no equivalent in a table.
 
 **D3 — the project box is worded narrower than the global one.** Ch. 14 gives the global option
 "create, modify, and remove entries" (26203-26204) and the project option only "modify entries in the
-External Applications feature" (26416). This unit reads that as: the project box guards project-scope
+External Applications feature" (26416-26417). This unit reads that as: the project box guards project-scope
 writes, and it does not invent a third box for project-scope create and delete. If the owner wants
 project create/remove gated separately, that is a wording decision, not a code gap.
 
@@ -222,7 +341,16 @@ cd apps/web && npm test
 ```
 
 Artifacts in this directory: `tools003-served-witness.py`, `tools003-served-witness-raw.txt`,
-`tools003-served.json`, the merge-attribution file per combined head, and the gate log per head.
+`tools003-served.json`, the merge-attribution file per combined head, the four-leg gate log per head
+(`tools003-<head>-legs.txt`, with the served body in `…legs.txt.served` and the client totals in
+`…npm-test.txt`), the Chromium driver `tools003-browser-witness.sh` and its per-run transcript
+(`tools003-<head>-browser-witness-r8.txt`), and the floor history that records the rounds where even the
+commit floor was unreachable (`tools003-86089397b-legs.floorhistory.txt`). The citation tools and their
+transcripts are here too — `tools003-help-citations-verify.py` (run:
+`tools003-3c330c648-help-citations-verify.txt`), `tools003-cite-range-ast-proof.py` (run:
+`tools003-3c330c648-cite-range-ast-proof.txt`), the first sweep's `tools003-citation-fix-ast-proof.py`
+(run: `tools003-citation-sweep-proof.txt`), and the raw corpus greps the cites came from
+(`tools003-help-citations-grep.txt`).
 
 ## 7. What this unit does not prove
 
@@ -235,8 +363,11 @@ Artifacts in this directory: `tools003-served-witness.py`, `tools003-served-witn
   `apps/web/src/workspace-external-applications.test.ts:182` and `:319`, but the preview shell always
   has the project named in the URL open, so no served window in this deployment can reach a
   zero-open-project menu. The row's stamp therefore names the walk's coverage and this limit together.
-* The render evidence is the walk's own 1280×720 pass (scenario 11), not a pass on the operator's 4188
-  preview; that click is still the owner's.
+* The render case is the walk's scenario 11 at 1280×720, and no browser pass is claimed for it yet: the
+  only Chromium transcript in this bundle, `tools003-c0674cb8b-browser-witness-r8.txt`, was starved by the
+  host before the browser loaded (§4), so the row's stamp names the walk as wired and not as verified in a
+  browser. Even once it is green, the render evidence is the walk's own viewport, not a pass on the
+  operator's 4188 preview; that click is still the owner's.
 * It does not prove the entitlement path through the administrator's own window for the signed-in
   identity. The preview login offers demo personas, and Admin > Users mints its own `usr-…` ids, so no
   served window can attach a profile to the persona the witness signs in as. Phase D proves the served

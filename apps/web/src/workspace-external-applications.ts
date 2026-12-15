@@ -127,7 +127,7 @@ function requiredText(value: unknown, field: string, maxChars: number): string {
   return value;
 }
 
-/** Help's "Possible values are Y and N" (23044, 23092), plus the JSON boolean a client may send. */
+/** Help's "Possible values are Y and N" (23044-23045, 23093), plus the JSON boolean a client may send. */
 function flagToBoolean(value: unknown, field: string): boolean {
   if (value === true || value === "Y") return true;
   if (value === false || value === "N" || value === undefined || value === null) return false;

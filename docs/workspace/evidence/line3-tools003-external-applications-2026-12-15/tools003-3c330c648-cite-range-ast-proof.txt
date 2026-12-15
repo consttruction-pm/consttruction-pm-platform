@@ -1,0 +1,11 @@
+controls: planted_literal_caught=True docstring_only_ignored=True planted_statement_caught=True comment_shift_ignored=True
+src/construction_pm/external_application_api.py: ast_equal=True code_equal=True lines_different=4 bytes=28557->28581
+src/construction_pm/external_application_persistence.py: ast_equal=True code_equal=True lines_different=2 bytes=41203->41209
+src/construction_pm/http/wsgi.py: ast_equal=True code_equal=True lines_different=1 bytes=12742->12754
+apps/web/src/workspace-external-applications.ts: comment_only_lines=True differing=2 (parses under tsc; the client suite is its gate)
+apps/web/src/main.ts: comment_only_lines=True differing=2 (parses under tsc; the client suite is its gate)
+apps/web/src/workspace-desktop-shell.ts: comment_only_lines=True differing=2 (parses under tsc; the client suite is its gate)
+apps/web/src/workspace-desktop-shell.test.ts: comment_only_lines=True differing=4 (parses under tsc; the client suite is its gate)
+tests/test_external_application_api.py: ast_equal=True code_equal=True lines_different=1 bytes=19171->19171
+apps/web/e2e/external-applications-v26.mjs: comment_only_lines=True differing=2 (parses under tsc; the client suite is its gate)
+CITATION_SWEEP files=9 behaviour_changes=0

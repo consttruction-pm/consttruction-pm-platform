@@ -13,7 +13,7 @@ runs (``privilege_gates.route_privilege``), and ``privilege_granted`` is asked a
 write path reached by another caller — a future command surface, a test, a batch — cannot skip
 the box. Both halves cite the same two Help sentences: "create, modify, and remove entries in
 the list of global external applications" (26203-26204) and "modify entries in the External
-Applications feature" (26416).
+Applications feature" (26416-26417).
 
 The service never starts a process. :meth:`ExternalApplicationService.resolve` returns the
 resolved command line and says, in the payload itself, that no execution happened — Help's
@@ -279,8 +279,8 @@ class ExternalApplicationService:
 
         Both lists are read — the tenant's global entries and the open project's own — and
         concatenated global-first, each in ``sort_order``. Entries with
-        ``<VisibleInMenu>N</VisibleInMenu>`` are absent, exactly as 23092 makes them absent
-        from P6's menu, and the rest carry the ``enabled`` answer Help's 23048 and 23089-23091
+        ``<VisibleInMenu>N</VisibleInMenu>`` are absent, exactly as 23092-23093 makes them absent
+        from P6's menu, and the rest carry the ``enabled`` answer Help's 23048-23049 and 23089-23091
         rules give for this selection.
         """
 
@@ -702,7 +702,7 @@ def record_from_payload(
     JSON booleans are accepted for the three flags and normalised to Help's Y/N: the register
     stores the XML spelling, and a client that sends ``true`` means the same thing. Anything
     else — a string, a number, ``null`` — is refused instead of coerced, because Help gives the
-    flags no third value (23044, 23092).
+    flags no third value (23044-23045, 23093).
     """
 
     def flag(field: str, default: str = NO) -> str:

@@ -94,7 +94,7 @@ class ProjectLifecycleWsgiApp:
             or (path.startswith("/api/projects/") and "/p6/apply-actuals" in path)
             # The Tools menu read decides Help's two display rules from the shell's open
             # projects, and a launch substitutes tokens from the same selection (corpus
-            # 23048, 23089-23091, 23092); the register list filters with ?visible and ?limit,
+            # 23048-23049, 23089-23091, 23092-23093); the register list filters with ?visible and ?limit,
             # and the guarded delete names its row only as ?expected_revision. Dropping the
             # query here would silently answer every Tools read with the unfiltered default.
             or (path.startswith("/api/projects/") and "/external-applications" in path)

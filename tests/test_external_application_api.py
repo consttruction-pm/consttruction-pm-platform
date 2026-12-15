@@ -1,7 +1,7 @@
 """The external-application service: two privilege boxes, one menu, and no spawned process.
 
 Help v26 Ch. 14 gives the dictionary two owners, quoted in the corpus at 26202-26204 and
-26415-26416: a global "Administer Global External Applications" box over the tenant-wide entries
+26415-26417: a global "Administer Global External Applications" box over the tenant-wide entries
 and a project "Administer Project External Applications" box over the rows of one project. This
 file pins that split at the boundary where it is decided -- which entitlement key a write asks
 for, and what happens when the profile does not hold it -- together with Ch. 11's menu rules:

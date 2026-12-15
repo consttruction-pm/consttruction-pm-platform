@@ -14,7 +14,7 @@ Field names and value domains are Help's own, read out of the tag table at 23041
 ``Menu_Name``, ``APIApplication``, ``Application``, ``EnableIfNoProjects``, ``Parameters``,
 ``VisibleInMenu``, ``Working_Dir`` — including Help's Y/N spelling, so one record maps 1:1
 onto one ``<External_Applications>`` node. Two additions are CUBI's and are named as such:
-``scope`` (the two privilege boxes of Ch.14, 26202-26204 and 26415-26416, are two lists, not
+``scope`` (the two privilege boxes of Ch.14, 26202-26204 and 26415-26417, are two lists, not
 one) and ``sort_order`` ("defined order"; the XML file's document order has no equivalent in
 a table).
 
@@ -44,7 +44,7 @@ GLOBAL_SCOPE = "global"
 PROJECT_SCOPE = "project"
 EXTERNAL_APPLICATION_SCOPES = (GLOBAL_SCOPE, PROJECT_SCOPE)
 
-# Help's own value domain for the three flags: "Possible values are Y and N" (23044, 23092).
+# Help's own value domain for the three flags: "Possible values are Y and N" (23044-23045, 23093).
 YES = "Y"
 NO = "N"
 EXTERNAL_APPLICATION_FLAGS = (YES, NO)

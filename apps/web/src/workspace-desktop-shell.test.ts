@@ -2255,8 +2255,8 @@ test("an open whose handler re-renders shows the dialog that render produced", (
 // ---------------------------------------------------------------- TOOLS-003 dictionary rows
 //
 // Help v26 Ch.11 (matrix row 113) puts the administrator's applications on the Tools menu, and its two
-// display rules — VisibleInMenu hides a row (23092) and a token that needs an open project is disabled
-// when none is (23048, 23089-23091) — arrive as the served row's enabled pair. The shell renders that
+// display rules — VisibleInMenu hides a row (23092-23093) and a token that needs an open project is disabled
+// when none is (23048-23049, 23089-23091) — arrive as the served row's enabled pair. The shell renders that
 // pair in the served order; it neither counts open projects nor hides a row on its own.
 
 const DICTIONARY_ROWS: ExternalApplicationMenuRow[] = [

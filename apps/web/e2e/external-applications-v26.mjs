@@ -7,7 +7,7 @@
  * and gives the row seven tags (23040-23096). Matrix row 113 asks the browser two things: that the
  * menu shows the administrator's entries the way the served dictionary describes them, and that
  * pressing one says what this deployment actually did. Chapter 14 (printed pp. 31 and 35 of 49,
- * corpus 26202-26204 and 26415-26416) gives the two boxes that decide who may write.
+ * corpus 26202-26204 and 26415-26417) gives the two boxes that decide who may write.
  *
  * Everything here runs against the real preview runtime: the rows are created through the served
  * `/api/projects/<id>/external-applications` routes from the signed-in page, the menu is the shell's

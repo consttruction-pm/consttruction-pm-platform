@@ -486,7 +486,7 @@ const activeResourceDictionaryInflight = new Set<string>();
 /**
  * TOOLS-003: the Tools rows of the administrator's external-application dictionary, read from the
  * served /menu endpoint rather than assembled here. Help's two display rules — VisibleInMenu hides a
- * row (23092) and an entry whose tags need an open project is disabled when none is (23048,
+ * row (23092-23093) and an entry whose tags need an open project is disabled when none is (23048-23049,
  * 23089-23091) — are the server's answer, carried in each row's enabled pair. The key includes the
  * open tab set, because that set is one of the inputs those rules read.
  */

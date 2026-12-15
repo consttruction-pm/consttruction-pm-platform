@@ -41,6 +41,11 @@ ESC_FLOOR="${ESC_FLOOR:-2.2}"
 ROOMY="${ROOMY:-0}"
 MAX_ROUNDS="${MAX_ROUNDS:-40}"
 SHA=$(git -C "$ROOT" rev-parse --short HEAD)
+# The transcript stamps the head it claims to have tested, so the reader has to know whether the built
+# bundle came from that head or from that head plus whatever was in the working tree. Docs and gate
+# scripts are excluded because they are not what esbuild and the preview server compile.
+CODE_DIRS=$(git -C "$ROOT" status --porcelain -- src tests apps pyproject.toml 2>/dev/null)
+CODE_DIRTY=no; [ -n "$CODE_DIRS" ] && CODE_DIRTY=yes
 OUT="$EV/tools003-$SHA-browser-witness-$TAG.txt"
 DONE="$TMP/tools003-browser-$TAG.done"
 DB="$TMP/tools003-browser-$TAG.sqlite3"
@@ -91,6 +96,7 @@ HOST_AT_GATE="$READOUT"
 
 {
   echo "TOOLS-003 browser witness — head $SHA (run $TAG)"
+  echo "worktree_code_dirty=$CODE_DIRTY ${CODE_DIRS:+dirty_paths=$(echo "$CODE_DIRS" | tr '\n' ' ')}"
   echo "started_utc=$(date -u +%Y-%m-%dT%H:%M:%SZ)  port=$PORT  host_at_gate=$HOST_AT_GATE"
   echo "runner=apps/web/e2e/external-applications-v26.mjs database=$(basename "$DB")"
 } > "$OUT" 2>&1
