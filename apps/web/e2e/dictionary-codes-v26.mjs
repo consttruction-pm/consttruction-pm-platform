@@ -39,7 +39,9 @@
  *     stated as un-persistable rather than drawn as working controls;
  *   - fa/RTL renders the same contract;
  *   - the run leaves no exception, console error or 5xx, and the only dictionary
- *     writes are the two creates this witness asked for.
+ *     writes are the two creates this witness asked for;
+ *   - apps/web is clean when the browser starts, so the artifact's `gitHead` credits
+ *     the commit that produced the served bundle (`appsWebStatusAtCapture`).
  *
  * Usage:
  *   CUBI_TESTED_CODE_SHA=<sha> node e2e/dictionary-codes-v26.mjs
@@ -47,6 +49,7 @@
  */
 
 import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import {
@@ -110,6 +113,20 @@ function record(id, name, status, details = {}) {
   scenarios.push({ ...details, id, name, status, at: new Date().toISOString() });
   log(`  ${status.toUpperCase()} ${id}. ${name}`);
 }
+
+const repoRoot = join(import.meta.dirname, "..", "..", "..");
+/**
+ * The preview serves a bundle built from the working tree, so `gitHead` only attributes the answer to a
+ * commit while that tree is clean. The reading is taken before the browser starts and recorded in the
+ * artifact: the evidence document quotes this field instead of asserting cleanliness in prose.
+ */
+function appsWebWorktreeStatus() {
+  return execFileSync("git", ["status", "--porcelain", "--", "apps/web"], { cwd: repoRoot })
+    .toString()
+    .split(/\r?\n/)
+    .filter(Boolean);
+}
+let appsWebStatusAtCapture = [];
 
 /** Fail fast: a red scenario stops the run so its cause is not buried under cascades. */
 async function scenario(id, name, body) {
@@ -448,6 +465,11 @@ function dictionaryWrites(list) {
 }
 
 async function main() {
+  appsWebStatusAtCapture = appsWebWorktreeStatus();
+  assert(
+    appsWebStatusAtCapture.length === 0,
+    `apps/web is dirty at capture, so no commit could be credited with this answer: ${appsWebStatusAtCapture.join(" | ")}`,
+  );
   let runtime = null;
   if (!baseUrl) {
     runtime = await startManagedRuntime();
@@ -483,6 +505,7 @@ async function main() {
     baseUrl,
     gitHead: gitHead(),
     testedCodeSha,
+    appsWebStatusAtCapture,
     evidenceCommitSha,
     capturedAt: new Date().toISOString(),
     helpTopics: [
@@ -821,6 +844,7 @@ main()
       baseUrl,
       gitHead: gitHead(),
       testedCodeSha,
+      appsWebStatusAtCapture,
       scenarios,
       exceptions,
       consoleErrors,
