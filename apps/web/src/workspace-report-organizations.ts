@@ -295,6 +295,48 @@ export function defaultReportBatchesState(): ReportBatchesDialogState {
 }
 
 /**
+ * The state a *read* of the group outline leaves behind - opening the window or pressing
+ * Reload, the two moments the register is re-declared.
+ *
+ * `draft.editing` names the row the operator had double-clicked to rename (Help p.127: "To
+ * change a report group name, double-click it") and `draft.name` is the text typed into that
+ * inline editor. Both describe a visit that has ended: reopened on a read, the outline Help
+ * documents is the register, never a half-typed rename aimed at a row this read may no longer
+ * return. The rows themselves follow the other half of the rule - a failed read says what the
+ * service answered and keeps the outline the operator could already see, so a transport blip
+ * never empties a register. Same contract the code dictionaries ship (`dictionaryReadResult`).
+ */
+export function reportGroupsReadResult(
+  previous: ReportGroupsDialogState,
+  outcome: { ok: true; groups: readonly ReportGroupRecord[] } | { ok: false; error: string },
+): ReportGroupsDialogState {
+  const cleared = { ...previous, draft: defaultReportGroupsDraft(), busy: false };
+  return outcome.ok
+    ? { ...cleared, groups: [...outcome.groups], loaded: true, error: null }
+    : { ...cleared, loaded: false, error: outcome.error };
+}
+
+/**
+ * The state a *read* of the batch register leaves behind.
+ *
+ * `draft.editing` is the batch whose members were being rearranged and `results` is the
+ * per-member outcome of one specific Run (the type comment says as much). Both are one-shot
+ * facts about the action that produced them, so a read replaces them exactly as the outline
+ * does; `batches` and `reports` follow the last-good rule.
+ */
+export function reportBatchesReadResult(
+  previous: ReportBatchesDialogState,
+  outcome:
+    | { ok: true; batches: readonly ReportBatchRecord[]; reports: readonly ReportDefinition[] }
+    | { ok: false; error: string },
+): ReportBatchesDialogState {
+  const cleared = { ...previous, draft: defaultReportBatchesDraft(), results: null, busy: false };
+  return outcome.ok
+    ? { ...cleared, batches: [...outcome.batches], reports: [...outcome.reports], loaded: true, error: null }
+    : { ...cleared, loaded: false, error: outcome.error };
+}
+
+/**
  * The outline reads the whole form back on every action, so a typed name is
  * never lost by a re-render. The hidden `editing` field distinguishes an edit
  * of a stored group from a create; the parent select offers only stored ids

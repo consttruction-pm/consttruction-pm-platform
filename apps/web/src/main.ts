@@ -140,6 +140,7 @@ import {
   setReportWizardSubject,
   storeReportWizard,
   validateReportWizardDraft,
+  reportWizardReadResult,
   type ReportWizardAction,
   type ReportWizardDraft,
   type ReportWizardPreview,
@@ -159,6 +160,8 @@ import {
   planGroupMove,
   updateReportBatch,
   updateReportGroup,
+  reportBatchesReadResult,
+  reportGroupsReadResult,
   type ReportBatchesAction,
   type ReportBatchesDialogState,
   type ReportBatchesDraft,
@@ -177,6 +180,7 @@ import {
   priorityRowAdd,
   priorityRowMove,
   priorityRowRemove,
+  levelResourcesReadResult,
   type LevelResourcesAction,
   type LevelResourcesActionPayload,
   type LevelResourcesDialogState,
@@ -184,8 +188,8 @@ import {
 import {
   ALL_PORTFOLIO_KEY,
   loadPortfolioSelection,
-  portfolioDraftKey,
   storePortfolioSelection,
+  portfolioReadResult,
   type PortfolioSelectionDialogState,
 } from "./workspace-portfolio.js";
 import {
@@ -196,6 +200,7 @@ import {
   runSummarize,
   summarizeDraftIssues,
   summarizeScopeOfCommand,
+  summarizeReadResult,
   type SummarizeAction,
   type SummarizeActionPayload,
   type SummarizeDialogState,
@@ -245,6 +250,7 @@ import {
   publishSnapshotDocument,
   trackingPublishRows,
   trackingLayoutSections,
+  publishLayoutsReadResult,
   type PublishLayoutColumn,
   type PublishLayoutKind,
   type PublishLayoutRow,
@@ -4198,17 +4204,11 @@ function renderApp(
     reportWizardReopen();
     try {
       const loaded = await loadReportWizardModel(aiTransport, state.context);
-      reportWizardState = loaded.ok
-        ? {
-            step: "subject",
-            draft: defaultReportWizardDraft(state.context.project_id),
-            catalogue: loaded.catalogue,
-            reports: loaded.reports,
-            preview: null,
-            busy: false,
-            error: null,
-          }
-        : { ...currentReportWizardState(), catalogue: null, reports: [], busy: false, error: loaded.error };
+      // The wizard's own read-result rule: a read starts at the subject step with an empty
+      // draft and no preview, and a failed read cannot leave a previous visit's preview up.
+      reportWizardState = reportWizardReadResult(currentReportWizardState(), loaded.ok
+        ? { ok: true, catalogue: loaded.catalogue, reports: loaded.reports, seed: state.context.project_id }
+        : { ok: false, error: loaded.error });
     } finally {
       reportWizardLoading = false;
       reportWizardReopen();
@@ -4361,15 +4361,7 @@ function renderApp(
     publishLayoutsReopen(kind);
     try {
       const read = await readPublishLayoutRows(kind);
-      storePublishLayouts(kind, {
-        ...currentPublishLayouts(kind),
-        rows: read.rows,
-        // Rows the register no longer holds are dropped from the picks, so the Select
-        // button can never name a layout the server does not have.
-        draft: { ...currentPublishLayouts(kind).draft, selected: currentPublishLayouts(kind).draft.selected.filter((id) => read.rows.some((row) => row.id === id)) },
-        busy: false,
-        error: read.error,
-      });
+      storePublishLayouts(kind, publishLayoutsReadResult(currentPublishLayouts(kind), read));
     } finally {
       publishLayoutsLoading[kind] = false;
       publishLayoutsReopen(kind);
@@ -4612,9 +4604,7 @@ function renderApp(
     reportGroupsReopen();
     try {
       const loaded = await loadReportGroups(aiTransport, state.context);
-      reportGroupsState = loaded.ok
-        ? { groups: loaded.groups, draft: currentReportGroupsState().draft, busy: false, error: null, loaded: true }
-        : { ...currentReportGroupsState(), busy: false, error: loaded.error, loaded: false };
+      reportGroupsState = reportGroupsReadResult(currentReportGroupsState(), loaded);
     } finally {
       reportGroupsLoading = false;
       reportGroupsReopen();
@@ -4753,23 +4743,12 @@ function renderApp(
     levelResourcesReopen();
     try {
       const catalogue = await loadLevelResourcesCatalogue(aiTransport, state.context);
-      const previous = currentLevelResourcesState();
-      levelResourcesState = {
-        catalogue,
-        draft: previous.loaded ? previous.draft : defaultLevelResourcesDraft(catalogue),
-        busy: false,
-        error: null,
-        loaded: true,
-        result: previous.result,
-        runError: previous.runError,
-      };
+      levelResourcesState = levelResourcesReadResult(currentLevelResourcesState(), { ok: true, catalogue });
     } catch (error) {
-      levelResourcesState = {
-        ...currentLevelResourcesState(),
-        busy: false,
+      levelResourcesState = levelResourcesReadResult(currentLevelResourcesState(), {
+        ok: false,
         error: error instanceof Error ? error.message : "LEVEL_RESOURCES_UNAVAILABLE",
-        loaded: false,
-      };
+      });
     } finally {
       levelResourcesLoading = false;
       levelResourcesReopen();
@@ -4891,20 +4870,12 @@ function renderApp(
     portfolioReopen();
     try {
       const selection = await loadPortfolioSelection(aiTransport, state.context);
-      portfolioState = {
-        selection,
-        draftKey: portfolioDraftKey(selection, currentPortfolioState()),
-        busy: false,
-        loaded: true,
-        error: null,
-      };
+      portfolioState = portfolioReadResult(currentPortfolioState(), { ok: true, selection });
     } catch (error) {
-      portfolioState = {
-        ...currentPortfolioState(),
-        busy: false,
-        loaded: false,
+      portfolioState = portfolioReadResult(currentPortfolioState(), {
+        ok: false,
         error: error instanceof Error ? error.message : "PORTFOLIO_SELECTION_UNAVAILABLE",
-      };
+      });
     } finally {
       portfolioLoading = false;
       portfolioReopen();
@@ -4992,25 +4963,12 @@ function renderApp(
     summarizeReopen();
     try {
       const catalogue = await loadSummarizeCatalogue(aiTransport, state.context);
-      const loaded = currentSummarizeState();
-      summarizeState = {
-        catalogue,
-        // A first read prefills the ceiling from the register's own stored state; a
-        // reload keeps what the user typed.
-        draft: loaded.loaded ? loaded.draft : defaultSummarizeDraft(catalogue, requestedScope),
-        busy: false,
-        error: null,
-        loaded: true,
-        result: loaded.result,
-        runError: loaded.runError,
-      };
+      summarizeState = summarizeReadResult(currentSummarizeState(), requestedScope, { ok: true, catalogue });
     } catch (error) {
-      summarizeState = {
-        ...currentSummarizeState(),
-        busy: false,
+      summarizeState = summarizeReadResult(currentSummarizeState(), requestedScope, {
+        ok: false,
         error: error instanceof Error ? error.message : "SUMMARIZE_CATALOGUE_UNAVAILABLE",
-        loaded: false,
-      };
+      });
     } finally {
       summarizeLoading = false;
       summarizeReopen();
@@ -5103,9 +5061,7 @@ function renderApp(
     reportBatchesReopen();
     try {
       const loaded = await loadReportBatchModel(aiTransport, state.context);
-      reportBatchesState = loaded.ok
-        ? { batches: loaded.batches, reports: loaded.reports, draft: currentReportBatchesState().draft, results: currentReportBatchesState().results, busy: false, error: null, loaded: true }
-        : { ...currentReportBatchesState(), busy: false, error: loaded.error, loaded: false };
+      reportBatchesState = reportBatchesReadResult(currentReportBatchesState(), loaded);
     } finally {
       reportBatchesLoading = false;
       reportBatchesReopen();
