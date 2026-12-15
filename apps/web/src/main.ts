@@ -257,6 +257,7 @@ import {
   CODE_DICTIONARY_SCOPE_KIND,
   defaultCodeDictionaryState,
   defaultNewCodeDraft,
+  dictionaryReadResult,
   validateNewCode,
   type CodeDictionaryDialogName,
   type CodeDictionaryDialogState,
@@ -4477,9 +4478,14 @@ function renderApp(
     codeDictionaryReopen(name);
     try {
       const loaded = await loadCodeDictionary(aiTransport, state.context);
-      storeCodeDictionary(name, loaded.ok
-        ? { dictionary: loaded.data, busy: false, error: null, read: true }
-        : { busy: false, error: loaded.error.code });
+      // A read replaces the previous outcome: `dictionaryReadResult` drops the stored
+      // notice, the refusal and the refused text, so a reopened window cannot confirm a
+      // code the operator stored in an earlier visit.
+      codeDictionaryStates[name] = dictionaryReadResult(
+        name,
+        currentCodeDictionaryState(name),
+        loaded.ok ? { ok: true, dictionary: loaded.data } : { ok: false, error: loaded.error.code },
+      );
     } finally {
       codeDictionaryLoading[name] = false;
       codeDictionaryReopen(name);

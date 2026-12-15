@@ -80,6 +80,35 @@ export function isCodeDictionaryDialog(value: string | null | undefined): value 
   return value === "resource-codes" || value === "project-codes";
 }
 
+/**
+ * The state a dictionary *read* leaves behind - opening the window or pressing Reload.
+ *
+ * A read replaces the outcome of the previous one. The stored notice and the refusal
+ * are one-shot sentences about the submit that produced them, and the refused draft is
+ * text the dictionary has already rejected, so carrying any of them across a read would
+ * show the operator a confirmation for a code they stored in an earlier visit and leave
+ * a refused id in the form. The error half differs: a failed read has to say what the
+ * service answered, while keeping the rows the last successful read returned.
+ */
+export function dictionaryReadResult(
+  name: CodeDictionaryDialogName,
+  previous: CodeDictionaryDialogState | undefined,
+  outcome: { ok: true; dictionary: readonly P6CodeDefinitionRecord[] } | { ok: false; error: string },
+): CodeDictionaryDialogState {
+  const base = previous ?? defaultCodeDictionaryState(name);
+  const cleared = {
+    ...base,
+    subjectArea: CODE_DICTIONARY_SUBJECT_AREAS[name],
+    busy: false,
+    refusal: null,
+    storedCodeId: null,
+    draft: defaultNewCodeDraft(),
+  };
+  return outcome.ok
+    ? { ...cleared, dictionary: outcome.dictionary, read: true, error: null }
+    : { ...cleared, error: outcome.error };
+}
+
 function field(form: FormData | URLSearchParams, key: string): string {
   const raw = form.get(key);
   return typeof raw === "string" ? raw.trim() : "";

@@ -25,6 +25,7 @@ import {
   defaultCodeDictionaryState,
   defaultNewCodeDraft,
   describeCodeDictionaryError,
+  dictionaryReadResult,
   dictionaryRowsForRender,
   isCodeDictionaryDialog,
   readCodeDraft,
@@ -144,6 +145,37 @@ test("default state separates 'not read yet' from 'read and empty'", () => {
   assert.equal(resource.storedCodeId, null);
   assert.deepEqual(resource.draft, { codeId: "", name: "", valueId: "", value: "", description: "" });
   assert.equal(defaultCodeDictionaryState("project-codes").subjectArea, "PROJECT");
+});
+
+test("a dictionary read replaces the outcome of the visit before it", () => {
+  const stale = {
+    ...defaultCodeDictionaryState("resource-codes"),
+    dictionary: RECORDS,
+    read: true,
+    busy: true,
+    storedCodeId: "RESP_DEPT",
+    refusal: { field: "codeId" as const, code: "CODE_ID_TAKEN_IN_AREA" },
+    draft: draft({ codeId: "RESP_DEPT" }),
+    error: "REVISION_CONFLICT",
+  };
+  const ok = dictionaryReadResult("resource-codes", stale, { ok: true, dictionary: RECORDS });
+  assert.equal(ok.storedCodeId, null, "a reopened window cannot confirm a code stored in an earlier visit");
+  assert.equal(ok.refusal, null, "the refusal sentence belongs to the submit, not to the read");
+  assert.equal(ok.error, null);
+  assert.deepEqual(ok.draft, defaultNewCodeDraft(), "refused text is not handed back after a read");
+  assert.equal(ok.busy, false);
+  assert.equal(ok.read, true);
+  assert.deepEqual(dictionaryRowsForRender(ok).map((record) => record.codeId), ["RESP_DEPT"]);
+  // A failed read keeps the rows the last successful read returned and says what the
+  // service answered, so the listing is never replaced by a guess.
+  const failed = dictionaryReadResult("resource-codes", stale, { ok: false, error: "AUTHORIZATION_DENIED" });
+  assert.equal(failed.error, "AUTHORIZATION_DENIED");
+  assert.deepEqual(failed.dictionary, RECORDS);
+  assert.equal(failed.read, true, "a window that had read once keeps its listing after a failure");
+  const neverRead = dictionaryReadResult("project-codes", undefined, { ok: false, error: "AUTHORIZATION_DENIED" });
+  assert.equal(neverRead.read, false, "a window that never read successfully is not marked read");
+  assert.equal(neverRead.subjectArea, "PROJECT");
+  assert.deepEqual(neverRead.dictionary, []);
 });
 
 test("a submit that names no code field cannot wipe what the operator typed", () => {
