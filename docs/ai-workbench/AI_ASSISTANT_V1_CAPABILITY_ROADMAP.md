@@ -314,3 +314,77 @@ reads.
 it. Production/MCP wiring of the scenario service is #1989's integration.
 Next capability by the approved priority: P1 `check_compliance` (dependent on
 Project Checker #2370, which has not landed on main).
+
+## Delivery record — `check_compliance` (2026-12-16)
+
+**PR:** #2483 (`feat/ai-assistant-check-compliance`), tested SHA `43af247a8`,
+branched from `45438e72a`. Not merged: merge waits for a separate authorization.
+
+**Tool #2370 first, for the record.** `TOOLS-001` (Project Checker) was already
+complete and pushed before this slice; its only residual state was that it had
+not been merged. It is now **completed → merged** as `45438e72a` (merged 2026-12-15
+19:51:57Z). Two things about that wait deserve correcting in this document rather
+than repeating: `147669301` is on that branch but was not its merged head — the
+head that merged was `908aca8c8`, and because the merge squashed, neither is an
+ancestor of `45438e72a`. And the blocker was not only the missing merge
+authorization: main had drifted past the branch since it opened, and the
+shortcut-catalogue table in this roadmap was stale, so both had to be reconciled
+before the unit could land.
+
+- Canonical services: `ProjectCheckerService` (`catalogue`, `available_projects`,
+  `run`, `open_run`, `list_runs`, `report_html`) over `SQLiteProjectCheckerRunStore`,
+  i.e. the same service the Project Checker dialog and the served
+  `ProjectCheckReport.html` use; code path
+  `src/construction_pm/ai_action_compliance_tools.py`.
+- Status: `WIRED_READ` for `compliance.rule_set` and `compliance.run_checks`,
+  both `project.read`, both composed in the three real compositions — the preview
+  runtime, the production runtime and the stdio connector `mcp_server_cli` that
+  the Qoder plugin launches. Server-side scope comes from the session and the
+  permission from the policy on every invocation; a checker bound to a different
+  connection than the transaction manager refuses at boot
+  (`AI_ACTION_COMPLIANCE_TOOL_TRANSACTION_CONNECTION_MISMATCH`) rather than
+  storing a report nobody can open.
+- Acceptance boundary, enforced rather than narrated: only the mapped rule set
+  (`cubi-project-checker.v1`, 22 checks over the business-rule, foreign-key and
+  unique-key groups) runs. A request naming DCMA 14-point, PMBOK or ISO-19650 /
+  ISO-21500 is refused with its own `..._UNMAPPED` code inside `validate_payload`,
+  which is before the executor starts — so the refusal is stored verbatim instead
+  of as `AI_ACTION_EXECUTION_OUTCOME_UNCERTAIN`, and no report row exists that
+  could be delivered under a standard's name. Every run also carries
+  `standards_note` and the published `unmapped_standards` reasons.
+- Tests: `tests/test_ai_action_compliance_tools.py` — **13 passed**. Four of them
+  run through the real assistant composition rather than a unit call: the
+  rule-set read (22 checks, SQL withheld unless `detail="full"`, citations carried
+  without inventing any), a full run whose cited digest matches `open_run` and
+  whose HTML the dialog can serve, the same-second retry collapsing onto one
+  register row, and a minute-earlier identical-findings run named as
+  `prior_run_with_same_findings` (proved with the service clock, not a mock). The
+  last one is the acceptance boundary from the assistant surface: after the DCMA
+  refusal, `list_runs` is empty. Group and priority selection narrow the report,
+  never the vocabulary, against the catalogue's own published threshold.
+  Regression on the same tree: architecture contracts + capability registration +
+  tool registry + assistant orchestration **48 passed**; the Project Checker
+  family **78 passed**; MCP HTTP composition + stdio connector composition +
+  plugin package + preview runtime **74 passed**. `compile()` over all seven
+  touched modules.
+- Runtime/database environment: Python 3.13 on Windows, `PYTHONPATH=src`,
+  `py -3 -m pytest … -q -p no:cacheprovider`; SQLite in the temp preview file
+  `open_preview_runtime` creates per test (plus `:memory:` for the unit-level
+  cases). GitHub Actions remains billing-blocked for this organization (every job
+  reports 0 steps), so the local run above is the gate.
+- Remaining gap: no browser evidence yet for the assistant surface, which is why
+  the status is `WIRED_READ` and not `LIVE_VERIFIED` (§6 item 8); the rule set
+  covers stored-data integrity, and the standards named in the acceptance boundary
+  stay unmapped until someone produces a rule-by-rule mapping with evidence and a
+  version.
+
+**Incidental finding, not this unit's:** at `45438e72a`, `tests/test_help_quote_pairing.py`
+was red in two tests (`test_repaired_ranges_keep_their_verdicts`,
+`test_no_blind_creep_in_the_touched_files`: 24 blind cites against a pinned ceiling
+of 14 in `apps/web/e2e/projects-scenario-e2e.mjs`). At the current main tip
+`9befc3418` the same file passes 7/7, so #2478 already repaired it; this slice
+touches none of its inputs.
+
+**Next capability by the approved priority:** P1 `identify_project_risks`
+(canonical Risk API/register; observed facts kept separate from inferred
+candidates).
