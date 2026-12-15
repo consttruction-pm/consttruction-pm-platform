@@ -30,6 +30,7 @@ from construction_pm.ai_action_runtime import (
     SQLiteAIActionRuntimeStore,
 )
 from construction_pm.ai_action_tool_registry import (
+    ResourceAssignmentDependencies,
     ActivityDeleteDependencies,
     ResourceCapacityReadDependencies,
     ResourceLevelingReadDependencies,
@@ -98,8 +99,11 @@ from construction_pm.p6_earned_value_read_model_api import P6EarnedValueReadMode
 from construction_pm.p6_expense_repository import SQLiteP6ExpenseRepository
 from construction_pm.p6_relationship_api import P6RelationshipAPI
 from construction_pm.p6_resource_assignment_repository import (
+    P6ResourceAssignmentPeriodApplicationService,
+    SQLiteP6ResourceAssignmentPeriodRepository,
     SQLiteP6ResourceAssignmentRepository,
 )
+from construction_pm.p6_resource_master_repository import SQLiteP6ResourceRepository
 from construction_pm.relationship_master_repository import (
     SQLiteRelationshipMasterRepository,
 )
@@ -138,9 +142,12 @@ EXPECTED_TOOLS = {
     "baseline.capture",
     "evm.summary",
     "schedule.critical_path",
+    "schedule.health_summary",
     "baseline.variance",
     "wbs.tree",
+    "resource.assignment.create",
     "resource.capacity",
+    "resource.check_availability",
     "resource.leveling",
 }
 PUBLISHED_AT = datetime(2026, 10, 1, 8, 0, tzinfo=timezone.utc)
@@ -315,6 +322,15 @@ def setup(tmp_path):
             baseline_repository=SQLiteP6BaselineRepository(conn),
             baseline_activity_repository=SQLiteP6BaselineActivityRepository(conn),
         ),
+        resource_assignment=ResourceAssignmentDependencies(
+            activity_repository=activity_repository,
+            assignment_repository=SQLiteP6ResourceAssignmentRepository(conn),
+            period_service=P6ResourceAssignmentPeriodApplicationService(
+                SQLiteP6ResourceAssignmentPeriodRepository(conn), transaction_manager
+            ),
+            resource_repository=SQLiteP6ResourceRepository(conn),
+            authorization_policy=policy,
+        ),
         schedule_facts=schedule_facts,
         baseline_variance=BaselineVarianceReadDependencies(
             baseline_update_api=P6BaselineUpdateAPI(
@@ -439,10 +455,10 @@ def test_registry_registers_every_stage_1_5_tool(setup) -> None:
 
 def test_registry_carries_reads_and_mutations_apart(setup) -> None:
     tools = setup["runtime"].tools
-    for read in ("evm.summary", "schedule.critical_path", "baseline.variance", "wbs.tree", "resource.capacity", "resource.leveling"):
+    for read in ("evm.summary", "schedule.critical_path", "schedule.health_summary", "baseline.variance", "wbs.tree", "resource.capacity", "resource.check_availability", "resource.leveling"):
         assert tools[read].requires_human_approval is False
         assert tools[read].action == "read"
-    for mutation in ("activity.create", "activity.delete", "baseline.capture"):
+    for mutation in ("activity.create", "activity.delete", "baseline.capture", "resource.assignment.create"):
         assert tools[mutation].requires_human_approval is True
 
 

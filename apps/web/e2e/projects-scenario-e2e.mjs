@@ -87,8 +87,9 @@ async function scenario(id, name, body) {
 
 const registerState = `(() => {
   // The register's columns come from the header list in workspace-view.ts:4073, and
-  // that order has already moved once: SC-13's Source Project column (p.24 of 61) went
-  // in at index 2 and pushed Status from 6 to 7, so a hard cell index silently read the
+  // that order has already moved once: SC-13's Source Project column (p.24 of 61, “select
+  // Source Project and click to move the Source Project field into the Selected Options
+  // column”) went in at index 2 and pushed Status from 6 to 7, so a hard cell index read the
   // Primary Calendar code instead. The status line is located by its header, so the next
   // insertion fails loudly with the header list rather than asserting the wrong column.
   const firstRow = document.querySelector("[data-project-row]");
@@ -716,8 +717,10 @@ async function main() {
         `Select/Clear All availability: ${JSON.stringify(initial.actions)}`);
       assert(initial.actions.selectAll.text === "Select All" && initial.actions.clearAll.text === "Clear All",
         `grid action labels: ${JSON.stringify(initial.actions)}`);
-      // Help p.113 renders the pair as "Display: Reflection Differences": the span
-      // carries the sentence's colon, the select's accessible name is the bare label.
+      // Help p.113 renders the pair as “Display: Reflection Differences: Displays a menu
+      // that permits you to perform the following operations: copy, select all, find, find
+      // next, print preview.” — the span carries the sentence's colon, the select's
+      // accessible name is the bare label.
       assert(initial.display.label === "Display:" && initial.display.aria === "Display"
         && initial.display.value === "Reflection Differences",
         `Display menu: ${JSON.stringify(initial.display)}`);
@@ -1210,9 +1213,11 @@ async function main() {
       };
     });
     await scenario("S11", "an activity added on the reflection is shown as Added, offered a live check box, and lands in the source", async () => {
-      // Help G57535-02 printed p.113 of 187 lists *Added* among the four statuses the Preview
-      // Changes dialog can show, and p.22 says every changed activity's check box is marked by
-      // default. Before this unit the status could not appear at all: scenario_diff builds an
+      // Help G57535-02 printed p.113 of 187 lists *Added* — “Added: Indicates the field and
+      // its corresponding value is present in the reflection, but not in the source project” —
+      // among the four statuses the Preview Changes dialog can show, and p.22 says “By
+      // default, if there are any activities with changes, all activity check boxes will be
+      // marked.” Before this unit the status could not appear at all: scenario_diff builds an
       // added record with no field details and scenario_merge._grid emitted one line per field
       // detail. This scenario is the processable half of that fix, taken all the way through the
       // product's own doors — the reflection gains an activity over POST /p6/activities, the

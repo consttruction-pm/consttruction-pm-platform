@@ -1,0 +1,7 @@
+1. full pinned file on the head: rc=0 | 7 passed in 8.93s
+2. after a content edit (not a line ending): digest ed476d88a8f7acb3… vs pinned 7be5497b49ecc3a1… | equal: False
+   hash test on the edited checker: rc=1 | 1 failed, 6 deselected in 1.54s
+3. restored from HEAD: digest back to the pin: True
+   hash test again: rc=0 | 1 passed, 6 deselected in 2.34s
+   working copy is CRLF on this host (46142 bytes) while the blob is LF (45381): the pin reads the blob
+HASH PIN CONTROL: OK — content trips it, endings do not, tree restored

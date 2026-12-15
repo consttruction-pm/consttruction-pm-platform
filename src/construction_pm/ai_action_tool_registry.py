@@ -33,13 +33,20 @@ from .ai_action_read_tools import (
     EarnedValueReadDependencies,
     ResourceCapacityReadDependencies,
     ResourceLevelingReadDependencies,
+    ScheduleHealthReadDependencies,
     WBSReadDependencies,
+    build_analyze_schedule_health_tool,
     build_baseline_variance_tool,
+    build_check_resource_availability_tool,
     build_evm_summary_tool,
     build_resource_capacity_tool,
     build_resource_leveling_tool,
     build_schedule_critical_path_tool,
     build_wbs_tree_tool,
+)
+from .ai_action_scenario_tools import (
+    ScenarioSimulationDependencies,
+    build_simulate_schedule_impact_tool,
 )
 from .ai_action_data_date_tools import (
     DataDateReadDependencies,
@@ -233,6 +240,7 @@ def build_ai_action_tools(
     earned_value_read: EarnedValueReadDependencies | None = None,
     schedule_facts: PublishedScheduleFactsProvider | None = None,
     baseline_variance: BaselineVarianceReadDependencies | None = None,
+    scenario_simulation: ScenarioSimulationDependencies | None = None,
     wbs_read: WBSReadDependencies | None = None,
     resource_capacity_read: ResourceCapacityReadDependencies | None = None,
     resource_leveling_read: ResourceLevelingReadDependencies | None = None,
@@ -350,6 +358,47 @@ def build_ai_action_tools(
         tools.append(
             build_schedule_critical_path_tool(
                 schedule_facts_provider=schedule_facts,
+                idempotency_store=idempotency_store,
+                transaction_manager=transaction_manager,
+            )
+        )
+        # The health summary composes the very dependency bags the dedicated
+        # tools above and below are built from, so every section it reports is
+        # produced by the same canonical service instance the assistant can also
+        # reach tool-by-tool.
+        tools.append(
+            build_analyze_schedule_health_tool(
+                schedule_facts_provider=schedule_facts,
+                schedule_health=ScheduleHealthReadDependencies(
+                    earned_value_read=earned_value_read,
+                    baseline_variance=baseline_variance,
+                    resource_capacity_read=resource_capacity_read,
+                    resource_leveling_read=resource_leveling_read,
+                ),
+                idempotency_store=idempotency_store,
+                transaction_manager=transaction_manager,
+            )
+        )
+
+    if schedule_facts is not None and resource_capacity_read is not None and resource_assignment is not None:
+        # Availability composes the same capacity and assignment bags the
+        # dedicated resource tools are built from: one set of canonical
+        # services, no second leveling engine.
+        tools.append(
+            build_check_resource_availability_tool(
+                resource_capacity_read=resource_capacity_read,
+                resource_assignment=resource_assignment,
+                schedule_facts_provider=schedule_facts,
+                resource_leveling_read=resource_leveling_read,
+                idempotency_store=idempotency_store,
+                transaction_manager=transaction_manager,
+            )
+        )
+
+    if scenario_simulation is not None:
+        tools.append(
+            build_simulate_schedule_impact_tool(
+                simulation=scenario_simulation,
                 idempotency_store=idempotency_store,
                 transaction_manager=transaction_manager,
             )

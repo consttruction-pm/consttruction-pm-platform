@@ -37,7 +37,9 @@ What the documented dialog demands of this service:
   project with ``- Bx`` appended, ``x`` incremented, through the real
   :class:`~construction_pm.p6_baseline_capture_api.P6BaselineCaptureAPI`. The ``.xer`` half is
   refused, not faked (DEC-004).
-* **After merging** (pp.22-23, corpus 15540-15577; p.113-114). ``Keep reflection`` is the supported outcome.
+* **After merging** (pp.22-23, corpus 15540-15577; p.113-114, “Keep reflection (x): Mark this
+  radio button to keep the reflection in the database after merging it with the source project.”).
+  ``Keep reflection`` is the supported outcome.
   ``Delete reflection`` and ``Replace reflection`` both need a project delete that
   ``src/construction_pm`` does not have, so they are refused (DEC-003). p.23 adds the
   advice the product has to give rather than keep in a payload: "We suggest opening and
@@ -49,7 +51,9 @@ What the documented dialog demands of this service:
   the reflection — "you will have to manually delete them from the source project" —
   Risks are not merged, and a Duplicate Record is not resolved automatically. Those
   rows come back in ``manual_deletion_required`` / ``not_applied``.
-* **Identity changes** (p.21 note). A changed Activity ID yields a *new* record in the
+* **Identity changes** (p.21 note: “Changes you make to the following fields in a reflection
+  project will result in new entries being added to the source project when you merge a
+  reflection into the source project”). A changed Activity ID yields a *new* record in the
   source rather than an update. That falls out of the difference contract for free:
   :mod:`scenario_diff` matches copied ids, so a renamed id is one Added row plus one
   Not in Reflection row, and the merge creates the id the reflection holds while the
@@ -134,8 +138,9 @@ MENU_STATE_CONTRACT_VERSION = "cubi-scenario-menu-state.v1"
 # name is the Help's, verbatim, because an operator is told to look for that file.
 MERGE_FAILURE_LOG_NAME = "prmReflectionMerge.log"
 
-# p.25's hide rules for the *Merge Reflection into Source Project* entry. They are menu
-# reasons, not HTTP refusals, so they never enter ``_STATUS_BY_CODE``.
+# p.25's hide rules, from “Why don't I see the Merge Reflection into Source Project menu
+# option when I right click on a reflection project?”. They are menu reasons, not HTTP
+# refusals, so they never enter ``_STATUS_BY_CODE``.
 MENU_MERGE_HIDDEN_NOT_REFLECTION = "MENU_MERGE_HIDDEN_NOT_REFLECTION"
 MENU_MERGE_HIDDEN_SOURCE_WITHOUT_WHAT_IF = "MENU_MERGE_HIDDEN_SOURCE_WITHOUT_WHAT_IF"
 MENU_MERGE_HIDDEN_WHAT_IF_WITHOUT_SOURCE = "MENU_MERGE_HIDDEN_WHAT_IF_WITHOUT_SOURCE"
@@ -528,8 +533,10 @@ class ScenarioMergeService:
         """Answer the Projects register's right-click for one row
         (G57535-02 pp.24-25, corpus 15651-15687).
 
-        p.25 lists five reasons the *Merge Reflection into Source Project* entry is
-        hidden and three it is disabled. The hidden half is state the row already
+        p.25 lists five reasons the *Merge Reflection into Source Project* entry is hidden
+        (“Why don't I see the Merge Reflection into Source Project menu option when I right
+        click on a reflection project?”) and three it is disabled (“Why is the Merge
+        Reflection into Source Project disabled?”). The hidden half is state the row already
         carries; the disabled half is authority the client must never derive for itself,
         so each blocker below is the *same* predicate the merge applies to this session
         (:meth:`_superuser_missing`, :meth:`_checkout_holders`, the link's own status)
@@ -1233,7 +1240,9 @@ class ScenarioMergeService:
         """The dialog's *Prior to merging* box, validated the same way in both passes.
 
         Returns ``(requested, name_override, currency_override)``. Help p.22 gives the box
-        and the derived name but no currency field, while the platform's capture boundary
+        and the derived name — “Mark the Create a copy of the source project as a baseline if
+        you would like to create a baseline in the source project with the name of the project
+        with - Bx appended to it” — but no currency field, while the platform's capture boundary
         takes its currency from the project's own cost rows; the override exists so the
         caller can state what that boundary's own Baselines page lets it state (DEC-012),
         never so a merge could guess a currency the project does not hold.
@@ -2130,7 +2139,9 @@ class ScenarioMergeService:
         (G57535-02 printed p.112-113; CMP-01 §29 asks the same disclosure in the report).
 
         Three of the four statuses p.113 of 187 names describe a whole record rather than a
-        field -- *Added*, *Not in Reflection*, *Duplicate Record* -- and ``scenario_diff``
+        field -- *Added* (“Added: Indicates the field and its corresponding value is present in
+        the reflection, but not in the source project”), *Not in Reflection*, *Duplicate
+        Record* -- and ``scenario_diff``
         gives those rows no field details at all, so the field loop alone could never show
         them: the dialog would only ever speak Updated fields while the plan created, deleted
         and refused records the user could not see. Such a row gets one line for the record

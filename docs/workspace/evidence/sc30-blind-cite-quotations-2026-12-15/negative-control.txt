@@ -1,0 +1,7 @@
+reworded-quotation     rc=1  target failed: True  target passed: False
+  probe copy removed: True
+inflated-green-count   rc=1  target failed: True  target passed: False
+  probe copy removed: True
+page-outside-range     rc=1  target failed: True  target passed: False
+  probe copy removed: True
+NEGATIVE CONTROL: OK — every corruption was caught
