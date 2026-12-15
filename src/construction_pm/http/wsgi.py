@@ -98,6 +98,9 @@ class ProjectLifecycleWsgiApp:
             # and the guarded delete names its row only as ?expected_revision. Dropping the
             # query here would silently answer every Tools read with the unfiltered default.
             or (path.startswith("/api/projects/") and "/external-applications" in path)
+            # The Project Checker pages its run register from the query string (?limit=)
+            # and answers report.html for a stored run.
+            or (path.startswith("/api/projects/") and "/p6/project-checker" in path)
             # The authorization server reads its request - client, scope, PKCE
             # challenge and callback state - from the query string.
             or path.startswith("/api/oauth/")
