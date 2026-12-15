@@ -216,14 +216,22 @@ async function showPanel(page, where) {
       return r.width > 0 && r.height > 0 && r.top >= 0 && r.bottom <= window.innerHeight;
     };
     const mbox = message ? message.getBoundingClientRect() : null;
-    const painted = box.height > 0 && inView(fields) && inView(message) && inView(submit);
+    const messageText = String((message && message.textContent) || "").trim();
+    // An empty status line is a zero-height inline box, which is correct before the panel has
+    // anything to report: run 8 measured {"message":{"top":659,"bottom":659}} at A03 and failed on
+    // it. What must be painted for every shot is the entries and the panel's own OK; the status line
+    // is additionally required to be painted whenever it carries the sentence a scenario judges.
+    const painted = box.height > 0 && inView(fields) && inView(submit)
+      && (messageText === "" || inView(message));
     return {
       painted,
       top: Math.round(box.top),
       bottom: Math.round(box.bottom),
       height: Math.round(box.height),
       viewport: Math.round(window.innerHeight),
-      message: mbox ? { top: Math.round(mbox.top), bottom: Math.round(mbox.bottom) } : null,
+      message: mbox
+        ? { top: Math.round(mbox.top), bottom: Math.round(mbox.bottom), textChars: messageText.length }
+        : null,
     };
   })()`);
   note(`panel painted for the screenshot (${where})`, rect);
