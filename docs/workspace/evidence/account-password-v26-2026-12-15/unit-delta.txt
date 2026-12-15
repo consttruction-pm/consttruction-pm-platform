@@ -1,0 +1,41 @@
+tip: edd2ecad837e7592803e560fd26093680a7a1108
+witnessed code head: cfbc03e8720724fb479b4908ea029879bf5a459a
+origin/main: fee8081b5306e091dcb052b0fa9a83cbb0ee7b6b
+main merge commit 6f14fa1cd second parent: fee8081b5306e091dcb052b0fa9a83cbb0ee7b6b
+merge base: fee8081b5306e091dcb052b0fa9a83cbb0ee7b6b
+
+# code delta of the unit: git diff --name-status origin/main...cfbc03e87
+A	apps/web/e2e/account-password-v26.mjs
+M	apps/web/e2e/production-login-server.py
+A	apps/web/e2e/production-schema-probe.py
+A	apps/web/src/account-password.test.ts
+A	apps/web/src/account-password.ts
+M	apps/web/src/main.ts
+M	apps/web/src/personal-workbench.ts
+M	apps/web/src/workspace-command-icons.ts
+M	apps/web/src/workspace-desktop-shell.ts
+M	apps/web/src/workspace-dialogs.ts
+M	docs/workspace/evidence/v26-keyboard-parity-2026-12-01/cubi-shortcut-catalogue.tsv
+M	src/construction_pm/deployment/production_runtime.py
+M	src/construction_pm/deployment/production_web.py
+M	src/construction_pm/identity_session.py
+M	tests/test_production_web_app.py
+
+# insertions/deletions of that code delta
++2462 / -35 over 15 files
+
+# files added by the documentation commits after the witnessed head
+M	docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md
+A	docs/workspace/evidence/account-password-v26-2026-12-15/A01-edit-user-preferences-open.png
+A	docs/workspace/evidence/account-password-v26-2026-12-15/A03-password-entries-open.png
+A	docs/workspace/evidence/account-password-v26-2026-12-15/A04-policy-refusals.png
+A	docs/workspace/evidence/account-password-v26-2026-12-15/A05-verify-mismatch.png
+A	docs/workspace/evidence/account-password-v26-2026-12-15/A08-password-changed.png
+A	docs/workspace/evidence/account-password-v26-2026-12-15/A10-workspace-after-rotation.png
+A	docs/workspace/evidence/account-password-v26-2026-12-15/A11-unchanged-refused.png
+A	docs/workspace/evidence/account-password-v26-2026-12-15/account-password-v26.json
+A	docs/workspace/evidence/account-password-v26-2026-12-15/account-password-v26.txt
+A	docs/workspace/evidence/account-password-v26-2026-12-15/summary.md
+
+# proof that those commits touch no gate input
+code_files_after_witnessed_head=0
