@@ -2020,8 +2020,9 @@ check boxes will be marked.`, corpus 15508).
 the verdicts of the parent commit (`baseline-rows-a58908a58.json`, regenerable) and `scripts/sc30-gate-diff.py` compares
 the two dumps by `(file, cited range)` — not by line number, because an inserted quotation shifts every line below it —
 and aborts if any range loses a green row or gains a `DISAGREE`, `ANCHOR-DISAGREE`, `ANCHOR-OUTSIDE`, `AMBIGUOUS` or
-`OTHER-DOC`. It reports `REGRESSIONS: 0` with 39 repaired ranges, and the totals are quoted from the head this PR merges
-(`1920170cf`), not from the commit the work stopped on: blind rows 346 → 307 (`NO-QUOTE` 203 → 172, `NOT-IN-CORPUS`
+`OTHER-DOC`. It reports `REGRESSIONS: 0` with 39 repaired ranges, and the totals are quoted from the head this PR merges,
+read off `scripts/sc30-tree-census.py` on the tree exactly as the entry leaves it (`tree-census-at-fix-commit.txt`), not
+from the commit the work paused on: blind rows 346 → 307 (`NO-QUOTE` 203 → 172, `NOT-IN-CORPUS`
 143 → 135), `AGREE` 55 → 101, `ANCHOR-AGREE` flat at 84, `GROUP` flat at 24, total rows 509 → 516. `scripts/sc30-attribution.py`
 names every row the head adds over the parent so the two extra classes are attributed rather than absorbed: one new row
 is a cite this unit introduced while rewrapping a comment in `apps/web/src/scenario-difference-report.test.ts`, and it
