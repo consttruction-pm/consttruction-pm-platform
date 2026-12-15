@@ -1,4 +1,17 @@
 import type { WorkspaceActivityRow, WorkspaceCalendarMode, WorkspaceMenuKey, WorkspaceWbsNode } from "./workspace-model.js";
+import {
+  accountPasswordConfirmMismatch,
+  accountPasswordMessageText,
+  accountPasswordText,
+  captureAccountPasswordPanel,
+  findAccountPasswordPanel,
+  readAccountPasswordEntry,
+  restoreAccountPasswordPanel,
+  revealAccountPasswordFields,
+  setAccountPasswordMessage,
+  type AccountPasswordEntry,
+  type AccountPasswordPanelSnapshot,
+} from "./account-password.js";
 import type { CalendarFactorSet } from "./workspace-calendars.js";
 import type { WorkspaceTheme } from "./workspace-theme.js";
 import { renderTitleBar, type ChromeLayoutState, type ChromeProjectContext } from "./workspace-chrome.js";
@@ -516,6 +529,16 @@ export type DesktopShellHandlers = {
   onProjectTabClose?: (projectId: string) => void;
   onCommand: (command: DesktopCommand) => void;
   onLayoutOptions?: (patch: DesktopLayoutPatch) => void;
+  /**
+   * Edit > User Preferences > Password tab. `onAccountPasswordReveal` fires on
+   * Help's step 3 click (printed page 83 of 93) so the host can read the rule the
+   * server will enforce; `onAccountPassword` fires on the panel's OK with the
+   * three entries. Neither is a layout patch: the first is a GET against
+   * /api/account/password and the second is the credential write, so the shell
+   * leaves the dialog open and the host reports the answer into it.
+   */
+  onAccountPasswordReveal?: () => void;
+  onAccountPassword?: (entry: AccountPasswordEntry) => void;
   /**
    * Page Setup form applied: the host stores it and re-applies the print rules. `tab` is which tab
    * of Help's dialog was showing, so Apply keeps the user where they were working; `null` means the
@@ -1242,6 +1265,20 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
         },
         { id: "edit.fill-down", label: { en: "Fill Down", fa: "پرکردن به پایین" }, shortcut: "Ctrl+E", disabledReason: unavailable(REASONS.fillDown, locale) },
         { id: "edit.dissolve", label: { en: "Dissolve", fa: "انحلال" }, disabledReason: unavailable(REASONS.dissolve, locale) },
+        // Help v26 gives this row twice: the Edit menu table lists it after Spell Check
+        // (pages.txt:2093, printed page 14 of 93) and the same name carries its own row
+        // description with the window column `All` (pages.txt:3050). Every procedure that
+        // starts from it opens with "Choose Edit, User Preferences" - including "Change my
+        // password" (printed page 83 of 93), whose first step had no row here at all: the
+        // dialog was mounted only under View and Tools. This row runs the same command as
+        // view.preferences. It deliberately claims no letter: the Edit menu already binds U
+        // to edit.undo, and Alt-E, U is a keyboard-parity row (ENG-KEY-K039) whose re-probe
+        // belongs to that unit, not to this one.
+        {
+          id: "edit.preferences",
+          label: { en: "User Preferences…", fa: "ترجیحات کاربر…" },
+          command: "dialog.user-preferences",
+        },
       ],
     },
     {
@@ -2224,6 +2261,14 @@ export function renderDesktopShell(
   shortcutCaptureByHost.delete(host);
   const openFilter = host.querySelector<HTMLDialogElement>('dialog[data-desktop-dialog="filters"]');
   const filterSnapshot = openFilter?.open ? captureFilterDialog(openFilter) : null;
+  // The Password panel of User Preferences carries the same way, and only while that dialog is on
+  // screen: a render between Help's step 3 and step 7 otherwise closes the entries it just opened,
+  // erases the policy sentence read from Admin Preferences, and leaves OK unusable. A dialog the
+  // user has closed carries nothing - reopening it has to start at step 3 again.
+  const openPreferences = host.querySelector<HTMLDialogElement>('dialog[data-desktop-dialog="user-preferences"]');
+  const passwordSnapshot: AccountPasswordPanelSnapshot | null = openPreferences?.open
+    ? captureAccountPasswordPanel(openPreferences)
+    : null;
   // A render replaces every dialog node it holds, and a layout write renders twice: once for the
   // change and again when the stored revision comes back. The dialog submit handler reopens after
   // the first of those, so the second one used to leave the user's open dialog closed underneath
@@ -2355,6 +2400,10 @@ export function renderDesktopShell(
   if (openNameBeforeRender && openNameBeforeRender !== "filters") {
     const again = host.querySelector<HTMLDialogElement>(`dialog[data-desktop-dialog="${openNameBeforeRender}"]`);
     if (again && !again.open) openDialog(host, openNameBeforeRender as DesktopDialogName, { notify: false });
+  }
+  if (passwordSnapshot) {
+    const dialog = host.querySelector<HTMLDialogElement>('dialog[data-desktop-dialog="user-preferences"]');
+    if (dialog) restoreAccountPasswordPanel(dialog, passwordSnapshot);
   }
   syncFullscreenControls();
 }
@@ -3299,6 +3348,19 @@ function bindHost(host: HTMLElement): void {
       return;
     }
 
+    // Edit > User Preferences > Password tab, Help's step 3 ("Click Password",
+    // printed page 83 of 93): the click is what makes the three entries usable, and
+    // it is the moment the dialog asks the server which rule it will apply. This is
+    // a display move and a read; no credential is written from here.
+    const passwordReveal = target.closest<HTMLElement>("[data-account-password-reveal]");
+    if (passwordReveal) {
+      const preferenceDialog = passwordReveal.closest<HTMLDialogElement>('dialog[data-desktop-dialog="user-preferences"]');
+      const panel = preferenceDialog ? findAccountPasswordPanel(preferenceDialog) : null;
+      if (panel) revealAccountPasswordFields(panel);
+      runtime.handlers.onAccountPasswordReveal?.();
+      return;
+    }
+
     // Report Wizard (Help p.16 Alt-T, W): step tabs and Back/Next are display
     // moves over the same draft, and the field-list buttons edit the ordered
     // column list. All three read the form first so a typed title or a changed
@@ -3685,6 +3747,23 @@ function bindHost(host: HTMLElement): void {
     const keepOpen = Boolean(submitter?.closest("[data-dialog-apply]"));
     const data = new FormData(form);
     if (submitter instanceof HTMLButtonElement && submitter.name) data.append(submitter.name, submitter.value);
+    // Edit > User Preferences > Password tab owns the account credential contract,
+    // not the layout patch: its OK posts /api/account/password (Help ch.2 printed
+    // page 83 steps 4-7). It is routed before the dialog closes so the answer stays
+    // readable on the surface the user is on, and the layout patch never sees these
+    // names because readLayoutPatch reads only presentation keys.
+    if (dialogName === "user-preferences" && submitter?.matches("[data-account-password-submit]")) {
+      const panel = dialog ? findAccountPasswordPanel(dialog) : null;
+      const entry = readAccountPasswordEntry((name) => data.get(name)?.toString() ?? "");
+      if (!panel) return;
+      if (accountPasswordConfirmMismatch(entry)) {
+        setAccountPasswordMessage(panel, "error", accountPasswordMessageText(panel, "PASSWORD_CONFIRM_MISMATCH"));
+        return;
+      }
+      setAccountPasswordMessage(panel, "busy", accountPasswordText(panel, "busy"));
+      runtime?.handlers.onAccountPassword?.(entry);
+      return;
+    }
     if (dialogName === "filters") filterListFromState = true;
     if (data.get("filterAction") === "delete" || data.get("filterAction") === "cut") {
       const editingId = String(data.get("filterEditingId") ?? "");

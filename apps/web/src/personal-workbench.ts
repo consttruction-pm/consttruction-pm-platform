@@ -947,6 +947,10 @@ export async function mountPersonalWorkbench(container: HTMLElement, requestedLo
         body: JSON.stringify({
           current_password: currentField.value,
           new_password: newField.value,
+          // Help ch.2 printed page 83 step 6 is a verification entry, and the
+          // route now judges the agreement server-side too, so the check cannot be
+          // skipped by a client that never ran it.
+          password_confirm: confirmField.value,
         }),
       });
       if (response.ok) {

@@ -168,9 +168,9 @@ def call(
     return int(str(captured["status"]).split()[0]), headers_out, payload
 
 
-def login(app, email: str = "engineer@example.test") -> tuple[str, str]:
+def login(app, email: str = "engineer@example.test", *, password: str = PASSWORD) -> tuple[str, str]:
     status, headers, body = call(
-        app, "POST", "/api/session", body={"email": email, "password": PASSWORD}
+        app, "POST", "/api/session", body={"email": email, "password": password}
     )
     assert status == 200, body
     cookies = headers["set-cookie"]
@@ -718,7 +718,10 @@ def _change_password(app, session, csrf, current, new):
 
 def test_change_password_rehashes_revokes_old_sessions_and_keeps_the_caller(app):
     session, csrf = login(app)
-    new_password = "a-different long passphrase 42"
+    # Help's policy-on shape (ch.2 printed page 84 of 93): 8-20 characters with at
+    # least one letter and one number. The pre-AUTH-001 value here was 30 characters
+    # long, which is the rule this unit brought under the checkbox.
+    new_password = "Rotated-2026-key"
     status, headers, body = _change_password(app, session, csrf, PASSWORD, new_password)
     assert status == 200, body
     cookies = headers["set-cookie"]
@@ -763,7 +766,7 @@ def test_change_password_enforces_the_policy_and_csrf(app):
     session, csrf = login(app)
     status, _, body = _change_password(app, session, csrf, PASSWORD, "short")
     assert status == 400
-    assert json.loads(body)["code"] == "PASSWORD_TOO_SHORT"
+    assert json.loads(body)["code"] == "PASSWORD_POLICY_TOO_SHORT"
     status, _, body = call(
         app,
         "POST",
@@ -773,6 +776,160 @@ def test_change_password_enforces_the_policy_and_csrf(app):
     )
     assert status == 403
     assert json.loads(body)["code"] == "CSRF_TOKEN_INVALID"
+
+
+def test_change_password_applies_helps_policy_on_rules(app):
+    """Marked checkbox: 8-20 alphanumeric with at least one letter and one number."""
+    session, csrf = login(app)
+    cases = {
+        "lettersonly": "PASSWORD_POLICY_NEEDS_DIGIT",
+        "12345678": "PASSWORD_POLICY_NEEDS_ALPHA",
+        "x" * 21: "PASSWORD_POLICY_TOO_LONG",
+    }
+    for new_password, code in cases.items():
+        status, _, body = _change_password(app, session, csrf, PASSWORD, new_password)
+        assert status == 400, (new_password, body)
+        assert json.loads(body)["code"] == code, (new_password, body)
+    # Every refusal above wrote nothing: the old credential still authenticates.
+    status, _, _ = call(
+        app, "POST", "/api/session",
+        body={"email": "engineer@example.test", "password": PASSWORD},
+    )
+    assert status == 200
+    # The lower bound of the same sentence is accepted at exactly eight characters.
+    status, _, body = _change_password(app, session, csrf, PASSWORD, "abcd1234")
+    assert status == 200, body
+
+
+def test_change_password_refuses_a_mismatched_confirmation(app):
+    """Help step 6 is a second entry, and a mismatch writes nothing (p. 83 of 93)."""
+    session, csrf = login(app)
+    status, _, body = call(
+        app,
+        "POST",
+        "/api/account/password",
+        body={
+            "current_password": PASSWORD,
+            "new_password": "Rotated-2026-key",
+            "password_confirm": "Rotated-2026-keys",
+        },
+        cookie=session,
+        headers={"X-CSRF-Token": csrf},
+    )
+    assert status == 400, body
+    assert json.loads(body)["code"] == "PASSWORD_CONFIRM_MISMATCH"
+    status, _, _ = call(
+        app, "POST", "/api/session",
+        body={"email": "engineer@example.test", "password": PASSWORD},
+    )
+    assert status == 200
+    # The same request with the entry repeated is accepted, so the rule is the
+    # agreement between the two fields and not a ban on short-but-valid values.
+    status, _, body = call(
+        app,
+        "POST",
+        "/api/account/password",
+        body={
+            "current_password": PASSWORD,
+            "new_password": "Rotated-2026-key",
+            "password_confirm": "Rotated-2026-key",
+        },
+        cookie=session,
+        headers={"X-CSRF-Token": csrf},
+    )
+    assert status == 200, body
+
+
+def test_change_password_reports_the_rejected_credential_as_unchanged(app):
+    """Re-entering the live password is named, but the policy is judged first.
+
+    The seeded credential is 28 characters long, which is outside the marked
+    checkbox's band, so the first rotation reports the policy and only a
+    policy-shaped value can reach the unchanged comparison.
+    """
+    session, csrf = login(app)
+    status, _, body = _change_password(app, session, csrf, PASSWORD, PASSWORD)
+    assert status == 400, body
+    assert json.loads(body)["code"] == "PASSWORD_POLICY_TOO_LONG"
+    rotated = "Rotated-2026-key"
+    session, csrf = login(app, password=PASSWORD)
+    status, _, body = _change_password(app, session, csrf, PASSWORD, rotated)
+    assert status == 200, body
+    session, csrf = login(app, password=rotated)
+    status, _, body = _change_password(app, session, csrf, rotated, rotated)
+    assert status == 400, body
+    assert json.loads(body)["code"] == "PASSWORD_UNCHANGED"
+    # The refusal left the live credential alone.
+    session, csrf = login(app, password=rotated)
+    assert session
+
+
+def test_account_password_read_names_the_rule_the_change_uses(app):
+    """The dialog shows the rule the server will apply, not one typed into the client."""
+    session, csrf = login(app)
+    status, headers, body = call(app, "GET", "/api/account/password", cookie=session)
+    assert status == 200, body
+    payload = json.loads(body)
+    # No administration preferences row is wired in this fixture, so this is Help's
+    # marked default (ch.14 printed page 72), and the read says so rather than
+    # pretending a stored row answered it.
+    assert payload["policy_enabled"] is True
+    assert payload["source"] == "help_default_marked"
+    assert payload["case_sensitive"] is True
+    assert payload["confirm_required"] is True
+    assert payload["limits"] == {
+        "min_length": 8,
+        "max_length": 20,
+        "requires_letter": True,
+        "requires_digit": True,
+    }
+    assert headers["cache-control"] == ["no-store"]
+    # The read needs a session; an anonymous caller gets the named refusal.
+    status, _, body = call(app, "GET", "/api/account/password")
+    assert status == 401
+    assert json.loads(body)["code"] == "SESSION_REQUIRED"
+
+
+def test_cleared_policy_checkbox_widens_the_self_service_rule(site_root, identity):
+    """The same endpoint judged by a cleared checkbox: Help's 1-20 band (p. 84 of 93).
+
+    The Administration window writes its Password Policy per project, so this is
+    the store-level proof of the flag's effect; the browser witness covers the
+    marked default, which is the state the product ships in.
+    """
+    policy_off = ProductionWebApp(
+        api_app=StubApi(),
+        identity=identity,
+        site=StaticSite(site_root),
+        public_origin=ORIGIN,
+        secure_cookies=True,
+        readiness=lambda: {"status": "ready", "components": []},
+        password_policy=lambda tenant_id: False,
+    )
+    session, csrf = login(policy_off)
+    status, _, body = call(
+        policy_off, "GET", "/api/account/password", cookie=session
+    )
+    payload = json.loads(body)
+    assert payload["source"] == "admin_preferences"
+    assert payload["limits"] == {
+        "min_length": 1, "max_length": 20, "requires_letter": False, "requires_digit": False,
+    }
+    # Four characters with no digit: refused while the box is marked, accepted here.
+    status, _, body = _change_password(policy_off, session, csrf, PASSWORD, "abcd")
+    assert status == 200, body
+    status, _, body = call(
+        policy_off,
+        "POST",
+        "/api/session",
+        body={"email": "engineer@example.test", "password": "abcd"},
+    )
+    assert status == 200
+    # The cleared checkbox keeps Help's upper bound of twenty characters.
+    session, csrf = login(policy_off, password="abcd")
+    status, _, body = _change_password(policy_off, session, csrf, "abcd", "x" * 21)
+    assert status == 400
+    assert json.loads(body)["code"] == "PASSWORD_TOO_LONG"
 
 
 def test_nested_public_sections_resolve_their_index_document(site_root):
