@@ -45,6 +45,9 @@ from .ai_action_read_tools import (
     build_schedule_critical_path_tool,
     build_wbs_tree_tool,
 )
+from .ai_action_change_tools import (
+    build_draft_change_request_tool,
+)
 from .ai_action_field_tools import (
     build_log_field_event_tool,
 )
@@ -246,6 +249,7 @@ def build_ai_action_tools(
     baseline_variance: BaselineVarianceReadDependencies | None = None,
     scenario_simulation: ScenarioSimulationDependencies | None = None,
     field_operations: Any | None = None,
+    change_claims: Any | None = None,
     wbs_read: WBSReadDependencies | None = None,
     resource_capacity_read: ResourceCapacityReadDependencies | None = None,
     resource_leveling_read: ResourceLevelingReadDependencies | None = None,
@@ -395,6 +399,15 @@ def build_ai_action_tools(
                 resource_assignment=resource_assignment,
                 schedule_facts_provider=schedule_facts,
                 resource_leveling_read=resource_leveling_read,
+                idempotency_store=idempotency_store,
+                transaction_manager=transaction_manager,
+            )
+        )
+
+    if change_claims is not None:
+        tools.append(
+            build_draft_change_request_tool(
+                change_claims=change_claims,
                 idempotency_store=idempotency_store,
                 transaction_manager=transaction_manager,
             )
