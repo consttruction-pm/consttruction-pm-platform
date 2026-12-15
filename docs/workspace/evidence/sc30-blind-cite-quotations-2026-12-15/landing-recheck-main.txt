@@ -1,0 +1,24 @@
+ref 0b5f12e86 | checker bytes 46142 | sha256 55fe37cf85949be399f3
+note: git archive on this host exports the autocrlf working shape, so this byte count and digest are the CRLF form (46142 bytes); the test pins the LF blob digest 7be5497b49ecc3a1… instead, which is the point of that fix.
+main rows 516 scanned files 34 {'AGREE': 101, 'ANCHOR-AGREE': 84, 'GROUP': 24, 'NO-QUOTE': 172, 'NOT-IN-CORPUS': 135} blind 307
+matches SC-30's quoted table on landed main: True | {'rows': 516, 'blind': 307, 'AGREE': 101, 'ANCHOR-AGREE': 84, 'GROUP': 24, 'NO-QUOTE': 172, 'NOT-IN-CORPUS': 135}
+
+blind rows per file on main (top 15):
+     84  docs/audit/fix-log-scenario.md
+     44  src/construction_pm/scenario_merge.py
+     26  tests/test_scenario_merge.py
+     18  tests/test_scenario_http_routes.py
+     17  apps/web/src/scenario-merge-dialog.ts
+     15  apps/web/src/scenario-difference-report.ts
+     14  apps/web/src/scenario-merge-dialog.test.ts
+     14  apps/web/e2e/projects-scenario-e2e.mjs
+     13  tests/test_scenario_diff.py
+     11  src/construction_pm/scenario_diff.py
+      9  src/construction_pm/http/scenario_routes.py
+      9  apps/web/src/scenario-api.ts
+      8  tests/test_scenario_identity_fields.py
+      6  apps/web/src/scenario-difference-report.test.ts
+      4  tests/test_scenario_source_links.py
+NO-QUOTE files 18 | NOT-IN-CORPUS files 20
+
+archive tree removed: C:\Users\SAAMFF~1\AppData\Local\Temp\sc30-recheck-wgo_0yjz still present: False
