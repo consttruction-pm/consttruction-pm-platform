@@ -1,23 +1,23 @@
 {
   "contract": "cubi-tools003-v26.v1",
   "baseUrl": "http://127.0.0.1:4214",
-  "gitHead": "bf91bf673b228afe1774032b4460cfb390dafdc6",
-  "testedCodeSha": "2e4fc563b",
+  "gitHead": "80e4e69557b83d7cbf35b9abbeffd0dcc313b919",
+  "testedCodeSha": "80e4e6955",
   "evidenceCommitSha": null,
-  "capturedAt": "2026-12-15T18:48:01.665Z",
+  "capturedAt": "2026-12-15T18:58:44.371Z",
   "project": "preview-rps-01",
   "entries": {
-    "nameNoDefault": "TOOLS003-E2E-NOOPEN-MXP20TO9",
-    "nameMain": "TOOLS003-E2E-MAIN-MXP20TO9",
-    "nameHidden": "TOOLS003-E2E-HIDDEN-MXP20TO9",
-    "nameProject": "TOOLS003-E2E-PROJ-MXP20TO9"
+    "nameNoDefault": "TOOLS003-E2E-NOOPEN-MXP2EM7T",
+    "nameMain": "TOOLS003-E2E-MAIN-MXP2EM7T",
+    "nameHidden": "TOOLS003-E2E-HIDDEN-MXP2EM7T",
+    "nameProject": "TOOLS003-E2E-PROJ-MXP2EM7T"
   },
   "scenarios": [
     {
       "id": "01",
       "name": "فرهنگ خالی: منوی Tools هیچ ردیف برنامه‌ای ندارد و خواندن‌ها فهرست خالی می‌دهند",
       "status": "pass",
-      "at": "2026-12-15T18:48:12.612Z",
+      "at": "2026-12-15T18:58:56.205Z",
       "global": 0,
       "project": 0,
       "menu": 0,
@@ -27,25 +27,25 @@
       "id": "02",
       "name": "چهار ورای فرهنگ با هفت تگ Help و کلید Idempotency ساخته می‌شود (سه سراسری، یک پروژه‌ای)",
       "status": "pass",
-      "at": "2026-12-15T18:48:14.056Z",
+      "at": "2026-12-15T18:58:57.777Z",
       "made": [
         {
-          "entry": "TOOLS003-E2E-NOOPEN-MXP20TO9",
+          "entry": "TOOLS003-E2E-NOOPEN-MXP2EM7T",
           "revision": 1,
           "scope": "global"
         },
         {
-          "entry": "TOOLS003-E2E-MAIN-MXP20TO9",
+          "entry": "TOOLS003-E2E-MAIN-MXP2EM7T",
           "revision": 1,
           "scope": "global"
         },
         {
-          "entry": "TOOLS003-E2E-HIDDEN-MXP20TO9",
+          "entry": "TOOLS003-E2E-HIDDEN-MXP2EM7T",
           "revision": 1,
           "scope": "global"
         },
         {
-          "entry": "TOOLS003-E2E-PROJ-MXP20TO9",
+          "entry": "TOOLS003-E2E-PROJ-MXP2EM7T",
           "revision": 1,
           "scope": "project"
         }
@@ -57,7 +57,7 @@
       "id": "03",
       "name": "پس از بارگذاری صفحه، Tools ردیف‌ها را به ترتیب سرویس‌شده نشان می‌دهد و VisibleInMenu=N در DOM نیست",
       "status": "pass",
-      "at": "2026-12-15T18:48:20.923Z",
+      "at": "2026-12-15T18:59:04.487Z",
       "listed": [
         "TOOLS003 E2E Calc",
         "TOOLS003 E2E Status Report",
@@ -65,16 +65,16 @@
       ],
       "hiddenStillStored": true,
       "identities": [
-        "global:TOOLS003-E2E-NOOPEN-MXP20TO9",
-        "global:TOOLS003-E2E-MAIN-MXP20TO9",
-        "project:TOOLS003-E2E-PROJ-MXP20TO9"
+        "global:TOOLS003-E2E-NOOPEN-MXP2EM7T",
+        "global:TOOLS003-E2E-MAIN-MXP2EM7T",
+        "project:TOOLS003-E2E-PROJ-MXP2EM7T"
       ]
     },
     {
       "id": "04",
       "name": "فشار روی ردیف: پنجره می‌گوید خط فرمان آماده شد و اجرا نشد، و رمز را ارسال نمی‌کند",
       "status": "pass",
-      "at": "2026-12-15T18:48:21.463Z",
+      "at": "2026-12-15T18:59:05.489Z",
       "facts": [
         "Application",
         "Working directory",
@@ -91,22 +91,22 @@
       "id": "05",
       "name": "ردیف پروژه‌ای پنجرهٔ خودش را با برچسب «این پروژه» باز می‌کند",
       "status": "pass",
-      "at": "2026-12-15T18:48:21.909Z",
-      "entry": "TOOLS003-E2E-PROJ-MXP20TO9 · This project · revision 1",
+      "at": "2026-12-15T18:59:06.190Z",
+      "entry": "TOOLS003-E2E-PROJ-MXP2EM7T · This project · revision 1",
       "notice": "Command line prepared, not executed — this deployment has no workstation: /user=preview-admin /ids=preview-rps-01 /codes=CUBI-REF-003,CUBI-REF-002,preview-rps-0"
     },
     {
       "id": "06",
       "name": "دکمهٔ Close پنجره را از DOM برمی‌دارد",
       "status": "pass",
-      "at": "2026-12-15T18:48:22.010Z",
+      "at": "2026-12-15T18:59:06.586Z",
       "dialogs": 0
     },
     {
       "id": "07",
       "name": "ویرایش با نسخهٔ درست ذخیره و نسخهٔ کهنه 409 می‌شود بدون آنکه رکورد عوض شود",
       "status": "pass",
-      "at": "2026-12-15T18:48:22.129Z",
+      "at": "2026-12-15T18:59:07.768Z",
       "staleCode": "EXTERNAL_APPLICATION_REVISION_CONFLICT",
       "afterStale": 1,
       "afterGood": 2
@@ -115,7 +115,7 @@
       "id": "08",
       "name": "تاریخچهٔ یک ردیف هر نوشتن محافظت‌شده را با شمارهٔ ویرایشش نشان می‌دهد",
       "status": "pass",
-      "at": "2026-12-15T18:48:22.144Z",
+      "at": "2026-12-15T18:59:07.949Z",
       "events": 2,
       "kinds": [
         "created",
@@ -130,8 +130,8 @@
       "id": "09",
       "name": "حذف بدون نسخهٔ ردیف رد می‌شود و با نسخهٔ درست ردیف را از فهرست و منو می‌برد",
       "status": "fail",
-      "at": "2026-12-15T18:48:46.486Z",
-      "error": "Error: WAIT_TIMEOUT: Tools popup open\n    at Page.waitFor (file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-line3-tools003/apps/web/e2e/preview-e2e.mjs:2135:11)\n    at async openToolsMenu (file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-line3-tools003/apps/web/e2e/external-applications-v26.mjs:223:3)\n    at async file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-line3-tools003/apps/web/e2e/external-applications-v26.mjs:458:21\n    at async scenario (file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-line3-tools003/apps/web/e2e/external-applications-v26.mjs:81:22)\n    at async main (file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-line3-tools003/apps/web/e2e/external-applications-v26.mjs:444:5)"
+      "at": "2026-12-15T18:59:38.820Z",
+      "error": "Error: Error: WAIT_TIMEOUT: Tools popup open | menu trace {\"before\":{\"hosts\":1,\"trigger\":\"false\",\"popups\":1,\"hidden\":[true],\"items\":30},\"afterSecondClick\":{\"hosts\":1,\"trigger\":\"true\",\"popups\":1,\"hidden\":[false],\"items\":30},\"reopened\":true,\"samples\":[{\"hosts\":1,\"trigger\":\"true\",\"popups\":1,\"hidden\":[false],\"items\":30}]}\n    at openToolsMenu (file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-line3-tools003/apps/web/e2e/external-applications-v26.mjs:267:11)\n    at async file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-line3-tools003/apps/web/e2e/external-applications-v26.mjs:499:21\n    at async scenario (file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-line3-tools003/apps/web/e2e/external-applications-v26.mjs:81:22)\n    at async main (file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-line3-tools003/apps/web/e2e/external-applications-v26.mjs:485:5)"
     }
   ],
   "screenshots": [
@@ -143,7 +143,7 @@
   "exceptions": [],
   "consoleErrors": [],
   "apiFailures": [],
-  "finishedAt": "2026-12-15T18:48:46.486Z",
+  "finishedAt": "2026-12-15T18:59:38.821Z",
   "passed": 8,
   "failed": 1
 }
