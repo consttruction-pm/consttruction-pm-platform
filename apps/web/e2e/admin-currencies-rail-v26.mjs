@@ -281,26 +281,48 @@ async function readClickSensor(page) {
  * `cubi:workspace-toolbars:v2:<userId>` only exists after a customisation (readToolbarConfig falls
  * back to defaultToolbarConfig otherwise), and its key carries the session user id that the page
  * keeps in module scope - so the witness cannot name the key itself without inventing an identity.
- * It uses the product instead: the rail menu's own "Show toolbar" row for this family, off and
- * back on, which reaches writeToolbarConfig through applyConfig -> onToolbarConfigChange
- * (apps/web/src/workspace-toolbar-view.ts:616, apps/web/src/main.ts:5763).
+ * It uses the product instead: the rail's own Customize button, then that menu's visibility row for
+ * this family, off and back on, which reaches writeToolbarConfig through applyConfig ->
+ * onToolbarConfigChange (apps/web/src/workspace-toolbar-view.ts:616, apps/web/src/main.ts:5763).
+ *
+ * The Customize button is *not* inside a family: railHtml renders it as a sibling of the families in
+ * the rail's own `.cp-tool-rail-scroll` (workspace-toolbar-view.ts:156-158), so the anchor is
+ * resolved from the family's containing scroll and tagged for the click. A run-8 lesson: the earlier
+ * `[data-tool-family=…] [data-tool-rail-menu]` selector could never match.
  */
 async function persistToolbarPreference(page) {
+  const anchor = await page.evaluate(`(() => {
+    const family = document.querySelector('[data-tool-family="${FAMILY}"]');
+    const scroll = family?.closest(".cp-tool-rail-scroll") ?? null;
+    const menu = scroll?.querySelector("[data-tool-rail-menu]") ?? null;
+    if (!menu) return { found: false, railScroll: Boolean(scroll) };
+    document.querySelectorAll("[data-cb34-rail-menu]").forEach((node) => node.removeAttribute("data-cb34-rail-menu"));
+    menu.setAttribute("data-cb34-rail-menu", "1");
+    return {
+      found: true,
+      railScroll: true,
+      side: menu.closest("[data-tool-rail]")?.dataset.toolRail ?? null,
+      label: menu.getAttribute("aria-label") ?? "",
+      locked: menu.querySelector("svg")?.dataset.cpIcon ?? null,
+    };
+  })()`);
+  assert(anchor.found, `the rail Customize button is not reachable from the ${FAMILY} family: ${JSON.stringify(anchor)}`);
   const toggle = `[data-tool-menu-action="toggle-family"][data-tool-family="${FAMILY}"]`;
-  await clickRailRow(page, `[data-tool-family="${FAMILY}"] [data-tool-rail-menu]`);
+  await clickRailRow(page, "[data-cb34-rail-menu]");
   await page.waitFor(`Boolean(document.querySelector(${JSON.stringify(toggle)}))`, "rail visibility menu row");
   await page.realClick(toggle);
   await sleep(450);
   const hidden = await page.evaluate(`(() => ({
     keys: Object.keys(localStorage).filter((key) => key.startsWith(${JSON.stringify(PREF_PREFIX)})),
     familyRendered: Boolean(document.querySelector('[data-tool-family="${FAMILY}"]')),
+    menuStillOpen: Boolean(document.querySelector(${JSON.stringify(toggle)})),
   }))()`);
   await page.realClick(toggle);
   await sleep(450);
   const restored = await page.evaluate(`(() => ({
     familyRendered: Boolean(document.querySelector('[data-tool-family="${FAMILY}"] [data-tool-command-id="${KEEP_ID}"]')),
   }))()`);
-  return { ...hidden, restored: restored.familyRendered };
+  return { ...hidden, anchor, restored: restored.familyRendered };
 }
 
 async function main() {
@@ -529,7 +551,8 @@ async function main() {
       assert(persist.restored, "the rail menu did not bring the family back after the second toggle");
       const seeded = await page.evaluate(`(() => {
         const keys = Object.keys(localStorage).filter((key) => key.startsWith(${JSON.stringify(PREF_PREFIX)}));
-        if (keys.length !== 1) return { keys, ok: false, reason: "expected exactly one toolbar preference key" };        const key = keys[0];
+        if (keys.length !== 1) return { keys, ok: false, reason: "expected exactly one toolbar preference key" };
+        const key = keys[0];
         const raw = localStorage.getItem(key);
         const doc = raw ? JSON.parse(raw) : null;
         if (!doc || typeof doc !== "object" || !doc.workspaces) return { keys, ok: false, reason: "no stored toolbar document" };
@@ -577,6 +600,7 @@ async function main() {
         afterButtonIds: after.buttonIds,
         afterCurrencies: after.currencyRows,
         storedIdsAfterLoad: cleaned.stored,
+        railMenuAnchor: persist.anchor ?? null,
         reloadWrites,
         preferenceWrites: preferenceWrites.length,
       };

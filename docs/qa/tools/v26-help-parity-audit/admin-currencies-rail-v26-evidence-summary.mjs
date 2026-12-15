@@ -72,6 +72,9 @@ const four = byId["04"];
 if (four.afterButtonIds?.includes(RETIRED)) fail("scenario 04 rendered the stale id after the reload");
 if (four.retiredNodes !== 0 && four.afterCurrencies?.length !== 1) fail(`scenario 04 census after reload is ${JSON.stringify(four.afterCurrencies)}`);
 if (!(four.preferenceWrittenByUi >= 1)) fail(`scenario 04 seeded through the UI on ${four.preferenceWrittenByUi} preference keys`);
+// The preference has to be the product's own document, reached through the rail's Customize button
+// from the family's rail scroll - not a key the witness invented.
+if (four.railMenuAnchor?.found !== true) fail(`scenario 04 never reached the rail Customize button: ${JSON.stringify(four.railMenuAnchor)}`);
 // A reload re-opens the project, so the reload is not silent; what must be silent is the preference
 // degradation itself. Both classes are re-derived here rather than trusted from the harness counter.
 const reloadWrites = Array.isArray(four.reloadWrites) ? four.reloadWrites : [];
@@ -133,7 +136,7 @@ const lines = [
   row("01", ["buttonCount", "currenciesRow", "retiredNodes", "denialNodes"]),
   row("02", ["heading", "adminTab", "rows", "baseRow", "editControls", "clickAttempts", "rowGeometry", "pressClicks", "clickWrites"]),
   row("03", ["endpointStatus", "contractVersion", "serverRows", "domRows", "serverBase"]),
-  row("04", ["preferenceKeyShape", "preferenceWrittenByUi", "beforeIds", "afterButtonIds", "afterCurrencies", "storedIdsAfterLoad", "reloadWrites", "preferenceWrites"]),
+  row("04", ["preferenceKeyShape", "preferenceWrittenByUi", "beforeIds", "afterButtonIds", "afterCurrencies", "storedIdsAfterLoad", "railMenuAnchor", "reloadWrites", "preferenceWrites"]),
   row("05", ["label", "direction", "buttonCount", "retiredNodes"]),
   row("06", ["writeCount", "writes"]),
   "",
@@ -142,7 +145,7 @@ const lines = [
   `- The rail renders one Currencies row and it is \`${KEEP}\` (enabled, visible, \`retiredNodes\` ${one.retiredNodes}, \`denialNodes\` ${one.denialNodes}); the family keeps ${one.buttonCount} rows.`,
   `- Pressing it selected the \`currencies\` tab of the Administration window over ${two.rows.length} stored rows (${two.rows.join(", ")}), base \`${cell(two.baseRow)}\`, no \`[data-admin-currency-error]\` — ${two.clickAttempts} press(es). The row owned its press point: rect ${JSON.stringify(geo.rect)} inside a ${geo.viewport.w}×${geo.viewport.h} viewport, rail side \`${cell(geo.rail?.side)}\`, scroller ${JSON.stringify(geo.scroller)}, and the page's own click sensor recorded ${trustedOnRow} trusted click(s) landing on \`${KEEP}\` out of ${presses.length} the document saw${two.firstPressStuck ? `; the first press did not take, and the harness recorded why: ${JSON.stringify(two.firstPressStuck)}` : ""}.`,
   `- The same ids came back from \`GET /api/projects/preview-rps-01/administration/currencies\` at status ${three.endpointStatus} with contract \`${cell(three.contractVersion)}\`, in the same order - which is the runtime form of \"the currency dictionary has a server contract\", the claim the removed row made the opposite of.`,
-  `- A stored preference that still names \`${RETIRED}\` came back after a reload as ${four.afterButtonIds.length} rows with no trace of it: the document was written by the product through the rail menu (${four.preferenceWrittenByUi} preference key), the retired id was planted in it, and the degradation made ${preferenceReloadWrites.length} toolbar/preference request out of ${reloadWrites.length} the reload issued (project-data writes: ${projectReloadWrites.length}) - localStorage is the only store (apps/web/src/workspace-toolbar-config.ts has no server mirror).`,
+  `- A stored preference that still names \`${RETIRED}\` came back after a reload as ${four.afterButtonIds.length} rows with no trace of it: the document was written by the product through the rail's own Customize button (reached from the family's \`.cp-tool-rail-scroll\`, rail side \`${cell(four.railMenuAnchor?.side)}\`, icon \`${cell(four.railMenuAnchor?.locked)}\`) on ${four.preferenceWrittenByUi} preference key, the retired id was planted in it, and the degradation made ${preferenceReloadWrites.length} toolbar/preference request out of ${reloadWrites.length} the reload issued (project-data writes: ${projectReloadWrites.length}) - localStorage is the only store (apps/web/src/workspace-toolbar-config.ts has no server mirror).`,
   `- fa/RTL rendered the same single enabled row as \"${five.label}\" across ${five.buttonCount} rail rows, \`direction\` ${cell(five.direction)}.`,
   `- The run wrote ${writes.length} request(s) total, ${projectWrites.length} to a project-data path and ${dictionaryWrites.length} to the dictionary itself.`,
   "",
