@@ -148,8 +148,13 @@ const R = {
   // CB-34: this reason went out with the row that used it. The currency dictionary is
   // served (administration_api.py:462-582, project_lifecycle_routes.py:7372 GET and :7392 POST,
   // tests/test_admin_currencies_v26.py), so no rail row may claim otherwise.
-  resourceCodes: reason("Activity codes are served by the project code dictionary; a resource code dictionary has no stored contract yet, so the window would list nothing", "کدهای فعالیت از فرهنگ واژگان کد پروژه خوانده می‌شوند؛ اما فرهنگ کد منابع هنوز قرارداد ذخیره‌سازی ندارد و پنجره چیزی برای نمایش نخواهد داشت"),
-  projectCodes: reason("Activity codes are served by the project code dictionary; a project-level code dictionary has no stored contract yet, so the window would list nothing", "کدهای فعالیت از فرهنگ واژگان کد پروژه خوانده می‌شوند؛ اما فرهنگ کد سطح پروژه هنوز قرارداد ذخیره‌سازی ندارد و پنجره چیزی برای نمایش نخواهد داشت"),
+  // CB-36: these two "no stored contract yet" reasons went out with the rows that
+  // used them. They were false: `p6_code_definition` carries a free-text
+  // `subject_area` column (`subject_area: str` at p6_code_repository.py:33, NOT NULL at
+  // :78, indexed at :83) and the deployed POST /p6/codes forwards whatever area the
+  // client names
+  // (project_lifecycle_routes.py:9825), so Resource Codes and Project Codes are
+  // the same stored dictionary read through another area.
   // CB-15: report generation itself is served (`p6-report-api.v1` stores
   // definitions, runs them and exports the result), so the blanket "reports are
   // not available" reason would contradict the product. The organising half
@@ -408,11 +413,18 @@ export const TOOLBAR_COMMANDS: readonly ToolbarCommandDefinition[] = [
 
   // Right rail — Dictionaries. Activity codes have a canonical service in this
   // deployment (/p6/codes plus /p6/code-assignments) and are maintained in the
-  // Details pane, so the button runs a real command. Resource and project code
-  // dictionaries have no stored contract yet and stay disabled with that reason.
+  // Details pane, so the button runs a real command.
   cmd("dict.activity-codes", { en: "Activity Codes", fa: "کدهای فعالیت" }, "columns", ["dictionaries"], run("tools.activity-codes"), { windows: scheduleOnly, disabledReason: whenWindow(scheduleOnly, (context) => (context.capabilities.hasActivities ? null : R.activities)) }),
-  cmd("dict.resource-codes", { en: "Resource Codes", fa: "کدهای منابع" }, "resource", ["dictionaries"], run("admin.language"), { disabledReason: always(R.resourceCodes) }),
-  cmd("dict.project-codes", { en: "Project Codes", fa: "کدهای پروژه" }, "project", ["dictionaries"], run("admin.language"), { disabledReason: always(R.projectCodes) }),
+  // CB-36: both rows used to be greyed with "no stored contract yet" while carrying
+  // `admin.language` as their target. The dictionary stores a subject_area column
+  // (p6_code_repository.py:33 declares it, :78 stores it, POST forwards any area at
+  // project_lifecycle_routes.py:9825, and the seeded activity codes prove the round
+  // trip), so the claim was false and the target was a placeholder. Help gives both
+  // rows the window column `All` and says each opens its own dialog box
+  // (engineering-v26 pages.txt:3535-3543, :3564-3575), so they now open that window
+  // from any surface, and the dialog states the controls the contract cannot persist.
+  cmd("dict.resource-codes", { en: "Resource Codes", fa: "کدهای منابع" }, "resource", ["dictionaries"], run("dialog.resource-codes"), { tooltip: { en: "Open the Resource Codes dictionary (Help: create, edit and delete resource codes)", fa: "باز کردن فرهنگ کدهای منبع (Help: ساخت، ویرایش و حذف کدهای منبع)" } }),
+  cmd("dict.project-codes", { en: "Project Codes", fa: "کدهای پروژه" }, "project", ["dictionaries"], run("dialog.project-codes"), { tooltip: { en: "Open the Project Codes dictionary (Help: create, edit and delete global and project codes)", fa: "باز کردن فرهنگ کدهای پروژه (Help: ساخت، ویرایش و حذف کدهای سراسری و پروژه)" } }),
 
   // Right rail — Publish.
   cmd("publish.pdf", { en: "Publish to PDF", fa: "انتشار به PDF" }, "export", ["publish"], run("file.print"), { disabledReason: always(R.publish) }),
