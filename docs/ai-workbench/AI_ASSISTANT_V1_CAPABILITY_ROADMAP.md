@@ -146,3 +146,90 @@ After each slice, update the capability matrix and this roadmap with:
 - blockers and next dependency.
 
 This roadmap is additive to #2125 and its related issues. It does not replace the mandatory V1 minimum standard, change security policy, or authorize production data changes.
+
+## Delivery record — the three P0 capabilities (2026-12-15)
+
+Per the update loop above, each delivered slice records its PR and tested SHA,
+its canonical services, its status and remaining gap.
+
+**PR:** #2468 (`feat/ai-assistant-schedule-health`), commits `06a46e82f`
+(`schedule.health_summary`), `c8fdd5976` (`scenario.simulate_impact`),
+`4d0ff59f6` (`resource.check_availability`). Not merged: merge waits for a
+separate authorization.
+
+### `schedule_health` — `schedule.health_summary`
+
+- Canonical services: `PublishedScheduleFactsProvider` (Shared Scheduling Core
+  facts), `P6BaselineUpdateAPI.compare`, `P6EarnedValueReadModelAPI.get`,
+  `P6ResourceCapacityReadAPI.list_segments`, `LevelingLogService.list_logs`;
+  code path `src/construction_pm/ai_action_read_tools.py`.
+- Status: `WIRED_READ`, composed wherever the published-schedule facts and the
+  read bags exist (preview composition and, through the same registry, the
+  assistant and MCP tool lists). Every answer carries snapshot id, calculation
+  run identity, data date, baseline id and engine identity; sections without
+  source facts report `insufficient_data`/`not-composed` reasons.
+- Tests: `tests/test_ai_action_schedule_health_tools.py` — 7 passed (registry
+  contract, registry omission without a published snapshot, one full assistant
+  turn through the real runtime and audit, three abstention reasons, the
+  half-populated measurement refusal, the canonical baseline sections).
+- Remaining gap: none inside the read contract; breadth grows with the P1
+  service connections (full cost/EVM depth, quantitative risk).
+
+### `simulate_schedule_impact` — `scenario.simulate_impact`
+
+- Canonical services: `ScenarioService.create_reflection`/`require_reflection`,
+  `P6ActivityMasterAPI`, `P6RelationshipAPI`, `P6CalendarAssignmentAPI`,
+  `P6CalendarAPI.import_calendar`, `P6ScheduleSnapshotPublicationAPI.publish`,
+  `PublishedScheduleFactsProvider`, `ScenarioDifferenceService.compare`, the
+  project schedule-settings repository; code path
+  `src/construction_pm/ai_action_scenario_tools.py`.
+- Status: `WIRED_WRITE` in the preview composition (human approval required;
+  the source project is never modified and its revision is re-read and proved
+  unchanged). The reflection carries the source's calendars, calendar
+  assignments and schedule settings through the canonical calendar API so the
+  same authoritative calculation runs on the changed copy — the dependency the
+  Scenario Service's own copy step does not provide.
+- Tests: `tests/test_ai_action_scenario_simulate_tools.py` — 6 passed (registry
+  contract, the explicit change-kind list, payload refusals, the session
+  requirement, and one full journey: orchestrator propose → human approval →
+  execution, asserting the changed row, the fresh calculation-run identity,
+  the difference summary and source immutability).
+- Remaining gap: the production composition and the MCP CLI do not yet wire
+  `ScenarioService` (its home issue #1989), so the tool registers only where
+  those services are composed. Resource/cost impact reports
+  `insufficient_data` (the difference contract covers stored schedule fields);
+  promotion/merge remains the separate future gate it was before.
+
+### `check_resource_availability` — `resource.check_availability`
+
+- Canonical services: `P6ResourceCapacityReadAPI.list_segments` (Max
+  Units/Time segments), the resource-assignment repository (demand rows),
+  `PublishedScheduleFactsProvider` (authoritative activity dates),
+  `LevelingLogService.list_logs` (the leveling engine's own verdicts);
+  code path `src/construction_pm/ai_action_read_tools.py`.
+- Status: `WIRED_READ`. Overallocation is flagged only where capacity and
+  assignments carry comparable units-per-time semantics; the stored reference
+  rows carry totals without units-per-time and the tool answers
+  `RESOURCE_UNITS_PER_TIME_MISSING` for them instead of inventing a spread.
+  Nothing is re-leveled.
+- Tests: `tests/test_ai_action_resource_availability_tools.py` — 3 passed
+  (registry contract, window/payload refusals, one full assistant journey over
+  the real composition: 40 resources, honest per-resource reasons, the
+  narrow-window boundary case).
+- Remaining gap: no unit-conversion path between `unit_basis` and assignment
+  periods beyond exact matches (`RESOURCE_UNITS_PERIOD_MISMATCH` is reported,
+  not resolved); a future slice can reuse the capacity API's
+  `capacity_on(basis=...)` conversion once assignments carry their period.
+
+**Runtime/database environment:** the preview SQLite composition
+(`open_preview_runtime`) with `CUBI_AI_ACTIONS_ENABLED=1`, exercised through
+the real orchestrator/registry/audit path; PostgreSQL compositions carry the
+same services but were not re-run for this slice. **Independent persistence:**
+the simulate journey asserts the reflection's stored rows, its published
+snapshot input and the source's unchanged revision through fresh repository
+reads.
+
+**Blockers and next dependency:** conversational turns need the provider key
+(`CUBI_AI_ENABLED`) — the deterministic command path runs every tool without
+it. Production/MCP wiring of the scenario service is #1989's integration.
+Next capability by the approved priority: P1 `generate_custom_report`.
