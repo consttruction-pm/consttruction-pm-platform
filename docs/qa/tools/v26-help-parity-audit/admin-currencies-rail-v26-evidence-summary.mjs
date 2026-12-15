@@ -50,6 +50,18 @@ const two = byId["02"];
 if (two.adminTab !== "currencies") fail(`scenario 02 tab is ${two.adminTab}`);
 if (!Array.isArray(two.rows) || two.rows.length < 1) fail("scenario 02 rendered no currency rows");
 if (!(two.clickAttempts >= 1 && two.clickAttempts <= 2)) fail(`scenario 02 press count is ${two.clickAttempts}`);
+// The press is only evidence if the row owned the point it was pressed at and the document saw the
+// click land on it. Both are re-derived from the harness' own fields rather than assumed.
+const geo = two.rowGeometry ?? {};
+if (geo.ownsPoint !== true) fail(`scenario 02 pressed a row that does not own its press point: ${JSON.stringify(geo)}`);
+if (!geo.rect || !geo.viewport || !(geo.rect.y >= 0 && geo.rect.y + geo.rect.h <= geo.viewport.h)) {
+  fail(`scenario 02 press point is outside the viewport: ${JSON.stringify(geo)}`);
+}
+const presses = Array.isArray(two.pressClicks) ? two.pressClicks : [];
+if (!presses.some((click) => click?.trusted && click?.onRow === KEEP)) {
+  fail(`no trusted click on ${KEEP} was recorded by the page sensor: ${JSON.stringify(presses)}`);
+}
+const trustedOnRow = presses.filter((click) => click?.trusted && click?.onRow === KEEP).length;
 const three = byId["03"];
 if (three.endpointStatus !== 200) fail(`scenario 03 endpoint status ${three.endpointStatus}`);
 if (JSON.stringify(three.serverRows) !== JSON.stringify(three.domRows)) {
@@ -119,7 +131,7 @@ const lines = [
   "| id | what it scores | measured |",
   "| --- | --- | --- |",
   row("01", ["buttonCount", "currenciesRow", "retiredNodes", "denialNodes"]),
-  row("02", ["heading", "adminTab", "rows", "baseRow", "editControls", "clickAttempts", "clickWrites"]),
+  row("02", ["heading", "adminTab", "rows", "baseRow", "editControls", "clickAttempts", "rowGeometry", "pressClicks", "clickWrites"]),
   row("03", ["endpointStatus", "contractVersion", "serverRows", "domRows", "serverBase"]),
   row("04", ["preferenceKeyShape", "preferenceWrittenByUi", "beforeIds", "afterButtonIds", "afterCurrencies", "storedIdsAfterLoad", "reloadWrites", "preferenceWrites"]),
   row("05", ["label", "direction", "buttonCount", "retiredNodes"]),
@@ -128,7 +140,7 @@ const lines = [
   "## What the numbers settle",
   "",
   `- The rail renders one Currencies row and it is \`${KEEP}\` (enabled, visible, \`retiredNodes\` ${one.retiredNodes}, \`denialNodes\` ${one.denialNodes}); the family keeps ${one.buttonCount} rows.`,
-  `- Pressing it selected the \`currencies\` tab of the Administration window over ${two.rows.length} stored rows (${two.rows.join(", ")}), base \`${cell(two.baseRow)}\`, no \`[data-admin-currency-error]\` — ${two.clickAttempts} press(es)${two.firstPressStuck ? `, the first landing on \`${cell(two.firstPressStuck.hitTarget)}\` rather than the row (\`windowTabs\` ${JSON.stringify(two.firstPressStuck.windowTabs)})` : ""}.`,
+  `- Pressing it selected the \`currencies\` tab of the Administration window over ${two.rows.length} stored rows (${two.rows.join(", ")}), base \`${cell(two.baseRow)}\`, no \`[data-admin-currency-error]\` — ${two.clickAttempts} press(es). The row owned its press point: rect ${JSON.stringify(geo.rect)} inside a ${geo.viewport.w}×${geo.viewport.h} viewport, rail side \`${cell(geo.rail?.side)}\`, scroller ${JSON.stringify(geo.scroller)}, and the page's own click sensor recorded ${trustedOnRow} trusted click(s) landing on \`${KEEP}\` out of ${presses.length} the document saw${two.firstPressStuck ? `; the first press did not take, and the harness recorded why: ${JSON.stringify(two.firstPressStuck)}` : ""}.`,
   `- The same ids came back from \`GET /api/projects/preview-rps-01/administration/currencies\` at status ${three.endpointStatus} with contract \`${cell(three.contractVersion)}\`, in the same order - which is the runtime form of \"the currency dictionary has a server contract\", the claim the removed row made the opposite of.`,
   `- A stored preference that still names \`${RETIRED}\` came back after a reload as ${four.afterButtonIds.length} rows with no trace of it: the document was written by the product through the rail menu (${four.preferenceWrittenByUi} preference key), the retired id was planted in it, and the degradation made ${preferenceReloadWrites.length} toolbar/preference request out of ${reloadWrites.length} the reload issued (project-data writes: ${projectReloadWrites.length}) - localStorage is the only store (apps/web/src/workspace-toolbar-config.ts has no server mirror).`,
   `- fa/RTL rendered the same single enabled row as \"${five.label}\" across ${five.buttonCount} rail rows, \`direction\` ${cell(five.direction)}.`,

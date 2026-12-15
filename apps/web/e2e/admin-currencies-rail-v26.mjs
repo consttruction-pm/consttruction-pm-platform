@@ -199,6 +199,83 @@ async function clickRailRow(page, selector) {
 }
 
 /**
+ * Scroll the kept rail row into its own scroller and report what owns its press point.
+ *
+ * `realClick` dispatches mouse events at the centre of `getBoundingClientRect()` without checking
+ * the hit test (apps/web/e2e/preview-e2e.mjs:2190-2213), so a row that has a valid rect but sits
+ * outside its scroller's visible area - or under another layer - is pressed at a point the row does
+ * not own, and the press belongs to whatever is painted there. This probe makes that state visible
+ * instead of guessing at it, which is what runs 5, 6 and 7 needed.
+ */
+async function probeRailRow(page) {
+  return page.evaluate(`(() => {
+    const button = document.querySelector('[data-tool-family="${FAMILY}"] [data-tool-command-id="${KEEP_ID}"]');
+    if (!button) return { present: false };
+    button.scrollIntoView({ block: "center", inline: "nearest" });
+    const rect = button.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    const hit = document.elementFromPoint(cx, cy);
+    const describe = (node) => (node
+      ? node.tagName + (node.id ? "#" + node.id : "") + (node.dataset?.toolCommandId ? "#" + node.dataset.toolCommandId : "")
+        + (typeof node.className === "string" && node.className ? "." + node.className.trim().split(/\\s+/)[0] : "")
+      : null);
+    let scroller = null;
+    for (let current = button.parentElement; current; current = current.parentElement) {
+      const style = getComputedStyle(current);
+      if (current.scrollHeight > current.clientHeight + 1 && /(auto|scroll)/.test(style.overflowY)) {
+        scroller = {
+          node: describe(current),
+          scrollTop: Math.round(current.scrollTop),
+          scrollHeight: current.scrollHeight,
+          clientHeight: current.clientHeight,
+        };
+        break;
+      }
+    }
+    return {
+      present: true,
+      rect: { x: Math.round(rect.left), y: Math.round(rect.top), w: Math.round(rect.width), h: Math.round(rect.height) },
+      viewport: { w: innerWidth, h: innerHeight },
+      hit: describe(hit),
+      ownsPoint: hit === button || button.contains(hit),
+      scroller,
+      rail: (() => {
+        const strip = button.closest("[data-tool-rail]");
+        const r = strip?.getBoundingClientRect() ?? null;
+        return r ? { side: strip.dataset.toolRail ?? null, x: Math.round(r.left), w: Math.round(r.width), h: Math.round(r.height) } : null;
+      })(),
+    };
+  })()`);
+}
+
+/**
+ * Record every click the document sees, so a press that does nothing can be told apart from a press
+ * that never reached the row. Page-side instrument, read back after the press; it is a witness
+ * sensor, not product state, and it issues no request.
+ */
+async function armClickSensor(page) {
+  await page.evaluate(`(() => {
+    window.__cb34Clicks = [];
+    document.addEventListener("click", (event) => {
+      const row = event.target?.closest?.("[data-tool-rail-button]");
+      window.__cb34Clicks.push({
+        trusted: event.isTrusted,
+        onRow: row?.dataset.toolCommandId ?? null,
+        prevented: event.defaultPrevented,
+        target: event.target?.tagName ?? null,
+      });
+      return true;
+    }, true);
+    return true;
+  })()`);
+}
+
+async function readClickSensor(page) {
+  return page.evaluate(`(() => ({ clicks: window.__cb34Clicks ?? null }))()`);
+}
+
+/**
  * Make the app write its own toolbar preference document.
  *
  * `cubi:workspace-toolbars:v2:<userId>` only exists after a customisation (readToolbarConfig falls
@@ -338,18 +415,25 @@ async function main() {
     await scenario("02", "pressing that rail row opens Help's Currencies table in the Administration window", async () => {
       writesBeforeClick = apiWrites.length;
       // The rail row is replaced wholesale by each renderApp pass, so a press that lands while the
-      // workspace is still settling is swallowed. Wait until the row owns the point it will be
-      // clicked at - the hit test returns the icon span inside the button, not the button itself, so
-      // containment is the predicate, not identity (that mistake cost run 6).
-      await page.waitFor(
-        `(() => { const b = document.querySelector('[data-tool-family="${FAMILY}"] [data-tool-command-id="${KEEP_ID}"]'); if (!b) return false; const r = b.getBoundingClientRect(); if (r.width === 0 || r.height === 0) return false; const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return hit === b || b.contains(hit); })()`,
-        "the Currencies rail row to own the point it is pressed at",
-      );
+      // workspace is still settling is swallowed. Settle on the row owning the point it will be
+      // pressed at - after scrolling it into its own rail, because a row with a valid rect outside
+      // its scroller is not the element under that rect (the hit test returns the icon span inside
+      // the button, so the predicate is containment, not identity).
+      let geo = null;
+      for (let attempt = 0; attempt < 20; attempt += 1) {
+        geo = await probeRailRow(page);
+        if (geo.ownsPoint) break;
+        await sleep(400);
+      }
+      assert(geo.present, "the kept rail row is not in the DOM at press time");
+      assert(geo.ownsPoint, `the rail row never owned its own press point: ${JSON.stringify(geo)}`);
+      await armClickSensor(page);
       const railSelector = `[data-tool-family="${FAMILY}"] [data-tool-command-id="${KEEP_ID}"]`;
       const currenciesTab = `document.querySelector('[data-administration-page] [data-admin-body]')?.dataset.adminActiveTab === "currencies"`;
       let opened = false;
       let clickAttempts = 0;
       let stuck = null;
+      let clickLog = null;
       for (let attempt = 0; attempt < 2; attempt += 1) {
         clickAttempts = attempt + 1;
         await clickRailRow(page, railSelector);
@@ -358,25 +442,31 @@ async function main() {
           opened = true;
           break;
         } catch (error) {
-          // Record what the press actually hit before trying again, so a swallowed click is a
-          // measurement and not a silently retried flake.
-          stuck = { error: error.message, ...(await page.evaluate(`(() => {
-            const button = document.querySelector('[data-tool-family="${FAMILY}"] [data-tool-command-id="${KEEP_ID}"]');
-            const rect = button?.getBoundingClientRect() ?? null;
-            const hit = rect ? document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2) : null;
-            const describe = (node) => (node ? node.tagName + (node.dataset?.toolCommandId ? "#" + node.dataset.toolCommandId : "") + (node.dataset?.toolRailButton !== undefined ? "[rail]" : "") + (node.className ? "." + String(node.className).split(" ")[0] : "") : null);
-            return {
-              buttonRect: rect ? { w: Math.round(rect.width), h: Math.round(rect.height), x: Math.round(rect.left), y: Math.round(rect.top) } : null,
-              hitTarget: describe(hit),
-              hitIsButton: hit === button || button.contains(hit),
-              windowTabs: [...document.querySelectorAll("[data-window-tab]")].map((tab) => (tab.dataset.windowTab ?? "") + (tab.getAttribute("aria-selected") === "true" ? "*" : "")),
-              administrationRendered: Boolean(document.querySelector("[data-administration-page]")),
-              adminActiveTab: document.querySelector("[data-administration-page] [data-admin-body]")?.dataset.adminActiveTab ?? null,
-            };
-          })()`)) };
+          // Record what the press actually hit and what the document saw before trying again, so a
+          // swallowed click is a measurement and not a silently retried flake.
+          stuck = {
+            error: error.message,
+            geometry: await probeRailRow(page),
+            sensor: await readClickSensor(page),
+            ...(await page.evaluate(`(() => {
+              const button = document.querySelector('[data-tool-family="${FAMILY}"] [data-tool-command-id="${KEEP_ID}"]');
+              const rect = button?.getBoundingClientRect() ?? null;
+              const hit = rect ? document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2) : null;
+              const describe = (node) => (node ? node.tagName + (node.dataset?.toolCommandId ? "#" + node.dataset.toolCommandId : "") + (node.dataset?.toolRailButton !== undefined ? "[rail]" : "") + (node.className ? "." + String(node.className).split(" ")[0] : "") : null);
+              return {
+                buttonRect: rect ? { w: Math.round(rect.width), h: Math.round(rect.height), x: Math.round(rect.left), y: Math.round(rect.top) } : null,
+                hitTarget: describe(hit),
+                hitIsButton: Boolean(button) && (hit === button || button.contains(hit)),
+                windowTabs: [...document.querySelectorAll("[data-window-tab]")].map((tab) => (tab.dataset.windowTab ?? "") + (tab.getAttribute("aria-selected") === "true" ? "*" : "")),
+                administrationRendered: Boolean(document.querySelector("[data-administration-page]")),
+                adminActiveTab: document.querySelector("[data-administration-page] [data-admin-body]")?.dataset.adminActiveTab ?? null,
+              };
+            })()`)),
+          };
           await sleep(800);
         }
       }
+      clickLog = await readClickSensor(page);
       assert(opened, `pressing the rail row did not open the currencies tab after ${clickAttempts} attempt(s): ${JSON.stringify(stuck)}`);
       adminState = await administrationState(page);
       assert(adminState.rendered, "the Administration page never rendered");
@@ -395,6 +485,8 @@ async function main() {
         baseRow: adminState.currencyRows.find((row) => row.base)?.id ?? null,
         editControls: adminState.editControls,
         clickAttempts,
+        rowGeometry: geo,
+        pressClicks: clickLog?.clicks ?? null,
         firstPressStuck: stuck,
         clickWrites: apiWrites.slice(writesBeforeClick),
       };
