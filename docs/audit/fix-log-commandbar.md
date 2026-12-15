@@ -2411,11 +2411,11 @@ with the same cause and owner named.
   removed (`opened.geo`). `attemptCensus` now writes each press — attempt index, what the
   capture-phase click sensor saw reach the document, whether the window ended open, which dialogs
   were open — into scenarios 02, 04, 05, 06 and 10.
-- **The final witness**: run 8 is the authoritative measurement and it is the head this unit
-  lands on: `gitHead` = `testedCodeSha` = `6b06128ed` — main `45438e72a` merged at `6b06128ed` —
+- **The final witness**: run 9 is the authoritative measurement and it is the head this unit
+  lands on: `gitHead` = `testedCodeSha` = `7ee4f4356` — main `9befc3418` merged at `7ee4f4356` —
   with `appsWebStatusAtCapture` `[]` recorded by the harness before it opened a browser, taken
-  2026-12-15T20:18:40Z → 2026-12-15T20:20:08Z against a preview this harness booted itself (temp
-  database, port 51233). 11 of 11 scenarios pass, 0 fail; 4 writes = 2 project open + 2
+  2026-12-15T20:52:05Z → 2026-12-15T20:53:30Z against a preview this harness booted itself (temp
+  database, port 55040). 11 of 11 scenarios pass, 0 fail; 4 writes = 2 project open + 2
   dictionary POSTs; 0 exceptions, 0 console errors, 0 5xx. The create went through 5 fields
   typed with real key events and stored CB36RESPDEPT as RESOURCE / GLOBAL with `scope_key`
   cubi-preview-tenant — the tenant itself; the row was still there after a full reload; the
@@ -2424,10 +2424,12 @@ with the same cause and owner named.
   The press census stays in the artifact rather than in prose: 5 presses for 5 window opens, all
   of them on the first attempt, where run 5 on `505a8884e` recorded 6 presses and scenario 04
   needed a second — the repaint hazard is therefore timing-dependent and is recorded per attempt
-  instead of hidden by a green total. That merge brought 36 files, 9 of them under
-  `apps/web/src` and 7 under `src/`, so the bundle the browser exercises and the service it
-  talks to both moved: `apps/web/src` is `ad83f8b79` here against `854173826` at `505a8884e`.
-  The merge kept this unit's contract — the measured registry blob still holds both
+  instead of hidden by a green total. That merge brought 25 files, 6 of them under
+  `apps/web/src` and 2 under `src/`, so the bundle the browser exercises and the service it
+  talks to both moved: `apps/web/src` is `741a706ca` here against `854173826` at `505a8884e`.
+  None of the 8 moved paths is this unit's own code — all 9 files it owns are bit-identical
+  across the merge — so the repeat tests the runtime the window runs in, not a rewritten
+  contract. The merge kept this unit's contract — the measured registry blob still holds both
   `cmd("dict.resource-codes")` and `cmd("dict.project-codes")`, and `main.ts` still wires
   `dictionaryReadResult(`. Runs 1-7 are disclosed in the evidence summary: run 1 was red at
   that same scenario, runs 2-4 were green on heads whose harness or comments had not been

@@ -1,11 +1,11 @@
 {
   "contract": "cubi-dictionary-codes-v26.v1",
-  "baseUrl": "http://127.0.0.1:51233",
-  "gitHead": "6b06128edab39c147562ffdf024eebce0b6f3c45",
-  "testedCodeSha": "6b06128edab39c147562ffdf024eebce0b6f3c45",
+  "baseUrl": "http://127.0.0.1:55040",
+  "gitHead": "7ee4f4356f94a9ac4aff009342b0bb079650c2af",
+  "testedCodeSha": "7ee4f4356f94a9ac4aff009342b0bb079650c2af",
   "appsWebStatusAtCapture": [],
   "evidenceCommitSha": null,
-  "capturedAt": "2026-12-15T20:18:40.307Z",
+  "capturedAt": "2026-12-15T20:52:05.938Z",
   "helpTopics": [
     "docs/reference/help/engineering-v26/pages.txt:3535-3543 (Dictionaries toolbar - Resource Codes)",
     "docs/reference/help/engineering-v26/pages.txt:3564-3575 (Dictionaries toolbar - Project Codes)",
@@ -82,7 +82,7 @@
       "id": "01",
       "name": "the Dictionaries rail enables both code windows and binds each to its own command",
       "status": "pass",
-      "at": "2026-12-15T20:18:55.088Z"
+      "at": "2026-12-15T20:52:18.778Z"
     },
     {
       "serverAreaRows": [],
@@ -101,7 +101,7 @@
       "id": "02",
       "name": "Resource Codes opens on the read dictionary, empty because no resource-area code exists",
       "status": "pass",
-      "at": "2026-12-15T20:18:59.586Z"
+      "at": "2026-12-15T20:52:22.681Z"
     },
     {
       "typed": [
@@ -157,13 +157,13 @@
       "writes": [
         {
           "method": "POST",
-          "url": "http://127.0.0.1:51233/api/projects/preview-rps-01/p6/codes"
+          "url": "http://127.0.0.1:55040/api/projects/preview-rps-01/p6/codes"
         }
       ],
       "id": "03",
       "name": "typing a code and pressing Add stores a RESOURCE-area row the server then answers",
       "status": "pass",
-      "at": "2026-12-15T20:19:13.129Z"
+      "at": "2026-12-15T20:52:39.824Z"
     },
     {
       "domRows": [
@@ -187,7 +187,7 @@
       "id": "04",
       "name": "the stored row survives a full reload of the application",
       "status": "pass",
-      "at": "2026-12-15T20:19:24.752Z"
+      "at": "2026-12-15T20:52:50.217Z"
     },
     {
       "domRows": [
@@ -211,7 +211,7 @@
       "writes": [
         {
           "method": "POST",
-          "url": "http://127.0.0.1:51233/api/projects/preview-rps-01/p6/codes"
+          "url": "http://127.0.0.1:55040/api/projects/preview-rps-01/p6/codes"
         }
       ],
       "openAttempts": [
@@ -227,7 +227,7 @@
       "id": "05",
       "name": "Project Codes lists its own area only and stores its own row",
       "status": "pass",
-      "at": "2026-12-15T20:19:36.216Z"
+      "at": "2026-12-15T20:53:00.168Z"
     },
     {
       "refusal": "That code id belongs to another subject area of the same dictionary; ids are unique across the project's codes, not per area.",
@@ -265,7 +265,7 @@
       "id": "06",
       "name": "the other window's id is refused across areas without a request",
       "status": "pass",
-      "at": "2026-12-15T20:19:46.607Z"
+      "at": "2026-12-15T20:53:09.129Z"
     },
     {
       "duplicate": "This dictionary already stores a code with that id. Choose another id or edit the existing row's values in the database owner's tool.",
@@ -274,7 +274,7 @@
       "id": "07",
       "name": "a same-area duplicate and a case-only value pair are refused by name",
       "status": "pass",
-      "at": "2026-12-15T20:19:55.302Z"
+      "at": "2026-12-15T20:53:15.697Z"
     },
     {
       "refusal": "Fill every required field before storing the code.",
@@ -289,7 +289,7 @@
       "id": "08",
       "name": "an incomplete form says which field it needs and stores nothing",
       "status": "pass",
-      "at": "2026-12-15T20:19:59.122Z"
+      "at": "2026-12-15T20:53:20.067Z"
     },
     {
       "rows": [
@@ -307,7 +307,7 @@
       "id": "09",
       "name": "Reload re-reads the table, and Help's un-persistable controls are named instead of drawn",
       "status": "pass",
-      "at": "2026-12-15T20:20:02.726Z"
+      "at": "2026-12-15T20:53:24.219Z"
     },
     {
       "heading": "کدهای منابع",
@@ -330,17 +330,17 @@
       "id": "10",
       "name": "fa/RTL renders the same dictionary contract in Persian",
       "status": "pass",
-      "at": "2026-12-15T20:20:06.749Z"
+      "at": "2026-12-15T20:53:28.669Z"
     },
     {
       "dictionaryWrites": [
         {
           "method": "POST",
-          "url": "http://127.0.0.1:51233/api/projects/preview-rps-01/p6/codes"
+          "url": "http://127.0.0.1:55040/api/projects/preview-rps-01/p6/codes"
         },
         {
           "method": "POST",
-          "url": "http://127.0.0.1:51233/api/projects/preview-rps-01/p6/codes"
+          "url": "http://127.0.0.1:55040/api/projects/preview-rps-01/p6/codes"
         }
       ],
       "dictionaryRows": [
@@ -353,11 +353,11 @@
       "otherWrites": [
         {
           "method": "POST",
-          "url": "http://127.0.0.1:51233/api/projects/preview-rps-01/open"
+          "url": "http://127.0.0.1:55040/api/projects/preview-rps-01/open"
         },
         {
           "method": "POST",
-          "url": "http://127.0.0.1:51233/api/projects/preview-rps-01/open"
+          "url": "http://127.0.0.1:55040/api/projects/preview-rps-01/open"
         }
       ],
       "typed": [
@@ -390,7 +390,7 @@
       "id": "11",
       "name": "the run leaves no exception, console error or 5xx, and writes only the two creates",
       "status": "pass",
-      "at": "2026-12-15T20:20:08.670Z"
+      "at": "2026-12-15T20:53:30.247Z"
     }
   ],
   "screenshots": [
@@ -411,33 +411,33 @@
   "interactionWrites": [
     {
       "method": "POST",
-      "url": "http://127.0.0.1:51233/api/projects/preview-rps-01/open"
+      "url": "http://127.0.0.1:55040/api/projects/preview-rps-01/open"
     },
     {
       "method": "POST",
-      "url": "http://127.0.0.1:51233/api/projects/preview-rps-01/p6/codes"
+      "url": "http://127.0.0.1:55040/api/projects/preview-rps-01/p6/codes"
     },
     {
       "method": "POST",
-      "url": "http://127.0.0.1:51233/api/projects/preview-rps-01/open"
+      "url": "http://127.0.0.1:55040/api/projects/preview-rps-01/open"
     },
     {
       "method": "POST",
-      "url": "http://127.0.0.1:51233/api/projects/preview-rps-01/p6/codes"
+      "url": "http://127.0.0.1:55040/api/projects/preview-rps-01/p6/codes"
     }
   ],
   "status": "passed",
-  "finishedAt": "2026-12-15T20:20:08.670Z",
+  "finishedAt": "2026-12-15T20:53:30.247Z",
   "passed": 11,
   "failed": 0,
   "dictionaryWrites": [
     {
       "method": "POST",
-      "url": "http://127.0.0.1:51233/api/projects/preview-rps-01/p6/codes"
+      "url": "http://127.0.0.1:55040/api/projects/preview-rps-01/p6/codes"
     },
     {
       "method": "POST",
-      "url": "http://127.0.0.1:51233/api/projects/preview-rps-01/p6/codes"
+      "url": "http://127.0.0.1:55040/api/projects/preview-rps-01/p6/codes"
     }
   ]
 }

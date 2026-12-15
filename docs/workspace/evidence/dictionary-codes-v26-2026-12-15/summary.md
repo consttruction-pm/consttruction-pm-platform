@@ -1,10 +1,10 @@
-# CB-36 — the two enterprise code dictionaries on the Dictionaries rail: functional witness (run 8)
+# CB-36 — the two enterprise code dictionaries on the Dictionaries rail: functional witness (run 9)
 
 - Contract: `cubi-dictionary-codes-v26.v1` (`apps/web/e2e/dictionary-codes-v26.mjs`)
-- Measured tree: `gitHead` = `testedCodeSha` = `6b06128edab39c147562ffdf024eebce0b6f3c45`, and the harness records `appsWebStatusAtCapture` =
+- Measured tree: `gitHead` = `testedCodeSha` = `7ee4f4356f94a9ac4aff009342b0bb079650c2af`, and the harness records `appsWebStatusAtCapture` =
   `[]` before it opens a browser (it refuses the run otherwise), so the served bundle is
   the one that commit holds — the tree that answered is the tree that lands.
-- Captured: 2026-12-15T20:18:40.307Z → 2026-12-15T20:20:08.670Z. Preview http://127.0.0.1:51233 — the harness booted it
+- Captured: 2026-12-15T20:52:05.938Z → 2026-12-15T20:53:30.247Z. Preview http://127.0.0.1:55040 — the harness booted it
   (`python -m construction_pm.preview --web-root apps/web --database <temp> --port <free> --reset`) on a temporary database,
   with `<clone>/src` first on `PYTHONPATH` (`apps/web/e2e/preview-e2e.mjs:1813`), so the merged runtime is the one that
   answered; no other line's preview (4216/4299/4226) was read or restarted.
@@ -62,17 +62,15 @@ Run lineage, disclosed rather than smoothed over: run 1 (`963ed38d6`) was red at
 (green) measured heads whose harness or comment edits were still uncommitted; run 4 (`1ca4850bc`) and run 5 (`505a8884e`)
 were green on committed, clean heads, and run 5's artifact — 6 presses for 5 opens,
 4 on the first press, scenario 04 needing a second — is the blob committed at `9ad3798b1`.
-Run 8 measures `6b06128ed`, which contains main: `git rev-list --merges --first-parent -1 6b06128ed` is
-`6b06128ed`, main `45438e72a` merged in, and `git merge-base 6b06128ed origin/main` =
-`45438e72a`, so nothing of main is outstanding. That merge brought 36 files:
-9 of them under `apps/web/src` (`main.ts`, `project-checker-api.test.ts`, `project-checker-api.ts`, `workspace-command-help.ts`, `workspace-command-icons.ts`, `workspace-desktop-shell.ts`, `workspace-project-checker.test.ts`, `workspace-project-checker.ts`, `workspace-toolbar-registry.ts`) and 7 under
-`src/` (`production_composition.py`, `project_checker_routes.py`, `wsgi.py`, `project_checker.py`, `project_checker_api.py`, `project_checker_persistence.py`, `project_checker_report.py`). Both halves bear on this witness — the TypeScript is the bundle the browser exercises and
-the Python is the service it talks to (`<clone>/src` first on `PYTHONPATH`, `apps/web/e2e/preview-e2e.mjs:1813`) —
-so the run was repeated rather than carried: `apps/web/src` is `ad83f8b79` here against
-`854173826` at run 5's head, and `6b06128ed:src` equals `origin/main:src`
-(`f75313cb56f90a688e8a1ca13b4938b541aeaa86`). The merge is a superset rather than a replacement: the blobs at `6b06128ed` still hold
+Run 9 measures `7ee4f4356`, which contains main: `git rev-list --merges --first-parent -1 7ee4f4356` is
+`7ee4f4356`, main `9befc3418` merged in, and `git merge-base 7ee4f4356 origin/main` =
+`9befc3418`, so nothing of main is outstanding. That merge brought 25 files:
+6 of them under `apps/web/src` (`scenario-difference-report.test.ts`, `scenario-difference-report.ts`, `scenario-merge-dialog.test.ts`, `scenario-merge-dialog.ts`, `scenario-reasons.test.ts`, `scenario-reasons.ts`) and 2 under
+`src/` (`scenario_diff.py`, `scenario_merge.py`). Neither half of that delta is this unit's own code — all 9 files it owns are bit-identical across `7ee4f4356`, asserted blob by blob — but the merge still moved 6 module(s) into the bundle this window runs in and 2 file(s) into the service it talks to (`<clone>/src` first on `PYTHONPATH`, `apps/web/e2e/preview-e2e.mjs:1813`), which is the runtime the browser exercises, so the run was repeated rather than carried: `apps/web/src` is `741a706ca` here against
+`854173826` at run 5's head, and `7ee4f4356:src` equals `origin/main:src`
+(`55200253019f6747a7c1bc1176fd20acea7bb711`). The merge is a superset rather than a replacement: the blobs at `7ee4f4356` still hold
 `cmd("dict.resource-codes")`, `cmd("dict.project-codes")` and the `dictionaryReadResult(` wiring (the line numbers cited in
-this document are read out of those blobs). Run 7 measured `ef68f6baa` all-green with 5 presses for 5 opens and its artifact is parked beside this directory; it ran `apps/web/src` `854173826`, which this head no longer holds, so run 8 re-runs the whole scenario list against the merged tree instead of extending that record. Drift since run 5's head is 66 files in total. This run is
+this document are read out of those blobs). Run 8 measured `6b06128ed` all-green with 5 presses for 5 opens and its artifact is parked beside this directory; it ran `apps/web/src` `ad83f8b79`, which this head no longer holds, so run 9 re-runs the whole scenario list against the merged tree instead of extending that record. Drift since run 5's head is 90 files in total. This run is
 the artifact committed beside this document.
 
 ## Frames
@@ -81,16 +79,16 @@ the artifact committed beside this document.
 | --- | --- | --- |
 | `01-dictionaries-rail-en.png` | 219289 | `3f49ecba363d3176`… |
 | `02-resource-codes-opened.png` | 258320 | `3fbc7aaf834eb77d`… |
-| `03-resource-code-stored.png` | 256186 | `be96dea45d243d2d`… |
+| `03-resource-code-stored.png` | 256161 | `a2d97713ae5b1a16`… |
 | `04-resource-code-after-reload.png` | 254339 | `7a74a4d6a279ff68`… |
 | `05-project-code-stored.png` | 255856 | `e22a22f1c8209f75`… |
 | `06-cross-area-refusal.png` | 260201 | `365afb42d5ed6844`… |
-| `07-duplicate-and-case-refusals.png` | 259299 | `92e5a9a89ca00c9a`… |
-| `08-incomplete-refusal.png` | 255236 | `af4e2a36521c5608`… |
-| `09-reload-and-honest-limits.png` | 254339 | `7a74a4d6a279ff68`… |
+| `07-duplicate-and-case-refusals.png` | 259266 | `72e685ad640eda34`… |
+| `08-incomplete-refusal.png` | 255232 | `5e0082fecc5f54b1`… |
+| `09-reload-and-honest-limits.png` | 254361 | `d5093064e44609e2`… |
 | `10-resource-codes-fa-rtl.png` | 226295 | `7f4bb0010ab89a8d`… |
 
-Duplicate frame, disclosed rather than deleted: `04-resource-code-after-reload.png` and `09-reload-and-honest-limits.png` hold the same 254339 bytes with the same digest. Both scenarios end on the resource window showing one stored row and the limits note, so the picture is the same twice; what differs is the measurement in the table above — scenario 04 asserts the row survived a reload *and* that no stale notice came back, while scenario 09 asserts the listing equals a fresh server read *and* that `maxLengthControls`, `deleteControls` and `shiftControls` are all 0.
+Every frame in this directory is byte-distinct from the others.
 
 ## What this unit does not claim
 
