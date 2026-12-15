@@ -94,6 +94,9 @@ const MENU_ITEM_ICONS: Readonly<Record<string, WorkspaceIconName>> = {
   "edit.unlink": "unlink",
   "edit.fill-down": "fill",
   "edit.dissolve": "dissolve",
+  // Help v26 "Change my password" (printed page 83 of 93) starts from Edit > User Preferences, so the
+  // row runs the same command as view.preferences and carries the same settings glyph.
+  "edit.preferences": "settings",
   // View
   "view.fields": "columns",
   "view.filters": "filter",
