@@ -470,7 +470,7 @@ async function main() {
       assert(reopened.named.reportBatchName === "", `the half-typed batch name survived: ${JSON.stringify(reopened.named.reportBatchName)}`);
       assert(reopened.named.reportBatchEditing === "" || reopened.named.reportBatchEditing === undefined, `the batch still being edited survived: ${JSON.stringify(reopened.named.reportBatchEditing)}`);
       assert(reopened.markers.batchRunResults === 0, "a previous Run's per-member outcome table came back");
-      return { editedBatch: edited, membersBefore: visited.markers.batchMembers, membersAfter: reopened.markers.batchMembers, rowsAfter: reopened.markers.batchRows, registerBacked: visited.markers.batchRows > 0, runResultsBefore: visited.markers.batchRunResults, runResultsAfter: reopened.markers.batchRunResults, markersBefore: visited.markers, markersAfter: reopened.markers };
+      return { editedBatch: edited, membersBefore: visited.markers.batchMembers, membersAfter: reopened.markers.batchMembers, rowsAfter: reopened.markers.batchRows, registerBacked: visited.markers.batchRows > 0, runResultsBefore: visited.markers.batchRunResults, runResultsAfter: reopened.markers.batchRunResults, nameBefore: visited.named.reportBatchName, nameAfter: reopened.named.reportBatchName, markersBefore: visited.markers, markersAfter: reopened.markers };
     });
 
     await scenario("5", "a Level run's log is not the answer the next visit sees, and the preferences stay", async () => {
@@ -497,7 +497,7 @@ async function main() {
       assert(reopened.markers.lrMoves === 0, "the previous run's moves are listed after a read");
       assert(reopened.markers.lrRunError === "", `the previous run's refusal sentence survived: ${reopened.markers.lrRunError}`);
       assert(reopened.named.lrMinFloat === preference, `Help's leveling preference was dropped: ${JSON.stringify(reopened.named.lrMinFloat)} != ${JSON.stringify(preference)}`);
-      return { resultBefore: ran.markers.lrResult, movesBefore: ran.markers.lrMoves, runErrorBefore: ran.markers.lrRunError, reopened: reopened.markers, preferenceKept: reopened.named.lrMinFloat };
+      return { resultBefore: ran.markers.lrResult, movesBefore: ran.markers.lrMoves, runErrorBefore: ran.markers.lrRunError, reopened: reopened.markers, preferenceKept: reopened.named.lrMinFloat, typedPreference: "7" };
     });
 
     await scenario("6", "a finished roll-up is not the answer the next Summarize visit sees", async () => {
@@ -523,7 +523,7 @@ async function main() {
       assert(reopened.markers.summarizeResult === 0, "the earlier roll-up is drawn as the current answer");
       assert(reopened.markers.summarizeVerdict === "", `the earlier verdict survived: ${reopened.markers.summarizeVerdict}`);
       assert(reopened.named.summarizeToWbsLevel === ceiling, `the operator's ceiling was dropped: ${JSON.stringify(reopened.named.summarizeToWbsLevel)} != ${JSON.stringify(ceiling)}`);
-      return { resultBefore: ran.markers.summarizeResult, verdictBefore: ran.markers.summarizeVerdict.slice(0, 80), reopened: reopened.markers, ceilingKept: reopened.named.summarizeToWbsLevel };
+      return { resultBefore: ran.markers.summarizeResult, verdictBefore: ran.markers.summarizeVerdict.slice(0, 80), reopened: reopened.markers, ceilingKept: reopened.named.summarizeToWbsLevel, typedCeiling: "1" };
     });
 
     await scenario("7", "Publish Layouts re-reads the register and keeps the picks and written files", async () => {
@@ -546,7 +546,7 @@ async function main() {
       assert(after.named.publishLayoutPick !== null || after.markers.publishRows === 0, "the reload dropped every pick");
       assert(after.markers.publishError === "", `reload left an error sentence: ${after.markers.publishError}`);
       assert(after.markers.publishWritten === before.markers.publishWritten, "the session's written-file list moved on a read that writes nothing");
-      return { rows: after.markers.publishRows, pickedValue: picked, written: after.markers.publishWritten, picksAfter: Object.keys(after.named).filter((key) => key === "publishLayoutPick").length };
+      return { rows: after.markers.publishRows, rowsBefore: before.markers.publishRows, pickedValue: picked, written: after.markers.publishWritten, writtenBefore: before.markers.publishWritten, pickAfter: after.named.publishLayoutPick ?? null, picksAfter: Object.keys(after.named).filter((key) => key === "publishLayoutPick").length };
     });
 
     await scenario("8", "Select Portfolio's radio follows the read, not the abandoned draft", async () => {
@@ -583,7 +583,7 @@ async function main() {
       assert(reopened.named.codeId === "", `the refused text came back: ${JSON.stringify(reopened.named.codeId)}`);
       assert(reopened.markers.codeRefusal === "", `the previous refusal is still shown: ${reopened.markers.codeRefusal}`);
       assert(reopened.markers.codeNotice === "", `the previous stored notice came back: ${reopened.markers.codeNotice}`);
-      return { rows: reopened.markers.codeRows, codeIdAfter: reopened.named.codeId };
+      return { rows: reopened.markers.codeRows, codeIdAfter: reopened.named.codeId, codeIdBefore: visited.named.codeId, markersBefore: visited.markers, markersAfter: reopened.markers };
     });
 
     await scenario("10", "the run leaves no exception, console error or 5xx, and writes only what its runs asked for", async () => {
