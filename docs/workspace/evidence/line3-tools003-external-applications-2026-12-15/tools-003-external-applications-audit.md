@@ -235,6 +235,48 @@ code, label a memory failure `witness_starved=yes`, demand three consecutive qui
 commit floor instead of one spike at 2.4, and record `host_pre_grant` and `host_pre_witness` so the spend
 between a grant and a launch is visible.
 
+**The Tools menu closed under the walk, and what the instrument had to become to say so** —
+`tools003-2e4fc563b-browser-witness-r9.txt`, then
+`tools003-80e4e6955-browser-witness-r9.txt` and its
+`tools003-80e4e6955-external-applications-v26-r9.json`. The first funded run got through scenarios 01-08
+and failed 09 on `Error: WAIT_TIMEOUT: Tools popup open` with `exceptions=[]`, `consoleErrors=[]`,
+`apiFailures=[]` — a page that had nothing to say about a popup it refused to show. The witness was
+blind twice over: `openToolsMenu` returned false silently when the trigger was absent, and a failed
+scenario captured no picture of the DOM. `80e4e6955` makes it assert the trigger, sample the menubar's
+own attributes across a second press, and shoot `NN-failure.png`. The re-run reproduced the same 8/1 and
+answered the question: `{"hosts":1,"trigger":"false","popups":1,"hidden":[true],"items":30}` before the
+second press, `"trigger":"true"` after it, `reopened:true` — one host, the popup present with its thirty
+rows, opened by the click and then rebuilt shut. The same run printed
+`capture 09-failure failed: ReferenceError: page is not defined`, which is the harness's own fault
+(`scenario()` sits at module scope and kept no handle on the page) and is fixed by a `currentPage`
+binding, so the next run shows a picture rather than a name error.
+
+The root cause is product code, not the walk. `renderDesktopShell` replaces `host.innerHTML`, and the
+menubar is inside that write, so the fresh markup ships every trigger at `aria-expanded="false"` with its
+popup `hidden`. Dialogs have carried across the write since `2464d5a02` through
+`DIALOGS_CARRIED_ACROSS_RENDERS`; top-level menus had nothing, which means any authoritative refresh —
+the dictionary refetch that follows a write, a schedule read, a layout repaint — closes a menu the person
+is looking at. `2e7e84967` captures the expanded trigger before the write and reopens it after
+`bindHost`, behind the same `userDrivenDispatches === 0` boundary the dialog carry uses, so a render
+caused by pressing a row still closes the menu. `openMenu` is called with `focusFirst` left alone, so the
+reopen is attribute-only and moves no focus. What is *not* carried is a submenu flyout one level down:
+`openMenu` starts at `closeMenus`, so a background render keeps the menu and drops the flyout — a visible
+shrink rather than the whole popup vanishing mid-reach, stated in the code comment and here.
+
+`tools003-mutation-carry-disabled.txt` and `tools003-mutation-carry-restored.txt` are the negative
+control for the two tests that claim this. With the `openMenu` call disabled the file still collects 79
+tests and fails exactly one, "a render nobody caused keeps the open Tools menu open", on `'false' !==
+'true'`, while the control test "a render with no menu open does not invent one" stays green; the source
+was restored byte-identical (`RESTORE_OK byte-identical`) and the same file then measured 79/79.
+`2e7e84967` also repairs two fake hosts in `workspace-desktop-hotkeys.test.ts`: they answered
+`[data-desktop-menu][aria-expanded]` but not `[data-desktop-menu="view"]`, which the rendered button
+carries (shell.ts:1911) and `triggerFor` needs, so the carry reached them, ran `closeMenus`, and returned
+at its own trigger guard — hiding a popup the fixture claimed was open. Six client tests went red that
+way, none of them about menus; the fixtures now model the attribute and all twelve pass with no
+assertion changed. The whole client leg was then re-measured on the fixed head: `npm test` EXIT=0 in
+5m43.9s, runners 2,294 / 16 / 2, each `fail 0 cancelled 0 skipped 0`
+(`tools003-2e7e84967-npm-test.txt`) — 2,294 where `c0674cb8b` reported 2,292, the two new carry tests.
+
 **Citation ranges made exact, second sweep** — `tools003-help-citations-verify.py` and
 `tools003-cite-range-ast-proof.py`. The first sweep (`tools003-citation-fix-ast-proof.py`, three files)
 corrected numbers that pointed at the wrong line; this one checked whether a cite naming a *single* line
@@ -261,21 +303,23 @@ on the repaired tree.
 **What the Chromium walk covers** — `apps/web/e2e/external-applications-v26.mjs`, eleven `scenario(...)`
 calls whose names the source keeps in Persian. The list is this unit's own coverage claim, and it is a
 description of the code, not a pass record; the pass record is the `Scenarios: N passed, M failed` line a
-run appends to its transcript.
+run appends to its transcript. The line column is the walk as committed on the stamped head, which
+sits +46 from where the table was first written: the `currentPage` binding the failure-screenshot path
+needed moved the module and `main()` bodies.
 
 | id | source line | what it drives |
 | --- | --- | --- |
-| 01 | 299 | an empty dictionary: no Tools rows, and both read endpoints answer `[]` |
-| 02 | 311 | four entries written with Help's seven tags plus an idempotency key — three global, one project |
-| 03 | 338 | after a reload the menu shows the served order, a `VisibleInMenu=N` row is absent from the DOM, and no row is disabled while a project is open (`:350`) |
-| 04 | 357 | a row click opens the window saying the command line is ready but not run, and no password is sent |
-| 05 | 389 | the project-scoped row opens its own window carrying the "this project" label |
-| 06 | 404 | Close removes the window from the DOM |
-| 07 | 412 | an edit saves with the right revision and a stale one answers 409 without touching the record |
-| 08 | 431 | a row's history shows every revision-guarded write with its edit number |
-| 09 | 444 | a delete without the row's revision is refused; with it, the row leaves both the list and the menu |
-| 10 | 466 | a role without the Chapter 14 box can read the menu but is refused every write |
-| 11 | 493 | the window and the menu render at 1280×720 without overflow |
+| 01 | 345 | an empty dictionary: no Tools rows, and both read endpoints answer `[]` |
+| 02 | 357 | four entries written with Help's seven tags plus an idempotency key — three global, one project |
+| 03 | 384 | after a reload the menu shows the served order, a `VisibleInMenu=N` row is absent from the DOM, and no row is disabled while a project is open (`:396`) |
+| 04 | 403 | a row click opens the window saying the command line is ready but not run, and no password is sent |
+| 05 | 435 | the project-scoped row opens its own window carrying the "this project" label |
+| 06 | 450 | Close removes the window from the DOM |
+| 07 | 458 | an edit saves with the right revision and a stale one answers 409 without touching the record |
+| 08 | 477 | a row's history shows every revision-guarded write with its edit number |
+| 09 | 490 | a delete without the row's revision is refused; with it, the row leaves both the list and the menu |
+| 10 | 512 | a role without the Chapter 14 box can read the menu but is refused every write |
+| 11 | 539 | the window and the menu render at 1280×720 without overflow |
 
 ## 5. Decisions left to the owner
 
