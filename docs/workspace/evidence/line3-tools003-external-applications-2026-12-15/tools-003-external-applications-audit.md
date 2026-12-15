@@ -321,6 +321,14 @@ needed moved the module and `main()` bodies.
 | 10 | 512 | a role without the Chapter 14 box can read the menu but is refused every write |
 | 11 | 539 | the window and the menu render at 1280×720 without overflow |
 
+The pass record for that table is one funded attempt on the merged tree: `Scenarios: 11 passed, 0 failed`,
+`WITNESS_EXIT=0 grant=0 build=0 starved=no`, port 4214, project `preview-rps-01`, ended 21:12:02Z
+(`tools003-790e2a562-browser-witness-r9.txt` and `tools003-790e2a562-external-applications-v26-r9.json`).
+The eleven `scenario(` call sites are still at the lines the table names — `grep -n 'scenario('` on the
+merged tree returns 345, 357, 384, 403, 435, 450, 458, 477, 490, 512, 539 — because the merge did not touch
+this file at all; it is one of the 92 paths byte-identical to the branch parent in
+`tools003-790e2a562-merge-attribution.txt`.
+
 ### The fourth merge, and why every leg ran again
 
 `origin/main` moved while this unit's gates were running: `45438e72a` (23:21:57 +0330) is TOOLS-001 #2370,
@@ -455,11 +463,12 @@ transcripts are here too — `tools003-help-citations-verify.py` (run:
   `apps/web/src/workspace-external-applications.test.ts:182` and `:319`, but the preview shell always
   has the project named in the URL open, so no served window in this deployment can reach a
   zero-open-project menu. The row's stamp therefore names the walk's coverage and this limit together.
-* The render case is the walk's scenario 11 at 1280×720, and no browser pass is claimed for it yet: the
-  only Chromium transcript in this bundle, `tools003-c0674cb8b-browser-witness-r8.txt`, was starved by the
-  host before the browser loaded (§4), so the row's stamp names the walk as wired and not as verified in a
-  browser. Even once it is green, the render evidence is the walk's own viewport, not a pass on the
-  operator's 4188 preview; that click is still the owner's.
+* The render case is the walk's scenario 11 at 1280×720, and it passed: `Scenarios: 11 passed, 0 failed`
+  on `790e2a562` in `tools003-790e2a562-browser-witness-r9.txt`, with the picture in
+  `11-window-1280x720.png` and `exceptions=0, consoleErrors=0, apiFailures=0` in the run's own JSON. What
+  earlier could not be claimed — the only transcript then was the starved `tools003-c0674cb8b-browser-witness-r8.txt`
+  (§4) — is claimed now. The remaining limit is the viewport: the render evidence is the walk's own
+  1280×720, not a pass on the operator's 4188 preview, and that click is still the owner's.
 * It does not prove the entitlement path through the administrator's own window for the signed-in
   identity. The preview login offers demo personas, and Admin > Users mints its own `usr-…` ids, so no
   served window can attach a profile to the persona the witness signs in as. Phase D proves the served
