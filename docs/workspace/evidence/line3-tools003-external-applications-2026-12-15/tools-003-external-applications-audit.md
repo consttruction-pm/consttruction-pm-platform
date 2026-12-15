@@ -376,6 +376,61 @@ walk is over `applicationItems` — the rows filtered to `item.application` — 
 total items, so the extra static row cannot move a scenario's number. It sits inside the `items:30` the
 instrument records for its own diagnosis.
 
+### The fifth merge, and the rule that ends the treadmill
+
+`origin/main` moved again while the fourth merged tree was being measured: `fa6d97304` carries four commits
+— SC-31 #2478, CB-36 #2482, the schedule-check register row #2472, and `check_compliance` over the Project
+Checker rule set #2483 — which is 68 files: 8 under `src`, 3 under `tests`, 17 under `apps/web`, 40 under
+`docs`. Five of them are files this unit also touches (`main.ts`, `workspace-desktop-shell.ts`,
+`deployment/production_runtime.py`, `preview/runtime.py`, the generated catalogue), so the merge is owed
+again, and `1f8ff7b6a` is that tree. Every leg's own inputs moved with it, so nothing carried: the cheap
+legs, the client suite and the Chromium walk were measured on `1f8ff7b6a`, and the `790e2a562` transcripts
+stay in this folder as the record of the boundary they were taken at.
+
+`tools003-1f8ff7b6a-merge-attribution.txt` is the plumbing proof, and it reads differently from the fourth
+merge's because this one was mostly automatic:
+
+* main's changes to the four code files are purely additive — 227 insertions, 0 deletions — so every code
+  path auto-merged, and this branch's menu-carry fix still reads three occurrences of
+  `openMenuBeforeRender` in the merged shell.
+* one path conflicted, and it is the generated catalogue again. Resolved by running the generator, not by
+  hand: `CHECK OK: 26 shortcut rows match DESKTOP_SHORTCUTS`, zero markers left in any merged file, and with
+  the volatile physical line column dropped the result is identical to *both* parents. Still 26 rows;
+  neither side added or removed a shortcut, only line positions moved.
+* the committed tree differs from `git merge-tree`'s prediction in exactly that one path, so no hand edit
+  leaked anywhere else. 63 of main's 68 incoming files are byte-identical to main and 110 of this branch's
+  115 are byte-identical to the pre-merge tip; the five exceptions are the five shared files.
+* the migration registry tail was re-parsed out of `PRODUCTION_STEPS` rather than quoted from prose: main is
+  at 52 (`ai-action-idempotency-column`), the merge is at 53 (`external-application-dictionary`), so main
+  still adds no step and the sibling pins swept earlier need no further pass.
+
+Measured on `1f8ff7b6a` — the three cheap legs in `tools003-1f8ff7b6a-merged-cheap-legs.txt`, the client leg
+in `tools003-1f8ff7b6a-npm-test.txt`: `COMPILE_SWEEP files=1462
+failures=0` in 19,074 ms (three more files than the 1,459 of `790e2a562`, which is CB-36 and SC-31
+arriving); `TOOLS003_SERVED_SUMMARY checks=36 passed=36 failed=0` in 20,017 ms on port 4206, the run's own
+JSON at `tools003-1f8ff7b6a-served.json` with its raw stdout beside it — the same 36 clauses, and it
+re-finds the out-of-scope Admin > Users row-leak recorded at the close of §5; `npm test` `NPM_EXIT=0` in 158,966 ms with
+runners `ℹ tests 2342`, `16`, `2`, each `fail 0 cancelled 0 skipped 0` — 2,342 is the 2,314 of `790e2a562`
+plus the 28 client tests the four incoming PRs bring, and `tsc -p tsconfig.test.json` is inside the same run;
+and `CITATION_VERIFY quotes=20 problems=0 controls_fired=3/3 controls_ok=True`, launched from the repository
+root with `--repo`, which is the correction to the harness fault recorded two paragraphs above.
+
+One runner is deliberately absent from those figures: the backend attempt started on `ddf481d7f` waited 45
+gate rounds without a funded window, then this merge landed under it, so it was stopped before it could be
+granted rather than allowed to spend an hour and forty-eight minutes of a 2C/4T host on a tree the PR no
+longer merges. `tools003-ddf481d7f-full-suite.txt` keeps those rounds and says
+`full_suite_final_exit=not_measured`, so the log cannot be read as a red. The suite runs again on this head.
+
+Where does the chasing stop? A trunk that lands four PRs an hour cannot be followed indefinitely on this
+host, so the rule this unit applies is named rather than improvised: **merge main again when its delta
+intersects the file set this unit's delta touches, because then a leg's own input really moved; otherwise
+record the landing as tree equality.** That is what happened at the fourth merge (two conflicts) and at this
+one (five shared paths, one conflict). For whatever main adds after this point, the landing proof binds the
+squashed commit to the witnessed tree instead: blob-for-blob over this unit's file set,
+`git diff --name-only <main-before> <squash>` checked to be exactly that set, the squash's tree checked
+against the `merge-tree` prediction recorded before the merge, plus a planted-mismatch control so an
+all-identical line cannot come from a blind comparator.
+
 ## 5. Decisions left to the owner
 
 
@@ -419,8 +474,11 @@ deployment does not have, so they stay in the line and are named in `unresolved`
 One defect outside this unit's scope was found while proving the Ch. 14 gate and is recorded as a
 finding, not fixed here: `POST /administration/users` with `global_profile_id=sp-global-admin-superuser`
 answers 403 `SUPERUSER_PROFILE_REQUIRES_OWNER` *after* the directory row is inserted, and the insert is
-not rolled back, so a refused privileged write leaves an account behind. It reproduced in both witness
-runs (`usr-d4ab1d843bd81a5b`, then `usr-ff1a2a3d365f3e59` from the green run recorded below). Root
+not rolled back, so a refused privileged write leaves an account behind. It reproduced in every served
+witness run in this bundle: `usr-5f11c6b3cbc7bd37` in `tools003-790e2a562-served.json`,
+`usr-cb295de3ba46c79c` in `tools003-1f8ff7b6a-served-stdout.txt`, and `usr-d4ab1d843bd81a5b`,
+`usr-ff1a2a3d365f3e59`, `usr-34ca339e47ee3e3d` across `tools003-948f6b96b-stage1.txt`, its `.served` copy and
+`tools003-served-witness-raw.txt`. Root
 pointer: the guard at `src/construction_pm/security_profiles.py:1535` firing inside the `create_user`
 call chain. That is Admin > Users' transaction boundary, not the external-application dictionary's.
 
