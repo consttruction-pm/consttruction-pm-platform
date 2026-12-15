@@ -5156,9 +5156,10 @@ unit commits it.
 **Defect 2, the harness waited for a navigation the shipped page does not perform.** `login.html`
 computes a sanitised `nextPath` at `:368` and does not use it; on a successful POST it runs
 `window.location.assign("/workbench/")` at `:430`. Meanwhile `_safe_next` in
-`src/cubi_production/production_web.py` - the function that builds the server's own 302s - explicitly
-preserves `/app?view=live`. So the old wait could only pass if the page contradicted itself. The step
-now records what actually happens instead of asserting the contradiction:
+`src/construction_pm/deployment/production_web.py`, the function that builds the server's
+own 302s, explicitly preserves `/app?view=live`. So the old wait could only pass if the page
+contradicted itself. The step now records what actually happens instead of asserting the
+contradiction:
 `sign-in enters the workbench entry point rather than following next` with
 `{"landed": "/workbench/", "next_handed_to_login_page": "/app?project=cubi-e2e-project&view=live",
 "next_was_followed": false}` (@`login-e2e-evidence-1797288978.json`), then navigates to the `next`
@@ -5178,8 +5179,9 @@ document actually declares; a second step proves the English dictionary on its o
 so the limited-access assertion cannot flip with browser state.
 
 **Defect 4, `/enterprise` is a redirect, not a document.** `production_web.py:517-523` answers
-`308` with `Location: /cubi/` for `/enterprise` and `/enterprise/`, and `_cubi` (`:916-940`) serves
-`apps/web/enterprise.html` for every `/cubi/*` behind the role gate at `:944`. Waiting for
+`308` with `Location: /cubi/` for `/enterprise` and `/enterprise/`, and `_cubi` (`:916`) serves the
+resolved Enterprise document (`:954`, `:960`) for `/cubi/*` behind the session gate at
+`:930-942` and the role gate at `:944-946`. Waiting for
 `location.pathname === "/enterprise"` therefore waits for a state that boundary forbids. The status
 line is now proved from the node side, where it is visible, and published: `{"status": 308,
 "location": "/cubi/", "cache_control": "no-store", "body_chars": 0}`.
@@ -5196,7 +5198,8 @@ The built
 `apps/web/dist/web/src/enterprise-entry.bundle.js` - 500,380 bytes - contains the string `ce-shell` zero
 times while `cubi-shell` occurs 3 times (@`harness-unit-stats-1797290486.json`, `enterprise_bundle`). The HTTP
 probe below confirms the document side: `/cubi/` and `/cubi/enterprise/tasks/` return the *same*
-794-byte `enterprise.html`. The step now drives `/cubi/enterprise/tasks/`, where the client mounts
+794-byte working-tree copy of `enterprise.html` - a 776-byte blob plus 18 CR - under the seeded
+session. The step now drives `/cubi/enterprise/tasks/`, where the client mounts
 `div.cubi-shell` (`apps/web/src/enterprise/app.ts:236`), and asserts the shell once, the navigation
 present, and the real task read authorized: `{"pathname": "/cubi/enterprise/tasks/", "tasks_status":
 200, "cubi_shell_nodes": 1, "ce_shell_nodes": 0, "nav_links": 23, "heading": "CB"}`. The dead
@@ -5208,7 +5211,8 @@ browser drives: `ready in 10.03 s`, wrong password `401`, login `200` setting `c
 `cubi_csrf`, `/workbench/` and `/app?project=cubi-e2e-project&view=live` both `200` at the identical
 1,542-byte shell (`b168104d058e`), `/environments/` `200` at 16,208 B, `/cubi/`,
 `/cubi/enterprise/tasks/` and `/cubi/enterprise/dashboard/` all `200` at the same 794 B
-(`351a49df415f`), and `/api/enterprise/tasks` `200` at 81 B (@`login-flow-probe-1797288925.json`).
+(`351a49df415f`) - the CRLF worktree copy of the 776-byte blob, read with the `cp_session` cookie
+that login issued - and `/api/enterprise/tasks` `200` at 81 B (@`login-flow-probe-1797288925.json`).
 One observation there is the product's, not the harness's: `/app?project=not-seeded&view=live` is
 also `200` with the same 1,542 bytes, because that route serves the shell and the project scoping
 happens in the API reads - which is exactly why the browser leg keeps asserting the tenant-scoped
@@ -5261,3 +5265,146 @@ application route, or database object changed: the diff is two files under `apps
 **Carry-forward.** `.ce-shell` dead markup (delete or document, owner), the canonical-origin and alias
 promotion decisions, the missing GitHub Pages site, and the migration-registry re-run unit that the
 2026-12-14 outage row already tracks.
+
+## 2026-12-15 00:04Z -> 00:27Z — the alias that follows main answers the same contract, and the row above's local document sizes were CRLF
+
+**Why this row exists.** The login-witness row below states its own limit: the harness drives a
+local boot of `production_web.py`, so "a green browser leg does not certify the deployed alias".
+This unit closes that gap for every contract point that needs no credential and no write. It reads
+HTTPS only, anonymously, on `cubi-web-preview-git-main-foroughichamshir-7811.vercel.app` - the
+hostname the 2026-12-14 origin row establishes as what production's own
+`CONSTRUCTION_PM_PUBLIC_ORIGIN` points at. No cookie was sent, no credential used, no row written,
+no DDL issued, and no build or promotion triggered. Two instruments:
+`alias-login-contract-witness-v3.py` (@`alias-contract-v3-1797294416.json`) and
+`crlf-local-vs-deployed.py` (@`crlf-local-vs-deployed-v2-1797295023.json`). Reads ran 00:27:16Z to
+00:27:35Z.
+
+**Which deployment answers, from two CLI reads.** `vercel inspect <host> --json` resolves the
+alias to `dpl_9jhNkd3gzofarPFfWJqayYd1mQ13`, target `production`, `readyState READY`, created
+2026-12-14T15:56:23Z, `duration.timeToReady 65480` ms.
+`vercel ls cubi-web-preview --json --limit 60` carries that id with
+`meta.githubCommitSha 1cbb18702d7c1f260cdda437ee630644f5d7aaa5`, `githubCommitRef main`, and its
+newest production row is still that same id: no production build of `f5fbf244b` exists 28 minutes
+after the merge, so the alias serves a commit 11 behind main tip. The build ceiling is an external
+constraint and the register stays silent about its cause; nothing in this unit changed code to
+chase a build.
+
+**Every route, status line intact.** Redirects are disabled in the handler, and any chain is
+followed by hand, so a 308 or 302 is never replaced by the document it lands on.
+
+| path | status | bytes | sha256 first 12 | edge | Location, or final status |
+| --- | --- | --- | --- | --- | --- |
+| `/login` | 200 | 22,054 | `d9c226465e6e` | HIT | - |
+| `/enterprise` | 308 | 0 | `e3b0c44298fc` | MISS | `/cubi/`, then 200 |
+| `/enterprise/` | 308 | 0 | `e3b0c44298fc` | MISS | `/cubi/`, then 200 |
+| `/cubi/` | 200 | 776 | `2241b54e21b3` | MISS | - |
+| `/cubi/enterprise/tasks/` | 302 | 0 | `e3b0c44298fc` | MISS | `/login?next=/cubi/enterprise/tasks` |
+| `/cubi/enterprise/dashboard/` | 302 | 0 | `e3b0c44298fc` | MISS | `/login?next=/cubi/enterprise/dashboard` |
+| `/app?view=live` | 302 | 0 | `e3b0c44298fc` | MISS | `/login?next=/app%3Fview%3Dlive` |
+| `/api/health/live` | 200 | 15 | `a29ee2b15c49` | MISS | - |
+| `/api/health/ready` | 200 | 501 | `0f9d4159adde` | MISS | - |
+| `/api/projects` | 401 | 107 | `8cd2d9003e3f` | MISS | - |
+| `/no-such-route-l4-control` | 404 | 79 | `8d66e179e135` | - | - |
+
+**The served sign-in document is the committed document, byte for byte.**
+`git show 1cbb18702:apps/web/login.html` yields 22,054 bytes whose sha256 prefix is `d9c226465e6e`
+; the served body is 22,054 bytes and `d9c226465e6e` . The blob is
+`87aaf6b8494c7ce1e62ae7dd6c4a7835c660c131` on the served commit and the same on main tip, so the
+fix `4d1eb2c74` gates is in the file the alias serves. Selector counts read from the served body:
+`cp-login-username` 4, `cp-login-email` 0, `cp-login-password` 3, `cp-login-form` 2 - the live
+control in, the retired one out. Two controls keep the comparator honest: a body planted with
+`cp-login-ZZZ` hashes to `9e0636597355` and reads unequal, and the ancestor that removed the email
+field, `d0c697c6f`, holds a 22,076-byte document hashing `0d9d265cecd6`, also unequal. The
+document is cached at the edge as `HIT` with `age 28632` s, which is the client-uncached,
+edge-stored shape the 13:52Z row established.
+
+**The gate behaves as the shipped code states, and the local row's 200s were not a
+contradiction.** `_cubi` (`src/construction_pm/deployment/production_web.py:916`) treats only
+`/cubi`, `/cubi/` and `/cubi/login` as public (`:59-61`), so an anonymous read of any other
+`/cubi/*` returns 302 to `/login?next=` with the requested deep link preserved (`:930-942`), and a
+session lacking an Enterprise role returns 303 to `/workbench/` (`:944-953`); an authorized read
+gets `self.site.resolve(CUBI_PATH + "/").read_bytes()` (`:954`, `:960` ) - one document for every
+authorized path, which is why `/cubi/` and the deep links cannot disagree about the body. The
+deployed reads above are anonymous and so are 302; the local probe's 200s carried the seeded
+session, because `login-flow-probe.py` keeps the `cp_session` cookie issued by its own login POST
+and re-sends it on every later call. Same rule, two states, no divergence to chase.
+
+**The 794-byte document the row above publishes is a CRLF copy of a 776-byte blob, and the
+arithmetic says so.** This clone sets `core.autocrlf=true`, so the checkout the local boot serves
+carries one CR before each LF. `apps/web/login.html` is 22,054 bytes with 468 newlines in the blob
+and 22,522 bytes with 468 CR in the worktree; `apps/web/enterprise.html` is 776 bytes with 18
+newlines and 794 bytes with 18 CR. Each byte delta equals the blob's newline count, and replacing
+CR-LF with LF in the worktree file reproduces the blob exactly, for both files. That is why the
+local hashes `2fcf8d4e6742` and `351a49df415f` differ from the served `d9c226465e6e` and
+`2241b54e21b3` while the served pair matches the blobs: the deployed build ships LF-only files,
+and the 22,522-byte sign-in figure belongs to @`login-flow-probe-1797288925.json`, not to the row
+above. The planted control - a copy one byte shorter - breaks the equality, so the match is
+arithmetic and not a rounding of the comparison.
+
+**Three defects in my own instruments, each found before a figure was published.** Version 1 of
+the alias witness used a plain `urlopen`, which follows 3xx: it reported `/enterprise` as `200`
+at 776 bytes, indistinguishable from `/cubi/`, and `/cubi/enterprise/tasks/` as a 200 carrying
+the 22,054-byte login document. Both readings were the follower hiding a redirect, and the
+retained artifact (@`alias-login-contract-1797291994.json`) is kept to show the shape of the
+error. Version 2 compared a `git rev-parse` SHA-1 blob id against a SHA-256 of the body, a
+category error that can never be equal, and it read `git show` through a decoding and `strip()`
+step that silently removed the trailing newline; both are replaced by raw-bytes handling. Version
+3 fixes a nesting defect of my own: readiness puts `drift` under `schema`, so version 2's
+top-level read returned an empty dict and published 0, 0, 0 for the checksum, revision and
+structural classes. Two of those are genuinely empty; the revision class is not. The artifact now
+records where it looked (`drift_source: schema`) and an invented-class control that must count
+zero, so a future empty list cannot be read as "no drift" without naming its source.
+
+**What the corrected readiness read says.** `status ready`, `schema.version 52`, `tables 156` ,
+`components [database healthy]`, `pool {idle 1, live 1, max 2, pooled 1}`, drift classes
+checksum 0, revision 1, structural 0, and `current_hash` equal to `recorded_hash` at
+`421eb7f3d904642b` . The one revision item is the already-explained step-5 entry -
+`project-lifecycle`, `version 5`, `recorded_revision 1` against `registry_revision 2` ,
+`fd930754ba53` against `31e9fec9fa71` - which the 2026-12-14 14:21Z row measures to the commit
+that bumped it and records as a permanent report under `policy: report` . The served build already
+carries the registry redesign `f7aa8d4d4` : it is an ancestor of `1cbb18702`, so this is the
+redesign behaving as designed, not a re-run risk. `/api/projects` answers 401 `SESSION_REQUIRED` ,
+and the invented route answers 404 - a real application behind a real edge, proved without a
+credential.
+
+**Origin guard, as the 2026-12-14 row established it.** `POST /api/session` with `{}` and a
+matching Origin returns 400 `LOGIN_REQUEST_INVALID` ; with `https://example.invalid` it returns
+403 `ORIGIN_NOT_ALLOWED` . Both are `no-store` and set no cookie, so the guard runs before the
+body parse and the probe cannot create a session by accident.
+
+**Corrections made in place to the row above, in this same commit, and why.** First, it
+cited `src/cubi_production/production_web.py`, and no such module exists in the tree - the
+only file at that path is `src/construction_pm/deployment/production_web.py`, which is what
+the rest of the same paragraph reads. Second, it said `_cubi` (`:916-940`) "serves
+`apps/web/enterprise.html` for every `/cubi/*` behind the role gate at `:944`", which skips
+the session gate at `:930-942` and the resolved-document read at `:954`; the shipped wording
+now names both gates, the resolved read, and the role range as `:944-946`. Third, it published
+the 794-byte document and the three authorized `/cubi/*` 200s without saying they are a
+working-tree CRLF copy read with a session, which is what made them read as a second product
+finding; the qualifier now sits beside each figure in the paragraph this row's arithmetic
+explains. All three are wording and citation repairs to figures that were measured correctly -
+no counter in that row changes, and the corrected row file still passes its own verifier with
+155 checks and no failures (@`verify-login-row-1797295804.json`).
+
+**The post-merge census on main, read from the check-run rows.** At 00:11:20Z the push run for
+`f5fbf244b` carried 11 rows: 6 completed success, 1 completed skipped, 1 completed failure, 3
+still in progress (`fetch-checks.py`, @`check-runs-f5fbf244b.json`). The red row is named `build`
+and belongs to `Deploy CUBI Web to GitHub Pages`, whose only failure annotations are "GitHub
+Pages is not enabled" and the exit-code line at `.github` line 30 and 31
+(@`build-failure-triage-1797293594.json`); `deploy` is skipped behind it. That is not this unit's
+doing: the same row on the previous main push that touched `apps/web/**`, `055cb5e43`, carries
+byte-identical annotations, and `deploy-pages.yml` triggers on that paths filter, so any
+`apps/web` landing re-triggers the pre-existing missing-Pages-site blocker the 20:15Z row already
+tracks with its two owner-level remedies. The four CI rows that gate a merge - the
+`ConstructionPM CI` matrix on the PR head - were green before the merge: 8 rows, all completed,
+all success (@`check-runs-4d1eb2c74.json`), and the landing is proved by the tree prediction, the
+exact file set, per-file blob identity on uncontended files, added-line containment and the
+working controls (@`landing-proof-2465-1797292979.json`).
+
+**What this does not claim.** Nothing here certifies a signed-in deployed session: an
+authenticated read of the alias needs production credentials, which this unit was not authorized
+to use, so the 303 role branch and the authorized `/cubi/enterprise/*` document are quoted from
+the code, not from a deployed read. The alias still serves a build 11 commits old, the
+canonical-origin and Pages decisions are still the owner's, and the 13:52Z row's edge-cache
+findings are cited rather than re-measured. The register records what the deployed edge answered
+at 00:27Z, from the artifacts named above.
