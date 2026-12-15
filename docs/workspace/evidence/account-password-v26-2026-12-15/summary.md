@@ -294,18 +294,17 @@ the chain from the base to the landed tree is auditable rather than asserted.
 
 ## Landing state and hosted checks (measured 2026-12-15)
 
-The unit is pushed and open as PR #2475 with head `742785452` (documentation over the witnessed code
-head `32ca12168`). It is **not merged**, and the reason is measured rather than assumed: every GitHub
-Actions check on that head is `completed/failure` with **steps=0** and a ~3-second lifetime — 9 check-runs
-(`postgres`, `test (3.11)`, `test (3.12)`, `test (3.13)`, the four `typecheck (apps/…)` and `web`), each
-carrying the annotation at `.github:1` "The job was not started because recent account payments have
-failed or your spending limit needs to be increased. Please check the 'Billing & plans' section in your
-settings". Attempt 1 completed 06:55:48–06:55:51Z; a rerun of run `49483434399` produced attempt 2 at
-07:02:43–07:02:46Z with the same 0 steps. Two controls place the failure outside this branch: main's own
-tip `1623c51bc` shows 10 red of 11 check-runs inside a 4-second window at 07:13Z, and sibling PR #2473 is
-open in the same state. Re-measured 95 minutes later on main's newest tip `bb9cb6863`, the census is 9
-check-runs at 08:30:14–08:30:19Z with the same 3–5-second lifetimes, so the refusal is ongoing rather than
-a window that closed. No code here changes that, and none was changed to chase it.
+The unit is pushed and open as PR #2475. It is **not merged**, and the reason is measured rather than
+assumed: every GitHub Actions check-run on this pull request is `completed/failure` with **steps=0** and a
+~3-second lifetime — 9 check-runs (`postgres`, `test (3.11)`, `test (3.12)`, `test (3.13)`, the four
+`typecheck (apps/…)` and `web`), each carrying the annotation at `.github:1` "The job was not started
+because recent account payments have failed or your spending limit needs to be increased. Please check the
+'Billing & plans' section in your settings". Four censuses over ten hours say the same thing: the first PR
+head `742785452` at 06:55:48–06:55:51Z (attempt 1) and 07:02:43–07:02:46Z (a rerun's attempt 2, still 0
+steps); main's own tip `1623c51bc` with 10 red of 11 at 07:13Z; main's newest tip `bb9cb6863` with 9 red at
+08:30:14–08:30:19Z; and PR head `7e2877034`, where all 9 jobs ran 17:19:00–17:19:03Z with
+steps=0 counted per job. Sibling PR #2473 is open in the same state. No code here changes that, and none was
+changed to chase it.
 
 The hosted Vercel row is recorded the same way it was for PR #2398 and #2427: three commit statuses on
 `742785452`, all red, none a deployment claim. `Vercel – cubi-web-preview` reads "Cannot deploy from a
