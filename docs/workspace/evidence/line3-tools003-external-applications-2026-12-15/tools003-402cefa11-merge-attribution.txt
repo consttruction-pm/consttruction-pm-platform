@@ -1,0 +1,53 @@
+TOOLS-003 combined-tree merge gate — attribution
+ran_utc=2026-12-15T02:09:36Z
+HEAD=402cefa11 (combined)
+combined_head=402cefa11e97007d111c9ffe2125cecbb83d717a
+origin_main=fee8081b5306e091dcb052b0fa9a83cbb0ee7b6b
+merge_base=f4443d5b72cd4a0c3cd0abdfb45367fa90b176eb
+parents=402cefa11e97007d111c9ffe2125cecbb83d717a f1a601520a71bfec70d7628fc28746324f0bf562 fee8081b5306e091dcb052b0fa9a83cbb0ee7b6b
+merged_tree=ef6e8900f74d69aa4aba937ca55e888e8e857958
+merge_tree_written=ef6e8900f74d69aa4aba937ca55e888e8e857958
+merge_tree_exit=0
+predicted_tree_matches_commit_tree=YES
+
+Conflict list from merge-tree: []
+
+unit delta files (merge_base..HEAD^1): count=24
+incoming main delta files (merge_base..HEAD^2): count=153
+
+shared files between the two deltas: none 
+incoming non-docs files:
+  apps/web/e2e/harness-selectors.test.mjs
+  apps/web/e2e/production-login-e2e.mjs
+  apps/web/e2e/stage-cost-currency.py
+  apps/web/e2e/stage-duplicate-relationship.py
+  apps/web/e2e/stage-import-target.py
+  apps/web/e2e/stage-shared-reference.py
+  apps/web/e2e/witness-support.py
+  apps/web/e2e/workbook-integrated-roundtrip.mjs
+  apps/web/package.json
+  apps/web/src/client-network-error.test.ts
+  apps/web/src/client.ts
+  apps/web/src/schedule-cycle.ts
+  src/construction_pm/exchange_application.py
+  tests/test_exchange_api.py
+  tests/test_exchange_workbook.py
+  tests/test_help_booklet_register.py
+  tools/help_booklets.py
+  tools/help_pdf_lookup.py
+
+blob identity of the merged tree against both parents:
+src_HEAD=26d3bf987877180957e92c61571f6b117f345edc src_unit=65d34cf81474c17a90887c426102bf69a6df4a79 src_main=7be2293e42432c467bdaee6ba85229c0d89983bc
+tests_HEAD=028abd658e49b711e08c4e9d375da123196d1658 tests_unit=fba10b20b29fd90308e4d05a66a4e1e57f3a4ed4 tests_main=61cd8b521670a078b3aa188840c0b16406d123a7
+client_src_HEAD=09527a8f7bfe6d15496c2f9cf066eff7add2ce0c client_src_unit=091c2a2c6dac5d082d4a69e15c3f2a10cae4ad9f client_src_main=95fbc76d90767bdc17ba79a2ce63694c53b5647f
+styles_HEAD=889d47ed281c5edc577552c21ac770e3a33aa82e styles_unit=889d47ed281c5edc577552c21ac770e3a33aa82e styles_main=f71c695ec58102fc1c39c132385c0dbb0585d5da
+
+matrix state (the row this unit stamps is written after this gate, so HEAD^2 is main's version):
+matrix_HEAD=2e9739e1440d3c55276a60f6dff329f3f74dfe90
+matrix_main=2e9739e1440d3c55276a60f6dff329f3f74dfe90
+matrix_row_113_in_HEAD=| TOOLS-003 | Tools > Launch Application runs an administrator-defined external applicatio
+
+cumulative state against current main, for the landing sentence:
+branch_files_vs_main=24
+outside_docs=24
+main_tip=fee8081b5

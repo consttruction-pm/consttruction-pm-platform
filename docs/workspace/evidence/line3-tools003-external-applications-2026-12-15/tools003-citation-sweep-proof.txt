@@ -1,0 +1,5 @@
+controls: planted_literal_caught=True docstring_only_ignored=True
+src/construction_pm/external_application_api.py: ast_equal=True code_equal=True lines_different=1 bytes=28557->28557
+apps/web/src/workspace-external-application-launch.ts: comment_only_lines=True differing=5 (parses under tsc; the client suite is its gate)
+tests/test_external_application_persistence.py: ast_equal=True code_equal=True lines_different=1 bytes=18472->18472
+CITATION_SWEEP files=3 behaviour_changes=0
