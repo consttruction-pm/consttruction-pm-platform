@@ -292,6 +292,38 @@ the chain from the base to the landed tree is auditable rather than asserted.
 | 12 | `8038fff2b` (clean) | **13/13**, fingerprint `7c42a14dd9e529b0`, 7 distinct PNG md5s, `main.bundle.js` digest equal to the build gate's | the recorded witness on the first merged tree: A10 rail probe measured, no settle note needed; parked as `auth001-run12-recorded/` when main moved again |
 | 13 | `32ca12168` (clean under `src`/`apps`) | **13/13**, fingerprint `898df14b8fccb69f`, 7 distinct PNG md5s, `main.bundle.js` = the second-merge build gate's `3c9c2812…` | the recorded witness on the landed tree: rail probe unchanged, panel painted, isolation schema dropped |
 
+## Landing state and hosted checks (measured 2026-12-15)
+
+The unit is pushed and open as PR #2475 with head `742785452` (documentation over the witnessed code
+head `32ca12168`). It is **not merged**, and the reason is measured rather than assumed: every GitHub
+Actions check on that head is `completed/failure` with **steps=0** and a ~3-second lifetime — 9 check-runs
+(`postgres`, `test (3.11)`, `test (3.12)`, `test (3.13)`, the four `typecheck (apps/…)` and `web`), each
+carrying the annotation at `.github:1` "The job was not started because recent account payments have
+failed or your spending limit needs to be increased. Please check the 'Billing & plans' section in your
+settings". Attempt 1 completed 06:55:48–06:55:51Z; a rerun of run `49483434399` produced attempt 2 at
+07:02:43–07:02:46Z with the same 0 steps. Two controls place the failure outside this branch: main's own
+tip `1623c51bc` shows 10 red of 11 check-runs inside a 4-second window at 07:13Z, and sibling PR #2473 is
+open in the same state. No code here changes that, and none was changed to chase it.
+
+The hosted Vercel row is recorded the same way it was for PR #2398 and #2427: three commit statuses on
+`742785452`, all red, none a deployment claim. `Vercel – cubi-web-preview` reads "Cannot deploy from a
+private GitHub organization repository on the Hobby plan" — the same refusal main's tip carries alone —
+and `Vercel – consttruction-pm-platform-web` plus `Vercel – consttruction-pm-platform-public` read
+"Deployment failed." with `target_url: null`, the identical pair PR #2473 reports on `cdc91b131`. Because
+no preview can be attributed, the artifact identity of this unit rests on the digest pair the witness
+itself measures: the served `main.bundle.js` inside run 13 equals the build gate's
+`3c9c2812f20fb377d38d9f923dec2d1a5cb5de18ed031e64dd8548f7d54fc569`.
+
+What landing therefore still owes, and what is already prepared for it: main moved a third time after the
+second merge — `0b5f12e86` (SC-30, PR #2469), `1ab097a32` (PR #2468) and `1623c51bc` (CB-35, PR #2474), 82
+files, of which one, `apps/web/src/workspace-desktop-shell.ts`, is also in this unit's delta. A third
+merge is automatic: `git merge-tree --write-tree origin/main 32ca12168` predicts
+`7b72dcd737cea6fb49415959ff1366b0c6c5c592` with no conflicted path. The landing step is therefore: merge
+that tree, re-measure the client gates on the combined head, re-run the witness if the bundle digest moves
+again, then squash-merge with the file-set, per-file blob identity, tree-equality and planted-mismatch
+controls the previous units recorded. It runs when checks go green or on a narrowed written waiver from the
+owner; the row stays `WIRED_WRITE` either way.
+
 ## Open decisions for the owner
 
 1. Help's User Preferences dialog has twelve tabs; CUBI's dialog carries five sections (Time Units,
