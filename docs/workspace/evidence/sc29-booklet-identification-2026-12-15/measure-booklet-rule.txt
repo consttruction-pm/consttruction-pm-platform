@@ -1,0 +1,51 @@
+checker untouched | hash-object 44f19d28547076451365882897fad689335732d1
+shipped rule : 34 files | 509 rows | 76 skipped mentions
+booklet-aware  : 34 files | 509 rows | 76 skipped mentions
+rows gaining a booklet scope: 92 | rows whose verdict moved: 0
+
+kind transitions
+
+blind population (NO-QUOTE + NOT-IN-CORPUS in code files)
+   shipped  code rows 363 | blind 268 | {'NO-QUOTE': 145, 'NOT-IN-CORPUS': 123}
+   aware    code rows 363 | blind 268 | {'NO-QUOTE': 145, 'NOT-IN-CORPUS': 123}
+
+which booklet the gained scopes name, and how many of those rows are still blind
+   of 187 :  92 rows newly scoped,  77 of them still blind
+
+rows whose cited page exceeds the 61-page booklet and can only be the 187-page region
+   117 rows (ranges among them: 14)
+   apps/web/e2e/projects-scenario-e2e.mjs            :444   p.113-113 NO-QUOTE(phrase: no) -> NO-QUOTE hint None->187
+   apps/web/e2e/projects-scenario-e2e.mjs            :719   p.113-113 NOT-IN-CORPUS(phrase: no) -> NOT-IN-CORPUS hint None->187
+   apps/web/e2e/projects-scenario-e2e.mjs            :1056  p.113-113 GROUP(phrase: yes) -> GROUP hint 187->187
+   apps/web/e2e/projects-scenario-e2e.mjs            :1213  p.113-113 NOT-IN-CORPUS(phrase: no) -> NOT-IN-CORPUS hint 187->187
+   apps/web/e2e/projects-scenario-e2e.mjs            :1361  p.113-113 NOT-IN-CORPUS(phrase: no) -> NOT-IN-CORPUS hint None->187
+   apps/web/e2e/projects-scenario-e2e.mjs            :1552  p.113-113 AGREE(phrase: yes) -> AGREE hint 187->187
+   apps/web/e2e/projects-scenario-e2e.mjs            :1732  p.114-114 GROUP(phrase: yes) -> GROUP hint None->187
+   apps/web/e2e/projects-scenario-e2e.mjs            :1806  p.113-113 NO-QUOTE(phrase: no) -> NO-QUOTE hint None->187
+   apps/web/e2e/projects-scenario-e2e.mjs            :1840  p.114-114 NO-QUOTE(phrase: no) -> NO-QUOTE hint None->187
+   apps/web/e2e/projects-scenario-e2e.mjs            :1870  p.114-114 NOT-IN-CORPUS(phrase: no) -> NOT-IN-CORPUS hint None->187
+   apps/web/src/scenario-api.ts                      :6     p.112-114 NO-QUOTE(phrase: no) -> NO-QUOTE hint 187->187
+   apps/web/src/scenario-api.ts                      :68    p.112-113 NO-QUOTE(phrase: no) -> NO-QUOTE hint None->187
+   apps/web/src/scenario-api.ts                      :698   p.112-112 NO-QUOTE(phrase: no) -> NO-QUOTE hint None->187
+   apps/web/src/scenario-difference-report.test.ts   :157   p.113-113 NOT-IN-CORPUS(phrase: no) -> NOT-IN-CORPUS hint None->187
+
+ambiguous-by-design rows (inference refused, hint stays None): 12
+
+=== controls
+  synthetic pair p.112-114 -> 187 (expect 187)
+  synthetic pair p.19-20 -> None (expect None)
+  synthetic pair p.112-113 -> 187 (expect 187)
+  synthetic pair p.19-19 -> None (expect None)
+  synthetic pair p.5-6 -> None (expect None)
+  synthetic pair p.113-113 -> 187 (expect 187)
+  synthetic pair p.999-999 -> None (expect None)
+  duplicated sentence found: yes
+    printed at [(6111, '80 of 93'), (26736, '41 of 49'), (33801, '112 of 187')]
+  control under shipped : hint None -> AMBIGUOUS (3 hits)
+  control under aware   : hint 187 -> DISAGREE (1 hits)
+  chapter 5 span derived from outline: (43, 51) (must be (43, 51))
+  planted cite §5 pp.43-51 matches the derived span: True (expect True)
+  planted cite §5 pp.44-52 matches the derived span: False (expect False)
+  planted cite §5 pp.43-50 matches the derived span: False (expect False)
+
+VERDICT PASS | population stable True | rows newly scoped 92 | verdicts moved in the tree 0 | planted control AMBIGUOUS->DISAGREE | control failures none
