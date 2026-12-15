@@ -5537,8 +5537,6 @@ build, so the cross-deployment case - whether a `HIT` can serve the previous dep
 after a promotion - is stated as unobserved rather than settled. An authenticated deployed read was not
 attempted: logging in writes a session row, which the standing no-production-write clause forbids.
 
-## 2026-12-15 17:09Z
-
 ## 2026-12-15 17:09Z -> 17:26Z — step 53 puts the two out-of-registry summarize registers under a version, and a replay of production's own history converges them without moving one column: 154 -> 156 reproduced, applied list `[53]`, `drift` null, fingerprint identical before and after the boot
 
 **Why this row exists.** On 2026-12-14 at 02:25:53Z an owner-authorized session issued six DDL
