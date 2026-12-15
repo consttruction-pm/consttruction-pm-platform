@@ -19,7 +19,8 @@
  *   - the rendered rows are the ones GET /administration/currencies answers, so the
  *     removed "no server contract" claim could not have been true;
  *   - a stored toolbar preference that still names the retired id degrades silently: the
- *     family keeps its commands, the retired id renders nowhere, and no request is issued;
+ *     family keeps its commands, the retired id renders nowhere, and no preference/toolbar request
+ *     is made for the degradation;
  *   - fa/RTL renders the same single row ("ارزها"), still enabled;
  *   - the run issues no exception, console error or 5xx, and no project-data write.
  *
@@ -58,8 +59,16 @@ const FAMILY = "administrator";
 const KEEP_ID = "admin.currencies";
 const RETIRED_ID = "enterprise.currencies";
 const PREF_PREFIX = "cubi:workspace-toolbars:v2";
-/** Phrases the removed denial used; none may survive anywhere in the live rail. */
+/** The unavailability phrasing the retired row used; the kept Currencies row may never carry it. */
 const DENIAL = /no server contract|has no stored contract|no stored contract yet/i;
+/**
+ * That claim in its currencies form, which is what this unit retired: the removed reason read
+ * "a currency dictionary has no server contract" / "واژه‌نامهٔ ارز قرارداد سمت سرور ندارد"
+ * (apps/web/src/workspace-toolbar-registry.ts, deleted by a26bc2327). The rail-wide sweep has to be
+ * currencies-scoped: the same family legitimately carries "… has no stored contract" reasons for the
+ * code dictionaries Help does not give a server contract to, and those rows are not this unit's claim.
+ */
+const CURRENCY_DENIAL = /currenc\w*[^.]{0,90}(has no|no)\s+(server|stored)\s+contract|(no|has no)\s+currenc\w*\s+dictionary\s+exists|ارز[^.]{0,60}قرارداد[^.]{0,40}ندارد/i;
 
 const exceptions = [];
 const consoleErrors = [];
@@ -129,11 +138,14 @@ async function railCensus(page) {
       };
     });
     const currencyRows = buttons.filter((row) => /^currencies$/i.test(row.label) || row.label.includes("ارز"));
+    // Both patterns are Node-module constants, so they cross into the page as source text only; a
+    // bare identifier here is a ReferenceError inside the page, not a harness error.
+    const currencyDenial = new RegExp(${JSON.stringify(CURRENCY_DENIAL.source)}, ${JSON.stringify(CURRENCY_DENIAL.flags)});
     const retired = [...document.querySelectorAll(
       '[data-tool-command-id="${RETIRED_ID}"], [data-desktop-command="${RETIRED_ID}"], [data-desktop-item="${RETIRED_ID}"]',
     )].map((node) => node.tagName + " " + JSON.stringify(node.dataset ?? {}));
     const denialNodes = [...document.querySelectorAll("[data-tool-rail-button], .cp-tool-menu, [data-desktop-dialog]")]
-      .filter((node) => DENIAL.test(node.textContent ?? "") || DENIAL.test(node.getAttribute("title") ?? ""))
+      .filter((node) => currencyDenial.test(node.textContent ?? "") || currencyDenial.test(node.getAttribute("title") ?? ""))
       .map((node) => node.tagName + " " + (node.textContent ?? "").trim().slice(0, 90));
     return {
       familyRendered: Boolean(family),
@@ -142,7 +154,13 @@ async function railCensus(page) {
       currencyRows,
       retired,
       denialNodes,
-      direction: document.querySelector("[data-desktop-shell]")?.getAttribute("dir") ?? null,
+      // The product writes RTL on <html> (apps/web/src/main.ts:975 sets documentElement.dir from the
+      // workspace locale), so reading the attribute off [data-desktop-shell] returned null for a reason that
+      // proved nothing. Both the document flag and the direction the rail itself computes are recorded.
+      direction: document.documentElement.dir || null,
+      railDirection: family
+        ? getComputedStyle(family).direction
+        : null,
       overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
     };
   })()`);
@@ -186,6 +204,133 @@ async function clickRailRow(page, selector) {
   await page.realClick(selector);
 }
 
+/**
+ * Scroll the kept rail row into its own scroller and report what owns its press point.
+ *
+ * `realClick` dispatches mouse events at the centre of `getBoundingClientRect()` without checking
+ * the hit test (apps/web/e2e/preview-e2e.mjs:2190-2213), so a row that has a valid rect but sits
+ * outside its scroller's visible area - or under another layer - is pressed at a point the row does
+ * not own, and the press belongs to whatever is painted there. This probe makes that state visible
+ * instead of guessing at it, which is what runs 5, 6 and 7 needed.
+ */
+async function probeRailRow(page) {
+  return page.evaluate(`(() => {
+    const button = document.querySelector('[data-tool-family="${FAMILY}"] [data-tool-command-id="${KEEP_ID}"]');
+    if (!button) return { present: false };
+    button.scrollIntoView({ block: "center", inline: "nearest" });
+    const rect = button.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    const hit = document.elementFromPoint(cx, cy);
+    const describe = (node) => (node
+      ? node.tagName + (node.id ? "#" + node.id : "") + (node.dataset?.toolCommandId ? "#" + node.dataset.toolCommandId : "")
+        + (typeof node.className === "string" && node.className ? "." + node.className.trim().split(/\\s+/)[0] : "")
+      : null);
+    let scroller = null;
+    for (let current = button.parentElement; current; current = current.parentElement) {
+      const style = getComputedStyle(current);
+      if (current.scrollHeight > current.clientHeight + 1 && /(auto|scroll)/.test(style.overflowY)) {
+        scroller = {
+          node: describe(current),
+          scrollTop: Math.round(current.scrollTop),
+          scrollHeight: current.scrollHeight,
+          clientHeight: current.clientHeight,
+        };
+        break;
+      }
+    }
+    return {
+      present: true,
+      rect: { x: Math.round(rect.left), y: Math.round(rect.top), w: Math.round(rect.width), h: Math.round(rect.height) },
+      viewport: { w: innerWidth, h: innerHeight },
+      hit: describe(hit),
+      ownsPoint: hit === button || button.contains(hit),
+      scroller,
+      rail: (() => {
+        const strip = button.closest("[data-tool-rail]");
+        const r = strip?.getBoundingClientRect() ?? null;
+        return r ? { side: strip.dataset.toolRail ?? null, x: Math.round(r.left), w: Math.round(r.width), h: Math.round(r.height) } : null;
+      })(),
+    };
+  })()`);
+}
+
+/**
+ * Record every click the document sees, so a press that does nothing can be told apart from a press
+ * that never reached the row. Page-side instrument, read back after the press; it is a witness
+ * sensor, not product state, and it issues no request.
+ */
+async function armClickSensor(page) {
+  await page.evaluate(`(() => {
+    window.__cb34Clicks = [];
+    document.addEventListener("click", (event) => {
+      const row = event.target?.closest?.("[data-tool-rail-button]");
+      window.__cb34Clicks.push({
+        trusted: event.isTrusted,
+        onRow: row?.dataset.toolCommandId ?? null,
+        prevented: event.defaultPrevented,
+        target: event.target?.tagName ?? null,
+      });
+      return true;
+    }, true);
+    return true;
+  })()`);
+}
+
+async function readClickSensor(page) {
+  return page.evaluate(`(() => ({ clicks: window.__cb34Clicks ?? null }))()`);
+}
+
+/**
+ * Make the app write its own toolbar preference document.
+ *
+ * `cubi:workspace-toolbars:v2:<userId>` only exists after a customisation (readToolbarConfig falls
+ * back to defaultToolbarConfig otherwise), and its key carries the session user id that the page
+ * keeps in module scope - so the witness cannot name the key itself without inventing an identity.
+ * It uses the product instead: the rail's own Customize button, then that menu's visibility row for
+ * this family, off and back on, which reaches writeToolbarConfig through applyConfig ->
+ * onToolbarConfigChange (apps/web/src/workspace-toolbar-view.ts:616, apps/web/src/main.ts:5763).
+ *
+ * The Customize button is *not* inside a family: railHtml renders it as a sibling of the families in
+ * the rail's own `.cp-tool-rail-scroll` (workspace-toolbar-view.ts:156-158), so the anchor is
+ * resolved from the family's containing scroll and tagged for the click. A run-8 lesson: the earlier
+ * `[data-tool-family=…] [data-tool-rail-menu]` selector could never match.
+ */
+async function persistToolbarPreference(page) {
+  const anchor = await page.evaluate(`(() => {
+    const family = document.querySelector('[data-tool-family="${FAMILY}"]');
+    const scroll = family?.closest(".cp-tool-rail-scroll") ?? null;
+    const menu = scroll?.querySelector("[data-tool-rail-menu]") ?? null;
+    if (!menu) return { found: false, railScroll: Boolean(scroll) };
+    document.querySelectorAll("[data-cb34-rail-menu]").forEach((node) => node.removeAttribute("data-cb34-rail-menu"));
+    menu.setAttribute("data-cb34-rail-menu", "1");
+    return {
+      found: true,
+      railScroll: true,
+      side: menu.closest("[data-tool-rail]")?.dataset.toolRail ?? null,
+      label: menu.getAttribute("aria-label") ?? "",
+      locked: menu.querySelector("svg")?.dataset.cpIcon ?? null,
+    };
+  })()`);
+  assert(anchor.found, `the rail Customize button is not reachable from the ${FAMILY} family: ${JSON.stringify(anchor)}`);
+  const toggle = `[data-tool-menu-action="toggle-family"][data-tool-family="${FAMILY}"]`;
+  await clickRailRow(page, "[data-cb34-rail-menu]");
+  await page.waitFor(`Boolean(document.querySelector(${JSON.stringify(toggle)}))`, "rail visibility menu row");
+  await page.realClick(toggle);
+  await sleep(450);
+  const hidden = await page.evaluate(`(() => ({
+    keys: Object.keys(localStorage).filter((key) => key.startsWith(${JSON.stringify(PREF_PREFIX)})),
+    familyRendered: Boolean(document.querySelector('[data-tool-family="${FAMILY}"]')),
+    menuStillOpen: Boolean(document.querySelector(${JSON.stringify(toggle)})),
+  }))()`);
+  await page.realClick(toggle);
+  await sleep(450);
+  const restored = await page.evaluate(`(() => ({
+    familyRendered: Boolean(document.querySelector('[data-tool-family="${FAMILY}"] [data-tool-command-id="${KEEP_ID}"]')),
+  }))()`);
+  return { ...hidden, anchor, restored: restored.familyRendered };
+}
+
 async function main() {
   const health = await waitForHttp(`${baseUrl}/preview/health`, 30000);
   if (!(health.status === "ok" || health.status === 200)) throw new Error(`preview health ${health.status}`);
@@ -211,7 +356,7 @@ async function main() {
   });
 
   const report = {
-    contract: "cubi-admin-currencies-rail-v26.v1",
+    contract: "cubi-admin-currencies-rail-v26.v2",
     baseUrl,
     gitHead: gitHead(),
     testedCodeSha,
@@ -297,11 +442,60 @@ async function main() {
 
     await scenario("02", "pressing that rail row opens Help's Currencies table in the Administration window", async () => {
       writesBeforeClick = apiWrites.length;
-      await clickRailRow(page, `[data-tool-family="${FAMILY}"] [data-tool-command-id="${KEEP_ID}"]`);
-      await page.waitFor(
-        `document.querySelector('[data-administration-page] [data-admin-body]')?.dataset.adminActiveTab === "currencies"`,
-        "administration window on the currencies tab",
-      );
+      // The rail row is replaced wholesale by each renderApp pass, so a press that lands while the
+      // workspace is still settling is swallowed. Settle on the row owning the point it will be
+      // pressed at - after scrolling it into its own rail, because a row with a valid rect outside
+      // its scroller is not the element under that rect (the hit test returns the icon span inside
+      // the button, so the predicate is containment, not identity).
+      let geo = null;
+      for (let attempt = 0; attempt < 20; attempt += 1) {
+        geo = await probeRailRow(page);
+        if (geo.ownsPoint) break;
+        await sleep(400);
+      }
+      assert(geo.present, "the kept rail row is not in the DOM at press time");
+      assert(geo.ownsPoint, `the rail row never owned its own press point: ${JSON.stringify(geo)}`);
+      await armClickSensor(page);
+      const railSelector = `[data-tool-family="${FAMILY}"] [data-tool-command-id="${KEEP_ID}"]`;
+      const currenciesTab = `document.querySelector('[data-administration-page] [data-admin-body]')?.dataset.adminActiveTab === "currencies"`;
+      let opened = false;
+      let clickAttempts = 0;
+      let stuck = null;
+      let clickLog = null;
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        clickAttempts = attempt + 1;
+        await clickRailRow(page, railSelector);
+        try {
+          await page.waitFor(currenciesTab, "administration window on the currencies tab", 12000);
+          opened = true;
+          break;
+        } catch (error) {
+          // Record what the press actually hit and what the document saw before trying again, so a
+          // swallowed click is a measurement and not a silently retried flake.
+          stuck = {
+            error: error.message,
+            geometry: await probeRailRow(page),
+            sensor: await readClickSensor(page),
+            ...(await page.evaluate(`(() => {
+              const button = document.querySelector('[data-tool-family="${FAMILY}"] [data-tool-command-id="${KEEP_ID}"]');
+              const rect = button?.getBoundingClientRect() ?? null;
+              const hit = rect ? document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2) : null;
+              const describe = (node) => (node ? node.tagName + (node.dataset?.toolCommandId ? "#" + node.dataset.toolCommandId : "") + (node.dataset?.toolRailButton !== undefined ? "[rail]" : "") + (node.className ? "." + String(node.className).split(" ")[0] : "") : null);
+              return {
+                buttonRect: rect ? { w: Math.round(rect.width), h: Math.round(rect.height), x: Math.round(rect.left), y: Math.round(rect.top) } : null,
+                hitTarget: describe(hit),
+                hitIsButton: Boolean(button) && (hit === button || button.contains(hit)),
+                windowTabs: [...document.querySelectorAll("[data-window-tab]")].map((tab) => (tab.dataset.windowTab ?? "") + (tab.getAttribute("aria-selected") === "true" ? "*" : "")),
+                administrationRendered: Boolean(document.querySelector("[data-administration-page]")),
+                adminActiveTab: document.querySelector("[data-administration-page] [data-admin-body]")?.dataset.adminActiveTab ?? null,
+              };
+            })()`)),
+          };
+          await sleep(800);
+        }
+      }
+      clickLog = await readClickSensor(page);
+      assert(opened, `pressing the rail row did not open the currencies tab after ${clickAttempts} attempt(s): ${JSON.stringify(stuck)}`);
       adminState = await administrationState(page);
       assert(adminState.rendered, "the Administration page never rendered");
       assert(adminState.adminTab === "currencies", `landed on ${adminState.adminTab} instead of the currency table`);
@@ -318,6 +512,10 @@ async function main() {
         rows: adminState.currencyRows.map((row) => row.id),
         baseRow: adminState.currencyRows.find((row) => row.base)?.id ?? null,
         editControls: adminState.editControls,
+        clickAttempts,
+        rowGeometry: geo,
+        pressClicks: clickLog?.clicks ?? null,
+        firstPressStuck: stuck,
         clickWrites: apiWrites.slice(writesBeforeClick),
       };
     });
@@ -333,7 +531,7 @@ async function main() {
             ? body.currencies.map((row) => ({ id: row.currency_id ?? "", base: row.is_base === true }))
             : null,
         };
-      })()`);
+      })()`, { awaitPromise: true });
       assert(source.status === 200, `currency endpoint answered ${source.status}`);
       assert(Array.isArray(source.rows) && source.rows.length >= 1, `currency endpoint rows ${JSON.stringify(source)}`);
       const domRows = adminState.currencyRows.map((row) => row.id);
@@ -353,6 +551,10 @@ async function main() {
     });
 
     await scenario("04", "a stored preference naming the retired id degrades without losing the family", async () => {
+      // The document has to be the app's own before it can be poisoned: write it through the rail
+      // menu, then plant the retired id in the family the product just stored.
+      const persist = await persistToolbarPreference(page);
+      assert(persist.restored, "the rail menu did not bring the family back after the second toggle");
       const seeded = await page.evaluate(`(() => {
         const keys = Object.keys(localStorage).filter((key) => key.startsWith(${JSON.stringify(PREF_PREFIX)}));
         if (keys.length !== 1) return { keys, ok: false, reason: "expected exactly one toolbar preference key" };
@@ -371,7 +573,7 @@ async function main() {
         localStorage.setItem(key, JSON.stringify(doc));
         return { keys, ok: true, key, before, planted: "${RETIRED_ID}", stored: JSON.parse(localStorage.getItem(key)).workspaces["project:${PROJECT}"].families.find((f) => f.id === "${FAMILY}").buttons.map((b) => b.id) };
       })()`);
-      assert(seeded.ok, `cannot seed the toolbar preference: ${seeded.reason} keys ${JSON.stringify(seeded.keys)}`);
+      assert(seeded.ok, `cannot seed the toolbar preference: ${seeded.reason} keys ${JSON.stringify(seeded.keys)} persist ${JSON.stringify(persist)}`);
       assert(seeded.stored.includes(RETIRED_ID), "the planted id is not in the stored document after the write");
       const writesBeforeReload = apiWrites.length;
       await page.reload(`[data-tool-family="${FAMILY}"] [data-tool-command-id="${KEEP_ID}"]`, "rail after the reload");
@@ -389,14 +591,24 @@ async function main() {
         return { stored: family.buttons.map((button) => button.id) };
       })()`);
       await capture(page, "04-stale-preference-rail-en");
+      const reloadWrites = apiWrites.slice(writesBeforeReload);
+      // A reload of the workspace re-opens the project, so "issued no request" was never the claim.
+      // The claim is that degrading the stale preference costs no server round-trip: it is dropped
+      // in normalizeButton, and no toolbar/preference endpoint is consulted (apps/web/src/
+      // workspace-toolbar-config.ts has no server mirror, unlike activity layouts).
+      const preferenceWrites = reloadWrites.filter((item) => /toolbar|preference|customization|workspace-config/i.test(item.url));
+      assert(preferenceWrites.length === 0, `the stale preference cost a server call: ${JSON.stringify(preferenceWrites)}`);
       return {
-        preferenceKey: seeded.key,
+        preferenceKeyShape: seeded.key.replace(/:[^:]*$/, ":<local-user>"),
+        preferenceWrittenByUi: persist.keys.length,
         beforeIds: seeded.before,
         planted: seeded.planted,
         afterButtonIds: after.buttonIds,
         afterCurrencies: after.currencyRows,
         storedIdsAfterLoad: cleaned.stored,
-        reloadWrites: apiWrites.slice(writesBeforeReload),
+        railMenuAnchor: persist.anchor ?? null,
+        reloadWrites,
+        preferenceWrites: preferenceWrites.length,
       };
     });
 
@@ -418,6 +630,9 @@ async function main() {
       return {
         label: fa.currencyRows[0].label,
         direction: fa.direction,
+        railDirection: fa.railDirection,
+        overflow: fa.overflow,
+        disabled: fa.currencyRows[0].disabled,
         buttonCount: fa.buttons.length,
         retiredNodes: fa.retired.length,
       };
