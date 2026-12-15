@@ -41,6 +41,17 @@
  *     asked for, and apps/web is clean when the browser starts, so the artifact's
  *     `gitHead` credits the commit that produced the served bundle.
  *
+ * Server-backed boundary, recorded rather than glossed: the preview answers
+ * /p6/level-resources, /p6/schedule/settings, /p6/summarize, /p6/layouts/{scope}/… and
+ * /api/session/portfolio, so those families are witnessed over a real register. It serves
+ * no /reports/groups or /reports/batches route anywhere in src/construction_pm, so for
+ * scenarios 3 and 4 the read fails by design and the browser proves only the half CB-37
+ * changed there - a failed read clears the typed draft and the open rename while keeping
+ * the listing - while the "keeps the last-good listing on failure" half is proved by
+ * workspace-dialog-open-state.test.ts fixtures instead. Each of those scenarios writes
+ * `registerBacked` into the artifact so the summary cannot read an empty register as a
+ * populated one.
+ *
  * Usage:
  *   CUBI_TESTED_CODE_SHA=<sha> node e2e/dialog-open-state-v26.mjs
  *   (set CUBI_PREVIEW_URL to attach to an already-running preview instead)
@@ -428,9 +439,9 @@ async function main() {
       assert(reopened.named.reportGroupName === "", `the half-typed name survived: ${JSON.stringify(reopened.named.reportGroupName)}`);
       assert(reopened.named.reportGroupEditing === "" || reopened.named.reportGroupEditing === undefined, `the inline rename survived: ${JSON.stringify(reopened.named.reportGroupEditing)}`);
       assert(reopened.markers.groupEditingRow === null, "a row is still drawn as being renamed");
-      assert(reopened.markers.groupRows === (rows ? before.markers.groupRows : reopened.markers.groupRows), "the register changed size across a read that only re-read it");
+      assert(reopened.markers.groupRows === before.markers.groupRows, `the register changed size across a read that only re-read it: ${before.markers.groupRows} -> ${reopened.markers.groupRows}`);
       assert(reopened.markers.anyErrorNode.length === 0, `reopen carries an error node: ${JSON.stringify(reopened.markers.anyErrorNode)}`);
-      return { rowsBefore: before.markers.groupRows, rowsAfter: reopened.markers.groupRows, editedRow: rows, nameBefore: visited.named.reportGroupName, nameAfter: reopened.named.reportGroupName };
+      return { rowsBefore: before.markers.groupRows, rowsAfter: reopened.markers.groupRows, editedRow: rows, registerBacked: before.markers.groupRows > 0, nameBefore: visited.named.reportGroupName, nameAfter: reopened.named.reportGroupName, markersBefore: visited.markers, markersAfter: reopened.markers };
     });
 
     await scenario("4", "a batch being rearranged ends with the visit", async () => {
@@ -459,7 +470,7 @@ async function main() {
       assert(reopened.named.reportBatchName === "", `the half-typed batch name survived: ${JSON.stringify(reopened.named.reportBatchName)}`);
       assert(reopened.named.reportBatchEditing === "" || reopened.named.reportBatchEditing === undefined, `the batch still being edited survived: ${JSON.stringify(reopened.named.reportBatchEditing)}`);
       assert(reopened.markers.batchRunResults === 0, "a previous Run's per-member outcome table came back");
-      return { editedBatch: edited, membersBefore: visited.markers.batchMembers, membersAfter: reopened.markers.batchMembers, rowsAfter: reopened.markers.batchRows };
+      return { editedBatch: edited, membersBefore: visited.markers.batchMembers, membersAfter: reopened.markers.batchMembers, rowsAfter: reopened.markers.batchRows, registerBacked: visited.markers.batchRows > 0, runResultsBefore: visited.markers.batchRunResults, runResultsAfter: reopened.markers.batchRunResults, markersBefore: visited.markers, markersAfter: reopened.markers };
     });
 
     await scenario("5", "a Level run's log is not the answer the next visit sees, and the preferences stay", async () => {
