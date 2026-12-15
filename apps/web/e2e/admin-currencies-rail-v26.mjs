@@ -58,8 +58,16 @@ const FAMILY = "administrator";
 const KEEP_ID = "admin.currencies";
 const RETIRED_ID = "enterprise.currencies";
 const PREF_PREFIX = "cubi:workspace-toolbars:v2";
-/** Phrases the removed denial used; none may survive anywhere in the live rail. */
+/** The unavailability phrasing the retired row used; the kept Currencies row may never carry it. */
 const DENIAL = /no server contract|has no stored contract|no stored contract yet/i;
+/**
+ * That claim in its currencies form, which is what this unit retired: the removed reason read
+ * "a currency dictionary has no server contract" / "واژه‌نامهٔ ارز قرارداد سمت سرور ندارد"
+ * (apps/web/src/workspace-toolbar-registry.ts, deleted by a26bc2327). The rail-wide sweep has to be
+ * currencies-scoped: the same family legitimately carries "… has no stored contract" reasons for the
+ * code dictionaries Help does not give a server contract to, and those rows are not this unit's claim.
+ */
+const CURRENCY_DENIAL = /currenc\w*[^.]{0,90}(has no|no)\s+(server|stored)\s+contract|(no|has no)\s+currenc\w*\s+dictionary\s+exists|ارز[^.]{0,60}قرارداد[^.]{0,40}ندارد/i;
 
 const exceptions = [];
 const consoleErrors = [];
@@ -129,14 +137,14 @@ async function railCensus(page) {
       };
     });
     const currencyRows = buttons.filter((row) => /^currencies$/i.test(row.label) || row.label.includes("ارز"));
-    // DENIAL is a Node-side constant, so it reaches the page only as its source text; a bare
-    // identifier here is a ReferenceError inside the page, not a harness error.
-    const denial = new RegExp(${JSON.stringify(DENIAL.source)}, ${JSON.stringify(DENIAL.flags)});
+    // Both patterns are Node-module constants, so they cross into the page as source text only; a
+    // bare identifier here is a ReferenceError inside the page, not a harness error.
+    const currencyDenial = new RegExp(${JSON.stringify(CURRENCY_DENIAL.source)}, ${JSON.stringify(CURRENCY_DENIAL.flags)});
     const retired = [...document.querySelectorAll(
       '[data-tool-command-id="${RETIRED_ID}"], [data-desktop-command="${RETIRED_ID}"], [data-desktop-item="${RETIRED_ID}"]',
     )].map((node) => node.tagName + " " + JSON.stringify(node.dataset ?? {}));
     const denialNodes = [...document.querySelectorAll("[data-tool-rail-button], .cp-tool-menu, [data-desktop-dialog]")]
-      .filter((node) => denial.test(node.textContent ?? "") || denial.test(node.getAttribute("title") ?? ""))
+      .filter((node) => currencyDenial.test(node.textContent ?? "") || currencyDenial.test(node.getAttribute("title") ?? ""))
       .map((node) => node.tagName + " " + (node.textContent ?? "").trim().slice(0, 90));
     return {
       familyRendered: Boolean(family),
