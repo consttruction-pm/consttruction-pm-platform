@@ -338,10 +338,12 @@ async function main() {
     await scenario("02", "pressing that rail row opens Help's Currencies table in the Administration window", async () => {
       writesBeforeClick = apiWrites.length;
       // The rail row is replaced wholesale by each renderApp pass, so a press that lands while the
-      // workspace is still settling is swallowed. Wait for the settled shell first, then press.
+      // workspace is still settling is swallowed. Wait until the row owns the point it will be
+      // clicked at - the hit test returns the icon span inside the button, not the button itself, so
+      // containment is the predicate, not identity (that mistake cost run 6).
       await page.waitFor(
-        `(() => { const b = document.querySelector('[data-tool-family="${FAMILY}"] [data-tool-command-id="${KEEP_ID}"]'); if (!b) return false; const r = b.getBoundingClientRect(); return r.width > 0 && r.height > 0 && document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) === b; })()`,
-        "the Currencies rail row to be the element under its own centre",
+        `(() => { const b = document.querySelector('[data-tool-family="${FAMILY}"] [data-tool-command-id="${KEEP_ID}"]'); if (!b) return false; const r = b.getBoundingClientRect(); if (r.width === 0 || r.height === 0) return false; const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return hit === b || b.contains(hit); })()`,
+        "the Currencies rail row to own the point it is pressed at",
       );
       const railSelector = `[data-tool-family="${FAMILY}"] [data-tool-command-id="${KEEP_ID}"]`;
       const currenciesTab = `document.querySelector('[data-administration-page] [data-admin-body]')?.dataset.adminActiveTab === "currencies"`;
@@ -366,7 +368,7 @@ async function main() {
             return {
               buttonRect: rect ? { w: Math.round(rect.width), h: Math.round(rect.height), x: Math.round(rect.left), y: Math.round(rect.top) } : null,
               hitTarget: describe(hit),
-              hitIsButton: hit === button,
+              hitIsButton: hit === button || button.contains(hit),
               windowTabs: [...document.querySelectorAll("[data-window-tab]")].map((tab) => (tab.dataset.windowTab ?? "") + (tab.getAttribute("aria-selected") === "true" ? "*" : "")),
               administrationRendered: Boolean(document.querySelector("[data-administration-page]")),
               adminActiveTab: document.querySelector("[data-administration-page] [data-admin-body]")?.dataset.adminActiveTab ?? null,
