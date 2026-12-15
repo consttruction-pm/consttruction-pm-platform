@@ -58,7 +58,17 @@ if (three.serverBase !== two.baseRow) fail(`scenario 03 base ${three.serverBase}
 const four = byId["04"];
 if (four.afterButtonIds?.includes(RETIRED)) fail("scenario 04 rendered the stale id after the reload");
 if (four.retiredNodes !== 0 && four.afterCurrencies?.length !== 1) fail(`scenario 04 census after reload is ${JSON.stringify(four.afterCurrencies)}`);
-if (len(four.reloadWrites) !== 0) fail(`scenario 04 issued requests: ${JSON.stringify(four.reloadWrites)}`);
+if (!(four.preferenceWrittenByUi >= 1)) fail(`scenario 04 seeded through the UI on ${four.preferenceWrittenByUi} preference keys`);
+// A reload re-opens the project, so the reload is not silent; what must be silent is the preference
+// degradation itself. Both classes are re-derived here rather than trusted from the harness counter.
+const reloadWrites = Array.isArray(four.reloadWrites) ? four.reloadWrites : [];
+const preferenceReloadWrites = reloadWrites.filter((w) => /toolbar|preference|customization|workspace-config/i.test(String(w.url)));
+const projectReloadWrites = reloadWrites.filter((w) => PROJECT_WRITE.test(String(w.url)));
+if (preferenceReloadWrites.length) fail(`the stale preference cost a server call: ${JSON.stringify(preferenceReloadWrites)}`);
+if (projectReloadWrites.length) fail(`the stale-preference reload wrote project data: ${JSON.stringify(projectReloadWrites)}`);
+if (four.preferenceWrites !== preferenceReloadWrites.length) {
+  fail(`scenario 04 counted ${four.preferenceWrites} preference writes, the artifact re-derives ${preferenceReloadWrites.length}`);
+}
 const five = byId["05"];
 if (five.label !== "ارزها") fail(`scenario 05 fa label is ${JSON.stringify(five.label)}`);
 if (five.retiredNodes !== 0) fail(`scenario 05 found ${five.retiredNodes} retired-id nodes in fa`);
@@ -110,7 +120,7 @@ const lines = [
   row("01", ["buttonCount", "currenciesRow", "retiredNodes", "denialNodes"]),
   row("02", ["heading", "adminTab", "rows", "baseRow", "editControls", "clickWrites"]),
   row("03", ["endpointStatus", "contractVersion", "serverRows", "domRows", "serverBase"]),
-  row("04", ["preferenceKey", "beforeIds", "afterButtonIds", "afterCurrencies", "storedIdsAfterLoad", "reloadWrites"]),
+  row("04", ["preferenceKeyShape", "preferenceWrittenByUi", "beforeIds", "afterButtonIds", "afterCurrencies", "storedIdsAfterLoad", "reloadWrites", "preferenceWrites"]),
   row("05", ["label", "direction", "buttonCount", "retiredNodes"]),
   row("06", ["writeCount", "writes"]),
   "",
@@ -119,7 +129,7 @@ const lines = [
   `- The rail renders one Currencies row and it is \`${KEEP}\` (enabled, visible, \`retiredNodes\` ${one.retiredNodes}, \`denialNodes\` ${one.denialNodes}); the family keeps ${one.buttonCount} rows.`,
   `- Pressing it selected the \`currencies\` tab of the Administration window over ${two.rows.length} stored rows (${two.rows.join(", ")}), base \`${cell(two.baseRow)}\`, no \`[data-admin-currency-error]\`.`,
   `- The same ids came back from \`GET /api/projects/preview-rps-01/administration/currencies\` at status ${three.endpointStatus} with contract \`${cell(three.contractVersion)}\`, in the same order - which is the runtime form of \"the currency dictionary has a server contract\", the claim the removed row made the opposite of.`,
-  `- A stored preference that still names \`${RETIRED}\` (planted first in the family) came back after a reload as ${four.afterButtonIds.length} rows with no trace of it, and the check issued ${len(four.reloadWrites)} requests: localStorage is the only store (apps/web/src/workspace-preferences.ts has no server mirror).`,
+  `- A stored preference that still names \`${RETIRED}\` came back after a reload as ${four.afterButtonIds.length} rows with no trace of it: the document was written by the product through the rail menu (${four.preferenceWrittenByUi} preference key), the retired id was planted in it, and the degradation made ${preferenceReloadWrites.length} toolbar/preference request out of ${reloadWrites.length} the reload issued (project-data writes: ${projectReloadWrites.length}) - localStorage is the only store (apps/web/src/workspace-toolbar-config.ts has no server mirror).`,
   `- fa/RTL rendered the same single enabled row as \"${five.label}\" across ${five.buttonCount} rail rows, \`direction\` ${cell(five.direction)}.`,
   `- The run wrote ${writes.length} request(s) total, ${projectWrites.length} to a project-data path and ${dictionaryWrites.length} to the dictionary itself.`,
   "",

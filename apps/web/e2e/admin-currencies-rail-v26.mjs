@@ -19,7 +19,8 @@
  *   - the rendered rows are the ones GET /administration/currencies answers, so the
  *     removed "no server contract" claim could not have been true;
  *   - a stored toolbar preference that still names the retired id degrades silently: the
- *     family keeps its commands, the retired id renders nowhere, and no request is issued;
+ *     family keeps its commands, the retired id renders nowhere, and no preference/toolbar request
+ *     is made for the degradation;
  *   - fa/RTL renders the same single row ("ارزها"), still enabled;
  *   - the run issues no exception, console error or 5xx, and no project-data write.
  *
@@ -197,6 +198,34 @@ async function clickRailRow(page, selector) {
   await page.realClick(selector);
 }
 
+/**
+ * Make the app write its own toolbar preference document.
+ *
+ * `cubi:workspace-toolbars:v2:<userId>` only exists after a customisation (readToolbarConfig falls
+ * back to defaultToolbarConfig otherwise), and its key carries the session user id that the page
+ * keeps in module scope - so the witness cannot name the key itself without inventing an identity.
+ * It uses the product instead: the rail menu's own "Show toolbar" row for this family, off and
+ * back on, which reaches writeToolbarConfig through applyConfig -> onToolbarConfigChange
+ * (apps/web/src/workspace-toolbar-view.ts:616, apps/web/src/main.ts:5763).
+ */
+async function persistToolbarPreference(page) {
+  const toggle = `[data-tool-menu-action="toggle-family"][data-tool-family="${FAMILY}"]`;
+  await clickRailRow(page, `[data-tool-family="${FAMILY}"] [data-tool-rail-menu]`);
+  await page.waitFor(`Boolean(document.querySelector(${JSON.stringify(toggle)}))`, "rail visibility menu row");
+  await page.realClick(toggle);
+  await sleep(450);
+  const hidden = await page.evaluate(`(() => ({
+    keys: Object.keys(localStorage).filter((key) => key.startsWith(${JSON.stringify(PREF_PREFIX)})),
+    familyRendered: Boolean(document.querySelector('[data-tool-family="${FAMILY}"]')),
+  }))()`);
+  await page.realClick(toggle);
+  await sleep(450);
+  const restored = await page.evaluate(`(() => ({
+    familyRendered: Boolean(document.querySelector('[data-tool-family="${FAMILY}"] [data-tool-command-id="${KEEP_ID}"]')),
+  }))()`);
+  return { ...hidden, restored: restored.familyRendered };
+}
+
 async function main() {
   const health = await waitForHttp(`${baseUrl}/preview/health`, 30000);
   if (!(health.status === "ok" || health.status === 200)) throw new Error(`preview health ${health.status}`);
@@ -364,10 +393,13 @@ async function main() {
     });
 
     await scenario("04", "a stored preference naming the retired id degrades without losing the family", async () => {
+      // The document has to be the app's own before it can be poisoned: write it through the rail
+      // menu, then plant the retired id in the family the product just stored.
+      const persist = await persistToolbarPreference(page);
+      assert(persist.restored, "the rail menu did not bring the family back after the second toggle");
       const seeded = await page.evaluate(`(() => {
         const keys = Object.keys(localStorage).filter((key) => key.startsWith(${JSON.stringify(PREF_PREFIX)}));
-        if (keys.length !== 1) return { keys, ok: false, reason: "expected exactly one toolbar preference key" };
-        const key = keys[0];
+        if (keys.length !== 1) return { keys, ok: false, reason: "expected exactly one toolbar preference key" };        const key = keys[0];
         const raw = localStorage.getItem(key);
         const doc = raw ? JSON.parse(raw) : null;
         if (!doc || typeof doc !== "object" || !doc.workspaces) return { keys, ok: false, reason: "no stored toolbar document" };
@@ -382,7 +414,7 @@ async function main() {
         localStorage.setItem(key, JSON.stringify(doc));
         return { keys, ok: true, key, before, planted: "${RETIRED_ID}", stored: JSON.parse(localStorage.getItem(key)).workspaces["project:${PROJECT}"].families.find((f) => f.id === "${FAMILY}").buttons.map((b) => b.id) };
       })()`);
-      assert(seeded.ok, `cannot seed the toolbar preference: ${seeded.reason} keys ${JSON.stringify(seeded.keys)}`);
+      assert(seeded.ok, `cannot seed the toolbar preference: ${seeded.reason} keys ${JSON.stringify(seeded.keys)} persist ${JSON.stringify(persist)}`);
       assert(seeded.stored.includes(RETIRED_ID), "the planted id is not in the stored document after the write");
       const writesBeforeReload = apiWrites.length;
       await page.reload(`[data-tool-family="${FAMILY}"] [data-tool-command-id="${KEEP_ID}"]`, "rail after the reload");
@@ -400,14 +432,23 @@ async function main() {
         return { stored: family.buttons.map((button) => button.id) };
       })()`);
       await capture(page, "04-stale-preference-rail-en");
+      const reloadWrites = apiWrites.slice(writesBeforeReload);
+      // A reload of the workspace re-opens the project, so "issued no request" was never the claim.
+      // The claim is that degrading the stale preference costs no server round-trip: it is dropped
+      // in normalizeButton, and no toolbar/preference endpoint is consulted (apps/web/src/
+      // workspace-toolbar-config.ts has no server mirror, unlike activity layouts).
+      const preferenceWrites = reloadWrites.filter((item) => /toolbar|preference|customization|workspace-config/i.test(item.url));
+      assert(preferenceWrites.length === 0, `the stale preference cost a server call: ${JSON.stringify(preferenceWrites)}`);
       return {
-        preferenceKey: seeded.key,
+        preferenceKeyShape: seeded.key.replace(/:[^:]*$/, ":<local-user>"),
+        preferenceWrittenByUi: persist.keys.length,
         beforeIds: seeded.before,
         planted: seeded.planted,
         afterButtonIds: after.buttonIds,
         afterCurrencies: after.currencyRows,
         storedIdsAfterLoad: cleaned.stored,
-        reloadWrites: apiWrites.slice(writesBeforeReload),
+        reloadWrites,
+        preferenceWrites: preferenceWrites.length,
       };
     });
 
