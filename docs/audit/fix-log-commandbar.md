@@ -2315,7 +2315,9 @@ with the same cause and owner named.
   scenario-04 repairs still uncommitted, which forced an `apps/web/src` tree-identity argument (`5d9349276e…` on
   both sides) to show the run measured the shipped code. That argument is no longer needed: the branch merged
   main again, `npm run build` re-ran against it, and run 13 measured `b20b1b475` with an empty
-  `git status --porcelain`, so `gitHead`, `testedCodeSha` and the PR head are one commit.
+  `git status --porcelain` empty. The only commit after it writes the evidence and the register row;
+  `apps/web/src` (`8cce579e2`) and `apps/web/public` (`6bae1cc7f`) are the same tree objects on the measured
+  commit and on the PR head, so no product file moved between being measured and being landed.
 - **Register row refreshed instead of left drifting**: `activity-shortcuts-v26` in
   `docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv` still described the 2026-12-02 spec re-run at head
   `c6a2098` (`passed` 1, `scenarios` "1+1-2", evidence "spec re-run (isolated runtime)"), so anyone reading the
