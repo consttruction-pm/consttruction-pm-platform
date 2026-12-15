@@ -2058,3 +2058,27 @@ Where the sheet's wording is a fragment rather than a sentence (`will also be di
 unit quotes the fragment and the cited range rather than inventing prose, and the `SENTENCES` table is the list of what is
 therefore pinned at less than full-sentence strength.
 
+**Landing.** `origin/main` was merged into the branch first, then **#2469** squash-merged as
+`0b5f12e869927eeeb8bc2b09e0869bff7d77f62f` (parent `c4c69644c7c400e8a3b53907a6be27b71954c194`, tree
+`f6e73d00b9af13ef9adca90fa311701cc4b616e0`) at 2026-12-15T06:35:17Z. Eight repository legs were green on the gated head —
+`test (3.11)`, `test (3.12)`, `test (3.13)`, the three `typecheck` legs and `web` — after two fix-in-place commits: the
+checker's `sha256` pin moved from the working copy's raw bytes to the committed blob's digest, because this host checks
+text out as CRLF under `core.autocrlf=true` while a Linux runner reads LF, and the census column was re-measured on the
+head the PR merged rather than on the commit the work paused on. The only red was the `Vercel – cubi-web-preview` commit
+status, which answers with a link to the account's plan page; that is the same external quota blocker recorded for
+#2466, and no code changed for it.
+
+Landing was proved by tree equality rather than by ancestry, which a squash destroys: `git diff --name-only` between the
+pre-merge main and the landed commit returns exactly this unit's 54 paths, with none missing and none attributed that the
+unit did not touch; all 54 landed blobs are byte-identical to the gated branch head; and the landed tree equals the
+`merge-tree` prediction made from that head and that main. Two controls keep the verdict non-vacuous: no landed blob
+still equals the pre-merge main's blob for its path (0 of 54), and an off-by-one pairing of landed blobs against head
+blobs — a deliberately wrong answer — is flagged different for all 54 paths. The instrument is
+`scripts/sc30-prove-landing.py`, output `landing-proof-2469.txt` in this unit's evidence folder. The table quoted above is
+then re-read from `main` itself, outside this branch, by `scripts/sc30-landing-recheck.py`: on the landed commit it
+reports 516 rows and 307 blind again (`landing-recheck-main.txt`), and on the tip of `main` that the following unit is cut
+from it still reports 516 rows and 307 blind (`landing-recheck-1623c51bc.txt`), so neither the landing nor the two commits
+that followed it moved the census. That recheck prints the checker's archived byte count as 46142 and its digest as the
+CRLF form, which is the same autocrlf export this unit had to work around in the pin, and is why the recheck reads the
+committed checker by content rather than by hash.
+
