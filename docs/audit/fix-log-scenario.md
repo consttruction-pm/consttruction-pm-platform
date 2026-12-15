@@ -2076,8 +2076,8 @@ still equals the pre-merge main's blob for its path (0 of 54), and an off-by-one
 blobs — a deliberately wrong answer — is flagged different for all 54 paths. The instrument is
 `scripts/sc30-prove-landing.py`, output `landing-proof-2469.txt` in this unit's evidence folder. The table quoted above is
 then re-read from `main` itself, outside this branch, by `scripts/sc30-landing-recheck.py`: on the landed commit it
-reports 516 rows and 307 blind again (`landing-recheck-main.txt`), and on the tip of `main` that the following unit is cut
-from it still reports 516 rows and 307 blind (`landing-recheck-1623c51bc.txt`), so neither the landing nor the two commits
+reports 516 rows and 307 blind again (`landing-recheck-main.txt`), and the same reading taken against the working tree of the branch that carries this record, by
+`scripts/sc30-tree-census.py` (`tree-census-on-sc31-base.txt`), still reports 516 rows and 307 blind, so neither the landing nor the two commits
 that followed it moved the census. That recheck prints the checker's archived byte count as 46142 and its digest as the
 CRLF form, which is the same autocrlf export this unit had to work around in the pin, and is why the recheck reads the
 committed checker by content rather than by hash.
