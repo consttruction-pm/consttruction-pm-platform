@@ -2411,20 +2411,27 @@ with the same cause and owner named.
   removed (`opened.geo`). `attemptCensus` now writes each press — attempt index, what the
   capture-phase click sensor saw reach the document, whether the window ended open, which dialogs
   were open — into scenarios 02, 04, 05, 06 and 10.
-- **The final witness**: run 5 is the authoritative measurement and it is the head this unit
-  lands on: `gitHead` = `testedCodeSha` = `505a8884e`, `git status --porcelain -- apps/web`
-  empty at capture, taken 2026-12-15T19:01:51Z → 2026-12-15T19:03:41Z against a preview this
-  harness booted itself (temp database, port 56374). 11 of 11 scenarios pass, 0 fail; 4 writes =
-  2 project open + 2 dictionary POSTs; 0 exceptions, 0 console errors, 0 5xx. The create went
-  through 5 fields typed with real key events and stored CB36RESPDEPT as RESOURCE / GLOBAL with
-  `scope_key` cubi-preview-tenant — the tenant itself; the row was still there after a full
-  reload; the Project Codes window listed only CB36PROJTYPE and left ACTIVITY_STATUS and
-  DISCIPLINE alone; the cross-area id, the same-area id and the case-only pair were each refused
-  with 0 writes. The press census is in the artifact rather than in prose: 6 presses for 5
-  window opens, 4 of them on attempt 1, and scenario 04 — the open straight after the reload —
-  needed a second press, which is the repaint hazard named above being measured instead of
-  hidden. Runs 1-4 are disclosed in the evidence summary: run 1 was red at that same scenario,
-  runs 2-4 were green on earlier heads whose harness or comments had not been committed yet.
+- **The final witness**: run 8 is the authoritative measurement and it is the head this unit
+  lands on: `gitHead` = `testedCodeSha` = `6b06128ed` — main `45438e72a` merged at `6b06128ed` —
+  with `appsWebStatusAtCapture` `[]` recorded by the harness before it opened a browser, taken
+  2026-12-15T20:18:40Z → 2026-12-15T20:20:08Z against a preview this harness booted itself (temp
+  database, port 51233). 11 of 11 scenarios pass, 0 fail; 4 writes = 2 project open + 2
+  dictionary POSTs; 0 exceptions, 0 console errors, 0 5xx. The create went through 5 fields
+  typed with real key events and stored CB36RESPDEPT as RESOURCE / GLOBAL with `scope_key`
+  cubi-preview-tenant — the tenant itself; the row was still there after a full reload; the
+  Project Codes window listed only CB36PROJTYPE and left ACTIVITY_STATUS and DISCIPLINE alone;
+  the cross-area id, the same-area id and the case-only pair were each refused with 0 writes.
+  The press census stays in the artifact rather than in prose: 5 presses for 5 window opens, all
+  of them on the first attempt, where run 5 on `505a8884e` recorded 6 presses and scenario 04
+  needed a second — the repaint hazard is therefore timing-dependent and is recorded per attempt
+  instead of hidden by a green total. That merge brought 36 files, 9 of them under
+  `apps/web/src` and 7 under `src/`, so the bundle the browser exercises and the service it
+  talks to both moved: `apps/web/src` is `ad83f8b79` here against `854173826` at `505a8884e`.
+  The merge kept this unit's contract — the measured registry blob still holds both
+  `cmd("dict.resource-codes")` and `cmd("dict.project-codes")`, and `main.ts` still wires
+  `dictionaryReadResult(`. Runs 1-7 are disclosed in the evidence summary: run 1 was red at
+  that same scenario, runs 2-4 were green on heads whose harness or comments had not been
+  committed yet, and runs 5 to 7 each measured a head that a later merge superseded.
 - **Registers and gates**: `docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv` gained
   `dictionary-codes-v26` at row 35 with both root causes in `root_cause` and the run numbers in
   `note`; `build-help-coverage-matrix.mjs` then needed regenerating, because it consumes that
