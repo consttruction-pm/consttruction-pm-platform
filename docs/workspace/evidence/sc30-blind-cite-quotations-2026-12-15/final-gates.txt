@@ -1,0 +1,4 @@
+files this unit touches: 14
+compile gate: 8 python files, 0 failures
+removed assertion-looking lines not re-added: 0
+untracked in worktree: ['?? docs/workspace/evidence/sc30-blind-cite-quotations-2026-12-15/', '?? tests/test_help_quote_pairing.py']

@@ -1,0 +1,33 @@
+blind code rows 268 | candidates scored against the sheet's own sentences
+buckets: {'none': 177, 'weak': 89, 'strong': 2}
+
+per file (strong / weak / none)
+   src/construction_pm/scenario_merge.py                 0 / 20 / 30
+   tests/test_scenario_merge.py                          0 / 14 / 17
+   tests/test_scenario_http_routes.py                    0 /  5 / 17
+   apps/web/src/scenario-merge-dialog.ts                 0 /  4 / 15
+   apps/web/e2e/projects-scenario-e2e.mjs                0 /  6 / 12
+   tests/test_scenario_diff.py                           1 /  4 / 12
+   src/construction_pm/scenario_diff.py                  0 /  8 /  7
+   apps/web/src/scenario-api.ts                          0 /  7 /  8
+   apps/web/src/scenario-difference-report.ts            0 /  2 / 13
+   src/construction_pm/http/scenario_routes.py           1 /  7 /  6
+   apps/web/src/scenario-merge-dialog.test.ts            0 /  5 /  9
+   tests/test_scenario_identity_fields.py                0 /  4 /  4
+   apps/web/src/scenario-difference-report.test.ts       0 /  0 /  7
+   apps/web/e2e/projects-scenario-menu-state-e2e.mjs     0 /  1 /  5
+   tests/test_scenario_source_links.py                   0 /  0 /  4
+   src/construction_pm/scenario_api.py                   0 /  1 /  2
+   tests/test_scenario_service.py                        0 /  0 /  3
+   apps/web/src/scenario-api.test.ts                     0 /  1 /  2
+   tests/e2e_baseline_inactivation_witness.py            0 /  0 /  2
+   tests/test_scenario_merge_concurrency.py              0 /  0 /  1
+   apps/web/e2e/activities-v26-scenarios.mjs             0 /  0 /  1
+
+=== worklist, strong candidates first (limit 25)
+  [strong  8] src/construction_pm/http/scenario_routes.py:4 p.19-20 NO-QUOTE sheet=engineering-v26 read=footer
+        sheet says: 2.    In the context menu, click Merge Reflection into Source Project. If there are any changes
+  [strong  6] tests/test_scenario_diff.py:914 p.20-20 NO-QUOTE sheet=engineering-v26 read=footer
+        sheet says: 2.    In the context menu, click Merge Reflection into Source Project. If there are any changes
+
+VERDICT PASS candidates | strong 2 | weak 89 | none 177 | rows 268

@@ -7,8 +7,12 @@ must reproduce the same run, a run must never edit either side, and a saved run
 must reopen as the rows that were captured then.
 
 Authority: Help G57535-02 *Printing a reflection difference report* / *Preview
-changes to be merged* (printed p.20-21 of 61), the *Preview Changes to Project
-dialog box* reference (printed p.113 of 187) and its FAQ (printed p.25).
+changes to be merged* (printed p.20-21 of 61, “The Preview Changes to Project dialog box
+provides a print function that allows you to print a report that lists the differences
+between the reflection and the source project.”), the *Preview Changes to Project dialog
+box* reference (printed p.113 of 187, “Subject Area: Shows all changes made to the project
+by table (activity, codes, documents, issues, etc).”) and its FAQ (printed p.25, “Why is
+the Merge Reflection into Source Project disabled?”).
 """
 
 from __future__ import annotations
@@ -912,8 +916,10 @@ def test_reading_a_difference_needs_read_access_not_add_projects(
     """Comparison writes no schedule data, so the Add Projects gate must not apply.
 
     Help p.20 puts the *Preview Changes to Project* dialog in the same workflow as
-    creating a reflection (the printing procedure at corpus 15431-15436 opens it
-    through Merge Reflection into Source Project), but a viewer who can see both
+    creating a reflection — “The Preview Changes to Project dialog box provides a print
+    function that allows you to print a report that lists the differences between the
+    reflection and the source project.” — the printing procedure at corpus 15431-15436
+    opens it through Merge Reflection into Source Project, but a viewer who can see both
     projects must still be able to see what would change.
     """
 

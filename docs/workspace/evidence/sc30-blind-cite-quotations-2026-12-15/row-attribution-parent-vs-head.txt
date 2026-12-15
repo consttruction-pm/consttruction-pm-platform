@@ -1,0 +1,22 @@
+a58908a58 rows 509 files 23 {'AGREE': 55, 'ANCHOR-AGREE': 84, 'GROUP': 24, 'NO-QUOTE': 203, 'NOT-IN-CORPUS': 143} blind 346
+1920170cf rows 516 files 23 {'AGREE': 101, 'ANCHOR-AGREE': 84, 'GROUP': 24, 'NO-QUOTE': 172, 'NOT-IN-CORPUS': 135} blind 307
+
+file                                   parent rows  head rows  parent blind  head blind
+apps/web/e2e/projects-scenario-e2e.mjs    24        24         18        14  <- quoted by this unit
+apps/web/e2e/projects-scenario-menu-state-e2e.mjs     6         6          6         4  <- quoted by this unit
+apps/web/src/scenario-api.test.ts          3         3          3         2  <- quoted by this unit
+apps/web/src/scenario-api.ts              15        15         15         9  <- quoted by this unit
+apps/web/src/scenario-difference-report.test.ts     7         8          7         6  <- quoted by this unit
+apps/web/src/scenario-merge-dialog.ts     26        26         19        17  <- quoted by this unit
+docs/audit/fix-log-scenario.md           146       152         78        84
+src/construction_pm/http/scenario_routes.py    14        14         14         9  <- quoted by this unit
+src/construction_pm/scenario_diff.py      20        20         15        11  <- quoted by this unit
+src/construction_pm/scenario_merge.py     80        80         50        44  <- quoted by this unit
+tests/test_scenario_diff.py               21        21         17        13  <- quoted by this unit
+tests/test_scenario_http_routes.py        24        24         22        18  <- quoted by this unit
+tests/test_scenario_merge.py              43        43         31        26  <- quoted by this unit
+tests/test_scenario_service.py             5         5          3         2  <- quoted by this unit
+
+quoted files: head blind 175 | parent blind 220
+unquoted files: head blind 132 | parent blind 126
+attr rc=0
