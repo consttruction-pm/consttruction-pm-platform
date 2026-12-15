@@ -2396,3 +2396,86 @@ test("pressing a dictionary row hands the host the entry identity and nothing el
   fire("site-tool", "project", true);
   assert.deepEqual(launched, ["global:status-report"], "a row the server disabled is not launchable");
 });
+
+/**
+ * TOOLS-003: a background render must not close a menu the person is looking at.
+ *
+ * The shell writes its whole chrome — menubar included — on every render, and the markup it writes ships
+ * closed. The Chromium walk met that as a Tools menu that opened and vanished while the dictionary
+ * refetch after a DELETE resolved. This host keeps just enough structure to see the effect: assigning
+ * innerHTML rebuilds the trigger and popup in their shipped closed state, exactly as the real DOM does, so
+ * a pass here means the render reopened the menu rather than that the old node survived.
+ */
+type CarryTrigger = {
+  dataset: { desktopMenu: string };
+  attrs: Map<string, string>;
+  setAttribute: (name: string, value: string) => void;
+  getAttribute: (name: string) => string | null;
+  focus: () => void;
+  querySelector: (selector: string) => null;
+};
+
+function menuCarryHost() {
+  const freshTrigger = (): CarryTrigger => {
+    const attrs = new Map([["aria-expanded", "false"]]);
+    return {
+      dataset: { desktopMenu: "tools" },
+      attrs,
+      setAttribute: (name: string, value: string) => { attrs.set(name, value); },
+      getAttribute: (name: string) => attrs.get(name) ?? null,
+      focus: () => {},
+      querySelector: () => null,
+    };
+  };
+  const state = { trigger: freshTrigger(), popup: { hidden: true, querySelector: () => null } };
+  let rebuilt = 0;
+  const host = {
+    set innerHTML(_value: string) {
+      rebuilt += 1;
+      state.trigger = freshTrigger();
+      state.popup = { hidden: true, querySelector: () => null };
+    },
+    get innerHTML() { return ""; },
+    addEventListener: () => {},
+    querySelector: (selector: string) => {
+      if (selector.includes('[data-desktop-menu][aria-expanded="true"]')) {
+        return state.trigger.getAttribute("aria-expanded") === "true" ? state.trigger : null;
+      }
+      if (selector.startsWith('[data-desktop-menu="')) return state.trigger;
+      if (selector.startsWith('[data-desktop-popup="')) return state.popup;
+      return null;
+    },
+    querySelectorAll: (selector: string) => (selector === "[data-desktop-menu]" ? [state.trigger] : []),
+    contains: () => true,
+  };
+  const handlers = { onWindowOpen: () => {}, onWindowClose: () => {}, onCommand: () => {} };
+  return {
+    host: host as unknown as HTMLElement,
+    handlers,
+    renders: () => rebuilt,
+    open: () => { state.trigger.setAttribute("aria-expanded", "true"); state.popup.hidden = false; },
+    expanded: () => state.trigger.getAttribute("aria-expanded"),
+    popupHidden: () => state.popup.hidden,
+  };
+}
+
+test("a render nobody caused keeps the open Tools menu open", () => {
+  const fixture = menuCarryHost();
+  renderDesktopShell(fixture.host, { ...shellState(), externalApplications: DICTIONARY_ROWS }, fixture.handlers);
+  fixture.open();
+  const beforeRender = fixture.expanded();
+  assert.equal(beforeRender, "true", "the fixture starts from an open menu");
+  renderDesktopShell(fixture.host, { ...shellState(), externalApplications: DICTIONARY_ROWS }, fixture.handlers);
+  assert.ok(fixture.renders() >= 2, "the second render really rebuilt the chrome");
+  assert.equal(fixture.expanded(), "true", "the rebuilt trigger is expanded again");
+  assert.equal(fixture.popupHidden(), false, "the rebuilt popup is on screen");
+});
+
+test("a render with no menu open does not invent one", () => {
+  const fixture = menuCarryHost();
+  renderDesktopShell(fixture.host, { ...shellState(), externalApplications: DICTIONARY_ROWS }, fixture.handlers);
+  assert.equal(fixture.expanded(), "false", "the shipped markup is closed");
+  renderDesktopShell(fixture.host, { ...shellState(), externalApplications: DICTIONARY_ROWS }, fixture.handlers);
+  assert.equal(fixture.expanded(), "false", "a carry with nothing to carry stays closed");
+  assert.equal(fixture.popupHidden(), true, "the popup is not shown by the carry");
+});

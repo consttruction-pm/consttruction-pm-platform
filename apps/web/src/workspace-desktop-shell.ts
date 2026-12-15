@@ -2336,6 +2336,13 @@ export function renderDesktopShell(
   // notifying the host (the same boundary that keeps the wizard's reopen from recursing).
   const openBeforeRender = host.querySelector<HTMLDialogElement>("dialog[data-desktop-dialog][open]");
   const openNameBeforeRender = openBeforeRender?.dataset.desktopDialog ?? null;
+  // The same hazard one level up: the write below replaces the whole menubar, and the fresh markup ships
+  // every trigger at aria-expanded="false" with its popup hidden. A render nobody caused - a layout
+  // refresh, an authoritative schedule read, the Tools dictionary refetch that follows a write - therefore
+  // closes a menu the person is looking at. The TOOLS-003 browser walk met this as a twenty-second wait
+  // for a Tools popup that had opened and been rebuilt shut, with no page error to explain it.
+  const openMenuBeforeRender = host.querySelector<HTMLElement>('[data-desktop-menu][aria-expanded="true"]')
+    ?.dataset.desktopMenu ?? null;
   // A typed search belongs to the dialogue open now, so any render arriving with a different one open
   // (or none) retires it. That covers the repaint paths; a dismissal that never renders is handled by the
   // `close` listener instead. Either way reopening shows the whole catalogue rather than a filter over a
@@ -2447,6 +2454,12 @@ export function renderDesktopShell(
   ${renderShortcutsDialog(state, host)}
   ${renderAboutDialog(state)}`;
   bindHost(host);
+  if (openMenuBeforeRender && userDrivenDispatches === 0) {
+    // Attribute-only, and no focus moves: openMenu with focusFirst left alone is exactly what the person
+    // already had. The gate on userDrivenDispatches is the carried dialog's own boundary - a render this
+    // click caused (choosing a row, pressing a dialog button) still closes the menu, which is the point.
+    openMenu(host, openMenuBeforeRender);
+  }
   if (carriedDialog && openNameBeforeRender) {
     // The node that stays on screen is the one this render just built. A modal dialog lives in the
     // document's top layer, and an element taken out of the document does not go back into it, so

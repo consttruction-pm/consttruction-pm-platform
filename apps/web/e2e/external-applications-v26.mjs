@@ -61,6 +61,10 @@ const consoleErrors = [];
 const apiFailures = [];
 const scenarios = [];
 const screenshots = [];
+// scenario() sits at module scope and main() keeps its Page locally, so the failure path had no handle on
+// the page it needed to picture. r9 proved that by printing "ReferenceError: page is not defined" instead
+// of the screenshot it was asked to take.
+let currentPage = null;
 
 function log(message) {
   process.stdout.write(`${message}\n`);
@@ -86,7 +90,7 @@ async function scenario(id, name, body) {
     // failure is the evidence, so it is captured here rather than guessed at afterwards. Guarded: a
     // screenshot problem must not replace the real error.
     try {
-      await capture(page, `${id}-failure`);
+      if (currentPage) await capture(currentPage, `${id}-failure`);
     } catch (captureError) {
       log(`  capture ${id}-failure failed: ${String(captureError).slice(0, 120)}`);
     }
@@ -301,6 +305,7 @@ async function main() {
 
   const chrome = await launchChrome();
   const page = new Page(chrome.cdp);
+  currentPage = page;
   await page.initialize();
   page.cdp.on("Runtime.exceptionThrown", (params) => {
     exceptions.push(params.exceptionDetails?.exception?.description ?? params.exceptionDetails?.text ?? "unknown exception");
