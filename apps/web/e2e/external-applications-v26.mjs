@@ -82,6 +82,14 @@ async function scenario(id, name, body) {
     record(id, name, "pass", details);
   } catch (error) {
     record(id, name, "fail", { error: String(error && error.stack ? error.stack : error) });
+    // A witness that says only "timed out" cannot be root-caused. The page state at the moment of the
+    // failure is the evidence, so it is captured here rather than guessed at afterwards. Guarded: a
+    // screenshot problem must not replace the real error.
+    try {
+      await capture(page, `${id}-failure`);
+    } catch (captureError) {
+      log(`  capture ${id}-failure failed: ${String(captureError).slice(0, 120)}`);
+    }
     throw error;
   }
 }
@@ -214,17 +222,50 @@ async function loginAs(page, label) {
 }
 
 async function openToolsMenu(page) {
-  await page.evaluate(`(() => {
+  const clicked = await page.evaluate(`(() => {
     const trigger = document.querySelector('[data-desktop-host] [data-desktop-menu="tools"]');
     if (!trigger) return false;
     trigger.click();
     return true;
   })()`);
-  await page.waitFor(
-    `document.querySelector('[data-desktop-host] [data-desktop-popup="tools"]')?.hidden === false`,
-    "Tools popup open",
-    20000,
-  );
+  // Returning false here used to be silent, and a 20-second wait for a popup that was never clickable
+  // followed. Say which of the two situations the page is actually in.
+  assert(clicked, "Tools menu trigger is not in the DOM");
+  try {
+    await page.waitFor(
+      `document.querySelector('[data-desktop-host] [data-desktop-popup="tools"]')?.hidden === false`,
+      "Tools popup open",
+      20000,
+    );
+  } catch (error) {
+    // Sample the menu's own attributes for a few seconds, then press once more. A popup that was open
+    // and went hidden is a re-render closing it; a popup that never left hidden is a build-order
+    // problem. The trace is what tells those two stories apart, so it travels with the error.
+    const trace = await page.evaluate(`(async () => {
+      const snap = () => {
+        const trigger = document.querySelector('[data-desktop-host] [data-desktop-menu="tools"]');
+        const popups = [...document.querySelectorAll('[data-desktop-host] [data-desktop-popup="tools"]')];
+        return {
+          hosts: document.querySelectorAll('[data-desktop-host]').length,
+          trigger: trigger ? (trigger.getAttribute('aria-expanded') ?? 'null') : 'missing',
+          popups: popups.length,
+          hidden: popups.map((p) => p.hidden),
+          items: popups.reduce((n, p) => n + p.querySelectorAll('button').length, 0),
+        };
+      };
+      const before = snap();
+      const trigger = document.querySelector('[data-desktop-host] [data-desktop-menu="tools"]');
+      trigger?.click();
+      const samples = [];
+      for (let i = 0; i < 20; i += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        samples.push(snap());
+        if (samples.at(-1).hidden.some((h) => h === false)) break;
+      }
+      return { before, afterSecondClick: samples.at(-1), reopened: samples.at(-1).hidden.some((h) => h === false), samples };
+    })()`, { awaitPromise: true });
+    throw new Error(`${error} | menu trace ${JSON.stringify(trace)}`);
+  }
   await sleep(400);
   return page.evaluate(toolsMenuState);
 }

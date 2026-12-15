@@ -157,8 +157,11 @@ try:
     )
 finally:
     connection.close()
-import construction_pm
-print("PROFILE_ASSIGNED preview-admin sp-global-admin-superuser module=" + str(Path(construction_pm.__file__).resolve()))
+# A namespace package has __file__ == None, so the provenance line probes a submodule whose file the
+# interpreter must have loaded from this checkout's src (PYTHONPATH above). r9 lost its grant_exit to
+# exactly this: Path(None) raised TypeError after the assignment had already committed.
+from construction_pm import external_application_api as _api
+print("PROFILE_ASSIGNED preview-admin sp-global-admin-superuser module=" + str(Path(_api.__file__).resolve()))
 PYGRANT
 GRANT_EXIT=$?
 echo "grant_exit=$GRANT_EXIT" >> "$OUT"
