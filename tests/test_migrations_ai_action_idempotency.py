@@ -34,8 +34,13 @@ from construction_pm.deployment.migrations import (
 )
 
 _STEP_NAME = "ai-action-idempotency-column"
-# Step 53 was appended after this one, so a boot from the deployed ledger reports both.
-_NEXT_STEP_NAME = "project-administration-summarize-periods"
+# Steps 53 and 54 were appended after this one, so a boot from the deployed ledger reports
+# all three in version order.
+_PENDING_NAMES = [
+    _STEP_NAME,
+    "project-administration-summarize-periods",
+    "project-summary-register",
+]
 _LEGACY_COLUMNS = 11  # what production answered for ai_action_proposals
 
 
@@ -159,9 +164,9 @@ def test_the_step_is_registered_at_the_tail_of_a_contiguous_registry() -> None:
 
 
 def test_a_database_recorded_through_step_51_applies_the_pending_steps() -> None:
-    # This is the deployed ledger: fifty-one recorded steps. Step 53 (the Admin
-    # Preferences summarization-periods cell) was appended after this one, so a boot
-    # from the deployed state applies both pending steps, in version order.
+    # This is the deployed ledger: fifty-one recorded steps. Steps 53 (the Admin Preferences
+    # summarization-periods cell) and 54 (the summary register) were appended after this one, so a
+    # boot from the deployed state applies all three pending steps, in version order.
     recorded = [
         (entry.version, entry.name, entry.checksum, None, entry.revision)
         for entry in PRODUCTION_STEPS
@@ -171,11 +176,8 @@ def test_a_database_recorded_through_step_51_applies_the_pending_steps() -> None
 
     report = apply_migrations(connection)  # type: ignore[arg-type]
 
-    assert [step["version"] for step in report.applied] == [52, 53]
-    assert [step["name"] for step in report.applied] == [
-        _STEP_NAME,
-        _NEXT_STEP_NAME,
-    ]
+    assert [step["version"] for step in report.applied] == [52, 53, 54]
+    assert [step["name"] for step in report.applied] == _PENDING_NAMES
     assert not report.failed
     assert report.drift is None, report.drift
     assert sorted(report.already_applied) == list(range(1, 52))
@@ -313,11 +315,8 @@ def test_a_production_shaped_database_starts_answering_proposal_writes() -> None
 
         report = apply_migrations(connection)
 
-        assert [step["version"] for step in report.applied] == [52, 53]
-        assert [step["name"] for step in report.applied] == [
-            _STEP_NAME,
-            _NEXT_STEP_NAME,
-        ]
+        assert [step["version"] for step in report.applied] == [52, 53, 54]
+        assert [step["name"] for step in report.applied] == _PENDING_NAMES
         assert not report.failed
         # Nothing about the recorded steps changed, so the boot that repairs the gap
         # reports no drift of any category.

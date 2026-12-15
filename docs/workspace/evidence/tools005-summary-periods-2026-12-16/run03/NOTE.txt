@@ -1,0 +1,23 @@
+Run 03 screenshot set — why this directory is empty
+====================================================
+
+Run 03 (log: ../witness-run03-log.txt, digests: ../run03-png-md5.txt) was the second execution of
+the geometry-augmented witness, on its own disposable database
+%LOCALAPPDATA%\Temp\cubi-tools005-witness\tools005-run3-20261216-015534.sqlite3, against the preview
+on 127.0.0.1:4293. It passed 8/8 scenarios.
+
+Its PNG captures are not in this bundle because the witness writes screenshots to a fixed path under
+apps/web/e2e/artifacts/, and run 04 - the accepted run - was started after run 03 finished and
+overwrote the same nine filenames. The digests in run03-png-md5.txt were taken before that happened,
+which is what exposed the problem in the first place: seven of run 03's nine PNGs were byte-identical
+to run 02's, across two databases whose summarized_at stamps differ. The identical captures could
+only mean the stamped column was never inside the painted box, and e2e/probe-tools005-geometry.mjs
+(probes/, with its output geometry-run05-postfix.json) proved it: the option dialog measured 518 px
+while the spread table needed 1124 px, so cell 8 sat at x = -176, outside the dialog.
+
+Because a run whose evidence cannot be separated from another run's is not a witness, run 03 is
+recorded here as an iteration step, not as accepted evidence. The accepted run is 04, on
+tools005-run4-20261216-020605.sqlite3 and port 4294, after the dialog was widened; its nine PNGs are
+distinct from run 02's except S1 and S2, which are legitimately identical because the Admin
+Preferences tab carries no run-varying text at the point they are taken. Run 03's log and digests are
+kept, so the sequence run 02 -> run 03 -> fix -> run 04 is auditable from the files that survive.

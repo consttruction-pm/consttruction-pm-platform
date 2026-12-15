@@ -568,6 +568,49 @@ def test_a_partial_section_payload_changes_only_the_named_control(tmp_path: Path
             "wbs_interval": "month",
             "resource_interval": "week",
         }
+
+        # A second partial body has to merge into what the row now holds. Every field the first
+        # write left at its shipped default would pass this leg either way, so the non-default
+        # "week" above is the only claim here that distinguishes merging over the stored section
+        # from merging over the defaults.
+        assert (
+            _put(
+                runtime.app,
+                admin.session_id,
+                dict(envelope, expected_revision=1, summarize_periods={"by_calendar": False}),
+            )[0]
+            == 200
+        )
+        assert _tab(runtime.app, admin.session_id)["summarize_periods"] == {
+            "by_calendar": False,
+            "by_financial_period": True,  # stored, never re-sent
+            "wbs_interval": "month",
+            "resource_interval": "week",  # stored, never re-sent
+        }
+        # And clearing both boxes is a state, not a refusal (ch. 11 printed p. 10).
+        assert _tab(runtime.app, admin.session_id)["summarize_periods_modes"] == ["financial"]
+        # And clearing both boxes is a state the row records, not a refusal (ch. 11 printed p. 10:
+        # the operator who "clear[s] the checkbox and summarize[s] projects again" is expected to be
+        # able to say so on this dialog).
+        assert (
+            _put(
+                runtime.app,
+                admin.session_id,
+                dict(
+                    envelope,
+                    expected_revision=2,
+                    summarize_periods={"by_calendar": False, "by_financial_period": False},
+                ),
+            )[0]
+            == 200
+        )
+        assert _tab(runtime.app, admin.session_id)["summarize_periods"] == {
+            "by_calendar": False,
+            "by_financial_period": False,
+            "wbs_interval": "month",  # the widths stand while no box asks for them
+            "resource_interval": "week",
+        }
+        assert _tab(runtime.app, admin.session_id)["summarize_periods_modes"] == []
     finally:
         runtime.close()
 

@@ -1,0 +1,87 @@
+Code provenance — TOOLS-005 summarization-periods witness
+==========================================================
+
+Written 2026-12-16 from the working copy that produced the accepted run (run 04). Every digest below
+was measured on this host, not copied from an earlier bundle.
+
+Checkout
+--------
+  path            C:\Users\SAAM FF\Documents\GitHub\cubi-util002c
+  branch          tools/tools-005-summary-service
+  HEAD            84198e7c922c2d4953507decdc274f80f2a3e8ce
+  delta on top    29 files changed, 3035 insertions(+), 107 deletions(-) plus 12 untracked paths
+                  (the Postgres store, its three test files, the witness, five probes, this bundle)
+  unit commit     the witness ran against the uncommitted working tree; the commit that carries it is
+                  named in summary.md, and its hash is the stamp in witness-report-run04.json's
+                  gitHead only for the pre-commit state (84198e7c9), which is what the report records.
+
+Interpreters and module resolution
+----------------------------------
+  python          3.13.9, launched as `py -3`
+  node            v26.10.0
+  PYTHONPATH      src  (mandatory: without it `construction_pm` resolves through
+                  __editable__.construction_pm_platform-0.1.0.pth to the OTHER clone at
+                  C:\Users\SAAM FF\Documents\GitHub\consttruction-pm-platform\src)
+  proof           PYTHONPATH=src py -3 -c "import importlib.util;
+                  print(importlib.util.find_spec('construction_pm.summarize').origin)"
+                  -> C:\Users\SAAM FF\Documents\GitHub\cubi-util002c\src\construction_pm\summarize.py
+                  (construction_pm.__file__ is None - it is a namespace package - so the probe reads a
+                  submodule spec rather than the package attribute.)
+
+Preview instances (one per witness run, each with its own disposable SQLite file)
+--------------------------------------------------------------------------------
+  command template
+    cd <checkout> && PYTHONPATH=src py -3 -m construction_pm.preview \
+        --web-root "apps/web" --host 127.0.0.1 --port <p> --database "<db>"
+  readiness probe  GET /preview/health (echoes database, production, read_only, demo_data, mode,
+                   web_root); seeding takes ~16 s on this host
+
+  run 01  port 4291  pid 13968  tools005-20261216-011242.sqlite3   REJECTED - screenshot set could not
+          be separated from run 02; parked outside this bundle by name, log retained
+  run 02  port 4292  pid 13400  tools005-run2-20261216-014756.sqlite3   8/8, accepted as an iteration
+  run 03  port 4293  pid 232   tools005-run3-20261216-015534.sqlite3    8/8, images overwritten by run
+          04 - see run03/NOTE.txt
+  run 04  port 4294  pid 5420  tools005-run4-20261216-020605.sqlite3    8/8, ACCEPTED
+  all databases under %LOCALAPPDATA%\Temp\cubi-tools005-witness\, which also holds
+  knowledge.sqlite3 and preview-run2/3/4.log. No preview wrote to a production or shared database:
+  /preview/health answered production=false, read_only=false, demo_data=true for each instance, and
+  each instance's own database path is echoed by that same endpoint.
+
+Served artifacts
+----------------
+  apps/web/dist/web/src/main.bundle.js   5,503,517 bytes
+    sha256 dcade04b88988718f7d31ef9e65136f30ef86f7a057f049f92061f419e9563c0
+  served GET http://127.0.0.1:4294/dist/main.bundle.js -> 200, 5,503,517 bytes, same sha256, so the
+  browser leg executed the built client rather than a stale copy. The bundle was built at 01:11,
+  before run 01, and no file under apps/web/src changed between that build and run 04, so the same
+  bytes were served to all four runs.
+
+  apps/web/styles.css   544,727 bytes
+    sha256 e347493022e8cb516503f55ff9074b63bf0f57c6c5a956c978b5ba9fdc9ce1e4
+  served GET http://127.0.0.1:4294/styles.css -> 200, 544,727 bytes, same sha256. The preview server
+  has no special route for the stylesheet: it serves the file from --web-root, which is apps/web, so
+  the witnessed bytes are apps/web/styles.css.
+
+  The eight added lines are the widening that run 04 exists to prove, and their mtimes date them
+  against the runs: apps/web/styles.css was modified at 02:04, run 03's database was created 01:55 and
+  run 04's at 02:06, so runs 01-03 served the pre-fix sheet (HEAD blob
+  d131a5ed31353f6f0a0a65d417963020fd79ec2952f706b7fc5c2d424328833c, 544,028 bytes) and only the
+  accepted run served the widened one.
+
+  apps/web/public/styles.css is the published copy that the stylesheet-parity tests compare
+  byte-for-byte. At HEAD it is identical to apps/web/styles.css (both d131a5ed3…), and the copy was
+  made after the witness runs, so during runs 01-04 the pair diverged by exactly these eight lines.
+  After the sync both files sit at e347493022e8cb516503f55ff9074b63bf0f57c6c5a956c978b5ba9fdc9ce1e4,
+  which is the digest the accepted run's browser leg actually consumed. No served byte changed, so no
+  witness re-run was owed; the parity legs that read the pair were re-run and are in gates/.
+
+Scripts
+-------
+  scripts/tools005-summary-periods-v26.mjs        the witness as executed for run 04, md5
+                                                  65e69cbff73bdaeef8b6126c4f71b0f0 (52,990 bytes)
+  scripts/tools005-summary-periods-v26.run02.mjs  the pre-geometry version executed for run 02, md5
+                                                  9780c04537879ff8ab0edbad3eb5c671
+  probes/                                         five throwaway shape probes (not evidence):
+                                                  stage.json, geometry-run05-postfix.json and the
+                                                  geometry probe that located the clipped column
+  code-digests.txt                                per-file sha256 of every product file the unit touched

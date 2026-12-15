@@ -178,6 +178,7 @@ from ..p6_formula_column import (
     P6FormulaColumnError,
 )
 from ..p6_financial_period_api import P6FinancialPeriodAPI, P6_FINANCIAL_PERIOD_API_VERSION
+from ..p6_general_settings import GeneralSettings, WEEK_START_DAYS
 from ..p6_data_limits import DataLimits, P6DataLimitError
 from ..p6_id_lengths import IdLengths, P6IdLengthError
 from ..p6_time_periods import P6TimePeriodError, TimePeriods
@@ -276,7 +277,7 @@ from ..authoritative_schedule_input_composer import (
     ScheduleInputCompositionError,
 )
 from ..level_resources import build_level_resources_catalogue
-from ..summarize_persistence import ProjectSummaryError
+from ..summarize_persistence import PERIOD_VIEW_LIMIT, ProjectSummaryError
 from ..summarize import (
     SUMMARIZE_CONTRACT,
     SUMMARIZE_FIELDS,
@@ -884,6 +885,71 @@ class ProjectLifecycleHttpRoutes:
             )
         return wbs_rows, activity_rows, assignment_rows
 
+    def _summarize_preferences(
+        self, scope: BackendScope, auth: AuthorizationContext
+    ) -> tuple[SummarizePeriods | None, Callable[[date], date] | None]:
+        """The Admin, Preferences half of a run: the summarization section and the week's start day.
+
+        Both come from the one row the Admin, Preferences dialog writes, read through that dialog's
+        own API; ``preferences`` needs only PROJECT_READ, which the summarize caller already holds
+        (it just opened the project). Ch. 12 printed p. 5 makes the starting day of week global —
+        "This setting applies to all global, project, and resource calendars" — so the section's
+        week buckets use it rather than a second weekday table.
+
+        An unreadable row answers ``(None, None)``. That is not a fallback to the shipped defaults:
+        a run that could not read the section writes no spreads at all and says so, because writing
+        the defaults an administrator never confirmed would put rows in a register nobody asked for.
+        """
+
+        api = self._administration_api
+        if api is None:
+            return None, None
+        try:
+            dto = api.preferences(
+                tenant_id=scope.tenant_id, project_id=scope.project_id, context=auth
+            )
+        except (TypeError, KeyError):
+            return None, None
+        if not isinstance(dto, Mapping):
+            return None, None
+        raw = dto.get("summarize_periods")
+        periods: SummarizePeriods | None = None
+        if isinstance(raw, Mapping):
+            try:
+                periods = SummarizePeriods.from_payload(raw)
+            except P6SummarizePeriodError:
+                periods = None
+        week_bucket_start: Callable[[date], date] | None = None
+        week_start = str(dto.get("week_start_day") or "").strip().lower()
+        if week_start in WEEK_START_DAYS:
+            week_bucket_start = GeneralSettings(week_start_day=week_start).week_bucket_start
+        return periods, week_bucket_start
+
+    def _summarize_spread_inputs(
+        self, scope: BackendScope, auth: AuthorizationContext
+    ) -> tuple[list[dict[str, Any]], list[Any]]:
+        """The time-phased rows and the Financial Periods dictionary a spread run buckets.
+
+        ``P6ResourceReadAPI.list_assignment_periods`` and ``P6FinancialPeriodAPI.list`` are the same
+        boundaries the Resource Assignment and Admin, Financial Periods surfaces already answer
+        through, both at PROJECT_READ, so a run cannot see a spread the account may not read. An
+        absent read API contributes an empty list, which ``rollup_periods`` reports as the note
+        ``no-timephased-assignment-rows`` rather than as a zero: ch. 11 printed p. 10 says a marked
+        box with nothing to summarize stores nothing, and says nothing about inventing a bucket.
+        """
+
+        period_rows: list[dict[str, Any]] = []
+        if self._p6_resource_read_api is not None:
+            period_rows = list(
+                self._p6_resource_read_api.list_assignment_periods(scope, auth_context=auth)
+            )
+        financial_periods: list[Any] = []
+        if self._p6_financial_period_api is not None:
+            financial_periods = list(
+                self._p6_financial_period_api.list(scope, auth_context=auth)
+            )
+        return period_rows, financial_periods
+
     def _summarize_targets(
         self,
         session_id: str,
@@ -958,6 +1024,7 @@ class ProjectLifecycleHttpRoutes:
         store = self._project_summary_store
         state: dict[str, Any] | None = None
         stored_rows: list[dict[str, Any]] = []
+        stored_periods: list[dict[str, Any]] = []
         if store is not None:
             try:
                 state = store.get_state(
@@ -965,6 +1032,12 @@ class ProjectLifecycleHttpRoutes:
                 )
                 stored_rows = list(
                     store.list_rows(
+                        tenant_id=project_context.tenant_id,
+                        project_id=project_context.project_id,
+                    )
+                )
+                stored_periods = list(
+                    store.list_periods(
                         tenant_id=project_context.tenant_id,
                         project_id=project_context.project_id,
                     )
@@ -993,6 +1066,7 @@ class ProjectLifecycleHttpRoutes:
                 ]
             except (ProjectLifecycleError, SessionError):
                 listed_projects = []
+            periods, _ = self._summarize_preferences(scope, auth)
             catalogue = build_summarize_catalogue(
                 scope={
                     "tenant_id": project_context.tenant_id,
@@ -1003,6 +1077,9 @@ class ProjectLifecycleHttpRoutes:
                 wbs_nodes=wbs_rows,
                 stored_rows=stored_rows,
                 projects=[item for item in listed_projects if item["project_id"]],
+                summarize_periods=periods,
+                spreads=stored_periods,
+                spreads_truncated=len(stored_periods) >= PERIOD_VIEW_LIMIT,
             )
             catalogue["store_available"] = store is not None
             return self._json(200, catalogue)
@@ -1077,6 +1154,12 @@ class ProjectLifecycleHttpRoutes:
                 continue
             except (TypeError, KeyError):
                 return self._error(500, "INTERNAL_ERROR", "error.internal")
+            target_periods, target_week_start = self._summarize_preferences(
+                target_scope, target_auth
+            )
+            target_spreads, target_financial = self._summarize_spread_inputs(
+                target_scope, target_auth
+            )
             results.append(
                 summarize_project(
                     tenant_id=target_context.tenant_id,
@@ -1094,6 +1177,10 @@ class ProjectLifecycleHttpRoutes:
                     ),
                     expected_revision=expected.get(target_context.project_id),
                     summarized_at=now,
+                    period_rows=target_spreads,
+                    summarize_periods=target_periods,
+                    financial_periods=target_financial,
+                    week_bucket_start=target_week_start,
                 )
             )
         failures = [item for item in results if item.get("error")]
@@ -1115,6 +1202,25 @@ class ProjectLifecycleHttpRoutes:
                 "projects_run": len(results) - len(failures),
                 "projects_failed": len(failures),
                 "rows_written": sum(int(item.get("rows_written") or 0) for item in results),
+                # The spread half reports its own totals: ch. 11 printed p. 10 makes the two modes
+                # separable, so a run that wrote 40 rollup rows and no spreads has to say so rather
+                # than leave the dialog guessing which register moved.
+                "spreads_written": sum(int(item.get("spreads_written") or 0) for item in results),
+                "period_modes_selected": sorted(
+                    {
+                        mode
+                        for item in results
+                        for mode in item.get("period_modes_selected") or ()
+                    }
+                ),
+                "period_notes": sorted(
+                    {note for item in results for note in item.get("period_notes") or ()}
+                ),
+                # False means no target's Admin, Preferences row could be read, so no spreads were
+                # written anywhere; the dialog states that instead of showing an empty spread list.
+                "summarize_periods_read": any(
+                    item.get("summarize_periods_read") for item in results
+                ),
                 "errors": [
                     {"project_id": item.get("project_id"), "code": item["error"]}
                     for item in failures
@@ -7237,6 +7343,25 @@ class ProjectLifecycleHttpRoutes:
                                         return payload[key]
                                     return current.get(key, fallback)
 
+                                def _stored_summarize_periods() -> SummarizePeriods:
+                                    """The section the row holds, as the base a payload merges into.
+
+                                    Ch. 14 printed p. 108 puts the four controls in one section of
+                                    one tab, so a payload that names one of them is the dialog
+                                    having changed one control, and the other three belong to the
+                                    administrator's stored row. ``SummarizePeriods.merged`` takes
+                                    that row as its base; the shipped defaults would rewrite a
+                                    mark the dialog never touched.
+                                    """
+
+                                    raw = current.get("summarize_periods")
+                                    if not isinstance(raw, Mapping):
+                                        return SummarizePeriods.defaults()
+                                    try:
+                                        return SummarizePeriods.from_payload(raw)
+                                    except P6SummarizePeriodError:
+                                        return SummarizePeriods.defaults()
+
                                 preferences = AdministrationPreferences(
                                     tenant_id=context.tenant_id,
                                     project_id=context.project_id,
@@ -7313,7 +7438,7 @@ class ProjectLifecycleHttpRoutes:
                                     # storable state, not a refusal: ch. 11 printed p. 10 describes
                                     # arriving there by clearing a marked box.
                                     summarize_periods=SummarizePeriods.merged(
-                                        SummarizePeriods.defaults(),
+                                        _stored_summarize_periods(),
                                         _kept("summarize_periods", {}),
                                     ),
                                     # Options tab, Online Help section. ch. 14 printed p. 108

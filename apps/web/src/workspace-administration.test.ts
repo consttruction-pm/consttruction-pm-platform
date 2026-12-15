@@ -16,6 +16,7 @@ import {
   PERIOD_API_VERSION,
   PERIOD_CALENDAR_API_VERSION,
   RECOMMENDED_INVALID_DOCUMENT_TYPES,
+  SUMMARIZE_PERIODS_DEFAULT,
   WEEK_START_DAYS,
   activityDurationDefault,
   assignFinancialPeriodCalendar,
@@ -81,6 +82,7 @@ import {
   parseSecurityPrivilege,
   parseSecurityProfile,
   parseSecurityProfilesView,
+  parseSummarizePeriods,
   parseUdfDefinitionList,
   parseUsersView,
   projectAccessPath,
@@ -1821,6 +1823,15 @@ test("category writes move values, confirm an in-use delete and rename the WBS t
       week_start_day: "",
       default_activity_duration: "",
       invalid_document_types: "",
+      // The summarization section travels by the same rule (ch. 11 printed p. 9): a write
+      // that touches another part of the row resends the four controls as they were read,
+      // so a WBS rename cannot clear the marks the administrator made.
+      summarize_periods: {
+        by_calendar: true,
+        by_financial_period: false,
+        wbs_interval: "month",
+        resource_interval: "month",
+      },
       expected_revision: 1,
     });
     return { ok: true, data: preferences({ wbs_category_name: "Discipline", revision: 2 }) };
@@ -6094,6 +6105,302 @@ test("typing a type into the list does not write the row", async () => {
   await settled();
   const put = mounted.calls.find((call) => call.method === "PUT");
   assert.equal((put?.body as Record<string, unknown>).invalid_document_types, ".csv, .bak");
+});
+
+test("the summarization section reads the marks on the row, else the printed default", () => {
+  // ch. 14 printed p. 108 prints the starting state of the four controls, so a row that
+  // predates migration step 53 reads as that state rather than as an unreadable dialog.
+  assert.deepEqual(parseSummarizePeriods(undefined), {
+    byCalendar: true,
+    byFinancialPeriod: false,
+    wbsInterval: "month",
+    resourceInterval: "month",
+  });
+  assert.deepEqual(parseSummarizePeriods({}), SUMMARIZE_PERIODS_DEFAULT);
+  assert.equal(
+    parsePreferences(preferences()).summarizePeriods.byCalendar,
+    SUMMARIZE_PERIODS_DEFAULT.byCalendar,
+  );
+  // Stored values arrive in the server's own keys and casing.
+  assert.deepEqual(
+    parseSummarizePeriods({
+      by_calendar: false,
+      by_financial_period: true,
+      wbs_interval: " Week ",
+      resource_interval: "DAY",
+    }),
+    {
+      byCalendar: false,
+      byFinancialPeriod: true,
+      wbsInterval: "week",
+      resourceInterval: "day",
+    },
+  );
+  // A mark that is not a mark, and a width that is not a width, fall back: the two boxes
+  // are checkboxes and the printed four intervals are the only widths the page names.
+  assert.deepEqual(
+    parseSummarizePeriods({
+      by_calendar: "false",
+      by_financial_period: 1,
+      wbs_interval: "  ",
+      resource_interval: null,
+    }),
+    SUMMARIZE_PERIODS_DEFAULT,
+  );
+  // A deployment that stored something else keeps it rather than silently rewriting it.
+  assert.equal(parseSummarizePeriods({ wbs_interval: "fortnight" }).wbsInterval, "fortnight");
+});
+
+test("the save sends the section it was given and no section it was not", async () => {
+  // The route merges field by field, so an input that never opened the Options tab must
+  // not send the key at all; sending it is what makes the four controls a write.
+  const untouched = transport((call) => {
+    assert.deepEqual(call.body, {
+      currency: "EUR",
+      unit_of_measure: "hour",
+      date_display: "jalali",
+      decimal_places: 3,
+      fiscal_year_start_month: 4,
+      wbs_category_name: "Project Phase",
+      password_policy_enabled: false,
+      expected_revision: 4,
+    });
+    return { ok: true, data: preferences({ currency: "EUR", revision: 5 }) };
+  });
+  const plain = await savePreferences(
+    untouched.transport,
+    context,
+    {
+      currency: "EUR",
+      unitOfMeasure: "hour",
+      dateDisplay: "jalali",
+      decimalPlaces: 3,
+      fiscalYearStartMonth: 4,
+      wbsCategoryName: "Project Phase",
+      passwordPolicyEnabled: false,
+    },
+    4,
+  );
+  assert.equal(plain.ok, true);
+
+  const stated = transport((call) => {
+    assert.deepEqual((call.body as Record<string, unknown>).summarize_periods, {
+      by_calendar: false,
+      by_financial_period: true,
+      wbs_interval: "week",
+      resource_interval: "day",
+    });
+    return {
+      ok: true,
+      data: preferences({
+        currency: "EUR",
+        revision: 5,
+        summarize_periods: {
+          by_calendar: false,
+          by_financial_period: true,
+          wbs_interval: "week",
+          resource_interval: "day",
+        },
+      }),
+    };
+  });
+  const withSection = await savePreferences(
+    stated.transport,
+    context,
+    {
+      currency: "EUR",
+      unitOfMeasure: "hour",
+      dateDisplay: "jalali",
+      decimalPlaces: 3,
+      fiscalYearStartMonth: 4,
+      wbsCategoryName: "Project Phase",
+      passwordPolicyEnabled: false,
+      summarizePeriods: {
+        byCalendar: false,
+        byFinancialPeriod: true,
+        wbsInterval: "week",
+        resourceInterval: "day",
+      },
+    },
+    4,
+  );
+  assert.equal(withSection.ok, true);
+  assert.equal(stated.calls.length, 1);
+});
+
+test("the Options tab paints the stored marks and the run they describe", async () => {
+  // ch. 11 printed p. 9 names the two interval fields; the note under the tab has to say
+  // which widths the next Tools, Summarize run will store, from the row, not from defaults.
+  const mounted = generalMount({
+    summarize_periods: {
+      by_calendar: true,
+      by_financial_period: false,
+      wbs_interval: "week",
+      resource_interval: "day",
+    },
+  });
+  await settled();
+
+  assert.match(mounted.host.innerHTML, /data-admin-summarize-section/);
+  assert.match(
+    mounted.host.innerHTML,
+    /<input type="checkbox" name="admin-summarize-by-calendar" data-admin-summarize-by-calendar checked/,
+  );
+  assert.ok(
+    !/<input type="checkbox" name="admin-summarize-by-financial"[^>]*checked/.test(
+      mounted.host.innerHTML,
+    ),
+    mounted.host.innerHTML,
+  );
+  assert.match(
+    mounted.host.innerHTML,
+    /name="admin-summarize-wbs-interval"[^>]*>[\s\S]*?<option value="week" selected>/,
+  );
+  assert.match(
+    mounted.host.innerHTML,
+    /name="admin-summarize-resource-interval"[^>]*>[\s\S]*?<option value="day" selected>/,
+  );
+  assert.match(
+    mounted.host.innerHTML,
+    /two widths — WBS Level week, Resource\/Role Assignment Level day \(ch\. 11 p\. 9\)/,
+  );
+  // ch. 11 printed p. 10: the spreads survive a cleared box, so the tab says so here
+  // rather than implying the next run tidies them up.
+  assert.match(mounted.host.innerHTML, /leaves these spreads standing; they must be removed manually/);
+});
+
+test("the two marked boxes print the printed warning about the job", async () => {
+  const mounted = generalMount({
+    summarize_periods: {
+      by_calendar: true,
+      by_financial_period: true,
+      wbs_interval: "month",
+      resource_interval: "month",
+    },
+  });
+  await settled();
+  assert.match(
+    mounted.host.innerHTML,
+    /&quot;the runtime of summarizer jobs will increase&quot;/,
+  );
+
+  // With only the financial box marked the page's third note applies: the option stays
+  // selectable and the dictionary decides, so the tab says that instead (p. 10, p. 108).
+  const onlyFinancial = generalMount({
+    summarize_periods: {
+      by_calendar: false,
+      by_financial_period: true,
+      wbs_interval: "month",
+      resource_interval: "month",
+    },
+  });
+  await settled();
+  assert.match(
+    onlyFinancial.host.innerHTML,
+    /data is not summarized by financial period \(ch\. 11 p\. 10\)/,
+  );
+  assert.match(
+    onlyFinancial.host.innerHTML,
+    /the periods of the Financial Periods dictionary \(ch\. 14 p\. 108\)/,
+  );
+});
+
+test("clearing a box restates the run at once and writes nothing until Save", async () => {
+  const mounted = generalMount({});
+  await settled();
+  assert.match(mounted.host.innerHTML, /By calendar stores summarized activity data/);
+
+  mounted.fire(
+    "change",
+    mounted.element([], {
+      name: "admin-summarize-by-calendar",
+      type: "checkbox",
+      checked: false,
+    }),
+  );
+  await settled();
+  assert.match(
+    mounted.host.innerHTML,
+    /Neither box is marked, so a summarize run stores no resource spreads at all/,
+  );
+  assert.equal(mounted.calls.filter((call) => call.method === "PUT").length, 0);
+
+  mounted.submit("[data-admin-preferences-form]");
+  await settled();
+  const put = mounted.calls.find((call) => call.method === "PUT");
+  assert.deepEqual((put?.body as Record<string, unknown>).summarize_periods, {
+    by_calendar: false,
+    by_financial_period: false,
+    wbs_interval: "month",
+    resource_interval: "month",
+  });
+});
+
+test("choosing both widths on the tab reaches the summarizer's own row", async () => {
+  const mounted = generalMount({});
+  await settled();
+
+  mounted.fire(
+    "change",
+    mounted.element([], {
+      name: "admin-summarize-resource-interval",
+      type: "select-one",
+      value: "week",
+    }),
+  );
+  await settled();
+  mounted.fire(
+    "change",
+    mounted.element([], {
+      name: "admin-summarize-by-financial",
+      type: "checkbox",
+      checked: true,
+    }),
+  );
+  await settled();
+  assert.match(
+    mounted.host.innerHTML,
+    /Resource\/Role Assignment Level week/,
+  );
+  assert.match(mounted.host.innerHTML, /one run stores the spreads twice over/);
+
+  mounted.submit("[data-admin-preferences-form]");
+  await settled();
+  const put = mounted.calls.find((call) => call.method === "PUT");
+  assert.deepEqual((put?.body as Record<string, unknown>).summarize_periods, {
+    by_calendar: true,
+    by_financial_period: true,
+    wbs_interval: "month",
+    resource_interval: "week",
+  });
+});
+
+test("a width outside the printed four is offered and left standing", async () => {
+  // Same rule the General tab's starting day of week follows: the dialog shows what the
+  // row holds, so saving this tab cannot quietly rename a stored value.
+  const mounted = generalMount({
+    summarize_periods: {
+      by_calendar: true,
+      by_financial_period: false,
+      wbs_interval: "fortnight",
+      resource_interval: "month",
+    },
+  });
+  await settled();
+  assert.match(
+    mounted.host.innerHTML,
+    /name="admin-summarize-wbs-interval"[^>]*>[\s\S]*?<option value="fortnight" selected>/,
+  );
+  assert.match(mounted.host.innerHTML, /WBS Level fortnight/);
+
+  mounted.submit("[data-admin-preferences-form]");
+  await settled();
+  const put = mounted.calls.find((call) => call.method === "PUT");
+  assert.equal(
+    ((put?.body as Record<string, unknown>).summarize_periods as Record<string, unknown>)
+      .wbs_interval,
+    "fortnight",
+  );
 });
 
 test("the field splits the list the way the server stores it", () => {

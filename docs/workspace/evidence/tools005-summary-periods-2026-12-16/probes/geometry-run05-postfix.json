@@ -1,0 +1,259 @@
+{
+  "baseUrl": "http://127.0.0.1:4293",
+  "project": "preview-rps-01",
+  "chord_raised": true,
+  "geometry": {
+    "header": [
+      "شیوه",
+      "موضوع",
+      "دوره",
+      "فاصله",
+      "بازه",
+      "سنجه",
+      "مقدار",
+      "ارز",
+      "زمان خلاصه‌سازی"
+    ],
+    "rowCount": 12,
+    "cells": [
+      {
+        "index": 0,
+        "text": "بر اساس تقویم",
+        "rect": {
+          "x": 1162,
+          "right": 1278,
+          "w": 116
+        },
+        "viewportVisible": true
+      },
+      {
+        "index": 1,
+        "text": "منبع — RPS-CIVIL-CREW",
+        "rect": {
+          "x": 965,
+          "right": 1162,
+          "w": 198
+        },
+        "viewportVisible": true
+      },
+      {
+        "index": 2,
+        "text": "2026-09-28",
+        "rect": {
+          "x": 857,
+          "right": 965,
+          "w": 108
+        },
+        "viewportVisible": true
+      },
+      {
+        "index": 3,
+        "text": "هفته",
+        "rect": {
+          "x": 797,
+          "right": 857,
+          "w": 60
+        },
+        "viewportVisible": true
+      },
+      {
+        "index": 4,
+        "text": "2026-09-28 → 2026-10-04",
+        "rect": {
+          "x": 577,
+          "right": 797,
+          "w": 219
+        },
+        "viewportVisible": true
+      },
+      {
+        "index": 5,
+        "text": "هزینه",
+        "rect": {
+          "x": 511,
+          "right": 577,
+          "w": 66
+        },
+        "viewportVisible": true
+      },
+      {
+        "index": 6,
+        "text": "800",
+        "rect": {
+          "x": 454,
+          "right": 511,
+          "w": 57
+        },
+        "viewportVisible": true
+      },
+      {
+        "index": 7,
+        "text": "USD",
+        "rect": {
+          "x": 403,
+          "right": 454,
+          "w": 51
+        },
+        "viewportVisible": true
+      },
+      {
+        "index": 8,
+        "text": "2026-12-15T22:26:43.314723Z",
+        "rect": {
+          "x": 154,
+          "right": 403,
+          "w": 249
+        },
+        "viewportVisible": true
+      }
+    ],
+    "chain": [
+      {
+        "tag": "table",
+        "attrs": "data-summarize-spread-table",
+        "overflowX": "visible",
+        "scrollWidth": 1124,
+        "clientWidth": 1124,
+        "scrollLeft": 0,
+        "rect": {
+          "x": 154,
+          "y": 831,
+          "w": 1124,
+          "h": 380,
+          "right": 1278,
+          "bottom": 1211
+        }
+      },
+      {
+        "tag": "fieldset",
+        "attrs": "data-summarize-spreads",
+        "overflowX": "auto",
+        "scrollWidth": 1144,
+        "clientWidth": 1144,
+        "scrollLeft": 0,
+        "rect": {
+          "x": 143,
+          "y": 806,
+          "w": 1146,
+          "h": 429,
+          "right": 1289,
+          "bottom": 1236
+        }
+      },
+      {
+        "tag": "div",
+        "attrs": "",
+        "overflowX": "visible",
+        "scrollWidth": 1146,
+        "clientWidth": 1138,
+        "scrollLeft": 0,
+        "rect": {
+          "x": 151,
+          "y": 117,
+          "w": 1138,
+          "h": 1614,
+          "right": 1289,
+          "bottom": 1731
+        }
+      },
+      {
+        "tag": "form",
+        "attrs": "data-dialog-form",
+        "overflowX": "visible",
+        "scrollWidth": 1146,
+        "clientWidth": 1138,
+        "scrollLeft": 0,
+        "rect": {
+          "x": 151,
+          "y": 82,
+          "w": 1138,
+          "h": 1697,
+          "right": 1289,
+          "bottom": 1779
+        }
+      },
+      {
+        "tag": "dialog",
+        "attrs": "data-desktop-dialog,data-locale",
+        "overflowX": "auto",
+        "scrollWidth": 1178,
+        "clientWidth": 1178,
+        "scrollLeft": 0,
+        "rect": {
+          "x": 130,
+          "y": 63,
+          "w": 1180,
+          "h": 774,
+          "right": 1310,
+          "bottom": 837
+        }
+      },
+      {
+        "tag": "div",
+        "attrs": "data-desktop-host,data-density",
+        "overflowX": "visible",
+        "scrollWidth": 1440,
+        "clientWidth": 1440,
+        "scrollLeft": 0,
+        "rect": {
+          "x": 0,
+          "y": 0,
+          "w": 1440,
+          "h": 139,
+          "right": 1440,
+          "bottom": 139
+        }
+      },
+      {
+        "tag": "div",
+        "attrs": "",
+        "overflowX": "hidden",
+        "scrollWidth": 1440,
+        "clientWidth": 1440,
+        "scrollLeft": 0,
+        "rect": {
+          "x": 0,
+          "y": 0,
+          "w": 1440,
+          "h": 854,
+          "right": 1440,
+          "bottom": 854
+        }
+      },
+      {
+        "tag": "div",
+        "attrs": "data-dirty-indicators",
+        "overflowX": "visible",
+        "scrollWidth": 1440,
+        "clientWidth": 1440,
+        "scrollLeft": 0,
+        "rect": {
+          "x": 0,
+          "y": 0,
+          "w": 1440,
+          "h": 854,
+          "right": 1440,
+          "bottom": 854
+        }
+      }
+    ],
+    "tableRect": {
+      "x": 154,
+      "y": 831,
+      "w": 1124,
+      "h": 380,
+      "right": 1278,
+      "bottom": 1211
+    },
+    "dialogRect": {
+      "x": 130,
+      "y": 63,
+      "w": 1180,
+      "h": 774,
+      "right": 1310,
+      "bottom": 837
+    },
+    "innerWidth": 1440
+  },
+  "screenshot": "C:\\Users\\SAAM FF\\Documents\\GitHub\\cubi-util002c\\apps\\web\\e2e\\artifacts\\probe5-spread-geometry.png"
+}

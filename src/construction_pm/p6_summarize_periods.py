@@ -329,16 +329,19 @@ class SummarizePeriods:
         the range of financial periods defined in the Financial Periods dictionary", so the
         dictionary is the only source of a bucket - no arithmetic is invented for a date no
         period covers. ``periods`` is any iterable of rows carrying ``period_id``,
-        ``start_date`` and ``end_date``; the answer is ``(period_id, start, end)`` or ``None``.
+        ``start_date`` and ``end_date``: a ``P6FinancialPeriod`` instance, the repository's own
+        row, or the ``{"financial_period": {…}}`` envelope ``P6FinancialPeriodAPI.list``
+        publishes, because the summarize run reads the dictionary through that boundary.
+        The answer is ``(period_id, start, end)`` or ``None``.
         """
 
         if not isinstance(moment, date) or isinstance(moment, datetime):
             raise P6SummarizePeriodError("INVALID_ADMIN_SUMMARIZE_BUCKET_DATE")
         best: tuple[str, str, str] | None = None
         for row in periods or ():
-            period_id = str(getattr(row, "period_id", "") or "").strip()
-            start = _period_date(getattr(row, "start_date", None))
-            end = _period_date(getattr(row, "end_date", None))
+            period_id = str(_period_field(row, "period_id") or "").strip()
+            start = _period_date(_period_field(row, "start_date"))
+            end = _period_date(_period_field(row, "end_date"))
             if not period_id or start is None or end is None or end < start:
                 continue
             if start <= moment <= end:
@@ -348,6 +351,17 @@ class SummarizePeriods:
                 if best is None or span < _bucket_span(best):
                     best = (period_id, start.isoformat(), end.isoformat())
         return best
+
+
+def _period_field(row: Any, name: str) -> Any:
+    """One dictionary field, from an object, a plain row, or the read API's envelope."""
+
+    if isinstance(row, Mapping):
+        nested = row.get("financial_period")
+        if isinstance(nested, Mapping) and name in nested:
+            return nested[name]
+        return row.get(name)
+    return getattr(row, name, None)
 
 
 def _bucket_span(bucket: tuple[str, str, str]) -> int:

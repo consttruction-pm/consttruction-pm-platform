@@ -1416,6 +1416,32 @@ def _initialize_ai_action_idempotency_column(connection: Any) -> None:
     PostgresAIActionRuntimeStore(connection).initialize()
 
 
+def _initialize_summary_register(connection: Any) -> None:
+    """Give a Postgres-backed deployment the three relations Tools > Summarize writes to.
+
+    Ch. 11's sentence for the command is that it "roll[s] up and save[s] resource quantity,
+    cost, and/or custom user field information" and "saves the new summary values to the project
+    database, overwriting any previously calculated summary values" (printed p. 7 of 31), and
+    Project Details, Settings carries the two stored fields the same procedure names
+    ("Summarize to WBS Level", "Last Summarized On"). ``summarize_persistence.SQLiteProjectSummaryStore``
+    had all three relations since the register landed and ``_build_project_summary_store`` called
+    ``initialize()`` -- but only on the SQLite branch, so on the deployment the composition mounted
+    no store and every click answered ``503 SUMMARIZE_STORE_UNAVAILABLE``.
+
+    The rollup relation is what "overwriting" applies to, the state relation carries the two
+    Settings fields and the one-revision-per-click counter, and the periods relation stores the
+    spreads the Admin, Preferences 'Select summarization periods' section marks (ch. 11 printed
+    p. 9 of 31, ch. 14 printed p. 108 of 187). Money and units stay TEXT because P6 stores an
+    assignment's cost as a string (``p6_resource_assignment_repository.py:231-232``) and the rollup
+    adds it as ``Decimal``; a numeric column would round the values the register exists to keep
+    exact. The DDL is the store's own ``_PG_SCHEMA``, so the two cannot drift.
+    """
+
+    from ..summarize_postgres import PostgresProjectSummaryStore
+
+    PostgresProjectSummaryStore(connection).initialize()
+
+
 PRODUCTION_STEPS: tuple[MigrationStep, ...] = (
     MigrationStep(1, "identity", 1, _initialize_identity),
     MigrationStep(2, "global-administration", 1, _initialize_global_administration),
@@ -1555,6 +1581,7 @@ PRODUCTION_STEPS: tuple[MigrationStep, ...] = (
         1,
         _initialize_summarize_periods,
     ),
+    MigrationStep(54, "project-summary-register", 1, _initialize_summary_register),
 )
 
 
