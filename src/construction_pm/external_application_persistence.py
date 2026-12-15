@@ -89,9 +89,10 @@ EXTERNAL_APPLICATION_PLACEHOLDERS = frozenset(
     }
 )
 
-# Of those, the two that carry a credential (23068 "You can pass any of the following
-# parameters: $USER, $ENC_PASSWORD … $AESPASSWORD"). They stay in the stored definition — a
-# workstation export would lose them otherwise — but resolution never produces a value.
+# Two of Help's listed parameters (23065-23066 "You can pass any of the following
+# parameters:") carry a credential: $ENC_PASSWORD at 23068 and $AESPASSWORD at 23078.
+# They stay in the stored definition — a workstation export would lose them otherwise —
+# but resolution never produces a value.
 EXTERNAL_APPLICATION_SECRET_PLACEHOLDERS = frozenset({"$ENC_PASSWORD", "$AESPASSWORD"})
 
 # Help 23089-23091: "If you specify the $PROJECT_CODES or $PROJECT_IDS parameters, the menu
