@@ -48,6 +48,10 @@ from .ai_action_read_tools import (
 from .ai_action_change_tools import (
     build_draft_change_request_tool,
 )
+from .ai_action_compliance_tools import (
+    ComplianceToolDependencies,
+    build_compliance_tools,
+)
 from .ai_action_field_tools import (
     build_log_field_event_tool,
 )
@@ -263,6 +267,7 @@ def build_ai_action_tools(
     project_comparison: ProjectComparisonDependencies | None = None,
     form_tools: FormToolDependencies | None = None,
     report_intelligence: ReportToolDependencies | None = None,
+    compliance: ComplianceToolDependencies | None = None,
 ) -> tuple[AIActionToolDefinition, ...]:
     """Build every tool whose authoritative boundary this deployment supplies.
 
@@ -564,6 +569,17 @@ def build_ai_action_tools(
             )
         )
 
+    if compliance is not None:
+        # Both compliance tools read the one Project Checker service the dialog mounts,
+        # so what the assistant reports is what the saved report contains.
+        tools.extend(
+            build_compliance_tools(
+                dependencies=compliance,
+                idempotency_store=idempotency_store,
+                transaction_manager=transaction_manager,
+            )
+        )
+
     if not tools:
         raise AIActionRuntimeError("AI_ACTION_TOOL_REGISTRY_EMPTY")
     converted: list[AIActionToolDefinition] = []
@@ -584,6 +600,7 @@ __all__ = [
     "BaselineVarianceReadDependencies",
     "CalendarReadDependencies",
     "CalendarWorkingDaysUpdateDependencies",
+    "ComplianceToolDependencies",
     "DataDateReadDependencies",
     "DataDateUpdateDependencies",
     "EarnedValueReadDependencies",
