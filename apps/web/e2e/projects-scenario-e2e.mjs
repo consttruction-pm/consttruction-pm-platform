@@ -1553,9 +1553,18 @@ async function main() {
       if (removed.activityName) {
         assert(activityLine.includes(removed.activityName), `the record keeps the name the source shows: ${activityLine}`);
       }
-      const counted = surfaced.heading.match(/\d+/);
-      assert(counted && Number(counted[0]) === surfaced.records.length,
-        `the heading counts the list it introduces: ${JSON.stringify({ heading: surfaced.heading, records: surfaced.records.length })}`);
+      // The heading counts its list the way the authority spells it: one record is named by the singular
+      // demonstrative and carries no digit, more than one is named by the numeral itself. Demanding a digit in
+      // the one-record case is what this leg got wrong on its first page run — the product said "this record"
+      // and was right — so both shapes are pinned here, digit-forbidden in one direction and required in the other.
+      const headingDigits = surfaced.heading.match(/\d+/);
+      if (surfaced.records.length === 1) {
+        assert(/this record\b/.test(surfaced.heading) && !headingDigits && !/\brecords\b/.test(surfaced.heading),
+          `one refused record is named in the singular, with no digit and no plural: ${JSON.stringify({ heading: surfaced.heading, records: surfaced.records })}`);
+      } else {
+        assert(headingDigits && Number(headingDigits[0]) === surfaced.records.length && /\brecords\b/.test(surfaced.heading),
+          `the heading's numeral is the length of the list it introduces: ${JSON.stringify({ heading: surfaced.heading, records: surfaced.records })}`);
+      }
       assert(surfaced.records.length === 1 ? /\brecord\b(?!s)/.test(surfaced.heading) : /\brecords\b/.test(surfaced.heading),
         `the heading agrees with the list in number: ${JSON.stringify(surfaced.heading)}`);
       assert(surfaced.marks.filter((mark) => /by hand/i.test(mark.title)).length
