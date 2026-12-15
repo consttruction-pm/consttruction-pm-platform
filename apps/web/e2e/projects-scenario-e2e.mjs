@@ -1457,7 +1457,10 @@ async function main() {
         return {
           status: response.status,
           rows: (payload.grid ?? []).map(pick),
-          manual: (payload.manual_deletion_required ?? []).map((item) => ({ entity_id: item.entity_id, reason: item.reason ?? "" })),
+          manual: (payload.manual_deletion_required ?? []).map((item) => ({
+            entity_id: item.entity_id, domain: item.domain ?? "", title: item.title ?? "",
+            activity_id: item.activity_id ?? "", reason: item.reason ?? "",
+          })),
           planned: (payload.planned_operations ?? []).map((op) => op.kind + ":" + (op.entity_id ?? "")),
         };
       })()`, { awaitPromise: true });
@@ -1520,7 +1523,9 @@ async function main() {
           title: node.getAttribute("title") ?? "",
         }));
         const notes = [...dialog.querySelectorAll("[data-scenario-manual-deletion]")].map((node) => node.textContent.trim());
-        return { marks, notes };
+        const heading = dialog.querySelector("[data-scenario-manual-deletion-count]")?.textContent?.trim() ?? "";
+        const records = [...dialog.querySelectorAll("[data-scenario-manual-deletion-list] li[data-scenario-manual-deletion-record]")].map((node) => node.textContent.trim());
+        return { marks, notes, heading, records };
       })()`);
       const refusedMark = surfaced.marks.find((mark) => /Project Issues/.test(mark.title));
       assert(refusedMark, `the refused row must carry the sheet's list of kinds as its own explanation: ${JSON.stringify(surfaced.marks)}`);
@@ -1529,6 +1534,30 @@ async function main() {
       for (const kind of ["Activities", "Resource Assignments", "WBS elements", "Work Products and Documents", "Project Expenses", "Project Issues"]) {
         assert(surfaced.notes[0].includes(kind), `the notice loses the listed kind ${kind}: ${surfaced.notes[0]}`);
       }
+      // The sentence promises "the listed records". Everything under here checks the promise against
+      // the same preview's own payload: that a list exists on screen, that it holds exactly the
+      // records the plan refused, and that each one is findable by the reference an operator has to
+      // type into P6. This is the half no payload assertion can prove, because the defect was a
+      // parsed field no surface read.
+      assert(surfaced.records.length === preview.manual.length,
+        `the dialog lists exactly the records the plan refused: ${JSON.stringify({ list: surfaced.records, plan: preview.manual })}`);
+      const refs = surfaced.records.map((text) => text.match(/\(([^()]+)\)\s*$/)?.[1] ?? "");
+      const wanted = preview.manual.map((item) => (item.activity_id && item.activity_id !== item.entity_id ? item.activity_id : item.entity_id));
+      assert(refs.every((ref) => ref !== ""), `every record line carries a reference: ${JSON.stringify(surfaced.records)}`);
+      assert(new Set(refs).size === refs.length, `one record is listed once: ${JSON.stringify(refs)}`);
+      assert(wanted.every((ref) => refs.includes(ref)) && refs.every((ref) => wanted.includes(ref)),
+        `the on-screen references are the refused records, neither more nor fewer: ${JSON.stringify({ refs, wanted })}`);
+      const activityLine = surfaced.records[refs.indexOf(removed.activityId)];
+      assert(activityLine, `the deleted activity has to be listed by its activity id: ${JSON.stringify(surfaced.records)}`);
+      assert(/^Activities\b/.test(activityLine), `the record is named by its kind, not only by its id: ${activityLine}`);
+      if (removed.activityName) {
+        assert(activityLine.includes(removed.activityName), `the record keeps the name the source shows: ${activityLine}`);
+      }
+      const counted = surfaced.heading.match(/\d+/);
+      assert(counted && Number(counted[0]) === surfaced.records.length,
+        `the heading counts the list it introduces: ${JSON.stringify({ heading: surfaced.heading, records: surfaced.records.length })}`);
+      assert(surfaced.records.length === 1 ? /\brecord\b(?!s)/.test(surfaced.heading) : /\brecords\b/.test(surfaced.heading),
+        `the heading agrees with the list in number: ${JSON.stringify(surfaced.heading)}`);
       assert(surfaced.marks.filter((mark) => /by hand/i.test(mark.title)).length
         === preview.rows.filter((row) => !row.will_apply && /deleted from the source by hand/i.test(row.not_applied_reason)).length,
         `every refused row's sentence has to reach the screen once: ${JSON.stringify({ marks: surfaced.marks, rows: preview.rows.filter((row) => !row.will_apply) })}`);
@@ -1572,6 +1601,8 @@ async function main() {
         activityRow: missingActivity,
         relationshipRow: missingRelationship,
         manualDeletionRequired: preview.manual,
+        manualDeletionHeading: surfaced.heading,
+        manualDeletionList: surfaced.records,
         source: witness,
       };
     });

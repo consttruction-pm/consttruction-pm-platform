@@ -25,9 +25,15 @@
  * ScenarioClient.
  */
 import type { ProjectContext } from "./client.js";
-import type { ScenarioClient, ScenarioMergeResponse } from "./scenario-api.js";
+import type { ScenarioClient, ScenarioManualDeletionRecord, ScenarioMergeResponse } from "./scenario-api.js";
 import { translateWorkspaceUiText } from "./workspace-localization.js";
-import { isManualDeletionReason, manualDeletionNotice, notAppliedReasonText } from "./scenario-reasons.js";
+import {
+  isManualDeletionReason,
+  manualDeletionHeading,
+  manualDeletionNotice,
+  manualDeletionRecordLabels,
+  notAppliedReasonText,
+} from "./scenario-reasons.js";
 import {
   bandKeys,
   buildDifferenceReport,
@@ -557,6 +563,10 @@ export type DialogUi = {
   reasonText: (reason: string) => string;
   /** The manual-deletion instruction, said once for a plan that needs hand work. */
   manualDeletionNotice: string;
+  /** The line above the record list: it counts the plan's own list, not the rows on screen. */
+  manualDeletionHeading: (count: number) => string;
+  /** Each record the merge leaves in the source, named the way the operator has to look it up. */
+  manualDeletionRecords: (records: readonly ScenarioManualDeletionRecord[]) => readonly string[];
   schedulingNote: string;
 };
 
@@ -648,6 +658,8 @@ function labels(locale: string): DialogUi {
     notApplied: t(locale, "not applied", "اعمال نشد"),
     reasonText: (reason) => notAppliedReasonText(locale, reason),
     manualDeletionNotice: manualDeletionNotice(locale),
+    manualDeletionHeading: (count) => manualDeletionHeading(locale, count),
+    manualDeletionRecords: (records) => manualDeletionRecordLabels(locale, records),
     schedulingNote: t(
       locale,
       "Scheduling related date fields are not shown here but may be updated upon merging changes.",
@@ -664,6 +676,34 @@ function labels(locale: string): DialogUi {
  */
 export { carriesCheckBox, groupRows, type GridGroup } from "./scenario-difference-report.js";
 
+
+/**
+ * The hand-work block under the grid: the sheet's sentence, then every record it speaks about.
+ *
+ * The previous unit put that sentence on the refused rows and once below the grid. The rows are a
+ * poor carrier for the *records*: the Display menu's collapse step hides a band, and a collapsed
+ * band takes its rows out of the grid — so the work order an operator has to carry out afterwards
+ * can be reduced to a sentence about records they cannot currently see. The plan answers with its
+ * own record list, so this block reads the list and stays complete whatever the grid is showing.
+ *
+ * A payload older than the list still gets the sentence: `manual_deletion_required` is additive,
+ * and the rows are all such an answer has.
+ */
+function manualDeletionBlock(response: ScenarioMergeResponse, ui: DialogUi): string {
+  const labels = ui.manualDeletionRecords(response.manual_deletion_required);
+  const namedByRow = response.grid.some((row) => isManualDeletionReason(row.not_applied_reason));
+  if (!labels.length && !namedByRow) return "";
+  const list = labels.length
+    ? `<p class="cp-scenario-manual-deletion-count" data-scenario-manual-deletion-count>${esc(ui.manualDeletionHeading(labels.length))}</p>
+      <ul class="cp-scenario-manual-deletion-list" data-scenario-manual-deletion-list>
+        ${labels.map((label) => `<li data-scenario-manual-deletion-record>${esc(label)}</li>`).join("\n        ")}
+      </ul>`
+    : "";
+  return `<div class="cp-scenario-manual-deletion" role="note" data-scenario-manual-deletion>
+      <p>${esc(ui.manualDeletionNotice)}</p>
+      ${list}
+    </div>`;
+}
 
 function renderGridBody(
   response: ScenarioMergeResponse,
@@ -908,9 +948,7 @@ function renderDialogBody(
     ${response.scheduling_fields_applied.length
       ? `<p class="cp-scenario-scheduling" role="note">${esc(ui.schedulingNote)} <code>${esc(response.scheduling_fields_applied.join(", "))}</code></p>`
       : ""}
-    ${response.grid.some((row) => isManualDeletionReason(row.not_applied_reason))
-      ? `<p class="cp-scenario-manual-deletion" role="note" data-scenario-manual-deletion>${esc(ui.manualDeletionNotice)}</p>`
-      : ""}
+    ${manualDeletionBlock(response, ui)}
     <fieldset class="cp-scenario-prior">
       <legend>${esc(ui.priorToMerging)}</legend>
       <label class="cp-scenario-prior-option">
