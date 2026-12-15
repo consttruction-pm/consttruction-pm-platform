@@ -5268,7 +5268,7 @@ promotion decisions, the missing GitHub Pages site, and the migration-registry r
 
 ## 2026-12-15 00:04Z -> 00:27Z — the alias that follows main answers the same contract, and the row above's local document sizes were CRLF
 
-**Why this row exists.** The login-witness row below states its own limit: the harness drives a
+**Why this row exists.** The login-witness row above states its own limit: the harness drives a
 local boot of `production_web.py`, so "a green browser leg does not certify the deployed alias".
 This unit closes that gap for every contract point that needs no credential and no write. It reads
 HTTPS only, anonymously, on `cubi-web-preview-git-main-foroughichamshir-7811.vercel.app` - the
