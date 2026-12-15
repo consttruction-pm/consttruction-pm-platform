@@ -129,11 +129,14 @@ async function railCensus(page) {
       };
     });
     const currencyRows = buttons.filter((row) => /^currencies$/i.test(row.label) || row.label.includes("ارز"));
+    // DENIAL is a Node-side constant, so it reaches the page only as its source text; a bare
+    // identifier here is a ReferenceError inside the page, not a harness error.
+    const denial = new RegExp(${JSON.stringify(DENIAL.source)}, ${JSON.stringify(DENIAL.flags)});
     const retired = [...document.querySelectorAll(
       '[data-tool-command-id="${RETIRED_ID}"], [data-desktop-command="${RETIRED_ID}"], [data-desktop-item="${RETIRED_ID}"]',
     )].map((node) => node.tagName + " " + JSON.stringify(node.dataset ?? {}));
     const denialNodes = [...document.querySelectorAll("[data-tool-rail-button], .cp-tool-menu, [data-desktop-dialog]")]
-      .filter((node) => DENIAL.test(node.textContent ?? "") || DENIAL.test(node.getAttribute("title") ?? ""))
+      .filter((node) => denial.test(node.textContent ?? "") || denial.test(node.getAttribute("title") ?? ""))
       .map((node) => node.tagName + " " + (node.textContent ?? "").trim().slice(0, 90));
     return {
       familyRendered: Boolean(family),
