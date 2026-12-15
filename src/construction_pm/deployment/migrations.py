@@ -1105,6 +1105,31 @@ def _initialize_industry_type(connection: Any) -> None:
             raise
 
 
+def _initialize_summarize_periods(connection: Any) -> None:
+    """Give a deployed preferences row the Options tab's summarization section.
+
+    G57535-02 ch. 11 printed p. 9 of 31 and ch. 14 printed p. 108 of 187 document the
+    'Select summarization periods' section - the By calendar / By financial period checkboxes
+    and the WBS Level / Resource/Role Assignment Level interval fields - and
+    summarize.py's own catalogue stated that the section "is not stored by this build". No
+    recorded step up to 52 creates a column for it, and a recorded step is never replayed, so
+    a deployed database would answer ``/administration/preferences`` with a missing-column
+    error. Same shape as steps 39-42: additive, idempotent, no data loss. The cell arrives
+    empty because ``SummarizePeriods.from_json`` reads an empty cell as the printed starting
+    state (By calendar marked, both intervals at month, By financial period cleared) rather
+    than the step inventing a row.
+    """
+
+    try:
+        connection.execute(
+            "ALTER TABLE project_administration_preferences"
+            " ADD COLUMN IF NOT EXISTS summarize_periods TEXT NOT NULL DEFAULT '{}'"
+        )
+    except Exception as error:
+        if "already exists" not in str(error).lower():
+            raise
+
+
 def _initialize_knowledge(connection: Any) -> None:
     from ..knowledge.postgres_store import PostgresKnowledgeStore
 
@@ -1523,6 +1548,12 @@ PRODUCTION_STEPS: tuple[MigrationStep, ...] = (
         "ai-action-idempotency-column",
         1,
         _initialize_ai_action_idempotency_column,
+    ),
+    MigrationStep(
+        53,
+        "project-administration-summarize-periods",
+        1,
+        _initialize_summarize_periods,
     ),
 )
 

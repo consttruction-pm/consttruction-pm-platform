@@ -139,7 +139,7 @@ def test_a_database_recorded_through_the_identity_step_applies_the_registers() -
     # Steps 49 (the tracking-layout register), 50 (the leveling-log register) and
     # 51 (the OAuth authorization server) and 52 (the proposals idempotency column) land
     # on the same boot, in version order.
-    assert [step["version"] for step in report.applied] == [48, 49, 50, 51, 52]
+    assert [step["version"] for step in report.applied] == [48, 49, 50, 51, 52, 53]
     assert report.drift is None, report.drift
     assert sorted(report.already_applied) == list(range(1, 48))
     for relation in _REGISTERS + _ORDERING:

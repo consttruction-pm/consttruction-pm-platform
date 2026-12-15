@@ -227,6 +227,11 @@ from ..administration_persistence import (
 )
 from ..p6_data_limits import DataLimits, P6DataLimitError
 from ..p6_id_lengths import IdLengths, P6IdLengthError
+from ..p6_summarize_periods import (
+    P6SummarizePeriodError,
+    SUMMARIZE_PERIOD_LABELS,
+    SummarizePeriods,
+)
 from ..p6_time_periods import P6TimePeriodError, TimePeriods
 from ..threshold_api import ThresholdAPI
 from ..threshold_persistence import Threshold, parse_threshold_number
@@ -7300,6 +7305,17 @@ class ProjectLifecycleHttpRoutes:
                                     time_periods=TimePeriods.merged(
                                         TimePeriods.defaults(), _kept("time_periods", {})
                                     ),
+                                    # Options tab, "Select summarization periods" section (ch. 11
+                                    # printed p. 9 of 31, ch. 14 printed p. 108 of 187). A dialog
+                                    # that sends no such key keeps the stored section; a dialog
+                                    # that sends one field keeps the others, which is the rule the
+                                    # three tabs above it already follow. Both boxes cleared is a
+                                    # storable state, not a refusal: ch. 11 printed p. 10 describes
+                                    # arriving there by clearing a marked box.
+                                    summarize_periods=SummarizePeriods.merged(
+                                        SummarizePeriods.defaults(),
+                                        _kept("summarize_periods", {}),
+                                    ),
                                     # Options tab, Online Help section. ch. 14 printed p. 108
                                     # gives the URL a shipped value ("populated with the version
                                     # hosted by Oracle, http://docs.oracle.com/cd/E63417_01_01/
@@ -7745,6 +7761,23 @@ class ProjectLifecycleHttpRoutes:
                                 {
                                     "kind": exc.kind,
                                     "limit": exc.limit,
+                                    "value": exc.value,
+                                },
+                            )
+                        except P6SummarizePeriodError as exc:
+                            # The "Select summarization periods" section of the same dialog
+                            # names the control it refused, and the label is the one ch. 14
+                            # printed p. 108 prints for that field, so the dialog can mark the
+                            # box or the popup instead of reporting a malformed request.
+                            return self._error(
+                                400,
+                                exc.code,
+                                "error.request.invalid",
+                                {
+                                    "field": exc.field,
+                                    "label": SUMMARIZE_PERIOD_LABELS.get(
+                                        str(exc.field), ""
+                                    ),
                                     "value": exc.value,
                                 },
                             )

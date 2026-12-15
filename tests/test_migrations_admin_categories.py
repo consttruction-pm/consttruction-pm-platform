@@ -159,6 +159,7 @@ def test_a_database_recorded_up_to_step_31_applies_the_pending_steps() -> None:
         50,
         51,
         52,
+        53,
     ]
     assert report.drift is None, report.drift
     assert sorted(report.already_applied) == list(range(1, 32))

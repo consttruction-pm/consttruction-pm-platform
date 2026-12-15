@@ -200,12 +200,14 @@ def test_a_database_recorded_through_the_global_change_step_applies_both_registe
     # Steps 49 (the tracking-layout register), 50 (the leveling-log register) and
     # 51 (the OAuth authorization server) and 52 (the proposals idempotency column)
     # all follow the global change step, and the registry runs in version order.
-    assert [step["version"] for step in report.applied] == [49, 50, 51, 52]
+    assert [step["version"] for step in report.applied] == [49, 50, 51, 52, 53]
     assert [step["name"] for step in report.applied] == [
         "tracking-layout-register",
         "leveling-log-register",
         "oauth-authorization-server",
         "ai-action-idempotency-column",
+        # Step 53 (the Admin Preferences summarization-periods cell) also follows.
+        "project-administration-summarize-periods",
     ]
     assert report.drift is None, report.drift
     assert sorted(report.already_applied) == list(range(1, 49))
