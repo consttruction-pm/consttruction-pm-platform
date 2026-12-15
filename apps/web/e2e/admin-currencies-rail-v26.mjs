@@ -344,7 +344,7 @@ async function main() {
             ? body.currencies.map((row) => ({ id: row.currency_id ?? "", base: row.is_base === true }))
             : null,
         };
-      })()`);
+      })()`, { awaitPromise: true });
       assert(source.status === 200, `currency endpoint answered ${source.status}`);
       assert(Array.isArray(source.rows) && source.rows.length >= 1, `currency endpoint rows ${JSON.stringify(source)}`);
       const domRows = adminState.currencyRows.map((row) => row.id);
