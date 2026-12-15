@@ -1982,8 +1982,8 @@ procedure, or as sentences that would have restated a cite already agreed.
 
 **Two mechanisms decided the shape of the work, and neither is visible in the diff.**
 
-*Mark parity.* The first pass quoted with straight `"` marks and thirty-two splices landed, yet six of them changed no
-verdict. Probing `quote_records` on the affected files showed why: it joins the whole file with comment markers blanked
+*Mark parity.* The first pass quoted with straight `"` marks, and the repair stalled on rows whose sentence was plainly
+present in the file. Probing `quote_records` on the affected files showed why: it joins the whole file with comment markers blanked
 and takes *non-overlapping* matches, so a code string such as `MERGE_FAILURE_LOG_NAME = "prmReflectionMerge.log"` pairs
 its closing mark with the opening mark of a Help sentence 105 characters later, and the real sentence disappears from the
 checker's view. `scripts/sc30-parity-probe.py` sweeps the gap: at 0 and 10 characters the sentence is visible, from
@@ -1991,6 +1991,20 @@ checker's view. `scripts/sc30-parity-probe.py` sweeps the gap: at 0 and 10 chara
 `“` is an acceptable opener but is excluded from the content class and from the closer class, so a stray straight quote
 cannot stop on it — so the unit was reverted and re-applied with `“ … ”`, which is also the house convention the corpus
 itself uses.
+
+That dependence is measured on the committed tree rather than asserted from this log. `scripts/sc30-straight-replay.py`
+flips all 96 curly quotation marks in the thirteen quoted files to a straight `"`, re-runs the checker, and restores the
+files from HEAD: five cite ranges lose their only green row — the scenario-routes range at pages 112-114 falls
+`AGREE → GROUP`, `apps/web/src/scenario-api.ts` at pages 112-113 and `tests/test_scenario_diff.py` at page 20 fall to
+`NO-QUOTE`, `apps/web/src/scenario-api.test.ts` at page 24 and `tests/test_scenario_http_routes.py` at pages 19-20 fall
+to `NOT-IN-CORPUS` — so `AGREE` drops 101 → 87 and blind rows rise 307 → 320. After the restore the census reproduces the
+pinned table exactly, row for row and count for count (`mark-parity-tree-replay.txt`), which is both the proof that the
+marks carry the repair and the proof that the replay left the tree as it found it.
+
+Those ranges are written as "pages 112-114" rather than in the cite form the checker reads, and not for style: this log
+is itself inside the checker's scope, so spelling them as cites would add five blind rows of the log's own to the totals
+quoted below and make the entry measure its own prose. The same effect is what takes the audit file from 146 rows on the
+parent to 152 here.
 
 *One quotation, one cite.* `share_quotes` keys a group on the marks that produced it and lets one sentence testify for
 one cite, demoting the rest to `GROUP`. Three splices therefore sat where an *earlier* cite could reach them as a
@@ -2006,12 +2020,15 @@ check boxes will be marked.`, corpus 15508).
 the verdicts of the parent commit (`baseline-rows-a58908a58.json`, regenerable) and `scripts/sc30-gate-diff.py` compares
 the two dumps by `(file, cited range)` — not by line number, because an inserted quotation shifts every line below it —
 and aborts if any range loses a green row or gains a `DISAGREE`, `ANCHOR-DISAGREE`, `ANCHOR-OUTSIDE`, `AMBIGUOUS` or
-`OTHER-DOC`. It reports `REGRESSIONS: 0` with 39 repaired ranges: blind rows 346 → 301 (`NO-QUOTE` 203 → 166,
-`NOT-IN-CORPUS` 143 → 135), `AGREE` 55 → 101, `ANCHOR-AGREE` flat at 84, `GROUP` flat at 24, total rows 509 → 510. The
-single extra row is a cite this unit introduced while rewrapping a comment in
-`apps/web/src/scenario-difference-report.test.ts`, and it arrived green. Forty-five rows left the blind class, and all
-forty-five are inside the thirteen quoted files, whose blind totals fall 220 → 175; the arithmetic closes exactly
-(45 repairs + 1 new green row = the 46-row rise in `AGREE`). No test declaration was added or removed anywhere in the
+`OTHER-DOC`. It reports `REGRESSIONS: 0` with 39 repaired ranges, and the totals are quoted from the head this PR merges
+(`1920170cf`), not from the commit the work stopped on: blind rows 346 → 307 (`NO-QUOTE` 203 → 172, `NOT-IN-CORPUS`
+143 → 135), `AGREE` 55 → 101, `ANCHOR-AGREE` flat at 84, `GROUP` flat at 24, total rows 509 → 516. `scripts/sc30-attribution.py`
+names every row the head adds over the parent so the two extra classes are attributed rather than absorbed: one new row
+is a cite this unit introduced while rewrapping a comment in `apps/web/src/scenario-difference-report.test.ts`, and it
+arrived green; six new rows are cites in this unit's own SC-30 log entry below, because audit prose names printed pages
+without quoting them (`docs/audit/fix-log-scenario.md` goes 146 → 152 rows, 78 → 84 blind). Forty-five rows left the
+blind class, and all forty-five are inside the thirteen quoted files, whose blind totals fall 220 → 175; the arithmetic
+closes exactly (45 repairs + 1 new green row = the 46-row rise in `AGREE`, and 346 − 45 + 6 = 307). No test declaration was added or removed anywhere in the
 diff — `git diff -U0 | grep -E '(test|it)\('` returns nothing on either side — so this unit changes no behaviour, no
 expectation, no corpus and no committed checker.
 
@@ -2020,15 +2037,20 @@ committed checker on the tree and pins, per repaired `(file, range)`, the exact 
 after this unit, with monotone assertions so a later unit cannot quietly re-blind a cited page; the 61 sentences the
 checker agreed, each with the corpus line, printed page and booklet size it resolved to, asserting again that each falls
 inside the range it is cited as; the per-file blind totals as a ceiling; the checker's own `sha256`
-(`55fe37cf85949be3…`) so these census numbers stay comparable to the log; and the two mechanisms above as executable
-facts, the parity trap reproduced directly against `quote_records` in both mark styles. `scripts/sc30-negative-control.py`
+(`7be5497b49ecc3a1…`) so these census numbers stay comparable to the log; and the two mechanisms above as executable
+facts, the parity trap reproduced directly against `quote_records` in both mark styles. That digest is taken over the
+newline-normalised bytes: this host checks text out with `core.autocrlf=true`, so the checker's working copy is 46142
+bytes of CRLF while its committed blob is 45381 bytes of LF, and a raw `read_bytes()` pin passes here and fails on a
+Linux runner. It did exactly that on this head's first `ConstructionPM CI` run — 9097 passed, 1 failed, and the single
+failure was that pin, with the six remaining tests of this file green on the LF checkout, which is the stronger
+statement: the pinned census reproduces on a runner, not only on this machine. The fix is in the hash, not in the number. `scripts/sc30-negative-control.py`
 proves the file can fail: a reworded quotation, an inflated green count, and a page moved outside its cited range each
 went red on exactly the assertion meant to catch them (`negative-control.txt`), and `scripts/sc30-final-gates.py` reports
 the `compile()` sweep over all eight Python files this unit touches with 0 failures and 0 dropped assertion lines
 (`final-gates.txt`). The test's basename is deliberately outside the checker's scope filter, so the instrument measuring
 the tree is not one of the files being measured.
 
-**Limits.** This does not empty the class. 301 blind rows remain (175 of them in the thirteen files quoted here), and the
+**Limits.** This does not empty the class. 307 blind rows remain on the head (175 of them in the thirteen files quoted here), and the
 rows that survive do so because the sheet prints no quotable sentence on the page the cite names — which is a claim about
 the citation, not a pass, and stays in the register as blind until someone either finds the sentence or corrects the page.
 Where the sheet's wording is a fragment rather than a sentence (`will also be displayed in their respective banding`) the

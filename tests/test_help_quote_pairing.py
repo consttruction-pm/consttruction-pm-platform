@@ -28,7 +28,17 @@ REPO = Path(__file__).resolve().parents[1]
 CHECKER = REPO / "docs" / "workspace" / "evidence" / "sc22-citation-pairing-2026-12-13" / "enumerate-cites3.py"
 PAGES = REPO / "docs" / "reference" / "help" / "engineering-v26" / "pages.txt"
 
-CHECKER_SHA256 = "55fe37cf85949be399f342bea9cee61cfad5228071b6a998f59e742f508c102e"
+# The checker's identity is its committed blob. This host checks text out with core.autocrlf=true, so the working copy
+# of the checker carries CRLF (46142 bytes) while the blob carries LF (45381 bytes) and the two hash differently; a
+# raw read_bytes() pin therefore passes locally and fails on a Linux runner. Newline-normalising first makes the pin
+# the blob's own digest (git cat-file blob HEAD:docs/workspace/evidence/…/enumerate-cites3.py), which every checkout
+# reproduces. Content changes still trip it — a one-character edit is not a line ending.
+CHECKER_SHA256 = "7be5497b49ecc3a13aabb1207560eab12104a69cb8a2cd71e47e2357f72625cc"
+
+
+def checker_digest():
+    return hashlib.sha256(CHECKER.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+
 
 # (file, cited page, cited page to, blind rows before SC-30, blind rows after, green rows before, green rows after).
 # "blind" is NO-QUOTE or NOT-IN-CORPUS, "green" is AGREE or ANCHOR-AGREE, as the census counted them on the parent
@@ -203,7 +213,7 @@ GREEN_KINDS = ("AGREE", "ANCHOR-AGREE")
 
 
 def test_the_measuring_checker_is_unchanged():
-    assert hashlib.sha256(CHECKER.read_bytes()).hexdigest() == CHECKER_SHA256, (
+    assert checker_digest() == CHECKER_SHA256, (
         "the citation checker changed; the counts pinned below are census numbers and must be re-measured, not edited")
 
 

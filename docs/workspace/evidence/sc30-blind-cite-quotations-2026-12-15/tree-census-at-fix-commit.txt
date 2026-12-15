@@ -1,0 +1,6 @@
+SC-30 — census of the tree exactly as the fix commit leaves it (measured 2026-12-15, scripts/sc30-tree-census.py).
+This is the fixed point the log quotes: the SC-30 entry's own prose is inside the checker's scope, so its cites are counted (docs/audit/fix-log-scenario.md = 152 rows, 84 blind).
+
+working tree rows 516 files 34 {'AGREE': 101, 'ANCHOR-AGREE': 84, 'GROUP': 24, 'NO-QUOTE': 172, 'NOT-IN-CORPUS': 135} blind 307
+fix-log rows 152 blind 84 {'AGREE': 18, 'ANCHOR-AGREE': 40, 'GROUP': 10, 'NO-QUOTE': 64, 'NOT-IN-CORPUS': 20}
+thirteen quoted files blind 175
