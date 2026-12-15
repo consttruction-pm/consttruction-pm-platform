@@ -1,0 +1,12 @@
+squash 0b5f12e869927eeeb8bc2b09e0869bff7d77f62f parents ['c4c69644c7c400e8a3b53907a6be27b71954c194']
+pre-merge main c4c69644c7c400e8a3b53907a6be27b71954c194 tree 34e5041d2b1b8cc98086f04306caed7464ceb208 | gated head ef1fcdc230ddbd1eca96cec0526049de30de073e
+unit paths (merge-base..head): 54 | landed paths (pre..squash): 54
+missing from landing: []
+extra attributed to landing: []
+unit paths whose blob differs from pre-merge main: 54 of 54
+landed blobs that differ from the gated head: 0
+merge-tree prediction f6e73d00b9af13ef9adca90fa311701cc4b616e0 | squash tree f6e73d00b9af13ef9adca90fa311701cc4b616e0 | equal: True
+control a — landed blobs still equal to pre-merge main: 0 of 54 (must be 0)
+control b — planted off-by-one pairing flagged as different: 54 of 54 (must be all)
+VERDICT: LANDING PROVED
+prove rc=0

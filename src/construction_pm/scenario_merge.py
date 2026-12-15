@@ -205,8 +205,9 @@ NON_DELETABLE_DOMAINS = (DOMAIN_ACTIVITIES, DOMAIN_WBS, DOMAIN_MILESTONES, DOMAI
 
 MANUAL_DELETION_REASON = (
     "merging will not necessarily remove items from the source project that were "
-    "deleted from the reflection; Activities, WBS elements and the other listed "
-    "elements have to be deleted from the source by hand (G57535-02 p.113)"
+    "deleted from the reflection; Activities, Resource Assignments, WBS elements, "
+    "Work Products and Documents, Project Expenses and Project Issues have to be "
+    "deleted from the source by hand (G57535-02 p.113)"
 )
 BAND_WITHOUT_CHECKBOX_REASON = (
     "the Merge column marks activity rows only, so a project, WBS or milestone "

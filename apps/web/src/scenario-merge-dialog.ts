@@ -27,6 +27,7 @@
 import type { ProjectContext } from "./client.js";
 import type { ScenarioClient, ScenarioMergeResponse } from "./scenario-api.js";
 import { translateWorkspaceUiText } from "./workspace-localization.js";
+import { isManualDeletionReason, manualDeletionNotice, notAppliedReasonText } from "./scenario-reasons.js";
 import {
   bandKeys,
   buildDifferenceReport,
@@ -552,6 +553,10 @@ export type DialogUi = {
   mergeFailed: string;
   cancel: string;
   notApplied: string;
+  /** The service's own sentence for a row it will not apply, read in the interface language. */
+  reasonText: (reason: string) => string;
+  /** The manual-deletion instruction, said once for a plan that needs hand work. */
+  manualDeletionNotice: string;
   schedulingNote: string;
 };
 
@@ -641,6 +646,8 @@ function labels(locale: string): DialogUi {
     ),
     cancel: t(locale, "Cancel", "لغو"),
     notApplied: t(locale, "not applied", "اعمال نشد"),
+    reasonText: (reason) => notAppliedReasonText(locale, reason),
+    manualDeletionNotice: manualDeletionNotice(locale),
     schedulingNote: t(
       locale,
       "Scheduling related date fields are not shown here but may be updated upon merging changes.",
@@ -705,7 +712,7 @@ function renderGridBody(
       rowId += 1;
       const isTarget = active !== null && active.rowId === thisRowId;
       parts.push(`<tr data-scenario-row="${esc(group.key)}" data-scenario-band="${esc(group.key)}" data-scenario-row-id="${thisRowId}"${isTarget ? ' data-scenario-find="active"' : ""}${isCollapsed ? " hidden" : ""}>
-        <td>${esc(row.status)}${row.will_apply ? "" : ` <small class="cp-scenario-not-applied">(${esc(ui.notApplied)})</small>`}</td>
+        <td>${esc(row.status)}${row.will_apply ? "" : ` <small class="cp-scenario-not-applied"${row.not_applied_reason ? ` title="${esc(ui.reasonText(row.not_applied_reason))}"` : ""}>(${esc(ui.notApplied)})</small>`}</td>
         <td>${esc(row.label || row.field)}</td>
         <td>${esc(row.value_before_merging)}</td>
         <td>${esc(row.value_after_merging)}</td>
@@ -900,6 +907,9 @@ function renderDialogBody(
     </div>
     ${response.scheduling_fields_applied.length
       ? `<p class="cp-scenario-scheduling" role="note">${esc(ui.schedulingNote)} <code>${esc(response.scheduling_fields_applied.join(", "))}</code></p>`
+      : ""}
+    ${response.grid.some((row) => isManualDeletionReason(row.not_applied_reason))
+      ? `<p class="cp-scenario-manual-deletion" role="note" data-scenario-manual-deletion>${esc(ui.manualDeletionNotice)}</p>`
       : ""}
     <fieldset class="cp-scenario-prior">
       <legend>${esc(ui.priorToMerging)}</legend>
