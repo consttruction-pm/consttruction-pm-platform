@@ -2,7 +2,7 @@
 // in the committed document is one the harness wrote (same discipline as
 // shortcut-search-v26-evidence-summary.mjs and page-setup-v26-evidence-summary.mjs).
 // Args: <artifact.json> <frames-dir> <out.md>
-// Contract cubi-admin-currencies-rail-v26.v1. The file refuses to render a run that was not clean: a failed or
+// Contract cubi-admin-currencies-rail-v26.v2. The file refuses to render a run that was not clean: a failed or
 // missing scenario, an exception, a console error, an API failure, a frame the directory lacks, or an artifact
 // whose gitHead and testedCodeSha disagree. It also re-derives the two claims the unit is built on rather than
 // repeating them: the server row list must equal the row list the rail table rendered, and no node, button or
@@ -24,7 +24,7 @@ const RETIRED = "enterprise.currencies";
 const KEEP = "admin.currencies";
 const PROJECT_WRITE = /\/activities|\/global-change|\/layout-revisions|\/dissolve|\/workbook/;
 
-if (art.contract !== "cubi-admin-currencies-rail-v26.v1") fail(`unexpected contract ${art.contract}`);
+if (art.contract !== "cubi-admin-currencies-rail-v26.v2") fail(`unexpected contract ${art.contract}`);
 if (!Array.isArray(art.scenarios) || art.scenarios.length !== 6) fail(`scenarios must be an array of 6, got ${JSON.stringify(art.scenarios?.length)}`);
 if (art.passed !== 6 || art.failed !== 0) fail(`passed=${art.passed} failed=${art.failed}`);
 for (const s of art.scenarios) if (s.status !== "pass") fail(`scenario ${s.id} is ${s.status}: ${s.error ?? ""}`);
@@ -70,7 +70,9 @@ if (JSON.stringify(three.serverRows) !== JSON.stringify(three.domRows)) {
 if (three.serverBase !== two.baseRow) fail(`scenario 03 base ${three.serverBase} != rail base ${two.baseRow}`);
 const four = byId["04"];
 if (four.afterButtonIds?.includes(RETIRED)) fail("scenario 04 rendered the stale id after the reload");
-if (four.retiredNodes !== 0 && four.afterCurrencies?.length !== 1) fail(`scenario 04 census after reload is ${JSON.stringify(four.afterCurrencies)}`);
+if (four.afterCurrencies?.length !== 1 || four.afterCurrencies?.[0]?.id !== KEEP) {
+  fail(`scenario 04's post-reload Currencies census is ${JSON.stringify(four.afterCurrencies)}, not exactly one enabled ${KEEP} row`);
+}
 if (!(four.preferenceWrittenByUi >= 1)) fail(`scenario 04 seeded through the UI on ${four.preferenceWrittenByUi} preference keys`);
 // The preference has to be the product's own document, reached through the rail's Customize button
 // from the family's rail scroll - not a key the witness invented.
@@ -88,6 +90,14 @@ if (four.preferenceWrites !== preferenceReloadWrites.length) {
 const five = byId["05"];
 if (five.label !== "ارزها") fail(`scenario 05 fa label is ${JSON.stringify(five.label)}`);
 if (five.retiredNodes !== 0) fail(`scenario 05 found ${five.retiredNodes} retired-id nodes in fa`);
+// The fa half of the unit is a direction claim as much as a label claim, so the fields that carry it are
+// load-bearing here: an artifact that stopped measuring them must be refused rather than printed as "—".
+if (five.disabled !== false) fail(`scenario 05 the fa row is disabled (${five.disabled}) while the dictionary is served`);
+if (five.direction !== "rtl") fail(`scenario 05 document dir is ${JSON.stringify(five.direction)}, not rtl`);
+if (five.railDirection !== "rtl") fail(`scenario 05 the fa rail computes ${JSON.stringify(five.railDirection)}, not rtl`);
+if (!Number.isFinite(Number(five.overflow)) || Number(five.overflow) > 0) {
+  fail(`scenario 05 fa rail overflow is ${JSON.stringify(five.overflow)}px`);
+}
 const six = byId["06"];
 const writes = art.interactionWrites ?? [];
 // Derived here rather than copied from scenario 06's own counters, so a harness that stopped classifying its
@@ -97,10 +107,23 @@ const dictionaryWrites = writes.filter((w) => /\/administration\/currencies/.tes
 if (projectWrites.length) fail(`a project-data write was recorded: ${JSON.stringify(projectWrites)}`);
 if (dictionaryWrites.length) fail(`the currency dictionary was written by the witness: ${JSON.stringify(dictionaryWrites)}`);
 if (six.writeCount !== writes.length) fail(`scenario 06 counted ${six.writeCount} writes, the artifact lists ${writes.length}`);
-// Nothing in the artifact may quote the retired id beyond the one field that names it on purpose
-// (scenario 04 records the id it planted).
-const rawExceptRetired = JSON.stringify(art).split(RETIRED).length - 1;
-if (rawExceptRetired !== 1) fail(`the retired id appears ${rawExceptRetired} times in the artifact, expected 1 (the planted preference id)`);
+// The retired id may appear in the artifact only where the artifact records the *stored* document the witness
+// poisoned: the id scenario 04 planted, and the server echoing that same document back after the reload.
+// Everywhere the artifact records what a surface rendered, it must be absent. A bare occurrence count was the
+// wrong rule - it would have pushed the harness to stop recording storedIdsAfterLoad, which is the evidence
+// that the preference still names the id while the rail ignores it.
+if (four.planted !== RETIRED) fail(`scenario 04 planted ${JSON.stringify(four.planted)}, not ${RETIRED}`);
+if (!Array.isArray(four.storedIdsAfterLoad) || !four.storedIdsAfterLoad.includes(RETIRED)) {
+  fail("the stored preference did not come back naming the retired id, so the reload tested nothing");
+}
+const withoutStorage = JSON.stringify({
+  ...art,
+  scenarios: art.scenarios.map((s) => (s.id === "04" ? { ...s, planted: null, storedIdsAfterLoad: null } : s)),
+});
+if (withoutStorage.includes(RETIRED)) {
+  const where = art.scenarios.filter((s) => s.id !== "04" && JSON.stringify(s).includes(RETIRED)).map((s) => s.id);
+  fail(`the retired id is recorded outside the planted preference fields${where.length ? ` (scenarios ${where.join(",")})` : ""}`);
+}
 
 const cell = (value) => (typeof value === "object" && value !== null ? JSON.stringify(value) : String(value ?? "—"));
 const row = (id, extra) => {
@@ -137,7 +160,7 @@ const lines = [
   row("02", ["heading", "adminTab", "rows", "baseRow", "editControls", "clickAttempts", "rowGeometry", "pressClicks", "clickWrites"]),
   row("03", ["endpointStatus", "contractVersion", "serverRows", "domRows", "serverBase"]),
   row("04", ["preferenceKeyShape", "preferenceWrittenByUi", "beforeIds", "afterButtonIds", "afterCurrencies", "storedIdsAfterLoad", "railMenuAnchor", "reloadWrites", "preferenceWrites"]),
-  row("05", ["label", "direction", "buttonCount", "retiredNodes"]),
+  row("05", ["label", "direction", "railDirection", "disabled", "overflow", "buttonCount", "retiredNodes"]),
   row("06", ["writeCount", "writes"]),
   "",
   "## What the numbers settle",
@@ -146,7 +169,7 @@ const lines = [
   `- Pressing it selected the \`currencies\` tab of the Administration window over ${two.rows.length} stored rows (${two.rows.join(", ")}), base \`${cell(two.baseRow)}\`, no \`[data-admin-currency-error]\` — ${two.clickAttempts} press(es). The row owned its press point: rect ${JSON.stringify(geo.rect)} inside a ${geo.viewport.w}×${geo.viewport.h} viewport, rail side \`${cell(geo.rail?.side)}\`, scroller ${JSON.stringify(geo.scroller)}, and the page's own click sensor recorded ${trustedOnRow} trusted click(s) landing on \`${KEEP}\` out of ${presses.length} the document saw${two.firstPressStuck ? `; the first press did not take, and the harness recorded why: ${JSON.stringify(two.firstPressStuck)}` : ""}.`,
   `- The same ids came back from \`GET /api/projects/preview-rps-01/administration/currencies\` at status ${three.endpointStatus} with contract \`${cell(three.contractVersion)}\`, in the same order - which is the runtime form of \"the currency dictionary has a server contract\", the claim the removed row made the opposite of.`,
   `- A stored preference that still names \`${RETIRED}\` came back after a reload as ${four.afterButtonIds.length} rows with no trace of it: the document was written by the product through the rail's own Customize button (reached from the family's \`.cp-tool-rail-scroll\`, rail side \`${cell(four.railMenuAnchor?.side)}\`, icon \`${cell(four.railMenuAnchor?.locked)}\`) on ${four.preferenceWrittenByUi} preference key, the retired id was planted in it, and the degradation made ${preferenceReloadWrites.length} toolbar/preference request out of ${reloadWrites.length} the reload issued (project-data writes: ${projectReloadWrites.length}) - localStorage is the only store (apps/web/src/workspace-toolbar-config.ts has no server mirror).`,
-  `- fa/RTL rendered the same single enabled row as \"${five.label}\" across ${five.buttonCount} rail rows, \`direction\` ${cell(five.direction)}.`,
+  `- fa/RTL rendered the same single enabled row as \"${five.label}\" across ${five.buttonCount} rail rows: \`direction\` \`${five.direction}\` on the document and \`${five.railDirection}\` computed on the family, \`disabled\` ${five.disabled}, \`overflow\` ${five.overflow}px, \`retiredNodes\` ${five.retiredNodes}.`,
   `- The run wrote ${writes.length} request(s) total, ${projectWrites.length} to a project-data path and ${dictionaryWrites.length} to the dictionary itself.`,
   "",
   "## Frames",

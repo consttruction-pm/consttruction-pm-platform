@@ -154,7 +154,13 @@ async function railCensus(page) {
       currencyRows,
       retired,
       denialNodes,
-      direction: document.querySelector("[data-desktop-shell]")?.getAttribute("dir") ?? null,
+      // The product writes RTL on <html> (apps/web/src/main.ts:975 sets documentElement.dir from the
+      // workspace locale), so reading the attribute off [data-desktop-shell] returned null for a reason that
+      // proved nothing. Both the document flag and the direction the rail itself computes are recorded.
+      direction: document.documentElement.dir || null,
+      railDirection: family
+        ? getComputedStyle(family).direction
+        : null,
       overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
     };
   })()`);
@@ -350,7 +356,7 @@ async function main() {
   });
 
   const report = {
-    contract: "cubi-admin-currencies-rail-v26.v1",
+    contract: "cubi-admin-currencies-rail-v26.v2",
     baseUrl,
     gitHead: gitHead(),
     testedCodeSha,
@@ -624,6 +630,9 @@ async function main() {
       return {
         label: fa.currencyRows[0].label,
         direction: fa.direction,
+        railDirection: fa.railDirection,
+        overflow: fa.overflow,
+        disabled: fa.currencyRows[0].disabled,
         buttonCount: fa.buttons.length,
         retiredNodes: fa.retired.length,
       };
