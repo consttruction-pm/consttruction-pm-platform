@@ -1,0 +1,10 @@
+TOOLS-003 targeted backend gate — head eff242356 (eff242356ce47e24b618ac3c9f9df9b7eec45197)
+started_utc=2026-12-15T23:39:14Z PYTHONPATH=/c/Users/SAAM FF/Documents/GitHub/cubi-line3-tools003/src
+code_dirty=0
+host=FREE_GB=1.26 COMMIT_GB=13.64 BUSY_NODE=0 PYTHON=6 CHROME=19
+........................................................................ [ 28%]
+........................................................................ [ 56%]
+.......................ssssssssssssssssssssssssss.........s............. [ 85%]
+.........s...........................                                    [100%]
+225 passed, 28 skipped in 41.58s
+targeted_exit=0 ended_utc=2026-12-15T23:40:13Z

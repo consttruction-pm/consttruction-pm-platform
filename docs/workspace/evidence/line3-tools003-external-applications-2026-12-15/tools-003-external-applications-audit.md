@@ -431,6 +431,56 @@ squashed commit to the witnessed tree instead: blob-for-blob over this unit's fi
 against the `merge-tree` prediction recorded before the merge, plus a planted-mismatch control so an
 all-identical line cannot come from a blind comparator.
 
+### Closing the unit: the two legs this host never funded
+
+The final head reached `eff242356` (documentation above the pushed `c3c7fee00`, zero non-docs paths between
+them, printed by `tools003-<stamped head>-head-attribution.txt`). Two legs were still owed there, and neither
+was funded. Both are recorded as environment verdicts rather than folded into a number.
+
+*Chromium walk.* The retry wrapper ran 22:25:44Z → 23:35:37Z and logged **95 gate rounds** with
+`FREE_GB` between **0.61 and 1.91** against the leg's own floor of 2.6. `COMMIT_GB` never bound anything
+(12.92-14.52 against 3.0, and 2.2 after the escalation), and `BUSY_NODE` was 0 on every round, so the missing
+resource was physical RAM: the operator's Chrome held 2.15 GB across 18-41 processes on the default profile
+(no orphaned Chromium from this unit's earlier runs), and 4-7 `python.exe` processes of the parallel TOOLS-005
+line held the rest. Neither was touched — no process killed, no priority, pagefile or Windows setting changed.
+Both attempts ended `GATE_NOT_MET rounds=45` (`tools003-c3c7fee00-browser-witness-r9.txt` and
+`tools003-eff242356-browser-witness-r10.txt`), so `npm run build` never ran, no scenario produced a verdict,
+and no `NN-failure.png` exists. The run's own JSON from the previous head is intact and unread as new
+evidence: `tools003-external-applications-v26.json` still says `gitHead 17d4d66dd…`,
+`testedCodeSha 790e2a562`, `passed: 11, failed: 0`.
+
+That transcript also carries a harness defect worth naming, because it ended the loop two attempts early: the
+wrapper labels an attempt with the head it launched on (`c3c7fee00`), while the leg re-resolved `HEAD` at its
+own start, and a documentation-only commit (`eff242356`, 22:35:53Z) landed between the two. The wrapper looked
+for `…-c3c7fee00-browser-witness-r10.txt`, found nothing, and its starved-vs-functional classifier — which
+greps that file for `GATE_NOT_MET` — reported *"functional failure — not retried, this is the product's
+verdict"*. It was not: the leg's own transcript says `GATE_NOT_MET`, an environment verdict, and attempts 3-4
+were owed. The label coupling is repaired (the leg now takes `SHA_OVERRIDE` for *file naming only* while
+`CUBI_TESTED_CODE_SHA` stays the live HEAD, and the wrapper falls back to scanning any
+`tools003-*-browser-witness-$TAG.txt`), and the repair was executed against the real files: with the wrapper's
+`SHA=c3c7fee00` and `TAG=r10` it prints `label_mismatch: wrapper=c3c7fee00
+leg_wrote=tools003-eff242356-browser-witness-r10.txt` followed by `classified: starved (environment)`. Fixing
+the classifier changes no assertion and no measured number; it is recorded so nobody reads the wrapper's
+"functional failure" line as the product's.
+
+*Backend suite.* The whole-tree figure remains unmeasured on any head of this unit after `402cefa11`
+(`12 failed, 8716 passed, 395 skipped in 6490.72s` — cited only there, and its 12 failures are the red this
+branch fixed at the root): hosted CI cannot run a step at all (`tools003-c3c7fee00-ci.txt`, 100 of the last
+100 repo-wide runs red with zero steps, other lines' branches included), and the local attempts were either
+superseded by main moving (`ddf481d7f`, 45 gate rounds, `full_suite_final_exit=not_measured`) or never started
+once the walk's window had been refused — the chunked runner was armed behind the walk on purpose and stopped
+with it, because a chunk sharing a window with a Chromium launch manufactures failures that look like the
+product's. The box's own ceiling says why: in those 95 rounds free RAM peaked at 1.91 GB, under the suite's
+2.0 GB floor.
+
+What *is* proven on `eff242356` is this unit's own backend surface, in
+`tools003-eff242356-targeted-backend.txt`: **`225 passed, 28 skipped in 41.58s`, `targeted_exit=0`**, launched
+with `PYTHONPATH` pinned to this clone's `src`, `code_dirty=0`, over the three
+`test_external_application_{api,http_routes,persistence}.py` files, every test file that references
+`external_application` (`test_privilege_gates_v26.py`, `test_project_lifecycle_wsgi.py`) and all 13 files that
+pin `PRODUCTION_STEPS` — the registry-tail sweep step 53 required. The 28 skips are the Postgres-live cases,
+which the hosted runner would have executed had it started.
+
 ## 5. Decisions left to the owner
 
 
@@ -523,7 +573,8 @@ transcripts are here too — `tools003-help-citations-verify.py` (run:
   zero-open-project menu. The row's stamp therefore names the walk's coverage and this limit together.
 * The render case is the walk's scenario 11 at 1280×720, and it passed: `Scenarios: 11 passed, 0 failed`
   on `790e2a562` in `tools003-790e2a562-browser-witness-r9.txt`, with the picture in
-  `11-window-1280x720.png` and `exceptions=0, consoleErrors=0, apiFailures=0` in the run's own JSON. What
+  `790e2a562-11-window-1280x720.png` — parked under that head, because a walk re-run writes the
+  un-prefixed picture again — and `exceptions=0, consoleErrors=0, apiFailures=0` in the run's own JSON. What
   earlier could not be claimed — the only transcript then was the starved `tools003-c0674cb8b-browser-witness-r8.txt`
   (§4) — is claimed now. The remaining limit is the viewport: the render evidence is the walk's own
   1280×720, not a pass on the operator's 4188 preview, and that click is still the owner's.

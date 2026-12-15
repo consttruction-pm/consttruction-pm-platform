@@ -40,13 +40,19 @@ ESC_AFTER="${ESC_AFTER:-30}"
 ESC_FLOOR="${ESC_FLOOR:-2.2}"
 ROOMY="${ROOMY:-0}"
 MAX_ROUNDS="${MAX_ROUNDS:-40}"
+# SHA_OVERRIDE exists because the retry wrapper labels its attempt with the head it launched on, while this
+# leg used to re-resolve HEAD at its own start: a documentation commit landing between the two moved the label
+# mid-flight, the wrapper then could not find the transcript to classify, and a gate refusal was reported as a
+# product failure. See tools003-c3c7fee00-walk-block.txt. The override is a *file-name* only — the run's own
+# identity, CUBI_TESTED_CODE_SHA, stays the live HEAD, so a label can never rewrite which tree was tested.
 SHA=$(git -C "$ROOT" rev-parse --short HEAD)
+LABEL="${SHA_OVERRIDE:-$SHA}"
 # The transcript stamps the head it claims to have tested, so the reader has to know whether the built
 # bundle came from that head or from that head plus whatever was in the working tree. Docs and gate
 # scripts are excluded because they are not what esbuild and the preview server compile.
 CODE_DIRS=$(git -C "$ROOT" status --porcelain -- src tests apps pyproject.toml 2>/dev/null)
 CODE_DIRTY=no; [ -n "$CODE_DIRS" ] && CODE_DIRTY=yes
-OUT="$EV/tools003-$SHA-browser-witness-$TAG.txt"
+OUT="$EV/tools003-$LABEL-browser-witness-$TAG.txt"
 DONE="$TMP/tools003-browser-$TAG.done"
 DB="$TMP/tools003-browser-$TAG.sqlite3"
 rm -f "$DONE" "$DB"
@@ -176,7 +182,7 @@ WIT_EXIT=$?
   echo "WITNESS_EXIT=$WIT_EXIT ended_utc=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
   echo "host_after=$(PSQ)"
 } >> "$OUT" 2>&1
-cp -f "$EV/tools003-external-applications-v26.json" "$EV/tools003-$SHA-external-applications-v26-$TAG.json" 2>/dev/null
+cp -f "$EV/tools003-external-applications-v26.json" "$EV/tools003-$LABEL-external-applications-v26-$TAG.json" 2>/dev/null
 kill $SRV 2>/dev/null
 sleep 2
 kill -0 $SRV 2>/dev/null && echo "SERVER_STILL_ALIVE=$SRV" >> "$OUT" || echo "SERVER_CLOSED" >> "$OUT"
