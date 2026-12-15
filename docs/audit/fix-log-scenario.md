@@ -57,6 +57,7 @@ in `ci.yml`.
 | id | what blocks it | disposition |
 | --- | --- | --- |
 | SC-06 deployed-Preview walkthrough | the sign-in wall on the official Preview deployment (same finding the structure line logged); the managed local runtime is what this line exercises | queued — needs an owner-carried session; the probe script runs unchanged against `CUBI_PREVIEW_URL` |
+| SC-31 page witness on the refused row | the browser window: the leg needs Chrome and the served workspace, and this host has read 1.52–1.59 GB free against the calibrated 2.66 GB floor | queued — the assertions are written and selector-checked against the dialog markup, and the unit's own entry records what is witnessed without them; the leg runs in the same window the armed SC-18w queue is waiting for |
 
 ## Unit log
 
@@ -2081,4 +2082,94 @@ reports 516 rows and 307 blind again (`landing-recheck-main.txt`), and the same 
 that followed it moved the census. That recheck prints the checker's archived byte count as 46142 and its digest as the
 CRLF form, which is the same autocrlf export this unit had to work around in the pin, and is why the recheck reads the
 committed checker by content rather than by hash.
+
+### SC-31 — the manual-deletion sentence reaches the operator, and every kind it names is answered in code (surface + pins, 2026-12-15)
+
+G57535-02 printed page 113 of 187 answers the question an operator asks when a record is missing from the reflection:
+“Note that merging will not necessarily remove items from the source project that have been deleted from the reflection.
+If major elements of a project have been deleted from the reflection, you will have to manually delete them from the
+source project if you do not want to keep the elements in the source project. Elements that are not deleted during a
+merge include Activities, Resource Assignments, WBS elements, Work Products and Documents, Project Expenses, and Project
+Issues.” The service already carried a version of that sentence, already shipped it in `not_applied_reason`, and the
+client model already parsed it into `notAppliedReason`. Then both surfaces threw it away: the dialog printed
+“Not in Reflection (not applied)” and the report printed the same marker, so the operator was told that work remained
+without ever being told what it was. Three separate defects sat inside that one clause, and each is closed on its own
+terms.
+
+*The sentence promised a list it never printed.* `MANUAL_DELETION_REASON` read “Activities, WBS elements and the other
+listed elements have to be deleted from the source by hand”. “The other listed elements” is a pointer at a list no
+screen, paper, or tooltip shows; the sheet’s own list is four more kinds long, so the literal now names all six and the
+marker phrase the client and the probe key on — “deleted from the source by hand” — is preserved rather than reworded.
+
+*Four of the six kinds had no answer at the level the sentence implies.* Activities and WBS elements are protected
+domains: `NON_DELETABLE_DOMAINS` refuses their deletion in the merge engine, and the row carries the sentence as the
+instruction that replaces it. Resource Assignments, Work Products and Documents, and Project Expenses are answered one
+level earlier — the difference model declares in `NOT_COMPARED_DOMAINS` that it does not read those tables, so a
+reflection cannot have deleted one of them, so there is nothing to delete by hand. Project Issues was in neither list:
+the sheet counts it among the kinds a merge never removes, an issue register is a real surface of this product, and no
+statement anywhere said which of the two answers applies. It now appears in `NOT_COMPARED_DOMAINS` as
+`"issues": "project issues are owned by the issue register surface"`, which is a claim about this difference model, not
+a restatement of the sheet.
+
+*The field was parsed and never read.* The report’s row model carried `notAppliedReason` and the dialog’s carried
+`not_applied_reason`; neither surface rendered either. The dialog now annotates its marker with
+`title="<the row’s own sentence>"` and says the instruction once below the grid as a `role="note"` paragraph; the
+difference report prints the sentence under the marker on the paper and carries it in the tab-delimited status cell, so
+the clipboard keeps what the page keeps.
+
+**Where the translation lives, and why it is keyed by the marker.** One new module, `apps/web/src/scenario-reasons.ts`
+(88 lines), is the single authority for turning a server sentence into interface text. It freezes three
+`{marker, en, fa}` records and exports `notAppliedReasonText`, `isManualDeletionReason`, and `manualDeletionNotice`; a
+reason the table does not name is returned untouched, because several reasons the service builds come from its own
+state — a cleared check box, a vanished activity — and have no Help sentence to translate, so silence would be the
+bug. The notice under the grid and the sentence in the row are the *same* string from the same record, which is what
+the fifth client test asserts. The cost of that design is a coupling between two languages: the table matches the
+server’s words by substring. That coupling is a gate rather than an assumption — `tests/test_scenario_manual_deletion_kinds.py`
+extracts the `marker:` strings from the TypeScript and fails if any of them stops occurring in a sentence the service
+writes, and the same file pins the six kinds against `NON_DELETABLE_DOMAINS` / `NOT_COMPARED_DOMAINS` with an
+`account_for` helper whose negative control removes an entry and blanks another to prove the reconciliation can fail.
+The two ways this unit deliberately diverges from the sheet are pinned as exact sets in the same file, not left to
+prose: milestones and the project row are protected beyond the sheet’s list (DEC-007), and relationships are removed by
+a merge although the sheet’s list omits them.
+
+**What moved.** Seven files changed with 200 insertions and 5 deletions, plus three new files of 360 lines: the two
+literals in `src/construction_pm/scenario_merge.py:206` and `src/construction_pm/scenario_diff.py:118`, the one module
+`apps/web/src/scenario-reasons.ts`, its colocated test (6 tests; 53 across the three client files together),
+the two read-sites in `scenario-merge-dialog.ts` (:715, :912) and `scenario-difference-report.ts` (:309, :646) with
+their four new tests each, and 23 lines of DOM assertions in the S12 leg of `apps/web/e2e/projects-scenario-e2e.mjs`.
+No behaviour of the merge itself changed: the plan, the operations, and the refusals are what SC-30 left them, and the
+only server-side additions are one dictionary entry and the words inside one string.
+
+**The gate.** `pytest tests/test_scenario_manual_deletion_kinds.py` — 6 passed in 55.51 s (`pytest-kinds.txt`) — and
+`pytest tests/test_help_quote_pairing.py` — 7 passed in 5.26 s (`pytest-pairing.txt`), which is the citation regime
+this unit had to leave untouched. The eleven scenario/audit files together: 208 passed, 0 failed, 0 skipped in 110.06 s
+(`pytest-scenario-subset.txt`). Client: `npm run typecheck` exit 0 with no diagnostics (`typecheck.txt`); the three
+touched client files under `tsx --test` — 53 tests, 53 pass, 0 fail (`client-unit-three-files.txt`); full `npm test`
+green in all three legs — 2285 passed, 16 passed, 2 passed, 0 failed in each (`npm-test.txt`).
+`scripts/sc31-final-gates.py` recomputes, in one pass on this tree, the compile sweep over the three Python files
+touched, `node --check` on the browser probe, the presence of all five client/server paths, the marker coupling, the
+six-kind sentence, the fix-log’s CRLF integrity, and the census, and reports `VERDICT: FINAL GATES PASS`
+(`final-gates.txt`). Its removal scanner is proved before it is trusted: three planted removal lines (an `assert`, a
+`def test_`, a `pytest.raises`) all three detected — the first draft of that pattern missed `def test_…` and the
+control caught it — and an added `assert` line is not reported, after which the real diff reports 0 removed assertion
+lines.
+
+**Witness, and its limit.** The display half is witnessed against a rendered DOM by the mount harness in
+`scenario-merge-dialog.test.ts`, which builds the dialog over a fake transport and reads back the marker’s `title`, the
+`role="note"` notice, the Persian variant, and the two controls (a clean plan renders no notice; an empty reason leaves
+the marker without a `title`). That is not the browser page. The S12 leg of the e2e probe now asserts the same things
+on the running application — that the refused row’s `title` names the kinds, that the notice appears exactly once, and
+that the count of sentence-carrying markers equals the count of payload rows the merge refused for that reason — but it
+has not been executed on this head: the leg needs the Chrome-and-server window and this host has read 1.52 GB and
+1.59 GB free against the calibrated 2.66 GB floor while the queue is armed. It is carried as its own row under “Open
+rows in this boundary”, and the pending SC-18w arm and this leg take the same window; the row closes when that leg’s
+log is parked in this unit’s evidence folder.
+
+**Census.** This entry is written in the form the checker does not read — “printed page 113”, not the cite form —
+because the audit file is inside the checker’s scope and a self-counting entry would move the very table it quotes.
+`scripts/sc31-final-gates.py` reads the tree after the entry: rows 516 and blind 307, `AGREE` 101, `ANCHOR-AGREE` 84,
+`GROUP` 24, `NO-QUOTE` 172, `NOT-IN-CORPUS` 135 — identical to landed `main` as re-measured above — and the fix-log
+itself stays at 152 rows / 84 blind. The scanned-file count does move, 36 → 39, and every added file is a row-free
+addition: `tests/test_scenario_manual_deletion_kinds.py`, `apps/web/src/scenario-reasons.ts` and its test are inside
+the checker’s scope filter and carry no cite of their own.
 

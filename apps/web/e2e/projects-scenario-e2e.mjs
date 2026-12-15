@@ -1509,6 +1509,29 @@ async function main() {
       const shownRelationship = rows.filter((row) => /^Not in Reflection/.test(row.status) && row.fields.includes(pairTitle));
       assert(shownRelationship.length === 1, `the removed relationship must render once: ${JSON.stringify(rows)}`);
       assert(!/\(not applied\)/i.test(shownRelationship[0].status), `a row the merge applies must not read as refused: ${JSON.stringify(shownRelationship[0])}`);
+
+      // The sentence the service computed for that row has to reach the screen, not only the payload.
+      // Help's own words name a list of element kinds, so the probe reads the list back: a marker that
+      // says "not applied" without saying what to delete by hand is the defect this closes.
+      const surfaced = await page.evaluate(`(() => {
+        const dialog = document.querySelector("[data-scenario-merge-dialog]");
+        const marks = [...dialog.querySelectorAll('[data-scenario-grid] .cp-scenario-not-applied')].map((node) => ({
+          text: node.textContent.trim(),
+          title: node.getAttribute("title") ?? "",
+        }));
+        const notes = [...dialog.querySelectorAll("[data-scenario-manual-deletion]")].map((node) => node.textContent.trim());
+        return { marks, notes };
+      })()`);
+      const refusedMark = surfaced.marks.find((mark) => /Project Issues/.test(mark.title));
+      assert(refusedMark, `the refused row must carry the sheet's list of kinds as its own explanation: ${JSON.stringify(surfaced.marks)}`);
+      assert(/by hand/i.test(refusedMark.title), "and the instruction, not only the list");
+      assert(surfaced.notes.length === 1, `the dialog says the manual-deletion instruction exactly once: ${JSON.stringify(surfaced.notes)}`);
+      for (const kind of ["Activities", "Resource Assignments", "WBS elements", "Work Products and Documents", "Project Expenses", "Project Issues"]) {
+        assert(surfaced.notes[0].includes(kind), `the notice loses the listed kind ${kind}: ${surfaced.notes[0]}`);
+      }
+      assert(surfaced.marks.filter((mark) => /by hand/i.test(mark.title)).length
+        === preview.rows.filter((row) => !row.will_apply && /deleted from the source by hand/i.test(row.not_applied_reason)).length,
+        `every refused row's sentence has to reach the screen once: ${JSON.stringify({ marks: surfaced.marks, rows: preview.rows.filter((row) => !row.will_apply) })}`);
       await capture(page, "s12-not-in-reflection-in-the-grid");
 
       const ending = await page.evaluate(`(async () => {

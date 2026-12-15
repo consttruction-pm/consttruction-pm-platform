@@ -1,0 +1,28 @@
+control: scanner sees a removal    OK 3 of 3 planted removals
+control: scanner ignores an addition OK []
+no assertion removed in the diff   OK 0 lines
+compile scenario_merge.py          OK 
+compile scenario_diff.py           OK 
+compile test_scenario_manual_deletion_kinds.py OK 
+node --check e2e probe             OK 
+present scenario-reasons.ts        OK 
+present scenario-reasons.test.ts   OK 
+present scenario-merge-dialog.ts   OK 
+present scenario-difference-report.ts OK 
+present projects-scenario-e2e.mjs  OK 
+module read from this checkout     OK C:\Users\SAAM FF\Documents\GitHub\cubi-line2-sc31\src\construction_pm\scenario_merge.py
+client table has three markers     OK ['deleted from the source by hand', 'not resolved automatically by a merge', 'displayed but not merged']
+every marker matches a server sentence OK []
+sentence names all six kinds       OK []
+sentence dropped the pointer       OK 
+Persian sentence exists            OK fa text of 2163 chars
+fix-log stays CRLF                 OK crlf 2175 lf 2175
+--- census of the tree as it stands ---
+working tree rows 516 files 39 {'AGREE': 101, 'ANCHOR-AGREE': 84, 'GROUP': 24, 'NO-QUOTE': 172, 'NOT-IN-CORPUS': 135} blind 307
+fix-log rows 152 blind 84 {'AGREE': 18, 'ANCHOR-AGREE': 40, 'GROUP': 10, 'NO-QUOTE': 64, 'NOT-IN-CORPUS': 20}
+thirteen quoted files blind 175
+census readable                    OK 0
+checker bytes 46142 sha256 55fe37cf8594
+note: the checker's committed blob is LF (45381 bytes, 7be5497b49ec…), this working copy is the autocrlf export, so the digest here is the CRLF form and is not the pinned value.
+
+VERDICT: FINAL GATES PASS
