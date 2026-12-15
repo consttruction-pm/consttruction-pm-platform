@@ -14,12 +14,12 @@ TMP="/c/Users/SAAM FF/AppData/Local/cubi-gates"
 TAG="${TAG:-r1}"
 PORT="${PORT:-4203}"
 MIN_FREE="${MIN_FREE:-2.6}"
-# ROOMY is the extra free RAM, above MIN_FREE, that lets the leg run while another line's node build
-# is alive. Zero means the old idle-only rule. The rule is here rather than a blanket exclusion because
-# the shared host never shows BUSY_NODE=0 for long: other lines keep preview servers up continuously, so
-# an idle-only gate livelocked and produced no evidence at all. Every round prints the readout, the
-# threshold, the headroom threshold and which clause granted, so the transcript shows the host state the
-# timings were measured under.
+# MIN_COMMIT is the available-commit floor (commit limit minus current charge). It replaced the
+# BUSY_NODE==0 exclusion, which was the wrong signal twice over: other lines keep preview servers up
+# continuously so the exclusion is never satisfied, and a leg can be starved by *commit* pressure even
+# when no node process matches. ROOMY below is now unused, left because the r7 transcript shows the rule
+# that was retired.
+MIN_COMMIT="${MIN_COMMIT:-2.4}"
 ROOMY="${ROOMY:-0}"
 MAX_ROUNDS="${MAX_ROUNDS:-40}"
 SHA=$(git -C "$ROOT" rev-parse --short HEAD)
@@ -45,20 +45,24 @@ for round in $(seq 1 "$MAX_ROUNDS"); do
   # reported BUSY_NODE=0 while four preview-full servers were running, which is exactly the
   # false-green this gate exists to avoid.
   case "$READOUT" in
-    FREE_GB=*BUSY_NODE=*) ;;
+    FREE_GB=*COMMIT_GB=[0-9]*BUSY_NODE=*) ;;
     *) echo "gate round=$round readout_unusable=[$READOUT]"; STREAK=0; sleep 30; continue ;;
   esac
   FREE=$(echo "$READOUT" | sed -E 's/.*FREE_GB=([0-9.]+).*/\1/')
+  COMMIT=$(echo "$READOUT" | sed -E 's/.*COMMIT_GB=([0-9.]+).*/\1/')
   BUSY=$(echo "$READOUT" | sed -E 's/.*BUSY_NODE=([0-9]+).*/\1/')
-  OK=$(awk -v f="$FREE" -v m="$MIN_FREE" -v b="$BUSY" -v x="$ROOMY" 'BEGIN{print (f>=m && (b==0 || f>=m+x)) ? "yes" : "no"}')
-  WHY=$([ "$BUSY" = "0" ] && echo idle || echo headroom)
-  echo "gate round=$round $READOUT need_free>=$MIN_FREE busy_allowed_over=$(awk -v m="$MIN_FREE" -v x="$ROOMY" 'BEGIN{print m+x}') ok=$OK via=$WHY"
+  # Both numbers are required. Free physical RAM is what the standby list reports; available commit is
+  # what a process can actually reserve before malloc fails. This leg spawns esbuild, a preview server
+  # and Chromium, and a witness killed at exit 137 with COMMIT_GB below one is a host verdict, not a
+  # product verdict — legs3's compile sweep proved that on this same tree with FREE_GB=1.8 in hand.
+  OK=$(awk -v f="$FREE" -v m="$MIN_FREE" -v c="$COMMIT" -v k="$MIN_COMMIT" 'BEGIN{print (f>=m && c>=k) ? "yes" : "no"}')
+  echo "gate round=$round $READOUT need_free>=$MIN_FREE need_commit>=$MIN_COMMIT ok=$OK busy_node=$BUSY"
   if [ "$OK" = "yes" ]; then STREAK=$((STREAK+1)); else STREAK=0; fi
   if [ "$STREAK" -ge 2 ]; then GATE=yes; break; fi
   sleep 30
 done
 if [ "$GATE" != "yes" ]; then
-  { echo "TOOLS-003 browser witness $TAG — head $SHA"; echo "GATE_NOT_MET rounds=$MAX_ROUNDS need_free>=$MIN_FREE"; PSQ; } > "$OUT" 2>&1
+  { echo "TOOLS-003 browser witness $TAG — head $SHA"; echo "GATE_NOT_MET rounds=$MAX_ROUNDS need_free>=$MIN_FREE need_commit>=$MIN_COMMIT"; PSQ; } > "$OUT" 2>&1
   echo "GATE_NOT_MET"; exit 2
 fi
 HOST_AT_GATE="$READOUT"
