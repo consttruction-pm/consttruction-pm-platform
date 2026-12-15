@@ -2340,3 +2340,105 @@ with the same cause and owner named.
   (`BlobNotFound`), including line 4's PR in the same window, while main's 05:30:09Z push runs are green. Three
   attempts on #2472 reproduced it exactly. So the PR's evidence is the local matrix above, and the red rollup is
   recorded as infrastructure in the PR body; no product file was touched to chase it.
+
+## CB-36 — the Dictionaries rail denied two contracts that ship, and a reopened window kept the previous visit's answer (2026-12-15)
+
+- **Authority**: Help v26 gives the Dictionaries toolbar both code windows and says what each
+  one does — "Resource Codes … Opens the Resource Codes dialog box … to create, edit, and delete
+  resource codes" (`docs/reference/help/engineering-v26/pages.txt:3535-3543`) and "Project Codes …
+  Opens the Project Codes dialog box … to create, edit, and delete global and project codes and
+  values" (`:3564-3575`) — and the user guide gives the procedure both follow
+  (`docs/reference/help/user-guide-v26/pages.txt:3641-3650` create project codes, `:3662-3668`
+  their values, `:3706-3720` the resource rows). The two rail rows existed as permanently greyed
+  entries before this unit, so the documented behaviour was unreachable rather than absent.
+- **BEFORE, measured rather than inferred**: both rows carried the reason that the deployment has
+  "no stored contract yet" for a code dictionary, and both named `admin.language` as their nominal
+  target. Neither half survived reading the schema: `p6_code_definition` declares
+  `subject_area: str` (`src/construction_pm/p6_code_repository.py:33`) and stores it
+  `TEXT NOT NULL` in the `CREATE TABLE` at `:76-81`, indexed at `:83`, and the deployed
+  `POST /api/projects/<id>/p6/codes` builds its definition from whatever area and scope the client
+  names (`src/construction_pm/http/project_lifecycle_routes.py:9825`). The preview runtime already
+  writes the activity-area rows through that route — with both spellings, `"activity"` at
+  `src/construction_pm/preview/runtime.py:943` and `"ACTIVITY"` at `:1366` — which is why the
+  window filter case-folds instead of comparing to one spelling. So the reason was false, the
+  target was a placeholder, and the same false sentence was also written into
+  `apps/web/e2e/admin-currencies-rail-v26.mjs` as an explanation of why another unit's denial
+  matcher was legitimate; that comment is corrected too.
+- **AFTER**: `apps/web/src/workspace-toolbar-registry.ts:425-426` binds `dict.resource-codes` to
+  `run:dialog.resource-codes` and `dict.project-codes` to `run:dialog.project-codes` (no
+  `disabledReason`, Help's own window column `All`), `apps/web/src/workspace-code-dictionary.ts`
+  holds the dictionary as pure state — one table, two subject areas
+  (`CODE_DICTIONARY_SUBJECT_AREAS`, :31), the enterprise scope the column allows
+  (`CODE_DICTIONARY_SCOPE_KIND`, :37), draft-keeping `readCodeDraft` (:122), the case-folding
+  `dictionaryRowsForRender` (:137) and `validateNewCode` (:156) — and
+  `apps/web/src/workspace-dialogs.ts:2728` renders the window over `GET/POST /p6/codes`.
+  `apps/web/src/main.ts:4466` owns the fetches, because the renderer must not. The uniqueness
+  rule is the schema's, not a UI preference: the primary key is
+  `(tenant_id, project_id, code_id)` at `p6_code_repository.py:80`, so an id another area already
+  owns is a collision even though the listing never shows that row.
+- **PARTIAL, and what is genuinely missing**: Help's dialog also edits a stored definition, deletes
+  one, and carries Max Length and Shift Up/Down. The contract stores none of that — the repository
+  raises `IMMUTABLE_CODE_DEFINITION` for any change to an existing row
+  (`p6_code_repository.py:99-100`), there is no DELETE route for a definition, and no column holds
+  a max length or an order. The window therefore names the gap in
+  `[data-code-dictionary-limits]` instead of drawing controls that could not store anything, which
+  is the same rule the rail already follows for a command with no endpoint. The register rows moved
+  GAP → PARTIAL in `toolbar-verdicts.tsv` and `help-toolbar-parity.tsv` with that remainder spelled
+  out; they do not read MATCH while an edit is unshippable.
+- **A product defect the witness was designed to catch, not one it tripped over**: scenario 04
+  reopens the Resource Codes window after a full reload and requires that it shows the stored row
+  and *nothing else* — no confirmation, no refusal sentence, no draft. That assertion failed against
+  the first implementation, for a reason visible in the code: the open path patched
+  `{ busy: true, error: null }` onto whatever state the previous visit had left, so a reopened
+  window kept the old `storedCodeId` notice and the old refused input. `dictionaryReadResult`
+  (`workspace-code-dictionary.ts:93`, wired at `main.ts:4484`) now makes a read replace the
+  previous outcome — notice, refusal, draft and busy all drop — while a *failed* read keeps the
+  rows the last successful read returned, so the listing is never replaced by a guess. Covered by
+  the 14th unit test ("a dictionary read replaces the outcome of the visit before it"), and it joins
+  the dialog-state class queued behind task #18: state a control confirms must belong to the visit
+  that produced it, not to the next one.
+
+- **Witness, and the two harness defects it exposed in itself**: `apps/web/e2e/dictionary-codes-v26.mjs`
+  boots its own preview (temp database, free port; no other line's preview touched) and types every
+  field with real `Input.dispatchKeyEvent` events. Run 1 was red at scenario 04
+  (`WAIT_TIMEOUT: resource-codes window open`): the press landed while the post-reload render passes
+  were still replacing the rail row, so `showModal` ran on a node the next render discarded —
+  a shell repaint hazard, not a dictionary defect. `openDictionaryWindow` retries the same real
+  press up to three times and asserts the row owns its own press point first; nothing was relaxed,
+  the requirement stayed "a pointer-trusted press opens the window". Run 4 then showed the other
+  defect: the retry loop was invisible on a green run, because `attempts` reached only the failure
+  assertion, and scenario 02 carried a dead `press` field pointing at a value the retry rewrite had
+  removed (`opened.geo`). `attemptCensus` now writes each press — attempt index, what the
+  capture-phase click sensor saw reach the document, whether the window ended open, which dialogs
+  were open — into scenarios 02, 04, 05, 06 and 10.
+- **The final witness**: run 5 is the authoritative measurement and it is the head this unit
+  lands on: `gitHead` = `testedCodeSha` = `505a8884e`, `git status --porcelain -- apps/web`
+  empty at capture, taken 2026-12-15T19:01:51Z → 2026-12-15T19:03:41Z against a preview this
+  harness booted itself (temp database, port 56374). 11 of 11 scenarios pass, 0 fail; 4 writes =
+  2 project open + 2 dictionary POSTs; 0 exceptions, 0 console errors, 0 5xx. The create went
+  through 5 fields typed with real key events and stored CB36RESPDEPT as RESOURCE / GLOBAL with
+  `scope_key` cubi-preview-tenant — the tenant itself; the row was still there after a full
+  reload; the Project Codes window listed only CB36PROJTYPE and left ACTIVITY_STATUS and
+  DISCIPLINE alone; the cross-area id, the same-area id and the case-only pair were each refused
+  with 0 writes. The press census is in the artifact rather than in prose: 6 presses for 5
+  window opens, 4 of them on attempt 1, and scenario 04 — the open straight after the reload —
+  needed a second press, which is the repaint hazard named above being measured instead of
+  hidden. Runs 1-4 are disclosed in the evidence summary: run 1 was red at that same scenario,
+  runs 2-4 were green on earlier heads whose harness or comments had not been committed yet.
+- **Registers and gates**: `docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv` gained
+  `dictionary-codes-v26` at row 35 with both root causes in `root_cause` and the run numbers in
+  `note`; `build-help-coverage-matrix.mjs` then needed regenerating, because it consumes that
+  register — exactly 3 of its 974 topic rows moved (Project Codes at printed p.137, Resource Codes
+  and "Resource codes" at p.139) and the totals are unchanged, so the movement is this unit's and
+  nothing else's. All three guards pass in `--check` (`build-toolbar-parity` 139 rows against 139,
+  `scan-shortcut-catalogue` 26 rows, `build-help-coverage-matrix` 974 topics), and
+  `CUBI_V26_HELP_COVERAGE_MATRIX_2026-12-02.md` is byte-identical to the measured head's copy
+  (blob `8fe087ce340c5bc521cf64a785296ded3ba001ba`). 31 unit tests across
+  `workspace-code-dictionary.test.ts` and `workspace-toolbar-rails.test.ts` pass and
+  `npm run build` is exit 0. No Python file moved on this branch, so the pytest matrix carries from
+  main by tree-object identity rather than being re-measured.
+- **Citations repaired in the unit's own text**: the primary key was first cited as
+  `p6_code_repository.py:83-86`, which is the index's ON clause, and the column as `:33`, which is
+  the dataclass field. Both are cited where they are now true (`:76-81` / `:80` for the key, `:33`
+  for the field and `:78` for the stored column) across the two harnesses, three src files, one test
+  file and both verdict rows.

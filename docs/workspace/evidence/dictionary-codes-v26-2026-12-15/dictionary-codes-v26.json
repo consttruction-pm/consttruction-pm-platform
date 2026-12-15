@@ -1,0 +1,448 @@
+{
+  "contract": "cubi-dictionary-codes-v26.v1",
+  "baseUrl": "http://127.0.0.1:56374",
+  "gitHead": "505a8884e2479049b3126b702527f0873bb85a5d",
+  "testedCodeSha": "505a8884e2479049b3126b702527f0873bb85a5d",
+  "evidenceCommitSha": null,
+  "capturedAt": "2026-12-15T19:01:51.217Z",
+  "helpTopics": [
+    "docs/reference/help/engineering-v26/pages.txt:3535-3543 (Dictionaries toolbar - Resource Codes)",
+    "docs/reference/help/engineering-v26/pages.txt:3564-3575 (Dictionaries toolbar - Project Codes)",
+    "docs/reference/help/user-guide-v26/pages.txt:3641-3650 (Create project codes)",
+    "docs/reference/help/user-guide-v26/pages.txt:3662-3668 (Create project code values)",
+    "docs/reference/help/user-guide-v26/pages.txt:3706-3720 (Create resource codes and values)"
+  ],
+  "scenarios": [
+    {
+      "railRows": [
+        {
+          "found": true,
+          "id": "enterprise.udfs",
+          "family": "dictionaries",
+          "label": "User-Defined Fields",
+          "command": "admin.udfs",
+          "window": null,
+          "disabled": false,
+          "title": "Define user-defined fields",
+          "reason": "",
+          "visible": true
+        },
+        {
+          "found": true,
+          "id": "dict.activity-codes",
+          "family": "dictionaries",
+          "label": "Activity Codes",
+          "command": "tools.activity-codes",
+          "window": null,
+          "disabled": false,
+          "title": "Activity Codes",
+          "reason": "",
+          "visible": true
+        },
+        {
+          "found": true,
+          "id": "dict.resource-codes",
+          "family": "dictionaries",
+          "label": "Resource Codes",
+          "command": "dialog.resource-codes",
+          "window": null,
+          "disabled": false,
+          "title": "Open the Resource Codes dictionary (Help: create, edit and delete resource codes)",
+          "reason": "",
+          "visible": true
+        },
+        {
+          "found": true,
+          "id": "dict.project-codes",
+          "family": "dictionaries",
+          "label": "Project Codes",
+          "command": "dialog.project-codes",
+          "window": null,
+          "disabled": false,
+          "title": "Open the Project Codes dictionary (Help: create, edit and delete global and project codes)",
+          "reason": "",
+          "visible": true
+        }
+      ],
+      "denialSensor": {
+        "found": true,
+        "id": "publish.pdf",
+        "family": "publish",
+        "label": "Publish to PDF",
+        "command": null,
+        "window": null,
+        "disabled": true,
+        "title": "Publishing writes to an external target; this deployment exposes no publishing endpoint",
+        "reason": "Publishing writes to an external target; this deployment exposes no publishing endpoint",
+        "visible": true
+      },
+      "denialNodes": [],
+      "overflow": 0,
+      "id": "01",
+      "name": "the Dictionaries rail enables both code windows and binds each to its own command",
+      "status": "pass",
+      "at": "2026-12-15T19:02:06.226Z"
+    },
+    {
+      "serverAreaRows": [],
+      "domRows": [],
+      "empty": "No resource codes are stored in this project's dictionary yet. Define the first one below; this window lists what the project service returns and never shows a sample row.",
+      "openAttempts": [
+        {
+          "attempt": 1,
+          "clicks": 1,
+          "windowOpen": true,
+          "openDialogs": [
+            "resource-codes"
+          ]
+        }
+      ],
+      "id": "02",
+      "name": "Resource Codes opens on the read dictionary, empty because no resource-area code exists",
+      "status": "pass",
+      "at": "2026-12-15T19:02:12.847Z"
+    },
+    {
+      "typed": [
+        {
+          "field": "codeId",
+          "method": "key-events",
+          "value": "CB36RESPDEPT"
+        },
+        {
+          "field": "name",
+          "method": "key-events",
+          "value": "Responsible Department"
+        },
+        {
+          "field": "valueId",
+          "method": "key-events",
+          "value": "ENG"
+        },
+        {
+          "field": "value",
+          "method": "key-events",
+          "value": "Engineering"
+        },
+        {
+          "field": "description",
+          "method": "key-events",
+          "value": "Engineering department"
+        }
+      ],
+      "domRow": {
+        "id": "CB36RESPDEPT",
+        "cells": [
+          "CB36RESPDEPT",
+          "Responsible Department",
+          "RESOURCE / GLOBAL",
+          "Engineering — Engineering department"
+        ],
+        "values": [
+          "ENG"
+        ]
+      },
+      "stored": {
+        "id": "CB36RESPDEPT",
+        "name": "Responsible Department",
+        "area": "RESOURCE",
+        "scopeKind": "GLOBAL",
+        "scopeKey": "cubi-preview-tenant",
+        "tenant": "cubi-preview-tenant",
+        "values": [
+          "ENG"
+        ]
+      },
+      "writes": [
+        {
+          "method": "POST",
+          "url": "http://127.0.0.1:56374/api/projects/preview-rps-01/p6/codes"
+        }
+      ],
+      "id": "03",
+      "name": "typing a code and pressing Add stores a RESOURCE-area row the server then answers",
+      "status": "pass",
+      "at": "2026-12-15T19:02:30.697Z"
+    },
+    {
+      "domRows": [
+        "CB36RESPDEPT"
+      ],
+      "serverRows": [
+        "ACTIVITY_STATUS",
+        "CB36RESPDEPT",
+        "DISCIPLINE"
+      ],
+      "openAttempts": [
+        {
+          "attempt": 1,
+          "clicks": 1,
+          "windowOpen": false,
+          "openDialogs": []
+        },
+        {
+          "attempt": 2,
+          "clicks": 1,
+          "windowOpen": true,
+          "openDialogs": [
+            "resource-codes"
+          ]
+        }
+      ],
+      "id": "04",
+      "name": "the stored row survives a full reload of the application",
+      "status": "pass",
+      "at": "2026-12-15T19:02:52.419Z"
+    },
+    {
+      "domRows": [
+        "CB36PROJTYPE"
+      ],
+      "stored": {
+        "id": "CB36PROJTYPE",
+        "name": "Project Type",
+        "area": "PROJECT",
+        "scopeKind": "GLOBAL",
+        "scopeKey": "cubi-preview-tenant",
+        "tenant": "cubi-preview-tenant",
+        "values": [
+          "EPC"
+        ]
+      },
+      "activityRows": [
+        "ACTIVITY_STATUS",
+        "DISCIPLINE"
+      ],
+      "writes": [
+        {
+          "method": "POST",
+          "url": "http://127.0.0.1:56374/api/projects/preview-rps-01/p6/codes"
+        }
+      ],
+      "openAttempts": [
+        {
+          "attempt": 1,
+          "clicks": 1,
+          "windowOpen": true,
+          "openDialogs": [
+            "project-codes"
+          ]
+        }
+      ],
+      "id": "05",
+      "name": "Project Codes lists its own area only and stores its own row",
+      "status": "pass",
+      "at": "2026-12-15T19:03:05.359Z"
+    },
+    {
+      "refusal": "That code id belongs to another subject area of the same dictionary; ids are unique across the project's codes, not per area.",
+      "fields": {
+        "codeId": "CB36PROJTYPE",
+        "name": "Second attempt",
+        "valueId": "SEC",
+        "value": "Secondary",
+        "description": ""
+      },
+      "writes": [],
+      "kept": [
+        {
+          "id": "CB36PROJTYPE",
+          "name": "Project Type",
+          "area": "PROJECT",
+          "scopeKind": "GLOBAL",
+          "scopeKey": "cubi-preview-tenant",
+          "tenant": "cubi-preview-tenant",
+          "values": [
+            "EPC"
+          ]
+        }
+      ],
+      "openAttempts": [
+        {
+          "attempt": 1,
+          "clicks": 1,
+          "windowOpen": true,
+          "openDialogs": [
+            "resource-codes"
+          ]
+        }
+      ],
+      "id": "06",
+      "name": "the other window's id is refused across areas without a request",
+      "status": "pass",
+      "at": "2026-12-15T19:03:17.263Z"
+    },
+    {
+      "duplicate": "This dictionary already stores a code with that id. Choose another id or edit the existing row's values in the database owner's tool.",
+      "caseOnly": "The value id and the value differ only by letter case. The dictionary stores one value per spelling, so give them distinct text.",
+      "writes": [],
+      "id": "07",
+      "name": "a same-area duplicate and a case-only value pair are refused by name",
+      "status": "pass",
+      "at": "2026-12-15T19:03:24.525Z"
+    },
+    {
+      "refusal": "Fill every required field before storing the code.",
+      "fields": {
+        "codeId": "CB36BLANK",
+        "name": "Blank probe",
+        "valueId": "",
+        "value": "",
+        "description": ""
+      },
+      "writes": [],
+      "id": "08",
+      "name": "an incomplete form says which field it needs and stores nothing",
+      "status": "pass",
+      "at": "2026-12-15T19:03:28.741Z"
+    },
+    {
+      "rows": [
+        "CB36RESPDEPT"
+      ],
+      "serverRows": [
+        "CB36RESPDEPT"
+      ],
+      "limits": "Help's Project Code Definitions and Resource Code Definitions dialogs also carry Max Length, Shift Up/Down and Delete. This deployment stores a code as id, name, subject area, scope and values, and re",
+      "controls": {
+        "maxLengthControls": 0,
+        "deleteControls": 0,
+        "shiftControls": 0
+      },
+      "id": "09",
+      "name": "Reload re-reads the table, and Help's un-persistable controls are named instead of drawn",
+      "status": "pass",
+      "at": "2026-12-15T19:03:32.860Z"
+    },
+    {
+      "heading": "کدهای منابع",
+      "rows": [
+        "CB36RESPDEPT"
+      ],
+      "lang": "fa",
+      "direction": "rtl",
+      "notice": "",
+      "openAttempts": [
+        {
+          "attempt": 1,
+          "clicks": 1,
+          "windowOpen": true,
+          "openDialogs": [
+            "resource-codes"
+          ]
+        }
+      ],
+      "id": "10",
+      "name": "fa/RTL renders the same dictionary contract in Persian",
+      "status": "pass",
+      "at": "2026-12-15T19:03:38.734Z"
+    },
+    {
+      "dictionaryWrites": [
+        {
+          "method": "POST",
+          "url": "http://127.0.0.1:56374/api/projects/preview-rps-01/p6/codes"
+        },
+        {
+          "method": "POST",
+          "url": "http://127.0.0.1:56374/api/projects/preview-rps-01/p6/codes"
+        }
+      ],
+      "dictionaryRows": [
+        "ACTIVITY_STATUS:activity",
+        "CB36PROJTYPE:project",
+        "CB36RESPDEPT:resource",
+        "DISCIPLINE:activity"
+      ],
+      "writeCensus": 4,
+      "otherWrites": [
+        {
+          "method": "POST",
+          "url": "http://127.0.0.1:56374/api/projects/preview-rps-01/open"
+        },
+        {
+          "method": "POST",
+          "url": "http://127.0.0.1:56374/api/projects/preview-rps-01/open"
+        }
+      ],
+      "typed": [
+        {
+          "field": "codeId",
+          "method": "key-events",
+          "value": "CB36RESPDEPT"
+        },
+        {
+          "field": "name",
+          "method": "key-events",
+          "value": "Responsible Department"
+        },
+        {
+          "field": "valueId",
+          "method": "key-events",
+          "value": "ENG"
+        },
+        {
+          "field": "value",
+          "method": "key-events",
+          "value": "Engineering"
+        },
+        {
+          "field": "description",
+          "method": "key-events",
+          "value": "Engineering department"
+        }
+      ],
+      "id": "11",
+      "name": "the run leaves no exception, console error or 5xx, and writes only the two creates",
+      "status": "pass",
+      "at": "2026-12-15T19:03:41.242Z"
+    }
+  ],
+  "screenshots": [
+    "01-dictionaries-rail-en.png",
+    "02-resource-codes-opened.png",
+    "03-resource-code-stored.png",
+    "04-resource-code-after-reload.png",
+    "05-project-code-stored.png",
+    "06-cross-area-refusal.png",
+    "07-duplicate-and-case-refusals.png",
+    "08-incomplete-refusal.png",
+    "09-reload-and-honest-limits.png",
+    "10-resource-codes-fa-rtl.png"
+  ],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "interactionWrites": [
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:56374/api/projects/preview-rps-01/open"
+    },
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:56374/api/projects/preview-rps-01/p6/codes"
+    },
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:56374/api/projects/preview-rps-01/open"
+    },
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:56374/api/projects/preview-rps-01/p6/codes"
+    }
+  ],
+  "status": "passed",
+  "finishedAt": "2026-12-15T19:03:41.242Z",
+  "passed": 11,
+  "failed": 0,
+  "dictionaryWrites": [
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:56374/api/projects/preview-rps-01/p6/codes"
+    },
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:56374/api/projects/preview-rps-01/p6/codes"
+    }
+  ]
+}
