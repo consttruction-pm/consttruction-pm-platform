@@ -154,6 +154,9 @@ test("the Merge column marks one row per activity and never the whole-record row
   assert.equal(report.counts.markedActivities, 3);
 });
 
+// The two bandings p.113 of 187 offers: “Activity: Shows all changes made to an activity
+// under an activity band.” and “Subject Area: Shows all changes made to the project by
+// table (activity, codes, documents, issues, etc).” Both must reach the report.
 test("p.113 Activity banding vs Subject Area banding both reach the report", () => {
   const bySubject = buildDifferenceReport(sample, setGroupBy(draft, "subject_area"));
 

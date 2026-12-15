@@ -3,7 +3,9 @@
  * Browser E2E for the Projects register's pp.24-25 (corpus 15651-15687) menu state (SC-12, DEC-014).
  *
  * G57535-02 printed p.25 of 61 lists five reasons the *Merge Reflection into Source
- * Project* entry is hidden and three it is disabled. SC-12 makes the register *ask the
+ * Project* entry is hidden — “Why don't I see the Merge Reflection into Source Project menu
+ * option when I right click on a reflection project?” — and three it is disabled. SC-12
+ * makes the register *ask the
  * merge service* instead of judging for itself, so this probe's subject is the agreement
  * between three doors that must never disagree: the row's context menu, the
  * ``GET /api/projects/{id}/scenario/menu-state`` answer, and the merge route the entry
@@ -87,8 +89,9 @@ async function scenario(id, name, body) {
 
 const registerState = `(() => {
   // The register's columns come from the header list in workspace-view.ts:4073, and
-  // that order has already moved once: SC-13's Source Project column (p.24 of 61) went
-  // in at index 2 and pushed Status from 6 to 7, so a hard cell index silently read the
+  // that order has already moved once: SC-13's Source Project column (p.24 of 61, “select
+  // Source Project and click to move the Source Project field into the Selected Options
+  // column”) went in at index 2 and pushed Status from 6 to 7, so a hard cell index read the
   // Primary Calendar code instead. The status line is located by its header, so the next
   // insertion fails loudly with the header list rather than asserting the wrong column.
   const firstRow = document.querySelector("[data-project-row]");

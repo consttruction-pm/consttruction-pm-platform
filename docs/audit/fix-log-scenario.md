@@ -1950,3 +1950,88 @@ expectation and no committed checker: `tools/help_booklets.py`, one wiring chang
 `tools/help_pdf_lookup.py`, a test, and this row. It does not close the 268 blind citations, does not re-open SC-28's
 merged anchors, and does not extend any corpus extraction — the administration guide's footers stop at 25 and that stays
 line 3's business, not a defect this register hides.
+
+**Landing.** `origin/main` was merged into the branch first, then **#2466** squash-merged as `a58908a58bcda021` (parent
+`f5fbf244bbeb5040`, tree `f58cf27a784582b77653b41ef659b4d274e1b8dd`) at 2026-12-15T00:49:12Z. The seven repository legs
+were green on the gated head — `test (3.11)`, `test (3.12)`, `test (3.13)` and the four `typecheck` legs; the three
+Vercel preview legs stayed red on the account quota, which is an external blocker and not a reason to change code.
+Landing was proved by tree equality rather than by ancestry, which a squash destroys: all 14 blobs of the landed tree
+are byte-identical to the gated branch head, `git diff --name-only f5fbf244b a58908a58` returns exactly this unit's 14
+paths, and a planted byte in one of them was shown to break the comparator, so the verdict is not vacuous.
+
+### SC-30 — a cite of a printed page is given the sentence that page prints (citations, 2026-12-15)
+
+**The row SC-29 left open.** That unit measured that booklet scoping moves **zero** verdicts and that what the remaining
+blind citations lack is a quotation, not a booklet. On `a58908a58` the committed checker reports 509 citation rows over
+34 in-scope files, of which 268 are blind in code (`NO-QUOTE` 203 + `NOT-IN-CORPUS` 143 = 346 including the audit log
+files in scope). This unit's whole job is that class: put the sheet's own sentence beside a page cite, so a reviewer can
+check the claim without opening the PDF, and so the census can stop guessing.
+
+**How candidates were found, and how many survived being read.** `scripts/sc30-title-anchors.py` first buckets the 268
+blind code rows by whether the cited page prints a heading a cite could hang on: 28 have a title on the claimed page, 26
+have it on another page, 2 name a title the sheet never prints, 212 have none — which is why anchoring is not the route
+here. `scripts/sc30-quotation-shortlist.py` then enumerates, per blind row, the sentences the sheet prints *on the cited
+page* that are unique in the corpus: **48 of 268 rows** have at least one. `scripts/sc30-pick-quotes.py` narrows that to
+page-exact, corpus-unique candidates — **40 rows** — and prints the citing lines next to the candidate sentence. Every one
+of the 40 was then read in full (`windows.txt` dumps the ±3-line citing window, and the parked
+`scripts/sc30-dump-windows.py` regenerates it), because a candidate that scores well can belong to another procedure: the
+p.21-22 cite in `src/construction_pm/http/scenario_routes.py` scored highest against a sentence about the *context menu*,
+and `src/construction_pm/scenario_diff.py:128` was the single correct fit for its cite while scoring an overlap of 1.
+Thirty-two splices across thirteen files survived that reading; the rest were rejected as fragments, as another page's
+procedure, or as sentences that would have restated a cite already agreed.
+
+**Two mechanisms decided the shape of the work, and neither is visible in the diff.**
+
+*Mark parity.* The first pass quoted with straight `"` marks and thirty-two splices landed, yet six of them changed no
+verdict. Probing `quote_records` on the affected files showed why: it joins the whole file with comment markers blanked
+and takes *non-overlapping* matches, so a code string such as `MERGE_FAILURE_LOG_NAME = "prmReflectionMerge.log"` pairs
+its closing mark with the opening mark of a Help sentence 105 characters later, and the real sentence disappears from the
+checker's view. `scripts/sc30-parity-probe.py` sweeps the gap: at 0 and 10 characters the sentence is visible, from
+~20 to ~200 it is not, and past the 220-character cap of `QUOTE` it is visible again. Typographic marks are immune —
+`“` is an acceptable opener but is excluded from the content class and from the closer class, so a stray straight quote
+cannot stop on it — so the unit was reverted and re-applied with `“ … ”`, which is also the house convention the corpus
+itself uses.
+
+*One quotation, one cite.* `share_quotes` keys a group on the marks that produced it and lets one sentence testify for
+one cite, demoting the rest to `GROUP`. Three splices therefore sat where an *earlier* cite could reach them as a
+same-line-before candidate and were demoted instead of repairing their own row: the p.112-114 cite in
+`src/construction_pm/http/scenario_routes.py` took the p.21 sentence, `tests/test_scenario_merge.py` did the same one line
+later, and the p.22 cite in `apps/web/e2e/projects-scenario-e2e.mjs` had no sentence of its own at all.
+`scripts/sc30-new-groups.py` is the pass that finds exactly those rows by comparing class counts before and after. The
+repair was ordering and placement, not more text: each cite opens its own quotation on its own line after the cite, and
+the p.22 row was given the sheet's own p.22 sentence (`By default, if there are any activities with changes, all activity
+check boxes will be marked.`, corpus 15508).
+
+**What moved, measured row-class by row-class on the tree that will be committed.** `scripts/sc30-baseline-rows.py` froze
+the verdicts of the parent commit (`baseline-rows-a58908a58.json`, regenerable) and `scripts/sc30-gate-diff.py` compares
+the two dumps by `(file, cited range)` — not by line number, because an inserted quotation shifts every line below it —
+and aborts if any range loses a green row or gains a `DISAGREE`, `ANCHOR-DISAGREE`, `ANCHOR-OUTSIDE`, `AMBIGUOUS` or
+`OTHER-DOC`. It reports `REGRESSIONS: 0` with 39 repaired ranges: blind rows 346 → 301 (`NO-QUOTE` 203 → 166,
+`NOT-IN-CORPUS` 143 → 135), `AGREE` 55 → 101, `ANCHOR-AGREE` flat at 84, `GROUP` flat at 24, total rows 509 → 510. The
+single extra row is a cite this unit introduced while rewrapping a comment in
+`apps/web/src/scenario-difference-report.test.ts`, and it arrived green. Forty-five rows left the blind class, and all
+forty-five are inside the thirteen quoted files, whose blind totals fall 220 → 175; the arithmetic closes exactly
+(45 repairs + 1 new green row = the 46-row rise in `AGREE`). No test declaration was added or removed anywhere in the
+diff — `git diff -U0 | grep -E '(test|it)\('` returns nothing on either side — so this unit changes no behaviour, no
+expectation, no corpus and no committed checker.
+
+**The gate.** `tests/test_help_quote_pairing.py` — 7 passed in 6.31 s (`pytest-help-quote-pairing.txt`) — re-runs the
+committed checker on the tree and pins, per repaired `(file, range)`, the exact blind and green row counts before and
+after this unit, with monotone assertions so a later unit cannot quietly re-blind a cited page; the 61 sentences the
+checker agreed, each with the corpus line, printed page and booklet size it resolved to, asserting again that each falls
+inside the range it is cited as; the per-file blind totals as a ceiling; the checker's own `sha256`
+(`55fe37cf85949be3…`) so these census numbers stay comparable to the log; and the two mechanisms above as executable
+facts, the parity trap reproduced directly against `quote_records` in both mark styles. `scripts/sc30-negative-control.py`
+proves the file can fail: a reworded quotation, an inflated green count, and a page moved outside its cited range each
+went red on exactly the assertion meant to catch them (`negative-control.txt`), and `scripts/sc30-final-gates.py` reports
+the `compile()` sweep over all eight Python files this unit touches with 0 failures and 0 dropped assertion lines
+(`final-gates.txt`). The test's basename is deliberately outside the checker's scope filter, so the instrument measuring
+the tree is not one of the files being measured.
+
+**Limits.** This does not empty the class. 301 blind rows remain (175 of them in the thirteen files quoted here), and the
+rows that survive do so because the sheet prints no quotable sentence on the page the cite names — which is a claim about
+the citation, not a pass, and stays in the register as blind until someone either finds the sentence or corrects the page.
+Where the sheet's wording is a fragment rather than a sentence (`will also be displayed in their respective banding`) the
+unit quotes the fragment and the cited range rather than inventing prose, and the `SENTENCES` table is the list of what is
+therefore pinned at less than full-sentence strength.
+

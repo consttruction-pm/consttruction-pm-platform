@@ -1,6 +1,9 @@
 /**
- * The *Preview Changes to Project* dialog (Help G57535-02, printed p.21-22 of 61
- * and p.112-114 of 187) — Line 2 scenario wiring.
+ * The *Preview Changes to Project* dialog (Help G57535-02, printed p.21-22 of 61, “There
+ * are two ways the changes can be viewed, or grouped, in the Preview Changes to Project
+ * dialog box: by subject area or by activity.”, and p.112-114 of 187, “Use the Preview
+ * Changes to Project dialog box to choose which changes made to a reflection should be
+ * merged into the source project.”) — Line 2 scenario wiring.
  *
  * The reference dialog shows the difference grid (Status / Field / Value before
  * merging / Value after merging / Merge), groups changes by Activity (default) or

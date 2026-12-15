@@ -568,7 +568,8 @@ def test_unknown_or_unsupported_dialog_options_are_refused(harness: Harness) -> 
 def test_selected_baselines_are_copied_and_the_others_are_not(
     harness: Harness,
 ) -> None:
-    """Help p.20 of 61: the Copy column of the Copy Baselines dialog decides.
+    """Help p.20 of 61: “For any baselines you want to copy, mark checkbox(s) in the Copy
+    column of the Copy Baselines dialog box and click OK.” — the column decides.
 
     A reflection must hold exactly the baselines the caller marked, with their
     activity values, under the reflection's own scope.
