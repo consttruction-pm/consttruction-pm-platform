@@ -63,6 +63,7 @@ CANONICAL_CAPABILITY_PERMISSIONS = {
     "calendar.working_days.update": "project.write",
     "change.history.read": "project.read",
     "evm.summary": "project.read",
+    "field.log_event": "project.write",
     "form_approval_status": "form.read",
     "form_clone": "form.create",
     "form_compare_versions": "form.read",

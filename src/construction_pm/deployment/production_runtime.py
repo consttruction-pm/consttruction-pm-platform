@@ -93,6 +93,11 @@ from ..form_builder_api import FormBuilderAPI
 from ..ai_action_form_tools import FormToolDependencies
 from ..ai_action_report_intelligence_tools import ReportToolDependencies
 from ..ai_gateway import CapabilityRegistry, UniversalCapabilityGateway
+from ..field_operations import (
+    FieldOperationService,
+    SQLiteFieldOperationRepository,
+)
+from ..field_operations_api import FieldOperationAPI
 from ..ai_gateway_persistence import PostgresAIGatewayStore
 from ..gateway_engineering_authorization import EngineeringGatewayAuthorizer
 from ..qoder_capability_registration import (
@@ -1591,6 +1596,11 @@ class ProductionRuntime:
             permission_adapter=ai_permission_adapter,
             audit_sink=ai_action_store,
             tools=build_ai_action_tools(
+                field_operations=FieldOperationAPI(
+                    service=FieldOperationService(SQLiteFieldOperationRepository(connection)),
+                    repository=SQLiteFieldOperationRepository(connection),
+                    authorization=policy,
+                ),
                 idempotency_store=ai_idempotency_store,
                 transaction_manager=transaction_manager,
                 # Workstream A's twenty tools are operational here, not preview-only:
