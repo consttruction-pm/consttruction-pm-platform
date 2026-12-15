@@ -321,6 +321,53 @@ needed moved the module and `main()` bodies.
 | 10 | 512 | a role without the Chapter 14 box can read the menu but is refused every write |
 | 11 | 539 | the window and the menu render at 1280×720 without overflow |
 
+### The fourth merge, and why every leg ran again
+
+`origin/main` moved while this unit's gates were running: `45438e72a` (23:21:57 +0330) is TOOLS-001 #2370,
+the Project Checker, and `62725e959` beneath it is SC-18 #2416. That delta is 36 files — 11 under
+`src`/`tests`, 14 under `apps/web`, 11 under `docs` — so it lands inside the input set of every leg this
+row quotes. A leg carries only when nothing inside its own inputs moved, so nothing carried: the merge is
+`790e2a562` and the compile sweep, the served witness, the citation verifier, the client suite, the whole
+backend suite and the Chromium walk all belong to that tree.
+
+Two files conflicted, and the resolution is recorded rather than asserted:
+
+* `src/construction_pm/http/wsgi.py` — each side added one clause to the list of paths that carry their
+  query string through the router. The merge keeps both clauses with both reason comments, so the Tools
+  reads (`/external-applications`) and the Checker reads (`/p6/project-checker`) both still see `?limit=`.
+* `docs/workspace/evidence/v26-keyboard-parity-2026-12-01/cubi-shortcut-catalogue.tsv` — a generated file
+  whose second column is each `DESKTOP_SHORTCUTS` row's physical line number, so both branches regenerated
+  it against their own shell and the numbers disagree. The generator is the documented remedy: run in write
+  mode against the merged shell, `scan-shortcut-catalogue.mjs --check` then reports
+  `CHECK OK: 26 shortcut rows match DESKTOP_SHORTCUTS`, and with the line column dropped the result is
+  byte-identical to *both* parents. Neither side added or removed a shortcut row; only line positions moved.
+
+`tools003-790e2a562-merge-attribution.txt` carries the plumbing proof: the committed merge tree differs
+from `git merge-tree`'s prediction in exactly those two paths (every auto-merged file is byte-identical to
+the mechanical result, so no hand edit leaked), no conflict marker survives either file, 31 of main's 36
+incoming files are byte-identical to main and 92 of this branch's 97 are byte-identical to the pre-merge
+tip, and the five files both parents moved are named (`main.ts`, `workspace-desktop-shell.ts`,
+`production_composition.py`, `wsgi.py`, the catalogue). main added no migration step, so the registry tail
+stays 53 and the sibling pins swept above need no further pass.
+
+Measured on the merged tree: `COMPILE_SWEEP files=1459 failures=0` in 78,197 ms (1,459, not 1,450 — main
+brings nine Python files); `TOOLS003_SERVED_SUMMARY checks=36 passed=36 failed=0` in 36,090 ms on port
+4205 (`tools003-790e2a562-served.json`, per-check detail `tools003-790e2a562-served-detail.json`; the
+un-prefixed `tools003-served.json` is the `c0674cb8b` run on port 4202 and was restored, not overwritten);
+`npm test` `NPM_EXIT=0` in 422,313 ms with runners `ℹ tests 2314`, `16`, `2`, each `fail 0 cancelled 0
+skipped 0` — 2,314 is the 2,294 of `2e7e84967` plus the 20 tests TOOLS-001 contributes; and
+`CITATION_VERIFY quotes=20 problems=0 controls_fired=3/3 controls_ok=True`. That last leg's first
+invocation exited 1 inside its own instrument, launched from this folder without `--repo` so the corpus
+path resolved against the evidence directory; the traceback is kept in
+`tools003-790e2a562-citation-verify.txt` because a green number that hides a broken harness is worth less
+than the failure.
+
+One interaction was checked rather than hoped for: TOOLS-001 added a static `tools.project-checker` row to
+the same Tools submenu the walk reads (`workspace-toolbar-registry.ts:447`). Every count assertion in the
+walk is over `applicationItems` — the rows filtered to `item.application` — and none is over the popup's
+total items, so the extra static row cannot move a scenario's number. It sits inside the `items:30` the
+instrument records for its own diagnosis.
+
 ## 5. Decisions left to the owner
 
 
