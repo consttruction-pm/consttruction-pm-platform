@@ -229,6 +229,31 @@ the simulate journey asserts the reflection's stored rows, its published
 snapshot input and the source's unchanged revision through fresh repository
 reads.
 
+### `generate_custom_report` — `report.run` + `report.export_run` (verified already connected)
+
+- Canonical services: `ReportAPI.run_report` / `ReportAPI.export_run` over
+  `ReportApplicationService` and `AuthoritativeReportDataset`; code path
+  `src/construction_pm/ai_action_report_intelligence_tools.py` (specs
+  `report.catalogue`, `report.list_definitions`, `report.read_definition`,
+  `report.run`, `report.list_runs`, `report.read_run`, `report.export_run`).
+- Status: **already connected** — Stage 0's rule applies: a genuinely connected
+  capability is verified and its state updated rather than rebuilt.
+  `report.run` takes the definition's declared `parameters` (an explicit binding
+  narrows the run, an unknown parameter refuses it, a default binding fills what
+  the engineer left out), stores an immutable run with its audit event and waits
+  for human approval; `report.export_run` renders `csv`, `xlsx` or `pdf` with a
+  content sha256 and refuses charts with `UNSUPPORTED_IN_REPORT_PIPELINE`
+  instead of describing a table as a chart.
+- Tests: `tests/test_ai_action_report_intelligence_tools.py` — **22 passed** on
+  the merged tree, including the full assistant journey added for this
+  capability (message → proposal → human approval → execution → export of the
+  stored run) beside the existing catalogue, binding, refusal, immutability,
+  export-format and authorization coverage; adjacent regression
+  (`management report tools + registry + architecture contracts`) **44 passed**.
+- Remaining gap: none inside the capability's acceptance boundary; charts and
+  dashboards stay refused because the actual report pipeline does not render
+  them, which the boundary explicitly allows.
+
 **Blockers and next dependency:** conversational turns need the provider key
 (`CUBI_AI_ENABLED`) — the deterministic command path runs every tool without
 it. Production/MCP wiring of the scenario service is #1989's integration.
