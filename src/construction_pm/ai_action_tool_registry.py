@@ -33,7 +33,9 @@ from .ai_action_read_tools import (
     EarnedValueReadDependencies,
     ResourceCapacityReadDependencies,
     ResourceLevelingReadDependencies,
+    ScheduleHealthReadDependencies,
     WBSReadDependencies,
+    build_analyze_schedule_health_tool,
     build_baseline_variance_tool,
     build_evm_summary_tool,
     build_resource_capacity_tool,
@@ -350,6 +352,23 @@ def build_ai_action_tools(
         tools.append(
             build_schedule_critical_path_tool(
                 schedule_facts_provider=schedule_facts,
+                idempotency_store=idempotency_store,
+                transaction_manager=transaction_manager,
+            )
+        )
+        # The health summary composes the very dependency bags the dedicated
+        # tools above and below are built from, so every section it reports is
+        # produced by the same canonical service instance the assistant can also
+        # reach tool-by-tool.
+        tools.append(
+            build_analyze_schedule_health_tool(
+                schedule_facts_provider=schedule_facts,
+                schedule_health=ScheduleHealthReadDependencies(
+                    earned_value_read=earned_value_read,
+                    baseline_variance=baseline_variance,
+                    resource_capacity_read=resource_capacity_read,
+                    resource_leveling_read=resource_leveling_read,
+                ),
                 idempotency_store=idempotency_store,
                 transaction_manager=transaction_manager,
             )

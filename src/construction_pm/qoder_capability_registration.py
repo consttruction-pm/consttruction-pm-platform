@@ -122,6 +122,7 @@ CANONICAL_CAPABILITY_PERMISSIONS = {
     "resource.capacity": "project.read",
     "resource.leveling": "project.schedule",
     "schedule.critical_path": "project.read",
+    "schedule.health_summary": "project.read",
     "wbs.tree": "project.read",
 }
 

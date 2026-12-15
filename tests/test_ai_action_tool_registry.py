@@ -138,6 +138,7 @@ EXPECTED_TOOLS = {
     "baseline.capture",
     "evm.summary",
     "schedule.critical_path",
+    "schedule.health_summary",
     "baseline.variance",
     "wbs.tree",
     "resource.capacity",
@@ -439,7 +440,7 @@ def test_registry_registers_every_stage_1_5_tool(setup) -> None:
 
 def test_registry_carries_reads_and_mutations_apart(setup) -> None:
     tools = setup["runtime"].tools
-    for read in ("evm.summary", "schedule.critical_path", "baseline.variance", "wbs.tree", "resource.capacity", "resource.leveling"):
+    for read in ("evm.summary", "schedule.critical_path", "schedule.health_summary", "baseline.variance", "wbs.tree", "resource.capacity", "resource.leveling"):
         assert tools[read].requires_human_approval is False
         assert tools[read].action == "read"
     for mutation in ("activity.create", "activity.delete", "baseline.capture"):
