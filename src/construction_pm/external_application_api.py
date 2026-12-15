@@ -346,7 +346,7 @@ class ExternalApplicationService:
             # Nothing in Help says a hidden entry is launchable by name, and the menu is the
             # only surface the chapter describes, so a direct launch is refused rather than
             # silently allowed. It applies to both privilege boxes: <VisibleInMenu>N</VisibleInMenu>
-            # (23092-23096) hides the row from the Tools menu wherever the entry is defined.
+            # (23092-23093) hides the row from the Tools menu wherever the entry is defined.
             raise ValueError("EXTERNAL_APPLICATION_NOT_VISIBLE")
         if external_application_needs_open_projects(record) and not launch.has_open_projects:
             raise ValueError("EXTERNAL_APPLICATION_NO_OPEN_PROJECT")

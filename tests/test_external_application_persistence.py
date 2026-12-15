@@ -56,7 +56,7 @@ def entry(**changes: object) -> ExternalApplicationRecord:
         "enable_if_no_projects": "Y",
         "parameters": "",
         "visible_in_menu": "Y",
-        # Help marks <Working_Dir> "Required" too (23096-23098), so a fixture that omits it is an
+        # Help marks <Working_Dir> "Required" too (23094-23096), so a fixture that omits it is an
         # invalid node, not a convenient default.
         "working_dir": r"C:\windows\system32",
     }

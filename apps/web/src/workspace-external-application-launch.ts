@@ -11,8 +11,9 @@ import {
  * The Tools > Launching External Applications window (Help v26 Ch. 11, matrix row 113).
  *
  * Help describes what the menu item is made of, not what this deployment does with it: "<Application>
- * Required. The name of the application to launch" (23051-23055) and "<Working_Dir> … the path to
- * the application" (23069-23073) are workstation filesystem statements, and owner decision D1 keeps
+ * Required. The path and name of the .exe file to be opened." (23046-23047) and "<Working_Dir>
+ * Required. The working directory of the application to be called." (23094-23096) are workstation
+ * filesystem statements, and owner decision D1 keeps
  * the workstation out of this build. So the window is the resolved command line plus the server's own
  * `execution: "not_performed"` — the seven Help tags as the dictionary stored them, with the tokens
  * the server actually answered for, the credentials it withheld, and the placeholders it left alone.
