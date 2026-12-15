@@ -2458,6 +2458,9 @@ export function renderDesktopShell(
     // Attribute-only, and no focus moves: openMenu with focusFirst left alone is exactly what the person
     // already had. The gate on userDrivenDispatches is the carried dialog's own boundary - a render this
     // click caused (choosing a row, pressing a dialog button) still closes the menu, which is the point.
+    // What is carried is the top-level popup: openMenu starts at closeMenus, so a submenu flyout the
+    // person had reached one level down does not survive the rebuild. Closing a level is a visible
+    // shrink; closing the menu the walk met was the whole popup disappearing mid-reach.
     openMenu(host, openMenuBeforeRender);
   }
   if (carriedDialog && openNameBeforeRender) {
