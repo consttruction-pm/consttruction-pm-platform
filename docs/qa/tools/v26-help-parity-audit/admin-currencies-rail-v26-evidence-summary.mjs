@@ -182,7 +182,7 @@ const lines = [
     ? `Duplicate-frame disclosure: ${dupes.join(", ")} share a hash, so those pages did not change between captures; the assertions above are read from the DOM, not from the frames.`
     : "No two frames share a hash, so every capture is a distinct page state.",
   "",
-  `\`${RETIRED}\` occurs ${rawExceptRetired} time in the raw artifact: the \`planted\` field of scenario 04, which records the id the test wrote into a stored preference. No rail node, button id or request carries it.`,
+  `\`${RETIRED}\` appears in exactly two kinds of field in this artifact, both of them records of the *stored* preference: \`planted\` (the id the witness wrote through the rail's own Customize menu) and \`storedIdsAfterLoad\` (${four.storedIdsAfterLoad.filter((x) => x === RETIRED).length} of ${four.storedIdsAfterLoad.length} ids the product read back). It is in no rendered field - the renderer refuses the artifact if it is - and the retired-node census is ${one.retiredNodes} in en, ${five.retiredNodes} in fa.`,
   "",
 ];
 
