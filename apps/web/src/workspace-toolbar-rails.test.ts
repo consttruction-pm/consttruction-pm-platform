@@ -502,7 +502,7 @@ test("rendering exposes both rails, every family and its Add or Remove control",
   // Commands still without a server contract keep their label but carry no target
   // attribute, so a click cannot fire a command that is not available.
   // CB-34 moved this example off enterprise.currencies: the currency dictionary ships
-  // (administration_api.py:462-582, project_lifecycle_routes.py:7344 and :7371,
+  // (administration_api.py:462-582, project_lifecycle_routes.py:7372 GET and :7392 POST,
   // tests/test_admin_currencies_v26.py), so that row was a lie rather than an illustration.
   // The resource-code dictionary is the honest case - no stored contract, so the row is greyed.
   assert.match(markup.right, /<button[^>]*data-tool-command-id="dict\.resource-codes"[^>]*data-tool-disabled="true"[^>]*>/);
