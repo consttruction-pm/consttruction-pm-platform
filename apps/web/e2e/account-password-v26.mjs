@@ -470,7 +470,7 @@ async function openPreferences(page, via = "edit") {
     return "opened";
   })()`);
   assert(result === "opened", `User Preferences ${via} entry: ${result}`);
-  const row = await pageEval(page, `(() => {
+  const readRow = () => pageEval(page, `(() => {
     const node = [...document.querySelectorAll('[data-desktop-item=${JSON.stringify(item)}]')]
       .find((element) => element.getClientRects().length > 0);
     if (!node) return { found: false, commands: [...document.querySelectorAll("[data-desktop-item]")].map((element) => element.dataset.desktopItem) };
@@ -478,6 +478,18 @@ async function openPreferences(page, via = "edit") {
     node.click();
     return { found: true, command: node.dataset.desktopCommand ?? null };
   })()`);
+  // Run 11 failed here on a head where run 10 passed: the menu trigger was open and clickable, but the
+  // row list it carried was the pre-settle one (edit.add.activity, edit.assign.* and no edit.preferences).
+  // Poll for the row and record how long it took, so a menu that fills in a moment later is a measured
+  // harness race, while a row that never arrives still fails with the list the menu really rendered.
+  let settleMs = 0;
+  let row = await readRow();
+  while (!row.found && settleMs < 10000) {
+    await sleep(250);
+    settleMs += 250;
+    row = await readRow();
+  }
+  if (settleMs > 0) note(`${item} needed the menu to settle`, { settle_ms: settleMs });
   assert(row.found, `${via} menu has no User Preferences row (${String((row.commands ?? []).slice(0, 40).join(","))})`);
   assert(!row.disabled, `${item} is disabled`);
   assert(row.command === "dialog.user-preferences", `${item} runs ${row.command}, not the preferences dialog`);
