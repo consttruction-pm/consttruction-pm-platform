@@ -1,0 +1,86 @@
+DOC-002 ninth predicted combination - branch head 0a9dc786f over main a9e6ad7dd (SC-28)
+measured_utc=2026-12-14T20:18:12Z
+merge-base=7bd9166358c4bfcc1d0bb0cbc410c6aa9e52a585
+MERGE_TREE_RC=0
+PREDICTED_TREE=3fbad2c7119621ec367e85c706ef343318631c2b
+CONFLICT_FILES=0 (merge-tree reported no conflicted file)
+
+== area oids, eighth head -> predicted ninth tree ==
+  src            MOVED eighth=ac8a1a187c9f48b049284219ad2b8734e91eb8ba ninth=eded65e04088371116bb6e00358d9129a066099c
+  tests          MOVED eighth=a831dbc05b7c302e5455d679e4c3c935b169111c ninth=b27ea55269671de1458d07d57fee422d022b2f66
+  apps           MOVED eighth=c73460b3fdb37f778def040fd37c82d719bf999f ninth=5f7e771aff3ee67bf6c4cee65841d88369e6d348
+  apps/web/src   MOVED eighth=0bda486f1cf220abde45edf70b0a3fc8e1091042 ninth=f32d7c45c79d6db3fab4b175181b8dd0ca637902
+  docs           MOVED eighth=8504a4031c749ee3467bfb8b203429430c912908 ninth=8b68c0e9bf714488d46e6adea5aadb676e01066d
+  apps/web/e2e   MOVED eighth=7d5ee6d07cd3dc231ec4e114b17ff3b3109b29a5 ninth=85e556cda4d2c2bc2dc148c784fccbd67ed4635b
+
+== every file the ninth combination changes, with its blob on both sides ==
+M	apps/web/e2e/projects-scenario-menu-state-e2e.mjs
+M	apps/web/src/scenario-api.test.ts
+M	apps/web/src/scenario-api.ts
+M	apps/web/src/scenario-merge-dialog.test.ts
+M	docs/audit/fix-log-scenario.md
+A	docs/workspace/evidence/sc28-pp-anchor-2026-12-14/RUN-NOTES.txt
+A	docs/workspace/evidence/sc28-pp-anchor-2026-12-14/check-admin-cite.out
+A	docs/workspace/evidence/sc28-pp-anchor-2026-12-14/check-admin-cite.py
+A	docs/workspace/evidence/sc28-pp-anchor-2026-12-14/combined-gates.out
+A	docs/workspace/evidence/sc28-pp-anchor-2026-12-14/combined-gates.py
+A	docs/workspace/evidence/sc28-pp-anchor-2026-12-14/count-singular-ranges.out
+A	docs/workspace/evidence/sc28-pp-anchor-2026-12-14/count-singular-ranges.py
+A	docs/workspace/evidence/sc28-pp-anchor-2026-12-14/inventory-pp-sites.out
+A	docs/workspace/evidence/sc28-pp-anchor-2026-12-14/inventory-pp-sites.py
+A	docs/workspace/evidence/sc28-pp-anchor-2026-12-14/local-ci-cheap.out
+A	docs/workspace/evidence/sc28-pp-anchor-2026-12-14/local-ci-cheap.py
+A	docs/workspace/evidence/sc28-pp-anchor-2026-12-14/measure-pp-target-pages.py
+A	docs/workspace/evidence/sc28-pp-anchor-2026-12-14/pages-22-25-full.out
+A	docs/workspace/evidence/sc28-pp-anchor-2026-12-14/pp-pages-22-25.out
+A	docs/workspace/evidence/sc28-pp-anchor-2026-12-14/prove-comment-only-repro.out
+A	docs/workspace/evidence/sc28-pp-anchor-2026-12-14/prove-comment-only.out
+A	docs/workspace/evidence/sc28-pp-anchor-2026-12-14/prove-comment-only.py
+A	docs/workspace/evidence/sc28-pp-anchor-2026-12-14/site-context.out
+A	docs/workspace/evidence/sc28-pp-anchor-2026-12-14/site-context.py
+A	docs/workspace/evidence/sc28-pp-anchor-2026-12-14/verify-anchors-final.out
+A	docs/workspace/evidence/sc28-pp-anchor-2026-12-14/verify-anchors-repro.out
+A	docs/workspace/evidence/sc28-pp-anchor-2026-12-14/verify-anchors.out
+A	docs/workspace/evidence/sc28-pp-anchor-2026-12-14/verify-anchors.py
+A	docs/workspace/evidence/sc28-pp-anchor-2026-12-14/verify-negative-repro.out
+A	docs/workspace/evidence/sc28-pp-anchor-2026-12-14/verify-negative.out
+A	docs/workspace/evidence/sc28-pp-anchor-2026-12-14/verify-negative.py
+M	src/construction_pm/scenario_merge.py
+M	tests/test_scenario_http_routes.py
+M	tests/test_scenario_merge.py
+files_changed=34
+non_docs_changed=7
+
+== DOC-002 measured inputs, blob identity eighth head -> predicted ninth tree ==
+  apps/web/styles.css                                              IDENTICAL f71c695ec58102fc1c39c132385c0dbb0585d5da
+  apps/web/public/styles.css                                       IDENTICAL f71c695ec58102fc1c39c132385c0dbb0585d5da
+  apps/web/e2e/page-setup-v26.mjs                                  IDENTICAL 2dbeac42df100c5be060fdd3c7fab6f4f9cd6776
+  apps/web/e2e/documents-v26.mjs                                   IDENTICAL 234e7e4671e66d227a9c20ff4153cfffbd772640
+  apps/web/e2e/preview-e2e.mjs                                     IDENTICAL 015b0f9e67417cd43e56fdb84a0dacd4cbc27557
+  apps/web/src/workspace-desktop-shell.ts                          IDENTICAL 194867969c4b5850bf90e803b25331bfd8e90304
+  apps/web/src/workspace-documents.ts                              IDENTICAL 8d93fa1f0d1ec05f6e98fe65c82b6d675f9452a2
+  apps/web/src/workspace-documents.test.ts                         IDENTICAL 26d508973226da214418635638ab44f7f160e407
+  apps/web/src/workspace-presentation-css.test.ts                  IDENTICAL 9f03e8c8c69a5cc7987d398d297135b8ead3933e
+  src/construction_pm/document_api.py                              IDENTICAL 8a5e7d1152eb258e182f7e609b057e81598726e4
+  src/construction_pm/document_application.py                      IDENTICAL 032c75abc20a45923dd908292cd37c18f511635a
+  src/construction_pm/document_persistence.py                      IDENTICAL 60ebf9da8a0a0f7db7a81cc9fdf99c0ecf11892a
+  src/construction_pm/http/project_lifecycle_routes.py             IDENTICAL 36f807fc2a59f391c6978203c258df6bfdd0e9b0
+  tests/test_document_http_routes.py                               IDENTICAL 35265ae256868811c723e6ffd58a4a34959fac9b
+  tests/test_document_persistence.py                               IDENTICAL 18ada0593fac9735ceabdc1cdfe14c76528f8c19
+  tests/integration/test_document_postgres_live.py                 IDENTICAL 38d5af7d2999cd2f4dbe74c0858601bfed49010d
+  docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md IDENTICAL 9b7317a63ccc35c8e5b9fef8c591771ad72a45b5
+
+== the seven non-docs files SC-28 moves, and who authored them on this branch ==
+apps/web/e2e/projects-scenario-menu-state-e2e.mjs
+apps/web/src/scenario-api.test.ts
+apps/web/src/scenario-api.ts
+apps/web/src/scenario-merge-dialog.test.ts
+src/construction_pm/scenario_merge.py
+tests/test_scenario_http_routes.py
+tests/test_scenario_merge.py
+  src/construction_pm/scenario_merge.py                      doc002-authored_commits_touching_it=0
+  apps/web/src/scenario-api.ts                               doc002-authored_commits_touching_it=0
+  apps/web/src/scenario-merge-dialog.ts                      doc002-authored_commits_touching_it=0
+  tests/test_scenario_merge.py                               doc002-authored_commits_touching_it=0
+  tests/test_scenario_http_routes.py                         doc002-authored_commits_touching_it=0
+  apps/web/e2e/projects-scenario-menu-state-e2e.mjs          doc002-authored_commits_touching_it=0

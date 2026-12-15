@@ -1,0 +1,36 @@
+DOC-002 browser page witness — head 0a9dc786f (gated run 3)
+started_utc=2026-12-14T19:53:00Z  port=4194  host_gate=FREE_GB=2.07 BUSY_NODE=0 PYTHON=0
+runner=apps/web/e2e/documents-v26.mjs contract=documents.v26 database=doc002-witness-browser-rerun2.sqlite3
+SERVER_ANSWERED_AFTER=5s CODE=200
+
+[01] پنجرهٔ Documents فهرست خالی، پالایه‌ها و جزئیات بدون انتخاب نشان می‌دهد
+  captured documents-v26\01-empty-register.png
+  PASS 01. پنجرهٔ Documents فهرست خالی، پالایه‌ها و جزئیات بدون انتخاب نشان می‌دهد
+
+[02] ایجاد سند از فرم واقعی به‌صورت پیش‌نویس با نسخهٔ ۱ و هش صریح
+  captured documents-v26\02-created.png
+  PASS 02. ایجاد سند از فرم واقعی به‌صورت پیش‌نویس با نسخهٔ ۱ و هش صریح
+
+[03] ویرایش فراداده با Revision: عنوان ذخیره می‌شود، نسخه ۲ و تاریخچهٔ created/updated ثبت می‌شود
+  FAIL 03. ویرایش فراداده با Revision: عنوان ذخیره می‌شود، نسخه ۲ و تاریخچهٔ created/updated ثبت می‌شود
+Error: ASSERTION_FAILED: edited revision undefined
+    at assert (file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-line3-res007/apps/web/e2e/documents-v26.mjs:70:25)
+    at file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-line3-res007/apps/web/e2e/documents-v26.mjs:463:7
+    at async scenario (file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-line3-res007/apps/web/e2e/documents-v26.mjs:104:22)
+    at async main (file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-line3-res007/apps/web/e2e/documents-v26.mjs:445:5)
+RERUN2_BROWSER_EXIT=1 ended_utc=2026-12-14T19:54:31Z
+Get-CimInstance : Invalid query 
+At line:4 char:15
++ ...   $busy = @(Get-CimInstance Win32_Process -Filter "Name=node.exe" | W ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidArgument: (:) [Get-CimInstance], CimException
+    + FullyQualifiedErrorId : HRESULT 0x80041017,Microsoft.Management.Infrastructure.CimCmdlets.GetCimInstanceCommand
+ 
+Get-CimInstance : Invalid query 
+At line:5 char:13
++     $py = @(Get-CimInstance Win32_Process -Filter "Name=python.exe"). ...
++             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidArgument: (:) [Get-CimInstance], CimException
+    + FullyQualifiedErrorId : HRESULT 0x80041017,Microsoft.Management.Infrastructure.CimCmdlets.GetCimInstanceCommand
+ 
+host_after=FREE_GB=1.04 BUSY_NODE=0 PYTHON=0

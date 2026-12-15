@@ -1,0 +1,15 @@
+DOC-002 head-scope verifier re-run after the corpus fix — tenth head e83f19e0a
+ran_utc=2026-12-14T21:32:54Z command=python doc002-head-scope-verify.py e83f19e0a
+cwd=/c/Users/SAAM FF/AppData/Local/cubi-gates  interpreter=cubi-ci-tools/Python313
+NEUTRAL_ARTIFACTS admitted to every scope: doc002-advance-scope-vs-origin-main.txt, doc002-attempt-timings.txt, doc002-ci-vercel-attribution.txt, doc002-css-hunk-gap-recheck.txt, doc002-fifth-tree-resolution-and-carry.txt, doc002-ninth-merge-prediction.txt, doc002-nonoverlap-vs-origin-main.txt, doc002-pr2446-mergeability.txt, doc002-restamp-seventh-output.txt, doc002-sixth-tree-merge-and-carry.txt, doc002-tenth-merge-identity.txt, doc002-tree-identity-green-vs-red.txt, doc002-vercel-contexts-survey.txt, doc002-waitdiag-proof.txt
+[audit section] head=e83f19e0a figures=14 unbacked_in_scope=0
+HEAD_SCOPE_OK head=e83f19e0a blocks=1 figures=14
+EXIT=0
+
+same tool, negative control (must refuse a head that is not an ancestor):
+ANCESTRY_FAIL e83f19e0a is not an ancestor of 0a9dc786f (git merge-base --is-ancestor rc=1)
+negative_control_verifier_returned=2 (ANCESTRY_FAIL above; the shell line reports the grep, not the tool)
+
+and the built-in selftest (a foreign head's witness ran_at must not be accepted):
+SELFTEST probe="ran_at": "2026-12-14T11:39:31.845755+00:00" present_in_scope=False
+SELFTEST_PASS: the previous head's witness timestamp is not accepted as this head's evidence

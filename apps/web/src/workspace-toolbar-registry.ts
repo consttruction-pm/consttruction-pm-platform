@@ -124,13 +124,22 @@ const R = {
   selection: reason("Select an activity in the grid first", "ابتدا یک فعالیت را در جدول انتخاب کنید"),
   activities: reason("Load activities in the Activities window first", "ابتدا فعالیت‌ها را در پنجرهٔ فعالیت‌ها بارگذاری کنید"),
   fillDown: reason("Fill Down needs editable table cells; edit each activity in Activity Details", "پرکردن به پایین به سلول‌های ویرایش‌پذیر نیاز دارد؛ هر فعالیت را در جزئیات فعالیت ویرایش کنید"),
-  // Chapter 2 correction: Help defines Edit > Dissolve as deleting the activity and
-  // joining its predecessor to its successor with a finish-to-start relationship
-  // (docs/reference/help/engineering-v26/pages.txt:4784). CUBI ships those two
-  // primitives separately (edit.delete, edit.link) and models its own Dissolve rows
-  // on the WBS-band operation, which has no server contract. The rail button states
-  // both facts instead of implying a missing service for the activity case.
-  dissolve: reason("Help's Dissolve deletes the activity and joins its predecessor to its successor; CUBI runs Delete and Link separately, and dissolving a WBS band has no server contract", "در Help گزینهٔ Dissolve فعالیت را حذف و با رابط finish-to-start فعالیت قبل را به بعد وصل می‌کند؛ CUBI حذف و پیوند را جدا اجرا می‌کند و انحلال باند WBS قرارداد سمت سرور ندارد"),
+  // CB-32 (ENG-KEY-K023): Help defines Edit > Dissolve as deleting the selected activity
+  // and joining its predecessor to its successors with a finish-to-start relationship
+  // (docs/reference/help/engineering-v26/pages.txt:2920-2926, chord Alt-E, O at :2077,
+  // window column "Activities"). The earlier string on this row described dissolving a WBS
+  // band, which is not Help's command, and claimed the capability had no server contract at
+  // all. Both halves were wrong: the atomic engine is on main
+  // (src/construction_pm/activity_dissolve_api.py, tested by tests/test_activity_dissolve_api.py
+  // and tests/test_activity_operations_e2e.py), and its HTTP family is mounted
+  // (src/construction_pm/http/production_composition.py:1263,1315). What is missing is reach:
+  // dissolve_routes.py:35-38 only owns paths that begin with /p6/activities/, while the WSGI
+  // dispatcher passes the full /api/projects/<id>/p6/... path (src/construction_pm/http/wsgi.py:163-171),
+  // and its parser then wants three segments and answers 501. Measured in-process on 8dd45cd83:
+  // the canonical path -> owns=false/handle=null, /p6/activities/<id>/dissolve -> 404,
+  // /p6/activities/dissolve -> 501. The client contract that waits for that fix is
+  // apps/web/src/activity-dissolve.ts. The row stays disabled until the route answers.
+  dissolve: reason("Help's Dissolve deletes the selected activity and rejoins its predecessor to its successors; the server engine ships but its route is unreachable, so CUBI cannot run the command yet", "Dissolve در Help فعالیت انتخاب‌شده را حذف و پیشین آن را به پسین‌هایش وصل می‌کند؛ موتور سمت سرور هست ولی مسیرش در دسترس نیست، پس CUBI هنوز نمی‌تواند این فرمان را اجرا کند"),
   additional: reason("CUBI keeps one canonical Activities window per project; use the window tabs instead of a second table", "CUBI برای هر پروژه یک پنجرهٔ فعالیت متعارف نگه می‌دارد؛ به‌جای جدول دوم از زبانه‌های پنجره استفاده کنید"),
   // Chapter 2 audit rule: a disabled command states why it is disabled and where the
   // capability actually lives. A blanket "not available yet" is only allowed when no
@@ -271,7 +280,12 @@ export const TOOLBAR_COMMANDS: readonly ToolbarCommandDefinition[] = [
   cmd("edit.link", { en: "Link", fa: "پیوند" }, "link", ["edit"], run("edit.link"), { windows: scheduleOnly, disabledReason: whenWindow(scheduleOnly, (context) => (context.capabilities.hasSelectedActivity ? null : R.selection)) }),
   cmd("edit.unlink", { en: "Unlink", fa: "قطع پیوند" }, "unlink", ["edit"], run("edit.unlink"), { windows: scheduleOnly, disabledReason: whenWindow(scheduleOnly, (context) => (!context.capabilities.hasMultiSelection ? R.multi : context.capabilities.hasRelationships ? null : R.relationships)) }),
   cmd("edit.fill-down", { en: "Fill Down", fa: "پرکردن به پایین" }, "fill", ["edit"], run("edit.select-all"), { windows: scheduleOnly, disabledReason: always(R.fillDown) }),
-  cmd("edit.dissolve", { en: "Dissolve", fa: "انحلال" }, "dissolve", ["edit"], run("view.collapse-to"), { windows: chartWindows, disabledReason: always(R.dissolve) }),
+  // Help's window column for Dissolve is Activities (pages.txt:2920-2926), so the row sits in
+  // the schedule window only; the earlier chartWindows scope is what pulled the retired WBS-band
+  // reading into the rail. The target is a stand-in for a row that no state enables, the same
+  // convention edit.fill-down above uses, and apps/web/src/activity-dissolve.ts holds the write
+  // the real target will make once the route answers.
+  cmd("edit.dissolve", { en: "Dissolve", fa: "انحلال" }, "dissolve", ["edit"], run("view.collapse-to"), { windows: scheduleOnly, disabledReason: whenWindow(scheduleOnly, (context) => (context.capabilities.hasSelectedActivity ? R.dissolve : R.selection)) }),
 
   // Right rail — Layout.
   cmd("layout.open", { en: "Open Layout", fa: "بازکردن چیدمان" }, "folder", ["layout"], run("layout.open"), { windows: scheduleOnly, disabledReason: whenWindow(scheduleOnly, (context) => (context.capabilities.canOpenFieldChooser ? null : R.fields)) }),

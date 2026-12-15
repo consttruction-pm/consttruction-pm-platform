@@ -30,6 +30,7 @@ from construction_pm.exchange_application import (
     PROJECT_COLUMNS,
     RELATIONSHIP_COLUMNS,
     RESOURCE_COLUMNS,
+    RISK_COLUMNS,
     UDF_DEFINITION_COLUMNS,
     UDF_VALUE_COLUMNS,
     WBS_COLUMNS,
@@ -49,6 +50,8 @@ from test_exchange_calendar_relationship import (
     _csv,
     _export,
     _json,
+    _preview,
+    _request,
     _rows,
     _seed_source_calendars,
 )
@@ -75,6 +78,7 @@ SOURCE_TABLES = {
     "baselines": "p6_baseline",
     "baseline_activity_values": "p6_baseline_activity",
     "roles": "p6_role",
+    "risks": "project_risk",
 }
 # A code dictionary is keyed by more than one column: the register stores the
 # values of a code inside the code, and an assignment's primary key is the pair
@@ -672,6 +676,55 @@ def _seed_entities(runtime, app, cookie: str, project_id: str) -> None:
     _seed_udf_registers(app, cookie, project_id)
     _seed_roles(app, cookie, project_id)
     _seed_baselines(runtime, cookie, project_id)
+    _seed_risks(app, cookie, project_id)
+
+
+def _seed_risks(app, cookie: str, project_id: str) -> None:
+    """Seed risks through the canonical risk routes, not through the importer.
+
+    The workbook is then compared against records the product already trusted:
+    one minimal risk and one carrying every optional field, including a closed
+    status with the closure note the model requires.
+    """
+    rows = (
+        {
+            "risk_id": "RISK-WB-1",
+            "title": "Late steel delivery",
+            "description": "Supplier lead time slipped.",
+            "category": "schedule",
+            "status": "open",
+            "probability": 2,
+            "impact": 3,
+            "response_strategy": "mitigate",
+            "owner": "Hasan",
+            "date_identified": "2026-01-02",
+        },
+        {
+            "risk_id": "RISK-WB-2",
+            "title": "Design freeze slips",
+            "description": "انجماد طراحی عقب می‌افتد.",
+            "category": "technical",
+            "status": "closed",
+            "probability": 5,
+            "impact": 5,
+            "response_strategy": "avoid",
+            "owner": "Sara",
+            "date_identified": "2026-02-01",
+            "response_owner": "Ali",
+            "response_due_date": "2026-03-01",
+            "responsible_manager": "Reza",
+            "closure_note": "Closed after the vendor confirmed capacity.",
+        },
+    )
+    for row in rows:
+        status, body, _ = _request(
+            app,
+            "POST",
+            f"/api/projects/{project_id}/risks",
+            body={**row, "idempotency_key": f"seed-{project_id}-{row['risk_id']}"},
+            cookie=cookie,
+        )
+        assert status in (200, 201), body[:400]
 
 
 def _projects(app, cookie: str) -> None:
@@ -794,7 +847,13 @@ def test_workbook_export_writes_every_sheet_and_a_manifest(tmp_path: Path) -> No
         # An empty register is still a sheet: a missing sheet cannot be told
         # apart from a sheet the writer dropped.
         assert tables["risks"][0] == list(EXCHANGE_DATASETS["risks"]["columns"])
-        assert tables["risks"][1] == []
+        assert len(tables["risks"][1]) == 2
+        # An empty register is still a sheet: a missing sheet cannot be told
+        # apart from a sheet the writer dropped. The unseeded project proves it.
+        empty_body = _workbook_bytes(runtime.app, cookie, "wb-only")
+        empty_tables = _table(empty_body)
+        assert empty_tables["risks"][1] == []
+        assert sorted(empty_tables) == sorted(tables)
         assert {row[0] for row in tables["project"][1]} == {SRC}
 
         headers, rows = tables[WORKBOOK_MANIFEST_SHEET]
@@ -822,11 +881,20 @@ def test_workbook_export_writes_every_sheet_and_a_manifest(tmp_path: Path) -> No
             if row[0] == "sheet"
             and row[MANIFEST_COLUMNS.index("importable")] == "true"
         } == set(WORKBOOK_IMPORT_ORDER)
-        for name in ("project", "risks"):
+        # Only the project identity row travels without being written; risks is a
+        # real dataset and its sheet must say so rather than carry a read-only note.
+        for name in ("project",):
             assert (
                 sheet_rows[name][MANIFEST_COLUMNS.index("note")]
                 == WORKBOOK_READ_ONLY_SHEETS[name]
             ), name
+        assert (
+            sheet_rows["risks"][MANIFEST_COLUMNS.index("importable")] == "true"
+        ), "risks must be published as importable"
+        assert (
+            sheet_rows["risks"][MANIFEST_COLUMNS.index("note")] in ("", None)
+            or "READ_ONLY" not in str(sheet_rows["risks"][MANIFEST_COLUMNS.index("note")])
+        ), sheet_rows["risks"]
     finally:
         runtime.close()
 
@@ -1745,5 +1813,146 @@ def test_workbook_code_rows_refuse_conflicts_and_dangling_references(
         # The apply never reached commit, so the failed batch wrote nothing; the
         # tables stay exactly where the earlier clean apply left them.
         assert _table_counts(runtime, DST) == before
+    finally:
+        runtime.close()
+
+
+def test_workbook_risks_round_trip_field_by_field(tmp_path: Path) -> None:
+    """The risks sheet must restore every field, not only the ones a list shows.
+
+    The source risks are written through the canonical risk routes, so the
+    comparison is against records the product already trusted rather than
+    against a copy of its own output. The fixture carries one minimal risk and
+    one with every optional field, a derived score/exposure pair and a closed
+    status with its required closure note.
+    """
+    runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
+    try:
+        admin = runtime.sessions.create(DEMO_USERS_BY_ROLE["admin"])
+        cookie = admin.session_id
+        _projects(runtime.app, cookie)
+        _seed_risks(runtime.app, cookie, SRC)
+        source_rows = _rows(_export(runtime.app, cookie, SRC, "risks"))
+        assert [row["risk_id"] for row in source_rows] == ["RISK-WB-1", "RISK-WB-2"]
+        assert source_rows[1]["description"] == "انجماد طراحی عقب می‌افتد."
+        assert source_rows[1]["closure_note"]
+
+        content = _workbook_bytes(runtime.app, cookie, SRC)
+        tables = _table(content)
+        assert tables["risks"][0] == list(RISK_COLUMNS)
+        assert len(tables["risks"][1]) == 2
+
+        status, preview = _wb_preview(runtime.app, cookie, DST, content)
+        assert status == 200, preview
+        assert preview["valid"] is True, preview["errors"]
+        entries = {entry["sheet"]: entry for entry in preview["datasets"]}
+        assert entries["risks"]["importable"] is True
+        assert entries["risks"]["accepted"] == 2
+
+        status, applied = _wb_apply(runtime.app, cookie, DST, content, "wb-risk-apply")
+        assert status == 200, applied
+        assert applied["created"].get("risks") == ["RISK-WB-1", "RISK-WB-2"]
+
+        target_rows = _rows(_export(runtime.app, cookie, DST, "risks"))
+        assert target_rows == source_rows
+    finally:
+        runtime.close()
+
+
+def test_workbook_risk_import_refuses_inconsistent_rows(tmp_path: Path) -> None:
+    """Every rule the risk model enforces is reported against the row before apply."""
+    runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
+    try:
+        admin = runtime.sessions.create(DEMO_USERS_BY_ROLE["admin"])
+        cookie = admin.session_id
+        _projects(runtime.app, cookie)
+        bad = _csv(
+            [
+                {"risk_id": "R-BAD-RATING", "title": "Rating", "description": "",
+                 "category": "technical", "status": "open",
+                 "probability": "9", "impact": "3", "score": "27", "exposure": "",
+                 "owner": "A", "response_strategy": "mitigate",
+                 "date_identified": "2026-01-02"},
+                {"risk_id": "R-BAD-CATEGORY", "title": "Category", "description": "",
+                 "category": "bogus", "status": "open",
+                 "probability": "2", "impact": "3", "score": "6", "exposure": "",
+                 "owner": "A", "response_strategy": "mitigate",
+                 "date_identified": "2026-01-02"},
+                {"risk_id": "R-BAD-CLOSURE", "title": "Closure", "description": "",
+                 "category": "cost", "status": "closed",
+                 "probability": "1", "impact": "1", "score": "1", "exposure": "",
+                 "owner": "A", "response_strategy": "accept",
+                 "date_identified": "2026-01-02"},
+                {"risk_id": "R-BAD-SCORE", "title": "Score", "description": "",
+                 "category": "quality", "status": "open",
+                 "probability": "2", "impact": "3", "score": "7", "exposure": "",
+                 "owner": "A", "response_strategy": "transfer",
+                 "date_identified": "2026-01-02"},
+                {"risk_id": "R-BAD-DATE-ORDER", "title": "Dates", "description": "",
+                 "category": "safety", "status": "monitoring",
+                 "probability": "2", "impact": "2", "score": "4", "exposure": "",
+                 "owner": "A", "response_strategy": "escalate",
+                 "date_identified": "2026-02-01", "response_due_date": "2026-01-01"},
+            ],
+            RISK_COLUMNS,
+        )
+        report = _preview(runtime.app, cookie, SRC, "risks", bad)
+        assert report["valid"] is False
+        codes = {(error["row"], error["code"]) for error in report["errors"]}
+        rows = {error["row"] for error in report["errors"]}
+        expected = {
+            "INVALID_RISK_PROBABILITY",
+            "INVALID_RISK_CATEGORY",
+            "RISK_CLOSURE_NOTE_REQUIRED",
+            "INVALID_RISK_SCORE",
+            "RISK_DATE_ORDER_INVALID",
+        }
+        assert expected <= {code for _, code in codes}, codes
+        assert report["accepted"] == 0
+        assert report["rejected"] == 5
+        assert rows == {2, 3, 4, 5, 6}
+
+        status, applied = _apply(runtime.app, cookie, SRC, "risks", bad, "wb-risk-refuse")
+        assert status == 400, applied
+        assert applied["valid"] is False
+        assert _table_counts(runtime, SRC)["risks"] == 0
+    finally:
+        runtime.close()
+
+
+def test_workbook_risk_replay_is_idempotent_and_self_import_is_refused(
+    tmp_path: Path,
+) -> None:
+    """Replaying the same workbook writes nothing; re-importing as a new batch is refused."""
+    runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
+    try:
+        admin = runtime.sessions.create(DEMO_USERS_BY_ROLE["admin"])
+        cookie = admin.session_id
+        _projects(runtime.app, cookie)
+        _seed_risks(runtime.app, cookie, SRC)
+        content = _workbook_bytes(runtime.app, cookie, SRC)
+
+        status, first = _wb_apply(runtime.app, cookie, DST, content, "wb-risk-replay")
+        assert status == 200, first
+        assert first["replayed"] is False
+        after_first = _rows(_export(runtime.app, cookie, DST, "risks"))
+
+        status, replay = _wb_apply(runtime.app, cookie, DST, content, "wb-risk-replay")
+        assert status == 200, replay
+        assert replay["replayed"] is True
+        # A replay echoes the original batch; it writes nothing new.
+        assert replay["created_count"] == first["created_count"]
+        assert _rows(_export(runtime.app, cookie, DST, "risks")) == after_first
+
+        status, refused = _wb_apply(runtime.app, cookie, DST, content, "wb-risk-replay-2")
+        assert status == 400, refused
+        assert refused["valid"] is False
+        risk_refusals = [
+            error for error in refused["errors"]
+            if error.get("sheet") == "risks" and error["code"] == "RISK_ALREADY_EXISTS"
+        ]
+        assert sorted(error["field"] for error in risk_refusals) == ["risk_id", "risk_id"]
+        assert sorted(error["row"] for error in risk_refusals) == [2, 3]
+        assert _rows(_export(runtime.app, cookie, DST, "risks")) == after_first
     finally:
         runtime.close()

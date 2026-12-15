@@ -48,7 +48,28 @@ def available() -> list[str]:
     return ordered
 
 
+def _slug(doc: str) -> str:
+    """Turn an Oracle document id into the folder that holds it, so `--doc G57530-01` works.
+
+    The citation in an audit row names the document the way Oracle names it, not the way this repository folders it;
+    the mapping is read from the corpora themselves by ``help_booklets``, so the lookup tool cannot drift from it.
+    A slug passes through untouched, and an id no corpus prints passes through too, which lands in the existing
+    "unknown document" error rather than guessing a sheet.
+    """
+    if not re.fullmatch(r"[Gg]\d{5}-\d{2}", doc):
+        return doc
+    here = str(Path(__file__).resolve().parent)
+    if here not in sys.path:
+        sys.path.insert(0, here)
+    try:
+        from help_booklets import slug_for
+    except ImportError:  # the register is an addition, not a dependency of the extractor
+        return doc
+    return slug_for(doc.upper()) or doc
+
+
 def _dir(doc: str) -> Path:
+    doc = _slug(doc)
     if doc not in available():
         print(
             f"unknown document {doc!r}; indexed: {', '.join(available()) or 'none'}\n"
@@ -171,6 +192,13 @@ def docs() -> int:
 
 
 def main(argv: list[str]) -> int:
+    # A Help page carries en-dashes, check marks and (in the Persian sheets) RTL text; on a Windows console the
+    # default cp1252 stdout raises UnicodeEncodeError partway through printing a page, which loses the answer this
+    # tool exists to give. Reconfigure once, loudly, before any subcommand prints.
+    try:
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
 

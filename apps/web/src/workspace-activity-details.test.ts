@@ -249,7 +249,7 @@ test("WPS & Docs offers the Help pp.318, 813 Details command for a selected docu
   const html = render([{
     documentId: "DOC-9", resourceType: "submittal", title: "Inspection plan",
     status: "approved", storageRef: "object://doc-9", contentHash: "sha256:" + "c".repeat(64),
-    linkedEntityRefs: ["act-1"], revision: 2,
+    linkedEntityRefs: ["act-1"], revision: 2, deliverable: true,
   }]);
   assert.match(html, /data-wps-doc-row data-wps-doc-index="0"/);
   assert.match(html, /data-wps-doc-details disabled/);
@@ -272,8 +272,8 @@ test("WPS & Docs prefers the live document register and filters by activity link
         status: "loaded",
         errorCode: null,
         records: [
-          { documentId: "DOC-LIVE", resourceType: "submittal", title: "Live method statement", status: "approved", storageRef: "local:v1/aa/bb/cc/" + "a".repeat(64) + ".pdf", contentHash: "sha256:" + "a".repeat(64), linkedEntityRefs: ["act-1"], revision: 3 },
-          { documentId: "DOC-OTHER", resourceType: "drawing", title: "Unrelated drawing", status: "draft", storageRef: "object://other", contentHash: "sha256:" + "b".repeat(64), linkedEntityRefs: ["act-2"], revision: 1 },
+          { documentId: "DOC-LIVE", resourceType: "submittal", title: "Live method statement", status: "approved", storageRef: "local:v1/aa/bb/cc/" + "a".repeat(64) + ".pdf", contentHash: "sha256:" + "a".repeat(64), linkedEntityRefs: ["act-1"], revision: 3, deliverable: true },
+          { documentId: "DOC-OTHER", resourceType: "drawing", title: "Unrelated drawing", status: "draft", storageRef: "object://other", contentHash: "sha256:" + "b".repeat(64), linkedEntityRefs: ["act-2"], revision: 1, deliverable: false },
         ],
       },
     },

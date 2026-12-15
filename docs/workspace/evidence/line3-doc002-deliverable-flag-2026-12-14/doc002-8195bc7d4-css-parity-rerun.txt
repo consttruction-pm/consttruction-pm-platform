@@ -1,0 +1,29 @@
+DOC-002 stylesheet-parity pair re-run — head 8195bc7d4
+ran_utc=2026-12-14T17:27:38Z
+cwd=/c/Users/SAAM FF/Documents/GitHub/cubi-line3-res007/apps/web
+command=npx tsx --test src/workspace-modal-register-css.test.ts src/workspace-presentation-css.test.ts
+
+✔ the two stylesheet copies stay byte-identical across the migration (6.4263ms)
+✔ each register dialog frame carries the shared scope class (22.5058ms)
+✔ line 2's scenario merge dialog is not edited for the shared scope (4.3983ms)
+✔ the scope restates only the inherited token, never the window geometry (27.0568ms)
+✔ every alternative naming the scope is reachable without the app shell (30.484ms)
+✔ the register chrome the four windows emit reaches them as modals (19.7468ms)
+✔ the window-nested register rules are reported as the remaining gap, not silently skipped (27.0993ms)
+✔ the navigator's armed row is painted differently inside a region that can scroll (104.6229ms)
+✔ workspace CSS copies are identical for preview and published assets (3.1248ms)
+✔ settings module keeps its center visible and gives it a full-width layout (1.097ms)
+✔ startup, progress, and preview-only empty states have visible styling (0.6748ms)
+✔ WBS level colour fills the row band and the solid hierarchy spines (5.27ms)
+✔ the WBS chart paints its back and box colours from the presentation (5.7152ms)
+✔ activity grid headers stay sticky while the rows scroll (1.3794ms)
+✔ the Resource Explorer keeps its own pane, depth indent and selected row (5.6426ms)
+ℹ tests 15
+ℹ suites 0
+ℹ pass 15
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2471.6733
+CSS_PAIR_EXIT=0

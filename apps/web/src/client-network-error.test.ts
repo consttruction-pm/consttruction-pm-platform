@@ -88,3 +88,47 @@ test("FetchApiTransport forwards structured error details without inventing them
     globalThis.fetch = originalFetch;
   }
 });
+
+test("FetchApiTransport refuses to report an unparseable 2xx as success", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () =>
+    new Response("<html>not json", {
+      status: 200,
+      headers: { "content-type": "text/html" },
+    });
+
+  try {
+    const result = await new FetchApiTransport("https://example.test").get(
+      "/api/projects/p1/p6/calendars",
+      { tenant_id: "t1", project_id: "p1", revision: 7 },
+    );
+
+    assert.deepEqual(result, {
+      ok: false,
+      error: {
+        code: "API_RESPONSE_UNPARSEABLE",
+        retryable: true,
+        message_key: "error.api",
+        available_actions: [],
+      },
+    });
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("FetchApiTransport keeps an empty 204 as a success with no body", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response(null, { status: 204 });
+
+  try {
+    const result = await new FetchApiTransport("https://example.test").get(
+      "/api/v1/workspace/control-room/read",
+      { tenant_id: "t1", project_id: "p1", revision: 7 },
+    );
+
+    assert.deepEqual(result, { ok: true, data: null });
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});

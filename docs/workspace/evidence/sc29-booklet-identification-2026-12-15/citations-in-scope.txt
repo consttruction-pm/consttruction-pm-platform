@@ -1,0 +1,12 @@
+citations in scope: 509 | lines naming a document id: 85 | cross-document: 4
+markdown code-span mentions skipped: 81
+document identified from: {'default': 9, 'file': 415, 'line': 85}
+  footer             502
+  pdf-position       7
+  citations naming a section: 3 (span agrees 2, disagrees 0, section not in bookmarks 1, no document claimed 0)
+cross-document citations:
+  src/construction_pm/scenario_api.py                 :347    p.68-68 -> administration-v26 [pdf-position, scoped by line]
+  tests/e2e_baseline_inactivation_witness.py          :12     p.61-61 -> administration-v26 [pdf-position, scoped by file]
+  tests/e2e_baseline_inactivation_witness.py          :189    p.61-61 -> administration-v26 [pdf-position, scoped by file]
+  tests/test_scenario_service.py                      :839    p.68-68 -> administration-v26 [pdf-position, scoped by line]
+citations no committed sheet can place: 0

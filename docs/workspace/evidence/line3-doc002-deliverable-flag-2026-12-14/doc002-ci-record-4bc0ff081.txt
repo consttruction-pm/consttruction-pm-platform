@@ -1,0 +1,23 @@
+DOC-002 hosted CI record for head 4bc0ff081
+collected_utc=2026-12-14T13:02:02Z
+checks_seen=11 not_green=0
+status_rollup_state=success
+
+checks (name / result / duration / url):
+  postgres | pass | 1m13s | https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49288682538/job/151650065224
+  test (3.11) | pass | 12m7s | https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49288682492/job/151650066188
+  test (3.12) | pass | 14m4s | https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49288682492/job/151650066238
+  test (3.13) | pass | 14m43s | https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49288682492/job/151650065655
+  typecheck (apps/client-sync) | pass | 39s | https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49288682587/job/151650066417
+  typecheck (apps/desktop) | pass | 38s | https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49288682587/job/151650066941
+  typecheck (apps/mobile) | pass | 39s | https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49288682587/job/151650066848
+  typecheck (apps/web) | pass | 1m23s | https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49288682587/job/151650066830
+  web | pass | 4m15s | https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49288682618/job/151650066456
+  Vercel Preview Comments | pass | 0 | https://vercel.com/github
+  Vercel – cubi-web-preview | pass | 0 | https://vercel.com/foroughichamshir-7811/cubi-web-preview/HpVWap7E7Z5guv5kjhsnhRW8Po5U
+
+commit statuses (the Vercel projects report here, not in the check list):
+  Vercel – cubi-web-preview | success | Deployment has completed
+
+note=gh pr checks lists only Actions jobs and the branch's own Vercel project; the other two
+Vercel contexts belong to other projects and are recorded here as project state.
