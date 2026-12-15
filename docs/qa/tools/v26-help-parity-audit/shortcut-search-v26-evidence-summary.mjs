@@ -8,10 +8,11 @@
 import fs from "node:fs";
 import path from "node:path";
 import { createHash } from "node:crypto";
+import { execSync } from "node:child_process";
 
-const [artifactPath, framesDir, outPath] = process.argv.slice(2);
+const [artifactPath, framesDir, outPath, runLabel] = process.argv.slice(2);
 if (!artifactPath || !framesDir || !outPath) {
-  console.error("usage: node docs/qa/tools/v26-help-parity-audit/shortcut-search-v26-evidence-summary.mjs <artifact.json> <frames dir> <out.md>");
+  console.error("usage: node docs/qa/tools/v26-help-parity-audit/shortcut-search-v26-evidence-summary.mjs <artifact.json> <frames dir> <out.md> [run number]");
   process.exit(2);
 }
 
@@ -53,11 +54,21 @@ const shaCount = new Map();
 for (const f of frames) shaCount.set(f.sha, (shaCount.get(f.sha) ?? 0) + 1);
 const dupes = frames.filter((f) => (shaCount.get(f.sha) ?? 0) > 1).map((f) => f.name);
 
+// Which main was folded into the measured tree is a fact the commit graph already carries. It used to be a
+// literal here, which went quietly stale the moment the branch merged a newer main - so read the second parent
+// of the measured head and refuse to name a tree the graph does not confirm.
+const git = (args) => { try { return execSync(`git ${args}`, { encoding: "utf8" }).trim(); } catch { return ""; } };
+// The SHA reaches a shell command below, so it must be exactly what a commit id is and nothing else.
+if (!/^[0-9a-f]{40}$/.test(art.gitHead)) fail(`gitHead is not a 40-char sha: ${JSON.stringify(art.gitHead)}`);
+const parents = git(`rev-list --parents -n 1 ${art.gitHead}`).split(/\s+/).filter(Boolean).slice(1);
+const mergedMain = parents.length > 1 ? git(`rev-parse --short=9 ${parents.at(-1)}`) : "";
+if (!mergedMain) fail(`cannot read the merged main parent of ${art.gitHead} from this checkout`);
+
 const lines = [
-  "# CB-35 — Keyboard Shortcuts search: functional witness (run 8)",
+  `# CB-35 — Keyboard Shortcuts search: functional witness${runLabel ? ` (run ${runLabel})` : ""}`,
   "",
   `- Contract: \`${art.contract}\``,
-  `- Measured tree: \`gitHead\` = \`testedCodeSha\` = \`${art.gitHead}\` (this branch merged main \`486c79486\`, so #2459's RTL work and #2461's CB-32 squash are inside the tree that was run).`,
+  `- Measured tree: \`gitHead\` = \`testedCodeSha\` = \`${art.gitHead}\` (a merge of main \`${mergedMain}\`, read from that commit's second parent, so everything main carried at capture time is inside the tree that was run).`,
   `- Captured: ${art.capturedAt}; preview ${art.baseUrl}; scenarios ${art.passed} pass / ${art.failed} fail; exceptions ${len(art.exceptions)}; console errors ${len(art.consoleErrors)}; API failures ${len(art.apiFailures)}.`,
   `- \`evidenceCommitSha\` was ${cell(art.evidenceCommitSha)} at capture time, as it must be: the commit that holds this directory does not exist while the run is being measured. It is recorded by \`git log\` for this path.`,
   `- Writes the page issued during the run (${len(art.interactionWrites)}), from \`interactionWrites\`:`,
@@ -83,7 +94,7 @@ const lines = [
   `- The query is typed into \`[data-shortcut-search]\` and the live node is stamped \`data-cb35-typed\`. The scenario then clicks the app's own enabled \`[data-desktop-command="workspace.refresh"]\` control - reported above as \`trigger\` - and passes only when the stamped node is gone, i.e. the shell really rebuilt the dialogue.`,
   `- After that rebuild the catalogue must be filtered by the query that is still in the field: \`rowsBeforeRepaint\` ${byId["02b"].rowsBeforeRepaint} → \`rowsAfterRepaint\` ${byId["02b"].rowsAfterRepaint} with \`hiddenAfterRepaint\` ${byId["02b"].hiddenAfterRepaint}, and \`caretRestored\` ${byId["02b"].caretRestored} is the caret offset inside the typed word, which is the difference between a restored value and a usable one.`,
   `- The dismissal half runs on the same node: after Close and reopen, \`reopenedRows\` ${byId["02b"].reopenedRows} and \`reopenedHidden\` ${byId["02b"].reopenedHidden} must return to the whole catalogue, because \`form method="dialog"\` and Escape hide the node without a render and only the capture-phase \`close\` listener retires the query. Run 4 failed exactly here before the listener shipped.`,
-  `- \`attempts\` ${byId["02b"].attempts} is printed rather than hidden: the first refresh attempt did not replace the node inside its drain window, and the scenario is allowed a second one.`,
+  `- \`attempts\` ${byId["02b"].attempts} is printed rather than hidden: it is how many refresh clicks the scenario needed before the dialog node was replaced inside its drain window, and a value above 1 means the first one did not (run 8 needed two).`,
   "",
   "## Frames",
   "",

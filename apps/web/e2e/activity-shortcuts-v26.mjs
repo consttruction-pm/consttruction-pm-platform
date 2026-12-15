@@ -569,20 +569,55 @@ async function main() {
     await scenario("04", "F5 re-reads the project and Insert opens the Add Activity drawer without writing", async () => {
       await focusShell(page);
       await press(page, "F5", "F5", 116);
+      const f5Mark = apiWrites.length;
       await page.waitForSelector("#cp-activity-grid tbody tr[data-activity-id]", "rows after refresh");
       // The rows on screen prove nothing here: F5 does not re-render from memory, it runs
       // bootstrap.start, which POSTs /api/projects/<id>/open and repaints when the reply lands. Wait the
       // read out, otherwise the repaint is still ahead of Insert and its consequences get charged to it.
       const f5 = await settleApiTraffic(700, 25000);
       assert(f5.settled, `F5 re-read never settled: ${JSON.stringify(f5)}`);
+      // A quiet stream is not the same as the re-read having been sent. Under load the app can still be about
+      // to dispatch the open when the stream first goes quiet, and run 11 showed what that costs: the snapshot
+      // below was taken before the request was recorded, so F5's own POST /open was charged to Insert. The
+      // scenario now waits for the open and treats its absence as a red, which makes "F5 re-reads the project"
+      // an observed request instead of an inference from rows still on screen.
+      const openDeadline = Date.now() + 20000;
+      let openAt = -1;
+      for (;;) {
+        openAt = apiWrites.findIndex((w, i) => i >= f5Mark && w.method === "POST" && /\/api\/projects\/[^/]+\/open$/.test(w.url));
+        if (openAt >= 0 || Date.now() > openDeadline) break;
+        await sleep(120);
+      }
+      assert(openAt >= 0, `F5 issued no POST /api/projects/<id>/open within 20 s: ${JSON.stringify(apiWrites.slice(f5Mark))}`);
+      const afterOpen = await settleApiTraffic(600, 15000);
       const refreshed = await readCounts(page);
       assert(refreshed.total === initialCounts.total, `F5 changed the total ${initialCounts.total} -> ${refreshed.total}`);
       await focusShell(page);
       const writesBefore = apiWrites.length;
       await press(page, "Insert", "Insert", 45);
       await page.waitForSelector("[data-tools-drawer] [data-activity-create-form] input[name='activity_id']", "add activity form");
-      const focusedId = await page.evaluate('document.activeElement?.name ?? ""');
-      assert(focusedId === "activity_id", `Insert focused "${focusedId}" instead of the activity id`);
+      // The product parks this focus in `pendingDesktopFocusSelector` (`main.ts:3545`) and applies it on the
+      // *next* desktop render, so "the form node exists" is not "the caret has landed". Reading activeElement
+      // once turned a render delay under load into a claimed product failure (final run 10 failed here on a
+      // 2 400 MB-loaded box while run 9 passed the same code). The scenario now settles on the focus itself and
+      // records how long it took and what held it first, so a focus that never arrives is still red, and one
+      // that arrives 200 ms later is a pass with the measurement attached instead of a coin toss.
+      const insertSettledAt = Date.now();
+      const focus = { name: "", tag: "", attempts: 0, ms: 0, firstLook: null };
+      for (;;) {
+        focus.attempts += 1;
+        const now = await page.evaluate(`(() => {
+          const el = document.activeElement;
+          return { name: el?.name ?? "", tag: el?.tagName ?? "", inDrawer: Boolean(el?.closest?.("[data-tools-drawer]")) };
+        })()`);
+        if (!focus.firstLook) focus.firstLook = now;
+        focus.name = now.name;
+        focus.tag = now.tag;
+        focus.ms = Date.now() - insertSettledAt;
+        if (focus.name === "activity_id" || Date.now() > insertSettledAt + 8000) break;
+        await sleep(120);
+      }
+      assert(focus.name === "activity_id", `Insert left focus on ${focus.tag || "(no element)"} name="${focus.name}" after ${focus.attempts} looks / ${focus.ms} ms (first look ${JSON.stringify(focus.firstLook)})`);
       await capture(page, "03-insert-add-activity-en-1440");
       // Give a stray request the same chance to be delivered that the refresh had, so the pass means
       // "nothing was sent", not "nothing had arrived at the moment of counting".
@@ -596,7 +631,7 @@ async function main() {
         return false;
       })()`);
       await sleep(400);
-      return { total: refreshed.total, focused: focusedId, f5SettledMs: f5.ms, f5Writes: f5.writes };
+      return { total: refreshed.total, focused: focus.name, focusAttempts: focus.attempts, focusMs: focus.ms, focusFirstLook: focus.firstLook, f5SettledMs: f5.ms, f5Writes: f5.writes, f5OpenSeen: true, f5OpenIndex: openAt, afterOpenSettled: afterOpen.settled, afterOpenMs: afterOpen.ms };
     });
 
     await scenario("05", "Change captures a new chord, persists it across reload and runs the new binding; Reset restores the default", async () => {

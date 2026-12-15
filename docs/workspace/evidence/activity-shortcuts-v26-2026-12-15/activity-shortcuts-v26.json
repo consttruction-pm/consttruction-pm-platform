@@ -1,10 +1,10 @@
 {
   "contract": "cubi-activity-shortcuts-v26.v1",
   "baseUrl": "http://127.0.0.1:4235",
-  "gitHead": "f75c1ca33ee15aca3157ee5cb70a0dc6c8cb4417",
-  "testedCodeSha": "f75c1ca33ee15aca3157ee5cb70a0dc6c8cb4417",
+  "gitHead": "a8972a85168861dd73a0b2bdbe3f9b7228597400",
+  "testedCodeSha": "a8972a85168861dd73a0b2bdbe3f9b7228597400",
   "evidenceCommitSha": null,
-  "capturedAt": "2026-12-14T20:47:52.342Z",
+  "capturedAt": "2026-12-15T06:11:12.613Z",
   "helpTopics": [
     "https://docs.oracle.com/cd/G48902_01/client_help/en_US/63783.htm"
   ],
@@ -56,7 +56,7 @@
       "id": "01",
       "name": "F1 lists the whole catalogue with a key for every row and a reason for every unavailable command",
       "status": "pass",
-      "at": "2026-12-14T20:48:17.801Z"
+      "at": "2026-12-15T06:11:26.267Z"
     },
     {
       "filtered": 1,
@@ -64,12 +64,12 @@
       "id": "02",
       "name": "the dialog search narrows the catalogue and clearing it restores every row",
       "status": "pass",
-      "at": "2026-12-14T20:48:22.073Z"
+      "at": "2026-12-15T06:11:27.534Z"
     },
     {
-      "attempts": 2,
+      "attempts": 1,
       "trigger": "toolbar.refresh",
-      "repaintAfterMs": 1455,
+      "repaintAfterMs": 1619,
       "rowsBeforeRepaint": 28,
       "rowsAfterRepaint": 1,
       "hiddenAfterRepaint": 27,
@@ -79,25 +79,36 @@
       "id": "02b",
       "name": "a background repaint keeps the typed search, its filter and its caret",
       "status": "pass",
-      "at": "2026-12-14T20:48:37.716Z"
+      "at": "2026-12-15T06:11:31.770Z"
     },
     {
       "selected": 14,
-      "revision": "28→29",
+      "revision": "31→32",
       "id": "03",
       "name": "Ctrl+A selects the whole scope and Ctrl+S appends a saved layout revision",
       "status": "pass",
-      "at": "2026-12-14T20:48:46.593Z"
+      "at": "2026-12-15T06:11:36.918Z"
     },
     {
       "total": 14,
       "focused": "activity_id",
-      "f5SettledMs": 1666,
-      "f5Writes": 5,
+      "focusAttempts": 1,
+      "focusMs": 2,
+      "focusFirstLook": {
+        "name": "activity_id",
+        "tag": "INPUT",
+        "inDrawer": true
+      },
+      "f5SettledMs": 918,
+      "f5Writes": 4,
+      "f5OpenSeen": true,
+      "f5OpenIndex": 3,
+      "afterOpenSettled": true,
+      "afterOpenMs": 786,
       "id": "04",
       "name": "F5 re-reads the project and Insert opens the Add Activity drawer without writing",
       "status": "pass",
-      "at": "2026-12-14T20:48:53.942Z"
+      "at": "2026-12-15T06:11:44.138Z"
     },
     {
       "bound": "Ctrl+Alt+K",
@@ -106,7 +117,7 @@
       "id": "05",
       "name": "Change captures a new chord, persists it across reload and runs the new binding; Reset restores the default",
       "status": "pass",
-      "at": "2026-12-14T20:49:27.029Z"
+      "at": "2026-12-15T06:12:00.599Z"
     },
     {
       "duplicate": true,
@@ -114,7 +125,7 @@
       "id": "06",
       "name": "a duplicate chord and an unusable chord are refused and never stored",
       "status": "pass",
-      "at": "2026-12-14T20:49:31.132Z"
+      "at": "2026-12-15T06:12:06.034Z"
     },
     {
       "fa": 28,
@@ -122,7 +133,7 @@
       "id": "07",
       "name": "the dialog localises in fa/RTL at 1280×720 and fits en/LTR at 1920×1080",
       "status": "pass",
-      "at": "2026-12-14T20:49:39.502Z"
+      "at": "2026-12-15T06:12:18.618Z"
     },
     {
       "exceptions": 0,
@@ -131,7 +142,7 @@
       "id": "08",
       "name": "the whole run issued no exception, console error or 5xx",
       "status": "pass",
-      "at": "2026-12-14T20:49:39.502Z"
+      "at": "2026-12-15T06:12:18.620Z"
     }
   ],
   "screenshots": [
@@ -148,10 +159,6 @@
   "consoleErrors": [],
   "apiFailures": [],
   "interactionWrites": [
-    {
-      "method": "POST",
-      "url": "http://127.0.0.1:4235/api/projects/preview-rps-01/open"
-    },
     {
       "method": "POST",
       "url": "http://127.0.0.1:4235/api/projects/preview-rps-01/open"
