@@ -6,7 +6,8 @@ SC-30 replaced blind cites (a page number with nothing quotable beside it) with 
 cannot see from the diff:
 
 * the verdict table — for every (file, cited range) this unit touched, the blind and green row counts the committed
-  checker reports must stay exactly where SC-30 left them (`PAIRS`, `BLIND_AFTER`);
+  checker reports must stay exactly where SC-30 left them (`PAIRS`, `BLIND_AFTER`), except the one range SC-31
+  extended when it repaired a cite that landed after this unit was measured (noted under `PAIRS`);
 * the sentences — each quotation must resolve in the corpus, on a printed page inside the range it is cited as, and
   on the corpus line it resolved to when the unit landed (`SENTENCES`);
 * the two mechanisms that made the work non-obvious — a quotation is only visible to the checker if its marks do not
@@ -44,7 +45,7 @@ def checker_digest():
 # "blind" is NO-QUOTE or NOT-IN-CORPUS, "green" is AGREE or ANCHOR-AGREE, as the census counted them on the parent
 # commit a58908a58 and on this unit's tree.
 PAIRS = [
-    ("apps/web/e2e/projects-scenario-e2e.mjs", 22, 22, 6, 5, 0, 1),
+    ("apps/web/e2e/projects-scenario-e2e.mjs", 22, 22, 6, 5, 0, 2),  # SC-31: see the note below the table
     ("apps/web/e2e/projects-scenario-e2e.mjs", 24, 24, 1, 0, 0, 1),
     ("apps/web/e2e/projects-scenario-e2e.mjs", 113, 113, 5, 3, 1, 3),
     ("apps/web/e2e/projects-scenario-menu-state-e2e.mjs", 24, 24, 1, 0, 0, 1),
@@ -85,6 +86,15 @@ PAIRS = [
     ("tests/test_scenario_service.py", 20, 20, 1, 0, 0, 1),
 ]
 
+# One entry is not SC-30's own. SC-18w landed 459 lines in the probe while SC-31 was open, and ten of them cited a
+# printed page with no sentence beside it, which put that file at 24 blind rows against the ceiling of 14 below.
+# SC-31 repaired those ten rather than raising the ceiling, and one of them cites printed page 22 beside the same
+# sentence this range already paired, so the page-22 range of that file gained a second green row on the merged tree
+# while its blind count stayed at its pinned 5. That one number is amended to what the committed checker reads; the
+# ceiling, the monotonic asserts, and every other row of this table are untouched. This note deliberately spells
+# "printed page 22" rather than in the cite form: this file is inside the checker's scope, so a short form here would
+# add two blind rows of its own to the census it is describing.
+#
 # Remaining blind cites per touched file after SC-30. Citing a page without a sentence is still allowed, so this is a
 # ceiling rather than a target: new blind cites in these files must be repaired or recorded, not shipped silently.
 BLIND_AFTER = {

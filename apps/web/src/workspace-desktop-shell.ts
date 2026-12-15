@@ -46,6 +46,13 @@ import {
   type ReportGroupsDialogState,
 } from "./workspace-report-organizations.js";
 import {
+  isCodeDictionaryDialog,
+  readCodeDraft,
+  type CodeDictionaryDialogName,
+  type CodeDictionaryDialogState,
+  type NewCodeDraft,
+} from "./workspace-code-dictionary.js";
+import {
   readLevelResourcesForm,
   type LevelResourcesAction,
   type LevelResourcesActionPayload,
@@ -292,6 +299,8 @@ export type DesktopCommand =
   // stored group outline and batch registry contracts.
   | "dialog.report-groups"
   | "dialog.report-batches"
+  | "dialog.resource-codes"
+  | "dialog.project-codes"
   // Help v26 chapter 6: Tools > Level Resources reads the catalogue contract
   // and runs the authoritative leveled calculation through the settings CAS.
   | "dialog.level-resources"
@@ -511,6 +520,12 @@ export type DesktopShellState = {
    */
   reportGroups?: ReportGroupsDialogState | null;
   reportBatches?: ReportBatchesDialogState | null;
+  /**
+   * CB-36: one state per enterprise code dictionary window. The host owns the
+   * /p6/codes read and the create write; the shell only renders, as everywhere
+   * else in this module.
+   */
+  codeDictionaries?: Partial<Record<CodeDictionaryDialogName, CodeDictionaryDialogState | null>> | null;
   levelResources?: LevelResourcesDialogState | null;
   /**
    * File > Select Project Portfolio: the session's portfolio list and current choice, read
@@ -595,6 +610,13 @@ export type DesktopShellHandlers = {
    * the batch and the member-* actions edit the ordered draft members.
    */
   onReportBatches?: (action: ReportBatchesAction, draft: ReportBatchesDraft, batchId?: string) => void;
+  /**
+   * CB-36 dictionary submit for one of the two code windows. `action` is "create"
+   * (store `draft` as a code in this window's subject area) or "reload" (re-read
+   * the dictionary). The shell names neither a write nor a fetch as done; the host
+   * reports what the project service answered.
+   */
+  onCodeDictionary?: (name: CodeDictionaryDialogName, action: "create" | "reload", draft: NewCodeDraft) => void;
   /**
    * Level Resources submit or editor action. "reload" re-reads the catalogue,
    * "run" writes the draft through the settings CAS then executes the leveled
@@ -2456,6 +2478,7 @@ export function renderDesktopShell(
     scheduleCheck: state.scheduleCheck ?? null,
     reportWizard: state.reportWizard ?? null,
     reportGroups: state.reportGroups ?? null,
+    codeDictionaries: state.codeDictionaries ?? null,
     reportBatches: state.reportBatches ?? null,
     levelResources: state.levelResources ?? null,
     portfolio: state.portfolio ?? null,
@@ -2678,6 +2701,11 @@ export type DesktopDialogName = "shortcuts" | "about" | "filters" | "group-sort"
   // Help v26 Alt-F, L: File > Select Project Portfolio, a chooser over the projects this
   // session can read (pages.txt:2853-2862).
   | "select-portfolio"
+  // CB-36: the two enterprise code dictionaries Help's Dictionaries toolbar names
+  // (engineering-v26 pages.txt:3535-3543 Resource Codes, :3564-3575 Project Codes;
+  // user-guide-v26 pages.txt:3641-3668 and :3706-3720 for the procedures).
+  | "resource-codes"
+  | "project-codes"
   // Tools > Publish > Activity Layouts / Tracking Layouts (Help v26 printed pp.147 and
   // 161 of 187): the two Select-…-to-Publish registers, each over its own stored layout
   // list. Distinct from publish-announcement, which is the Project Web Site row (K103).
@@ -2991,6 +3019,10 @@ function dialogNameForCommand(command: string): DesktopDialogName | null {
     case "dialog.report-wizard": return "report-wizard";
     case "dialog.report-groups": return "report-groups";
     case "dialog.report-batches": return "report-batches";
+    // CB-36: Help's two Dictionaries rows each open their own window over the same
+    // stored dictionary, addressed by subject area.
+    case "dialog.resource-codes": return "resource-codes";
+    case "dialog.project-codes": return "project-codes";
     case "dialog.level-resources": return "level-resources";
     // Tools > Summarize's bare row (Alt-T, Z, and the toolbar icon) opens the
     // dialog. Help's two fly-out children deliberately fall through to
@@ -3997,6 +4029,19 @@ function bindHost(host: HTMLElement): void {
       const pressed = data.get(kind === "activity" ? "publishActivityLayoutsAction" : "publishTrackingLayoutsAction");
       const action: PublishLayoutsAction = isPublishLayoutsAction(pressed) ? pressed : "reload";
       runtime?.handlers.onPublishLayouts?.(kind, action, { selected: draft.selected });
+      return;
+    }
+    // CB-36: the two code dictionary windows. Each keeps its own state, and the
+    // pressed button decides whether the host re-reads the dictionary or stores the
+    // draft it just read; nothing here writes or fetches.
+    if (isCodeDictionaryDialog(dialogName)) {
+      const previous = runtime?.state.codeDictionaries?.[dialogName] ?? null;
+      const pressed = data.get("codeDictionaryAction");
+      runtime?.handlers.onCodeDictionary?.(
+        dialogName,
+        pressed === "create" ? "create" : "reload",
+        readCodeDraft(data, previous?.draft),
+      );
       return;
     }
     if (dialogName === "report-groups") {

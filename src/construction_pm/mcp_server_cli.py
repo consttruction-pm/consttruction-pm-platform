@@ -18,6 +18,7 @@ from .ai_action_read_tools import (
     BaselineVarianceReadDependencies,
     build_baseline_variance_tool,
 )
+from .ai_action_compliance_tools import build_compliance_dependencies
 from .ai_action_report_intelligence_tools import ReportToolDependencies
 from .ai_action_runtime import AIActionRuntimeError
 from .ai_action_tool_registry import build_ai_action_tools
@@ -163,6 +164,13 @@ def main() -> None:
         form_tools=form_deps,
         report_intelligence=ReportToolDependencies(
             report_api=report_api,
+            authorization_policy=policy,
+            project_access=project_access,
+        ),
+        # The stdio connector is what Qoder launches, so the compliance capability has to
+        # be reachable here too, over the store the connector was pointed at.
+        compliance=build_compliance_dependencies(
+            connection=conn,
             authorization_policy=policy,
             project_access=project_access,
         ),

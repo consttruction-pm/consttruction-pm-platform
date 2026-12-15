@@ -91,6 +91,7 @@ from ..p6_persisted_resource_leveling_resolver import (
 )
 from ..form_builder_api import FormBuilderAPI
 from ..ai_action_form_tools import FormToolDependencies
+from ..ai_action_compliance_tools import build_compliance_dependencies
 from ..ai_action_report_intelligence_tools import ReportToolDependencies
 from ..ai_gateway import CapabilityRegistry, UniversalCapabilityGateway
 from ..field_operations import (
@@ -1622,6 +1623,14 @@ class ProductionRuntime:
                 ),
                 report_intelligence=ReportToolDependencies(
                     report_api=report_api,
+                    authorization_policy=policy,
+                    project_access=project_access,
+                ),
+                # The same checker register the HTTP Project Checker mounts, so a
+                # compliance run from the assistant and one from the dialog land in
+                # one place instead of two histories.
+                compliance=build_compliance_dependencies(
+                    connection=connection,
                     authorization_policy=policy,
                     project_access=project_access,
                 ),

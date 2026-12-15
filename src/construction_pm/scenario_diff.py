@@ -111,6 +111,11 @@ NOT_COMPARED_DOMAINS: dict[str, str] = {
     "resources": "resource assignments are owned by the resource surface",
     "costs": "costs and expenses are owned by the cost surface",
     "documents": "documents are owned by the documents surface",
+    # The sheet's subject-area list counts issues as one of the project tables a reflection
+    # groups changes by, and the manual-deletion sentence on the same page counts Project
+    # Issues among the kinds a merge never removes. Neither read is done here, so the
+    # exclusion is stated rather than left as a silent absence from this mapping.
+    "issues": "project issues are owned by the issue register surface",
     "risks": (
         # G57535-02 printed p.23, not p.22: the Keep/Delete check boxes are p.22 (corpus
         # 15542, 15544) while the risk sentence sits above the `Page 23 of 61` footer (15610)

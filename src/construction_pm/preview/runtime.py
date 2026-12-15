@@ -64,6 +64,9 @@ from construction_pm.ai_action_global_change_tools import (
     GlobalChangeReadDependencies,
 )
 from construction_pm.ai_action_management_report_tools import ManagementReportDependencies
+from construction_pm.ai_action_compliance_tools import (
+    build_compliance_dependencies,
+)
 from construction_pm.ai_action_report_intelligence_tools import ReportToolDependencies
 from construction_pm.ai_action_project_plan_tools import build_project_plan_create_tool
 from construction_pm.ai_action_boundary import AIActionApprovalPolicy
@@ -2498,6 +2501,14 @@ def open_preview_runtime(
                     # run and a window run read one register and store one snapshot.
                     report_intelligence=ReportToolDependencies(
                         report_api=report_api,
+                        authorization_policy=policy,
+                        project_access=project_access,
+                    ),
+                    # The Project Checker's rule set, composed over this same connection:
+                    # the assistant's compliance answer and the dialog's saved report come
+                    # from one service and one register.
+                    compliance=build_compliance_dependencies(
+                        connection=connection,
                         authorization_policy=policy,
                         project_access=project_access,
                     ),
