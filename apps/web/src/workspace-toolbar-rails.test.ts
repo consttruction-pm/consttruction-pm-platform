@@ -505,8 +505,9 @@ test("rendering exposes both rails, every family and its Add or Remove control",
   // (administration_api.py:462-582, project_lifecycle_routes.py:7372 GET and :7392 POST,
   // tests/test_admin_currencies_v26.py), so that row was a lie rather than an illustration.
   // CB-36 moves it off the code dictionaries for the same reason. `p6_code_definition`
-  // stores a free-text subject_area (p6_code_repository.py:33, indexed at :83) and the
-  // deployed POST forwards whatever area the client names
+  // stores a free-text subject_area (`subject_area: str` at p6_code_repository.py:33,
+  // NOT NULL at :78, indexed at :83) and the deployed POST forwards whatever area the
+  // client names
   // (project_lifecycle_routes.py:9825), so Help's Resource Codes and Project Codes
   // windows (engineering-v26 pages.txt:3535-3543, :3564-3575) address a contract that
   // exists; both rows now carry their dialog command and neither is greyed.

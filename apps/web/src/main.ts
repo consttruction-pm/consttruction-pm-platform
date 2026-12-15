@@ -4443,11 +4443,13 @@ function renderApp(
   /**
    * Enterprise > Resource Codes / Project Codes host half (CB-36). Help gives the
    * Dictionaries toolbar two windows, and both addresses are the same stored
-   * table filtered by its free-text `subject_area` column
-   * (p6_code_repository.py:33, indexed at :83; the deployed POST forwards the area
-   * the client names, project_lifecycle_routes.py:9825). So each window re-reads
+   * table filtered by its free-text `subject_area` column (the field is
+   * `subject_area: str` at p6_code_repository.py:33, the column is NOT NULL at :78 and
+   * indexed at :83; the deployed POST forwards the area the client names,
+   * project_lifecycle_routes.py:9825). So each window re-reads
    * the whole dictionary rather than one area: ids are unique across the project's
-   * codes, not per area (PRIMARY KEY tenant_id, project_id, code_id), and refusing
+   * codes, not per area (PRIMARY KEY tenant_id, project_id, code_id at
+   * p6_code_repository.py:80), and refusing
    * a collision before sending it is what lets the form name the field at fault.
    */
   const codeDictionaryScopeKey = () => `${activeWorkspaceUserId || "anon"}:${state.context.project_id || "none"}`;

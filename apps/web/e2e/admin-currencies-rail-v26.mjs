@@ -68,7 +68,8 @@ const DENIAL = /no server contract|has no stored contract|no stored contract yet
  * currencies-scoped, and the reason it needed scoping was not the one first written here. This file
  * claimed the Dictionaries family "legitimately" carried the same "no stored contract" phrasing for
  * the code dictionaries; CB-36 measured that and it was false too - p6_code_definition has a free-text
- * subject_area (src/construction_pm/p6_code_repository.py:33) and POST /p6/codes forwards the area the
+ * subject_area (declared at src/construction_pm/p6_code_repository.py:33, stored NOT NULL at :78)
+ * and POST /p6/codes forwards the area the
  * client names (src/construction_pm/http/project_lifecycle_routes.py:9825), so both code rows were
  * greyed over a contract that ships, and their reasons are gone (apps/web/e2e/dictionary-codes-v26.mjs).
  * A currencies-scoped matcher is still the right instrument: it names the sentence this unit retired

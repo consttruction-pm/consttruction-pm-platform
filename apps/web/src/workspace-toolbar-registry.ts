@@ -150,8 +150,9 @@ const R = {
   // tests/test_admin_currencies_v26.py), so no rail row may claim otherwise.
   // CB-36: these two "no stored contract yet" reasons went out with the rows that
   // used them. They were false: `p6_code_definition` carries a free-text
-  // `subject_area` column (p6_code_repository.py:33, indexed at :83) and the
-  // deployed POST /p6/codes forwards whatever area the client names
+  // `subject_area` column (`subject_area: str` at p6_code_repository.py:33, NOT NULL at
+  // :78, indexed at :83) and the deployed POST /p6/codes forwards whatever area the
+  // client names
   // (project_lifecycle_routes.py:9825), so Resource Codes and Project Codes are
   // the same stored dictionary read through another area.
   // CB-15: report generation itself is served (`p6-report-api.v1` stores
@@ -416,7 +417,7 @@ export const TOOLBAR_COMMANDS: readonly ToolbarCommandDefinition[] = [
   cmd("dict.activity-codes", { en: "Activity Codes", fa: "کدهای فعالیت" }, "columns", ["dictionaries"], run("tools.activity-codes"), { windows: scheduleOnly, disabledReason: whenWindow(scheduleOnly, (context) => (context.capabilities.hasActivities ? null : R.activities)) }),
   // CB-36: both rows used to be greyed with "no stored contract yet" while carrying
   // `admin.language` as their target. The dictionary stores a subject_area column
-  // (p6_code_repository.py:33, POST forwards any area at
+  // (p6_code_repository.py:33 declares it, :78 stores it, POST forwards any area at
   // project_lifecycle_routes.py:9825, and the seeded activity codes prove the round
   // trip), so the claim was false and the target was a placeholder. Help gives both
   // rows the window column `All` and says each opens its own dialog box

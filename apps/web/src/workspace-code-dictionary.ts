@@ -11,8 +11,9 @@
  * matching resource rows at :3706-3720).
  *
  * Both addresses are the same stored table: `p6_code_definition` carries a free
- * `subject_area` column (p6_code_repository.py:33, indexed at :83) and the
- * deployed POST /p6/codes forwards whatever area the client names
+ * `subject_area` column (`subject_area: str` at p6_code_repository.py:33, stored
+ * NOT NULL at :78, indexed at :83) and the deployed POST /p6/codes forwards whatever
+ * area the client names
  * (project_lifecycle_routes.py:9825). What the deployment does *not* offer is an
  * edit or a delete of a stored definition: the repository raises
  * IMMUTABLE_CODE_DEFINITION for any change to an existing row

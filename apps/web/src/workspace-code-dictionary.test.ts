@@ -10,10 +10,11 @@
  * :3662-3668 "Create project code values", :3706-3720 the resource rows).
  *
  * Every assertion below is over the stored contract that the deployment really
- * has: `p6_code_definition.subject_area` is free text (p6_code_repository.py:33),
- * POST /p6/codes forwards the area and scope the client names
- * (project_lifecycle_routes.py:9825), and the primary key is
- * (tenant_id, project_id, code_id) - not per area (p6_code_repository.py:83-86).
+ * has: `p6_code_definition.subject_area` is a free-text column (`subject_area: str`
+ * at p6_code_repository.py:33, stored NOT NULL at :78), POST /p6/codes forwards the
+ * area and scope the client names (project_lifecycle_routes.py:9825), and the primary
+ * key is (tenant_id, project_id, code_id) - per code, not per area
+ * (p6_code_repository.py:76-81, PRIMARY KEY at :80).
  */
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -210,7 +211,7 @@ test("validateNewCode points at the field it refuses", () => {
   const sameArea = validateNewCode(draft({ codeId: "resp_dept" }), dictionary, "RESOURCE");
   assert.ok(!sameArea.ok && sameArea.code === "CODE_ID_TAKEN_IN_AREA");
   // Same id, other area: the primary key is per code, not per area
-  // (p6_code_repository.py:83-86), so this is a collision too.
+  // (p6_code_repository.py:80), so this is a collision too.
   const otherArea = validateNewCode(draft({ codeId: "discipline" }), dictionary, "PROJECT");
   assert.ok(!otherArea.ok && otherArea.code === "CODE_ID_TAKEN_IN_OTHER_AREA");
   // The service keys a value by value_id and prints `value`; a pair that differs

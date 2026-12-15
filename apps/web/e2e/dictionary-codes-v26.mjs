@@ -14,7 +14,8 @@
  * Before this unit both rail rows were greyed on the reason "a resource code
  * dictionary has no stored contract yet" and pointed at `admin.language`. The claim
  * is false against the shipped contract: `p6_code_definition.subject_area` is free
- * text (src/construction_pm/p6_code_repository.py:33, indexed at :83), POST /p6/codes
+ * text (`subject_area: str` at src/construction_pm/p6_code_repository.py:33, stored
+ * NOT NULL at :78, indexed at :83), POST /p6/codes
  * forwards the area and scope the client names
  * (src/construction_pm/http/project_lifecycle_routes.py:9825), and the seeded
  * activity codes already round-trip through that route on the Details tab.
