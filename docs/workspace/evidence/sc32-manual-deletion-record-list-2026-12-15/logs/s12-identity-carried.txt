@@ -1,0 +1,76 @@
+path apps/web/e2e/projects-scenario-e2e.mjs
+head A 9fea6cdaf (2148 lines)   head B HEAD (2607 lines)
+scenarios in file at A: 16  ids=S1,S10,S11,S12,S13,S14,S2,S2b,S3,S4,S4b,S5,S6,S7,S8,S9
+scenarios in file at B: 18  ids=S1,S10,S11,S12,S13,S14,S16,S2,S2b,S3,S4,S4b,S5,S5b,S6,S7,S8,S9
+marker coverage at A: 1560 of 2148 lines
+scenarios only at A: none   only at B: S16,S5b   every asked id located: True
+controls: planted-append detected=True  distinct-bodies-differ=True
+  S1   lines   16 ->   16  bytes   691 ->   691  sha c4c3cc8cb34f -> c4c3cc8cb34f  IDENTICAL
+      body digest both heads: c4c3cc8cb34f
+  S2   lines   21 ->   21  bytes  1394 ->  1394  sha 0513d4cc6d46 -> 0513d4cc6d46  IDENTICAL
+      body digest both heads: 0513d4cc6d46
+  S2b  lines   34 ->   34  bytes  2155 ->  2155  sha f6e940ad9c1d -> f6e940ad9c1d  IDENTICAL
+      body digest both heads: f6e940ad9c1d
+  S3   lines   18 ->   18  bytes  1019 ->  1019  sha 110ed126e8da -> 110ed126e8da  IDENTICAL
+      body digest both heads: 110ed126e8da
+  S4   lines   28 ->   28  bytes  2031 ->  2031  sha 2dddb95340c4 -> 2dddb95340c4  IDENTICAL
+      body digest both heads: 2dddb95340c4
+  S4b  lines  102 ->  107  bytes  6442 ->  6551  sha 8a10cf8ae1b6 -> d387570e398d  DIFFERS
+      attribution: equals main's version here and the fork's version at A — this unit edited nothing inside it; main's content arrived underneath
+      +103 A: <absent>
+        B: 
+      +104 A: <absent>
+        B: let s5painted = null;
+      +105 A: <absent>
+        B: let s5apply = null;
+      +106 A: <absent>
+        B: let s5applyVia = null;
+      +107 A: <absent>
+        B: let s5captureState = null;
+  S5   lines   40 ->   72  bytes  2952 ->  5430  sha aca35af1db49 -> 0ae2e984bb97  DIFFERS
+      attribution: equals main's version here and the fork's version at A — this unit edited nothing inside it; main's content arrived underneath
+      +3 A: await page.evaluate(`(() => {
+        B: // SC-18's witness needs the apply's own answer and the painted notice of the same moment, so the
+      +4 A: document.querySelector("[data-scenario-merge-dialog] [data-scenario-merge]")?.click();
+        B: // capture goes on before the click and the read happens as soon as the dialog is gone. Two doors, b
+      +5 A: return true;
+        B: // opened before the click: the page's own `fetch`, and the DevTools network stack behind it.
+      +6 A: })()`);
+        B: await installMergeCapture(page);
+      +7 A: // scenario-merge-dialog.ts closes and unmounts the dialog on a successful
+        B: const net = observeMergeApply(page);
+      +8 A: // apply and leaves it open with the refusal code in [data-scenario-notice]
+        B: await page.evaluate(`(() => {
+      (first 6 differing lines shown)
+  S8   lines  128 ->  128  bytes  8014 ->  8014  sha 8852969bfb63 -> 8852969bfb63  IDENTICAL
+      body digest both heads: 8852969bfb63
+  S9   lines  110 ->  110  bytes  8243 ->  8243  sha 23126df5073c -> 23126df5073c  IDENTICAL
+      body digest both heads: 23126df5073c
+  S10  lines  159 ->  159  bytes 11484 -> 11484  sha bf9bbcdf928a -> bf9bbcdf928a  IDENTICAL
+      body digest both heads: bf9bbcdf928a
+  S11  lines  150 ->  150  bytes  9731 ->  9731  sha 175c38ef4e49 -> 175c38ef4e49  IDENTICAL
+      body digest both heads: 175c38ef4e49
+  S12  lines  254 ->  254  bytes 19084 -> 19084  sha ce27de697a07 -> ce27de697a07  IDENTICAL
+      body digest both heads: ce27de697a07
+  S13  lines  178 ->  178  bytes 12212 -> 12212  sha 358207420f7b -> 358207420f7b  IDENTICAL
+      body digest both heads: 358207420f7b
+  S14  lines  205 ->  205  bytes 13547 -> 13547  sha 7e53afba1da0 -> 7e53afba1da0  IDENTICAL
+      body digest both heads: 7e53afba1da0
+  S6   lines   18 ->   18  bytes  1082 ->  1082  sha 3e9310e77da3 -> 3e9310e77da3  IDENTICAL
+      body digest both heads: 3e9310e77da3
+  S7   lines   99 ->  105  bytes  6958 ->  7452  sha 6307e48c6e4f -> d56ac8a56099  DIFFERS
+      attribution: equals main's version here and the fork's version at A — this unit edited nothing inside it; main's content arrived underneath
+      +100 A: <absent>
+        B: 
+      +101 A: <absent>
+        B: // S16 is last on purpose: it leaves the workspace in Persian, and every scenario above it judges
+      +102 A: <absent>
+        B: // English literals. It is the half SC-18 left owed — the fix-log pins both locales in
+      +103 A: <absent>
+        B: // apps/web/src/scenario-merge-dialog.test.ts, but nothing had read the notice off a painted page in
+      +104 A: <absent>
+        B: // either, and the Persian one is the sentence the operator in question actually sees.
+      +105 A: <absent>
+        B: // Help p.23: “We suggest opening and scheduling the source project after merging changes into it.”
+      (first 6 differing lines shown)
+VERDICT: S12-LEG BODIES IDENTICAL
