@@ -252,6 +252,18 @@ import {
   type PublishLayoutsAction,
   type PublishLayoutsDialogState,
 } from "./workspace-publish-layouts.js";
+import {
+  CODE_DICTIONARY_DIALOGS,
+  CODE_DICTIONARY_SCOPE_KIND,
+  defaultCodeDictionaryState,
+  defaultNewCodeDraft,
+  dictionaryReadResult,
+  validateNewCode,
+  type CodeDictionaryDialogName,
+  type CodeDictionaryDialogState,
+  type NewCodeDraft,
+} from "./workspace-code-dictionary.js";
+import { createCodeDefinition, loadCodeDictionary } from "./workspace-codes.js";
 import { mountWorkspaceExpensesPage } from "./workspace-expenses.js";
 import { mountWorkspaceRisksPage } from "./workspace-risks.js";
 import { mountWorkspaceReportsPage } from "./workspace-reports.js";
@@ -262,6 +274,7 @@ import { downloadActivityWorkbook, saveWorkbookDownload } from "./workspace-acti
 import { mountWorkspaceBackupPage } from "./workspace-backup.js";
 import { mountWorkspaceComparisonsDialog } from "./workspace-comparisons.js";
 import { mountWorkspaceApplyActualsDialog } from "./workspace-apply-actuals.js";
+import { mountWorkspaceProjectCheckerDialog } from "./workspace-project-checker.js";
 import { mountWorkspaceUpdateProgressDialog } from "./workspace-update-progress.js";
 import { mountWorkspaceIssueNavigatorDialog } from "./workspace-issue-navigator.js";
 import { mountWorkspaceGlobalChangesDialog } from "./workspace-global-changes.js";
@@ -648,6 +661,23 @@ function currentReportGroupsState(): ReportGroupsDialogState {
 }
 function currentReportBatchesState(): ReportBatchesDialogState {
   return reportBatchesState ?? defaultReportBatchesState();
+}
+/**
+ * Enterprise > Resource Codes / Project Codes (Help v26 Dictionaries toolbar,
+ * engineering-v26 pages.txt:3535-3543 and :3564-3575). Two windows, one stored
+ * dictionary: each keeps its own draft and its own "read" flag, and both are
+ * dropped when the user or project changes because the code table is scoped to a
+ * project revision. Host-owned like every other dialog state - the shell never
+ * fetches.
+ */
+const codeDictionaryStates: Partial<Record<CodeDictionaryDialogName, CodeDictionaryDialogState>> = {};
+let codeDictionaryKey = "";
+const codeDictionaryLoading: Record<CodeDictionaryDialogName, boolean> = {
+  "resource-codes": false,
+  "project-codes": false,
+};
+function currentCodeDictionaryState(name: CodeDictionaryDialogName): CodeDictionaryDialogState {
+  return codeDictionaryStates[name] ?? defaultCodeDictionaryState(name);
 }
 /** Help's "Save Report To" as a browser download; nothing but the report leaves the page. */
 function downloadScheduleCheckReport(fileName: string, report: ScheduleCheckReport): void {
@@ -2071,6 +2101,11 @@ function captureWorkspaceDrafts(container: HTMLElement): WorkspaceDraft[] {
     // and Help's third letter (Alt-T, Z, O / A) move it, and a render that follows such a command
     // would otherwise restore the choice the DOM still held over the one the key just made.
     if (field.matches('dialog[data-desktop-dialog="summarize"] input[name="summarizeScope"]')) return;
+    // Enterprise > Resource Codes / Project Codes mirror the host-owned create
+    // draft: after a stored code the host clears it, and reviving the typed row from
+    // the previous render would leave the form holding a code the dictionary now
+    // refuses as a duplicate.
+    if (owningDialog === "resource-codes" || owningDialog === "project-codes") return;
     if (field instanceof HTMLInputElement && ["hidden", "file", "submit", "button", "reset"].includes(field.type)) return;
     const key = workspaceDraftKey(field);
     if (!key.split("::")[1]) return;
@@ -2092,6 +2127,8 @@ function restoreWorkspaceDrafts(container: HTMLElement, drafts: readonly Workspa
     const owningDialog = field.closest<HTMLDialogElement>("dialog[data-desktop-dialog]")?.dataset.desktopDialog;
     if (owningDialog === "page-setup" || owningDialog === "check-schedule" || owningDialog === "report-wizard") return;
     if (field.matches('dialog[data-desktop-dialog="summarize"] input[name="summarizeScope"]')) return;
+    // See the capture above: the code-dictionary forms are host state, not DOM.
+    if (owningDialog === "resource-codes" || owningDialog === "project-codes") return;
     const draft = remaining.get(workspaceDraftKey(field));
     if (!draft) return;
     field.value = draft.value;
@@ -2414,19 +2451,32 @@ function renderApp(
    * grid. The server stays the sole authority; every refusal is surfaced as
    * its stable error code with an honest bilingual line.
    */
-  const scenarioOperationNotice = (message: string, kind: "ok" | "error"): void => {
-    // The notice sits inside the Projects register, the window the command
-    // belongs to, mirroring the activity table's operation notice.
-    const host = container.querySelector<HTMLElement>("[data-project-register]") ?? container;
+  let lastScenarioOperationNotice: { message: string; kind: "ok" | "error" } | null = null;
+  const mountScenarioOperationNotice = (): void => {
+    // Paints the remembered line into whichever Projects register is currently mounted. `renderApp` rebuilds
+    // the whole shell (main.ts:2151), so a notice painted before a refresh exists only until that refresh
+    // repaints; this function is what makes it survive the repaint it caused.
+    const held = lastScenarioOperationNotice;
+    if (!held) return;
+    const register = container.querySelector<HTMLElement>("[data-project-register]");
+    // The operator has left the register the command belonged to; a stale line in another window would be a
+    // worse answer than no line, so the notice is simply not re-mounted there.
+    if (!register) return;
     let notice = container.querySelector<HTMLElement>("[data-scenario-operation-notice]");
     if (!notice) {
       notice = document.createElement("p");
       notice.dataset.scenarioOperationNotice = "true";
     }
-    notice.dataset.state = kind;
-    notice.setAttribute("role", kind === "error" ? "alert" : "status");
-    notice.textContent = message;
-    if (!notice.isConnected) host.prepend(notice);
+    notice.dataset.state = held.kind;
+    notice.setAttribute("role", held.kind === "error" ? "alert" : "status");
+    notice.textContent = held.message;
+    if (!notice.isConnected) register.prepend(notice);
+  };
+  const scenarioOperationNotice = (message: string, kind: "ok" | "error"): void => {
+    // The notice sits inside the Projects register, the window the command
+    // belongs to, mirroring the activity table's operation notice.
+    lastScenarioOperationNotice = { message, kind };
+    mountScenarioOperationNotice();
   };
   const runScenarioContextCommand = async (
     command: ScenarioContextCommand,
@@ -2525,7 +2575,13 @@ function renderApp(
         // open project; a background source must not hijack the workspace.
         const after = currentWorkspaceState;
         if (after && after.context.project_id === previewed.data.source.project_id) {
-          void refreshWorkspaceAfterWbsMutation(null);
+          // That re-read ends in `renderApp`, which rebuilds the shell (main.ts:2151) and unmounts the notice
+          // painted a line above. The witness of 05:48:20.890Z caught exactly this: the apply was real — source
+          // duration 8, an `applied` entry in the merge history — and p.23's instruction was gone from the
+          // register within the refresh, so no operator could read it. Re-mount it once the repaint lands.
+          void refreshWorkspaceAfterWbsMutation(null).then(mountScenarioOperationNotice, () => {
+            // The refresh reports its own refusal through the status line; the notice stays where it was.
+          });
         }
         // DEC-008: this reflection merges once, so its own row's merge entry has to go
         // disabled on the register without the user reloading the page (p.25).
@@ -3838,6 +3894,22 @@ function renderApp(
         });
         return;
       }
+      case "tools.project-checker": {
+        // Help v26 Ch.11 step 1: "Choose Tools, Project Checker." The dialog's fields are Ch.14's
+        // printed "Page 116 of 187" — Available Projects / Add to list / Selected Projects, the three
+        // Options checkboxes and the Report checkboxes — and the window posts cubi-project-checker.v1
+        // for them rather than guessing: the projects come from GET /p6/project-checker, the option
+        // vocabulary from /catalogue, and the run's numbers from the register the same request writes.
+        // Nothing here recomputes a check: the report the window shows is the document the server
+        // stored, and the link opens that same document rendered server-side
+        // (tests/test_project_checker_routes.py pins both halves).
+        mountWorkspaceProjectCheckerDialog({
+          transport: new FetchApiTransport(window.location.origin),
+          context: state.context,
+          locale: state.locale,
+        });
+        return;
+      }
       case "tools.update-progress": {
         // Help v26 Ch.14 (printed "Page 181 of 187"): Update Progress is a dialog of its own on
         // the open project — a New Data Date field, the three "Update Progress For" rules, and
@@ -4402,6 +4474,119 @@ function renderApp(
       error: null,
     });
     publishLayoutsReopen(kind);
+  };
+
+  /**
+   * Enterprise > Resource Codes / Project Codes host half (CB-36). Help gives the
+   * Dictionaries toolbar two windows, and both addresses are the same stored
+   * table filtered by its free-text `subject_area` column (the field is
+   * `subject_area: str` at p6_code_repository.py:33, the column is NOT NULL at :78 and
+   * indexed at :83; the deployed POST forwards the area the client names,
+   * project_lifecycle_routes.py:9825). So each window re-reads
+   * the whole dictionary rather than one area: ids are unique across the project's
+   * codes, not per area (PRIMARY KEY tenant_id, project_id, code_id at
+   * p6_code_repository.py:80), and refusing
+   * a collision before sending it is what lets the form name the field at fault.
+   */
+  const codeDictionaryScopeKey = () => `${activeWorkspaceUserId || "anon"}:${state.context.project_id || "none"}`;
+  const codeDictionaryReopen = (name: CodeDictionaryDialogName): void => {
+    renderAppPreservingDrafts(container, state, persistence);
+    openDesktopDialog(desktopHost, name, { notify: false });
+  };
+  const storeCodeDictionary = (
+    name: CodeDictionaryDialogName,
+    patch: Partial<CodeDictionaryDialogState>,
+  ): void => {
+    codeDictionaryStates[name] = { ...currentCodeDictionaryState(name), ...patch };
+  };
+  const openCodeDictionary = async (name: CodeDictionaryDialogName): Promise<void> => {
+    const key = codeDictionaryScopeKey();
+    if (codeDictionaryKey !== key) {
+      for (const dialog of CODE_DICTIONARY_DIALOGS) {
+        codeDictionaryStates[dialog] = defaultCodeDictionaryState(dialog);
+      }
+    }
+    codeDictionaryKey = key;
+    if (codeDictionaryLoading[name]) {
+      codeDictionaryReopen(name);
+      return;
+    }
+    codeDictionaryLoading[name] = true;
+    storeCodeDictionary(name, { busy: true, error: null });
+    codeDictionaryReopen(name);
+    try {
+      const loaded = await loadCodeDictionary(aiTransport, state.context);
+      // A read replaces the previous outcome: `dictionaryReadResult` drops the stored
+      // notice, the refusal and the refused text, so a reopened window cannot confirm a
+      // code the operator stored in an earlier visit.
+      codeDictionaryStates[name] = dictionaryReadResult(
+        name,
+        currentCodeDictionaryState(name),
+        loaded.ok ? { ok: true, dictionary: loaded.data } : { ok: false, error: loaded.error.code },
+      );
+    } finally {
+      codeDictionaryLoading[name] = false;
+      codeDictionaryReopen(name);
+    }
+  };
+  const applyCodeDictionary = async (
+    name: CodeDictionaryDialogName,
+    action: "create" | "reload",
+    draft: NewCodeDraft,
+  ): Promise<void> => {
+    if (action === "reload") {
+      await openCodeDictionary(name);
+      return;
+    }
+    const current = currentCodeDictionaryState(name);
+    const verdict = validateNewCode(draft, current.dictionary, current.subjectArea);
+    if (!verdict.ok) {
+      // Field-level refusal: nothing is sent, so the dictionary cannot have moved
+      // and the rows on screen stay truthful.
+      storeCodeDictionary(name, {
+        draft,
+        refusal: { field: verdict.field, code: verdict.code },
+        storedCodeId: null,
+        busy: false,
+        error: null,
+      });
+      codeDictionaryReopen(name);
+      return;
+    }
+    storeCodeDictionary(name, { draft, refusal: null, busy: true, error: null });
+    codeDictionaryReopen(name);
+    const created = await createCodeDefinition(aiTransport, state.context, {
+      codeId: verdict.payload.codeId,
+      name: verdict.payload.name,
+      subjectArea: verdict.payload.subjectArea,
+      scopeKind: CODE_DICTIONARY_SCOPE_KIND,
+      // An enterprise dictionary row is named by the enterprise it belongs to. The
+      // deployed table still stores it under the opened project (BackendScope is
+      // built from the route's context), so this is the scope P6 records, not a
+      // claim that the row leaves the project's table.
+      scopeKey: state.context.tenant_id,
+      values: verdict.payload.values,
+    });
+    if (!created.ok) {
+      storeCodeDictionary(name, { busy: false, error: created.error.code, storedCodeId: null });
+      codeDictionaryReopen(name);
+      return;
+    }
+    // Help's window is a table of stored codes, so the new row is reported only
+    // once the dictionary read returns it - the same rule the activity pane follows.
+    const loaded = await loadCodeDictionary(aiTransport, state.context);
+    storeCodeDictionary(name, loaded.ok
+      ? {
+          dictionary: loaded.data,
+          draft: defaultNewCodeDraft(),
+          refusal: null,
+          busy: false,
+          error: null,
+          read: true,
+          storedCodeId: verdict.payload.codeId,
+        }
+      : { busy: false, error: loaded.error.code, storedCodeId: verdict.payload.codeId });
+    codeDictionaryReopen(name);
   };
 
   /**
@@ -5111,6 +5296,13 @@ function renderApp(
       // files this session wrote. Without this pass the dialogs show their loading state.
       publishActivityLayouts: currentPublishLayouts("activity"),
       publishTrackingLayouts: currentPublishLayouts("tracking"),
+      // Enterprise > Resource Codes / Project Codes: the dictionary the host read
+      // and the create draft each window is holding. Without this pass the dialogs
+      // show their loading state forever.
+      codeDictionaries: {
+        "resource-codes": currentCodeDictionaryState("resource-codes"),
+        "project-codes": currentCodeDictionaryState("project-codes"),
+      },
     },
     {
       onWindowOpen: activateWindow,
@@ -5228,7 +5420,13 @@ function renderApp(
         // open, so the dialog never renders a layout the stored contract does not hold.
         if (name === "publish-activity-layouts") void openPublishLayouts("activity");
         if (name === "publish-tracking-layouts") void openPublishLayouts("tracking");
+        // Enterprise > Resource Codes / Project Codes both read the stored code
+        // dictionary on open, so neither window can list a code the table lacks.
+        if (name === "resource-codes" || name === "project-codes") void openCodeDictionary(name);
         // publish-announcement is static: the announcement dialog has no fetch.
+      },
+      onCodeDictionary: (name, action, draft) => {
+        void applyCodeDictionary(name, action, draft);
       },
       onReportWizard: (action, payload) => {
         void applyReportWizard(action, payload);

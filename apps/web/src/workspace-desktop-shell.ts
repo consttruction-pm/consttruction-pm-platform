@@ -46,6 +46,13 @@ import {
   type ReportGroupsDialogState,
 } from "./workspace-report-organizations.js";
 import {
+  isCodeDictionaryDialog,
+  readCodeDraft,
+  type CodeDictionaryDialogName,
+  type CodeDictionaryDialogState,
+  type NewCodeDraft,
+} from "./workspace-code-dictionary.js";
+import {
   readLevelResourcesForm,
   type LevelResourcesAction,
   type LevelResourcesActionPayload,
@@ -209,6 +216,11 @@ export type DesktopCommand =
   // command instead of parking the user on the Tracking window that stood in for it while no
   // such surface existed.
   | "tools.apply-actuals"
+  // Help v26 Ch.11 step 1 (printed "Page 30 of 31"): "Choose Tools, Project Checker". CUBI ships
+  // that dialog over the cubi-project-checker.v1 family (workspace-project-checker.ts), so the row
+  // opens the window instead of being a menu label with nothing behind it. Help's shortcut-key page
+  // binds no chord to this row, so the row carries no accelerator either.
+  | "tools.project-checker"
   // Help v26 Ch.14 (printed "Page 181 of 187" and "Page 182 of 187") gives Update Progress its
   // own dialog: the New Data Date field, the "Update Progress For" rules, the recalculation
   // switch, and the Apply step that moves the data date. CUBI ships that dialog over
@@ -282,6 +294,8 @@ export type DesktopCommand =
   // stored group outline and batch registry contracts.
   | "dialog.report-groups"
   | "dialog.report-batches"
+  | "dialog.resource-codes"
+  | "dialog.project-codes"
   // Help v26 chapter 6: Tools > Level Resources reads the catalogue contract
   // and runs the authoritative leveled calculation through the settings CAS.
   | "dialog.level-resources"
@@ -487,6 +501,12 @@ export type DesktopShellState = {
    */
   reportGroups?: ReportGroupsDialogState | null;
   reportBatches?: ReportBatchesDialogState | null;
+  /**
+   * CB-36: one state per enterprise code dictionary window. The host owns the
+   * /p6/codes read and the create write; the shell only renders, as everywhere
+   * else in this module.
+   */
+  codeDictionaries?: Partial<Record<CodeDictionaryDialogName, CodeDictionaryDialogState | null>> | null;
   levelResources?: LevelResourcesDialogState | null;
   /**
    * File > Select Project Portfolio: the session's portfolio list and current choice, read
@@ -564,6 +584,13 @@ export type DesktopShellHandlers = {
    * the batch and the member-* actions edit the ordered draft members.
    */
   onReportBatches?: (action: ReportBatchesAction, draft: ReportBatchesDraft, batchId?: string) => void;
+  /**
+   * CB-36 dictionary submit for one of the two code windows. `action` is "create"
+   * (store `draft` as a code in this window's subject area) or "reload" (re-read
+   * the dictionary). The shell names neither a write nor a fetch as done; the host
+   * reports what the project service answered.
+   */
+  onCodeDictionary?: (name: CodeDictionaryDialogName, action: "create" | "reload", draft: NewCodeDraft) => void;
   /**
    * Level Resources submit or editor action. "reload" re-reads the catalogue,
    * "run" writes the draft through the settings CAS then executes the leveled
@@ -1519,6 +1546,13 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
         // activities. Enabled whenever the workspace has activities loaded, which
         // is the same state that makes the Activities window the active window.
         { id: "tools.check-schedule", label: { en: "Check Schedule…", fa: "بررسی زمان‌بندی…" }, command: "dialog.check-schedule", disabledReason: caps.hasActivities ? undefined : unavailable(REASONS.activities, locale) },
+        // Help v26 Ch.11 "Project Checker" (printed "Page 29 of 31" to "Page 31 of 31"), with the
+        // dialog's own field list in Ch.14 "Project Checker Dialog Box" (printed "Page 116 of 187").
+        // The window runs the 22 checks against the projects a reader adds to the list and reads the
+        // register back, so the row is offered whenever a project is open: the checker assesses
+        // project data, not a selection of activities, and Help's SQLite sentence gives every user
+        // access. The server's privilege box stays the authority.
+        { id: "tools.project-checker", label: { en: "Project Checker…", fa: "بررسی پروژه…" }, command: "tools.project-checker" },
         // Help v26 chapter 6 (Tools menu): Level Resources opens the leveling
         // dialog over the catalogue contract and runs the leveled calculation.
         // The chord is Help's own (Using Shortcut Keys, PDF p.46): <Shift>+<F9>.
@@ -2383,6 +2417,7 @@ export function renderDesktopShell(
     scheduleCheck: state.scheduleCheck ?? null,
     reportWizard: state.reportWizard ?? null,
     reportGroups: state.reportGroups ?? null,
+    codeDictionaries: state.codeDictionaries ?? null,
     reportBatches: state.reportBatches ?? null,
     levelResources: state.levelResources ?? null,
     portfolio: state.portfolio ?? null,
@@ -2596,6 +2631,11 @@ export type DesktopDialogName = "shortcuts" | "about" | "filters" | "group-sort"
   // Help v26 Alt-F, L: File > Select Project Portfolio, a chooser over the projects this
   // session can read (pages.txt:2853-2862).
   | "select-portfolio"
+  // CB-36: the two enterprise code dictionaries Help's Dictionaries toolbar names
+  // (engineering-v26 pages.txt:3535-3543 Resource Codes, :3564-3575 Project Codes;
+  // user-guide-v26 pages.txt:3641-3668 and :3706-3720 for the procedures).
+  | "resource-codes"
+  | "project-codes"
   // Tools > Publish > Activity Layouts / Tracking Layouts (Help v26 printed pp.147 and
   // 161 of 187): the two Select-…-to-Publish registers, each over its own stored layout
   // list. Distinct from publish-announcement, which is the Project Web Site row (K103).
@@ -2909,6 +2949,10 @@ function dialogNameForCommand(command: string): DesktopDialogName | null {
     case "dialog.report-wizard": return "report-wizard";
     case "dialog.report-groups": return "report-groups";
     case "dialog.report-batches": return "report-batches";
+    // CB-36: Help's two Dictionaries rows each open their own window over the same
+    // stored dictionary, addressed by subject area.
+    case "dialog.resource-codes": return "resource-codes";
+    case "dialog.project-codes": return "project-codes";
     case "dialog.level-resources": return "level-resources";
     // Tools > Summarize's bare row (Alt-T, Z, and the toolbar icon) opens the
     // dialog. Help's two fly-out children deliberately fall through to
@@ -3903,6 +3947,19 @@ function bindHost(host: HTMLElement): void {
       const pressed = data.get(kind === "activity" ? "publishActivityLayoutsAction" : "publishTrackingLayoutsAction");
       const action: PublishLayoutsAction = isPublishLayoutsAction(pressed) ? pressed : "reload";
       runtime?.handlers.onPublishLayouts?.(kind, action, { selected: draft.selected });
+      return;
+    }
+    // CB-36: the two code dictionary windows. Each keeps its own state, and the
+    // pressed button decides whether the host re-reads the dictionary or stores the
+    // draft it just read; nothing here writes or fetches.
+    if (isCodeDictionaryDialog(dialogName)) {
+      const previous = runtime?.state.codeDictionaries?.[dialogName] ?? null;
+      const pressed = data.get("codeDictionaryAction");
+      runtime?.handlers.onCodeDictionary?.(
+        dialogName,
+        pressed === "create" ? "create" : "reload",
+        readCodeDraft(data, previous?.draft),
+      );
       return;
     }
     if (dialogName === "report-groups") {
