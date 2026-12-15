@@ -280,20 +280,81 @@ async function closeDictionaryWindow(page, name) {
 }
 
 /**
+ * Record every click the document sees on a rail row, so a press that did nothing can be
+ * told apart from a press that never reached the row. Page-side instrument only: it issues
+ * no request and changes no product state.
+ */
+async function armClickSensor(page) {
+  return page.evaluate(`(() => {
+    window.__cb36Clicks = [];
+    if (!window.__cb36Armed) {
+      document.addEventListener("click", (event) => {
+        const row = event.target?.closest?.("[data-tool-rail-button]");
+        (window.__cb36Clicks ??= []).push({
+          trusted: event.isTrusted,
+          onRow: row?.dataset.toolCommandId ?? null,
+          prevented: event.defaultPrevented,
+          at: Date.now(),
+        });
+        return true;
+      }, true);
+      window.__cb36Armed = true;
+    }
+    window.__cb36Clicks.length = 0;
+    return true;
+  })()`);
+}
+
+function readClickSensor(page) {
+  return page.evaluate(`(() => (window.__cb36Clicks ?? null))()`);
+}
+
+/**
  * Press a Dictionaries rail row and wait for its window to be open *and read*, so a
  * later assertion is about the stored table and not about a dialog still in flight.
+ *
+ * The press is retried, and each attempt is recorded, because the rail row is replaced
+ * wholesale by every renderApp pass: a press that lands while the workspace is still
+ * settling belongs to a node the next render throws away, which is a repaint race in the
+ * harness's timing, not a command the product refused. Run 1 measured exactly that after
+ * the full-reload scenario. A row the product genuinely cannot open still fails, and the
+ * attempt list says whether the press reached the row and what the document held open.
  */
 async function openDictionaryWindow(page, commandId, name) {
-  let geo = null;
-  for (let attempt = 0; attempt < 20; attempt += 1) {
-    geo = await probeRailRow(page, commandId);
-    if (geo.ownsPoint) break;
-    await sleep(300);
+  const selector = `[data-tool-family="${FAMILY}"] [data-tool-command-id="${commandId}"]`;
+  const isOpen = `(() => { const d = document.querySelector('dialog[data-desktop-dialog="' + ${JSON.stringify(name)} + '"]'); return Boolean(d && d.open); })()`;
+  const attempts = [];
+  let opened = false;
+  for (let attempt = 0; attempt < 3 && !opened; attempt += 1) {
+    let geo = null;
+    for (let settle = 0; settle < 20; settle += 1) {
+      geo = await probeRailRow(page, commandId);
+      if (geo.ownsPoint) break;
+      await sleep(300);
+    }
+    assert(geo.present, `the rail row ${commandId} is not in the DOM at press time`);
+    assert(geo.ownsPoint, `the rail row ${commandId} never owned its own press point: ${JSON.stringify(geo)}`);
+    await armClickSensor(page);
+    await page.evaluate(`(() => { const b = document.querySelector(${JSON.stringify(selector)}); b?.scrollIntoView({ block: "center", inline: "nearest" }); return true; })()`);
+    await sleep(200);
+    await page.realClick(selector);
+    try {
+      await page.waitFor(isOpen, `${name} window open`, 5000);
+      opened = true;
+    } catch {
+      opened = false;
+    }
+    attempts.push({
+      attempt: attempt + 1,
+      pressedAt: geo.rect,
+      clicks: await readClickSensor(page),
+      windowOpen: opened,
+      openDialogs: await page.evaluate(`(() => [...document.querySelectorAll("dialog[open]")].map((d) => d.dataset.desktopDialog ?? "?"))()`),
+      rowState: await page.evaluate(`(() => { const b = document.querySelector(${JSON.stringify(selector)}); return b ? { disabled: b.dataset.toolDisabled === "true", command: b.dataset.desktopCommand ?? null } : null; })()`),
+    });
+    if (!opened) await sleep(700);
   }
-  assert(geo.present, `the rail row ${commandId} is not in the DOM`);
-  assert(geo.ownsPoint, `the rail row ${commandId} never owned its own press point: ${JSON.stringify(geo)}`);
-  await page.realClick(`[data-tool-family="${FAMILY}"] [data-tool-command-id="${commandId}"]`);
-  await page.waitFor(`(() => { const d = document.querySelector('dialog[data-desktop-dialog="' + ${JSON.stringify(name)} + '"]'); return Boolean(d && d.open); })()`, `${name} window open`, 15000);
+  assert(opened, `three real presses on ${commandId} never opened the ${name} window: ${JSON.stringify(attempts)}`);
   const settled = `(() => {
     const d = document.querySelector('dialog[data-desktop-dialog="' + ${JSON.stringify(name)} + '"]');
     if (!d) return false;
@@ -305,7 +366,7 @@ async function openDictionaryWindow(page, commandId, name) {
     return !/has not been read/.test(empty);
   })()`;
   await page.waitFor(settled, `${name} dictionary read settled`, 20000);
-  return { geo };
+  return { attempts };
 }
 
 /**
