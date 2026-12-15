@@ -100,7 +100,7 @@ answered by a measurement in the report.
    the top of the dialog. The DOM and HTTP verdicts were unaffected, but the pictures proved nothing, so
    the witness now scrolls the section into view and asserts that what the scenario judges is painted
    inside the viewport before it captures. Run 8 carried that measurement and aborted on it (defect 10);
-   run 9 records it passing.
+   runs 9 and 12 record it passing, each with its own painted measurement quoted below.
 10. **Evidence: the paint check demanded a sentence that had not been written yet.** Run 8 aborted at
     A03 with `the Password section is not painted in the viewport:
     {"painted":false,"top":430,"bottom":770,"height":340,"viewport":900,"message":{"top":659,"bottom":659}}`.
@@ -113,38 +113,79 @@ answered by a measurement in the report.
     no product file changed, and `git diff --name-only 75c0793aa cfbc03e87 -- src tests` is 0 files, so
     the client and Python gates measured on `75c0793aa` belong to the witnessed tree.
 
+11. **Evidence: the merged tree's pictures matched the pre-merge ones, and the reason had to be
+    measured rather than inferred.** Run 10 (`caefccd46`, 13/13) wrote seven PNGs whose md5s are exactly
+    run 9's, on a tree whose `main.bundle.js` differs by 747 bytes because the merged commit deletes an
+    administrator-rail row that the rail can no longer paint (`workspace-toolbar-view.ts:122` returns ""
+    for a stored button whose command definition is gone). Staleness was ruled out first: run 10's files
+    carry mtimes 09:14:45–09:15:17 local, which is 05:44:45–05:45:17 UTC and matches its own request
+    ledger, against run 9's 08:04:27–08:04:57 local (04:34:27–04:34:57 UTC, `runAt 04:35:17Z`), and the
+    served bundle fingerprint
+    moved `73fc49df7e34f701` → `7c42a14dd9e529b0` with `main.bundle.js` hashed to the build gate's exact
+    bytes. What was not established is the claim the identity would have to prove — that the deleted row
+    is outside these frames — because concluding it from "the pictures are the same" is circular, and a
+    same-picture set is precisely what made run 7 unacceptable. So A10 now evaluates a rail probe before
+    it captures, and run 12 records the answer:
+    `{"rail_buttons":158,"painted_in_viewport":39,"administrator_painted":[],"administrator_family":{"id":"administrator","rail":"right","top":1690,"bottom":2067,"buttons":10},"retired_row_in_dom":null,"viewport":900}`.
+    The administrator family sits at top 1690 / bottom 2067 of a 900 px viewport, so none of its ten
+    buttons is painted in any AUTH-001 frame and `enterprise.currencies` is not in the DOM at all. The
+    identical screenshots are therefore the expected result of the merge, measured on the page. Run 13, on
+    the second merged tree whose bundle moves by 9 bytes again, returns the same seven md5s and the same
+    rail measurement, so the explanation covers both merges rather than one.
+12. **Harness: the Edit menu was read before it had settled.** Run 11 (`ed7ae4956`) passed A01–A10 and
+    died in A11's reopen with `edit menu has no User Preferences row` while listing 36 items that include
+    `edit.add.activity`, `edit.assign.resources` and `edit.assign.activity-codes`, but neither `edit.find`
+    nor `edit.preferences`. The trigger was open and the shell was alive: the row list was the one the
+    menu held before it rebuilt. `openPreferences` now polls for the painted row up to 10 s and notes the
+    settle time when it is nonzero, so a menu that fills in late becomes a measurement instead of a
+    failure. Run 12 needed no poll — no settle note was recorded — so the race did not reproduce. The
+    honest record is an abort the next run did not show, a guard that turns its next occurrence into a
+    number, and run 11's report kept outside the bundle as `auth001-run11-menu-race/`.
+
 ## Gates on the final head
 
-Client, on `75c0793aa`. The recorded witness runs on `cfbc03e87`, and the two heads have the same gate
-inputs: `git diff --name-only 75c0793aa cfbc03e87` is `apps/web/e2e/account-password-v26.mjs` alone — 0
-files under `src/`, `tests/` or `apps/web/src/`, `tsconfig.json` includes only `src/**/*.ts` and
-`tsconfig.test.json` only `src/**/*.test.ts`, and the one test that names the witness (`account-password.test.ts:9`)
-mentions it in a doc comment — so these numbers describe the tree the witness ran on, and the served
-`main.bundle.js` digest below is re-measured byte-for-byte inside that run:
+The branch merged main twice. The first merge, `caefccd46`, brought `d27fd5837` (CB-34 / PR #2470 —
+10 files, none under `src/` or `tests/`); the second, `32ca12168`, brought `c4c69644c` (CB-34b /
+PR #2471 — 19 files, 3 of them under `apps/web/src` and 0 under the Python `src/` or `tests/`). Neither
+is a hand resolution: `git merge-tree --write-tree` predicted `01cb8412f2f471f8100e24188cfa4ac5cbc9b6a6`
+for the first and `dc1bc05aa0df0b275388cdc56f5a8401861a1fdb` for the second, and `caefccd46^{tree}` and
+`32ca12168^{tree}` are exactly those ids. The client gates below are re-measured on `32ca12168` rather
+than carried, because the second merge moved product client source (`workspace-toolbar-registry.ts`),
+and that moved the bundle.
 
 - `npx tsc --noEmit` rc=0, 0 `error TS`; `tsc -p tsconfig.test.json` rc=0 (first stage of `npm test`).
-- `npm test` rc=0. The three runners are reported separately and never summed: src runner **2279 /
-  2279 passed / 0 failed**, preview-server runner **16 / 16 / 0**, e2e harness-selectors runner
-  **2 / 2 / 0**.
-- `npm run build` rc=0 → `dist/web/src/main.bundle.js` 5,486,850 bytes,
-  sha256 `c790304830a18d2bd6105d65679bfe63e03d9b56956c7d9ece734e90cbfff592`.
-- Generated parity artifacts, re-run on `cfbc03e87` from the repo root with the exit code taken from node
-  itself rather than from a pipe (a first attempt piped to `tail` reported rc=0 for a crash, and pointed at
-  `apps/web/scripts/`, which does not hold these tools — they are in `docs/qa/tools/v26-help-parity-audit/`):
-  `node docs/qa/tools/v26-help-parity-audit/scan-shortcut-catalogue.mjs --check` rc=0 → "CHECK OK: 26
-  shortcut rows match DESKTOP_SHORTCUTS."; `…/build-help-coverage-matrix.mjs --check` rc=0 → "coverage
-  ledger matches its inputs: 974 Help topics."; `…/build-toolbar-parity.mjs` rc=0 and `help-toolbar-parity.tsv`
-  is unchanged in content — head and work-tree copies strip to the same sha256
-  `a0f12d1662c4b7eaf829ed5db37ffe764b0a837b4fd8c12649ee8c5af038af74`, so the only difference is CRLF.
+- `npm test` rc=0. The three runners are reported separately and never summed: src runner **2280 /
+  2280 passed / 0 failed**, preview-server runner **16 / 16 / 0**, e2e harness-selectors runner
+  **2 / 2 / 0**. The src runner stays at 2280 across the second merge because CB-34b adds no test:
+  `git diff d27fd5837 c4c69644c -- apps/web/src | grep -c "^+test("` is 0, and the one test file it
+  touches (`workspace-toolbar-rails.test.ts`) changes a comment line only. This unit's own contribution
+  remains the 11 tests in `account-password.test.ts`.
+- `npm run build` rc=0 → `dist/web/src/main.bundle.js` 5,487,606 bytes,
+  sha256 `3c9c2812f20fb377d38d9f923dec2d1a5cb5de18ed031e64dd8548f7d54fc569`. Against the first merged
+  head's 5,487,597 / `b6321780…` that is +9 bytes from main's comment moves, and against the pre-merge
+  5,486,850 / `c7903048…` the whole delta is main's rail row and its prose. This is the digest the
+  recorded witness serves, which is why the witness was re-taken rather than carried.
+- Generated parity artifacts, re-run on `32ca12168` from the repo root with the exit code taken from node
+  itself rather than from a pipe, and in the right directory (`package.json` is in `apps/web`, the parity
+  tools are in `docs/qa/tools/v26-help-parity-audit/`):
+  `scan-shortcut-catalogue.mjs --check` rc=0 → "CHECK OK: 26 shortcut rows match DESKTOP_SHORTCUTS.";
+  `build-help-coverage-matrix.mjs --check` rc=0 → "coverage ledger matches its inputs: 974 Help topics.";
+  `build-toolbar-parity.mjs` rc=0 → 139 Help toolbar rows, MATCH 80 / PARTIAL 23 / GAP 20 /
+  ENTERPRISE_SCOPE 7 / DOCUMENTED_DIVERGENCE 5 / P6_DESKTOP_ONLY 4, and the regenerated
+  `help-toolbar-parity.tsv` is content-identical to the committed copy — work-tree and
+  `git show HEAD:…` strip to the same sha256 `917557087ad3ba654ef6edbd5b389ba087ba841b0cf743eb1141747bb151af36`,
+  so the only difference the run leaves is CRLF, and the file is restored rather than committed as noise.
+  That digest is main's CB-34b version of the artifact, not this unit's: the earlier heads measured
+  `f98fce18938c…` and, before the first merge, `a0f12d1662c4…`.
 - New client tests: `src/account-password.test.ts`, 11 tests, all passing, including the two render-carry
   cases and a negative control that nothing is carried from a panel the user never opened.
 
-Python, on the same head:
+Python, carried across both merges and re-checked on the merged tree:
 
-- Targeted: `pytest tests/test_production_web_app.py -k "password or account_password"` → **11 passed,
-  52 deselected in 23.42 s**. Five of those are new here: the policy the Help tip names, the mismatched
-  confirmation, the rejected credential reported as unchanged, the read naming the rule the change uses,
-  and the cleared checkbox widening the self-service rule.
+- Targeted, re-run on `32ca12168`: `pytest tests/test_production_web_app.py -k "password or
+  account_password"` → **11 passed, 52 deselected in 17.44 s** (rc=0). Five of those are new here: the
+  policy the Help tip names, the mismatched confirmation, the rejected credential reported as unchanged,
+  the read naming the rule the change uses, and the cleared checkbox widening the self-service rule.
 - Full suite: 22 disjoint chunks over 868 test files (`git ls-files tests | grep '\.py$' | grep
   '(^|/)test_' | sort`, `sort -u` also 868, `split -l 40`; per-chunk file counts add to 868). Final
   numbers: **8,666 passed / 395 skipped / 0 failed / 0 errors, plus 17 subtests passed** — 22 separate
@@ -153,37 +194,24 @@ Python, on the same head:
   waves because this host does not carry the suite in one process). `sum-auth001.py` re-proves the
   partition before it prints a total: the chunks' file counts sum to 868, equal to the live inventory, so
   no file was collected twice and none was missed. The pins are `head_before 75c0793aa…` and
-  `head_after cfbc03e87…`, and the move between them is the witness file alone (0 files under `src/` or
-  `tests/`), so the figure describes the tree the witness ran on. The 395 skips are the PostgreSQL
-  families, which self-skip when no DSN is in the environment and run in CI's `postgres` job. No earlier
-  unit's figure carries, because this unit changes Python source under `src/`.
+  `head_after cfbc03e87…`.
+- Why that figure carries to `32ca12168` instead of being re-measured, with the three preconditions
+  measured on this head: the inventory `git ls-files tests | grep -E '\.py$' | grep -E '(^|/)test_'` is
+  still 868 files; `git diff --name-only d27fd5837 c4c69644c -- src tests` is 0 files and
+  `git diff --name-only fee8081b5 d27fd5837 -- src tests` was 0, so neither merged commit changed a
+  Python test or an imported module under `src/`; and `git diff --name-only cfbc03e87 32ca12168 -- src
+  tests` is 0 files, so nothing this branch did after the suite closed touched them either. No chunk's
+  inputs changed, so every chunk's number is still the number its own head produced, and re-running the
+  22 chunks would reproduce the same matrix.
+- The 395 skips are the PostgreSQL families, which self-skip when no DSN is in the environment and run in
+  CI's `postgres` job. No earlier unit's figure carries into this one, because this unit changes Python
+  source under `src/`.
 
 ## Witness
 
-`apps/web/account-password-v26.mjs` drives a real Chrome against `production-login-server.py` — the
+`apps/web/e2e/account-password-v26.mjs` drives a real Chrome against `production-login-server.py` — the
 same `ProductionRuntime` callable `api/index.py` exports — over PostgreSQL. The preview server cannot
 stand in: it has no password route and no CSRF handshake, so a run there would measure a fixture.
-
-Run 7, on the committed head `75c0793aa` with a clean tree — functionally green, but rejected for
-recording for the reason in defect 9, so its report lives outside the bundle as
-`run7-screenshots-rejected.json` while the bundle carries run 9 below:
-
-- **13 / 13 scenarios passed, 0 failed, `fatal: null`**, 0 page exceptions, 0 console errors, 0 API 5xx.
-- Served bundles verified against disk: 5 bundles, 0 mismatches, fingerprint `73fc49df7e34f701`.
-- Account-route ledger for the run: 9 requests — 2 GET 200 (the panel's policy reads), 5 POST 400 (the
-  four halves of the rule in A04 plus the unchanged-credential refusal in A11), 1 POST 403 (a wrong-case
-  current password in A06), 1 POST 200 (the change itself in A08). A05's mismatched verification is
-  absent from the ledger on purpose: Help's step 6 is refused before anything leaves the page.
-
-- Isolation measured, not intended: the shared `public` identity digest is
-  `377c94f37450d3170b906a9cd9d704cc` before and after (39 `identity_users` rows, 0 attempts, 0 sessions),
-  the run wrote inside its own schema `cubi_auth001_mxo43fgi7p5e`, and that schema is dropped at the end
-  (`probe_after_drop.identity_users: null`).
-- Negative control NC1: with the Password section removed the probe reports it absent
-  (`planted_absence_reported: true`), and the undo is measured (`undo: "reinserted"`), so A02's pass is
-  not vacuous.
-- A01 records the rendered Edit menu rows, which now end in `edit.preferences` — Help's step 1 exists in
-  the live DOM, not only in the source table.
 
 Scenario chain: A01 step 1 opens the dialog · A02 steps 2-3, entries unusable until clicked · A03 step 3
 opens the entries and shows the server's own rule · A04 each half of the rule refuses with its own code
@@ -194,26 +222,33 @@ credential is dead and the new one works on the product's own login route from a
 A10 the session minted before the change comes back signed out while the browser keeps working ·
 A11/A11b the new credential cannot be submitted as its own change, in the browser and on the server.
 
-Run 9 is the recorded witness, on the committed head `cfbc03e8720724fb479b4908ea029879bf5a459a` with 0
-uncommitted files under `src` or `apps` (`runAt 2026-12-15T04:35:17.327Z`, server
+Run 13 is the recorded witness, on the second-merge head
+`32ca12168373969ee2edf80e2fa7c305a9b0f5c9` with 0 uncommitted files under `src` or `apps`
+(`runAt 2026-12-15T06:38:59.173Z`, server
 `apps/web/e2e/production-login-server.py (ProductionRuntime over PostgreSQL)`, origin
-`http://127.0.0.1:57830`, `account-password-v26.json`):
+`http://127.0.0.1:56025`, `account-password-v26.json`):
 
 - **13 / 13 scenarios passed, 0 failed, `fatal: null`**, 0 page exceptions, 0 console errors, 0 API 5xx.
+- Served bundles verified against disk: 5 bundles, 0 mismatches, fingerprint `898df14b8fccb69f`, and
+  `main.bundle.js` at 5,487,606 bytes / sha256
+  `3c9c2812f20fb377d38d9f923dec2d1a5cb5de18ed031e64dd8548f7d54fc569` — the build gate's exact digest,
+  re-measured inside the run. That equality is what lets the client gates above describe the tree the
+  screenshots came from rather than a tree the browser happened to serve.
 - Every panel capture records its own painted measurement first. A03 carries
   `{"painted":true,"top":430,"bottom":770,"height":340,"viewport":900,"message":{"top":659,"bottom":659,"textChars":0}}`
-  — the empty status line that aborted run 8, now measured and accepted, because the entries and the OK
-  are genuinely on screen — and the four scenarios that do have a sentence show it painted at top 651 /
+  — the empty status line that aborted run 8, measured and accepted, because the entries and the OK are
+  genuinely on screen — and the four scenarios that do have a sentence show it painted at top 651 /
   bottom 667 with 59 (A04), 46 (A05), 67 (A08) and 31 (A11) characters.
+- A10 additionally records the rail probe from defect 11 before it captures: 158 rail buttons, 39 painted
+  in the 900 px viewport, `administrator_painted: []` with that family at top 1690 / bottom 2067, and
+  `retired_row_in_dom: null` — the same measurement run 12 took on the first merged tree, which is the
+  point: the merged rows are neither in the DOM nor on screen in any AUTH-001 frame.
 - The seven PNGs are seven different files — md5 `398c0f5f9e587c0325c51c2e3f90f4a8`,
   `cfa21f2e88ff2e46068613e218ad6fcd`, `05d06631653757fa173f0883382e32b2`, `216c8ae90f1ae80272ca41476f6d3132`,
   `175d778ed5a267f945a38deecd50678c`, `eaeab44670d1cc967e0864a3d772f18d`, `3da98e599048d06b95d9ccd247c00704`
-  — against run 7's five panel shots sharing `616dc61e7583f47025be044815b50dde`. Each picture now shows
-  the state its scenario judges, which is what made run 7 unacceptable for recording.
-- Served bundles verified against disk: 5 bundles, 0 mismatches, fingerprint `73fc49df7e34f701`, and
-  `main.bundle.js` at 5,486,850 bytes / sha256 `c790304830a18d2bd6105d65679bfe63e03d9b56956c7d9ece734e90cbfff592`
-  — byte-identical to what run 7 served and to the build gate's digest, which is the measurement that
-  shows the two witness corrections moved no product code.
+  — against run 7's five panel shots sharing `616dc61e7583f47025be044815b50dde`. Each picture shows the
+  state its scenario judges. They are also md5-identical to runs 9 and 12, for the measured reason in
+  defect 11, across three trees whose bundles differ by 747 and then 9 bytes.
 - Account-route ledger for the run: 9 requests — 2 GET 200 (the panel's policy reads), 5 POST 400 (the
   four halves of the rule in A04 plus the unchanged-credential refusal in A11), 1 POST 403 (a wrong-case
   current password in A06), 1 POST 200 (the change itself in A08). A05's mismatched verification is
@@ -221,16 +256,24 @@ uncommitted files under `src` or `apps` (`runAt 2026-12-15T04:35:17.327Z`, serve
   page answers it in Persian ("دو رمز عبوری که وارد کردید با هم برابر نیستند.").
 - Isolation measured, not intended: the shared `public` identity digest is
   `377c94f37450d3170b906a9cd9d704cc` before and after (39 `identity_users` rows, 0 attempts, 0 sessions),
-  every write landed inside the run's own schema `cubi_auth001_mxo7idz33d9m` (2 users, 9 sessions, 11
+  every write landed inside the run's own schema `cubi_auth001_mxoby0gii307` (2 users, 9 sessions, 11
   attempts), and that schema is dropped at the end (`probe_after_drop.identity_users: null`).
 - Negative control NC1: with the Password section removed the probe reports the four remaining tabs
   (`time-units, dates, currency, application`) and 0 inputs (`planted_absence_reported: true`), and the
   undo is measured (`undo: "reinserted"`), so A02's pass is not vacuous.
-- A01 records the rendered Edit menu rows, ending in `edit.preferences` — Help's step 1 exists in the
-  live DOM, not only in the source table.
+- A01 records the rendered Edit menu rows, ending `edit.find, edit.find-next, edit.replace, …
+  edit.preferences` — Help's step 1 exists in the live DOM, not only in the source table.
 
-Run 8 (`aaf8ba91b`, clean tree) is kept outside the bundle in the park directory as the run that found
-defect 10: 2 of 3 scenarios, then the paint check refused A03's legitimately empty status line.
+The earlier runs are kept because each is a different finding. Run 7 (head `75c0793aa`, clean tree) was
+functionally 13/13 but rejected for recording for the reason in defect 9; its report lives outside the
+bundle as `run7-screenshots-rejected.json`. Run 8 (`aaf8ba91b`, clean tree) aborted at A03 and is parked
+as the run that found defect 10. Run 9 (`cfbc03e87`, clean tree) was the recorded witness on the base
+tree; it is parked as `auth001-run9-premerge/`. Run 10 (`caefccd46`, 13/13) proved the first merged tree
+served a different bundle but could not say why its pictures matched run 9's, so it is parked as
+`auth001-run10-no-railnote/`. Run 11 (`ed7ae4956`) aborted in A11 on the menu race of defect 12 and is
+parked as `auth001-run11-menu-race/`. Run 12 (`8038fff2b`, 13/13, fingerprint `7c42a14dd9e529b0`) was the
+recorded witness until main moved again; it is parked as `auth001-run12-recorded/` with its nine files, so
+the chain from the base to the landed tree is auditable rather than asserted.
 
 ## Before/after run history
 
@@ -241,9 +284,13 @@ defect 10: 2 of 3 scenarios, then the paint check refused A03's legitimately emp
 | 4 | after defect 4 | FAIL A11 + report crash | a policy GET answered in place of the change POST |
 | 5 | after defects 5-6 | FAIL NC1 | the control assumed a re-render |
 | 6 | `a9e6ad7dd` (dirty tree) | 13/13, fingerprint `fa39be40aac43793` | green, but not on a committed head |
-| 7 | `75c0793aa` (clean) | 13/13, fingerprint `73fc49df7e34f701` | the recorded witness; screenshots found unusable |
+| 7 | `75c0793aa` (clean) | 13/13, fingerprint `73fc49df7e34f701` | five panel PNGs sharing md5 `616dc61e…` → rejected for recording (defect 9) |
 | 8 | `aaf8ba91b` (clean) | FAIL A03 at the paint check, defect 10 | the section was on screen, the empty status line was not |
-| 9 | `cfbc03e87` (clean) | **13/13**, fingerprint `73fc49df7e34f701`, 7 distinct PNG md5s | the recorded witness: panel painted, screenshots hashed |
+| 9 | `cfbc03e87` (clean) | **13/13**, fingerprint `73fc49df7e34f701`, 7 distinct PNG md5s | the recorded witness until main moved; parked outside the bundle as `auth001-run9-premerge/` |
+| 10 | `caefccd46` (main merged in) | **13/13**, fingerprint `7c42a14dd9e529b0`, PNG md5s identical to run 9's | the merged tree really served a different bundle; the picture identity still needed a cause (defect 11) |
+| 11 | `ed7ae4956` (rail probe) | FATAL at A11, `edit menu has no User Preferences row` | the menu-settle race of defect 12; parked as `auth001-run11-menu-race/` |
+| 12 | `8038fff2b` (clean) | **13/13**, fingerprint `7c42a14dd9e529b0`, 7 distinct PNG md5s, `main.bundle.js` digest equal to the build gate's | the recorded witness on the first merged tree: A10 rail probe measured, no settle note needed; parked as `auth001-run12-recorded/` when main moved again |
+| 13 | `32ca12168` (clean under `src`/`apps`) | **13/13**, fingerprint `898df14b8fccb69f`, 7 distinct PNG md5s, `main.bundle.js` = the second-merge build gate's `3c9c2812…` | the recorded witness on the landed tree: rail probe unchanged, panel painted, isolation schema dropped |
 
 ## Open decisions for the owner
 
