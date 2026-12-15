@@ -146,7 +146,7 @@ const R = {
   // shipped surface provides the behaviour, so each reason below names the surface or
   // the missing server contract the audit found.
   // CB-34: this reason went out with the row that used it. The currency dictionary is
-  // served (administration_api.py:462-582, project_lifecycle_routes.py:7344 and :7371,
+  // served (administration_api.py:462-582, project_lifecycle_routes.py:7372 GET and :7392 POST,
   // tests/test_admin_currencies_v26.py), so no rail row may claim otherwise.
   resourceCodes: reason("Activity codes are served by the project code dictionary; a resource code dictionary has no stored contract yet, so the window would list nothing", "کدهای فعالیت از فرهنگ واژگان کد پروژه خوانده می‌شوند؛ اما فرهنگ کد منابع هنوز قرارداد ذخیره‌سازی ندارد و پنجره چیزی برای نمایش نخواهد داشت"),
   projectCodes: reason("Activity codes are served by the project code dictionary; a project-level code dictionary has no stored contract yet, so the window would list nothing", "کدهای فعالیت از فرهنگ واژگان کد پروژه خوانده می‌شوند؛ اما فرهنگ کد سطح پروژه هنوز قرارداد ذخیره‌سازی ندارد و پنجره چیزی برای نمایش نخواهد داشت"),
@@ -332,8 +332,8 @@ export const TOOLBAR_COMMANDS: readonly ToolbarCommandDefinition[] = [
   // (help-toolbar-parity.tsv line 13). This family previously carried a second, invented
   // "enterprise.currencies" row that was permanently greyed on the reason "a currency
   // dictionary has no server contract". The reason was false: administration_api.py:462-582
-  // stores the dictionary with G57530-01 §6's fields, project_lifecycle_routes.py:7344 and
-  // :7371 serve the read and the write, and tests/test_admin_currencies_v26.py proves the
+  // stores the dictionary with G57530-01 §6's fields, project_lifecycle_routes.py:7372 and
+  // :7392 serve the read and the write, and tests/test_admin_currencies_v26.py proves the
   // contract (17 tests). Its nominal target was also the wrong command (run("admin.language")).
   // Removing the row deletes a lie, not a capability: nothing in Help, the parity ledger or a
   // stored preference depends on an id that no surface ever dispatched.
