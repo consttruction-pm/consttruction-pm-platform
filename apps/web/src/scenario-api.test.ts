@@ -440,8 +440,10 @@ test("the menu-state read is checked against its contract before a menu is paint
 
 /**
  * One page of register rows as the service answers them (Help v26 p.24, SC-13): the
- * Source Project field is a read-only label of the source's Project ID, so the batch has
- * to arrive whole or not at all.
+ * sheet answers “Can I have multiple reflections pointing to the same source project?”
+ * with yes, so several rows can name one source, and the Source Project field is a
+ * read-only label of the source's Project ID, so the batch has to arrive whole or not at
+ * all.
  */
 const sourceLinks = {
   contract_version: "cubi-scenario-source-links.v1",
