@@ -337,11 +337,45 @@ async function main() {
 
     await scenario("02", "pressing that rail row opens Help's Currencies table in the Administration window", async () => {
       writesBeforeClick = apiWrites.length;
-      await clickRailRow(page, `[data-tool-family="${FAMILY}"] [data-tool-command-id="${KEEP_ID}"]`);
+      // The rail row is replaced wholesale by each renderApp pass, so a press that lands while the
+      // workspace is still settling is swallowed. Wait for the settled shell first, then press.
       await page.waitFor(
-        `document.querySelector('[data-administration-page] [data-admin-body]')?.dataset.adminActiveTab === "currencies"`,
-        "administration window on the currencies tab",
+        `(() => { const b = document.querySelector('[data-tool-family="${FAMILY}"] [data-tool-command-id="${KEEP_ID}"]'); if (!b) return false; const r = b.getBoundingClientRect(); return r.width > 0 && r.height > 0 && document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) === b; })()`,
+        "the Currencies rail row to be the element under its own centre",
       );
+      const railSelector = `[data-tool-family="${FAMILY}"] [data-tool-command-id="${KEEP_ID}"]`;
+      const currenciesTab = `document.querySelector('[data-administration-page] [data-admin-body]')?.dataset.adminActiveTab === "currencies"`;
+      let opened = false;
+      let clickAttempts = 0;
+      let stuck = null;
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        clickAttempts = attempt + 1;
+        await clickRailRow(page, railSelector);
+        try {
+          await page.waitFor(currenciesTab, "administration window on the currencies tab", 12000);
+          opened = true;
+          break;
+        } catch (error) {
+          // Record what the press actually hit before trying again, so a swallowed click is a
+          // measurement and not a silently retried flake.
+          stuck = { error: error.message, ...(await page.evaluate(`(() => {
+            const button = document.querySelector('[data-tool-family="${FAMILY}"] [data-tool-command-id="${KEEP_ID}"]');
+            const rect = button?.getBoundingClientRect() ?? null;
+            const hit = rect ? document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2) : null;
+            const describe = (node) => (node ? node.tagName + (node.dataset?.toolCommandId ? "#" + node.dataset.toolCommandId : "") + (node.dataset?.toolRailButton !== undefined ? "[rail]" : "") + (node.className ? "." + String(node.className).split(" ")[0] : "") : null);
+            return {
+              buttonRect: rect ? { w: Math.round(rect.width), h: Math.round(rect.height), x: Math.round(rect.left), y: Math.round(rect.top) } : null,
+              hitTarget: describe(hit),
+              hitIsButton: hit === button,
+              windowTabs: [...document.querySelectorAll("[data-window-tab]")].map((tab) => (tab.dataset.windowTab ?? "") + (tab.getAttribute("aria-selected") === "true" ? "*" : "")),
+              administrationRendered: Boolean(document.querySelector("[data-administration-page]")),
+              adminActiveTab: document.querySelector("[data-administration-page] [data-admin-body]")?.dataset.adminActiveTab ?? null,
+            };
+          })()`)) };
+          await sleep(800);
+        }
+      }
+      assert(opened, `pressing the rail row did not open the currencies tab after ${clickAttempts} attempt(s): ${JSON.stringify(stuck)}`);
       adminState = await administrationState(page);
       assert(adminState.rendered, "the Administration page never rendered");
       assert(adminState.adminTab === "currencies", `landed on ${adminState.adminTab} instead of the currency table`);
@@ -358,6 +392,8 @@ async function main() {
         rows: adminState.currencyRows.map((row) => row.id),
         baseRow: adminState.currencyRows.find((row) => row.base)?.id ?? null,
         editControls: adminState.editControls,
+        clickAttempts,
+        firstPressStuck: stuck,
         clickWrites: apiWrites.slice(writesBeforeClick),
       };
     });

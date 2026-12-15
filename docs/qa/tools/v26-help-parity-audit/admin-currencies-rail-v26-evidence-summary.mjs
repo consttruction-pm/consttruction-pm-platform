@@ -49,6 +49,7 @@ if (one.denialNodes !== 0) fail(`scenario 01 found ${one.denialNodes} surviving 
 const two = byId["02"];
 if (two.adminTab !== "currencies") fail(`scenario 02 tab is ${two.adminTab}`);
 if (!Array.isArray(two.rows) || two.rows.length < 1) fail("scenario 02 rendered no currency rows");
+if (!(two.clickAttempts >= 1 && two.clickAttempts <= 2)) fail(`scenario 02 press count is ${two.clickAttempts}`);
 const three = byId["03"];
 if (three.endpointStatus !== 200) fail(`scenario 03 endpoint status ${three.endpointStatus}`);
 if (JSON.stringify(three.serverRows) !== JSON.stringify(three.domRows)) {
@@ -118,7 +119,7 @@ const lines = [
   "| id | what it scores | measured |",
   "| --- | --- | --- |",
   row("01", ["buttonCount", "currenciesRow", "retiredNodes", "denialNodes"]),
-  row("02", ["heading", "adminTab", "rows", "baseRow", "editControls", "clickWrites"]),
+  row("02", ["heading", "adminTab", "rows", "baseRow", "editControls", "clickAttempts", "clickWrites"]),
   row("03", ["endpointStatus", "contractVersion", "serverRows", "domRows", "serverBase"]),
   row("04", ["preferenceKeyShape", "preferenceWrittenByUi", "beforeIds", "afterButtonIds", "afterCurrencies", "storedIdsAfterLoad", "reloadWrites", "preferenceWrites"]),
   row("05", ["label", "direction", "buttonCount", "retiredNodes"]),
@@ -127,7 +128,7 @@ const lines = [
   "## What the numbers settle",
   "",
   `- The rail renders one Currencies row and it is \`${KEEP}\` (enabled, visible, \`retiredNodes\` ${one.retiredNodes}, \`denialNodes\` ${one.denialNodes}); the family keeps ${one.buttonCount} rows.`,
-  `- Pressing it selected the \`currencies\` tab of the Administration window over ${two.rows.length} stored rows (${two.rows.join(", ")}), base \`${cell(two.baseRow)}\`, no \`[data-admin-currency-error]\`.`,
+  `- Pressing it selected the \`currencies\` tab of the Administration window over ${two.rows.length} stored rows (${two.rows.join(", ")}), base \`${cell(two.baseRow)}\`, no \`[data-admin-currency-error]\` — ${two.clickAttempts} press(es)${two.firstPressStuck ? `, the first landing on \`${cell(two.firstPressStuck.hitTarget)}\` rather than the row (\`windowTabs\` ${JSON.stringify(two.firstPressStuck.windowTabs)})` : ""}.`,
   `- The same ids came back from \`GET /api/projects/preview-rps-01/administration/currencies\` at status ${three.endpointStatus} with contract \`${cell(three.contractVersion)}\`, in the same order - which is the runtime form of \"the currency dictionary has a server contract\", the claim the removed row made the opposite of.`,
   `- A stored preference that still names \`${RETIRED}\` came back after a reload as ${four.afterButtonIds.length} rows with no trace of it: the document was written by the product through the rail menu (${four.preferenceWrittenByUi} preference key), the retired id was planted in it, and the degradation made ${preferenceReloadWrites.length} toolbar/preference request out of ${reloadWrites.length} the reload issued (project-data writes: ${projectReloadWrites.length}) - localStorage is the only store (apps/web/src/workspace-toolbar-config.ts has no server mirror).`,
   `- fa/RTL rendered the same single enabled row as \"${five.label}\" across ${five.buttonCount} rail rows, \`direction\` ${cell(five.direction)}.`,
