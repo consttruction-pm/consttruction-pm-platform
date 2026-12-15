@@ -5308,7 +5308,7 @@ followed by hand, so a 308 or 302 is never replaced by the document it lands on.
 
 **The served sign-in document is the committed document, byte for byte.**
 `git show 1cbb18702:apps/web/login.html` yields 22,054 bytes whose sha256 prefix is `d9c226465e6e`
-; the served body is 22,054 bytes and `d9c226465e6e` . The blob is
+; the served body is 22,054 bytes and `d9c226465e6e`. The blob is
 `87aaf6b8494c7ce1e62ae7dd6c4a7835c660c131` on the served commit and the same on main tip, so the
 fix `4d1eb2c74` gates is in the file the alias serves. Selector counts read from the served body:
 `cp-login-username` 4, `cp-login-email` 0, `cp-login-password` 3, `cp-login-form` 2 - the live
@@ -5355,21 +5355,21 @@ structural classes. Two of those are genuinely empty; the revision class is not.
 records where it looked (`drift_source: schema`) and an invented-class control that must count
 zero, so a future empty list cannot be read as "no drift" without naming its source.
 
-**What the corrected readiness read says.** `status ready`, `schema.version 52`, `tables 156` ,
+**What the corrected readiness read says.** `status ready`, `schema.version 52`, `tables 156`,
 `components [database healthy]`, `pool {idle 1, live 1, max 2, pooled 1}`, drift classes
 checksum 0, revision 1, structural 0, and `current_hash` equal to `recorded_hash` at
-`421eb7f3d904642b` . The one revision item is the already-explained step-5 entry -
-`project-lifecycle`, `version 5`, `recorded_revision 1` against `registry_revision 2` ,
+`421eb7f3d904642b`. The one revision item is the already-explained step-5 entry -
+`project-lifecycle`, `version 5`, `recorded_revision 1` against `registry_revision 2`,
 `fd930754ba53` against `31e9fec9fa71` - which the 2026-12-14 14:21Z row measures to the commit
-that bumped it and records as a permanent report under `policy: report` . The served build already
+that bumped it and records as a permanent report under `policy: report`. The served build already
 carries the registry redesign `f7aa8d4d4` : it is an ancestor of `1cbb18702`, so this is the
-redesign behaving as designed, not a re-run risk. `/api/projects` answers 401 `SESSION_REQUIRED` ,
+redesign behaving as designed, not a re-run risk. `/api/projects` answers 401 `SESSION_REQUIRED`,
 and the invented route answers 404 - a real application behind a real edge, proved without a
 credential.
 
 **Origin guard, as the 2026-12-14 row established it.** `POST /api/session` with `{}` and a
 matching Origin returns 400 `LOGIN_REQUEST_INVALID` ; with `https://example.invalid` it returns
-403 `ORIGIN_NOT_ALLOWED` . Both are `no-store` and set no cookie, so the guard runs before the
+403 `ORIGIN_NOT_ALLOWED`. Both are `no-store` and set no cookie, so the guard runs before the
 body parse and the probe cannot create a session by accident.
 
 **Corrections made in place to the row above, in this same commit, and why.** First, it
@@ -5405,6 +5405,7 @@ working controls (@`landing-proof-2465-1797292979.json`).
 authenticated read of the alias needs production credentials, which this unit was not authorized
 to use, so the 303 role branch and the authorized `/cubi/enterprise/*` document are quoted from
 the code, not from a deployed read. The alias still serves a build 11 commits old, the
-canonical-origin and Pages decisions are still the owner's, and the 13:52Z row's edge-cache
-findings are cited rather than re-measured. The register records what the deployed edge answered
-at 00:27Z, from the artifacts named above.
+canonical-origin and Pages decisions are still the owner's, and the cache-semantics reading
+that the 13:52Z row established is cited rather than re-derived - only the `HIT` at
+`age 28632` s on `/login` is this unit's own edge read. The register records what the
+deployed edge answered at 00:27Z, from the artifacts named above.
