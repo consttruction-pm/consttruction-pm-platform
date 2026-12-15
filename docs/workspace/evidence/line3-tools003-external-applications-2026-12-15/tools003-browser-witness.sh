@@ -19,15 +19,25 @@ MIN_FREE="${MIN_FREE:-2.6}"
 # continuously so the exclusion is never satisfied, and a leg can be starved by *commit* pressure even
 # when no node process matches. ROOMY below is now unused, left because the r7 transcript shows the rule
 # that was retired.
-MIN_COMMIT="${MIN_COMMIT:-2.4}"
+# r8 is why this floor is higher than the first commit-aware value: the gate granted at COMMIT_GB=2.15,
+# then this leg's own esbuild (87,839 ms) plus the preview server spent what was left while a sibling
+# line's Chrome arrived in the same minute. The grant interpreter died with "MemoryError: Out of memory
+# interning an attribute name" inside enum.py before it could import construction_pm, and Chromium
+# refused to load chrome.dll with 0x5AA "Insufficient system resources". A leg needs the headroom to
+# survive its own build, so it waits for STREAK_NEED quiet rounds at a larger floor rather than taking
+# the first spike; host_pre_witness records the true number at launch.
+MIN_COMMIT="${MIN_COMMIT:-3.0}"
+STREAK_NEED="${STREAK_NEED:-3}"
 # After ESC_AFTER rounds the leg settles at ESC_FLOOR commit instead, because the comfortable floor and
 # the reachable floor differ on this box: available commit sat at 0.43-0.92 with BUSY_NODE=0, PYTHON=1
-# and CHROME=0 (tools003-86089397b-legs.floorhistory.txt), so a 2.4 GB demand would wait forever. The
-# escalation is only safe because the driver distinguishes a memory failure from a functional one and
-# re-attempts the former, so a leg the host cannot fund yields a recorded starved attempt rather than a
-# number. mode=planned|escalated is printed with every grant.
-ESC_AFTER="${ESC_AFTER:-12}"
-ESC_FLOOR="${ESC_FLOOR:-1.1}"
+# and CHROME=0 (tools003-86089397b-legs.floorhistory.txt). r8's own transcript shows the good windows do
+# open — 3.35 at round 9 and 2.15 sustained at rounds 15-16 — so the planned floor stays high and the
+# escalation is a long-wait fallback, not a way to squeeze in. It is only safe because the driver
+# distinguishes a memory failure from a functional one and re-attempts the former, so a leg the host
+# cannot fund yields a recorded starved attempt rather than a number. mode=planned|escalated is printed
+# with every grant.
+ESC_AFTER="${ESC_AFTER:-30}"
+ESC_FLOOR="${ESC_FLOOR:-2.2}"
 ROOMY="${ROOMY:-0}"
 MAX_ROUNDS="${MAX_ROUNDS:-40}"
 SHA=$(git -C "$ROOT" rev-parse --short HEAD)
@@ -68,7 +78,9 @@ for round in $(seq 1 "$MAX_ROUNDS"); do
   OK=$(awk -v f="$FREE" -v m="$MIN_FREE" -v c="$COMMIT" -v k="$NEED_COMMIT" 'BEGIN{print (f>=m && c>=k) ? "yes" : "no"}')
   echo "gate round=$round $READOUT need_free>=$MIN_FREE need_commit>=$NEED_COMMIT mode=$MODE ok=$OK busy_node=$BUSY"
   if [ "$OK" = "yes" ]; then STREAK=$((STREAK+1)); else STREAK=0; fi
-  if [ "$STREAK" -ge 2 ]; then GATE=yes; break; fi
+  # Three consecutive rounds, not two: this leg holds the headroom across an 88-second esbuild before
+  # Chromium starts, and r8 proved that a single spiked reading is not a grant.
+  if [ "$STREAK" -ge "$STREAK_NEED" ]; then GATE=yes; break; fi
   sleep 30
 done
 if [ "$GATE" != "yes" ]; then
@@ -115,6 +127,9 @@ fi
 
 # The box is opened with the product's own store call, then read back over HTTP so the grant is the
 # server's answer and not this script's claim.
+# r8's grant died on MemoryError, so the reading taken at the gate is not the reading this step ran
+# under: the build above already spent some of it. Both ends are recorded to make the difference visible.
+echo "host_pre_grant=$(PSQ)" >> "$OUT"
 "$PY" -B - "$DB" <<'PYGRANT' >> "$OUT" 2>&1
 import sqlite3, sys
 from datetime import datetime, timezone
@@ -143,6 +158,7 @@ GRANT_EXIT=$?
 echo "grant_exit=$GRANT_EXIT" >> "$OUT"
 
 cd "$ROOT/apps/web" || exit 1
+echo "host_pre_witness=$(PSQ)" >> "$OUT"
 CUBI_PREVIEW_URL="http://127.0.0.1:$PORT" CUBI_TESTED_CODE_SHA=$SHA CUBI_EVIDENCE_DATE=2026-12-15 \
   CUBI_EVIDENCE_DIR="$EV" TOOLS003_REPO="$ROOT" \
   node e2e/external-applications-v26.mjs >> "$OUT" 2>&1
@@ -155,7 +171,16 @@ cp -f "$EV/tools003-external-applications-v26.json" "$EV/tools003-$SHA-external-
 kill $SRV 2>/dev/null
 sleep 2
 kill -0 $SRV 2>/dev/null && echo "SERVER_STILL_ALIVE=$SRV" >> "$OUT" || echo "SERVER_CLOSED" >> "$OUT"
-echo "WITNESS_EXIT=$WIT_EXIT grant=$GRANT_EXIT build=$BUILD_EXIT"
+# The driver's own exit is the witness's. legs4's r8 chain printed legs_summary browser=0 while this
+# transcript said WITNESS_EXIT=1, because the file used to end on an echo; a wrapper may not report green
+# for a leg whose browser never started.
+STARVED=no
+if [ "$WIT_EXIT" != "0" ]; then
+  grep -aqE "MemoryError|cannot allocate memory|No space left on device|out of memory|CHROME_EXITED|Insufficient system resources" "$OUT" && STARVED=yes
+fi
+echo "witness_starved=$STARVED WITNESS_EXIT=$WIT_EXIT grant=$GRANT_EXIT build=$BUILD_EXIT" >> "$OUT"
+echo "WITNESS_EXIT=$WIT_EXIT grant=$GRANT_EXIT build=$BUILD_EXIT starved=$STARVED"
 grep -aE "Scenarios:|FAIL |Error:" "$OUT" | tail -8
 tail -2 "$OUT"
-echo "head=$SHA exit=$WIT_EXIT grant=$GRANT_EXIT build=$BUILD_EXIT" > "$DONE"
+echo "head=$SHA exit=$WIT_EXIT grant=$GRANT_EXIT build=$BUILD_EXIT starved=$STARVED" > "$DONE"
+exit "$WIT_EXIT"

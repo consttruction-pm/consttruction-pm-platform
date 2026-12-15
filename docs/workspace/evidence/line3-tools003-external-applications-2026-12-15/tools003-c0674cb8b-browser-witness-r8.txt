@@ -1,0 +1,47 @@
+TOOLS-003 browser witness — head c0674cb8b (run r8)
+started_utc=2026-12-15T17:58:07Z  port=4203  host_at_gate=FREE_GB=3.01 COMMIT_GB=2.15 BUSY_NODE=0 PYTHON=1 CHROME=0
+runner=apps/web/e2e/external-applications-v26.mjs database=tools003-browser-r8.sqlite3
+== npm run build ==
+
+> @construction-pm/web@0.1.0 build
+> tsc -p tsconfig.build.json && npx --yes esbuild@0.28.2 src/main.ts src/landing-entry.ts src/global-assistant-launcher.ts src/enterprise-entry.ts src/ai-workbench-entry.ts --bundle --format=esm --target=es2022 --outdir=dist/web/src --entry-names=[name].bundle
+
+
+  dist\web\src\main.bundle.js                         5.2mb
+  dist\web\src\global-assistant-launcher.bundle.js  580.8kb
+  dist\web\src\ai-workbench-entry.bundle.js         545.0kb
+  dist\web\src\landing-entry.bundle.js              502.9kb
+  dist\web\src\enterprise-entry.bundle.js           488.7kb
+
+Done in 17115ms
+build_exit=0 build_ms=87839
+server_ready_after_s=7 health_code=200
+Traceback (most recent call last):
+  File "<stdin>", line 7, in <module>
+  File "C:\Users\SAAM FF\Documents\GitHub\cubi-line3-tools003\src\construction_pm\preview\__init__.py", line 9, in <module>
+    from .runtime import PreviewRuntime, PreviewRuntimeError, open_preview_runtime
+  File "C:\Users\SAAM FF\Documents\GitHub\cubi-line3-tools003\src\construction_pm\preview\runtime.py", line 102, in <module>
+    from construction_pm.backend_p0.workspace_read_provider import (
+    ...<2 lines>...
+    )
+  File "C:\Users\SAAM FF\Documents\GitHub\cubi-line3-tools003\src\construction_pm\backend_p0\workspace_read_provider.py", line 24, in <module>
+    from construction_pm.p6_field_registry import P6FieldType
+  File "C:\Users\SAAM FF\Documents\GitHub\cubi-line3-tools003\src\construction_pm\p6_field_registry.py", line 12, in <module>
+    class P6FieldType(str, Enum):
+    ...<16 lines>...
+        SPREAD = "spread"
+  File "C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\Lib\enum.py", line 570, in __new__
+    delattr(enum_class, '_%s__in_progress' % cls)
+    ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\Lib\enum.py", line 769, in __delattr__
+    super().__delattr__(attr)
+    ~~~~~~~~~~~~~~~~~~~^^^^^^
+MemoryError: Out of memory interning an attribute name
+grant_exit=1
+Error: CHROME_EXITED: {"code":7,"signal":null} [1215/213021.748:ERROR:chrome\app\main_dll_loader_win.cc:269] Failed to load Chrome DLL from C:\Program Files\Google\Chrome\Application\158.0.8127.109\chrome.dll: Insufficient system resources exist to complete the requested service. (0x5AA)
+
+    at launchChrome (file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-line3-tools003/apps/web/e2e/preview-e2e.mjs:2447:13)
+    at async main (file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-line3-tools003/apps/web/e2e/external-applications-v26.mjs:261:18)
+WITNESS_EXIT=1 ended_utc=2026-12-15T18:00:21Z
+host_after=
+SERVER_CLOSED

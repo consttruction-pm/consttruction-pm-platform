@@ -1,0 +1,44 @@
+TOOLS-003 combined-head gates (compile, served witness, apps/web suite, Chromium witness)
+HEAD=5b197b73c  merged main = 1ab097a32 (SC-30 #2469 + AI-assistant tools #2468) on c4c69644c (CB-34b #2471)
+shared files both sides moved: project_lifecycle_routes.py, preview/runtime.py
+started_utc=2026-12-15T17:22:20Z
+== compile sweep ==
+gate_compile round=1 FREE_GB=2.03 BUSY_NODE=0 PYTHON=1 CHROME=0 need_free>=0.6 busy_allowed_over=0.6 ok=yes via=idle
+gate_compile round=2 FREE_GB=1.8 BUSY_NODE=0 PYTHON=1 CHROME=7 need_free>=0.6 busy_allowed_over=0.6 ok=yes via=idle
+gate_compile granted at round 2: FREE_GB=1.8 BUSY_NODE=0 PYTHON=1 CHROME=7 via=idle
+Traceback (most recent call last):
+  File "<stdin>", line 11, in <module>
+MemoryError
+HEAD=5b197b73c compile_exit=1 compile_ms=3276
+== served HTTP witness ==
+gate_served round=1 FREE_GB=2.14 BUSY_NODE=0 PYTHON=1 CHROME=0 need_free>=1.1 busy_allowed_over=1.1 ok=yes via=idle
+gate_served round=2 FREE_GB=2.16 BUSY_NODE=0 PYTHON=1 CHROME=0 need_free>=1.1 busy_allowed_over=1.1 ok=yes via=idle
+gate_served granted at round 2: FREE_GB=2.16 BUSY_NODE=0 PYTHON=1 CHROME=0 via=idle
+HEAD=5b197b73c SERVED_EXIT=0 served_ms=37511
+PASS hidden-entry-cannot-be-launched-by-name :: {"status": 400, "code": "EXTERNAL_APPLICATION_NOT_VISIBLE"}
+PASS resolve-substitutes-holds-and-withholds-what-help-says :: {"status": 200, "code": null, "execution": "not_performed", "execution_reason": "EXTERNAL_APPLICATION_SPAWN_IS_OWNER_DECISION_D1", "substituted": {"$USER": "preview-admin", "$PROJECT_IDS": "preview-rps-01", "$PROJECT_CODES": "TOOLS003-CODE", "$LANGUAGE": "fa", "$COUNTRY": "IR"}, "withheld": ["$AESPASSWORD"], "unresolved": ["$CURRENT_DBNAME"], "resolved_parameters": "/user=preview-admin /ids=\"preview-rps-01\" /codes=
+PASS the-served-payload-claims-no-process-ran :: {"keys": ["api_application", "application", "contract_version", "entry_name", "execution", "execution_reason", "menu_name", "parameters", "project_id", "resolved_parameters", "revision", "scope", "substituted", "unresolved", "withheld", "working_dir"], "execution": "not_performed"}
+PASS guarded-update-bumps-the-revision :: {"status": 200, "code": null, "revision": 2}
+PASS stale-revision-conflicts-and-writes-nothing :: {"status": 409, "code": "EXTERNAL_APPLICATION_REVISION_CONFLICT", "stored_menu_name": "TOOLS003 renamed", "stored_revision": 2}
+PASS history-tracks-each-write-with-an-actor :: {"status": 200, "events": [["created", 1, "preview-admin"], ["updated", 2, "preview-admin"]]}
+PASS delete-without-the-row-s-revision-conflicts-and-keeps-it :: {"status": 409, "code": "EXTERNAL_APPLICATION_REVISION_CONFLICT", "register": ["witness-main-172425", "witness-hidden-172425", "witness-tokens-172425"]}
+PASS guarded-delete-removes-the-row-from-both-reads :: {"deleted_status": 200, "deleted_body": {"contract_version": "1.0", "deleted": true, "entry_name": "witness-hidden-172425", "scope": "global", "project_id": "", "revision": 1}, "register": ["witness-main-172425", "witness-tokens-172425"], "menu": ["witness-main-172425", "witness-tokens-172425", "witness-project-172425"]}
+PASS the-history-read-of-a-deleted-row-is-gone :: {"history_status": 404, "history_code": "EXTERNAL_APPLICATION_NOT_FOUND"}
+PASS a-third-flag-value-is-refused :: {"status": 400, "code": "INVALID_EXTERNAL_APPLICATION_VISIBLE_IN_MENU"}
+PASS taking-the-box-away-refuses-the-write-again :: {"status": 403, "code": "PRIVILEGE_DENIED", "denial_layer": "route gate"}
+PASS a-profile-that-may-not-administer-still-reads-the-dictionary :: {"global_rows": 2, "menu_rows": 3}
+FINDING read-only-returns-the-session-to-no-grants :: {"global_privileges_after_read_only": 0}
+PASS directory-account-created-through-the-served-window :: {"status": 200, "code": null, "user_id": "usr-2acc0af77360ab73", "create_response_keys": ["assigned_default_profile", "contract_version", "user"], "directory_rows_for_login": 1}
+PASS the-ch-14-box-is-an-administrators-served-write :: {"assign": 200, "code": null, "directory_rows": 1, "row_profile": "sp-portfolio-manager", "profile_holds_box": "sp-portfolio-manager"}
+PASS only-the-platform-owner-may-be-handed-the-superuser-profile :: {"status": 403, "code": "SUPERUSER_PROFILE_REQUIRES_OWNER", "profile": "sp-global-admin-superuser"}
+FINDING refused-superuser-create-left-a-directory-row :: {"login_name": "tools003s172425", "leftover_user_ids": ["usr-d23a20d31975613c"], "leftover_profile": [null], "reading": "Admin > Users refuses the assignment with SUPERUSER_PROFILE_REQUIRES_OWNER after the row is inserted, and the insert is not rolled back, so a refused privileged write leaves an account behind. Out of TOOLS-003's scope: recorded for the owner.", "file": "src/construction_pm/security_profiles.py:1535
+
+TOOLS003_SERVED_SUMMARY checks=36 passed=36 failed=0
+wrote C:\Users\SAAM FF\Documents\GitHub\cubi-line3-tools003\docs\workspace\evidence\line3-tools003-external-applications-2026-12-15\tools003-served.json
+== apps/web suite ==
+gate_npm round=1 FREE_GB=2.15 BUSY_NODE=0 PYTHON=1 CHROME=0 need_free>=1.6 busy_allowed_over=1.6 ok=yes via=idle
+gate_npm round=2 FREE_GB=2.1 BUSY_NODE=0 PYTHON=1 CHROME=0 need_free>=1.6 busy_allowed_over=1.6 ok=yes via=idle
+gate_npm granted at round 2: FREE_GB=2.1 BUSY_NODE=0 PYTHON=1 CHROME=0 via=idle
+HEAD=5b197b73c NPM_TEST_EXIT=134 npm_test_ms=40370 ended_utc=2026-12-15T17:25:46Z
+== chromium witness ==
+gate round=1 FREE_GB=2.21 COMMIT_GB=0.92 BUSY_NODE=0 PYTHON=1 CHROME=0 need_free>=1.6 busy_allowed_over=1.6 ok=yes via=idle
