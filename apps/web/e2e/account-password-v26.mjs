@@ -188,6 +188,49 @@ async function capture(page, name) {
   return file;
 }
 
+/**
+ * Put the Password section on screen before a screenshot is taken of it.
+ *
+ * The preferences dialog stacks Help's five sections, and Password is the last one, so it sits below
+ * the fold. Run 7 measured the consequence: its five panel screenshots were byte-identical
+ * (md5 616dc61e7583f47025be044815b50dde for A03, A04, A05, A08 and A11) because every one of them
+ * showed the Time Units rows at the top of the dialog rather than the state being judged. The DOM and
+ * HTTP verdicts were unaffected, but a screenshot that cannot show the difference is not evidence.
+ *
+ * So the section is scrolled into view and its painted rectangle is measured against the viewport,
+ * and the measurement is what the report carries: a section that is present in the DOM but not
+ * painted fails here instead of producing another set of identical pictures.
+ */
+async function showPanel(page, where) {
+  const rect = await pageEval(page, `(() => {
+    const fields = document.querySelector("[data-account-password-fields]");
+    const section = (fields && fields.closest("[data-preference-tab='password']")) || fields;
+    if (!section) return { painted: false, reason: "absent" };
+    section.scrollIntoView({ block: "center" });
+    const box = section.getBoundingClientRect();
+    const message = section.querySelector("[data-account-password-message]");
+    const submit = section.querySelector("[data-account-password-submit]");
+    const inView = (el) => {
+      if (!el) return false;
+      const r = el.getBoundingClientRect();
+      return r.width > 0 && r.height > 0 && r.top >= 0 && r.bottom <= window.innerHeight;
+    };
+    const mbox = message ? message.getBoundingClientRect() : null;
+    const painted = box.height > 0 && inView(fields) && inView(message) && inView(submit);
+    return {
+      painted,
+      top: Math.round(box.top),
+      bottom: Math.round(box.bottom),
+      height: Math.round(box.height),
+      viewport: Math.round(window.innerHeight),
+      message: mbox ? { top: Math.round(mbox.top), bottom: Math.round(mbox.bottom) } : null,
+    };
+  })()`);
+  note(`panel painted for the screenshot (${where})`, rect);
+  assert(rect.painted === true, `the Password section is not painted in the viewport: ${JSON.stringify(rect)}`);
+  await sleep(150);
+}
+
 function pythonCommand() {
   const configured = process.env.CUBI_PYTHON?.trim();
   if (configured) return { executable: configured, prefix: [] };
@@ -689,6 +732,7 @@ async function main() {
       assert(read.payload?.policy_enabled === true, `the server reports policy_enabled=${read.payload?.policy_enabled}`);
       assert(read.payload?.limits?.min_length === 8 && read.payload?.limits?.max_length === 20, `limits ${JSON.stringify(read.payload?.limits)}`);
       assert(read.payload?.case_sensitive === true && read.payload?.confirm_required === true, `flags ${JSON.stringify(read.payload)}`);
+      await showPanel(page, "A03");
       await capture(page, "A03-password-entries-open");
       return { rule: state.rule.text, server_read: read.payload, ledger: passwordLedger.slice() };
     });
@@ -721,6 +765,7 @@ async function main() {
       assert(/(one number|یک رقم)/.test(sentences[1]), `no-number sentence: ${sentences[1]}`);
       assert(/(one letter|یک حرف)/.test(sentences[2]), `no-letter sentence: ${sentences[2]}`);
       assert(/(at most 20 characters|حداکثر ۲۰ نویسه)/.test(sentences[3]), `too-long sentence: ${sentences[3]}`);
+      await showPanel(page, "A04");
       await capture(page, "A04-policy-refusals");
       const survived = await new Jar(baseUrl).login(EMAIL, ORIGINAL);
       assert(survived.status === 200, `the refusals changed the credential: login now answers ${survived.status}`);
@@ -738,6 +783,7 @@ async function main() {
       assert(answer.requests.length === 0, `the mismatch produced ${JSON.stringify(answer.requests)}`);
       const posts = passwordLedger.filter((entry) => entry.method === "POST");
       assert(posts.every((entry) => entry.status === 400), "a POST answered success while the entries disagreed");
+      await showPanel(page, "A05");
       await capture(page, "A05-verify-mismatch");
       return { sentence: answer.text, requests_sent: 0, posts_so_far: posts.length };
     });
@@ -776,6 +822,7 @@ async function main() {
       const expected = declaredInCopy(state.copy, "text.changed");
       assert(answer.text === expected, `shows "${answer.text}" instead of "${expected}"`);
       assert(state.inputs.every((input) => input.length === 0), "the panel kept a typed password after the change");
+      await showPanel(page, "A08");
       await capture(page, "A08-password-changed");
       return { status: 200, sentence: answer.text, entries_cleared: true };
     });
@@ -819,6 +866,7 @@ async function main() {
       note("unchanged answer", { state: answer.state, status: answer.post?.status });
       assert(answer.post?.status === 400, `HTTP ${answer.post?.status}`);
       assert(answer.text === expected, `shows "${answer.text}" instead of "${expected}"`);
+      await showPanel(page, "A11");
       await capture(page, "A11-unchanged-refused");
       await closePreferences(page);
       return { status: answer.post.status, sentence: expected };
