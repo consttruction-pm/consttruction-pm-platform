@@ -1,10 +1,12 @@
-tip: edd2ecad837e7592803e560fd26093680a7a1108
-witnessed code head: cfbc03e8720724fb479b4908ea029879bf5a459a
-origin/main: fee8081b5306e091dcb052b0fa9a83cbb0ee7b6b
-main merge commit 6f14fa1cd second parent: fee8081b5306e091dcb052b0fa9a83cbb0ee7b6b
-merge base: fee8081b5306e091dcb052b0fa9a83cbb0ee7b6b
+tip: ff00b0ffca66522b7be8d5c8a3a30b53ddeee888
+witnessed code head: 32ca12168373969ee2edf80e2fa7c305a9b0f5c9
+origin/main: 0b5f12e869927eeeb8bc2b09e0869bff7d77f62f
+merge 6f14fa1cd second parent (main side): fee8081b5306e091dcb052b0fa9a83cbb0ee7b6b
+merge caefccd46 second parent (main side): d27fd5837c308664a865ff9150c2a61b7e58c687
+merge 32ca12168 second parent (main side): c4c69644c7c400e8a3b53907a6be27b71954c194
+merge base: c4c69644c7c400e8a3b53907a6be27b71954c194
 
-# code delta of the unit: git diff --name-status origin/main...cfbc03e87
+# code delta of the unit: git diff --name-status origin/main...32ca12168
 A	apps/web/e2e/account-password-v26.mjs
 M	apps/web/e2e/production-login-server.py
 A	apps/web/e2e/production-schema-probe.py
@@ -15,16 +17,6 @@ M	apps/web/src/personal-workbench.ts
 M	apps/web/src/workspace-command-icons.ts
 M	apps/web/src/workspace-desktop-shell.ts
 M	apps/web/src/workspace-dialogs.ts
-M	docs/workspace/evidence/v26-keyboard-parity-2026-12-01/cubi-shortcut-catalogue.tsv
-M	src/construction_pm/deployment/production_runtime.py
-M	src/construction_pm/deployment/production_web.py
-M	src/construction_pm/identity_session.py
-M	tests/test_production_web_app.py
-
-# insertions/deletions of that code delta
-+2462 / -35 over 15 files
-
-# files added by the documentation commits after the witnessed head
 M	docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md
 A	docs/workspace/evidence/account-password-v26-2026-12-15/A01-edit-user-preferences-open.png
 A	docs/workspace/evidence/account-password-v26-2026-12-15/A03-password-entries-open.png
@@ -36,6 +28,21 @@ A	docs/workspace/evidence/account-password-v26-2026-12-15/A11-unchanged-refused.
 A	docs/workspace/evidence/account-password-v26-2026-12-15/account-password-v26.json
 A	docs/workspace/evidence/account-password-v26-2026-12-15/account-password-v26.txt
 A	docs/workspace/evidence/account-password-v26-2026-12-15/summary.md
+A	docs/workspace/evidence/account-password-v26-2026-12-15/unit-delta.txt
+M	docs/workspace/evidence/v26-keyboard-parity-2026-12-01/cubi-shortcut-catalogue.tsv
+M	src/construction_pm/deployment/production_runtime.py
+M	src/construction_pm/deployment/production_web.py
+M	src/construction_pm/identity_session.py
+M	tests/test_production_web_app.py
+
+# insertions/deletions of that code delta
++3433 / -36 over 27 files
+
+# files added by the documentation commits after the witnessed head
+M	docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md
+M	docs/workspace/evidence/account-password-v26-2026-12-15/account-password-v26.json
+M	docs/workspace/evidence/account-password-v26-2026-12-15/account-password-v26.txt
+M	docs/workspace/evidence/account-password-v26-2026-12-15/summary.md
 
 # proof that those commits touch no gate input
 code_files_after_witnessed_head=0
