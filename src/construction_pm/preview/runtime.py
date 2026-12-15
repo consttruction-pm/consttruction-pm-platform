@@ -41,6 +41,16 @@ from construction_pm.ai_action_read_tools import (
 from construction_pm.ai_action_scenario_tools import (
     ScenarioSimulationDependencies,
 )
+from construction_pm.field_operations import (
+    FieldOperationService,
+    SQLiteFieldOperationRepository,
+)
+from construction_pm.change_claim_api import ChangeClaimAPI
+from construction_pm.change_claims import (
+    ChangeClaimService,
+    SQLiteChangeClaimRepository,
+)
+from construction_pm.field_operations_api import FieldOperationAPI
 from construction_pm.ai_action_data_date_tools import (
     DataDateReadDependencies,
     DataDateUpdateDependencies,
@@ -2306,6 +2316,18 @@ def open_preview_runtime(
         clock=PreviewClock().now,
         audit=central_audit_recorder,
     )
+    change_claim_repository = SQLiteChangeClaimRepository(connection)
+    change_claim_api = ChangeClaimAPI(
+        service=ChangeClaimService(change_claim_repository),
+        repository=change_claim_repository,
+        authorization=policy,
+    )
+    field_operation_repository = SQLiteFieldOperationRepository(connection)
+    field_operations_api = FieldOperationAPI(
+        service=FieldOperationService(field_operation_repository),
+        repository=field_operation_repository,
+        authorization=policy,
+    )
     calendar_assignment_api = P6CalendarAssignmentAPI(
         assignment_repository=repositories.calendar_assignments,
         calendar_repository=repositories.calendars,
@@ -2392,6 +2414,8 @@ def open_preview_runtime(
                         baseline_activity_repository=repositories.baseline_activities,
                     ),
                     schedule_facts=facts_provider,
+                    field_operations=field_operations_api,
+                    change_claims=change_claim_api,
                     scenario_simulation=ScenarioSimulationDependencies(
                         scenario_service=scenario_service,
                         difference=scenario_differences,

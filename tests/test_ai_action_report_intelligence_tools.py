@@ -187,7 +187,14 @@ def env():
         occurred_at=datetime(2026, 11, 10, 8, 0, tzinfo=timezone.utc),
     )
     assert created["report_id"] == "RPT-DAILY", created
-    yield {"api": api, "tools": tools, "access": access, "activities": activities}
+    yield {
+        "api": api,
+        "tools": tools,
+        "access": access,
+        "activities": activities,
+        "connection": connection,
+        "transaction_manager": transaction_manager,
+    }
     connection.close()
 
 
@@ -471,6 +478,105 @@ def test_each_export_format_returns_the_rendered_document(env, export_format: st
         text = raw.decode("utf-8-sig")
         assert text.splitlines()[0].startswith("Activity ID")
         assert "A-2 pour" in text
+
+
+def test_generate_custom_report_runs_through_the_assistant_journey(env) -> None:
+    """The roadmap capability generate_custom_report, end to end.
+
+    Configure parameters, generate the persisted report through the real
+    assistant journey (message -> proposal -> human approval -> execution) and
+    export the stored run through the supported path. Charts are refused by the
+    pipeline and the export says so instead of describing a table as a chart.
+    """
+    from construction_pm.ai_action_activity_tools import (
+        SQLiteAIActionExecutionIdempotencyStore,
+    )
+    from construction_pm.ai_action_boundary import (
+        AIActionPermissionGrant,
+        UserConfiguredAIActionPermissionAdapter,
+    )
+    from construction_pm.ai_action_runtime import (
+        AIActionRuntime,
+        SQLiteAIActionRuntimeStore,
+    )
+    from construction_pm.ai_assistant_orchestration import AIAssistantTurnOrchestrator
+
+    connection = env["connection"]
+    grants = (
+        AIActionPermissionGrant(
+            subject_id="planner-1",
+            tenant_id=TENANT,
+            project_id=PROJECT,
+            project_revision_id=str(REVISION),
+            resource_domain="report",
+            operation="execute",
+            tool_name="report.run",
+        ),
+        AIActionPermissionGrant(
+            subject_id="planner-1",
+            tenant_id=TENANT,
+            project_id=PROJECT,
+            project_revision_id=str(REVISION),
+            resource_domain="report",
+            operation="read",
+            tool_name="report.read_run",
+        ),
+        AIActionPermissionGrant(
+            subject_id="planner-1",
+            tenant_id=TENANT,
+            project_id=PROJECT,
+            project_revision_id=str(REVISION),
+            resource_domain="report",
+            operation="read",
+            tool_name="report.export_run",
+        ),
+    )
+    action_store = SQLiteAIActionRuntimeStore(connection)
+    runtime = AIActionRuntime(
+        store=action_store,
+        permission_adapter=UserConfiguredAIActionPermissionAdapter(lambda: grants),
+        audit_sink=action_store,
+        tools=list(env["tools"].values()),
+        transaction_manager=env["transaction_manager"],
+    )
+    orchestrator = AIAssistantTurnOrchestrator(action_runtime=runtime)
+    ctx = _context()
+
+    turn = orchestrator.turn(
+        ctx,
+        user_message='/report.run {"report_id": "RPT-DAILY", "parameters": {}}',
+        language="en",
+    )
+    assert turn.kind == "action_proposal", turn
+    assert turn.proposal is not None, turn
+    approved = runtime.decide(ctx, turn.proposal.proposal.proposal_id, approved=True)
+    assert approved.status == "approved"
+    executed = runtime.execute(ctx, turn.proposal.proposal.proposal_id)
+    assert executed.status == "executed"
+    run = dict(executed.result or {})
+    assert run["contract_version"] == "p6-report-api.v1"
+    assert run["row_count"] == 3
+    assert run["generated_by"] == "planner-1"
+    run_id = run["run_id"]
+
+    export_turn = orchestrator.turn(
+        ctx,
+        user_message=(
+            '/report.export_run {"report_id": "RPT-DAILY", "run_id": "'
+            + run_id
+            + '", "format": "csv", "locale": "en"}'
+        ),
+        language="en",
+    )
+    assert export_turn.kind == "answer", export_turn
+    exported = dict(export_turn.proposal.result or {})
+    assert exported["kind"] == "report_export_document"
+    assert exported["format"] == "csv"
+    assert exported["row_count"] == 3
+    assert exported["charts"] == "UNSUPPORTED_IN_REPORT_PIPELINE"
+    raw = base64.b64decode(exported["body_base64"])
+    assert len(raw) == exported["byte_length"] > 0
+    assert exported["content_sha256"] == hashlib.sha256(raw).hexdigest()
 
 
 # ---------------------------------------------------------------------------

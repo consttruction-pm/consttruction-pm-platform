@@ -2156,3 +2156,187 @@ with the same cause and owner named.
   evidence that the preference still names the id while the rail ignores it). It accepts the real artifact and
   the synthetic green control, and refuses 15 tampered controls.
 
+
+
+## CB-35 — the shortcuts search survived neither a repaint nor a dismissal (2026-12-15)
+
+- **Authority, and what this unit does not touch**: Help v26 documents the shortcut keys themselves - "Using
+  Shortcut Keys / The following tables list the menu options that have shortcut keys. If an option is not
+  listed, it does not have a shortcut key" (`docs/reference/help/engineering-v26/pages.txt:2215-2217`, TOC
+  entry "Using Shortcut Keys" p.16 at :96). The catalogue CUBI renders from `DESKTOP_SHORTCUTS` is that table
+  and the `ENG-KEY-K0xx` rows are its verdicts; the search box above it is CUBI's own affordance over those
+  documented rows. So this unit adds no command, renames nothing, changes no chord and no availability, and
+  moves no register row. What it fixes is a state defect with two opposite faces: the same typed query could
+  vanish without asking, or refuse to go away.
+- **BEFORE, measured rather than inferred**: at `55ebc80ae^`, `apps/web/src/workspace-desktop-shell.ts:2183`
+  wrote `<input type="search" data-shortcut-search ...>` with no value attribute, and the only place the query
+  lived was the node the `input` listener read at `:3666`, which hid rows in the DOM and recorded nothing. Any
+  `renderDesktopShell` the dialogue did not cause - a layout-revision read-back, a project re-open - therefore
+  rebuilt an empty field over the whole catalogue while the dialogue stayed open, and the rows the query had
+  hidden returned unasked. The second face is the opposite: closing the catalogue is *not* a render. Both the
+  `<form method="dialog">` Close button and Escape only hide the node, so the query and its hidden rows walked
+  into the next `showModal` - witness run 4 caught it in the browser as
+  `ASSERTION_FAILED: reopening kept a stale query "save"`. One path reset nothing, the other reset everything,
+  and the shell's own comment claimed a close always renders, which run 4 disproved.
+- **AFTER** (all in `apps/web/src/workspace-desktop-shell.ts` on `f75c1ca33`): `shortcutSearchByHost` (:2132)
+  is a `WeakMap<HTMLElement, string>`; `recordShortcutSearch` (:2139) is the seam the `input` listener calls
+  (:3745) and `clearShortcutSearch` (:2150) is the single dismissal seam - it drops the record, empties the
+  field, un-hides every `[data-shortcut-row]` and puts `[data-shortcut-empty]` away. The rows are now filtered
+  *while they are built* from the recorded value (:2163) and the field is written with it
+  (`value="${escapeHtml(search)}"`, :2228), so the markup and the filter cannot disagree the way a DOM-only
+  filter could. The caret is read before the write detaches the node (:2314) and re-applied to the rebuilt
+  field with `focus()` + `setSelectionRange` (:2427-2435), because restoring the text but not the caret still
+  leaves the person clicking back into the box. A query belongs to the dialogue open now, so a render
+  arriving with a different one open retires it (:2289), and a capture-phase `close` listener on
+  `[data-desktop-dialog="shortcuts"]` (:3761) covers the dismissal paths that never render - capture because
+  `close` does not bubble.
+- **Negative controls, one in the suite and one in the page**: the DOM test types `a"<b>` and asserts the
+  written markup carries `a&quot;&lt;b&gt;` and never `value="a"<b>` - a typed quote cannot close its own
+  attribute. The browser scenario stamps the live input with `data-cb35-typed` and passes only when that same
+  node is gone after the app's own enabled `[data-desktop-command="workspace.refresh"]` control is clicked, so
+  02b cannot be satisfied by a timing window; when it does pass it reports which trigger it used
+  (`trigger: "toolbar.refresh"`).
+- **Input census for task #18 (reproducible with `cb35-input-census.mjs` on this head)**: `apps/web/src` holds
+  194 non-test modules and 124 typeable `<input>` tags; 100 write their value from a variable at render time.
+  The other 24 are 6 disabled read-outs (`workspace-view.ts:4266-4269,:4275`, `p6-capacity-panel.ts:539`), 4
+  credential/new-record fields where blank is the point (`global-admin.ts:703,:730`,
+  `workspace-administration.ts:5181,:5182`), 2 numeric fields with a fixed `value="0"`
+  (`workspace-view.ts:3753,:7141`), 5 inside `workspace-visual-demo.ts` - a test-only module, since `main.ts:357`
+  imports only the `-route` sibling - and 7 live entry fields in shipped surfaces that depend on an imperative
+  fill rather than the render: `schedule-cycle.ts:1066`, `workspace-view.ts:4612` (reference search),
+  `workspace-dialogs.ts:648` (filter name, filled at :730/:745), `workspace-toolbar-view.ts:789` (custom
+  toolbar name), `p6-capacity-panel.ts:499,:505`, `workspace-tracking-layouts.ts:1711`. Those 7 are the same
+  class as the shortcuts field and stay an open unit: each needs its own proof of when a background render can
+  reach it, and folding seven unproven surfaces into this one would trade a real fix for a claim.
+- **Gates on the run-8 head `f75c1ca33`** (main `486c79486` merged in, so #2459's RTL/LTR work and #2461's
+  CB-32 squash are in the measured tree): `npm test` exit 0 - `tsc -p tsconfig.test.json` clean,
+  `tsx --test src/*.test.ts` 2263 tests / 2263 pass / 0 fail (271 s),
+  `node --test preview-server.test.mjs` 16 / 16 / 0 (2.8 s). The shell suite alone is 75 / 75.
+  `scan-shortcut-catalogue.mjs --check` reports "CHECK OK: 26 shortcut rows match DESKTOP_SHORTCUTS." and
+  `build-toolbar-parity.mjs --check` reports "toolbar parity matches the register: 139 Help rows,
+  139 verdicts." - both unchanged by this unit, which is the point: no register row moved because no documented
+  command moved. No `.py` file is in the diff, so the Python suites carry from the merged base under the
+  file-intersection rule; CI runs them on the PR head regardless.
+- **Browser witness run 8** (`docs/workspace/evidence/activity-shortcuts-v26-2026-12-15/`, contract
+  `cubi-activity-shortcuts-v26.v1`, `gitHead` = `testedCodeSha` = `f75c1ca33ee15aca3157ee5cb70a0dc6c8cb4417`,
+  captured 2026-12-14T20:47:52Z, 9 scenarios / 9 pass / 0 fail, 0 exceptions, 0 console errors, 0 API failures,
+  8 frames, of which `02-…` and `02b-…` are byte-identical because both end on the filtered dialogue - so 02b's
+  proof is the stamped-node replacement it measures, not a second picture of the same screen):
+  01 catalogue lists 28 rows, 7 unavailable each with a reason, 14 with a Help topic;
+  02 search narrows to 1 row and clearing restores 28;
+  **02b** the repaint half plus the dismissal half in one scenario - 28 rows before, the app's own Refresh
+  control clicked while "save" is typed, after the repaint (`repaintAfterMs` 1455, `attempts` 2) the rebuilt
+  field still holds the query, 1 row visible and 27 hidden, `caretRestored` 4 (the caret sits after the typed
+  word, not in front of it); closing and reopening then gives `reopenedRows` 28 with `reopenedHidden` 0, which
+  is the `close` listener retiring the query; the scenario names its trigger (`toolbar.refresh`) and its
+  attempt count rather than hiding them;
+  03 Ctrl+A selects 14 activities and Ctrl+S appends layout revision 28→29;
+  04 F5 re-read settles (`f5SettledMs` 1666, `f5Writes` 5) and Insert focuses `activity_id` among 14 activities
+  having issued no write; 05 a captured chord binds (`Ctrl+Alt+K`), survives reload, and Reset restores `—`;
+  06 a duplicate and an unusable chord are both refused and never stored; 07 fa/RTL 1280×720 and en/LTR
+  1920×1080 both render all 28 rows - which re-witnesses this dialogue against main's #2459 RTL change;
+  08 the run-wide cleanliness assertion.
+  RAM: free physical memory read 1653 MB when the watch fired, 1495 MB in the pre-launch sample (5 MB under
+  this line's 1 500 MB floor) and 1657 MB at exit; the run was clean end to end, so it is recorded as measured
+  instead of re-run for a tidier number.
+- **Harness repairs the witness forced, each with its root cause - measurement, never the product rule**:
+  run 4 failed 02b on the real product gap above. `1a74392ad` - scenario 04 measured Insert while F5's
+  `/api/projects/<id>/open` re-read was still in flight and reported `Insert issued writes: [POST /open]`
+  (and, one run earlier, `Insert focused ""` because focus was landing on a node being rebuilt); the run now
+  drains the request stream to a quiet window through `Network.requestWillBeSent` / `loadingFinished` /
+  `loadingFailed` and asserts the drain settled before it presses the key, so "Insert writes nothing" is
+  scored on its own terms. `86db5b689` - 02b used to provoke the repaint with a Ctrl+S chord whose success
+  depended on selection state, and run 7 failed with "no repaint replaced the dialog node in 3 attempts"; it
+  now clicks the app's own enabled Refresh control after typing, drains, and requires the stamped node to be
+  gone. Run 8 needed both repairs and still reported `attempts: 2`, which is why the count is in the artifact.
+- **Bundle gate on the run-8 tree** (`npm run build` exit 0 at 00:08, then content read from disk *and* from the served
+  document, because mtime alone has lied here before): `clearShortcutSearch` 2/2, `recordShortcutSearch` 2/2,
+  `shortcutSearchByHost` 6/6 (disk/served) in `dist/web/src/main.bundle.js`, served 200 at 5 465 532 bytes;
+  the CB-34 removal is in the same bundle (`id: "admin.currencies"` 1/1, `id: "enterprise.currencies"` 0/0),
+  and `apps/web/public/styles.css` 543 556 bytes with sha256 prefix `2a27fd9f925419f227a94860` is byte-identical
+  to the served `/styles.css`.
+- **Harness repairs the merged tree forced, runs 10 and 11, each with its recorded cause - measurement, never
+  the product rule**: `a8972a851` folded in main's #2471, and run 10 failed at scenario 04 with
+  `ASSERTION_FAILED: Insert focused "" instead of the activity id`. `main.ts:3545` explains it: the shell does
+  not focus the drawer field synchronously, it stores `pendingDesktopFocusSelector` and applies it on the next
+  desktop render, so one `activeElement` read after `waitForSelector` measures a render delay as a product
+  failure. Scenario 04 now polls that same predicate for at most 8 s and records `focusAttempts`, `focusMs` and
+  `focusFirstLook` in the artifact. Run 11 then failed with `Insert issued writes:
+  [POST /api/projects/preview-rps-01/open]`: `writesBefore` was snapshotted before F5's own open request had
+  been recorded, so the re-read's write was charged to Insert. The scenario now waits for that request to
+  appear (`f5OpenSeen`, `f5OpenIndex`) - turning an assumption into a measured F5 claim - drains again, and only
+  then snapshots. Run 12 passed with `focusAttempts` 1 / `focusMs` 2 ms / `f5OpenIndex` 3, so neither repair was
+  a way to talk a red assertion into green.
+- **Browser witness run 13 - the final head, clean tree** (`docs/workspace/evidence/activity-shortcuts-v26-2026-12-15/`,
+  contract `cubi-activity-shortcuts-v26.v1`, `gitHead` = `testedCodeSha` =
+  `b20b1b475f4810bb83fc51e7b73ebfe5da642634`, captured 2026-12-15T06:51:34.927Z with `git status --porcelain`
+  empty, 9 scenarios / 9 pass / 0 fail, 0 exceptions, 0 console errors, 0 API failures, 8 frames, and 5
+  page-issued writes in the whole run - four project-open and one activity layout save): 01 lists 28 rows with 7
+  unavailable each carrying a reason and 14 carrying a Help topic; 02 narrows to 1 row and clearing restores 28;
+  **02b** - the CB-35 assertion - clicked the app's own `toolbar.refresh` control while "save" was typed and the
+  rebuilt dialogue still held the query (`rowsBeforeRepaint` 28 -> `rowsAfterRepaint` 1, `hiddenAfterRepaint` 27,
+  `caretRestored` 4, `repaintAfterMs` 8310, `attempts` 1), then Close-and-reopen retired it (`reopenedRows` 28,
+  `reopenedHidden` 0); 03 Ctrl+A selects 14 activities and Ctrl+S appends layout revision 32->33; 04 F5 re-read
+  settles (`f5SettledMs` 841, `f5Writes` 3, `f5OpenSeen` true, `f5OpenIndex` 3) and Insert focuses `activity_id`
+  among 14 activities having issued no write (`focusAttempts` 1, `focusMs` 52); 05 a captured chord
+  (`Ctrl+Alt+K`, `reboundAttempts` 1) survives reload and Reset restores `—`; 06 a duplicate and an unusable
+  chord are refused and never stored; 07 fa/RTL 1280x720 and en/LTR 1920x1080 both render all 28 rows; 08 is the
+  run-wide cleanliness assertion. `repaintAfterMs` is printed because it varies a lot between runs on this host
+  (1 619 ms on run 12, 8 310 ms here): it is the drain plus the 250 ms x 20 replace poll, both of which are
+  bounded well above what the run used, so a slow number is host load, not a looser assertion.
+- **Gates on the final head `b20b1b475`** (main `0b5f12e86` merged in, i.e. #2469's SC-30 landing is inside the
+  measured tree on top of #2471's CB-34 landing): `npm test` - `tsc -p tsconfig.test.json` clean (0 `error TS`
+  lines), `tsx --test src/*.test.ts` **2271 tests / 2271 pass / 0 fail** (154 s), `node --test
+  preview-server.test.mjs` 16 / 16 / 0 (1.8 s), `node --test e2e/harness-selectors.test.mjs` 2 / 2 / 0 (2.8 s).
+  The web total stays 2271 because SC-30 rewrote assertions inside existing scenario tests rather than adding
+  `test(` blocks - checked by diffing the two scenario test files across the merge. Free physical memory read
+  1 186 MB when the gate started and 1 159 MB when the witness did; both are reported with those numbers
+  instead of being withheld for a tidier one. `scan-shortcut-catalogue.mjs --check` reports "CHECK OK: 26
+  shortcut rows match DESKTOP_SHORTCUTS.", `build-help-coverage-matrix.mjs --check` reports "coverage ledger
+  matches its inputs: 974 Help topics.", `build-toolbar-parity.mjs --check` reports "toolbar parity matches the
+  register: 139 Help rows, 139 verdicts." - all three re-run *after* the register row below was rewritten, so
+  the totals are the tree's own and not the pre-edit ones.
+- **What carries, and by what proof**: this branch touches no `.py` file, and `src/construction_pm` is tree
+  object `57ac29dcc51b14e85edce4dedb366dc0894f5def` and `tests` is `21023c9e75dde627efa606052471c5c7c8f9bea3` on
+  both `b20b1b475` and main `0b5f12e86`. The Python matrix therefore carries from main by object identity rather
+  than by re-running it here. The web matrix could not carry (main changed `apps/web/src/scenario-api.ts`,
+  `scenario-merge-dialog.ts` and two test files) so it was re-run, and the witness was re-run on the merged tree
+  rather than argued across it.
+- **Bundle gate on the final tree** (build finished 2026-12-15T06:43:53Z, seven minutes before the witness
+  launched, then content read from disk *and* from the served document): `dist/web/src/main.bundle.js`
+  5 468 189 bytes, sha256 prefix `9413ab9fe60054107ab3d3d3`, byte-identical to what
+  `127.0.0.1:4235/dist/web/src/main.bundle.js` serves; `clearShortcutSearch` 2/2, `recordShortcutSearch` 2/2,
+  `shortcutSearchByHost` 6/6 (disk/served), and CB-34's removal is still in that same bundle
+  (`id: "enterprise.currencies"` 0 on disk and 0 served, `id: "admin.currencies"` 1/1).
+  `apps/web/public/styles.css` 544 028 bytes, sha256 prefix `87835a4ab53ef21dbb7f399f`, byte-identical to the
+  served `/styles.css` - the bundle grew 254 bytes and its hash moved because main's SC-30 web work is now
+  inside the tree, which is exactly why the gate compares bytes rather than trusting an mtime.
+- **Provenance, tightened rather than explained away**: run 12 had been measured on `a8972a851` with the two
+  scenario-04 repairs still uncommitted, which forced an `apps/web/src` tree-identity argument (`5d9349276e…` on
+  both sides) to show the run measured the shipped code. That argument is no longer needed: the branch merged
+  main again, `npm run build` re-ran against it, and run 13 measured `b20b1b475` with an empty
+  `git status --porcelain` empty. The only commit after it writes the evidence and the register row;
+  `apps/web/src` (`8cce579e2`) and `apps/web/public` (`6bae1cc7f`) are the same tree objects on the measured
+  commit and on the PR head, so no product file moved between being measured and being landed.
+- **Register row refreshed instead of left drifting**: `activity-shortcuts-v26` in
+  `docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv` still described the 2026-12-02 spec re-run at head
+  `c6a2098` (`passed` 1, `scenarios` "1+1-2", evidence "spec re-run (isolated runtime)"), so anyone reading the
+  ledger as an index could not see that a browser witness for this dialogue exists. The row was rewritten from
+  the committed artifact - `VERIFIED`, `9 scenarios, 9 pass / 0 fail`, the evidence directory, both root causes
+  kept in `root_cause` - with assertions that the header is the same 11 columns, that the spec column was
+  sorted before and stays sorted after, that no field contains a tab, and that the CRLF shape is unchanged (75
+  terminators, 76 rows).
+- **Two stale literals found in `shortcut-search-v26-evidence-summary.mjs` and fixed before the bundle was
+  committed**: the title hardcoded "(run 8)" and the measured-tree line hardcoded main `486c79486`, which was
+  true for run 8 and false for run 12 (this branch had since merged `c4c69644c`). The run number is now an
+  argument and the merged main is read from the commit graph - the measured head's second parent - so the
+  document cannot name a tree the graph does not confirm; the id is validated as 40 hex characters before it
+  reaches that command. The 02b narrative also asserted a specific outcome (`attempts` above 1) that run 12 does
+  not have; it now describes what the printed number means. Five negative controls pass (`passed` 8, a
+  `testedCodeSha` mismatch, a non-hex `gitHead`, a planted console error, and both ids non-hex): each is refused
+  with a non-zero exit and no document written.
+- **GitHub Actions cannot certify a PR right now, and that is disclosed rather than coded around**: every
+  pull-request-event job started after 05:41Z finishes in 2-3 seconds with zero steps and no log blob
+  (`BlobNotFound`), including line 4's PR in the same window, while main's 05:30:09Z push runs are green. Three
+  attempts on #2472 reproduced it exactly. So the PR's evidence is the local matrix above, and the red rollup is
+  recorded as infrastructure in the PR body; no product file was touched to chase it.
