@@ -37,6 +37,7 @@ from .ai_action_read_tools import (
     WBSReadDependencies,
     build_analyze_schedule_health_tool,
     build_baseline_variance_tool,
+    build_check_resource_availability_tool,
     build_evm_summary_tool,
     build_resource_capacity_tool,
     build_resource_leveling_tool,
@@ -374,6 +375,21 @@ def build_ai_action_tools(
                     resource_capacity_read=resource_capacity_read,
                     resource_leveling_read=resource_leveling_read,
                 ),
+                idempotency_store=idempotency_store,
+                transaction_manager=transaction_manager,
+            )
+        )
+
+    if schedule_facts is not None and resource_capacity_read is not None and resource_assignment is not None:
+        # Availability composes the same capacity and assignment bags the
+        # dedicated resource tools are built from: one set of canonical
+        # services, no second leveling engine.
+        tools.append(
+            build_check_resource_availability_tool(
+                resource_capacity_read=resource_capacity_read,
+                resource_assignment=resource_assignment,
+                schedule_facts_provider=schedule_facts,
+                resource_leveling_read=resource_leveling_read,
                 idempotency_store=idempotency_store,
                 transaction_manager=transaction_manager,
             )
