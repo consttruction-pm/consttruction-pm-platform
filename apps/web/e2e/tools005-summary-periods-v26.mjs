@@ -250,6 +250,22 @@ async function settleAdministration(page) {
 
 /** The page's own Refresh button: it re-reads every register row the tab renders. */
 async function reloadAdministration(page, expectRevision) {
+  // Run 09 attempt A died here with "click target not found". The cause is measured, not assumed: saving
+  // preferences invalidates the shell's cached default duration (main.ts:7068), loadActiveActivityDurationDefault
+  // then re-renders the app (main.ts:7439), and the remounted window re-reads its register rows — the preview log
+  // for that attempt shows the reads running 23:01:16 to 23:01:21, every one answered 200, while the tab printed
+  // the loading placeholder instead of its toolbar. Page.click settles for 2.5 s and then asserts once, so the
+  // click landed inside that re-read. Waiting on the same condition the first mount uses is the repair: the
+  // preferences meta and the Refresh button come from the same render, so when the meta is painted the button
+  // exists, and a window that never leaves its loading state still goes red here on WAIT_TIMEOUT.
+  await settleAdministration(page);
+  const toolbarBack = await page.evaluate(`(() => {
+    const host = document.querySelector("[data-administration-page]");
+    const button = [...(host?.querySelectorAll("[data-admin-action]") ?? [])]
+      .find((entry) => entry.dataset.adminAction === "reload");
+    return { host: Boolean(host), button: Boolean(button), loading: /Reading project administration/.test(host?.textContent ?? "") };
+  })()`);
+  assert(toolbarBack.button, `administration Refresh button is missing after the save re-read: ${JSON.stringify(toolbarBack)}`);
   await page.click('[data-administration-page] [data-admin-action="reload"]');
   await page.waitFor(
     `(() => {
