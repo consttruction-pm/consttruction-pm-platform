@@ -13,9 +13,10 @@ whose copy of the ledger is blob `9a6b1bfaf8547d853a38da1bafc013b6b0ae70b5`
 quote, it only reconciles the ledger with what is already merged and already witnessed elsewhere.
 
 The instruments committed with this bundle are the only way the numbers below should be read. All
-are pure-python and read-only except where a copy is passed explicitly; `ledger-ci-leg.py` is the
-one that reaches outside the filesystem — it shells out to `gh` for GitHub reads and issues one
-unauthenticated GET of the preview host, and writes only its own transcript.
+seventeen are pure-python and read-only except where a copy is passed explicitly. Two reach outside
+the filesystem: `ledger-ci-leg.py` shells out to `gh` for GitHub reads and issues one unauthenticated
+GET of the preview host, and `ledger-landing-proof.py` resolves the PR head through `gh pr view`
+unless `--head` is given; both write only their own transcript.
 
 | Instrument | What it answers | How to re-run |
 |---|---|---|
@@ -29,6 +30,8 @@ unauthenticated GET of the preview host, and writes only its own transcript.
 | `ledger-rerun-control.py` | that the shipped escape tool reproduces the committed block from the base and keeps the rest of the file | `py -3 ledger-rerun-control.py` from the clone |
 | `ledger-ci-leg.py` | whether hosted Actions jobs on a given sha run steps, whether `UNSTABLE` means conflict, whether a deployed Preview exists and is reachable | `py -3 ledger-ci-leg.py <out> [sha]` from this bundle |
 | `ledger-glyph-delta.py` | which non-ASCII codepoints this branch adds over `origin/main`, and whether any CJK or Arabic one moves | `py -3 ledger-glyph-delta.py` from this bundle |
+| `ledger-landing-proof.py` | that the squash merge lands exactly the tree this branch carries, with the gated ledger blob inside it, and that the instrument can tell that from a coincidence | `py -3 ledger-landing-proof.py --predict`, then `--prove <sha-of-the-squash-commit>` |
+| `ledger-gate-landing.py` | the gate for the landing-proof commit itself: blob unmoved, seventeen instruments compiling, shape/scope/determinism/glyph green, landing control firing | `py -3 ledger-gate-landing.py` from this bundle |
 
 `ledger-shape-before.txt` and `ledger-shape-after.txt` are the raw transcripts, including exit codes.
 `ledger-gate.txt` is the PR gate: the compile sweep with its planted-syntax control, the two
@@ -332,6 +335,17 @@ It cost nothing and it is fully recoverable, and here is the proof rather than t
   ledger itself, one history row plus one corrected digit in the census row (§2.1 read 139
   code-touching commits where the instrument recorded 136); the requirement rows have not moved
   since, and `ledger-rerun-control.py` still reproduces the repaired block byte for byte.
+
+A second, smaller self-correction belongs here because it was made before the merge rather than
+discovered after it. The first version of `ledger-landing-proof.py` pinned the branch head as a
+constant, and its `--predict` transcript was recorded against `ee921483a`. Committing that
+transcript creates a new head, so the file would have carried a prediction of a tree that is no
+longer the PR head and the instrument would have been proving the wrong commit. It now reads the
+head live from `gh pr view 2492 --json headRefOid`, with `--head` as an override, while the matrix
+blob `44495558c2264b5e6cabb742ae12352a7ae94d90` stays pinned because that is the value the gate
+recorded. Both runs and the firing control are in `ledger-landing-prediction.txt`; the prediction
+for the head that is actually merged is taken after the push and posted as a comment on the PR,
+since `main` cannot receive a post-merge transcript without a second PR.
 
 The instrument shipped in this bundle no longer has that defect: it now writes
 `lines[:start] + repaired + lines[end:]`, and the scope control above is what any future run of it
