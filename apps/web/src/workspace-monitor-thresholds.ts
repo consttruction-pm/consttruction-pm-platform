@@ -172,7 +172,10 @@ export type MonitorThresholdsResult = {
  * instead of listing thresholds it has not fetched, the way the Level Resources window does.
  */
 export type MonitorThresholdsDialogState = {
-  records: ThresholdRecord[] | null;
+  // `loadThresholds` answers `ApiResult<readonly ThresholdRecord[]>` (workspace-thresholds.ts:299, the shape
+  // THR-002 landed), and the dialog only counts and renders this list, so the state stores the read's own
+  // readonly array instead of copying it into a mutable one to satisfy a type that never needed mutability.
+  records: readonly ThresholdRecord[] | null;
   draft: MonitorThresholdsDraft;
   busy: boolean;
   error: string | null;
@@ -205,7 +208,7 @@ export function defaultMonitorThresholdsState(): MonitorThresholdsDialogState {
  * that is the shape this replaces.
  */
 export type MonitorThresholdsRead =
-  | { ok: true; records: ThresholdRecord[]; draft?: MonitorThresholdsDraft; result?: MonitorThresholdsResult | null }
+  | { ok: true; records: readonly ThresholdRecord[]; draft?: MonitorThresholdsDraft; result?: MonitorThresholdsResult | null }
   | { ok: false; error: string; draft?: MonitorThresholdsDraft; result?: MonitorThresholdsResult | null };
 
 /**
