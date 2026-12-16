@@ -1,0 +1,37 @@
+ok       U -> file.page-setup
+ok       row 1164-1171 (page-setup)
+ok       save-layout -> y
+ok       settings -> e
+ok       S -> file.print-setup
+ok       row 1173-1184 (print-setup)
+ok       registry 356-366 delegation
+ok       command-help 144-148 delegation
+ok       dialogs 3431-3500 scaling inputs
+ok       dialogs 3578-3585 tab strip
+ok       dialogs 3529 printer note
+ok       setup 45-49 sizes/orientations
+ok       setup line 78 scaling modes
+ok       setup line 87 margin limits
+ok       setup 134-136 include-on
+ok       setup line 504 five tabs
+ok       setup line 531 default
+ok       setup 807-830 @page rule
+
+actual declaration lines:
+  shell file.page-setup        808,1167
+  shell file.print-setup       814,1179
+  shell layout.save / settings 824,825,826,1125,1126,1138
+  dialogs pageSetupScaling     1791,1815,3435,3447,3450,3463,3470,3484,3489,3490
+  dialogs tab strip            24,1754,1755,3575,3576,3577,3579
+  dialogs printer              3529
+  setup SCALING_MODES decl     78
+  setup TABS decl              504
+  setup INCLUDE_ON decls       134,135,136
+  setup margin limits          
+  setup sizes/orientations     45,48
+  setup @page rule             25,38,44,54,145,795
+  setup default                
+  registry print delegation    39,356,357,358,360,362,363,364,366,405
+  command-help print           131,140,143,144,145,146,147,148,194,195
+
+all anchor claims verified in place

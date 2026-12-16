@@ -69,6 +69,7 @@ from construction_pm.ai_action_compliance_tools import (
 )
 from construction_pm.ai_action_risk_tools import build_risk_dependencies
 from construction_pm.ai_action_coaching_tools import build_coaching_dependencies
+from construction_pm.ai_action_bid_tools import build_bid_dependencies
 from construction_pm.ai_action_report_intelligence_tools import ReportToolDependencies
 from construction_pm.ai_action_project_plan_tools import build_project_plan_create_tool
 from construction_pm.ai_action_boundary import AIActionApprovalPolicy
@@ -2072,13 +2073,22 @@ def open_preview_runtime(
     workspace_v2_service = WorkspaceControlRoomReadService(
         canonical_workspace_provider, policy
     )
+    # Named because the bid tools read the identical register the P0 HTTP surface serves:
+    # an RFQ issued through that API is what the assistant compares, not a second copy.
+    backend_p0_repository = InMemoryBackendP0Repository()
     backend_api = BackendP0API(
         BackendP0ApplicationService(
-            repository=InMemoryBackendP0Repository(),
+            repository=backend_p0_repository,
             transaction_manager=repositories.transaction_manager,
             authorization_policy=policy,
         ),
         workspace_read_service=workspace_service,
+    )
+    # One administration service for both surfaces: the Admin, Currencies window and the
+    # bid tools must report the same base currency and the same rates, and the bid tools
+    # hand this service the grant the Gateway already checked.
+    administration_service = AdministrationApplicationService(
+        repositories.administration, policy, repositories.transaction_manager
     )
 
     publisher = AuthoritativeScheduleSnapshotPublisher(
@@ -2431,6 +2441,15 @@ def open_preview_runtime(
             authorization_policy=policy,
             project_access=project_access,
         )
+        # Bids read the procurement records the P0 surface holds and the currency rows the
+        # Administration window saves, through the one policy this runtime authorizes with:
+        # the comparison is over the engineer's own figures or it reports what is missing.
+        ai_bid_dependencies = build_bid_dependencies(
+            repository=backend_p0_repository,
+            administration=administration_service,
+            authorization_policy=policy,
+            project_access=project_access,
+        )
         ai_action_runtime = AIActionRuntime(
             store=action_store,
             permission_adapter=permission_adapter,
@@ -2561,6 +2580,7 @@ def open_preview_runtime(
                     # connection: an assistant session is readable by the next call, and the
                     # projects it measured stay exactly as imported.
                     coaching=ai_coaching_dependencies,
+                    bids=ai_bid_dependencies,
                 ),
                 project_plan_tool,
             ),
@@ -2617,9 +2637,7 @@ def open_preview_runtime(
     )
     preview_security_profiles = SecurityProfileService(repositories.security_profiles)
     administration_api = AdministrationAPI(
-        AdministrationApplicationService(
-            repositories.administration, policy, repositories.transaction_manager
-        ),
+        administration_service,
         security_profiles=preview_security_profiles,
         # The Users window writes through the same profile service the Security
         # Profiles dialog uses, so a profile assigned from either place is the one
