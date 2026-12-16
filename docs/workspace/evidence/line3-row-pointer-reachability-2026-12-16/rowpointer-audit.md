@@ -91,6 +91,10 @@ all 11 exist at the ref. 20 hex tokens sit outside the two tables, all of them i
   including that transcript. A file cannot contain its own final digest, so the transcript's line for
   itself is the version one commit earlier. This was measured for the previous unit
   (`witness-gate.txt`, where re-running at the committed transcript reproduced every line but its own),
-  and the same structure applies here; every other digest line is the head's.
+  and the same structure applies here; every other digest line is the head's. `rowpointer-census-head.txt`
+  is pinned the same way: it was produced by `--ref 65aa6d474`, the commit the transcript measures, so its
+  `ref=` line names the parent of the commit that carries the file rather than resolving to a sha itself.
+  Only lines that name a ref move between the two; the requirement-cell figures are identical, which is
+  what the scope guard compares.
 * Nothing in this unit changes a status. The `BLOCKED_EXTERNAL` divergence and the reachability rule for
   future `VERIFIED` stamps are both the owner's decisions, recorded in section 2.4 and section 2.3.
