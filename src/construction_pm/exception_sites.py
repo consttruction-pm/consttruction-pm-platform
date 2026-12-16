@@ -185,6 +185,69 @@ def sites_from_json(value: object) -> tuple[ExceptionSite, ...]:
     return parse_exception_sites(payload) or ()
 
 
+@dataclass(frozen=True)
+class SiteDecision:
+    """The answer the printed rule gives for one url, plus the row that gave it.
+
+    A client that renders a website from a record needs more than a boolean: ch. 12
+    printed p. 4 makes an unmarked row *listed but not launchable*, and the override
+    paragraph makes a marked wildcard win over an unmarked exact row that also matches.
+    Carrying the deciding template and the overridden one means the dialog, the menu and
+    the audit can each name the row they acted on instead of re-deriving the rule - which
+    is the only way the surface and the server can be shown to agree.
+    """
+
+    url: str
+    launchable: bool
+    decided_by: str | None = None
+    override_of: str | None = None
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            "url": self.url,
+            "launchable": self.launchable,
+            "decided_by": self.decided_by,
+            "override_of": self.override_of,
+        }
+
+
+def site_decision(
+    sites: tuple[ExceptionSite, ...] | list[ExceptionSite],
+    url: str,
+) -> SiteDecision:
+    """Apply the printed rule once, and say which row answered.
+
+    "Marked websites are launchable by users" (ch. 14 printed p. 62) plus "A selected
+    item with a wildcard in the site allow list overrides an unselected item if it
+    matches the template specified with the wildcard" (ch. 12 printed p. 4). A marked
+    match wins whatever else the list holds; an unmarked match is reported as
+    ``decided_by`` with ``launchable`` False, which is the listed-but-greyed state the tab
+    shows; and a marked match that sits beside an unmarked match reports the latter as
+    ``override_of``, which is the printed worked example.
+    """
+
+    marked: ExceptionSite | None = None
+    unmarked: ExceptionSite | None = None
+    for site in sites:
+        if not site_template_matches(site.template, url):
+            continue
+        if site.is_launchable:
+            if marked is None:
+                marked = site
+        elif unmarked is None:
+            unmarked = site
+    if marked is not None:
+        return SiteDecision(
+            url=url,
+            launchable=True,
+            decided_by=marked.template,
+            override_of=unmarked.template if unmarked is not None else None,
+        )
+    if unmarked is not None:
+        return SiteDecision(url=url, launchable=False, decided_by=unmarked.template)
+    return SiteDecision(url=url, launchable=False)
+
+
 def resolve_site_launchable(
     sites: tuple[ExceptionSite, ...] | list[ExceptionSite],
     url: str,
@@ -197,19 +260,22 @@ def resolve_site_launchable(
     entry makes the site launchable, and an unmarked entry - whether or not it matches -
     never does. So a selected ``https://*.magnacorp.com`` overrides an unselected
     ``https://apps.magnacorp.com`` exactly as the printed example says it should.
+
+    The boolean is ``site_decision``'s verdict and nothing more, so the consumer that
+    needs to name the row asks :func:`site_decision` instead of re-deriving it here.
     """
 
-    return any(
-        site.is_launchable and site_template_matches(site.template, url) for site in sites
-    )
+    return site_decision(sites, url).launchable
 
 
 __all__ = [
     "ExceptionSite",
     "SITE_TEMPLATE_SCHEMES",
+    "SiteDecision",
     "normalize_site_template",
     "parse_exception_sites",
     "resolve_site_launchable",
+    "site_decision",
     "site_template_matches",
     "sites_from_json",
     "sites_to_json",
