@@ -2858,6 +2858,15 @@ received one provenance line and no table change, for the measured reason above 
 characters and the divergence label to 30, so none of the corrected substrings is rendered; the superseded anchors
 grep to 0 there). The tally was re-measured after the edits rather than trusted: 136 rows, VERIFIED 95 / BLOCKED 12 /
 DOCUMENTED DIVERGENCE 29, identical to the committed header. Raw readings live in
-`docs/workspace/evidence/cb42-print-letters-drift-2026-12-17/`. No new browser witness is claimed: this unit's evidence basis is the three merged page-setup
-cascades cited above, which is what the charter allows a docs-only correction to rest on, and K004's own
-`edcd33637` probe citation stays intact so the original witness is still attributable.
+`docs/workspace/evidence/cb42-print-letters-drift-2026-12-17/`. No new browser witness is claimed: this unit's
+evidence basis is the three merged page-setup cascades cited above, which is what the charter allows a docs-only
+correction to rest on, and K004's own `edcd33637` probe citation stays intact so the original witness is still
+attributable.
+
+**The red CI on this PR is not this PR.** `ConstructionPM CI` failed `test (3.11)`, `test (3.12)` and `test (3.13)` in
+the *Initialize containers* step, before any pytest ran: `Docker pull failed with exit code 1`, from `429 Too Many
+Requests` on `https://auth.docker.io/token` while resolving `docker.io/library/postgres:16` in two runners and
+`authentication required - incorrect username or password` in the third. The same three jobs fail the same way on
+`main` at `70f900421` (run 49896809242, 2026-12-16T20:26Z) — this branch's own base — and the diff carries no `src/`,
+no `apps/` and no test path. Recorded rather than waved through, because a docs PR is exactly where an infrastructure
+red tends to get ignored.
