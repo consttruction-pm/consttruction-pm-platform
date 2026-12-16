@@ -197,6 +197,23 @@ async function probe(page, dialog) {
         lrError: text(dialog.querySelector("[data-lr-error]")),
         lrMoves: count("data-lr-move-row"),
         lrPriorityRows: count("data-lr-priority-move"),
+        // Run 5's scenario-5 red was a driver gap, not a product one: openLevelResources patches
+        // busy: true and renders before it awaits the catalogue read (main.ts:4755-4758), and that
+        // frame still carries the previous run's [data-lr-result] fieldset until
+        // levelResourcesReadResult replaces it. Each dialog family draws its own "Working…" note
+        // (workspace-dialogs.ts:2164 wizard, :2286 groups, :2418 level-resources, :2613 summarize,
+        // :2709 batches, :2811 code dictionary, :2920/:2959 publish, :3241 portfolio), and the
+        // probe is scoped to one dialog, so the union below is exactly "this window is mid-read".
+        lrBusy: count("data-lr-busy"),
+        groupBusy: count("data-report-group-busy"),
+        batchBusy: count("data-report-batch-busy"),
+        summarizeBusy: count("data-summarize-busy"),
+        portfolioBusy: count("data-portfolio-busy"),
+        codeBusy: count("data-code-dictionary-busy"),
+        busyNotes: dialog.querySelectorAll(
+          "[data-report-wizard-busy],[data-report-group-busy],[data-lr-busy],[data-summarize-busy]," +
+            "[data-report-batch-busy],[data-code-dictionary-busy],[data-publish-layouts-busy],[data-portfolio-busy]",
+        ).length,
         summarizeResult: count("data-summarize-result"),
         summarizeVerdict: text(dialog.querySelector("[data-summarize-result-verdict]")),
         summarizeError: text(dialog.querySelector("[data-summarize-error]")),
@@ -246,7 +263,9 @@ async function settle(page, dialog, check = () => true, timeoutMs = 20000) {
   let last = null;
   while (Date.now() < deadline) {
     last = await probe(page, dialog);
-    const busy = last.markers.wizardBusy > 0 || last.markers.publishBusy > 0;
+    // Every family's note, not just two of them: a reopened window whose read has not landed is
+    // still answering with the previous visit's DOM, which is the exact thing this unit measures.
+    const busy = last.markers.busyNotes > 0;
     if (last.open && !busy && check(last.markers, last.named)) return last;
     await sleep(250);
   }
@@ -540,8 +559,10 @@ async function main() {
       await openWindow(page, "dialog.level-resources", "level-resources");
       const reopened = await settle(page, "level-resources");
       await capture(page, "09-level-reopened-without-the-log");
-      assert(reopened.markers.lrResult === 0, "the previous run's leveling log is presented as this visit's answer");
-      assert(reopened.markers.lrMoves === 0, "the previous run's moves are listed after a read");
+      // The markers ride along in the message so a red here says whether a note was still drawn,
+      // which is the difference between a driver that blinked and a product that kept the log.
+      assert(reopened.markers.lrResult === 0, `the previous run's leveling log is presented as this visit's answer: ${JSON.stringify(reopened.markers)}`);
+      assert(reopened.markers.lrMoves === 0, `the previous run's moves are listed after a read: ${JSON.stringify(reopened.markers)}`);
       assert(reopened.markers.lrRunError === "", `the previous run's refusal sentence survived: ${reopened.markers.lrRunError}`);
       assert(reopened.named.lrMinFloat === preference, `Help's leveling preference was dropped: ${JSON.stringify(reopened.named.lrMinFloat)} != ${JSON.stringify(preference)}`);
       return { resultBefore: ran.markers.lrResult, movesBefore: ran.markers.lrMoves, runErrorBefore: ran.markers.lrRunError, reopened: reopened.markers, preferenceKept: reopened.named.lrMinFloat, typedPreference: "7" };
