@@ -43,6 +43,7 @@ from construction_pm.scenario_merge import (
     AFTER_KEEP,
     BAND_WITHOUT_CHECKBOX_REASON,
     MANUAL_DELETION_REASON,
+    MANUAL_DELETION_WARNING,
     MENU_CREATE_DENIED_PRIVILEGE,
     MENU_MERGE_HIDDEN_NOT_REFLECTION,
     MENU_MERGE_HIDDEN_SOURCE_WITHOUT_WHAT_IF,
@@ -50,6 +51,9 @@ from construction_pm.scenario_merge import (
     MENU_STATE_CONTRACT_VERSION,
     MERGE_FAILURE_LOG_NAME,
     MERGE_SERVICE_VERSION,
+    NO_PRIOR_BASELINE_WARNING,
+    RELATIONSHIP_REMOVAL_WARNING,
+    SCHEDULING_FIELDS_WARNING,
     ScenarioMergeService,
 )
 from construction_pm.scenario_repository import RUN_DIFFERENCE, SCENARIO_MERGED, SCENARIO_OPEN
@@ -943,6 +947,130 @@ def test_a_manual_deletion_extends_the_instruction_pair_in_order(stack: Harness)
     assert len(result["next_actions"]) == 2, result
     assert "manually" in result["next_actions"][1], result
     assert "p.113" in result["next_actions"][1], result
+
+
+def test_merge_warnings_are_answered_with_their_ids_in_the_order_said(
+    stack: Harness,
+) -> None:
+    """Every note the merge says is a note the dialog can name.
+
+    The sentences come from four places and one engine limit: DEC-001's indistinguishable
+    relationship removal; the records a merge leaves behind, p.113 of 187, corpus 33852-33854; the
+    baseline the dialog is told to offer ("Mark the Create a copy of the source project as a
+    baseline if you would like to create a baseline in the source project with the name of the
+    project with - Bx appended to it", p.22 of 61, corpus 15534-15536, footer at 15554); and the
+    dates the preview hides ("Scheduling related date fields are not shown in the preview but may
+    be updated upon merging changes", p.25 of 61, corpus 15698-15699, footer at 15718). Each page
+    address is written beside the corpus band that proves it, because the checker pairs a cite with
+    the band on its own line and reads a band wrapped to the next line against the neighbouring
+    sentence. The interface translates from the id and never from the English it is paired with
+    (DEC-008), so the pairing itself is the contract: same length, same order, no id that is not one
+    of the four, and no note the id list has swallowed.
+    """
+
+    session_id, reflection_id = _edited(stack, ("A100", {"planned_finish": date(2026, 12, 20)}))
+    _drop_relationship(stack, reflection_id, "REL-1")
+    _delete_activity(stack, reflection_id, "A110")
+
+    result = _merge_service(stack).merge(session_id, reflection_id, now=stack.clock())
+
+    keys, notes = result["warning_keys"], result["warnings"]
+    assert len(keys) == len(notes), (keys, notes)
+    canonical = [
+        RELATIONSHIP_REMOVAL_WARNING,
+        MANUAL_DELETION_WARNING,
+        NO_PRIOR_BASELINE_WARNING,
+        SCHEDULING_FIELDS_WARNING,
+    ]
+    assert [key for key in canonical if key in keys] == keys, (keys, canonical)
+    # All four are owed here: a relationship removed with no baseline to undo it, a record the
+    # merge leaves in the source, the missing rollback copy, and the date the preview hides — the
+    # planned-finish edit, which the same answer lists under `scheduling_fields_applied`.
+    assert keys == canonical, keys
+    assert result["scheduling_fields_applied"] == ["A100.planned_finish"], result
+    paired = dict(zip(keys, notes))
+    assert "DEC-001" in paired[RELATIONSHIP_REMOVAL_WARNING], paired
+    assert "manual_deletion_required" in paired[MANUAL_DELETION_WARNING], paired
+    assert "prior-to-merge baseline" in paired[NO_PRIOR_BASELINE_WARNING], paired
+    assert paired[SCHEDULING_FIELDS_WARNING].endswith(
+        ", ".join(result["scheduling_fields_applied"])
+    ), (paired[SCHEDULING_FIELDS_WARNING], result["scheduling_fields_applied"])
+
+
+def test_the_warning_ids_keep_the_preview_tense_and_reach_the_journal(
+    stack: Harness,
+) -> None:
+    """A preview warns about what *would* happen; the apply about what did — same ids.
+
+    The sentences differ only in tense, which is exactly what the ids are for: the dialog
+    cannot re-derive whether it is looking at a preview, and the journal row has to carry the
+    same pair the operator was shown so the two surfaces cannot drift after the write
+    (DEC-014).
+    """
+
+    session_id, reflection_id = _edited(
+        stack, ("A100", {"planned_finish": date(2026, 12, 20)})
+    )
+    service = _merge_service(stack)
+
+    preview = service.merge(session_id, reflection_id, dry_run=True, now=stack.clock())
+    applied = service.merge(
+        session_id, reflection_id, run_id=preview["run_id"], now=stack.clock()
+    )
+
+    assert preview["warning_keys"] == applied["warning_keys"], (preview, applied)
+    pre = dict(zip(preview["warning_keys"], preview["warnings"]))
+    post = dict(zip(applied["warning_keys"], applied["warnings"]))
+    assert "would be updated" in pre[SCHEDULING_FIELDS_WARNING], pre
+    assert "were updated" in post[SCHEDULING_FIELDS_WARNING], post
+    assert "would have no" in pre[NO_PRIOR_BASELINE_WARNING], pre
+    assert "has no" in post[NO_PRIOR_BASELINE_WARNING], post
+
+    logged = _journal(stack, reflection_id)[0].detail
+    assert logged["warning_keys"] == applied["warning_keys"], logged
+    assert logged["warnings"] == applied["warnings"], logged
+
+
+def test_marking_the_prior_baseline_retires_exactly_the_notes_that_ask_for_it(
+    stack: Harness,
+) -> None:
+    """An id is sent because a sentence was said, never the other way round.
+
+    "Mark the Create a copy of the source project as a baseline if you would like to create a
+    baseline in the source project with the name of the project with - Bx appended to it" (corpus
+    15534-15536, sheet footer `Page 22 of 61` at 15554) names the box the rollback note points at,
+    so a marked box retires that note and the removal note whose only remedy it is. The date the
+    preview hides is owed regardless, and the id list has to follow the sentences rather than lead
+    them: an entry with no sentence of its own would make the dialog translate a note the service
+    never wrote.
+    """
+
+    service = _merge_service(stack)
+    unmarked_session, unmarked_id = _edited(stack, ("A100", {"planned_finish": date(2026, 12, 20)}))
+    marked_session, marked_id = _edited(stack, ("A100", {"planned_finish": date(2026, 12, 20)}))
+    _drop_relationship(stack, unmarked_id, "REL-1")
+    _drop_relationship(stack, marked_id, "REL-1")
+
+    unmarked = service.merge(unmarked_session, unmarked_id, now=stack.clock())
+    marked = service.merge(
+        marked_session, marked_id, options={"baseline_copy": True}, now=stack.clock()
+    )
+
+    for label, result in (("unmarked", unmarked), ("marked", marked)):
+        assert len(result["warning_keys"]) == len(result["warnings"]), (label, result)
+
+    assert [RELATIONSHIP_REMOVAL_WARNING, NO_PRIOR_BASELINE_WARNING] == [
+        key for key in unmarked["warning_keys"]
+        if key in (RELATIONSHIP_REMOVAL_WARNING, NO_PRIOR_BASELINE_WARNING)
+    ], unmarked["warning_keys"]
+    assert RELATIONSHIP_REMOVAL_WARNING not in marked["warning_keys"], marked["warning_keys"]
+    assert NO_PRIOR_BASELINE_WARNING not in marked["warning_keys"], marked["warning_keys"]
+    # The hidden dates are not the baseline's business: the box retires two notes, not the third.
+    assert SCHEDULING_FIELDS_WARNING in marked["warning_keys"], marked["warning_keys"]
+    assert set(marked["warning_keys"]) < set(unmarked["warning_keys"]), (
+        unmarked["warning_keys"], marked["warning_keys"],
+    )
+    assert marked["warnings"], marked
 
 
 def test_a_successful_merge_keeps_the_reflection_and_journals_the_choice(

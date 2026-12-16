@@ -113,6 +113,7 @@ const mergeResponse = {
   },
   after_merging: { requested: "keep", applied: "keep" },
   warnings: [],
+  warning_keys: [],
   next_actions: ["Open and schedule the source project after merging changes."],
   next_action_keys: ["open_and_schedule_source"],
 };
@@ -363,6 +364,60 @@ test("post-merge instruction ids parse, and a payload without them still parses"
     ...mergeResponse,
     contract_version: SCENARIO_MERGE_CONTRACT_VERSION,
     next_action_keys: "open_and_schedule_source",
+  }));
+
+  const refused = await new ScenarioClient(malformed).previewMerge(context, "preview-rps-01-R1");
+
+  assert.equal(refused.ok, false);
+  if (refused.ok) return;
+  assert.equal(refused.error.code, "INVALID_SCENARIO_RESPONSE");
+});
+
+test("warning ids parse beside their sentences, and a payload without them still parses", async () => {
+  // SC-33 adds `warning_keys` to the same v1 answer. Like `next_action_keys` it is additive, and
+  // for the same reason: an old server or an old client has to keep working, so an absent list
+  // reads as "no ids yet" and the dialog prints the service's sentences. A value that is present
+  // and is not a list is a shape the client will not guess past.
+  const sentences = [
+    "2 source relationship(s) would be removed by this merge (DEC-001).",
+    "No prior-to-merge baseline is marked, so this merge would have no rollback copy in the source project (G57535-02 p.22).",
+  ];
+  const withKeys = new FakeTransport();
+  withKeys.responses.push(ok({
+    ...mergeResponse,
+    contract_version: SCENARIO_MERGE_CONTRACT_VERSION,
+    warnings: sentences,
+    warning_keys: ["relationship_removal_needs_baseline", "no_prior_merge_baseline"],
+  }));
+
+  const parsed = await new ScenarioClient(withKeys).previewMerge(context, "preview-rps-01-R1");
+
+  assert.equal(parsed.ok, true);
+  if (!parsed.ok) return;
+  assert.deepEqual(parsed.data.warnings, sentences);
+  assert.deepEqual(parsed.data.warning_keys, ["relationship_removal_needs_baseline", "no_prior_merge_baseline"]);
+  // The pairing is positional, so the two lists have to arrive the same length and the same order.
+  assert.equal(parsed.data.warning_keys.length, parsed.data.warnings.length);
+
+  const before = { ...mergeResponse, contract_version: SCENARIO_MERGE_CONTRACT_VERSION } as {
+    warning_keys?: unknown;
+  };
+  delete before.warning_keys;
+  const legacy = new FakeTransport();
+  legacy.responses.push(ok({ ...before, warnings: sentences }));
+
+  const legacyResult = await new ScenarioClient(legacy).previewMerge(context, "preview-rps-01-R1");
+
+  assert.equal(legacyResult.ok, true);
+  if (!legacyResult.ok) return;
+  assert.deepEqual(legacyResult.data.warning_keys, []);
+  assert.deepEqual(legacyResult.data.warnings, sentences, "the sentences an old server sends are not discarded with the ids");
+
+  const malformed = new FakeTransport();
+  malformed.responses.push(ok({
+    ...mergeResponse,
+    contract_version: SCENARIO_MERGE_CONTRACT_VERSION,
+    warning_keys: "no_prior_merge_baseline",
   }));
 
   const refused = await new ScenarioClient(malformed).previewMerge(context, "preview-rps-01-R1");

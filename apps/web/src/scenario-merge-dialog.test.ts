@@ -18,6 +18,7 @@ import {
   mergeFailedReason,
   mergeTransactionUnavailableReason,
   mergeRequest,
+  mergeWarningLines,
   menuEntryReason,
   mountScenarioMergeDialog,
   nothingToMergeReason,
@@ -97,6 +98,7 @@ function response(grid: ScenarioMergeResponse["grid"], runId = "run-1"): Scenari
     },
     after_merging: { requested: "keep", applied: "keep" },
     warnings: [],
+    warning_keys: [],
     next_actions: [],
     next_action_keys: [],
   };
@@ -924,5 +926,172 @@ test("a plan with nothing refused prints no notice, and a reasonless marker gets
     assert.ok(!html.includes("cp-scenario-manual-deletion"), "an empty reason is not the manual-deletion instruction");
   } finally {
     bare.restore();
+  }
+});
+
+// SC-33: the four notes `_warning_pairs` can owe are shipped as (id, sentence) pairs. The ids are
+// what the interface localizes from (DEC-008), and the sentence is what a Persian screen must fall
+// back to when the id is one this table has not caught up with — never a dropped warning. The
+// wording below is copied from the service, because the parse that keeps the count, the tense and
+// the field list depends on exactly that shape.
+//
+// The notes answer four clauses of the sheet. Each page address stays on the same line as the corpus band that
+// proves it, because the checker pairs a cite with the band on its own line and reads a wrapped band against the
+// neighbouring sentence: the dialog the merge opens is the system's response when there is anything to merge
+// ("If there are any changes to merge, the system responds by displaying the Preview Changes to Project dialog
+// box" is p.21 of 61, corpus 15486-15487, sheet footer `Page 21 of 61` at 15501), the rollback copy the operator
+// may mark before it ("Mark the Create a copy of the source project as a baseline if you would like to create a
+// baseline in the source project" is p.22 of 61, corpus 15534-15536, footer at 15554), the dates that answer does
+// not show ("Scheduling related date fields are not shown in the preview but may be updated upon merging changes"
+// is p.25 of 61, corpus 15698-15699, footer at 15718), and the records a merge leaves in the source, which the
+// sheet lists at p.113 of 187, corpus 33852-33854.
+const WARNING_KEYS = [
+  "relationship_removal_needs_baseline",
+  "manual_deletion_required",
+  "no_prior_merge_baseline",
+  "scheduling_fields_updated",
+];
+
+const PREVIEW_WARNINGS = [
+  "2 source relationship(s) would be removed by this merge. The engine cannot distinguish a " +
+    "reflection deletion from a source addition made after the reflection was created (DEC-001); " +
+    "mark the Prior to merging baseline to make the removal reversible.",
+  "Records listed under manual_deletion_required still exist in the source project: a merge does " +
+    "not delete them (G57535-02 p.113).",
+  "No prior-to-merge baseline is marked, so this merge would have no rollback copy in the source " +
+    "project (G57535-02 p.22).",
+  "Scheduling related date fields are not shown in the preview but would be updated by the merge " +
+    "(G57535-02 p.25): project.start_date, project.finish_date",
+];
+
+const APPLIED_WARNINGS = [
+  "2 source relationship(s) were removed by this merge. The engine cannot distinguish a reflection " +
+    "deletion from a source addition made after the reflection was created (DEC-001); mark the Prior " +
+    "to merging baseline to make the removal reversible.",
+  "Records listed under manual_deletion_required still exist in the source project: a merge does " +
+    "not delete them (G57535-02 p.113).",
+  "No prior-to-merge baseline was created, so this merge has no rollback copy in the source project " +
+    "(G57535-02 p.22).",
+  "Scheduling related date fields are not shown in the preview but were updated by the merge " +
+    "(G57535-02 p.25): project.start_date, project.finish_date",
+];
+
+function planWithWarnings(warnings: readonly string[], warningKeys: readonly string[]): ScenarioMergeResponse {
+  return { ...response(grid, "run-9"), warnings: [...warnings], warning_keys: [...warningKeys] };
+}
+
+function mountedPlan(plan: ScenarioMergeResponse, locale: string): { html: () => string; restore: () => void } {
+  const harness = mountDialogHarness();
+  mountScenarioMergeDialog({
+    response: plan,
+    locale,
+    canWrite: true,
+    client: new ScenarioClient(new FakeTransport()),
+    context: { tenant_id: "tenant-1", project_id: "preview-rps-01", revision: 7 },
+  });
+  return harness;
+}
+
+test("the English screen shows the service's own warning sentences, in the service's order", () => {
+  assert.deepEqual(mergeWarningLines("en", planWithWarnings(PREVIEW_WARNINGS, WARNING_KEYS)), PREVIEW_WARNINGS);
+  // Nothing is reworded locally: one vocabulary per rule across surfaces (DEC-014).
+  assert.deepEqual(mergeWarningLines("en", planWithWarnings(APPLIED_WARNINGS, WARNING_KEYS)), APPLIED_WARNINGS);
+});
+
+test("the same four warnings arrive in Persian with their count, tense and field list intact", () => {
+  const lines = mergeWarningLines("fa", planWithWarnings(PREVIEW_WARNINGS, WARNING_KEYS));
+
+  assert.equal(lines.length, 4, "a localized screen cannot quietly shorten the list");
+  assert.match(lines[0], /^2 رابطه از پروژهٔ مبدأ با این ادغام حذف خواهد شد\./);
+  assert.match(lines[0], /baseline/);
+  assert.match(lines[1], /manual_deletion_required/, "the label itself stays in the code shape the report lists");
+  assert.match(lines[1], /حذف نمی‌کند/);
+  assert.match(lines[2], /نخواهد داشت/);
+  assert.match(lines[3], /project\.start_date, project\.finish_date/, "the field list is the service's, never a guess");
+  assert.match(lines[3], /به‌روزرسانی خواهد کرد/);
+  assert.notEqual(lines.join("|"), PREVIEW_WARNINGS.join("|"));
+  // A reference the operator may look up survives the translation; only the prose moves.
+  assert.ok(lines[0].includes("DEC-001"), lines[0]);
+  assert.ok(lines.slice(1).every((line) => line.includes("G57535-02")), lines.join("|"));
+
+  const applied = mergeWarningLines("fa", planWithWarnings(APPLIED_WARNINGS, WARNING_KEYS));
+  assert.match(applied[0], /حذف شد\./, "the applied answer does not keep the preview's future tense");
+  assert.equal(applied[0].includes("حذف خواهد شد"), false);
+  assert.match(applied[2], /ندارد/);
+  assert.equal(applied[2].includes("نخواهد داشت"), false);
+  assert.match(applied[3], /به‌روزرسانی کرد/);
+});
+
+test("a warning this table cannot parse, or has not met, is shown in the English it was journalled in", () => {
+  // Known id, a sentence whose shape the parse relies on has moved: the parse refuses rather than
+  // emit a Persian line with an invented count.
+  const moved = [
+    "Two source relationship(s) would be removed by this merge, differently worded now.",
+    "Scheduling related date fields are not shown in the preview but would be updated by the merge.",
+  ];
+  assert.deepEqual(mergeWarningLines("fa", planWithWarnings(moved, ["relationship_removal_needs_baseline", "scheduling_fields_updated"])), moved);
+
+  // Unknown id: the newer service's note passes through untouched in either locale.
+  const newer = "A warning a newer service added, in words this table has never read.";
+  assert.deepEqual(mergeWarningLines("fa", planWithWarnings([newer], ["warning_from_a_newer_service"])), [newer]);
+  assert.deepEqual(mergeWarningLines("en", planWithWarnings([newer], ["warning_from_a_newer_service"])), [newer]);
+
+  // An answer that predates the ids is read from its sentences wholesale, so no note is lost in
+  // either direction of a version skew.
+  assert.deepEqual(mergeWarningLines("fa", planWithWarnings(PREVIEW_WARNINGS, [])), PREVIEW_WARNINGS);
+
+  // Extra ids cannot invent lines and fewer ids cannot drop them: the loop walks the sentences.
+  assert.equal(mergeWarningLines("fa", planWithWarnings(PREVIEW_WARNINGS.slice(0, 1), [...WARNING_KEYS, "extra"])).length, 1);
+  assert.deepEqual(mergeWarningLines("en", planWithWarnings([], [])), []);
+});
+
+test("the dialog shows every warning as its own line under one labelled note, and none when the merge is clean", () => {
+  const english = mountedPlan(planWithWarnings(PREVIEW_WARNINGS, WARNING_KEYS), "en");
+  try {
+    const html = english.html();
+    assert.ok(html.includes('<ul class="cp-scenario-warnings" role="note" aria-label="Warnings" data-scenario-warnings>'), html.slice(0, 400));
+    assert.deepEqual(
+      html.match(/data-scenario-warning="([^"]*)"/g)?.map((attribute) => /"([^"]*)"/.exec(attribute)?.[1] ?? ""),
+      WARNING_KEYS,
+      "one item per sentence, carrying the id that produced it, in the service's order",
+    );
+    assert.ok(html.indexOf("2 source relationship(s)") < html.indexOf("Scheduling related date fields"), "the service's order is kept");
+  } finally {
+    english.restore();
+  }
+
+  const persian = mountedPlan(planWithWarnings(PREVIEW_WARNINGS, WARNING_KEYS), "fa");
+  try {
+    const html = persian.html();
+    assert.ok(html.includes('aria-label="هشدارها"'), "the label the note carries reads in the screen's language");
+    assert.ok(html.includes("حذف خواهد شد"), `the warning is Persian: ${html.slice(html.indexOf("cp-scenario-warnings"), html.indexOf("cp-scenario-warnings") + 260)}`);
+    assert.equal(html.includes("would be removed by this merge"), false, "the English sentence is not what a Persian screen shows");
+  } finally {
+    persian.restore();
+  }
+
+  // A warning is text, never markup: the service could one day carry a project name in it.
+  const hostile = mountedPlan(planWithWarnings(['a baseline named "<script>alert(1)</script>" is missing'], ["no_prior_merge_baseline"]), "en");
+  try {
+    const html = hostile.html();
+    assert.ok(html.includes("&lt;script&gt;alert(1)&lt;/script&gt;"));
+    assert.equal(html.includes("<script>alert(1)"), false);
+  } finally {
+    hostile.restore();
+  }
+
+  const keyless = mountedPlan(planWithWarnings(PREVIEW_WARNINGS, []), "en");
+  try {
+    const html = keyless.html();
+    assert.equal(html.split('data-scenario-warning=""').length - 1, 4, "a legacy answer still shows all four lines");
+  } finally {
+    keyless.restore();
+  }
+
+  const clean = mountedPlan(response(grid, "run-10"), "en");
+  try {
+    assert.equal(clean.html().includes("cp-scenario-warnings"), false, "an answer with nothing to warn about adds no block");
+  } finally {
+    clean.restore();
   }
 });
