@@ -19,6 +19,7 @@ At the ceiling it exits so the caller can re-arm detached and keep waiting.
 Run: python -u sc33-prebuild.py [--selftest|--census-probe|--dryrun]
 """
 import os
+import re
 import subprocess
 import sys
 import time
@@ -117,6 +118,53 @@ def artifacts_fresh():
     return True, "both artifacts postdate every non-test source"
 
 
+# A build that dies on the host and a build that dies on the code both leave `tsc` with a non-zero exit, and the whole
+# point of this lane is that it only ever runs when the host is short of memory. So the transcript is read for the
+# words the toolchain actually prints before any of them is blamed on this unit. Node's OOM line is
+# "Reached heap limit Allocation failed - JavaScript heap out of memory"; a process the host takes down leaves an
+# access-violation or signal exit and prints nothing. "killed" is deliberately a phrase, not a word: a compiler error
+# that happens to quote a filename containing it must stay a product red. Low free memory alone never excuses a red,
+# it is printed as context.
+INFRA_BUILD = re.compile(r"(heap out of memory|allocation failed|out of memory|ENOMEM|cannot allocate|"
+                         r"(was|been|being|process) killed|killed by the (system|OS)|OOMKilled|"
+                         r"spawn .*ENOENT|pipe is being closed|server terminated)", re.I)
+# Exits no compiler produces: a signal or a Windows NTSTATUS. Only read as environment when nothing in the transcript
+# looks like a toolchain complaint, so a genuine error with an odd code still counts against this unit.
+CRASH_CODES = {134, 137, 139, 3221225477, 3221226505, 3221225620, 3221224536}
+PRODUCT_HINT = re.compile(r"(error TS\d+|ERROR:|error:|The build failed|Cannot find module|Unexpected)", re.I)
+BUILD_MARKERS = 6000
+
+
+def fmt_gb(f):
+    """Never format a failed reading as a number: a TypeError raised after the window opens costs the window."""
+    return "read failed" if f is None else "%.2f GB" % f
+
+
+def build_verdict(step, rc, tail, f):
+    """(kind, reason) for a non-zero build step. ENV only on a toolchain marker or a bare crash exit; PRODUCT else."""
+    text = (tail or b"").decode("utf-8", "replace") if isinstance(tail, (bytes, bytearray)) else str(tail or "")
+    ctx = "rc=%s free=%s floor=%.2f" % (rc, fmt_gb(f), FLOOR)
+    # The wrapper's own framing lines (`=== <time> cmd` and `--- exit N`) are not what a reviewer needs; the tool's
+    # last real line is, so a product red says which file failed and an environment stop says where the heap went.
+    lines = [l for l in text.strip().splitlines() if l.strip() and not l.startswith(("===", "--- exit"))]
+    shown = (lines or ["(empty transcript)"])[-1][:140]
+    hit = INFRA_BUILD.search(text)
+    if hit:
+        return "ENV", "%s died on the host: %s | marker %r | last line: %s" % (step, ctx, hit.group(0), shown)
+    if abs(rc) in CRASH_CODES and not PRODUCT_HINT.search(text):
+        return "ENV", "%s exited with a host-level code and printed no toolchain error: %s | transcript lines: %d" % (
+            step, ctx, len(lines))
+    return "PRODUCT", ("%s failed with no memory marker in its own transcript: %s | last line: %s"
+                       % (step, ctx, shown))
+
+
+def tail_of(path, before):
+    """The bytes a step appended to the shared transcript, capped so a huge log cannot make the verdict unreadable."""
+    if not path.is_file():
+        return b""
+    return path.read_bytes()[max(before, path.stat().st_size - BUILD_MARKERS):]
+
+
 env = dict(os.environ)
 
 
@@ -151,7 +199,37 @@ if "--selftest" in sys.argv:
     ok, why = artifacts_fresh()
     print("artifacts_fresh:", ok, "|", why)
     print("control: a build is required before the queue can be armed =", not ok)
-    sys.exit(0 if f is not None else 1)
+    oom = ("=== tsc\nsrc/main.ts:1\n<--- Last few GCs --->\n"
+           "FATAL ERROR: Reached heap limit Allocation failed - JavaScript heap out of memory\n--- exit 134\n")
+    cases = [
+        # (want, label, rc, transcript, free reading)
+        ("ENV", "node heap OOM during tsc", 134, oom, 1.10),
+        ("ENV", "esbuild ENOMEM", 1, "ERROR: write /dev/stdout: ENOMEM\n", 0.80),
+        ("ENV", "bare crash exit, no toolchain line", 3221225477, "=== C:\\...\\tsc.cmd\n", 1.40),
+        ("ENV", "process killed phrase", 1, "child process was killed by the job object\n", 2.00),
+        # The direction that matters: a red must not be excused because the host happened to be busy.
+        ("PRODUCT", "type error while memory was low", 2,
+         "src/scenario.ts(41,9): error TS2345: Argument of type 'string' is not assignable.\n", 1.20),
+        ("PRODUCT", "crash code but a real error printed", 137,
+         "src/scenario.ts(9,1): error TS2307: Cannot find module './x'.\n", 1.20),
+        ("PRODUCT", "the word killed inside a path", 2,
+         "src/killed-row-warning.ts(3,1): error TS2322: Type 'number' is not assignable.\n", 3.00),
+        ("PRODUCT", "empty transcript, ordinary exit code", 1, "", 2.10),
+    ]
+    bad = 0
+    for want, label, rc, text, free in cases:
+        got, reason = build_verdict("tsc", rc, text.encode("utf-8"), free)
+        good = got == want
+        bad += 0 if good else 1
+        print("%-46s want=%-7s got=%-7s %s | %s" % (label, want, got, "OK" if good else "WRONG", reason[:120]))
+        if not reason.strip():
+            bad += 1
+            print("  ! a verdict with no reason is not a verdict")
+    print("fmt_gb(None) = %r | control: no TypeError after a failed reading = %s"
+          % (fmt_gb(None), fmt_gb(None) == "read failed"))
+    bad += 0 if fmt_gb(None) == "read failed" and fmt_gb(2.66) == "2.66 GB" else 1
+    print("BUILD VERDICT SELFTEST %s (%d states, %d wrong)" % ("PASS" if bad == 0 else "FAIL", len(cases) + 1, bad))
+    sys.exit(0 if (f is not None and bad == 0) else 1)
 
 if "--census-probe" in sys.argv:
     normal = census()
@@ -200,18 +278,38 @@ else:
     sys.exit(2)
 
 f = free_gb()
-log("WINDOW", "%.2f GB" % f, "elapsed %d s — building apps/web (no process touched)" % int(time.time() - t0))
+if f is None:
+    log("READ_FAILED at the window line — the reading is left unrecorded rather than formatted as a number, because "
+        "raising on that format would kill the lane inside its own window")
+log("WINDOW", fmt_gb(f), "elapsed %d s — building apps/web (no process touched)" % int(time.time() - t0))
 
+before = BUILD_LOG.stat().st_size if BUILD_LOG.is_file() else 0
 rc = run([str(TSC), "-p", "tsconfig.build.json"])
-log("TSC exit", rc)
+log("TSC exit", rc, "| transcript +%d B" % (BUILD_LOG.stat().st_size - before))
 if rc:
-    log("ABORT tsc failed; the window is released, nothing was served")
+    kind, why = build_verdict("tsc", rc, tail_of(BUILD_LOG, before), free_gb())
+    log("BUILD_%s %s" % (kind, why))
+    if kind == "ENV":
+        log("VERDICT: SC33 PREBUILD INCOMPLETE (environment) — the host lost the window during the build, the client "
+            "is not built, so this lane is unfinished and nothing about it may be read as a product red")
+        sys.exit(8)
+    log("VERDICT: SC33 PREBUILD RED (product) — tsc failed while the host still had memory, which is this unit's code "
+        "to fix, not the queue's to retry")
     sys.exit(3)
+
+before = BUILD_LOG.stat().st_size if BUILD_LOG.is_file() else 0
 rc = run([str(ESBUILD)] + ESBUILD_ENTRIES + ["--bundle", "--format=esm", "--target=es2022",
                                             "--outdir=dist/web/src", "--entry-names=[name].bundle"])
-log("ESBUILD exit", rc)
+log("ESBUILD exit", rc, "| transcript +%d B" % (BUILD_LOG.stat().st_size - before))
 if rc:
-    log("ABORT esbuild failed; the window is released, nothing was served")
+    kind, why = build_verdict("esbuild", rc, tail_of(BUILD_LOG, before), free_gb())
+    log("BUILD_%s %s" % (kind, why))
+    if kind == "ENV":
+        log("VERDICT: SC33 PREBUILD INCOMPLETE (environment) — the host lost the window during the bundle, the client "
+            "is not built, so this lane is unfinished and nothing about it may be read as a product red")
+        sys.exit(9)
+    log("VERDICT: SC33 PREBUILD RED (product) — esbuild failed while the host still had memory, which is this unit's "
+        "code to fix, not the queue's to retry")
     sys.exit(4)
 
 if not (LANDING.is_file() and BUNDLE.is_file()):

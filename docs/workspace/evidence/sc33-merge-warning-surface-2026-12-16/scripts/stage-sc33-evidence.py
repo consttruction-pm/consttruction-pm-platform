@@ -118,6 +118,46 @@ else:
     n_pass = len(re.findall(r"^\s+PASS (S\d+[a-z]?)\.", etext, re.M))
     notes.append("e2e PASS rows: %d (sub-ids counted)" % n_pass)
 
+# --- the build lane that made the witness possible -----------------------------
+# The witness only runs because a window opened, apps/web built, and the watcher was handed the window. Each of those
+# can fail as an environment stop rather than a product red, and prebuild.py now says which — so staging reads that
+# sentence instead of trusting that a screenshot exists. An INCOMPLETE or RED verdict here means the lane never built
+# the client the probe served, and a CEILING means it never even got a window.
+pl = FILES[4][0]
+ptext = pl.read_text(encoding="utf-8", errors="replace") if pl.is_file() else ""
+if not ptext:
+    fails.append("no prebuild log at %s — the build half of the witness lane is unrecorded" % pl)
+else:
+    for stop in ("VERDICT: SC33 PREBUILD INCOMPLETE", "VERDICT: SC33 PREBUILD RED", "CEILING after", "Traceback"):
+        if stop in ptext:
+            fails.append("the build lane recorded %r, so the client the witness served is not this head's build" % stop)
+    if "BUILD_OK landing" not in ptext:
+        fails.append("no BUILD_OK line: the build never produced landing-entry.js and main.bundle.js together")
+    if "HANDOFF_CONFIRMED" not in ptext:
+        fails.append("no HANDOFF_CONFIRMED: the watcher was spawned but never logged, so the run has no owner")
+    w = re.findall(r"WINDOW ([\d.]+) GB", ptext)
+    if not w:
+        # `WINDOW read failed` is the shape the build takes when GlobalMemoryStatusEx answers nothing: the lane still
+        # built and handed over, so it is recorded as a gap rather than a lie, and the head cross-check below is what
+        # keeps that gap from hiding a build of the wrong tree.
+        if "WINDOW read failed" in ptext:
+            notes.append("prebuild could not read memory at the window line; the build state is proven by BUILD_OK and "
+                         "the head line, the RAM state at fire time is not")
+        else:
+            fails.append("no WINDOW line in the prebuild log; the RAM state the build ran in is unrecorded")
+    elif float(w[-1]) < 2.66:
+        fails.append("WINDOW reports %s GB, under the calibrated floor — this log did not come from this guard" % w[-1])
+    else:
+        notes.append("prebuild WINDOW read %s GB, BUILD_OK and handoff confirmed" % w[-1])
+    arm = re.findall(r"ARM head (\S+)", ptext)
+    if not arm:
+        fails.append("no ARM head line: the build lane never recorded which tree it armed on")
+    elif cur[:len(arm[-1])] != arm[-1]:
+        fails.append("the build lane armed on %s but the worktree is %s; the witness would describe another tree"
+                     % (arm[-1], cur[:7]))
+    else:
+        notes.append("prebuild armed on %s" % arm[-1])
+
 jl = FILES[2][0]
 data = None
 if not jl.is_file():
