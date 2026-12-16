@@ -67,6 +67,7 @@ from construction_pm.ai_action_management_report_tools import ManagementReportDe
 from construction_pm.ai_action_compliance_tools import (
     build_compliance_dependencies,
 )
+from construction_pm.ai_action_risk_tools import build_risk_dependencies
 from construction_pm.ai_action_report_intelligence_tools import ReportToolDependencies
 from construction_pm.ai_action_project_plan_tools import build_project_plan_create_tool
 from construction_pm.ai_action_boundary import AIActionApprovalPolicy
@@ -2326,6 +2327,24 @@ def open_preview_runtime(
         # assignment repository commits only on its own.
         transaction_manager=None,
     )
+    # Composed outside the assistant gate because the platform's own Finance windows use these
+    # services whether or not AI actions are switched on. The risk tools read the same summaries
+    # so a candidate about an overrun cites the figure the engineer sees, instead of a second
+    # computation over the tables.
+    budget_api = BudgetAPI(
+        BudgetApplicationService(
+            repositories.budget,
+            policy,
+            repositories.transaction_manager,
+        )
+    )
+    cost_api = CostAPI(
+        CostApplicationService(
+            repositories.cost,
+            policy,
+            repositories.transaction_manager,
+        )
+    )
     if ai_actions_enabled:
         action_store = SQLiteAIActionRuntimeStore(connection)
         idempotency_store = SQLiteAIActionExecutionIdempotencyStore(connection)
@@ -2369,6 +2388,23 @@ def open_preview_runtime(
             activities=repositories.activities,
             store=global_change_store,
             revisions=ActivityMasterProjectRevisionSource(connection),
+        )
+        # One checker service and one risk store for both surfaces: the assistant's compliance
+        # run lands in the same register the Project Checker dialog writes, and the risk
+        # candidates cite that stored run instead of starting one of their own.
+        ai_compliance_dependencies = build_compliance_dependencies(
+            connection=connection,
+            authorization_policy=policy,
+            project_access=project_access,
+        )
+        ai_risk_dependencies = build_risk_dependencies(
+            risk_store=repositories.risks,
+            transaction_manager=repositories.transaction_manager,
+            authorization_policy=policy,
+            project_access=project_access,
+            checker=ai_compliance_dependencies.checker,
+            budget_api=budget_api,
+            cost_api=cost_api,
         )
         ai_action_runtime = AIActionRuntime(
             store=action_store,
@@ -2492,11 +2528,10 @@ def open_preview_runtime(
                     # The Project Checker's rule set, composed over this same connection:
                     # the assistant's compliance answer and the dialog's saved report come
                     # from one service and one register.
-                    compliance=build_compliance_dependencies(
-                        connection=connection,
-                        authorization_policy=policy,
-                        project_access=project_access,
-                    ),
+                    compliance=ai_compliance_dependencies,
+                    # The canonical risk register behind the Risks window, on the same
+                    # connection and transaction manager, so a read-back proves the answer.
+                    risks=ai_risk_dependencies,
                 ),
                 project_plan_tool,
             ),
@@ -2897,20 +2932,8 @@ def open_preview_runtime(
                 policy,
             ),
         ),
-        budget_api=BudgetAPI(
-            BudgetApplicationService(
-                repositories.budget,
-                policy,
-                repositories.transaction_manager,
-            )
-        ),
-        cost_api=CostAPI(
-            CostApplicationService(
-                repositories.cost,
-                policy,
-                repositories.transaction_manager,
-            )
-        ),
+        budget_api=budget_api,
+        cost_api=cost_api,
         threshold_api=threshold_api,
         risk_api=risk_api,
         report_api=report_api,

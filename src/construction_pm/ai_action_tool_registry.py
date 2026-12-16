@@ -55,6 +55,10 @@ from .ai_action_compliance_tools import (
 from .ai_action_field_tools import (
     build_log_field_event_tool,
 )
+from .ai_action_risk_tools import (
+    RiskToolDependencies,
+    build_risk_tools,
+)
 from .ai_action_scenario_tools import (
     ScenarioSimulationDependencies,
     build_simulate_schedule_impact_tool,
@@ -268,6 +272,7 @@ def build_ai_action_tools(
     form_tools: FormToolDependencies | None = None,
     report_intelligence: ReportToolDependencies | None = None,
     compliance: ComplianceToolDependencies | None = None,
+    risks: RiskToolDependencies | None = None,
 ) -> tuple[AIActionToolDefinition, ...]:
     """Build every tool whose authoritative boundary this deployment supplies.
 
@@ -580,6 +585,17 @@ def build_ai_action_tools(
             )
         )
 
+    if risks is not None:
+        # The risk tools read the same register service the Risks window writes through, so
+        # an assistant answer and a window edit cannot disagree about a rating.
+        tools.extend(
+            build_risk_tools(
+                dependencies=risks,
+                idempotency_store=idempotency_store,
+                transaction_manager=transaction_manager,
+            )
+        )
+
     if not tools:
         raise AIActionRuntimeError("AI_ACTION_TOOL_REGISTRY_EMPTY")
     converted: list[AIActionToolDefinition] = []
@@ -609,6 +625,7 @@ __all__ = [
     "ResourceCapacityReadDependencies",
     "ResourceLevelingReadDependencies",
     "ReportToolDependencies",
+    "RiskToolDependencies",
     "WBSReadDependencies",
     "build_ai_action_tools",
 ]
