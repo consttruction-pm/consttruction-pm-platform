@@ -80,10 +80,10 @@ preview is compared against the rendered Persian lines, which must differ from t
 the tense and the field list. TODO — the leg needs the Chrome-and-server window and is carried until its log is parked in
 this unit's evidence folder.
 
-**Census.** The branch's own baseline is re-measured here rather than inherited from the pin, because main moved twice
-since it was written: an export of this branch's HEAD counts rows 526, blind 307, `ANCHOR-AGREE` 84; this tree counts rows
-544, blind 314, `ANCHOR-AGREE` 95, with `AGREE` 111, `GROUP` 24 and `NO-QUOTE` 172 unchanged and the fix-log itself still
-152 rows / 84 blind. The unit moves the table by eighteen rows: eleven cites sit under a corpus band that proves them, and
+**Census.** The branch's own baseline is re-measured here rather than inherited from the pin, because main gained 7 commits
+since `890cea69b` and now sits at `586d860c7`, carried into this branch by `b0b72e97f`: an export of main's tree at this branch's base counts rows
+526, blind 307, `ANCHOR-AGREE` 84, while this tree counts rows 544, blind 314, `ANCHOR-AGREE` 95 — with `AGREE` 111, `GROUP` 24 and `NO-QUOTE` 172 unchanged and
+the fix-log itself still 152 rows / 84 blind. The unit moves the table by eighteen rows: eleven cites sit under a corpus band that proves them, and
 seven are blind because they sit inside test fixtures that copy the service's own sentences — a fixture that dropped the
 citation from the sentence would be asserting against a string the product never sends. Twenty added lines carry a cite;
 the two that do not move the table reuse a citation the rewrite left in place, and `added-cite-rows.txt` lists every one of
