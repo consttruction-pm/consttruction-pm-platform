@@ -164,9 +164,11 @@ def test_the_step_is_registered_at_the_tail_of_a_contiguous_registry() -> None:
     assert step.version == 54
     assert step.run is _initialize_coaching_session_store
     assert step.revision == 1
-    # Step 53 (the external-application dictionary) precedes this one, so the claim here is that
-    # this register holds its own slot at the tail, not that the registry stops at some number.
-    assert PRODUCTION_STEPS[-1].version == step.version
+    # Step 53 (the external-application dictionary) precedes this one, and steps 55 (the Admin
+    # Preferences summarization-periods cell) and 56 (the summary register) were appended behind it when
+    # this register took slot 54, so the claim here is that this register holds its own slot, not that the
+    # registry stops at some number.
+    assert PRODUCTION_STEPS[-1].version > step.version
     assert [entry.version for entry in PRODUCTION_STEPS] == list(
         range(1, len(PRODUCTION_STEPS) + 1)
     )
@@ -174,9 +176,10 @@ def test_the_step_is_registered_at_the_tail_of_a_contiguous_registry() -> None:
     assert len([entry for entry in PRODUCTION_STEPS if entry.name == _STEP_NAME]) == 1
 
 
-def test_a_database_recorded_through_step_53_applies_only_the_coaching_step() -> None:
-    # This is the deployed ledger: every step up to the external-application dictionary
-    # recorded, nothing else pending.
+def test_a_database_recorded_through_step_53_applies_the_coaching_step_and_the_steps_after_it() -> None:
+    # This is the deployed ledger: every step up to the external-application dictionary recorded.
+    # Steps 55 and 56 were appended behind this register, so a boot from that state applies the coaching
+    # register and the two steps that follow it, in version order.
     recorded = [
         (entry.version, entry.name, entry.checksum, None, entry.revision)
         for entry in PRODUCTION_STEPS
@@ -186,8 +189,12 @@ def test_a_database_recorded_through_step_53_applies_only_the_coaching_step() ->
 
     report = apply_migrations(connection)  # type: ignore[arg-type]
 
-    assert [step["version"] for step in report.applied] == [54]
-    assert [step["name"] for step in report.applied] == [_STEP_NAME]
+    assert [step["version"] for step in report.applied] == [54, 55, 56]
+    assert [step["name"] for step in report.applied] == [
+        _STEP_NAME,
+        "project-administration-summarize-periods",
+        "project-summary-register",
+    ]
     assert not report.failed
     assert report.drift is None, report.drift
     assert sorted(report.already_applied) == list(range(1, 54))
