@@ -44,3 +44,28 @@ scripts e2e` is empty. Same client bytes, same workflow, same E2E script — and
 `afae6502f` eleven minutes earlier. The only paths that differ between the two heads are three `tests/*.py`
 files and this bundle's own docs, none of which the web workflow reads. So the web red is runner
 nondeterminism, recorded as such rather than smoothed over; a re-run on the fixed head is what stands or falls.
+
+## Re-run on the fixed head (`c146e3cba`, captured 18:58Z)
+
+| Workflow | Result at capture | Run id |
+|---|---|---|
+| Client Typecheck | success | 49876207293 |
+| PostgreSQL Integration | success | 49876207150 |
+| ConstructionPM Web CI | **success** | 49876207050 |
+| ConstructionPM CI | **success** | 49876207029 |
+
+The web workflow went green on a head whose `apps` tree is the same `736f144945bb366214b951017435e1846166e7f6` that
+had just failed, which is exactly what the tree-identity argument above predicts: identical client bytes, identical
+workflow, opposite outcome. The python workflow also went green, on its first attempt (`run_attempt=1`), which closes
+Red 1 the same way it was opened: the two failing assertions lived in `tests/test_migrations_summarize_store.py`,
+CI runs that file live through `P6_TEST_POSTGRES_DSN`, and both edits are in `c146e3cba`. Four workflows, no reruns.
+
+`tools005-ci-record.mjs` still writes the final census at closeout for whatever head actually lands, including each
+job's step count, so this table is the capture-time state rather than the record of the merged commit.
+
+## Note on the local leg archive
+
+Attempt 4 of the local python legs is filed as `../gates/tools005-merge5-python.attempt4-killed-at-tool-cap.txt`.
+It carries no verdict: the harness stopped the background shell mid-leg A, so the file has the head stamp and the
+cluster probe but no `LEG_A_EXIT`. Attempt 5 re-runs the same script with an explicit long limit. The archived file
+names its own cause, so a reader cannot mistake an unfinished leg for a passing one.

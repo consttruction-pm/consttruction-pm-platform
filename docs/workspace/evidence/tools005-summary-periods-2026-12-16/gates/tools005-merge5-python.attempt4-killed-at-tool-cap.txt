@@ -1,0 +1,16 @@
+head=c146e3cbaea1e0d044153c12a5df3fa77a3609bf
+tree=2aededf38a8168ec92fd15f5e3db54781efebc29
+main_tip=59a3d1a29
+files=tests/test_migrations_summary_register.py tests/test_migrations_summarize_store.py tests/test_migrations_identity_account_columns.py tests/test_migrations_tracking_registers.py tests/test_summarize_postgres.py tests/test_postgres_administration_store.py tests/test_admin_general_options_v26.py tests/test_summarize_periods_v26.py
+=== cluster probe: which port answers, and whose cluster is it (2026-12-16T18:47:47Z) ===
+port=5433 alive=no OperationalError: connection failed: connection to server at "127.0.0.1", port 5433 fail
+port=5432 alive=yes as=cubi_e2e_test@cubi_e2e_test leftover_cubi_schemas=0
+chosen_dsn=postgresql://cubi_e2e_test@127.0.0.1:5432/cubi_e2e_test
+=== leg A: live DSN (2026-12-16T18:47:53Z) ===
+........................................................................ [ 39%]
+........................................................................ [ 79%]
+.....................................                                    [100%]
+181 passed in 877.72s (0:14:37)
+LEG_A_EXIT=0
+=== leg B: no DSN control (2026-12-16T19:02:38Z) ===
+ARCHIVED 2026-12-16T19:05Z — attempt 4 never reached a leg verdict. The transcript ends mid-leg A (last collection line is the 79% progress row plus 32 dots, no summary line and no LEG_A_EXIT), and neither tools005-merge5-python.done nor tools005-merge5-compile-sweep.txt was produced. Cause is the harness wall-clock limit on a background shell (default 10 min), not the tree: leg A started 18:47:53Z and the last byte was written at 19:01Z local (22:31). head=c146e3cbaea1e0d044153c12a5df3fa77a3609bf is recorded in line 1 of the file itself, and the cluster probe that follows it is complete (5433 dead, 5432 alive as cubi_e2e_test@cubi_e2e_test, zero leftover cubi_* schemas), so the DSN choice carries over. Attempt 5 re-runs the same script with an explicit long timeout so a verdict exists.
