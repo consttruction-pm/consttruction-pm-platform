@@ -85,3 +85,36 @@ Scripts
                                                   stage.json, geometry-run05-postfix.json and the
                                                   geometry probe that located the clipped column
   code-digests.txt                                per-file sha256 of every product file the unit touched
+
+Run 05 — the same witness on the merged tree
+--------------------------------------------
+  branch head   3dcb90a7d (unit commit, 90 files over bb9cb6863) merged with origin/main fa6d97304 as
+                07d98536c; merged tree 17fd022e302f55adbd27493f96cfdc3813be5437, identical to what
+                `git merge-tree --write-tree` predicted before the merge was run, so no file was
+                hand-resolved. Blob audit of the merge: 90 unit files and 99 main files, 3 shared
+                paths (apps/web/src/workspace-dialogs.ts,
+                src/construction_pm/http/production_composition.py, the generated
+                help-coverage-matrix.tsv), 0 unit blobs and 0 main blobs changed outside that overlap.
+  preview       port 4295, pid 15804, database
+                %LOCALAPPDATA%\Temp\cubi-tools005-witness\tools005-run5-20261216-031753.sqlite3,
+                /preview/health answered production=false, read_only=false, demo_data=true,
+                seed_version=cubi-preview-seed.v4, web_root=apps/web. The graceful taskkill was refused
+                by this host's policy, so pid 15804 was left running rather than force-killed.
+  served bundle apps/web/dist/web/src/main.bundle.js 5,575,974 bytes
+                sha256 7c6e8045ef26028f081c223f2bfdc2b7746d37124c8ae873f2c00eeb025e769a
+                GET http://127.0.0.1:4295/dist/main.bundle.js returned the same digest and size, so the
+                browser leg ran the merged build. It is 72,457 bytes larger than run 04's bundle
+                (dcade04b…, 5,503,517 bytes) because main's Project Checker client joined it, which is
+                why run 04 could not stand as this tree's witness.
+  served sheet  apps/web/styles.css 544,727 bytes sha256
+                e347493022e8cb516503f55ff9074b63bf0f57c6c5a956c978b5ba9fdc9ce1e4, matched byte-for-byte
+                by GET http://127.0.0.1:4295/styles.css. Unchanged since run 04: main touched no
+                stylesheet.
+  result        run05/: 9 images, run05-png-md5.txt; witness-report-run05.json binds gitHead and
+                testedCodeSha both to 07d98536c7b10c4dddc1ea624e049d914d31898c.
+  images        6 of 9 images are byte-identical to run 04's (S1, S2, S3, S6-both-marked-run-rows, S7,
+                S8) because those screens render seeded project numbers and Help's fixed labels, which
+                the same seed_version reproduces; S4, S5 and S6-both-boxes-marked-warning differ, and
+                those are the three that print per-run stamps and the doubling note. The S5 geometry
+                probe in the report is the state-sensitive fact: 1180px dialog, 9/9 spread columns and
+                11/11 rollup columns inside the box, last cell 2026-12-15T23:49:41.224238Z painted.

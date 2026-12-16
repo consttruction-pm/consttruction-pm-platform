@@ -1,6 +1,7 @@
 # TOOLS-005 — Tools ▸ Summarize honors the stored summarization periods (V26 Help)
 
-Unit: TOOLS-005 · branch `tools/tools-005-summary-service` · witness run 04 accepted · written 2026-12-16
+Unit: TOOLS-005 · branch `tools/tools-005-summary-service` · witness run 04 on the unit commit
+`3dcb90a7d`, run 05 on the merged head `07d98536c` (accepted) · written 2026-12-16
 
 ## Help authority (G57535-02, October 9 2026 — corpus `docs/reference/help/engineering-v26/`)
 
@@ -71,4 +72,38 @@ Client:
 0 console errors / 0 API failures, captured 2026-12-15T22:36:38.023Z and finished 22:38:04.808Z against
 `http://127.0.0.1:4294` on its own disposable database. Runs 02 and 03 are the iteration record; run 03's
 images were overwritten by run 04, which is explained in `run03/NOTE.txt`. `code-provenance.txt` binds
-each run to a port, a database and the served bytes.
+each run to a port, a database and the served bytes. Run 05, below, is the witness for the head that
+lands; run 04 stands as the witness for the unit commit `3dcb90a7d` it was captured against.
+
+## Re-proof after merging main
+
+main moved six units while this branch was open (TOOLS-001 Project Checker, CB-36 dictionaries rail,
+SC-18, SC-31, the schedule-check ledger row and ai-assistant check_compliance). `git merge-tree` on the
+unit commit predicted `17fd022e302f55adbd27493f96cfdc3813be5437` and the merge commit `07d98536c`
+produced that tree, so nothing was hand-resolved; of the 90 unit files and 99 main files only
+`apps/web/src/workspace-dialogs.ts`, `src/construction_pm/http/production_composition.py` and the
+generated `help-coverage-matrix.tsv` are shared, and every non-shared blob on both sides is
+byte-identical in the merge.
+
+Witness run 05 (`witness-report-run05.json`, `run05/`) repeats the eight scenarios against the merged
+build: `result: pass`, 8/8 scenarios, 0 exceptions, 0 console errors, 0 API failures, gitHead and
+testedCodeSha both `07d98536c7b10c4dddc1ea624e049d914d31898c`, base `http://127.0.0.1:4295`, on its own
+disposable database with `production: false`. The served bundle is now 5,575,974 bytes
+(`sha256 7c6e8045ef26028f081c223f2bfdc2b7746d37124c8ae873f2c00eeb025e769a`) because main's Project Checker
+client joined it, which is precisely why run 04's pass could not be carried forward as the witness for
+this tree.
+
+Gate transcripts for the merged tree are in `gates/`: `tools005-postmerge-checks.txt` (generated
+artifacts match their inputs), `tools005-postmerge-compile-sweep.txt` (28 python files, 0 failures),
+`tools005-postmerge-client-legs.txt` (six legs), `tools005-postmerge-client-tests.txt` (tests 2333,
+pass 2333, fail 0, skipped 0, todo 0), `tools005-postmerge-python.txt` (live Postgres, summarize
+families, no-DSN control) and `tools005-postmerge-step54-live.txt`, which runs the one test the families
+leg skips without a DSN — the live migration-step-54 witness that the register claim rests on (7 passed,
+0 skipped).
+
+Run 05's images against run 04's: 3 of 9 changed — `S4-run-stored-spreads`,
+`S5-register-spreads-printed`, `S6-both-boxes-marked-warning` — and the other six are byte-identical
+because those screens carry the seeded project's numbers and Help's fixed labels rather than any
+per-database value. The S5 capture, which is the one the widening fix exists to make possible, did
+change, and it changed to carry the live stamp `2026-12-15T23:49:41.224238Z` inside the box: the image
+set separates the two runs exactly where separation is expected.
