@@ -49,6 +49,8 @@ POLL_S = 60
 # How long a single leg may wait for the window to come back before the chain gives it up. Not a second floor: the
 # window must still be the calibrated one, this is only the patience spent re-reading it between legs.
 HOLD_S = 1500
+MIN_POLL_S = 5              # a re-read is never a busy spin; the smoke harness sets this to zero to stay instant
+
 # A leg is only complete when it *ran the tests it owns*. Exit code alone does not prove that: `tsx --test` and
 # `npm test` both answer 0 to a run that collected nothing, and a pytest invocation that loses a file still prints
 # "passed". These floors come from `count-leg-floors.py`, which counts declarations in the committed tree rather
@@ -135,9 +137,9 @@ def hold_before(name, sampler=None, limit=None, poll=None, need=None, sleeper=No
             emit("rambefore %s free=%.2fGB load=%d%% streak=0 ok=no" % (name, f, load))
         if time.time() - t0 >= limit:
             return False, f
-        # Never a busy spin: an injected poll of zero (the selftests) still waits a real five seconds on a low read, so
+        # Never a busy spin: even with poll forced to zero (the selftests, the harness) a low read waits MIN_POLL_S, so
         # a collapsed window cannot turn this guard into a second load on a host that is already out of memory.
-        sleeper(max(poll, 5))
+        sleeper(max(poll, MIN_POLL_S))
 
 
 def ramafter(name):
