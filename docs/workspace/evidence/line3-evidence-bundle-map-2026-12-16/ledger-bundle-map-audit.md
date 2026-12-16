@@ -81,7 +81,7 @@ history table is the base table with exactly one row at the top.
 | census pair | gate step 5 | `named=19 absent=29` at `origin/main`, `named=48 absent=0` in the spliced tree |
 | determinism | gate step 6 | re-emit against `origin/main` reproduces `bundle-appendix.md` byte for byte (4,834 bytes) |
 | comparator not blind | gate step 6 | one planted byte makes the re-emitted table differ |
-| ownership | gate step 8 | sixteen paths, all the matrix or this bundle; `outside_line3_ownership=none`. Main moved to `de89f2420` (PR #2481, deployment registers) while this unit was being gated; that commit touches no ledger path, its matrix blob is the same `44495558c226`, and it added no dated evidence bundle - the census re-run against it still reads `named=19 absent=29` with the same owner split. The ownership step therefore measures from the merge-base `f30c00432`, not from `origin/main`, so another line's newer commits are not counted as this branch's edits. |
+| ownership | gate step 8 | the sixteen paths this branch authored, all of them the matrix or this bundle; `outside_line3_ownership=none`. Main moved twice while this unit was being gated - `de89f2420` (PR #2481, deployment registers) and `eb71f9b38` (PR #2484, CB-37) - and neither touches a ledger path: both leave the matrix blob at `44495558c226`, and neither adds a dated evidence bundle, so the census re-run against the newest main still reads `named=19 absent=29` with the same owner split. The ownership step therefore measures from the merge-base `f30c00432`, not from `origin/main`, so other lines' newer commits are not counted as this branch's edits. |
 
 ## 5. Disclosures
 
@@ -101,3 +101,18 @@ why this gate greps for it.
 Nothing here retires a blocker. The Chromium walk, the deployed click behind Vercel SSO, and the
 owner decisions on TOOLS-006 and `resolve_site_launchable` are unchanged; `tests/test_v26_matrix_shape.py`
 is still owed the owner's nod, since the product test tree is not line 3's to add.
+
+## 6. What "landed" will mean here
+
+`ledger-map-landing-proof.py` predicts the merge before it is claimed and proves it after, in five
+checks, because the simple form of the claim is false on this branch: main moved twice, so a squash
+merge lands a tree that is strictly larger than `5c50444e5`'s. The instrument therefore asserts that
+the landed tree equals the `merge-tree` prediction taken immediately before the merge, that the matrix
+blob on landed main is the `b1220a79a56c` the gate recorded, that all seventeen authored paths carry
+identical blob digests, that main's own delta since the merge-base touches none of them, and that the
+matrix delta on landing is `+64 -0`. Its control compares the landed blob against the superseded
+`44495558c226`: the check must report a mismatch there, or it is not a check. The head is read live
+from `gh pr view --json headRefOid` rather than pinned in the file, which is the correction recorded in
+the reconcile bundle's `ledger-landing-prediction.txt`. Post-merge transcripts cannot be committed to a
+merged branch, so they travel as a PR comment.
+
