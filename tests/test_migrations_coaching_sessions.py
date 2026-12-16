@@ -164,9 +164,10 @@ def test_the_step_is_registered_at_the_tail_of_a_contiguous_registry() -> None:
     assert step.version == 54
     assert step.run is _initialize_coaching_session_store
     assert step.revision == 1
-    # Step 53 (the external-application dictionary) precedes this one, so the claim here is that
-    # this register holds its own slot at the tail, not that the registry stops at some number.
-    assert PRODUCTION_STEPS[-1].version == step.version
+    # Step 53 (the external-application dictionary) precedes this one and #2481's
+    # summarize-store registers follow it, so the claim here is that this register holds its own
+    # slot in the tail region, not that the registry stops at some number.
+    assert PRODUCTION_STEPS[-1].version > step.version
     assert [entry.version for entry in PRODUCTION_STEPS] == list(
         range(1, len(PRODUCTION_STEPS) + 1)
     )
@@ -174,7 +175,7 @@ def test_the_step_is_registered_at_the_tail_of_a_contiguous_registry() -> None:
     assert len([entry for entry in PRODUCTION_STEPS if entry.name == _STEP_NAME]) == 1
 
 
-def test_a_database_recorded_through_step_53_applies_only_the_coaching_step() -> None:
+def test_a_database_recorded_through_step_53_applies_the_coaching_step_and_what_follows() -> None:
     # This is the deployed ledger: every step up to the external-application dictionary
     # recorded, nothing else pending.
     recorded = [
@@ -186,8 +187,13 @@ def test_a_database_recorded_through_step_53_applies_only_the_coaching_step() ->
 
     report = apply_migrations(connection)  # type: ignore[arg-type]
 
-    assert [step["version"] for step in report.applied] == [54]
-    assert [step["name"] for step in report.applied] == [_STEP_NAME]
+    # Step 55 (this line's summarize store registers) is pending on the same boot, so the claim
+    # here is that the coaching register arrives first and arrives once.
+    assert [step["version"] for step in report.applied] == [54, 55]
+    assert [step["name"] for step in report.applied] == [
+        _STEP_NAME,
+        "summarize-store-registers",
+    ]
     assert not report.failed
     assert report.drift is None, report.drift
     assert sorted(report.already_applied) == list(range(1, 54))

@@ -416,6 +416,34 @@ export function defaultSummarizeState(scope?: SummarizeScope | null): SummarizeD
   };
 }
 
+/**
+ * The state a *read* of the summarize catalogue leaves behind.
+ *
+ * Same split as Level Resources: Help's Summarize row (pages.txt:3729) and its `Alt-T,Z`
+ * binding (:2179) document a dialog the operator configures and runs, so the draft's choices
+ * stay - the shell's own `close` handler keeps them for the next open on purpose - while
+ * `result` and `runError` are the outcome of one particular roll-up. Reopening the window after
+ * that run belongs to an earlier visit must not show its numbers as the current answer.
+ */
+export function summarizeReadResult(
+  previous: SummarizeDialogState,
+  requestedScope: SummarizeScope,
+  outcome: { ok: true; catalogue: SummarizeCatalogue | null } | { ok: false; error: string },
+): SummarizeDialogState {
+  const cleared = { ...previous, result: null, runError: null, busy: false };
+  return outcome.ok
+    ? {
+        ...cleared,
+        catalogue: outcome.catalogue,
+        // A first read prefills the ceiling from the register's own stored state; a reload keeps
+        // what the user typed.
+        draft: previous.loaded ? previous.draft : defaultSummarizeDraft(outcome.catalogue, requestedScope),
+        loaded: true,
+        error: null,
+      }
+    : { ...cleared, loaded: false, error: outcome.error };
+}
+
 /** Read the dialog's three controls over the previous draft. */
 export function readSummarizeForm(
   data: { get(name: string): FormDataEntryValue | null },

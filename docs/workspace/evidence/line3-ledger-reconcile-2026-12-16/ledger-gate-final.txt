@@ -1,0 +1,105 @@
+# final commit gate for the ledger reconcile PR (line 3, 2026-12-16)
+# gates the THIRD commit of PR #2492: the settled CI census, the corrected census digit
+# in the shape row of 2.1, and the new 2.1 environment row. Requirement rows do not move.
+
+pr_head_at_gate=af6b7d5baeaefd80ee0d2be33ecf260528e266a3
+previous_commit=af6b7d5baeaefd80ee0d2be33ecf260528e266a3
+taken_at=2026-12-16T12:47:07Z
+level_with_origin_main=0 commits behind
+
+=== 1. what this commit does to the ledger ===
+blob_before_this_commit=9336b508a1fcec6b34a208b67c5f857ed92b7a34
+blob_now=44495558c2264b5e6cabb742ae12352a7ae94d90
+against_af6b7d5ba: 2	1	docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md
+against_origin_main: 27	21	docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md
+
+=== 2. shape verifier ===
+main_rows=104 main_shape_problems=0
+history_rows=116 history_shape_problems=0
+ROW PRO-002   token='WIRED_WRITE (both halves; stamped 2026-12-16 by the audit li' head='Apply actuals and store period performance'
+ROW TOOLS-001 token='WIRED_WRITE (stamped 2026-12-16 by the audit line on the mer' head='Tools > Project Checker runs a rule pass over'
+ROW AUTH-001  token="WIRED_WRITE (stamped 2026-12-16 by the audit line's evidence" head='A user changes their own password from the pr'
+ROW DOC-002   token='WIRED_WRITE (the flag is implemented and witnessed end to en' head='A work product or document can be identified '
+ROW RES-007   token='WIRED_WRITE (bucket enter/modify/delete over `POST\\|PUT\\|PAT' head='Manual planning of future-period assignments '
+ROW TRK-003   token='MISSING (source-inspected on `327de401c`; the matrix has no ' head='The Resource Explorer window shows resource-l'
+histogram=MISSING:6 NOT_APPLICABLE:3 NOT_AUDITED:9 SHELL_ONLY:2 VERIFIED:7 WIRED_READ:12 WIRED_WRITE:65
+TOTALS status_rows=104 open=94
+VERDICT=GREEN
+exit=0
+
+=== 3. scope control (5 requirement rows, 5 new history rows, content preserved) ===
+working_file crlf=436 lone_lf=0 (this host checks out CRLF; the blob is LF)
+main_rows base=104 head=104
+history_rows base=110 head=116 delta=+6
+main_shape_problems base=2 head=0
+history_shape_problems base=16 head=0
+main_rows_touched=5 ids=['PRO-002', 'TOOLS-001', 'DOC-002', 'RES-007', 'AUTH-001']
+  PRO-002   len 261->1946 escapes_only=False cells 6->6
+  TOOLS-001 len 598->2091 escapes_only=False cells 6->6
+  DOC-002   len 5760->5761 escapes_only=True cells 7->6
+  RES-007   len 1876->1879 escapes_only=True cells 9->6
+  AUTH-001  len 623->2759 escapes_only=False cells 6->6
+history_new_rows=5
+history_tail=111 base=110
+history_content_preserved=True chars=276687
+negative_control_history=True
+main_rows_identical=99 of 104
+outside_tables_identical=True
+VERDICT=GREEN
+exit=0
+
+=== 4. determinism: the shipped escape tool reproduces the committed block ===
+probe_lines_before=431 first='# Version 26 to CUBI Window Traceability' last='limits are explicit in the matrix and ar'
+tool=C:\Users\SAAM FF\Documents\GitHub\cubi-line3-tools003\docs\workspace\evidence\line3-ledger-reconcile-2026-12-16\ledger-escape-history.py
+history_block lines 140-249 rows=110
+FIXED line=146 escapes=1
+FIXED line=148 escapes=3
+FIXED line=149 escapes=3
+FIXED line=161 escapes=1
+FIXED line=162 escapes=1
+FIXED line=164 escapes=0
+FIXED line=164 escapes=0
+FIXED line=186 escapes=6
+FIXED line=204 escapes=2
+FIXED line=205 escapes=2
+FIXED line=206 escapes=6
+FIXED line=207 escapes=1
+FIXED line=208 escapes=3
+FIXED line=209 escapes=1
+FIXED line=210 escapes=4
+FIXED line=220 escapes=1
+FIXED line=223 escapes=3
+fixed=17 unresolved=0 split_rows=[(164, [4, 4])]
+written lines=432 (block was 110, now 111)
+tool_exit=0
+probe_lines_after=432 (was 431, +1 for the seam split)
+head_kept=True
+tail_kept=True
+tool_rows=111 committed_rows=111 identical=True
+VERDICT=GREEN
+exit=0
+
+=== 5. compile sweep over the bundle instruments ===
+COMPILE_SCANNED=15 COMPILE_FAILED=0
+negative_control_planted_syntax_error_detected=True
+VERDICT=GREEN
+exit=0
+
+=== 6. non-ASCII delta and leak scan ===
+base_non_ascii_codepoints=55 working_non_ascii_codepoints=55
+DELTA U+00A7 SECTION SIGN base=139 working=140
+DELTA U+2014 EM DASH base=226 working=234
+DELTA U+2192 RIGHTWARDS ARROW base=134 working=137
+no_deltas=False
+typographic_deltas=3 cjk_or_arabic_or_other_deltas=0
+ledger-reconcile-audit.md    literal_backslash_u=0 cjk_or_arabic=none verdict=CLEAN
+ledger-ci-leg.py             literal_backslash_u=0 cjk_or_arabic=none verdict=CLEAN
+ledger-ci-leg.txt            literal_backslash_u=0 cjk_or_arabic=none verdict=CLEAN
+ledger-ci-leg-settled.txt    literal_backslash_u=0 cjk_or_arabic=none verdict=CLEAN
+ledger-gate-followup.txt     literal_backslash_u=0 cjk_or_arabic=none verdict=CLEAN
+ledger-matrix-scope.py       literal_backslash_u=0 cjk_or_arabic=none verdict=CLEAN
+ledger-rerun-control.py      literal_backslash_u=0 cjk_or_arabic=none verdict=CLEAN
+ledger-glyph-delta.py        literal_backslash_u=0 cjk_or_arabic=none verdict=CLEAN
+files_with_leaks=none
+VERDICT=GREEN
+exit=0

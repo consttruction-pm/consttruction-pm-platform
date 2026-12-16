@@ -1,0 +1,103 @@
+gate head=5c50444e5
+
+origin_main=eb71f9b38
+
+
+[1] compile sweep over this bundle
+COMPILE_SCANNED=5 COMPILE_FAILED=0
+
+[2] matrix shape verifier (from the reconcile bundle)
+  main_rows=104 main_shape_problems=0
+  history_rows=117 history_shape_problems=0
+  histogram=MISSING:6 NOT_APPLICABLE:3 NOT_AUDITED:9 SHELL_ONLY:2 VERIFIED:7 WIRED_READ:12 WIRED_WRITE:65
+  TOTALS status_rows=104 open=94
+  VERDICT=GREEN
+  shape_exit=0
+
+[3] additive-only scope control for this unit
+  requirement_rows=104
+  history_rows base=116 head=117 delta=+1
+  appendix_data_rows=29 (matches emitted=True)
+  insertion_runs=2 lines=64  1 opening '| 2026-12-16 | evidence-bundle traceability '; 63 opening ''
+  deleted_or_replace_regions=0
+  git_numstat=64	0	docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md
+  negative_controls_caught=5 of 5
+  matrix_untouched_by_controls=True sha256=99a4275736bc
+  arabic_or_cjk_lines base=11 head=11 newly_added=0 (the 11 already on main are other units' quoted Persian UI strings, untouched here)
+  VERDICT=GREEN
+  map_scope_exit=0
+
+[4] the reconcile bundle's scope control, expected CHECK and explained
+  main_rows base=104 head=104
+  main_rows_touched=0 ids=[]
+  history_new_rows=5
+  history_tail=112 base=116
+  history_content_preserved=False chars=277207
+  outside_tables_identical=False
+  VERDICT=CHECK
+  drift_as_documented=True (exit is 0 even at CHECK; the verdict string is the signal)
+
+[5] before/after census pair
+  at origin/main:  named=19 absent=29
+  in worktree:     named=48 absent=0
+  owner split at origin/main: absent_by_owner=by matrix ids:2 command-bar line:6 governance ledger:1 line 5:7 matrix row DOC-002:1 matrix row RES-007:1 scenario line:10 unattributed:1
+  exits=0/0
+  self_counting_pair_holds=True
+
+[6] determinism control on the emitted table
+  reemit_matches_committed=True bytes=4834
+  planted_mutation_detected=True (the comparator is not blind)
+
+[7] glyph hygiene
+  ledger-bundle-map.py         script_or_indic_codepoints=0 literal_backslash_u_in_prose=0
+  ledger-appendix-splice.py    script_or_indic_codepoints=0 literal_backslash_u_in_prose=0
+  ledger-map-scope.py          script_or_indic_codepoints=0 literal_backslash_u_in_prose=0
+  ledger-map-gate.py           script_or_indic_codepoints=0 literal_backslash_u_in_prose=0
+  bundle-appendix.md           script_or_indic_codepoints=0 literal_backslash_u_in_prose=0
+  history-row.md               script_or_indic_codepoints=0 literal_backslash_u_in_prose=0
+  ledger-scope-drift.txt       script_or_indic_codepoints=0 literal_backslash_u_in_prose=0
+  ledger-bundle-map-audit.md   script_or_indic_codepoints=0 literal_backslash_u_in_prose=0
+  scope control: arabic_or_cjk_lines base=11 head=11 newly_added=0 (the 11 already on main are other units' quoted Persian UI strings, untouched here)
+
+[8] ownership of the touched paths
+  merge_base=f30c00432 (main moved since this branch was cut, so the ownership census runs from the merge-base; origin/main's newer commits are not this branch's edits)
+  committed_by_this_branch=16 dirty_now=3
+  changed_total=16 untracked_in_bundle=1
+    M docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md
+    M docs/workspace/evidence/line3-evidence-bundle-map-2026-12-16/bundle-appendix.md
+    M docs/workspace/evidence/line3-evidence-bundle-map-2026-12-16/history-row.md
+    M docs/workspace/evidence/line3-evidence-bundle-map-2026-12-16/ledger-appendix-splice.py
+    M docs/workspace/evidence/line3-evidence-bundle-map-2026-12-16/ledger-bundle-map-audit.md
+    M docs/workspace/evidence/line3-evidence-bundle-map-2026-12-16/ledger-bundle-map-main.txt
+    M docs/workspace/evidence/line3-evidence-bundle-map-2026-12-16/ledger-bundle-map-reemit-control.txt
+    M docs/workspace/evidence/line3-evidence-bundle-map-2026-12-16/ledger-bundle-map-worktree.txt
+    M docs/workspace/evidence/line3-evidence-bundle-map-2026-12-16/ledger-bundle-map.py
+    M docs/workspace/evidence/line3-evidence-bundle-map-2026-12-16/ledger-map-gate.py
+    M docs/workspace/evidence/line3-evidence-bundle-map-2026-12-16/ledger-map-gate.txt
+    M docs/workspace/evidence/line3-evidence-bundle-map-2026-12-16/ledger-map-scope.py
+    M docs/workspace/evidence/line3-evidence-bundle-map-2026-12-16/ledger-map-scope.txt
+    M docs/workspace/evidence/line3-evidence-bundle-map-2026-12-16/ledger-map-shape.txt
+    M docs/workspace/evidence/line3-evidence-bundle-map-2026-12-16/ledger-reconcile-scope-rerun.txt
+    M docs/workspace/evidence/line3-evidence-bundle-map-2026-12-16/ledger-scope-drift.txt
+  outside_line3_ownership=none
+
+[9] digests of the gated content (so a later reader can prove the commit is what was run)
+  matrix sha256=99a4275736bc3388
+  bundle-appendix.md                 069c99552ecb4740
+  history-row.md                     440692f06047bd37
+  ledger-appendix-splice.py          6f2e7265682c9c9e
+  ledger-bundle-map-audit.md         1b486deb33a82073
+  ledger-bundle-map-main.txt         c2edb1bbd91254b3
+  ledger-bundle-map-reemit-control.txt 9085cd29789cd4c3
+  ledger-bundle-map-worktree.txt     b3cdbb55c010480a
+  ledger-bundle-map.py               1516f70486e4fcc1
+  ledger-map-gate.py                 b12ce715abd44753
+  ledger-map-landing-proof.py        b67d1d9baa72263f
+  ledger-map-scope.py                2d14f2b76eed9a3b
+  ledger-map-scope.txt               5b8d79af06871820
+  ledger-map-shape.txt               0673e73bbaa41a0a
+  ledger-reconcile-scope-rerun.txt   387e310fe6087289
+  ledger-scope-drift.txt             69a47ad4c9109ca9
+
+files in bundle=16
+VERDICT=GREEN
