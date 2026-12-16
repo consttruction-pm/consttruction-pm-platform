@@ -1,0 +1,87 @@
+param([Parameter(Mandatory = $true)][string]$Pin)
+$ErrorActionPreference = "Stop"
+# Arm the SC-33 page-witness queue on the head the PR proposes.
+#
+# What the window is for: apps/web/e2e/projects-scenario-e2e.mjs, whose S15 scenario witnesses this unit's warning
+# surface — one <li data-scenario-warning> per served note, the service's own sentences in the service's order on the
+# English screen, and a second preview after the locale pin whose Persian lines keep the count, the tense and the field
+# list. The leg is written and its in-page bodies are parsed, but CI skips the e2e probes, so nothing has run it on a
+# rendered page.
+#
+# $Pin is mandatory rather than a constant in the file: a pinned SHA goes stale the moment main is carried in, and a
+# stale pin either aborts a good window or gets deleted to make the arm pass. The head it names must be the pushed
+# head of this branch, after the fix-log splice and the evidence commit.
+#
+# The shape is the previous lanes', because their logs are a list of ways an arm is lost silently: a handoff via
+# os.execv that produced no watcher, a census call outliving its powershell budget, a Start-Process child killed with
+# the shell's tree. So: the cheap validation legs run first and each must not have entered the wait loop; the spawn
+# goes through the WMI provider so the child is outside this shell; and the arm counts as live only once the prebuild
+# log actually grew.
+#
+# Nothing here lowers the floor (2.66 GB), touches a sibling lane's processes, or takes a queue lock before the build.
+$d  = "C:\Users\SAAM FF\AppData\Local\cubi-gates\sc33-witness-build"
+$py = "C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\python.exe"
+$wt = "C:\Users\SAAM FF\Documents\GitHub\cubi-line2-sc33"
+
+# --- preconditions, all cheap ---
+$head = (& git -C "$wt" rev-parse --short HEAD)
+$dirty = @(& git -C "$wt" status --porcelain=v1)
+Write-Output "worktree $wt head=$head dirty=$($dirty.Count)"
+if ($head -ne $Pin) { Write-Output "ABORT the witness must measure the head the PR proposes ($Pin), not $head"; exit 1 }
+if ($dirty.Count -ne 0) { Write-Output "ABORT worktree not clean - the witness must measure a committed tree"; exit 1 }
+$remote = (& git -C "$wt" rev-parse --short "origin/line2/sc33-merge-warning-surface-2026-12-16" 2>$null)
+Write-Output "origin head=$remote (the witness must run on a head that is pushed, or its record cannot be cited)"
+if ($remote -ne $head) { Write-Output "ABORT local head $head is not what origin carries ($remote)"; exit 1 }
+
+$running = @(Get-CimInstance Win32_Process | Where-Object { $_.Name -eq "python.exe" -and
+              $_.CommandLine -like "*sc33-prebuild.py*" })
+if ($running.Count -gt 0) { Write-Output "ABORT this lane is already waiting (pid $($running[0].ProcessId))"; exit 1 }
+$watching = @(Get-CimInstance Win32_Process | Where-Object { $_.Name -eq "python.exe" -and
+                $_.CommandLine -like "*sc33-watch.py*" })
+if ($watching.Count -gt 0) { Write-Output "ABORT a watcher is already running (pid $($watching[0].ProcessId))"; exit 1 }
+Write-Output "single-instance ok: no prebuild, no watcher on this lane"
+$lockPath = "$d\sc33-watch.lock"
+if (Test-Path $lockPath) { Write-Output "ABORT stale queue lock: $(Get-Content $lockPath) - confirm the holder is gone first"; exit 1 }
+$sibling = @(Get-ChildItem "C:\Users\SAAM FF\AppData\Local\cubi-gates\*-build\*-watch.lock" -ErrorAction SilentlyContinue)
+Write-Output ("sibling lane locks present: " + $sibling.Count)
+
+# The order guard: #2480's carried-gates queue owns the next window on this host until it reports.
+$prior = "C:\Users\SAAM FF\AppData\Local\cubi-gates\merge-seq\gates-2480-carried3.log"
+if (Test-Path $prior) {
+    $verdict = @(Select-String -Path $prior -Pattern "^(VERDICT:|CEILING)" | Select-Object -Last 1)
+    if ($verdict.Count -eq 0) { Write-Output "ABORT #2480's queue has not reached a verdict; two armed RAM gates manufacture fake reds"; exit 1 }
+    Write-Output ("prior lane reported: " + $verdict[0].Line)
+}
+
+$preLog = "$d\sc33-prebuild.log"
+$logBefore = if (Test-Path $preLog) { (Get-Item $preLog).Length } else { 0 }
+
+$self = & $py -u "$d\sc33-prebuild.py" --selftest 2>&1
+Write-Output "selftest rc=$LASTEXITCODE"; $self | ForEach-Object { Write-Output ("  " + $_) }
+if ($LASTEXITCODE -ne 0) { Write-Output "ABORT selftest"; exit 1 }
+
+$cen = & $py -u "$d\sc33-prebuild.py" --census-probe 2>&1
+Write-Output "census-probe rc=$LASTEXITCODE"; $cen | ForEach-Object { Write-Output ("  " + $_) }
+if ($LASTEXITCODE -ne 0) { Write-Output "ABORT census probe - the hang path is not fixed"; exit 1 }
+if ((Test-Path $preLog) -and ((Get-Item $preLog).Length -ne $logBefore)) { Write-Output "ABORT a validation leg entered the wait loop"; exit 1 }
+
+$dry = & $py -u "$d\sc33-prebuild.py" --dryrun 2>&1
+if ($LASTEXITCODE -ne 0) { Write-Output "ABORT dryrun rc=$LASTEXITCODE"; $dry | ForEach-Object { Write-Output ("  " + $_) }; exit 1 }
+if ((Test-Path $preLog) -and ((Get-Item $preLog).Length -ne $logBefore)) { Write-Output "ABORT dryrun entered the wait loop"; exit 1 }
+Write-Output "three legs ok, prebuild log still at $logBefore B"
+
+# --- spawn ---
+$cl = '"' + $py + '" -u "' + $d + '\sc33-prebuild.py"'
+Write-Output ("command line: " + $cl)
+$r = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = $cl }
+Write-Output ("CREATE rc=" + $r.ReturnValue + " pid=" + $r.ProcessId)
+if ($r.ReturnValue -ne 0) { Write-Output "ABORT WMI spawn refused"; exit 1 }
+Start-Sleep -Seconds 25
+$python = @(Get-CimInstance Win32_Process | Where-Object { $_.Name -eq "python.exe" -and
+              $_.CommandLine -like "*sc33-prebuild.py*" })
+if ($python.Count -eq 0) { Write-Output "ABORT no prebuild python after 25 s - the arm died on start"; exit 1 }
+$ppid = $python[0].ParentProcessId
+$parent = (Get-CimInstance Win32_Process -Filter "ProcessId=$ppid" -ErrorAction SilentlyContinue).Name
+Write-Output ("prebuild python pid=" + $python[0].ProcessId + " parent=" + $parent + " (wmiprvse means the queue is outside this shell's tree)")
+Write-Output "--- prebuild log tail"
+if (Test-Path $preLog) { Get-Content $preLog -Tail 4 } else { Write-Output "ABORT no prebuild log after 25 s"; exit 1 }

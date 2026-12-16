@@ -1,0 +1,65 @@
+SC-33 witness-lane preflight, 2026-12-16T00:28:22Z.
+These are guard legs only: no RAM window was taken and no product leg executed. The lane lives outside the repo
+at %%LOCALAPPDATA%%\cubi-gates\sc33-witness-build (sc33-prebuild.py, sc33-watch.py, arm-sc33.ps1) and beside
+this bundle (sc33-probe/run-gates-sc33.py). Every rc below is the command's own, captured before any pipe.
+
+worktree at the moment these legs ran: clean
+
+== py_compile both lane scripts
+   -> rc=0 EXPECTED
+
+== prebuild --selftest (floor read + the control that a build is still required)
+   free_gb() = 1.9035415649414062 | sane: True
+   artifacts_fresh: False | artifacts absent: landing-entry.js False main.bundle.js False
+   control: a build is required before the queue can be armed = True
+   -> rc=0 EXPECTED
+
+== prebuild --census-probe (a hanging census must return a marker, never escape)
+   census normal: 'python=8 node=0 chrome=20 msedge=0' | non-empty: True
+   census under hang: 'census unavailable: TimeoutExpired' | escaped: None
+   budget restored: True | census works again: True
+   CENSUS_PROBE PASS
+   -> rc=0 EXPECTED
+
+== prebuild --dryrun (the build log must survive a per-call handle)
+   dryrun rc 0 | log grew 158 B
+   dryrun logged: True
+   -> rc=0 EXPECTED
+
+== sc33-watch.py preflight on an unbuilt lane (must refuse the arm, rc 4)
+   build pre-flight: landing-entry.js missing — apps/web is unbuilt, the server would exit 2 in the window
+   ABORT the queue is not armed without a built web app — no window can be spent on exit 2
+   -> rc=4 EXPECTED
+
+lock left behind by the refused arm: no
+
+== arm-sc33.ps1 -Pin deadbeef (wrong pin must abort, rc 1)
+   worktree C:\Users\SAAM FF\Documents\GitHub\cubi-line2-sc33 head=7326d33dd dirty=0
+   ABORT the witness must measure the head the PR proposes (deadbeef), not 7326d33dd
+   -> rc=1 EXPECTED
+
+== run-gates-sc33.py armed without the flag (must stop at the order guard, rc 2)
+   ABORT #2480's queue has not reached a verdict (gates-2480-carried3.log). Its legs own the window; re-run with --ignore-order only if that lane is genuinely finished.
+   -> rc=2 EXPECTED
+
+== run-gates-sc33.py --preflight --ignore-order on the clean lane (must report the head and the leg list)
+   prior lane state: ignored by flag
+   start 2026-12-16T00:28:28Z tree=ba688c4f3de28cb7dda0ec594d12bd3d7079b717
+   head 7326d33dd558bade0a37617985694ca6b78e2cd9 dirty=no
+   manifest apps/web/package.json blob 41e9d32ee42d6b847c26ca44c1c51d0a0db9f697
+   manifest apps/web/package-lock.json blob 1788d5b14bbc7646ab14534c5d95644c12decbf8
+   deps: .bin,.package-lock.json,@esbuild,@types,esbuild,tsx,typescript,undici-types
+   PREFLIGHT ok: order guard passed, head 7326d33dd is committed and clean, deps resolve. Legs would be A sc33-final-gates, B test_scenario_*, C test_help_quote_pairing, D test_scenario_merge, E npm run 
+   -> rc=0 EXPECTED
+
+lock left behind by the preflight: no
+
+== bundle-content marker controls, measured read-only against a sibling lane's build
+   that bundle carries SC-32's own `data-scenario-manual-deletion` x4 (positive), and SC-33's
+   `data-scenario-warning` x0 (negative) — so sc33-watch.py's content gate discriminates rather than
+   always passing, which is the property a borrowed fingerprint constant never had.
+
+== what still has to happen before any of these legs is a witness
+   #2480 lands, main merges into this branch, the SC-33 fix-log entry is spliced and its TODO fields filled from
+   the heavy-leg logs, the branch is pushed, and arm-sc33.ps1 is run with the *new* head as -Pin. Until that log
+   is parked in this folder the unit's row under `Open rows in this boundary` stays open.

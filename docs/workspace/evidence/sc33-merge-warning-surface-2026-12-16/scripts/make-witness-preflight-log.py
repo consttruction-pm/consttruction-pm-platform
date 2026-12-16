@@ -1,0 +1,107 @@
+"""SC-33 — assemble the witness-lane preflight log, with every exit code read off the command, not off a pipe.
+
+Two of this lane's own traps are written into the shape of this file: piping a check through `tail` reports *tail's*
+status, so a red guard can print as a pass; and a runner that measures "is the tree clean?" must be run when the tree
+is clean, which means the evidence file it is about to be pasted into has to sit outside the repo while it runs.
+Both are handled here: each command's rc is captured immediately, and `--preflight` runs against the lane with the
+bundle log parked in scratch.
+"""
+import pathlib
+import shutil
+import subprocess
+import sys
+import time
+
+PY = r"C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\python.exe"
+D = pathlib.Path(r"C:\Users\SAAM FF\AppData\Local\cubi-gates\sc33-witness-build")
+S = pathlib.Path(r"C:\Users\SAAM FF\AppData\Local\cubi-gates\sc33-probe")
+ROOT = pathlib.Path(r"C:\Users\SAAM FF\Documents\GitHub\cubi-line2-sc33")
+EVID = ROOT / "docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16"
+LOG = EVID / "witness-lane-preflight.txt"
+STASH = S / "witness-lane-preflight.txt"
+lines = []
+mismatches = []
+
+
+def emit(text=""):
+    print(text, flush=True)
+    lines.append(text)
+
+
+def run(args, cwd=None):
+    r = subprocess.run(args, cwd=str(cwd or D), capture_output=True, text=True,
+                       encoding="utf-8", errors="replace", timeout=600)
+    out = ((r.stdout or "") + (r.stderr or "")).strip().splitlines()
+    return r.returncode, out
+
+
+def block(title, args, expect=None, cwd=None):
+    rc, out = run(args, cwd=cwd)
+    emit("== %s" % title)
+    for line in out[-14:]:
+        emit("   " + line[:200])
+    verdict = "rc=%d" % rc if expect is None else ("rc=%d %s" % (rc, "EXPECTED" if rc == expect else "UNEXPECTED"))
+    emit("   -> %s" % verdict)
+    emit("")
+    if expect is not None and rc != expect:
+        mismatches.append((title, rc, expect))
+    return rc
+
+
+if STASH.is_file():
+    STASH.unlink()
+if LOG.is_file():
+    shutil.move(str(LOG), str(STASH))          # the lane must read as clean for the tree guard to mean anything
+dirty = subprocess.run(["git", "-C", str(ROOT), "status", "--porcelain"], capture_output=True,
+                       text=True).stdout.strip()
+
+emit("SC-33 witness-lane preflight, %s." % time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
+emit("These are guard legs only: no RAM window was taken and no product leg executed. The lane lives outside the repo")
+emit("at %%LOCALAPPDATA%%\\cubi-gates\\sc33-witness-build (sc33-prebuild.py, sc33-watch.py, arm-sc33.ps1) and beside")
+emit("this bundle (sc33-probe/run-gates-sc33.py). Every rc below is the command's own, captured before any pipe.")
+emit("")
+emit("worktree at the moment these legs ran: %s" % ("dirty -> " + dirty.splitlines()[0][:100] if dirty else "clean"))
+emit("")
+
+block("py_compile both lane scripts", [PY, "-B", "-m", "py_compile", str(D / "sc33-prebuild.py"), str(D / "sc33-watch.py")], 0)
+block("prebuild --selftest (floor read + the control that a build is still required)",
+      [PY, "-B", str(D / "sc33-prebuild.py"), "--selftest"], 0)
+block("prebuild --census-probe (a hanging census must return a marker, never escape)",
+      [PY, "-B", str(D / "sc33-prebuild.py"), "--census-probe"], 0)
+block("prebuild --dryrun (the build log must survive a per-call handle)",
+      [PY, "-B", str(D / "sc33-prebuild.py"), "--dryrun"], 0)
+block("sc33-watch.py preflight on an unbuilt lane (must refuse the arm, rc 4)",
+      [PY, "-B", str(D / "sc33-watch.py")], 4)
+emit("lock left behind by the refused arm: %s"
+     % ("yes" if (D / "sc33-watch.lock").exists() else "no"))
+emit("")
+block("arm-sc33.ps1 -Pin deadbeef (wrong pin must abort, rc 1)",
+      ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(D / "arm-sc33.ps1"),
+       "-Pin", "deadbeef"], 1)
+block("run-gates-sc33.py armed without the flag (must stop at the order guard, rc 2)",
+      [PY, "-B", str(S / "run-gates-sc33.py"), str(S / "guard.log")], 2)
+block("run-gates-sc33.py --preflight --ignore-order on the clean lane (must report the head and the leg list)",
+      [PY, "-B", str(S / "run-gates-sc33.py"), str(S / "preflight.log"), "--preflight", "--ignore-order"], 0)
+emit("lock left behind by the preflight: %s"
+     % ("yes" if (S.parent / "sc33-gates.lock").exists() else "no"))
+emit("")
+emit("== bundle-content marker controls, measured read-only against a sibling lane's build")
+b = pathlib.Path(r"C:\Users\SAAM FF\Documents\GitHub\cubi-line2-sc32\apps\web\dist\web\src\main.bundle.js")
+raw = b.read_bytes()
+pos = raw.count(b"data-scenario-manual-deletion")
+neg = raw.count(b"data-scenario-warning")
+emit("   that bundle carries SC-32's own `data-scenario-manual-deletion` x%d (positive), and SC-33's")
+emit("   `data-scenario-warning` x%d (negative) — so sc33-watch.py's content gate discriminates rather than")
+emit("   always passing, which is the property a borrowed fingerprint constant never had.")
+lines[-3] = lines[-3] % pos
+lines[-2] = lines[-2] % neg
+emit("")
+emit("== what still has to happen before any of these legs is a witness")
+emit("   #2480 lands, main merges into this branch, the SC-33 fix-log entry is spliced and its TODO fields filled from")
+emit("   the heavy-leg logs, the branch is pushed, and arm-sc33.ps1 is run with the *new* head as -Pin. Until that log")
+emit("   is parked in this folder the unit's row under `Open rows in this boundary` stays open.")
+
+LOG.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+if STASH.is_file():
+    STASH.unlink()
+print("WROTE %s (%d B)" % (LOG, LOG.stat().st_size))
