@@ -13,6 +13,15 @@
 # whose ledger stops at step 56 must reach 57 through the real Postgres register, and the summarization-periods
 # cell must arrive on a database that predates it. Leg B is the control: the same command with no DSN, which has
 # to skip rather than silently pass.
+#
+# Attempt 1 (archived as tools005-merge5-python.attempt1-live-red.txt) went red once, at
+# tests/test_migrations_summarize_store.py:408, on `assert [55, 56, 57] == [55]`: #2481's convergence boot is an
+# unbounded apply_migrations(), which meant "only my step is left" while 55 was the end of the ledger and means
+# "three steps are left" after merge 5. The leg also reached 85% of leg B before the tool's wall-clock cap stopped
+# it, so leg B and the compile sweep have no numbers from that attempt — recorded here rather than hidden.
+# Two files join the list for the re-run because they carry the same unbounded-apply shape (main's
+# identity-account-columns and tracking-registers live tests) and were edited by the prose pass; nothing had
+# exercised them with a DSN on a 57-step registry.
 set -u
 ROOT="C:/Users/SAAM FF/Documents/GitHub/cubi-util002c"
 BUNDLE="$ROOT/docs/workspace/evidence/tools005-summary-periods-2026-12-16"
@@ -20,7 +29,7 @@ OUT="$BUNDLE/gates/tools005-merge5-python.txt"
 CO="$BUNDLE/gates/tools005-merge5-compile-sweep.txt"
 cd "$ROOT" || exit 70
 : > "$OUT"
-FILES="tests/test_migrations_summary_register.py tests/test_migrations_summarize_store.py tests/test_summarize_postgres.py tests/test_postgres_administration_store.py tests/test_admin_general_options_v26.py tests/test_summarize_periods_v26.py"
+FILES="tests/test_migrations_summary_register.py tests/test_migrations_summarize_store.py tests/test_migrations_identity_account_columns.py tests/test_migrations_tracking_registers.py tests/test_summarize_postgres.py tests/test_postgres_administration_store.py tests/test_admin_general_options_v26.py tests/test_summarize_periods_v26.py"
 {
   echo "head=$(git rev-parse HEAD)"
   echo "tree=$(git rev-parse HEAD^{tree})"

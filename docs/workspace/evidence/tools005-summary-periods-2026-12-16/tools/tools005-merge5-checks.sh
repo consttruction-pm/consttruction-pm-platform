@@ -40,7 +40,9 @@ DONE="$OUT.done"
   echo "predicted_tree=$PRED predicted_conflicted_paths=$PREDN predicted_conflict_messages=$PREDMSG"
   echo "actual_tree=$(git rev-parse "$MERGE_COMMIT"^{tree}) (differs by construction: the predicted tree still"
   echo "  carries conflict markers, this one carries the authored resolutions)"
-  echo "conflict_hunks_in_the_merged_checkout=$(cat e2e-tmp/m5b-hunkcounts.txt | awk '{s+=$1} END {print s}') across 12 paths"
+  # The census is a copy inside the bundle (gates/tools005-merge5-hunkcounts.txt), not the scratch file the
+  # resolver read: an evidence transcript that cites a path outside the repository cannot be re-checked later.
+  echo "conflict_hunks_in_the_merged_checkout=$(awk '{s+=$1} END {print s}' "$GATES/tools005-merge5-hunkcounts.txt") across $(wc -l < "$GATES/tools005-merge5-hunkcounts.txt") paths"
   echo "resolved_by_this_unit=12 python paths (src/construction_pm/deployment/migrations.py + 11 tests/test_migrations_*.py),"
   echo "  authored in tools/resolve-merge5.mjs: every block is guarded by a string that must appear in it, and the"
   echo "  script refuses rather than guessing. Its --sweep pass then reached the places git merged silently:"
@@ -116,6 +118,15 @@ print('validate_registry_returns_all=' + str(len(v) == len(PRODUCTION_STEPS)))
   echo "--- citations on the merged tree ---"
   node "$BUNDLE/tools/tools005-citations-verify.mjs"
   echo "CITATIONS_EXIT=$?"
+  echo ""
+  echo "--- step prose: does any live comment name a step that has since moved? ---"
+  # The merge-5 renumber pass rewrote `step 55` but not a digit inside an enumeration whose closing parenthesis is
+  # on the next comment line, which is how two of main's test files described the steps behind them. This gate is
+  # what noticed; --selftest plants that exact shape and refuses a run that cannot see it.
+  node "$BUNDLE/tools/tools005-step-prose-audit.mjs" --selftest
+  echo "PROSE_SELFTEST_EXIT=$?"
+  node "$BUNDLE/tools/tools005-step-prose-audit.mjs"
+  echo "PROSE_AUDIT_EXIT=$?"
   echo ""
   echo "finished=$(date -u +%FT%TZ)"
 } > "$OUT" 2>&1

@@ -404,7 +404,11 @@ def test_the_step_converges_the_out_of_registry_shape_without_moving_it() -> Non
         assert hand_hash != pre_hash
         assert hand_tables == pre_tables + 2
 
-        report = apply_migrations(connection)
+        # Merge 5 put two steps behind this one. An unbounded boot no longer answers with [55], it
+        # answers with [55, 56, 57] and re-cuts the fingerprint this test exists to preserve, so the
+        # convergence boot is bounded to this step's own slot. Bounded, every assertion below is the
+        # assertion main wrote, for the reason main wrote it.
+        report = apply_migrations(connection, steps=PRODUCTION_STEPS[:_STEP_VERSION])
         assert [step["version"] for step in report.applied] == [_STEP_VERSION]
         assert report.failed == (), report.failed
         assert report.drift is None, report.drift
@@ -413,7 +417,9 @@ def test_the_step_converges_the_out_of_registry_shape_without_moving_it() -> Non
         assert report.schema_hash == hand_hash
         assert report.table_count == hand_tables
 
-        idle = apply_migrations(connection)
+        # "Idle" now has two meanings — nothing left at this slot, nothing left in the ledger — and
+        # merge 5 made them different statements. This one is about the slot.
+        idle = apply_migrations(connection, steps=PRODUCTION_STEPS[:_STEP_VERSION])
         assert idle.applied == ()
         assert idle.drift is None, idle.drift
         rows = connection.execute(
@@ -428,6 +434,21 @@ def test_the_step_converges_the_out_of_registry_shape_without_moving_it() -> Non
             " WHERE structure_hash IS NOT NULL ORDER BY version DESC LIMIT 1"
         ).fetchone()
         assert int(last[0]) == _STEP_VERSION
+
+        # What this branch's own steps do to the shape above, since they now exist behind it: a full
+        # boot finds nothing to undo here and leaves both registers standing. Asserted rather than
+        # assumed — before merge 5 there was nothing after 55 to test.
+        rest = apply_migrations(connection)
+        assert [s.version for s in rest.applied] == list(
+            range(_STEP_VERSION + 1, len(PRODUCTION_STEPS) + 1)
+        ), rest.applied
+        assert rest.failed == (), rest.failed
+        after = _tables(connection)
+        assert {"project_summary_rollup", "project_summarize_state"} <= after, sorted(after)
+        kept = connection.execute(
+            f"SELECT name FROM cubi_schema_migration WHERE version = {_STEP_VERSION}"
+        ).fetchone()
+        assert kept[0] == _STEP_NAME, kept
     finally:
         connection.close()
         admin.execute(f'DROP SCHEMA IF EXISTS "{schema}" CASCADE')

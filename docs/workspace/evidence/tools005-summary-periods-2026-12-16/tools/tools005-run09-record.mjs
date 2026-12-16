@@ -64,6 +64,27 @@ expect(dist && dist[1] !== run08Digest, "run 09 would witness the same bytes as 
 
 const imageLines = splitLines(pngs).filter((l) => /^[0-9a-f]{32}\s/.test(l));
 const cmpLine = splitLines(pngs).find((l) => l.startsWith("corrected_run08_run09=")) || "overlap not recorded";
+
+// The head this run witnesses is a chain, not a single merge, and the prose has to say which commits are in it.
+// Merge 5 moved the registry under this branch; merge 6 was a clean docs-only main move; the code head between them
+// carries the CB-37 fixture repair. All four are read from git here — a record that names 0529ba6fc as the branch
+// head after merge 6 existed would be a stale citation, which is the defect the citation verifier exists to catch.
+const mergeOids = git(["rev-list", "--merges", "-n", "2", "HEAD"]).split(/\s+/).filter(Boolean);
+const mergeInfo = (ref) => ({
+  short: git(["rev-parse", "--short", ref]),
+  parents: git(["rev-list", "--parents", "-n", "1", ref]).split(/\s+/).slice(1).map((p) => p.slice(0, 9)),
+  subject: git(["log", "-1", "--format=%s", ref]),
+});
+const M5 = mergeInfo(mergeOids[1]);
+const M6 = mergeInfo(mergeOids[0]);
+if (!/origin\/main/.test(M5.subject) || !/origin\/main/.test(M6.subject)) {
+  throw new Error(`the two newest merge commits are not the expected pair: ${M5.subject} / ${M6.subject}`);
+}
+const FIX = git(["rev-list", "--max-count=1", `${M5.short}..${M6.short}`, "--", "apps/web/src/workspace-dialog-open-state.test.ts"]);
+if (!FIX) throw new Error("no commit between merge 5 and merge 6 repairs CB-37's fixture — where did that repair land?");
+const HUNKS = splitLines(readFileSync(`${ROOT}/${BUNDLE}/gates/tools005-merge5-hunkcounts.txt`, "utf8"));
+const hunkSum = HUNKS.filter((l) => /^\d+\s/.test(l)).reduce((a, l) => a + Number(l.trim().split(/\s+/)[0]), 0);
+const hunkPaths = HUNKS.filter((l) => /^\d+\s/.test(l)).length;
 expect(splitLines(pngs).some((l) => l.startsWith("corrected_run08_run09=")), "the corrected overlap line is missing — run tools005-run09-imagecmp.mjs");
 expect(imageLines.length === 9, `run09 has ${imageLines.length} images, expected 9`);
 expect(line(/WITNESS_EXIT=/).includes("WITNESS_EXIT=0"), line(/WITNESS_EXIT=/) || "no WITNESS_EXIT line");
@@ -82,10 +103,12 @@ if (fail.length) {
 const health = JSON.parse(line(/health=/).replace("health=", ""));
 console.log(`Run 09 — the same witness on the fifth merged tree
 -------------------------------------------------------------
-  branch head   ${head.slice(0, 9)} (merge 5 = 0529ba6fc, origin/main 98d224a50 into 39561ffd3; twelve conflicted
-                python paths across 24 hunks, all resolved by tools/resolve-merge5.mjs, with
-                tools/fix-store-registry-tests.mjs for #2481's tail assertions and
-                tools/fix-cb37-catalogue-fixture.mjs for the client fixture CB-37 landed)
+  branch head   ${head.slice(0, 9)} = ${M6.short} (merge 6: origin/main ${M6.parents[1]} over ${M6.parents[0]}, one
+                deploy document, no conflicted path) over ${FIX.slice(0, 9)} (the CB-37 catalogue fixture repair
+                this unit's required SummarizeCatalogue fields forced) over ${M5.short} (merge 5: origin/main
+                ${M5.parents[1]} into ${M5.parents[0]} — ${hunkPaths} conflicted python paths across ${hunkSum}
+                hunks, resolved by tools/resolve-merge5.mjs, with tools/fix-store-registry-tests.mjs for
+                #2481's tail assertions)
   preview       ${report.baseUrl}, windows pid ${(line(/preview_windows_pid=/).split("=")[1] || "?")}, health
                 production=${health.production} read_only=${health.read_only} demo_data=${health.demo_data}
                 seed=${health.seed_version} projects=${health.project_count} activities=${health.activity_count}

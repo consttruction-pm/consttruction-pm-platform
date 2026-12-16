@@ -343,8 +343,9 @@ def test_a_production_shaped_database_starts_answering_session_reads() -> None:
             "leveling-log-register",
             "oauth-authorization-server",
             "ai-action-idempotency-column",
-            # Steps 53 (the external-application dictionary), 54 (the summarization-periods
-            # cell) and 55 (the summary register) also follow.
+            # Steps 53 (the external-application dictionary), 54 (the AI coaching-session
+            # store), 55 (the summarize-store registers), 56 (the summarization-periods cell)
+            # and 57 (the summary register) also follow.
             "external-application-dictionary",
             "ai-coaching-session-store",
             "summarize-store-registers",

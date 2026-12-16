@@ -218,8 +218,9 @@ def test_a_database_recorded_through_the_global_change_step_applies_both_registe
         "leveling-log-register",
         "oauth-authorization-server",
         "ai-action-idempotency-column",
-        # Steps 53 (the external-application dictionary), 54 (the Admin Preferences summarization-periods
-        # cell) and 55 (the summary register) also follow.
+        # Steps 53 (the external-application dictionary), 54 (the AI coaching-session store),
+        # 55 (the summarize-store registers), 56 (the Admin Preferences summarization-periods
+        # cell) and 57 (the summary register) also follow.
         "external-application-dictionary",
         "ai-coaching-session-store",
         "summarize-store-registers",
