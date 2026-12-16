@@ -121,13 +121,17 @@ const cTests = f(ctests, /(?:#|ℹ) tests (\d+)/, "client tests");
 const cPass = f(ctests, /(?:#|ℹ) pass (\d+)/, "client passes");
 const cFail = f(ctests, /(?:#|ℹ) fail (\d+)/, "client failures");
 if (cFail !== "0" || cTests !== cPass) throw new Error(`client suite not green: ${cPass}/${cTests} fail=${cFail}`);
-const legA = f(py, /(\d+ passed[^\n]*)[\r\n]+LEG_A_EXIT=0/, "leg A", 0);
 const legAExit = f(py, /LEG_A_EXIT=(\d+)/, "leg A exit");
 if (legAExit !== "0") throw new Error(`python leg A exited ${legAExit}`);
-const legAN = Number(f(py, /(\d+) passed[^\n]*[\r\n]+LEG_A_EXIT=0/, "leg A count"));
+// Totals, not pass counts: leg A's denominator is passed+failed+error and leg B's is passed+skipped, and the claim
+// this supports is that both legs named the same set of tests with only the DSN between them.
+const tally = (line) => [...line.matchAll(/(\d+) (?:passed|failed|skipped|error|errors)/g)].reduce((a, m) => a + Number(m[1]), 0);
+const legA = f(py, /([^\n]*\d+ passed[^\n]*)[\r\n]+LEG_A_EXIT=0/, "leg A", 0).trim();
+const legATotal = tally(legA);
+const legBLine = f(py, /leg B[\s\S]*?(\d+ passed[^\n]*)/, "leg B line");
 const legBN = Number(f(py, /leg B[\s\S]*?(\d+) passed, (\d+) skipped/, "leg B passed"));
 const legBSk = Number(f(py, /leg B[\s\S]*?\d+ passed, (\d+) skipped/, "leg B skipped"));
-if (legAN !== legBN + legBSk) throw new Error(`leg A ${legAN} is not leg B ${legBN}+${legBSk} — the two legs do not name one set`);
+if (legATotal !== legBN + legBSk) throw new Error(`leg A names ${legATotal} tests, leg B names ${legBN}+${legBSk}=${legBN + legBSk} — the two legs do not name one set`);
 const portLine = f(py, /port=(\d+) alive=yes as=(\S+)/, "cluster probe", 0);
 const chosenDsn = f(py, /chosen_dsn=(\S+)/, "chosen dsn");
 const compileExit = f(comp, /COMPILE_EXIT=(\d+)/, "compile exit");
@@ -154,6 +158,14 @@ if (w09.result !== "pass" || wScen !== 8) throw new Error(`run 09 is not 8/8: re
 const pngLine = f(png, /^corrected_run08_run09=.*/m, "run-08/09 image overlap (corrected)", 0);
 const awA = f(chk, /apps_web_src_tree_head=(\w{40})/, "apps/web head tree");
 const awB = f(chk, /apps_web_src_tree_run08_head=(\w{40})/, "apps/web run-08 head tree");
+// The CI note calls the web red a flake; what makes that defensible is that the client tree did not move between
+// the green head and the red one, so it is measured here instead of trusted from the note's wording.
+const APPS_GREEN = "afae6502f";
+const appsGreen = git(["rev-parse", `${APPS_GREEN}:apps`]);
+const appsNow = git(["rev-parse", "HEAD:apps"]);
+if (appsGreen !== appsNow) throw new Error(`apps moved between ${APPS_GREEN} (${appsGreen.slice(0, 12)}…) and HEAD (${appsNow.slice(0, 12)}…) — the web red is not a flake`);
+const ciNote = need("ci/actions-attribution-merge5-6.md");
+if (!/WAIT_TIMEOUT/.test(ciNote)) throw new Error("the CI note does not carry the web failure line this section quotes");
 const cb37 = f(chk, /cb37_client_commit_landed_under_this_branch=(\w{7,9}) ([^\n]+)/, "CB-37 landing", 0);
 const moved = f(clegs, /apps_web_src_files=(\d+) added=(\d+) deleted=(\d+)/, "apps/web movement", 0);
 const styles = f(run09, /styles_disk_sha256=(\w{64}) styles_served_sha256=(\w{64}) match=(\w+)/, "styles line", 0);
@@ -221,7 +233,7 @@ for \`${carryFrom}\` → \`${carryTo}\`: \`verdict=${verdict}\`. The pre-merge s
 | client suite | tests ${cTests}, pass ${cPass}, fail ${cFail} | \`gates/tools005-merge5-client-tests.txt\` |
 | compile sweep | exit ${compileExit} over ${pyFiles} python files in \`src\` and \`tests\` | \`gates/tools005-merge5-compile-sweep.txt\` |
 | python leg A, live DSN | ${legA.trim()} — the step-56/57 witnesses executed against \`${chosenDsn}\` | \`gates/tools005-merge5-python.txt\` |
-| python leg B, no DSN | ${legBN} passed, ${legBSk} skipped; ${legAN} tests in both legs, so the live coverage is the DSN's doing | \`gates/tools005-merge5-python.txt\` |
+| python leg B, no DSN | ${legBN} passed, ${legBSk} skipped; ${legATotal} tests in both legs, so the live coverage is the DSN's doing | \`gates/tools005-merge5-python.txt\` |
 | migrations family, no DSN | \`${migTally}\`, exit ${migLeg} | \`gates/tools005-merge5-checks.txt\` |
 | generated artifacts | ${artShort} shortcut rows, ${artHelp}, ${artTopics} Help topics, all \`--check\` exits 0 | \`gates/tools005-merge5-checks.txt\` |
 | citations | \`${cit}\` | \`gates/tools005-merge5-checks.txt\` |
@@ -249,6 +261,16 @@ does not read and the client suite does execute, and \`apps/web/dist\` still has
 attempt that was stopped rather than finished is filed beside the leg that replaced it, not deleted:
 \`gates/tools005-merge5-python.attempt2-stopped-before-commit.txt\` is the run that would have carried a head line
 contradicting its own content.
+
+GitHub ran on both heads this merge produced, and \`ci/actions-attribution-merge5-6.md\` carries the job ids and the
+raw log lines. The python red is this unit's, twice over and now closed: on \`${APPS_GREEN}\` the failing assertion is
+main's \`assert [55, 56, 57] == [55]\`, and on the next head it is the shape error in this unit's own repair at
+\`tests/test_migrations_summarize_store.py:442\`. It is visible in CI at all because \`ci.yml\` exports
+\`P6_TEST_POSTGRES_DSN\` for a live \`postgres:16\` service and \`test_migrations_summarize_store.py:288\` aliases it into
+\`CONSTRUCTION_PM_POSTGRES_DSN\` — the live half of this file runs there, which is the same reason leg A above is the
+leg that matters. The web red is \`WAIT_TIMEOUT: schedule flyout opens\`, a step this unit does not touch, on an
+\`apps\` tree that hashes \`${appsNow.slice(0, 12)}…\` identically on the head that was green and the head that was red:
+named as a flake by measurement, not by preference.
 `;
 
 if (readFileSync(SUMMARY, "utf8").includes("## Merge 5: main's summarize-store step")) {

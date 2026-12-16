@@ -22,6 +22,17 @@
 # Two files join the list for the re-run because they carry the same unbounded-apply shape (main's
 # identity-account-columns and tracking-registers live tests) and were edited by the prose pass; nothing had
 # exercised them with a DSN on a 57-step registry.
+#
+# Attempt 2 (archived as tools005-merge5-python.attempt2-stopped-before-commit.txt) was stopped on purpose so the
+# repairs were committed before the transcript was stamped. Attempt 3 (archived as
+# tools005-merge5-python.attempt3-leg-a-shape-red.txt) went red again in the same test, at line 442, with
+# `AttributeError: 'dict' object has no attribute 'version'`: the coexistence continuation this unit added read
+# `step.version`, but apply_migrations() reports applied steps as dicts — the file's own lines 393 and 412, both of
+# which passed in the same run, say so. That red is this line's own making, not main's and not the environment's.
+# It also names the CI reds: .github/workflows/ci.yml exports P6_TEST_POSTGRES_DSN for a live postgres:16 service and
+# tests/test_migrations_summarize_store.py:288 aliases it into CONSTRUCTION_PM_POSTGRES_DSN, so the live half runs in
+# CI — which is why ConstructionPM CI went red on afae6502f (the [55, 56, 57] != [55] claim) and stayed red on
+# 36a26529f (this shape error), while the branch was green on 372080f4f before merge 5.
 set -u
 ROOT="C:/Users/SAAM FF/Documents/GitHub/cubi-util002c"
 BUNDLE="$ROOT/docs/workspace/evidence/tools005-summary-periods-2026-12-16"

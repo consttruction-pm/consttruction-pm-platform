@@ -57,6 +57,10 @@ const PLAN = [
   // read the entries it was given. The matrix row is here for the same reason: it is the row the PR lands.
   ["docs/workspace/evidence/tools005-summary-periods-2026-12-16/summary.md", 39, "migrations.py:1696"],
   ["docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md", 115, "mounted by step 57"],
+  // The two lines the CI attribution note rests its claim on: that CI hands the suite a live DSN, and that this
+  // unit's live test file adopts it. If either moves, the note's "CI runs the live half" sentence is false.
+  [".github/workflows/ci.yml", 49, "P6_TEST_POSTGRES_DSN: postgresql://construction_pm"],
+  ["tests/test_migrations_summarize_store.py", 288, "P6_TEST_POSTGRES_DSN"],
 ];
 
 const problems = [];

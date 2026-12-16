@@ -439,7 +439,7 @@ def test_the_step_converges_the_out_of_registry_shape_without_moving_it() -> Non
         # boot finds nothing to undo here and leaves both registers standing. Asserted rather than
         # assumed — before merge 5 there was nothing after 55 to test.
         rest = apply_migrations(connection)
-        assert [s.version for s in rest.applied] == list(
+        assert [step["version"] for step in rest.applied] == list(
             range(_STEP_VERSION + 1, len(PRODUCTION_STEPS) + 1)
         ), rest.applied
         assert rest.failed == (), rest.failed
