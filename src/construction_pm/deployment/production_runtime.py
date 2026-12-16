@@ -1663,6 +1663,16 @@ class ProductionRuntime:
                 compliance=None,
                 risks=ai_risk_dependencies,
                 coaching=ai_coaching_dependencies,
+                # Absent, not stubbed: the bid tools need the procurement register, and this
+                # backend has none. ``SQLiteBackendP0Repository`` is the only implementation of
+                # ``BackendP0Repository`` that persists, and its constructor runs
+                # ``executescript`` plus a commit -- mounted on the request proxy that is the
+                # CB-15 failure shape, and ``backend_p0_records`` has no migration step either.
+                # The currency side is ready here (``PostgresAdministrationStore``), so the
+                # missing piece is solely the Postgres procurement register; until one exists
+                # this registry simply lacks the three procurement capabilities rather than
+                # answering from an invented RFQ.
+                bids=None,
                 activity_api=activity_api,
                 activity_delete=ActivityDeleteDependencies(
                     activity_repository=activity_repository,
