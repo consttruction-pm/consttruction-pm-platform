@@ -119,11 +119,14 @@ export function monitorWindowIssues(draft: MonitorThresholdsDraft): string[] {
  * Monitor Thresholds", step 2 names both window choices), continuing on the next printed page with
  * "3. Click Monitor." at pages.txt:16880; the page footers put the first part on printed p.46 of 61 and
  * the rest on printed p.47 of 61. Help's Note at pages.txt:16889-16890 says: "If you monitor a threshold
- * whose status is Disabled, no issues are generated." This split does not POST for a disabled threshold
- * at all and reports it in `refusedInactive` instead - DOCUMENTED DIVERGENCE, chosen because a silent
- * zero-issue run and an unmonitored threshold are indistinguishable in Help's own outcome, while the
- * operator reading the dialog needs to know which register rows the batch never touched. Nothing is
- * removed: the row is named and counted, and the count is asserted by the unit tests.
+ * whose status is Disabled, no issues are generated." The shipped engine takes that literally one step
+ * further and refuses the write outright: threshold_application.py:246-247 raises THRESHOLD_INACTIVE for
+ * any threshold whose stored status is not active, so a POST for a disabled row arrives as a per-row API
+ * error rather than as a silent zero-issue run. This split therefore keeps disabled rows out of the write
+ * set entirely and counts them in `refusedInactive` - DOCUMENTED DIVERGENCE from Help's "all thresholds",
+ * adopted because the outcome list can then distinguish "the register said no" from "the monitor found
+ * nothing", which is the one thing a batch readout has to get right. Nothing is hidden: every row is named
+ * and counted, and the unit tests assert the counts.
  */
 export function splitMonitorTargets(records: readonly ThresholdRecord[]): {
   active: ThresholdRecord[];
