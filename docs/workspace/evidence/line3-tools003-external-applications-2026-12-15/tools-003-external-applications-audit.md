@@ -481,6 +481,20 @@ with `PYTHONPATH` pinned to this clone's `src`, `code_dirty=0`, over the three
 pin `PRODUCTION_STEPS` — the registry-tail sweep step 53 required. The 28 skips are the Postgres-live cases,
 which the hosted runner would have executed had it started.
 
+CI was re-measured on the head that carries these stamps rather than carried from `c3c7fee00`, and it is the
+same shape: 9 check-runs completed/failure, `steps=0` summed across every job, and the last 100 repo runs
+0 success / 98 failure / 2 in progress — with main's own two most recent runs (`fa6d97304`, the commit this PR
+merges into) also `steps_total=0` (`tools003-5d619e91f-ci.txt`). A zero-step job never invoked pytest, so the
+whole-tree cell stays BLOCKED and the targeted number above is what the backend leg actually proves.
+
+*Heads, restated for the reader.* The merged tree every measured leg ran on is `1f8ff7b6a`. The stamps are in
+`c12f43853`, and `tools003-c12f43853-head-attribution.txt` shows the delta from that tree to the stamped head
+as path classes. The PR head is a documentation descendant of every head named here — `python=0 apps_web=0
+other=0` from `1f8ff7b6a`, `c3c7fee00`, `eff242356` and `c12f43853` to it, with the head itself named in the PR
+body and in the landing proof rather than in this file, because a document cannot name the commit that carries
+it. The same comparator reports 33/27 from `45438e72a` and 11/17 from `790e2a562`, which is the non-carry that
+keeps `11 passed, 0 failed` quoted on the head that measured it.
+
 ## 5. Decisions left to the owner
 
 
