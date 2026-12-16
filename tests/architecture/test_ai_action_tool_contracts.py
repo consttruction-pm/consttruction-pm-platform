@@ -32,6 +32,13 @@ from construction_pm.ai_action_comparison_tools import (
     ProjectComparisonDependencies,
 )
 from construction_pm.ai_action_coaching_tools import build_coaching_dependencies
+from construction_pm.ai_action_bid_tools import (
+    BID_TOOL_NAMES,
+    build_bid_dependencies,
+)
+from construction_pm.administration_application import AdministrationApplicationService
+from construction_pm.administration_persistence import SQLiteAdministrationStore
+from construction_pm.backend_p0.persistence import SQLiteBackendP0Repository
 from construction_pm.ai_action_form_tools import FormToolDependencies
 from construction_pm.ai_action_report_intelligence_tools import (
     REPORT_TOOL_NAMES,
@@ -179,6 +186,18 @@ def _compose_connector_tools(tmp_path: Path) -> tuple[AIActionToolDefinition, ..
             authorization_policy=policy,
             project_access=project_access,
         ),
+        # Bids are the other family the connector builds itself, over the procurement register and
+        # the currency rows on the connection Qoder pointed it at.
+        bids=build_bid_dependencies(
+            repository=SQLiteBackendP0Repository(connection),
+            administration=AdministrationApplicationService(
+                _initialise(SQLiteAdministrationStore(connection)),
+                policy,
+                transaction_manager,
+            ),
+            authorization_policy=policy,
+            project_access=project_access,
+        ),
     )
 
 
@@ -253,6 +272,13 @@ class TestTheCompositionsExposeRealCapabilities:
         for surface in ("app", "connector"):
             names = {tool.tool_name for tool in composed[surface]}
             assert set(REPORT_TOOL_NAMES) <= names, f"{surface} composes {sorted(names)}"
+
+    def test_both_surfaces_expose_the_bid_comparison_ids(self, composed) -> None:
+        # compare_contractor_bids reaches the user through the native assistant and through the
+        # connector Qoder launches, so an id present only in the roadmap document is a failure.
+        for surface in ("app", "connector"):
+            names = {tool.tool_name for tool in composed[surface]}
+            assert set(BID_TOOL_NAMES) <= names, f"{surface} composes {sorted(names)}"
 
     def test_the_assistant_reports_the_tools_it_composes(self, composed) -> None:
         # ``/health`` publishes these names, so a definition object leaking into

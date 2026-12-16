@@ -18,6 +18,7 @@ from .ai_action_read_tools import (
     BaselineVarianceReadDependencies,
     build_baseline_variance_tool,
 )
+from .ai_action_bid_tools import build_bid_dependencies
 from .ai_action_compliance_tools import build_compliance_dependencies
 from .ai_action_coaching_tools import build_coaching_dependencies
 from .ai_action_risk_tools import build_risk_dependencies
@@ -25,8 +26,11 @@ from .ai_action_report_intelligence_tools import ReportToolDependencies
 from .ai_action_runtime import AIActionRuntimeError
 from .ai_action_tool_registry import build_ai_action_tools
 from .ai_gateway import CapabilityRegistry, UniversalCapabilityGateway
+from .administration_application import AdministrationApplicationService
+from .administration_persistence import SQLiteAdministrationStore
 from .application.authorization import default_project_policy
 from .activity_master_repository import SQLiteActivityMasterRepository
+from .backend_p0.persistence import SQLiteBackendP0Repository
 from .backend_p0.transactions import SQLiteTransactionManager
 from .budget_api import BudgetAPI
 from .budget_application import BudgetApplicationService
@@ -207,6 +211,25 @@ def main() -> None:
         authorization_policy=policy,
         project_access=project_access,
     )
+    # Bids are read-only over two registers the platform already owns: the P0 procurement
+    # records and the Admin, Currencies rows. The connector composes the same stores the
+    # P0 and Administration surfaces serve, over the connection it was pointed at, so an
+    # RFQ the engineer issued is what the assistant compares and the exchange rates it
+    # cites are the administrator's own. A project with no quotations answers with the
+    # blocking condition instead of an invented ranking.
+    connector_administration_store = SQLiteAdministrationStore(conn)
+    connector_administration_store.initialize()
+    connector_bid_repository = SQLiteBackendP0Repository(conn)
+    connector_bids = build_bid_dependencies(
+        repository=connector_bid_repository,
+        administration=AdministrationApplicationService(
+            store=connector_administration_store,
+            authorization_policy=policy,
+            transaction_manager=transaction_manager,
+        ),
+        authorization_policy=policy,
+        project_access=project_access,
+    )
 
     tools = build_ai_action_tools(
         idempotency_store=idempotency_store,
@@ -221,6 +244,7 @@ def main() -> None:
         compliance=connector_compliance,
         risks=connector_risks,
         coaching=connector_coaching,
+        bids=connector_bids,
     )
     register_tools_as_capabilities(registry, tools)
 

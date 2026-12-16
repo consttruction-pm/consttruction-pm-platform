@@ -109,6 +109,13 @@ CANONICAL_CAPABILITY_PERMISSIONS = {
     "global_change.execute": "project.write",
     "global_change.preview": "project.read",
     "management.report": "project.read",
+    # The bid tools read the procurement register and the project's own currency rows and
+    # write nothing, so they carry the grant the P0 and Administration read paths themselves
+    # require (PROJECT_READ in BackendP0ApplicationService and AdministrationApplicationService)
+    # rather than a write the comparison never performs.
+    "procurement.bid_compare": "project.read",
+    "procurement.bid_policy_read": "project.read",
+    "procurement.bid_read": "project.read",
     "project.comparison": "project.read",
     "project.data_date.read": "project.read",
     "project.data_date.update": "project.schedule",

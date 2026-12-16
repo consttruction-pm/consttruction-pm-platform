@@ -20,6 +20,10 @@ from .ai_action_activity_tools import (
     build_activity_update_tool,
 )
 from .ai_action_baseline_tools import build_baseline_capture_tool
+from .ai_action_bid_tools import (
+    BidToolDependencies,
+    build_bid_tools,
+)
 from .ai_action_calendar_tools import build_activity_calendar_assign_tool
 from .ai_action_comparison_tools import (
     ProjectComparisonDependencies,
@@ -278,6 +282,7 @@ def build_ai_action_tools(
     compliance: ComplianceToolDependencies | None = None,
     risks: RiskToolDependencies | None = None,
     coaching: CoachingToolDependencies | None = None,
+    bids: BidToolDependencies | None = None,
 ) -> tuple[AIActionToolDefinition, ...]:
     """Build every tool whose authoritative boundary this deployment supplies.
 
@@ -611,6 +616,18 @@ def build_ai_action_tools(
                 transaction_manager=transaction_manager,
             )
         )
+    if bids is not None:
+        # Bid comparison reads the procurement record store and the currency rows through the
+        # one authorization policy the Gateway already checked, so a deployment that composed the
+        # two surfaces from different policies would have the tool refuse the grant mid-read.
+        # Nothing is written, so there is no journal read-back to tie to the transaction.
+        tools.extend(
+            build_bid_tools(
+                dependencies=bids,
+                idempotency_store=idempotency_store,
+                transaction_manager=transaction_manager,
+            )
+        )
 
     if not tools:
         raise AIActionRuntimeError("AI_ACTION_TOOL_REGISTRY_EMPTY")
@@ -630,6 +647,7 @@ def build_ai_action_tools(
 __all__ = [
     "ActivityDeleteDependencies",
     "BaselineVarianceReadDependencies",
+    "BidToolDependencies",
     "CalendarReadDependencies",
     "CalendarWorkingDaysUpdateDependencies",
     "CoachingToolDependencies",
