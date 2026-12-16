@@ -1,3 +1,8 @@
+tests/test_relationship_validation.py
+tests/test_remote_exchange_production_composition.py
+tests/test_remote_exchange_routes.py
+tests/test_report_api.py
+tests/test_report_export.py
 tests/test_report_organizations.py
 tests/test_report_parameters.py
 tests/test_report_schedules.py
@@ -33,8 +38,3 @@ tests/test_schedule_options_validation.py
 tests/test_schedule_query_production_composition.py
 tests/test_schedule_snapshot_materializer.py
 tests/test_schedule_stored_population.py
-tests/test_scheduling_activity_semantics.py
-tests/test_scheduling_code_reference_api.py
-tests/test_scheduling_job_http_routes.py
-tests/test_scheduling_job_postgres.py
-tests/test_schema_bootstrap.py

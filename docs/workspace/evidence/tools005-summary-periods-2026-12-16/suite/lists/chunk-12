@@ -1,3 +1,5 @@
+tests/test_constraint_master_repository.py
+tests/test_cost_api.py
 tests/test_cost_application.py
 tests/test_cost_expense_store.py
 tests/test_cost_http_routes.py
@@ -36,5 +38,3 @@ tests/test_excel_fidelity.py
 tests/test_exception_sites_v26.py
 tests/test_exchange_api.py
 tests/test_exchange_calendar_relationship.py
-tests/test_exchange_registers.py
-tests/test_exchange_wbs_root_policy.py

@@ -1,3 +1,8 @@
+tests/test_p6_activity_step_postgres.py
+tests/test_p6_activity_step_repository.py
+tests/test_p6_activity_step_template_repository.py
+tests/test_p6_activity_type_evidence.py
+tests/test_p6_baseline_activity_api.py
 tests/test_p6_baseline_activity_repository.py
 tests/test_p6_baseline_api.py
 tests/test_p6_baseline_assignment_and_conversion.py
@@ -33,8 +38,3 @@ tests/test_p6_field_parity.py
 tests/test_p6_field_parity_inventory.py
 tests/test_p6_field_registry.py
 tests/test_p6_field_registry_api.py
-tests/test_p6_field_registry_repository.py
-tests/test_p6_financial_period_api.py
-tests/test_p6_financial_period_batch.py
-tests/test_p6_financial_period_calendar_api.py
-tests/test_p6_financial_period_calendar_repository.py

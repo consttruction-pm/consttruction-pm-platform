@@ -1,3 +1,8 @@
+tests/test_scheduling_activity_semantics.py
+tests/test_scheduling_code_reference_api.py
+tests/test_scheduling_job_http_routes.py
+tests/test_scheduling_job_postgres.py
+tests/test_schema_bootstrap.py
 tests/test_secondary_constraint_validation.py
 tests/test_security_hardening.py
 tests/test_security_profiles_http.py
@@ -33,8 +38,3 @@ tests/test_user_directory_http.py
 tests/test_user_directory_v26.py
 tests/test_v1_backend_runtime_integration_643.py
 tests/test_v1_backend_verification_636.py
-tests/test_v26_reference_reproduction.py
-tests/test_vercel_entrypoints.py
-tests/test_vercel_preview_runtime.py
-tests/test_wbs_master_repository.py
-tests/test_web_scheduling_reference_generator.py

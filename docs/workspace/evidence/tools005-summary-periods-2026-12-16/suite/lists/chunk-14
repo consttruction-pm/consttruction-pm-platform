@@ -1,3 +1,8 @@
+tests/test_mcp_server.py
+tests/test_mcp_server_composition.py
+tests/test_metrics_export.py
+tests/test_migrations_admin_categories.py
+tests/test_migrations_ai_action_idempotency.py
 tests/test_migrations_baseline_registers.py
 tests/test_migrations_body_change_detection.py
 tests/test_migrations_consent_notices.py
@@ -33,8 +38,3 @@ tests/test_p6_activity_release26_next10e_semantics.py
 tests/test_p6_activity_release26_next10f_semantics.py
 tests/test_p6_activity_step_api.py
 tests/test_p6_activity_step_http_routes.py
-tests/test_p6_activity_step_postgres.py
-tests/test_p6_activity_step_repository.py
-tests/test_p6_activity_step_template_repository.py
-tests/test_p6_activity_type_evidence.py
-tests/test_p6_baseline_activity_api.py

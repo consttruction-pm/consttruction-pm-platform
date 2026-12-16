@@ -1,3 +1,8 @@
+tests/test_p6_field_registry_repository.py
+tests/test_p6_financial_period_api.py
+tests/test_p6_financial_period_batch.py
+tests/test_p6_financial_period_calendar_api.py
+tests/test_p6_financial_period_calendar_repository.py
 tests/test_p6_financial_period_repository.py
 tests/test_p6_financial_periods_v26.py
 tests/test_p6_formula_authority_api.py
@@ -33,8 +38,3 @@ tests/test_p6_mapping_api.py
 tests/test_p6_mapping_registry.py
 tests/test_p6_mapping_registry_api.py
 tests/test_p6_mpx_codec.py
-tests/test_p6_msproject_xml_adapter_integration.py
-tests/test_p6_msproject_xml_codec.py
-tests/test_p6_obs_http_routes.py
-tests/test_p6_obs_repository.py
-tests/test_p6_postgres_baseline_activity.py

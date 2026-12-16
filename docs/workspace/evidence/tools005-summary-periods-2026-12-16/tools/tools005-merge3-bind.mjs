@@ -113,6 +113,11 @@ const ARTIFACT_LEG = [
   "tools005-merge3-checks.txt",
   // The post-docs leg runs the same three artifact checks plus this unit's citation verifier.
   "tools005-postdocs-checks.txt",
+  // Merge 4's leg adds the carry proof, so its inputs include the carry instrument itself (archived beside
+  // this binder) and the driver, both reached through the tools/ walk below.
+  "tools005-merge4-checks.txt",
+  // The closeout leg runs on the documentation head that is actually squash-landed.
+  "tools005-closeout-checks.txt",
 ];
 
 // Legs the driver leaves unmarked, and the transcript whose creation bounds them.

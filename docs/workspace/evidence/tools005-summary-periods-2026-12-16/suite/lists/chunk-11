@@ -1,3 +1,5 @@
+tests/test_ai_gateway.py
+tests/test_ai_learning_memory.py
 tests/test_ai_learning_memory_repository.py
 tests/test_ai_workbench_http.py
 tests/test_ai_workbench_orchestration.py
@@ -36,5 +38,3 @@ tests/test_comparisons_api.py
 tests/test_comparisons_production_composition.py
 tests/test_comparisons_routes.py
 tests/test_complete_project_roundtrip.py
-tests/test_constraint_master_repository.py
-tests/test_cost_api.py

@@ -1,3 +1,8 @@
+tests/test_preview_thresholds.py
+tests/test_privilege_gates_http.py
+tests/test_privilege_gates_v26.py
+tests/test_procurement.py
+tests/test_production_identity_session.py
 tests/test_production_readiness.py
 tests/test_production_runtime_boot_ddl.py
 tests/test_production_runtime_connection_boundary.py
@@ -33,8 +38,3 @@ tests/test_reference_enterprise.py
 tests/test_reference_persistence.py
 tests/test_reference_projects_import.py
 tests/test_relationship_master_repository.py
-tests/test_relationship_validation.py
-tests/test_remote_exchange_production_composition.py
-tests/test_remote_exchange_routes.py
-tests/test_report_api.py
-tests/test_report_export.py

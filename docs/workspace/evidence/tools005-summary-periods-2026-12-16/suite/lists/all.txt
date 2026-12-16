@@ -395,6 +395,7 @@ tests/test_activity_suspend_resume_forward_pass.py
 tests/test_activity_suspend_resume_persistence.py
 tests/test_activity_suspend_resume_wiring.py
 tests/test_activity_validation.py
+tests/test_adm005_exception_sites_v26.py
 tests/test_admin_categories_v26.py
 tests/test_admin_consent_notices_v26.py
 tests/test_admin_currencies_v26.py
@@ -429,6 +430,7 @@ tests/test_ai_action_resource_assignment_tools.py
 tests/test_ai_action_resource_availability_tools.py
 tests/test_ai_action_resource_capacity_read_tools.py
 tests/test_ai_action_resource_leveling_read_tools.py
+tests/test_ai_action_risk_tools.py
 tests/test_ai_action_runtime.py
 tests/test_ai_action_scenario_simulate_tools.py
 tests/test_ai_action_schedule_health_tools.py
@@ -519,6 +521,9 @@ tests/test_exchange_calendar_relationship.py
 tests/test_exchange_registers.py
 tests/test_exchange_wbs_root_policy.py
 tests/test_exchange_workbook.py
+tests/test_external_application_api.py
+tests/test_external_application_http_routes.py
+tests/test_external_application_persistence.py
 tests/test_field_assurance_application.py
 tests/test_field_assurance_execution.py
 tests/test_field_assurance_templates.py

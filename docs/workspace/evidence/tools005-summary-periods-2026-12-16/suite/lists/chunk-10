@@ -1,3 +1,4 @@
+tests/test_admin_currencies_v26.py
 tests/test_admin_general_options_v26.py
 tests/test_admin_preferences_v26.py
 tests/test_admin_superuser_maintenance_v26.py
@@ -29,6 +30,7 @@ tests/test_ai_action_resource_assignment_tools.py
 tests/test_ai_action_resource_availability_tools.py
 tests/test_ai_action_resource_capacity_read_tools.py
 tests/test_ai_action_resource_leveling_read_tools.py
+tests/test_ai_action_risk_tools.py
 tests/test_ai_action_runtime.py
 tests/test_ai_action_scenario_simulate_tools.py
 tests/test_ai_action_schedule_health_tools.py
@@ -36,5 +38,3 @@ tests/test_ai_action_schedule_read_tools.py
 tests/test_ai_action_tool_registry.py
 tests/test_ai_action_wbs_read_tools.py
 tests/test_ai_assistant_orchestration.py
-tests/test_ai_gateway.py
-tests/test_ai_learning_memory.py
