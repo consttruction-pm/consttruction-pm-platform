@@ -1,0 +1,1445 @@
+{
+ "block_language_rows": {
+  "ADM-005": "block",
+  "AUTH-001": "refus",
+  "COST-003": "pending",
+  "DOC-002": "block",
+  "PRO-002": "block",
+  "PRO-004": "refus",
+  "RES-005": "block",
+  "RES-006": "refus",
+  "RES-007": "refus",
+  "SCH-002": "block",
+  "SCH-003": "block",
+  "SCH-004": "block",
+  "SCH-007": "refus",
+  "THR-002": "block",
+  "TOOLS-003": "block",
+  "WBS-003": "block",
+  "WS-007": "block",
+  "WS-009": "owner decision"
+ },
+ "bundles": {
+  "docs/workspace/evidence/activity-suspend-resume-v26-2026-12-12": true,
+  "docs/workspace/evidence/line3-adm005-clickable-websites-2026-12-16": true,
+  "docs/workspace/evidence/line3-audit-followup-2026-12-07": true,
+  "docs/workspace/evidence/line3-doc002-deliverable-flag-2026-12-14": true,
+  "docs/workspace/evidence/line3-issue002-issue-navigator-2026-12-12": true,
+  "docs/workspace/evidence/line3-pro004-suspend-resume-2026-12-12": true,
+  "docs/workspace/evidence/line3-res006-primary-resource-2026-12-11": true,
+  "docs/workspace/evidence/line3-res007-future-buckets-2026-12-13": true,
+  "docs/workspace/evidence/line3-thr002-threshold-toggle-2026-12-14": true,
+  "docs/workspace/evidence/line3-tools001-project-checker-2026-12-10": true,
+  "docs/workspace/evidence/line3-tools003-external-applications-2026-12-15": true
+ },
+ "class_tally": {
+  "absent from this clone": 9,
+  "branch commit off main": 40,
+  "on main": 40
+ },
+ "closed_rows": 10,
+ "commit_cued": {
+  "absent from this clone": 1,
+  "branch commit off main": 14,
+  "not a commit object": 0,
+  "on main": 16
+ },
+ "cue_tally": {
+  "bare": 46,
+  "commit": 31,
+  "identifier": 12
+ },
+ "distinct_objects": 70,
+ "foreign_vocabulary": [],
+ "groups": 66,
+ "histogram": {
+  "MISSING": 6,
+  "NOT_APPLICABLE": 3,
+  "NOT_AUDITED": 9,
+  "SHELL_ONLY": 2,
+  "VERIFIED": 7,
+  "WIRED_READ": 12,
+  "WIRED_WRITE": 65
+ },
+ "line_by_row": {
+  "ACT-001": 41,
+  "ACT-002": 43,
+  "ACT-003": 44,
+  "ACT-004": 45,
+  "ACT-005": 46,
+  "ACT-006": 47,
+  "ACT-007": 48,
+  "ACT-008": 49,
+  "ACT-009": 50,
+  "ACT-010": 51,
+  "ACT-011": 52,
+  "ACT-012": 53,
+  "ACT-013": 54,
+  "ACT-014": 55,
+  "ACT-015": 56,
+  "ACT-016": 57,
+  "ACT-017": 58,
+  "ACT-018": 59,
+  "ACT-019": 60,
+  "ACT-020": 61,
+  "ACT-021": 62,
+  "ADM-001": 99,
+  "ADM-002": 100,
+  "ADM-003": 101,
+  "ADM-004": 129,
+  "ADM-005": 130,
+  "ADM-006": 131,
+  "AUTH-001": 127,
+  "BASE-001": 84,
+  "BASE-002": 85,
+  "CAL-001": 75,
+  "CAL-002": 76,
+  "CAL-003": 77,
+  "COST-001": 92,
+  "COST-002": 93,
+  "COST-003": 94,
+  "CUBI-001": 105,
+  "CUBI-002": 106,
+  "CUBI-003": 107,
+  "DOC-001": 91,
+  "DOC-002": 121,
+  "EPPM-001": 132,
+  "EPPM-002": 133,
+  "FORMULA-001": 42,
+  "ISSUE-001": 95,
+  "ISSUE-002": 119,
+  "LEGAL-001": 134,
+  "PRJ-001": 66,
+  "PRJ-002": 67,
+  "PRJ-003": 68,
+  "PRO-001": 86,
+  "PRO-002": 87,
+  "PRO-003": 88,
+  "PRO-004": 118,
+  "PUB-001": 128,
+  "REF-001": 108,
+  "REF-002": 109,
+  "REF-003": 110,
+  "REL-001": 69,
+  "RES-001": 70,
+  "RES-002": 71,
+  "RES-003": 72,
+  "RES-004": 73,
+  "RES-005": 74,
+  "RES-006": 122,
+  "RES-007": 123,
+  "RISK-001": 97,
+  "RPT-001": 98,
+  "SCH-001": 78,
+  "SCH-002": 79,
+  "SCH-003": 80,
+  "SCH-004": 81,
+  "SCH-005": 82,
+  "SCH-006": 83,
+  "SCH-007": 124,
+  "THR-001": 96,
+  "THR-002": 120,
+  "TOOLS-001": 111,
+  "TOOLS-002": 112,
+  "TOOLS-003": 113,
+  "TOOLS-004": 114,
+  "TOOLS-005": 115,
+  "TOOLS-006": 116,
+  "TOOLS-007": 117,
+  "TRK-001": 89,
+  "TRK-002": 90,
+  "TRK-003": 125,
+  "UTIL-001": 102,
+  "UTIL-002": 103,
+  "UTIL-003": 104,
+  "WBS-001": 63,
+  "WBS-002": 64,
+  "WBS-003": 65,
+  "WS-001": 31,
+  "WS-002": 32,
+  "WS-003": 33,
+  "WS-004": 34,
+  "WS-005": 35,
+  "WS-006": 36,
+  "WS-007": 37,
+  "WS-008": 38,
+  "WS-009": 39,
+  "WS-010": 40,
+  "WS-011": 126
+ },
+ "outside_table_classes": {
+  "absent from this clone": 9,
+  "branch commit off main": 7,
+  "on main": 4
+ },
+ "outside_table_tokens": 20,
+ "per_row": {
+  "ACT-017": [
+   {
+    "bundles": [],
+    "cite": "bare",
+    "class": "branch commit off main",
+    "cue": "",
+    "info": "5d21ebb51b779609cad7109bc23fbe1dd3c6b489",
+    "prs": [],
+    "token": "5d21ebb5"
+   }
+  ],
+  "ACT-020": [
+   {
+    "bundles": [],
+    "cite": "bare",
+    "class": "branch commit off main",
+    "cue": "",
+    "info": "8d73a529e5bbee697b6507a26262d6eb54ef0a34",
+    "prs": [],
+    "token": "8d73a529"
+   }
+  ],
+  "ACT-021": [
+   {
+    "bundles": [],
+    "cite": "bare",
+    "class": "branch commit off main",
+    "cue": "",
+    "info": "7c4b5a5bcbcec749fd1bd9abc6a792a9ca3a53e6",
+    "prs": [],
+    "token": "7c4b5a5b"
+   }
+  ],
+  "ADM-004": [
+   {
+    "bundles": [],
+    "cite": "bare",
+    "class": "on main",
+    "cue": "",
+    "info": "327de401cce46b492f4cfea4fcc8aa4820d05723",
+    "prs": [],
+    "token": "327de401c"
+   }
+  ],
+  "ADM-005": [
+   {
+    "bundles": [
+     "docs/workspace/evidence/line3-adm005-clickable-websites-2026-12-16"
+    ],
+    "cite": "bare",
+    "class": "branch commit off main",
+    "cue": "",
+    "info": "1ff4023b1ecd12dc18f98accef8901a7b4034430",
+    "prs": [
+     "2489"
+    ],
+    "token": "1ff4023b1"
+   },
+   {
+    "bundles": [
+     "docs/workspace/evidence/line3-adm005-clickable-websites-2026-12-16"
+    ],
+    "cite": "commit",
+    "class": "on main",
+    "cue": "(pr #2489), branch `feat/line3-adm005-clickable-websites`, base `",
+    "info": "2491fb7883c7131bb0d8bd7d01f566e787b5c4ec",
+    "prs": [
+     "2489"
+    ],
+    "token": "2491fb788"
+   },
+   {
+    "bundles": [
+     "docs/workspace/evidence/line3-adm005-clickable-websites-2026-12-16"
+    ],
+    "cite": "bare",
+    "class": "branch commit off main",
+    "cue": "",
+    "info": "2aeeeb041a897cf85bed470dde095e294b6c35d1",
+    "prs": [
+     "2489"
+    ],
+    "token": "2aeeeb041"
+   },
+   {
+    "bundles": [
+     "docs/workspace/evidence/line3-adm005-clickable-websites-2026-12-16"
+    ],
+    "cite": "commit",
+    "class": "on main",
+    "cue": "nded as the squash `",
+    "info": "317c83c790ed70d2691d85c489b5b717c811c6ba",
+    "prs": [
+     "2489"
+    ],
+    "token": "317c83c79"
+   },
+   {
+    "bundles": [
+     "docs/workspace/evidence/line3-adm005-clickable-websites-2026-12-16"
+    ],
+    "cite": "commit",
+    "class": "on main",
+    "cue": "ect for its head: inspected on `",
+    "info": "327de401cce46b492f4cfea4fcc8aa4820d05723",
+    "prs": [
+     "2489"
+    ],
+    "token": "327de401c"
+   },
+   {
+    "bundles": [
+     "docs/workspace/evidence/line3-adm005-clickable-websites-2026-12-16"
+    ],
+    "cite": "bare",
+    "class": "branch commit off main",
+    "cue": "",
+    "info": "6d11620424cde3d2b06c68671ca71f4dce08e46d",
+    "prs": [
+     "2489"
+    ],
+    "token": "6d1162042"
+   },
+   {
+    "bundles": [
+     "docs/workspace/evidence/line3-adm005-clickable-websites-2026-12-16"
+    ],
+    "cite": "bare",
+    "class": "branch commit off main",
+    "cue": "",
+    "info": "79721acd8bccf3217d737c0c03f4ef6b9fd81c24",
+    "prs": [
+     "2489"
+    ],
+    "token": "79721acd8"
+   }
+  ],
+  "ADM-006": [
+   {
+    "bundles": [],
+    "cite": "bare",
+    "class": "on main",
+    "cue": "",
+    "info": "327de401cce46b492f4cfea4fcc8aa4820d05723",
+    "prs": [],
+    "token": "327de401c"
+   }
+  ],
+  "AUTH-001": [
+   {
+    "bundles": [],
+    "cite": "bare",
+    "class": "on main",
+    "cue": "",
+    "info": "327de401cce46b492f4cfea4fcc8aa4820d05723",
+    "prs": [],
+    "token": "327de401c"
+   },
+   {
+    "bundles": [],
+    "cite": "identifier",
+    "class": "on main",
+    "cue": "the merged tree `",
+    "info": "72547d6480980cf60ff8f769c14ca6933aef37f8",
+    "prs": [],
+    "token": "72547d648"
+   }
+  ],
+  "DOC-002": [
+   {
+    "bundles": [
+     "docs/workspace/evidence/line3-doc002-deliverable-flag-2026-12-14"
+    ],
+    "cite": "commit",
+    "class": "branch commit off main",
+    "cue": "th `\"tested_code_sha\": \"",
+    "info": "8195bc7d4aec08e43c94cb88903492a9359316b2",
+    "prs": [],
+    "token": "8195bc7d4"
+   },
+   {
+    "bundles": [
+     "docs/workspace/evidence/line3-doc002-deliverable-flag-2026-12-14"
+    ],
+    "cite": "commit",
+    "class": "branch commit off main",
+    "cue": "\"` and `\"githead\": \"",
+    "info": "8195bc7d4aec08e43c94cb88903492a9359316b2",
+    "prs": [],
+    "token": "8195bc7d4aec08e43c94cb88903492a9359316b2"
+   },
+   {
+    "bundles": [
+     "docs/workspace/evidence/line3-doc002-deliverable-flag-2026-12-14"
+    ],
+    "cite": "bare",
+    "class": "branch commit off main",
+    "cue": "",
+    "info": "b4995e11699629fed41640f03bb6a2b833d26605",
+    "prs": [],
+    "token": "b4995e116"
+   },
+   {
+    "bundles": [
+     "docs/workspace/evidence/line3-doc002-deliverable-flag-2026-12-14"
+    ],
+    "cite": "bare",
+    "class": "on main",
+    "cue": "",
+    "info": "de97d2fff64da1355dbe495136f2a2757a585aa3",
+    "prs": [],
+    "token": "de97d2fff"
+   },
+   {
+    "bundles": [
+     "docs/workspace/evidence/line3-doc002-deliverable-flag-2026-12-14"
+    ],
+    "cite": "commit",
+    "class": "on main",
+    "cue": "n as squash merge `",
+    "info": "f4443d5b72cd4a0c3cd0abdfb45367fa90b176eb",
+    "prs": [],
+    "token": "f4443d5b7"
+   }
+  ],
+  "ISSUE-002": [
+   {
+    "bundles": [
+     "docs/workspace/evidence/line3-issue002-issue-navigator-2026-12-12"
+    ],
+    "cite": "identifier",
+    "class": "branch commit off main",
+    "cue": "the merged tree. measured on `425f4f678` (bundle \u00a74.1\u2013\u00a74.6) and re-measured on `",
+    "info": "03d774b91687ab75458f36b0a2f350021117723b",
+    "prs": [
+     "2425"
+    ],
+    "token": "03d774b91"
+   },
+   {
+    "bundles": [
+     "docs/workspace/evidence/line3-issue002-issue-navigator-2026-12-12"
+    ],
+    "cite": "identifier",
+    "class": "branch commit off main",
+    "cue": "the merged tree. measured on `",
+    "info": "425f4f6784297bc2ca26718c4f53a823f7b1718a",
+    "prs": [
+     "2425"
+    ],
+    "token": "425f4f678"
+   },
+   {
+    "bundles": [
+     "docs/workspace/evidence/line3-issue002-issue-navigator-2026-12-12"
+    ],
+    "cite": "identifier",
+    "class": "absent from this clone",
+    "cue": "064 bytes / sha256 `c1bc8734\u2026",
+    "info": "",
+    "prs": [
+     "2425"
+    ],
+    "token": "57bd77fb"
+   },
+   {
+    "bundles": [
+     "docs/workspace/evidence/line3-issue002-issue-navigator-2026-12-12"
+    ],
+    "cite": "bare",
+    "class": "branch commit off main",
+    "cue": "",
+    "info": "9f72ad4da7b0fb9759a37ec6bb29701a607d63a7",
+    "prs": [
+     "2425"
+    ],
+    "token": "9f72ad4da"
+   },
+   {
+    "bundles": [
+     "docs/workspace/evidence/line3-issue002-issue-navigator-2026-12-12"
+    ],
+    "cite": "commit",
+    "class": "branch commit off main",
+    "cue": "d4da` / `githead",
+    "info": "9f72ad4da7b0fb9759a37ec6bb29701a607d63a7",
+    "prs": [
+     "2425"
+    ],
+    "token": "9f72ad4da7b0fb"
+   },
+   {
+    "bundles": [
+     "docs/workspace/evidence/line3-issue002-issue-navigator-2026-12-12"
+    ],
+    "cite": "identifier",
+    "class": "absent from this clone",
+    "cue": "064 bytes / sha256 `",
+    "info": "",
+    "prs": [
+     "2425"
+    ],
+    "token": "c1bc8734"
+   },
+   {
+    "bundles": [
+     "docs/workspace/evidence/line3-issue002-issue-navigator-2026-12-12"
+    ],
+    "cite": "bare",
+    "class": "branch commit off main",
+    "cue": "",
+    "info": "e017a97d05a3a04089babc8eff9a1fce681a2402",
+    "prs": [
+     "2425"
+    ],
+    "token": "e017a97d0"
+   },
+   {
+    "bundles": [
+     "docs/workspace/evidence/line3-issue002-issue-navigator-2026-12-12"
+    ],
+    "cite": "identifier",
+    "class": "branch commit off main",
+    "cue": "he combined-tree witnesses are \u00a74.9 on `",
+    "info": "f643a3fd73236238bf745d2b36a79ea523a87549",
+    "prs": [
+     "2425"
+    ],
+    "token": "f643a3fd7"
+   }
+  ],
+  "PRJ-001": [
+   {
+    "bundles": [],
+    "cite": "bare",
+    "class": "absent from this clone",
+    "cue": "",
+    "info": "",
+    "prs": [],
+    "token": "95dead66"
+   },
+   {
+    "bundles": [],
+    "cite": "commit",
+    "class": "absent from this clone",
+    "cue": "model, and patch preserves the value when the field is omitted; 48/48 browser checks at `",
+    "info": "",
+    "prs": [],
+    "token": "f5dcafef"
+   }
+  ],
+  "PRJ-002": [
+   {
+    "bundles": [],
+    "cite": "bare",
+    "class": "on main",
+    "cue": "",
+    "info": "9b25bdb5f947962c7554c0f04b082b7711440410",
+    "prs": [],
+    "token": "9b25bdb5"
+   }
+  ],
+  "PRO-002": [
+   {
+    "bundles": [
+     "docs/workspace/evidence/line3-audit-followup-2026-12-07"
+    ],
+    "cite": "commit",
+    "class": "on main",
+    "cue": "main as the squash `",
+    "info": "5ddc866c44cd4bbdc741b0fc1457136afba278fa",
+    "prs": [
+     "2330"
+    ],
+    "token": "5ddc866c4"
+   },
+   {
+    "bundles": [
+     "docs/workspace/evidence/line3-audit-followup-2026-12-07"
+    ],
+    "cite": "identifier",
+    "class": "on main",
+    "cue": "the merged tree `",
+    "info": "72547d6480980cf60ff8f769c14ca6933aef37f8",
+    "prs": [
+     "2330"
+    ],
+    "token": "72547d648"
+   },
+   {
+    "bundles": [
+     "docs/workspace/evidence/line3-audit-followup-2026-12-07"
+    ],
+    "cite": "commit",
+    "class": "branch commit off main",
+    "cue": "n the gated head `",
+    "info": "d2804ec1b0c038cffce1982dd1c07cbf8eb5028c",
+    "prs": [
+     "2330"
+    ],
+    "token": "d2804ec1b"
+   }
+  ],
+  "PRO-004": [
+   {
+    "bundles": [
+     "docs/workspace/evidence/activity-suspend-resume-v26-2026-12-12",
+     "docs/workspace/evidence/line3-pro004-suspend-resume-2026-12-12"
+    ],
+    "cite": "commit",
+    "class": "on main",
+    "cue": "was squash-merged into main as `",
+    "info": "03668e1841ca09b7ef2631f279e29e58cbd4e338",
+    "prs": [
+     "2415"
+    ],
+    "token": "03668e184"
+   },
+   {
+    "bundles": [
+     "docs/workspace/evidence/activity-suspend-resume-v26-2026-12-12",
+     "docs/workspace/evidence/line3-pro004-suspend-resume-2026-12-12"
+    ],
+    "cite": "bare",
+    "class": "on main",
+    "cue": "",
+    "info": "327de401cce46b492f4cfea4fcc8aa4820d05723",
+    "prs": [
+     "2415"
+    ],
+    "token": "327de401c"
+   },
+   {
+    "bundles": [
+     "docs/workspace/evidence/activity-suspend-resume-v26-2026-12-12",
+     "docs/workspace/evidence/line3-pro004-suspend-resume-2026-12-12"
+    ],
+    "cite": "commit",
+    "class": "branch commit off main",
+    "cue": "`8a9a7a7f3` merged at `",
+    "info": "578883fbca68e2f2db9be368cb0d1f6ffab867ff",
+    "prs": [
+     "2415"
+    ],
+    "token": "578883fbc"
+   },
+   {
+    "bundles": [
+     "docs/workspace/evidence/activity-suspend-resume-v26-2026-12-12",
+     "docs/workspace/evidence/line3-pro004-suspend-resume-2026-12-12"
+    ],
+    "cite": "bare",
+    "class": "branch commit off main",
+    "cue": "",
+    "info": "59eaf38bb59d30d33c38e4467d462ff615527200",
+    "prs": [
+     "2415"
+    ],
+    "token": "59eaf38bb"
+   },
+   {
+    "bundles": [
+     "docs/workspace/evidence/activity-suspend-resume-v26-2026-12-12",
+     "docs/workspace/evidence/line3-pro004-suspend-resume-2026-12-12"
+    ],
+    "cite": "commit",
+    "class": "on main",
+    "cue": "ld write. 8 commits with `origin/main` `",
+    "info": "8a9a7a7f3feadd830b4ea73bbfbac8525ba59ffc",
+    "prs": [
+     "2415"
+    ],
+    "token": "8a9a7a7f3"
+   },
+   {
+    "bundles": [
+     "docs/workspace/evidence/activity-suspend-resume-v26-2026-12-12",
+     "docs/workspace/evidence/line3-pro004-suspend-resume-2026-12-12"
+    ],
+    "cite": "commit",
+    "class": "branch commit off main",
+    "cue": "`, combined head `",
+    "info": "b5c1203cf633a00b9655f0cb6207e730a683f64e",
+    "prs": [
+     "2415"
+    ],
+    "token": "b5c1203cf"
+   },
+   {
+    "bundles": [
+     "docs/workspace/evidence/activity-suspend-resume-v26-2026-12-12",
+     "docs/workspace/evidence/line3-pro004-suspend-resume-2026-12-12"
+    ],
+    "cite": "commit",
+    "class": "branch commit off main",
+    "cue": "e merged pr head `",
+    "info": "b6b01aec11dd5d69191366f8dcd1c9e30cfedd1d",
+    "prs": [
+     "2415"
+    ],
+    "token": "b6b01aec1"
+   },
+   {
+    "bundles": [
+     "docs/workspace/evidence/activity-suspend-resume-v26-2026-12-12",
+     "docs/workspace/evidence/line3-pro004-suspend-resume-2026-12-12"
+    ],
+    "cite": "commit",
+    "class": "on main",
+    "cue": "md`), which merged main `",
+    "info": "de337f6080893a8ec99817811f69590bcd2da00c",
+    "prs": [
+     "2415"
+    ],
+    "token": "de337f608"
+   },
+   {
+    "bundles": [
+     "docs/workspace/evidence/activity-suspend-resume-v26-2026-12-12",
+     "docs/workspace/evidence/line3-pro004-suspend-resume-2026-12-12"
+    ],
+    "cite": "identifier",
+    "class": "absent from this clone",
+    "cue": "ed bundle (`sha256",
+    "info": "",
+    "prs": [
+     "2415"
+    ],
+    "token": "e829f700"
+   },
+   {
+    "bundles": [
+     "docs/workspace/evidence/activity-suspend-resume-v26-2026-12-12",
+     "docs/workspace/evidence/line3-pro004-suspend-resume-2026-12-12"
+    ],
+    "cite": "commit",
+    "class": "on main",
+    "cue": "cf`, squash-merged into main as `",
+    "info": "ef7b090ab49d35a62c9001da6e350ac14089208e",
+    "prs": [
+     "2415"
+    ],
+    "token": "ef7b090ab"
+   }
+  ],
+  "PUB-001": [
+   {
+    "bundles": [],
+    "cite": "bare",
+    "class": "on main",
+    "cue": "",
+    "info": "327de401cce46b492f4cfea4fcc8aa4820d05723",
+    "prs": [],
+    "token": "327de401c"
+   }
+  ],
+  "REF-001": [
+   {
+    "bundles": [],
+    "cite": "bare",
+    "class": "on main",
+    "cue": "",
+    "info": "ad094dd84cfc715eadf9c38f2fafc1f3c41bc7fb",
+    "prs": [],
+    "token": "ad094dd84"
+   }
+  ],
+  "REF-002": [
+   {
+    "bundles": [],
+    "cite": "bare",
+    "class": "on main",
+    "cue": "",
+    "info": "ad094dd84cfc715eadf9c38f2fafc1f3c41bc7fb",
+    "prs": [],
+    "token": "ad094dd84"
+   }
+  ],
+  "REF-003": [
+   {
+    "bundles": [],
+    "cite": "bare",
+    "class": "on main",
+    "cue": "",
+    "info": "ad094dd84cfc715eadf9c38f2fafc1f3c41bc7fb",
+    "prs": [],
+    "token": "ad094dd84"
+   }
+  ],
+  "REL-001": [
+   {
+    "bundles": [],
+    "cite": "bare",
+    "class": "absent from this clone",
+    "cue": "",
+    "info": "",
+    "prs": [],
+    "token": "cdf27afb"
+   }
+  ],
+  "RES-006": [
+   {
+    "bundles": [
+     "docs/workspace/evidence/line3-res006-primary-resource-2026-12-11"
+    ],
+    "cite": "commit",
+    "class": "branch commit off main",
+    "cue": "e docs-only head `",
+    "info": "339d51ad5b455825c1438aaf74d7f514c9ce91ad",
+    "prs": [
+     "2406"
+    ],
+    "token": "339d51ad5"
+   },
+   {
+    "bundles": [
+     "docs/workspace/evidence/line3-res006-primary-resource-2026-12-11"
+    ],
+    "cite": "identifier",
+    "class": "absent from this clone",
+    "cue": "614 bytes / sha256 `",
+    "info": "",
+    "prs": [
+     "2406"
+    ],
+    "token": "663f34fd"
+   },
+   {
+    "bundles": [
+     "docs/workspace/evidence/line3-res006-primary-resource-2026-12-11"
+    ],
+    "cite": "commit",
+    "class": "on main",
+    "cue": "current at merge time (`",
+    "info": "74a3db721bc6ad9243388ff4ad305bd423f10721",
+    "prs": [
+     "2406"
+    ],
+    "token": "74a3db721"
+   },
+   {
+    "bundles": [
+     "docs/workspace/evidence/line3-res006-primary-resource-2026-12-11"
+    ],
+    "cite": "bare",
+    "class": "branch commit off main",
+    "cue": "",
+    "info": "768b46e42898be06f2c3f28fa7bb16670d35622b",
+    "prs": [
+     "2406"
+    ],
+    "token": "768b46e42"
+   },
+   {
+    "bundles": [
+     "docs/workspace/evidence/line3-res006-primary-resource-2026-12-11"
+    ],
+    "cite": "bare",
+    "class": "branch commit off main",
+    "cue": "",
+    "info": "7f0299147a881a83caab5f657113f701cc437446",
+    "prs": [
+     "2406"
+    ],
+    "token": "7f0299147"
+   },
+   {
+    "bundles": [
+     "docs/workspace/evidence/line3-res006-primary-resource-2026-12-11"
+    ],
+    "cite": "commit",
+    "class": "branch commit off main",
+    "cue": "d with this head (`",
+    "info": "7f0299147a881a83caab5f657113f701cc437446",
+    "prs": [
+     "2406"
+    ],
+    "token": "7f0299147a881a"
+   },
+   {
+    "bundles": [
+     "docs/workspace/evidence/line3-res006-primary-resource-2026-12-11"
+    ],
+    "cite": "bare",
+    "class": "branch commit off main",
+    "cue": "",
+    "info": "b4122a70a1c44f918449745a61527c6c825c6133",
+    "prs": [
+     "2406"
+    ],
+    "token": "b4122a70a"
+   }
+  ],
+  "RES-007": [
+   {
+    "bundles": [
+     "docs/workspace/evidence/line3-res007-future-buckets-2026-12-13"
+    ],
+    "cite": "commit",
+    "class": "on main",
+    "cue": "e6ff9a057` (merged level with main `",
+    "info": "13dd9d032d7fcc25e7a1a99b8951dc7d49c1e992",
+    "prs": [
+     "2432"
+    ],
+    "token": "13dd9d032"
+   },
+   {
+    "bundles": [
+     "docs/workspace/evidence/line3-res007-future-buckets-2026-12-13"
+    ],
+    "cite": "commit",
+    "class": "on main",
+    "cue": "n as squash merge `",
+    "info": "25f96e7ee682dd5bc482693435a21e44fdfd4c1f",
+    "prs": [
+     "2432"
+    ],
+    "token": "25f96e7ee"
+   },
+   {
+    "bundles": [
+     "docs/workspace/evidence/line3-res007-future-buckets-2026-12-13"
+    ],
+    "cite": "commit",
+    "class": "branch commit off main",
+    "cue": "the earlier heads `f846fefff` and `",
+    "info": "575a36fe5c6418d69476281f2a1e805a2cd7ebcc",
+    "prs": [
+     "2432"
+    ],
+    "token": "575a36fe5"
+   },
+   {
+    "bundles": [
+     "docs/workspace/evidence/line3-res007-future-buckets-2026-12-13"
+    ],
+    "cite": "commit",
+    "class": "branch commit off main",
+    "cue": "al combined head `",
+    "info": "e6ff9a05764c5699a424653cd080919686e07b07",
+    "prs": [
+     "2432"
+    ],
+    "token": "e6ff9a057"
+   },
+   {
+    "bundles": [
+     "docs/workspace/evidence/line3-res007-future-buckets-2026-12-13"
+    ],
+    "cite": "commit",
+    "class": "branch commit off main",
+    "cue": "the earlier heads `",
+    "info": "f846fefffdc6e68df58954053b9ef107fb46bd26",
+    "prs": [
+     "2432"
+    ],
+    "token": "f846fefff"
+   }
+  ],
+  "THR-002": [
+   {
+    "bundles": [
+     "docs/workspace/evidence/line3-thr002-threshold-toggle-2026-12-14"
+    ],
+    "cite": "commit",
+    "class": "on main",
+    "cue": "n as squash merge `",
+    "info": "13dd9d032d7fcc25e7a1a99b8951dc7d49c1e992",
+    "prs": [
+     "2440"
+    ],
+    "token": "13dd9d032"
+   },
+   {
+    "bundles": [
+     "docs/workspace/evidence/line3-thr002-threshold-toggle-2026-12-14"
+    ],
+    "cite": "bare",
+    "class": "branch commit off main",
+    "cue": "",
+    "info": "bd96103741931165e697c0d398ed0c448af2b2c0",
+    "prs": [
+     "2440"
+    ],
+    "token": "bd9610374"
+   },
+   {
+    "bundles": [
+     "docs/workspace/evidence/line3-thr002-threshold-toggle-2026-12-14"
+    ],
+    "cite": "commit",
+    "class": "branch commit off main",
+    "cue": "10374`, `githead=",
+    "info": "bd96103741931165e697c0d398ed0c448af2b2c0",
+    "prs": [
+     "2440"
+    ],
+    "token": "bd96103741931165e697c0d398ed0c448af2b2c0"
+   },
+   {
+    "bundles": [
+     "docs/workspace/evidence/line3-thr002-threshold-toggle-2026-12-14"
+    ],
+    "cite": "bare",
+    "class": "branch commit off main",
+    "cue": "",
+    "info": "c6b0022b34fc9ca5b128a955760d15b824b9b78f",
+    "prs": [
+     "2440"
+    ],
+    "token": "c6b0022b3"
+   },
+   {
+    "bundles": [
+     "docs/workspace/evidence/line3-thr002-threshold-toggle-2026-12-14"
+    ],
+    "cite": "bare",
+    "class": "on main",
+    "cue": "",
+    "info": "d691164c7032aa51f811acc491a0683b424394c8",
+    "prs": [
+     "2440"
+    ],
+    "token": "d691164c7"
+   }
+  ],
+  "TOOLS-001": [
+   {
+    "bundles": [
+     "docs/workspace/evidence/line3-tools001-project-checker-2026-12-10"
+    ],
+    "cite": "commit",
+    "class": "on main",
+    "cue": "eded by the merge: missing (source-inspected on `",
+    "info": "327de401cce46b492f4cfea4fcc8aa4820d05723",
+    "prs": [
+     "2370"
+    ],
+    "token": "327de401c"
+   },
+   {
+    "bundles": [
+     "docs/workspace/evidence/line3-tools001-project-checker-2026-12-10"
+    ],
+    "cite": "commit",
+    "class": "on main",
+    "cue": "nded as the squash `",
+    "info": "45438e72af91e5194c26cec3f1a9101dd3342b95",
+    "prs": [
+     "2370"
+    ],
+    "token": "45438e72a"
+   },
+   {
+    "bundles": [
+     "docs/workspace/evidence/line3-tools001-project-checker-2026-12-10"
+    ],
+    "cite": "identifier",
+    "class": "on main",
+    "cue": "the merged tree `",
+    "info": "72547d6480980cf60ff8f769c14ca6933aef37f8",
+    "prs": [
+     "2370"
+    ],
+    "token": "72547d648"
+   }
+  ],
+  "TOOLS-002": [
+   {
+    "bundles": [],
+    "cite": "bare",
+    "class": "on main",
+    "cue": "",
+    "info": "327de401cce46b492f4cfea4fcc8aa4820d05723",
+    "prs": [],
+    "token": "327de401c"
+   }
+  ],
+  "TOOLS-003": [
+   {
+    "bundles": [
+     "docs/workspace/evidence/line3-tools003-external-applications-2026-12-15"
+    ],
+    "cite": "identifier",
+    "class": "branch commit off main",
+    "cue": "the merged tree `",
+    "info": "1f8ff7b6a025fe3eff21ac694790509214165203",
+    "prs": [
+     "2472",
+     "2478",
+     "2482",
+     "2483"
+    ],
+    "token": "1f8ff7b6a"
+   },
+   {
+    "bundles": [
+     "docs/workspace/evidence/line3-tools003-external-applications-2026-12-15"
+    ],
+    "cite": "bare",
+    "class": "branch commit off main",
+    "cue": "",
+    "info": "790e2a562165878c8e4817df55e46a89fbc1bac8",
+    "prs": [
+     "2472",
+     "2478",
+     "2482",
+     "2483"
+    ],
+    "token": "790e2a562"
+   },
+   {
+    "bundles": [
+     "docs/workspace/evidence/line3-tools003-external-applications-2026-12-15"
+    ],
+    "cite": "identifier",
+    "class": "branch commit off main",
+    "cue": "ict on this tree \u2014 `tools003-",
+    "info": "c3c7fee000311851878c46acda6531ae96988455",
+    "prs": [
+     "2472",
+     "2478",
+     "2482",
+     "2483"
+    ],
+    "token": "c3c7fee00"
+   },
+   {
+    "bundles": [
+     "docs/workspace/evidence/line3-tools003-external-applications-2026-12-15"
+    ],
+    "cite": "bare",
+    "class": "branch commit off main",
+    "cue": "",
+    "info": "ddf481d7feba38f7710bdea175cb406bd4f3fd36",
+    "prs": [
+     "2472",
+     "2478",
+     "2482",
+     "2483"
+    ],
+    "token": "ddf481d7f"
+   },
+   {
+    "bundles": [
+     "docs/workspace/evidence/line3-tools003-external-applications-2026-12-15"
+    ],
+    "cite": "bare",
+    "class": "branch commit off main",
+    "cue": "",
+    "info": "eff242356ce47e24b618ac3c9f9df9b7eec45197",
+    "prs": [
+     "2472",
+     "2478",
+     "2482",
+     "2483"
+    ],
+    "token": "eff242356"
+   },
+   {
+    "bundles": [
+     "docs/workspace/evidence/line3-tools003-external-applications-2026-12-15"
+    ],
+    "cite": "commit",
+    "class": "on main",
+    "cue": "\u2014 the fifth merge, which brought origin/main `",
+    "info": "fa6d97304a4f8c666719b3e19f8bb0362c5db9bc",
+    "prs": [
+     "2472",
+     "2478",
+     "2482",
+     "2483"
+    ],
+    "token": "fa6d97304"
+   }
+  ],
+  "TOOLS-004": [
+   {
+    "bundles": [],
+    "cite": "bare",
+    "class": "on main",
+    "cue": "",
+    "info": "327de401cce46b492f4cfea4fcc8aa4820d05723",
+    "prs": [],
+    "token": "327de401c"
+   }
+  ],
+  "TOOLS-005": [
+   {
+    "bundles": [],
+    "cite": "bare",
+    "class": "on main",
+    "cue": "",
+    "info": "327de401cce46b492f4cfea4fcc8aa4820d05723",
+    "prs": [],
+    "token": "327de401c"
+   }
+  ],
+  "TOOLS-006": [
+   {
+    "bundles": [],
+    "cite": "bare",
+    "class": "on main",
+    "cue": "",
+    "info": "327de401cce46b492f4cfea4fcc8aa4820d05723",
+    "prs": [],
+    "token": "327de401c"
+   }
+  ],
+  "TOOLS-007": [
+   {
+    "bundles": [],
+    "cite": "bare",
+    "class": "on main",
+    "cue": "",
+    "info": "327de401cce46b492f4cfea4fcc8aa4820d05723",
+    "prs": [],
+    "token": "327de401c"
+   }
+  ],
+  "TRK-003": [
+   {
+    "bundles": [],
+    "cite": "bare",
+    "class": "on main",
+    "cue": "",
+    "info": "327de401cce46b492f4cfea4fcc8aa4820d05723",
+    "prs": [],
+    "token": "327de401c"
+   }
+  ],
+  "WS-001": [
+   {
+    "bundles": [],
+    "cite": "bare",
+    "class": "on main",
+    "cue": "",
+    "info": "06aa8768712ff624fae153960006a1d36472b448",
+    "prs": [],
+    "token": "06aa8768"
+   }
+  ],
+  "WS-004": [
+   {
+    "bundles": [],
+    "cite": "bare",
+    "class": "absent from this clone",
+    "cue": "",
+    "info": "",
+    "prs": [],
+    "token": "0121d9d1"
+   }
+  ],
+  "WS-005": [
+   {
+    "bundles": [],
+    "cite": "bare",
+    "class": "absent from this clone",
+    "cue": "",
+    "info": "",
+    "prs": [],
+    "token": "24d694d0"
+   }
+  ],
+  "WS-006": [
+   {
+    "bundles": [],
+    "cite": "bare",
+    "class": "on main",
+    "cue": "",
+    "info": "7ae73ed3a2d984ab0404d3621d4569b942dd80f6",
+    "prs": [],
+    "token": "7ae73ed3"
+   },
+   {
+    "bundles": [],
+    "cite": "bare",
+    "class": "branch commit off main",
+    "cue": "",
+    "info": "7c4b5a5bcbcec749fd1bd9abc6a792a9ca3a53e6",
+    "prs": [],
+    "token": "7c4b5a5b"
+   }
+  ],
+  "WS-007": [
+   {
+    "bundles": [],
+    "cite": "bare",
+    "class": "on main",
+    "cue": "",
+    "info": "58a951bff300f1148832e5793ea3b094a2315756",
+    "prs": [],
+    "token": "58a951bf"
+   }
+  ],
+  "WS-008": [
+   {
+    "bundles": [],
+    "cite": "bare",
+    "class": "branch commit off main",
+    "cue": "",
+    "info": "cb9e931f65ca8d81616f15f84be0f0b9514f1da9",
+    "prs": [],
+    "token": "cb9e931f"
+   }
+  ],
+  "WS-009": [
+   {
+    "bundles": [],
+    "cite": "commit",
+    "class": "branch commit off main",
+    "cue": "the landing head `",
+    "info": "cd93c49fbebe8c6ea5d3419f3bcfd4ae83bd305b",
+    "prs": [],
+    "token": "cd93c49fb"
+   }
+  ],
+  "WS-011": [
+   {
+    "bundles": [],
+    "cite": "bare",
+    "class": "on main",
+    "cue": "",
+    "info": "327de401cce46b492f4cfea4fcc8aa4820d05723",
+    "prs": [],
+    "token": "327de401c"
+   }
+  ]
+ },
+ "ref": "274d1f50cc",
+ "requirement_rows": 104,
+ "rows_fully_reachable": 18,
+ "rows_no_pointer_on_main": [
+  "WS-004",
+  "WS-005",
+  "WS-008",
+  "WS-009",
+  "ACT-017",
+  "ACT-020",
+  "ACT-021",
+  "PRJ-001",
+  "REL-001",
+  "ISSUE-002"
+ ],
+ "rows_with_pointer": 37,
+ "status_by_row": {
+  "ACT-001": "WIRED_WRITE",
+  "ACT-002": "WIRED_WRITE",
+  "ACT-003": "WIRED_WRITE",
+  "ACT-004": "WIRED_WRITE",
+  "ACT-005": "WIRED_WRITE",
+  "ACT-006": "WIRED_WRITE",
+  "ACT-007": "WIRED_WRITE",
+  "ACT-008": "WIRED_READ",
+  "ACT-009": "WIRED_WRITE",
+  "ACT-010": "WIRED_READ",
+  "ACT-011": "WIRED_WRITE",
+  "ACT-012": "WIRED_WRITE",
+  "ACT-013": "WIRED_WRITE",
+  "ACT-014": "WIRED_WRITE",
+  "ACT-015": "WIRED_READ",
+  "ACT-016": "WIRED_READ",
+  "ACT-017": "WIRED_WRITE",
+  "ACT-018": "VERIFIED",
+  "ACT-019": "VERIFIED",
+  "ACT-020": "VERIFIED",
+  "ACT-021": "VERIFIED",
+  "ADM-001": "WIRED_READ",
+  "ADM-002": "WIRED_WRITE",
+  "ADM-003": "WIRED_WRITE",
+  "ADM-004": "NOT_AUDITED",
+  "ADM-005": "WIRED_WRITE",
+  "ADM-006": "NOT_AUDITED",
+  "AUTH-001": "WIRED_WRITE",
+  "BASE-001": "WIRED_WRITE",
+  "BASE-002": "WIRED_READ",
+  "CAL-001": "WIRED_WRITE",
+  "CAL-002": "WIRED_WRITE",
+  "CAL-003": "WIRED_WRITE",
+  "COST-001": "WIRED_WRITE",
+  "COST-002": "WIRED_WRITE",
+  "COST-003": "WIRED_WRITE",
+  "CUBI-001": "NOT_AUDITED",
+  "CUBI-002": "NOT_AUDITED",
+  "CUBI-003": "NOT_AUDITED",
+  "DOC-001": "WIRED_WRITE",
+  "DOC-002": "WIRED_WRITE",
+  "EPPM-001": "NOT_APPLICABLE",
+  "EPPM-002": "NOT_APPLICABLE",
+  "FORMULA-001": "WIRED_WRITE",
+  "ISSUE-001": "WIRED_WRITE",
+  "ISSUE-002": "WIRED_WRITE",
+  "LEGAL-001": "NOT_APPLICABLE",
+  "PRJ-001": "WIRED_WRITE",
+  "PRJ-002": "WIRED_WRITE",
+  "PRJ-003": "WIRED_WRITE",
+  "PRO-001": "WIRED_WRITE",
+  "PRO-002": "WIRED_WRITE",
+  "PRO-003": "WIRED_READ",
+  "PRO-004": "WIRED_WRITE",
+  "PUB-001": "SHELL_ONLY",
+  "REF-001": "MISSING",
+  "REF-002": "MISSING",
+  "REF-003": "WIRED_WRITE",
+  "REL-001": "WIRED_WRITE",
+  "RES-001": "WIRED_WRITE",
+  "RES-002": "WIRED_WRITE",
+  "RES-003": "WIRED_WRITE",
+  "RES-004": "WIRED_READ",
+  "RES-005": "WIRED_WRITE",
+  "RES-006": "WIRED_WRITE",
+  "RES-007": "WIRED_WRITE",
+  "RISK-001": "WIRED_WRITE",
+  "RPT-001": "WIRED_WRITE",
+  "SCH-001": "WIRED_WRITE",
+  "SCH-002": "WIRED_WRITE",
+  "SCH-003": "WIRED_WRITE",
+  "SCH-004": "WIRED_WRITE",
+  "SCH-005": "NOT_AUDITED",
+  "SCH-006": "VERIFIED",
+  "SCH-007": "WIRED_WRITE",
+  "THR-001": "WIRED_WRITE",
+  "THR-002": "WIRED_WRITE",
+  "TOOLS-001": "WIRED_WRITE",
+  "TOOLS-002": "SHELL_ONLY",
+  "TOOLS-003": "WIRED_WRITE",
+  "TOOLS-004": "NOT_AUDITED",
+  "TOOLS-005": "NOT_AUDITED",
+  "TOOLS-006": "MISSING",
+  "TOOLS-007": "MISSING",
+  "TRK-001": "WIRED_READ",
+  "TRK-002": "WIRED_WRITE",
+  "TRK-003": "MISSING",
+  "UTIL-001": "WIRED_WRITE",
+  "UTIL-002": "WIRED_WRITE",
+  "UTIL-003": "WIRED_WRITE",
+  "WBS-001": "WIRED_READ",
+  "WBS-002": "WIRED_WRITE",
+  "WBS-003": "WIRED_WRITE",
+  "WS-001": "VERIFIED",
+  "WS-002": "WIRED_WRITE",
+  "WS-003": "WIRED_READ",
+  "WS-004": "WIRED_WRITE",
+  "WS-005": "WIRED_WRITE",
+  "WS-006": "WIRED_READ",
+  "WS-007": "WIRED_WRITE",
+  "WS-008": "VERIFIED",
+  "WS-009": "WIRED_WRITE",
+  "WS-010": "NOT_AUDITED",
+  "WS-011": "MISSING"
+ },
+ "tokens": 89,
+ "unused_vocabulary": [
+  "BLOCKED_EXTERNAL"
+ ],
+ "verified_rows": 7,
+ "verified_rows_with_pointer": 4,
+ "vocabulary": [
+  "NOT_AUDITED",
+  "MISSING",
+  "SHELL_ONLY",
+  "WIRED_READ",
+  "WIRED_WRITE",
+  "VERIFIED",
+  "BLOCKED_EXTERNAL",
+  "NOT_APPLICABLE"
+ ]
+}
