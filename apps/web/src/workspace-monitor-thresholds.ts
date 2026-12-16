@@ -1,0 +1,198 @@
+// CB-39 layer 1 - Tools > Monitor Thresholds.
+//
+// Help v26, engineering-v26 printed p.103 of 187 (corpus pages.txt:33364-33375), names the surface and its five
+// controls verbatim: "Use the Monitor Thresholds dialog box to monitor all of the open project's thresholds at once",
+// then "Use original threshold monitor windows", "Use new threshold monitor window", "From Date", "To Date" and
+// "Monitor: Monitors all thresholds according to the options you specify." The procedure page is printed p.46 of 61.
+//
+// What this module does and does not claim. The bulk fan-out is real: every active threshold of the open project is
+// monitored through the existing POST /api/projects/{pid}/thresholds/{tid}/monitor contract, one immutable run each,
+// fail-isolated so one refused threshold cannot hide the others. The chosen *window* is not: the shipped monitor
+// endpoint takes no date arguments (src/construction_pm/http/project_lifecycle_routes.py:6183 ->
+// threshold_application.py:230 - tenant, project, revision, threshold id, context, actor, occurred_at), so no
+// client-side date can reach it. `windowCarriedToServer` records that fact in the result instead of in a comment,
+// which is what keeps the register row at PARTIAL with a machine-visible reason rather than at an unproven MATCH.
+// Layers 2 and 3 of cb39-plan.md (an optional from_date/to_date on the contract, and period-scoped metrics) are
+// backend work outside line 5's declared scope and are not faked here.
+import type { ApiResult, ApiTransport, ProjectContext } from "./client.js";
+import {
+  monitorThreshold,
+  type ThresholdRecord,
+  type ThresholdRunRecord,
+} from "./workspace-thresholds.js";
+
+/** Help's two-way choice. There is no third state, so an unrecognised value is an error, not a default. */
+export const MONITOR_WINDOW_CHOICES = ["original", "new"] as const;
+export type MonitorWindowChoice = (typeof MONITOR_WINDOW_CHOICES)[number];
+
+export type MonitorThresholdsDraft = {
+  windowChoice: MonitorWindowChoice;
+  fromDate: string;
+  toDate: string;
+};
+
+/** A form-shaped reader: the same structural type `readLevelResourcesForm` accepts, so a FormData or a plain object works. */
+export type MonitorFormReader = {
+  get(name: string): FormDataEntryValue | null;
+  getAll?(name: string): FormDataEntryValue[];
+};
+
+/** Field names are exported because the dialog markup, the draft-restore path and the witness all have to agree on them. */
+export const MONITOR_THRESHOLD_FORM_FIELDS = {
+  windowChoice: "monitorThresholdWindow",
+  fromDate: "monitorThresholdFromDate",
+  toDate: "monitorThresholdToDate",
+} as const;
+
+export function defaultMonitorThresholdsDraft(): MonitorThresholdsDraft {
+  // Help's procedure lists the original-windows choice first, and a dialog that opened with a half-typed window
+  // would monitor a range nobody asked for.
+  return { windowChoice: "original", fromDate: "", toDate: "" };
+}
+
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Mirrors the client error DTO the thresholds module uses, so a refusal renders through the same notice path. */
+function localError(code: string): ApiResult<never> {
+  return {
+    ok: false,
+    error: {
+      code,
+      retryable: false,
+      message_key: "error.request.invalid",
+      available_actions: [],
+    },
+  };
+}
+
+/**
+ * Read the dialog's controls over the previous draft. A missing radio group keeps the previous choice rather than
+ * silently switching to the other one: the shell folds the form into the draft on every repaint, and a fold that
+ * flips the user's selection is the CB-37 class of defect this unit inherits.
+ */
+export function readMonitorThresholdsForm(
+  data: MonitorFormReader,
+  previous: MonitorThresholdsDraft = defaultMonitorThresholdsDraft(),
+): MonitorThresholdsDraft {
+  const raw = data.get(MONITOR_THRESHOLD_FORM_FIELDS.windowChoice);
+  const windowChoice: MonitorWindowChoice =
+    typeof raw === "string" && (MONITOR_WINDOW_CHOICES as readonly string[]).includes(raw)
+      ? (raw as MonitorWindowChoice)
+      : previous.windowChoice;
+  const text = (name: string): string => {
+    const value = data.get(name);
+    return typeof value === "string" ? value.trim() : "";
+  };
+  return {
+    windowChoice,
+    // The original-windows choice disables both inputs; a stale value left in the DOM must not survive the fold.
+    fromDate: windowChoice === "new" ? text(MONITOR_THRESHOLD_FORM_FIELDS.fromDate) : "",
+    toDate: windowChoice === "new" ? text(MONITOR_THRESHOLD_FORM_FIELDS.toDate) : "",
+  };
+}
+
+/**
+ * The stated reasons Monitor refuses to run a new window. Codes are stable strings because the register row and the
+ * witness both quote them, and because a message would localise away the evidence.
+ */
+export function monitorWindowIssues(draft: MonitorThresholdsDraft): string[] {
+  const issues: string[] = [];
+  if (!(MONITOR_WINDOW_CHOICES as readonly string[]).includes(draft.windowChoice)) {
+    issues.push("MT_WINDOW_CHOICE");
+  }
+  if (draft.windowChoice !== "new") return issues;
+  if (!draft.fromDate) issues.push("MT_FROM_REQUIRED");
+  else if (!ISO_DATE.test(draft.fromDate)) issues.push("MT_FROM_SHAPE");
+  if (!draft.toDate) issues.push("MT_TO_REQUIRED");
+  else if (!ISO_DATE.test(draft.toDate)) issues.push("MT_TO_SHAPE");
+  // Lexicographic compare is correct only because both are shape-checked ISO dates above.
+  const shapesOk = issues.length === 0;
+  if (shapesOk && draft.toDate < draft.fromDate) issues.push("MT_WINDOW_ORDER");
+  return issues;
+}
+
+/** Help's sentence is about the project's thresholds; an inactive one has no monitor to run, so it is refused, not skipped silently. */
+export function splitMonitorTargets(records: readonly ThresholdRecord[]): {
+  active: ThresholdRecord[];
+  inactive: ThresholdRecord[];
+} {
+  const active: ThresholdRecord[] = [];
+  const inactive: ThresholdRecord[] = [];
+  for (const record of records) {
+    if (record.status === "active") active.push(record);
+    else inactive.push(record);
+  }
+  return { active, inactive };
+}
+
+export type MonitorThresholdOutcome = {
+  thresholdId: string;
+  name: string;
+  ok: boolean;
+  /** Server error code, or the local code when the transport never answered. */
+  code: string | null;
+  run: ThresholdRunRecord | null;
+};
+
+export type MonitorThresholdsResult = {
+  outcomes: MonitorThresholdOutcome[];
+  monitored: number;
+  failed: number;
+  /** Thresholds the register carries but the monitor cannot run, counted rather than dropped. */
+  refusedInactive: number;
+  /** The window the user chose, echoed for the readout. */
+  window: { from: string; to: string } | null;
+  /**
+   * False while the monitor contract takes no dates. The witness asserts this field, so a future backend that
+   * accepts a window has to change the code as well as the verdict.
+   */
+  windowCarriedToServer: boolean;
+  levels: { normal: number; warning: number; issue: number; unknown: number };
+};
+
+/**
+ * Monitor every active threshold of the open project, one POST each, in register order. Sequential rather than
+ * Promise.all: each write appends an immutable run and may raise an issue, so a burst would interleave server-side
+ * sequence numbers for no user-visible gain. A failure never aborts the batch - it is recorded on that threshold and
+ * the loop continues, which is what lets the readout name exactly what did not run.
+ */
+export async function monitorAllThresholds(
+  transport: ApiTransport,
+  context: ProjectContext,
+  records: readonly ThresholdRecord[],
+  draft: MonitorThresholdsDraft,
+  onProgress?: (done: number, total: number) => void,
+): Promise<ApiResult<MonitorThresholdsResult>> {
+  const issues = monitorWindowIssues(draft);
+  if (issues.length > 0) return localError(issues[0] ?? "MT_WINDOW_CHOICE");
+  const { active, inactive } = splitMonitorTargets(records);
+  const outcomes: MonitorThresholdOutcome[] = [];
+  const levels = { normal: 0, warning: 0, issue: 0, unknown: 0 };
+  for (let index = 0; index < active.length; index += 1) {
+    const record = active[index]!;
+    const result = await monitorThreshold(transport, context, record.thresholdId);
+    if (!result.ok) {
+      outcomes.push({ thresholdId: record.thresholdId, name: record.name, ok: false, code: result.error.code, run: null });
+      levels.unknown += 1;
+    } else {
+      outcomes.push({ thresholdId: record.thresholdId, name: record.name, ok: true, code: null, run: result.data.run });
+      if (result.data.run.level === "normal") levels.normal += 1;
+      else if (result.data.run.level === "warning") levels.warning += 1;
+      else if (result.data.run.level === "issue") levels.issue += 1;
+      else levels.unknown += 1;
+    }
+    onProgress?.(index + 1, active.length);
+  }
+  return {
+    ok: true,
+    data: {
+      outcomes,
+      monitored: outcomes.filter((o) => o.ok).length,
+      failed: outcomes.filter((o) => !o.ok).length,
+      refusedInactive: inactive.length,
+      window: draft.windowChoice === "new" ? { from: draft.fromDate, to: draft.toDate } : null,
+      windowCarriedToServer: false,
+      levels,
+    },
+  };
+}
