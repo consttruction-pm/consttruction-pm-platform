@@ -1,4 +1,4 @@
-SC-33 witness-lane preflight, 2026-12-16T00:28:22Z.
+SC-33 witness-lane preflight, 2026-12-16T00:56:16Z.
 These are guard legs only: no RAM window was taken and no product leg executed. The lane lives outside the repo
 at %%LOCALAPPDATA%%\cubi-gates\sc33-witness-build (sc33-prebuild.py, sc33-watch.py, arm-sc33.ps1) and beside
 this bundle (sc33-probe/run-gates-sc33.py). Every rc below is the command's own, captured before any pipe.
@@ -9,13 +9,13 @@ worktree at the moment these legs ran: clean
    -> rc=0 EXPECTED
 
 == prebuild --selftest (floor read + the control that a build is still required)
-   free_gb() = 1.9035415649414062 | sane: True
+   free_gb() = 1.22698974609375 | sane: True
    artifacts_fresh: False | artifacts absent: landing-entry.js False main.bundle.js False
    control: a build is required before the queue can be armed = True
    -> rc=0 EXPECTED
 
 == prebuild --census-probe (a hanging census must return a marker, never escape)
-   census normal: 'python=8 node=0 chrome=20 msedge=0' | non-empty: True
+   census normal: 'python=11 node=0 chrome=28 msedge=0' | non-empty: True
    census under hang: 'census unavailable: TimeoutExpired' | escaped: None
    budget restored: True | census works again: True
    CENSUS_PROBE PASS
@@ -33,24 +33,60 @@ worktree at the moment these legs ran: clean
 
 lock left behind by the refused arm: no
 
+== count-leg-floors.py (where the runner's tally floors come from: declarations, not a run)
+      test_scenario_source_links.py                   10
+      TOTAL B = 170 over 9 files
+   == leg C/D single file test_help_quote_pairing.py = 7 tests
+   == leg C/D single file test_scenario_merge.py = 49 tests
+   == leg F: the four client files
+      scenario-api.test.ts                    12
+      scenario-reasons.test.ts                 6
+      scenario-merge-dialog.test.ts           34
+      scenario-difference-report.test.ts      17
+      TOTAL F = 69
+   == leg G: everything `npm test` collects
+      src/*.test.ts files 196, declared tests 2271
+      harness-selectors.test.mjs 2
+      TOTAL G floor = src 2271 + preview-server 16 + harness-selectors 2 = 2289
+   -> rc=0 EXPECTED
+
+== run-gates-sc33.py --selftest-floors (the tally guard must pass a full reading and fail a short one)
+   floor selftest B: parsed 170 (want 170) reaches=True (want True) ok
+   floor selftest B: parsed 7 (want 7) reaches=False (want False) ok
+   floor selftest C: parsed 7 (want 7) reaches=True (want True) ok
+   floor selftest D: parsed 49 (want 49) reaches=True (want True) ok
+   floor selftest F: parsed 69 (want 69) reaches=True (want True) ok
+   floor selftest F: parsed 0 (want 0) reaches=False (want False) ok
+   floor selftest G: parsed 2289 (want 2289) reaches=True (want True) ok
+   floor selftest G: parsed 2200 (want 2200) reaches=False (want False) ok
+   FLOOR SELFTEST PASS (8 cases, 0 bad)
+   -> rc=0 EXPECTED
+
 == arm-sc33.ps1 -Pin deadbeef (wrong pin must abort, rc 1)
-   worktree C:\Users\SAAM FF\Documents\GitHub\cubi-line2-sc33 head=7326d33dd dirty=0
-   ABORT the witness must measure the head the PR proposes (deadbeef), not 7326d33dd
+   worktree C:\Users\SAAM FF\Documents\GitHub\cubi-line2-sc33 head=6da3835a1 dirty=0
+   ABORT the witness must measure the head the PR proposes (deadbeef), not 6da3835a1
    -> rc=1 EXPECTED
 
 == run-gates-sc33.py armed without the flag (must stop at the order guard, rc 2)
    ABORT #2480's queue has not reached a verdict (gates-2480-carried3.log). Its legs own the window; re-run with --ignore-order only if that lane is genuinely finished.
    -> rc=2 EXPECTED
 
-== run-gates-sc33.py --preflight --ignore-order on the clean lane (must report the head and the leg list)
+== run-gates-sc33.py --preflight --ignore-order on the clean lane (must report head, deps, floors)
    prior lane state: ignored by flag
-   start 2026-12-16T00:28:28Z tree=ba688c4f3de28cb7dda0ec594d12bd3d7079b717
-   head 7326d33dd558bade0a37617985694ca6b78e2cd9 dirty=no
+   start 2026-12-16T00:57:52Z tree=e80178cc0fe03dfb3d767b46766d812bbea38db9
+   head 6da3835a130577b175a1d0ffb5994436ff29aedb dirty=no
    manifest apps/web/package.json blob 41e9d32ee42d6b847c26ca44c1c51d0a0db9f697
    manifest apps/web/package-lock.json blob 1788d5b14bbc7646ab14534c5d95644c12decbf8
    deps: .bin,.package-lock.json,@esbuild,@types,esbuild,tsx,typescript,undici-types
-   PREFLIGHT ok: order guard passed, head 7326d33dd is committed and clean, deps resolve. Legs would be A sc33-final-gates, B test_scenario_*, C test_help_quote_pairing, D test_scenario_merge, E npm run 
+   PREFLIGHT ok: order guard passed, head 6da3835a1 is committed and clean, deps resolve. Legs would be A sc33-final-gates, B test_scenario_*, C test_help_quote_pairing, D test_scenario_merge, E npm run 
    -> rc=0 EXPECTED
+
+== run-gates-sc33.py --preflight --ignore-order with one tracked file deleted (the tree guard must convict a deletion, not only an edit)
+   prior lane state: ignored by flag
+   start 2026-12-16T00:58:02Z tree=e80178cc0fe03dfb3d767b46766d812bbea38db9
+   head 6da3835a130577b175a1d0ffb5994436ff29aedb dirty=yes
+   ABORT the unit worktree is not clean; legs must measure a committed tree
+   -> rc=2 EXPECTED
 
 lock left behind by the preflight: no
 
