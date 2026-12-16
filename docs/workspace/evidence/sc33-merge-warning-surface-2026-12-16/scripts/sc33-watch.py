@@ -59,6 +59,28 @@ def log(*a):
     print(line, flush=True)
 
 
+def _fatal(kind, value, tb):
+    """Put an uncaught exception into this lane's own log, because nothing else is watching this process.
+
+    The watcher is spawned detached from the build lane and its console is not captured, so a crash here would otherwise
+    leave a log that stops mid-sentence — the shape #2480's `carried7` queue produced, and the reason the witness lane is
+    given the same treatment. Planned exits (`sys.exit(2..5)` for a refused window or a stale bundle) are not errors and
+    never reach this hook; only an unexpected one does, and then `rc` is the interpreter's own 1.
+    """
+    import traceback
+    try:
+        log("DIED unhandled %s: %s" % (kind.__name__, str(value)[:280]))
+        for _l in "".join(traceback.format_exception(kind, value, tb)).rstrip().split("\n"):
+            log("   " + _l)
+        log("EXIT rc=1 (an uncaught exception exits 1, whatever the log says next)")
+    except Exception:
+        pass
+    sys.__excepthook__(kind, value, tb)
+
+
+sys.excepthook = _fatal
+
+
 def ps(cmd):
     return subprocess.run(["powershell", "-NoProfile", "-Command", cmd], capture_output=True).stdout \
         .decode("utf-8", "replace").replace("\x00", "").strip()

@@ -95,17 +95,34 @@ if ((Test-Path $preLog) -and ((Get-Item $preLog).Length -ne $logBefore)) { Write
 Write-Output "three legs ok, prebuild log still at $logBefore B"
 
 # --- spawn ---
-$cl = '"' + $py + '" -u "' + $d + '\sc33-prebuild.py"'
+# Why a batch file: Win32_Process Create is CreateProcess, which has no shell, so a `> file 2>&1` written on the command
+# line below would arrive at python as two extra argv strings and capture nothing. That is how #2480's carried7 queued for
+# 166 minutes, died between two WAIT lines, and left no trace of the reason. The lane log is still the authority — the
+# script writes its own DIED/traceback there now — but stdout is captured too, and a lane whose stdout file never appears
+# is refused here rather than launched blind.
+$q = [string][char]34
+$preOut = "$d\sc33-prebuild.out"
+$preBat = "$d\arm-sc33-spawn.cmd"
+if (Test-Path $preOut) { Write-Output "ABORT $preOut already exists - a prebuild lane is or was writing there"; exit 1 }
+if (Test-Path $preBat) { Remove-Item $preBat -Force }
+Set-Content -Path $preBat -Encoding ascii -Value ("@echo off`r`n" + $q + $py + $q + " -u " + $q + $d + "\sc33-prebuild.py" +
+                                                  $q + " > " + $q + $preOut + $q + " 2>&1")
+Write-Output ("batch: " + (Get-Content $preBat -Raw).Trim())
+$cl = "cmd.exe /c " + $q + $q + $preBat + $q + $q
 Write-Output ("command line: " + $cl)
 $r = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = $cl }
 Write-Output ("CREATE rc=" + $r.ReturnValue + " pid=" + $r.ProcessId)
 if ($r.ReturnValue -ne 0) { Write-Output "ABORT WMI spawn refused"; exit 1 }
 Start-Sleep -Seconds 25
+if (-not (Test-Path $preOut)) { Write-Output "ABORT no stdout file at $preOut, so the redirect is not honoured"; exit 1 }
+Write-Output ("stdout captured at $preOut (" + (Get-Item $preOut).Length + " B after 25 s)")
 $python = @(Get-CimInstance Win32_Process | Where-Object { $_.Name -eq "python.exe" -and
               $_.CommandLine -like "*sc33-prebuild.py*" })
 if ($python.Count -eq 0) { Write-Output "ABORT no prebuild python after 25 s - the arm died on start"; exit 1 }
 $ppid = $python[0].ParentProcessId
 $parent = (Get-CimInstance Win32_Process -Filter "ProcessId=$ppid" -ErrorAction SilentlyContinue).Name
-Write-Output ("prebuild python pid=" + $python[0].ProcessId + " parent=" + $parent + " (wmiprvse means the queue is outside this shell's tree)")
+Write-Output ("prebuild python pid=" + $python[0].ProcessId + " parent=" + $parent + " (cmd.exe is expected now: the lane "
+              + "runs inside the WMI-spawned batch, and that batch's parent is wmiprvse, which is what keeps the queue "
+              + "alive after this shell closes)")
 Write-Output "--- prebuild log tail"
 if (Test-Path $preLog) { Get-Content $preLog -Tail 4 } else { Write-Output "ABORT no prebuild log after 25 s"; exit 1 }

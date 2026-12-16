@@ -56,6 +56,28 @@ def log(*a):
     print(line, flush=True)
 
 
+def _fatal(kind, value, tb):
+    """Put an uncaught exception into this lane's own log before the interpreter prints it to a console nobody keeps.
+
+    `arm-sc33.ps1` starts this script through Win32_Process Create with no redirect at all, because CreateProcess has no
+    shell and a `> file 2>&1` there would reach python as extra argv — the very defect that made #2480's `carried7` death
+    unattributable after 166 queued minutes. The log is the only durable record of this lane, so the traceback belongs in
+    it. Planned refusals still exit with their own codes and never reach here: an excepthook sees unhandled errors only.
+    """
+    import traceback
+    try:
+        log("DIED unhandled %s: %s" % (kind.__name__, str(value)[:280]))
+        for _l in "".join(traceback.format_exception(kind, value, tb)).rstrip().split("\n"):
+            log("   " + _l)
+        log("EXIT rc=1 (an uncaught exception exits 1, whatever the log says next)")
+    except Exception:
+        pass
+    sys.__excepthook__(kind, value, tb)
+
+
+sys.excepthook = _fatal
+
+
 def free_gb():
     import ctypes
 

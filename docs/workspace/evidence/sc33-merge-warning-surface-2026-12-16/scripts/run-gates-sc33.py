@@ -528,7 +528,23 @@ def main():
 
 
 if __name__ == "__main__":
+    # Why the shape of this tail: #2480's `carried7` queued 166 minutes, stopped between two WAIT lines, and left no
+    # trace of how, because its launcher's `> file 2>&1` was handed to CreateProcess (no shell) and the runner had no
+    # crash branch. A RAM window on this host is waited out in hours, so an unattributed stop costs the next reader the
+    # whole lane. Every exit — pass, red, refused, or thrown — now ends with an EXIT rc= line, and a thrown one writes
+    # its own traceback between the WAIT lines instead of into nowhere.
+    _rc = 1
     try:
-        sys.exit(main())
+        _rc = main()
+    except SystemExit as _e:
+        _rc = _e.code if isinstance(_e.code, int) else 1
+    except BaseException:
+        import traceback
+        emit("DIED %s after %d log lines, %d of them WAIT: an unhandled exception, not a verdict"
+             % (now(), len(log_lines), sum(1 for x in log_lines if " WAIT " in x)))
+        emit(traceback.format_exc().rstrip())
+        _rc = 9
     finally:
         LOCK.unlink(missing_ok=True)
+    emit("EXIT rc=%d" % _rc)
+    sys.exit(_rc)
