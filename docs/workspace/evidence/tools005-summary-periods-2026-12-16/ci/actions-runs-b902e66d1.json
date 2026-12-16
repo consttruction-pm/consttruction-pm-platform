@@ -1,0 +1,49 @@
+{
+  "measured_utc": "2026-12-16T09:04:40.186Z",
+  "instrument": "gh api actions/runs?head_sha + the 12-poll watcher in ci-watch-b902e66d1.log",
+  "head": "b902e66d14c05b04d463719273254cbc3e528a83",
+  "all_completed": true,
+  "all_success": true,
+  "runs": [
+    {
+      "name": "ConstructionPM Web CI",
+      "status": "completed",
+      "conclusion": "success",
+      "attempt": 1,
+      "started": "2026-12-16T08:48:33Z",
+      "updated": "2026-12-16T08:52:56Z",
+      "url": "https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49757015269",
+      "path": ".github/workflows/web.yml"
+    },
+    {
+      "name": "Client Typecheck",
+      "status": "completed",
+      "conclusion": "success",
+      "attempt": 1,
+      "started": "2026-12-16T08:48:33Z",
+      "updated": "2026-12-16T08:50:04Z",
+      "url": "https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49757015349",
+      "path": ".github/workflows/client-typecheck.yml"
+    },
+    {
+      "name": "PostgreSQL Integration",
+      "status": "completed",
+      "conclusion": "success",
+      "attempt": 1,
+      "started": "2026-12-16T08:48:33Z",
+      "updated": "2026-12-16T08:50:13Z",
+      "url": "https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49757015248",
+      "path": ".github/workflows/postgres-integration.yml"
+    },
+    {
+      "name": "ConstructionPM CI",
+      "status": "completed",
+      "conclusion": "success",
+      "attempt": 1,
+      "started": "2026-12-16T08:48:33Z",
+      "updated": "2026-12-16T09:03:44Z",
+      "url": "https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49757015160",
+      "path": ".github/workflows/ci.yml"
+    }
+  ]
+}

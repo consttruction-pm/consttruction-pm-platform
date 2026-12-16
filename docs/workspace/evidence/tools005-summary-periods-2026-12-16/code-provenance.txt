@@ -182,3 +182,38 @@ Run 06 — the same witness on the second merged tree
                 marker, bound_head=71def6ad2, bound_tree=c4e3236c00e2eb973a45b4bfbf01a0c51a560771,
                 head_reflog_entries_after_this_commit=0, tracked_changes_inside_this_window=none — the leg
                 ran on exactly the bound tree, with no documentation delta to excuse.
+
+=== witness run 07, the third merged tree (2026-12-16T09:02:24Z .. 09:04:37Z) ===
+head_bound=b902e66d14c05b04d463719273254cbc3e528a83 tree=37e1546e768109864976942d951e36d2ca8b25f4
+merge_3=origin/main 72547d648 (ADM-005 #2489/#2490 + identify_project_risks #2491) merged into 9fbe495ae;
+  conflicts in 2 paths, both pure unions, resolved by tools/resolve-merge3.mjs (marker census 1/1/1,
+  both sides' content asserted present); 174 branch-only + 36 main-only paths byte-identical, 0 lost
+preview=http://127.0.0.1:4297 windows_pid=16292 database=tools005-run7-20261216-123225.sqlite3
+health=production=false read_only=false demo_data=true seed=cubi-preview-seed.v4 projects=5 activities=560
+bundle_precondition=dist/web/src/main.bundle.js on disk sha256 b1322c8b5c7031efb622c5b61d9f56a2e282fe80f6e934edea3276baf1e8ee3c
+  == the digest the merge-3 build leg recorded in gates/tools005-merge3-client-legs.txt (the script exits 67
+  if they disagree, so the run could not have executed on a bundle the gates never measured)
+bundle_served=5,633,735 bytes sha256 b1322c8b… (GET /dist/main.bundle.js == disk == gate build)
+sheet=apps/web/styles.css disk sha256 c488e6672196f17d607e4bb3bd9a3ab2ac87505d4903f66ce903059750b31dc0 == served, match=yes
+result=pass 8/8 scenarios, 0 exceptions, 0 console errors, 0 API failures
+  captured=2026-12-16T09:03:08.468Z finished=2026-12-16T09:04:31.967Z
+  gitHead=testedCodeSha=b902e66d14c05b04d463719273254cbc3e528a83
+  lastCellText=2026-12-16T09:03:35.790847Z (run 06: 08:14:36.033981Z) — the register's per-run stamp
+images=run07/: 9 png, digests in run07-png-md5.txt
+  comparison=corrected to identical=2 differing=7 by tools/tools005-run07-imagecmp.mjs; the line the runner
+    appended (png_run06=10 identical=1 differing=8) counted its own summary lines as png entries. The
+    corrected instrument reproduces the recorded run05-vs-run06 3/6 split as its control.
+  pixel_split=tools/tools005-run07-pixdiff.py (PIL, threshold 8, must-differ + must-match controls green):
+    S1 and S8 have no pixel differing; S2 in-dialog 86,695 (save notice + stamp); S3/S7 in-dialog 2,668 vs
+    outside 9,503; S4 5,369 vs 10,387; S5 11,080 vs 12,282 (its own report records sample+geometry changed);
+    S6-warning confined to x=1168..1309. Where an image moved and its asserted DOM state did not, the
+    movement is in the Administration panel behind the dialog and the right rail, which this witness does
+    not assert.
+attribution=gates/tools005-run07-serving.txt bound to b902e66d1 / 37e1546e…, window
+  2026-12-16T09:02:24.568Z .. 09:04:37.866Z, tracked_changes_inside_this_window=none
+stop=taskkill without /F was refused by policy; pid 16292 left running and disclosed rather than killed
+ci=the four runs PR #2486 opened on b902e66d1 started 2026-12-16T08:48:33Z and all completed success
+  (Client Typecheck 08:50:04Z, PostgreSQL Integration 08:50:13Z, ConstructionPM Web CI 08:52:56Z,
+  ConstructionPM CI 09:03:44Z). Watcher: gates/ci-watch-b902e66d1.log; machine record:
+  ci/actions-runs-b902e66d1.json. The account-wide zero-step refusal recorded on 2026-12-15/16 morning is
+  superseded by this measurement, not rewritten.
