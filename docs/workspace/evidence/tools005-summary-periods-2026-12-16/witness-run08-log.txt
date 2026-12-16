@@ -1,0 +1,39 @@
+stored summarize_periods {"by_calendar":true,"by_financial_period":false,"wbs_interval":"month","resource_interval":"month"} revision=0
+
+[S1] Options tab paints Help's four summarization controls in the stored states
+  captured tools005-summary-periods-v26\S1-options-summarization-section.png
+  PASS S1. Options tab paints Help's four summarization controls in the stored states
+
+[S2] a changed mark saves through the administration route and reads back on Refresh
+  captured tools005-summary-periods-v26\S2-options-saved-read-back.png
+  PASS S2. a changed mark saves through the administration route and reads back on Refresh
+staged T5-STAGE-MXQ9VMNQ on A100/RPS-CIVIL-CREW with 2 monthly buckets
+
+[S3] Tools > Summarize states the administrator's marks and the rule that follows
+  captured tools005-summary-periods-v26\S3-dialog-states-marks-and-rule.png
+  PASS S3. Tools > Summarize states the administrator's marks and the rule that follows
+
+[S4] the run stores the spreads the marked box promises and each row states its own
+  captured tools005-summary-periods-v26\S4-run-stored-spreads.png
+  PASS S4. the run stores the spreads the marked box promises and each row states its own
+
+[S5] the dialog prints the register's stored spreads row for row
+  captured tools005-summary-periods-v26\S5-register-spreads-printed.png
+  PASS S5. the dialog prints the register's stored spreads row for row
+
+[S6] marking both boxes raises the doubling warning and states what the dictionary did
+  captured tools005-summary-periods-v26\S6-both-boxes-marked-warning.png
+  captured tools005-summary-periods-v26\S6-both-marked-run-rows.png
+  PASS S6. marking both boxes raises the doubling warning and states what the dictionary did
+
+[S7] clearing both boxes stores no new spread and leaves the earlier rows standing
+  captured tools005-summary-periods-v26\S7-cleared-boxes-keep-old-spreads.png
+  PASS S7. clearing both boxes stores no new spread and leaves the earlier rows standing
+
+[S8] the same section renders in the page's Persian captions
+  captured tools005-summary-periods-v26\S8-persian-section-and-dialog.png
+  PASS S8. the same section renders in the page's Persian captions
+
+wrote C:\Users\SAAM FF\Documents\GitHub\cubi-util002c\apps\web\e2e\artifacts\tools005-summary-periods-v26\witness-report.json
+scenarios=8 pass=8 exceptions=0 consoleErrors=0 apiFailures=0
+witness_exit=0

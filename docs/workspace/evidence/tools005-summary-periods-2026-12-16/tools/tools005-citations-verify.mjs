@@ -10,9 +10,11 @@ const ROOT = "C:/Users/SAAM FF/Documents/GitHub/cubi-util002c/";
 const PLAN = [
   ["src/construction_pm/deployment/migrations.py", 1108, "def _initialize_summarize_periods"],
   ["src/construction_pm/deployment/migrations.py", 1439, "def _initialize_summary_register"],
-  ["src/construction_pm/deployment/migrations.py", 1600, "external-application-dictionary"],
-  ["src/construction_pm/deployment/migrations.py", 1606, "project-administration-summarize-periods"],
-  ["src/construction_pm/deployment/migrations.py", 1610, "project-summary-register"],
+  // The three registry-tail citations moved when merge 4 renumbered this unit's steps 54/55 to 55/56; the
+  // verifier's own "first occurrence at" line is the source of these numbers, not memory.
+  ["src/construction_pm/deployment/migrations.py", 1625, "external-application-dictionary"],
+  ["src/construction_pm/deployment/migrations.py", 1637, "project-administration-summarize-periods"],
+  ["src/construction_pm/deployment/migrations.py", 1641, "project-summary-register"],
   ["src/construction_pm/administration_persistence.py", 686, "self.summarize_periods.validate"],
   ["src/construction_pm/administration_persistence.py", 1714, "summarize_periods text not null default"],
   ["src/construction_pm/summarize.py", 382, "def rollup_periods"],

@@ -40,24 +40,40 @@ function* walk(dir) {
 }
 
 /** Does any suite input name this path in a way that would make it read the file? A bare prose mention in a
- *  doc is not a read; the primitives below are the ones that actually open something. */
+ *  doc is not a read; the primitives below are the ones that actually open something.
+ *
+ *  The corpus is loaded and lower-cased ONCE per input set, not once per changed path. The first two merge-4
+ *  runs of this instrument were stopped by the tool harness at its wall-clock cap (25 and 28 minutes) with the
+ *  transcript unwritten, and the cost was not the verdict: the old readersOf re-opened every input file for
+ *  every changed path, so a merge that moved 61 paths asked for 61 x 2,068 = 126k file opens on a 2-core host.
+ *  The predicate tested here is byte-for-byte the same one (`line.includes(needle)`, plus the base-name catch
+ *  for needles longer than 12 characters); only the I/O moved out of the inner loop. */
 const OPEN = /(open\(|Path\(["']|read_text|read_bytes|\.exists\(\)|is_file\(|glob\(|rglob\(|os\.path\.join|joinpath|getcwd|abspath|realpath)/;
-function readersOf(target, inputs) {
-  const hits = [];
-  const parts = target.split("/");
-  const needle = parts.slice(-2).join("/").toLowerCase();
-  const base = parts.slice(-1)[0].toLowerCase();
-  for (const f of inputs) {
+function loadCorpus(files) {
+  const corpus = [];
+  for (const f of files) {
     let text;
     try {
       text = readFileSync(f, "utf8");
     } catch {
       continue;
     }
-    for (const raw of text.split(/\r?\n/)) {
-      const line = raw.toLowerCase();
+    const lines = text.split(/\r?\n/);
+    corpus.push({ where: relative(ROOT, f).replace(/\\/g, "/"), lines, lower: lines.map((l) => l.toLowerCase()) });
+  }
+  return corpus;
+}
+function readersOf(target, corpus) {
+  const hits = [];
+  const parts = target.split("/");
+  const needle = parts.slice(-2).join("/").toLowerCase();
+  const base = parts.slice(-1)[0].toLowerCase();
+  for (const entry of corpus) {
+    const { lines, lower } = entry;
+    for (let i = 0; i < lower.length; i += 1) {
+      const line = lower[i];
       if (!line.includes(needle) && !(needle.length > 12 && line.includes(base))) continue;
-      hits.push({ where: relative(ROOT, f).replace(/\\/g, "/"), line: raw.trim().slice(0, 160), opens: OPEN.test(raw) });
+      hits.push({ where: entry.where, line: lines[i].trim().slice(0, 160), opens: OPEN.test(lines[i]) });
     }
   }
   return hits;
@@ -73,8 +89,8 @@ if (selftest) {
   writeFileSync(reader, `DOC = Path("docs/deploy/PRODUCTION_VERCEL.md")\nprint(DOC.read_text())\n`);
   const mentioner = join(dir, "mentions_test.py");
   writeFileSync(mentioner, `# the /login no-store HIT is recorded in docs/deploy/PRODUCTION_VERCEL.md by hand\n`);
-  const r = readersOf("docs/deploy/PRODUCTION_VERCEL.md", [reader]);
-  const m = readersOf("docs/deploy/PRODUCTION_VERCEL.md", [mentioner]);
+  const r = readersOf("docs/deploy/PRODUCTION_VERCEL.md", loadCorpus([reader]));
+  const m = readersOf("docs/deploy/PRODUCTION_VERCEL.md", loadCorpus([mentioner]));
   const rOpen = r.filter((h) => h.opens).length;
   const mOpen = m.filter((h) => h.opens).length;
   console.log(`selftest: real_read_opens=${rOpen} prose_mention_opens=${mOpen}`);
@@ -86,24 +102,29 @@ if (selftest) {
   process.exit(0);
 }
 
-const suiteInputs = [];
+const t0 = Date.now();
+const suiteFiles = [];
 for (const r of SUITE_INPUT_ROOTS) {
   const p = join(ROOT, r);
-  if (statSync(p, { throwIfNoEntry: false })?.isDirectory()) suiteInputs.push(...walk(p));
-  else if (statSync(p, { throwIfNoEntry: false })?.isFile()) suiteInputs.push(p);
+  if (statSync(p, { throwIfNoEntry: false })?.isDirectory()) suiteFiles.push(...walk(p));
+  else if (statSync(p, { throwIfNoEntry: false })?.isFile()) suiteFiles.push(p);
 }
-const clientInputs = [...walk(join(ROOT, "apps/web/src")), ...walk(join(ROOT, "apps/web/e2e"))];
+const clientFiles = [...walk(join(ROOT, "apps/web/src")), ...walk(join(ROOT, "apps/web/e2e"))];
+const suiteCorpus = loadCorpus(suiteFiles);
+const clientCorpus = loadCorpus(clientFiles);
+const corpusSeconds = ((Date.now() - t0) / 1000).toFixed(1);
 
 const [before, after, outPath] = process.argv.slice(2).filter((a) => a !== "--selftest");
 if (!before || !after || !outPath) throw new Error("need <head-before> <head-after> <out-txt>");
 
+const tScan = Date.now();
 const changed = git(["diff", "--name-only", before, after]).split(/\r?\n/).filter(Boolean);
 const rows = [];
 let blocking = 0;
 for (const p of changed) {
-  const sHits = readersOf(p, suiteInputs);
+  const sHits = readersOf(p, suiteCorpus);
   const sOpens = sHits.filter((h) => h.opens);
-  const cHits = readersOf(p, clientInputs);
+  const cHits = readersOf(p, clientCorpus);
   const cOpens = cHits.filter((h) => h.opens);
   if (sOpens.length || cOpens.length) blocking += 1;
   rows.push({
@@ -134,6 +155,8 @@ const lines = [
   `before_full=${git(["rev-parse", before]).trim()}`,
   `after_full=${git(["rev-parse", after]).trim()}`,
   `after_tree=${git(["rev-parse", `${after}^{tree}`]).trim()}`,
+  `instrument=revision 2, corpus read once instead of once per changed path`,
+  `corpus_files=${suiteCorpus.length}+${clientCorpus.length} corpus_load_seconds=${corpusSeconds} scan_seconds=${((Date.now() - tScan) / 1000).toFixed(1)}`,
   `paths_changed=${changed.length}`,
   changed.map((p) => `  changed ${p}`).join("\r\n"),
   rows.map((r) => `  ${r.path}: suite_reads=${r.suite_reads} suite_mentions=${r.suite_mentions} client_reads=${r.client_reads} client_mentions=${r.client_reads ? r.client_mentions : 0}`).join("\r\n"),

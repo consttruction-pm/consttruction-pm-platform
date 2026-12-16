@@ -43,7 +43,7 @@ wait_free () {
   local label="$1"
   while true; do
     local foreign
-    foreign=$(powershell -NoProfile -ExecutionPolicy Bypass -File "$ROOT/e2e-tmp/foreign-pytest-count.ps1" 2>/dev/null | tr -d '[:space:]')
+    foreign=$(powershell -NoProfile -ExecutionPolicy Bypass -File "$BUNDLE/tools/foreign-pytest-count.ps1" 2>/dev/null | tr -d '[:space:]')
     [ "${foreign:-1}" = "0" ] && break
     echo "wait=$label foreign_pytest=$foreign $(date -u +%FT%TZ)" >> "$LOG"
     sleep 60
@@ -126,7 +126,7 @@ for list in "$WORK"/lists/chunk-*; do
 done
 
 echo "suite_end=$(date -u +%FT%TZ) total_elapsed=$(( $(date +%s) - START ))s failed=$FAILED" >> "$LOG"
-node "$ROOT/e2e-tmp/tools005-suite-sum.mjs" >> "$LOG" 2>&1
+node "$BUNDLE/tools/tools005-suite-sum.mjs" >> "$LOG" 2>&1
 echo "sum_exit=$?" >> "$LOG"
 [ "$FAILED" -eq 0 ] && echo done > "$WORK/suite.done"
 echo "SUITE_FINISHED failed=$FAILED"
