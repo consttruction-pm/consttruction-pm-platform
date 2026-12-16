@@ -1,0 +1,53 @@
+# why the reconcile bundle's scope control reports CHECK against this tree, line 3, 2026-12-16
+
+`ledger-matrix-scope.py` (in `line3-ledger-reconcile-2026-12-16/`) was written for PR #2492 and
+compares live `origin/main` against the working copy, expecting that PR's own shape: five touched
+requirement rows, five added §2.1 rows sitting at the top of the history table, nothing else
+different. Run from this branch it says:
+
+```
+main_rows base=104 head=104
+history_rows base=116 head=117 delta=+1
+main_shape_problems base=0 head=0
+history_shape_problems base=0 head=0
+main_rows_touched=0 ids=[]
+history_new_rows=5
+history_tail=112 base=116
+history_content_preserved=False chars=277207
+negative_control_history=True
+main_rows_identical=104 of 104
+outside_tables_identical=False
+VERDICT=CHECK
+```
+
+Two of those lines are this PR working as intended and three are this PR making an earlier
+instrument's assumption stale. All five are named rather than hidden.
+
+`main_rows base=104 head=104`, `main_rows_touched=0 ids=[]` and `main_rows_identical=104 of 104`
+are the point of the change: no requirement row moved, so no token, status or evidence cell of any
+row changed. #2492 touched five rows; this branch touches none.
+
+`history_new_rows=5` is the first stale assumption. That field is built by scanning the six newest
+history rows for the five subject tokens #2492 hard-coded into `ADDED`, and this branch's row opens
+with `evidence-bundle traceability`, which is not one of them. So the tool counts its own five and
+ignores the sixth.
+
+`history_content_preserved=False chars=277207` is the second. `tail = head_rows[len(added):]` skips
+five rows to get to "the copied part", and because this branch's row was inserted at the top of the
+table, that window now begins one row late: it drops this branch's row and keeps one of #2492's. The
+comparison is therefore 112 rows against the base table's 116 (`history_tail=112 base=116`), which
+cannot be equal whatever the text says. The `chars=277207` figure is the length of that misaligned
+window, not this PR's insertion size, and is quoted here only to show the field is being computed,
+not skipped. #2492's own transcript recorded 276,687 with the window aligned. The control beside it
+still reports `negative_control_history=True`, so the flattening is not blind.
+
+`outside_tables_identical=False` is the same effect one level up: §2.2 is prose and a table outside
+both tracked tables, and #2492 promised not to add one. It did not, so its invariant no longer holds
+for a later commit — and the field says so instead of passing quietly.
+
+`VERDICT=CHECK` is what the tool returns when its expectations do not match. Note that it exits 0
+while printing that: the verdict is the signal, not the exit code, which is why this unit's gate
+greps for the string rather than trusting `$?`. A per-PR control cannot certify a later PR; the
+controls for this change are `ledger-map-scope.py` in this bundle — additive-only proof, the
+requirement table byte-identical, history +1 row, anchor and head/tail preservation, the diff's
+deletions counted, and a planted-mutation control — plus `ledger-map-gate.txt`.
