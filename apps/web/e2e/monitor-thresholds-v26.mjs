@@ -292,13 +292,23 @@ async function probe(page) {
  * reopens the freshly rendered one, so "settled" means open again with no busy marker and the
  * family's own condition met. The predicate runs in Node over the probe, so a slow read is waited
  * out instead of being asserted against a half-painted dialog.
+ *
+ * Run 3 added the loaded half of that contract. The renderer paints neither `data-mt-busy` nor
+ * `data-mt-progress` while the *first* register read is in flight - it only swaps the caption to
+ * "Loading the project's thresholds…" (workspace-dialogs.ts:3044, :3055-3061, :3102-3104) - so
+ * `busyNotes === 0` was already true on the very first probe and settle() returned a dialog that had
+ * not read anything yet. Waiting for the count, or for the error that replaces it, is what makes
+ * scenario 1's claim ("opens onto a register read of its own") a measurement: a read that never lands
+ * now reports SETTLE_TIMEOUT with the last paint, instead of a false "not a register count".
  */
+const landed = (painted) => painted.error !== null || paintedCounts(painted.source) !== null;
+
 async function settle(page, check = () => true, timeoutMs = 25000) {
   const deadline = Date.now() + timeoutMs;
   let last = null;
   while (Date.now() < deadline) {
     last = await probe(page);
-    if (last.open && last.busyNotes === 0 && check(last)) return last;
+    if (last.open && last.busyNotes === 0 && landed(last) && check(last)) return last;
     await sleep(120);
   }
   throw new Error(`SETTLE_TIMEOUT: ${JSON.stringify(last).slice(0, 600)}`);
@@ -394,10 +404,19 @@ async function capture(page, name) {
   screenshotDigests[name] = digest;
 }
 
-/** "N active and M disabled thresholds in the open project." as painted. */
+/**
+ * "N active and M disabled thresholds in the open project." as painted - in both locales the renderer
+ * offers (workspace-dialogs.ts:3055-3061), because scenario 14 settles the dialog under Persian and a
+ * reader that only knows the English caption would report an unlanded read there. The digits are ASCII
+ * in both: the caption interpolates JS numbers, and `esc()` does not rewrite them.
+ */
+const COUNT_PATTERNS = [/(\d+) active and (\d+) disabled/, /(\d+) آستانهٔ فعال و (\d+) غیرفعال/];
 function paintedCounts(source) {
-  const match = /(\d+) active and (\d+) disabled/.exec(source ?? "");
-  return match ? { active: Number(match[1]), disabled: Number(match[2]) } : null;
+  for (const pattern of COUNT_PATTERNS) {
+    const match = pattern.exec(source ?? "");
+    if (match) return { active: Number(match[1]), disabled: Number(match[2]) };
+  }
+  return null;
 }
 
 async function main() {
