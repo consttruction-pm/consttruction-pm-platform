@@ -50,18 +50,18 @@ The static half is `scripts/sc33-final-gates.py`, which recomputes 39 legs in on
 resolve-then-parse proof over every injected `evaluate` body (77 bodies clean, and the planted dropped-backslash control
 convicted at 76), the id coupling, the fix-log's CRLF integrity, and the census. The queued half is committed too:
 `scripts/run-gates-sc33.py` takes a window only after the previous lane's log reports a *passing* verdict — reading
-whichever `gates-2480-carried*.log` is newest rather than a filename frozen today, because a queue that hits its
-ceiling is relaunched under a new name, and following the stale one would let two runners steal the window from
-each other. `--selftest-order` plants all four prior-lane states (no terminal line, ceiling, red, pass) and
-requires the guard to release only on the last. It also refuses a green that collected nothing — each leg is compared against a tally floor counted from the tree's own test declarations
-(`scripts/count-leg-floors.py`: 170/7/49/69/2289), and `--selftest-floors` shows the guard convicting four planted
-short readings. The bundle's `witness-lane-preflight.txt` records the fifteen guard legs with each command's own exit code,
-including the tree guard measured from both sides — rc 0 on the clean lane, rc 2 once a tracked file is deleted
-— and the ledger splice refusing today's file, because `### SC-32 ` is not in the fix-log while #2480 is still
-open. That refusal is the point of `scripts/sc33-fixlog-splice.py`: the entry can only land after that unit
-merges, it lands between SC-32 and whatever follows, and it keeps the ledger's CRLF-only shape. The instrument
-also refuses a draft whose placeholder fields are still unfilled unless the flag says otherwise, and every one
-of those rules is proved against a fabricated ledger by `--selftest` before it is trusted with the real one.
+whichever `gates-2480-carried*.log` is newest rather than a filename frozen today, because a queue that hits its ceiling is
+relaunched under a new name, and following the stale one would let two runners steal the window from each other.
+`--selftest-order` plants all four prior-lane states (no terminal line, ceiling, red, pass) and requires the guard to
+release only on the last. It also refuses a green that collected nothing — each leg is compared against a tally floor
+counted from the tree's own test declarations (`scripts/count-leg-floors.py`: 170/7/49/69/2289), and `--selftest-floors`
+shows the guard convicting four planted short readings. The bundle's `witness-lane-preflight.txt` records the fifteen guard
+legs with each command's own exit code, including the tree guard measured from both sides — rc 0 on the clean lane, rc 2
+once a tracked file is deleted — and the ledger splice refusing today's file, because `### SC-32 ` is not in the fix-log
+while #2480 is still open. That refusal is the point of `scripts/sc33-fixlog-splice.py`: the entry can only land after that
+unit merges, it lands between SC-32 and whatever follows, and it keeps the ledger's CRLF-only shape. The instrument also
+refuses a draft whose placeholder fields are still unfilled unless the flag says otherwise, and every one of those rules is
+proved against a fabricated ledger by `--selftest` before it is trusted with the real one.
 
 **The coupling, because it is the part that can rot silently.** The gate imports the service from this checkout, builds a
 plan that earns all four notes — two relationship removals, one surviving deletion, an unmarked baseline, two hidden
@@ -81,14 +81,14 @@ the tense and the field list. TODO — the leg needs the Chrome-and-server windo
 this unit's evidence folder.
 
 **Census.** The branch's own baseline is re-measured here rather than inherited from the pin, because main gained 7 commits
-since `890cea69b` and now sits at `586d860c7`, carried into this branch by `b0b72e97f`: an export of main's tree at this branch's base counts rows
-526, blind 307, `ANCHOR-AGREE` 84, while this tree counts rows 544, blind 314, `ANCHOR-AGREE` 95 — with `AGREE` 111, `GROUP` 24 and `NO-QUOTE` 172 unchanged and
-the fix-log itself still 152 rows / 84 blind. The unit moves the table by eighteen rows: eleven cites sit under a corpus band that proves them, and
-seven are blind because they sit inside test fixtures that copy the service's own sentences — a fixture that dropped the
-citation from the sentence would be asserting against a string the product never sends. Twenty added lines carry a cite;
-the two that do not move the table reuse a citation the rewrite left in place, and `added-cite-rows.txt` lists every one of
-them row for row. Writing them cost a finding worth
-recording: the checker pairs a cite with the band on the cite's own line, so a band wrapped to the next line is read
-against the neighbouring sentence, which turned two correct citations into `OTHER-DOC` rows until they were rewrapped.
-That rule is now stated where the cites are, and `anchor-phrasing-probe.py` measures it against the shipped checker
-instead of asserting it.
+since `890cea69b` and now sits at `586d860c7`, carried into this branch by `b0b72e97f`: an export of main's tree at this
+branch's base counts rows 526, blind 307, `ANCHOR-AGREE` 84, while this tree counts rows 544, blind 314, `ANCHOR-AGREE` 95
+— with `AGREE` 111, `GROUP` 24 and `NO-QUOTE` 172 unchanged and the fix-log itself still 152 rows / 84 blind. The unit
+moves the table by eighteen rows: eleven cites sit under a corpus band that proves them, and seven are blind because they
+sit inside test fixtures that copy the service's own sentences — a fixture that dropped the citation from the sentence
+would be asserting against a string the product never sends. Twenty added lines carry a cite; the two that do not move the
+table reuse a citation the rewrite left in place, and `added-cite-rows.txt` lists every one of them row for row. Writing
+them cost a finding worth recording: the checker pairs a cite with the band on the cite's own line, so a band wrapped to
+the next line is read against the neighbouring sentence, which turned two correct citations into `OTHER-DOC` rows until
+they were rewrapped. That rule is now stated where the cites are, and `anchor-phrasing-probe.py` measures it against the
+shipped checker instead of asserting it.
