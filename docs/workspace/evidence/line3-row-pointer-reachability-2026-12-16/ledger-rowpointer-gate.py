@@ -36,7 +36,9 @@ RECONCILE = os.path.join("docs", "workspace", "evidence", "line3-ledger-reconcil
                          "ledger-verify-matrix.py")
 PREV = os.path.join("docs", "workspace", "evidence", "line3-witness-reachability-2026-12-16")
 PY_FILES = [os.path.join(REL, CENSUS), os.path.join(REL, SPLICE), os.path.join(REL, SCOPE),
-            os.path.join(REL, "ledger-rowpointer-gate.py"), os.path.join(PREV, "ledger-witness-reach.py"),
+            os.path.join(REL, "ledger-rowpointer-gate.py"),
+            os.path.join(REL, "ledger-rowpointer-landing-proof.py"),
+            os.path.join(PREV, "ledger-witness-reach.py"),
             os.path.join(PREV, "ledger-witness-landing-proof.py"), RECONCILE]
 EXPECT_SHAPE = ["main_rows=104 main_shape_problems=0", "history_rows=119 history_shape_problems=0",
                 "VERIFIED:7", "TOTALS status_rows=104 open=94"]
@@ -48,26 +50,28 @@ CLAIMS = [
     ("70 distinct strings", "distinct_objects="),
     ("66 after the short and long forms", "prefix_merged_groups="),
     ("Eighteen of the 37 rows", "rows_fully_reachable_on_ref="),
-    ("Ten have no pointer", "rows_with_no_pointer_on_main="),
+    ("have no pointer the ref can resolve", "rows_with_no_pointer_on_main="),
     ("three of those ten are stamped", "VERIFIED_rows="),
     ("31 tokens whose nearest cue word", "commit_cued_pointers="),
     ("18 status cells", "rows_naming_block_language="),
     ("all 18 are stamped", "block_language_status_histogram="),
     ("Section 1 defines 8 status tokens", "vocabulary_tokens="),
     ("appears zero times", "unused="),
-    ("20 hex tokens", "tokens_outside_the_two_tables="),
+    ("20 hex-shaped tokens", "tokens_outside_the_two_tables="),
     ("matches 19 rows, not 7", "naive_verified_mentions_in_six_cell_rows="),
     ("all 15 of those mentions", "verified_mentions_outside_the_token="),
     ("118 to 119", "section_2.1_rows_at_ref="),
 ]
-# census fields whose number has to appear in the prose next to the claim
+# census fields whose number has to sit within 80 characters of the wording it is claimed beside
 NUMERIC = [
-    ("requirement_rows=", "104 requirement rows"),
-    ("rows_with_pointer_in_status_cell=", "37 status cells"),
-    ("rows_with_no_pointer_on_main=", "Ten have no pointer"),
-    ("tokens_outside_the_two_tables=", "20 hex tokens"),
-    ("rows_naming_block_language=", "18 status cells"),
+    ("requirement_rows=", "requirement rows"),
+    ("rows_with_pointer_in_status_cell=", "status cells"),
+    ("rows_with_no_pointer_on_main=", "have no pointer"),
+    ("tokens_outside_the_two_tables=", "hex-shaped tokens"),
+    ("rows_naming_block_language=", "status cells"),
 ]
+# (ref, commit citations the landed section 2.3 instrument reads there, of them unreachable)
+PREV_READINGS = [(BASE, "10", "7"), ("98d224a50", "9", "7")]
 MUTANTS_PLANTED = 9
 
 
@@ -100,8 +104,9 @@ def census(top, ref, extra=()):
 
 
 def field(lines, prefix):
-    src = [l for l in lines if l.startswith(prefix)]
-    return src[0] if src else ""
+    """The first census line carrying this field, wherever in the line it sits."""
+    pat = re.compile(r"(?<![A-Za-z0-9_.])" + re.escape(prefix))
+    return next((l for l in lines if pat.search(l)), "")
 
 
 def leg_compile(results):
@@ -179,17 +184,23 @@ def leg_prose(results, top):
             bad.append("absent_from_census:%s" % prefix)
     for prefix, needle in NUMERIC:
         src = field(lines, prefix)
-        val = src.split("=", 1)[1].split()[0] if "=" in src else ""
-        if not val or not re.search(r"(?<![0-9A-Za-z])" + re.escape(val) + r"(?![0-9])[^\n]{0,80}"
-                                    + re.escape(needle.split()[0]), prose):
+        m = re.search(r"(?<![A-Za-z0-9_.])" + re.escape(prefix) + r"(\S+)", src)
+        val = m.group(1) if m else ""
+        if not val or not re.search(r"(?<![0-9A-Za-z])" + re.escape(val) + r"(?![0-9])(?s).{0,80}"
+                                    + re.escape(needle), prose):
             bad.append("value_not_beside_claim:%s=%s" % (prefix, val))
-    rc2, prev = run(top, sys.executable, os.path.join(top, *PREV.split("/"), "ledger-witness-reach.py"),
-                    "--ref", BASE, "--scope", "VERIFIED")
-    prevn = norm(prev)
-    carried = sum(1 for w in ("commit=9", "off_main" if False else "branch commit off main=7")
-                  if w in prevn)
-    if carried < 2:
-        bad.append("carryforward_readings_missing")
+    prev_reads = []
+    for ref, cit, off in PREV_READINGS:
+        rc, out = run(top, sys.executable,
+                      os.path.join(top, *PREV.split("/"), "ledger-witness-reach.py"),
+                      "--ref", ref, "--scope", "VERIFIED")
+        t = norm(out)
+        got = [next(iter(re.findall(r"(?<![A-Za-z0-9_])commit_citations=(\d+)", t)), "?"),
+               next(iter(re.findall(r"commit_citations_not_on_[0-9a-f]+=(\d+)", t)), "?")]
+        prev_reads.append((ref[:9], got[0], got[1]))
+        if rc != 0 or got != [cit, off]:
+            bad.append("carryforward_moved_at_%s:%s_want=%s/%s" % (ref[:9], ".".join(got), cit, off))
+    carried = len(prev_reads)
     rc3, head_out = census(top, "HEAD")
     moved = [(x, y) for x, y in zip(norm(out).split("\n"), norm(head_out).split("\n")) if x != y]
     allowed = ("ref=", "section_2.1_rows_at_ref=", "tokens_outside_the_two_tables=")
@@ -198,9 +209,10 @@ def leg_prose(results, top):
     effect = (len(hist) == 1 and not unexpected and hist[0][0].endswith("118") and
               hist[0][1].endswith("119"))
     results.append(("prose", rc == 0 and not bad and effect,
-                    "claims=%d unverified=%s ref_invariant=%s history_118_to_119=%s carryforward=%d "
+                    "claims=%d unverified=%s ref_invariant=%s history_118_to_119=%s carryforward=%s "
                     "outside_moved=%s" % (
-                        len(CLAIMS), bad or "none", not unexpected, effect, carried,
+                        len(CLAIMS), bad or "none", not unexpected, effect,
+                        " ".join("%s:%s/%s" % r for r in prev_reads),
                         [x.split("=")[1] + "->" + y.split("=")[1].split()[0]
                          for x, y in moved if x.startswith("tokens_outside")] or "none")))
 

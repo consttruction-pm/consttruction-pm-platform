@@ -52,7 +52,7 @@ def main():
     raw = read(mpath)
     n_crlf = raw.count("\r\n")
     n_lf = raw.count("\n")
-    if n_crlf != n_lf or n_lf == 0:
+    if n_lf == 0 or (n_crlf and n_crlf != n_lf):
         print("VERDICT=RED reason=mixed_line_endings crlf=%d lf=%d" % (n_crlf, n_lf))
         return 1
     eol = "\r\n" if n_crlf else "\n"

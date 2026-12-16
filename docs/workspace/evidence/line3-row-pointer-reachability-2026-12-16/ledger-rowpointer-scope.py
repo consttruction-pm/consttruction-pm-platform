@@ -5,7 +5,7 @@ prose block, its summary table and its one history row at the two pinned anchors
 byte for byte with the matrix at the measured ref. If they are equal, no requirement cell moved, no
 status token moved, no existing history row moved and nothing else in the document changed - all at once.
 The other guards classify a failure so a red names the line it is about, and each guard is proven to
-fire by `--selftest`, which plants eight mutants.
+fire by `--selftest`, which plants nine mutants.
 
 Usage:
     py -3 ledger-rowpointer-scope.py [--ref HEAD] [--base 274d1f50cc]

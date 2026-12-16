@@ -415,7 +415,7 @@ since THR-002 cites `bd9610374` and its 40-character form in the same cell. Fort
 commits the ref contains, 40 are pull-request branch commits that `main` does not contain, 9 are
 objects this clone does not hold, and none is a git object that is not a commit: unlike section 2.1,
 no status cell cites a tree or blob digest. Eighteen of the 37 rows have every pointer on `main`.
-Ten have no pointer the ref can resolve at all - WS-004, WS-005, WS-008, WS-009, ACT-017, ACT-020,
+10 have no pointer the ref can resolve at all - WS-004, WS-005, WS-008, WS-009, ACT-017, ACT-020,
 ACT-021, PRJ-001, REL-001, ISSUE-002 - and three of those ten are stamped `VERIFIED`: WS-008, ACT-020
 and ACT-021. Of the 31 tokens whose nearest cue word marks them as commits, 16 are on `main`, 14 are
 branch commits `main` does not contain and 1 is an object this clone does not hold, so the same
@@ -443,8 +443,9 @@ assumed. A plain grep for `VERIFIED` over six-cell rows matches 19 rows, not 7: 
 word in their own status cell, and all 15 of those mentions sit behind "not" or "never", so the naive
 count over-states rather than under-states. The census therefore takes the status token as the cell's
 first word, which is also what the shape verifier in `line3-ledger-reconcile-2026-12-16` does. And the 20
-hex tokens the census finds outside these two tables at `274d1f50cc` are not stray citations: all of them
-sit in the section 2.3 table this document carries, which is a pointer inventory by design. The class
+hex-shaped tokens the census finds in pipe-formatted lines outside these two tables at `274d1f50cc` are
+not stray citations: all of them sit in the section 2.3 table this document carries, which is a pointer
+inventory by design. The class
 `absent from this clone` is fetch-dependent in a way the ancestry class is not - it means this clone holds
 no such object, not that the object was fabricated; section 2.3 resolved its seven such pointers on the
 server and named their landed squashes, and this subsection inherits that resolution rather than
@@ -454,8 +455,9 @@ which is the 119th row and cites no hex token; it touches no requirement cell an
 row. Re-running the same command at the landed ref therefore reads the same 104 rows, the same 37 rows
 with pointers, the same 89 tokens and the same 40/40/0/9 classes - `ledger-rowpointer-scope.py` compares
 the census lines at the two refs and fails if any requirement-cell figure moves. Two lines do move by
-intent: the history-row count goes from 118 to 119, and the count of tokens outside the two tables rises
-because a subsection about pointers necessarily writes pointers down. Re-running section 2.3's instrument
+intent: the history-row count goes from 118 to 119, and the count of tokens in pipe-formatted lines outside
+the two tables goes from 20 to 21, the extra one being this subsection's own table header naming the ref it
+measured. Re-running section 2.3's instrument
 reads 9 commit citations with 7 unreachable at `98d224a50` and 10 with 7 at `274d1f50cc` and again at the
 landed head - the numbers that subsection published (`rowpointer-carryforward.txt`). The table is
 `--emit-summary` output, so it can be reproduced at any ref with one command; re-running it against the
