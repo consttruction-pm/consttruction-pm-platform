@@ -1,13 +1,13 @@
-"""SC-33 — prove the reheared #2480 carry is a *merge*, not a text splice.
+"""SC-33 - prove the reheared #2480 carry is a *merge*, not a text splice.
 
 "Markers left: none" is the weakest possible claim: a hand-edit that deleted a `});` also leaves no markers. So this
 checker asks four things of the resolved files:
 
-  1. each one still parses, via the TypeScript compiler the manifest pins (parse only — no type check, no window);
+  1. each one still parses, via the TypeScript compiler the manifest pins (parse only - no type check, no window);
   2. that gate can fail, proven by removing the closer the resolver inserted and requiring the compiler to convict it;
   3. both units' assertions survive: every `test("…")` title from either side is present in the union, with no
      duplicate and no title lost;
-  4. neither unit's behavior was quietly dropped — SC-33's warnings surface and SC-32's record list are both asserted
+  4. neither unit's behavior was quietly dropped - SC-33's warnings surface and SC-32's record list are both asserted
      by selector, and SC-32's helper is the one that renders the manual-deletion markup.
 
 Nothing here touches the real branch; it reads the rehearsal worktree that `resolve-rehearsal-merge.py` just wrote.
@@ -34,7 +34,7 @@ TEST_FILES = ["scenario-api.test.ts", "scenario-reasons.test.ts", "scenario-merg
 
 def show(rev, rel):
     # Forward slashes only: git reads `rev:path` as a pathspec, and a Windows-style backslash there matches nothing
-    # and returns an empty blob — which would have made this checker compare against two silent empty sides.
+    # and returns an empty blob - which would have made this checker compare against two silent empty sides.
     r = subprocess.run(["git", "-C", str(REH), "show", "%s:%s" % (rev, rel.replace("\\", "/"))],
                        capture_output=True, text=True, encoding="utf-8", errors="replace")
     return r.stdout if r.returncode == 0 else None

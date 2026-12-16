@@ -1,4 +1,4 @@
-"""SC-33 — one command that rehearses the #2480 carry and writes the log the PR cites.
+"""SC-33 - one command that rehearses the #2480 carry and writes the log the PR cites.
 
 Why this is a script and not something I did once: #2480's head still moves (it takes evidence commits while its queue
 waits for a window), and a rehearsal that is not re-runnable quietly describes a merge that will no longer happen. The
@@ -9,6 +9,7 @@ It never merges into a real branch: the scratch worktree holds the in-progress m
 untouched. A CEILING or a red here is a rehearsal result, not a gate result.
 """
 import pathlib
+import re
 import subprocess
 import sys
 from datetime import datetime, timezone
@@ -48,7 +49,7 @@ def run(cmd, label):
 
 def main():
     now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    emit("SC-33 rehearsal of the #2480 carry — %s" % now)
+    emit("SC-33 rehearsal of the #2480 carry - %s" % now)
     _rc, head = git("rev-parse", "HEAD")
     _rc2, mh = git("rev-parse", "MERGE_HEAD")
     emit("rehearsal worktree %s" % REH)
@@ -92,6 +93,26 @@ def main():
         emit("  %-34s ours %d B theirs %d B merged %d B | merged>=both: %s"
              % (f, len(ours.encode()), len(theirs.encode()), len(merged.encode()),
                 len(merged) >= max(len(ours), len(theirs))))
+
+    # The ledger is the shared file a merge can quietly shorten, so it is measured as a set of entry titles rather
+    # than by size. Titles come from both blobs (stored with LF) and the working copy (checked out with CRLF), and
+    # re.M makes the dot eat the carriage return, so comparing without stripping convicts every entry against its
+    # own text. That is what a vacuous lost-zero looks like from the inside.
+    rel = "docs/audit/fix-log-scenario.md"
+    lo = [x.strip() for x in re.findall(r"^### (.+)$", git("show", "HEAD:%s" % rel)[1], re.M)]
+    lt = [x.strip() for x in re.findall(r"^### (.+)$", git("show", "MERGE_HEAD:%s" % rel)[1], re.M)]
+    lm = [x.strip() for x in re.findall(r"^### (.+)$", (REH / rel).read_text(encoding="utf-8", newline=""), re.M)]
+    lost = [x for x in set(lo) | set(lt) if x not in lm]
+    inv = [x for x in lm if x not in lo and x not in lt]
+    dup = [x for x in set(lm) if lm.count(x) > 1]
+    emit("ledger entries ours %d theirs %d merged %d | lost %d invented %d duplicated %d %s"
+         % (len(lo), len(lt), len(lm), len(lost), len(inv), len(dup),
+            "OK" if not (lost or inv or dup) else "PROBLEM: " + "; ".join((lost + inv + dup)[:2])[:80]))
+    emit("  newest merged entry: %s" % (lm[-1][:88] if lm else "none"))
+    # Recorded so nobody reads the merge as already containing this unit's entry: the SC-33 entry is spliced after the
+    # carry by sc33-fixlog-splice.py, which refuses the ledger that does not yet hold SC-32's.
+    emit("  SC-33 entry already in the ledger: %s (it is spliced after the carry, not merged by it)"
+         % ("yes" if any(x.startswith("SC-33") for x in lm) else "no"))
 
     verdict = "REHEARSAL CARRY PASS" if rc_resolve == 0 and rc_check == 0 else \
               "REHEARSAL CARRY FAIL resolve=%d check=%d" % (rc_resolve, rc_check)

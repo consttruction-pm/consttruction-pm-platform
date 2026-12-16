@@ -1,16 +1,16 @@
-"""SC-33 — rehearse the merge of #2480's tip into this branch and resolve the three conflicts by rule, not by hand.
+"""SC-33 - rehearse the merge of #2480's tip into this branch and resolve the three conflicts by rule, not by hand.
 
-The rule, per the line's standing guidance: at a conflict between two *additive* units, take the superset — keep both
-units' behavior — and say which hunk got which shape. Running this now, outside a RAM window, is the point: the merge
+The rule, per the line's standing guidance: at a conflict between two *additive* units, take the superset - keep both
+units' behavior - and say which hunk got which shape. Running this now, outside a RAM window, is the point: the merge
 itself is cheap, and an ad-hoc edit made while a window is open is where a unit's assertion gets lost.
 
 Hunks and resolutions (as of the rehearsal against `fa4d020d4`):
-  * `scenario-api.ts` interface: SC-33's `warning_keys` and SC-32's `manual_deletion_required` are both fields — union.
-  * `scenario-api.ts` parser: both guards and SC-32's record mapping — union, in the order each unit wrote them.
+  * `scenario-api.ts` interface: SC-33's `warning_keys` and SC-32's `manual_deletion_required` are both fields - union.
+  * `scenario-api.ts` parser: both guards and SC-32's record mapping - union, in the order each unit wrote them.
   * `scenario-merge-dialog.ts`: SC-32 replaced the inline manual-deletion `<p>` with `manualDeletionBlock(...)`
     (a superset: it emits the same `data-scenario-manual-deletion` wrapper plus the record list), so take the helper
     call and keep SC-33's warnings `<ul>` after it.
-  * `scenario-api.test.ts`: two units' tests, but the region ends *inside* SC-33's last test — its closing `});` is the
+  * `scenario-api.test.ts`: two units' tests, but the region ends *inside* SC-33's last test - its closing `});` is the
     shared line after the marker, so the union re-closes SC-33's test before SC-32's two begin.
 """
 import pathlib

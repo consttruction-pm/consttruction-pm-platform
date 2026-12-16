@@ -1,4 +1,4 @@
-SC-33 rehearsal of the #2480 carry — 2026-12-16T02:19:25Z
+SC-33 rehearsal of the #2480 carry - 2026-12-16T02:25:58Z
 rehearsal worktree C:\Users\SAAM FF\AppData\Local\cubi-gates\sc33-merge-rehearsal
 HEAD (SC-33 side)  2ddde8614
 MERGE_HEAD (carried side) fa4d020d4
@@ -37,6 +37,9 @@ paths the carry changes over the SC-33 head (9): apps/web/e2e/projects-scenario-
   apps/web/src/scenario-api.ts       ours 31236 B theirs 33558 B merged 33989 B | merged>=both: True
   apps/web/src/scenario-api.test.ts  ours 22151 B theirs 22726 B merged 25255 B | merged>=both: True
   apps/web/src/scenario-merge-dialog.ts ours 64354 B theirs 61026 B merged 66392 B | merged>=both: True
+ledger entries ours 30 theirs 31 merged 31 | lost 0 invented 0 duplicated 0 OK
+  newest merged entry: SC-32 — the records the merge leaves behind are listed, on the screen and on the paper (
+  SC-33 entry already in the ledger: no (it is spliced after the carry, not merged by it)
 VERDICT: REHEARSAL CARRY PASS
 
 Note: this is a rehearsal outside any RAM window, on the scratch worktree. It resolves #2480's tip into the
