@@ -22,6 +22,7 @@ All paths assume they are run from the audit working directory with the reposito
 | `build-key-matrix.mjs` | joins `help-key-register.tsv` (Help side) with `cubi-shortcut-catalogue.tsv` (static side) and every runtime probe, assigns one of the six audit statuses per row, and emits the keyboard matrix | `matrix-keys.tsv`, `matrix-keys.md`, `CUBI_V26_KEYBOARD_PARITY_MATRIX_2026-12-01.{tsv,md}` |
 | `build-search-matrix.mjs` | regenerates the shortcut-search deliverable from the newest `search-<pass>-c<chunk>.json` per pass, pairing each query with its translation (and each chord with its case variant) so a verdict states which stage measured it; the file was hand-maintained before, which is how the pre-fix stage31 numbers survived two later passes | `CUBI_V26_SHORTCUT_SEARCH_MATRIX_2026-12-01.{tsv,md}` |
 | `preflight-witness-hooks.mjs` | static pre-flight for any `apps/web/e2e/*-v26.mjs` witness: extracts the selectors, `data-*` pairs, command ids and API paths the harness asserts and checks each against `apps/web/src/*.ts` and the Python route modules, so a hook that a merge renamed is found before the RAM window rather than as a scenario failure inside it. Interpolated attributes (`data-desktop-menu="${menu.id}"`) are matched on their value token, and a branch inside an OR selector is satisfied when any sibling resolves | console tally, exit 0 green / 1 stale / 2 unusable |
+| `print-letters-drift-census.mjs` | register-side drift detector for the two print-letter rows (`ENG-KEY-K004`, `ENG-KEY-K005`): parses the absence sentence out of the committed row, re-measures the shipped Page Setup dialog from `workspace-page-setup.ts` + `workspace-dialogs.ts` + `workspace-desktop-shell.ts`, and requires a merged browser witness whose own scenario title names each control the row calls missing. Refuses to report when its scans collect too little, and calibrates itself in both directions, so it stays a regression guard after the row is corrected | console census; `CB42_ASSERT_RESOLVED=1` exits 1 while the row recites a filled absence |
 
 ## Reproduce
 
@@ -53,6 +54,10 @@ node build-stage1-doc.mjs          # writes docs/qa/CUBI_V26_E2E_SUITE_STATUS_20
 
 # before any witness window: does the harness still describe the merged sources?
 node preflight-witness-hooks.mjs ../../../../apps/web/e2e/reports-cascade-v26.mjs   # exit 1 = do not run it yet
+
+# does a verdict row still describe the shipped code? (no browser, no RAM)
+node print-letters-drift-census.mjs                      # prints the census, exits 0 once it has collected it
+CB42_ASSERT_RESOLVED=1 node print-letters-drift-census.mjs   # exit 1 while the register asserts a filled absence
 ```
 
 `analyze-stage1.mjs` carries a `SPEC_ATTR` table: five scripts are attributed by reading the
@@ -65,6 +70,25 @@ document and line that decides it (retired command, missing surface, browser res
 Help itself reuses) and re-statuses the row to `BLOCKED` / `DOCUMENTED DIVERGENCE` while keeping the
 measured verdict in the divergence column, so nothing is quietly rewritten as if it had never failed.
 `DRY=1` classifies and prints the tallies without touching the committed matrix.
+
+**`build-key-matrix.mjs` cannot be re-run to emit the committed keyboard matrix, and CB-42 measured how badly that
+costs.** Its runtime evidence lives in `apps/web/e2e/artifacts/stage*/en-cascades.json`, which are untracked
+(`git ls-files apps/web/e2e/artifacts` = 0) while the register header cites stage41, and no worktree on this box holds
+stage41 today — so `stageCandidates()` falls back to whatever older stage directory the machine still has and the
+join silently degrades. Re-running the unmodified generator over HEAD picked `stage23c` and emitted a different
+register: 136 rows rewritten on 6 cascades and 107 menu items, 73 FAILED (64 of them `MENU_NOT_RENDERED`) where the
+committed register carries none - its tally is VERIFIED 95, BLOCKED 12, DOCUMENTED DIVERGENCE 29 - and the
+deliverable shrank from
+180181 to 148658 bytes (the `.md` 61944 to 54869). The run was reverted with `git restore` before anything was
+committed (`docs/workspace/evidence/cb42-print-letters-drift-2026-12-17/generator-regeneration-hazard.txt` keeps its
+log), and it is why a keyboard-row correction is applied twice, by counted anchors, instead of by
+regeneration: once to the `ROW_DISPOSITIONS` text in this generator (so a future tree that does hold the artifacts
+emits the corrected row) and once to the emitted `.tsv` (so the register a reviewer reads today is corrected), with
+each anchor required to hit exactly once or nothing is written. The `.md` needs no third pass: it renders only nine
+columns and clips them (`cubi_impl` to 110 characters, the divergence class label to 30), so every corrected
+substring - which lives in `cubi_impl` past the clip and in the 4 971-character `divergence` field - falls outside
+what it prints. Grepping the superseded anchors back that reading up: 0 hits in the `.md`, and the corrected
+sentences appear in the `.tsv` exactly once each.
 
 ## Known instrument limits (recorded, not hidden)
 
