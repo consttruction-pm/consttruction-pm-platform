@@ -48,6 +48,7 @@ import {
   loadConsentStatus,
   loadCurrencies,
   loadDictionaries,
+  loadExceptionSites,
   loadFinancialPeriodCalendars,
   loadFinancialPeriods,
   loadPermissionMatrix,
@@ -55,6 +56,7 @@ import {
   loadPrivilegeCatalogue,
   loadProjectAudit,
   loadSecurityProfiles,
+  loadSiteLaunchability,
   loadUdfDefinitions,
   loadUsers,
   loadUserProjectAccess,
@@ -74,6 +76,7 @@ import {
   parseDictionaryEntry,
   parseDictionaryList,
   parseDirectoryUser,
+  parseExceptionSiteList,
   parseFinancialPeriodCalendar,
   parseFinancialPeriodList,
   parsePermissionMatrix,
@@ -82,6 +85,7 @@ import {
   parseSecurityPrivilege,
   parseSecurityProfile,
   parseSecurityProfilesView,
+  parseSiteDecisions,
   parseSummarizePeriods,
   parseUdfDefinitionList,
   parseUsersView,
@@ -97,12 +101,14 @@ import {
   recordConsentAnswer,
   saveConsentNotice,
   saveDictionary,
+  saveExceptionSites,
   saveCurrency,
   saveFinancialPeriodCalendar,
   savePreferences,
   saveUdfDefinition,
   securityFailure,
   securityProfilesPath,
+  siteFailure,
   splitActivityDuration,
   splitInvalidDocumentTypes,
   setUserModules,
@@ -116,6 +122,7 @@ import {
   UDF_REGISTRY_VERSION,
   unassignFinancialPeriodCalendar,
   type DictionaryDraft,
+  type ExceptionSiteRow,
   type FinancialPeriodDraft,
   type SecurityProfileDraft,
   type SecurityPrivilege,
@@ -6956,4 +6963,811 @@ test("a directory without the tab still renders the users window", async () => {
   assert.match(host.innerHTML, /data-admin-access-summary[^>]*>Project access is not available in this workspace \(INVALID_PROJECT_ACCESS\)/);
   assert.match(host.innerHTML, /data-admin-user="usr-1"/);
   assert.match(host.innerHTML, /Module Access<\/h4>/);
+});
+
+// ---------------------------------------------------------------- ADM-005 leg 2
+//
+// The Exception Site List tab of Admin Preferences. Help G57535-02 ch. 12 printed p. 4 and
+// ch. 14 printed p. 62 give this window one list, one checkbox per row, Add, Delete, and
+// double-click to edit a row; the tests below hold the client to exactly that. The printed
+// matching rule is not re-proved here - it lives in construction_pm.exception_sites and is
+// verified against the served routes in tests/test_adm005_exception_sites_v26.py, so a
+// second copy of it in this file would be a rule that can drift from the product.
+
+const SITES_BASE = `${BASE}/preferences/exception-sites`;
+const SITE_SCHEMES = ["https://", "http://", "ftps://", "ftp://", "mailto:", "telnet:"];
+
+/** The Administration mount, with a site register that shares the preferences revision. */
+function sitesMount(
+  options: {
+    rows?: Array<Record<string, unknown>>;
+    /** A canned answer for the whole-list write, used to prove a refusal is shown. */
+    write?: ApiResult<unknown>;
+    /** A canned answer for the launchability read. */
+    decisions?: ApiResult<unknown>;
+    /** A canned answer for the preferences body, used to move the shared revision. */
+    preferencesWrite?: ApiResult<unknown>;
+    /** Answers the tab's own routes the way a runtime that predates them does. */
+    routesMissing?: boolean;
+  } = {},
+): {
+  transport: ApiTransport;
+  calls: Call[];
+  /** The rows the fake store holds right now, so a test can see what survived a write. */
+  stored: () => Array<Record<string, unknown>>;
+  /** The revision the fake store guards on, which is the preferences row's own. */
+  revision: () => number;
+} {
+  const base = mountTransport();
+  const calls: Call[] = [];
+  let rows = (
+    options.rows ?? [
+      { template: "https://www.magnacorp.com/document", is_launchable: true },
+      { template: "https://apps.magnacorp.com/development", is_launchable: false },
+    ]
+  ).map((row) => ({ ...row }));
+  // Both tabs of the dialog write the one preferences row, so the fake keeps one counter
+  // for the pair: the printed tab cannot have two guards that disagree.
+  let revision = 1;
+  const payload = (): Record<string, unknown> => ({
+    contract_version: ADMIN_API_VERSION,
+    sites: rows.map((row) => ({ ...row })),
+    site_schemes: [...SITE_SCHEMES],
+    revision,
+  });
+  const baseTransport = base.transport as unknown as Record<
+    string,
+    (path: string, body?: unknown, ctx?: ProjectContext, key?: string) => Promise<ApiResult<unknown>>
+  >;
+  const send = (method: string) =>
+    async (path: string, body?: unknown, ctx?: ProjectContext, idempotencyKey?: string) => {
+      calls.push({ method: method.toUpperCase(), path, body, idempotencyKey });
+      if (path === `${BASE}/preferences` && method === "put") {
+        if (options.preferencesWrite) return options.preferencesWrite;
+        revision += 1;
+        return { ok: true, data: preferences({ revision }) };
+      }
+      if (!path.startsWith(SITES_BASE)) {
+        return baseTransport[method](path, body, ctx, idempotencyKey);
+      }
+      if (options.routesMissing) return httpError("HTTP_404");
+      if (path === `${SITES_BASE}/launchable`) {
+        if (options.decisions) return options.decisions;
+        // An echo, not a rule: the batch answer is shaped like the server's and every
+        // verdict is false, so no test here can mistake the stub for the printed matching.
+        const sent = (body ?? {}) as Record<string, unknown>;
+        const urls = Array.isArray(sent.urls) ? (sent.urls as unknown[]).map(String) : [];
+        return {
+          ok: true,
+          data: {
+            contract_version: ADMIN_API_VERSION,
+            decisions: urls.map((url) => ({
+              url,
+              launchable: false,
+              decided_by: null,
+              override_of: null,
+            })),
+          },
+        };
+      }
+      if (method === "put") {
+        if (options.write) return options.write;
+        const sent = (body ?? {}) as Record<string, unknown>;
+        if (Number(sent.expected_revision) !== revision) {
+          return httpError("ADMIN_PREFERENCES_REVISION_CONFLICT");
+        }
+        const sites = Array.isArray(sent.sites)
+          ? (sent.sites as Record<string, unknown>[])
+          : [];
+        rows = sites.map((row) => ({
+          template: String(row.template ?? ""),
+          is_launchable: row.is_launchable === true,
+        }));
+        revision += 1;
+        return { ok: true, data: payload() };
+      }
+      return { ok: true, data: payload() };
+    };
+  return {
+    calls,
+    stored: () => rows.map((row) => ({ ...row })),
+    revision: () => revision,
+    transport: {
+      get: send("get"),
+      post: send("post"),
+      patch: send("patch"),
+      put: send("put"),
+      delete: send("delete"),
+    } as unknown as ApiTransport,
+  };
+}
+
+const siteDto = (
+  rows: Array<Record<string, unknown>>,
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> => ({
+  contract_version: ADMIN_API_VERSION,
+  sites: rows,
+  site_schemes: [...SITE_SCHEMES],
+  revision: 4,
+  ...overrides,
+});
+
+const siteRowsShown = (html: string): number[] =>
+  [...html.matchAll(/data-admin-site-row="(\d+)"/g)].map((match) => Number(match[1]));
+
+test("the site list parser pins the tab's served contract and fails closed", () => {
+  const parsed = parseExceptionSiteList(
+    siteDto([
+      { template: "https://www.magnacorp.com/document", is_launchable: true },
+      { template: "https://*.magnacorp.com", is_launchable: false },
+    ]),
+  );
+  assert.deepEqual(parsed.sites, [
+    { template: "https://www.magnacorp.com/document", isLaunchable: true },
+    { template: "https://*.magnacorp.com", isLaunchable: false },
+  ]);
+  assert.deepEqual(parsed.schemes, SITE_SCHEMES);
+  assert.equal(parsed.revision, 4);
+
+  // The stored template keeps the %20 the printed page requires in place of a space.
+  const encoded = parseExceptionSiteList(
+    siteDto([{ template: "https://www.magnacorp.com/a%20b", is_launchable: true }]),
+  );
+  assert.equal(encoded.sites[0]?.template, "https://www.magnacorp.com/a%20b");
+
+  // A row that is not marked is listed, which the parser must not turn into a verdict.
+  const unmarked = parseExceptionSiteList(
+    siteDto([{ template: "https://www.magnacorp.com/document", is_launchable: false }]),
+  );
+  assert.equal(unmarked.sites[0]?.isLaunchable, false);
+
+  // A runtime that serves no scheme list still yields its rows.
+  const noSchemes = parseExceptionSiteList(
+    siteDto([{ template: "https://x.test", is_launchable: true }], {
+      site_schemes: undefined,
+    }),
+  );
+  assert.deepEqual(noSchemes.schemes, []);
+
+  // An empty list is a state, not a failure: the tab then launches nothing.
+  assert.deepEqual(parseExceptionSiteList(siteDto([])).sites, []);
+
+  const refusals: unknown[] = [
+    { ...siteDto([]), contract_version: "p6-administration-api.v2" },
+    { ...siteDto([]), sites: undefined },
+    // A row that is only a string is not the pair the tab reads, so it is refused rather
+    // than guessed at.
+    siteDto(["https://www.magnacorp.com/document" as unknown as Record<string, unknown>]),
+    siteDto([{ template: "https://x.test" }]),
+    siteDto([{ template: "", is_launchable: true }]),
+    siteDto([{ template: "   ", is_launchable: false }]),
+    siteDto([{ template: "https://x.test", is_launchable: "yes" }]),
+    siteDto([{ template: "https://x.test", is_launchable: 1 }]),
+    siteDto([], { revision: "4" }),
+    { contract_version: ADMIN_API_VERSION, sites: {}, revision: 1 },
+    null,
+    [],
+  ];
+  for (const payload of refusals) {
+    assert.throws(() => parseExceptionSiteList(payload), /INVALID_ADMIN_SITE_LIST/);
+  }
+});
+
+test("the launchability parser keeps the deciding row and the override", () => {
+  const decisions = parseSiteDecisions({
+    contract_version: ADMIN_API_VERSION,
+    decisions: [
+      {
+        url: "https://apps.magnacorp.com/development/projectnano",
+        launchable: true,
+        decided_by: "https://*.magnacorp.com",
+        override_of: "https://apps.magnacorp.com",
+      },
+      {
+        url: "https://www.magnacorp.com/other",
+        launchable: false,
+        decided_by: null,
+        override_of: null,
+      },
+      { url: "https://unlisted.test", launchable: false },
+    ],
+  });
+  assert.deepEqual(decisions, [
+    {
+      url: "https://apps.magnacorp.com/development/projectnano",
+      launchable: true,
+      decidedBy: "https://*.magnacorp.com",
+      overrideOf: "https://apps.magnacorp.com",
+    },
+    {
+      url: "https://www.magnacorp.com/other",
+      launchable: false,
+      decidedBy: null,
+      overrideOf: null,
+    },
+    { url: "https://unlisted.test", launchable: false, decidedBy: null, overrideOf: null },
+  ]);
+  assert.throws(
+    () => parseSiteDecisions({ contract_version: "other.v1", decisions: [] }),
+    /INVALID_SITE_LAUNCHABILITY/,
+  );
+  assert.throws(
+    () =>
+      parseSiteDecisions({ contract_version: ADMIN_API_VERSION, decisions: [{ url: "x" }] }),
+    /INVALID_SITE_LAUNCHABILITY/,
+  );
+  assert.throws(() => parseSiteDecisions([]), /INVALID_SITE_LAUNCHABILITY/);
+});
+
+test("the site list reads and writes its own route under the preferences revision", async () => {
+  const stub = sitesMount();
+  const read = await loadExceptionSites(stub.transport, context);
+  assert.equal(read.ok, true);
+  if (read.ok) {
+    assert.equal(read.data.revision, 1);
+    assert.equal(read.data.sites.length, 2);
+  }
+  assert.equal(stub.calls.at(-1)?.path, SITES_BASE);
+  assert.equal(stub.calls.at(-1)?.method, "GET");
+
+  const rows: ExceptionSiteRow[] = [
+    { template: "https://www.magnacorp.com/document", isLaunchable: true },
+    { template: "https://www.magnacorp.com/a%20b", isLaunchable: false },
+  ];
+  const saved = await saveExceptionSites(stub.transport, context, rows, 1);
+  assert.equal(saved.ok, true);
+  if (saved.ok) assert.equal(saved.data.revision, 2);
+  const put = stub.calls.at(-1);
+  assert.equal(put?.method, "PUT");
+  assert.equal(put?.path, SITES_BASE);
+  assert.deepEqual(put?.body, {
+    sites: [
+      { template: "https://www.magnacorp.com/document", is_launchable: true },
+      // The %20 is sent as the administrator typed it: decoding it here would hand the
+      // server a path that ch. 12 printed p. 4 can never match.
+      { template: "https://www.magnacorp.com/a%20b", is_launchable: false },
+    ],
+    expected_revision: 1,
+  });
+
+  // A stale guard is the server's refusal, forwarded with its code.
+  const stale = await saveExceptionSites(stub.transport, context, rows, 1);
+  assert.equal(stale.ok, false);
+  if (!stale.ok) assert.equal(stale.error.code, "ADMIN_PREFERENCES_REVISION_CONFLICT");
+
+  // A runtime without a PUT cannot write the tab, and says so instead of faking success.
+  const readOnly = transport(() => ({ ok: true, data: siteDto([]) }));
+  const noPut = {
+    get: readOnly.transport.get,
+    post: readOnly.transport.post,
+  } as unknown as ApiTransport;
+  const blocked = await saveExceptionSites(noPut, context, rows, 1);
+  assert.equal(blocked.ok, false);
+  if (!blocked.ok) assert.equal(blocked.error.code, "TRANSPORT_UNAVAILABLE");
+});
+
+test("the launchability batch asks the server and answers in the order it was asked", async () => {
+  const urls = [
+    "https://apps.magnacorp.com/development/projectnano",
+    "https://www.magnacorp.com/projectnano/document",
+    "https://www.magnacorp.com/a%20b",
+  ];
+  const stub = transport((call) => {
+    assert.equal(call.method, "POST");
+    assert.equal(call.path, `${SITES_BASE}/launchable`);
+    return {
+      ok: true,
+      data: {
+        contract_version: ADMIN_API_VERSION,
+        decisions: ((call.body as { urls: string[] }).urls ?? []).map(
+          (url: string, index: number) => ({
+            url,
+            launchable: index === 0,
+            decided_by: index === 0 ? "https://*.magnacorp.com" : null,
+            override_of: index === 0 ? "https://apps.magnacorp.com" : null,
+          }),
+        ),
+      },
+    };
+  });
+  const result = await loadSiteLaunchability(stub.transport, context, urls);
+  assert.equal(result.ok, true);
+  if (!result.ok) return;
+  assert.deepEqual(
+    result.data.map((decision) => decision.url),
+    urls,
+  );
+  assert.deepEqual(result.data[0], {
+    url: "https://apps.magnacorp.com/development/projectnano",
+    launchable: true,
+    decidedBy: "https://*.magnacorp.com",
+    overrideOf: "https://apps.magnacorp.com",
+  });
+  // The encoded path reaches the server as JSON text, not as a query string that decoded
+  // it into a space the printed rule refuses.
+  assert.deepEqual((stub.calls[0]?.body as { urls: string[] }).urls, urls);
+  // An empty batch is an empty answer, not a request the client skips or invents.
+  const none = await loadSiteLaunchability(stub.transport, context, []);
+  assert.equal(none.ok, true);
+  if (none.ok) assert.deepEqual(none.data, []);
+});
+
+test("the Exception Site List tab shows the printed controls beside Preferences", async () => {
+  const stub = sitesMount();
+  const mounted = mountHost();
+  mountWorkspaceAdministrationPage(mounted.host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+  });
+  await tick();
+
+  assert.match(mounted.host.innerHTML, /data-admin-tab="preferences"/);
+  assert.match(mounted.host.innerHTML, /data-admin-tab="exception-sites"/);
+  // The default tab is still Preferences: the new tab is a tab of the same dialog, not a
+  // replacement for it.
+  assert.match(mounted.host.innerHTML, /data-admin-preferences-form/);
+  assert.match(mounted.host.innerHTML, /data-admin-active-tab="preferences"/);
+
+  mounted.click("exception-sites");
+  // The list rode in with the page load, so opening the tab asks the server nothing more.
+  assert.equal(
+    stub.calls.filter((call) => call.path === SITES_BASE && call.method === "GET").length,
+    1,
+  );
+  // The controls ch. 14 printed p. 62 names, and no others.
+  assert.match(mounted.host.innerHTML, /data-admin-action="add-site"/);
+  assert.match(mounted.host.innerHTML, /data-admin-action="delete-site"/);
+  assert.match(mounted.host.innerHTML, /data-admin-action="sort-sites"/);
+  assert.match(mounted.host.innerHTML, /data-admin-action="save-sites"/);
+  assert.match(mounted.host.innerHTML, /data-admin-sites/);
+  assert.deepEqual(siteRowsShown(mounted.host.innerHTML), [0, 1]);
+  assert.match(
+    mounted.host.innerHTML,
+    /<input type="checkbox" name="admin-site-mark" data-admin-site-mark="0" checked/,
+  );
+  assert.match(
+    mounted.host.innerHTML,
+    /<input type="checkbox" name="admin-site-mark" data-admin-site-mark="1" /,
+  );
+  // The two printed states of a row: a marked one is launchable, an unmarked one is only
+  // listed, and the tab has to be able to say which is which.
+  assert.match(mounted.host.innerHTML, /Launchable/);
+  assert.match(mounted.host.innerHTML, /Listed, not launchable/);
+  assert.match(mounted.host.innerHTML, /https:\/\/www\.magnacorp\.com\/document/);
+  assert.match(mounted.host.innerHTML, /https:\/\/apps\.magnacorp\.com\/development/);
+  // The hint quotes the served schemes, and the meta line the served revision.
+  assert.match(mounted.host.innerHTML, /ftps:\/\/ ftp:\/\/ mailto: telnet:/);
+  assert.match(mounted.host.innerHTML, /data-admin-sites-meta>Revision 1</);
+  // Nothing invented: the printed tab has no search box, no filter and no launch button.
+  assert.doesNotMatch(mounted.host.innerHTML, /name="admin-site-search"/);
+  assert.doesNotMatch(mounted.host.innerHTML, /data-admin-action="launch-site"/);
+  assert.doesNotMatch(mounted.host.innerHTML, /data-admin-action="check-site"/);
+});
+
+test("an empty register is the state that launches nothing, and says so", async () => {
+  const stub = sitesMount({ rows: [] });
+  const mounted = mountHost();
+  mountWorkspaceAdministrationPage(mounted.host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+    initialTab: "exception-sites",
+  });
+  await tick();
+
+  assert.deepEqual(siteRowsShown(mounted.host.innerHTML), []);
+  assert.match(mounted.host.innerHTML, /No website is listed\. Click Add and enter the website/);
+  assert.match(mounted.host.innerHTML, /data-admin-action="delete-site"[^>]*disabled/);
+});
+
+test("a viewer reads the printed list without the write controls", async () => {
+  const stub = sitesMount();
+  const mounted = mountHost();
+  mountWorkspaceAdministrationPage(mounted.host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: false,
+    initialTab: "exception-sites",
+  });
+  await tick();
+
+  assert.deepEqual(siteRowsShown(mounted.host.innerHTML), [0, 1]);
+  assert.doesNotMatch(mounted.host.innerHTML, /data-admin-action="add-site"/);
+  assert.doesNotMatch(mounted.host.innerHTML, /data-admin-action="delete-site"/);
+  assert.doesNotMatch(mounted.host.innerHTML, /data-admin-action="save-sites"/);
+  assert.match(mounted.host.innerHTML, /<input type="checkbox"[^>]*disabled/);
+  // Reading is not writing: a viewer's visit leaves the register untouched.
+  assert.equal(stub.calls.some((call) => call.method === "PUT"), false);
+  assert.equal(stub.stored().length, 2);
+});
+
+test("Add, mark and save write the whole list once under the read revision", async () => {
+  const stub = sitesMount();
+  const mounted = mountHost();
+  mountWorkspaceAdministrationPage(mounted.host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+    initialTab: "exception-sites",
+  });
+  await tick();
+
+  // ch. 12 printed p. 4: "Click Add and enter the website" - one control does both.
+  mounted.clickAttr("[data-admin-action]", { adminAction: "add-site" });
+  assert.deepEqual(siteRowsShown(mounted.host.innerHTML), [0, 1, 2]);
+  assert.match(mounted.host.innerHTML, /name="admin-site-template" data-admin-site-template="2"/);
+  // The new row is typed verbatim, spaces left as the administrator wrote them so the
+  // server's refusal, not a client repair, decides what a template means.
+  mounted.fire(
+    "input",
+    mounted.element([], {
+      name: "admin-site-template",
+      dataset: { adminSiteTemplate: "2" },
+      value: "https://server.magnacorp.com/user/942374/my-drive",
+    }),
+  );
+  // "Mark the checkbox next to a website to make it clickable by users" (p. 4), here on the
+  // row that arrived unmarked.
+  mounted.fire(
+    "change",
+    mounted.element([], {
+      name: "admin-site-mark",
+      dataset: { adminSiteMark: "1" },
+      checked: true,
+    }),
+  );
+
+  mounted.clickAttr("[data-admin-action]", { adminAction: "save-sites" });
+  await settled();
+
+  const puts = stub.calls.filter((call) => call.method === "PUT" && call.path === SITES_BASE);
+  assert.equal(puts.length, 1);
+  assert.deepEqual(puts[0]?.body, {
+    sites: [
+      { template: "https://www.magnacorp.com/document", is_launchable: true },
+      { template: "https://apps.magnacorp.com/development", is_launchable: true },
+      { template: "https://server.magnacorp.com/user/942374/my-drive", is_launchable: false },
+    ],
+    expected_revision: 1,
+  });
+  // The tab shows what the server answered, with the revision it moved to.
+  assert.match(mounted.host.innerHTML, /data-admin-sites-meta>Revision 2</);
+  assert.match(
+    mounted.host.innerHTML,
+    /Site list saved as revision 2: 2 of 3 website\(s\) are launchable/,
+  );
+  assert.deepEqual(stub.stored(), [
+    { template: "https://www.magnacorp.com/document", is_launchable: true },
+    { template: "https://apps.magnacorp.com/development", is_launchable: true },
+    { template: "https://server.magnacorp.com/user/942374/my-drive", is_launchable: false },
+  ]);
+});
+
+test("an unfinished row is reported before it can be sent to be refused", async () => {
+  const stub = sitesMount();
+  const mounted = mountHost();
+  mountWorkspaceAdministrationPage(mounted.host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+    initialTab: "exception-sites",
+  });
+  await tick();
+
+  mounted.clickAttr("[data-admin-action]", { adminAction: "add-site" });
+  // Typed, then wiped: a blank row is not a template the printed rules can judge.
+  mounted.fire(
+    "input",
+    mounted.element([], {
+      name: "admin-site-template",
+      dataset: { adminSiteTemplate: "2" },
+      value: "   ",
+    }),
+  );
+  mounted.clickAttr("[data-admin-action]", { adminAction: "save-sites" });
+  await settled();
+
+  assert.equal(
+    stub.calls.filter((call) => call.method === "PUT" && call.path === SITES_BASE).length,
+    0,
+  );
+  assert.match(
+    mounted.host.innerHTML,
+    /A listed row has no website yet\. Enter it, or delete the row, before saving/,
+  );
+  assert.equal(stub.stored().length, 2);
+});
+
+test("Delete answers the selection, and the store waits for the save", async () => {
+  const stub = sitesMount();
+  const mounted = mountHost();
+  mountWorkspaceAdministrationPage(mounted.host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+    initialTab: "exception-sites",
+  });
+  await tick();
+
+  // "Delete: Removes the selected website" (p. 62): with nothing selected the tab asks for
+  // a selection instead of guessing one.
+  mounted.clickAttr("[data-admin-action]", { adminAction: "delete-site" });
+  assert.match(
+    mounted.host.innerHTML,
+    /Select a website in the list, then choose Delete/,
+  );
+  assert.deepEqual(siteRowsShown(mounted.host.innerHTML), [0, 1]);
+
+  mounted.fire(
+    "click",
+    mounted.element(["[data-admin-site-row]"], { dataset: { adminSiteRow: "0" } }),
+  );
+  assert.match(mounted.host.innerHTML, /data-admin-site-row="0" data-admin-site-selected="true"/);
+  mounted.clickAttr("[data-admin-action]", { adminAction: "delete-site" });
+  // Only the list being edited changed; the stored register is still the one it read.
+  assert.deepEqual(siteRowsShown(mounted.host.innerHTML), [0]);
+  assert.match(mounted.host.innerHTML, /https:\/\/apps\.magnacorp\.com\/development/);
+  assert.doesNotMatch(mounted.host.innerHTML, /https:\/\/www\.magnacorp\.com\/document/);
+  assert.equal(
+    stub.calls.filter((call) => call.method === "PUT" && call.path === SITES_BASE).length,
+    0,
+  );
+  assert.equal(stub.stored().length, 2);
+
+  mounted.clickAttr("[data-admin-action]", { adminAction: "save-sites" });
+  await settled();
+  assert.equal(stub.stored().length, 1);
+  assert.deepEqual(stub.stored()[0], {
+    template: "https://apps.magnacorp.com/development",
+    is_launchable: false,
+  });
+});
+
+test("sorting the list is a view and the save still writes the list order", async () => {
+  const stub = sitesMount({
+    rows: [
+      { template: "https://www.magnacorp.com/document", is_launchable: true },
+      { template: "https://apps.magnacorp.com/development", is_launchable: false },
+      { template: "https://server.magnacorp.com/user/942374/my-drive", is_launchable: false },
+    ],
+  });
+  const mounted = mountHost();
+  mountWorkspaceAdministrationPage(mounted.host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+    initialTab: "exception-sites",
+  });
+  await tick();
+
+  // The served order is the list order (ch. 12 printed p. 4 shows the rows as typed).
+  assert.deepEqual(siteRowsShown(mounted.host.innerHTML), [0, 1, 2]);
+  // "Site list: Displays a sortable list of sites" (p. 62) - sorting changes the view.
+  mounted.clickAttr("[data-admin-action]", { adminAction: "sort-sites" });
+  // Ascending on the typed text: apps before server before www; descending reverses it.
+  assert.deepEqual(siteRowsShown(mounted.host.innerHTML), [1, 2, 0]);
+  mounted.clickAttr("[data-admin-action]", { adminAction: "sort-sites" });
+  assert.deepEqual(siteRowsShown(mounted.host.innerHTML), [0, 2, 1]);
+  mounted.clickAttr("[data-admin-action]", { adminAction: "sort-sites" });
+  assert.deepEqual(siteRowsShown(mounted.host.innerHTML), [0, 1, 2]);
+
+  // No printed page says a sort rewrites the list, so the write keeps the stored order.
+  mounted.clickAttr("[data-admin-action]", { adminAction: "sort-sites" });
+  mounted.clickAttr("[data-admin-action]", { adminAction: "save-sites" });
+  await settled();
+  const put = stub.calls.find((call) => call.method === "PUT");
+  assert.deepEqual(
+    ((put?.body as { sites: Array<{ template: string }> }).sites ?? []).map(
+      (row) => row.template,
+    ),
+    [
+      "https://www.magnacorp.com/document",
+      "https://apps.magnacorp.com/development",
+      "https://server.magnacorp.com/user/942374/my-drive",
+    ],
+  );
+});
+
+test("double-click edits the row in place, as the printed page says", async () => {
+  const stub = sitesMount();
+  const mounted = mountHost();
+  mountWorkspaceAdministrationPage(mounted.host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+    initialTab: "exception-sites",
+  });
+  await tick();
+
+  // "You can edit a website in this list by double clicking on it" (p. 62).
+  assert.match(mounted.host.innerHTML, /data-admin-site-template-text="0"/);
+  mounted.fire(
+    "dblclick",
+    mounted.element(["[data-admin-site-row]"], { dataset: { adminSiteRow: "0" } }),
+  );
+  assert.match(mounted.host.innerHTML, /name="admin-site-template" data-admin-site-template="0"/);
+  mounted.fire(
+    "input",
+    mounted.element([], {
+      name: "admin-site-template",
+      dataset: { adminSiteTemplate: "0" },
+      value: "https://www.magnacorp.com/document/RiceB/1MCSbdcXKQ",
+    }),
+  );
+  // A viewer's read stays untouched by the editor of an administrator.
+  assert.equal(
+    stub.calls.filter((call) => call.method === "PUT" && call.path === SITES_BASE).length,
+    0,
+  );
+  // Leaving the row closes the in-place editor; the tab has no printed Cancel button.
+  mounted.fire(
+    "click",
+    mounted.element(["[data-admin-site-row]"], { dataset: { adminSiteRow: "0" } }),
+  );
+  assert.doesNotMatch(mounted.host.innerHTML, /name="admin-site-template"/);
+  assert.match(
+    mounted.host.innerHTML,
+    /https:\/\/www\.magnacorp\.com\/document\/RiceB\/1MCSbdcXKQ/,
+  );
+
+  mounted.clickAttr("[data-admin-action]", { adminAction: "save-sites" });
+  await settled();
+  assert.deepEqual(stub.stored()[0], {
+    template: "https://www.magnacorp.com/document/RiceB/1MCSbdcXKQ",
+    is_launchable: true,
+  });
+});
+
+test("a refused template is said in the page's own terms and the stored rows come back", async () => {
+  const stub = sitesMount({ write: httpError("INVALID_ADMIN_SITE_TEMPLATE") });
+  const mounted = mountHost();
+  mountWorkspaceAdministrationPage(mounted.host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+    initialTab: "exception-sites",
+  });
+  await tick();
+
+  mounted.clickAttr("[data-admin-action]", { adminAction: "add-site" });
+  mounted.fire(
+    "input",
+    mounted.element([], {
+      name: "admin-site-template",
+      dataset: { adminSiteTemplate: "2" },
+      // Named without a scheme: p. 4 accepts only the six, so the server refuses the list.
+      value: "www.magnacorp.com/document",
+    }),
+  );
+  mounted.clickAttr("[data-admin-action]", { adminAction: "save-sites" });
+  await settled();
+
+  assert.match(
+    mounted.host.innerHTML,
+    /The site list was not saved — One template was refused: a site must begin with https:\/\//,
+  );
+  assert.match(mounted.host.innerHTML, /use %20 for one \(p\. 4\)\. No row of the list was changed\./);
+  // The tab re-reads the register, so what shows is the list that survived - three edited
+  // rows would be a list nobody stored.
+  assert.deepEqual(siteRowsShown(mounted.host.innerHTML), [0, 1]);
+  assert.equal(
+    stub.calls.filter((call) => call.path === SITES_BASE && call.method === "GET").length,
+    2,
+  );
+  assert.equal(stub.revision(), 1);
+  assert.match(mounted.host.innerHTML, /data-admin-sites-meta>Revision 1</);
+});
+
+test("a superseded revision re-reads the list instead of writing over the newer one", async () => {
+  const stub = sitesMount({ write: httpError("ADMIN_PREFERENCES_REVISION_CONFLICT") });
+  const mounted = mountHost();
+  mountWorkspaceAdministrationPage(mounted.host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+    initialTab: "exception-sites",
+  });
+  await tick();
+
+  mounted.clickAttr("[data-admin-action]", { adminAction: "save-sites" });
+  await settled();
+  assert.match(
+    mounted.host.innerHTML,
+    /The site list was not saved — The preferences changed after this list was read/,
+  );
+  const put = stub.calls.find((call) => call.method === "PUT");
+  assert.deepEqual((put?.body as { expected_revision: number }).expected_revision, 1);
+  assert.equal(
+    stub.calls.filter((call) => call.path === SITES_BASE && call.method === "GET").length,
+    2,
+  );
+  // Nothing was written, so the draft is dropped in favour of the stored rows (p. 4).
+  assert.equal(stub.revision(), 1);
+  assert.deepEqual(siteRowsShown(mounted.host.innerHTML), [0, 1]);
+});
+
+test("saving the other tab moves the guard this tab writes under", async () => {
+  const stub = sitesMount();
+  const mounted = mountHost();
+  mountWorkspaceAdministrationPage(mounted.host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+  });
+  await tick();
+
+  // The General and Options fields of the same dialog write the same row the list does.
+  mounted.submit("[data-admin-preferences-form]");
+  await settled();
+  assert.equal(stub.revision(), 2);
+
+  mounted.click("exception-sites");
+  await tick();
+  assert.match(mounted.host.innerHTML, /data-admin-sites-meta>Revision 2</);
+  mounted.clickAttr("[data-admin-action]", { adminAction: "save-sites" });
+  await settled();
+
+  // The tab wrote under the moved guard rather than meeting a conflict of its own making.
+  assert.equal(
+    stub.calls.filter((call) => call.method === "PUT" && call.path === SITES_BASE).length,
+    1,
+  );
+  assert.equal(stub.revision(), 3);
+  assert.match(mounted.host.innerHTML, /Site list saved as revision 3/);
+});
+
+test("a runtime without the site route leaves the rest of Administration open", async () => {
+  // The same window, answering only its tab's routes the way a runtime that predates them
+  // does.
+  const stub = sitesMount({ routesMissing: true });
+  const mounted = mountHost();
+  mountWorkspaceAdministrationPage(mounted.host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: true,
+  });
+  await tick();
+
+  // Preferences still works: the failure belongs to one tab, not to the window.
+  assert.match(mounted.host.innerHTML, /data-admin-preferences-form/);
+  mounted.click("exception-sites");
+  await tick();
+  assert.match(
+    mounted.host.innerHTML,
+    /The Exception Site List could not be read \(HTTP_404\)/,
+  );
+  assert.doesNotMatch(mounted.host.innerHTML, /data-admin-action="save-sites"/);
+});
+
+test("the site refusals repeat the printed rules", () => {
+  const say = (en: string): string => en;
+  assert.match(
+    siteFailure(say, "INVALID_ADMIN_SITE_TEMPLATE"),
+    /https:\/\/, http:\/\/, ftps:\/\/, ftp:\/\/, mailto: or telnet:/,
+  );
+  assert.match(siteFailure(say, "INVALID_ADMIN_SITE_TEMPLATE"), /%20/);
+  assert.match(
+    siteFailure(say, "ADMIN_PREFERENCES_REVISION_CONFLICT"),
+    /changed after this list was read/,
+  );
+  assert.match(
+    siteFailure(say, "ADMIN_PERMISSION_DENIED"),
+    /Edit Admin Preferences privilege/,
+  );
+  assert.match(siteFailure(say, "ADMIN_REQUEST_INVALID"), /named no site list/);
+  assert.match(siteFailure(say, "SOMETHING_NEW"), /\(SOMETHING_NEW\)/);
 });

@@ -453,6 +453,26 @@ def _parse_audit_limit(raw: str | None) -> int:
     return max(1, min(500, value))
 
 
+def _raw_query_value(query: str, key: str) -> str | None:
+    """One query-string value, read without percent-decoding it.
+
+    ``parse_qs`` is the right reader for every other query in this file, and it is the
+    wrong one here: G57535-02 ch. 12 printed p. 4 makes ``%20`` a *stored* character of a
+    website path - "You can include %20 in a path to represent a space" - and the one
+    value this reader serves is such a path. Decoding it would hand the exception-site
+    engine a literal space, which is the character p. 4 says a path cannot hold, so the
+    site the administrator typed would be judged by a url nobody typed. A caller that
+    really means a space sends ``POST {"urls": [...]}``, where JSON carries the value
+    untouched.
+    """
+
+    wanted = f"{key}="
+    for chunk in query.split("&"):
+        if chunk.startswith(wanted):
+            return chunk[len(wanted) :]
+    return None
+
+
 class Clock(Protocol):
     def now(self) -> datetime: ...
 
@@ -7769,6 +7789,93 @@ class ProjectLifecycleHttpRoutes:
                                         context=auth,
                                         actor_id=session.user_id,
                                         occurred_at=now,
+                                    )
+                                )
+                            # ------------------------------------------------ the Exception Site List
+                            # ch. 12 printed p. 4 ("Click the Exception Site List tab",
+                            # "Click Add and enter the website", "Mark the checkbox next to a
+                            # website to make it clickable by users") and ch. 14 printed p. 62
+                            # (the tab's four controls). The tab edits one list, so it gets the
+                            # route family that list needs: read the rows with the revision the
+                            # write is guarded on, replace the rows through the same
+                            # preferences write that already keeps ``exception_sites``, and
+                            # answer "may this site be launched" from the server's own
+                            # ``site_decision`` so no record surface re-implements the printed
+                            # matching rule in the browser.
+                            if (
+                                method == "GET"
+                                and parts == ["preferences", "exception-sites"]
+                            ):
+                                return _admin_reply(
+                                    self._administration_api.exception_sites(
+                                        tenant_id=context.tenant_id,
+                                        project_id=context.project_id,
+                                        context=auth,
+                                    )
+                                )
+                            if (
+                                method in {"PUT", "PATCH"}
+                                and parts == ["preferences", "exception-sites"]
+                            ):
+                                expected = payload.get("expected_revision")
+                                if isinstance(expected, bool) or not isinstance(
+                                    expected, int
+                                ):
+                                    raise ValueError("INVALID_ADMIN_REVISION")
+                                if "sites" not in payload or payload["sites"] is None:
+                                    # An absent list is not an empty one. The tab always
+                                    # sends its rows, so a body that names no list is a
+                                    # caller that has not read the tab; refusing it keeps the
+                                    # stored rows instead of wiping them, which is the same
+                                    # keep rule _kept applies to the whole-body write above.
+                                    raise ValueError("MISSING_SITE_LIST")
+                                return _admin_reply(
+                                    self._administration_api.set_exception_sites(
+                                        tenant_id=context.tenant_id,
+                                        project_id=context.project_id,
+                                        sites=payload["sites"],
+                                        expected_revision=expected,
+                                        context=auth,
+                                        actor_id=session.user_id,
+                                        occurred_at=now,
+                                    )
+                                )
+                            if (
+                                method in {"GET", "POST"}
+                                and parts
+                                == ["preferences", "exception-sites", "launchable"]
+                            ):
+                                # A record surface shows one website at a time (the
+                                # double-click) and a grid shows many (the Notebook topics),
+                                # so both shapes are answered here: ?url= for one, a
+                                # {"urls": [...]} document for a batch.
+                                wanted: list[str] = []
+                                if method == "GET":
+                                    # Read raw, not through ``query``: a stored template
+                                    # may legitimately hold ``%20`` (p. 4), and the percent
+                                    # form has to arrive as the administrator typed it.
+                                    single = _raw_query_value(split.query, "url")
+                                    if single is None:
+                                        raise ValueError("MISSING_SITE_URL")
+                                    wanted = [single]
+                                else:
+                                    raw = payload.get("urls")
+                                    if isinstance(raw, str):
+                                        raw = [raw]
+                                    if not isinstance(raw, (list, tuple)):
+                                        raise ValueError("INVALID_SITE_URL_LIST")
+                                    wanted = [str(item) for item in raw]
+                                if len(wanted) > 200:
+                                    # A grid never shows more than this at once; the cap is
+                                    # the request guard the rest of this dialog uses, not a
+                                    # rule the printed pages state.
+                                    raise ValueError("SITE_URL_LIST_TOO_LONG")
+                                return _admin_reply(
+                                    self._administration_api.site_launchability(
+                                        tenant_id=context.tenant_id,
+                                        project_id=context.project_id,
+                                        urls=tuple(wanted),
+                                        context=auth,
                                     )
                                 )
                             # G57530-01 §6 (printed pp. 52-53): Admin, Currencies
