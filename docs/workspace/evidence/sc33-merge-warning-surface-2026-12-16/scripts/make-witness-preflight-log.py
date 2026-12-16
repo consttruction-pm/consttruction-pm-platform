@@ -90,6 +90,8 @@ block("count-leg-floors.py (where the runner's tally floors come from: declarati
       [PY, "-B", str(S / "count-leg-floors.py"), str(ROOT)], 0)
 block("run-gates-sc33.py --selftest-floors (the tally guard must pass a full reading and fail a short one)",
       [PY, "-B", str(S / "run-gates-sc33.py"), "--selftest-floors"], 0)
+block("run-gates-sc33.py --selftest-order (the prior-lane classifier, with a ceiling and a red planted)",
+      [PY, "-B", str(S / "run-gates-sc33.py"), "--selftest-order"], 0)
 block("arm-sc33.ps1 -Pin deadbeef (wrong pin must abort, rc 1)",
       ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(D / "arm-sc33.ps1"),
        "-Pin", "deadbeef"], 1)
