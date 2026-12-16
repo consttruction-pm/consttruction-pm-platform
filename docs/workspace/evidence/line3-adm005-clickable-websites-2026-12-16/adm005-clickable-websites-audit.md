@@ -98,9 +98,10 @@ product opening the URL, and no process is spawned. That is the same D1 shape TO
 
 ## 4. What was built, and the SHA each claim belongs to
 
-Four commits on `feat/line3-adm005-clickable-websites`, all after the TOOLS-003 landing:
-`6e6e6e06e` (corpus read + this audit) → `79721acd8` (leg 1, server) → `6d1162042` (leg 2, tab) →
-`1ff4023b1` (leg 3, gestures). The product side of the unit is 12 files: 7 under `apps/web/src`, 4 under
+Four commits on `feat/line3-adm005-clickable-websites`, all after the TOOLS-003 landing, carried to main as
+PR #2489: `6e6e6e06e` (corpus read + this audit) → `79721acd8` (leg 1, server) → `6d1162042` (leg 2, tab) →
+`1ff4023b1` (leg 3, gestures) → `2aeeeb041` (this section, the transcripts, and the CI census).
+The product side of the unit is 12 files: 7 under `apps/web/src`, 4 under
 `src/construction_pm`, and `tests/test_adm005_exception_sites_v26.py`; the rest of the diff is this evidence
 directory. `docs/reference/help/engineering-v26/pages.txt` is byte-identical to `2491fb788` —
 `git diff --name-only 2491fb788 HEAD -- docs/reference` prints nothing, so the reference corpus was read and
@@ -232,7 +233,8 @@ will disagree with the engine, and the route comment says so at the point of the
 | `1ff4023b1` | sibling client files (details, comments, rails, toolbar) | `adm005-leg3-siblings.txt` | `tests 186 pass 186 fail 0` |
 | `1ff4023b1` | full client suite, 199 test files | `adm005-gate-client-full.txt` | `tsc -p tsconfig.test.json` then `tests 2386 pass 2386 fail 0 skipped 0`, `tests 16 pass 16`, `tests 2 pass 2`, `client_full_exit=0` |
 | `1ff4023b1` | Persian leak scan of the leg-3 pair (`adm005-leg3-persian-scan.py`) | `adm005-leg3-persian-scan.txt` | `scan_exit=0 files=2 problems=0` |
-| `1ff4023b1` | Help citation verifier, 31 quotes | `adm005-citations-verify-leg3.txt` | `problems=0 controls_fired=6/6 controls_ok=True`, `verify_exit=0` |
+| `2aeeeb041` | Help citation verifier, 31 quotes | `adm005-citations-verify-leg3.txt` | `problems=0 controls_fired=6/6 controls_ok=True`, `verify_exit=0` |
+| `2aeeeb041` | hosted CI and Preview status read back from the API | `adm005-2aeeeb041-ci.txt` | 8 jobs `steps=0`, `log not found`, census `failure=100` of 100 runs — **BLOCKED**, infrastructure |
 
 Three things about that table are worth stating rather than assuming.
 
@@ -254,12 +256,17 @@ single 2386 + 16 + 2 in the last row, and only those numbers describe `1ff4023b1
 
 ## 7. What is not green, and the stamp row 130 takes
 
-**BLOCKED, and not covered up by the greens above.** There is no Chromium witness for this head: the double-click
-and right-click gestures are proven against a fake DOM and the served route, not against a real page in a real
-browser, and the walk needs the owner's click step on a Preview server that this line must not touch. There is
-no hosted CI result for `1ff4023b1`; the Actions billing block that held TOOLS-003 to `BLOCKED` has not been
-shown to be lifted. The full python suite was not run for this unit — the targeted four-file selection plus the
-zero-python-diff carry is the measurement made here, and the gap is named as a gap.
+**BLOCKED, and not covered up by the greens above.** There is no Chromium witness for this head: the
+double-click and right-click gestures are proven against a fake DOM and the served route, not against a real
+page in a real browser, and the walk needs the owner's click step on a Preview server that this line must not
+touch. There is no executed hosted CI either — `adm005-2aeeeb041-ci.txt` records what the API says about the
+PR head: eight jobs across the three `pull_request` runs, every one `steps=0` finishing in three seconds,
+`gh run view --log-failed` answering "log not found" because no step produced a log, the same census TOOLS-003
+took the day before, 100 of the last 100 workflow runs red across 10 branches, and Vercel's own description for
+the preview: "Cannot deploy from a private GitHub organization repository on the Hobby plan". That is
+organisation capacity and plan state, not a product red, and nothing was changed to dress it up as one. The
+full python suite was not run for this unit — the targeted four-file selection plus the zero-python-diff carry
+is the measurement made here, and the gap is named as a gap.
 
 Row 130 therefore moves to **`WIRED_WRITE`**: a defined website is stored, listed, edited in the tab the pages
 describe, and obeyed by the two gestures over the three record surfaces this deployment serves — with tests —
