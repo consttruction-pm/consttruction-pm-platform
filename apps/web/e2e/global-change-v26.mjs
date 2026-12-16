@@ -1,0 +1,1188 @@
+#!/usr/bin/env node
+/**
+ * CB-40 — functional witness for Tools > Global Change, run in a real browser against the real
+ * preview server.
+ *
+ * Help v26 gives this command two dialog boxes and four procedures. The authority this file reads
+ * is the corpus, at these coordinates:
+ *   pages.txt:32196-32213 + :32242  "Global Change dialog box" (printed pp.80-81 of 187; the block
+ *     is split by a printed page break, which is why Export's line sits two pages' text below the
+ *     rest) — the box's own controls: Name, Available To, User, Apply Change, New, Delete, Modify,
+ *     Copy, Import, Export.
+ *   pages.txt:33181-33214 + :33224-33231  "Modify Global Change dialog box" (printed pp.99-100) —
+ *     Global Change Name, Select Subject Area, the If section's +/- sign and its Parameter chooser,
+ *     the Then rows, and the statement editing controls Cut, Copy, Paste, Add, Arrow keys.
+ *   pages.txt:23890-23909  "Rearrange Global change statements" and "Cut, copy, or paste a
+ *     statement" — statements run in the order they are presented (:23891) and a pasted statement
+ *     is "placed at the bottom of the list" (:23903).
+ *   pages.txt:23988-24016  the export/import procedure — Import is "select the file, click Open to
+ *     add the specification to the project" (:24013-24016); Export writes a file (:32213).
+ *
+ * What is witnessed, in order, and why each one is worth a browser:
+ *   1-2  the served bundle binds the command, the window reads its own register, and Help's box
+ *        captions are painted as captions rather than paraphrases; Export is refused before a
+ *        specification is opened;
+ *   3    New composes a specification whose field lists come from the served catalogue, and Save
+ *        is exactly one POST on the register namespace;
+ *   4    Export hands a file to the browser that the CDP download stream really lands on disk, and
+ *        that file carries the register's own contract, name, statements and source id;
+ *   5    the same file imports back through the file input — the round trip is the assertion: a
+ *        second definition, the file's name, the file's statements, a different id, one POST;
+ *   6    a foreign file is refused in the browser and costs no request at all;
+ *   7    Cut, a tab switch, Paste: the clipboard is the window's state and not its markup, and the
+ *        pasted statement lands at the bottom of the order the server stores;
+ *   8    the If +/- hides a statement's rows without renumbering the statements, and survives the
+ *        same repaint;
+ *   9    Available To → another user paints Help's `User:` cell from the directory, reads it once,
+ *        and stores the id it names;
+ *   10   Apply Change plans and previews the saved specification and does not apply it;
+ *   11   the list is the server's, not the client's memory: rename, close, reopen;
+ *   12   Delete goes through the window and the row leaves the register;
+ *   13   the same flow under Persian;
+ *   14   a reader's window paints Help's box with no write path, and agrees with the HTTP status
+ *        its own read measured.
+ *
+ * Two things this file deliberately does not pretend to prove, both stated in the window itself and
+ * asserted here rather than commented: the engine has no evaluator in v1, there is no Else branch,
+ * no functions, and apply is all-or-nothing (the ceilings `renderNotSupported()` paints). Scenario 1
+ * reads them off the DOM, because a register row that claims parity without them is a drift the
+ * owner has to be able to see.
+ *
+ * The export save branch is witnessed on the anchor path. Chrome's File System Access picker has no
+ * CDP interception, so if `showSaveFilePicker` exists it is neutralised before the click and the
+ * fact is recorded in the report as `exportPickerNeutralised`. The picker branch is covered by
+ * `src/workspace-global-changes.test.ts` ("Export is offered to a viewer and issues no request"),
+ * and both branches write the same `specificationFile()` bytes.
+ *
+ * Prerequisites, both measured before this file can be trusted: `npm run build` in apps/web
+ * (startManagedRuntime serves apps/dist; a stale bundle shows as scenario 1 failing with an explicit
+ * message, never as a silent pass) and a free-RAM window, since this harness runs a server plus a
+ * browser. It is deliberately not run while CB-37's single RAM gate is armed, and never together with
+ * another suite.
+ *
+ * Usage:
+ *   CUBI_TESTED_CODE_SHA=<sha> CUBI_EVIDENCE_DATE=cb40 node e2e/global-change-v26.mjs
+ *   (set CUBI_PREVIEW_URL to attach to an already-running preview instead)
+ */
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { execFileSync } from "node:child_process";
+import { join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
+import {
+  Page,
+  artifactsDir,
+  gitHead,
+  launchChrome,
+  pinWorkspaceLanguage,
+  startManagedRuntime,
+  waitForHttp,
+} from "./preview-e2e.mjs";
+
+const PROJECT = "preview-rps-01";
+const COMMAND = "tools.global-change";
+const CONTRACT = "p6-global-change-definitions.v1";
+const repoRoot = join(import.meta.dirname, "..", "..", "..");
+let baseUrl = process.env.CUBI_PREVIEW_URL || "";
+const evidenceDate = process.env.CUBI_EVIDENCE_DATE || "cb40";
+const testedCodeSha = process.env.CUBI_TESTED_CODE_SHA || gitHead();
+const outDir = join(artifactsDir, "global-change-v26");
+const evidenceDir = join(repoRoot, "docs", "workspace", "evidence", `global-change-v26-${evidenceDate}`);
+const downloadDir = join(outDir, "downloads");
+mkdirSync(outDir, { recursive: true });
+mkdirSync(evidenceDir, { recursive: true });
+mkdirSync(downloadDir, { recursive: true });
+
+const REGISTER = `/api/projects/${encodeURIComponent(PROJECT)}/p6/global-change-definitions`;
+const ENGINE = `/api/projects/${encodeURIComponent(PROJECT)}/p6/global-changes`;
+const P6 = `/api/projects/${encodeURIComponent(PROJECT)}/p6`;
+
+// Help's box captions, verbatim from the corpus lines cited in the header. cb40-parity-inventory.mjs
+// enforces the same strings against the module's say() calls; this file enforces them against what the
+// browser actually painted. The Modify dialog's own words are asserted where the editor is open.
+const BOX_CAPTIONS = ["New", "Apply Change", "Import", "Export", "Refresh"];
+const CEILING_MARKERS = ["no evaluator in v1", "no Else branch", "no functions", "apply is all-or-nothing"];
+// The statement the fixture composes: activity_id is Help's own filter example, and duration_value /
+// percent_complete are the two assignment fields the line 3 register witness drove over HTTP.
+const TARGET_FIELD = "activity_id";
+const FIRST_ASSIGN = "duration_value";
+const SECOND_ASSIGN = "percent_complete";
+
+const stamp = new Date().toISOString().replace(/[-:TZ.]/g, "").slice(0, 12).toUpperCase();
+const NAME = `E2E GC ${stamp}`;
+
+const exceptions = [];
+const consoleErrors = [];
+const apiFailures = [];
+const apiWrites = [];
+const apiReads = [];
+const scenarios = [];
+const screenshots = [];
+const screenshotDigests = {};
+let appsWebStatusAtCapture = [];
+
+const log = (message) => process.stdout.write(`${message}\n`);
+function assert(condition, message) {
+  if (!condition) throw new Error(`ASSERTION_FAILED: ${message}`);
+}
+function record(id, name, status, details = {}) {
+  scenarios.push({ ...details, id, name, status, at: new Date().toISOString() });
+  log(`  ${status.toUpperCase()} ${id}. ${name}`);
+}
+/** Fail fast: a red scenario stops the run so its cause is not buried under cascades. */
+async function scenario(id, name, body) {
+  log(`[${id}] ${name}`);
+  try {
+    const details = await body();
+    record(id, name, "pass", details ?? {});
+  } catch (error) {
+    record(id, name, "fail", { error: error instanceof Error ? error.message : String(error) });
+    throw error;
+  }
+}
+function appsWebWorktreeStatus() {
+  return execFileSync("git", ["status", "--porcelain", "--", "apps/web"], { cwd: repoRoot })
+    .toString()
+    .split(/\r?\n/)
+    .filter(Boolean);
+}
+
+const DIALOG = "dialog[data-gchange-dialog]";
+const selector = () => DIALOG;
+
+/** Runs in the page so the request carries the preview session, like every sibling harness. */
+async function api(page, method, path, body) {
+  return page.evaluate(`(async () => {
+    const response = await fetch(${JSON.stringify(path)}, {
+      method: ${JSON.stringify(method)},
+      headers: { "Content-Type": "application/json" },
+      ${body === undefined ? "" : `body: JSON.stringify(${JSON.stringify(body)}),`}
+    });
+    const text = await response.text();
+    let parsed = null;
+    try { parsed = JSON.parse(text); } catch { parsed = text.slice(0, 200); }
+    return { status: response.status, body: parsed };
+  })()`, { awaitPromise: true });
+}
+
+/** The register as the server holds it — the second opinion, never the source of an assertion. */
+async function serverList(page) {
+  const result = await api(page, "GET", REGISTER);
+  assert(result.status === 200, `register read -> ${JSON.stringify(result).slice(0, 200)}`);
+  assert(Array.isArray(result.body?.definitions), `register list shape -> ${JSON.stringify(result.body).slice(0, 200)}`);
+  return result.body.definitions;
+}
+async function serverDefinition(page, id) {
+  const result = await api(page, "GET", `${REGISTER}/${encodeURIComponent(id)}`);
+  assert(result.status === 200, `definition read ${id} -> ${JSON.stringify(result).slice(0, 200)}`);
+  return result.body;
+}
+/** The catalogue the editor's field lists are built from. */
+async function serverCatalogue(page) {
+  const result = await api(page, "GET", `${REGISTER}/catalogue`);
+  assert(result.status === 200, `catalogue read -> ${JSON.stringify(result).slice(0, 200)}`);
+  return result.body;
+}
+
+/** Statements flattened to the triples the wire document and the register both agree on. */
+function statementTriples(definition) {
+  return (definition?.statements ?? [])
+    .slice()
+    .sort((left, right) => (left.position ?? 0) - (right.position ?? 0))
+    .map((statement) => ({
+      match: statement.match,
+      conditions: (statement.conditions ?? []).map((row) => `${row.field} ${row.operator} ${row.value ?? ""}`),
+      assignments: (statement.assignments ?? []).map((row) => `${row.field} ${row.operator} ${row.value ?? ""}`),
+      digest: statement.digest ?? null,
+    }));
+}
+const triplesKey = (rows) => JSON.stringify(rows.map(({ digest, ...rest }) => rest));
+
+/**
+ * Everything asserted below is read off the painted window; the HTTP layer is only ever the second
+ * opinion. Field names come from the shipped markup's own data-* hooks.
+ */
+async function probe(page) {
+  return page.evaluate(`(() => {
+    const dialog = document.querySelector(${JSON.stringify(DIALOG)});
+    if (!dialog) return { present: false, open: false };
+    if (!dialog.open) return { present: true, open: false };
+    const body = dialog.querySelector("[data-gchange-body]");
+    const text = (el) => (el ? (el.textContent || "").replace(/\\s+/g, " ").trim() : null);
+    const pick = (sel) => dialog.querySelector(sel);
+    const list = (sel) => [...dialog.querySelectorAll(sel)];
+    const buttons = {};
+    for (const el of list("[data-gchange-action]")) {
+      const key = el.dataset.gchangeAction + (el.dataset.index === undefined ? "" : ":" + el.dataset.index);
+      buttons[key] = { label: text(el), disabled: Boolean(el.disabled) };
+    }
+    const toolbar = pick("[data-gchange-export-mode]");
+    const notice = pick("[data-gchange-notice]");
+    const field = (name) => dialog.querySelector('[data-gchange-field="' + name + '"]');
+    return {
+      present: true,
+      open: true,
+      dir: dialog.getAttribute("dir") ?? "",
+      tab: body?.dataset.gchangeActiveTab ?? null,
+      canWrite: body?.dataset.canWrite ?? null,
+      definitionId: body?.dataset.definitionId ?? "",
+      revision: body?.dataset.revision ?? "",
+      exportMode: toolbar ? (toolbar.dataset.gchangeExportMode ?? null) : null,
+      toolbarLabels: toolbar ? [...toolbar.querySelectorAll("button")].map((b) => text(b)) : [],
+      captions: list("button").map((b) => text(b)).filter(Boolean),
+      labels: list("label").map((l) => ((l.firstChild?.textContent ?? l.textContent) || "").replace(/\\s+/g, " ").trim()),
+      ceilings: text(pick("[data-gchange-not-supported]")),
+      notice: { text: text(notice), state: notice?.dataset.state ?? null },
+      pageSize: text(pick("[data-gchange-page-size]")),
+      headers: list("[data-gchange-list] thead th").map((th) => text(th)),
+      list: list("tr[data-gchange-definition-row]").map((row) => ({
+        id: row.dataset.definitionId,
+        name: text(row.querySelector("td:nth-child(2) strong")),
+        statements: text(row.querySelector("td:nth-child(4)")),
+        revision: row.dataset.revision,
+      })),
+      listEmpty: text(pick("[data-gchange-list-empty]")),
+      tabs: list("[data-gchange-tab]").map((tab) => tab.dataset.gchangeTab),
+      activeTab: pick("[data-gchange-active-tab]")?.dataset.gchangeActiveTab ?? body?.dataset.gchangeActiveTab ?? null,
+      editorHead: {
+        nameLabel: text(field("name")?.closest("label")?.firstChild),
+        nameValue: field("name")?.value ?? null,
+        subjectValue: field("subject")?.value ?? null,
+        availableValue: field("available_to")?.value ?? null,
+        userLabel: text(dialog.querySelector('[data-gchange-field="shared_with"]')?.closest("label")?.firstChild),
+        userType: dialog.querySelector('[data-gchange-field="shared_with"]')?.tagName ?? null,
+        userCount: dialog.querySelector("[data-gchange-user-count]")?.dataset.gchangeUserCount ?? null,
+        userReason: text(pick("[data-gchange-user-reason]")),
+      },
+      clipboard: pick("[data-gchange-editor-actions]")?.dataset.gchangeClipboard ?? null,
+      statements: list("[data-gchange-statement]").map((el) => ({
+        index: el.dataset.gchangeStatement,
+        collapsed: el.dataset.gchangeCollapsed ?? null,
+        expanded: el.querySelector("[data-gchange-action='collapse-statement']")?.getAttribute("aria-expanded") ?? null,
+        rowsHidden: text(el.querySelector("[data-gchange-rows-hidden]")),
+        parameter: el.querySelector('[data-gchange-action="match"]')?.value ?? null,
+        conditions: [...el.querySelectorAll("[data-gchange-condition-row]")].map((row) => ({
+          position: row.dataset.position,
+          field: row.querySelector('[data-gchange-cell="condition-field"]')?.value ?? null,
+          operator: row.querySelector('[data-gchange-cell="condition-operator"]')?.value ?? null,
+          value: row.querySelector('[data-gchange-cell="condition-value"]')?.value ?? null,
+        })),
+        assignments: [...el.querySelectorAll("[data-gchange-assignment-row]")].map((row) => ({
+          position: row.dataset.position,
+          field: row.querySelector('[data-gchange-cell="assignment-field"]')?.value ?? null,
+          operator: row.querySelector('[data-gchange-cell="assignment-operator"]')?.value ?? null,
+          value: row.querySelector('[data-gchange-cell="assignment-value"]')?.value ?? null,
+        })),
+      })),
+      planSteps: list("[data-gchange-step]").map((row) => ({
+        position: row.dataset.gchangeStep,
+        state: row.dataset.state,
+        cells: [...row.children].map((cell) => text(cell)),
+      })),
+      planHead: text(pick("[data-gchange-plan-head]")),
+      driveWarning: text(pick("[data-gchange-drive-warning]")),
+      previewRows: list("[data-gchange-preview-row]").map((row) => row.dataset.activityId),
+      previewCaption: text(pick("[data-gchange-preview-table] caption")),
+      previewEmpty: text(pick("[data-gchange-preview-empty]")),
+      runs: list("[data-gchange-run-row]").map((row) => text(row)),
+      fileInput: Boolean(pick("input[data-gchange-import-file]")),
+    };
+  })()`);
+}
+
+async function settle(page, check = () => true, timeoutMs = 20000) {
+  const deadline = Date.now() + timeoutMs;
+  let last = null;
+  while (Date.now() < deadline) {
+    last = await probe(page);
+    if (last.open && check(last)) return last;
+    await sleep(120);
+  }
+  throw new Error(`SETTLE_TIMEOUT: ${JSON.stringify(last).slice(0, 700)}`);
+}
+
+/** Opens the register the way a click on its Tools entry does. */
+async function openWindow(page) {
+  const route = await page.evaluate(`(() => {
+    const visible = (el) => el && el.getClientRects().length > 0;
+    const bound = [...document.querySelectorAll("[data-desktop-command]")].filter((el) => el.dataset.desktopCommand === ${JSON.stringify(COMMAND)});
+    const rail = bound.find((el) => el.matches("[data-tool-rail-button]") && visible(el));
+    const shown = bound.find((el) => visible(el));
+    const target = rail ?? shown ?? bound[0];
+    if (!target) return "no element bound to the command";
+    if (target.hasAttribute("disabled") || target.getAttribute("aria-disabled") === "true") return "bound element is disabled";
+    target.click();
+    return rail ? "rail" : shown ? "visible menu item" : "menu item";
+  })()`);
+  assert(!route.startsWith("no ") && !route.startsWith("bound"),
+    `${COMMAND}: ${route} — a stale apps/dist bundle shows exactly this face; run npm run build in apps/web`);
+  await page.waitForSelector(`${DIALOG}[open]`, "global change window open", 15000);
+  return route;
+}
+
+async function closeWindow(page) {
+  await page.evaluate(`(() => { document.querySelector(${JSON.stringify(DIALOG)})?.close(); return true; })()`);
+  await sleep(200);
+}
+
+/** Presses one of the window's own action buttons; refuses to press a disabled one silently. */
+async function press(page, action, index = null) {
+  const target = `[data-gchange-action="${action}"]${index === null ? "" : `[data-index="${index}"]`}`;
+  const live = await page.evaluate(`(() => {
+    const b = document.querySelector(${JSON.stringify(`${DIALOG} ${target}`)});
+    if (!b) return "missing";
+    if (b.disabled) return "disabled";
+    return "live";
+  })()`);
+  assert(live === "live", `the ${action} control is ${live}`);
+  await page.realClick(`${DIALOG} ${target}`);
+  await sleep(260);
+}
+
+async function switchTab(page, tab) {
+  await page.evaluate(`(() => { document.querySelector(${JSON.stringify(`${DIALOG} [data-gchange-tab="${tab}"]`)}).click(); return true; })()`);
+  await sleep(260);
+  const state = await probe(page);
+  assert(state.tab === tab, `the ${tab} tab did not become the active tab (painted ${state.tab})`);
+}
+
+async function typeField(page, name, value) {
+  const typed = await page.evaluate(`(() => {
+    const input = document.querySelector(${JSON.stringify(`${DIALOG} [data-gchange-field="${name}"]`)});
+    if (!input) return "missing";
+    if (input.disabled) return "disabled";
+    input.focus();
+    input.value = ${JSON.stringify(String(value))};
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+    return input.value === ${JSON.stringify(String(value))} ? "ok" : "rejected";
+  })()`);
+  assert(typed === "ok", `typing into ${name} produced ${typed}`);
+  await sleep(180);
+}
+
+/**
+ * Sets one editor cell. The selects are repaint-scoped, so the element is re-queried and the value
+ * read back from the painted DOM rather than trusted from the call.
+ */
+async function setCell(page, kind, index, position, column, value) {
+  const setter = kind === "assignment" ? "assignment" : "condition";
+  const applied = await page.evaluate(`(() => {
+    const row = document.querySelector(${JSON.stringify(`${DIALOG} [data-gchange-${setter}-row][data-index="${index}"][data-position="${position}"]`)});
+    if (!row) return "no row";
+    const cell = row.querySelector('[data-gchange-cell="${setter}-${column}"]');
+    if (!cell) return "no cell";
+    if (cell.disabled) return "disabled";
+    cell.value = ${JSON.stringify(String(value))};
+    if (cell.value !== ${JSON.stringify(String(value))}) return "rejected:" + cell.value;
+    cell.dispatchEvent(new Event("input", { bubbles: true }));
+    cell.dispatchEvent(new Event("change", { bubbles: true }));
+    return "ok";
+  })()`);
+  assert(applied === "ok", `setting ${setter} ${index}/${position} ${column} to ${value} -> ${applied}`);
+  await sleep(200);
+}
+
+/** The option values one cell's select really offers, so a catalogue claim can be checked. */
+async function cellOptions(page, kind, index, position, column) {
+  const setter = kind === "assignment" ? "assignment" : "condition";
+  return page.evaluate(`(() => {
+    const row = document.querySelector(${JSON.stringify(`${DIALOG} [data-gchange-${setter}-row][data-index="${index}"][data-position="${position}"]`)});
+    const cell = row?.querySelector('[data-gchange-cell="${setter}-${column}"]');
+    if (!cell) return null;
+    return [...cell.options].map((option) => option.value).filter(Boolean);
+  })()`);
+}
+
+function downloadFiles() {
+  if (!existsSync(downloadDir)) return [];
+  return readdirSync(downloadDir).filter((name) => name.endsWith(".cubi-gchange.json"));
+}
+
+async function awaitDownload(page, previous = 0, timeoutMs = 20000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const files = downloadFiles();
+    if (files.length > previous) return files[files.length - 1];
+    await sleep(200);
+  }
+  throw new Error(`SETTLE_TIMEOUT: no downloaded specification after ${timeoutMs}ms (found ${downloadFiles().join(", ") || "none"})`);
+}
+
+/** Hands a file to the window's own Import input, which is the control Help's step 3 names. */
+async function setImportFile(page, file) {
+  const { root } = await page.cdp.send("DOM.getDocument", { depth: 1 });
+  const { nodeIds } = await page.cdp.send("DOM.querySelectorAll", {
+    nodeId: root.nodeId,
+    selector: `${DIALOG} input[data-gchange-import-file]`,
+  });
+  assert(nodeIds.length === 1, `expected one import file input, found ${nodeIds.length}`);
+  await page.cdp.send("DOM.setFileInputFiles", { files: [file], nodeId: nodeIds[0] });
+  await sleep(400);
+}
+
+async function capture(page, name) {
+  // Two different states must not yield one byte-identical frame: wait for committed animation
+  // frames, then record a digest so a duplicated frame is visible in the artefact.
+  await Promise.race([
+    page.evaluate("new Promise((resolve) => { let left = 3; const tick = () => { if (--left <= 0) return resolve(\"frames\"); requestAnimationFrame(tick); }; requestAnimationFrame(tick); })", { awaitPromise: true }),
+    sleep(1500),
+  ]);
+  const file = `global-change-v26/${name}.png`;
+  await page.screenshot(file);
+  const written = join(artifactsDir, file);
+  const digest = createHash("sha256").update(readFileSync(written)).digest("hex").slice(0, 16);
+  copyFileSync(written, join(evidenceDir, `${name}.png`));
+  screenshots.push({ name, file: written, digest });
+  screenshotDigests[name] = digest;
+}
+
+const definitionWrites = () => apiWrites.filter((entry) => entry.url.startsWith(REGISTER));
+const enginePosts = () => apiWrites.filter((entry) => entry.url.startsWith(ENGINE));
+const userReads = () => apiReads.filter((entry) => /\/administration\/users(\?|$)/.test(entry.url));
+
+/** The body CDP recorded for a request, or null when the transport hid it from the inspector. */
+function postedBody(entry) {
+  if (!entry?.postData) return null;
+  try {
+    return JSON.parse(entry.postData);
+  } catch {
+    return null;
+  }
+}
+
+async function main() {
+  let runtime = null;
+  if (!baseUrl) {
+    runtime = await startManagedRuntime();
+    baseUrl = runtime.baseUrl;
+  }
+  const health = await waitForHttp(`${baseUrl}/preview/health`, 30000);
+  if (!(health.status === "ok" || health.status === 200)) throw new Error(`preview health ${JSON.stringify(health)}`);
+  appsWebStatusAtCapture = appsWebWorktreeStatus();
+
+  const chrome = await launchChrome();
+  const page = new Page(chrome.cdp);
+  await page.initialize();
+  page.cdp.on("Runtime.exceptionThrown", (params) => {
+    exceptions.push(params.exceptionDetails?.exception?.description ?? params.exceptionDetails?.text ?? "exception");
+  });
+  page.cdp.on("Runtime.consoleAPICalled", (params) => {
+    if (params.type !== "error") return;
+    consoleErrors.push((params.args ?? []).map((arg) => arg.value ?? arg.description ?? arg.type).join(" "));
+  });
+  page.cdp.on("Network.responseReceived", (params) => {
+    const url = params.response?.url ?? "";
+    if (url.includes("/api/") && params.response.status >= 500) apiFailures.push({ status: params.response.status, url: url.replace(baseUrl, "") });
+  });
+  page.cdp.on("Network.requestWillBeSent", (params) => {
+    const method = params.request?.method ?? "";
+    const url = (params.request.url ?? "").replace(baseUrl, "");
+    if (method === "GET" && (url.startsWith(REGISTER) || /\/users(\?|$)/.test(url))) apiReads.push({ method, url });
+    if (!["POST", "PUT", "PATCH", "DELETE"].includes(method)) return;
+    apiWrites.push({ method, url, postData: params.request.postData ?? null });
+  });
+
+  const report = {
+    contract: "cubi-global-change-v26.v1",
+    baseUrl,
+    gitHead: gitHead(),
+    testedCodeSha,
+    capturedAt: new Date().toISOString(),
+    help: {
+      box: "docs/reference/help/engineering-v26/pages.txt:32196-32213 + :32242 (printed pp.80-81 of 187)",
+      modify: "docs/reference/help/engineering-v26/pages.txt:33181-33214 + :33224-33231 (printed pp.99-100 of 187)",
+      procedure: "docs/reference/help/engineering-v26/pages.txt:23890-23909 and :23988-24016",
+    },
+    project: PROJECT,
+    command: COMMAND,
+    fixtureName: NAME,
+    ceilings: CEILING_MARKERS,
+    divergences: [
+      { id: "json-not-pcf", reason: "pages.txt:32213 names a *.PCF file; CUBI's specification contract is JSON, so the export carries the register's own wire document (src/workspace-global-changes.ts header, DOCUMENTED DIVERGENCE)" },
+      { id: "copy-is-one-action", reason: "pages.txt:32210-32211 reach a copied specification in two clicks; CUBI's Copy posts the duplicate and the list re-reads, delivering the same behaviour in one (same header block)" },
+      { id: "no-if-to-else-paste", reason: "pages.txt:23906-23909 forbids pasting an If statement into Then/Else; this build has no Else branch, so the ban has no shape to guard" },
+    ],
+  };
+  function writeReport() {
+    report.scenarios = scenarios;
+    report.screenshots = screenshots;
+    report.screenshotDigests = screenshotDigests;
+    report.duplicateFrames = screenshots.length - new Set(Object.values(screenshotDigests)).size;
+    report.exceptions = exceptions;
+    report.consoleErrors = consoleErrors;
+    report.apiFailures = apiFailures;
+    report.definitionWrites = definitionWrites().map((entry) => `${entry.method} ${entry.url}`);
+    report.enginePosts = enginePosts().map((entry) => `${entry.method} ${entry.url}`);
+    report.userReads = userReads().map((entry) => entry.url);
+    report.appsWebStatusAtCapture = appsWebStatusAtCapture;
+    report.passed = scenarios.filter((entry) => entry.status === "pass").length;
+    report.failed = scenarios.filter((entry) => entry.status === "fail").length;
+    const json = JSON.stringify(report, null, 2);
+    writeFileSync(join(outDir, "global-change-v26.json"), json);
+    writeFileSync(join(evidenceDir, "global-change-v26.json"), json);
+  }
+
+  let painted = null;
+  let composedId = null;
+  let importedId = null;
+  let exportFile = null;
+  let catalogueFields = null;
+
+  try {
+    // A re-run must not count the previous run's export as this run's download.
+    for (const name of existsSync(downloadDir) ? readdirSync(downloadDir) : []) {
+      rmSync(join(downloadDir, name), { force: true });
+    }
+    await page.cdp.send("Browser.setDownloadBehavior", { behavior: "allow", downloadPath: downloadDir, eventsEnabled: true });
+
+    await page.navigate(`${baseUrl}/preview/login?next=%2Fapp%3Fview%3Dlive`, null, "login");
+    const hasPersonas = await page.evaluate('Boolean(document.querySelector(".persona"))');
+    if (!hasPersonas) {
+      await page.evaluate('fetch("/preview/logout", { method: "POST", redirect: "manual" }).then((response) => response.status)', { awaitPromise: true });
+      await page.navigate(`${baseUrl}/preview/login?next=%2Fapp%3Fview%3Dlive`, ".persona", "persona cards after sign out");
+    }
+    const plannerClicked = await page.evaluate(`(() => {
+      const button = [...document.querySelectorAll("form button")].find((item) => (item.textContent || "").trim().startsWith("Planner"));
+      if (!button) return false;
+      button.click();
+      return true;
+    })()`);
+    assert(plannerClicked, "Planner login button is missing");
+    await page.waitForSelector(`[data-project-id="${PROJECT}"]`, "project selection");
+    await page.click(`[data-project-id="${PROJECT}"]`);
+    await page.waitForSelector("#cp-activity-grid tbody tr[data-activity-id]", "activity rows");
+    await pinWorkspaceLanguage(page, "en");
+
+    // The anchor branch has to be the one the browser takes for the download to be observable.
+    report.exportPickerNeutralised = await page.evaluate(`(() => {
+      if (typeof window.showSaveFilePicker !== "function") return false;
+      try { Object.defineProperty(window, "showSaveFilePicker", { value: undefined, configurable: true }); } catch { return false; }
+      return typeof window.showSaveFilePicker !== "function";
+    })()`);
+
+    await scenario("1", "the Tools entry opens the register onto a read of its own, painted with Help's box captions", async () => {
+      const route = await openWindow(page);
+      painted = await settle(page, (state) => state.list.length > 0 || state.listEmpty !== null);
+      assert(painted.canWrite === "true", `the Planner session is painted as read-only: data-can-write=${painted.canWrite}`);
+      assert(painted.tab === "definitions", `the window opened on the ${painted.tab} tab`);
+      assert(painted.pageSize !== null, "no server page size is stated, so the list is not a register read");
+      for (const caption of BOX_CAPTIONS) {
+        assert(painted.toolbarLabels.includes(caption), `the box does not paint Help's caption ${JSON.stringify(caption)}: ${JSON.stringify(painted.toolbarLabels)}`);
+      }
+      // Help's row action (:32209) is a caption on every row, not a bare id link.
+      if (painted.list.length) {
+        assert(painted.captions.includes("Modify"), "no row carries Help's Modify action");
+        assert(painted.headers.slice(0, 5).includes("Name"), `the register table lost Help's Name column: ${JSON.stringify(painted.headers)}`);
+      }
+      assert(painted.ceilings !== null, "the ceilings note is missing, so the window reads as full parity");
+      for (const marker of CEILING_MARKERS) {
+        assert((painted.ceilings ?? "").includes(marker), `the ceiling ${JSON.stringify(marker)} is no longer stated on screen`);
+      }
+      assert(painted.fileInput, "Import has no file input behind it, so Help's step 3 is unreachable");
+      await capture(page, "01-box-captions");
+      return { route, captions: painted.toolbarLabels, rows: painted.list.length, ceilings: painted.ceilings, headers: painted.headers };
+    });
+
+    await scenario("2", "Export is disabled before a specification is opened, and the handler refuses it too", async () => {
+      const writesBefore = apiWrites.length;
+      const state = await probe(page);
+      assert(state.exportMode === "", `the toolbar claims a save branch before any export: ${JSON.stringify(state.exportMode)}`);
+      // pages.txt:32213 exports "a specification", singular: with nothing opened there is nothing to
+      // write, so the box's Export is inert. That is the attribute half of the guard.
+      const inert = await page.evaluate(`(() => {
+        const b = document.querySelector(${JSON.stringify(`${DIALOG} [data-gchange-action="export"]`)});
+        return b ? { disabled: Boolean(b.disabled), title: b.getAttribute("title") ?? "" } : null;
+      })()`);
+      assert(inert && inert.disabled, `Export is clickable with no specification open: ${JSON.stringify(inert)}`);
+      assert(/Export writes the specification this window has open/.test(inert.title),
+        `the disabled Export does not say why: ${JSON.stringify(inert.title)}`);
+      // The handler half, which is the one that matters when the attribute is bypassed: a
+      // script-dispatched click reaches the delegated listener even on a disabled control, so the
+      // refusal has to come from doExport() itself and not from the markup.
+      const dispatched = await page.evaluate(`(() => {
+        const b = document.querySelector(${JSON.stringify(`${DIALOG} [data-gchange-action="export"]`)});
+        b.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+        return true;
+      })()`);
+      await sleep(300);
+      const refused = await probe(page);
+      assert(dispatched && /Export writes the specification this window has open/.test(refused.notice.text ?? ""),
+        `bypassing the attribute left no refusal on screen: ${JSON.stringify(refused.notice.text)}`);
+      assert(refused.exportMode === "", "the bypassed Export claimed a save branch it did not take");
+      assert(apiWrites.length === writesBefore, "Export with nothing open still wrote to the register");
+      await capture(page, "02-export-without-a-spec");
+      return { disabled: inert.disabled, notice: refused.notice.text, writes: apiWrites.length - writesBefore };
+    });
+
+    await scenario("3", "New composes a specification from the served catalogue and Save is one POST", async () => {
+      const catalogue = await serverCatalogue(page);
+      catalogueFields = {
+        filter: (catalogue.filter_fields ?? []).map((field) => field.name ?? field.field ?? field.id).filter(Boolean),
+        assign: (catalogue.assignment_fields ?? []).map((field) => field.name ?? field.field ?? field.id).filter(Boolean),
+      };
+      assert(catalogueFields.filter.includes(TARGET_FIELD), `the catalogue does not filter on ${TARGET_FIELD}: ${JSON.stringify(catalogueFields.filter).slice(0, 200)}`);
+      assert(catalogueFields.assign.includes(FIRST_ASSIGN) && catalogueFields.assign.includes(SECOND_ASSIGN),
+        `the catalogue does not assign ${FIRST_ASSIGN}/${SECOND_ASSIGN}: ${JSON.stringify(catalogueFields.assign).slice(0, 200)}`);
+
+      await press(page, "new");
+      painted = await settle(page, (state) => state.tab === "change" && state.definitionId === "");
+      // Help's Modify dialog names these three cells exactly (pages.txt:33183, :33189, :32204).
+      for (const caption of ["Global Change Name", "Select Subject Area", "Available To"]) {
+        assert(painted.labels.some((label) => label === caption), `the editor labels no cell ${JSON.stringify(caption)}: ${JSON.stringify(painted.labels)}`);
+      }
+      for (const caption of ["Add statement", "Save specification", "Move up", "Move down", "Paste", "Delete", "Copy"]) {
+        assert(painted.captions.includes(caption), `the Modify dialog does not paint ${JSON.stringify(caption)}`);
+      }
+      assert(painted.statements.length === 0 && painted.clipboard === "empty",
+        `a new draft is not empty: ${JSON.stringify({ statements: painted.statements.length, clipboard: painted.clipboard })}`);
+      // A draft carries no statement until Help's procedure adds one, so the field lists are the
+      // first evidence that the editor reads the catalogue rather than a hardcoded pair.
+      await press(page, "add-statement");
+      let draft = await settle(page, (state) => state.statements.length === 1);
+      assert(draft.statements[0].parameter === "all", `Help's Parameter chooser defaults to ${JSON.stringify(draft.statements[0].parameter)}`);
+      for (const caption of ["Cut", "Copy", "Add condition", "Add assignment"]) {
+        assert(draft.captions.includes(caption), `the statement block does not paint ${JSON.stringify(caption)}`);
+      }
+      // Help's "Parameter: Chooses whether the criteria in a statement must all be met or just one of
+      // them" (pages.txt:33191) is a labelled chooser in CUBI, not a button.
+      assert(draft.labels.includes("Parameter"), `the Any/All chooser is not labelled ${JSON.stringify("Parameter")}`);
+      const offered = await cellOptions(page, "condition", 0, 0, "field");
+      assert(offered && offered.length > 0, "the condition field select is empty, so nothing is catalogue-driven");
+      assert(offered.every((value) => catalogueFields.filter.includes(value)),
+        `the condition select offers fields the catalogue does not: ${JSON.stringify(offered.filter((v) => !catalogueFields.filter.includes(v)))}`);
+
+      await typeField(page, "name", NAME);
+      await setCell(page, "condition", 0, 0, "field", TARGET_FIELD);
+      await setCell(page, "condition", 0, 0, "operator", "equals");
+      // The engine refuses a field that is not editable for an activity's status, so the target comes
+      // from the same read the register writes against: a Not Started activity, chosen deterministically.
+      const activities = await api(page, "GET", `${P6}/activities`);
+      assert(activities.status === 200 && Array.isArray(activities.body?.activities),
+        `activity read -> ${JSON.stringify(activities).slice(0, 200)}`);
+      const rows = activities.body.activities.map((entry) => entry.activity ?? entry).filter(Boolean);
+      assert(rows.length > 0, "the preview project has no activities to change");
+      const notStarted = rows.filter((row) => /not started/i.test(String(row.status ?? row.status_code ?? "")));
+      const pool = notStarted.length ? notStarted : rows;
+      const targetId = [...pool].sort((left, right) => String(left.activity_id).localeCompare(String(right.activity_id)))[0].activity_id;
+      assert(targetId, "no activity id could be chosen as the statement's target");
+      report.fixtureStatus = String((notStarted.length ? notStarted : rows)[0].status ?? "unknown");
+      await setCell(page, "condition", 0, 0, "value", targetId);
+      await setCell(page, "assignment", 0, 0, "field", FIRST_ASSIGN);
+      const operators = await cellOptions(page, "assignment", 0, 0, "operator");
+      assert(operators?.includes("add"), `the ${FIRST_ASSIGN} assignment does not offer Help's add operator: ${JSON.stringify(operators)}`);
+      await setCell(page, "assignment", 0, 0, "operator", "add");
+      await setCell(page, "assignment", 0, 0, "value", "2");
+
+      const writesBefore = definitionWrites().length;
+      await press(page, "save");
+      painted = await settle(page, (state) => state.definitionId !== "" && state.notice.state === "ok", 25000);
+      const posts = definitionWrites().slice(writesBefore);
+      assert(posts.length === 1 && posts[0].method === "POST", `Save issued ${JSON.stringify(posts.map((entry) => `${entry.method} ${entry.url}`))}`);
+      const body = postedBody(posts[0]);
+      report.saveBodyCaptured = body !== null;
+      if (body) {
+        assert(body.kind === "global_change_definition_document", `Save posted a ${JSON.stringify(body.kind)} envelope`);
+        assert(body.contract_version === CONTRACT, `Save posted contract ${JSON.stringify(body.contract_version)}`);
+      }
+      composedId = painted.definitionId;
+      const server = await serverDefinition(page, composedId);
+      assert(server.name === NAME, `the stored name is ${JSON.stringify(server.name)}`);
+      assert(triplesKey(statementTriples(server)) === triplesKey([{ match: "all", conditions: [`${TARGET_FIELD} equals ${targetId}`], assignments: [`${FIRST_ASSIGN} add 2`] }]),
+        `the stored statement is not what was composed: ${JSON.stringify(statementTriples(server))}`);
+      report.fixtureTarget = targetId;
+      report.fixtureOwner = server.created_by ?? null;
+      await capture(page, "03-composed");
+      return { id: composedId, posts: posts.map((entry) => `${entry.method} ${entry.url}`), stored: statementTriples(server), fields: catalogueFields, bodyCaptured: report.saveBodyCaptured };
+    });
+
+    await scenario("4", "Export lands a real file carrying the register's own specification document", async () => {
+      await press(page, "export");
+      const name = await awaitDownload(page);
+      exportFile = join(downloadDir, name);
+      const state = await probe(page);
+      assert(state.exportMode === "anchor", `the toolbar stamps the save branch as ${JSON.stringify(state.exportMode)}`);
+      assert(/Exported/.test(state.notice.text ?? ""), `the notice after a download reads ${JSON.stringify(state.notice.text)}`);
+      assert(name === `E2E GC ${stamp}.cubi-gchange.json`, `the downloaded name is ${JSON.stringify(name)}`);
+      const file = JSON.parse(readFileSync(exportFile, "utf8"));
+      assert(file.kind === "cubi_global_change_specification", `the file's kind is ${JSON.stringify(file.kind)}`);
+      assert(file.contract_version === CONTRACT, `the file's contract is ${JSON.stringify(file.contract_version)}`);
+      assert(!Number.isNaN(Date.parse(file.exported_at)), `exported_at is ${JSON.stringify(file.exported_at)}`);
+      assert(file.source?.definition_id === composedId, `source.definition_id is ${JSON.stringify(file.source)} for ${composedId}`);
+      assert(file.specification?.kind === "global_change_definition_document", "the file carries no specification document");
+      assert(file.specification.contract_version === CONTRACT, `the specification block is on ${JSON.stringify(file.specification.contract_version)}`);
+      const statements = file.specification.statements ?? [];
+      assert(statements.length === 1, `the file carries ${statements.length} statements`);
+      assert(statements[0].filter.conditions[0].field === TARGET_FIELD, `the filter block is ${JSON.stringify(statements[0].filter)}`);
+      assert(statements[0].action.assignments[0].field === FIRST_ASSIGN, `the action block is ${JSON.stringify(statements[0].action)}`);
+      copyFileSync(exportFile, join(evidenceDir, "exported.cubi-gchange.json"));
+      await capture(page, "04-exported-file");
+      return { file: name, source: file.source, bytes: readFileSync(exportFile).length, statements };
+    });
+
+    await scenario("5", "the exported file imports back: a second definition, the file's name, the file's statements", async () => {
+      const before = await serverList(page);
+      const writesBefore = definitionWrites().length;
+      await setImportFile(page, exportFile);
+      painted = await settle(page, (state) => state.definitionId !== "" && state.definitionId !== composedId, 25000);
+      const posts = definitionWrites().slice(writesBefore);
+      assert(posts.length === 1 && posts[0].method === "POST", `Import issued ${JSON.stringify(posts.map((entry) => `${entry.method} ${entry.url}`))}`);
+      importedId = painted.definitionId;
+      assert(importedId !== composedId, "the import overwrote the definition it came from instead of adding one");
+      assert(/Imported specification/.test(painted.notice.text ?? "") && painted.notice.text.includes(NAME),
+        `the notice after Open reads ${JSON.stringify(painted.notice.text)}`);
+      const original = statementTriples(await serverDefinition(page, composedId));
+      const rebuilt = statementTriples(await serverDefinition(page, importedId));
+      assert(triplesKey(rebuilt) === triplesKey(original), `the imported statements differ from the source: ${JSON.stringify({ original, rebuilt })}`);
+      const after = await serverList(page);
+      assert(after.length === before.length + 1, `the register grew by ${after.length - before.length} rows`);
+      await closeWindow(page);
+      await openWindow(page);
+      const listed = await settle(page, (state) => state.list.some((row) => row.id === importedId));
+      assert(listed.list.filter((row) => row.name === NAME).length === 2, `the two same-named specifications are not both listed: ${JSON.stringify(listed.list.filter((row) => row.name === NAME))}`);
+      await capture(page, "05-imported-round-trip");
+      return { importedId, posts: posts.map((entry) => `${entry.method} ${entry.url}`), rebuilt, rows: listed.list.length };
+    });
+
+    await scenario("6", "a foreign file is refused in the browser and costs no request", async () => {
+      const foreign = join(outDir, "foreign.json");
+      writeFileSync(foreign, JSON.stringify({ kind: "something_else", specification: { statements: [] } }));
+      const writesBefore = apiWrites.length;
+      const readsBefore = apiReads.length;
+      await setImportFile(page, foreign);
+      painted = await settle(page, (state) => /Import refused/.test(state.notice.text ?? ""), 15000);
+      assert(/not a Global Change specification file/.test(painted.notice.text ?? ""), `the refusal reads ${JSON.stringify(painted.notice.text)}`);
+      assert(apiWrites.length === writesBefore, `a foreign file still wrote: ${JSON.stringify(apiWrites.slice(writesBefore))}`);
+      assert(apiReads.length === readsBefore, "a foreign file re-read the register as if it had landed");
+      await capture(page, "06-foreign-refused");
+      return { notice: painted.notice.text, writes: apiWrites.length - writesBefore };
+    });
+
+    await scenario("7", "Cut, a tab switch, then Paste lands the statement at the bottom of the stored order", async () => {
+      await openDefinition(page, composedId);
+      // A second statement, so cutting the first leaves one behind: the register needs at least one.
+      await press(page, "add-statement");
+      let draft = await settle(page, (state) => state.statements.length === 2);
+      assert(draft.statements[0].assignments[0].field === FIRST_ASSIGN,
+        `the stored statement is not the one scenario 3 saved: ${JSON.stringify(draft.statements.map((row) => row.assignments[0]?.field))}`);
+      await setCell(page, "condition", 1, 0, "field", TARGET_FIELD);
+      await setCell(page, "condition", 1, 0, "operator", "equals");
+      await setCell(page, "condition", 1, 0, "value", report.fixtureTarget);
+      await setCell(page, "assignment", 1, 0, "field", SECOND_ASSIGN);
+      await setCell(page, "assignment", 1, 0, "operator", "set");
+      await setCell(page, "assignment", 1, 0, "value", "50");
+      draft = await probe(page);
+      assert(draft.statements[1].assignments[0].field === SECOND_ASSIGN, "the second statement did not take");
+
+      await press(page, "cut-statement", 0);
+      painted = await settle(page, (state) => state.clipboard === "set");
+      assert(painted.statements.length === 1, `cut left ${painted.statements.length} statements on screen`);
+      assert(/Paste adds it at the bottom of the list/.test(painted.notice.text ?? ""),
+        `the cut notice reads ${JSON.stringify(painted.notice.text)}`);
+      // Cutting the survivor would leave a specification the register cannot store. Help's bound is
+      // "at least one statement", and a refusal must not destroy what is already on the clipboard.
+      await press(page, "cut-statement", 0);
+      const refused = await settle(page, (state) => /needs at least one statement/.test(state.notice.text ?? ""));
+      assert(refused.statements.length === 1 && refused.clipboard === "set",
+        `the refused cut changed the list or the clipboard: ${JSON.stringify({ rows: refused.statements.length, clipboard: refused.clipboard })}`);
+      // The defect class CB-35 and CB-37 were about: state kept in the markup dies on repaint. The
+      // notice is deliberately dropped by a tab switch, so what is carried across is the clipboard.
+      await switchTab(page, "runs");
+      await switchTab(page, "change");
+      const survivor = await probe(page);
+      assert(survivor.clipboard === "set", "the statement clipboard was repaint-scoped");
+      assert(survivor.statements.length === 1, `the repaint restored a statement the cut removed: ${survivor.statements.length}`);
+      await press(page, "paste-statement");
+      const pasted = await settle(page, (state) => state.statements.length === 2 && /bottom of the list/i.test(state.notice.text ?? ""));
+      assert(pasted.statements[1].assignments[0].field === FIRST_ASSIGN,
+        `the pasted statement is not last: ${JSON.stringify(pasted.statements.map((row) => row.assignments[0]?.field))}`);
+      // Help's clipboard is not consumed by Paste (pages.txt:23898-23903 names no clear step), so the
+      // held statement is still offered afterwards.
+      assert(pasted.clipboard === "set", "the paste consumed the statement Help's procedure keeps on the clipboard");
+      const writesBefore = definitionWrites().length;
+      await press(page, "save");
+      await settle(page, (state) => state.notice.state === "ok", 25000);
+      const puts = definitionWrites().slice(writesBefore);
+      assert(puts.length === 1 && puts[0].method === "PUT", `the paste save issued ${JSON.stringify(puts.map((entry) => `${entry.method} ${entry.url}`))}`);
+      const stored = statementTriples(await serverDefinition(page, composedId));
+      assert(stored.length === 2, `the server stores ${stored.length} statements`);
+      assert(stored[0].assignments[0].startsWith(SECOND_ASSIGN) && stored[1].assignments[0].startsWith(FIRST_ASSIGN),
+        `the stored order is not the pasted one: ${JSON.stringify(stored.map((row) => row.assignments))}`);
+      await capture(page, "07-paste-at-the-bottom");
+      return { stored, clipboardAfterPaste: pasted.clipboard, notice: pasted.notice.text };
+    });
+
+    await scenario("8", "the If +/- hides a statement's rows without renumbering, and the choice survives a repaint", async () => {
+      await openDefinition(page, composedId);
+      const before = await probe(page);
+      assert(before.statements.length === 2, `the editor reopened with ${before.statements.length} statements`);
+      assert(before.statements.every((row) => row.collapsed === "false"), "a statement reopened collapsed");
+      await press(page, "collapse-statement", 1);
+      painted = await settle(page, (state) => state.statements[1]?.collapsed === "true");
+      assert(painted.statements[1].rowsHidden !== null, "collapsing painted no explanation of the missing rows");
+      assert(painted.statements[1].conditions.length === 0 && painted.statements[1].assignments.length === 0,
+        "the hidden rows are still in the DOM");
+      assert(painted.statements.map((row) => row.index).join(",") === "0,1", "the statements were renumbered");
+      assert(painted.statements[0].collapsed === "false", "collapsing one statement collapsed another");
+      assert(painted.statements[0].conditions.length === 1, "the visible statement lost its rows");
+      await switchTab(page, "drive");
+      await switchTab(page, "change");
+      const after = await probe(page);
+      assert(after.statements[1].collapsed === "true", "collapse was repaint-scoped");
+      assert(after.statements[1].expanded === "false", `the +/- sign reopened as aria-expanded=${after.statements[1].expanded}`);
+      await press(page, "collapse-statement", 1);
+      const restored = await settle(page, (state) => state.statements[1]?.collapsed === "false");
+      assert(restored.statements[1].conditions.length === 1, "expanding again did not bring the rows back");
+      await capture(page, "08-collapsed-rows");
+      return { indices: painted.statements.map((row) => row.index), hidden: painted.statements[1].rowsHidden };
+    });
+
+    await scenario("9", "Available To paints Help's User cell from the directory, and refuses an empty one", async () => {
+      await openDefinition(page, composedId);
+      const readsBefore = userReads().length;
+      await typeField(page, "available_to", "another-user");
+      painted = await settle(page, (state) => state.editorHead.userType !== null);
+      assert(painted.editorHead.userLabel === "User", `the audience cell reads ${JSON.stringify(painted.editorHead.userLabel)}`);
+      assert(userReads().length === readsBefore + 1, `the directory was read ${userReads().length - readsBefore} times for one switch`);
+      await switchTab(page, "runs");
+      await switchTab(page, "change");
+      const repainted = await probe(page);
+      assert(userReads().length === readsBefore + 1, "a repaint re-read the directory");
+      const picker = repainted.editorHead.userType === "SELECT";
+      assert(picker || /may not read|directory/.test(repainted.editorHead.userReason ?? ""),
+        `the User cell neither lists names nor says why it cannot: ${JSON.stringify(repainted.editorHead)}`);
+
+      // Help's `User:` cell is not optional once the audience is another user, so the save guard is
+      // witnessed before the directory value is filled in: the refusal must cost no request.
+      const emptyGuard = await page.evaluate(`(() => {
+        const input = document.querySelector(${JSON.stringify(`${DIALOG} [data-gchange-field="shared_with"]`)});
+        if (input.tagName === "SELECT") return "picker";
+        input.value = "";
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+        input.dispatchEvent(new Event("change", { bubbles: true }));
+        return "cleared";
+      })()`);
+      const writesBeforeEmpty = definitionWrites().length;
+      if (emptyGuard === "cleared") {
+        await sleep(200);
+        await press(page, "save");
+        await sleep(400);
+        const guarded = await probe(page);
+        assert(definitionWrites().length === writesBeforeEmpty, "a specification shared with nobody was still sent to the register");
+        assert(guarded.notice.state !== "ok", `the empty User cell saved anyway: ${JSON.stringify(guarded.notice)}`);
+      }
+
+      // The id comes from the register's own created_by, so it names a real account whichever way the
+      // administration route answered this session.
+      let chosen = null;
+      if (picker) {
+        chosen = await page.evaluate(`(() => {
+          const select = document.querySelector(${JSON.stringify(`${DIALOG} [data-gchange-field="shared_with"]`)});
+          const option = [...select.options].find((entry) => entry.value);
+          if (!option) return null;
+          select.value = option.value;
+          select.dispatchEvent(new Event("change", { bubbles: true }));
+          return option.value;
+        })()`);
+      } else {
+        chosen = report.fixtureOwner ?? "preview-planner";
+        await typeField(page, "shared_with", chosen);
+      }
+      assert(chosen, "no user could be named for the Other User audience");
+      report.fixtureSharedWith = chosen;
+      const writesBefore = definitionWrites().length;
+      await press(page, "save");
+      await settle(page, (state) => state.notice.state === "ok", 25000);
+      const puts = definitionWrites().slice(writesBefore);
+      assert(puts.length === 1 && puts[0].method === "PUT", `the audience save issued ${JSON.stringify(puts.map((entry) => `${entry.method} ${entry.url}`))}`);
+      const body = postedBody(puts[0]);
+      const stored = await serverDefinition(page, composedId);
+      assert(stored.available_to === "another-user", `the register stored ${JSON.stringify(stored.available_to)}`);
+      assert(stored.shared_with === chosen, `the register stored shared_with ${JSON.stringify(stored.shared_with)} for ${chosen}`);
+      if (body) {
+        assert(body.available_to === "another-user", `the PUT carried ${JSON.stringify(body.available_to)}`);
+        assert(body.shared_with === chosen, `the PUT carried shared_with ${JSON.stringify(body.shared_with)}`);
+      }
+      await capture(page, "09-user-cell");
+      // Back to Current User, so the reader scenario sees its own register rather than a shared row.
+      await typeField(page, "available_to", "current-user");
+      await sleep(200);
+      const restoreBefore = definitionWrites().length;
+      await press(page, "save");
+      await settle(page, (state) => state.notice.state === "ok", 25000);
+      assert(definitionWrites().slice(restoreBefore).length === 1, "restoring the audience issued more than one request");
+      const restored = await serverDefinition(page, composedId);
+      assert(restored.available_to === "current-user", `the audience stayed at ${JSON.stringify(restored.available_to)}`);
+      return { picker, count: repainted.editorHead.userCount, reason: repainted.editorHead.userReason, shared_with: chosen, guard: emptyGuard, reads: userReads().length - readsBefore };
+    });
+
+    await scenario("10", "Apply Change plans the saved specification and previews it without applying", async () => {
+      await switchTab(page, "definitions");
+      await openDefinition(page, composedId);
+      const before = await api(page, "GET", `${P6}/activities/${encodeURIComponent(report.fixtureTarget)}`);
+      assert(before.status === 200, `activity read -> ${JSON.stringify(before).slice(0, 200)}`);
+      const beforeFields = {
+        duration_value: before.body?.activity?.duration_value ?? null,
+        percent_complete: before.body?.activity?.percent_complete ?? null,
+      };
+      const writesBefore = apiWrites.length;
+      await press(page, "apply-change");
+      painted = await settle(page, (state) => state.tab === "drive" && state.planSteps.length > 0, 25000);
+      const calls = apiWrites.slice(writesBefore).map((entry) => `${entry.method} ${entry.url.replace(REGISTER, "<register>").replace(ENGINE, "<engine>")}`);
+      assert(calls.some((entry) => /POST <register>\/[^/]+\/run-plan$/.test(entry)), `no run-plan was posted: ${JSON.stringify(calls)}`);
+      assert(calls.some((entry) => entry === "POST <engine>/preview"), `no preview was posted: ${JSON.stringify(calls)}`);
+      assert(!calls.some((entry) => /^POST <engine>$/.test(entry)), "Apply Change applied without being asked to");
+      assert(painted.planSteps.length === 2, `the plan lists ${painted.planSteps.length} steps for 2 statements`);
+      assert(painted.previewRows.length >= 1, `the preview painted ${painted.previewRows.length} rows: ${JSON.stringify(painted.previewCaption)}`);
+      assert(painted.previewRows.includes(report.fixtureTarget), `the preview does not name the filtered activity: ${JSON.stringify(painted.previewRows)}`);
+      assert(/matched/.test(painted.previewCaption ?? ""), `the preview caption is ${JSON.stringify(painted.previewCaption)}`);
+      assert(painted.driveWarning !== null, "the drive tab stopped stating that apply is all-or-nothing");
+      assert(painted.planSteps.every((step) => step.state !== "applied"), "a step is marked applied after Apply Change alone");
+      const after = await api(page, "GET", `${P6}/activities/${encodeURIComponent(report.fixtureTarget)}`);
+      const afterFields = {
+        duration_value: after.body?.activity?.duration_value ?? null,
+        percent_complete: after.body?.activity?.percent_complete ?? null,
+      };
+      // The strongest form of "it did not apply": the stored row is the same, not merely unposted.
+      assert(JSON.stringify(afterFields) === JSON.stringify(beforeFields),
+        `Apply Change moved the activity: ${JSON.stringify({ beforeFields, afterFields })}`);
+      await capture(page, "10-apply-change-previews");
+      return { calls, steps: painted.planSteps.length, previewRows: painted.previewRows.length, caption: painted.previewCaption, fields: beforeFields };
+    });
+
+    await scenario("11", "the list is the server's: rename, close, reopen brings the new name and revision", async () => {
+      await switchTab(page, "change");
+      const renamed = `${NAME} R`;
+      await typeField(page, "name", renamed);
+      const writesBefore = definitionWrites().length;
+      await press(page, "save");
+      await settle(page, (state) => state.notice.state === "ok", 25000);
+      assert(definitionWrites().slice(writesBefore).length === 1, "the rename issued more than one request");
+      await closeWindow(page);
+      await openWindow(page);
+      painted = await settle(page, (state) => state.list.some((row) => row.name === renamed));
+      const row = painted.list.find((entry) => entry.id === composedId);
+      assert(row.name === renamed, `the reopened list shows ${JSON.stringify(row.name)}`);
+      assert(Number(row.revision) >= 3, `the reopened list shows revision ${row.revision} after three saves`);
+      await openDefinition(page, composedId);
+      const reopened = await settle(page, (state) => state.definitionId === composedId);
+      assert(reopened.editorHead.nameValue === renamed, `the editor reopened as ${JSON.stringify(reopened.editorHead.nameValue)}`);
+      assert(reopened.statements.length === 2, `the reopened editor shows ${reopened.statements.length} statements`);
+      await capture(page, "11-server-truth-after-reopen");
+      return { name: row.name, revision: row.revision, statements: reopened.statements.length };
+    });
+
+    await scenario("12", "Delete goes through the window and the row leaves the register", async () => {
+      // Delete works on the opened specification, so the imported duplicate is Modify'd first — this
+      // is Help's Delete button (pages.txt:32208), not a REST call wearing its clothes.
+      await switchTab(page, "definitions");
+      await openDefinition(page, importedId);
+      const opened = await settle(page, (state) => state.definitionId === importedId);
+      assert(opened.captions.includes("Delete"), "the opened specification does not offer Help's Delete");
+      const writesBefore = definitionWrites().length;
+      await press(page, "delete");
+      await settle(page, (state) => /Deleted specification/.test(state.notice.text ?? ""), 25000);
+      const deletes = definitionWrites().slice(writesBefore);
+      assert(deletes.length === 1 && deletes[0].method === "DELETE", `Delete issued ${JSON.stringify(deletes.map((entry) => `${entry.method} ${entry.url}`))}`);
+      const body = postedBody(deletes[0]);
+      if (body) assert(typeof body.revision === "number", `the delete carried no revision: ${JSON.stringify(body)}`);
+      const gone = await api(page, "GET", `${REGISTER}/${encodeURIComponent(importedId)}`);
+      assert(gone.status === 404 || gone.body?.code, `the deleted specification is still readable: ${JSON.stringify(gone).slice(0, 160)}`);
+      const listed = await settle(page, (state) => state.definitionId === "" && !state.list.some((row) => row.id === importedId));
+      assert(!listed.list.some((row) => row.id === importedId), "the deleted row came back in the list");
+      assert(listed.definitionId === "", "the window kept showing a specification it had just deleted");
+      await capture(page, "12-deleted-from-list");
+      importedId = null;
+      return { delete: deletes[0].url, goneStatus: gone.status, rows: listed.list.length };
+    });
+
+    await scenario("13", "the same register under Persian", async () => {
+      await closeWindow(page);
+      await pinWorkspaceLanguage(page, "fa");
+      await openWindow(page);
+      const fa = await settle(page, (state) => state.list.length > 0 || state.listEmpty !== null);
+      assert(fa.dir === "rtl", `the window opened with dir=${JSON.stringify(fa.dir)}`);
+      assert(fa.captions.some((caption) => /[؀-ۿ]/.test(caption ?? "")), "no Persian caption is painted");
+      const persianShare = fa.captions.filter((caption) => /[؀-ۿ]/.test(caption ?? "")).length;
+      assert(persianShare >= fa.captions.length - 2, `only ${persianShare} of ${fa.captions.length} captions are Persian: ${JSON.stringify(fa.captions)}`);
+      assert((fa.headers ?? []).some((header) => /[؀-ۿ]/.test(header ?? "")), `the table headers stayed English: ${JSON.stringify(fa.headers)}`);
+      assert(fa.ceilings !== null && /[؀-ۿ]/.test(fa.ceilings), `the ceilings note is not localised: ${JSON.stringify(fa.ceilings)}`);
+      await openDefinition(page, composedId, fa);
+      const editor = await settle(page, (state) => state.definitionId === composedId);
+      assert(editor.statements.length === 2, `the Persian editor shows ${editor.statements.length} statements`);
+      assert(editor.statements.every((row) => row.parameter !== null), "the Parameter chooser disappeared under rtl");
+      await capture(page, "13-persian-register");
+      await closeWindow(page);
+      await pinWorkspaceLanguage(page, "en");
+      return { dir: fa.dir, persianCaptions: persianShare, total: fa.captions.length, statements: editor.statements.length };
+    });
+
+    await scenario("14", "a reader's window paints Help's box with no write path, and agrees with its own HTTP read", async () => {
+      await page.evaluate('fetch("/preview/logout", { method: "POST", redirect: "manual" }).then((response) => response.status)', { awaitPromise: true });
+      await page.navigate(`${baseUrl}/preview/login?next=%2Fapp%3Fview%3Dlive`, ".persona", "persona cards after sign out");
+      const viewerClicked = await page.evaluate(`(() => {
+        const button = [...document.querySelectorAll("form button")].find((item) => (item.textContent || "").trim().startsWith("Viewer"));
+        if (!button) return false;
+        button.click();
+        return true;
+      })()`);
+      assert(viewerClicked, "Viewer login button is missing");
+      await page.waitForSelector(`[data-project-id="${PROJECT}"]`, "project selection as a viewer");
+      await page.click(`[data-project-id="${PROJECT}"]`);
+      await page.waitForSelector("#cp-activity-grid tbody tr[data-activity-id]", "activity rows as a viewer");
+      await pinWorkspaceLanguage(page, "en");
+      const probeRead = await api(page, "GET", REGISTER);
+      const writesBefore = apiWrites.length;
+      await openWindow(page);
+      const reader = await settle(page, (state) => state.canWrite === "false" || state.notice.text !== null, 20000);
+      assert(reader.canWrite === "false", `the viewer session is painted as writable: data-can-write=${reader.canWrite}`);
+      for (const caption of BOX_CAPTIONS) {
+        assert(reader.toolbarLabels.includes(caption), `the reader's box lost Help's caption ${JSON.stringify(caption)}`);
+      }
+      const disabled = await page.evaluate(`(() => Object.fromEntries([...document.querySelectorAll(${JSON.stringify(`${DIALOG} [data-gchange-export-mode], ${DIALOG} [data-gchange-editor-actions]`)})]
+        .flatMap((bar) => [...bar.querySelectorAll("button[data-gchange-action]")])
+        .map((b) => [b.dataset.gchangeAction, Boolean(b.disabled)])))()`);
+      assert(disabled.new === true && disabled["apply-change"] === true && disabled.import === true,
+        `a reader can still press the write controls: ${JSON.stringify(disabled)}`);
+      // Export is gated on a specification being open (`exportEnabled = Boolean(state.definition)`), not on
+      // the privilege, so the reader claim can only be witnessed after a Modify — pages.txt:32209.
+      assert(disabled.export === true, `Export is live with nothing open for any session: ${JSON.stringify(disabled)}`);
+      const readerRow = reader.list[0] ?? null;
+      let readerExport = { witnessed: false, reason: readerRow ? "the opened row did not paint" : "the register holds nothing this session may read" };
+      if (readerRow) {
+        await openDefinition(page, readerRow.id);
+        const opened = await settle(page, (state) => state.definitionId === readerRow.id);
+        assert(opened.canWrite === "false", "the reader session became writable by opening a row");
+        const exportLive = await page.evaluate(`(() => Boolean(document.querySelector(${JSON.stringify(`${DIALOG} [data-gchange-action="export"]`)}).disabled))()`);
+        assert(exportLive === false, `Export stays disabled for a reader on an open specification: ${exportLive}`);
+        const filesBefore = downloadFiles().length;
+        const writesBeforeExport = apiWrites.length;
+        await press(page, "export");
+        const landed = await awaitDownload(page, filesBefore);
+        readerExport = {
+          witnessed: true,
+          name: landed,
+          rows: opened.statements.length,
+          writes: apiWrites.slice(writesBeforeExport).map((entry) => `${entry.method} ${entry.url}`),
+        };
+        assert(readerExport.writes.length === 0, `Exporting a file reached the register: ${JSON.stringify(readerExport.writes)}`);
+      }
+      if (probeRead.status === 200) {
+        assert(reader.list.length > 0 || reader.listEmpty !== null, "the reader's read painted neither rows nor an empty-register line");
+      } else {
+        assert(reader.tab === null || /could not be read/.test(reader.notice.text ?? "") || reader.listEmpty !== null,
+          `the register answered ${probeRead.status} but the window painted no refusal: ${JSON.stringify(reader.notice)}`);
+      }
+      // The handler is the authority, not the attribute: the button is disabled, so a real click is swallowed
+      // by the browser and only a bubbling dispatched event reaches the delegated handler (pages.txt:32207).
+      const forcedBefore = apiWrites.length;
+      const forcedPressed = await page.evaluate(`(() => {
+        const button = document.querySelector(${JSON.stringify(`${DIALOG} [data-gchange-action="apply-change"]`)});
+        if (!button) return "missing";
+        button.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+        return Boolean(button.disabled);
+      })()`);
+      assert(forcedPressed === true, `the forced Apply Change was not taken through a disabled control: ${forcedPressed}`);
+      await sleep(500);
+      assert(apiWrites.length === forcedBefore, `the reader's forced Apply Change wrote: ${JSON.stringify(apiWrites.slice(forcedBefore))}`);
+      const forced = await probe(page);
+      assert(/but applying a change writes/.test(forced.notice.text ?? ""),
+        `the forced Apply Change painted ${JSON.stringify(forced.notice.text)} instead of naming the privilege`);
+      assert(forced.tab !== "drive", "the refused Apply Change still moved the window onto the drive tab");
+      await capture(page, "14-reader-window");
+      return { status: probeRead.status, rows: reader.list.length, disabled, writes: apiWrites.length - writesBefore, notice: forced.notice.text, export: readerExport };
+    });
+
+    report.status = "passed";
+  } finally {
+    // Best-effort cleanup, outside the scenario list so a red scenario cannot orphan a fixture.
+    const survivorIds = [composedId, importedId].filter(Boolean);
+    if (survivorIds.length) {
+      const cleanup = await page.evaluate(`(async () => {
+        const out = [];
+        for (const id of ${JSON.stringify(survivorIds)}) {
+          const read = await fetch(${JSON.stringify(REGISTER)} + "/" + encodeURIComponent(id), { headers: { "Content-Type": "application/json" } });
+          if (read.status !== 200) { out.push({ id, read: read.status }); continue; }
+          const doc = await read.json();
+          const gone = await fetch(${JSON.stringify(REGISTER)} + "/" + encodeURIComponent(id), {
+            method: "DELETE",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ revision: doc.revision }),
+          });
+          out.push({ id, read: 200, delete: gone.status });
+        }
+        return out;
+      })()`, { awaitPromise: true }).catch((error) => [{ error: String(error) }]);
+      report.cleanup = cleanup;
+    }
+    report.finishedAt = new Date().toISOString();
+    report.status = scenarios.some((entry) => entry.status === "fail") ? "failed" : report.status ?? "failed";
+    writeReport();
+    log(`\nEvidence: ${join(evidenceDir, "global-change-v26.json")}`);
+    log(`status ${report.status} passed ${report.passed} failed ${report.failed} definitionWrites ${definitionWrites().length} enginePosts ${enginePosts().length} userReads ${userReads().length} exceptions ${exceptions.length} consoleErrors ${consoleErrors.length} 5xx ${apiFailures.length} dirty ${appsWebStatusAtCapture.length} duplicateFrames ${screenshots.length - new Set(Object.values(screenshotDigests)).size}`);
+    await page.cdp.close?.();
+    chrome.child?.kill?.();
+    if (runtime) await runtime.stop();
+  }
+
+  return report;
+}
+
+/** Opens a listed specification through Help's Modify action. */
+async function openDefinition(page, id, state = null) {
+  const found = await page.evaluate(`(() => {
+    const button = document.querySelector(${JSON.stringify(`${DIALOG} [data-gchange-action="open"][data-definition-id="${id}"]`)});
+    if (button) { button.click(); return "row"; }
+    return "absent";
+  })()`);
+  if (found === "absent") {
+    // The list is paginated and the fixture is the newest row, but a reader run or a re-run can
+    // bury it: filter by the fixture name first, which is Help's Find box, then press Modify.
+    const viaQuery = await page.evaluate(`(() => {
+      const input = document.querySelector(${JSON.stringify(`${DIALOG} [data-gchange-query]`)});
+      if (!input) return "no find box";
+      const tab = document.querySelector(${JSON.stringify(`${DIALOG} [data-gchange-tab="definitions"]`)});
+      tab?.click();
+      input.value = ${JSON.stringify(NAME)};
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      return "filtered";
+    })()`);
+    assert(viaQuery === "filtered", `the fixture is not on the page and the Find box is unusable: ${viaQuery}`);
+    await sleep(300);
+    const pressed = await page.evaluate(`(() => {
+      const row = [...document.querySelectorAll(${JSON.stringify(`${DIALOG} tr[data-gchange-definition-row]`)})]
+        .find((entry) => entry.dataset.definitionId === ${JSON.stringify(id)});
+      const button = row?.querySelector('[data-gchange-action="open"]');
+      if (!button) return false;
+      button.click();
+      return true;
+    })()`);
+    assert(pressed, `Modify is unreachable for ${id} even after filtering: ${JSON.stringify(state?.list ?? []).slice(0, 200)}`);
+  }
+  await sleep(320);
+}
+
+main()
+  .then((result) => {
+    if (result && result.status !== "passed") process.exitCode = 1;
+  })
+  .catch((error) => {
+    log(`HARNESS ERROR: ${error instanceof Error ? error.stack ?? error.message : String(error)}`);
+    const json = JSON.stringify({
+      contract: "cubi-global-change-v26.v1",
+      status: "harness-error",
+      error: error instanceof Error ? error.message : String(error),
+      baseUrl,
+      gitHead: gitHead(),
+      testedCodeSha,
+      appsWebStatusAtCapture,
+      scenarios,
+      exceptions,
+      consoleErrors,
+      apiFailures,
+      apiWrites,
+    }, null, 2);
+    writeFileSync(join(outDir, "global-change-v26.json"), json);
+    writeFileSync(join(evidenceDir, "global-change-v26.json"), json);
+    process.exitCode = 1;
+  });
