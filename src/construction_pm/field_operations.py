@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from enum import Enum
 from hashlib import sha256
 import json
+from datetime import datetime, timezone
 from typing import Any, Mapping, Protocol
 
 
@@ -114,6 +115,128 @@ class InMemoryFieldOperationRepository:
 
     def put_idempotency(self, audit):
         self.idempotency[(audit.tenant_id, audit.project_id, audit.idempotency_key)] = audit
+
+
+
+class SQLiteFieldOperationRepository:
+    """Durable repository for field operations, over one SQLite connection.
+
+    The in-memory repository proves the service contract; this one persists the
+    same records and the same append-only idempotency/audit trail so a logged
+    event survives the process and can be read back, which is what the
+    log_field_event capability promises.
+    """
+
+    def __init__(self, connection) -> None:
+        self.connection = connection
+        self.connection.execute(
+            """
+            CREATE TABLE IF NOT EXISTS field_operation (
+                tenant_id TEXT NOT NULL,
+                project_id TEXT NOT NULL,
+                operation_id TEXT NOT NULL,
+                revision INTEGER NOT NULL,
+                operation_type TEXT NOT NULL,
+                occurred_at TEXT NOT NULL,
+                actor_id TEXT NOT NULL,
+                payload_json TEXT NOT NULL,
+                location_ref TEXT,
+                PRIMARY KEY (tenant_id, project_id, operation_id)
+            )
+            """
+        )
+        self.connection.execute(
+            """
+            CREATE TABLE IF NOT EXISTS field_operation_audit (
+                tenant_id TEXT NOT NULL,
+                project_id TEXT NOT NULL,
+                operation_id TEXT NOT NULL,
+                revision INTEGER NOT NULL,
+                actor_id TEXT NOT NULL,
+                idempotency_key TEXT NOT NULL,
+                fingerprint TEXT NOT NULL,
+                recorded_at TEXT NOT NULL,
+                UNIQUE (tenant_id, project_id, idempotency_key)
+            )
+            """
+        )
+
+    def get(self, tenant_id: str, project_id: str, operation_id: str) -> FieldOperation | None:
+        row = self.connection.execute(
+            "SELECT revision, operation_type, occurred_at, actor_id, payload_json, location_ref "
+            "FROM field_operation WHERE tenant_id=? AND project_id=? AND operation_id=?",
+            (tenant_id, project_id, operation_id),
+        ).fetchone()
+        if row is None:
+            return None
+        return FieldOperation(
+            tenant_id=tenant_id,
+            project_id=project_id,
+            operation_id=operation_id,
+            revision=int(row[0]),
+            operation_type=FieldOperationType(row[1]),
+            occurred_at=str(row[2]),
+            actor_id=str(row[3]),
+            payload=json.loads(str(row[4])),
+            location_ref=row[5],
+        )
+
+    def put(self, operation: FieldOperation) -> None:
+        operation.validate()
+        self.connection.execute(
+            "INSERT INTO field_operation "
+            "(tenant_id, project_id, operation_id, revision, operation_type, occurred_at, "
+            " actor_id, payload_json, location_ref) VALUES (?,?,?,?,?,?,?,?,?) "
+            "ON CONFLICT(tenant_id, project_id, operation_id) DO UPDATE SET "
+            "revision=excluded.revision, operation_type=excluded.operation_type, "
+            "occurred_at=excluded.occurred_at, actor_id=excluded.actor_id, "
+            "payload_json=excluded.payload_json, location_ref=excluded.location_ref",
+            (
+                operation.tenant_id,
+                operation.project_id,
+                operation.operation_id,
+                operation.revision,
+                operation.operation_type.value,
+                operation.occurred_at,
+                operation.actor_id,
+                json.dumps(dict(operation.payload), sort_keys=True, separators=(",", ":")),
+                operation.location_ref,
+            ),
+        )
+
+    def append_audit(self, audit: FieldOperationAudit) -> None:
+        self.connection.execute(
+            "INSERT INTO field_operation_audit "
+            "(tenant_id, project_id, operation_id, revision, actor_id, idempotency_key, "
+            " fingerprint, recorded_at) VALUES (?,?,?,?,?,?,?,?)",
+            (
+                audit.tenant_id,
+                audit.project_id,
+                audit.operation_id,
+                audit.revision,
+                audit.actor_id,
+                audit.idempotency_key,
+                audit.fingerprint,
+                datetime.now(timezone.utc).isoformat(),
+            ),
+        )
+
+    def get_idempotency(self, tenant_id: str, project_id: str, key: str) -> FieldOperationAudit | None:
+        row = self.connection.execute(
+            "SELECT operation_id, revision, actor_id, idempotency_key, fingerprint "
+            "FROM field_operation_audit WHERE tenant_id=? AND project_id=? AND idempotency_key=?",
+            (tenant_id, project_id, key),
+        ).fetchone()
+        if row is None:
+            return None
+        return FieldOperationAudit(
+            tenant_id, project_id, str(row[0]), int(row[1]), str(row[2]), str(row[3]), str(row[4])
+        )
+
+    def put_idempotency(self, audit: FieldOperationAudit) -> None:
+        # append_audit already stores the idempotency row; a second insert would
+        # violate the unique key, so this is intentionally a no-op here.
+        return None
 
 
 class FieldOperationService:

@@ -3,10 +3,13 @@
 These cases run on the real SQLite stack (the same repositories the preview runtime
 wires), with the merge expressed the way the dialog expresses it — marked activity
 bands, a Prior-to-merging baseline, an After-merging outcome. Every assertion is
-anchored in Help G57535-02: printed p.21-22 of 61 (the procedure and its notes),
-printed p.112-114 of 187 (the Preview Changes to Project dialog reference) and printed
-p.25 of 61 (the reflection FAQ). Where the Help cannot be honoured at all the test
-asserts the *refusal*, never a substitute behaviour.
+anchored in Help G57535-02: printed p.21-22 of 61, “If there are any changes to merge, the
+system responds by displaying the Preview Changes to Project dialog box.” (the procedure and
+its notes); printed p.25 of 61, “Why is the Merge Reflection into Source Project disabled?”
+(the reflection FAQ); and printed p.112-114 of 187, “Use the Preview Changes to Project dialog
+box to choose which changes made to a reflection should be merged into the source project.”
+(the dialog reference). Where the Help cannot be honoured at all the test asserts the
+*refusal*, never a substitute behaviour.
 """
 
 from __future__ import annotations
@@ -1100,9 +1103,11 @@ def test_the_journal_reports_what_the_difference_run_did_not_look_at(stack: Harn
 
 
 def test_an_added_activity_gets_a_grid_line_of_its_own(stack: Harness) -> None:
-    """p.113: the Status column can say *Added*. An added activity carries no field
-    differences, so the record itself has to be the line -- and it has to offer the box the
-    plan will honour, because ``mergeRequest`` sends exactly the ids the grid offered."""
+    """p.113: the Status column can say *Added* — “Added: Indicates the field and its
+    corresponding value is present in the reflection, but not in the source project.” An
+    added activity carries no field differences, so the record itself has to be the line --
+    and it has to offer the box the plan will honour, because ``mergeRequest`` sends exactly
+    the ids the grid offered."""
 
     session_id, reflection_id = _edited(stack)
     _added_activity(stack, reflection_id, "A900")
@@ -1205,10 +1210,11 @@ def _blocker_codes(state: dict) -> list[str]:
 def test_menu_state_hides_the_merge_entry_for_the_row_shapes_p25_names(
     stack: Harness,
 ) -> None:
-    """p.25 hides *Merge Reflection into Source Project* for a project with no source
-    value, for a source value without a what-if status, and for a what-if status without
-    a source value. Each row shape is answered with its own reason, because a menu that
-    simply shortens itself leaves the operator guessing."""
+    """p.25 hides *Merge Reflection into Source Project* — “Why don't I see the Merge
+    Reflection into Source Project menu option when I right click on a reflection project?” —
+    for a project with no source value, for a source value without a what-if status, and for
+    a what-if status without a source value. Each row shape is answered with its own reason,
+    because a menu that simply shortens itself leaves the operator guessing."""
 
     session_id, reflection_id = _plain_reflection(stack)
     service = _merge_service(stack)

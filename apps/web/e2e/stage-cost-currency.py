@@ -33,21 +33,10 @@ import json
 import sqlite3
 import sys
 from decimal import Decimal
-from pathlib import Path
 
-def _repo_root() -> Path:
-    """Find the checkout that owns src/construction_pm.
+from staging_checkout import assert_own_checkout, checkout_root  # noqa: E402
 
-    A fixed parents[] index is wrong for this path (e2e -> web -> apps -> repo) and
-    would silently fall back to the editable-installed copy of another clone.
-    """
-    for candidate in Path(__file__).resolve().parents:
-        if (candidate / "src" / "construction_pm").is_dir():
-            return candidate
-    raise SystemExit("repo root with src/construction_pm not found")
-
-
-ROOT = _repo_root()
+ROOT = checkout_root(__file__)
 sys.path.insert(0, str(ROOT / "src"))
 
 from construction_pm.activity_master_repository import SQLiteActivityMasterRepository  # noqa: E402
@@ -57,6 +46,11 @@ from construction_pm.p6_resource_assignment_repository import (  # noqa: E402
     SQLiteP6ResourceAssignmentRepository,
 )
 from construction_pm.preview.storage import PREVIEW_TENANT_ID  # noqa: E402
+
+# This file had `parents[2]` until now — `apps`, which has no `src` beside it — so every cost row this probe
+# staged was written by a different checkout's `p6_resource_assignment_repository.py`. The measurement, and the
+# reason the guard rather than the arithmetic is the point, are in `staging_checkout.py`.
+assert_own_checkout(ROOT)
 
 ASSIGNMENT_ID = "E2E-SCENARIO-COST"
 COST_CURRENCY = "USD"

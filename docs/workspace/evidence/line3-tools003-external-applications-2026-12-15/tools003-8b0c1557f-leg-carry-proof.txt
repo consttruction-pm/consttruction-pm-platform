@@ -1,0 +1,32 @@
+TOOLS-003 leg carry proof — measured base c0674cb8b, stamped head 8b0c1557f
+generated_utc=2026-12-15T19:41:07Z
+
+== every commit between them, oldest first, with the path classes it touches ==
+3c330c648 py=0 web=0 docs=14 other=14  test(tools003): report the witness leg's own exit and hold a sustainable
+2e4fc563b py=4 web=5 docs=7 other=7  docs(tools003): make wrapped Help cites name the whole sentence, with pr
+e8eb07b6c py=0 web=0 docs=1 other=1  docs(tools003): carry-proof the citation repair from the measured head t
+bf91bf673 py=0 web=0 docs=1 other=1  docs(tools003): extend the gate chain to the citation head and list the 
+80e4e6955 py=0 web=1 docs=9 other=9  test(tools003): make the Chromium walk say why the Tools menu would not 
+dda3ac5a3 py=0 web=0 docs=6 other=6  evidence(tools003): the r9 walk trace that names the Tools menu defect
+2dc6c1ce6 py=0 web=3 docs=2 other=2  fix(tools003): a render nobody caused keeps an open top-level menu open
+2e7e84967 py=0 web=2 docs=0 other=0  test(tools003): the hot-key fakes model the menubar trigger's own attrib
+8b0c1557f py=0 web=0 docs=1 other=1  evidence(tools003): the client suite green on 2e7e84967 — 2294 + 16 + 
+
+== the two claims the table has to support ==
+python_input_files_changed_since_measured_base=4
+  src/construction_pm/external_application_api.py
+  src/construction_pm/external_application_persistence.py
+  src/construction_pm/http/wsgi.py
+  tests/test_external_application_api.py
+
+== controls: the same comparator must see movement where movement happened ==
+control_apps_web_files_changed=6 (the client leg was re-measured, not carried)
+control_src_files_changed_948f6b96b..c0674cb8b=16 (non-empty, so the filter is not blind)
+
+== the Python delta is comment-only, per the AST proof recorded for the citation sweep ==
+
+== the file-level blob identity between c0674cb8b and 8b0c1557f for the two Python modules this unit adds ==
+  src/construction_pm/external_application_api.py            207f26068 -> bd209cd0f differs
+  src/construction_pm/external_application_persistence.py    bbbad765a -> 9f8159c82 differs
+  src/construction_pm/http/project_lifecycle_routes.py       28857bb3a -> 28857bb3a identical
+  tests/test_external_application_api.py                     cd9d0be72 -> 0d72240dc differs

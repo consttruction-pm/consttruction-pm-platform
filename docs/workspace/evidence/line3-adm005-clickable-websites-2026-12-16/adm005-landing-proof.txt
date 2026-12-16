@@ -1,0 +1,10 @@
+trees gated=33cfeb0b8d9ab3a46c4418de9c4464d5cfa92cad landed=33cfeb0b8d9ab3a46c4418de9c4464d5cfa92cad predicted=33cfeb0b8d9ab3a46c4418de9c4464d5cfa92cad
+PASS gated_tree==predicted
+PASS landed_tree==gated_tree
+PASS landed_diff_names==branch_diff_names count=26
+per_file_blob_identity paths=26 mismatches=0
+PASS control:pre_merge_blob_differs_for docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md before=9ccf2c2ce after=c0d5dca8b
+PASS control:corpus_blob_untouched docs/reference/help/engineering-v26/pages.txt 45e98cc37
+PASS landed_commit_is_ancestor_of_origin/main
+main_tip=317c83c79 merge_subject=ADM-005: Exception Site List served, the tab rendered, Launch and Copy
+landing_proof failures=0

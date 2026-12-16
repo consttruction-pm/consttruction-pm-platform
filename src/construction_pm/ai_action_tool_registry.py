@@ -9,6 +9,7 @@ decides which tools the deployment actually exposes.
 """
 
 import inspect
+from typing import Any
 from dataclasses import dataclass
 
 from .activity_master_repository import ActivityMasterRepository
@@ -33,13 +34,34 @@ from .ai_action_read_tools import (
     EarnedValueReadDependencies,
     ResourceCapacityReadDependencies,
     ResourceLevelingReadDependencies,
+    ScheduleHealthReadDependencies,
     WBSReadDependencies,
+    build_analyze_schedule_health_tool,
     build_baseline_variance_tool,
+    build_check_resource_availability_tool,
     build_evm_summary_tool,
     build_resource_capacity_tool,
     build_resource_leveling_tool,
     build_schedule_critical_path_tool,
     build_wbs_tree_tool,
+)
+from .ai_action_change_tools import (
+    build_draft_change_request_tool,
+)
+from .ai_action_compliance_tools import (
+    ComplianceToolDependencies,
+    build_compliance_tools,
+)
+from .ai_action_field_tools import (
+    build_log_field_event_tool,
+)
+from .ai_action_risk_tools import (
+    RiskToolDependencies,
+    build_risk_tools,
+)
+from .ai_action_scenario_tools import (
+    ScenarioSimulationDependencies,
+    build_simulate_schedule_impact_tool,
 )
 from .ai_action_data_date_tools import (
     DataDateReadDependencies,
@@ -233,6 +255,9 @@ def build_ai_action_tools(
     earned_value_read: EarnedValueReadDependencies | None = None,
     schedule_facts: PublishedScheduleFactsProvider | None = None,
     baseline_variance: BaselineVarianceReadDependencies | None = None,
+    scenario_simulation: ScenarioSimulationDependencies | None = None,
+    field_operations: Any | None = None,
+    change_claims: Any | None = None,
     wbs_read: WBSReadDependencies | None = None,
     resource_capacity_read: ResourceCapacityReadDependencies | None = None,
     resource_leveling_read: ResourceLevelingReadDependencies | None = None,
@@ -246,6 +271,8 @@ def build_ai_action_tools(
     project_comparison: ProjectComparisonDependencies | None = None,
     form_tools: FormToolDependencies | None = None,
     report_intelligence: ReportToolDependencies | None = None,
+    compliance: ComplianceToolDependencies | None = None,
+    risks: RiskToolDependencies | None = None,
 ) -> tuple[AIActionToolDefinition, ...]:
     """Build every tool whose authoritative boundary this deployment supplies.
 
@@ -350,6 +377,65 @@ def build_ai_action_tools(
         tools.append(
             build_schedule_critical_path_tool(
                 schedule_facts_provider=schedule_facts,
+                idempotency_store=idempotency_store,
+                transaction_manager=transaction_manager,
+            )
+        )
+        # The health summary composes the very dependency bags the dedicated
+        # tools above and below are built from, so every section it reports is
+        # produced by the same canonical service instance the assistant can also
+        # reach tool-by-tool.
+        tools.append(
+            build_analyze_schedule_health_tool(
+                schedule_facts_provider=schedule_facts,
+                schedule_health=ScheduleHealthReadDependencies(
+                    earned_value_read=earned_value_read,
+                    baseline_variance=baseline_variance,
+                    resource_capacity_read=resource_capacity_read,
+                    resource_leveling_read=resource_leveling_read,
+                ),
+                idempotency_store=idempotency_store,
+                transaction_manager=transaction_manager,
+            )
+        )
+
+    if schedule_facts is not None and resource_capacity_read is not None and resource_assignment is not None:
+        # Availability composes the same capacity and assignment bags the
+        # dedicated resource tools are built from: one set of canonical
+        # services, no second leveling engine.
+        tools.append(
+            build_check_resource_availability_tool(
+                resource_capacity_read=resource_capacity_read,
+                resource_assignment=resource_assignment,
+                schedule_facts_provider=schedule_facts,
+                resource_leveling_read=resource_leveling_read,
+                idempotency_store=idempotency_store,
+                transaction_manager=transaction_manager,
+            )
+        )
+
+    if change_claims is not None:
+        tools.append(
+            build_draft_change_request_tool(
+                change_claims=change_claims,
+                idempotency_store=idempotency_store,
+                transaction_manager=transaction_manager,
+            )
+        )
+
+    if field_operations is not None:
+        tools.append(
+            build_log_field_event_tool(
+                field_operations=field_operations,
+                idempotency_store=idempotency_store,
+                transaction_manager=transaction_manager,
+            )
+        )
+
+    if scenario_simulation is not None:
+        tools.append(
+            build_simulate_schedule_impact_tool(
+                simulation=scenario_simulation,
                 idempotency_store=idempotency_store,
                 transaction_manager=transaction_manager,
             )
@@ -488,6 +574,28 @@ def build_ai_action_tools(
             )
         )
 
+    if compliance is not None:
+        # Both compliance tools read the one Project Checker service the dialog mounts,
+        # so what the assistant reports is what the saved report contains.
+        tools.extend(
+            build_compliance_tools(
+                dependencies=compliance,
+                idempotency_store=idempotency_store,
+                transaction_manager=transaction_manager,
+            )
+        )
+
+    if risks is not None:
+        # The risk tools read the same register service the Risks window writes through, so
+        # an assistant answer and a window edit cannot disagree about a rating.
+        tools.extend(
+            build_risk_tools(
+                dependencies=risks,
+                idempotency_store=idempotency_store,
+                transaction_manager=transaction_manager,
+            )
+        )
+
     if not tools:
         raise AIActionRuntimeError("AI_ACTION_TOOL_REGISTRY_EMPTY")
     converted: list[AIActionToolDefinition] = []
@@ -508,6 +616,7 @@ __all__ = [
     "BaselineVarianceReadDependencies",
     "CalendarReadDependencies",
     "CalendarWorkingDaysUpdateDependencies",
+    "ComplianceToolDependencies",
     "DataDateReadDependencies",
     "DataDateUpdateDependencies",
     "EarnedValueReadDependencies",
@@ -516,6 +625,7 @@ __all__ = [
     "ResourceCapacityReadDependencies",
     "ResourceLevelingReadDependencies",
     "ReportToolDependencies",
+    "RiskToolDependencies",
     "WBSReadDependencies",
     "build_ai_action_tools",
 ]

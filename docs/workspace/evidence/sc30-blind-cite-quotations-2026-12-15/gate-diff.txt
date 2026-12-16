@@ -1,0 +1,49 @@
+before: rows 509 files 34 {'ANCHOR-AGREE': 84, 'NO-QUOTE': 203, 'NOT-IN-CORPUS': 143, 'AGREE': 55, 'GROUP': 24}
+after : rows 510 files 34 {'ANCHOR-AGREE': 84, 'NO-QUOTE': 166, 'NOT-IN-CORPUS': 135, 'AGREE': 101, 'GROUP': 24}
+blind code+md: 346 -> 301  (NO-QUOTE 203 -> 166, NOT-IN-CORPUS 143 -> 135)
+
+repaired (file, p-range): blind before -> after, green before -> after
+   apps/web/e2e/projects-scenario-e2e.mjs             p.113-113   5 -> 3   green 1 -> 3
+   apps/web/src/scenario-api.ts                       p.24-24   5 -> 3   green 0 -> 2
+   src/construction_pm/http/scenario_routes.py        p.19-20   4 -> 2   green 0 -> 2
+   src/construction_pm/scenario_diff.py               p.113-113   3 -> 1   green 2 -> 4
+   src/construction_pm/scenario_merge.py              p.25-25   17 -> 15   green 11 -> 13
+   tests/test_scenario_merge.py                       p.25-25   7 -> 5   green 4 -> 6
+   apps/web/e2e/projects-scenario-e2e.mjs             p.22-22   6 -> 5   green 0 -> 1
+   apps/web/e2e/projects-scenario-e2e.mjs             p.24-24   1 -> 0   green 0 -> 1
+   apps/web/e2e/projects-scenario-menu-state-e2e.mjs  p.24-24   1 -> 0   green 0 -> 1
+   apps/web/e2e/projects-scenario-menu-state-e2e.mjs  p.25-25   5 -> 4   green 0 -> 1
+   apps/web/src/scenario-api.test.ts                  p.24-24   1 -> 0   green 0 -> 1
+   apps/web/src/scenario-api.ts                       p.19-20   3 -> 2   green 0 -> 1
+   apps/web/src/scenario-api.ts                       p.21-22   1 -> 0   green 0 -> 1
+   apps/web/src/scenario-api.ts                       p.112-113   1 -> 0   green 0 -> 1
+   apps/web/src/scenario-api.ts                       p.112-114   1 -> 0   green 0 -> 1
+   apps/web/src/scenario-difference-report.test.ts    p.113-113   3 -> 2   green 0 -> 2
+   apps/web/src/scenario-merge-dialog.ts              p.21-22   1 -> 0   green 0 -> 1
+   apps/web/src/scenario-merge-dialog.ts              p.112-114   1 -> 0   green 0 -> 1
+   src/construction_pm/http/scenario_routes.py        p.21-22   1 -> 0   green 0 -> 1
+   src/construction_pm/http/scenario_routes.py        p.24-24   4 -> 3   green 0 -> 1
+   src/construction_pm/http/scenario_routes.py        p.112-114   1 -> 0   green 0 -> 1
+   src/construction_pm/scenario_diff.py               p.20-21   1 -> 0   green 0 -> 1
+   src/construction_pm/scenario_diff.py               p.25-25   6 -> 5   green 1 -> 2
+   src/construction_pm/scenario_merge.py              p.21-21   7 -> 6   green 4 -> 5
+   src/construction_pm/scenario_merge.py              p.22-22   11 -> 10   green 2 -> 3
+   src/construction_pm/scenario_merge.py              p.113-113   7 -> 6   green 2 -> 3
+   src/construction_pm/scenario_merge.py              p.113-114   2 -> 1   green 0 -> 1
+   tests/test_scenario_diff.py                        p.20-20   1 -> 0   green 0 -> 1
+   tests/test_scenario_diff.py                        p.20-21   1 -> 0   green 0 -> 1
+   tests/test_scenario_diff.py                        p.25-25   4 -> 3   green 0 -> 1
+   tests/test_scenario_diff.py                        p.113-113   7 -> 6   green 2 -> 3
+   tests/test_scenario_http_routes.py                 p.19-20   3 -> 2   green 0 -> 1
+   tests/test_scenario_http_routes.py                 p.21-22   1 -> 0   green 0 -> 1
+   tests/test_scenario_http_routes.py                 p.24-24   2 -> 1   green 1 -> 2
+   tests/test_scenario_http_routes.py                 p.112-114   1 -> 0   green 0 -> 1
+   tests/test_scenario_merge.py                       p.21-22   3 -> 2   green 0 -> 1
+   tests/test_scenario_merge.py                       p.112-114   1 -> 0   green 0 -> 1
+   tests/test_scenario_merge.py                       p.113-113   8 -> 7   green 0 -> 1
+   tests/test_scenario_service.py                     p.20-20   1 -> 0   green 0 -> 1
+
+row-count changes (a cite added or lost by a rewrap): 1
+   apps/web/src/scenario-difference-report.test.ts    p.113-113   3 -> 4
+
+REGRESSIONS: 0

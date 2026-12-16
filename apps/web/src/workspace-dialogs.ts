@@ -92,6 +92,13 @@ import {
   type PublishLayoutsDialogState,
 } from "./workspace-publish-layouts.js";
 import {
+  dictionaryRowsForRender,
+  describeCodeDictionaryError,
+  type CodeDictionaryDialogName,
+  type CodeDictionaryDialogState,
+} from "./workspace-code-dictionary.js";
+import { type P6CodeDefinitionRecord } from "./workspace-codes.js";
+import {
   SCHEDULE_CHECK_TABS,
   SCHEDULE_CHECK_TARGET_MAX_PERCENT,
   SCHEDULE_CHECK_UNEVALUATED,
@@ -294,6 +301,12 @@ export type DialogOptions = {
    */
   reportGroups?: ReportGroupsDialogState | null;
   reportBatches?: ReportBatchesDialogState | null;
+  /**
+   * CB-36: the two enterprise code dictionaries Help's Dictionaries toolbar
+   * opens. Absent means neither window has been opened this session, which
+   * renders an unread notice rather than claiming the dictionary is empty.
+   */
+  codeDictionaries?: Partial<Record<CodeDictionaryDialogName, CodeDictionaryDialogState | null>> | null;
   /**
    * Tools > Level Resources state over the catalogue contract. Absent means
    * the dialog has never been opened this session; opening triggers the
@@ -2698,6 +2711,108 @@ export function reportBatchesDialogMarkup(optionsInput: DialogOptions): string {
 }
 
 /**
+ * CB-36 — Enterprise > Resource Codes / Project Codes (Help v26
+ * engineering-v26 pages.txt:3535-3543 and :3564-3575, printed pp.38-39 of the
+ * toolbar chapter; user-guide-v26 pages.txt:3641-3668 "Create project codes" /
+ * "Create project code values" and the resource rows at :3706-3720).
+ *
+ * Both rows are the same stored dictionary addressed by its `subject_area`
+ * column, so one builder renders both and only the area, the title and the
+ * citation differ. Everything the dialog shows was read from GET /p6/codes and
+ * everything it writes goes through POST /p6/codes, which is why the form offers
+ * exactly the fields the contract persists: Help's Max Length, Shift Up/Down and
+ * Delete have no column or route behind them (p6_code_repository.py:79-83,
+ * :99-100), so the dialog names that limit instead of drawing controls that
+ * could not store anything.
+ */
+export function codeDictionaryDialogMarkup(optionsInput: DialogOptions, name: CodeDictionaryDialogName): string {
+  const { locale } = optionsInput;
+  const state = optionsInput.codeDictionaries?.[name] ?? null;
+  const subjectArea = state?.subjectArea ?? (name === "resource-codes" ? "RESOURCE" : "PROJECT");
+  const draft = state?.draft ?? { codeId: "", name: "", valueId: "", value: "", description: "" };
+  const rows = state ? dictionaryRowsForRender(state) : [];
+  const windowLabel = name === "resource-codes"
+    ? t(locale, "Resource Codes", "کدهای منابع")
+    : t(locale, "Project Codes", "کدهای پروژه");
+  const kindEn = name === "resource-codes" ? "resource" : "project";
+  const kindFa = name === "resource-codes" ? "منبع" : "پروژه";
+  const valueCell = (record: P6CodeDefinitionRecord): string => record.values.length
+    ? record.values
+      .map((value) => `<div class="cp-dialog-code-value" data-code-value="${esc(value.valueId)}">${esc(value.value)}${value.description ? ` <span class="cp-dialog-note">— ${esc(value.description)}</span>` : ""}</div>`)
+      .join("")
+    : `<span class="cp-dialog-note">${esc(t(locale, "no values stored", "هیچ مقداری ذخیره نشده است"))}</span>`;
+  const list = rows.length
+    ? `<table class="cp-dialog-table" data-code-dictionary-list><thead><tr>
+        <th>${esc(t(locale, "Code ID", "شناسهٔ کد"))}</th>
+        <th>${esc(t(locale, "Name", "نام"))}</th>
+        <th>${esc(t(locale, "Scope", "دامنه"))}</th>
+        <th>${esc(t(locale, "Values", "مقادیر"))}</th>
+      </tr></thead><tbody>${rows.map((record) => `<tr data-code-row="${esc(record.codeId)}">
+        <td>${esc(record.codeId)}</td>
+        <td>${esc(record.name)}</td>
+        <td>${esc(record.subjectArea || "—")} / ${esc(record.scopeKind || "—")}</td>
+        <td>${valueCell(record)}</td>
+      </tr>`).join("")}</tbody></table>`
+    : `<p class="cp-dialog-note" data-code-dictionary-empty>${esc(state?.read
+      ? t(
+        locale,
+        `No ${kindEn} codes are stored in this project's dictionary yet. Define the first one below; this window lists what the project service returns and never shows a sample row.`,
+        `هنوز هیچ کد ${kindFa}‌ای در فرهنگ واژگان این پروژه ذخیره نشده است. نخستین کد را در فرم پایین تعریف کنید؛ این پنجره فقط آنچه سرویس پروژه برمی‌گرداند را فهرست می‌کند، نه نمونهٔ آزمایشی.`,
+      )
+      : t(
+        locale,
+        "The dictionary has not been read from the project service yet. Reload reads it again.",
+        "فرهنگ واژگان هنوز از سرویس پروژه خوانده نشده است. بارگذاری دوباره آن را می‌خواند.",
+      ))}</p>`;
+  const [refusalEn, refusalFa] = state?.refusal ? describeCodeDictionaryError(state.refusal.code) : ["", ""];
+  const notice = state?.storedCodeId
+    ? t(
+      locale,
+      `Stored the ${kindEn} code ${state.storedCodeId}. The dictionary read returned it, so it is listed above.`,
+      `کد ${kindFa} «${state.storedCodeId}» ذخیره شد؛ خواندن فرهنگ واژگان آن را برگرداند، پس در فهرست بالا است.`,
+    )
+    : null;
+  return shell(
+    locale,
+    name,
+    windowLabel,
+    `<input type="hidden" name="codeDictionaryArea" value="${esc(subjectArea)}">
+      ${list}
+      ${notice ? `<p class="cp-dialog-note" data-code-dictionary-notice role="status">${esc(notice)}</p>` : ""}
+      ${state?.refusal ? `<p class="cp-dialog-error" data-code-dictionary-refusal role="alert">${esc(t(locale, refusalEn, refusalFa))}</p>` : ""}
+      ${state?.error ? `<p class="cp-dialog-error" data-code-dictionary-error role="alert">${esc(t(locale, ...describeCodeDictionaryError(state.error)))}</p>` : ""}
+      <fieldset class="cp-dialog-group" data-code-dictionary-editor>
+        <legend>${esc(t(locale, `Add ${kindEn} code`, `افزودن کد ${kindFa}`))}</legend>
+        <label class="cp-dialog-row"><span>${esc(t(locale, "Code ID", "شناسهٔ کد"))}</span>
+          <input type="text" name="codeId" value="${esc(draft.codeId)}" placeholder="DISCIPLINE" autocomplete="off">
+        </label>
+        <label class="cp-dialog-row"><span>${esc(t(locale, "Name", "نام"))}</span>
+          <input type="text" name="name" value="${esc(draft.name)}" placeholder="${esc(t(locale, "Discipline", "رشتهٔ کاری"))}" autocomplete="off">
+        </label>
+        <label class="cp-dialog-row"><span>${esc(t(locale, "First value ID", "شناسهٔ نخستین مقدار"))}</span>
+          <input type="text" name="valueId" value="${esc(draft.valueId)}" placeholder="CW" autocomplete="off">
+        </label>
+        <label class="cp-dialog-row"><span>${esc(t(locale, "First value", "نخستین مقدار"))}</span>
+          <input type="text" name="value" value="${esc(draft.value)}" placeholder="${esc(t(locale, "Civil works", "کارهای عمرانی"))}" autocomplete="off">
+        </label>
+        <label class="cp-dialog-row"><span>${esc(t(locale, "Value description (optional)", "توضیح مقدار (اختیاری)"))}</span>
+          <input type="text" name="description" value="${esc(draft.description)}" autocomplete="off">
+        </label>
+        <div class="cp-dialog-buttons" data-dialog-apply>
+          <button type="submit" class="cp-dialog-primary" name="codeDictionaryAction" value="create"${state?.busy ? " disabled" : ""}>${esc(t(locale, "Add", "افزودن"))}</button>
+          <button type="submit" name="codeDictionaryAction" value="reload"${state?.busy ? " disabled" : ""}>${esc(t(locale, "Reload", "بارگذاری دوباره"))}</button>
+        </div>
+      </fieldset>
+      <p class="cp-dialog-note" data-code-dictionary-limits>${esc(t(
+        locale,
+        "Help's Project Code Definitions and Resource Code Definitions dialogs also carry Max Length, Shift Up/Down and Delete. This deployment stores a code as id, name, subject area, scope and values, and refuses to change a stored definition or remove one, so those controls are not drawn here: a dictionary row is created through the canonical POST /p6/codes and is otherwise read-only.",
+        "گفتگوهای Project Code Definitions و Resource Code Definitions در Help فیلدهای Max Length و دکمه‌های Shift Up/Down و Delete را هم دارند. این استقرار کد را با شناسه، نام، حوزهٔ موضوعی، دامنه و مقادیر ذخیره می‌کند و تغییر یا حذف تعریف ذخیره‌شده را نمی‌پذیرد، بنابراین آن کنترل‌ها اینجا کشیده نشده‌اند: سطر فرهنگ واژگان از راه POST /p6/codes ساخته می‌شود و جز آن فقط خواندنی است.",
+      ))}</p>
+      ${state?.busy ? `<p class="cp-dialog-note" data-code-dictionary-busy>${esc(t(locale, "Working…", "در حال کار…"))}</p>` : ""}`,
+  );
+}
+
+/**
  * Tools > Publish (Help v26 p.16; Publish procedure p.22913-22919, the
  * "published layouts are a snapshot" warning p.22790-22795). Help's Publish
  * rows write snapshot HTML of layouts to a project web site served by the P6
@@ -3481,6 +3596,8 @@ export function renderLayoutDialogs(optionsInput: DialogOptions): string {
     reportWizardDialogMarkup(optionsInput),
     reportGroupsDialogMarkup(optionsInput),
     reportBatchesDialogMarkup(optionsInput),
+    codeDictionaryDialogMarkup(optionsInput, "resource-codes"),
+    codeDictionaryDialogMarkup(optionsInput, "project-codes"),
     levelResourcesDialogMarkup(optionsInput),
     summarizeDialogMarkup(optionsInput),
     publishAnnouncementDialogMarkup(optionsInput),

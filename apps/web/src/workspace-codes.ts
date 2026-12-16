@@ -18,6 +18,9 @@ export type P6CodeDefinitionRecord = {
   codeId: string;
   name: string;
   subjectArea: string;
+  /** GLOBAL / PROJECT / EPS, the three scopes P6CodeDefinition.validate accepts. */
+  scopeKind: string;
+  scopeKey: string;
   values: readonly { valueId: string; value: string; description: string }[];
 };
 
@@ -87,7 +90,14 @@ export function parseP6CodeDefinitions(value: unknown): readonly P6CodeDefinitio
         description: text(entry.description),
       };
     });
-    return { codeId, name: text(code.name) || codeId, subjectArea: text(code.subject_area), values };
+    return {
+      codeId,
+      name: text(code.name) || codeId,
+      subjectArea: text(code.subject_area),
+      scopeKind: text(code.scope_kind),
+      scopeKey: text(code.scope_key),
+      values,
+    };
   });
 }
 
@@ -176,9 +186,30 @@ export async function loadActivityCodes(
 }
 
 /**
+ * Help's three dictionary windows address the same table through its
+ * `subject_area` column, and the deployment stores that column with
+ * inconsistent capitalisation (`preview/runtime.py:940` writes "activity",
+ * `:1363` writes "ACTIVITY"), so the match is trimmed and case-folded on both
+ * sides rather than compared to one spelling.
+ */
+export function codeSubjectAreaMatches(record: Pick<P6CodeDefinitionRecord, "subjectArea">, subjectArea: string): boolean {
+  return record.subjectArea.trim().toLowerCase() === subjectArea.trim().toLowerCase();
+}
+
+/** One subject area's definitions, in the order the service returned them. */
+export function filterCodesBySubjectArea(
+  records: readonly P6CodeDefinitionRecord[],
+  subjectArea: string,
+): readonly P6CodeDefinitionRecord[] {
+  return records.filter((record) => codeSubjectAreaMatches(record, subjectArea));
+}
+
+/**
  * Reads the dictionary itself, which is what the Assign editor lists. It is a
  * separate read from the joined rows because a code with no assignment on this
- * activity must still be offered.
+ * activity must still be offered. The dictionary windows pass the whole result
+ * through `filterCodesBySubjectArea` for their list but keep the rest for
+ * validation, since a code id is unique across areas.
  */
 export async function loadCodeDictionary(
   transport: ApiTransport,
@@ -191,6 +222,75 @@ export async function loadCodeDictionary(
   } catch (error) {
     return localError(error instanceof Error ? error.message : "INVALID_P6_CODE_LIST");
   }
+}
+
+/**
+ * Defines a new code in the project's dictionary (Help v26 pp.23-26,
+ * "Defining Project, Resource, and Activity Codes"). The subject area and the
+ * scope are the caller's, because Help's three menus differ: Enterprise >
+ * Activity Codes stores global, project and EPS codes, and Enterprise >
+ * Resource Codes / Project Codes are enterprise dictionaries. The project
+ * service owns id uniqueness and revision; the client only sends the stored
+ * facts, so a created code is the same dictionary row every window reads.
+ */
+export async function createCodeDefinition(
+  transport: ApiTransport,
+  context: ProjectContext,
+  input: {
+    codeId: string;
+    name: string;
+    subjectArea: string;
+    scopeKind?: "GLOBAL" | "PROJECT" | "EPS";
+    scopeKey?: string;
+    values: readonly { valueId: string; value: string; description?: string }[];
+  },
+): Promise<ApiResult<unknown>> {
+  const codeId = input.codeId.trim();
+  const name = input.name.trim();
+  const subjectArea = input.subjectArea.trim();
+  // P6CodeDefinition.validate rejects a blank SUBJECT_AREA (p6_code_repository.py:43-46),
+  // so an empty area is refused here with a client code instead of a 400 round-trip.
+  if (!codeId || !name || !subjectArea) return localError("P6_CODE_DEFINITION_FIELDS_REQUIRED");
+  const values = input.values
+    .map((entry) => ({
+      valueId: entry.valueId.trim(),
+      value: entry.value.trim(),
+      description: (entry.description ?? "").trim(),
+    }))
+    .filter((entry) => entry.valueId !== "" && entry.value !== "");
+  if (!values.length) return localError("P6_CODE_DEFINITION_FIELDS_REQUIRED");
+  const seenIds = new Set<string>();
+  const seenValues = new Set<string>();
+  for (const entry of values) {
+    // The service raises DUPLICATE_CODE_VALUE for a repeated id or a repeated
+    // value inside one definition (p6_code_repository.py:51-56); the dialog
+    // refuses the same pair before it sends it, so the operator sees which row
+    // collided instead of a server code.
+    if (seenIds.has(entry.valueId) || seenValues.has(entry.value)) return localError("DUPLICATE_CODE_VALUE");
+    seenIds.add(entry.valueId);
+    seenValues.add(entry.value);
+  }
+  const scopeKind = input.scopeKind ?? "PROJECT";
+  const scopeKey = (input.scopeKey ?? "").trim() || context.project_id;
+  const result = await transport.post<Record<string, unknown>, unknown>(
+    codesPath(context),
+    {
+      code_id: codeId,
+      name,
+      subject_area: subjectArea,
+      scope_kind: scopeKind,
+      scope_key: scopeKey,
+      values: values.map((entry) => ({
+        value_id: entry.valueId,
+        value: entry.value,
+        description: entry.description || null,
+      })),
+    },
+    context,
+    crypto.randomUUID(),
+  );
+  if (!result.ok) return result;
+  return { ok: true, data: result.data };
 }
 
 /**
@@ -212,34 +312,14 @@ export async function createActivityCodeDefinition(
     description?: string;
   },
 ): Promise<ApiResult<unknown>> {
-  const codeId = input.codeId.trim();
-  const name = input.name.trim();
-  const valueId = input.valueId.trim();
-  const value = input.value.trim();
-  if (!codeId || !name || !valueId || !value) {
-    return localError("P6_CODE_DEFINITION_FIELDS_REQUIRED");
-  }
-  const result = await transport.post<Record<string, unknown>, unknown>(
-    codesPath(context),
-    {
-      code_id: codeId,
-      name,
-      subject_area: (input.subjectArea ?? "ACTIVITY").trim() || "ACTIVITY",
-      scope_kind: "PROJECT",
-      scope_key: context.project_id,
-      values: [
-        {
-          value_id: valueId,
-          value,
-          description: (input.description ?? "").trim() || null,
-        },
-      ],
-    },
-    context,
-    crypto.randomUUID(),
-  );
-  if (!result.ok) return result;
-  return { ok: true, data: result.data };
+  return createCodeDefinition(transport, context, {
+    codeId: input.codeId,
+    name: input.name,
+    subjectArea: (input.subjectArea ?? "ACTIVITY").trim() || "ACTIVITY",
+    scopeKind: "PROJECT",
+    scopeKey: context.project_id,
+    values: [{ valueId: input.valueId, value: input.value, description: input.description }],
+  });
 }
 
 /** Attaches one existing code value to one activity. */export async function saveActivityCode(
