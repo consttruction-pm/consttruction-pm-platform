@@ -35,7 +35,10 @@
  *        same repaint;
  *   9    Available To → another user paints Help's `User:` cell from the directory, reads it once,
  *        and stores the id it names;
- *   10   Apply Change plans and previews the saved specification and does not apply it;
+ *   10   Apply Change plans and previews the saved specification and does not apply it; the per-step
+ *        Apply then commits exactly the previewed statement (Help's step 7 accept half,
+ *        pages.txt:23762-23763). The cancel half is a recorded divergence, not a claim: an applied
+ *        statement posts an immutable run and the window offers no revert (:23763 promises it).
  *   11   the list is the server's, not the client's memory: rename, close, reopen;
  *   12   Delete goes through the window and the row leaves the register;
  *   13   the same flow under Persian;
@@ -916,7 +919,7 @@ async function main() {
       return { picker, count: repainted.editorHead.userCount, reason: repainted.editorHead.userReason, shared_with: chosen, guard: emptyGuard, reads: userReads().length - readsBefore };
     });
 
-    await scenario("10", "Apply Change plans the saved specification and previews it without applying", async () => {
+    await scenario("10", "Apply Change plans and previews without applying, and the per-step accept commits the previewed statement", async () => {
       await switchTab(page, "definitions");
       await openDefinition(page, composedId);
       const before = await api(page, "GET", `${P6}/activities/${encodeURIComponent(report.fixtureTarget)}`);
@@ -947,7 +950,50 @@ async function main() {
       assert(JSON.stringify(afterFields) === JSON.stringify(beforeFields),
         `Apply Change moved the activity: ${JSON.stringify({ beforeFields, afterFields })}`);
       await capture(page, "10-apply-change-previews");
-      return { calls, steps: painted.planSteps.length, previewRows: painted.previewRows.length, caption: painted.previewCaption, fields: beforeFields };
+
+      // Help's step 7 is two halves: "To accept the changes, click Commit Changes; to cancel the global
+      // change and return the data to its original state, click Cancel Changes" (pages.txt:23762-23763,
+      // repeated at :23940-23941). The shipped accept is the per-step Apply on the drive tab, which the
+      // renderer only unarms for the statement this plan previewed (workspace-global-changes.ts:1146), so
+      // the accept path is witnessed here instead of being claimed in the register row. The cancel half is
+      // recorded as a divergence: v1 posts an immutable run per applied statement and offers no revert,
+      // which is what the drive tab's own ceiling text says (workspace-global-changes.ts:1036).
+      const stepButtons = await page.evaluate(`(() => [...document.querySelectorAll(${JSON.stringify(`${DIALOG} [data-gchange-step]`)})]
+        .map((row) => {
+          const button = row.querySelector('[data-gchange-action="apply-step"]');
+          return { position: row.dataset.gchangeStep, state: row.dataset.state, caption: button ? (button.textContent || "").trim() : null, disabled: button ? Boolean(button.disabled) : null };
+        }))()`);
+      const live = stepButtons.filter((row) => row.disabled === false);
+      const inert = stepButtons.filter((row) => row.disabled === true);
+      assert(live.length === 1, `Apply is live for ${live.length} steps after one preview, expected the previewed one: ${JSON.stringify(stepButtons)}`);
+      assert(inert.length >= 1, "every step offers Apply, so preview-before-apply is not enforced");
+      assert(live[0].caption === "Apply", `the accept caption is not Help's commit affordance: ${JSON.stringify(live[0])}`);
+      const writesBeforeApply = apiWrites.length;
+      // Position-targeted, not "the first Apply": the live one is the previewed statement, and clicking a
+      // disabled sibling would read as a settle timeout and cost the window.
+      const acceptSelector = `${DIALOG} [data-gchange-step="${live[0].position}"] [data-gchange-action="apply-step"]`;
+      const stillLive = await page.evaluate(`(() => { const b = document.querySelector(${JSON.stringify(acceptSelector)}); return b ? (b.disabled ? "disabled" : "live") : "missing"; })()`);
+      assert(stillLive === "live", `the accept control went ${stillLive} between the read and the click`);
+      await page.realClick(acceptSelector);
+      await sleep(260);
+      painted = await settle(page, (state) => state.planSteps.some((step) => step.state === "applied"), 30000);
+      const applied = painted.planSteps.filter((step) => step.state === "applied");
+      assert(applied.length === 1, `${applied.length} steps report applied after one click: ${JSON.stringify(painted.planSteps.map((step) => [step.position, step.state]))}`);
+      const applyCalls = apiWrites.slice(writesBeforeApply).map((entry) => `${entry.method} ${entry.url.replace(REGISTER, "<register>").replace(ENGINE, "<engine>")}`);
+      assert(applyCalls.some((entry) => entry === "POST <engine>"), `Apply posted no engine run: ${JSON.stringify(applyCalls)}`);
+      const committed = await api(page, "GET", `${P6}/activities/${encodeURIComponent(report.fixtureTarget)}`);
+      const committedFields = {
+        duration_value: committed.body?.activity?.duration_value ?? null,
+        percent_complete: committed.body?.activity?.percent_complete ?? null,
+      };
+      assert(JSON.stringify(committedFields) !== JSON.stringify(beforeFields),
+        `Apply posted a run but the stored row did not move: ${JSON.stringify({ beforeFields, committedFields })}`);
+      assert(applied[0].cells.join(" ").includes("applied"), `the applied row does not paint its state: ${JSON.stringify(applied[0].cells)}`);
+      await capture(page, "10b-accept-commits-the-previewed-statement");
+      return {
+        calls, steps: painted.planSteps.length, previewRows: painted.previewRows.length, caption: painted.previewCaption,
+        fields: beforeFields, applyCalls, committed: committedFields,
+      };
     });
 
     await scenario("11", "the list is the server's: rename, close, reopen brings the new name and revision", async () => {
