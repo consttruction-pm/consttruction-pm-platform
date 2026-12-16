@@ -531,7 +531,7 @@ def test_the_postgres_twin_selects_and_writes_the_general_columns() -> None:
     # The integrated row keeps the three Preferences tabs as JSON cells beside the
     # General columns (id_lengths, data_limits, time_periods); step 41 appends the
     # Online Help pair after them, step 42 the Industry-tab choice after the pair, and
-    # step 53 the Options tab's summarization section after that, so the CAS parameter
+    # step 54 the Options tab's summarization section after that, so the CAS parameter
     # that closes the statement sits four places further along than it did before
     # either line landed.
     assert json.loads(insert_params[15]) == json.loads(
@@ -551,7 +551,7 @@ def test_the_postgres_twin_selects_and_writes_the_general_columns() -> None:
     # Utilities, so the write carries its key unchanged.
     assert insert_params[20] == "utilities_oil_gas"
     assert insert_params[21] == 1  # the revision this write produces
-    # Step 53 appends the "Select summarization periods" section last (ch. 11 printed p. 9,
+    # Step 54 appends the "Select summarization periods" section last (ch. 11 printed p. 9,
     # ch. 14 printed p. 108); this entity never set it, so the cell holds the printed
     # starting state rather than an empty object.
     assert json.loads(insert_params[24]) == {
@@ -591,7 +591,7 @@ def test_the_postgres_twin_selects_and_writes_the_general_columns() -> None:
                     7,
                     "2026-12-06T00:00:00+00:00",
                     "preview-admin",
-                    # Step 53's cell closes the SELECT list (ch. 11 printed p. 9). This row
+                    # Step 54's cell closes the SELECT list (ch. 11 printed p. 9). This row
                     # records the opposite of the printed default for one box only, so the
                     # read below proves the section comes from the cell and not from defaults.
                     '{"by_calendar": false, "by_financial_period": true,'

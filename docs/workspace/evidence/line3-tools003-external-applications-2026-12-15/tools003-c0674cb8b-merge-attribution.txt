@@ -1,0 +1,27 @@
+TOOLS-003 attribution for c0674cb8b
+head_full=c0674cb8bde8b9e5e082f4979f22dc2dced4fc4d
+parents=c0674cb8bde8b9e5e082f4979f22dc2dced4fc4d 86089397bb3ecb95cf7b8d06109b6d295d70e797
+merge_base_with_main=bb9cb68639bc0765164e6afe859fb5797946dd8e
+main_tip=bb9cb6863
+previous_measured_head=5b197b73c (Merge branch 'main' into feat/line3-tools003-external-applications)
+
+== tree-wide diff between 5b197b73c and c0674cb8b (name-status) ==
+M	docs/workspace/evidence/line3-tools003-external-applications-2026-12-15/tools003-browser-witness.sh
+
+== area blobs ==
+src                                                        5a28cf796  5a28cf796  same_vs_5b197b7=yes
+tests                                                      24ddbbdf4  24ddbbdf4  same_vs_5b197b7=yes
+apps                                                       ae9be77f5  ae9be77f5  same_vs_5b197b7=yes
+pyproject.toml                                             9137a06b3  9137a06b3  same_vs_5b197b7=yes
+docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md 2e9739e14  2e9739e14  same_vs_5b197b7=yes
+
+== negative control (the comparator must be able to see a real difference) ==
+tools003-browser-witness.sh                                ae51510f5  9e5f1482c  same_vs_5b197b7=no
+control_note: the control differs, so the comparator is able to see a change; the identical area rows above
+       are therefore a carry finding and not an empty comparison.
+
+== four two-sided files of the bb9cb6863 merge, blob as they stand on c0674cb8b ==
+workspace-desktop-shell.ts                                 base=5b51cae0d main=dfdb0b851 unit=37805f6aa head=5338a7320
+workspace-desktop-shell.test.ts                            base=69a2d0995 main=8be23b249 unit=3a57ccdec head=a331bd5c5
+production_runtime.py                                      base=56f31e5fc main=ac0ca91d3 unit=3d81de3d1 head=c5b1d79a2
+runtime.py                                                 base=e4135eb29 main=7d5b25402 unit=ccfc764ad head=eccab96df

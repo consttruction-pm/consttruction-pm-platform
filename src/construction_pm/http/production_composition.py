@@ -77,6 +77,7 @@ from construction_pm.p6_financial_period_calendar_api import (
 from construction_pm.p6_issue_api import P6IssueAPI
 from construction_pm.p6_activity_step_api import P6ActivityStepReadAPI
 from construction_pm.document_api import DocumentAPI
+from construction_pm.external_application_api import ExternalApplicationAPI
 from construction_pm.budget_api import BudgetAPI
 from construction_pm.cost_api import CostAPI
 from construction_pm.risk_api import RiskAPI
@@ -487,7 +488,7 @@ def _build_project_summary_store(
     The PostgreSQL half is what retires the 503. Help's whole sentence for the command is that it
     "saves the new summary values to the project database", and the deployment runs on PostgreSQL,
     so the register needs a PostgreSQL twin (``summarize_postgres``); its tables arrive through
-    migration step 54 rather than through composition, exactly as the tracking-layout and
+    migration step 55 rather than through composition, exactly as the tracking-layout and
     leveling-log registers' did, which is why only the SQLite store is ``initialize()``d here.
     """
 
@@ -822,6 +823,7 @@ def build_project_lifecycle_wsgi_app(
     p6_issue_api: P6IssueAPI | None = None,
     p6_activity_step_api: P6ActivityStepReadAPI | None = None,
     document_api: DocumentAPI | None = None,
+    external_application_api: ExternalApplicationAPI | None = None,
     tracking_read_api: TrackingReadAPI | None = None,
     tracking_resource_assignment_repository: P6ResourceAssignmentRepository | None = None,
     tracking_resource_repository: P6ResourceRepository | None = None,
@@ -1274,6 +1276,7 @@ def build_project_lifecycle_wsgi_app(
         p6_issue_api=p6_issue_api,
         p6_activity_step_api=p6_activity_step_api,
         document_api=document_api,
+        external_application_api=external_application_api,
         tracking_read_api=tracking_read_api,
         resource_explorer_api=resource_explorer_api,
         budget_api=budget_api,

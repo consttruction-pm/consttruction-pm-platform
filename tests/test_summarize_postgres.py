@@ -10,7 +10,7 @@ transport half that could only be wrong here:
 
 * psycopg has no ``executescript`` and binds ``%s``, never ``?`` — one statement per ``execute``,
   as every other post-step-16 register in this repository does.
-* ``initialize()`` must not commit or nest a transaction, because migration step 54 owns the
+* ``initialize()`` must not commit or nest a transaction, because migration step 55 owns the
   surrounding transaction (``migrations._initialize_summary_register``).
 * a spread bucket is bound *before* the write transaction opens, so a malformed row cannot leave
   the rollup half-replaced on a database where the caller may already be inside a transaction.
@@ -185,7 +185,7 @@ def _spread_rows(modes):
     return rows, report["modes_selected"]
 
 
-# --------------------------------------------------------------------- the DDL (step 54's body)
+# --------------------------------------------------------------------- the DDL (step 55's body)
 def test_initialize_emits_the_register_statement_by_statement() -> None:
     connection = _Connection()
 
@@ -216,7 +216,7 @@ def test_initialize_is_idempotent_portable_and_leaves_the_transaction_to_the_ste
         assert ";" not in statement.strip(), statement
         assert "?" not in statement, statement
         assert "PRAGMA" not in statement.upper(), statement
-    # Step 54 owns the transaction, so the store must neither commit nor open one of its own.
+    # Step 55 owns the transaction, so the store must neither commit nor open one of its own.
     assert connection.events == ["statement"] * len(_PG_SCHEMA), connection.events
 
 
@@ -412,7 +412,7 @@ def test_the_register_status_names_the_three_relations() -> None:
 
         def execute(self, sql: str, params=()):
             self.seen.append(params[0])
-            # Only two of the three landed, which is what step 54 must be able to report.
+            # Only two of the three landed, which is what step 55 must be able to report.
             return _Result([("public.project_summary_rollup",) if len(self.seen) < 3 else None])
 
     probe = _Missing()
@@ -452,7 +452,7 @@ class _SQLiteShim:
 
 
 def test_the_deployment_gets_a_store_and_no_table_is_created_at_composition() -> None:
-    """Boot stays DDL-free (PR #2362): step 54 owns the relations, not the request path."""
+    """Boot stays DDL-free (PR #2362): step 55 owns the relations, not the request path."""
 
     from construction_pm.activity_master_repository import PostgresActivityMasterRepository
     from construction_pm.http.production_composition import _build_project_summary_store

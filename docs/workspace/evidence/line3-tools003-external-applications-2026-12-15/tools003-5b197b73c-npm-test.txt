@@ -1,0 +1,40 @@
+
+> @construction-pm/web@0.1.0 test
+> tsc -p tsconfig.test.json && tsx --test src/*.test.ts && node --test preview-server.test.mjs && node --test e2e/harness-selectors.test.mjs
+
+
+<--- Last few GCs --->
+
+[9364:00000152650C9000]    28367 ms: Scavenge (during sweeping) 455.4 (490.0) -> 426.7 (491.5) MB, pooled: 0.0 MB, 3.81 / 0.00 ms (average mu = 0.964, current mu = 0.960) allocation failure; 
+[9364:00000152650C9000]    28903 ms: Mark-Compact 441.5 (491.5) -> 409.8 (488.9) MB, pooled: 0.0 MB, 341.56 / 0.00 ms (average mu = 0.976, current mu = 0.980) background allocation failure; GC in old space requested
+
+
+<--- Last few GCs --->
+
+[9364:00000152650C9000]    28367 ms: Scavenge (during sweeping) 455.4 (490.0) -> 426.7 (491.5) MB, pooled: 0.0 MB, 3.81 / 0.00 ms (average mu = 0.964, current mu = 0.960) allocation failure; 
+[9364:00000152650C9000]    28903 ms: Mark-Compact 441.5 (491.5) -> 409.8 (488.9) MB, pooled: 0.0 MB, 341.56 / 0.00 ms (average mu = 0.976, current mu = 0.980) background allocation failure; GC in old space requested
+
+FATAL ERROR: Zone Allocation failed - process out of memory
+----- Native stack trace -----
+
+FATAL ERROR: Zone Allocation failed - process out of memory
+----- Native stack trace -----
+
+ 1: 00007FF78AE8DF16 
+ 2: 00007FF78AE8E49B 
+ 3: 00007FF78BC74911 
+ 4: 00007FF78B582E63 
+ 5: 00007FF78CFB0626 
+ 6: 00007FF78C89A906 
+ 7: 00007FF78C9E423B 
+ 8: 00007FF78C9E3F08 
+ 9: 00007FF78C8666D7 
+10: 00007FF78C86315E 
+11: 00007FF78BBBF121 
+12: 00007FF78BBC0895 
+13: 00007FF78C5750EF 
+14: 00007FF78AD9FA06 
+15: 00007FF78BCD2E8F 
+16: 00007FF78D3B9BA3 
+17: 00007FF8DC637D14 
+18: 00007FF8DD10A891 
