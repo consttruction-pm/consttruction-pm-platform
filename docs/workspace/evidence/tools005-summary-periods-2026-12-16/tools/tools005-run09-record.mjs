@@ -92,6 +92,25 @@ expect(line(/report_archived=/).includes("report_archived=yes"), "the run-09 rep
 expect(line(/preview_stopped=/).length > 0, "the preview process stop was not recorded");
 expect(existsSync(`${ROOT}/${BUNDLE}/gates/tools005-run09-serving.txt.done`), "no .done marker for the run-09 window");
 expect(serving.includes("bound_head="), "the transcript is not bound — run tools005-merge3-bind.mjs on it");
+
+// Attempt A of this same run is part of the record: a green second attempt only means something if the red first
+// one is filed, named, and attributed to the line that failed. Every figure below is read from those archives.
+const attemptA = `${ROOT}/${BUNDLE}/gates/tools005-run09-serving-attemptA-red.txt`;
+const attemptAReport = `${ROOT}/${BUNDLE}/witness-report-run09-attemptA-red.json`;
+expect(existsSync(attemptA), "attempt A's serving transcript is not archived");
+expect(existsSync(`${ROOT}/${BUNDLE}/gates/tools005-run09-attemptA-rootcause.md`), "attempt A has no root-cause note");
+expect(existsSync(`${ROOT}/${BUNDLE}/probes/preview-run9-attemptA.log`), "attempt A's preview access log is not archived");
+const aServing = existsSync(attemptA) ? readFileSync(attemptA, "utf8").replace(/\r/g, "") : "";
+const aReport = existsSync(attemptAReport) ? JSON.parse(readFileSync(attemptAReport, "utf8")) : { scenarios: [] };
+const aPass = (aReport.scenarios || []).filter((s) => s.status === "pass").length;
+const aRed = (aReport.scenarios || []).find((s) => s.status !== "pass") || {};
+expect(line(/WITNESS_EXIT=/, aServing).includes("WITNESS_EXIT=1"), "archived attempt A is not a failing run");
+expect(aRed.id === "S2", `archived attempt A failed in ${aRed.id}, not S2`);
+const DRIVER = "apps/web/e2e/tools005-summary-periods-v26.mjs";
+const driverFix = git(["rev-list", "--max-count=1", "HEAD", "--", DRIVER]);
+expect(driverFix, `no commit touches ${DRIVER} — the wait the repair note describes is not in the tree`);
+const driverFiles = git(["show", "--format=", "--name-only", driverFix]).split(/\r?\n/).filter(Boolean);
+expect(driverFiles.length === 1 && driverFiles[0] === DRIVER, `the repair commit carries ${driverFiles.length} files: ${driverFiles.join(", ")}`);
 const win = line(/leg_window_utc=/);
 const dIn = line(/window_delta=/).match(/window_delta=(w+)/);
 
@@ -101,9 +120,16 @@ if (fail.length) {
 }
 
 const health = JSON.parse(line(/health=/).replace("health=", ""));
-console.log(`Run 09 — the same witness on the fifth merged tree
+// Run 08's own transcript is the source of its bundle size; typing 5,633,735 here would be a remembered number.
+const run08Serving = readFileSync(`${ROOT}/${BUNDLE}/gates/tools005-run08-serving.txt`, "utf8").replace(/\r/g, "");
+const run08Bytes = line(/dist_bundle_bytes=/, run08Serving).match(/dist_bundle_bytes=(\d+)/);
+if (!run08Bytes) throw new Error("run 08's transcript states no bundle size");
+const aboveMerge = git(["rev-list", "--count", `${M6.short}..HEAD`]);
+console.log(`Run 09 — the same witness on the sixth merged tree
 -------------------------------------------------------------
-  branch head   ${head.slice(0, 9)} = ${M6.short} (merge 6: origin/main ${M6.parents[1]} over ${M6.parents[0]}, one
+  branch head   ${head.slice(0, 9)} — ${aboveMerge} commit${aboveMerge === "1" ? "" : "s"} of this unit's own evidence
+                and the witness repair above ${M6.short}
+  merged chain  ${M6.short} (merge 6: origin/main ${M6.parents[1]} over ${M6.parents[0]}, one
                 deploy document, no conflicted path) over ${FIX.slice(0, 9)} (the CB-37 catalogue fixture repair
                 this unit's required SummarizeCatalogue fields forced) over ${M5.short} (merge 5: origin/main
                 ${M5.parents[1]} into ${M5.parents[0]} — ${hunkPaths} conflicted python paths across ${hunkSum}
@@ -115,7 +141,7 @@ console.log(`Run 09 — the same witness on the fifth merged tree
                 the health endpoint names this attempt's own database file, so the witness cannot be talking to a
                 preview an earlier run left behind
   served bundle apps/web/dist/web/src/main.bundle.js ${servedBytes[1]} bytes sha256 ${served[1]}
-                (the digest the merge-5 build leg recorded; run 08 witnessed 370134c4… at ${distBytes[1]} bytes —
+                (the digest the merge-5 build leg recorded; run 08 witnessed 370134c4… at ${run08Bytes[1]} bytes —
                 main's CB-37 rewrote dialog-open paths and this unit's comments moved, which is why the browser ran)
                 GET from the preview returned the same digest and size, so the witnessed bytes are the built bytes
   ${line(/styles_disk_sha256=/)}
@@ -124,6 +150,14 @@ console.log(`Run 09 — the same witness on the fifth merged tree
                 captured ${report.capturedAt} finished ${report.finishedAt}
                 gitHead=${report.gitHead} testedCodeSha=${report.testedCodeSha}
                 isolation production=${iso.production} database=${iso.database}
+  attempts      A: ${line(/WITNESS_EXIT=/, aServing)} with ${aPass} scenario passed; the report lists only the
+                ${(aReport.scenarios || []).length} it reached before aborting;
+                ${aRed.id} died at ${aRed.at} with ${String(aRed.error || "").split("\n")[0].slice(0, 92)}…
+                Archived as gates/tools005-run09-serving-attemptA-red.txt, witness-report-run09-attemptA-red.json,
+                run09-attemptA-red/ and probes/preview-run9-attemptA.log; the cause and the repair are measured in
+                gates/tools005-run09-attemptA-rootcause.md; the repair is ${driverFix.slice(0, 9)}, which touches
+                ${driverFiles.length} file (${driverFiles[0]}) and no product source.
+                B: the run above, on port ${port}, because attempt A's preview is still holding 4299.
   images        run09/: ${imageLines.length} png, digests in run09-png-md5.txt
                 ${cmpLine}
   attribution   ${win ? win.replace("leg_window_utc=", "window ") : "window not bound"}${dIn ? ", window_delta=" + dIn[1] : ""}

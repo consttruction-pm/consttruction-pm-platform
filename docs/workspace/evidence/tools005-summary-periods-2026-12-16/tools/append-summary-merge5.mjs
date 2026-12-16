@@ -103,9 +103,15 @@ if (treeOf(pyHead, "src") !== treeOf(head, "src")) {
 const pyTestsDelta = git(["diff", "--name-only", `${pyHead}`, `${head}`, "--", "tests"]);
 if (pyTestsDelta && !storeFix) throw new Error(`tests moved after the python stamp (${pyTestsDelta.split("\n").length} paths) with no repair commit to attribute them to`);
 const appsDelta = git(["diff", "--name-only", `${clHead}`, `${head}`, "--", "apps"]);
-const nonTestApps = appsDelta.split("\n").filter(Boolean).filter((p) => !p.endsWith(".test.ts"));
-if (nonTestApps.length) throw new Error(`apps moved under the client legs by non-test paths: ${nonTestApps.join(", ")}`);
-const appsTestFiles = appsDelta.split("\n").filter(Boolean).map((p) => p.split("/").pop());
+const appsPaths = appsDelta.split("\n").filter(Boolean);
+// Two kinds of path may sit above the client stamp without invalidating it: a `*.test.ts`, which the client suite
+// executes and the bundle build does not read, and a driver under `apps/web/e2e/`, which the build does not read and
+// no served page imports. The second class is not a loophole — the witness that follows has to hash the same bundle
+// as the build leg, and the digest equality at `served === buildDigest` below is what makes it a measurement.
+const appsTestFiles = appsPaths.filter((p) => p.endsWith(".test.ts"));
+const appsDriverFiles = appsPaths.filter((p) => p.startsWith("apps/web/e2e/"));
+const nonTestApps = appsPaths.filter((p) => !p.endsWith(".test.ts") && !p.startsWith("apps/web/e2e/"));
+if (nonTestApps.length) throw new Error(`apps moved under the client legs by non-test, non-driver paths: ${nonTestApps.join(", ")}`);
 
 // --- the legs re-measured on the merged tree -------------------------------------------------------------
 const legExits = [...clegs.matchAll(/(?:TYPECHECK|TESTTSC|BUILDTSC|ESBUILD|PREVIEWTEST|HARNESS)_EXIT=(\d+)/g)].map((m) => m[1]);
@@ -150,6 +156,19 @@ const served = f(run09, /(^| )served_sha256=(\w{64})/, "run-09 served digest", 2
 const disk = f(run09, /dist_bundle_sha256=(\w{64})/, "run-09 disk digest");
 const gate = f(run09, /merge5_build_leg_sha256=(\w{64})/, "run-09 gate digest");
 const servedBytes = f(run09, /served_bytes=(\d+)/, "run-09 served bytes");
+const run09Port = f(run09, /starting preview on (\d+)/, "run-09 port");
+const run09Db = f(run09, /health_db_is_this_attempts_file=yes basename=(\S+)/, "run-09 database");
+const run09Window = f(run09, /leg_window_utc=([^\r\n]+)/, "run-09 leg window", 0);
+const run09Bound = f(run09, /bound_head=(\w{9})/, "run-09 bound head");
+// Attempt A of this run, measured out of its own archives rather than retyped: the head it witnessed, the assertion
+// that killed it, and how long the page was still reading after the save that triggered it.
+const attemptAReport = JSON.parse(need("witness-report-run09-attemptA-red.json"));
+const attemptALog = need("probes/preview-run9-attemptA.log").split(/\r?\n/);
+const attemptAPut = attemptALog.findIndex((l) => l.includes("PUT /api/projects/preview-rps-01/administration/preferences"));
+const attemptAReqs = attemptALog.slice(attemptAPut + 1).filter((l) => /"(GET|PUT|POST) /.test(l));
+const attemptAPaths = new Set(attemptAReqs.map((l) => (l.match(/"(GET|PUT|POST) (\S+) /) || [])[2])).size;
+const attemptARed = (attemptAReport.scenarios || []).find((s) => s.status !== "pass") || {};
+const driverCommit = short(git(["rev-list", "--max-count=1", "HEAD", "--", "apps/web/e2e/tools005-summary-periods-v26.mjs"]));
 if (served !== disk || served !== gate || served !== buildDigest) throw new Error(`run 09 did not witness the gate build: served=${served} disk=${disk} gate=${gate} leg=${buildDigest}`);
 const run08Digest = f(run08, /dist_bundle_sha256=(\w{64})/, "run-08 disk digest");
 if (served === run08Digest) throw new Error("run 09 served the bytes run 08 already witnessed — the run adds nothing");
@@ -159,11 +178,19 @@ const pngLine = f(png, /^corrected_run08_run09=.*/m, "run-08/09 image overlap (c
 const awA = f(chk, /apps_web_src_tree_head=(\w{40})/, "apps/web head tree");
 const awB = f(chk, /apps_web_src_tree_run08_head=(\w{40})/, "apps/web run-08 head tree");
 // The CI note calls the web red a flake; what makes that defensible is that the client tree did not move between
-// the green head and the red one, so it is measured here instead of trusted from the note's wording.
+// the green head and the red one, so it is measured here instead of trusted from the note's wording. The comparison
+// is between those two heads, not against HEAD: this branch's own witness repair added a driver under
+// `apps/web/e2e/`, which is a real movement in `apps` and has nothing to do with the runner that failed.
 const APPS_GREEN = "afae6502f";
+const APPS_RED = "36a26529f";
 const appsGreen = git(["rev-parse", `${APPS_GREEN}:apps`]);
+const appsRed = git(["rev-parse", `${APPS_RED}:apps`]);
+if (appsGreen !== appsRed) throw new Error(`apps differ between ${APPS_GREEN} (${appsGreen.slice(0, 12)}…) and ${APPS_RED} (${appsRed.slice(0, 12)}…) — the web red is not a flake`);
 const appsNow = git(["rev-parse", "HEAD:apps"]);
-if (appsGreen !== appsNow) throw new Error(`apps moved between ${APPS_GREEN} (${appsGreen.slice(0, 12)}…) and HEAD (${appsNow.slice(0, 12)}…) — the web red is not a flake`);
+const appsAboveGreen = git(["diff", "--name-only", APPS_GREEN, "HEAD", "--", "apps"]).split("\n").filter(Boolean);
+if (appsAboveGreen.some((p) => !p.endsWith(".test.ts") && !p.startsWith("apps/web/e2e/"))) {
+  throw new Error(`apps above ${APPS_GREEN} include served paths: ${appsAboveGreen.join(", ")}`);
+}
 const ciNote = need("ci/actions-attribution-merge5-6.md");
 if (!/WAIT_TIMEOUT/.test(ciNote)) throw new Error("the CI note does not carry the web failure line this section quotes");
 const cb37 = f(chk, /cb37_client_commit_landed_under_this_branch=(\w{7,9}) ([^\n]+)/, "CB-37 landing", 0);
@@ -242,9 +269,21 @@ for \`${carryFrom}\` → \`${carryTo}\`: \`verdict=${verdict}\`. The pre-merge s
 Two host facts are measured rather than carried from merge 4's transcript. The throw-away cluster listens on
 \`${portLine.split(" ")[0].split("=")[1]}\` now, not 5433 — the postmaster that owns \`Documents/cubi-ci-tools/pgdata\` was
 restarted without a \`-p\` override — and the probe answers as this unit's own role and database with zero leftover
-\`cubi_*\` schemas before the DSN is trusted, because port is host state and not tree state. And the previews run 08
-attempt A left on 4298 and 4302 are still held: \`taskkill\` without \`/F\` was refused and \`/F\` is off limits, so run 09
-took port 4299 and proves ownership through the \`/preview/health\` database name instead of assuming an orphan is its own.
+\`cubi_*\` schemas before the DSN is trusted, because port is host state and not tree state. And the previews earlier
+attempts left behind are still held: \`taskkill\` without \`/F\` was refused and \`/F\` is off limits, so attempt A took
+4299, attempt B took \`${run09Port}\`, and each proves ownership through the \`/preview/health\` database name instead of
+assuming an orphan is its own (\`health_db_is_this_attempts_file=yes\`, \`${run09Db}\`).
+
+Run 09 took two attempts and the red one is part of the record. Attempt A, on \`${short(attemptAReport.gitHead)}\`,
+failed ${attemptARed.id} at ${attemptARed.at} with \`${String(attemptARed.error || "").split("\n")[0]}\`, one image in
+\`run09-attemptA-red/\`. The archived access log says why: \`${attemptAReqs.length}\` register requests over
+\`${attemptAPaths}\` distinct paths follow the preferences save, because saving invalidates the shell's cached default
+duration (\`main.ts:7068\`) and the remounted window re-reads everything, while \`Page.click\` settles for 2.5 s and
+the Refresh button only exists in the render that follows the read (\`workspace-administration.ts:6176\` against
+\`:6211\`). Run 08's attempt A lost the same click and was recorded there as a window that happened to win a race on
+the third try; the driver has not changed between those runs, so the wait is now explicit in \`${driverCommit}\` and a
+page stuck in its loading branch fails on a named condition instead. Attempt B served byte-identical bundle
+(\`${served.slice(0, 8)}…\`) and passed \`${wScen}/8\`.
 
 The witness ran because the bytes moved, and the movement is attributed. \`apps/web\` is
 \`${awB.slice(0, 12)}…\` at run 08's head and \`${awA.slice(0, 12)}…\` here, with \`${moved}\` — and the paths are CB-37's,
@@ -256,8 +295,10 @@ served bundle equals, and re-serving identical bytes would have proved nothing. 
 Each transcript is stamped with the head it measured: the python legs \`${short(pyHead)}\`, the client legs
 \`${short(clHead)}\`, the browser on \`${short(head)}\`. They describe one deployment because \`src\` hashes identically from
 the python stamp to this head and the only \`tests\` paths above that stamp are the three repairs named here, while the
-only \`apps\` path above the client stamp is \`${appsTestFiles.join(", ") || "none"}\` — a test file, which the bundle build
-does not read and the client suite does execute, and \`apps/web/dist\` still hashes \`${buildDigest.slice(0, 8)}…\`. An
+only \`apps\` paths above the client stamp are \`${appsTestFiles.join(", ")}\` — a test file, which the bundle build does
+not read and the client suite does execute — and \`${appsDriverFiles.join(", ")}\`, this unit's own witness driver, which
+nothing in the built bundle imports; \`${buildDigest.slice(0, 8)}…\` hashing identical to what the build leg recorded
+before either path moved is the measurement that says so, and \`apps/web/dist\` still hashes the same. An
 attempt that was stopped rather than finished is filed beside the leg that replaced it, not deleted:
 \`gates/tools005-merge5-python.attempt2-stopped-before-commit.txt\` is the run that would have carried a head line
 contradicting its own content. The canonical \`gates/tools005-merge5-python.txt\` in this section is a copy of
@@ -275,7 +316,8 @@ main's \`assert [55, 56, 57] == [55]\`, and on the next head it is the shape err
 \`P6_TEST_POSTGRES_DSN\` for a live \`postgres:16\` service and \`test_migrations_summarize_store.py:288\` aliases it into
 \`CONSTRUCTION_PM_POSTGRES_DSN\` — the live half of this file runs there, which is the same reason leg A above is the
 leg that matters. The web red is \`WAIT_TIMEOUT: schedule flyout opens\`, a step this unit does not touch, on an
-\`apps\` tree that hashes \`${appsNow.slice(0, 12)}…\` identically on the head that was green and the head that was red:
+\`apps\` tree that hashes \`${appsGreen.slice(0, 12)}…\` identically on the head that was green (\`${APPS_GREEN}\`) and the
+head that was red (\`${APPS_RED}\`), and \`${appsAboveGreen.length}\` \`apps\` paths above the green one, none of them served:
 named as a flake by measurement, not by preference.
 `;
 
