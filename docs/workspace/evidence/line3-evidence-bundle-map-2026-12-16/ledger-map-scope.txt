@@ -1,0 +1,23 @@
+base_ref=origin/main@f30c00432
+working_file crlf=500 lone_lf=0 (this host checks out CRLF; the blob is LF)
+matrix_lines base=437 head=501
+section_2_2_headings base=0 head=1
+section_3_anchor_line head=[321]
+requirement_rows=104
+history_rows base=116 head=117 delta=+1
+appendix_data_rows=29 (matches emitted=True)
+insertion_runs=2 lines=64  1 opening '| 2026-12-16 | evidence-bundle traceability '; 63 opening ''
+deleted_or_replace_regions=0
+git_numstat=64	0	docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md
+
+negative controls (each mutation must be caught by classify)
+  retoken a requirement cell   caught=True  requirement table changed (104 -> 104 rows); 1 deleted or replaced diff regions
+  delete a history row         caught=True  history tail is not the base table verbatim; 1 deleted or replaced diff regions; 1 inserti
+  reword an appendix cell      caught=True  appendix block differs from the emitted table (31 vs 31 lines)
+  rename the section 3 anchor  caught=True  section 3 anchor missing; 1 deleted or replaced diff regions; 1 insertion runs, expected 2
+  insert a Persian word        caught=True  inserted text carries Arabic, CJK or Arabic-Indic codepoints
+negative_controls_caught=5 of 5
+matrix_untouched_by_controls=True sha256=99a4275736bc
+arabic_or_cjk_lines base=11 head=11 newly_added=0 (the 11 already on main are other units' quoted Persian UI strings, untouched here)
+problems=none
+VERDICT=GREEN
