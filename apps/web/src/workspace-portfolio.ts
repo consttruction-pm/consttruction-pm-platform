@@ -161,6 +161,31 @@ export function portfolioDraftKey(
   return selection.current;
 }
 
+/**
+ * The state a *read* of the portfolio selection leaves behind.
+ *
+ * Unlike the write dialogs, nothing here is a one-shot outcome: the dialog's whole surface is
+ * the server's answer, so a successful read is rebuilt from it (`draftKey` through
+ * `portfolioDraftKey`, which keeps the radio only while that row is still offered). A failed
+ * read keeps the previous answer and names the failure - the operator must still be able to see
+ * which portfolio the narrowed list was filtered to.
+ */
+export function portfolioReadResult(
+  previous: PortfolioSelectionDialogState | null,
+  outcome: { ok: true; selection: PortfolioSelection | null } | { ok: false; error: string },
+): PortfolioSelectionDialogState {
+  if (outcome.ok) {
+    return {
+      selection: outcome.selection,
+      draftKey: portfolioDraftKey(outcome.selection, previous),
+      busy: false,
+      loaded: true,
+      error: null,
+    };
+  }
+  return { ...(previous ?? { selection: null, draftKey: ALL_PORTFOLIO_KEY, busy: false, loaded: false, error: null }), busy: false, loaded: false, error: outcome.error };
+}
+
 /** Whether a row differs from what the session already has stored. */
 export function portfolioSelectionChanged(
   selection: PortfolioSelection | null,

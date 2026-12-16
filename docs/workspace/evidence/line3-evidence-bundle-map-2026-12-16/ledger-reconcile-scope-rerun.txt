@@ -1,0 +1,13 @@
+working_file crlf=500 lone_lf=0 (this host checks out CRLF; the blob is LF)
+main_rows base=104 head=104
+history_rows base=116 head=117 delta=+1
+main_shape_problems base=0 head=0
+history_shape_problems base=0 head=0
+main_rows_touched=0 ids=[]
+history_new_rows=5
+history_tail=112 base=116
+history_content_preserved=False chars=277207
+negative_control_history=True
+main_rows_identical=104 of 104
+outside_tables_identical=False
+VERDICT=CHECK

@@ -273,6 +273,34 @@ export function defaultLevelResourcesState(): LevelResourcesDialogState {
   };
 }
 
+/**
+ * The state a *read* of the leveling catalogue leaves behind.
+ *
+ * Help's Level Resources page (printed p.94-95 of 187, pages.txt:32892-32960) documents the
+ * dialog's controls as *leveling preferences* - the scheduling-options source, the float and
+ * over-allocation numbers, the leveling-priority list. Those are the operator's settings and
+ * they stay. What it documents nowhere is a result panel surviving a close: `result` is the
+ * leveling log one specific Level run wrote and `runError` the sentence one specific run
+ * refused with, so a window reopened from the Tools menu must not present a previous visit's
+ * log as the answer of the project now open. `draft` keeps the values it held once the dialog
+ * had been loaded, which is the shipped prefill rule, and a failed read keeps the catalogue.
+ */
+export function levelResourcesReadResult(
+  previous: LevelResourcesDialogState,
+  outcome: { ok: true; catalogue: LevelResourcesCatalogue | null } | { ok: false; error: string },
+): LevelResourcesDialogState {
+  const cleared = { ...previous, result: null, runError: null, busy: false };
+  return outcome.ok
+    ? {
+        ...cleared,
+        catalogue: outcome.catalogue,
+        draft: previous.loaded ? previous.draft : defaultLevelResourcesDraft(outcome.catalogue),
+        loaded: true,
+        error: null,
+      }
+    : { ...cleared, loaded: false, error: outcome.error };
+}
+
 /** Read the dialog's form fields over the previous draft; priority rows stay server-shaped state. */
 export function readLevelResourcesForm(
   data: { get(name: string): FormDataEntryValue | null; getAll(name: string): FormDataEntryValue[] },
