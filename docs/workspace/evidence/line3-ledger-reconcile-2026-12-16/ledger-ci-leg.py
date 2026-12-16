@@ -52,8 +52,10 @@ def main():
     _, head = run(["git", "rev-parse", "HEAD"])
     head = head.strip()
     now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    lines.append("# CI leg census for PR #%s, attributed to head %s" % (PR, head))
-    lines.append("# taken_at=%s (UTC)  instrument=ledger-ci-leg.py" % now.strip())
+    target = sys.argv[2] if len(sys.argv) > 2 else head
+    lines.append("# CI leg census for PR #%s, attributed to the sha it measured: %s" % (PR, target))
+    lines.append("# clone head at run time=%s" % head)
+    lines.append("# taken_at=%s (UTC)  instrument=ledger-ci-leg.py  usage: py -3 ledger-ci-leg.py [out] [sha]" % now.strip())
     lines.append("# read-only: gh GETs + one unauthenticated GET of the preview host")
     lines.append("")
 
@@ -73,7 +75,24 @@ def main():
         lines.append("  %-30s %-10s %-12s %s" % ((c.get("name") or "?")[:30], c.get("bucket"), c.get("state"), c.get("link") or ""))
     lines.append("")
 
-    run_ids = sorted({m for c in checks for m in re.findall(r"actions/runs/(\d+)", c.get("link") or "")})
+    run_ids = set()
+    rc, body = run(["gh", "api", "repos/%s/commits/%s/check-runs?per_page=50" % (REPO, target)])
+    lines.append("=== check-runs attached to %s (per-sha attribution) ===" % target[:9])
+    if rc == 0:
+        try:
+            for cr in json.loads(body).get("check_runs", []):
+                lines.append("  %-30s status=%-12s conclusion=%-10s %s"
+                             % ((cr.get("name") or "?")[:30], cr.get("status"), cr.get("conclusion"),
+                                cr.get("html_url") or cr.get("details_url") or ""))
+                for rid in re.findall(r"actions/runs/(\d+)", (cr.get("html_url") or "") + (cr.get("details_url") or "")):
+                    run_ids.add(rid)
+        except Exception as exc:  # noqa: BLE001
+            lines.append("  checkruns_parse_error %r" % (exc,))
+    else:
+        lines.append("  checkruns_fetch_failed: %s" % body.strip()[:300])
+        run_ids = {m for c in checks for m in re.findall(r"actions/runs/(\d+)", c.get("link") or "")}
+    lines.append("")
+    run_ids = sorted(run_ids | {m for c in checks for m in re.findall(r"actions/runs/(\d+)", c.get("link") or "")})
     lines.append("=== runs this head triggered: job status and STEP COUNTS ===")
     for rid in run_ids:
         rc, body = run(["gh", "api", "repos/%s/actions/runs/%s" % (REPO, rid)])

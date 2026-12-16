@@ -2,7 +2,7 @@
 
 Compares origin/main's matrix against the working copy and proves that the only
 changes are: two escaped pipes, three rewritten status cells, sixteen repaired
-§2.1 rows (one of them split into two), and four added §2.1 rows. Every other
+§2.1 rows (one of them split into two), and five added §2.1 rows. Every other
 byte of the ledger is identical. Also runs the planted-mutation control that the
 comparator can see a change at all.
 """
@@ -16,7 +16,8 @@ PIPE = chr(124)
 CELL = re.compile("(?<!" + BS + BS + ")" + BS + PIPE)
 NAME = "docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md"
 ADDED = ("PRO-002 (Apply Actuals", "TOOLS-001 (Tools > Project Checker)",
-         "AUTH-001 (a user changes", "matrix shape and the five-line")
+         "AUTH-001 (a user changes", "matrix shape and the five-line",
+         "TOOLS-003 and ADM-005 (the environment")
 
 
 def cells(line):
@@ -82,5 +83,5 @@ print("outside_tables_identical=%s" % (
     "".join(l for l in head if not l.startswith(PIPE))))
 if hm.count(hm[0]) != 1:
     raise SystemExit("ABORT: duplicate main row")
-print("VERDICT=" + ("GREEN" if len(changed) == 5 and len(added) == 4 and fa == fb
+print("VERDICT=" + ("GREEN" if len(changed) == 5 and len(added) == 5 and fa == fb
                     else "CHECK"))

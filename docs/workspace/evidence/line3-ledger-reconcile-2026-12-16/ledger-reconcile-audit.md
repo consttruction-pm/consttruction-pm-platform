@@ -27,7 +27,8 @@ unauthenticated GET of the preview host, and writes only its own transcript.
 | `ledger-name-census.py` | which recent `docs/workspace/evidence/` directories the matrix text actually names, and the status histogram | `py -3 ledger-name-census.py` from the clone |
 | `ledger-replay-main.py`, `ledger-splice-history.py`, `ledger-normalise-crlf.py` | the recovery of §10: replay of the requirement-table edits, the gated splice, the line-ending fix | see `ledger-replay-note.txt` |
 | `ledger-rerun-control.py` | that the shipped escape tool reproduces the committed block from the base and keeps the rest of the file | `py -3 ledger-rerun-control.py` from the clone |
-| `ledger-ci-leg.py` | whether hosted Actions jobs on this head run steps, whether `UNSTABLE` means conflict, whether a deployed Preview exists and is reachable | `py -3 ledger-ci-leg.py ledger-ci-leg.txt` from this bundle |
+| `ledger-ci-leg.py` | whether hosted Actions jobs on a given sha run steps, whether `UNSTABLE` means conflict, whether a deployed Preview exists and is reachable | `py -3 ledger-ci-leg.py <out> [sha]` from this bundle |
+| `ledger-glyph-delta.py` | which non-ASCII codepoints this branch adds over `origin/main`, and whether any CJK or Arabic one moves | `py -3 ledger-glyph-delta.py` from this bundle |
 
 `ledger-shape-before.txt` and `ledger-shape-after.txt` are the raw transcripts, including exit codes.
 `ledger-gate.txt` is the PR gate: the compile sweep with its planted-syntax control, the two
@@ -75,14 +76,16 @@ Controls, all recorded in `ledger-matrix-scope.txt`:
   `PRO-002, TOOLS-001, DOC-002, RES-007, AUTH-001`, of which DOC-002 and RES-007 are escapes-only,
   and the prose outside both tables is identical: `outside_tables_identical=True`.
 
-After: `main_rows=104 main_shape_problems=0`, `history_rows=115 history_shape_problems=0`,
+After: `main_rows=104 main_shape_problems=0`, `history_rows=116 history_shape_problems=0`,
 `VERDICT=GREEN`.
 
 `ledger-glyph-scan.py` ran over the two new documents (`ledger-glyph-scan.txt`): both are CLEAN, no
-literal backslash-u escapes and no CJK or Arabic-block codepoint. Over the matrix it reports the same
-30 non-ASCII codepoints, at the same counts, before and after this PR — the Arabic-block characters
-the ledger already carries are quoted Persian UI labels from earlier units, and this change adds or
-removes none of them (`no_deltas=True`).
+literal backslash-u escapes and no CJK or Arabic-block codepoint. For the matrix itself the honest
+comparison is a delta, and `ledger-glyph-delta.py` computes it against `origin/main`'s blob
+(`ledger-gate-final.txt`, section 6): 55 non-ASCII codepoints on each side, with three count changes
+only — SECTION SIGN +1, EM DASH +8, RIGHTWARDS ARROW +3, all of them the typography of the five new
+§2.1 rows (a section reference, prose dashes, and `MISSING → WIRED_WRITE` arrows). No Arabic-block or
+CJK codepoint moves: the Persian labels the ledger already carries are untouched by this PR.
 
 No committed test guards either table's shape (`git grep -l traceability-and-acceptance origin/main`
 over `tests/` returns nothing). That is recorded as a gap, §9 proposes the instrument to close it;
@@ -125,8 +128,9 @@ Three requirement rows were in that state and are now realigned. In each case th
   in `apps/web/src/personal-workbench.test.ts` touches the password form, and no browser witness
   exists, so the row is explicitly not VERIFIED.
 
-Four dated rows were added to §2.1 for these three realignments plus the shape repair, newest first,
-so every status token has a history entry naming the commit it is measured on.
+Five dated rows were added to §2.1, newest first, so every status token has a history entry naming
+the commit it is measured on: one per realignment above, one for the shape repair and the census,
+and one for the environment re-measurement of §7, which closes no row.
 
 ## 4. Triage of the token-versus-body detector
 
@@ -203,32 +207,38 @@ that met them (`adm005-2aeeeb041-ci.txt`, `tools003-c3c7fee00-ci.txt`,
 Vercel refuses previews from a private organisation on the Hobby plan, and the
 Chromium walk needs a free-RAM window this 2C/4T host has not funded (95 rounds
 against a 2.6 GB floor). A docs PR has its own head, so its own CI leg is
-measurable; `ledger-ci-leg.py` was run against `2dfbfeda5` and its full output is
-`ledger-ci-leg.txt`. Two of the three inherited claims no longer hold and the third
-changed shape. Recording that here is the audit line's job, and nothing was promoted
-because of it.
+measurable; `ledger-ci-leg.py` was run against `2dfbfeda5` twice — while the python
+matrix was still in flight (`ledger-ci-leg.txt`) and after it settled
+(`ledger-ci-leg-settled.txt`). Two of the three inherited claims no longer hold and
+the third changed shape. Recording that here is the audit line's job, and nothing was
+promoted because of it.
 
-- **Hosted Actions is not producing zero-step jobs on this head.** Run
-  `49794914114` (`Client Typecheck`) finished `conclusion=success`, four jobs of
-  nine steps each with the steps actually executed (`Set up job`, `Checkout`,
-  `Set up Node`, `Install dependencies`, `Typecheck`, `Runtime tests`, the post
-  steps, `Complete job`). Run `49794914165` (`ConstructionPM CI`) carries `test (3.11)`,
-  `test (3.12)`, `test (3.13)`, also nine steps, all sitting in `step 6 Run test
-  suite` when the census was taken. The zero-step finding was true of the runs the
-  earlier units inspected; it is not a property of this repository now.
+- **Hosted Actions is not producing zero-step jobs on this head, and its python
+  matrix is green on it.** Run `49794914114` (`Client Typecheck`) finished
+  `conclusion=success`, four jobs of nine steps each with the steps actually executed
+  (`Set up job`, `Checkout`, `Set up Node`, `Install dependencies`, `Typecheck`,
+  `Runtime tests`, the post steps, `Complete job`). Run `49794914165`
+  (`ConstructionPM CI`) carries `test (3.11)`, `test (3.12)`, `test (3.13)`; in the
+  first reading all three sat in `step 6 Run test suite`, and in the settled reading
+  the run is `status=completed conclusion=success` with each job at ten completed
+  steps. Every one of the eight check-runs attached to `2dfbfeda5` is
+  `completed / success` (`ledger-ci-leg-settled.txt`, lines 21-28). The zero-step
+  finding was true of the runs the earlier units inspected; it is not a property of
+  this repository now.
 - **`mergeStateStatus=UNSTABLE` is a pending leg, not a conflict.** The census
   records `mergeable=MERGEABLE`, `mergeStateStatus=UNSTABLE`, `state=OPEN`, with
   `checks=9 pass=6 pending=3`; the three pending names are exactly the
-  `test (3.11/3.12/3.13)` jobs above. The branch is level with `origin/main`
-  (`git rev-list --count HEAD..origin/main` = 0).
-- **The repository-wide census is not "100 failures in the last 100 runs".** The
-  last 100 runs of any branch, at the moment of the second reading: `total=100
-  failure=75 success=21 None=4`, broken out per workflow in the transcript
-  (`Client Typecheck` 24/9, `ConstructionPM CI` 25/3, `ConstructionPM Web CI`
-  23/4, PostgreSQL integration suites 3/3, `Graph Update` 1, `Runner Diagnostic` 1).
-  The same command minutes earlier returned `failure=78 success=19 None=3`; the
-  window was moving because runs were still finishing. Read it as a window over a
-  busy repository, not as a verdict on this PR.
+  `test (3.11/3.12/3.13)` jobs above, and the Vercel contexts (`Vercel Preview
+  Comments` and `Vercel – cubi-web-preview`) were already `pass`. The branch is level
+  with `origin/main` (`git rev-list --count HEAD..origin/main` = 0).
+- **The repository-wide census is not "100 failures in the last 100 runs".** Three
+  readings of the same command, minutes apart: `failure=78 success=19 None=3`, then
+  `failure=75 success=21 None=4`, then `failure=73 success=25 None=2`. The window was
+  moving because runs were still finishing, including this PR's own. Per-workflow at
+  the second reading: `Client Typecheck` 24 failures / 9 successes, `ConstructionPM
+  CI` 25/3, `ConstructionPM Web CI` 23/4, the two PostgreSQL integration suites 3/3,
+  `Graph Update` 1, `Runner Diagnostic` 1. Read it as a window over a busy repository,
+  not as a verdict on this PR.
 - **A deployed Preview now exists for this head, and it is not reachable
   anonymously.** Two Vercel projects still fail, but with a specific current reason
   that is not the Hobby-plan sentence: `There is no GitHub account connected to this
@@ -247,9 +257,14 @@ because of it.
 Consequence, stated rather than acted on: the click-dependent promotions of §8
 (PRO-002, TOOLS-001, AUTH-001, ADM-005) no longer need a deployment to be created,
 they need a way to reach the one that exists — Vercel SSO for that preview, or a
-local Chromium walk in a funded RAM window. No row in this PR is promoted on the
-strength of these numbers, no token moved because of them, and the owner's ruling is
-still what stands between `WIRED_WRITE` and `VERIFIED`.
+local Chromium walk in a funded RAM window. The hosted-CI leg is the one blocker this
+census retires outright on `2dfbfeda5`: the python matrix and the client typechecks are
+green there, which is precisely the evidence `tools003-c3c7fee00-ci.txt` and
+`adm005-2aeeeb041-ci.txt` could not obtain. It retires a reason, not a status: the
+witnesses those rows still need are browser witnesses, and a green suite on a docs head
+is not a click. No row in this PR is promoted on the strength of these numbers, no token
+moved because of them, and the owner's ruling is still what stands between
+`WIRED_WRITE` and `VERIFIED`.
 
 ## 8. TOOLS-006 and TOOLS-007, the next audit rows
 
@@ -310,9 +325,13 @@ It cost nothing and it is fully recoverable, and here is the proof rather than t
   match exactly once;
 - the splice was gated by the content control of §2 (276,687 flattened characters equal, negative
   control firing) and by the shape verifier, both of which ran on the recovered file;
-- the committed result is the scope report of §2: 5 requirement rows, 4 new history rows, 1 split,
-  nothing else. `git diff --numstat` on the final tree is 26 insertions and 21 deletions in one
-  file, which is exactly 21 changed lines plus the four new rows plus the seam split.
+- the committed result is the scope report of §2: 5 requirement rows, 5 new history rows, 1 split,
+  nothing else. `git diff --numstat` against `origin/main` on the final tree is 27 insertions and 21
+  deletions in one file, which is exactly 21 changed lines plus the five new rows plus the seam
+  split. The two later commits (`af6b7d5ba`, the §7 census) add only evidence files and, in the
+  ledger itself, one history row plus one corrected digit in the census row (§2.1 read 139
+  code-touching commits where the instrument recorded 136); the requirement rows have not moved
+  since, and `ledger-rerun-control.py` still reproduces the repaired block byte for byte.
 
 The instrument shipped in this bundle no longer has that defect: it now writes
 `lines[:start] + repaired + lines[end:]`, and the scope control above is what any future run of it
