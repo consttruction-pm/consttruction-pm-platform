@@ -1,0 +1,3 @@
+TOOLS-003 browser witness r9 — head c3c7fee00
+GATE_NOT_MET rounds=45 need_free>=2.6 need_commit>=3.0
+FREE_GB=1.45 COMMIT_GB=14.18 BUSY_NODE=0 PYTHON=7 CHROME=18

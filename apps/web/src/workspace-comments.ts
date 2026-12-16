@@ -95,7 +95,7 @@ function entityEntries(input: WorkspaceCommentsInput): CommentEntry[] {
 function renderEntry(entry: CommentEntry, replies: readonly CommentEntry[], input: WorkspaceCommentsInput): string {
   return `<article class="cp-comment" data-comment-id="${esc(entry.id)}">
     <header><strong>${esc(entry.author)}</strong><time datetime="${esc(entry.createdAt)}">${esc(formatCreatedAt(entry, input.locale))}</time></header>
-    <p>${esc(entry.body)}</p>
+    <p data-website-text>${esc(entry.body)}</p>
     <button type="button" class="cp-comment-reply" data-comment-reply="${esc(entry.id)}" data-comment-reply-author="${esc(entry.author)}" data-comment-reply-body="${esc(entry.body.slice(0, 80))}">${esc(t(input.locale, "Reply", "پاسخ"))}</button>
     ${replies.length ? `<div class="cp-comment-replies">${replies.map((reply) => renderEntry(reply, [], input)).join("")}</div>` : ""}
   </article>`;
@@ -152,7 +152,7 @@ export function renderWorkspaceComments(input: WorkspaceCommentsInput): string {
         <input name="author" maxlength="60" autocomplete="name" value="${esc(t(input.locale, "Local user", "کاربر محلی"))}" required>
       </label>
       <label>${esc(t(input.locale, "Comment", "یادداشت"))}
-        <textarea name="body" rows="3" maxlength="2000" required placeholder="${esc(t(input.locale, "Add a note for this item…", "یادداشتی برای این مورد بنویسید…"))}"></textarea>
+        <textarea name="body" rows="3" maxlength="2000" required data-website-field placeholder="${esc(t(input.locale, "Add a note for this item…", "یادداشتی برای این مورد بنویسید…"))}"></textarea>
       </label>
       <input type="hidden" name="parent_id" value="">
       <div class="cp-comment-form-actions">

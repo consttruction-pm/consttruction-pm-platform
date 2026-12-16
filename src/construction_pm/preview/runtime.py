@@ -67,6 +67,7 @@ from construction_pm.ai_action_management_report_tools import ManagementReportDe
 from construction_pm.ai_action_compliance_tools import (
     build_compliance_dependencies,
 )
+from construction_pm.ai_action_risk_tools import build_risk_dependencies
 from construction_pm.ai_action_report_intelligence_tools import ReportToolDependencies
 from construction_pm.ai_action_project_plan_tools import build_project_plan_create_tool
 from construction_pm.ai_action_boundary import AIActionApprovalPolicy
@@ -225,6 +226,13 @@ from construction_pm.document_persistence import (
 from construction_pm.document_retention import (
     DocumentRetentionService,
     SQLiteDocumentRetentionStore,
+)
+from construction_pm.external_application_api import (
+    ExternalApplicationAPI,
+    ExternalApplicationService,
+)
+from construction_pm.external_application_persistence import (
+    SQLiteExternalApplicationStore,
 )
 from construction_pm.document_scan import ReferenceDocumentScanner
 from construction_pm.document_storage import LocalDocumentStorage
@@ -607,6 +615,8 @@ class PreviewRepositories:
     document_content: SQLiteDocumentContentRepository
     document_ocr: SQLiteDocumentOcrRepository
     document_retention: SQLiteDocumentRetentionStore
+    # Ch.11's Tools dictionary, stored per scope the way Ch.14 owns it in two boxes.
+    external_applications: SQLiteExternalApplicationStore
     budget: SQLiteBudgetStore
     cost: CostStore
     thresholds: SQLiteThresholdStore
@@ -726,6 +736,11 @@ class PreviewRepositories:
         document_ocr.initialize()
         document_retention = SQLiteDocumentRetentionStore(connection)
         document_retention.initialize()
+        # Help v26 Ch.11 turns Tools > Launching External Applications into a stored
+        # dictionary; the table is created here so the preview and the tests both exercise
+        # the same schema the deployed Postgres migration carries.
+        external_applications = SQLiteExternalApplicationStore(connection)
+        external_applications.initialize()
         budget = SQLiteBudgetStore(connection)
         budget.initialize()
         # One expense register. The editable Cost API, cash flow and Earned
@@ -850,6 +865,7 @@ class PreviewRepositories:
             document_content=document_content,
             document_ocr=document_ocr,
             document_retention=document_retention,
+            external_applications=external_applications,
             budget=budget,
             cost=cost,
             thresholds=thresholds,
@@ -2326,6 +2342,24 @@ def open_preview_runtime(
         # assignment repository commits only on its own.
         transaction_manager=None,
     )
+    # Composed outside the assistant gate because the platform's own Finance windows use these
+    # services whether or not AI actions are switched on. The risk tools read the same summaries
+    # so a candidate about an overrun cites the figure the engineer sees, instead of a second
+    # computation over the tables.
+    budget_api = BudgetAPI(
+        BudgetApplicationService(
+            repositories.budget,
+            policy,
+            repositories.transaction_manager,
+        )
+    )
+    cost_api = CostAPI(
+        CostApplicationService(
+            repositories.cost,
+            policy,
+            repositories.transaction_manager,
+        )
+    )
     if ai_actions_enabled:
         action_store = SQLiteAIActionRuntimeStore(connection)
         idempotency_store = SQLiteAIActionExecutionIdempotencyStore(connection)
@@ -2369,6 +2403,23 @@ def open_preview_runtime(
             activities=repositories.activities,
             store=global_change_store,
             revisions=ActivityMasterProjectRevisionSource(connection),
+        )
+        # One checker service and one risk store for both surfaces: the assistant's compliance
+        # run lands in the same register the Project Checker dialog writes, and the risk
+        # candidates cite that stored run instead of starting one of their own.
+        ai_compliance_dependencies = build_compliance_dependencies(
+            connection=connection,
+            authorization_policy=policy,
+            project_access=project_access,
+        )
+        ai_risk_dependencies = build_risk_dependencies(
+            risk_store=repositories.risks,
+            transaction_manager=repositories.transaction_manager,
+            authorization_policy=policy,
+            project_access=project_access,
+            checker=ai_compliance_dependencies.checker,
+            budget_api=budget_api,
+            cost_api=cost_api,
         )
         ai_action_runtime = AIActionRuntime(
             store=action_store,
@@ -2492,11 +2543,10 @@ def open_preview_runtime(
                     # The Project Checker's rule set, composed over this same connection:
                     # the assistant's compliance answer and the dialog's saved report come
                     # from one service and one register.
-                    compliance=build_compliance_dependencies(
-                        connection=connection,
-                        authorization_policy=policy,
-                        project_access=project_access,
-                    ),
+                    compliance=ai_compliance_dependencies,
+                    # The canonical risk register behind the Risks window, on the same
+                    # connection and transaction manager, so a read-back proves the answer.
+                    risks=ai_risk_dependencies,
                 ),
                 project_plan_tool,
             ),
@@ -2897,20 +2947,24 @@ def open_preview_runtime(
                 policy,
             ),
         ),
-        budget_api=BudgetAPI(
-            BudgetApplicationService(
-                repositories.budget,
+        # TOOLS-003: the Tools dictionary Ch.11 describes, gated by the two Ch.14 boxes. The
+        # same profile service the Security Profiles dialog writes through answers for the
+        # scope box, so a profile without "Administer Global External Applications" cannot
+        # add a row even where the coarse role would let it write.
+        external_application_api=ExternalApplicationAPI(
+            ExternalApplicationService(
+                repositories.external_applications,
                 policy,
                 repositories.transaction_manager,
+                privilege_granted=lambda context, key: (
+                    administration_api.security_write_allowed(
+                        Actor(context.user_id, context.tenant_id, frozenset(context.roles)), key
+                    )
+                ),
             )
         ),
-        cost_api=CostAPI(
-            CostApplicationService(
-                repositories.cost,
-                policy,
-                repositories.transaction_manager,
-            )
-        ),
+        budget_api=budget_api,
+        cost_api=cost_api,
         threshold_api=threshold_api,
         risk_api=risk_api,
         report_api=report_api,

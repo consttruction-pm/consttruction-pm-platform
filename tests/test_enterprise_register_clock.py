@@ -32,6 +32,7 @@ from construction_pm.http.global_change_definition_routes import (
 )
 from construction_pm.http.global_change_routes import GlobalChangeHttpRoutes
 from construction_pm.http.leveling_log_routes import LevelingLogHttpRoutes
+from construction_pm.http.project_checker_routes import ProjectCheckerHttpRoutes
 from construction_pm.http.tracking_layout_routes import TrackingLayoutHttpRoutes
 
 HTTP_DIR = Path(__file__).resolve().parents[1] / "src" / "construction_pm" / "http"
@@ -43,6 +44,9 @@ FAMILIES = [
     pytest.param(GlobalChangeDefinitionHttpRoutes, id="global-change-definitions"),
     pytest.param(ApplyActualsHttpRoutes, id="apply-actuals"),
     pytest.param(ComparisonsHttpRoutes, id="comparisons"),
+    # The Project Checker dialog answers 401 SESSION_REQUIRED on this fallback, and every
+    # offline composition test for it injects a clock, so only these guards see the default.
+    pytest.param(ProjectCheckerHttpRoutes, id="project-checker"),
 ]
 
 

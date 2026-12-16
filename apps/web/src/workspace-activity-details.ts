@@ -581,7 +581,10 @@ function udfValueInput(udf: P6UdfEditorMetadata | P6ActivityUdfValue, value: unk
     || udf.data_type === "percentage";
   const type = udf.data_type === "date" ? "date" : numeric ? "number" : "text";
   const step = udf.data_type === "integer" ? ' step="1"' : numeric ? ' step="any"' : "";
-  return `<input type="${type}" ${attribute} value="${esc(raw)}"${step}${udf.nullable ? "" : " required"}>`;
+  // A text UDF is where Help's "user defined fields (UDFs)" surface lives (ch. 12 printed p. 4,
+  // corpus 24735-24737), so the field is marked for the right-click gesture in edit mode (24738-24739).
+  const website = type === "text" ? " data-website-field" : "";
+  return `<input type="${type}" ${attribute} value="${esc(raw)}"${step}${website}${udf.nullable ? "" : " required"}>`;
 }
 
 type UdfFormParse = { skip: true } | { error: string } | { value: unknown };
@@ -1120,7 +1123,7 @@ function activityTabBody(tab: ActivityDetailsTabId, input: ActivityDetailsInput)
         : [];
       const cards = notes.map((note) => `<article class="cp-detail-note" data-detail-note="${esc(note.id)}">
           <header><strong>${esc(note.author)}</strong><time datetime="${esc(note.createdAt)}">${esc(note.createdAt)}</time></header>
-          <p>${esc(note.body)}</p>
+          <p data-website-text>${esc(note.body)}</p>
           ${note.parentId ? `<small>${esc(t(locale, "Reply", "پاسخ"))}</small>` : ""}
         </article>`).join("");
       return `${notes.length
@@ -1395,7 +1398,7 @@ function activityTabBody(tab: ActivityDetailsTabId, input: ActivityDetailsInput)
         const rows = records.map((udf) => `<tr data-udf-value-row="${esc(udf.udf_id)}">
           <td>${esc(udf.display_name)}</td>
           <td>${esc(udf.data_type)}</td>
-          <td>${udf.writable ? udfValueInput(udf, valueOf(udf)) : `${esc(udfDisplayValue(valueOf(udf))) || "—"}`}</td>
+          <td>${udf.writable ? udfValueInput(udf, valueOf(udf)) : `<span data-website-text>${esc(udfDisplayValue(valueOf(udf))) || "—"}</span>`}</td>
         </tr>`).join("");
         return `<form class="cp-detail-form" data-details-form="udf-values" novalidate>
           <div class="cp-detail-table-wrap"><table class="cp-detail-table" data-udf-value-table>

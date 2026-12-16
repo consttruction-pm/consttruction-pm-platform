@@ -284,6 +284,18 @@ import { mountWorkspaceApplyActualsDialog } from "./workspace-apply-actuals.js";
 import { mountWorkspaceProjectCheckerDialog } from "./workspace-project-checker.js";
 import { mountWorkspaceUpdateProgressDialog } from "./workspace-update-progress.js";
 import { mountWorkspaceIssueNavigatorDialog } from "./workspace-issue-navigator.js";
+// TOOLS-003: Tools > Launching External Applications (Help v26 Ch.11, matrix row 113). The menu rows
+// are the administrator's dictionary read from /menu, and the window is the /resolve payload.
+import {
+  loadExternalApplicationMenu,
+  type ExternalApplicationMenuRow,
+} from "./workspace-external-applications.js";
+import {
+  externalApplicationLaunchSelection,
+  mountWorkspaceExternalApplicationLaunchDialog,
+} from "./workspace-external-application-launch.js";
+// ADM-005: the Launch and Copy gestures over a website shown from a record (ch. 12 printed p. 4).
+import { bindWebsiteGestures } from "./workspace-website-launch.js";
 import { mountWorkspaceGlobalChangesDialog } from "./workspace-global-changes.js";
 import { mountWorkspaceTrackingLayoutsDialog } from "./workspace-tracking-layouts.js";
 // UTIL-002c: File > Check Out / File > Check In (Help v26 pages.txt:2832 and :2849) open the Ch.13
@@ -493,6 +505,17 @@ let activeResourceDictionary: readonly ResourceDictionaryEntry[] = [];
 let activeResourceDictionaryProjectId: string | null = null;
 let activeResourceDictionaryError: string | null = null;
 const activeResourceDictionaryInflight = new Set<string>();
+/**
+ * TOOLS-003: the Tools rows of the administrator's external-application dictionary, read from the
+ * served /menu endpoint rather than assembled here. Help's two display rules — VisibleInMenu hides a
+ * row (23092-23093) and an entry whose tags need an open project is disabled when none is (23048-23049,
+ * 23089-23091) — are the server's answer, carried in each row's enabled pair. The key includes the
+ * open tab set, because that set is one of the inputs those rules read.
+ */
+let activeExternalApplications: readonly ExternalApplicationMenuRow[] = [];
+let activeExternalApplicationsKey: string | null = null;
+let activeExternalApplicationsError: string | null = null;
+const activeExternalApplicationsInflight = new Set<string>();
 /** Data Date published by the open project's schedule settings, never guessed. */
 let activeProjectDataDate: string | null = null;
 let activeProjectDataDateProjectId: string | null = null;
@@ -1287,6 +1310,11 @@ function openProjectSettings(
   websiteInput.autocomplete = "on";
   websiteInput.placeholder = "https://";
   websiteInput.dataset.projectWebsite = "true";
+  // Help v26 ch. 12 printed p. 4 lists "projects websites" among the three record surfaces a website
+  // is reached from (corpus 24735-24737), and puts Launch and Copy on the right-click of a text field
+  // in edit mode (24738-24739). The marker is what bindWebsiteGestures resolves; the verdict on
+  // whether this address is launchable stays on the server, in the Exception Site List rule.
+  websiteInput.dataset.websiteField = "true";
 
   const projectStatusSelect = document.createElement("select");
   projectStatusSelect.name = "project_status";
@@ -2266,6 +2294,17 @@ function renderApp(
   state = applyBaselineDateFacts(state, activeBaselineFactsFor(state.context));
   currentWorkspaceState = state;
   bindWindowDirtyIndicators(container);
+  // ADM-005 (ch. 12 printed p. 4, corpus 24735-24739): a website shown from a record answers a
+  // double-click with Launch, and a website inside a field in edit mode answers a right-click with
+  // Launch or Copy. One delegated bind over the app root covers every marked surface — the UDF value
+  // cells and notebook notes in the Details pane, the browser-local notes rail, and this project's
+  // website field — because the gesture must reach the record the user is pointing at, not the panel
+  // that happens to have been rendered last. The bind refuses to repeat itself on a re-render.
+  bindWebsiteGestures(container, {
+    transport: getDetailsTransport(),
+    context: () => currentWorkspaceState?.context ?? null,
+    locale: () => currentWorkspaceState?.locale ?? "en",
+  });
   // The skin is a token set on the document root; applying it before paint
   // avoids a flash of the other theme and keeps both themes on one DOM.
   applyWorkspaceTheme(activeWorkspaceTheme);
@@ -2805,10 +2844,14 @@ function renderApp(
       if (currentBootstrap !== bootstrap) return;
       if (next) {
         renderBootstrapState(container, next, bootstrap, state.locale);
+        // Help's disable rules read the projects that are open (23048, 23089-23091), so a closed tab
+        // changes the served Tools rows even when the open project stays the same.
+        void loadActiveExternalApplications(container, state.context);
         return;
       }
       // Closing an inactive tab only changes the strip; the open context stays.
       renderApp(container, state, persistence);
+      void loadActiveExternalApplications(container, state.context);
     });
   };
 
@@ -5178,6 +5221,9 @@ function renderApp(
       openWindows: getOpenWindows(),
       projectTabs: projectTabsForShell(),
       recentProjects: recentProjectsForShell(),
+      // Tools > Launching External Applications: the rows are the administrator's dictionary as the
+      // server listed and ranked them, including the two Help disabled states.
+      externalApplications: activeExternalApplications,
       // Project > Set Default Project shows whether the open project already is
       // the one this browser opens next.
       defaultProjectId: activeWorkspaceUserId ? readDefaultProject(activeWorkspaceUserId) : null,
@@ -5279,6 +5325,26 @@ function renderApp(
       onWindowReorder: reorderDesktopWindows,
       onProjectTabOpen: switchProjectTab,
       onProjectTabClose: closeProjectTab,
+      // Tools > Launching External Applications (Help v26 Ch.11, row 113). The shell hands over the
+      // dictionary identity of the pressed row only; the seven tags, the substituted tokens and the
+      // not-performed execution all come back from /resolve, so the window cannot display a command
+      // line this client assembled — and owner decision D1 means it never claims one ran.
+      onExternalApplicationLaunch: (entry) => {
+        mountWorkspaceExternalApplicationLaunchDialog({
+          transport: new FetchApiTransport(window.location.origin),
+          context: state.context,
+          locale: state.locale,
+          entry,
+          selection: externalApplicationLaunchSelection({
+            openProjectIds: openProjectIdsForShell(state.context),
+            selectedProjectId: state.context.project_id,
+            selectedBaselineId: activeBaselineFactsFor(state.context)?.baselineId,
+            projectCodes: (currentBootstrap?.openableProjects() ?? [])
+              .map((project) => project.project_id),
+            locale: state.locale,
+          }),
+        });
+      },
       onCommand: runDesktopCommand,
       onLayoutOptions: applyLayoutOptions,
       // Page Setup is browser-local too: store the paper contract, write the @page
@@ -7266,6 +7332,53 @@ async function loadActiveResourceDictionary(
 }
 
 /**
+ * The tabs this browser has open, which is what Help's disable rules read: "$PROJECT_CODES or
+ * $PROJECT_IDS … are disabled on the Tools menu when you do not have any projects open" (23089-23091).
+ * An empty strip is reported as the URL's own project rather than as nothing, because the request
+ * proves that window exists; the server treats an explicit empty list as "nothing is open".
+ */
+function openProjectIdsForShell(context: ProjectContext): string[] {
+  const open = currentBootstrap?.projectTabs()?.open ?? [];
+  return open.length ? [...open] : [context.project_id];
+}
+
+/** Reads the Tools rows of the external-application dictionary for one open-project set. */
+async function loadActiveExternalApplications(
+  container: HTMLElement,
+  context: ProjectContext,
+): Promise<void> {
+  const key = `${context.project_id}|${openProjectIdsForShell(context).join(",")}`;
+  if (activeExternalApplicationsKey === key || activeExternalApplicationsInflight.has(key)) return;
+  activeExternalApplicationsInflight.add(key);
+  try {
+    const result = await loadExternalApplicationMenu(
+      new FetchApiTransport(window.location.origin),
+      context,
+      {
+        openProjects: openProjectIdsForShell(context),
+        selectedProject: context.project_id,
+        language: currentWorkspaceState?.locale ?? "en",
+      },
+    );
+    const current = currentWorkspaceState;
+    if (!current || current.context.project_id !== context.project_id) return;
+    if (result.ok) {
+      activeExternalApplications = result.data;
+      activeExternalApplicationsError = null;
+    } else {
+      // A refused read shows no rows rather than rows this client invented; the code is kept so the
+      // audit record can say whether it was 403 PRIVILEGE_DENIED or an unavailable dictionary.
+      activeExternalApplications = [];
+      activeExternalApplicationsError = result.error.code;
+    }
+    activeExternalApplicationsKey = key;
+    renderAppPreservingDrafts(container, current);
+  } finally {
+    activeExternalApplicationsInflight.delete(key);
+  }
+}
+
+/**
  * Reads the Data Date once per opened project from the schedule settings the
  * server owns. A missing or failed read leaves the Gantt without a Data Date
  * line instead of inventing a project reference date.
@@ -7609,6 +7722,7 @@ function renderBootstrapState(
     void loadActiveProjectSummary(container, bootstrap, state.context.project_id);
     void loadActiveCostAccounts(container, bootstrap, state.context.project_id);
     void loadActiveResourceDictionary(container, state.context);
+    void loadActiveExternalApplications(container, state.context);
     void loadActiveProjectDataDate(container, state.context);
     void loadActiveActivityDurationDefault(container, state.context);
     void loadActiveProjectBaseline(container, state.context);

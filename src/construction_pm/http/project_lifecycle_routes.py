@@ -190,6 +190,14 @@ from ..p6_expense_api import P6ExpenseAPI, P6_EXPENSE_API_VERSION
 from ..p6_issue_api import P6IssueAPI, P6_ISSUE_API_VERSION
 from ..p6_activity_step_api import P6ActivityStepReadAPI
 from ..document_api import DocumentAPI
+from ..external_application_api import (
+    ExternalApplicationAPI,
+    ExternalApplicationLaunchContext,
+    error_payload as external_application_error_payload,
+    record_from_payload as external_application_record_from_payload,
+)
+from ..external_application_persistence import GLOBAL_SCOPE as EXTERNAL_APPLICATION_GLOBAL_SCOPE
+from ..external_application_persistence import PROJECT_SCOPE as EXTERNAL_APPLICATION_PROJECT_SCOPE
 from ..document_storage import content_disposition
 from ..tracking_read_model import (
     TrackingReadAPI,
@@ -439,6 +447,26 @@ def _parse_audit_limit(raw: str | None) -> int:
     return max(1, min(500, value))
 
 
+def _raw_query_value(query: str, key: str) -> str | None:
+    """One query-string value, read without percent-decoding it.
+
+    ``parse_qs`` is the right reader for every other query in this file, and it is the
+    wrong one here: G57535-02 ch. 12 printed p. 4 makes ``%20`` a *stored* character of a
+    website path - "You can include %20 in a path to represent a space" - and the one
+    value this reader serves is such a path. Decoding it would hand the exception-site
+    engine a literal space, which is the character p. 4 says a path cannot hold, so the
+    site the administrator typed would be judged by a url nobody typed. A caller that
+    really means a space sends ``POST {"urls": [...]}``, where JSON carries the value
+    untouched.
+    """
+
+    wanted = f"{key}="
+    for chunk in query.split("&"):
+        if chunk.startswith(wanted):
+            return chunk[len(wanted) :]
+    return None
+
+
 class Clock(Protocol):
     def now(self) -> datetime: ...
 
@@ -491,6 +519,7 @@ class ProjectLifecycleHttpRoutes:
         p6_issue_api: P6IssueAPI | None = None,
         p6_activity_step_api: P6ActivityStepReadAPI | None = None,
         document_api: DocumentAPI | None = None,
+        external_application_api: ExternalApplicationAPI | None = None,
         tracking_read_api: TrackingReadAPI | None = None,
         resource_explorer_api: ResourceExplorerAPI | None = None,
         budget_api: BudgetAPI | None = None,
@@ -567,6 +596,7 @@ class ProjectLifecycleHttpRoutes:
         self._p6_issue_api = p6_issue_api
         self._p6_activity_step_api = p6_activity_step_api
         self._document_api = document_api
+        self._external_application_api = external_application_api
         self._tracking_read_api = tracking_read_api
         self._resource_explorer_api = resource_explorer_api
         self._budget_api = budget_api
@@ -1237,6 +1267,281 @@ class ProjectLifecycleHttpRoutes:
         payload["skipped"] = [*skipped, *payload["skipped"]]
         return self._json(200, payload)
 
+    def _external_application_reply(self, result: dict[str, object]) -> tuple[int, dict[str, object], bytes]:
+        """Transport status for a dictionary error DTO.
+
+        The service already decided *what kind* of failure this is; the route only says which
+        HTTP code the workspace maps that kind to, so a new error code cannot silently arrive as
+        a 200 the way an unmapped branch would.
+        """
+
+        code = str(result.get("code") or "EXTERNAL_APPLICATION_REQUEST_INVALID")
+        if code == "EXTERNAL_APPLICATION_NOT_FOUND":
+            return self._error(404, code, "error.external_application.not_found")
+        if code in {
+            "EXTERNAL_APPLICATION_REVISION_CONFLICT",
+            "EXTERNAL_APPLICATION_NAME_NOT_UNIQUE",
+            "EXTERNAL_APPLICATION_IDEMPOTENCY_KEY_REUSE",
+        }:
+            return self._error(409, code, "error.external_application.conflict")
+        if str(result.get("category")) == "authorization":
+            return self._error(403, code, "error.external_application.denied")
+        if str(result.get("category")) == "persistence":
+            return self._error(503, code, "error.external_application.unavailable")
+        return self._error(400, code, "error.external_application.invalid")
+
+    def _external_application_revision(self, raw: object) -> int:
+        if isinstance(raw, bool) or raw in (None, ""):
+            raise ValueError("INVALID_EXPECTED_EXTERNAL_APPLICATION_REVISION")
+        return int(raw)
+
+    def _external_application_launch(
+        self, context, session, query: dict[str, str]
+    ) -> ExternalApplicationLaunchContext:
+        """The selection a Tools row resolves against, taken only from the request.
+
+        Help's disabling rules speak of projects the operator has open (23048, 23089-23091). The
+        server cannot see a workstation's tabs, so the shell declares them: the project in the URL
+        is the selected one, ``open_projects`` is the shell's own list, and an explicit empty
+        ``open_projects=`` is the honest "nothing is open" answer rather than a guess. Absent the
+        parameter, the window in the URL counts as open, which is what the request itself proves.
+        """
+
+        if "open_projects" in query:
+            opened = tuple(part.strip() for part in query["open_projects"].split(",") if part.strip())
+        else:
+            opened = (context.project_id,)
+        codes = tuple(
+            part.strip()
+            for part in (query.get("project_codes") or "").split(",")
+            if part.strip()
+        )
+        return ExternalApplicationLaunchContext(
+            user_id=session.user_id,
+            open_project_ids=opened,
+            selected_project_id=(query.get("selected_project") or "").strip()
+            or context.project_id,
+            selected_baseline_id=(query.get("selected_baseline") or "").strip(),
+            project_codes=codes,
+            language=(query.get("language") or "en").strip() or "en",
+            country=(query.get("country") or "US").strip() or "US",
+        )
+
+    def _handle_external_application_route(
+        self,
+        method: str,
+        path: str,
+        *,
+        session_id: str,
+        now,
+        body: bytes,
+        headers,
+    ):
+        """Tools > Launching External Applications (Help v26 Ch. 11) as a stored dictionary.
+
+        Two scopes share one path family, because Ch. 14 gives them two different privilege
+        boxes: ``/api/projects/<id>/external-applications`` is the tenant-wide list and
+        ``/api/projects/<id>/external-applications/project`` is the open project's own list.
+        ``/menu`` is the merged Tools rows for this selection and ``/<entry>/resolve`` is the
+        launch payload; both are reads, so a profile that may not administer the dictionary can
+        still use a tool the administrator defined for it.
+        """
+
+        api = self._external_application_api
+        if api is None:
+            return None
+        split = urlsplit(path)
+        if not split.path.startswith("/api/projects/"):
+            return None
+        project_part, marker, tail = split.path[len("/api/projects/") :].partition(
+            "/external-applications"
+        )
+        if not marker or not project_part or (tail and not tail.startswith("/")):
+            return None
+        try:
+            context = self._api.open_project(session_id, project_part, now=now).context
+        except ProjectLifecycleError as exc:
+            if str(exc) == "PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED":
+                return self._error(
+                    403,
+                    _stable_error_code(exc, "AUTHORIZATION_DENIED"),
+                    "error.authorization.denied",
+                )
+            raise
+        session = self._api.get_session(session_id, now=now)
+        auth = context.authorization_context(session.roles)
+        query = {
+            key: values[-1] for key, values in parse_qs(split.query, keep_blank_values=True).items()
+        }
+        launch = self._external_application_launch(context, session, query)
+        parts = [part for part in tail.strip("/").split("/") if part]
+
+        if method == "GET" and parts == ["menu"]:
+            result = api.menu(
+                tenant_id=context.tenant_id,
+                project_id=context.project_id,
+                context=auth,
+                launch=launch,
+            )
+            return self._json(200, result) if "items" in result else self._external_application_reply(result)
+
+        scope = EXTERNAL_APPLICATION_GLOBAL_SCOPE
+        if parts and parts[0] == "project":
+            scope = EXTERNAL_APPLICATION_PROJECT_SCOPE
+            parts = parts[1:]
+        scoped_project_id = context.project_id if scope == EXTERNAL_APPLICATION_PROJECT_SCOPE else ""
+
+        try:
+            payload = json.loads(body.decode("utf-8") or "{}") if body else {}
+            if not isinstance(payload, dict):
+                raise ValueError("EXTERNAL_APPLICATION_REQUEST_INVALID")
+            if method in {"POST", "PUT", "PATCH"} and not parts:
+                entry_name = str(payload.get("entry_name") or "")
+                record = external_application_record_from_payload(
+                    payload,
+                    tenant_id=context.tenant_id,
+                    scope=scope,
+                    project_id=scoped_project_id,
+                    entry_name=entry_name,
+                )
+                result = api.create(
+                    record,
+                    context=auth,
+                    idempotency_key=(
+                        headers.get("Idempotency-Key") or payload.get("idempotency_key") or ""
+                    ),
+                    actor_id=session.user_id,
+                    occurred_at=now,
+                )
+                return self._json(200, result) if "entry_name" in result else self._external_application_reply(result)
+            if method == "GET" and not parts:
+                limit_raw = query.get("limit")
+                result = api.list(
+                    tenant_id=context.tenant_id,
+                    scope=scope,
+                    project_id=scoped_project_id,
+                    context=auth,
+                    visible_only=query.get("visible") in {"true", "1", "Y"},
+                    search=query.get("search"),
+                    limit=int(limit_raw) if limit_raw not in {None, ""} else None,
+                )
+                return (
+                    self._json(200, result)
+                    if "applications" in result
+                    else self._external_application_reply(result)
+                )
+            if len(parts) == 1:
+                entry_name = parts[0]
+                if method == "GET":
+                    result = api.read(
+                        tenant_id=context.tenant_id,
+                        scope=scope,
+                        project_id=scoped_project_id,
+                        entry_name=entry_name,
+                        context=auth,
+                    )
+                    return (
+                        self._json(200, result)
+                        if "entry_name" in result
+                        else self._external_application_reply(result)
+                    )
+                if method in {"PUT", "PATCH"}:
+                    current = api.read(
+                        tenant_id=context.tenant_id,
+                        scope=scope,
+                        project_id=scoped_project_id,
+                        entry_name=entry_name,
+                        context=auth,
+                    )
+                    if "entry_name" not in current:
+                        return self._external_application_reply(current)
+                    base = external_application_record_from_payload(
+                        current,
+                        tenant_id=context.tenant_id,
+                        scope=scope,
+                        project_id=scoped_project_id,
+                        entry_name=entry_name,
+                    )
+                    record = base.with_overrides(payload)
+                    result = api.update(
+                        record,
+                        expected_revision=self._external_application_revision(
+                            payload.get("expected_revision")
+                            or query.get("expected_revision")
+                            or headers.get("X-Expected-Revision")
+                        ),
+                        context=auth,
+                        actor_id=session.user_id,
+                        occurred_at=now,
+                        audit_reason=str(payload.get("reason") or ""),
+                    )
+                    return (
+                        self._json(200, result)
+                        if "entry_name" in result
+                        else self._external_application_reply(result)
+                    )
+                if method == "DELETE":
+                    result = api.delete(
+                        tenant_id=context.tenant_id,
+                        scope=scope,
+                        project_id=scoped_project_id,
+                        entry_name=entry_name,
+                        expected_revision=self._external_application_revision(
+                            query.get("expected_revision")
+                            or payload.get("expected_revision")
+                            or headers.get("X-Expected-Revision")
+                        ),
+                        context=auth,
+                        actor_id=session.user_id,
+                        occurred_at=now,
+                        audit_reason=str(payload.get("reason") or query.get("reason") or ""),
+                    )
+                    return (
+                        self._json(200, result)
+                        if result.get("deleted")
+                        else self._external_application_reply(result)
+                    )
+                return None
+            if len(parts) == 2 and method == "GET" and parts[1] == "resolve":
+                result = api.resolve(
+                    tenant_id=context.tenant_id,
+                    scope=scope,
+                    project_id=scoped_project_id,
+                    entry_name=parts[0],
+                    context=auth,
+                    launch=launch,
+                )
+                return (
+                    self._json(200, result)
+                    if "resolved_parameters" in result
+                    else self._external_application_reply(result)
+                )
+            if len(parts) == 2 and method == "GET" and parts[1] == "history":
+                result = api.history(
+                    tenant_id=context.tenant_id,
+                    scope=scope,
+                    project_id=scoped_project_id,
+                    entry_name=parts[0],
+                    context=auth,
+                )
+                return (
+                    self._json(200, result)
+                    if "events" in result
+                    else self._external_application_reply(result)
+                )
+            return None
+        except ProjectLifecycleError as exc:
+            return self._error(
+                403, _stable_error_code(exc, "AUTHORIZATION_DENIED"), "error.authorization.denied"
+            )
+        except (ValueError, TypeError) as exc:
+            code = str(exc) or "EXTERNAL_APPLICATION_REQUEST_INVALID"
+            if not code.startswith(("INVALID_", "EXTERNAL_APPLICATION_")):
+                code = "EXTERNAL_APPLICATION_REQUEST_INVALID"
+            return self._error(400, code, "error.external_application.invalid")
+        except (PermissionError, KeyError) as exc:
+            return self._external_application_reply(external_application_error_payload(exc))
+
     def handle(
         self,
         method: str,
@@ -1280,6 +1585,11 @@ class ProjectLifecycleHttpRoutes:
             )
             if collaboration_response is not None:
                 return collaboration_response
+            external_application_response = self._handle_external_application_route(
+                method, path, session_id=session_id, now=now, body=body, headers=request_headers
+            )
+            if external_application_response is not None:
+                return external_application_response
             if self._form_builder_routes is not None:
                 form_path = urlsplit(path).path
                 if form_path.startswith(ORGANIZATION_ROUTE) or (
@@ -7338,6 +7648,93 @@ class ProjectLifecycleHttpRoutes:
                                         context=auth,
                                         actor_id=session.user_id,
                                         occurred_at=now,
+                                    )
+                                )
+                            # ------------------------------------------------ the Exception Site List
+                            # ch. 12 printed p. 4 ("Click the Exception Site List tab",
+                            # "Click Add and enter the website", "Mark the checkbox next to a
+                            # website to make it clickable by users") and ch. 14 printed p. 62
+                            # (the tab's four controls). The tab edits one list, so it gets the
+                            # route family that list needs: read the rows with the revision the
+                            # write is guarded on, replace the rows through the same
+                            # preferences write that already keeps ``exception_sites``, and
+                            # answer "may this site be launched" from the server's own
+                            # ``site_decision`` so no record surface re-implements the printed
+                            # matching rule in the browser.
+                            if (
+                                method == "GET"
+                                and parts == ["preferences", "exception-sites"]
+                            ):
+                                return _admin_reply(
+                                    self._administration_api.exception_sites(
+                                        tenant_id=context.tenant_id,
+                                        project_id=context.project_id,
+                                        context=auth,
+                                    )
+                                )
+                            if (
+                                method in {"PUT", "PATCH"}
+                                and parts == ["preferences", "exception-sites"]
+                            ):
+                                expected = payload.get("expected_revision")
+                                if isinstance(expected, bool) or not isinstance(
+                                    expected, int
+                                ):
+                                    raise ValueError("INVALID_ADMIN_REVISION")
+                                if "sites" not in payload or payload["sites"] is None:
+                                    # An absent list is not an empty one. The tab always
+                                    # sends its rows, so a body that names no list is a
+                                    # caller that has not read the tab; refusing it keeps the
+                                    # stored rows instead of wiping them, which is the same
+                                    # keep rule _kept applies to the whole-body write above.
+                                    raise ValueError("MISSING_SITE_LIST")
+                                return _admin_reply(
+                                    self._administration_api.set_exception_sites(
+                                        tenant_id=context.tenant_id,
+                                        project_id=context.project_id,
+                                        sites=payload["sites"],
+                                        expected_revision=expected,
+                                        context=auth,
+                                        actor_id=session.user_id,
+                                        occurred_at=now,
+                                    )
+                                )
+                            if (
+                                method in {"GET", "POST"}
+                                and parts
+                                == ["preferences", "exception-sites", "launchable"]
+                            ):
+                                # A record surface shows one website at a time (the
+                                # double-click) and a grid shows many (the Notebook topics),
+                                # so both shapes are answered here: ?url= for one, a
+                                # {"urls": [...]} document for a batch.
+                                wanted: list[str] = []
+                                if method == "GET":
+                                    # Read raw, not through ``query``: a stored template
+                                    # may legitimately hold ``%20`` (p. 4), and the percent
+                                    # form has to arrive as the administrator typed it.
+                                    single = _raw_query_value(split.query, "url")
+                                    if single is None:
+                                        raise ValueError("MISSING_SITE_URL")
+                                    wanted = [single]
+                                else:
+                                    raw = payload.get("urls")
+                                    if isinstance(raw, str):
+                                        raw = [raw]
+                                    if not isinstance(raw, (list, tuple)):
+                                        raise ValueError("INVALID_SITE_URL_LIST")
+                                    wanted = [str(item) for item in raw]
+                                if len(wanted) > 200:
+                                    # A grid never shows more than this at once; the cap is
+                                    # the request guard the rest of this dialog uses, not a
+                                    # rule the printed pages state.
+                                    raise ValueError("SITE_URL_LIST_TOO_LONG")
+                                return _admin_reply(
+                                    self._administration_api.site_launchability(
+                                        tenant_id=context.tenant_id,
+                                        project_id=context.project_id,
+                                        urls=tuple(wanted),
+                                        context=auth,
                                     )
                                 )
                             # G57530-01 §6 (printed pp. 52-53): Admin, Currencies

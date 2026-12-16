@@ -1,0 +1,43 @@
+TOOLS-003 per-leg head attribution â€” stamped head d67bce7b8 (d67bce7b8b890be164ca60c2390dcad5d51c3f72)
+generated_utc=2026-12-15T20:00:48Z
+
+measured heads, full:
+  402cefa11 = 402cefa11e97007d111c9ffe2125cecbb83d717a  Merge origin/main fee8081b5 into the TOOLS-003 line
+  c0674cb8b = c0674cb8bde8b9e5e082f4979f22dc2dced4fc4d  docs(tools003): let the witness gate escalate to a reachab
+  2e4fc563b = 2e4fc563bf7dc48e2ca4988e44cc343dcf56ac20  docs(tools003): make wrapped Help cites name the whole sen
+  80e4e6955 = 80e4e69557b83d7cbf35b9abbeffd0dcc313b919  test(tools003): make the Chromium walk say why the Tools m
+  2e7e84967 = 2e7e84967381c051f8fa7a93b3023f851d01a667  test(tools003): the hot-key fakes model the menubar trigge
+  8b0c1557f = 8b0c1557f857510ddf379bf55e6b0009c48d5564  evidence(tools003): the client suite green on 2e7e84967 â€
+  d67bce7b8 = d67bce7b8b890be164ca60c2390dcad5d51c3f72  docs(tools003): the carry narrative in the audit, the walk
+
+== the delta the reviewer named: 80e4e6955 -> stamped head ==
+  python=0 apps_web=4 docs=12 other=0
+  files:
+    apps/web/e2e/external-applications-v26.mjs
+    apps/web/src/workspace-desktop-hotkeys.test.ts
+    apps/web/src/workspace-desktop-shell.test.ts
+    apps/web/src/workspace-desktop-shell.ts
+    docs/workspace/evidence/line3-tools003-external-applications-2026-12-15/04-launch-resolved.png
+    docs/workspace/evidence/line3-tools003-external-applications-2026-12-15/05-project-scope-window.png
+    docs/workspace/evidence/line3-tools003-external-applications-2026-12-15/tools-003-external-applications-audit.md
+    docs/workspace/evidence/line3-tools003-external-applications-2026-12-15/tools003-2e7e84967-npm-test.txt
+    docs/workspace/evidence/line3-tools003-external-applications-2026-12-15/tools003-80e4e6955-browser-only.txt
+    docs/workspace/evidence/line3-tools003-external-applications-2026-12-15/tools003-80e4e6955-browser-witness-r9.txt
+    docs/workspace/evidence/line3-tools003-external-applications-2026-12-15/tools003-80e4e6955-external-applications-v26-r9.json
+    docs/workspace/evidence/line3-tools003-external-applications-2026-12-15/tools003-8b0c1557f-py-behaviour-carry.txt
+    docs/workspace/evidence/line3-tools003-external-applications-2026-12-15/tools003-external-applications-v26.json
+    docs/workspace/evidence/line3-tools003-external-applications-2026-12-15/tools003-mutation-carry-disabled.txt
+    docs/workspace/evidence/line3-tools003-external-applications-2026-12-15/tools003-mutation-carry-restored.txt
+    docs/workspace/evidence/line3-tools003-external-applications-2026-12-15/tools003-py-behaviour-carry.py
+
+== per leg ==
+  compile-sweep  base=c0674cb8b  inputs=python (src, tests, pyproject.toml)  delta_to_final: python=4 apps_web=6 docs=37 other=0
+  served-http-witness  base=c0674cb8b  inputs=python (src, tests, pyproject.toml)  delta_to_final: python=4 apps_web=6 docs=37 other=0
+  backend-pytest-suite  base=80e4e6955  inputs=python (src, tests, pyproject.toml)  delta_to_final: python=0 apps_web=4 docs=12 other=0
+  client-npm-test  base=2e7e84967  inputs=apps/web  delta_to_final: python=0 apps_web=0 docs=4 other=0
+  chromium-walk  base=d67bce7b8 (walk transcript decides)  inputs=apps/web + src (the bundle it builds)  delta_to_final: python=0 apps_web=0 docs=0 other=0
+
+== controls: the comparator must count movement where movement happened ==
+  control_80e4e6955_to_final_apps_web=4 (expected non-zero: the shell fix landed here)
+  control_80e4e6955_to_final_python=0 (expected 0: only apps/web and docs moved)
+  control_c0674cb8b_to_final_python=4 (expected non-zero: the citation repair; carried only as docstring, see tools003-<head>-py-behaviour-carry.txt)

@@ -1,0 +1,7 @@
+TOOLS-003 whole-backend pytest — head 80e4e6955
+started_utc=2026-12-15T19:00:17Z  attempts=4  need_free>=2.8 need_commit>=3.4
+PYTHONPATH=/c/Users/SAAM FF/Documents/GitHub/cubi-line3-tools003/src (this clone's own src, never an editable install of another checkout)
+code_dirty=0 files at launch
+gate round=1 FREE_GB=3.07 COMMIT_GB=17.79 BUSY_NODE=0 PYTHON=1 CHROME=0 need_free>=2.8 need_commit>=3.4 ok=yes
+gate round=2 FREE_GB=2.99 COMMIT_GB=17.73 BUSY_NODE=0 PYTHON=1 CHROME=0 need_free>=2.8 need_commit>=3.4 ok=yes
+gate granted at round 2: FREE_GB=2.99 COMMIT_GB=17.73 BUSY_NODE=0 PYTHON=1 CHROME=0
