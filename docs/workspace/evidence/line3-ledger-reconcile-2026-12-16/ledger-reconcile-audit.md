@@ -13,7 +13,9 @@ whose copy of the ledger is blob `9a6b1bfaf8547d853a38da1bafc013b6b0ae70b5`
 quote, it only reconciles the ledger with what is already merged and already witnessed elsewhere.
 
 The instruments committed with this bundle are the only way the numbers below should be read. All
-are pure-python and read-only except where a copy is passed explicitly:
+are pure-python and read-only except where a copy is passed explicitly; `ledger-ci-leg.py` is the
+one that reaches outside the filesystem — it shells out to `gh` for GitHub reads and issues one
+unauthenticated GET of the preview host, and writes only its own transcript.
 
 | Instrument | What it answers | How to re-run |
 |---|---|---|
@@ -25,6 +27,7 @@ are pure-python and read-only except where a copy is passed explicitly:
 | `ledger-name-census.py` | which recent `docs/workspace/evidence/` directories the matrix text actually names, and the status histogram | `py -3 ledger-name-census.py` from the clone |
 | `ledger-replay-main.py`, `ledger-splice-history.py`, `ledger-normalise-crlf.py` | the recovery of §10: replay of the requirement-table edits, the gated splice, the line-ending fix | see `ledger-replay-note.txt` |
 | `ledger-rerun-control.py` | that the shipped escape tool reproduces the committed block from the base and keeps the rest of the file | `py -3 ledger-rerun-control.py` from the clone |
+| `ledger-ci-leg.py` | whether hosted Actions jobs on this head run steps, whether `UNSTABLE` means conflict, whether a deployed Preview exists and is reachable | `py -3 ledger-ci-leg.py ledger-ci-leg.txt` from this bundle |
 
 `ledger-shape-before.txt` and `ledger-shape-after.txt` are the raw transcripts, including exit codes.
 `ledger-gate.txt` is the PR gate: the compile sweep with its planted-syntax control, the two
@@ -192,17 +195,61 @@ single index.
   WS-011, PUB-001) are still NOT_AUDITED or SHELL_ONLY, so this is the widest code-versus-ledger
   gap of the five.
 
-## 7. Environment blockers, cited rather than re-measured
+## 7. Environment blockers: cited, then re-measured on this head, and two of the three fell
 
-Nothing in this PR needs a runner, and the three standing blockers are inherited from the units
-that met them, so they are named with their transcripts instead of restated as fresh numbers:
-hosted Actions jobs on this repository finish with zero steps and the repository census is 100
-failures in the last 100 runs (`adm005-2aeeeb041-ci.txt`, `tools003-c3c7fee00-ci.txt`); Vercel
-refuses previews from a private organisation on the Hobby plan
-(`upgradeToPro=github-private-org-to-hobby`); and the Chromium walk needs a free-RAM window this
-2C/4T host has not funded (`tools003-c3c7fee00-walk-block.txt`, 95 rounds against a 2.6 GB floor).
-Those are the reason no row in this PR can be promoted to VERIFIED, and they are infrastructure,
-not product, findings.
+The first draft of this section cited the three standing blockers from the units
+that met them (`adm005-2aeeeb041-ci.txt`, `tools003-c3c7fee00-ci.txt`,
+`tools003-c3c7fee00-walk-block.txt`): hosted Actions jobs finish with zero steps,
+Vercel refuses previews from a private organisation on the Hobby plan, and the
+Chromium walk needs a free-RAM window this 2C/4T host has not funded (95 rounds
+against a 2.6 GB floor). A docs PR has its own head, so its own CI leg is
+measurable; `ledger-ci-leg.py` was run against `2dfbfeda5` and its full output is
+`ledger-ci-leg.txt`. Two of the three inherited claims no longer hold and the third
+changed shape. Recording that here is the audit line's job, and nothing was promoted
+because of it.
+
+- **Hosted Actions is not producing zero-step jobs on this head.** Run
+  `49794914114` (`Client Typecheck`) finished `conclusion=success`, four jobs of
+  nine steps each with the steps actually executed (`Set up job`, `Checkout`,
+  `Set up Node`, `Install dependencies`, `Typecheck`, `Runtime tests`, the post
+  steps, `Complete job`). Run `49794914165` (`ConstructionPM CI`) carries `test (3.11)`,
+  `test (3.12)`, `test (3.13)`, also nine steps, all sitting in `step 6 Run test
+  suite` when the census was taken. The zero-step finding was true of the runs the
+  earlier units inspected; it is not a property of this repository now.
+- **`mergeStateStatus=UNSTABLE` is a pending leg, not a conflict.** The census
+  records `mergeable=MERGEABLE`, `mergeStateStatus=UNSTABLE`, `state=OPEN`, with
+  `checks=9 pass=6 pending=3`; the three pending names are exactly the
+  `test (3.11/3.12/3.13)` jobs above. The branch is level with `origin/main`
+  (`git rev-list --count HEAD..origin/main` = 0).
+- **The repository-wide census is not "100 failures in the last 100 runs".** The
+  last 100 runs of any branch, at the moment of the second reading: `total=100
+  failure=75 success=21 None=4`, broken out per workflow in the transcript
+  (`Client Typecheck` 24/9, `ConstructionPM CI` 25/3, `ConstructionPM Web CI`
+  23/4, PostgreSQL integration suites 3/3, `Graph Update` 1, `Runner Diagnostic` 1).
+  The same command minutes earlier returned `failure=78 success=19 None=3`; the
+  window was moving because runs were still finishing. Read it as a window over a
+  busy repository, not as a verdict on this PR.
+- **A deployed Preview now exists for this head, and it is not reachable
+  anonymously.** Two Vercel projects still fail, but with a specific current reason
+  that is not the Hobby-plan sentence: `There is no GitHub account connected to this
+  Vercel account`, for `consttruction-pm-platform-web` and
+  `consttruction-pm-platform-public`. The third, `cubi-web-preview`, deployed and
+  published `cubi-web-preview-git-docs-line3-ledger-reconc-f4e9dc-hasan-28ad.vercel.app`.
+  One unauthenticated GET of that host returns `http_code=200` on
+  `https://vercel.com/login?next=%2Fsso-api…` — Vercel Deployment Protection
+  redirects to SSO (`redirected_to_vercel_sso=True`). The deployed-Preview click is
+  therefore blocked by authentication, not by the absence of a deployment.
+- **The local Chromium walk was not re-tested here.** This PR needs no browser, and
+  taking a free-RAM measurement would have meant starting a walk on a host whose
+  four preview servers and parallel runners are off-limits to this line. The 95-round
+  floor from `tools003-c3c7fee00-walk-block.txt` stays as that unit recorded it.
+
+Consequence, stated rather than acted on: the click-dependent promotions of §8
+(PRO-002, TOOLS-001, AUTH-001, ADM-005) no longer need a deployment to be created,
+they need a way to reach the one that exists — Vercel SSO for that preview, or a
+local Chromium walk in a funded RAM window. No row in this PR is promoted on the
+strength of these numbers, no token moved because of them, and the owner's ruling is
+still what stands between `WIRED_WRITE` and `VERIFIED`.
 
 ## 8. TOOLS-006 and TOOLS-007, the next audit rows
 
@@ -229,7 +276,9 @@ The read-only audit of these two rows (delivered 2026-12-16, no writes) conclude
 Recommended order, cheapest evidence first: (1) promote the matrix shape check into a committed
 test (§9); (2) TOOLS-006 build after the two owner decisions; (3) TOOLS-007 ruling, then a one-line
 ledger change; (4) the bundle-naming pass of §5; (5) the click-dependent promotions (PRO-002,
-TOOLS-001, AUTH-001, ADM-005) as soon as a Preview exists to click on.
+TOOLS-001, AUTH-001, ADM-005) — §7 shows the deployment is no longer the obstacle for (5), an
+authenticated path to the existing preview or a funded Chromium window is, and the owner's ruling
+is still required for the token itself.
 
 ## 9. What this PR does not do
 
