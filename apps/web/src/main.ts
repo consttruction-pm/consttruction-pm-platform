@@ -187,6 +187,14 @@ import {
   type LevelResourcesDialogState,
 } from "./workspace-level-resources.js";
 import {
+  defaultMonitorThresholdsState,
+  monitorAllThresholds,
+  monitorThresholdsReadResult,
+  type MonitorThresholdsAction,
+  type MonitorThresholdsActionPayload,
+  type MonitorThresholdsDialogState,
+} from "./workspace-monitor-thresholds.js";
+import {
   ALL_PORTFOLIO_KEY,
   loadPortfolioSelection,
   storePortfolioSelection,
@@ -314,7 +322,7 @@ import {
   type FindCriteria,
   type FindHit,
 } from "./workspace-find.js";
-import { mountWorkspaceThresholdsPage } from "./workspace-thresholds.js";
+import { loadThresholds, mountWorkspaceThresholdsPage } from "./workspace-thresholds.js";
 import { mountWorkspaceIssuesPage, requestIssueReveal } from "./workspace-issues.js";
 import { mountWorkspaceDocumentsPage } from "./workspace-documents.js";
 import { loadBaselineActivityDates, loadBaselines, loadScheduleDataDate, mountWorkspaceCostPage, type BaselineRecord } from "./workspace-cost.js";
@@ -668,6 +676,11 @@ let reportBatchesLoading = false;
 let levelResourcesState: LevelResourcesDialogState | null = null;
 let levelResourcesKey = "";
 let levelResourcesLoading = false;
+// CB-39 layer 1: Tools > Monitor Thresholds (Help v26 printed p.103 of 187). Host state, not DOM
+// state: the dialog reports the register read and the batch result it was given, so a repaint cannot
+// leave it showing a window or a count the store does not hold.
+let monitorThresholdsState: MonitorThresholdsDialogState | null = null;
+let monitorThresholdsLoading = false;
 // File > Select Project Portfolio (Help v26 Alt-F, L): the session's portfolio contract, the
 // radio the user is on, and whether a read is already in flight. Host-owned like every other
 // dialog state, because the shell never fetches.
@@ -2141,6 +2154,11 @@ function captureWorkspaceDrafts(container: HTMLElement): WorkspaceDraft[] {
     // the previous render would leave the form holding a code the dictionary now
     // refuses as a duplicate.
     if (owningDialog === "resource-codes" || owningDialog === "project-codes") return;
+    // Monitor Thresholds owns its three controls through the stored draft instead: every submit
+    // folds the whole form into it (`readMonitorThresholdsForm`) and the register read replaces the
+    // records, so the DOM is never the authority for these names. Reviving the captured value is what
+    // let a stale pair survive a choice change - the CB-37 witness class, measured not theorised.
+    if (owningDialog === "monitor-thresholds") return;
     // The two report outlines own these controls through their draft instead: every action folds the whole
     // form back into it (`readReportGroupsForm` / `readReportBatchesForm`), and each family's read-result
     // rule replaces that draft, so the DOM is never the authority for these names. Capturing them revives
@@ -2172,6 +2190,11 @@ function restoreWorkspaceDrafts(container: HTMLElement, drafts: readonly Workspa
     if (field.matches('dialog[data-desktop-dialog="summarize"] input[name="summarizeScope"]')) return;
     // See the capture above: the code-dictionary forms are host state, not DOM.
     if (owningDialog === "resource-codes" || owningDialog === "project-codes") return;
+    // Monitor Thresholds owns its three controls through the stored draft instead: every submit
+    // folds the whole form into it (`readMonitorThresholdsForm`) and the register read replaces the
+    // records, so the DOM is never the authority for these names. Reviving the captured value is what
+    // let a stale pair survive a choice change - the CB-37 witness class, measured not theorised.
+    if (owningDialog === "monitor-thresholds") return;
     // And the same reason for the two report outlines: a read that ends the inline rename must reach the
     // element, instead of being overdrawn by the value the previous render still held.
     if ((owningDialog === "report-groups" || owningDialog === "report-batches") &&
@@ -4810,6 +4833,94 @@ function renderApp(
       levelResourcesReopen();
     }
   };
+  /**
+   * Monitor Thresholds host half (Help v26 printed p.103 of 187, procedure printed p.46 of 61).
+   * Opening reads the open project's threshold register; Monitor posts one immutable run per active
+   * threshold through the shipped contract and then re-reads, so the dialog's counts come from the
+   * store rather than from what the client hoped to write. A refusal keeps its code: the window
+   * names the threshold that did not run instead of showing a batch that silently missed it.
+   */
+  const monitorThresholdsReopen = () => {
+    renderAppPreservingDrafts(container, state, persistence);
+    openDesktopDialog(desktopHost, "monitor-thresholds", { notify: false });
+  };
+  const currentMonitorThresholdsState = (): MonitorThresholdsDialogState =>
+    monitorThresholdsState ?? defaultMonitorThresholdsState();
+  const openMonitorThresholds = async (): Promise<void> => {
+    if (monitorThresholdsLoading) {
+      monitorThresholdsReopen();
+      return;
+    }
+    await applyMonitorThresholds("reload", { draft: currentMonitorThresholdsState().draft });
+  };
+  const applyMonitorThresholds = async (
+    action: MonitorThresholdsAction,
+    payload: MonitorThresholdsActionPayload,
+  ): Promise<void> => {
+    const current = currentMonitorThresholdsState();
+    const draft = payload.draft ?? current.draft;
+    // One read or batch at a time: a second submit while the first is in flight is folded into the
+    // stored draft so the choice the user just made is the one the next repaint shows.
+    if (monitorThresholdsLoading || current.busy) {
+      monitorThresholdsState = { ...current, draft };
+      return;
+    }
+    if (action === "reload") {
+      monitorThresholdsLoading = true;
+      monitorThresholdsState = { ...current, draft, busy: true, error: null };
+      monitorThresholdsReopen();
+      const reloaded = await loadThresholds(aiTransport, state.context);
+      monitorThresholdsState = monitorThresholdsReadResult(current, reloaded.ok
+        ? { ok: true, records: reloaded.data, draft }
+        : { ok: false, error: reloaded.error.code, draft });
+      monitorThresholdsLoading = false;
+      monitorThresholdsReopen();
+      return;
+    }
+    if (current.records === null) {
+      // The register read has not landed yet. Running now would report a batch of zero thresholds as
+      // a pass, so the window says what is missing instead.
+      monitorThresholdsState = { ...current, draft, error: "THRESHOLDS_NOT_LOADED" };
+      monitorThresholdsReopen();
+      return;
+    }
+    monitorThresholdsState = { ...current, draft, busy: true, error: null, progress: null };
+    monitorThresholdsReopen();
+    const run = await monitorAllThresholds(
+      aiTransport,
+      state.context,
+      current.records,
+      draft,
+      (done, total) => {
+        monitorThresholdsState = {
+          ...(monitorThresholdsState ?? current),
+          progress: { done, total },
+        };
+        monitorThresholdsReopen();
+      },
+    );
+    if (!run.ok) {
+      // Nothing was written, so the previous run's outcome stays on screen: it still describes a
+      // batch that happened, and replacing it with an empty block would read as "monitored nothing".
+      monitorThresholdsState = {
+        ...current,
+        draft,
+        busy: false,
+        error: run.error.code,
+        progress: null,
+      };
+      monitorThresholdsReopen();
+      return;
+    }
+    // Re-read so the register the dialog counts is the register the server now holds: a monitored
+    // threshold can raise an issue, and a count read from the pre-run list would be stale on repaint.
+    const reread = await loadThresholds(aiTransport, state.context);
+    monitorThresholdsState = monitorThresholdsReadResult(current, reread.ok
+      ? { ok: true, records: reread.data, draft, result: run.data }
+      : { ok: false, error: reread.error.code, draft, result: run.data });
+    monitorThresholdsLoading = false;
+    monitorThresholdsReopen();
+  };
   const applyLevelResources = async (action: LevelResourcesAction, payload: LevelResourcesActionPayload): Promise<void> => {
     const current = currentLevelResourcesState();
     const store = (patch: Partial<LevelResourcesDialogState>) => {
@@ -5449,6 +5560,9 @@ function renderApp(
         if (name === "report-groups") void openReportGroups();
         if (name === "report-batches") void openReportBatches();
         if (name === "level-resources") void openLevelResources();
+        // Tools > Monitor Thresholds reads the register on open, so the dialog never counts a
+        // threshold the store does not hold.
+        if (name === "monitor-thresholds") void openMonitorThresholds();
         if (name === "select-portfolio") void openPortfolioPicker();
         if (name === "summarize") void openSummarize();
         // Tools > Publish > Activity Layouts / Tracking Layouts read their own register on
@@ -5474,6 +5588,9 @@ function renderApp(
       },
       onLevelResources: (action, payload) => {
         void applyLevelResources(action, payload);
+      },
+      onMonitorThresholds: (action, payload) => {
+        void applyMonitorThresholds(action, payload);
       },
       onPortfolio: (action, payload) => {
         void applyPortfolioSelection(action, payload);

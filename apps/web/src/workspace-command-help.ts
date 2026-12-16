@@ -99,6 +99,9 @@ export const COMMAND_HELP_ROWS: Readonly<Record<string, string>> = Object.freeze
   // The same dialog reached through its command id, which is how the shortcut
   // catalogue (Help's <Shift>+<F9> chord, ENG-KEY-K133) dispatches it.
   "dialog.level-resources": "ENG-WS-LEVELING",
+  // Help's F1 on the Monitor Thresholds dialog lands on the thresholds topic, the same page that
+  // carries the dialog reference printed p.103 of 187.
+  "dialog.monitor-thresholds": "ENG-WS-THRESHOLDS",
   "project.baselines": "ENG-WS-BASELINES",
 
   // Dictionaries and tools.

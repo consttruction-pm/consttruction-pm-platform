@@ -9,11 +9,13 @@ import { THRESHOLD_API_VERSION, type ThresholdRecord } from "./workspace-thresho
 import {
   defaultMonitorThresholdsDraft,
   monitorAllThresholds,
+  monitorThresholdsReadResult,
   monitorWindowIssues,
   readMonitorThresholdsForm,
   splitMonitorTargets,
   MONITOR_WINDOW_CHOICES,
   MONITOR_THRESHOLD_FORM_FIELDS,
+  type MonitorThresholdsDialogState,
   type MonitorThresholdsDraft,
 } from "./workspace-monitor-thresholds.js";
 
@@ -236,4 +238,54 @@ test("negative control: a planted empty active set monitors nothing rather than 
   assert.equal(result.data.refusedInactive, 1);
   // Without this line a vacuous "0 monitored, 0 failed" would read like success.
   assert.equal(result.data.outcomes.length, 0);
+});
+
+test("a landed read replaces the listing; a failed read refuses to restate it", () => {
+  const open: MonitorThresholdsDialogState = {
+    records: [record("TH-1", "active")],
+    draft: { windowChoice: "new", fromDate: "2026-01-04", toDate: "2026-02-04" },
+    busy: true,
+    error: "MT_FROM_REQUIRED",
+    result: null,
+    progress: { done: 1, total: 2 },
+  };
+  const landed = monitorThresholdsReadResult(open, { ok: true, records: [record("TH-1", "active"), record("TH-2", "inactive")] });
+  assert.equal(landed.busy, false);
+  assert.equal(landed.error, null);
+  assert.equal(landed.progress, null, "the in-flight counter ends with the batch it counted");
+  assert.deepEqual(landed.records?.map((r) => r.thresholdId), ["TH-1", "TH-2"]);
+  // The operator's choice is leveling-prefrence state (Help's wording for the sibling dialog), so the
+  // read keeps it; the listing is what the read owns.
+  assert.deepEqual(landed.draft, { windowChoice: "new", fromDate: "2026-01-04", toDate: "2026-02-04" });
+
+  // The caller hands over the listing it still holds; only the rule may decide it disappears. A
+  // mutant that trusts the caller passes this line and fails nothing else, which is why it is here.
+  const failed = monitorThresholdsReadResult(open, { ok: false, error: "THRESHOLD_API_UNAVAILABLE" });
+  assert.equal(failed.records, null, "a read that did not land must not leave the old listing countable");
+  assert.equal(failed.error, "THRESHOLD_API_UNAVAILABLE");
+  // Monitor is rendered disabled while records is null, so a stale count can never be acted on.
+});
+
+test("a completed batch's outcome survives a later failed register read", () => {
+  const afterRun: MonitorThresholdsDialogState = {
+    records: [record("TH-1", "active")],
+    draft: defaultMonitorThresholdsDraft(),
+    busy: false,
+    error: null,
+    result: {
+      outcomes: [{ thresholdId: "TH-1", name: "Threshold TH-1", ok: true, code: null, run: null }],
+      monitored: 1,
+      failed: 0,
+      refusedInactive: 0,
+      window: null,
+      windowCarriedToServer: false,
+      levels: { normal: 0, warning: 0, issue: 0, unknown: 1 },
+    },
+    progress: null,
+  };
+  const later = monitorThresholdsReadResult(afterRun, { ok: false, error: "THRESHOLD_API_UNAVAILABLE" });
+  assert.equal(later.result, afterRun.result, "runs that happened are not undone by a read that failed afterwards");
+  assert.equal(later.records, null);
+  const untouched = monitorThresholdsReadResult(afterRun, { ok: true, records: [] });
+  assert.equal(untouched.result, afterRun.result, "a read that names no result keeps the stored one");
 });

@@ -49,6 +49,7 @@ import { type ReportDefinition } from "./workspace-reports.js";
 // The mirror half of the rule is checked against the markup the dialogs actually render.
 import {
   levelResourcesDialogMarkup,
+  monitorThresholdsDialogMarkup,
   reportBatchesDialogMarkup,
   reportGroupsDialogMarkup,
   summarizeDialogMarkup,
@@ -61,6 +62,12 @@ import {
   type LevelResourcesDialogState,
   type LevelingLogDocument,
 } from "./workspace-level-resources.js";
+import {
+  defaultMonitorThresholdsDraft,
+  MONITOR_THRESHOLD_FORM_FIELDS,
+  type MonitorThresholdsDraft,
+} from "./workspace-monitor-thresholds.js";
+
 import {
   defaultSummarizeDraft,
   summarizeReadResult,
@@ -97,6 +104,9 @@ const FAMILIES: Array<{ family: string; stateVars: string[]; readResult: string;
   { family: "level-resources", stateVars: ["levelResourcesState"], readResult: "levelResourcesReadResult", module: "workspace-level-resources.ts" },
   { family: "select-portfolio", stateVars: ["portfolioState"], readResult: "portfolioReadResult", module: "workspace-portfolio.ts" },
   { family: "summarize", stateVars: ["summarizeState"], readResult: "summarizeReadResult", module: "workspace-summarize.ts" },
+  // CB-39 layer 1: the window joins the register the same day its state variable appears in main.ts,
+  // because the census above is what stops a new dialog from shipping an inline literal instead.
+  { family: "monitor-thresholds", stateVars: ["monitorThresholdsState"], readResult: "monitorThresholdsReadResult", module: "workspace-monitor-thresholds.ts" },
 ];
 
 test("CB-37 register: every dialog window main.ts owns names its read-result rule", () => {
@@ -627,4 +637,78 @@ test("CB-37 mirror: main.ts consults the exemption on both sides of the snapshot
     const applied = body.indexOf(write);
     assert.ok(applied > guard, `${name}: the guard sits after ${write}, so the value is already handled by the time it runs`);
   }
+});
+
+// --- CB-39 layer 1: Tools > Monitor Thresholds ---------------------------------------------------
+//
+// Help v26 engineering-v26 printed p.103 of 187 (corpus pages.txt:33364-33375) names this dialog and
+// its five controls. What this file owns for it are the two CB-37 claims restated in its own terms:
+// the markup and the reader have to name the same controls, and a window whose state the host owns
+// must be exempt from the DOM mirror in both halves of that mirror - otherwise a reopened window
+// reports a value the operator never left in the draft. The reader's own behaviour, including the
+// stale pair, is proven in workspace-monitor-thresholds.test.ts, where the record fixtures live.
+
+const monitorVisit = (draft: MonitorThresholdsDraft, extra: Record<string, unknown> = {}) => ({
+  records: [],
+  draft,
+  busy: false,
+  error: null,
+  result: null,
+  progress: null,
+  ...extra,
+});
+
+test("CB-39 Monitor Thresholds renders Help's five controls and agrees with its reader", () => {
+  const markup = monitorThresholdsDialogMarkup(dialogOptions({
+    monitorThresholds: monitorVisit({ windowChoice: "new", fromDate: "2026-01-04", toDate: "2026-02-04" }),
+  }));
+  for (const phrase of [
+    "Use original threshold monitor windows",
+    "Use new threshold monitor window",
+    "From Date",
+    "To Date",
+    "Monitor",
+  ]) {
+    assert.ok(markup.includes(phrase), `Help printed p.103 names "${phrase}" and the window does not render it`);
+  }
+  // A renamed input folds to nothing, so the two halves must be checked against each other rather
+  // than against a copy of the names.
+  assert.deepEqual(
+    mirrorableNames(markup).sort(),
+    [...Object.values(MONITOR_THRESHOLD_FORM_FIELDS)].sort(),
+    "the dialog's controls and readMonitorThresholdsForm disagree on the field names",
+  );
+  assert.ok(
+    markup.includes('value="2026-01-04"') && markup.includes('value="2026-02-04"'),
+    "the new-window choice renders the dates the draft holds",
+  );
+});
+
+test("CB-39 the original-windows choice renders the pair empty and disabled", () => {
+  const markup = monitorThresholdsDialogMarkup(dialogOptions({
+    monitorThresholds: monitorVisit(defaultMonitorThresholdsDraft()),
+  }));
+  assert.equal(mirrorableNames(markup).length, 3, "the pair stays addressable but cannot hold a range nobody chose");
+  for (const name of [MONITOR_THRESHOLD_FORM_FIELDS.fromDate, MONITOR_THRESHOLD_FORM_FIELDS.toDate]) {
+    assert.match(
+      markup,
+      new RegExp(`name="${name}" value="" disabled`),
+      `${name} must render empty and disabled while the original windows are selected`,
+    );
+  }
+});
+
+test("CB-39 Monitor Thresholds is host state in main.ts, exempted and reopened like every sibling", () => {
+  // Both halves of the mirror, not one: the capture is where a stale value is remembered and the
+  // restore is where it is drawn back over the read that just replaced it.
+  const guarded = [...main.matchAll(/if \(owningDialog === "monitor-thresholds"\) return;/g)].length;
+  assert.equal(guarded, 2, "the dialog's controls are host state in the capture and the restore half");
+  assert.ok(
+    main.includes('if (name === "monitor-thresholds") void openMonitorThresholds();'),
+    "opening the row triggers the register read instead of rendering an empty promise",
+  );
+  assert.ok(
+    main.includes('openDesktopDialog(desktopHost, "monitor-thresholds", { notify: false })'),
+    "the window reopens after its read, which is the defect CB-37 closed for the report outlines",
+  );
 });

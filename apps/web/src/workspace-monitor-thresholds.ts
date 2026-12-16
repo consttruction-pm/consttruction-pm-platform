@@ -151,6 +151,71 @@ export type MonitorThresholdsResult = {
 };
 
 /**
+ * The host-owned dialog state, in the shape `workspace-dialogs.ts` renders and `main.ts` stores.
+ * `records` is the register read, never a remembered copy: an unloaded dialog says it is loading
+ * instead of listing thresholds it has not fetched, the way the Level Resources window does.
+ */
+export type MonitorThresholdsDialogState = {
+  records: ThresholdRecord[] | null;
+  draft: MonitorThresholdsDraft;
+  busy: boolean;
+  error: string | null;
+  result: MonitorThresholdsResult | null;
+  progress: { done: number; total: number } | null;
+};
+
+export type MonitorThresholdsAction = "monitor" | "reload";
+
+export type MonitorThresholdsActionPayload = {
+  draft?: MonitorThresholdsDraft;
+};
+
+export function defaultMonitorThresholdsState(): MonitorThresholdsDialogState {
+  return {
+    records: null,
+    draft: defaultMonitorThresholdsDraft(),
+    busy: false,
+    error: null,
+    result: null,
+    progress: null,
+  };
+}
+
+/**
+ * What a register read answered. It is a discriminated union rather than `{ records, error }` pairs
+ * because clearing a failed read is this rule's job: a caller that hands back the listing it already
+ * held must not be able to keep it on screen by forgetting to null it. The first draft of the rule
+ * took `records` either way, the mutation control stayed green on a planted stale-listing defect, and
+ * that is the shape this replaces.
+ */
+export type MonitorThresholdsRead =
+  | { ok: true; records: ThresholdRecord[]; draft?: MonitorThresholdsDraft; result?: MonitorThresholdsResult | null }
+  | { ok: false; error: string; draft?: MonitorThresholdsDraft; result?: MonitorThresholdsResult | null };
+
+/**
+ * The read-result rule for this window, in the shape CB-37 established for every dialog family: the
+ * in-flight patch keeps what the dialog already shows, and a landed read replaces the outcome that
+ * read describes. Two consequences are deliberate. A failed register read clears `records`, because a
+ * count of thresholds the store may no longer hold is a false statement about the project - and
+ * Monitor is disabled until a read lands. A completed batch's `result` survives a later failed read,
+ * because it reports runs that happened, not what the register contains now.
+ */
+export function monitorThresholdsReadResult(
+  current: MonitorThresholdsDialogState,
+  read: MonitorThresholdsRead,
+): MonitorThresholdsDialogState {
+  return {
+    ...current,
+    draft: read.draft ?? current.draft,
+    records: read.ok ? read.records : null,
+    error: read.ok ? null : read.error,
+    result: read.result === undefined ? current.result : read.result,
+    busy: false,
+    progress: null,
+  };
+}
+
+/**
  * Monitor every active threshold of the open project, one POST each, in register order. Sequential rather than
  * Promise.all: each write appends an immutable run and may raise an issue, so a burst would interleave server-side
  * sequence numbers for no user-visible gain. A failure never aborts the batch - it is recorded on that threshold and

@@ -58,6 +58,15 @@ import {
   type LevelResourcesActionPayload,
   type LevelResourcesDialogState,
 } from "./workspace-level-resources.js";
+// CB-39 layer 1: Tools > Monitor Thresholds. The shell owns only the reader and the state shape;
+// the fan-out itself lives in the client module so it is testable without a DOM.
+import {
+  readMonitorThresholdsForm,
+  defaultMonitorThresholdsDraft,
+  type MonitorThresholdsAction,
+  type MonitorThresholdsActionPayload,
+  type MonitorThresholdsDialogState,
+} from "./workspace-monitor-thresholds.js";
 import {
   readPortfolioForm,
   type PortfolioSelectionDialogState,
@@ -304,6 +313,10 @@ export type DesktopCommand =
   // Help v26 chapter 6: Tools > Level Resources reads the catalogue contract
   // and runs the authoritative leveled calculation through the settings CAS.
   | "dialog.level-resources"
+  // Help v26 printed p.103 of 187: Tools > Monitor Thresholds (Alt-T, M) opens a dialog that
+  // monitors all of the open project's thresholds at once. The row used to open the Thresholds
+  // register window, which is a different surface; the register keeps its own rail row.
+  | "dialog.monitor-thresholds"
   // Help v26 (pages.txt:2179-2181) binds Alt-T, Z to Tools > Summarize and gives
   // the fly-out two children, Alt-T, Z, O and Alt-T, Z, A. All three reach the
   // same dialog over `p6-summarize.v1`; the two children carry their scope in the
@@ -527,6 +540,8 @@ export type DesktopShellState = {
    */
   codeDictionaries?: Partial<Record<CodeDictionaryDialogName, CodeDictionaryDialogState | null>> | null;
   levelResources?: LevelResourcesDialogState | null;
+  /** Tools > Monitor Thresholds (Help printed p.103 of 187): the window's own host state. */
+  monitorThresholds?: MonitorThresholdsDialogState | null;
   /**
    * File > Select Project Portfolio: the session's portfolio list and current choice, read
    * and stored by the host. Absent means the dialog has not been opened this session.
@@ -623,6 +638,8 @@ export type DesktopShellHandlers = {
    * calculation, and the priority-* actions edit the draft's row list.
    */
   onLevelResources?: (action: LevelResourcesAction, payload: LevelResourcesActionPayload) => void;
+  /** Monitor/Reload for Tools > Monitor Thresholds; the host does every write and read. */
+  onMonitorThresholds?: (action: MonitorThresholdsAction, payload: MonitorThresholdsActionPayload) => void;
   /**
    * File > Select Project Portfolio submit. "select" stores the session's current portfolio
    * and applies Help's consequence (close the open projects, then show that portfolio's
@@ -1641,7 +1658,11 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
         // without project.run_global_change sees the writes disabled with that privilege
         // named, so this row opens for everyone the way chunk 482 describes.
         { id: "tools.global-change", label: { en: "Global Change…", fa: "تغییر سراسری…" }, command: "tools.global-change" },
-        { id: "tools.monitor-thresholds", label: { en: "Monitor Thresholds…", fa: "پایش آستانه‌ها…" }, window: "thresholds" },
+        // Help v26 printed p.103 of 187 names this row's own dialog: "Use the Monitor Thresholds
+        // dialog box to monitor all of the open project's thresholds at once" (pages.txt:33364-33366).
+        // Opening the Thresholds register instead was a stand-in: the register edits definitions, the
+        // dialog runs a monitor over them. The register keeps its own rail row (nav.thresholds, K103).
+        { id: "tools.monitor-thresholds", label: { en: "Monitor Thresholds…", fa: "پایش آستانه‌ها…" }, command: "dialog.monitor-thresholds" },
         // Help v26 calls this row Issue Navigation on the hot-key page (pages.txt:2186, Page 16 of 93,
         // Alt-T, I) and Issue Navigator in the task text (pages.txt:16700) and the dialog reference
         // (pages.txt:32776). It is one window over the issues of every project the session can reach,
@@ -2715,6 +2736,12 @@ export type DesktopDialogName = "shortcuts" | "about" | "filters" | "group-sort"
   // list a chart box paints. Distinct from the User Preferences fieldset, which only ticks
   // which types appear and cannot set a width, a height or an order.
   | "chart-box-template"
+  // CB-39 layer 1: Tools > Monitor Thresholds. Help v26 engineering-v26 printed p.103 of 187
+  // (corpus pages.txt:33364-33375) gives this dialog five controls verbatim - the two window
+  // choices, From Date, To Date and Monitor - and printed p.46 of 61 gives the procedure. It is a
+  // dialog over the open project's thresholds, not the Thresholds register window (K103's rail row),
+  // so it has its own name instead of reusing that window target.
+  | "monitor-thresholds"
   | "publish-announcement";
 
 type FilterDialogSnapshot = {
@@ -3024,6 +3051,7 @@ function dialogNameForCommand(command: string): DesktopDialogName | null {
     case "dialog.resource-codes": return "resource-codes";
     case "dialog.project-codes": return "project-codes";
     case "dialog.level-resources": return "level-resources";
+    case "dialog.monitor-thresholds": return "monitor-thresholds";
     // Tools > Summarize's bare row (Alt-T, Z, and the toolbar icon) opens the
     // dialog. Help's two fly-out children deliberately fall through to
     // handlers.onCommand instead: they address the same dialog with a different
@@ -3983,6 +4011,24 @@ function bindHost(host: HTMLElement): void {
       const action = String(data.get("levelResourcesAction") ?? "reload");
       runtime?.handlers.onLevelResources?.(
         action === "run" ? "run" : "reload",
+        { draft },
+      );
+      return;
+    }
+    // Tools > Monitor Thresholds (Help v26 printed p.103 of 187): the window's three controls are
+    // host state folded on every submit, exactly as the Level Resources form does, because the
+    // shell repaints the dialog and the browser hands the inputs back the last typed value. Monitor
+    // runs the batch through the shipped monitor contract; Reload re-reads the register. The shell
+    // fetches nothing and never claims a threshold was monitored - the host's result does.
+    if (dialogName === "monitor-thresholds") {
+      const previous = runtime?.state.monitorThresholds ?? null;
+      const draft = readMonitorThresholdsForm(
+        data,
+        previous?.draft ?? defaultMonitorThresholdsDraft(),
+      );
+      const action = String(data.get("monitorThresholdsAction") ?? "reload");
+      runtime?.handlers.onMonitorThresholds?.(
+        action === "monitor" ? "monitor" : "reload",
         { draft },
       );
       return;
