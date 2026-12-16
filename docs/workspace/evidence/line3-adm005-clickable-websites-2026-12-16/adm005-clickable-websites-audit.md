@@ -273,3 +273,39 @@ describe, and obeyed by the two gestures over the three record surfaces this dep
 while "opens the right URL" remains unproven on a browser. Not `VERIFIED`. The reference blob stays untouched,
 the dated §2.1 history row says the same thing in one cell, no row is added to the browser-suite register
 because no browser walk ran, and this section is the source those rows quote.
+
+## 8. Landing
+
+PR #2489 squashed onto main as `317c83c79`, whose parent is the base `2491fb788`. The proof that a squash makes
+unanswerable — "is the gated head an ancestor of main?" — is replaced by the equality that does answer it, in
+`adm005-landing-proof.py` (transcript `adm005-landing-proof.txt`, `proof_exit=0`):
+
+- the tree of the gated head `88e6d1fa8`, the tree `git merge-tree --write-tree origin/main HEAD` predicted
+  before the merge, and the tree of the landed commit are one object: `33cfeb0b8d9ab3a46c4418de9c4464d5cfa92cad`;
+- `git diff --name-only 2491fb788 317c83c79` names exactly the unit's 26 paths, and every one of them carries
+  the same blob on both sides — `per_file_blob_identity paths=26 mismatches=0`;
+- two controls fire in the same run, because "all identical" is only evidence if the test can see a difference:
+  the matrix file's blob moves from `9ccf2c2ce` on the pre-merge main to `c0d5dca8b` on the landed commit, and
+  the corpus blob `docs/reference/help/engineering-v26/pages.txt` is `45e98cc37` on both.
+
+Landing changes nothing about §7. Row 130 stays `WIRED_WRITE`; the Chromium walk, the hosted CI leg, the full
+python suite, and decisions D1-D6 are exactly as unresolved on `317c83c79` as they were on `88e6d1fa8`.
+
+## 9. The landing record, checked on the committed blob
+
+The matrix edits were applied by a guarded splice, which proves the edit it made. It does not prove the file a
+reader of main receives is still a table, so `adm005-matrix-postcommit.py` reads `git show HEAD:` — the
+committed object rather than the working copy — and reports `matrix_postcommit problems=0`,
+`postcommit_exit=0` (transcript `adm005-matrix-postcommit.txt`):
+
+- the ADM-005 row has 6 cells and the main table header has 6 (`header_cells=6 row130_cells=6`), so neither
+  splice opened a cell boundary; the status cell still opens `WIRED_WRITE`, and every `VERIFIED` in the row
+  sits inside a negation, which the script treats as a failure if it ever stands alone;
+- the history table carries exactly one ADM-005 row of 4 parts, newest first, and the landing SHA appears
+  three times: the row's status cell plus the two mentions in the dated sentence that names it and its diff
+  range;
+- the control fires: appending one pipe to the same row moves the count from 6 to 7, so the equal-count
+  verdict is a measurement and not a script that cannot see a broken table.
+
+This section records the shape of the ledger. It walks no browser, runs no suite, and changes no status.
+
