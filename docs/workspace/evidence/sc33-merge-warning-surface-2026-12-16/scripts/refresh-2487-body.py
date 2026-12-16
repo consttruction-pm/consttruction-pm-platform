@@ -120,13 +120,20 @@ def find_census_logs():
 cands = []
 for p in find_census_logs():
     head = p.stem.split("-", 2)[-1]
-    if head == tip and p.is_file():
-        text = p.read_text(encoding="utf-8", errors="replace")
-        if "CENSUS rc=0" in text:
-            cands.append((p.stat().st_mtime, p, text))
+    if not p.is_file() or not re.fullmatch(r"[0-9a-f]{7,40}", head):
+        continue
+    text = p.read_text(encoding="utf-8", errors="replace")
+    if "CENSUS rc=0" not in text:
+        print("  skip %s: %s" % (p.name, "no CENSUS line" if "CENSUS rc=" not in text
+                                 else "its CENSUS line is not a passing rc"))
+        continue
+    if subprocess.run(["git", "-C", str(WT), "merge-base", "--is-ancestor", head, "HEAD"]).returncode:
+        print("  skip %s: it measures %s, which is not in this branch" % (p.name, head))
+        continue
+    cands.append((int(git("show", "-s", "--format=%ct", head)), p, text))
 if not cands:
-    raise SystemExit("ABORT: no `ci-head-%s.txt` with a passing CENSUS line — run scripts/ci-census-sc33.py on the tip "
-                     "before refreshing the body" % tip)
+    raise SystemExit("ABORT: no `ci-head-<ancestor>.txt` with a passing CENSUS line — run scripts/ci-census-sc33.py on a "
+                     "pushed head before refreshing the body")
 cands.sort()
 clog = cands[-1][1]
 crel = clog.relative_to(WT / UNIT).as_posix()
