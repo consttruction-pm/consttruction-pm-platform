@@ -1,0 +1,207 @@
+# CI leg census for PR #2492, attributed to the sha it measured: 2dfbfeda5606a69df480449506f58839e6446b87
+# clone head at run time=af6b7d5baeaefd80ee0d2be33ecf260528e266a3
+# taken_at=2026-12-16T12:42:07Z (UTC)  instrument=ledger-ci-leg.py  usage: py -3 ledger-ci-leg.py [out] [sha]
+# read-only: gh GETs + one unauthenticated GET of the preview host
+
+gh pr view 2492 --json mergeable,mergeStateStatus,state,headRefOid exit=0
+  {"headRefOid":"af6b7d5baeaefd80ee0d2be33ecf260528e266a3","mergeStateStatus":"UNSTABLE","mergeable":"MERGEABLE","state":"OPEN"}
+
+checks=9 pass=6 pending=3
+  Vercel Preview Comments        pass       SUCCESS      https://vercel.com/github
+  typecheck (apps/web)           pass       SUCCESS      https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49797945832/job/153422246740
+  typecheck (apps/client-sync)   pass       SUCCESS      https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49797945832/job/153422247174
+  test (3.12)                    pending    IN_PROGRESS  https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49797945823/job/153422246712
+  typecheck (apps/desktop)       pass       SUCCESS      https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49797945832/job/153422247121
+  typecheck (apps/mobile)        pass       SUCCESS      https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49797945832/job/153422247148
+  test (3.11)                    pending    IN_PROGRESS  https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49797945823/job/153422246286
+  test (3.13)                    pending    IN_PROGRESS  https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49797945823/job/153422246809
+  Vercel – cubi-web-preview      pass       SUCCESS      https://vercel.com/hasan-28ad/cubi-web-preview/97AwTTHTisNpnaekDcusGabotAhG
+
+=== check-runs attached to 2dfbfeda5 (per-sha attribution) ===
+  Vercel Preview Comments        status=completed    conclusion=success    https://github.com/consttruction-pm/consttruction-pm-platform/runs/153412474714
+  test (3.13)                    status=completed    conclusion=success    https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49794914165/job/153411742441
+  test (3.12)                    status=completed    conclusion=success    https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49794914165/job/153411742364
+  typecheck (apps/desktop)       status=completed    conclusion=success    https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49794914114/job/153411741839
+  typecheck (apps/web)           status=completed    conclusion=success    https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49794914114/job/153411741838
+  typecheck (apps/client-sync)   status=completed    conclusion=success    https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49794914114/job/153411741619
+  test (3.11)                    status=completed    conclusion=success    https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49794914165/job/153411741429
+  typecheck (apps/mobile)        status=completed    conclusion=success    https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49794914114/job/153411741073
+
+=== runs this head triggered: job status and STEP COUNTS ===
+RUN 49794914114 name=Client Typecheck head=2dfbfeda5606a69df480449506f58839e6446b87 event=pull_request status=completed conclusion=success attempt=1 created=2026-12-16T12:19:03Z
+  job=typecheck (apps/mobile)        status=completed    conclusion=success    steps=9 https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49794914114/job/153411741073
+      step 1  completed    success    Set up job
+      step 2  completed    success    Checkout
+      step 3  completed    success    Set up Node
+      step 4  completed    success    Install dependencies
+      step 5  completed    success    Typecheck
+      step 6  completed    success    Runtime tests
+      step 11 completed    success    Post Set up Node
+      step 12 completed    success    Post Checkout
+      step 13 completed    success    Complete job
+  job=typecheck (apps/client-sync)   status=completed    conclusion=success    steps=9 https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49794914114/job/153411741619
+      step 1  completed    success    Set up job
+      step 2  completed    success    Checkout
+      step 3  completed    success    Set up Node
+      step 4  completed    success    Install dependencies
+      step 5  completed    success    Typecheck
+      step 6  completed    success    Runtime tests
+      step 11 completed    success    Post Set up Node
+      step 12 completed    success    Post Checkout
+      step 13 completed    success    Complete job
+  job=typecheck (apps/web)           status=completed    conclusion=success    steps=9 https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49794914114/job/153411741838
+      step 1  completed    success    Set up job
+      step 2  completed    success    Checkout
+      step 3  completed    success    Set up Node
+      step 4  completed    success    Install dependencies
+      step 5  completed    success    Typecheck
+      step 6  completed    success    Runtime tests
+      step 11 completed    success    Post Set up Node
+      step 12 completed    success    Post Checkout
+      step 13 completed    success    Complete job
+  job=typecheck (apps/desktop)       status=completed    conclusion=success    steps=9 https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49794914114/job/153411741839
+      step 1  completed    success    Set up job
+      step 2  completed    success    Checkout
+      step 3  completed    success    Set up Node
+      step 4  completed    success    Install dependencies
+      step 5  completed    success    Typecheck
+      step 6  completed    success    Runtime tests
+      step 11 completed    success    Post Set up Node
+      step 12 completed    success    Post Checkout
+      step 13 completed    success    Complete job
+
+RUN 49794914165 name=ConstructionPM CI head=2dfbfeda5606a69df480449506f58839e6446b87 event=pull_request status=completed conclusion=success attempt=1 created=2026-12-16T12:19:03Z
+  job=test (3.11)                    status=completed    conclusion=success    steps=10 https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49794914165/job/153411741429
+      step 1  completed    success    Set up job
+      step 2  completed    success    Initialize containers
+      step 3  completed    success    Checkout
+      step 4  completed    success    Set up Python
+      step 5  completed    success    Install package and test dependencies
+      step 6  completed    success    Run test suite
+      step 10 completed    success    Post Set up Python
+      step 11 completed    success    Post Checkout
+      step 12 completed    success    Stop containers
+      step 13 completed    success    Complete job
+  job=test (3.12)                    status=completed    conclusion=success    steps=10 https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49794914165/job/153411742364
+      step 1  completed    success    Set up job
+      step 2  completed    success    Initialize containers
+      step 3  completed    success    Checkout
+      step 4  completed    success    Set up Python
+      step 5  completed    success    Install package and test dependencies
+      step 6  completed    success    Run test suite
+      step 10 completed    success    Post Set up Python
+      step 11 completed    success    Post Checkout
+      step 12 completed    success    Stop containers
+      step 13 completed    success    Complete job
+  job=test (3.13)                    status=completed    conclusion=success    steps=10 https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49794914165/job/153411742441
+      step 1  completed    success    Set up job
+      step 2  completed    success    Initialize containers
+      step 3  completed    success    Checkout
+      step 4  completed    success    Set up Python
+      step 5  completed    success    Install package and test dependencies
+      step 6  completed    success    Run test suite
+      step 10 completed    success    Post Set up Python
+      step 11 completed    success    Post Checkout
+      step 12 completed    success    Stop containers
+      step 13 completed    success    Complete job
+
+RUN 49797945823 name=ConstructionPM CI head=af6b7d5baeaefd80ee0d2be33ecf260528e266a3 event=pull_request status=in_progress conclusion=None attempt=1 created=2026-12-16T12:35:30Z
+  job=test (3.11)                    status=in_progress  conclusion=None       steps=9 https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49797945823/job/153422246286
+      step 1  completed    success    Set up job
+      step 2  completed    success    Initialize containers
+      step 3  completed    success    Checkout
+      step 4  completed    success    Set up Python
+      step 5  completed    success    Install package and test dependencies
+      step 6  in_progress  None       Run test suite
+      step 10 pending      None       Post Set up Python
+      step 11 pending      None       Post Checkout
+      step 12 pending      None       Stop containers
+  job=test (3.12)                    status=in_progress  conclusion=None       steps=9 https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49797945823/job/153422246712
+      step 1  completed    success    Set up job
+      step 2  completed    success    Initialize containers
+      step 3  completed    success    Checkout
+      step 4  completed    success    Set up Python
+      step 5  completed    success    Install package and test dependencies
+      step 6  in_progress  None       Run test suite
+      step 10 pending      None       Post Set up Python
+      step 11 pending      None       Post Checkout
+      step 12 pending      None       Stop containers
+  job=test (3.13)                    status=in_progress  conclusion=None       steps=9 https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49797945823/job/153422246809
+      step 1  completed    success    Set up job
+      step 2  completed    success    Initialize containers
+      step 3  completed    success    Checkout
+      step 4  completed    success    Set up Python
+      step 5  completed    success    Install package and test dependencies
+      step 6  in_progress  None       Run test suite
+      step 10 pending      None       Post Set up Python
+      step 11 pending      None       Post Checkout
+      step 12 pending      None       Stop containers
+
+RUN 49797945832 name=Client Typecheck head=af6b7d5baeaefd80ee0d2be33ecf260528e266a3 event=pull_request status=completed conclusion=success attempt=1 created=2026-12-16T12:35:30Z
+  job=typecheck (apps/web)           status=completed    conclusion=success    steps=9 https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49797945832/job/153422246740
+      step 1  completed    success    Set up job
+      step 2  completed    success    Checkout
+      step 3  completed    success    Set up Node
+      step 4  completed    success    Install dependencies
+      step 5  completed    success    Typecheck
+      step 6  completed    success    Runtime tests
+      step 11 completed    success    Post Set up Node
+      step 12 completed    success    Post Checkout
+      step 13 completed    success    Complete job
+  job=typecheck (apps/desktop)       status=completed    conclusion=success    steps=9 https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49797945832/job/153422247121
+      step 1  completed    success    Set up job
+      step 2  completed    success    Checkout
+      step 3  completed    success    Set up Node
+      step 4  completed    success    Install dependencies
+      step 5  completed    success    Typecheck
+      step 6  completed    success    Runtime tests
+      step 11 completed    success    Post Set up Node
+      step 12 completed    success    Post Checkout
+      step 13 completed    success    Complete job
+  job=typecheck (apps/mobile)        status=completed    conclusion=success    steps=9 https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49797945832/job/153422247148
+      step 1  completed    success    Set up job
+      step 2  completed    success    Checkout
+      step 3  completed    success    Set up Node
+      step 4  completed    success    Install dependencies
+      step 5  completed    success    Typecheck
+      step 6  completed    success    Runtime tests
+      step 11 completed    success    Post Set up Node
+      step 12 completed    success    Post Checkout
+      step 13 completed    success    Complete job
+  job=typecheck (apps/client-sync)   status=completed    conclusion=success    steps=9 https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49797945832/job/153422247174
+      step 1  completed    success    Set up job
+      step 2  completed    success    Checkout
+      step 3  completed    success    Set up Node
+      step 4  completed    success    Install dependencies
+      step 5  completed    success    Typecheck
+      step 6  completed    success    Runtime tests
+      step 11 completed    success    Post Set up Node
+      step 12 completed    success    Post Checkout
+      step 13 completed    success    Complete job
+
+=== Vercel: what the bot actually reported for this head ===
+  comment @ 2026-12-16T12:18:01Z: Deployment failed for project [consttruction-pm-platform-web](https://vercel.com/foroughichamshir-7811/consttruction-pm-platform-web) with the following error:
+  comment @ 2026-12-16T12:18:02Z: Deployment failed for project [consttruction-pm-platform-public](https://vercel.com/foroughichamshir-7811/consttruction-pm-platform-public) with the following e
+  project=cubi-web-preview state=None previewUrl=cubi-web-preview-git-docs-line3-ledger-reconc-f4e9dc-hasan-28ad.vercel.app inspectUrl=-
+
+=== is the preview reachable unauthenticated? (single GET, no writes) ===
+  url=https://cubi-web-preview-git-docs-line3-ledger-reconc-f4e9dc-hasan-28ad.vercel.app/ http_code=200 final_url=https://vercel.com/login?next=%2Fsso-api%3Furl%3Dhttps%253A%252F%252Fcubi-web-preview-git-docs-line3-ledger-reconc-f4e9dc-hasan-28ad.vercel.app%252F%26nonce%3Db17b21db735c15f6b336d3cc395aad247a2f462f0ac6332a3a23ceb5f6b05336 content_type=text/html; charset=utf-8
+  redirected_to_vercel_sso=True
+
+=== repository-wide census, last 100 workflow runs of any branch ===
+total=100 failure=73  success=25  None=2
+by workflow (name, conclusion) -> count:
+  Client Typecheck                   failure    23
+  Client Typecheck                   success    10
+  ConstructionPM CI                  None       2
+  ConstructionPM CI                  failure    25
+  ConstructionPM CI                  success    6
+  ConstructionPM Web CI              failure    22
+  ConstructionPM Web CI              success    4
+  Graph Update: pip in /., /apps/web success    1
+  PostgreSQL Integration             failure    2
+  PostgreSQL Integration             success    2
+  PostgreSQL Sync State Integration  failure    1
+  PostgreSQL Sync State Integration  success    1
+  Runner Diagnostic                  success    1
+
