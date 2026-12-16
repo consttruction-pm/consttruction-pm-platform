@@ -119,6 +119,11 @@ section 2.1, and the affected-row count stays 82.
   is the fetch-independent axis and is what the counts use.
 * The census counts 118 section 2.1 rows on this branch against 117 at the pinned ref because this unit
   adds one row; the row is hex-free, which the scope tool enforces.
+* `witness-gate.txt` is the gate's own stdout, and the digest leg hashes every authored path at `HEAD`,
+  including that transcript. A file cannot contain its own final digest, so the transcript's line for
+  `witness-gate.txt` is the version one commit earlier; every other line is the head's. Re-running the
+  gate at a committed head reproduces the transcript with that single line changed, which is the
+  expected shape rather than a drift.
 * No witness was produced, no requirement row moved, and nothing in this unit promotes a row toward
   `VERIFIED`. Rows WS-008, ACT-018, ACT-019, ACT-020 and ACT-021 keep the status they had.
 * One defect of my own during the previous unit is recorded in the ledger-reconcile bundle, not here:
@@ -149,4 +154,11 @@ py -3 docs/workspace/evidence/line3-witness-reachability-2026-12-16/ledger-witne
 py -3 docs/workspace/evidence/line3-witness-reachability-2026-12-16/ledger-witness-scope.py
 py -3 docs/workspace/evidence/line3-witness-reachability-2026-12-16/ledger-witness-scope.py --selftest
 py -3 docs/workspace/evidence/line3-witness-reachability-2026-12-16/ledger-witness-gate.py
+```
+
+After the merge, the landing itself is predicted and proved by:
+
+```
+py -3 docs/workspace/evidence/line3-witness-reachability-2026-12-16/ledger-witness-landing-proof.py --predict --pr <n>
+py -3 docs/workspace/evidence/line3-witness-reachability-2026-12-16/ledger-witness-landing-proof.py --prove <landed-sha>
 ```
