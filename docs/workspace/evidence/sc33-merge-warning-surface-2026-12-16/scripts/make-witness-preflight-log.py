@@ -96,6 +96,11 @@ block("arm-sc33.ps1 -Pin deadbeef (wrong pin must abort, rc 1)",
 block("s15-marker-preflight.py (the leg's Persian markers against the dialog's own strings, with both drift kinds "
       "planted)",
       [PY, "-B", str(S / "s15-marker-preflight.py"), str(ROOT)], 0)
+block("sc33-fixlog-splice.py --selftest (placement between two headers, plus two refusals)",
+      [PY, "-B", str(S / "sc33-fixlog-splice.py"), "--selftest"], 0)
+block("sc33-fixlog-splice.py --dry --allow-todo on today's ledger (SC-32 is not in it while #2480 is open, so it "
+      "must refuse)",
+      [PY, "-B", str(S / "sc33-fixlog-splice.py"), str(ROOT), "--dry", "--allow-todo"], 2)
 block("run-gates-sc33.py armed without the flag (must stop at the order guard, rc 2)",
       [PY, "-B", str(S / "run-gates-sc33.py"), str(S / "guard.log")], 2)
 block("run-gates-sc33.py --preflight --ignore-order on the clean lane (must report head, deps, floors)",
