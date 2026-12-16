@@ -1,6 +1,6 @@
-gate head=f30c00432
+gate head=14ffae8c1
 
-origin_main=f30c00432
+origin_main=de89f2420
 
 
 [1] compile sweep over this bundle
@@ -60,8 +60,25 @@ COMPILE_SCANNED=4 COMPILE_FAILED=0
   scope control: arabic_or_cjk_lines base=11 head=11 newly_added=0 (the 11 already on main are other units' quoted Persian UI strings, untouched here)
 
 [8] ownership of the touched paths
-  tracked_changed=1 untracked_in_bundle=15
+  merge_base=f30c00432 (main moved since this branch was cut, so the ownership census runs from the merge-base; origin/main's newer commits are not this branch's edits)
+  committed_by_this_branch=16 dirty_now=4
+  changed_total=16 untracked_in_bundle=0
     M docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md
+    M docs/workspace/evidence/line3-evidence-bundle-map-2026-12-16/bundle-appendix.md
+    M docs/workspace/evidence/line3-evidence-bundle-map-2026-12-16/history-row.md
+    M docs/workspace/evidence/line3-evidence-bundle-map-2026-12-16/ledger-appendix-splice.py
+    M docs/workspace/evidence/line3-evidence-bundle-map-2026-12-16/ledger-bundle-map-audit.md
+    M docs/workspace/evidence/line3-evidence-bundle-map-2026-12-16/ledger-bundle-map-main.txt
+    M docs/workspace/evidence/line3-evidence-bundle-map-2026-12-16/ledger-bundle-map-reemit-control.txt
+    M docs/workspace/evidence/line3-evidence-bundle-map-2026-12-16/ledger-bundle-map-worktree.txt
+    M docs/workspace/evidence/line3-evidence-bundle-map-2026-12-16/ledger-bundle-map.py
+    M docs/workspace/evidence/line3-evidence-bundle-map-2026-12-16/ledger-map-gate.py
+    M docs/workspace/evidence/line3-evidence-bundle-map-2026-12-16/ledger-map-gate.txt
+    M docs/workspace/evidence/line3-evidence-bundle-map-2026-12-16/ledger-map-scope.py
+    M docs/workspace/evidence/line3-evidence-bundle-map-2026-12-16/ledger-map-scope.txt
+    M docs/workspace/evidence/line3-evidence-bundle-map-2026-12-16/ledger-map-shape.txt
+    M docs/workspace/evidence/line3-evidence-bundle-map-2026-12-16/ledger-reconcile-scope-rerun.txt
+    M docs/workspace/evidence/line3-evidence-bundle-map-2026-12-16/ledger-scope-drift.txt
   outside_line3_ownership=none
 
 [9] digests of the gated content (so a later reader can prove the commit is what was run)
@@ -69,14 +86,14 @@ COMPILE_SCANNED=4 COMPILE_FAILED=0
   bundle-appendix.md                 069c99552ecb4740
   history-row.md                     440692f06047bd37
   ledger-appendix-splice.py          6f2e7265682c9c9e
-  ledger-bundle-map-audit.md         f12bb92a46ca9280
+  ledger-bundle-map-audit.md         ebd47e7e2abe4c3e
   ledger-bundle-map-main.txt         c2edb1bbd91254b3
   ledger-bundle-map-reemit-control.txt 9085cd29789cd4c3
   ledger-bundle-map-worktree.txt     b3cdbb55c010480a
   ledger-bundle-map.py               1516f70486e4fcc1
-  ledger-map-gate.py                 2cb640c1fd086c6c
+  ledger-map-gate.py                 b12ce715abd44753
   ledger-map-scope.py                2d14f2b76eed9a3b
-  ledger-map-scope.txt               e161b3b85fab1a1c
+  ledger-map-scope.txt               3e3a3f00641feede
   ledger-map-shape.txt               0673e73bbaa41a0a
   ledger-reconcile-scope-rerun.txt   387e310fe6087289
   ledger-scope-drift.txt             69a47ad4c9109ca9

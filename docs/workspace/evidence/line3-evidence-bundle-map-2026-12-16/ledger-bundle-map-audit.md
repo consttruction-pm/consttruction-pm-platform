@@ -81,7 +81,7 @@ history table is the base table with exactly one row at the top.
 | census pair | gate step 5 | `named=19 absent=29` at `origin/main`, `named=48 absent=0` in the spliced tree |
 | determinism | gate step 6 | re-emit against `origin/main` reproduces `bundle-appendix.md` byte for byte (4,834 bytes) |
 | comparator not blind | gate step 6 | one planted byte makes the re-emitted table differ |
-| ownership | gate step 8 | one tracked change (the matrix) plus this bundle; `outside_line3_ownership=none` |
+| ownership | gate step 8 | sixteen paths, all the matrix or this bundle; `outside_line3_ownership=none`. Main moved to `de89f2420` (PR #2481, deployment registers) while this unit was being gated; that commit touches no ledger path, its matrix blob is the same `44495558c226`, and it added no dated evidence bundle - the census re-run against it still reads `named=19 absent=29` with the same owner split. The ownership step therefore measures from the merge-base `f30c00432`, not from `origin/main`, so another line's newer commits are not counted as this branch's edits. |
 
 ## 5. Disclosures
 

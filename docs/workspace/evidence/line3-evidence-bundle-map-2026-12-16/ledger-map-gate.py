@@ -61,6 +61,13 @@ def run(args, cwd=ROOT):
     return r.returncode, ((r.stdout or "") + (r.stderr or ""))
 
 
+def paths(args, cwd=ROOT):
+    """Line-per-path from a git command's stdout only, with the trailing newline removed."""
+    r = subprocess.run(args, cwd=cwd, capture_output=True, text=True,
+                       encoding="utf-8", errors="replace")
+    return [l.strip() for l in (r.stdout or "").splitlines() if l.strip()]
+
+
 def needle(out, want):
     for l in out.splitlines():
         if want in l:
@@ -168,12 +175,18 @@ def main():
     ok &= "newly_added=0" in line
 
     print("\n[8] ownership of the touched paths")
-    changed = run(["git", "diff", "--name-only", "origin/main"])[1].splitlines()
-    untracked = [u.strip() for u in run(["git", "ls-files", "--others", "--exclude-standard", REL])[1].splitlines()]
+    mb = paths(["git", "merge-base", "origin/main", "HEAD"])[0]
+    print("  merge_base=%s (main moved since this branch was cut, so the ownership census runs from "
+          "the merge-base; origin/main's newer commits are not this branch's edits)" % mb[:9])
+    committed = paths(["git", "diff", "--name-only", mb, "HEAD", "--"])
+    dirty = paths(["git", "diff", "--name-only", "HEAD", "--"])
+    untracked = paths(["git", "ls-files", "--others", "--exclude-standard", "--", REL])
+    changed = committed + [d for d in dirty if d not in committed]
+    print("  committed_by_this_branch=%d dirty_now=%d" % (len(committed), len(dirty)))
     allowed = (NAME, REL)
     stray = [p for p in changed + untracked if not any(p.startswith(a) for a in allowed)]
-    print("  tracked_changed=%d untracked_in_bundle=%d" % (len(changed), len(untracked)))
-    for p in changed:
+    print("  changed_total=%d untracked_in_bundle=%d" % (len(changed), len(untracked)))
+    for p in committed:
         print("    M %s" % p)
     print("  outside_line3_ownership=%s" % (stray or "none"))
     ok &= not stray
