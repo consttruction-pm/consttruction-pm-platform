@@ -31,6 +31,7 @@ from construction_pm.ai_action_activity_tools import (
 from construction_pm.ai_action_comparison_tools import (
     ProjectComparisonDependencies,
 )
+from construction_pm.ai_action_coaching_tools import build_coaching_dependencies
 from construction_pm.ai_action_form_tools import FormToolDependencies
 from construction_pm.ai_action_report_intelligence_tools import (
     REPORT_TOOL_NAMES,
@@ -48,6 +49,7 @@ from construction_pm.application.authorization import (
     default_project_policy,
 )
 from construction_pm.backend_p0.transactions import SQLiteTransactionManager
+from construction_pm.coaching_persistence import SQLiteCoachingSessionStore
 from construction_pm.ai_gateway import CapabilityRegistry
 from construction_pm.form_builder_api import FormBuilderAPI
 from construction_pm.form_builder_repository import SQLiteFormBuilderRepository
@@ -169,6 +171,14 @@ def _compose_connector_tools(tmp_path: Path) -> tuple[AIActionToolDefinition, ..
         project_comparison=comparison,
         form_tools=forms,
         report_intelligence=reports,
+        # The connector composes coaching over the journal store on its own connection, which is
+        # the composition this guard has to see: coaching needs no project register, so it is the
+        # one family the connector builds from a store alone.
+        coaching=build_coaching_dependencies(
+            session_store=SQLiteCoachingSessionStore(connection),
+            authorization_policy=policy,
+            project_access=project_access,
+        ),
     )
 
 
