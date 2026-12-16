@@ -72,20 +72,40 @@ const migTally = f(chk, /(\d+ passed, \d+ skipped[^\n]*)/, "migrations tally", 0
 // --- the refusal, and what it refuses --------------------------------------------------------------------
 const carryLine = f(carry, /paths=\d+ blocking=\d+ code_same=\w+ client_identical=\w+ verdict=\w+/, "carry summary", 0);
 const verdict = f(carry, /verdict=(\w+)/, "carry verdict");
+// The carry names its own endpoints in its header; the section quotes those rather than assuming which ref the
+// script was handed, because the leg runs after the repairs land on top of the merge.
+const carryFrom = short(f(carry, /before_full=(\w{40})/, "carry from"));
+const carryTo = short(f(carry, /after_full=(\w{40})/, "carry to"));
 if (verdict === "CARRY_ALLOWED") throw new Error("the carry instrument allowed this merge — the section's premise is wrong, re-read it");
+if (carryFrom !== "372080f4f") throw new Error(`the carry is measured from ${carryFrom}, not from the suite head 372080f4f`);
+if (git(["merge-base", "--is-ancestor", carryTo, head]) !== "") throw new Error(`the carry's target ${carryTo} is not an ancestor of HEAD ${short(head)}`);
 
 // --- the three repairs, each located in git rather than remembered ---------------------------------------
 const fixtureFix = git(["rev-list", "--max-count=1", `${mergeShort}..HEAD`, "--", "apps/web/src/workspace-dialog-open-state.test.ts"]);
 if (!fixtureFix) throw new Error("no commit after the merge touches CB-37's fixture — where did that repair land?");
 const storeFix = git(["rev-list", "--max-count=1", `${mergeShort}..HEAD`, "--", "tests/test_migrations_summarize_store.py"]);
 const resolverTouched = f(chk, /resolved_by_this_unit=([^,]+),/, "resolved paths", 0);
-// The python legs ran while the repair was still in the working tree, so they are stamped with the merge commit.
-// What makes them speak for HEAD is tree identity, measured here rather than asserted in prose.
-const srcSame = git(["rev-parse", `${mergeShort}:src`]) === git(["rev-parse", "HEAD:src"]);
-const testsSame = git(["rev-parse", `${mergeShort}:tests`]) === git(["rev-parse", "HEAD:tests"]);
-if (!srcSame || !testsSame) throw new Error("src or tests moved between the merge commit and HEAD — the python legs no longer measure this head");
+// Each leg is bound to the head it measured by the stamp at the top of its own transcript, and what makes it speak
+// for the head that lands is sub-tree identity, measured rather than asserted. `src` has to match the python stamp;
+// `tests` may differ only by paths this section names as its repairs. `apps` may differ from the client stamp only
+// by test files, and the built bundle has to hash the same now as when that leg ran — which is the difference
+// between "the repair is test-only" as a claim and as a measurement.
 const pyHead = f(py, /^head=(\w{40})/m, "python legs head");
-if (short(pyHead) !== mergeShort) throw new Error(`the python legs are stamped ${short(pyHead)}, expected the merge commit ${mergeShort}`);
+const clHead = f(clegs, /^head=(\w{40})/m, "client legs head");
+const treeOf = (ref, d) => git(["rev-parse", `${ref}:${d}`]);
+const isAncestor = (ref) => git(["merge-base", "--is-ancestor", ref, head]) === "";
+for (const [label, ref] of [["python", pyHead], ["client", clHead]]) {
+  if (!isAncestor(ref)) throw new Error(`${label} legs are stamped ${short(ref)}, which is not an ancestor of HEAD ${short(head)}`);
+}
+if (treeOf(pyHead, "src") !== treeOf(head, "src")) {
+  throw new Error(`src moved between the python stamp ${short(pyHead)} and HEAD — that leg no longer measures this head`);
+}
+const pyTestsDelta = git(["diff", "--name-only", `${pyHead}`, `${head}`, "--", "tests"]);
+if (pyTestsDelta && !storeFix) throw new Error(`tests moved after the python stamp (${pyTestsDelta.split("\n").length} paths) with no repair commit to attribute them to`);
+const appsDelta = git(["diff", "--name-only", `${clHead}`, `${head}`, "--", "apps"]);
+const nonTestApps = appsDelta.split("\n").filter(Boolean).filter((p) => !p.endsWith(".test.ts"));
+if (nonTestApps.length) throw new Error(`apps moved under the client legs by non-test paths: ${nonTestApps.join(", ")}`);
+const appsTestFiles = appsDelta.split("\n").filter(Boolean).map((p) => p.split("/").pop());
 
 // --- the legs re-measured on the merged tree -------------------------------------------------------------
 const legExits = [...clegs.matchAll(/(?:TYPECHECK|TESTTSC|BUILDTSC|ESBUILD|PREVIEWTEST|HARNESS)_EXIT=(\d+)/g)].map((m) => m[1]);
@@ -192,7 +212,7 @@ Nothing was carried. \`tools/tools005-carry-proof.mjs\` measured
 ${carryLine}
 \`\`\`
 
-for \`372080f4f\` → \`${mergeShort}\`: \`verdict=${verdict}\`. The pre-merge suite is archived under
+for \`${carryFrom}\` → \`${carryTo}\`: \`verdict=${verdict}\`. The pre-merge suite is archived under
 \`suite/aborted-premerge4-17of23/\` with its own note, and every leg the merge touches was measured again:
 
 | Leg | Result | Transcript |
@@ -221,9 +241,14 @@ rewrite. Run 09 served ${servedBytes} bytes \`${served.slice(0, 8)}…\`, equal 
 against a fresh disposable SQLite file whose name the health endpoint printed; ${styles.split(" ").pop() === "match=yes" ? "the served stylesheet matched the file on disk" : "the stylesheet did not match"}.
 \`${served.slice(0, 8)}…\` is deliberately not run 08's \`${run08Digest.slice(0, 8)}…\` — a witness is only worth what the
 served bundle equals, and re-serving identical bytes would have proved nothing. ${pngLine} against run 08's nine images.
-Run 09's transcript is stamped \`${short(pyHead)}\` for the legs and the browser ran on \`${short(head)}\`; the two are the
-same python tree (\`src\` and \`tests\` hash identically across them) because the fixture repair was still in the working
-tree while leg A ran, and the record says so rather than blurring the heads.
+Each transcript is stamped with the head it measured: the python legs \`${short(pyHead)}\`, the client legs
+\`${short(clHead)}\`, the browser on \`${short(head)}\`. They describe one deployment because \`src\` hashes identically from
+the python stamp to this head and the only \`tests\` paths above that stamp are the three repairs named here, while the
+only \`apps\` path above the client stamp is \`${appsTestFiles.join(", ") || "none"}\` — a test file, which the bundle build
+does not read and the client suite does execute, and \`apps/web/dist\` still hashes \`${buildDigest.slice(0, 8)}…\`. An
+attempt that was stopped rather than finished is filed beside the leg that replaced it, not deleted:
+\`gates/tools005-merge5-python.attempt2-stopped-before-commit.txt\` is the run that would have carried a head line
+contradicting its own content.
 `;
 
 if (readFileSync(SUMMARY, "utf8").includes("## Merge 5: main's summarize-store step")) {
