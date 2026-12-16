@@ -49,10 +49,13 @@ The static half is `scripts/sc33-final-gates.py`, which recomputes 39 legs in on
 `VERDICT: SC33 STATIC GATES PASS`: the compile sweep over both touched Python files, `node --check` on the probe, the
 resolve-then-parse proof over every injected `evaluate` body (77 bodies clean, and the planted dropped-backslash control
 convicted at 76), the id coupling, the fix-log's CRLF integrity, and the census. The queued half is committed too:
-`scripts/run-gates-sc33.py` takes a window only after the previous lane's log reports a verdict, and it refuses a green
-that collected nothing — each leg is compared against a tally floor counted from the tree's own test declarations
+`scripts/run-gates-sc33.py` takes a window only after the previous lane's log reports a *passing* verdict — reading
+whichever `gates-2480-carried*.log` is newest rather than a filename frozen today, because a queue that hits its
+ceiling is relaunched under a new name, and following the stale one would let two runners steal the window from
+each other. `--selftest-order` plants all four prior-lane states (no terminal line, ceiling, red, pass) and
+requires the guard to release only on the last. It also refuses a green that collected nothing — each leg is compared against a tally floor counted from the tree's own test declarations
 (`scripts/count-leg-floors.py`: 170/7/49/69/2289), and `--selftest-floors` shows the guard convicting four planted
-short readings. The bundle's `witness-lane-preflight.txt` records the fourteen guard legs with each command's own exit code,
+short readings. The bundle's `witness-lane-preflight.txt` records the fifteen guard legs with each command's own exit code,
 including the tree guard measured from both sides — rc 0 on the clean lane, rc 2 once a tracked file is deleted
 — and the ledger splice refusing today's file, because `### SC-32 ` is not in the fix-log while #2480 is still
 open. That refusal is the point of `scripts/sc33-fixlog-splice.py`: the entry can only land after that unit

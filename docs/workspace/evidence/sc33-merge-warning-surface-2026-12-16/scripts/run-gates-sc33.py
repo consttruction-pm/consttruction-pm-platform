@@ -30,7 +30,10 @@ ROOT = Path(r"C:\Users\SAAM FF\Documents\GitHub\cubi-line2-sc33")
 PY = Path(r"C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\python.exe")
 WEB = ROOT / "apps" / "web"
 EVID = ROOT / "docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16"
-PRIOR = Path(r"C:\Users\SAAM FF\AppData\Local\cubi-gates\merge-seq\gates-2480-carried3.log")
+PRIOR_DIR = Path(r"C:\Users\SAAM FF\AppData\Local\cubi-gates\merge-seq")
+# Not a constant filename: #2480's chain relaunches as carried4, carried5… whenever a ceiling passes without a window,
+# and a guard pinned to one filename would read a superseded lane. `prior_log()` takes the newest by mtime instead.
+PRIOR = PRIOR_DIR / "gates-2480-carried3.log"
 LOCK = Path(r"C:\Users\SAAM FF\AppData\Local\cubi-gates\sc33-gates.lock")
 FLOOR_GB = 2.66            # calibrated; not a tunable
 STREAK = 2                 # two consecutive reads above the floor, as the witness queue does
@@ -146,20 +149,67 @@ def selftest_floors():
     return 0 if bad == 0 else 1
 
 
+def classify(text):
+    """Read the prior lane's last terminal line and say what it proves.
+
+    `CEILING` is deliberately *not* finished: it means the queue waited four hours and ran nothing, which is the case
+    where the chain gets relaunched under a new name — exactly the moment two armed runners would steal each other's
+    window. Proved by `--selftest-order`, because a guard that cannot say "no" to that is not a guard.
+    """
+    terminal = [l for l in text.splitlines() if l.startswith("VERDICT:") or l.startswith("CEILING")]
+    last = terminal[-1] if terminal else ""
+    if last.startswith("VERDICT:") and "PASS" in last:
+        return True, "the prior lane reported a passing verdict", last
+    if last.startswith("VERDICT:"):
+        return False, "reported RED, so that lane is still being worked and still owns the window", last
+    if last.startswith("CEILING"):
+        return False, "hit its time ceiling without running a leg, so the chain gets relaunched", last
+    return False, "has no verdict yet", last
+
+
+def selftest_order():
+    """Plant the four prior-lane states and require the guard to answer each one correctly."""
+    cases = [
+        ("no terminal line", "start …\n2026-01-01T00:00:00Z WAIT free=1.00GB\n", False),
+        ("ceiling only", "CEILING reached without a window of 2.66 GB free; no leg was run\n", False),
+        ("red verdict", "VERDICT: CARRIED GATES RED: B,F\n", False),
+        ("pass verdict", "VERDICT: CARRIED GATES PASS\n", True),
+    ]
+    bad = 0
+    for name, text, want in cases:
+        got, why, line = classify(text)
+        ok = got == want
+        bad += 0 if ok else 1
+        print("order case %-16s -> finished=%-5s expected=%-5s %s  (%s)"
+              % (name, got, want, "OK" if ok else "WRONG", why))
+    print("ORDER SELFTEST %s" % ("PASS" if bad == 0 else "FAIL (%d)" % bad))
+    return 0 if bad == 0 else 1
+
+
+def prior_log():
+    """The newest #2480 queue log by mtime. The chain is relaunched under a new name after a ceiling, so reading a
+    filename written today would eventually mean reading a lane that no longer exists."""
+    cands = sorted(PRIOR_DIR.glob("gates-2480-carried*.log"), key=lambda p: p.stat().st_mtime) if PRIOR_DIR.is_dir() else []
+    return cands[-1] if cands else None
+
+
 def main():
     if "--selftest-floors" in sys.argv:
         return selftest_floors()
+    if "--selftest-order" in sys.argv:
+        return selftest_order()
     # 1. the order guard, before anything costs memory
-    if PRIOR.is_file():
-        text = PRIOR.read_text(encoding="utf-8", errors="replace")
-        terminal = [l for l in text.splitlines() if l.startswith("VERDICT:") or l.startswith("CEILING")]
-        if not terminal and not IGNORE_ORDER:
-            emit("ABORT #2480's queue has not reached a verdict (%s). Its legs own the window; "
-                 "re-run with --ignore-order only if that lane is genuinely finished." % PRIOR.name)
+    prior = prior_log() or PRIOR
+    if prior.is_file():
+        finished, why, last = classify(prior.read_text(encoding="utf-8", errors="replace"))
+        if not finished and not IGNORE_ORDER:
+            emit("ABORT #2480's queue (%s) %s. Its legs own the window, and two armed runners steal it from each "
+                 "other rather than share it. Re-run with --ignore-order only if that lane is genuinely finished."
+                 % (prior.name, why))
             return 2
-        emit("prior lane state: %s" % (terminal[-1][:120] if terminal else "ignored by flag"))
+        emit("prior lane %s: %s" % ("is finished" if finished else "overridden by --ignore-order", last[:120]))
     else:
-        emit("note: no prior queue log at %s; arming without the order guard" % PRIOR)
+        emit("note: no prior queue log under %s; arming without the order guard" % PRIOR_DIR)
     if LOCK.exists():
         emit("ABORT lock held: %s (%s)" % (LOCK, LOCK.read_text(encoding="utf-8", errors="replace")[:120]))
         return 2
