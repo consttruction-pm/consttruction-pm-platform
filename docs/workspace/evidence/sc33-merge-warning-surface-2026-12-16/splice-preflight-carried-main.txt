@@ -1,5 +1,5 @@
 SC-33 splice preflight, re-run after main was carried into the branch
-run at 2026-12-16T03:53Z
+run at 2026-12-16T04:24:55Z (re-run after the draft's whitespace-only reflow)
 
 The splice is the last edit this unit makes, and its anchors are line-addressed, so the question a carry raises is
 whether the ledger still looks like the ledger the instrument was written against. Two facts answer it before the log
@@ -18,8 +18,9 @@ The instrument is then run four times, always `--dry`, because the draft still h
 A2 and B1 are the same instrument one commit apart: it refuses the ledger this branch has today and places into the
 ledger the #2480 carry produces. Below is the wrapper's own output, unchanged.
 
+
 SC-33 splice preflight — which guard fires, and does placement survive the carry
-run at 2026-12-16T03:53:57Z with C:\Users\SAAM FF\Documents\GitHub\cubi-line2-sc33\docs\workspace\evidence\sc33-merge-warning-surface-2026-12-16\scripts\sc33-fixlog-splice.py
+run at 2026-12-16T04:24:55Z with C:\Users\SAAM FF\Documents\GitHub\cubi-line2-sc33\docs\workspace\evidence\sc33-merge-warning-surface-2026-12-16\scripts\sc33-fixlog-splice.py
 
 The draft still holds the heavy-leg fields, so every run below is --dry. The first pair shows the TODO guard
 firing before placement; the second pair waives it so the placement rule itself is what is tested.
@@ -29,7 +30,7 @@ ABORT the draft still holds 2 TODO token(s); fill it from the heavy-leg logs fir
 rc=2
 
 === A2. live branch ledger, TODO waived (expect refusal for want of SC-32) ===
-ledger 213382 B, CRLF 2175, bare LF 0 | draft 8535 B with 0 CR of its own
+ledger 213382 B, CRLF 2175, bare LF 0 | draft 8628 B with 0 CR of its own
 ABORT the ledger has 0 `### SC-32 ` headers; the entry has one known predecessor
 rc=2
 
