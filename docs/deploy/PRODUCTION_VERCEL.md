@@ -5981,3 +5981,34 @@ connection, no DDL, no write, no setting changed, no env file edited, no secret 
 still present in order, the additions are 48 non-blank lines and they all sit in this one new
 row, and the committed blob measures 5,983 LF lines and 497,889 bytes over 55 `## ` rows with no CR
 pair and one trailing newline (@`doc-row-exactness-2481-landing.json`).
+
+## 2026-12-16 15:55Z -> 16:07Z — the cold-boot gap is bounded, four explanations are now excluded by measurement, and exactly one mechanism is left standing
+
+**The measurement.** `registry-parity-gap-52.py` boots this repository's `PRODUCTION_STEPS` into scratch schemas on the loopback cluster and fingerprints each one, then compares the result with the shape the deployed endpoint publishes. Seven shapes, one of them production's:
+
+| shape | tables | fingerprint |
+| --- | --- | --- |
+| registry through 52 | 154 | `ecb09daab5aff8af` |
+| registry through 53 | 156 | `438935301524b734` |
+| registry through 54 | 157 | `a26168117d62091b` |
+| registry through 55 | 159 | `89f8241d1e74e1bb` |
+| through 52 + the three summarize statements | 156 | `0bf5edcddbf59896` |
+| through 52 + all six recorded statements | 156 | `0bf5edcddbf59896` |
+| production `/ready` | 156 | `421eb7f3d904642b` |
+
+Production equals none of them (@`registry-parity-gap-52-1797437222.json`: 14 verdicts, 21 controls, `pass true`). The headline 156-vs-159 difference was never the puzzle: steps `53 external-application-dictionary`, `54 ai-coaching-session-store` and `55 summarize-store-registers` contribute 5 relations the served deployment does not have, because it runs commit `1cbb18702` while main's registry declares 55. The puzzle is that production reports version 52 and 156 tables, while a local boot to that same version holds 154.
+
+**Four explanations, each read rather than argued.** *The hash function has not moved*: `schema_fingerprint` plus `_FINGERPRINT_QUERY` are 993 characters and digest to `7fa0d2150a930b62` at both the served commit and this one (@`registry-parity-gap-52-1797437222.json`, `fingerprint_hashes_are_comparable_across_versions`), so the six local hashes above are comparable numbers. *The DDL has not moved*: `summarize_persistence.py` has exactly 1 version in git, `c556d6ebd` on 2026-12-09, and its blob is `e5adf18fff6b` at both `1cbb18702` and HEAD (@`registry-parity-gap-52-1797437222.json`, `the_replayed_ddl_is_the_deployed_ddl`). *The three activity_master columns are not the residual*: the 2026-12-14 DDL ran 6 statements, not three (@`migration-ddl-1797215148.json`), and its three `ALTER TABLE activity_master ADD COLUMN` lines are already satisfied by a cold boot through 52, which holds 27 columns in the witness's own order, so replaying all six adds 0 columns and lands on `0bf5edcddbf59896` - the same fingerprint as the three-statement replay. Withholding one of those ALTERs changes nothing either (5 statements replayed, still `0bf5edcddbf59896`), which is what a no-op looks like. *The step SQL has not moved*: `migrations.py` differs between `1cbb18702` and HEAD by 113 insertions and 0 deletions, the served file declares 52 steps - production's own reported version - and those names are a prefix of HEAD's 55.
+
+**What that leaves.** One mechanism, and it is now nameable. Across 17 files this repository runs 52 `(table, column)` pairs through runtime `ADD COLUMN IF NOT EXISTS` paths that no registry step owns. Exactly 1 of them is missing from the six-statement shape: `enterprise_dashboards.title`. It is missing because nothing in the registry creates `enterprise_dashboards` at all - its `CREATE TABLE` lives in `enterprise_dashboard_repository.py` behind an advisory lock - so if the deployed database has that table, the fingerprint difference has a mechanism that local evidence can neither confirm nor deny. The deployed `/ready` publishes `components, pool, schema, status`: counts, hashes, version and a drift object, never a table or column list (@`alias-contract-v3-1797294416.json`, read 2026-12-15T00:26:56Z against `cubi-web-preview-git-main-foroughichamshir-7811.vercel.app`). What it does publish is a drift *class*: `structural 0`, `checksum 0`, `revision 1` with `project-lifecycle` recorded at revision 1 against the registry's 2.
+
+**What would close it.** One read-only dump from the deployed database - `SELECT table_name, column_name, data_type, is_nullable, column_default FROM information_schema.columns WHERE table_schema = 'public'` through an operator-provided connection, which this line has never had - or the next deploy, whose boot would report the shape from the inside. Until then the gap stays open, recorded with the 6 shapes it is not and the one relation it may be. This row changes no status.
+
+**Recorded, not edited.** The previous row's closing stamp reads `1806Z`; measured from that squash's own commit epoch the landing was 14:36Z UTC, and this machine runs +0330, so the published figure is local time labelled Z. It is corrected here rather than in place because #2494's merge and landing instruments pin the blob that carries it (@`merge-2494-1797435034.json`, @`landing-proof-2494-1797435993.json`), and a witness row whose artifact chain no longer reproduces its own document is worse than one with a wrong minute.
+
+**Not claimed and not touched.** No production connection, no DDL, no write, no setting changed, no env file edited, no secret in any artifact: the production side of every comparison above is a read of a witness artifact, and the local side is 7 loopback schemas the instrument drops in its `finally` block. The registry is unchanged by this row - #2481 landed version 55 as `de89f2420df7` and #2494 landed its witness as `3bd13bd2d05c`, 29 files moved between them, and main's `migrations.py` still ends at 55.
+
+`docs/deploy/PRODUCTION_VERCEL.md` is the only file this row changes. main's 5,983 lines are all
+still present in order, the additions are 20 non-blank lines and they all sit in this one new
+row, and the committed blob measures 6,014 LF lines and 503,667 bytes over 56 `## ` rows with no CR
+pair and one trailing newline (@`doc-row-exactness-gap.json`).
