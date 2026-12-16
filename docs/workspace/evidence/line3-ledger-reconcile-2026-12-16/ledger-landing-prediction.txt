@@ -1,0 +1,27 @@
+# landing prediction for PR #2492, taken before the merge (line 3, 2026-12-16)
+# instrument: ledger-landing-proof.py --predict
+# taken_at=2026-12-16T13:15:41Z
+
+branch_head=ee921483a8824be208914e8023df8ce7efb24312
+origin_main=e4fdeb522cddf9f36d01431b92a66b2b0bd8d845 tree=112152373d8aaa51b99289c2b138f3925c3ecf42
+level_with_main=True (origin/main is an ancestor of the branch head)
+merge_tree_prediction=25c1d5ae8de2b528310183f92997873e0377ed21
+branch_head_tree=25c1d5ae8de2b528310183f92997873e0377ed21
+prediction_equals_head_tree=True
+branch_ledger_blob=44495558c2264b5e6cabb742ae12352a7ae94d90 expected=44495558c2264b5e6cabb742ae12352a7ae94d90 matches=True
+VERDICT=PREDICTED
+predict_exit=0
+
+# negative control: the same instrument pointed at a commit that is NOT this merge
+# must report RED, otherwise the equality it will claim after the merge is vacuous.
+planted_wrong_target=e4fdeb522cddf9f36d01431b92a66b2b0bd8d845
+merge_commit=e4fdeb522cddf9f36d01431b92a66b2b0bd8d845 parent=e4fdeb522cddf9f36d01431b92a66b2b0bd8d845~1
+landed_tree=112152373d8aaa51b99289c2b138f3925c3ecf42
+predicted_tree=25c1d5ae8de2b528310183f92997873e0377ed21
+branch_head_tree=25c1d5ae8de2b528310183f92997873e0377ed21
+claim1_landed_equals_prediction=False
+claim2_landed_equals_branch_head_tree=False
+claim3_ledger_blob=9a6b1bfaf8547d853a38da1bafc013b6b0ae70b5 expected=44495558c2264b5e6cabb742ae12352a7ae94d90 matches=False
+control_parent_tree_differs=True (parent=c09484544a7a42546791c5f68c93176eacbb18ca)
+VERDICT=RED
+control_exit=1
