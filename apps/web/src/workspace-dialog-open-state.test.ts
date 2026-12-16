@@ -93,6 +93,7 @@ import {
 // facts on both hosts by unifying endings first (the same reason the traceability tests do).
 const text = (path: URL): string => readFileSync(path, "utf8").replace(/\r\n/g, "\n");
 const main = text(new URL("main.ts", import.meta.url));
+const shellSrc = text(new URL("workspace-desktop-shell.ts", import.meta.url));
 const srcDir = new URL(".", import.meta.url);
 
 /** Every dialog window whose state main.ts owns, the rule that answers a read for it, and the key the
@@ -123,6 +124,10 @@ test("CB-39 register: every family hands its state to the renderer, not only to 
       // The options literal is written as `key: value,` on its own line inside the render call, so a key that
       // only appears in a type declaration or as a call-site argument cannot satisfy this.
       assert.ok(passesState(main, key), `${family}: main.ts never passes "${key}" into the dialog options - the window renders its loading state forever`);
+      // The shell then re-derives the object the markup is built from (`key: state.key ?? ...`). That is the
+      // half CB-39 run 5 found missing: main.ts handed the state over, the derivation dropped it, and
+      // monitorThresholdsDialogMarkup() still saw null.
+      assert.ok(new RegExp(`^\\s+${key}: state\\.[A-Za-z?]`, "m").test(shellSrc), `${family}: workspace-desktop-shell.ts never forwards "${key}" from its state into the dialog options`);
     }
   }
   // Vacuity control: the same predicate must refuse a key the tree does not pass, otherwise the loop above

@@ -2507,6 +2507,10 @@ export function renderDesktopShell(
     summarize: state.summarize ?? null,
     publishActivityLayouts: state.publishActivityLayouts ?? null,
     publishTrackingLayouts: state.publishTrackingLayouts ?? null,
+    // Tools > Monitor Thresholds: the second half of the same pass. main.ts holds the state and now hands
+    // it over, but this derivation is what the dialog markup actually receives, and CB-39 run 5 showed the
+    // window still painting "Loading the project's thresholds…" without it.
+    monitorThresholds: state.monitorThresholds ?? null,
   })}
   ${renderShortcutsDialog(state, host)}
   ${renderAboutDialog(state)}`;
