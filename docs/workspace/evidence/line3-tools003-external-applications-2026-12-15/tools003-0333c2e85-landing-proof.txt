@@ -1,0 +1,41 @@
+TOOLS-003 landing proof — what landed vs what was witnessed
+measured_utc=2026-12-16T00:11:58Z
+witnessed_tree=1f8ff7b6a 1f8ff7b6a025fe3eff21ac694790509214165203
+pr_head=0333c2e85 0333c2e85ed13419d863975bf33ad47a6e82b6ae
+code_base_of_the_unit=fa6d97304 fa6d97304a4f8c666719b3e19f8bb0362c5db9bc
+pre_unit_main=bb9cb6863
+origin_main=8029bf5d59fcd8c6dab4e4940cc72e1c154eb698
+land_subject=TOOLS-003: Tools > Launch Application (matrix row 113) (#2485)
+pr_head_is_ancestor_of_main=no (a squash makes this no; the blob identity below is the argument)
+code_files=36
+docs_files=28
+non_docs_paths_in_the_docs_delta=0 (expected 0: nothing but documentation moved after the merge)
+
+subtree identity (the claim that carries the rest):
+src_subtree_witnessed=1f3f5e2c5f1c06b271991dd7dc675ac30c54559e
+src_subtree_landed=1f3f5e2c5f1c06b271991dd7dc675ac30c54559e
+apps_subtree_witnessed=53a64d42435dc2cb43be3cbbb95b229e68923789
+apps_subtree_landed=53a64d42435dc2cb43be3cbbb95b229e68923789
+
+per-file blob comparison, code set (witnessed vs landed):
+code_blobs_identical=36 code_blobs_differing=0 code_blobs_absent_both=0
+per-file blob comparison, docs set (pr head vs landed):
+docs_blobs_identical=28 docs_blobs_differing=0 docs_blobs_absent_both=0
+
+the unit's own behaviour markers on landed main:
+external_application_routes=3
+migration_step_53=1
+menu_carry_in_landed_shell=3
+client_window_module_present=5348e4ef984a4522b99a515ee3b191d3ca3cf742
+walk_present=6796b383b45941fdb98e955e81f45e0060b65da8
+the_other_unit_on_main_survives=1 project-checker clause, 1 external-application clause
+
+tree equality against the prediction recorded before merging:
+predicted_merge_tree=1f3a28ffde8f159272c11f5a9a90a4eb9584e490
+landed_tree=1f3a28ffde8f159272c11f5a9a90a4eb9584e490
+TREE_EQUALS_PREDICTION=YES
+  planted control reports a mismatch, as it must: witnessed_tree=ff3568388c6c973cdeb2c82b925bb69b4502cc2b predicted=1f3a28ffde8f159272c11f5a9a90a4eb9584e490
+
+discrimination control (the comparator must be able to see a difference):
+files_where_witnessed_differs_from_pre_unit_main=36 of 36 (expected: most, since pre-unit main predates this row)
+negative_control_untouched_file=pyproject.toml 9137a06b3f78e9438c236c7320d377207eebdb65 vs 9137a06b3f78e9438c236c7320d377207eebdb65

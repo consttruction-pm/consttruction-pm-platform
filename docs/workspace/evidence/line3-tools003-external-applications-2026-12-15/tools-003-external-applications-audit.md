@@ -495,6 +495,15 @@ body and in the landing proof rather than in this file, because a document canno
 it. The same comparator reports 33/27 from `45438e72a` and 11/17 from `790e2a562`, which is the non-carry that
 keeps `11 passed, 0 failed` quoted on the head that measured it.
 
+*What landed.* The PR squash-merged into main as `8029bf5d5` at 2026-12-16T00:10:17Z, and because a squash
+rewrites history the landing is proved by tree equality instead of ancestry
+(`tools003-0333c2e85-landing-proof.txt`): the landed tree equals the `git merge-tree` prediction captured
+before the merge, all 36 code blobs match the witnessed tree `1f8ff7b6a` and all 28 documentation blobs match
+the merged head, the `src` and `apps` subtrees are identical whole rather than file-by-file, the discrimination
+control finds 36 of 36 files differing from pre-unit main `bb9cb6863`, the untouched control `pyproject.toml`
+is byte-identical, and landed main still carries both this unit's and its neighbour's WSGI clause. Nothing was
+force-pushed and no commit went to main except through the PR.
+
 ## 5. Decisions left to the owner
 
 
