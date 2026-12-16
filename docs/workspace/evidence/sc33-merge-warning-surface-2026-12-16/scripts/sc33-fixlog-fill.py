@@ -10,10 +10,13 @@ the log's line — a runner that miscounts its floor is a defect in the instrume
 Refusals, each with its own reason: a leg whose exit is not 0, a leg with no exit line or two, a `TIMEOUT`, a terminal
 `CEILING`, a verdict that is not the passing one, a dirty worktree, a tally under its floor, a floor line that
 contradicts the rollup it floors, failing tests inside a passing exit, skips with no attribution, an S15 that skipped or
-failed or is absent, a Persian screen whose ids drift from the served ones, a wrong accessible name, and a draft that
-still holds a placeholder after the fill.
+failed or is absent, a missing `s15-warnings-in-*` screenshot, a Persian screen whose ids drift from the served ones, a
+wrong accessible name, an empty warning list, and a draft that still holds a placeholder after the fill. The witness and
+the legs may not have measured two different products either: the gates log head and the evidence JSON `gitHead` are
+compared with `git diff`, and commits between them are allowed only while every changed path is a `docs/` or e2e
+artifact file, because the entry is spliced after the witness ran.
 
-  --selftest   drives the parsers over planted logs (one good, seven bad) and writes to no draft
+  --selftest   drives the parsers over 19 planted states, reads the checkout's git, and writes to no draft
   --gates/--witness/--evidence   the three parked artifacts (defaults: newest matching name in this unit's logs/)
   --skip-note  required when a backend leg reports skips, so they cannot be dropped silently
 """
@@ -22,11 +25,27 @@ import hashlib
 import json
 import pathlib
 import re
+import subprocess
 import sys
 import tempfile
 
 HERE = pathlib.Path(__file__).resolve().parent
 UNIT = HERE.parent
+
+
+def checkout_root(start):
+    """The deepest directory holding `.git`, so the head comparison runs in this checkout and nowhere else.
+
+    A parent index would silently point one level wrong if the evidence folder ever moves deeper; asking the filesystem
+    where the repository is cannot.
+    """
+    for d in [start] + list(start.parents):
+        if (d / ".git").exists():
+            return d
+    raise SystemExit("no .git above %s, so the witnessed and gated heads cannot be compared" % start)
+
+
+WT = checkout_root(UNIT)
 REPO = UNIT / "fixlog-sc33-entry.md"
 PROBE = pathlib.Path(r"C:\Users\SAAM FF\AppData\Local\cubi-gates\sc33-probe\fixlog-sc33-entry.md")
 FLOORS = {"B": 170, "C": 7, "D": 49, "F": 69, "G": 2289}
@@ -112,6 +131,37 @@ def parse_gates(text):
     return g, bad
 
 
+def cross_check_heads(g, data, repo, differ=None):
+    """The legs and the witness may not have measured two different products.
+
+    The witness runs on the pushed head the arm names, and the entry is spliced afterwards, so a docs commit can sit
+    between the two records. That is fine; a product commit is not, because then the sentence would claim one tree was
+    both gated and witnessed. The check is a git question, not an equality of SHAs. `differ` is injectable so the
+    selftest can plant both answers without depending on which commits the checkout still has.
+    """
+    a, b = g.get("head"), (data.get("gitHead") or "")[:9]
+    if not re.fullmatch(r"[0-9a-f]{7,9}", a or "") or not re.fullmatch(r"[0-9a-f]{7,9}", b or ""):
+        return ["the gates log head %r and the evidence JSON gitHead %r are not both short SHAs" % (a, b)]
+    if a == b:
+        return []
+    if differ is None:
+        def differ(x, y):
+            r = subprocess.run(["git", "-C", str(repo), "diff", "--name-only", "%s..%s" % (x, y)],
+                               capture_output=True, text=True, encoding="utf-8", errors="replace")
+            if r.returncode != 0:
+                raise RuntimeError(r.stderr.strip()[:80])
+            return [l for l in r.stdout.split("\n") if l.strip()]
+    try:
+        paths = differ(a, b)
+    except Exception as e:
+        return ["cannot compare the witnessed head %s with the gated head %s: %s" % (b, a, e)]
+    prod = [l for l in paths if not l.startswith(("docs/", "apps/web/e2e/artifacts/"))]
+    if prod:
+        return ["the witness measured %s and the legs measured %s, and %d product paths differ between them: %s"
+                % (b, a, len(prod), prod[:3])]
+    return []
+
+
 def parse_witness(log, data):
     w, bad = {}, []
     if "ALL SCENARIOS PASSED" not in log:
@@ -141,6 +191,12 @@ def parse_witness(log, data):
         bad.append("the Persian block's accessible name is %r" % s15.get("persianLabel"))
     if len(eids) < 1:
         bad.append("S15 witnessed an empty warning list, which is the pass that proves nothing")
+    shots = json.dumps(data.get("screenshots", []))
+    for want in ("s15-warnings-in-english", "s15-warnings-in-persian"):
+        if want not in shots:
+            bad.append("the run recorded no `%s` screenshot, so the painted half is not in the bundle" % want)
+    w["head"] = (data.get("gitHead") or "")[:9]
+    w["captured"] = data.get("capturedAt") or "?"
     w["ids"] = eids
     w["n"] = len(lines)
     w["counted"] = sum(1 for t in lines if re.match(r"^\d|^[۰-۹]", str(t)))
@@ -165,14 +221,15 @@ def sentences(g, w, args):
             % (g["free"], g.get("head", "?"), "; ".join(legs),
                (" The %d skipped tests are accounted for: %s." % (skips, args.skip_note)) if skips else "",
                args.gates.name))
-    wit = ("It ran in that window: the served English answer carried %d warnings (`%s`) and the dialog painted exactly "
-           "those strings in exactly that order; after the locale pin the served answer carried the same ids and %d "
-           "Persian lines appeared under the accessible name `%s` — %d of them opening with a count and %d still "
+    wit = ("It ran on `%s` (captured %s): the served English answer carried %d warnings (`%s`) and the dialog painted "
+           "exactly those strings in exactly that order; after the locale pin the served answer carried the same ids and "
+           "%d Persian lines appeared under the accessible name `%s` — %d of them opening with a count and %d still "
            "carrying an ASCII run from the served sentence, which is the part DEC-008 makes the interface hold rather "
            "than the wording. The run reported %d passing scenarios, %d skipped (%s) and %d failed; screenshots "
            "`s15-warnings-in-english` and `s15-warnings-in-persian`, parked as `%s` and `%s`."
-           % (w["n"], "`, `".join(w["ids"]), w["n"], FA_LABEL, w["counted"], w["ascii_tail"], w["pass"],
-              len(w["skip"]), ", ".join(w["skip"]) or "none", len(w["fail"]), args.witness.name, args.evidence.name))
+           % (w.get("head", "?"), w.get("captured", "?"), w["n"], "`, `".join(w["ids"]), w["n"], FA_LABEL,
+              w["counted"], w["ascii_tail"], w["pass"], len(w["skip"]), ", ".join(w["skip"]) or "none",
+              len(w["fail"]), args.witness.name, args.evidence.name))
     head = ("(b) every number is copied from a log in this unit's evidence folder, and both placeholder fields were "
             "filled from the parked logs by `scripts/sc33-fixlog-fill.py`, never shipped as placeholders.")
     return gate, wit, head
@@ -238,9 +295,13 @@ def apply_fill(args):
     if bad:
         return reject("heavy gates", bad)
     wt = args.witness.read_text(encoding="utf-8", errors="replace")
-    w, bad = parse_witness(wt, json.loads(args.evidence.read_text(encoding="utf-8")))
+    jd = json.loads(args.evidence.read_text(encoding="utf-8"))
+    w, bad = parse_witness(wt, jd)
     if bad:
         return reject("witness", bad)
+    bad = cross_check_heads(g, jd, WT)
+    if bad:
+        return reject("heads", bad)
     skips = sum(g[k]["skipped"] for k in ("B", "C", "D") if k in g)
     if skips and not args.skip_note:
         return reject("heavy gates", ["%d skipped tests across the backend legs and no --skip-note: a skip in this "
@@ -279,20 +340,26 @@ GOOD_GATES = "\n".join(["start 2026-12-16T05:00Z tree=t", "head abc1234567890 di
                         "rollup G: tests 2301 fail 0", "floor G: tests 2301 floor 2289 -> OK",
                         "legG end now", "VERDICT: SC33 HEAVY GATES PASS"]) + "\n"
 GOOD_LOG = "\n[S15] warnings\n  PASS S15. the merge dialog shows the served warnings\n  PASS S1. x\n\nALL SCENARIOS PASSED\n"
-GOOD_JSON = {"scenarios": [{"id": "S15", "status": "pass", "englishIds": ["baseline-missing", "count-shared"],
+GOOD_JSON = {"gitHead": "abc1234567890",
+             "screenshots": ["s1-source-row-menu.png", "s15-warnings-in-english.png",
+                             "s15-warnings-in-persian.png"],
+             "scenarios": [{"id": "S15", "status": "pass", "englishIds": ["baseline-missing", "count-shared"],
                            "englishLines": 2, "persianIds": ["baseline-missing", "count-shared"],
                            "persianLines": ["۲ فعالیت در پروژه مقصد هم‌نام هستند",
                                             "پروژه مقصد را baseline کن: Create a copy of the source project"],
                            "persianLabel": FA_LABEL}, {"id": "S1", "status": "pass"}]}
 
 
-def judge(gt, wl, jd, note):
+def judge(gt, wl, jd, note, differ=None):
     g, b1 = parse_gates(gt)
     if b1:
         return 1, b1
     w, b2 = parse_witness(wl, jd)
     if b2:
         return 1, b2
+    b5 = cross_check_heads(g, jd, WT, differ=differ)
+    if b5:
+        return 1, b5
     if sum(g[k]["skipped"] for k in ("B", "C", "D")) and not note:
         return 1, ["skips without a --skip-note"]
     ns = argparse.Namespace(gates=pathlib.Path("gates-sc33-a.log"), witness=pathlib.Path("e2e-sc33-a.log"),
@@ -325,16 +392,32 @@ def selftest():
          dict(GOOD_JSON, scenarios=[dict(GOOD_JSON["scenarios"][0], englishIds=[], persianIds=[], persianLines=[],
                                         englishLines=0)]), "x", 1),
         ("e2e log has no verdict", GOOD_GATES, GOOD_LOG.replace("ALL SCENARIOS PASSED", "…"), GOOD_JSON, "x", 1),
+        ("persian screenshot missing", GOOD_GATES, GOOD_LOG,
+         dict(GOOD_JSON, screenshots=["s15-warnings-in-english.png"]), "3 skipped sit in a sibling's Postgres guard", 1),
+    ]
+    head_cases = [
+        ("witnessed head above, docs only", GOOD_GATES, GOOD_LOG, dict(GOOD_JSON, gitHead="9d1c8e127"),
+         "3 skipped sit in a sibling's Postgres guard", 0,
+         lambda a, b: ["docs/audit/fix-log-scenario.md", "docs/workspace/evidence/unit/fixlog-sc33-entry.md"]),
+        ("witnessed a different product", GOOD_GATES, GOOD_LOG, dict(GOOD_JSON, gitHead="9d1c8e127"),
+         "3 skipped sit in a sibling's Postgres guard", 1,
+         lambda a, b: ["src/cubi/services/scenario_merge.py", "docs/audit/fix-log-scenario.md"]),
+        ("evidence json names no head", GOOD_GATES, GOOD_LOG, dict(GOOD_JSON, gitHead=""),
+         "3 skipped sit in a sibling's Postgres guard", 1, None),
+        ("git cannot compare the heads", GOOD_GATES, GOOD_LOG, dict(GOOD_JSON, gitHead="9d1c8e127"),
+         "3 skipped sit in a sibling's Postgres guard", 1,
+         lambda a, b: (_ for _ in ()).throw(RuntimeError("unknown revision"))),
     ]
     mis = []
-    for label, gt, wl, jd, note, want in cases:
-        got, why = judge(gt, wl, jd, note)
+    rows = [c + (None,) for c in cases] + head_cases
+    for label, gt, wl, jd, note, want, differ in rows:
+        got, why = judge(gt, wl, jd, note, differ=differ)
         ok = got == want
-        print("%-24s rc=%d (want %d) %-9s %s" % (label, got, want, "ok" if ok else "MISJUDGED", "; ".join(why)[:96]))
+        print("%-32s rc=%d (want %d) %-9s %s" % (label, got, want, "ok" if ok else "MISJUDGED", "; ".join(why)[:96]))
         if not ok:
             mis.append(label)
     print("FILL SELFTEST %s (%d cases, %d misjudged%s)"
-          % ("PASS" if not mis else "FAIL", len(cases), len(mis), "" if not mis else ": " + ", ".join(mis)))
+          % ("PASS" if not mis else "FAIL", len(rows), len(mis), "" if not mis else ": " + ", ".join(mis)))
     return 1 if mis else 0
 
 

@@ -9,8 +9,11 @@ $ErrorActionPreference = "Stop"
 # rendered page.
 #
 # $Pin is mandatory rather than a constant in the file: a pinned SHA goes stale the moment main is carried in, and a
-# stale pin either aborts a good window or gets deleted to make the arm pass. The head it names must be the pushed
-# head of this branch, after the fix-log splice and the evidence commit.
+# stale pin either aborts a good window or gets deleted to make the arm pass. What the pin has to be is the head this
+# worktree is sitting on when the window opens, pushed to origin — not a head reached after the splice, because the
+# splice needs the witness log and the witness needs this window, so that order cannot close. What makes the later
+# commits honest is that they are docs-only: sc33-fixlog-fill.py compares the head the legs recorded with the head the
+# evidence JSON records and refuses the entry if any path outside docs/ and the e2e artifact folder differs between them.
 #
 # The shape is the previous lanes', because their logs are a list of ways an arm is lost silently: a handoff via
 # os.execv that produced no watcher, a census call outliving its powershell budget, a Start-Process child killed with
