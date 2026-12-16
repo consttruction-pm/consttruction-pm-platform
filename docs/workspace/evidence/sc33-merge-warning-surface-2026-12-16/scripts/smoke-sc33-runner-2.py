@@ -6,13 +6,17 @@ that starts after the host runs out of memory exits non-zero and looks exactly l
 harness now runs the committed file twice — once with the window steady (all seven legs, PASS, rc 0) and once with the
 window gone before leg E (four legs, INCOMPLETE, rc 5) — and judges the produced logs, not just the return codes.
 
-Only the suites and the memory reading are stubbed. The dependency check, the manifest blobs, the lock, the order
-guard, the rollups, the floors and the verdict are the real ones, from
-`docs/workspace/evidence/.../scripts/run-gates-sc33.py`, because a transcription of the guard is not the guard.
+Only the suites and the memory reading are stubbed, plus — since this run had to be repeated on a checkout that fell
+behind `main` — the two ancestry commands, which are rebinds inside the loaded module only. Without that the harness
+measures wherever `origin/main` happens to be today rather than the runner: it aborted with rc 2 and the honest report
+`the unit head lacks 9 of main's commits` long before any leg, so both window states printed the same refusal. A guard
+whose verdict changes with a moving ref cannot be re-run as a regression test, so the ancestry pair is scripted to the
+answer a carried head gives, every other command still runs for real, and the counters below state what was intercepted.
 """
 import importlib.util
 import pathlib
 import re
+import subprocess
 import sys
 import tempfile
 
@@ -38,6 +42,30 @@ def load(out_name, lock_name):
     mod.LOCK = tmp / lock_name
     mod.IGNORE_ORDER = True          # neither run takes a window, so neither may queue behind #2480
     mod.wait_window = lambda: 2.70
+    # Rebind the name inside this module only, so nothing else in the interpreter loses its subprocess. Two commands are
+    # answered: merge-base --is-ancestor (as if main were carried in) and rev-list --count (as if nothing were lacking).
+    real_run = mod.subprocess.run
+    seen = {"ancestor": 0, "count": 0, "real": 0}
+
+    def scripted(argv, *a, **k):
+        joined = " ".join(str(x) for x in argv)
+        if "merge-base" in joined and "--is-ancestor" in joined:
+            seen["ancestor"] += 1
+            return subprocess.CompletedProcess(argv, 0, "", "")
+        if "rev-list" in joined and "--count" in joined:
+            seen["count"] += 1
+            return subprocess.CompletedProcess(argv, 0, "0\n", "")
+        seen["real"] += 1
+        return real_run(argv, *a, **k)
+
+    class Shim:
+        run = staticmethod(scripted)
+        TimeoutExpired = subprocess.TimeoutExpired
+        CompletedProcess = subprocess.CompletedProcess
+        PIPE = subprocess.PIPE
+
+    mod.subprocess = Shim
+    mod._stubbed = seen
     # The re-read rule is the streak, not the wall clock: the harness collapses the waits it would otherwise sleep
     # through (POLL_S=60 between two reads is seven minutes of doing nothing) and proves the same decisions.
     mod.POLL_S = 0
@@ -114,6 +142,18 @@ for n, cmd, cwd, env, to in calls1:
         bad.append("leg %s has no usable PATH/SYSTEMROOT" % n)
     if n == "G" and to != 3600:
         bad.append("leg G lost its timeout (got %r)" % to)
+# The pre-window binary census is part of what this harness must keep: a lane that queues for hours should not spend its
+# window discovering that CreateProcess cannot start a bare `npm`. Checked here as position and content, because the legs
+# are stubbed in these runs; the real leg() behaviour is proven by prove-leg-binaries-sc33.py.
+bl = [i for i, l in enumerate(log1.split("\n")) if l.startswith("leg binaries:")]
+firstleg = [i for i, l in enumerate(log1.split("\n")) if l.startswith("--- leg A ")]
+if not bl:
+    bad.append("steady window: the census of the leg binaries is missing from the log, so a refusal would go unrecorded")
+elif firstleg and bl[0] > firstleg[0]:
+    bad.append("steady window: the binary census ran after leg A started, which is inside the window it is meant to protect")
+elif "E=" not in log1.split("\n")[bl[0]] or ".CMD" not in log1.split("\n")[bl[0]].upper():
+    bad.append("steady window: the census does not name resolved node binaries: %s" % log1.split("\n")[bl[0]][:90])
+notes.append("stubbed ancestry: %s" % m1._stubbed)
 
 # --- run 2: the window collapses before leg E --------------------------------------
 # A..D consume the high readings (A: 1 confirming + 1 ramafter, B..D: 2 + 1 each), then E's first read is low.
@@ -148,6 +188,26 @@ rf, rwhy, _ = m2.classify(red_log)
 notes.append("control: a finished chain with a red leg -> finished=%s (%s)" % (rf, rwhy[:44]))
 if rf or "reported RED" not in rwhy:
     bad.append("control: a genuine product red was misread as an environment stop")
+
+# --- run 4: a leg whose program will not resolve stops the chain BEFORE the window --
+# The negative control for the census above: without it the check only proves the line is printed. `npx` is answered as
+# if the shim were absent, which is exactly the state that cost #2480's carried9 its window.
+m4 = load("smoke2-nobin.log", "smoke2-nobin.lock")
+real_resolve = m4.resolve
+m4.resolve = lambda cmd: None if str(cmd[0]) in ("npx", "npm") else real_resolve(cmd)
+rc4, calls4, _h4, log4 = run(m4, steady, hold_s=None)
+notes.append("nobin census: rc=%d legs started=%s window opened=%s"
+             % (rc4, "".join(c[0] for c in calls4), "WINDOW_OPEN" in log4))
+if rc4 != 2:
+    bad.append("nobin census: main returned %d, want 2 (a program this spawn cannot start is a refusal, not a red)" % rc4)
+if calls4:
+    bad.append("nobin census: %d legs ran after an unresolvable program, so the window was spent anyway" % len(calls4))
+if "WINDOW_OPEN" in log4:
+    bad.append("nobin census: the log opened a window despite the refusal, which is the outcome the guard exists to prevent")
+if "ABORT legs" not in log4 or "no window was taken" not in log4:
+    bad.append("nobin census: the refusal does not name the legs or state that no window was taken")
+if m4.LOCK.exists():
+    bad.append("nobin census: the refusal left the queue lock behind")
 
 # --- control: a lane that is already holding the lock stops this one before any leg --
 m2.LOCK.write_text("planted by the smoke harness\n", encoding="utf-8", newline="\n")

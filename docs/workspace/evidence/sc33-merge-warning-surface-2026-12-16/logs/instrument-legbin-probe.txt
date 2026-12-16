@@ -1,0 +1,56 @@
+  ok        module defines resolve()                             the leg programs must be resolved, not trusted
+  ok        resolve is absolute-path aware                       
+  ok        leg resolves before running                          
+  ok        leg passes the resolved path                         the bare cmd[0] would reintroduce the WinError 2 shape
+  ok        unresolvable leg says NOBIN                          
+  ok        NOBIN branch emits NO exit marker                    the branch between the refusal line and its return carries: '%s is not resolvable on this PATH, so this leg never started" % (name,'
+  ok        NOBIN returns None rc                                
+  ok        start line names the resolved path                   a log that says `npm test` is not replayable on another PATH
+  ok        binary census exists in main                         
+  ok        census runs BEFORE the window                        census at 4681, wait_window at 5605
+  ok        census refusal returns rc 2                          
+  ok        refusal is before WINDOW_OPEN                        
+  ok        census is before the PREFLIGHT return                
+  ok        NOBIN verdict exists                                 
+  ok        NOBIN verdict precedes PASS/RED                      
+  ok        None rc is not counted as red                        
+  ok        floors skip legs that never ran                      
+  ok        NOBIN verdict returns its own rc                     
+  ok        classify docstring states the marker rule            
+  ok        source is LF-clean                                   
+  ok        source compiles                                      
+  ok        resolve finds npm on this host                       C:\Program Files\nodejs\npm.CMD
+  ok        resolve finds npx on this host                       C:\Program Files\nodejs\npx.CMD
+  ok        resolve says None for a stranger                     
+  ok        resolve says None for a missing absolute path        
+legZ_NOBIN zq-no-such-tool-xyz is not resolvable on this PATH, so this leg never started
+  ok        leg with no binary returns rc None                   rc=None
+  ok        NOBIN leg emits no exit marker                       markers seen: 0
+  ok        NOBIN leg emits the reason                           
+--- leg Z C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\python.exe -c print('tests 3\nfail 0') start 2026-12-16T18:00:06Z
+tests 3
+fail 0
+legZ_exit=0
+  ok        leg with a resolvable program runs                   rc=0
+  ok        resolvable leg writes its marker                     
+  ok        start line names the absolute program                --- leg Z C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\python.exe -c print('tests 3\nfail 0') start 2026
+  ok        plan leg A resolves                                  PY
+  ok        plan leg B resolves                                  PY
+  ok        plan leg C resolves                                  PY
+  ok        plan leg D resolves                                  PY
+  ok        plan leg E resolves                                  npm
+  ok        plan leg F resolves                                  npx
+  ok        plan leg G resolves                                  npm
+  plan legs: A=PY, B=PY, C=PY, D=PY, E=C:\Program Files\nodejs\npm.CMD, F=C:\Program Files\nodejs\npx.CMD, G=C:\Program Files\nodejs\npm.CMD
+  ok        classify releases a seven-marker PASS                the prior lane reported a passing chain verdict with all seven legs
+  ok        classify refuses a NOBIN lane                        stopped because the RAM window collapsed (VERDICT: SC33 HEAVY GATES IN
+  ok        classify still refuses an environment stop           stopped because the RAM window collapsed (VERDICT: SC33 HEAVY GATES IN
+  ok        probe left no lane log behind                        
+== mutants (each must be convicted by the static checks above)
+  ok        mutant convicted: NOBIN dressed as a red             the refusal branch emits an exit marker, so a leg that never started reads as a number
+  ok        mutant convicted: census after the wait              census no longer precedes the window
+  ok        mutant convicted: None counted as red                a leg that never started is counted as red
+
+checks: 45, problems: 0
+WROTE leg-binaries-sc33-probe.txt (4439 B, CR 0, lines 55)
+VERDICT: LEG BINARIES RESOLVE AND A NOBIN LEG READS UNFINISHED

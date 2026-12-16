@@ -150,13 +150,39 @@ def ramafter(name):
     return f
 
 
+def resolve(cmd):
+    """Absolute path for a leg's program, or None.
+
+    Copying the shape that #2480's `carried9` had to learn the expensive way: this chain is spawned detached through
+    `Win32_Process Create`, which is CreateProcess, and CreateProcess does not run the shell's PATHEXT search. `npm` and
+    `npx` on this host are `.CMD` shims, so a bare name in a leg is simply not an executable to it, however many shells
+    can find it — and `carried9` proved that inside a window it had queued an hour for, dying at leg E with
+    `FileNotFoundError: [WinError 2]` after four green legs. The existing `need` census above only says the program
+    exists *somewhere*; the invocation needs the string that CreateProcess accepts, so it is resolved here and the
+    resolved path is what reaches the marker line — a log that says `npm test` cannot be replayed by a reader whose
+    PATH differs.
+    """
+    head = str(cmd[0])
+    if os.sep in head or (os.altsep or "") in head:
+        return head if os.path.isfile(head) else None
+    return shutil.which(head)
+
+
 def leg(name, cmd, cwd, env=None, timeout=2400):
-    emit("--- leg %s %s start %s" % (name, " ".join(str(c) for c in cmd)[:180], now()))
+    prog = resolve(cmd)
+    if prog is None:
+        # Not a red, and not dressed as one either: no `legX_exit=` marker is written, because every consumer of this log
+        # (`stage-sc33-evidence.py`, `arm-sc33.ps1`, and `classify` just below) counts those markers as proof that a leg
+        # reported a number. The lane ends INCOMPLETE with a leg that never started, which owes the host a rerun instead
+        # of owing the branch a fix.
+        emit("leg%s_NOBIN %s is not resolvable on this PATH, so this leg never started" % (name, cmd[0]))
+        return None, ""
+    emit("--- leg %s %s start %s" % (name, " ".join([prog] + [str(c) for c in cmd[1:]])[:180], now()))
     e = dict(os.environ)
     e.setdefault("SYSTEMROOT", str(Path(r"C:\Windows")))
     e.update(env or {})
     try:
-        r = subprocess.run([str(c) for c in cmd], cwd=str(cwd), capture_output=True, text=True,
+        r = subprocess.run([prog] + [str(c) for c in cmd[1:]], cwd=str(cwd), capture_output=True, text=True,
                            encoding="utf-8", errors="replace", timeout=timeout, env=e)
         out = (r.stdout or "") + (("\n[stderr]\n" + r.stderr) if r.stderr.strip() else "")
         emit(out.rstrip())
@@ -223,7 +249,9 @@ def classify(text):
     The vocabulary matters. Leg A runs the unit's own static gate, and that script prints `VERDICT: FINAL GATES PASS`
     into the middle of the chain log while four legs are still to come; reading any line that starts with `VERDICT:`
     therefore released this lane to arm against a queue that was live. A release needs the chain's own verdict line and
-    all seven leg exit markers, so a passing sentence cannot stand in for a finished run.
+    all seven leg exit markers, so a passing sentence cannot stand in for a finished run — and a leg that could not
+    resolve its program writes `legX_NOBIN` with no exit marker precisely so that this rule, not a prose excuse, is what
+    keeps the lane unready.
     """
     legs = len(set(re.findall(r"^leg([A-G])_exit=", text, re.M)))
     superseded = [l for l in text.splitlines() if re.match(r"^NOTE\b.*\bsuperseded\b", l)]
@@ -435,8 +463,19 @@ def main():
         return 2
     emit("deps: %s" % ",".join(sorted(p.name for p in (WEB / "node_modules").iterdir())))
     emit("deps resolved: %s" % ", ".join("%s=%s" % (k, v.name) for k, v in sorted(need.items())))
+    # The other half of the same pre-window rule: a file that exists is not a program this spawn can start. Resolve the
+    # node-side legs now, while a refusal costs only the queue, and print the strings the legs will actually use so the
+    # log names a replayable command instead of a shell alias. Placed before the PREFLIGHT return so `--preflight` proves
+    # it too — that flag is the only path this lane can exercise outside a window.
+    progs = {"A": str(PY), "E": resolve(["npm"]), "F": resolve(["npx"]), "G": resolve(["npm"])}
+    emit("leg binaries: " + " | ".join("%s=%s" % (k, v if v else "MISSING") for k, v in sorted(progs.items())))
+    unres = sorted(k for k, v in progs.items() if not v or not os.path.isfile(v))
+    if unres:
+        LOCK.unlink(missing_ok=True)
+        emit("ABORT legs %s name a program this PATH cannot resolve; no window was taken" % ",".join(unres))
+        return 2
     if PREFLIGHT:
-        emit("PREFLIGHT ok: order guard passed, head %s is committed and clean, deps resolve. Legs would be "
+        emit("PREFLIGHT ok: order guard passed, head %s is committed and clean, deps and leg binaries resolve. Legs would be "
              "A sc33-final-gates, B test_scenario_*, C test_help_quote_pairing, D test_scenario_merge, "
              "E npm run typecheck, F tsx --test (4 client files), G npm test. Tally floors: %s."
              % (head[:9], ", ".join("%s>=%d" % (k, v) for k, v in sorted(FLOORS.items()))))
@@ -498,7 +537,8 @@ def main():
         results[nm] = run()
         ramafter(nm)
     emit("legG end %s" % now())
-    red = [k for k, (rc, _o) in results.items() if rc != 0]
+    nobin = [k for k, (rc, _o) in results.items() if rc is None]
+    red = [k for k, (rc, _o) in results.items() if rc not in (0, None)]
     for k in ("B", "C", "D"):
         m = re.findall(r"(\d+) passed", results[k][1])
         f_ = re.findall(r"(\d+) failed", results[k][1])
@@ -511,17 +551,30 @@ def main():
     # Tally, not just exit code. A leg that reports fewer tests than the tree declares did not run the unit's tests,
     # and a green verdict built on it would be a sentence about a run that happened.
     for k in ("B", "C", "D"):
+        if k in nobin:
+            emit("floor %s: not measured, that leg never started" % k)
+            continue
         got = tally(k, results[k][1])
         state = "OK" if got >= FLOORS[k] else "SHORT"
         emit("floor %s: passed %d floor %d -> %s" % (k, got, FLOORS[k], state))
         if state == "SHORT":
             red.append(k)
     for k in ("F", "G"):
+        if k in nobin:
+            emit("floor %s: not measured, that leg never started" % k)
+            continue
         got = tally(k, results[k][1])
         state = "OK" if got >= FLOORS[k] else "SHORT"
         emit("floor %s: tests %d floor %d -> %s" % (k, got, FLOORS[k], state))
         if state == "SHORT":
             red.append(k)
+    if nobin:
+        # Stated apart from RED on purpose. `npm test` that cannot start is an environment stop: it asks the next lane for
+        # a window, while a red asks this branch for a fix, and a log that prints one as the other is how a missing `.CMD`
+        # shim becomes a false product claim. No PASS is possible with a leg that never ran, however green the rest is.
+        emit("VERDICT: SC33 HEAVY GATES INCOMPLETE — legs %s never started" % ",".join(sorted(nobin)))
+        LOCK.unlink(missing_ok=True)
+        return 7
     emit("VERDICT: %s" % ("SC33 HEAVY GATES PASS" if not red else "SC33 HEAVY GATES RED: %s" % ",".join(sorted(red))))
     LOCK.unlink(missing_ok=True)
     return 0 if not red else 1
