@@ -1,0 +1,37 @@
+ref=origin/main scope=VERIFIED rows
+requirement_rows=104 history_rows=117 history_rows_matched=8
+VERIFIED_rows=7 ids=['ACT-018', 'ACT-019', 'ACT-020', 'ACT-021', 'SCH-006', 'WS-001', 'WS-008']
+pointers=17 on main=3 branch commit off main=7 absent from this clone=7
+citations_by_nearest_cue_word=commit=9 identifier=3
+distinct_objects_cited=12 commit_citations=9 identifier_citations=3
+commit_citations_not_on_origin/main=7 (branch commit off main=4, not a commit object=0, absent from this clone=3)
+mixed_class_groups=0
+distinct_cited_bundles=8 missing_on_ref=0
+rows_in_scope_holding_an_off_main_commit_pointer=6 of 8 matched
+
+--- on main ---
+  SCH-006   line=162  86d3218b0 cite=commit     prs=2358
+  WS-001    line=197  06aa8768 cite=commit     prs=-
+  WS-001    line=197  06aa8768712f cite=commit     prs=-
+--- branch commit off main ---
+  ACT-020   line=202  8d73a529 cite=commit     prs=-
+  ACT-020   line=202  8d73a529e5bb cite=commit     prs=-
+  ACT-021   line=200  7c4b5a5b cite=commit     prs=-
+  ACT-021   line=200  7c4b5a5bcbce cite=commit     prs=-
+  SCH-006   line=150  c117e491d cite=commit     prs=2412
+  WS-008    line=201  cb9e931f cite=commit     prs=-
+  WS-008    line=201  cb9e931f65ca cite=commit     prs=-
+--- absent from this clone ---
+  ACT-018   line=218  2b9bec96 cite=commit     prs=-
+  ACT-018   line=218  2b9bec966b3c cite=commit     prs=-
+  ACT-019   line=218  2b9bec96 cite=commit     prs=-
+  ACT-019   line=218  2b9bec966b3c cite=commit     prs=-
+  ACT-020   line=229  0a56e7a cite=commit     prs=-
+  ACT-020   line=229  0a56e7a29e2b cite=commit     prs=-
+  SCH-006   line=150  0147bb5b cite=identifier prs=2412
+  SCH-006   line=150  185ea04c cite=identifier prs=2412
+  SCH-006   line=150  a1648ad9 cite=identifier prs=2412
+
+emitted=docs/workspace/evidence/line3-witness-reachability-2026-12-16/witness-table.md rows=12
+json=docs/workspace/evidence/line3-witness-reachability-2026-12-16/witness-census-verified.json
+VERDICT=MEASURED
