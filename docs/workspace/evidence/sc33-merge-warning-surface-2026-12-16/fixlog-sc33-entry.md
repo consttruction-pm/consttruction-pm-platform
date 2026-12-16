@@ -52,8 +52,13 @@ convicted at 76), the id coupling, the fix-log's CRLF integrity, and the census.
 `scripts/run-gates-sc33.py` takes a window only after the previous lane's log reports a verdict, and it refuses a green
 that collected nothing — each leg is compared against a tally floor counted from the tree's own test declarations
 (`scripts/count-leg-floors.py`: 170/7/49/69/2289), and `--selftest-floors` shows the guard convicting four planted
-short readings. The bundle's `witness-lane-preflight.txt` records the eleven guard legs with each command's own exit code,
-including the tree guard measured from both sides: rc 0 on the clean lane, rc 2 once a tracked file is deleted.
+short readings. The bundle's `witness-lane-preflight.txt` records the fourteen guard legs with each command's own exit code,
+including the tree guard measured from both sides — rc 0 on the clean lane, rc 2 once a tracked file is deleted
+— and the ledger splice refusing today's file, because `### SC-32 ` is not in the fix-log while #2480 is still
+open. That refusal is the point of `scripts/sc33-fixlog-splice.py`: the entry can only land after that unit
+merges, it lands between SC-32 and whatever follows, and it keeps the ledger's CRLF-only shape. The instrument
+also refuses a draft whose placeholder fields are still unfilled unless the flag says otherwise, and every one
+of those rules is proved against a fabricated ledger by `--selftest` before it is trusted with the real one.
 
 **The coupling, because it is the part that can rot silently.** The gate imports the service from this checkout, builds a
 plan that earns all four notes — two relationship removals, one surviving deletion, an unmarked baseline, two hidden
