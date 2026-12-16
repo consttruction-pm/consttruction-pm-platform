@@ -427,7 +427,7 @@ function dictionaryCodeOf(value: unknown): AdminDictionaryCode {
 
 /**
  * The stored "Select summarization periods" section, read tolerantly. A runtime without migration
- * step 53 has no cell to read, and ch. 14 printed p. 108 gives the four controls a printed starting
+ * step 54 has no cell to read, and ch. 14 printed p. 108 gives the four controls a printed starting
  * state, so absence means those defaults rather than an unreadable Preferences panel. An interval
  * outside the printed vocabulary is kept as the row holds it — the select gains the stored choice,
  * exactly as the General tab's starting day of week does — because the panel must not silently
@@ -519,7 +519,7 @@ export function parsePreferences(value: unknown): AdminPreferences {
       typeof value.invalid_document_types === "string"
         ? value.invalid_document_types
         : "",
-    // A runtime without migration step 53 has no section cell, and ch. 14 printed p. 108 prints the
+    // A runtime without migration step 54 has no section cell, and ch. 14 printed p. 108 prints the
     // starting marks, so absence reads as the printed state rather than as an unreadable dialog.
     summarizePeriods: parseSummarizePeriods(value.summarize_periods),
     revision: integer(value.revision, "INVALID_ADMIN_PREFERENCES"),
