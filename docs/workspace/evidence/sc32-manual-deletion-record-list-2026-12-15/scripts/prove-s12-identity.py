@@ -73,6 +73,10 @@ def main():
     b = sys.argv[3]
     path = sys.argv[4] if len(sys.argv) > 4 else "apps/web/e2e/projects-scenario-e2e.mjs"
     ids = (sys.argv[5].split(",") if len(sys.argv) > 5 else ["S9", "S12", "S13", "S14"])
+    # A landing can legitimately add scenarios that the witnessed file did not contain. An id that exists only at B is
+    # therefore not an identity failure — but it is not silently forgiven either: the caller must name it (argv[6]),
+    # which is only ever taken from the other page run's own artifact, and any unasked-for addition still fails.
+    allow_only_b = set(sys.argv[6].split(",") if len(sys.argv) > 6 else [])
     ta, tb = blob(repo, a, path), blob(repo, b, path)
     # Two extra trees make a body difference explainable instead of merely reportable: the branch's own fork point
     # and current main. A body that equals main's version here and the fork's version at A changed because main's
@@ -91,12 +95,18 @@ def main():
     # which scenarios exist before any body is called identical.
     covered = sum(v.count("\n") + 1 for v in sa.values())
     print("marker coverage at A: %d of %d lines" % (covered, len(ta.split(chr(10)))))
-    missing_asked = [i for i in ids if i not in sa or i not in sb]
+    missing_asked = [i for i in ids if i not in sa and i not in sb]
+    new_at_b = [i for i in ids if i in sb and i not in sa]
+    missing_asked += [i for i in new_at_b if i not in allow_only_b]
+    unasked_new = sorted((set(order_b) - set(order)) - allow_only_b)
     only_a = sorted(set(order) - set(order_b))
     only_b = sorted(set(order_b) - set(order))
-    print("scenarios only at A: %s   only at B: %s   every asked id located: %s%s"
-          % (",".join(only_a) or "none", ",".join(only_b) or "none", not missing_asked,
-             "" if not missing_asked else " (absent: %s)" % ",".join(missing_asked)))
+    print("scenarios only at A: %s   only at B: %s   allowed as new at B: %s   every asked id located: %s%s"
+          % (",".join(only_a) or "none", ",".join(only_b) or "none", ",".join(sorted(allow_only_b)) or "none",
+             not missing_asked,
+             "" if not missing_asked else " (absent from both: %s; unallowed new: %s)"
+             % (",".join(i for i in ids if i not in sa and i not in sb) or "none",
+                ",".join(i for i in new_at_b if i not in allow_only_b) or "none")))
 
     # negative control: the comparator must be able to see a difference it did not plant in the data
     ctl_probe = sha(sa[ids[0]] + "x") != sha(sa[ids[0]])
@@ -106,9 +116,17 @@ def main():
 
     bad = []
     for sid in ids:
-        if sid not in sa or sid not in sb:
-            print("  %-4s MISSING at %s" % (sid, "A" if sid not in sa else "B"))
+        if sid not in sa and sid not in sb:
+            print("  %-4s MISSING at both heads" % sid)
             bad.append(sid)
+            continue
+        if sid not in sa:
+            print("  %-4s NEW AT B (%d lines) — not in the witnessed file; %s" % (
+                sid, sb[sid].count("\n") + 1,
+                "named by the caller as covered by the other page run" if sid in allow_only_b
+                else "and not allowed, so this is an unaccounted addition"))
+            if sid not in allow_only_b:
+                bad.append(sid)
             continue
         same = sa[sid] == sb[sid]
         print("  %-4s lines %4d -> %4d  bytes %5d -> %5d  sha %s -> %s  %s" % (
@@ -136,7 +154,8 @@ def main():
                 if shown >= 6:
                     print("      (first 6 differing lines shown)")
                     break
-    ok = not bad and ctl_probe and not missing_asked
+    print("additions at B beyond the allowance: %s" % (",".join(unasked_new) or "none"))
+    ok = not bad and ctl_probe and not missing_asked and not unasked_new
     print("VERDICT:", "S12-LEG BODIES IDENTICAL" if ok else "IDENTITY NOT PROVEN: %s" % (bad or ["coverage/id-sets"]))
     return 0 if ok else 1
 
