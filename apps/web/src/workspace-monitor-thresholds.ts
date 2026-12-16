@@ -3,7 +3,10 @@
 // Help v26, engineering-v26 printed p.103 of 187 (corpus pages.txt:33364-33375), names the surface and its five
 // controls verbatim: "Use the Monitor Thresholds dialog box to monitor all of the open project's thresholds at once",
 // then "Use original threshold monitor windows", "Use new threshold monitor window", "From Date", "To Date" and
-// "Monitor: Monitors all thresholds according to the options you specify." The procedure page is printed p.46 of 61.
+// "Monitor: Monitors all thresholds according to the options you specify." The procedure is "To monitor all
+// thresholds at once", pages.txt:16862-16880, on printed pp.46-47 of 61 (the page footers themselves sit at
+// pages.txt:16872 and pages.txt:16927). Every coordinate here was resolved against the corpus file at HEAD
+// by this unit's citation resolver; an earlier draft cited 17169-17198, which is unrelated risk text.
 //
 // What this module does and does not claim. The bulk fan-out is real: every active threshold of the open project is
 // monitored through the existing POST /api/projects/{pid}/thresholds/{tid}/monitor contract, one immutable run each,
@@ -111,7 +114,17 @@ export function monitorWindowIssues(draft: MonitorThresholdsDraft): string[] {
   return issues;
 }
 
-/** Help's sentence is about the project's thresholds; an inactive one has no monitor to run, so it is refused, not skipped silently. */
+/**
+ * Help's procedure "To monitor all thresholds at once" is pages.txt:16862-16866 (step 1 "Choose Tools,
+ * Monitor Thresholds", step 2 names both window choices), continuing on the next printed page with
+ * "3. Click Monitor." at pages.txt:16880; the page footers put the first part on printed p.46 of 61 and
+ * the rest on printed p.47 of 61. Help's Note at pages.txt:16889-16890 says: "If you monitor a threshold
+ * whose status is Disabled, no issues are generated." This split does not POST for a disabled threshold
+ * at all and reports it in `refusedInactive` instead - DOCUMENTED DIVERGENCE, chosen because a silent
+ * zero-issue run and an unmonitored threshold are indistinguishable in Help's own outcome, while the
+ * operator reading the dialog needs to know which register rows the batch never touched. Nothing is
+ * removed: the row is named and counted, and the count is asserted by the unit tests.
+ */
 export function splitMonitorTargets(records: readonly ThresholdRecord[]): {
   active: ThresholdRecord[];
   inactive: ThresholdRecord[];
