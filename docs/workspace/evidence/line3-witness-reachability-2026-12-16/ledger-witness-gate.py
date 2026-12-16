@@ -79,7 +79,7 @@ def num(text, pattern):
 def digits_prose(text):
     low = text.replace("\n", " ")
     for w, d in NUMWORDS.items():
-        low = re.sub(r"\b%s\b" % w, d, low)
+        low = re.sub(r"\b%s\b" % w, d, low, flags=re.I)
     return re.sub(r"\s+", " ", low)
 
 
@@ -139,11 +139,13 @@ def leg_determinism(results):
 def leg_splice(results):
     root_dir = repo()
     tmp = os.path.join(tempfile.mkdtemp(), "matrix.md")
-    io.open(tmp, "w", encoding="utf-8", newline="").write(matrix_at(root_dir, "HEAD"))
+    io.open(tmp, "w", encoding="utf-8", newline="").write(
+        matrix_at(root_dir, "HEAD").replace("\n", "\r\n"))
     rc, out = run(root_dir, sys.executable, os.path.join(HERE, "ledger-witness-splice.py"),
                   "--check", "--matrix", tmp)
     refused = "VERDICT=REFUSED reason=section_2.3_already_present" in out
-    results.append(("splice", rc == 1 and refused, "exit=%d refused=%s" % (rc, refused)))
+    results.append(("splice", rc == 1 and refused, "exit=%d refused=%s out=%s"
+                    % (rc, refused, out.strip().splitlines()[-1:])))
 
 
 def noncommit_kinds():
@@ -211,7 +213,8 @@ def leg_prose(results):
         ("The other %d are not: %d resolve as commits that" % (v_off, v_branch),
          "para-2 class split"),
         ("and %d are not in this clone at all" % v_absent, "para-2 absent"),
-        ("%d resolve as commit objects this clone holds" % v_branch, "para-3 branch count"),
+        ("%d of the %d are commit objects this clone holds" % (v_branch, v_off),
+         "para-3 branch count"),
         ("the other %d groups" % v_absent, "absent_groups=%d branch+absent=%d of off=%d"
          % (v_absent, v_branch + v_absent, v_off)),
         ("All %d evidence bundles those rows name do exist at the ref" % v_bun,
@@ -242,7 +245,7 @@ def leg_prose(results):
         ("%d name commits that" % (v_com - v_off), "history-row on-main"),
         ("the %d further hex-shaped tokens" % v_idt, "history-row digest tokens"),
     ]
-    missing = ["%s <- %r" % (lbl, n[:64]) for n, lbl in claims if n not in prose]
+    missing = ["%s <- %r" % (lbl, n[:64]) for n, lbl in claims if digits_prose(n) not in prose]
     ints = [v_ptr, v_obj, v_com, v_idt, v_off, v_rows, v_bun, v_branch, v_absent, a_ptr, a_rows,
             a_obj, a_com, a_off, a_aff, a_branch, a_absent, a_notcommit, a_nc_tokens, h_ptr, h_rows,
             h_com, h_off, h_aff, hc_com, hc_off, groups, distinct, trees, blobs, nc_cued,

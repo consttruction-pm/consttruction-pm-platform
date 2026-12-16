@@ -25,6 +25,7 @@ Usage:
     py -3 ledger-witness-scope.py --selftest
 """
 import argparse
+import collections
 import difflib
 import importlib.util
 import io
@@ -125,7 +126,7 @@ def check(base_text, head_text, changed_paths, bundle_dir):
             reasons.append("repair_line_is_not_the_2026-12-14_row")
         if old.replace(splicer.REPAIR_OLD, splicer.REPAIR_NEW) != new:
             reasons.append("repair_line_differs_beyond_the_documented_clause")
-        if new.count("2412") != 1 or new.count("14f229382766") != 1:
+        if new.count("PR #2412") < 1 or new.count("14f229382766") < 1:
             reasons.append("repair_line_missing_pr_or_squash_pointer")
         m = HEX.search(old)
         if not m:
@@ -153,7 +154,12 @@ def check(base_text, head_text, changed_paths, bundle_dir):
         else:
             notes.append("history_rows=%d -> %d inserted_at=%d every_other_row_identical=True" %
                          (len(hb), len(hh), ins[0]))
-        added = [l for l in hist_lines(h) if l not in hist_lines(b)]
+        repaired = h[repl[0][3]] if len(repl) == 1 else None
+        old_rep = b[repl[0][1]] if len(repl) == 1 else None
+        added = [l for l in hist_lines(h) if l not in hist_lines(b) and l != repaired]
+        removed = [l for l in hist_lines(b) if l not in hist_lines(h)]
+        if removed != ([old_rep] if old_rep else []):
+            reasons.append("four_cell_lines_removed_are_not_the_repair_only removed=%d" % len(removed))
         if len(added) != 1:
             reasons.append("added_four_cell_lines=%d_expected_1" % len(added))
         else:
@@ -199,12 +205,23 @@ def check(base_text, head_text, changed_paths, bundle_dir):
     else:
         reasons.append("bundle_dir_not_found")
 
-    added_text = "".join(l for l in h if l not in b)
-    removed_text = "".join(l for l in b if l not in h)
+    added_lines = [l for l in h if l not in b]
+    removed_lines = [l for l in b if l not in h]
+    added_text, removed_text = "".join(added_lines), "".join(removed_lines)
+    ca = collections.Counter(c for c in added_text if ord(c) > 127)
+    cr = collections.Counter(c for c in removed_text if ord(c) > 127)
     residue = [c for c in bad_glyphs(added_text) if c not in bad_glyphs(removed_text)]
     if residue:
         reasons.append("disallowed_glyphs_added=%s" % residue)
-    notes.append("non_ascii_added=%s disallowed_added=%d" % (non_ascii(added_text), len(residue)))
+    extra = sorted("%s x%d" % (hex(ord(k)), v - cr.get(k, 0)) for k, v in ca.items()
+                   if v > cr.get(k, 0))
+    if extra:
+        reasons.append("non_ascii_characters_added=%s" % extra)
+    na_lines = [l for l in added_lines if any(ord(c) > 127 for c in l)]
+    if len(na_lines) > 1:
+        reasons.append("added_lines_carrying_non_ascii=%d_expected_at_most_1_the_repair" % len(na_lines))
+    notes.append("added_lines=%d carrying_non_ascii=%d kinds=%d net_new_non_ascii=%s" %
+                 (len(added_lines), len(na_lines), len(ca), extra or "none"))
     return reasons, notes
 
 
@@ -268,26 +285,32 @@ def selftest():
     if victim is not None:
         cs = cells(rl[victim])
         planted = "| " + " | ".join(cs[:5] + ["MISSING (planted)"]) + " |"
-        mutants.append(("status_token_moved", replace_once(htext, rl[victim], planted, "status")))
+        mutants.append(("status_token_moved",
+                        replace_once(htext, rl[victim], planted, "status"),
+                        "requirement_status_column_moved"))
     mutants.append(("second_edited_line", replace_once(
         htext, splicer.REPAIR_NEW, splicer.REPAIR_NEW.replace("captured", "captured  ", 1),
-        "second_edit")))
+        "second_edit"), "repair_line_differs_beyond_the_documented_clause"))
     mutants.append(("repair_removed", replace_once(htext, splicer.REPAIR_NEW, splicer.REPAIR_OLD,
-                                                   "repair_remove")))
+                                                   "repair_remove"), "deleted_lines=0_expected_1"))
     mutants.append(("own_row_cites_hex", replace_once(
         htext, "witness-pointer reachability (no row closed by this entry)",
-        "witness-pointer reachability 98d224a50 (no row closed by this entry)", "own_hex")))
+        "witness-pointer reachability 98d224a50 (no row closed by this entry)", "own_hex"),
+        "own_history_row_cites_a_hex_token"))
+    mutants.append(("cjk_planted", replace_once(
+        htext, "witness-pointer reachability (no row closed",
+        "witness-pointer \u5dee reachability (no row closed", "cjk"), "disallowed_glyphs_added"))
     mutants.append(("table_tampered", replace_once(htext, "| Class against `98d224a50` |",
-                                                   "| Class against `planted` |", "table")))
-    mutants.append(("path_out_of_scope", None))
-    mutants.append(("bundle_history_row_reworded", None))
+                                                   "| Class against `planted` |", "table"),
+                    "section_2.3_block_not_identical_to_bundle"))
+    mutants.append(("path_out_of_scope", None, "out_of_scope_path"))
+    mutants.append(("bundle_history_row_reworded", None, "own_history_row_differs_from_history_row.md"))
 
     fails = 0
-    for label, mutated in mutants:
+    for label, mutated, expect in mutants:
         if label == "path_out_of_scope":
             got, _ = check(btext, htext, paths + ["src/cubi/planted.py"], bundle)
         elif label == "bundle_history_row_reworded":
-            src = io.open(os.path.join(bundle, "history-row.md"), encoding="utf-8", newline="").read()
             tmp = os.path.join(tempfile.mkdtemp(), "bundle")
             os.makedirs(tmp, exist_ok=True)
             for f in ("section-23-prose.md", "witness-table.md", "history-row.md"):
@@ -296,11 +319,11 @@ def selftest():
                     data = data.replace("no status change", "VERIFIED (planted)", 1)
                 io.open(os.path.join(tmp, f), "w", encoding="utf-8", newline="").write(data)
             got, _ = check(btext, htext, paths, tmp)
-            del src
         else:
             got, _ = check(btext, mutated, paths, bundle)
-        print("mutant %-27s caught=%-5s %s" % (label, bool(got), (got[0][:72] if got else "")))
-        if not got:
+        caught = bool(got) and any(expect in r for r in got)
+        print("mutant %-27s guard_fired=%-5s %s" % (label, caught, (got[:2] if got else ["none"])))
+        if not caught:
             fails += 1
 
     again, _ = check(btext, htext, paths, bundle)
