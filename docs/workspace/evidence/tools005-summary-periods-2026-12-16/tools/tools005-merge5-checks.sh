@@ -9,6 +9,13 @@
 # the produced one, main's paths still present, the lines that differ from main's text, a contiguous 57-step
 # registry with each line's own slot, no conflict marker anywhere, and the carry verdict for the suite that ran
 # on 372080f4f.
+#
+# Attempt 1 is archived as gates/tools005-merge5-checks-attempt1-crash.txt with
+# gates/tools005-merge5-checks-attempt1-rootcause.md beside it: its carry step died writing to a doubled path, and
+# its "newest merge not in main" derivation named merge 6 once merge 6 existed, which made its tree pair
+# incoherent. Both are fixed here — a pinned merge-5 object with asserted parents, and an instrument that honours
+# an absolute output path — and every step is re-measured rather than carried, because a leg transcript has to
+# describe the head it is cited for.
 set -u
 ROOT="C:/Users/SAAM FF/Documents/GitHub/cubi-util002c"
 BUNDLE="$ROOT/docs/workspace/evidence/tools005-summary-periods-2026-12-16"
@@ -29,8 +36,20 @@ DONE="$OUT.done"
   echo "code_main=$MAIN_CODE ($(git log -1 --format=%s "$MAIN_CODE"))"
   MB=$(git merge-base "$SUITE_HEAD" "$MAIN_NEW")
   echo "merge_base=$MB"
-  MERGE_COMMIT=$(git rev-list --merges -1 "$MAIN_NEW"..HEAD)
+  # Pinned, not derived. Attempt 1 took "the newest merge not reachable from main" and, after merge 6 landed,
+  # that named afae6502f — so the leg printed merge 5's predicted tree against merge 6's actual tree and
+  # explained the mismatch with its own conflict-marker note. Merge 5's own object is asserted instead: its
+  # first parent must be the pre-merge branch head and its second parent exactly the main commit merged.
+  MERGE_COMMIT="0529ba6fc"
+  PARENTS=$(git rev-list --parents -n 1 "$MERGE_COMMIT" | awk '{print $2" "$3}')
+  WANT="$(git rev-parse "$PRE_MERGE") $(git rev-parse "$MAIN_NEW")"
+  if [ "$PARENTS" != "$WANT" ]; then
+    echo "MERGE5_PIN_WRONG parents=$PARENTS want=$WANT"
+    exit 63
+  fi
   echo "merge_commit=$(git log -1 --format='%h parents=%p subject=%s' "$MERGE_COMMIT")"
+  echo "pin_check=first parent $(git rev-parse --short "$PRE_MERGE") (branch head before merge 5), second parent $(git rev-parse --short "$MAIN_NEW") (main as merged)"
+  echo "newest_merge_at_head=$(git log -1 --format='%h subject=%s' "$(git rev-list --merges -1 HEAD)") (merge 6, deliberately not this leg's subject)"
   echo ""
   echo "--- prediction versus what the merge produced ---"
   PRED=$(git merge-tree --write-tree "$PRE_MERGE" "$MAIN_NEW" 2>/dev/null | head -1)
@@ -91,6 +110,9 @@ print('validate_registry_returns_all=' + str(len(v) == len(PRODUCTION_STEPS)))
   echo "MIGRATIONS_LEG_EXIT=$?"
   echo ""
   echo "--- carry: does the suite that ran on $SUITE_HEAD speak for this tree? ---"
+  # Attempt 1 died here with ENOENT on a doubled path (tools005-carry-proof.mjs joined an absolute argument onto
+  # ROOT); the scan itself completed. The instrument now honours an absolute output path and --selftest plants
+  # both shapes. gates/tools005-merge5-checks-attempt1-rootcause.md carries the measurement.
   node "$BUNDLE/tools/tools005-carry-proof.mjs" "$SUITE_HEAD" HEAD "$GATES/tools005-merge5-carry.txt"
   echo "carry_exit=$?"
   grep -E 'verdict=|code_or_test_paths_changed|client_identical' "$GATES/tools005-merge5-carry.txt" | head -3

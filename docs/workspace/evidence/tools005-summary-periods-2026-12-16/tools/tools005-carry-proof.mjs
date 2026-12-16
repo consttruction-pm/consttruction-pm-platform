@@ -13,10 +13,13 @@
 // usage: node tools005-carry-proof.mjs <head-before> <head-after> <out-txt> [--selftest]
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
-import { join, relative } from "node:path";
+import { isAbsolute, join, relative, resolve } from "node:path";
 import { tmpdir } from "node:os";
 
 const ROOT = "C:/Users/SAAM FF/Documents/GitHub/cubi-util002c";
+// The legs pass an absolute $GATES path, so joining it onto ROOT wrote the transcript to a doubled path and the
+// first merge-5 run died with ENOENT at the last line, after its scan. Absolute arguments are used as given.
+const outTarget = (p) => (isAbsolute(p) ? p : resolve(ROOT, p));
 const git = (a) => execFileSync("git", a, { cwd: ROOT, encoding: "utf8" });
 const CLIENT_ROOTS = ["apps/web/src", "apps/web/styles.css", "apps/web/public", "apps/web/e2e"];
 const SUITE_INPUT_ROOTS = ["tests", "conftest.py", "pyproject.toml", "setup.cfg", "pytest.ini", "src"];
@@ -98,7 +101,19 @@ if (selftest) {
     console.error("SELFTEST RED: the classifier cannot tell a read from a mention, so a carry verdict means nothing");
     process.exit(1);
   }
-  console.log("SELFTEST GREEN: planted read caught, planted prose mention not");
+  // The second half is the crash the merge-5 leg hit: a leg passes an absolute $GATES path, and the writer used to
+  // join that onto ROOT, so the scan ran to completion and then died with ENOENT on a doubled path. The guard plants
+  // both shapes and refuses a run where either lands anywhere but exactly where the caller asked.
+  const abs = join(dir, "sub", "abs-carry.txt");
+  const relFromRoot = relative(ROOT, join(dir, "sub", "rel-carry.txt")).replace(/\\/g, "/");
+  const gotAbs = outTarget(abs);
+  const gotRel = outTarget(relFromRoot);
+  console.log(`selftest_paths: absolute_kept=${gotAbs === abs} relative_resolved_to_root=${gotRel === resolve(ROOT, relFromRoot)}`);
+  if (gotAbs !== abs || gotRel !== resolve(ROOT, relFromRoot)) {
+    console.error(`SELFTEST RED: outTarget moved the transcript (asked ${abs}, got ${gotAbs})`);
+    process.exit(1);
+  }
+  console.log("SELFTEST GREEN: planted read caught, planted prose mention not, both path shapes land where asked");
   process.exit(0);
 }
 
@@ -155,7 +170,7 @@ const lines = [
   `before_full=${git(["rev-parse", before]).trim()}`,
   `after_full=${git(["rev-parse", after]).trim()}`,
   `after_tree=${git(["rev-parse", `${after}^{tree}`]).trim()}`,
-  `instrument=revision 2, corpus read once instead of once per changed path`,
+  `instrument=revision 3, corpus read once instead of once per changed path and an absolute output path honoured`,
   `corpus_files=${suiteCorpus.length}+${clientCorpus.length} corpus_load_seconds=${corpusSeconds} scan_seconds=${((Date.now() - tScan) / 1000).toFixed(1)}`,
   `paths_changed=${changed.length}`,
   changed.map((p) => `  changed ${p}`).join("\r\n"),
@@ -174,5 +189,5 @@ const lines = [
     : "why refused: at least one changed path is opened by a leg input, so the leg must be re-run",
   "",
 ].join("\r\n");
-writeFileSync(join(ROOT, outPath), lines);
+writeFileSync(outTarget(outPath), lines);
 console.log(`paths=${changed.length} blocking=${blocking} code_same=${codeSame} client_identical=${clientSame} verdict=${verdict} -> ${outPath}`);
