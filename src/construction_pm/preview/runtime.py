@@ -227,6 +227,13 @@ from construction_pm.document_retention import (
     DocumentRetentionService,
     SQLiteDocumentRetentionStore,
 )
+from construction_pm.external_application_api import (
+    ExternalApplicationAPI,
+    ExternalApplicationService,
+)
+from construction_pm.external_application_persistence import (
+    SQLiteExternalApplicationStore,
+)
 from construction_pm.document_scan import ReferenceDocumentScanner
 from construction_pm.document_storage import LocalDocumentStorage
 from construction_pm.administration_api import AdministrationAPI
@@ -608,6 +615,8 @@ class PreviewRepositories:
     document_content: SQLiteDocumentContentRepository
     document_ocr: SQLiteDocumentOcrRepository
     document_retention: SQLiteDocumentRetentionStore
+    # Ch.11's Tools dictionary, stored per scope the way Ch.14 owns it in two boxes.
+    external_applications: SQLiteExternalApplicationStore
     budget: SQLiteBudgetStore
     cost: CostStore
     thresholds: SQLiteThresholdStore
@@ -727,6 +736,11 @@ class PreviewRepositories:
         document_ocr.initialize()
         document_retention = SQLiteDocumentRetentionStore(connection)
         document_retention.initialize()
+        # Help v26 Ch.11 turns Tools > Launching External Applications into a stored
+        # dictionary; the table is created here so the preview and the tests both exercise
+        # the same schema the deployed Postgres migration carries.
+        external_applications = SQLiteExternalApplicationStore(connection)
+        external_applications.initialize()
         budget = SQLiteBudgetStore(connection)
         budget.initialize()
         # One expense register. The editable Cost API, cash flow and Earned
@@ -851,6 +865,7 @@ class PreviewRepositories:
             document_content=document_content,
             document_ocr=document_ocr,
             document_retention=document_retention,
+            external_applications=external_applications,
             budget=budget,
             cost=cost,
             thresholds=thresholds,
@@ -2931,6 +2946,22 @@ def open_preview_runtime(
                 LocalDocumentStorage(database.parent / "document-store"),
                 policy,
             ),
+        ),
+        # TOOLS-003: the Tools dictionary Ch.11 describes, gated by the two Ch.14 boxes. The
+        # same profile service the Security Profiles dialog writes through answers for the
+        # scope box, so a profile without "Administer Global External Applications" cannot
+        # add a row even where the coarse role would let it write.
+        external_application_api=ExternalApplicationAPI(
+            ExternalApplicationService(
+                repositories.external_applications,
+                policy,
+                repositories.transaction_manager,
+                privilege_granted=lambda context, key: (
+                    administration_api.security_write_allowed(
+                        Actor(context.user_id, context.tenant_id, frozenset(context.roles)), key
+                    )
+                ),
+            )
         ),
         budget_api=budget_api,
         cost_api=cost_api,

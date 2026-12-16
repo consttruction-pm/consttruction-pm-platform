@@ -1,0 +1,2493 @@
+TOOLS-003 combined-tree gate
+HEAD=402cefa11
+ran_utc=2026-12-15T02:08:28Z
+== compile sweep ==
+COMPILE_SWEEP files=1441 failures=0
+compile_exit=0 compile_ms=169129
+== backend pytest ==
+CMD=python -m pytest -q -p no:cacheprovider  PYTHONPATH=/c/Users/SAAM FF/Documents/GitHub/cubi-line3-tools003/src
+........................................................................ [  0%]
+........................................................................ [  1%]
+........................................................................ [  2%]
+........................................................................ [  3%]
+..................................................sssssssss............. [  3%]
+..................sss..............sssss...ssssssssssssssssssssssssss... [  4%]
+........................................................................ [  5%]
+............ssssssssssssssssssss........................................ [  6%]
+..ssssssssssssssssssssssssssssssssssssssssssssssssss.................... [  7%]
+....sss.sssssssssssssssssssssssssssssssssssssssssssssssssssssssss..sssss [  7%]
+sssss..ssss...ssssssssssssssssssssssssssssssssssssss.sssssssss.......... [  8%]
+................................ssss.................................... [  9%]
+........................................................................ [ 10%]
+..................................................ssssssssssssssssssssss [ 11%]
+s...................................................s................... [ 11%]
+........................................................................ [ 12%]
+........................................................................ [ 13%]
+........................................................................ [ 14%]
+........................................................................ [ 15%]
+........................................................................ [ 15%]
+........................................................................ [ 16%]
+........................................................................ [ 17%]
+........................................................................ [ 18%]
+........................................................................ [ 19%]
+........................................................................ [ 19%]
+........................................................................ [ 20%]
+........................................................................ [ 21%]
+........................................................................ [ 22%]
+........................................................................ [ 22%]
+........................................................................ [ 23%]
+........................................................................ [ 24%]
+..............sss....................................................... [ 25%]
+........................................................................ [ 26%]
+........................................................................ [ 26%]
+........................................................................ [ 27%]
+........................................................................ [ 28%]
+........................................................................ [ 29%]
+...................sssss.sss.s.............................ss........... [ 30%]
+........................................................................ [ 30%]
+........................................................................ [ 31%]
+........................................................................ [ 32%]
+......................ssssssssss.........s.............................. [ 33%]
+.......................ss..ss..sss...................................... [ 34%]
+........................................................................ [ 34%]
+........................................................................ [ 35%]
+........................................................................ [ 36%]
+........................................................................ [ 37%]
+........................................................................ [ 38%]
+........................................................................ [ 38%]
+........................................................................ [ 39%]
+........................................................................ [ 40%]
+........................................................................ [ 41%]
+........................................................................ [ 42%]
+........................................................................ [ 42%]
+........................................................................ [ 43%]
+........................................................................ [ 44%]
+........................................................................ [ 45%]
+........................................................................ [ 45%]
+........................................................................ [ 46%]
+........................................................................ [ 47%]
+........................................................................ [ 48%]
+........................................................................ [ 49%]
+........................................................................ [ 49%]
+............................................................ [ 50%]
+................................................................... [ 51%]
+........................................................................ [ 52%]
+........................................................................ [ 52%]
+........................................................................ [ 53%]
+....................................s.s................................. [ 54%]
+........................................................................ [ 55%]
+........................................................................ [ 56%]
+........................................................................ [ 56%]
+........................................................................ [ 57%]
+........................................................................ [ 58%]
+........................................................................ [ 59%]
+........................................................................ [ 60%]
+.....................................F...FF.s..F..........F...F...F..... [ 60%]
+F.s..F..FF..............F............................................... [ 61%]
+........................................................................ [ 62%]
+........................................................................ [ 63%]
+........................................................................ [ 64%]
+.............................ss......................................... [ 64%]
+........................................................................ [ 65%]
+........................................................................ [ 66%]
+..............ssss...................................................... [ 67%]
+..................s..................................................... [ 67%]
+........................................................................ [ 68%]
+........................................................................ [ 69%]
+........................................................................ [ 70%]
+........................................................................ [ 71%]
+........................................................................ [ 71%]
+...................................................s.................... [ 72%]
+...........................................sssssssssssssssssssssssssssss [ 73%]
+sss..................................................................... [ 74%]
+........................................................................ [ 75%]
+........................................................................ [ 75%]
+........................................................................ [ 76%]
+........................................................................ [ 77%]
+........................................................................ [ 78%]
+........................................................................ [ 79%]
+........................................................................ [ 79%]
+........................................................................ [ 80%]
+........................................................................ [ 81%]
+........................................................................ [ 82%]
+........................................................................ [ 83%]
+........................................................................ [ 83%]
+........................................................................ [ 84%]
+..............s......................................................... [ 85%]
+........................................................................ [ 86%]
+........................................................................ [ 87%]
+........................................................................ [ 87%]
+........................................................................ [ 88%]
+........................................................................ [ 89%]
+........................................................................ [ 90%]
+........................................................................ [ 90%]
+........................................................................ [ 91%]
+.............s.......................................................... [ 92%]
+.............ssss....................................................... [ 93%]
+........................................................................ [ 94%]
+................sssssssss............................................... [ 94%]
+........................................................................ [ 95%]
+.........................ss............................................. [ 96%]
+........................................................................ [ 97%]
+........................................................................ [ 98%]
+........................................................................ [ 98%]
+........................................................................ [ 99%]
+............................                                             [100%]
+================================== FAILURES ===================================
+______ test_a_database_recorded_up_to_step_31_applies_the_pending_steps _______
+
+    def test_a_database_recorded_up_to_step_31_applies_the_pending_steps() -> None:
+        recorded = [
+            (entry.version, entry.name, entry.checksum, None, entry.revision)
+            for entry in PRODUCTION_STEPS
+            if entry.version < 32
+        ]
+        connection = _LedgerConnection(recorded)
+    
+        report = apply_migrations(connection)  # type: ignore[arg-type]
+    
+        # Steps 33 (the Admin > Users directory), 34 (the Admin Currencies store), 35
+        # (the financial period and calendar registers), 36 (the consent notice
+        # register), 37 (the General tab columns), 38 (the Options-tab document
+        # security column), 39 (the Options-tab Exception Site List), 40 (the printed
+        # Password Policy default), 41 (the Options-tab Online Help pair), 42 (the
+        # Industry-tab choice), 43 (the report group and batch registers), 44 (the
+        # account types and the collaboration grant columns), 45 (the universal AI
+        # gateway registry), 46 (the stored-baseline registers), 47 (the identity
+        # account-type columns), 48 (the global change registers), 49 (the tracking-layout
+        # register), 50 (the leveling-log register), 51 (the OAuth authorization server) and 52
+        # (the proposals idempotency column) are pending too, and the registry runs the steps
+        # in version order, so a boot past step 31 converges on all twenty-one.
+>       assert [step["version"] for step in report.applied] == [
+            32,
+            33,
+            34,
+            35,
+            36,
+            37,
+            38,
+            39,
+            40,
+            41,
+            42,
+            43,
+            44,
+            45,
+            46,
+            47,
+            48,
+            49,
+            50,
+            51,
+            52,
+        ]
+E       assert [32, 33, 34, 35, 36, 37, ...] == [32, 33, 34, 35, 36, 37, ...]
+E         
+E         Left contains one more item: 53
+E         Use -v to get more diff
+
+tests\test_migrations_admin_categories.py:140: AssertionError
+______ test_the_step_is_registered_at_the_tail_of_a_contiguous_registry _______
+
+    def test_the_step_is_registered_at_the_tail_of_a_contiguous_registry() -> None:
+        step = _step_by_name(_STEP_NAME)
+        assert step.version == 52
+        assert step.run is _initialize_ai_action_idempotency_column
+        assert step.revision == 1
+>       assert PRODUCTION_STEPS[-1].version == step.version
+E       AssertionError: assert 53 == 52
+E        +  where 53 = MigrationStep(version=53, name='external-application-dictionary', revision=1, run=<function _initialize_external_application_dictionary at 0x0000023B002E5C60>).version
+E        +  and   52 = MigrationStep(version=52, name='ai-action-idempotency-column', revision=1, run=<function _initialize_ai_action_idempotency_column at 0x0000023B002E5BC0>).version
+
+tests\test_migrations_ai_action_idempotency.py:152: AssertionError
+_____ test_a_database_recorded_through_step_51_applies_only_the_new_step ______
+
+    def test_a_database_recorded_through_step_51_applies_only_the_new_step() -> None:
+        # This is the deployed ledger: fifty-one recorded steps, nothing else pending.
+        recorded = [
+            (entry.version, entry.name, entry.checksum, None, entry.revision)
+            for entry in PRODUCTION_STEPS
+            if entry.version < 52
+        ]
+        connection = _LedgerConnection(recorded)
+    
+        report = apply_migrations(connection)  # type: ignore[arg-type]
+    
+>       assert [step["version"] for step in report.applied] == [52]
+E       assert [52, 53] == [52]
+E         
+E         Left contains one more item: 53
+E         Use -v to get more diff
+
+tests\test_migrations_ai_action_idempotency.py:169: AssertionError
+___ test_a_database_recorded_through_the_gateway_step_applies_the_registers ___
+
+    def test_a_database_recorded_through_the_gateway_step_applies_the_registers() -> None:
+        recorded = [
+            (entry.version, entry.name, entry.checksum, None, entry.revision)
+            for entry in PRODUCTION_STEPS
+            if entry.version < 46
+        ]
+        connection = _LedgerConnection(recorded)
+    
+        report = apply_migrations(connection)  # type: ignore[arg-type]
+    
+        # Step 46 was the tail of the registry until step 47 (the identity
+        # account-type columns) and step 48 (the global change registers), so a boot
+        # recorded through the AI gateway step applies the baseline registers and the
+        # steps that followed it.
+        # Steps 49 (the tracking-layout register), 50 (the leveling-log register) and
+        # 51 (the OAuth authorization server) and 52 (the proposals idempotency column) were
+        # appended after the global change registers,
+        # and the registry runs in version order.
+>       assert [step["version"] for step in report.applied] == [46, 47, 48, 49, 50, 51, 52]
+E       assert [46, 47, 48, 49, 50, 51, ...] == [46, 47, 48, 49, 50, 51, ...]
+E         
+E         Left contains one more item: 53
+E         Use -v to get more diff
+
+tests\test_migrations_baseline_registers.py:129: AssertionError
+_ test_a_database_recorded_through_the_financial_period_step_applies_consent __
+
+    def test_a_database_recorded_through_the_financial_period_step_applies_consent() -> None:
+        recorded = [
+            (entry.version, entry.name, entry.checksum, None, entry.revision)
+            for entry in PRODUCTION_STEPS
+            if entry.version < 36
+        ]
+        connection = _LedgerConnection(recorded)
+    
+        report = apply_migrations(connection)  # type: ignore[arg-type]
+    
+        # Steps 37 (the General tab columns), 38 (the Options-tab document security
+        # column), 39 (the Options-tab Exception Site List), 40 (the printed Password
+        # Policy default), 41 (the Options-tab Online Help pair), 42 (the Industry-tab
+        # choice), 43 (the report group and batch registers), 44 (the account types
+        # and the collaboration grant columns), 45 (the universal AI gateway
+        # registry), 46 (the stored-baseline registers), 47 (the identity
+        # account-type columns), 48 (the global change registers), 49 (the tracking-layout
+        # register), 50 (the leveling-log register), 51 (the OAuth authorization server) and 52
+        # (the proposals idempotency column) follow the consent register, so a database
+        # recorded through step 35 now applies all seventeen of them.
+>       assert [step["version"] for step in report.applied] == [
+            36,
+            37,
+            38,
+            39,
+            40,
+            41,
+            42,
+            43,
+            44,
+            45,
+            46,
+            47,
+            48,
+            49,
+            50,
+            51,
+            52,
+        ]
+E       assert [36, 37, 38, 39, 40, 41, ...] == [36, 37, 38, 39, 40, 41, ...]
+E         
+E         Left contains one more item: 53
+E         Use -v to get more diff
+
+tests\test_migrations_consent_notices.py:83: AssertionError
+_ test_a_database_recorded_through_the_currencies_step_applies_the_registers __
+
+    def test_a_database_recorded_through_the_currencies_step_applies_the_registers() -> None:
+        recorded = [
+            (entry.version, entry.name, entry.checksum, None, entry.revision)
+            for entry in PRODUCTION_STEPS
+            if entry.version < 35
+        ]
+        connection = _LedgerConnection(recorded)
+    
+        report = apply_migrations(connection)  # type: ignore[arg-type]
+    
+        # The registers are followed by step 37 (the General tab columns), step 38 (the
+        # Options-tab document security column), step 39 (the Options-tab Exception Site
+        # List), step 40 (the printed Password Policy default), step 41 (the Options-tab
+        # Online Help pair), step 42 (the Industry-tab choice), step 43 (the report
+        # group and batch registers), step 44 (the account types and the
+        # collaboration grant columns), step 45 (the universal AI gateway
+        # registry), step 46 (the stored-baseline registers), step 47 (the identity
+        # account-type columns), step 48 (the global change registers), step 49 (the
+        # tracking-layout register), step 50 (the leveling-log register), step 51 (the
+        # OAuth authorization server) and step 52 (the proposals idempotency column), so a
+        # boot recorded through the currency step converges on the whole tail.
+>       assert [step["version"] for step in report.applied] == [
+            35,
+            36,
+            37,
+            38,
+            39,
+            40,
+            41,
+            42,
+            43,
+            44,
+            45,
+            46,
+            47,
+            48,
+            49,
+            50,
+            51,
+            52,
+        ]
+E       assert [35, 36, 37, 38, 39, 40, ...] == [35, 36, 37, 38, 39, 40, ...]
+E         
+E         Left contains one more item: 53
+E         Use -v to get more diff
+
+tests\test_migrations_financial_periods.py:122: AssertionError
+__ test_a_database_recorded_through_the_identity_step_applies_the_registers ___
+
+    def test_a_database_recorded_through_the_identity_step_applies_the_registers() -> None:
+        recorded = [
+            (entry.version, entry.name, entry.checksum, None, entry.revision)
+            for entry in PRODUCTION_STEPS
+            if entry.version < 48
+        ]
+        connection = _LedgerConnection(recorded)
+    
+        report = apply_migrations(connection)  # type: ignore[arg-type]
+    
+        # Steps 49 (the tracking-layout register), 50 (the leveling-log register) and
+        # 51 (the OAuth authorization server) and 52 (the proposals idempotency column) land
+        # on the same boot, in version order.
+>       assert [step["version"] for step in report.applied] == [48, 49, 50, 51, 52]
+E       assert [48, 49, 50, 51, 52, 53] == [48, 49, 50, 51, 52]
+E         
+E         Left contains one more item: 53
+E         Use -v to get more diff
+
+tests\test_migrations_global_change_registers.py:142: AssertionError
+___ test_a_database_recorded_through_the_baseline_step_applies_the_columns ____
+
+    def test_a_database_recorded_through_the_baseline_step_applies_the_columns() -> None:
+        recorded = [
+            (entry.version, entry.name, entry.checksum, None, entry.revision)
+            for entry in PRODUCTION_STEPS
+            if entry.version < 47
+        ]
+        connection = _ledger_connection(recorded)
+    
+        report = apply_migrations(connection)  # type: ignore[arg-type]
+    
+        # Steps 48 to 52 (the global change, tracking-layout, leveling-log, OAuth
+        # authorization server and proposals-idempotency registers) are pending on the same
+        # boot, and the registry runs in version order.
+>       assert [step["version"] for step in report.applied] == [47, 48, 49, 50, 51, 52]
+E       assert [47, 48, 49, 50, 51, 52, ...] == [47, 48, 49, 50, 51, 52]
+E         
+E         Left contains one more item: 53
+E         Use -v to get more diff
+
+tests\test_migrations_identity_account_columns.py:228: AssertionError
+_ test_a_database_recorded_through_the_global_change_step_applies_the_grants __
+
+    def test_a_database_recorded_through_the_global_change_step_applies_the_grants() -> None:
+        recorded = [
+            (entry.version, entry.name, entry.checksum, None, entry.revision)
+            for entry in PRODUCTION_STEPS
+            if entry.version < 49
+        ]
+        connection = _LedgerConnection(recorded)
+    
+        report = apply_migrations(connection)  # type: ignore[arg-type]
+    
+        # Steps 49 (the tracking-layout register), 50 (the leveling-log register) and
+        # 51 (the OAuth authorization server) and 52 (the proposals idempotency column)
+        # all follow the global change step, and the registry runs in version order.
+>       assert [step["version"] for step in report.applied] == [49, 50, 51, 52]
+E       assert [49, 50, 51, 52, 53] == [49, 50, 51, 52]
+E         
+E         Left contains one more item: 53
+E         Use -v to get more diff
+
+tests\test_migrations_oauth_authorization.py:150: AssertionError
+___________ test_the_step_is_registered_once_as_the_current_version ___________
+
+    def test_the_step_is_registered_once_as_the_current_version() -> None:
+        matches = [entry for entry in PRODUCTION_STEPS if entry.name == _STEP_NAME]
+        assert len(matches) == 1
+        step = matches[0]
+        assert step.version == 43
+        # Steps 48 to 52 (the global change, tracking-layout, leveling-log, OAuth
+        # authorization server and proposals-idempotency registers) now close the registry.
+>       assert len(PRODUCTION_STEPS) == 52
+E       AssertionError: assert 53 == 52
+E        +  where 53 = len((MigrationStep(version=1, name='identity', revision=1, run=<function _initialize_identity at 0x0000023B00237920>), Mig...=6, name='engineering-masters', revision=1, run=<function _initialize_engineering_masters at 0x0000023B00237D80>), ...))
+
+tests\test_migrations_report_organizations.py:58: AssertionError
+_____ test_a_database_recorded_through_step_42_applies_the_new_registers ______
+
+    def test_a_database_recorded_through_step_42_applies_the_new_registers() -> None:
+        # This is the deployed-database case: every recorded step, including step 21
+        # with the report tables missing from it, followed by the one new version.
+        recorded = [
+            (entry.version, entry.name, entry.checksum, None, entry.revision)
+            for entry in PRODUCTION_STEPS
+            if entry.version < 43
+        ]
+        connection = _LedgerConnection(recorded)
+    
+        report = apply_migrations(connection)  # type: ignore[arg-type]
+    
+>       assert [step["version"] for step in report.applied] == [
+            43,
+            44,
+            45,
+            46,
+            47,
+            48,
+            49,
+            50,
+            51,
+            52,
+        ]
+E       assert [43, 44, 45, 46, 47, 48, ...] == [43, 44, 45, 46, 47, 48, ...]
+E         
+E         Left contains one more item: 53
+E         Use -v to get more diff
+
+tests\test_migrations_report_organizations.py:78: AssertionError
+_ test_a_database_recorded_through_the_global_change_step_applies_both_registers _
+
+    def test_a_database_recorded_through_the_global_change_step_applies_both_registers() -> None:
+        recorded = [
+            # The fourth slot is ``structure_hash`` (the reader tolerates None) and the fifth is the
+            # recorded ``step_revision``, which the ledger reader now selects.
+            (entry.version, entry.name, entry.checksum, None, entry.revision, entry.body_hash)
+            for entry in PRODUCTION_STEPS
+            if entry.version < 49
+        ]
+        connection = _LedgerConnection(recorded)
+    
+        report = apply_migrations(connection)  # type: ignore[arg-type]
+    
+        # Steps 49 (the tracking-layout register), 50 (the leveling-log register) and
+        # 51 (the OAuth authorization server) and 52 (the proposals idempotency column)
+        # all follow the global change step, and the registry runs in version order.
+>       assert [step["version"] for step in report.applied] == [49, 50, 51, 52]
+E       assert [49, 50, 51, 52, 53] == [49, 50, 51, 52]
+E         
+E         Left contains one more item: 53
+E         Use -v to get more diff
+
+tests\test_migrations_tracking_registers.py:203: AssertionError
+============================== warnings summary ===============================
+tests\scheduling\test_p0n_postgres_adapter.py:40
+  C:\Users\SAAM FF\Documents\GitHub\cubi-line3-tools003\tests\scheduling\test_p0n_postgres_adapter.py:40: PytestUnknownMarkWarning: Unknown pytest.mark.postgres - is this a typo?  You can register custom marks to avoid this warning - for details, see https://docs.pytest.org/en/stable/how-to/mark.html
+    pytestmark = pytest.mark.postgres
+
+tests\test_p6_activity_step_postgres.py:16
+  C:\Users\SAAM FF\Documents\GitHub\cubi-line3-tools003\tests\test_p6_activity_step_postgres.py:16: PytestUnknownMarkWarning: Unknown pytest.mark.postgres - is this a typo?  You can register custom marks to avoid this warning - for details, see https://docs.pytest.org/en/stable/how-to/mark.html
+    pytestmark = pytest.mark.postgres
+
+tests\test_p6_code_assignment_postgres.py:14
+  C:\Users\SAAM FF\Documents\GitHub\cubi-line3-tools003\tests\test_p6_code_assignment_postgres.py:14: PytestUnknownMarkWarning: Unknown pytest.mark.postgres - is this a typo?  You can register custom marks to avoid this warning - for details, see https://docs.pytest.org/en/stable/how-to/mark.html
+    pytestmark = pytest.mark.postgres
+
+tests\test_p6_layout_definition_postgres.py:17
+  C:\Users\SAAM FF\Documents\GitHub\cubi-line3-tools003\tests\test_p6_layout_definition_postgres.py:17: PytestUnknownMarkWarning: Unknown pytest.mark.postgres - is this a typo?  You can register custom marks to avoid this warning - for details, see https://docs.pytest.org/en/stable/how-to/mark.html
+    pytestmark = pytest.mark.postgres
+
+tests\test_scheduling_job_postgres.py:25
+  C:\Users\SAAM FF\Documents\GitHub\cubi-line3-tools003\tests\test_scheduling_job_postgres.py:25: PytestUnknownMarkWarning: Unknown pytest.mark.postgres - is this a typo?  You can register custom marks to avoid this warning - for details, see https://docs.pytest.org/en/stable/how-to/mark.html
+    pytestmark = pytest.mark.postgres
+
+tests/test_ai_action_global_change_tools.py: 3 warnings
+tests/test_global_change_api.py: 12 warnings
+tests/test_global_change_definition_production_composition.py: 2 warnings
+tests/test_global_change_routes.py: 4 warnings
+  C:\Users\SAAM FF\Documents\GitHub\cubi-line3-tools003\src\construction_pm\global_change_persistence.py:574: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    (tenant_id, project_id, revision_after, run_id, _iso(datetime.utcnow())),
+
+tests/test_scheduling_job_postgres.py::test_postgres_concurrent_submissions_create_one_active_job
+  C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\Lib\site-packages\_pytest\threadexception.py:54: PytestUnhandledThreadExceptionWarning: Exception in thread Thread-123 (worker)
+  
+  Traceback (most recent call last):
+    File "C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\Lib\threading.py", line 1043, in _bootstrap_inner
+      self.run()
+      ~~~~~~~~^^
+    File "C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\Lib\threading.py", line 994, in run
+      self._target(*self._args, **self._kwargs)
+      ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "C:\Users\SAAM FF\Documents\GitHub\cubi-line3-tools003\tests\test_scheduling_job_postgres.py", line 263, in worker
+      with _connection() as connection:
+           ~~~~~~~~~~~^^
+    File "C:\Users\SAAM FF\Documents\GitHub\cubi-line3-tools003\tests\test_scheduling_job_postgres.py", line 39, in _connection
+      return psycopg.connect(_dsn(), autocommit=True)
+                             ~~~~^^
+    File "C:\Users\SAAM FF\Documents\GitHub\cubi-line3-tools003\tests\test_scheduling_job_postgres.py", line 33, in _dsn
+      pytest.skip("P6_TEST_POSTGRES_DSN is not configured")
+      ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\Lib\site-packages\_pytest\outcomes.py", line 138, in __call__
+      raise Skipped(msg=reason, allow_module_level=allow_module_level)
+  Skipped: P6_TEST_POSTGRES_DSN is not configured
+  
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+    warnings.warn(pytest.PytestUnhandledThreadExceptionWarning(msg))
+
+tests/test_scheduling_job_postgres.py::test_postgres_concurrent_submissions_create_one_active_job
+  C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\Lib\site-packages\_pytest\threadexception.py:54: PytestUnhandledThreadExceptionWarning: Exception in thread Thread-120 (worker)
+  
+  Traceback (most recent call last):
+    File "C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\Lib\threading.py", line 1043, in _bootstrap_inner
+      self.run()
+      ~~~~~~~~^^
+    File "C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\Lib\threading.py", line 994, in run
+      self._target(*self._args, **self._kwargs)
+      ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "C:\Users\SAAM FF\Documents\GitHub\cubi-line3-tools003\tests\test_scheduling_job_postgres.py", line 263, in worker
+      with _connection() as connection:
+           ~~~~~~~~~~~^^
+    File "C:\Users\SAAM FF\Documents\GitHub\cubi-line3-tools003\tests\test_scheduling_job_postgres.py", line 39, in _connection
+      return psycopg.connect(_dsn(), autocommit=True)
+                             ~~~~^^
+    File "C:\Users\SAAM FF\Documents\GitHub\cubi-line3-tools003\tests\test_scheduling_job_postgres.py", line 33, in _dsn
+      pytest.skip("P6_TEST_POSTGRES_DSN is not configured")
+      ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\Lib\site-packages\_pytest\outcomes.py", line 138, in __call__
+      raise Skipped(msg=reason, allow_module_level=allow_module_level)
+  Skipped: P6_TEST_POSTGRES_DSN is not configured
+  
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+    warnings.warn(pytest.PytestUnhandledThreadExceptionWarning(msg))
+
+tests/test_scheduling_job_postgres.py::test_postgres_concurrent_submissions_create_one_active_job
+  C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\Lib\site-packages\_pytest\threadexception.py:54: PytestUnhandledThreadExceptionWarning: Exception in thread Thread-119 (worker)
+  
+  Traceback (most recent call last):
+    File "C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\Lib\threading.py", line 1043, in _bootstrap_inner
+      self.run()
+      ~~~~~~~~^^
+    File "C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\Lib\threading.py", line 994, in run
+      self._target(*self._args, **self._kwargs)
+      ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "C:\Users\SAAM FF\Documents\GitHub\cubi-line3-tools003\tests\test_scheduling_job_postgres.py", line 263, in worker
+      with _connection() as connection:
+           ~~~~~~~~~~~^^
+    File "C:\Users\SAAM FF\Documents\GitHub\cubi-line3-tools003\tests\test_scheduling_job_postgres.py", line 39, in _connection
+      return psycopg.connect(_dsn(), autocommit=True)
+                             ~~~~^^
+    File "C:\Users\SAAM FF\Documents\GitHub\cubi-line3-tools003\tests\test_scheduling_job_postgres.py", line 33, in _dsn
+      pytest.skip("P6_TEST_POSTGRES_DSN is not configured")
+      ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\Lib\site-packages\_pytest\outcomes.py", line 138, in __call__
+      raise Skipped(msg=reason, allow_module_level=allow_module_level)
+  Skipped: P6_TEST_POSTGRES_DSN is not configured
+  
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+    warnings.warn(pytest.PytestUnhandledThreadExceptionWarning(msg))
+
+tests/test_scheduling_job_postgres.py::test_postgres_concurrent_submissions_create_one_active_job
+  C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\Lib\site-packages\_pytest\threadexception.py:54: PytestUnhandledThreadExceptionWarning: Exception in thread Thread-121 (worker)
+  
+  Traceback (most recent call last):
+    File "C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\Lib\threading.py", line 1043, in _bootstrap_inner
+      self.run()
+      ~~~~~~~~^^
+    File "C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\Lib\threading.py", line 994, in run
+      self._target(*self._args, **self._kwargs)
+      ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "C:\Users\SAAM FF\Documents\GitHub\cubi-line3-tools003\tests\test_scheduling_job_postgres.py", line 263, in worker
+      with _connection() as connection:
+           ~~~~~~~~~~~^^
+    File "C:\Users\SAAM FF\Documents\GitHub\cubi-line3-tools003\tests\test_scheduling_job_postgres.py", line 39, in _connection
+      return psycopg.connect(_dsn(), autocommit=True)
+                             ~~~~^^
+    File "C:\Users\SAAM FF\Documents\GitHub\cubi-line3-tools003\tests\test_scheduling_job_postgres.py", line 33, in _dsn
+      pytest.skip("P6_TEST_POSTGRES_DSN is not configured")
+      ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\Lib\site-packages\_pytest\outcomes.py", line 138, in __call__
+      raise Skipped(msg=reason, allow_module_level=allow_module_level)
+  Skipped: P6_TEST_POSTGRES_DSN is not configured
+  
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+    warnings.warn(pytest.PytestUnhandledThreadExceptionWarning(msg))
+
+tests/test_scheduling_job_postgres.py::test_postgres_concurrent_submissions_create_one_active_job
+  C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\Lib\site-packages\_pytest\threadexception.py:54: PytestUnhandledThreadExceptionWarning: Exception in thread Thread-122 (worker)
+  
+  Traceback (most recent call last):
+    File "C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\Lib\threading.py", line 1043, in _bootstrap_inner
+      self.run()
+      ~~~~~~~~^^
+    File "C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\Lib\threading.py", line 994, in run
+      self._target(*self._args, **self._kwargs)
+      ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "C:\Users\SAAM FF\Documents\GitHub\cubi-line3-tools003\tests\test_scheduling_job_postgres.py", line 263, in worker
+      with _connection() as connection:
+           ~~~~~~~~~~~^^
+    File "C:\Users\SAAM FF\Documents\GitHub\cubi-line3-tools003\tests\test_scheduling_job_postgres.py", line 39, in _connection
+      return psycopg.connect(_dsn(), autocommit=True)
+                             ~~~~^^
+    File "C:\Users\SAAM FF\Documents\GitHub\cubi-line3-tools003\tests\test_scheduling_job_postgres.py", line 33, in _dsn
+      pytest.skip("P6_TEST_POSTGRES_DSN is not configured")
+      ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\Lib\site-packages\_pytest\outcomes.py", line 138, in __call__
+      raise Skipped(msg=reason, allow_module_level=allow_module_level)
+  Skipped: P6_TEST_POSTGRES_DSN is not configured
+  
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+    warnings.warn(pytest.PytestUnhandledThreadExceptionWarning(msg))
+
+tests/test_scheduling_job_postgres.py::test_postgres_concurrent_submissions_create_one_active_job
+  C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\Lib\site-packages\_pytest\threadexception.py:54: PytestUnhandledThreadExceptionWarning: Exception in thread Thread-118 (worker)
+  
+  Traceback (most recent call last):
+    File "C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\Lib\threading.py", line 1043, in _bootstrap_inner
+      self.run()
+      ~~~~~~~~^^
+    File "C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\Lib\threading.py", line 994, in run
+      self._target(*self._args, **self._kwargs)
+      ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "C:\Users\SAAM FF\Documents\GitHub\cubi-line3-tools003\tests\test_scheduling_job_postgres.py", line 263, in worker
+      with _connection() as connection:
+           ~~~~~~~~~~~^^
+    File "C:\Users\SAAM FF\Documents\GitHub\cubi-line3-tools003\tests\test_scheduling_job_postgres.py", line 39, in _connection
+      return psycopg.connect(_dsn(), autocommit=True)
+                             ~~~~^^
+    File "C:\Users\SAAM FF\Documents\GitHub\cubi-line3-tools003\tests\test_scheduling_job_postgres.py", line 33, in _dsn
+      pytest.skip("P6_TEST_POSTGRES_DSN is not configured")
+      ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\Lib\site-packages\_pytest\outcomes.py", line 138, in __call__
+      raise Skipped(msg=reason, allow_module_level=allow_module_level)
+  Skipped: P6_TEST_POSTGRES_DSN is not configured
+  
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+    warnings.warn(pytest.PytestUnhandledThreadExceptionWarning(msg))
+
+tests/test_v26_reference_reproduction.py::ReproductionTests::test_pages_txt_is_reproducible_from_the_committed_pdf
+  C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\Lib\unittest\case.py:606: UserWarning: pages.txt reproduction is limited to the producer build of xpdf 4.06 on POSIX; a matching version string is not a matching build, and the installed build is xpdf 4.06 on win32. Different bytes: engineering-v26: d2b6bfffa0928547 != 6977137f4b20a76d. Set CUBI_V26_REFERENCE_EXTRACTOR=1 only in an environment verified to reproduce the committed bytes.
+    if method() is not None:
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+FAILED tests/test_migrations_admin_categories.py::test_a_database_recorded_up_to_step_31_applies_the_pending_steps
+FAILED tests/test_migrations_ai_action_idempotency.py::test_the_step_is_registered_at_the_tail_of_a_contiguous_registry
+FAILED tests/test_migrations_ai_action_idempotency.py::test_a_database_recorded_through_step_51_applies_only_the_new_step
+FAILED tests/test_migrations_baseline_registers.py::test_a_database_recorded_through_the_gateway_step_applies_the_registers
+FAILED tests/test_migrations_consent_notices.py::test_a_database_recorded_through_the_financial_period_step_applies_consent
+FAILED tests/test_migrations_financial_periods.py::test_a_database_recorded_through_the_currencies_step_applies_the_registers
+FAILED tests/test_migrations_global_change_registers.py::test_a_database_recorded_through_the_identity_step_applies_the_registers
+FAILED tests/test_migrations_identity_account_columns.py::test_a_database_recorded_through_the_baseline_step_applies_the_columns
+FAILED tests/test_migrations_oauth_authorization.py::test_a_database_recorded_through_the_global_change_step_applies_the_grants
+FAILED tests/test_migrations_report_organizations.py::test_the_step_is_registered_once_as_the_current_version
+FAILED tests/test_migrations_report_organizations.py::test_a_database_recorded_through_step_42_applies_the_new_registers
+FAILED tests/test_migrations_tracking_registers.py::test_a_database_recorded_through_the_global_change_step_applies_both_registers
+12 failed, 8716 passed, 395 skipped, 33 warnings, 17 subtests passed in 6490.72s (1:48:10)
+HEAD=402cefa11 PYTEST_EXIT=1 pytest_ms=6499160
+== apps/web suite ==
+CMD=npm test (tsc -p tsconfig.test.json && tsx --test src/*.test.ts && node --test preview-server.test.mjs)
+
+> @construction-pm/web@0.1.0 test
+> tsc -p tsconfig.test.json && tsx --test src/*.test.ts && node --test preview-server.test.mjs && node --test e2e/harness-selectors.test.mjs
+
+✔ dissolve addresses the canonical project-scoped activity route (32.6583ms)
+✔ dissolve refuses exactly the rows Help leaves disabled (0.8724ms)
+✔ the rejoined type takes its first half from the predecessor link and its second from the successor link (0.6604ms)
+✔ dissolve reproduces Help's worked example on pages.txt:11312-11321 (1.1194ms)
+✔ dissolve drops lag by default and adds the two halves when it is retained (2.7906ms)
+✔ dissolve pairs every predecessor with every successor (0.6608ms)
+✔ next activity ID increments the highest existing number with prefix and suffix (76.5304ms)
+✔ next activity ID applies the stored increment and pads the numeric tail (0.7193ms)
+✔ next activity ID uses the selected activity only when the option is enabled (0.6438ms)
+✔ a new project starts from the increment and an ID without digits appends it (0.5002ms)
+✔ invalid increments fall back to the stored default of ten (0.5972ms)
+✔ stripActivityIdAffixes removes only matching prefix and suffix (0.4799ms)
+✔ a lost response keeps the key and the retry replays exactly one copy (6.4556ms)
+✔ the retry reuses the revisions armed with the first request (0.9249ms)
+✔ a successful request releases the key so the next paste is a new operation (1.2148ms)
+✔ a definitive refusal releases the key; a retry after it starts over (1.1379ms)
+✔ the pending operation is isolated by project and by selection (1.1596ms)
+✔ the request body carries the armed key's contract and confirmation (0.9748ms)
+✔ lists proposals for current project (5.5026ms)
+✔ creates activity proposal with expected revision and registered tool (3.3281ms)
+✔ approval and execution use separate explicit requests (1.1019ms)
+✔ invalid action contract is rejected (0.6422ms)
+✔ sends an assistant turn with bounded conversation history and current revision (1.0818ms)
+✔ parses a server-created approval-gated proposal returned by the assistant (0.7063ms)
+✔ parses an executed read record returned as an assistant answer (0.9483ms)
+✔ rejects mismatched assistant turn kind and proposal state (0.7612ms)
+✔ rejects assistant turn responses missing required proposal field or valid message (0.8463ms)
+✔ reads the persisted WBS tree and labels each real node (6.5649ms)
+✔ accepts a flat node shape and an empty tree without inventing nodes (3.2366ms)
+✔ rejects malformed WBS responses instead of fabricating options (1.831ms)
+✔ passes an authorization failure through unchanged (0.8266ms)
+✔ assistant chat is supported for its fully supplied initial language baselines (3.3222ms)
+✔ assistant chat is not advertised with missing translated labels (1.0134ms)
+✔ assistant chat accepts a language only when every required label has a translation (1.1719ms)
+✔ an executed read is not described as a proposal awaiting a decision (0.626ms)
+✔ assistant history skips oversized messages and stays within server bounds (3.4047ms)
+✔ the row is read from the project's own namespace and carries the dates the arrows need (8.4939ms)
+✔ a row that names its last run reads that summary too (1.0866ms)
+✔ the catalogue is read verbatim, including the branch vocabulary (1.4245ms)
+✔ a plan is a document, not a form echo, and it says it wrote nothing (2.4528ms)
+✔ the same body is posted to run, and the receipt keeps the plan it wrote (1.5224ms)
+✔ the runs register is read with a limit the router will accept (1.06ms)
+✔ the limit is clamped to the wire's own bounds instead of being guessed (0.4562ms)
+✔ a receipt is opened by id and an empty id never reaches the wire (1.2452ms)
+✔ a server refusal is handed up with its code, not flattened into a parse failure (0.7959ms)
+✔ a document missing a field the window renders is refused locally (1.0149ms)
+✔ an activity whose formula the engine never speaks is not defaulted (0.7652ms)
+✔ a row from another contract version is refused before it is rendered (0.6106ms)
+✔ a percent-complete the server sent as a number is not quietly stringified (0.6978ms)
+✔ a window period without both bounds is not shown as an open-ended period (0.8292ms)
+✔ a register row that lost the date it applied is refused, not drawn blank (0.7634ms)
+✔ the request body carries the row's revision, which is what a stale dialog gets refused for (0.4946ms)
+✔ the assistant chrome is translated in every built-in non-English locale (9.3748ms)
+✔ English and unrecognized locales keep the source sentence (1.3988ms)
+✔ a regional tag resolves through its base language (0.4962ms)
+✔ every public page has real bilingual guidance and no invented action (9.4068ms)
+✔ every workspace menu has guidance whose action target is a real control (10.003ms)
+✔ registered action targets exist in the rendered product (7.1768ms)
+✔ first-run states explain the next step without inventing data (1.0482ms)
+✔ empty WBS and empty activities add an honest load step before menu steps (0.8675ms)
+✔ page resolution understands Pages bases, language routes and unknown addresses (0.9514ms)
+✔ loading, error and unknown workspace states stay honest (1.6629ms)
+✔ unknown addresses return a typed recovery guide (0.6936ms)
+✔ an unrecognized locale still produces usable English guidance (0.7353ms)
+✔ assign dialog renders with role label and baseline options (4.9086ms)
+✔ assign dialog shows warning when replacing existing assignment (0.7267ms)
+✔ assign dialog does not show warning for unassigned role (0.6353ms)
+✔ assign action calls API with correct parameters (1.4158ms)
+✔ assign action sets replace=true when role already assigned (0.5745ms)
+✔ assign action handles API error (0.5312ms)
+✔ update dialog renders select step (1.4761ms)
+✔ update dialog renders preview step with change counts (0.6229ms)
+✔ update dialog renders apply step with result (0.6883ms)
+✔ update preview action calls API and transitions to preview step (1.9518ms)
+✔ update apply action calls API and transitions to apply step (1.205ms)
+✔ update back action returns to previous step (0.4657ms)
+✔ history dialog renders with role label (0.8917ms)
+✔ history dialog shows loading state (0.421ms)
+✔ history dialog shows empty state (0.4483ms)
+✔ history dialog renders history entries (0.6357ms)
+✔ history load action fetches and stores history (1.2754ms)
+✔ history load handles API error (0.891ms)
+✔ loads baseline summary with four roles (4.1516ms)
+✔ loads baseline role history (1.0793ms)
+✔ assigns baseline to role with expected revision (3.0201ms)
+✔ previews baseline update with selection (1.3807ms)
+✔ applies baseline update and returns new baseline (1.2668ms)
+✔ rejects invalid summary response (0.6148ms)
+✔ rejects invalid history response (0.5688ms)
+✔ propagates transport errors (0.5361ms)
+✔ bootstrap labels preserve English and Persian project-flow parity (4.4254ms)
+✔ bootstrap errors are localized and never expose a raw message key (4.942ms)
+✔ a lost server-side session is classified as a sign-in recovery case (0.8967ms)
+✔ Chapter 8 refusals read as permission copy, not as a generic failure (2.0376ms)
+✔ loadCalendarExceptions reads the persisted exceptions of the selected calendar (7.5558ms)
+✔ loadCalendarExceptions refuses a missing calendar reference without calling the API (0.6134ms)
+✔ addCalendarHoliday stores one canonical non-working day with an idempotency key (13.886ms)
+✔ a Jalali holiday is sent in the Jalali system and keeps the canonical Gregorian day (5.5572ms)
+✔ invalid input is rejected in the browser without a network write (3.2862ms)
+✔ a server refusal is returned unchanged so the panel can explain the denial (0.9482ms)
+✔ recorded modes render with explicit labels (1.4243ms)
+✔ the public capability contract is complete and versioned (4.3494ms)
+✔ the Pro offer matches the authoritative checkout constant (3.6003ms)
+✔ every capability resolves to a published route, real evidence and a matching trace row (13.2811ms)
+✔ all eight Engineering feature pages are represented (0.5693ms)
+✔ the public capability contract exposes no vendor branding (2.243ms)
+✔ the committed matrix and registry match a fresh render (69.1116ms)
+✔ the matrix carries C01 through C35 exactly once, in order (3.4717ms)
+✔ every capability cites only existing routes, rows, entries and features (1.3793ms)
+✔ C05 stays an evidence gap instead of an invented capability (0.5849ms)
+✔ every published route appears with the capability set it advertises (7.0188ms)
+✔ page help is exactly what the assistant resolves (3.9795ms)
+✔ the reconciliation counts match the traceability sources (2.6017ms)
+✔ every official topic in the matrix exists in the Help registry (4.6156ms)
+✔ workspace API requests allow time for a slow preview bootstrap (3.6515ms)
+✔ FetchApiTransport normalizes network failure to retryable client error (3.506ms)
+✔ FetchApiTransport preserves structured HTTP API errors (176.5427ms)
+✔ FetchApiTransport forwards structured error details without inventing them (2.3205ms)
+✔ FetchApiTransport refuses to report an unparseable 2xx as success (2.2659ms)
+✔ FetchApiTransport keeps an empty 204 as a success with no body (1.1805ms)
+✔ CUBI homepage follows the registered full commercial structure (21.4756ms)
+✔ homepage and public pages share responsive logo proportions and animated navigation (1.8429ms)
+✔ registered SEO contract remains intact (0.7212ms)
+✔ commercial surface stays independent of external product provenance (1.3321ms)
+✔ the landing language follows its route and persists the accepted preference (2.1335ms)
+✔ full homepage keeps bilingual control and the six capability areas (1.3659ms)
+✔ Persian homepage mirrors dashboard and technology layout in RTL mode (1.6595ms)
+✔ homepage navigation and footer connect to real public routes (2.1468ms)
+✔ standalone public pages have unique metadata and expected content (9.2644ms)
+✔ assistant avatar is connected to every existing Web assistant surface while the product logo stays canonical (13.2759ms)
+✔ public homepage exposes the shared accessible floating assistant in Persian and English (1.3914ms)
+✔ one assistant entry owns keyboard dismissal, artwork failure and viewport safety (2.2271ms)
+✔ approved primary logo preserves the canonical vector mark or the exact supplied original artwork (1.0017ms)
+✔ homepage header, dashboard and footer use the canonical logo asset only (1.3514ms)
+✔ homepage messaging covers oil and gas, EPC and the ten locale launch set without overstating assistant autonomy (0.9233ms)
+✔ About Us is a first-class bilingual public route with approved founder facts and assistant integration (5.5139ms)
+✔ reads a single cookie value and decodes it (2.9635ms)
+✔ adds the CSRF header to mutating requests (1.1508ms)
+✔ leaves safe and unauthenticated requests untouched (4.0579ms)
+✔ does not overwrite an explicitly supplied CSRF header (0.5201ms)
+✔ preserves existing headers when adding the token (0.5437ms)
+✔ all client variants resolve to one canonical approved CUBI logo (2.7981ms)
+✔ homepage canonical URL stays relative for GitHub Pages project paths (2.0371ms)
+✔ assistant avatar URL resolves from compiled Web assets and preserves GitHub Pages project paths (4.3237ms)
+✔ CUBI visual system exposes the registered brand anchors (4.2434ms)
+✔ CUBI homepage is aligned to the supplied Issue #1101 website reference (8.914ms)
+✔ CUBI logos use the approved reference palette or preserve the supplied original artwork (1.3481ms)
+✔ only one canonical CUBI logo file is referenced (0.8399ms)
+✔ publicationTone never paints an unpublished card as success (2.4903ms)
+✔ translationTone keeps per-locale translation state independent (0.5415ms)
+✔ fixtures match the durable shared reference bundle and are not invented (6.0724ms)
+✔ the register lists the three references alongside the other authorized projects (53.792ms)
+✔ a same-tenant user without personal membership still sees every reference (0.503ms)
+✔ each project keeps its own data when the selection changes (4.5823ms)
+✔ search matches name, project id and business domain, case-insensitively (1.715ms)
+✔ the status filter narrows to one real status and keeps all rows for 'all' (0.853ms)
+✔ each sort order is deterministic and uses the requested field (1.1238ms)
+✔ filtering and sorting never mutate the server array (0.4784ms)
+✔ tab and sort query values are validated before they reach the page (0.7717ms)
+✔ the portal exposes exactly the six ENT-07 tabs with drawn icons (0.9867ms)
+✔ every enterprise icon id draws a real SVG shape (0.4855ms)
+✔ the register and shell use the registered icons instead of the legacy squares (2.5981ms)
+✔ status labels are localized in all ten locales and fall back to the raw value (1.115ms)
+✔ error mapping separates unauthorized, forbidden, disconnected and generic failures (2.7178ms)
+✔ every ENT-07 label is authored in all ten locales, with no raw key leakage (5.2692ms)
+✔ the register copy is translated, not English fallback, outside en (0.5558ms)
+✔ Persian and Arabic are the only RTL locales and keep reviewed content (0.516ms)
+✔ sortRecords uses the requested locale and direction without mutating input (47.0881ms)
+✔ sortRecords keeps missing values stable instead of fabricating an order (0.8855ms)
+✔ recordsToCsv quotes every field and preserves commas, quotes and newlines (1.7899ms)
+✔ recordsToCsv with no rows still returns the header row (0.5586ms)
+✔ sortRecords follows the active locale collation instead of code-point order (3.0874ms)
+✔ Task Center active filter includes open and in-progress tasks only (7.0528ms)
+✔ Task Center overdue filter excludes completed and cancelled tasks (0.6539ms)
+✔ Task Center search is case-insensitive across title and description (0.7686ms)
+✔ Task Center due-today filter includes only unfinished tasks due on the current local day (4.6228ms)
+✔ every Enterprise page resolves to exactly one route (4.0835ms)
+✔ pageHref builds stable /cubi links and drops empty parameters (0.8186ms)
+✔ safeNextPath refuses anything outside the Enterprise application (0.6449ms)
+✔ the enterprise tier comes from the Engineering role model (0.8919ms)
+✔ all ten locales are addressable and right-to-left is explicit (5.8575ms)
+✔ every initial-set page is titled in all ten locales, never leaking a raw key (1.3128ms)
+✔ workflow validation rejects structural defects and accepts a sound draft (1.964ms)
+✔ custom-domain root paths resolve to the CUBI landing page (6.5463ms)
+✔ GitHub Pages project-base paths resolve to the CUBI landing page (2.2174ms)
+✔ app paths resolve to the application under custom domain and project base (0.5592ms)
+✔ inspection workflow exposes lifecycle transitions and terminal states (4.4637ms)
+✔ quality workflow supports verification and closeout without bypassing verification (0.4895ms)
+✔ safety workflow requires resolution before close (0.4077ms)
+✔ punch workflow requires verification readiness before closeout (0.3845ms)
+✔ all terminal states reject further transitions (0.448ms)
+✔ assertTransition accepts every documented legal transition (0.9699ms)
+✔ invalid transitions fail with a stable workflow error (1.2724ms)
+✔ the interval preference decides which buckets the grid opens, on both sides (5.7835ms)
+✔ a gray cell carries the refusal the route answers with (0.6386ms)
+✔ the cell vocabulary matches the parser's, including the refused ambiguities (0.886ms)
+✔ a typed bucket is what shows the Manual curve (0.7706ms)
+✔ the link option fills the other field only for not started work (0.8059ms)
+✔ a stored bucket reads both series and its provenance (2.8193ms)
+✔ typing a bucket posts the cell unconverted to the plan route (13.0197ms)
+✔ re-typing a bucket is a PUT on the cell itself, without a duplicate identity (1.3162ms)
+✔ deleting a bucket reports the store's answer, not an assumed success (1.4041ms)
+✔ a refusal from the route reaches the caller as its own code (0.8493ms)
+✔ a build without the verb says so instead of using the reference-file POST (0.6793ms)
+✔ an unusable draft never reaches the transport (0.6791ms)
+✔ the ten approved locales are translated (13.4631ms)
+✔ tr-TR resolves to the Turkish pack (0.8126ms)
+✔ unknown locales fall back to English without throwing (0.6885ms)
+✔ only the global_admin role opens the surface (0.3672ms)
+✔ dashboard summary is locale-aware (1.8887ms)
+✔ user rows escape markup and use translated role labels (5.3076ms)
+✔ empty search result renders the translated empty state (1.8276ms)
+✔ read calls never carry a CSRF header (222.2623ms)
+✔ errors surface the server code, not a generic failure (1.1489ms)
+✔ create-user input is normalised and carries the test expiry (12.2216ms)
+✔ non-test users never carry an expiry (0.733ms)
+✔ create-user validation rejects bad input with stable codes (2.4106ms)
+✔ an editor patch only sends the changed fields (1.0097ms)
+✔ the create form offers every assignable role and the active locale (1.0744ms)
+✔ user rows render the working action buttons for editing (0.5896ms)
+✔ editing labels exist in every approved locale (5.9839ms)
+✔ every user row carries a real, prefilled inline editor form (0.6725ms)
+✔ the client speaks the two namespaces the routers own (5.373ms)
+✔ the register list sends the one query parameter the route reads (4.1269ms)
+✔ the list limit is clamped to the register's own maximum (0.8628ms)
+✔ a name query filters the returned page and reports that it did (1.5386ms)
+✔ a list document of another shape is refused instead of guessed (0.8261ms)
+✔ the server's own refusal reaches the window untouched (0.7368ms)
+✔ the catalogue arrives with the vocabulary the window builds its selects from (2.9189ms)
+✔ a catalogue without the field table is refused (0.5592ms)
+✔ a definition document carries the register's envelope and block names (1.6948ms)
+✔ an update document names the row and the revision it was read at (0.9052ms)
+✔ the audience, copy and run-plan documents name their own kinds (0.7337ms)
+✔ a value-less operator keeps its key off the wire (0.3813ms)
+✔ statements round-trip through drafts in stored position order (1.4941ms)
+✔ create posts the whole document to the collection (0.7536ms)
+✔ update uses PUT against the row id and keeps the whole document (0.7618ms)
+✔ a transport without PUT or DELETE says so instead of faking a write (0.6757ms)
+✔ copy, availability and run-plan post their kinded documents (2.6397ms)
+✔ delete sends the bare revision the route reads (0.5597ms)
+✔ a revision-less delete answer is not read as a deletion (0.4009ms)
+✔ opening a specification reads the row it names (0.8903ms)
+✔ a specification row whose statement blocks are malformed is refused (0.4744ms)
+✔ the preview body carries the v1 contract and the capped row limit (0.6694ms)
+✔ preview posts to the engine's preview route and parses the rows (1.2377ms)
+✔ apply sends the preview token and the plan-derived idempotency key (1.6415ms)
+✔ history reads the run list and a single run (1.1028ms)
+✔ an engine answer of another contract version is refused (0.2815ms)
+✔ run-record posts the kinded claim the register's _run_record parses (0.9626ms)
+✔ a half-driven report keeps its refusals out of the applied count (0.444ms)
+✔ a receipt missing its counts or lying about run_ids is not read (0.3995ms)
+✔ the compiled Help registry matches the traceability sources (24.1489ms)
+✔ the compiled feature registry matches the published capability contract (3.4909ms)
+✔ route normalisation strips the base path, index file and locale prefix (0.9799ms)
+✔ direct, localized and feature resolution cite the recorded topic (1.4151ms)
+✔ a deeper path inherits the nearest documented parent (1.1842ms)
+✔ workspace menus resolve their documented surface (0.6864ms)
+✔ a workspace path without its own row inherits the shell topic (0.5881ms)
+✔ an enterprise path without its own row uses the nearest documented parent (0.7534ms)
+✔ pages without an official topic fall back to internal documentation (1.164ms)
+✔ the AI Workbench document is registered without borrowing a vendor topic (0.9762ms)
+✔ an unknown public path never borrows another page's topic (0.7702ms)
+✔ the guide carries the same resolved help as the registry (3.7625ms)
+✔ the Help labels are localized for all ten locales (1.3962ms)
+✔ homepage marketing copy and all visible dashboard chrome exist for every launch locale (22.8985ms)
+✔ Chinese script tags normalize deterministically to separate homepage catalogs (1.1141ms)
+✔ homepage direction metadata keeps Persian and Arabic RTL and other launch locales LTR (1.172ms)
+✔ homepage selector exposes every published public locale and routes to it (0.7089ms)
+✔ the landing language is read from the URL, not from storage alone (5.9084ms)
+✔ switching language produces the twin route and keeps the site base path (0.7876ms)
+✔ every public route ships an English document and a Persian twin (13.4666ms)
+✔ English and Persian documents declare locale, metadata, twin and the shared assistant (37.2381ms)
+✔ the header language switch reaches the twin from the document directory URL (8.5064ms)
+✔ no public document links to a route that is not shipped (208.0503ms)
+✔ the Persian landing document boots the same JavaScript entries as the English one (2.7721ms)
+✔ Language Manager route binds shell actions to shared runtime lifecycle (27.0323ms)
+✔ Language Manager route preserves active snapshot and exposes failure state (2.2457ms)
+✔ Language Manager route renders accessible semantic status and labels (1.2716ms)
+✔ Language Manager route renders accessible semantic status and labels (1.5647ms)
+✔ the login page ships all ten approved locales (5.3634ms)
+✔ every login locale translates every visible sentence (1.6361ms)
+✔ the login page declares RTL for Persian and Arabic and correct BCP 47 tags (0.6433ms)
+✔ the language selector offers exactly the supported locales (0.8822ms)
+▶ P6 Activity/WBS grid integration
+  ✔ builds an activity presentation from the authoritative registry (4.9271ms)
+  ✔ adds and updates a registry-backed field without changing identity (1.3664ms)
+  ✔ reorders only requested layout fields (0.9094ms)
+  ✔ requires sort/group/filter fields to exist in the shared registry (1.9239ms)
+✔ P6 Activity/WBS grid integration (13.2095ms)
+▶ P6 Web API adapters
+  ✔ loads the authoritative registry and filters Activity fields (3.6173ms)
+  ✔ maps a missing persisted layout to an empty presentation layout (6.0682ms)
+  ✔ loads the registry and project layout concurrently (3.7995ms)
+  ✔ persists through the authenticated project-scoped layout route (2.0737ms)
+  ✔ loads the append-only layout history newest first (1.0407ms)
+  ✔ fails closed on an invalid layout history envelope (1.9212ms)
+✔ P6 Web API adapters (23.2162ms)
+✔ reads the server default column set and treats a missing definition as unavailable (1.2159ms)
+✔ propagates an authoritative layout save conflict (0.8103ms)
+✔ capacity client lists server segments and preserves exact values (6.7158ms)
+✔ capacity client fails closed on contract, scope and segment validation (2.5458ms)
+✔ capacity write posts the revision lock and never supplies identity or source (1.9409ms)
+✔ capacity resolution sends the basis request and uses the server value (1.3608ms)
+✔ capacity client rejects incomplete conversion and mismatched responses (1.5394ms)
+✔ capacity client surfaces the server authorization code unchanged (1.043ms)
+✔ capacity panel is bilingual, exposes edit and resolve controls and avoids product branding (5.1814ms)
+✔ capacity panel shows an explicit empty state when nothing is registered (0.75ms)
+✔ capacity profile renders only server values and marks the open-ended segment (1.1572ms)
+✔ capacity profile escapes server text instead of injecting it (0.6513ms)
+✔ capacity profile has an explicit empty state (0.6481ms)
+✔ written capacity reports the supersession without rewriting history (1.096ms)
+✔ resolution shows the exact server value and selected basis (0.9507ms)
+✔ capacity errors distinguish permission, revision, conflict and missing capacity (2.1212ms)
+✔ available columns filter by search and subject area (6.9871ms)
+✔ adds one or all columns and keeps an explicit selection (2.4004ms)
+✔ never removes the last selected column (2.2848ms)
+✔ remove all keeps one display column and reports that column as selected (0.8397ms)
+✔ moves a selected column within the display order (1.5193ms)
+✔ edit column keeps the default title visible and restores it on Default (1.44ms)
+✔ the Edit Column width field honours the printed 10 to 1000 range (1.7946ms)
+✔ reset replaces the draft with server defaults that exist in the registry (1.3878ms)
+✔ add all only adds the currently listed available columns (1.0943ms)
+✔ copy from replaces the draft with a saved layout's known columns (2.2623ms)
+✔ draft to layout normalizes order without inventing a revision (0.9915ms)
+✔ filters registry-backed fields by search and subject area (5.0796ms)
+✔ adds, removes, reorders, and updates presentation through shared layout contracts (2.5018ms)
+✔ rejects a field outside the authoritative registry (2.5296ms)
+✔ maps writable nullable standard fields to an editable typed descriptor (4.8953ms)
+✔ computed fields remain read-only even when metadata marks them writable (0.6649ms)
+✔ enum fields do not invent option values without authoritative metadata (0.5009ms)
+✔ UDF enum fields use only authoritative allowed values (0.7065ms)
+▶ P6 field/layout foundation
+  ✔ adds, removes and reorders registry-backed fields (5.2948ms)
+  ✔ restores an existing hidden field instead of duplicating it (0.7759ms)
+  ✔ updates presentation without changing field identity (0.5013ms)
+  ✔ accepts authoritative formula validation/dependency/type results only (0.7082ms)
+  ✔ rejects duplicate or incomplete reorder operations (1.5187ms)
+✔ P6 field/layout foundation (12.8638ms)
+✔ formula authority posts the expression and context field to the shared API (5.0461ms)
+✔ invalid formula results keep the authoritative null result type (0.5678ms)
+✔ formula authority surfaces API denial instead of returning a fabricated result (1.5031ms)
+✔ formula authority rejects a malformed authoritative response (0.6039ms)
+✔ formula column client lists persisted columns from the project route (1.0776ms)
+✔ formula column client posts title, id and expression without evaluating locally (0.7275ms)
+✔ formula column client surfaces server validation errors unchanged (0.4665ms)
+✔ formula column client rejects a malformed record instead of showing it (0.6477ms)
+✔ projects authoritative formula results for presentation without evaluating them (5.2303ms)
+✔ preserves authoritative invalid validation details (0.7193ms)
+✔ does not expose stale authoritative data before validation (0.517ms)
+✔ keeps expression state local and consumes authoritative validation results (5.1184ms)
+✔ clears stale authority when expression changes (0.6566ms)
+✔ does not apply a stale validation result to a newer expression (0.5768ms)
+✔ binds formula editor state to authoritative grid field metadata and presentation (5.5836ms)
+✔ rejects a field missing from the authoritative registry or layout (1.5428ms)
+✔ formula panel renders registered fields and bilingual labels (4.1382ms)
+✔ formula panel shows an explicit empty state when no fields are registered (0.4443ms)
+✔ formula panel reports authoritative dependencies and result type (2.0688ms)
+✔ invalid formula results show the authoritative error code and no invented type (0.8187ms)
+✔ formula panel exposes the persistence form and an honest empty catalogue (0.6246ms)
+✔ saved formula columns render title, id, result type and expression (1.1283ms)
+✔ formula catalogue escapes stored values (0.6391ms)
+✔ read-only formula panel keeps validation but explains why it cannot save (0.6508ms)
+✔ saved catalogue shows definition version, data type, unit and dependencies (1.2582ms)
+✔ a column already present in the layout shows an in-layout marker instead of apply (1.0617ms)
+✔ read-only catalogue never offers the layout apply action (0.8485ms)
+✔ validation errors carry a plain-language message plus the authoritative code (0.8989ms)
+✔ export posts canonical values and extensions to the persisted mapping route (6.7595ms)
+✔ import sends the provider document verbatim as XML and projects mapped rows (1.3012ms)
+✔ empty exports and empty imports fail closed before contacting the server (1.6616ms)
+✔ extension row count must match exported values (0.5226ms)
+✔ a transport without raw posting reports an explicit unsupported state (0.5558ms)
+✔ authorization denial is surfaced with the server error code (0.6334ms)
+✔ responses from another project, revision or contract are rejected (0.9661ms)
+✔ malformed documents and rows are rejected instead of being rendered (1.0316ms)
+✔ interchange panel exposes export and import with bilingual labels (3.5488ms)
+✔ interchange panel shows an explicit empty export state (0.5282ms)
+✔ export result reports the generated document and a download link (1.206ms)
+✔ import result renders canonical values, provider object and warnings (41.749ms)
+✔ an imported document with no rows has an explicit empty state (0.4728ms)
+✔ server errors map to explicit permission, session, mapping and request states (0.4935ms)
+▶ P6 layout persistence adapter
+  ✔ loads null and validates persisted layouts (4.4423ms)
+  ✔ rejects malformed persisted layouts (1.4916ms)
+  ✔ validates the payload before delegating save (0.6017ms)
+  ✔ migrates loaded layouts before authoritative validation (0.6637ms)
+  ✔ does not invoke migration for a missing layout (0.4676ms)
+✔ P6 layout persistence adapter (11.9703ms)
+✔ web consumes the canonical P6 presentation contract (3.8483ms)
+✔ web normalizes layout order through the shared contract (2.055ms)
+✔ defaults report/print selection to visible layout fields (5.0792ms)
+✔ keeps selection registry/layout-backed and deterministic (0.5656ms)
+✔ resets selection from the current layout visibility (0.6066ms)
+✔ rejects layouts containing fields outside the registry (1.2237ms)
+✔ requests the authenticated UDF route and preserves allowed values (5.4024ms)
+✔ surfaces authenticated HTTP failures without inventing a fallback (1.6241ms)
+✔ rejects malformed UDF metadata (0.7411ms)
+✔ rejects a UDF response from the wrong registry version (0.6985ms)
+✔ reads activity UDF values through the revision-scoped route (1.2376ms)
+✔ writes one typed activity UDF value with PUT and preserves the request body (1.1192ms)
+✔ surfaces the authoritative UDF value error code (0.9294ms)
+✔ rejects malformed UDF value payloads (0.701ms)
+✔ the workbench ships the ten approved locales (5.7174ms)
+✔ locale resolution normalizes regional tags and falls back to English (0.7716ms)
+✔ environment availability follows server responses, not a role list (0.7303ms)
+✔ the enterprise probe treats only a 2xx as a grant and never hides on a fault (59.7625ms)
+✔ the admin probe asks the real dashboard endpoint and rejects a role-name shortcut (2.4909ms)
+✔ environment links stay inside the real product entries (0.5026ms)
+✔ dates and numbers are locale aware (134.3321ms)
+✔ Pro checkout price is one monthly unit and the only paid plan (2.5472ms)
+✔ monthly quantity totals are exact for one, six and twelve units (0.4932ms)
+✔ checkout quantity accepts only safe positive whole numbers (3.0148ms)
+✔ checkout amount formatting is locale-aware (81.7941ms)
+✔ shared build workspace opens from its separate list and is not added to personal tabs (12.9092ms)
+✔ a shared reference project can be switched to without becoming a personal tab (5.495ms)
+✔ a tenant with only a shared reference build still has a way into the workspace (2.5739ms)
+✔ several shared reference builds become a picker instead of a dead end (1.9884ms)
+✔ one project opens and hydrates using authoritative open context (1.5089ms)
+✔ the chosen language is applied when the project is read (1.1505ms)
+✔ the project's primary calendar reference travels with the workspace read (2.4485ms)
+✔ multiple projects stop at selection (0.7658ms)
+✔ zero projects is a first-run state, not a dead-end error (0.7344ms)
+✔ a remembered project opens directly when the session still owns it (1.4606ms)
+✔ a stale remembered project falls back to the selection (1.066ms)
+✔ the per-user preference is resolved only after the session is known (1.5025ms)
+✔ project creation hydrates the authoritative created context without a second open call (1.5083ms)
+✔ a created project enters the openable list before the workspace renders (0.8742ms)
+✔ project creation failure is surfaced without workspace hydration (0.6653ms)
+✔ invalid project selection is rejected without opening (1.2519ms)
+✔ session failure is surfaced without project access (0.6775ms)
+✔ open failure is surfaced (0.684ms)
+✔ workspace read failure is surfaced (0.7691ms)
+✔ a stale bootstrap result cannot replace a newer selection (1.2262ms)
+✔ P6 presentation loader runs after authoritative workspace hydration (0.8935ms)
+✔ P6 presentation loader failure becomes bootstrap error (1.0357ms)
+✔ P6 network loader failure remains retryable (0.7315ms)
+✔ creation passes metadata through to the session API (0.5628ms)
+✔ metadata load and save delegate to the session API without caching (1.6222ms)
+✔ the Projects window can only offer projects the session service returned (1.4967ms)
+✔ stored project tabs restore their order and active project (1.6518ms)
+✔ the default the user set outranks the last active tab (0.8094ms)
+✔ a default outside this session's projects never opens or becomes a tab (0.7495ms)
+✔ a project named in the link still beats the stored default (1.3302ms)
+✔ a stored tab the session no longer lists is dropped (0.922ms)
+✔ opening a project from the register adds and activates its tab (0.9157ms)
+✔ closing the active project tab authorizes and opens its neighbour (1.8794ms)
+✔ closing an inactive project tab keeps the open context (0.6772ms)
+✔ the last project tab cannot be closed (1.1691ms)
+✔ Close All clears every open project tab and returns the authorized register (0.9503ms)
+✔ a project switch refreshes the session list before opening (0.659ms)
+✔ refreshProjects re-reads the session register without touching tabs or context (0.9372ms)
+✔ a failed register refresh keeps the previous list instead of emptying it (0.6226ms)
+✔ project context store requires a valid project context (4.8007ms)
+✔ project context store prevents revision regression (1.1275ms)
+✔ every public document declares language, direction and a viewport (529.7047ms)
+✔ English marketing pages carry complete, bounded SEO metadata (14.601ms)
+✔ the homepage structured data is valid JSON for a software application (1.4229ms)
+✔ no public document introduces inline handlers, javascript: links or unsafe new tabs (260.7635ms)
+✔ public documents stay inside the performance budget (194.3192ms)
+✔ every indexable page ships WebPage structured data that matches its own head (244.6212ms)
+✔ the assembled sitemap and robots rules cover every indexable English page (18.6079ms)
+✔ English ships the 25-route indexable inventory (12.0033ms)
+✔ ten locales publish a translated homepage with the right language and direction (5.629ms)
+✔ each homepage declares an alternate for every published locale including tr-TR (3.0846ms)
+✔ localized subpages carry translated copy rather than the English route (4.6295ms)
+✔ every locale publishes all 25 approved routes with its own headline (177.4257ms)
+✔ Turkish is a first-class locale with the tr-TR language tag (1.0921ms)
+✔ no localized document links to a route that has no shipped document (14094.0669ms)
+✔ the family namespace is the project's own, with the tail the route expects (3.5751ms)
+✔ the served catalogue parses, and the rules the UI carries survive it (5.9746ms)
+✔ a document the routes did not send stops at the parser (0.7295ms)
+✔ the session envelope keeps the server's window position and lease token (1.3658ms)
+✔ a session the contract would refuse never reaches the dialog's state (1.9434ms)
+✔ the preview's missing check-out half is read from the same envelope's lists (1.7452ms)
+✔ a preview without either summary half or without its scope is not a promise (1.1446ms)
+✔ Finish's answer keeps both halves distinguishable (1.9029ms)
+✔ an applied document that lost its bytes is treated as a failure, not an empty export (1.749ms)
+✔ every read carries the workspace context so the tenant headers survive (1.7146ms)
+✔ a server refusal keeps its own code, and a conflict says the token is stale (1.2851ms)
+✔ an unparsable body is a client failure, never an empty wizard (0.7666ms)
+✔ a transport without PUT cannot edit, and without DELETE cannot abandon (0.7174ms)
+✔ the wizard's own calls post the shape the routes read (2.2318ms)
+✔ a session id is required before any per-session call touches the wire (0.7635ms)
+✔ Finish spends the token the wizard was shown and nothing else (0.4084ms)
+✔ the exported document is offered under the destination's own name (1.0474ms)
+✔ an abandon answer with no body still means the draft is gone (0.3282ms)
+✔ resource dictionary reads the project-scoped master list and keeps stored fields (4.8204ms)
+✔ resource dictionary fails closed on a foreign contract or malformed master (0.8905ms)
+✔ resource choices offer only active records but preserve the current reference (33.5839ms)
+✔ a missing or nullable parent reads as a root instead of a malformed record (0.6184ms)
+✔ explorerPath names the documented endpoint and leaves the pane defaults implicit (4.8554ms)
+✔ explorerPath sends every Display Options control the Help documents (0.8016ms)
+✔ explorerPath encodes filter rows as JSON so a comma value survives (2.064ms)
+✔ the option lists match the projection's accepted vocabularies (2.2618ms)
+✔ parser keeps every projected value verbatim (4.9401ms)
+✔ parser reports resource security exactly as the projection serializes it (0.9276ms)
+✔ parser derives the resource ids a role row covers (0.7596ms)
+✔ parser fails closed on a payload that contradicts itself (4.1687ms)
+✔ parser rejects shapes that are not a projection at all (0.6818ms)
+✔ a grouped projection passes the Tip's consistency rule (1.0785ms)
+✔ the pane offers the Display Options controls named in the Help (6.0091ms)
+✔ the role view filters by role instead of resource (1.3361ms)
+✔ the pane renders the projected rows, the total row and the clicked state (1.6534ms)
+✔ the pane shows group headers with their member count and marks a filtered-out parent (1.959ms)
+✔ the pane states loading, refusal and empty states without inventing rows (1.8457ms)
+✔ the loaded pane keeps the read's own divergence, security and warning notices (2.3633ms)
+✔ the customize filter editor exposes Parameter, Is and Value (2.1566ms)
+✔ every control the filter editor emits is closed before the next one starts (2.6899ms)
+✔ a unary condition disables the value input (1.2389ms)
+✔ the column picker ticks the visible projection columns (1.4598ms)
+✔ hidden columns drop out of the table but the first cell stays readable (2.2307ms)
+✔ the pane is bilingual (1.3863ms)
+✔ defaultVisibleColumns hands out a copy of the shared list (0.3639ms)
+✔ normalizeDecimalText canonicalizes stored decimals without changing values (5.1215ms)
+✔ resource usage resolves one cache key per period and time definition (0.5686ms)
+✔ groupResourceUsagePeriods keeps only the selected resource and sums stored values exactly (8.6665ms)
+✔ parseAssignmentRate requires every stored Units/Time component and a known basis (1.2283ms)
+✔ summarizeResourceUsageRates combines comparable rates and refuses partial or mixed definitions (1.2189ms)
+✔ buildResourceUsage compares summed Units/Time with the resolved capacity and reports excess exactly (1.3937ms)
+✔ buildResourceUsage never invents capacity or combines unrunnable rows (0.9248ms)
+✔ usage buckets group stored period starts by day, Monday week and calendar month (2.5755ms)
+✔ usage buckets sum stored values exactly and keep overallocated period counts (2.3858ms)
+✔ the create reflection call posts to the source's reflections route (6.1164ms)
+✔ the list reflections call reads the source's reflections route (1.0612ms)
+✔ the reflection read and merge calls use the reflection's own path (2.8517ms)
+✔ a server refusal passes through with its stable code (0.7406ms)
+✔ a malformed reflection answer is refused, not partially trusted (0.7229ms)
+✔ a malformed merge answer is refused, not partially trusted (0.6029ms)
+✔ the apply answer without the preview-only would_create field parses (0.7738ms)
+✔ post-merge instruction ids parse, and a payload without them still parses (1.1422ms)
+✔ the menu-state read is checked against its contract before a menu is painted (2.1841ms)
+✔ the Source Project column is one contract-checked batch read, not a row lookup (2.2832ms)
+✔ an empty register page asks the server nothing and still paints empty fields (0.7733ms)
+✔ the grid and the report band the same rows the same way (8.5113ms)
+✔ the Merge column marks one row per activity and never the whole-record row (3.2796ms)
+✔ p.113 Activity banding vs Subject Area banding both reach the report (0.8918ms)
+✔ p.20 step 4: a collapsed node hides its rows from the printout, not from the counts (0.7426ms)
+✔ the collapsed set is state, so toggling twice and the all-commands stay pure (0.6154ms)
+✔ p.113 copy: tab-delimited, banded, and without cell breaks (1.8052ms)
+✔ a cleared grid copies as nothing marked, and the header stays (0.662ms)
+✔ p.113 find/find next: case-insensitive, visible only, wrapping, and blank is not a search (2.5453ms)
+✔ the report prints on the paper the application is set to (7.9865ms)
+✔ p.20 step 4 on paper: the collapsed band prints its node line and none of its rows (1.119ms)
+✔ a Persian report prints right-to-left and a row value cannot open a tag (0.7908ms)
+✔ p.114 output: the file name is safe and the preview carries the document, the controls and the named gap (2.4784ms)
+✔ p.114 magnify/reduce stay inside a usable range (0.9413ms)
+✔ p.22 default: every mergeable activity check box is marked (7.554ms)
+✔ toggling a non-selectable activity is a no-op (0.6282ms)
+✔ toggling and clearing follow the check boxes the dialog shows (0.9129ms)
+✔ the merge request omits the selection when everything is marked (1.1348ms)
+✔ a partially cleared grid sends exactly the marked activity ids (0.7572ms)
+✔ the baseline copy answer and the currency override travel as options (0.7868ms)
+✔ the currency override accepts only ISO-4217 three-letter codes (DEC-012) (2.2876ms)
+✔ delete and replace are refused in state, not remembered (DEC-003) (0.6271ms)
+✔ grouping switches between the reference dialog's two orders (0.6365ms)
+✔ the disabled boxes carry their real reasons in both languages (1.5936ms)
+✔ an empty grid cannot merge and Select All has nothing to mark (0.73ms)
+✔ a refused merge reads as a sentence, with the stable code in front of it (DEC-008) (1.1571ms)
+✔ p.88's Note reads as the grant refusal it is, in both locales (G57535-02 p.88 of 93) (0.9478ms)
+✔ an unnamed code keeps the server's own reason, and a reasonless one keeps the code (1.0037ms)
+✔ a row the plan refuses never takes its band's check box (0.52ms)
+✔ subject-area grouping gives every activity in the group its own box (0.616ms)
+✔ p.22's correspondence: a mark made under one grouping carries to the other (corpus 15510-15513) (0.5015ms)
+✔ Display menu carries p.113's seven operations in the reference order (0.8377ms)
+✔ an idle Display item states its reason in the interface language (1.0299ms)
+✔ an empty grid and a fully collapsed grid refuse copy and print (0.5288ms)
+✔ the menu markup is a menu, and each item names its command and reason (1.0183ms)
+✔ a failed merge notice names the location of prmReflectionMerge.log (p.25) (1.0053ms)
+✔ the register's disabled scenario entries carry the service's own reason (pp.24-25) (0.8978ms)
+✔ a merged reflection is answered in words, and p.23's advice is in them (G57535-02 p.23 of 61) (1.2485ms)
+✔ p.23's Cancel clause closes the dialog without a single write (corpus 15570-15571) (11.7767ms)
+✔ the merge control proves the write detector can go red (196.7603ms)
+✔ reference explorer searches feature, option and gap text (6.3124ms)
+✔ reference explorer filters evidence status and area separately (0.8117ms)
+✔ reference explorer can show formula-only results (0.6665ms)
+✔ schedule check document is parsed as returned by the server (2.6963ms)
+✔ missing schedule check blocks are ignored and malformed ones fail (1.5426ms)
+✔ schedule check markup lists every rule and links a finding to its activity (1.8482ms)
+✔ completeness block is read as the server returned it (1.2585ms)
+✔ an absent or malformed population block yields nothing rather than invented zeros (0.5454ms)
+✔ english population line names all four numbers and the network exclusion (11.5824ms)
+✔ persian population line is full sentences with locale-grouped numbers (1.5927ms)
+✔ a stored table that outgrew the snapshot is shown as a difference (1.4763ms)
+✔ an unexplained drop is stated, not smoothed over (0.9942ms)
+✔ a fully consistent chain states that nothing was lost (0.763ms)
+✔ both locales ship the same population copy keys (0.9006ms)
+✔ a stated exclusion is listed with its reason and its ids (1.5383ms)
+✔ a long exclusion list states the full count and only lists what it shows (1.4719ms)
+✔ a row invented by the returned side is a stage the client understands (0.8958ms)
+✔ session API client projects authoritative context into WorkspaceContext (4.2405ms)
+✔ session API sends project metadata as a revision-guarded PATCH (82.0121ms)
+✔ session API sends a status change as a revision-guarded POST (3.0697ms)
+✔ session API reads the append-only project status history (3.1295ms)
+✔ web uses the same shared scheduling fixture and validator (3.3558ms)
+✔ workspace shell labels preserve English and Persian parity (2.5938ms)
+✔ WebSyncRuntime exposes shared language-pack update, rollback, and offline lifecycle (6.689ms)
+✔ WebSyncRuntime preserves active and offline snapshots when update fails (2.8233ms)
+✔ web runtime requires an opened project context for mutations (5.5938ms)
+✔ web runtime rejects mutations from another project (0.5884ms)
+✔ web sync runtime consumes the shared conflict outcome contract (2.1322ms)
+✔ web sync runtime retries stale revision only after authoritative refresh (1.6971ms)
+✔ web runtime refreshes the project revision (0.7158ms)
+✔ web runtime rejects an invalid authoritative revision response (0.8334ms)
+✔ web stale retry can be acknowledged after authoritative refresh (1.044ms)
+✔ every English public route is mapped exactly once (16.5019ms)
+✔ matrix rows are unique, complete and carry real evidence (105.7801ms)
+✔ Engineering rows cite the V26 HTML Help and a page of the 815-page PDF (0.9309ms)
+✔ Enterprise rows cite the P6 EPPM V26 HTML Help and cover all eight modules (0.6773ms)
+✔ generated Markdown stays in sync with the JSON source (21.9207ms)
+✔ customer-facing surfaces never expose the vendor baseline (626.5264ms)
+✔ CUBI UI layout system registers typography and sizing tokens (3.4832ms)
+✔ workspace layout gives full-width treatment to auxiliary control surfaces (0.8ms)
+✔ workspace chart surfaces use the dedicated UI contract (1.0071ms)
+✔ marketing dashboard chart keeps its local geometry (1.1838ms)
+✔ workspace status bar stays above sticky primary navigation (0.6034ms)
+✔ tablet sticky menu does not overlap the 52px status bar (0.4719ms)
+✔ workspace responsive rules prevent menu wrap and cramped columns (0.4373ms)
+✔ print layout is explicitly sized for A4 landscape project controls output (0.3906ms)
+✔ the preview banner reservation is a screen rule, so the print box hugs its content (2.4034ms)
+✔ the Options tab's print choices ride on DOM stamps and styles.css is the whole print effect (3.1827ms)
+✔ the row is read from the project's own namespace and carries the dates the arrows need (7.0499ms)
+✔ a row whose last run is known reads that summary too (1.8642ms)
+✔ counts answers without an envelope and the window still reads it as data (1.1453ms)
+✔ counts answers a refusal with its code rather than with zeroes the dialog would show (0.6084ms)
+✔ the catalogue is read verbatim, including the duration-type branch vocabulary (1.2051ms)
+✔ a plan is the server's answer, not a form echo, and it says it wrote nothing (2.5837ms)
+✔ a plan inside a receipt carries no writes flag, and the client does not invent one (1.586ms)
+✔ the same body is posted to run, and the receipt keeps both the plan and the counters (1.3362ms)
+✔ a register read-back opens as the same receipt document the Apply answered (2.377ms)
+✔ an empty run id never reaches the wire (0.923ms)
+✔ the runs register is read with a limit the router will accept (0.938ms)
+✔ the limit is clamped to the wire's own bounds instead of being guessed (0.3846ms)
+✔ a server refusal is handed up with its code, not flattened into a parse failure (0.6218ms)
+✔ a document missing a field the window renders is refused locally (0.8095ms)
+✔ a row from another contract version is refused before it is rendered (0.6137ms)
+✔ a percent-complete the server sent as a number is shown, not rejected as drift (0.7082ms)
+✔ a refused row with no reason is not drawn as a silent dash (0.6974ms)
+✔ an empty snapshot is a promise of nothing, a half one is a document this client rejects (0.9726ms)
+✔ a request body ties the preview to a revision only when the project has one (0.4477ms)
+✔ a New Data Date has to move forward, which is what Help's step 2 asks for (0.2806ms)
+✔ only the values the register itself answers are readable as modes (0.2644ms)
+✔ web voice adapter preserves shared command and query contracts (7.7765ms)
+✔ web voice adapter fails closed when provider input is unavailable (2.8267ms)
+✔ web voice adapter propagates shared scope and contract validation (1.3483ms)
+✔ web voice adapter enforces output capability (0.6114ms)
+✔ web speech input produces the shared voice-command.v1 snapshot (3.6231ms)
+✔ web speech adapters fail closed when browser providers are unavailable (2.1074ms)
+✔ web speech input maps a provider result into the shared snapshot (4.6306ms)
+✔ web speech output resolves only after provider completion (12.0496ms)
+✔ studio labels are localized and the studio order is stable (7.0956ms)
+✔ translation falls back to English and Persian keeps the Persian value (0.479ms)
+✔ every dynamic value is escaped (0.4878ms)
+✔ status tone maps to the documented vocabulary only (0.4763ms)
+✔ a plan opens a studio only when the server allows it (0.7944ms)
+✔ a plan surfaces the first clarifying question (0.8756ms)
+✔ risk matrix groups stored ratings without recalculating them (1.5623ms)
+✔ analysis counts read server rows and never derive a forecast (1.0093ms)
+✔ stored metrics are presented as-is in a stable order (36.9826ms)
+✔ query and project helpers preserve only what they are asked to (0.9342ms)
+✔ canonical wbs_nodes drive the WBS count instead of the legacy field (0.8107ms)
+✔ proposal impact compares the literal payload with the current read (1.4581ms)
+✔ proposal impact names an existing activity and an unknown WBS without calculating (0.7372ms)
+✔ proposal impact declares an unavailable current read and ignores other tools (0.4749ms)
+✔ only a recorded Oracle reference becomes a help link (0.3664ms)
+✔ only a missing or failed AI provider falls back to the command planner (0.3986ms)
+✔ the edit form pre-fills stored values and the optimistic revision (5.8948ms)
+✔ the edit form escapes values from the stored record (1.0075ms)
+✔ the history panel renders server events and an honest empty state (56.4648ms)
+✔ the inspector offers edit and history for a selected risk (2.5316ms)
+✔ a read-only session sees history but no edit control (1.5688ms)
+✔ the inspector swaps to the edit form while editing (0.9712ms)
+✔ without a stored baseline the EVM section states INSUFFICIENT_DATA and offers no control (2.1618ms)
+✔ a stored baseline exposes the explicit baseline, currency and data-date inputs (0.8479ms)
+✔ EVM values are shown exactly as the server returned them (1.7015ms)
+✔ an authoritative EVM error is surfaced verbatim with no fabricated metrics (0.9888ms)
+✔ a read-only session sees no proposal list at all (1.5068ms)
+✔ an empty proposal store is stated honestly without inventing a row (0.3286ms)
+✔ a pending proposal exposes approve and reject with the escaped payload (13.6832ms)
+✔ an approved proposal offers execution and no further decision (1.2633ms)
+✔ a stale proposal cannot be approved or executed (1.3257ms)
+✔ an executed proposal shows the canonical result and decision maker (1.2127ms)
+✔ a proposal read error is surfaced with its stable code (0.6948ms)
+✔ analysis counts read the canonical wbs_nodes collection (11.7325ms)
+✔ a pending activity proposal is compared with the canonical current read (1.6638ms)
+✔ an existing activity and a missing WBS are review warnings, not calculations (1.6626ms)
+✔ an unavailable current read is declared instead of fabricated (1.8548ms)
+✔ the assistant transcript renders canonical messages and refuses to be an approval control (1.7219ms)
+✔ an empty transcript with nothing pending renders no region (3.9512ms)
+✔ activity details keeps the selected identity in the cp-detail-selected contract (27.6076ms)
+✔ activity details renders an explicit placeholder when nothing is selected (1.0568ms)
+✔ activity details renders the sixteen required Version 26 tabs in order plus the CUBI calendar tab (3.2764ms)
+✔ Customize Activity Details dialog lists available and display tabs with the documented buttons (1.3097ms)
+✔ visible tabs drive both the tab strip and the order (1.0405ms)
+✔ stored tab display sets migrate earlier documents ids and reject unknown ids (1.7542ms)
+✔ status At Complete is never replaced by the scheduled-duration grid fact (6.26ms)
+✔ status renders the suspend/resume pair from served cells and never a stale date (2.5898ms)
+✔ status renders stored constraints and offers a typed write form only when authorized (3.1465ms)
+✔ WPS & Docs reads real linked project documents (2.3623ms)
+✔ WPS & Docs offers the Help pp.318, 813 Details command for a selected document (1.5587ms)
+✔ WPS & Docs prefers the live document register and filters by activity link (1.2174ms)
+✔ WPS & Docs distinguishes a failed document read from an empty register (1.7357ms)
+✔ Resources lists only the assignments stored for the selected activity (3.6059ms)
+✔ the Resources tab restates costs and rates in the preferred form (4.2458ms)
+✔ write editors appear only for writable sessions and capture every stored field (4.8119ms)
+✔ UDF tab shows stored values and edits only writable definitions for a writable session (3.4525ms)
+✔ UDF datetime and duration definitions render typed controls (1.4587ms)
+✔ UDF datetime and duration form values are converted to the typed wire shape (196.3007ms)
+✔ Steps render stored child records for the activity and omit completion columns (5.4364ms)
+✔ Issues are filtered by the stored activity reference and Update History renders revision events (2.1108ms)
+✔ detail tabs distinguish a pending read from a loaded but empty collection (13.2312ms)
+✔ a denied read renders a localized unauthorized state, not a transport error (4.6104ms)
+✔ progress history parsing rejects malformed payloads instead of inventing events (4.0696ms)
+✔ Projects window keeps the bottom pane scoped to Project Details (5.6964ms)
+✔ Help pp.258/260, 215/216/218/251: each detail tab offers its own column chooser (0.8785ms)
+✔ the column chooser lists every documented column and checks the visible ones (1.13ms)
+✔ stored column visibility keeps registry order and falls back to all columns (0.7244ms)
+✔ the Details relationships row removes through the shell's relationship command (3.7068ms)
+✔ a read-only or empty relationships tab offers no removal (2.1279ms)
+✔ the Status tab shows the stored interruption days and offers both fields for entry (1.5941ms)
+✔ the Status tab keeps the interruption days read-only for a session that cannot write (2.7317ms)
+✔ the Status tab refuses to edit interruption days it has not read (1.2088ms)
+✔ the Status tab names the broken entry rule in the session language (3.005ms)
+✔ activities export targets the authoritative exchange workbook route (2.2314ms)
+✔ export filename prefers the server disposition and never keeps a path (1.9364ms)
+✔ a workbook whose bytes match the declared digest is returned for saving (27.7494ms)
+✔ a digest mismatch is reported and the bytes are not offered (3.8752ms)
+✔ an empty body never becomes a saved workbook (0.9173ms)
+✔ a transport without binary download reports the unsupported seam (0.5164ms)
+✔ server failures surface their own code instead of a fabricated success (0.5918ms)
+✔ predefined filters follow the documented P6 activity criteria (6.9415ms)
+✔ custom filters combine criteria with AND or OR and ignore blank rows (0.9943ms)
+✔ empty and boolean filters are evaluated against the real cell aliases (2.5731ms)
+✔ saved filters normalize, deduplicate, edit and delete immutably (2.3083ms)
+✔ presentation normalization keeps saved filters and defaults old layouts (4.1866ms)
+✔ WBS criteria match the displayed code and name, not the internal node id (0.8366ms)
+✔ applyActivityFilterState handles All Activities, All/Any and highlight mode (1.5078ms)
+✔ filter categories gate editing and support Make Global, Copy as Layout and Paste (1.2683ms)
+✔ selectActivityFilter keeps the checked ids and repairs a legacy activeId (0.7938ms)
+✔ date criteria accept ISO dates and the relative CD/CS/CF tokens (1.9619ms)
+✔ criterion validation reports incomplete, invalid and inverted ranges (1.3372ms)
+✔ numeric ranges and not-contains narrow rows, and the preview counts them (0.753ms)
+✔ normalization keeps the high value only for ranges and describes it (0.4543ms)
+✔ list parameters expose their stored values for a picker (0.2907ms)
+✔ Optimize collapses duplicates and implied rows without changing matches (1.2816ms)
+✔ Optimize leaves a clean filter and an all-blank editor alone (0.4218ms)
+✔ Duplicate saves a second copy in the same category (0.6533ms)
+✔ 300 activities render completely in the table and the Gantt with no row cap (339.5136ms)
+✔ rendering the same 300-activity state is deterministic (584.5566ms)
+✔ a filter narrows the rendered rows only; the stored activity set is untouched (332.5796ms)
+✔ a collapsed WBS branch hides rows without removing activities from state (844.0547ms)
+✔ hiding a column keeps every row and its underlying cell data (263.3057ms)
+✔ counts distinguish project, filter, search, visible, selected and in-scope selection (4.1676ms)
+✔ collapsed rows stay in the filtered export scope (0.554ms)
+✔ selected export is the in-memory selection, ordered like the scope (0.4265ms)
+✔ all export is exactly the authoritative read model (0.459ms)
+✔ CSV escapes commas, quotes and newlines and never drops a stored value (0.8576ms)
+✔ identity aliases and stored cells resolve for export (0.3414ms)
+✔ export file names are stable and project scoped (0.5882ms)
+✔ scope counts match the values shown in the export dialog (0.3892ms)
+✔ activity step parsing keeps stored fields and never invents completion (4.183ms)
+✔ activity step parsing rejects malformed payloads instead of inventing steps (1.6394ms)
+✔ loadActivitySteps reads the activity-scoped endpoint and reports service errors (1.0526ms)
+✔ activity usage spreadsheet sums stored periods per activity and period (11.2805ms)
+✔ activity usage cost metric reads the stored cost, not a derived rate (1.032ms)
+✔ activity usage selection scope filters rows without inventing values (0.9546ms)
+✔ activity usage keeps exact decimal sums and unknown activity ids (0.5977ms)
+✔ activity usage profile aggregates the same stored facts into one bar per period (1.1045ms)
+✔ activity usage spreadsheet renders read-only cells, totals and escaped labels (2.5432ms)
+✔ activity usage renderer explains loading, errors, empty projects and empty scopes (1.4213ms)
+✔ activity usage profile renderer labels each bar and uses presentation prefs (2.3788ms)
+✔ activity usage renderer localizes Persian headings and controls (0.9437ms)
+✔ activity usage preferences round-trip per tenant and project and survive failures (1.5426ms)
+✔ activity usage profile applies the Profile Options legend, 3D bars and background (1.7881ms)
+✔ the financial-period option plots stored period PV/AC and the current EV snapshot (2.503ms)
+✔ the financial-period section stays hidden while its option is off (0.7249ms)
+✔ the financial-period section reports loading and baseline/series errors honestly (1.3228ms)
+✔ security view and profile parsers pin the contract and fail closed (17.949ms)
+✔ the privilege grid applies the guide's coupling rules before saving (1.3845ms)
+✔ security reads, writes and deletes use the administration routes (2.761ms)
+✔ refusals are said in the guide's own terms (0.898ms)
+✔ preference parser accepts the administrative defaults and fails closed (1.7235ms)
+✔ permission matrix rejects grants outside the known permission set and duplicate roles (1.624ms)
+✔ dictionary parsers fail closed on code, sequence and duplicate identity drift (2.0532ms)
+✔ financial period parser requires the period contract and calendar dates (9.7061ms)
+✔ preferences are read per project and saved with an expected revision (1.8815ms)
+✔ permission matrix and dictionary reads forward filters (1.7227ms)
+✔ dictionary writes create with an idempotency key and patch with an expected revision (1.4621ms)
+✔ central audit loader reads the project trail and rejects a foreign contract (1.0758ms)
+✔ dictionary delete carries the read revision and financial periods use the p6 register (1.7153ms)
+✔ the period delete command reads its acknowledgement and fails closed (0.9069ms)
+✔ the period window says the printed rule for every documented refusal (0.6162ms)
+✔ the batch window checks the p.23 fields before asking the server (1.2314ms)
+✔ batch create posts the p.23 fields and reads back the periods it stored (3.0342ms)
+✔ a batch answer that is not the contract's batch shape fails closed (0.7233ms)
+✔ UDF definitions read one subject area and save through the versioned registry (1.2294ms)
+✔ UDF parsing fails closed on contract drift and unknown data types (0.5908ms)
+✔ category tabs and grids parse the guide's commands and fail closed on drift (1.8304ms)
+✔ category writes move values, confirm an in-use delete and rename the WBS tab (2.6368ms)
+✔ viewer mode renders the authoritative tabs read-only (352.5837ms)
+✔ administrator mode exposes write controls and the matrix keeps every policy grant (27.6768ms)
+✔ the security tab presents the shipped profiles and the documented grid (56.1898ms)
+✔ ticking a privilege applies the guide's auto-select and prerequisite rules (22.6117ms)
+✔ Add opens an empty draft and posts the new profile (11.4589ms)
+✔ without Add/Edit/Delete Security Profiles the dialog stays read-only (13.8422ms)
+✔ Admin Categories grid shows the guide's tabs, columns and commands (66.2149ms)
+✔ nested risk categories indent and cascade delete through the grid (246.2115ms)
+✔ an in-use unit of measure asks, then reports the detached resources (95.6635ms)
+✔ notebook view columns and the WBS category name write through the grid (98.6482ms)
+✔ a grid that answers another category fails closed instead of rendering (142.5564ms)
+✔ viewers read the categories grid without a single write control (15.3594ms)
+✔ an older runtime without the category routes still renders Administration (19.5024ms)
+✔ the users window parses account rows and fails closed on a broken contract (2.0458ms)
+✔ the user list is addressed through the documented query parameters (0.4592ms)
+✔ every account write lands on the route the guide describes (3.0068ms)
+✔ password and login-name rules follow the Admin Preferences checkbox (3.5602ms)
+✔ account refusals are said in the guide's own terms (1.3086ms)
+✔ the users tab renders the directory, module boxes and the count panel (10.7525ms)
+✔ Add posts the account with its modules and profile in one write (7.8408ms)
+✔ a weak or mistyped password never reaches the network (34.6365ms)
+✔ saving an account writes module access and the profile separately (13.4648ms)
+✔ an untouched form writes nothing, so no spurious revision bump is stored (49.2127ms)
+✔ the Password button changes the credential and then forgets it (32.0738ms)
+✔ a stale account revision reloads the directory instead of saving twice (29.0949ms)
+✔ the owner account is listed but no control can touch it (13.384ms)
+✔ deleting an account is offered for others and refused for the signed-in user (62.1166ms)
+✔ filters reload the directory through the documented query (9.3227ms)
+✔ a viewer sees the directory without any write control (8.168ms)
+✔ the users tab reports a directory the runtime cannot serve (15.8136ms)
+✔ the currency table reads a base row and its view currencies, and fails closed (4.5664ms)
+✔ currency writes create by POST, re-key the base row by PATCH and delete with its revision (1.8587ms)
+✔ the display currency saves through preferences and the amount check reads both directions (3.5345ms)
+✔ the currencies tab offers the base row for reconfiguring and view rows for editing (37.1607ms)
+✔ a viewer reads the currency table without any write control (23.0149ms)
+✔ a runtime without the currency table says so instead of showing an empty register (18.0127ms)
+✔ saving a currency from the dialog posts the drafted row and reloads the table (109.0025ms)
+✔ choosing a display currency saves it and restates the preview amount in it (81.5175ms)
+✔ deleting a view currency reports the display falling back to the base (41.5532ms)
+✔ a stored period opens for its name only, and the rename posts the untouched dates (191.6857ms)
+✔ the periods tab deletes a stored period through the versioned contract (102.1193ms)
+✔ a period that holds past period actuals stays and the window repeats p. 24 (63.5761ms)
+✔ the periods tab creates a weekly batch through the versioned contract (128.7037ms)
+✔ a batch window shorter than one week never reaches the network (61.3831ms)
+✔ an overlapping batch repeats the printed rule and keeps the stored register (132.5515ms)
+✔ the batch duration choice moves Period Ends On the way the dialog does (350.1716ms)
+✔ a viewer reads the batch section without a way to write it (76.2704ms)
+✔ the calendar's last period end date is read from the register and Add continues from it (3.3182ms)
+✔ the periods tab shows the read-only Last Period End Date and opens Add on the next week (391.7376ms)
+✔ a calendar with no stored periods has no stop date and leaves Add blank (77.197ms)
+✔ the batch delete command sends the selection and only reports what came back (1.5667ms)
+✔ the periods list multi-selects rows and one Delete command answers the selection (497.3158ms)
+✔ a selected period with past period actuals keeps every period of the selection (543.2736ms)
+✔ a viewer sees no selection and no multi-period delete command (121.1572ms)
+✔ the calendar register reads its rows and the calendar this project uses (1.1796ms)
+✔ a register that shows two defaults is refused instead of guessed at (1.3242ms)
+✔ Add posts the p. 21 answers and Modify puts them to the selected calendar (2.0871ms)
+✔ assigning answers Ch. 14 and taking it back leaves the project on the default (4.6841ms)
+✔ an unknown calendar is refused and an answer that names none fails closed (1.0346ms)
+✔ calendarFailure repeats the guide where the register gives only a code (0.4977ms)
+✔ the calendars tab shows the register, its one Default and the calendar in force (50.3493ms)
+✔ a viewer reads the calendar register without a single write control (27.5784ms)
+✔ the calendars tab adds a calendar and the register shows the moved Default (248.0479ms)
+✔ Modify keeps the calendar ID and only renames the selected row (p. 22) (86.8979ms)
+✔ the Cancel of a calendar Modify returns the form to Add (177.9729ms)
+✔ marrying the Default box of another row moves the flag the way p. 21 does (63.9167ms)
+✔ the Ch. 14 assign command needs a picked row and can be taken back (327.362ms)
+✔ a calendar this project uses stays, and the window repeats Ch. 14 (568.4718ms)
+✔ a calendar nobody uses deletes and leaves the register (142.158ms)
+✔ the Add/Edit/Delete Financial Period Calendars privilege is the gate (p. 24) (250.6272ms)
+✔ an organization with no calendar says so and lets the first row be added (217.4442ms)
+✔ a register the server will not answer shows its own refusal, not an empty table (215.1917ms)
+✔ the Consent Type list is read in the order p.38 prints it (6.2197ms)
+✔ a list missing one of the five printed types is refused (0.8416ms)
+✔ saving a notice writes the message and the enable box of one type (p. 2) (0.773ms)
+✔ the acceptance grid carries the identity columns of p. 168 (1.4207ms)
+✔ a status the guide does not print is refused, not counted nowhere (0.6179ms)
+✔ Forget All names the type it resets (p. 168) (0.6293ms)
+✔ the user gate reads, answers and withdraws the way p. 112 words it (1.6052ms)
+✔ the refusal messages repeat the printed rule (0.5863ms)
+✔ the Consent Notice tab lists the five types and edits only after Modify (328.0911ms)
+✔ Status of User Acceptance lists the three states and resets one type (140.7245ms)
+✔ a member sees the consent tabs without the write controls (134.8603ms)
+✔ a database without the consent register says so and keeps Administration open (60.7348ms)
+✔ an enabled notice is the one the user is asked about (p. 38, p. 112) (158.7906ms)
+✔ the user's own answer is recorded, and withdrawn across the types (p. 112) (162.9412ms)
+✔ a member answers their own notice without any administrator control (318.6631ms)
+✔ the General tab offers only the days and units the guide prints (5.5353ms)
+✔ only the minutes/hours/days the activity contract can hold become a default (1.7296ms)
+✔ the General and Options tabs parse from the row and read unset without their columns (0.7243ms)
+✔ saving preferences sends the General keys and omits them for a caller without them (1.8878ms)
+✔ the Preferences tab shows the three General fields filled from the stored row (140.276ms)
+✔ the General fields compose one duration and save with the row (157.2685ms)
+✔ a refused General save says which rule the value broke (53.6677ms)
+✔ the shell learns about a saved General tab and nothing about a refused one (131.5438ms)
+✔ the Options field prints the recommendation without pre-filling it (105.884ms)
+✔ a stored list comes back into the field and names itself in the note (27.0386ms)
+✔ the recommended button types the list and the save sends it (669.1916ms)
+✔ typing a type into the list does not write the row (334.1496ms)
+✔ the field splits the list the way the server stores it (1.5169ms)
+✔ a viewer reads the General tab but cannot edit it (142.1407ms)
+✔ the Project Access tab parses the stored rows and fails closed (2.6593ms)
+✔ the summary sentence cites the page that decides it, or a decision id (1.1709ms)
+✔ the picker keeps p. 59's five nodes and p. 79's hierarchy (2.3392ms)
+✔ the Project Access tab renders the rows and their two commands (322.6593ms)
+✔ an account with no row is told what p. 78 makes of it (138.1479ms)
+✔ the owner account shows the exemption instead of controls (D-44) (180.3304ms)
+✔ Assign writes the element row and Remove takes it off again (557.1003ms)
+✔ the resource picker offers p. 79's three modes and the hierarchy behind one (115.3977ms)
+✔ a sixth resource node is refused in the panel before it can be saved (217.6487ms)
+✔ an Admin Superuser is told the resource settings are ignored (p. 79) (138.944ms)
+✔ Resource nodes opens the picker before a node is ticked (p. 79) (135.3755ms)
+✔ a directory without the tab still renders the users window (101.5332ms)
+✔ the open project leads the grid and no project is listed twice (4.5182ms)
+✔ the arrows walk only the period ends the row offered, and only forward of the data date (0.9038ms)
+✔ the confirmation names both dates before anything is written (0.8028ms)
+✔ a viewer reads the dates over HTTP and is offered no write (28.1576ms)
+✔ Plan posts the row's own revision and shows the server's rule, basis and gaps (8.4465ms)
+✔ Apply confirms first, then runs once per selected project, then re-reads the row (10.423ms)
+✔ shared mode sends one date to every project, each with its own revision (11.5208ms)
+✔ a refused project is named with its code instead of disappearing (12.1741ms)
+✔ the runs tab reads the register and opens a receipt by id (6.6512ms)
+✔ a project whose row cannot be read is reported, not drawn as an empty grid (17.8776ms)
+✔ a row that survives beside a broken one still shows its own dates (3.0557ms)
+✔ a project with no period end forward of its data date is told so instead of getting a date input (3.2509ms)
+✔ an apply with no date anywhere is refused before it reaches the wire (7.7973ms)
+✔ assignment list reads the authoritative contract and keeps stored decimal strings (13.2536ms)
+✔ assignment list fails closed on a foreign contract or non-numeric units (2.9135ms)
+✔ assignment create request carries the write contract version and nullable fields (12.8705ms)
+✔ assignment create refuses missing identity and malformed decimals without a write (0.6408ms)
+✔ assignment calendar reference must be complete before a write (0.6071ms)
+✔ assignment payload never invents a value for an empty field (1.2224ms)
+✔ the Units/Time triple is accepted whole and rejected in pieces (1.1116ms)
+✔ assignment parse rejects a missing identifier and non-boolean driving flag (0.654ms)
+✔ decimal totals stay exact for fractional and beyond-safe-integer values (2.2151ms)
+✔ decimal comparison orders by numeric value and keeps empty values last (0.9692ms)
+✔ cells resolve stored values, localized labels and the driving flag (0.971ms)
+✔ the stored rate keeps its own basis and hours while the preference sets the form (2.245ms)
+✔ filters match text, activity label and exact resource or activity selection (1.4572ms)
+✔ sorting orders decimals numerically, nulls last and text with numeric awareness (3.8459ms)
+✔ grouping computes exact subtotals, labels activities and keeps unassigned roles (1.6898ms)
+✔ profile orders stored periods, totals them and finds the peak bucket (1.3666ms)
+✔ revision identifiers continue the -R sequence and skip taken numbers (0.6173ms)
+✔ period parsing accepts both resource contracts and fails closed on malformed facts (1.3187ms)
+✔ period payload trims identity, validates the ISO date and requires both values (0.8132ms)
+✔ period list and save talk to the scoped period route with the write contract response (1.2265ms)
+✔ view preferences persist per project and fall back on foreign or corrupt payloads (1.2772ms)
+✔ snapshot, content and run parsers fail closed on a drifted contract (4.7188ms)
+✔ requests carry the snapshot path, mode and idempotency key (3.584ms)
+✔ viewer mode inspects the manifest and history but cannot capture or restore (18.909ms)
+✔ writer mode creates a labelled snapshot and administrator mode restores it (11.4882ms)
+✔ parsers accept the versioned budget contract and reject drift (5.6145ms)
+✔ payload builders enforce two-decimal money and currency shape (2.0954ms)
+✔ money text accepts only plain two-decimal values (0.4055ms)
+✔ reads use project-scoped budget paths with query filters (2.0408ms)
+✔ transport failures and malformed envelopes stay explicit (0.5617ms)
+✔ writes carry expected revisions and idempotency keys (2.593ms)
+✔ gregorian display preserves the canonical ISO date (3.6277ms)
+✔ jalali display converts the same stored date to the Persian calendar (0.6775ms)
+✔ jalali conversion does not shift across a UTC day boundary (0.4121ms)
+✔ non-date and invalid values are returned unchanged (0.5272ms)
+✔ calendar snapshot read preserves persisted working time and factors (64.9704ms)
+✔ calendar snapshot read fails closed on a different calendar reference or contract (1.4288ms)
+✔ calendar catalogue read uses the read contract and rejects unknown shapes (2.4586ms)
+✔ calendar exceptions are read with their stored mode, hours and intervals (2.4399ms)
+✔ calendar usage lists references and fails closed on drift (7.9532ms)
+✔ calendar update uses PATCH with the persisted revision and kind (2.4349ms)
+✔ calendar update preserves, changes and clears the inherited base calendar (3.7879ms)
+✔ calendar month grid follows the stored workweek and exceptions (28.1152ms)
+✔ calendar month anchor and shift stay inside the requested system (3.2345ms)
+✔ split-shift parser accepts ordered ranges and rejects overlap or malformed input (8.3755ms)
+✔ calendar work hours read every stored contract and fail closed on bad rows (1.2437ms)
+✔ work hour save posts the rule and uses the master revision for edits (6.1441ms)
+✔ calendar creation posts a base reference and refuses incomplete input (2.6275ms)
+✔ root calendar creation sends the working week as the immutable definition (1.2566ms)
+✔ calendar exception deletion targets the exact stored date (2.3881ms)
+✔ calendar copy refuses a self-target and posts the target reference (2.5817ms)
+✔ calendar delete sends the expected revision and requires a real deletion (2.646ms)
+✔ exception request keeps modes and converts Jalali days without shifting the date (2.9782ms)
+✔ exception save posts to the calendar exception route and surfaces failure codes (0.8962ms)
+✔ calendar creation sends the requested Jalali date system (0.5177ms)
+✔ exception revision sends the stored record revision and canonical date (3.1918ms)
+✔ an unset or unprintable starting day keeps the window's Monday-based week (2.1977ms)
+✔ a stored starting day rotates the seven weekday columns (1.1862ms)
+✔ the month grid starts its weeks on the stored day (2.5632ms)
+✔ the calendar window reads its starting day from Admin Preferences (2.5449ms)
+✔ a starting day the window cannot read leaves the week Monday-based (0.9271ms)
+✔ change notice projection preserves schedule, cost, dependency and evidence references (5.998ms)
+✔ approved change case requires approval metadata (1.9472ms)
+✔ accepted claim requires decision traceability (1.0282ms)
+✔ change claim impact preserves schedule/cost references and approval requirement (0.6799ms)
+✔ change and claim projections reject stale scopes, bad evidence and unsupported versions (0.8567ms)
+✔ the code dictionary keeps value and description as separate stored facts (15.4127ms)
+✔ an assignment list is read from its own contract version (0.9587ms)
+✔ joining assignments to the dictionary yields code name, value and description (7.5693ms)
+✔ a row for another activity or an unknown value is not adopted (1.2349ms)
+✔ code display offers exactly the two reference forms and falls back on junk (5.4443ms)
+✔ the preference chooses the cell text and an empty description still prints a value (2.8773ms)
+✔ User Preferences submits the Application choice into the canonical layout patch (221.1219ms)
+✔ the Codes tab prints the stored value or its description according to the preference (10.7988ms)
+✔ createActivityCodeDefinition posts one project-scoped code and refuses incomplete input (3.6076ms)
+✔ the Codes tab separates unread, empty and assigned, and only writable sessions get the editor (2.6091ms)
+✔ loadActivityCodes reads both endpoints and reports a failed read instead of an empty table (1.3261ms)
+✔ removeActivityCode deletes exactly the pair the row carries (0.6038ms)
+✔ removeActivityCode refuses an incomplete key and reports a removal that changed nothing (0.3892ms)
+✔ the Codes pane puts a removal control on each assigned row only for a writable role (1.9055ms)
+✔ every command either names a real topic row or records why none exists (2.8538ms)
+✔ every mapped command resolves to an official topic that the row records (1.1825ms)
+✔ unmapped commands explain themselves instead of citing a page (0.6274ms)
+✔ every navigation window resolves through the menu-surface map (0.5378ms)
+✔ the two served value forms normalize to one cell (6.4886ms)
+✔ parsers fail closed on a drifted contract (6.3497ms)
+✔ the six routes answer the paths the window calls, and only Record writes (2.1922ms)
+✔ the recorded run keeps its identity while the stored cell keeps its type (0.7598ms)
+✔ grouping decides the Merge column, exactly as the engine bands it (1.6766ms)
+✔ a viewer reads the grid over HTTP without banking anything (16.0101ms)
+✔ recording banks an immutable run and hands its id to the merge dialog (13.8867ms)
+✔ an unreadable answer is reported as a failure, never as an empty comparison (1.4867ms)
+✔ parseConstraint keeps the typed wire value and exact ISO date (4.5403ms)
+✔ parseConstraint rejects unknown types and non-date values (1.3811ms)
+✔ buildConstraintPayload validates required fields without inventing a date (0.6698ms)
+✔ loadConstraints reads the project-scoped register and parses every row (0.9862ms)
+✔ saveConstraint posts the exact typed payload (3.0973ms)
+✔ deleteConstraint sends the record revision and reports the stored delete (0.7174ms)
+✔ each window receives only its real create commands (37.6682ms)
+✔ every command id is unique inside a window (0.8024ms)
+✔ a viewer keeps the commands visible but disabled with an exact reason (0.7431ms)
+✔ data preconditions disable commands with the blocking reason (0.407ms)
+✔ labels and icons are supplied for every entry (1.0108ms)
+✔ control-room snapshot is versioned and round-trips typed activity data (7.4786ms)
+✔ contract adapter rejects duplicate activity identities (1.3773ms)
+✔ contract adapter rejects unknown contract versions (0.6055ms)
+✔ contract adapter rejects malformed collections with stable errors (0.7342ms)
+✔ control-room snapshot round-trips persisted relationships for the same revision (2.7208ms)
+✔ control-room snapshot round-trips WBS status, technique and weighted milestones (1.0615ms)
+✔ control-room snapshot keeps WBS nodes without status metadata readable (0.5629ms)
+✔ contract adapter rejects invalid WBS status metadata (0.8111ms)
+✔ contract adapter rejects malformed WBS milestone records (0.9417ms)
+✔ the stylesheet declares exactly the skins the theme picker offers (17.4833ms)
+✔ colour arithmetic follows WCAG 2.1 (4.7704ms)
+✔ measured ratios match the published WCAG reference values (2.2355ms)
+✔ selector weights match the published cascade reference (4.4817ms)
+✔ collision detection separates look-alikes from opposites (0.9216ms)
+✔ every skin keeps its text at WCAG AA against the surfaces it paints (6.1986ms)
+✔ status signals stay visible on light and dark skins alike (1.3716ms)
+✔ the dark skins are the ones the palette is actually dark on (12.3122ms)
+✔ layered skins get the layered surface attribute and classic does not (0.4913ms)
+✔ no two status signals inside one channel are tellable apart only by name (985.8193ms)
+✔ no two status signals anywhere share the identical colour (4.4748ms)
+✔ the alternate bar tones change the signal without erasing the warning (574.4458ms)
+✔ the layered skins declare the same skin-token set (42.5478ms)
+✔ no rule reads a skin token its skin never declares (394.6083ms)
+✔ no rule reads a token the stylesheet declares nowhere (183.8745ms)
+✔ row selection is carried by a boundary and a tint, not a tint alone (11.8676ms)
+✔ activity-grid ink stays paired with the Table Style paper (39.4621ms)
+✔ every table-presentation writer sets ink and paper together (20.588ms)
+✔ the filter ladder owns its paper and its ink, and the paper rule steps aside (190.6281ms)
+✔ row bands are not shadowed by the generic row rules (35.9804ms)
+✔ the live engine scan and the stylesheet model agree on every measured pair (920.7489ms)
+✔ control intelligence projection preserves authoritative revision and evidence (2.8024ms)
+✔ stale control intelligence is rejected rather than silently displayed (0.9736ms)
+✔ unsupported control intelligence version is rejected (0.4081ms)
+✔ non-finite metrics are rejected (0.5185ms)
+✔ stale top-level control intelligence source revision is rejected (0.4101ms)
+✔ stale finding evidence revision is rejected (0.3388ms)
+✔ stale proposed action evidence revision is rejected (0.375ms)
+✔ financial period list reads the versioned contract and fails closed on bad rows (5.9401ms)
+✔ financial period records require the expected envelope and a valid status (1.386ms)
+✔ financial period payload validates identifiers, dates and order before writing (3.746ms)
+✔ create financial period posts the typed payload and reads the stored record (0.9655ms)
+✔ baseline list reads the versioned contract and preserves the source revision (1.5866ms)
+✔ schedule settings supply the stored Data Date without inventing one (0.9745ms)
+✔ earned-value results are read exactly as the shared read model returns them (1.3115ms)
+✔ earned-value payload carries only the selection, never computed values (1.4777ms)
+✔ measure earned value posts the selection and returns the authoritative result (1.5636ms)
+✔ baseline capture payload carries the selection, never calculated schedule facts (1.7884ms)
+✔ capture baseline posts the revision and returns the stored baseline record (1.2605ms)
+✔ baseline windows are read from the stored baseline activity contract (0.9714ms)
+✔ a baseline window with an invalid or inverted date is rejected, not repaired (0.7618ms)
+✔ cash flow parses server buckets without summing or converting (1.1552ms)
+✔ cash flow fails closed on contract, granularity, grouping and bucket drift (1.1338ms)
+✔ cash flow query validation mirrors the server window rules (0.8934ms)
+✔ loadCashFlow reads the cost endpoint and preserves an error result (0.8196ms)
+✔ every row Help documents answers to the letter Help prints (10.0338ms)
+✔ one letter never runs two rows of the same popup (4.7234ms)
+✔ hot-key letters do not move when the language, the selection or a re-render changes (8.0592ms)
+✔ the menu markup publishes the row's hot key so the handler and the DOM agree (106.4962ms)
+✔ the menu letter runs the row's command, not just its highlight (26.0771ms)
+✔ a window row opens its window on the hot key (13.6624ms)
+✔ a greyed row keeps its letter and stays unreachable from the keyboard (12.2829ms)
+✔ an unlettered key still moves the highlight and a modifier chord is left to the catalogue (11.9497ms)
+✔ a menu letter is honoured when focus stays on the menu bar (13.0139ms)
+✔ a three-key hot key runs inside the submenu Help documents it in (14.2111ms)
+✔ a submenu letter cannot be answered by the menu that owns the flyout (12.282ms)
+✔ Tools > Publish keeps a letter of its own and Help's letters inside its flyout (1.5757ms)
+✔ a render that lands while a press is held in a carried dialog is parked, not painted (206.0662ms)
+✔ the release's own click render resolves the park and is counted as overtaken, not lost (121.554ms)
+✔ a park with neither a replay nor an overtake is the one signal no counter carries (27.1385ms)
+✔ desktop chrome owns exactly one persisted window tab strip and dispatches close (208.5626ms)
+✔ project tabs render above the window tabs and dispatch open and close (22.9822ms)
+✔ File > Recent Projects lists the recents and opens one through the canonical tab switch (64.9951ms)
+✔ an empty Recent Projects list states why instead of rendering a dead flyout (1.8251ms)
+✔ a single project tab has no close control (14.0207ms)
+✔ layout commands from the global menu open their owning desktop dialog (12.0343ms)
+✔ Ctrl+Numpad plus and minus dispatch the documented expand and collapse commands (13.1814ms)
+✔ Ctrl+Numpad expand and collapse stay inert without a WBS grouping (12.6463ms)
+✔ File > Page Setup opens the dialog that writes the printed page (19.5467ms)
+✔ View > Chart Box Template answers Help's letter and opens the sized box dialog (14.9318ms)
+✔ File > Print Setup takes Help's letter and opens the printer sheet (1.1585ms)
+✔ the canonical workspace exposes no alternate visual-demo menu entry (2.3118ms)
+✔ the Engineering workspace keeps organizational data in a project-scoped menu (3.3638ms)
+✔ the menu bar mirrors the eight professional workspace menus in order (1.8727ms)
+✔ the View menu lists the toolbar families as real toggles and exposes a Windows flyout (1.4694ms)
+✔ the Project menu opens the Activities window before any other project command (14.6588ms)
+✔ Project > Set Default Project runs the browser-local default and marks itself (3.2082ms)
+✔ Project menu Baselines and Update progress open the pages that ship the behaviour (2.9667ms)
+✔ window shortcuts only advertise the Alt+1…9 keys the keydown handler claims (3.8025ms)
+✔ the consolidated menus keep every scheduling, resource and report command (0.913ms)
+✔ every menu entry opens a window, runs a command, or states why it is unavailable (2.3978ms)
+✔ the canonical menu bar reaches the reports, administration, exchange and backup windows (7.9307ms)
+✔ window titles cover every navigation surface and avoid third-party product names (5.2443ms)
+✔ File > Close All, Ctrl+W and the Standard close button run one close-all command (1.2156ms)
+✔ disabled commands explain the missing precondition instead of failing silently (4.5743ms)
+✔ toolbar commands are real and track layout history and selection (4.4708ms)
+✔ Persian labels are provided for menus, items and window titles (1.0754ms)
+✔ the desktop shell renders one tab strip and dispatches close for the selected window (49.778ms)
+✔ every shortcut in the catalog is documented, unique and executable or explicitly unavailable (2.2431ms)
+✔ the shortcut catalogue is conflict-free and conflicts are reported (1.5646ms)
+✔ the shortcuts dialog is searchable and explains conflicts (32.4841ms)
+✔ the shortcut search finds a row in either language and by id or chord (1.3233ms)
+✔ the shortcut matcher honours every modifier and the availability gate (1.1406ms)
+✔ Help's Shift+F9 opens the Level Resources dialog instead of Schedule options (1.9258ms)
+✔ pressing Shift+F9 opens the Level Resources dialog and asks the host for its catalogue (13.5828ms)
+✔ documented but unserviced shortcuts never dispatch a command (11.9011ms)
+✔ a viewer's clipboard chords stay silent and explain the role (0.5588ms)
+✔ typing in a field swallows letter and command shortcuts (12.6988ms)
+✔ Help p.85: F1 answers for the active window while its search field has focus (9.6596ms)
+✔ Help p.85: F1 in a modal dialog stays with the dialog (9.9866ms)
+✔ toolbar families follow the closed family list and hidden families leave only the bar (1.4145ms)
+✔ toolbar commands are filtered to the window that can run them (0.4596ms)
+✔ every toolbar icon resolves in the closed registry (0.6385ms)
+✔ dirty windows mark their tab without touching the other tabs (11.0146ms)
+✔ menu triggers expose their Alt access key and separators render as separators (11.0541ms)
+✔ the View → Windows flyout renders collapsed with the active window checked (11.0231ms)
+✔ View menu exposes the Activities Show on Top and Show on Bottom layouts (1.063ms)
+✔ logic layouts explain why they are unavailable instead of pretending to work (2.3441ms)
+✔ every application menu item resolves to one recognizable command icon (2.5148ms)
+✔ the toolbar follows the Version 26 family order and owns each command once (1.0289ms)
+✔ the activity grid strip uses four distinct reset and split icons (1.1968ms)
+✔ Edit menu exposes Select All, Link/Unlink and honest long-tail entries (1.4958ms)
+✔ Help's Edit flyouts and Tools/Project rows carry their documented letters and real targets (2.7156ms)
+✔ Find Next is a real Edit row and a working F3, not a parked shortcut (1.1593ms)
+✔ File's Print Preview and Help's Local Help answer the letters Help documents (1.454ms)
+✔ Help p.85: F1 resolves the topic of the active window, with a list fallback (0.3332ms)
+✔ Project's window rows open the windows Help's Project menu names (0.9865ms)
+✔ Cut, Copy, Paste and Delete are real commands with exact preconditions (3.9615ms)
+✔ Link and Unlink state their real preconditions (1.8004ms)
+✔ the edit and display families own Select All, Link/Unlink and Collapse To once (0.8307ms)
+✔ Ctrl+A selects all visible activities through the shortcut catalogue (0.4347ms)
+✔ the shortcuts dialog offers rebinding controls and explains the browser-reserved chord (11.0401ms)
+✔ capturing a shortcut rejects typing chords and conflicts, then reports the accepted binding (112.6792ms)
+✔ Reset and Reset all hand the workspace an override map with the entry removed (24.7248ms)
+✔ a re-render cancels an in-flight capture so a refresh cannot rebind silently (100.8455ms)
+✔ each mapped shortcut also links to its official P6 Help topic (25.4659ms)
+✔ Tools > Check Schedule runs Help's dialog and is enabled on the Activities window (2.232ms)
+✔ the rendered shell carries the Check Schedule sheet and the stored Page Setup (24.0738ms)
+✔ Tools > Reports is Help's flyout and Report Wizard runs the dialog (2.2711ms)
+✔ the rendered shell carries the Report Wizard dialog and routes its command (19.2593ms)
+✔ the rendered shell carries the report group, batch and publish dialogs (18.0887ms)
+✔ re-showing the wizard dialog puts it on screen without reporting another open (30.8632ms)
+✔ an open whose handler re-renders shows the dialog that render produced (22.2519ms)
+✔ the Tools menu lists the dictionary in the served order under the shipped rows (4.476ms)
+✔ pressing a dictionary row hands the host the entry identity and nothing else (148.0095ms)
+✔ the visibility key is scoped to the user, tenant, project and window (2.095ms)
+✔ a stored value is read back for its own window only (0.9516ms)
+✔ a window with no stored value resolves to the visible default, never to another window's value (0.5411ms)
+✔ the resolved value follows a later explicit toggle in the same window (0.4527ms)
+✔ a null storage keeps the default instead of failing the render (0.4557ms)
+✔ Table Font and Row reads a real row height and font size (55.7957ms)
+✔ Table Font and Row clamps out-of-range values instead of applying them (1.336ms)
+✔ Table Font and Row reads font family, colours, row mode and icons (0.9709ms)
+✔ invalid colours are ignored instead of replacing the saved appearance (0.7173ms)
+✔ Keep Current and Optimize by content never apply the height field (1.7684ms)
+✔ the height field is locked unless Fixed height for all rows is chosen (52.7763ms)
+✔ Reset band format resets the band only, never the table fieldset in the same form (3.2864ms)
+✔ Table Font and Row dialog exposes the real controls and persisted values (9.8692ms)
+✔ a format-only Timescale edit does not reset the zoom picked from the toolbar (1.8685ms)
+✔ the Timescale dialog no longer duplicates the toolbar scale control (7.3761ms)
+✔ Timescale dialog persists the header format and derives the tick scale (1.4982ms)
+✔ WBS level colours are read per level and kept independent (1.1362ms)
+✔ WBS band format reads its own font, ink, height and label flags (3.2105ms)
+✔ WBS chart colours and box template are read from the chart fieldset (2.4004ms)
+✔ Chart Box Template dialog shows Help's controls over the stored box (17.8637ms)
+✔ Chart Box Template reads a size by its row rather than by the order controls arrive (5.4801ms)
+✔ Chart Box Template writes order, sizes and membership back to the layout (11.9923ms)
+✔ WBS band reset restores only the band format (1.102ms)
+✔ Timescale and User Preferences dialogs expose the persisted controls (15.4608ms)
+✔ the WBS chart fieldset renders the colours and the box template P6 offers (12.997ms)
+✔ Bar Styles exposes an independent editor for every bar kind (9.8582ms)
+✔ bar styles are read independently and keep unrelated styles untouched (0.9866ms)
+✔ a hidden bar remains hidden when its editor row is absent from the form (0.4599ms)
+✔ Bar Settings reads the calendar nonwork necking toggle per bar (0.674ms)
+✔ Bar Settings persists the collapsed and grouping-band toggles per bar (0.7098ms)
+✔ Gantt chart options persist labels, legend, sight lines and lines (0.7306ms)
+✔ calendar non-working shading is an independent Bars display switch (0.6102ms)
+✔ a disabled Data Date fieldset keeps the saved line settings (0.6733ms)
+✔ Gantt chart options clamp out-of-range values and reject invalid colours (0.677ms)
+✔ Gantt chart options render with an honest Data Date state (18.3519ms)
+✔ every bar editor exposes the necking checkbox (18.4709ms)
+✔ a dialog without numeric fields does not reset visual preferences (0.9648ms)
+✔ Group and Sort exposes three ordered sort levels and reads them in order (11.0023ms)
+✔ default layout patch keeps the professional compact defaults (0.4908ms)
+✔ Filters dialog exposes the version 26 list, scope categories and actions (25.4699ms)
+✔ checking predefined filters applies every checked filter (6.3565ms)
+✔ All Activities clears the visible selection without deleting filters (2.4623ms)
+✔ All Activities wins over a loaded builder draft (0.7388ms)
+✔ a custom filter is saved with its category and becomes selected (2.0281ms)
+✔ Modify keeps the saved filter id instead of creating a duplicate (2.6948ms)
+✔ choosing a predefined filter applies it without creating a custom filter (legacy payload) (0.9256ms)
+✔ the active saved filter can be deleted from the dialog (0.8163ms)
+✔ Delete refuses default filters (1.1795ms)
+✔ Make Global converts a layout filter and Copy as Layout adds a layout copy (4.6637ms)
+✔ Duplicate stores a second copy and selects it (0.859ms)
+✔ Copy and Paste move a filter into the chosen category (1.5086ms)
+✔ Cut removes a saved filter and Paste restores it from the session clipboard (6.4482ms)
+✔ Cut refuses a default filter (8.4873ms)
+✔ Cut, Delete and Modify stay disabled for a default filter and enable for a saved filter (18.7475ms)
+✔ a filter draft reads dynamic criterion rows, their order and the high value (0.9266ms)
+✔ criterion rows render typed operators, the High value column and local row actions (0.9893ms)
+✔ list parameters render a value picker instead of a free-text box (1.1751ms)
+✔ Table Font and Row resets every table value to the shipped defaults (7.7994ms)
+✔ clearing Show activity type icons is persisted, not dropped as an unchecked box (0.7458ms)
+✔ Group and Sort edits an ordered multi-level group plan (6.6752ms)
+✔ Tools > Check Schedule renders Help's parameter sheet and its results (86.413ms)
+✔ the Report Wizard renders Help's four prompts over the declared catalogue (109.4181ms)
+✔ the Report Wizard refuses to offer anything before the catalogue loads (6.4267ms)
+✔ the Report Wizard run preview renders real rows and caps what it prints (7.784ms)
+✔ document projection preserves typed lifecycle metadata and links (3.9482ms)
+✔ document revision must match project revision (1.1049ms)
+✔ document projection rejects stale tenant or project scope (0.4297ms)
+✔ document projection rejects invalid revision values (0.3819ms)
+✔ document projection rejects unsupported document types and statuses (0.516ms)
+✔ document projection rejects invalid content hashes and links (0.5412ms)
+✔ document parsing keeps the stored revision and never invents a hash (5.4701ms)
+✔ document parsing rejects a different contract, unknown status or missing revision (1.563ms)
+✔ history parsing requires the versioned event envelope (0.7048ms)
+✔ only the declared status transitions are offered (0.4325ms)
+✔ document payload validates the hash before any request is sent (1.1287ms)
+✔ document list carries active filters into the request path (1.4308ms)
+✔ history loading uses the dedicated document history route (0.537ms)
+✔ creating a document always starts as a draft and sends an idempotency key (11.5142ms)
+✔ updating metadata preserves the stored status and sends the expected revision (0.7482ms)
+✔ status transitions use the dedicated endpoint with a reason and revision (0.8079ms)
+✔ content version parsing keeps only server-derived facts (2.5887ms)
+✔ local file validation mirrors the documented allow-list and size limit (0.6951ms)
+✔ preparing a file derives the digest from its bytes, not from an input (32.7402ms)
+✔ upload sends the revision, content type, filename and idempotency key (1.3979ms)
+✔ upload refuses to report success when the server digest differs (0.5673ms)
+✔ version listing parses the versioned envelope for the same document (0.7425ms)
+✔ download verifies the server digest against the received bytes (5.2752ms)
+✔ the mounted register reads versions only when the Content tab is opened (10.0629ms)
+✔ the document shortcut menu mirrors the Help commands the service can run (0.8198ms)
+✔ the document shortcut menu disables selection commands without a record (0.3232ms)
+✔ the document shortcut menu explains a read-only account and localizes to Persian (0.383ms)
+✔ the deliverable flag parses from the record and an absent key reads as unchecked (0.4312ms)
+✔ the deliverable flag rides both write payloads and is never inferred from text (0.275ms)
+✔ the register sends the deliverable filter only when the operator picks one (0.5446ms)
+✔ the mounted register renders the deliverable column, filter and Persian label (7.7056ms)
+✔ the apply-filters action reads the deliverable select into the next request (5.9684ms)
+✔ the deliverable checkbox drives the saved record and resets from the stored flag (11.8738ms)
+✔ engineering shell catalogue contains the 16 new reusable window shells (2.9611ms)
+✔ each shell renders a titled page, page toolbar, empty table and engine-specific details (6.6885ms)
+✔ method, input and output detail tabs expose the engine-specific method catalogue (1.085ms)
+✔ Persian engine shell preserves RTL direction and Persian control labels (0.7535ms)
+✔ visual workspace exposes every new engine shell in tabs, navigation and Tools menu (620.6394ms)
+✔ each engineering shell opens through the visual workspace window router and has local details tabs (69.1921ms)
+✔ existing Risks, Changes & Claims and Smart Guide windows remain distinct existing surfaces (14.1468ms)
+✔ unconnected engine shells disable the generic context action rail (7.767ms)
+✔ earned value period series parses the versioned read model (4.8027ms)
+✔ earned value period series refuses payloads that claim a per-period EV (1.6331ms)
+✔ earned value period series request carries only the baseline and optional selectors (9.3123ms)
+✔ earned value period series posts to the project series route (1.327ms)
+✔ earned value period series surfaces server errors unchanged (0.4158ms)
+✔ workbook parser reads the staging trail and fails closed on drift (9.1327ms)
+✔ workbook base64 matches what the route expects to decode (12.4314ms)
+✔ workbook preview and apply target the workbook routes (2.1815ms)
+✔ workbook download refuses a body that does not match the declared digest (20.5763ms)
+✔ the export tab offers the complete workbook, not only a dataset (5.5286ms)
+✔ an invalid workbook preview is shown with its staging trail and cannot be applied (16.3568ms)
+✔ a valid workbook applies with the chosen root policy and reports the commit (10.7024ms)
+✔ a viewer cannot apply a workbook (4.6865ms)
+✔ catalogue and export parsers fail closed on a drifted contract (3.8005ms)
+✔ import result and run parsers fail closed and preserve row errors (1.7076ms)
+✔ requests carry the dataset query and the idempotency key (3.9273ms)
+✔ viewer mode exports and validates but cannot apply (22.9268ms)
+✔ writer mode validates a file, shows row errors, and applies a valid import (8.2072ms)
+✔ writer mode applies a valid preview and reports created rows (7.1326ms)
+✔ expense list reads the p6-cost-api contract and preserves stored fields (6.0949ms)
+✔ expense list carries register filters on the cost path (0.66ms)
+✔ expense list fails closed on a foreign contract or malformed row (1.8897ms)
+✔ expense create posts trimmed identity, references and decimal text (4.6848ms)
+✔ expense edit patches the record with the expected revision (0.8871ms)
+✔ expense create rejects invalid identity, category, currency and decimals without a write (2.2712ms)
+✔ expense delete sends the expected revision (0.8159ms)
+✔ cost account list reads the p6-cost-api contract (1.084ms)
+✔ cost account create trims identity and carries the default flag (0.9408ms)
+✔ cost account edit patches with the expected revision (0.8884ms)
+✔ cost account create refuses a self-parent and missing identity without a write (0.6078ms)
+✔ cost account copy and default route through their actions (1.0344ms)
+✔ cost account delete sends the expected revision (0.4862ms)
+✔ the selection sends the shell's own tabs and never a baseline it did not pick (4.5306ms)
+✔ the window shows the stored tags, the resolved line and what happened to each token (1.8238ms)
+✔ the window speaks the operator's language and escapes a dictionary that holds markup (0.942ms)
+✔ a refusal stays a refusal: the code is named, no empty command line is implied (0.5148ms)
+✔ the window opens on the body inside the shared modal scope and paints the server's answer (13.4457ms)
+✔ a payload that claims the application ran is refused, and the window says so (9.1768ms)
+✔ an answer that arrives after the operator closed the window is dropped, not queued (3.5328ms)
+✔ the close button dismisses the frame the press opened (1.5678ms)
+✔ launching a second row replaces the first window instead of stacking two (1.8027ms)
+✔ the two privilege boxes are two paths, not one list (3.1619ms)
+✔ Help's Y/N flags are read as booleans and written back as flags (1.274ms)
+✔ a foreign contract version, a third flag value and a zero revision are refused (2.0323ms)
+✔ entry names that would impersonate a route segment are refused before the request (1.1774ms)
+✔ the menu read carries Help's disabled state and the list rejects a malformed envelope (4.9193ms)
+✔ a server error is passed through untouched instead of rewritten as an empty list (3.9203ms)
+✔ create posts an idempotency key and update patches with the expected revision (1.6783ms)
+✔ delete names the row and the revision it destroys (1.1198ms)
+✔ a launch is the payload, and a payload claiming execution is never displayed (2.1559ms)
+✔ the launch notice states what was not run and why, in the operator's language (1.4589ms)
+✔ inspection projection preserves checklist results (3.1055ms)
+✔ quality record projection preserves NCR evidence and corrective references (2.6179ms)
+✔ safety observation projection preserves activity links (0.6445ms)
+✔ punch item projection preserves closeout fields (0.8041ms)
+✔ stale safety observations and invalid punch dates are rejected (1.493ms)
+✔ field issue projection preserves evidence and activity links (5.042ms)
+✔ field issue rejects stale project revision (1.338ms)
+✔ field issue requires at least one valid evidence reference (0.9664ms)
+✔ field issue rejects invalid audit timestamps and unsupported contracts (2.911ms)
+✔ timecard projection preserves attendance without recalculation (3.3254ms)
+✔ stale timecards are rejected (1.2568ms)
+✔ equipment projection preserves meter hours as transport text (0.8615ms)
+✔ invalid equipment meter values are rejected (0.5808ms)
+✔ activity filter matches ID, WBS, status and multiple tokens (5.7406ms)
+✔ activity page defaults Group and Sort to WBS and keeps each WBS block together (49.0324ms)
+✔ activity sort is numeric when possible, pushes blanks last and is stable (1.4926ms)
+✔ activity filter and sort state is immutable and validated (2.0433ms)
+✔ multi-level sort applies each field in order and keeps WBS blocks intact (1.4748ms)
+✔ the sort plan keeps the first level as primary and deduplicates fields (1.242ms)
+✔ a three-level group plan applies only the remaining sort levels inside each band (1.7316ms)
+✔ a group plan removes its own fields from the in-band sort plan (1.7643ms)
+✔ Help's Find sentences come from the printed pages this module cites (44.8612ms)
+✔ every window's row marker exists in the module that renders it (30.0789ms)
+✔ Find searches the fields the grid displays, one hit per matching row (5.7026ms)
+✔ case sensitivity is the user's choice, not a guess (2.4321ms)
+✔ the WBS window searches code and name together (1.3028ms)
+✔ the WBS search text mirrors the cells the register paints (4.3975ms)
+✔ a window's rows are its named marker, falling back to any table row (1.883ms)
+✔ element hits name the cell that matched (1.1494ms)
+✔ Find Next wraps to the first occurrence after the last (0.452ms)
+✔ Find Next repeats the previous criteria, and stops being honest when they no longer apply (1.9827ms)
+✔ the dialog says which window it searches and escapes what the user typed (2.0606ms)
+✔ both refusals and both locales are rendered from one string table (0.9323ms)
+✔ stored duration units map to the display vocabulary (3.824ms)
+✔ a calendar with no declared factors offers no conversion (0.4119ms)
+✔ restatement only crosses periods the calendar declared (0.6046ms)
+✔ the duration format applies label, decimals and the stored unit (2.0405ms)
+✔ a value with no declared unit is never labelled (0.3886ms)
+✔ durations and units follow their own preference blocks (2.0581ms)
+✔ defaults reproduce the values the grid already printed (0.8182ms)
+✔ the date format reorders without moving the day (1.4075ms)
+✔ a date view takes only the day out of a timestamp (4.8916ms)
+✔ a chart tick drops the year but keeps the preferred day and month (1.8035ms)
+✔ the jalali calendar keeps its own year, month and digits (0.901ms)
+✔ decimal places are a maximum so a stored value gains no precision (0.4567ms)
+✔ time display follows the Dates tab only when a time exists (1.2846ms)
+✔ units/time reads as a rate or a percentage on declared data only (0.7804ms)
+✔ a stored rate triple prints only what its own components support (0.5761ms)
+✔ the currency tab labels and rounds without converting (1.1105ms)
+✔ an invalid stored currency never prints a symbol (0.712ms)
+✔ column families come from the canonical type and unit hints (0.4476ms)
+✔ Gantt scale derives only from authoritative activity dates (28.536ms)
+✔ unchanged Gantt presentation data reuses cached scale and geometry (0.8474ms)
+✔ repeated Gantt presentation renders eliminate repeated date parsing (1.0465ms)
+✔ Gantt bar geometry maps scheduled dates to visual percentages (0.4525ms)
+✔ missing scheduled dates produce no Gantt geometry (0.6616ms)
+✔ zero-duration activities are reported as milestones (0.6069ms)
+✔ Gantt links keep the persisted FS and SS semantics without conversion (2.3402ms)
+✔ Gantt links anchor to display rows when WBS bands shift the bar list (0.9622ms)
+✔ Gantt geometry pins FS, SS, FF and SF links to the configured row pitch (3.3691ms)
+✔ Gantt rows use the band height for WBS rows and stay cumulative (1.8317ms)
+✔ Gantt links skip relationships whose endpoints are filtered out (1.2802ms)
+✔ bar labels keep their configured side unless the bar reaches the plotted edge (1.0074ms)
+✔ Fit picks the finest zoom that fits the pane instead of a fixed scale (1.3655ms)
+✔ Gantt axis ticks follow the selected day/week/month/quarter/year scale (5.0076ms)
+✔ non-working bands follow the persisted workweek and holidays (1.7255ms)
+✔ a persisted non-working exception shades a working weekday (1.2976ms)
+✔ a persisted working exception removes only the overridden day from a weekend (0.7876ms)
+✔ a working exception overrides a stored holiday (0.7005ms)
+✔ a holiday on an already non-working weekday stays a distinct holiday band (0.6134ms)
+✔ a Saturday-to-Wednesday workweek shades its Thursday and Friday weekend (0.5302ms)
+✔ non-working bands refuse to invent a workweek or read an absurd range (0.6585ms)
+✔ progress points read their side of the Data Date with a half-day tolerance (0.5198ms)
+✔ drawing from bar edges yields the documented relationship type (0.3109ms)
+✔ opening reads exactly the register's two collection routes (29.0542ms)
+✔ a viewer reads the register without being handed a write control (51.0035ms)
+✔ the plan request carries the project revision, not the specification revision (16.5441ms)
+✔ the drive walks the plan's own paths with its own token and key (305.2196ms)
+✔ a refused preview stops the sequence before any apply (295.379ms)
+✔ a finished drive reports applied/applied and renders the receipt (420.8512ms)
+✔ a previewed step is the only one whose apply button opens, on the plan's revision (117.7164ms)
+✔ the runs tab reads the v1 history the drive produced, and one run's entries on demand (118.6247ms)
+✔ an unmounted register reports its error instead of rendering an empty grid (4.2907ms)
+✔ a subject the v1 engine does not evaluate never gets a plan (11.8142ms)
+✔ the catalogue's bounds are the window's bounds (2.013ms)
+✔ operators, enums and value domains all come from the served field spec (1.2453ms)
+✔ the name filter runs on the page the route returned, because the route has no search (9.948ms)
+✔ the saved order is the on-screen order, the way chunk 442 runs it (25.0669ms)
+✔ a driven step keeps the plan's digest so a moved statement cannot be applied blind (0.6543ms)
+✔ filterDefinitions matches on the served names only (0.6113ms)
+✔ the group catalog offers only fields this runtime can read (4.7233ms)
+✔ grouped values are read from the persisted row without transforming them (0.5145ms)
+✔ group keys are typed, attribute-safe and distinguish text from numbers (0.5763ms)
+✔ band labels localize only the values this runtime owns (0.4624ms)
+✔ sibling bands sort naturally and keep No value last in both directions (34.3144ms)
+✔ group plans keep at most three known unique fields (0.9598ms)
+✔ the icon registry is closed and unique (2.9115ms)
+✔ every registry icon paints a distinct path (3.2277ms)
+✔ independent workspace windows never share one glyph (1.0051ms)
+✔ unknown icons throw instead of falling back to another glyph (1.5709ms)
+✔ a virgin navigator query sends nothing, so the server keeps its own defaults (5.003ms)
+✔ the default open filter is not repeated on the wire (0.9249ms)
+✔ every cleared control is absent rather than empty (0.7242ms)
+✔ active filters are encoded, and each narrowing project repeats its own parameter (3.9597ms)
+✔ parseNavigator keeps each row's own project and revision (2.3ms)
+✔ parseNavigator refuses a payload that is not this contract (2.3208ms)
+✔ parseNavigator refuses a row whose scope cannot address a project (1.4577ms)
+✔ parseNavigator reports what the scan could not do instead of hiding it (1.1106ms)
+✔ parseNavigator falls back to the rows it holds when the scan count is absent (0.7133ms)
+✔ the navigator reads the aggregated path with the narrowed query (1.8481ms)
+✔ a server refusal reaches the window with its own stable code (0.773ms)
+✔ a payload on the right path but the wrong contract is a local error, not a blank table (0.7254ms)
+✔ a row is addressed by its project and its own id together (0.4455ms)
+✔ Activities and WBS are offered only when the record carries that link (0.6881ms)
+✔ the scope control only offers projects this scan actually listed (0.9765ms)
+✔ the summary names the scan, the skipped project and the cut (1.1706ms)
+✔ the open wording counts only the scoped project when the window is narrowed (0.5438ms)
+✔ the navigator frame is a body-appended modal that registers with the modal scope (34.5149ms)
+✔ the window asks for open issues first and the frame names both projects (9.6958ms)
+✔ a cleared filter re-reads without that parameter, and the override adds state=all (10.1177ms)
+✔ a filter changed while a read is in flight is applied when that read settles (5.9898ms)
+✔ the scope switch narrows the scan to the open project (5.2305ms)
+✔ selecting a row arms its buttons and the jump carries the row's own project (4.749ms)
+✔ a jump dismisses the modal before it hands the record to the shell (8.5815ms)
+✔ double-clicking a row goes straight to its Issue Details (3.1148ms)
+✔ a failed read says which code refused instead of showing an empty table (2.7313ms)
+✔ a reload that loses the selected row drops the selection too (4.2868ms)
+✔ the navigator is its own contract on its own top-level path (0.6469ms)
+✔ issue parsing keeps the stored revision and document links (6.5654ms)
+✔ issue parsing rejects a different contract or a missing revision (1.4066ms)
+✔ issue list carries active filters into the request path (1.4458ms)
+✔ issue list surfaces an invalid payload instead of inventing records (0.5916ms)
+✔ issue payload validates enums, dates and required identity (1.4333ms)
+✔ issue create posts the authoritative payload with an idempotency key (5.3051ms)
+✔ issue update sends the expected revision and surfaces a conflict (1.3574ms)
+✔ issue comment posts the comment and revision, and history parses events (1.7199ms)
+✔ issue delete sends the revision and requires a truthful response (0.9912ms)
+✔ the issue row menu offers the Help p.89 Issue History command (0.9528ms)
+✔ a jump for an unmounted project waits for that project's register (1.9914ms)
+✔ a register that is already on screen takes the jump and does not queue it twice (0.5283ms)
+✔ the newest register owns its project, so a reopened tab is not left behind (0.5567ms)
+✔ typed Jalali dates convert to the canonical ISO Gregorian date (7.6565ms)
+✔ Persian and Arabic-Indic digits and common separators are accepted (1.7585ms)
+✔ impossible Jalali dates fail closed instead of rolling over (1.3886ms)
+✔ a canonical ISO date renders as a typed Jalali value without shifting (0.9099ms)
+✔ invalid or already-display values are returned unchanged (0.7565ms)
+✔ format and parse round-trip a leap-day boundary (4.4441ms)
+✔ canonical ISO validation rejects malformed and impossible Gregorian dates (0.569ms)
+✔ authenticated Visual Workspace exposes all ten approved languages (5.3971ms)
+▶ layout display naming
+  ✔ uses the stored layout name and never invents one (2.4647ms)
+  ✔ labels scopes in both interface languages (0.4155ms)
+✔ layout display naming (6.0919ms)
+▶ layout catalogue
+  ✔ lists only stored scopes in project then user order (2.8899ms)
+  ✔ omits a scope that has no stored layout instead of faking one (0.5045ms)
+  ✔ drops a stored layout whose scope does not match its slot (0.4209ms)
+  ✔ loads both scopes from the layout contract and maps not-found to null (1.7521ms)
+  ✔ surfaces a read failure instead of pretending the catalogue is empty (1.9013ms)
+✔ layout catalogue (8.7665ms)
+▶ layout selection storage
+  ✔ keeps one selection per tenant and project (1.2145ms)
+  ✔ ignores malformed or out-of-contract entries (1.0963ms)
+  ✔ is namespaced so unrelated workspace state cannot collide (0.5298ms)
+✔ layout selection storage (3.7545ms)
+▶ layout selector markup
+  ✔ shows the stored layout name and revision in the trigger (2.1495ms)
+  ✔ offers only the stored entries as menu options (0.7324ms)
+  ✔ states the loading and empty states honestly (0.7446ms)
+  ✔ disables Apply and Cancel until a preview exists (1.0968ms)
+  ✔ disables saving with a stated reason when the role cannot write (0.5274ms)
+  ✔ never claims a layout switch mutates schedule data (0.6108ms)
+✔ layout selector markup (6.7514ms)
+▶ layout exchange
+  ✔ exports presentation only under a versioned format (0.8486ms)
+  ✔ imports into a user-scope draft at revision zero (1.0643ms)
+  ✔ rejects malformed, foreign and unnamed documents (2.065ms)
+  ✔ rejects columns the current registry does not define (0.9136ms)
+✔ layout exchange (5.615ms)
+▶ layout selector exchange actions
+  ✔ offers rename, export and import with honest disabled states (1.5229ms)
+  ✔ offers New and Reset to Default, and states that Delete is not available (0.8611ms)
+  ✔ shows an unsaved-changes state only when the window is dirty (0.9735ms)
+✔ layout selector exchange actions (3.9335ms)
+▶ layout dirty state
+  ✔ treats a layout without a stored plan as the Activities defaults (1.0144ms)
+  ✔ compares the group mode and every sort level with the stored plan (0.6209ms)
+  ✔ compares presentation only when the stored revision carries it (94.6943ms)
+✔ layout dirty state (96.9596ms)
+✔ a saved layout restores the group mode and the ordered sort plan (5.1374ms)
+✔ a malformed or absent group/sort block is ignored instead of trusted (0.774ms)
+✔ writing metadata caps the plan at three levels and keeps other keys (0.7008ms)
+✔ a saved layout restores the collapsed WBS branches it was saved with (0.7207ms)
+✔ an absent collapse block leaves the view alone but an empty one expands everything (0.4609ms)
+✔ collapse metadata is capped and never replaces the other layout keys (3.1119ms)
+✔ a multi-level group plan round-trips and unknown fields are dropped (0.7474ms)
+✔ the catalogue parses contract-checked and keeps the engine_applied split (7.4582ms)
+✔ the draft opens from the catalogue's stored options, defaults otherwise (1.1232ms)
+✔ the form read keeps server-shaped priority rows and reads the dialog fields (1.0588ms)
+✔ the draft validator states the reasons Run refuses a write (1.463ms)
+✔ the patch carries exactly the eight dialog controls and no more (0.9066ms)
+✔ a blank numeric control keeps the stored value instead of writing null (0.5681ms)
+✔ Run's settings body merges onto the stored record and preserves CAS revision (0.7779ms)
+✔ the leveling-log document parses into the rows the dialog shows (1.1504ms)
+✔ priority row edits are pure and bounded (0.9354ms)
+✔ registered third language renders workspace strings without source edits (77.146ms)
+✔ locale registration controls direction and is available to the language switcher (0.9735ms)
+✔ switching locale preserves project and calendar state (3.4904ms)
+✔ invalid locale resource is rejected instead of silently accepted (24.0452ms)
+✔ language-pack UI translations require the versioned schema before activation (2.3272ms)
+✔ Arabic, French, Japanese, Korean, Russian and Turkish are registered as selectable workspace locales (7.6268ms)
+✔ baseline catalogs translate the command surface for Arabic, French, Japanese, Korean, Russian and Turkish (15.8167ms)
+✔ verified locale resources can translate the shared UI labels (0.8883ms)
+✔ Every non-German, non-Chinese workspace locale translates every shared sentence, not only the command surface (22.0094ms)
+✔ every approved locale formats dates, numbers and sorting with its own conventions (74.4468ms)
+✔ suspend and resume column labels translate in every curated locale (1.7834ms)
+✔ the two stylesheet copies stay byte-identical across the migration (3.2332ms)
+✔ each register dialog frame carries the shared scope class (9.8987ms)
+✔ line 2's scenario merge dialog is not edited for the shared scope (2.7582ms)
+✔ the scope restates only the inherited token, never the window geometry (24.2105ms)
+✔ every alternative naming the scope is reachable without the app shell (27.3258ms)
+✔ the register chrome the four windows emit reaches them as modals (20.9069ms)
+✔ the window-nested register rules are reported as the remaining gap, not silently skipped (25.1804ms)
+✔ the navigator's armed row is painted differently inside a region that can scroll (24.9033ms)
+✔ workspace model creates a bilingual Main Workspace state (5.4187ms)
+✔ authoritative schedule facts update the grid and Gantt without client calculations (4.467ms)
+✔ authoritative float path facts populate registry cells and ignore null (0.8849ms)
+✔ authoritative schedule result rejects invalid date windows (2.0838ms)
+✔ WBS selection clears Activity selection (1.0127ms)
+✔ Ctrl-click toggles rows while keeping the primary selection (1.1837ms)
+✔ Shift-click selects the inclusive displayed range from the fixed anchor (1.1556ms)
+✔ reloading activities prunes selections that no longer exist (0.8745ms)
+✔ activity selection rejects activities that are not loaded (0.7013ms)
+✔ locale and calendar switches preserve project context (1.1655ms)
+✔ locale switch relocalizes default grid columns (0.8117ms)
+✔ P6 presentation preserves the authoritative field data types (1.5084ms)
+✔ formula columns remain metadata and do not calculate client values (0.5919ms)
+✔ duplicate activity ids are rejected (0.5668ms)
+✔ control summary can be attached without changing project context (0.4982ms)
+✔ smart guide attaches without changing project identity (0.4487ms)
+✔ site daily logs attach to the same project workspace (0.5231ms)
+✔ field operations attach to the workspace without changing project identity (0.6066ms)
+✔ field issues attach without changing project context (0.5642ms)
+✔ field assurance attaches without changing project context (0.8648ms)
+✔ change claim records attach without changing project context (0.9154ms)
+✔ typed activity cells and Gantt data remain server-projected (0.5989ms)
+✔ invalid Gantt geometry is rejected at the workspace boundary (0.4741ms)
+✔ documents attach to the workspace without changing project context (0.5886ms)
+✔ P6 registry and persisted layout drive real workspace columns (1.7611ms)
+✔ P6 field chooser adds every available field without duplicating columns (1.0865ms)
+✔ P6 registry projects persisted formula columns as computed metadata (0.5052ms)
+✔ P6 layout mutations remain authoritative for reorder and presentation (1.1789ms)
+✔ P6 chooser can restore a hidden authoritative field (0.4488ms)
+✔ persisted relationships attach only when both endpoints are loaded activities (1.2596ms)
+✔ Gantt scale is presentation state with validated day/week/month/quarter/year choices (0.611ms)
+✔ Gantt relationship visibility toggles presentation only and defaults on (0.429ms)
+✔ grouping keeps an ordered plan and mirrors only the outer band (1.0989ms)
+✔ a group plan is trimmed to three unique non-empty levels (0.7175ms)
+✔ baseline windows become baseline cells only for the activities the baseline stores (1.0832ms)
+✔ a revision or baseline change replaces or clears the projected baseline cells (0.7115ms)
+✔ a module address selects that workspace window on refresh (2.5852ms)
+✔ the plain workspace address keeps the remembered window (0.4483ms)
+✔ every published module path maps to a real window key (0.8478ms)
+✔ workspace navigation exposes every V1 main menu surface (4.7719ms)
+✔ schedule navigation exposes run controls and every reference section (1.3654ms)
+✔ no mounted window is marked preview: status reflects the tested data path (0.7782ms)
+✔ navigation status follows the workspace active menu (1.5854ms)
+✔ activity network assigns deterministic longest-path levels from persisted relationships (8.8885ms)
+✔ activity network never invents endpoints and reports omitted stored relationships (0.7671ms)
+✔ activity network keeps a persisted cycle visible without recalculating dates (0.9161ms)
+✔ activity network markup is selectable, labelled and honest about missing logic (10.627ms)
+✔ network zoom is a clamped presentation preference (2.6779ms)
+✔ layout options enable the network only with persisted logic and the choice renders it (147.9053ms)
+✔ changing the top layout persists the preference and swaps the primary view (71.3972ms)
+✔ page setup parses only the contracts a browser accepts (7.3759ms)
+✔ page setup defaults to the shipped A4 landscape and stays per user and project (1.3877ms)
+✔ the paper read-outs come from one size table, turned by the orientation (1.0046ms)
+✔ page setup writes the @page rules the print pass reads (1.5864ms)
+✔ scaling resolves to the zoom the print pass gets (1.9051ms)
+✔ applying page setup upserts one style element instead of stacking copies (1.4284ms)
+✔ the form reader keeps the current contract when a field drifts (78.8157ms)
+✔ the label the button and the dialog share states the real effect (0.6013ms)
+✔ a band stores only what Help's tab asks for and rejects what it cannot mean (1.5782ms)
+✔ the band rules the print pass reads repeat on every sheet or sit in the flow (1.2835ms)
+✔ the band node carries the sections the dialog authored (1.7103ms)
+✔ applying page setup writes the bands into the body and takes them out again (2.8611ms)
+✔ the band tab keeps the stored band when a field drifts (5.2343ms)
+✔ a ticked divider box wins over the hidden input that shares its name (3.1495ms)
+✔ the band geometry is reported in millimetres, including when it crosses the margin (1.2478ms)
+✔ CB-31: a drifted Options block is rejected whole, never printed half (3.9285ms)
+✔ CB-31: a custom date is a real calendar day in ISO form (2.0599ms)
+✔ CB-31: the form reader keeps the stored choice unless the control speaks (2.5825ms)
+✔ CB-31: a cleared type is the unbounded default and cannot resurrect the old bound (1.2166ms)
+✔ CB-31: only getAll tells the ticked checkbox from the unticked one (0.9585ms)
+✔ CB-31: the Timescale window resolves each bound to a day floor or day ceil (1.4551ms)
+✔ CB-31: the Options tab never moves a single byte of pageSetupCss (0.3622ms)
+✔ CB-31: a print mark resolves to the stored choice or the shipped one (0.4789ms)
+✔ CB-31: the Print checkboxes follow the panes the current view carries (0.5025ms)
+✔ parses a stored period actual and its list envelope (5.4124ms)
+✔ rejects malformed period actual responses (1.6727ms)
+✔ builds the exact period actual payload with a deterministic identity (0.9029ms)
+✔ period actual payload rejects missing scope, missing values and malformed decimals (0.7775ms)
+✔ period actual list and write use the project path and query filters (2.0247ms)
+✔ period actual write short-circuits invalid input without a POST (0.7326ms)
+✔ period actual rejections are explained in English and Persian (1.358ms)
+✔ project write requires a server-issued planner or project administrator role (4.9549ms)
+✔ the platform owner writes and administers every project (0.717ms)
+✔ administration recognizes the project administrator and the platform owner (0.6614ms)
+✔ project administrator capabilities are not implied by planner (0.4778ms)
+✔ role matching is exact and never accepts a loose substring (0.4289ms)
+✔ the portfolio answer parses only the version this client was built for (10.1757ms)
+✔ a current the rows do not contain is answered as All, never as a filter that is not there (1.4975ms)
+✔ the read rides the session portfolio path and a refusal keeps its server code (3.7168ms)
+✔ OK stores through put and falls back to post only when the transport has no put (1.8276ms)
+✔ the form reads Help's two buttons and never guesses a blank portfolio away (100.6413ms)
+✔ the draft radio survives a re-read until the stored answer itself moves (1.5487ms)
+✔ the dialog draws the server's rows and their real counts, never a list written into the page (3.5754ms)
+✔ a deployment that cannot store the choice says so and refuses OK instead of forgetting (0.9177ms)
+✔ loading, empty and refused states are drawn as themselves (1.9611ms)
+✔ the dialog is composed once into the desktop shell's dialog markup (108.3678ms)
+✔ File owns Help's Alt+F, L and Open Layout moves to a letter Help does not claim (9.5683ms)
+✔ the new row carries an icon and a real Help traceability row (0.7816ms)
+✔ stored workspace locale wins when the current build serves it (3.526ms)
+✔ the public language route seeds the workspace when no workspace choice exists (0.8313ms)
+✔ unsupported or unregistered locales are ignored instead of half-rendering (1.4345ms)
+✔ menu preferences accept only menus that the current navigation defines (0.9552ms)
+✔ a project preference is scoped per signed-in user (1.4069ms)
+✔ the default project is a separate, per-user promise from the last opened one (1.6693ms)
+✔ a stored default is re-validated rather than trusted (0.7658ms)
+✔ blocked storage never throws into the bootstrap (1.3183ms)
+✔ a project deep link is read from the query and reflected back into the address (0.9855ms)
+✔ workspace CSS copies are identical for preview and published assets (3.3277ms)
+✔ settings module keeps its center visible and gives it a full-width layout (0.9862ms)
+✔ startup, progress, and preview-only empty states have visible styling (0.5873ms)
+✔ WBS level colour fills the row band and the solid hierarchy spines (6.5619ms)
+✔ the WBS chart paints its back and box colours from the presentation (1.558ms)
+✔ activity grid headers stay sticky while the rows scroll (1.7338ms)
+✔ the Keyboard Shortcuts dialog fits its own frame in both directions (3.8627ms)
+✔ the Resource Explorer keeps its own pane, depth indent and selected row (7.3024ms)
+✔ normalisation keeps valid presentation values and clamps invalid ones (8.7188ms)
+✔ a fully invalid presentation falls back to the documented defaults (6.3338ms)
+✔ timescale and WBS level colours normalise and persist with the layout (1.8719ms)
+✔ WBS band format keeps its own typeface, ink and label flags across reloads (1.867ms)
+✔ WBS chart colours and box template normalise and persist with the layout (1.9929ms)
+✔ Chart Box Template sizes every element and clamps what the dialog cannot type (1.9537ms)
+✔ WBS band ink uses the level contrast colour unless a custom ink is chosen (1.9598ms)
+✔ calendar non-working shading defaults on and survives a saved layout (1.5592ms)
+✔ each bar style is independent and does not share mutable defaults (0.967ms)
+✔ bar normalisation clamps every editable numeric field (0.788ms)
+✔ Bar Settings flags default to the summary band and survive normalisation (0.8498ms)
+✔ filters read persisted activity facts only (0.7984ms)
+✔ one primary bar is selected per activity by documented precedence (1.0077ms)
+✔ missing dates disable actual and baseline bars instead of fabricating them (1.0691ms)
+✔ activity bar facts distinguish summary, milestone and progress (0.615ms)
+✔ labels read only the persisted display facts (3.2812ms)
+✔ font families resolve to concrete stacks without third-party product names (2.3902ms)
+✔ chrome visibility defaults to visible and survives normalization (2.2602ms)
+✔ workspace procurement projects all workflow records (8.9487ms)
+✔ procurement projection rejects stale project scope (1.5692ms)
+✔ procurement projection requires evidence collection shape (0.6091ms)
+✔ procurement projection rejects unsupported RFQ contract versions (0.5533ms)
+✔ profile options default to the current render and reject unknown colours (5.3114ms)
+✔ profile options round-trip per project and surface (1.1633ms)
+✔ profile options survive unreadable storage and null storage (0.8015ms)
+✔ profile options menu names the Help command of each profile (0.7392ms)
+✔ activity profile options body offers the Data and Graph tabs from Help p.350 and p.396 (1.6883ms)
+✔ the financial-period option renders checked when the profile stores it (0.5479ms)
+✔ resource profile options body keeps only the Graph tab it can honour (0.6992ms)
+✔ profile chart attributes and legends follow the stored options (0.7341ms)
+✔ progress list reads the activity master contract and preserves stored progress (9.2796ms)
+✔ progress list fails closed on a foreign contract, a missing identity or a bad revision (15.8671ms)
+✔ parseProgressActivity rejects a non-activity envelope (1.8884ms)
+✔ progress payload carries the loaded revision and normalized progress values (7.5326ms)
+✔ progress payload clears optional values only when the form is empty (7.8908ms)
+✔ progress payload preserves a stored timestamp when the edited day did not change (0.7106ms)
+✔ progress payload enforces the shared activity constraints before the write (4.8931ms)
+✔ saveProgress PATCHes the activity and returns the stored record (1.1266ms)
+✔ saveProgress keeps the transport receiver for the optional PATCH method (1.7429ms)
+✔ saveProgress refuses an invalid draft or a transport without PATCH and writes nothing (1.1109ms)
+✔ progress history reads the append-only event contract (2.3485ms)
+✔ progress history fails closed on a foreign contract or malformed events (3.5971ms)
+✔ progress history accepts an empty register and a null review (0.7165ms)
+✔ the Progress page renders stored period performance and posts an exact period actual (304.1769ms)
+✔ the Progress page explains an immutable stored period actual in Persian (11.6865ms)
+✔ suspend/resume reads the stored interruption days from the activity master contract (1.6313ms)
+✔ suspend/resume rejects a foreign contract and an unusable activity identity (0.799ms)
+✔ suspend/resume blocks each Help entry rule with the code the server uses (0.5457ms)
+✔ suspend/resume payloads always carry both keys so a clear is expressible (1.2288ms)
+✔ suspend/resume saves through PATCH and returns the stored record (0.75ms)
+✔ suspend/resume never reaches the network for an entry it can already reject (14.3683ms)
+✔ suspend/resume reports an unavailable PATCH and a rejected server rule by their codes (2.6596ms)
+✔ the Project Details menu carries the one documented command (3.3691ms)
+✔ the dialog opens on General and hides Status (3.4972ms)
+✔ General shows the stored project identity and schedule provenance (0.8786ms)
+✔ Status shows the published summary counts and finish (2.2039ms)
+✔ a missing finish and mean percent render as a dash, never as a zero (0.6501ms)
+✔ the dialog escapes stored values (0.9522ms)
+✔ the dialog wrapper names the project and offers the documented tabs (1.0838ms)
+✔ normalization keeps the user's order and drops unauthorized or duplicate tabs (6.7548ms)
+✔ normalization always makes the active project part of the open set (0.5029ms)
+✔ nothing is opened when the session lists no authorized project (0.3508ms)
+✔ opening a tab appends it without stealing the active tab (0.9343ms)
+✔ closing the active tab selects its right neighbour, then its left at the end (1.1499ms)
+✔ closing an inactive tab keeps the active project (0.6391ms)
+✔ the last tab cannot close (1.0913ms)
+✔ adjacent navigation wraps in both directions (0.9615ms)
+✔ the tab set persists per user and survives a round trip (1.7381ms)
+✔ malformed storage is ignored instead of inventing tabs (0.9321ms)
+✔ a stored set never exceeds the readable tab limit (0.794ms)
+✔ Recent Projects keeps the last four opened, most recent first (1.945ms)
+✔ Recent Projects never lists a project the session cannot open (1.2095ms)
+✔ the recent register is per user and never invents projects (0.7668ms)
+✔ the activity register offers the stored layouts by their own names and columns (5.9521ms)
+✔ a layout with no stored name falls back to its scope label, never a title (19.6731ms)
+✔ column labels follow the definition's own order and drop hidden columns (3.9599ms)
+✔ the tracking register names each layout and its Display Type (8.7749ms)
+✔ sorting by Display Type cycles and leaves ties in the server's order (65.8446ms)
+✔ the form read keeps the live picks and the display sort (71.4661ms)
+✔ only the visible panes of a tracking document are published (1.1182ms)
+✔ a published snapshot carries the layout's own columns and the project's rows (2.8478ms)
+✔ a tracking snapshot names its Display Type and each published pane (0.9206ms)
+✔ the file name is the layout's own name as a slug, which Help keeps extension-free (1.1768ms)
+✔ workspace read client hydrates the control room and field issue projection (13.1806ms)
+✔ workspace read client preserves API errors without masking them (0.5258ms)
+✔ workspace read client rejects stale envelope scope with a stable error (0.6425ms)
+✔ workspace read client rejects unsupported envelope versions (0.5859ms)
+✔ workspace read client hydrates the control room and field issue projection (14.1232ms)
+✔ workspace read client loads the authenticated project calendar catalogue (1.9503ms)
+✔ workspace read client preserves API errors without masking them (0.6045ms)
+✔ workspace read client rejects stale envelope scope with a stable error (1.5528ms)
+✔ workspace read client rejects unsupported envelope versions (0.8962ms)
+✔ workspace read client rejects malformed read context with a stable error (0.6854ms)
+✔ workspace read client rejects malformed workspace with a stable error (0.6782ms)
+✔ workspace read client hydrates document workflow metadata and links (1.1171ms)
+✔ workspace read client rejects malformed document collection (0.8156ms)
+✔ workspace read client rejects malformed procurement collection (0.8919ms)
+✔ workspace read client rejects null optional collections (0.7101ms)
+✔ workspace read client rejects document revision drift (0.9589ms)
+✔ workspace read resolves the primary calendar's version-bound non-working facts (3.54ms)
+✔ workspace read carries the calendar's Hours per Time Period as the conversion basis (1.2427ms)
+✔ workspace read projects persisted exceptions through the shared-core day facts (1.7082ms)
+✔ workspace read keeps base shading and names a failed exception projection (1.1158ms)
+✔ workspace read reports an unknown primary calendar without inventing a workweek (0.9895ms)
+✔ workspace read stays unshaded when no primary calendar is configured (1.2735ms)
+✔ workspace read refuses a calendar snapshot without a declared workweek (0.9913ms)
+✔ Web hydrates from the shared cache adapter while preserving fresh state (33.4109ms)
+✔ Web can render a stale cached snapshot while offline without recalculating it (5.0905ms)
+✔ Web does not evaluate formula columns locally (53.301ms)
+✔ workspace read contract identity is versioned (3.42ms)
+✔ register menu items mirror the real controls with localized labels (8.0135ms)
+✔ register menu labels follow the Persian locale (0.621ms)
+✔ a viewer sees write commands disabled with the permission reason (1.318ms)
+✔ a missing control is disabled with the unavailable reason, not silently dropped (0.7131ms)
+✔ a control disabled for the selected record disables its command (1.241ms)
+✔ every command keeps its identity so the menu can dispatch the control it mirrors (2.3046ms)
+✔ Help's window titles, or the slug's own words when the chapter has none (5.2241ms)
+✔ p.2's open project and p.1's lease come from the session, not from the client (0.9366ms)
+✔ Finish exports the loaded activities in the interchange API's own vocabulary (4.5413ms)
+✔ each wizard is defined by its destination, and the other one is a different wizard (1.6374ms)
+✔ Finish is gated by the server's position, the role, and what the contract requires (1.1491ms)
+✔ the wizard opens on the server's first window and shows the token it was given (50.3198ms)
+✔ Next walks the server's window list and the stepper follows it (238.8044ms)
+✔ a project the session has not opened is greyed with p.2's reason (578.2997ms)
+✔ the destination window states the wizard's own target and names the other one (442.7596ms)
+✔ Finish posts the loaded activities and the lease token the wizard was shown (91.9478ms)
+✔ a lost lease is re-read, not retried blindly, and the refusal stays on screen (867.9375ms)
+✔ a reader is walked through the windows and offered no Finish (69.3706ms)
+✔ Cancel abandons the draft, closes the window and writes nothing (31.842ms)
+✔ the finished window offers its own way out, and no half of a wizard to click (1815.9388ms)
+✔ a refused open is reported with the server's code, not as an empty wizard (132.6205ms)
