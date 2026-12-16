@@ -5926,3 +5926,58 @@ gated on this head's own census.
 non-blank lines and they all sit in this unit's three rows, and the committed blob measures 5,928 LF
 lines and 493,335 bytes over 54 `## ` rows with no CR pair and one trailing newline
 (@`doc-row-exactness-2481-round2.json`).
+
+## 2026-12-16 13:53Z -> 1806Z — the census came back on the 55 head, 76 steps in 8 jobs, and the unit landed as `de89f2420`
+
+**What the gate measured.** `b15a70ad1` is the merge commit that carries version 55, and for the first time
+on this line the head got a real suite: `commits/b15a70ad1/check-runs` returned 9 rows, 8 of
+them GitHub Actions, all `completed`, none concluded but `success`, no `recent account payments have
+failed` annotation on any row, and 76 of 76 declared job steps completed
+(@`census-2481-b15a70ad1-1797431731.json`, `errors 0`). Steps are the measurement here, not the conclusion: during the outage a
+job reported `failure` with zero steps executed, so a green conclusion on a job that ran nothing would not
+have gated anything.
+
+**The reader that had to be fixed first.** The first census of this head reported `steps -/-` for all
+eight Actions rows and the merge instrument refused with `census_steps_executed: false`. The root cause was
+in the instrument, not GitHub: the job link is
+`/consttruction-pm/consttruction-pm-platform/actions/runs/49811716151/job/153470228636` - singular `job` -
+and the parser looked for `/jobs/`, so it never resolved a job id and the counts stayed unset. A step
+reader that cannot find steps reports nothing, which is the vacuous direction; the fixed instrument now
+carries the control `step_reader_reports_zero_for_a_zero_step_job` and a URL test for both spellings, and
+records `job_id_is_check_run_id` because for an Actions check-run the two ids are the same number
+(`True`).
+
+**Why it merged on this head while main moved again.** Main took `f30c00432` (#2492, a line-3 ledger
+reconcile) at 17:23:49 local while this suite was running, so the head no longer contains main's tip. That
+was measured rather than argued: the advance is 33 files, 0 of them outside `docs/workspace/`
+- that is, none of them here - none of the fourteen paths this unit touches (0), and main's registry
+still declares 54 steps topping out at 54 with no `summarize-store-registers` name
+(@`merge-2481c-1797431569.json`, `main_did_not_claim_55`, `main_moved_only_outside_this_units_paths`). Re-merging would have
+moved the head and thrown away the census above to prove a disjointness that is now read directly, so
+`merge-2481c.py` gates on 23 preconditions and 9 controls instead, all true
+(`gate_open true`), and the merge was issued with an explicit grant token for this invocation.
+
+**The landing, proved by bytes.** Squash `de89f2420df7`, single parent `f30c00432` = main's tip at landing,
+and the landed tree `0143ff115ad8` is exactly what `git merge-tree --write-tree f30c00432 b15a70ad1` predicted
+(@`landing-proof-2481c-1797432012.json`, `pass true`: 19/19 verdicts, 9/9 controls). All 14 paths this unit touched
+arrived with the same blob oid, byte length and LF line count they were pinned with, no CR anywhere, and
+the additions the branch promised are contained in the landed document 348/344 lines with the
+13:05Z row still present and the 13:53Z row last. Main's 33 advanced files came across unchanged
+(`dropped_from_pre_merge` empty). The landed `migrations.py` declares 55 steps, ascending and
+unique, ending `53 external-application-dictionary, 54 ai-coaching-session-store, 55
+summarize-store-registers`, with both initializer functions present - main's coaching store and this unit's
+registers.
+
+**What is and is not claimed.** The registry now owns the two summarize registers at version 55, and a
+converging boot on the deployed shape applies exactly `[55]` with `drift` null and the fingerprint unmoved
+(@`registry-parity-step55-1797427613.json`). It does not make the summarize route answer:
+`_build_project_summary_store` still returns `None` for a non-sqlite connection, so the deployed endpoint
+keeps answering `POST` 503 `SUMMARIZE_STORE_UNAVAILABLE` until a capability unit lands. It does not close
+the cold-boot fingerprint gap: production reports 156 tables at `421eb7f3d904642b` and a full registry boot
+reaches 159 at `89f8241d1e74e1bb`, and the residual difference is still unnamed by local evidence. No production
+connection, no DDL, no write, no setting changed, no env file edited, no secret in any artifact.
+
+`docs/deploy/PRODUCTION_VERCEL.md` is the only file this row changes. main's 5,928 lines are all
+still present in order, the additions are 48 non-blank lines and they all sit in this one new
+row, and the committed blob measures 5,983 LF lines and 497,889 bytes over 55 `## ` rows with no CR
+pair and one trailing newline (@`doc-row-exactness-2481-landing.json`).
