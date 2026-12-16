@@ -289,4 +289,23 @@ unanswerable — "is the gated head an ancestor of main?" — is replaced by the
   the corpus blob `docs/reference/help/engineering-v26/pages.txt` is `45e98cc37` on both.
 
 Landing changes nothing about §7. Row 130 stays `WIRED_WRITE`; the Chromium walk, the hosted CI leg, the full
-python suite, and decisions D1-D6 are exactly as unresolved on `317c83c79` as they were on `1ff4023b1`.
+python suite, and decisions D1-D6 are exactly as unresolved on `317c83c79` as they were on `88e6d1fa8`.
+
+## 9. The landing record, checked on the committed blob
+
+The matrix edits were applied by a guarded splice, which proves the edit it made. It does not prove the file a
+reader of main receives is still a table, so `adm005-matrix-postcommit.py` reads `git show HEAD:` — the
+committed object rather than the working copy — and reports `matrix_postcommit problems=0`,
+`postcommit_exit=0` (transcript `adm005-matrix-postcommit.txt`):
+
+- the ADM-005 row has 6 cells and the main table header has 6 (`header_cells=6 row130_cells=6`), so neither
+  splice opened a cell boundary; the status cell still opens `WIRED_WRITE`, and every `VERIFIED` in the row
+  sits inside a negation, which the script treats as a failure if it ever stands alone;
+- the history table carries exactly one ADM-005 row of 4 parts, newest first, and the landing SHA appears
+  three times: the row's status cell plus the two mentions in the dated sentence that names it and its diff
+  range;
+- the control fires: appending one pipe to the same row moves the count from 6 to 7, so the equal-count
+  verdict is a measurement and not a script that cannot see a broken table.
+
+This section records the shape of the ledger. It walks no browser, runs no suite, and changes no status.
+
