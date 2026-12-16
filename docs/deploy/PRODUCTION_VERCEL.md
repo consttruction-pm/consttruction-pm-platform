@@ -5323,7 +5323,7 @@ contradiction.** `_cubi` (`src/construction_pm/deployment/production_web.py:916`
 `/cubi`, `/cubi/` and `/cubi/login` as public (`:59-61`), so an anonymous read of any other
 `/cubi/*` returns 302 to `/login?next=` with the requested deep link preserved (`:930-942`), and a
 session lacking an Enterprise role returns 303 to `/workbench/` (`:944-953`); an authorized read
-gets `self.site.resolve(CUBI_PATH + "/").read_bytes()` (`:954`, `:960` ) - one document for every
+gets `self.site.resolve(CUBI_PATH + "/").read_bytes()` (`:954`, `:960`) - one document for every
 authorized path, which is why `/cubi/` and the deep links cannot disagree about the body. The
 deployed reads above are anonymous and so are 302; the local probe's 200s carried the seeded
 session, because `login-flow-probe.py` keeps the `cp_session` cookie issued by its own login POST
@@ -5368,7 +5368,7 @@ and the invented route answers 404 - a real application behind a real edge, prov
 credential.
 
 **Origin guard, as the 2026-12-14 row established it.** `POST /api/session` with `{}` and a
-matching Origin returns 400 `LOGIN_REQUEST_INVALID` ; with `https://example.invalid` it returns
+matching Origin returns 400 `LOGIN_REQUEST_INVALID`; with `https://example.invalid` it returns
 403 `ORIGIN_NOT_ALLOWED`. Both are `no-store` and set no cookie, so the guard runs before the
 body parse and the probe cannot create a session by accident.
 
@@ -5409,3 +5409,130 @@ canonical-origin and Pages decisions are still the owner's, and the cache-semant
 that the 13:52Z row established is cited rather than re-derived - only the `HIT` at
 `age 28632` s on `/login` is this unit's own edge read. The register records what the
 deployed edge answered at 00:27Z, from the artifacts named above.
+
+## 2026-12-15 02:34Z -> 05:10Z — the sign-in document advertises `no-store` and the edge still answers `HIT`, because a static file never reaches the function
+
+**Why this row exists.** The alias row above publishes the fact - `/login` answered `HIT` at
+`age 28632` s - and separates that own read from the cache-semantics reading it cites. It does not
+explain the contradiction a reader is left with: a response carrying `Cache-Control: no-store` should
+not be served from a shared cache hours later, yet it was. This unit closes that with reads only.
+`login-edge-cache-closure.py` (@`login-edge-cache-closure-1797303108.json`) issued eight anonymous
+requests 02:52:29Z to 02:52:34Z on the same host, and the 01:58:17Z pass
+`post-merge-served.py` (@`post-merge-served-1797299897.json`) supplies the earlier state of the one
+path that changed. No cookie was sent, no credential used, nothing written, no build or promotion
+triggered. Unlike the alias witness, this handler follows redirects, so a redirecting path is
+recorded at its final document and `final_url` names where that was.
+
+**The header is the repository's own rule, not an omission.** `apps/web/vercel.json` sets
+`Cache-Control: no-store` for `/login` (lines 178-197, with `X-Content-Type-Options: nosniff`,
+`X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`), and again for `/login.html` (199-218). That
+file is byte-identical at the served commit and at main tip (`verify-edge-cache-row.py` compares both
+blobs), so the cited line numbers describe what is
+deployed. The served response carries the value verbatim, so the `HIT` is not explained by a missing
+rule. It is explained by what serves the path: the rewrite at lines 100-103 sends `/login` to
+`/login.html`, which is static build output, not the Python function whose gate map the row above cites.
+
+**Eight reads, headers as answered.**
+
+| request | status | edge | age s | cache-control | bytes | sha256 first 12 |
+| --- | --- | --- | --- | --- | --- | --- |
+| `GET /login` | 200 | HIT | 37,346 | `no-store` | 22,054 | `d9c226465e6e` |
+| `GET /login?cubibust=d15a3108` | 200 | HIT | 37,347 | `no-store` | 22,054 | `d9c226465e6e` |
+| `HEAD /login` | 200 | HIT | 37,350 | `no-store` | - | - |
+| `GET /login` with the etag | 304 | HIT | - | `no-store` | 0 | `e3b0c44298fc` |
+| `GET /login` with a planted etag | 200 | HIT | 37,351 | `no-store` | 22,054 | `d9c226465e6e` |
+| `GET /` | 200 | HIT | 3,219 | `public, max-age=0, must-revalidate` | 5,063 | `6ac8eae2fcdf` |
+| `GET /enterprise` | 200 after the 308 | MISS | 0 | `no-store` | 776 | `2241b54e21b3` |
+| `GET /api/health/live` | 200 | MISS | 0 | `no-store` | 15 | `a29ee2b15c49` |
+
+**Two identities make the mechanism arithmetic, not opinion.** Every `HIT` reported `age` equal to the
+seconds elapsed since its own `last-modified`, short of it by one second or by none: `/login` at
+`age 37,346` against 37,347 s since `Mon, 14 Dec 2026 16:30:08 GMT`, and `/` at `age 3,219` against
+3,219 s since `Tue, 15 Dec 2026 01:58:57 GMT`. All three aged `/login` reads, including the `HEAD`, are
+one second short in the same direction; the root read is exact. The login document's `last-modified` is
+its build time, so the edge is serving the immutable build output and ages it from there. The root
+document is the same rule caught in the other state: the 01:58:17Z pass read `/` as `MISS` at `age 0`
+with that same `01:58:57` `last-modified`, and this pass reads the identical etag
+`0b503fa16dfa43b396e6fb0ab5075cc6` as `HIT` 3,219 s older. The miss that populated the entry is the
+miss the entry now reports against. What is *not* claimed: that the request caused the object to be
+generated - the read only shows both landed in the same second. A later read brackets the same identity:
+`main-drift-check.py` (@`main-drift-check-1797311394.json`) took `/login` at 05:09:54Z, edge `date`
+05:10:22Z, `age 45,613` against 45,614 s since that unchanged `last-modified` - one second short again,
+and the age advanced 8,267 s while the edge clock advanced 8,267 s on the same etag and body hash.
+
+**The hop structure tells static from function without asking the platform.** `x-vercel-id` for the
+three cached paths is `fra1::<request-id>` - one region, no worker hop - while `/cubi/` and
+`/api/health/live` carry `fra1::iad1::<request-id>`. The paths that can answer `HIT` never invoke the
+Python function, which is why `_cubi`'s own `no-store` (the `production_web.py` line map in the row
+above) is irrelevant to `/login` and why the function-served paths read `MISS` with `age 0` every
+time. Five of the eight reads are on `/login`, and none of them reached a worker.
+
+**Revalidation works; query-busting does not.** `If-None-Match` with the observed
+`"df5323ca2a036da8d499657a6f81901b"` returns 304 with a zero-byte body, and the same request with a
+planted `"0000000000000000planted"` returns 200 with the full 22,054 bytes - so the 304 is caused by
+the validator, not by the client. `/login?cubibust=d15a3108` returns the same etag, the same
+`last-modified`, the same body hash, and an `age` one second above the plain read across two elapsed
+seconds: the query string does not produce a different object, so appending a parameter is not a way
+to reach a fresh sign-in document. A client that revalidates gets 304 and keeps its copy; a client
+that does not gets the build-time copy.
+
+**The served bytes are the committed bytes, and the char count is the trap.**
+`git show 1cbb18702:apps/web/login.html` yields 22,054 bytes, 468 LF, no CR, 19,462 characters - the
+last figure is why a first pass of this instrument published a size that disagreed with the served
+body: `len()` on a decoded string counts characters, and the file carries Persian text. Measured on
+raw bytes the chain closes: served 22,054 B hashes `d9c226465e6e`, equal to the blob's, and the CRLF
+working-tree copy the local boot serves is 22,522 B (blob + 468 CR) and hashes differently, which the
+instrument keeps as a control.
+
+**Deployment identity after #2467 and #2470, and what did not happen.** `vercel inspect` on this alias
+still names `dpl_9jhNkd3gzofarPFfWJqayYd1mQ13`, target `production`, `readyState READY`,
+`createdAt 1797263783002` (2026-12-14T15:56:23.002Z). #2467 landed as `fee8081b5`, commit epoch
+1797299485 = 01:51:25Z, and at the last of the eight reads 3,669 s later no build of it existed; the
+served commit `1cbb18702` sits `git rev-list --count 1cbb18702..fee8081b5` = 13 behind, up from the 11
+the row above recorded. Main then moved again: `d27fd5837` (#2470, commit epoch 1797310556 = 04:55:56Z,
+ten files, none of them this register) puts it `git rev-list --count 1cbb18702..d27fd5837` = 14 behind.
+The drift pass, 838 s
+after that landing, read `vercel inspect` again and got the same deployment id, target and `createdAt`,
+so neither landing has been built. Both counters are pinned to named commits, so they cannot drift
+again. The build ceiling is an external constraint and no code changed to chase it.
+
+**What follows, and what this does not fix.** A change to `login.html` reaches a user only when a new
+deployment replaces the entry; the response header does not do it, and a query parameter does not do
+it. The cached document is public and identical for every visitor - the selector counts in the row
+above are read from the same body - so the exposure is latency for a security-relevant change to the
+sign-in page, not a privacy leak of another user's content. Two remedies are owner-level and both
+touch `apps/web/**`, which re-triggers the pre-existing GitHub Pages `build` row and needs a
+production build: route `/login` through the function so it behaves like `/cubi/*`, or keep it static
+and give it a short `max-age` with `must-revalidate` in `apps/web/vercel.json`. This unit changes no
+code and no config.
+
+**Corrections to the row above, applied in place.** Two spacing defects survived #2467's own repair
+pass, because that pass screened for a space before a comma or a period and for no other punctuation
+class: at line 5326 a space sat before the closing parenthesis of the `:954`, `:960` citation pair, and
+at line 5371 a space sat before the semicolon that follows the `LOGIN_REQUEST_INVALID` span. Both render
+as a stray gap. `fix-row-punct-2467.py` (@`fix-row-punct-2467-1797303586.json`) asserts each anchor
+occurs exactly once inside that row and zero times outside it, deletes one space per line, and proves by
+line comparison that the edit changes exactly two lines and each by exactly one space; the post-state
+counts are 0 for space-before-paren, space-before-semicolon and space-before-comma, in the row and in the
+register as a whole. `verify-alias-row.py` re-run after the repair
+(@`verify-alias-row-1797303591.json`) still passes 140 checks with 0 failures, so no published counter in
+that row moved. The colon and period classes are ordinary prose in other units' rows and stay untouched;
+the instrument's `colon_and_period_classes_left_alone` control counts them before and after and requires
+equality.
+
+**Five passes of this instrument exist; two failed their own checks and the published one is the last of
+the three that held.** `login-edge-cache-closure-1797302095.json` (02:34:55Z) failed
+`served_is_lf_blob` on the decoded-length read described above. `login-edge-cache-closure-1797302788.json`
+(02:46:28Z) fixed the size and then failed `all_reads_same_sha`, because the body-less `HEAD` read
+contributed `None` to a set of four hashes - a comparator bug, not a product finding. The three passing
+runs are not interchangeable: `-1797302872` (02:47:52Z) predates the `final_url` record and the corrected
+redirect wording, and `-1797303046` (02:50:46Z) predates the validator-based bust test, which replaced an
+`age`-equality test that could not distinguish a shared cache entry from a read that landed one second
+later. The published pass is `login-edge-cache-closure-1797303108.json` (02:51:48Z, `pass true`).
+
+**Limits.** Anonymous reads only, so nothing here describes what a session-bearing client sees; the
+pass ran from one region, and Vercel's internal cache topology is inferred from the header and hop
+shape it exposes, not from platform documentation. Two landings on main passed without a production
+build, so the cross-deployment case - whether a `HIT` can serve the previous deployment's login document
+after a promotion - is stated as unobserved rather than settled. An authenticated deployed read was not
+attempted: logging in writes a session row, which the standing no-production-write clause forbids.
