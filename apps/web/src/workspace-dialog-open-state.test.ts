@@ -240,6 +240,12 @@ const SUMMARIZE_CATALOGUE: SummarizeCatalogue = {
   projects: [],
   fields: [],
   unsupported: [],
+  // TOOLS-005 made these three required on SummarizeCatalogue. The fixture is about the dialog's open
+  // state and reads none of them, so it carries the empty answer a deployment with no stored periods
+  // gives: no section, no spreads, nothing cut off.
+  periods: null,
+  spreads: [],
+  spreadsTruncated: false,
 };
 const SUMMARIZE_RESULT: SummarizeRunResult = {
   contractVersion: "p6-summarize.v1",

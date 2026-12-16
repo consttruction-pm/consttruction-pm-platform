@@ -10,11 +10,12 @@ const ROOT = "C:/Users/SAAM FF/Documents/GitHub/cubi-util002c/";
 const PLAN = [
   ["src/construction_pm/deployment/migrations.py", 1108, "def _initialize_summarize_periods"],
   ["src/construction_pm/deployment/migrations.py", 1439, "def _initialize_summary_register"],
-  // The three registry-tail citations moved when merge 4 renumbered this unit's steps 54/55 to 55/56; the
-  // verifier's own "first occurrence at" line is the source of these numbers, not memory.
-  ["src/construction_pm/deployment/migrations.py", 1625, "external-application-dictionary"],
-  ["src/construction_pm/deployment/migrations.py", 1637, "project-administration-summarize-periods"],
-  ["src/construction_pm/deployment/migrations.py", 1641, "project-summary-register"],
+  // The three registry-tail citations moved when merge 4 renumbered this unit's steps 54/55 to 55/56, and moved
+  // again under merge 5 when #2481 took 55; the verifier's own "first occurrence at" line is the source of these
+  // numbers, not memory.
+  ["src/construction_pm/deployment/migrations.py", 1674, "external-application-dictionary"],
+  ["src/construction_pm/deployment/migrations.py", 1692, "project-administration-summarize-periods"],
+  ["src/construction_pm/deployment/migrations.py", 1696, "project-summary-register"],
   ["src/construction_pm/administration_persistence.py", 686, "self.summarize_periods.validate"],
   ["src/construction_pm/administration_persistence.py", 1714, "summarize_periods text not null default"],
   ["src/construction_pm/summarize.py", 382, "def rollup_periods"],
@@ -45,8 +46,17 @@ const PLAN = [
   ["apps/web/src/workspace-summarize.ts", 788, "summariz"],
   ["apps/web/styles.css", 3953, "summarize"],
   ["apps/web/public/styles.css", 3953, "summarize"],
-  ["apps/web/src/main.ts", 7099, "onPreferencesSaved"],
-  ["apps/web/src/main.ts", 7470, "renderAppPreservingDrafts"],
+  // Both main.ts citations shifted under merge 5 because main's CB-37 (#2484, eb71f9b38) rewrote dialog-open
+  // code above them. The first is unique in the file; the second names the render call that follows
+  // `activeActivityDurationDefaultProjectId = projectId;`, which is the line the ledger's claim is about.
+  ["apps/web/src/main.ts", 7068, "onPreferencesSaved"],
+  ["apps/web/src/main.ts", 7439, "renderAppPreservingDrafts"],
+  // Two of this unit's own documents, checked the same way as the code. The first exists because the merge-4
+  // docs patch wrote that sentence with its template placeholder unexpanded, so summary.md cited
+  // `migrations.py:${REGISTER_STEP}` — a variable, not a line — and nothing noticed, because the verifier only
+  // read the entries it was given. The matrix row is here for the same reason: it is the row the PR lands.
+  ["docs/workspace/evidence/tools005-summary-periods-2026-12-16/summary.md", 39, "migrations.py:1696"],
+  ["docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md", 115, "mounted by step 57"],
 ];
 
 const problems = [];

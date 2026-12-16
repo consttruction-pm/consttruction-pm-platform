@@ -27,7 +27,7 @@ Server:
   both intervals `month`, By financial period cleared) and its implied period modes
   (`src/construction_pm/p6_summarize_periods.py`).
 * The section is durable project state: its own JSON cell on the preferences row, added to deployed
-  databases by migration step 55 (`src/construction_pm/deployment/migrations.py:1108`) and validated on
+  databases by migration step 56 (`src/construction_pm/deployment/migrations.py:1108`) and validated on
   write (`src/construction_pm/administration_persistence.py:686`).
 * A run now rolls through the stored periods instead of a caller-supplied period key:
   `rollup_periods` buckets time-phased rows by mode, subject kind, interval and metric
@@ -35,8 +35,8 @@ Server:
   (`src/construction_pm/summarize_persistence.py:314`, whose per-mode DELETE is at `:336`), and reports
   what the financial dictionary could not cover as notes (`src/construction_pm/summarize.py:93-94,:437,:606`).
 * Postgres parity: `PostgresProjectSummaryStore` (`src/construction_pm/summarize_postgres.py:113`) +
-  `summarize_register_status` (`src/construction_pm/summarize_postgres.py:438`), mounted by migration step 56
-  (`src/construction_pm/deployment/migrations.py:${REGISTER_STEP}`) through
+  `summarize_register_status` (`src/construction_pm/summarize_postgres.py:438`), mounted by migration step 57
+  (`src/construction_pm/deployment/migrations.py:1696`) through
   `_build_project_summary_store` — before this unit a Postgres deployment answered every click with
   `503 SUMMARIZE_STORE_UNAVAILABLE`.
 * Edit gate: reading rides the project-read scope, writing needs the Edit Admin Preferences privilege
