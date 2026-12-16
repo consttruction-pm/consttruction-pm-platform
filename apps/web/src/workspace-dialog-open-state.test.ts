@@ -95,20 +95,42 @@ const text = (path: URL): string => readFileSync(path, "utf8").replace(/\r\n/g, 
 const main = text(new URL("main.ts", import.meta.url));
 const srcDir = new URL(".", import.meta.url);
 
-/** Every dialog window whose state main.ts owns, and the rule that answers a read for it. */
-const FAMILIES: Array<{ family: string; stateVars: string[]; readResult: string; module: string }> = [
-  { family: "report-wizard", stateVars: ["reportWizardState"], readResult: "reportWizardReadResult", module: "workspace-report-wizard.ts" },
-  { family: "publish-layouts (activity + tracking)", stateVars: ["publishActivityLayoutsState", "publishTrackingLayoutsState"], readResult: "publishLayoutsReadResult", module: "workspace-publish-layouts.ts" },
-  { family: "dict.resource-codes / dict.project-codes", stateVars: ["codeDictionaryStates"], readResult: "dictionaryReadResult", module: "workspace-code-dictionary.ts" },
-  { family: "report-groups", stateVars: ["reportGroupsState"], readResult: "reportGroupsReadResult", module: "workspace-report-organizations.ts" },
-  { family: "report-batches", stateVars: ["reportBatchesState"], readResult: "reportBatchesReadResult", module: "workspace-report-organizations.ts" },
-  { family: "level-resources", stateVars: ["levelResourcesState"], readResult: "levelResourcesReadResult", module: "workspace-level-resources.ts" },
-  { family: "select-portfolio", stateVars: ["portfolioState"], readResult: "portfolioReadResult", module: "workspace-portfolio.ts" },
-  { family: "summarize", stateVars: ["summarizeState"], readResult: "summarizeReadResult", module: "workspace-summarize.ts" },
+/** Every dialog window whose state main.ts owns, the rule that answers a read for it, and the key the
+ *  render-time options literal must carry it under. The last column is what CB-39's witness run 4 proved
+ *  was missing: reading a register and storing its answer is not enough, because a renderer that is never
+ *  handed the state paints its loading caption forever, and no unit test that feeds the markup by hand
+ *  can see that. */
+const FAMILIES: Array<{ family: string; stateVars: string[]; readResult: string; module: string; optionKeys: string[] }> = [
+  { family: "report-wizard", stateVars: ["reportWizardState"], readResult: "reportWizardReadResult", module: "workspace-report-wizard.ts", optionKeys: ["reportWizard"] },
+  { family: "publish-layouts (activity + tracking)", stateVars: ["publishActivityLayoutsState", "publishTrackingLayoutsState"], readResult: "publishLayoutsReadResult", module: "workspace-publish-layouts.ts", optionKeys: ["publishActivityLayouts", "publishTrackingLayouts"] },
+  { family: "dict.resource-codes / dict.project-codes", stateVars: ["codeDictionaryStates"], readResult: "dictionaryReadResult", module: "workspace-code-dictionary.ts", optionKeys: ["codeDictionaries"] },
+  { family: "report-groups", stateVars: ["reportGroupsState"], readResult: "reportGroupsReadResult", module: "workspace-report-organizations.ts", optionKeys: ["reportGroups"] },
+  { family: "report-batches", stateVars: ["reportBatchesState"], readResult: "reportBatchesReadResult", module: "workspace-report-organizations.ts", optionKeys: ["reportBatches"] },
+  { family: "level-resources", stateVars: ["levelResourcesState"], readResult: "levelResourcesReadResult", module: "workspace-level-resources.ts", optionKeys: ["levelResources"] },
+  { family: "select-portfolio", stateVars: ["portfolioState"], readResult: "portfolioReadResult", module: "workspace-portfolio.ts", optionKeys: ["portfolio"] },
+  { family: "summarize", stateVars: ["summarizeState"], readResult: "summarizeReadResult", module: "workspace-summarize.ts", optionKeys: ["summarize"] },
   // CB-39 layer 1: the window joins the register the same day its state variable appears in main.ts,
   // because the census above is what stops a new dialog from shipping an inline literal instead.
-  { family: "monitor-thresholds", stateVars: ["monitorThresholdsState"], readResult: "monitorThresholdsReadResult", module: "workspace-monitor-thresholds.ts" },
+  { family: "monitor-thresholds", stateVars: ["monitorThresholdsState"], readResult: "monitorThresholdsReadResult", module: "workspace-monitor-thresholds.ts", optionKeys: ["monitorThresholds"] },
 ];
+
+const passesState = (source: string, key: string): boolean =>
+  new RegExp(`^\\s+${key}: `, "m").test(source);
+
+test("CB-39 register: every family hands its state to the renderer, not only to a rule", () => {
+  for (const { family, optionKeys } of FAMILIES) {
+    for (const key of optionKeys) {
+      // The options literal is written as `key: value,` on its own line inside the render call, so a key that
+      // only appears in a type declaration or as a call-site argument cannot satisfy this.
+      assert.ok(passesState(main, key), `${family}: main.ts never passes "${key}" into the dialog options - the window renders its loading state forever`);
+    }
+  }
+  // Vacuity control: the same predicate must refuse a key the tree does not pass, otherwise the loop above
+  // would be satisfied by any source at all.
+  assert.equal(passesState(main, "monitorThresholdsState"), false, "the predicate matches a state variable, not an options key");
+  assert.equal(passesState("const a = {\n  reportWizard: f(),\n};", "reportWizard"), true, "the predicate does not fire on a real options line");
+  assert.equal(passesState("const a = {\n  reportWizardX: f(),\n};", "reportWizard"), false, "the predicate is not discriminating");
+});
 
 test("CB-37 register: every dialog window main.ts owns names its read-result rule", () => {
   // The mechanical half: a ninth `let ...State ... = null` in main.ts, or a read-result rule

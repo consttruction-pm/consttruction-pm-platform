@@ -5422,6 +5422,11 @@ function renderApp(
       // files this session wrote. Without this pass the dialogs show their loading state.
       publishActivityLayouts: currentPublishLayouts("activity"),
       publishTrackingLayouts: currentPublishLayouts("tracking"),
+      // Tools > Monitor Thresholds: the register the host read on open, the stored draft and the
+      // last batch's result. Witness run 4 caught this pass missing - the host did read the register
+      // and did store the answer, but the renderer never received it, so the dialog kept painting
+      // "Loading the project's thresholds…" with Monitor disabled forever.
+      monitorThresholds: currentMonitorThresholdsState(),
       // Enterprise > Resource Codes / Project Codes: the dictionary the host read
       // and the create draft each window is holding. Without this pass the dialogs
       // show their loading state forever.
