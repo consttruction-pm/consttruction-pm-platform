@@ -19,6 +19,7 @@ import ctypes
 import ctypes.wintypes
 import os
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -149,38 +150,60 @@ def selftest_floors():
     return 0 if bad == 0 else 1
 
 
+CHAIN_VERDICT = re.compile(r"^VERDICT: (?:CARRIED GATES|SC33 HEAVY GATES)")
+
+
 def classify(text):
     """Read the prior lane's last terminal line and say what it proves.
 
     `CEILING` is deliberately *not* finished: it means the queue waited four hours and ran nothing, which is the case
     where the chain gets relaunched under a new name — exactly the moment two armed runners would steal each other's
     window. Proved by `--selftest-order`, because a guard that cannot say "no" to that is not a guard.
+
+    The vocabulary matters. Leg A runs the unit's own static gate, and that script prints `VERDICT: FINAL GATES PASS`
+    into the middle of the chain log while four legs are still to come; reading any line that starts with `VERDICT:`
+    therefore released this lane to arm against a queue that was live. A release needs the chain's own verdict line and
+    all seven leg exit markers, so a passing sentence cannot stand in for a finished run.
     """
-    terminal = [l for l in text.splitlines() if l.startswith("VERDICT:") or l.startswith("CEILING")]
+    legs = len(set(re.findall(r"^leg([A-G])_exit=", text, re.M)))
+    terminal = [l for l in text.splitlines() if CHAIN_VERDICT.match(l) or l.startswith("CEILING")]
+    inner = [l for l in text.splitlines() if l.startswith("VERDICT:") and not CHAIN_VERDICT.match(l)]
     last = terminal[-1] if terminal else ""
     if last.startswith("VERDICT:") and "PASS" in last:
-        return True, "the prior lane reported a passing verdict", last
+        if legs < 7:
+            return False, "reports a chain verdict after only %d of 7 legs, so a leg produced no exit line" % legs, last
+        return True, "the prior lane reported a passing chain verdict with all seven legs", last
     if last.startswith("VERDICT:"):
         return False, "reported RED, so that lane is still being worked and still owns the window", last
     if last.startswith("CEILING"):
         return False, "hit its time ceiling without running a leg, so the chain gets relaunched", last
+    if inner:
+        return False, ("shows only an inner gate verdict (%r) with %d of 7 legs, which is a lane mid-flight, not one "
+                       "that finished" % (inner[-1][:48], legs)), inner[-1]
     return False, "has no verdict yet", last
 
 
 def selftest_order():
-    """Plant the four prior-lane states and require the guard to answer each one correctly."""
+    """Plant the prior-lane states, including the one a live queue actually looks like, and require an answer for each."""
+    seven = "".join("leg%s_exit=0\n" % k for k in "ABCDEFG")
+    six = "".join("leg%s_exit=0\n" % k for k in "ABCDEF")
     cases = [
         ("no terminal line", "start …\n2026-01-01T00:00:00Z WAIT free=1.00GB\n", False),
         ("ceiling only", "CEILING reached without a window of 2.66 GB free; no leg was run\n", False),
-        ("red verdict", "VERDICT: CARRIED GATES RED: B,F\n", False),
-        ("pass verdict", "VERDICT: CARRIED GATES PASS\n", True),
+        ("red verdict", six + "VERDICT: CARRIED GATES RED: B,F\n", False),
+        ("pass verdict, seven legs", seven + "VERDICT: CARRIED GATES PASS\n", True),
+        ("pass verdict, six legs", six + "VERDICT: CARRIED GATES PASS\n", False),
+        ("inner pass, legs still running",
+         "VERDICT: FINAL GATES PASS\n" + "".join("leg%s_exit=0\n" % k for k in "ABCD")
+         + "--- leg E npm run typecheck start 2026-12-16T04:53:34Z\n", False),
+        ("inner pass only", "VERDICT: FINAL GATES PASS\n", False),
     ]
     bad = 0
     for name, text, want in cases:
         got, why, line = classify(text)
         ok = got == want
         bad += 0 if ok else 1
-        print("order case %-16s -> finished=%-5s expected=%-5s %s  (%s)"
+        print("order case %-26s -> finished=%-5s expected=%-5s %s  (%s)"
               % (name, got, want, "OK" if ok else "WRONG", why))
     print("ORDER SELFTEST %s" % ("PASS" if bad == 0 else "FAIL (%d)" % bad))
     return 0 if bad == 0 else 1
@@ -229,11 +252,18 @@ def main():
         return 2
     for rel in ("apps/web/package.json", "apps/web/package-lock.json"):
         emit("manifest %s blob %s" % (rel, blob(ROOT / rel)))
-    if not (WEB / "node_modules" / "typescript").exists():
+    # Every leg's own entry point, checked before a window is spent: `typescript` alone would pass while legs F and G
+    # died on a missing `tsx`, and a window lost to a missing binary is a window the next lane has to win again.
+    need = {"leg E tsc": WEB / "node_modules" / "typescript", "leg E tsc.cmd": WEB / "node_modules" / ".bin" / "tsc.cmd",
+            "leg F tsx": WEB / "node_modules" / "tsx", "leg F tsx.cmd": WEB / "node_modules" / ".bin" / "tsx.cmd",
+            "leg G npm": Path(shutil.which("npm") or "npm-missing"), "leg G node": Path(shutil.which("node") or "node-missing")}
+    missing = {k: str(v) for k, v in need.items() if not v.exists()}
+    if missing:
         LOCK.unlink(missing_ok=True)
-        emit("ABORT apps/web/node_modules is absent or dangling; legs E/F/G would die on a missing binary")
+        emit("ABORT a leg's binary is absent, so its suite cannot run: %s" % missing)
         return 2
     emit("deps: %s" % ",".join(sorted(p.name for p in (WEB / "node_modules").iterdir())))
+    emit("deps resolved: %s" % ", ".join("%s=%s" % (k, v.name) for k, v in sorted(need.items())))
     if PREFLIGHT:
         emit("PREFLIGHT ok: order guard passed, head %s is committed and clean, deps resolve. Legs would be "
              "A sc33-final-gates, B test_scenario_*, C test_help_quote_pairing, D test_scenario_merge, "

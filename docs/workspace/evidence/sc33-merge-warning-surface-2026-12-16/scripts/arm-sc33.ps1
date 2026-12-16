@@ -57,12 +57,16 @@ $prior = @(Get-ChildItem "$seqDir\gates-2480-carried*.log" -ErrorAction Silently
 if ($prior.Count -eq 0) { Write-Output "ABORT no #2480 carried-gates log to read in $seqDir"; exit 1 }
 $priorLog = $prior[0].FullName
 Write-Output ("order guard reading the newest carried log: " + [io.path]::GetFileName($priorLog))
-$verdict = @(Select-String -Path $priorLog -Pattern "^(VERDICT:|CEILING)" | Select-Object -Last 1)
-if ($verdict.Count -eq 0) { Write-Output "ABORT #2480's queue has not reached a verdict; two armed RAM gates manufacture fake reds"; exit 1 }
-$lastLine = $verdict[0].Line
-Write-Output ("prior lane reported: " + $lastLine)
-if ($lastLine -notmatch "^VERDICT:" -or $lastLine -notmatch "PASS") {
-    Write-Output "ABORT the prior lane's terminal line is not a passing VERDICT (ceiling or red); the window is still owed to it"
+# An inner gate prints its own `VERDICT: FINAL GATES PASS` into the middle of the chain log while four legs are still to
+# come, so "the last line starting with VERDICT:" released this arm onto a queue that was live. A release needs the
+# chain's own verdict line and all seven leg exit markers — the same rule classify() applies in run-gates-sc33.py.
+$chain = @(Select-String -Path $priorLog -Pattern "^(VERDICT: (CARRIED GATES|SC33 HEAVY GATES)|CEILING)")
+$legs = @((Select-String -Path $priorLog -Pattern "^leg([A-G])_exit=" | ForEach-Object { $_.Matches.Groups[0].Groups[1].Value }) | Sort-Object -Unique)
+if ($chain.Count -eq 0) { Write-Output "ABORT #2480's queue has no chain verdict yet, only an inner gate line at most; two armed RAM gates manufacture fake reds"; exit 1 }
+$lastLine = $chain[-1].Line
+Write-Output ("prior lane reported: " + $lastLine + " after " + $legs.Count + " of 7 legs")
+if ($lastLine -notmatch "^VERDICT:" -or $lastLine -notmatch "PASS" -or $legs.Count -lt 7) {
+    Write-Output "ABORT the prior lane did not finish seven legs under a passing chain verdict; the window is still owed to it"
     exit 1
 }
 

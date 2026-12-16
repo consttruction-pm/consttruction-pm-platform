@@ -1,32 +1,50 @@
 SC-33 — the arm script's order guard, exercised across the states a queue leaves behind
-run at 2026-12-16T03:59Z
+run at 2026-12-16T04:58Z, superseding the 03:59Z record of the same probe
 
-`arm-sc33.ps1` decides whether the witness may take the next RAM window on this host, and its guard had the three
-weaknesses this lane has been bitten by: it pointed at `gates-2480-carried3.log` by name (a lane that was superseded when
-a ceiling forced a relaunch), it did nothing at all when that file was absent, and it treated a terminal `CEILING` line as
-"the prior lane reported" and fell through. The committed block now discovers the newest `gates-2480-carried*.log` by
-mtime, refuses when there is none, and releases only when the newest log's terminal line is a passing `VERDICT:`.
+`arm-sc33.ps1` decides whether the witness may take the next RAM window on this host. The 03:59Z record below proves it
+discovered the newest carried log; it did not prove it read the right line. While #2480's relaunched chain was mid-flight
+— legs A to D exited, leg E started — its log carried the line `VERDICT: FINAL GATES PASS`, printed by leg A's own static
+gate near the top of the file. The guard took the last line beginning `VERDICT:` and found a passing verdict, so it would
+have released the witness arm onto a window the other lane was standing in. The chain's own verdicts are named
+(`CARRIED GATES`, `SC33 HEAVY GATES`) and all seven `legX_exit=` markers must be present; an inner gate's PASS is
+evidence of a lane still running, not of one that finished. `run-gates-sc33.py`'s `classify()` applies the same rule.
 
-`scripts/arm-guard-probe.py` proves that by extracting the guard from the committed file — so the test runs the text that
-ships, not a transcription — and driving it over six planted directories:
+`scripts/arm-guard-probe.py` extracts the guard from the committed file — so the test runs the text that ships, not a
+transcription — and drives it over eight planted directories:
 
-  S1 no carried log at all                     refuse (the version before this change skipped the guard here)
+  S1 no carried log at all                     refuse (the version before the first fix skipped the guard here)
   S2 newest log, no terminal line              refuse
   S3 newest log ends in CEILING                refuse
-  S4 newest (carried5) passes, older was RED   release, and the log it names is carried5
+  S4 seven legs then PASS, older was RED       release, and the log it names is carried5
   S5 newest log ends in a RED verdict          refuse
   S6 older PASS behind a newer CEILING         refuse (the exact shape this host produced on the relaunch)
+  S7 inner gate PASS with four legs run        refuse (what the live queue looked like when the defect was found)
+  S8 chain PASS after six leg lines            refuse (a verdict cannot stand in for a silent leg)
 
-S4 and S6 are the pair that makes the verdict mean something: a guard that read the wrong file, or that grepped the
-folder for any PASS anywhere, would flip one of them. Below is the instrument's own output, unchanged.
+The same probe run against the previous committed guard, as a control, convicted it on exactly the two new states:
 
 extracted the committed guard block: 13 lines
-S1 no carried log      rc=1 (want 1) | ABORT no #2480 carried-gates log to read in C:\Users\SAAMFF~1\AppData\Local\Temp\arm-guard-an18537d\S1-no-carr | names the newest: True
-S2 no terminal line    rc=1 (want 1) | order guard reading the newest carried log: gates-2480-carried4.log / ABORT #2480's queue has not reached a ve | names the newest: True
+S7 inner pass mid-flight rc=0 (want 1) | order guard reading the newest carried log: gates-2480-carried5.log / prior lane reported: VERDICT: FINAL GATE | names the newest: True
+S8 chain pass six legs rc=0 (want 1) | order guard reading the newest carried log: gates-2480-carried5.log / prior lane reported: VERDICT: CARRIED GA | names the newest: True
+failures: 2 ['S7 inner pass mid-flight: rc 0, want 1', 'S8 chain pass six legs: rc 0, want 1']
+VERDICT: ARM GUARD PROBE FAIL
+
+Below is the fixed guard's own output, unchanged.
+
+extracted the committed guard block: 17 lines
+S1 no carried log      rc=1 (want 1) | ABORT no #2480 carried-gates log to read in C:\Users\SAAMFF~1\AppData\Local\Temp\arm-guard-7k5uy8g5\S1-no-carr | names the newest: True
+S2 no terminal line    rc=1 (want 1) | order guard reading the newest carried log: gates-2480-carried4.log / ABORT #2480's queue has no chain verdict | names the newest: True
 S3 ceiling only        rc=1 (want 1) | order guard reading the newest carried log: gates-2480-carried4.log / prior lane reported: CEILING reached wit | names the newest: True
 S4 newest passes       rc=0 (want 0) | order guard reading the newest carried log: gates-2480-carried5.log / prior lane reported: VERDICT: CARRIED GA | names the newest: True
 S5 red verdict         rc=1 (want 1) | order guard reading the newest carried log: gates-2480-carried5.log / prior lane reported: VERDICT: CARRIED GA | names the newest: True
 S6 stale pass behind a ceiling rc=1 (want 1) | order guard reading the newest carried log: gates-2480-carried5.log / prior lane reported: CEILING reached wit | names the newest: True
+S7 inner pass mid-flight rc=1 (want 1) | order guard reading the newest carried log: gates-2480-carried5.log / ABORT #2480's queue has no chain verdict | names the newest: True
+S8 chain pass six legs rc=1 (want 1) | order guard reading the newest carried log: gates-2480-carried5.log / prior lane reported: VERDICT: CARRIED GA | names the newest: True
 
 failures: 0 
 VERDICT: ARM GUARD PROBE PASS
+
+Read against the queue that was live at the time these lines were produced, the same classifier answers the real file,
+not a planted one:
+
+gates-2480-carried5.log    -> (False, "shows only an inner gate verdict ('VERDICT: FINAL GATES PASS') with 4 of 7 legs, which is a lane mid-flight, not one that finished", 'VERDICT: FINAL GATES PASS')

@@ -9,6 +9,9 @@ a transcription of it — and drives it over planted log directories:
   S3 newest log ends in CEILING           -> refuse (a ceiling is the lane still running, not a verdict)
   S4 newest-by-mtime ends VERDICT: PASS   -> release, and it must name carried5 rather than the older carried4
   S5 newest log ends in a RED verdict     -> refuse
+  S6 a stale PASS behind a fresh CEILING  -> refuse
+  S7 inner gate PASS with four legs run   -> refuse (this is what a live queue looks like, and the old guard released on it)
+  S8 chain PASS after six leg lines       -> refuse (a verdict cannot stand in for a leg that printed nothing)
 
 Each case runs `powershell -File` on the extracted block and checks the exit code and the line it prints.
 """
@@ -32,18 +35,26 @@ if "$prior[0].FullName" not in block or "carried*" not in block:
     raise SystemExit("the extracted block is not the newest-by-mtime guard")
 print("extracted the committed guard block: %d lines" % len(block.split("\n")))
 
+SEVEN = "".join("leg%s_exit=0\n" % k for k in "ABCDEFG")
+SIX = "".join("leg%s_exit=0\n" % k for k in "ABCDEF")
 CASES = [
     ("S1 no carried log", [], None, 1),
     ("S2 no terminal line", [("gates-2480-carried4.log", "2026-12-16T03:00Z WAIT free=1.2GB\n")], None, 1),
     ("S3 ceiling only", [("gates-2480-carried4.log", "CEILING reached without a window\n")], None, 1),
-    ("S4 newest passes", [("gates-2480-carried4.log", "VERDICT: CARRIED GATES RED: B\n"),
-                          ("gates-2480-carried5.log", "VERDICT: CARRIED GATES PASS\n")], "carried5", 0),
-    ("S5 red verdict", [("gates-2480-carried5.log", "VERDICT: CARRIED GATES RED: F\n")], None, 1),
+    ("S4 newest passes", [("gates-2480-carried4.log", SEVEN + "VERDICT: CARRIED GATES RED: B\n"),
+                          ("gates-2480-carried5.log", SEVEN + "VERDICT: CARRIED GATES PASS\n")], "carried5", 0),
+    ("S5 red verdict", [("gates-2480-carried5.log", SEVEN + "VERDICT: CARRIED GATES RED: F\n")], None, 1),
     # The shape this host actually produced: an older lane passed into the file, then the relaunched lane hit its
     # ceiling. A guard that reads the newest must refuse here; a guard that greps the folder for any PASS would release.
     ("S6 stale pass behind a ceiling", [("gates-2480-carried4.log", "VERDICT: CARRIED GATES PASS\n"),
                                         ("gates-2480-carried5.log", "CEILING reached without a window of 2.66 GB free\n")],
      "carried5", 1),
+    # The state a live queue really produces: leg A's own static gate prints a PASS verdict near the top of the chain
+    # log, then the chain keeps running. The guard before this fix read that line as the prior lane finishing.
+    ("S7 inner pass mid-flight", [("gates-2480-carried5.log",
+                                   "VERDICT: FINAL GATES PASS\n" + "".join("leg%s_exit=0\n" % k for k in "ABCD")
+                                   + "--- leg E npm run typecheck start 2026-12-16T04:53:34Z\n")], "carried5", 1),
+    ("S8 chain pass six legs", [("gates-2480-carried5.log", SIX + "VERDICT: CARRIED GATES PASS\n")], "carried5", 1),
 ]
 
 work = pathlib.Path(tempfile.mkdtemp(prefix="arm-guard-"))
