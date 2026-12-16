@@ -63,9 +63,16 @@ CI runs that file live through `P6_TEST_POSTGRES_DSN`, and both edits are in `c1
 `tools005-ci-record.mjs` still writes the final census at closeout for whatever head actually lands, including each
 job's step count, so this table is the capture-time state rather than the record of the merged commit.
 
-## Note on the local leg archive
+## Note on the local leg transcripts
 
-Attempt 4 of the local python legs is filed as `../gates/tools005-merge5-python.attempt4-killed-at-tool-cap.txt`.
-It carries no verdict: the harness stopped the background shell mid-leg A, so the file has the head stamp and the
-cluster probe but no `LEG_A_EXIT`. Attempt 5 re-runs the same script with an explicit long limit. The archived file
-names its own cause, so a reader cannot mistake an unfinished leg for a passing one.
+My first reading of the local python legs was wrong and is corrected here rather than left in the log. At 19:05Z I
+sampled `gates/tools005-merge5-python.txt` mid-leg A, concluded the harness had cut the shell at its ten-minute
+limit, and renamed the file as a no-verdict attempt. The shell was still running: it went on to finish green — leg A
+`181 passed in 877.72s` with `LEG_A_EXIT=0`, leg B `174 passed, 7 skipped in 851.73s` with `LEG_B_EXIT=0`, all seven
+skips naming `CONSTRUCTION_PM_POSTGRES_DSN is not configured` — inside the file I had labelled as having no verdict.
+That transcript is now `../gates/tools005-merge5-python.attempt4-green-on-c146e3cba.txt`, the paragraph I had glued
+into it is removed, and `../gates/tools005-merge5-python.attempt4-renaming-incident.txt` records the mechanics:
+renaming a file an open shell holds keeps the writes flowing to the renamed inode, and the ending shell's
+by-name `echo` leaked a stray `python_done=0` into attempt 5's fresh log. Attempt 5 (`bd4p8ox2h`, started
+19:03:34Z) is the independent re-run on the same head; the two overlapped only while attempt 4 was in its
+no-DSN control leg, so neither touched the live database during the other's window.
