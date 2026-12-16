@@ -37,6 +37,7 @@ import {
   defaultReportGroupsDraft,
   reportBatchesReadResult,
   reportGroupsReadResult,
+  REPORT_ORGANIZATION_DRAFT_FIELDS,
   type ReportBatchRecord,
   type ReportBatchRunResult,
   type ReportBatchesDialogState,
@@ -45,6 +46,14 @@ import {
 } from "./workspace-report-organizations.js";
 // The register a batch draws its members from is the report register's own type.
 import { type ReportDefinition } from "./workspace-reports.js";
+// The mirror half of the rule is checked against the markup the dialogs actually render.
+import {
+  levelResourcesDialogMarkup,
+  reportBatchesDialogMarkup,
+  reportGroupsDialogMarkup,
+  summarizeDialogMarkup,
+  type DialogOptions,
+} from "./workspace-dialogs.js";
 import {
   defaultLevelResourcesDraft,
   levelResourcesReadResult,
@@ -514,4 +523,108 @@ test("CB-37: no read-result rule rewrites the state it was handed", () => {
     ],
   ];
   for (const [name, run] of cases) run();
+});
+
+// --- the other half of the rule: the host that mirrors DOM values across a re-render ---------------
+//
+// `renderAppPreservingDrafts` exists so a locale switch does not discard what the operator typed: it
+// snapshots every visible control, re-renders, then writes the snapshot back. That is also the only way a
+// value a read has just cleared can come back, and witness run 4 measured exactly that - a reopened Report
+// Groups window still holding the half-typed "CB37RENAME" after `reportGroupsReadResult` had replaced the
+// draft with `defaultReportGroupsDraft()`. Five families already carry a field-level exemption inside that
+// snapshot pair (`page-setup`, `check-schedule`, `report-wizard`, the summarize scope pair, and both code
+// dictionaries, whose comment says the forms "are host state, not DOM"). The two report outlines had none,
+// even though the read-result rules this file locks say they own their form the same way: `draft.editing`
+// is the row Help p.127 double-clicked, and a rename belongs to the visit that started it.
+
+/**
+ * The named controls the host can mirror back into a dialog: every input, select and textarea the markup
+ * emits that is not hidden or a button. `captureWorkspaceDrafts` skips `hidden`/`file`/`submit`/`button`/
+ * `reset` outright, so a name of that class needs no exemption and must not be listed as if it did.
+ */
+function mirrorableNames(markup: string): string[] {
+  return [...new Set(
+    [...markup.matchAll(/<(?:input|select|textarea)\b[^>]*>/gi)]
+      .map((match) => match[0])
+      .filter((tag) => !/type="(hidden|submit|button|reset|file|image)"/i.test(tag))
+      .map((tag) => tag.match(/\bname="([^"]+)"/)?.[1])
+      .filter((name): name is string => Boolean(name)),
+  )];
+}
+
+const dialogOptions = (state: Record<string, unknown>): DialogOptions =>
+  ({ locale: "en", ...state }) as unknown as DialogOptions;
+
+test("CB-37 mirror: the two report outlines exempt every field the DOM snapshot could revive", () => {
+  // Negative control for the extractor itself - "nothing to exempt" must not pass by reading nothing.
+  assert.deepEqual(
+    mirrorableNames('<input type="hidden" name="h"><input type="text" name="t"><select name="s"><option value="1"></option></select><input type="submit" name="b"><textarea name="a"></textarea>'),
+    ["t", "s", "a"],
+    "the control extractor is not classifying a rendered form",
+  );
+  assert.deepEqual(mirrorableNames("<p>no form here</p>"), [], "the control extractor matches markup it should not");
+
+  // The create form and the rename-in-progress form are the same controls: the inline editor reuses the
+  // register's own name/parent/position fields (Help p.127 double-clicks a row, it does not open a second
+  // form), so an exemption that holds in one state and not the other would leave the leak on screen.
+  const groupsIdle = mirrorableNames(reportGroupsDialogMarkup(dialogOptions({})));
+  const groupsRenaming = mirrorableNames(reportGroupsDialogMarkup(dialogOptions({ reportGroups: groupsVisit() })));
+  const batchesIdle = mirrorableNames(reportBatchesDialogMarkup(dialogOptions({})));
+  const batchesEditing = mirrorableNames(reportBatchesDialogMarkup(dialogOptions({ reportBatches: batchesVisit() })));
+  assert.deepEqual(groupsRenaming, groupsIdle, "the rename state shows controls the idle state does not");
+  assert.deepEqual(batchesEditing, batchesIdle, "the batch editor shows controls the idle state does not");
+
+  const owned = [...new Set([...groupsIdle, ...batchesIdle])].sort();
+  assert.deepEqual(
+    owned,
+    [...REPORT_ORGANIZATION_DRAFT_FIELDS].sort(),
+    "a report-outline control the snapshot can revive is not exempted, or the list carries a name the markup never emits",
+  );
+
+  // A planted mismatch still has to fail: prove the comparison above is not satisfied by an empty side.
+  assert.ok(owned.length > 0, "the report outlines emitted no mirrorable controls to compare");
+  assert.notDeepEqual(owned, [...REPORT_ORGANIZATION_DRAFT_FIELDS, "notAControl"].sort(), "the comparison ignores extra names");
+
+  // The hidden carry-overs and the submit buttons are deliberately absent, because the host never mirrors
+  // them: listing them would make the exemption look wider than the mechanism it guards.
+  for (const name of ["reportGroupEditing", "reportGroupId", "reportBatchEditing", "reportBatchMembers", "reportGroupsAction", "reportBatchesAction"]) {
+    assert.ok(!REPORT_ORGANIZATION_DRAFT_FIELDS.includes(name), `${name} is never mirrored, so it must not sit in the exemption`);
+  }
+
+  // Scenarios 5 and 6 need the opposite answer, so the exemption must stop at these two windows: the
+  // leveling preference and Summarize's WBS level are Help's operator settings and survive the read.
+  for (const [family, markup] of [
+    ["level-resources", levelResourcesDialogMarkup(dialogOptions({ levelResources: levelVisit() }))],
+    ["summarize", summarizeDialogMarkup(dialogOptions({ summarize: summarizeVisit() }))],
+  ] as const) {
+    const reached = mirrorableNames(markup).filter((name) => REPORT_ORGANIZATION_DRAFT_FIELDS.includes(name));
+    assert.deepEqual(reached, [], `the report exemption reaches ${family}: ${reached.join(", ")}`);
+  }
+});
+
+test("CB-37 mirror: main.ts consults the exemption on both sides of the snapshot", () => {
+  assert.ok(main.includes("  REPORT_ORGANIZATION_DRAFT_FIELDS,"), "main.ts does not import the exemption list");
+
+  const bodyOf = (name: string): string => {
+    const start = main.indexOf(`function ${name}(`);
+    assert.ok(start >= 0, `main.ts has no ${name}`);
+    const end = main.indexOf("\n}", start);
+    assert.ok(end > start, `${name}: its body is not closed at column 0 - the reader would run past it`);
+    return main.slice(start, end);
+  };
+
+  // Both halves have to agree. Capture-only would drop the value (and lose it on a locale switch too);
+  // restore-only would still overdraw the read, which is the defect run 4 measured.
+  for (const [name, write] of [["captureWorkspaceDrafts", "drafts.push("], ["restoreWorkspaceDrafts", "field.value = draft.value;"]] as const) {
+    const body = bodyOf(name);
+    assert.match(
+      body,
+      /owningDialog === "report-groups" \|\| owningDialog === "report-batches"/,
+      `${name}: the exemption is not scoped to the two report outlines`,
+    );
+    const guard = body.search(/REPORT_ORGANIZATION_DRAFT_FIELDS\.includes\(field\.name\)/);
+    assert.ok(guard >= 0, `${name}: never consults REPORT_ORGANIZATION_DRAFT_FIELDS`);
+    const applied = body.indexOf(write);
+    assert.ok(applied > guard, `${name}: the guard sits after ${write}, so the value is already handled by the time it runs`);
+  }
 });

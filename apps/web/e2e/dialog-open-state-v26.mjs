@@ -456,7 +456,6 @@ async function main() {
       await openWindow(page, "dialog.report-groups", "report-groups");
       const before = await settle(page, "report-groups");
       const marker = "CB37RENAME";
-      await setField(page, "report-groups", "reportGroupName", marker, "group name draft");
       const rows = await page.evaluate(`(() => {
         const dialog = document.querySelector(${JSON.stringify(selector("report-groups"))});
         const row = dialog.querySelector("tr[data-report-group-row]");
@@ -466,6 +465,12 @@ async function main() {
         return row.dataset.reportGroupRow;
       })()`);
       await sleep(600);
+      // Run 4's walk typed the name before the rename opened, so the field it asserted on was the create
+      // form's value the rename then replaced. Help p.127 renames a stored row (pages.txt:34621 "To change
+      // a report group name, double-click it"), and the shell prefills the editor from that record
+      // (workspace-desktop-shell.ts:3467-3477), so the half-finished rename is typed after the click.
+      // Same two assertions, same rule: the value is really on screen mid-visit, and a read ends it.
+      await setField(page, "report-groups", "reportGroupName", marker, "rename editor");
       const visited = await probe(page, "report-groups");
       await capture(page, "04-groups-rename-in-progress");
       assert(visited.named.reportGroupName === marker, `typed name is ${JSON.stringify(visited.named.reportGroupName)} before the close`);
@@ -487,7 +492,6 @@ async function main() {
       await openWindow(page, "dialog.report-batches", "report-batches");
       await settle(page, "report-batches");
       const marker = "CB37BATCH";
-      await setField(page, "report-batches", "reportBatchName", marker, "batch name draft");
       const edited = await page.evaluate(`(() => {
         const dialog = document.querySelector(${JSON.stringify(selector("report-batches"))});
         const row = dialog.querySelector("tr[data-report-batch-row]");
@@ -497,6 +501,10 @@ async function main() {
         return row.dataset.reportBatchRow;
       })()`);
       await sleep(600);
+      // Same reorder as scenario 3: Help p.27 edits a stored batch (pages.txt:29452 double-click the name),
+      // and the editor prefills from that record (workspace-desktop-shell.ts:3537-3546), so the half-typed
+      // name is typed into the open editor rather than into the create field the editor then replaced.
+      await setField(page, "report-batches", "reportBatchName", marker, "batch editor");
       const visited = await probe(page, "report-batches");
       await capture(page, "06-batch-edit-in-progress");
       assert(visited.named.reportBatchName === marker, `batch draft name is ${JSON.stringify(visited.named.reportBatchName)} before the close`);

@@ -162,6 +162,7 @@ import {
   updateReportGroup,
   reportBatchesReadResult,
   reportGroupsReadResult,
+  REPORT_ORGANIZATION_DRAFT_FIELDS,
   type ReportBatchesAction,
   type ReportBatchesDialogState,
   type ReportBatchesDraft,
@@ -2112,6 +2113,14 @@ function captureWorkspaceDrafts(container: HTMLElement): WorkspaceDraft[] {
     // the previous render would leave the form holding a code the dictionary now
     // refuses as a duplicate.
     if (owningDialog === "resource-codes" || owningDialog === "project-codes") return;
+    // The two report outlines own these controls through their draft instead: every action folds the whole
+    // form back into it (`readReportGroupsForm` / `readReportBatchesForm`), and each family's read-result
+    // rule replaces that draft, so the DOM is never the authority for these names. Capturing them revives
+    // the rename a read just ended - Help p.127 words it as a double-click on a row of the register
+    // (`pages.txt:34621`) and p.27 the batch rename the same way (`:29452`) - which is exactly what witness
+    // run 4 measured: the reopened Report Groups window still held the half-typed name.
+    if ((owningDialog === "report-groups" || owningDialog === "report-batches") &&
+      REPORT_ORGANIZATION_DRAFT_FIELDS.includes(field.name)) return;
     if (field instanceof HTMLInputElement && ["hidden", "file", "submit", "button", "reset"].includes(field.type)) return;
     const key = workspaceDraftKey(field);
     if (!key.split("::")[1]) return;
@@ -2135,6 +2144,10 @@ function restoreWorkspaceDrafts(container: HTMLElement, drafts: readonly Workspa
     if (field.matches('dialog[data-desktop-dialog="summarize"] input[name="summarizeScope"]')) return;
     // See the capture above: the code-dictionary forms are host state, not DOM.
     if (owningDialog === "resource-codes" || owningDialog === "project-codes") return;
+    // And the same reason for the two report outlines: a read that ends the inline rename must reach the
+    // element, instead of being overdrawn by the value the previous render still held.
+    if ((owningDialog === "report-groups" || owningDialog === "report-batches") &&
+      REPORT_ORGANIZATION_DRAFT_FIELDS.includes(field.name)) return;
     const draft = remaining.get(workspaceDraftKey(field));
     if (!draft) return;
     field.value = draft.value;
