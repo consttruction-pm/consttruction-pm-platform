@@ -156,6 +156,11 @@ CHAIN_VERDICT = re.compile(r"^VERDICT: (?:CARRIED GATES|SC33 HEAVY GATES)")
 def classify(text):
     """Read the prior lane's last terminal line and say what it proves.
 
+    A log annotated `NOTE … superseded` is never finished, whatever verdict it carries: superseding is how a lane that
+    measured the wrong tree is kept as history instead of deleted, and its numbers describe a head nobody intends to
+    land. Without this rule, annotating a dead lane also makes it the newest file by mtime, which is exactly what
+    `prior_log()` reads.
+
     `CEILING` is deliberately *not* finished: it means the queue waited four hours and ran nothing, which is the case
     where the chain gets relaunched under a new name — exactly the moment two armed runners would steal each other's
     window. Proved by `--selftest-order`, because a guard that cannot say "no" to that is not a guard.
@@ -166,9 +171,13 @@ def classify(text):
     all seven leg exit markers, so a passing sentence cannot stand in for a finished run.
     """
     legs = len(set(re.findall(r"^leg([A-G])_exit=", text, re.M)))
+    superseded = [l for l in text.splitlines() if re.match(r"^NOTE\b.*\bsuperseded\b", l)]
     terminal = [l for l in text.splitlines() if CHAIN_VERDICT.match(l) or l.startswith("CEILING")]
     inner = [l for l in text.splitlines() if l.startswith("VERDICT:") and not CHAIN_VERDICT.match(l)]
     last = terminal[-1] if terminal else ""
+    if superseded:
+        return False, ("is annotated superseded (%s), so its verdict describes a tree this lane will not land"
+                       % superseded[-1][:70]), last or superseded[-1]
     if last.startswith("VERDICT:") and "PASS" in last:
         if legs < 7:
             return False, "reports a chain verdict after only %d of 7 legs, so a leg produced no exit line" % legs, last
@@ -197,6 +206,10 @@ def selftest_order():
          "VERDICT: FINAL GATES PASS\n" + "".join("leg%s_exit=0\n" % k for k in "ABCD")
          + "--- leg E npm run typecheck start 2026-12-16T04:53:34Z\n", False),
         ("inner pass only", "VERDICT: FINAL GATES PASS\n", False),
+        ("superseded, verdict passing", seven + "VERDICT: CARRIED GATES PASS\n"
+         + "NOTE 2026-12-16T05:32Z superseded before any leg started: origin/main moved\n", False),
+        ("superseded word in prose, not a NOTE", seven + "VERDICT: CARRIED GATES PASS\n"
+         + "the earlier proofs stay parked where they were measured, nothing here is superseded\n", True),
     ]
     bad = 0
     for name, text, want in cases:
@@ -210,9 +223,20 @@ def selftest_order():
 
 
 def prior_log():
-    """The newest #2480 queue log by mtime. The chain is relaunched under a new name after a ceiling, so reading a
-    filename written today would eventually mean reading a lane that no longer exists."""
+    """The newest #2480 queue log that has not been superseded (falling back to the newest at all).
+
+    The chain is relaunched under a new name after a ceiling, so reading a filename written today would eventually mean
+    reading a lane that no longer exists. But annotating a dead lane also rewrites its mtime, so newest-by-mtime alone
+    can point at history: superseded files are skipped while a live one exists, and when every candidate is history the
+    newest is returned so `classify` can say so rather than the guard silently disappearing.
+    """
     cands = sorted(PRIOR_DIR.glob("gates-2480-carried*.log"), key=lambda p: p.stat().st_mtime) if PRIOR_DIR.is_dir() else []
+    for p in reversed(cands):
+        try:
+            if not re.search(r"^NOTE\b.*\bsuperseded\b", p.read_text(encoding="utf-8", errors="replace"), re.M):
+                return p
+        except OSError:
+            continue
     return cands[-1] if cands else None
 
 
@@ -246,6 +270,20 @@ def main():
                            text=True).stdout.strip()
     emit("start %s tree=%s" % (now(), tree))
     emit("head %s dirty=%s" % (head, "yes" if dirty else "no"))
+    # Provenance the merge gate needs, and the reason #2480's queue was replaced twice rather than allowed to fire: if
+    # this head does not carry the tip origin/main holds, the legs below measure a tree that is not the landing tree.
+    mmain = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "origin/main"], capture_output=True,
+                           text=True).stdout.strip()
+    inside = subprocess.run(["git", "-C", str(ROOT), "merge-base", "--is-ancestor", mmain, head]).returncode == 0
+    lacks = subprocess.run(["git", "-C", str(ROOT), "rev-list", "--count", "%s..%s" % (head, mmain)],
+                           capture_output=True, text=True).stdout.strip()
+    emit("origin/main %s inside this head: %s (main commits this head lacks: %s)"
+         % (mmain[:9], "yes" if inside else "no", lacks))
+    if not inside:
+        LOCK.unlink(missing_ok=True)
+        emit("ABORT the unit head lacks %s of main's commits; carry main in and relaunch instead of spending a window "
+             "on a tree that is not the landing tree" % lacks)
+        return 2
     if dirty:
         LOCK.unlink(missing_ok=True)
         emit("ABORT the unit worktree is not clean; legs must measure a committed tree")
@@ -277,6 +315,20 @@ def main():
         emit("CEILING reached without a window of %.2f GB free; no leg was run" % FLOOR_GB)
         return 3
     emit("%s WINDOW_OPEN free=%.2fGB" % (now(), f))
+    # The queue can hold for hours, and during that time anything can be committed into this worktree — the lane's own
+    # evidence commits most of all. The head line above records what the chain read when it started; re-read at fire
+    # time and refuse, because legs that measure an undeclared tree cannot be cited by the gate comment or the ledger.
+    head2 = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+    tree2 = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "HEAD^{tree}"], capture_output=True,
+                           text=True).stdout.strip()
+    dirty2 = subprocess.run(["git", "-C", str(ROOT), "status", "--porcelain"], capture_output=True,
+                            text=True).stdout.strip()
+    emit("head-at-fire %s tree=%s dirty=%s" % (head2, tree2, "yes" if dirty2 else "no"))
+    if head2 != head or tree2 != tree or dirty2:
+        LOCK.unlink(missing_ok=True)
+        emit("ABORT the worktree moved while the chain queued (start %s tree %s, at fire %s tree %s, dirty %s); "
+             "no leg was run" % (head[:9], tree[:9], head2[:9], tree2[:9], bool(dirty2)))
+        return 4
     env = {"SYSTEMROOT": str(Path(os.environ.get("SYSTEMROOT", r"C:\Windows"))),
            "PYTHONPATH": str(ROOT / "src"),
            "PATH": os.pathsep.join([str(PY.parent), str(PY.parent / "Scripts"), os.environ.get("PATH", "")])}
