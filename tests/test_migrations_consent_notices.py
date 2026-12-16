@@ -77,9 +77,9 @@ def test_a_database_recorded_through_the_financial_period_step_applies_consent()
     # and the collaboration grant columns), 45 (the universal AI gateway
     # registry), 46 (the stored-baseline registers), 47 (the identity
     # account-type columns), 48 (the global change registers), 49 (the tracking-layout
-    # register), 50 (the leveling-log register), 51 (the OAuth authorization server) and 52
-    # (the proposals idempotency column) follow the consent register, so a database
-    # recorded through step 35 now applies all seventeen of them.
+    # register), 50 (the leveling-log register), 51 (the OAuth authorization server), 52
+    # (the proposals idempotency column) and 53 (the external-application-dictionary) follow the consent
+    # register, so a database recorded through step 35 now applies all eighteen of them.
     assert [step["version"] for step in report.applied] == [
         36,
         37,
@@ -98,6 +98,7 @@ def test_a_database_recorded_through_the_financial_period_step_applies_consent()
         50,
         51,
         52,
+        53,
     ]
     assert report.drift is None, report.drift
     assert sorted(report.already_applied) == list(range(1, 36))

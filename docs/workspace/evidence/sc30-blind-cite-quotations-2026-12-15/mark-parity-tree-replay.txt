@@ -1,0 +1,12 @@
+curly     rows 516 files 34 {'ANCHOR-AGREE': 84, 'NO-QUOTE': 172, 'NOT-IN-CORPUS': 135, 'AGREE': 101, 'GROUP': 24} | blind 307
+marks flipped: 96 | files rewritten: 13
+straight  rows 516 files 34 {'ANCHOR-AGREE': 84, 'NO-QUOTE': 175, 'NOT-IN-CORPUS': 145, 'AGREE': 87, 'GROUP': 25} | blind 320
+restored  rows 516 files 34 {'ANCHOR-AGREE': 84, 'NO-QUOTE': 172, 'NOT-IN-CORPUS': 135, 'AGREE': 101, 'GROUP': 24} | blind 307
+ranges that lose their green row when the marks go straight: 5
+    apps/web/src/scenario-api.test.ts p.24-24 AGREE -> NOT-IN-CORPUS
+    apps/web/src/scenario-api.ts p.112-113 AGREE -> NO-QUOTE
+    src/construction_pm/http/scenario_routes.py p.112-114 AGREE -> GROUP
+    tests/test_scenario_diff.py p.20-20 AGREE -> NO-QUOTE
+    tests/test_scenario_http_routes.py p.19-20 AGREE -> NOT-IN-CORPUS
+restored tree matches the pinned census: True True
+replay rc=0

@@ -1,14 +1,20 @@
 """WSGI boundary for the reflection dialogs.
 
 Help G57535-02 gives the reflection its two dialogs one journey: *Create Reflection*
-in the Projects view context menu (printed p.19-20 of 61, with the Copy Baselines
-dialog when the source holds baselines) and *Merge Reflection into Source Project*,
-which opens the *Preview Changes to Project* dialog (printed p.21-22 of 61 and
-p.112-114 of 187). This module serves both under ``/api/projects/{id}/scenario*``:
+in the Projects view context menu (printed p.19-20 of 61, where “Otherwise, the system
+responds by displaying the Copy Baselines dialog box.” is the sheet's answer for a source
+that holds baselines) and *Merge Reflection into Source Project*, which opens the *Preview
+Changes to Project* dialog (printed p.112-114 of 187, “Use the Preview Changes to Project
+dialog box to choose which changes made to a reflection should be merged into the source
+project.”, and p.21-22 of 61, “If there are any changes to merge, the system responds by
+displaying the Preview Changes to Project dialog box.”). This module serves both under
+``/api/projects/{id}/scenario*``:
 the create/list routes for the source project, and the grid, the apply and the merge
 log for the reflection. The one route that is not about a single project —
 ``/api/scenario/source-links``, the Projects register's Source Project column
-(printed p.24 of 61) — sits under ``/api/scenario`` because a page of rows has no
+(printed p.24 of 61, “The system responds by displaying the name of the Project ID in the
+Source Project field of reflection projects. Note that this field is read-only.”) — sits under
+``/api/scenario`` because a page of rows has no
 one project id to hang a path on. Both shapes share this module's session
 resolution, so neither can be reached without the cookie.
 
@@ -203,10 +209,12 @@ class ScenarioHttpMiddleware:
             return _json(200, reflection)
 
         if tail == ["reflections"]:
-            # p.19-20: the source-scoped half of the journey. The list feeds the
-            # Projects view's Source Project column and the dialog's "reflection (x)"
-            # label (the FAQ allows several reflections per source); the create is
-            # the Create Reflection context menu, including its Copy Baselines answer.
+            # p.19-20: “If the project does not contain any baselines, the system responds
+            # by creating a reflection.” The list feeds the Projects view's Source Project
+            # column and the dialog's "reflection (x)" label (the FAQ allows several
+            # reflections per source, “Can I have multiple reflections pointing to the same
+            # source project?”); the create is the Create Reflection context menu, including
+            # its Copy Baselines answer.
             if method == "GET":
                 return _json(
                     200,

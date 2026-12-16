@@ -25,6 +25,8 @@ const FRAME_SOURCES = [
   "workspace-tracking-layouts.ts",
   // ISSUE-002 opens the Issue Navigator the same way, from Tools rather than from a window.
   "workspace-issue-navigator.ts",
+  // TOOLS-003 opens the external-application window the same way, from a generated Tools row.
+  "workspace-external-application-launch.ts",
 ];
 
 /** Every selector list in the file, as alternatives, with the declaration body. */

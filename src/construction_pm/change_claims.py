@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from enum import Enum
 from hashlib import sha256
 import json
+from datetime import datetime, timezone
 from typing import Mapping, Protocol
 
 
@@ -120,6 +121,139 @@ class InMemoryChangeClaimRepository:
 
     def put_idempotency(self, audit):
         self.idempotency[(audit.tenant_id, audit.project_id, audit.idempotency_key)] = audit
+
+
+
+class SQLiteChangeClaimRepository:
+    """Durable repository for change/claim records, over one SQLite connection.
+
+    The in-memory repository proves the service contract; this one persists the
+    same records and the same append-only idempotency/audit trail so a drafted
+    change request survives the process and can be read back.
+    """
+
+    def __init__(self, connection) -> None:
+        self.connection = connection
+        self.connection.execute(
+            """
+            CREATE TABLE IF NOT EXISTS change_claim (
+                tenant_id TEXT NOT NULL,
+                project_id TEXT NOT NULL,
+                resource_id TEXT NOT NULL,
+                revision INTEGER NOT NULL,
+                resource_type TEXT NOT NULL,
+                status TEXT NOT NULL,
+                actor_id TEXT NOT NULL,
+                occurred_at TEXT NOT NULL,
+                payload_json TEXT NOT NULL,
+                evidence_refs_json TEXT NOT NULL,
+                contract_version TEXT NOT NULL,
+                PRIMARY KEY (tenant_id, project_id, resource_id)
+            )
+            """
+        )
+        self.connection.execute(
+            """
+            CREATE TABLE IF NOT EXISTS change_claim_audit (
+                tenant_id TEXT NOT NULL,
+                project_id TEXT NOT NULL,
+                resource_id TEXT NOT NULL,
+                revision INTEGER NOT NULL,
+                actor_id TEXT NOT NULL,
+                status TEXT NOT NULL,
+                idempotency_key TEXT NOT NULL,
+                fingerprint TEXT NOT NULL,
+                recorded_at TEXT NOT NULL,
+                UNIQUE (tenant_id, project_id, idempotency_key)
+            )
+            """
+        )
+
+    def get(self, tenant_id: str, project_id: str, resource_id: str) -> ChangeClaim | None:
+        row = self.connection.execute(
+            "SELECT revision, resource_type, status, actor_id, occurred_at, payload_json, "
+            "evidence_refs_json, contract_version FROM change_claim "
+            "WHERE tenant_id=? AND project_id=? AND resource_id=?",
+            (tenant_id, project_id, resource_id),
+        ).fetchone()
+        if row is None:
+            return None
+        return ChangeClaim(
+            tenant_id=tenant_id,
+            project_id=project_id,
+            resource_id=resource_id,
+            revision=int(row[0]),
+            resource_type=ChangeClaimType(row[1]),
+            status=ChangeClaimStatus(row[2]),
+            actor_id=str(row[3]),
+            occurred_at=str(row[4]),
+            payload=json.loads(str(row[5])),
+            evidence_refs=tuple(json.loads(str(row[6]))),
+            contract_version=str(row[7]),
+        )
+
+    def put(self, resource: ChangeClaim) -> None:
+        resource.validate()
+        self.connection.execute(
+            "INSERT INTO change_claim "
+            "(tenant_id, project_id, resource_id, revision, resource_type, status, "
+            " actor_id, occurred_at, payload_json, evidence_refs_json, contract_version) "
+            "VALUES (?,?,?,?,?,?,?,?,?,?,?) "
+            "ON CONFLICT(tenant_id, project_id, resource_id) DO UPDATE SET "
+            "revision=excluded.revision, resource_type=excluded.resource_type, "
+            "status=excluded.status, actor_id=excluded.actor_id, "
+            "occurred_at=excluded.occurred_at, payload_json=excluded.payload_json, "
+            "evidence_refs_json=excluded.evidence_refs_json, "
+            "contract_version=excluded.contract_version",
+            (
+                resource.tenant_id,
+                resource.project_id,
+                resource.resource_id,
+                resource.revision,
+                resource.resource_type.value,
+                resource.status.value,
+                resource.actor_id,
+                resource.occurred_at,
+                json.dumps(dict(resource.payload), sort_keys=True, separators=(",", ":")),
+                json.dumps(list(resource.evidence_refs), separators=(",", ":")),
+                resource.contract_version,
+            ),
+        )
+
+    def append_audit(self, audit: ChangeClaimAudit) -> None:
+        self.connection.execute(
+            "INSERT INTO change_claim_audit "
+            "(tenant_id, project_id, resource_id, revision, actor_id, status, "
+            " idempotency_key, fingerprint, recorded_at) VALUES (?,?,?,?,?,?,?,?,?)",
+            (
+                audit.tenant_id,
+                audit.project_id,
+                audit.resource_id,
+                audit.revision,
+                audit.actor_id,
+                audit.status.value,
+                audit.idempotency_key,
+                audit.fingerprint,
+                datetime.now(timezone.utc).isoformat(),
+            ),
+        )
+
+    def get_idempotency(self, tenant_id: str, project_id: str, key: str) -> ChangeClaimAudit | None:
+        row = self.connection.execute(
+            "SELECT resource_id, revision, actor_id, status, idempotency_key, fingerprint "
+            "FROM change_claim_audit WHERE tenant_id=? AND project_id=? AND idempotency_key=?",
+            (tenant_id, project_id, key),
+        ).fetchone()
+        if row is None:
+            return None
+        return ChangeClaimAudit(
+            tenant_id, project_id, str(row[0]), int(row[1]), str(row[2]),
+            ChangeClaimStatus(str(row[3])), str(row[4]), str(row[5]),
+        )
+
+    def put_idempotency(self, audit: ChangeClaimAudit) -> None:
+        # append_audit already stores the idempotency row.
+        return None
 
 
 class ChangeClaimService:

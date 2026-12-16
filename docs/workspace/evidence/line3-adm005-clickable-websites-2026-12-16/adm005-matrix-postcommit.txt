@@ -1,0 +1,25 @@
+ADM-005 - matrix structure measured on the committed blob (head 8dda749d9)
+
+Command: PYTHONIOENCODING=utf8 py -3 adm005-matrix-postcommit.py   (reads `git show HEAD:<matrix>`, not the
+working copy, so it measures what a reader of main will get; the repository is derived from the script's own
+location and the run below is from the evidence directory, which printed the same numbers as the scratch run)
+
+row130 cells=6 status_open='WIRED_WRITE (Stamped 2'
+history_rows=1
+history parts=4
+landing_sha_occurrences=3
+header_cells=6 row130_cells=6
+PASS control:appended_pipe_detected count_after=7
+table_separator_present=True
+matrix_postcommit problems=0
+postcommit_exit=0
+
+What each number is for: the ADM-005 row keeps the main table's 6 columns (ID / Requirement / Primary source
+section / CUBI surface-component / Required proof / Initial status) after both splices, so the cells did not
+split the table. The §2.1 history row keeps that table's 4 columns and is the single ADM-005 row, newest
+first. The status cell opens with WIRED_WRITE, and every VERIFIED in the row is negated ("still not
+VERIFIED") - the script flags an un-negated one. The landing SHA appears exactly three times: once in the
+row's status cell and twice in the history sentence that names it and its diff range.
+
+The control is not decoration. Appending one pipe to the same row makes the counter read 7, which is what
+proves "6 == 6" is a measurement rather than a script that cannot see a broken table.

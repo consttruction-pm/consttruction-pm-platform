@@ -35,21 +35,10 @@ import json
 import sqlite3
 import sys
 from decimal import Decimal
-from pathlib import Path
 
-def _repo_root() -> Path:
-    """Find the checkout that owns src/construction_pm.
+from staging_checkout import assert_own_checkout, checkout_root  # noqa: E402
 
-    A fixed parents[] index is wrong for this path (e2e -> web -> apps -> repo) and
-    would silently fall back to the editable-installed copy of another clone.
-    """
-    for candidate in Path(__file__).resolve().parents:
-        if (candidate / "src" / "construction_pm").is_dir():
-            return candidate
-    raise SystemExit("repo root with src/construction_pm not found")
-
-
-ROOT = _repo_root()
+ROOT = checkout_root(__file__)
 sys.path.insert(0, str(ROOT / "src"))
 
 from construction_pm.backend_p0.models import BackendScope  # noqa: E402
@@ -61,6 +50,11 @@ from construction_pm.relationship_master_repository import (  # noqa: E402
 from construction_pm.scheduling.relationships import RelationshipType  # noqa: E402,F401
 from construction_pm.scenario_diff import _display  # noqa: E402
 from construction_pm.scheduling.time_duration import DurationUnit  # noqa: E402
+
+# `parents[2]`, which this file had until now, is `apps`, which has no `src` beside it — so the staged
+# relationship and `_display` came from another checkout, whose `scenario_diff.py` is measurably different from
+# this head's. See `staging_checkout.py`.
+assert_own_checkout(ROOT)
 
 STAGED_RELATIONSHIP_ID = "E2E-SCENARIO-DUP"
 

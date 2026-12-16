@@ -39,6 +39,7 @@ import {
   type PageSetup,
 } from "./workspace-page-setup.js";
 import { getWorkspaceLocaleDirection, translateWorkspaceUiText } from "./workspace-localization.js";
+import { notAppliedReasonText } from "./scenario-reasons.js";
 import type { WorkspaceLocale } from "./workspace-model.js";
 import type { ScenarioMergeDraft, ScenarioMergeGroupBy } from "./scenario-merge-dialog.js";
 
@@ -305,7 +306,9 @@ export function differenceReportTsv(report: DifferenceReport, ui: ReportUi): str
     .map((row) =>
       [
         cellText(row.bandTitle),
-        cellText(row.status),
+        cellText(row.notApplied
+          ? `${row.status} (${ui.notAppliedLabel}${ui.reasonText(row.notAppliedReason) ? `: ${ui.reasonText(row.notAppliedReason)}` : ""})`
+          : row.status),
         cellText(row.label || row.field),
         cellText(row.before),
         cellText(row.after),
@@ -392,6 +395,8 @@ export type ReportUi = {
   capturedLabel: string;
   runLabel: string;
   notAppliedLabel: string;
+  /** The service's sentence for a row it will not apply, read in the interface language. */
+  reasonText: (reason: string) => string;
   /** p.112-113: the scheduling fields the merge may still move, though they are not listed. */
   schedulingNote: string;
   emptyReport: string;
@@ -432,6 +437,7 @@ export function reportLabels(locale: string): ReportUi {
     capturedLabel: t(locale, "Report generated", "زمان تولید گزارش"),
     runLabel: t(locale, "Preview run", "اجرای پیش‌نمایش"),
     notAppliedLabel: t(locale, "not applied", "اعمال نشد"),
+    reasonText: (reason) => notAppliedReasonText(locale, reason),
     schedulingNote: t(
       locale,
       "Scheduling date fields are not listed here but may be updated when the changes are merged.",
@@ -594,6 +600,7 @@ const REPORT_STYLES = [
   "tbody tr{page-break-inside:avoid;}",
   ".cp-report-collapsed{font-size:11px;font-style:italic;color:#444;margin:2px 0;}",
   ".cp-report-not-applied{color:#7a0000;}",
+  ".cp-report-not-applied-reason{display:block;color:#7a0000;font-size:10px;margin-top:2px;}",
   ".cp-report-merge{text-align:center;width:3em;}",
   "footer{margin-top:14px;font-size:10px;color:#444;}",
 ].join("\n");
@@ -634,7 +641,11 @@ export function renderReportHtml(
           }
           const rows = band.rows.map((row) => {
             const notApplied = row.notApplied
-              ? ` <span class="cp-report-not-applied">(${esc(ui.notAppliedLabel)})</span>`
+              ? ` <span class="cp-report-not-applied">(${esc(ui.notAppliedLabel)})</span>${
+                  ui.reasonText(row.notAppliedReason)
+                    ? `<span class="cp-report-not-applied-reason">${esc(ui.reasonText(row.notAppliedReason))}</span>`
+                    : ""
+                }`
               : "";
             return `<tr data-scenario-row="${esc(row.bandKey)}">
               <td>${esc(row.status)}${notApplied}</td>

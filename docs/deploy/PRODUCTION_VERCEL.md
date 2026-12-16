@@ -5668,3 +5668,140 @@ because the account still allocates no Actions runners - the census and the bloc
 the rows above - so this PR has no check-run rows to gate on and nothing was merged on its account. It is
 stacked on #2473's branch, which is where the register's newest row currently lives; retargeting to main
 is mechanical once that PR lands, and until then no CI claim is made for this head.
+**Version, superseded.** Everything measured in this row was taken with the step pinned to version 53,
+which was the next free version when the branch was cut. It is not the version that lands: main claimed
+53 first, so the step is 54. The re-pinning, the merge resolution and the witnesses re-run at 54 are the
+2026-12-16 row titled "main claimed 53 while this unit waited"; the DDL, the body, the three statements
+and every behavioural claim above are unchanged by a number in a tuple.
+
+## 2026-12-16 12:18Z -> 12:44Z — main claimed registry version 53 while this unit waited, so the summarize step moves to 54 and the whole gate re-runs there: registry `1..54`, cold boot 158 tables, converged fingerprint `9aef1df33d71d636`, applied list `[54]`, `drift` null
+
+**Why this row exists.** #2481 appended `summarize-store-registers` as version 53 and was measured
+merge-ready against main `45438e72a` on 2026-12-15 at 19:57Z, where the two changes shared no file.
+While the PR waited, `external-application-dictionary` (TOOLS-003, #2485, commit 8029bf5d5) landed at
+53. The collision is not textual noise: the ledger's row for 53 would already exist with another name
+and another checksum, so this step would never apply and the two summarize registers would stay outside
+the registry - the exact drift class the unit exists to close. `registry-tail-across-refs.py`
+(@`registry-tail-across-refs-1797423526.json`) read the registry out of five refs and printed the tail:
+merge-base `c4c69644c` ends at 52, origin/main ends at 53
+(`external-application-dictionary`), this branch ends at 53
+(`summarize-store-registers`), and no ref holds a duplicate version inside itself. Next free
+version: 54.
+
+**How the merge was resolved, and on whose authority.** `git merge origin/main` on this branch
+conflicted in five paths. In every one, main's bytes are taken verbatim and only this unit's pin moves:
+`resolve-2481-migrations.py` (@`resolve-2481-migrations-1797423664.json`, `pass true`) kept
+`_initialize_external_application_dictionary` at `migrations.py:1394` and its
+`MigrationStep(53, "external-application-dictionary", 1, ...)` entry, placed this unit's function at
+`:1414` and its entry at `:1603`, then asserted the result against `origin/main`'s own copy: zero
+markers left, `compile()` clean, tail `[[51, oauth-authorization-server], [52,
+ai-action-idempotency-column], [53, external-application-dictionary], [54,
+summarize-store-registers]]`, ascending, `main_lines_missing_after_resolution` empty, 43 added lines,
+2,007 LF lines and 86,551 staged bytes against main's 1,952 and 83,571 (+2,980, the same delta the
+12-15 row published). The three neighbour tests went the same way under
+`resolve-2481-tests.py` (@`resolve-2481-tests-1797423888.json`, `pass true`, every replacement matching
+exactly once, zero markers, all compiling).
+
+`docs/deploy/PRODUCTION_VERCEL.md` is the fifth path, and it conflicted for a different
+reason: both lines appended at the end of the file, with main's side of the region empty, so the
+resolution is to keep both. Every non-blank line of main's 5,538 survives, the additions are
+242 non-blank lines and they all sit in this unit's two rows, and the committed blob measures
+5,807 LF lines and 483,836 bytes over 53 `## ` rows with no CR pair and one trailing newline
+(@`doc-row-exactness-2481-final.json`).
+
+**The part no conflict marker shows.** Both sides of the tracking-register test wrote the identical
+literal `assert [step["version"] for step in report.applied] == [49, 50, 51, 52, 53]`, because each side
+appended one step at 53, so git auto-merged that line and it survived the resolution describing a
+registry that no longer ends there. The same shape sits in step 52's test at its real-PostgreSQL
+witness, which this branch never touched and therefore never conflicted. Removing the markers alone
+leaves both red. They are now `[49, 50, 51, 52, 53, 54]` and `[52, 53, 54]` with
+`external-application-dictionary` between the two names, and the fixture slices that decide which steps
+a boot is expected to apply moved from `PRODUCTION_STEPS[:52]` to the step before this one - not by
+arithmetic but because main's dictionary creates relations that have to be in the baseline, or the
+"converged, not re-cut" fingerprint equality would fail on those two tables instead of testing what it
+claims.
+
+**Gate at 54.** `gate-step54.py` (@`gate-step54-1797424790.json`, `pass true`) ran the same three
+stages on the merged tree: the unit file with the DSN stripped `6 passed, 2 skipped in 1.60s`, the
+six-file migration neighbourhood `33 passed, 1 skipped in 15.04s`, and with the loopback cluster
+started the four files together `23 passed in 34.44s` - no skips, so the live paths really ran. The
+compile pass reports `cr: 0` on all five touched files, i.e. the staged blobs are LF-only, which is the
+claim the 12-15 row had to correct for a file it read through universal newlines. Cluster:
+PostgreSQL 16.9 on 127.0.0.1:5432, data directory `Documents/cubi-repro-pgdata`, which started clean at
+12:32:58Z (`pg-restart-2481.log`: "database system was shut down at 2026-12-08 21:36:59 GMT" then
+"database system is ready to accept connections", so no WAL replay was involved), with the database
+`construction_pm_test` created for this run. The cluster the 12-15 row left behind
+(`Documents/cubi-ci-tools`, `Database cluster state: in production`) was not needed today, was not
+started, and is not touched by this row's numbers. This line's own cluster was then stopped `-m fast` at
+12:48:08Z: `pg_controldata` reads `Database cluster state: shut down` with
+`Latest checkpoint location 0/E9C3448`, its log records `checkpoint starting: shutdown immediate` then
+`database system is shut down`, and no `postgres` process remains - so 5432 is released clean instead of
+left in the `in production` state the 12-15 row had to record.
+
+**The registry's own arithmetic, measured on the same cluster.**
+`registry-parity-step54.py` (@`registry-parity-step54-1797425026.json`, `pass true`, 11 verdicts, 8
+controls, 3 scratch schemas created and dropped, no production connection and no write outside them):
+
+| phase | what ran | applied | tables | fingerprint first 16 | drift |
+| --- | --- | --- | --- | --- | --- |
+| A | registry through step 52, empty schema | 52 | 154 | `ecb09daab5aff8af` | null |
+| A' | step 53 alone on that schema | `[53]` | 156 | `438935301524b734` | - |
+| B | the store's three statements by hand, on a through-53 schema | - | 158 | `9aef1df33d71d636` | - |
+| C | full registry boot on the hand-shaped schema | `[54]` | 158 | `9aef1df33d71d636` | null |
+| D | a second boot, nothing pending | 0 | 158 | `9aef1df33d71d636` | null |
+| E | full registry boot on an empty schema | 54 | 158 | `9aef1df33d71d636` | null |
+
+Phase C is the claim, unchanged in kind from yesterday and re-measured at the new number: one step
+applied, `table_names_gained` empty because the relations already exist, the fingerprint left exactly
+where the hand DDL put it, no drift of any category, and the ledger row it writes
+(`ledger_row_54`: `version` 54, `name` `summarize-store-registers`, `duration_ms` 1, `body_hash` true,
+`structure_hash` true) carries both hashes, which is what stops the predicted `drift.structural` entry.
+Phase A' is new and it is the number that matters for the next unit: step 53 creates
+`external_applications` and `external_application_audit` and neither summarize register, so a registry
+at 156 tables and production at 156 tables are two different shapes.
+
+**What that does to the deployed fingerprint gap.** The 12-15 row recorded that the alias answered
+`tables` 156, `version` 52, `current_hash` = `recorded_hash` = `421eb7f3d904642b`
+(@`alias-contract-v3-1797294416.json`) while a cold boot reported `0bf5edcddbf59896` at the same count.
+Today the count comparison has to be read against three shapes, not two: production 156/`421eb7f3d904642b`,
+registry at step 53 156/`438935301524b734`, registry at step 54 158/`9aef1df33d71d636`. None equals
+another, and the new control says the comparator is not degenerate: with equal table counts, the shapes
+still hash apart (`count_coincidence_is_not_shape_equality` true). The residual difference between the
+deployed `public` schema and a cold boot is still un-named by local evidence - no artifact holds a
+production table or column inventory and the read-only production DSN is no longer on disk - so it
+remains open as its own item rather than being closed by this step.
+
+**Actions is back, measured rather than asserted.** The owner reports the billing problem fixed.
+Three reads say the same thing. A diagnostic workflow dispatched on this line's own head
+(@`runner-dispatch-ee65b1c58.json`, run 49757643491, job 153284353587) shows a runner completing with
+three executed steps, `Set up job`, `Runner start`, `Complete job`, each carrying `started_at`,
+`completed_at` and `conclusion: success` at 08:52:19Z -> 08:52:24Z. `actions-liveness2.py`
+(@`actions-liveness2-1797411964.json`) found another line's runs at 08:48Z executing 9/9, 18/18, 10/10
+and 10/10 declared steps, and, as its negative control, the 2026-12-15 blocked head still reading 0
+steps in ~3 s. `payment-control.py` (@`payment-control-1797412698.json`) read the annotations on each
+check-run: the blocked head `cdc91b131` answers seven rows every one carrying "The job was not started
+because recent account payments have failed or your spending limit need...", while this head `e72e130ec`
+answers eight rows with none, and the recovered other-line head `b902e66d1` answers ten rows with none.
+Step execution is the evidence; a green conclusion alone would not be, because a zero-step job can also
+report failure rather than success. The billing and spending-limit endpoints themselves are not readable
+with this token (`admin:org`/`user` scopes absent), so no API figure for the account is claimed here.
+
+**Six chained PRs, closed as already landed.** The brief for this round named
+#2405 -> #2407 -> #2413 -> #2414 -> #2417 -> #2420 to retarget and merge. `chain-status.py`
+(@`chain-status-1797410646.json`) read all six from the API: every one is `state: merged`, merged
+2026-12-13, each with a completed census of 8 check-runs at 8 success, one file, and no path outside
+this line's ownership boundary. There was nothing to retarget. A paged read of the repository's 154 open
+PRs then showed what this line actually still owns: #2473 and #2481, and #2473 landed during this round
+as `6d743c1ac`, proved by tree equality against the `merge-tree` prediction, per-file blob identity,
+115/115 added-line containment and byte-identical carry of main's 337 files
+(@`merge-2473b-1797413389.json`, @`landing-proof-2473b-1797423437.json`, `pass true`).
+
+**What this does not claim.** No production connection and no production write was made here, and none
+of the numbers above comes from the deployed database. The Summarize run path is untouched:
+`_build_project_summary_store` still returns `None` for a non-sqlite connection
+(`src/construction_pm/http/production_composition.py:487-492`), so the deployed route keeps answering
+`503 SUMMARIZE_STORE_UNAVAILABLE`, and this step converges a schema shape, not that builder. Nothing is
+hardened: the two registers arrive without row-level security because production does not have it on
+them. And this branch, once rebased onto main, is retargeted to `main` from #2473's branch - #2473 is
+merged, so the stack base no longer exists as a pull request. The census on the head that carries this
+row gates the merge; nothing is merged on an unmeasured head.

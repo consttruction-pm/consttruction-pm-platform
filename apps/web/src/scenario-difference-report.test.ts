@@ -154,6 +154,9 @@ test("the Merge column marks one row per activity and never the whole-record row
   assert.equal(report.counts.markedActivities, 3);
 });
 
+// The two bandings p.113 of 187 offers: “Activity: Shows all changes made to an activity
+// under an activity band.” and “Subject Area: Shows all changes made to the project by
+// table (activity, codes, documents, issues, etc).” Both must reach the report.
 test("p.113 Activity banding vs Subject Area banding both reach the report", () => {
   const bySubject = buildDifferenceReport(sample, setGroupBy(draft, "subject_area"));
 
@@ -342,4 +345,53 @@ test("p.114 magnify/reduce stay inside a usable range", () => {
   for (let i = 0; i < 60; i += 1) scale = stepZoom(scale, "out");
   assert.equal(scale, 0.5);
   assert.equal(stepZoom(Number.NaN, "in"), 1.1, "a lost scale restarts at 100% before stepping");
+});
+
+// The service computes a sentence for every row it will not apply and ships it in
+// `not_applied_reason`; the model already parsed it, and the report threw it away. These tests are
+// the display half: the paper and the clipboard have to say why, not only that.
+const MANUAL_DELETION = [
+  "merging will not necessarily remove items from the source project that were deleted from the",
+  "reflection; Activities, Resource Assignments, WBS elements, Work Products and Documents,",
+  "Project Expenses and Project Issues have to be deleted from the source by hand",
+].join(" ");
+
+function refusedRow(reason: string): ScenarioMergeResponse {
+  return response([
+    gridRow({ activity_id: "A-7", entity_id: "A-7", status: "Not in Reflection", will_apply: false, not_applied_reason: reason }),
+  ]);
+}
+
+test("the print states why a row is not applied, beside the marker", () => {
+  const plan = refusedRow(MANUAL_DELETION);
+  const html = renderReportHtml(buildDifferenceReport(plan, createScenarioMergeDraft(plan)), reportLabels("en"), DEFAULT_PAGE_SETUP, "en");
+  assert.ok(html.includes('<span class="cp-report-not-applied">(not applied)</span>'), "the marker itself stays");
+  assert.ok(html.includes('class="cp-report-not-applied-reason"'), "the sentence is printed, not only parsed");
+  assert.ok(html.includes("Work Products and Documents"), "the printed sentence names the kinds the operator has to delete");
+  assert.ok(html.includes("by hand"), "and names the action");
+});
+
+test("a Persian report prints the sentence in Persian", () => {
+  const plan = refusedRow(MANUAL_DELETION);
+  const html = renderReportHtml(buildDifferenceReport(plan, createScenarioMergeDraft(plan)), reportLabels("fa"), DEFAULT_PAGE_SETUP, "fa");
+  assert.ok(html.includes("(اعمال نشد)"), "the marker is localized");
+  assert.ok(html.includes("مسائل پروژه"), `the sentence is Persian too: ${html.slice(html.indexOf("cp-report-not-applied"), html.indexOf("cp-report-not-applied") + 400)}`);
+  assert.ok(!html.includes("have to be deleted from the source by hand"), "the English sentence is not what a Persian reader is shown");
+});
+
+test("a server sentence the table does not name passes through, escaped", () => {
+  const hostile = refusedRow('the row needs "<img src=1 onerror=alert(1)>" work by hand');
+  const html = renderReportHtml(buildDifferenceReport(hostile, createScenarioMergeDraft(hostile)), reportLabels("en"), DEFAULT_PAGE_SETUP, "en");
+  assert.ok(html.includes("&lt;img src=1 onerror=alert(1)&gt;"), "the unknown sentence is shown as text");
+  assert.ok(!html.includes("<img"), "and cannot open a tag on the paper");
+});
+
+test("the clipboard carries the marker with the sentence, and an applied row stays bare", () => {
+  const lines = differenceReportTsv(buildDifferenceReport(sample, draft), ui).split("\n");
+  const refused = lines.find((line) => line.includes("Not in Reflection"));
+  assert.ok(refused, "the sample plan has one row the merge will not apply");
+  assert.ok(refused.includes("Not in Reflection (not applied: the source calendar is kept)"), refused);
+  const applied = lines.find((line) => line.includes("\tUpdated\tDuration\t"));
+  assert.ok(applied, "the sample plan has rows the merge does apply");
+  assert.ok(!applied.includes("not applied"), `an applied row gains no marker: ${applied}`);
 });

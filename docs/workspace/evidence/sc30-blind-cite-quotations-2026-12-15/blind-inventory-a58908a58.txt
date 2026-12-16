@@ -1,0 +1,135 @@
+tree files 34 | rows 509 | skipped mentions 81
+code rows 363 | blind 268 | {'NO-QUOTE': 145, 'NOT-IN-CORPUS': 123}
+md rows 146 | blind 78 | {'NO-QUOTE': 58, 'NOT-IN-CORPUS': 20}
+
+=== blind rows per file
+   src/construction_pm/scenario_merge.py                       50
+   tests/test_scenario_merge.py                                31
+   tests/test_scenario_http_routes.py                          22
+   apps/web/src/scenario-merge-dialog.ts                       19
+   apps/web/e2e/projects-scenario-e2e.mjs                      18
+   tests/test_scenario_diff.py                                 17
+   src/construction_pm/scenario_diff.py                        15
+   apps/web/src/scenario-api.ts                                15
+   apps/web/src/scenario-difference-report.ts                  15
+   src/construction_pm/http/scenario_routes.py                 14
+   apps/web/src/scenario-merge-dialog.test.ts                  14
+   tests/test_scenario_identity_fields.py                       8
+   apps/web/src/scenario-difference-report.test.ts              7
+   apps/web/e2e/projects-scenario-menu-state-e2e.mjs            6
+   tests/test_scenario_source_links.py                          4
+   src/construction_pm/scenario_api.py                          3
+   tests/test_scenario_service.py                               3
+   apps/web/src/scenario-api.test.ts                            3
+   tests/e2e_baseline_inactivation_witness.py                   2
+   tests/test_scenario_merge_concurrency.py                     1
+   apps/web/e2e/activities-v26-scenarios.mjs                    1
+
+=== register view of the blind rows
+   paired with a register citation: 268 of 268
+   scoped by   : {'line': 57, 'file': 202, 'default': 9}
+   sheet named : {'administration-v26': 4, 'engineering-v26': 264}
+   reading     : {'pdf-position': 5, 'footer': 263}
+
+   the sentence a NOT-IN-CORPUS row reached for, per row (that wording is what must be repaired):
+     apps/web/e2e/activities-v26-scenarios.mjs     :758    p.85  
+     apps/web/e2e/projects-scenario-e2e.mjs        :713    p.22  Merge Changes must be enabled while activities are marked
+     apps/web/e2e/projects-scenario-e2e.mjs        :719    p.113  Display: Reflection Differences
+     apps/web/e2e/projects-scenario-e2e.mjs        :886    p.22  
+     apps/web/e2e/projects-scenario-e2e.mjs        :937    p.22  ).includes(secondId) && String(created.notes ??
+     apps/web/e2e/projects-scenario-e2e.mjs        :1213   p.113  an activity added on the reflection is shown as Added, offered a live chec
+     apps/web/e2e/projects-scenario-e2e.mjs        :1214   p.22  an activity added on the reflection is shown as Added, offered a live chec
+     apps/web/e2e/projects-scenario-e2e.mjs        :1361   p.113  a record deleted from the reflection shows as Not in Reflection: the relat
+     apps/web/e2e/projects-scenario-e2e.mjs        :1644   p.20  expand all must return the same lines in the same order
+     apps/web/e2e/projects-scenario-e2e.mjs        :1870   p.114  
+     apps/web/e2e/projects-scenario-menu-state-e2e.mjs:297    p.25  apps/web/e2e/stage-shared-reference.py
+     apps/web/e2e/projects-scenario-menu-state-e2e.mjs:334    p.25  
+     apps/web/src/scenario-api.test.ts             :331    p.23  post-merge instruction ids parse, and a payload without them still parses
+     apps/web/src/scenario-api.test.ts             :399    p.25  G57535-02 p.25: disabled when the source is opened in Exclusive mode by an
+     apps/web/src/scenario-api.ts                  :185    p.24  
+     apps/web/src/scenario-difference-report.test.ts:157    p.113  p.113 Activity banding vs Subject Area banding both reach the report
+=== two different defects wear the same blind label
+   rows with no neighbour sentence at all (a quotation must be written) : 145
+   rows whose neighbour the corpus does not print (a wording must be repaired): 123
+     NO-QUOTE       no-phrase  145
+     NOT-IN-CORPUS  no-phrase  123
+
+   repeated near-miss wordings (one repair serves several rows):
+     28 x 
+      4 x Open and schedule the source project after merging changes (G57535-02 
+      3 x documents are owned by the documents surface
+      2 x MENU_CREATE_DENIED_PRIVILEGE
+      2 x change is displayed but not merged (G57535-02 p.21, p.112)
+      2 x source project (G57535-02 p.21, p.25)
+      2 x opened in Exclusive mode by another user, to merge (G57535-02 p.21, p.
+      2 x (G57535-02 p.22); the merge cannot be rolled back through this service
+      2 x rollback copy in the source project (G57535-02 p.22).
+      2 x p.21/p.25 need a project superuser; Invariant 1 keeps the owner un-nar
+      2 x Open and schedule the source project
+      2 x Outputs the report to an HTML file and location you specify
+
+=== distinct pages the blind rows claim, and the booklet that must answer them
+   distinct cited pages 15 | range (19, 114)
+   most claimed pages: [(25, 54), (113, 48), (21, 33), (22, 27), (24, 23), (20, 17), (23, 15), (19, 13), (112, 13), (114, 11), (88, 7), (68, 2)]
+
+=== sample rows, first three per file
+   apps/web/e2e/activities-v26-scenarios.mjs         :758    p.85-85 NOT-IN-CORPUS sheet=engineering-v26      read=footer       quote-neighbour=yes
+   apps/web/e2e/projects-scenario-e2e.mjs            :18     p.22-22 NO-QUOTE      sheet=engineering-v26      read=footer       quote-neighbour=no
+   apps/web/e2e/projects-scenario-e2e.mjs            :90     p.24-24 NO-QUOTE      sheet=engineering-v26      read=footer       quote-neighbour=no
+   apps/web/e2e/projects-scenario-e2e.mjs            :398    p.20-20 NO-QUOTE      sheet=engineering-v26      read=footer       quote-neighbour=no
+   apps/web/e2e/projects-scenario-menu-state-e2e.mjs :5      p.25-25 NO-QUOTE      sheet=engineering-v26      read=footer       quote-neighbour=no
+   apps/web/e2e/projects-scenario-menu-state-e2e.mjs :20     p.25-25 NO-QUOTE      sheet=engineering-v26      read=footer       quote-neighbour=no
+   apps/web/e2e/projects-scenario-menu-state-e2e.mjs :90     p.24-24 NO-QUOTE      sheet=engineering-v26      read=footer       quote-neighbour=no
+   apps/web/src/scenario-api.test.ts                 :331    p.23-23 NOT-IN-CORPUS sheet=engineering-v26      read=footer       quote-neighbour=yes
+   apps/web/src/scenario-api.test.ts                 :399    p.25-25 NOT-IN-CORPUS sheet=engineering-v26      read=footer       quote-neighbour=yes
+   apps/web/src/scenario-api.test.ts                 :442    p.24-24 NO-QUOTE      sheet=engineering-v26      read=footer       quote-neighbour=no
+   apps/web/src/scenario-api.ts                      :5      p.19-20 NO-QUOTE      sheet=engineering-v26      read=footer       quote-neighbour=no
+   apps/web/src/scenario-api.ts                      :5      p.21-22 NO-QUOTE      sheet=engineering-v26      read=footer       quote-neighbour=no
+   apps/web/src/scenario-api.ts                      :6      p.112-114 NO-QUOTE      sheet=engineering-v26      read=footer       quote-neighbour=no
+   apps/web/src/scenario-difference-report.test.ts   :157    p.113-113 NOT-IN-CORPUS sheet=engineering-v26      read=footer       quote-neighbour=yes
+   apps/web/src/scenario-difference-report.test.ts   :165    p.20-20 NOT-IN-CORPUS sheet=engineering-v26      read=footer       quote-neighbour=yes
+   apps/web/src/scenario-difference-report.test.ts   :189    p.113-113 NOT-IN-CORPUS sheet=engineering-v26      read=footer       quote-neighbour=yes
+   apps/web/src/scenario-difference-report.ts        :19     p.20-20 NO-QUOTE      sheet=engineering-v26      read=footer       quote-neighbour=no
+   apps/web/src/scenario-difference-report.ts        :24     p.114-114 NO-QUOTE      sheet=engineering-v26      read=footer       quote-neighbour=no
+   apps/web/src/scenario-difference-report.ts        :124    p.113-113 NO-QUOTE      sheet=engineering-v26      read=footer       quote-neighbour=no
+   apps/web/src/scenario-merge-dialog.test.ts        :114    p.22-22 NOT-IN-CORPUS sheet=engineering-v26      read=footer       quote-neighbour=yes
+   apps/web/src/scenario-merge-dialog.test.ts        :243    p.88-88 NOT-IN-CORPUS sheet=engineering-v26      read=footer       quote-neighbour=yes
+   apps/web/src/scenario-merge-dialog.test.ts        :243    p.88-88 NOT-IN-CORPUS sheet=engineering-v26      read=footer       quote-neighbour=yes
+   apps/web/src/scenario-merge-dialog.ts             :2      p.21-22 NO-QUOTE      sheet=engineering-v26      read=footer       quote-neighbour=no
+   apps/web/src/scenario-merge-dialog.ts             :3      p.112-114 NO-QUOTE      sheet=engineering-v26      read=footer       quote-neighbour=no
+   apps/web/src/scenario-merge-dialog.ts             :87     p.112-113 NO-QUOTE      sheet=engineering-v26      read=footer       quote-neighbour=no
+   src/construction_pm/http/scenario_routes.py       :4      p.19-20 NO-QUOTE      sheet=engineering-v26      read=footer       quote-neighbour=no
+   src/construction_pm/http/scenario_routes.py       :6      p.21-22 NO-QUOTE      sheet=engineering-v26      read=footer       quote-neighbour=no
+   src/construction_pm/http/scenario_routes.py       :7      p.112-114 NO-QUOTE      sheet=engineering-v26      read=footer       quote-neighbour=no
+   src/construction_pm/scenario_api.py               :347    p.68-68 NO-QUOTE      sheet=administration-v26   read=pdf-position quote-neighbour=no
+   src/construction_pm/scenario_api.py               :588    p.19-20 NO-QUOTE      sheet=engineering-v26      read=footer       quote-neighbour=no
+   src/construction_pm/scenario_api.py               :686    p.88-88 NOT-IN-CORPUS sheet=engineering-v26      read=footer       quote-neighbour=yes
+   src/construction_pm/scenario_diff.py              :6      p.20-21 NO-QUOTE      sheet=engineering-v26      read=footer       quote-neighbour=no
+   src/construction_pm/scenario_diff.py              :7      p.113-113 NO-QUOTE      sheet=engineering-v26      read=footer       quote-neighbour=no
+   src/construction_pm/scenario_diff.py              :112    p.23-23 NOT-IN-CORPUS sheet=engineering-v26      read=footer       quote-neighbour=yes
+   src/construction_pm/scenario_merge.py             :19     p.21-22 NO-QUOTE      sheet=engineering-v26      read=footer       quote-neighbour=no
+   src/construction_pm/scenario_merge.py             :19     p.113-113 NO-QUOTE      sheet=engineering-v26      read=footer       quote-neighbour=no
+   src/construction_pm/scenario_merge.py             :19     p.21-21 NO-QUOTE      sheet=engineering-v26      read=footer       quote-neighbour=no
+   tests/e2e_baseline_inactivation_witness.py        :12     p.61-61 NOT-IN-CORPUS sheet=administration-v26   read=pdf-position quote-neighbour=yes
+   tests/e2e_baseline_inactivation_witness.py        :189    p.61-61 NO-QUOTE      sheet=administration-v26   read=pdf-position quote-neighbour=no
+   tests/test_scenario_diff.py                       :10     p.20-21 NO-QUOTE      sheet=engineering-v26      read=footer       quote-neighbour=no
+   tests/test_scenario_diff.py                       :11     p.113-113 NO-QUOTE      sheet=engineering-v26      read=footer       quote-neighbour=no
+   tests/test_scenario_diff.py                       :11     p.25-25 NO-QUOTE      sheet=engineering-v26      read=footer       quote-neighbour=no
+   tests/test_scenario_http_routes.py                :4      p.21-22 NO-QUOTE      sheet=engineering-v26      read=footer       quote-neighbour=no
+   tests/test_scenario_http_routes.py                :5      p.112-114 NO-QUOTE      sheet=engineering-v26      read=footer       quote-neighbour=no
+   tests/test_scenario_http_routes.py                :12     p.19-20 NO-QUOTE      sheet=engineering-v26      read=footer       quote-neighbour=no
+   tests/test_scenario_identity_fields.py            :1      p.21-21 NO-QUOTE      sheet=engineering-v26      read=footer       quote-neighbour=no
+   tests/test_scenario_identity_fields.py            :80     p.21-21 NOT-IN-CORPUS sheet=engineering-v26      read=footer       quote-neighbour=yes
+   tests/test_scenario_identity_fields.py            :117    p.21-21 NO-QUOTE      sheet=engineering-v26      read=footer       quote-neighbour=no
+   tests/test_scenario_merge.py                      :1      p.21-22 NO-QUOTE      sheet=engineering-v26      read=footer       quote-neighbour=no
+   tests/test_scenario_merge.py                      :6      p.21-22 NO-QUOTE      sheet=engineering-v26      read=footer       quote-neighbour=no
+   tests/test_scenario_merge.py                      :7      p.112-114 NO-QUOTE      sheet=engineering-v26      read=footer       quote-neighbour=no
+   tests/test_scenario_merge_concurrency.py          :46     p.21-21 NOT-IN-CORPUS sheet=engineering-v26      read=footer       quote-neighbour=yes
+   tests/test_scenario_service.py                    :571    p.20-20 NO-QUOTE      sheet=engineering-v26      read=footer       quote-neighbour=no
+   tests/test_scenario_service.py                    :766    p.88-88 NO-QUOTE      sheet=engineering-v26      read=footer       quote-neighbour=no
+   tests/test_scenario_service.py                    :839    p.68-68 NO-QUOTE      sheet=administration-v26   read=pdf-position quote-neighbour=no
+   tests/test_scenario_source_links.py               :1      p.24-24 NO-QUOTE      sheet=engineering-v26      read=footer       quote-neighbour=no
+   tests/test_scenario_source_links.py               :50     p.24-24 NOT-IN-CORPUS sheet=engineering-v26      read=footer       quote-neighbour=yes
+   tests/test_scenario_source_links.py               :227    p.24-24 NOT-IN-CORPUS sheet=engineering-v26      read=footer       quote-neighbour=yes
+
+VERDICT PASS inventory | blind code rows 268 | write-a-quote 145 | repair-a-wording 123 | files 21 | paired 268/268

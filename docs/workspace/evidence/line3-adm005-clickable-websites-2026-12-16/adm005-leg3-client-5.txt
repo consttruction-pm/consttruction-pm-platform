@@ -1,0 +1,35 @@
+✔ the token under a caret is the whitespace-delimited run, %20 and all (7.6236ms)
+✔ shape decides what is worth asking about, and only the six printed schemes qualify (1.0176ms)
+✔ the verdict is read from the batch route, and the address is sent exactly as written (5.8813ms)
+✔ an unreadable answer is a code, not a guess about availability (0.7528ms)
+✔ a double-click over a shown website offers Launch alone (24735-24737) (0.7876ms)
+✔ a right-click in a field in edit mode adds Copy (24738-24739), and a shown row does not (0.6189ms)
+✔ an unmarked row is refused with the checkbox's own sentence (31250) (0.8154ms)
+✔ a website the list does not reach is refused with p. 4's own sentence (24745) (0.4771ms)
+✔ when the server did not answer, Launch stays disabled and Copy is still offered (0.8192ms)
+✔ launch hands the exact address to the browser, and nothing else (1.0652ms)
+✔ an unlaunchable verdict is refused locally, even if a caller reaches launch directly (0.6469ms)
+✔ an answer about a different string than the record holds opens neither of them (0.4799ms)
+✔ a blocked popup or a throwing opener is reported as no launch (0.9255ms)
+✔ copy writes once, and says so only when the browser took the text (1.2005ms)
+✔ the host is bound once, for the two printed gestures and the keyboard invocation (1.6272ms)
+✔ a double-click over a shown website asks the server, then opens the menu with the answer (35.4045ms)
+✔ an unmarked row keeps Launch disabled and never opens a tab (16.3804ms)
+✔ a right-click inside a field in edit mode answers with both printed commands (31.207ms)
+✔ the double-click stays out of a field in edit mode, where the page puts right-click (11.147ms)
+✔ text that is not a website address reaches the server not at all (24.2328ms)
+✔ the keyboard invocation opens the same menu over the focused field (36.6903ms)
+✔ with no project open the gesture says so instead of inventing a verdict (19.5022ms)
+✔ a refusal to answer is shown as a refusal, and Copy is still reachable (22.2534ms)
+✔ the website a gesture resolves is the string the record holds, marker by marker (1.1475ms)
+✔ the result sentence goes on the status line the panel already owns (0.9809ms)
+✔ with no status line in scope, a live one is written beside the record (0.7086ms)
+✔ every record surface Help names carries a marker, and the shell binds the gestures once (20.1356ms)
+ℹ tests 27
+ℹ suites 0
+ℹ pass 27
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 6479.3016

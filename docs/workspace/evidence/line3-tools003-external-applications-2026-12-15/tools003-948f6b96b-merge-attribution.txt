@@ -1,0 +1,40 @@
+TOOLS-003 combined-tree merge gate — attribution
+ran_utc=2026-12-15T05:53:36Z
+HEAD=948f6b96b (final head)
+merge_commit=41b974a77 (combined)
+combined_head=948f6b96b122cd2d4d14a14069a5b7b13e8b6cc1
+origin_main=d27fd5837c308664a865ff9150c2a61b7e58c687
+merge_base=fee8081b5306e091dcb052b0fa9a83cbb0ee7b6b
+merge_parents=41b974a77a04023523317d906c0215c3a087ee2e 05efd2ae7991411e71f7ab3ef4c9325e94bc56af d27fd5837c308664a865ff9150c2a61b7e58c687
+merged_tree=a8cdba687475bf4db1f003332e44fd67e3a658d5
+merge_tree_written=a8cdba687475bf4db1f003332e44fd67e3a658d5
+merge_tree_exit=0
+predicted_tree_matches_merge_tree=YES
+
+Conflict list from merge-tree: []
+
+unit delta files (merge_base..MERGE^1): count=34
+incoming main delta files (merge_base..MERGE^2): count=10
+
+shared files between the two deltas: none 
+incoming non-docs files:
+  apps/web/e2e/admin-currencies-rail-v26.mjs
+  apps/web/src/workspace-command-help.ts
+  apps/web/src/workspace-toolbar-rails.test.ts
+  apps/web/src/workspace-toolbar-registry.ts
+
+blob identity of the merged tree against both parents:
+src_HEAD=0284240a54f883492c1728f56fae9c5c9a8de697 src_unit=0284240a54f883492c1728f56fae9c5c9a8de697 src_main=7be2293e42432c467bdaee6ba85229c0d89983bc
+tests_HEAD=bd3170268723d77be240867d43af0d72724574cc tests_unit=bd3170268723d77be240867d43af0d72724574cc tests_main=61cd8b521670a078b3aa188840c0b16406d123a7
+client_src_HEAD=b95b807607ee4d5ce2886008704a26f688bb95d9 client_src_unit=bf4729c14e789e9d2727d3ca0a207db1f44b4ddc client_src_main=4c30399fc6ad23d8a7783bcfac1e3071e7355c43
+styles_HEAD=889d47ed281c5edc577552c21ac770e3a33aa82e styles_unit=889d47ed281c5edc577552c21ac770e3a33aa82e styles_main=f71c695ec58102fc1c39c132385c0dbb0585d5da
+
+matrix state (the row this unit stamps is written after this gate, so the merge's second parent is main's version):
+matrix_HEAD=2e9739e1440d3c55276a60f6dff329f3f74dfe90
+matrix_main=2e9739e1440d3c55276a60f6dff329f3f74dfe90
+matrix_row_113_in_HEAD=| TOOLS-003 | Tools > Launch Application runs an administrator-defined external applicatio
+
+cumulative state against current main, for the landing sentence:
+branch_files_vs_main=35
+outside_docs=34
+main_tip=d27fd5837

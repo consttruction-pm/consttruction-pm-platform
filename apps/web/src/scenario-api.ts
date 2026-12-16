@@ -2,8 +2,12 @@
  * HTTP client for the scenario (Reflection) service — Line 2.
  *
  * The routes mirror the Help G57535-02 journey: Create Reflection (printed
- * p.19-20 of 61) and the *Preview Changes to Project* dialog (p.21-22 of 61 and
- * p.112-114 of 187). Every response is shape-checked before it reaches a caller,
+ * p.19-20 of 61, “In the context menu, click Create Reflection.”) and the *Preview Changes
+ * to Project* dialog (p.21-22 of 61, “If there are any changes to merge, the system responds
+ * by displaying the Preview Changes to Project dialog box.”, and p.112-114 of 187, “Use the
+ * Preview Changes to Project dialog box to choose which changes made to a reflection should
+ * be merged into the source project.”). Every response is shape-checked before it reaches a
+ * caller,
  * the same discipline the AI action client applies to its contract.
  *
  * The server is the authority: unsupported dialog boxes (.xer backup, delete /
@@ -65,7 +69,9 @@ export type ScenarioReflectionList = Readonly<{
   reflections: readonly ScenarioRecord[];
 }>;
 
-/** One grid line of the *Preview Changes to Project* dialog (p.112-113). */
+/** One grid line of the *Preview Changes to Project* dialog (p.112-113, “Field:
+ *  Identifies the fields that have changed in the reflection. Value before merging:
+ *  Identifies data that populates this field in the source project.”). */
 export type ScenarioMergeGridRow = Readonly<{
   domain: string;
   subject_area: string;
@@ -182,7 +188,9 @@ export type ScenarioMenuState = Readonly<{
 export const SCENARIO_SOURCE_LINKS_CONTRACT_VERSION = "cubi-scenario-source-links.v1" as const;
 
 /**
- * One register row's Source Project answer (Help G57535-02 p.24).
+ * One register row's Source Project answer (Help G57535-02 p.24, “The system responds by
+ * displaying the name of the Project ID in the Source Project field of reflection projects.
+ * Note that this field is read-only.”).
  *
  * The field shows the source's Project ID and is read-only, so this carries only what
  * the repository stores for the link — the same row :meth:`require_reflection` reads when
@@ -670,7 +678,10 @@ export class ScenarioClient {
   }
 
   /**
-   * p.24: the Source Project field for a page of register rows, in one read.
+   * p.24: the Source Project field for a page of register rows, in one read — the sheet
+   * adds the column with “In the General section of the Available Options column, select
+   * Source Project and click to move the Source Project field into the Selected Options
+   * column.”, and the field it then prints is read-only.
    *
    * The register renders many rows at once, so the column is asked for as a batch instead
    * of one request per row. An empty page of rows is answered locally: there is nothing

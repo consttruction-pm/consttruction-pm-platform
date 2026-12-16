@@ -7,9 +7,11 @@ import {
   getDesktopToolbar,
   getDesktopToolbarGroups,
   contextHelpTopic,
+  clearShortcutSearch,
   matchDesktopShortcut,
   normalizeShortcutSearchText,
   openDesktopDialog,
+  recordShortcutSearch,
   renderDesktopShell,
   shortcutConflicts,
   shortcutSearchText,
@@ -22,6 +24,11 @@ import {
 import { DEFAULT_PRESENTATION, type WorkspacePresentation } from "./workspace-presentation.js";
 import { workspaceIcon } from "./workspace-icons.js";
 import { WORKSPACE_TOOLBAR_GROUPS, type WorkspaceToolbarGroup } from "./workspace-toolbars.js";
+// TOOLS-003: the Tools rows come from the dictionary read, so the shell test feeds served rows.
+import {
+  NO_OPEN_PROJECT_REASON,
+  type ExternalApplicationMenuRow,
+} from "./workspace-external-applications.js";
 
 const capable: DesktopShellCapabilities = {
   canUndoLayout: true,
@@ -955,6 +962,101 @@ test("the shortcuts dialog is searchable and explains conflicts", () => {
   assert.match(html, /data-shortcut-row data-shortcut-text="new project پروژهٔ جدید window project ctrl\+n"/);
   assert.match(html, /data-shortcut-empty hidden/);
   assert.doesNotMatch(html, /cp-shortcut-conflicts/);
+});
+
+test("a repaint restores the typed shortcut search rather than an empty box over a filtered table", () => {
+  // The shell decides what to restore by reading the open dialog out of the DOM before it writes, so
+  // the fake host has to answer that one selector for the render to look like a background repaint.
+  const dialogs: Record<string, { open: boolean; dataset: { desktopDialog: string } }> = {
+    'dialog[data-desktop-dialog][open]': { open: true, dataset: { desktopDialog: "shortcuts" } },
+  };
+  const host = {
+    innerHTML: "",
+    addEventListener: () => {},
+    querySelectorAll: () => [],
+    querySelector: (selector: string) => (dialogs[selector] as unknown as HTMLDialogElement) ?? null,
+    contains: () => true,
+  };
+  const shell = host as unknown as HTMLElement;
+  const handlers = { onWindowOpen: () => {}, onWindowClose: () => {}, onCommand: () => {} };
+  const render = () => renderDesktopShell(shell, shellState(), handlers);
+  const rows = (markup: string) => [...markup.matchAll(/<tr data-shortcut-row( hidden)? data-shortcut-text="([^"]*)"/g)];
+
+  render();
+  assert.match(host.innerHTML, /data-shortcut-search[^>]*value=""/);
+  assert.doesNotMatch(host.innerHTML, /<tr data-shortcut-row hidden/);
+  assert.ok(rows(host.innerHTML).length > 20, "the whole catalogue is on screen before anything is typed");
+
+  recordShortcutSearch(shell, "layout");
+  render();
+  assert.match(host.innerHTML, /data-shortcut-search[^>]*value="layout"/, "the field keeps what was typed");
+  for (const row of rows(host.innerHTML)) {
+    assert.equal(
+      row[1] === " hidden",
+      !row[2].includes("layout"),
+      `row "${row[2]}" hidden=${row[1] === " hidden"} against the restored query`,
+    );
+  }
+  assert.match(host.innerHTML, /data-shortcut-empty hidden/, "rows matched, so the no-match note stays away");
+
+  // A query that matches nothing has to show its own emptiness rather than a table that looks intact.
+  recordShortcutSearch(shell, "zzz");
+  render();
+  assert.match(host.innerHTML, /data-shortcut-search[^>]*value="zzz"/);
+  assert.equal(rows(host.innerHTML).filter((row) => row[1] !== " hidden").length, 0, "nothing matches");
+  assert.doesNotMatch(host.innerHTML, /data-shortcut-empty hidden/, "the no-match note is visible");
+
+  // A close that does reach the shell arrives as a render with no open dialog. The query goes with it:
+  // reopening must not come up filtered by a search nobody can see any more.
+  delete dialogs["dialog[data-desktop-dialog][open]"];
+  render();
+  assert.match(host.innerHTML, /data-shortcut-search[^>]*value=""/, "the retired query is not restored");
+  assert.doesNotMatch(host.innerHTML, /<tr data-shortcut-row hidden/, "the whole catalogue is back");
+  assert.match(host.innerHTML, /data-shortcut-empty hidden/);
+});
+
+test("closing the catalogue without a render retires the search on the node too", () => {
+  // The dismissal the shell never sees: form method="dialog" and Escape hide this very node in place, so
+  // the close listener has to reset it. The fake dialog answers only the selectors that listener touches;
+  // each assertion below fails if the reset skips that half, which is what the witness caught.
+  const rows = [{ hidden: true }, { hidden: true }, { hidden: false }];
+  const field = { value: "layout" };
+  const emptyNote = { hidden: false };
+  const dialog = {
+    querySelector: (selector: string) =>
+      selector === "[data-shortcut-search]" ? field : selector === "[data-shortcut-empty]" ? emptyNote : null,
+    querySelectorAll: (selector: string) => (selector === "[data-shortcut-row]" ? rows : []),
+  };
+  // The fake still reports the catalogue open, which isolates the recorded half of the reset from the
+  // render-time rule: without the delete this render restores "layout" however the node was left.
+  const dialogs: Record<string, { open: boolean; dataset: { desktopDialog: string } }> = {
+    'dialog[data-desktop-dialog][open]': { open: true, dataset: { desktopDialog: "shortcuts" } },
+  };
+  const host = {
+    innerHTML: "",
+    addEventListener: () => {},
+    querySelectorAll: () => [],
+    querySelector: (selector: string) => (dialogs[selector] as unknown as HTMLDialogElement) ?? null,
+    contains: () => true,
+  };
+  const shell = host as unknown as HTMLElement;
+  const handlers = { onWindowOpen: () => {}, onWindowClose: () => {}, onCommand: () => {} };
+
+  recordShortcutSearch(shell, "layout");
+  clearShortcutSearch(shell, dialog as unknown as HTMLElement);
+  assert.equal(field.value, "", "the box is empty for whoever opens it next");
+  assert.deepEqual(rows.map((row) => row.hidden), [false, false, false], "every row is on screen again");
+  assert.equal(emptyNote.hidden, true, "the no-match note is put away with the query");
+  renderDesktopShell(shell, shellState(), handlers);
+  assert.match(host.innerHTML, /data-shortcut-search[^>]*value=""/, "the recorded query is gone as well");
+  assert.doesNotMatch(host.innerHTML, /<tr data-shortcut-row hidden/, "the reopened catalogue is whole");
+
+  // Restoring a value means writing it into an attribute, so the quotes and angle brackets a person can
+  // type have to leave the markup as text rather than as markup of their own.
+  recordShortcutSearch(shell, 'a"<b>');
+  renderDesktopShell(shell, shellState(), handlers);
+  assert.match(host.innerHTML, /data-shortcut-search[^>]*value="a&quot;&lt;b&gt;"/);
+  assert.doesNotMatch(host.innerHTML, /value="a"<b>/, "a typed quote cannot close the attribute");
 });
 
 test("the shortcut search finds a row in either language and by id or chord", () => {
@@ -2148,4 +2250,232 @@ test("an open whose handler re-renders shows the dialog that render produced", (
   );
   openDesktopDialog(host as unknown as HTMLElement, "report-wizard");
   assert.deepEqual(shown, ["after"], "showing a dialog the render threw away throws InvalidStateError in the browser");
+});
+
+// ---------------------------------------------------------------- TOOLS-003 dictionary rows
+//
+// Help v26 Ch.11 (matrix row 113) puts the administrator's applications on the Tools menu, and its two
+// display rules — VisibleInMenu hides a row (23092-23093) and a token that needs an open project is disabled
+// when none is (23048-23049, 23089-23091) — arrive as the served row's enabled pair. The shell renders that
+// pair in the served order; it neither counts open projects nor hides a row on its own.
+
+const DICTIONARY_ROWS: ExternalApplicationMenuRow[] = [
+  {
+    entryName: "status-report",
+    scope: "global",
+    projectId: "",
+    label: "Status Report",
+    sortOrder: 10,
+    revision: 2,
+    apiApplication: false,
+    enabled: true,
+    disabledReason: "",
+  },
+  {
+    entryName: "site-tool",
+    scope: "project",
+    projectId: "p1",
+    label: "Site Tool",
+    sortOrder: 20,
+    revision: 1,
+    apiApplication: false,
+    enabled: false,
+    disabledReason: NO_OPEN_PROJECT_REASON,
+  },
+  {
+    entryName: "odd-tool",
+    scope: "global",
+    projectId: "",
+    label: "Odd Tool",
+    sortOrder: 30,
+    revision: 4,
+    apiApplication: true,
+    enabled: false,
+    disabledReason: "EXTERNAL_APPLICATION_A_FUTURE_REASON",
+  },
+];
+
+test("the Tools menu lists the dictionary in the served order under the shipped rows", () => {
+  const tools = getDesktopMenus({ ...shellState(), externalApplications: DICTIONARY_ROWS })
+    .find((entry) => entry.id === "tools");
+  const ids = tools?.items.map((entry) => entry.id) ?? [];
+  assert.deepEqual(
+    ids.filter((id) => id.startsWith("tools.application.")),
+    [
+      "tools.application.global.status-report",
+      "tools.application.project.site-tool",
+      "tools.application.global.odd-tool",
+    ],
+    "the order and the scope prefix are the server's, not a local sort",
+  );
+  assert.ok(
+    ids.indexOf("tools.issue-navigation") < ids.indexOf("tools.application.global.status-report"),
+    "dictionary rows come after the Tools rows CUBI already ships",
+  );
+  assert.equal(ids[ids.indexOf("tools.application.global.status-report") - 1], "tools.sep-applications");
+  const item = (id: string): DesktopMenuItem | undefined => tools?.items.find((entry) => entry.id === id);
+  assert.equal(item("tools.application.global.status-report")?.command, undefined);
+  assert.equal(item("tools.application.global.status-report")?.window, undefined);
+  assert.deepEqual(item("tools.application.global.status-report")?.externalApplication, {
+    entryName: "status-report",
+    scope: "global",
+  });
+  assert.equal(item("tools.application.global.status-report")?.label.en, "Status Report");
+  assert.equal(item("tools.application.global.status-report")?.disabledReason, undefined);
+  assert.equal(item("tools.application.project.site-tool")?.disabledReason?.en, "No project is open");
+  assert.equal(item("tools.application.project.site-tool")?.disabledReason?.fa, "هیچ پروژه‌ای باز نیست");
+  // A reason this shell has never seen shows its own code rather than a borrowed sentence.
+  assert.equal(item("tools.application.global.odd-tool")?.disabledReason?.en, "EXTERNAL_APPLICATION_A_FUTURE_REASON");
+
+  // With no dictionary read there is no block and no orphan separator.
+  const bare = getDesktopMenus(shellState()).find((entry) => entry.id === "tools");
+  assert.ok(!bare?.items.some((entry) => entry.id.startsWith("tools.application.")));
+  assert.ok(!bare?.items.some((entry) => entry.id === "tools.sep-applications"));
+});
+
+test("pressing a dictionary row hands the host the entry identity and nothing else", () => {
+  const render = (locale: string): { host: { innerHTML: string }; click: ((event: Event) => void) | undefined } => {
+    const listeners = new Map<string, (event: Event) => void>();
+    const host = {
+      innerHTML: "",
+      addEventListener: (type: string, listener: (event: Event) => void) => listeners.set(type, listener),
+      querySelectorAll: () => [],
+      querySelector: () => null,
+      contains: () => true,
+    };
+    renderDesktopShell(
+      host as unknown as HTMLElement,
+      { ...shellState({}, locale), externalApplications: DICTIONARY_ROWS },
+      { onWindowOpen: () => {}, onWindowClose: () => {}, onCommand: () => {}, onExternalApplicationLaunch: () => {} },
+    );
+    return { host, click: listeners.get("click") };
+  };
+  const english = render("en");
+  assert.match(
+    english.host.innerHTML,
+    /data-desktop-application="status-report" data-desktop-application-scope="global"/,
+  );
+  assert.match(
+    english.host.innerHTML,
+    /data-desktop-application="site-tool" data-desktop-application-scope="project"[^>]*disabled/,
+    "Help's disable rule renders as a disabled row, not a live one",
+  );
+  assert.match(english.host.innerHTML, /No project is open/);
+  const persian = render("fa-IR");
+  assert.match(persian.host.innerHTML, /هیچ پروژه‌ای باز نیست/);
+
+  const launched: string[] = [];
+  const listeners = new Map<string, (event: Event) => void>();
+  const host = {
+    innerHTML: "",
+    addEventListener: (type: string, listener: (event: Event) => void) => listeners.set(type, listener),
+    querySelectorAll: () => [],
+    querySelector: () => null,
+    contains: () => true,
+  };
+  renderDesktopShell(
+    host as unknown as HTMLElement,
+    { ...shellState(), externalApplications: DICTIONARY_ROWS },
+    {
+      onWindowOpen: () => {},
+      onWindowClose: () => {},
+      onCommand: () => {},
+      onExternalApplicationLaunch: (row) => launched.push(`${row.scope}:${row.entryName}`),
+    },
+  );
+  const fire = (entryName: string, scope: string, disabled: boolean): void => {
+    const target = {
+      dataset: { desktopApplication: entryName, desktopApplicationScope: scope },
+      hasAttribute: (name: string) => disabled && name === "disabled",
+      closest: (selector: string) => (selector === "[data-desktop-application]" ? target : null),
+    };
+    listeners.get("click")?.({ target, stopPropagation: () => {} } as unknown as Event);
+  };
+  fire("status-report", "global", false);
+  assert.deepEqual(launched, ["global:status-report"], "the press carries only the dictionary identity");
+  fire("site-tool", "project", true);
+  assert.deepEqual(launched, ["global:status-report"], "a row the server disabled is not launchable");
+});
+
+/**
+ * TOOLS-003: a background render must not close a menu the person is looking at.
+ *
+ * The shell writes its whole chrome — menubar included — on every render, and the markup it writes ships
+ * closed. The Chromium walk met that as a Tools menu that opened and vanished while the dictionary
+ * refetch after a DELETE resolved. This host keeps just enough structure to see the effect: assigning
+ * innerHTML rebuilds the trigger and popup in their shipped closed state, exactly as the real DOM does, so
+ * a pass here means the render reopened the menu rather than that the old node survived.
+ */
+type CarryTrigger = {
+  dataset: { desktopMenu: string };
+  attrs: Map<string, string>;
+  setAttribute: (name: string, value: string) => void;
+  getAttribute: (name: string) => string | null;
+  focus: () => void;
+  querySelector: (selector: string) => null;
+};
+
+function menuCarryHost() {
+  const freshTrigger = (): CarryTrigger => {
+    const attrs = new Map([["aria-expanded", "false"]]);
+    return {
+      dataset: { desktopMenu: "tools" },
+      attrs,
+      setAttribute: (name: string, value: string) => { attrs.set(name, value); },
+      getAttribute: (name: string) => attrs.get(name) ?? null,
+      focus: () => {},
+      querySelector: () => null,
+    };
+  };
+  const state = { trigger: freshTrigger(), popup: { hidden: true, querySelector: () => null } };
+  let rebuilt = 0;
+  const host = {
+    set innerHTML(_value: string) {
+      rebuilt += 1;
+      state.trigger = freshTrigger();
+      state.popup = { hidden: true, querySelector: () => null };
+    },
+    get innerHTML() { return ""; },
+    addEventListener: () => {},
+    querySelector: (selector: string) => {
+      if (selector.includes('[data-desktop-menu][aria-expanded="true"]')) {
+        return state.trigger.getAttribute("aria-expanded") === "true" ? state.trigger : null;
+      }
+      if (selector.startsWith('[data-desktop-menu="')) return state.trigger;
+      if (selector.startsWith('[data-desktop-popup="')) return state.popup;
+      return null;
+    },
+    querySelectorAll: (selector: string) => (selector === "[data-desktop-menu]" ? [state.trigger] : []),
+    contains: () => true,
+  };
+  const handlers = { onWindowOpen: () => {}, onWindowClose: () => {}, onCommand: () => {} };
+  return {
+    host: host as unknown as HTMLElement,
+    handlers,
+    renders: () => rebuilt,
+    open: () => { state.trigger.setAttribute("aria-expanded", "true"); state.popup.hidden = false; },
+    expanded: () => state.trigger.getAttribute("aria-expanded"),
+    popupHidden: () => state.popup.hidden,
+  };
+}
+
+test("a render nobody caused keeps the open Tools menu open", () => {
+  const fixture = menuCarryHost();
+  renderDesktopShell(fixture.host, { ...shellState(), externalApplications: DICTIONARY_ROWS }, fixture.handlers);
+  fixture.open();
+  const beforeRender = fixture.expanded();
+  assert.equal(beforeRender, "true", "the fixture starts from an open menu");
+  renderDesktopShell(fixture.host, { ...shellState(), externalApplications: DICTIONARY_ROWS }, fixture.handlers);
+  assert.ok(fixture.renders() >= 2, "the second render really rebuilt the chrome");
+  assert.equal(fixture.expanded(), "true", "the rebuilt trigger is expanded again");
+  assert.equal(fixture.popupHidden(), false, "the rebuilt popup is on screen");
+});
+
+test("a render with no menu open does not invent one", () => {
+  const fixture = menuCarryHost();
+  renderDesktopShell(fixture.host, { ...shellState(), externalApplications: DICTIONARY_ROWS }, fixture.handlers);
+  assert.equal(fixture.expanded(), "false", "the shipped markup is closed");
+  renderDesktopShell(fixture.host, { ...shellState(), externalApplications: DICTIONARY_ROWS }, fixture.handlers);
+  assert.equal(fixture.expanded(), "false", "a carry with nothing to carry stays closed");
+  assert.equal(fixture.popupHidden(), true, "the popup is not shown by the carry");
 });

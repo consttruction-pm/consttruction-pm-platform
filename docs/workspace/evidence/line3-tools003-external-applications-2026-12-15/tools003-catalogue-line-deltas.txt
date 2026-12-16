@@ -1,0 +1,31 @@
+TOOLS-003 root cause 2 — per-row line-column delta between 948f6b96b^ and 948f6b96b
+command: git show <rev>:docs/workspace/evidence/v26-keyboard-parity-2026-12-01/cubi-shortcut-catalogue.tsv | cut -f1,2, then column 2 diffed
+ran_utc=2026-12-15T17:12:07Z
+shortcut.new	old=1959	new=2013	delta=54
+shortcut.open	old=1960	new=2014	delta=54
+shortcut.close-window	old=1963	new=2017	delta=54
+shortcut.print	old=1964	new=2018	delta=54
+shortcut.save-layout	old=1965	new=2019	delta=54
+shortcut.undo	old=1966	new=2020	delta=54
+shortcut.redo	old=1967	new=2021	delta=54
+shortcut.cut	old=1968	new=2022	delta=54
+shortcut.copy	old=1969	new=2023	delta=54
+shortcut.paste	old=1970	new=2024	delta=54
+shortcut.delete	old=1971	new=2025	delta=54
+shortcut.insert	old=1972	new=2026	delta=54
+shortcut.find	old=1973	new=2027	delta=54
+shortcut.select-all	old=1974	new=2028	delta=54
+shortcut.find-next	old=1975	new=2029	delta=54
+shortcut.refresh	old=1976	new=2030	delta=54
+shortcut.refresh-ctrl-r	old=1980	new=2034	delta=54
+shortcut.schedule	old=1981	new=2035	delta=54
+shortcut.leveling	old=1995	new=2049	delta=54
+shortcut.commit	old=1996	new=2050	delta=54
+shortcut.expand-all	old=1997	new=2051	delta=54
+shortcut.collapse-all	old=1998	new=2052	delta=54
+shortcut.help	old=1999	new=2053	delta=54
+shortcut.documentation	old=2002	new=2056	delta=54
+shortcut.online-help	old=2006	new=2060	delta=54
+shortcut.about	old=2010	new=2064	delta=54
+distinct_delta_value=54 rows=26
+distinct_delta_values=1

@@ -1,4 +1,10 @@
-"""Step 53 puts the two out-of-registry summarize registers under a version.
+"""Step 54 puts the two out-of-registry summarize registers under a version.
+
+The version is 54, not 53: main claimed 53 with ``external-application-dictionary``
+(TOOLS-003, #2485, commit 8029bf5d5) at 00:10Z on 2026-12-16, after this unit measured a
+zero-overlap merge against main ``45438e72a``. Rule 2 asks for the next free version, and
+that number is a shared ledger position, not a private constant, so this file moves with
+the registry instead of asserting an older one.
 
 Tools > Summarize keeps its rollup and its run state in ``project_summary_rollup`` and
 ``project_summarize_state``. Those two tables reached the production database on
@@ -20,7 +26,7 @@ produced a schema the deployment does not have.
 These tests pin the step to the shape that remedy has to keep: it is the newest version
 of a contiguous registry, its body is the store's own three statements executed
 unchanged and in dependency order, every one of them additive, applied exactly once on a
-database recorded through step 52, never re-run once recorded, and - against a real
+database recorded through the step before it, never re-run once recorded, and - against a real
 PostgreSQL - converging the registers *without* changing the structural fingerprint the
 out-of-registry DDL had already produced. Each static assertion is paired with a control
 that planted breakage must trip, so a green run means the comparator actually looked.
@@ -47,7 +53,7 @@ from construction_pm.summarize_persistence import (
     CREATE_PROJECT_SUMMARY_ROLLUP_PROJECT_INDEX,
 )
 
-_STEP = _STEP_VERSION = 53
+_STEP = _STEP_VERSION = 54
 _STEP_NAME = "summarize-store-registers"
 _ROLLUP_COLUMNS = (
     "tenant_id", "project_id", "wbs_id", "level", "units", "actual_units",
@@ -224,8 +230,8 @@ def test_a_planted_breakage_trips_every_comparator_above() -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_a_database_recorded_through_step_52_applies_exactly_53() -> None:
-    connection = _LedgerConnection(_recorded(52))
+def test_a_database_recorded_through_the_previous_step_applies_exactly_54() -> None:
+    connection = _LedgerConnection(_recorded(_STEP_VERSION - 1))
 
     report = apply_migrations(connection)  # type: ignore[arg-type]
 
@@ -236,13 +242,13 @@ def test_a_database_recorded_through_step_52_applies_exactly_53() -> None:
     assert sorted(report.already_applied) == list(range(1, _STEP_VERSION))
     # The double answers the ledger read from its fixed fixture, so it still reports the
     # recorded maximum; the row the boot wrote is asserted on the real database instead.
-    assert report.ledger_version == 52
+    assert report.ledger_version == _STEP_VERSION - 1
     sql = connection.statements()
     assert "CREATE TABLE IF NOT EXISTS project_summary_rollup" in sql
     assert "CREATE TABLE IF NOT EXISTS project_summarize_state" in sql
 
 
-def test_a_recorded_step_53_is_never_re_run() -> None:
+def test_a_recorded_step_54_is_never_re_run() -> None:
     connection = _LedgerConnection(_recorded(_STEP_VERSION))
 
     report = apply_migrations(connection)  # type: ignore[arg-type]
@@ -318,7 +324,7 @@ def _indexes(connection, table: str) -> set[str]:
 def test_a_cold_boot_creates_both_registers_exactly_as_the_store_describes_them() -> None:
     """The registry alone now produces the deployed shape, on a real database."""
 
-    schema = f"cubi_step53_boot_{uuid.uuid4().hex[:10]}"
+    schema = f"cubi_step54_boot_{uuid.uuid4().hex[:10]}"
     admin, connection = _connect(schema)
     try:
         report = apply_migrations(connection)
@@ -352,7 +358,7 @@ def test_a_cold_boot_creates_both_registers_exactly_as_the_store_describes_them(
 def test_the_step_converges_the_out_of_registry_shape_without_moving_it() -> None:
     """The deployment's own history, replayed: hand-applied DDL, then the new step.
 
-    Steps 1..52 on an empty database do not create the two registers - that is the
+    Steps 1..53 on an empty database do not create the two registers - that is the
     deployed gap. Issuing the store's statements by hand reproduces exactly what the
     2026-12-14 session did, and the next boot has to converge them onto a version
     without changing one column of what the deployment already has. A further idle
@@ -360,12 +366,14 @@ def test_the_step_converges_the_out_of_registry_shape_without_moving_it() -> Non
     its known side effect is closed by the step, not by re-baselining a hash.
     """
 
-    schema = f"cubi_step53_conv_{uuid.uuid4().hex[:10]}"
+    schema = f"cubi_step54_conv_{uuid.uuid4().hex[:10]}"
     admin, connection = _connect(schema)
     try:
-        before = apply_migrations(connection, steps=PRODUCTION_STEPS[:52])
+        before = apply_migrations(connection, steps=PRODUCTION_STEPS[:_STEP_VERSION - 1])
         assert before.failed == (), before.failed
-        assert [step["version"] for step in before.applied] == list(range(1, 53))
+        assert [step["version"] for step in before.applied] == list(
+            range(1, _STEP_VERSION)
+        )
         gap = _tables(connection)
         assert not {"project_summary_rollup", "project_summarize_state"} & gap
         assert "activity_master" in gap
@@ -391,7 +399,7 @@ def test_the_step_converges_the_out_of_registry_shape_without_moving_it() -> Non
         assert idle.drift is None, idle.drift
         rows = connection.execute(
             "SELECT version, name, body_hash IS NOT NULL, structure_hash IS NOT NULL"
-            " FROM cubi_schema_migration WHERE version = 53"
+            " FROM cubi_schema_migration WHERE version = 54"
         ).fetchall()
         assert len(rows) == 1 and rows[0][1] == _STEP_NAME
         assert rows[0][2] is True  # the ledger records the step's own body hash

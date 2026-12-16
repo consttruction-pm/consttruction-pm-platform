@@ -1,0 +1,8 @@
+TOOLS-003 combined-head gates (compile, served witness, apps/web suite, Chromium witness)
+HEAD=c6b2ba486  merged main = 1ab097a32 (SC-30 #2469 + AI-assistant tools #2468) on c4c69644c (CB-34b #2471)
+shared files both sides moved: project_lifecycle_routes.py, preview/runtime.py
+started_utc=2026-12-15T17:18:37Z
+== compile sweep ==
+gate_compile round=1 FREE_GB=2.26 BUSY_NODE=0 PYTHON=1 CHROME=0 need_free>=0.6 busy_allowed_over=0.6 ok=yes via=idle
+gate_compile round=2 FREE_GB=2.2 BUSY_NODE=0 PYTHON=1 CHROME=0 need_free>=0.6 busy_allowed_over=0.6 ok=yes via=idle
+gate_compile granted at round 2: FREE_GB=2.2 BUSY_NODE=0 PYTHON=1 CHROME=0 via=idle

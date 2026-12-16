@@ -1,0 +1,12 @@
+TOOLS-003 combined-head gates (compile, served witness, apps/web suite, Chromium witness)
+HEAD=86089397b  merged main = bb9cb6863 (CB-35 #2474 + assistant tools #2476 #2477 #2479) on 0da8ff9f8
+shared files both sides moved: workspace-desktop-shell.ts, workspace-desktop-shell.test.ts, production_runtime.py, preview/runtime.py
+attribution=/c/Users/SAAM FF/Documents/GitHub/cubi-line3-tools003/docs/workspace/evidence/line3-tools003-external-applications-2026-12-15/tools003-86089397b-merge-attribution.txt
+gate rule = free physical RAM AND available commit; legs3 died with MemoryError on RAM alone
+started_utc=2026-12-15T17:28:05Z
+== compile sweep ==
+gate_compile_a1 round=1 FREE_GB=2.15 COMMIT_GB=0.61 BUSY_NODE=0 PYTHON=1 CHROME=0 need_free>=1.0 need_commit>=1.2 ok=no
+gate_compile_a1 round=2 FREE_GB=2.22 COMMIT_GB=0.92 BUSY_NODE=0 PYTHON=1 CHROME=0 need_free>=1.0 need_commit>=1.2 ok=no
+gate_compile_a1 round=3 FREE_GB=1.8 COMMIT_GB=0.43 BUSY_NODE=0 PYTHON=1 CHROME=0 need_free>=1.0 need_commit>=1.2 ok=no
+gate_compile_a1 round=4 FREE_GB=2.2 COMMIT_GB=0.81 BUSY_NODE=0 PYTHON=1 CHROME=0 need_free>=1.0 need_commit>=1.2 ok=no
+gate_compile_a1 round=5 FREE_GB=1.9 COMMIT_GB=0.54 BUSY_NODE=0 PYTHON=2 CHROME=0 need_free>=1.0 need_commit>=1.2 ok=no

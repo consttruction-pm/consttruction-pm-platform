@@ -61,8 +61,15 @@ CANONICAL_CAPABILITY_PERMISSIONS = {
     # project.schedule.
     "calendar.read": "project.read",
     "calendar.working_days.update": "project.write",
+    "change.draft_request": "project.write",
     "change.history.read": "project.read",
+    # The compliance surface reads stored data and appends only the checker's own
+    # immutable report row, so it answers on the same grant the Project Checker
+    # dialog uses (project.read) rather than a write the tool never performs.
+    "compliance.rule_set": "project.read",
+    "compliance.run_checks": "project.read",
     "evm.summary": "project.read",
+    "field.log_event": "project.write",
     "form_approval_status": "form.read",
     "form_clone": "form.create",
     "form_compare_versions": "form.read",
@@ -121,7 +128,15 @@ CANONICAL_CAPABILITY_PERMISSIONS = {
     "resource.assignment.create": "project.write",
     "resource.capacity": "project.read",
     "resource.leveling": "project.schedule",
+    # Both risk tools read the canonical register; ``risk.identify`` additionally reads the
+    # newest stored checker run without starting one, so neither performs a write and both
+    # answer on the grant the Risks window's read path uses.
+    "risk.identify": "project.read",
+    "risk.register_read": "project.read",
     "schedule.critical_path": "project.read",
+    "schedule.health_summary": "project.read",
+    "resource.check_availability": "project.read",
+    "scenario.simulate_impact": "project.write",
     "wbs.tree": "project.read",
 }
 
