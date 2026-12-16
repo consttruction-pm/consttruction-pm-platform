@@ -3,7 +3,7 @@ shape        GREEN
 determinism  GREEN
 splice       GREEN
 prose        GREEN
-    base=98d224a500c8494564c8bc2b11bba0614c9f758e head=HEAD changed_paths=20
+    base=98d224a500c8494564c8bc2b11bba0614c9f758e head=HEAD changed_paths=21
       note matrix_lines=501 -> 580 (+80/-1)
       note repair_line_verified original_sha=185ea04c added_chars=130
       note requirement_status_column_unchanged rows=135 verified=7
@@ -11,7 +11,7 @@ prose        GREEN
       note section_2.3_block_identical prose=62 table=14 block_lines=76
       note added_lines=78 carrying_non_ascii=1 kinds=17 net_new_non_ascii=none
     SCOPE=GREEN
-    clean=GREEN paths=21
+    clean=GREEN paths=22
     mutant status_token_moved          guard_fired=True  ['deleted_lines=2_expected_1', 'replace_ops=2_expected_one_1_for_1']
     mutant second_edited_line          guard_fired=True  ['repair_line_differs_beyond_the_documented_clause']
     mutant repair_removed              guard_fired=True  ['deleted_lines=0_expected_1', 'replace_ops=0_expected_one_1_for_1']
@@ -23,11 +23,12 @@ prose        GREEN
     restored=GREEN
     SELFTEST=GREEN planted=8 uncaught=0
 scope        GREEN
-  merge_base=98d224a500c authored=20
+  merge_base=98d224a500c authored=21
   1034ea1fb08dcc3e  445970 B  docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md
   d2a93fba23a88062   1420 B  e/history-row.md
-  1404363dac6e437f   8973 B  e/ledger-witness-audit.md
+  63f74efe43c8dbe4  10607 B  e/ledger-witness-audit.md
   144866ffe6a60b86  16013 B  e/ledger-witness-gate.py
+  5d34cc365b82a650  11312 B  e/ledger-witness-landing-proof.py
   95863dcb57a98a7c  12785 B  e/ledger-witness-reach.py
   520aac42d5548ec3  16487 B  e/ledger-witness-scope.py
   81f6eb4ecedb31e5   5954 B  e/ledger-witness-splice.py
@@ -40,17 +41,17 @@ scope        GREEN
   aff9fd9e9666633f   1913 B  e/witness-census-head.txt
   5e15cb621e9b381b   7011 B  e/witness-census-verified.json
   aaffb77bd56eb874   1965 B  e/witness-census-verified.txt
-  2f5ac94d5181a974   3430 B  e/witness-gate.txt
+  77d9b6a0f8e75f31   3430 B  e/witness-gate.txt
   fbf2d9003f3c1f33   3203 B  e/witness-github-resolution.txt
   0d060323b4677297   1042 B  e/witness-shape.txt
   9452b9c4eb40812f   2206 B  e/witness-table.md
 digest       GREEN
 
-compile      GREEN files=4 all_parse
+compile      GREEN files=5 all_parse
 shape        GREEN exit=0 missing=none
 determinism  GREEN twice_identical=True matches_committed=True sha256_16=1e2b7a32b9bee0e1
 splice       GREEN exit=1 refused=True out=['VERDICT=REFUSED reason=section_2.3_already_present']
 prose        GREEN claims=23 unverified=none coherent=True repair_effect=True
 scope        GREEN scope_exit=0 selftest_exit=0 planted=8 uncaught=0
-digest       GREEN files=20 out_of_scope=none
+digest       GREEN files=21 out_of_scope=none
 GATE=GREEN legs=7 red=0
