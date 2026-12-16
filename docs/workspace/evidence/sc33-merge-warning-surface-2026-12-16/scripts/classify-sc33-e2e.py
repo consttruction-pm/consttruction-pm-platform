@@ -106,6 +106,29 @@ def classify(e2e, watch, data):
            ["last line: %s" % tail[:120], "%d scenario rows recorded so far" % len(rows)]
 
 
+def exit_code_for(verdict, probe_rc=0):
+    """The code a witness lane should leave with, given what the run proves rather than what node returned.
+
+    This table lives here because this file is the unit's only authority on what an S15 run means, and the lane that
+    produced the run must not invent a second rule: `sc33-watch.py` asks for this number instead of deriving one, and
+    `stage-sc33-evidence.py` reads the same verdict from the same source.
+
+    `PASS` keeps the probe's own code, so a green claim can never arrive through a non-zero exit; `PRODUCT RED` is a
+    failure even when the probe exited 0, which is the inversion this lane has been bitten by; `ENVIRONMENT STOP` and
+    `INCOMPLETE` get 10 because the window is owed a rerun and 0 would read as evidence; `NOT RUN` gets 11 because a
+    lane that never opened a browser has no claim to judge at all.
+    """
+    if verdict == "PASS":
+        return probe_rc
+    if verdict == "PRODUCT RED":
+        return probe_rc if probe_rc else 1
+    if verdict in ("ENVIRONMENT STOP", "INCOMPLETE"):
+        return 10
+    if verdict == "NOT RUN":
+        return 11
+    return 1
+
+
 def read():
     e2e = E2E.read_text(encoding="utf-8", errors="replace") if E2E.is_file() else None
     watch = WATCH.read_text(encoding="utf-8", errors="replace") if WATCH.is_file() else ""
@@ -168,6 +191,20 @@ def selftest():
             bad += 1
             print("       ! a verdict with no reason is not a verdict")
     print("CLASSIFY SELFTEST %s (%d states, %d wrong)" % ("PASS" if bad == 0 else "FAIL", len(cases), bad))
+    # The exit-code table is judged too, and by the states a lane actually hits. `PASS` with a non-zero probe exit must
+    # stay non-zero (the conflict is the lane's to report, not this table's to bury), while a run that proved nothing
+    # must never be able to return 0 — that is the whole reason the mapping is here instead of in the watcher.
+    codes = [("PASS", 0, 0), ("PASS", 7, 7), ("PRODUCT RED", 0, 1), ("PRODUCT RED", 5, 5),
+             ("ENVIRONMENT STOP", 0, 10), ("ENVIRONMENT STOP", 1, 10), ("INCOMPLETE", 0, 10),
+             ("NOT RUN", 0, 11), ("SOMETHING NEW", 0, 1)]
+    for v, prc, want in codes:
+        got = exit_code_for(v, prc)
+        ok = got == want
+        bad += 0 if ok else 1
+        print("%-16s want=%-16s got=%-16s %s | exit-code map for %s with probe rc %s"
+              % ("code", want, got, "OK" if ok else "WRONG", v, prc))
+    print("CLASSIFY SELFTEST %s (%d states + %d codes, %d wrong)"
+          % ("PASS" if bad == 0 else "FAIL", len(cases), len(codes), bad))
     # The exit code is the instrument's verdict for a shell. The first version of this line read `0 if bad else 1`,
     # which exited 0 on a FAIL and 1 on a PASS — exactly the inversion that makes a chained gate trust a red.
     return 0 if bad == 0 else 1
@@ -188,4 +225,17 @@ for r in why:
     print("  - %s" % r)
 for l in ev:
     print("  . %s" % l)
+# `--probe-rc N` + `--exit-code`: the witness lane asks for the code instead of inventing one. The plain invocation
+# keeps its historical shape (0 for PASS, 1 otherwise) so any caller that already reads only the printed verdict line is
+# undisturbed; the mapping is opt-in per call, which is also what makes it testable from the outside.
+probe_rc = 0
+if "--probe-rc" in sys.argv:
+    try:
+        probe_rc = int(sys.argv[sys.argv.index("--probe-rc") + 1])
+    except (IndexError, ValueError):
+        print("BAD_ARG --probe-rc needs an integer, using 0")
+code = exit_code_for(verdict, probe_rc)
+print("EXIT_CODE %d map_verdict=%s probe_rc=%s" % (code, verdict, probe_rc))
+if "--exit-code" in sys.argv:
+    sys.exit(code)
 sys.exit(0 if verdict == "PASS" else 1)

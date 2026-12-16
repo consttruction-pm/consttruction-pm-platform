@@ -24,6 +24,7 @@ import glob
 import hashlib
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -36,6 +37,10 @@ PROBE_LOG = GATES / "sc33-probe.log"
 ROOT = Path(r"C:\Users\SAAM FF\Documents\GitHub\cubi-line2-sc33")
 WEB = ROOT / "apps" / "web"
 PROBE = WEB / "e2e" / "projects-scenario-e2e.mjs"
+# The classifier lives with the unit's evidence, not in the lane folder: this file is copied to `sc33-witness-build/`
+# and run from there, so the judge has to be addressed by its committed path or the lane would be grading itself.
+CLF = (ROOT / "docs" / "workspace" / "evidence" / "sc33-merge-warning-surface-2026-12-16"
+       / "scripts" / "classify-sc33-e2e.py")
 SRC = WEB / "src"
 LANDING = WEB / "dist" / "web" / "src" / "landing-entry.js"
 BUNDLE = WEB / "dist" / "web" / "src" / "main.bundle.js"
@@ -64,8 +69,10 @@ def _fatal(kind, value, tb):
 
     The watcher is spawned detached from the build lane and its console is not captured, so a crash here would otherwise
     leave a log that stops mid-sentence — the shape #2480's `carried7` queue produced, and the reason the witness lane is
-    given the same treatment. Planned exits (`sys.exit(2..5)` for a refused window or a stale bundle) are not errors and
-    never reach this hook; only an unexpected one does, and then `rc` is the interpreter's own 1.
+    given the same treatment. Planned exits are not errors and never reach this hook: 2..5 refuse to spend a window
+    (already armed, ceiling, stale build, dirty tree) and 10/11 report what the classifier concluded, and every one of
+    those writes its own `EXIT rc=` line before leaving. Only an unexpected exception reaches here, and then `rc` is the
+    interpreter's own 1.
     """
     import traceback
     try:
@@ -169,12 +176,15 @@ ok, why = build_state()
 print("build pre-flight:", why, flush=True)
 if not ok:
     print("ABORT the queue is not armed without a built web app — no window can be spent on exit 2", flush=True)
+    log("EXIT rc=4 refused before the queue: %s" % why[:200])
     sys.exit(4)
 head, dirty = tree_state()
 print("tree:", head[:9], "dirty" if dirty else "clean", flush=True)
 if dirty:
     print("ABORT the evidence would record this head while the worktree still holds uncommitted work: %s"
           % dirty.splitlines()[0][:120], flush=True)
+    log("EXIT rc=5 refused before the queue: dirty worktree at %s, first row %s"
+        % (head[:9], dirty.splitlines()[0][:140]))
     sys.exit(5)
 
 if LOCK.is_file():
@@ -182,6 +192,7 @@ if LOCK.is_file():
     pid = holder.split(":")[0] if holder.split(":")[0].isdigit() else "-1"
     if ps("if (@(Get-Process -Id %s -ErrorAction SilentlyContinue).Count -gt 0) {'ALIVE'} else {'GONE'}" % pid) == "ALIVE":
         print("ABORT this lane's queue is already armed:", holder, flush=True)
+        log("EXIT rc=2 refused: this lane's queue is already armed by %s" % holder[:60])
         sys.exit(2)
     print("stale lock from", holder, "— its process is gone", flush=True)
 LOCK.write_text("%d:armed %s\n" % (os.getpid(), time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())), encoding="utf-8")
@@ -215,6 +226,7 @@ while time.time() - t0 < CEILING_S:
 else:
     log("CEILING after %dm — re-launch detached, keep waiting" % int((time.time() - t0) // 60))
     LOCK.unlink(missing_ok=True)
+    log("EXIT rc=3 ceiling reached with no window; the queue lock is released so the next arm is not blocked")
     sys.exit(3)
 
 log("WINDOW_OPEN free=%.2fGB after %ds — running the shipped scenario probe" % (f, time.time() - t0))
@@ -256,5 +268,47 @@ if ev.is_file():
             log("  parked screenshot", shot, (art / shot).stat().st_size, "bytes")
 else:
     log("no projects-scenario-evidence.json under", art)
+
+
+def classified():
+    """(verdict, exit code, reasons) from this unit's classifier, asked inside the window — or (None, None, why-not).
+
+    The probe's exit code is not the claim. `projects-scenario-e2e.mjs` has historically exited 0 with a failure row
+    printed, and `classify-sc33-e2e.py` exists so that a browser killed by memory pressure cannot be read as a product
+    red — the same instrument `stage-sc33-evidence.py` consults. So the lane passes its own `--probe-rc` and adopts the
+    number the classifier's table returns, rather than keeping a second rule about what means success. Asking here, in
+    the window, costs one subprocess and records the judgement while the RAM state and the artifact folder are still the
+    ones this run produced.
+    """
+    if not CLF.is_file():
+        return None, None, "no %s under %s" % (CLF.name, CLF.parent)
+    try:
+        # `--live` takes the cubi-gates root and appends this lane's folder itself, exactly as the staging tool calls it.
+        r = subprocess.run([sys.executable, "-X", "utf8", "-B", str(CLF), "--live", str(GATES.parent),
+                            "--probe-rc", str(rc), "--exit-code"],
+                           capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=180)
+    except Exception as exc:
+        return None, None, "the classifier call failed: %s" % type(exc).__name__
+    verdict = re.findall(r"^VERDICT: (\S.*)$", r.stdout or "", re.M)
+    code = re.findall(r"^EXIT_CODE (\d+) ", r.stdout or "", re.M)
+    if not verdict or not code:
+        return None, None, "no VERDICT/EXIT_CODE line came back (its rc=%s)" % r.returncode
+    why = [l[2:].strip() for l in (r.stdout or "").split("\n") if l.startswith("  - ")][:4]
+    return verdict[-1], int(code[-1]), "; ".join(why) or "no reasons printed"
+
+
+verdict, code, why = classified()
+if code is None:
+    # The absence of a judgement is stated, not smoothed over: the lane falls back to the probe's code and says so.
+    log("CLASSIFIED unavailable %s — exiting on the probe's own code %s" % (why, rc))
+    code = rc
+else:
+    log("CLASSIFIED in-window %s exit=%d (probe exit %s) | %s" % (verdict, code, rc, why[:180]))
+    if verdict == "PASS" and rc:
+        log("CLASSIFIED_CONFLICT the classifier reads a pass while the probe exited %s, so the adopted code is %s — "
+            "a green claim needs both views to agree" % (rc, code))
+    if code == 10:
+        log("RERUN_OWNED this window produced %s, so it witnesses nothing about the warning surface" % verdict)
+log("EXIT rc=%d probe_exit=%s classified=%s" % (code, rc, verdict or "unavailable"))
 LOCK.unlink(missing_ok=True)
-sys.exit(rc)
+sys.exit(code)
