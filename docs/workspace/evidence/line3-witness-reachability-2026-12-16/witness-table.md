@@ -1,4 +1,4 @@
-| Witness pointer cited for | Cited in section 2.1 as | Cited as | Class against `origin/main` | Section 2.1 lines | PR numbers in that row | Evidence bundles resolve |
+| Witness pointer cited for | Cited in section 2.1 as | Cited as | Class against `98d224a50` | Section 2.1 lines | PR numbers in that row | Evidence bundles resolve |
 |---|---|---|---|---|---|---|
 | WS-001 | `06aa8768` / `06aa8768712ff624fae153960006a1d36472b448` | commit: l) verified code ` | on main | 197 | none | `workspace-shell-v26-2026-11-13` yes |
 | WS-008 | `cb9e931f` / `cb9e931f65ca8d81616f15f84be0f0b9514f1da9` | commit: r) verified code ` | branch commit off main | 201 | none | `workspace-responsive-v26-2026-11-13` yes |

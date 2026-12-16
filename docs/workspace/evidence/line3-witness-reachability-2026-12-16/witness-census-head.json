@@ -9,7 +9,7 @@
   "docs/workspace/evidence/workspace-responsive-v26-2026-11-13": true,
   "docs/workspace/evidence/workspace-shell-v26-2026-11-13": true
  },
- "history_rows_scanned": 117,
+ "history_rows_scanned": 118,
  "per_row": {
   "ACT-018": [
    {
@@ -20,7 +20,7 @@
     "class": "absent from this clone",
     "cue": "t) verified code `",
     "info": "",
-    "line": 218,
+    "line": 219,
     "prs": [],
     "token": "2b9bec96"
    },
@@ -32,7 +32,7 @@
     "class": "absent from this clone",
     "cue": "odesha`/`githead` `",
     "info": "",
-    "line": 218,
+    "line": 219,
     "prs": [],
     "token": "2b9bec966b3c4cfaf57baf4e4be1ed1cdda51771"
    }
@@ -46,7 +46,7 @@
     "class": "absent from this clone",
     "cue": "t) verified code `",
     "info": "",
-    "line": 218,
+    "line": 219,
     "prs": [],
     "token": "2b9bec96"
    },
@@ -58,7 +58,7 @@
     "class": "absent from this clone",
     "cue": "odesha`/`githead` `",
     "info": "",
-    "line": 218,
+    "line": 219,
     "prs": [],
     "token": "2b9bec966b3c4cfaf57baf4e4be1ed1cdda51771"
    }
@@ -72,7 +72,7 @@
     "class": "branch commit off main",
     "cue": "e) verified code `",
     "info": "8d73a529e5bbee697b6507a26262d6eb54ef0a34",
-    "line": 202,
+    "line": 203,
     "prs": [],
     "token": "8d73a529"
    },
@@ -84,7 +84,7 @@
     "class": "branch commit off main",
     "cue": "odesha`/`githead` `",
     "info": "8d73a529e5bbee697b6507a26262d6eb54ef0a34",
-    "line": 202,
+    "line": 203,
     "prs": [],
     "token": "8d73a529e5bbee697b6507a26262d6eb54ef0a34"
    },
@@ -96,7 +96,7 @@
     "class": "absent from this clone",
     "cue": "wired_read code `",
     "info": "",
-    "line": 229,
+    "line": 230,
     "prs": [],
     "token": "0a56e7a"
    },
@@ -108,7 +108,7 @@
     "class": "absent from this clone",
     "cue": "records `githead` `",
     "info": "",
-    "line": 229,
+    "line": 230,
     "prs": [],
     "token": "0a56e7a29e2bfd700aeb9b7f0d98d39cbb899ff4"
    }
@@ -122,7 +122,7 @@
     "class": "branch commit off main",
     "cue": "p) verified code `",
     "info": "7c4b5a5bcbcec749fd1bd9abc6a792a9ca3a53e6",
-    "line": 200,
+    "line": 201,
     "prs": [],
     "token": "7c4b5a5b"
    },
@@ -134,7 +134,7 @@
     "class": "branch commit off main",
     "cue": "odesha`/`githead` `",
     "info": "7c4b5a5bcbcec749fd1bd9abc6a792a9ca3a53e6",
-    "line": 200,
+    "line": 201,
     "prs": [],
     "token": "7c4b5a5bcbcec749fd1bd9abc6a792a9ca3a53e6"
    }
@@ -148,7 +148,7 @@
     "class": "absent from this clone",
     "cue": "quals the digest of the answer that run returned \u2014 `185ea04c\u2026` at 09:39:25.893z (en) and `",
     "info": "",
-    "line": 150,
+    "line": 151,
     "prs": [
      "2412"
     ],
@@ -158,11 +158,25 @@
     "bundles": [
      "docs/workspace/evidence/line2-sch006-population-browser-2026-12-12"
     ],
+    "cite": "commit",
+    "class": "on main",
+    "cue": "was squash-merged as `",
+    "info": "14f229382766657d8ea956feb959b744d9bf7edb",
+    "line": 151,
+    "prs": [
+     "2412"
+    ],
+    "token": "14f229382766"
+   },
+   {
+    "bundles": [
+     "docs/workspace/evidence/line2-sch006-population-browser-2026-12-12"
+    ],
     "cite": "identifier",
     "class": "absent from this clone",
     "cue": "equals the digest of the answer that run returned \u2014 `",
     "info": "",
-    "line": 150,
+    "line": 151,
     "prs": [
      "2412"
     ],
@@ -176,7 +190,7 @@
     "class": "absent from this clone",
     "cue": "equals the digest in `sch-006-client-line-2100.txt` (`",
     "info": "",
-    "line": 150,
+    "line": 151,
     "prs": [
      "2412"
     ],
@@ -190,7 +204,7 @@
     "class": "branch commit off main",
     "cue": "the tested head `",
     "info": "c117e491db32bef64f358de2b84d9562808366e0",
-    "line": 150,
+    "line": 151,
     "prs": [
      "2412"
     ],
@@ -205,7 +219,7 @@
     "class": "on main",
     "cue": "was squash-merged into main as `",
     "info": "86d3218b032b581f7bf203e4933d792281229c87",
-    "line": 162,
+    "line": 163,
     "prs": [
      "2358"
     ],
@@ -221,7 +235,7 @@
     "class": "on main",
     "cue": "l) verified code `",
     "info": "06aa8768712ff624fae153960006a1d36472b448",
-    "line": 197,
+    "line": 198,
     "prs": [],
     "token": "06aa8768"
    },
@@ -233,7 +247,7 @@
     "class": "on main",
     "cue": "odesha`/`githead` `",
     "info": "06aa8768712ff624fae153960006a1d36472b448",
-    "line": 197,
+    "line": 198,
     "prs": [],
     "token": "06aa8768712ff624fae153960006a1d36472b448"
    }
@@ -247,7 +261,7 @@
     "class": "branch commit off main",
     "cue": "r) verified code `",
     "info": "cb9e931f65ca8d81616f15f84be0f0b9514f1da9",
-    "line": 201,
+    "line": 202,
     "prs": [],
     "token": "cb9e931f"
    },
@@ -259,7 +273,7 @@
     "class": "branch commit off main",
     "cue": "odesha`/`githead` `",
     "info": "cb9e931f65ca8d81616f15f84be0f0b9514f1da9",
-    "line": 201,
+    "line": 202,
     "prs": [],
     "token": "cb9e931f65ca8d81616f15f84be0f0b9514f1da9"
    }
@@ -270,7 +284,7 @@
  "tally": {
   "absent from this clone": 7,
   "branch commit off main": 7,
-  "on main": 3
+  "on main": 4
  },
  "verified_ids": [
   "ACT-018",

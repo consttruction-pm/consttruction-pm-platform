@@ -137,7 +137,7 @@ The source-page column identifies the section or chapter in the Version 26 HTML 
 
 | Date | ID | New status | Evidence |
 |---|---|---|---|
-| 2026-12-16 | witness-pointer reachability (no row closed by this entry) | no status change | Section 2.3 added: of the 9 commit citations in the section 2.1 rows behind the seven VERIFIED stamps, 2 name commits that `main` contains and 7 do not. Each of the 7 is a pull-request branch commit whose pull request merged and whose squash commit is named beside it in the new section; the 3 remaining hex-shaped tokens in those rows are run digests, not git objects, and are excluded from the count. Measured by `ledger-witness-reach.py` in `docs/workspace/evidence/line3-witness-reachability-2026-12-16/` against the `origin/main` commit recorded in that bundle's `witness-census-verified.txt`, with the server side of the claim in `witness-github-resolution.txt`. The aggregate over all 117 section 2.1 rows - 314 citations, 249 commit citations, 167 of them not ancestors of `main`, 82 rows affected - is in `witness-census-all.txt`. One repair was applied, to SCH-006's 2026-12-14 row, because that row is line 3's own: its tested-head pointer now also names the pull request and the landed squash commit, and the original sha is kept because it identifies the state that was tested. The six pointers owned by other delivery lines are named for their owners and were not edited. No status token moved, no witness was produced, and nothing in this entry promotes a row toward VERIFIED. |
+| 2026-12-16 | witness-pointer reachability (no row closed by this entry) | no status change | Section 2.3 added: of the 9 commit citations in the section 2.1 rows behind the seven VERIFIED stamps, 2 name commits that `main` contains and 7 do not. Each of the 7 is a pull-request branch commit whose pull request merged and whose squash commit is named in that subsection and in its `witness-github-resolution.txt`; the 3 further hex-shaped tokens in those rows are run digests, not git objects, and are excluded from the count. Measured by `ledger-witness-reach.py` in `docs/workspace/evidence/line3-witness-reachability-2026-12-16/` against the `origin/main` commit recorded in that bundle's `witness-census-verified.txt`, with the server side of the claim in `witness-github-resolution.txt`. The aggregate over all 117 section 2.1 rows - 314 citations, 249 commit citations, 167 of them not ancestors of `main`, 82 rows affected - is in `witness-census-all.txt`. One repair was applied, to SCH-006's 2026-12-14 row, because that row is line 3's own: its tested-head pointer now also names the pull request and the landed squash commit, and the original sha is kept because it identifies the state that was tested. The six pointers owned by other delivery lines are named for their owners and were not edited. No status token moved, no witness was produced, and nothing in this entry promotes a row toward VERIFIED. |
 | 2026-12-16 | evidence-bundle traceability (no row closed by this entry) | no status change | Section 2.2 added: 29 evidence directories on main dated 2026-12-10 or later were named nowhere in this file, against 19 that were. `ledger-bundle-map.py` in `docs/workspace/evidence/line3-evidence-bundle-map-2026-12-16/` derives each bundle's landing commit, PR, source paths touched and the matrix row ids the bundle itself names, and emits that table; 28 of the 29 are attributed to a register or row from that evidence (command-bar 6, scenario line 10, line 5 7, governance ledger 1, matrix rows RES-007 and DOC-002, bundle ids only 2) and `workbook-roundtrip-2026-12-14` is left unattributed because nothing in its name, contents or commit says otherwise. No requirement row moved and no token changed: this is a pointer, not a verdict. Note for anyone re-running the earlier gate: `ledger-matrix-scope.py` in the reconcile bundle assumes its own five history rows are the only ones above the copied tail, so this entry makes that window misalign and the tool reports `VERDICT=CHECK` with `main_rows_touched=0`; that is the drift this row causes, recorded in `ledger-scope-drift.txt`, not a product red. |
 | 2026-12-16 | PRO-002 (Apply Actuals — the half of the row that still read MISSING on main) | MISSING (Apply Actuals) → WIRED_WRITE (both halves) | Reconciled by the audit line. PR #2330 squash-merged as `5ddc866c4` at 2026-12-09T14:06:14Z and touched no ledger file, so the row contradicted main for a week. Legs exactly as that unit's own register states them (`apply-actuals-register.md`, gated head `d2804ec1b`), never summed: python 358 passed / 0 failed across 14 suites, web 159 passed / 0 failed across 8 files, live witness exit 0 with a stored `content_sha256`, socket witness on port 4188 with register read-back and the 400 not-forward refusal, web witness 90 PASS / 0 FAIL, `npm test` 1887 pass / 0 fail then preview-server 16 / 16. Open and therefore not VERIFIED: the register's own scope line (Engineering module only, Enterprise roles declared not implemented) and the owner's click on a deployed Preview. |
 | 2026-12-16 | TOOLS-001 (Tools > Project Checker) | MISSING → WIRED_WRITE | Reconciled by the audit line. PR #2370 squash-merged as `45438e72a` and touched no ledger row. 22 checks in `src/construction_pm/project_checker.py`, served at three routes under `/p6/project-checker` behind a module gate and a mutation gate, client `apps/web/src/workspace-project-checker.ts`; committed test functions on main: `tests/test_project_checker.py` 23, `tests/test_project_checker_persistence.py` 29, `tests/test_project_checker_routes.py` 18, `tests/test_project_checker_production_composition.py` 8. Open and therefore not VERIFIED: the six `OPEN_DECISIONS` entries in `src/construction_pm/project_checker_api.py:51` stay the owner's, and the evidence directory holds the audit plan but no served or browser witness transcript, so this row rests on merged code plus committed suites. |
@@ -331,15 +331,20 @@ working tree - extracts every hex-shaped token from each section 2.1 row, reads 
 in front of the token to decide whether the row means a commit or a content digest, and for each
 token reports one of four classes: `on main`, `branch commit off main`, `not a commit object`,
 `absent from this clone`. Running it at `origin/main` `98d224a50` over the seven `VERIFIED` rows:
-8 section 2.1 rows carry 17 pointer citations resolving to 12 distinct objects - 9 cited as commits
-and 3 as content digests - and of the 9 commit citations only 2 are ancestors of `main`
+8 section 2.1 rows carry 17 pointer citations resolving to 12 row-level groups over 11 distinct
+objects, since ACT-018 and ACT-019 share one pointer - 9 cited as commits and 3 as content digests -
+and of the 9 commit citations only 2 are ancestors of `main`
 (`06aa8768` for WS-001 and `86d3218b0` for SCH-006). The other 7 are not: 4 resolve as commits that
 `main` does not contain, and 3 are not in this clone at all. All 8 evidence bundles those rows name do
 exist at the ref.
 Across the whole of section 2.1 the same run reads 314 citations in 117 rows, 285 distinct objects,
 cue split 223 commit / 36 identifier / 26 bare, and 167 of the 249 commit-cited objects are not
 ancestors of `main`: 84 branch commits, 80 objects missing from this clone, and 3 tokens that resolve
-to a git object which is not a commit. 82 of the 117 rows hold at least one such pointer. Separately,
+to a git object which is not a commit. 82 of the 117 rows hold at least one such pointer. This unit is
+self-counting: its own section 2.1 entry is the 118th row and cites no hex token, and the pointer it adds
+to SCH-006's row resolves on `main`, so re-running the same command at the landed ref reads 315 citations
+in 118 rows, 250 of them commit citations, still 167 not ancestors of `main`, still 82 rows affected
+(`witness-census-all-head.txt`). Separately,
 12 tokens resolve to non-commit git objects (8 trees and 4 blobs); those are file and subtree digests
 cited as evidence, which is a legitimate citation form. The 3 counted among the commit citations are
 the heuristic's doing, not the matrix's: the DOC-002 row quotes the `src` and `apps` subtree ids of a
@@ -347,15 +352,19 @@ the heuristic's doing, not the matrix's: the DOC-002 row quotes the `src` and `a
 `:apps` from its landing proof, so the cue word in front of them is "merge" rather than "tree". The
 rule is a heuristic and is stated here rather than hidden.
 The missing objects are not fabricated. `witness-github-resolution.txt` in this bundle is the
-verbatim `gh api` transcript for the seven VERIFIED pointers that do not resolve from `main`. Each
-one exists on the server, is linked to a pull request that is `MERGED`, and that pull request's
+verbatim `gh api` transcript for the seven pointers that do not resolve from `main`, with WS-001's
+pointer that does resolve and the three rejected digest tokens kept as controls. Each of the seven
+exists on the server, is linked to a pull request that is `MERGED`, and that pull request's
 squash commit is an ancestor of `main`: `cb9e931f` is PR #1893 landed as `8c1c386f22e7`,
-`2b9bec96` is PR #1827 landed as `df696a6523b4` (cited by ACT-018 and ACT-019), `0a56e7a` is PR
-#1790 landed as `c57e58b6e932`, `8d73a529` is PR #1892 landed as `ed6059d503cf`, `7c4b5a5b` is PR
-#1894 landed as `b68452a3910c`, `c117e491d` is PR #2412 landed as `14f229382766`. The three remaining
-`absent from this clone` readings for SCH-006 (`0147bb5b`, `185ea04c`, `a1648ad9`) are the
-`data-population-digest` values that the row itself describes - run digests, not git objects - which
-is why the census files them under the digest cue and excludes them from the 9.
+`2b9bec96` is PR #1827 landed as `df696a6523b4` (cited by ACT-018 and ACT-019 as one shared pointer),
+`0a56e7a` is PR #1790 landed as `c57e58b6e932`, `8d73a529` is PR #1892 landed as `ed6059d503cf`,
+`7c4b5a5b` is PR #1894 landed as `b68452a3910c`, `c117e491d` is PR #2412 landed as `14f229382766`.
+Four of the seven are commit objects this clone holds and `main` does not contain; the other three
+groups are the two rows' shared `2b9bec96` and ACT-020's `0a56e7a`, which live only behind a
+pull-request ref this clone has not fetched, so no local command can read them. Separately,
+`0147bb5b`, `185ea04c` and `a1648ad9` are the `data-population-digest` values that the SCH-006 row
+itself describes - run digests, not git objects, which the API answers with HTTP 422 - and that is why
+the census files them under the digest cue and excludes them from the 9.
 Two things follow, and neither is a status change.
 The repair rule for this line, applied to the row line 3 owns: a pointer that a clone of `main`
 cannot resolve should name the pull request beside it, or cite the landed squash commit as well. The
@@ -373,7 +382,7 @@ owner may want the reachability rule added to whatever gate governs future `VERI
 The table below is `ledger-witness-reach.py --emit` output, not prose written by hand, so it can be
 reproduced at any ref with one command; re-running it against the same ref is byte-identical.
 
-| Witness pointer cited for | Cited in section 2.1 as | Cited as | Class against `origin/main` | Section 2.1 lines | PR numbers in that row | Evidence bundles resolve |
+| Witness pointer cited for | Cited in section 2.1 as | Cited as | Class against `98d224a50` | Section 2.1 lines | PR numbers in that row | Evidence bundles resolve |
 |---|---|---|---|---|---|---|
 | WS-001 | `06aa8768` / `06aa8768712ff624fae153960006a1d36472b448` | commit: l) verified code ` | on main | 197 | none | `workspace-shell-v26-2026-11-13` yes |
 | WS-008 | `cb9e931f` / `cb9e931f65ca8d81616f15f84be0f0b9514f1da9` | commit: r) verified code ` | branch commit off main | 201 | none | `workspace-responsive-v26-2026-11-13` yes |

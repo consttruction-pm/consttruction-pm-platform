@@ -12,8 +12,9 @@ working tree - extracts every hex-shaped token from each section 2.1 row, reads 
 in front of the token to decide whether the row means a commit or a content digest, and for each
 token reports one of four classes: `on main`, `branch commit off main`, `not a commit object`,
 `absent from this clone`. Running it at `origin/main` `98d224a50` over the seven `VERIFIED` rows:
-8 section 2.1 rows carry 17 pointer citations resolving to 12 distinct objects - 9 cited as commits
-and 3 as content digests - and of the 9 commit citations only 2 are ancestors of `main`
+8 section 2.1 rows carry 17 pointer citations resolving to 12 row-level groups over 11 distinct
+objects, since ACT-018 and ACT-019 share one pointer - 9 cited as commits and 3 as content digests -
+and of the 9 commit citations only 2 are ancestors of `main`
 (`06aa8768` for WS-001 and `86d3218b0` for SCH-006). The other 7 are not: 4 resolve as commits that
 `main` does not contain, and 3 are not in this clone at all. All 8 evidence bundles those rows name do
 exist at the ref.
@@ -21,7 +22,11 @@ exist at the ref.
 Across the whole of section 2.1 the same run reads 314 citations in 117 rows, 285 distinct objects,
 cue split 223 commit / 36 identifier / 26 bare, and 167 of the 249 commit-cited objects are not
 ancestors of `main`: 84 branch commits, 80 objects missing from this clone, and 3 tokens that resolve
-to a git object which is not a commit. 82 of the 117 rows hold at least one such pointer. Separately,
+to a git object which is not a commit. 82 of the 117 rows hold at least one such pointer. This unit is
+self-counting: its own section 2.1 entry is the 118th row and cites no hex token, and the pointer it adds
+to SCH-006's row resolves on `main`, so re-running the same command at the landed ref reads 315 citations
+in 118 rows, 250 of them commit citations, still 167 not ancestors of `main`, still 82 rows affected
+(`witness-census-all-head.txt`). Separately,
 12 tokens resolve to non-commit git objects (8 trees and 4 blobs); those are file and subtree digests
 cited as evidence, which is a legitimate citation form. The 3 counted among the commit citations are
 the heuristic's doing, not the matrix's: the DOC-002 row quotes the `src` and `apps` subtree ids of a
@@ -30,15 +35,19 @@ the heuristic's doing, not the matrix's: the DOC-002 row quotes the `src` and `a
 rule is a heuristic and is stated here rather than hidden.
 
 The missing objects are not fabricated. `witness-github-resolution.txt` in this bundle is the
-verbatim `gh api` transcript for the seven VERIFIED pointers that do not resolve from `main`. Each
-one exists on the server, is linked to a pull request that is `MERGED`, and that pull request's
+verbatim `gh api` transcript for the seven pointers that do not resolve from `main`, with WS-001's
+pointer that does resolve and the three rejected digest tokens kept as controls. Each of the seven
+exists on the server, is linked to a pull request that is `MERGED`, and that pull request's
 squash commit is an ancestor of `main`: `cb9e931f` is PR #1893 landed as `8c1c386f22e7`,
-`2b9bec96` is PR #1827 landed as `df696a6523b4` (cited by ACT-018 and ACT-019), `0a56e7a` is PR
-#1790 landed as `c57e58b6e932`, `8d73a529` is PR #1892 landed as `ed6059d503cf`, `7c4b5a5b` is PR
-#1894 landed as `b68452a3910c`, `c117e491d` is PR #2412 landed as `14f229382766`. The three remaining
-`absent from this clone` readings for SCH-006 (`0147bb5b`, `185ea04c`, `a1648ad9`) are the
-`data-population-digest` values that the row itself describes - run digests, not git objects - which
-is why the census files them under the digest cue and excludes them from the 9.
+`2b9bec96` is PR #1827 landed as `df696a6523b4` (cited by ACT-018 and ACT-019 as one shared pointer),
+`0a56e7a` is PR #1790 landed as `c57e58b6e932`, `8d73a529` is PR #1892 landed as `ed6059d503cf`,
+`7c4b5a5b` is PR #1894 landed as `b68452a3910c`, `c117e491d` is PR #2412 landed as `14f229382766`.
+Four of the seven are commit objects this clone holds and `main` does not contain; the other three
+groups are the two rows' shared `2b9bec96` and ACT-020's `0a56e7a`, which live only behind a
+pull-request ref this clone has not fetched, so no local command can read them. Separately,
+`0147bb5b`, `185ea04c` and `a1648ad9` are the `data-population-digest` values that the SCH-006 row
+itself describes - run digests, not git objects, which the API answers with HTTP 422 - and that is why
+the census files them under the digest cue and excludes them from the 9.
 
 Two things follow, and neither is a status change.
 
