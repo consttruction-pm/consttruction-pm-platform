@@ -213,7 +213,7 @@ def test_the_connector_qoder_launches_discovers_both(tmp_path, monkeypatch) -> N
     assert set(COMPLIANCE_TOOL_NAMES) <= ids, sorted(ids)
 
 
-def _assistant(tmp_path):
+def _assistant(tmp_path, checker_clock=None):
     import os
 
     os.environ["CUBI_AI_ACTIONS_ENABLED"] = "1"
@@ -232,12 +232,33 @@ def _assistant(tmp_path):
         )
         for name in COMPLIANCE_TOOL_NAMES
     )
+    tools = list(runtime.ai_action_tools)
+    if checker_clock is not None:
+        # ``run_id_for`` hashes the generation time to the second, so a reproducibility claim
+        # about "a retry inside the same second" cannot be measured against the wall clock:
+        # on a loaded machine the retry lands in the next second and the register gains a row.
+        # Rebuilding the two compliance tools over a pinned clock states the precondition the
+        # assertion actually depends on instead of hoping the machine is fast.
+        tools = [t for t in tools if t.tool_name not in COMPLIANCE_TOOL_NAMES]
+        tools.extend(
+            build_compliance_tools(
+                dependencies=build_compliance_dependencies(
+                    connection=runtime.connection,
+                    authorization_policy=default_project_policy(),
+                    clock=checker_clock,
+                ),
+                idempotency_store=SQLiteAIActionExecutionIdempotencyStore(
+                    runtime.connection
+                ),
+                transaction_manager=SQLiteTransactionManager(runtime.connection),
+            )
+        )
     action_store = SQLiteAIActionRuntimeStore(runtime.connection)
     action_runtime = AIActionRuntime(
         store=action_store,
         permission_adapter=UserConfiguredAIActionPermissionAdapter(lambda: grants),
         audit_sink=action_store,
-        tools=list(runtime.ai_action_tools),
+        tools=tools,
         transaction_manager=SQLiteTransactionManager(runtime.connection),
     )
     context = AIActionRuntimeContext(
@@ -341,7 +362,11 @@ def test_a_standard_question_is_refused_instead_of_answered_with_integrity_count
 
 
 def test_the_run_answers_from_the_register_and_is_reproducible(tmp_path) -> None:
-    runtime, orchestrator, context = _assistant(tmp_path)
+    from datetime import datetime, timedelta, timezone
+
+    # One pinned second for the assistant's runs, five minutes back for the seeded row.
+    moment = datetime(2026, 12, 16, 9, 0, tzinfo=timezone.utc)
+    runtime, orchestrator, context = _assistant(tmp_path, checker_clock=lambda: moment)
     try:
         first = _ask(orchestrator, context, "compliance.run_checks")
         assert first["contract_version"] == "ai-compliance-check.v1"
@@ -399,14 +424,12 @@ def test_the_run_answers_from_the_register_and_is_reproducible(tmp_path) -> None
 
         # The same state checked a minute earlier is the same findings under a different id.
         # The answer points at that stored report rather than calling this a new result.
-        from datetime import datetime, timedelta
-
         from construction_pm.project_checker_api import RunRequest
 
         earlier = build_compliance_dependencies(
             connection=runtime.connection,
             authorization_policy=default_project_policy(),
-            clock=lambda: datetime.now() - timedelta(minutes=5),
+            clock=lambda: moment - timedelta(minutes=5),
         ).checker
         seeded = earlier.run(scope, RunRequest(project_ids=(PROJECT_ID,)), actor_user_id="admin-1")
         assert seeded["digest"] == first["digest"]
@@ -415,6 +438,9 @@ def test_the_run_answers_from_the_register_and_is_reproducible(tmp_path) -> None
         assert third["digest"] == first["digest"]
         assert third["run_id"] == first["run_id"]
         assert third["prior_run_with_same_findings"] == seeded["run_id"]
+        # Two rows for three assistant runs and one seeded run: the same-second retries met the
+        # register's idempotent insert instead of adding copies of one report.
+        assert len(checker.list_runs(scope)["runs"]) == 2, checker.list_runs(scope)["runs"]
     finally:
         import os
 
