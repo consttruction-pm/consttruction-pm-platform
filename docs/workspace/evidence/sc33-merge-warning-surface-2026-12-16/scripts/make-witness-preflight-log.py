@@ -89,8 +89,13 @@ block("arm-sc33.ps1 -Pin deadbeef (wrong pin must abort, rc 1)",
        "-Pin", "deadbeef"], 1)
 block("run-gates-sc33.py armed without the flag (must stop at the order guard, rc 2)",
       [PY, "-B", str(S / "run-gates-sc33.py"), str(S / "guard.log")], 2)
-block("run-gates-sc33.py --preflight --ignore-order on the clean lane (must report the head and the leg list)",
+shutil.copy(str(STASH), str(LOG))
+block("run-gates-sc33.py --preflight --ignore-order with the tracked log present (must report head, deps, floors)",
       [PY, "-B", str(S / "run-gates-sc33.py"), str(S / "preflight.log"), "--preflight", "--ignore-order"], 0)
+LOG.unlink()
+block("run-gates-sc33.py --preflight --ignore-order with this log parked out (the tree guard must convict a "
+      "deletion, not only an edit)",
+      [PY, "-B", str(S / "run-gates-sc33.py"), str(S / "preflight-parked.log"), "--preflight", "--ignore-order"], 2)
 emit("lock left behind by the preflight: %s"
      % ("yes" if (S.parent / "sc33-gates.lock").exists() else "no"))
 emit("")
