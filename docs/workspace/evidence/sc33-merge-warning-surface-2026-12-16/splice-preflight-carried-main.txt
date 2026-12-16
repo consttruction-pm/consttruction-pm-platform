@@ -1,0 +1,54 @@
+SC-33 splice preflight, re-run after main was carried into the branch
+run at 2026-12-16T03:53Z
+
+The splice is the last edit this unit makes, and its anchors are line-addressed, so the question a carry raises is
+whether the ledger still looks like the ledger the instrument was written against. Two facts answer it before the log
+below: `git diff --name-only 25d56f0e4..HEAD -- docs/audit/fix-log-scenario.md` is empty, so main's arrival did not touch
+the ledger, and the instrument itself reads it at 213382 B with CRLF 2175 / bare LF 0 — the same shape the static gate
+reported before the carry and after it.
+
+The instrument is then run four times, always `--dry`, because the draft still holds the two heavy-leg fields:
+
+  A1  the live branch ledger, draft as committed        -> rc 2, the placeholder guard fires
+  A2  the live branch ledger, TODO waived               -> rc 2, today's ledger has no `### SC-32 ` header to follow
+  B1  the #2480 carry rehearsed in its own worktree     -> rc 0, the entry places after SC-32, result 232616 B / CRLF 2370 /
+      bare LF 0, the entry present once
+  B2  the instrument's fabricated-ledger selftest       -> rc 0, both refusal cases and the placement reproduce
+
+A2 and B1 are the same instrument one commit apart: it refuses the ledger this branch has today and places into the
+ledger the #2480 carry produces. Below is the wrapper's own output, unchanged.
+
+SC-33 splice preflight — which guard fires, and does placement survive the carry
+run at 2026-12-16T03:53:57Z with C:\Users\SAAM FF\Documents\GitHub\cubi-line2-sc33\docs\workspace\evidence\sc33-merge-warning-surface-2026-12-16\scripts\sc33-fixlog-splice.py
+
+The draft still holds the heavy-leg fields, so every run below is --dry. The first pair shows the TODO guard
+firing before placement; the second pair waives it so the placement rule itself is what is tested.
+
+=== A1. live branch ledger, draft as committed (expect the TODO guard) ===
+ABORT the draft still holds 2 TODO token(s); fill it from the heavy-leg logs first
+rc=2
+
+=== A2. live branch ledger, TODO waived (expect refusal for want of SC-32) ===
+ledger 213382 B, CRLF 2175, bare LF 0 | draft 8535 B with 0 CR of its own
+ABORT the ledger has 0 `### SC-32 ` headers; the entry has one known predecessor
+rc=2
+
+=== B1. post-carry ledger in the rehearsal worktree, TODO waived (expect a placement) ===
+ledger 223866 B, CRLF 2284, bare LF 0 | draft 8621 B with 94 CR of its own
+placement: appended: SC-32 is the last entry
+result 232616 B, CRLF 2370, bare LF 0, entry present once
+DRY RUN nothing written
+rc=0
+
+=== B2. the instrument's fabricated-ledger selftest ===
+case clean  -> placed between SC-32 and SC-30 (before the header '### SC-30 another one')
+case todo    -> refused as required: TODO token still in the draft
+case missing  -> refused as required: the ledger has 0 `### SC-32 ` headers; the entry has one known predecessor
+SELFTEST PASS
+rc=0
+
+verdict: A1 fires the placeholder guard (yes), A2 refuses today's ledger (yes), B1 places into the carried ledger (yes), B2 selftest passes (yes).
+
+Read: A2 and B1 are the same instrument one commit apart. It refuses the ledger this branch has today and
+places into the ledger #2480's carry produces, so the splice is not a step that gets improvised at window time.
+VERDICT: SPLICE LEDGER PREFLIGHT PASS
