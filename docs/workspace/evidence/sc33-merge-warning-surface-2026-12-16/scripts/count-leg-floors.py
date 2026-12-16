@@ -40,10 +40,13 @@ allt = 0
 for f in sorted(WEB.glob("*.test.ts")):
     allt += len(re.findall(r"^\s*await test\(|^test\(|^\s*test\(", f.read_text(encoding="utf-8"), re.M))
 print("   src/*.test.ts files %d, declared tests %d" % (len(list(WEB.glob('*.test.ts'))), allt))
-prev = ROOT / "apps" / "web" / "preview-server.test.mjs"
-if prev.is_file():
-    print("   preview-server.test.mjs %d" % len(re.findall(r"^\s*await test\(|^test\(", prev.read_text(encoding="utf-8"), re.M)))
 hs = ROOT / "apps" / "web" / "e2e" / "harness-selectors.test.mjs"
+hs_n = 0
 if hs.is_file():
-    print("   harness-selectors.test.mjs %d" % len(re.findall(r"^\s*await test\(|^test\(", hs.read_text(encoding="utf-8"), re.M)))
-print("   TOTAL G floor = %d" % allt)
+    hs_n = len(re.findall(r"^\s*await test\(|^test\(", hs.read_text(encoding="utf-8"), re.M))
+    print("   harness-selectors.test.mjs %d" % hs_n)
+prev_n = 0
+# `npm test` is four stages, and the runner sums the `tests N` line each stage prints. Say so in the same terms.
+prev_file = ROOT / "apps" / "web" / "preview-server.test.mjs"
+prev_n = len(re.findall(r"^\s*await test\(|^test\(", prev_file.read_text(encoding="utf-8"), re.M)) if prev_file.is_file() else 0
+print("   TOTAL G floor = src %d + preview-server %d + harness-selectors %d = %d" % (allt, prev_n, hs_n, allt + prev_n + hs_n))
