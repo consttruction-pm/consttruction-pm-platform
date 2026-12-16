@@ -1,7 +1,8 @@
-"""Step 54 puts the two out-of-registry summarize registers under a version.
+"""Step 55 puts the two out-of-registry summarize registers under a version.
 
-The version is 54, not 53: main claimed 53 with ``external-application-dictionary``
-(TOOLS-003, #2485, commit 8029bf5d5) at 00:10Z on 2026-12-16, after this unit measured a
+The version is 55. Main claimed 53 with ``external-application-dictionary`` (TOOLS-003,
+#2485, commit 8029bf5d5) at 00:10Z on 2026-12-16 and 54 with ``ai-coaching-session-store``
+(#2493, commit e4fdeb522) at 12:15Z the same day, both after this unit measured a
 zero-overlap merge against main ``45438e72a``. Rule 2 asks for the next free version, and
 that number is a shared ledger position, not a private constant, so this file moves with
 the registry instead of asserting an older one.
@@ -53,7 +54,7 @@ from construction_pm.summarize_persistence import (
     CREATE_PROJECT_SUMMARY_ROLLUP_PROJECT_INDEX,
 )
 
-_STEP = _STEP_VERSION = 54
+_STEP = _STEP_VERSION = 55
 _STEP_NAME = "summarize-store-registers"
 _ROLLUP_COLUMNS = (
     "tenant_id", "project_id", "wbs_id", "level", "units", "actual_units",
@@ -230,7 +231,7 @@ def test_a_planted_breakage_trips_every_comparator_above() -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_a_database_recorded_through_the_previous_step_applies_exactly_54() -> None:
+def test_a_database_recorded_through_the_previous_step_applies_exactly_55() -> None:
     connection = _LedgerConnection(_recorded(_STEP_VERSION - 1))
 
     report = apply_migrations(connection)  # type: ignore[arg-type]
@@ -248,7 +249,7 @@ def test_a_database_recorded_through_the_previous_step_applies_exactly_54() -> N
     assert "CREATE TABLE IF NOT EXISTS project_summarize_state" in sql
 
 
-def test_a_recorded_step_54_is_never_re_run() -> None:
+def test_a_recorded_step_55_is_never_re_run() -> None:
     connection = _LedgerConnection(_recorded(_STEP_VERSION))
 
     report = apply_migrations(connection)  # type: ignore[arg-type]
@@ -324,7 +325,7 @@ def _indexes(connection, table: str) -> set[str]:
 def test_a_cold_boot_creates_both_registers_exactly_as_the_store_describes_them() -> None:
     """The registry alone now produces the deployed shape, on a real database."""
 
-    schema = f"cubi_step54_boot_{uuid.uuid4().hex[:10]}"
+    schema = f"cubi_step55_boot_{uuid.uuid4().hex[:10]}"
     admin, connection = _connect(schema)
     try:
         report = apply_migrations(connection)
@@ -358,7 +359,7 @@ def test_a_cold_boot_creates_both_registers_exactly_as_the_store_describes_them(
 def test_the_step_converges_the_out_of_registry_shape_without_moving_it() -> None:
     """The deployment's own history, replayed: hand-applied DDL, then the new step.
 
-    Steps 1..53 on an empty database do not create the two registers - that is the
+    Steps 1..54 on an empty database do not create the two registers - that is the
     deployed gap. Issuing the store's statements by hand reproduces exactly what the
     2026-12-14 session did, and the next boot has to converge them onto a version
     without changing one column of what the deployment already has. A further idle
@@ -366,7 +367,7 @@ def test_the_step_converges_the_out_of_registry_shape_without_moving_it() -> Non
     its known side effect is closed by the step, not by re-baselining a hash.
     """
 
-    schema = f"cubi_step54_conv_{uuid.uuid4().hex[:10]}"
+    schema = f"cubi_step55_conv_{uuid.uuid4().hex[:10]}"
     admin, connection = _connect(schema)
     try:
         before = apply_migrations(connection, steps=PRODUCTION_STEPS[:_STEP_VERSION - 1])
@@ -399,7 +400,7 @@ def test_the_step_converges_the_out_of_registry_shape_without_moving_it() -> Non
         assert idle.drift is None, idle.drift
         rows = connection.execute(
             "SELECT version, name, body_hash IS NOT NULL, structure_hash IS NOT NULL"
-            " FROM cubi_schema_migration WHERE version = 54"
+            " FROM cubi_schema_migration WHERE version = 55"
         ).fetchall()
         assert len(rows) == 1 and rows[0][1] == _STEP_NAME
         assert rows[0][2] is True  # the ledger records the step's own body hash

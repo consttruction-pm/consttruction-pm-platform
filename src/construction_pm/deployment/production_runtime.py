@@ -92,6 +92,8 @@ from ..p6_persisted_resource_leveling_resolver import (
 from ..form_builder_api import FormBuilderAPI
 from ..ai_action_form_tools import FormToolDependencies
 from ..ai_action_risk_tools import build_risk_dependencies
+from ..ai_action_coaching_tools import build_coaching_dependencies
+from ..coaching_persistence import PostgresCoachingSessionStore
 from ..ai_action_report_intelligence_tools import ReportToolDependencies
 from ..ai_gateway import CapabilityRegistry, UniversalCapabilityGateway
 from ..ai_gateway_persistence import PostgresAIGatewayStore
@@ -1611,6 +1613,16 @@ class ProductionRuntime:
             budget_api=budget_api,
             cost_api=cost_api,
         )
+        # Coaching composes here because nothing about it runs at build time: the Postgres
+        # journal store issues no statement from its constructor, and the register itself arrives
+        # through migration step 54, which boot applies and startup health can then prove exists.
+        # The surface reads the approved reference bundle, so unlike the risk and compliance tools
+        # it needs no project register of this deployment.
+        ai_coaching_dependencies = build_coaching_dependencies(
+            session_store=PostgresCoachingSessionStore(connection),
+            authorization_policy=policy,
+            project_access=project_access,
+        )
 
         ai_action_runtime = AIActionRuntime(
             store=ai_action_store,
@@ -1650,6 +1662,7 @@ class ProductionRuntime:
                 # this is ``None``, so the deployed registry simply lacks the capability.
                 compliance=None,
                 risks=ai_risk_dependencies,
+                coaching=ai_coaching_dependencies,
                 activity_api=activity_api,
                 activity_delete=ActivityDeleteDependencies(
                     activity_repository=activity_repository,

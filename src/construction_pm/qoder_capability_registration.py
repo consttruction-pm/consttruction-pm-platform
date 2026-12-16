@@ -63,6 +63,14 @@ CANONICAL_CAPABILITY_PERMISSIONS = {
     "calendar.working_days.update": "project.write",
     "change.draft_request": "project.write",
     "change.history.read": "project.read",
+    # The coaching tools measure the immutable reference bundle and append only the coach's own
+    # session journal, which the roadmap keeps separate from project data on purpose ("session
+    # progress may be persisted separately", AI_ASSISTANT_V1_CAPABILITY_ROADMAP.md:44). They
+    # therefore answer on the read grant the pre-flight itself needs rather than a project write
+    # that would imply changing a schedule to teach from it.
+    "coaching.progress_record": "project.read",
+    "coaching.session_read": "project.read",
+    "coaching.session_start": "project.read",
     # The compliance surface reads stored data and appends only the checker's own
     # immutable report row, so it answers on the same grant the Project Checker
     # dialog uses (project.read) rather than a write the tool never performs.
