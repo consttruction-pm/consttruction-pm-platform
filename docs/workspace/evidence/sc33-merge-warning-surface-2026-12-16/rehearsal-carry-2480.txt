@@ -1,0 +1,44 @@
+SC-33 rehearsal of the #2480 carry — 2026-12-16T02:19:25Z
+rehearsal worktree C:\Users\SAAM FF\AppData\Local\cubi-gates\sc33-merge-rehearsal
+HEAD (SC-33 side)  2ddde8614
+MERGE_HEAD (carried side) fa4d020d4
+merge-base fa6d97304
+auto-merged by git (43): apps/web/e2e/projects-scenario-e2e.mjs, apps/web/src/scenario-difference-report.test.ts, apps/web/src/scenario-difference-report.ts, apps/web/src/scenario-merge-dialog.test.ts, apps/web/src/scenario-reasons.test.ts, apps/web/src/scenario-reasons.ts, docs/audit/fix-log-scenario.md, docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/browser/prebuild-log.txt, docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/browser/probe-log.txt, docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/browser/projects-scenario-evidence-green.json, docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/browser/s12-not-in-reflection-in-the-grid.png, docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/browser/s12-source-after-the-removals.png, docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/browser/s13-all-nodes-collapsed.png, docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/browser/s14-print-preview.png, docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/browser/watch-log.txt, docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/logs/carry-patch-proof.txt, docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/logs/carry2-patch-proof.txt, docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/logs/census-delta.txt, docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/logs/census-final.txt, docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/logs/ci-head-6e9c762d0.txt, docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/logs/client-unit-four-files.txt, docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/logs/compile-sweep.txt, docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/logs/controls.txt, docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/logs/e2e-static.txt, docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/logs/final-gates-carried.txt, docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/logs/final-gates.txt, docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/logs/gates-carried-harness.txt, docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/logs/hygiene.txt, docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/logs/merge-blob-proof.txt, docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/logs/npm-install.txt, docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/logs/npm-test.txt, docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/logs/pytest-sc32.txt, docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/logs/pytest-scenario-subset.txt, docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/logs/s12-identity-carried.txt, docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/logs/s12-identity-carried3.txt, docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/logs/typecheck.txt, docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/scripts/prove-s12-identity.py, docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/scripts/sc32-bytescan.py, docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/scripts/sc32-census-delta.py, docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/scripts/sc32-controls.py, docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/scripts/sc32-e2e-static.cjs, docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/scripts/sc32-final-gates.py, tests/test_scenario_manual_deletion_records.py
+unmerged index entries (9 stages over 3 path(s)): apps/web/src/scenario-api.test.ts, apps/web/src/scenario-api.ts, apps/web/src/scenario-merge-dialog.ts
+  conflict hunks in working copy of apps/web/src/scenario-api.ts: 2
+  conflict hunks in working copy of apps/web/src/scenario-api.test.ts: 1
+  conflict hunks in working copy of apps/web/src/scenario-merge-dialog.ts: 1
+=== resolve-rehearsal-merge.py (rc=0) ===
+  scenario-api.ts: 2 hunk(s) -> union of both sides
+  scenario-merge-dialog.ts: helper call kept, SC-33 warnings expression kept (5 line(s)), SC-33's inline deletion expression dropped whole (3 line(s)) because manualDeletionBlock renders that markup and more
+  scenario-api.test.ts: 52 SC-33 lines + an explicit closer + 59 SC-32 lines, shared `});` left for the last SC-32 test
+  scenario-api.ts            markers left: none | braces 114/114 | CR 0 | NUL 0
+  scenario-api.test.ts       markers left: none | braces 135/135 | CR 0 | NUL 0
+  scenario-merge-dialog.ts   markers left: none | braces 324/324 | CR 0 | NUL 0
+=== check-rehearsal-merge.py (rc=0) ===
+  parses scenario-api.ts              YES
+  parses scenario-api.test.ts         YES
+  parses scenario-merge-dialog.ts     YES
+  control  removing the inserted closer -> diagnostics 1  CONVICTED (guard works) | titles unchanged True | resolved file untouched True
+  tests    scenario-api.test.ts         ours 12 theirs 13 merged 14 | lost 0 dup 0 invented 0 OK
+  tests    scenario-reasons.test.ts     ours 6 theirs 11 merged 11 | lost 0 dup 0 invented 0 OK
+  tests    scenario-merge-dialog.test.ts ours 34 theirs 35 merged 39 | lost 0 dup 0 invented 0 OK
+  tests    scenario-difference-report.test.ts ours 17 theirs 22 merged 22 | lost 0 dup 0 invented 0 OK
+  behavior scenario-api.ts  SC-33 warning_keys field      yes
+  behavior scenario-api.ts  SC-32 manual_deletion_required field yes
+  behavior scenario-api.ts  SC-32 record mapping still called yes
+  behavior dialog           SC-33 warnings ul             yes
+  behavior dialog           SC-32 helper call             yes
+  behavior dialog           SC-32 wrapper selector (via helper) yes
+  behavior dialog           manual-deletion markup only inside the helper yes
+  behavior dialog           warnings expression sits right after the helper call yes
+  REHEARSAL MERGE CHECK PASS
+paths the carry changes over the SC-33 head (9): apps/web/e2e/projects-scenario-e2e.mjs, apps/web/src/scenario-api.test.ts, apps/web/src/scenario-api.ts, apps/web/src/scenario-difference-report.test.ts, apps/web/src/scenario-difference-report.ts, apps/web/src/scenario-merge-dialog.test.ts, apps/web/src/scenario-merge-dialog.ts, apps/web/src/scenario-reasons.test.ts, apps/web/src/scenario-reasons.ts
+  apps/web/src/scenario-api.ts       ours 31236 B theirs 33558 B merged 33989 B | merged>=both: True
+  apps/web/src/scenario-api.test.ts  ours 22151 B theirs 22726 B merged 25255 B | merged>=both: True
+  apps/web/src/scenario-merge-dialog.ts ours 64354 B theirs 61026 B merged 66392 B | merged>=both: True
+VERDICT: REHEARSAL CARRY PASS
+
+Note: this is a rehearsal outside any RAM window, on the scratch worktree. It resolves #2480's tip into the
+SC-33 branch by rule (superset at every additive hunk) and proves the result parses, with the controls the
+checker plants. The real carry runs after #2480's own gates finish, and its verdict will name a pushed head.
