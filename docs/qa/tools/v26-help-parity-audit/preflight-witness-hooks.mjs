@@ -98,6 +98,18 @@ const quotedSelectors = [...text.matchAll(/querySelector(?:All)?\(\s*'([^']+)'|q
   (m) => m[1] ?? m[2]
 );
 const valueTokenExists = (v) => corpus.includes(`"${v}"`) || corpus.includes(`'${v}'`);
+// A source paints a hook in two shapes: a literal attribute inside markup, or a dataset assignment -
+// `body.dataset.applyActualsHost = ""` renders as `[data-apply-actuals-host]`, and no literal of that name exists
+// anywhere in the tree. Measured on the CB-41 head: 190 attributes are painted only through `.dataset.`, so a name
+// lookup that ignores that form reports a working harness as stale (which is what happened to
+// `data-apply-actuals-host`). Only assignments count; a read of the same property proves nothing about the DOM.
+const datasetPainted = new Set([
+  ...[...corpus.matchAll(/\.dataset\.([A-Za-z][A-Za-z0-9]*)\s*(?:=[^=]|\?\?=|\+=)/g)].map(
+    (m) => "data-" + m[1].replace(/[A-Z]/g, (c) => "-" + c.toLowerCase())
+  ),
+  ...[...corpus.matchAll(/\.dataset\[["']([a-z0-9-]+)["']\]\s*(?:=[^=]|\?\?=|\+=)/g)].map((m) => m[1]),
+]);
+const nameResolved = (n) => corpus.includes(n) || datasetPainted.has(n);
 const classifyPair = (pair) => {
   if (corpus.includes(pair)) return null;
   const cut = pair.indexOf('="');
@@ -125,7 +137,18 @@ const report = (label, items, missing) => {
 
 console.log("harness:", path.relative(process.cwd(), harness) || harness);
 console.log("web sources:", webSrc);
-report("attr names", attrNames, attrNames.filter((n) => !corpus.includes(n)));
+console.log(`attributes painted through .dataset assignments: ${datasetPainted.size}`);
+if (process.env.HOOK_CONTROL === "1") {
+  // A rule that accepts a name because it "might be dataset-painted" is only useful if the set is real and narrow.
+  // Take one member, confirm a fabricated sibling still reads stale, and exit on that alone.
+  const sample = [...datasetPainted].sort()[0] || "";
+  const fake = sample ? `${sample}-not-a-hook` : "data-not-a-hook";
+  const verdict = Boolean(sample) && datasetPainted.has(sample) && !nameResolved(fake);
+  console.log(`control: ${sample} in set=${datasetPainted.has(sample)} | fabricated ${fake} resolves=${nameResolved(fake) ? "YES - TOO LOOSE" : "no"}`);
+  console.log(verdict ? "HOOK-CONTROL ok" : "HOOK-CONTROL RED");
+  process.exit(verdict ? 0 : 1);
+}
+report("attr names", attrNames, attrNames.filter((n) => !nameResolved(n)));
 const pairClasses = attrValues.map((p) => [p, classifyPair(p)]);
 report(
   "attr=value pairs",
