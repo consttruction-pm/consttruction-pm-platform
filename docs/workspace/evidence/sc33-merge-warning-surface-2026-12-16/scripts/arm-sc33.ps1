@@ -46,11 +46,21 @@ $sibling = @(Get-ChildItem "C:\Users\SAAM FF\AppData\Local\cubi-gates\*-build\*-
 Write-Output ("sibling lane locks present: " + $sibling.Count)
 
 # The order guard: #2480's carried-gates queue owns the next window on this host until it reports.
-$prior = "C:\Users\SAAM FF\AppData\Local\cubi-gates\merge-seq\gates-2480-carried3.log"
-if (Test-Path $prior) {
-    $verdict = @(Select-String -Path $prior -Pattern "^(VERDICT:|CEILING)" | Select-Object -Last 1)
-    if ($verdict.Count -eq 0) { Write-Output "ABORT #2480's queue has not reached a verdict; two armed RAM gates manufacture fake reds"; exit 1 }
-    Write-Output ("prior lane reported: " + $verdict[0].Line)
+# Not a pinned filename. The queue relaunches as carried4, carried5… whenever a ceiling passes without a window, so a
+# pin reads a superseded lane's verdict — and a CEILING line is not a verdict at all, it is the same lane still
+# unfinished. Both ways the arm would release onto a stolen window and manufacture a red.
+$seqDir = "C:\Users\SAAM FF\AppData\Local\cubi-gates\merge-seq"
+$prior = @(Get-ChildItem "$seqDir\gates-2480-carried*.log" -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending)
+if ($prior.Count -eq 0) { Write-Output "ABORT no #2480 carried-gates log to read in $seqDir"; exit 1 }
+$priorLog = $prior[0].FullName
+Write-Output ("order guard reading the newest carried log: " + [io.path]::GetFileName($priorLog))
+$verdict = @(Select-String -Path $priorLog -Pattern "^(VERDICT:|CEILING)" | Select-Object -Last 1)
+if ($verdict.Count -eq 0) { Write-Output "ABORT #2480's queue has not reached a verdict; two armed RAM gates manufacture fake reds"; exit 1 }
+$lastLine = $verdict[0].Line
+Write-Output ("prior lane reported: " + $lastLine)
+if ($lastLine -notmatch "^VERDICT:" -or $lastLine -notmatch "PASS") {
+    Write-Output "ABORT the prior lane's terminal line is not a passing VERDICT (ceiling or red); the window is still owed to it"
+    exit 1
 }
 
 $preLog = "$d\sc33-prebuild.log"

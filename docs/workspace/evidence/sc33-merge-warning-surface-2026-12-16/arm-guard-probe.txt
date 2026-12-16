@@ -1,0 +1,32 @@
+SC-33 — the arm script's order guard, exercised across the states a queue leaves behind
+run at 2026-12-16T03:59Z
+
+`arm-sc33.ps1` decides whether the witness may take the next RAM window on this host, and its guard had the three
+weaknesses this lane has been bitten by: it pointed at `gates-2480-carried3.log` by name (a lane that was superseded when
+a ceiling forced a relaunch), it did nothing at all when that file was absent, and it treated a terminal `CEILING` line as
+"the prior lane reported" and fell through. The committed block now discovers the newest `gates-2480-carried*.log` by
+mtime, refuses when there is none, and releases only when the newest log's terminal line is a passing `VERDICT:`.
+
+`scripts/arm-guard-probe.py` proves that by extracting the guard from the committed file — so the test runs the text that
+ships, not a transcription — and driving it over six planted directories:
+
+  S1 no carried log at all                     refuse (the version before this change skipped the guard here)
+  S2 newest log, no terminal line              refuse
+  S3 newest log ends in CEILING                refuse
+  S4 newest (carried5) passes, older was RED   release, and the log it names is carried5
+  S5 newest log ends in a RED verdict          refuse
+  S6 older PASS behind a newer CEILING         refuse (the exact shape this host produced on the relaunch)
+
+S4 and S6 are the pair that makes the verdict mean something: a guard that read the wrong file, or that grepped the
+folder for any PASS anywhere, would flip one of them. Below is the instrument's own output, unchanged.
+
+extracted the committed guard block: 13 lines
+S1 no carried log      rc=1 (want 1) | ABORT no #2480 carried-gates log to read in C:\Users\SAAMFF~1\AppData\Local\Temp\arm-guard-an18537d\S1-no-carr | names the newest: True
+S2 no terminal line    rc=1 (want 1) | order guard reading the newest carried log: gates-2480-carried4.log / ABORT #2480's queue has not reached a ve | names the newest: True
+S3 ceiling only        rc=1 (want 1) | order guard reading the newest carried log: gates-2480-carried4.log / prior lane reported: CEILING reached wit | names the newest: True
+S4 newest passes       rc=0 (want 0) | order guard reading the newest carried log: gates-2480-carried5.log / prior lane reported: VERDICT: CARRIED GA | names the newest: True
+S5 red verdict         rc=1 (want 1) | order guard reading the newest carried log: gates-2480-carried5.log / prior lane reported: VERDICT: CARRIED GA | names the newest: True
+S6 stale pass behind a ceiling rc=1 (want 1) | order guard reading the newest carried log: gates-2480-carried5.log / prior lane reported: CEILING reached wit | names the newest: True
+
+failures: 0 
+VERDICT: ARM GUARD PROBE PASS
