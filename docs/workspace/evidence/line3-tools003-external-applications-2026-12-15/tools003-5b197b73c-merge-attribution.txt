@@ -1,0 +1,50 @@
+TOOLS-003 combined-tree merge gate — attribution
+ran_utc=2026-12-15T17:21:25Z
+HEAD=5b197b73c (final head)
+merge_commit=5b197b73c631c3058b69b8b48c99453755f5f79b (combined)
+combined_head=5b197b73c631c3058b69b8b48c99453755f5f79b
+origin_main=bb9cb68639bc0765164e6afe859fb5797946dd8e
+merge_base=1ab097a32f437479a2086418d9b1e7c98901b64a
+merge_parents=5b197b73c631c3058b69b8b48c99453755f5f79b 0da8ff9f8b38a121f5f77b48b1db314ddb14f89a bb9cb68639bc0765164e6afe859fb5797946dd8e
+merged_tree=8c4bce338913fa181e6093dac0657ee02a7e6894
+merge_tree_written=8c4bce338913fa181e6093dac0657ee02a7e6894
+merge_tree_exit=0
+predicted_tree_matches_merge_tree=YES
+
+Conflict list from merge-tree: []
+
+unit delta files (merge_base..MERGE^1): count=62
+incoming main delta files (merge_base..MERGE^2): count=28
+
+shared files between the two deltas: apps/web/src/workspace-desktop-shell.test.ts apps/web/src/workspace-desktop-shell.ts src/construction_pm/deployment/production_runtime.py src/construction_pm/preview/runtime.py 
+incoming non-docs files:
+  apps/web/e2e/activity-shortcuts-v26.mjs
+  apps/web/src/workspace-desktop-shell.test.ts
+  apps/web/src/workspace-desktop-shell.ts
+  src/construction_pm/ai_action_change_tools.py
+  src/construction_pm/ai_action_field_tools.py
+  src/construction_pm/ai_action_tool_registry.py
+  src/construction_pm/change_claims.py
+  src/construction_pm/deployment/production_runtime.py
+  src/construction_pm/field_operations.py
+  src/construction_pm/preview/runtime.py
+  src/construction_pm/qoder_capability_registration.py
+  tests/test_ai_action_change_tools.py
+  tests/test_ai_action_field_tools.py
+  tests/test_ai_action_report_intelligence_tools.py
+
+blob identity of the merged tree against both parents:
+src_HEAD=5a28cf7967c5ebd1080c354756e1ccb54e223f68 src_unit=8109d6eaf51c7e39ac15520d40e13222f5c5d07e src_main=aaaffaa31047af3bbee68377ec0987d57aa71330
+tests_HEAD=24ddbbdf44d2c1d084e7aa085c38ea51af6e541e tests_unit=50a84a56277bf298419c95fd8c5d72f687b3c08c tests_main=e7daefa4eaafd620df8f2a1086c64ee10fd0268d
+client_src_HEAD=7e849c5b3eb42586ebfc006fb1de21fbbd26507f client_src_unit=fe935705d3b4ba01a63171cfa4c6ef039de3ba3f client_src_main=8cce579e2046de89cee69d1b47a02d45eb45cb3d
+styles_HEAD=889d47ed281c5edc577552c21ac770e3a33aa82e styles_unit=889d47ed281c5edc577552c21ac770e3a33aa82e styles_main=f71c695ec58102fc1c39c132385c0dbb0585d5da
+
+matrix state (the row this unit stamps is written after this gate, so the merge's second parent is main's version):
+matrix_HEAD=2e9739e1440d3c55276a60f6dff329f3f74dfe90
+matrix_main=2e9739e1440d3c55276a60f6dff329f3f74dfe90
+matrix_row_113_in_HEAD=| TOOLS-003 | Tools > Launch Application runs an administrator-defined external applicatio
+
+cumulative state against current main, for the landing sentence:
+branch_files_vs_main=62
+outside_docs=35
+main_tip=bb9cb6863

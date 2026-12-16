@@ -1,0 +1,40 @@
+round=1 want=5d619e91f total=9 completed=9 success=0 red=9 00:01:35Z
+ci_head=5d619e91f02c28e7e923e5922463d2eb332300ed
+check_runs:
+  typecheck (apps/client-sync)|completed|failure
+  test (3.12)|completed|failure
+  test (3.11)|completed|failure
+  typecheck (apps/web)|completed|failure
+  web|completed|failure
+  typecheck (apps/desktop)|completed|failure
+  postgres|completed|failure
+  test (3.13)|completed|failure
+  typecheck (apps/mobile)|completed|failure
+statuses:
+  Vercel – cubi-web-preview failure
+ci_run_id=49679343961
+run_conclusion=completed/failure
+
+== classification (read this before calling anything below a product verdict) ==
+steps_per_job on run 49679343961: test (3.11) steps=0, test (3.12) steps=0, test (3.13) steps=0
+summed [.jobs[].steps[]] length across the run's jobs: 0
+A job that ends "failure" without executing a single step never ran pytest, so no suite tally exists for
+this head and none is claimed. The same shape covers 100 of the last 100 runs repo-wide, on branches that
+touch nothing this unit shares — an Actions plan state, not this branch's code. Recorded BLOCKED.
+The "Vercel – cubi-web-preview" status is the deployment plan's state for the branch build, measured green
+on two other lines this month with the same plan; it is not a verdict on this PR's diff.
+census_checked_utc=2026-12-16T00:03:30Z
+
+== census re-measured on this head (2026-12-16T00:05Z), not carried from c3c7fee00 ==
+last 100 workflow runs of any kind: n=100 success=0 failure=98 in_progress=2, window 2026-12-15T08:29:04Z ->
+  2026-12-16T00:04:06Z. Branches in that window: main 31, line5/cb36 12, line5/cb37 9, feat/ai-assistant-
+  check-compliance 9, this branch 8, auth/auth-001 8, line2/sc32 6, tools/tools-005 4.
+steps_total by run, three other lines and main itself:
+  49679837996 tools/tools-005-summary-service e18930d0f -> jobs=4 steps_total=0 conclusions=failure
+  49679837992 tools/tools-005-summary-service e18930d0f -> jobs=1 steps_total=0
+  49679837980 tools/tools-005-summary-service e18930d0f -> jobs=3 steps_total=0
+  49651895135 main fa6d97304 -> jobs=1 steps_total=0
+  49651896460 main fa6d97304 -> jobs=3 steps_total=0
+main is red the same way as this branch, on the commit this PR merges into, so the shape cannot be caused by
+anything this unit changed. The whole-tree backend figure therefore stays BLOCKED here and is measured
+locally instead (tools003-eff242356-targeted-backend.txt); no code or workflow file was changed to chase it.

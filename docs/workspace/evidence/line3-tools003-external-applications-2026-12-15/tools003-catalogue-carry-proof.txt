@@ -1,0 +1,5 @@
+CATALOGUE_PROOF commit=948f6b96b lines_before=27 lines_after=27 same_line_count=True
+header_columns=['id', 'line', 'keys', 'en', 'fa', 'command', 'window', 'unavailable_reason', 'gating']
+lines_differing_with_line_column=26
+lines_differing_without_line_column=0
+PROOF_OK content identical once the physical-line column is dropped

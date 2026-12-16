@@ -1,0 +1,74 @@
+TOOLS-003 Chromium walk on the final head — environment block, with the harness defect that shortened it
+
+Read this before treating any walk number on `c3c7fee00` / `eff242356` as a product verdict. No scenario ran
+on this tree, so there is no product verdict either way.
+
+What was asked for
+------------------
+The fifth merge (`1f8ff7b6a`) moved `apps/web/src/workspace-desktop-shell.ts` — the module whose menu-carry
+fix the walk exists to witness — so the walk that passed 11/11 on `790e2a562` had to be re-taken on the final
+head. It was launched as background task `b1ou4qzxt`:
+
+    ATTEMPTS=4 MAX_ROUNDS=45 BASE_PORT=4216 bash tools003-browser-only.sh
+    started_utc=2026-12-15T22:25:44Z   ended_utc=2026-12-15T23:35:37Z   browser_final_exit=2
+
+Attempt rotation is `TAG="r$((8 + a))"`, `PORT=$((BASE_PORT + a))`: attempt 1 = r9/4217, attempt 2 = r10/4218.
+Attempts 3 and 4 never ran (see the defect below).
+
+Gate record
+-----------
+95 gate rounds were logged across the two attempts (wrapper log `tools003-c3c7fee00-browser-only.txt`).
+
+    FREE_GB over those rounds: min 0.61, max 1.91, against the leg's own floor need_free>=2.6
+    COMMIT_GB: 12.92 - 14.52 against floors of 3.0 (planned) and 2.2 (escalated at round >30)
+    BUSY_NODE: 0 on every round
+    grant: never issued; both attempts ended GATE_NOT_MET rounds=45
+
+So commit charge was never the constraint and no node server was competing; the binding resource was physical
+RAM, and the box never came within 0.7 GB of the floor. Measured holders at 22:52Z, taken with read-only
+queries and left untouched: the operator's own Chrome (18-21 processes, 2.15 GB working set, all on the default
+user profile — no orphaned Chromium from this unit's earlier runs) and 4-7 `python.exe` processes belonging to
+the parallel TOOLS-005 line in `cubi-util002c` (preview servers on ports 4291-4294 plus its own gate driver).
+Neither was killed, and no Windows setting, priority or pagefile was changed to force a window open.
+
+Per-attempt transcripts
+-----------------------
+attempt 1: `tools003-c3c7fee00-browser-witness-r9.txt` — `GATE_NOT_MET rounds=45 need_free>=2.6 need_commit>=3.0`,
+    final readout `FREE_GB=1.45 COMMIT_GB=14.14 BUSY_NODE=0 PYTHON=7 CHROME=18`.
+attempt 2: `tools003-eff242356-browser-witness-r10.txt` — same `GATE_NOT_MET rounds=45`, final readout
+    `FREE_GB=1.07 COMMIT_GB=12.99 BUSY_NODE=0 PYTHON=6 CHROME=41`.
+Neither contains a `Scenarios:` line, a `build_exit=` line or a `WITNESS_EXIT=` line, because neither reached
+`npm run build`. No `NN-failure.png` was produced, and the previous run's JSON
+`tools003-external-applications-v26.json` still reads `gitHead 17d4d66dd…`, `testedCodeSha 790e2a562`,
+`passed: 11, failed: 0` — that is, the block did not overwrite the evidence it cites.
+
+The harness defect, stated plainly
+---------------------------------
+`tools003-browser-only.sh` labels a retry with its own launch-time `SHA` (`c3c7fee00`), but the leg it calls,
+`tools003-browser-witness.sh`, re-resolves `SHA=$(git -C "$ROOT" rev-parse --short HEAD)` at its own start. This
+branch received a documentation-only commit (`eff242356`, 2026-12-15T22:35:53Z) between the wrapper launching and
+attempt 2 starting, so attempt 2 wrote `…-eff242356-browser-witness-r10.txt` while the wrapper went looking for
+`…-c3c7fee00-browser-witness-r10.txt`. Its starved-vs-functional classifier greps that file for
+`MemoryError|…|GATE_NOT_MET`; finding no file, it reported:
+
+    attempt=2 classified: functional failure — not retried, this is the product's verdict
+
+That line is wrong and this file is the correction: the witness's own transcript says `GATE_NOT_MET`, which is
+an environment verdict, so the correct classification is starved and attempts 3-4 were owed. Nothing was
+retried and the wrapper exited at 23:35:37Z. The label coupling is fixed in both scripts (the wrapper now passes
+its `SHA` into the leg and the classifier falls back to scanning any `tools003-*-browser-witness-$TAG.txt`), and
+the fix is documentation-side only — it changes no assertion and no measured number.
+
+What row 113 therefore says
+---------------------------
+* The browser leg on the final head is BLOCKED (environment): transcripts above, floors and readings included.
+* The green walk — `Scenarios: 11 passed, 0 failed`, `WITNESS_EXIT=0 grant=0 build=0 starved=no`, port 4214,
+  project `preview-rps-01`, ended 21:12:02Z — belongs to `790e2a562` and is cited only there. It is not carried
+  to `c3c7fee00` or `eff242356`: those heads differ from `790e2a562` in `apps/web/src`, which is exactly the path
+  this leg observes, and the carry proof for the *other* four legs (`python=0 apps_web=0` from `c3c7fee00` to the
+  stamped head) does not extend backwards to a walk taken before the fifth merge.
+* The backend whole-tree suite is separately BLOCKED in `tools003-c3c7fee00-ci.txt` (hosted: 100 of the last 100
+  repo runs red with `steps=0` per job) and was never funded locally; what is proven here instead is the unit's
+  own backend surface in `tools003-eff242356-targeted-backend.txt`: `225 passed, 28 skipped in 41.58s`,
+  `targeted_exit=0` — the three `test_external_application_*.py` files, the five files that reference
+  `external_application`, and all 13 files that pin `PRODUCTION_STEPS`, i.e. the step-53 registry-tail sweep.

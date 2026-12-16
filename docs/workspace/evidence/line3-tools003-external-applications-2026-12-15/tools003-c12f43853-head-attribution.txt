@@ -1,0 +1,109 @@
+TOOLS-003 per-leg head attribution — stamped head c12f43853 (c12f438538d3b29390fa729e89b3e27ef5b11870)
+generated_utc=2026-12-15T23:57:42Z
+
+measured heads, full:
+  402cefa11 = 402cefa11e97007d111c9ffe2125cecbb83d717a  Merge origin/main fee8081b5 into the TOOLS-003 line
+  c0674cb8b = c0674cb8bde8b9e5e082f4979f22dc2dced4fc4d  docs(tools003): let the witness gate escalate to a reachab
+  2e4fc563b = 2e4fc563bf7dc48e2ca4988e44cc343dcf56ac20  docs(tools003): make wrapped Help cites name the whole sen
+  80e4e6955 = 80e4e69557b83d7cbf35b9abbeffd0dcc313b919  test(tools003): make the Chromium walk say why the Tools m
+  2e7e84967 = 2e7e84967381c051f8fa7a93b3023f851d01a667  test(tools003): the hot-key fakes model the menubar trigge
+  8b0c1557f = 8b0c1557f857510ddf379bf55e6b0009c48d5564  evidence(tools003): the client suite green on 2e7e84967  2
+  d67bce7b8 = d67bce7b8b890be164ca60c2390dcad5d51c3f72  docs(tools003): the carry narrative in the audit, the walk
+  45438e72a = 45438e72af91e5194c26cec3f1a9101dd3342b95  TOOLS-001: Project Checker  22 checks over stored project 
+  790e2a562 = 790e2a562165878c8e4817df55e46a89fbc1bac8  Merge origin/main (TOOLS-001 #2370, SC-18 #2416) into the 
+  17d4d66dd = 17d4d66dd138ea723b4f5ac2dfaa4e5d3f5c4a22  docs(tools003): audit 4  the fourth merge, its two resolut
+  ddf481d7f = ddf481d7feba38f7710bdea175cb406bd4f3fd36  evidence(tools003): the Chromium walk green on the merged 
+  fa6d97304 = fa6d97304a4f8c666719b3e19f8bb0362c5db9bc  feat(ai-assistant): check_compliance over the Project Chec
+  1f8ff7b6a = 1f8ff7b6a025fe3eff21ac694790509214165203  Merge origin/main fa6d97304 into feat/line3-tools003-exter
+  c3c7fee00 = c3c7fee000311851878c46acda6531ae96988455  TOOLS-003: the fifth merge in audit 4, the client leg on 1
+  eff242356 = eff242356ce47e24b618ac3c9f9df9b7eec45197  TOOLS-003: hosted CI census on c3c7fee00  9 check-runs, 0 
+
+== the boundary the FIFTH merge created: 1f8ff7b6a -> stamped head ==
+  python=0 apps_web=0 docs=26 other=0
+  files:
+    docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv
+    docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md
+    docs/workspace/evidence/line3-tools003-external-applications-2026-12-15/790e2a562-01-empty-tools-menu.png
+    docs/workspace/evidence/line3-tools003-external-applications-2026-12-15/790e2a562-03-tools-menu-rows.png
+    docs/workspace/evidence/line3-tools003-external-applications-2026-12-15/790e2a562-04-launch-resolved.png
+    docs/workspace/evidence/line3-tools003-external-applications-2026-12-15/790e2a562-05-project-scope-window.png
+    docs/workspace/evidence/line3-tools003-external-applications-2026-12-15/790e2a562-09-after-guarded-delete.png
+    docs/workspace/evidence/line3-tools003-external-applications-2026-12-15/790e2a562-10-planner-menu-open-write-denied.png
+    docs/workspace/evidence/line3-tools003-external-applications-2026-12-15/790e2a562-11-window-1280x720.png
+    docs/workspace/evidence/line3-tools003-external-applications-2026-12-15/tools-003-external-applications-audit.md
+    docs/workspace/evidence/line3-tools003-external-applications-2026-12-15/tools003-1f8ff7b6a-citation-verify.txt
+    docs/workspace/evidence/line3-tools003-external-applications-2026-12-15/tools003-1f8ff7b6a-merge-attribution.txt
+    docs/workspace/evidence/line3-tools003-external-applications-2026-12-15/tools003-1f8ff7b6a-merged-cheap-legs.txt
+    docs/workspace/evidence/line3-tools003-external-applications-2026-12-15/tools003-1f8ff7b6a-npm-test.txt
+    docs/workspace/evidence/line3-tools003-external-applications-2026-12-15/tools003-1f8ff7b6a-served-stdout.txt
+    docs/workspace/evidence/line3-tools003-external-applications-2026-12-15/tools003-1f8ff7b6a-served.json
+    docs/workspace/evidence/line3-tools003-external-applications-2026-12-15/tools003-browser-witness.sh
+    docs/workspace/evidence/line3-tools003-external-applications-2026-12-15/tools003-c3c7fee00-browser-only.txt
+    docs/workspace/evidence/line3-tools003-external-applications-2026-12-15/tools003-c3c7fee00-browser-witness-r9.txt
+    docs/workspace/evidence/line3-tools003-external-applications-2026-12-15/tools003-c3c7fee00-ci.txt
+    (list truncated at 20; the counts above are the claim — only documentation moved after the merged tree was measured)
+
+== the boundary the FOURTH merge created: 790e2a562 -> stamped head ==
+  python=11 apps_web=17 docs=88 other=0
+  (non-zero by construction: 1f8ff7b6a is main fa6d97304 merged on top of 790e2a562, so this row
+   is the record of why no leg carried from 790e2a562, not a carry claim)
+
+== the delta the reviewer named: 80e4e6955 -> stamped head ==
+  python=22 apps_web=30 docs=106 other=0
+  files:
+    apps/web/e2e/admin-currencies-rail-v26.mjs
+    apps/web/e2e/dictionary-codes-v26.mjs
+    apps/web/e2e/external-applications-v26.mjs
+    apps/web/e2e/projects-scenario-e2e.mjs
+    apps/web/e2e/stage-cost-currency.py
+    apps/web/e2e/stage-duplicate-relationship.py
+    apps/web/e2e/stage-shared-reference.py
+    apps/web/e2e/staging_checkout.py
+    apps/web/src/main.ts
+    apps/web/src/project-checker-api.test.ts
+    apps/web/src/project-checker-api.ts
+    apps/web/src/scenario-difference-report.test.ts
+    apps/web/src/scenario-difference-report.ts
+    apps/web/src/scenario-merge-dialog.test.ts
+    apps/web/src/scenario-merge-dialog.ts
+    apps/web/src/scenario-reasons.test.ts
+    apps/web/src/scenario-reasons.ts
+    apps/web/src/workspace-code-dictionary.test.ts
+    apps/web/src/workspace-code-dictionary.ts
+    apps/web/src/workspace-codes.ts
+    apps/web/src/workspace-command-help.ts
+    apps/web/src/workspace-command-icons.ts
+    apps/web/src/workspace-desktop-hotkeys.test.ts
+    apps/web/src/workspace-desktop-shell.test.ts
+    (list truncated at 24; the counts above are the claim)
+
+== per leg ==
+  compile-sweep  base=1f8ff7b6a  inputs=python (src, tests, pyproject.toml)  delta_to_final: python=0 apps_web=0 docs=26 other=0
+  served-http-witness  base=1f8ff7b6a  inputs=python (src, tests, pyproject.toml)  delta_to_final: python=0 apps_web=0 docs=26 other=0
+  citation-verify  base=1f8ff7b6a  inputs=python + the corpus under docs  delta_to_final: python=0 apps_web=0 docs=26 other=0
+  backend-targeted  base=eff242356  inputs=python (src, tests, pyproject.toml)  delta_to_final: python=0 apps_web=0 docs=11 other=0
+  backend-whole-tree-suite  base=1f8ff7b6a  inputs=python — BLOCKED, never funded; listed so the empty cell is attributed, not carried  delta_to_final: python=0 apps_web=0 docs=26 other=0
+  client-npm-test  base=1f8ff7b6a  inputs=apps/web  delta_to_final: python=0 apps_web=0 docs=26 other=0
+  chromium-walk  base=790e2a562  inputs=apps/web + src (the bundle it builds) — green cited only here; BLOCKED on 1f8ff7b6a  delta_to_final: python=11 apps_web=17 docs=88 other=0
+
+heads the legs were measured on before the fifth merge, kept as history rather than as carries:
+  402cefa11 -> python=56 apps_web=36 docs=214 other=0
+  c0674cb8b -> python=25 apps_web=31 docs=128 other=0
+  2e4fc563b -> python=22 apps_web=30 docs=110 other=0
+  80e4e6955 -> python=22 apps_web=30 docs=106 other=0
+  2e7e84967 -> python=22 apps_web=27 docs=101 other=0
+  790e2a562 -> python=11 apps_web=17 docs=88 other=0
+
+== controls: the comparator must count movement where movement happened ==
+  control_1f8ff7b6a_to_final_apps_web=0 (expected 0: only docs moved after the merged tree)
+  control_1f8ff7b6a_to_final_python=0 (expected 0: the same claim for the Python legs)
+  control_45438e72a_to_final_python=33 (expected non-zero: this unit's own Python files)
+  control_45438e72a_to_final_apps_web=27 (expected non-zero: this unit's client modules plus main's)
+  control_45438e72a_to_fa6d97304_python=11 (expected non-zero: main moved Python in the four incoming commits)
+  control_45438e72a_to_fa6d97304_apps_web=17 (expected non-zero: which is why the client leg and the walk ran again)
+  control_bb9cb6863_to_790e2a562_python=33 (expected non-zero: both parents moved Python across the fourth merge)
+  control_c3c7fee00_to_final_python=0 (expected 0: stamps and transcripts only)
+  control_c3c7fee00_to_final_apps_web=0 (expected 0: the same claim for the client leg)
+  control_790e2a562_to_final_apps_web=17 (expected NON-ZERO: this is why the green walk is not carried)
+  control_790e2a562_to_final_python=11 (expected NON-ZERO: same reason for src, which the bundle compiles)
+  walk module the fifth merge moved: 1 file(s) listed, expected 1
