@@ -1411,6 +1411,81 @@ def _initialize_external_application_dictionary(connection: Any) -> None:
     PostgresExternalApplicationStore(connection).initialize()
 
 
+def _initialize_coaching_session_store(connection: Any) -> None:
+    """Give a Postgres-backed deployment the AI coaching session register (Roadmap P2).
+
+    The Roadmap keeps the reference project immutable but lets the coach remember:
+    "Read-only against reference data; session progress may be persisted separately"
+    (docs/ai-workbench/AI_ASSISTANT_V1_CAPABILITY_ROADMAP.md:44). SQLite gets that table from
+    ``SQLiteCoachingSessionStore.initialize()`` in its constructor, so the preview runtime
+    works without this step; a deployment would refuse every append on a missing relation for
+    a capability the tests already prove.
+
+    The store owns the DDL for the register and all three indexes, including the idempotency
+    unique index that makes a replayed append land on the same row, so this step delegates
+    rather than restating column types. Append-only by construction: the store exposes no
+    update or delete, so the step never rewrites a row.
+
+    A row names a tenant, an actor and a project, and carries what that person was taught and
+    when, so the table receives the step-16 direct-API lock every later table gets; the
+    Supabase client roles must not be able to read another tenant's coaching history.
+    """
+
+    from ..coaching_persistence import PostgresCoachingSessionStore
+
+    PostgresCoachingSessionStore(connection).initialize()
+    _harden_tables(connection, ("ai_coaching_session_records",))
+
+
+def _initialize_summarize_store_registers(connection: Any) -> None:
+    """Put the two out-of-registry summarize registers under a version.
+
+    Production's public schema went from 154 to 156 tables at 02:25:53Z on
+    2026-12-14, under the owner's Option A authorization, in six statements
+    recorded by ``@migration-ddl-1797215148.json``: three additive ``ALTER``s on
+    ``activity_master`` and two ``CREATE TABLE``s - ``project_summary_rollup``
+    and ``project_summarize_state`` - followed by
+    ``idx_project_summary_rollup_project``. The three columns arrive from this
+    registry on a cold boot (step 6's own body names them), but nothing in the
+    registry creates the two tables or their index. Their DDL lives in
+    ``summarize_persistence.py:48-83`` and reaches a database only through
+    ``SQLiteProjectSummaryStore.initialize()`` (``:177-181``), which the deployed
+    composition calls only when it finds a sqlite connection
+    (``http/production_composition.py:487-492``). So the deployed database holds
+    two registers that no recorded version owns - the same condition that made
+    the 2026-12-14 boot write against a shape the ledger did not describe.
+
+    The DDL session named its own durable remedy in its artifact: "the durable
+    fix is migrations.py rule 2 - a NEW migration step with the next free
+    version - which is a repository write outside this task's scope". This is
+    that step. It is a new version rather than a revision bump on any recorded
+    step for the reason rule 2 gives, and its body is the store's three own
+    statements executed unchanged, all three ``IF NOT EXISTS``, so the database
+    that already carries the objects converges to the shape it has and nothing
+    else is written. The rollup precedes its index because the index names the
+    table, the same ordering constraint step 52 states for its column and index.
+
+    Two things this does not claim. The Summarize run path still answers
+    ``503 SUMMARIZE_STORE_UNAVAILABLE`` on the Postgres deployment, because
+    ``_build_project_summary_store`` returns ``None`` for a non-sqlite connection
+    (``http/production_composition.py:487-492``); this step converges the schema
+    shape, not the store builder. And it hardens nothing: the applied DDL issued
+    no ``ENABLE ROW LEVEL SECURITY``, so hardening these two tables would be a
+    shape production does not have and a production write, which is an owner
+    decision rather than a migration.
+    """
+
+    from ..summarize_persistence import (
+        CREATE_PROJECT_SUMMARIZE_STATE,
+        CREATE_PROJECT_SUMMARY_ROLLUP,
+        CREATE_PROJECT_SUMMARY_ROLLUP_PROJECT_INDEX,
+    )
+
+    connection.execute(CREATE_PROJECT_SUMMARY_ROLLUP)
+    connection.execute(CREATE_PROJECT_SUMMARIZE_STATE)
+    connection.execute(CREATE_PROJECT_SUMMARY_ROLLUP_PROJECT_INDEX)
+
+
 PRODUCTION_STEPS: tuple[MigrationStep, ...] = (
     MigrationStep(1, "identity", 1, _initialize_identity),
     MigrationStep(2, "global-administration", 1, _initialize_global_administration),
@@ -1549,6 +1624,18 @@ PRODUCTION_STEPS: tuple[MigrationStep, ...] = (
         "external-application-dictionary",
         1,
         _initialize_external_application_dictionary,
+    ),
+    MigrationStep(
+        54,
+        "ai-coaching-session-store",
+        1,
+        _initialize_coaching_session_store,
+    ),
+    MigrationStep(
+        55,
+        "summarize-store-registers",
+        1,
+        _initialize_summarize_store_registers,
     ),
 )
 
