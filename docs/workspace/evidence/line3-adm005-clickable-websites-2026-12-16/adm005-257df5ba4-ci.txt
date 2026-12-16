@@ -1,0 +1,43 @@
+ADM-005 landing record - hosted CI measured on head 257df5ba4 (PR #2490), 2026-12-16
+
+gh pr view 2490 --json headRefOid,mergeable,mergeStateStatus,statusCheckRollup
+  headRefOid=257df5ba434a269258136072a45fe0c020517d06 mergeable=MERGEABLE mergeStateStatus=UNSTABLE
+
+Checks that completed (all started 03:09:13Z):
+  ConstructionPM CI   run 49707555468  test (3.11) completed/failure 03:09:15Z
+                      test (3.12) completed/failure 03:09:16Z
+                      test (3.13) completed/failure 03:09:16Z
+  Client Typecheck    run 49707555369  typecheck (apps/client-sync) completed/failure 03:09:15Z
+                      typecheck (apps/web) completed/failure 03:09:16Z
+                      typecheck (apps/desktop) completed/failure 03:09:16Z
+                      typecheck (apps/mobile) completed/failure 03:09:17Z
+  Vercel statuses: consttruction-pm-platform-public FAILURE, consttruction-pm-platform-web FAILURE,
+                   cubi-web-preview FAILURE 03:08:25Z
+                   targetUrl=https://vercel.com/hasan-28ad?upgradeToPro=github-private-org-to-hobby
+
+gh api repos/.../actions/runs/<id>/jobs, per job: steps / conclusion / wall time
+  run=49707555468 job test (3.12)              steps=0  concl=failure  dur_s=3.0
+  run=49707555468 job test (3.11)              steps=0  concl=failure  dur_s=2.0
+  run=49707555468 job test (3.13)              steps=0  concl=failure  dur_s=3.0
+  run=49707555369 job typecheck (apps/client-sync) steps=0 concl=failure dur_s=2.0
+  run=49707555369 job typecheck (apps/mobile)  steps=0  concl=failure  dur_s=4.0
+  run=49707555369 job typecheck (apps/web)     steps=0  concl=failure  dur_s=3.0
+  run=49707555369 job typecheck (apps/desktop) steps=0  concl=failure  dur_s=3.0
+
+Reading of the numbers (identical signature to TOOLS-003 and to the unit head 2aeeeb041):
+
+  1. Every job reports steps=0. A job that ran a checkout and a test command reports its steps; a job with no
+     steps executed nothing, so its "failure" is not a test result. These are 2-4 second shells of jobs.
+  2. mergeable=MERGEABLE: no conflict with main. UNSTABLE is the "a check is red" flag, not a merge blocker.
+  3. The Vercel leg is refused by the plan, and the URL says so: upgradeToPro=github-private-org-to-hobby.
+  4. The census behind this pattern, last 100 runs on the repo: total=100 failure=100 across 10 branches
+     (recorded in adm005-2aeeeb041-ci.txt). Same infrastructure on this docs head, measured again here rather
+     than carried over.
+
+Verdict: hosted CI is BLOCKED for this head as it is for the unit head. No hosted job executed a test step,
+so there is nothing to chase in the product, and nothing here is claimed as green. Fixing it is a billing or
+plan action, which is the owner's.
+
+Scope of this record: the numbers above belong to 257df5ba4 only. The commit that carries this file is one
+head later, and pushing it started its own runs; those are reported in PR #2490 rather than pasted here, so
+that no file in this directory claims a measurement it did not take.

@@ -287,6 +287,8 @@ import {
   externalApplicationLaunchSelection,
   mountWorkspaceExternalApplicationLaunchDialog,
 } from "./workspace-external-application-launch.js";
+// ADM-005: the Launch and Copy gestures over a website shown from a record (ch. 12 printed p. 4).
+import { bindWebsiteGestures } from "./workspace-website-launch.js";
 import { mountWorkspaceGlobalChangesDialog } from "./workspace-global-changes.js";
 import { mountWorkspaceTrackingLayoutsDialog } from "./workspace-tracking-layouts.js";
 // UTIL-002c: File > Check Out / File > Check In (Help v26 pages.txt:2832 and :2849) open the Ch.13
@@ -1301,6 +1303,11 @@ function openProjectSettings(
   websiteInput.autocomplete = "on";
   websiteInput.placeholder = "https://";
   websiteInput.dataset.projectWebsite = "true";
+  // Help v26 ch. 12 printed p. 4 lists "projects websites" among the three record surfaces a website
+  // is reached from (corpus 24735-24737), and puts Launch and Copy on the right-click of a text field
+  // in edit mode (24738-24739). The marker is what bindWebsiteGestures resolves; the verdict on
+  // whether this address is launchable stays on the server, in the Exception Site List rule.
+  websiteInput.dataset.websiteField = "true";
 
   const projectStatusSelect = document.createElement("select");
   projectStatusSelect.name = "project_status";
@@ -2268,6 +2275,17 @@ function renderApp(
   state = applyBaselineDateFacts(state, activeBaselineFactsFor(state.context));
   currentWorkspaceState = state;
   bindWindowDirtyIndicators(container);
+  // ADM-005 (ch. 12 printed p. 4, corpus 24735-24739): a website shown from a record answers a
+  // double-click with Launch, and a website inside a field in edit mode answers a right-click with
+  // Launch or Copy. One delegated bind over the app root covers every marked surface — the UDF value
+  // cells and notebook notes in the Details pane, the browser-local notes rail, and this project's
+  // website field — because the gesture must reach the record the user is pointing at, not the panel
+  // that happens to have been rendered last. The bind refuses to repeat itself on a re-render.
+  bindWebsiteGestures(container, {
+    transport: getDetailsTransport(),
+    context: () => currentWorkspaceState?.context ?? null,
+    locale: () => currentWorkspaceState?.locale ?? "en",
+  });
   // The skin is a token set on the document root; applying it before paint
   // avoids a flash of the other theme and keeps both themes on one DOM.
   applyWorkspaceTheme(activeWorkspaceTheme);

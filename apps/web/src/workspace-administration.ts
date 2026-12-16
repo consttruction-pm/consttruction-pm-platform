@@ -38,6 +38,7 @@ export type AdminDictionaryCode = (typeof ADMIN_DICTIONARY_CODES)[number];
 
 export type AdminTab =
   | "preferences"
+  | "exception-sites"
   | "categories"
   | "dictionaries"
   | "currencies"
@@ -182,6 +183,43 @@ export type AdminPreferencesInput = {
   weekStartDay?: string;
   defaultActivityDuration?: string;
   invalidDocumentTypes?: string;
+};
+
+/**
+ * One row of the Exception Site List tab (ch. 14 printed p. 62).
+ *
+ * The printed row is a site template plus the checkbox beside it — "Checkbox: Marked
+ * websites are launchable by users" — and nothing else, so the type carries nothing
+ * else. The template is kept exactly as the administrator typed it, including any
+ * ``%20`` that ch. 12 printed p. 4 requires in place of a space: a client that decoded
+ * it would store a path the rule on that page can never match.
+ */
+export type ExceptionSiteRow = {
+  template: string;
+  isLaunchable: boolean;
+};
+
+/** The tab's own read: rows in list order, the six schemes, and the write guard. */
+export type ExceptionSiteList = {
+  sites: ExceptionSiteRow[];
+  schemes: string[];
+  revision: number;
+};
+
+/**
+ * The server's answer for one url, carried as the printed rule states it.
+ *
+ * ``decidedBy`` names the row that answered, which is what ch. 12 printed p. 4 needs for
+ * the two distinct states it describes: an unmarked match ("Marked websites are
+ * launchable by users" means an unmarked one is listed but not launchable) and a marked
+ * wildcard that beats an unmarked exact row, whose overridden template arrives in
+ * ``overrideOf``. A record surface shows the reason instead of inventing one.
+ */
+export type SiteLaunchDecision = {
+  url: string;
+  launchable: boolean;
+  decidedBy: string | null;
+  overrideOf: string | null;
 };
 
 export type PermissionRole = {
@@ -456,6 +494,55 @@ export function parsePreferences(value: unknown): AdminPreferences {
   };
 }
 
+export function parseExceptionSiteList(value: unknown): ExceptionSiteList {
+  if (!isRecord(value) || value.contract_version !== ADMIN_API_VERSION) {
+    throw new Error("INVALID_ADMIN_SITE_LIST");
+  }
+  if (!Array.isArray(value.sites)) throw new Error("INVALID_ADMIN_SITE_LIST");
+  const sites = value.sites.map((entry) => {
+    if (!isRecord(entry)) throw new Error("INVALID_ADMIN_SITE_LIST");
+    const marked = entry.is_launchable;
+    if (typeof marked !== "boolean") throw new Error("INVALID_ADMIN_SITE_LIST");
+    // The template is not trimmed here: p. 4 stores the row as typed and the server
+    // has already refused anything blank, space-bearing or scheme-less, so a client
+    // that tidied it further would be a second copy of that rule.
+    return {
+      template: requiredText(entry.template, "INVALID_ADMIN_SITE_LIST"),
+      isLaunchable: marked,
+    };
+  });
+  return {
+    sites,
+    // A runtime that predates the tab sends no scheme list; the note then names none
+    // rather than the client quoting six forms it has not been served.
+    schemes: Array.isArray(value.site_schemes)
+      ? value.site_schemes.filter(
+          (scheme): scheme is string => typeof scheme === "string",
+        )
+      : [],
+    revision: integer(value.revision, "INVALID_ADMIN_SITE_LIST"),
+  };
+}
+
+export function parseSiteDecisions(value: unknown): SiteLaunchDecision[] {
+  if (!isRecord(value) || value.contract_version !== ADMIN_API_VERSION) {
+    throw new Error("INVALID_SITE_LAUNCHABILITY");
+  }
+  if (!Array.isArray(value.decisions)) throw new Error("INVALID_SITE_LAUNCHABILITY");
+  return value.decisions.map((entry) => {
+    if (!isRecord(entry)) throw new Error("INVALID_SITE_LAUNCHABILITY");
+    if (typeof entry.launchable !== "boolean") {
+      throw new Error("INVALID_SITE_LAUNCHABILITY");
+    }
+    return {
+      url: typeof entry.url === "string" ? entry.url : "",
+      launchable: entry.launchable,
+      decidedBy: typeof entry.decided_by === "string" ? entry.decided_by : null,
+      overrideOf: typeof entry.override_of === "string" ? entry.override_of : null,
+    };
+  });
+}
+
 export function parsePermissionMatrix(value: unknown): PermissionMatrix {
   if (!isRecord(value) || value.contract_version !== ADMIN_API_VERSION) {
     throw new Error("INVALID_ADMIN_MATRIX");
@@ -620,6 +707,91 @@ export async function savePreferences(
     return { ok: true, data: parsePreferences(result.data) };
   } catch {
     return localError("INVALID_ADMIN_PREFERENCES");
+  }
+}
+
+/**
+ * Read the Exception Site List tab (ch. 12 printed p. 4, ch. 14 printed p. 62).
+ *
+ * The list is read on its own rather than picked out of the preferences body because the
+ * write is guarded on the same revision the read carries: a tab that edited rows it had
+ * never served would be editing rows another administrator had already replaced.
+ */
+export async function loadExceptionSites(
+  transport: ApiTransport,
+  context: ProjectContext,
+): Promise<ApiResult<ExceptionSiteList>> {
+  const result = await transport.get<unknown>(
+    adminPath(context, "/preferences/exception-sites"),
+    context,
+  );
+  if (!result.ok) return result;
+  try {
+    return { ok: true, data: parseExceptionSiteList(result.data) };
+  } catch {
+    return localError("INVALID_ADMIN_SITE_LIST");
+  }
+}
+
+/**
+ * Replace the tab's rows, under the preferences revision guard.
+ *
+ * One write per save, exactly as the dialog behaves: ch. 12 printed p. 4 has the
+ * administrator Add, type and mark rows and then leave the tab, not one request per
+ * keystroke. The whole list goes because the printed Delete acts on a selection from the
+ * list, so a row's place is part of what the tab holds.
+ */
+export async function saveExceptionSites(
+  transport: ApiTransport,
+  context: ProjectContext,
+  sites: ExceptionSiteRow[],
+  expectedRevision: number,
+): Promise<ApiResult<ExceptionSiteList>> {
+  if (!transport.put) return localError("TRANSPORT_UNAVAILABLE");
+  const result = await transport.put<Record<string, unknown>, unknown>(
+    adminPath(context, "/preferences/exception-sites"),
+    {
+      sites: sites.map((row) => ({
+        template: row.template,
+        is_launchable: row.isLaunchable,
+      })),
+      expected_revision: expectedRevision,
+    },
+    context,
+  );
+  if (!result.ok) return result;
+  try {
+    return { ok: true, data: parseExceptionSiteList(result.data) };
+  } catch {
+    return localError("INVALID_ADMIN_SITE_LIST");
+  }
+}
+
+/**
+ * Ask the server which of these urls a user may launch.
+ *
+ * This is a read of the printed rule, and the rule lives in
+ * ``construction_pm.exception_sites``: ch. 12 printed p. 4 makes the match depend on the
+ * six schemes, on ``%20`` standing for a space, on a wildcard stopping at a path
+ * separator, and on a marked wildcard overriding an unmarked row. The batch goes as JSON
+ * rather than a query string for the first reason — a query string would percent-decode
+ * the ``%20`` the stored template needs.
+ */
+export async function loadSiteLaunchability(
+  transport: ApiTransport,
+  context: ProjectContext,
+  urls: string[],
+): Promise<ApiResult<SiteLaunchDecision[]>> {
+  const result = await transport.post<Record<string, unknown>, unknown>(
+    adminPath(context, "/preferences/exception-sites/launchable"),
+    { urls },
+    context,
+  );
+  if (!result.ok) return result;
+  try {
+    return { ok: true, data: parseSiteDecisions(result.data) };
+  } catch {
+    return localError("INVALID_SITE_LAUNCHABILITY");
   }
 }
 
@@ -1839,6 +2011,50 @@ export function consentFailure(say: (en: string, fa: string) => string, code: st
       return say(
         "Configuring a consent notice and forgetting user acceptance are administrator actions (pp. 2-3).",
         "تنظیم پیام رضایت و «فراموش کردن پذیرش همهٔ کاربران» کار مدیر پروژه است (ص ۲–۳).",
+      );
+    default:
+      return `(${code})`;
+  }
+}
+
+/**
+ * Says what the server's refusal of a site list means, in the printed page's terms.
+ *
+ * The refusal itself is always the server's: ch. 12 printed p. 4 states the rules a typed
+ * template is judged against, and the tab quotes that page instead of re-deciding the
+ * match in the browser.
+ */
+export function siteFailure(say: (en: string, fa: string) => string, code: string): string {
+  switch (code) {
+    case "INVALID_ADMIN_SITE_TEMPLATE":
+      return say(
+        "One template was refused: a site must begin with https://, http://, ftps://, ftp://, mailto: or telnet:, and a path cannot hold a space — use %20 for one (p. 4). No row of the list was changed.",
+        "یک قالب رد شد: وب‌گاه باید با https://، http://، ftps://، ftp://، mailto: یا telnet: آغاز شود و مسیر نمی‌تواند فاصله داشته باشد؛ به‌جای آن %20 (ص ۴). هیچ ردیفی از فهرست تغییر نکرد.",
+      );
+    case "ADMIN_REQUEST_INVALID":
+      return say(
+        "The request named no site list, so the stored list was kept (p. 4).",
+        "درخواست فهرست وب‌گاه را مشخص نکرده بود، پس فهرست ذخیره‌شده دست‌نخورده ماند (ص ۴).",
+      );
+    case "ADMIN_PREFERENCES_REVISION_CONFLICT":
+      return say(
+        "The preferences changed after this list was read; the tab now shows the stored rows, so re-apply the change and save again (p. 4).",
+        "ترجیحات پس از خواندن این فهرست تغییر کرده است؛ اکنون ردیف‌های ذخیره‌شده نشان داده می‌شود، پس تغییر را دوباره اعمال و ذخیره کنید (ص ۴).",
+      );
+    case "ADMIN_PERMISSION_DENIED":
+      return say(
+        "Writing the Exception Site List costs the same Edit Admin Preferences privilege as the rest of the dialog (p. 4).",
+        "نوشتن فهرست استثنای وب‌گاه همان دسترسی ویرایش ترجیحات مدیریتی را می‌خواهد که بقیهٔ این پنجره (ص ۴).",
+      );
+    case "INVALID_ADMIN_SITE_LIST":
+      return say(
+        "The site list did not arrive in the form the tab reads; refresh to try again.",
+        "فهرست وب‌گاه در شکل قابل خواندن نرسید؛ برای تلاش دوباره به‌روزرسانی کنید.",
+      );
+    case "TRANSPORT_UNAVAILABLE":
+      return say(
+        "This runtime cannot write the site list.",
+        "این محیط اجرا توانایی نوشتن فهرست وب‌گاه را ندارد.",
       );
     default:
       return `(${code})`;
@@ -3655,6 +3871,20 @@ type PageState = {
   status: "loading" | "loaded" | "error";
   errorCode: string | null;
   preferences: AdminPreferences | null;
+  /**
+   * ch. 14 printed p. 62: the Exception Site List tab of the same dialog. The rows are
+   * edited in a draft and written as one list, because the printed Add, Delete and
+   * checkbox act on the list the administrator is looking at, not on the store.
+   */
+  exceptionSites: ExceptionSiteList | null;
+  exceptionSitesError: string | null;
+  exceptionSiteDraft: ExceptionSiteRow[];
+  /** Index into the draft for the row the double-click opened (p. 62: edit by double click). */
+  exceptionSiteEditing: number | null;
+  /** Index into the draft for the row Delete acts on (p. 62: "Removes the selected website"). */
+  exceptionSiteSelected: number | null;
+  /** "Sortable list" (p. 62) is a view of the rows; the stored order is the list order. */
+  exceptionSiteSort: "none" | "asc" | "desc";
   matrix: PermissionMatrix | null;
   entries: DictionaryEntry[];
   codes: AdminDictionaryCode[];
@@ -3935,6 +4165,12 @@ export function mountWorkspaceAdministrationPage(
     status: "loading",
     errorCode: null,
     preferences: null,
+    exceptionSites: null,
+    exceptionSitesError: null,
+    exceptionSiteDraft: [],
+    exceptionSiteEditing: null,
+    exceptionSiteSelected: null,
+    exceptionSiteSort: "none",
     matrix: null,
     entries: [],
     codes: [...ADMIN_DICTIONARY_CODES],
@@ -4051,6 +4287,7 @@ export function mountWorkspaceAdministrationPage(
       userProfiles,
       calendars,
       consentNotices,
+      exceptionSites,
     ] = await Promise.all([
       loadPreferences(transport, context),
       loadPermissionMatrix(transport, context),
@@ -4064,6 +4301,7 @@ export function mountWorkspaceAdministrationPage(
       loadSecurityProfiles(transport, context, "global"),
       loadFinancialPeriodCalendars(transport, context),
       loadConsentNotices(transport, context),
+      loadExceptionSites(transport, context),
     ]);
     if (prefs.ok) {
       state.preferences = prefs.data;
@@ -4141,6 +4379,10 @@ export function mountWorkspaceAdministrationPage(
       state.consentNotices = [];
       state.consentError = consentNotices.error.code;
     }
+    // The site list is optional for the same reason: a runtime that predates the tab has
+    // no route to read, and Administration must still open on Preferences rather than
+    // blank the page.
+    applyExceptionSites(exceptionSites);
     const failure = [prefs, matrix, dictionaries, periods].find((result) => !result.ok);
     if (failure && !failure.ok) {
       state.status = "error";
@@ -4159,6 +4401,121 @@ export function mountWorkspaceAdministrationPage(
     // no gate to read either.
     if (state.tab === "consent" && !state.consentError) await showMyConsent(state.consentSelected);
     render();
+  }
+
+  /**
+   * Put a served site list into the tab, or record why it could not be read.
+   *
+   * The draft is reset from the served rows on every successful read, so a row the
+   * administrator typed but did not save never survives a reload: the printed tab shows
+   * the list, and a half-edited row that a later Save would write is not on it (D-607).
+   */
+  function applyExceptionSites(
+    result: ApiResult<ExceptionSiteList>,
+  ): void {
+    if (result.ok) {
+      state.exceptionSites = result.data;
+      state.exceptionSitesError = null;
+      state.exceptionSiteDraft = result.data.sites.map((row) => ({ ...row }));
+      state.exceptionSiteEditing = null;
+      state.exceptionSiteSelected = null;
+    } else {
+      state.exceptionSites = null;
+      state.exceptionSitesError = result.error.code;
+    }
+  }
+
+  /** Re-read the tab after a write, so what shows is what the server stored. */
+  async function reloadExceptionSites(): Promise<void> {
+    applyExceptionSites(await loadExceptionSites(transport, context));
+    render();
+  }
+
+  /**
+   * The served rows in the order the list shows them.
+   *
+   * "Site list: Displays a sortable list of sites" (ch. 14 printed p. 62) is a property of
+   * the list on screen, and the same page gives no rule that sorting changes what is
+   * stored, so this maps the draft to display positions and nothing writes through it.
+   * Positions are the draft index, which keeps a selection or an open editor on its row
+   * while the order changes under it.
+   */
+  function exceptionSiteOrder(): number[] {
+    const indexes = state.exceptionSiteDraft.map((_, index) => index);
+    if (state.exceptionSiteSort === "none") return indexes;
+    const direction = state.exceptionSiteSort === "asc" ? 1 : -1;
+    return indexes.sort((left, right) => {
+      const a = (state.exceptionSiteDraft[left]?.template ?? "").toLowerCase();
+      const b = (state.exceptionSiteDraft[right]?.template ?? "").toLowerCase();
+      // Two rows that differ only in case or trailing blanks keep their stored order,
+      // which is the list the administrator built (p. 4).
+      return a === b ? left - right : a < b ? -direction : direction;
+    });
+  }
+
+  /**
+   * The Exception Site List tab: the four controls ch. 14 printed p. 62 names, and nothing
+   * more.
+   *
+   * That page gives a checkbox ("Marked websites are launchable by users"), a site list
+   * ("Displays a sortable list of sites you want to allow users to be able to launch",
+   * with "You can edit a website in this list by double clicking on it"), "Add: Select to
+   * add a website to the list" and "Delete: Removes the selected website"; ch. 12 printed
+   * p. 4 gives the steps that use them and the rules a typed template is refused against.
+   * No search box, filter or launchability checker is rendered here because no printed
+   * page gives one for this tab.
+   */
+  function renderExceptionSites(): string {
+    if (state.exceptionSitesError && !state.exceptionSites) {
+      return `<p class="cp-register-notice" role="alert">${escapeHtml(
+        say(
+          `The Exception Site List could not be read (${state.exceptionSitesError}).`,
+          `فهرست استثنای وب‌گاه خوانده نشد (${state.exceptionSitesError}).`,
+        ),
+      )}</p>`;
+    }
+    const disabled = canAdmin ? "" : "disabled";
+    const draft = state.exceptionSiteDraft;
+    const rows = exceptionSiteOrder()
+      .map((index) => {
+        const row = draft[index];
+        if (!row) return "";
+        const editing = state.exceptionSiteEditing === index;
+        const selected = state.exceptionSiteSelected === index;
+        const cell = editing
+          ? `<input name="admin-site-template" data-admin-site-template="${index}" value="${escapeHtml(row.template)}" placeholder="https://www.example.com/document" size="40" autofocus>`
+          : `<code data-admin-site-template-text="${index}">${escapeHtml(row.template)}</code>`;
+        return `<tr data-admin-site-row="${index}" data-admin-site-selected="${selected}" class="${selected ? "is-selected" : ""}">
+      <td class="cp-admin-site-check"><input type="checkbox" name="admin-site-mark" data-admin-site-mark="${index}" ${row.isLaunchable ? "checked" : ""} ${disabled} aria-label="${escapeHtml(say("Launchable", "قابل اجرا"))}"></td>
+      <td>${cell}</td>
+      <td>${row.isLaunchable ? escapeHtml(say("Launchable", "قابل اجرا")) : escapeHtml(say("Listed, not launchable", "فهرست‌شده، غیرقابل اجرا"))}</td>
+    </tr>`;
+      })
+      .join("");
+    const schemes = state.exceptionSites?.schemes ?? [];
+    const meta = state.exceptionSites
+      ? `${say("Revision", "نسخه")} ${state.exceptionSites.revision}`
+      : say("No site list has been read", "فهرست وب‌گاهی خوانده نشده است");
+    return `<div class="cp-register-filters">
+      ${canAdmin ? `<button type="button" data-admin-action="add-site" ${state.busy ? "disabled" : ""}>${escapeHtml(say("Add", "افزودن"))}</button>` : ""}
+      ${canAdmin ? `<button type="button" data-admin-action="delete-site" ${state.exceptionSiteSelected === null ? "disabled" : ""} ${state.busy ? "disabled" : ""}>${escapeHtml(say("Delete", "حذف"))}</button>` : ""}
+      <button type="button" data-admin-action="sort-sites">${escapeHtml(say("Sort by site", "مرتب‌سازی بر پایهٔ وب‌گاه"))}</button>
+      ${canAdmin ? `<button type="button" data-admin-action="save-sites" ${state.busy ? "disabled" : ""}>${escapeHtml(say("Save site list", "ذخیرهٔ فهرست وب‌گاه"))}</button>` : ""}
+      <span data-admin-sites-meta>${escapeHtml(meta)}</span>
+    </div>
+    <div class="cp-table-scroll"><table class="cp-register-table" data-admin-sites><thead><tr><th>${escapeHtml(say("Launchable", "قابل اجرا"))}</th><th>${escapeHtml(say("Site", "وب‌گاه"))}</th><th>${escapeHtml(say("State", "وضعیت"))}</th></tr></thead><tbody>${rows || `<tr><td colspan="3">${escapeHtml(say("No website is listed. Click Add and enter the website (p. 4).", "هیچ وب‌گاهی فهرست نشده است. با Add یک وب‌گاه وارد کنید (ص ۴)."))}</td></tr>`}</tbody></table></div>
+    <p class="cp-register-notice" data-admin-sites-hint>${escapeHtml(
+      say(
+        `A template must begin with ${schemes.length ? schemes.join(" ") : "one of the site schemes the server names"}; a path cannot hold a space, so use %20 for one; wildcards such as https://* are allowed. Marked websites are launchable by users, and a marked wildcard overrides an unmarked match (p. 4, p. 62).`,
+        `قالب وب‌گاه باید با ${schemes.length ? schemes.join(" ") : "یکی از قالب‌هایی که سرور می‌شناسد"} آغاز شود؛ مسیر نمی‌تواند فاصله داشته باشد و به‌جای آن %20 می‌آید؛ کاراکتر * مجاز است. وب‌گاه علامت‌دار برای کاربران قابل اجرا است و یک الگوی ستاره‌دار علامت‌دار بر مورد علامت‌نخورده غلبه می‌کند (ص ۴، ۶۲).`,
+      ),
+    )}</p>
+    <p class="cp-register-notice">${escapeHtml(
+      say(
+        "Double-click a website to edit it, and select a row before Delete. Saving writes the list under its revision; Launch and Copy on a website come from this list (p. 4).",
+        "با دوباره‌زشدن روی یک وب‌گاه آن را ویرایش کنید و پیش از Delete یک ردیف را انتخاب کنید. ذخیره، فهرست را با نسخهٔ خودش می‌نویسد؛ اجرا و کپی وب‌گاه از همین فهرست می‌آید (ص ۴).",
+      ),
+    )}</p>`;
   }
 
   /**
@@ -4615,6 +4972,7 @@ export function mountWorkspaceAdministrationPage(
   function renderTabs(): string {
     const tabs: Array<[AdminTab, string, string]> = [
       ["preferences", "Preferences", "ترجیحات"],
+      ["exception-sites", "Exception Site List", "فهرست استثنای وب‌گاه"],
       ["categories", "Admin Categories", "دسته‌های مدیریتی"],
       ["dictionaries", "Dictionaries", "فهرست‌ها"],
       ["currencies", "Currencies", "ارزها"],
@@ -5670,7 +6028,9 @@ export function mountWorkspaceAdministrationPage(
     const body =
       state.tab === "preferences"
         ? renderPreferences()
-        : state.tab === "categories"
+        : state.tab === "exception-sites"
+          ? renderExceptionSites()
+          : state.tab === "categories"
           ? renderCategories()
           : state.tab === "dictionaries"
           ? renderDictionaries()
@@ -5700,6 +6060,25 @@ export function mountWorkspaceAdministrationPage(
       ${state.notice ? `<p class="cp-calendar-notice" data-admin-notice data-state="${state.notice.kind}" role="status">${escapeHtml(state.notice.message)}</p>` : ""}`;
   }
 
+  // ch. 14 printed p. 62: "You can edit a website in this list by double clicking on it."
+  // The double-click opens the row in place, so the tab needs no separate Edit button that
+  // the printed page does not name.
+  host.addEventListener("dblclick", (event) => {
+    if (!canAdmin || state.busy) return;
+    const target = event.target as HTMLElement;
+    const row = target.closest<HTMLElement>("[data-admin-site-row]");
+    if (!row || target.closest("input,select,button")) return;
+    const index = Number(row.dataset.adminSiteRow);
+    if (!Number.isInteger(index) || index < 0 || index >= state.exceptionSiteDraft.length) {
+      return;
+    }
+    state.exceptionSiteEditing = index;
+    state.exceptionSiteSelected = index;
+    state.notice = null;
+    render();
+    host.querySelector<HTMLInputElement>("[data-admin-site-template]")?.focus();
+  });
+
   host.addEventListener("click", async (event) => {
     const target = event.target as HTMLElement;
     const tab = target.closest<HTMLElement>("[data-admin-tab]")?.dataset.adminTab as AdminTab | undefined;
@@ -5708,6 +6087,11 @@ export function mountWorkspaceAdministrationPage(
       state.notice = null;
       state.pendingDelete = null;
       if (tab === "categories" && !state.categories.length) void loadCategories();
+      if (tab === "exception-sites" && !state.exceptionSites) {
+        // The page load already reads the list; this covers a first read that failed, so
+        // the tab re-asks rather than showing an empty list the store does not hold.
+        void reloadExceptionSites();
+      }
       if (tab === "currencies") void refreshConversion().then(render);
       if (tab === "users") {
         void (async () => {
@@ -6421,6 +6805,28 @@ export function mountWorkspaceAdministrationPage(
       }
       return;
     }
+    // ch. 14 printed p. 62 gives Delete a selection to act on ("Removes the selected
+    // website"), so a row is selectable, and ch. 12 printed p. 4 gives the row two states
+    // that the list itself has to show: a marked one is launchable, an unmarked one is
+    // listed without being launchable. The checkbox is left to the change listener.
+    const siteRow = target.closest<HTMLElement>("[data-admin-site-row]");
+    if (siteRow && !target.closest("input,select,button")) {
+      const index = Number(siteRow.dataset.adminSiteRow);
+      if (Number.isInteger(index) && index >= 0 && index < state.exceptionSiteDraft.length) {
+        if (state.exceptionSiteEditing === index) {
+          // The printed tab names no Cancel button for a row, so a second click on it
+          // closes the in-place editor; what was typed stays in the draft the list is
+          // saved from, and an unfinished row is reported at save time.
+          state.exceptionSiteEditing = null;
+        } else {
+          state.exceptionSiteSelected =
+            state.exceptionSiteSelected === index ? null : index;
+        }
+        state.notice = null;
+        render();
+      }
+      return;
+    }
     const action = target.closest<HTMLElement>("[data-admin-action]")?.dataset.adminAction;
     if (!action) return;
     if (action === "reload") {
@@ -6547,6 +6953,125 @@ export function mountWorkspaceAdministrationPage(
     } else if (action === "sort-privileges") {
       state.securitySort = state.securitySort === "selected" ? "name" : "selected";
       render();
+    } else if (action === "add-site" && canAdmin) {
+      // ch. 12 printed p. 4: "Click Add and enter the website", so Add gives the
+      // administrator a row to type into rather than a row that must then be opened.
+      state.exceptionSiteDraft = [
+        ...state.exceptionSiteDraft,
+        { template: "", isLaunchable: false },
+      ];
+      state.exceptionSiteEditing = state.exceptionSiteDraft.length - 1;
+      state.exceptionSiteSelected = state.exceptionSiteEditing;
+      state.notice = null;
+      render();
+      host.querySelector<HTMLInputElement>("[data-admin-site-template]")?.focus();
+    } else if (action === "delete-site" && canAdmin) {
+      // ch. 14 printed p. 62: "Delete: Removes the selected website". The row leaves the
+      // draft only; the stored list is untouched until the list is saved, which is why no
+      // printed page asks this tab for a deletion confirmation.
+      const index = state.exceptionSiteSelected;
+      if (index === null || index >= state.exceptionSiteDraft.length) {
+        notice(
+          "error",
+          say(
+            "Select a website in the list, then choose Delete (p. 62).",
+            "ابتدا یک وب‌گاه را در فهرست انتخاب کنید، سپس Delete را بزنید (ص ۶۲).",
+          ),
+        );
+        render();
+      } else {
+        state.exceptionSiteDraft = state.exceptionSiteDraft.filter(
+          (_, position) => position !== index,
+        );
+        state.exceptionSiteSelected = null;
+        state.exceptionSiteEditing =
+          state.exceptionSiteEditing === index
+            ? null
+            : (state.exceptionSiteEditing ?? 0) > index
+              ? (state.exceptionSiteEditing ?? 0) - 1
+              : state.exceptionSiteEditing;
+        notice(
+          "ok",
+          say(
+            "The website is removed from the list you are editing; it leaves the stored list when you save.",
+            "این وب‌گاه از فهرست در حال ویرایش حذف شد؛ با ذخیره از فهرست ذخیره‌شده هم بیرون می‌رود.",
+          ),
+        );
+        render();
+      }
+    } else if (action === "sort-sites") {
+      // "Site list: Displays a sortable list of sites" (ch. 14 printed p. 62). The order is
+      // the view's; the stored list keeps the order it was served in, because the printed
+      // pages give sorting no effect on what is saved.
+      state.exceptionSiteSort =
+        state.exceptionSiteSort === "none"
+          ? "asc"
+          : state.exceptionSiteSort === "asc"
+            ? "desc"
+            : "none";
+      state.notice = null;
+      render();
+    } else if (action === "save-sites" && canAdmin) {
+      if (!state.exceptionSites) {
+        notice(
+          "error",
+          say(
+            "The site list has not been read, so there is nothing to save against.",
+            "فهرست وب‌گاه خوانده نشده است، پس چیزی برای ذخیره کردن وجود ندارد.",
+          ),
+        );
+        render();
+      } else if (state.exceptionSiteDraft.some((row) => !row.template.trim())) {
+        // An unfinished row is not a template that the printed rules can judge; the tab
+        // says so instead of sending a list it knows the server will refuse whole.
+        notice(
+          "error",
+          say(
+            "A listed row has no website yet. Enter it, or delete the row, before saving.",
+            "یک ردیف فهرست هنوز وب‌گاه ندارد. پیش از ذخیره آن را وارد یا حذف کنید.",
+          ),
+        );
+        render();
+      } else {
+        const expectedRevision = state.exceptionSites.revision;
+        void (async () => {
+          state.busy = true;
+          render();
+          const result = await saveExceptionSites(
+            transport,
+            context,
+            state.exceptionSiteDraft,
+            expectedRevision,
+          );
+          state.busy = false;
+          if (!result.ok) {
+            // Every refusal is the server's, and the list is re-read after it so the tab
+            // shows the rows that survived rather than the ones it tried to write.
+            const reloaded = await loadExceptionSites(transport, context);
+            if (reloaded.ok) applyExceptionSites(reloaded);
+            notice(
+              "error",
+              `${say("The site list was not saved", "فهرست وب‌گاه ذخیره نشد")} — ${siteFailure(say, result.error.code)}`,
+            );
+            render();
+            return;
+          }
+          applyExceptionSites(result);
+          // The write advanced the same revision the Preferences tab guards on, so the
+          // other tab of the dialog is told rather than left to fail its next save.
+          if (state.preferences) {
+            state.preferences = { ...state.preferences, revision: result.data.revision };
+          }
+          notice(
+            "ok",
+            say(
+              `Site list saved as revision ${result.data.revision}: ${result.data.sites.filter((row) => row.isLaunchable).length} of ${result.data.sites.length} website(s) are launchable (p. 4).`,
+              `فهرست وب‌گاه به نسخهٔ ${result.data.revision} ذخیره شد: ${result.data.sites.filter((row) => row.isLaunchable).length} از ${result.data.sites.length} وب‌گاه برای کاربران قابل اجرا است (ص ۴).`,
+            ),
+          );
+          render();
+        })();
+      }
     }
   });
 
@@ -6580,6 +7105,16 @@ export function mountWorkspaceAdministrationPage(
             splitInvalidDocumentTypes(target.value),
           );
         }
+        break;
+      }
+      case "admin-site-template": {
+        // The typed text is kept verbatim, spaces included. ch. 12 printed p. 4 refuses a
+        // template that holds a space and names the six schemes a template must begin
+        // with; a client that quietly repaired either would be storing a site the
+        // administrator never typed, so the server's refusal is what reaches them.
+        const index = Number(target.dataset.adminSiteTemplate);
+        const row = state.exceptionSiteDraft[index];
+        if (row) row.template = target.value;
         break;
       }
       case "admin-dict-entry": state.draft.entryId = target.value; break;
@@ -6686,6 +7221,25 @@ export function mountWorkspaceAdministrationPage(
         state.filters.search = target.value.trim();
         void reloadDictionaries();
         break;
+      case "admin-site-mark": {
+        // "Checkbox: Marked websites are launchable by users" (ch. 14 printed p. 62). The
+        // mark belongs to the row, so the draft takes it and only that row's state column
+        // is rewritten: a full render would drop the administrator out of the list they
+        // are working down.
+        const index = Number((target as HTMLElement).dataset.adminSiteMark);
+        const row = state.exceptionSiteDraft[index];
+        if (!row) break;
+        row.isLaunchable = (target as HTMLInputElement).checked;
+        const cell = host.querySelector<HTMLElement>(
+          `[data-admin-site-row="${index}"] td:last-child`,
+        );
+        if (cell) {
+          cell.textContent = row.isLaunchable
+            ? say("Launchable", "قابل اجرا")
+            : say("Listed, not launchable", "فهرست‌شده، غیرقابل اجرا");
+        }
+        break;
+      }
       case "admin-consent-message":
         // Typing must not re-render, or the caret jumps out of the message area.
         state.consentDraft.message = target.value;
@@ -7105,6 +7659,14 @@ export function mountWorkspaceAdministrationPage(
         }
         state.preferences = result.data;
         preferenceDraft = inputFrom(result.data);
+        // Both tabs of this dialog write the one preferences row, so the site list is told
+        // its guard moved instead of being left to meet a conflict on its next save.
+        if (state.exceptionSites) {
+          state.exceptionSites = {
+            ...state.exceptionSites,
+            revision: result.data.revision,
+          };
+        }
         // Only this form can change the General tab, so this is the point where the
         // shell's copies of the starting day and default duration go stale.
         onPreferencesSaved?.(result.data);

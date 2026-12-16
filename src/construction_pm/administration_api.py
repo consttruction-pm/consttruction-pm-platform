@@ -26,6 +26,10 @@ from .application.authorization import (
     default_role_permissions,
     normalize_account_type,
 )
+from .exception_sites import (
+    SITE_TEMPLATE_SCHEMES,
+    parse_exception_sites,
+)
 from .free_user_forms import FreeUserFormStore
 from .privilege_gates import (
     BRIDGE_PERMISSION,
@@ -217,6 +221,113 @@ class AdministrationAPI:
                     occurred_at=occurred_at,
                 )
             )
+        except Exception as exc:
+            return self.service.error_dto(exc)
+
+    # ------------------------------------------------ Exception Site List
+    #
+    # G57535-02 ch. 12 printed p. 4 and ch. 14 printed p. 62. Three surfaces: the tab
+    # reads its rows, the tab writes its rows, and a record surface asks whether a
+    # website it is showing may be launched. The third is the reason the answer is served
+    # rather than computed in the client - the printed rule lives in
+    # ``construction_pm.exception_sites``, and a second implementation of it in the
+    # browser is a rule that can disagree with the administrator's list.
+
+    def exception_sites(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        context: AuthorizationContext,
+    ) -> dict[str, Any]:
+        try:
+            current = self.service.preferences(
+                tenant_id=tenant_id, project_id=project_id, context=context
+            )
+            return self._exception_sites_dto(
+                parse_exception_sites(current.exception_sites) or (),
+                revision=current.revision,
+            )
+        except Exception as exc:
+            return self.service.error_dto(exc)
+
+    def _exception_sites_dto(
+        self, sites: Any, *, revision: int | None = None
+    ) -> dict[str, Any]:
+        """The tab's own payload: rows in list order, the guard revision, the six schemes.
+
+        The schemes ride along because ch. 12 printed p. 4 lists them as the rule a typed
+        template is refused against, and a dialog that refuses a row without naming the
+        accepted forms is a dialog the administrator cannot use.
+        """
+
+        dto: dict[str, Any] = {
+            "contract_version": ADMIN_API_VERSION,
+            "sites": [site.as_dict() for site in sites],
+            "site_schemes": list(SITE_TEMPLATE_SCHEMES),
+        }
+        if revision is not None:
+            dto["revision"] = revision
+        return dto
+
+    def set_exception_sites(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        sites: object,
+        expected_revision: int,
+        context: AuthorizationContext,
+        actor_id: str,
+        occurred_at: datetime,
+    ) -> dict[str, Any]:
+        try:
+            # The same privilege Edit Admin Preferences costs the whole preferences body,
+            # and no category box: the WBS name is carried unchanged, so
+            # ``wbs_category_name=None`` says this write renames nothing.
+            self._require_preferences_privileges(
+                context=context,
+                tenant_id=tenant_id,
+                project_id=project_id,
+                wbs_category_name=None,
+            )
+            written = self.service.set_exception_sites(
+                tenant_id=tenant_id,
+                project_id=project_id,
+                sites=sites,
+                expected_revision=expected_revision,
+                context=context,
+                actor_id=actor_id,
+                occurred_at=occurred_at,
+            )
+            return self._exception_sites_dto(
+                parse_exception_sites(written.exception_sites) or (),
+                revision=written.revision,
+            )
+        except Exception as exc:
+            return self.service.error_dto(exc)
+
+    def site_launchability(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        urls: tuple[str, ...],
+        context: AuthorizationContext,
+    ) -> dict[str, Any]:
+        try:
+            return {
+                "contract_version": ADMIN_API_VERSION,
+                "decisions": [
+                    decision.as_dict()
+                    for decision in self.service.site_launchability(
+                        tenant_id=tenant_id,
+                        project_id=project_id,
+                        urls=urls,
+                        context=context,
+                    )
+                ],
+            }
         except Exception as exc:
             return self.service.error_dto(exc)
 
@@ -1606,6 +1717,21 @@ class AdministrationAPI:
     def _require_preference_write(
         self, preferences: AdministrationPreferences, context: AuthorizationContext
     ) -> None:
+        self._require_preferences_privileges(
+            context=context,
+            tenant_id=preferences.tenant_id,
+            project_id=preferences.project_id,
+            wbs_category_name=preferences.wbs_category_name,
+        )
+
+    def _require_preferences_privileges(
+        self,
+        *,
+        context: AuthorizationContext,
+        tenant_id: str,
+        project_id: str,
+        wbs_category_name: str | None,
+    ) -> None:
         """Enforce G57530-01 §4 p.36 through the privileges named at pp.61 and 66.
 
         Viewing stays on the project-read scope the service already applies, which
@@ -1613,7 +1739,8 @@ class AdministrationAPI:
         Edit Admin Preferences. A payload that renames the WBS category additionally
         needs Add/Edit/Delete Categories, because p.45 makes that rename an action on
         the Admin Categories dialog's WBS Category tab even though CUBI keeps the
-        value on the preferences row.
+        value on the preferences row. ``wbs_category_name=None`` is a write that cannot
+        rename anything - the Exception Site List tab - so no category box is spent.
         """
 
         if self.security_profiles is None:
@@ -1621,10 +1748,10 @@ class AdministrationAPI:
         actor = self._security_actor(context)
         if not self.security_write_allowed(actor, PREFERENCE_WRITE_PRIVILEGE):
             raise AdministrationAuthorizationError("ADMIN_PERMISSION_DENIED")
-        stored = self.service.store.read_preferences(
-            preferences.tenant_id, preferences.project_id
-        )
-        if stored.wbs_category_name != preferences.wbs_category_name:
+        if wbs_category_name is None:
+            return
+        stored = self.service.store.read_preferences(tenant_id, project_id)
+        if stored.wbs_category_name != wbs_category_name:
             if not self.security_write_allowed(actor, DICTIONARY_WRITE_PRIVILEGE):
                 raise AdministrationAuthorizationError("ADMIN_PERMISSION_DENIED")
 
