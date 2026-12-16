@@ -54,13 +54,18 @@ if LOG.is_file():
     shutil.move(str(LOG), str(STASH))          # the lane must read as clean for the tree guard to mean anything
 dirty = subprocess.run(["git", "-C", str(ROOT), "status", "--porcelain"], capture_output=True,
                        text=True).stdout.strip()
+# The one expected difference is this very file, parked to scratch so the guard legs below read a clean tree.
+rel = LOG.relative_to(ROOT).as_posix()
+other = [l for l in dirty.splitlines() if rel not in l]
 
 emit("SC-33 witness-lane preflight, %s." % time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
 emit("These are guard legs only: no RAM window was taken and no product leg executed. The lane lives outside the repo")
 emit("at %%LOCALAPPDATA%%\\cubi-gates\\sc33-witness-build (sc33-prebuild.py, sc33-watch.py, arm-sc33.ps1) and beside")
 emit("this bundle (sc33-probe/run-gates-sc33.py). Every rc below is the command's own, captured before any pipe.")
 emit("")
-emit("worktree at the moment these legs ran: %s" % ("dirty -> " + dirty.splitlines()[0][:100] if dirty else "clean"))
+emit("worktree at the moment these legs ran: %s"
+     % ("clean, apart from this log being parked to scratch (D %s)" % rel if dirty and not other
+        else ("clean" if not dirty else "dirty -> " + dirty.splitlines()[0][:100])))
 emit("")
 
 block("py_compile both lane scripts", [PY, "-B", "-m", "py_compile", str(D / "sc33-prebuild.py"), str(D / "sc33-watch.py")], 0)
@@ -75,6 +80,10 @@ block("sc33-watch.py preflight on an unbuilt lane (must refuse the arm, rc 4)",
 emit("lock left behind by the refused arm: %s"
      % ("yes" if (D / "sc33-watch.lock").exists() else "no"))
 emit("")
+block("count-leg-floors.py (where the runner's tally floors come from: declarations, not a run)",
+      [PY, "-B", str(S / "count-leg-floors.py"), str(ROOT)], 0)
+block("run-gates-sc33.py --selftest-floors (the tally guard must pass a full reading and fail a short one)",
+      [PY, "-B", str(S / "run-gates-sc33.py"), "--selftest-floors"], 0)
 block("arm-sc33.ps1 -Pin deadbeef (wrong pin must abort, rc 1)",
       ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(D / "arm-sc33.ps1"),
        "-Pin", "deadbeef"], 1)

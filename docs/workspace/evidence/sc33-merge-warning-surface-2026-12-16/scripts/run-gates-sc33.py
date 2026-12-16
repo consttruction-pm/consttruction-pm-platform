@@ -36,6 +36,11 @@ FLOOR_GB = 2.66            # calibrated; not a tunable
 STREAK = 2                 # two consecutive reads above the floor, as the witness queue does
 CEILING_S = 4 * 3600
 POLL_S = 60
+# A leg is only complete when it *ran the tests it owns*. Exit code alone does not prove that: `tsx --test` and
+# `npm test` both answer 0 to a run that collected nothing, and a pytest invocation that loses a file still prints
+# "passed". These floors come from `count-leg-floors.py`, which counts declarations in the committed tree rather
+# than executing anything, so they are minimums that survive main moving in — a leg may report more, never less.
+FLOORS = {"B": 170, "C": 7, "D": 49, "F": 69, "G": 2289}
 IGNORE_ORDER = "--ignore-order" in sys.argv
 PREFLIGHT = "--preflight" in sys.argv
 args = [a for a in sys.argv[1:] if not a.startswith("--")]
@@ -108,7 +113,42 @@ def blob(path):
     return r.stdout.strip() if r.returncode == 0 else ""
 
 
+def tally(k, out):
+    """How many tests leg `k` reports running. The verdict and `--selftest-floors` read this one function, so the
+    sample strings below exercise the same expressions the run will."""
+    if k in ("B", "C", "D"):
+        return sum(int(x) for x in re.findall(r"(\d+) passed", out))
+    return sum(int(x) for x in re.findall(r"^\S* ?tests (\d+)$", out, re.M))
+
+
+def selftest_floors():
+    """Both directions: a full reading reaches its floor, and a reading that lost a file or collected nothing does
+    not. A tally guard that cannot fail is not a guard."""
+    cases = [
+        ("B", "======================== 170 passed, 4 warnings in 61.2s ========================", 170, True),
+        ("B", "========================= 7 passed in 12.0s ====================================", 7, False),
+        ("C", "7 passed in 3.1s", 7, True),
+        ("D", "49 passed in 20.0s", 49, True),
+        ("F", "ℹ tests 69\nℹ pass 69\nℹ fail 0\n", 69, True),
+        ("F", "ℹ tests 0\nℹ pass 0\nℹ fail 0\n", 0, False),
+        ("G", "ℹ tests 2271\nℹ fail 0\nℹ tests 16\nℹ fail 0\nℹ tests 2\nℹ fail 0\n", 2289, True),
+        ("G", "ℹ tests 2200\nℹ fail 0\n", 2200, False),
+    ]
+    bad = 0
+    for k, out, want, should_pass in cases:
+        got = tally(k, out)
+        reaches = got >= FLOORS[k]
+        ok = got == want and reaches == should_pass
+        print("floor selftest %s: parsed %d (want %d) reaches=%s (want %s) %s"
+              % (k, got, want, reaches, should_pass, "ok" if ok else "MISPARSED"))
+        bad += 0 if ok else 1
+    print("FLOOR SELFTEST %s (%d cases, %d bad)" % ("PASS" if bad == 0 else "FAIL", len(cases), bad))
+    return 0 if bad == 0 else 1
+
+
 def main():
+    if "--selftest-floors" in sys.argv:
+        return selftest_floors()
     # 1. the order guard, before anything costs memory
     if PRIOR.is_file():
         text = PRIOR.read_text(encoding="utf-8", errors="replace")
@@ -147,7 +187,8 @@ def main():
     if PREFLIGHT:
         emit("PREFLIGHT ok: order guard passed, head %s is committed and clean, deps resolve. Legs would be "
              "A sc33-final-gates, B test_scenario_*, C test_help_quote_pairing, D test_scenario_merge, "
-             "E npm run typecheck, F tsx --test (4 client files), G npm test." % head[:9])
+             "E npm run typecheck, F tsx --test (4 client files), G npm test. Tally floors: %s."
+             % (head[:9], ", ".join("%s>=%d" % (k, v) for k, v in sorted(FLOORS.items()))))
         return 0
 
     f = wait_window()
@@ -182,6 +223,20 @@ def main():
         nums = re.findall(r"^\S* ?tests (\d+)$", results[k][1], re.M)
         fails = re.findall(r"^\S* ?fail (\d+)$", results[k][1], re.M)
         emit("rollup %s: tests %s fail %s" % (k, ",".join(nums), ",".join(fails)))
+    # Tally, not just exit code. A leg that reports fewer tests than the tree declares did not run the unit's tests,
+    # and a green verdict built on it would be a sentence about a run that happened.
+    for k in ("B", "C", "D"):
+        got = tally(k, results[k][1])
+        state = "OK" if got >= FLOORS[k] else "SHORT"
+        emit("floor %s: passed %d floor %d -> %s" % (k, got, FLOORS[k], state))
+        if state == "SHORT":
+            red.append(k)
+    for k in ("F", "G"):
+        got = tally(k, results[k][1])
+        state = "OK" if got >= FLOORS[k] else "SHORT"
+        emit("floor %s: tests %d floor %d -> %s" % (k, got, FLOORS[k], state))
+        if state == "SHORT":
+            red.append(k)
     emit("VERDICT: %s" % ("SC33 HEAVY GATES PASS" if not red else "SC33 HEAVY GATES RED: %s" % ",".join(sorted(red))))
     LOCK.unlink(missing_ok=True)
     return 0 if not red else 1
