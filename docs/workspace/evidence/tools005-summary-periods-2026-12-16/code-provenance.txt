@@ -118,3 +118,67 @@ Run 05 — the same witness on the merged tree
                 those are the three that print per-run stamps and the doubling note. The S5 geometry
                 probe in the report is the state-sensitive fact: 1180px dialog, 9/9 spread columns and
                 11/11 rollup columns inside the box, last cell 2026-12-15T23:49:41.224238Z painted.
+
+Run 06 — the same witness on the second merged tree
+---------------------------------------------------
+  branch head   71def6ad2f668a8213a1d09eac9d820c9e28741d, tree
+                c4e3236c00e2eb973a45b4bfbf01a0c51a560771: origin/main 2491fb788 (the TOOLS-003 landing
+                record over its squash 8029bf5d5) merged into the evidence head e18930d0f over merge-base
+                fa6d97304. `git merge-tree --write-tree` reported 12 conflicted paths and predicted
+                ca4dcf41a48cdeca6bb1f56f36c04b6e4da9505e; the 23 blocks in those 12 paths were resolved by
+                `tools/resolve-merge2.py`, which asserts no marker survives, and this merge is therefore
+                NOT a clean merge-tree carry — unlike merge 1, it is recorded as hand-resolved inside
+                exactly those 12 paths.
+                Blob audit of the merge against merge-base fa6d97304: 118 branch-side files and 142
+                main-side files, 16 paths shared (the 12 conflicted ones plus apps/web/styles.css,
+                apps/web/public/styles.css, production_composition.py and project_lifecycle_routes.py,
+                which auto-merged). Of the 102 branch-only paths, 95 are byte-identical in the merged tree
+                and 7 differ only where the unit's migration steps were renumbered 53/54 -> 54/55 because
+                main took slot 53 for its external-application dictionary: summarize.py,
+                summarize_postgres.py, test_admin_general_options_v26.py, test_migrations_summary_register.py
+                (including its _STEP_VERSION and schema prefix), test_postgres_administration_store.py,
+                test_summarize_periods_v26.py, test_summarize_postgres.py. All 126 main-only paths are
+                byte-identical in the merged tree: 0 main blobs lost, 0 branch blobs lost outside the
+                renumbering.
+  preview       port 4296, Windows pid 18848, database
+                %LOCALAPPDATA%\Temp\cubi-tools005-witness\tools005-run6-20261216-114342.sqlite3.
+                /preview/health answered production=false, read_only=false, demo_data=true,
+                seed_version=cubi-preview-seed.v4, project_count=5, activity_count=560, wbs_node_count=413,
+                resource_count=122, rate_fact_count=123, capacity_segment_count=93. The graceful taskkill
+                was refused by this host's policy, so pid 18848 was left running rather than force-killed.
+  served bundle apps/web/dist/web/src/main.bundle.js 5,595,687 bytes
+                sha256 35517a1ced3ede9aeab98e8fd35c655270f4e07acbe9897c5894ce22ba6b0c78;
+                GET http://127.0.0.1:4296/dist/main.bundle.js returned the same digest and the same size,
+                so the browser leg ran the merge-2 build. It is 19,713 bytes larger than run 05's bundle
+                (5,575,974 bytes, 7c6e8045…) because main's external-application client joined it, which is
+                why run 05 could not stand as this tree's witness.
+  served sheet  apps/web/styles.css sha256 c488e6672196f17d607e4bb3bd9a3ab2ac87505d4903f66ce903059750b31dc0
+                matched byte-for-byte by GET http://127.0.0.1:4296/styles.css. Run 05's sheet was
+                e3474930…; merge 2 combined this unit's dialog-width block with main's stylesheet changes,
+                so the served sheet had to be re-proved rather than assumed.
+  result        pass, 8/8 scenarios, 0 exceptions, 0 console errors, 0 API failures; captured
+                2026-12-16T08:14:16.036Z, finished 2026-12-16T08:15:15.654Z (59.6 s).
+                witness-report-run06.json binds gitHead and testedCodeSha both to
+                71def6ad2f668a8213a1d09eac9d820c9e28741d and records isolation.production=false with the
+                run-6 database path. Transcript: gates/tools005-run06-serving.txt.
+  images        run06/: 9 png, digests in run06-png-md5.txt. Against run 05: 3 byte-identical
+                (S1-options-summarization-section, S2-options-saved-read-back, S8-persian-section-and-dialog)
+                and 6 differing (S3-dialog-states-marks-and-rule, S4-run-stored-spreads,
+                S5-register-spreads-printed, S6-both-boxes-marked-warning, S6-both-marked-run-rows,
+                S7-cleared-boxes-keep-old-spreads). The three that repeat are the Admin Preferences screens,
+                which carry Help's fixed labels and the seeded numbers and no per-run value; the six that
+                move are every screen that shows the Summarize dialog's register rows, whose stamped column
+                changes on each run. S3 was compared by eye between the two runs and the difference is real
+                DOM state, not noise: run 06 has the Administration panel open behind the dialog and main's
+                external-application rail contributing its Refresh control, which run 05 did not have; the
+                dialog's own content is the same in both.
+  contention    a foreign line's pytest leg (pid 23040, tests/test_p6_resource_spread_repository.py and the
+                resource-write files) ran across the whole witness window; the pre-flight and post-flight
+                process snapshots bracketing this run are in the same transcript. Free memory went from
+                2,210 MB to 2,343 MB across it. The witness still finished in 59.6 s with 0 API failures and
+                0 console errors, so no slow-response red was masked and none was manufactured.
+  attribution   gates/tools005-run06-serving.txt carries its own === attribution === block: window
+                2026-12-16T08:13:33.976Z .. 08:15:19.706Z from the transcript's birth and the runner's .done
+                marker, bound_head=71def6ad2, bound_tree=c4e3236c00e2eb973a45b4bfbf01a0c51a560771,
+                head_reflog_entries_after_this_commit=0, tracked_changes_inside_this_window=none — the leg
+                ran on exactly the bound tree, with no documentation delta to excuse.

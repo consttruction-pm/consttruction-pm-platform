@@ -1,0 +1,5 @@
+The 00:03:02Z attempt was aborted deliberately, before any result was used.
+Cause: its chunk loop iterated unquoted word-split paths (ROOT contains a space), so pytest received
+no file arguments and started collecting the whole repository in one process - the shape this host
+SIGKills. The runner was stopped, the script rewritten as a quoted loop over a recursive 884-file list
+with a file-level and node-id-level partition proof, and the suite restarted.

@@ -1,0 +1,17 @@
+=== python files swept: 44 ===
+swept=44 failures=0
+COMPILE_SWEEP_EXIT=0
+
+=== attribution ===
+leg_window_utc=2026-12-16T00:36:02.608Z .. 2026-12-16T00:36:15.410Z
+leg_end_source=birth of tools005-merge2-client-legs.txt (legs run strictly in sequence)
+attribution_appended_utc=2026-12-16T07:42:01.801Z (this line only; it does not alter the leg)
+bound_head=71def6ad2
+bound_head_full=71def6ad2f668a8213a1d09eac9d820c9e28741d
+bound_tree=c4e3236c00e2eb973a45b4bfbf01a0c51a560771
+head_committed_at=2026-12-16T04:02:22+03:30
+head_reflog_newest_entry=71def6ad2 HEAD@{2026-12-16 04:02:22 +0330}: commit (merge): TOOLS-005: merge main (TOOLS-003 Tools > Launch Ap
+head_reflog_entries_after_this_commit=0
+tracked_files_differing_from_HEAD_at_bind=docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md, docs/workspace/evidence/tools005-summary-periods-2026-12-16/summary.md
+tracked_changes_inside_this_window=none
+window_delta=none; the leg ran on exactly the bound tree
