@@ -1,0 +1,13 @@
+Preflight head-guard transcript, 2026-12-16T23:35:52Z, worktree the unpublished evidence commit, bound head 74aebc8c8. 4 states driven against `preflight-stage-files.py`.
+The tool previously defaulted to a literal head, so after the carry it reported the current head-bound records as MISSING while certifying names for a tree that no longer exists. It now reads the head from the worktree that `stage-2480-evidence.py` pins, and an explicit argument must agree with it.
+Where the worktree sits on the bundle's own unpublished evidence commit its sha is written as HEAD, because that sha moves each time the bundle is amended and this record ships inside it.
+The bound head is the worktree head, with one exception: while the worktree sits on the bundle's own evidence commit (subject `sc32(evidence): commit the #2480 gate instruments…`, parent == origin), the head-bound records describe the parent, and 74aebc8c8 is what the tool must certify. Origin carries 74aebc8c8.
+The stale control is the head this branch carried before main's product commit arrived: 43a556b5a.
+
+  bare run derives the bound head            OK   rc=0 derived=74aebc8c8 want=74aebc8c8 (worktree the unpublished evidence commit, origin 74aebc8c8) ok-lines=56 missing=0
+  explicit bound head accepted               OK   rc=0
+  stale head refused before any check        OK   rc=1 | ABORT the requested head 43a556b5a is not the head this bundle binds to (74aebc8c8, from the worktree head 44a
+  the unpushed evidence commit itself refused OK   rc=1 | ABORT the requested head HEAD is not the head this bundle binds to (74aebc8c8, from the worktree head HEAD is 
+
+problems: 0
+VERDICT: PREFLIGHT HEAD GUARD PROVEN

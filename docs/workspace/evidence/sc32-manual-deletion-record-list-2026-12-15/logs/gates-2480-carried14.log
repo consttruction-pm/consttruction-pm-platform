@@ -1,0 +1,14 @@
+start 2026-12-16T20:27:01Z tree=e801fc8629f6d703d2b49103034c541f76e7cb30
+head 43a556b5affdbbe5ec3af00224b9d7c6728a6f61 dirty=no
+origin/main c74a969f4 inside this head: no (main commits this head lacks: 4)
+main above this head: 40 path(s) since the merge base, of which non-docs 0 []
+NOTE docs-only lag accepted: 40 documentation path(s) sit above the measured head, the tier the gate renderer already allows and the carry comment states in prose
+leg binaries: A=C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\python.exe | E=C:\Program Files\nodejs\npm.CMD | F=C:\Program Files\nodejs\npx.CMD | G=C:\Program Files\nodejs\npm.CMD
+2026-12-16T20:27:09Z WAIT free=0.64GB load=91% floor=2.66 streak=0
+2026-12-16T20:28:17Z WAIT free=1.51GB load=80% floor=2.66 streak=0
+2026-12-16T20:29:18Z WAIT free=1.44GB load=81% floor=2.66 streak=0
+STALE 2026-12-16T20:29:25Z main brought 13 product path(s) above this head while the chain queued (53 path(s) total): ['src/construction_pm/ai_action_bid_tools.py', 'src/construction_pm/ai_action_tool_registry.py', 'src/construction_pm/backend_p0/persistence.py', 'src/construction_pm/bid_comparison.py']
+ABORT the head went stale in the queue; no window was taken and no leg ran, so this lane owes no legX_exit= marker
+VERDICT: CARRIED GATES INCOMPLETE — main moved past this head with product paths while the chain queued
+EXIT rc=5
+NOTE 2026-12-16T20:31:03Z superseded: main brought 13 product paths above this head while the chain queued, so the lane aborted itself with zero windows; the plan is to carry main in and relaunch on the carried head. This lane declared head 43a556b5a; the log's own line says origin/main c74a969f4 was inside it: no. It queued 2 min across 3 WAIT lines, took 0 RAM windows, started 0 legs and wrote 0 NOBIN lines; so no `legX_exit=` marker was owed and none is claimed. Readings ranged 0.64-1.51 GB against the 2.66 GB floor, 0 of 3 readings at or above it; the chain releases on a streak, so readings that met the floor are not windows it declined. The floor was never lowered by this tool and no sibling process was touched by it. A queue whose head no longer carries main costs nothing to replace; a window spent on one does. Last line: 'EXIT rc=5'.
