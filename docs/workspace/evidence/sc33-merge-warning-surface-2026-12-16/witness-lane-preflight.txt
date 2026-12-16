@@ -1,23 +1,21 @@
-SC-33 witness-lane preflight, 2026-12-16T01:27:03Z.
+SC-33 witness-lane preflight, 2026-12-16T01:56:15Z.
 These are guard legs only: no RAM window was taken and no product leg executed. The lane lives outside the repo
 at %%LOCALAPPDATA%%\cubi-gates\sc33-witness-build (sc33-prebuild.py, sc33-watch.py, arm-sc33.ps1) and beside
 this bundle (sc33-probe/run-gates-sc33.py). Every rc below is the command's own, captured before any pipe.
 
 worktree at the moment these legs ran: clean
-   (`git checkout -- docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/witness-lane-preflight.txt` first: a previous draft of this file was sitting uncommitted, and a tree guard
-    measured against a lane that is not the committed one would be measuring nothing.)
 
 == py_compile both lane scripts
    -> rc=0 EXPECTED
 
 == prebuild --selftest (floor read + the control that a build is still required)
-   free_gb() = 1.5752296447753906 | sane: True
+   free_gb() = 1.8359031677246094 | sane: True
    artifacts_fresh: False | artifacts absent: landing-entry.js False main.bundle.js False
    control: a build is required before the queue can be armed = True
    -> rc=0 EXPECTED
 
 == prebuild --census-probe (a hanging census must return a marker, never escape)
-   census normal: 'python=10 node=3 chrome=29 msedge=0' | non-empty: True
+   census normal: 'python=12 node=1 chrome=21 msedge=0' | non-empty: True
    census under hang: 'census unavailable: TimeoutExpired' | escaped: None
    budget restored: True | census works again: True
    CENSUS_PROBE PASS
@@ -64,9 +62,17 @@ lock left behind by the refused arm: no
    FLOOR SELFTEST PASS (8 cases, 0 bad)
    -> rc=0 EXPECTED
 
+== run-gates-sc33.py --selftest-order (the prior-lane classifier, with a ceiling and a red planted)
+   order case no terminal line -> finished=False expected=False OK  (has no verdict yet)
+   order case ceiling only     -> finished=False expected=False OK  (hit its time ceiling without running a leg, so the chain gets relaunched)
+   order case red verdict      -> finished=False expected=False OK  (reported RED, so that lane is still being worked and still owns the window)
+   order case pass verdict     -> finished=True  expected=True  OK  (the prior lane reported a passing verdict)
+   ORDER SELFTEST PASS
+   -> rc=0 EXPECTED
+
 == arm-sc33.ps1 -Pin deadbeef (wrong pin must abort, rc 1)
-   worktree C:\Users\SAAM FF\Documents\GitHub\cubi-line2-sc33 head=6cd296504 dirty=0
-   ABORT the witness must measure the head the PR proposes (deadbeef), not 6cd296504
+   worktree C:\Users\SAAM FF\Documents\GitHub\cubi-line2-sc33 head=847e93a1f dirty=0
+   ABORT the witness must measure the head the PR proposes (deadbeef), not 847e93a1f
    -> rc=1 EXPECTED
 
 == s15-marker-preflight.py (the leg's Persian markers against the dialog's own strings, with both drift kinds planted)
@@ -94,28 +100,28 @@ lock left behind by the refused arm: no
    -> rc=0 EXPECTED
 
 == sc33-fixlog-splice.py --dry --allow-todo on today's ledger (SC-32 is not in it while #2480 is open, so it must refuse)
-   ledger 213382 B, CRLF 2175, bare LF 0 | draft 8135 B with 0 CR of its own
+   ledger 213382 B, CRLF 2175, bare LF 0 | draft 8535 B with 0 CR of its own
    ABORT the ledger has 0 `### SC-32 ` headers; the entry has one known predecessor
    -> rc=2 EXPECTED
 
 == run-gates-sc33.py armed without the flag (must stop at the order guard, rc 2)
-   ABORT #2480's queue has not reached a verdict (gates-2480-carried3.log). Its legs own the window; re-run with --ignore-order only if that lane is genuinely finished.
+   ABORT #2480's queue (gates-2480-carried4.log) has no verdict yet. Its legs own the window, and two armed runners steal it from each other rather than share it. Re-run with --ignore-order only if that 
    -> rc=2 EXPECTED
 
 == run-gates-sc33.py --preflight --ignore-order on the clean lane (must report head, deps, floors)
-   prior lane state: ignored by flag
-   start 2026-12-16T01:27:48Z tree=bc86461412f2b5b09c9a9bc1764a21e903159fc6
-   head 6cd296504ea9ac02d062b40b721724ca1d7882dc dirty=no
+   prior lane overridden by --ignore-order: 
+   start 2026-12-16T01:56:33Z tree=77190bafa820162be21a185183b86557ae73e687
+   head 847e93a1fdea9bd137b73c127a013b926dfa2a2e dirty=no
    manifest apps/web/package.json blob 41e9d32ee42d6b847c26ca44c1c51d0a0db9f697
    manifest apps/web/package-lock.json blob 1788d5b14bbc7646ab14534c5d95644c12decbf8
    deps: .bin,.package-lock.json,@esbuild,@types,esbuild,tsx,typescript,undici-types
-   PREFLIGHT ok: order guard passed, head 6cd296504 is committed and clean, deps resolve. Legs would be A sc33-final-gates, B test_scenario_*, C test_help_quote_pairing, D test_scenario_merge, E npm run 
+   PREFLIGHT ok: order guard passed, head 847e93a1f is committed and clean, deps resolve. Legs would be A sc33-final-gates, B test_scenario_*, C test_help_quote_pairing, D test_scenario_merge, E npm run 
    -> rc=0 EXPECTED
 
 == run-gates-sc33.py --preflight --ignore-order with one tracked file deleted (the tree guard must convict a deletion, not only an edit)
-   prior lane state: ignored by flag
-   start 2026-12-16T01:27:50Z tree=bc86461412f2b5b09c9a9bc1764a21e903159fc6
-   head 6cd296504ea9ac02d062b40b721724ca1d7882dc dirty=yes
+   prior lane overridden by --ignore-order: 
+   start 2026-12-16T01:56:34Z tree=77190bafa820162be21a185183b86557ae73e687
+   head 847e93a1fdea9bd137b73c127a013b926dfa2a2e dirty=yes
    ABORT the unit worktree is not clean; legs must measure a committed tree
    -> rc=2 EXPECTED
 
