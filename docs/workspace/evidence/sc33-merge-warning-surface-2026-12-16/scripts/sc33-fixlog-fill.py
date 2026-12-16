@@ -168,12 +168,20 @@ def parse_witness(log, data):
         bad.append("the e2e log never reached ALL SCENARIOS PASSED")
     if "E2E FAILED:" in log:
         bad.append("the e2e log ends in a failure")
-    rows = re.findall(r"^\s+(PASS|SKIP|FAIL) (S\d+)\.", log, re.M)
+    # `S2b`, `S4b` and `S5b` are real ids in this probe: `record()` prints `  PASS S2b. <name>`, and a pattern that
+    # requires a digit before the period silently drops three scenarios out of the total the ledger then states.
+    rows = re.findall(r"^\s+(PASS|SKIP|FAIL) (S\d+[a-z]?)\.", log, re.M)
     w["pass"] = sum(1 for s, _ in rows if s == "PASS")
     w["skip"] = [i for s, i in rows if s == "SKIP"]
     w["fail"] = [i for s, i in rows if s == "FAIL"]
     if w["fail"]:
         bad.append("scenarios failed: %s" % ",".join(w["fail"]))
+    ids_json = [s.get("id") for s in data.get("scenarios", [])]
+    # The log and the JSON are two views of one run, so neither may know a scenario the other does not. Without this,
+    # a scenario printed by the probe but stripped from the evidence file would still be counted in the sentence.
+    orphans = sorted({i for _s, i in rows} - set(ids_json))
+    if orphans:
+        bad.append("%d scenario id(s) appear in the e2e log but not in the evidence JSON: %s" % (len(orphans), orphans[:5]))
     s15 = {s.get("id"): s for s in data.get("scenarios", [])}.get("S15")
     if not s15:
         bad.append("the evidence JSON carries no S15 entry, so the log line is all there is")
@@ -348,6 +356,18 @@ GOOD_JSON = {"gitHead": "abc1234567890",
                            "persianLines": ["۲ فعالیت در پروژه مقصد هم‌نام هستند",
                                             "پروژه مقصد را baseline کن: Create a copy of the source project"],
                            "persianLabel": FA_LABEL}, {"id": "S1", "status": "pass"}]}
+# The probe's own id grammar, planted: three of its scenarios are `S2b`, `S4b`, `S5b`, and a filler that counts only
+# `S<digits>` would understate the run it is quoting.
+SUB_LOG = GOOD_LOG.replace("  PASS S15.", "  PASS S2b. a sub-scenario\n  PASS S15.")
+SUB_JSON = dict(GOOD_JSON, scenarios=GOOD_JSON["scenarios"] + [{"id": "S2b", "status": "pass"}])
+
+def json_s15(**kw):
+    """Replace S15's record without dropping S1, so a case refuses for its own reason and not
+    for the fixture's missing row."""
+    s = json.loads(json.dumps(GOOD_JSON))
+    s["scenarios"] = [dict(s["scenarios"][0], **kw), s["scenarios"][1]]
+    return s
+
 
 
 def judge(gt, wl, jd, note, differ=None):
@@ -383,17 +403,19 @@ def selftest():
         ("dirty tree", GOOD_GATES.replace("dirty=no", "dirty=yes"), GOOD_LOG, GOOD_JSON, "x", 1),
         ("skips unattributed", GOOD_GATES, GOOD_LOG, GOOD_JSON, None, 1),
         ("s15 skipped", GOOD_GATES, GOOD_LOG.replace("PASS S15", "SKIP S15"),
-         dict(GOOD_JSON, scenarios=[dict(GOOD_JSON["scenarios"][0], status="skipped", reason="no surface")]), "x", 1),
+         json_s15(status="skipped", reason="no surface"), "x", 1),
         ("persian ids drifted", GOOD_GATES, GOOD_LOG,
-         dict(GOOD_JSON, scenarios=[dict(GOOD_JSON["scenarios"][0], persianIds=["count-shared"])]), "x", 1),
+         json_s15(persianIds=["count-shared"]), "x", 1),
         ("wrong accessible name", GOOD_GATES, GOOD_LOG,
-         dict(GOOD_JSON, scenarios=[dict(GOOD_JSON["scenarios"][0], persianLabel="Warnings")]), "x", 1),
+         json_s15(persianLabel="Warnings"), "x", 1),
         ("empty warning list", GOOD_GATES, GOOD_LOG,
-         dict(GOOD_JSON, scenarios=[dict(GOOD_JSON["scenarios"][0], englishIds=[], persianIds=[], persianLines=[],
-                                        englishLines=0)]), "x", 1),
+         json_s15(englishIds=[], persianIds=[], persianLines=[], englishLines=0), "x", 1),
         ("e2e log has no verdict", GOOD_GATES, GOOD_LOG.replace("ALL SCENARIOS PASSED", "…"), GOOD_JSON, "x", 1),
         ("persian screenshot missing", GOOD_GATES, GOOD_LOG,
          dict(GOOD_JSON, screenshots=["s15-warnings-in-english.png"]), "3 skipped sit in a sibling's Postgres guard", 1),
+        ("sub-ids are scenarios too", GOOD_GATES, SUB_LOG, SUB_JSON, "3 skipped sit in a sibling's Postgres guard", 0),
+        ("log row missing from the evidence JSON", GOOD_GATES, SUB_LOG, GOOD_JSON,
+         "3 skipped sit in a sibling's Postgres guard", 1),
     ]
     head_cases = [
         ("witnessed head above, docs only", GOOD_GATES, GOOD_LOG, dict(GOOD_JSON, gitHead="9d1c8e127"),
@@ -416,6 +438,20 @@ def selftest():
         print("%-32s rc=%d (want %d) %-9s %s" % (label, got, want, "ok" if ok else "MISJUDGED", "; ".join(why)[:96]))
         if not ok:
             mis.append(label)
+    # Both table cases above judge a verdict; the claim being fixed is a *number*, so judge the number too. The sub-id
+    # log has three PASS rows, and a filler that reads only `S<digits>.` reports two while still releasing.
+    g_ok, _gb = parse_gates(GOOD_GATES)
+    ns_n = argparse.Namespace(gates=pathlib.Path("g"), witness=pathlib.Path("e"), evidence=pathlib.Path("j"),
+                              skip_note="3 skipped sit in a sibling's Postgres guard")
+    w_sub, w_bad = parse_witness(SUB_LOG, SUB_JSON)
+    w_plain, _ = parse_witness(GOOD_LOG, GOOD_JSON)
+    rows_in_log = len(re.findall(r"^\s+PASS S", SUB_LOG, re.M))
+    wit_sent = sentences(g_ok, w_sub, ns_n)[1]
+    print("count check: plain log reads %d pass, sub-id log reads %d pass, the sub-id log has %d PASS rows; sentence "
+          "states %r" % (w_plain["pass"], w_sub["pass"], rows_in_log,
+                         re.findall(r"\d+ passing scenarios", wit_sent)[:1]))
+    if w_bad or w_sub["pass"] != rows_in_log or w_plain["pass"] != 2 or ("%d passing scenarios" % rows_in_log) not in wit_sent:
+        mis.append("the witness tally does not follow the log")
     print("FILL SELFTEST %s (%d cases, %d misjudged%s)"
           % ("PASS" if not mis else "FAIL", len(rows), len(mis), "" if not mis else ": " + ", ".join(mis)))
     return 1 if mis else 0
