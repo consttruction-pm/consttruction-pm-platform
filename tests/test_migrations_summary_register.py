@@ -1,4 +1,4 @@
-"""Step 56 gives a deployed database the register Tools > Summarize writes to.
+"""Step 57 gives a deployed database the register Tools > Summarize writes to.
 
 Ch. 11 "Summary Service", printed page 9 of 31, makes the save the point of the command: "When
 you summarize projects, P6 Professional calculates the summary values for activities and
@@ -10,7 +10,7 @@ rows in a database.
 
 ``PostgresProjectSummaryStore`` (this unit) carries the three relations, and
 ``_build_project_summary_store`` hands the composed app that store on a PostgreSQL backend. Before
-step 56 the composition answered ``None`` for anything but an ``sqlite3.Connection``, so a
+step 57 the composition answered ``None`` for anything but an ``sqlite3.Connection``, so a
 PostgreSQL deployment mounted no register and every click answered
 ``503 SUMMARIZE_STORE_UNAVAILABLE``: the window could show a rollup in memory and refuse the save
 Help's sentence promises. The tables cannot come from composition either, because the deployment
@@ -18,7 +18,7 @@ runs no boot-DDL (PR #2362) and a request-time ``CREATE TABLE`` would put a sche
 write path of an ordinary click — the same reason the tracking-layout (49), leveling-log (50) and
 OAuth (51) registers each got their own step.
 
-These tests pin step 56 to that shape: schema-only, portable to psycopg, ordered last, idempotent,
+These tests pin step 57 to that shape: schema-only, portable to psycopg, ordered last, idempotent,
 and never re-run once the ledger records it. The live leg reproduces the deployed gap on a real
 server — no register at all — and proves the click resolves afterwards.
 """
@@ -38,7 +38,7 @@ from construction_pm.deployment.migrations import (
 )
 
 _STEP_NAME = "project-summary-register"
-_STEP_VERSION = 56
+_STEP_VERSION = 57
 
 # The three relations ch. 11's save needs, per PostgresProjectSummaryStore._PG_SCHEMA.
 _REGISTERS = (
@@ -230,7 +230,7 @@ _live = pytest.mark.skipif(
 def test_a_deployment_without_the_register_starts_answering_a_summarize_run() -> None:
     """The deployed gap, reproduced and retired against a real PostgreSQL.
 
-    The deployed shape is the register absent entirely: a database whose ledger stops at step 55,
+    The deployed shape is the register absent entirely: a database whose ledger stops at step 56,
     with the three relations dropped. Before the step the composition's store cannot be built at
     all; after it the same click writes the rollup, the ceiling, and the spreads in one revision.
     """
@@ -244,7 +244,7 @@ def test_a_deployment_without_the_register_starts_answering_a_summarize_run() ->
         summarize_register_status,
     )
 
-    schema = f"cubi_step55_{uuid.uuid4().hex[:12]}"
+    schema = f"cubi_step56_{uuid.uuid4().hex[:12]}"
     dsn = os.environ["CONSTRUCTION_PM_POSTGRES_DSN"]
     connection = psycopg.connect(
         dsn, autocommit=True, options=f"-c search_path={schema}"
@@ -254,7 +254,7 @@ def test_a_deployment_without_the_register_starts_answering_a_summarize_run() ->
         admin.execute(f'CREATE SCHEMA "{schema}"')
 
         # Boot everything, then roll the deployment back to the state Production was in: ledger
-        # through step 55 and no register at all.
+        # through step 56 and no register at all.
         boot = apply_migrations(connection)
         assert not boot.failed, [entry["signature"] for entry in boot.failed]
         assert _STEP_VERSION in [step["version"] for step in boot.applied]
@@ -322,9 +322,9 @@ def test_a_deployment_without_the_register_starts_answering_a_summarize_run() ->
 
         store = PostgresProjectSummaryStore(connection)
         result = summarize_project(
-            tenant_id="tenant-step55",
-            project_id="project-step55",
-            project_name="Step 56",
+            tenant_id="tenant-step56",
+            project_id="project-step56",
+            project_name="Step 57",
             store=store,
             wbs_rows=wbs_rows,
             activity_rows=activity_rows,
@@ -347,14 +347,14 @@ def test_a_deployment_without_the_register_starts_answering_a_summarize_run() ->
             assert [
                 row["wbs_id"]
                 for row in second.list_rows(
-                    tenant_id="tenant-step55", project_id="project-step55"
+                    tenant_id="tenant-step56", project_id="project-step56"
                 )
             ] == ["1", "1.1"]
             assert second.get_state(
-                tenant_id="tenant-step55", project_id="project-step55"
+                tenant_id="tenant-step56", project_id="project-step56"
             )["summarize_to_wbs_level"] == 2
             stored = second.list_periods(
-                tenant_id="tenant-step55", project_id="project-step55"
+                tenant_id="tenant-step56", project_id="project-step56"
             )
             assert len(stored) == result["spreads_written"]
             assert {(row["mode"], row["subject_kind"]) for row in stored} == {

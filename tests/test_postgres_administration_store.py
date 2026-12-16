@@ -434,14 +434,14 @@ def test_update_currency_rekeys_the_preferences_alongside_the_row() -> None:
     }
     # ch. 14 printed p. 108: the URL field "is populated with the version hosted by
     # Oracle" and the F1 checkbox "is not selected by default". Step 41 puts the pair
-    # after the JSON tabs, step 42 the Industry choice after the pair, and step 55 the
+    # after the JSON tabs, step 42 the Industry choice after the pair, and step 56 the
     # summarization section after that, which is why the CAS parameter is 25th here.
     assert rekey_params[18] == ONLINE_HELP_DEFAULT_URL
     assert rekey_params[19] == 0  # online_help_f1_enabled
     # Step 42 appends the Industry-tab choice after the Help pair; no row has chosen
     # one yet, so the re-key carries the empty string (ch. 12 printed p. 9, ch. 14 p. 91).
     assert rekey_params[20] == ""  # industry_type
-    # Step 55 appends the Options tab's "Select summarization periods" section, and a row
+    # Step 56 appends the Options tab's "Select summarization periods" section, and a row
     # that never had the section still gets the printed starting state rather than an empty
     # cell: By calendar marked, both intervals at month, By financial period cleared.
     assert json.loads(rekey_params[24]) == {

@@ -11,7 +11,7 @@ for anything but a ``sqlite3.Connection``, so the production composition mounted
 ``POST /api/projects/<id>/p6/summarize`` answered ``503 SUMMARIZE_STORE_UNAVAILABLE`` on every
 click. Help's whole sentence is "saves the new summary values to the project database", so on a
 PostgreSQL deployment that promise needs a PostgreSQL register; the tables themselves arrive
-through migration step 56 rather than through composition, exactly as the tracking-layout and
+through migration step 57 rather than through composition, exactly as the tracking-layout and
 leveling-log registers did.
 
 The caller-owned ``psycopg`` connection is never closed by the store, and a transaction the
@@ -121,7 +121,7 @@ class PostgresProjectSummaryStore(ProjectSummaryStore):
     def initialize(self) -> None:
         """Create the register, statement by statement and idempotently.
 
-        Called from migration step 56, which owns the surrounding transaction, so this never
+        Called from migration step 57, which owns the surrounding transaction, so this never
         commits — the same shape the tracking-layout and leveling-log registers use. Every
         statement is ``IF NOT EXISTS``, so a boot onto a converged database is a no-op.
         """

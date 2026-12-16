@@ -79,9 +79,9 @@ def test_a_database_recorded_through_the_financial_period_step_applies_consent()
     # account-type columns), 48 (the global change registers), 49 (the tracking-layout
     # register), 50 (the leveling-log register), 51 (the OAuth authorization server), 52
     # (the proposals idempotency column), 53 (the external-application dictionary), 54 (the AI
-    # coaching-session register), 55 (the Admin Preferences summarization-periods cell) and 56 (the summary
-    # register) follow the consent register, so a database recorded through step 35 now applies all
-    # twenty-one of them.
+    # coaching-session register), 55 (the summarize store registers), 56 (the Admin Preferences
+    # summarization-periods cell) and 57 (the summary register) follow the consent register, so a database
+    # recorded through step 35 now applies all twenty-two of them.
     assert [step["version"] for step in report.applied] == [
         36,
         37,
@@ -102,8 +102,9 @@ def test_a_database_recorded_through_the_financial_period_step_applies_consent()
         52,
         53,
         54,
-            55,
-            56,
+        55,
+        56,
+        57,
     ]
     assert report.drift is None, report.drift
     assert sorted(report.already_applied) == list(range(1, 36))

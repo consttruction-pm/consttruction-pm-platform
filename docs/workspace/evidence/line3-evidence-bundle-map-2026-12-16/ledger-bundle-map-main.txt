@@ -1,0 +1,160 @@
+matrix_requirement_ids=104
+measured_against=origin/main
+self_excluded=line3-evidence-bundle-map-2026-12-16 (the bundle this census is being written into)
+register_doc docs/audit/fix-log-commandbar.md         exists=True
+register_doc docs/audit/fix-log-scenario.md           exists=True
+register_doc docs/audit/fix-log-structure.md          exists=True
+register_doc docs/governance/PROJECT_STATE_LEDGER.md  exists=True
+bundles_dated_2026-12-10_or_later=48
+named=19 absent=29
+absent_by_owner=by matrix ids:2 command-bar line:6 governance ledger:1 line 5:7 matrix row DOC-002:1 matrix row RES-007:1 scenario line:10 unattributed:1
+absent_with_matrix_ids=6 of 29
+absent_landing_commits_docs_only=5
+absent_unattributed=1
+
+BUNDLE                                     LANDED      PR      FILES  NAMED OWNER                  MATRIX IDS / CODE TOUCHED
+activity-shortcuts-v26-2026-12-15          2026-12-15  #2474   10     NO    command-bar line       -  |  apps/web/src x2 apps/web/e2e x1
+      basis: landing commit subject names CB-35
+      subject: CB-35 — the shortcuts search survives a repaint and a dismissal (#2474)
+admin-currencies-rail-v26-2026-12-15       2026-12-15  #2470   6      NO    command-bar line       -  |  apps/web/src x2 apps/web/e2e x1
+      basis: landing commit subject names CB-34b
+      subject: CB-34b — the witness, evidence and registers #2470 could not carry (#2471)
+assignments-v26-2026-12-13                 2026-12-14  #2432   23     NO    matrix row RES-007     -  |  apps/web/src x6 apps/web/e2e x1
+      basis: landing commit opens with that row id, which the row table lists
+      subject: RES-007: plan future-period assignment buckets by hand (Planned + Remaining, privilege-gated) (#2432)
+dictionary-codes-v26-2026-12-15            2026-12-16  #2482   12     NO    command-bar line       -  |  apps/web/src x8 apps/web/e2e x2
+      basis: landing commit subject names CB-36
+      subject: CB-36: the Dictionaries rail opens Help's two code dictionaries over the stored contract (#2482)
+documents-v26-2026-12-14                   2026-12-15  #2446   15     NO    matrix row DOC-002     -  |  apps/web/src x3 tests x2
+      basis: landing commit opens with that row id, which the row table lists
+      subject: DOC-002: identify a work product as a deliverable (matrix row 121) (#2446)
+gantt-browser-witness-2026-12-14           2026-12-14  #2454   7      NO    by matrix ids          REF-003  |  apps/web/e2e x1 src/construction_pm/scheduling x1
+      basis: the bundle names REF-003
+      subject: perf(scheduling): resolve each exception-overlay date once (#2454)
+line5-chart-box-v26-2026-12-12             2026-12-13  #2419   14     NO    line 5                 -  |  apps/web/src x11 apps/web/e2e x1
+      basis: directory name carries `line5`
+      subject: CB-22: View > Chart Box Template (Alt-V, X) built, witnessed, registers moved (#2419)
+line5-milestone-row-names-v26-2026-12-13   2026-12-13  #2421   7      NO    line 5                 WBS-002  |  apps/web/e2e x2 apps/web/src x2
+      basis: directory name carries `line5`
+      subject: CB-28: the WBS milestone editor names every control for its row (#2421)
+line5-portfolio-v26-2026-12-11             2026-12-11  #2409   10     NO    line 5                 -  |  apps/web/e2e x1
+      basis: directory name carries `line5`
+      subject: CB-20: ENG-KEY-K013 File > Select Project Portfolio (Alt-F, L) witnessed and flipped (#2409)
+line5-print-letters-v26-2026-12-11         2026-12-11  #2410   10     NO    line 5                 REF-001,REF-002,REF-003  |  apps/web/e2e x1
+      basis: directory name carries `line5`
+      subject: docs(cb19): move K004 to VERIFIED on the print-letters witness (#2410)
+line5-publish-layouts-v26-2026-12-11       2026-12-11  #2403   14     NO    line 5                 -  |  apps/web/src x7 apps/web/e2e x1
+      basis: directory name carries `line5`
+      subject: test(e2e): CB-27 witnesses Tools > Publish layout rows K104/K105 (#2403)
+line5-reports-flyout-v26-2026-12-10        2026-12-11  #2392   10     NO    line 5                 -  |  apps/web/e2e x1
+      basis: directory name carries `line5`
+      subject: test(e2e): CB-26 functional witness for the Tools > Reports flyout (K098-K101) (#2392)
+line5-reports-flyout-v26-2026-12-11        2026-12-11  #2408   10     NO    line 5                 -  |  docs-only
+      basis: directory name carries `line5`
+      subject: docs(parity): CB-26's reports witness re-recorded on the merged head (K098-K101) (#2408)
+page-setup-v26-2026-12-13                  2026-12-13  #2428   11     NO    command-bar line       -  |  apps/web/src x8 apps/web/e2e x1
+      basis: landing commit subject names CB-29
+      subject: CB-29: Page Setup parity; carry the dialog across a background repaint (#2428)
+page-setup-v26-2026-12-14                  2026-12-14  #2434   21     NO    command-bar line       -  |  apps/web/src x6 apps/web/e2e x3
+      basis: landing commit subject names CB-30
+      subject: CB-30 — Page Setup: the Header and Footer tabs, measured on the printed sheets (#2434)
+sc22-citation-pairing-2026-12-13           2026-12-14  #2426   13     NO    scenario line          -  |  docs-only
+      basis: `sc22` opens the name, the numbering that log uses for its units
+      subject: test(audit): SC-22 — pair each cite with its own quotation or its own corpus line (#2426)
+sc23-unclaimed-clauses-2026-12-14          2026-12-14  #2436   6      NO    scenario line          -  |  apps/web/src x1 tests x1
+      basis: `sc23` opens the name, the numbering that log uses for its units
+      subject: test(audit): SC-23 — pin the four unclaimed clauses (naming, job service, correspondence, Cancel) (#2436)
+sc24-checker-read-normalization-2026-12-14 2026-12-14  #2438   6      NO    scenario line          -  |  docs-only
+      basis: `sc24` opens the name, the numbering that log uses for its units
+      subject: test(audit): SC-24 — the checker reads the blob: CRLF normalized on read, widening gate fed identical bytes (#2438)
+sc25-citation-page-truth-2026-12-14        2026-12-14  #2445   15     NO    scenario line          -  |  apps/web/src x1 src/construction_pm/scenario_api.py x1
+      basis: `sc25` opens the name, the numbering that log uses for its units
+      subject: SC-25 — four measured page drifts in code, a corpus band per claim (#2445)
+sc26-blind-cite-anchoring-2026-12-14       2026-12-14  #2451   23     NO    scenario line          -  |  apps/web/src x1 src/construction_pm/scenario_api.py x1
+      basis: `sc26` opens the name, the numbering that log uses for its units
+      subject: SC-26 — six Help quotations the sheet never wrote, corrected in comment only (#2451)
+sc27-pprange-judge-rule-2026-12-14         2026-12-14  #2456   13     NO    scenario line          -  |  docs-only
+      basis: `sc27` opens the name, the numbering that log uses for its units
+      subject: SC-27 — read the plural citation form, with the widening gate re-baselined (#2456)
+sc28-pp-anchor-2026-12-14                  2026-12-14  #2462   26     NO    scenario line          WS-009  |  apps/web/src x3 tests x2
+      basis: `sc28` opens the name, the numbering that log uses for its units
+      subject: SC-28 — give the 18 Engineering plural citations their corpus address (#2462)
+sc29-booklet-identification-2026-12-15     2026-12-15  #2466   7      NO    scenario line          -  |  tools x2 tests x1
+      basis: `sc29` opens the name, the numbering that log uses for its units
+      subject: SC-29 — a G-id names a sheet, and a bare page number has two readings (#2466)
+sc30-blind-cite-quotations-2026-12-15      2026-12-15  #2469   21     NO    scenario line          -  |  tests x5 apps/web/src x4
+      basis: `sc30` opens the name, the numbering that log uses for its units
+      subject: SC-30 — a cite of a printed page is given the sentence that page prints (#2469)
+sc31-manual-deletion-surface-2026-12-15    2026-12-16  #2478   9      NO    scenario line          -  |  apps/web/src x6 tests x2
+      basis: `sc31` opens the name, the numbering that log uses for its units
+      subject: SC-31 — the manual-deletion sentence reaches the operator, and the six kinds it names are accounted for (#2478)
+schedule-check-v26-2026-12-15              2026-12-16  #2472   7      NO    governance ledger      -  |  docs-only
+      basis: commit subject opens `register(schedule-check)`
+      subject: register(schedule-check): row the witness that landed with no ledger entry (#2472)
+wbs-002-status-milestones-2026-12-13       2026-12-13  #2421   10     NO    command-bar line       WBS-002  |  apps/web/e2e x2 apps/web/src x2
+      basis: landing commit subject names CB-28
+      subject: CB-28: the WBS milestone editor names every control for its row (#2421)
+workbook-browser-witness-2026-12-14        2026-12-15  #2464   73     NO    by matrix ids          REF-001,REF-002,REF-003  |  apps/web/e2e x6 apps/web/src x3
+      basis: the bundle names REF-001, REF-002, REF-003
+      subject: fix(exchange): import risks through the workbook, and witness the round trip in the browser (#2464)
+workbook-roundtrip-2026-12-14              2026-12-14  #2442   3      NO    unattributed           -  |  tests x17 src/construction_pm/importing x12
+      basis: nothing in the name, contents or commit says
+      subject: fix(scheduling): completed activities keep their recorded actual dates (#2442)
+activity-suspend-resume-v26-2026-12-12     2026-12-12  #2418   38     yes   matrix row PRO-004     PRO-004,REF-001,REF-002,REF-003  |  apps/web/src x4 src/construction_pm/scheduling x3
+      basis: landing commit opens with that row id, which the row table lists
+      subject: PRO-004: reconcile two suspend/resume units on one rule set (#2418)
+edit-find-v26-2026-12-11                   2026-12-12  #2411   27     yes   by matrix ids          UTIL-002  |  apps/web/src x10 apps/web/e2e x1
+      basis: the bundle names UTIL-002
+      subject: UTIL-002d: Edit > Find / Find Next searches the active window (Help v26 p.30, p.63) (#2411)
+line2-sch006-population-browser-2026-12-12 2026-12-14  #2412   9      yes   line 2                 SCH-006  |  apps/web/e2e x1
+      basis: directory name carries `line2`
+      subject: test(sch006): read the schedule population line off a painted page (#2412)
+line3-adm005-clickable-websites-2026-12-16 2026-12-16  #2489   18     yes   line 3                 ADM-005,TOOLS-003  |  apps/web/src x7 src/construction_pm/administration_api.py x1
+      basis: directory name carries `line3`
+      subject: ADM-005: Exception Site List served, the tab rendered, Launch and Copy wired (row 130 → WIRED_WRITE) (#2489)
+line3-doc002-deliverable-flag-2026-12-14   2026-12-15  #2446   258    yes   line 3                 ACT-009,DOC-002,SCH-004,WS-009  |  apps/web/src x3 tests x2
+      basis: directory name carries `line3`
+      subject: DOC-002: identify a work product as a deliverable (matrix row 121) (#2446)
+line3-issue002-issue-navigator-2026-12-12  2026-12-14  #2425   44     yes   line 3                 ISSUE-002,REF-001,REF-002,REF-003  |  apps/web/src x10 tests x3
+      basis: directory name carries `line3`
+      subject: ISSUE-002: Tools ▸ Issue Navigator across projects (row MISSING → WIRED_WRITE) (#2425)
+line3-ledger-reconcile-2026-12-16          2026-12-16  #2492   33     yes   line 3                 ACT-008,ACT-010,ACT-015,ACT-016,ACT-018,ACT-019,ACT-020,ACT-021,ADM-001,ADM-004,ADM-005,ADM-006,AUTH-001,BASE-002,CAL-002,CAL-003,CUBI-001,CUBI-002,CUBI-003,DOC-002,EPPM-001,EPPM-002,ISSUE-002,LEGAL-001,PRO-002,PRO-003,PRO-004,PUB-001,REF-001,REF-002,REF-003,RES-004,RES-006,RES-007,SCH-002,SCH-004,SCH-005,SCH-006,SCH-007,TOOLS-001,TOOLS-002,TOOLS-003,TOOLS-004,TOOLS-005,TOOLS-006,TOOLS-007,TRK-001,TRK-002,TRK-003,UTIL-001,UTIL-002,WBS-001,WBS-003,WS-001,WS-003,WS-006,WS-008,WS-009,WS-010,WS-011  |  docs-only
+      basis: directory name carries `line3`
+      subject: docs(v26-ledger): reconcile PRO-002, TOOLS-001, AUTH-001 with merged reality and repair the ledger's table shape (#249
+line3-pro004-suspend-resume-2026-12-12     2026-12-12  #2415   28     yes   line 3                 PRO-004,RES-006  |  tests x5 apps/web/src x4
+      basis: directory name carries `line3`
+      subject: PRO-004: suspend and resume an activity's progress (Help Ch. 6, printed page 16 of 61) (#2415)
+line3-res006-primary-resource-2026-12-11   2026-12-13  #2406   48     yes   line 3                 PRO-004,REF-003,RES-006  |  tests x4 src/construction_pm/http x2
+      basis: directory name carries `line3`
+      subject: RES-006: a primary resource the activity stores, shows and clears (#2406)
+line3-res007-future-buckets-2026-12-13     2026-12-14  #2432   88     yes   line 3                 ISSUE-002,RES-007,THR-002  |  apps/web/src x6 apps/web/e2e x1
+      basis: directory name carries `line3`
+      subject: RES-007: plan future-period assignment buckets by hand (Planned + Remaining, privilege-gated) (#2432)
+line3-sch006-completeness-2026-12-10       2026-12-10  #2358   22     yes   line 3                 REF-001,REF-002,REF-003,SCH-006  |  tests x5 apps/web/src x2
+      basis: directory name carries `line3`
+      subject: SCH-006: the evaluator's output count, and every activity that left a population (#2358)
+line3-sch007-non-driving-types-2026-12-10  2026-12-11  #2394   11     yes   line 3                 RES-001,SCH-006,SCH-007,TRK-001,TRK-002  |  tests x5 src/construction_pm/authoritative_schedule_input_composer.py x1
+      basis: directory name carries `line3`
+      subject: SCH-007: a failed resource assignment is noted in the leveling report (Page 40 of 61) (#2394)
+line3-thr002-threshold-toggle-2026-12-14   2026-12-14  #2440   42     yes   line 3                 ISSUE-002,THR-002  |  tests x3 apps/web/src x2
+      basis: directory name carries `line3`
+      subject: THR-002: disable and re-enable a threshold from the Status column; delete cascades to its generated issues (row 120) (
+line3-tools001-project-checker-2026-12-10  2026-12-15  #2370   1      yes   line 3                 ADM-004,PRO-001,PRO-002,RES-006,SCH-006,TOOLS-001  |  apps/web/src x9 tests x4
+      basis: directory name carries `line3`
+      subject: TOOLS-001: Project Checker — 22 checks over stored project data, served report (#2370)
+line3-tools003-external-applications-2026-12-15 2026-12-16  #2485   103    yes   line 3                 REF-001,REF-002,REF-003,TOOLS-001,TOOLS-003,TOOLS-005  |  tests x15 apps/web/src x9
+      basis: directory name carries `line3`
+      subject: TOOLS-003: Tools > Launch Application (matrix row 113) (#2485)
+localization-rtl-v26-2026-12-14            2026-12-14  #2459   47     yes   matrix row WS-009      REF-001,REF-002,REF-003,WS-009  |  apps/web/e2e x2 apps/web/public x1
+      basis: landing commit opens with that row id, which the row table lists
+      subject: WS-009: RTL/LTR across windows, menus, dialogs, context menus, empty and error states (#2459)
+resource-explorer-v26-2026-12-13           2026-12-14  #2427   81     yes   matrix row TRK-003     REF-001,REF-002,REF-003,TRK-003  |  apps/web/src x5 src/construction_pm/http x3
+      basis: landing commit opens with that row id, which the row table lists
+      subject: TRK-003: the Resource Explorer window (Help Ch.8), wired, witnessed, mounted in production (#2427)
+trk-002-tracking-layout-window-2026-12-10  2026-12-10  -       40     yes   by matrix ids          PRO-001,SCH-006,TRK-001,TRK-002  |  apps/web/src x5 apps/web/e2e x1
+      basis: the bundle names PRO-001, SCH-006, TRK-001, TRK-002
+      subject: docs(trk-002): re-derive the window's Help pages and keep the browser evidence
+util-002c-remote-exchange-2026-12-11       2026-12-11  #2398   41     yes   by matrix ids          REF-001,REF-002,REF-003,TRK-002,UTIL-002  |  apps/web/src x9 tests x4
+      basis: the bundle names REF-001, REF-002, REF-003, TRK-002, UTIL-002
+      subject: UTIL-002c: File > Check Out / Check In, the ch.13 wizard wired end to end (#2398)
+VERDICT=MEASURED

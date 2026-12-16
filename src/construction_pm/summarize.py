@@ -30,7 +30,7 @@ of a cross-enterprise rollup, summary-only projects) are published in ``SUMMARIZ
 ``engine_applied: false`` so the dialog states the gap, exactly as ``level_resources.py`` greys
 the five leveling priorities the persisted slice cannot apply. The two the slice used to publish
 as gaps are now carried: the Admin, Preferences 'Select summarization periods' section is stored
-(``p6_summarize_periods.py``, migration step 55) and ``rollup_periods`` below buckets the run's
+(``p6_summarize_periods.py``, migration step 56) and ``rollup_periods`` below buckets the run's
 time-phased assignment rows through it, writing the spreads into
 ``summarize_persistence.project_summary_periods``.
 """
@@ -78,7 +78,7 @@ SUMMARIZE_FIELDS: tuple[dict[str, Any], ...] = (
     {
         "help_name": "Summarize by financial period",
         "field": "financial_periods",
-        # Applied from this build on: the section is stored (migration step 55) and a run buckets
+        # Applied from this build on: the section is stored (migration step 56) and a run buckets
         # its time-phased rows through it (``rollup_periods``). Ch. 11 printed p. 10 still allows
         # the mode to be marked with no dictionary defined — "you can select the 'By financial
         # period' option but data will not be summarized by financial period" — which a run

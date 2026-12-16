@@ -137,6 +137,7 @@ The source-page column identifies the section or chapter in the Version 26 HTML 
 
 | Date | ID | New status | Evidence |
 |---|---|---|---|
+| 2026-12-16 | evidence-bundle traceability (no row closed by this entry) | no status change | Section 2.2 added: 29 evidence directories on main dated 2026-12-10 or later were named nowhere in this file, against 19 that were. `ledger-bundle-map.py` in `docs/workspace/evidence/line3-evidence-bundle-map-2026-12-16/` derives each bundle's landing commit, PR, source paths touched and the matrix row ids the bundle itself names, and emits that table; 28 of the 29 are attributed to a register or row from that evidence (command-bar 6, scenario line 10, line 5 7, governance ledger 1, matrix rows RES-007 and DOC-002, bundle ids only 2) and `workbook-roundtrip-2026-12-14` is left unattributed because nothing in its name, contents or commit says otherwise. No requirement row moved and no token changed: this is a pointer, not a verdict. Note for anyone re-running the earlier gate: `ledger-matrix-scope.py` in the reconcile bundle assumes its own five history rows are the only ones above the copied tail, so this entry makes that window misalign and the tool reports `VERDICT=CHECK` with `main_rows_touched=0`; that is the drift this row causes, recorded in `ledger-scope-drift.txt`, not a product red. |
 | 2026-12-16 | PRO-002 (Apply Actuals — the half of the row that still read MISSING on main) | MISSING (Apply Actuals) → WIRED_WRITE (both halves) | Reconciled by the audit line. PR #2330 squash-merged as `5ddc866c4` at 2026-12-09T14:06:14Z and touched no ledger file, so the row contradicted main for a week. Legs exactly as that unit's own register states them (`apply-actuals-register.md`, gated head `d2804ec1b`), never summed: python 358 passed / 0 failed across 14 suites, web 159 passed / 0 failed across 8 files, live witness exit 0 with a stored `content_sha256`, socket witness on port 4188 with register read-back and the 400 not-forward refusal, web witness 90 PASS / 0 FAIL, `npm test` 1887 pass / 0 fail then preview-server 16 / 16. Open and therefore not VERIFIED: the register's own scope line (Engineering module only, Enterprise roles declared not implemented) and the owner's click on a deployed Preview. |
 | 2026-12-16 | TOOLS-001 (Tools > Project Checker) | MISSING → WIRED_WRITE | Reconciled by the audit line. PR #2370 squash-merged as `45438e72a` and touched no ledger row. 22 checks in `src/construction_pm/project_checker.py`, served at three routes under `/p6/project-checker` behind a module gate and a mutation gate, client `apps/web/src/workspace-project-checker.ts`; committed test functions on main: `tests/test_project_checker.py` 23, `tests/test_project_checker_persistence.py` 29, `tests/test_project_checker_routes.py` 18, `tests/test_project_checker_production_composition.py` 8. Open and therefore not VERIFIED: the six `OPEN_DECISIONS` entries in `src/construction_pm/project_checker_api.py:51` stay the owner's, and the evidence directory holds the audit plan but no served or browser witness transcript, so this row rests on merged code plus committed suites. |
 | 2026-12-16 | AUTH-001 (a user changes their own password from the product) | NOT_AUDITED → WIRED_WRITE | First evidence pass on this row, run by the audit line on `72547d648`: `POST /api/account/password` over `src/construction_pm/identity_session.py:449` performs scrypt verification of the current password, a policy refusal, hash replacement, revocation of every other session and a rotated cookie. Three committed tests in `tests/test_production_web_app.py` (from `:719`) prove the old credential stops working and the new one signs in, plus 403 `CURRENT_PASSWORD_INVALID`, 400 `PASSWORD_TOO_SHORT` and 403 `CSRF_TOKEN_INVALID`. Divergence recorded, not fixed: the control lives on the personal workbench rather than Help's Edit, User Preferences, Password tab (corpus 6262-6284 and 29755-29757), and none of the seven tests in `apps/web/src/personal-workbench.test.ts` covers the password form. No browser witness, so not VERIFIED. |
@@ -254,6 +255,69 @@ The source-page column identifies the section or chapter in the Version 26 HTML 
 | 2026-11-11 | RES-003 | WIRED_WRITE | PR [#1747](https://github.com/consttruction-pm/consttruction-pm-platform/pull/1747), tested code `de89d44c`, evidence commit `50e35112`. The Resource Assignments window reads stored assignment facts, creates real assignments with 409 duplicate protection, groups by resource/role/activity with exact decimal subtotals, sorts and filters without rewriting facts, persists column choices per project, writes time-phased periods from the Spreadsheet tab, derives the Profile from stored periods, and implements "Revise" as a real `-R2` create because stored facts are append-only. Remaining gap: in-place edit/delete, import/bulk create, drill-through from the Resources register, and translations of the new form. Recorded in `docs/qa/CUBI_V26_EXECUTION_CHECKPOINT.md` (Stage D2b). |
 | 2026-11-11 | RES-001 | WIRED_WRITE | PR [#1745](https://github.com/consttruction-pm/consttruction-pm-platform/pull/1745), tested code `4c3d0348`, evidence commit `825981fe`. The Resources window reads a stored `P6Resource` master (name, type, parent, calendar, active) and shows a parents-first hierarchy; create and edit write through `p6-resource-api.v1` with a required `expected_revision`, return the new revision, reject stale writes with `REVISION_CONFLICT`, reject duplicate ids with `RESOURCE_ALREADY_EXISTS` (409) instead of overwriting, and reject unknown parents or cycles. Remaining gap: delete/archive, organizational chart/table views, Move toolbar, drag reparenting, shifts/curves/codes, `calendar_id` validation against the calendar service, and translations of the new forms. Recorded in `docs/qa/CUBI_V26_EXECUTION_CHECKPOINT.md` (Stage D2a). |
 | 2026-11-11 | WS-007 | WIRED_WRITE | PR [#1743](https://github.com/consttruction-pm/consttruction-pm-platform/pull/1743), tested code `4a9ccc8b`, evidence commit `490c6464`. Activities reads both stored layout scopes from the layout service, previews/applies/cancels in the real table and Gantt, saves with revision conflict surfaced, Save As writes user scope, restores after reload and keeps projects isolated; switching leaves activities, relationships, WBS and dates untouched. Remaining gap: Resource Assignments and Tracking layouts, share/import/export/delete, reset-to-default, and layouts are scoped by layout scope rather than user identity. Recorded in `docs/qa/CUBI_V26_EXECUTION_CHECKPOINT.md` (Stage D1b). |
+
+### 2.2 Evidence bundles on `main` that no requirement row named
+
+The reconcile audit opened this gap and did not close it: witness exists on `main` with no
+pointer from this file. Measured again here, against `origin/main` `f30c00432` and excluding the
+bundle that runs the measurement, of the 48 directories under `docs/workspace/evidence/` dated
+2026-12-10 or later, 19 were named somewhere in this file and 29 were not.
+`ledger-bundle-map.py` in `docs/workspace/evidence/line3-evidence-bundle-map-2026-12-16/`
+re-derives that census from the repository itself - the commit that added each directory, the PR
+in its subject, the source paths that commit touched, and the matrix row ids the bundle names in
+its own filenames or markdown - and the table below is that tool's emitted output, not prose
+written by hand.
+
+The table names each bundle and says who owns it; it changes no status token. Pointers are
+deliberately not inserted into the requirement rows themselves: several of these rows belong to
+other delivery lines, and a row's evidence cell is that line's to edit. Where the owner register
+column reads `-`, the bundle belongs to a delivery line rather than to one of the three audit fix
+logs, and this line names no register document for it.
+
+These counts count themselves. They are a property of this file's text, so the same instrument
+reports `absent=29` at `--ref origin/main` and `absent=0` at `--ref HEAD` once this table exists;
+both readings are in `ledger-bundle-map.txt` beside the ref they were taken at. All this
+subsection claims is that every one of the 29 now has a named owner and a landing PR - not that
+any new witness was produced, and not that any row is closer to `VERIFIED`.
+
+| Evidence bundle | Landed | PR | Matrix rows it documents | Owner register | Basis |
+|---|---|---|---|---|---|
+| `activity-shortcuts-v26-2026-12-15` | 2026-12-15 | #2474 | none named inside | `docs/audit/fix-log-commandbar.md` | landing commit subject names CB-35 |
+| `admin-currencies-rail-v26-2026-12-15` | 2026-12-15 | #2470 | none named inside | `docs/audit/fix-log-commandbar.md` | landing commit subject names CB-34b |
+| `assignments-v26-2026-12-13` | 2026-12-14 | #2432 | `RES-007` | `docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md` | landing commit opens with that row id, which the row table lists |
+| `dictionary-codes-v26-2026-12-15` | 2026-12-16 | #2482 | none named inside | `docs/audit/fix-log-commandbar.md` | landing commit subject names CB-36 |
+| `documents-v26-2026-12-14` | 2026-12-15 | #2446 | `DOC-002` | `docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md` | landing commit opens with that row id, which the row table lists |
+| `gantt-browser-witness-2026-12-14` | 2026-12-14 | #2454 | `REF-003` | `docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md` | the bundle names REF-003 |
+| `line5-chart-box-v26-2026-12-12` | 2026-12-13 | #2419 | none named inside | - | directory name carries `line5` |
+| `line5-milestone-row-names-v26-2026-12-13` | 2026-12-13 | #2421 | `WBS-002` | - | directory name carries `line5` |
+| `line5-portfolio-v26-2026-12-11` | 2026-12-11 | #2409 | none named inside | - | directory name carries `line5` |
+| `line5-print-letters-v26-2026-12-11` | 2026-12-11 | #2410 | `REF-001`, `REF-002`, `REF-003` | - | directory name carries `line5` |
+| `line5-publish-layouts-v26-2026-12-11` | 2026-12-11 | #2403 | none named inside | - | directory name carries `line5` |
+| `line5-reports-flyout-v26-2026-12-10` | 2026-12-11 | #2392 | none named inside | - | directory name carries `line5` |
+| `line5-reports-flyout-v26-2026-12-11` | 2026-12-11 | #2408 | none named inside | - | directory name carries `line5` |
+| `page-setup-v26-2026-12-13` | 2026-12-13 | #2428 | none named inside | `docs/audit/fix-log-commandbar.md` | landing commit subject names CB-29 |
+| `page-setup-v26-2026-12-14` | 2026-12-14 | #2434 | none named inside | `docs/audit/fix-log-commandbar.md` | landing commit subject names CB-30 |
+| `sc22-citation-pairing-2026-12-13` | 2026-12-14 | #2426 | none named inside | `docs/audit/fix-log-scenario.md` | `sc22` opens the name, the numbering that log uses for its units |
+| `sc23-unclaimed-clauses-2026-12-14` | 2026-12-14 | #2436 | none named inside | `docs/audit/fix-log-scenario.md` | `sc23` opens the name, the numbering that log uses for its units |
+| `sc24-checker-read-normalization-2026-12-14` | 2026-12-14 | #2438 | none named inside | `docs/audit/fix-log-scenario.md` | `sc24` opens the name, the numbering that log uses for its units |
+| `sc25-citation-page-truth-2026-12-14` | 2026-12-14 | #2445 | none named inside | `docs/audit/fix-log-scenario.md` | `sc25` opens the name, the numbering that log uses for its units |
+| `sc26-blind-cite-anchoring-2026-12-14` | 2026-12-14 | #2451 | none named inside | `docs/audit/fix-log-scenario.md` | `sc26` opens the name, the numbering that log uses for its units |
+| `sc27-pprange-judge-rule-2026-12-14` | 2026-12-14 | #2456 | none named inside | `docs/audit/fix-log-scenario.md` | `sc27` opens the name, the numbering that log uses for its units |
+| `sc28-pp-anchor-2026-12-14` | 2026-12-14 | #2462 | `WS-009` | `docs/audit/fix-log-scenario.md` | `sc28` opens the name, the numbering that log uses for its units |
+| `sc29-booklet-identification-2026-12-15` | 2026-12-15 | #2466 | none named inside | `docs/audit/fix-log-scenario.md` | `sc29` opens the name, the numbering that log uses for its units |
+| `sc30-blind-cite-quotations-2026-12-15` | 2026-12-15 | #2469 | none named inside | `docs/audit/fix-log-scenario.md` | `sc30` opens the name, the numbering that log uses for its units |
+| `sc31-manual-deletion-surface-2026-12-15` | 2026-12-16 | #2478 | none named inside | `docs/audit/fix-log-scenario.md` | `sc31` opens the name, the numbering that log uses for its units |
+| `schedule-check-v26-2026-12-15` | 2026-12-16 | #2472 | none named inside | `docs/governance/PROJECT_STATE_LEDGER.md` | commit subject opens `register(schedule-check)` |
+| `wbs-002-status-milestones-2026-12-13` | 2026-12-13 | #2421 | `WBS-002` | `docs/audit/fix-log-commandbar.md` | landing commit subject names CB-28 |
+| `workbook-browser-witness-2026-12-14` | 2026-12-15 | #2464 | `REF-001`, `REF-002`, `REF-003` | `docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md` | the bundle names REF-001, REF-002, REF-003 |
+| `workbook-roundtrip-2026-12-14` | 2026-12-14 | #2442 | none named inside | - | nothing in the name, contents or commit says |
+
+One row is left `unattributed` on purpose (`workbook-roundtrip-2026-12-14`, PR #2442, 3 files,
+`tests` and `src/construction_pm/importing`): its name, contents and landing commit say nothing a
+row or a register can be matched to without inventing something. It is listed so the gap is
+visible rather than smoothed over.
+
+
 
 ## 3. Window completion checklist
 
