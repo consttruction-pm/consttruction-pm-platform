@@ -659,3 +659,109 @@ test("an apply with no date anywhere is refused before it reaches the wire", asy
   assert.match(host.innerHTML, /data-confirming="false"/);
   assert.deepEqual(calls, [], "no write is attempted with a date the server never offered");
 });
+
+/**
+ * This unit's audit declares five places where CUBI's control is not Help's control, each cited to G57535-02
+ * Ch.14 (printed "Page 12 of 187"). A declaration that only lives in a tsv row can drift away in silence, so the
+ * same five ids are asserted here against real rendered markup, in both directions: every token a divergence says
+ * *is* shipped must be painted, and every Help caption a divergence says is *not* shipped must be absent. D1's
+ * behaviour half (arrows over the row's own period ends, and the no-periods ceiling) is already covered above by
+ * "the arrows walk only the period ends the row offered" and "a project with no period end forward of its data
+ * date is told so"; what nothing guarded was the caption set, which is what this test is for.
+ */
+test("the five declared Help divergences hold in both directions on the painted window", async () => {
+  const declared: Array<{ id: string; requires: string[]; forbid: string[] }> = [
+    {
+      // Help: "click the arrows to browse for a new date according to timesheet end dates". CUBI steps over the
+      // row's own period ends - timesheet end dates are timekeeper scope - and opens no Browse dialog.
+      id: "D1",
+      requires: [
+        'data-apply-action="step-date"',
+        'aria-label="Previous period end"',
+        'aria-label="Next period end"',
+        "data-apply-date",
+      ],
+      forbid: ["Browse"],
+    },
+    {
+      // Help's column is "Project Planned Start date"; the header ships width-bounded as "Planned Start".
+      id: "D2",
+      requires: ["<th>Planned Start</th>", "<th>Project ID</th>", "<th>Current Data Date</th>"],
+      forbid: ["Project Planned Start date"],
+    },
+    {
+      // Help: "Project(s) to be updated" is a section of the dialog; here it is the Projects tab holding
+      // data-apply-rows over the open-project list.
+      id: "D3",
+      requires: ['data-apply-tab="projects"', ">Projects<", "data-apply-projects", "data-apply-row="],
+      forbid: ["Project(s) to be updated"],
+    },
+    {
+      // Help: two choices for whose date is used; here a two-option select captioned "Data date", both of
+      // Help's wordings kept as the option labels.
+      id: "D4",
+      requires: [
+        ">Data date<",
+        "data-apply-date-mode",
+        "Each project uses its own new data date",
+        "The same new data date for all projects",
+      ],
+      forbid: [],
+    },
+    {
+      // Help: the two rules stand alone; here they sit under CUBI's group caption, both labels preserved.
+      id: "D5",
+      requires: [
+        ">Use the following rules for recalculating progress<",
+        "data-apply-mode",
+        "Based on activity duration type",
+        "Always recalculate",
+      ],
+      forbid: [],
+    },
+  ];
+  assert.deepEqual(
+    declared.map((entry) => entry.id),
+    ["D1", "D2", "D3", "D4", "D5"],
+    "the divergence census itself moved - a sixth control or a renamed id belongs in the audit before this test",
+  );
+
+  const stub = fixtureTransport();
+  const { host } = mountHost();
+  mountWorkspaceApplyActualsPage(host, {
+    transport: stub.transport, context, projects, locale: "en", canRecord: true,
+  });
+  await settle();
+  const html: string = host.innerHTML;
+
+  const scan = (haystack: string, needles: string[]): string[] => needles.filter((needle) => !haystack.includes(needle));
+  const missing: string[] = [];
+  const violated: string[] = [];
+  for (const entry of declared) {
+    for (const needle of entry.requires) if (!html.includes(needle)) missing.push(`${entry.id}: ${needle}`);
+    for (const needle of entry.forbid) if (html.includes(needle)) violated.push(`${entry.id}: ${needle}`);
+  }
+
+  // A scan that cannot fail certifies nothing (the CB-39 run-2 lesson, applied to a census instead of a counter).
+  assert.deepEqual(
+    scan(html, ['data-apply-action="not-a-real-control"']),
+    ['data-apply-action="not-a-real-control"'],
+    "the scan reports no missing token even for one that cannot exist, so it is not reading the markup",
+  );
+  assert.equal(scan(html, ["data-apply-toolbar"]).length, 0, "the scan calls a painted token missing, so the census would fail spuriously");
+  assert.ok(
+    declared.reduce((sum, entry) => sum + entry.requires.length, 0) >= 17,
+    "the census carries too few required tokens to mean anything",
+  );
+  assert.ok(
+    declared.reduce((sum, entry) => sum + entry.forbid.length, 0) >= 3,
+    "the census carries no forbidden captions, so drift toward Help's wording would pass",
+  );
+
+  assert.deepEqual(missing, [], `declared divergences are not painted: ${missing.join(" | ")}`);
+  assert.deepEqual(
+    violated,
+    [],
+    `a caption this unit declares unshipped appeared in the markup, so the audit row and the module now disagree: ${violated.join(" | ")}`,
+  );
+});
