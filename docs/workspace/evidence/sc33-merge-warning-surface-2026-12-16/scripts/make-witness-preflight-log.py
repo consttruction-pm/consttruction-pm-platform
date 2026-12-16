@@ -93,6 +93,9 @@ block("run-gates-sc33.py --selftest-floors (the tally guard must pass a full rea
 block("arm-sc33.ps1 -Pin deadbeef (wrong pin must abort, rc 1)",
       ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(D / "arm-sc33.ps1"),
        "-Pin", "deadbeef"], 1)
+block("s15-marker-preflight.py (the leg's Persian markers against the dialog's own strings, with both drift kinds "
+      "planted)",
+      [PY, "-B", str(S / "s15-marker-preflight.py"), str(ROOT)], 0)
 block("run-gates-sc33.py armed without the flag (must stop at the order guard, rc 2)",
       [PY, "-B", str(S / "run-gates-sc33.py"), str(S / "guard.log")], 2)
 block("run-gates-sc33.py --preflight --ignore-order on the clean lane (must report head, deps, floors)",
