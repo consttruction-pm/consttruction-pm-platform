@@ -11,10 +11,12 @@ Authority: *P6 Professional Help* G57535-02, two printed pages of one capability
   Only)**, corpus **31243-31297**, footer `Page 62 of 187` at corpus 31273.
 
 Every phrase below was read out of the committed corpus text by
-`adm005-help-citations-verify.py` (`CITATION_VERIFY quotes=26 problems=0 controls_fired=4/4
-controls_ok=True`), which splits the corpus on `\n` only — the file holds 815 control breaks that
-`str.splitlines()` would count as line ends and every citation would move by hundreds. The verifier caught
-one wrapped sentence of its own: "You can edit a website in this list by double clicking on it" spans
+`adm005-help-citations-verify.py`, which splits the corpus on `\n` only — the file holds 815 control breaks
+that `str.splitlines()` would count as line ends and every citation would move by hundreds. The run that
+covers this whole unit is `adm005-citations-verify-leg3.txt`: `CITATION_VERIFY quotes=31 problems=0
+controls_fired=6/6 controls_ok=True`, `verify_exit=0`; the earlier leg-1/2 run is kept beside it as
+`adm005-citations-verify.txt` (26 quotes, 4 controls) so the growth of the list is visible. The verifier
+caught one wrapped sentence of its own: "You can edit a website in this list by double clicking on it" spans
 31251-31252, not 31252 alone. That is the same class of defect the TOOLS-003 citation sweep fixed, found
 here before any code was written against it.
 
@@ -93,3 +95,174 @@ Decisions to leave to the owner (recorded, not decided here) will be numbered D1
 in place — the first is already visible: Help's list is a *Windows* exception-site list whose launch means
 starting the desktop browser, while this deployment is a browser application, so "launch" here means the
 product opening the URL, and no process is spawned. That is the same D1 shape TOOLS-003 left open.
+
+## 4. What was built, and the SHA each claim belongs to
+
+Four commits on `feat/line3-adm005-clickable-websites`, all after the TOOLS-003 landing:
+`6e6e6e06e` (corpus read + this audit) → `79721acd8` (leg 1, server) → `6d1162042` (leg 2, tab) →
+`1ff4023b1` (leg 3, gestures). The product side of the unit is 12 files: 7 under `apps/web/src`, 4 under
+`src/construction_pm`, and `tests/test_adm005_exception_sites_v26.py`; the rest of the diff is this evidence
+directory. `docs/reference/help/engineering-v26/pages.txt` is byte-identical to `2491fb788` —
+`git diff --name-only 2491fb788 HEAD -- docs/reference` prints nothing, so the reference corpus was read and
+never edited.
+
+### 4.1 Leg 1 — the list is served, and so is the verdict (`79721acd8`)
+
+The rule engine gained a report instead of a second rule: `SiteDecision` and `site_decision()` in
+`src/construction_pm/exception_sites.py` return the boolean *and* which template decided it and which marked
+template it overrides (`decided_by`, `override_of`). `resolve_site_launchable()` is now that decision's
+boolean, so there is still exactly one matching rule in the product and the browser is free of a copy of it.
+`AdministrationPreferences.validate()` refuses a template that breaks a printed rule with
+`INVALID_ADMIN_SITE_TEMPLATE` before a row is written, and the `_kept` behaviour of the preferences write is
+untouched — a save that names only the list leaves every other field alone.
+
+The route family in `src/construction_pm/http/project_lifecycle_routes.py` is
+`GET|PUT|PATCH …/preferences/exception-sites` (dispatch at 7666 and 7677) and
+`GET|POST …/preferences/exception-sites/launchable` (7705), behind the same
+`_require_preferences_privileges` gate the rest of Admin Preferences uses (`administration_api.py:1727`).
+The launchable read answers the printed override pair; refusals are named: `MISSING_SITE_LIST` (7690) instead
+of clearing the tab, `INVALID_ADMIN_REVISION` (7683) when the body does not carry an integer revision, the
+store's own `ADMIN_PREFERENCES_REVISION_CONFLICT` (`administration_persistence.py:1947`) answered as 409 by
+`_admin_reply` (7162-7163) with the rows left as they were, and `SITE_URL_LIST_TOO_LONG` (7731) above 200
+urls — a request guard, not a printed rule, and the comment at 7728-7730 says so.
+
+The launchable read takes the raw query string and does not percent-decode it. That is a printed-page
+consequence, not a shortcut: p. 4's own example address is a `%20` path (24748), and decoding it would hand
+the engine a literal space — the one character 24747 says a path cannot hold. A client that must ask about
+such a url sends `POST {"urls": [...]}`, where JSON carries the value unchanged.
+
+`tests/test_adm005_exception_sites_v26.py` is the served surface: 20 collected tests over privilege
+(viewing stays open, only the box writes), revision conflict, a rule-breaking template refusing the whole
+list, a payload that names no list, `%20` launchable against a literal space never, the batch answering one
+verdict per url in order, the decision reading the stored list rather than the request, served verdict
+equals engine verdict, and a list save leaving every other preferences field alone.
+
+### 4.2 Leg 2 — the Exception Site List tab (`6d1162042`)
+
+`apps/web/src/workspace-administration.ts` (+564) adds the tab to `AdminTab` and renders exactly the four
+printed controls: a sortable list (31251), a per-row checkbox (31250), Add (31253), Delete (31254), plus
+double-click to edit a row (31251-31252). The tab reads and writes through the existing preferences transport
+— `GET`/`PUT /preferences/exception-sites` with `expected_revision` — and a failed read sets `*Error` rather
+than blanking the page, the convention the other tabs already follow. The six schemes (24752-24753) and the
+no-space rule (24747) appear as the *reason* a typed template is refused, in English and Persian, instead of a
+silent rejection. 17 new tests in `workspace-administration.test.ts` cover the read, the write, the revision
+refusal, each printed rule, the sort as a view, and double-click edit.
+
+One red came from my own expectation, not from the product: the sorting test assumed the descending order was
+the ascending order reversed element-wise, while `exceptionSiteOrder()` sorts on the lowercased template and
+keeps the draft index for equal keys. The corrected expectations are the real lexicographic ones —
+`[1, 2, 0]` ascending, `[0, 2, 1]` descending — and the test now says which key produced them.
+`adm005-leg2-client.txt` is the 151/152 run, `adm005-leg2-client-2.txt` the green 152/152 rerun of the same
+file. Nothing in `workspace-administration.ts` was changed to make a test pass.
+
+### 4.3 Leg 3 — Launch on the double-click, Launch or Copy on the right-click (`1ff4023b1`)
+
+`apps/web/src/workspace-website-launch.ts` (511 lines) is the whole gesture and decides nothing about
+launchability. The token under the pointer is the whitespace-delimited run — 24747's no-space rule supplies
+that boundary, so a `%20` survives the split untouched — and the verdict is asked of the server over leg 1's
+batch route, in JSON, for the reason in §4.1. `isSiteShaped()` is shape only; availability always comes from
+the served decision. The menu is composed from the verdict: Launch is enabled when the answer says launchable,
+disabled with the refusal sentence when it does not, and Copy appears only for a right-click inside a field in
+edit mode (24738-24739) and never waits on the verdict, because it moves text rather than opening a site.
+`bindWebsiteGestures()` awaits the verdict *before* showing the menu, so the UI never displays availability the
+server did not give.
+
+Each refusal is its own code, and each sentence is the corpus's own words: `SITE_NOT_LAUNCHABLE` for a row
+whose checkbox is unmarked ("Marked websites are launchable by users", 31250), the uncovered case in p. 4's
+words (24745), `SITE_DECISION_MISSING` / `SITE_DECISION_URL_MISMATCH` / `INVALID_SITE_LAUNCHABILITY` when the
+answer cannot be read, `SITE_LAUNCH_BLOCKED` / `SITE_LAUNCH_REFUSED` when the browser will not open the tab,
+`SITE_CLIPBOARD_UNAVAILABLE` / `SITE_CLIPBOARD_REFUSED` when the clipboard says no. A notice never claims an
+action that did not happen; a refused copy prints the address so the user can still use it.
+
+Markers make Help's three surfaces reachable, and one delegated bind on the app root covers all of them:
+`data-website-field` on the UDF text inputs (`workspace-activity-details.ts:586`) and the notes textarea
+(`workspace-comments.ts:155`) and the project-website input (`main.ts:1310`), `data-website-text` on the
+read-only UDF span (`workspace-activity-details.ts:1401`), the notebook note paragraph (`:1126`) and the
+comments rail body (`workspace-comments.ts:98`). `main.ts:2284` binds once and
+`dataset.websiteGestures` stops a re-render stacking listeners. 27 tests in
+`workspace-website-launch.test.ts` — token and shape rules, the batch read with `%20` intact, every menu
+composition, both refusal sets in English and Persian, launch and copy against injected effects, the binder's
+five branches, the status-line reporter, and a static proof that every surface Help names carries a marker and
+that `main.ts` calls `bindWebsiteGestures(` exactly once.
+
+Two defects were fixed at the root rather than tuned away. `siteTokenAt` first stepped back a whole token when
+the caret landed on the separating space, which returned the *previous* url — the opposite of what 24747
+implies; it now steps back only at the end of the string. And a fixture caret at offset 30 in
+"see https://x.example/a%20b here" pointed into the word "here", not the address; the caret moved to 12.
+
+## 5. Decisions and divergences that stay the owner's
+
+**D1 — "Launch" is the product handing the address to the browser.** `window.open(url, "_blank",
+"noopener,noreferrer")`, the same call the shell already makes for the Help documentation at `main.ts:3209`.
+No process is spawned. Help's page describes a desktop browser; this deployment is a browser application. The
+identical decision is open on TOOLS-003's row 113, and this row should move with it.
+
+**D2 — sorting is a view.** Clicking the column header reorders what the admin sees; the save writes draft
+order, so a sort cannot silently rewrite the register. 31251 says "sortable", not "the sorted order is the
+stored order".
+
+**D3 — Notebook topics are the widest gap, and it is recorded rather than closed.** Both pages name Notebook
+topics as one of the three surfaces (24735-24737; Ch. 14's twin at 31245-31247 says "or Notebook topics").
+This deployment does not store Notebook entries in its read model — `workspace-activity-details.ts:1568` and
+`:1620` tell the user exactly that, in both languages — so the surface the gesture reaches is the browser-local
+note body in the Comments rail and the note paragraph in the Details pane. The difference between a stored P6
+Notebook topic and these local notes is a divergence of this build, not a claim that Help's sentence is
+satisfied. Whether D3 is closed by storing notes server-side is the owner's call.
+
+**D4 — no client-side matching rule.** The browser decides a token's shape; the server decides availability.
+The owner's constraint — do not present `resolve_site_launchable` as an existing operational capability until
+its contract and its real consumer are defined — is met structurally: leg 1 named the contract
+(`SiteDecision`, `decided_by`, `override_of`) and gave it a consumer (the decision route, then the tab and the
+gesture), so the capability is *wired*, and §7 keeps it at `WIRED_WRITE` rather than claiming it is verified.
+
+**D5 — Copy does not depend on launchability.** It is offered for any site-shaped token in a field in edit
+mode, because copying text opens nothing. Launch always waits for the verdict and fails closed.
+
+**D6 — the `%20` contract is explicit in both directions.** The GET read leaves the value raw; the POST body
+is the documented way to ask about an address that holds `%20`. Any consumer that percent-decodes the query
+will disagree with the engine, and the route comment says so at the point of the choice.
+
+## 6. Gates, each pinned to the SHA it measured
+
+| SHA | Gate | Transcript | Result |
+| --- | --- | --- | --- |
+| `79721acd8` | targeted pytest, four-file selection | `adm005-leg1-targeted.txt` | `152 passed in 966.34s (0:16:06)`, `targeted_exit=0` |
+| `6d1162042` | `workspace-administration.test.ts` | `adm005-leg2-client.txt` → `adm005-leg2-client-2.txt` | 151 pass / 1 fail, then `tests 152 pass 152 fail 0` |
+| `1ff4023b1` | `workspace-website-launch.test.ts` | `adm005-leg3-client-5.txt` | `tests 27 pass 27 fail 0 cancelled 0` |
+| `1ff4023b1` | sibling client files (details, comments, rails, toolbar) | `adm005-leg3-siblings.txt` | `tests 186 pass 186 fail 0` |
+| `1ff4023b1` | full client suite, 199 test files | `adm005-gate-client-full.txt` | `tsc -p tsconfig.test.json` then `tests 2386 pass 2386 fail 0 skipped 0`, `tests 16 pass 16`, `tests 2 pass 2`, `client_full_exit=0` |
+| `1ff4023b1` | Persian leak scan of the leg-3 pair (`adm005-leg3-persian-scan.py`) | `adm005-leg3-persian-scan.txt` | `scan_exit=0 files=2 problems=0` |
+| `1ff4023b1` | Help citation verifier, 31 quotes | `adm005-citations-verify-leg3.txt` | `problems=0 controls_fired=6/6 controls_ok=True`, `verify_exit=0` |
+
+Three things about that table are worth stating rather than assuming.
+
+The typecheck is not a separate empty log. The leg-2 and leg-3 `tsc` runs printed nothing and were recorded as
+`tsc_exit=0` in the shell, so the durable proof here is `adm005-gate-client-full.txt`: `npm test` begins with
+`tsc -p tsconfig.test.json &&`, and the whole command exited 0 — the test tree typechecks on `1ff4023b1`.
+
+Leg 1's python verdict carries to `1ff4023b1` by proof, and the selection is now named.
+`git diff --name-only 79721acd8 HEAD` lists only `apps/web/**`, and
+`git diff --name-only 79721acd8 HEAD -- 'src/**/*.py' 'tests/*.py' | wc -l` prints `0` — legs 2 and 3 changed
+no python file, so the 152-pass run is the same tree's answer and repeating it would buy nothing. Because the
+original log did not echo its arguments, the selection was measured instead of remembered: `--collect-only -q`
+on `tests/test_adm005_exception_sites_v26.py` (20) + `tests/test_exception_sites_v26.py` (42) +
+`tests/test_admin_general_options_v26.py` (88) + `tests/test_admin_preferences_v26.py` (2) reports
+**152 tests collected in 29.81s**, so the passing tally belongs to a named set of files.
+
+The legs are not summed. 27 + 186 + 152 are overlapping runs of different scopes; the whole client tree is the
+single 2386 + 16 + 2 in the last row, and only those numbers describe `1ff4023b1`.
+
+## 7. What is not green, and the stamp row 130 takes
+
+**BLOCKED, and not covered up by the greens above.** There is no Chromium witness for this head: the double-click
+and right-click gestures are proven against a fake DOM and the served route, not against a real page in a real
+browser, and the walk needs the owner's click step on a Preview server that this line must not touch. There is
+no hosted CI result for `1ff4023b1`; the Actions billing block that held TOOLS-003 to `BLOCKED` has not been
+shown to be lifted. The full python suite was not run for this unit — the targeted four-file selection plus the
+zero-python-diff carry is the measurement made here, and the gap is named as a gap.
+
+Row 130 therefore moves to **`WIRED_WRITE`**: a defined website is stored, listed, edited in the tab the pages
+describe, and obeyed by the two gestures over the three record surfaces this deployment serves — with tests —
+while "opens the right URL" remains unproven on a browser. Not `VERIFIED`. The reference blob stays untouched,
+the dated §2.1 history row says the same thing in one cell, no row is added to the browser-suite register
+because no browser walk ran, and this section is the source those rows quote.
