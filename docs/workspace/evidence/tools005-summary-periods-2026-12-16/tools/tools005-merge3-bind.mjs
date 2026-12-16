@@ -109,7 +109,11 @@ const pythonInputs = [
   ...walk(join(ROOT, "src")),
   ...walk(join(ROOT, "tests")),
 ];
-const ARTIFACT_LEG = ["tools005-merge3-checks.txt"];
+const ARTIFACT_LEG = [
+  "tools005-merge3-checks.txt",
+  // The post-docs leg runs the same three artifact checks plus this unit's citation verifier.
+  "tools005-postdocs-checks.txt",
+];
 
 // Legs the driver leaves unmarked, and the transcript whose creation bounds them.
 const END_OF = {
@@ -170,7 +174,7 @@ for (const name of process.argv.slice(2)) {
     : `birth of ${END_OF[name]} (legs run strictly in sequence)`;
   const inWindow = dirtyTimes.filter((d) => d.mtime >= start - 1000 && d.mtime <= end + 1000);
   const inputs = ARTIFACT_LEG.includes(name)
-    ? [...walk(join(ROOT, "docs/qa/tools")), join(ROOT, "e2e-tmp/tools005-merge3-gates.sh"), ...walk(join(ROOT, "src")), ...walk(join(ROOT, "apps/web/src"))]
+    ? [...walk(join(ROOT, "docs/qa/tools")), ...walk(join(ROOT, "docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools")), join(ROOT, "e2e-tmp/tools005-merge3-gates.sh"), join(ROOT, "e2e-tmp/tools005-postdocs-checks.sh"), ...walk(join(ROOT, "src")), ...walk(join(ROOT, "apps/web/src"))]
     : name.includes("client")
       ? clientInputs
       : pythonInputs;
