@@ -57,7 +57,8 @@
  *   (set CUBI_PREVIEW_URL to attach to an already-running preview instead)
  */
 
-import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -98,6 +99,7 @@ const apiFailures = [];
 const apiWrites = [];
 const scenarios = [];
 const screenshots = [];
+const screenshotDigests = {};
 
 const log = (message) => process.stdout.write(`${message}\n`);
 function assert(condition, message) {
@@ -119,10 +121,23 @@ async function scenario(id, name, body) {
   }
 }
 async function capture(page, name) {
+  // Run 1 wrote byte-identical PNGs for two different page states: Page.captureScreenshot(fromSurface:true) can
+  // hand back a composited frame that is older than the DOM. Wait for committed animation frames before shooting
+  // (bounded, so a throttled page cannot hang the run) and record a digest, so a duplicated frame is visible in
+  // the artefact and the run log instead of silently passing as visual evidence.
+  await Promise.race([
+    page.evaluate("new Promise((resolve) => { let left = 3; const tick = () => { if (--left <= 0) return resolve(\"frames\"); requestAnimationFrame(tick); }; requestAnimationFrame(tick); })", { awaitPromise: true }),
+    sleep(1500),
+  ]);
   const file = `dialog-open-state-v26/${name}.png`;
   await page.screenshot(file);
-  copyFileSync(join(artifactsDir, file), join(evidenceDir, `${name}.png`));
+  const written = join(artifactsDir, file);
+  copyFileSync(written, join(evidenceDir, `${name}.png`));
+  const digest = createHash("sha256").update(readFileSync(written)).digest("hex").slice(0, 16);
+  const twin = Object.entries(screenshotDigests).find(([, value]) => value === digest);
   screenshots.push(`${name}.png`);
+  screenshotDigests[name] = digest;
+  log(`  captured ${name}.png sha256/${digest}${twin ? " = same frame as " + twin[0] : ""}`);
   return file;
 }
 
@@ -169,6 +184,7 @@ async function probe(page, dialog) {
         wizardDefinitionPanel: definition ? definition.tagName.toLowerCase() : null,
         wizardDefinitionLines: definition ? definition.querySelectorAll("li").length : 0,
         wizardChosen: count("data-report-wizard-chosen"),
+        wizardAvailable: count("data-report-wizard-available"),
         wizardBusy: count("data-report-wizard-busy"),
         wizardError: text(dialog.querySelector("[data-report-wizard-error]")),
         groupRows: count("data-report-group-row"),
@@ -325,6 +341,8 @@ async function main() {
   function writeReport() {
     report.scenarios = scenarios;
     report.screenshots = screenshots;
+    report.screenshotDigests = screenshotDigests;
+    report.duplicateFrames = screenshots.length - new Set(Object.values(screenshotDigests)).size;
     report.exceptions = exceptions;
     report.consoleErrors = consoleErrors;
     report.apiFailures = apiFailures;
@@ -387,14 +405,35 @@ async function main() {
         return option.value;
       })()`);
       assert(!subjectSet.includes("no "), `wizard subject choice: ${subjectSet}`);
-      await sleep(900);
-      const chosen = await page.evaluate(`(() => {
+      // The wizard folds the form into its draft only when a step move happens (workspace-desktop-shell.ts:3428
+      // for the step tabs, :3437 for Back/Next, both through readWizardFormFrom), and every accepted edit
+      // re-renders the dialog (main.ts:4223 -> reportWizardReopen). Setting select.value and dispatching
+      // change therefore changes nothing: the product has no change listener. Walk the real click path -
+      // open the Fields step, then add one visible field at a time and re-query after each re-render.
+      const fieldsTab = await page.evaluate(`(() => {
         const dialog = document.querySelector(${JSON.stringify(selector("report-wizard"))});
-        const columns = [...dialog.querySelectorAll("[data-report-wizard-column]")].filter((el) => !el.disabled);
-        columns.slice(0, 2).forEach((el) => el.click());
-        return columns.length;
+        const visible = (el) => el && el.getClientRects().length > 0;
+        const tab = [...dialog.querySelectorAll('[data-report-wizard-step="fields"]')].find(visible);
+        if (!tab) return "no visible fields tab";
+        if (tab.hasAttribute("disabled")) return "fields tab is disabled";
+        tab.click();
+        return "clicked";
       })()`);
-      await sleep(900);
+      assert(fieldsTab === "clicked", `wizard fields tab: ${fieldsTab}`);
+      await settle(page, "report-wizard", (m) => m.wizardAvailable > 0, 12000);
+      for (const pick of [1, 2]) {
+        const added = await page.evaluate(`(() => {
+          const dialog = document.querySelector(${JSON.stringify(selector("report-wizard"))});
+          const visible = (el) => el && el.getClientRects().length > 0;
+          const button = [...dialog.querySelectorAll('[data-report-wizard-edit="add"]')].filter(visible).find((el) => !el.disabled);
+          if (!button) return "no visible add control";
+          const key = button.getAttribute("data-report-wizard-column") || "?";
+          button.click();
+          return key;
+        })()`);
+        assert(!added.startsWith("no "), `wizard add ${pick}: ${added}`);
+        await settle(page, "report-wizard", (m) => m.wizardChosen >= pick, 12000);
+      }
       const visited = await probe(page, "report-wizard");
       await capture(page, "02-wizard-definition-preview");
       assert(visited.markers.wizardDefinitionPanel === "ul", `the visit never rendered a definition preview: ${JSON.stringify(visited.markers)}`);
