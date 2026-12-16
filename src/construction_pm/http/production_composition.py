@@ -488,7 +488,7 @@ def _build_project_summary_store(
     The PostgreSQL half is what retires the 503. Help's whole sentence for the command is that it
     "saves the new summary values to the project database", and the deployment runs on PostgreSQL,
     so the register needs a PostgreSQL twin (``summarize_postgres``); its tables arrive through
-    migration step 55 rather than through composition, exactly as the tracking-layout and
+    migration step 56 rather than through composition, exactly as the tracking-layout and
     leveling-log registers' did, which is why only the SQLite store is ``initialize()``d here.
     """
 

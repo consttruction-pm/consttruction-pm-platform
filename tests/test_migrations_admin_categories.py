@@ -135,9 +135,10 @@ def test_a_database_recorded_up_to_step_31_applies_the_pending_steps() -> None:
     # gateway registry), 46 (the stored-baseline registers), 47 (the identity
     # account-type columns), 48 (the global change registers), 49 (the tracking-layout
     # register), 50 (the leveling-log register), 51 (the OAuth authorization server), 52
-    # (the proposals idempotency column), 53 (the external-application dictionary), 54 (the Admin
-    # Preferences summarization-periods cell) and 55 (the summary register) are pending too, and the
-    # registry runs the steps in version order, so a boot past step 31 converges on all twenty-four.
+    # (the proposals idempotency column), 53 (the external-application dictionary), 54 (the AI
+    # coaching-session register), 55 (the Admin Preferences summarization-periods cell) and 56 (the summary
+    # register) are pending too, and the registry runs the steps in version order, so a boot past step 31
+    # converges on all twenty-five.
     assert [step["version"] for step in report.applied] == [
         32,
         33,
@@ -163,6 +164,7 @@ def test_a_database_recorded_up_to_step_31_applies_the_pending_steps() -> None:
         53,
         54,
         55,
+        56,
     ]
     assert report.drift is None, report.drift
     assert sorted(report.already_applied) == list(range(1, 32))

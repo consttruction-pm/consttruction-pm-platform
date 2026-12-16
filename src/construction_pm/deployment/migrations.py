@@ -1461,6 +1461,31 @@ def _initialize_summary_register(connection: Any) -> None:
 
     PostgresProjectSummaryStore(connection).initialize()
 
+def _initialize_coaching_session_store(connection: Any) -> None:
+    """Give a Postgres-backed deployment the AI coaching session register (Roadmap P2).
+
+    The Roadmap keeps the reference project immutable but lets the coach remember:
+    "Read-only against reference data; session progress may be persisted separately"
+    (docs/ai-workbench/AI_ASSISTANT_V1_CAPABILITY_ROADMAP.md:44). SQLite gets that table from
+    ``SQLiteCoachingSessionStore.initialize()`` in its constructor, so the preview runtime
+    works without this step; a deployment would refuse every append on a missing relation for
+    a capability the tests already prove.
+
+    The store owns the DDL for the register and all three indexes, including the idempotency
+    unique index that makes a replayed append land on the same row, so this step delegates
+    rather than restating column types. Append-only by construction: the store exposes no
+    update or delete, so the step never rewrites a row.
+
+    A row names a tenant, an actor and a project, and carries what that person was taught and
+    when, so the table receives the step-16 direct-API lock every later table gets; the
+    Supabase client roles must not be able to read another tenant's coaching history.
+    """
+
+    from ..coaching_persistence import PostgresCoachingSessionStore
+
+    PostgresCoachingSessionStore(connection).initialize()
+    _harden_tables(connection, ("ai_coaching_session_records",))
+
 
 PRODUCTION_STEPS: tuple[MigrationStep, ...] = (
     MigrationStep(1, "identity", 1, _initialize_identity),
@@ -1603,11 +1628,17 @@ PRODUCTION_STEPS: tuple[MigrationStep, ...] = (
     ),
     MigrationStep(
         54,
+        "ai-coaching-session-store",
+        1,
+        _initialize_coaching_session_store,
+    ),
+    MigrationStep(
+        55,
         "project-administration-summarize-periods",
         1,
         _initialize_summarize_periods,
     ),
-    MigrationStep(55, "project-summary-register", 1, _initialize_summary_register),
+    MigrationStep(56, "project-summary-register", 1, _initialize_summary_register),
 )
 
 

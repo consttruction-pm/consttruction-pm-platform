@@ -383,7 +383,7 @@ def test_an_industry_rename_carries_the_section_unchanged(tmp_path: Path) -> Non
 
 
 def test_a_database_predating_the_section_reads_the_printed_default(tmp_path: Path) -> None:
-    """Migration step 54 is additive: an existing row keeps its values and gains the unset
+    """Migration step 55 is additive: an existing row keeps its values and gains the unset
     section, rather than a missing-column error on the next read."""
 
     connection = sqlite3.connect(tmp_path / "old.sqlite3")

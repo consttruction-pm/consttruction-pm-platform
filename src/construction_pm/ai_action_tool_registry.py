@@ -48,6 +48,10 @@ from .ai_action_read_tools import (
 from .ai_action_change_tools import (
     build_draft_change_request_tool,
 )
+from .ai_action_coaching_tools import (
+    CoachingToolDependencies,
+    build_coaching_tools,
+)
 from .ai_action_compliance_tools import (
     ComplianceToolDependencies,
     build_compliance_tools,
@@ -273,6 +277,7 @@ def build_ai_action_tools(
     report_intelligence: ReportToolDependencies | None = None,
     compliance: ComplianceToolDependencies | None = None,
     risks: RiskToolDependencies | None = None,
+    coaching: CoachingToolDependencies | None = None,
 ) -> tuple[AIActionToolDefinition, ...]:
     """Build every tool whose authoritative boundary this deployment supplies.
 
@@ -595,6 +600,17 @@ def build_ai_action_tools(
                 transaction_manager=transaction_manager,
             )
         )
+    if coaching is not None:
+        # Coaching measures the read-only reference bundle and appends only the coach's own
+        # journal, so it joins the registry beside the compliance and risk surfaces rather than
+        # waiting behind an approval the operation does not need.
+        tools.extend(
+            build_coaching_tools(
+                dependencies=coaching,
+                idempotency_store=idempotency_store,
+                transaction_manager=transaction_manager,
+            )
+        )
 
     if not tools:
         raise AIActionRuntimeError("AI_ACTION_TOOL_REGISTRY_EMPTY")
@@ -616,6 +632,7 @@ __all__ = [
     "BaselineVarianceReadDependencies",
     "CalendarReadDependencies",
     "CalendarWorkingDaysUpdateDependencies",
+    "CoachingToolDependencies",
     "ComplianceToolDependencies",
     "DataDateReadDependencies",
     "DataDateUpdateDependencies",

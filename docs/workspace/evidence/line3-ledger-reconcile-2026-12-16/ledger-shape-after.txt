@@ -1,0 +1,342 @@
+# escape-history.py dry-run then --write on an untouched copy of origin/main's ledger
+history_block lines 140-249 rows=110
+FIXED line=146 escapes=1
+FIXED line=148 escapes=3
+FIXED line=149 escapes=3
+FIXED line=161 escapes=1
+FIXED line=162 escapes=1
+FIXED line=164 escapes=0
+FIXED line=164 escapes=0
+FIXED line=186 escapes=6
+FIXED line=204 escapes=2
+FIXED line=205 escapes=2
+FIXED line=206 escapes=6
+FIXED line=207 escapes=1
+FIXED line=208 escapes=3
+FIXED line=209 escapes=1
+FIXED line=210 escapes=4
+FIXED line=220 escapes=1
+FIXED line=223 escapes=3
+fixed=17 unresolved=0 split_rows=[(164, [4, 4])]
+written lines=111 (block was 110, now 111)
+escape_exit=0
+
+# verify-matrix.py on the final working copy
+main_rows=104 main_shape_problems=0
+history_rows=115 history_shape_problems=0
+ROW PRO-002   token='WIRED_WRITE (both halves; stamped 2026-12-16 by the audit li' head='Apply actuals and store period performance'
+ROW TOOLS-001 token='WIRED_WRITE (stamped 2026-12-16 by the audit line on the mer' head='Tools > Project Checker runs a rule pass over'
+ROW AUTH-001  token="WIRED_WRITE (stamped 2026-12-16 by the audit line's evidence" head='A user changes their own password from the pr'
+ROW DOC-002   token='WIRED_WRITE (the flag is implemented and witnessed end to en' head='A work product or document can be identified '
+ROW RES-007   token='WIRED_WRITE (bucket enter/modify/delete over `POST\\|PUT\\|PAT' head='Manual planning of future-period assignments '
+ROW TRK-003   token='MISSING (source-inspected on `327de401c`; the matrix has no ' head='The Resource Explorer window shows resource-l'
+histogram=MISSING:6 NOT_APPLICABLE:3 NOT_AUDITED:9 SHELL_ONLY:2 VERIFIED:7 WIRED_READ:12 WIRED_WRITE:65
+TOTALS status_rows=104 open=94
+VERDICT=GREEN
+verify_exit=0
+
+# reconcile-lines.py (commits that moved code vs commits that moved a ledger)
+=== commits on origin/main since 2026-12-09 ===
+commit_count=282
+72547d648 2026-12-16 matrix=n pr=2491 code=7 bundles=- :: feat(ai-assistant): identify_project_risks over the canonical risk registe
+586d860c7 2026-12-16 matrix=Y pr=2490 code=0 bundles=line3-adm005-clickable-websites-2026-12-16 :: ADM-005: land the squash record for 317c83c79 (tree equality, controls, le
+317c83c79 2026-12-16 matrix=Y pr=2489 code=11 bundles=line3-adm005-clickable-websites-2026-12-16 :: ADM-005: Exception Site List served, the tab rendered, Launch and Copy wir
+2491fb788 2026-12-16 matrix=Y pr=2488 code=0 bundles=line3-tools003-external-applications-2026-12-15 :: TOOLS-003: record the squash landing 8029bf5d5 in the matrix ledger, with 
+8029bf5d5 2026-12-16 matrix=Y pr=2485 code=21 bundles=line3-tools003-external-applications-2026-12-15,v26-keyboard-parity-2026-12-01 :: TOOLS-003: Tools > Launch Application (matrix row 113) (#2485)
+fa6d97304 2026-12-16 matrix=n pr=2483 code=6 bundles=- :: feat(ai-assistant): check_compliance over the Project Checker rule set (#2
+d522c29ed 2026-12-16 matrix=n pr=2472 code=0 bundles=schedule-check-v26-2026-12-15 :: register(schedule-check): row the witness that landed with no ledger entry
+fa4396d57 2026-12-16 matrix=n pr=2482 code=10 bundles=dictionary-codes-v26-2026-12-15,v26-keyboard-parity-2026-12-01 :: CB-36: the Dictionaries rail opens Help's two code dictionaries over the s
+9befc3418 2026-12-16 matrix=n pr=2478 code=9 bundles=sc30-blind-cite-quotations-2026-12-15,sc31-manual-deletion-surface-2026-12-15 :: SC-31 — the manual-deletion sentence reaches the operator, and the six kin
+45438e72a 2026-12-15 matrix=n pr=2370 code=16 bundles=line3-tools001-project-checker-2026-12-10,v26-keyboard-parity-2026-12-01 :: TOOLS-001: Project Checker — 22 checks over stored project data, served re
+62725e959 2026-12-15 matrix=n pr=2416 code=6 bundles=scenario-register-mount-2026-12-08 :: SC-18: p.23's post-merge instruction witnessed on the painted register (en
+bb9cb6863 2026-12-15 matrix=n pr=2479 code=6 bundles=- :: feat(ai-assistant): draft_change_request tool over the canonical change/cl
+067457826 2026-12-15 matrix=n pr=2477 code=6 bundles=- :: feat(ai-assistant): connect log_field_event as a real assistant tool (#247
+26f644744 2026-12-15 matrix=n pr=2476 code=0 bundles=- :: test(ai-assistant): verify generate_custom_report through the assistant jo
+1623c51bc 2026-12-15 matrix=n pr=2474 code=3 bundles=activity-shortcuts-v26-2026-12-15 :: CB-35 — the shortcuts search survives a repaint and a dismissal (#2474)
+1ab097a32 2026-12-15 matrix=n pr=2468 code=7 bundles=- :: feat(ai-assistant): connect the three P0 roadmap capabilities as real assi
+0b5f12e86 2026-12-15 matrix=n pr=2469 code=9 bundles=sc30-blind-cite-quotations-2026-12-15 :: SC-30 — a cite of a printed page is given the sentence that page prints (#
+c4c69644c 2026-12-15 matrix=n pr=2470 code=3 bundles=admin-currencies-rail-v26-2026-12-15 :: CB-34b — the witness, evidence and registers #2470 could not carry (#2471)
+d27fd5837 2026-12-15 matrix=n pr=2470 code=4 bundles=- :: CB-34 — one Currencies row on the Administrator rail, denial removed (#247
+fee8081b5 2026-12-15 matrix=n pr=2467 code=0 bundles=- :: docs(register): witness the alias that follows main, correct the login row
+a58908a58 2026-12-15 matrix=n pr=2466 code=0 bundles=sc29-booklet-identification-2026-12-15 :: SC-29 — a G-id names a sheet, and a bare page number has two readings (#24
+f5fbf244b 2026-12-15 matrix=n pr=2465 code=3 bundles=- :: test(e2e): aim the login witness at the contract the shipped code states (
+0dd89599f 2026-12-15 matrix=Y pr=2443 code=0 bundles=line3-doc002-deliverable-flag-2026-12-14 :: docs(matrix): THR-002/RES-007 landing records + ISSUE-002 history row (doc
+055cb5e43 2026-12-15 matrix=n pr=2464 code=10 bundles=scenario-difference-report-print-2026-12-09,scenario-register-mount-2026-12-08,workbook-browser-witness-2026-12-14 :: fix(exchange): import risks through the workbook, and witness the round tr
+a402c4f77 2026-12-15 matrix=n pr=2460 code=0 bundles=- :: docs(register): re-measure the Verification table, publish #2460 numbers (
+f4443d5b7 2026-12-15 matrix=Y pr=2446 code=10 bundles=documents-v26-2026-12-14,line3-doc002-deliverable-flag-2026-12-14 :: DOC-002: identify a work product as a deliverable (matrix row 121) (#2446)
+486c79486 2026-12-14 matrix=n pr=2461 code=8 bundles=v26-keyboard-parity-2026-12-01 :: CB-32 — Edit > Dissolve: Help's activity command in the shell, with the ro
+a9e6ad7dd 2026-12-14 matrix=n pr=2462 code=5 bundles=sc28-pp-anchor-2026-12-14 :: SC-28 — give the 18 Engineering plural citations their corpus address (#24
+7bd916635 2026-12-14 matrix=Y pr=2459 code=5 bundles=localization-rtl-v26-2026-12-14 :: WS-009: RTL/LTR across windows, menus, dialogs, context menus, empty and e
+37eee7752 2026-12-14 matrix=n pr=2457 code=0 bundles=- :: docs(register): resolve production's PUBLIC_ORIGIN, stamp #2457 numbers (#
+20822fcde 2026-12-14 matrix=n pr=2458 code=0 bundles=- :: CB-33 — the parity registers claimed four shipped features did not exist (
+8e6033e6f 2026-12-14 matrix=n pr=2457 code=0 bundles=- :: docs(register): measure the open schema.drift.revision entry and stamp 52/
+1cbb18702 2026-12-14 matrix=n pr=2456 code=0 bundles=sc27-pprange-judge-rule-2026-12-14 :: SC-27 — read the plural citation form, with the widening gate re-baselined
+8dd45cd83 2026-12-14 matrix=n pr=2453 code=12 bundles=page-setup-v26-2026-12-14-options :: CB-31 — File > Page Setup: the Options tab, witnessed on the paper it prin
+7ecb56a1d 2026-12-14 matrix=n pr=2455 code=0 bundles=- :: docs(register): correct the /login no-store clause and this line's Age=26h
+645fdb482 2026-12-14 matrix=n pr=2451 code=4 bundles=sc26-blind-cite-anchoring-2026-12-14 :: SC-26 — six Help quotations the sheet never wrote, corrected in comment on
+fcafb8317 2026-12-14 matrix=n pr=- code=0 bundles=- :: docs(ai-assistant): add 11-capability V1 roadmap
+de97d2fff 2026-12-14 matrix=n pr=2454 code=2 bundles=gantt-browser-witness-2026-12-14 :: perf(scheduling): resolve each exception-overlay date once (#2454)
+14f229382 2026-12-14 matrix=Y pr=2412 code=1 bundles=line2-sch006-population-browser-2026-12-12,line3-sch006-completeness-2026-12-10 :: test(sch006): read the schedule population line off a painted page (#2412)
+063b2fe26 2026-12-14 matrix=n pr=2452 code=0 bundles=- :: docs(register): stamp the living deployment-status section with today's al
+f22631a77 2026-12-14 matrix=n pr=2427 code=0 bundles=resource-explorer-v26-2026-12-13 :: docs(trk-003): record the landing of #2427 on main 4866aa297 (#2450)
+4866aa297 2026-12-14 matrix=Y pr=2427 code=14 bundles=resource-explorer-v26-2026-12-13 :: TRK-003: the Resource Explorer window (Help Ch.8), wired, witnessed, mount
+0f079b06e 2026-12-14 matrix=n pr=2442 code=0 bundles=- :: docs(evidence): record the merge of #2442 and both landing proofs on main 
+64a214baa 2026-12-14 matrix=n pr=2449 code=0 bundles=- :: docs(register): step 52 row + Schema migrations head section to 52 steps (
+aa85076e6 2026-12-14 matrix=n pr=2442 code=26 bundles=engineering-workbook-codes-2026-12-12-qoder,engineering-workbook-constraints-2026-12-12-qoder,engineering-workbook-roundtrip-2026-12-11-qoder,engineering-workbook-udfs-2026-12-12-qoder,gantt-invalid-gantt-data-2026-12-12-qoder,workbook-roundtrip-2026-12-14 :: fix(scheduling): completed activities keep their recorded actual dates (#2
+c467eb919 2026-12-14 matrix=n pr=2447 code=1 bundles=- :: feat(migrations): step 52 converges the deployed proposals idempotency col
+c8352907c 2026-12-14 matrix=n pr=2445 code=3 bundles=sc24-checker-read-normalization-2026-12-14,sc25-citation-page-truth-2026-12-14 :: SC-25 — four measured page drifts in code, a corpus band per claim (#2445)
+f698ceb68 2026-12-14 matrix=n pr=2439 code=0 bundles=- :: docs(register): the #2439 outage, the revert, and the #2441 redesign witne
+f7aa8d4d4 2026-12-14 matrix=n pr=2441 code=1 bundles=- :: fix(migrations): body-change detection + fail-isolated steps — a recorded 
+25f96e7ee 2026-12-14 matrix=Y pr=2432 code=13 bundles=assignments-v26-2026-12-13,line3-res007-future-buckets-2026-12-13 :: RES-007: plan future-period assignment buckets by hand (Planned + Remainin
+6c4754218 2026-12-14 matrix=n pr=2438 code=0 bundles=sc22-citation-pairing-2026-12-13,sc24-checker-read-normalization-2026-12-14 :: test(audit): SC-24 — the checker reads the blob: CRLF normalized on read, 
+13dd9d032 2026-12-14 matrix=Y pr=2440 code=7 bundles=line3-thr002-threshold-toggle-2026-12-14 :: THR-002: disable and re-enable a threshold from the Status column; delete 
+f453c98cf 2026-12-14 matrix=n pr=2439 code=1 bundles=- :: Revert "fix(migrations): a recorded step whose body changed now re-runs (b
+2b557954b 2026-12-14 matrix=n pr=2439 code=1 bundles=- :: fix(migrations): a recorded step whose body changed now re-runs (body hash
+17e6f9e74 2026-12-14 matrix=n pr=2437 code=0 bundles=- :: docs(register): Option A executed — repo migrations as minimal reversible 
+80e36748e 2026-12-14 matrix=n pr=2434 code=11 bundles=page-setup-v26-2026-12-14,page-setup-v26-2026-12-14-merged :: CB-30 — Page Setup: the Header and Footer tabs, measured on the printed sh
+4c5860d33 2026-12-14 matrix=n pr=2436 code=1 bundles=sc23-unclaimed-clauses-2026-12-14 :: test(audit): SC-23 — pin the four unclaimed clauses (naming, job service, 
+439a61fdc 2026-12-14 matrix=n pr=2435 code=0 bundles=- :: docs(register): the Summarize production witness — the store gap is real b
+91eba2be0 2026-12-14 matrix=n pr=2433 code=0 bundles=- :: docs(register): the duty row for the new main tip — gate == landing == ser
+d691164c7 2026-12-14 matrix=Y pr=2425 code=19 bundles=line3-issue002-issue-navigator-2026-12-12,v26-keyboard-parity-2026-12-01 :: ISSUE-002: Tools ▸ Issue Navigator across projects (row MISSING → WIRED_WR
+be4f9ce8c 2026-12-14 matrix=n pr=2431 code=0 bundles=- :: docs(register): the required-variables table against the deployed env inve
+f6f71a908 2026-12-14 matrix=n pr=2430 code=0 bundles=- :: docs(register): production witness row — gate == landing == served at 68d7
+637bcfbf5 2026-12-14 matrix=n pr=2426 code=0 bundles=sc22-citation-pairing-2026-12-13 :: test(audit): SC-22 — pair each cite with its own quotation or its own corp
+cb03f0cad 2026-12-14 matrix=n pr=2429 code=1 bundles=- :: proof: extend the public responsive audit to 28 pages x 3 viewports and pi
+68d744da5 2026-12-13 matrix=n pr=2428 code=11 bundles=page-setup-v26-2026-12-13,v26-keyboard-parity-2026-12-01 :: CB-29: Page Setup parity; carry the dialog across a background repaint (#2
+386bc254c 2026-12-13 matrix=n pr=2422 code=0 bundles=- :: docs(register): re-witness the 2026-11-26 canonical-alias row (#2422)
+5db4b2478 2026-12-13 matrix=n pr=2417 code=0 bundles=- :: docs(register): audit the Verification section row by row (stacked on #241
+69c628933 2026-12-13 matrix=Y pr=2406 code=0 bundles=- :: matrix: record RES-006's 2026-12-13 history row after PR #2406 landed (#24
+6f6f8e5e3 2026-12-13 matrix=n pr=2423 code=0 bundles=- :: docs(register): the preview build answers a different runtime profile than
+64fcf96fb 2026-12-13 matrix=Y pr=2406 code=12 bundles=line3-res006-primary-resource-2026-12-11 :: RES-006: a primary resource the activity stores, shows and clears (#2406)
+5a07bec0a 2026-12-13 matrix=n pr=2417 code=0 bundles=- :: docs(register): audit "Required environment variables" row by row (#2417)
+74a3db721 2026-12-13 matrix=n pr=2414 code=0 bundles=- :: docs(register): audit "What the deployment serves" (lines 16-36) (#2414)
+d65be7a38 2026-12-13 matrix=n pr=2413 code=0 bundles=- :: docs(register): audit the Session and security model section clause by cla
+829611d48 2026-12-13 matrix=n pr=2404 code=0 bundles=- :: Merge pull request #2404 from consttruction-pm/line2/ref-citation-sweep-p2
+fcd05b166 2026-12-13 matrix=n pr=2407 code=0 bundles=- :: docs(register): audit the First-run provisioning section clause by clause 
+4013a5bc7 2026-12-13 matrix=n pr=2402 code=0 bundles=- :: Merge origin/main (743907939, PR #2402) into the SC-21 citation sweep
+743907939 2026-12-13 matrix=n pr=2402 code=0 bundles=- :: Merge pull request #2402 from consttruction-pm/line2/sc20-identity-fields-
+2d8b19345 2026-12-13 matrix=n pr=2405 code=0 bundles=- :: docs(register): audit the Schema migrations section (lines 104-131) (#2405
+1e09e5d30 2026-12-13 matrix=n pr=2421 code=4 bundles=line5-milestone-row-names-v26-2026-12-13,wbs-002-status-milestones-2026-12-13 :: CB-28: the WBS milestone editor names every control for its row (#2421)
+69da22944 2026-12-13 matrix=n pr=2419 code=14 bundles=line5-chart-box-v26-2026-12-12,v26-keyboard-parity-2026-12-01 :: CB-22: View > Chart Box Template (Alt-V, X) built, witnessed, registers mo
+ea3721e73 2026-12-12 matrix=Y pr=2418 code=0 bundles=activity-suspend-resume-v26-2026-12-12 :: PRO-004: record PR #2418 landing on main as ef7b090ab
+ef7b090ab 2026-12-12 matrix=Y pr=2418 code=16 bundles=activity-suspend-resume-v26-2026-12-12 :: PRO-004: reconcile two suspend/resume units on one rule set (#2418)
+de337f608 2026-12-12 matrix=n pr=- code=0 bundles=line3-pro004-suspend-resume-2026-12-12 :: PRO-004: record that main went green after the CI/merge docs push
+fbad07fa5 2026-12-12 matrix=Y pr=2415 code=0 bundles=line3-pro004-suspend-resume-2026-12-12 :: docs(matrix): record PRO-004's CI per head and the merge of PR #2415
+03668e184 2026-12-12 matrix=Y pr=2415 code=13 bundles=line3-pro004-suspend-resume-2026-12-12 :: PRO-004: suspend and resume an activity's progress (Help Ch. 6, printed pa
+8a9a7a7f3 2026-12-12 matrix=Y pr=2411 code=11 bundles=edit-find-v26-2026-12-11,v26-keyboard-parity-2026-12-01 :: UTIL-002d: Edit > Find / Find Next searches the active window (Help v26 p.
+ae555db11 2026-12-11 matrix=n pr=2410 code=1 bundles=line5-print-letters-v26-2026-12-11 :: docs(cb19): move K004 to VERIFIED on the print-letters witness (#2410)
+f77d59d51 2026-12-11 matrix=n pr=- code=0 bundles=- :: docs(scenario): SC-21's sweep gates re-measured on the tree that carries c
+1bc029b6e 2026-12-11 matrix=n pr=- code=0 bundles=- :: Merge current main 70f4ca32d (UTIL-002c remote exchange + CB-20 keyboard p
+dd122b8bb 2026-12-11 matrix=n pr=- code=0 bundles=- :: docs(scenario): SC-20's witness re-measured on the tree that carries curre
+a6d7bdc3c 2026-12-11 matrix=n pr=- code=0 bundles=- :: Merge current main 70f4ca32d (UTIL-002c remote exchange + CB-20 keyboard p
+70f4ca32d 2026-12-11 matrix=n pr=2409 code=1 bundles=line5-portfolio-v26-2026-12-11 :: CB-20: ENG-KEY-K013 File > Select Project Portfolio (Alt-F, L) witnessed a
+7ed076c13 2026-12-11 matrix=n pr=2408 code=0 bundles=line5-reports-flyout-v26-2026-12-11 :: docs(parity): CB-26's reports witness re-recorded on the merged head (K098
+4223ae865 2026-12-11 matrix=Y pr=2398 code=15 bundles=util-002c-remote-exchange-2026-12-11,v26-keyboard-parity-2026-12-01 :: UTIL-002c: File > Check Out / Check In, the ch.13 wizard wired end to end 
+c9c8e00e8 2026-12-11 matrix=n pr=- code=1 bundles=- :: docs(line2): SC-21 completeness — five banding cites move from p.112 to p.
+96e8eeba2 2026-12-11 matrix=n pr=2403 code=8 bundles=line5-publish-layouts-v26-2026-12-11,v26-keyboard-parity-2026-12-01 :: test(e2e): CB-27 witnesses Tools > Publish layout rows K104/K105 (#2403)
+e62da4462 2026-12-11 matrix=n pr=- code=6 bundles=- :: docs(line2): SC-21 — the default-marked clause is p.22 of 61, the Copy col
+9833bda71 2026-12-11 matrix=n pr=2401 code=0 bundles=- :: docs(register): audit the head of PRODUCTION_VERCEL.md (lines 38-103) (#24
+1a23fe956 2026-12-11 matrix=n pr=- code=0 bundles=- :: docs(scenario): DEC-018 and the SC-20 row for p.21's identity-field clause
+f101773f0 2026-12-11 matrix=n pr=- code=0 bundles=- :: test(scenario): witness p.21's identity-field clause field by field
+24a3e277c 2026-12-11 matrix=n pr=2400 code=0 bundles=- :: docs(register): the 2026-11-13 status section audited clause by clause (#2
+fe36b86ff 2026-12-11 matrix=n pr=2392 code=1 bundles=line5-reports-flyout-v26-2026-12-10 :: test(e2e): CB-26 functional witness for the Tools > Reports flyout (K098-K
+7de91a725 2026-12-11 matrix=Y pr=- code=0 bundles=line3-sch007-non-driving-types-2026-12-10 :: docs(line3): SCH-007's merge record, on the head that actually merged
+86854101a 2026-12-11 matrix=Y pr=2394 code=6 bundles=line3-audit-followup-2026-12-07,line3-sch006-completeness-2026-12-10,line3-sch007-non-driving-types-2026-12-10 :: SCH-007: a failed resource assignment is noted in the leveling report (Pag
+c04659ead 2026-12-11 matrix=n pr=2399 code=0 bundles=- :: docs(register): the served-text table; prefix proof becomes line containme
+314f64e8a 2026-12-11 matrix=n pr=2397 code=0 bundles=- :: docs(register): a second commit-attributed build, and the clause the artif
+309064c3d 2026-12-11 matrix=n pr=- code=0 bundles=- :: Merge CUBI Qoder Plugin integration with migration reconciliation
+f828bce06 2026-12-11 matrix=n pr=- code=0 bundles=- :: Merge branch 'main' of https://github.com/consttruction-pm/consttruction-p
+e828c5202 2026-12-11 matrix=n pr=- code=0 bundles=- :: Fix OAuth test to reflect version 51 after migration reconciliation
+850d3eb6a 2026-12-11 matrix=n pr=2396 code=0 bundles=- :: docs(register): a landing built in 81 seconds, and the older blob that can
+331dfced5 2026-12-11 matrix=n pr=2390 code=0 bundles=- :: docs(register): the quota ceiling is a window, not a switch, and the #2390
+7513b9aad 2026-12-11 matrix=n pr=- code=6 bundles=- :: Reconcile migration versions: OAuth→51, tracking-layout→49, leveling-log→5
+ac8afb1b7 2026-12-10 matrix=n pr=2391 code=0 bundles=- :: docs(register): the blob rule converts a documentation landing, and three 
+b492dff7f 2026-12-10 matrix=n pr=2373 code=0 bundles=- :: Merge pull request #2373 from consttruction-pm/line2/scenario-difference-r
+ce50fdd33 2026-12-10 matrix=n pr=2388 code=0 bundles=- :: Merge pull request #2388 from consttruction-pm/line2/sc11-witness-status-c
+aee5ef81f 2026-12-10 matrix=n pr=2350 code=0 bundles=- :: Merge pull request #2350 from consttruction-pm/enterprise/trk-002-postgres
+a08c06964 2026-12-10 matrix=n pr=- code=0 bundles=- :: docs(scenario): SC-11's browser witness numbers, from the executed bundle 
+5b8b8a755 2026-12-10 matrix=n pr=- code=0 bundles=scenario-difference-report-print-2026-12-09,scenario-register-mount-2026-12-08 :: test(scenario): commit the executed S1-S14 witness bundle for contract v7
+9f4564a12 2026-12-10 matrix=n pr=- code=0 bundles=trk-002-tracking-layout-window-2026-12-10 :: docs(trk-002): fifth merge of main, witness run 26 on d06586769, merge-tim
+fb60749c1 2026-12-10 matrix=n pr=- code=1 bundles=- :: test(scenario): open the Display menu before S14 reaches print-preview
+e74225b13 2026-12-10 matrix=n pr=- code=0 bundles=- :: Merge remote-tracking branch 'origin/main' into line2/scenario-difference-
+adc3ecb79 2026-12-10 matrix=n pr=- code=1 bundles=- :: test(scenario): repair S13's print expectation and give S14 a grid it can 
+d9f59895a 2026-12-10 matrix=n pr=2390 code=0 bundles=- :: docs(register): the Vercel deployment rate limit marks main red without to
+d06586769 2026-12-10 matrix=n pr=- code=0 bundles=- :: Merge remote-tracking branch 'origin/main' into enterprise/trk-002-postgre
+fb82f62d2 2026-12-10 matrix=n pr=2387 code=0 bundles=- :: Merge pull request #2387 from consttruction-pm/line2/sc18-fixlog-p23-2026-
+6335c1d77 2026-12-10 matrix=n pr=- code=0 bundles=trk-002-tracking-layout-window-2026-12-10 :: docs(trk-002): fourth merge (SCH-006) re-gated, witness run 25 at 8/8
+9c5e69442 2026-12-10 matrix=n pr=2389 code=0 bundles=- :: docs(register): citation-integrity sweep of the deployment register (#2389
+581e37af6 2026-12-10 matrix=n pr=- code=0 bundles=- :: Merge remote-tracking branch 'origin/main' into line2/sc18-fixlog-p23-2026
+5131a92dc 2026-12-10 matrix=n pr=2386 code=0 bundles=- :: docs(line2): record SC-17's p.88 grant refusal in the scenario fix log (#2
+268e7734b 2026-12-10 matrix=n pr=2383 code=2 bundles=- :: CB-20: portfolio witness harness over the live session register (#2383)
+2e77c3c5d 2026-12-10 matrix=Y pr=- code=2 bundles=line3-audit-followup-2026-12-07 :: Merge origin/main (a1d79e80f) into the TRK-002 branch
+245af5a6d 2026-12-10 matrix=n pr=- code=0 bundles=trk-002-tracking-layout-window-2026-12-10 :: docs(trk-002): green full suite on the merged tree, 7431 passed / exit 0
+aab3b45e6 2026-12-10 matrix=n pr=- code=0 bundles=- :: Merge remote-tracking branch 'origin/main' into line2/scenario-difference-
+8aec85c22 2026-12-10 matrix=n pr=- code=0 bundles=- :: docs(line2): record SC-18's p.23 post-merge instruction, retire SC-16's wa
+6cca537a7 2026-12-10 matrix=n pr=- code=0 bundles=- :: Merge remote-tracking branch 'origin/main' into line2/sc11-witness-status-
+5eb59bda7 2026-12-10 matrix=n pr=- code=0 bundles=- :: Record what the package actually contains and how its launch was measured
+a1d79e80f 2026-12-10 matrix=n pr=2382 code=7 bundles=- :: SC-18: p.23's post-merge advice reaches the operator, and cites the page t
+85af32971 2026-12-10 matrix=n pr=- code=0 bundles=- :: Spawn the declared connector argv in the package check
+d81692a13 2026-12-10 matrix=n pr=- code=1 bundles=- :: Make the plugin package loadable and the connector bootable on its own lau
+86d3218b0 2026-12-10 matrix=Y pr=2358 code=11 bundles=line3-audit-followup-2026-12-07,line3-sch006-completeness-2026-12-10 :: SCH-006: the evaluator's output count, and every activity that left a popu
+a299eea14 2026-12-10 matrix=n pr=2378 code=0 bundles=- :: SC-16: record the p.23 risk unit in the scenario fix log (#2378)
+eb7c21238 2026-12-10 matrix=n pr=2385 code=0 bundles=- :: docs(register): Summarize store gap + throttle-branch witness located (#23
+e069e732e 2026-12-10 matrix=n pr=2377 code=5 bundles=- :: SC-17: p.88's access-rights Note answers as a grant refusal, not a broken 
+5125c108d 2026-12-10 matrix=n pr=- code=0 bundles=- :: Record the report surface, its connector evidence and two named gaps
+51eb9ade2 2026-12-10 matrix=n pr=- code=6 bundles=- :: Compose the Report Intelligence tools into every deployment surface
+7ba38d5f1 2026-12-10 matrix=n pr=2384 code=0 bundles=- :: docs(line4): record the LIF-06 reading and bind each Vercel origin to its 
+c77b35149 2026-12-10 matrix=n pr=- code=0 bundles=trk-002-tracking-layout-window-2026-12-10 :: docs(trk-002): witness run 24 on the merged tree, plus the merge that forc
+548e0050e 2026-12-10 matrix=n pr=- code=0 bundles=v26-keyboard-parity-2026-12-01 :: docs(trk-002): regenerate the two source-position artifacts the merge inva
+fafddb260 2026-12-10 matrix=n pr=- code=5 bundles=- :: Merge origin/main (556fb675d) into the TRK-002 branch
+8cee87c60 2026-12-10 matrix=n pr=- code=0 bundles=trk-002-tracking-layout-window-2026-12-10 :: docs(trk-002): close the gate with a green full-suite run on c95b4e2e9
+af9af47f0 2026-12-10 matrix=n pr=- code=0 bundles=- :: Merge remote-tracking branch 'origin/main' into line2/scenario-difference-
+556fb675d 2026-12-10 matrix=n pr=2379 code=0 bundles=- :: line2: close DEC-015 and DEC-016 as recorded divergences, with measured wi
+219fe6519 2026-12-10 matrix=n pr=- code=0 bundles=- :: SC-11 docs: DEC-017 recorded as a documented divergence, with the witness 
+aff634631 2026-12-10 matrix=n pr=2381 code=0 bundles=- :: line4: reconcile the 2026-11-26 alias record with today's witnessed build 
+1d5392d14 2026-12-10 matrix=n pr=- code=0 bundles=- :: Record the four Form Builder extension capabilities in the registry doc
+294dba37d 2026-12-10 matrix=n pr=- code=0 bundles=- :: Merge remote-tracking branch 'origin/main' into line2/scenario-difference-
+b96374b1f 2026-12-10 matrix=n pr=2380 code=0 bundles=- :: Merge pull request #2380 from consttruction-pm/line5/cb19-toolbar-parity-c
+7390dcba9 2026-12-10 matrix=n pr=- code=2 bundles=- :: Expose form version history, formula testing and the assignee directory to
+139144231 2026-12-10 matrix=n pr=2346 code=0 bundles=- :: Merge pull request #2346 from consttruction-pm/feat/eng-cb20-portfolio
+735e8dd5d 2026-12-10 matrix=n pr=- code=0 bundles=- :: docs(qoder): record the assistant surface and the divergence between surfa
+57fab1047 2026-12-10 matrix=n pr=- code=0 bundles=- :: docs(audit): let the toolbar-parity checker see underscored command ids (C
+6260415e6 2026-12-10 matrix=n pr=- code=2 bundles=- :: SC-11: two probe expectations were stale against merged behavior, repaired
+0a3713d30 2026-12-10 matrix=n pr=- code=1 bundles=- :: fix(gateway): stop advertising mutating tools as side-effect-free
+fc6b05be8 2026-12-10 matrix=n pr=- code=7 bundles=- :: feat(ai-actions): make the schedule and report tools reachable
+0002c433f 2026-12-10 matrix=n pr=- code=3 bundles=- :: feat(qoder): drive Cloud Agents from CUBI, internal-only
+c1c5e5b57 2026-12-10 matrix=n pr=2376 code=2 bundles=- :: SC-16: the risk answer is cited on printed p.23, where Help prints it (#23
+ae6c2948b 2026-12-10 matrix=n pr=- code=0 bundles=v26-keyboard-parity-2026-12-01 :: docs(audit): regenerate the shortcut catalogue TSV against current Help li
+fdebd67c2 2026-12-10 matrix=n pr=- code=4 bundles=- :: Merge remote-tracking branch 'origin/main' into feat/eng-cb20-portfolio
+ba7cf758b 2026-12-10 matrix=n pr=- code=1 bundles=- :: test(web): give the generic portfolio mock methods explicit param types
+c95b4e2e9 2026-12-10 matrix=n pr=- code=0 bundles=- :: Merge branch 'main' of https://github.com/consttruction-pm/consttruction-p
+1e95875db 2026-12-10 matrix=n pr=- code=0 bundles=trk-002-tracking-layout-window-2026-12-10 :: docs(trk-002): commit the environmental suite losses as re-derivable evide
+50bdcb310 2026-12-10 matrix=n pr=- code=0 bundles=trk-002-tracking-layout-window-2026-12-10 :: docs(trk-002): re-witness on the SC-11 tree and record both environmental 
+79b29e75d 2026-12-10 matrix=n pr=2375 code=0 bundles=- :: line4: convert the six quota-blocked post-deploy witnesses on build 437a46
+408a88de7 2026-12-10 matrix=n pr=- code=1 bundles=- :: test(web): type the portfolio mock transports against the generic ApiTrans
+f882edcee 2026-12-10 matrix=n pr=- code=0 bundles=- :: Merge remote-tracking branch 'origin/main' into enterprise/trk-002-postgre
+d8b7c8dd5 2026-12-10 matrix=n pr=- code=0 bundles=- :: docs(qoder): record the tool registry and both connection directions
+ecbf0e44f 2026-12-10 matrix=Y pr=- code=0 bundles=trk-002-tracking-layout-window-2026-12-10 :: docs(trk-002): record the merged-tree gates and re-derive the witness on t
+a932e3e03 2026-12-10 matrix=n pr=- code=0 bundles=- :: SC-11: record the print-pass unit and leave the p.114 paging gap BLOCKED
+437a46e29 2026-12-10 matrix=n pr=2369 code=5 bundles=- :: SC-11: the Display menu and the reflection difference report the print pas
+245f0b1f4 2026-12-10 matrix=n pr=- code=5 bundles=- :: feat(gateway): make the connector's write tools actually run
+65f4dbc9d 2026-12-10 matrix=n pr=- code=1 bundles=- :: fix(http): keep the update-progress clock aware, and teach the register le
+f635869f5 2026-12-10 matrix=n pr=- code=1 bundles=- :: feat(mcp): carry the bearer in the header over Streamable HTTP
+be5c4a220 2026-12-10 matrix=n pr=- code=2 bundles=- :: feat(mcp): let the connector carry its own bearer instead of a password
+411324ff7 2026-12-10 matrix=n pr=- code=4 bundles=- :: feat(mcp): accept the §9 OAuth bearer and enforce its approved scope
+0968f8f0f 2026-12-10 matrix=n pr=- code=7 bundles=- :: feat(oauth): put the CUBI authorization server behind the deployed boundar
+0a8f1af12 2026-12-10 matrix=Y pr=- code=4 bundles=- :: Merge remote-tracking branch 'origin/main' into enterprise/trk-002-postgre
+803b4b52c 2026-12-10 matrix=n pr=2371 code=0 bundles=line3-audit-followup-2026-12-07 :: pro-001: record the squash-merge SHA in the register and close the charter
+73686162a 2026-12-10 matrix=n pr=2348 code=15 bundles=line3-audit-followup-2026-12-07 :: PRO-001: Update Progress over p6-update-progress.v1 (Help v26 Ch.14) (#234
+d9766d722 2026-12-10 matrix=n pr=- code=2 bundles=- :: feat(oauth): make CUBI the authority for the Qoder connection
+7559057bf 2026-12-10 matrix=n pr=2368 code=0 bundles=- :: SC-12: record the menu-state unit against the tree it merged into (#2368)
+d6450a6fe 2026-12-10 matrix=Y pr=- code=0 bundles=trk-002-tracking-layout-window-2026-12-10 :: docs(trk-002): pin the witness to the SHA it actually tested
+b43788187 2026-12-10 matrix=n pr=2367 code=0 bundles=- :: docs(deploy): register the owner-authorized production login cycle and the
+3818fe816 2026-12-10 matrix=Y pr=- code=6 bundles=line3-audit-followup-2026-12-07,trk-002-tracking-layout-window-2026-12-10 :: docs(trk-002): re-derive the window's Help pages and keep the browser evid
+7bb873265 2026-12-10 matrix=n pr=- code=1 bundles=- :: test(gateway): prove Engineering authorization and the append-only audit t
+6ce5e8c65 2026-12-10 matrix=n pr=2359 code=11 bundles=- :: SC-13: p.24's Source Project field, OBS assignment and Contributor note (#
+5102a4e7f 2026-12-10 matrix=n pr=2366 code=0 bundles=- :: SC-15: record the resource-answer unit in the scenario fix log (#2366)
+de35cf396 2026-12-10 matrix=n pr=- code=4 bundles=- :: feat(mcp): authorize the Gateway path with Engineering permissions and pin
+d7589b67c 2026-12-10 matrix=n pr=- code=6 bundles=- :: feat(forms): drive the Workstream A form tools against the real Form Build
+019e4782c 2026-12-10 matrix=n pr=2364 code=1 bundles=- :: SC-15: p.25's resource answer says the user updates resources manually (#2
+c3c7eb2f5 2026-12-10 matrix=n pr=2365 code=0 bundles=- :: Record the boot-time DDL outage in the deployment register (#2365)
+0b4d7f2ef 2026-12-10 matrix=n pr=- code=3 bundles=- :: feat(mcp): require a real CUBI identity session for MCP tool access
+f7a30883b 2026-12-10 matrix=n pr=2343 code=2 bundles=- :: fix(deploy): pool counters in readiness, and a login identifier that falls
+a7fe52007 2026-12-10 matrix=n pr=- code=1 bundles=- :: feat(mcp): expose form tools through MCP server
+d398b536e 2026-12-10 matrix=n pr=- code=2 bundles=- :: feat(forms): add AI action tools for Form Builder and Report Intelligence
+2b44469e2 2026-12-10 matrix=n pr=- code=0 bundles=- :: docs: add Production Integration Verification report
+d9dc1cf1f 2026-12-10 matrix=n pr=2345 code=1 bundles=- :: fix(deploy): attribute migration drift that a step revision explains (#234
+e518746fe 2026-12-10 matrix=n pr=- code=1 bundles=- :: feat(mcp): support file-based database for integration testing
+728e6fcd4 2026-12-10 matrix=n pr=- code=2 bundles=- :: fix(mcp): live integration verification fixes
+24710e9ad 2026-12-10 matrix=n pr=- code=0 bundles=- :: docs: update roadmap with MCP Server transport layer (Phase 2)
+02af45750 2026-12-10 matrix=n pr=- code=2 bundles=- :: feat(qoder): add MCP Server STDIO transport for real Gateway connection
+aadf6ae75 2026-12-10 matrix=n pr=- code=0 bundles=- :: docs: update roadmap with Qoder Plugin connection Phase 1
+1ccfd17f9 2026-12-10 matrix=n pr=- code=2 bundles=- :: feat(qoder): add Qoder host adapter and capability registration bridge
+fc244e630 2026-12-10 matrix=n pr=- code=0 bundles=- :: docs: update roadmap with CMP-01 AI tool registration
+6b3c552e4 2026-12-10 matrix=n pr=- code=2 bundles=- :: feat(cmp-01): register project comparison as AI assistant tool
+3a4e378be 2026-12-10 matrix=n pr=2361 code=2 bundles=- :: SC-14: the reflection FAQ answers are printed p.25, not p.24 (#2361)
+3fd0ef056 2026-12-10 matrix=n pr=2341 code=5 bundles=scenario-register-mount-2026-12-08 :: SC-10: Help's four statuses reach the preview grid and Merge column (#2341
+a90796ad4 2026-12-10 matrix=n pr=- code=0 bundles=- :: docs: update roadmap with CMP-01 completion and SHA bb75995a0
+4739a6ff7 2026-12-10 matrix=n pr=2362 code=1 bundles=- :: Remove boot-time DDL and NameError from runtime composition (#2362)
+bb75995a0 2026-12-10 matrix=n pr=- code=1 bundles=- :: feat(cmp-01): add project vs project comparison (Phase 3)
+4e325ce27 2026-12-10 matrix=n pr=- code=1 bundles=- :: feat(cmp-01): add revision vs revision comparison (Phase 2)
+355e91a58 2026-12-10 matrix=Y pr=2363 code=0 bundles=line3-audit-followup-2026-12-07 :: matrix: renumber the suspend/resume row PRO-003 -> PRO-004 (#2363)
+b05a76455 2026-12-10 matrix=Y pr=2360 code=0 bundles=line3-audit-followup-2026-12-07 :: matrix: recount Help v26 coverage and open 24 untraced sections (#2360)
+cad9ec460 2026-12-10 matrix=n pr=2357 code=0 bundles=- :: Merge pull request #2357 from consttruction-pm/feat/eng-cb24-route-mount-z
+8195419e0 2026-12-10 matrix=n pr=- code=1 bundles=- :: feat(cmp-01): add project comparison and variance analysis Phase 1
+327de401c 2026-12-10 matrix=Y pr=2356 code=0 bundles=line3-audit-followup-2026-12-07 :: matrix: open REF-001..REF-003 (Help v26 p.24 reflections) + line 5 mount b
+845dcccb8 2026-12-10 matrix=n pr=2352 code=3 bundles=- :: ENG-KEY-K023/K033: Dissolve and Fill Down write contracts (design only, He
+d42b7341f 2026-12-10 matrix=n pr=- code=5 bundles=- :: feat(http): zero-intersection route mount for dissolve/fill down (Help v26
+96c18cca8 2026-12-10 matrix=n pr=- code=3 bundles=- :: Merge remote-tracking branch 'origin/main' into enterprise/trk-002-postgre
+a7279661c 2026-12-10 matrix=n pr=- code=9 bundles=- :: feat(trk-002): open the tracking-layout register in the web client
+30c3ad254 2026-12-10 matrix=n pr=- code=0 bundles=- :: feat(qoder-plugin): add CUBI Engineering & Enterprise Assistant foundation
+506ea664d 2026-12-10 matrix=n pr=- code=9 bundles=- :: feat(ai): complete Stage 1.5 with Global Change and Management Reports
+5a3efc47c 2026-12-10 matrix=n pr=2354 code=0 bundles=- :: docs(qa): cite Help for K130 Spell Check and K134 Disable Auto-Reorganizat
+ad094dd84 2026-12-10 matrix=n pr=2353 code=0 bundles=- :: docs(qa): read K023 as Help's activity Dissolve, not a WBS-band dissolve (
+18f32bd14 2026-12-10 matrix=n pr=2351 code=12 bundles=- :: ENG-KEY-K037: Edit > Replace over the global-change engine (Help v26) (#23
+ef30e5fc1 2026-12-10 matrix=n pr=- code=6 bundles=- :: fix(http): resolve a register family's now in UTC so the session boundary 
+a09ce3481 2026-12-10 matrix=n pr=- code=6 bundles=- :: feat(trk-002): give the tracking-layout and leveling-log registers a Postg
+e068f0d7b 2026-12-09 matrix=n pr=2347 code=0 bundles=- :: Merge pull request #2347 from consttruction-pm/enterprise/util-001-global-
+d25c2dd5b 2026-12-09 matrix=n pr=- code=2 bundles=- :: fix(eng): name the portfolio surface the way Help names it
+f234a5a5b 2026-12-09 matrix=n pr=- code=1 bundles=- :: Merge remote-tracking branch 'origin/main' into enterprise/util-001-global
+5c6a624b5 2026-12-09 matrix=Y pr=- code=0 bundles=util-001-global-change-postgres-2026-12-09 :: docs(util-001): record the Global Change Postgres witness and move the mat
+f58b24346 2026-12-09 matrix=n pr=- code=5 bundles=- :: feat(global-change): mount and persist Global Change on the Postgres deplo
+78292eaca 2026-12-09 matrix=n pr=2338 code=0 bundles=- :: docs(cb17): record where PR #2338 actually landed
+17bb05127 2026-12-09 matrix=n pr=- code=1 bundles=- :: test(e2e): answer the close-all confirm the portfolio witness triggers
+fc7e10607 2026-12-09 matrix=n pr=- code=1 bundles=v26-keyboard-parity-2026-12-01 :: chore(qa): re-baseline the generated shortcut catalogue and gate its drift
+d7554680e 2026-12-09 matrix=n pr=- code=3 bundles=- :: feat(ai): add resource.leveling read tool and wire it into preview runtime
+3ba513982 2026-12-09 matrix=n pr=- code=7 bundles=- :: Merge remote-tracking branch 'origin/main' into feat/eng-cb20-portfolio
+ebfa9a56f 2026-12-09 matrix=n pr=2338 code=0 bundles=- :: Merge pull request #2338 from consttruction-pm/feat/eng-cb17-summarize
+c8a63ff93 2026-12-09 matrix=n pr=- code=11 bundles=- :: feat(eng): give File > Select Project Portfolio a real session filter (K01
+103688b62 2026-12-09 matrix=n pr=- code=4 bundles=- :: feat(ai): add resource.capacity read tool and wire it into both runtimes
+b45b2a3a5 2026-12-09 matrix=n pr=- code=0 bundles=- :: docs(qa): record CB-17 close-out on the combined head
+0fd285309 2026-12-09 matrix=n pr=- code=0 bundles=- :: Merge remote-tracking branch 'origin/main' into feat/eng-cb17-summarize
+e178bfdde 2026-12-09 matrix=n pr=- code=4 bundles=- :: feat(ai): add wbs.tree read tool and wire it into both runtimes
+057d443cb 2026-12-09 matrix=n pr=2339 code=1 bundles=- :: fix(deploy): attribute and survive brief DB connection refusals (#2339)
+faa752c82 2026-12-09 matrix=n pr=- code=4 bundles=- :: feat(ai): add baseline.variance read tool and wire it into both runtimes
+0296ae758 2026-12-09 matrix=n pr=2245 code=0 bundles=- :: Merge pull request #2245 from consttruction-pm/test/v26-repro-crlf
+4c918f7e7 2026-12-09 matrix=n pr=- code=0 bundles=- :: Merge origin/main into test/v26-repro-crlf and resolve it on the strengthe
+9c30b9952 2026-12-09 matrix=n pr=2340 code=0 bundles=baseline-inactivation-question-2026-12-09 :: docs(evidence): production blocker witness and DSN gate numbers (#2340)
+986795b7e 2026-12-09 matrix=n pr=- code=0 bundles=- :: CB-17: re-point the registers at e79f1f220, the head the gates and the wit
+e79f1f220 2026-12-09 matrix=n pr=- code=6 bundles=- :: CB-17: merge origin/main (cc2259932) into the summarize branch for the fin
+11c6a99d9 2026-12-09 matrix=n pr=- code=0 bundles=- :: docs(roadmap): record the schedule read capability in Stage 1.5
+53ba9d98c 2026-12-09 matrix=n pr=- code=6 bundles=- :: feat(ai): let the assistant read the schedule's driving chain
+cc2259932 2026-12-09 matrix=n pr=2328 code=1 bundles=- :: Merge pull request #2328 from consttruction-pm/line2/scenario-refusal-noti
+1532f8f06 2026-12-09 matrix=n pr=- code=0 bundles=- :: SC-09: record the gates on the merged head 648f62059
+5ddc866c4 2026-12-09 matrix=n pr=2330 code=23 bundles=line3-audit-followup-2026-12-07 :: PRO-002 Apply Actuals window over p6-apply-actuals.v1 (Help v26 Ch.6) (#23
+8dba61e25 2026-12-09 matrix=n pr=- code=7 bundles=- :: feat(ai): let the assistant answer read-only project questions
+d552b4bcc 2026-12-09 matrix=n pr=- code=0 bundles=- :: docs(roadmap): record calendar and resource assignment capabilities
+fb6dadaaa 2026-12-09 matrix=n pr=- code=0 bundles=- :: CB-17: re-point the registers at 012c7beb8, the head the gates and the wit
+9986f9331 2026-12-09 matrix=n pr=- code=0 bundles=- :: CB-17: teach the matrix builder that K089-K091 are resolved, the way it wa
+012c7beb8 2026-12-09 matrix=n pr=- code=0 bundles=- :: Merge remote-tracking branch 'origin/main' into feat/eng-cb17-summarize
+53c5ad653 2026-12-09 matrix=n pr=2337 code=0 bundles=- :: Merge pull request #2337 from consttruction-pm/evidence/baseline-inactivat
+ec66fb246 2026-12-09 matrix=n pr=- code=0 bundles=- :: docs(qa): name the summarize fly-out children by the ids the shell actuall
+82f1527df 2026-12-09 matrix=n pr=- code=0 bundles=- :: docs(qa): record CB-17 on keyboard rows K089-K091 (Tools > Summarize)
+436107571 2026-12-09 matrix=n pr=- code=0 bundles=baseline-inactivation-question-2026-12-09 :: docs(baseline): close the Baselines inactivation question with a witness
+bffc68361 2026-12-09 matrix=n pr=- code=0 bundles=- :: Merge remote-tracking branch 'origin/main' into feat/eng-cb17-summarize
+a1bfccc1a 2026-12-09 matrix=n pr=- code=1 bundles=- :: CB-17: do not let a clean witness run inherit the previous run's failure s
+62b219836 2026-12-09 matrix=n pr=- code=5 bundles=- :: feat(ai): add calendar assignment boundary and activity.calendar.assign to
+a6525549e 2026-12-09 matrix=n pr=- code=1 bundles=- :: CB-17: let S8 judge the refused run by what it changes, not by what the di
+ad03bbae9 2026-12-09 matrix=n pr=- code=2 bundles=- :: CB-17: stop draft restoration from putting the old summarize scope back ov
+6f003bc61 2026-12-09 matrix=n pr=- code=2 bundles=- :: CB-17: make the scope letter act on the open Summarize dialog, and fix the
+2d42e8728 2026-12-09 matrix=n pr=2335 code=0 bundles=- :: Witness the step 47 identity/session contract on production (#2335)
+98c60326c 2026-12-09 matrix=n pr=- code=4 bundles=- :: feat(ai): add resource.assignment.create tool over the resource write API
+88132471e 2026-12-09 matrix=n pr=2311 code=0 bundles=- :: Merge pull request #2311 from consttruction-pm/feat/eng-cb18-key-k133
+
+=== matrix rows whose leading token disagrees with the cell body ===
+L83 SCH-006   token=VERIFIED     body_names=['WIRED_WRITE']
+L87 PRO-002   token=WIRED_WRITE  body_names=['MISSING']
+L89 TRK-001   token=WIRED_READ   body_names=['WIRED_WRITE']
+L90 TRK-002   token=WIRED_WRITE  body_names=['WIRED_READ']
+L113 TOOLS-003 token=WIRED_WRITE  body_names=['BLOCKED']
+L118 PRO-004   token=WIRED_WRITE  body_names=['VERIFIED']
+SHAPE L121 id=DOC-002 cells=7
+L122 RES-006   token=WIRED_WRITE  body_names=['VERIFIED']
+SHAPE L123 id=RES-007 cells=9
+L125 TRK-003   token=MISSING      body_names=['WIRED_WRITE']
+L130 ADM-005   token=WIRED_WRITE  body_names=['BLOCKED', 'MISSING']
+
+=== aggregates over the recorded commit list ===
+commits=282
+commits_touching_code=136
+code_commits_that_also_moved_a_ledger=19
+code_commits_with_no_ledger_touch=117
+ledger_touching_commits_total=32

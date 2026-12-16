@@ -6116,7 +6116,7 @@ test("typing a type into the list does not write the row", async () => {
 
 test("the summarization section reads the marks on the row, else the printed default", () => {
   // ch. 14 printed p. 108 prints the starting state of the four controls, so a row that
-  // predates migration step 54 reads as that state rather than as an unreadable dialog.
+  // predates migration step 55 reads as that state rather than as an unreadable dialog.
   assert.deepEqual(parseSummarizePeriods(undefined), {
     byCalendar: true,
     byFinancialPeriod: false,
