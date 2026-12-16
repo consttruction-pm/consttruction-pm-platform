@@ -117,9 +117,9 @@ def test_a_database_recorded_through_the_currencies_step_applies_the_registers()
     # registry), step 46 (the stored-baseline registers), step 47 (the identity
     # account-type columns), step 48 (the global change registers), step 49 (the
     # tracking-layout register), step 50 (the leveling-log register), step 51 (the
-    # OAuth authorization server), step 52 (the proposals idempotency column) and step 53
-    # (the external-application-dictionary), so a boot recorded through the currency step converges on
-    # the whole tail.
+    # OAuth authorization server), step 52 (the proposals idempotency column), step 53 (the
+    # external-application-dictionary) and step 54 (the ai coaching-session register), so a boot
+    # recorded through the currency step converges on the whole tail.
     assert [step["version"] for step in report.applied] == [
         35,
         36,
@@ -140,6 +140,7 @@ def test_a_database_recorded_through_the_currencies_step_applies_the_registers()
         51,
         52,
         53,
+        54,
     ]
     assert report.drift is None, report.drift
     assert sorted(report.already_applied) == list(range(1, 35))

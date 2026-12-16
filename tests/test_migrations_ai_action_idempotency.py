@@ -149,8 +149,9 @@ def test_the_step_is_registered_at_the_tail_of_a_contiguous_registry() -> None:
     assert step.version == 52
     assert step.run is _initialize_ai_action_idempotency_column
     assert step.revision == 1
-    # Step 53 (the external-application dictionary) was appended after this one, so the
-    # claim here is that this register holds its own slot, not that it is the last entry.
+    # Steps 53 (the external-application dictionary) and 54 (the AI coaching-session
+    # register) were appended after this one, so the claim here is that this register holds
+    # its own slot, not that it is the last entry.
     assert PRODUCTION_STEPS[-1].version > step.version
     assert [entry.version for entry in PRODUCTION_STEPS] == list(
         range(1, len(PRODUCTION_STEPS) + 1)
@@ -158,8 +159,9 @@ def test_the_step_is_registered_at_the_tail_of_a_contiguous_registry() -> None:
 
 
 def test_a_database_recorded_through_step_51_applies_the_steps_after_it() -> None:
-    # This is the deployed ledger: fifty-one recorded steps, so both the proposals
-    # idempotency column and the external-application dictionary are still pending.
+    # This is the deployed ledger: fifty-one recorded steps, so the proposals
+    # idempotency column, the external-application dictionary and the AI coaching-session
+    # register are still pending.
     recorded = [
         (entry.version, entry.name, entry.checksum, None, entry.revision)
         for entry in PRODUCTION_STEPS
@@ -169,10 +171,11 @@ def test_a_database_recorded_through_step_51_applies_the_steps_after_it() -> Non
 
     report = apply_migrations(connection)  # type: ignore[arg-type]
 
-    assert [step["version"] for step in report.applied] == [52, 53]
+    assert [step["version"] for step in report.applied] == [52, 53, 54]
     assert [step["name"] for step in report.applied] == [
         _STEP_NAME,
         "external-application-dictionary",
+        "ai-coaching-session-store",
     ]
     assert not report.failed
     assert report.drift is None, report.drift
@@ -311,10 +314,11 @@ def test_a_production_shaped_database_starts_answering_proposal_writes() -> None
 
         report = apply_migrations(connection)
 
-        assert [step["version"] for step in report.applied] == [52, 53]
+        assert [step["version"] for step in report.applied] == [52, 53, 54]
         assert [step["name"] for step in report.applied] == [
             _STEP_NAME,
             "external-application-dictionary",
+            "ai-coaching-session-store",
         ]
         assert not report.failed
         # Nothing about the recorded steps changed, so the boot that repairs the gap

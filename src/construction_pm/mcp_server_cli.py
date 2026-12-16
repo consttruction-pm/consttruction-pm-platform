@@ -19,6 +19,7 @@ from .ai_action_read_tools import (
     build_baseline_variance_tool,
 )
 from .ai_action_compliance_tools import build_compliance_dependencies
+from .ai_action_coaching_tools import build_coaching_dependencies
 from .ai_action_risk_tools import build_risk_dependencies
 from .ai_action_report_intelligence_tools import ReportToolDependencies
 from .ai_action_runtime import AIActionRuntimeError
@@ -63,6 +64,7 @@ from .report_organizations import (
 from .report_persistence import SQLiteReportStore
 from .report_schedules import ReportScheduleService, SQLiteReportScheduleStore
 from .risk_persistence import SQLiteRiskStore
+from .coaching_persistence import SQLiteCoachingSessionStore
 from .schedule_input_snapshot_repository import SQLiteScheduleInputSnapshotRepository
 
 
@@ -197,6 +199,14 @@ def main() -> None:
         budget_api=connector_budget_api,
         cost_api=connector_cost_api,
     )
+    # Coaching is the one capability that does not read the engineer's project: it measures the
+    # approved reference bundle and appends its own journal, so it needs the store on the
+    # connection this connector was pointed at and nothing else.
+    connector_coaching = build_coaching_dependencies(
+        session_store=SQLiteCoachingSessionStore(conn),
+        authorization_policy=policy,
+        project_access=project_access,
+    )
 
     tools = build_ai_action_tools(
         idempotency_store=idempotency_store,
@@ -210,6 +220,7 @@ def main() -> None:
         ),
         compliance=connector_compliance,
         risks=connector_risks,
+        coaching=connector_coaching,
     )
     register_tools_as_capabilities(registry, tools)
 
