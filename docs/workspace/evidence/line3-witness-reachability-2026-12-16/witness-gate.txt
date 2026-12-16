@@ -1,0 +1,55 @@
+compile      GREEN
+shape        GREEN
+determinism  GREEN
+splice       GREEN
+prose        GREEN
+    base=98d224a500c8494564c8bc2b11bba0614c9f758e head=HEAD changed_paths=19
+      note matrix_lines=501 -> 580 (+80/-1)
+      note repair_line_verified original_sha=185ea04c added_chars=130
+      note requirement_status_column_unchanged rows=135 verified=7
+      note history_rows=118 -> 119 inserted_at=1 every_other_row_identical=True
+      note section_2.3_block_identical prose=62 table=14 block_lines=76
+      note added_lines=78 carrying_non_ascii=1 kinds=17 net_new_non_ascii=none
+    SCOPE=GREEN
+    clean=GREEN paths=21
+    mutant status_token_moved          guard_fired=True  ['deleted_lines=2_expected_1', 'replace_ops=2_expected_one_1_for_1']
+    mutant second_edited_line          guard_fired=True  ['repair_line_differs_beyond_the_documented_clause']
+    mutant repair_removed              guard_fired=True  ['deleted_lines=0_expected_1', 'replace_ops=0_expected_one_1_for_1']
+    mutant own_row_cites_hex           guard_fired=True  ['own_history_row_cites_a_hex_token:98d224a50', 'own_history_row_differs_from_history_row.md']
+    mutant cjk_planted                 guard_fired=True  ['own_history_row_is_not_the_reachability_entry', 'own_history_row_differs_from_history_row.md']
+    mutant table_tampered              guard_fired=True  ["section_2.3_block_not_identical_to_bundle first='| Witness pointer cited for | Cited in section 2.1 as | Cite'"]
+    mutant path_out_of_scope           guard_fired=True  ['out_of_scope_path:src/cubi/planted.py']
+    mutant bundle_history_row_reworded guard_fired=True  ['own_history_row_differs_from_history_row.md']
+    restored=GREEN
+    SELFTEST=GREEN planted=8 uncaught=0
+scope        GREEN
+  merge_base=98d224a500c authored=19
+  1034ea1fb08dcc3e  445970 B  docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md
+  d2a93fba23a88062   1420 B  e/history-row.md
+  1404363dac6e437f   8973 B  e/ledger-witness-audit.md
+  144866ffe6a60b86  16013 B  e/ledger-witness-gate.py
+  95863dcb57a98a7c  12785 B  e/ledger-witness-reach.py
+  520aac42d5548ec3  16487 B  e/ledger-witness-scope.py
+  81f6eb4ecedb31e5   5954 B  e/ledger-witness-splice.py
+  d3c08bf9ef4ba6fb   5686 B  e/section-23-prose.md
+  538d640360b1418c  108406 B  e/witness-census-all-head.json
+  a9aa586cfce0f3f9  20547 B  e/witness-census-all-head.txt
+  8dce9faea11c3f88  108088 B  e/witness-census-all.json
+  77063dd217ea7b52  20496 B  e/witness-census-all.txt
+  d237c4599dcb805f   7329 B  e/witness-census-head.json
+  aff9fd9e9666633f   1913 B  e/witness-census-head.txt
+  5e15cb621e9b381b   7011 B  e/witness-census-verified.json
+  aaffb77bd56eb874   1965 B  e/witness-census-verified.txt
+  fbf2d9003f3c1f33   3203 B  e/witness-github-resolution.txt
+  0d060323b4677297   1042 B  e/witness-shape.txt
+  9452b9c4eb40812f   2206 B  e/witness-table.md
+digest       GREEN
+
+compile      GREEN files=4 all_parse
+shape        GREEN exit=0 missing=none
+determinism  GREEN twice_identical=True matches_committed=True sha256_16=1e2b7a32b9bee0e1
+splice       GREEN exit=1 refused=True out=['VERDICT=REFUSED reason=section_2.3_already_present']
+prose        GREEN claims=23 unverified=none coherent=True repair_effect=True
+scope        GREEN scope_exit=0 selftest_exit=0 planted=8 uncaught=0
+digest       GREEN files=19 out_of_scope=none
+GATE=GREEN legs=7 red=0
