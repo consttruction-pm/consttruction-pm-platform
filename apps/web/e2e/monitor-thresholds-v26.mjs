@@ -234,7 +234,11 @@ async function probe(page) {
   return page.evaluate(`(() => {
     const text = (node) => (node && (node.textContent || "").replace(/\\s+/g, " ").trim()) || null;
     const dialog = document.querySelector(${JSON.stringify(selector())});
-    const inDialog = (suffix) => document.querySelector(${JSON.stringify(selector())} + suffix);
+    // Run 1 read every inDialog marker as null because the selector was concatenated without a combinator, which
+    // asks one element to carry both the dialog attribute and the marker. Scenario 1's "the source line is not a
+    // register count: null" was this line, not the product: a dialog with a loaded register does paint
+    // "<n> active and <m> disabled thresholds in the open project." (workspace-dialogs.ts:3055-3061).
+    const inDialog = (suffix) => document.querySelector(${JSON.stringify(selector())} + " " + suffix);
     const choiceLabels = [...document.querySelectorAll(${JSON.stringify(`${selector()} [data-mt-choice]`)})].map((label) => {
       const input = label.querySelector("input[type=radio]");
       return {
