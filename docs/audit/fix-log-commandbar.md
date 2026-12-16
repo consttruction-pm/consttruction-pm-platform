@@ -2790,3 +2790,74 @@ with the same cause and owner named.
   bundle, no e2e harness, no evidence directory and no session artefact; the log on disk carries one pre-flight
   block and `chain_exit=0`, and the JSON report agrees with it on every count. Both artefacts postdate that
   read, so the green run stands on them and this entry does not claim to have explained the read itself.
+
+## CB-42 — the register still recited CB-19's absences, and the keyboard matrix turned out not to be regenerable (2026-12-17)
+
+The owner named this review next, and the box was still gated: free physical memory measured 1.8 GB against the 2 500 MB
+witness floor, with `cb39-suite-launcher.mjs` owning the queue, so the unit was built as the static half —
+re-measure CB-19's two print-letter rows, correct them from measurement, and leave no browser claim in the row that
+a merged witness does not already carry.
+
+**What CB-19 wrote and the tree outgrew.** `ENG-KEY-K004` (File > Page Setup, `Alt-F, U`) reads VERIFIED and its
+`divergence` field still recites, from the 2026-12-11 cascade on `edcd33637`, that *"18 control nodes contain no
+scaling, header, footer, Options tab or printer control (S3)"*. That sentence was honest on its own head. Since then
+CB-29 (`eaa91b13d`), CB-30 (`f03b9526e` / `e99cd6407`) and CB-31 (`b5d7692d8`) merged the scaling tab, both band tabs
+and the Options tab. The row therefore understated the shipped dialog while carrying a VERIFIED verdict — CB-33's
+drift class pointing the other way: not an overstated gap but an understated parity.
+
+**Measured, on `70f900421`, by an instrument rather than by reading.** `docs/qa/tools/v26-help-parity-audit/print-letters-drift-census.mjs`
+parses the sentence out of the committed row, re-reads the served sources and demands a merged browser witness per
+filled control. It reports `PAGE_SETUP_TABS = ["page","margins","header","footer","options"]`,
+`PAGE_SETUP_SCALING_MODES = ["percent","fit-pages","fit-timescale"]`,
+`PAGE_SETUP_INCLUDE_ON = ["all-pages","first-page","last-page"]`, **32 dialog hooks** (literal `data-page-setup-*`
+attributes *and* `.dataset.pageSetup*` assignments — CB-41's harness parity work is why both forms are collected) and
+**50 `pageSetup*` identifiers**, and it refuses to print anything when a vocabulary stops being a literal array, when
+fewer than 20 hooks or 40 identifiers turn up, or when a witness artifact carries no full 40-char `testedCodeSha`.
+Result: **DRIFT-COUNT 4/5; survivors: printer**. Each filled control is backed by a scenario whose *own title* names
+it, not by its unit's headline count — CB-29 `page-setup-v26-2026-12-13` sha=eaa91b13d, 9 scenarios, scaling=3;
+CB-30 `page-setup-v26-2026-12-14` sha=f03b9526e, 14 scenarios, header=4 footer=4 (the printed PDFs are beside the
+JSON); CB-31 `page-setup-v26-2026-12-14-options` sha=b5d7692d8, 19 scenarios, options=1. The instrument was checked in
+both directions: on a copy of the pre-fix register it prints `K004 recites the sentence: true` and exits 1 under
+`CB42_ASSERT_RESOLVED=1`, and on the corrected register it exits 0 with `CENSUS-GREEN`, so it survives this unit as a
+regression guard instead of being thrown away with the finding.
+
+**K005 was not a false claim, but its citations had rotted.** The row's verdict stays BLOCKED/`DOCUMENTED DIVERGENCE`:
+Help's Print Setup asks the user to "select a printer and define printer properties" (`pages.txt:2766-2770`) and CUBI
+delegates that sheet to the browser. CB-42 re-counted the delegation instead of inheriting it: `apps/web/src` names
+"printer" **10** times, four inside `*.test.ts` modules and the other six as prose (four comments, the tooltip at
+`workspace-toolbar-registry.ts:366`, the dialog note at `workspace-dialogs.ts:3529`), while `printerName` /
+`selectPrinter` score **0** and `src/construction_pm` scores **0** — there is still nothing a CUBI printer chooser
+could list. The stale anchors were replaced and each replacement was re-read against the file it names: shell.ts
+`735 → 814` for S, `1066-1077 → 1173-1184` for the row, `729 → 808` and `1058-1065 → 1164-1171` for U, `745 → 824`
+and `747 → 826` for the neighbouring rows, toolbar-registry `334-336 → 356-366`, command-help `142-144 → 144-148`, and
+the dialog/page-setup references `2549-2586 → 3431-3500` + `3578-3585`, `17-42 → 45-49` + `78` + `87` + `134-136` +
+`504` + `531`, `104-126 → 807-830`. Eighteen such claims were verified by reading the cited lines (each contains the
+thing the row says it contains — e.g. 504 is `export const PAGE_SETUP_TABS = [...]`, 87 is
+`PAGE_SETUP_MARGIN_LIMITS`, 3529 is the "CUBI prints through the browser" note), and the per-line reading is committed in
+`docs/workspace/evidence/cb42-print-letters-drift-2026-12-17/anchor-verify.txt`.
+
+**The defect this unit found about its own tooling.** The correction belongs in `build-key-matrix.mjs`, which holds the
+`ROW_DISPOSITIONS` prose the register is emitted from — so the generator was edited and run. The run rewrote all 136
+rows: the deliverable went 180 181 → 148 658 bytes (the `.md` 61 944 → 54 869) and 73 of them came out FAILED, 64 with
+`MENU_NOT_RENDERED`, where the committed register carries no FAILED row at all. The cause is `ARTIFACT_ROOT = apps/web/e2e/artifacts`, whose
+`stage*/en-cascades.json` probe outputs are untracked (`git ls-files apps/web/e2e/artifacts` = 0) while the committed
+header cites stage41, which no worktree on this box holds - so `stageCandidates()` silently falls back to whatever
+older stage the machine still has, and this tree had one: `stage23c`, 6 cascades over 107 menu items. Both files were restored with `git restore` before anything was committed, and
+the finding is recorded in the audit README's reproduce section: **the committed keyboard matrix cannot be
+regenerated from a checkout, and a blind re-run of the generator must not be used to "refresh" it.** The row fix was
+then applied twice by identical anchors — 10 into the generator's dispositions (so a tree that does hold the
+artifacts emits the corrected rows) and 10 into the emitted `.tsv` (so the register a reviewer reads today is
+correct) — each anchor required to hit exactly once, `hits=1/1/1/1/1/1/1/1/1/1` in both files with an identical
++1 898-byte delta, plus a +152-byte exactness pass on the printer sentence in both. `git diff` moves exactly two row
+lines, and the 136 rows still carry 15 tab-separated fields each.
+
+**What did not move, deliberately.** No status, no divergence code, no tally: the matrix header's `VERIFIED = 95,
+BLOCKED = 12, DOCUMENTED DIVERGENCE = 29` and the divergence-class counts are unchanged, because CB-42 corrects the
+*prose* of two rows that were already scored in the right direction — it does not re-verdict anything. The `.md`
+received one provenance line and no table change, for the measured reason above (it clips `cubi_impl` to 110
+characters and the divergence label to 30, so none of the corrected substrings is rendered; the superseded anchors
+grep to 0 there). The tally was re-measured after the edits rather than trusted: 136 rows, VERIFIED 95 / BLOCKED 12 /
+DOCUMENTED DIVERGENCE 29, identical to the committed header. Raw readings live in
+`docs/workspace/evidence/cb42-print-letters-drift-2026-12-17/`. No new browser witness is claimed: this unit's evidence basis is the three merged page-setup
+cascades cited above, which is what the charter allows a docs-only correction to rest on, and K004's own
+`edcd33637` probe citation stays intact so the original witness is still attributable.
