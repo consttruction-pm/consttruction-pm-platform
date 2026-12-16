@@ -9,7 +9,7 @@ import {
   type PageSetup,
   type PageSetupTab,
 } from "./workspace-page-setup.js";
-import { addFilterCriterion, defaultLayoutPatch, filterCriterionRows, filterValueControlMarkup, formatFilterPreview, loadFilterEditor, moveFilterCriterion, readLayoutPatch, removeFilterCriterion, renderLayoutDialogs, renumberFilterRows, resetFilterEditor, setFilterCriterionRows, setFilterListEnabled, sortFilterList, syncChartBoxInputs, syncFilterField, syncFilterOperator, syncPageSetupReadouts, syncPageSetupTab, syncPreferenceSamples, syncReportWizardStep, syncRowHeightInput, syncScheduleCheckTab, type DesktopLayoutPatch, type DesktopSortColumn } from "./workspace-dialogs.js";
+import { addFilterCriterion, defaultLayoutPatch, filterCriterionRows, filterValueControlMarkup, formatFilterPreview, loadFilterEditor, moveFilterCriterion, readLayoutPatch, removeFilterCriterion, renderLayoutDialogs, renumberFilterRows, resetFilterEditor, setFilterCriterionRows, setFilterListEnabled, sortFilterList, syncChartBoxInputs, syncFilterField, syncFilterOperator, syncPageSetupReadouts, syncPageSetupTab, syncPreferenceSamples, syncReportWizardStep, syncRowHeightInput, syncMonitorThresholdsWindow, syncScheduleCheckTab, type DesktopLayoutPatch, type DesktopSortColumn } from "./workspace-dialogs.js";
 import {
   defaultScheduleCheckSettings,
   isScheduleCheckTab,
@@ -63,6 +63,7 @@ import {
 import {
   readMonitorThresholdsForm,
   defaultMonitorThresholdsDraft,
+  MONITOR_THRESHOLD_FORM_FIELDS,
   type MonitorThresholdsAction,
   type MonitorThresholdsActionPayload,
   type MonitorThresholdsDialogState,
@@ -3788,6 +3789,15 @@ function bindHost(host: HTMLElement): void {
     if (target instanceof HTMLInputElement && target.name === "rowHeightMode") {
       const optionDialog = target.closest<HTMLElement>("dialog[data-desktop-dialog]");
       if (optionDialog) syncRowHeightInput(optionDialog);
+      return;
+    }
+    // Tools > Monitor Thresholds (Help v26 printed p.103 of 187): From Date / To Date belong to
+    // the "Use new threshold monitor window" radio, so the enable state follows the click. What a
+    // batch actually runs is still decided by the submit fold below - this paints Help's control
+    // behaviour, it does not move the draft.
+    if (target.name === MONITOR_THRESHOLD_FORM_FIELDS.windowChoice) {
+      const monitorDialog = target.closest<HTMLElement>('dialog[data-desktop-dialog="monitor-thresholds"]');
+      if (monitorDialog) syncMonitorThresholdsWindow(monitorDialog);
       return;
     }
     // Time Units / Dates / Currency: the Example and Sample lines follow the

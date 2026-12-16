@@ -3104,6 +3104,32 @@ export function monitorThresholdsDialogMarkup(optionsInput: DialogOptions): stri
       ${busy ? `<p class="cp-dialog-note" data-mt-busy>${esc(t(locale, "Working…", "در حال کار…"))}</p>` : ""}`,
   );
 }
+/**
+ * Help's dialog box lists From Date and To Date under "Use new threshold monitor window:"
+ * (pages.txt:33364-33375), so the radio has to enable them where it is clicked; inputs that only
+ * wake up after a button press read as a dead control. The stored draft still folds on submit, as
+ * every dialog family does, and that is what decides what a batch runs - this paints only the
+ * enable state Help describes. Going back to "original" clears both fields here because
+ * readMonitorThresholdsForm drops them in the same situation, so what is painted and what is
+ * stored cannot disagree: the CB-37 class of defect is a remembered value the dialog still shows
+ * after the state has stopped holding it, and that is exactly what a one-sided clear would create.
+ * The radios are inside the fieldset the markup disables while a batch runs, so a change event
+ * cannot reach this mid-write and re-enable anything the render just disabled.
+ */
+export function syncMonitorThresholdsWindow(dialog: HTMLElement): void {
+  const choice = dialog.querySelector<HTMLInputElement>(
+    `input[name="${MONITOR_THRESHOLD_FORM_FIELDS.windowChoice}"]:checked`,
+  )?.value;
+  const isNew = choice === "new";
+  for (const name of [MONITOR_THRESHOLD_FORM_FIELDS.fromDate, MONITOR_THRESHOLD_FORM_FIELDS.toDate]) {
+    const input = dialog.querySelector<HTMLInputElement>(`input[name="${name}"]`);
+    if (!input) return;
+    input.disabled = !isNew;
+    input.setAttribute("aria-disabled", String(!isNew));
+    if (!isNew) input.value = "";
+  }
+}
+
 export function chartBoxTemplateDialogMarkup(optionsInput: DialogOptions): string {
   const { locale } = optionsInput;
   const wbs = optionsInput.presentation.wbs;

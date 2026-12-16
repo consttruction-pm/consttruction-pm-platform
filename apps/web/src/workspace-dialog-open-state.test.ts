@@ -53,6 +53,7 @@ import {
   reportBatchesDialogMarkup,
   reportGroupsDialogMarkup,
   summarizeDialogMarkup,
+  syncMonitorThresholdsWindow,
   type DialogOptions,
 } from "./workspace-dialogs.js";
 import {
@@ -696,6 +697,54 @@ test("CB-39 the original-windows choice renders the pair empty and disabled", ()
       `${name} must render empty and disabled while the original windows are selected`,
     );
   }
+});
+
+/**
+ * Help's dialog box (pages.txt:33364-33375) describes From Date and To Date under "Use new
+ * threshold monitor window:", so the pair belongs to the radio. Before this test the enable state
+ * existed only in the render, which a submit triggers - a click on the radio left both inputs
+ * disabled and untypeable until a button was pressed, and a field the operator cannot type into is
+ * not the field Help documents. Both halves are checked: the paint at render time and the click.
+ */
+test("CB-39 clicking the monitor window radio moves the date inputs without a submit", () => {
+  const inputs = [MONITOR_THRESHOLD_FORM_FIELDS.fromDate, MONITOR_THRESHOLD_FORM_FIELDS.toDate].map(
+    (name) => ({
+      name,
+      value: "2026-01-04",
+      disabled: false,
+      attributes: {} as Record<string, string>,
+      setAttribute(attr: string, value: string) { this.attributes[attr] = value; },
+    }),
+  );
+  const dialogFor = (checked: string) => ({
+    querySelector(selector: string) {
+      if (selector.includes(":checked")) return { value: checked };
+      const match = inputs.find((input) => selector.includes(`"${input.name}"`));
+      return match ?? null;
+    },
+  });
+
+  syncMonitorThresholdsWindow(dialogFor("new") as unknown as HTMLElement);
+  assert.deepEqual(
+    inputs.map((input) => [input.disabled, input.attributes["aria-disabled"], input.value]),
+    [[false, "false", "2026-01-04"], [false, "false", "2026-01-04"]],
+    "choosing the new window enables both dates and leaves what was typed alone",
+  );
+
+  syncMonitorThresholdsWindow(dialogFor("original") as unknown as HTMLElement);
+  assert.deepEqual(
+    inputs.map((input) => [input.disabled, input.attributes["aria-disabled"], input.value]),
+    [[true, "true", ""], [true, "true", ""]],
+    "going back to the original windows disables and clears both, exactly as readMonitorThresholdsForm folds them",
+  );
+
+  // The click has to be wired: a sync function nothing calls repairs nothing.
+  const shellSource = text(new URL("workspace-desktop-shell.ts", import.meta.url));
+  assert.ok(
+    /target\.name === MONITOR_THRESHOLD_FORM_FIELDS\.windowChoice[\s\S]{0,240}syncMonitorThresholdsWindow\(monitorDialog\)/
+      .test(shellSource),
+    "the shell's change listener does not route the radio to the sync",
+  );
 });
 
 test("CB-39 Monitor Thresholds is host state in main.ts, exempted and reopened like every sibling", () => {
