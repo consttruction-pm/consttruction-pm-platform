@@ -91,7 +91,9 @@ section 2.1, and the affected-row count stays 82.
 
 `ledger-witness-gate.py` (exit 0, 7 legs green) proved, on the committed tree:
 
-* `compile` — 4 python files compile with the builtin `compile()` and are ASCII source.
+* `compile` — every python file in this bundle compiles with the builtin `compile()` and is ASCII
+  source (`ledger-witness-reach.py`, `ledger-witness-splice.py`, `ledger-witness-scope.py`,
+  `ledger-witness-gate.py`, `ledger-witness-landing-proof.py`).
 * `shape` — the shipped verifier is green: `main_rows=104 main_shape_problems=0`,
   `history_rows=118 history_shape_problems=0`, `VERIFIED:7`, `TOTALS status_rows=104 open=94`.
 * `determinism` — re-emitting the table twice at `98d224a50` is byte-identical to itself and to the
@@ -129,6 +131,15 @@ section 2.1, and the affected-row count stays 82.
 owner has not yet made: whether a future `VERIFIED` stamp may cite only a commit that a clone of `main`
 can resolve, or must also name the pull request and its landed squash. Until that is decided, five
 `VERIFIED` rows remain reproducible only while the server keeps the corresponding pull-request refs.
+
+Because this repository squash-merges, the head this note certifies will not be an ancestor of `main`
+after the merge, so `ledger-witness-landing-proof.py` predicts the landed tree from `git merge-tree`
+before the merge and re-reads the six claims against the landed commit afterwards: tree equality, the
+measured parent, per-path blob identity, the exact matrix numstat with no out-of-scope path, the three
+content markers appearing once each, and the `VERIFIED` census at the landed ref reading one more
+reachable commit citation than the base ref with the off-`main` population unchanged. Its three
+controls (base census one lower, the superseded matrix blob, a planted digest substitution) must all
+trip.
 
 ## Reproducing
 
