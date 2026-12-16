@@ -1,0 +1,72 @@
+TOOLS-003 combined-head gates (compile, served witness, apps/web suite, Chromium witness)
+HEAD=c0674cb8b  merged main = bb9cb6863 (CB-35 #2474 + assistant tools #2476 #2477 #2479) on 0da8ff9f8
+shared files both sides moved: workspace-desktop-shell.ts, workspace-desktop-shell.test.ts, production_runtime.py, preview/runtime.py
+attribution=/c/Users/SAAM FF/Documents/GitHub/cubi-line3-tools003/docs/workspace/evidence/line3-tools003-external-applications-2026-12-15/tools003-c0674cb8b-merge-attribution.txt
+gate rule = free physical RAM AND available commit; legs3 died with MemoryError on RAM alone
+started_utc=2026-12-15T17:34:00Z
+== compile sweep ==
+gate_compile_a1 round=1 FREE_GB=1.95 COMMIT_GB=0.61 BUSY_NODE=0 PYTHON=1 CHROME=0 need_free>=1.0 need_commit>=1.2 mode=planned ok=no
+gate_compile_a1 round=2 readout_unusable=[]
+gate_compile_a1 round=3 FREE_GB=1.99 COMMIT_GB=0.54 BUSY_NODE=0 PYTHON=2 CHROME=0 need_free>=1.0 need_commit>=1.2 mode=planned ok=no
+gate_compile_a1 round=4 FREE_GB=1.6 COMMIT_GB=0.19 BUSY_NODE=0 PYTHON=2 CHROME=0 need_free>=1.0 need_commit>=1.2 mode=planned ok=no
+gate_compile_a1 round=5 FREE_GB=1.95 COMMIT_GB=0.78 BUSY_NODE=0 PYTHON=2 CHROME=0 need_free>=1.0 need_commit>=1.2 mode=planned ok=no
+gate_compile_a1 round=6 FREE_GB=1.66 COMMIT_GB=0.22 BUSY_NODE=0 PYTHON=2 CHROME=0 need_free>=1.0 need_commit>=1.2 mode=planned ok=no
+gate_compile_a1 round=7 FREE_GB=2.15 COMMIT_GB=0.76 BUSY_NODE=0 PYTHON=2 CHROME=0 need_free>=1.0 need_commit>=0.4 mode=escalated ok=yes
+gate_compile_a1 round=8 FREE_GB=2.07 COMMIT_GB=0.52 BUSY_NODE=0 PYTHON=2 CHROME=0 need_free>=1.0 need_commit>=0.4 mode=escalated ok=yes
+gate_compile_a1 granted at round 8: FREE_GB=2.07 COMMIT_GB=0.52 BUSY_NODE=0 PYTHON=2 CHROME=0 mode=escalated
+COMPILE_SWEEP files=1450 failures=0
+HEAD=c0674cb8b compile_attempt=1 compile_exit=0 compile_ms=72952 host=FREE_GB=2.31 COMMIT_GB=1.13 BUSY_NODE=0 PYTHON=2 CHROME=0
+== served HTTP witness ==
+gate_served_a1 round=1 FREE_GB=2.34 COMMIT_GB=1.08 BUSY_NODE=0 PYTHON=2 CHROME=0 need_free>=1.2 need_commit>=1.8 mode=planned ok=no
+gate_served_a1 round=2 FREE_GB=2.66 COMMIT_GB=1.52 BUSY_NODE=0 PYTHON=2 CHROME=0 need_free>=1.2 need_commit>=1.8 mode=planned ok=no
+gate_served_a1 round=3 FREE_GB=2.54 COMMIT_GB=1.33 BUSY_NODE=0 PYTHON=2 CHROME=0 need_free>=1.2 need_commit>=1.8 mode=planned ok=no
+gate_served_a1 round=4 FREE_GB=2.73 COMMIT_GB=1.52 BUSY_NODE=0 PYTHON=2 CHROME=0 need_free>=1.2 need_commit>=1.8 mode=planned ok=no
+gate_served_a1 round=5 FREE_GB=2.66 COMMIT_GB=1.43 BUSY_NODE=0 PYTHON=2 CHROME=0 need_free>=1.2 need_commit>=1.8 mode=planned ok=no
+gate_served_a1 round=6 FREE_GB=2.75 COMMIT_GB=1.55 BUSY_NODE=0 PYTHON=2 CHROME=0 need_free>=1.2 need_commit>=1.8 mode=planned ok=no
+gate_served_a1 round=7 FREE_GB=2.23 COMMIT_GB=1.04 BUSY_NODE=0 PYTHON=2 CHROME=0 need_free>=1.2 need_commit>=1.8 mode=planned ok=no
+gate_served_a1 round=8 FREE_GB=2.69 COMMIT_GB=1.44 BUSY_NODE=0 PYTHON=2 CHROME=0 need_free>=1.2 need_commit>=1.8 mode=planned ok=no
+gate_served_a1 round=9 FREE_GB=2.78 COMMIT_GB=1.58 BUSY_NODE=0 PYTHON=2 CHROME=0 need_free>=1.2 need_commit>=0.7 mode=escalated ok=yes
+gate_served_a1 round=10 FREE_GB=2.51 COMMIT_GB=1.23 BUSY_NODE=0 PYTHON=3 CHROME=8 need_free>=1.2 need_commit>=0.7 mode=escalated ok=yes
+gate_served_a1 granted at round 10: FREE_GB=2.51 COMMIT_GB=1.23 BUSY_NODE=0 PYTHON=3 CHROME=8 mode=escalated
+HEAD=c0674cb8b SERVED_attempt=1 SERVED_EXIT=0 served_ms=23372 host=FREE_GB=1.93 COMMIT_GB=0.73 BUSY_NODE=0 PYTHON=4 CHROME=11
+== apps/web suite ==
+gate_npm_a1 round=1 FREE_GB=1.9 COMMIT_GB=0.72 BUSY_NODE=0 PYTHON=4 CHROME=11 need_free>=1.2 need_commit>=2.2 mode=planned ok=no
+gate_npm_a1 round=2 FREE_GB=2.03 COMMIT_GB=0.89 BUSY_NODE=0 PYTHON=3 CHROME=8 need_free>=1.2 need_commit>=2.2 mode=planned ok=no
+gate_npm_a1 round=3 FREE_GB=2.66 COMMIT_GB=1.44 BUSY_NODE=0 PYTHON=1 CHROME=0 need_free>=1.2 need_commit>=2.2 mode=planned ok=no
+gate_npm_a1 round=4 FREE_GB=2.7 COMMIT_GB=1.51 BUSY_NODE=0 PYTHON=1 CHROME=0 need_free>=1.2 need_commit>=2.2 mode=planned ok=no
+gate_npm_a1 round=5 FREE_GB=2.68 COMMIT_GB=1.51 BUSY_NODE=0 PYTHON=1 CHROME=0 need_free>=1.2 need_commit>=2.2 mode=planned ok=no
+gate_npm_a1 round=6 FREE_GB=2.74 COMMIT_GB=1.55 BUSY_NODE=0 PYTHON=1 CHROME=0 need_free>=1.2 need_commit>=2.2 mode=planned ok=no
+gate_npm_a1 round=7 FREE_GB=2.73 COMMIT_GB=1.56 BUSY_NODE=0 PYTHON=1 CHROME=0 need_free>=1.2 need_commit>=2.2 mode=planned ok=no
+gate_npm_a1 round=8 FREE_GB=2.73 COMMIT_GB=1.56 BUSY_NODE=0 PYTHON=1 CHROME=0 need_free>=1.2 need_commit>=2.2 mode=planned ok=no
+gate_npm_a1 round=9 FREE_GB=2.73 COMMIT_GB=1.55 BUSY_NODE=0 PYTHON=1 CHROME=0 need_free>=1.2 need_commit>=2.2 mode=planned ok=no
+gate_npm_a1 round=10 FREE_GB=2.8 COMMIT_GB=1.64 BUSY_NODE=0 PYTHON=1 CHROME=0 need_free>=1.2 need_commit>=2.2 mode=planned ok=no
+gate_npm_a1 round=11 FREE_GB=2.74 COMMIT_GB=1.56 BUSY_NODE=0 PYTHON=1 CHROME=0 need_free>=1.2 need_commit>=1.0 mode=escalated ok=yes
+gate_npm_a1 round=12 FREE_GB=2.93 COMMIT_GB=1.67 BUSY_NODE=0 PYTHON=1 CHROME=0 need_free>=1.2 need_commit>=1.0 mode=escalated ok=yes
+gate_npm_a1 granted at round 12: FREE_GB=2.93 COMMIT_GB=1.67 BUSY_NODE=0 PYTHON=1 CHROME=0 mode=escalated
+HEAD=c0674cb8b NPM_attempt=1 NPM_TEST_EXIT=0 npm_test_ms=68155 ended_utc=2026-12-15T17:49:29Z host=FREE_GB=2.82 COMMIT_GB=1.59 BUSY_NODE=0 PYTHON=1 CHROME=0
+== chromium witness ==
+gate round=1 FREE_GB=2.83 COMMIT_GB=1.59 BUSY_NODE=0 PYTHON=1 CHROME=0 need_free>=1.6 need_commit>=2.4 mode=planned ok=no busy_node=0
+gate round=2 FREE_GB=2.79 COMMIT_GB=1.53 BUSY_NODE=0 PYTHON=1 CHROME=0 need_free>=1.6 need_commit>=2.4 mode=planned ok=no busy_node=0
+gate round=3 FREE_GB=2.89 COMMIT_GB=1.65 BUSY_NODE=0 PYTHON=1 CHROME=0 need_free>=1.6 need_commit>=2.4 mode=planned ok=no busy_node=0
+gate round=4 FREE_GB=2.82 COMMIT_GB=1.58 BUSY_NODE=0 PYTHON=1 CHROME=0 need_free>=1.6 need_commit>=2.4 mode=planned ok=no busy_node=0
+gate round=5 FREE_GB=2.62 COMMIT_GB=1.44 BUSY_NODE=0 PYTHON=1 CHROME=0 need_free>=1.6 need_commit>=2.4 mode=planned ok=no busy_node=0
+gate round=6 FREE_GB=2.63 COMMIT_GB=1.44 BUSY_NODE=0 PYTHON=1 CHROME=0 need_free>=1.6 need_commit>=2.4 mode=planned ok=no busy_node=0
+gate round=7 FREE_GB=2.6 COMMIT_GB=1.42 BUSY_NODE=0 PYTHON=1 CHROME=0 need_free>=1.6 need_commit>=2.4 mode=planned ok=no busy_node=0
+gate round=8 FREE_GB=2.59 COMMIT_GB=1.42 BUSY_NODE=0 PYTHON=1 CHROME=0 need_free>=1.6 need_commit>=2.4 mode=planned ok=no busy_node=0
+gate round=9 FREE_GB=4.11 COMMIT_GB=3.35 BUSY_NODE=0 PYTHON=1 CHROME=0 need_free>=1.6 need_commit>=2.4 mode=planned ok=yes busy_node=0
+gate round=10 FREE_GB=2.3 COMMIT_GB=1.09 BUSY_NODE=0 PYTHON=2 CHROME=0 need_free>=1.6 need_commit>=2.4 mode=planned ok=no busy_node=0
+gate round=11 FREE_GB=2.27 COMMIT_GB=1.1 BUSY_NODE=0 PYTHON=1 CHROME=0 need_free>=1.6 need_commit>=2.4 mode=planned ok=no busy_node=0
+gate round=12 FREE_GB=1.42 COMMIT_GB=0.04 BUSY_NODE=0 PYTHON=1 CHROME=0 need_free>=1.6 need_commit>=2.4 mode=planned ok=no busy_node=0
+gate round=13 FREE_GB=1.81 COMMIT_GB=0.38 BUSY_NODE=0 PYTHON=1 CHROME=0 need_free>=1.6 need_commit>=1.1 mode=escalated ok=no busy_node=0
+gate round=14 FREE_GB=1.93 COMMIT_GB=0.64 BUSY_NODE=0 PYTHON=1 CHROME=0 need_free>=1.6 need_commit>=1.1 mode=escalated ok=no busy_node=0
+gate round=15 FREE_GB=2.88 COMMIT_GB=1.63 BUSY_NODE=0 PYTHON=1 CHROME=0 need_free>=1.6 need_commit>=1.1 mode=escalated ok=yes busy_node=0
+gate round=16 FREE_GB=3.01 COMMIT_GB=2.15 BUSY_NODE=0 PYTHON=1 CHROME=0 need_free>=1.6 need_commit>=1.1 mode=escalated ok=yes busy_node=0
+WITNESS_EXIT=1 grant=1 build=0
+MemoryError: Out of memory interning an attribute name
+Error: CHROME_EXITED: {"code":7,"signal":null} [1215/213021.748:ERROR:chrome\app\main_dll_loader_win.cc:269] Failed to load Chrome DLL from C:\Program Files\Google\Chrome\Application\158.0.8127.109\chrome.dll: Insufficient system resources exist to complete the requested service. (0x5AA)
+host_after=
+SERVER_CLOSED
+HEAD=c0674cb8b BROWSER_LEG_EXIT=0
+legs_summary compile=0 served=0 npm=0 browser=0
+head=c0674cb8b ended_utc=2026-12-15T18:00:25Z
+host_after=FREE_GB=1.52 COMMIT_GB=0.16 BUSY_NODE=0 PYTHON=1 CHROME=1

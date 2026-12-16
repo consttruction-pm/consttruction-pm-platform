@@ -1,0 +1,11 @@
+TOOLS-003 final-head legs (compile, served witness, Chromium witness)
+HEAD=5cef18e10
+prev_measured_head=948f6b96b (compile sweep, npm test four legs, merge attribution)
+started_utc=2026-12-15T06:23:16Z
+gate round=1 FREE_GB=1.97 BUSY_NODE=4 PYTHON=6 CHROME=15 need_free>=2.4 ok=no
+gate round=2 FREE_GB=1 BUSY_NODE=4 PYTHON=6 CHROME=15 need_free>=2.4 ok=no
+gate round=3 FREE_GB=0.96 BUSY_NODE=4 PYTHON=6 CHROME=23 need_free>=2.4 ok=no
+gate round=4 FREE_GB=1.59 BUSY_NODE=5 PYTHON=6 CHROME=22 need_free>=2.4 ok=no
+gate round=5 FREE_GB=0.35 BUSY_NODE=6 PYTHON=6 CHROME=15 need_free>=2.4 ok=no
+gate round=6 FREE_GB=1.72 BUSY_NODE=6 PYTHON=6 CHROME=15 need_free>=2.4 ok=no
+gate round=7 FREE_GB=1.1 BUSY_NODE=6 PYTHON=6 CHROME=15 need_free>=2.4 ok=no

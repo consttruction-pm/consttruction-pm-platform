@@ -1,0 +1,41 @@
+TOOLS-003 fifth-merge attribution — merge commit 1f8ff7b6a (1f8ff7b6a025fe3eff21ac694790509214165203)
+generated_utc=2026-12-15T22:06:47Z
+
+parents:
+  branch  466a1554f docs(tools003): the walk's pass record in audit 4, and audit 7 says wh
+  main    fa6d97304 feat(ai-assistant): check_compliance over the Project Checker rule set
+  main before this merge = 45438e72a = the tree the previous merged head 790e2a562 was built against
+
+main's incoming delta (45438e72a -> fa6d97304): 68 files {'src': 8, 'tests': 3, 'apps_web': 17, 'docs': 40, 'other': 0}
+commits carried: feat(ai-assistant): check_compliance over the Project Checker rule set (#2483), register(schedule-check): row the witness that landed with no ledger entry (#2472), CB-36: the Dictionaries rail opens Help's two code dictionaries over the stored contract (#2482), SC-31 — the manual-deletion sentence reaches the operator, and the six kinds it names are accounted for (#2478)
+this unit's delta over the merge (45438e72a -> merge): 178 files {'src': 15, 'tests': 18, 'apps_web': 27, 'docs': 118, 'other': 0}
+files main and this branch both touched: apps/web/src/main.ts, apps/web/src/workspace-desktop-shell.ts, docs/workspace/evidence/v26-keyboard-parity-2026-12-01/cubi-shortcut-catalogue.tsv, src/construction_pm/deployment/production_runtime.py, src/construction_pm/preview/runtime.py
+
+resolution honesty:
+  predicted_clean_tree=c577fb63290d14b24621d8d52034ae9cb5fb49fc
+  resolved_tree_differs_from_merge_tree_prediction_in=1 paths: docs/workspace/evidence/v26-keyboard-parity-2026-12-01/cubi-shortcut-catalogue.tsv
+  conflicted_paths=1 (expected 1: the generated shortcut catalogue; every code path auto-merged)
+  conflict_markers_left_in_merged_files=0 []
+  catalogue_dropped_line_column_identical_to_branch_parent=True
+  catalogue_dropped_line_column_identical_to_main_parent=True
+  catalogue_rows_in_merged_tree=26
+
+survival, blob by blob:
+  main_files_verbatim_in_merge=63 of 68
+  branch_files_verbatim_in_merge=110 of 115
+  migrations_py_in_main_delta=False
+  registry_steps main=52 tail=['50:leveling-log-register', '51:oauth-authorization-server', '52:ai-action-idempotency-column']
+  registry_steps branch_parent=53 tail=['51:oauth-authorization-server', '52:ai-action-idempotency-column', '53:external-application-dictionary']
+  registry_steps merged=53 tail=['51:oauth-authorization-server', '52:ai-action-idempotency-column', '53:external-application-dictionary'] — the tail stays this branch's 53 because main added no step
+  step_53_present_in_merged_migrations=True
+  merge_tree_exit=1 (1 corroborates that git itself saw a conflict, and it was the one path above)
+
+this unit's behaviour markers after the merge:
+  openMenuBeforeRender_in_merged_shell=3 (the menu-carry fix)
+  external_application_string_occurrences_in_routes_py=3
+  wsgi_external_applications_clause=1 wsgi_project_checker_clause=1
+  mains_ai_assistant_surface_survives_in_merged_main_ts=True
+
+consequence for the gates: src, tests and apps/web/src all moved across this merge, so no leg carries
+from 790e2a562. The five legs run again on this head, and 790e2a562 stays in the record as the tree the
+fourth merge measured, with its own transcripts under that SHA.

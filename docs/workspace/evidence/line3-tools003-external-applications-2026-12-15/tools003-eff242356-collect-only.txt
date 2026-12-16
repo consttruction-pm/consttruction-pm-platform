@@ -1,0 +1,1 @@
+aborted by the same stop before pytest finished its collection pass; the file is kept to show the leg was launched, not to show a count
