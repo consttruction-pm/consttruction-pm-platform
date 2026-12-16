@@ -99,6 +99,9 @@ export const COMMAND_HELP_ROWS: Readonly<Record<string, string>> = Object.freeze
   // The same dialog reached through its command id, which is how the shortcut
   // catalogue (Help's <Shift>+<F9> chord, ENG-KEY-K133) dispatches it.
   "dialog.level-resources": "ENG-WS-LEVELING",
+  // Help's F1 on the Monitor Thresholds dialog lands on the thresholds topic, the same page that
+  // carries the dialog reference printed p.103 of 187.
+  "dialog.monitor-thresholds": "ENG-WS-THRESHOLDS",
   "project.baselines": "ENG-WS-BASELINES",
 
   // Dictionaries and tools.
@@ -233,6 +236,13 @@ export const NO_OFFICIAL_TOPIC: Readonly<Record<string, string>> = Object.freeze
   // the served endpoints, the catalogue bounds and the drive — is recorded in
   // docs/workspace/evidence/line3-audit-followup-2026-12-07/global-change-definition-register.md.
   "tools.global-change": "Help Ch.11 names Tools > Global Change but the traceability set records no command topic for it; the register is evidenced in the line 3 global-change witness",
+  // Help v26 gives Tools > Monitor Thresholds a dialog page of its own ("Monitor Thresholds dialog
+  // box", engineering-v26 pages.txt:33364-33375, printed p.103 of 187) and a procedure
+  // ("To monitor all thresholds at once", :16862-16880, printed pp.46-47 of 61), and the shell
+  // renders all five named controls from that page. The traceability set still carries no command
+  // topic row for it, so the command cannot cite a row it does not have; the behaviour is
+  // contracted by the served p6-thresholds register and witnessed by e2e/monitor-thresholds-v26.mjs.
+  "tools.monitor-thresholds": "Help names the dialog at pages.txt:33364 and the procedure at :16862, but the traceability set records no command topic row for it; the window runs on the served threshold register",
   // Help's hot-key page (printed p.16) binds Alt-T, Z to Tools > Summarize and its fly-outs to
   // Open Projects / All Projects, and the roll-up procedure is described in the summary-service
   // chapter, but the traceability set carries no command topic row for either. The behaviour is
