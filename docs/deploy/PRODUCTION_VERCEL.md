@@ -5981,3 +5981,82 @@ connection, no DDL, no write, no setting changed, no env file edited, no secret 
 still present in order, the additions are 48 non-blank lines and they all sit in this one new
 row, and the committed blob measures 5,983 LF lines and 497,889 bytes over 55 `## ` rows with no CR
 pair and one trailing newline (@`doc-row-exactness-2481-landing.json`).
+
+## 2026-12-16 15:55Z -> 16:07Z — the cold-boot gap is bounded, four explanations are now excluded by measurement, and exactly one mechanism is left standing
+
+**The measurement.** `registry-parity-gap-52.py` boots this repository's `PRODUCTION_STEPS` into scratch schemas on the loopback cluster and fingerprints each one, then compares the result with the shape the deployed endpoint publishes. Seven shapes, one of them production's:
+
+| shape | tables | fingerprint |
+| --- | --- | --- |
+| registry through 52 | 154 | `ecb09daab5aff8af` |
+| registry through 53 | 156 | `438935301524b734` |
+| registry through 54 | 157 | `a26168117d62091b` |
+| registry through 55 | 159 | `89f8241d1e74e1bb` |
+| through 52 + the three summarize statements | 156 | `0bf5edcddbf59896` |
+| through 52 + all six recorded statements | 156 | `0bf5edcddbf59896` |
+| production `/ready` | 156 | `421eb7f3d904642b` |
+
+Production equals none of them (@`registry-parity-gap-52-1797437222.json`: 14 verdicts, 21 controls, `pass true`). The headline 156-vs-159 difference was never the puzzle: steps `53 external-application-dictionary`, `54 ai-coaching-session-store` and `55 summarize-store-registers` contribute 5 relations the served deployment does not have, because it runs commit `1cbb18702` while main's registry declares 55. The puzzle is that production reports version 52 and 156 tables, while a local boot to that same version holds 154.
+
+**Four explanations, each read rather than argued.** *The hash function has not moved*: `schema_fingerprint` plus `_FINGERPRINT_QUERY` are 993 characters and digest to `7fa0d2150a930b62` at both the served commit and this one (@`registry-parity-gap-52-1797437222.json`, `fingerprint_hashes_are_comparable_across_versions`), so the six local hashes above are comparable numbers. *The DDL has not moved*: `summarize_persistence.py` has exactly 1 version in git, `c556d6ebd` on 2026-12-09, and its blob is `e5adf18fff6b` at both `1cbb18702` and HEAD (@`registry-parity-gap-52-1797437222.json`, `the_replayed_ddl_is_the_deployed_ddl`). *The three activity_master columns are not the residual*: the 2026-12-14 DDL ran 6 statements, not three (@`migration-ddl-1797215148.json`), and its three `ALTER TABLE activity_master ADD COLUMN` lines are already satisfied by a cold boot through 52, which holds 27 columns in the witness's own order, so replaying all six adds 0 columns and lands on `0bf5edcddbf59896` - the same fingerprint as the three-statement replay. Withholding one of those ALTERs changes nothing either (5 statements replayed, still `0bf5edcddbf59896`), which is what a no-op looks like. *The step SQL has not moved*: `migrations.py` differs between `1cbb18702` and HEAD by 113 insertions and 0 deletions, the served file declares 52 steps - production's own reported version - and those names are a prefix of HEAD's 55.
+
+**What that leaves.** One mechanism, and it is now nameable. Across 17 files this repository runs 52 `(table, column)` pairs through runtime `ADD COLUMN IF NOT EXISTS` paths that no registry step owns. Exactly 1 of them is missing from the six-statement shape: `enterprise_dashboards.title`. It is missing because nothing in the registry creates `enterprise_dashboards` at all - its `CREATE TABLE` lives in `enterprise_dashboard_repository.py` behind an advisory lock - so if the deployed database has that table, the fingerprint difference has a mechanism that local evidence can neither confirm nor deny. The deployed `/ready` publishes `components, pool, schema, status`: counts, hashes, version and a drift object, never a table or column list (@`alias-contract-v3-1797294416.json`, read 2026-12-15T00:26:56Z against `cubi-web-preview-git-main-foroughichamshir-7811.vercel.app`). What it does publish is a drift *class*: `structural 0`, `checksum 0`, `revision 1` with `project-lifecycle` recorded at revision 1 against the registry's 2.
+
+**What would close it.** One read-only dump from the deployed database - `SELECT table_name, column_name, data_type, is_nullable, column_default FROM information_schema.columns WHERE table_schema = 'public'` through an operator-provided connection, which this line has never had - or the next deploy, whose boot would report the shape from the inside. Until then the gap stays open, recorded with the 6 shapes it is not and the one relation it may be. This row changes no status.
+
+**Recorded, not edited.** The previous row's closing stamp reads `1806Z`; measured from that squash's own commit epoch the landing was 14:36Z UTC, and this machine runs +0330, so the published figure is local time labelled Z. It is corrected here rather than in place because #2494's merge and landing instruments pin the blob that carries it (@`merge-2494-1797435034.json`, @`landing-proof-2494-1797435993.json`), and a witness row whose artifact chain no longer reproduces its own document is worse than one with a wrong minute.
+
+**Not claimed and not touched.** No production connection, no DDL, no write, no setting changed, no env file edited, no secret in any artifact: the production side of every comparison above is a read of a witness artifact, and the local side is 7 loopback schemas the instrument drops in its `finally` block. The registry is unchanged by this row - #2481 landed version 55 as `de89f2420df7` and #2494 landed its witness as `3bd13bd2d05c`, 29 files moved between them, and main's `migrations.py` still ends at 55.
+
+`docs/deploy/PRODUCTION_VERCEL.md` is the only file this row changes. main's 5,983 lines are all
+still present in order, the additions are 20 non-blank lines and they all sit in this one new
+row, and the committed blob measures 6,014 LF lines and 503,667 bytes over 56 `## ` rows with no CR
+pair and one trailing newline (@`doc-row-exactness-gap.json`).
+
+## 2026-12-16 16:54Z -> 19:37Z — the /login edge-cache row re-verifies across a replaced entry, and replaying all 44 registries in the repository's history bounds the cold-boot gap from the other side
+
+**The measurement.** Two read-only instruments re-took row 55's work after #2497 landed: `post-landing-witness-2497.py` (16:54Z: two `vercel` reads, one `/api/health/ready` GET, git reads) and `login-edge-cache-recheck-2497.py` (18:42Z: 8 HTTPS requests, two `vercel` reads, git reads). 0 writes between them (@`post-landing-witness-2497-1797440060.json`: 11 verdicts, 8 controls; @`login-edge-cache-recheck-2497-1797446530.json`: 10 verdicts, 18 controls, 14 identity checks of which 13 are positive assertions and one is stated as a negative, `pass true`).
+
+**Row 55's eight reads, re-taken.** The published cell is copied out of that row's own table, the live cell out of the artifact, and the last column is computed here from the pair - status, edge state, cache-control, byte length, body digest:
+
+| read | published 2026-12-15 | re-measured 2026-12-16 | agrees on |
+| --- | --- | --- | --- |
+| `GET /login` | HIT, age 37,346, 22,054 B, `d9c226465e6e` | HIT, age 942, 22,054 B, `d9c226465e6e` | all five |
+| `GET /login?bust` | HIT, age 37,347, 22,054 B, `d9c226465e6e` | HIT, age 943, 22,054 B, `d9c226465e6e` | all five |
+| `HEAD /login` | HIT, age 37,350, - B, `-` | HIT, age 944, 0 B, `e3b0c44298fc` | all five |
+| `GET /login with the etag` | HIT, age -, 0 B, `e3b0c44298fc` | HIT, age -, 0 B, `e3b0c44298fc` | all five |
+| `GET /login with a planted etag` | HIT, age 37,351, 22,054 B, `d9c226465e6e` | HIT, age 944, 22,054 B, `d9c226465e6e` | all five |
+| `GET /` | HIT, age 3,219, 5,063 B, `6ac8eae2fcdf` | HIT, age 942, 5,063 B, `a517235576b6` | not: body hash |
+| `GET /enterprise` | MISS, age 0, 776 B, `2241b54e21b3` | MISS, age 0, 776 B, `2241b54e21b3` | all five |
+| `GET /api/health/live` | MISS, age 0, 15 B, `a29ee2b15c49` | MISS, age 0, 15 B, `a29ee2b15c49` | all five |
+
+The bust token differs by design: that row sent `cubibust=d15a3108`, this re-send sent `bust=7f36ff5b`. The dashes in that row's `HEAD /login` cell are what it recorded for a bodyless response, and this re-send hashed the empty body, which is the same object. 7 of the eight agree on all five compared fields. The one that does not is the root document, which now hashes `a517235576b6` where the row read `6ac8eae2fcdf` at the identical length of 5,063 B - 1,123 paths did change between the two served commits - and this instrument attributes nothing further to `/` than that its digest moved while its length did not. `/login` did not move at all, because `apps/web/login.html` is one blob at both of those commits.
+
+**The prediction, observed.** Row 55 closed by saying that a change to the sign-in page reaches a user only when a new deployment replaces the entry, that the response header does not do it and that a query parameter does not do it. At 16:54Z the alias that follows main served `dpl_7aPZVRZfshFg4fqBN468o6QdRMU3`, built from `59a3d1a29`, target `production`, `READY`, `createdAt 16:46:37Z`; the entry that row measured belonged to `dpl_9jhNkd3gzofarPFfWJqayYd1mQ13` built from `1cbb18702`. The live `/login` now carries `last-modified 16-Dec-2026 18:26:57Z`, which is 6,020 s after that deployment's own creation, and its age clock restarted: the row's drift read at 05:09:54Z recorded `45,613`, against 942 s here. Both figures are published rather than reconciled, because a build's `createdAt` and an object's `last-modified` are different clocks and attributing the 6,020 to one of them needs Vercel-internal data this line cannot read. What the reads do settle is the mechanism: the replacement happened, `no-store` did not prevent it, and `age` still reports the edge's own elapsed seconds against `last-modified` - each of the 5 reads that carry both headers is short of it by one second or by none.
+
+**The body, byte for byte.** 22,054 B, 468 LF lines, no CR pair, `sha256[0:12]` `d9c226465e6e`, blob `87aaf6b8494c` - identical at `1cbb18702` and at `59a3d1a29`, with `git cat-file -s` agreeing on the length and the served `content-length` agreeing on 22,054.
+
+**The cited config, line for line.** `apps/web/vercel.json` is 274 LF lines of 5,876 B digesting to `af4bf5b4a254`, blob `e1ac7e895a4e`, the same blob at both served commits, so nothing between them moved it. That row cites line windows instead of quoting the file, so the windows were re-read from the committed blob: lines 178-197 hold a login rule with `no-store`, `nosniff` and `DENY`; lines 199-218 hold `/login.html` with `no-store`; lines 100-103 look like a rewrite mentioning login. The file's own `no-store` lines are [139, 152, 173, 182, 203, 224, 233, 242, 251, 260, 269] and the lines naming a login rule are [65, 66, 101, 102, 178, 199].
+
+**Production moved, so row 56's read is now historical.** version 52 -> 55, tables 156 -> 159, `current_hash` `421eb7f3d904642b` -> `cfaa1cdd051c245b`, `recorded_hash` equal to it, 0 structural and 0 checksum drift items and 1 revision item: step 5 `project-lifecycle`, deployed ledger revision 1 at `fd930754ba53` against this registry's revision 2 at `31e9fec9fa71`. `components` reports the database healthy, `pool` {"idle": 1, "live": 1, "max": 2, "pooled": 1}, and the registry blob at the served commit is `6b7e4aef8667`.
+
+**The gap bounded from the other side.** `registry-parity-vintage-55.py` checked out each of the 44 commits that ever touched `src/construction_pm/deployment/migrations.py` and let each one's own module decide what was pending - a fresh process per era, one scratch schema on the loopback cluster, and a provenance guard that makes the child refuse any import not inside the checkout it was pointed at (@`registry-parity-vintage-55-1797447582.json`: 11 verdicts, 13 controls, `pass true`). The chain's first era is 6c25964a4 (2026-11-21): 12 steps, 58 tables, `59aaa24ed98b1eff`.
+
+| shape | tables | columns | fingerprint |
+| --- | --- | --- | --- |
+| cold boot at main tip | 159 | 1,611 | `89f8241d1e74e1bb` |
+| 44-commit replay chain | 158 | 1,583 | `f4f83662af58e373` |
+| production `/ready` | 159 | not published | `cfaa1cdd051c245b` |
+
+**What that excludes.** No historical registry reproduces production. The chain ends at `f4f83662af58e373` and 158 tables, production is `cfaa1cdd051c245b` at 159, and the cold boot `89f8241d1e74e1bb` matches neither, so "production was simply migrated by an older registry version" is now measured false instead of argued. The chain applied 54 of the versions it could see and never applied version 45: 5 era boots report that step failing with `UndefinedColumn:42703`, 12 raised inside the historical code itself, and 27 returned a report with no failure field at all. The registry's API is not stable across 44 commits, so what the historical code could not answer is recorded as a gap rather than guessed at.
+
+**What it adds.** Two step identities moved in that history, and the replay shows what the move costs. Version 24 is recorded as `universal-ai-gateway-registry` by the chain at checksum `916789e7da77a518` and as `cost-expense-register` by a cold boot at checksum `2534e889fd31d840`, while `body_hash` is `238547902fc1643d` in **both** - and `universal-ai-gateway-registry` itself now lives at version 45 with checksum `86a907be0232ec10`. So `body_hash` is not a step identity, which is the same property that lets revision 1 -> 2 call step 5 changed for the deployed ledger while every local model records revision 2 and checksum `31e9fec9fa71`; neither model can reproduce production's recorded `fd930754ba53`, so the residual is historical rather than current-registry. The distance that is left is column-level: a cold boot holds `p6_expense_audit` plus 28 columns across 6 relations (`ai_gateway_audit_event`, `ai_gateway_invocation_idempotency`, `p6_expense`, `p6_expense_audit`, `p6_resource_assignment_period_value`, `user_security_profiles`) that the replay chain does not, and the deployed endpoint publishes no column list to compare against.
+
+**Recorded, not edited.** Four things about this row's own making. (1) The closing stamp is UTC at authoring time (19:37Z); this machine's clock would have printed 23:07Z here, which is the same defect the previous row recorded for the `1806Z` stamp above it. (2) `post-landing-witness-2497.py` recorded 503,666 bytes for a document `git cat-file -s` measures 503,667, because its `subprocess` read was stripped: short by 1, an instrument defect named here rather than smoothed over, and its read path now keeps the bytes. (3) That instrument's `pass false` lists exactly the three drift verdicts - recorded shape, alias deployment, served commit - because main genuinely moved between its baseline artifact and its live read; those three reds are this row's finding, not a failed measurement. (4) Three earlier era-replay artifacts are parked by name with their reason (`*.superseded-broken-ledger-pin.json`, `*.superseded-39-of-44-era-boots-died.json`, `*.superseded-no-provenance-guard.json`) so no later instrument can read one as the newest evidence.
+
+**Not claimed and not touched.** No production connection beyond the public health endpoint, no DDL, no setting changed, no env file read or written, no secret in any artifact, nothing under `apps/web/**` touched. The two remedies row 55 offered for `/login` - route it through the function, or keep it static with a short `max-age` and `must-revalidate` in `apps/web/vercel.json` - both live in `apps/web/**`, outside this line's boundary, and stay owner decisions. The canonical-origin question, the absent Pages site, and the read-only deployed-database inventory remain open and are not narrowed by anything above.
+
+`docs/deploy/PRODUCTION_VERCEL.md` is the only file this row changes. main's 6,014 lines are all
+still present in order, the additions are 30 non-blank lines and they all sit in this one new
+row, and the committed blob measures 6,062 LF lines and 513,739 bytes over 57 `## ` rows
+(@`doc-row-exactness-login.json`).
