@@ -2451,3 +2451,342 @@ with the same cause and owner named.
   the dataclass field. Both are cited where they are now true (`:76-81` / `:80` for the key, `:33`
   for the field and `:78` for the stored column) across the two harnesses, three src files, one test
   file and both verdict rows.
+
+## CB-37 — a reopened window answered with the last visit's outcome in seven more families (2026-12-16)
+
+- **Authority**: Help v26 gives each of these surfaces as a command that *opens* it and as a dialog
+  page of its own, and each page decides what belongs to the visit rather than to the register:
+  Tools > Report Wizard (`docs/reference/help/engineering-v26/pages.txt:3873-3874`, "Starts the
+  Report Wizard.", the same row again at `:5590`, and the `Report Wizard button` page at `:41617`;
+  chord `Alt-T,W` at `:2191`), Tools > Summarize (`:3729`, `Alt-T,Z` at `:2179`, procedure page
+  "Summarize project data" `:23478`) and Tools > Level Resources (`:3705`, "Opens the Level
+  Resources", `Alt-T,L` at `:2176`; `Shift+F9` at `:2262` and
+  `docs/reference/help/user-guide-v26/pages.txt:2084`). The Level Resources dialog page (printed
+  pp.94-95 of 187, `pages.txt:32892-32960`) is nothing but the operator's leveling *preferences* —
+  "Preserve minimum float when leveling" (`:32925`), "Max percent to over-allocate resources"
+  (`:32941`), the Leveling Priorities area (`:32946`) — and documents no run output at all, so a
+  reset that dropped the settings would contradict the page while clearing the log a Run writes
+  cannot. The two report families are registers with inline editing: Report Groups (printed p.127,
+  `:34616`; menu row `Reports > Report Groups` `:3843`, chord `Alt-T,P,G` `:2189`) says "To change a
+  report group name, double-click it" (`:34621`), so an uncommitted rename belongs to the visit that
+  started it, and Batch Reports (printed p.27, `:29445`; menu row `:3849`, chord `Alt-T,P,B`
+  `:2190`) words a batch rename the same way (`:29452`) while listing "Report Name: Lists names of
+  reports included in the selected batch report" (`:29453`) — the member list this unit clears with
+  the visit, whose *outcome* belongs to Run Batch (printed p.139, `:35201`). Select a Portfolio
+  (printed p.145, `:35522`; menu rows `Select Project Portfolio` `:2853` and `File > Select Project
+  Portfolio` `:4081`, chord `Alt-F,L` `:2062`) lists "Portfolio Name: Lists all portfolios the user
+  has access to" and "OK: Click to select the highlighted portfolio" (`:35525-35526`), so a
+  selection abandoned by a dismiss is the visit's, not the next read's answer. Publish layouts is
+  the same shape: Select Activity Layouts to Publish (printed p.147, `:35611`; menu rows `Publish >
+  Activity Layouts` `:3899` and `Tools > Publish > Activity Layouts` `:5498`) lists "the activity
+  layouts available to publish" and takes picks through "Select" (`:35616-35617`), with Select
+  Layouts to Publish at `:35899` (printed p.153). Resource Codes or Role Codes (`:34883`, printed
+  p.133) is CB-36's page, re-guarded by this harness. The shipped labels already follow Help
+  (`Select Project Portfolio…` with `Alt+F, L` at `workspace-desktop-shell.ts:1133-1136`, `Report
+  Groups…` / `Batch Reports…` at `:1620-1621`); only the internal dialog ids are shorter
+  (`select-portfolio`, `publish-activity-layouts`, `report-batches`), which is exactly why an
+  exact-title search over the corpus first missed these pages.
+
+- **BEFORE, measured rather than inferred**: every open path patched only
+  `{ busy: true, error: null }` over the state it already held — `apps/web/src/main.ts:4246`
+  (wizard), `:4360` and `:4383` (publish layouts), `:4603` (groups), `:4742` and `:4799` (level),
+  `:4869` and `:4909` (portfolio), `:4962` and `:5003` (summarize), `:5060` (batches), with the
+  dictionaries already at `:4507`/`:4548` on top of their own rule — and the read then wrote its
+  answer onto a state that still carried the previous visit.
+  Concretely: the report wizard reopened on whatever step it was abandoned on, still showing the
+  earlier run's definition preview; Level Resources and Summarize reopened with the *previous*
+  run's `result` / `runError` rendered as the answer to the read that had just been issued; Report
+  Groups reopened with a half-typed name and a row still drawn as being renamed; Report Batches
+  reopened with a draft and one specific earlier Run's per-member outcome table; Select Portfolio
+  kept the radio the operator had moved and dismissed. This is the CB-36 defect class
+  (`dictionaryReadResult`, `apps/web/src/workspace-code-dictionary.ts:94`, called at
+  `apps/web/src/main.ts:4557`) reproduced across seven more families — the dictionaries were
+  already correct, which is why the open path keeping the listing visible during an in-flight read
+  is precedent here and not an oversight.
+
+- **Fix**: each family now owns a named read-result rule, and `main.ts` calls it on both halves of
+  the read — success replaces the one-shot outcome fields, failure clears them too but keeps the
+  last-good listing:
+
+  | rule | file | call sites | what a read answers |
+  | --- | --- | --- | --- |
+  | `reportWizardReadResult` | `workspace-report-wizard.ts:358` | `main.ts:4252` | starts at the subject step with an empty draft; the preview clears on success and on failure |
+  | `reportGroupsReadResult` | `workspace-report-organizations.ts:309` | `main.ts:4650` | the inline rename ends; a failed read keeps the outline so a transport blip empties no register |
+  | `reportBatchesReadResult` | `workspace-report-organizations.ts:327` | `main.ts:5107` | draft and the last Run's per-member results are one-shot |
+  | `levelResourcesReadResult` | `workspace-level-resources.ts:288` | `main.ts:4789`, `:4748` | `result` / `runError` clear; Help's leveling preferences and the catalogue stay |
+  | `summarizeReadResult` | `workspace-summarize.ts:428` | `main.ts:5009`, `:4968` | the same split for the roll-up |
+  | `publishLayoutsReadResult` | `workspace-publish-layouts.ts:116` | `main.ts:4407` | the register follows the read, the session's written files stay, picks the register dropped go |
+  | `portfolioReadResult` | `workspace-portfolio.ts:173` | `main.ts:4916`, `:4875` | rebuilt from the answer through `portfolioDraftKey` |
+
+  A blanket `state = null` would have been wrong for exactly three fields — the leveling settings,
+  the WBS ceiling, and `publish-layouts`' `written` list (the dialog's own proof of what it
+  downloaded this session) — so the rules are per-family merges, not a shared reset.
+
+- **Tests**: `apps/web/src/workspace-dialog-open-state.test.ts` (new, 9 tests) is the mechanical
+  guard. It enumerates the dialog state variables `main.ts` declares (`^let (\w+State): \w+ | null
+  = null;`, nine hits, `currentWorkspaceState` excluded as not a dialog) plus the
+  `codeDictionaryStates` family, and asserts set equality against the families the register names;
+  it enumerates `export function (\w+ReadResult)\(` across the non-test `src/*.ts` files (exactly
+  eight) and requires each to be exported from its module, imported by `main.ts`, and called. A
+  ninth window added without answering the read question therefore fails rather than shipping.
+  Negative controls proved the guard bites: planting a ninth `let …State` declaration, and restoring
+  the two pre-fix behaviours, each turned it red with the named message while collecting the same 9
+  tests, and the sources came back byte-identical under `sha256sum -c`. One control found a real
+  flake in the first draft: the wizard assertion compared the returned draft to
+  `defaultReportWizardDraft("p-new")` and passed by luck, because `reportWizardDraftId` stamps
+  `Date.now().toString(36)`; it is now time-insensitive and pins the `wizard-pnew-…` shape
+  separately. Targeted family suites 92/92, `tsc -p tsconfig.build.json` and `tsconfig.test.json`
+  exit 0, `e2e/harness-selectors.test.mjs` 2/2.
+
+- **Witness (run 12, the green run on the merged head `dc88c495e`)**: `status passed`, 10 pass / 0 fail over the
+  eight windows (report-wizard, report-groups, report-batches, level-resources, summarize, publish-activity-layouts, select-portfolio, resource-codes), captured 2026-12-16T14:58:31.222Z to 2026-12-16T15:00:48.345Z against the preview this
+  harness booted itself at http://127.0.0.1:52257. `gitHead` = `testedCodeSha` = `dc88c495eac9e13675ad23688253520882f93fde` and
+  `appsWebStatusAtCapture` [] - the tree was clean when the browser started, so the
+  artifact credits this commit's own served bundle. Exceptions 0, console errors 0,
+  API failures 0; 6 requests of which 5 mutate
+  (POST /api/projects/preview-rps-01/open, POST /api/projects/preview-rps-01/p6/schedule/settings, POST /api/projects/preview-rps-01/p6/schedule/snapshots, POST /api/v1/schedule/query, POST /api/projects/preview-rps-01/p6/summarize).
+  Per family, from the recorded marker maps and with every count read from the artifact's own fields: the wizard's
+  4-line definition preview comes back a `p` note with
+  0 preview lines and 0 chosen rows; the typed group name `CB37RENAME` is
+  `""` on reopen with the inline rename closed (`editedRow` null), and the batch
+  draft `CB37BATCH` likewise empties with 0 members and 0 run results;
+  **Level Resources ran and left 1 log node, and on reopen the log, the
+  0 move rows and the refusal sentence are all empty (`lrResult` 0,
+  `lrError` "") while the typed preference `7` survived**, which
+  is the assertion runs 1-5 could not reach; the finished Summarize roll-up (`Scope open_projects: 1 project(s) written, 0 failed, 1 rows …`) is not the
+  next visit's answer (`summarizeResult` 0) and the WBS ceiling `1` stayed;
+  Publish Layouts - the family CB-37 must not clear - held 1 register row, its `project` pick
+  (1 picked) and its 0-item written-file list; Select Portfolio came back on
+  `all` (portfolioCurrent=all) after a radio move to `industrial` was abandoned, over
+  4 rows; the code-dictionary editor went from `CB37STALE` to `""`.
+  Runs 7-11 were refused at the preflight on free RAM (0.84, 1.75, 2.17, 2.18, 2.19 GB) without a browser starting. Frames: 14 captured,
+  `duplicateFrames` = 2 (03-wizard-reopened, 11-summarize-reopened-without-the-result) - the summarize pair shares one composited frame, so that claim rests on the marker maps and the disclosure the renderer prints, not on the PNGs.
+  Runs 1-5 (driver and product reds), the refused runs 7-11 and the run-6 bundle on the pre-merge head are parked outside the bundle by name, so nothing here is a re-labelled red.
+
+- **Register obligation**: `dialog-open-state-v26` enters
+  `docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv` as the spec row, and
+  `docs/workspace/evidence/dialog-open-state-v26-2026-12-16/summary.md` is regenerated from the
+  artifact by `docs/qa/tools/v26-help-parity-audit/dialog-open-state-v26-evidence-summary.mjs`,
+  which re-derives every reopen claim from the recorded marker maps. It was exercised against a
+  synthetic artifact through 21 named tamppers plus the green baseline: 1 rendered, 21 refused, 0
+  unexpected.
+
+- **Boundary, recorded not glossed**: the preview answers `/p6/level-resources`,
+  `/p6/schedule/settings`, `/p6/summarize`, `/p6/layouts/{scope}/…` and `/api/session/portfolio`, so
+  those families are witnessed over a real register. It serves no `/reports/groups` or
+  `/reports/batches` route anywhere in `src/construction_pm`, so scenarios 3 and 4 necessarily
+  witness the failed-read half in the browser (the typed draft and open rename end, the listing is
+  kept) while the last-good-listing half is proved by the guard test's fixtures; the artifact writes
+  `registerBacked` for each so the summary cannot present an empty register as a populated one. The
+  absent routes are a backend gap, not a missing authority: Help documents both dialogs (Report
+  Groups at `pages.txt:34616`, printed p.127, and Batch Reports at `:29445`, printed p.27), so
+  register population for the two report families remains an open item outside this unit's scope.
+
+- **Not flipped**: no keyboard row changes verdict in this unit. `ENG-KEY-K104` and `ENG-KEY-K105`
+  are the only BLOCKED rows that touch these windows, and both already record that their blocker is
+  Help's parent letter `P` being spoken for twice over plus the absent Display Options bar —
+  "K104 is not flipped on this witness alone" — which an open-state witness does not address.
+  `K023` / `K033` remain BLOCKED behind line 3's open #2355.
+
+- **Citations repaired before the unit's text shipped**: an early draft of this entry, of the PR body
+  and of the renderer's boundary section stated that `Select Portfolio`, `Publish Layouts`, `Report
+  Groups` and `Report Batches` had no Help dialog page. That was a search artifact: the corpus titles
+  them *Select a Portfolio*, *Select (Activity/Tracking) Layouts to Publish* and *Batch Reports*, so an
+  exact-label grep returned nothing. A heading scan over `^[A-Z][^|]{2,70}dialog box$` found every page
+  (the line numbers are in the Authority bullet above), and the claim was rewritten in all three places
+  — including the live PR #2484 body, whose replacement was proved by a byte-identical round-trip. An
+  audit script then checked every `file:line` the entry quotes against the tree: 77 citations, 0 red.
+
+- **Landing**: implementation `f6c63a3e5`, harness `dc6385d32` / `955e04a77` / `503313d7b` / `1ea67e084`, single
+  merge of `origin/main` `72547d648` at `dc88c495e`, witness run 12 on that head, PR #2484 squash-merged as
+  `eb71f9b38` at `2026-12-16T15:19:13Z`.
+
+- **Witness run 1 (02:48:38.853Z, on 503313d7b): the gate fired and the driver went red.** 14 crossing
+  samples were logged before 02:48:38.853Z produced the first *sustained* window
+  (2.89/2.77/2.66 GB - crossing plus two confirmations 5 s apart, all at or above 2.5), and the watcher launched the
+  witness itself. It returned `witness exit=1` at 02:50:16.734Z: `PASS 1. each of the eight windows opens from its command and
+  settles on its own read` / `FAIL 2. a wizard preview chosen in this visit does not come back on reopen`;
+  status failed passed 1 failed 1 writes 2 exceptions 0 consoleErrors 0 5xx 0 dirty 0. The failure payload was wizardStepTabs=4 wizardDefinitionPanel=p wizardDefinitionLines=0 wizardChosen=0, and the only writes the browser made were POST /preview/login, POST /api/projects/preview-rps-01/open -
+  no monitor of the wizard's own contract was ever attempted.
+
+- **Cause: a driver fault, not a product red.** The harness set the subject `select` and dispatched `change`,
+  but the shell folds the form into the draft only when a step move happens
+  (`apps/web/src/workspace-desktop-shell.ts:3498` for the step tabs, `:3437` for Back/Next, both through
+  `readWizardFormFrom`); the product has no `change` listener. With `draft.subject` empty,
+  `reportWizardFields` returns nothing (`workspace-dialogs.ts:2008`), so no Add control is rendered (`:2024`),
+  no column is chosen, `reportWizardDefinitionPreview` legitimately returns null (`main.ts:4229`) and the
+  panel correctly renders the `p` note (`workspace-dialogs.ts:2083`). The `ul`/`p` assertions are the contract
+  and were not loosened - the driver had simply never asked the product to do anything. A second driver fault
+  sat behind it: the walk clicked two Add controls from one NodeList snapshot, though every accepted edit
+  re-renders the dialog (`main.ts:4266`), so the second click would have hit a detached node.
+
+- **Evidence-integrity finding from the same run.** The 2 screenshots were identical bytes
+  (`sha256/dc6ba0ea6792…` for both, first 12 hex): `Page.captureScreenshot(fromSurface:true)` handed back one composited frame
+  for two different page states, so a PNG could not be read as a record of its moment. `capture()` now waits
+  for committed animation frames under a bounded race and writes a per-capture digest plus
+  `duplicateFrames` into the artifact; the parked summary tool already digests frames, so the contract gains
+  fields only.
+
+- **Repair landed on the open PR, not in a follow-up.** `abd519ab1` - "CB-37: the wizard walk clicks the step the product reads, and frames are digested" - one file (dialog-open-state-v26.mjs),
+  10 hunks at lines 60/100/121/124/125/171/327/390/393/397, +47 -8, every hunk inside the driver and artifact-field windows. Static gate on that head: 11 product-side selector citations verified on their exact
+  lines, both new browser bodies compile, `assert()` calls 57 (unchanged), `node --check` 0, and the
+  hunk guard proved no change outside the driver and the artifact fields - the checker's own verdict: driver-only, every clicked selector product-emitted, both browser bodies compiling. `e2e/harness-selectors
+  .test.mjs` 2/2. Pushed, so PR #2484 is open merged=false head=abd519ab1 commits=6 files=9 and the two pinned paths are unchanged (docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv + docs/qa/tools/v26-help-parity-audit/dialog-open-state-v26-evidence-summary.mjs); the
+  rejected run-1 evidence moved out of the bundle by name to
+  `%LOCALAPPDATA/cubi-parked/cb37-witness-run1-rejected-503313d7b/` (artifact + frames), leaving
+  `docs/workspace/evidence/dialog-open-state-v26-2026-12-16/` absent from the repository until a green run writes it.
+
+- **Runs 2 and 3 (04:01:41Z and 04:10:11Z, on `abd519ab1`): no verdict, and the fault was the runner, not the memory.**
+  Both spawns returned `3221225786` (`0xC0000409`) about 2.3 s after launch with zero harness output, so neither
+  consumed a product claim; run 3's log also records a live `-p 1+1` probe answering `2` with exit 0 one second
+  before the same interpreter died. Bisection: `cb37-bisect2.mjs` (plain-exit 7, uncaught-error 1, loading the
+  preview module 0, harness boot `0xC0000409`), `cb37-bisect3.mjs` (a single `fetch`, an `execFileSync` git call,
+  and both together all exit 0), `cb37-bisect4.mjs` (a pure `setTimeout` loop died at 1878 ms, fetch loops at
+  1565/1874 ms in the same spawn shape). The fault is therefore the long-lived node grandchild of a detached
+  watcher, not RAM, PATH, `fetch`, or the harness; the Application log holds no `node.exe` entry, only two
+  `taskkill.exe 0xc0000005`. The fix is runner mode: the watcher writes `cb37-launch-request.json` and exits 0,
+  `cb37-preflight.mjs` re-measures head / free RAM / porcelain at launch (0 ok, 3 head moved, 4 RAM below gate,
+  5 porcelain drift), and the harness runs as a direct child of the tool shell. Controls, all live: the
+  pre-flight refused at 1.88 then 1.94 GB with exit 4; a pinned-SHA mismatch refused with exit 3;
+  `CB37_CONTROL=1 CB37_GATE=0.5` exercised the sustained branch into `cb37-launch-request.control.json` with every
+  artefact kept off the measured series; `cb37-parent-shape-control.js` survived 150 s and 361 fetches in the
+  direct-child shape (`LONG-CHILD-SURVIVED ms=150050 fetches=361 free_gb=2.34`, exit 0). The sustained rule proved
+  itself at 04:25:26Z too: a 2.50 crossing whose confirmations came back 2.51/2.47 was logged as "spike only" and
+  no witness launched.
+
+- **Run 4 (04:37:06Z, on `abd519ab1`): a real product red, in the half the unit tests cannot see.** `passed 2
+  failed 1 writes 2 exceptions 0 consoleErrors 0 5xx 0 dirty 0`, `FAIL 3. a typed group name and an open inline
+  rename end with the visit` with payload `the half-typed name survived: "CB37RENAME"`, and frames 04 and 05 came
+  back byte-identical (`sha256/dca9dddd579b9389` for both) — the reopened dialog was the same painted DOM, not a
+  re-derived one. Diagnosis: `reportGroupsReadResult` and `reportBatchesReadResult` do replace `draft` outright
+  (`workspace-report-organizations.ts:313`, `:333`), but `renderAppPreservingDrafts` (`main.ts:2238-2247`)
+  snapshots every editable field out of the DOM and writes it back, and these two outlines were the only dialog
+  families still missing from the exemption lists that already cover page-setup, check-schedule, report-wizard,
+  summarizeScope, resource-codes and project-codes. Fix `56b30cfc7`: `REPORT_ORGANIZATION_DRAFT_FIELDS` exported
+  from the owning module (`workspace-report-organizations.ts:357`, six names) and consulted identically on both
+  sides of the snapshot (`main.ts:2150-2151` and `:2149-2150`), plus the walk reordered to the sequence Help
+  documents — open the rename by double-click, then type (`pages.txt:34621`, `:29452`) — instead of loosening the
+  assertion. Two guard tests back it: one derives the mirrorable name set from shipped markup alone (extractor
+  negative control, idle == editing name sets, set equality against the export, non-vacuity, hidden and submit
+  names excluded, disjointness against the other families) and one reads both `main.ts` function bodies and
+  requires the exemption ahead of the write on each side. Mutation controls M1/M2/M3 each turned the pair red, and
+  the sources returned byte-identically under digest comparison. Gates on that head: suites 94/0, `tsc
+  -p tsconfig.build.json` and `-p tsconfig.test.json` exit 0, harness-selectors 2/2, bundle 8/8, renderer controls
+  1/21/0, citations 98/0.
+
+- **Run 5 (05:05:58Z, on `56b30cfc7`, sustained 2.60/2.53/2.57): the repair held and a third driver gap surfaced.**
+  `passed 4 failed 1 writes 5 exceptions 0 consoleErrors 0 5xx 0 dirty 0`. Scenarios 3 and 4 — run 4's targets —
+  are green and their before/after frames now have distinct digests (`dca9dddd579b9389` vs `3cba42975648d6a8`). The
+  new red is scenario 5 at `apps/web/e2e/dialog-open-state-v26.mjs:543`, "the previous run's leveling log is
+  presented as this visit's answer", and the two frames say the product answered correctly: 08 reads *Stored
+  settings, revision 1.* with the Last-run fieldset (verdict line, "The run moved no activities.", the register
+  note) and 09 reads *revision 2.* with no Last-run fieldset at all. The driver had blinked. `openLevelResources`
+  patches `busy: true` and renders before it awaits `loadLevelResourcesCatalogue` (`main.ts:4798-4801`), and that
+  pre-read frame still carries `[data-lr-result]` until `levelResourcesReadResult` clears it — while `settle()`'s
+  busy predicate knew only `wizardBusy` and `publishBusy`, two of the eight "Working…" notes the markup draws
+  (`workspace-dialogs.ts:2164`, `:2286`, `:2418`, `:2613`, `:2709`, `:2811`, `:2920`, `:3241`). Fix `1ea67e084`:
+  `probe()` declares the six missing family notes plus the union `busyNotes`, and `settle()` waits on the union, so
+  every reopen in scenarios 1-10 is judged on a settled frame rather than the first painted one; the two
+  level-resources assertions now carry the observed marker set in their message, which is what separates a driver
+  blink from a product answer in any future red. No assertion changed — `lrResult === 0`, `lrMoves === 0` and
+  `lrRunError === ""` stand as written — and the `assert()` call count is 57 before and after. Because the commit
+  touches exactly one file and zero `src` paths, and both tsconfig programs include only `src/**`, the 94/0 suite,
+  both `tsc` projects and the bundle gate measured on `56b30cfc7` carry to this head unchanged; the gates that do
+  cover the harness were re-run on it: `node --check` 0, harness-selectors 2/2, the scenario static audit 0
+  findings (attributes 25/25, named controls 16/16, 39 declared markers, 0 undeclared reads, 14/14 evaluate bodies
+  compiled with the negative control live, 230 sources / 6 912 855 bytes) and citations 113/0.
+
+- **Pin drift across the repair commits, and where rejected frames live.** The run-4 repair adds thirteen lines to
+  `main.ts` above every read-result call site, so each `main.ts` pin quoted in the BEFORE and Fix bullets moves by
+  exactly +13 from `503313d7b` to `56b30cfc7` and later (`cb37-repin.mjs` proved the uniform shift and the audit
+  script carries the shifted pins). Rejected evidence for runs 1, 4 and 5 is parked outside the bundle by name —
+  `cb37-witness-run1-rejected-503313d7b`, `cb37-witness-run4-red-abd519ab1`, `cb37-witness-run5-red-56b30cfc7` —
+  so no red frame can be presented as this unit's durable evidence.
+
+- **Merge of `origin/main` `72547d648` into the unit head, and what it moved.** Run 6 was green on `1ea67e084`, and
+  rule 2 then merged main once. That merge moves 18 paths under `apps/web` (11 modified, 7 added):
+  `main.ts` +114/-0, `workspace-desktop-shell.ts` +86/-4,
+  `workspace-administration.ts` +563/-1, and both `styles.css` copies
+  +12/-0 / +12/-0; the added set is `workspace-external-application-launch.ts`, `workspace-external-applications.ts`, `workspace-website-launch.ts` (3 modules), their
+  3 `*.test.ts` siblings, and `e2e/external-applications-v26.mjs`.
+  Those files are inside the bundle the eight-window census exercises, so run 6 does not carry: the witness runs
+  again on the merged head before any register row moves. `cb37-merged-head-gate.mjs` proves the merge took both
+  sides instead of trusting a clean checkout: 8/8 of the unit's files and 177/177 of main's keep byte-identical
+  blobs, and the one both-side file `apps/web/src/main.ts` is proved by line presence instead - 40 added
+  lines of mine and 114 of main's, `not_present_in_merged=0` and 0 respectively - while the resulting
+  tree equals git's own prediction (`merge_tree=11b366fc22` == `actual_tree=11b366fc22`). Controls were planted,
+  not assumed: the blob comparison discriminates on 8/8 mine and 177/177 theirs, the presence check against
+  `origin/main:apps/web/src/main.ts` reports missing=37 for my hunks (so it can see an absent side),
+  a pre-merge tree is shown unequal to the merged one, and `compile()` rejects a planted broken python file across
+  all 47 files (0 failures).
+
+  Gates re-measured on `dc88c495e`: the 8 unit suites are 94/94 and the 7 main-side
+  suites 297/297, with zero fails and zero skips on either leg (`SUITES files=15 tests=391 pass=391 fail=0 red_files=0 min_free_gb=2.27`); the
+  legs are counted apart so no single total can hide the other, and free RAM never went below 2.27 GB.
+  `tsc -p tsconfig.build.json`, `tsc -p tsconfig.test.json` and `e2e/harness-selectors.test.mjs` are 0 red over
+  3 checks (`GATES red=0/3 free=2.33GB`, free 2.33 GB at that moment - below the 2.5 GB precondition the owner set
+  for the browser, which is why no Chromium was started). The scenario static audit is `0` findings (attributes
+  25/25, named controls 16/16, probe declares 39, driver reads 25, undeclared reads=0, unread declarations=14, 14 extracted, 14 compile, negative control true, assert calls 57 unchanged from
+  run 1, 233 sources / 7003133 bytes). `cb37-citation-audit.mjs` is green only after `cb37-repin-merged.mjs`
+  relocated 42 of its 73 pins by their context windows (31 were already true) with deltas
+  43, 28, 70, 49, 52, and it re-runs clean for this render: 113 citations, 0 red - the audit compares the text sitting
+  on each pinned line, so it is the read-back proof of the re-pin rather than a restatement of it. The entry's own prose carries
+  16 pins that the merge moved; `cb37-prose-pin-check.mjs` relocated those 16 against the merged tree,
+  applied them back-to-front, and re-proved each pair from the two git blobs (`VERIFY relocated=16 text_equal=16 mismatch=0 blank=0 doc_state_off=0 controls=16/16 unchanged_still_true=19 unchanged_red=0 equality_control_red=0`), including the
+  planted one-line-off control on both sides.
+
+  **No witness existed on this head when this paragraph was written.** `npm run build` was re-run because `startManagedRuntime` serves the
+  bundle instead of rebuilding it: `main.bundle.js` is 5599957 bytes, `bundle newer than newest src`
+  is true, and the eight dialog rules are `8/8` in the served bundle. The gate is armed on
+  `dc88c495e` alone (arm log: `runs to 2026-12-16T07:31:22.801Z`), sampling every 15 s into `cb37-ram-watch.csv`
+  (954 rows, last `2026-12-16T06:10:44.852Z,2.37`). Nothing in this section is a verdict about behaviour - it is
+  the merge proof; the five refusals and the run that finally answered for `dc88c495e` are the next section.
+
+- **Runs 7-11: five refusals, and the instrument fault behind four of them.** Not one of them spent a browser.
+  The preflight measured 0.84 GB (run 7, 08:27:40Z), 1.75 GB (run 8, 09:14:04Z), 2.17 GB (run 9, 13:28:38Z),
+  2.18 GB (run 10, 13:37:41Z) and 2.19 GB (run 11, 13:46:16Z) against the 2.50 GB bar and exited 4 each time.
+  Runs 9 and 11 are the shape that mattered: the watcher had already recorded its sustained triple -
+  2.78/2.75/2.74 GB at 13:27:15Z and 2.82/2.72/2.75 GB before run 11 - and the window was gone 60-80 s later,
+  so the trigger and the measurement disagreed. Two causes, both in the runner and not in the product. First,
+  `cb37-gate-watcher.mjs` is single-shot by design: it writes `cb37-launch-request.json` and calls
+  `process.exit(0)`, so after any consumed request - including a refusal - nothing is armed until the gate is
+  re-armed. Second, `cb37-preflight.mjs` sampled `os.freemem()` once and treated that instant as the state of
+  the window. The repair is bounded waiting at an unchanged bar: the same 2.50 GB, re-measured every 5 s for up
+  to 150 s at boot and 60 s at handoff, the whole series logged, and `exit=4` still returned when the window
+  never reaches the bar (`CB37_GATE_WAIT` / `CB37_GATE_WAIT_HANDOFF`). The bar was not lowered, and no
+  sub-threshold launch was made. Re-arming on the same head (PID 3288 at 14:55:19.725Z, valid to
+  16:40:20.483Z, `gates=0` before launch so no second gate existed) produced run 12 in the first window after
+  the fix.
+
+- **Run 12 - the witness on the merged head, and the read-back that made it count.** The chain header records the
+  sustained triple from the request (`cb37-launch-request.consumed-run12.json`) and the preflight's own boot and
+  handoff samples at or above 2.50 GB. `status passed`, `passed 10`, `failed 0`, `gitHead` = `testedCodeSha` =
+  `dc88c495eac9e13675ad23688253520882f93fde`, `appsWebStatusAtCapture` `[]`, `finishedAt`
+  `2026-12-16T15:00:48.345Z`, `chain_exit=0` at 15:04:33Z. 14 frames and their digests agree with the artifact
+  (`digest_not_on_disk=[]`, `png_without_digest=[]`), `duplicateFrames` = 2. `cb37-after-witness.mjs` refuses to
+  render from an artifact whose head is not the pin and refuses a bundle whose frames and digests disagree, and
+  both guards passed before `summary.md` (6741 bytes, sha256 `67351dbac6df78b3`) and the register row were
+  generated from the artifact rather than typed. The bundle was then promoted to
+  `docs/workspace/evidence/dialog-open-state-v26-2026-12-16` and the row
+  (`docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv`, body index 33, between `cost-capture-v26` and
+  `dictionary-codes-v26`) moved to `VERIFIED 10/0` - the register row, the renderer and the evidence are this
+  section's PR; the code was already in `eb71f9b38`.
+
+- **Merge of #2484 while `main` moved again, proved by trees rather than by trust.** Between the witnessed head
+  and the merge, `origin/main` advanced 4 commits (`6d743c1ac`, `e4fdeb522`, `f30c00432`, `de89f2420`) over 61
+  paths. None of them is under `apps/web`: `72547d648:apps/web` and `de89f2420:apps/web` are the same tree
+  `978ec838a288c6da428971642731563ad33516a1`, so the bundle the browser exercised is byte-identical on both
+  sides and no re-witness is owed for those commits - the case that *would* owe one is documented above, where
+  the 18-path merge moved files inside the census and run 6 was explicitly not carried. After the squash merge,
+  `origin/main:apps/web` is `0b20ab904bb428949caf91d86d5ce5fc90e1f18a`, which equals `dc88c495e:apps/web`:
+  main now serves exactly the subtree the witness saw. The PR brings 9 files, all under `apps/web`
+  (1 harness, 1 new test module, 7 sources), and no `docs` path, which is why this section is a separate PR.
+
+- **One read that could not be reproduced, recorded rather than dropped.** While run 12 was in flight, a single
+  `tail` of the log showed a `[9] FAIL` reading `stale bundle: no element bound to the command
+  "tools.monitor-compute-paths"` - a command outside this unit's eight windows - with a `chain_exit=1` stamped
+  *after* the read. Outside this entry's own quotation of it, the string appears in no file in any of the three
+  trees (`grep -rl` returns 0 in the CB-37, CB-39 and CB-40 checkouts), no
+  bundle, no e2e harness, no evidence directory and no session artefact; the log on disk carries one pre-flight
+  block and `chain_exit=0`, and the JSON report agrees with it on every count. Both artefacts postdate that
+  read, so the green run stands on them and this entry does not claim to have explained the read itself.
