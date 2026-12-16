@@ -1,0 +1,435 @@
+{
+  "witness": "tools-003-served",
+  "unit": "TOOLS-003",
+  "matrix_row": 113,
+  "help_chapter": "v26 Ch. 11 (22973-23101) + Ch. 14 boxes (26202, 26415)",
+  "port": 4202,
+  "database": "C:\\Users\\SAAM FF\\AppData\\Local\\cubi-gates\\tools003-witness.sqlite3",
+  "tested_code_sha": "c0674cb8bde8b9e5e082f4979f22dc2dced4fc4d",
+  "started_utc": "2026-12-15T17:42:56.349777+00:00",
+  "server_ready_after_s": 15.3,
+  "ran_at": "2026-12-15T17:43:18.755045+00:00",
+  "steps": [
+    {
+      "step": "login-as-admin",
+      "pass": true,
+      "status": 303,
+      "server_ready_after_s": 15.3
+    },
+    {
+      "step": "project-under-test",
+      "pass": true,
+      "project_id": "preview-rps-01",
+      "signed_in_as": "preview-admin",
+      "visible_projects": 5
+    },
+    {
+      "step": "routes-composed-in-the-served-runtime",
+      "pass": true,
+      "list": 200,
+      "menu": 200,
+      "codes": [
+        null,
+        null
+      ]
+    },
+    {
+      "step": "write-refused-without-the-global-box",
+      "pass": true,
+      "status": 403,
+      "code": "EXTERNAL_APPLICATION_PRIVILEGE_DENIED"
+    },
+    {
+      "step": "write-refused-without-the-project-box",
+      "pass": true,
+      "status": 403,
+      "code": "EXTERNAL_APPLICATION_PRIVILEGE_DENIED"
+    },
+    {
+      "step": "refusals-wrote-nothing-and-the-reads-stayed-open",
+      "pass": true,
+      "global_rows": 0,
+      "project_rows": 0,
+      "menu_rows": 0
+    },
+    {
+      "step": "served-bundle-and-stylesheet-carry-the-window",
+      "pass": true,
+      "bundle": 200,
+      "bundle_bytes": 386524,
+      "window_module": 200,
+      "styles": 200,
+      "bundle_markers": [
+        "workspace-external-application-launch.js",
+        "loadExternalApplicationMenu",
+        "mountWorkspaceExternalApplicationLaunchDialog"
+      ],
+      "css_markers": [
+        "cp-external-application-facts",
+        "cp-external-application-notice",
+        "cp-external-application-cmd",
+        "cp-modal-register"
+      ]
+    },
+    {
+      "step": "the-global-box-opened-for-the-session",
+      "pass": true,
+      "status": 200,
+      "global_privileges": 55,
+      "global_box": true,
+      "project_box": true
+    },
+    {
+      "step": "create-answers-helps-tags-in-helps-spelling",
+      "pass": true,
+      "status": 200,
+      "code": null,
+      "revision": 1,
+      "keys": [
+        "api_application",
+        "application",
+        "contract_version",
+        "enable_if_no_projects",
+        "entry_name",
+        "menu_name",
+        "parameters",
+        "project_id",
+        "revision",
+        "scope",
+        "sort_order",
+        "tenant_id",
+        "visible_in_menu",
+        "working_dir"
+      ]
+    },
+    {
+      "step": "project-scope-row-lives-on-its-own-path",
+      "pass": true,
+      "status": 200,
+      "code": null,
+      "scope": "project",
+      "project_rows": 1,
+      "global_rows": 1
+    },
+    {
+      "step": "unique-name-is-enforced-and-adds-no-row",
+      "pass": true,
+      "status": 409,
+      "code": "EXTERNAL_APPLICATION_NAME_NOT_UNIQUE",
+      "rows": 1
+    },
+    {
+      "step": "reserved-entry-name-is-refused-before-the-write",
+      "pass": true,
+      "status": 400,
+      "code": "EXTERNAL_APPLICATION_ENTRY_NAME_RESERVED",
+      "rows": 1
+    },
+    {
+      "step": "replayed-key-adds-no-row",
+      "pass": true,
+      "status": 200,
+      "code": null,
+      "revision": 1,
+      "rows": 1
+    },
+    {
+      "step": "same-key-changed-body-is-a-reuse",
+      "pass": true,
+      "status": 409,
+      "code": "EXTERNAL_APPLICATION_IDEMPOTENCY_KEY_REUSE"
+    },
+    {
+      "step": "register-lists-every-row-including-the-hidden-one",
+      "pass": true,
+      "rows": [
+        "witness-hidden-174317",
+        "witness-main-174317",
+        "witness-tokens-174317"
+      ]
+    },
+    {
+      "step": "registers-visible-and-limit-filters-reach-the-route",
+      "pass": true,
+      "visible": [
+        "witness-main-174317",
+        "witness-tokens-174317"
+      ],
+      "limit_2": [
+        "witness-main-174317",
+        "witness-hidden-174317"
+      ],
+      "unfiltered": 3
+    },
+    {
+      "step": "menu-concatenates-global-then-project-in-sort-order",
+      "pass": true,
+      "order": [
+        "witness-main-174317",
+        "witness-tokens-174317",
+        "witness-project-174317"
+      ],
+      "scopes": [
+        "global",
+        "global",
+        "project"
+      ]
+    },
+    {
+      "step": "menu-row-carries-the-stored-label-in-both-languages",
+      "pass": true,
+      "labels": {
+        "witness-main-174317": [
+          "TOOLS003 witness-main-174317 label",
+          "TOOLS003 witness-main-174317 label"
+        ],
+        "witness-tokens-174317": [
+          "TOOLS003 witness-tokens-174317 label",
+          "TOOLS003 witness-tokens-174317 label"
+        ],
+        "witness-project-174317": [
+          "TOOLS003 project row",
+          "TOOLS003 project row"
+        ]
+      },
+      "stored": {
+        "witness-main-174317": "TOOLS003 witness-main-174317 label",
+        "witness-tokens-174317": "TOOLS003 witness-tokens-174317 label",
+        "witness-project-174317": "TOOLS003 project row"
+      },
+      "api_application": {
+        "witness-main-174317": false,
+        "witness-tokens-174317": false,
+        "witness-project-174317": false
+      },
+      "hidden_present": false
+    },
+    {
+      "step": "visible-in-menu-n-leaves-the-menu-and-stays-in-the-register",
+      "pass": true,
+      "menu": [
+        "witness-main-174317",
+        "witness-tokens-174317",
+        "witness-project-174317"
+      ],
+      "register": [
+        "witness-main-174317",
+        "witness-hidden-174317",
+        "witness-tokens-174317"
+      ]
+    },
+    {
+      "step": "helps-disable-rules-are-the-servers-answer",
+      "pass": true,
+      "tokens": {
+        "enabled": false,
+        "disabled_reason": "EXTERNAL_APPLICATION_NO_OPEN_PROJECT"
+      },
+      "main": {
+        "enabled": true,
+        "disabled_reason": ""
+      },
+      "project": {
+        "enabled": true,
+        "disabled_reason": ""
+      }
+    },
+    {
+      "step": "project-bound-entry-cannot-launch-with-nothing-open",
+      "pass": true,
+      "status": 400,
+      "code": "EXTERNAL_APPLICATION_NO_OPEN_PROJECT"
+    },
+    {
+      "step": "hidden-entry-cannot-be-launched-by-name",
+      "pass": true,
+      "status": 400,
+      "code": "EXTERNAL_APPLICATION_NOT_VISIBLE"
+    },
+    {
+      "step": "resolve-substitutes-holds-and-withholds-what-help-says",
+      "pass": true,
+      "status": 200,
+      "code": null,
+      "execution": "not_performed",
+      "execution_reason": "EXTERNAL_APPLICATION_SPAWN_IS_OWNER_DECISION_D1",
+      "substituted": {
+        "$USER": "preview-admin",
+        "$PROJECT_IDS": "preview-rps-01",
+        "$PROJECT_CODES": "TOOLS003-CODE",
+        "$LANGUAGE": "fa",
+        "$COUNTRY": "IR"
+      },
+      "withheld": [
+        "$AESPASSWORD"
+      ],
+      "unresolved": [
+        "$CURRENT_DBNAME"
+      ],
+      "resolved_parameters": "/user=preview-admin /ids=\"preview-rps-01\" /codes=TOOLS003-CODE /lang=fa /country=IR /pw=$AESPASSWORD /db=$CURRENT_DBNAME"
+    },
+    {
+      "step": "the-served-payload-claims-no-process-ran",
+      "pass": true,
+      "keys": [
+        "api_application",
+        "application",
+        "contract_version",
+        "entry_name",
+        "execution",
+        "execution_reason",
+        "menu_name",
+        "parameters",
+        "project_id",
+        "resolved_parameters",
+        "revision",
+        "scope",
+        "substituted",
+        "unresolved",
+        "withheld",
+        "working_dir"
+      ],
+      "execution": "not_performed"
+    },
+    {
+      "step": "guarded-update-bumps-the-revision",
+      "pass": true,
+      "status": 200,
+      "code": null,
+      "revision": 2
+    },
+    {
+      "step": "stale-revision-conflicts-and-writes-nothing",
+      "pass": true,
+      "status": 409,
+      "code": "EXTERNAL_APPLICATION_REVISION_CONFLICT",
+      "stored_menu_name": "TOOLS003 renamed",
+      "stored_revision": 2
+    },
+    {
+      "step": "history-tracks-each-write-with-an-actor",
+      "pass": true,
+      "status": 200,
+      "events": [
+        [
+          "created",
+          1,
+          "preview-admin"
+        ],
+        [
+          "updated",
+          2,
+          "preview-admin"
+        ]
+      ]
+    },
+    {
+      "step": "delete-without-the-row-s-revision-conflicts-and-keeps-it",
+      "pass": true,
+      "status": 409,
+      "code": "EXTERNAL_APPLICATION_REVISION_CONFLICT",
+      "register": [
+        "witness-main-174317",
+        "witness-hidden-174317",
+        "witness-tokens-174317"
+      ]
+    },
+    {
+      "step": "guarded-delete-removes-the-row-from-both-reads",
+      "pass": true,
+      "deleted_status": 200,
+      "deleted_body": {
+        "contract_version": "1.0",
+        "deleted": true,
+        "entry_name": "witness-hidden-174317",
+        "scope": "global",
+        "project_id": "",
+        "revision": 1
+      },
+      "register": [
+        "witness-main-174317",
+        "witness-tokens-174317"
+      ],
+      "menu": [
+        "witness-main-174317",
+        "witness-tokens-174317",
+        "witness-project-174317"
+      ]
+    },
+    {
+      "step": "the-history-read-of-a-deleted-row-is-gone",
+      "pass": true,
+      "history_status": 404,
+      "history_code": "EXTERNAL_APPLICATION_NOT_FOUND"
+    },
+    {
+      "step": "a-third-flag-value-is-refused",
+      "pass": true,
+      "status": 400,
+      "code": "INVALID_EXTERNAL_APPLICATION_VISIBLE_IN_MENU"
+    },
+    {
+      "step": "taking-the-box-away-refuses-the-write-again",
+      "pass": true,
+      "status": 403,
+      "code": "PRIVILEGE_DENIED",
+      "denial_layer": "route gate"
+    },
+    {
+      "step": "a-profile-that-may-not-administer-still-reads-the-dictionary",
+      "pass": true,
+      "global_rows": 2,
+      "menu_rows": 3
+    },
+    {
+      "step": "directory-account-created-through-the-served-window",
+      "pass": true,
+      "status": 200,
+      "code": null,
+      "user_id": "usr-37d9b25fc9d6b6ab",
+      "create_response_keys": [
+        "assigned_default_profile",
+        "contract_version",
+        "user"
+      ],
+      "directory_rows_for_login": 1
+    },
+    {
+      "step": "the-ch-14-box-is-an-administrators-served-write",
+      "pass": true,
+      "assign": 200,
+      "code": null,
+      "directory_rows": 1,
+      "row_profile": "sp-portfolio-manager",
+      "profile_holds_box": "sp-portfolio-manager"
+    },
+    {
+      "step": "only-the-platform-owner-may-be-handed-the-superuser-profile",
+      "pass": true,
+      "status": 403,
+      "code": "SUPERUSER_PROFILE_REQUIRES_OWNER",
+      "profile": "sp-global-admin-superuser"
+    }
+  ],
+  "findings": [
+    {
+      "finding": "read-only-returns-the-session-to-no-grants",
+      "global_privileges_after_read_only": 0
+    },
+    {
+      "finding": "refused-superuser-create-left-a-directory-row",
+      "login_name": "tools003s174317",
+      "leftover_user_ids": [
+        "usr-43abe359d4ce487b"
+      ],
+      "leftover_profile": [
+        null
+      ],
+      "reading": "Admin > Users refuses the assignment with SUPERUSER_PROFILE_REQUIRES_OWNER after the row is inserted, and the insert is not rolled back, so a refused privileged write leaves an account behind. Out of TOOLS-003's scope: recorded for the owner.",
+      "file": "src/construction_pm/security_profiles.py:1535 and the create_user call chain"
+    }
+  ],
+  "failures": [],
+  "passed": 36,
+  "total": 36
+}

@@ -1,0 +1,15 @@
+TOOLS-003 cheap legs on the merged tree — head 790e2a562 (790e2a562165878c8e4817df55e46a89fbc1bac8)
+merge parents: d67bce7b8 (branch) + 45438e72a (origin/main)
+started_utc=2026-12-15T20:22:47Z  host_before=FREE_GB=2.32 COMMIT_GB=16.24 BUSY_NODE=0 PYTHON=1 CHROME=11
+== compile sweep (src + tests) ==
+COMPILE_SWEEP files=1459 failures=0 elapsed_ms=78197
+HEAD=790e2a562 compile_exit=0 compile_ms=78642 host=FREE_GB=2.31 COMMIT_GB=16.28 BUSY_NODE=0 PYTHON=1 CHROME=11
+== served HTTP witness ==
+HEAD=790e2a562 served_exit=0 served_ms=36090 host=FREE_GB=2.4 COMMIT_GB=16.34 BUSY_NODE=0 PYTHON=2 CHROME=11
+TOOLS003_SERVED_SUMMARY checks=36 passed=36 failed=0
+== citation verify ==
+HEAD=790e2a562 citation_exit=1 citation_ms=1115
+merged_cheap_exit compile=0 served=0 citation=1 ended_utc=2026-12-15T20:24:58Z
+host_after=FREE_GB=2.38 COMMIT_GB=16.33 BUSY_NODE=0 PYTHON=2 CHROME=11
+citation re-run: the first attempt failed inside the instrument — it was launched from this evidence folder without --repo, so its default "." resolved the corpus path against the folder instead of the checkout root. That is a path bug in the checker's invocation, not a Help quote that stopped matching; re-invoked with --repo it reports:
+HEAD=790e2a562 citation_exit=0 (re-run with --repo $ROOT)

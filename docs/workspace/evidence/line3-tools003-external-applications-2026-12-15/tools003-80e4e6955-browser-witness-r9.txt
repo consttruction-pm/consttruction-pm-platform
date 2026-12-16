@@ -1,0 +1,64 @@
+TOOLS-003 browser witness — head 80e4e6955 (run r9)
+worktree_code_dirty=no 
+started_utc=2026-12-15T18:56:58Z  port=4214  host_at_gate=FREE_GB=3.08 COMMIT_GB=17.85 BUSY_NODE=0 PYTHON=0 CHROME=0
+runner=apps/web/e2e/external-applications-v26.mjs database=tools003-browser-r9.sqlite3
+== npm run build ==
+
+> @construction-pm/web@0.1.0 build
+> tsc -p tsconfig.build.json && npx --yes esbuild@0.28.2 src/main.ts src/landing-entry.ts src/global-assistant-launcher.ts src/enterprise-entry.ts src/ai-workbench-entry.ts --bundle --format=esm --target=es2022 --outdir=dist/web/src --entry-names=[name].bundle
+
+
+  dist\web\src\main.bundle.js                         5.2mb
+  dist\web\src\global-assistant-launcher.bundle.js  580.8kb
+  dist\web\src\ai-workbench-entry.bundle.js         545.0kb
+  dist\web\src\landing-entry.bundle.js              502.9kb
+  dist\web\src\enterprise-entry.bundle.js           488.7kb
+
+Done in 5201ms
+build_exit=0 build_ms=66731
+server_ready_after_s=7 health_code=200
+host_pre_grant=FREE_GB=2.92 COMMIT_GB=17.65 BUSY_NODE=0 PYTHON=2 CHROME=0
+PROFILE_ASSIGNED preview-admin sp-global-admin-superuser module=C:\Users\SAAM FF\Documents\GitHub\cubi-line3-tools003\src\construction_pm\external_application_api.py
+grant_exit=0
+host_pre_witness=FREE_GB=2.89 COMMIT_GB=17.65 BUSY_NODE=0 PYTHON=3 CHROME=0
+
+[01] فرهنگ خالی: منوی Tools هیچ ردیف برنامه‌ای ندارد و خواندن‌ها فهرست خالی می‌دهند
+  captured external-applications-v26\01-empty-tools-menu.png
+  PASS 01. فرهنگ خالی: منوی Tools هیچ ردیف برنامه‌ای ندارد و خواندن‌ها فهرست خالی می‌دهند
+
+[02] چهار ورای فرهنگ با هفت تگ Help و کلید Idempotency ساخته می‌شود (سه سراسری، یک پروژه‌ای)
+  PASS 02. چهار ورای فرهنگ با هفت تگ Help و کلید Idempotency ساخته می‌شود (سه سراسری، یک پروژه‌ای)
+
+[03] پس از بارگذاری صفحه، Tools ردیف‌ها را به ترتیب سرویس‌شده نشان می‌دهد و VisibleInMenu=N در DOM نیست
+  captured external-applications-v26\03-tools-menu-rows.png
+  PASS 03. پس از بارگذاری صفحه، Tools ردیف‌ها را به ترتیب سرویس‌شده نشان می‌دهد و VisibleInMenu=N در DOM نیست
+
+[04] فشار روی ردیف: پنجره می‌گوید خط فرمان آماده شد و اجرا نشد، و رمز را ارسال نمی‌کند
+  captured external-applications-v26\04-launch-resolved.png
+  PASS 04. فشار روی ردیف: پنجره می‌گوید خط فرمان آماده شد و اجرا نشد، و رمز را ارسال نمی‌کند
+
+[05] ردیف پروژه‌ای پنجرهٔ خودش را با برچسب «این پروژه» باز می‌کند
+  captured external-applications-v26\05-project-scope-window.png
+  PASS 05. ردیف پروژه‌ای پنجرهٔ خودش را با برچسب «این پروژه» باز می‌کند
+
+[06] دکمهٔ Close پنجره را از DOM برمی‌دارد
+  PASS 06. دکمهٔ Close پنجره را از DOM برمی‌دارد
+
+[07] ویرایش با نسخهٔ درست ذخیره و نسخهٔ کهنه 409 می‌شود بدون آنکه رکورد عوض شود
+  PASS 07. ویرایش با نسخهٔ درست ذخیره و نسخهٔ کهنه 409 می‌شود بدون آنکه رکورد عوض شود
+
+[08] تاریخچهٔ یک ردیف هر نوشتن محافظت‌شده را با شمارهٔ ویرایشش نشان می‌دهد
+  PASS 08. تاریخچهٔ یک ردیف هر نوشتن محافظت‌شده را با شمارهٔ ویرایشش نشان می‌دهد
+
+[09] حذف بدون نسخهٔ ردیف رد می‌شود و با نسخهٔ درست ردیف را از فهرست و منو می‌برد
+  FAIL 09. حذف بدون نسخهٔ ردیف رد می‌شود و با نسخهٔ درست ردیف را از فهرست و منو می‌برد
+  capture 09-failure failed: ReferenceError: page is not defined
+Error: Error: WAIT_TIMEOUT: Tools popup open | menu trace {"before":{"hosts":1,"trigger":"false","popups":1,"hidden":[true],"items":30},"afterSecondClick":{"hosts":1,"trigger":"true","popups":1,"hidden":[false],"items":30},"reopened":true,"samples":[{"hosts":1,"trigger":"true","popups":1,"hidden":[false],"items":30}]}
+    at openToolsMenu (file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-line3-tools003/apps/web/e2e/external-applications-v26.mjs:267:11)
+    at async file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-line3-tools003/apps/web/e2e/external-applications-v26.mjs:499:21
+    at async scenario (file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-line3-tools003/apps/web/e2e/external-applications-v26.mjs:81:22)
+    at async main (file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-line3-tools003/apps/web/e2e/external-applications-v26.mjs:485:5)
+WITNESS_EXIT=1 ended_utc=2026-12-15T18:59:41Z
+host_after=FREE_GB=2.15 COMMIT_GB=16.85 BUSY_NODE=1 PYTHON=2 CHROME=2
+SERVER_CLOSED
+witness_starved=no WITNESS_EXIT=1 grant=0 build=0

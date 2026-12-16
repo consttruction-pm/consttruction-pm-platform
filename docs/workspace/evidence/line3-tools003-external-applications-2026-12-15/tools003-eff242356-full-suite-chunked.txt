@@ -1,0 +1,9 @@
+TOOLS-003 whole-backend suite, chunked — head eff242356 (eff242356ce47e24b618ac3c9f9df9b7eec45197)
+started_utc=2026-12-15T23:36:06Z  chunk_size=88  need_free>=2.0 need_commit>=3.0 streak=2
+PYTHONPATH=/c/Users/SAAM FF/Documents/GitHub/cubi-line3-tools003/src (this clone's own src, never an editable install of another checkout)
+code_dirty=0 files at launch
+test_files=883  host_before=FREE_GB=1.1 COMMIT_GB=13.79 BUSY_NODE=0 PYTHON=7 CHROME=20
+== collect-only control over the whole tree ==
+stopped_utc=2026-12-15T23:48:02Z reason=operator_close_order_attempt4_legs_recorded
+legs_completed=none; the leg reached the collect-only control and no chunk was dispatched (chunk_transcripts=0)
+whole_suite_final_exit=not_measured — this file is an environment record, not a test result; collected_test_files=883 is the find-count printed before the control, not a pytest collection

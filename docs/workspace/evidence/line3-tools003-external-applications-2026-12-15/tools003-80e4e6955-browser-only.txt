@@ -1,0 +1,20 @@
+TOOLS-003 Chromium witness, isolated retries — head 80e4e6955
+started_utc=2026-12-15T18:53:59Z  attempts=3  rounds_per_attempt=60
+previous starved attempt: tools003-c0674cb8b-browser-witness-r8.txt
+== attempt 1 tag=r9 port=4214 host=FREE_GB=3.15 COMMIT_GB=17.91 BUSY_NODE=0 PYTHON=0 CHROME=0 ==
+gate round=1 FREE_GB=3.16 COMMIT_GB=17.92 BUSY_NODE=0 PYTHON=0 CHROME=0 need_free>=2.6 need_commit>=3.0 mode=planned ok=yes busy_node=0
+gate round=2 FREE_GB=2.71 COMMIT_GB=17.41 BUSY_NODE=1 PYTHON=1 CHROME=11 need_free>=2.6 need_commit>=3.0 mode=planned ok=yes busy_node=1
+gate round=3 FREE_GB=2.38 COMMIT_GB=17.15 BUSY_NODE=1 PYTHON=1 CHROME=8 need_free>=2.6 need_commit>=3.0 mode=planned ok=no busy_node=1
+gate round=4 FREE_GB=3.13 COMMIT_GB=17.89 BUSY_NODE=0 PYTHON=0 CHROME=0 need_free>=2.6 need_commit>=3.0 mode=planned ok=yes busy_node=0
+gate round=5 FREE_GB=3.15 COMMIT_GB=17.89 BUSY_NODE=0 PYTHON=0 CHROME=0 need_free>=2.6 need_commit>=3.0 mode=planned ok=yes busy_node=0
+gate round=6 FREE_GB=3.08 COMMIT_GB=17.85 BUSY_NODE=0 PYTHON=0 CHROME=0 need_free>=2.6 need_commit>=3.0 mode=planned ok=yes busy_node=0
+WITNESS_EXIT=1 grant=0 build=0 starved=no
+  FAIL 09. حذف بدون نسخهٔ ردیف رد می‌شود و با نسخهٔ درست ردیف را از فهرست و منو می‌برد
+  capture 09-failure failed: ReferenceError: page is not defined
+Error: Error: WAIT_TIMEOUT: Tools popup open | menu trace {"before":{"hosts":1,"trigger":"false","popups":1,"hidden":[true],"items":30},"afterSecondClick":{"hosts":1,"trigger":"true","popups":1,"hidden":[false],"items":30},"reopened":true,"samples":[{"hosts":1,"trigger":"true","popups":1,"hidden":[false],"items":30}]}
+SERVER_CLOSED
+witness_starved=no WITNESS_EXIT=1 grant=0 build=0
+attempt=1 witness_exit=1 transcript=tools003-80e4e6955-browser-witness-r9.txt host=FREE_GB=2.29 COMMIT_GB=16.97 BUSY_NODE=1 PYTHON=1 CHROME=0
+attempt=1 classified: functional failure — not retried, this is the product's verdict
+browser_final_exit=1 ended_utc=2026-12-15T18:59:52Z
+host_after=FREE_GB=2.3 COMMIT_GB=16.92 BUSY_NODE=1 PYTHON=1 CHROME=0

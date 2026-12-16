@@ -1,0 +1,37 @@
+round=1 want=c3c7fee00 total=9 completed=9 success=0 red=9 22:29:51Z
+ci_head=c3c7fee000311851878c46acda6531ae96988455
+check_runs:
+  typecheck (apps/client-sync)|completed|failure
+  typecheck (apps/mobile)|completed|failure
+  typecheck (apps/desktop)|completed|failure
+  typecheck (apps/web)|completed|failure
+  postgres|completed|failure
+  web|completed|failure
+  test (3.12)|completed|failure
+  test (3.11)|completed|failure
+  test (3.13)|completed|failure
+statuses:
+  Vercel – cubi-web-preview failure
+  Vercel – consttruction-pm-platform-web failure
+  Vercel – consttruction-pm-platform-public failure
+ci_run_id=49663485872
+run_conclusion=completed/failure
+
+== diagnosis: the hosted reds are infrastructure, not this branch ==
+measured_utc=2026-12-15T22:33:10Z
+run=49663485872 (ConstructionPM CI, pull_request, c3c7fee00) run_started=2026-12-15T22:28:42Z updated=2026-12-15T22:28:47Z
+jobs_on_that_run: test (3.13) steps=0 started=22:28:43 ended=22:28:45 | test (3.11) steps=0 22:28:43->22:28:46 |
+  test (3.12) steps=0 22:28:43->22:28:46 — a job that runs its steps for this repo takes ~25 minutes; these ran two.
+gh run view 49663485872 --log-failed -> "log not found: 152968168200" (no log object exists because no step ran)
+census over the last 100 workflow runs of any kind on the repository (07:33:39Z -> 22:28:47Z today):
+  n=100 success=0 failure=100 in_progress=0
+  other branches in that window are red the same way: line5/cb37-dialog-open-state 9ed476a24 at 22:24:13Z,
+  line2/sc32-manual-deletion-record-list 6e9c762d0 at 21:52:35Z.
+verdict: the hosted suite leg is BLOCKED on organisation capacity. Not a product red; no code or workflow was
+  changed to chase it. Consequence for this PR: the whole-backend figure below is measured locally on this
+  host, and CI is re-checked on the final head before merging — if the census is still 100/100 zero-step, the
+  row records CI as blocked rather than green.
+commit statuses (a different object from check-runs, read separately):
+  Vercel - cubi-web-preview failure, Vercel - consttruction-pm-platform-web failure,
+  Vercel - consttruction-pm-platform-public failure — the two `consttruction-pm-platform-*` contexts are other
+  projects' connection state and are recorded as plan state, not as this branch's load.

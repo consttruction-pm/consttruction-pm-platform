@@ -1391,6 +1391,26 @@ def _initialize_ai_action_idempotency_column(connection: Any) -> None:
     PostgresAIActionRuntimeStore(connection).initialize()
 
 
+def _initialize_external_application_dictionary(connection: Any) -> None:
+    """Give a Postgres-backed deployment the Tools dictionary (TOOLS-003).
+
+    Help v26 Ch.11 turns Tools > Launching External Applications into a named dictionary
+    ("Each node must have a unique name", corpus 22999) that Ch.14 splits across two
+    administrators, and Ch.14's windows read and write rows rather than a workstation XML
+    file. Without this relation the routes answer ROUTE_NOT_FOUND in a deployment while the
+    preview runtime — which gets the table from the store's own ``initialize()`` — works, so
+    the surface would be testable only locally.
+
+    Two relations: the dictionary and its append-only trail. The store owns the DDL for both,
+    including the scope index the menu query needs, so this step delegates instead of restating
+    column types here; a deployed schema and the preview schema therefore cannot drift.
+    """
+
+    from ..external_application_persistence import PostgresExternalApplicationStore
+
+    PostgresExternalApplicationStore(connection).initialize()
+
+
 PRODUCTION_STEPS: tuple[MigrationStep, ...] = (
     MigrationStep(1, "identity", 1, _initialize_identity),
     MigrationStep(2, "global-administration", 1, _initialize_global_administration),
@@ -1523,6 +1543,12 @@ PRODUCTION_STEPS: tuple[MigrationStep, ...] = (
         "ai-action-idempotency-column",
         1,
         _initialize_ai_action_idempotency_column,
+    ),
+    MigrationStep(
+        53,
+        "external-application-dictionary",
+        1,
+        _initialize_external_application_dictionary,
     ),
 )
 
