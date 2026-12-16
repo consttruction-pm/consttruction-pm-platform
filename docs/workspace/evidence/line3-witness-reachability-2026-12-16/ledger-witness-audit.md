@@ -108,6 +108,19 @@ section 2.1, and the affected-row count stays 82.
   nothing outside them was touched; the leg prints the set with a sha256 prefix per file, which is the
   table the landing proof compares against.
 
+## Checks on the server
+
+`witness-ci.txt` is the verbatim watcher transcript for PR #2498's head `36fbb6edb`: all seven Actions
+legs are `success` (`test (3.11)`, `test (3.12)`, `test (3.13)`, four `typecheck` jobs), and
+`Vercel Preview Comments` is `success`. Two Vercel *commit statuses* -
+`Vercel – consttruction-pm-platform-public` and `Vercel – consttruction-pm-platform-web` - read
+`Deployment failed.` with no target URL. `witness-ci-vercel.md` beside this note root-causes them: the
+account's newest deployments in those two projects are 37 and 40 days old, so no build ever started on
+this head; the same integration states its reason on another line's head as `Cannot deploy from a private
+GitHub orga...`; and neither context appears on `main`'s head or on the two previously landed docs heads.
+The PR's own preview build did complete (`Vercel – cubi-web-preview=success`). No setting was changed to
+make a number green.
+
 ## Limits and disclosures
 
 * The commit/digest decision is a heuristic over the nearest cue word, and it is wrong in a known
@@ -121,9 +134,12 @@ section 2.1, and the affected-row count stays 82.
   adds one row; the row is hex-free, which the scope tool enforces.
 * `witness-gate.txt` is the gate's own stdout, and the digest leg hashes every authored path at `HEAD`,
   including that transcript. A file cannot contain its own final digest, so the transcript's line for
-  `witness-gate.txt` is the version one commit earlier; every other line is the head's. Re-running the
-  gate at a committed head reproduces the transcript with that single line changed, which is the
-  expected shape rather than a drift.
+  `witness-gate.txt` is the version one commit earlier; every other line is the head's. This was
+  measured, not assumed: the gate ran at `a076ab280`, its output was committed as the transcript at
+  `36fbb6edb`, and re-running it there reproduced that transcript line for line except line 44, where
+  the file's own digest reads `ade5359749d8eff1 3493 B` against the `77d9b6a0f8e75f31 3430 B` written one
+  commit earlier. Both runs ended `GATE=GREEN legs=7 red=0`. The difference is the expected shape rather
+  than drift.
 * No witness was produced, no requirement row moved, and nothing in this unit promotes a row toward
   `VERIFIED`. Rows WS-008, ACT-018, ACT-019, ACT-020 and ACT-021 keep the status they had.
 * One defect of my own during the previous unit is recorded in the ledger-reconcile bundle, not here:
