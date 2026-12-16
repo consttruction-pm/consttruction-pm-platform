@@ -186,19 +186,19 @@ def leg_prose(results, top):
         src = field(lines, prefix)
         m = re.search(r"(?<![A-Za-z0-9_.])" + re.escape(prefix) + r"(\S+)", src)
         val = m.group(1) if m else ""
-        if not val or not re.search(r"(?<![0-9A-Za-z])" + re.escape(val) + r"(?![0-9])(?s).{0,80}"
-                                    + re.escape(needle), prose):
+        if not val or not re.search(r"(?<![0-9A-Za-z])" + re.escape(val) + r"(?![0-9]).{0,80}"
+                                    + re.escape(needle), prose, re.DOTALL):
             bad.append("value_not_beside_claim:%s=%s" % (prefix, val))
     prev_reads = []
     for ref, cit, off in PREV_READINGS:
-        rc, out = run(top, sys.executable,
-                      os.path.join(top, *PREV.split("/"), "ledger-witness-reach.py"),
-                      "--ref", ref, "--scope", "VERIFIED")
-        t = norm(out)
+        prc, pout = run(top, sys.executable,
+                        os.path.join(top, *PREV.split("/"), "ledger-witness-reach.py"),
+                        "--ref", ref, "--scope", "VERIFIED")
+        t = norm(pout)
         got = [next(iter(re.findall(r"(?<![A-Za-z0-9_])commit_citations=(\d+)", t)), "?"),
                next(iter(re.findall(r"commit_citations_not_on_[0-9a-f]+=(\d+)", t)), "?")]
         prev_reads.append((ref[:9], got[0], got[1]))
-        if rc != 0 or got != [cit, off]:
+        if prc != 0 or got != [cit, off]:
             bad.append("carryforward_moved_at_%s:%s_want=%s/%s" % (ref[:9], ".".join(got), cit, off))
     carried = len(prev_reads)
     rc3, head_out = census(top, "HEAD")

@@ -442,9 +442,9 @@ Two counting facts belong to the instrument, not to the matrix, and both are mea
 assumed. A plain grep for `VERIFIED` over six-cell rows matches 19 rows, not 7: twelve open rows name the
 word in their own status cell, and all 15 of those mentions sit behind "not" or "never", so the naive
 count over-states rather than under-states. The census therefore takes the status token as the cell's
-first word, which is also what the shape verifier in `line3-ledger-reconcile-2026-12-16` does. And the 20
-hex-shaped tokens the census finds in pipe-formatted lines outside these two tables at `274d1f50cc` are
-not stray citations: all of them sit in the section 2.3 table this document carries, which is a pointer
+first word, which is also what the shape verifier in `line3-ledger-reconcile-2026-12-16` does. And the
+20 hex-shaped tokens the census finds in pipe-formatted lines outside these two tables at `274d1f50cc`
+are not stray citations: all of them sit in the section 2.3 table this document carries, which is a pointer
 inventory by design. The class
 `absent from this clone` is fetch-dependent in a way the ancestry class is not - it means this clone holds
 no such object, not that the object was fabricated; section 2.3 resolved its seven such pointers on the
