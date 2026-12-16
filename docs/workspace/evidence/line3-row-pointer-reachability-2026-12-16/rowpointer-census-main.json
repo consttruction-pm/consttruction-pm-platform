@@ -167,6 +167,8 @@
   "WS-010": 40,
   "WS-011": 126
  },
+ "naive_verified_mentions": 19,
+ "naive_verified_within_requirement_table": 19,
  "outside_table_classes": {
   "absent from this clone": 9,
   "branch commit off main": 7,
@@ -1430,6 +1432,9 @@
  "unused_vocabulary": [
   "BLOCKED_EXTERNAL"
  ],
+ "verified_mention_rows": 12,
+ "verified_mentions": 15,
+ "verified_mentions_negated": 15,
  "verified_rows": 7,
  "verified_rows_with_pointer": 4,
  "vocabulary": [

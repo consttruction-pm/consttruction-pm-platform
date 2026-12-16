@@ -192,7 +192,9 @@ def evaluate(top, ref, base, prose, table, hist_row, changed_paths, path_scope_o
     for x, y in diff:
         if not y.startswith("history_rows="):
             reasons.append("shape_census_moved:%s -> %s" % (x, y))
-        elif not y.split()[1].endswith(str(int(x.split()[1]) + 1)):
+        elif not re.search(r"history_rows=(\d+)", y) or int(
+                re.search(r"history_rows=(\d+)", x).group(1)) + 1 != int(
+                re.search(r"history_rows=(\d+)", y).group(1)):
             reasons.append("history_rows_not_base_plus_one:%s" % y)
     if any("VERDICT=RED" in l for l in sh):
         reasons.append("shape_verdict_red_at_ref")
@@ -201,14 +203,17 @@ def evaluate(top, ref, base, prose, table, hist_row, changed_paths, path_scope_o
             "pointers_by_cue=", "rows_fully_reachable_on_ref=", "rows_with_no_pointer_on_main=",
             "commit_cued_pointers=", "rows_naming_block_language=", "VERIFIED_rows=",
             "closed_rows=", "unreachable_pointer_rows_by_status=", "distinct_cited_bundles=",
-            "section_2.1_rows_at_ref=", "block_language_status_histogram=")
+            "section_2.1_rows_at_ref=", "block_language_status_histogram=",
+            "naive_verified_mentions_in_six_cell_rows=", "tokens_outside_the_two_tables=")
     cb = census_lines(top, base, keep)
     ch = census_lines(top, ref, keep)
     moved = [(x, y) for x, y in zip(cb, ch) if x != y]
     notes.append("census_base_lines=%d census_ref_lines=%d census_lines_moved=%d" % (
         len(cb), len(ch), len(moved)))
     for x, y in moved:
-        if not x.startswith("section_2.1_rows_at_ref="):
+        if x.startswith("tokens_outside_the_two_tables="):
+            notes.append("outside_tokens=%s -> %s" % (x.split("=", 1)[1], y.split("=", 1)[1]))
+        elif not x.startswith("section_2.1_rows_at_ref="):
             reasons.append("requirement_census_moved:%s -> %s" % (x, y))
     notes.append("census_history=%s" % "; ".join("%s -> %s" % (x.split("=")[1], y.split("=")[1])
                                                 for x, y in moved

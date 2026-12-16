@@ -35,6 +35,19 @@ PREV_TOOL = os.path.join("docs", "workspace", "evidence", PREV_BUNDLE, "ledger-w
 MATRIX_REL = "docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md"
 STATUS_HDR = "| Status | Meaning |"
 CLOSED = ("VERIFIED", "NOT_APPLICABLE")
+VERIFIED_RE = re.compile(r"VERIFIED")
+NEGATIONS = ("not ", "never ")
+
+
+def negation_profile(cell):
+    """How many VERIFIED mentions a cell has, and how many sit behind a negation."""
+    total = len(VERIFIED_RE.findall(cell))
+    good = 0
+    for m in VERIFIED_RE.finditer(cell):
+        before = cell[max(0, m.start() - 12):m.start()].lower()
+        if any(n in before for n in NEGATIONS):
+            good += 1
+    return total, good
 
 
 def load_reach(root_dir):
@@ -230,6 +243,9 @@ def main():
     block_lang_unresolved = [r for r in block_lang if r["status"] not in CLOSED]
     unused_vocab = [t for t in vocab if not by_status.get(t)]
     foreign_vocab = sorted({s for s in by_status if s not in vocab})
+    six_cell = [l for l in text.split("\n") if l.startswith("|") and len(reach.cells(l)) == 6]
+    naive_all = sum(1 for l in six_cell if "VERIFIED" in l)
+    naive_req = sum(1 for _, c in req if "VERIFIED" in c[5])
 
     print("ref=%s" % args.ref)
     print("requirement_rows=%d vocabulary_tokens=%d used=%d unused=%s not_in_vocabulary=%s"
@@ -258,6 +274,14 @@ def main():
             r["status"] for r in block_lang).items())))
     print("tokens_outside_the_two_tables=%d " % len(outside) + " ".join(
         "%s=%d" % (k, outside_cls.get(k, 0)) for k in reach.CLASS_ORDER))
+    print("naive_verified_mentions_in_six_cell_rows=%d within_the_requirement_table=%d "
+          "real_verified_tokens=%d" % (naive_all, naive_req, len(ver)))
+    non_verified = [(c[0],) + negation_profile(c[5]) for _, c in req
+                    if reach.status_token(c) != "VERIFIED" and "VERIFIED" in c[5]]
+    mentions = sum(t for _, t, _ in non_verified)
+    negated = sum(g for _, _, g in non_verified)
+    print("verified_mentions_outside_the_token=rows=%d mentions=%d behind_a_negation=%d "
+          "all_negated=%s" % (len(non_verified), mentions, negated, mentions == negated))
     print("VERIFIED_rows=%d VERIFIED_rows_with_a_pointer_in_their_cell=%d "
           "VERIFIED_rows_holding_an_unreachable_pointer=%d"
           % (len(ver), len(ver_with), sum(1 for r in ver_with
@@ -279,6 +303,11 @@ def main():
                    "unused_vocabulary": unused_vocab, "foreign_vocabulary": foreign_vocab,
                    "histogram": dict(by_status), "class_tally": dict(cls), "cue_tally": dict(cue),
                    "rows_with_pointer": len(ptr_rows), "tokens": len(all_tokens),
+                   "naive_verified_mentions": naive_all,
+                   "naive_verified_within_requirement_table": naive_req,
+                   "verified_mention_rows": len(non_verified),
+                   "verified_mentions": mentions,
+                   "verified_mentions_negated": negated,
                    "distinct_objects": len(set(all_tokens)), "groups": len(groups),
                    "rows_fully_reachable": len(onmain_rows),
                    "rows_no_pointer_on_main": [r["id"] for r in none_onmain_rows],
