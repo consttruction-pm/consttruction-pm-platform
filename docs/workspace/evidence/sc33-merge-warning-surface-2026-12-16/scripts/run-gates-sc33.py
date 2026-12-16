@@ -11,7 +11,13 @@ Why the two guards, both from this host's history:
 Every leg's output lands between markers the fix-log filler parses (`--- leg X …`, `legX_exit=…`), so a red leg stays
 a number in a log rather than a sentence in a comment.
 
+The window is re-read before every leg, not only before the first. A host that had 2.7 GB free at 05:00Z can have 0.8 GB
+at 08:40Z, and `npm test` under pressure exits non-zero exactly like a real failure; the chain therefore stops with an
+INCOMPLETE verdict and leaves the unrun legs without markers, so a collapsed window reads as an environment stop in the
+ledger instead of a red against this unit's code.
+
 Run: python -B run-gates-sc33.py [OUT.log] [--ignore-order] [--preflight]
+[--selftest-floors|--selftest-order|--selftest-window]
 `--preflight` runs every guard and the tree/dep checks, prints what it would execute, and exits before the wait — so
 the abort paths are testable on a host that cannot spare a window.
 """
@@ -40,6 +46,9 @@ FLOOR_GB = 2.66            # calibrated; not a tunable
 STREAK = 2                 # two consecutive reads above the floor, as the witness queue does
 CEILING_S = 4 * 3600
 POLL_S = 60
+# How long a single leg may wait for the window to come back before the chain gives it up. Not a second floor: the
+# window must still be the calibrated one, this is only the patience spent re-reading it between legs.
+HOLD_S = 1500
 # A leg is only complete when it *ran the tests it owns*. Exit code alone does not prove that: `tsx --test` and
 # `npm test` both answer 0 to a run that collected nothing, and a pytest invocation that loses a file still prints
 # "passed". These floors come from `count-leg-floors.py`, which counts declarations in the committed tree rather
@@ -93,6 +102,50 @@ def wait_window():
             streak = 0
         time.sleep(POLL_S)
     return None
+
+
+def hold_before(name, sampler=None, limit=None, poll=None, need=None, sleeper=None):
+    """Re-read the window between legs, and say honestly when it is gone.
+
+    A window won at 05:00Z is not a window that still exists at 08:40Z. When free RAM has collapsed, `npm test` and
+    `tsc` do not fail *differently* from a real product red — they just exit non-zero after an allocation failure, and
+    the ledger would then attribute an environment collapse to this unit's code. So a leg does not start blind: the
+    sampler is polled with the same streak rule as the opening wait, and if the floor does not come back the chain
+    stops with an INCOMPLETE verdict and leaves the unrun legs without their `legX_exit=` markers, which is what makes
+    every downstream reader (classify, arm-sc33.ps1, stage-sc33-evidence.py) treat the lane as unfinished rather than
+    as a green or a red.
+    """
+    sampler = sampler or free_gb
+    limit = HOLD_S if limit is None else limit
+    poll = POLL_S if poll is None else poll
+    need = STREAK if need is None else need
+    sleeper = sleeper or time.sleep
+    t0 = time.time()
+    streak = 0
+    while True:
+        f, load = sampler()
+        if f >= FLOOR_GB:
+            streak += 1
+            emit("rambefore %s free=%.2fGB load=%d%% streak=%d ok=%s"
+                 % (name, f, load, streak, "yes" if streak >= need else "waiting"))
+            if streak >= need:
+                return True, f
+        else:
+            streak = 0
+            emit("rambefore %s free=%.2fGB load=%d%% streak=0 ok=no" % (name, f, load))
+        if time.time() - t0 >= limit:
+            return False, f
+        # Never a busy spin: an injected poll of zero (the selftests) still waits a real five seconds on a low read, so
+        # a collapsed window cannot turn this guard into a second load on a host that is already out of memory.
+        sleeper(max(poll, 5))
+
+
+def ramafter(name):
+    """Free RAM the moment a leg returned. A non-zero exit with the host nearly empty is a rerun question, not a
+    product finding, and this line is what lets the ledger say so instead of guessing afterwards."""
+    f, load = free_gb()
+    emit("ramafter %s free=%.2fGB load=%d%%%s" % (name, f, load, "" if f >= FLOOR_GB else " (window lost)"))
+    return f
 
 
 def leg(name, cmd, cwd, env=None, timeout=2400):
@@ -178,6 +231,9 @@ def classify(text):
     if superseded:
         return False, ("is annotated superseded (%s), so its verdict describes a tree this lane will not land"
                        % superseded[-1][:70]), last or superseded[-1]
+    if last.startswith("VERDICT:") and "INCOMPLETE" in last:
+        return False, ("stopped because the RAM window collapsed (%s), which is an environment stop rather than a "
+                       "product red, so the lane is unfinished" % last[:78]), last
     if last.startswith("VERDICT:") and "PASS" in last:
         if legs < 7:
             return False, "reports a chain verdict after only %d of 7 legs, so a leg produced no exit line" % legs, last
@@ -210,6 +266,12 @@ def selftest_order():
          + "NOTE 2026-12-16T05:32Z superseded before any leg started: origin/main moved\n", False),
         ("superseded word in prose, not a NOTE", seven + "VERDICT: CARRIED GATES PASS\n"
          + "the earlier proofs stay parked where they were measured, nothing here is superseded\n", True),
+        # A chain that lost the window mid-run is neither green nor red: four legs have exit markers and the verdict
+        # says INCOMPLETE. Read as "finished" it would hand the next lane a window on top of a half-measured tree.
+        ("env window lost after four legs", "".join("leg%s_exit=0\n" % k for k in "ABCD")
+         + "ENV_WINDOW_LOST before E: free=1.10GB under the floor of 2.66 for 1500s; legs ABCD ran, E never started, "
+           "so nothing here may be read as a product red\n"
+         + "VERDICT: SC33 HEAVY GATES INCOMPLETE: the RAM window was lost before leg E\n", False),
     ]
     bad = 0
     for name, text, want in cases:
@@ -219,6 +281,73 @@ def selftest_order():
         print("order case %-26s -> finished=%-5s expected=%-5s %s  (%s)"
               % (name, got, want, "OK" if ok else "WRONG", why))
     print("ORDER SELFTEST %s" % ("PASS" if bad == 0 else "FAIL (%d)" % bad))
+    return 0 if bad == 0 else 1
+
+
+def selftest_window():
+    """Drive `hold_before` over planted RAM readings, with the sampler and the clock injected.
+
+    Nothing here touches the real memory state or the log file: `emit` is captured so the selftest cannot write
+    `gates-sc33-heavy.log`, and `poll=0` keeps it instant. Both directions are required — a guard that never lets a leg
+    run would be safe but useless, and a guard that always proceeds is the failure mode this whole lane exists to
+    avoid, because an OOM inside `npm test` looks exactly like a product red in the tally.
+    """
+    global emit
+    real_emit, captured = emit, []
+    emit = captured.append
+    try:
+        def sampler(vals):
+            state = {"i": 0}
+
+            def one():
+                i = min(state["i"], len(vals) - 1)
+                state["i"] += 1
+                return vals[i], 70
+            one.n = lambda: state["i"]
+            return one
+
+        cases = [
+            # (label, readings, limit seconds, expected proceed, expected samples used)
+            # The proceed cases get a generous limit because they end on the streak, not on the clock; the refusal case
+            # gets limit=0 so it gives up on its very first low reading instead of spinning with poll=0.
+            ("already open", [3.00, 3.00, 1.00], 60, True, 2),
+            ("recovers mid-wait", [1.10, 3.00, 3.00], 60, True, 3),
+            ("single read is not a window", [3.00, 1.00, 3.00], 60, True, 4),   # streak resets, needs two in a row
+            ("never recovers", [0.80, 0.75, 0.70], 0, False, 1),
+            ("exactly the floor counts", [2.66, 2.66], 60, True, 2),
+            ("one hundredth under does not", [2.65, 3.00, 3.00], 60, True, 3),
+        ]
+        bad = 0
+        used = 0
+        sleeps = []
+        for label, vals, limit, want, want_n in cases:
+            s = sampler(vals)
+            got, f = hold_before("E", sampler=s, limit=limit, poll=0, sleeper=sleeps.append)
+            ok = got == want and s.n() == want_n
+            used += s.n()
+            bad += 0 if ok else 1
+            print("window case %-28s -> proceed=%-5s want=%-5s samples=%d want=%d free=%.2f %s"
+                  % (label, got, want, s.n(), want_n, f, "OK" if ok else "WRONG"))
+        # The anti-spin property: with poll forced to zero, every wait between two low readings is still a real sleep.
+        # A guard that busy-polled memory state would itself be the load that keeps the window closed.
+        print("waits requested: %d %s | all at least 5 s: %s"
+              % (len(sleeps), sleeps, all(d >= 5 for d in sleeps)))
+        if not sleeps or not all(d >= 5 for d in sleeps):
+            bad += 1
+        lost = [l for l in captured if "ok=no" in l]
+        print("rambefore lines: %d (samples used %d), refusals recorded: %d, last refusal: %s"
+              % (len(captured), used, len(lost), (lost[-1][:70] if lost else "-")))
+        if len(captured) != used or not lost:
+            print("MISJUDGED: every reading must leave a line, and at least one refusal must be recorded")
+            bad += 1
+        # The unfinished log that a refusal produces must not read as a finished lane to the next arm.
+        half = "".join("leg%s_exit=0\n" % k for k in "ABCD") + "VERDICT: SC33 HEAVY GATES INCOMPLETE: x\n"
+        fin, why, _ = classify(half)
+        print("classify of a half-run log: finished=%s (want False) — %s" % (fin, why[:70]))
+        bad += 0 if not fin else 1
+    finally:
+        emit = real_emit
+    print("WINDOW SELFTEST %s" % ("PASS" if bad == 0 else "FAIL (%d)" % bad))
     return 0 if bad == 0 else 1
 
 
@@ -245,6 +374,8 @@ def main():
         return selftest_floors()
     if "--selftest-order" in sys.argv:
         return selftest_order()
+    if "--selftest-window" in sys.argv:
+        return selftest_window()
     # 1. the order guard, before anything costs memory
     prior = prior_log() or PRIOR
     if prior.is_file():
@@ -335,15 +466,35 @@ def main():
     scenario_files = sorted(str(p.relative_to(ROOT)) for p in (ROOT / "tests").glob("test_scenario_*.py"))
     emit("leg B file set (%d): %s" % (len(scenario_files), " ".join(scenario_files)))
     results = {}
-    results["A"] = leg("A", [PY, "-B", EVID / "scripts" / "sc33-final-gates.py", str(ROOT)], ROOT, env, timeout=900)
-    results["B"] = leg("B", [PY, "-m", "pytest", "-q"] + scenario_files, ROOT, env, timeout=2400)
-    results["C"] = leg("C", [PY, "-m", "pytest", "-q", "tests/test_help_quote_pairing.py"], ROOT, env, timeout=900)
-    results["D"] = leg("D", [PY, "-m", "pytest", "-q", "tests/test_scenario_merge.py"], ROOT, env, timeout=1200)
-    results["E"] = leg("E", ["npm", "run", "typecheck"], WEB, timeout=2400)
-    results["F"] = leg("F", ["npx", "tsx", "--test", "src/scenario-api.test.ts", "src/scenario-reasons.test.ts",
-                             "src/scenario-merge-dialog.test.ts", "src/scenario-difference-report.test.ts"],
-                       WEB, timeout=2400)
-    results["G"] = leg("G", ["npm", "test"], WEB, timeout=3600)
+    # The seven legs, in the order they were written, each behind a fresh reading of the window. Cheapest first: A is
+    # the static gate, so if the collapse happens after the unit's own invariants have been witnessed, the log still
+    # carries a real result for the legs that did run.
+    plan = [
+        ("A", lambda: leg("A", [PY, "-B", EVID / "scripts" / "sc33-final-gates.py", str(ROOT)], ROOT, env, timeout=900)),
+        ("B", lambda: leg("B", [PY, "-m", "pytest", "-q"] + scenario_files, ROOT, env, timeout=2400)),
+        ("C", lambda: leg("C", [PY, "-m", "pytest", "-q", "tests/test_help_quote_pairing.py"], ROOT, env, timeout=900)),
+        ("D", lambda: leg("D", [PY, "-m", "pytest", "-q", "tests/test_scenario_merge.py"], ROOT, env, timeout=1200)),
+        ("E", lambda: leg("E", ["npm", "run", "typecheck"], WEB, timeout=2400)),
+        ("F", lambda: leg("F", ["npx", "tsx", "--test", "src/scenario-api.test.ts", "src/scenario-reasons.test.ts",
+                               "src/scenario-merge-dialog.test.ts", "src/scenario-difference-report.test.ts"],
+                          WEB, timeout=2400)),
+        ("G", lambda: leg("G", ["npm", "test"], WEB, timeout=3600)),
+    ]
+    for nm, run in plan:
+        # Leg A follows the opening wait directly, so one confirming read is enough; from B onward, minutes have passed
+        # and the same two-read streak the window is opened with is required. Otherwise the guard spends the window it
+        # is protecting: seven legs x two 60-second polls is fourteen minutes of holding a scarce resource.
+        ok, f = hold_before(nm, need=1 if nm == "A" else STREAK, poll=0 if nm == "A" else POLL_S)
+        if not ok:
+            done = "".join(k for k in "ABCDEFG" if k < nm)
+            emit("ENV_WINDOW_LOST before %s: free=%.2fGB under the floor of %.2f for %ds; legs %s ran, %s never "
+                 "started, so nothing here may be read as a product red"
+                 % (nm, f, FLOOR_GB, HOLD_S, done or "none", nm))
+            emit("VERDICT: SC33 HEAVY GATES INCOMPLETE: the RAM window was lost before leg %s" % nm)
+            LOCK.unlink(missing_ok=True)
+            return 5
+        results[nm] = run()
+        ramafter(nm)
     emit("legG end %s" % now())
     red = [k for k, (rc, _o) in results.items() if rc != 0]
     for k in ("B", "C", "D"):
