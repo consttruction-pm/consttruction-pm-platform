@@ -55,7 +55,14 @@ Write-Output ("sibling lane locks present: " + $sibling.Count)
 $seqDir = "C:\Users\SAAM FF\AppData\Local\cubi-gates\merge-seq"
 $prior = @(Get-ChildItem "$seqDir\gates-2480-carried*.log" -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending)
 if ($prior.Count -eq 0) { Write-Output "ABORT no #2480 carried-gates log to read in $seqDir"; exit 1 }
-$priorLog = $prior[0].FullName
+# Newest-by-mtime is not the live lane once a dead lane is annotated: superseding is how a run that measured the wrong
+# tree is kept as history instead of deleted, and the write that annotates it refreshes its mtime. A PASS in such a file
+# describes a tree nobody is landing, so it cannot release this arm. Candidates that carry a `NOTE … superseded` line are
+# skipped while any other lane exists; when every file is history the guard stops rather than inventing a verdict.
+$live = @($prior | Where-Object { -not (Select-String -Path $_.FullName -Pattern '^NOTE\b.*\bsuperseded\b' -Quiet) })
+if ($live.Count -eq 0) { Write-Output "ABORT every #2480 carried log is annotated superseded; that gate has no live lane, so re-arm it rather than stealing its window"; exit 1 }
+$priorLog = $live[0].FullName
+if ($live.Count -lt $prior.Count) { Write-Output ("order guard skipped " + ($prior.Count - $live.Count) + " superseded log(s): " + (($prior | Where-Object { $live.FullName -notcontains $_.FullName } | ForEach-Object { $_.Name }) -join ",")) }
 Write-Output ("order guard reading the newest carried log: " + [io.path]::GetFileName($priorLog))
 # An inner gate prints its own `VERDICT: FINAL GATES PASS` into the middle of the chain log while four legs are still to
 # come, so "the last line starting with VERDICT:" released this arm onto a queue that was live. A release needs the
