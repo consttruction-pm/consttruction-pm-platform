@@ -128,6 +128,11 @@ CANONICAL_CAPABILITY_PERMISSIONS = {
     "resource.assignment.create": "project.write",
     "resource.capacity": "project.read",
     "resource.leveling": "project.schedule",
+    # Both risk tools read the canonical register; ``risk.identify`` additionally reads the
+    # newest stored checker run without starting one, so neither performs a write and both
+    # answer on the grant the Risks window's read path uses.
+    "risk.identify": "project.read",
+    "risk.register_read": "project.read",
     "schedule.critical_path": "project.read",
     "schedule.health_summary": "project.read",
     "resource.check_availability": "project.read",

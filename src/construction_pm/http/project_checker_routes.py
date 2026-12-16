@@ -29,7 +29,7 @@ as an open decision instead of being quietly dropped.
 from __future__ import annotations
 
 import json
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any, Mapping, Protocol
 from urllib.parse import unquote, urlsplit
 
@@ -399,7 +399,11 @@ class ProjectCheckerHttpRoutes:
     def _now(self) -> datetime:
         if self._clock is not None:
             return self._clock.now()
-        return datetime.now()
+        # ``get_session``/``open_project`` below refuse a naive now
+        # (SessionError: NOW_MUST_BE_TIMEZONE_AWARE), and this family answers that as
+        # 401 SESSION_REQUIRED, so a deployment built without a clock would hide the
+        # Project Checker dialog from a signed-in administrator.
+        return datetime.now(timezone.utc)
 
     def _record_audit(
         self,
