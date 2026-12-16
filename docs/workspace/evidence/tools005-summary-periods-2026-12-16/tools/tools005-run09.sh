@@ -9,6 +9,14 @@
 #
 # Ports: 4298 (run 08 attempt A) and 4302 are still held by previews this host refuses to kill without /F, which
 # is off limits, so run 09 takes 4299 and proves ownership of its database through the health endpoint.
+#
+# Attempt A (archived as gates/tools005-run09-serving-attemptA-red.txt) went red in scenario 2 on the Reload click,
+# and gates/tools005-run09-attemptA-rootcause.md measures why: the save re-renders the shell, the window re-reads
+# 36 requests over 19 paths, and Page.click only settles for 2.5 s. The driver now waits for that re-read before it
+# clicks. Attempt A was also launched with a repo-relative RUNMARK while this script has already cd'd into $BUNDLE,
+# so its .done write failed with "No such file or directory" at the last line; attempt B passes an absolute RUNMARK.
+# Attempt B runs on 4303, not 4299: 4299 is held by the preview attempt A left behind (pid 16720, graceful stop
+# refused), and taking a new port keeps attempt B's health check honest about which database it is witnessing.
 set -u
 ROOT="C:/Users/SAAM FF/Documents/GitHub/cubi-util002c"
 BUNDLE="$ROOT/docs/workspace/evidence/tools005-summary-periods-2026-12-16"

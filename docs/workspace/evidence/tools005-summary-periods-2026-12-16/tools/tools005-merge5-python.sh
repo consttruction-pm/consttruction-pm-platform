@@ -33,6 +33,15 @@
 # tests/test_migrations_summarize_store.py:288 aliases it into CONSTRUCTION_PM_POSTGRES_DSN, so the live half runs in
 # CI — which is why ConstructionPM CI went red on afae6502f (the [55, 56, 57] != [55] claim) and stayed red on
 # 36a26529f (this shape error), while the branch was green on 372080f4f before merge 5.
+# leg that matters. Attempt 4 (started 18:47:47Z) finished green on c146e3cba — leg A 181 passed in 877.72s with
+# LEG_A_EXIT=0, leg B 174 passed and 7 skipped in 851.73s with LEG_B_EXIT=0 — but it was first mislabelled as cut off
+# by the shell's time limit because I sampled it mid-leg A and renamed the file while this script still held it open.
+# The leg kept writing into the renamed inode, so the archive looked like a run with no verdict. Attempt 5 (started
+# 19:03:34Z) was relaunched on that mistaken belief and stopped mid-leg A once attempt 4's numbers were known; its
+# partial file also carries a stray python_done=0 written by attempt 4's ending shell, which opened the output path by
+# name after the rename. The full account is gates/tools005-merge5-python.attempt4-renaming-incident.txt, and the
+# canonical gates/tools005-merge5-python.txt is a copy of attempt 4 with a PROVENANCE line saying so. Two rules come
+# out of it: never rename or edit a log this script is writing to, and read only the LEG_*_EXIT markers as verdicts.
 set -u
 ROOT="C:/Users/SAAM FF/Documents/GitHub/cubi-util002c"
 BUNDLE="$ROOT/docs/workspace/evidence/tools005-summary-periods-2026-12-16"

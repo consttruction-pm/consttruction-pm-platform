@@ -260,7 +260,13 @@ only \`apps\` path above the client stamp is \`${appsTestFiles.join(", ") || "no
 does not read and the client suite does execute, and \`apps/web/dist\` still hashes \`${buildDigest.slice(0, 8)}…\`. An
 attempt that was stopped rather than finished is filed beside the leg that replaced it, not deleted:
 \`gates/tools005-merge5-python.attempt2-stopped-before-commit.txt\` is the run that would have carried a head line
-contradicting its own content.
+contradicting its own content. The canonical \`gates/tools005-merge5-python.txt\` in this section is a copy of
+\`gates/tools005-merge5-python.attempt4-green-on-c146e3cba.txt\`, and its PROVENANCE line says so: attempt 4 was first
+filed as a no-verdict cut-off, which was wrong — the shell outlived my rename and finished green — so the mislabel,
+the paragraph it glued into the log, and the stray \`python_done=0\` that attempt 4 leaked into attempt 5's file are
+all explained in \`gates/tools005-merge5-python.attempt4-renaming-incident.txt\`. Attempt 5
+(\`gates/tools005-merge5-python.attempt5-stopped-redundant.txt\`) was stopped mid-leg A once attempt 4's verdict was
+known, because a second identical leg has no evidential value and the host had another line's suite running.
 
 GitHub ran on both heads this merge produced, and \`ci/actions-attribution-merge5-6.md\` carries the job ids and the
 raw log lines. The python red is this unit's, twice over and now closed: on \`${APPS_GREEN}\` the failing assertion is
