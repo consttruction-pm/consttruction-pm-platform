@@ -27,6 +27,19 @@
  *   - Ch.11 pp.16-22 (chunks 439-444): New / Edit a statement / Rearrange / Copy / Delete,
  *     the twenty-statement bound and the Available To box.
  *   - Ch.14 (chunks 602, 621): opening a stored specification and the runs it produced.
+ *   - CB-40 closed the two dialog-box references against this window: "Global Change dialog box"
+ *     (pages.txt:32196-32213, printed p.80-81 of 187) for Name / Available To / User / Apply
+ *     Change / New / Delete / Modify / Copy / Paste / Import / Export, and "Modify Global Change
+ *     dialog box" (pages.txt:33181-33214 + :33224-33231, p.99-100) for Select Subject Area /
+ *     Global Change Name / the If +/- row visibility / Parameter Any-All / Cut / Copy / Paste.
+ *     Ch.11's procedures carry the run order and paste position rules (:23890-23909) and the
+ *     export/import steps (:23988-23992, :24013-24016). Each control below cites its line.
+ *   - DOCUMENTED DIVERGENCE, pages.txt:32213: an export file is CUBI's JSON specification, not
+ *     Oracle's binary `*.PCF`; and :32210-32211's Copy+Paste pair for a whole specification is
+ *     one register action here (`Copy` writes the second specification immediately), while
+ *     :33230's statement `Paste` is a real clipboard. :23906-23909's ban on pasting an If-section
+ *     statement into Then/Else has no shape in this model, because a CUBI statement carries both
+ *     sections as one unit.
  *
  * Every bound the view enforces (`max_statements`, `max_name_chars`, the list limit, the
  * operator lists, the enum values) is read out of the catalogue the server publishes, and
@@ -108,13 +121,15 @@ export type GlobalChangeDriveRow = Readonly<{
 export { parseRunReceipt, recordDefinitionRun };
 export type { GlobalChangeReceipt };
 
-/** The editor row shapes are mutable on purpose: the dialog rewrites them cell by cell. */
-type ConditionDraft = { field: string; operator: string; value: string; values: string[] };
-type AssignmentDraft = { field: string; operator: string; value: string };
-type StatementDraft = {
+/** The editor row shapes are mutable on purpose: the dialog rewrites them cell by cell.
+ *  Exported because Help's statement clipboard (pages.txt:33228-33230) is a `StatementDraft`
+ *  round trip, and the static test has to hold one across a repaint. */
+export type ConditionDraft = { field: string; operator: string; value: string; values: string[] };
+export type AssignmentDraft = { field: string; operator: string; value: string };
+export type StatementDraft = {
   match: GlobalChangeMatchMode;
   conditions: ConditionDraft[];
-  assignments: AssignmentDraft[];
+  assignments: AssignmentDraft[]
 };
 
 /** `is_true` / `is_false` carry no operand, so no value cell is sent for them. */
@@ -358,9 +373,20 @@ export type GlobalChangesWindowOptions = {
   locale: string;
   /** Saving, copying, deleting, publishing and driving are writes; listing, opening and history are not. */
   canRecord: boolean;
+  /**
+   * Help's `User:` cell (pages.txt:32204) names the account behind "Another User". The directory
+   * behind it (`GET /p6/users`) is an administration route, so a plain project session reads the
+   * register but not the names — exactly the split `workspace-tracking-layouts.ts:146-153` records.
+   * Absent, refused or empty, the window keeps a typed id and says why; it never paints a picker
+   * whose only option is blank.
+   */
+  users?: () => Promise<readonly GlobalChangeUserOption[]>;
   onSaved?: (definition: GlobalChangeDefinition) => void;
   onClosed?: () => void;
 };
+
+/** The minimum the `User` select needs from the directory. */
+export type GlobalChangeUserOption = { userId: string; loginName: string; personalName?: string };
 
 type EditingState = {
   definition_id: string | null;
@@ -396,6 +422,247 @@ function statementsToDraftsSafe(definition: GlobalChangeDefinition): GlobalChang
     }));
 }
 
+/* ------------------------------------------------------------------ *
+ * CB-40 — Help's Export/Import pair and the statement clipboard, kept
+ * as pure code so the static test can drive a round trip without a DOM
+ * and without spending a memory window on a browser.
+ * ------------------------------------------------------------------ */
+
+/**
+ * Help's `Export:` / `Import:` rows (pages.txt:32212-32213, printed p.81 of 187) and the two
+ * procedures that spell them out: "select a location, type a file name, click Save"
+ * (:23988-23992) and "select the file, click Open to add the specification to the project"
+ * (:24013-24016). The add happens on the picker's Open, so the import path issues exactly one
+ * create request and no second confirm button.
+ *
+ * DOCUMENTED DIVERGENCE (:32213): Help's row says the file is `*.PCF`, Oracle's proprietary
+ * specification container. CUBI writes its own JSON specification — the register's create
+ * document inside an envelope — because the v1 server neither reads nor writes PCF and a
+ * look-alike extension would advertise an interchange that does not exist.
+ */
+export const GLOBAL_CHANGE_SPEC_FILE_KIND = "cubi_global_change_specification";
+export const GLOBAL_CHANGE_SPEC_FILE_SUFFIX = ".cubi-gchange.json";
+
+/** Either the create-ready input an imported file describes, or the reason it was refused. */
+export type GlobalChangeSpecRead =
+  | { ok: true; input: GlobalChangeDefinitionInput; statement_count: number }
+  | { ok: false; code: string; detail?: string };
+
+/**
+ * Refusals raised in the browser, before a byte is posted. Each is one of Help's import steps
+ * failing loudly instead of arriving at the register as `REQUEST_BODY_INVALID`, which names no
+ * half of the drift.
+ */
+export const GLOBAL_CHANGE_SPEC_REFUSALS = [
+  "GLOBAL_CHANGE_SPEC_UNPARSABLE",
+  "GLOBAL_CHANGE_SPEC_KIND",
+  "GLOBAL_CHANGE_SPEC_BODY",
+  "GLOBAL_CHANGE_SPEC_CONTRACT",
+  "GLOBAL_CHANGE_SPEC_NAME",
+  "GLOBAL_CHANGE_SPEC_SUBJECT",
+  "GLOBAL_CHANGE_SPEC_AUDIENCE",
+  "GLOBAL_CHANGE_SPEC_STATEMENTS",
+] as const;
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function specText(value: unknown): string {
+  return typeof value === "string" ? value : "";
+}
+
+/**
+ * The stored definition as the window would send it back. Reused by Export so a specification
+ * file is built by the same builder a Save uses: an export cannot invent a wire block the
+ * engine does not already accept.
+ */
+export function definitionInputFromStored(definition: GlobalChangeDefinition): GlobalChangeDefinitionInput {
+  return {
+    name: definition.name,
+    subject: definition.subject,
+    available_to: definition.available_to as GlobalChangeAudience,
+    shared_with: definition.shared_with,
+    // `statementsToDraftsSafe` sorts on `position`, which is Help's run order (:23891).
+    statements: statementsToDraftsSafe(definition),
+  };
+}
+
+/** The specification file's contents for one opened definition. */
+export function specificationFile(
+  definition: GlobalChangeDefinition,
+  exportedAt = new Date().toISOString(),
+): Record<string, unknown> {
+  const input = definitionInputFromStored(definition);
+  return {
+    contract_version: GLOBAL_CHANGE_DEFINITIONS_API_VERSION,
+    kind: GLOBAL_CHANGE_SPEC_FILE_KIND,
+    exported_at: exportedAt,
+    // Provenance only. Import never reuses an id: the created specification gets a fresh one
+    // from the register, so a file cannot overwrite the definition it came from.
+    source: {
+      definition_id: definition.definition_id,
+      revision: definition.revision,
+      subject: definition.subject,
+    },
+    specification: definitionDocument(input),
+  };
+}
+
+function conditionFromDocument(value: unknown): GlobalChangeCondition | null {
+  if (!isRecord(value)) return null;
+  const field = specText(value.field);
+  const operator = specText(value.operator);
+  if (!field || !operator) return null;
+  const raw = value.value;
+  const noOperand = operator === "is_true" || operator === "is_false";
+  // `in`/`not_in` carry a list, the boolean operators carry nothing, everything else a scalar.
+  // The split mirrors `conditionFromDraft`, so a file this window wrote reads back unchanged.
+  const carried: GlobalChangeCondition["value"] = Array.isArray(raw)
+    ? (raw.slice() as GlobalChangeScalar[])
+    : raw === undefined || raw === null
+      ? noOperand
+        ? null
+        : ""
+      : (raw as GlobalChangeScalar);
+  return { field, operator: operator as GlobalChangeCondition["operator"], value: carried };
+}
+
+function assignmentFromDocument(value: unknown): GlobalChangeAssignment | null {
+  if (!isRecord(value)) return null;
+  const field = specText(value.field);
+  const operator = specText(value.operator);
+  if (!field || !operator) return null;
+  if (operator === "replace_text" && isRecord(value.value)) {
+    // `assignmentDocument` puts the find/replace pair where the engine reads its operand, so
+    // the pair comes back as a replacement rather than a stringified object.
+    return {
+      field,
+      operator: "replace_text",
+      value: "",
+      replacement: { find: specText(value.value.find), replace: specText(value.value.replace) },
+    };
+  }
+  const carried = value.value;
+  if (carried !== undefined && typeof carried !== "string" && typeof carried !== "number" && typeof carried !== "boolean") {
+    return null;
+  }
+  return {
+    field,
+    operator: operator as GlobalChangeAssignment["operator"],
+    value: (carried === undefined ? "" : carried) as GlobalChangeAssignment["value"],
+  };
+}
+
+/** One `{filter, action}` row of the register document back into a draft statement. */
+function statementFromDocument(value: unknown): GlobalChangeStatementDraft | null {
+  if (!isRecord(value)) return null;
+  const filter = isRecord(value.filter) ? value.filter : null;
+  const action = isRecord(value.action) ? value.action : null;
+  const rawConditions = Array.isArray(filter?.conditions) ? (filter?.conditions as unknown[]) : null;
+  const rawAssignments = Array.isArray(action?.assignments) ? (action?.assignments as unknown[]) : null;
+  if (!filter || !action || !rawConditions || !rawAssignments) return null;
+  if (!rawConditions.length || !rawAssignments.length) return null;
+  const conditions = rawConditions.map(conditionFromDocument);
+  const assignments = rawAssignments.map(assignmentFromDocument);
+  if (conditions.some((entry) => entry === null) || assignments.some((entry) => entry === null)) return null;
+  return {
+    match: filter.match === "any" ? "any" : "all",
+    conditions: conditions as GlobalChangeCondition[],
+    assignments: assignments as GlobalChangeAssignment[],
+  };
+}
+
+/**
+ * Read a specification file the window wrote. A foreign `contract_version` is refused by name
+ * (:32213's file belongs to a build this register may not understand), and a row that is not a
+ * `{filter, action}` pair is refused rather than dropped — a silently short statement list would
+ * apply a different change than the one exported.
+ */
+export function parseSpecificationFile(text: string): GlobalChangeSpecRead {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return { ok: false, code: "GLOBAL_CHANGE_SPEC_UNPARSABLE" };
+  }
+  if (!isRecord(parsed)) return { ok: false, code: "GLOBAL_CHANGE_SPEC_UNPARSABLE" };
+  if (parsed.kind !== GLOBAL_CHANGE_SPEC_FILE_KIND) return { ok: false, code: "GLOBAL_CHANGE_SPEC_KIND" };
+  const body = parsed.specification;
+  if (!isRecord(body)) return { ok: false, code: "GLOBAL_CHANGE_SPEC_BODY" };
+  const fileVersion = specText(body.contract_version);
+  if (fileVersion !== GLOBAL_CHANGE_DEFINITIONS_API_VERSION) {
+    return {
+      ok: false,
+      code: "GLOBAL_CHANGE_SPEC_CONTRACT",
+      detail: `${fileVersion || "(none)"} / ${GLOBAL_CHANGE_DEFINITIONS_API_VERSION}`,
+    };
+  }
+  const name = specText(body.name).trim();
+  if (!name) return { ok: false, code: "GLOBAL_CHANGE_SPEC_NAME" };
+  const subject = specText(body.subject).trim();
+  if (!subject) return { ok: false, code: "GLOBAL_CHANGE_SPEC_SUBJECT" };
+  const audience = specText(body.available_to);
+  if (audience !== "all-users" && audience !== "current-user" && audience !== "another-user") {
+    return { ok: false, code: "GLOBAL_CHANGE_SPEC_AUDIENCE" };
+  }
+  const rows = Array.isArray(body.statements) ? (body.statements as unknown[]) : [];
+  if (!rows.length) return { ok: false, code: "GLOBAL_CHANGE_SPEC_STATEMENTS" };
+  const statements = rows.map(statementFromDocument);
+  if (statements.some((entry) => entry === null)) return { ok: false, code: "GLOBAL_CHANGE_SPEC_STATEMENTS" };
+  const shared_with = audience === "another-user" ? specText(body.shared_with) : "";
+  return {
+    ok: true,
+    statement_count: statements.length,
+    input: {
+      name,
+      subject,
+      available_to: audience,
+      shared_with: shared_with || null,
+      statements: statements as GlobalChangeStatementDraft[],
+    },
+  };
+}
+
+/** A file name from Help's "type a file name" step (:23991), safe for any download folder. */
+export function safeSpecFileName(name: string): string {
+  const cleaned = name
+    .replace(/[\\/:*?"<>|]+/g, "-")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 64)
+    .replace(/[. ]+$/, "");
+  return `${cleaned || "global-change"}${GLOBAL_CHANGE_SPEC_FILE_SUFFIX}`;
+}
+
+/** Help's `Copy:` of a statement (:33229) keeps the source, so the clipboard holds a clone. */
+export function cloneStatementDraft(statement: StatementDraft): StatementDraft {
+  return {
+    match: statement.match,
+    conditions: statement.conditions.map((condition) => ({ ...condition, values: condition.values.slice() })),
+    assignments: statement.assignments.map((assignment) => ({ ...assignment })),
+  };
+}
+
+/**
+ * Help's paste rule, stated once in Ch.11 and not in the dialog reference: "the new statement is
+ * placed at the bottom of the list" (pages.txt:23903). Paste therefore appends, and a paste that
+ * would pass the register's own bound is refused with the limit named rather than truncated.
+ */
+export function pasteStatementDraft(
+  statements: readonly StatementDraft[],
+  clipboard: StatementDraft | null,
+  maxStatements: number,
+): { statements: StatementDraft[]; position: number; refused: "" | "empty" | "limit" } {
+  if (!clipboard) return { statements: statements.slice(), position: -1, refused: "empty" };
+  if (maxStatements > 0 && statements.length >= maxStatements) {
+    return { statements: statements.slice(), position: -1, refused: "limit" };
+  }
+  const next = statements.map((statement) => cloneStatementDraft(statement));
+  next.push(cloneStatementDraft(clipboard));
+  return { statements: next, position: next.length - 1, refused: "" };
+}
+
 /**
  * Mount the register window into `host`. One document is held at a time (a stored
  * specification, or the draft being composed) and every tab re-reads from the server rather
@@ -406,6 +673,8 @@ export function mountWorkspaceGlobalChangesPage(
   options: GlobalChangesWindowOptions,
 ): void {
   const { transport, context, locale, canRecord } = options;
+  /** Help's `User:` cell reads the directory through the caller's loader, if the session may. */
+  const readUserDirectory = options.users;
   const say = (en: string, persian: string): string => translateWorkspaceUiText(locale as never, en, persian);
 
   const state: {
@@ -428,6 +697,18 @@ export function mountWorkspaceGlobalChangesPage(
     runs: GlobalChangeRun[];
     selectedRunId: string;
     focusedStatement: number;
+    /** Help's statement clipboard (:33230, :23898-23903). One statement, like the register's box. */
+    clipboard: StatementDraft | null;
+    /** Which statements have their rows hidden through the +/- sign (:33190). */
+    collapsed: Set<StatementDraft>;
+    /** The `User:` directory read, staged so a repaint never re-asks or shows a blank picker. */
+    userDirectory: {
+      status: "unset" | "loading" | "ready" | "refused";
+      rows: readonly GlobalChangeUserOption[];
+      reason: string | null;
+    };
+    /** Which save branch the last Export took, stamped on the toolbar for the witness. */
+    lastExportMode: "" | "picker" | "anchor";
   } = {
     status: "loading",
     tab: "definitions",
@@ -448,6 +729,10 @@ export function mountWorkspaceGlobalChangesPage(
     runs: [],
     selectedRunId: "",
     focusedStatement: -1,
+    clipboard: null,
+    collapsed: new Set<StatementDraft>(),
+    userDirectory: { status: "unset", rows: [], reason: null },
+    lastExportMode: "" as "" | "picker" | "anchor",
   };
 
   /** Both bounds come from the catalogue; nothing here restates the engine's numbers. */
@@ -519,7 +804,21 @@ export function mountWorkspaceGlobalChangesPage(
     const newTitle = canRecord
       ? say("Compose a new specification", "ترکیب یک مشخصهٔ تازه")
       : say("Saving a specification needs project write access.", "ذخیرهٔ مشخصه به دسترسی نوشتن روی پروژه نیاز دارد.");
-    return `<div class="cp-register-toolbar">
+    // Help's box names eight buttons (pages.txt:32196-32213): New, Delete, Modify, Copy, Paste,
+    // Import, Export, Apply Change. Delete/Copy/Paste live with the opened specification in the
+    // editor, because this window holds one document at a time instead of a selection.
+    const opened = Boolean(state.editing.definition_id);
+    const applyEnabled = opened && canRecord;
+    const applyTitle = !opened
+      ? say("Apply Change works on a saved specification: Modify one first, or New and Save.", "«اعمال تغییر» روی مشخصهٔ ذخیره‌شده کار می‌کند؛ ابتدا یکی را ویرایش کنید یا بسازید و ذخیره کنید.")
+      : !canRecord
+        ? say("Applying a change writes to the project; this session may read the register and its history only.", "اعمال تغییر نوشتن روی پروژه است؛ این نشست تنها خواندن فهرست و تاریخچه را مجاز است.")
+        : say("Preview this specification's changes in a report before applying them.", "تغییرهای این مشخصه را در گزارشی پیش از اعمال پیش‌نمایش کنید.");
+    const exportEnabled = Boolean(state.definition);
+    const exportTitle = exportEnabled
+      ? say("Writes the opened specification to a file (Help names the format *.PCF; CUBI writes its own JSON specification).", "مشخصهٔ باز شده را در فایلی می‌نویسد (Help قالب را ‎*.PCF نامیده است؛ کیو‌بی آی JSON خودش را می‌نویسد).")
+      : say("Export writes the specification this window has open. Modify one first.", "صدور مشخصهٔ باز شده در این پنجره را می‌نویسد. ابتدا یکی را ویرایش کنید.");
+    return `<div class="cp-register-toolbar" data-gchange-export-mode="${esc(state.lastExportMode)}">
         <strong>${esc(say("Global Change", "تغییر سراسری"))}</strong>
         <label>${esc(say("Limit", "سقف"))}<select data-gchange-limit aria-label="${esc(say("Specification page size", "اندازهٔ صفحهٔ مشخصات"))}">
           ${[GLOBAL_CHANGE_LIST_LIMIT_DEFAULT, 100, GLOBAL_CHANGE_LIST_LIMIT_MAX]
@@ -527,6 +826,12 @@ export function mountWorkspaceGlobalChangesPage(
             .join("")}
         </select></label>
         <button type="button" data-gchange-action="new" ${canRecord ? "" : "disabled"} title="${esc(newTitle)}">${esc(say("New", "جدید"))}</button>
+        <button type="button" data-gchange-action="apply-change" ${applyEnabled ? "" : "disabled"} title="${esc(applyTitle)}">${esc(say("Apply Change", "اعمال تغییر"))}</button>
+        <button type="button" data-gchange-action="import" ${canRecord ? "" : "disabled"} title="${esc(canRecord
+          ? say("Add a specification from a file this window exported.", "افزودن مشخصه از فایلی که این پنجره صادر کرده است.")
+          : say("Import adds a specification, which is a write; this session may read the register only.", "وارد کردن مشخصه افزودن است و نوشتن محسوب می‌شود؛ این نشست تنها خواندن فهرست را مجاز است."))}">${esc(say("Import", "وارد کردن"))}</button>
+        <input type="file" accept="application/json,.json" data-gchange-import-file hidden>
+        <button type="button" data-gchange-action="export" ${exportEnabled ? "" : "disabled"} title="${esc(exportTitle)}">${esc(say("Export", "صدور"))}</button>
         <button type="button" data-gchange-action="reload">${esc(say("Refresh", "به‌روزرسانی"))}</button>
         <span data-gchange-page-size>${esc(say("server page size", "اندازهٔ صفحهٔ کارنامه"))}: ${pageSize}</span>
       </div>`;
@@ -582,10 +887,13 @@ export function mountWorkspaceGlobalChangesPage(
           <td>${row.revision}</td>
           <td>${esc(row.updated_at)}</td>
           <td>${esc(row.updated_by)}</td>
-          <td><button type="button" data-gchange-action="open" data-definition-id="${esc(row.definition_id)}">${esc(say("Open", "باز کردن"))}</button></td>
+          <td><button type="button" data-gchange-action="open" data-definition-id="${esc(row.definition_id)}">${esc(say("Modify", "ویرایش"))}</button></td>
         </tr>`,
       )
       .join("");
+    // Help names the row action "Modify: Displays the settings for a selected specification"
+    // (pages.txt:32209), so the caption is Help's word. The action id stays `open`, which is what
+    // the harness selectors and the runs tab already read.
     return `${controls}${filterNote}
       <div class="cp-table-scroll"><table class="cp-register-table" data-gchange-list><thead><tr>
         <th>${esc(say("Id", "شناسه"))}</th>
@@ -606,6 +914,41 @@ export function mountWorkspaceGlobalChangesPage(
       )}</p>`;
   }
 
+  /**
+   * Help's `User:` cell (pages.txt:32204): "Click and select a user name to make the
+   * specification available to this user." The directory behind it is an administration route, so
+   * the picker appears only when the caller's loader answered with names; otherwise the cell stays
+   * a typed id and says which gate refused. Never a silently empty picker — the split
+   * `workspace-tracking-layouts.ts:146-153` already documents for the same route.
+   */
+  function renderUserField(): string {
+    const label = say("User", "کاربر");
+    const who = say("User the specification is shared with", "کاربری که مشخصه با او مشترک است");
+    const directory = state.userDirectory;
+    const shared = state.editing.shared_with;
+    if (directory.status === "loading") {
+      return `<label>${esc(label)}<input type="text" value="${esc(shared)}" disabled aria-label="${esc(who)}"><small data-gchange-user-reason>${esc(say("reading the user directory…", "در حال خواندن فهرست کاربران…"))}</small></label>`;
+    }
+    if (directory.status === "ready" && directory.rows.length) {
+      return `<label>${esc(label)}<select data-gchange-field="shared_with" data-gchange-user-count="${directory.rows.length}" aria-label="${esc(who)}">
+          <option value="">${esc(say("— user —", "— کاربر —"))}</option>
+          ${directory.rows
+            .map(
+              (user) =>
+                `<option value="${esc(user.userId)}" ${shared === user.userId ? "selected" : ""}>${esc(user.loginName)}${user.personalName ? ` · ${esc(user.personalName)}` : ""}</option>`,
+            )
+            .join("")}
+        </select></label>`;
+    }
+    const reason =
+      directory.reason ??
+      say(
+        "The user directory is an administration route this session may not read, so the id is typed here.",
+        "فهرست کاربران مسیر مدیریتی است و این نشست اجازهٔ خواندنش را ندارد، پس شناسه اینجا تایپ می‌شود.",
+      );
+    return `<label>${esc(label)}<input type="text" data-gchange-field="shared_with" value="${esc(shared)}" aria-label="${esc(who)}"><small data-gchange-user-reason>${esc(reason)}</small></label>`;
+  }
+
   function renderEditor(): string {
     const catalogue = state.catalogue;
     const { maxStatements, maxNameChars } = bounds();
@@ -615,9 +958,13 @@ export function mountWorkspaceGlobalChangesPage(
     const unsupportedSubjects = (catalogue?.subjects_named_in_help ?? []).filter(
       (subject) => !subjects.includes(subject),
     );
+    // Two of the Modify dialog's captions are Help's own words, which the v1 window had renamed:
+    // "Global Change Name: Type a name to identify the specification" (pages.txt:33189) and
+    // "Select Subject Area: Choose the subject area…" (:33183). The box's `Name` column header
+    // (pages.txt:32196) is painted by `renderDefinitions`, so both Help captions exist.
     const head = `<div class="cp-register-filters" data-gchange-editor-head>
-        <label>${esc(say("Name", "نام"))}<input type="text" data-gchange-field="name" maxlength="${maxNameChars || 0}" value="${esc(state.editing.name)}" aria-label="${esc(say("Specification name", "نام مشخصه"))}"><small data-gchange-name-count>${state.editing.name.length}/${maxNameChars || "?"}</small></label>
-        <label>${esc(say("Subject", "موضوع"))}<select data-gchange-field="subject">${subjects
+        <label>${esc(say("Global Change Name", "نام تغییر سراسری"))}<input type="text" data-gchange-field="name" maxlength="${maxNameChars || 0}" value="${esc(state.editing.name)}" aria-label="${esc(say("Specification name", "نام مشخصه"))}"><small data-gchange-name-count>${state.editing.name.length}/${maxNameChars || "?"}</small></label>
+        <label>${esc(say("Select Subject Area", "انتخاب حوزهٔ موضوع"))}<select data-gchange-field="subject">${subjects
           .map(
             (subject) =>
               `<option value="${esc(subject)}" ${state.editing.subject === subject ? "selected" : ""}>${esc(subject)}${subject === GLOBAL_CHANGE_SUPPORTED_SUBJECT ? "" : ` — ${esc(say("no evaluator in v1", "ارزیاب در نسخهٔ اول ندارد"))}`}</option>`,
@@ -629,9 +976,7 @@ export function mountWorkspaceGlobalChangesPage(
               `<option value="${esc(audience)}" ${state.editing.available_to === audience ? "selected" : ""}>${esc(audienceLabel(audience))}</option>`,
           )
           .join("")}</select></label>
-        ${state.editing.available_to === "another-user"
-          ? `<label>${esc(say("Shared with", "مشترک با"))}<input type="text" data-gchange-field="shared_with" value="${esc(state.editing.shared_with)}" aria-label="${esc(say("User the specification is shared with", "کاربری که مشخصه با او مشترک است"))}"></label>`
-          : ""}
+        ${state.editing.available_to === "another-user" ? renderUserField() : ""}
       </div>
       ${unsupportedSubjects.length
         ? `<p class="cp-register-notice" data-gchange-subject-gap>${esc(
@@ -648,10 +993,13 @@ export function mountWorkspaceGlobalChangesPage(
     const opened = Boolean(state.editing.definition_id);
     return `${head}
       <div data-gchange-statements>${statements || `<div class="cp-calendar-empty" data-gchange-no-statements>${esc(say("A specification needs at least one If/Then statement.", "یک مشخصه به دستکم یک گزارهٔ اگر/آنگاه نیاز دارد."))}</div>`}</div>
-      <div class="cp-register-toolbar" data-gchange-editor-actions>
+      <div class="cp-register-toolbar" data-gchange-editor-actions data-gchange-clipboard="${state.clipboard ? "set" : "empty"}">
         <button type="button" data-gchange-action="add-statement" ${atLimit || !canRecord ? "disabled" : ""} title="${esc(atLimit ? say(`The register stores at most ${maxStatements} statements`, `فهرست بیش از ${maxStatements} گزاره ذخیره نمی‌کند`) : say("Add another If/Then statement", "افزودن گزارهٔ اگر/آنگاه دیگر"))}">${esc(say("Add statement", "افزودن گزاره"))}</button>
         <button type="button" data-gchange-action="move-up" ${canRecord ? "" : "disabled"}>${esc(say("Move up", "انتقال به بالا"))}</button>
         <button type="button" data-gchange-action="move-down" ${canRecord ? "" : "disabled"}>${esc(say("Move down", "انتقال به پایین"))}</button>
+        <button type="button" data-gchange-action="paste-statement" ${state.clipboard && canRecord ? "" : "disabled"} title="${esc(state.clipboard
+          ? say("Paste adds the cut or copied statement at the bottom of the list.", "چسباندن گزارهٔ بریده یا رونوشت‌شده را به انتهای فهرست می‌افزاید.")
+          : say("Nothing is on the clipboard: Cut or Copy a statement first.", "چیزی در حافظهٔ موقت نیست؛ ابتدا یک گزاره را ببرید یا رونوشت کنید."))}">${esc(say("Paste", "چسباندن"))}</button>
         <button type="button" data-gchange-action="save" ${canRecord ? "" : "disabled"}>${esc(
           opened ? say("Save revision", "ذخیرهٔ ویرایش") : say("Save specification", "ذخیرهٔ مشخصه"),
         )}</button>
@@ -691,24 +1039,46 @@ export function mountWorkspaceGlobalChangesPage(
     return `<p class="cp-register-notice" data-gchange-not-supported>${esc(say("This build does not offer:", "این نسخه ارائه نمی‌کند:"))} ${esc(items.join(" · "))}</p>`;
   }
 
+  /**
+   * One If/Then statement. Three of Help's Modify-dialog controls live here and were missing
+   * before CB-40: the `+/-` that hides the rows ("If: Click the plus or minus sign to show or
+   * hide rows in the global change statement", pages.txt:33190), the Any/All chooser, which Help
+   * captions `Parameter` (:33191), and the per-statement `Cut` / `Copy` (:33228-33229). `Cut` and
+   * `Copy` stay outside the collapsible body: hiding rows must not hide the statement's identity.
+   */
   function renderStatement(statement: StatementDraft, index: number): string {
+    const collapsed = state.collapsed.has(statement);
     const conditions = statement.conditions
       .map((condition, position) => renderCondition(condition, index, position))
       .join("");
     const assignments = statement.assignments
       .map((assignment, position) => renderAssignment(assignment, index, position))
       .join("");
-    return `<fieldset class="cp-gchange-statement" data-gchange-statement="${index}">
-      <legend>${index + 1}. ${esc(say("Statement", "گزاره"))} · ${esc(say("run order follows this list", "ترتیب اجرا این فهرست را دنبال می‌کند"))}</legend>
-      <label>${esc(say("Match", "انطباق"))}<select data-gchange-action="match" data-index="${index}">
-        <option value="all" ${statement.match === "all" ? "selected" : ""}>${esc(say("all conditions", "همهٔ شرایط"))}</option>
-        <option value="any" ${statement.match === "any" ? "selected" : ""}>${esc(say("any condition", "هر یک از شرایط"))}</option>
-      </select></label>
-      <div class="cp-gchange-rows" data-gchange-conditions>${conditions}</div>
-      <button type="button" data-gchange-action="add-condition" data-index="${index}" ${canRecord ? "" : "disabled"}>${esc(say("Add condition", "افزودن شرط"))}</button>
-      <div class="cp-gchange-rows" data-gchange-assignments>${assignments}</div>
-      <button type="button" data-gchange-action="add-assignment" data-index="${index}" ${canRecord ? "" : "disabled"}>${esc(say("Add assignment", "افزودن انتساب"))}</button>
-      <button type="button" data-gchange-action="remove-statement" data-index="${index}" ${canRecord ? "" : "disabled"}>${esc(say("Remove statement", "حذف گزاره"))}</button>
+    const body = collapsed
+      ? `<p class="cp-register-notice" data-gchange-rows-hidden>${esc(
+        say(
+          "Rows hidden. The statement keeps its position and still runs in this order.",
+          "ردیف‌ها پنهان‌اند. گزاره جایگاهش را نگه می‌دارد و همچنان در همین ترتیب اجرا می‌شود.",
+        ),
+      )}</p>`
+      : `<label>${esc(say("Parameter", "پارامتر"))}<select data-gchange-action="match" data-index="${index}">
+          <option value="all" ${statement.match === "all" ? "selected" : ""}>${esc(say("All of the following", "همهٔ موارد زیر"))}</option>
+          <option value="any" ${statement.match === "any" ? "selected" : ""}>${esc(say("Any of the following", "هر یک از موارد زیر"))}</option>
+        </select></label>
+        <div class="cp-gchange-rows" data-gchange-conditions>${conditions}</div>
+        <button type="button" data-gchange-action="add-condition" data-index="${index}" ${canRecord ? "" : "disabled"}>${esc(say("Add condition", "افزودن شرط"))}</button>
+        <div class="cp-gchange-rows" data-gchange-assignments>${assignments}</div>
+        <button type="button" data-gchange-action="add-assignment" data-index="${index}" ${canRecord ? "" : "disabled"}>${esc(say("Add assignment", "افزودن انتساب"))}</button>
+        <button type="button" data-gchange-action="remove-statement" data-index="${index}" ${canRecord ? "" : "disabled"}>${esc(say("Remove statement", "حذف گزاره"))}</button>`;
+    return `<fieldset class="cp-gchange-statement" data-gchange-statement="${index}" data-gchange-collapsed="${collapsed}">
+      <legend>${index + 1}. ${esc(say("Statement", "گزاره"))} · ${esc(say("run order follows this list", "ترتیب اجرا این فهرست را دنبال می‌کند"))}
+        <button type="button" data-gchange-action="collapse-statement" data-index="${index}" aria-expanded="${String(!collapsed)}" title="${esc(collapsed
+          ? say("Show rows", "نمایش ردیف‌ها")
+          : say("Hide rows", "پنهان‌کردن ردیف‌ها"))}">${collapsed ? "+" : "−"}</button>
+        <button type="button" data-gchange-action="cut-statement" data-index="${index}" ${canRecord ? "" : "disabled"} title="${esc(say("Cut removes the statement from the list and keeps it for Paste.", "بریدن گزاره را از فهرست برمی‌دارد و برای چسباندن نگه می‌دارد."))}">${esc(say("Cut", "بریدن"))}</button>
+        <button type="button" data-gchange-action="copy-statement" data-index="${index}" ${canRecord ? "" : "disabled"} title="${esc(say("Copy keeps the statement in the list and holds a clone for Paste.", "رونوشت گزاره را در فهرست نگه می‌دارد و یک همتا برای چسباندن نگه می‌دارد."))}">${esc(say("Copy", "رونوشت"))}</button>
+      </legend>
+      ${body}
     </fieldset>`;
   }
 
@@ -963,6 +1333,11 @@ export function mountWorkspaceGlobalChangesPage(
     state.definition = definition;
     state.editing = newEditing(definition, state.catalogue);
     state.focusedStatement = definition.statements.length ? definition.statements.length - 1 : -1;
+    // The drafts are new objects, so a hidden row from the previous document has no meaning here.
+    state.collapsed.clear();
+    // A specification already shared with another account needs the names on its first paint, not
+    // only after the audience select is touched again.
+    if (definition.available_to === "another-user") void ensureUsers();
   }
 
   function currentInput(): GlobalChangeDefinitionInput {
@@ -1393,6 +1768,291 @@ export function mountWorkspaceGlobalChangesPage(
     render();
   }
 
+  /** One of this window's own import refusals, in the user's language. */
+  function specErrorText(code: string, detail?: string): string {
+    const named = detail ? ` (${esc(detail)})` : "";
+    if (code === "GLOBAL_CHANGE_SPEC_UNPARSABLE") {
+      return say("the file is not JSON written by this window", "فایل JSON نوشتهٔ این پنجره نیست");
+    }
+    if (code === "GLOBAL_CHANGE_SPEC_KIND") {
+      return say(`not a Global Change specification file${named}`, `فایل مشخصهٔ تغییر سراسری نیست${named}`);
+    }
+    if (code === "GLOBAL_CHANGE_SPEC_BODY") {
+      return say("the file carries no specification block", "فایل بلوک مشخصه ندارد");
+    }
+    if (code === "GLOBAL_CHANGE_SPEC_CONTRACT") {
+      return say(
+        `the file was written for another register contract; this build reads ${GLOBAL_CHANGE_DEFINITIONS_API_VERSION}${named}`,
+        `فایل برای قرارداد دیگری نوشته شده؛ این نسخه ${GLOBAL_CHANGE_DEFINITIONS_API_VERSION} را می‌خواند${named}`,
+      );
+    }
+    if (code === "GLOBAL_CHANGE_SPEC_NAME") return say("the file has no specification name", "فایل نام مشخصه ندارد");
+    if (code === "GLOBAL_CHANGE_SPEC_SUBJECT") return say("the file has no subject area", "فایل حوزهٔ موضوع ندارد");
+    if (code === "GLOBAL_CHANGE_SPEC_AUDIENCE") return say("the file names an availability this register does not serve", "فایل دسترس‌پذیری‌ای را نام می‌برد که این فهرست ارائه نمی‌کند");
+    return say("no statement of the file is a readable filter/action pair", "هیچ گزارهٔ فایل جفت فیلتر/کنش خوانا نیست");
+  }
+
+  /**
+   * The directory read behind Help's `User:` cell. Once, and only when the audience needs it; a
+   * refusal is remembered as text so a repaint cannot re-ask the server or drop to a blank picker.
+   */
+  async function ensureUsers(): Promise<void> {
+    if (state.userDirectory.status !== "unset") return;
+    if (!readUserDirectory) {
+      state.userDirectory = {
+        status: "refused",
+        rows: [],
+        reason: say(
+          "The shell did not hand this window a user directory; the id is typed instead.",
+          "شل، فهرست کاربران را به این پنجره نداده است؛ به‌جای آن شناسه تایپ می‌شود.",
+        ),
+      };
+      render();
+      return;
+    }
+    state.userDirectory = { status: "loading", rows: [], reason: null };
+    render();
+    const rows = await readUserDirectory().catch(() => [] as GlobalChangeUserOption[]);
+    state.userDirectory = rows.length
+      ? { status: "ready", rows, reason: null }
+      : {
+        status: "refused",
+        rows: [],
+        reason: say(
+          "The user directory is an administration route this session may not read, so the id is typed here.",
+          "فهرست کاربران مسیر مدیریتی است و این نشست اجازهٔ خواندنش را ندارد، پس شناسه اینجا تایپ می‌شود.",
+        ),
+      };
+    render();
+  }
+
+  /**
+   * Help's `Export:` (pages.txt:32213) run through Ch.11's steps (:23988-23992). The picker *is*
+   * Help's "select a location, type a file name, click Save"; where it is unavailable the same
+   * bytes leave through an anchor download, which the witness captures with
+   * `Browser.setDownloadBehavior`. Which branch ran is stamped as `data-gchange-export-mode`, so
+   * the witness reports the branch that served rather than the one that was intended.
+   */
+  async function doExport(): Promise<void> {
+    const definition = state.definition;
+    if (!definition) {
+      state.notice = {
+        kind: "warn",
+        message: say(
+          "Export writes the specification this window has open. Modify one first.",
+          "صدور مشخصه‌ای را می‌نویسد که این پنجره باز کرده است؛ ابتدا یکی را ویرایش کنید.",
+        ),
+      };
+      render();
+      return;
+    }
+    const fileName = safeSpecFileName(definition.name);
+    const text = `${JSON.stringify(specificationFile(definition), null, 2)}\n`;
+    const picker = (globalThis as unknown as {
+      showSaveFilePicker?: (options: {
+        suggestedName?: string;
+        types?: readonly { description: string; accept: Record<string, readonly string[]> }[];
+      }) => Promise<{ createWritable(): Promise<{ write(data: string | Blob): Promise<void>; close(): Promise<void> }> }>;
+    }).showSaveFilePicker;
+    if (typeof picker === "function") {
+      try {
+        const handle = await picker({
+          suggestedName: fileName,
+          types: [{ description: "Global Change specification", accept: { "application/json": [".json"] } }],
+        });
+        const writable = await handle.createWritable();
+        await writable.write(text);
+        await writable.close();
+        state.lastExportMode = "picker";
+        state.notice = { kind: "ok", message: `${say("Exported", "صادر شد")} ${fileName}` };
+        render();
+        return;
+      } catch (error) {
+        // A cancelled picker is Help's own answer to "Save" being declined, not a failure.
+        if ((error as { name?: string } | null)?.name === "AbortError") {
+          state.notice = { kind: "ok", message: say("Export cancelled; nothing was written.", "صدور لغو شد؛ هیچ چیزی نوشته نشد.") };
+          render();
+          return;
+        }
+      }
+    }
+    if (typeof document === "undefined" || typeof URL?.createObjectURL !== "function") {
+      state.notice = { kind: "error", message: say("Export could not hand the file to the browser.", "صدور نتوانست فایل را به مرورگر بسپارد.") };
+      render();
+      return;
+    }
+    const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = fileName;
+    link.rel = "noopener";
+    link.dataset.gchangeExportLink = fileName;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    // The download reads the blob on its own schedule, so revoking on this tick can truncate the
+    // file the witness is about to read back.
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    state.lastExportMode = "anchor";
+    state.notice = { kind: "ok", message: `${say("Exported", "صادر شد")} ${fileName}` };
+    render();
+  }
+
+  /**
+   * Help's `Import:` (pages.txt:32212) and Ch.11's "select the file, click Open to add the
+   * specification to the project" (:24013-24016). The add happens on the picker's Open, so the
+   * window issues one create and no second confirmation, and the imported specification becomes
+   * the opened one — which is what the notice has to name.
+   */
+  async function doImport(file: File): Promise<void> {
+    if (state.busy) return;
+    if (!canRecord) {
+      refuseReadOnly("importing a specification");
+      return;
+    }
+    state.busy = true;
+    render();
+    const text = await file.text().catch(() => "");
+    const read = parseSpecificationFile(text);
+    if (!read.ok) {
+      state.busy = false;
+      state.notice = {
+        kind: "error",
+        message: `${say("Import refused", "وارد کردن رد شد")}: ${specErrorText(read.code, read.detail)}`,
+      };
+      render();
+      return;
+    }
+    const result = await createDefinition(transport, context, read.input);
+    state.busy = false;
+    if (!result.ok) {
+      state.notice = { kind: "error", message: `${say("Import failed", "وارد کردن ناموفق بود")} (${errorText(result.error.code)})` };
+      render();
+      return;
+    }
+    adoptDefinition(result.data);
+    await refreshList();
+    state.notice = {
+      kind: "ok",
+      message: `${say("Imported specification", "مشخصه وارد شد")} ${result.data.name} · ${read.statement_count} ${say("statements", "گزاره")}`,
+    };
+    render();
+  }
+
+  /**
+   * Help's `Apply Change:` — "Allows you to preview the selected specification's changes in a
+   * report before applying them to the project" (pages.txt:32205-32206), which is the box's own
+   * wording for what the drive does. The entry point therefore issues the plan and the first
+   * statement's preview, and stops: `Commit Changes` remains the per-statement Apply, because v1
+   * has no whole-program apply (see the header's wire facts).
+   */
+  async function doApplyChange(): Promise<void> {
+    if (state.busy) return;
+    if (!state.editing.definition_id) {
+      state.notice = {
+        kind: "warn",
+        message: say(
+          "Apply Change works on a saved specification: Modify one, or New it and Save it first.",
+          "«اعمال تغییر» روی مشخصهٔ ذخیره‌شده کار می‌کند؛ ابتدا یکی را ویرایش کنید یا بسازید و ذخیره کنید.",
+        ),
+      };
+      render();
+      return;
+    }
+    if (!canRecord) {
+      refuseReadOnly("applying a change");
+      return;
+    }
+    await doPlan();
+    if (!state.plan) return;
+    const first = nextPlannedPosition();
+    if (first !== null) await doPreviewStep(first);
+  }
+
+  /** Help's `Cut:` for a statement (:33228) — the source leaves the list and the clipboard holds it. */
+  function cutStatement(index: number): void {
+    const statement = state.editing.statements[index];
+    if (!statement) return;
+    if (state.editing.statements.length <= 1) {
+      state.notice = {
+        kind: "warn",
+        message: say(
+          "A specification needs at least one statement, so the last one cannot be cut.",
+          "یک مشخصه به دستکم یک گزاره نیاز دارد، پس آخرین گزاره بریده نمی‌شود.",
+        ),
+      };
+      render();
+      return;
+    }
+    state.clipboard = cloneStatementDraft(statement);
+    state.collapsed.delete(statement);
+    state.editing.statements.splice(index, 1);
+    state.focusedStatement = Math.min(state.focusedStatement, state.editing.statements.length - 1);
+    state.notice = {
+      kind: "ok",
+      message: `${say("Statement", "گزاره")} ${index + 1} ${say("cut — Paste adds it at the bottom of the list.", "بریده شد — «چسباندن» آن را به انتهای فهرست می‌افزاید.")}`,
+    };
+    render();
+  }
+
+  /** Help's `Copy:` for a statement (:33229) — the clone goes to the clipboard, the source stays. */
+  function copyStatement(index: number): void {
+    const statement = state.editing.statements[index];
+    if (!statement) return;
+    state.clipboard = cloneStatementDraft(statement);
+    state.notice = {
+      kind: "ok",
+      message: `${say("Statement", "گزاره")} ${index + 1} ${say("copied — Paste adds a clone at the bottom of the list.", "رونوشت شد — «چسباندن» همتای آن را به انتهای فهرست می‌افزاید.")}`,
+    };
+    render();
+  }
+
+  /** Help's `Paste:` (:33230) landing "at the bottom of the list" (:23903), inside the register's bound. */
+  function pasteStatement(): void {
+    if (!canRecord) {
+      refuseReadOnly("pasting a statement");
+      return;
+    }
+    const { maxStatements } = bounds();
+    const result = pasteStatementDraft(state.editing.statements, state.clipboard, maxStatements);
+    if (result.refused === "empty") {
+      state.notice = {
+        kind: "warn",
+        message: say("Nothing is on the clipboard: Cut or Copy a statement first.", "چیزی در حافظهٔ موقت نیست؛ ابتدا گزاره‌ای را ببرید یا رونوشت کنید."),
+      };
+      render();
+      return;
+    }
+    if (result.refused === "limit") {
+      state.notice = {
+        kind: "warn",
+        message: say(
+          `Paste refused — the register stores at most ${maxStatements} statements.`,
+          `چسباندن رد شد — فهرست بیش از ${maxStatements} گزاره ذخیره نمی‌کند.`,
+        ),
+      };
+      render();
+      return;
+    }
+    state.editing.statements = result.statements;
+    state.focusedStatement = result.position;
+    state.notice = {
+      kind: "ok",
+      message: `${say("Pasted at the bottom of the list", "به انتهای فهرست چسبانده شد")} · ${say("statement", "گزاره")} ${result.position + 1}`,
+    };
+    render();
+  }
+
+  /** Help's `If:` plus/minus (pages.txt:33190). Keyed on the statement object, so reordering a
+   *  list keeps a hidden row hidden and a pasted clone starts open. */
+  function toggleStatementCollapse(index: number): void {
+    const statement = state.editing.statements[index];
+    if (!statement) return;
+    if (state.collapsed.has(statement)) state.collapsed.delete(statement);
+    else state.collapsed.add(statement);
+    render();
+  }
+
   // -- event wiring ------------------------------------------------------
 
   host.addEventListener("click", (event) => {
@@ -1421,6 +2081,7 @@ export function mountWorkspaceGlobalChangesPage(
         state.definition = null;
         state.editing = newEditing(null, state.catalogue);
         state.editing.statements = [emptyStatement()];
+        state.collapsed.clear();
         state.focusedStatement = 0;
         state.plan = null;
         state.preview = null;
@@ -1503,6 +2164,41 @@ export function mountWorkspaceGlobalChangesPage(
       case "plan":
         void doPlan();
         return;
+      // Help's box buttons, named as Help names them (pages.txt:32205, :32212, :32213).
+      case "apply-change":
+        void doApplyChange();
+        return;
+      case "export":
+        void doExport();
+        return;
+      case "import":
+        if (!canRecord) {
+          refuseReadOnly("importing a specification");
+          return;
+        }
+        (host.querySelector("[data-gchange-import-file]") as HTMLInputElement | null)?.click();
+        return;
+      // The Modify dialog's clipboard and row visibility (:33190, :33228-33230).
+      case "collapse-statement":
+        toggleStatementCollapse(index);
+        return;
+      case "cut-statement":
+        if (!canRecord) {
+          refuseReadOnly("cutting a statement");
+          return;
+        }
+        cutStatement(index);
+        return;
+      case "copy-statement":
+        if (!canRecord) {
+          refuseReadOnly("copying a statement");
+          return;
+        }
+        copyStatement(index);
+        return;
+      case "paste-statement":
+        pasteStatement();
+        return;
       case "preview-step":
         void doPreviewStep(position);
         return;
@@ -1555,6 +2251,15 @@ export function mountWorkspaceGlobalChangesPage(
 
   host.addEventListener("change", (event) => {
     const element = event.target as HTMLSelectElement;
+    // Help's third import step is the picker's Open itself (pages.txt:24016) — the file arrives
+    // here, is read once, and the input is cleared so choosing the same file twice still fires.
+    if (element.matches("[data-gchange-import-file]")) {
+      const input = element as unknown as HTMLInputElement;
+      const file = input.files?.[0] ?? null;
+      input.value = "";
+      if (file) void doImport(file);
+      return;
+    }
     const cell = element.dataset.gchangeCell;
     const index = Number(element.dataset.index ?? -1);
     const position = Number(element.dataset.position ?? -1);
@@ -1599,6 +2304,13 @@ export function mountWorkspaceGlobalChangesPage(
     }
     if (element.matches("[data-gchange-field='available_to']")) {
       state.editing.available_to = element.value as GlobalChangeAudience;
+      // The `User:` cell only needs the directory once the audience asks for another account.
+      if (state.editing.available_to === "another-user") void ensureUsers();
+      render();
+      return;
+    }
+    if (element.matches("[data-gchange-field='shared_with']")) {
+      state.editing.shared_with = element.value;
       render();
       return;
     }
