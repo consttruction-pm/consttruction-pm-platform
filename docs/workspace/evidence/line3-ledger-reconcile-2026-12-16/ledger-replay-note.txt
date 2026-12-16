@@ -1,0 +1,99 @@
+# ledger-replay-note.txt — the truncated-write incident, its recovery, and the repaired instrument
+
+Pins: base commit `72547d648`, base ledger blob `9a6b1bfaf8547d853a38da1bafc013b6b0ae70b5`.
+Read together with `ledger-matrix-scope.txt`, which is the live control on the committed result.
+
+## 1. What happened
+
+`ledger-escape-history.py` rebuilt the file from the §2.1 block alone (`out` started empty and the
+prefix `lines[:start]` plus the suffix `lines[end:]` were never carried), so its `--write` left the
+working copy with 115 history rows and no title, prose or trailing sections. Four requirement-table
+edits and four new §2.1 rows, all uncommitted, were in that file. No commit, push or PR had been
+made, so nothing published was damaged.
+
+## 2. Recovery, step by step (commands exactly as run)
+
+1. `cp <matrix> $LOCALAPPDATA/cubi-gates/salvage-block.md` — the repaired §2.1 block (115 rows,
+   including the four new rows) was captured before anything else was touched.
+2. `git checkout -- docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md`
+   — the 430-line base came back from the index; `git status --porcelain` then reported a clean tree.
+3. The requirement-table edits were replayed, not retyped: `ledger-replay-main.py` reads the exact
+   `old_string`/`new_string` pairs out of the session's own recorded edit calls
+   (`matrix-edits.json`), asserts each anchor occurs exactly once, and applies PRO-002, TOOLS-001
+   (two edits), AUTH-001 (two edits), the DOC-002 escape, then the RES-007 verb escape built from
+   character codes so no shell could mangle the backslashes. Its output:
+
+   ```
+   replayed #37 oldlen=64 newlen=1749
+   replayed #38 oldlen=64 newlen=1556
+   replayed #39 oldlen=59 newlen=60
+   replayed #40 oldlen=130 newlen=2265
+   replayed #41 oldlen=64 newlen=65
+   replayed #34 oldlen=62 newlen=63
+   res007 escaped -> POST\|PUT\|PATCH\|DELETE
+   written
+   ```
+
+   Which of the recorded edits were the successful ones was established from the same records: the
+   two duplicates that the editor refused (`File has been modified since read`, and `Found 2 matches
+   for old_string`) were skipped, so the replay reproduces the previous text rather than a guess.
+4. The salvaged block was spliced back by `ledger-splice-history.py`, which refused to write unless
+   the flattened content of the block equalled the base block's flattened content
+   (`flatten_equal=True len_new=276687 len_old=276687`), its planted mutation was detected
+   (`negative_control=comparator_sees_a_change`), and every row parsed to four cells
+   (`all 115 salvaged rows parse to 4 cells`; `spliced; file lines=436`).
+5. Line endings were returned to this host's checkout convention (`core.autocrlf=true`; every other
+   file in the clone is CRLF). The mixed state the scripts had produced is recorded at the moment of
+   the fix:
+
+   ```
+   before crlf=320 lone_lf=115
+   after crlf=435 lone_lf=0 identical_to_input_of_normalise=True
+   ```
+
+   Re-running the normaliser afterwards is a no-op (`before crlf=435 lone_lf=0`), which is how the
+   uniform state was confirmed. The blob stays LF: `git diff --numstat` on the final tree is
+   `26 21` for this one file, so no line-ending churn entered the commit.
+
+## 3. Post-recovery control, run live on the recovered file
+
+`ledger-matrix-scope.txt` (abridged to its verdict lines):
+
+```
+main_rows base=104 head=104
+history_rows base=110 head=115 delta=+5
+main_shape_problems base=2 head=0
+history_shape_problems base=16 head=0
+main_rows_touched=5 ids=['PRO-002', 'TOOLS-001', 'DOC-002', 'RES-007', 'AUTH-001']
+  DOC-002   len 5760->5761 escapes_only=True cells 7->6
+  RES-007   len 1876->1879 escapes_only=True cells 9->6
+history_new_rows=4
+history_content_preserved=True chars=276687
+negative_control_history=True
+main_rows_identical=99 of 104
+outside_tables_identical=True
+VERDICT=GREEN
+```
+
+## 4. The instrument defect is fixed and proven so
+
+`ledger-escape-history.py` now carries the untouched prefix and suffix
+(`out = lines[:start]` … `out.extend(lines[end:])`) and refuses to write unless the rebuilt text
+still contains the file's first line, the §2.1 header and its last non-empty line.
+
+`ledger-rerun-control.py` re-runs the repaired tool against a pristine copy of origin/main's ledger
+and compares the result with what was committed. Tail of that run, verbatim:
+
+```
+probe_lines_before=431 first='# Version 26 to CUBI Window Traceability'
+fixed=17 unresolved=0 split_rows=[(164, [4, 4])]
+tool_exit=0
+probe_lines_after=432 (was 431, +1 for the seam split)
+head_kept=True
+tail_kept=True
+tool_rows=111 committed_rows=111 identical=True
+VERDICT=GREEN
+```
+
+The committed §2.1 block is therefore what the shipped tool produces from the shipped base, byte for
+byte, without eating the rest of the file.
