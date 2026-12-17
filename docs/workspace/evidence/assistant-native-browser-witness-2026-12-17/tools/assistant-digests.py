@@ -22,6 +22,7 @@ CODE_FILES = [
     "apps/web/e2e/witness-control.mjs",
     "apps/web/e2e/witness-scan.mjs",
     "apps/web/e2e/witness-control.test.mjs",
+    "apps/web/e2e/ram-instrument.test.mjs",
     "apps/web/src/ai-assistant-chat.test.ts",
     "src/construction_pm/preview/runtime.py",
     "src/construction_pm/ai_action_team_tools.py",

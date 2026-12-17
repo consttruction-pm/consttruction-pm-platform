@@ -284,9 +284,12 @@ satisfied, so the counts mutant can only be explained by the counts guard and th
 duration guard. The untouched block is also replayed against four states it must refuse (variables unset, a lost
 summary line, a differing pair, a non-zero leg exit) and one it must pass, with the `PASS` line required to quote
 the tallies and durations read back from the finished run's own log. That proof no longer depends on this host:
-`.github/workflows/assistant-ram-instrument.yml` runs the same instruments on `ubuntu-latest` and the Windows
-memory read path on `windows-latest`, and it prints `LOCAL_RESOURCE_GATE=not_proven_here` because no runner can
-speak for the free RAM that funded the gate on the instrumented machine.
+`apps/web/e2e/ram-instrument.test.mjs` execs both instruments from `npm test`, so the web CI job on
+GitHub-hosted `ubuntu-latest` fails unless every assertion line is recorded as PASS, and a scoped workflow
+(`.github/workflows/assistant-ram-instrument.yml`) additionally runs the Windows read path on
+`windows-latest`. No hosted runner claims the local resource gate: the instruments print
+`LOCAL_RESOURCE_GATE=not_proven_here`, because the free-RAM grant that funded this gate is a property of the
+instrumented machine.
 
 ## 5. Enterprise environment journey (same browser run)
 

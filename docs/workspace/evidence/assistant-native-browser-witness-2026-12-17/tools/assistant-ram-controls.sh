@@ -22,7 +22,8 @@ ROOT="${ROOT:-C:/Users/SAAM FF/Documents/GitHub/cubi-migration-reconciliation}"
 BUNDLE="$ROOT/docs/workspace/evidence/assistant-native-browser-witness-2026-12-17"
 TOOLS="$BUNDLE/tools"
 LOGS="$ROOT/logs"
-OUT="$BUNDLE/logs/ram-control-H${ROUND:-6}.log"
+# OUT is overridable so a CI wrapper can run the control without rewriting the round's committed record.
+OUT="${OUT:-$BUNDLE/logs/ram-control-H${ROUND:-6}.log}"
 SRC="$TOOLS/assistant-ram-sensitivity.sh"
 BLK="$BUNDLE/logs/ram-sens-compare-block.sh"
 cd "$BUNDLE" || exit 70

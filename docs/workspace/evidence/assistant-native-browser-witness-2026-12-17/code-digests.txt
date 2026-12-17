@@ -1,5 +1,5 @@
-generated_utc=2026-12-17T19:36:05Z
-working_head=98a1efb56e90d6750abadb2429c9d511e66d8033
+generated_utc=2026-12-17T19:45:23Z
+working_head=95b8d79a93e7ea8314caae0aefe1784104493e0f
 artifacts:
   d8d22cf3ccf2d32f31c07209a95466215d27eb8baceaacb9cf3fec7ba70d8e3a  497  .gitattributes
   1d38973f6a2b2a1defc2425d3484719de3363097a305c87a1e65175a0a0f789d  69357  assistant-native-enabled-premerge-a1c97cbd8.json
@@ -214,13 +214,13 @@ artifacts:
   bccba298882b217d6f9286d3121e9a33026fd5d7adc390f7d4797d97c891a769  1039400  suite-control/logs/collect-tree.txt
   e38603325b7a8c6dac5f5474c02c0080021be4c476efadd8ce60073a45ea0013  1924  suite-control/suite.log
   003958e605541befeb98eb1e371e124849724741d8887e13e49629df1c8194a7  3534  tools/assistant-ci-watch.py
-  47276cb10d73893606744dc08cce824846a96e2cce582c06febe1d9b643b7cc2  3292  tools/assistant-digests.py
+  0583f555f6981f9470e08bc7329ad8eff9de95919cb991bb8ea34f034c547688  3336  tools/assistant-digests.py
   10835369d5e9ecabd93ae4ab5b28be8c7334b74d6a246491dee34cf5e1fc8a8b  4768  tools/assistant-land-proof.mjs
   8adb72f359ef515c37834b9ff2b4b472ae03c620749840825ecd10ee15941652  11771  tools/assistant-legs-trio.sh
   949370d10bbbf525e157096cac5100818ea0894e9fb6183744f0865b3eda04e1  2362  tools/assistant-log-archive.sh
   161764d8905f88678f4e74d03eb6649ef7f9c758963f25e4cdaa4c0ebd47935b  4493  tools/assistant-paint-control.sh
   427754f2451c9724b0aadd41637940e441f94bfbd45cb77e9b5674e62dd9222f  3162  tools/assistant-postgate-1.sh
-  3d82011770dc8b1e8013e520bf02ad53a2cefb4bb2c76181371e1ab93999626f  10901  tools/assistant-ram-controls.sh
+  994133aeb7688b6420f5c329a4d808eb24afe60acb3f2c95bcb86106e0314e83  11014  tools/assistant-ram-controls.sh
   fad36caf025f0627c27f54b28bea7be1da39711995b2d806bb019a8d5866060e  10522  tools/assistant-ram-sensitivity.sh
   0ddcc072889b836080c29e2ce09fcd4e581f52a8e6bf5a1aa96dbbfd53f43574  2399  tools/assistant-readback-controls.sh
   cd551e0a4edfeb9e9b065017117c58c7124cd421b52ca1cf98e78df86ab53271  1084  tools/assistant-readback-fixtures.py
@@ -269,6 +269,7 @@ tested_code_sha:
   e940ca0ec5bf2f6dfb137668a9e9ee6e02be6767de2aaa4c29c06b822ac7c877  apps/web/e2e/witness-control.mjs
   196b37b80884e84accc054059f69d6626f6fbc0eeb85d3ee49469bb3e113869e  apps/web/e2e/witness-scan.mjs
   8008ecc9c8b25843baec767c7e0689f7fa2b1c41c14b15d7bfb22058392b64eb  apps/web/e2e/witness-control.test.mjs
+  babebd5067cfa4007584ac2c82f2e8efe2e651f99fa712b320e5ec949b2ec4b3  apps/web/e2e/ram-instrument.test.mjs
   6ccc96aa13f46351e57e59e34d5821f0d4a67fdcd462ad781b03304117cbc5ba  apps/web/src/ai-assistant-chat.test.ts
   fbe6cb5899683e38e66b903080d795b1a93cfc67eba93fcc4759b0781504c066  src/construction_pm/preview/runtime.py
   bcb2160f883165a67df25927bf2aeaf9a3454e5bc2fce1539e118fc2d626e0a6  src/construction_pm/ai_action_team_tools.py
