@@ -14,12 +14,16 @@
     digest       the changed paths are the matrix and this bundle only, with per-file digests
 
 Round one of this unit inserted section 2.4 on top of `274d1f50cc` and merged as `fd23c4890`. This file
-is round two: the base is the landed squash, the block is replaced rather than inserted, no section 2.1
-row is added, and the figures the subsection now publishes are read at three refs instead of one.
+is round two: the block is replaced rather than inserted, no section 2.1 row is added, and the figures the
+subsection now publishes are read at three refs instead of one. The four legs that measure an edit -
+splice, prose's own-insert check, scope and digest - are diffed against the commit the follow-up lands on
+top of, taken from `--parent`, because `main` moved after `fd23c4890` and another unit's matrix lines came
+with it. The published pins stay pinned to the historical refs whose figures section 2.4 prints.
 
 Usage:
-    py -3 ledger-rowpointer-gate.py                    # all legs
+    py -3 ledger-rowpointer-gate.py                          # all legs, parent = origin/main
     py -3 ledger-rowpointer-gate.py --legs compile,shape
+    py -3 ledger-rowpointer-gate.py --parent <sha>            # measure against a named landing parent
 
 Exit 0 only when every leg is green. Read-only apart from the temp copies it writes.
 """
@@ -37,7 +41,7 @@ REL = "docs/workspace/evidence/line3-row-pointer-reachability-2026-12-16"
 MATRIX_REL = "docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md"
 PUB = "274d1f50cc"          # the ref whose figures section 2.4 publishes
 PARENT = "10936dc0b"        # the commit #2514 merged on top of
-BASE = "fd23c4890"          # the landed squash, and this round's diff base
+BASE = "fd23c4890"          # the round-1 landed squash, whose census the landed transcript records
 CENSUS = "ledger-rowpointer-reach.py"
 SPLICE = "ledger-rowpointer-splice.py"
 SCOPE = "ledger-rowpointer-scope.py"
@@ -47,6 +51,8 @@ PREV = os.path.join("docs", "workspace", "evidence", "line3-witness-reachability
 PY_FILES = [os.path.join(REL, CENSUS), os.path.join(REL, SPLICE), os.path.join(REL, SCOPE),
             os.path.join(REL, "ledger-rowpointer-gate.py"),
             os.path.join(REL, "ledger-rowpointer-landing-proof.py"),
+            os.path.join(REL, "ledger-rowpointer-census-landed.py"),
+            os.path.join(REL, "ledger-rowpointer-ci-transcript.py"),
             os.path.join(PREV, "ledger-witness-reach.py"),
             os.path.join(PREV, "ledger-witness-landing-proof.py"), RECONCILE]
 EXPECT_SHAPE = ["main_rows=104 main_shape_problems=0", "history_rows=120 history_shape_problems=0",
@@ -194,10 +200,10 @@ def leg_determinism(results, top):
                         out1 == out2, all(same.values()), stale or "none", sha(out1))))
 
 
-def leg_splice(results, top):
+def leg_splice(results, top, parent):
     tmp = os.path.join(tempfile.mkdtemp(), "matrix.md")
     io.open(tmp, "w", encoding="utf-8", newline="").write(
-        norm(show(top, BASE, MATRIX_REL)).replace("\n", "\r\n"))
+        norm(show(top, parent, MATRIX_REL)).replace("\n", "\r\n"))
     rc, out = run(top, sys.executable, os.path.join(top, *REL.split("/"), SPLICE),
                   "--replace", "--write", "--matrix", tmp)
     wrote = norm(io.open(tmp, encoding="utf-8", newline="").read())
@@ -215,10 +221,10 @@ def leg_splice(results, top):
                         [l for l in norm(out3).split("\n") if "VERDICT" in l][:1])))
 
 
-def leg_prose(results, top):
+def leg_prose(results, top, parent):
     prose = norm(show(top, "HEAD", "%s/section-24-prose.md" % REL))
     cache = {}
-    for ref in (PUB, PARENT, BASE):
+    for ref in (PUB, PARENT, BASE, parent):
         crc, cout = census(top, ref)
         cache[ref] = (crc, norm(cout))
         if crc != 0:
@@ -267,22 +273,25 @@ def leg_prose(results, top):
         mx, my = re.match(r"^\w+=(\d+)", x), re.match(r"^\w+=(\d+)", y)
         if not (mx and my) or int(my.group(1)) - int(mx.group(1)) != 1:
             bad.append("landed_pair_not_plus_one:%s->%s" % (x[:34], y[:34]))
-    # this round's own insert: nothing but the ref moves between the base and the committed head
+    # this round's own swap: nothing but the ref moves between the landing parent and the committed head
+    pl2 = cache[parent][1].split("\n")
     rc3, head_out = census(top, "HEAD")
-    moved = [(x, y) for x, y in zip(bl, norm(head_out).split("\n")) if x != y]
+    moved = [(x, y) for x, y in zip(pl2, norm(head_out).split("\n")) if x != y]
     unexpected = [x for x, _ in moved if not x.startswith("ref=")]
+    # and what main's own drift did to the published figures between the round-1 squash and this parent
+    drift = [(x, y) for x, y in zip(bl, pl2) if x != y and not x.startswith("ref=")]
     results.append(("prose", rc == 0 and not bad and not unexpected,
                     "claims=%d paired=%d unverified=%s ref_invariant=%s carryforward=%s "
-                    "landed_pair=%s" % (
+                    "landed_pair=%s parent_drift=%d" % (
                         len(CLAIMS), len(PAIRED), bad or "none", not unexpected,
                         " ".join("%s:%s/%s" % r for r in prev_reads),
                         "; ".join("%s:%s->%s" % (x.split("=")[0], x.split("=")[1].split()[0],
                                                  y.split("=")[1].split()[0]) for x, y in pair)
-                        or "none")))
+                        or "none", len(drift))))
 
 
-def leg_scope(results, top):
-    args = ("--ref", "HEAD", "--base", BASE, "--mode", "replace", "--delta-rows", "0",
+def leg_scope(results, top, parent):
+    args = ("--ref", "HEAD", "--base", parent, "--mode", "replace", "--delta-rows", "0",
             "--delta-outside", "0")
     rc, out = run(top, sys.executable, os.path.join(top, *REL.split("/"), SCOPE), *args)
     rc2, out2 = run(top, sys.executable, os.path.join(top, *REL.split("/"), SCOPE), *args,
@@ -294,8 +303,8 @@ def leg_scope(results, top):
         rc, rc2, m.group(0) if m else "selftest_line_absent")))
 
 
-def leg_digest(results, top):
-    _, listing = run(top, "git", "diff", "--name-only", "%s..HEAD" % BASE)
+def leg_digest(results, top, parent):
+    _, listing = run(top, "git", "diff", "--name-only", "%s..HEAD" % parent)
     paths = [p for p in norm(listing).split("\n") if p.strip()]
     outside = [p for p in paths if p != MATRIX_REL and not p.startswith(REL + "/")]
     for p in paths:
@@ -310,14 +319,22 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--ref", default="HEAD")
     ap.add_argument("--legs", default="")
+    ap.add_argument("--parent", default="origin/main",
+                    help="the commit this round lands on top of; the measured delta base")
     args = ap.parse_args()
     top = repo()
+    parent = subprocess.run(["git", "rev-parse", args.parent], capture_output=True,
+                            text=True).stdout.strip() or args.parent
+    print("ref=%s parent=%s published=%s round1_parent=%s round1_base=%s" % (
+        args.ref, parent[:11], PUB, PARENT, BASE))
     want = [x for x in args.legs.split(",") if x] if args.legs else None
     results = []
     legs = [("compile", leg_compile), ("shape", lambda r: leg_shape(r, top, args.ref)),
             ("determinism", lambda r: leg_determinism(r, top)),
-            ("splice", lambda r: leg_splice(r, top)), ("prose", lambda r: leg_prose(r, top)),
-            ("scope", lambda r: leg_scope(r, top)), ("digest", lambda r: leg_digest(r, top))]
+            ("splice", lambda r: leg_splice(r, top, parent)),
+            ("prose", lambda r: leg_prose(r, top, parent)),
+            ("scope", lambda r: leg_scope(r, top, parent)),
+            ("digest", lambda r: leg_digest(r, top, parent))]
     for name, fn in legs:
         if want and name not in want:
             continue
