@@ -1,0 +1,34 @@
+SC-33 PR #2487: the three CI reds on head 256722220, quoted from the runner's own log.
+Source: gh run view 50116837801 --log-failed (workflow ConstructionPM CI), parked as ci-log-256722220.txt
+in the lane folder; this excerpt was cut by a script that keeps every block starting at a
+'short test summary info' line through that job's pytest tally, so the assertion text below is the runner's,
+not a paraphrase. Captured 2026-12-17T19:02:58Z. Each line is <job>	<step>	<timestamp>	<message> as Actions emits it.
+The runner-side census is ci-head-256722220.txt: CENSUS rc=0, jobs_zero_steps=0, jobs_with_steps=8, so the
+matrix was executing and these are code verdicts; the repair is described in ci-repair-2026-12-17.md.
+
+== block 1 (log lines 290-296)
+test (3.11)	Run test suite	2026-12-17T17:56:31.0738840Z =========================== short test summary info ============================
+test (3.11)	Run test suite	2026-12-17T17:56:31.0740528Z FAILED tests/test_help_quote_pairing.py::test_repaired_ranges_keep_their_verdicts - AssertionError: verdict counts moved after SC-30: [(('tests/test_scenario_merge.py', 25, 25), 7, 5, 5, 4, 6, 7), (('tests/test_scenario_merge.py', 113, 113), 8, 7, 7, 0, 1, 2)]
+test (3.11)	Run test suite	2026-12-17T17:56:31.0742221Z assert not [(('tests/test_scenario_merge.py', 25, 25), 7, 5, 5, 4, 6, ...), (('tests/test_scenario_merge.py', 113, 113), 8, 7, 7, 0, 1, ...)]
+test (3.11)	Run test suite	2026-12-17T17:56:31.0743618Z FAILED tests/test_help_quote_pairing.py::test_no_blind_creep_in_the_touched_files - AssertionError: blind cites added to quoted files: [('apps/web/src/scenario-api.test.ts', 2, 3)]
+test (3.11)	Run test suite	2026-12-17T17:56:31.0744727Z assert not [('apps/web/src/scenario-api.test.ts', 2, 3)]
+test (3.11)	Run test suite	2026-12-17T17:56:31.0746401Z FAILED tests/test_scenario_merge.py::test_marking_the_prior_baseline_retires_exactly_the_notes_that_ask_for_it - ValueError: PROJECT_ALREADY_EXISTS
+test (3.11)	Run test suite	2026-12-17T17:56:31.0747845Z 3 failed, 9882 passed, 25 skipped, 5 warnings, 17 subtests passed in 846.12s (0:14:06)
+
+== block 2 (log lines 602-608)
+test (3.12)	Run test suite	2026-12-17T17:59:02.8220623Z =========================== short test summary info ============================
+test (3.12)	Run test suite	2026-12-17T17:59:02.8222876Z FAILED tests/test_help_quote_pairing.py::test_repaired_ranges_keep_their_verdicts - AssertionError: verdict counts moved after SC-30: [(('tests/test_scenario_merge.py', 25, 25), 7, 5, 5, 4, 6, 7), (('tests/test_scenario_merge.py', 113, 113), 8, 7, 7, 0, 1, 2)]
+test (3.12)	Run test suite	2026-12-17T17:59:02.8226074Z assert not [(('tests/test_scenario_merge.py', 25, 25), 7, 5, 5, 4, 6, ...), (('tests/test_scenario_merge.py', 113, 113), 8, 7, 7, 0, 1, ...)]
+test (3.12)	Run test suite	2026-12-17T17:59:02.8228565Z FAILED tests/test_help_quote_pairing.py::test_no_blind_creep_in_the_touched_files - AssertionError: blind cites added to quoted files: [('apps/web/src/scenario-api.test.ts', 2, 3)]
+test (3.12)	Run test suite	2026-12-17T17:59:02.8230484Z assert not [('apps/web/src/scenario-api.test.ts', 2, 3)]
+test (3.12)	Run test suite	2026-12-17T17:59:02.8232273Z FAILED tests/test_scenario_merge.py::test_marking_the_prior_baseline_retires_exactly_the_notes_that_ask_for_it - ValueError: PROJECT_ALREADY_EXISTS
+test (3.12)	Run test suite	2026-12-17T17:59:02.8234257Z 3 failed, 9882 passed, 25 skipped, 31 warnings, 17 subtests passed in 989.80s (0:16:29)
+
+== block 3 (log lines 914-920)
+test (3.13)	Run test suite	2026-12-17T17:56:18.8043110Z =========================== short test summary info ============================
+test (3.13)	Run test suite	2026-12-17T17:56:18.8044615Z FAILED tests/test_help_quote_pairing.py::test_repaired_ranges_keep_their_verdicts - AssertionError: verdict counts moved after SC-30: [(('tests/test_scenario_merge.py', 25, 25), 7, 5, 5, 4, 6, 7), (('tests/test_scenario_merge.py', 113, 113), 8, 7, 7, 0, 1, 2)]
+test (3.13)	Run test suite	2026-12-17T17:56:18.8046368Z assert not [(('tests/test_scenario_merge.py', 25, 25), 7, 5, 5, 4, 6, ...), (('tests/test_scenario_merge.py', 113, 113), 8, 7, 7, 0, 1, ...)]
+test (3.13)	Run test suite	2026-12-17T17:56:18.8047841Z FAILED tests/test_help_quote_pairing.py::test_no_blind_creep_in_the_touched_files - AssertionError: blind cites added to quoted files: [('apps/web/src/scenario-api.test.ts', 2, 3)]
+test (3.13)	Run test suite	2026-12-17T17:56:18.8048978Z assert not [('apps/web/src/scenario-api.test.ts', 2, 3)]
+test (3.13)	Run test suite	2026-12-17T17:56:18.8049972Z FAILED tests/test_scenario_merge.py::test_marking_the_prior_baseline_retires_exactly_the_notes_that_ask_for_it - ValueError: PROJECT_ALREADY_EXISTS
+test (3.13)	Run test suite	2026-12-17T17:56:18.8051126Z 3 failed, 9882 passed, 25 skipped, 31 warnings, 17 subtests passed in 825.71s (0:13:45)

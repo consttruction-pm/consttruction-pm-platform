@@ -1,0 +1,22 @@
+SC-33 — the fix-log filler judged every planted state, and its head comparison asked git for real.
+instrument  docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/scripts/sc33-fixlog-fill.py
+parked by   %LOCALAPPDATA%\cubi-gates\sc33-probe\park-fill-selftest.py, which imports the instrument and writes this file
+command     py <instrument> --selftest      (writes to no draft; the instrument path is the line above)
+run         2026-12-16T04:43:17Z   head 1d1c8e127
+
+selftest    FILL SELFTEST PASS (19 cases, 0 misjudged)
+            19 planted states, 0 misjudged:
+            good logs; red leg E; timeout leg F; short B tally; floor word lies; floor contradicts rollup
+            no window, ceiling only; dirty tree; skips unattributed; s15 skipped; persian ids drifted
+            wrong accessible name; empty warning list; e2e log has no verdict; persian screenshot missing
+            witnessed head above, docs only; witnessed a different product; evidence json names no head
+            git cannot compare the heads
+
+real git    cross_check_heads against commits this checkout actually has (control verdicts ok)
+  b06f2087a..1d1c8e127 -> RELEASE (commits this lane stacked above the measured head are docs-only)
+  7326d33dd..1d1c8e127 -> REFUSE  (the unit commit and the tip differ by main's carried product code) the witness measur...
+  1d1c8e127..1d1c8e127 -> RELEASE (the same head has nothing to disagree about)
+  b06f2087a..deadbeef9 -> REFUSE  (an unreachable sha must refuse rather than pass) cannot compare the witnessed head de...
+
+read        a REFUSE on the docs-only pair would block a legitimate window; a RELEASE on the product
+            pair would let one entry claim a tree was both gated and witnessed when two trees were measured.

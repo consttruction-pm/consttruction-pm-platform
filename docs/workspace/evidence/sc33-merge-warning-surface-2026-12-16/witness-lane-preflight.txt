@@ -1,0 +1,138 @@
+SC-33 witness-lane preflight, 2026-12-16T01:56:15Z.
+These are guard legs only: no RAM window was taken and no product leg executed. The lane lives outside the repo
+at %%LOCALAPPDATA%%\cubi-gates\sc33-witness-build (sc33-prebuild.py, sc33-watch.py, arm-sc33.ps1) and beside
+this bundle (sc33-probe/run-gates-sc33.py). Every rc below is the command's own, captured before any pipe.
+
+worktree at the moment these legs ran: clean
+
+== py_compile both lane scripts
+   -> rc=0 EXPECTED
+
+== prebuild --selftest (floor read + the control that a build is still required)
+   free_gb() = 1.8359031677246094 | sane: True
+   artifacts_fresh: False | artifacts absent: landing-entry.js False main.bundle.js False
+   control: a build is required before the queue can be armed = True
+   -> rc=0 EXPECTED
+
+== prebuild --census-probe (a hanging census must return a marker, never escape)
+   census normal: 'python=12 node=1 chrome=21 msedge=0' | non-empty: True
+   census under hang: 'census unavailable: TimeoutExpired' | escaped: None
+   budget restored: True | census works again: True
+   CENSUS_PROBE PASS
+   -> rc=0 EXPECTED
+
+== prebuild --dryrun (the build log must survive a per-call handle)
+   dryrun rc 0 | log grew 158 B
+   dryrun logged: True
+   -> rc=0 EXPECTED
+
+== sc33-watch.py preflight on an unbuilt lane (must refuse the arm, rc 4)
+   build pre-flight: landing-entry.js missing — apps/web is unbuilt, the server would exit 2 in the window
+   ABORT the queue is not armed without a built web app — no window can be spent on exit 2
+   -> rc=4 EXPECTED
+
+lock left behind by the refused arm: no
+
+== count-leg-floors.py (where the runner's tally floors come from: declarations, not a run)
+      test_scenario_source_links.py                   10
+      TOTAL B = 170 over 9 files
+   == leg C/D single file test_help_quote_pairing.py = 7 tests
+   == leg C/D single file test_scenario_merge.py = 49 tests
+   == leg F: the four client files
+      scenario-api.test.ts                    12
+      scenario-reasons.test.ts                 6
+      scenario-merge-dialog.test.ts           34
+      scenario-difference-report.test.ts      17
+      TOTAL F = 69
+   == leg G: everything `npm test` collects
+      src/*.test.ts files 196, declared tests 2271
+      harness-selectors.test.mjs 2
+      TOTAL G floor = src 2271 + preview-server 16 + harness-selectors 2 = 2289
+   -> rc=0 EXPECTED
+
+== run-gates-sc33.py --selftest-floors (the tally guard must pass a full reading and fail a short one)
+   floor selftest B: parsed 170 (want 170) reaches=True (want True) ok
+   floor selftest B: parsed 7 (want 7) reaches=False (want False) ok
+   floor selftest C: parsed 7 (want 7) reaches=True (want True) ok
+   floor selftest D: parsed 49 (want 49) reaches=True (want True) ok
+   floor selftest F: parsed 69 (want 69) reaches=True (want True) ok
+   floor selftest F: parsed 0 (want 0) reaches=False (want False) ok
+   floor selftest G: parsed 2289 (want 2289) reaches=True (want True) ok
+   floor selftest G: parsed 2200 (want 2200) reaches=False (want False) ok
+   FLOOR SELFTEST PASS (8 cases, 0 bad)
+   -> rc=0 EXPECTED
+
+== run-gates-sc33.py --selftest-order (the prior-lane classifier, with a ceiling and a red planted)
+   order case no terminal line -> finished=False expected=False OK  (has no verdict yet)
+   order case ceiling only     -> finished=False expected=False OK  (hit its time ceiling without running a leg, so the chain gets relaunched)
+   order case red verdict      -> finished=False expected=False OK  (reported RED, so that lane is still being worked and still owns the window)
+   order case pass verdict     -> finished=True  expected=True  OK  (the prior lane reported a passing verdict)
+   ORDER SELFTEST PASS
+   -> rc=0 EXPECTED
+
+== arm-sc33.ps1 -Pin deadbeef (wrong pin must abort, rc 1)
+   worktree C:\Users\SAAM FF\Documents\GitHub\cubi-line2-sc33 head=847e93a1f dirty=0
+   ABORT the witness must measure the head the PR proposes (deadbeef), not 847e93a1f
+   -> rc=1 EXPECTED
+
+== s15-marker-preflight.py (the leg's Persian markers against the dialog's own strings, with both drift kinds planted)
+      ok    'رابطه از پروژهٔ مبدأ'
+      ok    'DEC-001'
+   == manual_deletion_required — dialog text 134 chars, probe markers 2
+      ok    'G57535-02 ص ۱۱۳'
+      ok    'حذف نمی\u200cکند'
+   == no_prior_merge_baseline — dialog text 153 chars, probe markers 2
+      ok    'G57535-02 ص ۲۲'
+      ok    'علامت نخورده'
+   == scheduling_fields_updated — dialog text 189 chars, probe markers 1
+      ok    'G57535-02 ص ۲۵'
+   control convicted (zwnj): 'حذف نمیکند'
+   control convicted (ascii-digits): 'G57535-02 ص 113'
+   controls: 2 drifts convicted, 2 planted
+   VERDICT: S15 MARKERS AGREE WITH THE DIALOG
+   -> rc=0 EXPECTED
+
+== sc33-fixlog-splice.py --selftest (placement between two headers, plus two refusals)
+   case clean  -> placed between SC-32 and SC-30 (before the header '### SC-30 another one')
+   case todo    -> refused as required: TODO token still in the draft
+   case missing  -> refused as required: the ledger has 0 `### SC-32 ` headers; the entry has one known predecessor
+   SELFTEST PASS
+   -> rc=0 EXPECTED
+
+== sc33-fixlog-splice.py --dry --allow-todo on today's ledger (SC-32 is not in it while #2480 is open, so it must refuse)
+   ledger 213382 B, CRLF 2175, bare LF 0 | draft 8535 B with 0 CR of its own
+   ABORT the ledger has 0 `### SC-32 ` headers; the entry has one known predecessor
+   -> rc=2 EXPECTED
+
+== run-gates-sc33.py armed without the flag (must stop at the order guard, rc 2)
+   ABORT #2480's queue (gates-2480-carried4.log) has no verdict yet. Its legs own the window, and two armed runners steal it from each other rather than share it. Re-run with --ignore-order only if that 
+   -> rc=2 EXPECTED
+
+== run-gates-sc33.py --preflight --ignore-order on the clean lane (must report head, deps, floors)
+   prior lane overridden by --ignore-order: 
+   start 2026-12-16T01:56:33Z tree=77190bafa820162be21a185183b86557ae73e687
+   head 847e93a1fdea9bd137b73c127a013b926dfa2a2e dirty=no
+   manifest apps/web/package.json blob 41e9d32ee42d6b847c26ca44c1c51d0a0db9f697
+   manifest apps/web/package-lock.json blob 1788d5b14bbc7646ab14534c5d95644c12decbf8
+   deps: .bin,.package-lock.json,@esbuild,@types,esbuild,tsx,typescript,undici-types
+   PREFLIGHT ok: order guard passed, head 847e93a1f is committed and clean, deps resolve. Legs would be A sc33-final-gates, B test_scenario_*, C test_help_quote_pairing, D test_scenario_merge, E npm run 
+   -> rc=0 EXPECTED
+
+== run-gates-sc33.py --preflight --ignore-order with one tracked file deleted (the tree guard must convict a deletion, not only an edit)
+   prior lane overridden by --ignore-order: 
+   start 2026-12-16T01:56:34Z tree=77190bafa820162be21a185183b86557ae73e687
+   head 847e93a1fdea9bd137b73c127a013b926dfa2a2e dirty=yes
+   ABORT the unit worktree is not clean; legs must measure a committed tree
+   -> rc=2 EXPECTED
+
+lock left behind by the preflight: no
+
+== bundle-content marker controls, measured read-only against a sibling lane's build
+   that bundle carries SC-32's own `data-scenario-manual-deletion` x4 (positive), and SC-33's
+   `data-scenario-warning` x0 (negative) — so sc33-watch.py's content gate discriminates rather than
+   always passing, which is the property a borrowed fingerprint constant never had.
+
+== what still has to happen before any of these legs is a witness
+   #2480 lands, main merges into this branch, the SC-33 fix-log entry is spliced and its TODO fields filled from
+   the heavy-leg logs, the branch is pushed, and arm-sc33.ps1 is run with the *new* head as -Pin. Until that log
+   is parked in this folder the unit's row under `Open rows in this boundary` stays open.

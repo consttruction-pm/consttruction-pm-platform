@@ -1,0 +1,23 @@
+SC-33 CI repair: negative controls for park-instrument.py, the wrapper that files the transcripts in this bundle.
+Every line under each heading is the tool's own output from a real run, not a description of one, and each heading ends
+with whether the wrapper left a file behind. A wrapper that parked any output would let an unreadable run be filed as a proof.
+
+== control 1: an instrument whose stdout carries no verdict at all
+ABORT the instrument printed no verdict, so there is nothing to park:
+nothing measured
+
+exit=1 | file written: no
+
+== control 2: an instrument that runs but prints nothing (empty transcript)
+ABORT the instrument printed no verdict, so there is nothing to park:
+
+exit=1 | file written: no
+
+== control 3: a script argument that names no file (the interpreter itself exists)
+ABORT refusing to park a record for an instrument I cannot find: ./no-such-instrument.py
+exit=1 | file written: no
+
+== control 4: the same wrapper on a real green run, which it must park
+
+WROTE c4.txt (1682 B, CR 0, instrument exit 0)
+exit=0 | file written: yes, as it should

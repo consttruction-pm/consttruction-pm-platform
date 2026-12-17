@@ -1,0 +1,51 @@
+SC-33 CI census on the pushed head 256722220, 2026-12-17T18:02:12Z.
+
+== gh pr checks 2487 (name / bucket / duration)
+  test (3.11)	fail	14m51s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/50116837801/job/154528206610	
+  test (3.12)	fail	17m25s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/50116837801/job/154528207084	
+  test (3.13)	fail	14m35s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/50116837801/job/154528207291	
+  Vercel Preview Comments	pass	0	https://vercel.com/github	
+  Vercel – cubi-web-preview	pass	0	https://vercel.com/hasan-28ad/cubi-web-preview/9VmgE5cqioLQu3kYPUbP1gge51mL	Deployment has completed
+  typecheck (apps/client-sync)	pass	39s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/50116837597/job/154528206103	
+  typecheck (apps/desktop)	pass	1m1s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/50116837597/job/154528207877	
+  typecheck (apps/mobile)	pass	39s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/50116837597/job/154528206824	
+  typecheck (apps/web)	pass	1m24s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/50116837597/job/154528206803	
+  web	pass	3m54s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/50116837467/job/154528205952
+
+== 9 check-runs on this head
+  Vercel Preview Comments    completed/success started=2026-12-17T17:42:54Z completed=2026-12-17T17:42:54Z details_run=?
+  typecheck (apps/desktop)   completed/success started=2026-12-17T17:41:42Z completed=2026-12-17T17:42:43Z details_run=50116837597
+  test (3.13)                completed/failure started=2026-12-17T17:41:47Z completed=2026-12-17T17:56:22Z details_run=50116837801
+  test (3.12)                completed/failure started=2026-12-17T17:41:42Z completed=2026-12-17T17:59:07Z details_run=50116837801
+  typecheck (apps/mobile)    completed/success started=2026-12-17T17:41:41Z completed=2026-12-17T17:42:20Z details_run=50116837597
+  typecheck (apps/web)       completed/success started=2026-12-17T17:41:42Z completed=2026-12-17T17:43:06Z details_run=50116837597
+  test (3.11)                completed/failure started=2026-12-17T17:41:42Z completed=2026-12-17T17:56:33Z details_run=50116837801
+  typecheck (apps/client-sync) completed/success started=2026-12-17T17:41:41Z completed=2026-12-17T17:42:20Z details_run=50116837597
+  web                        completed/success started=2026-12-17T17:41:41Z completed=2026-12-17T17:45:35Z details_run=50116837467
+
+== steps per job, read from each run's job list (not from the check-run id, which 404s)
+  run 50116837467 (ConstructionPM Web CI) | web                        | steps=18 | success | started=2026-12-17T17:41:41Z completed=2026-12-17T17:45:35Z
+  run 50116837597 (Client Typecheck) | typecheck (apps/client-sync) | steps=9 | success | started=2026-12-17T17:41:41Z completed=2026-12-17T17:42:20Z
+  run 50116837597 (Client Typecheck) | typecheck (apps/web)       | steps=9 | success | started=2026-12-17T17:41:42Z completed=2026-12-17T17:43:06Z
+  run 50116837597 (Client Typecheck) | typecheck (apps/mobile)    | steps=9 | success | started=2026-12-17T17:41:41Z completed=2026-12-17T17:42:20Z
+  run 50116837597 (Client Typecheck) | typecheck (apps/desktop)   | steps=9 | success | started=2026-12-17T17:41:42Z completed=2026-12-17T17:42:43Z
+  run 50116837801 (ConstructionPM CI) | test (3.11)                | steps=10 | failure | started=2026-12-17T17:41:42Z completed=2026-12-17T17:56:33Z
+  run 50116837801 (ConstructionPM CI) | test (3.12)                | steps=10 | failure | started=2026-12-17T17:41:42Z completed=2026-12-17T17:59:07Z
+  run 50116837801 (ConstructionPM CI) | test (3.13)                | steps=10 | failure | started=2026-12-17T17:41:47Z completed=2026-12-17T17:56:22Z
+
+== so: 0 jobs with zero steps, 8 with steps.
+   Every job of this workflow has steps, so Actions executed commands for this head; a red in one of
+   them is a verdict about the code, and no leg's result here can be excused as infrastructure.
+
+== red attribution: which step of each failed job actually failed
+  test (3.11)                  failed step(s) Run test suite :: the suite itself is among the failed steps, so this is a verdict about the code
+  test (3.12)                  failed step(s) Run test suite :: the suite itself is among the failed steps, so this is a verdict about the code
+  test (3.13)                  failed step(s) Run test suite :: the suite itself is among the failed steps, so this is a verdict about the code
+  classification: 0 red job(s) preparation-only, 3 red job(s) that reached the suite, 0 that the step list leaves unclassifiable. Only the first bucket excuses anything, and an unclassifiable red sits with the code reds rather than with the environment.
+   The instrument is committed in this bundle as `scripts/ci-census.py`, so the next head reads it the
+   same way and prints its own counts rather than this run's wording.
+
+== commit statuses (a separate API from check-runs; the Vercel refusal appears only here)
+  Vercel – cubi-web-preview: success — Deployment has completed
+
+== CENSUS rc=0 jobs_zero_steps=0 jobs_with_steps=8

@@ -1,0 +1,13 @@
+2026-12-16T12:44:42Z recorded on the worktree at 4ab7ddbff; the four instruments it judged are working copies awaiting this commit (md5 run-gates-sc33.py=16b2f8146 sc33-prebuild.py=6c5ac3db4 sc33-watch.py=a5b7a7ae7 arm-sc33.ps1=930a26127).
+It judges: three planted-crash mutants of the SC-33 lane scripts, each run against a scratch log, asserting the death reaches its own log, that a traceback and the planted frame follow, that the log closes with an EXIT rc= line, that the interpreter exit code matches, and that the real lane paths stay byte-stable.
+Command: -X utf8 C:\Users\SAAM FF\AppData\Local\cubi-gates\sc33-probe\prove-died-path-sc33.py
+Exit code seen by a shell: 0 (the word in the output is not the verdict; this number is)
+Re-run for idempotence: stdout byte-identical, md5 874f16491e40b9b4d796aa0787b41e66, both runs exit 0.
+
+mutant               verdict checks
+sc33-prebuild.py     OK    log exists=y; DIED recorded=y; traceback recorded=y; planted frame named=y; closes with EXIT rc=1=y; python exit code 1=y
+sc33-watch.py        OK    log exists=y; DIED recorded=y; traceback recorded=y; planted frame named=y; closes with EXIT rc=1=y; python exit code 1=y
+run-gates-sc33.py    OK    log exists=y; DIED recorded=y; traceback recorded=y; planted frame named=y; closes with EXIT rc=9=y; python exit code 9=y
+
+real lane paths unchanged: True
+VERDICT: SC33 DEATH PATH PROVEN

@@ -1,0 +1,30 @@
+floor selftest B: parsed 170 (want 170) reaches=True (want True) ok
+floor selftest B: parsed 7 (want 7) reaches=False (want False) ok
+floor selftest C: parsed 7 (want 7) reaches=True (want True) ok
+floor selftest D: parsed 49 (want 49) reaches=True (want True) ok
+floor selftest F: parsed 69 (want 69) reaches=True (want True) ok
+floor selftest F: parsed 0 (want 0) reaches=False (want False) ok
+floor selftest G: parsed 2289 (want 2289) reaches=True (want True) ok
+floor selftest G: parsed 2200 (want 2200) reaches=False (want False) ok
+FLOOR SELFTEST PASS (8 cases, 0 bad)
+order case no terminal line           -> finished=False expected=False OK  (has no verdict yet)
+order case ceiling only               -> finished=False expected=False OK  (hit its time ceiling without running a leg, so the chain gets relaunched)
+order case red verdict                -> finished=False expected=False OK  (reported RED, so that lane is still being worked and still owns the window)
+order case pass verdict, seven legs   -> finished=True  expected=True  OK  (the prior lane reported a passing chain verdict with all seven legs)
+order case pass verdict, six legs     -> finished=False expected=False OK  (reports a chain verdict after only 6 of 7 legs, so a leg produced no exit line)
+order case inner pass, legs still running -> finished=False expected=False OK  (shows only an inner gate verdict ('VERDICT: FINAL GATES PASS') with 4 of 7 legs, which is a lane mid-flight, not one that finished)
+order case inner pass only            -> finished=False expected=False OK  (shows only an inner gate verdict ('VERDICT: FINAL GATES PASS') with 0 of 7 legs, which is a lane mid-flight, not one that finished)
+order case superseded, verdict passing -> finished=False expected=False OK  (is annotated superseded (NOTE 2026-12-16T05:32Z superseded before any leg started: origin/main ), so its verdict describes a tree this lane will not land)
+order case superseded word in prose, not a NOTE -> finished=True  expected=True  OK  (the prior lane reported a passing chain verdict with all seven legs)
+order case env window lost after four legs -> finished=False expected=False OK  (stopped because the RAM window collapsed (VERDICT: SC33 HEAVY GATES INCOMPLETE: the RAM window was lost before leg E), which is an environment stop rather than a product red, so the lane is unfinished)
+ORDER SELFTEST PASS
+window case already open                 -> proceed=True  want=True  samples=2 want=2 free=3.00 OK
+window case recovers mid-wait            -> proceed=True  want=True  samples=3 want=3 free=3.00 OK
+window case single read is not a window  -> proceed=True  want=True  samples=4 want=4 free=3.00 OK
+window case never recovers               -> proceed=False want=False samples=1 want=1 free=0.80 OK
+window case exactly the floor counts     -> proceed=True  want=True  samples=2 want=2 free=2.66 OK
+window case one hundredth under does not -> proceed=True  want=True  samples=3 want=3 free=3.00 OK
+waits requested: 9 [5, 5, 5, 5, 5, 5, 5, 5, 5] | all at least 5 s: True
+rambefore lines: 15 (samples used 15), refusals recorded: 4, last refusal: rambefore E free=2.65GB load=70% streak=0 ok=no
+classify of a half-run log: finished=False (want False) — stopped because the RAM window collapsed (VERDICT: SC33 HEAVY GATES IN
+WINDOW SELFTEST PASS

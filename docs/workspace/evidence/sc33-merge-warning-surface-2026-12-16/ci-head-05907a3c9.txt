@@ -1,0 +1,29 @@
+SC-33 CI census on the pushed head 05907a3c9, 2026-12-16T00:30:40Z.
+
+== gh pr checks 2487 (name / bucket / duration)
+Vercel – cubi-web-preview        fail     0s
+test (3.11)                      fail     3ss
+test (3.12)                      fail     4ss
+test (3.13)                      fail     3ss
+typecheck (apps/client-sync)     fail     4ss
+typecheck (apps/desktop)         fail     3ss
+typecheck (apps/mobile)          fail     3ss
+typecheck (apps/web)             fail     3ss
+web                              fail     3ss
+
+== why every repository leg reads "fail" in 3-4 s: the jobs have no steps at all,
+== so no command of this branch ran. Read from the REST API, not inferred from the bucket:
+  typecheck (apps/mobile) | steps=0 | failure | started=2026-12-16T00:29:24Z completed=2026-12-16T00:29:27Z
+  typecheck (apps/client-sync) | steps=0 | failure | started=2026-12-16T00:29:24Z completed=2026-12-16T00:29:28Z
+  typecheck (apps/desktop) | steps=0 | failure | started=2026-12-16T00:29:24Z completed=2026-12-16T00:29:27Z
+  typecheck (apps/web) | steps=0 | failure | started=2026-12-16T00:29:24Z completed=2026-12-16T00:29:27Z
+  test (3.13) | steps=0 | failure | started=2026-12-16T00:29:24Z completed=2026-12-16T00:29:27Z
+  test (3.12) | steps=0 | failure | started=2026-12-16T00:29:24Z completed=2026-12-16T00:29:28Z
+  test (3.11) | steps=0 | failure | started=2026-12-16T00:29:24Z completed=2026-12-16T00:29:27Z
+  web | steps=0 | failure | started=2026-12-16T00:29:24Z completed=2026-12-16T00:29:27Z
+
+== the only non-Actions context, with its own reason:
+  Vercel – cubi-web-preview fail :: Cannot deploy from a private GitHub organization repository on the Hobby plan
+
+== readback of the run-level attempt (attempt 1, so this is not a retry artifact):
+  Client Typecheck status=completed conclusion=failure attempt=1

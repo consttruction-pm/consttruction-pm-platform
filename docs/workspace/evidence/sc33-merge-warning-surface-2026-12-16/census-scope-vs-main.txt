@@ -1,0 +1,137 @@
+checker enumerate-cites3.py
+corpus  docs\reference\help\engineering-v26\pages.txt (43090 lines, 15 printed pages)
+root    C:/Users/SAAM FF/AppData/Local/cubi-gates/sc33-ci-fix/wt | label repaired-1351298ea
+head    1351298ea (the tree the working files are read from; a record that cannot name its sha cannot be attributed to a commit)
+compare origin/main resolves to 57e6c8104
+  checker blob head 44f19d285 vs 57e6c8104 44f19d285 -> identical, so a row's kind can be compared across the two trees
+  corpus blob head 45e98cc37 vs 57e6c8104 45e98cc37 -> identical, so a row's kind can be compared across the two trees
+  57e6c8104 changes 41 path(s) over merge-base 4f632c80d; 0 of them fall inside the scanned prefixes src/construction_pm, tests, apps/web/src, apps/web/e2e, docs/audit
+  compared tests/test_scenario_merge.py from 57e6c8104: read
+  compared apps/web/src/scenario-api.test.ts from 57e6c8104: read
+== 57e6c8104 @ tests/test_scenario_merge.py :: tests/test_scenario_merge.py (43 cite rows)
+  range p.21-21 | green 1 (AGREE 1 + ANCHOR-AGREE 0) | blind 5 (NO-QUOTE 1 + NOT-IN-CORPUS 4) | other {'GROUP': 1}
+     L359   NOT-IN-CORPUS   BLIND cites p.21 | hits - | """p.21 gives check boxes to activity rows only, so a reflection whose only edit is
+     L397   NOT-IN-CORPUS   BLIND cites p.21 | hits - | # ------------------------------------------------------- refusal states (p.21, p.25)
+     L401   NOT-IN-CORPUS   BLIND cites p.21 | hits - | """p.21: the dialog only appears "if there are any changes to merge"."""
+     L436   AGREE           GREEN cites p.21 | hits l15467:p21/61 | """p.21: "You will also need superuser access to the source project"; p.25 disables
+     L618   NOT-IN-CORPUS   BLIND cites p.21 | hits - | """p.21: after changing A1000 to A1005 in the reflection, "the source project now
+     L663   NO-QUOTE        BLIND cites p.21 | hits - | changes have no check box (p.21), so the refusal names what to create."""
+     L1285  GROUP           OTHER cites p.21 | hits l15687:p25/61 | # reflection" (p.25) — the same account and projects as p.21's refusal test.
+  range p.21-22 | green 1 (AGREE 1 + ANCHOR-AGREE 0) | blind 2 (NO-QUOTE 2 + NOT-IN-CORPUS 0) | other -
+     L1     NO-QUOTE        BLIND cites p.21-22 | hits - | """Merging a reflection into its source: the Merge Changes button of Help p.21-22.
+     L6     AGREE           GREEN cites p.21-22 | hits l15435:p20/61, l15486:p21/61 | anchored in Help G57535-02: printed p.21-22 of 61, “If there are any changes to merge, the
+     L273   NO-QUOTE        BLIND cites p.21-22 | hits - | # ------------------------------------------------------------- selection (p.21-22)
+  range p.22-22 | green 2 (AGREE 2 + ANCHOR-AGREE 0) | blind 2 (NO-QUOTE 1 + NOT-IN-CORPUS 1) | other {'GROUP': 2}
+     L277   AGREE           GREEN cites p.22 | hits l15508:p22/61 | """p.22 of 61: "By default, if there are any activities with changes, all activity
+     L726   NO-QUOTE        BLIND cites p.22 | hits - | # --------------------------------------------------- prior to / after merging (p.22)
+     L730   AGREE           GREEN cites p.22 | hits l15534:p22/61 | """p.22: the copy is "a baseline in the source project with the name of the project
+     L894   GROUP           OTHER cites p.22 | hits l15576:p23/61 | -- it cited p.22 until this was measured, and p.22's body is the After-merging
+     L894   GROUP           OTHER cites p.22 | hits l15576:p23/61 | -- it cited p.22 until this was measured, and p.22's body is the After-merging
+     L915   NOT-IN-CORPUS   BLIND cites p.22 | hits - | assert all("p.22" not in note for note in sentences), (label, sentences)
+  range p.23-23 | green 1 (AGREE 1 + ANCHOR-AGREE 0) | blind 1 (NO-QUOTE 0 + NOT-IN-CORPUS 1) | other -
+     L889   AGREE           GREEN cites p.23 | hits l15576:p23/61 | """G57535-02 printed p.23 of 61, the first Note under "Merge the changes".
+     L914   NOT-IN-CORPUS   BLIND cites p.23 | hits - | assert "G57535-02 p.23" in sentences[0], (label, sentences)
+  range p.24-24 | green 0 (AGREE 0 + ANCHOR-AGREE 0) | blind 4 (NO-QUOTE 2 + NOT-IN-CORPUS 2) | other -
+     L1237  NO-QUOTE        BLIND cites p.24 | hits - | # The create half of p.24 is the account's own authority; a project admin has it.
+     L1322  NO-QUOTE        BLIND cites p.24 | hits - | # p.24's create rule is CUBI's account rule, read from the same policy the create
+     L1349  NOT-IN-CORPUS   BLIND cites p.24 | hits - | # p.24, the merge halves p.25, and the two hide shapes both pages list are cited to
+     L1352  NOT-IN-CORPUS   BLIND cites p.24 | hits - | assert clauses["MENU_CREATE_EPS_NODE_SCOPE"].startswith("G57535-02 p.24:")
+  range p.25-25 | green 6 (AGREE 6 + ANCHOR-AGREE 0) | blind 5 (NO-QUOTE 1 + NOT-IN-CORPUS 4) | other {'GROUP': 1}
+     L8     AGREE           GREEN cites p.25 | hits l15682:p25/61 | its notes); printed p.25 of 61, “Why is the Merge Reflection into Source Project disabled?”
+     L397   NOT-IN-CORPUS   BLIND cites p.25 | hits - | # ------------------------------------------------------- refusal states (p.21, p.25)
+     L436   GROUP           OTHER cites p.25 | hits l15467:p21/61 | """p.21: "You will also need superuser access to the source project"; p.25 disables
+     L472   AGREE           GREEN cites p.25 | hits l15684:p25/61 | """p.25 lists "The source project has been checked out" without the "by another
+     L645   AGREE           GREEN cites p.25 | hits l15698:p25/61 | """p.25: "Scheduling related date fields are not shown in the preview but may be
+     L981   NOT-IN-CORPUS   BLIND cites p.25 | hits - | """p.25 answers a failed merge with "the merge process failed" plus a log, not a
+     L1213  AGREE           GREEN cites p.25 | hits l15671:p25/61 | """p.25 hides *Merge Reflection into Source Project* — “Why don't I see the Merge
+     L1285  AGREE           GREEN cites p.25 | hits l15687:p25/61 | # reflection" (p.25) — the same account and projects as p.21's refusal test.
+     L1301  AGREE           GREEN cites p.25 | hits l15684:p25/61 | # "The source project has been checked out" (p.25): any holder blocks, including the
+     L1349  NOT-IN-CORPUS   BLIND cites p.25 | hits - | # p.24, the merge halves p.25, and the two hide shapes both pages list are cited to
+     L1353  NOT-IN-CORPUS   BLIND cites p.25 | hits - | assert clauses["MENU_DISABLE_EXCLUSIVE_OPEN"].startswith("G57535-02 p.25:")
+     L1361  NO-QUOTE        BLIND cites p.25 | hits - | """p.25: a failed merge answers with the message *and* the ``prmReflectionMerge.log``
+  range p.112-114 | green 1 (AGREE 1 + ANCHOR-AGREE 0) | blind 0 (NO-QUOTE 0 + NOT-IN-CORPUS 0) | other -
+     L9     AGREE           GREEN cites p.112-114 | hits l33837:p112/187 | (the reflection FAQ); and printed p.112-114 of 187, “Use the Preview Changes to Project dialog
+  range p.113-113 | green 1 (AGREE 1 + ANCHOR-AGREE 0) | blind 7 (NO-QUOTE 4 + NOT-IN-CORPUS 3) | other -
+     L330   NO-QUOTE        BLIND cites p.113 | hits - | """p.113 keeps Clear All to mark a few boxes afterwards. A merge with nothing
+     L543   NO-QUOTE        BLIND cites p.113 | hits - | """p.113 protects activities, WBS elements and the other named elements from a merge
+     L558   NOT-IN-CORPUS   BLIND cites p.113 | hits - | """p.113: "merging will not necessarily remove items from the source project ... you
+     L927   NOT-IN-CORPUS   BLIND cites p.113 | hits - | p.113's "you will have to manually delete them from the source project" is only an
+     L945   NOT-IN-CORPUS   BLIND cites p.113 | hits - | assert "p.113" in result["next_actions"][1], result
+     L1102  NO-QUOTE        BLIND cites p.113 | hits - | # ------------------------------------- whole-record rows in the grid (p.113 of 187)
+     L1106  AGREE           GREEN cites p.113 | hits l33862:p113/187 | """p.113: the Status column can say *Added* — “Added: Indicates the field and its
+     L1131  NO-QUOTE        BLIND cites p.113 | hits - | """p.113's third status, and the reason it cannot be applied: the merge leaves the source
+
+== 57e6c8104 @ apps/web/src/scenario-api.test.ts :: apps/web/src/scenario-api.test.ts (3 cite rows)
+  range p.23-23 | green 0 (AGREE 0 + ANCHOR-AGREE 0) | blind 1 (NO-QUOTE 0 + NOT-IN-CORPUS 1) | other -
+     L331   NOT-IN-CORPUS   BLIND cites p.23 | hits - | // SC-18 adds `next_action_keys` to the v1 answer (G57535-02 printed p.23 of 61). It is
+  range p.24-24 | green 1 (AGREE 1 + ANCHOR-AGREE 0) | blind 0 (NO-QUOTE 0 + NOT-IN-CORPUS 0) | other -
+     L503   AGREE           GREEN cites p.24 | hits l15645:p24/61 | * One page of register rows as the service answers them (Help v26 p.24, SC-13): the
+  range p.25-25 | green 0 (AGREE 0 + ANCHOR-AGREE 0) | blind 1 (NO-QUOTE 0 + NOT-IN-CORPUS 1) | other -
+     L460   NOT-IN-CORPUS   BLIND cites p.25 | hits - | clause: "G57535-02 p.25: disabled when the source is opened in Exclusive mode by another user",
+
+== repaired-1351298ea :: tests/test_scenario_merge.py (46 cite rows)
+  range p.21-21 | green 1 (AGREE 1 + ANCHOR-AGREE 0) | blind 5 (NO-QUOTE 1 + NOT-IN-CORPUS 4) | other {'GROUP': 1}
+     L382   NOT-IN-CORPUS   BLIND cites p.21 | hits - | """p.21 gives check boxes to activity rows only, so a reflection whose only edit is
+     L420   NOT-IN-CORPUS   BLIND cites p.21 | hits - | # ------------------------------------------------------- refusal states (p.21, p.25)
+     L424   NOT-IN-CORPUS   BLIND cites p.21 | hits - | """p.21: the dialog only appears "if there are any changes to merge"."""
+     L459   AGREE           GREEN cites p.21 | hits l15467:p21/61 | """p.21: "You will also need superuser access to the source project"; p.25 disables
+     L641   NOT-IN-CORPUS   BLIND cites p.21 | hits - | """p.21: after changing A1000 to A1005 in the reflection, "the source project now
+     L686   NO-QUOTE        BLIND cites p.21 | hits - | changes have no check box (p.21), so the refusal names what to create."""
+     L1444  GROUP           OTHER cites p.21 | hits l15687:p25/61 | # reflection" (p.25) — the same account and projects as p.21's refusal test.
+  range p.21-22 | green 1 (AGREE 1 + ANCHOR-AGREE 0) | blind 2 (NO-QUOTE 2 + NOT-IN-CORPUS 0) | other -
+     L1     NO-QUOTE        BLIND cites p.21-22 | hits - | """Merging a reflection into its source: the Merge Changes button of Help p.21-22.
+     L6     AGREE           GREEN cites p.21-22 | hits l15435:p20/61, l15486:p21/61 | anchored in Help G57535-02: printed p.21-22 of 61, “If there are any changes to merge, the
+     L296   NO-QUOTE        BLIND cites p.21-22 | hits - | # ------------------------------------------------------------- selection (p.21-22)
+  range p.22-22 | green 3 (AGREE 2 + ANCHOR-AGREE 1) | blind 2 (NO-QUOTE 1 + NOT-IN-CORPUS 1) | other {'GROUP': 2}
+     L300   AGREE           GREEN cites p.22 | hits l15508:p22/61 | """p.22 of 61: "By default, if there are any activities with changes, all activity
+     L749   NO-QUOTE        BLIND cites p.22 | hits - | # --------------------------------------------------- prior to / after merging (p.22)
+     L753   AGREE           GREEN cites p.22 | hits l15534:p22/61 | """p.22: the copy is "a baseline in the source project with the name of the project
+     L917   GROUP           OTHER cites p.22 | hits l15576:p23/61 | -- it cited p.22 until this was measured, and p.22's body is the After-merging
+     L917   GROUP           OTHER cites p.22 | hits l15576:p23/61 | -- it cited p.22 until this was measured, and p.22's body is the After-merging
+     L938   NOT-IN-CORPUS   BLIND cites p.22 | hits - | assert all("p.22" not in note for note in sentences), (label, sentences)
+     L980   ANCHOR-AGREE    GREEN cites p.22 | hits l15534:p22/61, l15536:p22/61 | project with - Bx appended to it", p.22 of 61, corpus 15534-15536, footer at 15554); and the
+  range p.23-23 | green 1 (AGREE 1 + ANCHOR-AGREE 0) | blind 1 (NO-QUOTE 0 + NOT-IN-CORPUS 1) | other -
+     L912   AGREE           GREEN cites p.23 | hits l15576:p23/61 | """G57535-02 printed p.23 of 61, the first Note under "Merge the changes".
+     L937   NOT-IN-CORPUS   BLIND cites p.23 | hits - | assert "G57535-02 p.23" in sentences[0], (label, sentences)
+  range p.24-24 | green 0 (AGREE 0 + ANCHOR-AGREE 0) | blind 4 (NO-QUOTE 2 + NOT-IN-CORPUS 2) | other -
+     L1396  NO-QUOTE        BLIND cites p.24 | hits - | # The create half of p.24 is the account's own authority; a project admin has it.
+     L1481  NO-QUOTE        BLIND cites p.24 | hits - | # p.24's create rule is CUBI's account rule, read from the same policy the create
+     L1508  NOT-IN-CORPUS   BLIND cites p.24 | hits - | # p.24, the merge halves p.25, and the two hide shapes both pages list are cited to
+     L1511  NOT-IN-CORPUS   BLIND cites p.24 | hits - | assert clauses["MENU_CREATE_EPS_NODE_SCOPE"].startswith("G57535-02 p.24:")
+  range p.25-25 | green 7 (AGREE 6 + ANCHOR-AGREE 1) | blind 5 (NO-QUOTE 1 + NOT-IN-CORPUS 4) | other {'GROUP': 1}
+     L8     AGREE           GREEN cites p.25 | hits l15682:p25/61 | its notes); printed p.25 of 61, “Why is the Merge Reflection into Source Project disabled?”
+     L420   NOT-IN-CORPUS   BLIND cites p.25 | hits - | # ------------------------------------------------------- refusal states (p.21, p.25)
+     L459   GROUP           OTHER cites p.25 | hits l15467:p21/61 | """p.21: "You will also need superuser access to the source project"; p.25 disables
+     L495   AGREE           GREEN cites p.25 | hits l15684:p25/61 | """p.25 lists "The source project has been checked out" without the "by another
+     L668   AGREE           GREEN cites p.25 | hits l15698:p25/61 | """p.25: "Scheduling related date fields are not shown in the preview but may be
+     L982   ANCHOR-AGREE    GREEN cites p.25 | hits l15698:p25/61, l15699:p25/61 | be updated upon merging changes", p.25 of 61, corpus 15698-15699, footer at 15718). Each page
+     L1140  NOT-IN-CORPUS   BLIND cites p.25 | hits - | """p.25 answers a failed merge with "the merge process failed" plus a log, not a
+     L1372  AGREE           GREEN cites p.25 | hits l15671:p25/61 | """p.25 hides *Merge Reflection into Source Project* — “Why don't I see the Merge
+     L1444  AGREE           GREEN cites p.25 | hits l15687:p25/61 | # reflection" (p.25) — the same account and projects as p.21's refusal test.
+     L1460  AGREE           GREEN cites p.25 | hits l15684:p25/61 | # "The source project has been checked out" (p.25): any holder blocks, including the
+     L1508  NOT-IN-CORPUS   BLIND cites p.25 | hits - | # p.24, the merge halves p.25, and the two hide shapes both pages list are cited to
+     L1512  NOT-IN-CORPUS   BLIND cites p.25 | hits - | assert clauses["MENU_DISABLE_EXCLUSIVE_OPEN"].startswith("G57535-02 p.25:")
+     L1520  NO-QUOTE        BLIND cites p.25 | hits - | """p.25: a failed merge answers with the message *and* the ``prmReflectionMerge.log``
+  range p.112-114 | green 1 (AGREE 1 + ANCHOR-AGREE 0) | blind 0 (NO-QUOTE 0 + NOT-IN-CORPUS 0) | other -
+     L9     AGREE           GREEN cites p.112-114 | hits l33837:p112/187 | (the reflection FAQ); and printed p.112-114 of 187, “Use the Preview Changes to Project dialog
+  range p.113-113 | green 2 (AGREE 1 + ANCHOR-AGREE 1) | blind 7 (NO-QUOTE 4 + NOT-IN-CORPUS 3) | other -
+     L353   NO-QUOTE        BLIND cites p.113 | hits - | """p.113 keeps Clear All to mark a few boxes afterwards. A merge with nothing
+     L566   NO-QUOTE        BLIND cites p.113 | hits - | """p.113 protects activities, WBS elements and the other named elements from a merge
+     L581   NOT-IN-CORPUS   BLIND cites p.113 | hits - | """p.113: "merging will not necessarily remove items from the source project ... you
+     L950   NOT-IN-CORPUS   BLIND cites p.113 | hits - | p.113's "you will have to manually delete them from the source project" is only an
+     L968   NOT-IN-CORPUS   BLIND cites p.113 | hits - | assert "p.113" in result["next_actions"][1], result
+     L977   ANCHOR-AGREE    GREEN cites p.113 | hits l33852:p113/187, l33854:p113/187 | relationship removal; the records a merge leaves behind, p.113 of 187, corpus 33852-33854; the
+     L1261  NO-QUOTE        BLIND cites p.113 | hits - | # ------------------------------------- whole-record rows in the grid (p.113 of 187)
+     L1265  AGREE           GREEN cites p.113 | hits l33862:p113/187 | """p.113: the Status column can say *Added* — “Added: Indicates the field and its
+     L1290  NO-QUOTE        BLIND cites p.113 | hits - | """p.113's third status, and the reason it cannot be applied: the merge leaves the source
+
+== repaired-1351298ea :: apps/web/src/scenario-api.test.ts (4 cite rows)
+  range p.22-22 | green 1 (AGREE 0 + ANCHOR-AGREE 1) | blind 0 (NO-QUOTE 0 + NOT-IN-CORPUS 0) | other -
+     L446   ANCHOR-AGREE    GREEN cites p.22 | hits l15534:p22/61, l15536:p22/61 | "No prior-to-merge baseline is marked, so this merge would have no rollback copy in the source project (G57535-02 p.22
+  range p.23-23 | green 0 (AGREE 0 + ANCHOR-AGREE 0) | blind 1 (NO-QUOTE 0 + NOT-IN-CORPUS 1) | other -
+     L332   NOT-IN-CORPUS   BLIND cites p.23 | hits - | // SC-18 adds `next_action_keys` to the v1 answer (G57535-02 printed p.23 of 61). It is
+  range p.24-24 | green 1 (AGREE 1 + ANCHOR-AGREE 0) | blind 0 (NO-QUOTE 0 + NOT-IN-CORPUS 0) | other -
+     L560   AGREE           GREEN cites p.24 | hits l15645:p24/61 | * One page of register rows as the service answers them (Help v26 p.24, SC-13): the
+  range p.25-25 | green 0 (AGREE 0 + ANCHOR-AGREE 0) | blind 1 (NO-QUOTE 0 + NOT-IN-CORPUS 1) | other -
+     L517   NOT-IN-CORPUS   BLIND cites p.25 | hits - | clause: "G57535-02 p.25: disabled when the source is opened in Exclusive mode by another user",
+
