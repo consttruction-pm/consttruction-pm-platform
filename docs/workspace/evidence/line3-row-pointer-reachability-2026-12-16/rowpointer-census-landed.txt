@@ -261,20 +261,16 @@ section_2.1_rows_at_ref=120
   ADM-006    line=131  on main        `327de401c`              cite=bare       -
 
 === fields the two readings share, and the two that move by intent ===
-SAME    requirement_rows=104 vocabulary_tokens=8 used=7 unused=BLOCKED_EXTERNAL not_in_vocabulary=none
-SAME    rows_with_pointer_in_status_cell=37 tokens=108 distinct_objects=87 prefix_merged_groups=83
-SAME    tokens=<absent>
-SAME    distinct_objects=<absent>
-SAME    prefix_merged_groups=<absent>
-SAME    pointers_by_class=on main=43 branch commit off main=51 not a commit object=2 absent from this clone=12
-SAME    rows_fully_reachable_on_ref=17 rows_holding_any_unreachable=20 rows_with_no_pointer_on_main=10
-SAME    rows_with_no_pointer_on_main=<absent>
-SAME    VERIFIED_rows=7 VERIFIED_rows_with_a_pointer_in_their_cell=4 VERIFIED_rows_holding_an_unreachable_pointer=3
-SAME    real_verified_tokens=<absent>
-SAME    closed_rows=10 open_rows=94
-SAME    open_rows=<absent>
-MOVED   section_2.1_rows_at_ref=119 -> section_2.1_rows_at_ref=120
-MOVED   tokens_outside_the_two_tables=20 on main=4 branch commit off main=7 not a commit object=0 absent from this clone=9 -> tokens_outside_the_two_tables=21 on main=5 branch commit off main=7 not a commit object=0 absent from this clone=9
-moved_fields=section_2.1_rows_at_ref,tokens_outside_the_two_tables
-unexpected_moved=none movers_that_did_not_move=none
+one line per census line, with the fields it publishes named after it
+SAME    requirement_rows=104 vocabulary_tokens=8 used=7 unused=BLOCKED_EXTERNAL not_in_vocabulary=none  [requirement_rows]
+SAME    rows_with_pointer_in_status_cell=37 tokens=108 distinct_objects=87 prefix_merged_groups=83  [rows_with_pointer_in_status_cell,tokens,distinct_objects,prefix_merged_groups]
+SAME    pointers_by_class=on main=43 branch commit off main=51 not a commit object=2 absent from this clone=12  [pointers_by_class]
+SAME    rows_fully_reachable_on_ref=17 rows_holding_any_unreachable=20 rows_with_no_pointer_on_main=10  [rows_fully_reachable_on_ref,rows_with_no_pointer_on_main]
+MOVED   tokens_outside_the_two_tables=20 on main=4 branch commit off main=7 not a commit object=0 absent from this clone=9 -> tokens_outside_the_two_tables=21 on main=5 branch commit off main=7 not a commit object=0 absent from this clone=9  [tokens_outside_the_two_tables]
+SAME    naive_verified_mentions_in_six_cell_rows=20 within_the_requirement_table=20 real_verified_tokens=7  [real_verified_tokens]
+SAME    VERIFIED_rows=7 VERIFIED_rows_with_a_pointer_in_their_cell=4 VERIFIED_rows_holding_an_unreachable_pointer=3  [VERIFIED_rows]
+SAME    closed_rows=10 open_rows=94  [closed_rows,open_rows]
+MOVED   section_2.1_rows_at_ref=119 -> section_2.1_rows_at_ref=120  [section_2.1_rows_at_ref]
+moved_fields=tokens_outside_the_two_tables,section_2.1_rows_at_ref
+absent_fields=none unexpected_moved=none movers_that_did_not_move=none
 CENSUS_LANDED=GREEN

@@ -238,8 +238,9 @@ def evaluate(top, ref, base, prose, table, hist_row, changed_paths, path_scope_o
         reasons.append("census_report_lines_moved")
 
     def delta_of(x, y):
-        mx = re.match(r"^\w+=(\d+)\b", x)
-        my = re.match(r"^\w+=(\d+)\b", y)
+        # the mover field names carry dots (section_2.1_rows_at_ref), so \w+ alone never matches them
+        mx = re.match(r"^[\w.]+=(\d+)\b", x)
+        my = re.match(r"^[\w.]+=(\d+)\b", y)
         return (int(my.group(1)) - int(mx.group(1))) if (mx and my) else None
     for x, y in moved:
         d = delta_of(x, y)

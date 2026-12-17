@@ -93,7 +93,8 @@ PAIRED = [
     ("goes from 119 to 120", "section_2.1_rows_at_ref=120", BASE),
     ("goes from 20 to 21", "tokens_outside_the_two_tables=20", PARENT),
     ("goes from 20 to 21", "tokens_outside_the_two_tables=21", BASE),
-    ("10 with 7 at", "commit_citations=10", PARENT),
+    ("10 with 7 at", "prev:10/7", PARENT),
+    ("10 with 7 at", "prev:10/7", BASE),
 ]
 # census fields whose number has to sit within 80 characters of the wording it is claimed beside
 NUMERIC = [
@@ -192,12 +193,23 @@ def leg_determinism(results, top):
     for l in landed.split("\n"):
         if l.startswith("SAME    "):
             want = l[len("SAME    "):]
+            # the bracket group names the fields that share the line; it is annotation, not census text
+            want = re.split(r"\s{2}\[", want, maxsplit=1)[0]
             if want not in out4.split("\n"):
                 stale.append(want[:48])
+        if l.startswith("MOVED   "):
+            right = l[len("MOVED   "):].split("  [", 1)[0].split(" -> ")[1]
+            if right not in out4.split("\n"):
+                stale.append("moved_right_not_in_landed:%s" % right[:36])
+    # the transcript's own verdict lines: two must not appear, four must
+    selfred = [x for x in ("CENSUS_LANDED=RED", "<absent>") if x in landed]
+    selfred += [x for x in ("CENSUS_LANDED=GREEN", "absent_fields=none", "unexpected_moved=none",
+                            "movers_that_did_not_move=none") if x not in landed]
     results.append(("determinism", rc1 == 0 and rc2 == 0 and rc3 == 0 and rc4 == 0 and out1 == out2 and
-                    all(same.values()) and not stale,
-                    "twice_identical=%s matches_committed=%s landed_transcript_stale=%s sha256_16=%s" % (
-                        out1 == out2, all(same.values()), stale or "none", sha(out1))))
+                    all(same.values()) and not stale and not selfred,
+                    "twice_identical=%s matches_committed=%s landed_transcript_stale=%s "
+                    "landed_transcript_selfred=%s sha256_16=%s" % (
+                        out1 == out2, all(same.values()), stale or "none", selfred or "none", sha(out1))))
 
 
 def leg_splice(results, top, parent):
@@ -223,6 +235,8 @@ def leg_splice(results, top, parent):
 
 def leg_prose(results, top, parent):
     prose = norm(show(top, "HEAD", "%s/section-24-prose.md" % REL))
+    # the block is hard-wrapped, so a claim that spans a wrap is present but not contiguous in the file
+    flat = re.sub(r"\s+", " ", prose)
     cache = {}
     for ref in (PUB, PARENT, BASE, parent):
         crc, cout = census(top, ref)
@@ -234,23 +248,12 @@ def leg_prose(results, top, parent):
     lines = out.split("\n")
     bad = []
     for needle, prefix, ref in CLAIMS:
-        if needle not in prose:
+        if needle not in flat:
             bad.append("absent_from_prose:%s" % needle[:30])
         elif not field(cache[ref][1].split("\n"), prefix):
             bad.append("absent_from_census_at_%s:%s" % (ref[:9], prefix))
-    for needle, want, ref in PAIRED:
-        if needle not in prose:
-            bad.append("absent_from_prose:%s" % needle[:30])
-        elif want not in cache[ref][1]:
-            bad.append("not_read_at_%s:%s" % (ref[:9], want[:40]))
-    for prefix, needle in NUMERIC:
-        src = field(lines, prefix)
-        m = re.search(r"(?<![A-Za-z0-9_.])" + re.escape(prefix) + r"(\S+)", src)
-        val = m.group(1) if m else ""
-        if not val or not re.search(r"(?<![0-9A-Za-z])" + re.escape(val) + r"(?![0-9]).{0,80}"
-                                    + re.escape(needle), prose, re.DOTALL):
-            bad.append("value_not_beside_claim:%s=%s" % (prefix, val))
     prev_reads = []
+    prevmap = {}
     for ref, cit, off in PREV_READINGS:
         prc, pout = run(top, sys.executable,
                         os.path.join(top, *PREV.split("/"), "ledger-witness-reach.py"),
@@ -259,8 +262,25 @@ def leg_prose(results, top, parent):
         got = [next(iter(re.findall(r"(?<![A-Za-z0-9_])commit_citations=(\d+)", t)), "?"),
                next(iter(re.findall(r"commit_citations_not_on_[0-9a-f]+=(\d+)", t)), "?")]
         prev_reads.append((ref[:9], got[0], got[1]))
+        prevmap[ref] = ".".join(got)
         if prc != 0 or got != [cit, off]:
             bad.append("carryforward_moved_at_%s:%s_want=%s/%s" % (ref[:9], ".".join(got), cit, off))
+    for needle, want, ref in PAIRED:
+        if needle not in flat:
+            bad.append("absent_from_prose:%s" % needle[:30])
+        elif want.startswith("prev:"):
+            # a figure that lives in section 2.3's instrument rather than in this unit's census
+            if prevmap.get(ref) != want[5:]:
+                bad.append("prev_reading_at_%s=%s_want=%s" % (ref[:9], prevmap.get(ref), want[5:]))
+        elif want not in cache[ref][1]:
+            bad.append("not_read_at_%s:%s" % (ref[:9], want[:40]))
+    for prefix, needle in NUMERIC:
+        src = field(lines, prefix)
+        m = re.search(r"(?<![A-Za-z0-9_.])" + re.escape(prefix) + r"(\S+)", src)
+        val = m.group(1) if m else ""
+        if not val or not re.search(r"(?<![0-9A-Za-z])" + re.escape(val) + r"(?![0-9]).{0,80}"
+                                    + re.escape(needle), flat, re.DOTALL):
+            bad.append("value_not_beside_claim:%s=%s" % (prefix, val))
     # the parent-to-landed pair: exactly two lines move, and by one each
     pl = cache[PARENT][1].split("\n")
     bl = cache[BASE][1].split("\n")
@@ -270,7 +290,8 @@ def leg_prose(results, top, parent):
     if pair_names != want_pair:
         bad.append("landed_pair_moved_on_%s" % (",".join(pair_names) or "nothing"))
     for x, y in pair:
-        mx, my = re.match(r"^\w+=(\d+)", x), re.match(r"^\w+=(\d+)", y)
+        mx = re.match(r"^[\w.]+=(\d+)", x)
+        my = re.match(r"^[\w.]+=(\d+)", y)
         if not (mx and my) or int(my.group(1)) - int(mx.group(1)) != 1:
             bad.append("landed_pair_not_plus_one:%s->%s" % (x[:34], y[:34]))
     # this round's own swap: nothing but the ref moves between the landing parent and the committed head

@@ -126,11 +126,17 @@ blob leg, planting a status-token move catches the shape leg - and the `supersed
 reports `landed==merged=True landed==head=False` instead of demanding the impossible identity.
 
 The subsection itself was reworded through `--replace`, and its invariance sentence now names the
-ref-pinned figures rather than claiming the unit's insert left every number alone: block swap of 76 lines
-for 87, matrix +23/-12 lines, 137 six-cell requirement lines and 122 four-cell history lines byte
-identical to `fd23c4890`. The gate was re-pointed at the landed squash in replace mode with both intended
-movers set to zero, so the paired claims read the census at three refs and the carry-forward leg reads
-section 2.3's instrument at four.
+ref-pinned figures rather than claiming the unit's insert left every number alone. Measured against the
+commit this round lands on - `92ad02a03`, which carries #2512's TOOLS-005 landing record - the swap is 76
+lines out and 87 in, `numstat` reads +23/-12, the matrix goes 658 to 669 lines, and all 137 six-cell
+requirement lines and 122 four-cell history lines are byte identical. Measured against `fd23c4890` instead,
+`numstat` reads +25/-14 and each of those two lists differs by exactly one line: the TOOLS-005 requirement
+cell and the TOOLS-005 history row, both of them #2512's edit, neither of them this unit's. That contrast is
+why the gate now takes a `--parent` and diffs the four edit-measuring legs (splice, prose's own-swap check,
+scope, digest) against it - measuring an edit against the ref the branch was cut from books another unit's
+matrix line as this unit's drift, which is the round-1 landing-proof mistake in gate form. The published
+pins stay pinned where the prose points: `274d1f50cc` for the absolutes, `10936dc0b` and `fd23c4890` for the
+parent-to-landed pair, and section 2.3's instrument at four refs for the carry-forward.
 
 Server state for round 1 is recorded in `rowpointer-ci.txt`: at the gated head `03d53d86956` and again at
 the landed squash `fd23c489082`, all eight check runs are `completed/success` - including the three pytest

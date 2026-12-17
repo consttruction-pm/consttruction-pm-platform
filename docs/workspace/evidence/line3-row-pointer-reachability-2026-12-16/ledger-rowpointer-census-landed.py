@@ -5,8 +5,12 @@ the transcript is generated, not typed: run the census at both refs, keep both o
 append the field-by-field comparison the prose relies on (same requirement-cell figures, exactly the two
 intended movers). Exit 0 only when the two readings differ on those two lines and nothing else.
 
+Fields are grouped by the census line that publishes them, because several of them share a line
+(`rows_with_pointer_in_status_cell=37 tokens=108 ...`); a shared line is therefore printed once and the
+field names it carries are listed after it.
+
 Usage:
-    py -3 ledger-rowpointer-census-landed.py            # writes the bundle transcript
+    py -3 ledger-rowpointer-census-landed.py
     py -3 ledger-rowpointer-census-landed.py --parent 10936dc0b --landed fd23c4890
 
 Read-only apart from the transcript named by --out. Runs against the repository it is called from.
@@ -14,6 +18,7 @@ Read-only apart from the transcript named by --out. Runs against the repository 
 import argparse
 import io
 import os
+import re
 import subprocess
 import sys
 
@@ -39,11 +44,18 @@ def run(top, ref):
     return r.returncode, (r.stdout or "").replace("\r\n", "\n")
 
 
-def first(out, key):
-    for l in out.split("\n"):
-        if l.startswith(key + "="):
-            return l
-    return key + "=<absent>"
+def hits(out, key):
+    """Every census line publishing this field, and the index of the first one.
+
+    A prefix-only lookup would report a field that shares its line with a neighbour as absent, which is
+    how the round-1 transcript ended up publishing `<absent>` where a figure belongs.
+    """
+    pat = re.compile(r"(?<![A-Za-z0-9_.])" + re.escape(key) + r"=")
+    lines = out.split("\n")
+    for i, l in enumerate(lines):
+        if pat.search(l):
+            return i, l
+    return None, key + "=<absent>"
 
 
 def main():
@@ -58,6 +70,17 @@ def main():
     out_path = args.out or os.path.join(here, DEFAULT_OUT)
     rc_p, out_p = run(top, args.parent)
     rc_l, out_l = run(top, args.landed)
+    pl, ll = out_p.split("\n"), out_l.split("\n")
+    groups = {}
+    absent = []
+    for k in KEEP:
+        i, _ = hits(out_p, k)
+        if i is None:
+            i, _ = hits(out_l, k)
+        if i is None:
+            absent.append(k)
+            continue
+        groups.setdefault(i, []).append(k)
     lines = []
     lines.append("Requirement-row census at the landing parent and at the landed squash of PR #%s."
                  % args.pr)
@@ -74,20 +97,24 @@ def main():
     lines.append(out_l.rstrip("\n"))
     lines.append("")
     lines.append("=== fields the two readings share, and the two that move by intent ===")
+    lines.append("one line per census line, with the fields it publishes named after it")
     moved = []
-    for k in KEEP:
-        a, b = first(out_p, k), first(out_l, k)
+    for i in sorted(groups):
+        a = pl[i]
+        b = ll[i] if i < len(ll) else "<absent>"
         if a == b:
-            lines.append("SAME    %s" % a)
+            lines.append("SAME    %s  [%s]" % (a, ",".join(groups[i])))
         else:
-            moved.append(k)
-            lines.append("MOVED   %s -> %s" % (a, b))
+            moved.extend(groups[i])
+            lines.append("MOVED   %s -> %s  [%s]" % (a, b, ",".join(groups[i])))
+    moved.extend(absent)
     lines.append("moved_fields=%s" % (",".join(moved) or "none"))
     unexpected = [k for k in moved if k not in MOVERS]
     missing = [k for k in MOVERS if k not in moved]
-    lines.append("unexpected_moved=%s movers_that_did_not_move=%s"
-                 % (unexpected or "none", missing or "none"))
-    verdict = "GREEN" if (rc_p == 0 and rc_l == 0 and not unexpected and not missing) else "RED"
+    lines.append("absent_fields=%s unexpected_moved=%s movers_that_did_not_move=%s"
+                 % (absent or "none", unexpected or "none", missing or "none"))
+    verdict = "GREEN" if (rc_p == 0 and rc_l == 0 and not absent and not unexpected
+                          and not missing) else "RED"
     lines.append("CENSUS_LANDED=%s" % verdict)
     io.open(out_path, "w", encoding="utf-8", newline="").write("\r\n".join(lines) + "\r\n")
     print("wrote=%s lines=%d verdict=%s" % (out_path, len(lines), verdict))
