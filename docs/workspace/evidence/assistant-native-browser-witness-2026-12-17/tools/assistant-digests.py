@@ -21,7 +21,7 @@ BUNDLE = Path(__file__).resolve().parent.parent
 ROOT = BUNDLE.parents[3]
 # An instrument cannot certify the run that certifies it: the ledger pins every artifact except itself and
 # except the verification log that reports on this ledger.
-SELF_EXCLUDED = {"code-digests.txt", "digest-blob-verify.log"}
+SELF_EXCLUDED = {"code-digests.txt", "digest-blob-verify.log", "digest-unix-export.log"}
 CODE_FILES = [
     "apps/web/src/ai-assistant-chat.ts",
     "apps/web/src/ai-action-panel.ts",

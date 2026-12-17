@@ -653,8 +653,12 @@ pin themselves.
   `tested_code_sha entries=12 pin_not_blob=0`. The re-pinned ledger prints
   `stored_object_digests=true gitattributes_eol=lf` above its rows, reports `newline_fold_control=PASS`, and
   the two planted mismatches still trip it: `control_appended_line_rejected=True control_fabricated_pin_rejected=True`. All three runs, both reds and the green, are archived in
-  logs/digest-blob-verify.log, the one measurement file that code-digests.txt refuses to pin, because a
-  verification of a checksum list cannot be certified by that list.
+  logs/digest-blob-verify.log, one of the two measurement files that code-digests.txt refuses to pin, because a
+  verification of a checksum list cannot be certified by that list. A second instrument exports the tree with
+  autocrlf and eol conversion switched off — the bytes a Linux clone receives — and re-hashes the whole ledger
+  rather than a sample: `UNIX_EXPORT_VERIFY verdict=PASS` at `pin_mismatches=0`, including the thirteen PNG rows
+  whose binary content is never eol-converted (`bundle_files_still_crlf=13 png_rows_pinned=13`). That run is in
+  logs/digest-unix-export.log, excluded from pinning for the same reason.
 - Status: this closes §6 item 8 for the assistant surface — it does not move any Stage-4 capability row to
   `LIVE_VERIFIED`. The write side of the §3 read-only boundary, the Postgres-DSN boundary named above, and
   the undelivered scoped workflow remain open, and the per-capability records keep the heads their own gates
