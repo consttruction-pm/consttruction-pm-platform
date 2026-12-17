@@ -1312,13 +1312,21 @@ export function mountWorkspaceCostPage(host: HTMLElement, options: CostPageOptio
       render();
       return;
     }
+    // Two controls share this attribute: an optional row-level select named
+    // [data-baseline-assign-role="<role>"], and the Assign dialog's own footer buttons. The row-level
+    // markup is not rendered by any view in this window today, so this branch may only consume the
+    // click when that select is actually present. Returning here whenever a [data-role] ancestor is
+    // missing - which is the case for every click inside the dialog, since the dialog carries no
+    // data-role - swallowed the dialog's Assign and Cancel before the action below could run, and the
+    // dialog answered nothing at all.
     const assignAction = target.closest<HTMLElement>("[data-baseline-assign-action]")?.dataset.baselineAssignAction;
-    if (assignAction === "assign") {
-      const role = target.closest<HTMLElement>("[data-role]")?.dataset.role as BaselineRole | undefined;
-      if (!role) return;
-      const select = host.querySelector<HTMLSelectElement>(`[data-baseline-assign-role="${role}"]`);
-      if (!select || !select.value) return;
-      void handleBaselineAssign(role, select.value);
+    const inlineRole = target.closest<HTMLElement>("[data-role]")?.dataset.role as BaselineRole | undefined;
+    const inlineSelect = inlineRole
+      ? host.querySelector<HTMLSelectElement>(`[data-baseline-assign-role="${inlineRole}"]`)
+      : null;
+    if (assignAction === "assign" && inlineRole && inlineSelect?.value) {
+      void handleBaselineAssign(inlineRole, inlineSelect.value);
+      return;
     }
     const baselineDialogAction = target.closest<HTMLElement>("[data-baseline-dialog-action]")?.dataset.baselineDialogAction;
     if (baselineDialogAction === "open-assign") {
@@ -1342,7 +1350,7 @@ export function mountWorkspaceCostPage(host: HTMLElement, options: CostPageOptio
       })();
       return;
     }
-    const assignDialogAction = target.closest<HTMLElement>("[data-baseline-assign-action]")?.dataset.baselineAssignAction;
+    const assignDialogAction = assignAction;
     if (assignDialogAction) {
       void (async () => {
         const select = host.querySelector<HTMLSelectElement>("[data-baseline-assign-select]");
