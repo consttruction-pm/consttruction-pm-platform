@@ -40,6 +40,7 @@ from construction_pm.p6_baseline_update_api import P6BaselineUpdateAPI
 from construction_pm.p6_baseline_assignment_api import P6BaselineAssignmentAPI
 from construction_pm.p6_baseline_conversion_api import P6BaselineConversionAPI
 from construction_pm.p6_baseline_capture_api import P6BaselineCaptureAPI
+from construction_pm.p6_baseline_update import BaselineCurrentActivitySource
 from construction_pm.p6_earned_value_read_model_api import P6EarnedValueReadModelAPI
 from construction_pm.p6_earned_value_period_series_api import (
     P6EarnedValuePeriodSeriesAPI,
@@ -801,6 +802,10 @@ def build_project_lifecycle_wsgi_app(
     p6_baseline_assignment_api: P6BaselineAssignmentAPI | None = None,
     p6_baseline_conversion_api: P6BaselineConversionAPI | None = None,
     p6_baseline_capture_api: P6BaselineCaptureAPI | None = None,
+    # Summarize's Project Baseline field (ch. 11 printed p. 11) can name the live project, and the
+    # handler reads that choice through the same source Update Baselines uses. Absent composition
+    # reports baseline_read: false rather than silently rolling nothing.
+    p6_baseline_current_source: BaselineCurrentActivitySource | None = None,
     p6_earned_value_read_api: P6EarnedValueReadModelAPI | None = None,
     p6_earned_value_period_api: P6EarnedValuePeriodSeriesAPI | None = None,
     p6_cash_flow_api: P6CashFlowAPI | None = None,
@@ -1260,6 +1265,7 @@ def build_project_lifecycle_wsgi_app(
         p6_baseline_assignment_api=p6_baseline_assignment_api,
         p6_baseline_conversion_api=p6_baseline_conversion_api,
         p6_baseline_capture_api=p6_baseline_capture_api,
+        p6_baseline_current_source=p6_baseline_current_source,
         p6_earned_value_read_api=p6_earned_value_read_api,
         p6_earned_value_period_api=p6_earned_value_period_api,
         p6_cash_flow_api=p6_cash_flow_api,

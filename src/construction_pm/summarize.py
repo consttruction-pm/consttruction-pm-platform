@@ -1016,6 +1016,32 @@ def summarize_request_from_payload(payload: Mapping[str, Any]) -> dict[str, Any]
     }
 
 
+def _baseline_field_block(
+    baseline_read: bool, baseline_source: Mapping[str, Any] | None
+) -> dict[str, Any]:
+    """The Project Baseline field as the dialog opens it, with the same reading rule as the run.
+
+    Ch. 11 printed p. 11 of 31 (register p. 433) gives the field two kinds of answer — a stored
+    baseline, or the current project — so the block names which one the deployment holds and says
+    whether it could read it at all. ``read: false`` is not "nothing is assigned": a deployment
+    without the assignment register, or an account that could not read it, must not have the dialog
+    show an empty choice as though the operator had selected none.
+    """
+
+    if baseline_read:
+        report = _baseline_source_report(baseline_source)
+    else:
+        report = {"source_kind": None, "baseline_id": None, "assigned_at": None}
+    return {
+        "read": bool(baseline_read),
+        "kind": report["source_kind"],
+        "baseline_id": report["baseline_id"],
+        "assigned_at": report.get("assigned_at"),
+        # The two choices the printed page offers, in the vocabulary the assignment register stores.
+        "sources": [BASELINE_SOURCE_BASELINE, BASELINE_SOURCE_CURRENT_PROJECT],
+    }
+
+
 def build_summarize_catalogue(
     *,
     scope: Mapping[str, Any],
@@ -1026,6 +1052,9 @@ def build_summarize_catalogue(
     summarize_periods: SummarizePeriods | None = None,
     spreads: Sequence[Mapping[str, Any]] = (),
     spreads_truncated: bool = False,
+    baseline_read: bool = False,
+    baseline_source: Mapping[str, Any] | None = None,
+    stored_baseline_rows: Sequence[Mapping[str, Any]] = (),
 ) -> dict[str, Any]:
     """What the dialog opens with: the project's settings, its WBS tree, the last roll, the scope list.
 
@@ -1034,6 +1063,9 @@ def build_summarize_catalogue(
     never touched it (ch. 14 printed p. 108: "This option is selected by default" for By calendar).
     The section's printed labels and its interval vocabulary travel with it so the dialog renders
     ch. 14's words rather than a client-side copy that can drift from the page.
+    ``baseline_read``/``baseline_source`` are the Project Baseline field of ch. 11 printed p. 11, and
+    ``stored_baseline_rows`` is the baseline half of the last roll; a catalogue built without them says
+    the field was not read rather than showing an unassigned slot.
     """
     index = _node_index(wbs_nodes)
     nodes = []
@@ -1071,6 +1103,8 @@ def build_summarize_catalogue(
         "rollup": [dict(row) for row in stored_rows],
         "spreads": [dict(row) for row in spreads],
         "spreads_truncated": bool(spreads_truncated),
+        "project_baseline": _baseline_field_block(baseline_read, baseline_source),
+        "baseline_rollup": [dict(row) for row in stored_baseline_rows],
         "projects": [dict(project) for project in projects],
         "unsupported": [
             {"help_name": item["help_name"], "field": item["field"], "reason": item.get("reason", "")}
@@ -1085,13 +1119,16 @@ __all__ = [
     "SUMMARIZE_CATALOGUE_KIND",
     "SUMMARIZE_CONTRACT",
     "SUMMARIZE_FIELDS",
+    "SUMMARIZE_NOTE_BASELINE_HAS_NO_ACTIVITY_ROWS",
     "SUMMARIZE_NOTE_BOTH_MODES_CLEARED",
     "SUMMARIZE_NOTE_FINANCIAL_PERIODS_EMPTY",
     "SUMMARIZE_NOTE_FINANCIAL_PERIODS_UNCOVERED",
     "SUMMARIZE_NOTE_NO_TIMEPHASED_ROWS",
+    "SUMMARIZE_NOTE_PROJECT_BASELINE_UNASSIGNED",
     "SUMMARIZE_RESULT_KIND",
     "SUMMARIZE_SCOPES",
     "build_summarize_catalogue",
+    "rollup_baseline",
     "rollup_periods",
     "rollup_project",
     "summarize_project",

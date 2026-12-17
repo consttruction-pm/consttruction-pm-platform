@@ -2896,6 +2896,10 @@ def open_preview_runtime(
         p6_baseline_assignment_api=baseline_assignment_api,
         p6_baseline_conversion_api=baseline_conversion_api,
         p6_baseline_capture_api=baseline_capture_api,
+        # The preview's "project as it stands now" is the current-activity service, which is already the
+        # current_source for conversion and baseline update; Summarize reads the same authority so its
+        # Current Project option cannot disagree with the window it is compared against.
+        p6_baseline_current_source=repositories.current_activity_service,
         p6_earned_value_read_api=earned_value_read_api,
         p6_earned_value_period_api=earned_value_period_api,
         p6_cash_flow_api=cash_flow_api,

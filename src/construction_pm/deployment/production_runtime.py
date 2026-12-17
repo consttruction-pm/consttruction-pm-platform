@@ -2197,6 +2197,10 @@ class ProductionRuntime:
             p6_baseline_api=p6_baseline_api,
             p6_baseline_activity_api=p6_baseline_activity_api,
             p6_baseline_capture_api=baseline_capture_api,
+            # Summarize's Project Baseline field can name the current project, and that option has to
+            # resolve through the same capture-backed authority as Convert, so a deployed account sees
+            # today's budget in both dialogs rather than two readers that can disagree.
+            p6_baseline_current_source=baseline_current_source,
             # Maintain Baselines (Assign dialog, summary roles and history) and
             # the Baseline Update workbook are stored product surfaces; mounted
             # in the preview runtime only, they answered ROUTE_NOT_FOUND in the
