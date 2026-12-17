@@ -36,6 +36,7 @@ contradicting it.
 | `rowpointer-gate.txt` | round 1 gate stdout, measured at the pre-merge head |
 | `rowpointer-gate-2.txt` | round 2 gate stdout: the clean seven-leg run, `GATE=GREEN legs=7 red=0`, measured on the head that carries this record against `508f075a0` as the landing parent |
 | `rowpointer-gate-2-red-prevmap.txt` | the round-2 run before that one: six legs green, `prose` red because the instrument joined its carry-forward reading with a dot (`10.7`) where the claim is written `10/7` |
+| `rowpointer-gate-3.txt` | round 3 gate stdout: the same seven legs re-measured at the head that carries the replace-mode predict, `GATE=GREEN legs=7 red=0`, against the merge-base `4f632c80d` |
 | `rowpointer-landing-proof.txt` | round 1's landing record: `PROVE=RED`, the instrument defect round 2 fixes |
 | `rowpointer-landing-proof-repair.txt` | the repaired instrument re-run against the same landing: `--predict` over local refs, then `--prove fd23c4890`, ending `PROVE=GREEN` |
 | `rowpointer-predict-replace.txt` | round 3's pre-merge proof: `--predict --mode replace --delta-rows 0 --delta-outside 0` at `fd93e3102`, ending `PREDICT=OK conditions=11 unmet=none` |
@@ -50,6 +51,7 @@ contradicting it.
     py -3 docs/workspace/evidence/line3-row-pointer-reachability-2026-12-16/ledger-rowpointer-scope.py --ref HEAD --base fd23c4890 --mode replace --delta-rows 0 --delta-outside 0 --selftest
     py -3 docs/workspace/evidence/line3-row-pointer-reachability-2026-12-16/ledger-rowpointer-census-landed.py
     py -3 docs/workspace/evidence/line3-row-pointer-reachability-2026-12-16/ledger-rowpointer-gate.py --parent 508f075a0
+    py -3 docs/workspace/evidence/line3-row-pointer-reachability-2026-12-16/ledger-rowpointer-gate.py --parent 4f632c80d
     py -3 docs/workspace/evidence/line3-row-pointer-reachability-2026-12-16/ledger-rowpointer-landing-proof.py --predict --head <head> --main <main tip> --delta-rows 0 --delta-outside 0 --mode replace
     py -3 docs/workspace/evidence/line3-row-pointer-reachability-2026-12-16/ledger-rowpointer-landing-proof.py --prove <squash> --delta-rows 0 --delta-outside 0
 
@@ -228,6 +230,18 @@ parent against declared movers of 0 and 0; `census_base_to_parent_drift=0 none`.
 round 2's gate run and this one, to `48a0738c7` and then `4f632c80d`, and neither move touched the matrix, which is
 why the gate re-resolves its parent at launch rather than inheriting it from prose.
 
+Seven legs re-measured at that head (`rowpointer-gate-3.txt`, `head=8e87fd952`, `parent=4f632c80d`, resolved by
+the runner as the merge-base and printed beside main's tip so a reader can see the two were the same object at
+launch) end `GATE=GREEN legs=7 red=0`: `compile files=10 all_parse`, `shape exit=0 missing=none`, `determinism
+twice_identical=True matches_committed=True sha256_16=9e309e8581b211fd`, `splice idempotent=True
+insert_refused=True identical_to_head=True`, `prose claims=16 paired=15 unverified=none ref_invariant=True
+parent_drift=80` with the four carry-forward readings unchanged, `scope scope_exit=0 selftest_exit=0 planted=9
+uncaught=0`, `digest files=17 out_of_scope=none`. The scope leg is the one the round-3 fix could have broken: it
+runs the guard with the same 0-and-0 declaration the pre-merge proof now pins, so the leg passing means the
+unconditional mover reading agrees with the diff-loop reading it replaced, and the selftest still catches each of
+its nine mutants. The parent here is `4f632c80d`, main's tip and this branch's merge-base in the same commit,
+which is the case round 2 could not assume.
+
 The pins `--prove` reads come from the last `--predict`, and that has to run against the exact commit the pull
 request ends on; a transcript of the final run cannot live inside the commit it measures. The published pair
 therefore documents the head that carried the repaired instruments, and the final head's `PREDICT` line, the merge
@@ -260,6 +274,9 @@ sha and the `PROVE` line are recorded on the pull request as they are produced.
   `files=14` count excludes the transcript itself. That listing cross-checks the mutant control from the other
   side: its line for `ledger-rowpointer-gate.py` is `0f8f97f467d8c2f3`, the same truncated sha256 the restore
   reported, so the published run measured the shipped instrument and not the planted one.
+  `rowpointer-gate-3.txt` is pinned identically: it names `head=8e87fd952`, the commit its legs measured, and is
+  carried by that commit's child, so its `files=17` count is the authored set before the transcript itself and
+  before the round-3 wording it is committed with; every other digest line in it is the measured head's.
 * The gate's digest leg lists the authored paths that exist at the ref it measures, so a transcript never
   carries its own final digest nor the digest of any file written after it: `rowpointer-gate.txt` omits
   `rowpointer-ci.txt`, and the `files=` count in each transcript is the count for its own measured ref,
