@@ -505,3 +505,74 @@ partition, not a sum of overlapping sets.
 Step digits in this section and in the matrix row: merge 4 shifted this unit's numbers by one, so every digit
 earlier in the record names the step as it was numbered while that leg ran; the step *names* never changed, and
 `tools/resolve-merge4.mjs --audit` prints the census that shows no stale digit survives.
+
+## Merge 8: main moves the client, and the suite answers as a partition
+
+`c11613fa8` took main's 51 paths (added=3926 deleted=56) over `de9f81e53`, from `70f900421` — 3 commits
+main moved while this unit was writing evidence, the newest being `c8e4f76e0` (PR #2504). It is exactly its
+prediction (`predicted_tree=actual_tree=d7520b5bd27a…`, `predicted_conflicted_paths=0`,
+`main_paths_missing=0`, `markers_in_tracked_files=0`), it claims no registry slot
+(`main_touched_migrations=0`, `steps=57 contiguous=True`), and the split of what it touched is the
+whole story of this merge: `0` paths under `src/`, `0` under `tests/`, `11` under `apps/`
+and `40` under `docs/`.
+
+That distribution was not treated as a licence to skip work, and not treated as a reason to redo all of it either. It
+was measured twice, once per language:
+
+- Python: `src` hashes `bfde02ff04f0…` and `tests` `f3c3c52c4538…` on both sides of the merge,
+  and `tools/tools005-python-carry-merge8.mjs` finds `0` of the live-DSN leg's 12 files naming a changed
+  path, so the leg that cost 877 s and its 851 s twin are not re-run: `PYTHON_CARRY_VERDICT=CARRY_OK`. The same
+  binary, planted with one of its own files, reports `1` carrier and returns `RE_RUN`, which
+  is the control that stops a clean verdict from meaning nothing.
+- Suite chunks: `tools/tools005-suite-carry-merge8.mjs` asks which of the 898 files in the 23-chunk partition can
+  even *see* what main changed — full changed paths, changed `.py` basenames, and quoted `apps/` or `docs/` prefixes
+  a fixture walks — over the delta measured against the merge's first parent (`merge_base=70f900421`,
+  `changed_paths=51`). It finds `4` files (`tests/integration/test_stage_34_3_conformance.py`, `tests/integration/test_web_client_foundation_contract.py`, `tests/test_help_booklet_register.py`, `tests/test_help_quote_pairing.py`), sitting in
+  `affected_chunks=3 [chunk-04, chunk-05, chunk-13]`, and carries `20` chunks / `778` files. Re-run: `CHUNK_RERUN_TALLY=1048 passed, 124 skipped, 0 failed, 0 errors`
+  (`chunk-04_exit=0 chunk-05_exit=0 chunk-13_exit=0`, 564.69 s of wall clock), unioned with the carried twenty by
+  `tools005-suite-carry-union.mjs`, which refuses unless the chunk lists are byte-identical, the two sets are disjoint
+  and complete, and both trees hash the same: `SUITE_ON_MERGE8=9313 passed, 401 skipped, 0 failed, 0 errors, 0 xfailed, 0 xpassed, 17 subtests`; `partition=carried=20 rerun=3 union=23 chunk_file_lists_identical=yes src_identical=true tests_identical=true reported_eq_expected=true` → `CARRY_UNION_VERDICT=merge8_suite_carries`. Its planted-path
+  control widens the scan to `6` carriers and `5` chunks
+  (`gates/tools005-merge8-suite-carry-control.txt`).
+
+Two refusals belong in this section because they are the honest record of how the numbers were arrived at, and a third
+because it was against the instrument itself. The chunk
+scan's first attempt reported `SUITE_CARRY=ALL_CHUNKS` for the wrong reason: it computed
+`merge-base(HEAD, origin/main)` *after* the merge, so main was already an ancestor of HEAD and the instrument diffed
+`c8e4f76e0` against itself — `merge_base=c8e4f76e0 main_tip=c8e4f76e0 changed_paths=0`. The repaired version bases the delta on the merge's first parent and
+refuses outright on an empty delta; the superseded output is kept as
+`gates/tools005-merge8-suite-carry.attempt1-vacuous.txt` with a note rather than deleted. The citations leg also went
+red, and correctly: main's monitor-thresholds commits added client code above two pinned `apps/web/src/main.ts`
+lines, so `onPreferencesSaved` moved 7068 → 7190 and the `renderAppPreservingDrafts` call site 7439 → 7561, both
+re-pinned from the verifier's own printed occurrences (`citations_checked=41 problems=4` → `citations_checked=41 problems=0`, both in
+`gates/tools005-merge8-checks.txt`), while the historical sentences elsewhere in this bundle keep the digits they were
+written with.
+
+The union instrument then refused its own partition, and was wrong twice over: it compared the 23-chunk tally against
+the bare node-id census instead of the census plus the 40 module-level skips the suite's sum record already
+reconciles, and it exited 0 while printing `refused (partition or identity broke)`, which is how the leg came to
+record `union_exit=0` under a red verdict. Both are fixed in `tools/tools005-suite-carry-union.mjs`, the superseded
+tail is kept verbatim in `gates/tools005-merge8-chunks.attempt1-union-exit0-defect.txt`, and the exit-code half is
+held by `tools/tools005-suite-carry-union-controls.mjs`: a swapped path in one re-run list gives
+`control=listswap exit=65` and a planted `2 failed` tally over byte-identical lists gives
+`control=redtally exit=1` (`refused (chunk chunk-04 is not the same list that carried)` / `refused (nonzero failed)`,
+`gates/tools005-merge8-chunks-controls.txt`). The corrected arithmetic closes on the quantity that was always meant
+to be compared: `reported_total=9714 collected_total=9674 module_skip_files=40 expected_total=9714 identity=yes`, and each re-run chunk reproduces its pre-merge counts exactly
+(`count_compare chunk-04: before=40p/93s rerun=40p/93s same=yes` / `count_compare chunk-05: before=310p/29s rerun=310p/29s same=yes` / `count_compare chunk-13: before=698p/2s rerun=698p/2s same=yes`) — three chunks re-measured, twenty carried on identity, none of them assumed.
+
+The client, by contrast, was owed everything. `apps` moved from `b53bd7510ea9…` to
+`49dbeda15af9…` (`apps_files=11 added=2003 deleted=21` in the merge's own diff), so the six legs ran again on `c11613fa8` —
+`0 0 0 0 0 0` — the rebuild hashed `5656653` bytes of `2d67edbaa5ed…` against run 09's
+`5635316` bytes of `adc18fe21089…`, and the leg printed `WITNESS_DECISION=run10_owed`. The client
+suite is `2426` tests / `2426` passed / `0` failed over `201` files where `200`
+sat below it before the merge, because main added `workspace-monitor-thresholds.test.ts`; the denominator moved, so it
+was re-counted rather than quoted from the last run.
+
+Witness run 10 then served those bytes: `gates/tools005-run10-serving.txt` on `46be9d007`, port 4304,
+`2d67edbaa5ed…` equal to the merge-8 build leg and to the file on disk, with the preflight's static check
+(`preflight_verdict=clear`, `gates/tools005-run10-preflight.txt`) taken *before* the window so a selector
+nobody renders could not burn it. Its ledger line reads `pass, 8/8 scenarios, 0 exceptions, 0 console errors, 0 API failures`, against run 09 the images give
+`corrected_run09_run10=png_run09=9 png_run10=9 identical=3 differing=6 only_in_run10=0 only_in_run09=0`, and the window is attributed as `window_delta=none; the leg ran on exactly the bound tree`. Because `src`, `tests` and `apps` hash identically
+between `c11613fa8` and the head this document is committed on (0 code paths between them), the tree
+this PR lands is the tree the browser painted, and the runs stay a chain rather than a stack of substitutes:
+runs 01-10, the first two archived as red and every green run tied to the build leg of its own merge.

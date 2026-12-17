@@ -126,7 +126,7 @@ console.log(`Run 10 — the same witness on the eighth merged tree
 -------------------------------------------------------------
   branch head   ${head.slice(0, 9)} — ${aboveM8} commit${aboveM8 === "1" ? "" : "s"} of this unit's own evidence above ${M8.slice(0, 9)}
   witnessed     ${report.testedCodeSha.slice(0, 9)} (bound_head=${witnessedHead}); src, tests and apps hash identically at both
-                heads and the ${codeDelta.length} paths between them are ${nonDocs.length ? "NOT" : "all"} docs, so the landing tree
+                heads${codeDelta.length ? ` and the ${codeDelta.length} paths between them are ${nonDocs.length ? "NOT" : "all"} docs,` : " and no path at all sits between them,"} so the landing tree
                 is the witnessed tree rather than an inference from it
   merged chain  ${M8.slice(0, 9)} (merge 8: origin/main ${m8parents[1]} over ${m8parents[0]}; ${mainTip === m8parents[1] ? "main's tip at measurement time" : "main has since moved past the merged parent"})
   preview       ${report.baseUrl}, windows pid ${(line(/preview_windows_pid=/).split("=")[1] || "?")}, health

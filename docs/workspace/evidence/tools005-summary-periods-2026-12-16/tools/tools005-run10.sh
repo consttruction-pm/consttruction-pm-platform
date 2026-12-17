@@ -80,7 +80,9 @@ echo "styles_disk_sha256=$SHEET_DISK styles_served_sha256=$SHEET_SERVED match=$(
 
 # The inequality that makes this run necessary, stated as a measurement: if the served bytes were run 09's, the
 # witness would already exist and this window would be wasted.
-R9SERVED=$(grep -oE 'served_sha256=[0-9a-f]{64}' "$GATES/tools005-run09-serving.txt" 2>/dev/null | tail -1 | cut -d= -f2)
+# Anchored so it cannot match styles_served_sha256=, which is the stylesheet digest; an unanchored tail -1 here once
+# recorded a CSS digest as run 09's bundle digest in the same trap the preflight and the record both now refuse.
+R9SERVED=$(grep -oE '(^|[^[:alnum:]_])served_sha256=[0-9a-f]{64}' "$GATES/tools005-run09-serving.txt" 2>/dev/null | tail -1 | grep -oE '[0-9a-f]{64}')
 echo "run09_served_sha256=${R9SERVED:-not_recorded} differs_from_run10=$([ "${R9SERVED:-}" != "$SERVED" ] && echo yes || echo no)"
 [ "${R9SERVED:-}" = "$SERVED" ] && { echo "RUN10_UNNECESSARY same bytes as run 09"; exit 66; }
 

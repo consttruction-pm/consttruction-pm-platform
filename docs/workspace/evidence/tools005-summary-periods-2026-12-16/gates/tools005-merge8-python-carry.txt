@@ -1,5 +1,7 @@
 # Can the live-DSN python evidence carry across merge 8?
-# inputs: the 12 files gates/tools005-merge7-python.txt ran, read at HEAD, against main's real delta (base = merge 8 first parent de9f81e53).
+# inputs: the 12 files tools/tools005-python-carry-merge8.mjs names as LIVE_LEG_FILES — the set gates/tools005-merge5-python.txt
+#   ran (877.72 s and 851.73 s; there is no merge-7 python transcript, this line named one until it was corrected here) —
+#   read at HEAD, against main's real delta (base = merge 8 first parent de9f81e53).
 # command: node tools/tools005-python-carry-merge8.mjs
 # run_utc=2026-12-17T01:46:46Z
 merge_head=c11613fa8 pre_merge=de9f81e53 merge_base=70f900421 main_tip=c8e4f76e0 changed_paths=51
