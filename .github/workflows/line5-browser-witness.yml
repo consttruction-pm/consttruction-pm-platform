@@ -188,8 +188,12 @@ jobs:
           # branch under test may not contain the verdict script at all, and a witness must never be judged by a
           # copy of the tool that happened to ride along in the code being measured.
           mkdir -p "$RUNNER_TEMP"
+          # This job's default working-directory is apps/web, so a relative path here looked in
+          # apps/web/docs/... and found nothing: run 50184740051 printed NO_INSTRUMENT_ON_DISPATCHED_REF and the
+          # gate step then died on "Cannot find module .../ci-witness-verdict.mjs" instead of rendering a verdict.
+          cd "$GITHUB_WORKSPACE"
           cp docs/qa/tools/v26-help-parity-audit/ci-witness-verdict.mjs "$RUNNER_TEMP/ci-witness-verdict.mjs" 2>/dev/null \
-            || echo "NO_INSTRUMENT_ON_DISPATCHED_REF (the gate falls back to the in-tree copy)"
+            || echo "NO_INSTRUMENT_ON_DISPATCHED_REF (the gate step will refuse rather than guess)"
           echo "verdict_instrument=$RUNNER_TEMP/ci-witness-verdict.mjs (from ${{ github.ref_name }})"
           if [ -z "${PIN_SHA:-}" ]; then
             echo "no sha input: testing the dispatched ref at $(git rev-parse HEAD)"
@@ -289,7 +293,13 @@ jobs:
           # Judge with the instrument taken from THIS ref before the pin, so a branch that predates the verdict
           # script can still be witnessed honestly instead of dying on a missing file after a green browser run.
           ver="$RUNNER_TEMP/ci-witness-verdict.mjs"
-          [ -f "$ver" ] || ver="docs/qa/tools/v26-help-parity-audit/ci-witness-verdict.mjs"
+          if [ ! -f "$ver" ]; then
+            ver="docs/qa/tools/v26-help-parity-audit/ci-witness-verdict.mjs"
+          fi
+          if [ ! -f "$ver" ]; then
+            echo "NO_VERDICT_INSTRUMENT: neither the dispatched ref nor the tested commit carries the gate script, so this run cannot certify its own artifact"
+            exit 1
+          fi
           echo "judging_with=$ver"
           node "$ver" \
             "apps/web/e2e/artifacts/$base" --expect="$(git -C "$GITHUB_WORKSPACE" rev-parse HEAD)" \
