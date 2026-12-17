@@ -18,7 +18,8 @@ import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  HARNESS_RECORD_FIELDS, assertionFailure, collidingFields, ledgerCollisions, makeExpect,
+  HARNESS_RECORD_FIELDS, assertionFailure, collidingFields, isPlantedFailure, ledgerCollisions,
+  makeExpect, plantCoverage,
 } from "./witness-control.mjs";
 import { parseModule, registeredScenarioIds, scanScenarioBodies } from "./witness-scan.mjs";
 
@@ -169,4 +170,51 @@ test("published ledger rows are checked against the harness columns", () => {
     ledgerCollisions([{ id: "S6-REFUSED", returned_fields: ["status", "turn"] }]),
     ["S6-REFUSED:status"],
   );
+});
+
+test("a planted name that never fires is reported instead of counted", () => {
+  // Naming S5-HEALTH in an enabled leg plants nothing, and the ledger used to claim a three-row control
+  // anyway. Coverage is now the difference between the names armed and the rows that threw a plant.
+  const coverage = plantCoverage(new Set(["S2-RACE", "S1-UNKNOWN", "S5-HEALTH"]),
+    ["S2-RACE", "S1-UNKNOWN"]);
+  assert.deepEqual(coverage.fired, ["S1-UNKNOWN", "S2-RACE"]);
+  assert.deepEqual(coverage.unreached, ["S5-HEALTH"]);
+  assert.deepEqual(plantCoverage(new Set(["S1-EMPTY"]), ["S1-EMPTY"]),
+    { fired: ["S1-EMPTY"], unreached: [] });
+  // A row that reds without being armed must not inflate the coverage of the names that were.
+  assert.deepEqual(plantCoverage(new Set(["S1-EMPTY"]), ["S1-EMPTY", "S9-GHOST"]).fired, ["S1-EMPTY"]);
+  assert.deepEqual(plantCoverage(new Set(), []).unreached, []);
+});
+
+test("the harness's forced red stays distinguishable from a product red", () => {
+  // Only a planted abort gets the surface re-mounted; a product red has to leave the page exactly as the
+  // surface left it, or the witness would hide the state it is supposed to be reporting on.
+  const sink = [];
+  const expect = makeExpect({ plantIds: new Set(["S2-RACE"]), sink: (r) => sink.push(r) });
+  let planted = null;
+  try {
+    expect(true, "the raced submit could not run: {}", "S2-RACE");
+  } catch (error) {
+    planted = String(error.message);
+  }
+  assert.ok(planted, "the plant stopped forcing its row red");
+  assert.ok(isPlantedFailure(planted), `a plant must be recognisable as one: ${planted.slice(0, 80)}`);
+  assert.equal(isPlantedFailure(assertionFailure("an ordinary product red")), false,
+    "a product red would be mistaken for a plant, so the next row gets reset for no reason");
+});
+
+test("every turn-hosting surface can re-mount, and fired plants are tracked", () => {
+  // The rules are only real if the driver still calls them; a rewritten phase can silently drop either,
+  // which is the same class of defect as the collision rule living where no leg could reach it.
+  assert.equal(count(driverSource, "plantedFired.add(id)"), 1,
+    "the driver stopped recording which plants fired, so coverage would be invented");
+  assert.equal(count(driverSource, "await current.remount()"), 1,
+    "the driver stopped re-mounting after a planted abort");
+  for (const anchor of ["setRemount(workbench,", "setRemount(workspace,", "setRemount(fallback,",
+    "setRemount(workspaceFallback,"]) {
+    assert.equal(count(driverSource, anchor), 1, `${anchor} is missing, so that surface leaks into its next row`);
+  }
+  const dropped = driverSource.replace("setRemount(workspace,", "MUTANT_no_remount(workspace,");
+  assert.notEqual(count(dropped, "setRemount(workspace,"), 1,
+    "this check cannot notice a surface losing its re-mount, so it would pass by absence");
 });

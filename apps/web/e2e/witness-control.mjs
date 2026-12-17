@@ -83,3 +83,23 @@ export function ledgerCollisions(rows, fields = HARNESS_RECORD_FIELDS) {
   }
   return out;
 }
+
+/** Marks the red a plant forced, so a harness abort stays distinguishable from a product red. */
+export const PLANT_FAILURE_MARK = "PLANTED_EXPECTATION_FAILED";
+
+export function isPlantedFailure(message) {
+  return String(message ?? "").includes(PLANT_FAILURE_MARK);
+}
+
+/**
+ * Which planted rows really fired.
+ *
+ * A plant name that no armed scenario matches used to be silently ignored, so a leg could report a
+ * three-row control while only two rows ran: `S5-HEALTH` is registered in the uncompounded composition
+ * only, and naming it in an enabled-phase leg planted nothing. Coverage is published next to the checks so a
+ * reader can see the gap rather than infer that the control was weaker than the ledger claimed.
+ */
+export function plantCoverage(plantIds, firedIds) {
+  const fired = [...new Set([...(firedIds ?? [])].filter((id) => plantIds.has(id)))].sort();
+  return { fired, unreached: [...plantIds].filter((id) => !fired.includes(id)).sort() };
+}

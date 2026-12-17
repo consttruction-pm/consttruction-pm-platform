@@ -198,13 +198,14 @@ out-of-band read-only query of the store the server wrote.
 | S4 | `/platform/` | the public launcher is an entry point, not a pretend chat |
 | S5, S6 | `/ai-workbench`, `/app` | on a runtime whose turn surface is not composed, both surfaces refuse with `503` and say so, and neither invents an answer |
 
-Two compositions and one control are required, because one green page can mean
+Two compositions and two planted controls are required, because one green page can mean
 either "answered" or "silently not wired":
 
 ```text
 CUBI_LABEL=enabled  CUBI_CHROME_NO_SANDBOX=1 node e2e/assistant-native-witness.mjs
 CUBI_LABEL=fallback CUBI_CHROME_NO_SANDBOX=1 node e2e/assistant-native-witness.mjs --fallback
-CUBI_LABEL=plant    CUBI_PLANT=S2-RACE,S1-UNKNOWN node e2e/assistant-native-witness.mjs   # both rows must end FAIL
+CUBI_LABEL=plant    CUBI_PLANT=S2-RACE,S1-UNKNOWN,S0-COMPOSED CUBI_CHROME_NO_SANDBOX=1 node e2e/assistant-native-witness.mjs   # every named row must end FAIL
+CUBI_LABEL=plant-fallback CUBI_PLANT=S5-HEALTH CUBI_CHROME_NO_SANDBOX=1 node e2e/assistant-native-witness.mjs --fallback
 node --test e2e/witness-control.test.mjs   # the harness contract, against every body, with no browser
 ```
 
@@ -240,6 +241,18 @@ then forces the row red. `CUBI_PLANT` accepts a list, so one leg can prove sever
 each ledger row carries the condition it actually measured. The controls are non-vacuous by construction:
 injecting a `status` key into a body literal, into a page-side evaluated object, and into a bare-returned
 object each turn the scan red, while the same scan over the shipped driver stays clean.
+
+Naming a row is not the same as contradicting it, and the instrument had to learn that twice. The S5 and S6
+rows are registered only by the uncompounded composition, so `CUBI_PLANT=S2-RACE,S1-UNKNOWN,S5-HEALTH` on an
+enabled leg fired two plants and silently ignored the third while the ledger still described a three-row
+control; `plantCoverage()` now publishes `planted_fired` and `planted_unreached` separately, prints
+`PLANT_UNREACHED=...`, and the fallback composition runs its own planted leg so the forced-red path is proved
+in both compositions. And a plant aborts its own body, which is a state change: planting `S2-RACE` stopped
+that row immediately after its raced submit, the turn stayed in flight, and the next workspace row read the
+newest turn, found the stale read, and reported `S2-PROPOSALS` red as "the panel executed a mutation" — a red
+that measured the harness. Each turn-hosting surface now registers how to re-mount itself, `scenario()`
+re-mounts after one of its *own* planted rows aborts and marks the row `plant_surface_reset`, and a product
+red is deliberately left alone, because it has to report the page exactly as the surface left it.
 
 ## 5. Enterprise environment journey (same browser run)
 
