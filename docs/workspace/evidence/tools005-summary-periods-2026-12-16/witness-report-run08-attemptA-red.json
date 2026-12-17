@@ -1,0 +1,126 @@
+{
+  "contract": "cubi-tools005-summary-periods.v1",
+  "baseUrl": "http://127.0.0.1:4298",
+  "gitHead": "15431cb6aac0cfead1d32e66bf8f8a56b3e7df07",
+  "testedCodeSha": "15431cb6aac0cfead1d32e66bf8f8a56b3e7df07",
+  "capturedAt": "2026-12-16T15:06:07.225Z",
+  "project": "preview-rps-01",
+  "stagedAssignment": "T5-STAGE-MXQ9J931",
+  "health": {
+    "activity_count": 560,
+    "assistant": {
+      "actions_enabled": false,
+      "available_tools": [],
+      "enabled": false,
+      "provider_configured": false,
+      "provider_environment_complete": false
+    },
+    "capacity_segment_count": 93,
+    "database": "C:\\Users\\SAAM FF\\AppData\\Local\\Temp\\cubi-tools005-witness\\tools005-run8-20261216-183512.sqlite3",
+    "demo_data": true,
+    "demo_project_count": 5,
+    "mode": "local-full-stack-preview",
+    "private_owner_login_enabled": false,
+    "production": false,
+    "project_count": 5,
+    "public_demo": false,
+    "rate_fact_count": 123,
+    "read_only": false,
+    "resource_count": 122,
+    "seed_version": "cubi-preview-seed.v4",
+    "session_count": 0,
+    "status": "ok",
+    "tenant_id": "cubi-preview-tenant",
+    "wbs_node_count": 413,
+    "web_root": "C:\\Users\\SAAM FF\\Documents\\GitHub\\cubi-util002c\\apps\\web"
+  },
+  "isolation": {
+    "database": "C:\\Users\\SAAM FF\\AppData\\Local\\Temp\\cubi-tools005-witness\\tools005-run8-20261216-183512.sqlite3",
+    "production": false,
+    "demo_data": true,
+    "read_only": false,
+    "note": "the harness writes only to this disposable SQLite file, started with --database outside the repository; the shared .preview database and production are never opened"
+  },
+  "scenarios": [
+    {
+      "id": "S1",
+      "name": "Options tab paints Help's four summarization controls in the stored states",
+      "status": "pass",
+      "at": "2026-12-16T15:06:34.003Z",
+      "legend": "Select summarization periods",
+      "hint": "By calendar stores summarized activity data and summarized resource data at two widths — WBS Level month, Resource/Role Assignment Level month (ch. 11 p. 9). Clearing the box later leaves these spreads standing; they must be removed manually (p. 10).",
+      "revision": "0",
+      "boxes": {
+        "section": {
+          "x": 508,
+          "y": 375,
+          "w": 423,
+          "h": 79,
+          "visible": true
+        },
+        "byCalendar": {
+          "x": 517,
+          "y": 401,
+          "w": 50,
+          "h": 28,
+          "visible": true
+        },
+        "wbsInterval": {
+          "x": 581,
+          "y": 401,
+          "w": 62,
+          "h": 28,
+          "visible": true
+        },
+        "resourceInterval": {
+          "x": 657,
+          "y": 401,
+          "w": 139,
+          "h": 28,
+          "visible": true
+        },
+        "byFinancial": {
+          "x": 810,
+          "y": 401,
+          "w": 78,
+          "h": 28,
+          "visible": true
+        },
+        "hint": {
+          "x": 67,
+          "y": 497,
+          "w": 428,
+          "h": 57,
+          "visible": true
+        }
+      }
+    },
+    {
+      "id": "S2",
+      "name": "a changed mark saves through the administration route and reads back on Refresh",
+      "status": "fail",
+      "at": "2026-12-16T15:06:44.193Z",
+      "error": "Error: ASSERTION_FAILED: click target not found: [data-administration-page] [data-admin-action=\"reload\"]\n    at assert (file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-util002c/apps/web/e2e/preview-e2e.mjs:65:25)\n    at Page.click (file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-util002c/apps/web/e2e/preview-e2e.mjs:2183:5)\n    at async reloadAdministration (file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-util002c/apps/web/e2e/tools005-summary-periods-v26.mjs:253:3)\n    at async file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-util002c/apps/web/e2e/tools005-summary-periods-v26.mjs:623:7\n    at async scenario (file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-util002c/apps/web/e2e/tools005-summary-periods-v26.mjs:96:22)\n    at async main (file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-util002c/apps/web/e2e/tools005-summary-periods-v26.mjs:609:5)"
+    }
+  ],
+  "screenshots": [
+    "S1-options-summarization-section.png"
+  ],
+  "notes": [],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "storedPreferences": {
+    "summarize_periods": {
+      "by_calendar": true,
+      "by_financial_period": false,
+      "wbs_interval": "month",
+      "resource_interval": "month"
+    },
+    "revision": 0
+  },
+  "revisionAfterSave": 1,
+  "result": "fail",
+  "fatal": "Error: ASSERTION_FAILED: click target not found: [data-administration-page] [data-admin-action=\"reload\"]\n    at assert (file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-util002c/apps/web/e2e/preview-e2e.mjs:65:25)\n    at Page.click (file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-util002c/apps/web/e2e/preview-e2e.mjs:2183:5)\n    at async reloadAdministration (file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-util002c/apps/web/e2e/tools005-summary-periods-v26.mjs:253:3)\n    at async file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-util002c/apps/web/e2e/tools005-summary-periods-v26.mjs:623:7\n    at async scenario (file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-util002c/apps/web/e2e/tools005-summary-periods-v26.mjs:96:22)\n    at async main (file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-util002c/apps/web/e2e/tools005-summary-periods-v26.mjs:609:5)",
+  "finishedAt": "2026-12-16T15:06:44.526Z"
+}

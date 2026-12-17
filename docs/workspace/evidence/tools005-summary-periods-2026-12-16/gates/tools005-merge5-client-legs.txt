@@ -1,0 +1,80 @@
+head=0529ba6fc73f4c26a311c1e08171f6e5e74b4b27
+tree=1fa7007316d8a1bf3a55fed44d9d034150fee46c
+main_tip=98d224a50
+=== pre-build bundle as it sits in dist (the run-08 witnessed bytes) ===
+adc18fe21089f05aae7ca725231e39e0ad6284ce9b5152ee3dfdb21c81ea8e7f *dist/web/src/main.bundle.js
+prebuild_bytes=5635316
+=== leg 1 typecheck (tsc --noEmit) ===
+TYPECHECK_EXIT=0
+=== leg 2 tsconfig.test.json ===
+TESTTSC_EXIT=0
+=== leg 3 tsconfig.build.json ===
+BUILDTSC_EXIT=0
+=== leg 4 bundle ===
+
+  dist\web\src\main.bundle.js                         5.4mb
+  dist\web\src\global-assistant-launcher.bundle.js  580.8kb
+  dist\web\src\ai-workbench-entry.bundle.js         545.0kb
+  dist\web\src\landing-entry.bundle.js              502.9kb
+  dist\web\src\enterprise-entry.bundle.js           488.7kb
+
+Done in 3637ms
+ESBUILD_EXIT=0
+adc18fe21089f05aae7ca725231e39e0ad6284ce9b5152ee3dfdb21c81ea8e7f *dist/web/src/main.bundle.js
+5635316 bytes
+=== leg 5 preview-server tests ===
+✔ preview resolver serves the main HTML entry (8.5261ms)
+✔ preview resolver serves the application shell at /app (2.3705ms)
+✔ preview resolver strips query strings (1.9112ms)
+✔ preview resolver maps the checkout module into the built web output (1.1621ms)
+✔ preview resolver maps built web output under /dist (4.5982ms)
+✔ preview resolver maps built client-sync output explicitly (1.0061ms)
+✔ preview resolver rejects path traversal outside the preview roots (0.4835ms)
+✔ preview resolver serves public marketing pages with and without trailing slash (4.5625ms)
+✔ preview resolver serves the canonical assistant avatar from the public asset root (1.4393ms)
+✔ preview resolver serves the Persian language routes as real documents (8.1208ms)
+✔ the language twins describe themselves and link to each other (30.84ms)
+✔ every public page and the workspace shell load the shared floating assistant (30.6005ms)
+✔ preview resolver maps the floating assistant module to the compiled Web output (0.8697ms)
+✔ the Enterprise routes resolve to the Enterprise document, never the Engineering shell (4.4205ms)
+✔ the authenticated workspace shell loads the workspace bundle directly (2.21ms)
+✔ the personal workbench resolves to the authenticated application shell (1.4144ms)
+ℹ tests 16
+ℹ suites 0
+ℹ pass 16
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1112.4994
+PREVIEWTEST_EXIT=0
+=== leg 6 harness selector tests ===
+✔ the login harness only selects ids the served tree defines (2.5995ms)
+✔ the renamed sign-in control is really gone from the tree (1.583ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2113.7483
+HARNESS_EXIT=0
+=== bundle comparison against the recorded gate builds ===
+merge3_build_sha256=b1322c8b5c7031efb622c5b61d9f56a2e282fe80f6e934edea3276baf1e8ee3c merge3_build_bytes=5633735
+merge4_build_sha256=370134c40a5bd20f2d562886b553e7ac5ae40873c9e1e298a4d90f6eb8e05ca9 merge4_build_bytes=5633735
+merge5_build_sha256=adc18fe21089f05aae7ca725231e39e0ad6284ce9b5152ee3dfdb21c81ea8e7f merge5_build_bytes=5635316
+bundle_same_as_merge3_build=no bundle_same_as_merge4_build=no
+=== why the client tree moved: CB-37 paths this unit did not write ===
+apps/web/src/main.ts
+apps/web/src/workspace-administration.test.ts
+apps/web/src/workspace-administration.ts
+apps/web/src/workspace-dialog-open-state.test.ts
+apps/web/src/workspace-level-resources.ts
+apps/web/src/workspace-portfolio.ts
+apps/web/src/workspace-publish-layouts.ts
+apps/web/src/workspace-report-organizations.ts
+apps/web/src/workspace-report-wizard.ts
+apps/web/src/workspace-summarize.ts
+  apps_web_src_files=10 added=880 deleted=74
+legs_done=0

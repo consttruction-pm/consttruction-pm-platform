@@ -1,0 +1,50 @@
+=== merge 4 legs, head 15431cb6aac0cfead1d32e66bf8f8a56b3e7df07 tree 0a978fbe881c733df80e8af808792374dbdbbcf2 ===
+started=2026-12-16T15:24:39Z
+merged_main=f30c00432 (docs(v26-ledger): reconcile PRO-002, TOOLS-001, AUTH-001 with merged reality and repair the ledger's table shape (#2492))
+code_main=e4fdeb522 (feat(ai-assistant): start_training_session over the coaching tools (#2493))
+merge_base=72547d6480980cf60ff8f769c14ca6933aef37f8
+fatal: ambiguous argument 'commit b8d1060cdde13eee8d0d08c77ca3820005487b53
+b8d1060cdde13eee8d0d08c77ca3820005487b53': unknown revision or path not in the working tree.
+Use '--' to separate paths from revisions, like this:
+'git <command> [<revision>...] -- [<file>...]'
+merge_commit=
+
+--- prediction versus what the merge produced ---
+predicted_tree=8233db5b1084ae0951379d4ba979100d6eb99c23 predicted_conflicted_paths=36
+fatal: ambiguous argument 'commit b8d1060cdde13eee8d0d08c77ca3820005487b53
+b8d1060cdde13eee8d0d08c77ca3820005487b53^{tree}': unknown revision or path not in the working tree.
+Use '--' to separate paths from revisions, like this:
+'git <command> [<revision>...] -- [<file>...]'
+actual_tree=commit b8d1060cdde13eee8d0d08c77ca3820005487b53
+b8d1060cdde13eee8d0d08c77ca3820005487b53^{tree} (differs by construction: the predicted tree still
+  carries conflict markers, this one carries the authored resolutions)
+resolved_by_this_unit=11 python paths (src/construction_pm/deployment/migrations.py + 10 tests/test_migrations_*.py), authored in tools/resolve-merge4.mjs and validated --dir before use
+resolved_matrix=docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md kept as the union: line 3's five reconciliation entries above this unit's TOOLS-005 row (tools/resolve-matrix-conflict.mjs)
+
+--- main's side survived ---
+main_paths=60
+main_paths_missing=0
+lines_changed_against_main's_text (git diff --numstat f30c00432 HEAD over main's paths):
+  added=202 deleted=60 files_with_deletions=12
+deletion_note=every deleted line is a tally or comment naming the old step numbers, or the two
+  registry assertions in tests/test_migrations_coaching_sessions.py that described a registry ending
+  at 54; no coaching, ledger or matrix content that main landed is removed
+
+--- the registry on the merged tree ---
+steps=56 contiguous=True
+tail=53:external-application-dictionary, 54:ai-coaching-session-store, 55:project-administration-summarize-periods, 56:project-summary-register
+  ai-coaching-session-store: count=1 at [54]
+  project-administration-summarize-periods: count=1 at [55]
+  project-summary-register: count=1 at [56]
+markers_in_tracked_files=0
+
+--- carry: does the suite that ran on 372080f4f4061c56fdf6fbe5d2dbf041b3bb1123 speak for this tree? ---
+
+NOTE_AT=2026-12-16T15:44:17Z archived unmodified above: attempt 1 of the merge-4 checks leg, started 2026-12-16T15:24:39Z and killed by the tool harness's
+  background limit while it sat in tools005-carry-proof.mjs. Two lines in it are instrument bugs rather than
+  measurements and are what attempt 2 fixes: merge_commit= is empty because git rev-list --format=%H prints
+  'commit <oid>' plus the oid (so the sha reached git log as two lines and failed), and
+  predicted_conflicted_paths=36 counted merge-tree's Auto-merging/CONFLICT message lines as paths; the path list
+  above the blank line is 12, which is what the merge actually resolved. Everything else in this file (registry
+  steps=56 contiguous=True, main_paths=60 main_paths_missing=0, added=202 deleted=60 files_with_deletions=12,
+  markers_in_tracked_files=0) was measured before the stop and is re-measured in attempt 2, not carried.

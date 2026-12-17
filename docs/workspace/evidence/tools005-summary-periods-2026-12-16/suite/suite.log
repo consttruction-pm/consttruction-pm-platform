@@ -1,0 +1,456 @@
+suite_preamble=2026-12-16T20:48:54Z files=898 chunk=40 chunks=23 chunk_file_sum=898 partition_cmp=0 dupes=0 head=15b2dbc6a44b48850aba79afdf8ba5c3d042c386
+collect_chunk=00 exit=0 ids=249
+collect_chunk=01 exit=0 ids=155
+collect_chunk=02 exit=0 ids=204
+collect_chunk=03 exit=0 ids=84
+collect_chunk=04 exit=0 ids=123
+collect_chunk=05 exit=0 ids=338
+collect_chunk=06 exit=0 ids=145
+collect_chunk=07 exit=0 ids=449
+collect_chunk=08 exit=0 ids=912
+collect_chunk=09 exit=0 ids=606
+collect_chunk=10 exit=0 ids=585
+collect_chunk=11 exit=0 ids=555
+collect_chunk=12 exit=0 ids=578
+collect_chunk=13 exit=0 ids=700
+collect_chunk=14 exit=0 ids=548
+collect_chunk=15 exit=0 ids=324
+collect_chunk=16 exit=0 ids=432
+collect_chunk=17 exit=0 ids=309
+collect_chunk=18 exit=0 ids=269
+collect_chunk=19 exit=0 ids=691
+collect_chunk=20 exit=0 ids=635
+collect_chunk=21 exit=0 ids=567
+collect_chunk=22 exit=0 ids=216
+id_partition=2026-12-16T21:12:26Z ids_from_chunks=9674 ids_from_tree=9674 id_cmp=0 collect_bad_chunks=0 tree_collect_exit=0 argv_bytes_all=39619
+chunk=00/23 files=40 pct=4% elapsed=5s -> 2026-12-16T21:12:33Z
+chunk=00_exit=0
+249 passed in 101.31s (0:01:41)
+chunk=01/23 files=40 pct=8% elapsed=116s -> 2026-12-16T21:14:23Z
+chunk=01_exit=0
+138 passed, 19 skipped in 30.54s
+chunk=02/23 files=40 pct=13% elapsed=156s -> 2026-12-16T21:15:03Z
+chunk=02_exit=0
+129 passed, 84 skipped in 30.86s
+chunk=03/23 files=40 pct=17% elapsed=196s -> 2026-12-16T21:15:43Z
+chunk=03_exit=0
+25 passed, 76 skipped in 28.84s
+chunk=04/23 files=40 pct=21% elapsed=235s -> 2026-12-16T21:16:22Z
+chunk=04_exit=0
+40 passed, 93 skipped in 34.51s
+chunk=05/23 files=40 pct=26% elapsed=279s -> 2026-12-16T21:17:07Z
+chunk=05_exit=0
+310 passed, 29 skipped in 66.94s (0:01:06)
+chunk=06/23 files=40 pct=30% elapsed=357s -> 2026-12-16T21:18:24Z
+chunk=06_exit=0
+145 passed in 13.64s
+chunk=07/23 files=40 pct=34% elapsed=378s -> 2026-12-16T21:18:45Z
+chunk=07_exit=0
+449 passed in 24.52s
+chunk=08/23 files=40 pct=39% elapsed=410s -> 2026-12-16T21:19:18Z
+chunk=08_exit=0
+909 passed, 3 skipped, 1 warning in 40.51s
+chunk=09/23 files=40 pct=43% elapsed=466s -> 2026-12-16T21:20:13Z
+chunk=09_exit=0
+577 passed, 29 skipped in 750.13s (0:12:30)
+chunk=10/23 files=40 pct=47% elapsed=1221s -> 2026-12-16T21:32:48Z
+chunk=10_exit=0
+585 passed, 3 warnings in 878.16s (0:14:38)
+chunk=11/23 files=40 pct=52% elapsed=2102s -> 2026-12-16T21:47:29Z
+chunk=11_exit=0
+555 passed in 106.45s (0:01:46)
+chunk=12/23 files=40 pct=56% elapsed=2211s -> 2026-12-16T21:49:18Z
+chunk=12_exit=0
+578 passed in 56.77s
+chunk=13/23 files=40 pct=60% elapsed=2271s -> 2026-12-16T21:50:18Z
+chunk=13_exit=0
+698 passed, 2 skipped, 18 warnings, 17 subtests passed in 443.52s (0:07:23)
+chunk=14/23 files=40 pct=65% elapsed=2718s -> 2026-12-16T21:57:45Z
+chunk=14_exit=0
+543 passed, 5 skipped in 132.83s (0:02:12)
+chunk=15/23 files=40 pct=69% elapsed=2854s -> 2026-12-16T22:00:01Z
+chunk=15_exit=0
+318 passed, 6 skipped, 2 warnings in 108.39s (0:01:48)
+chunk=16/23 files=40 pct=73% elapsed=2965s -> 2026-12-16T22:01:52Z
+chunk=16_exit=0
+431 passed, 1 skipped in 168.18s (0:02:48)
+chunk=17/23 files=40 pct=78% elapsed=3136s -> 2026-12-16T22:04:43Z
+chunk=17_exit=0
+276 passed, 33 skipped, 1 warning in 19.92s
+chunk=18/23 files=40 pct=82% elapsed=3159s -> 2026-12-16T22:05:06Z
+chunk=18_exit=0
+269 passed in 343.37s (0:05:43)
+chunk=19/23 files=40 pct=86% elapsed=3505s -> 2026-12-16T22:10:52Z
+chunk=19_exit=0
+690 passed, 1 skipped in 571.07s (0:09:31)
+chunk=20/23 files=40 pct=91% elapsed=4078s -> 2026-12-16T22:20:26Z
+chunk=20_exit=0
+634 passed, 1 skipped in 179.94s (0:02:59)
+chunk=21/23 files=40 pct=95% elapsed=4261s -> 2026-12-16T22:23:28Z
+chunk=21_exit=0
+549 passed, 18 skipped, 7 warnings in 169.73s (0:02:49)
+chunk=22/23 files=18 pct=100% elapsed=4434s -> 2026-12-16T22:26:21Z
+chunk=22_exit=0
+216 passed, 1 skipped, 1 warning in 124.07s (0:02:04)
+suite_end=2026-12-16T22:28:27Z total_elapsed=4560s failed=0
+{
+ "chunks": 23,
+ "passed": 0,
+ "skipped": 0,
+ "failed": 0,
+ "errors": 23,
+ "xfailed": 0,
+ "xpassed": 0,
+ "wallclock_seconds": 0,
+ "wallclock": "0h00m",
+ "reported_total": 23,
+ "collected_total": 9674,
+ "partition_ok": false,
+ "collected_source": "ids-from-tree.txt",
+ "per_chunk": [
+  {
+   "chunk": "chunk-00.txt",
+   "summary": "NO SUMMARY LINE"
+  },
+  {
+   "chunk": "chunk-01.txt",
+   "summary": "NO SUMMARY LINE"
+  },
+  {
+   "chunk": "chunk-02.txt",
+   "summary": "NO SUMMARY LINE"
+  },
+  {
+   "chunk": "chunk-03.txt",
+   "summary": "NO SUMMARY LINE"
+  },
+  {
+   "chunk": "chunk-04.txt",
+   "summary": "NO SUMMARY LINE"
+  },
+  {
+   "chunk": "chunk-05.txt",
+   "summary": "NO SUMMARY LINE"
+  },
+  {
+   "chunk": "chunk-06.txt",
+   "summary": "NO SUMMARY LINE"
+  },
+  {
+   "chunk": "chunk-07.txt",
+   "summary": "NO SUMMARY LINE"
+  },
+  {
+   "chunk": "chunk-08.txt",
+   "summary": "NO SUMMARY LINE"
+  },
+  {
+   "chunk": "chunk-09.txt",
+   "summary": "NO SUMMARY LINE"
+  },
+  {
+   "chunk": "chunk-10.txt",
+   "summary": "NO SUMMARY LINE"
+  },
+  {
+   "chunk": "chunk-11.txt",
+   "summary": "NO SUMMARY LINE"
+  },
+  {
+   "chunk": "chunk-12.txt",
+   "summary": "NO SUMMARY LINE"
+  },
+  {
+   "chunk": "chunk-13.txt",
+   "summary": "NO SUMMARY LINE"
+  },
+  {
+   "chunk": "chunk-14.txt",
+   "summary": "NO SUMMARY LINE"
+  },
+  {
+   "chunk": "chunk-15.txt",
+   "summary": "NO SUMMARY LINE"
+  },
+  {
+   "chunk": "chunk-16.txt",
+   "summary": "NO SUMMARY LINE"
+  },
+  {
+   "chunk": "chunk-17.txt",
+   "summary": "NO SUMMARY LINE"
+  },
+  {
+   "chunk": "chunk-18.txt",
+   "summary": "NO SUMMARY LINE"
+  },
+  {
+   "chunk": "chunk-19.txt",
+   "summary": "NO SUMMARY LINE"
+  },
+  {
+   "chunk": "chunk-20.txt",
+   "summary": "NO SUMMARY LINE"
+  },
+  {
+   "chunk": "chunk-21.txt",
+   "summary": "NO SUMMARY LINE"
+  },
+  {
+   "chunk": "chunk-22.txt",
+   "summary": "NO SUMMARY LINE"
+  }
+ ]
+}
+sum_exit=0
+
+=== instrument revision 3 re-union, appended 2026-12-17T00:59:58Z ===
+cause: the driver's own union call used tools005-suite-sum.mjs, whose summary regex matched only pytest's decorated '==== N passed in Xs ====' line. The partition runner invokes pytest with -q, which prints the tally bare, so all 23 transcripts reported NO SUMMARY LINE and the union printed zeros with errors=23 and sum_exit=0. The zeros were the symptom; the assumption about pytest's output form was the defect.
+independent_recount: passed=9313 skipped=401 failed=0 read from the per-chunk tally lines by a second parser (python, this script) instead of the instrument's own.
+partition: collected=9674 node ids in lists/ids-from-tree.txt + module_level_skips=40 files that yield no node id = executed=9714. The 40 module-level skips are 39 tests/integration/*_postgres_live / *_postgres_* files that skip at import for want of a DSN plus tests/validation/test_pmcontrols_oracle.py, which calls pytest.importorskip('pmcontrols') and the package is not installed here. The instrument proves each of the 40 carries a module-level skip and refuses the union if any unlisted file lacks one.
+controls: gates/tools005-suite-sum-control.txt — decorated rewrite reproduces the same pass total (so both tally forms parse), a planted extra pass in chunk-06 is refused as partition_bad, and a planted uncollected file (tests/conftest.py) is refused instead of being absorbed as a module skip. Without those two reds the green verdict would be vacuous.
+{
+ "chunks": 23,
+ "passed": 9313,
+ "skipped": 401,
+ "failed": 0,
+ "errors": 0,
+ "xfailed": 0,
+ "xpassed": 0,
+ "subtests": 17,
+ "wallclock_seconds": 4424.199999999999,
+ "wallclock": "1h13m",
+ "reported_total": 9714,
+ "collected_total": 9674,
+ "collected_source": "ids-from-tree.txt",
+ "module_skip_files": 40,
+ "module_skip_examples": [
+  "tests/integration/test_change_claim_postgres_live.py",
+  "tests/integration/test_claim_day_archive_postgres_live.py",
+  "tests/integration/test_database_parity_postgres_live.py",
+  "tests/integration/test_dependency_graph_postgres_live.py",
+  "tests/integration/test_document_ocr_postgres_live.py",
+  "tests/integration/test_document_postgres_live.py"
+ ],
+ "expected_total": 9714,
+ "partition_ok": true,
+ "per_chunk": [
+  {
+   "chunk": "chunk-00.txt",
+   "tally": "249 passed in 101.31s (0:01:41)",
+   "passed": 249,
+   "skipped": 0,
+   "failed": 0,
+   "errors": 0,
+   "seconds": 101.31
+  },
+  {
+   "chunk": "chunk-01.txt",
+   "tally": "138 passed, 19 skipped in 30.54s",
+   "passed": 138,
+   "skipped": 19,
+   "failed": 0,
+   "errors": 0,
+   "seconds": 30.54
+  },
+  {
+   "chunk": "chunk-02.txt",
+   "tally": "129 passed, 84 skipped in 30.86s",
+   "passed": 129,
+   "skipped": 84,
+   "failed": 0,
+   "errors": 0,
+   "seconds": 30.86
+  },
+  {
+   "chunk": "chunk-03.txt",
+   "tally": "25 passed, 76 skipped in 28.84s",
+   "passed": 25,
+   "skipped": 76,
+   "failed": 0,
+   "errors": 0,
+   "seconds": 28.84
+  },
+  {
+   "chunk": "chunk-04.txt",
+   "tally": "40 passed, 93 skipped in 34.51s",
+   "passed": 40,
+   "skipped": 93,
+   "failed": 0,
+   "errors": 0,
+   "seconds": 34.51
+  },
+  {
+   "chunk": "chunk-05.txt",
+   "tally": "310 passed, 29 skipped in 66.94s (0:01:06)",
+   "passed": 310,
+   "skipped": 29,
+   "failed": 0,
+   "errors": 0,
+   "seconds": 66.94
+  },
+  {
+   "chunk": "chunk-06.txt",
+   "tally": "145 passed in 13.64s",
+   "passed": 145,
+   "skipped": 0,
+   "failed": 0,
+   "errors": 0,
+   "seconds": 13.64
+  },
+  {
+   "chunk": "chunk-07.txt",
+   "tally": "449 passed in 24.52s",
+   "passed": 449,
+   "skipped": 0,
+   "failed": 0,
+   "errors": 0,
+   "seconds": 24.52
+  },
+  {
+   "chunk": "chunk-08.txt",
+   "tally": "909 passed, 3 skipped, 1 warning in 40.51s",
+   "passed": 909,
+   "skipped": 3,
+   "failed": 0,
+   "errors": 0,
+   "seconds": 40.51
+  },
+  {
+   "chunk": "chunk-09.txt",
+   "tally": "577 passed, 29 skipped in 750.13s (0:12:30)",
+   "passed": 577,
+   "skipped": 29,
+   "failed": 0,
+   "errors": 0,
+   "seconds": 750.13
+  },
+  {
+   "chunk": "chunk-10.txt",
+   "tally": "585 passed, 3 warnings in 878.16s (0:14:38)",
+   "passed": 585,
+   "skipped": 0,
+   "failed": 0,
+   "errors": 0,
+   "seconds": 878.16
+  },
+  {
+   "chunk": "chunk-11.txt",
+   "tally": "555 passed in 106.45s (0:01:46)",
+   "passed": 555,
+   "skipped": 0,
+   "failed": 0,
+   "errors": 0,
+   "seconds": 106.45
+  },
+  {
+   "chunk": "chunk-12.txt",
+   "tally": "578 passed in 56.77s",
+   "passed": 578,
+   "skipped": 0,
+   "failed": 0,
+   "errors": 0,
+   "seconds": 56.77
+  },
+  {
+   "chunk": "chunk-13.txt",
+   "tally": "698 passed, 2 skipped, 18 warnings, 17 subtests passed in 443.52s (0:07:23)",
+   "passed": 698,
+   "skipped": 2,
+   "failed": 0,
+   "errors": 0,
+   "seconds": 443.52
+  },
+  {
+   "chunk": "chunk-14.txt",
+   "tally": "543 passed, 5 skipped in 132.83s (0:02:12)",
+   "passed": 543,
+   "skipped": 5,
+   "failed": 0,
+   "errors": 0,
+   "seconds": 132.83
+  },
+  {
+   "chunk": "chunk-15.txt",
+   "tally": "318 passed, 6 skipped, 2 warnings in 108.39s (0:01:48)",
+   "passed": 318,
+   "skipped": 6,
+   "failed": 0,
+   "errors": 0,
+   "seconds": 108.39
+  },
+  {
+   "chunk": "chunk-16.txt",
+   "tally": "431 passed, 1 skipped in 168.18s (0:02:48)",
+   "passed": 431,
+   "skipped": 1,
+   "failed": 0,
+   "errors": 0,
+   "seconds": 168.18
+  },
+  {
+   "chunk": "chunk-17.txt",
+   "tally": "276 passed, 33 skipped, 1 warning in 19.92s",
+   "passed": 276,
+   "skipped": 33,
+   "failed": 0,
+   "errors": 0,
+   "seconds": 19.92
+  },
+  {
+   "chunk": "chunk-18.txt",
+   "tally": "269 passed in 343.37s (0:05:43)",
+   "passed": 269,
+   "skipped": 0,
+   "failed": 0,
+   "errors": 0,
+   "seconds": 343.37
+  },
+  {
+   "chunk": "chunk-19.txt",
+   "tally": "690 passed, 1 skipped in 571.07s (0:09:31)",
+   "passed": 690,
+   "skipped": 1,
+   "failed": 0,
+   "errors": 0,
+   "seconds": 571.07
+  },
+  {
+   "chunk": "chunk-20.txt",
+   "tally": "634 passed, 1 skipped in 179.94s (0:02:59)",
+   "passed": 634,
+   "skipped": 1,
+   "failed": 0,
+   "errors": 0,
+   "seconds": 179.94
+  },
+  {
+   "chunk": "chunk-21.txt",
+   "tally": "549 passed, 18 skipped, 7 warnings in 169.73s (0:02:49)",
+   "passed": 549,
+   "skipped": 18,
+   "failed": 0,
+   "errors": 0,
+   "seconds": 169.73
+  },
+  {
+   "chunk": "chunk-22.txt",
+   "tally": "216 passed, 1 skipped, 1 warning in 124.07s (0:02:04)",
+   "passed": 216,
+   "skipped": 1,
+   "failed": 0,
+   "errors": 0,
+   "seconds": 124.07
+  }
+ ]
+}
+SUITE_SUM_VERDICT=partition_ok collected=9674 module_skips=40 executed=9714
+SUITE_FINISHED failed=0
+note: that marker is the driver's stdout terminal line, captured in suite/suite.runner.out; the log's own final measurement line is suite_end= with failed=0 above. It is repeated here so a reader of this file sees the terminal verdict and its provenance together.
+
+SKIP ATTRIBUTION, appended 2026-12-17T01:07:58Z
+401 skips close as 40 + 305 + 56.
+  40 module-level collection placeholders: the chunk lists carry 40 files that yield no :: node id at all, and the union instrument refuses the partition unless each of them carries a module-level skip. 39 are tests/integration/*_postgres_* files gated on CONSTRUCTION_PM_POSTGRES_DSN / P6_TEST_POSTGRES_DSN, and one is tests/validation/test_pmcontrols_oracle.py, whose pytest.importorskip('pmcontrols') skips because the package is not installed on this host. Each is worth exactly one skipped item.
+  305 item-level skips in the ten chunks whose static fit closes at residual zero: for chunks 01, 02, 03, 04, 05, 08, 15, 16, 17 and 22, (module placeholders) + (collected items in files that read a POSTGRES_DSN) equals the chunk's reported skip count exactly, file list by file list.
+  56 skips in the six chunks the static fit could not explain (chunk-09=29, chunk-13=2, chunk-14=5, chunk-19=1, chunk-20=1, chunk-21=18). A whole-tree -rs run would need another 75-minute RAM window for a number that is already green, so only the 20 mechanism-carrying files of those chunks were re-run with -rs (transcript gates/tools005-suite-skip-attribution.txt): 193 passed, 56 skipped, SKIP_ATTRIBUTION_EXIT=0, and the sum of the grouped SKIPPED lines equals 56, the same quantity the six chunks reported. Named reasons: 17 x P6_TEST_POSTGRES_DSN is not configured; 11 x fork is not a safe start method here; 10 x CONSTRUCTION_PM_POSTGRES_DSN is not configured; 9 x child processes inherit the in-memory fixtures through fork; 7 x requires fork to inherit the test fixture; 2 x the child must inherit the file database handle opened above.
+family totals over the whole 401: 371 are DSN-shaped (39 module placeholders + 305 fitted items + 27 named in the re-run; Postgres suites that self-skip without a service container, so CI runs them and the unit's own live leg is gates/tools005-merge4-python.txt), 29 are fork-start-method gates that only pass on a POSIX host, and 1 is the optional pmcontrols oracle: 371 + 29 + 1 = 401. No skip is left unattributed, and no skip is treated as a pass.

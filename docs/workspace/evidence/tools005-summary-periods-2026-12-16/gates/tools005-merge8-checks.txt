@@ -1,0 +1,152 @@
+=== merge 8 legs, head c11613fa8096e4e935179ec97dd84b2d79311fe6 tree d7520b5bd27a74958b5e28b30501333a2b7977e1 ===
+started=2026-12-17T01:34:02Z
+merged_main=c8e4f76e0 docs(CB-39): the witness bundle, its PARTIAL register row, the fix-log section, and the instruments that prove both (#2504)
+previous_main=70f900421 feat(ai-assistant): compare_contractor_bids over the procurement register (#2500)
+pre_merge_branch_head=de9f81e53 TOOLS-005: close the partitioned suite on 15b2dbc6a, attribute its skips, record the CI census
+skipped_main_commits=3 (c8e4f76e0 docs(CB-39): the witness bundle, its PARTIAL register row, the fix-log section, and the instruments that prove both (#2504)|d5717a9fd CB-39: Tools > Monitor Thresholds answers with the register it just read (#2499)|731b51630 docs(CB-42): the print-letter rows, corrected from measurement, and the regeneration hazard behind them (#2502)|)
+merge_base=70f9004216f24df916e6a6b37d6118ad93a95409 (70f900421 feat(ai-assistant): compare_contractor_bids over the procurement register (#2500))
+merge8_commit=c11613fa8 parents=de9f81e53 c8e4f76e0 subject=Merge origin/main (c8e4f76e0) into tools/tools-005-summary-service: CB-39/CB-42 evidence bundles and a monitor-thresholds client change, 51 paths with nothing in src/ or tests/, no registry slot claimed
+pin_check=first parent de9f81e5392f5c456183d9e06df6a670aac620cc is the branch head before merge 8, second parent c8e4f76e077972aeda9e13a4ac03cffa0ec0a073 is main as merged
+suite_head_ancestor=yes (15b2dbc6a is in this history)
+
+--- prediction versus what the merge produced ---
+predicted_tree=d7520b5bd27a74958b5e28b30501333a2b7977e1 predicted_conflicted_paths=0 predicted_conflict_messages=0
+actual_tree=d7520b5bd27a74958b5e28b30501333a2b7977e1
+tree_equality=yes (the merge is the prediction: nothing was hand-resolved, so the objects cannot differ)
+
+--- what main brought ---
+main_paths=51
+  added=3926 deleted=56
+  paths_in_src=0
+  paths_in_tests=0
+  paths_in_apps=11
+  paths_in_docs=40
+main_paths_missing=0
+paths_this_unit_edited_after_main=2
+main_touched_migrations=0
+  (0 means this unit keeps steps 55-57; the registry census below is the proof, not this line)
+
+--- the code trees the gates measure, and the carry keys ---
+  src tree IDENTICAL to de9f81e5392f5c456183d9e06df6a670aac620cc (bfde02ff04f0a5d50286e755c26f04076f63566c)
+  tests tree IDENTICAL to de9f81e5392f5c456183d9e06df6a670aac620cc (f3c3c52c4538bb9d1255a5ddb7a8d0b5b9cd17c1)
+  apps tree CHANGED: b53bd7510ea9a73cad158c97ed4b927e8fc4534e -> 49dbeda15af96389b201185805420d3d98b89d47
+  docs/qa tree CHANGED: c903bacc4c8f6b1d961bdec1821487d54e632311 -> cd14b989a30d64089181e8c558a4ab310fa0a17e
+python_identity_carry_key: src and tests identical across the merge is what lets a chunk be carried at all;
+  apps changing is what owes a new witness run. Both are measured above, neither is assumed.
+diff_vs_pre_merge=51 files
+markers_in_tracked_files=0
+
+--- the registry on the merged tree ---
+steps=57 contiguous=True
+tail=53:external-application-dictionary, 54:ai-coaching-session-store, 55:summarize-store-registers, 56:project-administration-summarize-periods, 57:project-summary-register
+validate_registry_returns_all=True
+  step_of_summarize-store-registers=[55]
+  step_of_project-administration-summarize-periods=[56]
+  step_of_project-summary-register=[57]
+  step_of_external-application-dictionary=[53]
+
+--- the built bundle the witness served, against what this tree builds ---
+stale_disk_bundle_sha256=adc18fe21089f05aae7ca725231e39e0ad6284ce9b5152ee3dfdb21c81ea8e7f stale_disk_bundle_bytes=5635316
+merge5_gate_build_sha256=adc18fe21089f05aae7ca725231e39e0ad6284ce9b5152ee3dfdb21c81ea8e7f same_as_stale_disk=yes
+run09_served_sha256=adc18fe21089f05aae7ca725231e39e0ad6284ce9b5152ee3dfdb21c81ea8e7f same_as_stale_disk=yes
+  (the disk bundle predates the merge; tools005-merge8-client-legs.sh rebuilds it and run 10 serves the result)
+
+--- carry: does the suite that ran on 15b2dbc6a44b48850aba79afdf8ba5c3d042c386 speak for this tree? ---
+paths=163 blocking=0 code_same=false client_identical=false verdict=CARRY_REFUSED -> C:/Users/SAAM FF/Documents/GitHub/cubi-util002c/docs/workspace/evidence/tools005-summary-periods-2026-12-16/gates/tools005-merge8-carry.txt
+carry_exit=0
+paths_changed=163
+code_or_test_paths_changed=11
+classifier_scope=the read test matches path literals, so it is decisive for data files a leg would open by name; a python module reached by `import` is caught by code_or_test_paths_changed, not by the literal match, and a CARRY_ALLOWED verdict therefore rests on no code, test or client path having changed at all
+client_tree_before=add35abf7d78f3005e185293cb6b9d58ec9a92ba client_tree_after=fecbf2e8afa2652bd979d97780bd2660fccf05ea client_identical=false
+verdict=CARRY_REFUSED
+
+--- which chunks can even see what main changed (the suite carry measurement) ---
+SUITE_CARRY_EXIT=0
+merge_base=c8e4f76e0 main_tip=c8e4f76e0 changed_paths=0 by_top_dir=
+chunk_files_total=898 unique=898 python=898
+mechanism_carriers=0
+conftest_carriers=0
+affected_chunks=0 []
+carried_chunks=23 [chunk-00, chunk-01, chunk-02, chunk-03, chunk-04, chunk-05, chunk-06, chunk-07, chunk-08, chunk-09, chunk-10, chunk-11, chunk-12, chunk-13, chunk-14, chunk-15, chunk-16, chunk-17, chunk-18, chunk-19, chunk-20, chunk-21, chunk-22]
+affected_chunk_files=0 carried_chunk_files=898
+carrier list:
+control (planted path must widen the set):
+planted_paths=1 (src/construction_pm/deployment/migrations.py)
+mechanism_carriers=2
+affected_chunks=2 [chunk-14, chunk-20]
+SUITE_CARRY_CONTROL_EXIT=0
+
+--- generated artifacts on the merged tree ---
+CHECK OK: 26 shortcut rows match DESKTOP_SHORTCUTS.
+SHORTCUT_CHECK_EXIT=0
+toolbar parity matches the register: 139 Help rows, 139 verdicts.
+TOOLBAR_CHECK_EXIT=0
+coverage ledger matches its inputs: 974 Help topics.
+MATRIX_CHECK_EXIT=0
+
+--- citations on the merged tree ---
+citations_checked=41 problems=4
+  apps/web/src/main.ts:7068 does not contain "onPreferencesSaved" — reads: },
+      first occurrence at apps/web/src/main.ts:7190: onPreferencesSaved: () => {
+  apps/web/src/main.ts:7439 does not contain "renderAppPreservingDrafts" — reads: ): Promise<void> {
+      first occurrence at apps/web/src/main.ts:2261: function renderAppPreservingDrafts(
+CITATIONS_EXIT=1
+
+--- step prose: does any live comment name a step that has since moved? ---
+selftest_registry_step_for_summary_register=57
+selftest_mutant_digit=55
+selftest_direct_caught=yes
+selftest_split_label_caught=yes (1 hit(s) from the wrapped form)
+selftest=pass
+PROSE_SELFTEST_EXIT=0
+step_prose_audit files=1575 labels=7 registry_steps=57 stale=0
+PROSE_AUDIT_EXIT=0
+
+finished=2026-12-17T01:36:44Z
+leg_exit=0
+tools005-merge8-checks.txt: bound to c11613fa8 window=2026-12-17T01:34:02.363Z delta_in_window=0
+nd_source=tools005-merge8-checks.txt.done mtime (written by the runner at leg end)
+attribution_appended_utc=2026-12-17T01:36:45.629Z (this line only; it does not alter the leg)
+bound_head=c11613fa8
+bound_head_full=c11613fa8096e4e935179ec97dd84b2d79311fe6
+bound_tree=d7520b5bd27a74958b5e28b30501333a2b7977e1
+head_committed_at=2026-12-17T05:03:44+03:30
+head_reflog_newest_entry=c11613fa8 HEAD@{2026-12-17 05:03:44 +0330}: merge origin/main: Merge made by the 'ort' strategy.
+head_reflog_entries_after_this_commit=0
+tracked_files_differing_from_HEAD_at_bind=none
+tracked_changes_inside_this_window=none
+window_delta=none; the leg ran on exactly the bound tree
+
+=== CORRECTION BLOCK (appended 2026-12-17, after the leg finished; the leg's own lines above are left untouched) ===
+
+[1] SUITE CARRY — the measurement at the SUITE_CARRY_EXIT=0 line above was vacuous and its ALL_CHUNKS answer
+    must not be quoted. Cause: merge-base(HEAD, origin/main) is main's tip once merge 8 has landed, so the
+    instrument diffed c8e4f76e0 against itself (changed_paths=0) and matched nothing. Reproduced read-only:
+      merge-base(HEAD, origin/main)          = c8e4f76e077972aeda9e13a4ac03cffa0ec0a073
+      origin/main tip                        = c8e4f76e077972aeda9e13a4ac03cffa0ec0a073
+      merge-base(de9f81e53, origin/main)     = 70f9004216f24df916e6a6b37d6118ad93a95409   <- correct base = the merge's first parent
+    Repaired instrument, re-measured, full output in gates/tools005-merge8-suite-carry.txt:
+      changed_paths=51 by_top_dir=apps=11 docs=40
+      mechanism_carriers=4  ->  affected_chunks=3 [chunk-04, chunk-05, chunk-13]  affected_chunk_files=120
+      carried_chunks=20  carried_chunk_files=778  conftest_carriers=0
+    Its planted-path control is in gates/tools005-merge8-suite-carry-control.txt: the same plant as above
+    (src/construction_pm/deployment/migrations.py) adds exactly tests/test_migrations_summarize_store.py and
+    tests/test_role_architecture_guards_v26.py in chunk-14 and chunk-20, which is the identical increment the
+    vacuous run showed on an empty real delta. The scan therefore behaves the same way in both runs; only the
+    match set differs, which is what makes the repaired numbers the citable ones.
+    The superseded output is preserved as gates/tools005-merge8-suite-carry.attempt1-vacuous.txt plus a note.
+
+[2] CITATIONS — CITATIONS_EXIT=1 above is a real move, not a wrong tool: main's monitor-thresholds commits
+    added client code above the two pinned main.ts lines. Re-pinned from the verifier's own printed
+    occurrences (never from memory): onPreferencesSaved 7068 -> 7190, renderAppPreservingDrafts call site
+    7439 -> 7561. Historical sentences in summary.md and the run-09 rootcause keep the digits they were
+    written with, the same convention as the step digits. Re-run of the verifier follows.
+
+citations_checked=41 problems=0
+CITATIONS_REPAIR_EXIT=0
+
+[3] PYTHON LIVE-DSN LEG — carried on measurement, not on habit. Full output plus control in
+    gates/tools005-merge8-python-carry.txt: src tree bfde02ff04f0 and tests tree f3c3c52c4538 byte-identical
+    across merge 8, 0 of the leg's 12 files names a changed path, verdict PYTHON_CARRY_VERDICT=CARRY_OK;
+    planting one of the leg's own files flips it to RE_RUN, so the clean answer is not vacuous.
+    Consequence: the two expensive python legs (leg A 877 s, leg B 851 s) do not re-run; only chunks 04/05/13 do.
