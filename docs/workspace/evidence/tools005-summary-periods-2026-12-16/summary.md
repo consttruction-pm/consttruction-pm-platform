@@ -812,3 +812,14 @@ Two instrument defects were found after the merge and are fixed in this bundle, 
 | `published/pr-2512-landing-comment.md` | 10807 bytes | `985c25adabed3955` | identical to the server copy at read time |
 
 Each hash was recomputed here and compared against a fresh `gh api` fetch of the same artefact; the tool refuses if any byte differs, so this index is a check and not a transcription.
+
+## Final head of the record branch (measured on 4441ad158)
+
+This section is added by the child of `4441ad158`, and every figure below is measured on `4441ad158` — the head PR #2518 had when they were taken.
+A commit cannot carry a CI measurement of itself, so `4441ad158`'s records live in its child and the child's own colour is published on GitHub instead:
+in its PR body and in the landing-proof comment that quotes the squash commit — the child-head variants of `tools/tools005-pr-body-landed.mjs` and `tools/tools005-post-landing-comment.mjs` do that here. That is the end of the chain, not a gap in it.
+
+On `4441ad158`: 21 changed paths, of which 0 are outside `docs/`; GitHub's own counters for the PR at that head read +1638/-3.
+Actions: `Client Typecheck` success (attempt 1), `ConstructionPM CI` success (attempt 1) — 7 jobs, 66 steps, `all_completed=true`, `all_success=true`, and 8 check runs all completed without failure (`ci/actions-runs-4441ad158-probe.json`, `gates/tools005-docs-pr-checks-4441ad158.txt`; the watcher `gates/ci-watch-2518.log` never reached `WATCH_DONE` for it and ended in `WATCH_REFUSED`: 8 of its polls died on transient `gh` TLS handshake resets — an instrument defect, not a colour on GitHub — so `tools005-ci-record-any.mjs` now retries the API call and the census above is a direct re-run through it).
+No run for 2 of the unit's four workflows, read from their own `on:` blocks (`ci/actions-check-scope-4441ad158.json`): `ConstructionPM Web CI` — pull_request declares 2 path patterns; 0 of this head's 21 changed paths match; `PostgreSQL Integration` — pull_request declares 102 path patterns; 0 of this head's 21 changed paths match.
+Vercel on `4441ad158`: the combined commit status is `failure`, the only Vercel row here is `Vercel – cubi-web-preview` = success, and the two repo-wide contexts appear as consttruction-pm-platform-web=failure, consttruction-pm-platform-public=failure; they stay a red-on-every-carrying-head environment condition measured in `ci/vercel-env-context-census.json`, and no code was changed for them. `mergeable_state=unstable`.
