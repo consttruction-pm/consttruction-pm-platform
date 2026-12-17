@@ -1,0 +1,20 @@
+staged_count=4 staged_head=353121f6e9aec6df3a9a59620f08e0406c055d6b at=2026-12-17T16:40:07Z
+leg=witness-contract exit=0 tests 18 pass 18 fail 0  2026-12-17T16:40:19Z
+legs_head=98a1efb56e90d6750abadb2429c9d511e66d8033 at=2026-12-17T16:40:23Z
+archived_superseded=353121f6e9a at=2026-12-17T16:40:28Z
+=== leg enabled start 2026-12-17T16:40:29Z
+leg=enabled exit=0 WITNESS_VERDICT=PASS  2026-12-17T16:42:22Z
+=== leg fallback start 2026-12-17T16:42:22Z
+leg=fallback exit=0 WITNESS_VERDICT=PASS  2026-12-17T16:44:10Z
+=== leg plant start 2026-12-17T16:44:10Z
+leg=plant exit=1 WITNESS_VERDICT=FAIL plant armed=S2-RACE,S1-UNKNOWN,S0-COMPOSED fired=S0-COMPOSED,S1-UNKNOWN,S2-RACE plant_coverage=COMPLETE plant_rows=S0-COMPOSED,S1-UNKNOWN,S2-RACE plant_measurement=COMPLETE 2026-12-17T16:46:23Z
+plant_proof=plant armed=S2-RACE,S1-UNKNOWN,S0-COMPOSED fired=S0-COMPOSED,S1-UNKNOWN,S2-RACE unreached=none rows_measured=3 per_row=[S0-COMPOSED:7green+0red,S1-UNKNOWN:3green+0red,S2-RACE:6green+0red] measurement=COMPLETE ledger_measurement=COMPLETE reds=S0-COMPOSED,S1-UNKNOWN,S2-RACE clean_reds=none attribution=CLEAN
+leg=plant-coverage exit=0 2026-12-17T16:46:25Z
+=== leg plant-fallback start 2026-12-17T16:46:26Z
+leg=plant-fallback exit=1 WITNESS_VERDICT=FAIL plant armed=S5-HEALTH fired=S5-HEALTH plant_coverage=COMPLETE plant_rows=S5-HEALTH plant_measurement=COMPLETE 2026-12-17T16:48:22Z
+plant_proof=plant-fallback armed=S5-HEALTH fired=S5-HEALTH unreached=none rows_measured=1 per_row=[S5-HEALTH:1green+0red] measurement=COMPLETE ledger_measurement=COMPLETE reds=S5-HEALTH clean_reds=none attribution=CLEAN
+leg=plant-fallback-coverage exit=0 2026-12-17T16:48:24Z
+TRIO legs_head=98a1efb56e90d6750abadb2429c9d511e66d8033 round=H6 contract_exit=0 enabled_exit=0 fallback_exit=0 plant_exit=1 plant_coverage_exit=0 plant_fallback_exit=1 plant_fallback_coverage_exit=0
+leg=webtest exit=0 ℹ tests 2435 ℹ pass 2435 ℹ fail 0 ℹ tests 16 ℹ pass 16 ℹ fail 0 ℹ tests 8 ℹ pass 8 ℹ fail 0 ℹ tests 18 ℹ pass 18 ℹ fail 0  2026-12-17T16:52:36Z
+TRIO_VERDICT=PASS
+TRIO_SCRIPT_exit=0 round=H6 at=2026-12-17T16:52:36Z

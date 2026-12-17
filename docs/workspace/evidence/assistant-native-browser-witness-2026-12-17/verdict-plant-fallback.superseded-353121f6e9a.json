@@ -1,0 +1,45 @@
+{
+  "verdict": "FAIL",
+  "label": "plant-fallback",
+  "contract": "cubi-assistant-native-browser-witness.v1",
+  "git_head": "353121f6e9aec6df3a9a59620f08e0406c055d6b",
+  "tested_code_sha": "353121f6e9aec6df3a9a59620f08e0406c055d6b",
+  "planted": "S5-HEALTH",
+  "planted_checks": [
+    {
+      "scenario": "S5-HEALTH",
+      "un_planted_result": "green",
+      "un_planted_failure": null,
+      "observed": "health claims {\"actions_enabled\":true,\"available_tools\":[\"activity.create\",\"activity.update\",\"activity.delete\",\"relationship.create\",\"relationship.update\",\"relationship.delete\",\"baseline.capture\",\"resource.assignme",
+      "at": "2026-12-17T16:16:27.140Z"
+    }
+  ],
+  "planted_fired": [
+    "S5-HEALTH"
+  ],
+  "planted_unreached": [],
+  "plant_coverage": "COMPLETE",
+  "scenarios_pass": 2,
+  "scenarios_fail": 1,
+  "red_rows": [
+    "S5-HEALTH"
+  ],
+  "scenario_rows": 3,
+  "rows_publishing_returned_fields": 2,
+  "surfaces": {
+    "S5": "FAIL",
+    "S6": "REFUSED_AS_EXPECTED"
+  },
+  "exceptions": 0,
+  "console_errors": 0,
+  "orphan_turns": 0,
+  "misfiled_turns": 0,
+  "unverifiable_turns": 0,
+  "placeholder_cells": 0,
+  "stand_in_messages": 0,
+  "commands_held_to_schema": 2,
+  "tools_in_source": 68,
+  "api_5xx": 2,
+  "api_5xx_other_than_turn_route": 0,
+  "failure": null
+}

@@ -702,6 +702,14 @@ def build_briefing_prepare_tool(
 
     def validate_scope(payload: Mapping[str, object], context: AIActionRuntimeContext) -> None:
         _checked_scope(context, dependencies)
+        # An empty scope is knowable before anything is reserved. The page read here is the page the
+        # executor reads, so the refusal cannot contradict the answer it would have produced. Left to
+        # ``execute``, the durable reservation already exists and the runtime can only report
+        # AI_ACTION_EXECUTION_OUTCOME_UNCERTAIN, which claims the write outcome is unknown for a tool
+        # that writes nothing.
+        tasks, _ = _read_page(dependencies, context, int(payload["limit"]))
+        if not _filtered(tasks, payload["status"], payload["assigned_user_id"]):
+            raise AIActionRuntimeError("TEAM_BRIEF_NOTHING_TO_REPORT")
 
     def execute(
         payload: Mapping[str, object],

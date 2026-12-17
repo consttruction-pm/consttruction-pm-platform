@@ -1,0 +1,192 @@
+ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss [ 45%]
+ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss [ 91%]
+sssssssssssss                                                            [100%]
+=========================== short test summary info ===========================
+SKIPPED [1] tests\integration\test_document_postgres_live.py:11: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_document_retention_postgres_live.py:10: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_document_search_postgres_live.py:9: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_exchange_postgres_live.py:12: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_field_assurance_templates_postgres_live.py:10: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_field_operations_postgres_live.py:10: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_portfolio_control_persistence_postgres_live.py:12: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_portfolio_decision_postgres_live.py:11: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_postgres_atomic_conflict_live.py:9: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_postgres_calendar_exception_repository.py:11: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_postgres_calendar_master_repository.py:9: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_postgres_calendar_snapshot_repository.py:11: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_postgres_idempotency_lock_live.py:12: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_postgres_issue_678_backend_runtime_regression_live.py:13: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_postgres_live.py:7: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_postgres_p6_baseline_repository.py:11: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_postgres_p6_field_registry.py:13: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_postgres_p6_field_registry_api_live.py:11: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_postgres_p6_field_registry_live.py:13: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_postgres_p6_financial_period_repository.py:9: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_postgres_p6_formula_definition_repository.py:11: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_postgres_p6_mapping_registry.py:13: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_postgres_p6_relationship_repository.py:10: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_postgres_p6_schedule_snapshot_concurrency.py:13: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_postgres_p6_user_defined_field_values.py:13: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_postgres_portfolio_action_transition_live.py:10: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_postgres_project_schedule_settings_live.py:12: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_postgres_schedule_input_snapshot.py:11: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_postgres_sync_atomic_rollback_live.py:9: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_postgres_sync_state_live.py:8: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_procurement_postgres_live.py:9: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_engineering_acceptance_postgres_live.py:218: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_enterprise_dashboard_postgres_live.py:67: CONSTRUCTION_PM_POSTGRES_DSN or P6_TEST_POSTGRES_DSN is required
+SKIPPED [1] tests\integration\test_enterprise_dashboard_postgres_live.py:87: CONSTRUCTION_PM_POSTGRES_DSN or P6_TEST_POSTGRES_DSN is required
+SKIPPED [1] tests\integration\test_enterprise_dashboard_postgres_live.py:161: CONSTRUCTION_PM_POSTGRES_DSN or P6_TEST_POSTGRES_DSN is required
+SKIPPED [1] tests\integration\test_enterprise_dashboard_postgres_live.py:214: CONSTRUCTION_PM_POSTGRES_DSN or P6_TEST_POSTGRES_DSN is required
+SKIPPED [1] tests\integration\test_enterprise_dashboard_postgres_live.py:259: CONSTRUCTION_PM_POSTGRES_DSN or P6_TEST_POSTGRES_DSN is required
+SKIPPED [1] tests\integration\test_enterprise_dashboard_postgres_live.py:300: CONSTRUCTION_PM_POSTGRES_DSN or P6_TEST_POSTGRES_DSN is required
+SKIPPED [1] tests\integration\test_enterprise_dashboard_postgres_live.py:330: CONSTRUCTION_PM_POSTGRES_DSN or P6_TEST_POSTGRES_DSN is required
+SKIPPED [1] tests\integration\test_enterprise_dashboard_postgres_live.py:362: CONSTRUCTION_PM_POSTGRES_DSN or P6_TEST_POSTGRES_DSN is required
+SKIPPED [1] tests\integration\test_enterprise_dashboard_postgres_live.py:400: CONSTRUCTION_PM_POSTGRES_DSN or P6_TEST_POSTGRES_DSN is required
+SKIPPED [1] tests\integration\test_enterprise_dashboard_postgres_live.py:449: CONSTRUCTION_PM_POSTGRES_DSN or P6_TEST_POSTGRES_DSN is required
+SKIPPED [1] tests\integration\test_enterprise_dashboard_postgres_live.py:508: CONSTRUCTION_PM_POSTGRES_DSN or P6_TEST_POSTGRES_DSN is required
+SKIPPED [1] tests\integration\test_enterprise_organization_access_postgres_live.py:40: CONSTRUCTION_PM_POSTGRES_DSN is required
+SKIPPED [1] tests\integration\test_enterprise_task_postgres_live.py:46: CONSTRUCTION_PM_POSTGRES_DSN is required
+SKIPPED [1] tests\integration\test_enterprise_task_postgres_live.py:84: CONSTRUCTION_PM_POSTGRES_DSN is required
+SKIPPED [1] tests\integration\test_enterprise_task_postgres_live.py:134: CONSTRUCTION_PM_POSTGRES_DSN is required
+SKIPPED [1] tests\integration\test_enterprise_task_postgres_live.py:163: CONSTRUCTION_PM_POSTGRES_DSN is required
+SKIPPED [1] tests\integration\test_enterprise_task_postgres_live.py:207: CONSTRUCTION_PM_POSTGRES_DSN is required
+SKIPPED [1] tests\integration\test_enterprise_task_postgres_live.py:234: CONSTRUCTION_PM_POSTGRES_DSN is required
+SKIPPED [1] tests\integration\test_enterprise_task_postgres_live.py:261: CONSTRUCTION_PM_POSTGRES_DSN is required
+SKIPPED [1] tests\integration\test_p6_activity_operations_postgres_live.py:209: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_p6_activity_operations_postgres_live.py:226: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_p6_activity_operations_postgres_live.py:280: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_p6_activity_operations_postgres_live.py:295: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_p6_activity_operations_postgres_live.py:329: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_p6_activity_operations_postgres_live.py:363: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_p6_activity_operations_postgres_live.py:442: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_p6_activity_operations_postgres_live.py:474: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_p6_activity_operations_postgres_live.py:509: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_p6_activity_period_actual_postgres_live.py:15: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_p6_activity_period_actual_postgres_live.py:25: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_p6_activity_period_actual_postgres_live.py:36: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_p6_activity_step_postgres_live.py:23: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_p6_activity_step_postgres_live.py:41: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_p6_activity_step_postgres_live.py:58: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_p6_activity_step_template_postgres_live.py:14: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_p6_activity_step_template_postgres_live.py:23: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_p6_activity_step_template_postgres_live.py:34: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_p6_baseline_postgres_live.py:38: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_p6_baseline_postgres_live.py:61: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_p6_baseline_postgres_live.py:87: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_p6_code_postgres_live.py:19: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_p6_code_postgres_live.py:29: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_p6_code_postgres_live.py:40: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_p6_cost_account_postgres_live.py:6: PostgreSQL DSN not configured
+SKIPPED [1] tests\integration\test_p6_cost_account_postgres_live.py:25: PostgreSQL DSN not configured
+SKIPPED [1] tests\integration\test_p6_expense_postgres_live.py:12: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_p6_expense_postgres_live.py:17: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_p6_expense_postgres_live.py:26: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_p6_field_registry_postgres_live.py:34: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_p6_field_registry_postgres_live.py:55: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_p6_field_registry_postgres_live.py:83: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_p6_field_registry_postgres_live.py:109: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_p6_report_profile_postgres_live.py:36: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_p6_report_profile_postgres_live.py:55: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_p6_resource_assignment_postgres_live.py:33: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_p6_resource_assignment_postgres_live.py:48: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_p6_resource_assignment_postgres_live.py:90: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_p6_resource_assignment_postgres_live.py:109: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_p6_resource_master_postgres_live.py:130: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_p6_resource_master_postgres_live.py:176: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_p6_resource_master_postgres_live.py:200: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_p6_resource_spread_postgres_live.py:32: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_p6_resource_spread_postgres_live.py:45: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_p6_role_delete_postgres_live.py:129: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_p6_role_delete_postgres_live.py:162: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_p6_role_delete_postgres_live.py:183: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_p6_role_delete_postgres_live.py:198: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_p6_role_postgres_live.py:26: P6_TEST_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_p6_schedule_options_metadata_postgres.py:33: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_postgres_atomic_sync.py:76: CONSTRUCTION_PM_POSTGRES_DSN is required for live PostgreSQL tests
+SKIPPED [1] tests\integration\test_postgres_atomic_sync.py:105: CONSTRUCTION_PM_POSTGRES_DSN is required for live PostgreSQL tests
+SKIPPED [1] tests\integration\test_postgres_atomic_sync.py:136: CONSTRUCTION_PM_POSTGRES_DSN is required for live PostgreSQL tests
+SKIPPED [1] tests\integration\test_postgres_enterprise_registers_routes_live.py:280: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_postgres_enterprise_registers_routes_live.py:297: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_postgres_enterprise_registers_routes_live.py:429: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_postgres_enterprise_registers_routes_live.py:463: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_postgres_enterprise_registers_routes_live.py:495: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_postgres_enterprise_registers_routes_live.py:518: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_postgres_enterprise_registers_routes_live.py:543: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_postgres_global_change_live.py:198: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_postgres_global_change_live.py:232: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_postgres_global_change_live.py:278: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_postgres_global_change_live.py:317: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_postgres_global_change_live.py:358: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_postgres_global_change_live.py:387: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_postgres_global_change_live.py:450: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_postgres_global_change_live.py:486: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_postgres_leveling_log_live.py:226: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_postgres_leveling_log_live.py:283: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_postgres_leveling_log_live.py:349: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_postgres_leveling_log_live.py:381: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_postgres_leveling_log_live.py:423: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_postgres_leveling_log_live.py:448: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_postgres_leveling_log_live.py:509: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_postgres_leveling_log_live.py:540: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_postgres_leveling_log_live.py:596: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_postgres_leveling_log_live.py:659: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_postgres_p6_activity_alias_resolution_live.py:35: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_postgres_p6_activity_period_actual_api_live.py:52: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [2] tests\integration\test_postgres_p6_core_rollback_key_live.py:29: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_postgres_p6_formula_definition_live.py:44: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_postgres_p6_formula_definition_live.py:70: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_postgres_p6_formula_definition_live.py:95: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_postgres_p6_mapping_registry_live.py:42: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_postgres_p6_mapping_registry_live.py:57: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_postgres_p6_mapping_registry_live.py:86: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_postgres_p6_report_profile_concurrency.py:42: CONSTRUCTION_PM_POSTGRES_DSN is required for live PostgreSQL tests
+SKIPPED [1] tests\integration\test_postgres_p6_resource_assignment_concurrency.py:35: CONSTRUCTION_PM_POSTGRES_DSN is required for live PostgreSQL tests
+SKIPPED [1] tests\integration\test_postgres_p6_resource_assignment_concurrency.py:81: CONSTRUCTION_PM_POSTGRES_DSN is required for live PostgreSQL tests
+SKIPPED [1] tests\integration\test_postgres_p6_resource_spread_concurrency.py:36: CONSTRUCTION_PM_POSTGRES_DSN is required for live PostgreSQL tests
+SKIPPED [1] tests\integration\test_postgres_p6_user_defined_fields_live.py:55: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_postgres_p6_user_defined_fields_live.py:78: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_postgres_p6_user_defined_fields_live.py:104: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_postgres_p6_user_defined_fields_live.py:186: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_postgres_reference_projects_live.py:216: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_postgres_reference_projects_live.py:234: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_postgres_reference_projects_live.py:254: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_postgres_reference_projects_live.py:294: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_postgres_reference_projects_live.py:342: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_postgres_reference_projects_live.py:375: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_postgres_reference_projects_live.py:408: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_postgres_reference_projects_live.py:463: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_postgres_reference_projects_live.py:496: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_postgres_reference_projects_live.py:538: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_postgres_reference_projects_live.py:599: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_postgres_sync_endpoint.py:70: CONSTRUCTION_PM_POSTGRES_DSN is required for live PostgreSQL tests
+SKIPPED [1] tests\integration\test_postgres_sync_endpoint.py:95: CONSTRUCTION_PM_POSTGRES_DSN is required for live PostgreSQL tests
+SKIPPED [1] tests\integration\test_postgres_sync_endpoint.py:118: CONSTRUCTION_PM_POSTGRES_DSN is required for live PostgreSQL tests
+SKIPPED [1] tests\integration\test_postgres_tracking_layout_live.py:184: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_postgres_tracking_layout_live.py:220: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_postgres_tracking_layout_live.py:264: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_postgres_tracking_layout_live.py:362: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_postgres_tracking_layout_live.py:387: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_postgres_tracking_layout_live.py:427: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_postgres_tracking_layout_live.py:451: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_postgres_tracking_layout_live.py:490: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_postgres_tracking_layout_live.py:530: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_postgres_tracking_layout_live.py:620: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_postgres_user_directory_membership_live.py:260: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_postgres_user_directory_membership_live.py:377: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_postgres_user_directory_membership_live.py:422: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_postgres_user_directory_membership_live.py:541: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_production_administration_postgres_live.py:204: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_production_administration_postgres_live.py:281: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_production_administration_postgres_live.py:304: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_production_administration_postgres_live.py:352: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_production_administration_postgres_live.py:378: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_production_administration_postgres_live.py:423: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_production_administration_postgres_live.py:533: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_production_administration_postgres_live.py:562: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_production_baselines_postgres_live.py:379: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_production_baselines_postgres_live.py:399: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_production_baselines_postgres_live.py:597: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_production_central_audit_postgres_live.py:153: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_production_central_audit_postgres_live.py:213: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+188 skipped in 68.76s (0:01:08)
