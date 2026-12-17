@@ -1,0 +1,339 @@
+{
+ "instrument": "merge-row60",
+ "utc": "2026-12-17T20:11:31Z",
+ "pr": {
+  "headRefOid": "fdd7f23a1",
+  "baseRefName": "main",
+  "baseRefOid": "57e6c8104",
+  "mergeable": "MERGEABLE",
+  "mergeStateStatus": "UNSTABLE",
+  "state": "OPEN",
+  "changedFiles": 19,
+  "title": "docs(deploy): audit row 60 - an evidence-only landing still gets its own build",
+  "err": "",
+  "base_is_current_main_tip": true
+ },
+ "head": "fdd7f23a1",
+ "preconditions": {
+  "head_resolves_to_a_commit": true,
+  "fetch_returned_without_error": true,
+  "head_carries_current_main": true,
+  "census_read_without_errors": true,
+  "census_rows_dispatched": true,
+  "census_all_completed": true,
+  "census_no_red": true,
+  "census_no_payment_annotation": true,
+  "census_steps_executed": true,
+  "census_steps_complete": true,
+  "census_every_job_ran_every_step": true,
+  "pr_open": true,
+  "pr_mergeable": true,
+  "head_matches_the_pinned_sha": true,
+  "base_is_reachable_from_main_tip": true,
+  "pr_body_on_github_is_the_verified_file": true,
+  "merge_tree_clean": true,
+  "paths_are_only_line4_document_and_evidence": true,
+  "no_path_outside_this_lines_files": true,
+  "the_audit_document_is_the_modified_row_source": true,
+  "manifest_readme_and_document_are_the_modified_paths": true,
+  "diff_shape_matches_the_published_pass": true,
+  "head_document_blob_is_the_verified_one": true,
+  "head_publishes_the_measured_figures": true,
+  "main_document_blob_is_the_pinned_one": true,
+  "document_gains_exactly_one_row": true,
+  "document_is_append_only_over_main": true,
+  "row_60_appears_once_and_last_dated": true,
+  "previous_row_still_present_once": true,
+  "document_is_lf_only_with_one_trailing_newline": true,
+  "migrations_registry_is_untouched": true,
+  "login_page_is_untouched": true,
+  "evidence_manifest_digests_reproduce_from_git_blobs": true,
+  "manifest_total_equals_the_sum_of_its_entries": true,
+  "every_file_in_the_directory_is_listed": true,
+  "the_revision_adds_exactly_what_the_diff_adds": true,
+  "evidence_revision_binds_this_documents_blob": true,
+  "the_carry_preserves_the_published_history": true,
+  "row_publishes_the_measured_manifest_totals": true,
+  "row_publishes_the_measured_line_delta": true,
+  "every_cited_artifact_is_committed": true,
+  "the_manifest_binds_this_rows_citations": true,
+  "every_cited_artifact_resolves": true,
+  "no_value_shaped_secret_in_the_evidence": true,
+  "stored_evidence_blobs_are_lf_only": true,
+  "evidence_instruments_compile": true,
+  "the_new_row_respects_the_line_width_convention": true
+ },
+ "controls": {
+  "ancestry_reader_notices_a_head_only_sha": true,
+  "empty_census_cannot_pass_the_gate": true,
+  "steps_comparator_rejects_a_short_run": true,
+  "completed_reader_rejects_a_pending_row": true,
+  "body_reader_notices_an_edited_body": true,
+  "console_codepage_reader_would_have_lost_a_dash": true,
+  "pr_state_reader_notices_a_closed_pr": true,
+  "file_set_reader_notices_a_foreign_path": true,
+  "file_set_reader_notices_a_dropped_manifest": true,
+  "blob_comparator_detects_a_planted_pin": true,
+  "append_reader_notices_an_inserted_row": true,
+  "figure_comparator_rejects_a_planted_size": true,
+  "row_reader_notices_a_duplicated_heading": true,
+  "cr_reader_notices_a_planted_crlf": true,
+  "digest_reader_notices_a_planted_mismatch": true,
+  "count_comparator_rejects_a_planted_total": true,
+  "completeness_reader_notices_an_unlisted_file": true,
+  "history_reader_notices_a_rewritten_entry": true,
+  "revision_reader_notices_a_mislabelled_addition": true,
+  "secret_reader_flags_a_planted_key": true,
+  "secret_reader_stays_silent_on_a_test_path": true,
+  "secret_reader_stays_silent_on_a_header_prefix": true,
+  "secret_reader_stays_silent_on_its_own_source": true,
+  "citation_reader_notices_an_uncited_artifact": true,
+  "citation_reader_notices_an_unbound_citation": true,
+  "totals_reader_notices_a_stale_figure": true,
+  "line_delta_reader_notices_a_planted_count": true,
+  "width_reader_notices_a_planted_long_line": true,
+  "compile_reader_notices_a_planted_syntax_error": true,
+  "pass_conjunction_can_go_red": true,
+  "every_verdict_is_a_measured_bool": true
+ },
+ "pass": true,
+ "fetch": {
+  "rc": 0,
+  "tries": 1,
+  "stderr": ""
+ },
+ "refs": {
+  "origin_main": "57e6c8104",
+  "merge_base": "57e6c8104",
+  "head": "fdd7f23a1",
+  "head_parents": [
+   "d6e870370",
+   "57e6c8104"
+  ],
+  "main_moved_since_the_cut": false,
+  "main_delta_files": 0,
+  "main_delta_on_this_line": []
+ },
+ "census_artifact": "C:\\Users\\SAAM FF\\cubi-probe-evidence\\census-2481-fdd7f23a1-1797538571.json",
+ "census_rc": 0,
+ "census": {
+  "total": 8,
+  "actions_rows": 7,
+  "in_progress": [],
+  "red_rows": [],
+  "payment_rows": [],
+  "read_errors": [],
+  "steps_executed": 66,
+  "steps_declared": 66,
+  "all_completed": true,
+  "no_red": true,
+  "per_job": [
+   {
+    "name": "test (3.13)",
+    "conclusion": "success",
+    "steps": "10/10",
+    "seconds": 938
+   },
+   {
+    "name": "typecheck (apps/desktop)",
+    "conclusion": "success",
+    "steps": "9/9",
+    "seconds": 44
+   },
+   {
+    "name": "typecheck (apps/web)",
+    "conclusion": "success",
+    "steps": "9/9",
+    "seconds": 96
+   },
+   {
+    "name": "typecheck (apps/client-sync)",
+    "conclusion": "success",
+    "steps": "9/9",
+    "seconds": 46
+   },
+   {
+    "name": "test (3.12)",
+    "conclusion": "success",
+    "steps": "10/10",
+    "seconds": 1004
+   },
+   {
+    "name": "typecheck (apps/mobile)",
+    "conclusion": "success",
+    "steps": "9/9",
+    "seconds": 41
+   },
+   {
+    "name": "test (3.11)",
+    "conclusion": "success",
+    "steps": "10/10",
+    "seconds": 972
+   }
+  ],
+  "read_utc": "2026-12-17T20:11:44Z"
+ },
+ "pr_body": {
+  "remote_bytes": 5917,
+  "remote_sha256": "bbcfa479fb8c2cd6366d10e8b9cbce4ac5fad92f64f8ab583763b02f1fa21d4c",
+  "posted_bytes": 5917,
+  "posted_sha256": "bbcfa479fb8c2cd6366d10e8b9cbce4ac5fad92f64f8ab583763b02f1fa21d4c",
+  "nonascii_bytes": 0,
+  "cp1252_read_bytes": 5917,
+  "api_rc": 0,
+  "identical_bytes": true,
+  "newline_only_difference": false
+ },
+ "codepage_plant": {
+  "utf8_bytes": 7,
+  "chars": 5,
+  "mangled_text": "a â€” b",
+  "mangled_utf8_bytes": 12
+ },
+ "merge_tree": {
+  "rc": 0,
+  "tree": "a9d6968011fcae5760e51e1c1513bf47d1c2ce61",
+  "conflicts": [],
+  "stderr": ""
+ },
+ "file_set": {
+  "count": 19,
+  "added": [
+   "census-2481-0bccdb171-1797528811.json",
+   "census-2481-292994089-1797530814.json",
+   "census-2481-292994089-1797531649.json",
+   "fill-pr-body-carry.py",
+   "landing-proof-carry-2521-1797531908.json",
+   "landing-proof-carry-2521.py",
+   "merge-carry-2521-1797528340.superseded-pre-merge-head-and-unretried-body-read.json",
+   "merge-carry-2521-1797530334.superseded-git-fetch-flap.json",
+   "merge-carry-2521-1797531072.json",
+   "merge-carry-2521.py",
+   "poll-ci-carry-2521.py",
+   "post-landing-witness-carry-2521-1797531923.json",
+   "post-landing-witness-carry-2521.py",
+   "pr-body-carry-2519.md",
+   "pr-body-carry-2519.tmpl.md",
+   "stage-evidence-carry-2521.py"
+  ],
+  "modified": [
+   "PRODUCTION_VERCEL.md",
+   "MANIFEST.json",
+   "README.md"
+  ],
+  "foreign": [],
+  "touches_the_document": true,
+  "exact": true
+ },
+ "document": {
+  "blob": "8d45709e284a6363e0946f80286d2fd7bb400023",
+  "main_blob": "2e8e48e5e0c9596b38c799affeef1b2c7793da02",
+  "pinned": "8d45709e284a6363e0946f80286d2fd7bb400023",
+  "bytes": 546647,
+  "pinned_bytes": 546647,
+  "lines": 6299,
+  "pinned_lines": 6299,
+  "h2_rows": 60,
+  "pinned_rows": 60,
+  "cr": 0,
+  "main_pin": "2e8e48e5e0c9596b38c799affeef1b2c7793da02",
+  "main_bytes": 537098,
+  "main_lines": 6183,
+  "main_rows": 59,
+  "append_only": true,
+  "trailing_newlines": 1,
+  "row_heading_occurrences": 1,
+  "prev_heading_occurrences": 1,
+  "row_is_last_dated": true,
+  "row_bytes": 9548,
+  "row_nonblank_lines": 104
+ },
+ "evidence": {
+  "manifest_entries": 64,
+  "expected_entries": 64,
+  "manifest_staged_bytes": 715226,
+  "manifest_digest_sum": 715226,
+  "revision_added": 16,
+  "revision_added_bytes": 172264,
+  "revision_added_sum": 172264,
+  "revision_document_blob": "8d45709e284a6363e0946f80286d2fd7bb400023",
+  "revision_binds_the_head_document": true,
+  "staging_document_blob": "2e8e48e5e0c9596b38c799affeef1b2c7793da02",
+  "original_staging_pin_preserved": true,
+  "revision_history_blocks": 1,
+  "digest_mismatches": [],
+  "listed_but_absent": [],
+  "files_in_dir": 66,
+  "dir_files_not_listed": [],
+  "revision_added_are_the_diff_additions": true,
+  "base_entries_rewritten": [],
+  "base_entry_count": 48
+ },
+ "row_figures": {
+  "manifest_quote": [
+   "64",
+   "715,226"
+  ],
+  "nonblank_quote": "104",
+  "main_lines_quote": "6,183",
+  "blob_quote": [
+   "6,299",
+   "546,647",
+   "60"
+  ]
+ },
+ "row_citations": {
+  "row_bare_cites": [
+   "census-2481-292994089-1797531649.json",
+   "landing-proof-carry-2521-1797531908.json",
+   "merge-carry-2521-1797528340.superseded-pre-merge-head-and-unretried-body-read.json",
+   "merge-carry-2521-1797530334.superseded-git-fetch-flap.json",
+   "merge-carry-2521-1797531072.json",
+   "post-landing-witness-2519-1797526644.json",
+   "post-landing-witness-carry-2521-1797531923.json"
+  ],
+  "bound_in_manifest": [
+   "census-2481-292994089-1797531649.json",
+   "landing-proof-carry-2521-1797531908.json",
+   "merge-carry-2521-1797528340.superseded-pre-merge-head-and-unretried-body-read.json",
+   "merge-carry-2521-1797530334.superseded-git-fetch-flap.json",
+   "merge-carry-2521-1797531072.json",
+   "post-landing-witness-2519-1797526644.json",
+   "post-landing-witness-carry-2521-1797531923.json"
+  ],
+  "bound_matches_the_row": true,
+  "absent": [],
+  "prose_cites": 27
+ },
+ "prose_and_scan": {
+  "cited": 27,
+  "cited_but_uncommitted": [],
+  "scanned_files": 67,
+  "scanned_bytes": 1288097,
+  "secret_hits": [],
+  "cr_files": [],
+  "py_instruments": 27,
+  "compile_clean": 27,
+  "compile_fails": [],
+  "line_width_over_122": [
+   1
+  ],
+  "row_prose_max_line": 99,
+  "row_headings_over_122": 1,
+  "doc_headings_over_122": 44,
+  "doc_prose_lines_over_122": 87
+ },
+ "counts": {
+  "preconditions": 47,
+  "controls": 31
+ },
+ "failing_preconditions": [],
+ "failing_controls": [],
+ "gate_open": true,
+ "merge_response": {
+  "rc": 0,
+  "body": "{\"sha\":\"6c1f9dc1dd1a051912482720179c81b9cc7ab109\",\"merged\":true,\"message\":\"Pull Request successfully merged\"}",
+  "err": ""
+ },
+ "merged": true
+}
