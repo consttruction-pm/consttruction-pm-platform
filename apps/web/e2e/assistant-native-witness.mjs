@@ -18,6 +18,7 @@
  *                  #aiw-command-form -> #aiw-transcript (.aiw-chat-text, .aiw-chat-notice)
  *   /app           /dist/main.bundle.js                src/ai-assistant-chat.ts + ai-action-panel.ts
  *                  [data-rail-action="assistant"] -> #cp-ai-assistant-chat, #cp-ai-action-panel
+ *                  [data-desktop-window="<window>"] -> activateWindow -> the repaint that remounts it
  *   /cubi/*        /dist/enterprise-entry.bundle.js    no assistant affordance of any kind
  *   / /platform/   /dist/global-assistant-launcher.bundle.js
  *                  #cubi-assistant-launcher -> link to /app, deliberately no turn call
@@ -29,17 +30,27 @@
  * a read-only copy of the SQLite file the running server holds. A scenario passes only when the
  * sources agree.
  *
- * Non-vacuity, in four parts:
+ * Non-vacuity, in seven parts:
  *   - phase B replays the same surface against a runtime that does not compose the turn surface,
  *     where the honest outcome is a 503 and a disclosed fallback, so "ANSWERED" cannot be the
  *     only verdict this driver is capable of producing;
  *   - a command that needs approval (activity.create) is also run, so the two notices the panel
  *     can give - "stored a proposal" versus "answered from the project's own data" - are each
  *     observed happening rather than merely assumed;
+ *   - reads are demonstrated in both reachable states: one over a scope the shipped project holds
+ *     rows in (the WBS tree) and one over a scope it does not (the risk register, empty for
+ *     preview-rps-01). The second has to show its zeros and quote no row, which is what stops an
+ *     "executed read" claim from being satisfied by a page that invented something;
+ *   - a read the server refuses before reserving anything (an empty-scope brief) must arrive with
+ *     its own code and leave no record, so an honest refusal cannot be replaced by a 409 that
+ *     claims the outcome is unknown;
  *   - an unknown command and a free-form sentence must clarify and record nothing, which is what
  *     refuses to invent data;
  *   - CUBI_PLANT=<scenario id> contradicts one observation that was really made, and the run
- *     must end FAIL.
+ *     must end FAIL;
+ *   - the workspace panel is re-mounted underneath an in-flight answer (a rail window switch repaints
+ *     the shell that mounts it), so an "answered" verdict cannot be earned by a page that only shows
+ *     the answer when nothing else happened to move.
  *
  * Usage:
  *   CUBI_CHROME_NO_SANDBOX=1 node e2e/assistant-native-witness.mjs
@@ -145,11 +156,17 @@ function surface(record) {
   return entry;
 }
 
+const HARNESS_RECORD_FIELDS = ["id", "surface", "name", "status", "duration_ms", "error"];
+
 async function scenario(current, id, name, body) {
   const started = Date.now();
   log(`[${id}] ${name}`);
   try {
     const detail = (await body()) ?? {};
+    // A body that returns a field the harness owns would silently rewrite its own verdict: the ledger
+    // showed an executed-read sentence where the pass/fail column belongs. Driver mistakes abort.
+    const clash = HARNESS_RECORD_FIELDS.filter((field) => field in detail);
+    if (clash.length) throw new Error(`DRIVER_FIELD_COLLISION ${id}: ${clash.join(", ")}`);
     const record = { id, surface: current.id, name, status: "pass", duration_ms: Date.now() - started, ...detail };
     scenarios.push(record);
     current.scenarios.push(record);
@@ -312,6 +329,26 @@ function lastTurn(current, from) {
 }
 
 /**
+ * Dictates a turn-hosting surface from what it actually did: the scenarios that ran against it and
+ * the kinds of turn it really returned. A surface is never reported as answered because the driver
+ * meant to ask it something, which is why an un-dictated surface fails the witness outright.
+ */
+function dictate(current, kinds) {
+  const mine = scenarios.filter((item) => item.surface === current.id);
+  const reds = mine.filter((item) => item.status === "fail").map((item) => item.id);
+  const seen = [...new Set(mine.length ? current.turns.map((item) => item.kind ?? "none") : [])];
+  const missing = kinds.filter((kind) => !seen.includes(kind));
+  current.verdict_basis = {
+    scenarios_run: mine.length,
+    scenarios_passed: mine.length - reds.length,
+    red_scenarios: reds,
+    turn_kinds: seen,
+    missing_kinds: missing,
+  };
+  current.verdict = reds.length === 0 && missing.length === 0 ? "ANSWERED" : "FAIL";
+}
+
+/**
  * Types a command into a surface and waits for the browser to actually issue the turn.
  *
  * A page can hold the form in the DOM before its own listeners are attached, and a submit that
@@ -336,6 +373,11 @@ async function ask(page, current, { form, field, expectRefusal = false }, text) 
       const node = document.querySelector(${JSON.stringify(form)});
       const input = node?.querySelector(${JSON.stringify(field)});
       if (!node || !input) return { ok: false, reason: "submit control absent" };
+      // Remember which element in the page received this command. A panel that the workspace repaint
+      // replaces is a different element, and that distinction is the only way a later red can say
+      // whether the page never rendered the answer or rendered it somewhere the user cannot see.
+      const panel = node.closest("details") || node;
+      window.__cubiWitnessAsk = { panel: panel, at: Date.now() };
       const proto = input instanceof HTMLTextAreaElement
         ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
       const descriptor = Object.getOwnPropertyDescriptor(proto, "value");
@@ -375,6 +417,36 @@ function readLatestAssistant(scope, textClass) {
   })()`;
 }
 
+/**
+ * The page's own account of a panel that failed to show something: how many elements carry the id,
+ * whether the one that received the command is still the one in the document, and what it holds.
+ * Without this a red can only say "not visible", which cannot tell a repaint that dropped the
+ * transcript apart from a handler that never rendered.
+ */
+function panelState(scope, textClass) {
+  return `(() => {
+    const panels = [...document.querySelectorAll(${JSON.stringify(scope)})];
+    const asked = window.__cubiWitnessAsk?.panel ?? null;
+    const read = (panel) => panel ? {
+      open: panel.open ?? null,
+      message_nodes: panel.querySelectorAll(${JSON.stringify(textClass)}).length,
+      forms: panel.querySelectorAll("form").length,
+      input_disabled: Boolean(panel.querySelector("textarea, input")?.disabled),
+      status_lines: [...panel.querySelectorAll("[role=status]")]
+        .map((node) => (node.textContent ?? "").slice(0, 160)),
+      head: (panel.textContent ?? "").slice(0, 200),
+    } : null;
+    return {
+      panels: panels.length,
+      first: read(panels[0]),
+      last: read(panels[panels.length - 1]),
+      asked_connected: Boolean(asked?.isConnected),
+      asked_is_first: panels.length > 0 && asked === panels[0],
+      since_ask_ms: asked ? Date.now() - Number(window.__cubiWitnessAsk?.at ?? Date.now()) : null,
+    };
+  })()`;
+}
+
 async function waitForAssistantText(page, scope, textClass, needle, timeoutMs = 30000) {
   const condition = needle === null
     ? "Boolean(last)"
@@ -392,7 +464,9 @@ async function waitForAssistantText(page, scope, textClass, needle, timeoutMs = 
   } catch (error) {
     // The page not showing what was asked of it is an observation about the surface, not a broken
     // driver, so it is recorded as a scenario red and the remaining surfaces still get measured.
-    throw new Error(`ASSERTION_FAILED: ${String(error instanceof Error ? error.message : error)}`);
+    const state = await page.evaluate(panelState(scope, textClass)).catch(() => null);
+    throw new Error(`ASSERTION_FAILED: ${String(error instanceof Error ? error.message : error)}`
+      + ` :: panel ${JSON.stringify(state).slice(0, 700)}`);
   }
 }
 
@@ -447,13 +521,16 @@ function readStore(database) {
     "db=sys.argv[-1].replace('\\\\','/')",
     "con=sqlite3.connect('file:%s?mode=ro'%db,uri=True,timeout=15)",
     "CITE=('rules_version','writes','contract_version','candidate_domains','node_count',"
-      + "'candidate_count','task_count','read_back','truncated')",
+      + "'candidate_count','task_count','risk_count','returned_count','read_back','truncated')",
     "def cite(raw):",
     "    if raw is None: return None",
     "    doc=json.loads(raw)",
     "    out={key:doc.get(key) for key in CITE if key in doc}",
     "    out['_result_bytes']=len(raw)",
     "    out['_top_level_keys']=len(doc)",
+    // How many rows each list field carries, so an "executed read" is measured against the stored
+    // payload rather than against the size of its JSON.
+    "    out['_list_rows']={k:len(v) for k,v in doc.items() if isinstance(v,list)}",
     "    return out",
     "props=[{'proposal_id':r[0],'status':r[1],'tool_name':json.loads(r[2]).get('tool_name'),"
       + "'action':json.loads(r[2]).get('action'),'requested_by':json.loads(r[2]).get('requested_by'),"
@@ -819,15 +896,18 @@ async function runEnabledPhase() {
       await useSurface(page, fa);
       await page.navigate(`${runtime.baseUrl}/ai-workbench?project=${PROJECT_ID}&lang=fa`,
         "#aiw-command-form", "workbench in Persian");
+      // Measured rather than assumed: preview-rps-01 holds no risks of its own (all 45 stored rows
+      // belong to the immutable CUBI-REF-001/002/003 references), so the answered read demonstrated on
+      // this page is the one the shipped data genuinely supports - the project's WBS tree, seven nodes.
+      // The empty risk register is demonstrated separately, as the honest-zero case, in S1-EMPTYREAD.
       const { before } = await ask(page, fa,
-        { form: "#aiw-command-form", field: "#aiw-command-input" },
-        '/team.briefing_prepare {"mode": "standup"}');
+        { form: "#aiw-command-form", field: "#aiw-command-input" }, "/wbs.tree {}");
       const turn = await waitTurn(fa, before);
       expect(turn?.http_status === 200,
-        `the Persian briefing turn was refused: ${json(turn)}`, "S1-PERSIAN");
+        `the Persian read turn was refused: ${json(turn)}`, "S1-PERSIAN");
       expect(turn?.kind === "answer", `the Persian turn did not answer: ${json(turn)}`, "S1-PERSIAN");
       await waitForAssistantText(page, "#aiw-transcript", '[data-chat-role="assistant"] .aiw-chat-text',
-        "team.briefing_prepare");
+        "wbs.tree");
       const view = await page.evaluate(`(() => {
         const nodes = document.querySelectorAll('#aiw-transcript [data-chat-role="assistant"] .aiw-chat-text');
         return {
@@ -837,8 +917,8 @@ async function runEnabledPhase() {
           author: document.querySelector('#aiw-transcript [data-chat-role="assistant"] .aiw-chat-author')?.textContent ?? "",
         };
       })()`);
-      expect(view.text === turn?.reply && view.text.startsWith("team.briefing_prepare:"),
-        `the Persian answer is not the briefing the tool returned: ${json(view.text.slice(0, 200))}`, "S1-PERSIAN");
+      expect(view.text === turn?.reply && view.text.startsWith("wbs.tree:"),
+        `the Persian answer is not the read the tool returned: ${json(view.text.slice(0, 200))}`, "S1-PERSIAN");
       expect(view.lang === "fa" && view.dir === "rtl",
         `the document is ${view.lang}/${view.dir}, not fa/rtl`, "S1-PERSIAN");
       expect(view.author.length > 0 && view.author !== "Assistant",
@@ -848,18 +928,129 @@ async function runEnabledPhase() {
       ));
       expect(placeholders.length === 0,
         `the Persian transcript rendered stand-in text: ${json(placeholders)}`, "S1-PERSIAN");
-      await capture(page, fa, "s1f-workbench-fa-briefing");
+      // Out-of-band proof that the answered read measured something: the stored result carries the same
+      // rows the Persian page renders, so the reply above cannot be an empty scope dressed up as an
+      // answer, and the count is read from the payload rather than from the payload's byte length.
+      const stored = readStore(runtime.database).proposals
+        .filter((item) => item.tool_name === "wbs.tree").pop() ?? null;
+      const domNodes = Number((view.text.match(/"node_count":(\d+)/) ?? [])[1] ?? NaN);
+      expect((turn?.reply_chars ?? 0) < REPLY_LIMIT,
+        `the Persian answer was clipped at ${turn?.reply_chars} chars, so its rows are not all on the page`,
+        "S1-PERSIAN");
+      expect(stored?.status === "executed" && Number.isInteger(domNodes) && domNodes > 0
+        && stored.citable?.node_count === domNodes
+        && stored.citable?._list_rows?.nodes === domNodes,
+      `the answered Persian read stored no citable rows: ${json({ stored, domNodes })}`, "S1-PERSIAN");
+      await capture(page, fa, "s1f-workbench-fa-read");
       fa.verdict = "ANSWERED";
       return { lang: view.lang, dir: view.dir, author: view.author, turn,
         placeholder_messages: placeholders.length,
+        stored_node_count: stored.citable?.node_count ?? null,
+        dom_node_count: Number.isInteger(domNodes) ? domNodes : null,
         answer_head: view.text.slice(0, 220) };
+    });
+
+    await scenario(workbench, "S1-BRIEF", "a read with nothing in scope refuses with its own code", async () => {
+      // The preview project's task register is genuinely empty, which makes this the case the
+      // transport-honesty rule exists for: the refusal has to arrive as TEAM_BRIEF_NOTHING_TO_REPORT,
+      // name itself in the document, and leave no record behind. The runtime's generic
+      // "execution outcome uncertain" would claim that a read which writes nothing might have mutated
+      // something, and would file a proposal row whose result is null forever.
+      const fa = surfaces.find((item) => item.id === "S1-FA");
+      expect(fa != null, "the Persian surface was never registered", "S1-BRIEF");
+      await useSurface(page, fa);
+      const { before } = await ask(page, fa,
+        { form: "#aiw-command-form", field: "#aiw-command-input" },
+        '/team.briefing_prepare {"mode": "standup"}');
+      const turn = await waitTurn(fa, before);
+      expect(turn?.http_status === 400 && turn?.code === "TEAM_BRIEF_NOTHING_TO_REPORT",
+        `the empty-scope brief was not refused with its own code: ${json(turn)}`, "S1-BRIEF");
+      expect(turn?.kind == null, `a refusal must not be filed as an answer: ${json(turn)}`, "S1-BRIEF");
+      const view = await page.evaluate(`(() => {
+        const nodes = document.querySelectorAll('#aiw-transcript [data-chat-role="assistant"] .aiw-chat-text');
+        return {
+          assistant: nodes.length,
+          last: nodes.length ? nodes[nodes.length - 1].textContent : "",
+          error: document.querySelector("#aiw-command-error")?.textContent ?? "",
+        };
+      })()`);
+      expect(/TEAM_BRIEF_NOTHING_TO_REPORT/.test(view.error),
+        `the document does not name the refusal: ${json(view)}`, "S1-BRIEF");
+      expect(view.last.startsWith("wbs.tree:"),
+        `a refused brief appended an assistant message anyway: ${view.last.slice(0, 160)}`, "S1-BRIEF");
+      const store = readStore(runtime.database);
+      const brief = store.proposals.filter((item) => item.tool_name === "team.briefing_prepare");
+      expect(brief.length === 0,
+        `a scope refusal left ${brief.length} record(s): ${json(brief)}`, "S1-BRIEF");
+      const stuck = store.proposals.filter(
+        (item) => item.status === "uncertain" || item.status === "executing");
+      expect(stuck.length === 0,
+        `a read that wrote nothing is filed as ${json(stuck.map((item) => [item.tool_name, item.status]))}`,
+        "S1-BRIEF");
+      await capture(page, fa, "s1g-workbench-fa-brief-refused");
+      return { sources: ["dom", "http", "store"], turn, named_in_dom: view.error,
+        brief_records: brief.length, stuck_records: stuck.length };
+    });
+
+    await scenario(workbench, "S1-EMPTYREAD", "an executed read over an empty register reports the zero it measured", async () => {
+      // The other half of the executed-read rule. A read that came back with rows may claim a
+      // measurement (S1-RISK, S1-PERSIAN); a read whose scope is genuinely empty must still show the
+      // zero it measured, and must not quote a single row that the register does not hold. This is the
+      // case a fabricated demo answer would hide, so it is proved against the stored payload here.
+      // S1-BRIEF left this page on the Persian document, and useSurface only re-binds where turns are
+      // filed. The scenario below reads English panel copy, so it reloads the English workbench first:
+      // asserting an English sentence against a Persian page is exactly the kind of red that means
+      // nothing about the product.
+      await useSurface(page, workbench);
+      await page.navigate(`${runtime.baseUrl}/ai-workbench?project=${PROJECT_ID}&lang=en`,
+        "#aiw-command-form", "workbench in English");
+      const { before } = await ask(page, workbench,
+        { form: "#aiw-command-form", field: "#aiw-command-input" }, "/risk.register_read {}");
+      const turn = await waitTurn(workbench, before);
+      expect(turn?.kind === "answer" && turn?.http_status === 200
+        && turn?.proposal_status === "executed" && turn?.recorded_result === true,
+      `the empty-register read did not execute and record: ${json(turn)}`, "S1-EMPTYREAD");
+      await waitForAssistantText(page, "#aiw-transcript", '[data-chat-role="assistant"] .aiw-chat-text',
+        "risk.register_read");
+      const view = await page.evaluate(readLatestAssistant(
+        "#aiw-transcript", '[data-chat-role="assistant"] .aiw-chat-text',
+      ));
+      const notice = await page.evaluate(`document.querySelector("#aiw-transcript .aiw-chat-notice")?.textContent ?? ""`);
+      expect((turn?.reply_chars ?? 0) < REPLY_LIMIT,
+        `the empty-register answer was clipped at ${turn?.reply_chars} chars, so the page withholds part of the measurement`,
+        "S1-EMPTYREAD");
+      expect(/"risk_count":0/.test(view.text) && /"returned_count":0/.test(view.text),
+        `the page hides the zero it measured: ${view.text.slice(0, 200)}`, "S1-EMPTYREAD");
+      const rows = (view.text.match(/"risk_id":/g) ?? []).length;
+      expect(rows === 0,
+        `the answer quoted ${rows} risk row(s) for a register that returned none: ${view.text.slice(0, 200)}`,
+        "S1-EMPTYREAD");
+      const controls = await page.evaluate(`(() => ({
+        review: document.querySelectorAll("#aiw-transcript .aiw-chat-review").length,
+        decide: document.querySelectorAll('#aiw-transcript [data-workbench="decide-proposal"]').length,
+      }))()`);
+      expect(controls.review === 0 && controls.decide === 0,
+        `an executed read offers a decision control: ${json(controls)}`, "S1-EMPTYREAD");
+      expect(!/stored a proposal/i.test(notice)
+        && /answered from the project's own data/.test(notice),
+      `the empty register is described as something other than the project's own answer: ${notice}`,
+      "S1-EMPTYREAD");
+      const stored = readStore(runtime.database).proposals
+        .filter((item) => item.tool_name === "risk.register_read").pop() ?? null;
+      expect(stored?.status === "executed" && stored.citable?.read_back?.verified === true
+        && stored.citable?.returned_count === 0 && stored.citable?._list_rows?.risks === 0,
+      `the empty-register read stored no verified zero: ${json(stored)}`, "S1-EMPTYREAD");
+      await capture(page, workbench, "s1h-workbench-empty-register-read");
+      return { sources: ["dom", "http", "store"], turn, notice, dom_risk_rows: rows,
+        stored_returned_count: stored.citable?.returned_count ?? null,
+        stored_result_bytes: stored.citable?._result_bytes ?? null };
     });
 
     await scenario(workbench, "S1-STORE", "the server recorded every turn, attributed and mutation-free", async () => {
       const store = readStore(runtime.database);
       const newProposals = store.proposals.slice(store0.proposals.length);
       const byTool = new Map(newProposals.map((item) => [item.tool_name, item]));
-      for (const tool of ["risk.identify", "wbs.tree", "team.task_read", "team.briefing_prepare"]) {
+      for (const tool of ["risk.identify", "wbs.tree", "team.task_read", "risk.register_read"]) {
         const record = byTool.get(tool);
         expect(record && record.status === "executed" && record.action === "read"
           && record.has_result === true,
@@ -881,12 +1072,26 @@ async function runEnabledPhase() {
         && risk?.read_back?.register_unchanged === true
         && json(risk?.candidate_domains) === json(["schedule", "cost", "resource", "quality"]),
       `the stored risk answer is not citable: ${json(risk)}`, "S1-STORE");
-      for (const tool of ["team.task_read", "team.briefing_prepare"]) {
-        const record = citableOf(tool);
-        expect(typeof record?.rules_version === "string" && /-rules-v\d+$/.test(record.rules_version)
-          && record.writes === "none",
-        `${tool} stored no rules version or write declaration: ${json(record)}`, "S1-STORE");
-      }
+      const team = citableOf("team.task_read");
+      expect(typeof team?.rules_version === "string" && /-rules-v\d+$/.test(team.rules_version)
+        && team.writes === "none" && team.contract_version === "ai-team-task-tools.v1",
+      `the team read stored no rules version or write declaration: ${json(team)}`, "S1-STORE");
+      const register = citableOf("risk.register_read");
+      // The project's risk register is genuinely empty, so what makes this read citable is not a row
+      // count but a verified zero: the contract, the read-back flag, and no rows behind them.
+      expect(register?.contract_version === "ai-risk-register-read.v1"
+        && register?.read_back?.verified === true && register?.returned_count === 0
+        && register?.risk_count === 0 && register?._list_rows?.risks === 0,
+      `the stored risk-register read is not a verified empty register: ${json(register)}`, "S1-STORE");
+      // The scope refusal in S1-BRIEF must be absent rather than filed as a half-run read.
+      expect(!newProposals.some((item) => item.tool_name === "team.briefing_prepare"),
+        `an empty-scope brief was recorded anyway: ${json(
+          newProposals.filter((item) => item.tool_name === "team.briefing_prepare"),
+        )}`, "S1-STORE");
+      expect(!newProposals.some((item) => item.status === "uncertain" || item.status === "executing"),
+        `a turn was left in an indeterminate state: ${json(
+          newProposals.filter((item) => item.status !== "executed" && item.status !== "proposed"),
+        )}`, "S1-STORE");
       const tree = citableOf("wbs.tree");
       expect(Number.isInteger(tree?.node_count) && tree.node_count > 0 && tree._result_bytes > 0,
         `the stored WBS read has no measurable payload: ${json(tree)}`, "S1-STORE");
@@ -914,6 +1119,10 @@ async function runEnabledPhase() {
       };
     });
 
+    // The workbench is only entitled to "ANSWERED" if it really carried all three turn kinds the
+    // contract can produce: an executed read, a proposal still owed a decision, and a clarification.
+    dictate(workbench, ["answer", "action_proposal", "clarification"]);
+
     // ------------------------------------------------------------ S2 /app workspace
     const workspace = surface({
       id: "S2", name: "workspace chat panel", document: "/app",
@@ -921,17 +1130,19 @@ async function runEnabledPhase() {
       owner: "src/ai-assistant-chat.ts",
     });
     await useSurface(page, workspace);
-    await page.navigate(`${runtime.baseUrl}/app`, "[data-desktop-shell]", "workspace shell");
+    // The login POST returns to /app?view=live, which paints the project register and no shell: the
+    // desktop shell mounts only after a project card is opened, which is the order
+    // workspace-shell-v26.mjs scenario 02 proves. Waiting for [data-desktop-shell] before the click
+    // is what made every run die at "workspace shell", and the locale control belongs to that shell,
+    // so pinWorkspaceLanguage has to follow the click as well.
+    await page.navigate(`${runtime.baseUrl}/app`, `[data-project-id="${PROJECT_ID}"]`,
+      "project register after login");
+    await page.click(`[data-project-id="${PROJECT_ID}"]`);
+    await page.waitFor(`Boolean(document.querySelector("[data-desktop-shell]"))`,
+      "workspace shell", 30000);
     // The panel's wording is asserted in English below; the workspace default locale is the
     // user's stored choice, so the driver pins it through the control a user would use.
     await pinWorkspaceLanguage(page, "en");
-    await page.waitFor(`Boolean(document.querySelector('[data-project-id="${PROJECT_ID}"]'))`,
-      "project register after login", 30000);
-    await page.evaluate(`(() => {
-      const row = document.querySelector('[data-project-id="${PROJECT_ID}"]');
-      row?.click();
-      return Boolean(row);
-    })()`);
     await page.waitFor(`Boolean(document.querySelector("#cp-ai-assistant-chat"))`,
       "workspace assistant panel mounted", 30000);
 
@@ -966,9 +1177,9 @@ async function runEnabledPhase() {
 
     await scenario(workspace, "S2-ANSWER", "the workspace panel answers a read and says the record is not pending", async () => {
       const { before } = await ask(page, workspace,
-        { form: ".cp-ai-chat-form", field: ".cp-ai-chat-input" }, "/risk.register_read {}");
+        { form: ".cp-ai-chat-form", field: ".cp-ai-chat-input" }, "/wbs.tree {}");
       await waitForAssistantText(page, "#cp-ai-assistant-chat",
-        ".cp-ai-chat-message-assistant .cp-ai-chat-text", "risk.register_read");
+        ".cp-ai-chat-message-assistant .cp-ai-chat-text", "wbs.tree");
       const view = await page.evaluate(`(() => {
         const chat = document.querySelector("#cp-ai-assistant-chat");
         const texts = chat.querySelectorAll(".cp-ai-chat-message-assistant .cp-ai-chat-text");
@@ -990,21 +1201,183 @@ async function runEnabledPhase() {
         `the panel must state the read changed nothing: ${view.notice}`, "S2-ANSWER");
       expect(view.notice.includes(`ID: ${turn?.proposal_id}`),
         `the recorded read must be cited by its server id: ${view.notice}`, "S2-ANSWER");
-      expect(view.status_kind === "success" && view.status.length === 0,
-        `a successful read must not raise a status line: ${json(view).slice(0, 160)}`, "S2-ANSWER");
+      // The status line is the same sentence without the id: ai-assistant-chat.ts:340-345 renders the
+      // recorded read there with data-kind="success". The literal is pinned rather than paraphrased, so
+      // a rewording fails here, and a sentence that reported a project mutation would fail it too.
+      const readNotice = "A read-only measurement was taken and recorded. "
+        + "Nothing in your project was changed.";
+      expect(view.status_kind === "success" && view.status === readNotice
+        && view.notice === `${readNotice} ID: ${turn?.proposal_id}`,
+      `the status line is not the recorded-read sentence: ${json(view).slice(0, 220)}`, "S2-ANSWER");
+      const domNodes = Number((view.text.match(/"node_count":(\d+)/) ?? [])[1] ?? NaN);
+      const storedNodes = readStore(runtime.database).proposals
+        .filter((item) => item.tool_name === "wbs.tree").pop()?.citable?.node_count ?? null;
+      const restNodes = Array.isArray(wbs0.json?.wbs_nodes) ? wbs0.json.wbs_nodes.length : null;
+      expect(Number.isInteger(domNodes) && domNodes > 0
+        && domNodes === storedNodes && domNodes === restNodes,
+      `the panel says ${domNodes} nodes, the store ${storedNodes}, the WBS service ${restNodes}`,
+      "S2-ANSWER");
       const placeholders = await page.evaluate(readPlaceholders(
         "#cp-ai-assistant-chat", ".cp-ai-chat-message-assistant .cp-ai-chat-text",
       ));
       expect(placeholders.length === 0,
         `the workspace transcript rendered stand-in text: ${json(placeholders)}`, "S2-ANSWER");
       await capture(page, workspace, "s2-workspace-assistant-answer");
-      return { sources: ["dom", "http"], turn, notice: view.notice,
+      return { sources: ["dom", "http", "store"], turn, notice: view.notice, read_statement: view.status,
         placeholder_messages: placeholders.length,
-        answer_head: view.text.slice(0, 240), register_count:
-          (view.text.match(/"risk_count":(\d+)/) ?? [])[1] ?? null };
+        answer_head: view.text.slice(0, 240),
+        node_count: { dom: domNodes, store: storedNodes, rest: restNodes } };
+    });
+
+    await scenario(workspace, "S2-EMPTYREAD", "an empty register is reported as a verified zero, never as rows", async () => {
+      // preview-rps-01 holds no risks, and the workspace panel must not soften that: the answer carries
+      // the zeros, quotes no risk row, and the record still reads as a measurement that changed nothing.
+      const { before } = await ask(page, workspace,
+        { form: ".cp-ai-chat-form", field: ".cp-ai-chat-input" }, "/risk.register_read {}");
+      await waitForAssistantText(page, "#cp-ai-assistant-chat",
+        ".cp-ai-chat-message-assistant .cp-ai-chat-text", "risk.register_read");
+      const view = await page.evaluate(`(() => {
+        const chat = document.querySelector("#cp-ai-assistant-chat");
+        const texts = chat.querySelectorAll(".cp-ai-chat-message-assistant .cp-ai-chat-text");
+        return {
+          text: texts.length ? texts[texts.length - 1].textContent : "",
+          notice: chat.querySelector(".cp-ai-chat-notice")?.textContent ?? "",
+          status: chat.querySelector(".cp-ai-chat-status")?.textContent ?? "",
+          status_kind: chat.querySelector(".cp-ai-chat-status")?.dataset?.kind ?? "",
+        };
+      })()`);
+      const turn = lastTurn(workspace, before);
+      expect(turn?.kind === "answer" && turn?.proposal_status === "executed",
+        `the empty-register read did not execute in the workspace: ${json(turn)}`, "S2-EMPTYREAD");
+      expect(/"risk_count":0/.test(view.text) && /"returned_count":0/.test(view.text),
+        `the workspace hides the zero it measured: ${view.text.slice(0, 200)}`, "S2-EMPTYREAD");
+      const rows = (view.text.match(/"risk_id":/g) ?? []).length;
+      expect(rows === 0,
+        `the workspace quoted ${rows} risk row(s) for a register that returned none`, "S2-EMPTYREAD");
+      expect(view.status_kind === "success"
+        && /A read-only measurement was taken and recorded/.test(view.notice),
+      `the empty read is described as an unconfirmed or pending record: ${json(view).slice(0, 200)}`,
+      "S2-EMPTYREAD");
+      const stored = readStore(runtime.database).proposals
+        .filter((item) => item.tool_name === "risk.register_read").pop() ?? null;
+      expect(stored?.status === "executed" && stored.citable?.returned_count === 0
+        && stored.citable?.read_back?.verified === true,
+      `the workspace empty read stored no verified zero: ${json(stored)}`, "S2-EMPTYREAD");
+      const placeholders = await page.evaluate(readPlaceholders(
+        "#cp-ai-assistant-chat", ".cp-ai-chat-message-assistant .cp-ai-chat-text",
+      ));
+      expect(placeholders.length === 0,
+        `the workspace empty read rendered stand-in text: ${json(placeholders)}`, "S2-EMPTYREAD");
+      await capture(page, workspace, "s2b-workspace-empty-register");
+      return { sources: ["dom", "http", "store"], turn, notice: view.notice,
+        dom_risk_rows: rows, stored_returned_count: stored.citable?.returned_count ?? null };
+    });
+
+    // S2-RACE: the workspace repaints on every rail window switch, and the chat panel is mounted
+    // inside that repaint (main.ts renderApp -> mountAIAssistantChatPanel). An answer that arrives
+    // while the repaint is in flight therefore belongs to a panel element that is no longer in the
+    // document. The switch is issued synchronously after the submit, so the re-mount is certain
+    // rather than a timing accident, and the tool used here is one no earlier workspace turn typed,
+    // so the assertion cannot be satisfied by an older message still in the transcript.
+    await scenario(workspace, "S2-RACE", "an answer that arrives across a repaint reaches the visible panel", async () => {
+      const raceText = "/team.task_read {}";
+      const raceReason = commandContractError(TOOL_CONTRACT, raceText, { available: liveToolNames });
+      if (raceReason) throw new Error(`DRIVER_CONTRACT_RED from ${workspace.document}: ${raceReason}`);
+      const before = workspace.turns.length;
+      const raced = await page.evaluate(`(() => {
+        const panelAtSend = document.querySelector("#cp-ai-assistant-chat");
+        const form = panelAtSend?.querySelector(".cp-ai-chat-form");
+        const input = panelAtSend?.querySelector(".cp-ai-chat-input");
+        const submit = form?.querySelector("[type=submit]");
+        // Whatever the mounted document really offers, so a miss names the surface instead of the guess.
+        const controls = [...document.querySelectorAll(
+          "[data-menu],[data-desktop-window],[data-rail-action],[data-shell-command]",
+        )].map((node) => node.getAttribute("data-menu") || node.getAttribute("data-desktop-window")
+          || node.getAttribute("data-rail-action") || node.getAttribute("data-shell-command")).slice(0, 80);
+        // A window switch is the repaint: activateWindow -> renderAppPreservingDrafts -> the mount
+        // that recreates this panel. "wbs" only opens a drawer, so it is not a candidate.
+        const candidates = ['[data-desktop-window="schedule"]', '[data-desktop-window="project"]',
+          '[data-rail-action="activities"]'];
+        const used = candidates.map((selector) => ({ selector, node: document.querySelector(selector) }))
+          .find((entry) => entry.node);
+        if (!form || !input || !submit) return { ok: false, reason: "submit control absent", controls };
+        if (!used) return { ok: false, reason: "no window-switch control", controls };
+        input.value = ${JSON.stringify(raceText)};
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+        submit.click();
+        used.node.click();
+        const now = document.querySelector("#cp-ai-assistant-chat");
+        return {
+          ok: true,
+          switch_control: used.selector,
+          replaced: now !== panelAtSend,
+          controls,
+          visible_messages: now ? now.querySelectorAll(".cp-ai-chat-message-assistant").length : null,
+        };
+      })()`);
+      expect(raced.ok === true, `the raced submit could not run: ${json(raced)}`, "S2-RACE");
+      // Drain the turn before asserting the premise: a red here must not leave an
+      // answer in flight for the next scenario's waitTurn to mistake as its own.
+      const turn = await waitTurn(workspace, before);
+      expect(raced.replaced === true,
+        `${raced.switch_control} left the same panel element in the document, so no race was forced`,
+        "S2-RACE");
+      await waitForAssistantText(page, "#cp-ai-assistant-chat",
+        ".cp-ai-chat-message-assistant .cp-ai-chat-text", "team.task_read");
+      const view = await page.evaluate(`(() => {
+        const panel = document.querySelector("#cp-ai-assistant-chat");
+        const texts = panel.querySelectorAll(".cp-ai-chat-message-assistant .cp-ai-chat-text");
+        const status = panel.querySelector(".cp-ai-chat-status");
+        return {
+          text: texts.length ? texts[texts.length - 1].textContent : "",
+          assistant_messages: texts.length,
+          notice: panel.querySelector(".cp-ai-chat-notice")?.textContent ?? "",
+          status: status?.textContent ?? "",
+          status_kind: status?.dataset?.kind ?? "",
+        };
+      })()`);
+      expect(turn?.kind === "answer" && turn?.proposal_status === "executed",
+        `the raced turn did not execute a read: ${json(turn)}`, "S2-RACE");
+      const raceNotice = "A read-only measurement was taken and recorded. "
+        + "Nothing in your project was changed.";
+      expect(view.status === raceNotice && view.status_kind === "success"
+        && view.notice === `${raceNotice} ID: ${turn?.proposal_id}`,
+      `the panel that replaced the answering one shows no recorded read: ${json(view).slice(0, 300)}`,
+      "S2-RACE");
+      expect(view.text.startsWith("team.task_read:"),
+        `the newest visible answer is not the raced read: ${view.text.slice(0, 160)}`, "S2-RACE");
+      const placeholders = await page.evaluate(readPlaceholders(
+        "#cp-ai-assistant-chat", ".cp-ai-chat-message-assistant .cp-ai-chat-text",
+      ));
+      expect(placeholders.length === 0,
+        `the raced answer rendered stand-in text: ${json(placeholders)}`, "S2-RACE");
+      await capture(page, workspace, "s2c-workspace-answer-across-repaint");
+      return { sources: ["dom", "http"], turn, panel_remounted: raced.replaced,
+        switch_control: raced.switch_control,
+        visible_assistant_messages: view.assistant_messages, read_statement: view.status,
+        answer_head: view.text.slice(0, 200) };
     });
 
     await scenario(workspace, "S2-PROPOSALS", "the actions panel lists the executed read without an approve control", async () => {
+      // Both record kinds have to be visible in this panel at once, which is only worth claiming if a
+      // mutation was proposed through this surface too. The proposal writes nothing: it is stored for a
+      // decision, and the activity count is checked against the health snapshot below.
+      const wbsId = wbs0.json?.wbs_nodes?.[0]?.wbs?.wbs_id ?? wbs0.json?.wbs_nodes?.[0]?.wbs_id;
+      assert(wbsId, `S2-PROPOSALS precondition: no WBS node in ${json(wbs0.json).slice(0, 200)}`);
+      const proposalTurnBefore = workspace.turns.length;
+      await ask(page, workspace, { form: ".cp-ai-chat-form", field: ".cp-ai-chat-input" },
+        `/activity.create ${json({
+          activity_id: "A9-WITNESS-2",
+          name: "Workspace witness activity",
+          duration_value: 4,
+          duration_unit: "working-day",
+          wbs_id: String(wbsId),
+        })}`);
+      const proposalTurn = await waitTurn(workspace, proposalTurnBefore);
+      expect(proposalTurn?.kind === "action_proposal"
+        && proposalTurn?.proposal_status === "proposed" && proposalTurn?.recorded_result === false,
+      `the workspace panel executed a mutation instead of proposing it: ${json(proposalTurn)}`,
+      "S2-PROPOSALS");
       await page.click('[data-rail-action="assistant"]');
       const railState = await page.evaluate(`(() => ({
         chat_open: document.querySelector("#cp-ai-assistant-chat")?.open ?? null,
@@ -1027,6 +1400,11 @@ async function runEnabledPhase() {
       assert(readTurn?.proposal_id, `no recorded read to locate: ${json(workspace.turns).slice(0, 200)}`);
       const createTurn = [...workspace.turns].reverse()
         .find((item) => item.proposal_tool === "activity.create") ?? null;
+      assert(createTurn?.proposal_id,
+        `no pending proposal to locate in the actions panel: ${json(createTurn)}`, "S2-PROPOSALS");
+      // Every value the page script reads has to be spliced in: a bare Node-side identifier is not in
+      // scope inside the evaluated function, which is what ended the previous run on a ReferenceError.
+      const pendingId = JSON.stringify(createTurn.proposal_id);
       const view = await page.evaluate(`(() => {
         const panel = document.querySelector("#cp-ai-action-panel");
         const cards = [...panel.querySelectorAll(".cp-ai-action-list li")];
@@ -1039,10 +1417,12 @@ async function runEnabledPhase() {
         return {
           cards: cards.length,
           read: texts(byId(${JSON.stringify(readTurn.proposal_id)})),
-          pending: createTurn?.proposal_id ? texts(byId(createTurn.proposal_id)) : null,
-          pending_id: createTurn?.proposal_id ?? null,
+          pending: texts(byId(${pendingId})),
+          pending_id: ${pendingId},
         };
       })()`);
+      expect(view.pending,
+        `the pending proposal has no card in the actions panel: ${json(view)}`, "S2-PROPOSALS");
       expect(view.read && /read-only measurement/i.test(view.read.state),
         `the recorded read is described as a project change: ${json(view.read)}`, "S2-PROPOSALS");
       expect(!/Activity created successfully/i.test(view.read.state),
@@ -1051,14 +1431,21 @@ async function runEnabledPhase() {
         `an executed read offers a decision control: ${json(view.read.buttons)}`, "S2-PROPOSALS");
       expect(view.read.heading.includes("risk.register_read"),
         `the read card must name the measurement it records: ${view.read.heading}`, "S2-PROPOSALS");
-      if (view.pending) {
-        expect(/ready for review/i.test(view.pending.state),
-          `the pending proposal must be described as awaiting a decision: ${view.pending.state}`, "S2-PROPOSALS");
-        expect(view.pending.buttons.some((text) => /approve/i.test(text)),
-          `the pending proposal must offer approval: ${json(view.pending.buttons)}`, "S2-PROPOSALS");
-      }
+      expect(/ready for review/i.test(view.pending.state),
+        `the pending proposal must be described as awaiting a decision: ${view.pending.state}`, "S2-PROPOSALS");
+      expect(!/Activity created successfully/i.test(view.pending.state),
+        `an unexecuted proposal claims the activity exists: ${view.pending.state}`, "S2-PROPOSALS");
+      expect(view.pending.buttons.some((text) => /approve/i.test(text)),
+        `the pending proposal must offer approval: ${json(view.pending.buttons)}`, "S2-PROPOSALS");
+      // The two cards differ by exactly the thing the user has not decided yet, so the panel must not
+      // have mutated the project on the way there: the health counter is the out-of-band check.
+      const healthNow = await (await fetch(`${runtime.baseUrl}/preview/health`)).json();
+      expect(healthNow.activity_count === health0.activity_count,
+        `proposing through the workspace panel changed activities: ${health0.activity_count} -> ${healthNow.activity_count}`,
+        "S2-PROPOSALS");
       await capture(page, workspace, "s2-workspace-action-panel-records");
-      return { ...view, read_id: readTurn.proposal_id, rail_toggles: true };
+      return { ...view, read_id: readTurn.proposal_id, rail_toggles: true,
+        activity_count: { before: health0.activity_count, after: healthNow.activity_count } };
     });
 
     await scenario(workspace, "S2-ROLE", "a read-only session can ask but cannot create or inspect records", async () => {
@@ -1096,6 +1483,10 @@ async function runEnabledPhase() {
         proposals: list.status,
       };
     });
+
+    // The panel has to have both answered a read and filed a proposal for a decision, which is the
+    // pair of notices it can give; a surface that only did one of them is not dictated as answered.
+    dictate(workspace, ["answer", "action_proposal"]);
 
     // ------------------------------------------------------------ S3 /cubi/*
     const enterprise = surface({
@@ -1143,15 +1534,26 @@ async function runEnabledPhase() {
       await page.waitForSelector("#cubi-assistant-popover", "launcher popover");
       const view = await page.evaluate(`(() => {
         const popover = document.querySelector("#cubi-assistant-popover");
+        // The entry affordance is the classed workspace link (global-assistant-launcher.ts:206-211). A
+        // bare a[href] query lands on the guide's documentation anchor, which sits earlier in the
+        // document and is not the route into the app.
+        const entry = popover.querySelector("a.cubi-assistant-workspace-link");
+        const others = [...popover.querySelectorAll("a[href]")].filter((node) => node !== entry);
         return {
           expanded: document.querySelector("#cubi-assistant-launcher")?.getAttribute("aria-expanded") ?? null,
-          link: popover.querySelector("a[href]")?.getAttribute("href") ?? null,
+          entry: entry?.getAttribute("href") ?? null,
+          other_links: others.map((node) => node.getAttribute("href")),
           inputs: popover.querySelectorAll("textarea, input").length,
           buttons: popover.querySelectorAll("button").length,
           text_head: (popover.textContent ?? "").replace(/\\s+/g, " ").trim().slice(0, 160),
         };
       })()`);
-      expect(/^\/(app|workbench)/.test(view.link ?? ""), `the launcher links to ${view.link}`, "S4-LAUNCHER");
+      const entryUrl = view.entry ? new URL(view.entry, runtime.baseUrl) : null;
+      expect(entryUrl && entryUrl.origin === new URL(runtime.baseUrl).origin
+        && /\/app\/$/.test(entryUrl.pathname),
+      `the launcher entry link is ${view.entry}, not this deployment's workspace`, "S4-LAUNCHER");
+      expect(view.other_links.every((href) => !/\/app(\/|$)/.test(new URL(href, runtime.baseUrl).pathname)),
+        `a second link duplicates the workspace route: ${json(view.other_links)}`, "S4-LAUNCHER");
       expect(view.inputs === 0, `the public launcher must not fake a chat box: ${view.inputs}`, "S4-LAUNCHER");
       expect(landing.turns.length === before, "the public launcher made an assistant turn call", "S4-LAUNCHER");
       await capture(page, landing, "s4-public-launcher");
@@ -1248,15 +1650,14 @@ async function runFallbackPhase() {
       owner: "src/ai-assistant-chat.ts",
     });
     await useSurface(page, workspaceFallback);
-    await page.navigate(`${runtime.baseUrl}/app`, "[data-desktop-shell]", "workspace shell (fallback)");
+    // Same order as the enabled phase: register, then the project card, then the shell that hosts the
+    // panel and its locale control.
+    await page.navigate(`${runtime.baseUrl}/app`, `[data-project-id="${PROJECT_ID}"]`,
+      "project register (fallback)");
+    await page.click(`[data-project-id="${PROJECT_ID}"]`);
+    await page.waitFor(`Boolean(document.querySelector("[data-desktop-shell]"))`,
+      "workspace shell (fallback)", 30000);
     await pinWorkspaceLanguage(page, "en");
-    await page.waitFor(`Boolean(document.querySelector('[data-project-id="${PROJECT_ID}"]'))`,
-      "project register", 30000);
-    await page.evaluate(`(() => {
-      const row = document.querySelector('[data-project-id="${PROJECT_ID}"]');
-      row?.click();
-      return Boolean(row);
-    })()`);
     await page.waitFor(`Boolean(document.querySelector("#cp-ai-assistant-chat"))`,
       "workspace assistant panel", 30000);
     await scenario(workspaceFallback, "S6-REFUSED", "the workspace panel reports unavailability instead of answering", async () => {

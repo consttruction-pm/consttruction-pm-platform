@@ -594,7 +594,8 @@ export async function mountWorkbench(options: MountOptions = {}): Promise<void> 
         // The same rule the workspace chat uses: an executed read is already
         // recorded, so it must not be described as waiting for an approval, nor
         // offered a review affordance for a record no decision is pending on. A
-        // read that came back empty is not a measurement the user can cite.
+        // read with no stored payload is not a measurement the user can cite,
+        // while a payload that reports an empty scope is the project's own answer.
         const noticeKind = assistantRecordNoticeKind(
           turn.data.kind,
           turn.data.proposal.requires_human_approval,

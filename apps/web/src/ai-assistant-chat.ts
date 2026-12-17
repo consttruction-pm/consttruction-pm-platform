@@ -25,12 +25,28 @@ type ChatLabels = {
 
 type ChatMessage = AIAssistantHistoryMessage;
 
+/**
+ * The parts of a mounted panel an in-flight turn has to write back to. The workspace repaints on
+ * every rail window switch and mounts a new panel into the same shell, so a turn that answers after
+ * such a repaint must be painted into the panel that is mounted now rather than the one that was
+ * removed underneath it.
+ */
+type ChatPaint = {
+  render: () => void;
+  setStatus: (text: string, kind: string) => void;
+  setBusy: (busy: boolean) => void;
+  focusInput: () => void;
+};
+
 type ChatSession = {
   projectId: string;
   messages: ChatMessage[];
   lastProposalId: string | null;
   lastRecordAwaitingDecision: boolean;
   lastRecordCitable: boolean;
+  /** The panel instance currently showing this session, and whether a turn is still in flight. */
+  paint: ChatPaint | null;
+  pending: boolean;
 };
 
 const sessions = new WeakMap<HTMLElement, ChatSession>();
@@ -125,8 +141,10 @@ export function assistantRecordAwaitsDecision(
 
 /**
  * Which of the three statements the panel is allowed to make about the record a turn
- * returned. A read counts as measured only when the tool came back with a result;
- * an empty one must not be reported as a measurement the user can cite.
+ * returned. A read counts as measured only when the server stored a payload for it; a
+ * record with no payload at all must not be reported as a measurement the user can cite.
+ * A payload that reports an empty scope is still citable: "this register holds nothing"
+ * is the project's own answer, and the counts in it are what the page renders.
  */
 export function assistantRecordNoticeKind(
   kind: AIAssistantTurn["kind"],
@@ -180,6 +198,7 @@ export function mountAIAssistantChatPanel(
   previous?.remove();
 
   let session = sessions.get(appShell);
+  const superseded = session && session.projectId !== context.project_id ? session : null;
   if (!session || session.projectId !== context.project_id) {
     session = {
       projectId: context.project_id,
@@ -187,8 +206,16 @@ export function mountAIAssistantChatPanel(
       lastProposalId: null,
       lastRecordAwaitingDecision: false,
       lastRecordCitable: false,
+      paint: null,
+      pending: false,
     };
     sessions.set(appShell, session);
+  }
+  if (superseded) {
+    // The abandoned session keeps no claim on the panel: an answer for the project the user left
+    // must not be painted into the conversation they are now looking at.
+    superseded.paint = null;
+    superseded.pending = false;
   }
 
   const t = chatLabels(locale);
@@ -282,6 +309,25 @@ export function mountAIAssistantChatPanel(
       : "";
   };
 
+  /** The panel this turn must answer into: the mounted one, not the one that sent the request. */
+  const paint: ChatPaint = {
+    render,
+    setStatus: (text, kind) => {
+      status.textContent = text;
+      status.dataset.kind = kind;
+    },
+    setBusy: (busy) => {
+      textarea.disabled = busy;
+      submit.disabled = busy;
+      submit.textContent = busy ? t.sending : t.send;
+    },
+    focusInput: () => textarea.focus(),
+  };
+  session!.paint = paint;
+  // A turn that is still in flight across this repaint belongs to this panel now, so the panel
+  // inherits the waiting state instead of offering a second send for the same question.
+  if (session!.pending) paint.setBusy(true);
+
   const friendlyError = (code: string): string => {
     if (code === "AI_ASSISTANT_NOT_CONFIGURED" ||
         code === "AI_ASSISTANT_PROVIDER_UNAVAILABLE" ||
@@ -304,21 +350,21 @@ export function mountAIAssistantChatPanel(
     session!.lastRecordAwaitingDecision = false;
     session!.lastRecordCitable = false;
     textarea.value = "";
-    textarea.disabled = true;
-    submit.disabled = true;
-    submit.textContent = t.sending;
-    status.textContent = "";
-    status.dataset.kind = "";
+    session!.pending = true;
+    paint.setBusy(true);
+    paint.setStatus("", "");
     render();
 
     const result = await client.sendAssistantTurn(context, message, locale, history);
-    textarea.disabled = false;
-    submit.disabled = false;
-    submit.textContent = t.send;
+    session!.pending = false;
+    // Everything below belongs to whichever panel is mounted now. Reading `session.paint` after the
+    // await is the whole fix: a workspace repaint during the turn used to leave the answer written
+    // into the element that the repaint had removed, so the recorded read was never shown.
+    const target = session!.paint ?? paint;
+    target.setBusy(false);
     if (!result.ok) {
-      status.textContent = friendlyError(result.error.code);
-      status.dataset.kind = "error";
-      textarea.focus();
+      target.setStatus(friendlyError(result.error.code), "error");
+      target.focusInput();
       return;
     }
 
@@ -337,17 +383,16 @@ export function mountAIAssistantChatPanel(
       session!.lastRecordAwaitingDecision = noticeKind === "proposal";
       session!.lastRecordCitable = noticeKind === "read";
       onProposalCreated();
-      status.textContent = noticeKind === "proposal"
+      target.setStatus(noticeKind === "proposal"
         ? t.proposalNotice
         : noticeKind === "read"
           ? t.readNotice
-          : t.readUnconfirmed;
-      status.dataset.kind = noticeKind === "unconfirmed" ? "error" : "success";
+          : t.readUnconfirmed,
+      noticeKind === "unconfirmed" ? "error" : "success");
     } else {
-      status.textContent = "";
-      status.dataset.kind = "";
+      target.setStatus("", "");
     }
-    render();
-    textarea.focus();
+    target.render();
+    target.focusInput();
   });
 }

@@ -1,9 +1,16 @@
 from __future__ import annotations
 
 import json
+from datetime import datetime, timedelta, timezone
 from io import BytesIO
 
 from construction_pm.ai_action_boundary import AIActionProposal
+from construction_pm.enterprise_task import (
+    EnterpriseTask,
+    EnterpriseTaskPriority,
+    EnterpriseTaskStatus,
+)
+from construction_pm.enterprise_task_sqlite_repository import SQLiteEnterpriseTaskRepository
 from construction_pm.preview.runtime import PreviewAIPermissionAdapter, open_preview_runtime
 from construction_pm.preview.storage import DEMO_USERS_BY_ROLE, PREVIEW_TENANT_ID
 
@@ -262,5 +269,71 @@ def test_permission_grant_follows_the_registered_definition_not_the_caller(
         # A reader keeps the read grant: the mutation limit is applied while the record is
         # created, so this adapter neither widens nor narrows it afterwards.
         assert adapter.allowed(read, subject_id=sessions[1].user_id) is True
+    finally:
+        runtime.close()
+
+
+def _seed_project_task(runtime, user_id: str) -> None:
+    """One in-progress task in the project the turn route serves."""
+
+    created = datetime(2026, 12, 17, 6, 0, tzinfo=timezone.utc)
+    SQLiteEnterpriseTaskRepository(runtime.connection).create(
+        EnterpriseTask(
+            task_id="T-WITNESS-BRIEF", tenant_id=PREVIEW_TENANT_ID,
+            title="Close the handover checklist", created_by_user_id=user_id,
+            created_at=created, updated_at=created, due_at=created + timedelta(days=1),
+            status=EnterpriseTaskStatus.IN_PROGRESS,
+            priority=EnterpriseTaskPriority.NORMAL,
+            assigned_user_id=user_id, project_id=RPS_PROJECT,
+        ),
+        idempotency_key="seed-witness-brief", actor_id=user_id, occurred_at=created,
+    )
+
+
+def test_a_brief_with_nothing_to_report_refuses_before_a_record_is_reserved(
+    tmp_path, monkeypatch
+) -> None:
+    """A foreseeable empty read scope is a refusal with its own code, never an uncertain execution."""
+
+    _clear_ai_environment(monkeypatch)
+    monkeypatch.setenv("CUBI_AI_ENABLED", "true")
+    runtime = open_preview_runtime(tmp_path / "brief.sqlite3", reset=True)
+    try:
+        planner = DEMO_USERS_BY_ROLE["planner"]
+        session = runtime.sessions.create(planner)
+        message = '/team.briefing_prepare {"mode": "standup"}'
+        before = _proposal_rows(runtime, planner.user_id)
+        status, body = _request(
+            runtime.app, "POST", TURN_PATH,
+            body={"expected_revision": _revision(runtime, planner),
+                  "message": message, "language": "en"},
+            cookie=session.session_id,
+        )
+        assert status == 400, body
+        assert body["code"] == "TEAM_BRIEF_NOTHING_TO_REPORT", body
+        # No answer was rendered, so nothing can be quoted back as the project's data.
+        assert body.get("kind") is None and "message" not in body, body
+        assert _proposal_rows(runtime, planner.user_id) == before, "the refusal left a record behind"
+        stuck = runtime.connection.execute(
+            "SELECT status FROM ai_action_proposals WHERE status IN ('uncertain','executing')"
+        ).fetchall()
+        assert not stuck, f"a read that wrote nothing is reported as {stuck}"
+
+        # Control: the same command on the same route answers once the register holds a task, which
+        # is what proves the refusal above described the scope rather than a route that never runs.
+        _seed_project_task(runtime, planner.user_id)
+        status, body = _request(
+            runtime.app, "POST", TURN_PATH,
+            body={"expected_revision": _revision(runtime, planner),
+                  "message": message, "language": "en"},
+            cookie=session.session_id,
+        )
+        assert status == 200, body
+        assert body["kind"] == "answer", body
+        assert str(body["message"]).startswith("team.briefing_prepare:"), body
+        assert body["proposal"]["status"] == "executed", body
+        assert ("team.briefing_prepare", "executed", planner.user_id) in _proposal_rows(
+            runtime, planner.user_id
+        )
     finally:
         runtime.close()
