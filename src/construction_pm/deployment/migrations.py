@@ -1486,6 +1486,33 @@ def _initialize_baseline_current_project_source(connection: Any) -> None:
     PostgresP6BaselineRoleAssignmentRepository(connection).widen_current_project_source()
 
 
+def _initialize_summary_baseline_register(connection: Any) -> None:
+    """Give a Postgres-backed deployment the register the baseline half of Summarize writes to.
+
+    Ch. 11, "Select a baseline for summarization" (printed p. 11 of 31, register p. 433;
+    ``docs/reference/help/engineering-v26/pages.txt:23525-23532``): "In the Project Baseline field,
+    select the baseline you want to use to summarize baseline project data. If you want to use the
+    current project to summarize baseline project data, select the current project." Step 57 mounted
+    the current-data register, so a deployment could roll and save activity and resource totals but
+    had nowhere to save the baseline totals the same command computes — the dialog could show a
+    baseline column that no database held, which is the same gap step 57 closed for the rollup.
+
+    ``project_baseline_rollup`` carries ``source_kind``/``source_id`` on every row because the field
+    accepts two different sources: a stored baseline snapshot, or the live project. A rolled budget is
+    a different fact depending on which one produced it, and a register that stored only the number
+    would leave a reader unable to tell a 2024 snapshot's cost from today's.
+
+    A new version rather than an edit to step 57 (registry rule 2): a database recorded through step 57
+    never re-runs it, so widening its body would leave every deployed database without this relation
+    while the tests still went green. Schema-only and idempotent, and the DDL is the store's own
+    ``_PG_BASELINE_SCHEMA``, so the step and the code that writes the table cannot drift.
+    """
+
+    from ..summarize_postgres import PostgresProjectSummaryStore
+
+    PostgresProjectSummaryStore(connection).initialize_baseline_register()
+
+
 def _initialize_coaching_session_store(connection: Any) -> None:
     """Give a Postgres-backed deployment the AI coaching session register (Roadmap P2).
 
@@ -1724,6 +1751,12 @@ PRODUCTION_STEPS: tuple[MigrationStep, ...] = (
         "baseline-current-project-source",
         1,
         _initialize_baseline_current_project_source,
+    ),
+    MigrationStep(
+        59,
+        "summary-baseline-register",
+        1,
+        _initialize_summary_baseline_register,
     ),
 )
 

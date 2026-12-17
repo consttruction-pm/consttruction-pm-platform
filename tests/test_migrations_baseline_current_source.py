@@ -119,13 +119,18 @@ def _recorded_through(version: int) -> list[tuple]:
     ]
 
 
-def test_the_step_is_the_new_tail_of_a_contiguous_registry() -> None:
+def test_the_step_holds_its_slot_in_a_contiguous_registry() -> None:
     step = _step_by_name(_STEP_NAME)
     assert step.version == _STEP_VERSION
     assert step.run is _initialize_baseline_current_project_source
     assert step.revision == 1
-    assert PRODUCTION_STEPS[-1].version == _STEP_VERSION
-    assert len(PRODUCTION_STEPS) == _STEP_VERSION
+    assert PRODUCTION_STEPS[_STEP_VERSION - 1].version == _STEP_VERSION
+    # Step 59 (the summary baseline register) was appended behind this widening, so the claim here is
+    # that step 58 keeps its own slot and its own body, not that the registry stops at it. A further
+    # step breaks the named-successor assertion rather than sliding past it unnoticed.
+    assert [entry.name for entry in PRODUCTION_STEPS[_STEP_VERSION:]] == [
+        "summary-baseline-register"
+    ]
     # Step 46 creates the registers this step widens, so the order is load-bearing: an ALTER
     # against a relation no earlier step made would fail the whole converge on a fresh database.
     assert _step_by_name("baseline-registers").version < step.version
@@ -199,20 +204,25 @@ def test_step_46_still_creates_the_widened_registers_for_a_fresh_database() -> N
     assert "DROP" not in sql.upper()
 
 
-def test_a_database_recorded_through_the_summary_register_applies_only_the_widening() -> None:
+def test_a_database_recorded_through_the_summary_register_applies_the_widening_and_what_follows() -> None:
     connection = _LedgerConnection(_recorded_through(_STEP_VERSION - 1))
 
     report = apply_migrations(connection)  # type: ignore[arg-type]
 
-    assert [step["version"] for step in report.applied] == [_STEP_VERSION]
+    # 58 is this unit's widening and 59 is the summary baseline register; both are pending on a boot
+    # recorded through step 57, and the order is the point — step 59's table needs nothing from 58,
+    # but a boot that skipped either would leave the summarize command half-mounted.
+    assert [step["version"] for step in report.applied] == [_STEP_VERSION, 59]
+    assert not report.failed, [entry["signature"] for entry in report.failed]
     assert report.drift is None, report.drift
     sql = connection.statements()
     for statement in _WIDENING:
         assert statement in sql, statement
+    assert "CREATE TABLE IF NOT EXISTS project_baseline_rollup" in sql
 
 
 def test_an_applied_step_is_never_re_run() -> None:
-    connection = _LedgerConnection(_recorded_through(_STEP_VERSION))
+    connection = _LedgerConnection(_recorded_through(PRODUCTION_STEPS[-1].version))
 
     report = apply_migrations(connection)  # type: ignore[arg-type]
 
@@ -220,10 +230,10 @@ def test_an_applied_step_is_never_re_run() -> None:
     assert "ALTER TABLE p6_baseline_role_assignment" not in connection.statements()
 
 
-def test_the_widening_is_the_only_step_after_the_summary_register() -> None:
-    """Names, not counts: the successor of step 57 is this step and nothing else."""
+def test_the_steps_after_the_summary_register_are_named() -> None:
+    """Names, not counts: the two entries after step 57 are this widening and the baseline register."""
     tail = [entry.name for entry in PRODUCTION_STEPS if entry.version > 57]
-    assert tail == [_STEP_NAME]
+    assert tail == [_STEP_NAME, "summary-baseline-register"]
 
 
 @pytest.mark.parametrize(

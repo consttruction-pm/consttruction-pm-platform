@@ -165,7 +165,7 @@ def test_the_step_is_registered_at_the_tail_of_a_contiguous_registry() -> None:
     assert step.run is _initialize_coaching_session_store
     assert step.revision == 1
     # Step 53 (the external-application dictionary) precedes this one, and steps 55 (#2481's summarize
-    # store registers), 56 (the Admin Preferences summarization-periods cell) then 57 (the summary register) and 58 (the baseline current-project source)
+    # store registers), 56 (the Admin Preferences summarization-periods cell) then 57 (the summary register), 58 (the baseline current-project source) and 59 (the summary baseline register)
     # were appended behind it when this register took slot 54, so the claim here is that this register holds
     # its own slot in the tail region, not that the registry stops at some number.
     assert PRODUCTION_STEPS[-1].version > step.version
@@ -178,8 +178,8 @@ def test_the_step_is_registered_at_the_tail_of_a_contiguous_registry() -> None:
 
 def test_a_database_recorded_through_step_53_applies_the_coaching_step_and_what_follows() -> None:
     # This is the deployed ledger: every step up to the external-application dictionary recorded.
-    # Steps 55 to 58 were appended behind this register, so a boot from that state applies the coaching
-    # register and the four steps that follow it, in version order.
+    # Steps 55 to 59 were appended behind this register, so a boot from that state applies the coaching
+    # register and the five steps that follow it, in version order.
     recorded = [
         (entry.version, entry.name, entry.checksum, None, entry.revision)
         for entry in PRODUCTION_STEPS
@@ -190,15 +190,16 @@ def test_a_database_recorded_through_step_53_applies_the_coaching_step_and_what_
     report = apply_migrations(connection)  # type: ignore[arg-type]
 
     # Steps 55 (#2481's summarize store registers), 56 and 57 (this unit's periods cell and summary
-    # register), and 58 (the baseline current-project source) are pending on the same boot, so the claim here is that the coaching register arrives first
+    # register), and 58 (the baseline current-project source), and 59 (the summary baseline register) are pending on the same boot, so the claim here is that the coaching register arrives first
     # and arrives once.
-    assert [step["version"] for step in report.applied] == [54, 55, 56, 57, 58]
+    assert [step["version"] for step in report.applied] == [54, 55, 56, 57, 58, 59]
     assert [step["name"] for step in report.applied] == [
         _STEP_NAME,
         "summarize-store-registers",
         "project-administration-summarize-periods",
         "project-summary-register",
         "baseline-current-project-source",
+        "summary-baseline-register",
     ]
     assert not report.failed
     assert report.drift is None, report.drift
