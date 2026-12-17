@@ -339,3 +339,20 @@ machine's token has `gist, read:org, repo`. The witness therefore stays BLOCKED 
 
 No browser witness ran or was required in either round: these units change no shipped code, and the charter keeps the
 previous witness for docs-only units.
+
+## Third merge with main: the census reproduced on the combined tree
+
+Checks went green on `c49ae4009` (all three python legs, four typechecks, the preview), while `origin/main` had moved to
+`29d62a214` by 192 files — 9 of them under `apps/web` (`scenario-api.ts`, `scenario-merge-dialog.ts`,
+`scenario-reasons.ts`, `scenario-difference-report.ts` and their tests, plus one e2e harness). A register cites code by
+file and line, so the question before merging is whether that movement relocated anything the rows point at. It did not:
+the overlap between main's 192 changed paths and this unit's paths is zero, and neither register names a
+`scenario-*` file at all (grep of both TSVs: 0 hits).
+
+`origin/main` was therefore merged into the branch (`17af73cde`, no conflict), and the two measuring instruments were
+re-run on the combined tree rather than trusted to carry: `logs/residual-scope-17af73cde.log` reports the topic
+register at `coordinates=412 flagged=179 rows_involved=84` and the toolbar register at `151/78/19` — byte-for-byte the
+same verdict counts as the pre-merge run — and `logs/delivery-scope-17af73cde.log` re-measures the boundary at
+`PATHS modified=22` (the unit's 20 plus those two logs), still every path under `docs/qa/`, with all five
+generator/checker legs ok on the new head, including `ROW_CITES ok head=17af73cde checks=16 red=0`, and the suite row
+still exactly one changed row in two listed cells.
