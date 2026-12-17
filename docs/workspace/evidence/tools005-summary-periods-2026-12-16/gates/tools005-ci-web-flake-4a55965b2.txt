@@ -1,0 +1,38 @@
+# Web CI red on the landing head 4a55965b2, attributed by tools/tools005-web-flake-attrib-gen.mjs
+# written 2026-12-17T07:17:38Z - every value read from an archived record or re-measured here
+
+run=49993143450 event=pull_request attempt_now=2 status=completed conclusion=success
+created=2026-12-17T06:34:35Z updated=2026-12-17T06:57:35Z head=4a55965b287f9ecdb43c33eb12d4cff17aeac6fe
+job web: 2026-12-17T06:34:57Z -> 2026-12-17T06:38:57Z conclusion=failure
+failed_steps=Browser E2E for rendered assistant avatars
+green_steps_in_the_same_job=14: Set up job, Checkout, Set up Node, Install dependencies, Typecheck, Test, Build, Assemble and validate production-shaped Pages artifact, Preview runtime smoke test, Set up Python for full-stack preview E2E, Install preview runtime dependencies, Upload visual workspace browser evidence, Post Checkout, Complete job
+skipped_steps=Browser E2E for the Form Builder workflow, Post Set up Python for full-stack preview E2E, Post Set up Node
+
+scenarios_ok_before_the_failure=130 not_ok_lines=0 screenshots_captured=60
+failure_line="E2E FAILED: WAIT_TIMEOUT: schedule flyout opens"
+last_ok_at=2026-12-17T06:38:23.2953784Z failure_at=2026-12-17T06:38:47.3902359Z gap_seconds=24.1
+log_lines=226 log_sha256_12=415d01be7024
+
+# the code that ran, byte for byte
+apps_tree_red_head=49dbeda15af96389b201185805420d3d98b89d47 apps_tree_graded_green=49dbeda15af96389b201185805420d3d98b89d47 identical=true
+apps_web_red_head=9dbbd860f7dbc493947a25471c70a4a366ee0355 apps_web_graded_green=9dbbd860f7dbc493947a25471c70a4a366ee0355 identical=true
+the graded head bb702fb6c ran the same step to success: started 2026-12-17T05:46:39Z, updated 2026-12-17T05:51:06Z, attempt 1 (ci/actions-runs-bb702fb6c.json);
+paths between the two heads: 23, all under docs/.
+
+# the mechanism, read from the tree this run served
+apps/web/e2e/preview-e2e.mjs:8688 composes the label as `${menu} flyout opens`
+apps/web/e2e/preview-e2e.mjs:8685 clicks [data-nav-flyout-toggle] when the flyout is hidden
+apps/web/e2e/preview-e2e.mjs:8715 opens the schedule menu; :8737 opens the control menu
+
+# earlier occurrences of this exact label, each already attributed in another bundle
+  docs/workspace/evidence/line3-doc002-deliverable-flag-2026-12-14/doc002-ci-attribution-3f73a6eeb.txt hits=3
+  docs/workspace/evidence/ai-workbench-proposal-impact-2026-11-21/README.md hits=1
+  docs/deploy/PRODUCTION_VERCEL.md hits=1
+None of those diffs added or removed a line carrying data-nav-flyout (docs/deploy/PRODUCTION_VERCEL.md records
+that read commit by commit); the helper waits on a DOM state, so a saturated runner can expire the budget
+without any product change. Named as a flake by measurement, not by preference, and closed by a rerun of
+the same commit rather than by a new commit: no code moved to chase it.
+
+# the rerun that decides the row (attempt 2)
+rerun_conclusion=success rerun_updated=2026-12-17T06:57:35Z
+rerun_green_on_the_same_commit=yes — the checks are green on 4a55965b2 with no commit added after the last gate.

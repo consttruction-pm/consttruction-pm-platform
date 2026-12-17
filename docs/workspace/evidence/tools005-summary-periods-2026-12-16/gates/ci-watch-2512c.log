@@ -1,0 +1,16 @@
+watch_head=b03a3d007 branch=docs/tools005-landing-record-v2 remote_confirmed=2026-12-17T09:33:09Z
+poll=1 2026-12-17T09:33:23Z NOT_THIS_HEAD census_says=Node.js v26.10.0 bad_polls=1
+poll=2 2026-12-17T09:35:08Z head=b03a3d007 runs=2 all_completed=false all_success=false names=ConstructionPM CI/Client Typecheck absent=ConstructionPM Web CI/PostgreSQL Integration jobs=7 all_jobs_have_steps=true total_steps=63 -> ci/actions-runs-b03a3d007-probe.json
+poll=3 2026-12-17T09:36:23Z NOT_THIS_HEAD census_says=Node.js v26.10.0 bad_polls=2
+poll=4 2026-12-17T09:37:50Z head=b03a3d007 runs=2 all_completed=false all_success=false names=ConstructionPM CI/Client Typecheck absent=ConstructionPM Web CI/PostgreSQL Integration jobs=7 all_jobs_have_steps=true total_steps=63 -> ci/actions-runs-b03a3d007-probe.json
+poll=5 2026-12-17T09:39:05Z head=b03a3d007 runs=2 all_completed=false all_success=false names=ConstructionPM CI/Client Typecheck absent=ConstructionPM Web CI/PostgreSQL Integration jobs=7 all_jobs_have_steps=true total_steps=63 -> ci/actions-runs-b03a3d007-probe.json
+poll=6 2026-12-17T09:40:28Z head=b03a3d007 runs=2 all_completed=false all_success=false names=ConstructionPM CI/Client Typecheck absent=ConstructionPM Web CI/PostgreSQL Integration jobs=7 all_jobs_have_steps=true total_steps=63 -> ci/actions-runs-b03a3d007-probe.json
+poll=7 2026-12-17T09:41:43Z head=b03a3d007 runs=2 all_completed=false all_success=false names=ConstructionPM CI/Client Typecheck absent=ConstructionPM Web CI/PostgreSQL Integration jobs=7 all_jobs_have_steps=true total_steps=63 -> ci/actions-runs-b03a3d007-probe.json
+poll=8 2026-12-17T09:42:48Z head=b03a3d007 runs=2 all_completed=false all_success=false names=ConstructionPM CI/Client Typecheck absent=ConstructionPM Web CI/PostgreSQL Integration jobs=7 all_jobs_have_steps=true total_steps=63 -> ci/actions-runs-b03a3d007-probe.json
+poll=9 2026-12-17T09:44:08Z NOT_THIS_HEAD census_says=Node.js v26.10.0 bad_polls=3
+poll=10 2026-12-17T09:45:23Z NOT_THIS_HEAD census_says=Node.js v26.10.0 bad_polls=4
+poll=11 2026-12-17T09:46:29Z NOT_THIS_HEAD census_says=Node.js v26.10.0 bad_polls=5
+poll=12 2026-12-17T09:47:29Z NOT_THIS_HEAD census_says=Node.js v26.10.0 bad_polls=6
+poll=13 2026-12-17T09:48:30Z NOT_THIS_HEAD census_says=Node.js v26.10.0 bad_polls=7
+poll=14 2026-12-17T09:49:30Z NOT_THIS_HEAD census_says=Node.js v26.10.0 bad_polls=8
+WATCH_REFUSED eight polls never returned the census for b03a3d007
