@@ -47,9 +47,9 @@
  *
  * Two things this file deliberately does not pretend to prove, both stated in the window itself and
  * asserted here rather than commented: the engine has no evaluator in v1, there is no Else branch,
- * no functions, and apply is all-or-nothing (the ceilings `renderNotSupported()` paints). Scenario 1
- * reads them off the DOM, because a register row that claims parity without them is a drift the
- * owner has to be able to see.
+ * no functions, and apply is all-or-nothing. Scenario 3 reads them off the DOM - three from the paragraph
+ * `renderNotSupported()` paints and one from the Select Subject Area option - because a register that
+ * claims parity without them is a drift the owner has to be able to see.
  *
  * The export save branch is witnessed on the anchor path. Chrome's File System Access picker has no
  * CDP interception, so if `showSaveFilePicker` exists it is neutralised before the click and the
@@ -104,7 +104,15 @@ const P6 = `/api/projects/${encodeURIComponent(PROJECT)}/p6`;
 // enforces the same strings against the module's say() calls; this file enforces them against what the
 // browser actually painted. The Modify dialog's own words are asserted where the editor is open.
 const BOX_CAPTIONS = ["New", "Apply Change", "Import", "Export", "Refresh"];
-const CEILING_MARKERS = ["no evaluator in v1", "no Else branch", "no functions", "apply is all-or-nothing"];
+// Two different elements carry the four v1 ceilings. renderNotSupported() paints the paragraph with three of
+// them (workspace-global-changes.ts:1023-1039); the fourth is painted inside the Select Subject Area option
+// (workspace-global-changes.ts:970). Splitting them keeps every claim asserted and puts each against the node
+// that actually holds it, which is what CI run 50178433258 proved was wrong.
+const CEILING_NOTE_MARKERS = ["no Else branch", "no functions", "apply is all-or-nothing"];
+const CEILING_OPTION_MARKER = "no evaluator in v1";
+const CEILING_MARKERS = [CEILING_OPTION_MARKER, ...CEILING_NOTE_MARKERS];
+// The Persian half of each ceiling sentence, verbatim from workspace-global-changes.ts:1032/:1034/:1036.
+const FA_CEILING_MARKERS = ["بدون شاخهٔ Else", "بدون تابع", "اعمال همه‌یاهیچ است"];
 // The statement the fixture composes: activity_id is Help's own filter example, and duration_value /
 // percent_complete are the two assignment fields the line 3 register witness drove over HTTP.
 const TARGET_FIELD = "activity_id";
@@ -235,6 +243,7 @@ async function probe(page) {
       captions: list("button").map((b) => text(b)).filter(Boolean),
       labels: list("label").map((l) => ((l.firstChild?.textContent ?? l.textContent) || "").replace(/\\s+/g, " ").trim()),
       ceilings: text(pick("[data-gchange-not-supported]")),
+      subjectOptions: list('[data-gchange-field=\"subject\"] option').map((option) => text(option)),
       notice: { text: text(notice), state: notice?.dataset.state ?? null },
       pageSize: text(pick("[data-gchange-page-size]")),
       headers: list("[data-gchange-list] thead th").map((th) => text(th)),
@@ -578,10 +587,10 @@ async function main() {
         assert(painted.captions.includes("Modify"), "no row carries Help's Modify action");
         assert(painted.headers.slice(0, 5).includes("Name"), `the register table lost Help's Name column: ${JSON.stringify(painted.headers)}`);
       }
-      assert(painted.ceilings !== null, "the ceilings note is missing, so the window reads as full parity");
-      for (const marker of CEILING_MARKERS) {
-        assert((painted.ceilings ?? "").includes(marker), `the ceiling ${JSON.stringify(marker)} is no longer stated on screen`);
-      }
+      // The ceilings are not asserted here: renderNotSupported() is part of renderEditor()'s body
+      // (workspace-global-changes.ts:1011), so the definitions list this scenario reads has no such node, and
+      // CI run 50178433258 failed on the product behaving exactly as written. Scenario 3 asserts all four
+      // ceilings on the Modify tab, where the product paints them; this scenario keeps the register-read claims.
       assert(painted.fileInput, "Import has no file input behind it, so Help's step 3 is unreachable");
       await capture(page, "01-box-captions");
       return { route, captions: painted.toolbarLabels, rows: painted.list.length, ceilings: painted.ceilings, headers: painted.headers };
@@ -637,6 +646,15 @@ async function main() {
       for (const caption of ["Add statement", "Save specification", "Move up", "Move down", "Paste", "Delete", "Copy"]) {
         assert(painted.captions.includes(caption), `the Modify dialog does not paint ${JSON.stringify(caption)}`);
       }
+      // The window must state what v1 cannot do before it is asked to write anything. Three ceilings come from
+      // the paragraph renderNotSupported() paints, the fourth from the Select Subject Area option.
+      assert(painted.ceilings !== null, "the Modify tab states no v1 ceilings, so the window reads as full parity");
+      for (const marker of CEILING_NOTE_MARKERS) {
+        assert((painted.ceilings ?? "").includes(marker),
+          `the ceiling ${JSON.stringify(marker)} is not stated on the Modify tab: ${JSON.stringify(painted.ceilings)}`);
+      }
+      assert((painted.subjectOptions ?? []).some((option) => (option ?? "").includes(CEILING_OPTION_MARKER)),
+        `no subject option states ${JSON.stringify(CEILING_OPTION_MARKER)}: ${JSON.stringify(painted.subjectOptions)}`);
       assert(painted.statements.length === 0 && painted.clipboard === "empty",
         `a new draft is not empty: ${JSON.stringify({ statements: painted.statements.length, clipboard: painted.clipboard })}`);
       // A draft carries no statement until Help's procedure adds one, so the field lists are the
@@ -1052,9 +1070,13 @@ async function main() {
       const persianShare = fa.captions.filter((caption) => /[؀-ۿ]/.test(caption ?? "")).length;
       assert(persianShare >= fa.captions.length - 2, `only ${persianShare} of ${fa.captions.length} captions are Persian: ${JSON.stringify(fa.captions)}`);
       assert((fa.headers ?? []).some((header) => /[؀-ۿ]/.test(header ?? "")), `the table headers stayed English: ${JSON.stringify(fa.headers)}`);
-      assert(fa.ceilings !== null && /[؀-ۿ]/.test(fa.ceilings), `the ceilings note is not localised: ${JSON.stringify(fa.ceilings)}`);
       await openDefinition(page, composedId, fa);
       const editor = await settle(page, (state) => state.definitionId === composedId);
+      // The ceilings note is a Modify-tab node, so its Persian form is read from the editor, not the list.
+      assert(editor.ceilings !== null && /[؀-ۿ]/.test(editor.ceilings), `the ceilings note is not localised: ${JSON.stringify(editor.ceilings)}`);
+      for (const marker of FA_CEILING_MARKERS) {
+        assert((editor.ceilings ?? "").includes(marker), `the Persian ceilings note drops ${JSON.stringify(marker)}: ${JSON.stringify(editor.ceilings)}`);
+      }
       assert(editor.statements.length === 2, `the Persian editor shows ${editor.statements.length} statements`);
       assert(editor.statements.every((row) => row.parameter !== null), "the Parameter chooser disappeared under rtl");
       await capture(page, "13-persian-register");
