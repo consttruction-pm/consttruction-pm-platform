@@ -1,5 +1,5 @@
-generated_utc=2026-12-17T19:45:23Z
-working_head=95b8d79a93e7ea8314caae0aefe1784104493e0f
+generated_utc=2026-12-17T20:00:46Z
+working_head=d99079f6df5b62841729e4775f6ae4f94bf01c8a
 artifacts:
   d8d22cf3ccf2d32f31c07209a95466215d27eb8baceaacb9cf3fec7ba70d8e3a  497  .gitattributes
   1d38973f6a2b2a1defc2425d3484719de3363097a305c87a1e65175a0a0f789d  69357  assistant-native-enabled-premerge-a1c97cbd8.json
@@ -54,12 +54,14 @@ artifacts:
   a21bc7272ec7310c176b4bb672d2a3d27d062430283324a5d4f8c6584ccdce30  4696  assistant-native-race2-before.md
   c35215b55e6293704d52563b3a2a546f9893291fc489bc4b976f7f724b50b0b5  67952  assistant-native-race3-before.json
   b68eaa2dcf6742b8e9fca7343136d618464f52c3eefbf56cfd1d92412c3cf1b2  5476  assistant-native-race3-before.md
+  776f742117fe65b75831d816fba8fcc605b47a519f5b4d6350b4f2aed2b26bb2  10731  assistant-ram-threshold-disclosure.md
   108701ba329368f1f8ccb2c1609b125ace41ed99a3412c8c56cc0e565ec3c24f  2848  assistant-readbacks-H6.md
   c561a0f795ff64f30c5fbcaebc1de4eea891bca396df6c826980c274e5351a71  632  logs/assistant-paint-control-console.log
   83a013dd911d092c0d7403aa87f8ed9eca8eb0a8dce0cbd1b09151303e951003  2413  logs/assistant-ram-controls-console.log
   2ebb7953418b0074c7fbb99490136920a24c1801d6d40a26c12cb5246fab1202  3666  logs/assistant-ram-sensitivity-console.log
   214a90c7e2e56df83c9383238d461058d05d3470da17e2ff8600b557d662f472  2079  logs/assistant-skip-itemize-console.log
   d679b132120f00ded48624f9ee79346406155f10106c6660b0b217a32011c37e  2109  logs/assistant-trio-H6-console.log
+  634bd95a5c39761ace53a8e7c7ce3584eec228cc1ce4c8814f3c761f69d49e59  3002  logs/h7/ram-sensitivity.log
   7862b4c4efb00805c4d54b19a4743a42b59ffa99733102c7c3568235bee9d2f9  75  logs/partition-control-H2.log
   eca547d07ade5007e0c4239a0cdf3d1bcd8bff640413c1b1830865480198dda8  2179  logs/plant-readback-control-H5.log
   98231609971a276e9c1485c719045a5b8fc235eb76bbea65d5f4239fa8852218  2364  logs/plant-readback-control-H6.log
