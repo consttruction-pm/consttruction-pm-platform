@@ -608,6 +608,9 @@ ledger pairs for each leg plus the runs they superseded, the witness/contract/co
   green at `2acdd67dcdfe063947c16c328cb160538189e1cd`, archived in `logs/ci-checks-2acdd67dc.txt`
   (contexts `test (3.11)`, `test (3.12)`, `test (3.13)`, four `typecheck (apps/*)`, `web` and
   `Vercel Preview Comments`).
+  The record's own head is archived the same way at logs/ci-checks-8c29d068d.txt: eight checks, every one
+  completed and success, with no web context, because that head changes only docs/ and the path filter of the
+  web workflow matches apps/web/** — the condition this record disclosed rather than discovered afterwards.
 - The RAM-threshold question is answered in `assistant-ram-threshold-disclosure.md`: the only lowered gate
   in this bundle is 2.0 GB → 1.5 GB for the *chunked* legs, and the sensitivity comparison holds the result
   constant across the threshold — `RAM_SENS_VERDICT=PASS identical counts (78 passed, 188 skipped, no

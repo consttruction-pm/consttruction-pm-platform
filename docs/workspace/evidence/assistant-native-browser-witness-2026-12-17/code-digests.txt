@@ -1,5 +1,5 @@
-generated_utc=2026-12-17T21:21:29Z
-working_head=abab29aed19343095c3731dde3c0054fececbb0b
+generated_utc=2026-12-17T22:02:25Z
+working_head=8c29d068d77b41d8d06999bfccbe5a4ad56f3731
 artifacts:
   d8d22cf3ccf2d32f31c07209a95466215d27eb8baceaacb9cf3fec7ba70d8e3a  497  .gitattributes
   1d38973f6a2b2a1defc2425d3484719de3363097a305c87a1e65175a0a0f789d  69357  assistant-native-enabled-premerge-a1c97cbd8.json
@@ -62,6 +62,7 @@ artifacts:
   214a90c7e2e56df83c9383238d461058d05d3470da17e2ff8600b557d662f472  2079  logs/assistant-skip-itemize-console.log
   d679b132120f00ded48624f9ee79346406155f10106c6660b0b217a32011c37e  2109  logs/assistant-trio-H6-console.log
   5a24d47f2ee2b5d147db8af689df6195ab415b4cd6b775131b73c32fc95bdc0b  1696  logs/ci-checks-2acdd67dc.txt
+  16695334c4918ae1c4ae31db62736214431b2a788eed1ee59d19d323589ec609  1640  logs/ci-checks-8c29d068d.txt
   634bd95a5c39761ace53a8e7c7ce3584eec228cc1ce4c8814f3c761f69d49e59  3002  logs/h7/ram-sensitivity.log
   e17125a303ab5c13b4321515f02946fab910810fc8b5fe4c4e74c1ece3a30251  701  logs/landing-proof-d7a09bf2c.txt
   7862b4c4efb00805c4d54b19a4743a42b59ffa99733102c7c3568235bee9d2f9  75  logs/partition-control-H2.log
@@ -75,7 +76,7 @@ artifacts:
   45af65adf077d3710f32123165d3e44dacd31f5d31611a07fed61cfe6c0e67c4  358  logs/ram-sens-low.txt
   6e95c516ad1c9f77f1a497d9cd8363a207d763015a3a8e9107d564b58e076fd8  3648  logs/ram-sensitivity.log
   855f95151c9804f6c94b5bc2a94317061df7b00f20689bd9ec05550f876f70c2  110  logs/record-quote-mutant-control.log
-  03df6611cd672b7490d668ca75740a51c4d69f3f522d8d6e6219c25f5cf1f9c0  333  logs/record-quote-scan.log
+  53d327e7394b407d2b0fd215cf3e6d1c0286f51be419102d7427feed568ca60a  337  logs/record-quote-scan.log
   4bbfb082fdf8e184d96c4655b123b5e01694791d8d128f90574f2927b0c5e5e4  452  logs/skip-itemize-control-H6.log
   8383c2e88b1d4929eb1782c99afd35d680ff688b9656c34c92b6ca6e0b6332be  2764  logs/suite-sum-H2.log
   a25fdb57b98c343da48d72cd72c8be74b0f4a0ca5983b92c7914acab3da4c14c  206579  logs/webtest-H6.log
