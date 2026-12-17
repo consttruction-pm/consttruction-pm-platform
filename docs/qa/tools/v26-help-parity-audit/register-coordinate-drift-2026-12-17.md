@@ -137,14 +137,24 @@ gates on a repair instrument that re-measures a written claim (`register-coordin
 on any single classifier's verdict. `ANN_ABSENT` is not a verdict either — an annotation can legitimately name a
 symbol that lives in the file the *next* clause cites — so every flagged coordinate still has to be read.
 
-The provenance of the matrix's citations was measured before any repair was planned, by a throwaway script kept as
-local evidence (`cb45-provenance.mjs`; it carries the same negative control as the census — a planted fake citation
-traces to zero sources, a real one traces to its register): **all 211 unique coordinates in
-`help-coverage-matrix.tsv` (326 written citations, 0 orphans) come verbatim from `help-topic-verdicts.tsv`**, and the
-census classifies both ledgers into identical buckets (326 coordinates, 39 shorthand, drift 189) even though one has
-150 rows and the other 974. That fixes where CB-45 must work: repairing the generated matrix would be overwritten by
-the next build, so the repair belongs in the topic register, followed by `build-help-coverage-matrix.mjs` and a
-re-census of both.
+The provenance of the matrix's citations was measured before any repair was planned, by a script that carries the same
+negative control as the census — a planted fake citation traces to zero sources, a real one traces to its register. On
+that pre-repair tree **all 211 unique coordinates in `help-coverage-matrix.tsv` (326 written citations, 0 orphans) came
+verbatim from `help-topic-verdicts.tsv`**, and the census classified both ledgers into identical buckets (326
+coordinates, 39 shorthand, drift 189) even though one has 150 rows and the other 974. That fixed where CB-45 had to
+work: repairing the generated matrix would be overwritten by the next build, so the repair belongs in the topic
+register, followed by `build-help-coverage-matrix.mjs` and a re-census of both.
+
+Those step-1 numbers describe a tree this unit then edited, so the instrument is committed (`register-provenance.mjs`)
+and the measurement was repeated on the merged tree: `logs/register-provenance-merged.log` reports
+`coordinates=249 orphan_not_in_any_committed_source=0`, `STATES line-exists=241 file-unresolved=8`, 327 written
+citations across 974 matrix rows, and `source topic-verdicts coords=249` — the provenance claim survives the repair
+exactly: every coordinate the generated matrix carries still spells out of the topic register, and nothing was authored
+in the generator. Compared against the pre-repair matrix at `92ad02a03` (237 unique, 327 written) the repair retained
+155 literals, replaced 82 and introduced 94; the written-citation count is unchanged because the repair re-anchored
+existing citations instead of adding any. The 8 `file-unresolved` coordinates are bare basenames — e.g.
+`pages.txt:5320-5325`, which several corpora share — and are recorded here rather than silently dropped, because a
+basename that resolves to more than one file cannot be judged by this instrument at all.
 
 ## Controls that fired
 
@@ -276,8 +286,12 @@ same column. The register is therefore a row-wise union, and line 3's pointer-re
 past merge from its own parents. Replaying `dee8e8ca8` reproduces the landed register byte for byte (`differing=0` over
 154 lines, `logs/register-merge-union-replay-dee8e8ca8.log`). Its plants fire both ways: a cross-side edit of the same
 evidence cell — line 3 editing the cell this unit repaired — is refused rather than resolved by preference, and
-reverting one ours-only row to base, the damage a side-losing merge actually does, is detected. `cb45-provenance.mjs`
-stays session-side; the scripts that gate every merge live in the repo, the script that produced this one number does not. The two derived tables were not merged by hand at all: both were regenerated from the merged
+reverting one ours-only row to base, the damage a side-losing merge actually does, is detected. Keeping `cb45-provenance.mjs` session-side was the original call, on the reasoning that only the scripts
+gating every merge belong in the repo.
+That reasoning is retired here: the owner's line-management rule is that the evidence and the instrument that produced it
+both live on GitHub, and a journal that cites a file nobody else can open is a citation to nothing. The script is now
+`register-provenance.mjs` in this directory — it takes an optional repo root and otherwise self-locates like the other
+four — and the merged-tree measurement it produced is committed with it. The two derived tables were not merged by hand at all: both were regenerated from the merged
 registers, so `build-toolbar-parity.mjs --check` and `build-help-coverage-matrix.mjs --check` pass on the merge commit
 itself.
 
@@ -351,8 +365,15 @@ the overlap between main's 192 changed paths and this unit's paths is zero, and 
 
 `origin/main` was therefore merged into the branch (`17af73cde`, no conflict), and the two measuring instruments were
 re-run on the combined tree rather than trusted to carry: `logs/residual-scope-17af73cde.log` reports the topic
-register at `coordinates=412 flagged=179 rows_involved=84` and the toolbar register at `151/78/19` — byte-for-byte the
-same verdict counts as the pre-merge run — and `logs/delivery-scope-17af73cde.log` re-measures the boundary at
-`PATHS modified=22` (the unit's 20 plus those two logs), still every path under `docs/qa/`, with all five
-generator/checker legs ok on the new head, including `ROW_CITES ok head=17af73cde checks=16 red=0`, and the suite row
-still exactly one changed row in two listed cells.
+register at `coordinates=412 flagged=179 rows_involved=84` and the toolbar register at `151/78/19` — the same verdict
+counts as the pre-merge run — and `logs/delivery-scope-17af73cde.log` re-measures the boundary at `PATHS modified=22`
+(the unit's 20 plus those two logs), still every path under `docs/qa/`, with all five generator/checker legs ok on the
+new head, including `ROW_CITES ok head=17af73cde checks=16 red=0`, and the suite row still exactly one changed row in
+two listed cells.
+
+Moving `register-provenance.mjs` in with its run log made the final delivery boundary 25 paths, again all under
+`docs/qa/` (`logs/delivery-scope-2026-12-17-final.log`, which is one of the 25 it counts). CI then ran on
+`e05030d37` — the merged tree, not the pre-merge branch — and every check came back green: `test (3.11)`,
+`test (3.12)`, `test (3.13)`, the four `typecheck` legs and the preview, which is the merged-tree compile/typecheck
+claim for the 9 `apps/web` files folded in from main. The commit that lands these paragraphs adds only the paths listed
+above, and its checks are recorded on the pull request rather than here.
