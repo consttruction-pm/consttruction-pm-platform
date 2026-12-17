@@ -1,6 +1,7 @@
 {
  "instrument": "stage-evidence-line4",
- "utc": "2026-12-17T15:48:55Z",
+ "utc": "2026-12-17T15:50:33Z",
+ "digest_basis": "sha256 over the bytes as committed (LF). Git stores these blobs LF-only; a Windows checkout with core.autocrlf=true rewrites them to CRLF, and hashing such a working copy will not reproduce these digests - use `git cat-file blob HEAD:docs/deploy/evidence/line4/2026-12-17/<name>` instead.",
  "row_window": "## 2026-12-16 20:15Z",
  "document_blob_at_staging": "2e8e48e5e0c9596b38c799affeef1b2c7793da02",
  "cited_in_rows_58_59": [

@@ -5,7 +5,8 @@ instruments that wrote them. The rows are the narrative; this directory is the r
 number published in the audit document can be checked against the file that produced it.
 
 `MANIFEST.json` lists the set with a byte count and a sha256 for each file, the citation list read out of the
-document itself, and the document blob the set was staged against.
+document itself, and the document blob the set was staged against. Digests are over the committed (LF) bytes; on a
+ checkout, hash  rather than the working copy.
 
 | File | Role |
 | --- | --- |
