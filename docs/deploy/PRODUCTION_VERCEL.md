@@ -6181,3 +6181,119 @@ Of the 4 cross-day window headings in main before this one, the newest is `2026-
 2026-12-17 10:47Z; this row opens 2026-12-17 11:23Z. main's 6,094 lines are all still present in order, the additions
 are 79 non-blank lines and they all sit in this one new row 59, and the committed blob measures 6,183
 LF lines and 537,098 bytes over 59 `## ` rows
+
+## 2026-12-17 17:25Z -> 2026-12-17 18:26Z — an evidence-only landing still gets its own production build, and for once the alias serves the landing commit itself
+
+Row 59 asked which of the three documented hostnames serves main. This row asks what a landing
+costs when it changes no code, no document and no setting: PR #2521 added 15 files under
+`docs/deploy/evidence/line4/2026-12-17/` and modified the manifest and the README there, and the
+audit document's blob was the same before the merge and after it. The pipeline treated that commit
+exactly like a code change, which is the cheaper half of the answer. The interesting half is that
+the alias, for the first time in this line's four witnesses, served the landing commit itself - and
+that this says something about how fast other lines merge, not about how Vercel works.
+
+1. **The gate is the head's own census.** The census for head `292994089` is
+`census-2481-292994089-1797531649.json`: 8 check rows, 7 of them GitHub Actions, 66 steps executed
+against 66 declared, no row in progress, none red, no payment annotation, read at
+2026-12-17T18:11:20Z. 37 preconditions and 25 controls passed in
+`merge-carry-2521-1797531072.json`, and the merge reply named the squash
+`d024bfad2587b7d0baae1e7c44b2f1f69c5127b0` with `merged: true`. The slowest row was `test (3.11)`
+at 949 s, and the four typecheck rows together took 251 s, which is what fifteen evidence files
+cost at the gate. The document this row lives in was untouched by that PR: blob `2e8e48e5e0`,
+537,098 bytes, 6,183 LF lines, 59 `## ` rows, identical to main on both sides of the merge.
+
+2. **Two superseded runs, and both failures were in my instruments.** Two runs of that gate are
+published with their reasons in their file names, and both failures were mine rather than the
+branch's. `merge-carry-2521-1797528340.superseded-pre-merge-head-and-unretried-body-read.json`
+still pinned the head from before main moved to `4f632c80d`, and its `gh api` body read was a
+single shot, so one TLS drop made `pr_body_on_github_is_the_verified_file` red.
+`merge-carry-2521-1797530334.superseded-git-fetch-flap.json` had 36 of 37 preconditions true and
+all 25 controls true and failed only on `fetch_returned_without_error`, because this host dropped a
+one-shot `git fetch origin +refs/heads/main:refs/remotes/origin/main`. The fetch now tries up to
+four times ten seconds apart and records how many tries the accepted read needed, which was 1; the
+body read retries the same way, and the accepted run's reply was 5,075 bytes with sha256
+`8d24fb0680b9`, equal to the posted file byte for byte. The flapping did not end with those runs:
+two `gh api` calls at 18:21Z died with `dial tcp 140.82.121.5:443 ... connectex`, which is why a
+red on this host is a retry question before it is a content question.
+
+3. **The landing wrote nothing outside the evidence directory.**
+`landing-proof-carry-2521-1797531908.json` reports PASS with 25 gating verdicts, 21 controls and 0
+drift items: one parent (`4f632c80d`), tree `3ffefa6570` equal to the `merge-tree` prediction, the
+landed path set equal to the 17 published paths, every path under the evidence directory, all 17
+landed blobs surviving the squash byte for byte, the document and
+`src/construction_pm/deployment/migrations.py` (blob `bfab7e1ec493`) unchanged, the 33 first-pass
+manifest entries present and unrewritten, and `receiving_tip_is_landing` true, meaning main had not
+moved between the merge and the proof.
+
+4. **A build came 5.920 s later, as if those files were application code.** The production build
+`dpl_9mAh7q8bB8Cz4BiQjLT9zexCYmWC` was created at 2026-12-17T18:21:47Z, 5.920 s after the landing
+commit, started building at 18:21:50Z and reported READY at 18:22:57Z - 67.7 s of build work for a
+commit containing nothing but evidence files. That makes four dispatch measurements in this
+document: row 58's 5 s and 6 s, row 59's 6.3 s, the #2519 cycle's 5.348 s, and this one. The three
+most recent of them come from landings whose diffs were documents and evidence rather than code, so
+the dispatch interval is not a function of what changed: an evidence-only landing is not free, it
+costs a full build and a full alias move. What is *not* measured here is why: Vercel's ignore step
+was not read, and the claim is only that nothing in front of this line's builds excluded 15 files
+under `docs/deploy/evidence/`.
+
+5. **The alias served the landing commit itself, and that is the window, not the mechanism.** The
+alias resolved on the first attempt at 2026-12-17T18:26:03Z to that deployment, and `vercel ls`,
+over a window of 60 rows, reports its commit as `d024bfad2` - the landing itself - with
+`commits_between_served_and_main` 0. Earlier witnesses on this line could only reach the weaker
+verdict `alias_serves_a_build_covering_the_landing`: 18 minutes after #2519 merged, the alias
+pointed at `dpl_59Sph5s4CQdJ5jGcC8XE9hEAgC5P` serving `48a0738c7`, because a different commit had
+arrived on main in the meantime and the alias follows main rather than any one PR. Here nothing
+merged between 18:21:42Z and 18:26:03Z, 261 s apart, so the strongest alias statement this line has
+made is a product of the window rather than of the pipeline, and it doubles as a measurement of how
+quickly other lines land. The witness therefore keeps the two pointer comparisons out of gating:
+`post-landing-witness-carry-2521-1797531923.json` reports 19 gating verdicts, 2 drift items and 23
+controls.
+
+6. **The `/login` edge was still empty 188.9 s after the build went ready.** At 18:26:07Z, 188.9 s
+after the build went ready, `GET /login` on the alias returned **MISS** with `age: 0`: 22,054
+bytes, body sha256 `d9c226465e6e`, equal to `apps/web/login.html` on main (22,054 bytes, blob
+`87aaf6b8494c`, read through `git cat-file`). The repeat 20.8 s later was `HIT age=20` on the same
+object. Four reads now tell four different stories about one mechanism: 136 s after a build on
+2026-12-16 the entry was empty, 2.55 h after the #2515 build it was a HIT 325 s old, the #2519
+witness found it 154 s old, and here it was empty again 188.9 s after this build. Rows 58 and 59
+established the shape - promotion does not seed the entry, a fetch does, and `cache-control:
+no-store` does not evict it - and this row supplies the number that shape implies but had not
+shown: an entry can still be absent nearly three minutes after a build, which means nobody outside
+this instrument had fetched `/login` on the alias in that window.
+
+7. **The served runtime did not move.** `GET /api/health/ready` on the alias answered 200
+`status=ready`, **version 57, tables 160, `current_hash d5b70e8416cb1233`**, identical field for
+field to the baseline in `post-landing-witness-2519-1797526644.json`, with `revision_items` 1 and
+`structural_items` 0. A build was dispatched and the alias moved to the landing commit, while the
+deployed database description did not change by a single item: the landing had no schema
+consequence because it issued no DDL, and this row issues none either.
+
+8. **The bundle is re-derivable from the landed blobs.** This PR carries the second staging block:
+16 files, being the #2521 cycle's own instruments and witnesses - the merge gate with both
+superseded runs and the census files those runs read, the landing proof, the production witness,
+the Actions watcher, the PR-body filler, the published body text and the template it was projected
+from, and the stager itself. The manifest on the branch then lists 64 entries over 715,226 bytes,
+and the second revision block preserves the first as history while binding the document blob this
+row produces. Publishing the discarded runs beside the accepted one is the point: a reader who
+wants to check the 5.920 s dispatch figure has to be able to see which reads were thrown away and
+why. `post-landing-witness-carry-2521-1797531923.json` recomputes every digest over the bytes git
+stores and found 0 mismatches across 48 entries on main at `d024bfad2`, with 50 files in the
+directory - so the published numbers are re-derivable from the tree, not just asserted.
+
+9. **Boundaries.** Read-only throughout: 3 host-path GETs on one hostname in the witness
+(`/api/health/ready`, and `/login` twice carrying the tag `line4-witness-carry-2521`), two `vercel`
+CLI reads (`inspect`, `ls`), and local git reads; `writes_performed` in
+`post-landing-witness-carry-2521-1797531923.json` is the empty list. No production setting was
+altered, no DDL was issued, no env file was opened, and no secret appears in any artifact or in
+this text - the gate scanned 50 evidence files over 561,925 bytes with 0 hits and compiled 21 of 21
+Python instruments clean. No other line's unit, branch or file was touched, and `git merge-tree`
+predicted no conflict because nothing outside `docs/deploy/evidence/` and this document is in the
+diff. Two caveats, stated where they bite: the hostname-to-deployment mapping through `vercel
+inspect` is still untrustworthy, as row 59 found, so every identity claim above rests on the HTTP
+reads and the `vercel ls` commit column; and the 188.9 s since-ready figure is a difference between
+two timestamps Vercel itself emitted, not a local stopwatch.
+
+Of the 4 cross-day window headings in main before this one, the newest is `2026-12-16 20:15Z`
+ending 2026-12-17 10:47Z; this row opens 17:25Z. main's 6,183 lines are all still present in order,
+the additions are 104 non-blank lines and they all sit in this one new row 60, and the committed
+blob measures 6,299 LF lines and 546,647 bytes over 60 `## ` rows
