@@ -11,6 +11,10 @@
  *
  * The negative controls are load-bearing: the scan must flag an injected `status:` literal, and the plant
  * must record a condition it measured as red. A check that cannot fail is the defect this unit is fixing.
+ *
+ * A third class arrived with the plant itself: forcing a red by throwing abandoned the row's turn in flight,
+ * and the next row graded the page that left. The forced red is now deferred to the end of its own body, and
+ * every red in a planted leg has to be attributable to a plant or to the clean leg on the same head.
  */
 import { readFileSync } from "node:fs";
 import { join, dirname } from "node:path";
@@ -19,7 +23,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   HARNESS_RECORD_FIELDS, assertionFailure, collidingFields, isPlantedFailure, ledgerCollisions,
-  makeExpect, plantCoverage,
+  makeExpect, plantAttribution, plantCoverage, takePlant,
 } from "./witness-control.mjs";
 import { parseModule, registeredScenarioIds, scanScenarioBodies } from "./witness-scan.mjs";
 
@@ -46,46 +50,66 @@ test("an un-planted expectation runs the real assertion path", () => {
   assert.equal(sink.length, 0, "an un-planted row must not write control evidence");
 });
 
-test("a plant records the condition it measured, green", () => {
+test("a plant records the condition it measured and waits for the body to finish", () => {
   const sink = [];
-  const expect = makeExpect({ plantIds: new Set(["S2-RACE"]), sink: (r) => sink.push(r) });
-  assert.throws(() => expect(true, "the raced submit could not run", "S2-RACE"), (error) => {
-    assert.ok(error.message.startsWith("ASSERTION_FAILED: PLANTED_EXPECTATION_FAILED: S2-RACE"), error.message);
-    assert.match(error.message, /came back green/);
-    assert.match(error.message, /the raced submit could not run/);
-    return true;
-  });
+  const pending = { id: null, message: null };
+  const expect = makeExpect({ plantIds: new Set(["S2-RACE"]), sink: (r) => sink.push(r), pending });
+  // Throwing here is the defect this rule replaced: the row abandoned a turn in flight and the next row
+  // graded a page the harness had half-run.
+  assert.equal(expect(true, "the raced submit could not run", "S2-RACE"), true,
+    "a plant must not abort its own scenario body");
   assert.equal(sink.length, 1);
   assert.equal(sink[0].scenario, "S2-RACE");
   assert.equal(sink[0].un_planted_result, "green");
   assert.equal(sink[0].un_planted_failure, null);
+  assert.equal(pending.id, "S2-RACE");
+  assert.match(pending.message, /^PLANTED_EXPECTATION_FAILED: S2-RACE/);
+  assert.match(pending.message, /came back green/);
+  assert.match(pending.message, /the raced submit could not run/);
+  assert.ok(isPlantedFailure(pending.message), "the forced red must stay distinguishable from a product red");
+  const claimed = takePlant(pending, "S2-RACE");
+  assert.ok(claimed.includes("PLANTED_EXPECTATION_FAILED"));
+  assert.equal(pending.id, null, "a claimed plant must not survive into the next row");
+  assert.equal(takePlant(pending, "S2-RACE"), null, "the same plant cannot fire twice");
+});
+
+test("a plant armed without a pending slot is refused", () => {
+  // Without the slot the only way to force a red is to abandon the row mid-body, which is the leak.
+  assert.throws(() => makeExpect({ plantIds: new Set(["S2-RACE"]), sink: () => {} }),
+    /PLANT_NEEDS_PENDING_SLOT/);
+  assert.doesNotThrow(() => makeExpect({ plantIds: new Set(), sink: () => {} }),
+    "an un-planted run needs no slot");
 });
 
 test("a plant measures a red condition instead of claiming one", () => {
   const sink = [];
-  const expect = makeExpect({ plantIds: new Set(["S5-HEALTH"]), sink: (r) => sink.push(r) });
-  assert.throws(() => expect(false, 'the health block claims " + json(health) + "', "S5-HEALTH"), (error) => {
-    assert.match(error.message, /came back red/);
-    return true;
+  const pending = { id: null, message: null };
+  const expect = makeExpect({
+    plantIds: new Set(["S5-HEALTH"]), sink: (r) => sink.push(r), pending,
   });
+  assert.equal(expect(false, 'the health block claims " + json(health) + "', "S5-HEALTH"), true);
   assert.equal(sink.length, 1);
   assert.equal(sink[0].un_planted_result, "red");
   assert.ok(
     String(sink[0].un_planted_failure).startsWith("ASSERTION_FAILED:"),
     `the recorded failure must come from the assertion path, got ${sink[0].un_planted_failure}`,
   );
+  assert.match(pending.message, /came back red/);
 });
 
-test("a plant list reds every named row and leaves the others alone", () => {
+test("a plant list contradicts every named row and leaves the others alone", () => {
   const sink = [];
+  const pending = { id: null, message: null };
   const expect = makeExpect({
-    plantIds: new Set(["S2-RACE", "S1-UNKNOWN"]),
-    sink: (r) => sink.push(r),
+    plantIds: new Set(["S2-RACE", "S1-UNKNOWN"]), sink: (r) => sink.push(r), pending,
   });
   for (const id of ["S2-RACE", "S1-UNKNOWN"]) {
-    assert.throws(() => expect(true, `planted ${id}`, id), /PLANTED_EXPECTATION_FAILED/);
+    assert.equal(expect(true, `planted ${id}`, id), true);
+    // Each row's body ends before the next row starts, which is how the driver claims them.
+    assert.match(takePlant(pending, id), new RegExp(`PLANTED_EXPECTATION_FAILED: ${id}`));
   }
   assert.equal(expect(true, "not planted", "S1-STORE"), true);
+  assert.equal(takePlant(pending, "S1-STORE"), null, "an un-planted row cannot inherit a plant");
   assert.deepEqual(sink.map((record) => record.scenario), ["S2-RACE", "S1-UNKNOWN"]);
 });
 
@@ -187,34 +211,52 @@ test("a planted name that never fires is reported instead of counted", () => {
 });
 
 test("the harness's forced red stays distinguishable from a product red", () => {
-  // Only a planted abort gets the surface re-mounted; a product red has to leave the page exactly as the
-  // surface left it, or the witness would hide the state it is supposed to be reporting on.
+  // Attribution depends on this: the wrapper may only excuse a red the plant itself wrote, and a product red
+  // has to keep reporting the page exactly as the surface left it.
   const sink = [];
-  const expect = makeExpect({ plantIds: new Set(["S2-RACE"]), sink: (r) => sink.push(r) });
-  let planted = null;
-  try {
-    expect(true, "the raced submit could not run: {}", "S2-RACE");
-  } catch (error) {
-    planted = String(error.message);
-  }
+  const pending = { id: null, message: null };
+  const expect = makeExpect({ plantIds: new Set(["S2-RACE"]), sink: (r) => sink.push(r), pending });
+  expect(true, "the raced submit could not run: {}", "S2-RACE");
+  const planted = takePlant(pending, "S2-RACE");
   assert.ok(planted, "the plant stopped forcing its row red");
-  assert.ok(isPlantedFailure(planted), `a plant must be recognisable as one: ${planted.slice(0, 80)}`);
+  assert.ok(isPlantedFailure(assertionFailure(planted)), "the message a row throws must read as a plant");
   assert.equal(isPlantedFailure(assertionFailure("an ordinary product red")), false,
-    "a product red would be mistaken for a plant, so the next row gets reset for no reason");
+    "a product red would be mistaken for a plant, so its red could be excused from attribution");
 });
 
-test("every turn-hosting surface can re-mount, and fired plants are tracked", () => {
-  // The rules are only real if the driver still calls them; a rewritten phase can silently drop either,
-  // which is the same class of defect as the collision rule living where no leg could reach it.
-  assert.equal(count(driverSource, "plantedFired.add(id)"), 1,
+test("the driver defers every forced red to the end of its own row", () => {
+  // These anchors are the isolation rule itself. A phase rewrite that drops one silently returns the leg to
+  // the behaviour that made S2-PROPOSALS red against a page the harness had left mid-turn.
+  assert.equal(count(driverSource, "const forced = takePlant(plantPending, id);"), 1,
+    "the driver no longer claims its plant after the body finishes");
+  assert.equal(count(driverSource, "if (forced) throw new Error(assertionFailure(forced));"), 1,
+    "a claimed plant that is never thrown cannot make the row red");
+  assert.equal(count(driverSource, "takePlant(plantPending, id);"), 2,
+    "a row that threw before forcing must still clear the slot");
+  assert.equal(count(driverSource, "plantedFired.add(record.scenario)"), 1,
     "the driver stopped recording which plants fired, so coverage would be invented");
-  assert.equal(count(driverSource, "await current.remount()"), 1,
-    "the driver stopped re-mounting after a planted abort");
-  for (const anchor of ["setRemount(workbench,", "setRemount(workspace,", "setRemount(fallback,",
-    "setRemount(workspaceFallback,"]) {
-    assert.equal(count(driverSource, anchor), 1, `${anchor} is missing, so that surface leaks into its next row`);
+  for (const gone of ["setRemount", "plant_surface_reset", "current.remount"]) {
+    assert.equal(count(driverSource, gone), 0, `${gone} is back: re-mounting repaired the page instead of `
+      + "leaving it where a passing row would have left it");
   }
-  const dropped = driverSource.replace("setRemount(workspace,", "MUTANT_no_remount(workspace,");
-  assert.notEqual(count(dropped, "setRemount(workspace,"), 1,
-    "this check cannot notice a surface losing its re-mount, so it would pass by absence");
+  const dropped = driverSource.replace("if (forced) throw new Error(assertionFailure(forced));", "");
+  assert.notEqual(count(dropped, "if (forced) throw new Error(assertionFailure(forced));"), 1,
+    "this check cannot notice the forced red going missing, so it would pass by absence");
+});
+
+test("a plant-leg red is only a finding when the clean leg cannot explain it", () => {
+  const armed = ["S0-COMPOSED", "S1-UNKNOWN", "S2-RACE"];
+  assert.deepEqual(plantAttribution({ fired: armed, cleanReds: [], plantReds: [...armed] }),
+    { unexplained: [], attribution: "CLEAN" });
+  // The exact shape this head produced before the rule existed: a fourth row, red for a harness reason.
+  const leak = plantAttribution({ fired: armed, cleanReds: [], plantReds: [...armed, "S2-PROPOSALS"] });
+  assert.deepEqual(leak.unexplained, ["S2-PROPOSALS"]);
+  assert.equal(leak.attribution, "CONTAMINATED");
+  // A row already red in the clean leg on the same head is a product finding, not contamination.
+  assert.deepEqual(plantAttribution({ fired: ["S2-RACE"], cleanReds: ["S3-SCAN"], plantReds: ["S3-SCAN", "S2-RACE"] }).unexplained,
+    [], "a pre-existing product red must not be reported as harness leakage");
+  assert.deepEqual(plantAttribution({ plantReds: ["S2-RACE"] }).unexplained, ["S2-RACE"],
+    "a red with no plant behind it and no clean-leg history is never explained by absence");
+  assert.deepEqual(plantAttribution({ fired: ["S2-RACE"], plantReds: ["S2-RACE", "S2-RACE"] }),
+    { unexplained: [], attribution: "CLEAN" }, "a repeated row name cannot inflate the count");
 });

@@ -23,43 +23,88 @@ export function assertionFailure(message) {
   return `${ASSERTION_PREFIX}: ${message}`;
 }
 
+/** Marks the red a plant forced, so a harness abort stays distinguishable from a product red. */
+export const PLANT_FAILURE_MARK = "PLANTED_EXPECTATION_FAILED";
+
+export function isPlantedFailure(message) {
+  return String(message ?? "").includes(PLANT_FAILURE_MARK);
+}
+
 /**
  * Builds the driver's `expect`.
  *
  * `sink` receives one record per planted scenario. The un-planted assertion is executed through the same
  * path a product red takes, so `un_planted_result` measures what the page really did rather than guessing
- * that it "probably" passed; the plant then forces the row red, because a green ledger has to be capable of
- * being contradicted. The thrown message carries the `ASSERTION_FAILED` prefix on purpose: a product red
- * leaves the run to measure the remaining surfaces, so a plant list can prove several rows red in one leg.
+ * that it "probably" passed; the row is then forced red, because a green ledger has to be capable of being
+ * contradicted.
+ *
+ * The forced red is deferred to the end of the body through `pending`, and a plant armed without that slot
+ * is refused. Throwing at the first planted assertion used to abandon the row mid-flight: `S2-RACE` left its
+ * raced submit in flight, and the next workspace row graded a page the aborted row had half-run. A row that
+ * runs to completion and is *then* forced red leaves the surface exactly where the same row leaves it when
+ * it passes, so no per-surface repair of the page is needed and no following row can inherit the plant.
  */
-export function makeExpect({ plantIds = new Set(), sink = () => {} } = {}) {
+export function makeExpect({ plantIds = new Set(), sink = () => {}, pending = null } = {}) {
+  if (plantIds.size && !pending) throw new Error("PLANT_NEEDS_PENDING_SLOT: a plant must not abort its row");
   return function expect(condition, message, scenarioId) {
     if (plantIds.has(scenarioId)) {
       let measured;
+      let failure = null;
       try {
         if (!condition) throw new Error(assertionFailure(message));
-        measured = { un_planted_result: "green", un_planted_failure: null };
+        measured = "green";
       } catch (error) {
-        measured = {
-          un_planted_result: "red",
-          un_planted_failure: String(error instanceof Error ? error.message : error).slice(0, 400),
-        };
+        measured = "red";
+        failure = String(error instanceof Error ? error.message : error);
       }
       sink({
         scenario: scenarioId,
-        ...measured,
+        un_planted_result: measured,
+        un_planted_failure: failure,
         observed: String(message).slice(0, 400),
         at: new Date().toISOString(),
       });
-      throw new Error(assertionFailure(
-        `PLANTED_EXPECTATION_FAILED: ${scenarioId} ran the un-planted assertion through the real path and it ` +
-        `came back ${measured.un_planted_result}; the plant makes this row fail so a green ledger cannot be ` +
-        `vacuous. Measured observation: ${measured.un_planted_failure ?? String(message).slice(0, 400)}`,
-      ));
+      if (!pending.id) {
+        pending.id = scenarioId;
+        pending.message = plantFailureText(scenarioId, measured, failure ?? String(message));
+      }
+      return true;
     }
     if (!condition) throw new Error(assertionFailure(message));
     return true;
   };
+}
+
+/** The text a forced red carries, so the ledger names the condition the plant contradicted. */
+export function plantFailureText(scenarioId, unPlantedResult, message) {
+  return `${PLANT_FAILURE_MARK}: ${scenarioId} ran the un-planted assertion through the real path and it `
+    + `came back ${unPlantedResult}; the plant forces this row red at the end of its body, so a green ledger `
+    + `cannot be vacuous and no following row inherits an abandoned turn. Measured observation: `
+    + `${String(message).slice(0, 400)}`;
+}
+
+/**
+ * Claims the deferred red for the row whose body just finished. Returns null for every other row, and can
+ * only be claimed once, so a plant cannot survive into the row after the one it was armed for.
+ */
+export function takePlant(pending, scenarioId) {
+  if (!pending || pending.id !== scenarioId) return null;
+  const message = pending.message;
+  pending.id = null;
+  pending.message = null;
+  return message;
+}
+
+/**
+ * Every red in a planted leg has to be explainable: either the plant contradicted that row, or the same row
+ * was already red in the clean leg on the same head. Anything else measured the harness, not the product,
+ * which is exactly how a planted abort used to turn an unrelated row red while the ledger still read as a
+ * three-row control.
+ */
+export function plantAttribution({ fired = [], cleanReds = [], plantReds = [] } = {}) {
+  const explained = new Set([...fired, ...cleanReds]);
+  const unexplained = [...new Set(plantReds)].filter((id) => !explained.has(id)).sort();
+  return { unexplained, attribution: unexplained.length ? "CONTAMINATED" : "CLEAN" };
 }
 
 /** The keys a body tried to publish, and which of them the harness owns. */
@@ -82,13 +127,6 @@ export function ledgerCollisions(rows, fields = HARNESS_RECORD_FIELDS) {
     }
   }
   return out;
-}
-
-/** Marks the red a plant forced, so a harness abort stays distinguishable from a product red. */
-export const PLANT_FAILURE_MARK = "PLANTED_EXPECTATION_FAILED";
-
-export function isPlantedFailure(message) {
-  return String(message ?? "").includes(PLANT_FAILURE_MARK);
 }
 
 /**

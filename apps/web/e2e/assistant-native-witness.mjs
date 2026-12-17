@@ -30,7 +30,7 @@
  * a read-only copy of the SQLite file the running server holds. A scenario passes only when the
  * sources agree.
  *
- * Non-vacuity, in eight parts:
+ * Non-vacuity, in nine parts:
  *   - phase B replays the same surface against a runtime that does not compose the turn surface,
  *     where the honest outcome is a 503 and a disclosed fallback, so "ANSWERED" cannot be the
  *     only verdict this driver is capable of producing;
@@ -55,10 +55,13 @@
  *   - the workspace panel is re-mounted underneath an in-flight answer (a rail window switch repaints
  *     the shell that mounts it), so an "answered" verdict cannot be earned by a page that only shows
  *     the answer when nothing else happened to move.
- *   - a surface re-mounts after a planted row of its own aborts mid-body, so a forced red cannot leave a
- *     turn in flight for the next row to mistake for its own: that is how planting S2-RACE turned
- *     S2-PROPOSALS red against a stale read row in the same leg, which measured the harness rather than
- *     the product.
+ *   - a planted row is forced red only after its own body has run to completion (`takePlant`), so a
+ *     contradicted row cannot leave a turn in flight for the next row to grade. Re-mounting the surface
+ *     instead of deferring the red was the weaker rule, and it leaked: planting S2-RACE left the workspace
+ *     panel open on a page no user transition produced, and S2-PROPOSALS went red against that state.
+ *   - a red in a planted leg must be attributable: the trio wrapper compares the planted leg's `red_rows`
+ *     with the clean leg's on the same head and refuses the stage if a row went red that the plant never
+ *     contradicted and the clean leg did not already report.
  *
  * Usage:
  *   CUBI_CHROME_NO_SANDBOX=1 node e2e/assistant-native-witness.mjs
@@ -75,7 +78,7 @@ import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { Page, launchChrome, startManagedRuntime, gitHead, artifactsDir, pinWorkspaceLanguage } from "./preview-e2e.mjs";
 import { commandContractError, sourceToolContract } from "./assistant-contract.mjs";
-import { HARNESS_RECORD_FIELDS, assertionFailure, collidingFields, isPlantedFailure, makeExpect, plantCoverage } from "./witness-control.mjs";
+import { HARNESS_RECORD_FIELDS, assertionFailure, collidingFields, makeExpect, plantCoverage, takePlant } from "./witness-control.mjs";
 
 const PROJECT_ID = "preview-rps-01";
 const TURN_CONTRACT = "ai-assistant-turn.v1";
@@ -164,21 +167,20 @@ const plantedFired = new Set();
 let plantReport = { fired: [], unreached: [...plantIds] };
 
 /**
- * A plant aborts its own body, which can leave the surface mid-turn: the raced read a planted `S2-RACE`
- * submitted was still in flight when the next workspace row looked for its own turn, and graded a stale row.
- * A surface that hosts several scenarios registers how to re-mount itself so a forced red cannot contaminate
- * the row after it.
+ * A plant contradicts a row without abandoning it: the forced red waits in this slot until the body that
+ * earned it has finished, so the surface the next row inherits is the surface a passing row would have left.
+ * `takePlant` clears the slot, which is what keeps a plant from surviving into the row after its own.
  */
-function setRemount(current, remount) {
-  current.remount = remount;
-  return current;
-}
+const plantPending = { id: null, message: null };
 
 // The rule lives in witness-control.mjs so `npm test` can execute it against every scenario body and every
 // planted row on each push, instead of waiting for one browser leg to trip over it.
 const expect = makeExpect({
   plantIds,
-  sink: (record) => plantedChecks.push(record),
+  // A plant counts as fired the moment it contradicts an assertion that really ran, not only when its row
+  // later goes red: a planted row that also hits a product red has still been contradicted.
+  sink: (record) => { plantedChecks.push(record); plantedFired.add(record.scenario); },
+  pending: plantPending,
 });
 
 function surface(record) {
@@ -196,6 +198,10 @@ async function scenario(current, id, name, body) {
     // showed an executed-read sentence where the pass/fail column belongs. Driver mistakes abort.
     const clash = collidingFields(detail);
     if (clash.length) throw new Error(`DRIVER_FIELD_COLLISION ${id}: ${clash.join(", ")}`);
+    // Only now may a plant contradict this row: the body ran every assertion it owns, so nothing after it
+    // inherits a half-submitted turn.
+    const forced = takePlant(plantPending, id);
+    if (forced) throw new Error(assertionFailure(forced));
     const record = {
       id, surface: current.id, name, status: "pass", duration_ms: Date.now() - started,
       // Every body's own key list is published, so a coverage instrument can prove the collision rule was
@@ -209,8 +215,8 @@ async function scenario(current, id, name, body) {
     return record;
   } catch (error) {
     const message = String(error instanceof Error ? error.message : error);
-    const planted = isPlantedFailure(message);
-    if (planted) plantedFired.add(id);
+    // A row that threw before it could force its own plant must not hand that plant to the next row.
+    takePlant(plantPending, id);
     const record = {
       id, surface: current.id, name, status: "fail", duration_ms: Date.now() - started,
       error: message,
@@ -218,11 +224,6 @@ async function scenario(current, id, name, body) {
     scenarios.push(record);
     current.scenarios.push(record);
     log(`  FAIL ${id}: ${message.slice(0, 240)}`);
-    if (planted && typeof current.remount === "function") {
-      await current.remount();
-      record.plant_surface_reset = true;
-      log(`  RESET ${id}: re-mounted the document so a forced red cannot be graded onto the next row`);
-    }
     // A product assertion that went red is a finding about the surface, not a broken driver: the
     // remaining surfaces still have to be measured on the same head, so only a harness error aborts.
     if (!message.startsWith("ASSERTION_FAILED")) throw error;
@@ -733,14 +734,6 @@ async function runEnabledPhase() {
       30000,
     );
     await page.waitForSelector("#aiw-transcript", "workbench transcript region");
-    // Sign-in is cookie-backed by now, so a re-mount needs only the document and its form. A planted row
-    // aborts mid-body, and the row after it must not grade a page the aborted row left half-submitted.
-    setRemount(workbench, async () => {
-      await page.navigate(`${runtime.baseUrl}/ai-workbench?project=${PROJECT_ID}&lang=en`,
-        "#aiw-command-form", "workbench re-mounted after a planted row");
-      await page.waitForSelector("#aiw-transcript", "workbench transcript after a planted row");
-      await useSurface(page, workbench);
-    });
 
     await scenario(workbench, "S1-EMPTY", "an empty conversation renders no assistant claim", async () => {
       const view = await page.evaluate(`(() => ({
@@ -1208,18 +1201,6 @@ async function runEnabledPhase() {
     await pinWorkspaceLanguage(page, "en");
     await page.waitFor(`Boolean(document.querySelector("#cp-ai-assistant-chat"))`,
       "workspace assistant panel mounted", 30000);
-    // The pinned locale is the user's stored choice, so a re-mount does not have to set it again; the shell
-    // and the panel do, because a planted row can abort while its own turn is still in flight.
-    setRemount(workspace, async () => {
-      await page.navigate(`${runtime.baseUrl}/app`, `[data-project-id="${PROJECT_ID}"]`,
-        "project register after a planted row");
-      await page.click(`[data-project-id="${PROJECT_ID}"]`);
-      await page.waitFor(`Boolean(document.querySelector("[data-desktop-shell]"))`,
-        "workspace shell after a planted row", 30000);
-      await page.waitFor(`Boolean(document.querySelector("#cp-ai-assistant-chat"))`,
-        "workspace assistant panel after a planted row", 30000);
-      await useSurface(page, workspace);
-    });
 
     await scenario(workspace, "S2-MOUNT", "the rail opens the chat panel and the actions panel together", async () => {
       const rail = await page.evaluate(`(() => {
@@ -1691,11 +1672,6 @@ async function runFallbackPhase() {
       "fallback command form",
       30000,
     );
-    setRemount(fallback, async () => {
-      await page.navigate(`${runtime.baseUrl}/ai-workbench?project=${PROJECT_ID}&lang=en`,
-        "#aiw-command-form", "fallback workbench after a planted row");
-      await useSurface(page, fallback);
-    });
     await scenario(fallback, "S5-FALLBACK", "the unmounted surface refuses, and the panel says so out loud", async () => {
       const { before } = await ask(page, fallback,
         { form: "#aiw-command-form", field: "#aiw-command-input" }, "/risk.identify {}");
@@ -1741,16 +1717,6 @@ async function runFallbackPhase() {
     await pinWorkspaceLanguage(page, "en");
     await page.waitFor(`Boolean(document.querySelector("#cp-ai-assistant-chat"))`,
       "workspace assistant panel", 30000);
-    setRemount(workspaceFallback, async () => {
-      await page.navigate(`${runtime.baseUrl}/app`, `[data-project-id="${PROJECT_ID}"]`,
-        "project register (fallback) after a planted row");
-      await page.click(`[data-project-id="${PROJECT_ID}"]`);
-      await page.waitFor(`Boolean(document.querySelector("[data-desktop-shell]"))`,
-        "workspace shell (fallback) after a planted row", 30000);
-      await page.waitFor(`Boolean(document.querySelector("#cp-ai-assistant-chat"))`,
-        "workspace assistant panel (fallback) after a planted row", 30000);
-      await useSurface(page, workspaceFallback);
-    });
     await scenario(workspaceFallback, "S6-REFUSED", "the workspace panel reports unavailability instead of answering", async () => {
       const { before } = await ask(page, workspaceFallback,
         { form: ".cp-ai-chat-form", field: ".cp-ai-chat-input" }, "/risk.register_read {}");
@@ -1793,6 +1759,7 @@ function writeReport(report) {
   const payload = JSON.stringify(report, null, 2);
   writeFileSync(join(outDir, "assistant-native.json"), payload);
   writeFileSync(join(evidenceDir, `assistant-native-${report.label}.json`), payload);
+  const redRows = scenarios.filter((item) => item.status === "fail");
   const lines = [
     "# Native assistant browser witness - " + report.label,
     "",
@@ -1852,15 +1819,16 @@ function writeReport(report) {
       "; fired: " + (report.planted_fired?.length ? report.planted_fired.join(",") : "none") +
       "; never reached by this composition: " +
       (report.planted_unreached?.length ? report.planted_unreached.join(",") : "none"),
-    "- rows re-mounted after a planted abort: " +
-      (scenarios.filter((item) => item.plant_surface_reset).map((item) => item.id).join(",") || "none"),
+    "- planted rows, each forced only after its own body finished: " +
+      ([...new Set(plantedChecks.map((item) => item.scenario))].sort().join(",") || "none"),
+    "- red rows in this leg: " + (redRows.map((item) => item.id).sort().join(",") || "none"),
     "- scenario rows carrying a published body field list: " +
       scenarios.filter((item) => item.returned_fields).length + " of " + scenarios.length,
     ""
   ];
   writeFileSync(join(evidenceDir, `assistant-native-${report.label}.md`), lines.join("\n"));
   const verdictPath = join(evidenceDir, `verdict-${report.label}.json`);
-  const reds = scenarios.filter((item) => item.status === "fail");
+  const reds = redRows;
   const verdict = {
     verdict: report.status === "passed" ? "PASS" : "FAIL",
     label: report.label,
@@ -1874,6 +1842,8 @@ function writeReport(report) {
     plant_coverage: (report.planted_unreached ?? []).length ? "INCOMPLETE" : "COMPLETE",
     scenarios_pass: scenarios.filter((item) => item.status === "pass").length,
     scenarios_fail: reds.length,
+    // Named, not counted: a planted leg may only go red on rows the plant itself contradicted.
+    red_rows: reds.map((item) => item.id).sort(),
     scenario_rows: scenarios.length,
     rows_publishing_returned_fields: scenarios.filter((item) => item.returned_fields).length,
     surfaces: Object.fromEntries(surfaces.map((item) => [item.id, item.verdict ?? "UNVERDICTED"])),

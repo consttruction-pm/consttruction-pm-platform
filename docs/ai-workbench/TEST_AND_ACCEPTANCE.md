@@ -247,12 +247,17 @@ rows are registered only by the uncompounded composition, so `CUBI_PLANT=S2-RACE
 enabled leg fired two plants and silently ignored the third while the ledger still described a three-row
 control; `plantCoverage()` now publishes `planted_fired` and `planted_unreached` separately, prints
 `PLANT_UNREACHED=...`, and the fallback composition runs its own planted leg so the forced-red path is proved
-in both compositions. And a plant aborts its own body, which is a state change: planting `S2-RACE` stopped
-that row immediately after its raced submit, the turn stayed in flight, and the next workspace row read the
-newest turn, found the stale read, and reported `S2-PROPOSALS` red as "the panel executed a mutation" — a red
-that measured the harness. Each turn-hosting surface now registers how to re-mount itself, `scenario()`
-re-mounts after one of its *own* planted rows aborts and marks the row `plant_surface_reset`, and a product
-red is deliberately left alone, because it has to report the page exactly as the surface left it.
+in both compositions. A plant also used to change the page: forcing the red by throwing abandoned the row
+mid-body, so planting `S2-RACE` stopped it right after its raced submit, that turn stayed in flight, and the
+next workspace row graded the stale state and reported `S2-PROPOSALS` red — a red that measured the harness.
+Re-mounting the surface did not repair it either; the DOM was new, the in-flight turn was not. So the rule is
+now stated where it belongs: a plant never interrupts its row. `makeExpect` records the measured condition and
+defers the forced red through a pending slot that `scenario()` claims with `takePlant` only after the body has
+run every assertion it owns, and clears on the failure path so a plant cannot survive into the row after its
+own. A planted row therefore leaves the surface exactly where a passing row would leave it. Each verdict also
+publishes `red_rows`, and the trio wrapper compares a planted leg against the clean leg on the same head: a red
+that neither its own plant contradicted nor the clean leg already reported refuses the stage as
+`PLANT_ATTRIBUTION_REFUSED` instead of being published as a product finding.
 
 ## 5. Enterprise environment journey (same browser run)
 
