@@ -22,6 +22,7 @@ from .ai_action_bid_tools import build_bid_dependencies
 from .ai_action_compliance_tools import build_compliance_dependencies
 from .ai_action_coaching_tools import build_coaching_dependencies
 from .ai_action_risk_tools import build_risk_dependencies
+from .ai_action_team_tools import build_team_dependencies
 from .ai_action_report_intelligence_tools import ReportToolDependencies
 from .ai_action_runtime import AIActionRuntimeError
 from .ai_action_tool_registry import build_ai_action_tools
@@ -38,6 +39,7 @@ from .budget_persistence import SQLiteBudgetStore
 from .cost_api import CostAPI
 from .cost_application import CostApplicationService
 from .cost_persistence import SQLiteCostStore
+from .enterprise_task_sqlite_repository import SQLiteEnterpriseTaskRepository
 from .form_builder_api import FormBuilderAPI
 from .form_builder_repository import SQLiteFormBuilderRepository
 from .gateway_audit_sqlite import SQLiteGatewayAuditSink
@@ -230,6 +232,17 @@ def main() -> None:
         authorization_policy=policy,
         project_access=project_access,
     )
+    # The Enterprise task register is the one store whose adapter takes a connection without
+    # running a statement, so unlike the procurement and compliance registers this composes on
+    # the connector too: the assistant briefs the same rows the task API serves, and initialize()
+    # is the explicit CREATE TABLE IF NOT EXISTS every other connector store already calls.
+    connector_tasks = SQLiteEnterpriseTaskRepository(conn)
+    connector_tasks.initialize()
+    connector_teams = build_team_dependencies(
+        tasks=connector_tasks,
+        authorization_policy=policy,
+        project_access=project_access,
+    )
 
     tools = build_ai_action_tools(
         idempotency_store=idempotency_store,
@@ -245,6 +258,7 @@ def main() -> None:
         risks=connector_risks,
         coaching=connector_coaching,
         bids=connector_bids,
+        teams=connector_teams,
     )
     register_tools_as_capabilities(registry, tools)
 
