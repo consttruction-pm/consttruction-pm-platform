@@ -70,6 +70,7 @@ from construction_pm.ai_action_compliance_tools import (
 from construction_pm.ai_action_risk_tools import build_risk_dependencies
 from construction_pm.ai_action_coaching_tools import build_coaching_dependencies
 from construction_pm.ai_action_bid_tools import build_bid_dependencies
+from construction_pm.ai_action_team_tools import build_team_dependencies
 from construction_pm.ai_action_report_intelligence_tools import ReportToolDependencies
 from construction_pm.ai_action_project_plan_tools import build_project_plan_create_tool
 from construction_pm.ai_action_boundary import AIActionApprovalPolicy
@@ -2450,6 +2451,19 @@ def open_preview_runtime(
             authorization_policy=policy,
             project_access=project_access,
         )
+        # The task register the coordination tools read is the same connection and table the
+        # Enterprise Task HTTP boundary below serves, so a brief and a window edit cannot disagree
+        # about a status. The constructor holds the connection without running a statement and
+        # initialize() is idempotent, which is what lets this surface compose here where the
+        # SQLite-only registers could not.
+        task_repository = SQLiteEnterpriseTaskRepository(connection)
+        task_repository.initialize()
+        ai_team_dependencies = build_team_dependencies(
+            tasks=task_repository,
+            authorization_policy=policy,
+            project_access=project_access,
+            clock=PreviewClock().now,
+        )
         ai_action_runtime = AIActionRuntime(
             store=action_store,
             permission_adapter=permission_adapter,
@@ -2581,6 +2595,7 @@ def open_preview_runtime(
                     # projects it measured stay exactly as imported.
                     coaching=ai_coaching_dependencies,
                     bids=ai_bid_dependencies,
+                    teams=ai_team_dependencies,
                 ),
                 project_plan_tool,
             ),

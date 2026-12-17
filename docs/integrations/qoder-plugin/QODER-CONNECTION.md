@@ -244,12 +244,14 @@ the Identity and lets the last per-call token expire on its own. Write capabilit
    `cubi/project_select` with `revision_id`); without it the refusal is
    `GATEWAY_REVISION_REQUIRED`, which is correct behaviour but is a usability cliff for the plugin.
 5. **What Qoder discovers is the connector's surface, not the assistant's.** The connector now
-   registers 34 capabilities: the 26 `form_*` tools, `project.comparison`, and the seven `report.*`
-   ids added when the report family was composed into `mcp_server_cli.main()`. Of those 34, a
-   `write`-level member discovers 31 — `form_publish`, `form_update` and `form_workflow` are withheld
-   by the grant check. The schedule, calendar and global-change tools — the remainder of
-   [ASSISTANT_TOOL_REGISTRY.md Table D](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/docs/integrations/qoder-plugin/ASSISTANT_TOOL_REGISTRY.md)
-   — still reach the native CUBI assistant and the production composition but not the connector, so a
+   registers 47 capabilities: the 26 `form_*` tools, `project.comparison`, the seven `report.*`
+   ids added when the report family was composed into `mcp_server_cli.main()`, and the 13
+   capability-family ids of
+   [ASSISTANT_TOOL_REGISTRY.md Table E](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/docs/integrations/qoder-plugin/ASSISTANT_TOOL_REGISTRY.md)
+   (`compliance.*`, `risk.*`, `coaching.*`, `procurement.*`, `team.*`). Of those 47, a `write`-level
+   member discovers 44 — `form_publish`, `form_update` and `form_workflow` are withheld by the grant
+   check — and a `read`-level member discovers 40. The schedule, calendar and global-change tools — the remainder of
+   Table D — still reach the native CUBI assistant and the production composition but not the connector, so a
    Qoder prompt cannot ask for `management.report` today even though the platform can run it.
    Exposing the rest of Table D over the connector is a scope decision for the owner, not an
    oversight to patch silently. The reverse `qoder.agent.*` tools stay internal-only in every

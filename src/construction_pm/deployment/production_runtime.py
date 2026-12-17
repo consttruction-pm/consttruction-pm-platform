@@ -93,6 +93,7 @@ from ..form_builder_api import FormBuilderAPI
 from ..ai_action_form_tools import FormToolDependencies
 from ..ai_action_risk_tools import build_risk_dependencies
 from ..ai_action_coaching_tools import build_coaching_dependencies
+from ..ai_action_team_tools import build_team_dependencies
 from ..coaching_persistence import PostgresCoachingSessionStore
 from ..ai_action_report_intelligence_tools import ReportToolDependencies
 from ..ai_gateway import CapabilityRegistry, UniversalCapabilityGateway
@@ -1624,6 +1625,19 @@ class ProductionRuntime:
             project_access=project_access,
         )
 
+        # The Enterprise task register is the store this deployment can compose where the
+        # procurement and field-operation registers cannot: PostgresEnterpriseTaskRepository only
+        # holds the connection in __init__ and its schema arrives with the migration registry, so
+        # nothing here runs a statement while the request proxy is still unbuilt (CB-15). One
+        # repository object serves both the task HTTP boundary and the assistant's brief, so a
+        # window edit and a coordination answer cannot disagree about a status.
+        task_repository = PostgresEnterpriseTaskRepository(connection)
+        ai_team_dependencies = build_team_dependencies(
+            tasks=task_repository,
+            authorization_policy=policy,
+            project_access=project_access,
+        )
+
         ai_action_runtime = AIActionRuntime(
             store=ai_action_store,
             permission_adapter=ai_permission_adapter,
@@ -1673,6 +1687,7 @@ class ProductionRuntime:
                 # this registry simply lacks the three procurement capabilities rather than
                 # answering from an invented RFQ.
                 bids=None,
+                teams=ai_team_dependencies,
                 activity_api=activity_api,
                 activity_delete=ActivityDeleteDependencies(
                     activity_repository=activity_repository,
@@ -2271,7 +2286,8 @@ class ProductionRuntime:
         self.api_app = EnterpriseTaskHttpMiddleware(
             self.api_app,
             EnterpriseTaskApplicationService(
-                PostgresEnterpriseTaskRepository(connection),
+                # The object the coordination tools read, not a second adapter over the same table.
+                task_repository,
                 lifecycle_api,
             ),
         )
