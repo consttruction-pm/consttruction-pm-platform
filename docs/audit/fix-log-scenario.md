@@ -57,7 +57,8 @@ in `ci.yml`.
 | id | what blocks it | disposition |
 | --- | --- | --- |
 | SC-06 deployed-Preview walkthrough | the sign-in wall on the official Preview deployment (same finding the structure line logged); the managed local runtime is what this line exercises | queued — needs an owner-carried session; the probe script runs unchanged against `CUBI_PREVIEW_URL` |
-| SC-31 page witness on the refused row | the browser window: the leg needs Chrome and the served workspace, and this host has read 1.52–1.59 GB free against the calibrated 2.66 GB floor | queued — the assertions are written and selector-checked against the dialog markup, and the unit's own entry records what is witnessed without them; the leg runs in the same window the armed SC-18w queue is waiting for |
+| SC-31/SC-32 page witness: the refused row, its sentence, and the record list | the browser window: the leg needs Chrome and the served workspace, and this host has read 1.52–2.21 GB free with 0.60–0.77 GB of commit available against the calibrated 2.66 GB floor | queued as one leg — SC-31's 23 DOM assertions and SC-32's 33 lines are written into the same S12 scenario, both selector-checked statically, and the unit entries record what is witnessed without them; the leg runs in the window the armed SC-18w queue is waiting for, and the row closes when its log is parked in SC-32's evidence folder |
+| Scenario suite beyond the touched files on the SC-31/SC-32 heads | the full backend suite is a one-hour leg this host cannot hold while the witness queue is armed, and the CI substitute is blocked by the repository's Actions billing state, not by the code | queued — the touched-file subset is the running substitute (9 new pins plus the eleven scenario/audit files), and the full suite is measured on the merged tree; no claim in either unit rests on it |
 
 ## Unit log
 
@@ -2172,4 +2173,112 @@ because the audit file is inside the checker’s scope and a self-counting entry
 itself stays at 152 rows / 84 blind. The scanned-file count does move, 36 → 39, and every added file is a row-free
 addition: `tests/test_scenario_manual_deletion_kinds.py`, `apps/web/src/scenario-reasons.ts` and its test are inside
 the checker’s scope filter and carry no cite of their own.
+
+### SC-32 — the records the merge leaves behind are listed, on the screen and on the paper (list + pins, 2026-12-15)
+
+The clause is the one SC-31 read: printed page 113 of 187 ends its *Not in Reflection* entry with “If
+major elements of a project have been deleted from the reflection, you will have to manually delete
+them from the source project if you do not want to keep the elements in the source project.” SC-31 put
+that sentence, with all six kinds it names, on the refused row and once below the grid. Half of the
+instruction was still missing, because “them” is a set of records. The plan has always known which
+ones — `MergePlan.manual_deletions`, shipped on the wire as `manual_deletion_required` — and the
+client’s merge model had no such field, so the list died in `parseMergeResponse` while the dialog’s own
+localized next action read “Delete the listed records from the source project by hand”. Neither the
+screen nor the paper had ever listed a record. This unit is one level below the display defect SC-31
+closed, and it is the difference between an instruction and a work order.
+
+**What moved.** *The boundary*: `apps/web/src/scenario-api.ts` gained the exported
+`ScenarioManualDeletionRecord` type, a `manual_deletion_required` field on `ScenarioMergeResponse`, and
+a parser that reads an absent list as an older payload and refuses a present-but-malformed one, which
+is the same additive shape `next_action_keys` had. *The words*: `apps/web/src/scenario-reasons.ts`
+(88 → 171 lines) stays the single authority and gained a frozen kind table for the four protected
+domains plus `manualDeletionRecordLabel`, `manualDeletionRecordKey`, `manualDeletionRecordLabels` and
+`manualDeletionHeading`. *The two surfaces*: the dialog’s `role="note"` block now carries the sentence,
+a heading that counts, and a `<ul>` of records, and it is rendered outside the table; the difference
+report prints a `<section>` after the bands with the same labels and counts the records in
+`report.counts.manualDeletions`. Nine files changed with 585 insertions and 17 deletions, plus one new
+test module of 247 lines. The merge itself did not move: no plan, operation or refusal changed, and the
+server side is untouched by this unit.
+
+**Why the grid could not have carried this, tested rather than argued.** The grid builds one line per
+*shown* detail and keys its reason map by `(domain, entity_id)`. A record whose details are all hidden
+produces no grid line at all, and one record refused under two bands shares a single reason slot, so a
+surface built on the grid can be complete and still withhold work. The Python pin `test_the_grid_cannot_carry_an_accounting_the_list_can`
+fixtures exactly that pair — hidden details yield `[]` from `ScenarioMergeService._grid` while the plan
+still lists the record, and two bands yield one grid key against two list entries — which is why the
+printout reads the list and not the rows it is printed beside.
+
+**One record, one line; one unknown domain, one fallback.** `manualDeletionRecordKey` folds the
+domain, the entity and — only when it differs — the band, so the same record refused twice is listed
+once, and the same title under two bands is listed twice. A domain the kind table has not met prints
+under its raw code name rather than vanishing: the sheet’s list is a list of kinds, and an unexpected
+domain is information about the engine, not a reason to say nothing. Persian labels keep the project’s
+own data (the title, the ids) and translate only the kind, in both directions of the rule.
+
+**The gate.** `pytest tests/test_scenario_manual_deletion_records.py` — 9 passed in 6.94 s
+(`pytest-sc32.txt`), the module being the cross-language contract itself: wire name in both directions,
+the record keys `_skip` writes against the keys the client declares required and optional, the kind
+table against `NON_DELETABLE_DOMAINS`, the action ids and both of their sentences against the ids the
+service emits, and the two read-sites. The scenario family as the glob collects it — ten
+`tests/test_scenario_*.py` files and the citation-pairing test, eleven files in all — 187 passed, 0
+failed, 0 skipped in 82.82 s (`pytest-scenario-subset.txt`). `python -m py_compile` over the Python this
+unit touches exits 0 (`compile-sweep.txt`). Client: `npm run typecheck` exit 0 with no diagnostics
+(`typecheck.txt`); the four touched client files under `tsx --test` — 81 tests, 81 passed, 0 failed
+(`client-unit-four-files.txt`), of which 17 are new; full `npm test` green in all three legs — 2302, 16
+and 2 passed, 0 failed, exit 0 (`npm-test.txt`), which is SC-31’s 2285 plus exactly the 17 tests this
+unit adds. The full backend suite is not run on this head and is recorded under “Open rows”. This
+worktree’s `apps/web` had no dependencies when the client legs were first attempted — `tsc` was simply
+not there — so the legs above were run after `npm install --prefer-offline` in `apps/web`, whose log is
+parked with the gate scripts rather than claimed as product evidence.
+
+**The instruments were proved to react before they were trusted.** `scripts/sc32-controls.py` runs 14
+negative controls against the fixtures and the pins in memory — rename the payload field on one side,
+drop a domain from the kind table, hide the details of a row, remove an action sentence — and reports
+`CONTROLS PASS` with 0 failures (`controls.txt`), so no pin in this unit is a substring search that
+would also pass on an empty file. The client pins failed twice on their own first run, and both failures
+were the test being wrong about the product rather than the product being wrong: the collapse test
+clicked `[data-scenario-action="collapse-all"]`, which the dialog does not render (the Display-menu item
+is `[data-scenario-display-item]`, the band node is `[data-scenario-action="toggle-band"]`), and the
+empty-plan report test asserted the absence of a class string the report’s own stylesheet contains. Both
+were rewritten against the real markup and made stricter, not looser: the collapse leg now asserts the
+node’s `aria-expanded="false"`, that its rows carry `hidden`, and that the record line survives both;
+the empty-plan leg probes the `<section>` element, the record attribute and the heading words.
+`scripts/sc32-final-gates.py` recomputes the whole set in one pass on this tree — path presence, `node
+--check` on the probe, the read-site probe in the new S12 lines, the compile sweep, the controls, the
+static e2e legs, working-tree hygiene, the census against the recorded base, the fix-log’s own rows, and
+a removed-assertion scanner — and reports `VERDICT: FINAL GATES PASS` over 12 legs (`final-gates.txt`).
+Its scanner is proved before it is trusted: three planted removal lines (an `assert`, a `def test_`, a
+`pytest.raises`) are all three reported, and an added `assert` line is not, after which the real diff
+against this unit’s base reports 0 removed assertion lines. The script’s own first run died in its census
+parser — the match groups were swapped, so it tried to read the word “rows” as a number — which is the
+kind of defect that turns a green matrix into a lie if it is reported instead of fixed; it was corrected
+and the leg now reads rows 517 / blind 307 / `AGREE` 102 and fix-log 152 / 84, matching the base record.
+
+**Witness, and its limit.** The display half is witnessed against a rendered DOM by the mount harness,
+which drives the real click on the real band node and reads back the list, the dedupe, the Persian
+variant, and an older payload that carries no list at all. The browser probe is not yet run on this head:
+the S12 leg of `apps/web/e2e/projects-scenario-e2e.mjs` gained 33 lines that tie the on-screen list to
+the same preview’s payload — one line per refused record, each carrying a reference, the deleted activity
+named by kind, by title and by activity id, and a heading whose number and grammar agree with the list —
+and those lines are checked statically by `scripts/sc32-e2e-static.cjs`: the module parses, each touched
+`page.evaluate` body parses on its own after its `${…}` holes are filled, all four rendered attributes
+exist in the client source, and five planted parse mutations all fail to parse, which is what stops the
+“body parses” leg from being vacuous (`e2e-static.txt`, 20 checks, `VERDICT: STATIC PASS`). Executing the
+leg needs the Chrome-and-server window; it rides the same window as SC-31’s row and the armed SC-18w
+queue, and is carried under “Open rows in this boundary”.
+
+**Census.** This entry is written in the form the checker does not read, and so is every comment this
+unit added to a scanned file. `scripts/sc32-census-delta.py` parks the base blob and the working copy of
+the whole 132-file scenario surface and diffs the enumerator’s rows on a key that excludes line and
+column numbers, because leaving them in makes a moved quote look like a new citation; the first draft of
+this unit’s text did add four rows, three of them blind, and each was rewritten cite-free. What remains
+is rows 516 → 517, blind 307 → 307, `AGREE` 101 → 102: the one new row is the collapse assertion’s own
+pair of the sheet’s expand-or-collapse sentence in the dialog’s test file, which the checker confirms
+against the corpus (`census-delta.txt`). The scanned-file count stays 40 and the fix-log itself stays at
+152 rows / 84 blind, measured after this entry was written (`census-final.txt`).
+
+**Base.** The branch is cut from SC-31’s head rather than from `main`, because the record labels live in
+the module SC-31 introduces; the pull request’s base is that branch and retargets to `main` once it
+lands.
+
 

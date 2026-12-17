@@ -1,0 +1,42 @@
+start 2026-12-16T04:48:41Z tree=78dfb0b00a1dad9290b3213325e5b6a961014e11
+head fa4d020d4d2cd07c3ddc696a8c7ca6dbd0f1c7fb dirty=no
+2026-12-16T04:48:41Z WAIT free=2.61GB load=67% floor=2.66 streak=0
+2026-12-16T04:49:41Z WAIT free=2.62GB load=66% floor=2.66 streak=0
+2026-12-16T04:50:41Z WAIT free=2.74GB load=65% floor=2.66 streak=0
+2026-12-16T04:51:41Z WAIT free=2.78GB load=64% floor=2.66 streak=1
+2026-12-16T04:51:41Z WINDOW_OPEN free=2.78GB
+leg B file set (10): tests\test_scenario_diff.py tests\test_scenario_http_routes.py tests\test_scenario_identity_fields.py tests\test_scenario_manual_deletion_kinds.py tests\test_scenario_manual_deletion_records.py tests\test_scenario_merge.py tests\test_scenario_merge_concurrency.py tests\test_scenario_postgres_runs.py tests\test_scenario_service.py tests\test_scenario_source_links.py
+--- leg A C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\python.exe C:\Users\SAAM FF\AppData\Local\cubi-gates\merge-seq\wt-2480\docs\workspace\evidence\sc32-manual-deletion-record-list-2 start 2026-12-16T04:51:41Z
+all ten touched paths exist                          ok  missing []
+e2e probe parses                                     ok  
+e2e probe reads the record list                      ok  
+python compile sweep                                 ok  
+controls over the pins                               ok  VERDICT: CONTROLS PASS
+static e2e checks                                    ok  VERDICT: STATIC PASS
+working-tree hygiene                                 ok  VERDICT: HYGIENE CLEAN
+   census line: working tree rows 527 files 40 {'AGREE': 112, 'ANCHOR-AGREE': 84, 'GROUP': 24, 'NO-QUOTE': 172, 'NOT-IN-CORPUS': 135} blind 307
+census rows and blind                                ok  rows 527 blind 307 (expected 527/307)
+census kind table                                    ok  {'AGREE': 112, 'ANCHOR-AGREE': 84, 'GROUP': 24, 'NO-QUOTE': 172, 'NOT-IN-CORPUS': 135}
+fix-log rows unchanged by the entry                  ok  {'rows': 152, 'blind': 84}
+removal scanner detects all three planted removals   ok  found 3
+   removed assertion-shaped lines: 0
+no touched test file lost assertion lines            ok  
+legs 12 failed 0
+VERDICT: FINAL GATES PASS
+legA_exit=0
+--- leg B C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\python.exe -m pytest -q tests\test_scenario_diff.py tests\test_scenario_http_routes.py tests\test_scenario_identity_fields.py tes start 2026-12-16T04:51:51Z
+........................................................................ [ 40%]
+........................................................................ [ 80%]
+....................................                                     [100%]
+180 passed in 69.06s (0:01:09)
+legB_exit=0
+--- leg C C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\python.exe -m pytest -q tests/test_help_quote_pairing.py start 2026-12-16T04:53:02Z
+.......                                                                  [100%]
+7 passed in 5.87s
+legC_exit=0
+--- leg D C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\python.exe -m pytest -q tests/test_scenario_manual_deletion_records.py tests/test_scenario_manual_deletion_kinds.py start 2026-12-16T04:53:14Z
+...............                                                          [100%]
+15 passed in 17.47s
+legD_exit=0
+--- leg E npm run typecheck start 2026-12-16T04:53:34Z
+NOTE 2026-12-16T05:20Z this lane was orphaned at leg E: it ran as a background task under the agent shell, and stopping that task killed the process tree (no node.exe survived, log untouched since the leg E start line). The branch then carried main, so the chain was relaunched on 1a6317f02 as carried6. Legs A-D results above are real but describe fa4d020d4, four main commits behind the landing tree.
