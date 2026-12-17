@@ -15,6 +15,7 @@ from .backend_p0.models import BackendScope
 from .p6_baseline_assignment import (
     BASELINE_CURRENT_SOURCE_ROLES,
     BASELINE_SOURCE_BASELINE,
+    P6BaselineAssignmentError,
     P6BaselineAssignmentService,
     require_baseline_role,
     require_baseline_source,
@@ -46,7 +47,7 @@ def _require_permission(
 
 def _require_contract(contract_version: str) -> None:
     if contract_version != P6_BASELINE_ASSIGNMENT_API_VERSION:
-        raise ValueError("BASELINE_ASSIGNMENT_CONTRACT_VERSION_UNSUPPORTED")
+        raise P6BaselineAssignmentError("BASELINE_ASSIGNMENT_CONTRACT_VERSION_UNSUPPORTED")
 
 
 def _require_revision(scope: BackendScope, expected_revision: int) -> None:
@@ -55,9 +56,9 @@ def _require_revision(scope: BackendScope, expected_revision: int) -> None:
         or not isinstance(expected_revision, int)
         or expected_revision < 0
     ):
-        raise ValueError("BASELINE_ASSIGNMENT_REVISION_INVALID")
+        raise P6BaselineAssignmentError("BASELINE_ASSIGNMENT_REVISION_INVALID")
     if expected_revision != scope.project_revision:
-        raise ValueError("BASELINE_ASSIGNMENT_STALE_REVISION")
+        raise P6BaselineAssignmentError("BASELINE_ASSIGNMENT_STALE_REVISION")
 
 
 def _scope_payload(scope: BackendScope) -> dict[str, Any]:
@@ -105,18 +106,18 @@ class P6BaselineAssignmentAPI:
         source_kind = require_baseline_source(source_kind)
         if source_kind == BASELINE_SOURCE_BASELINE:
             if not isinstance(baseline_id, str) or not baseline_id.strip():
-                raise ValueError("INVALID_BASELINE_ID")
+                raise P6BaselineAssignmentError("INVALID_BASELINE_ID")
         else:
             if role not in BASELINE_CURRENT_SOURCE_ROLES:
-                raise ValueError("BASELINE_CURRENT_SOURCE_ROLE_NOT_ALLOWED")
+                raise P6BaselineAssignmentError("BASELINE_CURRENT_SOURCE_ROLE_NOT_ALLOWED")
             if baseline_id not in (None, ""):
                 # Refused rather than normalized away: a caller that sends both a snapshot and
                 # "current project" has a bug, and silently dropping one half of it would store a
                 # choice the operator never made.
-                raise ValueError("BASELINE_CURRENT_SOURCE_BASELINE_FORBIDDEN")
+                raise P6BaselineAssignmentError("BASELINE_CURRENT_SOURCE_BASELINE_FORBIDDEN")
             baseline_id = None
         if not isinstance(replace, bool):
-            raise ValueError("INVALID_REPLACE_FLAG")
+            raise P6BaselineAssignmentError("INVALID_REPLACE_FLAG")
         assignment, replaced = self.service.assign(
             scope,
             role,

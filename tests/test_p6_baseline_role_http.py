@@ -106,6 +106,10 @@ class Harness:
                 ),
                 policy,
             ),
+            # The same service the conversion route reads is what Summarize's current-project choice
+            # resolves through, so this harness also proves Section C's kwarg reaches the direct
+            # constructor and not only the composition.
+            p6_baseline_current_source=current_service,
             p6_baseline_conversion_api=P6BaselineConversionAPI(
                 P6BaselineConversionService(
                     baseline_repository=self.baselines,
@@ -323,4 +327,120 @@ def test_viewer_can_read_summary_but_cannot_assign_or_convert():
         },
     )
     assert status == 403
+    assert "AUTHORIZATION_PERMISSION_DENIED" in json.loads(raw)["code"]
+
+
+# --- the Project Baseline field's second choice, over HTTP (ch. 11 printed p. 11 of 31) --------------
+
+
+def test_the_project_baseline_field_can_be_assigned_the_live_project():
+    harness = Harness()
+    harness.seed()
+    status, _, raw = harness.request(
+        "POST",
+        "/api/projects/p1/p6/baselines/roles/PROJECT/assign",
+        {"expected_revision": 2, "replace": False},
+    )
+    assert status == 200, json.loads(raw)
+    assigned = json.loads(raw)
+    assert assigned["assignment"]["source_kind"] == "CURRENT_PROJECT"
+    # The live project is not a snapshot, so there is no id to store; the choice is the kind itself.
+    assert assigned["assignment"]["baseline_id"] is None
+    assert assigned["assignment"]["assigned_by"] == "u1"
+
+    status, _, raw = harness.request("GET", "/api/projects/p1/p6/baselines/summary")
+    assert status == 200
+    summary = json.loads(raw)
+    project_role = summary["roles"]["PROJECT"]
+    assert project_role["source_kind"] == "CURRENT_PROJECT"
+    assert project_role["baseline_id"] is None
+    assert project_role["name"] is None
+    assert project_role["activity_count"] is None
+
+    status, _, raw = harness.request(
+        "GET", "/api/projects/p1/p6/baselines/roles/PROJECT/history"
+    )
+    assert status == 200
+    history = json.loads(raw)["history"]
+    assert [row["source_kind"] for row in history] == ["CURRENT_PROJECT"]
+
+
+def test_the_live_project_choice_is_refused_for_a_comparison_role():
+    # Help offers "select the current project" only for the Project Baseline field, so the refusal is a
+    # product rule and the route reports it rather than storing a choice nobody can make.
+    harness = Harness()
+    harness.seed()
+    status, _, raw = harness.request(
+        "POST",
+        "/api/projects/p1/p6/baselines/roles/SECONDARY/assign",
+        {"expected_revision": 2, "replace": False},
+    )
+    assert status == 400, json.loads(raw)
+    assert json.loads(raw)["code"] == "BASELINE_CURRENT_SOURCE_ROLE_NOT_ALLOWED"
+    _, _, after = harness.request("GET", "/api/projects/p1/p6/baselines/summary")
+    assert json.loads(after)["roles"]["SECONDARY"] is None
+
+
+def test_a_stored_baseline_still_arrives_on_its_own_path_and_the_role_path_refuses_one():
+    harness = Harness()
+    harness.seed()
+    status, _, raw = harness.request(
+        "POST",
+        "/api/projects/p1/p6/baselines/roles/PROJECT/assign",
+        {"expected_revision": 2, "replace": False, "source_kind": "BASELINE", "baseline_id": "B-1"},
+    )
+    assert status == 400, json.loads(raw)
+    assert json.loads(raw)["code"] == "BASELINE_SOURCE_PATH_MISMATCH"
+
+    status, _, raw = harness.request(
+        "POST",
+        "/api/projects/p1/p6/baselines/B-1/assign",
+        {"role": "PROJECT", "expected_revision": 2, "replace": False},
+    )
+    assert status == 200, json.loads(raw)
+    assert json.loads(raw)["assignment"]["source_kind"] == "BASELINE"
+    assert json.loads(raw)["assignment"]["baseline_id"] == "B-1"
+
+    # Replacing the snapshot with the live project is the same field changing its kind, and it needs
+    # replace, exactly as a snapshot-to-snapshot change does.
+    status, _, raw = harness.request(
+        "POST",
+        "/api/projects/p1/p6/baselines/roles/PROJECT/assign",
+        {"expected_revision": 2, "replace": False},
+    )
+    assert status == 409, json.loads(raw)
+    status, _, raw = harness.request(
+        "POST",
+        "/api/projects/p1/p6/baselines/roles/PROJECT/assign",
+        {"expected_revision": 2, "replace": True},
+    )
+    assert status == 200, json.loads(raw)
+    assert json.loads(raw)["assignment"]["source_kind"] == "CURRENT_PROJECT"
+
+
+def test_a_stale_revision_on_the_role_path_is_a_refusal_not_a_crash():
+    # The boundary refusals moved to the mapped error type, so a CAS miss answers 400 with its code the
+    # same way the snapshot path does; before that they escaped the handler's except clauses.
+    harness = Harness()
+    harness.seed()
+    status, _, raw = harness.request(
+        "POST",
+        "/api/projects/p1/p6/baselines/roles/PROJECT/assign",
+        {"expected_revision": 1, "replace": False},
+    )
+    assert status == 400, json.loads(raw)
+    assert json.loads(raw)["code"] == "BASELINE_ASSIGNMENT_STALE_REVISION"
+
+
+def test_a_viewer_can_read_the_field_but_cannot_assign_the_live_project():
+    harness = Harness(roles=frozenset({"viewer"}))
+    harness.seed()
+    status, _, _ = harness.request("GET", "/api/projects/p1/p6/baselines/summary")
+    assert status == 200
+    status, _, raw = harness.request(
+        "POST",
+        "/api/projects/p1/p6/baselines/roles/PROJECT/assign",
+        {"expected_revision": 2, "replace": False},
+    )
+    assert status == 403, json.loads(raw)
     assert "AUTHORIZATION_PERMISSION_DENIED" in json.loads(raw)["code"]

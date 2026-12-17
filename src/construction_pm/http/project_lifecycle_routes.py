@@ -12499,9 +12499,24 @@ class ProjectLifecycleHttpRoutes:
             operation = "summary"
         elif method == "POST" and remainder == "convert":
             operation = "convert"
-        elif method == "POST" and remainder.endswith("/assign"):
+        elif (
+            method == "POST"
+            and remainder.endswith("/assign")
+            and not remainder.startswith("roles/")
+        ):
+            # ``roles/`` is the role-addressed grammar below; reading it as a snapshot id would hit
+            # the slash guard and refuse a legal request.
             baseline_id = remainder[: -len("/assign")]
             operation = "assign"
+        elif (
+            method == "POST"
+            and remainder.startswith("roles/")
+            and remainder.endswith("/assign")
+        ):
+            # The live-project choice has no snapshot id to put in the path, so the field is
+            # addressed by role instead — the same grammar the history route already uses.
+            role = remainder[len("roles/"):-len("/assign")]
+            operation = "assign-source"
         elif (
             method == "GET"
             and remainder.startswith("roles/")
@@ -12570,6 +12585,32 @@ class ProjectLifecycleHttpRoutes:
             )
 
         try:
+            if operation == "assign-source":
+                # Ch. 11 printed p. 11 of 31 offers the field two kinds of answer, and only one of
+                # them is an addressable snapshot. A stored baseline still arrives on its own id path,
+                # so this path refuses one rather than accepting two spellings of the same choice.
+                kind = payload.get(
+                    "source_kind", BASELINE_SOURCE_CURRENT_PROJECT
+                )
+                if kind != BASELINE_SOURCE_CURRENT_PROJECT:
+                    raise P6BaselineAssignmentError(
+                        "BASELINE_SOURCE_PATH_MISMATCH"
+                    )
+                result = self._p6_baseline_assignment_api.assign(
+                    scope,
+                    role,
+                    None,
+                    expected_revision=payload.get("expected_revision"),
+                    replace=payload.get("replace", False),
+                    auth_context=auth,
+                    source_kind=BASELINE_SOURCE_CURRENT_PROJECT,
+                    contract_version=payload.get(
+                        "contract_version",
+                        P6_BASELINE_ASSIGNMENT_API_VERSION,
+                    ),
+                )
+                return self._json(200, result)
+
             if operation == "assign":
                 if not baseline_id:
                     raise P6BaselineAssignmentError(
