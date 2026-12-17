@@ -642,3 +642,37 @@ watcher end: WATCH_DONE all_completed=true head=5ab4d5891 with 4 runs, 9 jobs, 9
 `all_success=true` (`ci/actions-runs-5ab4d5891.json`), and its Vercel row is
 `success` deployment status success at 2026-12-17T02:39:35Z (`success`, Deployment has completed).
 
+## Merge 10 and the landing head
+
+Merge 10 (`e224d6eca`) is the first move under this branch that carries no code. Main's `a361b145c` — line 5's
+CB-44 register-coordinate repair — took 5 paths, all of them under
+`docs/qa/tools/v26-help-parity-audit/`, and 0 of them is
+shared with the 721 paths this branch changes. The merge is exactly its prediction
+(`tree_equality=yes`, merge tree `4e2b574272d1…` against
+`git merge-tree --write-tree` `4e2b574272d1…`), and `src`, `tests` and `apps` hash identical across it
+(`yes` / `yes` / `yes`), which is the reason merge 9's union and witness
+run 10 describe the tree that lands. That argument was still executed: `tests/p6/test_public_page_proof_parity.py`, the one file in the suite that reads the
+generated tables main repairs, reports `12 passed in 0.76s` at `parity_exit=0`, and
+the two files that read this unit's matrix rows report `51 passed in 2.78s` at `matrix_exit=0`.
+
+The matrix rows were then patched by `tools/patch-tools005-matrix-final.mjs` (the copy that ships in this bundle), which reads every figure above from its
+transcript and refuses without
+`gates/tools005-ci-final-head.txt`. Row 115 renders 6 columns and the delivery row
+4, matching their own headers with escaped pipes counted as text, and the patched file survives its readers:
+`63 passed in 4.15s` at `pytest_exit=0` over
+`tests/p6/test_public_page_proof_parity.py tests/test_tracking_layout_model.py tests/test_tracking_layout_store.py` (`gates/tools005-matrix-patch-witness.txt`).
+
+Remote records, both read from the archive rather than recalled: checks graded `bb702fb6c` at
+`2026-12-17T06:05:18.419Z` — 4 runs, 9 jobs, 94 steps, `all_success=true`,
+all four cited gate names present — and `5` paths sit between that head and `e224d6eca`,
+`0 of them outside docs/`. Vercel on the same OID:
+`success`, Deployment has completed at 2026-12-17T05:48:05Z (https://vercel.com/hasan-28ad/cubi-web-preview/7WKvwtmTAxei3nuQ87Wieq51fg7Q); that is a preview deployment attached to a pushed commit, not
+production, and the row's acceptance still waits on an owner-side witness. Main's own tip `a361b145c` is the control on the old container-pull
+refusal: 3 runs, all_completed=true, all_success=true, 76 steps, with the two names
+it did not trigger disclosed rather than counted as red (`ConstructionPM Web CI, PostgreSQL Integration`).
+
+Landing proceeds by squash from the GitHub side only — no local merge, no push to `main`, no force — from the head that carries this section.
+`gates/tools005-ci-final-head.txt` measures `delta_non_docs_paths=0` between the graded `bb702fb6c` and that head, so the checks still speak for this code. It is
+proved afterwards by `tools/tools005-land-proof.mjs`: landed tree equal to the `git merge-tree` prediction at the pre-merge main, per-file blob identity against this tree, and a
+planted-mismatch control so the equality cannot be vacuous. The tip's own sha and its checks are recorded by the landing pass in `gates/tools005-landing-head.txt`,
+because a commit cannot name itself.
