@@ -27,7 +27,7 @@ test("assistant chat is not advertised with missing translated labels", () => {
 test("assistant chat accepts a language only when every required label has a translation", () => {
   const keys = [
     "title", "description", "messageLabel", "placeholder", "send", "sending",
-    "you", "assistant", "proposalNotice", "readNotice", "requestFailed",
+    "you", "assistant", "proposalNotice", "readNotice", "readUnconfirmed", "requestFailed",
     "serverUnavailable", "staleRevision", "empty", "privacyNotice",
     "translationsUnavailable",
   ];
@@ -45,6 +45,7 @@ test("assistant chat accepts a language only when every required label has a tra
 
 import {
   assistantRecordAwaitsDecision,
+  assistantRecordNoticeKind,
   boundedAIAssistantHistory,
 } from "./ai-assistant-chat.js";
 
@@ -53,6 +54,15 @@ test("an executed read is not described as a proposal awaiting a decision", () =
   assert.equal(assistantRecordAwaitsDecision("action_proposal", true), true);
   // A record that still needs approval is a proposal even if it arrived as an answer.
   assert.equal(assistantRecordAwaitsDecision("answer", true), true);
+});
+
+test("a read is reported as measured only when it returned a citable result", () => {
+  assert.equal(assistantRecordNoticeKind("answer", false, { risks: [] }), "read");
+  assert.equal(assistantRecordNoticeKind("answer", false, null), "unconfirmed");
+  assert.equal(assistantRecordNoticeKind("answer", false, undefined), "unconfirmed");
+  // An approval still waiting on the user keeps its own statement whatever the payload is.
+  assert.equal(assistantRecordNoticeKind("action_proposal", true, null), "proposal");
+  assert.equal(assistantRecordNoticeKind("action_proposal", true, { id: "A-1" }), "proposal");
 });
 
 test("assistant history skips oversized messages and stays within server bounds", () => {

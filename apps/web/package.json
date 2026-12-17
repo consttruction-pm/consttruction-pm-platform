@@ -10,6 +10,8 @@
     "preview:smoke": "node preview-smoke.mjs",
     "test:e2e:preview": "npm run build && node e2e/preview-e2e.mjs",
     "test:e2e:forms": "npm run build && node e2e/form-builder-e2e.mjs",
+    "test:e2e:assistant": "npm run build && node e2e/assistant-native-witness.mjs",
+    "test:e2e:assistant:fallback": "npm run build && node e2e/assistant-native-witness.mjs --fallback",
     "typecheck": "tsc --noEmit",
     "test": "tsc -p tsconfig.test.json && tsx --test src/*.test.ts && node --test preview-server.test.mjs && node --test e2e/harness-selectors.test.mjs",
     "traceability:render": "node scripts/render-traceability.mjs",

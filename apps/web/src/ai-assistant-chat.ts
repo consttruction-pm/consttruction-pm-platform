@@ -14,6 +14,7 @@ type ChatLabels = {
   assistant: string;
   proposalNotice: string;
   readNotice: string;
+  readUnconfirmed: string;
   requestFailed: string;
   serverUnavailable: string;
   staleRevision: string;
@@ -29,6 +30,7 @@ type ChatSession = {
   messages: ChatMessage[];
   lastProposalId: string | null;
   lastRecordAwaitingDecision: boolean;
+  lastRecordCitable: boolean;
 };
 
 const sessions = new WeakMap<HTMLElement, ChatSession>();
@@ -66,6 +68,7 @@ const fallbackLabels: Record<"en" | "fa", ChatLabels> = {
     assistant: "Assistant",
     proposalNotice: "A proposal was saved. Review it in the Actions panel below before approving or executing it.",
     readNotice: "A read-only measurement was taken and recorded. Nothing in your project was changed.",
+    readUnconfirmed: "The read finished without returning a citable result, so nothing is reported as measured. Check the record before relying on it.",
     requestFailed: "The request failed. Check the proposal list before sending the same request again.",
     serverUnavailable: "The assistant is not configured or temporarily unavailable. Verify the server-side AI provider and authorized action runtime.",
     staleRevision: "The project changed. Refresh the workspace before sending this request again.",
@@ -84,6 +87,7 @@ const fallbackLabels: Record<"en" | "fa", ChatLabels> = {
     assistant: "دستیار",
     proposalNotice: "پیشنهاد ذخیره شد. پیش از تأیید یا اجرا، آن را در پنل اقدامات بررسی کنید.",
     readNotice: "اندازه‌گیری فقط‌خواندنی انجام و در سابقه ثبت شد. هیچ بخشی از پروژه شما تغییر نکرده است.",
+    readUnconfirmed: "خواندن پایان یافت اما نتیجه‌ای قابل استناد برنگرداند؛ بنابراین چیزی به‌عنوان اندازه‌گیری گزارش نمی‌شود. پیش از اتکا، سابقه را بررسی کنید.",
     requestFailed: "درخواست ناموفق بود. پیش از ارسال دوباره، فهرست پیشنهادها را بررسی کنید.",
     serverUnavailable: "دستیار پیکربندی نشده یا موقتاً در دسترس نیست. تنظیمات ارائه‌دهنده هوش مصنوعی و محیط اجرای مجاز عملیات در سرور را بررسی کنید.",
     staleRevision: "پروژه تغییر کرده است. فضای کار را تازه‌سازی کنید و سپس درخواست را دوباره بفرستید.",
@@ -117,6 +121,20 @@ export function assistantRecordAwaitsDecision(
   // An executed read is already recorded, so it must not be described as a
   // proposal the user still has to approve.
   return !(kind === "answer" && requiresHumanApproval === false);
+}
+
+/**
+ * Which of the three statements the panel is allowed to make about the record a turn
+ * returned. A read counts as measured only when the tool came back with a result;
+ * an empty one must not be reported as a measurement the user can cite.
+ */
+export function assistantRecordNoticeKind(
+  kind: AIAssistantTurn["kind"],
+  requiresHumanApproval: boolean,
+  result: unknown,
+): "proposal" | "read" | "unconfirmed" {
+  if (assistantRecordAwaitsDecision(kind, requiresHumanApproval)) return "proposal";
+  return result === null || result === undefined ? "unconfirmed" : "read";
 }
 
 function chatLabels(locale: string): ChatLabels {
@@ -168,12 +186,18 @@ export function mountAIAssistantChatPanel(
       messages: [],
       lastProposalId: null,
       lastRecordAwaitingDecision: false,
+      lastRecordCitable: false,
     };
     sessions.set(appShell, session);
   }
 
   const t = chatLabels(locale);
   const client = new AIActionClient(transport);
+
+  /** The statement this panel may make about the record the last turn stored. */
+  const recordSessionNotice = (awaitingDecision: boolean, citable: boolean): string =>
+    awaitingDecision ? t.proposalNotice : citable ? t.readNotice : t.readUnconfirmed;
+
   const details = element("details", "cp-ai-assistant-chat");
   details.id = "cp-ai-assistant-chat";
   details.open = wasOpen;
@@ -254,7 +278,7 @@ export function mountAIAssistantChatPanel(
       }
     }
     notice.textContent = session!.lastProposalId
-      ? `${session!.lastRecordAwaitingDecision ? t.proposalNotice : t.readNotice} ID: ${session!.lastProposalId}`
+      ? `${recordSessionNotice(session!.lastRecordAwaitingDecision, session!.lastRecordCitable)} ID: ${session!.lastProposalId}`
       : "";
   };
 
@@ -278,6 +302,7 @@ export function mountAIAssistantChatPanel(
     if (session!.messages.length > 40) session!.messages.splice(0, session!.messages.length - 40);
     session!.lastProposalId = null;
     session!.lastRecordAwaitingDecision = false;
+    session!.lastRecordCitable = false;
     textarea.value = "";
     textarea.disabled = true;
     submit.disabled = true;
@@ -302,16 +327,22 @@ export function mountAIAssistantChatPanel(
     if (result.data.proposal) {
       session!.lastProposalId = result.data.proposal.proposal_id;
       // An executed read is already recorded; only a pending approval is a
-      // proposal the user still has to decide on.
-      session!.lastRecordAwaitingDecision = assistantRecordAwaitsDecision(
+      // proposal the user still has to decide on, and a read that returned
+      // nothing citable may not be reported as a measurement.
+      const noticeKind = assistantRecordNoticeKind(
         result.data.kind,
         result.data.proposal.requires_human_approval,
+        result.data.proposal.result,
       );
+      session!.lastRecordAwaitingDecision = noticeKind === "proposal";
+      session!.lastRecordCitable = noticeKind === "read";
       onProposalCreated();
-      status.textContent = session!.lastRecordAwaitingDecision
+      status.textContent = noticeKind === "proposal"
         ? t.proposalNotice
-        : t.readNotice;
-      status.dataset.kind = "success";
+        : noticeKind === "read"
+          ? t.readNotice
+          : t.readUnconfirmed;
+      status.dataset.kind = noticeKind === "unconfirmed" ? "error" : "success";
     } else {
       status.textContent = "";
       status.dataset.kind = "";
