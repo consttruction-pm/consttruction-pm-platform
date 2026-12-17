@@ -56,10 +56,13 @@ def live_facts():
         return {"error": "cannot read PR %s's head: %s" % (PR, js[:120])}
     head = m.group(1)
     _, rc = sh("git", "-C", str(WT), "merge-base", "--is-ancestor", "origin/main", head)
+
+    def field(k):
+        v = re.findall(r'"%s":"([^"]*)"' % k, js)
+        return v[0] if v else "?"
+
     return {"pr_head": head[:9], "full": head, "main_ancestor": rc == 0,
-            "pr_json": "state=%s mergeable=%s ref=%s" % (re.findall(r'"state":"(\w+)"', js)[:1],
-                                                         re.findall(r'"mergeable":"(\w+)"', js)[:1],
-                                                         re.findall(r'"headRefName":"([^"]+)"', js)[:1])}
+            "pr_state": field("state"), "pr_mergeable": field("mergeable"), "pr_ref": field("headRefName")}
 
 
 def tip_facts(measured, pr_full):
@@ -209,8 +212,13 @@ def render(o, facts, tip_line):
         "| F | `npx tsx --test` over the four scenario client files | exit 0, %d tests, %d fail |" % t["F"],
         "| G | `npm test` in `apps/web` — the whole client suite | exit 0, %d tests, %d fail |" % t["G"],
     ]
+    # The heading used to promise the measured head "carries current main". That is a claim about a moving ref, and after
+    # the evidence push main had already arrived with a docs commit the gated tree does not contain. The honest statement
+    # names the main the log itself recorded, and lets the measured-head/tip paragraph say what sits above it.
+    carried = ("which carried main `%s` when the window opened" % o["main_tip"] if o.get("main_tip")
+               else "whose main-inclusion the log does not state")
     return "\n".join([
-        "## Merge gate on the carried tree: seven legs executed on `%s`, which carries current main" % o["head"][:9], "",
+        "## Merge gate on the carried tree: seven legs executed on `%s`, %s" % (o["head"][:9], carried), "",
         "Main kept moving while this PR waited, so the heavy legs were re-run rather than re-quoted. The chain queued for "
         "free RAM against the calibrated floor of 2.66 GB, needed a streak of two consecutive reads, and opened its window "
         "at %s; no leg was started before that line and no sibling lane's process was touched. Working tree `%s`, "
@@ -222,9 +230,11 @@ def render(o, facts, tip_line):
         "client legs the rollup the runner printed.", "",
         "\n".join(rows), "",
         "**Chain verdict.** `%s` — the line the runner prints only when all seven legs returned zero." % o["chain_verdict"], "",
-        "**Landing state read at render time.** GitHub reports this PR's head as `%s`, and `origin/main` is an ancestor "
-        "of that commit: %s. The chain itself recorded main's tip as `%s` with `%s` commits of it absent: %s. %s"
-        % (facts["pr_head"], facts["main_ancestor"], o["main_tip"], o["main_lacks"], o["main_inside"], facts["pr_json"]), "",
+        "**Landing state read at render time.** GitHub reports this PR's head as `%s` (state %s, mergeable %s, head ref "
+        "`%s`), and `origin/main` is an ancestor of that commit: %s. The chain recorded main's tip as `%s`; the measured "
+        "head lacks `%s` commit(s) of it, so main was inside the tree the legs ran on: %s."
+        % (facts["pr_head"], facts.get("pr_state", "?"), facts.get("pr_mergeable", "?"), facts.get("pr_ref", "?"),
+           facts["main_ancestor"], o["main_tip"], o["main_lacks"], o["main_inside"]), "",
         "**Measured head and carried head.** %s" % tip_line, "",
         "The instruments, the log, and this comment's generator are in `%s/` on this branch, so every number above is "
         "re-measurable from the branch rather than from this chat." % EVID,
@@ -257,7 +267,8 @@ def selftest():
                                 "2026-12-16T04:51:41Z WINDOW_OPEN free=2.78GB\nhead-at-fire %s tree=%s dirty=no"
                                 % ("f" * 40, "a" * 40))
     moved_log = fire_log.replace("head-at-fire %s" % ("f" * 40), "head-at-fire %s" % ("b" * 40))
-    facts = {"pr_head": "f" * 9, "full": "f" * 40, "main_ancestor": True, "pr_json": '{"state":"OPEN"}'}
+    facts = {"pr_head": "f" * 9, "full": "f" * 40, "main_ancestor": True,
+           "pr_state": "OPEN", "pr_mergeable": "MERGEABLE", "pr_ref": "line2/sc32-x"}
     cases = [
         ("clean pass log", good_log, facts, False),
         ("head disagrees with origin", good_log, dict(facts, pr_head="0" * 9), True),
@@ -312,11 +323,14 @@ def selftest():
     same_facts = dict(facts, measured_is_ancestor=True, tip_commits=0, tip_paths=[])
     _r, same_line = tip_check(parse(good_log), same_facts)
     md = render(parse(good_log), same_facts, same_line)
-    for want in (("f" * 9), "| B |", "| G |", "carries current main", "586d860c7", "VERDICT: CARRIED GATES PASS",
-                 "Measured head and carried head.", "which is the head origin carries"):
+    for want in (("f" * 9), "| B |", "| G |", "which carried main `586d860c7` when the window opened", "586d860c7",
+                 "VERDICT: CARRIED GATES PASS", "Measured head and carried head.", "which is the head origin carries"):
         if want not in md:
             bad += 1
             print("render() omitted %r" % want)
+    if "carries current main" in md:
+        bad += 1
+        print("render() still promises the gated tree carries whatever main is today, which no measurement in the log says")
     # the docs-only allowance has to reach the prose with its numbers, not just pass the gate
     tip_facts_in = dict(facts, pr_head="9" * 9, measured_is_ancestor=True, tip_commits=2,
                         tip_paths=["docs/workspace/evidence/x/gates.log", "docs/audit/fix-log-scenario.md"])
@@ -360,7 +374,18 @@ def main():
     for p in candidates:
         body = p.read_text(encoding="utf-8", errors="replace")
         if re.search(r"^NOTE .*superseded", body, re.M):
-            skipped.append(p.name)
+            skipped.append("%s (annotated superseded)" % p.name)
+            continue
+        # Two further properties decide whether a log can carry the gate at all, and both are read from the file rather
+        # than from its mtime: it must name the tree it measured, and its last word must be the chain's own verdict.
+        # `gates-2480-carried2.log` has 7/7 leg markers and an old `FINAL GATES PASS` but declares no head, so a
+        # selector that stopped at "not superseded" reported on a tree no one pinned.
+        verd = re.findall(r"^VERDICT: (.+)$", body, re.M)
+        if not [v for v in verd if "CARRIED GATES" in v or "SC33 HEAVY GATES" in v]:
+            skipped.append("%s (no chain verdict; last was %r)" % (p.name, verd[-1] if verd else "none"))
+            continue
+        if not re.search(r"^head ([0-9a-f]{40}) ", body, re.M):
+            skipped.append("%s (declares no 40-char head, so no tree can be pinned)" % p.name)
             continue
         log, text = p, body
         break

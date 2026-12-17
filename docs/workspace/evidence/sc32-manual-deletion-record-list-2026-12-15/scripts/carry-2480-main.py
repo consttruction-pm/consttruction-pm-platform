@@ -105,8 +105,16 @@ print("origin/%s %s" % (BRANCH, remote[:9]))
 print("merge base with main %s | main adds %d paths, the unit adds %d paths" % (mb[:9], len(main_side), len(unit_side)))
 overlap = sorted(main_side & unit_side)
 print("both-sides paths: %d %s" % (len(overlap), overlap[:6]))
+non_docs = sorted(p for p in main_side if not p.startswith("docs/"))
+print("main's %d path(s): %d outside docs/%s" % (len(main_side), len(non_docs),
+                                                 (": " + ", ".join(non_docs[:4])) if non_docs else ""))
 if len(main_side) != 1:
-    print("NOTE: main arrived with %d paths, not the single docs row this carry was expected to be" % len(main_side))
+    # The sentence used to say "not the single docs row this carry was expected to be" — an expectation carried in memory.
+    # What is actually worth stating is measured: whether the arriving paths are documentation, because the lag tier and
+    # the merge-gate renderer both turn on that distinction, not on a count.
+    print("NOTE: this carry brings %d path(s); %s — a documentation-only carry is inert for the legs, a product carry is "
+          "not, and the gate was measured on the tree below this merge"
+          % (len(main_side), "none of them outside docs/" if not non_docs else "%d of them are not documentation" % len(non_docs)))
 if overlap:
     raise SystemExit("ABORT %d path(s) were edited by both sides, so a merge here resolves a conflict and the gate must "
                      "be measured on the resolution knowingly, not called a carry: %s" % (len(overlap), overlap[:8]))

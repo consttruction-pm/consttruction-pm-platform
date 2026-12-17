@@ -39,6 +39,53 @@ def git(*a):
     return (r.stdout or "").strip(), r.returncode
 
 
+def porcelain_rows(text):
+    #PORCELAIN_ROWS_START
+    """(status, path) pairs from `git status --porcelain`.
+
+    Why this exists instead of `l[3:]`: `git()` calls `.strip()` on the whole output, which deletes the leading space of
+    the FIRST status line only. A fixed offset therefore misreads exactly one path - by one character - and the
+    consequence is not cosmetic: the dirt guard labels a bundle-owned file "somebody else's worktree" and refuses a run
+    it is itself allowed to repair, and the post-`add` count drops a staged path, so `staged N paths for M planned
+    files` aborts a correct commit. Parsing the status field is immune to whichever line happens to sort first.
+    """
+    rows = []
+    for line in text.splitlines():
+        m = re.match(r"^\s*([?MXARCUD!]{1,2}) +(.*)$", line)
+        if m:
+            rows.append((m.group(1), m.group(2)))
+    return rows
+    #PORCELAIN_ROWS_END
+
+
+def staged_delta_problems(staged, expected, amend_targets=None):
+    #STAGED_DELTA_START
+    """Refusals for the gap between what `git add` staged and what this run planned to change.
+
+    The rule this replaces demanded `len(staged) == len(FILES)`, which is only true for a bundle in which every target
+    is new. On a re-run over a partially committed bundle - the normal case, because head-bound records move while the
+    static sources sit still - 23 of 77 paths stage and a correct commit is refused as though the tool had lost files.
+    What has to hold is narrower and stronger: the staged set must equal the set of targets whose committed blob
+    differs from its source, it must not be empty (an empty commit would be a fabricated marker in the history), and
+    when an unpublished evidence commit is being amended the staged set must stay inside that commit's own delta.
+    """
+    problems = []
+    got = set(staged)
+    want = set(expected)
+    if not want:
+        problems.append("nothing to stage: every planned file already matches its committed blob, so this run would "
+                        "create an empty commit")
+    if got != want:
+        problems.append("staged %d paths but %d planned files differ from their committed blobs; the delta this tool "
+                        "would commit is not the delta it measured (%s)"
+                        % (len(got), len(want), sorted(got ^ want)[:4]))
+    if amend_targets is not None and not got <= set(amend_targets):
+        problems.append("the amend staged %d path(s) outside the evidence commit's own delta (%d allowed): %s"
+                        % (len(got - set(amend_targets)), len(set(amend_targets)), sorted(got - set(amend_targets))[:4]))
+    return problems
+    #STAGED_DELTA_END
+
+
 def carried_logs():
     """Every queue log this folder holds, oldest lane name first, so the newest is the one that finished last."""
     hits = []
@@ -229,6 +276,11 @@ FILES = [
     (MS / ("carry-patch-proof-%s.txt" % head9), "logs/carry-patch-proof-%s.txt" % head9),
     (MS / ("ci-head-%s.txt" % head9), "logs/ci-head-%s.txt" % head9),
     (SP / ("render-selftest-%s.txt" % head9), "logs/render-selftest-%s.txt" % head9),
+    # The parkers are what bind a record to the head it measured, so they ship with the bundle they fill. Without them a
+    # reader has `logs/carry-patch-proof-<head>.txt` and no way to re-derive it: the instruments behind those records print
+    # to stdout, and the head-bound filename was typed by hand.
+    (MS / "park-record.py", "scripts/park-record.py"),
+    (MS / "park-ci-selftests.py", "scripts/park-ci-selftests.py"),
     # The leg-binary resolution is the defect that ended carried9 inside its window, so the runner ships with the probe
     # that shows it fixed in the detached environment rather than only in a shell.
     (MS / "prove-leg-binaries-2480.py", "scripts/prove-leg-binaries.py"),
@@ -277,6 +329,11 @@ FILES = [
     (SP / "census-shape-probe.txt", "logs/census-shape-probe.txt"),
     (MS / "check-instruments-carried.py", "scripts/check-instruments.py"),
     (MS / "instrument-compile-census.txt", "logs/instrument-compile-census.txt"),
+    # The dirt guard used to slice every status line at a fixed offset while `git()` strips the whole output, so the first
+    # path was read one character short and a file this bundle owns was reported as somebody else's dirt. The parse and
+    # its control ship together: a guard fix with no planted before-state is just a claim.
+    (MS / "prove-stage-dirt-parse.py", "scripts/prove-stage-dirt-parse.py"),
+    (MS / ("dirt-parse-proof-%s.txt" % head9), "logs/dirt-parse-proof-%s.txt" % head9),
     # This script's own readiness check: it parses the FILES list out of this file, so it cannot drift from it, and it is
     # what makes a missing head-bound record a cheap failure rather than one discovered after a window.
     (MS / "preflight-stage-files.py", "scripts/preflight-stage-files.py"),
@@ -291,7 +348,7 @@ for p in superseded:
 # Dirt this script owns is a previous attempt of itself; dirt it does not own is somebody else's worktree, and copying
 # evidence on top of that would make the commit a mixture of two authors.
 targets = set(str(REL / pathlib.PurePath(t)) for _s, t in FILES)
-foreign = [l for l in dirty.splitlines() if l[3:] not in targets]
+foreign = [p for _s, p in porcelain_rows(dirty) if p not in targets]
 if dirty:
     print("worktree carries %d change(s) before this run; %d of them are paths this bundle owns, %d are not"
           % (len(dirty.splitlines()), len(dirty.splitlines()) - len(foreign), len(foreign)))
@@ -299,13 +356,23 @@ if foreign:
     fails.append("worktree is not clean outside the bundle: %s" % foreign[:4])
 
 HOWTO = {"prove-2480-landing": "py -X utf8 prove-2480-landing.py %s" % head9,
-         "carry-patch-proof": "py -X utf8 carry-2480-main.py --verify",
+         # This hint used to name `carry-2480-main.py --verify`, which writes `carry-merge-proof-<head>.txt` - a different
+         # file. A hint that points at the wrong instrument is how a following session "proves" a record it never made.
+         "carry-patch-proof": "py -X utf8 park-record.py carry-patch-proof -- prove-carry-patches.py",
+         "carry-merge-proof": "py -X utf8 carry-2480-main.py --verify",
          # The census tool's second argument is its *output path*, not a credential; the hint used to say `<token>`, and a
          # following session that obeyed it would write a record named after its own gh token.
          "ci-head": 'py -X utf8 ci-census-sc33.py %s ci-head-%s.txt 2480 --label "SC-32 (#2480)"' % (head9, head9),
-         "render-selftest": "py -X utf8 render-2480-carry-comment.py --selftest %s" % head9,
+         "render-selftest": "py -X utf8 park-record.py render-selftest --into ../sc33-probe -- "
+                            "render-2480-carry-comment.py --selftest %s" % head9,
          "bin-probe": "spawn py -X utf8 prove-leg-binaries-2480.py detached through launch-binprobe.cmd",
-         "carry-record-selftest": "py -X utf8 selftest-carry-record.py",
+         # The key has to be a substring of the *source* filename (`selftest-carry-record-<head>.txt`), not of the bundle
+         # target (`logs/carry-record-selftest-<head>.txt`); the old key matched nothing, so the hint degraded to
+         # "produce the record".
+         "selftest-carry-record": "py -X utf8 park-record.py selftest-carry-record -- selftest-carry-record.py",
+         "ci-red-attribution": "py -X utf8 park-record.py ci-red-attribution --into ../sc33-probe -- "
+                               "blame-ci-red-carried15.py  # head and main are read, never typed",
+         "ci-selftests": "py -X utf8 park-ci-selftests.py",
          "launcher-branch-test": "py -X utf8 test-launch-inconclusive.py",
          # The web-red trio is pinned to the head that actually had a red `web` check, so its hint must name that file
          # rather than interpolate the current head: a hint pointing at `prove-web-red-74aebc8c8.py` asks for a tool that
@@ -315,6 +382,7 @@ HOWTO = {"prove-2480-landing": "py -X utf8 prove-2480-landing.py %s" % head9,
          "43a556b5a-webci-failed": "gh run view <failed web run id> --repo <repo> --log-failed, then write it out through "
                                    "python with newline=\"\\n\" (a shell `>` on this host yields CRLF, which staging refuses)",
          "instrument-compile-census": "py -X utf8 check-instruments-carried.py",
+         "dirt-parse-proof": "py -X utf8 park-record.py dirt-parse-proof -- prove-stage-dirt-parse.py",
          "census-shape-probe": "py -X utf8 probe-census-shapes-sc33.py"}
 missing = []
 for s, _t in FILES:
@@ -412,7 +480,7 @@ if not all(ok for _t, ok in back):
 print("copied %d files, all round-trip byte-identical" % len(back))
 
 st, _ = git("status", "--porcelain")
-newp = [l[3:] for l in st.splitlines() if l.startswith("??")]
+newp = [p for s, p in porcelain_rows(st) if s == "??"]
 print("untracked after copy: %d" % len(newp))
 a, rc = git("add", "--", *(str(REL / p) for _s, p in FILES))
 if a:
@@ -421,9 +489,9 @@ if rc:
     print("ABORT git add rc %d" % rc)
     sys.exit(1)
 st, _ = git("status", "--porcelain")
-staged = [l[3:] for l in st.splitlines() if l[:2] in ("A ", "M ")]
+staged = [p for s, p in porcelain_rows(st) if s[0] in ("A", "M")]
 outside = [l for l in staged if not l.startswith(str(REL))]
-untracked = [l[3:] for l in st.splitlines() if l.startswith("??")]
+untracked = [p for s, p in porcelain_rows(st) if s == "??"]
 print("staged %d, untracked %d" % (len(staged), len(untracked)))
 for l in staged:
     print("  %s" % l)
@@ -433,12 +501,13 @@ if untracked:
 if outside:
     print("ABORT a staged path lies outside the unit's evidence folder: %s" % outside[:4])
     sys.exit(1)
-if len(staged) != len(FILES) and not AMEND:
-    print("ABORT staged %d paths for %d planned files" % (len(staged), len(FILES)))
-    sys.exit(1)
-if AMEND and len(staged) > len(amend_targets):
-    print("ABORT the amend staged %d paths but only %d targets differ from the committed blobs; a path this script does "
-          "not own changed" % (len(staged), len(amend_targets)))
+# `committed_drift()` is the measured delta: targets whose committed blob is not today's source bytes. A re-run over a
+# bundle that is already half committed legitimately stages only that set, so the count of FILES was never the right
+# expectation - the equality of two sets is.
+expected_delta = set(str(REL / pathlib.PurePath(t)) for t in committed_drift())
+allow = set(str(REL / pathlib.PurePath(t)) for t in amend_targets) if AMEND else None
+for p in staged_delta_problems(staged, expected_delta, allow):
+    print("ABORT %s" % p)
     sys.exit(1)
 if not DO_COMMIT:
     print("staged in git, not committed; re-run with --commit")

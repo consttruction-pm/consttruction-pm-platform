@@ -7,11 +7,17 @@
 # Why WMI: carried5 died at leg E because it was started as a background Bash task with nohup. Windows gives nohup no
 # real detachment, so when the harness stopped that task it killed the whole process tree. A child created through the
 # WMI provider has wmiprvse as its parent and lives outside the shell's tree.
-param([Parameter(Mandatory = $true)][string]$Name, [switch]$AllowDocsLag)
+param([Parameter(Mandatory = $true)][string]$Name,
+      [string]$Script = "run-gates-2480-carried3.py",
+      [switch]$AllowDocsLag)
 $ErrorActionPreference = "Stop"
 $dir = "C:\Users\SAAM FF\AppData\Local\cubi-gates\merge-seq"
 $py = "C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\python.exe"
-$runner = Join-Path $dir "run-gates-2480-carried3.py"
+# The runner is a parameter for the same reason the log name is one: carried4 exists because the queue's staleness
+# guard had been reading a ref nobody fetched, and a relaunch that silently re-spawned carried3 would silently put
+# that blindness back. The default is carried3 so an arm written before 2026-12-17 still means the same thing.
+$runner = Join-Path $dir $Script
+if (-not (Test-Path -LiteralPath $runner)) { Write-Output "ABORT no runner at $runner"; exit 1 }
 $log = Join-Path $dir ("gates-2480-" + $Name + ".log")
 $out = Join-Path $dir ("nohup-" + $Name + ".out")
 $wt = Join-Path $dir "wt-2480"

@@ -45,6 +45,14 @@ PY = [
     LANE / "record-annotate-control.py",
     # The body tool's Actions sentence changed shape on the carried head, and the recorder that certifies it must be
     # compiled here too: it is staged, so "the instruments compile" would otherwise skip a file that ships.
+    # The two parkers are staged by the same edit that added them to FILES, and the drift check convicted this list for
+    # not compiling them - which is the check doing its job: a census that silently skipped a shipped file would be
+    # claiming "the instruments compile" about a subset.
+    LANE / "park-record.py",
+    LANE / "park-ci-selftests.py",
+    # Added with the guard it proves: the staging tool now ships this, so a census that skipped it would be a claim about
+    # a subset. The drift check below is what catches forgetting one, and it has done so twice before.
+    LANE / "prove-stage-dirt-parse.py",
     LANE / "record-body-selftest.py",
     LANE / "prove-preflight-head.py",
     LANE / "normalize-lane-log-cr.py",
