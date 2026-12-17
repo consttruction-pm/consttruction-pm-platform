@@ -183,7 +183,8 @@ const record = {
     `(${preds.filter((p) => p.predicted_run).map((p) => p.name).join(", ") || "none"}); ` +
     `not predicted: ${preds.filter((p) => !p.predicted_run).map((p) => p.name + " — " + p.reason).join("; ") || "none"}.`,
 };
-writeFileSync(`${ROOT}/docs/workspace/evidence/tools005-summary-periods-2026-12-16/${out}`, JSON.stringify(record, null, 2) + "\n", "utf8");
+const abs = /^[A-Za-z]:[\\/]/.test(out) ? out : `${ROOT}/docs/workspace/evidence/tools005-summary-periods-2026-12-16/${out}`;
+writeFileSync(abs, JSON.stringify(record, null, 2) + "\n", "utf8");
 console.log(
   `head=${sha.slice(0, 9)} base=${mergeBase.slice(0, 9)} paths=${paths.length} non_docs=${record.non_docs_paths} predicted=${preds.filter((p) => p.predicted_run).map((p) => p.name).join("/") || "none"} out_of_scope=${preds.filter((p) => !p.predicted_run).map((p) => p.name).join("/") || "none"} observed=${observed ? observed.map((r) => `${r.name}:${r.status}/${r.conclusion}`).join(" ") : "not-requested"}`,
 );

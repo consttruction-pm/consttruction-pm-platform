@@ -5,7 +5,7 @@
 //
 // usage: node tools005-fix-pr-body-2512.mjs <source-md> [--apply]
 import { execFileSync, spawnSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync, existsSync } from "node:fs";
 
 const ROOT = "C:/Users/SAAM FF/Documents/GitHub/cubi-util002c";
 const BUNDLE = "docs/workspace/evidence/tools005-summary-periods-2026-12-16";
@@ -39,7 +39,13 @@ if (pull.changedFiles !== null && scope.changed_paths_total !== pull.changedFile
 }
 const pathCount = scope.changed_paths_total;
 
-let body = readFileSync(src, "utf8").replace(/\r\n/g, "\n");
+// Work on GitHub's live body, not on the local file the PR was opened from: the published text has been corrected
+// since then, and regenerating from the stale source would silently undo those fixes.
+let body = (src && existsSync(src) ? readFileSync(src, "utf8") : "").trim();
+const live = (() => { try { return gh([`repos/${SLUG}/pulls/${PR}`, "--jq", ".body"]).replace(/\r\n/g, "\n"); } catch { return ""; } })();
+if (live.length > 200) body = live;
+else console.log("WARNING: live body unreadable or short, falling back to the local source file");
+body = body.replace(/\r\n/g, "\n");
 const sub = (re, make, label) => {
   const hits = body.match(new RegExp(re.source, "g")) || [];
   if (hits.length !== 1) throw new Error(`anchor "${label}" matched ${hits.length} times, need exactly 1`);
@@ -48,6 +54,12 @@ const sub = (re, make, label) => {
 sub(/\*\*29 paths, all under `docs\/`, no `src`, `tests` or `apps` blob in this diff\.\*\*/,
   () => `**${pathCount} paths, +${pull.additions}/-${pull.deletions}, all under \`docs/\` — the classifier counts ${scope.non_docs_paths} non-docs path in this diff${pull.changedFiles === null ? " (GitHub had not finished computing its own file counter when this was written; the additions/deletions above are its record)" : ""}.**`,
   "path-count sentence");
+
+// The supersession paragraph was written when the branch carried 29 paths; it must say which head that was true of
+// instead of quietly becoming wrong as records get added.
+sub(/so the diff is exactly the 29 docs paths/,
+  () => `so the first version of this branch carried exactly 29 docs paths; the head that is landing now carries ${pathCount}, the difference being the record files themselves (still ${scope.non_docs_paths} non-docs paths)`,
+  "supersession count");
 
 const outNames = scope.workflows.filter((w) => !w.predicted_run);
 const checks = [
@@ -90,7 +102,7 @@ const vSection = [
   `(combined \`${st.state}\`). The two repo-wide contexts ` +
   (carried.length
     ? `appear here and are ${carried.map((c) => `${c.context.replace("Vercel – ", "")}=${c.state}`).join(", ")}.`
-    : `**do not appear on this head at all**, so nothing on this PR depends on them."),
+    : `**do not appear on this head at all**, so nothing on this PR depends on them.`),
   "",
   `They are still an environment-level condition wherever they do appear, measured rather than asserted: ` +
   `\`ci/vercel-env-context-census.json\` (produced by \`tools/tools005-vercel-env-census.mjs\`) found them red on ` +

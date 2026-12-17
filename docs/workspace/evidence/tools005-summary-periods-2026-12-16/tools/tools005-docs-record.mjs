@@ -10,8 +10,8 @@ import { readFileSync, writeFileSync, existsSync } from "node:fs";
 const ROOT = "C:/Users/SAAM FF/Documents/GitHub/cubi-util002c";
 const BUNDLE = "docs/workspace/evidence/tools005-summary-periods-2026-12-16";
 const SLUG = "consttruction-pm/consttruction-pm-platform";
-const [sha, pr] = process.argv.slice(2);
-if (!sha || !pr) throw new Error("need <full-sha> <pr-number>");
+const [sha, pr, outName] = process.argv.slice(2);
+if (!sha || !pr) throw new Error("need <full-sha> <pr-number> [out-name]");
 const short = sha.slice(0, 9);
 
 const git = (args) => execFileSync("git", ["-C", ROOT, ...args], { encoding: "utf8" }).replace(/\r\n/g, "\n").trim();
@@ -57,12 +57,27 @@ if (nonDocs.length) throw new Error(`this "docs-only" head touches non-docs path
 const cr = [];
 const sweep = [...new Set([
   ...paths.filter((p) => p.startsWith(BUNDLE + "/")),
-  // the records this tool is about to write, plus anything else staged or untracked in the bundle
-  ...git(["status", "--porcelain", "--", BUNDLE]).split("\n").map((l) => l.slice(3).trim()).filter(Boolean),
+  // the records this tool is about to write, plus anything else staged or untracked in the bundle. The status
+  // columns are variable width on this git ("M path" for an index change, " M path", "?? path"), so the path is
+  // taken after the leading status letters rather than by a fixed 3-character slice — a slice silently yields
+  // "ocs/workspace/…" and every later guard then reads a path that does not exist.
+  ...git(["status", "--porcelain", "--", BUNDLE]).split("\n").map((l) => {
+    const m = l.match(/^(..?)\s+(.*)$/);
+    if (!m) return "";
+    const rhs = m[2].includes(" -> ") ? m[2].split(" -> ").pop() : m[2];
+    return rhs.trim().replace(/^"(.*)"$/, "$1");
+  }).filter(Boolean),
 ])];
+const unreadable = [];
 for (const p of sweep) {
   const src = existsSync(`${ROOT}/${p}`) ? readFileSync(`${ROOT}/${p}`, "utf8") : null;
-  const probe = src === null ? git(["show", `HEAD:${p}`]) : src.replace(/\r\n/g, "\n");
+  if (src === null && !/^(docs|\w)/.test(p)) throw new Error(`swept path does not look like a repo path: "${p}"`);
+  let probe = null;
+  if (src !== null) probe = src.replace(/\r\n/g, "\n");
+  else {
+    try { probe = git(["show", `HEAD:${p}`]); }
+    catch { unreadable.push(p); continue; }
+  }
   if (probe.includes("\r")) cr.push(p + (src === null ? " (only in HEAD)" : ""));
 }
 
@@ -100,8 +115,9 @@ const lines = [
   `  census (other heads): ci/vercel-env-context-census.json records ${ENV_HEADS.map((h) => h.replace("Vercel – ", "")).join(" and ")} red on every PR head that carries them, with 0 deployment objects behind the status.`,
   `  mergeable_state reads "${pull.mergeable_state}" here, not "blocked". No code was changed to make any Vercel row green.`,
 ];
+if (unreadable.length) lines.push(``, `## NOTE: ${unreadable.length} swept path(s) exist in neither the working copy nor HEAD`, ...unreadable.map((p) => `  ${p}`));
 if (cr.length) lines.push(``, `## RED: ${cr.length} bundle record(s) contain CR`, ...cr.map((p) => `  ${p}`));
-const outTxt = `${BUNDLE}/gates/tools005-docs-pr-checks.txt`;
+const outTxt = `${BUNDLE}/gates/${outName || "tools005-docs-pr-checks.txt"}`;
 writeFileSync(`${ROOT}/${outTxt}`, lines.join("\n") + "\n", "utf8");
 console.log(lines.join("\n"));
 if (cr.length) { console.log(`REFUSED_wrote_with_CR=${cr.length}`); process.exit(1); }
