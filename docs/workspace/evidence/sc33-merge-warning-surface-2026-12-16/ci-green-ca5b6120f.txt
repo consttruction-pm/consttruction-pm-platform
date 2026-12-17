@@ -1,0 +1,37 @@
+SC-33: the CI matrix re-measured on the pushed follow-up head ca5b6120f, so the green is not inherited from d35871649.
+Head ca5b6120f | worktree dirty lines 4 | 2026-12-17T20:53:35Z | Python 3.13.9 | checkout C:\Users\SAAM FF\AppData\Local\cubi-gates\sc33-ci-fix\wt.
+Ran: C:/Users/SAAM FF/Documents/cubi-ci-tools/Python313/python.exe -X utf8 record-ci-green.py --repo consttruction-pm/consttruction-pm-platform --run 50149862286 --head ca5b6120fb52c4f97a4a51dff64328317eb31fb2 --pr 2487 --out C:/Users/SAAM FF/AppData/Local/cubi-gates/sc33-ci-fix/wt/docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/ci-green-ca5b6120f.raw.txt
+Everything below this line is the instrument's own stdout, copied byte for byte; exit code 0.
+
+SC-33 CI matrix, read from GitHub at 2026-12-17T20:52:38Z.
+Run 50149862286 | workflow ConstructionPM CI | status completed | conclusion success | url https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/50149862286
+headSha ca5b6120f == the pushed repaired head ca5b6120f (checked by this tool before it printed anything else).
+started 2026-12-17T20:26:01Z | completed 2026-12-17T20:42:12Z
+
+== per-version verdicts, taken from each job's own pytest summary line
+  test (3.11)    job 154644325408 | success | steps 10/10 success | 9885 passed, 25 skipped, 5 warnings, 17 subtests passed in 694.03s | passed 9885 failed 0 errors 0 skipped 25 warnings 5 subtests 17 in 694.03s
+  test (3.12)    job 154644325910 | success | steps 10/10 success | 9885 passed, 25 skipped, 31 warnings, 17 subtests passed in 495.38s | passed 9885 failed 0 errors 0 skipped 25 warnings 31 subtests 17 in 495.38s
+  test (3.13)    job 154644325860 | success | steps 10/10 success | 9885 passed, 25 skipped, 31 warnings, 17 subtests passed in 911.62s | passed 9885 failed 0 errors 0 skipped 25 warnings 31 subtests 17 in 911.62s
+
+== the run's other jobs (same headSha)
+  none — this workflow holds only the three matrix jobs; the rest of the head's checks are other workflows and are listed in the table below.
+
+== every check on the PR head, read with gh pr checks --json (the full shape, not one workflow)
+  Vercel Preview Comments            pass      https://vercel.com/github
+  Vercel – cubi-web-preview          pass      https://vercel.com/hasan-28ad/cubi-web-preview/BjHiSbyUgMqFGA63ZArjbkxmRmtN
+  test (3.11)                        pass      https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/501
+  test (3.12)                        pass      https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/501
+  test (3.13)                        pass      https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/501
+  typecheck (apps/client-sync)       pass      https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/501
+  typecheck (apps/desktop)           pass      https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/501
+  typecheck (apps/mobile)            pass      https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/501
+  typecheck (apps/web)               pass      https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/501
+  web                                pass      https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/501
+  bucket tally: pass=10 | total 10
+
+== infrastructure census for this head (the shape that made earlier records say `census, not code`)
+  jobs 3 | jobs_with_steps 3 | jobs_zero_steps 0
+
+VERDICT: CI MATRIX GREEN ON THE REPAIRED HEAD
+WROTE ci-green-ca5b6120f.raw.txt (2842 B, CR 0)
+

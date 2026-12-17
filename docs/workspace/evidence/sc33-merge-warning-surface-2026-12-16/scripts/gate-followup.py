@@ -51,7 +51,20 @@ CLAIMS = [
     ("skipped 25", "ci-green-d35871649.txt"),
     ("headSha d35871649", "ci-green-d35871649.txt"),
     ("pass=10", "ci-green-d35871649.txt"),
-    ("states 10 | misjudged 0", "logs/instrument-gate-selftest.txt"),
+    ("prchecks pass=10 fail=0 pending=0 total=10", "logs/watch-ci-ca5b6120f.txt"),
+    ("VERDICT: CI WATCH COMPLETE ON ca5b6120f", "logs/watch-ci-ca5b6120f.txt"),
+    ("Client Typecheck=50149862365", "logs/watch-ci-ca5b6120f.txt"),
+    ("headSha ca5b6120f", "ci-green-ca5b6120f.txt"),
+    ("passed 9885 failed 0 errors 0 skipped 25", "ci-green-ca5b6120f.txt"),
+    ("bucket tally: pass=10 | total 10", "ci-green-ca5b6120f.txt"),
+    ("jobs_with_steps 3", "ci-green-ca5b6120f.txt"),
+    ("job 154644325408", "ci-green-ca5b6120f.txt"),
+    ("states 11 | misjudged 0", "logs/instrument-park-selftest.txt"),
+    ("VERDICT: PARK JUDGES EVERY PLANTED STATE", "logs/instrument-park-selftest.txt"),
+    ("VERDICT: WATCH TOOL IDENTITY HOLDS", "logs/watch-tool-identity.txt"),
+    ("9ce9902dd173", "logs/watch-tool-identity.txt"),
+    ("no upper-case character to flip", "logs/watch-tool-identity.txt"),
+    ("states 12 | misjudged 0", "logs/instrument-gate-selftest.txt"),
     ("56 passed", "pytest-repair-1351298ea.txt"),
     ("PAIRS rows checked 39", "verify-ledger-1351298ea.txt"),
     ("VERDICT: LEDGER PINS HOLD", "verify-ledger-1351298ea.txt"),
@@ -195,8 +208,11 @@ def main():
         print("  files the write-up names: %d | unresolvable: %s"
               % (len(set(named)), ", ".join(dangling) if dangling else "none"))
         problems += len(dangling)
-    print("== arm-script digests")
-    for name, want in (("scripts/arm-sc33.ps1", "61e863e605ba"), ("scripts/arm-sc33-prefix-d35871649.ps1", "ea5df3a223ac")):
+    print("== shipped-tool digests (the write-up names these digests, so the gate hashes the files it ships)")
+    for name, want in (("scripts/arm-sc33.ps1", "61e863e605ba"),
+                       ("scripts/arm-sc33-prefix-d35871649.ps1", "ea5df3a223ac"),
+                       ("scripts/watch-ci.py", "b4da11cec5e7"),
+                       ("scripts/watch-ci-pinned-d35871649.py", "9ce9902dd173")):
         full = os.path.join(a.wt, a.bundle, name)
         d = hashlib.sha256(open(full, "rb").read().replace(b"\r\n", b"\n")).hexdigest()[:12]
         ok = d == want

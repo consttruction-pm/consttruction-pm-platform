@@ -1,18 +1,20 @@
-SC-33: gate-followup.py driven through ten planted states - nine defects must be refused by name and the clean copy must release
-Head 7b528db76 | worktree dirty lines 14 | 2026-12-17T20:23:55Z | Python 3.13.9 | checkout C:\Users\SAAM FF\AppData\Local\cubi-gates\sc33-ci-fix\wt.
+SC-33: gate-followup.py driven through twelve planted states - eleven defects must be refused by name and the clean copy must release.
+Head ca5b6120f | worktree dirty lines 13 | 2026-12-17T21:14:41Z | Python 3.13.9 | checkout C:\Users\SAAM FF\AppData\Local\cubi-gates\sc33-ci-fix\wt.
 Ran: C:/Users/SAAM FF/Documents/cubi-ci-tools/Python313/python.exe -X utf8 gate-followup-selftest.py --gate gate-followup.py --wt C:/Users/SAAM FF/AppData/Local/cubi-gates/sc33-ci-fix/wt --bundle docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16
 Everything below this line is the instrument's own stdout, copied byte for byte; exit code 0.
 
 clean                                                          rc=0 expected 0 | first matching line: VERDICT: STAGED FILES CLEAN | judged correctly
 one product path joins the commit                              rc=1 expected 1 | first matching line: OUTSIDE src/construction_pm/scenario_merge.py | judged correctly
-a record carries CRLF                                          rc=1 expected 1 | first matching line: docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/logs/arm-parse-c | judged correctly
+a record carries CRLF                                          rc=1 expected 1 | first matching line: docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/logs/watch-ci-ca | judged correctly
 a shipped .py does not compile                                 rc=1 expected 1 | first matching line: docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/scripts/mutant.p | judged correctly
 the write-up quotes a number its record no longer holds        rc=1 expected 1 | first matching line: NOT IN RECORD  ci-green-d35871649.txt             '9885 passed' | judged correctly
 the shipped arm text is not the digest the doc claims          rc=1 expected 1 | first matching line: scripts/arm-sc33-prefix-d35871649.ps1      sha 9e6f5fb2d242 | DRIFT from the c | judged correctly
 a record is named after a sha it never mentions                rc=1 expected 1 | first matching line: UNPINNED docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/census- | judged correctly
-the write-up cites a record that was never parked              rc=1 expected 1 | first matching line: files the write-up names: 32 | unresolvable: logs/arm-parse-never-parked.txt ( | judged correctly
-the lane path the doc cites does not exist                     rc=1 expected 1 | first matching line: files the write-up names: 32 | unresolvable: sc33-witness-build/sc33-prebuild. | judged correctly
+the write-up cites a record that was never parked              rc=1 expected 1 | first matching line: files the write-up names: 39 | unresolvable: logs/arm-parse-never-parked.txt ( | judged correctly
+the lane path the doc cites does not exist                     rc=1 expected 1 | first matching line: files the write-up names: 39 | unresolvable: sc33-witness-build/sc33-prebuild. | judged correctly
 a path outside the unit is deleted                             rc=1 expected 1 | first matching line: DELETED OUTSIDE THE UNIT (a commit that removes a path it should not touch): a | judged correctly
-states 10 | misjudged 0
+the shipped watcher is not the digest the write-up names       rc=1 expected 1 | first matching line: scripts/watch-ci.py                        sha 3e2f6c3b82c4 | DRIFT from the c | judged correctly
+the write-up names a job id its matrix record no longer holds  rc=1 expected 1 | first matching line: NOT IN RECORD  ci-green-ca5b6120f.txt             'job 154644325408' | judged correctly
+states 12 | misjudged 0
 VERDICT: GATE JUDGES EVERY PLANTED STATE
 
