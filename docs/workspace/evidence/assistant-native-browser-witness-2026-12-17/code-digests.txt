@@ -1,5 +1,5 @@
-generated_utc=2026-12-17T20:35:21Z
-working_head=2acdd67dcdfe063947c16c328cb160538189e1cd
+generated_utc=2026-12-17T21:11:49Z
+working_head=1b128479804abb39d5da12c75389260a3c25eb7e
 artifacts:
   d8d22cf3ccf2d32f31c07209a95466215d27eb8baceaacb9cf3fec7ba70d8e3a  497  .gitattributes
   1d38973f6a2b2a1defc2425d3484719de3363097a305c87a1e65175a0a0f789d  69357  assistant-native-enabled-premerge-a1c97cbd8.json
@@ -61,7 +61,9 @@ artifacts:
   2ebb7953418b0074c7fbb99490136920a24c1801d6d40a26c12cb5246fab1202  3666  logs/assistant-ram-sensitivity-console.log
   214a90c7e2e56df83c9383238d461058d05d3470da17e2ff8600b557d662f472  2079  logs/assistant-skip-itemize-console.log
   d679b132120f00ded48624f9ee79346406155f10106c6660b0b217a32011c37e  2109  logs/assistant-trio-H6-console.log
+  5a24d47f2ee2b5d147db8af689df6195ab415b4cd6b775131b73c32fc95bdc0b  1696  logs/ci-checks-2acdd67dc.txt
   634bd95a5c39761ace53a8e7c7ce3584eec228cc1ce4c8814f3c761f69d49e59  3002  logs/h7/ram-sensitivity.log
+  e17125a303ab5c13b4321515f02946fab910810fc8b5fe4c4e74c1ece3a30251  701  logs/landing-proof-d7a09bf2c.txt
   7862b4c4efb00805c4d54b19a4743a42b59ffa99733102c7c3568235bee9d2f9  75  logs/partition-control-H2.log
   eca547d07ade5007e0c4239a0cdf3d1bcd8bff640413c1b1830865480198dda8  2179  logs/plant-readback-control-H5.log
   98231609971a276e9c1485c719045a5b8fc235eb76bbea65d5f4239fa8852218  2364  logs/plant-readback-control-H6.log
@@ -72,6 +74,8 @@ artifacts:
   39e4a537ac7d78fa28cdd6f86bf7d7d94fe7f5acfd62e4a5cbf747ef7272a67b  358  logs/ram-sens-high.txt
   45af65adf077d3710f32123165d3e44dacd31f5d31611a07fed61cfe6c0e67c4  358  logs/ram-sens-low.txt
   6e95c516ad1c9f77f1a497d9cd8363a207d763015a3a8e9107d564b58e076fd8  3648  logs/ram-sensitivity.log
+  855f95151c9804f6c94b5bc2a94317061df7b00f20689bd9ec05550f876f70c2  110  logs/record-quote-mutant-control.log
+  03df6611cd672b7490d668ca75740a51c4d69f3f522d8d6e6219c25f5cf1f9c0  333  logs/record-quote-scan.log
   4bbfb082fdf8e184d96c4655b123b5e01694791d8d128f90574f2927b0c5e5e4  452  logs/skip-itemize-control-H6.log
   8383c2e88b1d4929eb1782c99afd35d680ff688b9656c34c92b6ca6e0b6332be  2764  logs/suite-sum-H2.log
   a25fdb57b98c343da48d72cd72c8be74b0f4a0ca5983b92c7914acab3da4c14c  206579  logs/webtest-H6.log
@@ -228,11 +232,14 @@ artifacts:
   0ddcc072889b836080c29e2ce09fcd4e581f52a8e6bf5a1aa96dbbfd53f43574  2399  tools/assistant-readback-controls.sh
   cd551e0a4edfeb9e9b065017117c58c7124cd421b52ca1cf98e78df86ab53271  1084  tools/assistant-readback-fixtures.py
   9245acd756e1ab0ec40acadfc05ee96f3615623b36d6d1c085fe5bd517ae5ed5  6919  tools/assistant-readbacks.py
+  53665942b99f9aff07ba6ebf90a148b2ddf850f1579edb29deefa3be973319de  3918  tools/assistant-record-quotes.py
   67b89058dbcb411311f8d994147ab607d95a1293570677a150ec3a3e14256e41  3222  tools/assistant-skip-controls.sh
   d97f6373546a94f85fdc19aa238313254461498cdf740d6808590ff7514f9a2a  5085  tools/assistant-skip-itemize.sh
   fab54f3802499c985be2b32f5a4a0d7059d9e719b02d1cb945afab42726b634c  9457  tools/assistant-suite-chunks.sh
   eb9e16f9a19c0e7f3c13a082adab0b357b3800f3a533b1f51bda91387e843444  7265  tools/assistant-suite-sum.mjs
   1714de1440b6770ce83ea861ed8569fbb4e70b2440ee47bca3c510140a1dd53c  118  tools/foreign-pytest-count.ps1
+  1f622b7378d93bb90e878612f330458d6a4bf25c5bfa304895b35d014f579892  2957  tools/landing-proof-2513.py
+  18703c4f1d34b2815702590d442a6d9c0d42a0a5eb661d03ddeb0101ec31b93d  1698  tools/mutant-record-quotes.py
   9c99d4dce5eb144f6252ed14846b9db3c3edd39b256fd9edb560b6125d0368c2  3147  tools/ram-host-readout.ps1
   4e9fb9abc9f25085ca0a9e0d4c1100c48b7ea87ace66e7c1fd9dc76befef0338  17779  tools/ram-instrument.test.mjs
   ba1f598a0a3e6a0bd54cf05845e6a28661ee87238c4c12b4f029cbe23e211907  1383  tools/skip-chunk-selector.py

@@ -1,0 +1,4 @@
+record=docs/ai-workbench/AI_ASSISTANT_V1_CAPABILITY_ROADMAP.md bundle_files=246 bundle_bytes=14467716
+spans=87 checked=62 missing=0
+control_self_match_excluded=True control_near_miss_rejected=True control_positive_found=True control_planted_quote_rejected=True
+RECORD_QUOTE_SCAN verdict=PASS spans_checked=62 src_tests_delta_lines=0
