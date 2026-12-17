@@ -388,8 +388,10 @@ touches none of its inputs.
 **Next capability by the approved priority:** none is left un-wired in the section 3 table —
 `coordinate_team_tasks` closes its last row, so the four Stage-4 records below each carry the head
 their own gate measured. What is open is no longer a capability id but the boundaries those records
-name: the write side of the section 3 read-only boundary, the browser/runtime evidence of
-section 6 item 8, and the deployment-side gaps recorded under Table E.
+name: the write side of the section 3 read-only boundary, the deployment-side gaps recorded under
+Table E, and the Postgres-DSN boundary each record repeats. The browser/runtime evidence of
+section 6 item 8 is no longer one of them — the native-browser assistant witness (2026-12-17, last
+record) measured the assistant surface and closed it.
 
 ## Delivery record — `identify_project_risks` (2026-12-16)
 
