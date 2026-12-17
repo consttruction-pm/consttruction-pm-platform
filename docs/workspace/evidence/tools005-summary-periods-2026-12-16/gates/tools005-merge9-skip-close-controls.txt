@@ -1,0 +1,26 @@
+# Negative control for tools/tools005-merge9-skip-close.py
+
+The close instrument appends a per-reason skip block to `suite-merge9/suite.log`, so a run that cannot fail is worth
+nothing. One measured input was planted wrong, in place, and reverted.
+
+plant: `skip-fit.json` `residual_chunks_reported_skips` 56 -> 63 (seven skips the fit claims but the -rs pass never named)
+
+    $ py -3 tools/tools005-merge9-skip-close.py
+    SKIP_CLOSE_REFUSED the -rs pass names 56 skips but the residual chunks reported 63 - widen the re-run set
+    control_exit=65
+
+Observed at 2026-12-17T05:43Z. Three things were then checked, not assumed:
+
+  restored_identical=yes   `cmp /tmp/skip-fit.orig.json suite-merge9/skip-fit.json` after copying the pre-plant file back
+  log_untouched=yes        `cmp suite-merge9/suite.log /tmp/suite.log.pre-control` — the refusal happens before the write
+  control_exit=65          a refusal exits non-zero, so a calling shell cannot read it as a pass
+
+The real close, run before the plant, printed:
+
+    attribution_appended=1
+    SKIP9_CLOSE total=401 module=40 fitted_items=305 named=56 dsn=371 fork=29 other=0 module_non_dsn=1 residual_chunks=6
+    SKIP_ATTR_CLOSE_EXIT=0
+
+and the block it wrote closes on its own arithmetic (40 + 305 + 56 = 401, and 371 + 29 + 0 + 1 = 401), with the six
+residual chunks named one by one. A second property the plant exercised indirectly: re-running the close after a
+successful append reports `attribution_already=1` rather than writing a second block, so the instrument is idempotent.

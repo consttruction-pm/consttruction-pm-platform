@@ -1,0 +1,28 @@
+ABORTED — partitioned suite run on 372080f4f, stopped at 17 of 23 chunks (2026-12-16)
+
+What this folder is: the full-python-suite run that started at 12:15:48Z on the pushed head
+`372080f4f` and was stopped at 13:46Z with 17 of its 23 chunks finished. It is kept as the record of
+what was measured before merge 4, not as the suite gate.
+
+Why it was stopped: `origin/main` moved twice while it ran. `e4fdeb522` (PR #2493) landed
+`ai-coaching-session-store` on migration step 54 — the slot this unit's
+`project-administration-summarize-periods` had taken — and `f30c00432` (PR #2492, line 3's ledger
+reconciliation) landed behind it. Merge 4 therefore changes `src/` and `tests/` code, which is exactly
+the condition `tools/tools005-carry-proof.mjs` refuses to carry a suite number across: a merged tree
+with different code has to be measured, not inherited. Repeating the remaining six chunks on a head that
+was about to move again would have produced a number that cannot be bound to anything.
+
+How it was stopped: `Stop-Process` on the driver pid (14820) without `-Force`. The chunk-16 pytest child
+was deliberately not killed, and it finished on its own at 13:48:39Z.
+
+Measured over the 17 completed chunks (from the chunk transcripts, re-read by
+`e2e-tmp/append-suite-correction.mjs`, which refuses if any transcript reports a failure):
+6409 passed, 346 skipped, 17 subtests passed, 0 failed, 0 error, across 680 of 889 test files. The
+chunks are an exact partition (`partition_cmp=0`, `dupes=0`, `id_cmp=0`, 9339 ids both ways), so
+summing them is not double counting. Six chunks (17..22, 209 files) were never started.
+
+The `STOPPED_AT` line in `suite.log` says `chunks_complete=15 chunk_16_in_flight=yes`; a `CORRECTION_AT`
+line below it re-measures those two numbers from the transcripts (16 exit lines were recorded, and
+chunk 16 completed unsupervised) and carries the rest of the figures above.
+
+Where the suite number now lives: the run on the merge-4 head, in `suite/suite.log`.

@@ -3945,6 +3945,14 @@ a.cp-submenu-item:hover,a.cp-submenu-item:focus-visible{color:var(--cubi-enginee
 .cp-desktop-dialog[data-desktop-dialog="user-preferences"] { width: min(680px, calc(100vw - 32px)); }
 .cp-option-dialog form { display: block; }
 .cp-desktop-dialog[data-desktop-dialog="check-schedule"] { width: min(760px, calc(100vw - 32px)); }
+/* Tools > Summarize carries two register tables (11 WBS-node columns, 9 stored-spread columns).
+   At the option-dialog default of 520 px their last columns — Currency and Summarized At — sit
+   outside the dialog, so the dialog takes the bars/check-schedule precedent and widens, and each
+   register scrolls inside its own group instead of stretching the whole dialog on a narrow
+   viewport. */
+.cp-desktop-dialog[data-desktop-dialog="summarize"] { width: min(1180px, calc(100vw - 32px)); }
+.cp-desktop-dialog[data-desktop-dialog="summarize"] fieldset[data-summarize-rollup],
+.cp-desktop-dialog[data-desktop-dialog="summarize"] fieldset[data-summarize-spreads] { overflow-x: auto; }
 .cp-dialog-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--cp-ui-border); margin-bottom: 10px; }
 .cp-dialog-tab { min-height: 30px; padding: 5px 10px; border: 1px solid transparent; border-radius: 4px 4px 0 0; background: transparent; color: #46586d; font: inherit; font-size: 12px; cursor: pointer; }
 .cp-dialog-tab.is-active { border-color: var(--cp-ui-border); border-bottom-color: #fff; background: #fff; color: var(--cubi-engineering-blue, #1769aa); font-weight: 700; }

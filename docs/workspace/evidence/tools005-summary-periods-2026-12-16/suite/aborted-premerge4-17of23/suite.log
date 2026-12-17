@@ -1,0 +1,90 @@
+suite_preamble=2026-12-16T12:15:48Z files=889 chunk=40 chunks=23 chunk_file_sum=889 partition_cmp=0 dupes=0 head=372080f4f4061c56fdf6fbe5d2dbf041b3bb1123
+id_partition=2026-12-16T12:16:54Z ids_from_chunks=0 ids_from_tree=9339 id_cmp=1
+ID_PARTITION_REFUSED diff_head=	tests/architecture/test_ai_action_tool_contracts.py::TestEveryToolCarriesADecidableContract::test_accepts_the_calling_convention_the_runtime_uses 	tests/architecture/test_ai_action_tool_contracts.py::TestEveryToolCarriesADecidableContract::test_advertises_an_object_schema_the_gateway_can_validate 	tests/architecture/test_ai_action_tool_contracts.py::TestEveryToolCarriesADecidableContract::test_explains_itself_to_the_model 
+suite_preamble=2026-12-16T12:21:58Z files=889 chunk=40 chunks=23 chunk_file_sum=889 partition_cmp=0 dupes=0 head=372080f4f4061c56fdf6fbe5d2dbf041b3bb1123
+collect_chunk=00 exit=0 ids=248
+collect_chunk=01 exit=0 ids=155
+collect_chunk=02 exit=0 ids=204
+collect_chunk=03 exit=0 ids=84
+collect_chunk=04 exit=0 ids=123
+collect_chunk=05 exit=0 ids=338
+collect_chunk=06 exit=0 ids=145
+collect_chunk=07 exit=0 ids=449
+collect_chunk=08 exit=0 ids=912
+collect_chunk=09 exit=0 ids=606
+collect_chunk=10 exit=0 ids=482
+collect_chunk=11 exit=0 ids=568
+collect_chunk=12 exit=0 ids=464
+collect_chunk=13 exit=0 ids=734
+collect_chunk=14 exit=0 ids=431
+collect_chunk=15 exit=0 ids=336
+collect_chunk=16 exit=0 ids=437
+collect_chunk=17 exit=0 ids=322
+collect_chunk=18 exit=0 ids=247
+collect_chunk=19 exit=0 ids=787
+collect_chunk=20 exit=0 ids=650
+collect_chunk=21 exit=0 ids=529
+collect_chunk=22 exit=0 ids=88
+wait=collect-B foreign_pytest=1 2026-12-16T12:37:24Z
+wait=collect-B foreign_pytest=2 2026-12-16T12:38:32Z
+id_partition=2026-12-16T12:40:38Z ids_from_chunks=9339 ids_from_tree=9339 id_cmp=0 collect_bad_chunks=0 tree_collect_exit=0 argv_bytes_all=39297
+wait=chunk-00 foreign_pytest=2 2026-12-16T12:40:43Z
+chunk=00/23 files=40 pct=4% elapsed=68s -> 2026-12-16T12:41:47Z
+chunk=00_exit=0
+248 passed in 104.05s (0:01:44)
+chunk=01/23 files=40 pct=8% elapsed=184s -> 2026-12-16T12:43:43Z
+chunk=01_exit=0
+138 passed, 19 skipped in 25.10s
+chunk=02/23 files=40 pct=13% elapsed=219s -> 2026-12-16T12:44:18Z
+chunk=02_exit=0
+129 passed, 84 skipped in 40.16s
+chunk=03/23 files=40 pct=17% elapsed=274s -> 2026-12-16T12:45:13Z
+chunk=03_exit=0
+25 passed, 76 skipped in 29.84s
+chunk=04/23 files=40 pct=21% elapsed=312s -> 2026-12-16T12:45:52Z
+chunk=04_exit=0
+40 passed, 93 skipped in 24.77s
+chunk=05/23 files=40 pct=26% elapsed=348s -> 2026-12-16T12:46:27Z
+chunk=05_exit=0
+310 passed, 29 skipped in 67.14s (0:01:07)
+chunk=06/23 files=40 pct=30% elapsed=422s -> 2026-12-16T12:47:41Z
+chunk=06_exit=0
+145 passed in 16.00s
+chunk=07/23 files=40 pct=34% elapsed=446s -> 2026-12-16T12:48:05Z
+chunk=07_exit=0
+449 passed in 21.94s
+chunk=08/23 files=40 pct=39% elapsed=474s -> 2026-12-16T12:48:33Z
+chunk=08_exit=0
+909 passed, 3 skipped, 1 warning in 34.40s
+chunk=09/23 files=40 pct=43% elapsed=516s -> 2026-12-16T12:49:15Z
+chunk=09_exit=0
+577 passed, 29 skipped in 594.94s (0:09:54)
+chunk=10/23 files=40 pct=47% elapsed=1121s -> 2026-12-16T12:59:20Z
+chunk=10_exit=0
+482 passed, 3 warnings in 1026.79s (0:17:06)
+chunk=11/23 files=40 pct=52% elapsed=2160s -> 2026-12-16T13:16:40Z
+chunk=11_exit=0
+568 passed in 178.14s (0:02:58)
+chunk=12/23 files=40 pct=56% elapsed=2349s -> 2026-12-16T13:19:48Z
+chunk=12_exit=0
+464 passed, 17 subtests passed in 295.03s (0:04:55)
+chunk=13/23 files=40 pct=60% elapsed=2674s -> 2026-12-16T13:25:14Z
+chunk=13_exit=0
+732 passed, 2 skipped, 18 warnings in 608.34s (0:10:08)
+chunk=14/23 files=40 pct=65% elapsed=3298s -> 2026-12-16T13:35:38Z
+chunk=14_exit=0
+428 passed, 3 skipped in 175.37s (0:02:55)
+chunk=15/23 files=40 pct=69% elapsed=3487s -> 2026-12-16T13:38:47Z
+chunk=15_exit=0
+329 passed, 7 skipped, 2 warnings in 202.08s (0:03:22)
+chunk=16/23 files=40 pct=73% elapsed=3700s -> 2026-12-16T13:42:19Z
+STOPPED_AT=2026-12-16T13:46Z driver_pid=14820 stopped_with=Stop-Process(no -Force) chunks_complete=15 chunk_16_in_flight=yes reason=origin/main moved to e4fdeb522 (PR #2493, ai coaching) mid-run and claims migration step 54, which this unit occupies; merge 4 is a code merge, so the suite number must be measured on the merged head. This run is archived as the pre-merge partial rather than repeated to a number that cannot land.
+CORRECTION_AT=2026-12-16T14:02:33Z measured_from=suite/logs/chunk-00..16.txt re-measured_by=e2e-tmp/append-suite-correction.mjs
+correction=the STOPPED_AT line above was written the instant the driver was stopped and guessed two numbers: chunks_complete=15 while 16 exit lines were already recorded, and chunk_16_in_flight=yes while that chunk's pytest child was not killed with the driver (Stop-Process targeted the driver pid only, no -Force) and ran to completion on its own
+chunks_with_final_summaries=17 exit_lines_recorded_in_log=16 chunk16_finished_unsupervised_at=2026-12-16T13:48:39Z chunk16_summary="436 passed, 1 skipped, 1 warning in 375.14s (0:06:15)"
+per_chunk_passed_plus_skipped=00:248+0 01:138+19 02:129+84 03:25+76 04:40+93 05:310+29 06:145+0 07:449+0 08:909+3 09:577+29 10:482+0 11:568+0 12:464+0+17sub 13:732+2 14:428+3 15:329+7 16:436+1
+results_over_the_completed_chunks passed=6409 skipped=346 subtests=17 failed=0 results=6755 (the chunks are a partition of the tree: partition_cmp=0, dupes=0, so summing them is not double counting)
+files_run=680 of 889 unrun_files=209 unrun_chunks=17..22
+collect_delta=the same 17 chunks report 6755 results against 6716 collect-only ids (+39, concentrated in chunks 01-05, no deselected footer in any collect transcript); the run summaries are the quoted numbers, the collect listing is the partition instrument
+main_moved_again=f30c00432 (PR #2492, line-3 ledger reconciliation, 33 paths, docs-only) landed after this run was stopped; merge 4 takes it, its migration tail is still step 54, so the 54->55 / 55->56 renumber plan is unchanged
+verdict=this run stays an aborted partial (17 of 23 chunks, 0 failures) and is not the suite gate; the suite number is measured on the merged head

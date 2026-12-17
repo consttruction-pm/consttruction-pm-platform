@@ -1,0 +1,219 @@
+Code provenance — TOOLS-005 summarization-periods witness
+==========================================================
+
+Written 2026-12-16 from the working copy that produced the accepted run (run 04). Every digest below
+was measured on this host, not copied from an earlier bundle.
+
+Checkout
+--------
+  path            C:\Users\SAAM FF\Documents\GitHub\cubi-util002c
+  branch          tools/tools-005-summary-service
+  HEAD            84198e7c922c2d4953507decdc274f80f2a3e8ce
+  delta on top    29 files changed, 3035 insertions(+), 107 deletions(-) plus 12 untracked paths
+                  (the Postgres store, its three test files, the witness, five probes, this bundle)
+  unit commit     the witness ran against the uncommitted working tree; the commit that carries it is
+                  named in summary.md, and its hash is the stamp in witness-report-run04.json's
+                  gitHead only for the pre-commit state (84198e7c9), which is what the report records.
+
+Interpreters and module resolution
+----------------------------------
+  python          3.13.9, launched as `py -3`
+  node            v26.10.0
+  PYTHONPATH      src  (mandatory: without it `construction_pm` resolves through
+                  __editable__.construction_pm_platform-0.1.0.pth to the OTHER clone at
+                  C:\Users\SAAM FF\Documents\GitHub\consttruction-pm-platform\src)
+  proof           PYTHONPATH=src py -3 -c "import importlib.util;
+                  print(importlib.util.find_spec('construction_pm.summarize').origin)"
+                  -> C:\Users\SAAM FF\Documents\GitHub\cubi-util002c\src\construction_pm\summarize.py
+                  (construction_pm.__file__ is None - it is a namespace package - so the probe reads a
+                  submodule spec rather than the package attribute.)
+
+Preview instances (one per witness run, each with its own disposable SQLite file)
+--------------------------------------------------------------------------------
+  command template
+    cd <checkout> && PYTHONPATH=src py -3 -m construction_pm.preview \
+        --web-root "apps/web" --host 127.0.0.1 --port <p> --database "<db>"
+  readiness probe  GET /preview/health (echoes database, production, read_only, demo_data, mode,
+                   web_root); seeding takes ~16 s on this host
+
+  run 01  port 4291  pid 13968  tools005-20261216-011242.sqlite3   REJECTED - screenshot set could not
+          be separated from run 02; parked outside this bundle by name, log retained
+  run 02  port 4292  pid 13400  tools005-run2-20261216-014756.sqlite3   8/8, accepted as an iteration
+  run 03  port 4293  pid 232   tools005-run3-20261216-015534.sqlite3    8/8, images overwritten by run
+          04 - see run03/NOTE.txt
+  run 04  port 4294  pid 5420  tools005-run4-20261216-020605.sqlite3    8/8, ACCEPTED
+  all databases under %LOCALAPPDATA%\Temp\cubi-tools005-witness\, which also holds
+  knowledge.sqlite3 and preview-run2/3/4.log. No preview wrote to a production or shared database:
+  /preview/health answered production=false, read_only=false, demo_data=true for each instance, and
+  each instance's own database path is echoed by that same endpoint.
+
+Served artifacts
+----------------
+  apps/web/dist/web/src/main.bundle.js   5,503,517 bytes
+    sha256 dcade04b88988718f7d31ef9e65136f30ef86f7a057f049f92061f419e9563c0
+  served GET http://127.0.0.1:4294/dist/main.bundle.js -> 200, 5,503,517 bytes, same sha256, so the
+  browser leg executed the built client rather than a stale copy. The bundle was built at 01:11,
+  before run 01, and no file under apps/web/src changed between that build and run 04, so the same
+  bytes were served to all four runs.
+
+  apps/web/styles.css   544,727 bytes
+    sha256 e347493022e8cb516503f55ff9074b63bf0f57c6c5a956c978b5ba9fdc9ce1e4
+  served GET http://127.0.0.1:4294/styles.css -> 200, 544,727 bytes, same sha256. The preview server
+  has no special route for the stylesheet: it serves the file from --web-root, which is apps/web, so
+  the witnessed bytes are apps/web/styles.css.
+
+  The eight added lines are the widening that run 04 exists to prove, and their mtimes date them
+  against the runs: apps/web/styles.css was modified at 02:04, run 03's database was created 01:55 and
+  run 04's at 02:06, so runs 01-03 served the pre-fix sheet (HEAD blob
+  d131a5ed31353f6f0a0a65d417963020fd79ec2952f706b7fc5c2d424328833c, 544,028 bytes) and only the
+  accepted run served the widened one.
+
+  apps/web/public/styles.css is the published copy that the stylesheet-parity tests compare
+  byte-for-byte. At HEAD it is identical to apps/web/styles.css (both d131a5ed3…), and the copy was
+  made after the witness runs, so during runs 01-04 the pair diverged by exactly these eight lines.
+  After the sync both files sit at e347493022e8cb516503f55ff9074b63bf0f57c6c5a956c978b5ba9fdc9ce1e4,
+  which is the digest the accepted run's browser leg actually consumed. No served byte changed, so no
+  witness re-run was owed; the parity legs that read the pair were re-run and are in gates/.
+
+Scripts
+-------
+  scripts/tools005-summary-periods-v26.mjs        the witness as executed for run 04, md5
+                                                  65e69cbff73bdaeef8b6126c4f71b0f0 (52,990 bytes)
+  scripts/tools005-summary-periods-v26.run02.mjs  the pre-geometry version executed for run 02, md5
+                                                  9780c04537879ff8ab0edbad3eb5c671
+  probes/                                         five throwaway shape probes (not evidence):
+                                                  stage.json, geometry-run05-postfix.json and the
+                                                  geometry probe that located the clipped column
+  code-digests.txt                                per-file sha256 of every product file the unit touched
+
+Run 05 — the same witness on the merged tree
+--------------------------------------------
+  branch head   3dcb90a7d (unit commit, 90 files over bb9cb6863) merged with origin/main fa6d97304 as
+                07d98536c; merged tree 17fd022e302f55adbd27493f96cfdc3813be5437, identical to what
+                `git merge-tree --write-tree` predicted before the merge was run, so no file was
+                hand-resolved. Blob audit of the merge: 90 unit files and 99 main files, 3 shared
+                paths (apps/web/src/workspace-dialogs.ts,
+                src/construction_pm/http/production_composition.py, the generated
+                help-coverage-matrix.tsv), 0 unit blobs and 0 main blobs changed outside that overlap.
+  preview       port 4295, pid 15804, database
+                %LOCALAPPDATA%\Temp\cubi-tools005-witness\tools005-run5-20261216-031753.sqlite3,
+                /preview/health answered production=false, read_only=false, demo_data=true,
+                seed_version=cubi-preview-seed.v4, web_root=apps/web. The graceful taskkill was refused
+                by this host's policy, so pid 15804 was left running rather than force-killed.
+  served bundle apps/web/dist/web/src/main.bundle.js 5,575,974 bytes
+                sha256 7c6e8045ef26028f081c223f2bfdc2b7746d37124c8ae873f2c00eeb025e769a
+                GET http://127.0.0.1:4295/dist/main.bundle.js returned the same digest and size, so the
+                browser leg ran the merged build. It is 72,457 bytes larger than run 04's bundle
+                (dcade04b…, 5,503,517 bytes) because main's Project Checker client joined it, which is
+                why run 04 could not stand as this tree's witness.
+  served sheet  apps/web/styles.css 544,727 bytes sha256
+                e347493022e8cb516503f55ff9074b63bf0f57c6c5a956c978b5ba9fdc9ce1e4, matched byte-for-byte
+                by GET http://127.0.0.1:4295/styles.css. Unchanged since run 04: main touched no
+                stylesheet.
+  result        run05/: 9 images, run05-png-md5.txt; witness-report-run05.json binds gitHead and
+                testedCodeSha both to 07d98536c7b10c4dddc1ea624e049d914d31898c.
+  images        6 of 9 images are byte-identical to run 04's (S1, S2, S3, S6-both-marked-run-rows, S7,
+                S8) because those screens render seeded project numbers and Help's fixed labels, which
+                the same seed_version reproduces; S4, S5 and S6-both-boxes-marked-warning differ, and
+                those are the three that print per-run stamps and the doubling note. The S5 geometry
+                probe in the report is the state-sensitive fact: 1180px dialog, 9/9 spread columns and
+                11/11 rollup columns inside the box, last cell 2026-12-15T23:49:41.224238Z painted.
+
+Run 06 — the same witness on the second merged tree
+---------------------------------------------------
+  branch head   71def6ad2f668a8213a1d09eac9d820c9e28741d, tree
+                c4e3236c00e2eb973a45b4bfbf01a0c51a560771: origin/main 2491fb788 (the TOOLS-003 landing
+                record over its squash 8029bf5d5) merged into the evidence head e18930d0f over merge-base
+                fa6d97304. `git merge-tree --write-tree` reported 12 conflicted paths and predicted
+                ca4dcf41a48cdeca6bb1f56f36c04b6e4da9505e; the 23 blocks in those 12 paths were resolved by
+                `tools/resolve-merge2.py`, which asserts no marker survives, and this merge is therefore
+                NOT a clean merge-tree carry — unlike merge 1, it is recorded as hand-resolved inside
+                exactly those 12 paths.
+                Blob audit of the merge against merge-base fa6d97304: 118 branch-side files and 142
+                main-side files, 16 paths shared (the 12 conflicted ones plus apps/web/styles.css,
+                apps/web/public/styles.css, production_composition.py and project_lifecycle_routes.py,
+                which auto-merged). Of the 102 branch-only paths, 95 are byte-identical in the merged tree
+                and 7 differ only where the unit's migration steps were renumbered 53/54 -> 54/55 because
+                main took slot 53 for its external-application dictionary: summarize.py,
+                summarize_postgres.py, test_admin_general_options_v26.py, test_migrations_summary_register.py
+                (including its _STEP_VERSION and schema prefix), test_postgres_administration_store.py,
+                test_summarize_periods_v26.py, test_summarize_postgres.py. All 126 main-only paths are
+                byte-identical in the merged tree: 0 main blobs lost, 0 branch blobs lost outside the
+                renumbering.
+  preview       port 4296, Windows pid 18848, database
+                %LOCALAPPDATA%\Temp\cubi-tools005-witness\tools005-run6-20261216-114342.sqlite3.
+                /preview/health answered production=false, read_only=false, demo_data=true,
+                seed_version=cubi-preview-seed.v4, project_count=5, activity_count=560, wbs_node_count=413,
+                resource_count=122, rate_fact_count=123, capacity_segment_count=93. The graceful taskkill
+                was refused by this host's policy, so pid 18848 was left running rather than force-killed.
+  served bundle apps/web/dist/web/src/main.bundle.js 5,595,687 bytes
+                sha256 35517a1ced3ede9aeab98e8fd35c655270f4e07acbe9897c5894ce22ba6b0c78;
+                GET http://127.0.0.1:4296/dist/main.bundle.js returned the same digest and the same size,
+                so the browser leg ran the merge-2 build. It is 19,713 bytes larger than run 05's bundle
+                (5,575,974 bytes, 7c6e8045…) because main's external-application client joined it, which is
+                why run 05 could not stand as this tree's witness.
+  served sheet  apps/web/styles.css sha256 c488e6672196f17d607e4bb3bd9a3ab2ac87505d4903f66ce903059750b31dc0
+                matched byte-for-byte by GET http://127.0.0.1:4296/styles.css. Run 05's sheet was
+                e3474930…; merge 2 combined this unit's dialog-width block with main's stylesheet changes,
+                so the served sheet had to be re-proved rather than assumed.
+  result        pass, 8/8 scenarios, 0 exceptions, 0 console errors, 0 API failures; captured
+                2026-12-16T08:14:16.036Z, finished 2026-12-16T08:15:15.654Z (59.6 s).
+                witness-report-run06.json binds gitHead and testedCodeSha both to
+                71def6ad2f668a8213a1d09eac9d820c9e28741d and records isolation.production=false with the
+                run-6 database path. Transcript: gates/tools005-run06-serving.txt.
+  images        run06/: 9 png, digests in run06-png-md5.txt. Against run 05: 3 byte-identical
+                (S1-options-summarization-section, S2-options-saved-read-back, S8-persian-section-and-dialog)
+                and 6 differing (S3-dialog-states-marks-and-rule, S4-run-stored-spreads,
+                S5-register-spreads-printed, S6-both-boxes-marked-warning, S6-both-marked-run-rows,
+                S7-cleared-boxes-keep-old-spreads). The three that repeat are the Admin Preferences screens,
+                which carry Help's fixed labels and the seeded numbers and no per-run value; the six that
+                move are every screen that shows the Summarize dialog's register rows, whose stamped column
+                changes on each run. S3 was compared by eye between the two runs and the difference is real
+                DOM state, not noise: run 06 has the Administration panel open behind the dialog and main's
+                external-application rail contributing its Refresh control, which run 05 did not have; the
+                dialog's own content is the same in both.
+  contention    a foreign line's pytest leg (pid 23040, tests/test_p6_resource_spread_repository.py and the
+                resource-write files) ran across the whole witness window; the pre-flight and post-flight
+                process snapshots bracketing this run are in the same transcript. Free memory went from
+                2,210 MB to 2,343 MB across it. The witness still finished in 59.6 s with 0 API failures and
+                0 console errors, so no slow-response red was masked and none was manufactured.
+  attribution   gates/tools005-run06-serving.txt carries its own === attribution === block: window
+                2026-12-16T08:13:33.976Z .. 08:15:19.706Z from the transcript's birth and the runner's .done
+                marker, bound_head=71def6ad2, bound_tree=c4e3236c00e2eb973a45b4bfbf01a0c51a560771,
+                head_reflog_entries_after_this_commit=0, tracked_changes_inside_this_window=none — the leg
+                ran on exactly the bound tree, with no documentation delta to excuse.
+
+=== witness run 07, the third merged tree (2026-12-16T09:02:24Z .. 09:04:37Z) ===
+head_bound=b902e66d14c05b04d463719273254cbc3e528a83 tree=37e1546e768109864976942d951e36d2ca8b25f4
+merge_3=origin/main 72547d648 (ADM-005 #2489/#2490 + identify_project_risks #2491) merged into 9fbe495ae;
+  conflicts in 2 paths, both pure unions, resolved by tools/resolve-merge3.mjs (marker census 1/1/1,
+  both sides' content asserted present); 174 branch-only + 36 main-only paths byte-identical, 0 lost
+preview=http://127.0.0.1:4297 windows_pid=16292 database=tools005-run7-20261216-123225.sqlite3
+health=production=false read_only=false demo_data=true seed=cubi-preview-seed.v4 projects=5 activities=560
+bundle_precondition=dist/web/src/main.bundle.js on disk sha256 b1322c8b5c7031efb622c5b61d9f56a2e282fe80f6e934edea3276baf1e8ee3c
+  == the digest the merge-3 build leg recorded in gates/tools005-merge3-client-legs.txt (the script exits 67
+  if they disagree, so the run could not have executed on a bundle the gates never measured)
+bundle_served=5,633,735 bytes sha256 b1322c8b… (GET /dist/main.bundle.js == disk == gate build)
+sheet=apps/web/styles.css disk sha256 c488e6672196f17d607e4bb3bd9a3ab2ac87505d4903f66ce903059750b31dc0 == served, match=yes
+result=pass 8/8 scenarios, 0 exceptions, 0 console errors, 0 API failures
+  captured=2026-12-16T09:03:08.468Z finished=2026-12-16T09:04:31.967Z
+  gitHead=testedCodeSha=b902e66d14c05b04d463719273254cbc3e528a83
+  lastCellText=2026-12-16T09:03:35.790847Z (run 06: 08:14:36.033981Z) — the register's per-run stamp
+images=run07/: 9 png, digests in run07-png-md5.txt
+  comparison=corrected to identical=2 differing=7 by tools/tools005-run07-imagecmp.mjs; the line the runner
+    appended (png_run06=10 identical=1 differing=8) counted its own summary lines as png entries. The
+    corrected instrument reproduces the recorded run05-vs-run06 3/6 split as its control.
+  pixel_split=tools/tools005-run07-pixdiff.py (PIL, threshold 8, must-differ + must-match controls green):
+    S1 and S8 have no pixel differing; S2 in-dialog 86,695 (save notice + stamp); S3/S7 in-dialog 2,668 vs
+    outside 9,503; S4 5,369 vs 10,387; S5 11,080 vs 12,282 (its own report records sample+geometry changed);
+    S6-warning confined to x=1168..1309. Where an image moved and its asserted DOM state did not, the
+    movement is in the Administration panel behind the dialog and the right rail, which this witness does
+    not assert.
+attribution=gates/tools005-run07-serving.txt bound to b902e66d1 / 37e1546e…, window
+  2026-12-16T09:02:24.568Z .. 09:04:37.866Z, tracked_changes_inside_this_window=none
+stop=taskkill without /F was refused by policy; pid 16292 left running and disclosed rather than killed
+ci=the four runs PR #2486 opened on b902e66d1 started 2026-12-16T08:48:33Z and all completed success
+  (Client Typecheck 08:50:04Z, PostgreSQL Integration 08:50:13Z, ConstructionPM Web CI 08:52:56Z,
+  ConstructionPM CI 09:03:44Z). Watcher: gates/ci-watch-b902e66d1.log; machine record:
+  ci/actions-runs-b902e66d1.json. The account-wide zero-step refusal recorded on 2026-12-15/16 morning is
+  superseded by this measurement, not rewritten.

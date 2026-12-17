@@ -1,0 +1,14 @@
+dcade04b88988718f7d31ef9e65136f30ef86f7a057f049f92061f419e9563c0    5503517  apps/web/dist/web/src/main.bundle.js
+e347493022e8cb516503f55ff9074b63bf0f57c6c5a956c978b5ba9fdc9ce1e4     544727  apps/web/styles.css
+d9d3b93d68e62eb8a1301a97466142e571cf6c2c27f871569dcf0b0591019e0c     292371  apps/web/src/workspace-dialogs.ts
+2dd5fa5bc63282d936d4cbe84320899eb99309238747738c523969a1dd4f75cc      36477  apps/web/src/workspace-summarize.ts
+207c8b181fd9530743e09788b54bc373235850e422de54425d0c5bb8c9760e39     365383  apps/web/src/workspace-administration.ts
+8839aab941fc516d75f38bc5365a219c0c241868ca88db2c22dd2cb953209a7f      38062  src/construction_pm/summarize.py
+9e702af32ffddb31bc178f1da4981425bb9b0cff29c8d530c5d937359616667e      31914  src/construction_pm/summarize_persistence.py
+392ff960b59ff0ce717697d102156e5069c9c1e79dc9e90e8bf327428f4a1f10      18506  src/construction_pm/summarize_postgres.py
+66dad11e4151b6aa0e0b11a3f6aefd3c2863f6f70889cb41bcb18e8bf5591386      19941  src/construction_pm/p6_summarize_periods.py
+a61372a82647559d70aa4827260c66099dc20fd5d6719ae18096968e2650f7a7     192211  src/construction_pm/administration_persistence.py
+a0f27bbcbfd8ed75aff7700cb18e08e644e5f486f9c846aa98e9a82fefdca5fe      87525  src/construction_pm/deployment/migrations.py
+09f6be944e91f4da19f5312dec2663b3be39b207f204aa3fc3e6ff930b7ad88a     732008  src/construction_pm/http/project_lifecycle_routes.py
+ed3bb496bd3a84fcee29d85bc4309f0385d1dff8a8093533986c798148108342      66390  src/construction_pm/http/production_composition.py
+94e906ed52467dbb5ece08e6cbd30cf4396d08fbf661b51c17a87cb006880e50      52990  apps/web/e2e/tools005-summary-periods-v26.mjs

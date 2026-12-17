@@ -1,0 +1,84 @@
+head=d26ac06d3e9fa9a34dd5c0b8798a622baf747cd3
+tree=c756fee5093b370386e4d9e34b862ccd2eebbbc1
+main_tip=903894718
+pre_merge_head=5ab4d5891
+apps_tree_pre=49dbeda15af96389b201185805420d3d98b89d47
+apps_tree_head=49dbeda15af96389b201185805420d3d98b89d47
+changed_paths_under_apps=0
+changed_ts_or_tsx=0
+=== pre-build bundle as it sits in dist (the run-10 witnessed bytes) ===
+2d67edbaa5ed16a4ca95bb0b9adb9394c9689fcddb58681accdedc6fd495ff03 *dist/web/src/main.bundle.js
+prebuild_bytes=5656653
+
+=== leg 1 typecheck (tsc --noEmit) ===
+TYPECHECK_EXIT=0
+=== leg 2 tsconfig.test.json ===
+TESTTSC_EXIT=0
+=== leg 3 tsconfig.build.json ===
+BUILDTSC_EXIT=0
+=== leg 4 bundle ===
+
+  dist\web\src\main.bundle.js                         5.4mb
+  dist\web\src\global-assistant-launcher.bundle.js  580.8kb
+  dist\web\src\ai-workbench-entry.bundle.js         545.0kb
+  dist\web\src\landing-entry.bundle.js              502.9kb
+  dist\web\src\enterprise-entry.bundle.js           488.7kb
+
+Done in 5078ms
+ESBUILD_EXIT=0
+2d67edbaa5ed16a4ca95bb0b9adb9394c9689fcddb58681accdedc6fd495ff03 *dist/web/src/main.bundle.js
+5656653 bytes
+=== leg 5 preview-server tests ===
+✔ preview resolver serves the main HTML entry (5.4152ms)
+✔ preview resolver serves the application shell at /app (2.0426ms)
+✔ preview resolver strips query strings (3.6903ms)
+✔ preview resolver maps the checkout module into the built web output (0.9614ms)
+✔ preview resolver maps built web output under /dist (1.4221ms)
+✔ preview resolver maps built client-sync output explicitly (0.6316ms)
+✔ preview resolver rejects path traversal outside the preview roots (0.3716ms)
+✔ preview resolver serves public marketing pages with and without trailing slash (4.3601ms)
+✔ preview resolver serves the canonical assistant avatar from the public asset root (0.944ms)
+✔ preview resolver serves the Persian language routes as real documents (6.1902ms)
+✔ the language twins describe themselves and link to each other (24.9245ms)
+✔ every public page and the workspace shell load the shared floating assistant (22.9176ms)
+✔ preview resolver maps the floating assistant module to the compiled Web output (0.6502ms)
+✔ the Enterprise routes resolve to the Enterprise document, never the Engineering shell (2.9822ms)
+✔ the authenticated workspace shell loads the workspace bundle directly (1.6155ms)
+✔ the personal workbench resolves to the authenticated application shell (1.6225ms)
+ℹ tests 16
+ℹ suites 0
+ℹ pass 16
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 403.2981
+PREVIEWTEST_EXIT=0
+=== leg 6 harness selector tests ===
+✔ the login harness only selects ids the served tree defines (3.9236ms)
+✔ the renamed sign-in control is really gone from the tree (2.8814ms)
+✔ no harness concatenates a marker onto a selector without a combinator (108.8549ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1422.8072
+HARNESS_EXIT=0
+
+=== bundle comparison against every recorded gate build and witness ===
+merge5_build_sha256=adc18fe21089f05aae7ca725231e39e0ad6284ce9b5152ee3dfdb21c81ea8e7f merge5_build_bytes=5635316
+merge8_build_sha256=2d67edbaa5ed16a4ca95bb0b9adb9394c9689fcddb58681accdedc6fd495ff03 merge8_build_bytes=5656653
+run09_served_sha256=adc18fe21089f05aae7ca725231e39e0ad6284ce9b5152ee3dfdb21c81ea8e7f run09_served_bytes=5635316
+run10_served_sha256=2d67edbaa5ed16a4ca95bb0b9adb9394c9689fcddb58681accdedc6fd495ff03 run10_served_bytes=5656653
+merge9_build_sha256=2d67edbaa5ed16a4ca95bb0b9adb9394c9689fcddb58681accdedc6fd495ff03 merge9_build_bytes=5656653
+same_as_merge8_build=yes same_as_merge5_build=no
+same_as_run10_served=yes same_as_run09_served=no
+WITNESS_DECISION=run10_carries (the merged tree builds the bytes the browser already served)
+identity_control: mutated_digest_match=refused_as_expected
+
+=== what merge 9 did to the client, stated as a count ===
+  apps_files=0
+legs_done=0
