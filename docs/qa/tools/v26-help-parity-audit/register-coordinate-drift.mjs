@@ -44,7 +44,8 @@
 // exit 1, because the numbers it reports would be unfalsifiable.
 //
 // Usage:
-//   node register-coordinate-drift.mjs [repo-root] [--strict] [--selftest]
+//   node register-coordinate-drift.mjs [repo-root] [--ledger=<repo-relative.tsv>] [--strict] [--selftest]
+//   --ledger   census another ledger that cites coordinates; help-coverage-matrix.tsv carries 287 of them
 //   --strict   exit 2 when any STALE / ABSENT / NOPATH / AMBIGUOUS coordinate remains (local gate for a repair unit)
 //   --selftest run the planted mutants only, no census output
 // Exit: 0 = census (or self-test) completed, 1 = instrument broken or a control did not fire, 2 = --strict drift.
@@ -59,7 +60,7 @@ const posArg = argv.find((a) => !a.startsWith("--"));
 // (CI, a worktree, another machine) resolves its own tree instead of reading someone's absolute home directory.
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(posArg || path.join(here, "..", "..", "..", "..")).replace(/\\/g, "/");
-const REG_REL = "docs/qa/tools/v26-help-parity-audit/toolbar-verdicts.tsv";
+const REG_REL = (argv.find((a) => a.startsWith("--ledger=")) || "").split("=")[1] || "docs/qa/tools/v26-help-parity-audit/toolbar-verdicts.tsv";
 const regPath = repoRoot + "/" + REG_REL;
 if (!existsSync(regPath)) { console.log("CENSUS-BROKEN: no register at " + regPath + " (derived root " + repoRoot + ")"); process.exit(1); }
 
@@ -191,23 +192,36 @@ function citesOf(reason) {
     t.cands = anchorCandidates(reason.slice(Math.max(0, t.at - 260), t.at));
     t.written = reason.slice(t.at, t.end).trim();
   }
-  return toks;
+  // A shorthand cite with no preceding path in the same row cannot be attributed, and guessing a file would invent a
+  // verdict; drop it and let the row's own full coordinates carry the evidence.
+  return toks.filter((t) => t.rel);
 }
 
 function recordsFrom(rowsWithHeader) {
   const header = rowsWithHeader[0].split("\t");
-  const col = { toolbar: header.indexOf("toolbar"), leaf: header.indexOf("leaf"), status: header.indexOf("status"), cubi: header.indexOf("cubi_command"), reason: header.indexOf("reason") };
-  if (Object.values(col).some((v) => v < 0)) { console.log("CENSUS-BROKEN: header columns missing " + JSON.stringify(header)); process.exit(1); }
+  // Ledgers differ in shape: the toolbar register has toolbar/leaf/status/cubi_command/reason, the coverage matrix
+  // has help_chapter/help_section/help_title/coverage/audit_evidence. Only the prose column is required, because it
+  // is the only one that carries citations; the identity columns are picked when present so the report stays readable.
+  const pick = (...names) => { for (const n of names) { const i = header.indexOf(n); if (i >= 0) return i; } return -1; };
+  const col = {
+    toolbar: pick("toolbar", "help_toolbar", "help_chapter"),
+    leaf: pick("leaf", "help_label", "help_title", "help_section"),
+    status: pick("status", "coverage", "row_status"),
+    cubi: pick("cubi_command", "cubi", "command"),
+    reason: pick("reason", "audit_evidence", "evidence"),
+  };
+  if (col.reason < 0) { console.log("CENSUS-BROKEN: no prose column in " + JSON.stringify(header)); process.exit(1); }
+  const at = (i, f) => (i < 0 ? "" : f[i] || "");
   const recs = [];
   for (let i = 1; i < rowsWithHeader.length; i++) {
     if (!rowsWithHeader[i].trim()) continue;
     const f = rowsWithHeader[i].split("\t");
-    const reason = f[col.reason] || "";
+    const reason = at(col.reason, f);
     for (const t of citesOf(reason)) {
       recs.push({
-        regLine: i + 1, toolbar: f[col.toolbar] || "", leaf: f[col.leaf] || "", status: f[col.status] || "", cubi: f[col.cubi] || "",
+        regLine: i + 1, toolbar: at(col.toolbar, f), leaf: at(col.leaf, f), status: at(col.status, f), cubi: at(col.cubi, f),
         rel: t.rel, cited: t.cited, span: t.span, pre: t.pre, after: t.after, cands: t.cands, reason, shorthand: t.kind === "bare",
-        id: "line" + (i + 1) + " " + (f[col.toolbar] || "") + " > " + (f[col.leaf] || "") + " [" + (f[col.cubi] || "") + "] " + t.written + (t.kind === "bare" ? " (shorthand of " + t.rel + ")" : ""),
+        id: "line" + (i + 1) + " " + at(col.toolbar, f) + " > " + at(col.leaf, f) + " [" + at(col.cubi, f) + "] " + t.written + (t.kind === "bare" ? " (shorthand of " + t.rel + ")" : ""),
       });
     }
   }

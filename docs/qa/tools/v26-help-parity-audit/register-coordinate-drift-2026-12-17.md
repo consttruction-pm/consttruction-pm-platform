@@ -93,6 +93,15 @@ means reading the book, which this census deliberately does not do. They are ite
 `cb44-census-after-repair.log` (kept in the unit's local evidence, not committed) and are queued as their own unit
 rather than being quietly excluded from the count.
 
+## The same drift in the next ledger (measured, not repaired here)
+
+The census takes `--ledger=<repo-relative.tsv>` because it is not a toolbar-register tool. Pointed at
+`help-coverage-matrix.tsv` on this head it measures **974 rows, 326 coordinates (39 shorthand)**:
+OK 44, NEAR 5, STALE 99, ABSENT 86, NOPATH 0, AMBIGUOUS 4, HISTORIC 4, NOCAND 84 → **drift_coordinates=189**,
+ok_share 0.13. That ledger is line-adjacent but larger than the one repaired here, so it is queued as its own unit
+with this instrument as its gate; it is deliberately not swept into this changeset, which stays 5 files and 29
+repaired register rows.
+
 ## Controls that fired
 
 * Census self-test on every run: `63/65` planted stale→STALE / ok→OK coordinate pairs discriminated, planted ghost
@@ -101,6 +110,10 @@ rather than being quietly excluded from the count.
 * Repair checker against a one-character falsification: `…shell.ts:2106` → `:2107` made `--check` print
   `REPAIR-RED … row 115` and exit 1; restoring the file reproduced digest `c505ecdd43cc94ea`, and `--check` returned
   green. Nothing is written when any assertion fails.
+* After the `--ledger` generalisation the toolbar census reproduced its own numbers exactly (150 coordinates,
+  drift 79, OK 33, NEAR 1, HISTORIC 3, NOCAND 34), so the column picking did not silently change what is counted.
+  Attribution of an unattributable shorthand is dropped rather than guessed: a bare `:NNNN` with no preceding path in
+  the row is not a coordinate anyone can check.
 * `build-toolbar-parity.mjs --check` → `toolbar parity matches the register: 139 Help rows, 139 verdicts.`
 * `build-help-coverage-matrix.mjs --check` → `coverage ledger matches its inputs: 974 Help topics.`
 * Verdict distribution is unchanged by this unit (MATCH 80 / PARTIAL 25 / GAP 18 / ENTERPRISE_SCOPE 7 /
