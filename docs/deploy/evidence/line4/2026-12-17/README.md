@@ -1,12 +1,13 @@
 # Line 4 evidence, rows 58-59 (2026-12-17)
 
-Every artifact quoted by the two newest rows of [PRODUCTION_VERCEL.md](../../PRODUCTION_VERCEL.md), plus the
+Every artifact quoted by the two newest rows of [PRODUCTION_VERCEL.md](../../../PRODUCTION_VERCEL.md), plus the
 instruments that wrote them. The rows are the narrative; this directory is the record they point at, so a
 number published in the audit document can be checked against the file that produced it.
 
 `MANIFEST.json` lists the set with a byte count and a sha256 for each file, the citation list read out of the
-document itself, and the document blob the set was staged against. Digests are over the committed (LF) bytes; on a
- checkout, hash  rather than the working copy.
+document itself, and the document blob the set was staged against. Digests are over the committed (LF) bytes:
+this host runs `core.autocrlf=true`, so after a fresh checkout hash `git cat-file blob
+HEAD:docs/deploy/evidence/line4/2026-12-17/<name>` rather than the working copy.
 
 | File | Role |
 | --- | --- |
