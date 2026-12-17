@@ -1,0 +1,8 @@
+evaluate bodies 70, waitFor expressions 7
+clean=77 parseBad=0 literalBad=0
+
+control victim: body 5 (`(() => { if (window.__sch33Preview) return String(window.fe)
+control output: BAD 5: Unexpected identifier 'body' :: `(() => { if (window.__sch33Preview) return String(window.fetch).includes("__sch33Preview"
+clean=76 parseBad=1 literalBad=0
+real totals:    clean=77 parseBad=0 literalBad=0
+VERDICT: PROBE BODIES PARSE

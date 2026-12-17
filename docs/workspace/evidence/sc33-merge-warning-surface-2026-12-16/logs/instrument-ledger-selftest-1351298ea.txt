@@ -1,0 +1,11 @@
+SC-33 CI repair: the ledger verifier's planted-state control — does it convict a register holding a wrong number and a wrong digest?
+Head 1351298ea | worktree dirty lines 0 | 2026-12-17T18:58:56Z | Python 3.13.9 | checkout C:\Users\SAAM FF\AppData\Local\cubi-gates\sc33-ci-fix\wt.
+Ran: C:/Users/SAAM FF/Documents/cubi-ci-tools/Python313/python.exe -X utf8 verify-ledger.py --root C:/Users/SAAM FF/AppData/Local/cubi-gates/sc33-ci-fix/wt --selftest
+Everything below this line is the instrument's own stdout, copied byte for byte; exit code 0.
+
+selftest: does the tool see a wrong register as wrong?
+  clean register: 0 disagreement(s) (expected 0) -> ok
+  planted green drift (+1 on a pinned row): 1 disagreement(s) (expected >=1) -> convicted
+  planted checker digest: 1 disagreement(s) (expected >=1) -> convicted
+VERDICT: LEDGER VERIFIER SELFTEST PASS
+

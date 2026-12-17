@@ -1,0 +1,12 @@
+2026-12-16T13:01:13Z recorded on the worktree at 58ee49fb3; the files it judged are the working copies awaiting this commit (md5 sc33-watch.py=3d0bee142 classify-sc33-e2e.py=5ec5ba216).
+It judges: the same three planted-crash mutants again, after sc33-watch.py grew an in-window classification block below its excepthook, so this run is what shows the crash path still works on the edited file.
+Command: py -X utf8 C:\Users\SAAM FF\AppData\Local\cubi-gates\sc33-probe\prove-died-path-sc33.py
+Exit code seen by a shell: 0 (the word in the output is not the verdict; this number is)
+
+mutant               verdict checks
+sc33-prebuild.py     OK    log exists=y; DIED recorded=y; traceback recorded=y; planted frame named=y; closes with EXIT rc=1=y; python exit code 1=y
+sc33-watch.py        OK    log exists=y; DIED recorded=y; traceback recorded=y; planted frame named=y; closes with EXIT rc=1=y; python exit code 1=y
+run-gates-sc33.py    OK    log exists=y; DIED recorded=y; traceback recorded=y; planted frame named=y; closes with EXIT rc=9=y; python exit code 9=y
+
+real lane paths unchanged: True
+VERDICT: SC33 DEATH PATH PROVEN

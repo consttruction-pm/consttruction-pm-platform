@@ -1,0 +1,28 @@
+SC-33 CI repair ledger verification on head 1351298ea, 2026-12-17T18:50:27Z (Python 3.13.9, checkout C:\Users\SAAM FF\AppData\Local\cubi-gates\sc33-ci-fix\wt).
+Worktree dirty lines at measurement: 0 (0 means the tree this record describes is the committed tree).
+
+== the two rows the repair amended, and the third file the repair repaired
+  tests/test_scenario_merge.py printed page 25 | pinned blind 5, green 7 | measured blind 5, green 7
+  tests/test_scenario_merge.py printed page 113 | pinned blind 7, green 2 | measured blind 7, green 2
+  apps/web/src/scenario-api.test.ts | blind ceiling 2 | measured blind 2 | measured green 2
+
+== full register, measured with the committed checker (the same call the CI test makes)
+  ok checker digest matches the pin: 7be5497b49ecc3a1
+  scanned files 40 | cite rows 545 | markdown code-span mentions skipped 81
+  PAIRS rows checked 39 | rows whose measured verdict differs from the pinned after-columns: 0
+  BLIND_AFTER files checked 13 | files over their ceiling: 0
+  verdict for head 1351298ea: LEDGER PINS HOLD (0 pinned value(s) disagree with the checker)
+
+== negative control: the register as it stood at 256722220, measured over THIS tree
+   The repair was supposed to make the CI reds go away without moving a citation: the old pins must
+   drift here, on exactly the rows the runner reported. A control that reads clean is a vacuous tool.
+  ok checker digest matches the pin: 7be5497b49ecc3a1
+  scanned files 40 | cite rows 545 | markdown code-span mentions skipped 81
+  PAIRS rows checked 39 | rows whose measured verdict differs from the pinned after-columns: 2
+     DRIFT ('tests/test_scenario_merge.py', 25, 25) blind pinned 5 measured 5 | green pinned 6 measured 7
+     DRIFT ('tests/test_scenario_merge.py', 113, 113) blind pinned 7 measured 7 | green pinned 1 measured 2
+  BLIND_AFTER files checked 13 | files over their ceiling: 0
+  verdict for register at 256722220 over head 1351298ea: LEDGER PINS DO NOT HOLD (2 pinned value(s) disagree with the checker)
+
+VERDICT: LEDGER PINS HOLD
+CONTROL: the pre-repair register disagrees with this tree in 2 pinned value(s), as the runner's reds require

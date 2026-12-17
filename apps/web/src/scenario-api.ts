@@ -141,6 +141,7 @@ export type ScenarioMergeResponse = Readonly<{
   warnings: readonly string[];
   next_actions: readonly string[];
   next_action_keys: readonly string[];
+  warning_keys: readonly string[];
   manual_deletion_required: readonly ScenarioManualDeletionRecord[];
 }>;
 
@@ -457,6 +458,9 @@ function parseMergeResponse(value: unknown): ScenarioMergeResponse | null {
   // rather than a broken one: the interface then reads the English sentence it pairs
   // with. A value that is present and not a list is still a contract failure.
   if (value.next_action_keys !== undefined && !Array.isArray(value.next_action_keys)) return null;
+  // `warning_keys` is additive for the same reason and is read the same way: an answer
+  // without it is an older server, not a broken one, and the dialog prints the sentences.
+  if (value.warning_keys !== undefined && !Array.isArray(value.warning_keys)) return null;
   // `manual_deletion_required` is additive to the v1 answer the same way its keys are: an older
   // payload that reports the refusals only as grid rows is readable, it just has no record list.
   // A value that is present and is not a list, or holds a record this client cannot name, is a
@@ -490,6 +494,9 @@ function parseMergeResponse(value: unknown): ScenarioMergeResponse | null {
       applied: String(value.after_merging.applied ?? ""),
     }),
     warnings: Object.freeze([...value.warnings as string[]]),
+    warning_keys: Object.freeze(
+      Array.isArray(value.warning_keys) ? [...value.warning_keys as string[]] : [],
+    ),
     next_actions: Object.freeze([...value.next_actions as string[]]),
     next_action_keys: Object.freeze(
       Array.isArray(value.next_action_keys) ? [...value.next_action_keys as string[]] : [],

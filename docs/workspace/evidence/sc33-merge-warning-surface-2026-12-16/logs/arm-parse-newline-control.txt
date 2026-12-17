@@ -1,0 +1,10 @@
+SC-33: control over the parse tool itself - one PSParser run over the LF artifact scripts/arm-sc33-prefix-d35871649.ps1 and over a CRLF twin of those same bytes; the twin is recreated by read-the-artifact-then-replace-LF-with-CRLF, so the token count and the two errors must match and only the B column moves
+Head 7b528db76 | worktree dirty lines 8 | 2026-12-17T19:55:50Z | Python 3.13.9 | checkout C:\Users\SAAM FF\AppData\Local\cubi-gates\sc33-ci-fix\wt.
+Ran: C:/Users/SAAM FF/Documents/cubi-ci-tools/Python313/python.exe -X utf8 check-arm-parse.py --file C:/Users/SAAM FF/AppData/Local/cubi-gates/sc33-ci-fix/wt/docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/scripts/arm-sc33-prefix-d35871649.ps1 --file exp/prefix-crlf.ps1
+Everything below this line is the instrument's own stdout, copied byte for byte; exit code 1.
+
+PowerShell 5.1.17763.9623 syntax census (PSParser::Tokenize only — nothing was executed, so no lane was disturbed):
+  C:\Users\SAAM FF\AppData\Local\cubi-gates\sc33-ci-fix\wt\docs\workspace\evidence\sc33-merge-warning-surface-2026-12-16\scripts\arm-sc33-prefix-d35871649.ps1  10524 B | 1065 tokens | 2 parse error(s) -> line 124: Missing closing ')' in expression. | line 126: Unexpected token ')' in expression or statement.
+  C:\Users\SAAM FF\AppData\Local\cubi-gates\sc33-ci-fix\exp\prefix-crlf.ps1                             10652 B | 1065 tokens | 2 parse error(s) -> line 124: Missing closing ')' in expression. | line 126: Unexpected token ')' in expression or statement.
+VERDICT: 2 COPY(IES) DO NOT PARSE
+

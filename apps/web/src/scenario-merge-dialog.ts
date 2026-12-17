@@ -456,6 +456,92 @@ export function postMergeNotice(
 }
 
 /**
+ * The warnings a merge answer carries, keyed by the id the service sends.
+ *
+ * Four notes exist because four things are true of a merge and of nothing else. Each page address
+ * sits on the same line as the corpus band that proves it: the checker pairs a cite with the band on
+ * its own line, and a band wrapped to the next line is read against the neighbouring sentence.
+ *
+ * - DEC-001's indistinguishable relationship removal, answered by the dialog the merge opens:
+ *   p.21 of 61, corpus 15486-15487, sheet footer `Page 21 of 61` at 15501;
+ * - the records a merge leaves behind in the source project, p.113 of 187, corpus 33852-33854;
+ * - the baseline copy that makes the merge reversible, p.22 of 61, corpus 15534-15536, sheet footer
+ *   `Page 22 of 61` at 15554;
+ * - the scheduling dates the preview never shows, p.25 of 61, corpus 15698-15699, sheet footer
+ *   `Page 25 of 61` at 15718.
+ *
+ * The English half is the service's own sentence, returned untouched: the journal, the refusal and
+ * the screen must not describe one rule in two vocabularies (DEC-014). Only the Persian half is
+ * written here, and it is written against that sentence, so the count, the tense and the field list
+ * the service alone knows survive the translation instead of being guessed at.
+ */
+const warningSentences: Record<string, (locale: string, sentence: string) => string> = {
+  relationship_removal_needs_baseline: (locale, sentence) => {
+    const count = /^(\d+) source relationship\(s\)/.exec(sentence)?.[1] ?? "";
+    const preview = sentence.includes("would be removed");
+    if (!count) return sentence;
+    return t(
+      locale,
+      sentence,
+      `${count} رابطه از پروژهٔ مبدأ با این ادغام ${preview ? "حذف خواهد شد" : "حذف شد"}. ` +
+        "موتور نمی‌تواند حذفِ رکورد در بازتاب را از افزوده‌شدنِ همان رابطه به مبدأ پس از ساختِ " +
+        "بازتاب تشخیص دهد (DEC-001)؛ برای برگشت‌پذیر شدن این حذف، جعبهٔ baselineِ «پیش از ادغام» را علامت بزنید.",
+    );
+  },
+  manual_deletion_required: (locale, sentence) =>
+    t(
+      locale,
+      sentence,
+      "رکوردهایی که زیرِ manual_deletion_required فهرست شده‌اند هنوز در پروژهٔ مبدأ وجود دارند؛ " +
+        "ادغام آن‌ها را حذف نمی‌کند (G57535-02 ص ۱۱۳).",
+    ),
+  no_prior_merge_baseline: (locale, sentence) => {
+    const preview = sentence.includes("is marked");
+    return t(
+      locale,
+      sentence,
+      "هیچ baselineِ پیش از ادغام علامت نخورده است، پس این ادغام نسخهٔ بازگشتی‌ای در پروژهٔ مبدأ " +
+        `${preview ? "نخواهد داشت" : "ندارد"} (G57535-02 ص ۲۲).`,
+    );
+  },
+  scheduling_fields_updated: (locale, sentence) => {
+    const at = sentence.indexOf("): ");
+    const fields = at < 0 ? "" : sentence.slice(at + 3);
+    const preview = sentence.includes("would be updated");
+    if (!fields) return sentence;
+    return t(
+      locale,
+      sentence,
+      "فیلدهای تاریخِ مربوط به زمان‌بندی در پیش‌نمایش نشان داده نمی‌شوند، اما ادغام آن‌ها را " +
+        `${preview ? "به‌روزرسانی خواهد کرد" : "به‌روزرسانی کرد"} (G57535-02 ص ۲۵): ${fields}`,
+    );
+  },
+};
+
+/**
+ * The warning lines of one merge answer, in the service's own order, one per warning.
+ *
+ * The loop walks the sentences, not the ids: a note the service emitted without a key of its
+ * own is still a note the operator has to see, so it is printed in the English the service
+ * journalled rather than dropped for the interface not knowing it yet. An answer that predates
+ * the ids takes the same path for every line.
+ */
+export function mergeWarningLines(
+  locale: string,
+  response: Pick<ScenarioMergeResponse, "warnings" | "warning_keys">,
+): string[] {
+  const sentences = response.warnings ?? [];
+  const keys = response.warning_keys ?? [];
+  const lines: string[] = [];
+  sentences.forEach((sentence, index) => {
+    const key = keys[index];
+    const line = (key && warningSentences[key]?.(locale, sentence)) || sentence;
+    if (line) lines.push(line);
+  });
+  return lines;
+}
+
+/**
  * The sentence a disabled register menu item carries (Help v26 p.25: the entry is
  * *disabled* when the source is checked out, when a side is opened by another user, or
  * when the account lacks the privilege). One table for both surfaces on purpose: the
@@ -568,6 +654,7 @@ export type DialogUi = {
   /** Each record the merge leaves in the source, named the way the operator has to look it up. */
   manualDeletionRecords: (records: readonly ScenarioManualDeletionRecord[]) => readonly string[];
   schedulingNote: string;
+  warningsTitle: string;
 };
 
 /** The dialog's label table, open to callers that need the same sentences the dialog shows. */
@@ -665,6 +752,8 @@ function labels(locale: string): DialogUi {
       "Scheduling related date fields are not shown here but may be updated upon merging changes.",
       "فیلدهای تاریخِ زمان‌بندی اینجا نشان داده نمی‌شوند اما ممکن است هنگام ادغام تغییرات به‌روزرسانی شوند.",
     ),
+    // The same word the interchange panel uses for the same idea, so one vocabulary (DEC-014).
+    warningsTitle: t(locale, "Warnings", "هشدارها"),
   };
 }
 
@@ -905,6 +994,12 @@ function renderDialogBody(
   display: ScenarioDisplayState,
 ): string {
   const mergeEnabled = options.canWrite && canMerge(response, draft);
+  // Read once, because the block the operator sees has to be the block the probe counts.
+  const warningLines = mergeWarningLines(options.locale, response);
+  // The id rides along on the item so a witness can prove the line came from the pairing and not
+  // from a string match; an answer that carries no ids leaves the attribute empty rather than
+  // guessing which note is which.
+  const warningKeys = response.warning_keys ?? [];
   const groupRadio = (value: ScenarioMergeGroupBy, label: string): string =>
     `<label class="cp-scenario-group-option">
       <input type="radio" name="group-by" value="${value}"${draft.group_by === value ? " checked" : ""}>
@@ -947,6 +1042,11 @@ function renderDialogBody(
     </div>
     ${response.scheduling_fields_applied.length
       ? `<p class="cp-scenario-scheduling" role="note">${esc(ui.schedulingNote)} <code>${esc(response.scheduling_fields_applied.join(", "))}</code></p>`
+      : ""}
+    ${warningLines.length
+      ? `<ul class="cp-scenario-warnings" role="note" aria-label="${esc(ui.warningsTitle)}" data-scenario-warnings>${warningLines
+          .map((line, index) => `<li class="cp-scenario-warning" data-scenario-warning="${esc(warningKeys[index] ?? "")}">${esc(line)}</li>`)
+          .join("")}</ul>`
       : ""}
     ${manualDeletionBlock(response, ui)}
     <fieldset class="cp-scenario-prior">
