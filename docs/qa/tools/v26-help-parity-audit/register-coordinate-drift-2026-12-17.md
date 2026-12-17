@@ -377,3 +377,41 @@ Moving `register-provenance.mjs` in with its run log made the final delivery bou
 `test (3.12)`, `test (3.13)`, the four `typecheck` legs and the preview, which is the merged-tree compile/typecheck
 claim for the 9 `apps/web` files folded in from main. The commit that lands these paragraphs adds only the paths listed
 above, and its checks are recorded on the pull request rather than here.
+
+## Landing
+
+`#2516` squash-merged at `2026-12-17T17:31:51Z`; `origin/main` became `4f632c80d`. The gated head was `1721b3219`.
+
+A squash makes that head a non-ancestor of main, so the usual way of confirming a merge — asking whether the head is
+reachable, or reading the PR's own verdict after the fact — is unreliable exactly at the moment it matters. The proof
+here is therefore about content, and it is produced by a repo-resident instrument so the next reader can run it rather
+than take it on trust: `squash-landing-proof.mjs --pr=<n> --prepare` before the merge, `--verify` after. For this PR
+(`logs/squash-landing-proof-2516.log`) it reports `BLOB_IDENTITY 25/25 ok`, `FILESET main_moved=25 pr_paths=25
+equal=yes`, and `MERGE_TREE predicted=afc906eccd13 landed=afc906eccd13 equal=yes`: every file the unit changed is on
+main with the same blob as on the gated head, main moved by exactly that file set and nothing else, and the landed tree
+is what a three-way merge of pre-merge main with the gated head predicts.
+
+One chronological detail keeps that honest. The repo-resident instrument was first run on this PR *after* the merge, so
+its `--main-pre` value had to be supplied rather than read from a live snapshot; the value it was given, `48a0738c7`, is
+the same one a session-side probe recorded independently at 17:15:18Z, sixteen minutes before `merged_at=17:31:51Z`, and
+`git rev-parse 4f632c80d^` confirms it is the squash's first parent. So the file-set claim is not circular here — but a
+future reader running only `--verify` without an independent pre-merge main has no such protection, which is why
+`--prepare` belongs before the merge.
+
+Both controls discriminate. A planted blob substitution is caught, so the identity claim is not a comparison of a file
+with itself. And re-predicting the merge from the head's *parent* yields a different tree (`142996f8baf5` against
+`afc906eccd13`), so the tree claim is about this commit; the first version of that control re-predicted from a different
+merge base and printed "vacuous", because a branch that shares no paths with main merges to the same tree whatever base
+is named — a control that cannot fail is not evidence, and it is kept in the script to say so out loud.
+
+The same self-destruction exists on the boundary side, and it produced two misleading runs before it was understood.
+`delivery-scope.mjs` measures everything between its BASE and the tree, and its default BASE is
+`merge-base(HEAD, origin/main)`. After a merge that default is main's own tip, so the register legs reported
+`changed=0` and seven REDs — not a regression but a unit whose delta had moved into history. Naming a stale base instead
+(the pre-merge `29d62a214`) is worse in a different way: other lines land on main meanwhile, and 15 paths from line 2's
+`sc32-landing-record` evidence were attributed to this unit. The honest ref for a landed squash is its own parent, so
+`logs/delivery-scope-2516-landed.log` runs it against `48a0738c7` and reads `PATHS modified=29` — the unit's 25 plus the
+four files of this close-out — `SCOPE toolbar-verdicts.tsv … changed=4 citation_column_only=4 other=0
+verdict_words_moved=0` and `SCOPE help-topic-verdicts.tsv … changed=67 citation_column_only=67 other=0`, all five
+generator/checker legs ok on the landed head (`ROW_CITES ok head=4f632c80d checks=16 red=0`), the suite row still one
+row in two listed cells, and zero RED lines.
