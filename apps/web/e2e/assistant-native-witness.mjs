@@ -142,8 +142,11 @@ function assert(condition, message) {
 
 function expect(condition, message, scenarioId) {
   if (plant === scenarioId) {
+    // The control has to say which case it is in. Contradicting an assertion the page already failed
+    // proves nothing about the plant, so the wording reports the un-planted outcome it measured.
     throw new Error(
-      `PLANTED_EXPECTATION_FAILED: ${scenarioId} would have passed without the plant; ` +
+      `PLANTED_EXPECTATION_FAILED: ${scenarioId} contradicts an observation the run really made ` +
+      `(the un-planted assertion was ${condition ? "green" : "already red"}); ` +
       `the real observation was: ${message}`,
     );
   }
@@ -1684,7 +1687,12 @@ async function runFallbackPhase() {
         `the status must name the deployment state: ${view.status}`, "S6-REFUSED");
       await capture(page, workspaceFallback, "s6-workspace-unavailable");
       workspaceFallback.verdict = "REFUSED_AS_EXPECTED";
-      return { sources: ["dom", "http"], turn, ...view };
+      // The panel sentence goes under its own name: `status` is the harness verdict column, and a
+      // scenario that returns it overwrites its own pass/fail.
+      return {
+        sources: ["dom", "http"], turn, panel_statement: view.status,
+        status_kind: view.status_kind, assistant_nodes: view.assistant, notice: view.notice,
+      };
     });
   } finally {
     await drainTeardowns();
