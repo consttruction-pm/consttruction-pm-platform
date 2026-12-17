@@ -1105,6 +1105,31 @@ def _initialize_industry_type(connection: Any) -> None:
             raise
 
 
+def _initialize_summarize_periods(connection: Any) -> None:
+    """Give a deployed preferences row the Options tab's summarization section.
+
+    G57535-02 ch. 11 printed p. 9 of 31 and ch. 14 printed p. 108 of 187 document the
+    'Select summarization periods' section - the By calendar / By financial period checkboxes
+    and the WBS Level / Resource/Role Assignment Level interval fields - and
+    summarize.py's own catalogue stated that the section "is not stored by this build". No
+    recorded step up to 52 creates a column for it, and a recorded step is never replayed, so
+    a deployed database would answer ``/administration/preferences`` with a missing-column
+    error. Same shape as steps 39-42: additive, idempotent, no data loss. The cell arrives
+    empty because ``SummarizePeriods.from_json`` reads an empty cell as the printed starting
+    state (By calendar marked, both intervals at month, By financial period cleared) rather
+    than the step inventing a row.
+    """
+
+    try:
+        connection.execute(
+            "ALTER TABLE project_administration_preferences"
+            " ADD COLUMN IF NOT EXISTS summarize_periods TEXT NOT NULL DEFAULT '{}'"
+        )
+    except Exception as error:
+        if "already exists" not in str(error).lower():
+            raise
+
+
 def _initialize_knowledge(connection: Any) -> None:
     from ..knowledge.postgres_store import PostgresKnowledgeStore
 
@@ -1411,6 +1436,31 @@ def _initialize_external_application_dictionary(connection: Any) -> None:
     PostgresExternalApplicationStore(connection).initialize()
 
 
+def _initialize_summary_register(connection: Any) -> None:
+    """Give a Postgres-backed deployment the three relations Tools > Summarize writes to.
+
+    Ch. 11's sentence for the command is that it "roll[s] up and save[s] resource quantity,
+    cost, and/or custom user field information" and "saves the new summary values to the project
+    database, overwriting any previously calculated summary values" (printed p. 7 of 31), and
+    Project Details, Settings carries the two stored fields the same procedure names
+    ("Summarize to WBS Level", "Last Summarized On"). ``summarize_persistence.SQLiteProjectSummaryStore``
+    had all three relations since the register landed and ``_build_project_summary_store`` called
+    ``initialize()`` -- but only on the SQLite branch, so on the deployment the composition mounted
+    no store and every click answered ``503 SUMMARIZE_STORE_UNAVAILABLE``.
+
+    The rollup relation is what "overwriting" applies to, the state relation carries the two
+    Settings fields and the one-revision-per-click counter, and the periods relation stores the
+    spreads the Admin, Preferences 'Select summarization periods' section marks (ch. 11 printed
+    p. 9 of 31, ch. 14 printed p. 108 of 187). Money and units stay TEXT because P6 stores an
+    assignment's cost as a string (``p6_resource_assignment_repository.py:231-232``) and the rollup
+    adds it as ``Decimal``; a numeric column would round the values the register exists to keep
+    exact. The DDL is the store's own ``_PG_SCHEMA``, so the two cannot drift.
+    """
+
+    from ..summarize_postgres import PostgresProjectSummaryStore
+
+    PostgresProjectSummaryStore(connection).initialize()
+
 def _initialize_coaching_session_store(connection: Any) -> None:
     """Give a Postgres-backed deployment the AI coaching session register (Roadmap P2).
 
@@ -1637,6 +1687,13 @@ PRODUCTION_STEPS: tuple[MigrationStep, ...] = (
         1,
         _initialize_summarize_store_registers,
     ),
+    MigrationStep(
+        56,
+        "project-administration-summarize-periods",
+        1,
+        _initialize_summarize_periods,
+    ),
+    MigrationStep(57, "project-summary-register", 1, _initialize_summary_register),
 )
 
 

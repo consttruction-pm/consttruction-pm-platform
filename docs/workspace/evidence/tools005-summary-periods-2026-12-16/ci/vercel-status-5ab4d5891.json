@@ -1,0 +1,23 @@
+{
+  "measured_utc": "2026-12-17T03:41:00.270Z",
+  "instrument": "tools/tools005-vercel-record.mjs over gh api commits/{sha}/status",
+  "note": "Vercel attaches its status to the commit that is a PR head or a push tip; fa9dfa12d is an intermediate commit of the same push, so no row there is expected and is not read as a red",
+  "heads": [
+    {
+      "sha": "5ab4d58914e421ecca661e0775619320c05eed9d",
+      "short": "5ab4d5891",
+      "combined_state": "success",
+      "vercel_statuses": [
+        {
+          "context": "Vercel – cubi-web-preview",
+          "state": "success",
+          "description": "Deployment has completed",
+          "created_at": "2026-12-17T02:39:35Z",
+          "updated_at": "2026-12-17T02:39:35Z",
+          "target_url": "https://vercel.com/hasan-28ad/cubi-web-preview/EBJ9EYYnMJHWtRX4t5kax3hk1han"
+        }
+      ],
+      "observation": "deployment status success at 2026-12-17T02:39:35Z"
+    }
+  ]
+}

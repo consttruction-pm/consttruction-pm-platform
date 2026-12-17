@@ -1,0 +1,15 @@
+# corrected base = merge 8 first parent, instrument refuses an empty delta (provenance: attempt1 was vacuous, see tools005-merge8-suite-carry.attempt1-vacuous.note.txt)
+# command: node tools/tools005-suite-carry-merge8.mjs
+# run_utc=2026-12-17T01:44:29Z
+merge_base=70f900421 main_tip=c8e4f76e0 changed_paths=51 by_top_dir=apps=11 docs=40
+chunk_files_total=898 unique=898 python=898
+mechanism_carriers=4
+  tests/integration/test_stage_34_3_conformance.py :: apps/web, apps/web/src
+  tests/integration/test_web_client_foundation_contract.py :: apps/web, apps/web/src
+  tests/test_help_booklet_register.py :: docs/audit
+  tests/test_help_quote_pairing.py :: apps/web, apps/web/e2e, apps/web/src
+conftest_carriers=0
+affected_chunks=3 [chunk-04, chunk-05, chunk-13]
+carried_chunks=20 [chunk-00, chunk-01, chunk-02, chunk-03, chunk-06, chunk-07, chunk-08, chunk-09, chunk-10, chunk-11, chunk-12, chunk-14, chunk-15, chunk-16, chunk-17, chunk-18, chunk-19, chunk-20, chunk-21, chunk-22]
+affected_chunk_files=120 carried_chunk_files=778
+suite_carry_exit=0

@@ -1,0 +1,28 @@
+Run 10 — the same witness on the eighth merged tree
+-------------------------------------------------------------
+  branch head   46be9d007 — 1 commit of this unit's own evidence above c11613fa8
+  witnessed     46be9d007 (bound_head=46be9d007); src, tests and apps hash identically at both
+                heads and no path at all sits between them, so the landing tree
+                is the witnessed tree rather than an inference from it
+  merged chain  c11613fa8 (merge 8: origin/main c8e4f76e0 over de9f81e53; main's tip at measurement time)
+  preview       http://127.0.0.1:4304, windows pid 1544, health
+                production=false read_only=false demo_data=true
+                seed=cubi-preview-seed.v4 projects=5 activities=560
+                the health endpoint names this attempt's own database file, so the witness cannot be talking to a
+                preview an earlier run left behind
+  served bundle apps/web/dist/web/src/main.bundle.js 5656653 bytes sha256 2d67edbaa5ed16a4ca95bb0b9adb9394c9689fcddb58681accdedc6fd495ff03
+                (the digest the merge-8 build leg recorded: `merge8_build_sha256=2d67edbaa5ed16a4ca95bb0b9adb9394c9689fcddb58681accdedc6fd495ff03`); run 09 served
+                5635316 bytes of adc18fe21089… — merge 8 moved 11 apps paths
+                (apps_files=11 added=2003 deleted=21), which is why the browser ran a tenth time
+                GET from the preview returned the same digest and size, so the witnessed bytes are the built bytes
+  styles_disk_sha256=c488e6672196f17d607e4bb3bd9a3ab2ac87505d4903f66ce903059750b31dc0 styles_served_sha256=c488e6672196f17d607e4bb3bd9a3ab2ac87505d4903f66ce903059750b31dc0 match=yes
+  result        pass, 8/8 scenarios, 0 exceptions,
+                0 console errors, 0 API failures
+                captured 2026-12-17T02:14:52.918Z finished 2026-12-17T02:16:01.230Z
+                gitHead=46be9d007f46d4b98f345e7f822073c362e15baf testedCodeSha=46be9d007f46d4b98f345e7f822073c362e15baf
+                isolation production=false database=C:\Users\SAAM FF\AppData\Local\Temp\cubi-tools005-witness\tools005-run10-20261217-054434.sqlite3
+  images        run10/: 9 png, digests in run10-png-md5.txt
+                corrected_run09_run10=png_run09=9 png_run10=9 identical=3 differing=6 only_in_run10=0 only_in_run09=0
+  client legs   TYPECHECK=0 TESTTSC=0 BUILDTSC=0 ESBUILD=0 PREVIEWTEST=0 HARNESS=0 on c11613fa8, plus client suite 2426 tests / 2426 pass / 0 fail over 201 files
+  attribution   leg_window_utc=2026-12-17T02:14:34.061Z .. 2026-12-17T02:16:03.475Z, window_delta=none; the leg ran on exactly the bound tree
+

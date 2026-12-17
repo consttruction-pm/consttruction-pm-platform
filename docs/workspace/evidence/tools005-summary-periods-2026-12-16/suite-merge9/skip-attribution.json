@@ -1,0 +1,57 @@
+{
+  "measured_utc": "2026-12-17T05:42:38Z",
+  "union_skipped": 401,
+  "module_placeholders": 40,
+  "module_kinds": {
+    "dsn-gated": 39,
+    "importorskip:pmcontrols": 1
+  },
+  "fitted_items": 305,
+  "fitted_chunks": [
+    "chunk-00",
+    "chunk-01",
+    "chunk-02",
+    "chunk-03",
+    "chunk-04",
+    "chunk-05",
+    "chunk-06",
+    "chunk-07",
+    "chunk-08",
+    "chunk-10",
+    "chunk-11",
+    "chunk-12",
+    "chunk-15",
+    "chunk-16",
+    "chunk-17",
+    "chunk-18",
+    "chunk-22"
+  ],
+  "residual_chunks": [
+    "chunk-09",
+    "chunk-13",
+    "chunk-14",
+    "chunk-19",
+    "chunk-20",
+    "chunk-21"
+  ],
+  "residual_chunks_reported_skips": 56,
+  "named_by_rs_pass": 56,
+  "rs_file_count": 20,
+  "leg_tally": "193 passed, 56 skipped, 7 warnings in 82.66s (0:01:22)",
+  "leg_exit": "0",
+  "families": {
+    "child processes inherit the in-memory fixtures through fork": 9,
+    "the child must inherit the file database handle opened above": 2,
+    "fork is not a safe start method here": 11,
+    "requires fork to inherit the test fixture": 7,
+    "CONSTRUCTION_PM_POSTGRES_DSN is not configured": 10,
+    "P6_TEST_POSTGRES_DSN is not configured": 17
+  },
+  "family_totals": {
+    "dsn": 371,
+    "fork": 29,
+    "other_named": 0,
+    "module_non_dsn": 1
+  },
+  "self_count": "371 + 29 + 0 + 1 = 401"
+}
