@@ -6297,3 +6297,162 @@ Of the 4 cross-day window headings in main before this one, the newest is `2026-
 ending 2026-12-17 10:47Z; this row opens 17:25Z. main's 6,183 lines are all still present in order,
 the additions are 104 non-blank lines and they all sit in this one new row 60, and the committed
 blob measures 6,299 LF lines and 546,647 bytes over 60 `## ` rows
+
+## 2026-12-17 19:35Z -> 2026-12-17 20:37Z — the alias follows main rather than the landing, and two gate reds came from my own instruments
+
+Row 60 closed with the strongest alias statement this line had made - the alias serving the landing
+commit itself - and asked whether that was the pipeline or the window. This landing answers it: one
+commit arrived on main in the meantime, the alias moved to it, and the landing's content stayed
+served. That is the steady state, and row 60's was the exception. The rest of the row is about the
+gate, because this cycle's gate went red twice before it went green and every red was in my own
+instruments: a secret scanner that read a source path as a token, a byte comparator that normalised
+one side only, a figure extractor that broke when the line it read was wrapped, and a width clause
+that asserted a bound nobody had measured.
+
+1. **The gate is the head's own census.** The census for head `fdd7f23a1` is
+`census-2481-fdd7f23a1-1797538571.json`: 8 check rows, 7 of them GitHub Actions carrying step
+counts, 66 steps executed against 66 declared, 0 in progress, 0 red, 0 carrying a payment
+annotation, read at 2026-12-17T20:11:44Z. `merge-row60-1797538291.json` reports 47 preconditions
+and 31 controls all true and issued the merge, whose reply named the squash `6c1f9dc1d` with
+`merged: true`. The slowest row was `test (3.12)` at 1004 s and the four typecheck rows together
+took 227 s; the gate's `git fetch` needed 1 try and its single `gh api` body read returned 5,917
+bytes with sha256 `bbcfa479fb8c`, equal to the posted file byte for byte. The document at that head
+is blob `8d45709e284a`, 546,647 bytes, 6,299 LF lines over 60 `## ` rows, against main's 6,183
+lines over 59 rows - the 116-line delta that `row_publishes_the_measured_line_delta` exists to
+check.
+
+2. **Three runs, four clause-level reds, and none of them the branch's.** Three runs of that gate
+exist as artifacts and the first two are published with their reasons in their names.
+`merge-row60-1797536136.superseded-scanner-and-comparator-defects.json` (19:35:36Z) had 4
+preconditions and 3 controls red. Its scanner reported 5 hits, and all 5 of them were the same 18
+characters - the middle of the source path `tests/test_vercel_entrypoints.py`, which rows 58 to 60
+name as evidence. The pattern was a `vercel_` prefix followed by ten alphanumerics, matched
+case-folded, so any underscore and ten alphanumerics after the word vercel looked like a token. The
+same run called `pr_body_on_github_is_the_verified_file` red while its own artifact printed equal
+digests for the remote and posted body, because the comparator stripped one side and not the other;
+`row_publishes_the_measured_line_delta` red because the figure extractor did not tolerate a line
+break inside the sentence it parsed, so it returned no match and published `null`; and
+`the_new_row_respects_the_line_width_convention` red because that clause asserted a bound the
+instrument had never read. `merge-row60-1797537566.superseded-two-comparator-defects.json`
+(19:59:26Z) fixed the scanner and the body comparator and came down to 1 precondition and 1
+control: the delta clause compared a de-comma'd string to a comma-formatted one, and
+`secret_reader_stays_silent_on_its_own_source` went red because the plant literals used to test the
+scanner were sitting unsplit in the file being scanned. The accepted run then reported all 47
+preconditions and 31 controls true.
+
+3. **The scanner had to be proven against the text it protects.** The scanner is two tiers now. The
+token tier anchors the prefix so it cannot start inside a word, path or hyphenated stem, keeps the
+match case-sensitive, and requires the body to be either a 16-character or longer alphanumeric run
+that holds a digit or a 24-character or longer lowercase run - hyphens break the run, which is what
+lets an artifact stem stay a name. That fix was itself wrong once: the first rewrite allowed
+hyphens inside the body and matched 11 stems of the shape `vercel-build-failure-<epoch>` before the
+digit rule went in. The keyword tier is what the old pattern silently never matched: JSON writes
+the quote after the colon rather than after the keyword, so an assignment pattern has to allow a
+quote on both sides of the colon. `secret-probe-row60-1797539842.json` is the probe for that shape:
+11 cases, 7 plants and 4 negatives, each recorded as a digest and a hit length rather than as
+specimen text, all agreeing with what was wanted, `own_source_hit_count` 0 and `failures` []. The
+plants are a PEM header, a GitHub personal-access prefix, a Vercel prefix, an `sk-` prefix, a JSON
+keyword assignment, a Python keyword assignment, and a digit-free lowercase run; the negatives are
+the test path, a header-shaped prefix, an artifact stem, and ordinary prose.
+
+4. **The width clause became a measurement.** The width clause is now a measurement rather than a
+rule. Over the head's own row the longest prose line is 99 characters, which is the wrapping width
+the fillers use, and the only line over 122 characters in the row is its heading, which is one line
+by construction: over the whole committed document at that head the accepted run recorded 44
+headings and 87 prose lines longer than 122 characters. A clause that said *no line in this
+document exceeds X* would have been false on its face, so the gate publishes the four counts and
+tests the reader instead - `width_reader_notices_a_planted_long_line` plants a prose line past the
+bound and requires the counter to move. The same run scanned 67 files over 1,288,097 bytes with 0
+secret hits and compiled 27 of 27 Python instruments clean, and each of the 27 filenames that run
+cites was found in the bundle - `cited_but_uncommitted` [].
+
+5. **Two landing-proof runs left no artifact; the third found its own plant wrong.** The landing
+proof was worse than the gate: two invocations aborted before writing anything at all, so no
+artifact records them - the first on an `UnboundLocalError`, because the citation-binding block ran
+before the landed manifest it binds had been read, the second on a `TypeError`, because a plant
+tried to rename a heading in a bytes object with a string.
+`landing-proof-row60-1797539228.superseded-benign-append-plant-wrong-separator.json` (20:24:57Z) is
+the third run and still wrong: all 28 of its gating verdicts held and 1 of 24 controls failed, and
+the one that failed is the reason controls exist. `append_reader_notices_an_edited_document` was
+red because the *benign* half of that plant appended a line separated by a single newline; rows in
+this document are separated by a blank line, so an insertion that ignores the separator is an edit,
+and the reader was right to call it one. `landing-proof-row60-1797539472.json` (20:28:43Z) then
+reports PASS with 28 gating verdicts, 24 controls and 0 drift items: one parent (`57e6c8104`), tree
+`a9d6968011` equal to the `merge-tree` prediction, 19 landed paths, every landed blob surviving the
+squash byte for byte, main's 5,574 non-blank lines still present in order beneath 104 new ones, the
+migration registry unchanged (blob `bfab7e1ec493`) at 57 steps, the 48 second-pass manifest entries
+preserved unrewritten, 64 entries recomputing to 0 digest mismatches, and a planted digest on
+`append-row59.py` correctly flagged.
+
+6. **A build came 4.714 s later, the smallest gap on the list.** The production build
+`dpl_4VjHq7w1KYy4H7eGGU2rY6mtT86j` was created at 20:17:40Z, 4.714 s after the landing commit at
+20:17:36Z, started building at 20:17:43Z and reported READY at 20:18:57Z: 73.8 s of build work and
+76.6 s from creation to ready. That is the fifth dispatch measurement in this document under row
+60's counting, after row 58's 5 s and 6 s, row 59's 6.3 s, the #2519 cycle's 5.348 s and row 60's
+5.920 s, and 4.714 s is the smallest gap in that list - for a diff of 19 files, 16 of them added
+under `docs/deploy/evidence/line4/2026-12-17/` and the other three modifications: this document,
+and the manifest and README of that directory. No application code was in it. The same read went
+wider: `vercel ls` over 60 rows returns 6 newest production deployments - `52e920eb8`, `6c1f9dc1d`,
+`57e6c8104`, `f71d20624`, `d024bfad2`, `4f632c80d` - all READY, each from a different commit,
+spanning 17:31:56Z to 20:30:23Z. So the rule row 60 reached, that an evidence-only landing still
+costs a full build, holds again; what remains unmeasured is why, because Vercel's ignore step was
+not read in either cycle.
+
+7. **The alias moved one commit past the landing and still covers it.** Row 60 resolved the alias
+261 s after its landing with nothing merged in between, which is how it earned the strongest alias
+verdict this line has made. This witness waited 888 s - from 20:17:36Z to 20:32:24Z, on the first
+attempt of 8 allowed - and main took exactly 1 more commit in that window:
+`post-landing-witness-row60-1797539499.json` records `landing_is_main_tip` false beside
+`landing_reaches_main_tip` true. The alias resolved to `dpl_6PgJaAsQUehNTn9nHrPJSeNZXFxq`, whose
+commit is `52e920eb8` and whose build was created at 20:30:23Z, with `carries_the_landing` true and
+0 commits between the served commit and main's tip. The ordering is explicit now: the alias follows
+main, a landing is covered rather than pinned, and row 60's equality was a property of a quiet
+window rather than of the pipeline. That is why the pointer comparisons stayed out of gating -
+`post-landing-witness-row60-1797539499.json` publishes 20 gating verdicts, 25 controls and 3 drift
+items, named `alias_still_serves_the_witnessed_deployment`,
+`served_commit_still_the_witnessed_one`, `alias_serves_exactly_the_landing_commit` - and why the
+alias-coupled coverage control was replaced by one a window cannot flatter: the coverage reader
+answers True for the landing and for main's tip, and False for a forty-character zero sha, for the
+empty string, and for the pre-merge head.
+
+8. **Thirteen minutes after READY, `/login` was still absent.** At 20:32:29Z, 812.1 s after the
+build went ready, `GET /login` on the alias returned **MISS** with `age: 0`: 22,054 bytes, body
+sha256 `d9c226465e6e`, equal to `apps/web/login.html` on main (22,054 bytes, blob `87aaf6b8494c`,
+read through `git cat-file`). The repeat 20.8 s later was `HIT age=20` on the same object. Five
+reads now sit on that one mechanism: empty 136 s after a build on 2026-12-16, a HIT 325 s old 2.55
+h after the #2515 build, 154 s old in the #2519 witness, empty again 188.9 s after row 60's build,
+and empty here 812.1 s after this one. The shape rows 58 and 59 established does not move -
+promotion does not seed the entry, a fetch does, and `cache-control: no-store` does not evict it -
+and the new extreme is a number rather than a contradiction: thirteen minutes with nobody outside
+this instrument fetching `/login` on that hostname is ordinary. `GET /api/health/ready` answered
+200 `status=ready`, **version 57, tables 160, `current_hash d5b70e8416cb1233`**, identical field
+for field to the baseline in `post-landing-witness-carry-2521-1797531923.json`, which described
+commit `d024bfad2` on deployment `dpl_9mAh7q8bB8Cz4BiQjLT9zexCYmWC`, while this read was served by
+`52e920eb8` on `dpl_6PgJaAsQUehNTn9nHrPJSeNZXFxq`: an alias move and a build with no schema
+consequence, `revision_items` 1 and `structural_items` 0. This row issues no DDL, and no production
+setting was changed to obtain a figure above.
+
+9. **Boundaries.** This PR carries the third staging block: 22 files, being the merge gate with
+both superseded runs and the three census reads those runs used, the landing proof with its
+superseded run, the production witness, the Actions watcher, the row and body fillers with their
+templates and the published body text, the regex repair script, the body patcher, the secret-reader
+probe and the stager itself. The manifest on the branch then lists 86 entries over 963,510 bytes,
+with the second pass's record preserved as history and the third binding the document blob this row
+produces. Read-only throughout: three host-path GETs on one hostname (`/api/health/ready`, and
+`/login` twice carrying the tag `line4-witness-row60`), two `vercel` CLI reads (`inspect` and
+`ls`), and local git reads; `writes_performed` in `post-landing-witness-row60-1797539499.json` is
+the empty list. No env file was opened and no secret appears in any artifact or in this text: the
+accepted run scanned 67 files over 1,288,097 bytes with 0 hits and compiled 27 of 27 Python
+instruments clean, and the probe artifact keeps a digest and a hit length per case instead of a
+specimen. Two caveats before a reader trusts those digests. The staged `merge-row60.py` is the file
+as pass 3 saw it, 1,551 s after the accepted run's own timestamp, and it holds the `--probe-secret`
+subcommand that run never had; every verdict quoted above is read from the run's artifact rather
+than inferred from that source. And the `vercel inspect` hostname-to-deployment mapping is still
+untrustworthy, as row 59 found, so identity here rests on the HTTP reads and the `vercel ls` commit
+column. The 812.1 s since-ready figure is a difference between two timestamps Vercel itself
+emitted, not a local stopwatch.
+
+Of the 4 cross-day window headings in main before this one, the newest is `2026-12-16 20:15Z`
+ending 2026-12-17 10:47Z; this row opens 19:35Z. main's 6,299 lines are all still present in order,
+the additions are 147 non-blank lines and they all sit in this one new row 61, and the committed
+blob measures 6,458 LF lines and 560,217 bytes over 61 `## ` rows
