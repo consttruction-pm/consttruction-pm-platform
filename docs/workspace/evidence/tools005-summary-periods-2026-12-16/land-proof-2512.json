@@ -1,0 +1,62 @@
+{
+  "pr": 2512,
+  "branch": "docs/tools005-landing-record-v2",
+  "squash_commit": "92ad02a0358bb370a9e17a60aabdbd151691c526",
+  "squash_parents": [
+    "fd23c489082c4ba500285dec23aa95b3966d6326"
+  ],
+  "squash_is_single_parent": true,
+  "main_before": "fd23c489082c4ba500285dec23aa95b3966d6326",
+  "branch_tip": "1f05c0cb2f764e8c537917f266e2ea4cb40009eb",
+  "merge_base": "10936dc0b5c985fad59128731798f805bcfe99a4",
+  "tip_is_ancestor_of_squash": false,
+  "shortstat": "55 files changed, 4017 insertions(+), 13 deletions(-)",
+  "label": "main-before x branch-tip",
+  "landed_delta_files": 55,
+  "branch_delta_files": 55,
+  "set_equality": true,
+  "landed_not_in_branch": [],
+  "branch_not_landed": [],
+  "blob_identical": 54,
+  "blob_differing": [
+    "docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md"
+  ],
+  "merge_tree_oid": "ca17d5f77ce48162a6ffe0e25452ceacf71bde5b",
+  "landed_tree_oid": "ca17d5f77ce48162a6ffe0e25452ceacf71bde5b",
+  "tree_equality": true,
+  "negative_control": {
+    "label": "control: previous commit on the branch",
+    "landed_delta_files": 55,
+    "branch_delta_files": 47,
+    "set_equality": false,
+    "landed_not_in_branch": [
+      "docs/qa/tools/v26-help-parity-audit/help-coverage-matrix.tsv",
+      "docs/qa/tools/v26-help-parity-audit/help-topic-verdicts.tsv",
+      "docs/workspace/evidence/tools005-summary-periods-2026-12-16/ci/actions-check-scope-b03a3d007.json",
+      "docs/workspace/evidence/tools005-summary-periods-2026-12-16/ci/actions-runs-b03a3d007-probe.json",
+      "docs/workspace/evidence/tools005-summary-periods-2026-12-16/gates/ci-watch-2512c.log",
+      "docs/workspace/evidence/tools005-summary-periods-2026-12-16/gates/tools005-docs-pr-checks-b03a3d007.txt",
+      "docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/tools005-ci-record-any.mjs",
+      "docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/tools005-fix-witness-citation.mjs"
+    ],
+    "branch_not_landed": [],
+    "blob_identical": 44,
+    "blob_differing": [
+      "docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md",
+      "docs/workspace/evidence/tools005-summary-periods-2026-12-16/summary.md",
+      "docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/tools005-record-final-head.mjs"
+    ],
+    "merge_tree_oid": "f984a5085da773fcae75b180544fa6b99ac8b44a",
+    "landed_tree_oid": "ca17d5f77ce48162a6ffe0e25452ceacf71bde5b",
+    "tree_equality": false
+  },
+  "control_verdict": "control_rejected_as_expected",
+  "areas": {
+    "docs": 55
+  },
+  "lines": {
+    "+": 4017,
+    "-": 13
+  },
+  "measured_utc": "2026-12-17T10:32:41Z"
+}

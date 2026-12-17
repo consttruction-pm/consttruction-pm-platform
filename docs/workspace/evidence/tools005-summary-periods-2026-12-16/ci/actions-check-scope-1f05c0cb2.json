@@ -1,0 +1,66 @@
+{
+  "instrument": "tools/tools005-check-scope-gen.mjs",
+  "measured_utc": "2026-12-17T10:18:53Z",
+  "head": "1f05c0cb2f764e8c537917f266e2ea4cb40009eb",
+  "base_ref": "origin/main",
+  "merge_base": "10936dc0b5c985fad59128731798f805bcfe99a4",
+  "changed_paths_total": 55,
+  "non_docs_paths": 0,
+  "workflows": [
+    {
+      "name": "ConstructionPM CI",
+      "file": "ci.yml",
+      "predicted_run": true,
+      "reason": "pull_request trigger declares no paths filter, so it fires for every PR to main",
+      "pr_declared_events": "push,pull_request",
+      "pr_path_patterns": 0,
+      "changed_paths_matched": 0,
+      "example_matches": []
+    },
+    {
+      "name": "ConstructionPM Web CI",
+      "file": "web.yml",
+      "predicted_run": false,
+      "reason": "pull_request declares 2 path patterns; 0 of this head's 55 changed paths match",
+      "pr_declared_events": "pull_request,push",
+      "pr_path_patterns": 2,
+      "changed_paths_matched": 0,
+      "example_matches": []
+    },
+    {
+      "name": "Client Typecheck",
+      "file": "client-typecheck.yml",
+      "predicted_run": true,
+      "reason": "pull_request trigger declares no paths filter, so it fires for every PR to main",
+      "pr_declared_events": "workflow_dispatch,push,pull_request",
+      "pr_path_patterns": 0,
+      "changed_paths_matched": 0,
+      "example_matches": []
+    },
+    {
+      "name": "PostgreSQL Integration",
+      "file": "postgres-integration.yml",
+      "predicted_run": false,
+      "reason": "pull_request declares 102 path patterns; 0 of this head's 55 changed paths match",
+      "pr_declared_events": "workflow_dispatch,push,pull_request",
+      "pr_path_patterns": 102,
+      "changed_paths_matched": 0,
+      "example_matches": []
+    }
+  ],
+  "observed_runs": [
+    {
+      "name": "Client Typecheck",
+      "status": "completed",
+      "conclusion": "success",
+      "attempt": 1
+    },
+    {
+      "name": "ConstructionPM CI",
+      "status": "completed",
+      "conclusion": "success",
+      "attempt": 1
+    }
+  ],
+  "reading": "Predicted 2 of 4 workflows to open a run for 1f05c0cb2 (ConstructionPM CI, Client Typecheck); not predicted: ConstructionPM Web CI — pull_request declares 2 path patterns; 0 of this head's 55 changed paths match; PostgreSQL Integration — pull_request declares 102 path patterns; 0 of this head's 55 changed paths match."
+}
