@@ -46,8 +46,9 @@
  *     claims the outcome is unknown;
  *   - an unknown command and a free-form sentence must clarify and record nothing, which is what
  *     refuses to invent data;
- *   - CUBI_PLANT=<scenario id> contradicts one observation that was really made, and the run
- *     must end FAIL;
+ *   - CUBI_PLANT=<id>[,<id>...] contradicts observations that were really made: each named row runs its
+ *     un-planted assertion first, the ledger records the measured green or red, and the row is then forced
+ *     red so a green ledger cannot be vacuous. The run must end FAIL;
  *   - the workspace panel is re-mounted underneath an in-flight answer (a rail window switch repaints
  *     the shell that mounts it), so an "answered" verdict cannot be earned by a page that only shows
  *     the answer when nothing else happened to move.
@@ -55,7 +56,8 @@
  * Usage:
  *   CUBI_CHROME_NO_SANDBOX=1 node e2e/assistant-native-witness.mjs
  *   CUBI_ASSISTANT_ENABLED=false node e2e/assistant-native-witness.mjs   # fallback phase alone
- *   CUBI_PLANT=S1-RISK node e2e/assistant-native-witness.mjs             # must report FAIL
+ *   CUBI_PLANT=S2-RACE,S1-UNKNOWN node e2e/assistant-native-witness.mjs  # must report FAIL on both rows
+ *   node --test e2e/witness-control.test.mjs   # the harness contract, over every body, with no browser
  */
 
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -63,6 +65,7 @@ import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { Page, launchChrome, startManagedRuntime, gitHead, artifactsDir, pinWorkspaceLanguage } from "./preview-e2e.mjs";
 import { commandContractError, sourceToolContract } from "./assistant-contract.mjs";
+import { HARNESS_RECORD_FIELDS, assertionFailure, collidingFields, makeExpect } from "./witness-control.mjs";
 
 const PROJECT_ID = "preview-rps-01";
 const TURN_CONTRACT = "ai-assistant-turn.v1";
@@ -70,6 +73,9 @@ const composeAssistant = process.env.CUBI_ASSISTANT_ENABLED !== "false"
   && !process.argv.includes("--fallback");
 const label = process.env.CUBI_LABEL || (composeAssistant ? "enabled" : "fallback");
 const plant = process.env.CUBI_PLANT || "";
+// Non-vacuity over one assertion is not non-vacuity over the instrument, so the control takes a list:
+// `CUBI_PLANT=S2-RACE,S1-UNKNOWN,S5-HEALTH` forces each named row red from its own measured condition.
+const plantIds = new Set(plant.split(",").map((item) => item.trim()).filter(Boolean));
 const evidenceDate = process.env.CUBI_EVIDENCE_DATE || "2026-12-17";
 
 /**
@@ -137,29 +143,24 @@ function log(message) {
 }
 
 function assert(condition, message) {
-  if (!condition) throw new Error(`ASSERTION_FAILED: ${message}`);
+  if (!condition) throw new Error(assertionFailure(message));
 }
 
-function expect(condition, message, scenarioId) {
-  if (plant === scenarioId) {
-    // The control has to say which case it is in. Contradicting an assertion the page already failed
-    // proves nothing about the plant, so the wording reports the un-planted outcome it measured.
-    throw new Error(
-      `PLANTED_EXPECTATION_FAILED: ${scenarioId} contradicts an observation the run really made ` +
-      `(the un-planted assertion was ${condition ? "green" : "already red"}); ` +
-      `the real observation was: ${message}`,
-    );
-  }
-  return assert(condition, message);
-}
+/** What the planted control measured, in machine-readable form rather than as prose in an error line. */
+const plantedChecks = [];
+
+// The rule lives in witness-control.mjs so `npm test` can execute it against every scenario body and every
+// planted row on each push, instead of waiting for one browser leg to trip over it.
+const expect = makeExpect({
+  plantIds,
+  sink: (record) => plantedChecks.push(record),
+});
 
 function surface(record) {
   const entry = { scenarios: [], turns: [], screenshots: [], ...record };
   surfaces.push(entry);
   return entry;
 }
-
-const HARNESS_RECORD_FIELDS = ["id", "surface", "name", "status", "duration_ms", "error"];
 
 async function scenario(current, id, name, body) {
   const started = Date.now();
@@ -168,9 +169,15 @@ async function scenario(current, id, name, body) {
     const detail = (await body()) ?? {};
     // A body that returns a field the harness owns would silently rewrite its own verdict: the ledger
     // showed an executed-read sentence where the pass/fail column belongs. Driver mistakes abort.
-    const clash = HARNESS_RECORD_FIELDS.filter((field) => field in detail);
+    const clash = collidingFields(detail);
     if (clash.length) throw new Error(`DRIVER_FIELD_COLLISION ${id}: ${clash.join(", ")}`);
-    const record = { id, surface: current.id, name, status: "pass", duration_ms: Date.now() - started, ...detail };
+    const record = {
+      id, surface: current.id, name, status: "pass", duration_ms: Date.now() - started,
+      // Every body's own key list is published, so a coverage instrument can prove the collision rule was
+      // checked against all of them rather than against whichever leg happened to reach that row.
+      returned_fields: Object.keys(detail).sort(),
+      ...detail,
+    };
     scenarios.push(record);
     current.scenarios.push(record);
     log(`  PASS ${id} (${record.duration_ms} ms)`);
@@ -220,6 +227,24 @@ function documentPath(value) {
   } catch {
     return null;
   }
+}
+
+/**
+ * The server-error census, installed on every phase that opens a page.
+ *
+ * A turn refused on an uncompounded runtime answers 503 on purpose, so the census splits the turn route
+ * from the rest of the API: the reader gets a number that means "nothing unexpected broke" instead of a zero
+ * that only means "this phase never looked".
+ */
+function watchApi5xx(cdp) {
+  cdp.on("Network.responseReceived", (params) => {
+    const url = params.response?.url ?? "";
+    if (url.includes("/api/") && (params.response?.status ?? 0) >= 500) {
+      apiFailures.push({
+        status: params.response.status, url, turn_route: url.includes("/ai/assistant/turn"),
+      });
+    }
+  });
 }
 
 /**
@@ -605,12 +630,7 @@ async function runEnabledPhase() {
     consoleErrors.push((params.args ?? [])
       .map((arg) => arg.value ?? arg.description ?? arg.type).join(" "));
   });
-  page.cdp.on("Network.responseReceived", (params) => {
-    const url = params.response?.url ?? "";
-    if (url.includes("/api/") && (params.response?.status ?? 0) >= 500) {
-      apiFailures.push({ status: params.response.status, url });
-    }
-  });
+  watchApi5xx(page.cdp);
   watchTurns(page.cdp);
 
   const planner = await oracle(runtime.baseUrl, "planner");
@@ -1591,6 +1611,7 @@ async function runFallbackPhase() {
     consoleErrors.push((params.args ?? [])
       .map((arg) => arg.value ?? arg.description ?? arg.type).join(" "));
   });
+  watchApi5xx(page.cdp);
   watchTurns(page.cdp);
 
   try {
@@ -1753,7 +1774,15 @@ function writeReport(report) {
         ? " -> " + json(report.placeholder_cells) : ""),
     "- assistant messages carrying stand-in text: " + scenarios
       .reduce((sum, item) => sum + (item.placeholder_messages ?? 0), 0),
-    "- 5xx api responses: " + apiFailures.filter((item) => item.status >= 500).length,
+    "- 5xx api responses: " + apiFailures.length +
+      " (turn route " + apiFailures.filter((item) => item.turn_route).length +
+      ", other api " + apiFailures.filter((item) => !item.turn_route).length + ")" +
+      (apiFailures.some((item) => !item.turn_route)
+        ? " -> " + json(apiFailures.filter((item) => !item.turn_route)) : ""),
+    "- planted controls, each with the un-planted assertion it actually ran: " + plantedChecks.length +
+      (plantedChecks.length ? " -> " + json(plantedChecks) : ""),
+    "- scenario rows carrying a published body field list: " +
+      scenarios.filter((item) => item.returned_fields).length + " of " + scenarios.length,
     ""
   ];
   writeFileSync(join(evidenceDir, `assistant-native-${report.label}.md`), lines.join("\n"));
@@ -1766,8 +1795,11 @@ function writeReport(report) {
     git_head: report.git_head,
     tested_code_sha: report.tested_code_sha,
     planted: report.planted ?? null,
+    planted_checks: plantedChecks,
     scenarios_pass: scenarios.filter((item) => item.status === "pass").length,
     scenarios_fail: reds.length,
+    scenario_rows: scenarios.length,
+    rows_publishing_returned_fields: scenarios.filter((item) => item.returned_fields).length,
     surfaces: Object.fromEntries(surfaces.map((item) => [item.id, item.verdict ?? "UNVERDICTED"])),
     exceptions: exceptions.length,
     console_errors: consoleErrors.length,
@@ -1778,6 +1810,8 @@ function writeReport(report) {
     stand_in_messages: scenarios.reduce((sum, item) => sum + (item.placeholder_messages ?? 0), 0),
     commands_held_to_schema: commandsChecked.filter((item) => item.structured && !item.expect_refusal).length,
     tools_in_source: TOOL_CONTRACT.size,
+    api_5xx: apiFailures.length,
+    api_5xx_other_than_turn_route: apiFailures.filter((item) => !item.turn_route).length,
     failure: report.failure ?? null,
   };
   writeFileSync(join(outDir, "verdict.json"), JSON.stringify(verdict, null, 2));
@@ -1810,6 +1844,9 @@ async function main() {
     misfiled_turns: misfiledTurns,
     unverifiable_turns: unverifiableTurns,
     api_failures: apiFailures,
+    planted_checks: plantedChecks,
+    // Published so a coverage instrument reads the harness's own field list instead of assuming it.
+    harness_record_fields: HARNESS_RECORD_FIELDS,
   };
   let failure = null;
   try {

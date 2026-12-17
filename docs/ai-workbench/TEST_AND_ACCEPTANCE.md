@@ -149,9 +149,13 @@ the real WSGI runtime, real SQLite stores and the real API composition:
 7. the risk is edited with its rendered revision; the status and revision 2 are
    read back and the audit history lists the events;
 8. a full document reload reads the updated record back;
-9. the typed sentence is first sent to the canonical assistant endpoint; with no
-   provider configured the response body is `AI_ASSISTANT_NOT_CONFIGURED`, the
-   panel states that honestly and routes the same sentence through the
+9. the typed sentence is sent to the canonical assistant turn endpoint first. On
+   a runtime where that surface is composed the turn answers it without any
+   external provider: a read command executes and the reply names the tool and
+   the payload it measured, and a command that would change the project is
+   stored as a proposal instead of executed. `AI_ASSISTANT_NOT_CONFIGURED` is
+   the answer of a runtime where the turn surface is *not* composed: the panel
+   states that honestly and routes the same sentence through the
    deterministic planner, which returns four separated blocks and names the
    canonical studio (the transcript keeps the user message and offers no
    approval control);
@@ -175,6 +179,67 @@ the real WSGI runtime, real SQLite stores and the real API composition:
 
 Screenshots: `ai-workbench-en.png`, `ai-workbench-fa.png` under
 `apps/web/e2e/artifacts/`.
+
+### Native assistant surface witness
+
+`apps/web/e2e/assistant-native-witness.mjs` drives headless Chrome against the real
+managed preview and answers one question per user-visible assistant surface. Each
+scenario is judged from independent sources recorded in the same ledger row: the
+rendered DOM, the raw CDP wire capture of the turn request and response, and an
+out-of-band read-only query of the store the server wrote.
+
+| Surface | Document | What the surface itself must show |
+|---|---|---|
+| S0 | `/preview/health` | the health block reports the turn surface the routes really hold, and the uncompounded runtime reports the one it does not |
+| S1 | `/ai-workbench` | a structured read answers with the tool and the payload it measured, the figures are the project's own, a mutating command is stored rather than executed, an unknown command and a free-form sentence clarify and record nothing, a stale revision is refused with its own code, an empty-scope read refuses before anything is reserved, an executed read over an empty register reports the zero it measured, and every turn is attributed and mutation-free in the store |
+| S1-FA | `/ai-workbench?lang=fa` | the same native answer renders in the Persian document |
+| S2 | `/app` | the rail opens the chat panel and the actions panel together, the panel answers a read and says the record is not pending, an empty register reads as a verified zero and never as rows, an answer that arrives across a workspace repaint reaches the visible panel, the actions panel lists the executed read without an approve control, and a read-only session can ask but cannot create or inspect records |
+| S3 | `/cubi/workspace` | the enterprise surface carries no assistant entry point at all |
+| S4 | `/platform/` | the public launcher is an entry point, not a pretend chat |
+| S5, S6 | `/ai-workbench`, `/app` | on a runtime whose turn surface is not composed, both surfaces refuse with `503` and say so, and neither invents an answer |
+
+Two compositions and one control are required, because one green page can mean
+either "answered" or "silently not wired":
+
+```text
+CUBI_LABEL=enabled  CUBI_CHROME_NO_SANDBOX=1 node e2e/assistant-native-witness.mjs
+CUBI_LABEL=fallback CUBI_CHROME_NO_SANDBOX=1 node e2e/assistant-native-witness.mjs --fallback
+CUBI_LABEL=plant    CUBI_PLANT=S2-RACE,S1-UNKNOWN node e2e/assistant-native-witness.mjs   # both rows must end FAIL
+node --test e2e/witness-control.test.mjs   # the harness contract, against every body, with no browser
+```
+
+The instrument is not allowed to grade its own homework. A scenario body that
+returns a field the harness owns aborts the run rather than overwriting its verdict
+column; a surface whose scenarios aborted stays `UNVERDICTED` instead of passing;
+stand-in text (`lorem ipsum`, `TODO`, `placeholder`, …) in a rendered answer is a
+red, while the composer's own instructional `placeholder` attribute is excluded on
+purpose; and every captured turn is filed with the surface that issued it, so an
+orphan, misfiled or unverifiable turn is a red. An uncaught page exception is a red,
+while console errors are reported and not gated, because a deliberately refused turn
+request logs its own `503`. Every `/api/` response of `500` or worse is censused on both compositions and
+split in the ledger between the turn route and everything else, so a `0` on the second number means nothing
+unexpected broke rather than that the phase never looked. A surface with no assistant entry point is reported as
+`MISSING_SURFACE` and a surface designed without a turn as `DESIGNED_WITHOUT_TURN`;
+neither counts as an answer, and neither is counted as a failure of the assistant.
+
+Two of these rules were only reachable by accident, so they no longer live inside the driver. The runtime
+half is `apps/web/e2e/witness-control.mjs` and the static half is `apps/web/e2e/witness-scan.mjs`, and
+`npm test` runs both against the shipped driver on every push, with no browser and no server. That matters
+because `DRIVER_FIELD_COLLISION S6-REFUSED: status` fired on the fallback composition after twenty-one
+enabled rows had passed the same rule unnoticed: a check that runs only when a leg happens to reach it is
+not a check. The scan parses the driver with the project's own TypeScript compiler and resolves what each
+body publishes, including the page-side objects reached through a `...view` spread and through a bare
+`return view;`, so the claim is "24 of 24 bodies, 135 published keys, no harness column among them" rather
+than "the one row this leg executed". A spread it cannot resolve is reported in `unresolved_spreads`
+instead of being counted as clean, and the test asserts that list is empty.
+
+The plant works the same way. `expect()` on a planted row used to record that the condition "would probably
+have passed", which proves nothing about non-vacuity; `makeExpect()` now runs the un-planted assertion
+through the same path a product red takes, writes the measured `green` or `red` into the ledger, and only
+then forces the row red. `CUBI_PLANT` accepts a list, so one leg can prove several rows contradicted, and
+each ledger row carries the condition it actually measured. The controls are non-vacuous by construction:
+injecting a `status` key into a body literal, into a page-side evaluated object, and into a bare-returned
+object each turn the scan red, while the same scan over the shipped driver stays clean.
 
 ## 5. Enterprise environment journey (same browser run)
 
@@ -230,7 +295,8 @@ using the Enterprise persona and the same real stores:
 | Localization | document `lang`/`dir` from the shared system; fallback announced |
 | Help | a studio links only a recorded official page; no URL is guessed and per-control rows stay pending |
 | Responsive | three columns at desktop; stacked at ≤ 980 px |
-| Assistant | the panel calls `ai-assistant-turn.v1` first; only a proven provider-unavailable 503 falls back to the deterministic planner, and every other 5xx fails the browser run |
+| Assistant | the panel calls `ai-assistant-turn.v1` first, and a composed runtime answers it with no external provider; the deterministic planner runs only where the turn surface is not composed, and the panel says which case it is; every other 5xx fails the browser run |
+| Assistant statements | the panel may call a record an executed read only from the record the server stored for it, never from the reply text; a turn that answers across a workspace repaint is painted into the panel the user is looking at (see the witness below) |
 | Cache | document is `no-store` |
 
 ## 6. Phase 7 security acceptance (implemented)
