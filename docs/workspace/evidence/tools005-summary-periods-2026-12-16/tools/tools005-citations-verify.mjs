@@ -47,10 +47,13 @@ const PLAN = [
   ["apps/web/styles.css", 3953, "summarize"],
   ["apps/web/public/styles.css", 3953, "summarize"],
   // Both main.ts citations shifted under merge 5 because main's CB-37 (#2484, eb71f9b38) rewrote dialog-open
-  // code above them. The first is unique in the file; the second names the render call that follows
-  // `activeActivityDurationDefaultProjectId = projectId;`, which is the line the ledger's claim is about.
-  ["apps/web/src/main.ts", 7068, "onPreferencesSaved"],
-  ["apps/web/src/main.ts", 7439, "renderAppPreservingDrafts"],
+  // code above them, and shifted again under merge 8 because main's monitor-thresholds work (#2504 and its two
+  // siblings) added code above them: 7068 -> 7190 and 7439 -> 7561, both read from this verifier's own
+  // "first occurrence at" output and the surrounding lines, never from memory. The historical sentences in
+  // summary.md and in gates/tools005-run09-attemptA-rootcause.md keep the digits they were written with, the
+  // same way the step digits do; this plan is what the merged tree's truth is.
+  ["apps/web/src/main.ts", 7190, "onPreferencesSaved"],
+  ["apps/web/src/main.ts", 7561, "renderAppPreservingDrafts"],
   // Two of this unit's own documents, checked the same way as the code. The first exists because the merge-4
   // docs patch wrote that sentence with its template placeholder unexpanded, so summary.md cited
   // `migrations.py:${REGISTER_STEP}` — a variable, not a line — and nothing noticed, because the verifier only

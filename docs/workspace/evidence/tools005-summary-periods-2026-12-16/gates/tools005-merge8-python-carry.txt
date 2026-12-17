@@ -1,0 +1,26 @@
+# Can the live-DSN python evidence carry across merge 8?
+# inputs: the 12 files gates/tools005-merge7-python.txt ran, read at HEAD, against main's real delta (base = merge 8 first parent de9f81e53).
+# command: node tools/tools005-python-carry-merge8.mjs
+# run_utc=2026-12-17T01:46:46Z
+merge_head=c11613fa8 pre_merge=de9f81e53 merge_base=70f900421 main_tip=c8e4f76e0 changed_paths=51
+  tree src: bfde02ff04f0 -> bfde02ff04f0 identical=true
+  tree tests: f3c3c52c4538 -> f3c3c52c4538 identical=true
+  tree apps: b53bd7510ea9 -> 49dbeda15af9 identical=false
+  tree docs/qa: c903bacc4c8f -> cd14b989a30d identical=false
+live_leg_files=12 carriers=0
+python_inputs_identical=true names_a_changed_path=false
+PYTHON_CARRY_VERDICT=CARRY_OK
+python_carry_exit=0
+
+# NEGATIVE CONTROL: same binary, one planted path nobody in this leg reads must still be reported if a leg file names it.
+# command: node tools/tools005-python-carry-merge8.mjs tests/test_migrations_summarize_store.py
+merge_head=c11613fa8 pre_merge=de9f81e53 merge_base=70f900421 main_tip=c8e4f76e0 changed_paths=52 planted=1
+  tree src: bfde02ff04f0 -> bfde02ff04f0 identical=true
+  tree tests: f3c3c52c4538 -> f3c3c52c4538 identical=true
+  tree apps: b53bd7510ea9 -> 49dbeda15af9 identical=false
+  tree docs/qa: c903bacc4c8f -> cd14b989a30d identical=false
+live_leg_files=12 carriers=1
+  tests/test_migrations_summarize_store.py :: changed itself
+python_inputs_identical=true names_a_changed_path=true
+PYTHON_CARRY_VERDICT=RE_RUN
+control_exit=0
