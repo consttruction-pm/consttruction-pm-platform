@@ -16,3 +16,4 @@ export_dir=C:\Users\SAAM FF\AppData\Local\cubi-gates\park\unix-export-f5fhqduo
 entries_checked=284 pin_mismatches=0
 bundle_files_still_crlf=13 png_rows_pinned=13 (binary content is never eol-converted, and those pins reproduced too)
 UNIX_EXPORT_VERIFY verdict=PASS entries=284 pin_mismatches=0
+note=export_dir is a transient cache under LOCALAPPDATA/cubi-gates/park, reproducible with the header command; nothing in the checkout depends on it
