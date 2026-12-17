@@ -1,0 +1,217 @@
+{
+  "contract": "cubi-issues-v26.v1",
+  "baseUrl": "http://127.0.0.1:4511",
+  "gitHead": "e7840f4248ec3b5cd21dbd529eaf393eff33d690",
+  "testedCodeSha": "c7d356ee0a2d6d6ff6232a145c11da17a0a71d02",
+  "evidenceCommitSha": null,
+  "capturedAt": "2026-12-01T13:12:57.872Z",
+  "issueA": "E2E-ISS-MX4PW1BN-A",
+  "issueB": "E2E-ISS-MX4PW1BN-B",
+  "scenarios": [
+    {
+      "id": "01",
+      "name": "پنجرهٔ Issues فهرست خالی، پالایه‌های واقعی و جزئیات بدون انتخاب نشان می‌دهد",
+      "status": "pass",
+      "at": "2026-12-01T13:13:03.181Z",
+      "rows": 0,
+      "empty": "No project issues are stored for this project."
+    },
+    {
+      "id": "02",
+      "name": "ایجاد مسئله از فرم واقعی، ذخیره در سرور و نمایش با نسخهٔ ۱",
+      "status": "pass",
+      "at": "2026-12-01T13:13:04.087Z",
+      "row": {
+        "id": "E2E-ISS-MX4PW1BN-A",
+        "title": "E2E foundation pour hold",
+        "type": "quality",
+        "status": "open",
+        "priority": "high",
+        "owner": "Site Engineer",
+        "due": "2026-12-15",
+        "revision": "1",
+        "selected": true
+      },
+      "stored": {
+        "issue_id": "E2E-ISS-MX4PW1BN-A",
+        "title": "E2E foundation pour hold",
+        "description": "Concrete pour held pending cube results.",
+        "issue_type": "quality",
+        "status": "open",
+        "priority": "high",
+        "owner": "Site Engineer",
+        "responsible_manager": "Project Manager",
+        "date_identified": "2026-12-01",
+        "due_date": "2026-12-15",
+        "wbs_id": null,
+        "activity_id": null,
+        "document_refs": [
+          "DOC-CUBE-01",
+          "DOC-ITP-04"
+        ],
+        "resolution_note": null,
+        "record_revision": 1,
+        "created_at": "2026-12-01T13:13:03.403138+00:00",
+        "updated_at": "2026-12-01T13:13:03.403138+00:00"
+      }
+    },
+    {
+      "id": "03",
+      "name": "ویرایش با Revision: عنوان و اولویت ذخیره می‌شود و نسخه به ۲ می‌رسد",
+      "status": "pass",
+      "at": "2026-12-01T13:13:05.051Z",
+      "revision": 2,
+      "history": [
+        "created",
+        "updated"
+      ]
+    },
+    {
+      "id": "04",
+      "name": "نوشتن همزمان بیرونی: ارسال فرم کهنه 409 می‌دهد و رکورد معتبر حفظ می‌شود",
+      "status": "pass",
+      "at": "2026-12-01T13:13:06.014Z",
+      "conflictNotice": "Issue was not saved (ISSUE_REVISION_CONFLICT)",
+      "authoritative": {
+        "title": "E2E competing edit",
+        "revision": "3"
+      }
+    },
+    {
+      "id": "05",
+      "name": "حل مسئله بدون یادداشت حل رد می‌شود و نسخه تغییر نمی‌کند",
+      "status": "pass",
+      "at": "2026-12-01T13:13:06.673Z",
+      "notice": "Issue was not saved (ISSUE_RESOLUTION_NOTE_REQUIRED)"
+    },
+    {
+      "id": "06",
+      "name": "حل با یادداشت، سپس بازگشایی: گذار وضعیت مجاز در تاریخچه ثبت می‌شود",
+      "status": "pass",
+      "at": "2026-12-01T13:13:08.403Z",
+      "transitions": [
+        {
+          "fields": [
+            "status",
+            "resolution_note"
+          ],
+          "from_status": "open",
+          "record_revision": 4,
+          "to_status": "resolved"
+        },
+        {
+          "fields": [
+            "status"
+          ],
+          "from_status": "resolved",
+          "record_revision": 5,
+          "to_status": "open"
+        }
+      ]
+    },
+    {
+      "id": "07",
+      "name": "یادداشت جدید پس از بازگشایی ثبت و با متن پیراسته در تاریخچه نمایش داده می‌شود",
+      "status": "pass",
+      "at": "2026-12-01T13:13:09.209Z",
+      "revision": 6,
+      "comment": "Inspecting foundation pour"
+    },
+    {
+      "id": "08",
+      "name": "بستن مسئله نهایی است: ویرایش غیرفعال و فرم یادداشت برداشته می‌شود",
+      "status": "pass",
+      "at": "2026-12-01T13:13:10.087Z",
+      "revision": 7,
+      "finalNote": true
+    },
+    {
+      "id": "09",
+      "name": "پالایه‌ها و جستجوی سمت سرور فقط رکورد مطابق را برمی‌گردانند",
+      "status": "pass",
+      "at": "2026-12-01T13:13:11.515Z",
+      "closedRows": 1,
+      "searched": "E2E-ISS-MX4PW1BN-B",
+      "serverFiltered": 1
+    },
+    {
+      "id": "10",
+      "name": "حذف با Revision: رکورد و ردیف برداشته می‌شود و مسیر GET آن 404 است",
+      "status": "pass",
+      "at": "2026-12-01T13:13:12.432Z",
+      "remaining": [
+        "E2E-ISS-MX4PW1BN-B"
+      ],
+      "historyStatus": 404
+    },
+    {
+      "id": "11",
+      "name": "پس از بارگذاری کامل صفحه، مسئلهٔ باقی‌مانده و حذف‌شده همان وضعیت سرور را دارند",
+      "status": "pass",
+      "at": "2026-12-01T13:13:16.314Z",
+      "rows": 1,
+      "surviving": "E2E-ISS-MX4PW1BN-B"
+    },
+    {
+      "id": "12",
+      "name": "نقش Viewer فقط می‌خواند: ایجاد مسئله با 403 رد می‌شود و رکورد جدیدی ذخیره نمی‌شود",
+      "status": "pass",
+      "at": "2026-12-01T13:13:21.990Z",
+      "notice": "Issue was not created (AUTHORIZATION_PERMISSION_DENIED)",
+      "directStatus": 403
+    },
+    {
+      "id": "13",
+      "name": "پنجرهٔ Issues در 1280×720 بدون بریدگی چیدمان رندر می‌شود",
+      "status": "pass",
+      "at": "2026-12-01T13:13:22.785Z",
+      "innerWidth": 1280,
+      "innerHeight": 720,
+      "toolbar": {
+        "x": 58,
+        "y": 184,
+        "width": 1172,
+        "height": 39
+      },
+      "filters": {
+        "x": 58,
+        "y": 237,
+        "width": 1172,
+        "height": 52.4375
+      },
+      "register": {
+        "x": 58,
+        "y": 303.4375,
+        "width": 1172,
+        "height": 100
+      },
+      "window": {
+        "x": 58,
+        "y": 184,
+        "width": 1172,
+        "height": 487
+      },
+      "bottomDisplay": "none",
+      "collapsed": "true",
+      "rowCount": 1
+    }
+  ],
+  "screenshots": [
+    "01-empty-register.png",
+    "02-created.png",
+    "03-edited-history.png",
+    "04-revision-conflict.png",
+    "06-status-history.png",
+    "07-comment.png",
+    "08-closed-final.png",
+    "09-filters.png",
+    "10-deleted.png",
+    "11-persisted-after-reload.png",
+    "12-viewer-denied.png",
+    "13-issues-1280x720.png"
+  ],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "finishedAt": "2026-12-01T13:13:22.785Z"
+}

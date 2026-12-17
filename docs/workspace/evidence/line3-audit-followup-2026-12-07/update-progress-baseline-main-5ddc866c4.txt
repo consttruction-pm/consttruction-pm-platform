@@ -1,0 +1,79 @@
+==============================================================================
+PRO-001 Update Progress - baseline read of merged main before the unit starts
+branch: feat/line3-pro001-update-progress  head: 5ddc866c44cd4bbdc741b0fc1457136afba278fa
+this is origin/main: 5ddc866c44cd4bbdc741b0fc1457136afba278fa
+start: 2026-12-09T14:08:55Z   host: 2 cores / 4 threads, suites one at a time
+why: main advanced a sixth time (ai_action EVM read tools) between the PRO-002 round-5 gate run
+  and the squash, so the tree now under this line is re-read before PRO-001 writes anything on it.
+==============================================================================
+
+### 1. what the sixth advance brought (git diff --stat 53c5ad653..8dba61e25)
+   10 files changed, 980 insertions(+), 67 deletions(-)
+    apps/web/src/ai-action-client.test.ts
+    apps/web/src/ai-action-client.ts
+    docs/roadmap/CUBI_MASTER_PRODUCT_COMPLETION_ROADMAP.md
+    src/construction_pm/ai_action_read_tools.py
+    src/construction_pm/ai_action_tool_registry.py
+    src/construction_pm/ai_assistant_orchestration.py
+    src/construction_pm/deployment/production_runtime.py
+    src/construction_pm/preview/runtime.py
+    tests/test_ai_action_evm_read_tools.py
+    tests/test_ai_action_tool_registry.py
+  (the first measurement here used 53c5ad653..5ddc866c4, which counts this line's own squash; the range
+   above is main's own sixth advance: two AI read-tool commits, no apply-actuals file.)
+    src/construction_pm/apply_actuals_api.py
+    src/construction_pm/apply_actuals_persistence.py
+    src/construction_pm/deployment/production_runtime.py
+    src/construction_pm/http/apply_actuals_routes.py
+    src/construction_pm/http/production_composition.py
+    src/construction_pm/http/wsgi.py
+    src/construction_pm/preview/runtime.py
+    src/construction_pm/privilege_gates.py
+
+### 2. CUBI-003: the seven frozen blobs vs this main, blob for blob
+src/construction_pm/scenario_diff.py       head:9a464bead main:9a464bead  identical
+src/construction_pm/scenario_merge.py      head:18c492eb6 main:18c492eb6  identical
+src/construction_pm/scenario_api.py        head:4eec3539c main:4eec3539c  identical
+src/construction_pm/scenario_repository.py head:3b1544bd6 main:3b1544bd6  identical
+src/construction_pm/http/scenario_routes.py head:6b666acad main:6b666acad  identical
+apps/web/src/scenario-api.ts               head:325becfa4 main:325becfa4  identical
+apps/web/src/scenario-merge-dialog.ts      head:7ca201cbd main:7ca201cbd  identical
+CUBI-003 differences on merged main: 0
+
+### 3. the python families this line owns, one at a time
+$ PYTHONPATH=src py -3 -m pytest tests/test_apply_actuals.py -q -> exit 0  26 passed in 16.64s 
+$ PYTHONPATH=src py -3 -m pytest tests/test_apply_actuals_persistence.py -q -> exit 0  13 passed in 24.66s 
+$ PYTHONPATH=src py -3 -m pytest tests/test_apply_actuals_routes.py -q -> exit 0  31 passed in 16.69s 
+$ PYTHONPATH=src py -3 -m pytest tests/test_apply_actuals_production_composition.py -q -> exit 0  16 passed in 21.91s 
+$ PYTHONPATH=src py -3 -m pytest tests/test_privilege_gates_v26.py -q -> exit 0  93 passed in 3.53s 
+$ PYTHONPATH=src py -3 -m pytest tests/test_global_change_definition_routes.py -q -> exit 0  67 passed in 49.39s 
+$ PYTHONPATH=src py -3 -m pytest tests/test_global_change_api.py -q -> exit 0  35 passed, 9 warnings in 25.36s 
+$ PYTHONPATH=src py -3 -m pytest tests/test_scenario_merge.py -q -> exit 0  35 passed in 45.86s 
+$ PYTHONPATH=src py -3 -m pytest tests/test_ai_action_tool_registry.py -q -> exit 0  6 passed in 22.00s 
+$ PYTHONPATH=src py -3 -m pytest tests/test_ai_action_resource_assignment_tools.py -q -> exit 0  7 passed in 14.41s 
+$ PYTHONPATH=src py -3 -m pytest tests/test_ai_action_activity_delete_tools.py -q -> exit 0  6 passed in 19.46s 
+$ PYTHONPATH=src py -3 -m pytest tests/test_ai_action_baseline_capture_tools.py -q -> exit 0  6 passed in 17.98s 
+$ PYTHONPATH=src py -3 -m pytest tests/test_ai_action_calendar_tools.py -q -> exit 0  9 passed in 17.47s 
+$ PYTHONPATH=src py -3 -m pytest tests/test_p6_calendar_assignment_api.py -q -> exit 0  9 passed in 18.91s 
+$ PYTHONPATH=src py -3 -m pytest tests/test_ai_action_evm_read_tools.py -q -> exit 0  15 passed in 31.21s 
+$ PYTHONPATH=src py -3 -m pytest tests/test_p6_activity_progress_api.py -q -> exit 4    <-- RED 
+    ERROR: file or directory not found: tests/test_p6_activity_progress_api.py
+    
+    
+    no tests ran in 0.00s
+$ PYTHONPATH=src py -3 -m pytest tests/test_update_progress_flow.py -q -> exit 4    <-- RED 
+    ERROR: file or directory not found: tests/test_update_progress_flow.py
+    
+    
+    no tests ran in 0.00s
+### 3b. the two paths section 3 guessed wrong, corrected
+Section 3 asked for tests/test_p6_activity_progress_api.py and tests/test_update_progress_flow.py. Neither
+exists (pytest exit 4 is "file or directory not found", not a failing test) - they were guessed from the
+module names. The progress suites that do exist on main are these, and both are green on 5ddc866c4:
+$ PYTHONPATH=src py -3 -m pytest tests/test_activity_progress_history.py -q -> exit 0  9 passed in 64.23s
+$ PYTHONPATH=src py -3 -m pytest tests/test_progress_production_composition.py -q -> exit 0  6 passed in 39.80s
+So the baseline's real tally is 17 suites measured, 15 green on the first pass, 2 exit-4 path mistakes
+corrected above, and 0 failing tests.
+
+non-zero exits in this baseline: 2 (both are the missing-path mistakes in section 3, resolved in 3b)
+finished: 2026-12-09T14:19:30Z

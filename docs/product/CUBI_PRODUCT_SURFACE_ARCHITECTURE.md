@@ -2,7 +2,8 @@
 
 **Status:** Product-owner decision / mandatory architecture principle  
 **Decision date:** 2026-11-14  
-**Decision record:** [CUBI-ARCH-ENV-001](../architecture/CUBI_TWO_ENVIRONMENT_PRODUCT_ARCHITECTURE.md)
+**Decision record:** [CUBI-ARCH-ENV-001](../architecture/CUBI_TWO_ENVIRONMENT_PRODUCT_ARCHITECTURE.md)  
+**Role and authorization authority:** [CUBI-ARCH-ROLE-001](../architecture/CUBI_ARCH_ROLE_UNIFIED_ENGINEERING_ENTERPRISE_REPORTING.md)
 
 ## 1. Product identity
 
@@ -46,11 +47,13 @@ At the final authentication milestone:
 
 ### CUBI Enterprise
 
-- Separate, currently developing environment.
-- Owns organizational and collaboration capabilities, including PMBOK-aligned management features, teams, tasks, workflows, approvals, communication, operations, stakeholder collaboration and portfolio/executive coordination.
-- ChatGPT owns its architecture definition, workstream separation, gap analysis, planning and staged coordination.
-- Its unfinished state is not a blocker or prerequisite for Engineering or website completion.
-- Its designated current entry point is the hidden Enterprise menu/entry, subject to the product's role and environment access rules.
+- A separate reporting and management-visibility experience within the CUBI platform; it is **reporting-only**, not a second operational environment or authority.
+- Presents project, portfolio and cross-project reports, dashboards, KPIs, trends, summaries, comparisons and authorized exports.
+- Uses exactly the same role definitions, permission semantics and project-level access decisions as CUBI Engineering. Engineering is the sole authority for roles and permissions.
+- Must not define or administer independent Enterprise roles, organization-level permission overrides, operational approvals, task execution or Engineering data mutations.
+- Every report, drill-down, API and export must enforce the user's existing Engineering authorization server-side and must not leak restricted data through aggregation.
+- The user's ownership and administrator authority over their personal Engineering environment and projects cannot be reduced or conditioned by Enterprise membership or reporting context.
+- This decision supersedes earlier Enterprise organizational, workflow, approval and operational ownership descriptions wherever they conflict.
 
 ## 5. Form Builder is shared
 
@@ -77,5 +80,9 @@ CUBI Engineering and the currently committed website work remain the active comp
 No unfinished Enterprise module, PMBOK capability, Form Builder feature, personal dashboard or authentication flow may be made a prerequisite for Engineering completion.
 
 ## 8. Acceptance
+
+- [ ] Enterprise uses the Engineering role/permission model without a parallel role system.
+- [ ] Enterprise is reporting-only; all reports, drill-downs and exports enforce Engineering authorization.
+- [ ] Engineering owner/admin authority is unchanged by Enterprise membership or context.
 
 The platform is accepted only when the two environments, the personal entry flow, temporary role-selection limitation, final authentication boundary, shared Form Builder rules and non-interference guarantees are demonstrated with implementation and test evidence.

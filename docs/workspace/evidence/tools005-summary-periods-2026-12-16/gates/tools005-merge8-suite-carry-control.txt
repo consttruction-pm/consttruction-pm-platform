@@ -1,0 +1,25 @@
+# NEGATIVE CONTROL for tools005-suite-carry-merge8.mjs
+# A planted path must widen the affected set, otherwise the clean 20-chunk carry above is vacuous.
+# command: node tools/tools005-suite-carry-merge8.mjs src/construction_pm/deployment/migrations.py
+# run_utc=2026-12-17T01:45:33Z
+planted_paths=1 (src/construction_pm/deployment/migrations.py)
+merge_base=70f900421 main_tip=c8e4f76e0 changed_paths=52 by_top_dir=apps=11 docs=40 src=1
+chunk_files_total=898 unique=898 python=898
+mechanism_carriers=6
+  tests/integration/test_stage_34_3_conformance.py :: apps/web, apps/web/src
+  tests/integration/test_web_client_foundation_contract.py :: apps/web, apps/web/src
+  tests/test_help_booklet_register.py :: docs/audit
+  tests/test_help_quote_pairing.py :: apps/web, apps/web/e2e, apps/web/src
+  tests/test_migrations_summarize_store.py :: migrations.py
+  tests/test_role_architecture_guards_v26.py :: migrations.py
+conftest_carriers=0
+affected_chunks=5 [chunk-04, chunk-05, chunk-13, chunk-14, chunk-20]
+carried_chunks=18 [chunk-00, chunk-01, chunk-02, chunk-03, chunk-06, chunk-07, chunk-08, chunk-09, chunk-10, chunk-11, chunk-12, chunk-15, chunk-16, chunk-17, chunk-18, chunk-19, chunk-21, chunk-22]
+affected_chunk_files=200 carried_chunk_files=698
+control_exit=0
+
+# WHY THE ATTEMPT-1 BASE WAS VACUOUS (read-only restatement of the guard's condition, no tree mutation):
+merge-base(HEAD, origin/main) = c8e4f76e077972aeda9e13a4ac03cffa0ec0a073
+origin/main tip            = c8e4f76e077972aeda9e13a4ac03cffa0ec0a073
+# equal, so diffing them yields 0 paths; the instrument now refuses on that instead of printing ALL_CHUNKS.
+merge-base(first-parent de9f81e53, origin/main) = 70f9004216f24df916e6a6b37d6118ad93a95409

@@ -6,6 +6,7 @@ import json
 from io import BytesIO
 from pathlib import Path
 
+from construction_pm.exchange_application import CONSTRAINT_COLUMNS
 from construction_pm.preview.runtime import open_preview_runtime
 from construction_pm.preview.storage import DEMO_USERS_BY_ROLE
 
@@ -99,13 +100,31 @@ def test_catalogue_and_exports_use_authoritative_rows(tmp_path: Path) -> None:
             "wbs",
             "assignments",
             "costs",
+            "calendars",
+            "relationships",
+            "constraints",
+            "code_definitions",
+            "code_assignments",
+            "udf_definitions",
+            "udf_values",
+            "baselines",
+            "baseline_activity_values",
+            "roles",
         }
         assert datasets["resources"]["importable"] is True
         assert datasets["activities"]["importable"] is True
         assert datasets["wbs"]["importable"] is True
         assert datasets["assignments"]["importable"] is True
         assert datasets["costs"]["importable"] is True
-        assert datasets["risks"]["importable"] is False
+        assert datasets["risks"]["importable"] is True
+        assert datasets["calendars"]["importable"] is True
+        assert datasets["relationships"]["importable"] is True
+        assert datasets["constraints"]["importable"] is True
+        assert datasets["constraints"]["columns"] == list(CONSTRAINT_COLUMNS)
+        # Only the WBS import can decide how the project root is resolved, and a
+        # caller has to be able to discover the options from the catalogue.
+        assert datasets["wbs"]["root_policies"] == ["reject", "map"]
+        assert "root_policies" not in datasets["activities"]
 
         status, body = _request(
             runtime.app,
@@ -373,8 +392,15 @@ def test_existing_ids_and_read_only_datasets_are_rejected(tmp_path: Path) -> Non
             body={"dataset": "risks", "content": "risk_id\nR1\n"},
             cookie=admin.session_id,
         )
-        assert status == 400
-        assert _json(body)["code"] == "EXCHANGE_DATASET_READ_ONLY"
+        # Risks is a real dataset since the workbook carries it both ways: a
+        # malformed row is reported by the validator, not refused as read-only.
+        assert status == 200
+        risk_report = _json(body)
+        assert risk_report["valid"] is False
+        assert risk_report["accepted"] == 0
+        codes = {error["code"] for error in risk_report["errors"]}
+        assert "EXCHANGE_COLUMN_MISSING" in codes
+        assert "INVALID_RISK_TITLE" in codes
 
         status, body = _request(
             runtime.app,

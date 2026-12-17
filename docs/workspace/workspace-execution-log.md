@@ -2,6 +2,15 @@
 
 Required by the workspace execution order. Update after every merged unit. The GitHub merge commit is the durable source of truth; this file records the exact continuation point.
 
+## Line 3 permanent charter (registered 2026-12-09)
+
+The standing charter for this line — mission, scope, unit queue, the permanent register-row role,
+and the nine rules shared by the five lines — is recorded verbatim with its per-clause binding in
+`evidence/line3-audit-followup-2026-12-07/line3-charter-2026-12-09.md`. It governs this file and
+every unit below until the owner replaces it. Movement continues on the single word «ادامه», work
+stops only at result points (merge/SHA/witness/blocker), and no register row is set VERIFIED by
+the merge of an implementation PR.
+
 ## Current programme
 
 Goal: a professional CUBI project-controls workspace with desktop-tool structure — menu bar, toolbars, window tabs, resizable layouts, Activity table + Gantt + Activity Details, WBS-default grouping, saved layouts, and a complete project-creation flow from business domain to schedule.

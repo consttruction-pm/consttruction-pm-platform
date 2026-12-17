@@ -239,16 +239,117 @@ test("a malformed preference falls back to complete defaults instead of an empty
   assert.equal(normalizeToolbarConfig({ families: [{ id: "unknown" }] }).families.length, TOOLBAR_FAMILIES.length);
 });
 
+test("a stored preference naming a retired command degrades without losing the family", () => {
+  // CB-34 removed the invented enterprise.currencies rail row. A user who saved a toolbar
+  // while it existed must not lose the administrator family, its other buttons, or the
+  // Help-documented Currencies row: workspace-toolbar-config.ts:104 drops any id the registry
+  // no longer defines, and :132-139 re-adds every current command with its default visibility.
+  const stored = normalizeToolbarConfig({
+    families: [{
+      id: "administrator",
+      buttons: [
+        { id: "enterprise.currencies", visible: true },
+        { id: "admin.currencies", visible: true },
+        { id: "enterprise.users", visible: true },
+      ],
+      separators: ["enterprise.currencies"],
+    }],
+  });
+  const family = stored.families.find((entry) => entry.id === "administrator");
+  assert.ok(family, "the administrator family survives");
+  const ids = family.buttons.map((button) => button.id);
+  assert.ok(!ids.includes("enterprise.currencies"), "the retired id is dropped");
+  assert.ok(!family.separators.includes("enterprise.currencies"), "its separator reference goes too");
+  assert.ok(ids.includes("admin.currencies"), "Help's Currencies row is still there");
+  // Normalisation keeps the user's stored order and appends the rest, so the invariant is
+  // the set of ids, not their sequence.
+  assert.deepEqual([...ids].sort(), toolbarCommandsForFamily("administrator").map((command) => command.id).sort());
+});
+
 test("disabled commands expose a reason and administrator commands respect the role", () => {
   const permissions = toolbarCommand("admin.permissions");
   assert.ok(permissions);
   assert.ok(toolbarCommandDisabledReason(permissions, context({ capabilities: { ...context().capabilities, canAdminister: false } })));
   assert.equal(toolbarCommandDisabledReason(permissions, context()), null);
 
-  // Commands without a server contract stay disabled for everyone and say so.
+  // G57530-01 pp. 73-76: the Users rail button reaches the shipped account window,
+  // so it is enabled for an administrator and disabled for everyone else.
   const users = toolbarCommand("enterprise.users");
   assert.ok(users);
-  assert.ok(toolbarCommandDisabledReason(users, context()));
+  assert.equal(toolbarCommandDisabledReason(users, context()), null, "Users is still disabled for an administrator");
+  assert.deepEqual(users.target, { kind: "command", command: "admin.users" });
+  assert.ok(
+    toolbarCommandDisabledReason(users, context({ capabilities: { ...context().capabilities, canAdminister: false } })),
+    "a non-administrator must not be able to run the users command",
+  );
+
+  // Chapter 2 audit: Baselines and Security Profiles are not missing services. The Cost
+  // page stores and captures baselines, and the Permission Matrix tab is the shipped
+  // security surface, so both rail commands are enabled and reach those targets.
+  const baselines = toolbarCommand("project.baselines");
+  assert.ok(baselines);
+  assert.equal(toolbarCommandDisabledReason(baselines, context()), null, "Baselines is still disabled");
+  assert.deepEqual(baselines.target, { kind: "window", window: "cost" });
+
+  const security = toolbarCommand("enterprise.security");
+  assert.ok(security);
+  assert.equal(toolbarCommandDisabledReason(security, context()), null, "Security Profiles is still disabled");
+  assert.deepEqual(security.target, { kind: "command", command: "admin.permissions" });
+  assert.ok(
+    toolbarCommandDisabledReason(security, context({ capabilities: { ...context().capabilities, canAdminister: false } })),
+    "a non-administrator must not be able to run the security command",
+  );
+
+  // The UDF definition editor now exists on the Administration window's User
+  // Defined Fields tab, so the dictionary rail command opens that surface instead
+  // of staying disabled; the role gate still applies.
+  const udfs = toolbarCommand("enterprise.udfs");
+  assert.ok(udfs);
+  assert.equal(toolbarCommandDisabledReason(udfs, context()), null, "UDF definitions is still disabled");
+  assert.deepEqual(udfs.target, { kind: "command", command: "admin.udfs" });
+  assert.ok(
+    toolbarCommandDisabledReason(udfs, context({ capabilities: { ...context().capabilities, canAdminister: false } })),
+    "a non-administrator must not be able to open the UDF definitions",
+  );
+
+  // Audit History is not a missing surface either: the Administration window
+  // renders the project's audit trail from GET /api/projects/<id>/audit, so the
+  // rail button runs the same command the Admin menu row uses. The role gate stays.
+  const audit = toolbarCommand("enterprise.audit");
+  assert.ok(audit);
+  assert.equal(toolbarCommandDisabledReason(audit, context()), null, "Audit History is still disabled");
+  assert.deepEqual(audit.target, { kind: "command", command: "admin.audit" });
+  assert.ok(
+    toolbarCommandDisabledReason(audit, context({ capabilities: { ...context().capabilities, canAdminister: false } })),
+    "a non-administrator must not be able to open the audit history",
+  );
+
+  // Page Setup is the same class: the dialog writes the @page rules the browser's
+  // print pass reads, so the Print rail runs it instead of sitting disabled.
+  const pageSetup = toolbarCommand("print.page-setup");
+  assert.ok(pageSetup);
+  assert.equal(toolbarCommandDisabledReason(pageSetup, context()), null, "Page Setup is still disabled");
+  assert.deepEqual(pageSetup.target, { kind: "command", command: "dialog.page-setup" });
+
+  // Help p.66 also lists Print Setup on this toolbar. P6 opens the operating
+  // system's printer dialog there, which is the browser print sheet file.print
+  // already reaches, so the row runs the existing path instead of being disabled.
+  const printSetup = toolbarCommand("print.print-setup");
+  assert.ok(printSetup, "the Print rail has no Print Setup command");
+  assert.equal(toolbarCommandDisabledReason(printSetup, context()), null, "Print Setup is still disabled");
+  assert.deepEqual(printSetup.target, { kind: "command", command: "file.print" });
+
+  // Help p.68 Project > Set Default Project acts on the browser's own per-user
+  // register, which is a real effect, so the Project rail runs the command instead
+  // of sitting disabled with a "no default field" reason.
+  const setDefault = toolbarCommand("project.set-default");
+  assert.ok(setDefault, "the Project rail has no Set Default Project command");
+  assert.equal(
+    toolbarCommandDisabledReason(setDefault, context()),
+    null,
+    "Set Default Project is still disabled while the preference writes succeed",
+  );
+  assert.deepEqual(setDefault.target, { kind: "command", command: "project.set-default" });
 
   const edit = toolbarCommand("edit.fill-down");
   assert.ok(edit);
@@ -356,6 +457,23 @@ test("every toolbar command either reaches a dispatcher or is honestly disabled"
   }
 });
 
+test("a rail button that names a window reaches the canonical activation", async () => {
+  const { readFileSync } = await import("node:fs");
+  const view = readFileSync(new URL("./workspace-view.ts", import.meta.url), "utf8");
+  const main = readFileSync(new URL("./main.ts", import.meta.url), "utf8");
+  // The rails render outside the desktop host, so the shell router cannot see
+  // their window targets. The view must delegate them and main must hand them
+  // to the same activateWindow the menus, tabs and hot keys use.
+  assert.match(view, /\[data-desktop-window\]/, "rail window targets are not delegated");
+  assert.match(view, /options\.onDesktopWindow\?\.\(target\.dataset\.desktopWindow/, "no window delegation from the rail");
+  assert.match(main, /onDesktopWindow: \(menu\) => activateWindow\(menu\)/, "window delegation bypasses the canonical activation");
+  // Every window-target command names a window the shell can actually open.
+  const windows = WORKSPACE_NAVIGATION.map((item) => item.key);
+  for (const command of TOOLBAR_COMMANDS.filter((item) => item.target.kind === "window")) {
+    assert.ok(windows.includes((command.target as { window: string }).window as never), `${command.id} targets an unopenable window`);
+  }
+});
+
 test("rendering exposes both rails, every family and its Add or Remove control", () => {
   const container = {};
   const session = {
@@ -377,9 +495,46 @@ test("rendering exposes both rails, every family and its Add or Remove control",
   assert.match(markup.left, /cp-tool-rail-menu/);
   assert.match(markup.right, /cp-tool-rail-menu/);
 
-  // Disabled commands keep their label but carry no target attribute, so a
-  // click cannot fire a command that is not available. The former Enterprise
-  // placeholders now live under the role-gated Administrator family.
-  assert.match(markup.right, /<button[^>]*data-tool-command-id="enterprise\.users"[^>]*data-tool-disabled="true"[^>]*>/);
-  assert.doesNotMatch(markup.right, /<button[^>]*data-tool-command-id="enterprise\.users"[^>]*data-desktop-command=/);
+  // G57530-01 pp. 73-76: Users shipped as the Administration window's account tab,
+  // so the rail button carries that command instead of a disabled placeholder.
+  assert.match(markup.right, /<button[^>]*data-tool-command-id="enterprise\.users"[^>]*data-desktop-command="admin\.users"[^>]*>/);
+  assert.doesNotMatch(markup.right, /<button[^>]*data-tool-command-id="enterprise\.users"[^>]*data-tool-disabled="true"/);
+  // Commands still without a server contract keep their label but carry no target
+  // attribute, so a click cannot fire a command that is not available.
+  // CB-34 moved this example off enterprise.currencies: the currency dictionary ships
+  // (administration_api.py:462-582, project_lifecycle_routes.py:7372 GET and :7392 POST,
+  // tests/test_admin_currencies_v26.py), so that row was a lie rather than an illustration.
+  // CB-36 moves it off the code dictionaries for the same reason. `p6_code_definition`
+  // stores a free-text subject_area (`subject_area: str` at p6_code_repository.py:33,
+  // NOT NULL at :78, indexed at :83) and the deployed POST forwards whatever area the
+  // client names
+  // (project_lifecycle_routes.py:9825), so Help's Resource Codes and Project Codes
+  // windows (engineering-v26 pages.txt:3535-3543, :3564-3575) address a contract that
+  // exists; both rows now carry their dialog command and neither is greyed.
+  for (const row of ["resource-codes", "project-codes"]) {
+    assert.match(
+      markup.right,
+      new RegExp(`<button[^>]*data-tool-command-id="dict\\.${row}"[^>]*data-desktop-command="dialog\\.${row}"[^>]*>`),
+      `Dictionaries > ${row} reaches Help's window`,
+    );
+    assert.doesNotMatch(
+      markup.right,
+      new RegExp(`<button[^>]*data-tool-command-id="dict\\.${row}"[^>]*data-tool-disabled="true"`),
+      `Dictionaries > ${row} is no longer denied`,
+    );
+  }
+  // Help v26 documents one Currencies command - "choose Admin, Currencies"
+  // (pages.txt:30247-30249, the Action Toolbar row at :4148, Alt-A, C at :2204) - and the rail
+  // reaches it through the Administration window's currency tab, so the row is enabled, carries
+  // that desktop command, and no second Currencies button exists in the family.
+  assert.match(markup.right, /<button[^>]*data-tool-command-id="admin\.currencies"[^>]*data-desktop-command="admin\.currencies"[^>]*>/);
+  assert.doesNotMatch(markup.right, /<button[^>]*data-tool-command-id="admin\.currencies"[^>]*data-tool-disabled="true"/);
+  assert.doesNotMatch(markup.right, /data-tool-command-id="enterprise\.currencies"/, "the invented duplicate is gone; Help has one Currencies row");
+  // Counted on the command attribute rather than the label text, which the rail renders
+  // through a localised span: one currencies row in both rails is the invariant.
+  assert.equal(
+    (markup.right.concat(markup.left).match(/data-tool-command-id="[a-z.]*currencies"/g) ?? []).length,
+    1,
+    "one Currencies row in the rail",
+  );
 });

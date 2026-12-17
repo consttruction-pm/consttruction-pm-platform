@@ -1,0 +1,48 @@
+
+[01] View > Line Numbers adds a fixed # column that numbers visible activity rows
+  captured table-layout-line-numbers-prefs-v26\01-line-numbers-en-1440.png
+  PASS 01. View > Line Numbers adds a fixed # column that numbers visible activity rows
+
+[02] collapsing and expanding a grouping band renumbers the visible rows
+  captured table-layout-line-numbers-prefs-v26\02-line-numbers-renumber-en-1440.png
+  PASS 02. collapsing and expanding a grouping band renumbers the visible rows
+
+[03] the context menu and toolbar toggle the same saved line-number state
+  captured table-layout-line-numbers-prefs-v26\03-line-numbers-context-toolbar-reload-en-1440.png
+  PASS 03. the context menu and toolbar toggle the same saved line-number state
+
+[04] Table Font and Row applies a height only in Fixed mode and locks the field otherwise
+  captured table-layout-line-numbers-prefs-v26\04-row-height-keep-locked-en-1440.png
+  captured table-layout-line-numbers-prefs-v26\04-row-height-modes-en-1440.png
+  PASS 04. Table Font and Row applies a height only in Fixed mode and locks the field otherwise
+
+[05] User Preferences shares the table block, toggles line numbers and resets the band only
+  captured table-layout-line-numbers-prefs-v26\05-user-preferences-dialog-en-1440.png
+  captured table-layout-line-numbers-prefs-v26\05-line-numbers-off-via-preferences-en-1440.png
+  PASS 05. User Preferences shares the table block, toggles line numbers and resets the band only
+
+[06] both dialogs localise in fa/RTL 1280x720 and fit en/LTR 1920x1080
+  captured table-layout-line-numbers-prefs-v26\06-row-height-modes-fa-rtl-1280.png
+  captured table-layout-line-numbers-prefs-v26\06-user-preferences-fa-rtl-1280.png
+  captured table-layout-line-numbers-prefs-v26\06-user-preferences-en-1920.png
+  PASS 06. both dialogs localise in fa/RTL 1280x720 and fit en/LTR 1920x1080
+
+[07] User Preferences carries the Time Units, Dates and Currency tabs and previews them through the grid's own formatters
+  captured table-layout-line-numbers-prefs-v26\07-user-preferences-format-tabs-en-1440.png
+  PASS 07. User Preferences carries the Time Units, Dates and Currency tabs and previews them through the grid's own formatters
+
+[08] the Application tab's code display drives the Activity Details code table from the project code dictionary
+  captured table-layout-line-numbers-prefs-v26\08-codes-displayed-by-value-en-1440.png
+  FAIL 08. the Application tab's code display drives the Activity Details code table from the project code dictionary
+node:internal/modules/run_main:111
+    triggerUncaughtException(
+    ^
+
+Error: ASSERTION_FAILED: the code write did not report a saved list: The project service rejected the change: P6_CODE_REQUEST_INVALID
+    at assert (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/table-layout-line-numbers-prefs-v26.mjs:80:25)
+    at file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/table-layout-line-numbers-prefs-v26.mjs:848:7
+    at async scenario (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/table-layout-line-numbers-prefs-v26.mjs:91:22)
+    at async main (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/table-layout-line-numbers-prefs-v26.mjs:774:5)
+    at async file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/table-layout-line-numbers-prefs-v26.mjs:924:1
+
+Node.js v26.10.0

@@ -63,7 +63,8 @@ a SQLite adapter for the preview and a PostgreSQL adapter for production
 | Project Register | Project Status | `project.status` | Direct |
 | Project Register | Planned Start / Planned Finish | `project.planned_start` / `planned_finish` | Direct |
 | Project Register | Status Date | `project.data_date` | Direct |
-| Project Register | Target Budget USD, Planned Duration Days, Sector, Contract Type | project attributes | Proposed Extension (attributes not yet on the canonical project) |
+| Project Register | Target Budget USD, Planned Duration Days, Contract Type | project attributes | Proposed Extension (attributes not yet on the canonical project) |
+| Project Register | Sector | `project.business_domain` | Transformed — mapped onto the canonical Business Domain vocabulary (see the Business Domain note below) |
 | Project Settings | Default Calendar ID | `project.calendar` | Transformed |
 | Project Settings | Default Activity Type / Duration Unit / % Complete Type | activity defaults | Transformed |
 | Project Settings | Time Zone, Fiscal Year Start Month, EVM Method | settings | Proposed Extension |
@@ -78,6 +79,29 @@ and `project_org_binding`. The workbook's 25 EPS rows (8/8/9) are imported as an
 EPS tree bound to the project; the persistence stage must choose either the
 existing `eps_node` binding or WBS top-level EPS nodes and record the choice.
 This is a *Proposed Extension*, not a silent remap.
+
+**Business Domain note.** The workbook carries the classification as a Sector
+label, but `project.business_domain` is the canonical six-value vocabulary
+(`construction`, `oil_gas`, `infrastructure`, `industrial`, `energy`, `other` —
+`application/project_lifecycle.BUSINESS_DOMAINS`) that the Projects tree, the
+domain filter and both locale label tables resolve through, and that the project
+API enforces with `normalize_project_business_domain`. `business_domain_for_sector`
+in `src/construction_pm/importing/reference_persistence.py` performs the
+transform:
+
+| Workbook Sector | Canonical Business Domain |
+| --- | --- |
+| `Oil, Gas & Petrochemical` | `oil_gas` |
+| `Water & Infrastructure` | `infrastructure` |
+| `Industrial Manufacturing` | `industrial` |
+| already a domain code or a Help-form alias (`Oil & Gas`) | that code, through the API normaliser |
+| empty | `""` — the documented "not classified" state |
+| anything else | the import fails with `REFERENCE_SECTOR_BUSINESS_DOMAIN_UNMAPPED` |
+
+Storing the label instead of the code put the three reference projects outside the
+vocabulary, so the register grouped them under English sector text with no Persian
+counterpart while the fixture projects grouped under their domain codes
+(project-register-v26 `prj1-fa-labels`).
 
 ### 3.2 Activities
 

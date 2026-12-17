@@ -1,0 +1,17 @@
+HEAD ea3721e73c460583a4dfba61a8a57c24e4cc1d25
+FILES_PLANNED 20
+PROVENANCE start 11:56:05
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import construction_pm, os; print('PROVENANCE', os.path.dirname(construction_pm.__file__))
+                                                    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<frozen ntpath>", line 263, in dirname
+  File "<frozen ntpath>", line 227, in split
+TypeError: expected str, bytes or os.PathLike object, not NoneType
+CHUNK 1/4 rc=0 files=3 90 passed in 15.80s at 11:56:31
+CHUNK 2/4 rc=0 files=3 157 passed in 20.85s at 11:57:00
+CHUNK 3/4 rc=0 files=7 123 passed in 44.34s at 11:57:56
+PROVENANCE-OK C:\Users\SAAM FF\Documents\GitHub\cubi-util002c\src\construction_pm (namespace pkg: __file__ is None, probed the submodule) PYTHON 3.13.9
+CHUNK 4/4 rc=0 files=5 50 passed in 482.59s (0:08:02) at 12:06:12
+PYTEST-ALL-DONE 12:06:13
+CORRECTION FILES_PLANNED is 20 in error; the four groups hold 3+3+7+5 = 18 distinct test files, disjoint by construction (no file appears in two groups)

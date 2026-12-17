@@ -1,0 +1,9 @@
+{
+  "baseUrl": "http://127.0.0.1:58814",
+  "gitHead": "535a915abbf0e9eef6d212a921447ba13e8ceb11",
+  "environment": "LOCAL_RUNTIME",
+  "phases": [
+    "search"
+  ],
+  "at": "2026-12-01T08:04:26.669Z"
+}

@@ -1,0 +1,19 @@
+head 1cbb18702 | paths archived 36 | planted side 34 files copied from the worktree
+base   : 34 files | 528 rows | 69 skipped
+edited : 34 files | 528 rows | 89 skipped
+planted: 34 files | 528 rows | 89 skipped
+selection identical (base vs planted): True
+planted in apps/web/e2e/projects-scenario-menu-state-e2e.mjs: 'corpus 15651-15687' -> 'corpus 15720-15800' (occurrences replaced: 1)
+
+honest -> planted, rows that changed kind: 1
+  apps/web/e2e/projects-scenario-menu-state-e2e.mjs:3 pp.24-25  ANCHOR-AGREE -> ANCHOR-DISAGREE | anchor -> l15720:p26/61, l15800:p27/61
+
+base -> planted, rows that changed kind: 18 (the unit's 18 anchors plus the one corrupt row)
+
+planted row verdict: ANCHOR-DISAGREE (ANCHOR-DISAGREE means the comparator read the pages, not just the notation)
+planted endpoints resolve to printed pages 26/27 of 61, expected 26/27
+rows moved by the plant alone: 1, expected exactly 1
+ANCHOR-AGREE over all rows: honest 102 -> planted 101, expected a drop of exactly 1
+
+VERDICT CONTROL-CAUGHT
+exit 1 (1 = the control was caught, which is the outcome the register quotes)

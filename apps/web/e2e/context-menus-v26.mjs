@@ -200,9 +200,20 @@ async function tableRowContextScenarios(page, suffix) {
   check(`table row menu is the activity menu (${suffix})`,
     rowMenu?.kind === "table-activity" && rowCommands.includes("add") && rowCommands.includes("columns") && rowCommands.includes("filters"),
     { kind: rowMenu?.kind, commands: rowCommands });
+  const disabledWithReason = (rowMenu?.items ?? []).filter((item) => item.disabled && (item.reason ?? "").length > 10).map((item) => item.command);
   check(`disabled commands keep a localized reason (${suffix})`,
-    rowMenu?.items.some((item) => item.command === "delete" && item.disabled && item.reason.length > 10),
-    { delete: rowMenu?.items.find((item) => item.command === "delete") });
+    ["edit.fill-down", "edit.dissolve", "edit.renumber"].every((command) => disabledWithReason.includes(command)),
+    { disabledWithReason });
+  /* Product parity (audit §3): the activity menu now carries the same canonical commands
+     as the Edit menu and the toolbar (edit.cut/copy/paste/delete routed through
+     runDesktopCommand), so a planner holding a write role with a selected row must see
+     them enabled - a greyed Copy on a writable session would be a decorative row. */
+  check(`write-role commands are enabled for a planner with a selected row (${suffix})`,
+    ["edit.cut", "edit.copy", "edit.delete"].every((command) => {
+      const item = (rowMenu?.items ?? []).find((entry) => entry.command === command);
+      return Boolean(item) && !item.disabled && !item.reason;
+    }),
+    { commands: rowCommands });
   check(`menu visual metrics match v26 (${suffix})`,
     rowMenu?.itemHeight === 22 && /Tahoma/i.test(rowMenu?.fontFamily ?? "") && rowMenu?.borderColor === "rgb(127, 157, 185)",
     { itemHeight: rowMenu?.itemHeight, font: rowMenu?.fontFamily, border: rowMenu?.borderColor });
@@ -408,7 +419,7 @@ async function ganttContextScenarios(page, suffix) {
     assertAtPointer(`Gantt bar menu opens at the pointer (${suffix})`, barMenu, barPoint);
     check(`Gantt bar menu is bar-specific (${suffix})`,
       barMenu.kind === "gantt-activity" && barCommands.includes("bars") && barCommands.includes("relationships") &&
-        !barCommands.includes("cut") && !barCommands.includes("dissolve"),
+        !barCommands.includes("edit.cut") && !barCommands.includes("edit.dissolve"),
       { kind: barMenu.kind, commands: barCommands });
     await page.screenshot(`menu-gantt-bar-${suffix}.png`);
     await dismiss(page);
@@ -444,7 +455,7 @@ async function ganttContextScenarios(page, suffix) {
   if (linkPoint && linkMenu) {
     const linkCommands = commandsOf(linkMenu);
     check(`relationship menu exposes edit/delete only for relationships (${suffix})`,
-      linkMenu.kind === "gantt-link" && linkCommands.includes("relationship-edit") && linkCommands.includes("relationship-delete") && !linkCommands.includes("cut"),
+      linkMenu.kind === "gantt-link" && linkCommands.includes("relationship-edit") && linkCommands.includes("relationship-delete") && !linkCommands.includes("edit.cut"),
       { kind: linkMenu.kind, commands: linkCommands });
     await page.screenshot(`menu-gantt-link-${suffix}.png`);
     await dismiss(page);
@@ -686,7 +697,18 @@ async function main() {
     await page.initialize();
     await page.cdp.send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
 
-    await page.navigate(`${baseUrl}/preview/login`, 'form[action="/preview/login"]', "login");
+    // The preview login honours ?next; asked without it the persona card lands on
+    // the server default (/workbench/), so the /app wait below could never hold.
+    // Same bootstrap the rest of the v26 suite uses, including the sign-out
+    // fallback for a runtime that already carries a session in this profile.
+    await page.navigate(`${baseUrl}/preview/login?next=%2Fapp%3Fview%3Dlive`, null, "login");
+    const hasPersonas = await page.evaluate('Boolean(document.querySelector(".persona"))');
+    if (!hasPersonas) {
+      await page.evaluate(`(async () => {
+        await fetch("/preview/logout", { method: "POST", redirect: "manual" });
+      })()`, { awaitPromise: true });
+      await page.navigate(`${baseUrl}/preview/login?next=%2Fapp%3Fview%3Dlive`, ".persona", "persona cards after sign out");
+    }
     await page.click('button[name="role"][value="planner"]');
     await page.waitFor(`location.pathname === "/app"`, "planner redirect");
     await page.navigate(`${baseUrl}/app?view=live`, ".cp-project-selection", "project selection");

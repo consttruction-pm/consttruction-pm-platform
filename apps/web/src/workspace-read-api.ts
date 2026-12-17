@@ -1,5 +1,5 @@
 import type { ApiResult, ApiTransport, ProjectContext } from "./client.js";
-import { createWorkspaceState, setSmartGuide, setControlSummary, setDocuments, setProcurementRecords, setFieldAssurance, setFieldIssues, setFieldOperations, setSiteDailyLogs, setChangeClaimRecords, withActivities, withRelationships, withWbsNodes, type WorkspaceCalendarMode, type WorkspaceCalendarRecord, type WorkspaceLocale, type WorkspaceProjectCalendar, type WorkspaceState } from "./workspace-model.js";
+import { createWorkspaceState, EMPTY_CALENDAR_FACTORS, setSmartGuide, setControlSummary, setDocuments, setProcurementRecords, setFieldAssurance, setFieldIssues, setFieldOperations, setSiteDailyLogs, setChangeClaimRecords, withActivities, withRelationships, withWbsNodes, type WorkspaceCalendarMode, type WorkspaceCalendarRecord, type WorkspaceLocale, type WorkspaceProjectCalendar, type WorkspaceState } from "./workspace-model.js";
 import { workspaceActivitiesFromSnapshot, workspaceRelationshipsFromSnapshot, workspaceWbsNodesFromSnapshot, type WorkspaceControlRoomSnapshot } from "./workspace-contract.js";
 import { localizeWorkspaceLabel } from "./workspace-localization.js";
 import { projectControlIntelligence, type ControlRoomIntelligenceSnapshot } from "./workspace-control-intelligence.js";
@@ -91,6 +91,7 @@ export class WorkspaceReadClient {
             id: column.id,
             label: localizeWorkspaceLabel(locale, column.label),
             dataType: column.data_type,
+            unit: column.unit ?? null,
             editable: column.editable,
             formula: column.formula,
             width: column.width,
@@ -287,6 +288,7 @@ export class WorkspaceReadClient {
         holidays: [],
         workingDates: [],
         nonWorkingDates: [],
+        factors: EMPTY_CALENDAR_FACTORS,
         errorCode: null,
         dayFactsErrorCode: null,
       };
@@ -301,6 +303,7 @@ export class WorkspaceReadClient {
         holidays: [],
         workingDates: [],
         nonWorkingDates: [],
+        factors: EMPTY_CALENDAR_FACTORS,
         errorCode: "CALENDAR_NOT_FOUND",
         dayFactsErrorCode: null,
       };
@@ -315,6 +318,7 @@ export class WorkspaceReadClient {
         holidays: [],
         workingDates: [],
         nonWorkingDates: [],
+        factors: EMPTY_CALENDAR_FACTORS,
         errorCode: snapshotResult.error.code,
         dayFactsErrorCode: null,
       };
@@ -331,6 +335,7 @@ export class WorkspaceReadClient {
         holidays: [],
         workingDates: [],
         nonWorkingDates: [],
+        factors: EMPTY_CALENDAR_FACTORS,
         errorCode: "CALENDAR_WORKWEEK_MISSING",
         dayFactsErrorCode: null,
       };
@@ -360,6 +365,7 @@ export class WorkspaceReadClient {
       holidays: Object.freeze([...snapshot.holidays]),
       workingDates: Object.freeze(workingDates),
       nonWorkingDates: Object.freeze(nonWorkingDates),
+      factors: Object.freeze({ ...snapshot.factors }),
       errorCode: null,
       dayFactsErrorCode: dayFactsResult.ok ? null : dayFactsResult.error.code,
     };

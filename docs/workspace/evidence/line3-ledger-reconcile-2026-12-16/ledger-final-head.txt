@@ -1,0 +1,32 @@
+# final-head verification, head 5f92310d5 over main 6d743c1ac
+matrix_blob=9336b508a1fcec6b34a208b67c5f857ed92b7a34
+delta_vs_main_files=22
+  docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md
+  docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/adm005-landing2-proof.py
+  docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/adm005-landing2-proof.txt
+  docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-agg-census.py
+  docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-compile-gate.py
+  docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-escape-history.py
+  docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-gate.txt
+  docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-glyph-scan.py
+  docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-glyph-scan.txt
+  docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-matrix-scope.py
+  docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-matrix-scope.txt
+  docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-name-census.py
+  docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-normalise-crlf.py
+  docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-reconcile-audit.md
+  docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-reconcile-lines.py
+  docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-replay-main.py
+  docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-replay-note.txt
+  docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-rerun-control.py
+  docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-shape-after.txt
+  docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-shape-before.txt
+  docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-splice-history.py
+  docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-verify-matrix.py
+main_rows=104 main_shape_problems=0
+history_rows=115 history_shape_problems=0
+histogram=MISSING:6 NOT_APPLICABLE:3 NOT_AUDITED:9 SHELL_ONLY:2 VERIFIED:7 WIRED_READ:12 WIRED_WRITE:65
+TOTALS status_rows=104 open=94
+VERDICT=GREEN
+verify_exit=0
+merge_tree_prediction=ab1ed117a033e2be388026fef21fb5004194949e

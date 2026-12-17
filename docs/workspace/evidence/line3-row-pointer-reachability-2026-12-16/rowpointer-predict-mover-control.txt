@@ -1,0 +1,25 @@
+Section 2.4 round-3 landing predict, replace mode, run at the head that carries the repaired
+instruments. head=fd93e3102bcab9c1550bc749dd76a09f0f099751
+measured_main=4f632c80dc1b6a020b4eaee63a0d4e6e95db9a76 merge_base=4f632c80dc1b6a020b4eaee63a0d4e6e95db9a76
+command: py -3 -u docs/workspace/evidence/line3-row-pointer-reachability-2026-12-16/ledger-rowpointer-landing-proof.py --predict --head fd93e3102bcab9c1550bc749dd76a09f0f099751 --main 4f632c80dc1b6a020b4eaee63a0d4e6e95db9a76 --delta-rows 1 --delta-outside 0 --mode replace --pins C:\Users\SAAM FF\AppData\Local/cubi-gates/rowpointer-landing-pins-control.json
+purpose: negative control. This unit's swap adds no section 2.1 row, so declaring one mover must
+         go red. Before this round the guard only compared movers over the lines that differed, so
+         a no-mover swap validated nothing and this same command read PREDICT=OK. Its pins go to a
+         separate file so this control cannot overwrite the pins the landing proof reads.
+
+head=fd93e3102bc base=4f632c80dc1 parent=4f632c80dc1 paths=15
+predicted_tree=66eaef9cea48 predicted_matrix_blob=029d79c8814a merge_tree_clean=True
+matrix_delta=+23/-12
+main_moved_past_base=False parent_matrix_differs_from_base=False
+base_matrix_blob=2c9be27d680c parent_matrix_blob=2c9be27d680c head_matrix_blob=029d79c8814a
+section_2.1_rows base=120 parent=120 expected_tokens_outside_parent=21
+out_of_scope=none
+declared_deltas section_2.1_rows=+1 tokens_outside=+0
+pins=C:\Users\SAAM FF\AppData\Local/cubi-gates/rowpointer-landing-pins-control.json
+instrument_sha256_16=6a748adbfaed8a32
+census_base_to_parent_drift=0 none
+scope_guard_parent_blob_matches_base=True between=4f632c80dc1 and fd93e3102bc: exit=1 mode=replace delta_rows=1 delta_outside=0 base=4f632c80dc1 ref=fd93e3102bcab9c1550bc749dd76a09f0f099751 |   REJECT shape_history_moved_by_0_want_1:120->120 |   REJECT census_history_moved_by_0_want_1:120->120 | SCOPE=RED
+prev_at_parent: commit_citations=10 unreachable=7 (branch commit off main=4, not a commit object=0, absent from this clone=3) history_rows=120
+mode=replace conditions=11 unmet=['block_swap_reconstructs_the_matrix']
+PREDICT=RED
+runner_exit=1

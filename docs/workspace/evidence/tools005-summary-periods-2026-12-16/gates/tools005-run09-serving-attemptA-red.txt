@@ -1,0 +1,19 @@
+head=4065d35718f5847ae2657a97a2f214dda5da8175
+dist_bundle_bytes=5635316 dist_bundle_sha256=adc18fe21089f05aae7ca725231e39e0ad6284ce9b5152ee3dfdb21c81ea8e7f
+merge5_build_leg_sha256=adc18fe21089f05aae7ca725231e39e0ad6284ce9b5152ee3dfdb21c81ea8e7f
+starting preview on 4299 with C:\Users\SAAM FF\AppData\Local/Temp/cubi-tools005-witness/tools005-run9-20261216-225931.sqlite3
+bash_pid=29819
+health={"activity_count": 560, "assistant": {"actions_enabled": false, "available_tools": [], "enabled": false, "provider_configured": false, "provider_environment_complete": false}, "capacity_segment_count": 93, "database": "C:\\Users\\SAAM FF\\AppData\\Local\\Temp\\cubi-tools005-witness\\tools005-run9-20261216-225931.sqlite3", "demo_data": true, "demo_project_count": 5, "mode": "local-full-stack-preview", "private_owner_login_enabled": false, "production": false, "project_count": 5, "public_demo": false, "rate_fact_count": 123, "read_only": false, "resource_count": 122, "seed_version": "cubi-preview-seed.v4", "session_count": 0, "status": "ok", "tenant_id": "cubi-preview-tenant", "wbs_node_count": 413, "web_root": "C:\\Users\\SAAM FF\\Documents\\GitHub\\cubi-util002c\\apps\\web"}
+health_db_is_this_attempts_file=yes basename=tools005-run9-20261216-225931.sqlite3
+preview_windows_pid=16720
+served_bytes=5635316 served_sha256=adc18fe21089f05aae7ca725231e39e0ad6284ce9b5152ee3dfdb21c81ea8e7f
+styles_disk_sha256=c488e6672196f17d607e4bb3bd9a3ab2ac87505d4903f66ce903059750b31dc0 styles_served_sha256=c488e6672196f17d607e4bb3bd9a3ab2ac87505d4903f66ce903059750b31dc0 match=yes
+WITNESS_EXIT=1
+report_archived=yes
+run09_pngs=1
+6d2352103787c4cfe4f08e497c45bb70 *S1-options-summarization-section.png
+png_run08=12 png_run09=1 identical=1 differing=0
+identical_names=*S1-options-summarization-section.png
+preview_stopped=refused (pid 16720 left running, no /F escalation)
+docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/tools005-run09.sh: line 115: docs/workspace/evidence/tools005-summary-periods-2026-12-16/gates/tools005-run09-serving.txt.done: No such file or directory
+run9_done

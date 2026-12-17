@@ -1,0 +1,113 @@
+==============================================================================
+PRO-002 Apply Actuals - gates round 4 on the fourth combined tree
+branch: feat/line3-pro002-apply-actuals  head: 1f73c44a22a3055afe80d58ad29aeec85e3249fc
+merged origin/main: 62b219836ae93e802aab1bf8d49a99f6f6f50258   previous merged main: 2d42e8728
+node: v26.10.0  python: Python 3.13.9  pytest: pytest 9.2.0
+start: 2026-12-09T12:58:57Z   host: 2 cores / 4 threads, suites run one at a time
+==============================================================================
+
+### 1. what this merge brought (git diff --stat 2d42e8728..62b219836)
+   8 files changed, 922 insertions(+), 1 deletion(-)
+  files under src/ or apps/web/src/: 5
+    src/construction_pm/ai_action_calendar_tools.py
+    src/construction_pm/ai_action_tool_registry.py
+    src/construction_pm/deployment/production_runtime.py
+    src/construction_pm/p6_calendar_assignment_api.py
+    src/construction_pm/preview/runtime.py
+    tests/test_ai_action_calendar_tools.py
+    tests/test_ai_action_tool_registry.py
+    tests/test_p6_calendar_assignment_api.py
+  files of main's delta this unit also edits: 0
+  conflicts this merge had: Merge origin/main (62b219836) into feat/line3-pro002-apply-actuals -- the merge reported none; the two shared files are
+    composition wiring (production_runtime.py, preview/runtime.py) and merged without a conflict.
+
+### 2. which construction_pm the interpreter loads here (PYTHONPATH=src)
+  construction_pm.__path__ = _NamespacePath(['C:\\Users\\SAAM FF\\Documents\\GitHub\\cubi-line3-pro002\\src\\construction_pm', 'C:\\Users\\SAAM FF\\Documents\\GitHub\\consttruction-pm-platform\\src\\construction_pm'])
+  construction_pm.apply_actuals_api -> C:\Users\SAAM FF\Documents\GitHub\cubi-line3-pro002\src\construction_pm\apply_actuals_api.py
+  construction_pm.p6_activity_operations -> C:\Users\SAAM FF\Documents\GitHub\cubi-line3-pro002\src\construction_pm\p6_activity_operations.py
+  construction_pm.preview.server -> C:\Users\SAAM FF\Documents\GitHub\cubi-line3-pro002\src\construction_pm\preview\server.py
+  construction_pm.privilege_gates -> C:\Users\SAAM FF\Documents\GitHub\cubi-line3-pro002\src\construction_pm\privilege_gates.py
+  construction_pm.p6_calendar_assignment_api -> C:\Users\SAAM FF\Documents\GitHub\cubi-line3-pro002\src\construction_pm\p6_calendar_assignment_api.py
+  the sibling clone holds no apply_actuals module: 0 files
+
+### 3. apps/web type-checks
+npx tsc --noEmit -> exit 0
+npx tsc -p tsconfig.test.json --noEmit -> exit 0
+npx tsc -p tsconfig.build.json --noEmit -> exit 0
+
+### 4. CUBI-003: the seven frozen blobs vs origin/main, blob for blob
+src/construction_pm/scenario_diff.py       head:9a464bead origin/main:9a464bead  identical
+src/construction_pm/scenario_merge.py      head:18c492eb6 origin/main:18c492eb6  identical
+src/construction_pm/scenario_api.py        head:4eec3539c origin/main:4eec3539c  identical
+src/construction_pm/scenario_repository.py head:3b1544bd6 origin/main:3b1544bd6  identical
+src/construction_pm/http/scenario_routes.py head:6b666acad origin/main:6b666acad  identical
+apps/web/src/scenario-api.ts               head:325becfa4 origin/main:325becfa4  identical
+apps/web/src/scenario-merge-dialog.ts      head:7ca201cbd origin/main:7ca201cbd  identical
+CUBI-003 differences on this tree: 0
+
+### 5. python suites on this tree, one at a time
+     the twelve this unit has run before, plus the two calendar suites main added with this merge and the
+     registry suite it widened (it reported 4 tests on the previous tree).
+$ PYTHONPATH=src py -3 -m pytest tests/test_apply_actuals.py -q -> exit 0  26 passed in 2.97s
+$ PYTHONPATH=src py -3 -m pytest tests/test_apply_actuals_persistence.py -q -> exit 0  13 passed in 4.07s
+$ PYTHONPATH=src py -3 -m pytest tests/test_apply_actuals_routes.py -q -> exit 0  31 passed in 5.94s
+$ PYTHONPATH=src py -3 -m pytest tests/test_apply_actuals_production_composition.py -q -> exit 0  16 passed in 4.65s
+$ PYTHONPATH=src py -3 -m pytest tests/test_privilege_gates_v26.py -q -> exit 0  93 passed in 1.07s
+$ PYTHONPATH=src py -3 -m pytest tests/test_global_change_definition_routes.py -q -> exit 0  67 passed in 21.08s
+$ PYTHONPATH=src py -3 -m pytest tests/test_global_change_api.py -q -> exit 0  35 passed, 9 warnings in 7.92s
+$ PYTHONPATH=src py -3 -m pytest tests/test_scenario_merge.py -q -> exit 0  35 passed in 21.05s
+$ PYTHONPATH=src py -3 -m pytest tests/test_ai_action_tool_registry.py -q -> exit 0  5 passed in 11.07s
+$ PYTHONPATH=src py -3 -m pytest tests/test_ai_action_resource_assignment_tools.py -q -> exit 0  7 passed in 21.19s
+$ PYTHONPATH=src py -3 -m pytest tests/test_ai_action_activity_delete_tools.py -q -> exit 0  6 passed in 5.81s
+$ PYTHONPATH=src py -3 -m pytest tests/test_ai_action_baseline_capture_tools.py -q -> exit 0  6 passed in 8.32s
+$ PYTHONPATH=src py -3 -m pytest tests/test_ai_action_calendar_tools.py -q -> exit 0  9 passed in 6.17s
+$ PYTHONPATH=src py -3 -m pytest tests/test_p6_calendar_assignment_api.py -q -> exit 0  9 passed in 14.53s
+
+### 6. the family's web test files on this tree, one at a time
+$ npx tsx --test src/apply-actuals-api.test.ts -> exit 0  tests 16 pass 16 fail 0 cancelled 0 skipped 0 
+$ npx tsx --test src/workspace-apply-actuals.test.ts -> exit 0  tests 13 pass 13 fail 0 cancelled 0 skipped 0 
+$ npx tsx --test src/workspace-modal-register-css.test.ts -> exit 0  tests 7 pass 7 fail 0 cancelled 0 skipped 0 
+$ npx tsx --test src/workspace-global-changes.test.ts -> exit 0  tests 16 pass 16 fail 0 cancelled 0 skipped 0 
+$ npx tsx --test src/workspace-comparisons.test.ts -> exit 0  tests 8 pass 8 fail 0 cancelled 0 skipped 0 
+$ npx tsx --test src/workspace-desktop-shell.test.ts -> exit 0  tests 72 pass 72 fail 0 cancelled 0 skipped 0 
+$ npx tsx --test src/workspace-toolbar-rails.test.ts -> exit 0  tests 16 pass 16 fail 0 cancelled 0 skipped 0 
+$ npx tsx --test src/scenario-merge-dialog.test.ts -> exit 0  tests 11 pass 11 fail 0 cancelled 0 skipped 0 
+
+### 7. the witnesses re-run on this tree
+live witness -> exit 0, transcript 908 lines, blocks 13, bodies 33523 bytes, red lines 0
+  stored digest: 48957081d513f84b1aa057983af57af1872a96a9c141c7700a490caef3ff464a (unchanged from rounds 1-3)
+  plan/stored:                 plan equals the stored row: True
+web witness -> exit 0, PASS lines 90, FAIL lines 0, verdict: ALL WEB-CLIENT CHECKS PASSED against the bodies the composition served
+preview server up on 4186: 1 (pid 4556, fresh gitignored db .preview/aa-socket6.sqlite3)
+socket witness -> exit 0, recorded lines 48, head 1f73c44a2
+  7 POST plan (revision far ahead)             409 code=APPLY_ACTUALS_SETTINGS_STALE
+  7b POST plan (the revision the row reports)  200 kind=p6_apply_actuals_plan
+  7c POST plan (revision as text)              400 code=APPLY_ACTUALS_SETTINGS_REVISION_INVALID
+  17 GET row (after the period exists)         200 data date=2026-10-12 revision=1 candidates=['2026-10-31']
+  18 POST plan (a real window)                 200 kind=p6_apply_actuals_plan in_window=0 changed=11 writes=False
+  19 POST run                                  200 kind=p6_apply_actuals_run run_id=aa-94578f776cb61d0b6db8295c
+  20 GET row (after the run)                   200 data date=2026-10-31 revision=2 candidates=[] last_run=aa-94578f776cb61d0b6db8295c
+  21 GET runs?limit=50                         200 count=1 contains the run=True
+  22 GET runs/<id>                             200 hash listed=c9352caf453ed844 hash on the receipt=c9352caf453ed844 agree=True
+     activities the browser now reads differently 11 moved: ['A130', 'A140', 'A145', 'A150', 'A155', 'A160']
+     plan equals the rows over HTTP            8 agree, 0 drift (the repository's own revision counter is not compared)
+  23 POST run (same window again)              400 code=APPLY_ACTUALS_DATA_DATE_NOT_FORWARD data date still 2026-10-31
+
+### 8. full web suite (npm test) on this tree
+$ npm test   # tsc -p tsconfig.test.json && tsx --test src/*.test.ts && node --test preview-server.test.mjs
+npm exit: 0 (npm ERR lines 0, 'not ok' lines 0 in 1945 lines of output)
+  ℹ tests 1887
+  ℹ pass 1887
+  ℹ fail 0
+  ℹ cancelled 0
+  ℹ skipped 0
+  ℹ tests 16
+  ℹ pass 16
+  ℹ fail 0
+  ℹ cancelled 0
+  ℹ skipped 0
+
+### 9. self-check over this transcript
+non-zero exits recorded: 0
+head at the end of the run: 1f73c44a2  origin/main at the end: 62b219836
+finished: 2026-12-09T13:19:22Z

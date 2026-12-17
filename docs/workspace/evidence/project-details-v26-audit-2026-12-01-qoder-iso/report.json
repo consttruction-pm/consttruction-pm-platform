@@ -1,0 +1,126 @@
+{
+  "contract": "cubi-project-details-v26.v1",
+  "baseUrl": "http://127.0.0.1:4515",
+  "gitHead": "e7840f4248ec3b5cd21dbd529eaf393eff33d690",
+  "testedCodeSha": "c7d356ee0a2d6d6ff6232a145c11da17a0a71d02",
+  "capturedAt": "2026-12-01T13:16:13.667Z",
+  "cells": [
+    {
+      "viewport": "1366x768",
+      "locale": "en",
+      "direction": "ltr",
+      "role": "project_admin"
+    },
+    {
+      "viewport": "1366x768",
+      "locale": "en",
+      "direction": "ltr",
+      "role": "viewer"
+    },
+    {
+      "viewport": "1280x720",
+      "locale": "fa",
+      "direction": "rtl",
+      "role": "project_admin"
+    }
+  ],
+  "scenarios": [
+    {
+      "obs": "",
+      "website": "",
+      "leveling": "10",
+      "id": "01",
+      "name": "Project Details reads the stored OBS, web-site, checkout and leveling values",
+      "status": "pass",
+      "at": "2026-12-01T13:16:21.359Z"
+    },
+    {
+      "revision": 1,
+      "obsId": "OBS-CIVIL",
+      "id": "02",
+      "name": "Responsibility structure, OBS manager and web-site persist through the lifecycle API",
+      "status": "pass",
+      "at": "2026-12-01T13:16:29.830Z"
+    },
+    {
+      "activityId": "AH-A230-B",
+      "activityType": "Level of Effort",
+      "percentCompleteType": "PHYSICAL",
+      "durationType": "Fixed Units/Time",
+      "costAccountId": "CA-CIVIL",
+      "id": "02b",
+      "name": "Defaults tab values persist and prefill a new activity",
+      "status": "pass",
+      "at": "2026-12-01T13:16:41.460Z"
+    },
+    {
+      "recordRevision": 2,
+      "priority": 42,
+      "id": "03",
+      "name": "leveling priority saves through the canonical schedule-settings contract",
+      "status": "pass",
+      "at": "2026-12-01T13:16:46.699Z"
+    },
+    {
+      "owner": "preview-admin",
+      "revision": 4,
+      "id": "04",
+      "name": "project checkout is an exclusive stored lease with check-in",
+      "status": "pass",
+      "at": "2026-12-01T13:16:47.988Z"
+    },
+    {
+      "priority": 44,
+      "blockedStatus": 409,
+      "blockedCode": "PROJECT_CHECKED_OUT_BY_OTHER",
+      "id": "04b",
+      "name": "canonical schedule-settings writes honour the exclusive checkout lease",
+      "status": "pass",
+      "at": "2026-12-01T13:16:57.587Z"
+    },
+    {
+      "staleWebsite": "https://example.com/stale-write",
+      "stored": "https://example.com/direct-write",
+      "id": "05",
+      "name": "a stale Project Details save is rejected and reloads the latest values",
+      "status": "pass",
+      "at": "2026-12-01T13:16:57.951Z"
+    },
+    {
+      "directPatch": 403,
+      "checkout": 403,
+      "leveling": 403,
+      "id": "06",
+      "name": "a viewer reads Project Details but the server rejects every write",
+      "status": "pass",
+      "at": "2026-12-01T13:17:04.126Z"
+    },
+    {
+      "locale": "fa",
+      "obs": "Dana Whitfield",
+      "leveling": "44",
+      "id": "07",
+      "name": "the new fields fit the Persian 1280x720 layout in RTL",
+      "status": "pass",
+      "at": "2026-12-01T13:17:11.055Z"
+    }
+  ],
+  "screenshots": [
+    "01-project-details-initial.png",
+    "02-project-details-persisted.png",
+    "02b-project-defaults-persisted.png",
+    "02b-defaults-application-history.png",
+    "02b-activity-created-from-defaults.png",
+    "03-leveling-priority-persisted.png",
+    "04-project-checked-out.png",
+    "04-project-checked-in.png",
+    "04b-schedule-settings-checkout-lease.png",
+    "05-project-details-conflict.png",
+    "06-project-details-viewer.png",
+    "07-project-details-fa-1280.png",
+    "07-project-details-fa-checkout.png"
+  ],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": []
+}

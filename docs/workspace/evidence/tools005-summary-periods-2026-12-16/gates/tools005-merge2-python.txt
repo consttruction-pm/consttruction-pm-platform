@@ -1,0 +1,67 @@
+=== leg A: live DSN - postgres register + both migration witnesses + main's external-application store ===
+..........................................................               [100%]
+58 passed in 34.32s
+PG_EXIT=0
+=== leg B: summarize families + the whole step registry, no DSN (the postgres file is leg A's) ===
+........................................................................ [ 24%]
+........................................................................ [ 49%]
+................................ssssssssssssssssssssssssss.........s.... [ 74%]
+..................s........................s............................ [ 98%]
+...                                                                      [100%]
+=========================== short test summary info ===========================
+SKIPPED [1] tests\integration\test_cubi_database_operationalization_postgres_live.py:299: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_cubi_database_operationalization_postgres_live.py:348: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_cubi_database_operationalization_postgres_live.py:396: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_cubi_database_operationalization_postgres_live.py:414: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_cubi_database_operationalization_postgres_live.py:432: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_cubi_database_operationalization_postgres_live.py:515: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_cubi_database_operationalization_postgres_live.py:583: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_cubi_database_operationalization_postgres_live.py:688: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_cubi_database_operationalization_postgres_live.py:833: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_cubi_database_operationalization_postgres_live.py:896: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_cubi_database_operationalization_postgres_live.py:1015: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_cubi_database_operationalization_postgres_live.py:1058: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_cubi_database_operationalization_postgres_live.py:1147: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_cubi_database_operationalization_postgres_live.py:1195: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_cubi_database_operationalization_postgres_live.py:1265: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_cubi_database_operationalization_postgres_live.py:1587: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_cubi_database_operationalization_postgres_live.py:1730: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_cubi_database_operationalization_postgres_live.py:1937: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_cubi_database_operationalization_postgres_live.py:2330: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_cubi_database_operationalization_postgres_live.py:2699: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_cubi_database_operationalization_postgres_live.py:3322: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_cubi_database_operationalization_postgres_live.py:3897: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_cubi_database_operationalization_postgres_live.py:4504: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_cubi_database_operationalization_postgres_live.py:4941: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_cubi_database_operationalization_postgres_live.py:5296: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_cubi_database_operationalization_postgres_live.py:5910: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\test_migrations_ai_action_idempotency.py:251: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\test_migrations_identity_account_columns.py:270: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\test_migrations_summary_register.py:229: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+262 passed, 29 skipped in 866.38s (0:14:26)
+TARGETED_EXIT=0
+=== leg C: control - leg A's files with no DSN must skip, not pass ===
+...............sss......s                                                [100%]
+=========================== short test summary info ===========================
+SKIPPED [3] tests\test_summarize_postgres.py:520: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\test_migrations_summary_register.py:229: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+21 passed, 4 skipped in 11.47s
+NODSN_EXIT=0
+python_exit=0
+
+=== attribution ===
+leg_window_utc=2026-12-16T00:45:44.917Z .. 2026-12-16T01:01:08.243Z
+leg_end_source=tools005-merge2-python.txt.done mtime (written by the runner at leg end)
+attribution_appended_utc=2026-12-16T07:42:21.301Z (this line only; it does not alter the leg)
+bound_head=71def6ad2
+bound_head_full=71def6ad2f668a8213a1d09eac9d820c9e28741d
+bound_tree=c4e3236c00e2eb973a45b4bfbf01a0c51a560771
+head_committed_at=2026-12-16T04:02:22+03:30
+head_reflog_newest_entry=71def6ad2 HEAD@{2026-12-16 04:02:22 +0330}: commit (merge): TOOLS-005: merge main (TOOLS-003 Tools > Launch Ap
+head_reflog_entries_after_this_commit=0
+tracked_files_differing_from_HEAD_at_bind=docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md, docs/workspace/evidence/tools005-summary-periods-2026-12-16/summary.md
+tracked_changes_inside_this_window=docs/workspace/evidence/tools005-summary-periods-2026-12-16/summary.md
+docs/workspace/evidence/tools005-summary-periods-2026-12-16/summary.md: opens_in_this_legs_inputs=0 prose_mentions=1
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/summary.md: diff_vs_HEAD_numstat=3	3	docs/workspace/evidence/tools005-summary-periods-2026-12-16/summary.md
+  mention tests\test_resource_explorer_production_composition.py:33: ``docs/workspace/evidence/resource-explorer-v26-2026-12-13/summary.md``, not proven below.
+window_delta_class=documents; the read test above found this leg's inputs do not open them

@@ -1,0 +1,44 @@
+verified_head=86baa911dca56007f07cda63885a5d6e9ffdf885
+verified_tree=341db356d25d7c727d84ddceb28c2ac43f7598c8
+utc_now=2026-12-14T22:33:47Z
+=== glyph scan ===
+v26-window-traceability-and-acceptance-matrix.md: escapes=0 suspects={} placeholders=5 (committed blob: 0/{}/5) glyph_diff=['060C', '0622']
+doc-002-deliverable-flag-audit.md: escapes=0 suspects={} placeholders=0 (committed blob: 0/{}/0) glyph_diff=['2192']
+GLYPH_SCAN_CLEAN
+=== figure verify ===
+OK   scenario 05
+OK   scenario 11
+OK   scenario 03
+DOC002_FIGURES_ALL_BACKED
+=== matrix structure ===
+provenance rev=da113bea2 short=da113bea2 structure_problems=2 keys=['2026-11-12 / ACT-009 (bar styles)', '2026-11-14 / SCH-004 (Schedule Check and diagnostics)']
+pre_existing_keys=['2026-11-12 / ACT-009 (bar styles)', '2026-11-14 / SCH-004 (Schedule Check and diagnostics)']
+problems_on_this_head=2 introduced_by_this_merge_or_this_unit=0
+PRE_EXISTING CELL_COUNT_MISMATCH line 162 [2026-11-14 / SCH-004 (Schedule Check and diagnostics)]: 9 cells, table header says 4
+PRE_EXISTING CELL_COUNT_MISMATCH line 208 [2026-11-12 / ACT-009 (bar styles)]: 5 cells, table header says 4
+MATRIX_STRUCTURE_OK head=86baa911d introduced=0 pre_existing=2 written to doc002-matrix-structure-check-86baa911d.txt
+=== matrix figures ===
+MATRIX_DOC002_FIGURES total=62 unbacked=0
+line_lengths [5760, 8180] multiline_guard True
+=== head scope ===
+head-scope-verify.py 86baa911d -> rc=2 NO_BLOCKS stamped to 86baa911d
+That is the expected reading, not a gap: this merge head exists to carry main forward, so no matrix
+cell and no audit figure is re-stamped to it. The DOC-002 rows keep their 8195bc7d4 stamps, which is
+the head those numbers were measured on. Asking the checker to scope-verify a head that claims nothing
+would only prove the checker reads nothing, so the figure claim for this head is instead discharged by
+the two checks above (all 62 matrix figures and the three audit scenarios stay backed) and by the
+subtree identity below.
+=== carry (docs-only merge, proven by subtree identity against main) ===
+ran_utc=2026-12-14T22:38:14Z
+compare=a402c4f77 (origin/main at the merge) -> 86baa911d
+files_changed_vs_main=11, non-docs=0 (git diff --name-only a402c4f77 86baa911d, all under docs/)
+src=eded65e04088371116bb6e00358d9129a066099c IDENTICAL
+apps=aebe72725c609028dfa94125db66343e00a94e16 IDENTICAL
+tests=b27ea55269671de1458d07d57fee422d022b2f66 IDENTICAL
+scripts=f88b02934179b532e1607007786c26c61a12a2b3 IDENTICAL
+pyproject.toml=9137a06b3f78e9438c236c7320d377207eebdb65 IDENTICAL (blob)
+package.json=absent at the repository root in both trees (the web client lives under apps/web,
+whose subtree is the identical apps blob), so the label DIFFERENT in the raw probe was two empty
+git rev-parse errors, not a change; recorded here as verified absent rather than left ambiguous.
+Consequence: every python and client leg of the gate is main's own code, byte for byte. main's CI and
+the 8195bc7d4 matrix figures carry without a re-run; this branch adds 11 documentation files only.

@@ -25,6 +25,18 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { Page, launchChrome, waitForHttp, artifactsDir, gitHead } from "./preview-e2e.mjs";
 
 const baseUrl = process.env.CUBI_PREVIEW_URL || "http://127.0.0.1:4193";
+/* The authorization matrix is rendered from Permission in
+   src/construction_pm/application/authorization.py:12-35, which is the server's canonical grant
+   list. The suite pinned 14 rows on 2026-11-13 (d6549e8); the form.*, knowledge.* and assistant
+   grants that arrived since then made the count assertion measure the snapshot date instead of the
+   product. Asserting the ids rather than only the count means a future grant fails here by name. */
+const CANONICAL_PERMISSIONS = [
+  "project.read", "project.write", "project.schedule", "project.admin",
+  "form.read", "form.create", "form.design", "form.fill", "form.submit", "form.review",
+  "form.approve", "form.publish", "form.export", "form.library.admin",
+  "knowledge.read", "knowledge.contribute", "knowledge.review", "knowledge.publish",
+  "assistant.action",
+];
 const evidenceDate = process.env.CUBI_EVIDENCE_DATE || "2026-11-12";
 const testedCodeSha = process.env.CUBI_TESTED_CODE_SHA || gitHead();
 const evidenceCommitSha = process.env.CUBI_EVIDENCE_COMMIT_SHA || null;
@@ -333,7 +345,10 @@ async function main() {
 
       const matrix = await api(page, "GET", adminUrl("/permission-matrix"));
       assert(matrix.status === 200 && matrix.body.contract_version === "p6-administration-api.v1", `matrix ${JSON.stringify(matrix)}`);
-      assert(matrix.body.permissions.length === 14, `permissions ${matrix.body.permissions.length}`);
+      assert(matrix.body.permissions.length === CANONICAL_PERMISSIONS.length
+          && CANONICAL_PERMISSIONS.every((id) => matrix.body.permissions.includes(id)),
+        `permissions ${matrix.body.permissions.length}: missing ${
+          CANONICAL_PERMISSIONS.filter((id) => !matrix.body.permissions.includes(id)).join(",") || "none"}`);
       assert(matrix.body.roles.map((role) => role.role).join(",") === "planner,project_admin,viewer", `roles ${JSON.stringify(matrix.body.roles)}`);
       const adminRole = matrix.body.roles.find((role) => role.role === "project_admin");
       const viewerRole = matrix.body.roles.find((role) => role.role === "viewer");
@@ -502,7 +517,9 @@ async function main() {
 
       await openTab(page, "matrix");
       const matrix = await page.evaluate(pageState);
-      assert(matrix.matrix?.permissions.length === 14, `viewer matrix rows ${matrix.matrix?.permissions.length}`);
+      assert(matrix.matrix?.permissions.length === CANONICAL_PERMISSIONS.length
+          && CANONICAL_PERMISSIONS.every((id) => matrix.matrix.permissions.includes(id)),
+        `viewer matrix rows ${matrix.matrix?.permissions.length}`);
       assert(matrix.matrix?.viewerProjectWrite === "—", `viewer project.write grant ${matrix.matrix?.viewerProjectWrite}`);
       await capture(page, "07-viewer-read-only");
       return { preferenceStatus: deniedPreferences.status, createStatus: deniedCreate.status, deleteStatus: deniedDelete.status };

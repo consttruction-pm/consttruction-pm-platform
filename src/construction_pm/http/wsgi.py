@@ -26,6 +26,7 @@ class ProjectLifecycleWsgiApp:
         self,
         routes: ProjectLifecycleHttpRoutes,
         *,
+        extra_routes: Iterable[object] = (),
         default_body_limit: int = DEFAULT_BODY_LIMIT,
         p6_import_body_limit: int = DEFAULT_P6_IMPORT_BODY_LIMIT,
         form_asset_body_limit: int = DEFAULT_FORM_ASSET_BODY_LIMIT,
@@ -40,6 +41,7 @@ class ProjectLifecycleWsgiApp:
         if document_content_body_limit < default_body_limit:
             raise ValueError("document content body limit must not be smaller than default limit")
         self._routes = routes
+        self._extra_routes = tuple(extra_routes)
         self._default_body_limit = default_body_limit
         self._p6_import_body_limit = p6_import_body_limit
         self._form_asset_body_limit = form_asset_body_limit
@@ -61,13 +63,55 @@ class ProjectLifecycleWsgiApp:
             or (path.startswith("/api/projects/") and path.endswith("/budget/funding"))
             or (path.startswith("/api/projects/") and path.endswith("/cost/accounts"))
             or (path.startswith("/api/projects/") and path.endswith("/cost/expenses"))
+            or (path.startswith("/api/projects/") and path.endswith("/cost/cash-flow"))
             or (path.startswith("/api/projects/") and "/cost/accounts/" in path)
             or (path.startswith("/api/projects/") and "/cost/expenses/" in path)
             or (path.startswith("/api/projects/") and "/thresholds" in path)
             or (path.startswith("/api/projects/") and "/risks" in path)
             or (path.startswith("/api/projects/") and "/reports" in path)
             or (path.startswith("/api/projects/") and "/closeout" in path)
+            or (path.startswith("/api/projects/") and path.endswith("/p6/code-assignments"))
             or (path.startswith("/api/projects/") and path.endswith("/tracking/read"))
+            # The Resource Explorer pane takes its view, filter, grouping, conditions and
+            # selected element from the query string (Help v26 Ch. 8, printed pp. 13, 16 and
+            # 17 of 31), so the query has to survive to the route boundary here too.
+            or (
+                path.startswith("/api/projects/")
+                and path.endswith("/tracking/resource-explorer")
+            )
+            or (path.startswith("/api/projects/") and "/p6/global-changes" in path)
+            or (path.startswith("/api/projects/") and "/p6/tracking-layouts" in path)
+            # The saved Global Change specifications register pages its list and takes
+            # the delete guard as ?revision=, both from the query string.
+            or (path.startswith("/api/projects/") and "/p6/global-change-definitions" in path)
+            # The leveling log lists by verdict and page size.
+            or (path.startswith("/api/projects/") and "/p6/leveling-log" in path)
+            # The comparisons window groups by activity or subject area, and pages its
+            # recorded runs.
+            or (path.startswith("/api/projects/") and "/p6/comparisons" in path)
+            # The Apply Actuals dialog pages its runs register and names the row it shows
+            # from the project list, both through the query string.
+            or (path.startswith("/api/projects/") and "/p6/apply-actuals" in path)
+            # The Tools menu read decides Help's two display rules from the shell's open
+            # projects, and a launch substitutes tokens from the same selection (corpus
+            # 23048-23049, 23089-23091, 23092-23093); the register list filters with ?visible and ?limit,
+            # and the guarded delete names its row only as ?expected_revision. Dropping the
+            # query here would silently answer every Tools read with the unfiltered default.
+            or (path.startswith("/api/projects/") and "/external-applications" in path)
+            # The Project Checker pages its run register from the query string (?limit=)
+            # and answers report.html for a stored run.
+            or (path.startswith("/api/projects/") and "/p6/project-checker" in path)
+            # The authorization server reads its request - client, scope, PKCE
+            # challenge and callback state - from the query string.
+            or path.startswith("/api/oauth/")
+            or path == "/.well-known/oauth-authorization-server"
+            # The Update Progress dialog asks for its counts and its plan against a New Data
+            # Date it has not committed to yet, and pages its receipts register, both through the
+            # query string.
+            or (path.startswith("/api/projects/") and "/p6/update-progress" in path)
+            # The Issue Navigator filters, pages and narrows its scan from the query string
+            # (?state, ?status, ?priority, ?owner, ?issue_type, ?search, ?limit, ?project).
+            or path.startswith("/api/p6/")
             or (path.startswith("/api/projects/") and "/administration" in path)
             or (path.startswith("/api/projects/") and "/exchange" in path)
             or (path.startswith("/api/projects/") and "/backup" in path)
@@ -100,7 +144,7 @@ class ProjectLifecycleWsgiApp:
                 # A short read is a truncated request, never a complete body.
                 status, headers, body = self._error(400, "REQUEST_BODY_INCOMPLETE")
             else:
-                status, headers, body = self._routes.handle(
+                status, headers, body = self._dispatch(
                     method, path, cookies=cookie_values, body=body, headers=request_headers
                 )
         reason = {200: "OK", 201: "Created", 202: "Accepted", 400: "Bad Request", 401: "Unauthorized", 403: "Forbidden", 404: "Not Found", 405: "Method Not Allowed", 409: "Conflict", 413: "Payload Too Large", 415: "Unsupported Media Type", 502: "Bad Gateway", 503: "Service Unavailable"}.get(status, "Internal Server Error")
@@ -109,10 +153,47 @@ class ProjectLifecycleWsgiApp:
         start_response(f"{status} {reason}", response_headers)
         return [body]
 
+    def _dispatch(
+        self,
+        method: str,
+        path: str,
+        *,
+        cookies: dict[str, str],
+        body: bytes,
+        headers: dict[str, str],
+    ) -> tuple[int, dict[str, str], bytes]:
+        """Ask the additively mounted route families first, then the lifecycle router.
+
+        An extra route returns ``None`` for a path it does not own, so mounting a
+        new family cannot shadow an existing lifecycle route: the lifecycle
+        application still answers every path it answered before.
+        """
+
+        for routes in self._extra_routes:
+            owns = getattr(routes, "owns", None)
+            if callable(owns) and not owns(path):
+                continue
+            response = routes.handle(
+                method, path, cookies=cookies, body=body, headers=headers
+            )
+            if response is not None:
+                return response
+        return self._routes.handle(
+            method, path, cookies=cookies, body=body, headers=headers
+        )
 
     def _body_limit(self, method: str, path: str) -> int:
         path = urlsplit(path).path
         if method == "POST" and path.startswith("/api/projects/") and "/p6/interchange/" in path and path.endswith("/import"):
+            return self._p6_import_body_limit
+        # Ch.13's Finish is the same payload by another door: a check-in apply carries the XML
+        # document the user picked, so it gets the import limit rather than the default.
+        if (
+            method == "POST"
+            and path.startswith("/api/projects/")
+            and "/p6/remote-exchange/sessions/" in path
+            and path.endswith("/apply")
+        ):
             return self._p6_import_body_limit
         if method == "POST" and (
             path.endswith("/forms/assets") or path == "/api/forms/organization/assets"

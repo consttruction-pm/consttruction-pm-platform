@@ -1,10 +1,10 @@
 {
   "contract": "cubi-gantt-scroll-sync-v26.v1",
-  "baseUrl": "http://127.0.0.1:4193",
-  "gitHead": "eaf2d91c7e3dac4598f26a3892b83659b07cc9bd",
-  "testedCodeSha": "eaf2d91c7e3dac4598f26a3892b83659b07cc9bd",
+  "baseUrl": "http://127.0.0.1:4520",
+  "gitHead": "e7840f4248ec3b5cd21dbd529eaf393eff33d690",
+  "testedCodeSha": "c7d356ee0a2d6d6ff6232a145c11da17a0a71d02",
   "evidenceCommitSha": null,
-  "capturedAt": "2026-11-12T08:47:30.676Z",
+  "capturedAt": "2026-12-01T09:18:48.757Z",
   "cells": [
     {
       "viewport": {
@@ -16,20 +16,20 @@
         "table": {
           "scrollTop": 0,
           "scrollLeft": 0,
-          "scrollHeight": 435,
-          "clientHeight": 311,
-          "top": 177.9,
-          "bottom": 491.1
+          "scrollHeight": 463,
+          "clientHeight": 287,
+          "top": 227.9,
+          "bottom": 517
         },
         "chart": {
           "scrollTop": 0,
           "scrollLeft": 0,
-          "scrollHeight": 436,
-          "clientHeight": 313,
-          "clientWidth": 595,
-          "scrollWidth": 800,
-          "top": 177.9,
-          "bottom": 491.1
+          "scrollHeight": 464,
+          "clientHeight": 289,
+          "clientWidth": 592,
+          "scrollWidth": 803,
+          "top": 227.9,
+          "bottom": 517
         },
         "alignment": {
           "pairs": 14,
@@ -37,7 +37,7 @@
         }
       },
       "tableToChart": {
-        "scrollTop": 63,
+        "scrollTop": 89,
         "alignment": {
           "pairs": 14,
           "worstDelta": 1
@@ -51,17 +51,17 @@
         }
       },
       "bottom": {
-        "table": 122,
-        "chart": 123,
+        "table": 174,
+        "chart": 175,
         "alignment": {
           "pairs": 14,
           "worstDelta": 1
         }
       },
       "horizontal": {
-        "scrollLeft": 1005,
-        "width": 1600,
-        "clientWidth": 595
+        "scrollLeft": 1011,
+        "width": 1603,
+        "clientWidth": 592
       }
     },
     {
@@ -74,20 +74,20 @@
         "table": {
           "scrollTop": 0,
           "scrollLeft": 0,
-          "scrollHeight": 435,
-          "clientHeight": 311,
-          "top": 177.9,
-          "bottom": 491.1
+          "scrollHeight": 463,
+          "clientHeight": 287,
+          "top": 227.9,
+          "bottom": 517
         },
         "chart": {
           "scrollTop": 0,
           "scrollLeft": 0,
-          "scrollHeight": 436,
-          "clientHeight": 313,
-          "clientWidth": 595,
-          "scrollWidth": 1605,
-          "top": 177.9,
-          "bottom": 491.1
+          "scrollHeight": 464,
+          "clientHeight": 289,
+          "clientWidth": 592,
+          "scrollWidth": 1608,
+          "top": 227.9,
+          "bottom": 517
         },
         "alignment": {
           "pairs": 14,
@@ -95,7 +95,7 @@
         }
       },
       "tableToChart": {
-        "scrollTop": 63,
+        "scrollTop": 89,
         "alignment": {
           "pairs": 14,
           "worstDelta": 1
@@ -109,17 +109,17 @@
         }
       },
       "bottom": {
-        "table": 122,
-        "chart": 123,
+        "table": 174,
+        "chart": 175,
         "alignment": {
           "pairs": 14,
           "worstDelta": 1
         }
       },
       "horizontal": {
-        "scrollLeft": -1010,
-        "width": 1605,
-        "clientWidth": 595
+        "scrollLeft": -1016,
+        "width": 1608,
+        "clientWidth": 592
       }
     },
     {
@@ -132,20 +132,20 @@
         "table": {
           "scrollTop": 0,
           "scrollLeft": 0,
-          "scrollHeight": 435,
-          "clientHeight": 345,
-          "top": 177.9,
-          "bottom": 524.7
+          "scrollHeight": 463,
+          "clientHeight": 307,
+          "top": 227.9,
+          "bottom": 537.3
         },
         "chart": {
           "scrollTop": 0,
           "scrollLeft": 0,
-          "scrollHeight": 436,
-          "clientHeight": 347,
-          "clientWidth": 638,
-          "scrollWidth": 1600,
-          "top": 177.9,
-          "bottom": 524.7
+          "scrollHeight": 464,
+          "clientHeight": 309,
+          "clientWidth": 635,
+          "scrollWidth": 1603,
+          "top": 227.9,
+          "bottom": 537.3
         },
         "alignment": {
           "pairs": 14,
@@ -153,7 +153,7 @@
         }
       },
       "tableToChart": {
-        "scrollTop": 46,
+        "scrollTop": 79,
         "alignment": {
           "pairs": 14,
           "worstDelta": 1
@@ -167,17 +167,17 @@
         }
       },
       "bottom": {
-        "table": 88,
-        "chart": 89,
+        "table": 154,
+        "chart": 155,
         "alignment": {
           "pairs": 14,
           "worstDelta": 1
         }
       },
       "horizontal": {
-        "scrollLeft": 962,
-        "width": 1600,
-        "clientWidth": 638
+        "scrollLeft": 968,
+        "width": 1603,
+        "clientWidth": 635
       }
     },
     {
@@ -190,20 +190,20 @@
         "table": {
           "scrollTop": 0,
           "scrollLeft": 0,
-          "scrollHeight": 435,
-          "clientHeight": 345,
-          "top": 177.9,
-          "bottom": 524.7
+          "scrollHeight": 463,
+          "clientHeight": 307,
+          "top": 227.9,
+          "bottom": 537.3
         },
         "chart": {
           "scrollTop": 0,
           "scrollLeft": 0,
-          "scrollHeight": 436,
-          "clientHeight": 347,
-          "clientWidth": 638,
-          "scrollWidth": 1605,
-          "top": 177.9,
-          "bottom": 524.7
+          "scrollHeight": 464,
+          "clientHeight": 309,
+          "clientWidth": 635,
+          "scrollWidth": 1608,
+          "top": 227.9,
+          "bottom": 537.3
         },
         "alignment": {
           "pairs": 14,
@@ -211,7 +211,7 @@
         }
       },
       "tableToChart": {
-        "scrollTop": 46,
+        "scrollTop": 79,
         "alignment": {
           "pairs": 14,
           "worstDelta": 1
@@ -225,17 +225,17 @@
         }
       },
       "bottom": {
-        "table": 88,
-        "chart": 89,
+        "table": 154,
+        "chart": 155,
         "alignment": {
           "pairs": 14,
           "worstDelta": 1
         }
       },
       "horizontal": {
-        "scrollLeft": -967,
-        "width": 1605,
-        "clientWidth": 638
+        "scrollLeft": -973,
+        "width": 1608,
+        "clientWidth": 635
       }
     }
   ],
@@ -256,5 +256,5 @@
   "exceptions": [],
   "consoleErrors": [],
   "apiFailures": [],
-  "finishedAt": "2026-11-12T08:47:45.918Z"
+  "finishedAt": "2026-12-01T09:19:09.401Z"
 }

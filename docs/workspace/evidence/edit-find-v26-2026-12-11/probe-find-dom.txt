@@ -1,0 +1,86 @@
+schedule active=schedule panes=12 chars=250873
+    repeat 2016x ul.# > li.#  data=[]  "Schedule mode"
+    repeat 706x select.# > option.#  data=[]  "بدون گروه‌بندی"
+    repeat 458x div.cp-reference-body > h4.#  data=[]  "گزینه‌ها"
+    repeat 417x div.cp-reference-body > p.#  data=[]  "Evaluate network activities using duration, relationship typ"
+    repeat 326x div.cp-reference-body > ul.#  data=[]  "Schedule modeData DateActivity calendarRelationship-lag cale"
+    typed  14x tr[role=row] data-activity-id
+    typed  7x tr[role=row] data-wbs-row
+    typed  7x tr data-wbs-id
+    typed  1x tr[role=row] 
+project active=project panes=4 chars=7064
+    repeat 45x tr.# > td.#  data=[]  "preview-nse-02"
+    repeat 23x nav.cp-activity-detail-tabs > button.#  data=[data-project-detail-tab]  "تاریخ‌ها"
+    repeat 23x div.cp-activity-detail-fields > div.cp-activity-detail-field  data=[]  "نام پروژهRiverside Pump Station Upgrade"
+    repeat 23x div.cp-activity-detail-field > span.#  data=[]  "نام پروژه"
+    repeat 23x div.cp-activity-detail-field > strong.#  data=[]  "Riverside Pump Station Upgrade"
+    typed  7x tr data-wbs-id
+    typed  5x tr data-project-row
+wbs active=wbs panes=1 chars=1727
+    repeat 14x td.cp-wbs-move-cell > button.cp-wbs-move  data=[data-wbs-move,data-wbs-id]  "↑"
+    repeat 10x section.cp-wbs-details > div.#  data=[data-wbs-detail-panel]  "برای نمایش جزئیات، یک عنصر ساختار شکست انتخاب کنید."
+    repeat 10x div.# > p.cp-activity-detail-empty  data=[]  "برای نمایش جزئیات، یک عنصر ساختار شکست انتخاب کنید."
+    repeat 9x nav.cp-activity-detail-tabs > button.#  data=[data-wbs-detail-tab]  "دفترچه"
+    repeat 7x tbody.# > tr.cp-wbs-row  data=[data-wbs-id,data-wbs-depth]  "1 Riverside Pump Station Upgrade 0 0 R1 ↑↓"
+    typed  7x tr data-wbs-id
+thresholds active=thresholds panes=1 chars=412
+    repeat 15x select.# > option.#  data=[]  "همهٔ موضوع‌ها"
+    repeat 4x div.cp-register-filters > label.#  data=[]  "موضوعهمهٔ موضوع‌هازمان‌بندیهزینهکیفیتایمنیمنبعدامنهسایر"
+    repeat 3x label.# > select.#  data=[]  "همهٔ موضوع‌هازمان‌بندیهزینهکیفیتایمنیمنبعدامنهسایر"
+    repeat 2x div.# > button.#  data=[data-threshold-action]  "آستانهٔ جدید"
+assignments active=assignments panes=1 chars=588
+    repeat 16x div.cp-assignment-columns-panel > label.#  data=[]  "شناسه تخصیص"
+    repeat 6x select.# > option.#  data=[]  "بدون گروه"
+    repeat 3x div.cp-assignment-toolbar-controls > button.#  data=[data-assignment-action]  "تخصیص جدید"
+    repeat 2x div.cp-assignment-toolbar-controls > select.#  data=[data-assignment-filter]  "همه منابع"
+    repeat 2x div.cp-register-detail-tabs > button.#  data=[data-assignment-tab]  "صفحه‌گسترده"
+expenses active=expenses panes=1 chars=398
+    repeat 4x div.# > button.#  data=[data-expense-action]  "هزینهٔ جدید"
+    repeat 2x div.cp-register-toolbar > strong.#  data=[]  "هزینه‌های پروژه"
+    repeat 2x div.cp-register-toolbar > div.#  data=[]  "هزینهٔ جدیدبه‌روزرسانی"
+    repeat 2x section.cp-register-details > header.#  data=[]  "جزئیات هزینهبدون انتخاب"
+    repeat 2x header.# > strong.#  data=[]  "جزئیات هزینه"
+documents active=documents panes=2 chars=501
+    repeat 14x select.# > option.#  data=[]  "همه"
+    repeat 3x div.cp-issue-filters > label.#  data=[]  "جستجو"
+    repeat 2x div.# > h2.#  data=[]  "اسناد"
+    repeat 2x div.# > span.#  data=[]  "جزئی"
+    repeat 2x div.# > button.#  data=[data-document-action]  "سند جدید"
+issues active=issues panes=1 chars=389
+    repeat 18x select.# > option.#  data=[]  "همه"
+    repeat 4x div.cp-issue-filters > label.#  data=[]  "جستجو"
+    repeat 3x label.# > select.#  data=[]  "همهopenin_progressresolvedclosed"
+    repeat 2x div.# > button.#  data=[data-issue-action]  "مسئلهٔ جدید"
+    repeat 2x div.cp-issue-filters > button.#  data=[data-issue-action]  "اعمال"
+risks active=risks panes=1 chars=460
+    repeat 26x select.# > option.#  data=[]  "همهٔ دسته‌ها"
+    repeat 10x tr.# > th.#  data=[]  "1"
+    repeat 5x div.cp-register-filters > label.#  data=[]  "دستههمهٔ دسته‌هافنیتجاریزمان‌بندیهزینهکیفیتایمنیمنبعبیرونیسا"
+    repeat 5x tbody.# > tr.#  data=[]  "5"
+    repeat 4x label.# > select.#  data=[]  "همهٔ دسته‌هافنیتجاریزمان‌بندیهزینهکیفیتایمنیمنبعبیرونیسایر"
+    typed  5x tr 
+resources active=resources panes=3 chars=2187
+    repeat 16x select.# > option.#  data=[]  "همهٔ انواع منبع"
+    repeat 10x form.# > label.#  data=[]  "شناسهٔ منبع"
+    repeat 3x div.cp-capacity-body > p.#  data=[data-capacity-load-status]  "در حال خواندن ظرفیت ثبت‌شده…"
+    repeat 2x div.# > h2.#  data=[]  "منابع"
+    repeat 2x div.# > span.#  data=[]  "جزئی"
+roles active=roles panes=1 chars=211
+    repeat 2x div.# > button.#  data=[data-role-action]  "نقش جدید"
+calendars active=calendars panes=1 chars=468
+    repeat 8x tr.# > td.#  data=[]  "CUBI-RPS-CALRiverside Mon-Fri (Gregorian)"
+    repeat 4x div.# > button.#  data=[data-calendar-action]  "جدید"
+    repeat 4x tr.# > th.#  data=[]  "تقویم"
+    repeat 2x div.cp-calendar-section-head > strong.#  data=[]  "تقویم‌های موجود"
+    repeat 2x div.cp-calendar-section-head > span.#  data=[]  "2"
+    typed  2x tr data-calendar-row,data-calendar-id
+reports active=reports panes=2 chars=390
+    repeat 3x div.# > button.#  data=[data-report-action]  "گزارش جدید"
+    repeat 2x div.# > h2.#  data=[]  "گزارش‌ها"
+    repeat 2x div.# > span.#  data=[]  "جزئی"
+    repeat 2x div.cp-register-filters > label.#  data=[]  "موضوعهمهٔ موضوع‌ها"
+exchange active=exchange panes=1 chars=77
+backup active=backup panes=1 chars=98
+settings [NOT OPENED] active=backup panes=2 chars=194
+PROBE_JSON {"contract":"cubi-find-dom-probe.v1","at":"2026-12-11T05:12:50.006Z","baseUrl":"http://127.0.0.1:4377","results":[{"key":"schedule","opened":true,"activeMenu":"schedule","panes":12,"chars":250873,"typedRows":[["tr[role=row] data-activity-id",14],["tr[role=row] data-wbs-row",7],["tr data-wbs-id",7],["tr[role=row] ",1]],"repeated":[{"sig":"ul.# > li.#","count":2016,"attrs":"","sample":"Schedule mode"},{"sig":"select.# > option.#","count":706,"attrs":"","sample":"بدون گروه‌بندی"},{"sig":"div.cp-reference-body > h4.#","count":458,"attrs":"","sample":"گزینه‌ها"},{"sig":"div.cp-reference-body > p.#","count":417,"attrs":"","sample":"Evaluate network activities using duration, relationship typ"},{"sig":"div.cp-reference-body > ul.#","count":326,"attrs":"","sample":"Schedule modeData DateActivity calendarRelationship-lag cale"}]},{"key":"project","opened":true,"activeMenu":"project","panes":4,"chars":7064,"typedRows":[["tr data-wbs-id",7],["tr data-project-row",5]],"repeated":[{"sig":"tr.# > td.#","count":45,"attrs":"","sample":"preview-nse-02"},{"sig":"nav.cp-activity-detail-tabs > button.#","count":23,"attrs":"data-project-detail-tab","sample":"تاریخ‌ها"},{"sig":"div.cp-activity-detail-fields > div.cp-activity-detail-field","count":23,"attrs":"","sample":"نام پروژهRiverside Pump Station Upgrade"},{"sig":"div.cp-activity-detail-field > span.#","count":23,"attrs":"","sample":"نام پروژه"},{"sig":"div.cp-activity-detail-field > strong.#","count":23,"attrs":"","sample":"Riverside Pump Station Upgrade"}]},{"key":"wbs","opened":true,"activeMenu":"wbs","panes":1,"chars":1727,"typedRows":[["tr data-wbs-id",7]],"repeated":[{"sig":"td.cp-wbs-move-cell > button.cp-wbs-move","count":14,"attrs":"data-wbs-move,data-wbs-id","sample":"↑"},{"sig":"section.cp-wbs-details > div.#","count":10,"attrs":"data-wbs-detail-panel","sample":"برای نمایش جزئیات، یک عنصر ساختار شکست انتخاب کنید."},{"sig":"div.# > p.cp-activity-detail-empty","count":10,"attrs":"","sample":"برای نمایش جزئیات، یک عنصر ساختار شکست انتخاب کنید."},{"sig":"nav.cp-activity-detail-tabs > button.#","count":9,"attrs":"data-wbs-detail-tab","sample":"دفترچه"},{"sig":"tbody.# > tr.cp-wbs-row","count":7,"attrs":"data-wbs-id,data-wbs-depth","sample":"1 Riverside Pump Station Upgrade 0 0 R1 ↑↓"}]},{"key":"thresholds","opened":true,"activeMenu":"thresholds","panes":1,"chars":412,"typedRows":[],"repeated":[{"sig":"select.# > option.#","count":15,"attrs":"","sample":"همهٔ موضوع‌ها"},{"sig":"div.cp-register-filters > label.#","count":4,"attrs":"","sample":"موضوعهمهٔ موضوع‌هازمان‌بندیهزینهکیفیتایمنیمنبعدامنهسایر"},{"sig":"label.# > select.#","count":3,"attrs":"","sample":"همهٔ موضوع‌هازمان‌بندیهزینهکیفیتایمنیمنبعدامنهسایر"},{"sig":"div.# > button.#","count":2,"attrs":"data-threshold-action","sample":"آستانهٔ جدید"}]},{"key":"assignments","opened":true,"activeMenu":"assignments","panes":1,"chars":588,"typedRows":[],"repeated":[{"sig":"div.cp-assignment-columns-panel > label.#","count":16,"attrs":"","sample":"شناسه تخصیص"},{"sig":"select.# > option.#","count":6,"attrs":"","sample":"بدون گروه"},{"sig":"div.cp-assignment-toolbar-controls > button.#","count":3,"attrs":"data-assignment-action","sample":"تخصیص جدید"},{"sig":"div.cp-assignment-toolbar-controls > select.#","count":2,"attrs":"data-assignment-filter","sample":"همه منابع"},{"sig":"div.cp-register-detail-tabs > button.#","count":2,"attrs":"data-assignment-tab","sample":"صفحه‌گسترده"}]},{"key":"expenses","opened":true,"activeMenu":"expenses","panes":1,"chars":398,"typedRows":[],"repeated":[{"sig":"div.# > button.#","count":4,"attrs":"data-expense-action","sample":"هزینهٔ جدید"},{"sig":"div.cp-register-toolbar > strong.#","count":2,"attrs":"","sample":"هزینه‌های پروژه"},{"sig":"div.cp-register-toolbar > div.#","count":2,"attrs":"","sample":"هزینهٔ جدیدبه‌روزرسانی"},{"sig":"section.cp-register-details > header.#","count":2,"attrs":"","sample":"جزئیات هزینهبدون انتخاب"},{"sig":"header.# > strong.#","count":2,"attrs":"","sample":"جزئیات هزینه"}]},{"key":"documents","opened":true,"activeMenu":"documents","panes":2,"chars":501,"typedRows":[],"repeated":[{"sig":"select.# > option.#","count":14,"attrs":"","sample":"همه"},{"sig":"div.cp-issue-filters > label.#","count":3,"attrs":"","sample":"جستجو"},{"sig":"div.# > h2.#","count":2,"attrs":"","sample":"اسناد"},{"sig":"div.# > span.#","count":2,"attrs":"","sample":"جزئی"},{"sig":"div.# > button.#","count":2,"attrs":"data-document-action","sample":"سند جدید"}]},{"key":"issues","opened":true,"activeMenu":"issues","panes":1,"chars":389,"typedRows":[],"repeated":[{"sig":"select.# > option.#","count":18,"attrs":"","sample":"همه"},{"sig":"div.cp-issue-filters > label.#","count":4,"attrs":"","sample":"جستجو"},{"sig":"label.# > select.#","count":3,"attrs":"","sample":"همهopenin_progressresolvedclosed"},{"sig":"div.# > button.#","count":2,"attrs":"data-issue-action","sample":"مسئلهٔ جدید"},{"sig":"div.cp-issue-filters > button.#","count":2,"attrs":"data-issue-action","sample":"اعمال"}]},{"key":"risks","opened":true,"activeMenu":"risks","panes":1,"chars":460,"typedRows":[["tr ",5]],"repeated":[{"sig":"select.# > option.#","count":26,"attrs":"","sample":"همهٔ دسته‌ها"},{"sig":"tr.# > th.#","count":10,"attrs":"","sample":"1"},{"sig":"div.cp-register-filters > label.#","count":5,"attrs":"","sample":"دستههمهٔ دسته‌هافنیتجاریزمان‌بندیهزینهکیفیتایمنیمنبعبیرونیسا"},{"sig":"tbody.# > tr.#","count":5,"attrs":"","sample":"5"},{"sig":"label.# > select.#","count":4,"attrs":"","sample":"همهٔ دسته‌هافنیتجاریزمان‌بندیهزینهکیفیتایمنیمنبعبیرونیسایر"}]},{"key":"resources","opened":true,"activeMenu":"resources","panes":3,"chars":2187,"typedRows":[],"repeated":[{"sig":"select.# > option.#","count":16,"attrs":"","sample":"همهٔ انواع منبع"},{"sig":"form.# > label.#","count":10,"attrs":"","sample":"شناسهٔ منبع"},{"sig":"div.cp-capacity-body > p.#","count":3,"attrs":"data-capacity-load-status","sample":"در حال خواندن ظرفیت ثبت‌شده…"},{"sig":"div.# > h2.#","count":2,"attrs":"","sample":"منابع"},{"sig":"div.# > span.#","count":2,"attrs":"","sample":"جزئی"}]},{"key":"roles","opened":true,"activeMenu":"roles","panes":1,"chars":211,"typedRows":[],"repeated":[{"sig":"div.# > button.#","count":2,"attrs":"data-role-action","sample":"نقش جدید"}]},{"key":"calendars","opened":true,"activeMenu":"calendars","panes":1,"chars":468,"typedRows":[["tr data-calendar-row,data-calendar-id",2]],"repeated":[{"sig":"tr.# > td.#","count":8,"attrs":"","sample":"CUBI-RPS-CALRiverside Mon-Fri (Gregorian)"},{"sig":"div.# > button.#","count":4,"attrs":"data-calendar-action","sample":"جدید"},{"sig":"tr.# > th.#","count":4,"attrs":"","sample":"تقویم"},{"sig":"div.cp-calendar-section-head > strong.#","count":2,"attrs":"","sample":"تقویم‌های موجود"},{"sig":"div.cp-calendar-section-head > span.#","count":2,"attrs":"","sample":"2"}]},{"key":"reports","opened":true,"activeMenu":"reports","panes":2,"chars":390,"typedRows":[],"repeated":[{"sig":"div.# > button.#","count":3,"attrs":"data-report-action","sample":"گزارش جدید"},{"sig":"div.# > h2.#","count":2,"attrs":"","sample":"گزارش‌ها"},{"sig":"div.# > span.#","count":2,"attrs":"","sample":"جزئی"},{"sig":"div.cp-register-filters > label.#","count":2,"attrs":"","sample":"موضوعهمهٔ موضوع‌ها"}]},{"key":"exchange","opened":true,"activeMenu":"exchange","panes":1,"chars":77,"typedRows":[],"repeated":[]},{"key":"backup","opened":true,"activeMenu":"backup","panes":1,"chars":98,"typedRows":[],"repeated":[]},{"key":"settings","opened":false,"activeMenu":"backup","panes":2,"chars":194,"typedRows":[],"repeated":[]}]}
+PROBE-DONE

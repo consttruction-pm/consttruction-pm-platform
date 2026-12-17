@@ -1,0 +1,27 @@
+TOOLS-003 Chromium witness, isolated retries — head d67bce7b8
+started_utc=2026-12-15T19:55:14Z  attempts=3  rounds_per_attempt=220
+previous starved attempt: tools003-c0674cb8b-browser-witness-r8.txt
+== attempt 1 tag=r9 port=4214 host=FREE_GB=1.77 COMMIT_GB=15.69 BUSY_NODE=0 PYTHON=3 CHROME=27 ==
+gate round=1 FREE_GB=1.38 COMMIT_GB=15.65 BUSY_NODE=0 PYTHON=3 CHROME=19 need_free>=2.6 need_commit>=3.0 mode=planned ok=no busy_node=0
+gate round=2 FREE_GB=1.28 COMMIT_GB=15.12 BUSY_NODE=0 PYTHON=2 CHROME=11 need_free>=2.6 need_commit>=3.0 mode=planned ok=no busy_node=0
+gate round=3 FREE_GB=2.02 COMMIT_GB=15.8 BUSY_NODE=0 PYTHON=1 CHROME=12 need_free>=2.6 need_commit>=3.0 mode=planned ok=no busy_node=0
+gate round=4 FREE_GB=1.91 COMMIT_GB=15.73 BUSY_NODE=0 PYTHON=1 CHROME=12 need_free>=2.6 need_commit>=3.0 mode=planned ok=no busy_node=0
+gate round=5 FREE_GB=1.84 COMMIT_GB=15.75 BUSY_NODE=0 PYTHON=2 CHROME=11 need_free>=2.6 need_commit>=3.0 mode=planned ok=no busy_node=0
+gate round=6 FREE_GB=1.71 COMMIT_GB=15.55 BUSY_NODE=0 PYTHON=2 CHROME=12 need_free>=2.6 need_commit>=3.0 mode=planned ok=no busy_node=0
+gate round=7 FREE_GB=1.88 COMMIT_GB=15.74 BUSY_NODE=0 PYTHON=4 CHROME=11 need_free>=2.6 need_commit>=3.0 mode=planned ok=no busy_node=0
+gate round=8 FREE_GB=1.87 COMMIT_GB=15.98 BUSY_NODE=0 PYTHON=4 CHROME=11 need_free>=2.6 need_commit>=3.0 mode=planned ok=no busy_node=0
+gate round=9 FREE_GB=1.6 COMMIT_GB=15.74 BUSY_NODE=0 PYTHON=5 CHROME=20 need_free>=2.6 need_commit>=3.0 mode=planned ok=no busy_node=0
+gate round=10 FREE_GB=1.91 COMMIT_GB=16.04 BUSY_NODE=0 PYTHON=3 CHROME=11 need_free>=2.6 need_commit>=3.0 mode=planned ok=no busy_node=0
+gate round=11 FREE_GB=1.51 COMMIT_GB=15.37 BUSY_NODE=1 PYTHON=2 CHROME=11 need_free>=2.6 need_commit>=3.0 mode=planned ok=no busy_node=1
+gate round=12 FREE_GB=2.22 COMMIT_GB=16.21 BUSY_NODE=1 PYTHON=1 CHROME=11 need_free>=2.6 need_commit>=3.0 mode=planned ok=no busy_node=1
+gate round=13 FREE_GB=1.35 COMMIT_GB=15.16 BUSY_NODE=2 PYTHON=3 CHROME=29 need_free>=2.6 need_commit>=3.0 mode=planned ok=no busy_node=2
+gate round=14 FREE_GB=1.05 COMMIT_GB=14.85 BUSY_NODE=2 PYTHON=2 CHROME=23 need_free>=2.6 need_commit>=3.0 mode=planned ok=no busy_node=2
+gate round=15 FREE_GB=1.29 COMMIT_GB=15.12 BUSY_NODE=2 PYTHON=2 CHROME=15 need_free>=2.6 need_commit>=3.0 mode=planned ok=no busy_node=2
+gate round=16 FREE_GB=1.3 COMMIT_GB=14.89 BUSY_NODE=1 PYTHON=1 CHROME=11 need_free>=2.6 need_commit>=3.0 mode=planned ok=no busy_node=1
+gate round=17 FREE_GB=1.61 COMMIT_GB=15.24 BUSY_NODE=1 PYTHON=1 CHROME=11 need_free>=2.6 need_commit>=3.0 mode=planned ok=no busy_node=1
+gate round=18 FREE_GB=1.78 COMMIT_GB=15.56 BUSY_NODE=1 PYTHON=1 CHROME=11 need_free>=2.6 need_commit>=3.0 mode=planned ok=no busy_node=1
+gate round=19 FREE_GB=1.62 COMMIT_GB=15.34 BUSY_NODE=1 PYTHON=1 CHROME=11 need_free>=2.6 need_commit>=3.0 mode=planned ok=no busy_node=1
+gate round=20 FREE_GB=1.66 COMMIT_GB=15.49 BUSY_NODE=1 PYTHON=1 CHROME=11 need_free>=2.6 need_commit>=3.0 mode=planned ok=no busy_node=1
+gate round=21 FREE_GB=1.53 COMMIT_GB=15.23 BUSY_NODE=1 PYTHON=1 CHROME=11 need_free>=2.6 need_commit>=3.0 mode=planned ok=no busy_node=1
+gate round=22 FREE_GB=1.74 COMMIT_GB=15.75 BUSY_NODE=1 PYTHON=1 CHROME=11 need_free>=2.6 need_commit>=3.0 mode=planned ok=no busy_node=1
+gate round=23 FREE_GB=1.68 COMMIT_GB=15.41 BUSY_NODE=1 PYTHON=1 CHROME=11 need_free>=2.6 need_commit>=3.0 mode=planned ok=no busy_node=1

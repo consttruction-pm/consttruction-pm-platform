@@ -1,0 +1,10 @@
+poll=1 2026-12-17T14:41:12Z head=4441ad158 runs=2 all_completed=false all_success=false names=Client Typecheck/ConstructionPM CI absent=ConstructionPM Web CI/PostgreSQL Integration jobs=7 all_jobs_have_steps=true total_steps=51 -> C:/Users/SAAM FF/Documents/GitHub/cubi-util002c/docs/workspace/evidence/tools005-summary-periods-2026-12-16/ci/actions-runs-4441ad158-probe.json
+poll=2 2026-12-17T14:42:01Z NOT_THIS_HEAD census_says=Node.js v26.10.0
+poll=3 2026-12-17T14:43:36Z NOT_THIS_HEAD census_says=Node.js v26.10.0
+poll=4 2026-12-17T14:44:58Z NOT_THIS_HEAD census_says=Node.js v26.10.0
+poll=5 2026-12-17T14:46:31Z NOT_THIS_HEAD census_says=Node.js v26.10.0
+poll=6 2026-12-17T14:48:04Z NOT_THIS_HEAD census_says=Node.js v26.10.0
+poll=7 2026-12-17T14:49:30Z NOT_THIS_HEAD census_says=Node.js v26.10.0
+poll=8 2026-12-17T14:51:24Z NOT_THIS_HEAD census_says=Node.js v26.10.0
+poll=9 2026-12-17T14:52:34Z NOT_THIS_HEAD census_says=Node.js v26.10.0
+WATCH_REFUSED census_dead_polls=8 head=4441ad158

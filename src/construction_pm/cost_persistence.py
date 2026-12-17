@@ -12,6 +12,12 @@ from .backend_p0.models import MAX_SAFE_REVISION
 
 EXPENSE_CATEGORIES = ("labor", "material", "equipment", "subcontract", "overhead", "other")
 
+# P6 Accrual Type: when an expense's cost is recognised across the activity it
+# is linked to. The P6 Help documents the field as a category (Start of
+# Activity / End of Activity / Uniform over Activity), never as a free date, so
+# CUBI stores the category and not an invented accrual date.
+ACCRUAL_TYPES = ("START", "END", "UNIFORM")
+
 _CURRENCY_RE = re.compile(r"^[A-Z]{3}$")
 
 
@@ -122,7 +128,7 @@ class Expense:
     wbs_id: str | None = None
     cost_account_id: str | None = None
     expense_date: str | None = None
-    accrual_date: str | None = None
+    accrual_type: str | None = None
     planned_amount: Decimal | None = None
     actual_amount: Decimal | None = None
     remaining_amount: Decimal | None = None
@@ -149,9 +155,10 @@ class Expense:
         ):
             if value is not None and (not isinstance(value, str) or not value.strip()):
                 raise CostPersistenceError(code)
-        for value in (self.expense_date, self.accrual_date):
-            if value is not None:
-                parse_cost_date(value, code="INVALID_EXPENSE_DATE")
+        if self.expense_date is not None:
+            parse_cost_date(self.expense_date, code="INVALID_EXPENSE_DATE")
+        if self.accrual_type is not None and self.accrual_type not in ACCRUAL_TYPES:
+            raise CostPersistenceError("INVALID_EXPENSE_ACCRUAL_TYPE")
         for value in (self.planned_amount, self.actual_amount, self.remaining_amount):
             if value is not None:
                 if not isinstance(value, Decimal) or not value.is_finite() or value < 0:
@@ -171,7 +178,7 @@ class Expense:
             "wbs_id": self.wbs_id,
             "cost_account_id": self.cost_account_id,
             "expense_date": self.expense_date,
-            "accrual_date": self.accrual_date,
+            "accrual_type": self.accrual_type,
             "planned_amount": None
             if self.planned_amount is None
             else money_text(self.planned_amount),
@@ -315,6 +322,40 @@ def _fingerprint(payload: dict[str, object]) -> str:
     return hashlib.sha256(
         json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
     ).hexdigest()
+
+
+def validate_cost_key(idempotency_key: object) -> None:
+    if not isinstance(idempotency_key, str) or not idempotency_key.strip():
+        raise ValueError("INVALID_COST_IDEMPOTENCY_KEY")
+
+
+def check_cost_revision(expected_revision: object, code: str) -> None:
+    if isinstance(expected_revision, bool) or not isinstance(expected_revision, int):
+        raise ValueError(code)
+    if expected_revision < 1 or expected_revision > MAX_SAFE_REVISION:
+        raise ValueError(code)
+
+
+def account_from_json(payload: str) -> CostAccount:
+    data = json.loads(payload)
+    return CostAccount(
+        tenant_id=data["tenant_id"],
+        project_id=data["project_id"],
+        account_id=data["account_id"],
+        name=data["name"],
+        parent_account_id=data.get("parent_account_id"),
+        description=data.get("description"),
+        is_default=bool(data.get("is_default", False)),
+    )
+
+
+def account_to_json(account: CostAccount) -> str:
+    return json.dumps(
+        account.as_dict(),
+        ensure_ascii=False,
+        sort_keys=True,
+        separators=(",", ":"),
+    )
 
 
 class SQLiteCostStore:
@@ -840,28 +881,15 @@ class SQLiteCostStore:
 
     @staticmethod
     def _validate_key(idempotency_key: str) -> None:
-        if not isinstance(idempotency_key, str) or not idempotency_key.strip():
-            raise ValueError("INVALID_COST_IDEMPOTENCY_KEY")
+        validate_cost_key(idempotency_key)
 
     @staticmethod
     def _check_revision(expected_revision: object, code: str) -> None:
-        if isinstance(expected_revision, bool) or not isinstance(expected_revision, int):
-            raise ValueError(code)
-        if expected_revision < 1 or expected_revision > MAX_SAFE_REVISION:
-            raise ValueError(code)
+        check_cost_revision(expected_revision, code)
 
     @staticmethod
     def _account_from_json(payload: str) -> CostAccount:
-        data = json.loads(payload)
-        return CostAccount(
-            tenant_id=data["tenant_id"],
-            project_id=data["project_id"],
-            account_id=data["account_id"],
-            name=data["name"],
-            parent_account_id=data.get("parent_account_id"),
-            description=data.get("description"),
-            is_default=bool(data.get("is_default", False)),
-        )
+        return account_from_json(payload)
 
     @staticmethod
     def _expense_from_json(payload: str) -> Expense:
@@ -882,7 +910,7 @@ class SQLiteCostStore:
             wbs_id=data.get("wbs_id"),
             cost_account_id=data.get("cost_account_id"),
             expense_date=data.get("expense_date"),
-            accrual_date=data.get("accrual_date"),
+            accrual_type=data.get("accrual_type"),
             planned_amount=amount("planned_amount"),
             actual_amount=amount("actual_amount"),
             remaining_amount=amount("remaining_amount"),

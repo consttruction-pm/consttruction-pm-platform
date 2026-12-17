@@ -17,6 +17,7 @@ from construction_pm.application.authorization import (
 from construction_pm.backend_p0.models import BackendScope
 from construction_pm.constraint_master_repository import (
     ConstraintMaster,
+    ConstraintPersistenceError,
     SQLiteConstraintMasterRepository,
 )
 from construction_pm.p6_constraint_api import P6_CONSTRAINT_API_VERSION, P6ConstraintAPI
@@ -187,3 +188,30 @@ def test_p6_constraint_api_rejects_constraints_on_derived_activity_types():
             constraint(constraint_id="c-loe", activity_id="LOE-1"),
             auth_context=auth(),
         )
+
+
+def test_constraint_save_leaves_the_commit_to_an_open_transaction():
+    """A workbook apply is one transaction, so the register must not end it.
+
+    Committing inside ``save`` would make the constraints written before a later
+    failure durable while everything around them was rolled back.
+    """
+    from construction_pm.backend_p0.transactions import SQLiteTransactionManager
+
+    connection = sqlite3.connect(":memory:")
+    service = api(connection)
+    manager = SQLiteTransactionManager(connection)
+    with pytest.raises(ConstraintPersistenceError, match="CONSTRAINT_PERSISTENCE_FAULT"):
+        with manager.transaction():
+            service.create(
+                constraint(constraint_id="c-batch"), auth_context=auth()
+            )
+            raise ConstraintPersistenceError("CONSTRAINT_PERSISTENCE_FAULT")
+    assert service.list(scope(), auth_context=auth()) == ()
+
+    # A caller with no transaction cannot commit, so a lone write still stands.
+    service.create(constraint(constraint_id="c-single"), auth_context=auth())
+    assert [
+        dto["constraint"]["constraint_id"]
+        for dto in service.list(scope(), auth_context=auth())
+    ] == ["c-single"]

@@ -1,0 +1,8 @@
+pass	locale	query	visible_count	row_ids
+fa-reload-c1	fa	save	0	
+fa-reload-c1	fa	ذخیره	1	shortcut.save-layout
+fa-reload-c1	fa	ctrl+s	1	shortcut.save-layout
+fa-reload-c1	fa	Ctrl+S	1	shortcut.save-layout
+fa-reload-c1	fa	f9	2	shortcut.schedule,shortcut.schedule-options
+fa-reload-c1	fa	schedule	0	
+fa-reload-c1	fa	زمان	2	shortcut.schedule,shortcut.schedule-options

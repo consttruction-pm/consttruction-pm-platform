@@ -1,0 +1,107 @@
+suite_preamble=2026-12-17T08:07:41Z head=76763203f20abad3fd30f34e0f7629ec564965fc files=901 chunk=91 chunks=10
+chunk_file_sum=901 partition_cmp=0 dupes=0 withheld=none
+PYTHONPATH=C:/Users/SAAM FF/Documents/GitHub/cubi-migration-reconciliation/src code_dirty=1
+host=FREE_GB=1.48
+  wait=collect-00 FREE_GB=1.39 foreign_pytest=0 round=1 2026-12-17T08:08:03Z
+  wait=collect-00 FREE_GB=1.78 foreign_pytest=0 round=2 2026-12-17T08:08:38Z
+  wait=collect-00 FREE_GB=1.81 foreign_pytest=0 round=3 2026-12-17T08:09:13Z
+  wait=collect-00 FREE_GB=1.78 foreign_pytest=0 round=4 2026-12-17T08:09:46Z
+  wait=collect-00 FREE_GB=1.80 foreign_pytest=0 round=5 2026-12-17T08:10:19Z
+  wait=collect-00 FREE_GB=1.85 foreign_pytest=0 round=6 2026-12-17T08:10:53Z
+  wait=collect-00 FREE_GB=1.82 foreign_pytest=0 round=7 2026-12-17T08:11:26Z
+  wait=collect-00 FREE_GB=1.54 foreign_pytest=0 round=8 2026-12-17T08:12:04Z
+suite_preamble=2026-12-17T08:13:09Z head=76763203f20abad3fd30f34e0f7629ec564965fc files=901 chunk=91 chunks=10
+chunk_file_sum=901 partition_cmp=0 dupes=0 withheld=none
+PYTHONPATH=C:/Users/SAAM FF/Documents/GitHub/cubi-migration-reconciliation/src code_dirty=1
+host=FREE_GB=1.80
+  grant=collect-00 FREE_GB=1.72 foreign_pytest=0 2026-12-17T08:13:18Z
+collect_chunk=00 exit=0 ids=514
+  grant=collect-01 FREE_GB=1.89 foreign_pytest=0 2026-12-17T08:13:56Z
+collect_chunk=01 exit=0 ids=235
+  grant=collect-02 FREE_GB=1.97 foreign_pytest=0 2026-12-17T08:14:46Z
+collect_chunk=02 exit=0 ids=530
+  grant=collect-03 FREE_GB=1.90 foreign_pytest=0 2026-12-17T08:15:22Z
+collect_chunk=03 exit=0 ids=1417
+  grant=collect-04 FREE_GB=1.86 foreign_pytest=0 2026-12-17T08:15:55Z
+collect_chunk=04 exit=0 ids=1444
+  grant=collect-05 FREE_GB=1.88 foreign_pytest=0 2026-12-17T08:17:13Z
+collect_chunk=05 exit=0 ids=1290
+  grant=collect-06 FREE_GB=1.98 foreign_pytest=0 2026-12-17T08:18:33Z
+collect_chunk=06 exit=0 ids=1157
+  grant=collect-07 FREE_GB=1.89 foreign_pytest=0 2026-12-17T08:19:56Z
+collect_chunk=07 exit=0 ids=832
+  grant=collect-08 FREE_GB=2.00 foreign_pytest=0 2026-12-17T08:21:14Z
+collect_chunk=08 exit=0 ids=1173
+  grant=collect-09 FREE_GB=2.09 foreign_pytest=0 2026-12-17T08:22:35Z
+collect_chunk=09 exit=0 ids=1216
+  grant=collect-tree FREE_GB=1.90 foreign_pytest=0 2026-12-17T08:23:56Z
+id_partition=2026-12-17T08:24:28Z ids_from_chunks=9808 ids_from_tree=9808 id_cmp=0 collect_bad=0 tree_collect_exit=0
+  grant=chunk-00 FREE_GB=1.87 foreign_pytest=0 2026-12-17T08:24:34Z
+chunk=00/10 files=91 pct=10% elapsed=7s -> 2026-12-17T08:24:35Z
+chunk=00_try1_exit=0
+471 passed, 48 skipped in 140.80s (0:02:20)
+  grant=chunk-01 FREE_GB=1.77 foreign_pytest=0 2026-12-17T08:27:07Z
+chunk=01/10 files=91 pct=20% elapsed=159s -> 2026-12-17T08:27:07Z
+chunk=01_try1_exit=0
+78 passed, 188 skipped in 44.98s
+  grant=chunk-02 FREE_GB=1.80 foreign_pytest=0 2026-12-17T08:28:02Z
+chunk=02/10 files=91 pct=30% elapsed=215s -> 2026-12-17T08:28:03Z
+chunk=02_try1_exit=0
+468 passed, 65 skipped in 84.95s (0:01:24)
+  grant=chunk-03 FREE_GB=1.71 foreign_pytest=0 2026-12-17T08:29:41Z
+chunk=03/10 files=91 pct=40% elapsed=314s -> 2026-12-17T08:29:42Z
+chunk=03_try1_exit=0
+1405 passed, 12 skipped, 1 warning in 52.60s
+  grant=chunk-04 FREE_GB=1.70 foreign_pytest=0 2026-12-17T08:30:47Z
+chunk=04/10 files=91 pct=50% elapsed=379s -> 2026-12-17T08:30:47Z
+chunk=04_try1_exit=0
+1424 passed, 20 skipped, 3 warnings in 2078.73s (0:34:38)
+  grant=chunk-05 FREE_GB=1.86 foreign_pytest=0 2026-12-17T09:05:43Z
+chunk=05/10 files=91 pct=60% elapsed=2475s -> 2026-12-17T09:05:43Z
+chunk=05_try1_exit=0
+1288 passed, 2 skipped, 12 warnings, 17 subtests passed in 948.11s (0:15:48)
+  grant=chunk-06 FREE_GB=2.11 foreign_pytest=0 2026-12-17T09:21:41Z
+chunk=06/10 files=91 pct=70% elapsed=3433s -> 2026-12-17T09:21:41Z
+chunk=06_try1_exit=0
+1146 passed, 11 skipped, 8 warnings in 363.54s (0:06:03)
+  grant=chunk-07 FREE_GB=2.13 foreign_pytest=0 2026-12-17T09:27:58Z
+chunk=07/10 files=91 pct=80% elapsed=3810s -> 2026-12-17T09:27:58Z
+chunk=07_try1_exit=0
+798 passed, 34 skipped, 1 warning in 633.22s (0:10:33)
+  grant=chunk-08 FREE_GB=1.54 foreign_pytest=0 2026-12-17T09:38:55Z
+chunk=08/10 files=91 pct=90% elapsed=4468s -> 2026-12-17T09:38:56Z
+chunk=08_try1_exit=0
+1172 passed, 1 skipped in 1209.64s (0:20:09)
+  grant=chunk-09 FREE_GB=1.89 foreign_pytest=0 2026-12-17T09:59:21Z
+chunk=09/10 files=82 pct=100% elapsed=5693s -> 2026-12-17T09:59:21Z
+suite_preamble=2026-12-17T10:12:06Z head=76763203f20abad3fd30f34e0f7629ec564965fc files=901 chunk=91 chunks=10
+chunk_file_sum=901 partition_cmp=0 dupes=0 withheld=none
+PYTHONPATH=C:/Users/SAAM FF/Documents/GitHub/cubi-migration-reconciliation/src code_dirty=3
+host=FREE_GB=1.58
+collect_chunk=00 REUSED_HEAD_PINNED
+collect_chunk=01 REUSED_HEAD_PINNED
+collect_chunk=02 REUSED_HEAD_PINNED
+collect_chunk=03 REUSED_HEAD_PINNED
+collect_chunk=04 REUSED_HEAD_PINNED
+collect_chunk=05 REUSED_HEAD_PINNED
+collect_chunk=06 REUSED_HEAD_PINNED
+collect_chunk=07 REUSED_HEAD_PINNED
+collect_chunk=08 REUSED_HEAD_PINNED
+collect_chunk=09 REUSED_HEAD_PINNED
+  grant=collect-tree FREE_GB=1.61 foreign_pytest=0 2026-12-17T10:12:12Z
+id_partition=2026-12-17T10:12:36Z ids_from_chunks=9808 ids_from_tree=9808 id_cmp=0 collect_bad=0 tree_collect_exit=0
+chunk=00 SKIPPED_ALREADY
+chunk=01 SKIPPED_ALREADY
+chunk=02 SKIPPED_ALREADY
+chunk=03 SKIPPED_ALREADY
+chunk=04 SKIPPED_ALREADY
+chunk=05 SKIPPED_ALREADY
+chunk=06 SKIPPED_ALREADY
+chunk=07 SKIPPED_ALREADY
+chunk=08 SKIPPED_ALREADY
+  grant=chunk-09 FREE_GB=1.61 foreign_pytest=0 2026-12-17T10:12:40Z
+chunk=09/10 files=82 pct=100% elapsed=4s -> 2026-12-17T10:12:40Z
+chunk=09_try1_exit=0
+1197 passed, 20 skipped, 8 warnings in 364.48s (0:06:04)
+suite_end=2026-12-17T10:18:46Z total_elapsed=370s failed=0
+SUITE_FINISHED failed=0 head=76763203f20abad3fd30f34e0f7629ec564965fc

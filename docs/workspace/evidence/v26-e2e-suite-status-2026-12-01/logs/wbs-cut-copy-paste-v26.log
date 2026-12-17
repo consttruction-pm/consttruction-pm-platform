@@ -1,0 +1,64 @@
+
+[01] Copy a WBS subtree beneath another element
+  PASS wbs3-copy-clipboard Copy records the selected element in the page-local clipboard
+  captured wbs-003-cut-copy-paste\01-wbs-copy-clipboard.png
+  PASS wbs3-copy-request Paste sends one POST to the copy endpoint
+  PASS wbs3-copy-root the copied root is a new record beneath the selected target with the source code
+  PASS wbs3-copy-child the copied subtree contains the source child
+  PASS wbs3-copy-milestones weighted milestones are copied and the copied roll-up is 75%
+  PASS wbs3-copy-source-unchanged the source record and its revision are unchanged
+  PASS wbs3-copy-no-activities the copied subtree owns no activity assignments
+  captured wbs-003-cut-copy-paste\02-wbs-copy-pasted.png
+  PASS 01
+
+[02] Cut and paste moves the record and keeps its activity assignments
+  PASS wbs3-cut-clipboard Cut records the selected element as a cut entry
+  PASS wbs3-cut-move Paste moves the same record to the selected parent and advances its revision
+  PASS wbs3-cut-request Cut paste uses PATCH on the existing WBS record
+  PASS wbs3-cut-activities the activity assignments stay attached to the moved WBS identity
+  PASS wbs3-cut-clipboard-cleared pasting a cut clears the page-local clipboard
+  captured wbs-003-cut-copy-paste\03-wbs-cut-pasted.png
+  PASS 02
+
+[03] Pasting a cut into its own descendant is rejected as a hierarchy cycle
+  PASS wbs3-cycle-rejected the WBS record is not reparented under its descendant
+  PASS wbs3-cycle-notice the window states the hierarchy-cycle rejection
+  captured wbs-003-cut-copy-paste\04-wbs-cycle-rejected.png
+  PASS 03
+
+[04] A sibling code collision is rejected without creating a record
+  PASS wbs3-sibling-conflict copying onto an existing sibling code is rejected with WBS_SIBLING_CODE_CONFLICT
+  PASS wbs3-sibling-no-write the rejected copy leaves the hierarchy unchanged
+  PASS 04
+
+[05] Deleting a WBS element in use states the precondition and keeps the record
+  PASS wbs3-delete-guidance the delete refusal explains the child/activity precondition instead of the raw code
+  PASS wbs3-delete-intact the node in use is still present after the refusal
+  captured wbs-003-cut-copy-paste\05-wbs-delete-guidance.png
+  PASS 05
+
+[05b] Reassigning a leaf's activities to its parent deletes the element
+  PASS wbs3-reassign-fixture-wbs a leaf WBS element is created under the parent
+  PASS wbs3-reassign-fixture-activity an activity is assigned to the leaf
+  PASS wbs3-reassign-offered the delete refusal offers reassignment to the parent for a leaf element
+  captured wbs-003-cut-copy-paste\05b-wbs-reassign-offered.png
+  PASS wbs3-reassign-deleted the leaf WBS element is deleted after reassignment
+  PASS wbs3-reassign-moved the activity assignment now points at the parent WBS element
+  captured wbs-003-cut-copy-paste\05c-wbs-reassigned.png
+  PASS 05b
+
+[06] Persian RTL shows the WBS clipboard commands without overflow
+  PASS wbs3-fa-rtl the Persian WBS window is right-to-left
+  PASS wbs3-fa-labels the Cut, Copy and Paste commands are localized
+  PASS wbs3-fa-no-overflow the page does not overflow horizontally
+  captured wbs-003-cut-copy-paste\06-wbs-clipboard-fa-rtl.png
+  PASS 06
+
+[07] A reload restores the copied and moved hierarchy and empties the clipboard
+  PASS wbs3-reload-copy the copied root and child are still persisted beneath their target
+  PASS wbs3-reload-cut the cut element is still persisted beneath its new parent
+  PASS wbs3-reload-clipboard the page-local clipboard is empty after a reload
+  captured wbs-003-cut-copy-paste\07-wbs-reloaded.png
+  PASS 07
+
+29 of 29 WBS-003 checks passed

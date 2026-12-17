@@ -1,0 +1,191 @@
+==============================================================================
+CUBI Line 3 - PRO-002 Apply Actuals: gates on the COMBINED tree (branch + origin/main)
+owner policy: the CI gates run in this environment; GitHub carries commits and the PR
+branch: feat/line3-pro002-apply-actuals  head: 8c3c84d58b77b113b56f43db8de5320f0c1f0a31
+merged origin/main: ccc4eb07852bee41f90821f63140d471d812ae9e
+merge base was: ccc4eb07852bee41f90821f63140d471d812ae9e
+commits main added since the previous merge: 14
+node: v26.10.0  typescript: Version 5.9.3
+python: Python 3.13.9  pytest: pytest 9.2.0
+start: 2026-12-09T07:15:42Z
+host: 2 cores / 4 threads, suites run one at a time
+==============================================================================
+
+### 1. what the merge brought in, by path
+ docs/audit/fix-log-scenario.md                     |  67 ++
+ .../apply-actuals-gates.txt                        | 178 ++++
+ .../apply-actuals-live-witness.py                  | 223 +++++
+ .../apply-actuals-live-witness.txt                 | 908 ++++++++++++++++++++
+ .../apply-actuals-web-parse.mts                    | 415 +++++++++
+ .../apply-actuals-web-witness.txt                  | 110 +++
+ .../global-change-definition-combined-tree-3.txt   | 308 +++++++
+ .../modal-register-css-migrate.py                  | 280 ++++++
+ .../modal-register-css-reach-after.txt             | 107 +++
+ .../modal-register-css-reach-before.txt            |  90 ++
+ .../modal-register-css-reach.py                    | 173 ++++
+ .../projects-scenario-evidence.json                |  65 +-
+ .../s1-source-row-menu.png                         | Bin 223514 -> 223577 bytes
+ .../s4b-dialog-controls.png                        | Bin 0 -> 251516 bytes
+ .../s5-merge-outcome.png                           | Bin 231546 -> 231872 bytes
+ .../s6-second-owned-row-menu.png                   | Bin 233464 -> 233801 bytes
+ evidence/app-route-sweep-results.txt               |  31 +
+ evidence/app-route-sweep.sh                        |  77 ++
+ ...nterchange-and-app-routes-witness-2026-12-09.md | 166 ++++
+ evidence/interchange-roundtrip-results.txt         |  19 +
+ evidence/interchange-roundtrip-test.sh             |  95 ++
+ evidence/production-route-probe-2026-12-09.md      |  88 ++
+ .../deployment/production_runtime.py               |  26 +
+ .../test_production_runtime_route_wiring.py        |  32 +-
+ 40 files changed, 6768 insertions(+), 92 deletions(-)
+
+### 2. apps/web type-checks on the combined tree
+$ npx tsc --noEmit
+exit: 0
+$ npx tsc -p tsconfig.test.json --noEmit
+exit: 0
+
+### 3. full web suite (npm test) on the combined tree
+$ npm test   # tsc -p tsconfig.test.json && tsx --test src/*.test.ts && node --test preview-server.test.mjs
+npm exit: 0
+ℹ tests 1885
+ℹ pass 1885
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ tests 16
+ℹ pass 16
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+'not ok' lines: 0
+this unit's own files inside that aggregate:
+   1 x  line 2's scenario merge dialog is not edited for the shared scope
+   1 x  the two stylesheet copies stay byte-identical across the migration
+
+### 4. the family's web test files, one at a time, for the per-file numbers
+$ npx tsx --test src/apply-actuals-api.test.ts
+ℹ tests 16
+ℹ pass 16
+ℹ fail 0
+$ npx tsx --test src/workspace-apply-actuals.test.ts
+ℹ tests 13
+ℹ pass 13
+ℹ fail 0
+$ npx tsx --test src/workspace-modal-register-css.test.ts
+ℹ tests 7
+ℹ pass 7
+ℹ fail 0
+$ npx tsx --test src/workspace-global-changes.test.ts
+ℹ tests 16
+ℹ pass 16
+ℹ fail 0
+$ npx tsx --test src/workspace-comparisons.test.ts
+ℹ tests 8
+ℹ pass 8
+ℹ fail 0
+$ npx tsx --test src/workspace-desktop-shell.test.ts
+ℹ tests 70
+ℹ pass 70
+ℹ fail 0
+$ npx tsx --test src/workspace-toolbar-rails.test.ts
+ℹ tests 16
+ℹ pass 16
+ℹ fail 0
+$ npx tsx --test src/scenario-merge-dialog.test.ts
+ℹ tests 11
+ℹ pass 11
+ℹ fail 0
+
+### 5. python suites, one at a time, on the combined tree
+$ py -3 -m pytest tests/test_apply_actuals.py -q
+..........................                                               [100%]
+26 passed in 5.15s
+$ py -3 -m pytest tests/test_apply_actuals_persistence.py -q
+.............                                                            [100%]
+13 passed in 6.07s
+$ py -3 -m pytest tests/test_apply_actuals_routes.py -q
+..............................                                           [100%]
+30 passed in 8.81s
+$ py -3 -m pytest tests/test_apply_actuals_production_composition.py -q
+...............                                                          [100%]
+15 passed in 13.10s
+$ py -3 -m pytest tests/test_privilege_gates_v26.py -q
+........................................................................ [ 77%]
+.....................                                                    [100%]
+93 passed in 3.01s
+$ py -3 -m pytest tests/test_global_change_definition_routes.py -q
+...................................................................      [100%]
+67 passed in 12.31s
+$ py -3 -m pytest tests/test_global_change_api.py -q
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+35 passed, 9 warnings in 12.08s
+$ py -3 -m pytest tests/test_scenario_merge.py -q
+...................................                                      [100%]
+35 passed in 21.95s
+
+### 6. CUBI-003 on the combined tree: the seven files vs origin/main, blob for blob
+src/construction_pm/scenario_diff.py                 head:9a464bead565 origin/main:9a464bead565  identical
+src/construction_pm/scenario_merge.py                head:18c492eb6044 origin/main:18c492eb6044  identical
+src/construction_pm/scenario_api.py                  head:4eec3539c257 origin/main:4eec3539c257  identical
+src/construction_pm/scenario_repository.py           head:3b1544bd62e8 origin/main:3b1544bd62e8  identical
+src/construction_pm/http/scenario_routes.py          head:6b666acadbe5 origin/main:6b666acadbe5  identical
+apps/web/src/scenario-api.ts                         head:325becfa46cd origin/main:325becfa46cd  identical
+apps/web/src/scenario-merge-dialog.ts                head:7ca201cbd291 origin/main:7ca201cbd291  identical
+
+### 7. the two witnesses re-run against the combined tree
+$ PYTHONPATH=src AA_BODIES_OUT=$AA_BODIES py -3 docs/.../apply-actuals-live-witness.py
+live witness exit: 0
+generated: 2026-12-09 11:00 by  PYTHONPATH=src AA_BODIES_OUT=$AA_BODIES_OUT py -3 docs/workspace/evidence/line3-audit-followup-2026-12-07/apply-actuals-live-witness.py
+repo head: 8c3c84d58
+   data date after the run: 2026-11-30 (asked for 2026-11-30)
+   activity revisions after the run: {'A1': 2, 'A2': 2, 'A3': 1}
+   applied periods: ['2026-11-01']
+   register rows after the run: 1
+   A1 (Fixed Units, changed=True, formula=remaining_is_remaining_units_over_units_per_time): planned status=In Progress/Planned remaining=4@2026-12-01 actuals=2026-11-01..None
+                plan equals the stored row: True
+   A2 (Fixed Duration & Units, changed=True, formula=remaining_is_duration_minus_actual_duration): planned status=In Progress/Planned remaining=4@2026-12-01 actuals=2026-11-02..None
+                plan equals the stored row: True
+   A3 (Fixed Duration & Units, changed=False, formula=remaining_is_duration_minus_actual_duration): planned status=Not Started/Planned remaining=5@None actuals=None..None
+                plan equals the stored row: True
+   stored content_sha256: 48957081d513f84b1aa057983af57af1872a96a9c141c7700a490caef3ff464a
+   verified against the receipt the endpoint answered: True
+   settings revision: 1 -> 2
+   period candidates: ['2026-11-30', '2026-12-31'] -> ['2026-12-31']
+   last run on the row: aa-a2259b6ae301e2a2055bf9dc
+   viewer audit actions: ['apply_actuals.denied', 'apply_actuals.denied']
+   box-off audit actions: ['privilege.denied', 'privilege.denied']
+audit records written by the family: 3
+$ cd apps/web && AA_BODIES=$AA_BODIES ./node_modules/.bin/tsx docs/.../apply-actuals-web-parse.mts
+web witness exit: 0
+PASS lines: 88
+
+88 checks, 0 failed
+ALL WEB-CLIENT CHECKS PASSED against the bodies the composition served
+
+### 8. modal-register reach on the combined tree (one metric, both stylesheets)
+stylesheet: C:\Users\SAAM FF\Documents\GitHub\cubi-line3-pro002\apps\web\public\styles.css
+copies checked: apps\web\public\styles.css, apps\web\styles.css  identical=True  rules=3996
+== global-change register  (workspace-global-changes.ts: 16 classes emitted, scope .cp-modal-register)
+   rules naming these classes: 135  reachable as a modal: 71  classes with no reachable rule: 1
+== comparisons window  (workspace-comparisons.ts: 14 classes emitted, scope .cp-modal-register)
+   rules naming these classes: 135  reachable as a modal: 71  classes with no reachable rule: 1
+== apply-actuals window  (workspace-apply-actuals.ts: 11 classes emitted, scope .cp-modal-register)
+   rules naming these classes: 96  reachable as a modal: 57  classes with no reachable rule: 0
+== scenario merge dialog (line 2, byte-identical)  (scenario-merge-dialog.ts: 21 classes emitted, scope .cp-scenario-dialog)
+   rules naming these classes: 56  reachable as a modal: 30  classes with no reachable rule: 0
+== rules carrying .cp-modal-register: 24
+== rules carrying .cp-scenario-dialog: 5
+== bare .cp-p6 rules (why the scope class is not simply added to a dialog): 2
+$ the migration re-derived against the combined tree, dry run:
+tokens each scope can carry: .cp-modal-register 158, .cp-scenario-dialog 35
+frame classes folded into the scope compound: .cp-modal-register ['cp-apply-actuals-dialog', 'cp-comparisons-dialog', 'cp-desktop-dialog', 'cp-gchange-dialog'], .cp-scenario-dialog ['cp-desktop-dialog']
+rules in the stylesheet: 4106; rules widened: 0; alias selectors added: 0; p6 alternatives left alone (window-nested): 1481
+dry run; nothing written. pass --write to apply.
+
+### 9. self-check over this transcript
+web pass-lines: 10
+python failure lines: 0
+pytest summaries: 7
+CUBI-003 differences: 0
+finished: 2026-12-09T07:30:29Z

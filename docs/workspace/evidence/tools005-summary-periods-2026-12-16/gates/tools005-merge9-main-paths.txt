@@ -1,0 +1,17 @@
+docs/ai-workbench/AI_ASSISTANT_V1_CAPABILITY_ROADMAP.md
+docs/integrations/qoder-plugin/ASSISTANT_TOOL_REGISTRY.md
+docs/integrations/qoder-plugin/INSTALL-AND-VERIFY.md
+docs/integrations/qoder-plugin/QODER-CONNECTION.md
+docs/qa/tools/v26-help-parity-audit/help-toolbar-parity.tsv
+docs/qa/tools/v26-help-parity-audit/store-period-performance-row-cites.mjs
+docs/qa/tools/v26-help-parity-audit/toolbar-verdicts.tsv
+src/construction_pm/ai_action_team_tools.py
+src/construction_pm/ai_action_tool_registry.py
+src/construction_pm/deployment/production_runtime.py
+src/construction_pm/mcp_server_cli.py
+src/construction_pm/preview/runtime.py
+src/construction_pm/qoder_capability_registration.py
+src/construction_pm/team_coordination.py
+tests/architecture/test_ai_action_tool_contracts.py
+tests/test_ai_action_team_tools.py
+tests/test_team_coordination.py

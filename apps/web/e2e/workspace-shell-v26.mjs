@@ -131,15 +131,31 @@ async function main() {
 
     await scenario("01", "an unauthenticated deep link redirects to login and paints no shell", async () => {
       await logout(page);
-      await page.navigate(`${baseUrl}/app?view=wbs`, null, "deep link without session", `${baseUrl}/preview/login`);
+      /* The guard redirects to the canonical product login path. src/construction_pm/preview/server.py:321-325
+         serves "/login" as the product route and keeps "/preview/login" only as a compatibility alias, and
+         _redirect_to_login (server.py:658, 700) sends unauthenticated /app traffic to "/login?next=…".
+         The suite waited for "/preview/login", so the navigation never settled and the scenario died as
+         WAIT_TIMEOUT (recorded as test-side:runner-timeout). Both paths are pinned now: the redirect
+         target is canonical and the alias still resolves. */
+      await page.navigate(`${baseUrl}/app?view=wbs`, null, "deep link without session", `${baseUrl}/login`);
       const after = await state(page);
-      assert(after.path === "/preview/login", `deep link landed on ${after.path}`);
+      assert(after.path === "/login", `deep link landed on ${after.path}`);
       assert(after.search.includes("next="), `login URL lost next: ${after.search}`);
+      /* The requested view is dropped on purpose: _app_shell (server.py:646-652) rewrites the query of an
+         unauthenticated /app to view=live before encoding next, and the same file only accepts
+         {"live","visual"} as view values anyway (:147). The shell contract is "login returns you to the
+         live view of the same route", so the assertion pins that canonical rule instead of hoping the
+         unknown view survives. */
       assert(after.search.includes("%2Fapp%3Fview%3Dlive") || after.search.includes("/app?view=live"), `next is ${after.search}`);
       assert(after.shells === 0 && after.hosts === 0, `unauthenticated shell count ${after.shells}/${after.hosts}`);
       assert(after.loginCards >= 3, `login painted ${after.loginCards} persona cards`);
+      const alias = await page.evaluate(
+        `fetch("/preview/login", { redirect: "manual" }).then((response) => response.status)`,
+        { awaitPromise: true },
+      );
+      assert(alias === 200, `the /preview/login compatibility alias is broken (${alias})`);
       await capture(page, "01-deep-link-login");
-      return { path: after.path, search: after.search, personas: after.loginCards };
+      return { path: after.path, search: after.search, personas: after.loginCards, alias };
     });
 
     await scenario("02", "the login POST returns to the normalized view and mounts one shell", async () => {
@@ -213,9 +229,9 @@ async function main() {
 
     await scenario("07", "logout returns to login and a later deep link paints no shell", async () => {
       await logout(page);
-      await page.navigate(`${baseUrl}/app?view=live`, null, "deep link after logout", `${baseUrl}/preview/login`);
+      await page.navigate(`${baseUrl}/app?view=live`, null, "deep link after logout", `${baseUrl}/login`);
       const after = await state(page);
-      assert(after.path === "/preview/login", `post-logout deep link landed on ${after.path}`);
+      assert(after.path === "/login", `post-logout deep link landed on ${after.path}`);
       assert(after.shells === 0 && after.hosts === 0, `post-logout shell ${after.shells}/${after.hosts}`);
       assert(after.loginCards >= 3, `post-logout login cards ${after.loginCards}`);
       await capture(page, "07-logout-closed-shell");

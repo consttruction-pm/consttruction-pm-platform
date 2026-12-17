@@ -1,0 +1,15 @@
+extracted the committed guard block: 24 lines
+S1 no carried log      rc=1 (want 1) | ABORT no #2480 carried-gates log to read in C:\Users\SAAMFF~1\AppData\Local\Temp\arm-guard-4y12ffdh\S1-no-carr | names the newest: True
+S2 no terminal line    rc=1 (want 1) | order guard reading the newest carried log: gates-2480-carried4.log / ABORT #2480's queue has no chain verdict | names the newest: True
+S3 ceiling only        rc=1 (want 1) | order guard reading the newest carried log: gates-2480-carried4.log / prior lane reported: CEILING reached wit | names the newest: True
+S4 newest passes       rc=0 (want 0) | order guard reading the newest carried log: gates-2480-carried5.log / prior lane reported: VERDICT: CARRIED GA | names the newest: True
+S5 red verdict         rc=1 (want 1) | order guard reading the newest carried log: gates-2480-carried5.log / prior lane reported: VERDICT: CARRIED GA | names the newest: True
+S6 stale pass behind a ceiling rc=1 (want 1) | order guard reading the newest carried log: gates-2480-carried5.log / prior lane reported: CEILING reached wit | names the newest: True
+S7 inner pass mid-flight rc=1 (want 1) | order guard reading the newest carried log: gates-2480-carried5.log / ABORT #2480's queue has no chain verdict | names the newest: True
+S8 chain pass six legs rc=1 (want 1) | order guard reading the newest carried log: gates-2480-carried5.log / prior lane reported: VERDICT: CARRIED GA | names the newest: True
+S9 newest is superseded history rc=1 (want 1) | order guard skipped 1 superseded log(s): gates-2480-carried6.log / order guard reading the newest carried log: | names the newest: True
+S10 every log is history rc=1 (want 1) | ABORT every #2480 carried log is annotated superseded; that gate has no live lane, so re-arm it rather than st | names the newest: True
+S11 superseded only in prose rc=0 (want 0) | order guard reading the newest carried log: gates-2480-carried7.log / prior lane reported: VERDICT: CARRIED GA | names the newest: True
+
+failures: 0 
+VERDICT: ARM GUARD PROBE PASS

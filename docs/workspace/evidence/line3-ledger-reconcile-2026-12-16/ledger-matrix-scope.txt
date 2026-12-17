@@ -1,0 +1,18 @@
+working_file crlf=435 lone_lf=0 (this host checks out CRLF; the blob is LF)
+main_rows base=104 head=104
+history_rows base=110 head=115 delta=+5
+main_shape_problems base=2 head=0
+history_shape_problems base=16 head=0
+main_rows_touched=5 ids=['PRO-002', 'TOOLS-001', 'DOC-002', 'RES-007', 'AUTH-001']
+  PRO-002   len 261->1946 escapes_only=False cells 6->6
+  TOOLS-001 len 598->2091 escapes_only=False cells 6->6
+  DOC-002   len 5760->5761 escapes_only=True cells 7->6
+  RES-007   len 1876->1879 escapes_only=True cells 9->6
+  AUTH-001  len 623->2759 escapes_only=False cells 6->6
+history_new_rows=4
+history_tail=111 base=110
+history_content_preserved=True chars=276687
+negative_control_history=True
+main_rows_identical=99 of 104
+outside_tables_identical=True
+VERDICT=GREEN

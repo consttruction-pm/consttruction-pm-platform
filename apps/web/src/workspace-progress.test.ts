@@ -4,13 +4,20 @@ import test from "node:test";
 import type { ApiResult, ApiTransport, ProjectContext } from "./client.js";
 import {
   buildProgressPayload,
+  buildSuspendResumePayload,
   loadProgressActivities,
   loadProgressHistory,
+  loadSuspendResume,
   mountWorkspaceProgressPage,
   parseProgressActivity,
   parseProgressHistory,
+  parseSuspendResume,
   saveProgress,
+  saveSuspendResume,
+  suspendResumeBlockReason,
+  SUSPEND_RESUME_ERROR_CODES,
   type ProgressActivity,
+  type SuspendResumeRecord,
 } from "./workspace-progress.js";
 
 const CONTEXT: ProjectContext = { tenant_id: "t1", project_id: "project-1", revision: 4 };
@@ -634,3 +641,215 @@ test("the Progress page explains an immutable stored period actual in Persian", 
   assert.match(host.innerHTML, /تغییرناپذیر/);
   assert.match(host.innerHTML, /واقعی دوره/);
 });
+
+// PRO-004 — the Status tab's two interruption days (Help v26, Activity field dictionary printed p.4 of
+// 68 and "Suspend or resume an activity's progress" printed p.16 of 61).
+
+const SUSPEND_ACTIVITY = {
+  ...ACTIVITY,
+  status: "In Progress",
+  status_code: "Active",
+  actual_start: "2026-11-02",
+  activity_type: "Task Dependent",
+  suspend_date: "2026-11-06",
+  resume_date: "2026-11-09",
+};
+
+const SUSPEND_RECORD: SuspendResumeRecord = {
+  activityId: "A140",
+  recordRevision: 3,
+  actualStart: "2026-11-02",
+  actualFinish: null,
+  activityType: "Task Dependent",
+  suspendDate: "2026-11-06",
+  resumeDate: "2026-11-09",
+};
+
+test("suspend/resume reads the stored interruption days from the activity master contract", async () => {
+  const calls: Calls = { gets: [], patches: [] };
+  const result = await loadSuspendResume(
+    transportWith({ ok: true, data: envelope(SUSPEND_ACTIVITY) }, calls),
+    CONTEXT,
+    "A140",
+  );
+  assert.equal(result.ok, true);
+  if (!result.ok) return;
+  assert.deepEqual(result.data, SUSPEND_RECORD);
+  assert.deepEqual(calls.gets, [{ path: "/api/projects/project-1/p6/activities/A140" }]);
+});
+
+test("suspend/resume rejects a foreign contract and an unusable activity identity", () => {
+  assert.throws(
+    () => parseSuspendResume(envelope({ ...SUSPEND_ACTIVITY, activity_id: "" })),
+    /INVALID_ACTIVITY_RECORD/,
+  );
+  assert.throws(
+    () => parseSuspendResume(envelope({ ...SUSPEND_ACTIVITY, record_revision: 0 })),
+    /INVALID_ACTIVITY_RECORD/,
+  );
+  assert.throws(
+    () => parseSuspendResume(envelope({ ...SUSPEND_ACTIVITY, activity_type: "  " })),
+    /INVALID_ACTIVITY_RECORD/,
+  );
+  assert.throws(
+    () => parseSuspendResume({ ...envelope(SUSPEND_ACTIVITY), contract_version: "other-api.v1" }),
+    /INVALID_ACTIVITY_RESPONSE/,
+  );
+  assert.throws(
+    () => parseSuspendResume(envelope({ ...SUSPEND_ACTIVITY, suspend_date: 20261106 })),
+    /INVALID_ACTIVITY_RECORD/,
+  );
+});
+
+test("suspend/resume blocks each Help entry rule with the code the server uses", () => {
+  assert.equal(suspendResumeBlockReason(SUSPEND_RECORD, { suspendDate: "2026-11-05", resumeDate: "2026-11-10" }), null);
+  assert.equal(
+    suspendResumeBlockReason(
+      { ...SUSPEND_RECORD, activityType: "Level of Effort" },
+      { suspendDate: "2026-11-05", resumeDate: "2026-11-10" },
+    ),
+    SUSPEND_RESUME_ERROR_CODES.activityTypeNotAllowed,
+  );
+  assert.equal(
+    suspendResumeBlockReason(SUSPEND_RECORD, { suspendDate: "", resumeDate: "2026-11-10" }),
+    SUSPEND_RESUME_ERROR_CODES.resumeWithoutSuspend,
+  );
+  assert.equal(
+    suspendResumeBlockReason(
+      { ...SUSPEND_RECORD, actualStart: null },
+      { suspendDate: "2026-11-05", resumeDate: "" },
+    ),
+    SUSPEND_RESUME_ERROR_CODES.actualStartRequired,
+  );
+  assert.equal(
+    suspendResumeBlockReason(SUSPEND_RECORD, { suspendDate: "2026-11-02", resumeDate: "" }),
+    SUSPEND_RESUME_ERROR_CODES.notAfterActualStart,
+  );
+  assert.equal(
+    suspendResumeBlockReason(SUSPEND_RECORD, { suspendDate: "2026-11-10", resumeDate: "2026-11-09" }),
+    SUSPEND_RESUME_ERROR_CODES.notAfterSuspend,
+  );
+  assert.equal(
+    suspendResumeBlockReason(
+      { ...SUSPEND_RECORD, actualFinish: "2026-11-10" },
+      { suspendDate: "2026-11-05", resumeDate: "2026-11-10" },
+    ),
+    SUSPEND_RESUME_ERROR_CODES.notBeforeActualFinish,
+  );
+  // Leaving both boxes empty clears the interruption; no rule can be broken by absent dates.
+  assert.equal(suspendResumeBlockReason(SUSPEND_RECORD, { suspendDate: "", resumeDate: "" }), null);
+});
+
+test("suspend/resume payloads always carry both keys so a clear is expressible", () => {
+  assert.deepEqual(buildSuspendResumePayload(SUSPEND_RECORD, { suspendDate: "2026-11-05", resumeDate: "2026-11-10" }), {
+    contract_version: "p6-activity-master-api.v1",
+    expected_revision: 3,
+    suspend_date: "2026-11-05",
+    resume_date: "2026-11-10",
+  });
+  assert.deepEqual(buildSuspendResumePayload(SUSPEND_RECORD, { suspendDate: "", resumeDate: "" }), {
+    contract_version: "p6-activity-master-api.v1",
+    expected_revision: 3,
+    suspend_date: null,
+    resume_date: null,
+  });
+  assert.throws(
+    () => buildSuspendResumePayload(SUSPEND_RECORD, { suspendDate: "2026-11-05", resumeDate: "2026-11-04" }),
+    new RegExp(SUSPEND_RESUME_ERROR_CODES.notAfterSuspend),
+  );
+});
+
+test("suspend/resume saves through PATCH and returns the stored record", async () => {
+  const calls: Calls = { gets: [], patches: [] };
+  const saved = { ...SUSPEND_ACTIVITY, suspend_date: "2026-11-05", resume_date: "2026-11-10" };
+  const result = await saveSuspendResume(
+    transportWith({ ok: true, data: envelope(saved) }, calls),
+    CONTEXT,
+    SUSPEND_RECORD,
+    { suspendDate: "2026-11-05", resumeDate: "2026-11-10" },
+  );
+  assert.equal(result.ok, true);
+  if (!result.ok) return;
+  assert.equal(result.data.suspendDate, "2026-11-05");
+  assert.equal(result.data.resumeDate, "2026-11-10");
+  assert.deepEqual(calls.patches, [
+    {
+      path: "/api/projects/project-1/p6/activities/A140",
+      request: {
+        contract_version: "p6-activity-master-api.v1",
+        expected_revision: 3,
+        suspend_date: "2026-11-05",
+        resume_date: "2026-11-10",
+      },
+    },
+  ]);
+});
+
+test("suspend/resume never reaches the network for an entry it can already reject", async () => {
+  const calls: Calls = { gets: [], patches: [] };
+  const result = await saveSuspendResume(
+    transportWith({ ok: true, data: envelope(SUSPEND_ACTIVITY) }, calls),
+    CONTEXT,
+    SUSPEND_RECORD,
+    { suspendDate: "nonsense", resumeDate: "" },
+  );
+  assert.equal(result.ok, false);
+  if (result.ok) return;
+  assert.equal(result.error.code, "INVALID_SUSPEND_DATE");
+  assert.deepEqual(calls.patches, []);
+
+  const blocked = await saveSuspendResume(
+    transportWith({ ok: true, data: envelope(SUSPEND_ACTIVITY) }, calls),
+    CONTEXT,
+    SUSPEND_RECORD,
+    { suspendDate: "2026-11-01", resumeDate: "" },
+  );
+  assert.equal(blocked.ok, false);
+  if (blocked.ok) return;
+  assert.equal(blocked.error.code, SUSPEND_RESUME_ERROR_CODES.notAfterActualStart);
+  assert.deepEqual(calls.patches, []);
+});
+
+test("suspend/resume reports an unavailable PATCH and a rejected server rule by their codes", async () => {
+  const noPatch = await saveSuspendResume(
+    transportWith({ ok: true, data: envelope(SUSPEND_ACTIVITY) }, { gets: [], patches: [] }, false),
+    CONTEXT,
+    SUSPEND_RECORD,
+    { suspendDate: "2026-11-05", resumeDate: "2026-11-10" },
+  );
+  assert.equal(noPatch.ok, false);
+  if (noPatch.ok) return;
+  assert.equal(noPatch.error.code, "PROGRESS_TRANSPORT_UNAVAILABLE");
+
+  const rejected: ApiResult<never> = {
+    ok: false,
+    error: {
+      code: SUSPEND_RESUME_ERROR_CODES.notBeforeActualFinish,
+      retryable: false,
+      message_key: "error.request.invalid",
+      available_actions: [],
+    },
+  };
+  const calls: Calls = { gets: [], patches: [] };
+  const transport: ApiTransport = {
+    async get() {
+      return { ok: true, data: envelope(SUSPEND_ACTIVITY) } as ApiResult<never>;
+    },
+    async post() {
+      throw new Error("suspend/resume must not POST");
+    },
+    async patch() {
+      calls.patches.push({ path: "patched", request: null });
+      return rejected;
+    },
+  };
+  const result = await saveSuspendResume(
+    transport,
+    CONTEXT,
+    SUSPEND_RECORD,
+    { suspendDate: "2026-11-05", resumeDate: "2026-11-10" },
+  );
+  assert.equal(result, rejected);
+  assert.equal(calls.patches.length, 1);
+});
+

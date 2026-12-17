@@ -1,0 +1,85 @@
+{
+  "contract": "cubi-table-layout-line-numbers-prefs-v26.v1",
+  "baseUrl": "http://127.0.0.1:4518",
+  "gitHead": "e7840f4248ec3b5cd21dbd529eaf393eff33d690",
+  "testedCodeSha": "c7d356ee0a2d6d6ff6232a145c11da17a0a71d02",
+  "evidenceCommitSha": null,
+  "capturedAt": "2026-12-01T13:19:07.247Z",
+  "helpTopics": [
+    "https://docs.oracle.com/cd/G48902_01/client_help/en_US/51388.htm",
+    "https://docs.oracle.com/cd/G48902_01/client_help/en_US/change_activity_table_font_color_and_row_height.htm",
+    "https://docs.oracle.com/cd/G48902_01/client_help/en_US/define_user_preferences.htm"
+  ],
+  "scenarios": [
+    {
+      "id": "01",
+      "name": "View > Line Numbers adds a fixed # column that numbers visible activity rows",
+      "status": "pass",
+      "at": "2026-12-01T13:19:13.038Z",
+      "activityRows": 14,
+      "bands": 7,
+      "width": 37
+    },
+    {
+      "id": "02",
+      "name": "collapsing and expanding a grouping band renumbers the visible rows",
+      "status": "pass",
+      "at": "2026-12-01T13:19:15.208Z",
+      "collapsed": 0,
+      "restored": 14
+    },
+    {
+      "id": "03",
+      "name": "the context menu and toolbar toggle the same saved line-number state",
+      "status": "pass",
+      "at": "2026-12-01T13:19:21.824Z",
+      "revision": 4,
+      "rows": 14
+    },
+    {
+      "id": "04",
+      "name": "Table Font and Row applies a height only in Fixed mode and locks the field otherwise",
+      "status": "pass",
+      "at": "2026-12-01T13:19:28.602Z",
+      "baselineHeight": "18px",
+      "fixedHeight": "30px",
+      "renderedRow": 31
+    },
+    {
+      "id": "05",
+      "name": "User Preferences shares the table block, toggles line numbers and resets the band only",
+      "status": "fail",
+      "at": "2026-12-01T13:19:28.940Z",
+      "error": "Error: ASSERTION_FAILED: WBS band fieldset is missing: قلم و رنگ جدول | ارتفاع ردیف | قالب باند WBS | نمایش\n    at assert (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/table-layout-line-numbers-prefs-v26.mjs:71:25)\n    at file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/table-layout-line-numbers-prefs-v26.mjs:487:7\n    at async scenario (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/table-layout-line-numbers-prefs-v26.mjs:82:22)\n    at async main (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/table-layout-line-numbers-prefs-v26.mjs:482:5)\n    at async file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/table-layout-line-numbers-prefs-v26.mjs:579:1"
+    }
+  ],
+  "screenshots": [
+    "01-line-numbers-en-1440.png",
+    "02-line-numbers-renumber-en-1440.png",
+    "03-line-numbers-context-toolbar-reload-en-1440.png",
+    "04-row-height-keep-locked-en-1440.png",
+    "04-row-height-modes-en-1440.png"
+  ],
+  "knownGaps": [
+    {
+      "id": "row-line-limit",
+      "detail": "Version 26 documents an optional 'Do not exceed X lines per row' limit in Optimize by content. CUBI optimises by content without a line cap; recorded in the compliance matrix as a remaining gap.",
+      "owner": "backlog"
+    },
+    {
+      "id": "group-band-numbering",
+      "detail": "Line numbers count activity rows; grouping band rows show an empty number cell. Version 26 Help says numbering applies to visible rows and does not state how bands are numbered, so this is recorded as a CUBI presentation choice.",
+      "owner": "documented"
+    },
+    {
+      "id": "preferences-scope",
+      "detail": "Version 26 User Preferences also carries Time Units, Dates, Currency, Email, Assistance, Application, Password, Resource Analysis, Calculations, Startup Filters and Personal Information. CUBI User Preferences is the layout preference set (table and WBS band) for this web runtime; account-level formats live outside the Activities window.",
+      "owner": "documented"
+    }
+  ],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "passed": 4,
+  "failed": 1
+}

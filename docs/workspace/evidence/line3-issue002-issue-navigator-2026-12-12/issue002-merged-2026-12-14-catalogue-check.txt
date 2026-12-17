@@ -1,0 +1,4 @@
+ISSUE-002 shortcut catalogue --check — head f643a3fd7
+ran_utc=2026-12-13T23:19:55Z
+CHECK OK: 26 shortcut rows match DESKTOP_SHORTCUTS.
+CATALOGUE_EXIT=0

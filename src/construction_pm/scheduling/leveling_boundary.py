@@ -112,12 +112,12 @@ class SchedulerLevelingInput:
         )
 
 
-def _map_priority_list(options: ScheduleOptions) -> tuple[LevelingPriority, ...]:
-    """Map typed P6 PriorityList entries to the existing Shared Core contract."""
-    if options.priority_list is None:
-        return ()
-
-    supported = {
+# The Leveling Priorities fields the persisted leveling slice can sort by
+# (Help G57535-02 Ch.6, printed p.37). The Level Resources catalogue publishes
+# this set as ``engine_applied`` so the dialog can state which of the thirteen
+# Help rows the engine cannot apply yet instead of failing at run time.
+SCHEDULER_LEVELING_PRIORITY_FIELDS = frozenset(
+    {
         "activity_id",
         "activity_priority",
         "early_start",
@@ -127,6 +127,15 @@ def _map_priority_list(options: ScheduleOptions) -> tuple[LevelingPriority, ...]
         "free_float",
         "total_float",
     }
+)
+
+
+def _map_priority_list(options: ScheduleOptions) -> tuple[LevelingPriority, ...]:
+    """Map typed P6 PriorityList entries to the existing Shared Core contract."""
+    if options.priority_list is None:
+        return ()
+
+    supported = SCHEDULER_LEVELING_PRIORITY_FIELDS
     priorities: list[LevelingPriority] = []
     for item in options.priority_list:
         field_name = item.field_name.strip().lower().replace(" ", "_")

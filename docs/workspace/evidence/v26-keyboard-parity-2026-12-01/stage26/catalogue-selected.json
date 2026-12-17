@@ -1,0 +1,199 @@
+{
+  "at": "2026-12-01T20:11:26.404Z",
+  "precondition": {
+    "clicked": "A100",
+    "selected": 1,
+    "selectedId": "A100"
+  },
+  "grid_selection_while_dialog_open": 1,
+  "dialog_open": true,
+  "dialog_via": "f1",
+  "rows": [
+    {
+      "id": "shortcut.new",
+      "keys": "Ctrl+N",
+      "unavailable": false,
+      "reason": ""
+    },
+    {
+      "id": "shortcut.open",
+      "keys": "Ctrl+O",
+      "unavailable": false,
+      "reason": ""
+    },
+    {
+      "id": "shortcut.close-window",
+      "keys": "Ctrl+W",
+      "unavailable": false,
+      "reason": ""
+    },
+    {
+      "id": "shortcut.print",
+      "keys": "Ctrl+P",
+      "unavailable": false,
+      "reason": ""
+    },
+    {
+      "id": "shortcut.save-layout",
+      "keys": "Ctrl+S",
+      "unavailable": false,
+      "reason": ""
+    },
+    {
+      "id": "shortcut.refresh",
+      "keys": "F5",
+      "unavailable": false,
+      "reason": ""
+    },
+    {
+      "id": "shortcut.help",
+      "keys": "F1",
+      "unavailable": false,
+      "reason": ""
+    },
+    {
+      "id": "shortcut.about",
+      "keys": "—",
+      "unavailable": false,
+      "reason": ""
+    },
+    {
+      "id": "shortcut.window.project",
+      "keys": "Alt+1",
+      "unavailable": false,
+      "reason": ""
+    },
+    {
+      "id": "shortcut.window.schedule",
+      "keys": "Alt+2",
+      "unavailable": false,
+      "reason": ""
+    },
+    {
+      "id": "shortcut.window.assignments",
+      "keys": "Alt+3",
+      "unavailable": false,
+      "reason": ""
+    },
+    {
+      "id": "shortcut.window.roles",
+      "keys": "Alt+4",
+      "unavailable": false,
+      "reason": ""
+    },
+    {
+      "id": "shortcut.window.administration",
+      "keys": "Alt+5",
+      "unavailable": false,
+      "reason": ""
+    },
+    {
+      "id": "shortcut.undo",
+      "keys": "Ctrl+Z",
+      "unavailable": false,
+      "reason": ""
+    },
+    {
+      "id": "shortcut.redo",
+      "keys": "Ctrl+Y",
+      "unavailable": true,
+      "reason": "Unavailable — No layout change to reapply"
+    },
+    {
+      "id": "shortcut.cut",
+      "keys": "Ctrl+X",
+      "unavailable": false,
+      "reason": ""
+    },
+    {
+      "id": "shortcut.copy",
+      "keys": "Ctrl+C",
+      "unavailable": false,
+      "reason": ""
+    },
+    {
+      "id": "shortcut.paste",
+      "keys": "Ctrl+V",
+      "unavailable": true,
+      "reason": "Unavailable — Copy or cut an activity first; the clipboard is empty"
+    },
+    {
+      "id": "shortcut.delete",
+      "keys": "Del",
+      "unavailable": false,
+      "reason": ""
+    },
+    {
+      "id": "shortcut.insert",
+      "keys": "Ins",
+      "unavailable": false,
+      "reason": ""
+    },
+    {
+      "id": "shortcut.find",
+      "keys": "Ctrl+F",
+      "unavailable": false,
+      "reason": ""
+    },
+    {
+      "id": "shortcut.select-all",
+      "keys": "Ctrl+A",
+      "unavailable": false,
+      "reason": ""
+    },
+    {
+      "id": "shortcut.find-next",
+      "keys": "F3",
+      "unavailable": true,
+      "reason": "Unavailable — Find Next needs a result set from the current filter"
+    },
+    {
+      "id": "shortcut.refresh-ctrl-r",
+      "keys": "Ctrl+R",
+      "unavailable": true,
+      "reason": "Unavailable — Ctrl+R is reserved by the browser for reload; use F5 or the Refres"
+    },
+    {
+      "id": "shortcut.schedule",
+      "keys": "F9",
+      "unavailable": false,
+      "reason": ""
+    },
+    {
+      "id": "shortcut.schedule-options",
+      "keys": "Shift+F9",
+      "unavailable": false,
+      "reason": ""
+    },
+    {
+      "id": "shortcut.leveling",
+      "keys": "F7",
+      "unavailable": true,
+      "reason": "Unavailable — Resource leveling is not available in this workspace yet"
+    },
+    {
+      "id": "shortcut.commit",
+      "keys": "F10",
+      "unavailable": true,
+      "reason": "Unavailable — There is no staged edit to commit"
+    },
+    {
+      "id": "shortcut.expand-all",
+      "keys": "Ctrl+Num +",
+      "unavailable": false,
+      "reason": ""
+    },
+    {
+      "id": "shortcut.collapse-all",
+      "keys": "Ctrl+Num -",
+      "unavailable": false,
+      "reason": ""
+    },
+    {
+      "id": "shortcut.documentation",
+      "keys": "Ctrl+F1",
+      "unavailable": false,
+      "reason": ""
+    }
+  ]
+}

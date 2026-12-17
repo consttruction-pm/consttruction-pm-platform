@@ -1,0 +1,20 @@
+DOC-002 hosted CI record for head 8f8ff3bf0
+collected_utc=2026-12-14T22:39:13Z
+checks_seen=8 not_green=1
+status_rollup_state=failure
+
+checks (name / result / duration / url):
+  Vercel – cubi-web-preview | fail | 0 | https://vercel.com/foroughichamshir-7811?upgradeToPro=github-private-org-to-hobby
+  test (3.11) | pass | 15m21s | https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49406169106/job/152068831308
+  test (3.12) | pass | 16m23s | https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49406169106/job/152068831834
+  test (3.13) | pass | 14m41s | https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49406169106/job/152068831870
+  typecheck (apps/client-sync) | pass | 40s | https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49406169285/job/152068834849
+  typecheck (apps/desktop) | pass | 43s | https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49406169285/job/152068846829
+  typecheck (apps/mobile) | pass | 39s | https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49406169285/job/152068835015
+  typecheck (apps/web) | pass | 1m57s | https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49406169285/job/152068839052
+
+commit statuses (the Vercel projects report here, not in the check list):
+  Vercel – cubi-web-preview | failure | Cannot deploy from a private GitHub organization repository on the Hobby plan
+
+note=gh pr checks lists only Actions jobs and the branch's own Vercel project; the other two
+Vercel contexts belong to other projects and are recorded here as project state.

@@ -1,0 +1,24 @@
+# head 48a72f773244cde92eb0a265b6cf9c59bb658c2f - the client gates that ship the combinator fix
+
+HEAD 48a72f773244cde92eb0a265b6cf9c59bb658c2f START 20:02:37
+TYPECHECK rc=126 0 ts-errors at 20:02:46
+NPMTEST rc=0 at 20:09:38
+ℹ tests 2168
+ℹ pass 2168
+ℹ fail 0
+ℹ skipped 0
+ℹ tests 16
+ℹ pass 16
+ℹ fail 0
+ℹ skipped 0
+BUILD rc=0 at 20:12:44
+-rw-r--r-- 1 SAAM FF 197121 5302548 Dec 13 20:12 C:/Users/SAAM FF/Documents/GitHub/cubi-util002c/apps/web/dist/web/src/main.bundle.js
+BUNDLE 5302548 bytes sha256 12ad3d3298f1b26d76ac0ea741a0f8d33bfbdfc9cc2fd175cd9e37b4e050076c
+CLIENT-ALL-DONE 20:12:52
+
+# TYPECHECK ABOVE IS NOT THE MEASUREMENT. npm run typecheck exited 126 with
+# "/usr/bin/env: 'bash': Permission denied" after 9 seconds, so tsc never ran and the grep printed a
+# vacuous 0. The gate was re-run with the shell spawn removed:
+#   node node_modules/typescript/bin/tsc --noEmit  -> rc=0, 0 lines containing "error TS"
+# (typecheck-direct.log). npm test itself compiles tsconfig.test.json first, so the test-tree
+# typecheck is independently proven by that rc=0.

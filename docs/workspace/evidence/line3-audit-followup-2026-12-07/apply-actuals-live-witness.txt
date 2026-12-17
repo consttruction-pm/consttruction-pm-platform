@@ -1,0 +1,908 @@
+==============================================================================
+PRO-002 Apply Actuals - live witness over the composed application
+generated: 2026-12-09 11:51 by  PYTHONPATH=src AA_BODIES_OUT=$AA_BODIES_OUT py -3 docs/workspace/evidence/line3-audit-followup-2026-12-07/apply-actuals-live-witness.py
+repo head: 8c3c84d58
+namespace: /api/projects/P-1/p6/apply-actuals   project: P-1   tenant: T-1
+==============================================================================
+
+--- 1. GET /p6/apply-actuals (the row)
+{
+  "body": {
+    "contract_version": "p6-apply-actuals.v1",
+    "current_data_date": "2026-10-31",
+    "data_date_modes": [
+      {
+        "label_en": "Each project uses its own new data date",
+        "value": "per_project"
+      },
+      {
+        "label_en": "The same new data date for all projects",
+        "value": "shared"
+      }
+    ],
+    "help": {
+      "auto_compute": "G57535-02 Ch.4 'Specify how resources report hours', printed 'Page 16 of 61'",
+      "data_date": "G57535-02 job-service/dialog notes: 'Apply actuals: Each open project's data date is used. The Apply Actuals dialog box includes a \u2026 project's data date from this dialog box before applying actuals', printed 'Page 7 of 18'",
+      "dialog": "G57535-02 Ch.14 'Apply Actuals dialog box', printed 'Page 12 of 187'",
+      "job_service": "G57535-02 Ch.11 job services: 'For Apply Actuals jobs, the activity remaining duration is calculated based on the setting in the Apply Actuals dialog box', printed 'Page 14 of 31'",
+      "privilege": "Admin > Project 'Apply Actuals option \u2026 enable users to apply actuals to activities in a project', committed inside G57535-02 Ch.12 at p.489",
+      "procedure": "G57535-02 Ch.6 'Apply actuals' steps 1-5, printed 'Page 16 of 61' and 'Page 17 of 61'"
+    },
+    "kind": "p6_apply_actuals_row",
+    "last_run": null,
+    "period_candidates": [
+      "2026-11-30",
+      "2026-12-31"
+    ],
+    "period_count": 3,
+    "planned_start": "2026-10-01",
+    "project_id": "P-1",
+    "project_name": "RPS Plant",
+    "project_name_source": "session",
+    "recalculate_modes": [
+      {
+        "label_en": "Based on activity duration type",
+        "value": "by_duration_type"
+      },
+      {
+        "label_en": "Always recalculate (Fixed Units / Fixed Units & Time)",
+        "value": "always"
+      }
+    ],
+    "schedule_mode": "DATE_BASED",
+    "scope": {
+      "project_id": "P-1",
+      "project_revision": 7,
+      "tenant_id": "T-1"
+    },
+    "settings_present": true,
+    "settings_revision": 1
+  },
+  "status": "200 OK"
+}
+   current data date: 2026-10-31   settings revision: 1
+   period ends the arrows offer: ['2026-11-30', '2026-12-31']
+
+--- 2. GET /p6/apply-actuals/catalogue
+{
+  "body": {
+    "contract_version": "p6-apply-actuals.v1",
+    "data_date_modes": [
+      "per_project",
+      "shared"
+    ],
+    "duration_type_branches": {
+      "always_recalculate": "every activity uses the units-driven branch",
+      "duration_driven": [
+        "Fixed Duration & Units",
+        "Fixed Duration & Units/Time"
+      ],
+      "units_driven": [
+        "Fixed Units",
+        "Fixed Units/Time"
+      ]
+    },
+    "help": {
+      "auto_compute": "G57535-02 Ch.4 'Specify how resources report hours', printed 'Page 16 of 61'",
+      "data_date": "G57535-02 job-service/dialog notes: 'Apply actuals: Each open project's data date is used. The Apply Actuals dialog box includes a \u2026 project's data date from this dialog box before applying actuals', printed 'Page 7 of 18'",
+      "dialog": "G57535-02 Ch.14 'Apply Actuals dialog box', printed 'Page 12 of 187'",
+      "job_service": "G57535-02 Ch.11 job services: 'For Apply Actuals jobs, the activity remaining duration is calculated based on the setting in the Apply Actuals dialog box', printed 'Page 14 of 31'",
+      "privilege": "Admin > Project 'Apply Actuals option \u2026 enable users to apply actuals to activities in a project', committed inside G57535-02 Ch.12 at p.489",
+      "procedure": "G57535-02 Ch.6 'Apply actuals' steps 1-5, printed 'Page 16 of 61' and 'Page 17 of 61'"
+    },
+    "immutability": "apply_actuals_runs has no update and no delete; a period is applied once, and a corrected run is a new run",
+    "kind": "p6_apply_actuals_catalogue",
+    "limitations": [
+      "APPLY_ACTUALS_PROGRESS_BASIS_MISSING",
+      "APPLY_ACTUALS_UNITS_PER_TIME_MISSING",
+      "APPLY_ACTUALS_WORKING_DAY_CALENDAR_UNBOUND",
+      "PERCENT_COMPLETE_LEFT_AS_ENTERED",
+      "PROJECT_OPTION_RECALCULATE_ACTUAL_UNITS_AND_COST_ABSENT",
+      "APPLY_ACTUALS_TIMESHEET_ANCHORS_ARE_PERIOD_ENDS",
+      "APPLY_ACTUALS_ASSIGNMENT_BUCKETS_NOT_REWRITTEN"
+    ],
+    "progress_bases": [
+      "BASIS_ASSIGNMENT_UNITS",
+      "BASIS_PERCENT_COMPLETE",
+      "BASIS_ELAPSED_WORKING_DAYS",
+      "BASIS_NO_PROGRESS"
+    ],
+    "recalculate_modes": [
+      "by_duration_type",
+      "always"
+    ]
+  },
+  "status": "200 OK"
+}
+
+--- 3. POST /p6/apply-actuals/plan
+{
+  "body": {
+    "request": {
+      "data_date_mode": "per_project",
+      "expected_settings_revision": 1,
+      "new_data_date": "2026-11-30",
+      "recalculate_mode": "by_duration_type"
+    },
+    "response": {
+      "activities": [
+        {
+          "activity_id": "A1",
+          "actual_duration_days": 22,
+          "after": {
+            "actual_finish": null,
+            "actual_start": "2026-11-01",
+            "duration_type": "Fixed Units",
+            "duration_value": "10",
+            "percent_complete": null,
+            "percent_complete_type": "DURATION",
+            "remaining_duration": 4,
+            "remaining_start": "2026-12-01",
+            "status": "In Progress",
+            "status_code": "Planned"
+          },
+          "before": {
+            "actual_finish": null,
+            "actual_start": null,
+            "duration_type": "Fixed Units",
+            "duration_value": "10",
+            "percent_complete": null,
+            "percent_complete_type": "DURATION",
+            "remaining_duration": 10,
+            "remaining_start": null,
+            "status": "Not Started",
+            "status_code": "Planned"
+          },
+          "changed": true,
+          "duration_type": "Fixed Units",
+          "finished": false,
+          "formula": "remaining_is_remaining_units_over_units_per_time",
+          "limitations": [
+            "PERCENT_COMPLETE_LEFT_AS_ENTERED",
+            "PROJECT_OPTION_RECALCULATE_ACTUAL_UNITS_AND_COST_ABSENT"
+          ],
+          "name": "activity A1",
+          "prior_actual_units": "8",
+          "progress_basis": "BASIS_ASSIGNMENT_UNITS",
+          "progress_ratio": "0.6",
+          "remaining_duration": 4,
+          "remaining_units": "16",
+          "started": true,
+          "units_per_time": "4",
+          "window_actual_cost": "160",
+          "window_actual_units": "16",
+          "window_period_ids": [
+            "2026-11-01"
+          ]
+        },
+        {
+          "activity_id": "A2",
+          "actual_duration_days": 21,
+          "after": {
+            "actual_finish": null,
+            "actual_start": "2026-11-02",
+            "duration_type": "Fixed Duration & Units",
+            "duration_value": "25",
+            "percent_complete": null,
+            "percent_complete_type": "DURATION",
+            "remaining_duration": 4,
+            "remaining_start": "2026-12-01",
+            "status": "In Progress",
+            "status_code": "Planned"
+          },
+          "before": {
+            "actual_finish": null,
+            "actual_start": "2026-11-02",
+            "duration_type": "Fixed Duration & Units",
+            "duration_value": "25",
+            "percent_complete": null,
+            "percent_complete_type": "DURATION",
+            "remaining_duration": 25,
+            "remaining_start": null,
+            "status": "In Progress",
+            "status_code": "Planned"
+          },
+          "changed": true,
+          "duration_type": "Fixed Duration & Units",
+          "finished": false,
+          "formula": "remaining_is_duration_minus_actual_duration",
+          "limitations": [
+            "PERCENT_COMPLETE_LEFT_AS_ENTERED",
+            "PROJECT_OPTION_RECALCULATE_ACTUAL_UNITS_AND_COST_ABSENT"
+          ],
+          "name": "activity A2",
+          "prior_actual_units": "0",
+          "progress_basis": "BASIS_ELAPSED_WORKING_DAYS",
+          "progress_ratio": "0.84",
+          "remaining_duration": 4,
+          "remaining_units": null,
+          "started": false,
+          "units_per_time": null,
+          "window_actual_cost": "0",
+          "window_actual_units": "0",
+          "window_period_ids": [
+            "2026-11-01"
+          ]
+        },
+        {
+          "activity_id": "A3",
+          "actual_duration_days": 0,
+          "after": {
+            "actual_finish": null,
+            "actual_start": null,
+            "duration_type": "Fixed Duration & Units",
+            "duration_value": "5",
+            "percent_complete": null,
+            "percent_complete_type": "DURATION",
+            "remaining_duration": 5,
+            "remaining_start": null,
+            "status": "Not Started",
+            "status_code": "Planned"
+          },
+          "before": {
+            "actual_finish": null,
+            "actual_start": null,
+            "duration_type": "Fixed Duration & Units",
+            "duration_value": "5",
+            "percent_complete": null,
+            "percent_complete_type": "DURATION",
+            "remaining_duration": 5,
+            "remaining_start": null,
+            "status": "Not Started",
+            "status_code": "Planned"
+          },
+          "changed": false,
+          "duration_type": "Fixed Duration & Units",
+          "finished": false,
+          "formula": "remaining_is_duration_minus_actual_duration",
+          "limitations": [
+            "APPLY_ACTUALS_PROGRESS_BASIS_MISSING",
+            "PERCENT_COMPLETE_LEFT_AS_ENTERED",
+            "PROJECT_OPTION_RECALCULATE_ACTUAL_UNITS_AND_COST_ABSENT"
+          ],
+          "name": "activity A3",
+          "prior_actual_units": "0",
+          "progress_basis": "BASIS_NO_PROGRESS",
+          "progress_ratio": null,
+          "remaining_duration": 5,
+          "remaining_units": null,
+          "started": false,
+          "units_per_time": null,
+          "window_actual_cost": "0",
+          "window_actual_units": "0",
+          "window_period_ids": []
+        }
+      ],
+      "contract_version": "p6-apply-actuals.v1",
+      "data_date_mode": "per_project",
+      "help": {
+        "auto_compute": "G57535-02 Ch.4 'Specify how resources report hours', printed 'Page 16 of 61'",
+        "data_date": "G57535-02 job-service/dialog notes: 'Apply actuals: Each open project's data date is used. The Apply Actuals dialog box includes a \u2026 project's data date from this dialog box before applying actuals', printed 'Page 7 of 18'",
+        "dialog": "G57535-02 Ch.14 'Apply Actuals dialog box', printed 'Page 12 of 187'",
+        "job_service": "G57535-02 Ch.11 job services: 'For Apply Actuals jobs, the activity remaining duration is calculated based on the setting in the Apply Actuals dialog box', printed 'Page 14 of 31'",
+        "privilege": "Admin > Project 'Apply Actuals option \u2026 enable users to apply actuals to activities in a project', committed inside G57535-02 Ch.12 at p.489",
+        "procedure": "G57535-02 Ch.6 'Apply actuals' steps 1-5, printed 'Page 16 of 61' and 'Page 17 of 61'"
+      },
+      "kind": "p6_apply_actuals_plan",
+      "limitations": [
+        "APPLY_ACTUALS_PROGRESS_BASIS_MISSING",
+        "PERCENT_COMPLETE_LEFT_AS_ENTERED",
+        "PROJECT_OPTION_RECALCULATE_ACTUAL_UNITS_AND_COST_ABSENT",
+        "APPLY_ACTUALS_TIMESHEET_ANCHORS_ARE_PERIOD_ENDS",
+        "APPLY_ACTUALS_ASSIGNMENT_BUCKETS_NOT_REWRITTEN"
+      ],
+      "new_data_date": "2026-11-30",
+      "period_candidates": [
+        "2026-11-30",
+        "2026-12-31"
+      ],
+      "project": {
+        "current_data_date": "2026-10-31",
+        "planned_start": "2026-10-01",
+        "project_id": "P-1",
+        "project_name": "P-1"
+      },
+      "recalculate_mode": "by_duration_type",
+      "scope": {
+        "project_id": "P-1",
+        "project_revision": 7,
+        "tenant_id": "T-1"
+      },
+      "totals": {
+        "activities_changed": 2,
+        "activities_finished": 0,
+        "activities_in_window": 2,
+        "activities_started": 1,
+        "applied_actual_cost": "160",
+        "applied_actual_units": "16"
+      },
+      "window": {
+        "period_ids": [
+          "2026-11-01"
+        ],
+        "period_ids_applied_to": [
+          "2026-11-01"
+        ],
+        "periods": [
+          {
+            "end_date": "2026-11-30",
+            "name": "period 2026-11-01",
+            "period_id": "2026-11-01",
+            "start_date": "2026-11-01",
+            "status": "CLOSED"
+          }
+        ]
+      },
+      "writes": false
+    }
+  },
+  "status": "200 OK"
+}
+   writes: False
+   data date before/after the plan: 2026-10-31 / 2026-10-31
+   activity revisions before/after the plan: {'A1': 1, 'A2': 1, 'A3': 1} / {'A1': 1, 'A2': 1, 'A3': 1}
+   register rows before/after the plan: 0 / 0
+
+--- 4. POST /p6/apply-actuals/run
+{
+  "body": {
+    "actor_user_id": "witness",
+    "applied": {
+      "activities_updated": 2,
+      "data_date_moved_to": "2026-11-30",
+      "settings_revision": 2
+    },
+    "applied_period_ids": [
+      "2026-11-01"
+    ],
+    "content_sha256": "48957081d513f84b1aa057983af57af1872a96a9c141c7700a490caef3ff464a",
+    "contract_version": "p6-apply-actuals.v1",
+    "data_date_mode": "per_project",
+    "help": {
+      "auto_compute": "G57535-02 Ch.4 'Specify how resources report hours', printed 'Page 16 of 61'",
+      "data_date": "G57535-02 job-service/dialog notes: 'Apply actuals: Each open project's data date is used. The Apply Actuals dialog box includes a \u2026 project's data date from this dialog box before applying actuals', printed 'Page 7 of 18'",
+      "dialog": "G57535-02 Ch.14 'Apply Actuals dialog box', printed 'Page 12 of 187'",
+      "job_service": "G57535-02 Ch.11 job services: 'For Apply Actuals jobs, the activity remaining duration is calculated based on the setting in the Apply Actuals dialog box', printed 'Page 14 of 31'",
+      "privilege": "Admin > Project 'Apply Actuals option \u2026 enable users to apply actuals to activities in a project', committed inside G57535-02 Ch.12 at p.489",
+      "procedure": "G57535-02 Ch.6 'Apply actuals' steps 1-5, printed 'Page 16 of 61' and 'Page 17 of 61'"
+    },
+    "kind": "p6_apply_actuals_run",
+    "new_data_date": "2026-11-30",
+    "plan": {
+      "activities": [
+        {
+          "activity_id": "A1",
+          "actual_duration_days": 22,
+          "after": {
+            "actual_finish": null,
+            "actual_start": "2026-11-01",
+            "duration_type": "Fixed Units",
+            "duration_value": "10",
+            "percent_complete": null,
+            "percent_complete_type": "DURATION",
+            "remaining_duration": 4,
+            "remaining_start": "2026-12-01",
+            "status": "In Progress",
+            "status_code": "Planned"
+          },
+          "before": {
+            "actual_finish": null,
+            "actual_start": null,
+            "duration_type": "Fixed Units",
+            "duration_value": "10",
+            "percent_complete": null,
+            "percent_complete_type": "DURATION",
+            "remaining_duration": 10,
+            "remaining_start": null,
+            "status": "Not Started",
+            "status_code": "Planned"
+          },
+          "changed": true,
+          "duration_type": "Fixed Units",
+          "finished": false,
+          "formula": "remaining_is_remaining_units_over_units_per_time",
+          "limitations": [
+            "PERCENT_COMPLETE_LEFT_AS_ENTERED",
+            "PROJECT_OPTION_RECALCULATE_ACTUAL_UNITS_AND_COST_ABSENT"
+          ],
+          "name": "activity A1",
+          "prior_actual_units": "8",
+          "progress_basis": "BASIS_ASSIGNMENT_UNITS",
+          "progress_ratio": "0.6",
+          "remaining_duration": 4,
+          "remaining_units": "16",
+          "started": true,
+          "units_per_time": "4",
+          "window_actual_cost": "160",
+          "window_actual_units": "16",
+          "window_period_ids": [
+            "2026-11-01"
+          ]
+        },
+        {
+          "activity_id": "A2",
+          "actual_duration_days": 21,
+          "after": {
+            "actual_finish": null,
+            "actual_start": "2026-11-02",
+            "duration_type": "Fixed Duration & Units",
+            "duration_value": "25",
+            "percent_complete": null,
+            "percent_complete_type": "DURATION",
+            "remaining_duration": 4,
+            "remaining_start": "2026-12-01",
+            "status": "In Progress",
+            "status_code": "Planned"
+          },
+          "before": {
+            "actual_finish": null,
+            "actual_start": "2026-11-02",
+            "duration_type": "Fixed Duration & Units",
+            "duration_value": "25",
+            "percent_complete": null,
+            "percent_complete_type": "DURATION",
+            "remaining_duration": 25,
+            "remaining_start": null,
+            "status": "In Progress",
+            "status_code": "Planned"
+          },
+          "changed": true,
+          "duration_type": "Fixed Duration & Units",
+          "finished": false,
+          "formula": "remaining_is_duration_minus_actual_duration",
+          "limitations": [
+            "PERCENT_COMPLETE_LEFT_AS_ENTERED",
+            "PROJECT_OPTION_RECALCULATE_ACTUAL_UNITS_AND_COST_ABSENT"
+          ],
+          "name": "activity A2",
+          "prior_actual_units": "0",
+          "progress_basis": "BASIS_ELAPSED_WORKING_DAYS",
+          "progress_ratio": "0.84",
+          "remaining_duration": 4,
+          "remaining_units": null,
+          "started": false,
+          "units_per_time": null,
+          "window_actual_cost": "0",
+          "window_actual_units": "0",
+          "window_period_ids": [
+            "2026-11-01"
+          ]
+        },
+        {
+          "activity_id": "A3",
+          "actual_duration_days": 0,
+          "after": {
+            "actual_finish": null,
+            "actual_start": null,
+            "duration_type": "Fixed Duration & Units",
+            "duration_value": "5",
+            "percent_complete": null,
+            "percent_complete_type": "DURATION",
+            "remaining_duration": 5,
+            "remaining_start": null,
+            "status": "Not Started",
+            "status_code": "Planned"
+          },
+          "before": {
+            "actual_finish": null,
+            "actual_start": null,
+            "duration_type": "Fixed Duration & Units",
+            "duration_value": "5",
+            "percent_complete": null,
+            "percent_complete_type": "DURATION",
+            "remaining_duration": 5,
+            "remaining_start": null,
+            "status": "Not Started",
+            "status_code": "Planned"
+          },
+          "changed": false,
+          "duration_type": "Fixed Duration & Units",
+          "finished": false,
+          "formula": "remaining_is_duration_minus_actual_duration",
+          "limitations": [
+            "APPLY_ACTUALS_PROGRESS_BASIS_MISSING",
+            "PERCENT_COMPLETE_LEFT_AS_ENTERED",
+            "PROJECT_OPTION_RECALCULATE_ACTUAL_UNITS_AND_COST_ABSENT"
+          ],
+          "name": "activity A3",
+          "prior_actual_units": "0",
+          "progress_basis": "BASIS_NO_PROGRESS",
+          "progress_ratio": null,
+          "remaining_duration": 5,
+          "remaining_units": null,
+          "started": false,
+          "units_per_time": null,
+          "window_actual_cost": "0",
+          "window_actual_units": "0",
+          "window_period_ids": []
+        }
+      ],
+      "contract_version": "p6-apply-actuals.v1",
+      "data_date_mode": "per_project",
+      "help": {
+        "auto_compute": "G57535-02 Ch.4 'Specify how resources report hours', printed 'Page 16 of 61'",
+        "data_date": "G57535-02 job-service/dialog notes: 'Apply actuals: Each open project's data date is used. The Apply Actuals dialog box includes a \u2026 project's data date from this dialog box before applying actuals', printed 'Page 7 of 18'",
+        "dialog": "G57535-02 Ch.14 'Apply Actuals dialog box', printed 'Page 12 of 187'",
+        "job_service": "G57535-02 Ch.11 job services: 'For Apply Actuals jobs, the activity remaining duration is calculated based on the setting in the Apply Actuals dialog box', printed 'Page 14 of 31'",
+        "privilege": "Admin > Project 'Apply Actuals option \u2026 enable users to apply actuals to activities in a project', committed inside G57535-02 Ch.12 at p.489",
+        "procedure": "G57535-02 Ch.6 'Apply actuals' steps 1-5, printed 'Page 16 of 61' and 'Page 17 of 61'"
+      },
+      "kind": "p6_apply_actuals_plan",
+      "limitations": [
+        "APPLY_ACTUALS_PROGRESS_BASIS_MISSING",
+        "PERCENT_COMPLETE_LEFT_AS_ENTERED",
+        "PROJECT_OPTION_RECALCULATE_ACTUAL_UNITS_AND_COST_ABSENT",
+        "APPLY_ACTUALS_TIMESHEET_ANCHORS_ARE_PERIOD_ENDS",
+        "APPLY_ACTUALS_ASSIGNMENT_BUCKETS_NOT_REWRITTEN"
+      ],
+      "new_data_date": "2026-11-30",
+      "period_candidates": [
+        "2026-11-30",
+        "2026-12-31"
+      ],
+      "project": {
+        "current_data_date": "2026-10-31",
+        "planned_start": "2026-10-01",
+        "project_id": "P-1",
+        "project_name": "P-1"
+      },
+      "recalculate_mode": "by_duration_type",
+      "scope": {
+        "project_id": "P-1",
+        "project_revision": 7,
+        "tenant_id": "T-1"
+      },
+      "totals": {
+        "activities_changed": 2,
+        "activities_finished": 0,
+        "activities_in_window": 2,
+        "activities_started": 1,
+        "applied_actual_cost": "160",
+        "applied_actual_units": "16"
+      },
+      "window": {
+        "period_ids": [
+          "2026-11-01"
+        ],
+        "period_ids_applied_to": [
+          "2026-11-01"
+        ],
+        "periods": [
+          {
+            "end_date": "2026-11-30",
+            "name": "period 2026-11-01",
+            "period_id": "2026-11-01",
+            "start_date": "2026-11-01",
+            "status": "CLOSED"
+          }
+        ]
+      }
+    },
+    "previous_data_date": "2026-10-31",
+    "recalculate_mode": "by_duration_type",
+    "requested_at": "2026-12-01T09:00:05+00:00",
+    "run_id": "aa-a2259b6ae301e2a2055bf9dc",
+    "scope": {
+      "project_id": "P-1",
+      "project_revision": 7,
+      "tenant_id": "T-1"
+    },
+    "settings_revision": 2,
+    "totals": {
+      "activities_changed": 2,
+      "activities_finished": 0,
+      "activities_in_window": 2,
+      "activities_started": 1,
+      "applied_actual_cost": "160",
+      "applied_actual_units": "16"
+    },
+    "updated_activity_ids": [
+      "A1",
+      "A2"
+    ]
+  },
+  "status": "200 OK"
+}
+   data date after the run: 2026-11-30 (asked for 2026-11-30)
+   activity revisions after the run: {'A1': 2, 'A2': 2, 'A3': 1}
+   applied periods: ['2026-11-01']
+   register rows after the run: 1
+   A1 (Fixed Units, changed=True, formula=remaining_is_remaining_units_over_units_per_time): planned status=In Progress/Planned remaining=4@2026-12-01 actuals=2026-11-01..None
+                stored  status=In Progress/Planned remaining=4@2026-12-01 actuals=2026-11-01..None
+                plan equals the stored row: True
+   A2 (Fixed Duration & Units, changed=True, formula=remaining_is_duration_minus_actual_duration): planned status=In Progress/Planned remaining=4@2026-12-01 actuals=2026-11-02..None
+                stored  status=In Progress/Planned remaining=4@2026-12-01 actuals=2026-11-02..None
+                plan equals the stored row: True
+   A3 (Fixed Duration & Units, changed=False, formula=remaining_is_duration_minus_actual_duration): planned status=Not Started/Planned remaining=5@None actuals=None..None
+                stored  status=Not Started/Planned remaining=5@None actuals=None..None
+                plan equals the stored row: True
+
+--- 5. GET /p6/apply-actuals/runs?limit=50
+{
+  "body": {
+    "contract_version": "p6-apply-actuals.v1",
+    "count": 1,
+    "kind": "p6_apply_actuals_run_list",
+    "runs": [
+      {
+        "activities_changed": 2,
+        "actor_user_id": "witness",
+        "applied_actual_cost": "160",
+        "applied_actual_units": "16",
+        "content_sha256": "48957081d513f84b1aa057983af57af1872a96a9c141c7700a490caef3ff464a",
+        "data_date_mode": "per_project",
+        "new_data_date": "2026-11-30",
+        "previous_data_date": "2026-10-31",
+        "recalculate_mode": "by_duration_type",
+        "requested_at": "2026-12-01T09:00:05+00:00",
+        "run_id": "aa-a2259b6ae301e2a2055bf9dc",
+        "settings_revision": 2
+      }
+    ],
+    "scope": {
+      "project_id": "P-1",
+      "project_revision": 7,
+      "tenant_id": "T-1"
+    }
+  },
+  "status": "200 OK"
+}
+
+   GET /p6/apply-actuals/runs/aa-a2259b6ae301e2a2055bf9dc: 200 OK
+   stored content_sha256: 48957081d513f84b1aa057983af57af1872a96a9c141c7700a490caef3ff464a
+   recomputed over the digest input the register keeps: 48957081d513f84b1aa057983af57af1872a96a9c141c7700a490caef3ff464a
+   verified against the receipt the endpoint answered: True
+
+--- 6. POST /p6/apply-actuals/run (same period again)
+{
+  "body": {
+    "available_actions": [],
+    "code": "APPLY_ACTUALS_DATA_DATE_NOT_FORWARD",
+    "contract_version": "p6-apply-actuals.v1",
+    "details": {
+      "detail": {
+        "current_data_date": "2026-11-30",
+        "new_data_date": "2026-11-30"
+      }
+    },
+    "message_key": "error.apply_actuals.data_date_not_forward",
+    "retryable": false
+  },
+  "status": "400 Bad Request"
+}
+   data date is still: 2026-11-30
+   register rows are still: 1
+
+--- 7. POST /p6/apply-actuals/run (spent revision)
+{
+  "body": {
+    "available_actions": [],
+    "code": "APPLY_ACTUALS_SETTINGS_STALE",
+    "contract_version": "p6-apply-actuals.v1",
+    "details": {
+      "detail": {
+        "expected_settings_revision": 1,
+        "record_revision": 2
+      }
+    },
+    "message_key": "error.apply_actuals.settings_stale",
+    "retryable": false
+  },
+  "status": "409 Conflict"
+}
+
+--- 8. GET /p6/apply-actuals (re-read after the run)
+{
+  "body": {
+    "contract_version": "p6-apply-actuals.v1",
+    "current_data_date": "2026-11-30",
+    "data_date_modes": [
+      {
+        "label_en": "Each project uses its own new data date",
+        "value": "per_project"
+      },
+      {
+        "label_en": "The same new data date for all projects",
+        "value": "shared"
+      }
+    ],
+    "help": {
+      "auto_compute": "G57535-02 Ch.4 'Specify how resources report hours', printed 'Page 16 of 61'",
+      "data_date": "G57535-02 job-service/dialog notes: 'Apply actuals: Each open project's data date is used. The Apply Actuals dialog box includes a \u2026 project's data date from this dialog box before applying actuals', printed 'Page 7 of 18'",
+      "dialog": "G57535-02 Ch.14 'Apply Actuals dialog box', printed 'Page 12 of 187'",
+      "job_service": "G57535-02 Ch.11 job services: 'For Apply Actuals jobs, the activity remaining duration is calculated based on the setting in the Apply Actuals dialog box', printed 'Page 14 of 31'",
+      "privilege": "Admin > Project 'Apply Actuals option \u2026 enable users to apply actuals to activities in a project', committed inside G57535-02 Ch.12 at p.489",
+      "procedure": "G57535-02 Ch.6 'Apply actuals' steps 1-5, printed 'Page 16 of 61' and 'Page 17 of 61'"
+    },
+    "kind": "p6_apply_actuals_row",
+    "last_run": {
+      "activities_changed": 2,
+      "actor_user_id": "witness",
+      "applied_actual_cost": "160",
+      "applied_actual_units": "16",
+      "content_sha256": "48957081d513f84b1aa057983af57af1872a96a9c141c7700a490caef3ff464a",
+      "data_date_mode": "per_project",
+      "new_data_date": "2026-11-30",
+      "previous_data_date": "2026-10-31",
+      "recalculate_mode": "by_duration_type",
+      "requested_at": "2026-12-01T09:00:05+00:00",
+      "run_id": "aa-a2259b6ae301e2a2055bf9dc",
+      "settings_revision": 2
+    },
+    "period_candidates": [
+      "2026-12-31"
+    ],
+    "period_count": 3,
+    "planned_start": "2026-10-01",
+    "project_id": "P-1",
+    "project_name": "P-1",
+    "project_name_source": "project_id_fallback",
+    "recalculate_modes": [
+      {
+        "label_en": "Based on activity duration type",
+        "value": "by_duration_type"
+      },
+      {
+        "label_en": "Always recalculate (Fixed Units / Fixed Units & Time)",
+        "value": "always"
+      }
+    ],
+    "schedule_mode": "DATE_BASED",
+    "scope": {
+      "project_id": "P-1",
+      "project_revision": 7,
+      "tenant_id": "T-1"
+    },
+    "settings_present": true,
+    "settings_revision": 2
+  },
+  "status": "200 OK"
+}
+   settings revision: 1 -> 2
+   period candidates: ['2026-11-30', '2026-12-31'] -> ['2026-12-31']
+   last run on the row: aa-a2259b6ae301e2a2055bf9dc
+
+--- 9. GET /p6/apply-actuals as a viewer
+{
+  "body": {
+    "contract_version": "p6-apply-actuals.v1",
+    "current_data_date": "2026-11-30",
+    "data_date_modes": [
+      {
+        "label_en": "Each project uses its own new data date",
+        "value": "per_project"
+      },
+      {
+        "label_en": "The same new data date for all projects",
+        "value": "shared"
+      }
+    ],
+    "help": {
+      "auto_compute": "G57535-02 Ch.4 'Specify how resources report hours', printed 'Page 16 of 61'",
+      "data_date": "G57535-02 job-service/dialog notes: 'Apply actuals: Each open project's data date is used. The Apply Actuals dialog box includes a \u2026 project's data date from this dialog box before applying actuals', printed 'Page 7 of 18'",
+      "dialog": "G57535-02 Ch.14 'Apply Actuals dialog box', printed 'Page 12 of 187'",
+      "job_service": "G57535-02 Ch.11 job services: 'For Apply Actuals jobs, the activity remaining duration is calculated based on the setting in the Apply Actuals dialog box', printed 'Page 14 of 31'",
+      "privilege": "Admin > Project 'Apply Actuals option \u2026 enable users to apply actuals to activities in a project', committed inside G57535-02 Ch.12 at p.489",
+      "procedure": "G57535-02 Ch.6 'Apply actuals' steps 1-5, printed 'Page 16 of 61' and 'Page 17 of 61'"
+    },
+    "kind": "p6_apply_actuals_row",
+    "last_run": {
+      "activities_changed": 2,
+      "actor_user_id": "witness",
+      "applied_actual_cost": "160",
+      "applied_actual_units": "16",
+      "content_sha256": "48957081d513f84b1aa057983af57af1872a96a9c141c7700a490caef3ff464a",
+      "data_date_mode": "per_project",
+      "new_data_date": "2026-11-30",
+      "previous_data_date": "2026-10-31",
+      "recalculate_mode": "by_duration_type",
+      "requested_at": "2026-12-01T09:00:05+00:00",
+      "run_id": "aa-a2259b6ae301e2a2055bf9dc",
+      "settings_revision": 2
+    },
+    "period_candidates": [
+      "2026-12-31"
+    ],
+    "period_count": 3,
+    "planned_start": "2026-10-01",
+    "project_id": "P-1",
+    "project_name": "P-1",
+    "project_name_source": "project_id_fallback",
+    "recalculate_modes": [
+      {
+        "label_en": "Based on activity duration type",
+        "value": "by_duration_type"
+      },
+      {
+        "label_en": "Always recalculate (Fixed Units / Fixed Units & Time)",
+        "value": "always"
+      }
+    ],
+    "schedule_mode": "DATE_BASED",
+    "scope": {
+      "project_id": "P-1",
+      "project_revision": 7,
+      "tenant_id": "T-1"
+    },
+    "settings_present": true,
+    "settings_revision": 2
+  },
+  "status": "200 OK"
+}
+
+--- 10. POST /p6/apply-actuals/plan as a viewer
+{
+  "body": {
+    "available_actions": [],
+    "code": "APPLY_ACTUALS_WRITE_NOT_AUTHORIZED",
+    "contract_version": "p6-apply-actuals.v1",
+    "message_key": "error.apply_actuals.write_not_authorized",
+    "retryable": false
+  },
+  "status": "403 Forbidden"
+}
+
+--- 11. POST /p6/apply-actuals/run as a viewer
+{
+  "body": {
+    "available_actions": [],
+    "code": "APPLY_ACTUALS_WRITE_NOT_AUTHORIZED",
+    "contract_version": "p6-apply-actuals.v1",
+    "message_key": "error.apply_actuals.write_not_authorized",
+    "retryable": false
+  },
+  "status": "403 Forbidden"
+}
+   viewer audit actions: ['apply_actuals.denied', 'apply_actuals.denied']
+
+--- 12. POST /p6/apply-actuals/run with the Admin box off
+{
+  "body": {
+    "available_actions": [],
+    "code": "PRIVILEGE_DENIED",
+    "contract_version": "p6-apply-actuals.v1",
+    "details": {
+      "help_document": "G57530-01",
+      "help_page": 69,
+      "privilege": "project.apply_actuals",
+      "privilege_label": "Apply Actuals",
+      "reason": "profile-denied",
+      "route": "POST|PUT|PATCH|DELETE /api/projects/<id>/p6/apply-actuals[/\u2026]",
+      "scope": "project",
+      "v26_help_document": "G57535-02",
+      "v26_page": 489
+    },
+    "message_key": "error.privilege.denied",
+    "retryable": false
+  },
+  "status": "403 Forbidden"
+}
+
+--- 13. POST /p6/apply-actuals/plan with the Admin box off
+{
+  "body": {
+    "available_actions": [],
+    "code": "PRIVILEGE_DENIED",
+    "contract_version": "p6-apply-actuals.v1",
+    "details": {
+      "help_document": "G57530-01",
+      "help_page": 69,
+      "privilege": "project.apply_actuals",
+      "privilege_label": "Apply Actuals",
+      "reason": "profile-denied",
+      "route": "POST|PUT|PATCH|DELETE /api/projects/<id>/p6/apply-actuals[/\u2026]",
+      "scope": "project",
+      "v26_help_document": "G57535-02",
+      "v26_page": 489
+    },
+    "message_key": "error.privilege.denied",
+    "retryable": false
+  },
+  "status": "403 Forbidden"
+}
+   box-off audit actions: ['privilege.denied', 'privilege.denied']
+
+==============================================================================
+audit records written by the family: 3
+==============================================================================
+bodies dumped for the web client witness: $AA_BODIES_OUT (33523 bytes)

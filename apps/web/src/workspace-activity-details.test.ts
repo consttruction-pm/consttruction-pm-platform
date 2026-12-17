@@ -1,18 +1,26 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { createWorkspaceState, type WorkspaceActivityRow } from "./workspace-model.js";
+import { createWorkspaceState, type WorkspaceActivityRow, type WorkspaceRelationshipRow } from "./workspace-model.js";
 import {
   ACTIVITY_DETAILS_STORAGE_KEY,
   ACTIVITY_DETAILS_TABS,
   ACTIVITY_DETAILS_VISIBLE_TABS_STORAGE_KEY,
+  ACTIVITY_DETAIL_COLUMNS_STORAGE_PREFIX,
+  DETAIL_TAB_COLUMNS,
+  activityDetailsContextCommands,
   isUnauthorizedDetailsCode,
   parseActivityProgressHistory,
   parseUdfFormValue,
   readActivityDetailsVisibleTabs,
+  readDetailColumnVisibility,
   renderActivityDetailsPanel,
+  renderColumnChooserBody,
+  writeDetailColumnVisibility,
 } from "./workspace-activity-details.js";
 import type { ActivityDetailsTabId } from "./workspace-activity-details.js";
+import type { DocumentRecord } from "./workspace-documents.js";
+import { DEFAULT_FORMATS, normalizeFormats, type DisplayFormats } from "./workspace-presentation.js";
 
 const ACTIVITIES: WorkspaceActivityRow[] = [
   { id: "act-1", wbsId: "wbs-1", code: "A120", name: "Excavate foundation" },
@@ -133,6 +141,39 @@ test("status At Complete is never replaced by the scheduled-duration grid fact",
   }
 });
 
+test("status renders the suspend/resume pair from served cells and never a stale date", () => {
+  // Help Ch. 6, printed page 16 of 61: both dates live on the Status tab, and the same
+  // page's Tip allows them as columns. The pane reads the read model, so the pair has to
+  // render from the canonical ``activity.*`` cell ids and fall back to "Not available"
+  // once the stored value is cleared -- an empty cell, never a date the server dropped.
+  Object.defineProperty(globalThis, "window", {
+    configurable: true,
+    value: { localStorage: { getItem: (key: string) => (key === ACTIVITY_DETAILS_STORAGE_KEY ? "status" : null) } },
+  });
+  try {
+    const renderWith = (cells: Record<string, string | number>): string => renderActivityDetailsPanel({
+      locale: "en",
+      activities: [{ id: "act-1", wbsId: "wbs-1", code: "A100", name: "Kickoff", cells }],
+      selectedActivityId: "act-1",
+      relationships: [],
+      projectName: "Shared Core",
+      dataDate: "2026-10-07",
+      calendarMode: "gregorian",
+    });
+    const rendered = renderWith({
+      "activity.suspend_date": "2026-10-08",
+      "activity.resume_date": "2026-10-14",
+    });
+    assert.match(rendered, /Suspend<\/span><span class="cp-detail-value"[^>]*>2026-10-08</);
+    assert.match(rendered, /Resume<\/span><span class="cp-detail-value"[^>]*>2026-10-14</);
+    const cleared = renderWith({});
+    assert.match(cleared, /Suspend<\/span><span class="cp-detail-value is-empty"[^>]*>Not available</);
+    assert.match(cleared, /Resume<\/span><span class="cp-detail-value is-empty"[^>]*>Not available</);
+  } finally {
+    Reflect.deleteProperty(globalThis, "window");
+  }
+});
+
 test("status renders stored constraints and offers a typed write form only when authorized", () => {
   Object.defineProperty(globalThis, "window", {
     configurable: true,
@@ -198,6 +239,29 @@ test("WPS & Docs reads real linked project documents", () => {
   assert.match(html, /hash-1/);
 });
 
+test("WPS & Docs offers the Help pp.318, 813 Details command for a selected document", () => {
+  const render = (documents: readonly DocumentRecord[]): string => renderActivityDetailsPanel({
+    locale: "en", activities: ACTIVITIES, selectedActivityId: "act-1",
+    relationships: [], projectName: "project-1", dataDate: "2026-10-07",
+    calendarMode: "gregorian", visibleTabs: ["wps-docs"],
+    data: { documents: { status: "loaded", errorCode: null, records: documents } },
+  });
+  const html = render([{
+    documentId: "DOC-9", resourceType: "submittal", title: "Inspection plan",
+    status: "approved", storageRef: "object://doc-9", contentHash: "sha256:" + "c".repeat(64),
+    linkedEntityRefs: ["act-1"], revision: 2, deliverable: true,
+  }]);
+  assert.match(html, /data-wps-doc-row data-wps-doc-index="0"/);
+  assert.match(html, /data-wps-doc-details disabled/);
+  assert.match(html, /data-wps-doc-detail="0"/);
+  assert.match(html, /<summary>Inspection plan<\/summary>/);
+
+  const empty = render([]);
+  assert.match(empty, /data-wps-doc-details disabled/);
+  assert.doesNotMatch(empty, /data-wps-doc-row/);
+  assert.doesNotMatch(empty, /data-wps-doc-detail=/);
+});
+
 test("WPS & Docs prefers the live document register and filters by activity link", () => {
   const html = renderActivityDetailsPanel({
     locale: "en", activities: ACTIVITIES, selectedActivityId: "act-1",
@@ -208,8 +272,8 @@ test("WPS & Docs prefers the live document register and filters by activity link
         status: "loaded",
         errorCode: null,
         records: [
-          { documentId: "DOC-LIVE", resourceType: "submittal", title: "Live method statement", status: "approved", storageRef: "local:v1/aa/bb/cc/" + "a".repeat(64) + ".pdf", contentHash: "sha256:" + "a".repeat(64), linkedEntityRefs: ["act-1"], revision: 3 },
-          { documentId: "DOC-OTHER", resourceType: "drawing", title: "Unrelated drawing", status: "draft", storageRef: "object://other", contentHash: "sha256:" + "b".repeat(64), linkedEntityRefs: ["act-2"], revision: 1 },
+          { documentId: "DOC-LIVE", resourceType: "submittal", title: "Live method statement", status: "approved", storageRef: "local:v1/aa/bb/cc/" + "a".repeat(64) + ".pdf", contentHash: "sha256:" + "a".repeat(64), linkedEntityRefs: ["act-1"], revision: 3, deliverable: true },
+          { documentId: "DOC-OTHER", resourceType: "drawing", title: "Unrelated drawing", status: "draft", storageRef: "object://other", contentHash: "sha256:" + "b".repeat(64), linkedEntityRefs: ["act-2"], revision: 1, deliverable: false },
         ],
       },
     },
@@ -248,9 +312,32 @@ test("Resources lists only the assignments stored for the selected activity", ()
   });
   assert.match(html, /RES-1/);
   assert.match(html, /civil/);
-  assert.match(html, /1200/);
+  // The Cost column carries the Currency tab's form, so the stored 1200 prints with
+  // the thousands separator and two decimals the default preference defines.
+  assert.match(html, /1,200\.00/);
   assert.doesNotMatch(html, /RES-2/);
   assert.match(html, /data-details-refresh="resources"/);
+});
+
+test("the Resources tab restates costs and rates in the preferred form", () => {
+  const records = [
+    { assignmentId: "AS-1", activityId: "act-1", resourceId: "RES-1", roleId: "civil", units: "24", actualUnits: "8", remainingUnits: "16", plannedCost: "1200", actualCost: null, remainingCost: null, unit: "h", currency: "USD", calendarId: null, calendarVersion: null, note: null, isDriving: null, unitsPerTime: "8", unitsPerTimePeriod: "day", hoursPerUnitsTimePeriod: "8" },
+  ];
+  const renderResources = (formats: DisplayFormats) => renderActivityDetailsPanel({
+    locale: "en", activities: ACTIVITIES, selectedActivityId: "act-1",
+    relationships: [], projectName: "project-1", dataDate: "2026-10-07",
+    calendarMode: "gregorian", visibleTabs: ["resources"], formats,
+    data: { assignments: { status: "loaded", errorCode: null, records } },
+  });
+  // Units/Time is one stored fact, so the preference chooses only its form: hours per
+  // basis reads "8h/d", the percentage form resolves it against the record's own hours.
+  assert.match(renderResources(DEFAULT_FORMATS), />8h\/d</);
+  assert.match(renderResources(DEFAULT_FORMATS), />1,200\.00</);
+  assert.match(renderResources(normalizeFormats({ unitsTime: "percent" })), />100%</);
+  // A symbol belongs to the view currency the Currency tab names. With none chosen the
+  // amount stays unlabelled instead of taking someone else's sign.
+  assert.match(renderResources(normalizeFormats({ currency: "USD", showCurrencySymbol: true })), />\$ 1,200\.00</);
+  assert.match(renderResources(normalizeFormats({ showCurrencyDecimals: false })), />1,200</);
 });
 
 test("write editors appear only for writable sessions and capture every stored field", () => {
@@ -559,4 +646,218 @@ test("Projects window keeps the bottom pane scoped to Project Details", () => {
   assert.match(html, /data-detail-tab="documents"/);
   assert.match(html, /data-detail-tab="history"/);
   assert.doesNotMatch(html, /WBS Details/);
+});
+
+function memoryStorage(): Storage {
+  const values = new Map<string, string>();
+  return {
+    get length() { return values.size; },
+    clear: () => values.clear(),
+    getItem: (key: string) => values.get(key) ?? null,
+    key: (index: number) => [...values.keys()][index] ?? null,
+    removeItem: (key: string) => { values.delete(key); },
+    setItem: (key: string, value: string) => { values.set(key, value); },
+  };
+}
+
+test("Help pp.258/260, 215/216/218/251: each detail tab offers its own column chooser", () => {
+  assert.deepEqual(
+    activityDetailsContextCommands("steps").map((item) => item.command),
+    ["customize-details", "customize-steps-columns"],
+  );
+  assert.deepEqual(
+    activityDetailsContextCommands("predecessors").map((item) => item.command),
+    ["customize-details", "customize-predecessor-columns"],
+  );
+  assert.deepEqual(
+    activityDetailsContextCommands("successors").map((item) => item.command),
+    ["customize-details", "customize-successor-columns"],
+  );
+  assert.deepEqual(
+    activityDetailsContextCommands("expenses").map((item) => item.command),
+    ["customize-details", "customize-expense-columns"],
+  );
+  assert.equal(activityDetailsContextCommands("steps")[1]?.label.en, "Customize Steps Columns…");
+  assert.equal(activityDetailsContextCommands("expenses")[1]?.label.en, "Customize Expense Columns…");
+  assert.deepEqual(
+    activityDetailsContextCommands("general").map((item) => item.command),
+    ["customize-details"],
+    "tabs without a documented chooser keep only Customize Activity Details",
+  );
+  assert.deepEqual(
+    activityDetailsContextCommands(null).map((item) => item.command),
+    ["customize-details"],
+    "right-clicking outside a tab cannot invent a column chooser",
+  );
+});
+
+test("the column chooser lists every documented column and checks the visible ones", () => {
+  const steps = renderColumnChooserBody("en", "steps", ["sequence", "name"]);
+  for (const column of DETAIL_TAB_COLUMNS.steps) {
+    assert.match(steps, new RegExp(`data-column-option="${column.id}"`), `${column.id} is offered`);
+  }
+  assert.match(steps, /data-column-option="sequence" checked/);
+  assert.match(steps, /data-column-option="weight">/);
+
+  const expenses = renderColumnChooserBody("en", "expenses", []);
+  assert.equal((expenses.match(/data-column-option=/g) ?? []).length, DETAIL_TAB_COLUMNS.expenses.length);
+  assert.doesNotMatch(expenses, /data-column-option="[^"]+" checked/);
+  assert.match(expenses, /Customize Expense Columns…/);
+});
+
+test("stored column visibility keeps registry order and falls back to all columns", () => {
+  const storage = memoryStorage();
+  writeDetailColumnVisibility("predecessors", ["resource", "project"], storage);
+  assert.deepEqual(readDetailColumnVisibility("predecessors", storage), ["project", "resource"]);
+
+  storage.setItem(`${ACTIVITY_DETAIL_COLUMNS_STORAGE_PREFIX}successors`, JSON.stringify(["not-a-column"]));
+  assert.deepEqual(
+    readDetailColumnVisibility("successors", storage),
+    DETAIL_TAB_COLUMNS.successors.map((column) => column.id),
+    "an unknown-only selection cannot blank the table",
+  );
+
+  storage.setItem(`${ACTIVITY_DETAIL_COLUMNS_STORAGE_PREFIX}steps`, "not-json");
+  assert.deepEqual(
+    readDetailColumnVisibility("steps", storage),
+    DETAIL_TAB_COLUMNS.steps.map((column) => column.id),
+    "a corrupt entry falls back instead of hiding every column",
+  );
+});
+
+const RELATIONSHIP_LINKS: WorkspaceRelationshipRow[] = [
+  { id: "rel-1", predecessorId: "act-1", successorId: "act-2", type: "FS", lagValue: "2", lagUnit: "working-day", recordRevision: 4 },
+  { id: "rel-2", predecessorId: "act-2", successorId: "act-1", type: "SS", lagValue: "-1", lagUnit: "working-day", recordRevision: 7 },
+];
+
+function renderRelationshipTab(canWrite: boolean, relationships = RELATIONSHIP_LINKS): string {
+  // Only the active tab body is rendered into the markup; ask for Relationships
+  // through the same storage contract the browser uses.
+  Object.defineProperty(globalThis, "window", {
+    configurable: true,
+    value: { localStorage: { getItem: (key: string) => (key === ACTIVITY_DETAILS_STORAGE_KEY ? "relationships" : null) } },
+  });
+  try {
+    return renderActivityDetailsPanel({
+      locale: "en",
+      activities: ACTIVITIES,
+      selectedActivityId: "act-1",
+      relationships,
+      projectName: "project-1",
+      dataDate: "2026-10-07",
+      calendarMode: "gregorian",
+      canWrite,
+    });
+  } finally {
+    Reflect.deleteProperty(globalThis, "window");
+  }
+}
+
+test("the Details relationships row removes through the shell's relationship command", () => {
+  const html = renderRelationshipTab(true);
+  // Each row names the stored link and its revision: that is the contract the
+  // shell delegation needs in order to ask first and to delete under
+  // expected_revision, the same route the Gantt arrow menu already uses.
+  assert.match(html, /data-relationship-delete="rel-1" data-relationship-revision="4"/);
+  assert.match(html, /data-relationship-delete="rel-2" data-relationship-revision="7"/);
+  assert.equal((html.match(/data-relationship-delete=/g) ?? []).length, 2, "one remove per loaded link");
+  assert.match(html, /2 d/);
+  assert.match(html, /-1 d/);
+  // The pane no longer claims the command is unwired.
+  assert.doesNotMatch(html, /not wired to the project service/);
+  assert.match(html, /carries its own Remove/);
+});
+
+test("a read-only or empty relationships tab offers no removal", () => {
+  const readOnly = renderRelationshipTab(false);
+  assert.doesNotMatch(readOnly, /data-relationship-delete=/);
+  assert.match(readOnly, /disabled title="This details pane is read-only/);
+  const empty = renderRelationshipTab(true, []);
+  assert.doesNotMatch(empty, /data-relationship-delete=/);
+  assert.match(empty, /No relationship is loaded for this activity/);
+  // A link without a usable stored revision cannot be deleted blindly.
+  const stale = renderRelationshipTab(true, [
+    { id: "rel-3", predecessorId: "act-1", successorId: "act-2", type: "FF", lagValue: "0", lagUnit: "working-day", recordRevision: 0 },
+  ]);
+  assert.doesNotMatch(stale, /data-relationship-delete="rel-3"/);
+});
+
+
+// PRO-004 — Suspend/Resume are Status-tab fields (Help v26, "Suspend or resume an activity's progress"
+// printed p.16 of 61 and the Activity Details Status tab printed p.64 of 79: "Suspend: Enter the date
+// on which the activity's progress stopped. Resume: Enter the date on which the suspended activity's
+// progress resumed.").
+
+const SUSPEND_LOADED = {
+  status: "loaded" as const,
+  errorCode: null,
+  records: [
+    {
+      activityId: "act-1",
+      recordRevision: 3,
+      actualStart: "2026-11-02",
+      actualFinish: null,
+      activityType: "Task Dependent",
+      suspendDate: "2026-11-06",
+      resumeDate: "2026-11-09",
+    },
+  ],
+};
+
+function renderStatusTab(
+  suspendResume: unknown,
+  options: { canWrite?: boolean; locale?: string } = {},
+): string {
+  return renderActivityDetailsPanel({
+    locale: options.locale ?? "en",
+    activities: ACTIVITIES,
+    selectedActivityId: "act-1",
+    relationships: [],
+    projectName: "Shared Core",
+    dataDate: "2026-10-07",
+    calendarMode: "gregorian",
+    visibleTabs: ["status"],
+    canWrite: options.canWrite,
+    data: { suspendResume: suspendResume as never },
+  });
+}
+
+test("the Status tab shows the stored interruption days and offers both fields for entry", () => {
+  const html = renderStatusTab(SUSPEND_LOADED, { canWrite: true });
+  assert.match(html, /data-details-form="suspend-resume"/);
+  assert.match(html, /name="suspendDate" type="date" value="2026-11-06"/);
+  assert.match(html, /name="resumeDate" type="date" value="2026-11-09"/);
+  assert.match(html, /Save suspend \/ resume/);
+  // Beginning-of-day placement is Help's own rule, stated next to the editors.
+  assert.match(html, /at the beginning of the specified day/);
+});
+
+test("the Status tab keeps the interruption days read-only for a session that cannot write", () => {
+  const html = renderStatusTab(SUSPEND_LOADED);
+  assert.doesNotMatch(html, /data-details-form="suspend-resume"/);
+  assert.match(html, /Suspend[\s\S]*2026-11-06[\s\S]*Resume[\s\S]*2026-11-09/);
+});
+
+test("the Status tab refuses to edit interruption days it has not read", () => {
+  const unread = renderStatusTab({ status: "failed", errorCode: "PROJECT_UNAUTHORIZED", records: [] }, { canWrite: true });
+  assert.doesNotMatch(unread, /data-details-form="suspend-resume"/);
+  assert.match(unread, /The stored dates must be read before they can be edited/);
+  const loading = renderStatusTab({ status: "loading", errorCode: null, records: [] }, { canWrite: true });
+  assert.doesNotMatch(loading, /data-details-form="suspend-resume"/);
+});
+
+test("the Status tab names the broken entry rule in the session language", () => {
+  const contradicted = {
+    status: "loaded" as const,
+    errorCode: null,
+    records: [{ ...SUSPEND_LOADED.records[0], actualStart: "2026-11-08" }],
+  };
+  assert.match(
+    renderStatusTab(contradicted, { canWrite: true }),
+    /The suspend date must be later than the actual start date/,
+  );
+  assert.match(
+    renderStatusTab(contradicted, { canWrite: true, locale: "fa" }),
+    /تاریخ توقف باید بعد از تاریخ شروع واقعی باشد/,
+  );
 });

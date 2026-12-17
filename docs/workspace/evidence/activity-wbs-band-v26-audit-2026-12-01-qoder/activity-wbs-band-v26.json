@@ -1,0 +1,35 @@
+{
+  "contract": "cubi-activity-wbs-band-v26.v1",
+  "baseUrl": "http://127.0.0.1:4235",
+  "gitHead": "535a915abbf0e9eef6d212a921447ba13e8ceb11",
+  "testedCodeSha": "535a915abbf0e9eef6d212a921447ba13e8ceb11",
+  "evidenceCommitSha": null,
+  "capturedAt": "2026-12-01T07:12:10.594Z",
+  "scenarios": [
+    {
+      "id": "01",
+      "name": "WBS bands render with code, name and the table-independent defaults",
+      "status": "pass",
+      "at": "2026-12-01T07:12:19.938Z",
+      "bands": 7,
+      "height": 23
+    },
+    {
+      "id": "02",
+      "name": "the dialog writes a band font, ink, height and label selection",
+      "status": "fail",
+      "at": "2026-12-01T07:12:20.548Z",
+      "error": "Error: ASSERTION_FAILED: band reset action is missing: بازنشانی قالب باند\n    at assert (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-wbs-band-v26.mjs:41:25)\n    at file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-wbs-band-v26.mjs:314:7\n    at async scenario (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-wbs-band-v26.mjs:52:22)\n    at async main (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-wbs-band-v26.mjs:307:5)\n    at async file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-wbs-band-v26.mjs:434:1"
+    }
+  ],
+  "screenshots": [
+    "01-wbs-band-defaults-en-1366.png"
+  ],
+  "exceptions": [
+    "Error: ASSERTION_FAILED: band reset action is missing: بازنشانی قالب باند\n    at assert (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-wbs-band-v26.mjs:41:25)\n    at file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-wbs-band-v26.mjs:314:7\n    at async scenario (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-wbs-band-v26.mjs:52:22)\n    at async main (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-wbs-band-v26.mjs:307:5)\n    at async file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-wbs-band-v26.mjs:434:1"
+  ],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "passed": 1,
+  "failed": 1
+}

@@ -116,6 +116,84 @@ function scheduleRunCacheKey(context: ProjectContext): string {
   return context.tenant_id + ":" + context.project_id + ":" + context.revision;
 }
 
+/**
+ * One authoritative schedule calculation, shared by the Schedule run panel and
+ * by Tools > Check Schedule so a check never analyses a different snapshot than
+ * the one the user scheduled. The path is the one the platform already owns:
+ * session → published snapshot → `/api/v1/schedule/query`.
+ */
+export type AuthoritativeScheduleRun = {
+  snapshotId: string;
+  snapshotHash: string;
+  data: Record<string, unknown>;
+  /** Activities the calculation answered for; the population for a percentage. */
+  activityCount: number;
+};
+
+export async function runAuthoritativeSchedule(
+  transport: ApiTransport,
+  context: ProjectContext,
+  locale: string,
+): Promise<AuthoritativeScheduleRun> {
+  const sessionResult = await transport.get<SessionInfo>("/api/session", context);
+  if (!sessionResult.ok || !sessionResult.data.user_id) {
+    throw new Error(sessionResult.ok ? "SESSION_USER_REQUIRED" : sessionResult.error.code);
+  }
+  const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+  const snapshotResult = await transport.post<Record<string, string>, PublishedSnapshot>(
+    `/api/projects/${encodeURIComponent(context.project_id)}/p6/schedule/snapshots`,
+    { contract_version: "p6-schedule-snapshot-api.v1", timezone },
+    context,
+    crypto.randomUUID(),
+  );
+  if (!snapshotResult.ok) throw new Error(snapshotResult.error.code);
+  const queryPayload = {
+    contract_version: "schedule-query.v1",
+    query_id: crypto.randomUUID(),
+    scope: { tenant_id: context.tenant_id, project_id: context.project_id, project_revision: context.revision },
+    requested_by: sessionResult.data.user_id,
+    query_text: "Show calculated schedule facts for this saved project snapshot.",
+    kind: "fact",
+    language: locale,
+    constraints: { snapshot_id: snapshotResult.data.snapshot_id },
+  };
+  const queryResult = await transport.post<typeof queryPayload, ScheduleQueryResult>(
+    "/api/v1/schedule/query", queryPayload, context, crypto.randomUUID(),
+  );
+  if (!queryResult.ok) throw new Error(queryResult.error.code);
+  const queryData = queryResult.data;
+  if (queryData.error) throw new Error(queryData.error.code ?? queryData.error.message ?? "SCHEDULE_QUERY_FAILED");
+  const data = queryData.answer?.data ?? queryData.data ?? queryData as unknown as Record<string, unknown>;
+  const record: ScheduleRunCacheRecord = {
+    snapshot_id: snapshotResult.data.snapshot_id,
+    snapshot_hash: snapshotResult.data.snapshot_hash,
+    data,
+  };
+  scheduleRunResults.set(scheduleRunCacheKey(context), record);
+  return {
+    snapshotId: record.snapshot_id,
+    snapshotHash: record.snapshot_hash,
+    data,
+    activityCount: Object.keys(extractAuthoritativeScheduleFacts(data)?.activities ?? {}).length,
+  };
+}
+
+/** The last calculation this project answered with, if any. */
+export function cachedAuthoritativeScheduleRun(context: ProjectContext): AuthoritativeScheduleRun | null {
+  const cached = scheduleRunResults.get(scheduleRunCacheKey(context));
+  if (!cached) return null;
+  return {
+    snapshotId: cached.snapshot_id,
+    snapshotHash: cached.snapshot_hash,
+    data: cached.data,
+    activityCount: Object.keys(extractAuthoritativeScheduleFacts(cached.data)?.activities ?? {}).length,
+  };
+}
+
+export function dropCachedScheduleRun(context: ProjectContext): void {
+  scheduleRunResults.delete(scheduleRunCacheKey(context));
+}
+
 function extractAuthoritativeScheduleFacts(value: unknown): AuthoritativeScheduleFacts | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const record = value as Record<string, unknown>;
@@ -159,6 +237,225 @@ function extractAuthoritativeScheduleFacts(value: unknown): AuthoritativeSchedul
   };
 }
 
+/**
+ * SCH-006 — the population every count in this panel was taken from.
+ *
+ * Help v26 names the population a report divided by and states what it left out
+ * (Schedule Checks, printed page 52 of 187: "Milestones, WBS Summary activities, and
+ * Level of Effort activities are not included in this analysis."), so a bare
+ * "Activity count: 2100" is not the form this product's own reporting takes. The served
+ * ``schedule_completeness`` block is the document the server enforced before it
+ * projected an answer, and the numbers shown here are read out of that document rather
+ * than recounted from the rows in the payload: a browser recounting a list it may have
+ * received truncated is the failure this unit exists to make visible.
+ */
+export type ScheduleCompletenessFact = {
+  contract: string;
+  /** Persisted rows for this scope; null when nothing could measure them. */
+  stored: number | null;
+  snapshot: number;
+  calculated: number;
+  returned: number;
+  cpmNetwork: number;
+  cpmNetworkExcluded: number;
+  storedCountSource: string;
+  consistent: boolean;
+  /** Rows a named rule took out of a population, each with the code that says why. */
+  excluded: { activityId: string; stage: string; reasonCode: string }[];
+  unexplained: string[];
+  /** A stored side measured only by size, with the number of rows nothing names. */
+  unnamedStoredShortfall: number;
+  digest: string;
+};
+
+const COMPLETENESS_STAGES = new Set([
+  "stored_to_snapshot",
+  "snapshot_to_output",
+  "output_to_facts",
+  "output_to_requested",
+  "outside_snapshot_input",
+  "facts_outside_output",
+]);
+
+/**
+ * How many ids of one reason the line lists. The count beside it is always the full
+ * number, so a cap here shortens the sentence and never the population.
+ */
+const POPULATION_EXCLUDED_IDS_SHOWN = 12;
+
+function nonNegativeInteger(value: unknown): number | null {
+  return typeof value === "number" && Number.isInteger(value) && value >= 0 ? value : null;
+}
+
+/** ``null`` means "this answer carries no trustworthy population", never "zero". */
+export function extractScheduleCompleteness(value: unknown): ScheduleCompletenessFact | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const record = (value as Record<string, unknown>).schedule_completeness;
+  if (!record || typeof record !== "object" || Array.isArray(record)) return null;
+  const block = record as Record<string, unknown>;
+  if (typeof block.contract !== "string" || !block.contract.startsWith("cubi-schedule-completeness.v")) {
+    return null;
+  }
+  const counts = block.counts;
+  if (!counts || typeof counts !== "object" || Array.isArray(counts)) return null;
+  const size = counts as Record<string, unknown>;
+  const snapshot = nonNegativeInteger(size.snapshot);
+  const output = nonNegativeInteger(size.output);
+  const returned = nonNegativeInteger(size.returned_facts);
+  const cpmNetwork = nonNegativeInteger(size.cpm_network);
+  const cpmNetworkExcluded = nonNegativeInteger(size.cpm_network_excluded);
+  if (
+    snapshot === null || output === null || returned === null
+    || cpmNetwork === null || cpmNetworkExcluded === null
+  ) {
+    return null;
+  }
+  const stored = size.stored === null ? null : nonNegativeInteger(size.stored);
+  if (size.stored !== null && stored === null) return null;
+  const excludedRaw = Array.isArray(block.excluded) ? block.excluded : null;
+  if (!excludedRaw) return null;
+  const excluded: ScheduleCompletenessFact["excluded"] = [];
+  for (const entry of excludedRaw) {
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) return null;
+    const item = entry as Record<string, unknown>;
+    if (
+      typeof item.activity_id !== "string" || typeof item.reason_code !== "string"
+      || typeof item.stage !== "string" || !COMPLETENESS_STAGES.has(item.stage)
+    ) {
+      return null;
+    }
+    excluded.push({
+      activityId: item.activity_id,
+      stage: item.stage,
+      reasonCode: item.reason_code,
+    });
+  }
+  if (!Array.isArray(block.unexplained_activity_ids)) return null;
+  const unexplained = block.unexplained_activity_ids.filter(
+    (item): item is string => typeof item === "string",
+  );
+  if (unexplained.length !== block.unexplained_activity_ids.length) return null;
+  const unnamedStoredShortfall = nonNegativeInteger(block.unnamed_stored_shortfall);
+  if (
+    unnamedStoredShortfall === null
+    || typeof block.consistent !== "boolean"
+    || typeof block.stored_count_source !== "string"
+    || typeof block.digest !== "string"
+  ) {
+    return null;
+  }
+  return {
+    contract: block.contract,
+    stored,
+    snapshot,
+    calculated: output,
+    returned,
+    cpmNetwork,
+    cpmNetworkExcluded,
+    storedCountSource: block.stored_count_source,
+    consistent: block.consistent,
+    excluded,
+    unexplained,
+    unnamedStoredShortfall,
+    digest: block.digest,
+  };
+}
+
+/** Widened to `string` so one label set from either locale satisfies it. */
+type PopulationLabelKey =
+  | "populationTitle" | "populationStored" | "populationSnapshot" | "populationCalculated"
+  | "populationReturned" | "populationNotMeasured" | "populationNetwork" | "populationGrowth"
+  | "populationShortfall" | "populationConsistent" | "populationSource"
+  | "populationExcluded" | "populationMore";
+
+type PopulationLabels = { readonly [key in PopulationLabelKey]: string };
+
+/**
+ * The population line for one served calculation, in the locale the panel is using.
+ *
+ * Counts stay equal-width (`<bdi>`) so a Persian sentence reads correctly around a
+ * grouped number, and the line never implies the rows the network leaves out are
+ * missing from the answer: they are calculated and named, only not CPM-driven.
+ */
+export function renderSchedulePopulation(
+  completeness: ScheduleCompletenessFact,
+  labels: PopulationLabels,
+  locale: string,
+): string {
+  const localeTag = locale === "fa" ? "fa-IR" : "en-US";
+  const number = (value: number): string =>
+    `<bdi dir="ltr">${value.toLocaleString(localeTag)}</bdi>`;
+  const fill = (template: string, values: Record<string, string>): string =>
+    template.replace(/\{(\w+)\}/g, (match, key: string) => values[key] ?? match);
+  const source = `<bdi dir="ltr">${safe(completeness.storedCountSource)}</bdi>`;
+  const parts = [
+    `${labels.populationStored}: ${completeness.stored === null ? safe(labels.populationNotMeasured) : number(completeness.stored)}`,
+    `${labels.populationSnapshot}: ${number(completeness.snapshot)}`,
+    `${labels.populationCalculated}: ${number(completeness.calculated)}`,
+    `${labels.populationReturned}: ${number(completeness.returned)}`,
+  ].join(" · ");
+  const notes: string[] = [];
+  if (completeness.cpmNetworkExcluded > 0) {
+    notes.push(fill(labels.populationNetwork, { count: number(completeness.cpmNetworkExcluded) }));
+  }
+  if (completeness.stored !== null && completeness.stored !== completeness.snapshot) {
+    notes.push(fill(labels.populationGrowth, {
+      stored: number(completeness.stored),
+      snapshot: number(completeness.snapshot),
+      source,
+    }));
+  }
+  // A row that left a population with a stated reason is listed, not folded into the
+  // count above it: the reason code is the contract's own, and the ids are what an
+  // auditor would otherwise have to request from the server.
+  const byReason = new Map<string, string[]>();
+  for (const entry of completeness.excluded) {
+    const ids = byReason.get(entry.reasonCode) ?? [];
+    ids.push(entry.activityId);
+    byReason.set(entry.reasonCode, ids);
+  }
+  for (const reason of [...byReason.keys()].sort()) {
+    const ids = [...(byReason.get(reason) ?? [])].sort();
+    const shown = ids.slice(0, POPULATION_EXCLUDED_IDS_SHOWN)
+      .map((id) => `<bdi dir="ltr">${safe(id)}</bdi>`).join(" · ");
+    notes.push(
+      `<span data-population-exclusion="${safe(reason)}">` +
+      fill(labels.populationExcluded, {
+        reason: `<bdi dir="ltr">${safe(reason)}</bdi>`,
+        count: number(ids.length),
+        ids: shown,
+      }) +
+      (ids.length > POPULATION_EXCLUDED_IDS_SHOWN
+        ? " " + fill(labels.populationMore, { count: number(ids.length - POPULATION_EXCLUDED_IDS_SHOWN) })
+        : "") +
+      "</span>",
+    );
+  }
+  if (completeness.unexplained.length || completeness.unnamedStoredShortfall) {
+    notes.push(fill(labels.populationShortfall, {
+      count: number(completeness.unexplained.length + completeness.unnamedStoredShortfall),
+    }));
+  }
+  if (!notes.length && completeness.consistent) {
+    notes.push(labels.populationConsistent);
+  }
+  const state = completeness.unexplained.length || completeness.unnamedStoredShortfall
+    ? "shortfall"
+    : completeness.consistent ? "consistent" : "difference";
+  return (
+    `<p class="cp-schedule-population" data-schedule-population="${state}" ` +
+    `data-population-digest="${safe(completeness.digest)}">` +
+    `<b>${safe(labels.populationTitle)}:</b> ${parts}` +
+    (notes.length ? ` <span class="cp-muted">${notes.join(" ")}</span>` : "") +
+    ` <span class="cp-muted">${fill(labels.populationSource, { source })}</span>` +
+    `</p>`
+  );
+}
+
+export function schedulePopulationLabels(locale: string): PopulationLabels {
+  return LABELS[language(locale)];
+}
+
 export type ScheduleCheckSeverityValue = "ERROR" | "WARNING" | "INFO";
 
 export type ScheduleCheckRule = {
@@ -183,6 +480,14 @@ export type ScheduleCheck = {
   snapshotHash: string;
   calculationRunIdentity: string;
   scope: { projectId: string; projectRevision: number };
+  /**
+   * Denominators the Check Schedule report divides by (Help p.34: targets are
+   * percentages of activities or relationships). Zero when the server that
+   * answered is older than the population field.
+   */
+  population: { activities: number; relationships: number };
+  /** False when the answering server predates the population field. */
+  populationExposed: boolean;
   total: number;
   counts: { error: number; warning: number; info: number };
   rules: ScheduleCheckRule[];
@@ -271,6 +576,17 @@ export function extractScheduleCheck(value: unknown): ScheduleCheck | null {
     calculationRunIdentity:
       typeof block.calculation_run_identity === "string" ? block.calculation_run_identity : "",
     scope: { projectId: scope.project_id, projectRevision },
+    // A server older than the population field answers without one; zero means
+    // "not exposed" rather than "empty project", and the report says so.
+    population: (() => {
+      const raw = block.population;
+      if (!raw || typeof raw !== "object" || Array.isArray(raw)) return { activities: 0, relationships: 0 };
+      const entry = raw as Record<string, unknown>;
+      const count = (value: unknown): number =>
+        typeof value === "number" && Number.isInteger(value) && value >= 0 ? value : 0;
+      return { activities: count(entry.activities), relationships: count(entry.relationships) };
+    })(),
+    populationExposed: Boolean(block.population && typeof block.population === "object" && !Array.isArray(block.population)),
     total: readNonNegativeInteger(counts.total, "INVALID_SCHEDULE_CHECK_COUNTS"),
     counts: {
       error: readNonNegativeInteger(counts.ERROR, "INVALID_SCHEDULE_CHECK_COUNTS"),
@@ -376,6 +692,7 @@ function renderScheduleRunResult(
   panel: HTMLElement,
   cached: ScheduleRunCacheRecord,
   labels: (typeof LABELS)["en"] | (typeof LABELS)["fa"],
+  locale: "en" | "fa",
 ): void {
   const facts = extractAuthoritativeScheduleFacts(cached.data);
   if (!facts) {
@@ -416,6 +733,13 @@ function renderScheduleRunResult(
     (facts.project_finish ? '<span><b>' + safe(labels.projectFinish) + ':</b> ' + safe(facts.project_finish) + '</span>' : '') +
     (facts.activity_count !== undefined ? '<span><b>' + safe(labels.activityCount) + ':</b> ' + safe(facts.activity_count) + '</span>' : '') +
     '</div>' +
+    (() => {
+      // SCH-006: the count above is only meaningful with the population it was taken
+      // from. A served answer that carries no trustworthy block shows the count alone
+      // rather than a line of numbers this browser invented.
+      const completeness = extractScheduleCompleteness(cached.data);
+      return completeness ? renderSchedulePopulation(completeness, labels, locale) : '';
+    })() +
     '<h3>' + safe(labels.results) + '</h3>' +
     '<table class="cp-schedule-result-table"><thead><tr>' +
     '<th scope="col">' + safe(labels.columnActivity) + '</th>' +
@@ -485,6 +809,14 @@ const LABELS = {
     checkScope: "Scope",
     checkTotal: "Findings", checkErrors: "Errors", checkWarnings: "Warnings", checkInfo: "Info", checkRule: "Condition", checkSeverity: "Severity", checkCount: "Count", checkFindings: "Affected facts", checkNoFindings: "No condition was flagged by the supported checks.", checkOpenActivity: "Open activity",
     severityError: "Error", severityWarning: "Warning", severityInfo: "Info", ruleNegativeFloat: "Negative total float", ruleOpenStart: "No predecessor", ruleOpenFinish: "No successor", ruleActivityConstraint: "Activity constraint", ruleMandatoryConstraint: "Mandatory constraint", ruleNegativeLag: "Negative relationship lag",
+    populationTitle: "Population of this calculation", populationStored: "stored", populationSnapshot: "in the snapshot", populationCalculated: "calculated", populationReturned: "returned", populationNotMeasured: "not measured",
+    populationNetwork: "{count} of them are Level of Effort or WBS Summary rows, which the shared core dates outside the predecessor-driven network.",
+    populationGrowth: "The activity table now holds {stored} rows against the {snapshot} this snapshot was captured from; the stored number came from {source}.",
+    populationShortfall: "Activities left a population without a stated reason: {count}.",
+    populationExcluded: "Named exclusions — {reason} × {count}: {ids}.",
+    populationMore: "{count} further ids are not listed here.",
+    populationConsistent: "Every activity in the snapshot was calculated and returned.",
+    populationSource: "Completeness source: {source}.",
   },
   fa: {
     options: "تنظیمات محاسبه", run: "اجرای زمان‌بندی", reference: "مرجع کد زمان‌بندی",
@@ -516,6 +848,14 @@ const LABELS = {
     checkScope: "دامنه",
     checkTotal: "یافته‌ها", checkErrors: "خطاها", checkWarnings: "هشدارها", checkInfo: "اطلاعات", checkRule: "شرط", checkSeverity: "شدت", checkCount: "تعداد", checkFindings: "موارد متأثر", checkNoFindings: "هیچ شرطی توسط بررسی‌های پشتیبانی‌شده علامت‌گذاری نشد.", checkOpenActivity: "باز کردن فعالیت",
     severityError: "خطا", severityWarning: "هشدار", severityInfo: "اطلاع", ruleNegativeFloat: "شناوری کل منفی", ruleOpenStart: "بدون پیش‌نیاز", ruleOpenFinish: "بدون پس‌نیاز", ruleActivityConstraint: "محدودیت فعالیت", ruleMandatoryConstraint: "محدودیت اجباری", ruleNegativeLag: "وقفهٔ منفی رابطه",
+    populationTitle: "جامعهٔ این محاسبه", populationStored: "ذخیره‌شده", populationSnapshot: "در تصویر", populationCalculated: "محاسبه‌شده", populationReturned: "بازگردانده‌شده", populationNotMeasured: "اندازه‌گیری‌نشده",
+    populationNetwork: "{count} ردیف از آن‌ها سطح تلاش یا خلاصهٔ WBS است و هستهٔ مشترک زمان‌بندی تاریخ‌هایشان را بیرون از شبکهٔ پیش‌نیازها به دست می‌آورد.",
+    populationGrowth: "اکنون {stored} ردیف در جدول فعالیت‌ها ثبت شده است، در حالی که این تصویر از {snapshot} ردیف ساخته شده بود؛ عدد ذخیره‌شده از {source} خوانده شد.",
+    populationShortfall: "فعالیت‌هایی که بدون دلیل ثبت‌شده از یک جامعه بیرون افتادند: {count}.",
+    populationExcluded: "دلایل ثبت‌شدهٔ حذف — {reason} × {count}: {ids}.",
+    populationMore: "{count} شناسهٔ دیگر فهرست نشده است.",
+    populationConsistent: "همهٔ فعالیت‌های موجود در تصویر محاسبه و بازگردانده شدند.",
+    populationSource: "منبع این سنجش: {source}.",
   },
 } as const;
 
@@ -769,7 +1109,7 @@ async function mountSettingsPanel(
     transport.get<ScheduleSettingsDTO>(path, context),
     transport.get<CalendarCatalogDTO>(calendarsPath, context),
   ]);
-  const projectCalendars = calendarsResult.ok ? calendarsResult.data.calendars : [];
+  const projectCalendars = calendarsResult.ok ? (calendarsResult.data?.calendars ?? []) : [];
   const defaultOptions = Object.fromEntries((catalog?.schedule_options_schema ?? []).map((item) => [item.name, item.default]));
   let saved: ScheduleSettingsDTO | null = savedResult.ok ? savedResult.data : null;
   let missing = !savedResult.ok && savedResult.error.code === "PROJECT_SCHEDULE_SETTINGS_NOT_FOUND";
@@ -1120,45 +1460,17 @@ function mountRunPanel(
     row.scrollIntoView({ block: "center" });
   });
   const cached = scheduleRunResults.get(scheduleRunCacheKey(context));
-  if (cached && resultPanel) renderScheduleRunResult(resultPanel, cached, labels);
+  if (cached && resultPanel) renderScheduleRunResult(resultPanel, cached, labels, languageCode);
   button?.addEventListener("click", async () => {
     if (!button || !status || !resultPanel) return;
     button.disabled = true;
     status.textContent = labels.running;
     resultPanel.innerHTML = "";
     try {
-      const sessionResult = await transport.get<SessionInfo>("/api/session", context);
-      if (!sessionResult.ok || !sessionResult.data.user_id) throw new Error(sessionResult.ok ? "SESSION_USER_REQUIRED" : sessionResult.error.code);
-      const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
-      const snapshotResult = await transport.post<Record<string, string>, PublishedSnapshot>(
-        `/api/projects/${encodeURIComponent(context.project_id)}/p6/schedule/snapshots`,
-        { contract_version: "p6-schedule-snapshot-api.v1", timezone },
-        context,
-        crypto.randomUUID(),
-      );
-      if (!snapshotResult.ok) throw new Error(snapshotResult.error.code);
-      const queryPayload = {
-        contract_version: "schedule-query.v1",
-        query_id: crypto.randomUUID(),
-        scope: { tenant_id: context.tenant_id, project_id: context.project_id, project_revision: context.revision },
-        requested_by: sessionResult.data.user_id,
-        query_text: "Show calculated schedule facts for this saved project snapshot.",
-        kind: "fact",
-        language: locale,
-        constraints: { snapshot_id: snapshotResult.data.snapshot_id },
-      };
-      const queryResult = await transport.post<typeof queryPayload, ScheduleQueryResult>(
-        "/api/v1/schedule/query", queryPayload, context, crypto.randomUUID(),
-      );
-      if (!queryResult.ok) throw new Error(queryResult.error.code);
-      const queryData = queryResult.data;
-      if (queryData.error) throw new Error(queryData.error.code ?? queryData.error.message ?? "SCHEDULE_QUERY_FAILED");
-      const data = queryData.answer?.data ?? queryData.data ?? queryData as unknown as Record<string, unknown>;
+      const run = await runAuthoritativeSchedule(transport, context, locale);
       status.textContent = "";
-      const cacheRecord = { snapshot_id: snapshotResult.data.snapshot_id, snapshot_hash: snapshotResult.data.snapshot_hash, data };
-      scheduleRunResults.set(scheduleRunCacheKey(context), cacheRecord);
-      renderScheduleRunResult(resultPanel, cacheRecord, labels);
-      const facts = extractAuthoritativeScheduleFacts(data);
+      renderScheduleRunResult(resultPanel, { snapshot_id: run.snapshotId, snapshot_hash: run.snapshotHash, data: run.data }, labels, languageCode);
+      const facts = extractAuthoritativeScheduleFacts(run.data);
       if (facts) onScheduleFacts?.(facts);
     } catch (error) {
       status.textContent = `${labels.runFailed} (${error instanceof Error ? error.message : "SCHEDULE_RUN_FAILED"})`;

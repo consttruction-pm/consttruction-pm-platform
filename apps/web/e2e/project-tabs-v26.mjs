@@ -488,7 +488,18 @@ async function main() {
     log(`\n${summary.passed} of ${checks.length} project-tab checks passed`);
     if (failedChecks.length) process.exitCode = 1;
   } finally {
-    await chrome.close?.();
+    /* launchChrome returns { child, userDataDir, cdp, stop } and has no close method, so the line this
+       replaced ("await chrome.close?.()") was a silent no-op: the browser process and both CDP sockets
+       stayed open, the Node event loop never drained, and a run whose own report says every scenario
+       passed was killed by the runner's timeout and recorded exit 124. Release the handles the passing
+       suites already release (documents-binary-v26:562-564, workspace-responsive-v26). */
+    try {
+      page?.cdp?.close();
+      chrome?.cdp?.close();
+      await chrome?.stop?.();
+    } catch (cleanupError) {
+      log(`cleanup: ${cleanupError && cleanupError.message ? cleanupError.message : cleanupError}`);
+    }
   }
 }
 

@@ -11,6 +11,7 @@ import {
   compareDecimalText,
   defaultAssignmentViewPrefs,
   filterAssignments,
+  formatAssignedRate,
   groupAssignments,
   loadAssignmentPeriods,
   loadAssignments,
@@ -26,6 +27,7 @@ import {
   type AssignmentPeriod,
   type AssignmentRecord,
 } from "./workspace-assignments.js";
+import { DEFAULT_FORMATS, normalizeFormats } from "./workspace-presentation.js";
 
 const CONTEXT: ProjectContext = { tenant_id: "t1", project_id: "project-1", revision: 4 };
 
@@ -168,6 +170,11 @@ test("assignment create request carries the write contract version and nullable 
       calendar_id: "CUBI-RPS-CAL",
       calendar_version: "1",
       note: null,
+      // An editor that never offered a rate posts the triple as null rather than
+      // sending a half-entered Units/Time fact.
+      units_per_time: null,
+      units_per_time_period: null,
+      hours_per_units_time_period: null,
     },
     idempotencyKey: calls.posts[0].idempotencyKey,
   }]);
@@ -258,6 +265,9 @@ test("assignment payload never invents a value for an empty field", () => {
       calendar_id: null,
       calendar_version: null,
       note: null,
+      units_per_time: null,
+      units_per_time_period: null,
+      hours_per_units_time_period: null,
     },
   );
   assert.throws(
@@ -276,6 +286,50 @@ test("assignment payload never invents a value for an empty field", () => {
     }),
     /INVALID_ASSIGNMENT_NUMBER/,
   );
+});
+
+test("the Units/Time triple is accepted whole and rejected in pieces", () => {
+  const base: AssignmentInput = {
+    assignmentId: "AS-7",
+    activityId: "A120",
+    resourceId: "R1",
+    roleId: null,
+    units: null,
+    unit: null,
+    plannedCost: null,
+    currency: null,
+    calendarId: null,
+    calendarVersion: null,
+    note: null,
+  };
+  // A complete rate reaches the service with its basis in the lower-case form the
+  // stored enum expects, and its decimals left as typed so precision survives.
+  assert.deepEqual(
+    buildAssignmentPayload({
+      ...base,
+      unitsPerTime: " 8.50 ",
+      unitsPerTimePeriod: " DAY ",
+      hoursPerUnitsTimePeriod: "8",
+    }),
+    {
+      ...buildAssignmentPayload(base),
+      units_per_time: "8.50",
+      units_per_time_period: "day",
+      hours_per_units_time_period: "8",
+    },
+  );
+  const rejected = (overrides: Partial<AssignmentInput>, code: string) => {
+    assert.throws(() => buildAssignmentPayload({ ...base, ...overrides }), new RegExp(code));
+  };
+  // The service stores the rate as one fact, so a partial triple must be refused
+  // by the form instead of posting a payload the backend is certain to reject.
+  rejected({ unitsPerTime: "8" }, "INCOMPLETE_ASSIGNMENT_UNITS_PER_TIME");
+  rejected({ unitsPerTime: "8", unitsPerTimePeriod: "day" }, "INCOMPLETE_ASSIGNMENT_UNITS_PER_TIME");
+  rejected({ unitsPerTimePeriod: "day", hoursPerUnitsTimePeriod: "8" }, "INCOMPLETE_ASSIGNMENT_UNITS_PER_TIME");
+  rejected({ unitsPerTime: "0", unitsPerTimePeriod: "day", hoursPerUnitsTimePeriod: "8" }, "INVALID_ASSIGNMENT_UNITS_PER_TIME");
+  rejected({ unitsPerTime: "-8", unitsPerTimePeriod: "day", hoursPerUnitsTimePeriod: "8" }, "INVALID_ASSIGNMENT_UNITS_PER_TIME");
+  rejected({ unitsPerTime: "8", unitsPerTimePeriod: "fortnight", hoursPerUnitsTimePeriod: "8" }, "INVALID_ASSIGNMENT_UNITS_PER_TIME_PERIOD");
+  rejected({ unitsPerTime: "8", unitsPerTimePeriod: "day", hoursPerUnitsTimePeriod: "0" }, "INVALID_ASSIGNMENT_UNITS_PER_TIME_CONVERSION");
 });
 
 test("assignment parse rejects a missing identifier and non-boolean driving flag", () => {
@@ -362,6 +416,27 @@ test("cells resolve stored values, localized labels and the driving flag", () =>
   assert.equal(cellValue(record({ note: null }), "note", label, { yes: "Yes", no: "No" }), null);
 });
 
+test("the stored rate keeps its own basis and hours while the preference sets the form", () => {
+  const rate = record({ unitsPerTime: "8", unitsPerTimePeriod: "day", hoursPerUnitsTimePeriod: "8" });
+  assert.equal(formatAssignedRate(rate, DEFAULT_FORMATS), "8h/d");
+  assert.equal(formatAssignedRate(rate, normalizeFormats({ unitsTime: "percent" })), "100%");
+  assert.equal(formatAssignedRate(rate, normalizeFormats({ units: { showLabel: true } })), "8 h/d");
+  // A basis outside the five stored periods keeps the number as recorded.
+  assert.equal(
+    formatAssignedRate(record({ unitsPerTime: "8", unitsPerTimePeriod: "fortnight" }), DEFAULT_FORMATS),
+    "8",
+  );
+  // A percentage needs the hours the record declares; without them the rate stays a rate.
+  assert.equal(
+    formatAssignedRate(
+      record({ unitsPerTime: "8", unitsPerTimePeriod: "day" }),
+      normalizeFormats({ unitsTime: "percent" }),
+    ),
+    "8",
+  );
+  assert.equal(formatAssignedRate(record({ unitsPerTime: null }), DEFAULT_FORMATS), null);
+});
+
 test("filters match text, activity label and exact resource or activity selection", () => {
   const rows = [
     record({ assignmentId: "AS-1", activityId: "A100", resourceId: "R1", roleId: null, note: "Crew pour" }),
@@ -428,9 +503,11 @@ test("grouping computes exact subtotals, labels activities and keeps unassigned 
 
 test("profile orders stored periods, totals them and finds the peak bucket", () => {
   const periods: AssignmentPeriod[] = [
-    { assignmentId: "AS-1", activityId: "A100", resourceId: "R1", periodStart: "2026-02-01", units: "4", cost: "40" },
-    { assignmentId: "AS-2", activityId: "A110", resourceId: "R1", periodStart: "2026-01-01", units: "99", cost: "990" },
-    { assignmentId: "AS-1", activityId: "A100", resourceId: "R1", periodStart: "2026-01-01", units: "8", cost: "120.50" },
+    // A stored row reports the second series and its provenance too (PDF p. 492); these
+    // fixtures order buckets, so none of them carries a separate remaining plan.
+    { assignmentId: "AS-1", activityId: "A100", resourceId: "R1", periodStart: "2026-02-01", units: "4", cost: "40", remainingUnits: null, remainingCost: null, origin: "MANUAL" },
+    { assignmentId: "AS-2", activityId: "A110", resourceId: "R1", periodStart: "2026-01-01", units: "99", cost: "990", remainingUnits: null, remainingCost: null, origin: "MANUAL" },
+    { assignmentId: "AS-1", activityId: "A100", resourceId: "R1", periodStart: "2026-01-01", units: "8", cost: "120.50", remainingUnits: null, remainingCost: null, origin: "MANUAL" },
   ];
   const profile = buildAssignmentProfile(periods, "AS-1");
   assert.deepEqual(profile.points, [
@@ -457,6 +534,8 @@ test("revision identifiers continue the -R sequence and skip taken numbers", () 
 });
 
 test("period parsing accepts both resource contracts and fails closed on malformed facts", () => {
+  // The three RES-007 keys are part of a stored row (PDF p. 492), so a row written before the
+  // second series existed still parses — it just reports no Remaining plan and no provenance.
   assert.deepEqual(parseAssignmentPeriod(periodEnvelope()), {
     assignmentId: "AS-1",
     activityId: "A100",
@@ -464,7 +543,24 @@ test("period parsing accepts both resource contracts and fails closed on malform
     periodStart: "2026-01-05",
     units: "8",
     cost: "120.50",
+    remainingUnits: null,
+    remainingCost: null,
+    origin: null,
   });
+  assert.deepEqual(
+    parseAssignmentPeriod(periodEnvelope({ ...PERIOD, remaining_units: "6", origin: "MANUAL" })),
+    {
+      assignmentId: "AS-1",
+      activityId: "A100",
+      resourceId: "RPS-CIVIL-CREW",
+      periodStart: "2026-01-05",
+      units: "8",
+      cost: "120.50",
+      remainingUnits: "6",
+      remainingCost: null,
+      origin: "MANUAL",
+    },
+  );
   assert.equal(
     parseAssignmentPeriod(periodEnvelope(PERIOD, "p6-resource-write-api.v1")).periodStart,
     "2026-01-05",

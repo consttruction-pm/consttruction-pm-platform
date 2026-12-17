@@ -1,0 +1,26 @@
+{
+  "contract": "cubi-expenses-v26.v1",
+  "baseUrl": "http://127.0.0.1:4235",
+  "gitHead": "535a915abbf0e9eef6d212a921447ba13e8ceb11",
+  "testedCodeSha": "535a915abbf0e9eef6d212a921447ba13e8ceb11",
+  "evidenceCommitSha": null,
+  "capturedAt": "2026-12-01T07:18:57.351Z",
+  "parentAccountId": "E2E-CA-MX4D8QNM",
+  "childAccountId": "E2E-CA-MX4D8QNM-CONC",
+  "expenseId": "E2E-EXP-MX4D8QNM",
+  "deletedExpenseId": "E2E-EXP-MX4D8QNM-DEL",
+  "scenarios": [
+    {
+      "error": "Error: ASSERTION_FAILED: register starts with 2 expenses\n    at assert (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/expenses-v26.mjs:62:25)\n    at file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/expenses-v26.mjs:319:7\n    at async scenario (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/expenses-v26.mjs:73:22)\n    at async main (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/expenses-v26.mjs:313:5)",
+      "id": "01",
+      "name": "فهرست هزینهٔ خالی، حساب‌های خالی و فرم‌های مجاز برای Planner نمایش داده می‌شود",
+      "status": "fail",
+      "at": "2026-12-01T07:19:13.812Z"
+    }
+  ],
+  "screenshots": [],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "finishedAt": "2026-12-01T07:19:13.812Z"
+}

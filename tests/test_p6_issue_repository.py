@@ -8,6 +8,7 @@ from construction_pm.backend_p0.models import BackendScope
 from construction_pm.p6_issue_repository import (
     P6Issue,
     P6IssuePersistenceError,
+    PostgresP6IssueRepository,
     SQLiteP6IssueRepository,
 )
 
@@ -194,3 +195,145 @@ def test_actor_is_required_on_create() -> None:
     repository = repo()
     with pytest.raises(P6IssuePersistenceError, match="ISSUE_ACTOR_REQUIRED"):
         repository.create(issue(), actor_id=" ", occurred_at=AT)
+
+
+# ---------------------------------------------------------------- ISSUE-002: the aggregated read
+
+
+def scoped_repo_rows() -> SQLiteP6IssueRepository:
+    """Two projects of one tenant, plus a row that must never join the scan."""
+    repository = repo()
+    repository.create(issue(issue_id="P1-2", title="Crack in level 3 slab", issue_type="quality",
+                            status="open", priority="critical", owner="u-a"),
+                      actor_id="u1", occurred_at=AT)
+    repository.create(issue(issue_id="P1-1", title="Late structural drawings", status="resolved",
+                            resolution_note="Issued drawing revision C on site."),
+                      actor_id="u1", occurred_at=AT)
+    repository.create(
+        issue(scope=BackendScope("t1", "p2", 5), issue_id="P2-1", title="Long-lead pump late",
+              issue_type="cost", priority="normal", owner="u-b", status="in_progress"),
+        actor_id="u1",
+        occurred_at=AT,
+    )
+    # Another project the caller did not ask for, and another tenant's same-named project.
+    repository.create(issue(scope=BackendScope("t1", "p3", 1), issue_id="P3-1", title="Unlisted"),
+                      actor_id="u1", occurred_at=AT)
+    repository.create(issue(scope=BackendScope("t2", "p1", 1), issue_id="P9-1", title="Other tenant"),
+                      actor_id="u1", occurred_at=AT)
+    return repository
+
+
+def test_navigator_read_lists_the_projects_it_was_given() -> None:
+    repository = scoped_repo_rows()
+    rows = repository.list_across_projects("t1", ["p2", "p1"])
+    # Ordered by project then issue id, so the window's order is stable across reloads.
+    assert [(row.scope.project_id, row.issue_id) for row in rows] == [
+        ("p1", "P1-1"), ("p1", "P1-2"), ("p2", "P2-1"),
+    ]
+    assert all(row.scope.tenant_id == "t1" for row in rows)
+    assert rows[0].resolution_note == "Issued drawing revision C on site."
+    # The row carries its owning project and no revision: issues outlive project revisions.
+    assert {row.scope.project_revision for row in rows} == {0}
+
+
+def test_navigator_read_narrows_by_the_same_vocabulary_as_the_register() -> None:
+    repository = scoped_repo_rows()
+    open_rows = repository.list_across_projects("t1", ["p1", "p2"], statuses=("open", "in_progress"))
+    assert [row.issue_id for row in open_rows] == ["P1-2", "P2-1"]
+    assert [row.issue_id for row in repository.list_across_projects("t1", ["p1", "p2"], priority="critical")] == ["P1-2"]
+    assert [row.issue_id for row in repository.list_across_projects("t1", ["p1", "p2"], owner="u-b")] == ["P2-1"]
+    assert [row.issue_id for row in repository.list_across_projects("t1", ["p1", "p2"], issue_type="cost")] == ["P2-1"]
+    # The search covers the four columns the register's own filter does, case-insensitively, and no
+    # others: a resolution note is not a searchable column in either read, which is why the
+    # navigator's search field names the columns it really searches.
+    assert [row.issue_id for row in repository.list_across_projects("t1", ["p1", "p2"], search="PUMP")] == ["P2-1"]
+    assert [row.issue_id for row in repository.list_across_projects("t1", ["p1", "p2"], search="slab")] == ["P1-2"]
+    assert [row.issue_id for row in repository.list_across_projects("t1", ["p1", "p2"], search="u-a")] == ["P1-2"]
+    assert [row.issue_id for row in repository.list_across_projects("t1", ["p1", "p2"], search="p1-2")] == ["P1-2"]
+    assert repository.list_across_projects("t1", ["p1", "p2"], search="revision C") == ()
+
+
+def test_navigator_read_applies_the_limit_after_ordering() -> None:
+    repository = scoped_repo_rows()
+    assert [row.issue_id for row in repository.list_across_projects("t1", ["p1", "p2"], limit=2)] == [
+        "P1-1", "P1-2",
+    ]
+    # The API asks for limit+1 rows to learn whether the list was cut, so a full page must not
+    # claim a cut that does not exist: two of three rows are returned, and the third is the proof.
+    assert len(repository.list_across_projects("t1", ["p1", "p2"], limit=3)) == 3
+    assert len(repository.list_across_projects("t1", ["p1", "p2"], limit=4)) == 3
+
+
+def test_navigator_read_of_no_projects_emits_no_query() -> None:
+    class Exploding:
+        def execute(self, *_args, **_kwargs):  # pragma: no cover - must never run
+            raise AssertionError("an empty scan must not reach the database")
+
+    assert PostgresP6IssueRepository(Exploding()).list_across_projects("t1", []) == ()
+    assert SQLiteP6IssueRepository(sqlite3.connect(":memory:")).list_across_projects("t1", ["p1"]) == ()
+
+
+def test_navigator_read_refuses_what_an_aggregated_scan_must_not_carry() -> None:
+    repository = scoped_repo_rows()
+    cases = [
+        ({"tenant_id": "  "}, "INVALID_TENANT_SCOPE"),
+        ({"tenant_id": ""}, "INVALID_TENANT_SCOPE"),
+        ({"project_ids": "p1"}, "INVALID_PROJECT_SCOPE"),          # a bare string is not a project set
+        ({"project_ids": ["p1", "  "]}, "INVALID_PROJECT_SCOPE"),
+        ({"statuses": ()}, "INVALID_STATUS_FILTER"),               # empty would mean "no status", not "all"
+        ({"statuses": "open"}, "INVALID_STATUS_FILTER"),
+        ({"statuses": ("done",)}, "INVALID_STATUS_FILTER"),
+        ({"priority": "urgent"}, "INVALID_PRIORITY_FILTER"),
+        ({"issue_type": "design"}, "INVALID_ISSUE_TYPE_FILTER"),
+        ({"limit": 0}, "INVALID_LIMIT_FILTER"),
+        ({"limit": True}, "INVALID_LIMIT_FILTER"),
+    ]
+    for override, code in cases:
+        kwargs = {"tenant_id": "t1", "project_ids": ["p1", "p2"]}
+        kwargs.update(override)
+        with pytest.raises(P6IssuePersistenceError) as refused:
+            repository.list_across_projects(**kwargs)
+        assert str(refused.value) == code, override
+
+
+def test_postgres_twin_reads_the_same_columns_with_its_own_placeholders() -> None:
+    issued: list[tuple[str, tuple[object, ...]]] = []
+
+    class Result:
+        def __init__(self, rows) -> None:
+            self._rows = rows
+
+        def fetchall(self):
+            return self._rows
+
+    class Connection:
+        def execute(self, sql, params=()):
+            issued.append((sql, tuple(params)))
+            return Result([
+                ("p1", "P1-1", "Late structural drawings", "", "schedule", "open", "high", "u-owner",
+                 None, "2026-11-01", None, "WBS-1", "A100", "[]", None, 1, AT, AT),
+            ])
+
+    rows = PostgresP6IssueRepository(Connection()).list_across_projects(
+        "t1", ["p2", "p1", "p1"], statuses=("open", "in_progress"), priority="high", limit=201,
+    )
+    sql, params = issued[0]
+    assert "%s" in sql and "?" not in sql
+    assert "tenant_id=%s" in sql and "project_id IN (%s, %s)" in sql
+    assert "status IN (%s, %s)" in sql and "priority=%s" in sql
+    assert sql.endswith(" ORDER BY project_id, issue_id LIMIT %s")
+    # Duplicated project ids collapse, so one project cannot be scanned twice.
+    assert params == ("t1", "p1", "p2", "open", "in_progress", "high", 201)
+    assert [(row.scope.tenant_id, row.scope.project_id, row.issue_id) for row in rows] == [
+        ("t1", "p1", "P1-1")
+    ]
+
+
+def test_postgres_twin_validates_before_it_queries() -> None:
+    class Connection:
+        def execute(self, sql, params=()):  # pragma: no cover - must never run
+            raise AssertionError("validation must reject before any SQL is sent")
+
+    with pytest.raises(P6IssuePersistenceError) as refused:
+        PostgresP6IssueRepository(Connection()).list_across_projects("t1", ["p1"], statuses=("done",))
+    assert str(refused.value) == "INVALID_STATUS_FILTER"

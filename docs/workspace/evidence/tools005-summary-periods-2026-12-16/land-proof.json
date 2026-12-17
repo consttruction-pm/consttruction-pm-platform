@@ -1,0 +1,64 @@
+{
+  "pr": 2486,
+  "branch": "tools/tools-005-summary-service",
+  "squash_commit": "10936dc0b5c985fad59128731798f805bcfe99a4",
+  "main_before": "a361b145c7a1519160410c3e3d3433a7d711be0c",
+  "branch_tip": "4a55965b287f9ecdb43c33eb12d4cff17aeac6fe",
+  "merge_base": "a361b145c7a1519160410c3e3d3433a7d711be0c",
+  "shortstat": "736 files changed, 182013 insertions(+), 153 deletions(-)",
+  "label": "main-before x branch-tip",
+  "landed_delta_files": 736,
+  "branch_delta_files": 736,
+  "set_equality": true,
+  "landed_not_in_branch": [],
+  "branch_not_landed": [],
+  "blob_identical": 736,
+  "blob_differing": [],
+  "merge_tree_oid": "22419fda45cff4e72c15bb56f24a96a2fb20b02d",
+  "landed_tree_oid": "22419fda45cff4e72c15bb56f24a96a2fb20b02d",
+  "tree_equality": true,
+  "negative_control": {
+    "label": "control: previous commit on the branch",
+    "landed_delta_files": 736,
+    "branch_delta_files": 721,
+    "set_equality": false,
+    "landed_not_in_branch": [
+      "docs/workspace/evidence/tools005-summary-periods-2026-12-16/ci/actions-runs-a361b145c.json",
+      "docs/workspace/evidence/tools005-summary-periods-2026-12-16/ci/actions-runs-bb702fb6c.json",
+      "docs/workspace/evidence/tools005-summary-periods-2026-12-16/ci/vercel-status-bb702fb6c.json",
+      "docs/workspace/evidence/tools005-summary-periods-2026-12-16/gates/tools005-ci-final-head.txt",
+      "docs/workspace/evidence/tools005-summary-periods-2026-12-16/gates/tools005-ci-watch-final-bb702fb6c.log",
+      "docs/workspace/evidence/tools005-summary-periods-2026-12-16/gates/tools005-matrix-patch-witness.txt",
+      "docs/workspace/evidence/tools005-summary-periods-2026-12-16/gates/tools005-merge10-checks.txt",
+      "docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/append-summary-merge10.mjs",
+      "docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/append-summary-merge9.mjs",
+      "docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/fix-pr-body-final.mjs",
+      "docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/patch-tools005-matrix-final.mjs",
+      "docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/tools005-ci-final-head-gen.mjs",
+      "docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/tools005-ci-watch-final.sh",
+      "docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/tools005-matrix-patch-witness.sh",
+      "docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/tools005-merge10-checks-gen.sh"
+    ],
+    "branch_not_landed": [],
+    "blob_identical": 718,
+    "blob_differing": [
+      "docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md",
+      "docs/workspace/evidence/tools005-summary-periods-2026-12-16/gates/tools005-matrix-closeout-note.txt",
+      "docs/workspace/evidence/tools005-summary-periods-2026-12-16/summary.md"
+    ],
+    "merge_tree_oid": "4e2b574272d1500b1840b9dee2c7035ecb89fc54",
+    "landed_tree_oid": "22419fda45cff4e72c15bb56f24a96a2fb20b02d",
+    "tree_equality": false
+  },
+  "control_verdict": "control_rejected_as_expected",
+  "areas": {
+    "apps": 10,
+    "docs": 698,
+    "src": 9,
+    "tests": 19
+  },
+  "lines": {
+    "+": 182013,
+    "-": 153
+  }
+}

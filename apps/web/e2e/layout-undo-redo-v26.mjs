@@ -326,6 +326,12 @@ async function main() {
     const baseWidth = baseline.width;
     const baseRevision = baseline.revision;
 
+    /* Locale pin: the preview baseline renders Persian while this suite asserts the English catalog
+       strings, so the verdict depended on whichever locale a previous scenario left in the profile
+       (test-side:unpinned-locale). Scenarios below that need Persian call setLanguage(page, "fa")
+       themselves; no expected value is relaxed by this pin. */
+    await setLanguage(page, "en");
+
     await scenario("01", "a fresh layout exposes an honest empty undo history", async () => {
       const bar = await barState(page);
       assert(bar.present, "layout history bar is missing");

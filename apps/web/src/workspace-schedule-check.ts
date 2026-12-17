@@ -1,0 +1,390 @@
+import { readStoredValue, writeStoredValue, type PreferenceStorage } from "./workspace-preferences.js";
+import type { ScheduleCheck, ScheduleCheckSeverityValue } from "./schedule-cycle.js";
+
+/**
+ * Tools > Check Schedule (Help v26 p.73 toolbar row, p.34 dialog reference,
+ * chapter 6 "Checking Schedules").
+ *
+ * Help's dialog is a parameter sheet: each analysis is a checkbox plus a target
+ * percentage, grouped on three tabs, and "Check Schedule" runs the analysis and
+ * produces the report. CUBI already owns the analysis - the schedule query
+ * answers with a `p6-schedule-check.v1` block whose rules, severities, counts
+ * and findings are computed by
+ * `src/construction_pm/scheduling/schedule_checks.py` from the immutable
+ * calculation input. What the workspace was missing is the documented command
+ * path and the parameter/target half of the contract, so this module owns
+ * exactly that: the Help parameter set, the persisted per-project targets, and
+ * the pass/fail arithmetic over the server's numbers.
+ *
+ * The browser never infers a rule and never recomputes a count. It only divides
+ * the server's count by the authoritative population it is checking against and
+ * compares that with the user's target, which is what Help's "percentage of
+ * activities" wording describes.
+ */
+
+export const SCHEDULE_CHECK_API_VERSION = "p6-schedule-check.v1";
+
+/** Help's three Check Schedule tabs. */
+export type ScheduleCheckTab = "relationships" | "dates" | "constraints";
+
+/**
+ * One entry of the parameter sheet. `ruleId` is the server rule that answers
+ * for this Help parameter; `population` says what the server counts are divided
+ * by, which is Help's own phrasing ("percentage of activities", "percentage of
+ * relationships").
+ */
+export type ScheduleCheckParameter = {
+  ruleId: string;
+  tab: ScheduleCheckTab;
+  label: { en: string; fa: string };
+  helpPage: number;
+  population: "activities" | "relationships";
+  /** Help's default is that the analysis runs; the target is the shipped value. */
+  defaultEnabled: boolean;
+  defaultTargetPercent: number;
+};
+
+// The six rules SCHEDULE_CHECK_RULES emits, in Help's tab and label order. A
+// rule can only appear here while src/construction_pm/scheduling/schedule_checks.py
+// still declares it, because an unchecked checkbox would promise an analysis the
+// product does not run.
+export const SCHEDULE_CHECK_PARAMETERS: readonly ScheduleCheckParameter[] = [
+  {
+    ruleId: "OPEN_START",
+    tab: "relationships",
+    label: { en: "Logic - Activities missing predecessors", fa: "منطق - فعالیت‌هایی که پیش‌نیاز ندارند" },
+    helpPage: 123,
+    population: "activities",
+    defaultEnabled: true,
+    defaultTargetPercent: 10,
+  },
+  {
+    ruleId: "OPEN_FINISH",
+    tab: "relationships",
+    label: { en: "Logic - Activities missing successors", fa: "منطق - فعالیت‌هایی که پس‌نیاز ندارند" },
+    helpPage: 123,
+    population: "activities",
+    defaultEnabled: true,
+    defaultTargetPercent: 10,
+  },
+  {
+    ruleId: "NEGATIVE_LAG",
+    tab: "relationships",
+    label: { en: "Negative Lags - Relationships with a lag duration of less than 0", fa: "تاخیر منفی - رابطاتی با lag کمتر از صفر" },
+    helpPage: 123,
+    population: "relationships",
+    defaultEnabled: true,
+    defaultTargetPercent: 0,
+  },
+  {
+    ruleId: "NEGATIVE_FLOAT",
+    tab: "dates",
+    label: { en: "Negative Float - Activities with a total float less than 0", fa: "شناوری منفی - فعالیت‌هایی با شناوری کل کمتر از صفر" },
+    helpPage: 52,
+    population: "activities",
+    defaultEnabled: true,
+    defaultTargetPercent: 0,
+  },
+  {
+    ruleId: "MANDATORY_CONSTRAINT",
+    tab: "constraints",
+    label: { en: "Hard Constraints - Constraints that prevent activities being moved", fa: "قید سخت - قیدهایی که مانع جابه‌جایی فعالیت می‌شوند" },
+    helpPage: 37,
+    population: "activities",
+    defaultEnabled: true,
+    defaultTargetPercent: 5,
+  },
+  {
+    ruleId: "ACTIVITY_CONSTRAINT",
+    tab: "constraints",
+    label: { en: "Soft Constraints - Constraints that do not prevent activities being moved", fa: "قید نرم - قیدهایی که مانع جابه‌جایی فعالیت نمی‌شوند" },
+    helpPage: 37,
+    population: "activities",
+    defaultEnabled: true,
+    defaultTargetPercent: 25,
+  },
+];
+
+/**
+ * Help parameters the platform cannot offer yet. The dialog prints this note
+ * instead of rendering inert checkboxes: every entry is a Check Schedule Report
+ * analysis whose rule is absent from SCHEDULE_CHECK_RULES, so a percentage would
+ * be invented in the browser.
+ */
+export const SCHEDULE_CHECK_UNEVALUATED: readonly { en: string; fa: string }[] = [
+  { en: "Positive Lags, Long Lags, Relationship Types, Out of Sequence, Resource/Cost and Dangling Start", fa: "تاخیر مثبت، تاخیر بلند، نوع رابط، خارج از توالی، منبع/هزینه و فعالیت معلق" },
+  { en: "Large Float, Large Durations, Activities with invalid progress dates, Late Activities and BEI", fa: "شناوری بزرگ، مدت بزرگ، فعالیت با تاریخ پیشرفت نامعتبر، فعالیت عقب‌افتاده و BEI" },
+];
+
+export function scheduleCheckParameter(ruleId: string): ScheduleCheckParameter | null {
+  return SCHEDULE_CHECK_PARAMETERS.find((parameter) => parameter.ruleId === ruleId) ?? null;
+}
+
+/** Help's tab strip, in the order the dialog shows it. */
+export const SCHEDULE_CHECK_TABS: readonly { id: ScheduleCheckTab; label: { en: string; fa: string } }[] = [
+  { id: "relationships", label: { en: "Relationships and Assignments", fa: "رابط‌ها و تخصیص‌ها" } },
+  { id: "dates", label: { en: "Dates and Durations", fa: "تاریخ‌ها و مدت‌ها" } },
+  { id: "constraints", label: { en: "Constraints", fa: "قیدها" } },
+];
+
+export function scheduleCheckTabLabel(tab: ScheduleCheckTab): { en: string; fa: string } {
+  return SCHEDULE_CHECK_TABS.find((entry) => entry.id === tab)?.label ?? SCHEDULE_CHECK_TABS[0].label;
+}
+
+export function isScheduleCheckTab(value: unknown): value is ScheduleCheckTab {
+  return typeof value === "string" && SCHEDULE_CHECK_TABS.some((entry) => entry.id === value);
+}
+
+export function scheduleCheckParametersForTab(tab: ScheduleCheckTab): ScheduleCheckParameter[] {
+  return SCHEDULE_CHECK_PARAMETERS.filter((parameter) => parameter.tab === tab);
+}
+
+/** The editable half of the sheet: which analyses run and what target each allows. */
+export type ScheduleCheckSettings = {
+  enabled: Record<string, boolean>;
+  targetPercent: Record<string, number>;
+};
+
+/** What the dialog's footer buttons ask the host to do, in Help's order. */
+export type ScheduleCheckAction = "run" | "save" | "default" | "copy" | "report";
+
+export function readScheduleCheckAction(value: unknown): ScheduleCheckAction | null {
+  return value === "run" || value === "save" || value === "default" || value === "copy" || value === "report"
+    ? value
+    : null;
+}
+
+export const SCHEDULE_CHECK_STORAGE_PREFIX = "cubi:workspace-schedule-check:v1";
+export const SCHEDULE_CHECK_TARGET_MAX_PERCENT = 100;
+
+export function defaultScheduleCheckSettings(): ScheduleCheckSettings {
+  const enabled: Record<string, boolean> = {};
+  const targetPercent: Record<string, number> = {};
+  for (const parameter of SCHEDULE_CHECK_PARAMETERS) {
+    enabled[parameter.ruleId] = parameter.defaultEnabled;
+    targetPercent[parameter.ruleId] = parameter.defaultTargetPercent;
+  }
+  return { enabled, targetPercent };
+}
+
+function isRuleId(value: unknown): value is string {
+  return typeof value === "string" && SCHEDULE_CHECK_PARAMETERS.some((parameter) => parameter.ruleId === value);
+}
+
+/**
+ * Fail-closed parse. Anything the sheet does not know is dropped, a missing
+ * entry falls back to the shipped default, and a target outside 0-100 is
+ * rejected rather than clamped, so a corrupt register cannot silently invert a
+ * pass into a fail.
+ */
+export function parseScheduleCheckSettings(value: unknown): ScheduleCheckSettings {
+  const settings = defaultScheduleCheckSettings();
+  if (!value || typeof value !== "object" || Array.isArray(value)) return settings;
+  const raw = value as Record<string, unknown>;
+  const enabled = raw.enabled;
+  if (enabled && typeof enabled === "object" && !Array.isArray(enabled)) {
+    for (const [ruleId, state] of Object.entries(enabled as Record<string, unknown>)) {
+      if (isRuleId(ruleId) && typeof state === "boolean") settings.enabled[ruleId] = state;
+    }
+  }
+  const targets = raw.targetPercent;
+  if (targets && typeof targets === "object" && !Array.isArray(targets)) {
+    for (const [ruleId, percent] of Object.entries(targets as Record<string, unknown>)) {
+      if (!isRuleId(ruleId)) continue;
+      if (typeof percent !== "number" || !Number.isFinite(percent) || percent < 0 || percent > SCHEDULE_CHECK_TARGET_MAX_PERCENT) {
+        continue;
+      }
+      settings.targetPercent[ruleId] = Math.round(percent * 100) / 100;
+    }
+  }
+  return settings;
+}
+
+export function readScheduleCheckForm(form: FormData, previous: ScheduleCheckSettings): ScheduleCheckSettings {
+  const settings = { enabled: { ...previous.enabled }, targetPercent: { ...previous.targetPercent } };
+  for (const parameter of SCHEDULE_CHECK_PARAMETERS) {
+    // An unchecked checkbox submits nothing at all, which is exactly "off".
+    settings.enabled[parameter.ruleId] = form.get(`checkEnabled${parameter.ruleId}`) === "1";
+    const raw = form.get(`checkTarget${parameter.ruleId}`);
+    const percent = typeof raw === "string" ? Number(raw) : Number.NaN;
+    if (Number.isFinite(percent) && percent >= 0 && percent <= SCHEDULE_CHECK_TARGET_MAX_PERCENT) {
+      settings.targetPercent[parameter.ruleId] = Math.round(percent * 100) / 100;
+    }
+  }
+  return settings;
+}
+
+export function scheduleCheckStorageKey(userId: string, projectId: string): string {
+  return `${SCHEDULE_CHECK_STORAGE_PREFIX}:${userId || "anon"}:${projectId || "none"}`;
+}
+
+/**
+ * Help p.34: "Each project can have its own configuration of these settings."
+ * The register is therefore per user and per project, like Page Setup. It stores
+ * a check-parameter sheet, not project data, so it needs no server contract and
+ * cannot change a schedule; a lost or corrupt entry falls back to the shipped
+ * defaults instead of guessing.
+ */
+export function readScheduleCheckSettings(
+  userId: string,
+  projectId: string,
+  storage?: PreferenceStorage | null,
+): ScheduleCheckSettings {
+  const raw = readStoredValue(scheduleCheckStorageKey(userId, projectId), storage);
+  if (!raw) return defaultScheduleCheckSettings();
+  try {
+    return parseScheduleCheckSettings(JSON.parse(raw));
+  } catch {
+    return defaultScheduleCheckSettings();
+  }
+}
+
+export function writeScheduleCheckSettings(
+  userId: string,
+  projectId: string,
+  settings: ScheduleCheckSettings,
+  storage?: PreferenceStorage | null,
+): void {
+  writeStoredValue(
+    scheduleCheckStorageKey(userId, projectId),
+    JSON.stringify(parseScheduleCheckSettings(settings)),
+    storage,
+  );
+}
+
+export type ScheduleCheckResultRow = {
+  ruleId: string;
+  tab: ScheduleCheckTab;
+  label: { en: string; fa: string };
+  severity: ScheduleCheckSeverityValue;
+  population: "activities" | "relationships";
+  populationSize: number;
+  count: number;
+  percent: number | null;
+  targetPercent: number;
+  /** False when the population is empty: there is nothing to have failed. */
+  measurable: boolean;
+  status: "pass" | "fail" | "skipped";
+};
+
+export type ScheduleCheckReport = {
+  generatedAt: string;
+  projectId: string;
+  projectRevision: number;
+  snapshotId: string;
+  population: { activities: number; relationships: number };
+  populationExposed: boolean;
+  rows: ScheduleCheckResultRow[];
+  totals: { pass: number; fail: number; skipped: number; findings: number };
+};
+
+function percentOf(count: number, size: number): number {
+  if (size <= 0) return 0;
+  return Math.round((count / size) * 10000) / 100;
+}
+
+/**
+ * Apply the parameter sheet to a server check block. Rules the user unchecked
+ * stay in `rows` with status "skipped" so the report shows what was not
+ * analyzed; a rule the server did not answer for is reported as skipped too,
+ * which is how a stale register reveals itself instead of passing silently.
+ */
+export function evaluateScheduleCheck(
+  check: ScheduleCheck,
+  settings: ScheduleCheckSettings,
+  generatedAt = new Date().toISOString(),
+): ScheduleCheckReport {
+  const population = check.population;
+  const rows = SCHEDULE_CHECK_PARAMETERS.map((parameter): ScheduleCheckResultRow => {
+    const answered = check.rules.find((rule) => rule.ruleId === parameter.ruleId) ?? null;
+    const size = parameter.population === "relationships" ? population.relationships : population.activities;
+    const enabled = settings.enabled[parameter.ruleId] !== false;
+    const target = settings.targetPercent[parameter.ruleId] ?? parameter.defaultTargetPercent;
+    const count = answered ? answered.count : 0;
+    const measurable = enabled && check.populationExposed && size > 0;
+    const percent = measurable ? percentOf(count, size) : null;
+    return {
+      ruleId: parameter.ruleId,
+      tab: parameter.tab,
+      label: parameter.label,
+      severity: answered ? answered.severity : "INFO",
+      population: parameter.population,
+      populationSize: size,
+      count,
+      percent,
+      targetPercent: target,
+      measurable,
+      status: !enabled || !answered ? "skipped" : measurable ? (percent! <= target ? "pass" : "fail") : "skipped",
+    };
+  });
+  return {
+    generatedAt,
+    projectId: check.scope.projectId,
+    projectRevision: check.scope.projectRevision,
+    snapshotId: check.snapshotId,
+    population: check.population,
+    populationExposed: check.populationExposed,
+    rows,
+    totals: {
+      pass: rows.filter((row) => row.status === "pass").length,
+      fail: rows.filter((row) => row.status === "fail").length,
+      skipped: rows.filter((row) => row.status === "skipped").length,
+      findings: check.total,
+    },
+  };
+}
+
+/**
+ * Everything the Check Schedule dialog renders from: the sheet state plus the
+ * last report, if one has been produced in this session. Kept as one object so
+ * the shell, the dialog markup and main.ts share a single shape.
+ */
+export type ScheduleCheckDialogState = {
+  tab: ScheduleCheckTab;
+  settings: ScheduleCheckSettings;
+  /** Help's "Use Check Schedule parameters from" list: the projects the user can open. */
+  projects: { id: string; label: string }[];
+  copyFromProjectId: string;
+  reportFileName: string;
+  report: ScheduleCheckReport | null;
+  running: boolean;
+  error: string | null;
+};
+
+export function scheduleCheckDefaultFileName(projectId: string): string {
+  return scheduleCheckReportFileName(projectId, new Date().toISOString());
+}
+
+export function formatScheduleCheckPercent(percent: number | null, locale: string): string {
+  if (percent === null) return "—";
+  return `${percent.toLocaleString(locale === "fa" ? "fa-IR" : "en-US")}%`;
+}
+
+/**
+ * Help p.34 gives the dialog a "Save Report To" field. A browser cannot write a
+ * UNC path, so the report is produced as a CSV the user saves through the
+ * download the platform already uses elsewhere; this is that file's content.
+ */
+export function renderScheduleCheckCsv(report: ScheduleCheckReport): string {
+  const header = ["Parameter", "Tab", "Severity", "Population", "Population size", "Findings", "Percent", "Target percent", "Result"];
+  const lines = report.rows.map((row) => [
+    row.label.en,
+    row.tab,
+    row.severity,
+    row.population,
+    String(row.populationSize),
+    String(row.count),
+    row.percent === null ? "" : String(row.percent),
+    String(row.targetPercent),
+    row.status,
+  ]);
+  return [header, ...lines]
+    .map((cells) => cells.map((cell) => (/[",\n]/.test(cell) ? `"${cell.replace(/"/g, '""')}"` : cell)).join(","))
+    .join("\r\n");
+}
+
+export function scheduleCheckReportFileName(projectId: string, generatedAt: string): string {
+  const stamp = generatedAt.slice(0, 19).replace(/[-:]/g, "").replace("T", "-");
+  const safeId = projectId.replace(/[^A-Za-z0-9._-]/g, "_").slice(0, 40) || "project";
+  return `check-schedule-${safeId}-${stamp}.csv`;
+}

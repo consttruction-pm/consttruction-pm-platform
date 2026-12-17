@@ -1,0 +1,17 @@
+{
+  "lang": "fa",
+  "dir": "rtl",
+  "focus": "BODY||پروژهٔ جدید…",
+  "dialogs": [],
+  "popups": [],
+  "activeWindow": "schedule",
+  "openWindows": [
+    "schedule*",
+    "project"
+  ],
+  "adminTab": null,
+  "surfaces": [],
+  "visibleRows": 14,
+  "notice": "",
+  "dirty": ""
+}

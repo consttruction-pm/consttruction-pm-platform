@@ -1,0 +1,65 @@
+root C:\Users\SAAM FF\Documents\GitHub\cubi-line2-sc26
+files selected 34 | census files 34 | identical sets: True | negative control (drop one path, must be False): True
+code files 33 | prose blobs 1279 | Help-facing blobs 128 | quotations checked 85 | absent from the sheet 19
+
+MISS  apps/web/e2e/activities-v26-scenarios.mjs:502 | WRAP-PARITY  | offered as the Help's wording: no  | cite within 2 lines: no  | 24 words, 153 chars
+      quote ' button Help documents for the Filters dialog. The old test assumed two rows and\n         wrote filter.value.1 into an <input>, but activity_status is a '
+      line  the "Add" button Help documents for the Filters dialog. The old test assumed two rows and
+MISS  apps/web/e2e/activities-v26-scenarios.mjs:556 | WRAP-PARITY  | offered as the Help's wording: no  | cite within 2 lines: no  | 13 words, 80 chars
+      quote " select, so the first level is the one that carries the Help command's\n         "
+      line  "groupBy" select, so the first level is the one that carries the Help command's
+MISS  apps/web/e2e/activities-v26-scenarios.mjs:791 | PROSE        | offered as the Help's wording: no  | cite within 2 lines: no  | 3 words, 18 chars
+      quote 'must stay disabled'
+      line  on (workspace-view.ts:5531-5532). The old "must stay disabled" expectation described the other
+MISS  apps/web/e2e/preview-e2e.mjs:9060 | PROSE        | offered as the Help's wording: no  | cite within 2 lines: no  | 3 words, 21 chars
+      quote 'P6 layout save failed'
+      line  // Deliberate stale-write scenarios log "P6 layout save failed" by design;
+MISS  apps/web/e2e/preview-e2e.mjs:9062 | PROSE        | offered as the Help's wording: no  | cite within 2 lines: no  | 9 words, 62 chars
+      quote 'no uncaught browser exceptions or unexpected API 5xx responses'
+      line  record("no uncaught browser exceptions or unexpected API 5xx responses", {
+MISS  apps/web/e2e/preview-e2e.mjs:9102 | WRAP-PARITY  | offered as the Help's wording: no  | cite within 2 lines: no  | 4 words, 46 chars
+      quote ';\n    const evidenceFile = join(artifactsDir, '
+      line  EVIDENCE.status = failure ? "failed" : "passed";
+MISS  apps/web/e2e/projects-scenario-e2e.mjs:1061 | WRAP-PARITY  | offered as the Help's wording: no  | cite within 2 lines: no  | 5 words, 32 chars
+      quote 'the engine never\n picks a winner'
+      line  // created, dropped and refused records the user could not see. DEC-005 ("the engine never
+MISS  apps/web/e2e/projects-scenario-e2e.mjs:1092 | PROSE        | offered as the Help's wording: no  | cite within 2 lines: no  | 3 words, 22 chars
+      quote 'resolve before merging'
+      line  // the diff row's own "resolve before merging" note belongs to the difference report and is
+MISS  src/construction_pm/scenario_repository.py:3 | WRAP-PARITY  | offered as the Help's wording: yes | cite within 2 lines: yes | 11 words, 100 chars
+      quote " object, only *reflection projects* (Help G57535-02,\npdf pages 281-284 of 647). The sheet's chapter "
+      line  P6 v26 has no "scenario" object, only *reflection projects* (Help G57535-02,
+MISS  src/construction_pm/scenario_repository.py:5 | WRAP-PARITY  | offered as the Help's wording: yes | cite within 2 lines: yes | 11 words, 91 chars
+      quote ' (printed p.19, corpus 15355).\nTwo facts from that text drive this schema:\n\n* A reflection '
+      line  defines one: "A reflection is a copy of a project" (printed p.19, corpus 15355).
+MISS  tests/e2e_baseline_inactivation_witness.py:9 | CODEISH      | offered as the Help's wording: no  | cite within 2 lines: no  | 5 words, 33 chars
+      quote 'global.add_edit_delete_categories'
+      line  ("global.add_edit_delete_categories") that administration_api.py:1602 enforces.
+MISS  tests/e2e_baseline_inactivation_witness.py:20 | CODEISH      | offered as the Help's wording: no  | cite within 2 lines: no  | 7 words, 45 chars
+      quote 'C:/Users/SAAM FF/cubi-e2e-secrets/pg-test.env'
+      line  source "C:/Users/SAAM FF/cubi-e2e-secrets/pg-test.env"
+MISS  tests/e2e_baseline_inactivation_witness.py:21 | CODEISH      | offered as the Help's wording: no  | cite within 2 lines: no  | 3 words, 18 chars
+      quote '$CUBI_E2E_TEST_DSN'
+      line  export CONSTRUCTION_PM_POSTGRES_DSN="$CUBI_E2E_TEST_DSN"
+MISS  tests/test_scenario_identity_fields.py:6 | WRAP-PARITY  | offered as the Help's wording: no  | cite within 2 lines: no  | 15 words, 92 chars
+      quote ' The\nclause then works the Activity ID case out in full (A1000 becomes A1005 and the source '
+      line  into the source project: Project ID, Activity ID, Resource ID, Role ID, Cost Account, and Price/Unit." The
+MISS  tests/test_scenario_identity_fields.py:22 | PROSE        | offered as the Help's wording: no  | cite within 2 lines: no  | 3 words, 22 chars
+      quote 'two different projects'
+      line  difference in it reads as "two different projects" rather than "a change to merge", and the merge cannot
+MISS  tests/test_scenario_identity_fields.py:22 | PROSE        | offered as the Help's wording: no  | cite within 2 lines: no  | 3 words, 17 chars
+      quote 'a change to merge'
+      line  difference in it reads as "two different projects" rather than "a change to merge", and the merge cannot
+MISS  tests/test_scenario_service.py:476 | PROSE        | offered as the Help's wording: no  | cite within 2 lines: no  | 3 words, 28 chars
+      quote 'Tower Block A - Reflection 1'
+      line  session must therefore read "Tower Block A - Reflection 1", "Tower Block A - Reflection 2"
+MISS  tests/test_scenario_service.py:476 | PROSE        | offered as the Help's wording: no  | cite within 2 lines: no  | 3 words, 28 chars
+      quote 'Tower Block A - Reflection 2'
+      line  session must therefore read "Tower Block A - Reflection 1", "Tower Block A - Reflection 2"
+MISS  tests/test_scenario_service.py:477 | PROSE        | offered as the Help's wording: no  | cite within 2 lines: no  | 3 words, 28 chars
+      quote 'Tower Block A - Reflection 3'
+      line  and "Tower Block A - Reflection 3": the source name survives whole and the increment is
+
+misses by shape: CODEISH=3  PROSE=9  WRAP-PARITY=7
+unattributed misses (quoted wording in a Help-facing blob, not offered as the Help's): 19
+FLAGS (quotation attributed to the Help that the sheet does not print): 0

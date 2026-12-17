@@ -1,0 +1,69 @@
+
+[01] کنترل در دیالوگ Bars قرار دارد و برای چیدمان بدون کلید، پیش‌فرض روشن است
+  captured gantt-calendar-nonworking-toggle-v26\dialog-default-on-1280x800-en.png
+  PASS 01. کنترل در دیالوگ Bars قرار دارد و برای چیدمان بدون کلید، پیش‌فرض روشن است
+
+== 1280x800-en ==
+  captured gantt-calendar-nonworking-toggle-v26\chart-on-1280x800-en.png
+  captured gantt-calendar-nonworking-toggle-v26\dialog-on-1280x800-en.png
+  captured gantt-calendar-nonworking-toggle-v26\dialog-off-1280x800-en.png
+  captured gantt-calendar-nonworking-toggle-v26\chart-off-1280x800-en.png
+  PASS hide-1280x800-en. 1280x800-en: خاموش‌کردن سایه، فقط لایهٔ باند را حذف می‌کند
+  captured gantt-calendar-nonworking-toggle-v26\dialog-reload-off-1280x800-en.png
+  PASS persist-off-1280x800-en. 1280x800-en: وضعیت خاموش در چیدمان ذخیره‌شده می‌ماند و پس از بازخوانی بازمی‌گردد
+  captured gantt-calendar-nonworking-toggle-v26\chart-on-restored-1280x800-en.png
+  captured gantt-calendar-nonworking-toggle-v26\dialog-reload-on-1280x800-en.png
+  PASS persist-on-1280x800-en. 1280x800-en: وضعیت روشن نیز پس از بازخوانی بازمی‌گردد
+
+== 1280x800-fa ==
+  captured gantt-calendar-nonworking-toggle-v26\chart-on-1280x800-fa.png
+  captured gantt-calendar-nonworking-toggle-v26\dialog-on-1280x800-fa.png
+  captured gantt-calendar-nonworking-toggle-v26\dialog-off-1280x800-fa.png
+  captured gantt-calendar-nonworking-toggle-v26\chart-off-1280x800-fa.png
+  PASS hide-1280x800-fa. 1280x800-fa: خاموش‌کردن سایه، فقط لایهٔ باند را حذف می‌کند
+  captured gantt-calendar-nonworking-toggle-v26\chart-on-restored-1280x800-fa.png
+
+== 1440x900-en ==
+  captured gantt-calendar-nonworking-toggle-v26\chart-on-1440x900-en.png
+  captured gantt-calendar-nonworking-toggle-v26\dialog-on-1440x900-en.png
+  captured gantt-calendar-nonworking-toggle-v26\dialog-off-1440x900-en.png
+  captured gantt-calendar-nonworking-toggle-v26\chart-off-1440x900-en.png
+  PASS hide-1440x900-en. 1440x900-en: خاموش‌کردن سایه، فقط لایهٔ باند را حذف می‌کند
+  captured gantt-calendar-nonworking-toggle-v26\dialog-reload-off-1440x900-en.png
+  PASS persist-off-1440x900-en. 1440x900-en: وضعیت خاموش در چیدمان ذخیره‌شده می‌ماند و پس از بازخوانی بازمی‌گردد
+  captured gantt-calendar-nonworking-toggle-v26\chart-on-restored-1440x900-en.png
+  captured gantt-calendar-nonworking-toggle-v26\dialog-reload-on-1440x900-en.png
+  PASS persist-on-1440x900-en. 1440x900-en: وضعیت روشن نیز پس از بازخوانی بازمی‌گردد
+
+== 1440x900-fa ==
+  captured gantt-calendar-nonworking-toggle-v26\chart-on-1440x900-fa.png
+  captured gantt-calendar-nonworking-toggle-v26\dialog-on-1440x900-fa.png
+  captured gantt-calendar-nonworking-toggle-v26\dialog-off-1440x900-fa.png
+  captured gantt-calendar-nonworking-toggle-v26\chart-off-1440x900-fa.png
+  PASS hide-1440x900-fa. 1440x900-fa: خاموش‌کردن سایه، فقط لایهٔ باند را حذف می‌کند
+  captured gantt-calendar-nonworking-toggle-v26\chart-on-restored-1440x900-fa.png
+
+== 1920x1080-en ==
+  captured gantt-calendar-nonworking-toggle-v26\chart-on-1920x1080-en.png
+  captured gantt-calendar-nonworking-toggle-v26\dialog-on-1920x1080-en.png
+  captured gantt-calendar-nonworking-toggle-v26\dialog-off-1920x1080-en.png
+  captured gantt-calendar-nonworking-toggle-v26\chart-off-1920x1080-en.png
+  PASS hide-1920x1080-en. 1920x1080-en: خاموش‌کردن سایه، فقط لایهٔ باند را حذف می‌کند
+  captured gantt-calendar-nonworking-toggle-v26\dialog-reload-off-1920x1080-en.png
+  PASS persist-off-1920x1080-en. 1920x1080-en: وضعیت خاموش در چیدمان ذخیره‌شده می‌ماند و پس از بازخوانی بازمی‌گردد
+  captured gantt-calendar-nonworking-toggle-v26\chart-on-restored-1920x1080-en.png
+  captured gantt-calendar-nonworking-toggle-v26\dialog-reload-on-1920x1080-en.png
+  PASS persist-on-1920x1080-en. 1920x1080-en: وضعیت روشن نیز پس از بازخوانی بازمی‌گردد
+
+== 1920x1080-fa ==
+  captured gantt-calendar-nonworking-toggle-v26\chart-on-1920x1080-fa.png
+  captured gantt-calendar-nonworking-toggle-v26\dialog-on-1920x1080-fa.png
+  captured gantt-calendar-nonworking-toggle-v26\dialog-off-1920x1080-fa.png
+  captured gantt-calendar-nonworking-toggle-v26\chart-off-1920x1080-fa.png
+  PASS hide-1920x1080-fa. 1920x1080-fa: خاموش‌کردن سایه، فقط لایهٔ باند را حذف می‌کند
+  captured gantt-calendar-nonworking-toggle-v26\chart-on-restored-1920x1080-fa.png
+
+[02] یکپارچگی: بدون استثنا، خطای کنسول، پاسخ 5xx یا تغییر دادهٔ زمان‌بندی
+  PASS 02. یکپارچگی: بدون استثنا، خطای کنسول، پاسخ 5xx یا تغییر دادهٔ زمان‌بندی
+
+Report: C:\Users\SAAM FF\Documents\Qoder\2026-12-01\23d99f44\repo\apps\web\e2e\artifacts\gantt-calendar-nonworking-toggle-v26\report.json

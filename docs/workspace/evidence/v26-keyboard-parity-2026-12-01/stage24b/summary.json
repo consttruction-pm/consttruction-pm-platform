@@ -1,0 +1,29 @@
+{
+  "baseUrl": "http://127.0.0.1:59032",
+  "initial": {
+    "lang": "fa",
+    "dir": "rtl",
+    "focus": "BODY||پروژهٔ جدید…",
+    "dialogs": [],
+    "popups": [],
+    "activeWindow": "schedule",
+    "openWindows": [
+      "schedule*",
+      "project"
+    ],
+    "adminTab": null,
+    "surfaces": [],
+    "visibleRows": 14,
+    "opNotice": "|",
+    "selectedRows": 0,
+    "selectedId": null,
+    "notice": "",
+    "dirty": ""
+  },
+  "ran": [
+    {
+      "phase": "en",
+      "status": "ok"
+    }
+  ]
+}

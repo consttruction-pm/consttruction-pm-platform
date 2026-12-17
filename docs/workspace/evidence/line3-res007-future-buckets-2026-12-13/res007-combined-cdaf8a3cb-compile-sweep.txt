@@ -1,0 +1,6 @@
+RES-007 compile() sweep over origin/main...HEAD — head cdaf8a3cb
+ran_utc=2026-12-13T23:38:16Z
+HEAD=cdaf8a3cb4ec034c55fa007c295d3a8c933e26ed
+MERGE_BASE=f6f71a908bea095826fc4abaef269db3b5dc8f65 COMPARE=origin/main
+COMPILE_SCANNED=8 COMPILE_FAILED=0 COMPILE_DELETED=0
+COMPILE_EXIT=0

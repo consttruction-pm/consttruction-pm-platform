@@ -259,6 +259,142 @@ export function parseRunList(value: unknown): ReportRunSummary[] {
   return value.runs.map((entry) => parseRunSummary(entry));
 }
 
+/**
+ * Report definitions are exchanged as a small JSON file, the same import and
+ * export the Help v26 Reports window offers (p.787; the shortcut menu carries
+ * both commands and p.612 documents the Import Report choice of creating a new
+ * report or replacing the selected one). The file carries the definition only:
+ * the stored revision belongs to the database it came from, so it is not
+ * exported and the receiving server stamps its own.
+ */
+export const REPORT_IMPORT_FORMAT = "cubi-report-definition/v1";
+
+export function exportReportDefinition(item: ReportDefinition): { filename: string; content: string } {
+  const safe = item.reportId.replace(/[^A-Za-z0-9._-]+/g, "-").replace(/^-+|-+$/g, "");
+  return {
+    filename: `${safe || "report"}.report.json`,
+    content: `${JSON.stringify(
+      {
+        format: REPORT_IMPORT_FORMAT,
+        report_id: item.reportId,
+        name: item.name,
+        description: item.description,
+        subject: item.subject,
+        columns: item.columns,
+      },
+      null,
+      2,
+    )}\n`,
+  };
+}
+
+export type ReportImportResult =
+  | { ok: true; data: ReportInput }
+  | { ok: false; code: string };
+
+export function parseReportImport(
+  text: string,
+  catalogue: ReportCatalogueSubject[],
+): ReportImportResult {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(text) as unknown;
+  } catch {
+    return { ok: false, code: "REPORT_IMPORT_INVALID_JSON" };
+  }
+  if (!isRecord(raw)) return { ok: false, code: "REPORT_IMPORT_INVALID_FILE" };
+  if (raw.format !== REPORT_IMPORT_FORMAT) {
+    return { ok: false, code: "REPORT_IMPORT_UNSUPPORTED_FORMAT" };
+  }
+  const reportId = typeof raw.report_id === "string" ? raw.report_id.trim() : "";
+  if (!reportId) return { ok: false, code: "REPORT_IMPORT_INVALID_FILE" };
+  const name = typeof raw.name === "string" ? raw.name.trim() : "";
+  if (!name) return { ok: false, code: "REPORT_IMPORT_INVALID_FILE" };
+  const description = raw.description === undefined || raw.description === null
+    ? ""
+    : typeof raw.description === "string"
+      ? raw.description
+      : null;
+  if (description === null) return { ok: false, code: "REPORT_IMPORT_INVALID_FILE" };
+  if (typeof raw.subject !== "string" || !REPORT_SUBJECTS.includes(raw.subject as ReportSubject)) {
+    return { ok: false, code: "REPORT_IMPORT_INVALID_SUBJECT" };
+  }
+  const subject = raw.subject as ReportSubject;
+  if (!catalogue.some((entry) => entry.subject === subject)) {
+    return { ok: false, code: "REPORT_IMPORT_SUBJECT_UNAVAILABLE" };
+  }
+  let columns: string[];
+  try {
+    columns = parseColumns(raw.columns, catalogue, subject);
+  } catch {
+    return { ok: false, code: "REPORT_IMPORT_INVALID_COLUMNS" };
+  }
+  return { ok: true, data: { reportId, name, description, subject, columns } };
+}
+
+export type ReportImportMode = "create" | "replace";
+
+export function renderImportReportDialog(input: {
+  locale: string;
+  fileName: string;
+  selectedId: string | null;
+}): string {
+  const title = text(input.locale, "Import Report", "ورود گزارش");
+  const replaceId = input.selectedId ?? "";
+  return `<dialog class="cp-report-import" data-report-import-dialog data-report-import-file="${escapeHtml(input.fileName)}" aria-label="${escapeHtml(title)}">
+    <header class="cp-report-import-head"><strong>${escapeHtml(title)}</strong>
+      <button type="button" class="cp-report-import-close" data-report-import-cancel aria-label="${escapeHtml(text(input.locale, "Close", "بستن"))}">×</button>
+    </header>
+    <div data-report-import-body>
+      <p class="cp-report-import-file">${escapeHtml(text(input.locale, "File", "فایل"))}: <code>${escapeHtml(input.fileName)}</code></p>
+      <fieldset class="cp-report-import-options">
+        <legend>${escapeHtml(text(input.locale, "Import options", "گزینه‌های ورود"))}</legend>
+        <label><input type="radio" name="report-import-mode" value="create" checked> ${escapeHtml(text(input.locale, "Import and create a new report", "ورود و ایجاد گزارش جدید"))}</label>
+        <label><input type="radio" name="report-import-mode" value="replace"${replaceId ? "" : " disabled"}> ${escapeHtml(text(input.locale, "Import into the selected report", "ورود به گزارش انتخاب‌شده"))}${replaceId ? ` <code>${escapeHtml(replaceId)}</code>` : ""}</label>
+        ${replaceId ? "" : `<p class="cp-report-import-note">${escapeHtml(text(input.locale, "Select a report to enable replacing it.", "برای فعال‌شدن جایگزینی، یک گزارش انتخاب کنید."))}</p>`}
+      </fieldset>
+    </div>
+    <footer class="cp-report-import-foot">
+      <button type="button" data-report-import-cancel>${escapeHtml(text(input.locale, "Cancel", "انصراف"))}</button>
+      <button type="button" data-report-import-confirm>${escapeHtml(text(input.locale, "Import", "ورود"))}</button>
+    </footer>
+  </dialog>`;
+}
+
+function openImportReportDialog(input: {
+  host: HTMLElement;
+  locale: string;
+  fileName: string;
+  selectedId: string | null;
+  onImport: (mode: ReportImportMode) => void;
+}): void {
+  input.host.querySelectorAll<HTMLElement>("[data-report-import-dialog]").forEach((element) => element.remove());
+  const template = document.createElement("template");
+  template.innerHTML = renderImportReportDialog({
+    locale: input.locale,
+    fileName: input.fileName,
+    selectedId: input.selectedId,
+  }).trim();
+  const dialog = template.content.firstElementChild as HTMLDialogElement | null;
+  if (!dialog) return;
+  input.host.appendChild(dialog);
+  const close = (): void => {
+    dialog.remove();
+  };
+  dialog.querySelectorAll("[data-report-import-cancel]").forEach((button) => {
+    button.addEventListener("click", close);
+  });
+  dialog.querySelector("[data-report-import-confirm]")?.addEventListener("click", () => {
+    const mode = dialog.querySelector<HTMLInputElement>('input[name="report-import-mode"]:checked')?.value;
+    close();
+    if (mode === "create" || mode === "replace") input.onImport(mode);
+  });
+  dialog.addEventListener("close", () => dialog.remove());
+  dialog.addEventListener("cancel", () => dialog.remove());
+  dialog.showModal();
+}
+
+
 export async function loadReports(
   transport: ApiTransport,
   context: ProjectContext,
@@ -413,6 +549,7 @@ type PageState = {
   runsStatus: "idle" | "loading" | "error";
   busy: boolean;
   notice: { kind: "ok" | "error"; message: string } | null;
+  pendingImport: { data: ReportInput; fileName: string } | null;
 };
 
 function emptyDraft(): ReportInput {
@@ -455,6 +592,7 @@ export function mountWorkspaceReportsPage(host: HTMLElement, options: ReportPage
     runsStatus: "idle",
     busy: false,
     notice: null,
+    pendingImport: null,
   };
 
   const say = (en: string, fa: string): string => text(locale, en, fa);
@@ -566,7 +704,7 @@ export function mountWorkspaceReportsPage(host: HTMLElement, options: ReportPage
       .filter((field) => item.columns.includes(field.key))
       .map((field) => `<span class="cp-report-column" data-report-column="${escapeHtml(field.key)}">${escapeHtml(field.label)}</span>`)
       .join("");
-    const actions = `${canWrite ? `<button type="button" data-report-edit="${escapeHtml(item.reportId)}">${escapeHtml(say("Edit report", "ویرایش گزارش"))}</button><button type="button" data-report-delete="${escapeHtml(item.reportId)}" data-report-revision="${item.revision}">${escapeHtml(say("Delete", "حذف"))}</button>` : ""}<button type="button" data-report-action="run" ${state.busy || state.runStatus === "loading" ? "disabled" : ""}>${escapeHtml(say("Run report", "اجرای گزارش"))}</button>`;
+    const actions = `${canWrite ? `<button type="button" data-report-edit="${escapeHtml(item.reportId)}">${escapeHtml(say("Edit report", "ویرایش گزارش"))}</button><button type="button" data-report-delete="${escapeHtml(item.reportId)}" data-report-revision="${item.revision}">${escapeHtml(say("Delete", "حذف"))}</button>` : ""}<button type="button" data-report-action="run" ${state.busy || state.runStatus === "loading" ? "disabled" : ""}>${escapeHtml(say("Run report", "اجرای گزارش"))}</button><button type="button" data-report-action="export" ${state.busy ? "disabled" : ""}>${escapeHtml(say("Export…", "خروج…"))}</button>`;
     return `<div class="cp-expense-fields">
       <label>${escapeHtml(say("Report ID", "شناسه گزارش"))}<input readonly value="${escapeHtml(item.reportId)}"></label>
       <label>${escapeHtml(say("Name", "نام"))}<input readonly value="${escapeHtml(item.name)}"></label>
@@ -581,7 +719,7 @@ export function mountWorkspaceReportsPage(host: HTMLElement, options: ReportPage
   }
 
   function render(): void {
-    host.innerHTML = `<div class="cp-register-toolbar"><strong>${escapeHtml(say("Project Reports", "گزارش‌های پروژه"))}</strong><div>${canWrite ? `<button type="button" data-report-action="new" ${state.busy ? "disabled" : ""}>${escapeHtml(say("New Report", "گزارش جدید"))}</button>` : ""}<button type="button" data-report-action="reload" ${state.busy ? "disabled" : ""}>${escapeHtml(say("Refresh", "به‌روزرسانی"))}</button></div></div>
+    host.innerHTML = `<div class="cp-register-toolbar"><strong>${escapeHtml(say("Project Reports", "گزارش‌های پروژه"))}</strong><div>${canWrite ? `<button type="button" data-report-action="new" ${state.busy ? "disabled" : ""}>${escapeHtml(say("New Report", "گزارش جدید"))}</button><button type="button" data-report-action="import" ${state.busy ? "disabled" : ""}>${escapeHtml(say("Import…", "ورود…"))}</button><input type="file" data-report-import-input accept=".json,application/json" hidden>` : ""}<button type="button" data-report-action="reload" ${state.busy ? "disabled" : ""}>${escapeHtml(say("Refresh", "به‌روزرسانی"))}</button></div></div>
       <div class="cp-register-filters">
         <label>${escapeHtml(say("Subject", "موضوع"))}<select name="report-subject-filter"><option value="">${escapeHtml(say("All subjects", "همهٔ موضوع‌ها"))}</option>${state.catalogue.map((item) => `<option value="${item.subject}" ${state.filters.subject === item.subject ? "selected" : ""}>${escapeHtml(subjectLabel(item.subject))}</option>`).join("")}</select></label>
         <label>${escapeHtml(say("Search", "جستجو"))}<input type="search" name="report-search-filter" value="${escapeHtml(state.filters.search)}" placeholder="${escapeHtml(say("ID or name", "شناسه یا نام"))}"></label>
@@ -714,6 +852,121 @@ export function mountWorkspaceReportsPage(host: HTMLElement, options: ReportPage
     await reloadReports(null);
   }
 
+  async function importFile(input: HTMLInputElement): Promise<void> {
+    const file = input.files?.[0] ?? null;
+    input.value = "";
+    if (!file) return;
+    if (!state.catalogue.length) {
+      state.notice = {
+        kind: "error",
+        message: `${say("Report file was not imported", "فایل گزارش وارد نشد")} (REPORT_IMPORT_CATALOGUE_UNAVAILABLE)`,
+      };
+      render();
+      return;
+    }
+    let content: string;
+    try {
+      content = await file.text();
+    } catch {
+      state.notice = {
+        kind: "error",
+        message: `${say("Report file could not be read", "فایل گزارش خوانده نشد")} (REPORT_IMPORT_READ_FAILED)`,
+      };
+      render();
+      return;
+    }
+    const parsed = parseReportImport(content, state.catalogue);
+    if (!parsed.ok) {
+      state.notice = {
+        kind: "error",
+        message: `${say("Report file was not imported", "فایل گزارش وارد نشد")} (${parsed.code})`,
+      };
+      render();
+      return;
+    }
+    openImportReportDialog({
+      host,
+      locale,
+      fileName: file.name,
+      selectedId: selected()?.reportId ?? null,
+      onImport: (mode) => {
+        state.pendingImport = { data: parsed.data, fileName: file.name };
+        void executeImport(mode);
+      },
+    });
+  }
+
+  async function executeImport(mode: ReportImportMode): Promise<void> {
+    const pending = state.pendingImport;
+    if (!pending || state.busy) return;
+    const target = mode === "replace" ? selected() : null;
+    if (mode === "replace" && !target) return;
+    state.busy = true;
+    state.pendingImport = null;
+    render();
+    const input: ReportInput = target ? { ...pending.data, reportId: target.reportId } : pending.data;
+    const result = await saveReport(transport, context, input, target?.revision);
+    state.busy = false;
+    if (!result.ok) {
+      state.notice = {
+        kind: "error",
+        message: `${say("Report was not imported", "گزارش وارد نشد")} (${result.error.code})`,
+      };
+      if (
+        result.error.code === "REPORT_REVISION_CONFLICT" ||
+        result.error.code === "REPORT_DEFINITION_EXISTS"
+      ) {
+        state.mode = "browse";
+        await reloadReports(target?.reportId ?? input.reportId);
+        return;
+      }
+      render();
+      return;
+    }
+    state.notice = { kind: "ok", message: say("Report imported.", "گزارش وارد شد.") };
+    state.mode = "browse";
+    state.editingRevision = null;
+    state.filters = { subject: "", search: "" };
+    await reloadReports(result.data.reportId);
+    if (state.selectedId) void reloadRuns(result.data.reportId);
+  }
+
+  function exportSelected(): void {
+    const item = selected();
+    if (!item) return;
+    const file = exportReportDefinition(item);
+    const canSave =
+      typeof Blob !== "undefined" &&
+      typeof URL !== "undefined" &&
+      typeof URL.createObjectURL === "function" &&
+      typeof document !== "undefined" &&
+      Boolean(document.body);
+    if (!canSave) {
+      state.notice = {
+        kind: "error",
+        message: say(
+          "This browser cannot save the export file.",
+          "این مرورگر نمی‌تواند فایل خروجی را ذخیره کند.",
+        ),
+      };
+      render();
+      return;
+    }
+    const href = URL.createObjectURL(new Blob([file.content], { type: "application/json" }));
+    const anchor = document.createElement("a");
+    anchor.href = href;
+    anchor.download = file.filename;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    URL.revokeObjectURL(href);
+    state.notice = {
+      kind: "ok",
+      message: `${say("Report definition exported", "تعریف گزارش خارج شد")}: ${file.filename}`,
+    };
+    render();
+  }
+
   host.addEventListener("click", (event) => {
     const target = event.target as HTMLElement;
     if (!canWrite && target.closest<HTMLElement>("[data-report-edit],[data-report-delete]")) return;
@@ -752,6 +1005,11 @@ export function mountWorkspaceReportsPage(host: HTMLElement, options: ReportPage
       void reloadReports(state.selectedId);
     } else if (action === "run") {
       if (state.selectedId) void executeRun(state.selectedId);
+    } else if (action === "import") {
+      if (!canWrite) return;
+      host.querySelector<HTMLInputElement>("[data-report-import-input]")?.click();
+    } else if (action === "export") {
+      exportSelected();
     }
   });
 
@@ -778,6 +1036,10 @@ export function mountWorkspaceReportsPage(host: HTMLElement, options: ReportPage
 
   host.addEventListener("change", (event) => {
     const target = event.target as HTMLSelectElement | HTMLInputElement;
+    if (target.matches("[data-report-import-input]")) {
+      void importFile(target as HTMLInputElement);
+      return;
+    }
     if (target.matches("[data-report-field]")) {
       const key = target.value;
       const checked = (target as HTMLInputElement).checked;
@@ -890,6 +1152,22 @@ export function mountWorkspaceReportsPage(host: HTMLElement, options: ReportPage
             icon: "progress",
             scope: "host",
             control: '[data-report-action="run"]',
+          },
+          {
+            command: "report-import",
+            label: { en: "Import Report…", fa: "ورود گزارش…" },
+            icon: "import",
+            scope: "host",
+            control: '[data-report-action="import"]',
+            requiresWrite: true,
+            separatorBefore: true,
+          },
+          {
+            command: "report-export",
+            label: { en: "Export Report…", fa: "خروج گزارش…" },
+            icon: "export",
+            scope: "host",
+            control: '[data-report-action="export"]',
           },
         ],
       },

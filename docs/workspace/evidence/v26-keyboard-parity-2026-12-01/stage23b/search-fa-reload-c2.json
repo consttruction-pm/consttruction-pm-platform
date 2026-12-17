@@ -1,0 +1,208 @@
+{
+  "pass": "fa-reload",
+  "chunk": 2,
+  "queries_attempted": [
+    "layout",
+    "چیدمان",
+    "print",
+    "چاپ",
+    "find",
+    "یافتن"
+  ],
+  "doc_before": {
+    "lang": "fa",
+    "dir": "rtl",
+    "select_value": "fa",
+    "storage": [
+      "cubi:workspace-project-tabs:preview-planner={\"open\":[\"preview-rps-01\"],\"active\":\"preview-rps-01\"}",
+      "cubi:workspace-project={\"preview-planner\":\"preview-rps-01\"}"
+    ]
+  },
+  "passes": [
+    {
+      "locale": "fa",
+      "tag": "fa-reload-c2",
+      "dialog_open": true,
+      "dialog_via": "f1",
+      "default_rows": [
+        "shortcut.new",
+        "shortcut.open",
+        "shortcut.close-window",
+        "shortcut.print",
+        "shortcut.save-layout",
+        "shortcut.refresh",
+        "shortcut.help",
+        "shortcut.about",
+        "shortcut.window.schedule",
+        "shortcut.window.project",
+        "shortcut.undo",
+        "shortcut.redo",
+        "shortcut.cut",
+        "shortcut.copy",
+        "shortcut.paste",
+        "shortcut.delete",
+        "shortcut.insert",
+        "shortcut.find",
+        "shortcut.select-all",
+        "shortcut.find-next",
+        "shortcut.refresh-ctrl-r",
+        "shortcut.schedule",
+        "shortcut.schedule-options",
+        "shortcut.leveling",
+        "shortcut.commit",
+        "shortcut.expand-all",
+        "shortcut.collapse-all"
+      ],
+      "queries": [
+        {
+          "query": "layout",
+          "visible_count": 0,
+          "ids": [],
+          "sample": []
+        },
+        {
+          "query": "چیدمان",
+          "visible_count": 3,
+          "ids": [
+            "shortcut.save-layout",
+            "shortcut.undo",
+            "shortcut.redo"
+          ],
+          "sample": [
+            {
+              "id": "shortcut.save-layout",
+              "keys": "Ctrl+S",
+              "label": "ذخیرهٔ چیدمان",
+              "unavailable": false
+            },
+            {
+              "id": "shortcut.undo",
+              "keys": "Ctrl+Z",
+              "label": "بازگردانی تغییر چیدمان",
+              "unavailable": false
+            },
+            {
+              "id": "shortcut.redo",
+              "keys": "Ctrl+Y",
+              "label": "اعمال دوبارهٔ تغییر چیدمان",
+              "unavailable": true
+            }
+          ]
+        },
+        {
+          "query": "print",
+          "visible_count": 0,
+          "ids": [],
+          "sample": []
+        },
+        {
+          "query": "چاپ",
+          "visible_count": 1,
+          "ids": [
+            "shortcut.print"
+          ],
+          "sample": [
+            {
+              "id": "shortcut.print",
+              "keys": "Ctrl+P",
+              "label": "چاپ",
+              "unavailable": false
+            }
+          ]
+        },
+        {
+          "query": "find",
+          "visible_count": 0,
+          "ids": [],
+          "sample": []
+        },
+        {
+          "query": "یافتن",
+          "visible_count": 2,
+          "ids": [
+            "shortcut.find",
+            "shortcut.find-next"
+          ],
+          "sample": [
+            {
+              "id": "shortcut.find",
+              "keys": "Ctrl+F",
+              "label": "یافتن فعالیت‌ها",
+              "unavailable": false
+            },
+            {
+              "id": "shortcut.find-next",
+              "keys": "F3",
+              "label": "یافتن مورد بعدی",
+              "unavailable": true
+            }
+          ]
+        }
+      ],
+      "row_count": 27,
+      "restored_rows": [
+        "shortcut.new",
+        "shortcut.open",
+        "shortcut.close-window",
+        "shortcut.print",
+        "shortcut.save-layout",
+        "shortcut.refresh",
+        "shortcut.help",
+        "shortcut.about",
+        "shortcut.window.schedule",
+        "shortcut.window.project",
+        "shortcut.undo",
+        "shortcut.redo",
+        "shortcut.cut",
+        "shortcut.copy",
+        "shortcut.paste",
+        "shortcut.delete",
+        "shortcut.insert",
+        "shortcut.find",
+        "shortcut.select-all",
+        "shortcut.find-next",
+        "shortcut.refresh-ctrl-r",
+        "shortcut.schedule",
+        "shortcut.schedule-options",
+        "shortcut.leveling",
+        "shortcut.commit",
+        "shortcut.expand-all",
+        "shortcut.collapse-all"
+      ],
+      "dialog_closed": true
+    }
+  ],
+  "storage_language_keys": [],
+  "select_options": [
+    "en",
+    "fa",
+    "de",
+    "zh",
+    "ar",
+    "fr",
+    "ja",
+    "ko",
+    "ru",
+    "tr"
+  ],
+  "switch_result": "fa",
+  "doc_after_switch": {
+    "lang": "fa",
+    "dir": "rtl",
+    "select_value": "fa",
+    "storage": [
+      "cubi:workspace-project-tabs:preview-planner={\"open\":[\"preview-rps-01\"],\"active\":\"preview-rps-01\"}",
+      "cubi:workspace-project={\"preview-planner\":\"preview-rps-01\"}"
+    ]
+  },
+  "doc_after_reload": {
+    "lang": "fa",
+    "dir": "rtl",
+    "select_value": "fa",
+    "storage": [
+      "cubi:workspace-project-tabs:preview-planner={\"open\":[\"preview-rps-01\"],\"active\":\"preview-rps-01\"}",
+      "cubi:workspace-project={\"preview-planner\":\"preview-rps-01\"}"
+    ]
+  },
+  "reload_kept_locale": true
+}

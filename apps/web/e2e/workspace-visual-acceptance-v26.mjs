@@ -101,6 +101,18 @@ async function clickDesktopItem(page, itemId) {
   assert(clicked, `${itemId} is missing or disabled`);
 }
 
+/** Reveals a flyout row so its child can be clicked the way a user would. */
+async function openDesktopSubmenu(page, submenuId) {
+  const revealed = await page.evaluate(`(() => {
+    const node = document.querySelector('[data-desktop-submenu=${JSON.stringify(submenuId)}]');
+    const trigger = node?.querySelector(":scope > [data-desktop-submenu-trigger]");
+    if (!trigger) return false;
+    if (trigger.getAttribute("aria-expanded") !== "true") trigger.click();
+    return document.querySelector('[data-desktop-submenu-popup=${JSON.stringify(submenuId)}]')?.hidden === false;
+  })()`);
+  assert(revealed, `${submenuId} flyout did not open`);
+}
+
 const measurement = `(() => {
   const rect = (element) => {
     if (!element) return null;
@@ -335,7 +347,8 @@ async function main() {
 
         if (viewport.width === 1366 && locale === "en") {
           await openDesktopMenu(page, "tools");
-          await clickDesktopItem(page, "tools.reports");
+          await openDesktopSubmenu(page, "tools.reports");
+          await clickDesktopItem(page, "tools.reports.window");
           await page.waitForSelector("[data-reports-page]", "reports window", 20000);
           await sleep(800);
           const reports = await page.evaluate(`(() => ({

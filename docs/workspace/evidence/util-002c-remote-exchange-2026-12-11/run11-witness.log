@@ -1,0 +1,74 @@
+HEAD=5621d3ea6ce4f5ddbdb26ba41d2468e180b8925c
+DISK_BUNDLE=ab714ac594b110befd48e66b24abb51d *apps/web/dist/web/src/main.bundle.js
+PORT_FREE=4377
+PREVIEW_PID=57060
+HEALTH=200 after 3 polls
+SERVED_MD5=ab714ac594b110befd48e66b24abb51d DISK_MD5=ab714ac594b110befd48e66b24abb51d
+SERVED_BUNDLE_MATCHES=yes
+  captured remote-exchange-v26/c0-capture-canary-before.png md5=f520e5870d9289dbf08038c229bac055
+  captured remote-exchange-v26/c0-capture-canary-after.png md5=9dbad0ab2e071b401cb991be4877b64b
+
+[S1] File > Check In / Check Out reach both wizards with Help's chords and icons
+  captured remote-exchange-v26/s1-check-out-window-en.png md5=6872635855d7cbbcad658b152696235e
+  PASS S1. File > Check In / Check Out reach both wizards with Help's chords and icons
+
+[S2] the window shows the server's first window and the lease token of its session
+  WARNING s2-first-window-en.png is byte-identical to an earlier frame (6872635855d7cbbcad658b152696235e)
+  captured remote-exchange-v26/s2-first-window-en.png md5=6872635855d7cbbcad658b152696235e
+  PASS S2. the window shows the server's first window and the lease token of its session
+
+[S3] a project this session has not opened is greyed, as p.2 requires
+  WARNING s3-greyed-projects-en.png is byte-identical to an earlier frame (6872635855d7cbbcad658b152696235e)
+  captured remote-exchange-v26/s3-greyed-projects-en.png md5=6872635855d7cbbcad658b152696235e
+  PASS S3. a project this session has not opened is greyed, as p.2 requires
+
+[S4] Prev / Next walk the server's windows and Finish waits for the last one
+    hop 0: index=0 window=open-projects next=on finish=off busy=false error=- note="Lease token: 0 · windows: 6 · at Finish: no"
+    hop 1: index=1 window=file-check-out next=on finish=off busy=false error=- note="Lease token: 0 · windows: 6 · at Finish: no"
+    hop 2: index=2 window=project-selection next=on finish=off busy=false error=- note="Lease token: 0 · windows: 6 · at Finish: no"
+    hop 3: index=3 window=baselines-to-export next=on finish=off busy=false error=- note="Lease token: 0 · windows: 6 · at Finish: no"
+    hop 4: index=4 window=target next=on finish=off busy=false error=- note="Lease token: 0 · windows: 6 · at Finish: no"
+    hop 5: index=5 window=finish next=off finish=on busy=false error=- note="Lease token: 0 · windows: 6 · at Finish: yes"
+  captured remote-exchange-v26/s4-last-window-en.png md5=6e8495fac21645d04a8ff37dc5816350
+  PASS S4. Prev / Next walk the server's windows and Finish waits for the last one
+
+[S5] Finish takes the lease through the lifecycle authority: refused without it, real with it
+  captured remote-exchange-v26/s5-planner-refused-en.png md5=fe1a8ee93b5d172b2d9c2be3e3c158de
+  captured remote-exchange-v26/s5-checked-out-en.png md5=95425ab20d1cf0d1f24dd4fc5ded4d08
+  PASS S5. Finish takes the lease through the lifecycle authority: refused without it, real with it
+
+[S6] another member's activity write is refused while the lease stands
+  captured remote-exchange-v26/s6-check-in-as-planner.png md5=de5ee0d283a61c6da5dce3430e9626da
+  PASS S6. another member's activity write is refused while the lease stands
+
+[S7] the holder checks the same document in, the lease releases, and the write is admitted
+  captured remote-exchange-v26/s7-source-file-en.png md5=3ffc4b12cfcddc562589e2c89d519b6c
+  captured remote-exchange-v26/s7-import-action-refused-en.png md5=05d9dc95f80d373554a0e7a8777d453d
+  captured remote-exchange-v26/s7-update-options-no-connection-en.png md5=ed5f55763cce91bb3d563d45e88e5eac
+  captured remote-exchange-v26/s7-currency-type-en.png md5=d106905a2ba61b0ed6615c8df1650340
+  captured remote-exchange-v26/s7-currency-refused-en.png md5=7334a8a0db3e3320309280a25080c24e
+  captured remote-exchange-v26/s7-finish-needs-document-en.png md5=b9c73f790b31d8e05c4d87324540129b
+  FAIL S7. the holder checks the same document in, the lease releases, and the write is admitted
+
+[S8] with the lease gone the same member's write is no longer refused
+  FAIL S8. with the lease gone the same member's write is no longer refused
+
+[S9] a read-only account is refused the wizard, the write and the lease
+  captured remote-exchange-v26/s9-check-out-fa-1280.png md5=b8397d4fa0413564db6063a5f86ef8a4
+  FAIL S9. a read-only account is refused the wizard, the write and the lease
+
+SCENARIOS 6 passed, 3 failed of 9 · exchange calls 118 · frames 16/14 distinct
+  FAILED S7: ASSERTION_FAILED: Finish does not print the selected code USD: "
+      Remote project exchange
+      Check out a project to XMLCheck out a project to P6 Pro Local DatabaseCheck in a project from XMLCheck in a project from P6 Pro Local Database
+      Open ProjectsCheck InSource FileImport ActionBaselines to ImportUpdate Project OptionsCurrency TypeFinish
+      
+ "
+  FAILED S8: ASSERTION_FAILED: the write was still refused after Check In: 409 PROJECT_CHECKED_OUT_BY_OTHER
+  FAILED S9: ASSERTION_FAILED: the read-only attempt wrote the lease anyway
+Error: ASSERTION_FAILED: s5-checked-out-en.png or s7-checked-in-en.png was never captured, so "the checked-out result and the checked-in result" has no picture
+    at assert (file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-util002c/apps/web/e2e/remote-exchange-v26.mjs:97:25)
+    at main (file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-util002c/apps/web/e2e/remote-exchange-v26.mjs:1150:5)
+WITNESS_EXIT=1
+PREVIEW_STOPPED
+WITNESS_EXIT=0

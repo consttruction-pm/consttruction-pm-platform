@@ -7,6 +7,26 @@ import {
   type ExpenseRecord,
 } from "./workspace-expenses.js";
 import { translateUiString } from "./workspace-ui-translations.js";
+import {
+  loadBaselineSummary,
+  assignBaselineRole,
+  type BaselineSummary,
+  type BaselineRole,
+} from "./baseline-maintain.js";
+import {
+  createBaselineAssignDialogState,
+  createBaselineUpdateDialogState,
+  createBaselineHistoryDialogState,
+  renderBaselineAssignDialog,
+  renderBaselineUpdateDialog,
+  renderBaselineHistoryDialog,
+  handleBaselineAssignAction,
+  handleBaselineUpdateAction,
+  handleBaselineHistoryLoad,
+  type BaselineAssignDialogState,
+  type BaselineUpdateDialogState,
+  type BaselineHistoryDialogState,
+} from "./baseline-dialogs.js";
 
 export const FINANCIAL_PERIOD_API_VERSION = "p6-financial-period-api.v1";
 export const BASELINE_API_VERSION = "p6-baseline-api.v1";
@@ -106,6 +126,12 @@ type CostState = {
   baselines: readonly BaselineRecord[];
   baselinesStatus: "idle" | "loading" | "loaded" | "error";
   baselinesError: string | null;
+  baselineSummary: BaselineSummary | null;
+  baselineSummaryStatus: "idle" | "loading" | "loaded" | "error";
+  baselineSummaryError: string | null;
+  baselineAssignDialog: BaselineAssignDialogState;
+  baselineUpdateDialog: BaselineUpdateDialogState;
+  baselineHistoryDialog: BaselineHistoryDialogState;
   dataDate: string;
   baselineId: string;
   currency: string;
@@ -114,6 +140,10 @@ type CostState = {
   measuring: boolean;
   measured: EarnedValueResult | null;
   measureError: string | null;
+  cashFlowInput: CashFlowInput;
+  cashFlow: CashFlowResult | null;
+  cashFlowError: string | null;
+  cashFlowBusy: boolean;
   periodDraft: FinancialPeriodInput;
   periodMode: "browse" | "create";
   captureMode: "browse" | "create";
@@ -520,6 +550,201 @@ export async function measureEarnedValue(
   }
 }
 
+export const CASH_FLOW_API_VERSION = "p6-cash-flow-read-model.v1";
+export const CASH_FLOW_GRANULARITIES = ["MONTH"] as const;
+export const CASH_FLOW_GROUP_BYS = ["NONE", "WBS", "ACTIVITY"] as const;
+export type CashFlowGroupBy = (typeof CASH_FLOW_GROUP_BYS)[number];
+
+export type CashFlowPeriod = { periodStart: string; periodEnd: string };
+
+export type CashFlowBucket = CashFlowPeriod & { planned: string; actual: string };
+
+export type CashFlowRow = {
+  groupKey: string | null;
+  currency: string;
+  expenseCount: number;
+  plannedTotal: string;
+  actualTotal: string;
+  buckets: readonly CashFlowBucket[];
+};
+
+export type CashFlowResult = {
+  fromDate: string;
+  toDate: string;
+  currency: string;
+  granularity: string;
+  groupBy: CashFlowGroupBy;
+  periods: readonly CashFlowPeriod[];
+  rows: readonly CashFlowRow[];
+  plannedTotal: string;
+  actualTotal: string;
+  expenseCount: number;
+  unattributedExpenseCount: number;
+  unattributedPlanned: string;
+  unattributedActual: string;
+  outOfRangeExpenseCount: number;
+  otherCurrencyExpenseCount: number;
+};
+
+export type CashFlowInput = {
+  fromDate: string;
+  toDate: string;
+  currency: string;
+  granularity: string;
+  groupBy: string;
+};
+
+function requiredCount(value: unknown, code: string): number {
+  if (typeof value !== "number" || !Number.isInteger(value) || value < 0) {
+    throw new Error(code);
+  }
+  return value;
+}
+
+function parseCashFlowPeriod(value: unknown): CashFlowPeriod {
+  if (!isRecord(value)) throw new Error("INVALID_CASH_FLOW_PERIOD");
+  return {
+    periodStart: baselineIsoDate(value.period_start, "INVALID_CASH_FLOW_PERIOD"),
+    periodEnd: baselineIsoDate(value.period_end, "INVALID_CASH_FLOW_PERIOD"),
+  };
+}
+
+function parseCashFlowRow(value: unknown, periodCount: number): CashFlowRow {
+  if (!isRecord(value) || !Array.isArray(value.buckets)) {
+    throw new Error("INVALID_CASH_FLOW_ROW");
+  }
+  if (value.buckets.length !== periodCount) {
+    throw new Error("INVALID_CASH_FLOW_ROW");
+  }
+  const buckets = value.buckets.map((bucket): CashFlowBucket => {
+    if (!isRecord(bucket)) throw new Error("INVALID_CASH_FLOW_ROW");
+    return {
+      periodStart: baselineIsoDate(bucket.period_start, "INVALID_CASH_FLOW_ROW"),
+      periodEnd: baselineIsoDate(bucket.period_end, "INVALID_CASH_FLOW_ROW"),
+      planned: requiredDecimalText(bucket.planned, "INVALID_CASH_FLOW_ROW"),
+      actual: requiredDecimalText(bucket.actual, "INVALID_CASH_FLOW_ROW"),
+    };
+  });
+  const groupKey = value.group_key;
+  if (groupKey !== null && (typeof groupKey !== "string" || !groupKey.trim())) {
+    throw new Error("INVALID_CASH_FLOW_ROW");
+  }
+  return {
+    groupKey: groupKey as string | null,
+    currency: requiredText(value.currency, "INVALID_CASH_FLOW_ROW"),
+    expenseCount: requiredCount(value.expense_count, "INVALID_CASH_FLOW_ROW"),
+    plannedTotal: requiredDecimalText(value.planned_total, "INVALID_CASH_FLOW_ROW"),
+    actualTotal: requiredDecimalText(value.actual_total, "INVALID_CASH_FLOW_ROW"),
+    buckets,
+  };
+}
+
+/** Parses the server-computed cash-flow projection. It never sums or converts. */
+export function parseCashFlow(value: unknown): CashFlowResult {
+  if (!isRecord(value)) throw new Error("INVALID_CASH_FLOW_RESPONSE");
+  if (value.contract_version !== CASH_FLOW_API_VERSION) {
+    throw new Error("INVALID_CASH_FLOW_RESPONSE");
+  }
+  if (value.kind !== "p6_cash_flow_read_model") {
+    throw new Error("INVALID_CASH_FLOW_RESPONSE");
+  }
+  const query = value.query;
+  if (!isRecord(query) || !Array.isArray(value.periods) || !Array.isArray(value.rows)) {
+    throw new Error("INVALID_CASH_FLOW_RESPONSE");
+  }
+  const granularity = requiredText(query.granularity, "INVALID_CASH_FLOW_RESPONSE");
+  if (granularity !== "MONTH") throw new Error("INVALID_CASH_FLOW_RESPONSE");
+  const groupBy = requiredText(query.group_by, "INVALID_CASH_FLOW_RESPONSE");
+  if (!(CASH_FLOW_GROUP_BYS as readonly string[]).includes(groupBy)) {
+    throw new Error("INVALID_CASH_FLOW_RESPONSE");
+  }
+  const periods = value.periods.map((period) => parseCashFlowPeriod(period));
+  return {
+    fromDate: baselineIsoDate(query.from_date, "INVALID_CASH_FLOW_RESPONSE"),
+    toDate: baselineIsoDate(query.to_date, "INVALID_CASH_FLOW_RESPONSE"),
+    currency: requiredText(query.currency, "INVALID_CASH_FLOW_RESPONSE"),
+    granularity,
+    groupBy: groupBy as CashFlowGroupBy,
+    periods,
+    rows: value.rows.map((row) => parseCashFlowRow(row, periods.length)),
+    plannedTotal: requiredDecimalText(value.planned_total, "INVALID_CASH_FLOW_RESPONSE"),
+    actualTotal: requiredDecimalText(value.actual_total, "INVALID_CASH_FLOW_RESPONSE"),
+    expenseCount: requiredCount(value.expense_count, "INVALID_CASH_FLOW_RESPONSE"),
+    unattributedExpenseCount: requiredCount(
+      value.unattributed_expense_count,
+      "INVALID_CASH_FLOW_RESPONSE",
+    ),
+    unattributedPlanned: requiredDecimalText(
+      value.unattributed_planned,
+      "INVALID_CASH_FLOW_RESPONSE",
+    ),
+    unattributedActual: requiredDecimalText(
+      value.unattributed_actual,
+      "INVALID_CASH_FLOW_RESPONSE",
+    ),
+    outOfRangeExpenseCount: requiredCount(
+      value.out_of_range_expense_count,
+      "INVALID_CASH_FLOW_RESPONSE",
+    ),
+    otherCurrencyExpenseCount: requiredCount(
+      value.other_currency_expense_count,
+      "INVALID_CASH_FLOW_RESPONSE",
+    ),
+  };
+}
+
+/** Builds only the report window; every amount stays server-computed. */
+export function buildCashFlowQuery(input: CashFlowInput): string {
+  const fromDate = input.fromDate.trim();
+  const toDate = input.toDate.trim();
+  const currency = input.currency.trim();
+  if (!isIsoDate(fromDate)) throw new Error("INVALID_CASH_FLOW_FROM");
+  if (!isIsoDate(toDate)) throw new Error("INVALID_CASH_FLOW_TO");
+  if (toDate < fromDate) throw new Error("CASH_FLOW_RANGE_INVALID");
+  if (!/^[A-Z]{3}$/.test(currency)) throw new Error("INVALID_CASH_FLOW_CURRENCY");
+  if (!(CASH_FLOW_GRANULARITIES as readonly string[]).includes(input.granularity)) {
+    throw new Error("INVALID_CASH_FLOW_GRANULARITY");
+  }
+  if (!(CASH_FLOW_GROUP_BYS as readonly string[]).includes(input.groupBy)) {
+    throw new Error("INVALID_CASH_FLOW_GROUP_BY");
+  }
+  const params = new URLSearchParams({
+    from_date: fromDate,
+    to_date: toDate,
+    currency,
+    granularity: input.granularity,
+    group_by: input.groupBy,
+  });
+  return params.toString();
+}
+
+export async function loadCashFlow(
+  transport: ApiTransport,
+  context: ProjectContext,
+  input: CashFlowInput,
+): Promise<ApiResult<CashFlowResult>> {
+  let query: string;
+  try {
+    query = buildCashFlowQuery(input);
+  } catch (error) {
+    return localError(error instanceof Error ? error.message : "INVALID_CASH_FLOW_REQUEST");
+  }
+  const result = await transport.get<unknown>(
+    projectPath(context, `/cost/cash-flow?${query}`),
+    context,
+  );
+  if (!result.ok) return result;
+  try {
+    return { ok: true, data: parseCashFlow(result.data) };
+  } catch (error) {
+    return localError(error instanceof Error ? error.message : "INVALID_CASH_FLOW_RESPONSE");
+  }
+}
+
+function emptyCashFlowInput(): CashFlowInput {
+  return { fromDate: "", toDate: "", currency: "", granularity: "MONTH", groupBy: "NONE" };
+}
+
 function emptyPeriodDraft(): FinancialPeriodInput {
   return { periodId: "", name: "", startDate: "", endDate: "", status: "OPEN" };
 }
@@ -604,6 +829,12 @@ export function mountWorkspaceCostPage(host: HTMLElement, options: CostPageOptio
     baselines: [],
     baselinesStatus: "idle",
     baselinesError: null,
+    baselineSummary: null,
+    baselineSummaryStatus: "idle",
+    baselineSummaryError: null,
+    baselineAssignDialog: createBaselineAssignDialogState(),
+    baselineUpdateDialog: createBaselineUpdateDialogState(),
+    baselineHistoryDialog: createBaselineHistoryDialogState(),
     dataDate: "",
     baselineId: "",
     currency: "",
@@ -612,6 +843,10 @@ export function mountWorkspaceCostPage(host: HTMLElement, options: CostPageOptio
     measuring: false,
     measured: null,
     measureError: null,
+    cashFlowInput: emptyCashFlowInput(),
+    cashFlow: null,
+    cashFlowError: null,
+    cashFlowBusy: false,
     periodDraft: emptyPeriodDraft(),
     periodMode: "browse",
     captureMode: "browse",
@@ -686,6 +921,48 @@ export function mountWorkspaceCostPage(host: HTMLElement, options: CostPageOptio
     return `<div class="cp-register-table-wrap"><table><thead><tr><th>${escapeHtml(t("Period ID", "شناسه دوره"))}</th><th>${escapeHtml(t("Period Name", "نام دوره"))}</th><th>${escapeHtml(t("Start Date", "تاریخ شروع"))}</th><th>${escapeHtml(t("End Date", "تاریخ پایان"))}</th><th>${escapeHtml(t("Status", "وضعیت"))}</th></tr></thead><tbody>${rows}</tbody></table></div>`;
   }
 
+  function renderBaselineSummary(): string {
+    if (state.baselineSummaryStatus === "loading") {
+      return `<div class="cp-calendar-empty">${escapeHtml(t("Loading baseline assignments…", "در حال بارگذاری انتساب خطوط مبنا…"))}</div>`;
+    }
+    if (state.baselineSummaryStatus === "error" || state.baselineSummaryError) {
+      return `<div class="cp-calendar-empty" role="alert">${escapeHtml(t("Baseline assignments could not be read", "خواندن انتساب خطوط مبنا ناموفق بود"))} (${escapeHtml(state.baselineSummaryError ?? "unknown")})</div>`;
+    }
+    const summary = state.baselineSummary;
+    if (!summary) {
+      return `<div class="cp-calendar-empty">${escapeHtml(t("No baseline assignments are stored for this project.", "هیچ انتساب خط مبنایی برای این پروژه ذخیره نشده است."))}</div>`;
+    }
+    const roleLabel = (role: string): string => {
+      const labels: Record<string, [string, string]> = {
+        PROJECT: ["Project Baseline", "مبنای پروژه"],
+        PRIMARY: ["Primary Baseline", "مبنای اصلی"],
+        SECONDARY: ["Secondary Baseline", "مبنای فرعی"],
+        TERTIARY: ["Tertiary Baseline", "مبنای سوم"],
+      };
+      const pair = labels[role] ?? [role, role];
+      return t(pair[0], pair[1]);
+    };
+    const rows = (["PROJECT", "PRIMARY", "SECONDARY", "TERTIARY"] as const)
+      .map((role) => {
+        const assignment = summary.roles[role];
+        const actions = canWrite
+          ? `<td>
+              <button type="button" data-baseline-dialog-action="open-assign" data-role="${role}" ${state.busy ? "disabled" : ""}>${escapeHtml(t("Assign", "انتساب"))}</button>
+              <button type="button" data-baseline-dialog-action="open-history" data-role="${role}" ${state.busy ? "disabled" : ""}>${escapeHtml(t("History", "تاریخچه"))}</button>
+            </td>`
+          : `<td><button type="button" data-baseline-dialog-action="open-history" data-role="${role}" ${state.busy ? "disabled" : ""}>${escapeHtml(t("History", "تاریخچه"))}</button></td>`;
+        if (!assignment) {
+          return `<tr><td><strong>${escapeHtml(roleLabel(role))}</strong></td><td colspan="3"><span class="cp-muted">${escapeHtml(t("Not assigned", "انتساب‌نیافته"))}</span></td>${actions}</tr>`;
+        }
+        return `<tr><td><strong>${escapeHtml(roleLabel(role))}</strong></td><td>${escapeHtml(assignment.baselineId)}</td><td>${escapeHtml(assignment.name)}</td><td>${escapeHtml(assignment.assignedAt)}</td>${actions}</tr>`;
+      })
+      .join("");
+    const updateButton = canWrite && state.baselines.length >= 2
+      ? `<div class="cp-register-toolbar"><button type="button" data-baseline-dialog-action="open-update" ${state.busy ? "disabled" : ""}>${escapeHtml(t("Update baseline from current schedule", "به‌روزرسانی مبنا از زمان‌بندی جاری"))}</button></div>`
+      : "";
+    return `${updateButton}<div class="cp-register-table-wrap"><table><thead><tr><th>${escapeHtml(t("Role", "نقش"))}</th><th>${escapeHtml(t("Baseline ID", "شناسه مبنا"))}</th><th>${escapeHtml(t("Name", "نام"))}</th><th>${escapeHtml(t("Assigned At", "زمان انتساب"))}</th><th>${escapeHtml(t("Actions", "عملیات"))}</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+  }
+
   function renderEarnedValue(): string {
     const measured = state.measured;
     let result = "";
@@ -749,6 +1026,44 @@ export function mountWorkspaceCostPage(host: HTMLElement, options: CostPageOptio
     ${result}`;
   }
 
+  function renderCashFlow(): string {
+    const draft = state.cashFlowInput;
+    const form = `<form data-cost-cash-flow-form class="cp-expense-fields">
+      <label>${escapeHtml(t("From", "از"))}<input name="cash-flow-from" type="date" value="${escapeHtml(draft.fromDate)}" required></label>
+      <label>${escapeHtml(t("To", "تا"))}<input name="cash-flow-to" type="date" value="${escapeHtml(draft.toDate)}" required></label>
+      <label>${escapeHtml(t("Currency", "ارز"))}<input name="cash-flow-currency" value="${escapeHtml(draft.currency)}" list="cp-cost-currencies" required></label>
+      <label>${escapeHtml(t("Group by", "گروه‌بندی بر اساس"))}<select name="cash-flow-group-by">${CASH_FLOW_GROUP_BYS.map((value) => `<option value="${value}" ${draft.groupBy === value ? "selected" : ""}>${escapeHtml(value)}</option>`).join("")}</select></label>
+      <div class="cp-calendar-panel-actions"><button type="submit" ${state.cashFlowBusy ? "disabled" : ""}>${escapeHtml(t("Load cash flow", "نمایش جریان نقدی"))}</button></div>
+    </form>`;
+    if (state.cashFlowError) {
+      return `${form}<div class="cp-calendar-notice" data-cost-cash-flow-notice data-state="error" role="alert">${escapeHtml(t("Cash flow could not be read", "خواندن جریان نقدی ناموفق بود"))} (${escapeHtml(state.cashFlowError)})</div>`;
+    }
+    const result = state.cashFlow;
+    if (!result) return form;
+    const rows: string[] = [];
+    for (const row of result.rows) {
+      row.buckets.forEach((bucket) => {
+        rows.push(`<tr><td>${escapeHtml(bucket.periodStart)}</td><td>${escapeHtml(bucket.periodEnd)}</td><td>${escapeHtml(row.groupKey ?? t("All", "همه"))}</td><td>${escapeHtml(bucket.planned)}</td><td>${escapeHtml(bucket.actual)}</td></tr>`);
+      });
+      if (!row.buckets.length) {
+        rows.push(`<tr><td>—</td><td>—</td><td>${escapeHtml(row.groupKey ?? t("All", "همه"))}</td><td>${escapeHtml(row.plannedTotal)}</td><td>${escapeHtml(row.actualTotal)}</td></tr>`);
+      }
+    }
+    const table = rows.length
+      ? `<div class="cp-register-table-wrap"><table data-cost-cash-flow-result><thead><tr><th>${escapeHtml(t("Period Start", "شروع دوره"))}</th><th>${escapeHtml(t("Period End", "پایان دوره"))}</th><th>${escapeHtml(t("Group", "گروه"))}</th><th>${escapeHtml(t("Planned", "برنامه‌ای"))}</th><th>${escapeHtml(t("Actual", "واقعی"))}</th></tr></thead><tbody>${rows.join("")}</tbody></table></div>`
+      : `<div class="cp-calendar-empty">${escapeHtml(t("No expenses fall in this window and currency.", "هیچ هزینه‌ای در این بازه و ارز قرار نمی‌گیرد."))}</div>`;
+    const totals = `<div class="cp-expense-fields" data-cost-cash-flow-totals>
+      <label>${escapeHtml(t("Planned Total", "جمع برنامه‌ای"))}<input readonly value="${escapeHtml(result.plannedTotal)}"></label>
+      <label>${escapeHtml(t("Actual Total", "جمع واقعی"))}<input readonly value="${escapeHtml(result.actualTotal)}"></label>
+      <label>${escapeHtml(t("Expenses in Window", "هزینه‌های در بازه"))}<input readonly value="${escapeHtml(String(result.expenseCount))}"></label>
+      <label>${escapeHtml(t("Undated Planned", "برنامه‌ای بدون تاریخ"))}<input readonly value="${escapeHtml(result.unattributedPlanned)}"></label>
+      <label>${escapeHtml(t("Undated Actual", "واقعی بدون تاریخ"))}<input readonly value="${escapeHtml(result.unattributedActual)}"></label>
+      <label>${escapeHtml(t("Other-currency Expenses", "هزینه‌های ارز دیگر"))}<input readonly value="${escapeHtml(String(result.otherCurrencyExpenseCount))}"></label>
+      <label>${escapeHtml(t("Out-of-window Expenses", "هزینه‌های خارج از بازه"))}<input readonly value="${escapeHtml(String(result.outOfRangeExpenseCount))}"></label>
+    </div>`;
+    return `${form}${table}${totals}`;
+  }
+
   function render(): void {
     const baseline = selectedBaseline();
     host.innerHTML = `<div class="cp-register-toolbar"><strong>${escapeHtml(t("Cost Overview", "نمای کلی هزینه"))}</strong><div><button type="button" data-cost-action="refresh" ${state.busy ? "disabled" : ""}>${escapeHtml(t("Refresh", "به‌روزرسانی"))}</button><button type="button" data-cost-action="expenses">${escapeHtml(t("Expenses register", "فهرست هزینه‌ها"))}</button><button type="button" data-cost-action="schedule">${escapeHtml(t("Schedule", "زمان‌بندی"))}</button></div></div>
@@ -756,6 +1071,14 @@ export function mountWorkspaceCostPage(host: HTMLElement, options: CostPageOptio
       <section id="cp-cost-overview" class="cp-cost-panel" data-cost-section="earned-value">
         <div class="cp-register-toolbar"><strong>${escapeHtml(t("Earned Value", "ارزش کسب‌شده"))}</strong><span>${escapeHtml(baseline ? `${baseline.baselineId} — ${baseline.name}` : t("No baseline", "بدون مبنا"))}</span></div>
         ${renderEarnedValue()}
+      </section>
+      <section id="cp-cost-baseline-summary" class="cp-cost-panel" data-cost-section="baseline-summary">
+        <div class="cp-register-toolbar"><strong>${escapeHtml(t("Baseline Assignments", "انتساب خطوط مبنا"))}</strong><span>${escapeHtml(t("Project, primary, secondary and tertiary roles", "نقش‌های پروژه، اصلی، فرعی و سوم"))}</span></div>
+        ${renderBaselineSummary()}
+      </section>
+      <section id="cp-cost-cash-flow" class="cp-cost-panel" data-cost-section="cash-flow">
+        <div class="cp-register-toolbar"><strong>${escapeHtml(t("Cash Flow", "جریان نقدی"))}</strong><span>${escapeHtml(state.cashFlow ? `${state.cashFlow.fromDate} — ${state.cashFlow.toDate}` : t("Expense timing by month", "زمان‌بندی هزینه به تفکیک ماه"))}</span></div>
+        ${renderCashFlow()}
       </section>
       <section id="cp-cost-registers" class="cp-cost-panel" data-cost-section="expenses">
         <div class="cp-register-toolbar"><strong>${escapeHtml(t("Stored Expenses", "هزینه‌های ذخیره‌شده"))}</strong><span>${escapeHtml(String(state.expenses.length))}</span></div>
@@ -772,7 +1095,10 @@ export function mountWorkspaceCostPage(host: HTMLElement, options: CostPageOptio
       <section class="cp-cost-panel" data-cost-section="budget">
         <div data-budget-panel></div>
       </section>
-      ${state.notice ? `<p class="cp-calendar-notice" data-cost-notice data-state="${state.notice.kind}" role="status">${escapeHtml(state.notice.message)}</p>` : ""}`;
+      ${state.notice ? `<p class="cp-calendar-notice" data-cost-notice data-state="${state.notice.kind}" role="status">${escapeHtml(state.notice.message)}</p>` : ""}
+      ${renderBaselineAssignDialog(locale, state.baselineAssignDialog, state.baselineSummary, state.baselines)}
+      ${renderBaselineUpdateDialog(locale, state.baselineUpdateDialog, state.baselines)}
+      ${renderBaselineHistoryDialog(locale, state.baselineHistoryDialog)}`;
     const budgetHost = host.querySelector<HTMLElement>("[data-budget-panel]");
     if (budgetHost) {
       mountWorkspaceBudgetPanel(budgetHost, {
@@ -821,22 +1147,36 @@ export function mountWorkspaceCostPage(host: HTMLElement, options: CostPageOptio
     };
   }
 
+  function readCashFlowInput(form: HTMLFormElement): CashFlowInput {
+    const data = new FormData(form);
+    return {
+      fromDate: String(data.get("cash-flow-from") ?? ""),
+      toDate: String(data.get("cash-flow-to") ?? ""),
+      currency: String(data.get("cash-flow-currency") ?? ""),
+      granularity: "MONTH",
+      groupBy: String(data.get("cash-flow-group-by") ?? "NONE"),
+    };
+  }
+
   async function reloadAll(): Promise<void> {
     state.status = "loading";
     state.periodsStatus = "loading";
     state.baselinesStatus = "loading";
+    state.baselineSummaryStatus = "loading";
     state.busy = true;
     state.expensesError = null;
     state.accountsError = null;
     state.periodsError = null;
     state.baselinesError = null;
+    state.baselineSummaryError = null;
     render();
-    const [expenses, accounts, periods, baselines, dataDate] = await Promise.all([
+    const [expenses, accounts, periods, baselines, dataDate, summary] = await Promise.all([
       loadExpenses(transport, context),
       loadCostAccounts(transport, context),
       loadFinancialPeriods(transport, context),
       loadBaselines(transport, context),
       loadScheduleDataDate(transport, context),
+      loadBaselineSummary(transport, context),
     ]);
     state.status = "loaded";
     state.busy = false;
@@ -861,10 +1201,65 @@ export function mountWorkspaceCostPage(host: HTMLElement, options: CostPageOptio
       state.baselinesStatus = "error";
       state.baselinesError = baselines.error.code;
     }
+    if (summary.ok) {
+      state.baselineSummary = summary.data;
+      state.baselineSummaryStatus = "loaded";
+    } else {
+      state.baselineSummaryStatus = "error";
+      state.baselineSummaryError = summary.error.code;
+    }
     if (dataDate.ok && dataDate.data) state.dataDate = dataDate.data;
     if (!state.currency) {
       const currencies = currencyOptions();
       if (currencies.length === 1) state.currency = currencies[0];
+    }
+    if (!state.cashFlowInput.fromDate && state.periods.length) {
+      const starts = state.periods.map((item) => item.startDate).sort();
+      const ends = state.periods.map((item) => item.endDate).sort();
+      state.cashFlowInput.fromDate = starts[0];
+      state.cashFlowInput.toDate = ends[ends.length - 1];
+    }
+    if (!state.cashFlowInput.currency) {
+      const currencies = currencyOptions();
+      if (currencies.length === 1) state.cashFlowInput.currency = currencies[0];
+    }
+    render();
+  }
+
+  async function handleBaselineAssign(role: BaselineRole, baselineId: string): Promise<void> {
+    if (!canWrite || state.busy) return;
+    const summary = state.baselineSummary;
+    if (!summary) return;
+    const expectedRevision = summary.scope.projectRevision;
+    const existing = summary.roles[role];
+    const replace = existing !== null;
+    state.busy = true;
+    state.notice = null;
+    render();
+    const result = await assignBaselineRole(transport, context, {
+      role,
+      baselineId,
+      expectedRevision,
+      replace,
+    });
+    state.busy = false;
+    if (!result.ok) {
+      state.notice = {
+        kind: "error",
+        message: `${t("Baseline role was not assigned", "نقش مبنا انتساب نیافت")} (${result.error.code})`,
+      };
+      render();
+      return;
+    }
+    state.notice = {
+      kind: "ok",
+      message: t("Baseline role assigned successfully.", "نقش مبنا با موفقیت انتساب یافت."),
+    };
+    const summaryResult = await loadBaselineSummary(transport, context);
+    if (summaryResult.ok) {
+      state.baselineSummary = summaryResult.data;
+      state.baselineSummaryStatus = "loaded";
+      state.baselineSummaryError = null;
     }
     render();
   }
@@ -909,11 +1304,97 @@ export function mountWorkspaceCostPage(host: HTMLElement, options: CostPageOptio
       state.captureDraft = emptyCaptureDraft();
       state.captureMode = "browse";
       render();
+      return;
+    }
+    const assignAction = target.closest<HTMLElement>("[data-baseline-assign-action]")?.dataset.baselineAssignAction;
+    if (assignAction === "assign") {
+      const role = target.closest<HTMLElement>("[data-role]")?.dataset.role as BaselineRole | undefined;
+      if (!role) return;
+      const select = host.querySelector<HTMLSelectElement>(`[data-baseline-assign-role="${role}"]`);
+      if (!select || !select.value) return;
+      void handleBaselineAssign(role, select.value);
+    }
+    const baselineDialogAction = target.closest<HTMLElement>("[data-baseline-dialog-action]")?.dataset.baselineDialogAction;
+    if (baselineDialogAction === "open-assign") {
+      const role = target.closest<HTMLElement>("[data-role]")?.dataset.role as BaselineRole | undefined;
+      if (!role) return;
+      state.baselineAssignDialog = { ...state.baselineAssignDialog, open: true, role, selectedBaselineId: "", error: null, success: false };
+      render();
+      return;
+    }
+    if (baselineDialogAction === "open-update") {
+      state.baselineUpdateDialog = { ...state.baselineUpdateDialog, open: true };
+      render();
+      return;
+    }
+    if (baselineDialogAction === "open-history") {
+      const role = target.closest<HTMLElement>("[data-role]")?.dataset.role as BaselineRole | undefined;
+      if (!role) return;
+      void (async () => {
+        state.baselineHistoryDialog = await handleBaselineHistoryLoad(transport, context, state.baselineHistoryDialog, role);
+        render();
+      })();
+      return;
+    }
+    const assignDialogAction = target.closest<HTMLElement>("[data-baseline-assign-action]")?.dataset.baselineAssignAction;
+    if (assignDialogAction) {
+      void (async () => {
+        const select = host.querySelector<HTMLSelectElement>("[data-baseline-assign-select]");
+        const baselineId = select?.value;
+        state.baselineAssignDialog = await handleBaselineAssignAction(transport, context, state.baselineAssignDialog, state.baselineSummary, assignDialogAction, baselineId);
+        if (state.baselineAssignDialog.success) {
+          const summaryResult = await loadBaselineSummary(transport, context);
+          if (summaryResult.ok) {
+            state.baselineSummary = summaryResult.data;
+            state.baselineSummaryStatus = "loaded";
+          }
+        }
+        render();
+      })();
+      return;
+    }
+    const updateDialogAction = target.closest<HTMLElement>("[data-baseline-update-action]")?.dataset.baselineUpdateAction;
+    if (updateDialogAction) {
+      void (async () => {
+        state.baselineUpdateDialog = await handleBaselineUpdateAction(transport, context, state.baselineUpdateDialog, updateDialogAction);
+        render();
+      })();
+      return;
     }
   });
 
   host.addEventListener("change", (event) => {
     const target = event.target as HTMLInputElement | HTMLSelectElement;
+    if (target.matches("[data-baseline-assign-select]")) {
+      state.baselineAssignDialog = { ...state.baselineAssignDialog, selectedBaselineId: target.value };
+      render();
+      return;
+    }
+    if (target.matches("[data-baseline-update-source]")) {
+      state.baselineUpdateDialog = { ...state.baselineUpdateDialog, sourceBaselineId: target.value };
+      return;
+    }
+    if (target.matches("[data-baseline-update-target]")) {
+      state.baselineUpdateDialog = { ...state.baselineUpdateDialog, targetBaselineId: target.value };
+      render();
+      return;
+    }
+    if (target.matches("[data-baseline-update-name]")) {
+      state.baselineUpdateDialog = { ...state.baselineUpdateDialog, targetName: target.value };
+      return;
+    }
+    if (target.matches("[data-baseline-update-type]")) {
+      state.baselineUpdateDialog = { ...state.baselineUpdateDialog, baselineType: target.value };
+      return;
+    }
+    if (target.matches("[data-baseline-update-add-new]")) {
+      state.baselineUpdateDialog = { ...state.baselineUpdateDialog, addNewActivities: (target as HTMLInputElement).checked };
+      return;
+    }
+    if (target.matches("[data-baseline-update-remove-missing]")) {
+      state.baselineUpdateDialog = { ...state.baselineUpdateDialog, removeMissingActivities: (target as HTMLInputElement).checked };
+      return;
+    }
     if (target.name === "evm-baseline") {
       state.baselineId = target.value;
       state.measured = null;
@@ -935,6 +1416,27 @@ export function mountWorkspaceCostPage(host: HTMLElement, options: CostPageOptio
 
   host.addEventListener("submit", (event) => {
     const form = event.target as HTMLFormElement;
+    if (form.matches("[data-cost-cash-flow-form]")) {
+      event.preventDefault();
+      if (state.cashFlowBusy) return;
+      const input = readCashFlowInput(form);
+      state.cashFlowInput = input;
+      void (async () => {
+        state.cashFlowBusy = true;
+        state.cashFlowError = null;
+        render();
+        const result = await loadCashFlow(transport, context, input);
+        state.cashFlowBusy = false;
+        if (!result.ok) {
+          state.cashFlowError = result.error.code;
+          state.cashFlow = null;
+        } else {
+          state.cashFlow = result.data;
+        }
+        render();
+      })();
+      return;
+    }
     if (form.matches("[data-cost-period-form]")) {
       event.preventDefault();
       if (state.busy) return;

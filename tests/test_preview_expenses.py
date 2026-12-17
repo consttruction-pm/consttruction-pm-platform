@@ -236,3 +236,87 @@ def test_preview_expense_and_cost_account_writes_are_authorized_and_immutable(tm
         assert json.loads(body)["code"] == "P6_COST_ACCOUNT_REQUEST_INVALID"
     finally:
         runtime.close()
+
+
+def test_cost_and_p6_expense_surfaces_read_one_register(tmp_path: Path) -> None:
+    """The editable Cost API and the P6-native register are the same facts."""
+
+    runtime = open_preview_runtime(tmp_path / "preview.sqlite3", reset=True)
+    try:
+        planner = runtime.sessions.create(DEMO_USERS_BY_ROLE["planner"])
+        cost_path = f"/api/projects/{RPS_PROJECT}/cost/expenses"
+        payload = {
+            "expense_id": "EXP-COST-1",
+            "name": "Concrete",
+            "category": "material",
+            "currency": "USD",
+            "wbs_id": "WBS-RPS-CIVIL",
+            "expense_date": "2026-11-15",
+            "accrual_type": "START",
+            "planned_amount": "1000.00",
+            "actual_amount": "600.00",
+            "remaining_amount": "400.00",
+            "idempotency_key": "idem-cost-1",
+        }
+        status, body = _request(
+            runtime.app,
+            "POST",
+            cost_path,
+            cookie=planner.session_id,
+            body=json.dumps(payload).encode(),
+        )
+        assert status == 200, body[:300]
+        created = json.loads(body)
+        assert created["revision"] == 1
+        assert created["wbs_id"] == "WBS-RPS-CIVIL"
+
+        # The P6-native register now shows the same row and amounts.
+        status, body = _request(
+            runtime.app, "GET", EXPENSE_PATH, cookie=planner.session_id
+        )
+        assert status == 200, body[:300]
+        native = {
+            item["expense"]["expense_id"]: item["expense"]
+            for item in json.loads(body)["expenses"]
+        }
+        assert native["EXP-COST-1"]["planned_cost"] == "1000.00"
+        assert native["EXP-COST-1"]["actual_cost"] == "600.00"
+        assert native["EXP-COST-1"]["remaining_cost"] == "400.00"
+
+        # A duplicate id is a conflict, never a second row.
+        status, body = _request(
+            runtime.app,
+            "POST",
+            cost_path,
+            cookie=planner.session_id,
+            body=json.dumps({**payload, "name": "Different", "idempotency_key": "idem-cost-2"}).encode(),
+        )
+        assert status == 409
+        assert json.loads(body)["code"] == "EXPENSE_ALREADY_EXISTS"
+
+        # Editing through the Cost API updates the one register.
+        status, body = _request(
+            runtime.app,
+            "PATCH",
+            f"{cost_path}/EXP-COST-1",
+            cookie=planner.session_id,
+            body=json.dumps(
+                {
+                    **payload,
+                    "actual_amount": "750.00",
+                    "expected_revision": 1,
+                }
+            ).encode(),
+        )
+        assert status == 200, body[:300]
+        assert json.loads(body)["actual_amount"] == "750.00"
+        status, body = _request(
+            runtime.app,
+            "GET",
+            f"{EXPENSE_PATH}/EXP-COST-1",
+            cookie=planner.session_id,
+        )
+        assert status == 200, body[:300]
+        assert json.loads(body)["expense"]["actual_cost"] == "750.00"
+    finally:
+        runtime.close()

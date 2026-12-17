@@ -3,6 +3,7 @@ import test from "node:test";
 
 import type { ApiResult, ApiTransport, ProjectContext } from "./client.js";
 import type { AssignmentRecord } from "./workspace-assignments.js";
+import { DEFAULT_PRESENTATION, normalizeFormats } from "./workspace-presentation.js";
 import {
   RESOURCE_API_VERSION,
   RESOURCE_RATE_WRITE_API_VERSION,
@@ -1002,4 +1003,63 @@ test("the Rates tab renders an effective-dated change form next to the stored fa
   assert.match(host.innerHTML, /Effective From/);
   assert.match(host.innerHTML, /480\.00/);
   assert.match(host.innerHTML, /Stored assignment costs and schedule facts are not recalculated here/);
+});
+
+/*
+ * Dates tab (Help p.110) is a display rule, so every day this window prints has to
+ * follow it — while the stored day stays exactly what the service returned. The
+ * second mount is the same page without a preference, which keeps the default form
+ * pinned instead of letting a new default pass unnoticed.
+ */
+test("the Dates tab reorders effective dates without moving the stored day", async () => {
+  const ratesTransport = () => transportWith({
+    "/api/projects/project-1/p6/resource-assignments": {
+      ok: true,
+      data: { contract_version: "p6-resource-read-api.v1", assignments: [assignmentDto()] },
+    },
+    "/api/projects/project-1/p6/resource-capacities": {
+      ok: true,
+      data: {
+        contract_version: "p6-resource-capacity-read-api.v1",
+        capacities: [capacityDto({ ...segment(), effectiveTo: null })],
+      },
+    },
+    "/api/projects/project-1/p6/resource-rates": {
+      ok: true,
+      data: { contract_version: "p6-resource-rate-read-api.v1", rates: [rateDto(rate())] },
+    },
+    [RESOURCES_PATH]: { ok: true, data: resourceList(master()) },
+    "/api/projects/project-1/p6/calendars": { ok: true, data: calendarCatalogue() },
+  });
+
+  const preferred = mountHost();
+  mountWorkspaceResourcesPage(preferred.host as unknown as HTMLElement, {
+    transport: ratesTransport(),
+    context: CONTEXT,
+    locale: "en",
+    presentation: {
+      ...DEFAULT_PRESENTATION,
+      formats: normalizeFormats({ dateOrder: "day-first", monthName: true, separator: "/" }),
+    },
+    calendarMode: "gregorian",
+  });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  preferred.clickRow("RPS-CIVIL-CREW");
+  assert.match(preferred.host.innerHTML, /21\/Sep\/2026/);
+  assert.doesNotMatch(preferred.host.innerHTML, /2026-09-21/);
+  preferred.clickTab("rates");
+  assert.match(preferred.host.innerHTML, /<td>21\/Sep\/2026<\/td><td>14\/Oct\/2026<\/td>/);
+  preferred.clickTab("capacity");
+  assert.match(preferred.host.innerHTML, /<td>21\/Sep\/2026<\/td><td>Open-ended<\/td>/);
+
+  const plain = mountHost();
+  mountWorkspaceResourcesPage(plain.host as unknown as HTMLElement, {
+    transport: ratesTransport(),
+    context: CONTEXT,
+    locale: "en",
+  });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  plain.clickRow("RPS-CIVIL-CREW");
+  plain.clickTab("rates");
+  assert.match(plain.host.innerHTML, /<td>2026-09-21<\/td><td>2026-10-14<\/td>/);
 });

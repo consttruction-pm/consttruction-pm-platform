@@ -1,0 +1,3 @@
+STUB_WAITFOR_EXPR document.querySelectorAll("[data-document-row]").length === 1
+THROWN: WAIT_TIMEOUT: type filter result (last error: none) :: observed {"rows":[],"placeholder":"Reading project documents…","notice":null,"filters":["document-filter-type=evidence"]}
+WAIT_DIAGNOSTIC_PROOF_OK message_has_both=true evaluate_only_on_timeout=true

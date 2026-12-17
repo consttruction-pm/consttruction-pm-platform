@@ -2,8 +2,10 @@
 
 The module maps each bundle row onto the same canonical repositories the
 product uses. Existing CUBI-REF reference projects keep their established
-classification; CUBI-DAM-001 is a separate in-progress shared build workspace
-with ordinary schedule, resource, baseline, progress and cost facts. Nothing here computes CPM, float or earned
+schedule facts, with the workbook Sector transformed onto the canonical
+Business Domain vocabulary (``business_domain_for_sector``); CUBI-DAM-001 is a
+separate in-progress shared build workspace with ordinary schedule, resource,
+baseline, progress and cost facts. Nothing here computes CPM, float or earned
 value: the canonical schedule engine is invoked and its run is recorded.
 
 Persistence is shared-workspace scoped and idempotent:
@@ -29,6 +31,10 @@ from pathlib import Path
 from typing import Callable, Iterable, Mapping, Protocol
 
 from construction_pm.activity_master_repository import ActivityMaster
+from construction_pm.application.project_lifecycle import (
+    ProjectLifecycleError,
+    normalize_project_business_domain,
+)
 from construction_pm.backend_p0.models import BackendScope
 from construction_pm.calendar_exception_repository import CalendarException
 from construction_pm.calendar_master_repository import (
@@ -130,6 +136,47 @@ _WEEKDAYS = {
     "Saturday": 5,
     "Sunday": 6,
 }
+# The workbook's Sector column carries a human classification label, while the
+# project's Business Domain is the canonical six-value vocabulary
+# (``project_lifecycle.BUSINESS_DOMAINS``) that the Projects tree, the domain
+# filter and both locale label tables are built on. Writing the label verbatim
+# stored values the project API itself rejects -
+# ``normalize_project_business_domain`` raises PROJECT_BUSINESS_DOMAIN_INVALID
+# for them - so CUBI-REF-001..003 grouped as "Oil, Gas & Petrochemical",
+# "Water & Infrastructure" and "Industrial Manufacturing" next to
+# preview-rps-01's canonical "infrastructure", and the Persian register showed
+# English group titles beside Persian row labels. The mapping is the documented
+# EPS -> Business Domain transform (docs/engineering/
+# CUBI_REFERENCE_PROJECTS_IMPORT_MAPPING.md 3.1); an unmapped sector fails the
+# import instead of inventing a domain.
+SECTOR_BUSINESS_DOMAINS = {
+    "oil, gas & petrochemical": "oil_gas",
+    "water & infrastructure": "infrastructure",
+    "industrial manufacturing": "industrial",
+}
+
+
+def business_domain_for_sector(sector: object) -> str:
+    """Map a bundle Sector label onto the canonical Business Domain vocabulary.
+
+    An empty sector is the documented "not classified" state. A sector already
+    written as a domain code or as one of the Help-form aliases goes through the
+    same normaliser the project API uses, so importer and API accept exactly one
+    vocabulary.
+    """
+    cleaned = str(sector or "").strip()
+    if not cleaned:
+        return ""
+    mapped = SECTOR_BUSINESS_DOMAINS.get(cleaned.lower())
+    if mapped:
+        return mapped
+    try:
+        return normalize_project_business_domain(cleaned)
+    except ProjectLifecycleError as exc:
+        raise ReferencePersistenceError(
+            "REFERENCE_SECTOR_BUSINESS_DOMAIN_UNMAPPED",
+            f"{exc}: sector {cleaned!r} is not a CUBI Business Domain",
+        ) from exc
 
 
 class ReferencePersistenceError(RuntimeError):
@@ -412,7 +459,7 @@ def _persist_project(
         start_date=_text(project.get("planned_start")),
         date_system="gregorian",
         primary_calendar_id=str(calendars["project_calendar_id"]),
-        business_domain=str(project.get("sector") or ""),
+        business_domain=business_domain_for_sector(project.get("sector")),
         default_percent_complete_type="PHYSICAL",
     )
     members = tuple(user_id for user_id in member_user_ids if user_id)

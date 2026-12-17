@@ -1,12 +1,12 @@
 {
   "test": "toolbar-rails-v26",
-  "base_url": "http://127.0.0.1:4202",
-  "tested_code_sha": "7aa9a2d4d29e5492c212ea8bfaf8c74eed13d9a2",
+  "base_url": "http://127.0.0.1:4741",
+  "tested_code_sha": "159f380ae003ed087c8ccdd6c397606a77bf76a0",
   "evidence_date": "2026-11-14",
-  "started_at": "2026-11-14T02:54:03.232Z",
+  "started_at": "2026-12-02T04:39:03.212Z",
   "checks": [
     {
-      "name": "both independent rails render with the eighteen right families and an Add or Remove control per family",
+      "name": "both independent rails render with the seventeen right families and an Add or Remove control per family",
       "detail": {
         "rect": {
           "left": 1326,
@@ -21,7 +21,6 @@
           "assign",
           "edit",
           "layout",
-          "enterprise",
           "print",
           "action",
           "administrator",
@@ -36,16 +35,16 @@
           "critical-check",
           "schedule"
         ],
-        "addRemove": 18
+        "addRemove": 17
       },
-      "at": "2026-11-14T02:54:07.043Z"
+      "at": "2026-12-02T04:39:08.909Z"
     },
     {
       "name": "every left and right family hides and restores independently without closing the Customize dialog",
       "detail": {
-        "families": 24
+        "families": 23
       },
-      "at": "2026-11-14T02:54:36.444Z"
+      "at": "2026-12-02T04:39:44.470Z"
     },
     {
       "name": "Add or Remove toggles multiple buttons in one open menu with immediate updates",
@@ -53,21 +52,21 @@
         "first": "tools.schedule",
         "second": "tools.options"
       },
-      "at": "2026-11-14T02:54:38.046Z"
+      "at": "2026-12-02T04:39:46.266Z"
     },
     {
       "name": "Reset Toolbar restores one family without touching the others",
       "detail": {
         "family": "schedule"
       },
-      "at": "2026-11-14T02:54:38.605Z"
+      "at": "2026-12-02T04:39:46.957Z"
     },
     {
       "name": "an empty toolbar stays restorable and its first button can be added from the same menu",
       "detail": {
         "family": "print"
       },
-      "at": "2026-11-14T02:54:41.341Z"
+      "at": "2026-12-02T04:39:50.196Z"
     },
     {
       "name": "right-clicking a toolbar and an icon opens distinct real customization menus",
@@ -76,7 +75,6 @@
         "actions": [
           "move-button",
           "move-button",
-          "move-to-family",
           "move-to-family",
           "move-to-family",
           "move-to-family",
@@ -108,12 +106,12 @@
           "reset-family"
         ]
       },
-      "at": "2026-11-14T02:54:44.694Z"
+      "at": "2026-12-02T04:39:53.759Z"
     },
     {
       "name": "the icon menu hides a command and Reset Toolbar restores it",
       "detail": {},
-      "at": "2026-11-14T02:54:44.694Z"
+      "at": "2026-12-02T04:39:53.759Z"
     },
     {
       "name": "pointer drag reorders icons inside a family",
@@ -129,27 +127,27 @@
           "layout.bars"
         ]
       },
-      "at": "2026-11-14T02:54:46.357Z"
+      "at": "2026-12-02T04:39:55.645Z"
     },
     {
       "name": "pointer drag moves a button between two toolbar families without duplication",
       "detail": {},
-      "at": "2026-11-14T02:54:47.963Z"
+      "at": "2026-12-02T04:39:57.530Z"
     },
     {
       "name": "pointer drag moves a command between the left and right rails",
       "detail": {},
-      "at": "2026-11-14T02:54:49.472Z"
+      "at": "2026-12-02T04:39:59.263Z"
     },
     {
       "name": "a complete toolbar can be dragged out of the rail and docked above the workspace",
       "detail": {},
-      "at": "2026-11-14T02:54:50.947Z"
+      "at": "2026-12-02T04:40:01.006Z"
     },
     {
       "name": "a docked toolbar re-docks to a rail and the dock stays recoverable",
       "detail": {},
-      "at": "2026-11-14T02:54:52.216Z"
+      "at": "2026-12-02T04:40:02.448Z"
     },
     {
       "name": "pointer drag reorders whole toolbar rows inside a rail",
@@ -169,38 +167,38 @@
           "print"
         ]
       },
-      "at": "2026-11-14T02:54:53.563Z"
+      "at": "2026-12-02T04:40:04.064Z"
     },
     {
       "name": "keyboard Alt+Arrow reorders the focused toolbar button",
       "detail": {},
-      "at": "2026-11-14T02:54:54.714Z"
+      "at": "2026-12-02T04:40:05.447Z"
     },
     {
       "name": "Reset All Toolbars restores every predefined family and layout",
       "detail": {},
-      "at": "2026-11-14T02:54:57.138Z"
+      "at": "2026-12-02T04:40:08.125Z"
     },
     {
       "name": "a custom toolbar is created by name and accepts commands from the shared registry",
       "detail": {
-        "customId": "custom:mwftbtp1-1",
-        "commands": 111
+        "customId": "custom:mx5n0fbx-1",
+        "commands": 112
       },
-      "at": "2026-11-14T02:54:59.841Z"
+      "at": "2026-12-02T04:40:11.247Z"
     },
     {
       "name": "a custom toolbar can be renamed",
       "detail": {
         "name": "Renamed checks"
       },
-      "at": "2026-11-14T02:55:01.179Z"
+      "at": "2026-12-02T04:40:12.676Z"
     },
     {
       "name": "every toolbar customization survives a full reload",
       "detail": {
         "expected": {
-          "customId": "custom:mwftbtp1-1",
+          "customId": "custom:mx5n0fbx-1",
           "customName": "Renamed checks",
           "customButtons": [
             "layout.open",
@@ -214,11 +212,11 @@
             "information",
             "administration"
           ],
-          "rightCount": 18,
+          "rightCount": 17,
           "navWidth": 48
         },
         "afterReload": {
-          "customId": "custom:mwftbtp1-1",
+          "customId": "custom:mx5n0fbx-1",
           "customName": "Renamed checks",
           "customButtons": [
             "layout.open",
@@ -232,26 +230,26 @@
             "information",
             "administration"
           ],
-          "rightCount": 18
+          "rightCount": 17
         }
       },
-      "at": "2026-11-14T02:55:02.725Z"
+      "at": "2026-12-02T04:40:14.799Z"
     },
     {
       "name": "a custom toolbar can be deleted and stays deleted after reload",
       "detail": {
-        "customId": "custom:mwftbtp1-1"
+        "customId": "custom:mx5n0fbx-1"
       },
-      "at": "2026-11-14T02:55:04.939Z"
+      "at": "2026-12-02T04:40:17.957Z"
     },
     {
       "name": "toolbar configuration is isolated per user",
       "detail": {
         "customInDock": false,
-        "rightCount": 18,
+        "rightCount": 17,
         "printVisible": true
       },
-      "at": "2026-11-14T02:55:08.240Z"
+      "at": "2026-12-02T04:40:21.930Z"
     },
     {
       "name": "permissions disable administrator commands in the menu and on the rail",
@@ -265,24 +263,24 @@
           "hasTarget": false
         }
       },
-      "at": "2026-11-14T02:55:12.499Z"
+      "at": "2026-12-02T04:40:26.574Z"
     },
     {
       "name": "Persian RTL mirrors the rail controls and keeps every menu inside the viewport",
       "detail": {},
-      "at": "2026-11-14T02:55:16.527Z"
+      "at": "2026-12-02T04:40:31.685Z"
     },
     {
       "name": "both rails keep all families with no page overflow at 1280x720, 1366x768 and 1920x1080",
       "detail": {},
-      "at": "2026-11-14T02:55:18.036Z"
+      "at": "2026-12-02T04:40:33.295Z"
     },
     {
       "name": "no uncaught browser exceptions or API 5xx responses",
       "detail": {
         "consoleErrorCount": 0
       },
-      "at": "2026-11-14T02:55:19.807Z"
+      "at": "2026-12-02T04:40:35.189Z"
     }
   ],
   "screenshots": [
@@ -307,7 +305,7 @@
   "exceptions": [],
   "consoleErrors": [],
   "apiFailures": [],
-  "finished_at": "2026-11-14T02:55:19.919Z",
+  "finished_at": "2026-12-02T04:40:35.534Z",
   "status": "passed",
   "failure": null
 }

@@ -212,6 +212,7 @@ def build_schedule_check_payload(
     snapshot_id: str,
     snapshot_hash: str,
     calculation_run_identity: str,
+    population: Mapping[str, int] | None = None,
 ) -> dict[str, object]:
     counts: dict[str, int] = {
         ScheduleCheckSeverity.ERROR.value: 0,
@@ -231,6 +232,13 @@ def build_schedule_check_payload(
         "snapshot_id": snapshot_id,
         "snapshot_hash": snapshot_hash,
         "calculation_run_identity": calculation_run_identity,
+        # Help p.34 expresses every target as a percentage of activities or
+        # relationships. These are those denominators, counted from the same
+        # input the findings came from so the report never guesses one.
+        "population": {
+            "activities": int((population or {}).get("activities", 0)),
+            "relationships": int((population or {}).get("relationships", 0)),
+        },
         "counts": {"total": len(findings), **counts},
         "rules": [
             {

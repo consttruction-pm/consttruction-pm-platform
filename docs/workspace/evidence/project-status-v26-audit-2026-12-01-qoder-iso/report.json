@@ -1,0 +1,89 @@
+{
+  "contract": "cubi-project-status-v26.v1",
+  "baseUrl": "http://127.0.0.1:4522",
+  "gitHead": "e7840f4248ec3b5cd21dbd529eaf393eff33d690",
+  "testedCodeSha": "c7d356ee0a2d6d6ff6232a145c11da17a0a71d02",
+  "capturedAt": "2026-12-01T09:20:19.731Z",
+  "cells": [
+    {
+      "viewport": "1366x768",
+      "locale": "en",
+      "direction": "ltr",
+      "role": "project_admin"
+    },
+    {
+      "viewport": "1920x1080",
+      "locale": "en",
+      "direction": "ltr",
+      "role": "project_admin"
+    },
+    {
+      "viewport": "1366x768",
+      "locale": "en",
+      "direction": "ltr",
+      "role": "viewer"
+    },
+    {
+      "viewport": "1280x720",
+      "locale": "fa",
+      "direction": "rtl",
+      "role": "project_admin"
+    }
+  ],
+  "scenarios": [
+    {
+      "status": "pass",
+      "revision": "Configuration revision R0",
+      "id": "01",
+      "name": "the settings panel shows the stored status and an empty event history",
+      "at": "2026-12-01T09:20:28.404Z"
+    },
+    {
+      "status": "pass",
+      "eventId": "preview-rps-01@1",
+      "id": "02",
+      "name": "changing the status stores the row and records an event with the actor and revision",
+      "at": "2026-12-01T09:20:29.432Z"
+    },
+    {
+      "status": "pass",
+      "history": 1,
+      "id": "03",
+      "name": "a full reload re-reads the same status and append-only history",
+      "at": "2026-12-01T09:20:34.365Z"
+    },
+    {
+      "viewport": "1920x1080",
+      "status": "pass",
+      "id": "04",
+      "name": "the same record redraws at 1920x1080",
+      "at": "2026-12-01T09:20:35.223Z"
+    },
+    {
+      "viewerEvents": 1,
+      "directStatus": 403,
+      "id": "05",
+      "name": "a viewer reads the history but the server rejects a status change",
+      "status": "pass",
+      "at": "2026-12-01T09:20:41.471Z"
+    },
+    {
+      "locale": "fa",
+      "status": "pass",
+      "id": "06",
+      "name": "the status history fits the Persian 1280x720 layout",
+      "at": "2026-12-01T09:20:48.971Z"
+    }
+  ],
+  "screenshots": [
+    "01-status-empty-history.png",
+    "02-status-saved.png",
+    "03-status-reload.png",
+    "04-status-1920.png",
+    "05-status-viewer.png",
+    "06-status-fa-1280.png"
+  ],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": []
+}

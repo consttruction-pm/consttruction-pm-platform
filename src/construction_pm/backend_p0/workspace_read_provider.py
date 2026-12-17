@@ -33,11 +33,13 @@ from construction_pm.p6_layout_definition_repository import (
     PersistedP6Layout,
     P6LayoutRepository,
 )
+from construction_pm.p6_resource_master_repository import P6ResourceRepository
 from construction_pm.relationship_master_repository import (
     RelationshipMaster,
     RelationshipMasterRepository,
     RelationshipPersistenceError,
 )
+from construction_pm.scheduling.time_duration import DurationUnit
 from construction_pm.wbs_master_repository import (
     PercentCompleteTechnique,
     WBSMaster,
@@ -97,11 +99,14 @@ _DATA_TYPE_MAP: dict[P6FieldType, str] = {
 }
 
 _FALLBACK_COLUMNS: tuple[dict[str, object], ...] = (
-    {"id": "activity_id", "label": "Activity ID", "data_type": "text", "editable": False, "formula": None, "width": 130},
-    {"id": "activity_name", "label": "Activity Name", "data_type": "text", "editable": False, "formula": None, "width": 260},
-    {"id": "start", "label": "Start", "data_type": "date", "editable": False, "formula": None, "width": 120},
-    {"id": "finish", "label": "Finish", "data_type": "date", "editable": False, "formula": None, "width": 120},
-    {"id": "duration", "label": "Duration", "data_type": "duration", "editable": False, "formula": None, "width": 110},
+    # The fallback set has no field-registry row behind it. Only the duration
+    # column states its unit family, using the same registry vocabulary, so the
+    # Time Units preference can reach it; the rest carry no hint.
+    {"id": "activity_id", "label": "Activity ID", "data_type": "text", "unit": None, "editable": False, "formula": None, "width": 130},
+    {"id": "activity_name", "label": "Activity Name", "data_type": "text", "unit": None, "editable": False, "formula": None, "width": 260},
+    {"id": "start", "label": "Start", "data_type": "date", "unit": None, "editable": False, "formula": None, "width": 120},
+    {"id": "finish", "label": "Finish", "data_type": "date", "unit": None, "editable": False, "formula": None, "width": 120},
+    {"id": "duration", "label": "Duration", "data_type": "duration", "unit": "working-time", "editable": False, "formula": None, "width": 110},
 )
 
 
@@ -143,6 +148,12 @@ class PersistedWorkspaceReadProvider:
     schedule_facts_provider: WorkspaceScheduleFactsProvider | None = None
     wbs_repository: WBSMasterRepository | None = None
     relationship_repository: RelationshipMasterRepository | None = None
+    # RES-006: the resource register supplies the display name for the activity's own
+    # Primary Resource. It is optional because a deployment may project the workspace
+    # without resource access; when it is absent the name column stays unreported
+    # rather than being filled with the id, and activity.primary_resource_id — the value
+    # this record actually stores — is always available.
+    resource_repository: P6ResourceRepository | None = None
     wbs_by_activity: Mapping[str, str] = field(default_factory=dict)
     registry_version: str = "p6-field-registry.v1"
     layout_scope: str = "project"
@@ -185,12 +196,14 @@ class PersistedWorkspaceReadProvider:
                         "ACTIVITY_WBS_REFERENCE_INVALID",
                         "Activity WBS must resolve inside the requested project revision",
                     )
+        resource_names = self._resource_names(scope)
         activity_payloads = [
             _activity_payload(
                 activity,
                 facts,
                 self.wbs_by_activity,
                 wbs_by_id if canonical_wbs else None,
+                resource_names,
             )
             for activity in activities
         ]
@@ -244,6 +257,22 @@ class PersistedWorkspaceReadProvider:
             "purchase_orders": [],
             "procurement_commitments": [],
             "procurement_deliveries": [],
+        }
+
+    def _resource_names(self, scope: BackendScope) -> Mapping[str, str] | None:
+        """Resource id to display name for the register read, or None when unwired.
+
+        Read once per workspace read, not once per activity. A repository that fails
+        is a programming-level fault and propagates like the WBS read does: a name
+        column quietly missing is worse than a read that says why.
+        """
+        if self.resource_repository is None:
+            return None
+        return {
+            resource.resource_id: resource.name
+            for resource in self.resource_repository.list(
+                scope.tenant_id, scope.project_id, scope.project_revision
+            )
         }
 
     def _wbs_records(self, scope: BackendScope) -> tuple[WBSMaster, ...]:
@@ -418,14 +447,20 @@ def _column_from_layout(
         label = column.label or column.field_id
         data_type = "text"
         editable = False
+        unit = None
     else:
         label = column.label or definition.display_name
         data_type = _DATA_TYPE_MAP.get(definition.data_type, "text")
         editable = bool(definition.writable and not definition.computed)
+        # Help "Define how to display time information" and "Select a view
+        # currency" only apply to the columns the registry types as time,
+        # currency or percent; the unit hint is registry data, never a guess.
+        unit = definition.unit
     return {
         "id": column.field_id,
         "label": label,
         "data_type": data_type,
+        "unit": unit,
         "editable": editable,
         "formula": None if formula_record is None else formula_record.definition.expression,
         "width": column.width,
@@ -437,6 +472,7 @@ def _column_from_field(definition, order: int) -> dict[str, object]:
         "id": definition.field_id,
         "label": definition.display_name,
         "data_type": _DATA_TYPE_MAP.get(definition.data_type, "text"),
+        "unit": getattr(definition, "unit", None),
         "editable": bool(definition.writable and not definition.computed),
         "formula": None,
         "width": 140 if order > 1 else 220,
@@ -492,6 +528,7 @@ def _activity_payload(
     facts: Mapping[str, object],
     wbs_by_activity: Mapping[str, str],
     wbs_nodes: Mapping[str, WBSMaster] | None = None,
+    resource_names: Mapping[str, str] | None = None,
 ) -> dict[str, object]:
     display_name = activity.name.strip() or activity.activity_id
     if wbs_nodes is not None:
@@ -517,6 +554,13 @@ def _activity_payload(
         "activity.type": _enum_text(activity.activity_type),
         "activity.duration_type": _enum_text(activity.duration_type),
         "activity.cost_account": activity.cost_account_id or "",
+        # RES-006: the registry carries two Primary Resource columns — the id this record
+        # stores (activity.primary_resource_id) and the name that id resolves to
+        # (activity.primary_resource). The id is persisted state, so it is always
+        # reported; the name is reported only when the register was read for this scope
+        # and contains the id, because the pane's contract is that a field the read model
+        # does not return is shown as unavailable rather than estimated from the id.
+        "activity.primary_resource_id": activity.primary_resource_id or "",
         "activity.status_code": _enum_text(activity.status_code),
         "activity.leveling_priority": _enum_text(activity.leveling_priority),
         "activity.wbs": wbs_display,
@@ -527,7 +571,16 @@ def _activity_payload(
         # Generic grid aliases expose persisted values only; no schedule result
         # is inferred when no authoritative snapshot has been published.
         "duration": _decimal_text(activity.duration_value),
+        # Help "Define how to display time information" renders a duration with
+        # its own unit, so the cell must say which unit it carries.
+        # activity_master.duration_unit is the persisted value; nothing here
+        # converts it.
+        "duration_unit": _enum_text(activity.duration_unit),
     }
+    if activity.primary_resource_id and resource_names is not None:
+        resolved_name = resource_names.get(activity.primary_resource_id)
+        if resolved_name:
+            cells["activity.primary_resource"] = resolved_name
     if activity.percent_complete is not None:
         cells["progress"] = activity.percent_complete
     for field_id, value in (
@@ -536,6 +589,12 @@ def _activity_payload(
         ("activity.actual_finish", _optional_iso(activity.actual_finish)),
         ("activity.remaining_start", _optional_iso(activity.remaining_start)),
         ("activity.expected_finish", _optional_iso(activity.expected_finish)),
+        # PRO-004: the Status-tab pair is served as stored dates, so a cleared
+        # suspend simply stops appearing as a cell -- the same shape actual_start
+        # already takes, and the reason the table shows an empty cell rather than
+        # a stale date after a clear.
+        ("activity.suspend_date", _optional_iso(activity.suspend_date)),
+        ("activity.resume_date", _optional_iso(activity.resume_date)),
         ("activity.planned_duration", _decimal_text(activity.duration_value)),
         ("activity.percent_complete", activity.percent_complete),
         ("activity.duration_percent_complete", activity.percent_complete),
@@ -591,6 +650,9 @@ def _activity_payload(
             # Scheduled duration is a display fact for the generic grid column;
             # persisted Planned Duration remains the Activity Master value.
             cells["duration"] = duration
+            # The date-based CPM result counts whole working days, so the
+            # Planned Duration unit no longer describes this cell.
+            cells["duration_unit"] = DurationUnit.WORKING_DAY.value
     return {
         "id": activity.activity_id,
         "wbs_id": wbs_id,

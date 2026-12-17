@@ -15,7 +15,7 @@ import {
   type WorkspaceReadSnapshot,
 } from "./api.js";
 import { direction, isWritable, planAction, escapeHtml, t, verifiedHelpUrl, assistantUnavailable } from "./model.js";
-import { boundedAIAssistantHistory } from "../ai-assistant-chat.js";
+import { assistantRecordNoticeKind, boundedAIAssistantHistory } from "../ai-assistant-chat.js";
 import type { AIAssistantHistoryMessage } from "../ai-action-client.js";
 import {
   renderAnalysisStudio,
@@ -591,12 +591,36 @@ export async function mountWorkbench(options: MountOptions = {}): Promise<void> 
         { role: "assistant", content: turn.data.message },
       ]);
       if (turn.data.proposal) {
-        state.assistantProposalId = turn.data.proposal.proposal_id;
-        state.assistantNotice = t(
-          state.locale,
-          "The assistant stored a proposal. It is not executed until you approve it and then execute it in Decision & Approval.",
-          "دستیار پیشنهادی ذخیره کرد. تا زمانی که آن را تأیید و سپس در «تصمیم و تأیید» اجرا نکنید، اجرا نمی‌شود.",
+        // The same rule the workspace chat uses: an executed read is already
+        // recorded, so it must not be described as waiting for an approval, nor
+        // offered a review affordance for a record no decision is pending on. A
+        // read with no stored payload is not a measurement the user can cite,
+        // while a payload that reports an empty scope is the project's own answer.
+        const noticeKind = assistantRecordNoticeKind(
+          turn.data.kind,
+          turn.data.proposal.requires_human_approval,
+          turn.data.proposal.result,
         );
+        state.assistantProposalId = noticeKind === "proposal"
+          ? turn.data.proposal.proposal_id
+          : null;
+        state.assistantNotice = noticeKind === "proposal"
+          ? t(
+              state.locale,
+              "The assistant stored a proposal. It is not executed until you approve it and then execute it in Decision & Approval.",
+              "دستیار پیشنهادی ذخیره کرد. تا زمانی که آن را تأیید و سپس در «تصمیم و تأیید» اجرا نکنید، اجرا نمی‌شود.",
+            )
+          : noticeKind === "read"
+            ? t(
+                state.locale,
+                "The assistant answered from the project's own data. That read ran without changing anything and leaves nothing awaiting approval.",
+                "دستیار از داده‌های خود پروژه پاسخ داد؛ این خواندن بدون ایجاد تغییر اجرا شد و موردی در انتظار تأیید باقی نگذاشت.",
+              )
+            : t(
+                state.locale,
+                "The assistant reported a read that returned no citable result, so nothing is confirmed as measured. Check the action record before relying on it.",
+                "دستیار خواندنی را گزارش کرد که نتیجه قابل استنادی برنگرداند؛ بنابراین چیزی به‌عنوان اندازه‌گیری تأیید نمی‌شود. پیش از اتکا، سابقه اقدام را بررسی کنید.",
+              );
         await loadDecisions();
       }
       if (submit) submit.disabled = false;

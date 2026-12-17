@@ -165,6 +165,11 @@ async function clickProject(page, projectId) {
     `project ${projectId} to open`,
     20000,
   );
+  /* Opening a project is defined to land on Activities: onProjectOpen (main.ts:3685-3692) calls
+     switchProjectTab(projectId, "schedule"), so the Projects register closes as part of the action
+     (probe-project-switch-metadata.mjs: workspace=preview-nse-02, tableRows=[] after the click).
+     The register has to be shown again before its authoritative row can be checked. */
+  await openProjectWindow(page);
   await page.waitFor(
     `!document.querySelector("[data-project-metadata-pending]") && document.querySelector('.cp-project-table tbody tr[aria-current="true"]')?.dataset.projectRow === ${JSON.stringify(projectId)}`,
     `authoritative record for ${projectId}`,

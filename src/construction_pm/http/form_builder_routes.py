@@ -11,7 +11,12 @@ import json
 from typing import Any, Mapping
 from urllib.parse import parse_qs, unquote, urlsplit
 
-from ..application.authorization import AuthorizationContext, AuthorizationError
+from ..application.authorization import (
+    ACCOUNT_FREE_USER,
+    ACCOUNT_PRO_USER,
+    AuthorizationContext,
+    AuthorizationError,
+)
 from ..form_builder import FormBuilderError
 from ..form_builder_api import FORM_API_VERSION, FormApiResponse, FormBuilderAPI
 from ..form_builder_repository import FormPersistenceError
@@ -38,6 +43,45 @@ def _error(status: int, code: str, message_key: str = "") -> tuple[int, dict[str
             "contract_version": FORM_API_VERSION,
         },
     )
+
+
+def _free_form_denial(method: str, library: str, segments: list[str]) -> str | None:
+    """Deny a request that lies outside the surface a Free User account exists for.
+
+    ``None`` means "this is a form-completion request". The allowed shapes are the
+    ones a person needs to fill a form in: read the selected template, open a
+    report of it, save and submit that report, and evaluate the values they typed.
+    Everything else on this route belongs to a project role - design, library
+    administration, version history, assets, workflow transitions, approvals,
+    aggregates, exports - and a Free User holds no project role at all.
+
+    The check runs in the backend dispatcher, before any API method is entered, so
+    the rule holds for a client that never loads the form page. It is a shape rule
+    only: which *particular* template the account may open is decided further down,
+    from the form selection stored for that account.
+    """
+
+    if library != "project":
+        return "FREE_USER_LIBRARY_DENIED"
+    if not segments:
+        # The project overview lists every form and its statistics.
+        return "FREE_USER_FORM_SURFACE_DENIED"
+    head = segments[0]
+    if head == "templates":
+        if len(segments) == 1 and method == "GET":
+            return None
+        if len(segments) == 2 and method == "GET":
+            return None
+        return "FREE_USER_FORM_SURFACE_DENIED"
+    if head == "submissions":
+        if len(segments) == 1 and method in {"GET", "POST"}:
+            return None
+        if len(segments) == 2 and method in {"GET", "PUT"}:
+            return None
+        if len(segments) == 3 and segments[2] == "evaluate" and method == "POST":
+            return None
+        return "FREE_USER_FORM_SURFACE_DENIED"
+    return "FREE_USER_FORM_SURFACE_DENIED"
 
 
 class FormBuilderHttpRoutes:
@@ -69,6 +113,14 @@ class FormBuilderHttpRoutes:
                 project_id = unquote(prefix[len("/api/projects/"):].strip("/"))
                 suffix = path[marker + len(PROJECT_FORMS_MARKER):].strip("/")
                 library = "project"
+            if getattr(auth, "account_type", ACCOUNT_PRO_USER) == ACCOUNT_FREE_USER:
+                denial = _free_form_denial(
+                    method,
+                    library,
+                    [unquote(segment) for segment in suffix.split("/") if segment],
+                )
+                if denial is not None:
+                    return _error(403, denial, "error.form.not_authorized")
             return self._dispatch(
                 method,
                 suffix,

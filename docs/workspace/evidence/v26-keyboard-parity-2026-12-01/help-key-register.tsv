@@ -1,0 +1,137 @@
+row_id	pdf_page	printed_page	help_topic	kind	menu	sequence	command	note
+K001	42	13	Using Hot Keys	hot key	File	Alt-F, N	New	
+K002	42	13	Using Hot Keys	hot key	File	Alt-F, O	Open	
+K003	42	13	Using Hot Keys	hot key	File	Alt-F, C	Close All	
+K004	42	13	Using Hot Keys	hot key	File	Alt-F, U	Page Setup	
+K005	42	13	Using Hot Keys	hot key	File	Alt-F, S	Print Setup	
+K006	42	13	Using Hot Keys	hot key	File	Alt-F, V	Print Preview	
+K007	42	13	Using Hot Keys	hot key	File	Alt-F, P	Print	
+K008	42	13	Using Hot Keys	hot key	File	Alt-F, I	Import	
+K009	42	13	Using Hot Keys	hot key	File	Alt-F, E	Export	
+K010	42	13	Using Hot Keys	hot key	File	Alt-F, D	Send Project	
+K011	42	13	Using Hot Keys	hot key	File	Alt-F, H	Check In	
+K012	43	14	Using Hot Keys	hot key	File	Alt-F, K	Check Out	
+K013	43	14	Using Hot Keys	hot key	File	Alt-F, L	Select Project Portfolio	
+K014	43	14	Using Hot Keys	hot key	File	Alt-F, M	Commit Change	
+K015	43	14	Using Hot Keys	hot key	File	Alt-F, R	Refresh Data	
+K016	43	14	Using Hot Keys	hot key	File	Alt-F, J	Lists the last four projects that were opened and opens	
+K017	43	14	Using Hot Keys	hot key	File	Alt-F, X	Exit	
+K018	43	14	Using Hot Keys	hot key	Edit	Alt-E, T	Cut	
+K019	43	14	Using Hot Keys	hot key	Edit	Alt-E, C	Copy	
+K020	43	14	Using Hot Keys	hot key	Edit	Alt-E, P	Paste	
+K021	43	14	Using Hot Keys	hot key	Edit	Alt-E, A	Add	
+K022	43	14	Using Hot Keys	hot key	Edit	Alt-E, L	Delete	SEQUENCE_REUSED
+K023	43	14	Using Hot Keys	hot key	Edit	Alt-E, O	Dissolve	
+K024	43	14	Using Hot Keys	hot key	Edit	Alt-E, I	Assign	
+K025	43	14	Using Hot Keys	hot key	Edit	Alt-E, I, R	Resources	
+K026	43	14	Using Hot Keys	hot key	Edit	Alt-E, I, L	Resources by Role	
+K027	43	14	Using Hot Keys	hot key	Edit	Alt-E, I, O	Roles	
+K028	43	14	Using Hot Keys	hot key	Edit	Alt-E, I, C	Activity Codes	
+K029	43	14	Using Hot Keys	hot key	Edit	Alt-E, I, P	Predecessors	
+K030	43	14	Using Hot Keys	hot key	Edit	Alt-E, I, S	Successors	
+K031	43	14	Using Hot Keys	hot key	Edit	Alt-E, K	Link Activities	
+K032	43	14	Using Hot Keys	hot key	Edit	Alt-E, V	Unlink Activities	
+K033	43	14	Using Hot Keys	hot key	Edit	Alt-E, W	Fill Down	
+K034	43	14	Using Hot Keys	hot key	Edit	Alt-E, L	Select All	SEQUENCE_REUSED
+K035	43	14	Using Hot Keys	hot key	Edit	Alt-E, F	Find	
+K036	43	14	Using Hot Keys	hot key	Edit	Alt-E, N	Find Next	
+K037	43	14	Using Hot Keys	hot key	Edit	Alt-E, R	Replace	
+K038	43	14	Using Hot Keys	hot key	Edit	Alt-E, S	Spell Check	
+K039	43	14	Using Hot Keys	hot key	Edit	Alt-E, U	User Preferences	
+K040	43	14	Using Hot Keys	hot key	View	Alt-V, O	Layout	
+K041	43	14	Using Hot Keys	hot key	View	Alt-V, W	Show on Top	
+K042	43	14	Using Hot Keys	hot key	View	Alt-V, H	Show on Bottom	SEQUENCE_REUSED
+K043	43	14	Using Hot Keys	hot key	View	Alt-V, M	Timescale	
+K044	43	14	Using Hot Keys	hot key	View	Alt-V, F	Filter By	
+K045	43	14	Using Hot Keys	hot key	View	Alt-V, G	Group and Sort By	
+K046	43	14	Using Hot Keys	hot key	View	Alt-V, P	Progress Spotlight	
+K047	43	14	Using Hot Keys	hot key	View	Alt-V, T	Attachments	SEQUENCE_REUSED
+K048	43	14	Using Hot Keys	hot key	View	Alt-V, N	Table Font and Row	SEQUENCE_REUSED
+K049	43	14	Using Hot Keys	hot key	View	Alt-V, R	Arrange Children	
+K050	44	15	Using Hot Keys	hot key	View	Alt-V, L	Align Children	
+K051	44	15	Using Hot Keys	hot key	View	Alt-V, X	Chart Box Template	
+K052	44	15	Using Hot Keys	hot key	View	Alt-V, N	Chart Font and Colors	SEQUENCE_REUSED
+K053	44	15	Using Hot Keys	hot key	View	Alt-V, H	Hint Help	SEQUENCE_REUSED
+K054	44	15	Using Hot Keys	hot key	View	Alt-V, S	Status Bar	
+K055	44	15	Using Hot Keys	hot key	View	Alt-V, Z	Zoom	
+K056	44	15	Using Hot Keys	hot key	View	Alt-V, E	Expand All	
+K057	44	15	Using Hot Keys	hot key	View	Alt-V, C	Collapse All	
+K058	44	15	Using Hot Keys	hot key	View	Alt-V, T	Toolbars	SEQUENCE_REUSED
+K059	44	15	Using Hot Keys	hot key	Project	Alt-P, A	Activities	
+K060	44	15	Using Hot Keys	hot key	Project	Alt-P, S	Resource Assignments	
+K061	44	15	Using Hot Keys	hot key	Project	Alt-P, W	WBS	
+K062	44	15	Using Hot Keys	hot key	Project	Alt-P, E	Expenses	
+K063	44	15	Using Hot Keys	hot key	Project	Alt-P, D	Work Products and Documents	
+K064	44	15	Using Hot Keys	hot key	Project	Alt-P, T	Thresholds	
+K065	44	15	Using Hot Keys	hot key	Project	Alt-P, I	Issues	
+K066	44	15	Using Hot Keys	hot key	Project	Alt-P, R	Risks	
+K067	44	15	Using Hot Keys	hot key	Project	Alt-P, P	Set Default Project	
+K068	44	15	Using Hot Keys	hot key	Enterprise	Alt-N, P	Projects	
+K069	44	15	Using Hot Keys	hot key	Enterprise	Alt-N, E	Enterprise Project Structure	SEQUENCE_REUSED
+K070	44	15	Using Hot Keys	hot key	Enterprise	Alt-N, C	Tracking	SEQUENCE_REUSED
+K071	44	15	Using Hot Keys	hot key	Enterprise	Alt-N, F	Project Portfolios	SEQUENCE_REUSED
+K072	44	15	Using Hot Keys	hot key	Enterprise	Alt-N, R	Resources	
+K073	44	15	Using Hot Keys	hot key	Enterprise	Alt-N, O	Roles	SEQUENCE_REUSED
+K074	44	15	Using Hot Keys	hot key	Enterprise	Alt-N, O	OBS	SEQUENCE_REUSED
+K075	44	15	Using Hot Keys	hot key	Enterprise	Alt-N, S	Resource Codes	
+K076	44	15	Using Hot Keys	hot key	Enterprise	Alt-N, J	Project Codes	
+K077	44	15	Using Hot Keys	hot key	Enterprise	Alt-N, C	Activity Codes	SEQUENCE_REUSED
+K078	44	15	Using Hot Keys	hot key	Enterprise	Alt-N, C	Calendars	SEQUENCE_REUSED
+K079	44	15	Using Hot Keys	hot key	Enterprise	Alt-N, E	Resource Shifts	SEQUENCE_REUSED
+K080	44	15	Using Hot Keys	hot key	Enterprise	Alt-N, V	Activity Step Templates	
+K081	44	15	Using Hot Keys	hot key	Enterprise	Alt-N, A	Cost Accounts	
+K082	44	15	Using Hot Keys	hot key	Enterprise	Alt-N, F	Funding Sources	SEQUENCE_REUSED
+K083	44	15	Using Hot Keys	hot key	Enterprise	Alt-N, U	Resource Curves	
+K084	44	15	Using Hot Keys	hot key	Enterprise	Alt-N, N	External Applications	
+K085	45	16	Using Hot Keys	hot key	Tools	Alt-T, S	Schedule	
+K086	45	16	Using Hot Keys	hot key	Tools	Alt-T, L	Level Resources	
+K087	45	16	Using Hot Keys	hot key	Tools	Alt-T, A	Apply Actuals	
+K088	45	16	Using Hot Keys	hot key	Tools	Alt-T, U	Update Progress	
+K089	45	16	Using Hot Keys	hot key	Tools	Alt-T, Z	Summarize	
+K090	45	16	Using Hot Keys	hot key	Tools	Alt-T, Z, O	Open Projects	
+K091	45	16	Using Hot Keys	hot key	Tools	Alt-T, Z, A	All Projects	
+K092	45	16	Using Hot Keys	hot key	Tools	Alt-T, J	Job Services	
+K093	45	16	Using Hot Keys	hot key	Tools	Alt-T, O	Store Period Performance	
+K094	45	16	Using Hot Keys	hot key	Tools	Alt-T, G	Global Change	
+K095	45	16	Using Hot Keys	hot key	Tools	Alt-T, M	Monitor Thresholds	
+K096	45	16	Using Hot Keys	hot key	Tools	Alt-T, I	Issue Navigation	
+K097	45	16	Using Hot Keys	hot key	Tools	Alt-T, P	Reports	SEQUENCE_REUSED
+K098	45	16	Using Hot Keys	hot key	Tools	Alt-T, P, P	Reports	SEQUENCE_REUSED
+K099	45	16	Using Hot Keys	hot key	Tools	Alt-T, P, G	Report Groups	
+K100	45	16	Using Hot Keys	hot key	Tools	Alt-T, P, B	Batch Reports	
+K101	45	16	Using Hot Keys	hot key	Tools	Alt-T, W	Report Wizard	
+K102	45	16	Using Hot Keys	hot key	Tools	Alt-T, P	Publish	SEQUENCE_REUSED
+K103	45	16	Using Hot Keys	hot key	Tools	Alt-T, P, P	Project Web Site	SEQUENCE_REUSED
+K104	45	16	Using Hot Keys	hot key	Tools	Alt-T, P, A	Activity Layouts	
+K105	45	16	Using Hot Keys	hot key	Tools	Alt-T, P, T	Tracking Layouts	
+K106	45	16	Using Hot Keys	hot key	Admin	Alt-A, U	Users	
+K107	45	16	Using Hot Keys	hot key	Admin	Alt-A, S	Security Profiles	
+K108	45	16	Using Hot Keys	hot key	Admin	Alt-A, P	Admin Preferences	
+K109	45	16	Using Hot Keys	hot key	Admin	Alt-A, C	Admin Categories	SEQUENCE_REUSED
+K110	45	16	Using Hot Keys	hot key	Admin	Alt-A, C	Currencies	SEQUENCE_REUSED
+K111	45	16	Using Hot Keys	hot key	Admin	Alt-A, F	Financial Period Calendars	
+K112	45	16	Using Hot Keys	hot key	Help	Alt-H, L	Local Help	
+K113	45	16	Using Hot Keys	hot key	Help	Alt-H, O	Online Help	
+K114	45	16	Using Hot Keys	hot key	Help	Alt-H, A	About Primavera P6 Professional	
+K115	46	17	Using Shortcut Keys	shortcut key	File	Ctrl+N	New	
+K116	46	17	Using Shortcut Keys	shortcut key	File	Ctrl+O	Open	
+K117	46	17	Using Shortcut Keys	shortcut key	File	Ctrl+W	Close All	
+K118	46	17	Using Shortcut Keys	shortcut key	File	Ctrl+P	Print	
+K119	46	17	Using Shortcut Keys	shortcut key	File	<F10>	Commit Changes	
+K120	46	17	Using Shortcut Keys	shortcut key	File	<F5>	Refresh Data	
+K121	46	17	Using Shortcut Keys	shortcut key	Edit	Ctrl+Z	Undo	
+K122	46	17	Using Shortcut Keys	shortcut key	Edit	Ctrl+X	Cut	
+K123	46	17	Using Shortcut Keys	shortcut key	Edit	Ctrl+C	Copy	
+K124	46	17	Using Shortcut Keys	shortcut key	Edit	Ctrl+V	Paste	
+K125	46	17	Using Shortcut Keys	shortcut key	Edit	<Ins>	Add	
+K126	46	17	Using Shortcut Keys	shortcut key	Edit	<Del>	Delete	
+K127	46	17	Using Shortcut Keys	shortcut key	Edit	Ctrl+F	Find	
+K128	46	17	Using Shortcut Keys	shortcut key	Edit	<F3>	Find Next	
+K129	46	17	Using Shortcut Keys	shortcut key	Edit	Ctrl+R	Replace	
+K130	46	17	Using Shortcut Keys	shortcut key	Edit	<F7>	Spell Check	
+K131	46	17	Using Shortcut Keys	shortcut key	View	Alt+<F1>	Hint Help	
+K132	46	17	Using Shortcut Keys	shortcut key	Tools	<F9>	Schedule	
+K133	46	17	Using Shortcut Keys	shortcut key	Tools	Shift+<F9>	Level Resources	
+K134	46	17	Using Shortcut Keys	shortcut key	Tools	Shift+<F12>	Disable Auto-Reorganization	
+K135	46	17	Using Shortcut Keys	shortcut key	Help	Ctrl+<F1>	Local Help	
+K136	46	17	Using Shortcut Keys	shortcut key	Help	Ctrl+Alt+<F1>	Online Help	

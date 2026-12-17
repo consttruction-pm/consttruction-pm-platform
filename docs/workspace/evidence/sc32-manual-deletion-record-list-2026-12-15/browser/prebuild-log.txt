@@ -1,0 +1,92 @@
+2026-12-15T18:57:35Z ARM head b2bd76b8e | floor 2.66 | ceiling 600 min | build then spawn (detached, confirmed) sc32-watch.py
+2026-12-15T18:57:38Z WAIT free 2.48 GB short 0.18 | waited 0 s python=1 node=2 chrome=0 msedge=0
+2026-12-15T18:58:25Z READ free 3.02 GB >= floor (streak 1) python=2 node=0 chrome=0 msedge=0
+2026-12-15T18:59:19Z WAIT free 1.90 GB short 0.76 | waited 95 s python=2 node=3 chrome=13 msedge=0
+2026-12-15T19:00:06Z READ free 2.90 GB >= floor (streak 1) python=1 node=3 chrome=0 msedge=0
+2026-12-15T19:00:52Z READ free 3.05 GB >= floor (streak 2) python=2 node=0 chrome=0 msedge=0
+2026-12-15T19:00:52Z WINDOW 3.04 GB elapsed 197 s — building apps/web (no process touched)
+2026-12-15T19:02:00Z TSC exit 0
+2026-12-15T19:02:19Z ESBUILD exit 0
+2026-12-15T19:02:19Z BUILD_OK landing 1858 B | bundle 5478970 B mtime 19:02:16 | both artifacts postdate every non-test source
+2026-12-15T19:02:19Z HANDOFF spawn sc32-watch.py
+2026-12-15T19:02:19Z HANDOFF pid=3132, watching for the first watcher line
+2026-12-15T19:02:23Z HANDOFF_CONFIRMED watcher logged its first line, window handed over
+2026-12-15T19:16:41Z ARM head 9fea6cdaf | floor 2.66 | ceiling 600 min | build then spawn (detached, confirmed) sc32-watch.py
+2026-12-15T19:16:45Z WAIT free 2.41 GB short 0.25 | waited 0 s python=2 node=0 chrome=5 msedge=0
+2026-12-15T19:18:19Z WAIT free 2.42 GB short 0.24 | waited 95 s python=2 node=0 chrome=12 msedge=0
+2026-12-15T19:19:51Z WAIT free 1.95 GB short 0.71 | waited 187 s python=2 node=3 chrome=0 msedge=0
+2026-12-15T19:21:22Z WAIT free 1.86 GB short 0.80 | waited 279 s python=2 node=2 chrome=0 msedge=0
+2026-12-15T19:23:03Z WAIT free 1.53 GB short 1.13 | waited 371 s python=2 node=6 chrome=14 msedge=0
+2026-12-15T19:24:36Z WAIT free 1.61 GB short 1.05 | waited 471 s python=2 node=4 chrome=12 msedge=0
+2026-12-15T19:26:07Z WAIT free 2.25 GB short 0.41 | waited 565 s python=2 node=0 chrome=12 msedge=0
+2026-12-15T19:27:40Z WAIT free 2.08 GB short 0.58 | waited 655 s python=3 node=0 chrome=13 msedge=0
+2026-12-15T19:29:17Z WAIT free 1.32 GB short 1.34 | waited 749 s python=4 node=3 chrome=27 msedge=0
+2026-12-15T19:30:55Z WAIT free 1.71 GB short 0.95 | waited 846 s python=3 node=7 chrome=15 msedge=0
+2026-12-15T19:32:34Z WAIT free 1.88 GB short 0.78 | waited 944 s python=3 node=7 chrome=13 msedge=0
+2026-12-15T19:34:14Z WAIT free 1.27 GB short 1.39 | waited 1043 s python=3 node=8 chrome=11 msedge=0
+2026-12-15T19:35:45Z WAIT free 1.88 GB short 0.78 | waited 1142 s python=2 node=6 chrome=11 msedge=0
+2026-12-15T19:37:18Z WAIT free 2.15 GB short 0.51 | waited 1234 s python=2 node=1 chrome=11 msedge=0
+2026-12-15T19:38:49Z WAIT free 2.06 GB short 0.60 | waited 1326 s python=2 node=0 chrome=11 msedge=0
+2026-12-15T19:40:27Z WAIT free 1.85 GB short 0.81 | waited 1418 s python=2 node=6 chrome=11 msedge=0
+2026-12-15T19:42:04Z WAIT free 1.70 GB short 0.96 | waited 1516 s python=2 node=6 chrome=11 msedge=0
+2026-12-15T19:43:41Z WAIT free 1.63 GB short 1.03 | waited 1613 s python=2 node=6 chrome=11 msedge=0
+2026-12-15T19:45:12Z WAIT free 2.08 GB short 0.58 | waited 1710 s python=3 node=0 chrome=11 msedge=0
+2026-12-15T19:46:44Z WAIT free 2.14 GB short 0.52 | waited 1801 s python=3 node=0 chrome=11 msedge=0
+2026-12-15T19:48:19Z WAIT free 2.07 GB short 0.59 | waited 1893 s python=4 node=0 chrome=11 msedge=0
+2026-12-15T19:49:55Z WAIT free 2.01 GB short 0.65 | waited 1988 s python=2 node=0 chrome=11 msedge=0
+2026-12-15T19:51:28Z WAIT free 1.93 GB short 0.73 | waited 2084 s python=2 node=0 chrome=11 msedge=0
+2026-12-15T19:53:04Z WAIT free 1.95 GB short 0.71 | waited 2176 s python=2 node=0 chrome=12 msedge=0
+2026-12-15T19:54:39Z WAIT free 2.05 GB short 0.61 | waited 2273 s python=3 node=1 chrome=11 msedge=0
+2026-12-15T19:56:19Z WAIT free 1.30 GB short 1.36 | waited 2368 s python=2 node=2 chrome=13 msedge=0
+2026-12-15T19:57:56Z WAIT free 1.39 GB short 1.27 | waited 2468 s python=1 node=2 chrome=13 msedge=0
+2026-12-15T19:59:29Z WAIT free 1.86 GB short 0.80 | waited 2564 s python=2 node=6 chrome=11 msedge=0
+2026-12-15T20:01:03Z WAIT free 1.92 GB short 0.74 | waited 2658 s python=4 node=0 chrome=11 msedge=0
+2026-12-15T20:02:40Z WAIT free 1.72 GB short 0.94 | waited 2752 s python=5 node=0 chrome=20 msedge=0
+2026-12-15T20:04:21Z WAIT free 1.47 GB short 1.19 | waited 2848 s python=2 node=2 chrome=11 msedge=0
+2026-12-15T20:06:00Z WAIT free 1.42 GB short 1.24 | waited 2949 s python=3 node=2 chrome=22 msedge=0
+2026-12-15T20:07:38Z WAIT free 1.48 GB short 1.18 | waited 3049 s python=2 node=3 chrome=19 msedge=0
+2026-12-15T20:09:16Z WAIT free 1.30 GB short 1.36 | waited 3147 s python=1 node=6 chrome=11 msedge=0
+2026-12-15T20:10:51Z WAIT free 1.81 GB short 0.85 | waited 3244 s python=1 node=6 chrome=11 msedge=0
+2026-12-15T20:12:28Z WAIT free 1.67 GB short 0.99 | waited 3340 s python=1 node=6 chrome=11 msedge=0
+2026-12-15T20:14:01Z WAIT free 2.11 GB short 0.55 | waited 3437 s python=1 node=6 chrome=11 msedge=0
+2026-12-15T20:15:33Z WAIT free 1.83 GB short 0.83 | waited 3530 s python=1 node=6 chrome=16 msedge=0
+2026-12-15T20:17:10Z WAIT free 2.18 GB short 0.48 | waited 3622 s python=1 node=0 chrome=11 msedge=0
+2026-12-15T20:18:47Z WAIT free 1.58 GB short 1.08 | waited 3719 s python=2 node=1 chrome=22 msedge=0
+2026-12-15T20:20:18Z WAIT free 2.17 GB short 0.49 | waited 3815 s python=1 node=1 chrome=15 msedge=0
+2026-12-15T20:21:54Z WAIT free 1.72 GB short 0.94 | waited 3907 s python=2 node=1 chrome=17 msedge=0
+2026-12-15T20:23:25Z WAIT free 2.33 GB short 0.33 | waited 4003 s python=2 node=1 chrome=11 msedge=0
+2026-12-15T20:24:57Z WAIT free 2.38 GB short 0.28 | waited 4094 s python=3 node=0 chrome=11 msedge=0
+2026-12-15T20:26:29Z WAIT free 2.25 GB short 0.41 | waited 4185 s python=3 node=0 chrome=11 msedge=0
+2026-12-15T20:28:10Z WAIT free 0.53 GB short 2.13 | waited 4278 s python=2 node=6 chrome=11 msedge=0
+2026-12-15T20:29:46Z WAIT free 2.22 GB short 0.44 | waited 4379 s python=3 node=12 chrome=11 msedge=0
+2026-12-15T20:31:30Z WAIT free 1.48 GB short 1.18 | waited 4476 s python=2 node=14 chrome=18 msedge=0
+2026-12-15T20:33:12Z WAIT free 0.80 GB short 1.86 | waited 4579 s python=2 node=14 chrome=16 msedge=0
+2026-12-15T20:34:46Z WAIT free 1.51 GB short 1.15 | waited 4681 s python=2 node=6 chrome=16 msedge=0
+2026-12-15T20:36:22Z WAIT free 1.18 GB short 1.48 | waited 4775 s python=2 node=8 chrome=18 msedge=0
+2026-12-15T20:37:56Z WAIT free 1.60 GB short 1.06 | waited 4871 s python=2 node=0 chrome=17 msedge=0
+2026-12-15T20:39:30Z WAIT free 1.58 GB short 1.08 | waited 4965 s python=2 node=0 chrome=22 msedge=0
+2026-12-15T20:41:02Z WAIT free 1.54 GB short 1.12 | waited 5059 s python=3 node=0 chrome=21 msedge=0
+2026-12-15T20:42:35Z WAIT free 1.40 GB short 1.26 | waited 5151 s python=2 node=0 chrome=21 msedge=0
+2026-12-15T20:44:08Z WAIT free 1.34 GB short 1.32 | waited 5244 s python=4 node=0 chrome=22 msedge=0
+2026-12-15T20:45:42Z WAIT free 1.35 GB short 1.31 | waited 5336 s python=2 node=0 chrome=22 msedge=0
+2026-12-15T20:47:14Z WAIT free 1.50 GB short 1.16 | waited 5430 s python=2 node=0 chrome=21 msedge=0
+2026-12-15T20:48:45Z WAIT free 1.31 GB short 1.35 | waited 5523 s python=4 node=0 chrome=21 msedge=0
+2026-12-15T20:50:18Z WAIT free 0.98 GB short 1.68 | waited 5614 s python=3 node=2 chrome=22 msedge=0
+2026-12-15T20:51:50Z WAIT free 0.82 GB short 1.84 | waited 5707 s python=3 node=3 chrome=21 msedge=0
+2026-12-15T20:53:26Z WAIT free 1.06 GB short 1.60 | waited 5798 s python=3 node=3 chrome=29 msedge=0
+2026-12-15T20:55:01Z WAIT free 2.09 GB short 0.57 | waited 5895 s python=1 node=8 chrome=21 msedge=0
+2026-12-15T20:56:37Z WAIT free 1.79 GB short 0.87 | waited 5990 s python=1 node=8 chrome=18 msedge=0
+2026-12-15T20:58:25Z WAIT free 1.72 GB short 0.94 | waited 6086 s python=2 node=13 chrome=18 msedge=0
+2026-12-15T20:59:17Z WAIT free 1.01 GB short 1.65 | waited 6149 s python=1 node=14 chrome=18 msedge=0
+2026-12-15T21:01:03Z WAIT free 1.50 GB short 1.16 | waited 6246 s python=1 node=14 chrome=18 msedge=0
+2026-12-15T21:01:53Z WAIT free 1.36 GB short 1.30 | waited 6307 s python=1 node=14 chrome=18 msedge=0
+2026-12-15T21:03:36Z WAIT free 1.99 GB short 0.67 | waited 6402 s python=1 node=6 chrome=18 msedge=0
+2026-12-15T21:04:22Z READ free 2.83 GB >= floor (streak 1) python=1 node=0 chrome=18 msedge=0
+2026-12-15T21:05:11Z READ free 2.72 GB >= floor (streak 2) python=1 node=6 chrome=19 msedge=0
+2026-12-15T21:05:11Z WINDOW 2.68 GB elapsed 6509 s — building apps/web (no process touched)
+2026-12-15T21:06:13Z TSC exit 0
+2026-12-15T21:06:37Z ESBUILD exit 0
+2026-12-15T21:06:37Z BUILD_OK landing 1858 B | bundle 5478970 B mtime 21:06:33 | both artifacts postdate every non-test source
+2026-12-15T21:06:38Z HANDOFF spawn sc32-watch.py
+2026-12-15T21:06:38Z HANDOFF pid=12808, watching for the first watcher line
+2026-12-15T21:06:41Z HANDOFF_CONFIRMED watcher logged its first line, window handed over

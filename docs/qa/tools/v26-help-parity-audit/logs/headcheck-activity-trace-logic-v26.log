@@ -1,0 +1,37 @@
+
+[01] Show on Bottom: Trace Logic projects the persisted chain of the selected activity
+  captured activity-trace-logic-v26\01-trace-a130-en-1366.png
+  PASS 01. Show on Bottom: Trace Logic projects the persisted chain of the selected activity
+
+[02] Bottom Layout Options sets predecessor and successor levels independently and keeps them
+  captured activity-trace-logic-v26\02-trace-independent-depths-en-1366.png
+  PASS 02. Bottom Layout Options sets predecessor and successor levels independently and keeps them
+
+[03] following a chain row moves the selection and redraws both chains
+  captured activity-trace-logic-v26\03-trace-goto-a120-en-1366.png
+  PASS 03. following a chain row moves the selection and redraws both chains
+
+[04] selecting in the Activity Network updates Trace Logic
+  captured activity-trace-logic-v26\04-trace-from-network-en-1366.png
+  PASS 04. selecting in the Activity Network updates Trace Logic
+
+[05] selecting a Gantt bar updates Trace Logic
+  captured activity-trace-logic-v26\05-trace-from-gantt-en-1366.png
+  PASS 05. selecting a Gantt bar updates Trace Logic
+
+[06] critical activities keep a red border and an accessible label
+  captured activity-trace-logic-v26\06-trace-critical-en-1366.png
+  PASS 06. critical activities keep a red border and an accessible label
+
+[07] an activity without predecessors shows an explicit empty predecessor group
+  PASS 07. an activity without predecessors shows an explicit empty predecessor group
+
+[08] fa RTL at 1280 localizes Trace Logic and keeps chain navigation working
+  captured activity-trace-logic-v26\07-trace-fa-rtl-1280.png
+  PASS 08. fa RTL at 1280 localizes Trace Logic and keeps chain navigation working
+
+[09] en at 1920 keeps the same chain and no overflow
+  captured activity-trace-logic-v26\08-trace-en-1920.png
+  PASS 09. en at 1920 keeps the same chain and no overflow
+
+9/9 scenarios passed

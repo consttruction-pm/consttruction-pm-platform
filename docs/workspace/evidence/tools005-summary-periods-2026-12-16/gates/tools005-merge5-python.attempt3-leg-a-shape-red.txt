@@ -1,0 +1,112 @@
+head=36a26529fff10394fdf40e8d741ee763427afb4a
+tree=cf39f01e41932b398b96c6e16130003ff28905ab
+main_tip=59a3d1a29
+files=tests/test_migrations_summary_register.py tests/test_migrations_summarize_store.py tests/test_migrations_identity_account_columns.py tests/test_migrations_tracking_registers.py tests/test_summarize_postgres.py tests/test_postgres_administration_store.py tests/test_admin_general_options_v26.py tests/test_summarize_periods_v26.py
+=== cluster probe: which port answers, and whose cluster is it (2026-12-16T18:06:11Z) ===
+port=5433 alive=no OperationalError: connection failed: connection to server at "127.0.0.1", port 5433 fail
+port=5432 alive=yes as=cubi_e2e_test@cubi_e2e_test leftover_cubi_schemas=0
+chosen_dsn=postgresql://cubi_e2e_test@127.0.0.1:5432/cubi_e2e_test
+=== leg A: live DSN (2026-12-16T18:06:18Z) ===
+..............F......................................................... [ 39%]
+........................................................................ [ 79%]
+.....................................                                    [100%]
+================================== FAILURES ===================================
+_____ test_the_step_converges_the_out_of_registry_shape_without_moving_it _____
+
+    @_live
+    def test_the_step_converges_the_out_of_registry_shape_without_moving_it() -> None:
+        """The deployment's own history, replayed: hand-applied DDL, then the new step.
+    
+        Steps 1..54 on an empty database do not create the two registers - that is the
+        deployed gap. Issuing the store's statements by hand reproduces exactly what the
+        2026-12-14 session did, and the next boot has to converge them onto a version
+        without changing one column of what the deployment already has. A further idle
+        boot must report no drift: the structural finding the DDL artifact predicted as
+        its known side effect is closed by the step, not by re-baselining a hash.
+        """
+    
+        schema = f"cubi_step55_conv_{uuid.uuid4().hex[:10]}"
+        admin, connection = _connect(schema)
+        try:
+            before = apply_migrations(connection, steps=PRODUCTION_STEPS[:_STEP_VERSION - 1])
+            assert before.failed == (), before.failed
+            assert [step["version"] for step in before.applied] == list(
+                range(1, _STEP_VERSION)
+            )
+            gap = _tables(connection)
+            assert not {"project_summary_rollup", "project_summarize_state"} & gap
+            assert "activity_master" in gap
+            pre_hash, pre_tables = schema_fingerprint(connection)
+    
+            for statement in _STORE_STATEMENTS:
+                connection.execute(statement)
+            hand_hash, hand_tables = schema_fingerprint(connection)
+            assert hand_hash != pre_hash
+            assert hand_tables == pre_tables + 2
+    
+            # Merge 5 put two steps behind this one. An unbounded boot no longer answers with [55], it
+            # answers with [55, 56, 57] and re-cuts the fingerprint this test exists to preserve, so the
+            # convergence boot is bounded to this step's own slot. Bounded, every assertion below is the
+            # assertion main wrote, for the reason main wrote it.
+            report = apply_migrations(connection, steps=PRODUCTION_STEPS[:_STEP_VERSION])
+            assert [step["version"] for step in report.applied] == [_STEP_VERSION]
+            assert report.failed == (), report.failed
+            assert report.drift is None, report.drift
+            # Converged, not re-cut: the fingerprint the boot sees equals the one the
+            # out-of-registry DDL had already produced.
+            assert report.schema_hash == hand_hash
+            assert report.table_count == hand_tables
+    
+            # "Idle" now has two meanings — nothing left at this slot, nothing left in the ledger — and
+            # merge 5 made them different statements. This one is about the slot.
+            idle = apply_migrations(connection, steps=PRODUCTION_STEPS[:_STEP_VERSION])
+            assert idle.applied == ()
+            assert idle.drift is None, idle.drift
+            rows = connection.execute(
+                "SELECT version, name, body_hash IS NOT NULL, structure_hash IS NOT NULL"
+                " FROM cubi_schema_migration WHERE version = 55"
+            ).fetchall()
+            assert len(rows) == 1 and rows[0][1] == _STEP_NAME
+            assert rows[0][2] is True  # the ledger records the step's own body hash
+            assert rows[0][3] is True  # the boot that applied it re-baselines the fingerprint
+            last = connection.execute(
+                "SELECT version, structure_hash FROM cubi_schema_migration"
+                " WHERE structure_hash IS NOT NULL ORDER BY version DESC LIMIT 1"
+            ).fetchone()
+            assert int(last[0]) == _STEP_VERSION
+    
+            # What this branch's own steps do to the shape above, since they now exist behind it: a full
+            # boot finds nothing to undo here and leaves both registers standing. Asserted rather than
+            # assumed — before merge 5 there was nothing after 55 to test.
+            rest = apply_migrations(connection)
+>           assert [s.version for s in rest.applied] == list(
+                    ^^^^^^^^^
+                range(_STEP_VERSION + 1, len(PRODUCTION_STEPS) + 1)
+            ), rest.applied
+E           AttributeError: 'dict' object has no attribute 'version'
+
+tests\test_migrations_summarize_store.py:442: AttributeError
+1 failed, 180 passed in 1014.08s (0:16:54)
+LEG_A_EXIT=1
+=== leg B: no DSN control (2026-12-16T18:23:17Z) ===
+......s......ss......s....................sss........................... [ 39%]
+........................................................................ [ 79%]
+.....................................                                    [100%]
+=========================== short test summary info ===========================
+SKIPPED [1] tests\test_migrations_summary_register.py:229: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\test_migrations_summarize_store.py:342: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\test_migrations_summarize_store.py:376: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\test_migrations_identity_account_columns.py:272: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [3] tests\test_summarize_postgres.py:520: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+174 passed, 7 skipped in 840.99s (0:14:00)
+LEG_B_EXIT=0
+
+=== note appended by this line ===
+Leg A is red at tests/test_migrations_summarize_store.py:442 with AttributeError: 'dict' object has no attribute 'version' -- this unit's own
+coexistence continuation used step.version where apply_migrations() reports dicts (the file's lines 393 and 412, which passed in
+this same run, use step[version]). The fix is one expression and it is the shape the file already uses.
+Leg B (no DSN) is green: 174 passed, 7 skipped in 840.99s, 181 tests -- the same 181 leg A names, so the live coverage
+is the DSN's doing and not a difference in what was collected.
+The compile sweep never ran: the script was edited at 18:30Z while bash was still reading it, which moves byte offsets
+under a running shell and produced a bogus syntax error at line 61. bash -n on the file now is clean. Re-running the
+script on the committed fix produces both legs and the sweep on one head.

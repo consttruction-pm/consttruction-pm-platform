@@ -1,0 +1,21 @@
+Stalled attempt at 00:14:09Z (head e18930d0f) — kept as suite.aborted-0114-stalled.log
+
+Two independent reasons, neither of them a product result.
+
+First, the runner's RAM gate worked as designed and this line was its own obstruction. `wait_free` counts
+every python process whose command line contains "pytest", because this host has one usable memory window
+and a second suite leg started beside it manufactures failures that belong to neither side. At 00:14Z the
+process it was waiting for was my own merge-2 targeted python legs (the step-54 live DSN leg and the
+PRODUCTION_STEPS pinners), so the preamble printed `wait=collect-A foreign_pytest=1` five times, from
+00:14:13Z to 00:18:39Z, and the collect never started. Nothing was executed, so nothing was measured:
+`logs/` and `markers/` are both empty.
+
+Second, the head that attempt pinned was superseded while it waited. It records
+`head=e18930d0fc2d158d8755badc53437d3f30861424`, the evidence commit before main moved again; main landed
+TOOLS-003 as `2491fb788`, and the merged tree that has to be gated is now `71def6ad2`. A suite number
+measured on the pre-merge tree cannot close the gate for the tree that lands, so the attempt was stopped
+rather than finished.
+
+The partition preamble it did write is still valid arithmetic and is re-proved by the next run: 884 test
+files, chunk size 40, 23 chunks, `chunk_file_sum=884`, `partition_cmp=0` (concatenating the chunk lists
+reproduces the sorted file list byte-for-byte), `dupes=0`.

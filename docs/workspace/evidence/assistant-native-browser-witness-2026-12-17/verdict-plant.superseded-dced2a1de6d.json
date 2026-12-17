@@ -1,0 +1,48 @@
+{
+  "verdict": "FAIL",
+  "label": "plant",
+  "contract": "cubi-assistant-native-browser-witness.v1",
+  "git_head": "dced2a1de6dc2a3a3f3acfefa60d6c88b9af8d3b",
+  "tested_code_sha": "dced2a1de6dc2a3a3f3acfefa60d6c88b9af8d3b",
+  "planted": "S2-RACE,S1-UNKNOWN,S5-HEALTH",
+  "planted_checks": [
+    {
+      "scenario": "S1-UNKNOWN",
+      "un_planted_result": "green",
+      "un_planted_failure": null,
+      "observed": "an unknown command must create no record: {\"document\":\"/ai-workbench\",\"message\":\"/no.such.tool {}\",\"http_status\":200,\"code\":null,\"contract_version\":\"ai-assistant-turn.v1\",\"kind\":\"clarification\",\"message_head\":\"Unknown command: no.such.tool. Available commands: activity.create, activity.update, activity.delete, relationship.create, relationship.update, relationship.delete, baseline.capture, resourc",
+      "at": "2026-12-17T10:58:09.843Z"
+    },
+    {
+      "scenario": "S2-RACE",
+      "un_planted_result": "green",
+      "un_planted_failure": null,
+      "observed": "the raced submit could not run: {\"ok\":true,\"switch_control\":\"[data-desktop-window=\\\"schedule\\\"]\",\"replaced\":true,\"controls\":[\"project\",\"project\",\"roles\",\"schedule\",\"project\",\"wbs\",\"resources\",\"assignments\",\"reports\",\"tracking\",\"schedule\",\"wbs\",\"thresholds\",\"assignments\",\"expenses\",\"documents\",\"issues\",\"risks\",\"schedule\",\"cost\",\"progress\",\"resources\",\"roles\",\"calendars\",\"reports\",\"exchange\",\"backup",
+      "at": "2026-12-17T10:59:12.110Z"
+    }
+  ],
+  "scenarios_pass": 18,
+  "scenarios_fail": 3,
+  "scenario_rows": 21,
+  "rows_publishing_returned_fields": 18,
+  "surfaces": {
+    "S0": "ANSWERED",
+    "S1": "FAIL",
+    "S1-FA": "ANSWERED",
+    "S2": "FAIL",
+    "S3": "MISSING_SURFACE",
+    "S4": "DESIGNED_WITHOUT_TURN"
+  },
+  "exceptions": 0,
+  "console_errors": 0,
+  "orphan_turns": 0,
+  "misfiled_turns": 0,
+  "unverifiable_turns": 0,
+  "placeholder_cells": 0,
+  "stand_in_messages": 0,
+  "commands_held_to_schema": 10,
+  "tools_in_source": 68,
+  "api_5xx": 0,
+  "api_5xx_other_than_turn_route": 0,
+  "failure": null
+}

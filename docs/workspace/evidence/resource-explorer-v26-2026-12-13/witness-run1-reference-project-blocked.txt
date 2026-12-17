@@ -1,0 +1,8 @@
+CUBI Resource Explorer V26 E2E - http://127.0.0.1:4299 (project CUBI-REF-001)
+
+FAILED Error: WAIT_TIMEOUT: activity rows
+    at Page.waitFor (file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-util002c/apps/web/e2e/preview-e2e.mjs:2135:11)
+    at async loginAs (file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-util002c/apps/web/e2e/resource-explorer-v26.mjs:346:3)
+    at async main (file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-util002c/apps/web/e2e/resource-explorer-v26.mjs:461:5)
+Artifacts: C:\Users\SAAM FF\Documents\GitHub\cubi-util002c\apps\web\e2e\artifacts\resource-explorer-v26
+  captured resource-explorer-v26\failure.png

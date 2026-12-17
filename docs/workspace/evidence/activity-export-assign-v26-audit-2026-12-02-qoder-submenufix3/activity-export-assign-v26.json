@@ -1,0 +1,57 @@
+{
+  "contract": "cubi-activity-export-assign-v26.v1",
+  "baseUrl": "http://127.0.0.1:4791",
+  "gitHead": "d7103703d535fb29a1ca4a030f46e8491d07cac4",
+  "testedCodeSha": "d7103703d535fb29a1ca4a030f46e8491d07cac4",
+  "capturedAt": "2026-12-02T08:34:19.601Z",
+  "scenarios": [
+    {
+      "exportLabel": "Export to Excel",
+      "assignLabel": "Resources…",
+      "selectedActivity": "A110",
+      "id": "01",
+      "name": "منوی زمینهٔ ردیف، Export to Excel و Assign Resources را فعال (بدون دلیل غیرفعال) نشان می‌دهد",
+      "status": "pass",
+      "at": "2026-12-02T08:34:25.461Z"
+    },
+    {
+      "notice": "activities.xlsx · 6013 bytes · digest verified",
+      "download": {
+        "name": "C:\\Users\\SAAM FF\\Documents\\Qoder\\2026-12-01\\23d99f44\\repo\\apps\\web\\e2e\\artifacts\\activity-export-assign-v26\\downloads\\activities.xlsx",
+        "byteSize": 6013,
+        "sha256": "60e67977a68886f3cc04651fb9b8769facdbddadc1c2e59db52166418ddb9cda"
+      },
+      "id": "02",
+      "name": "Export to Excel یک activities.xlsx واقعی با هش تأییدشدهٔ پاسخ دانلود می‌کند",
+      "status": "pass",
+      "at": "2026-12-02T08:34:26.029Z"
+    },
+    {
+      "activeMenu": "assignments",
+      "activityId": "A110",
+      "assignmentsBefore": 0,
+      "assignmentsAfter": 0,
+      "id": "03",
+      "name": "Assign Resources پنجرهٔ تخصیص را با فرم ایجاد و فعالیت انتخاب‌شده پیش‌پُرشده باز می‌کند و رکورد جعلی نمی‌سازد",
+      "status": "pass",
+      "at": "2026-12-02T08:34:27.430Z"
+    },
+    {
+      "exceptions": 0,
+      "consoleErrors": 0,
+      "apiFailures": 0,
+      "id": "04",
+      "name": "بدون خطای JavaScript، پاسخ ۵xx یا نقض کنسول",
+      "status": "pass",
+      "at": "2026-12-02T08:34:27.430Z"
+    }
+  ],
+  "screenshots": [
+    "01-row-menu-enabled.png",
+    "02-export-notice.png",
+    "03-assign-prefilled.png"
+  ],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": []
+}

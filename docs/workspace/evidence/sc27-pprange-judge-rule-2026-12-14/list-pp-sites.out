@@ -1,0 +1,25 @@
+rows added by the plural rule: 19
+  apps/web/e2e/projects-scenario-menu-state-e2e.mjs   :3     pp.24-25  NO-QUOTE      docs=-            of=-     | * Browser E2E for the Projects register's pp.24-25 menu state (SC-12, DEC-014).
+  apps/web/e2e/projects-scenario-menu-state-e2e.mjs   :346   pp.24-25  NOT-IN-CORPUS docs=-            of=-     | assert(divergenceCodes.includes(code), `pp.24-25 divergence ${code} not stated: ${JSON.stringify
+  apps/web/e2e/projects-scenario-menu-state-e2e.mjs   :590   pp.24-25  NO-QUOTE      docs=-            of=-     | // pp.24-25's hide/disable rules cannot invent an entry the register would not otherwise
+  apps/web/src/scenario-api.test.ts                   :377   pp.24-25  NOT-IN-CORPUS docs=-            of=-     | * One register row as the service answers for it (Help v26 pp.24-25, SC-12): the merge entry
+  apps/web/src/scenario-api.ts                        :142   pp.24-25  NO-QUOTE      docs=-            of=61    | * The Projects register's right-click answer for one row (pp.24-25 of 61). The codes are
+  apps/web/src/scenario-api.ts                        :145   pp.24-25  NOT-IN-CORPUS docs=-            of=-     | * client must not evaluate for itself, and `divergences` state the pp.24-25 clauses this
+  apps/web/src/scenario-api.ts                        :659   pp.24-25  NO-QUOTE      docs=-            of=-     | * pp.24-25: the row's own menu answer. The register reads it instead of judging authority
+  apps/web/src/scenario-merge-dialog.test.ts          :496   pp.24-25  NOT-IN-CORPUS docs=-            of=-     | test("the register's disabled scenario entries carry the service's own reason (pp.24-25)", () =>
+  src/construction_pm/scenario_merge.py               :40    pp.22-23  NO-QUOTE      docs=-            of=-     | * **After merging** (pp.22-23, p.113-114). ``Keep reflection`` is the supported outcome.
+  src/construction_pm/scenario_merge.py               :126   pp.24-25  NOT-IN-CORPUS docs=G57535-02    of=61    | # The menu-state read (G57535-02 printed pp.24-25 of 61). Its own contract version keeps a
+  src/construction_pm/scenario_merge.py               :527   pp.24-25  NO-QUOTE      docs=G57535-02    of=-     | """Answer the Projects register's right-click for one row (G57535-02 pp.24-25).
+  src/construction_pm/scenario_merge.py               :681   pp.24-25  NOT-IN-CORPUS docs=G57535-02    of=-     | "clause": "G57535-02 pp.24-25: hidden when a group band node is selected",
+  src/construction_pm/scenario_merge.py               :686   pp.24-25  NOT-IN-CORPUS docs=G57535-02    of=-     | "clause": "G57535-02 pp.24-25: hidden when more than one project is selected",
+  tests/e2e_baseline_inactivation_witness.py          :11    pp.43-51  NOT-IN-CORPUS docs=G57530-01    of=-     | G57530-01 §5 pp.43-51 documents three baseline-type commands (Create, Edit,
+  tests/test_scenario_http_routes.py                  :237   pp.24-25  NOT-IN-CORPUS docs=-            of=-     | """pp.24-25 are about the right-click, so the register asks the service, not a guess.
+  tests/test_scenario_merge.py                        :1198  pp.24-25  NOT-IN-CORPUS docs=-            of=-     | # --------------------------------------------- pp.24-25: the row's right-click
+  tests/test_scenario_merge.py                        :1328  pp.24-25  NO-QUOTE      docs=-            of=-     | """pp.24-25's band-node, multi-selection and EPS-node halves have no CUBI state to read.
+  tests/test_scenario_merge.py                        :1348  pp.24-25  NOT-IN-CORPUS docs=G57535-02    of=-     | assert clauses["MENU_HIDE_GROUP_BAND_NODE"].startswith("G57535-02 pp.24-25:")
+  tests/test_scenario_merge.py                        :1349  pp.24-25  NOT-IN-CORPUS docs=G57535-02    of=-     | assert clauses["MENU_HIDE_MULTI_PROJECT_SELECTION"].startswith("G57535-02 pp.24-25:")
+
+ranges claimed: ['pp.22-23', 'pp.24-25', 'pp.43-51']
+lines naming a document other than the Engineering scenario sheet (G57535-02): 1
+   tests/e2e_baseline_inactivation_witness.py:11  G57530-01
+so the blind backlog grows by 18 real Engineering sites and 1 cross-document lines

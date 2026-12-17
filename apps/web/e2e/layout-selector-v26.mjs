@@ -121,11 +121,19 @@ async function openGroupSort(page) {
 }
 
 async function setGroupBy(page, value) {
+  // The shipped Group and Sort dialog is the three-level plan (workspace-dialogs.ts:827 renders
+  // `group.field.0..2`, where an empty value is the dialog's own "No grouping" option), and
+  // readLayoutPatch (workspace-dialogs.ts:1023) derives the legacy `groupBy` flag from level 1.
+  // This helper still addressed the single `select[name="groupBy"]` that existed before the
+  // three-level dialog shipped, so the selector found nothing and the scenario failed on setup
+  // rather than on behaviour. The assertions below keep reading metadata.groupSort.groupBy, which
+  // is the value the product writes.
   const changed = await page.evaluate(`(() => {
-    const select = document.querySelector('${groupSortDialog} select[name="groupBy"]');
+    const select = document.querySelector('${groupSortDialog} select[name="group.field.0"]');
     if (!select) return false;
-    select.value = ${JSON.stringify(value)};
-    if (select.value !== ${JSON.stringify(value)}) return false;
+    const wanted = ${JSON.stringify(value)} === "none" ? "" : ${JSON.stringify(value)};
+    select.value = wanted;
+    if (select.value !== wanted) return false;
     select.dispatchEvent(new Event("change", { bubbles: true }));
     return true;
   })()`);

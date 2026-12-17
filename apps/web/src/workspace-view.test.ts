@@ -1,19 +1,38 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { isWorkspaceTopLayoutAvailable, isWorkspaceTraceLogicAvailable, readWorkspaceBottomLayout, renderMainWorkspace, workspaceMenuItems } from "./workspace-view.js";
+import {
+  MAX_COLUMN_WIDTH,
+  MIN_COLUMN_WIDTH,
+  beginWorkspaceRepaint,
+  isWorkspaceRepaint,
+  isWorkspaceTopLayoutAvailable,
+  isWorkspaceTraceLogicAvailable,
+  readWorkspaceBottomLayout,
+  renderMainWorkspace,
+  workspaceMenuItems,
+} from "./workspace-view.js";
 import type { WorkspaceMenuKey } from "./workspace-model.js";
 import type { WorkspaceControlSummary } from "./workspace-control-intelligence.js";
 import { createWorkspaceState, setP6Presentation, withActivities, withRelationships, withWbsNodes } from "./workspace-model.js";
-import { DEFAULT_PRESENTATION, normalizePresentation } from "./workspace-presentation.js";import type { ProjectSummary } from "./session-api.js";
+import { DEFAULT_CHART_BOX_SIZES, DEFAULT_PRESENTATION, normalizeFormats, normalizePresentation } from "./workspace-presentation.js";
+import type { DisplayFormats, WorkspacePresentation } from "./workspace-presentation.js";
+import type { ProjectSummary } from "./session-api.js";
+import type { ScenarioMenuState, ScenarioSourceLink } from "./scenario-api.js";
 import { setCollapsedWbsIds } from "./workspace-wbs-display.js";
+import { DEFAULT_PAGE_SETUP } from "./workspace-page-setup.js";
+import type { FieldRegistry, LayoutDefinition } from "./p6-field-layout-foundation.js";
 
 type RenderContainer = {
   innerHTML: string;
   querySelectorAll: () => HTMLElement[];
 };
 
-function render(locale: "en" | "fa", activeMenu: WorkspaceMenuKey): string {
+function render(
+  locale: "en" | "fa",
+  activeMenu: WorkspaceMenuKey,
+  extra?: Parameters<typeof renderMainWorkspace>[2],
+): string {
   const state = {
     ...createWorkspaceState(
       { tenant_id: "tenant-1", project_id: "project-1", revision: 3 },
@@ -25,9 +44,30 @@ function render(locale: "en" | "fa", activeMenu: WorkspaceMenuKey): string {
     innerHTML: "",
     querySelectorAll: () => [],
   };
-  renderMainWorkspace(container as unknown as HTMLElement, state);
+  renderMainWorkspace(container as unknown as HTMLElement, state, extra);
   return container.innerHTML;
 }
+
+test("the General tab default duration pre-fills the add-activity form", () => {
+  // ch. 12 printed p. 5: the default "applies only to activities added after the
+  // change", so it belongs on the create form and not on any stored activity.
+  const unitSelect = (html: string) =>
+    html.match(/<select name="duration_unit">[\s\S]*?<\/select>/)?.[0] ?? "";
+
+  const days = render("en", "schedule", { activityDurationDefault: "5d" });
+  assert.match(days, /name="duration_value"[^>]*value="5"/);
+  assert.match(unitSelect(days), /<option value="working-day" selected>/);
+  const hours = render("en", "schedule", { activityDurationDefault: "6h" });
+  assert.match(hours, /name="duration_value"[^>]*value="6"/);
+  assert.match(unitSelect(hours), /<option value="working-hour" selected>/);
+  // An unset default, or a unit the activity contract cannot hold, leaves the
+  // plain starting value alone rather than inventing a conversion (D-603).
+  for (const stored of ["", "2w", "1mo", "1y", "45m", "nonsense"]) {
+    const html = render("en", "schedule", { activityDurationDefault: stored });
+    assert.match(html, /name="duration_value"[^>]*value="1"/);
+    assert.ok(!unitSelect(html).includes("selected"), stored);
+  }
+});
 
 test("workspace shell uses the canonical CUBI logo and focused module layout contracts", () => {
   for (const menu of ["project", "wbs", "schedule", "progress", "resources", "assignments", "roles", "calendars", "cost", "expenses", "documents", "reports", "tracking", "issues", "risks", "thresholds", "control", "settings", "administration", "exchange", "backup"] as const) {
@@ -200,8 +240,10 @@ test("WBS chart view draws the loaded hierarchy and keeps selection on the same 
   };
   listeners.get("click")?.({ target: clickTarget } as unknown as Event);
   assert.match(hierarchy.innerHTML, /data-wbs-chart/);
-  assert.match(hierarchy.innerHTML, /1<\/span>\s*<strong>Project management<\/strong>/);
-  assert.match(hierarchy.innerHTML, /2<\/span>\s*<strong>Civil works<\/strong>/);
+  // The box still pairs the WBS code with the WBS name; the chart box template
+  // marks which information type each line is.
+  assert.match(hierarchy.innerHTML, /1<\/span>\s*<strong[^>]*>Project management<\/strong>/);
+  assert.match(hierarchy.innerHTML, /2<\/span>\s*<strong[^>]*>Civil works<\/strong>/);
   assert.match(hierarchy.innerHTML, /data-wbs-id="WBS-2"/);
 });
 
@@ -1546,6 +1588,51 @@ test("activity grid date cells follow the selected display calendar without chan
   assert.doesNotMatch(container.innerHTML, />2026-10-07<\/td>/);
 });
 
+test("the Dates tab of User Preferences repaints a live grid cell", () => {
+  const base = createWorkspaceState(
+    { tenant_id: "tenant-1", project_id: "project-1", revision: 3 },
+    "en",
+    "gregorian",
+  );
+  const dateColumn = {
+    id: "start",
+    label: "Start",
+    dataType: "date" as const,
+    editable: false,
+    formula: null,
+    width: 120,
+    alignment: "center" as const,
+    pinned: false,
+    frozen: false,
+  };
+  const row = {
+    id: "A130",
+    wbsId: "civil",
+    code: "A130",
+    name: "Earthworks",
+    cells: { start: "2026-10-07" },
+  };
+  const container: RenderContainer = { innerHTML: "", querySelectorAll: () => [] };
+  const renderWith = (formats: DisplayFormats): string => {
+    renderMainWorkspace(
+      container as unknown as HTMLElement,
+      { ...base, columns: [dateColumn], activities: [row] },
+      { presentation: { ...DEFAULT_PRESENTATION, formats } },
+    );
+    return container.innerHTML;
+  };
+
+  // Order, month name and separator are three controls of one saved preference
+  // set, and the grid is the surface the reference shows them on.
+  const preferred = renderWith(normalizeFormats({ dateOrder: "day-first", monthName: true, separator: "/" }));
+  assert.match(preferred, /data-column-id="start"[^>]*>(?:<span class="cp-p6-tree-guides"[^>]*>)?07\/Oct\/2026/);
+  assert.doesNotMatch(preferred, /data-column-id="start"[^>]*>(?:<span class="cp-p6-tree-guides"[^>]*>)?2026-10-07/);
+
+  // The record keeps its ISO day, so going back to the defaults restores the
+  // canonical reading without any repair to the stored date.
+  assert.match(renderWith(DEFAULT_PRESENTATION.formats), /data-column-id="start"[^>]*>(?:<span class="cp-p6-tree-guides"[^>]*>)?2026-10-07/);
+});
+
 test("Activity Grid exposes a localized edit action for persisted activity rows", () => {
   const state = {
     ...createWorkspaceState(
@@ -1865,6 +1952,8 @@ test("Gantt shades non-working periods from the persisted project calendar", () 
       holidays: ["2026-09-03"],
       workingDates: [],
       nonWorkingDates: [],
+      // No declared Hours per Time Period: the calendar offers no conversion basis.
+      factors: { hours_per_day: null, hours_per_week: null, hours_per_month: null, hours_per_year: null },
       errorCode: null,
       dayFactsErrorCode: null,
     },
@@ -1891,6 +1980,7 @@ test("Gantt applies persisted exception overrides over the snapshot shading", ()
       holidays: [],
       workingDates: ["2026-09-05"],
       nonWorkingDates: ["2026-09-04"],
+      factors: { hours_per_day: null, hours_per_week: null, hours_per_month: null, hours_per_year: null },
       errorCode: null,
       dayFactsErrorCode: null,
     },
@@ -1917,6 +2007,8 @@ test("Bars dialog can hide calendar non-working shading without touching bars or
       holidays: ["2026-09-03"],
       workingDates: [],
       nonWorkingDates: [],
+      // No declared Hours per Time Period: the calendar offers no conversion basis.
+      factors: { hours_per_day: null, hours_per_week: null, hours_per_month: null, hours_per_year: null },
       errorCode: null,
       dayFactsErrorCode: null,
     },
@@ -2330,7 +2422,14 @@ test("desktop workbench exposes real keyboard-operable resize separators and res
   const html = render("en", "schedule");
   assert.match(html, /data-panel-splitter role="separator" aria-orientation="vertical" tabindex="0"[^>]*aria-valuemin="25"[^>]*aria-valuemax="75"[^>]*aria-valuenow="50"/);
   assert.match(html, /data-details-splitter[^>]*role="separator" aria-orientation="horizontal" tabindex="0"[^>]*aria-valuemin="40"[^>]*aria-valuemax="80"[^>]*aria-valuenow="70"/);
-  assert.match(html, /data-column-resize="[^"]+" role="separator" aria-orientation="vertical"[^>]*aria-valuemin="48"[^>]*aria-valuemax="640"[^>]*aria-valuenow="\d+"/);
+  // Keyboard-operable separators advertise the printed Edit Column range,
+  // not the old private 48-640 clamp (G57530-01 p. 58).
+  assert.match(
+    html,
+    new RegExp(
+      `data-column-resize="[^"]+" role="separator" aria-orientation="vertical"[^>]*aria-valuemin="${MIN_COLUMN_WIDTH}"[^>]*aria-valuemax="${MAX_COLUMN_WIDTH}"[^>]*aria-valuenow="\\d+"`,
+    ),
+  );
   assert.match(html, /data-layout-options-open/);
   assert.match(html, /data-reset-table-split/);
   assert.match(html, /data-reset-details-split/);
@@ -2530,6 +2629,267 @@ test("activity grid renders colored WBS bands with expand controls and matching 
   assert.equal((html.match(/data-gantt-summary="derived"/g) ?? []).length, 4);
 });
 
+/** Every summary bar painted on a WBS/grouping band, with the bar kind it uses. */
+function groupBandBars(html: string): Array<{ wbsId: string; kind: string }> {
+  return [...html.matchAll(/data-gantt-summary="derived" data-gantt-wbs-id="([^"]*)" data-gantt-bar-kind="([^"]*)"/g)]
+    .map(([, wbsId, kind]) => ({ wbsId, kind }));
+}
+
+/** The markup of every bar painted on one WBS grouping band, in paint order. */
+function bandBarMarkup(html: string, wbsId: string): string[] {
+  const marker = `data-gantt-summary="derived" data-gantt-wbs-id="${wbsId}"`;
+  return [...html.matchAll(/data-gantt-summary="derived" data-gantt-wbs-id="[^"]*"[\s\S]*?<\/div>/g)]
+    .map((match) => match[0])
+    .filter((bar) => bar.startsWith(marker));
+}
+
+function renderWbsBands(state: () => ReturnType<typeof wbsActivityState>, presentation: WorkspacePresentation): string {
+  const container: RenderContainer = { innerHTML: "", querySelectorAll: () => [] };
+  renderMainWorkspace(container as unknown as HTMLElement, state(), { presentation });
+  return container.innerHTML;
+}
+
+test("grouping bands paint exactly the bars selected in Bar Settings", () => {
+  // The summary kind owns the band by default, so an existing layout keeps
+  // drawing one derived bar per WBS band.
+  assert.deepEqual(groupBandBars(renderWbsBands(wbsActivityState, DEFAULT_PRESENTATION)), [
+    { wbsId: "W-ROOT", kind: "summary" },
+    { wbsId: "W-A", kind: "summary" },
+    { wbsId: "W-A1", kind: "summary" },
+    { wbsId: "W-B", kind: "summary" },
+  ]);
+
+  // Turning the switch off for every bar removes the band bar but not the band.
+  const bare = normalizePresentation({ bars: { summary: { showForGroupingBands: false } } });
+  const bareHtml = renderWbsBands(wbsActivityState, bare);
+  assert.deepEqual(groupBandBars(bareHtml), []);
+  assert.match(bareHtml, /class="cp-gantt-row cp-gantt-group-row" data-gantt-wbs-id="W-ROOT"/);
+
+  // A different kind can take the band over, keeping its own persisted colour.
+  const taskBands = normalizePresentation({
+    bars: { summary: { showForGroupingBands: false }, task: { showForGroupingBands: true } },
+  });
+  const taskHtml = renderWbsBands(wbsActivityState, taskBands);
+  assert.deepEqual(groupBandBars(taskHtml).map((bar) => bar.kind), ["task", "task", "task", "task"]);
+  assert.match(
+    taskHtml,
+    new RegExp(
+      `data-gantt-summary="derived" data-gantt-wbs-id="W-A1" data-gantt-bar-kind="task"[^>]*--cp-bar-body:${taskBands.bars.task.bodyColor}`,
+    ),
+  );
+
+  // Two opted-in bars stack as separate layers on the same band, in Bar Styles
+  // list order, and only the summary kind keeps the band label.
+  const layered = renderWbsBands(
+    wbsActivityState,
+    normalizePresentation({ bars: { task: { showForGroupingBands: true } } }),
+  );
+  assert.deepEqual(groupBandBars(layered).filter((bar) => bar.wbsId === "W-A").map((bar) => bar.kind).sort(), [
+    "summary",
+    "task",
+  ]);
+  const layeredBand = bandBarMarkup(layered, "W-A");
+  assert.equal(layeredBand.length, 2);
+  assert.equal(layeredBand.filter((bar) => bar.includes("cp-gantt-bar-label")).length, 1);
+  assert.match(layeredBand.find((bar) => bar.includes("cp-gantt-bar-label")) ?? "", /data-gantt-bar-kind="summary"/);
+});
+
+test("Show bar when collapsed adds a band bar only to the collapsed branch", () => {
+  const presentation = normalizePresentation({
+    bars: { summary: { showForGroupingBands: false, showWhenCollapsed: true } },
+  });
+  let state = wbsActivityState();
+
+  assert.deepEqual(groupBandBars(renderWbsBands(() => state, presentation)), []);
+
+  setCollapsedWbsIds(state.context.project_id, ["W-A"]);
+  const collapsedHtml = renderWbsBands(() => state, presentation);
+  assert.match(collapsedHtml, /class="cp-gantt-row cp-gantt-group-row[^"]*" data-gantt-wbs-id="W-A" data-gantt-depth="1"/);
+  assert.deepEqual(groupBandBars(collapsedHtml), [{ wbsId: "W-A", kind: "summary" }]);
+  setCollapsedWbsIds(state.context.project_id, []);
+});
+
+function wbsMoveState(selectedWbsId: string | null) {
+  let state = createWorkspaceState({ tenant_id: "tenant-1", project_id: "project-1", revision: 3 }, "en");
+  state = withWbsNodes(state, [
+    { id: "W-ROOT", parentKind: "project", parentWbsId: null, localCode: "1", name: "Project", sequenceNumber: 0, recordRevision: 1 },
+    { id: "W-A", parentKind: "wbs", parentWbsId: "W-ROOT", localCode: "1.1", name: "Civil", sequenceNumber: 10, recordRevision: 1 },
+    { id: "W-B", parentKind: "wbs", parentWbsId: "W-ROOT", localCode: "1.2", name: "Structure", sequenceNumber: 20, recordRevision: 1 },
+    { id: "W-C", parentKind: "wbs", parentWbsId: "W-ROOT", localCode: "1.3", name: "Finishing", sequenceNumber: 30, recordRevision: 1 },
+    { id: "W-A1", parentKind: "wbs", parentWbsId: "W-A", localCode: "1.1.1", name: "Earthwork", sequenceNumber: 5, recordRevision: 1 },
+  ]);
+  return { ...state, activeMenu: "wbs" as const, selectedWbsId };
+}
+
+function clickHarness() {
+  const clickListeners: Array<(event: Event) => void> = [];
+  const container: RenderContainer & {
+    querySelector: (selector: string) => HTMLElement | null;
+    addEventListener: (event: string, listener: (event: Event) => void) => void;
+  } = {
+    innerHTML: "",
+    querySelectorAll: () => [],
+    // The stub needs querySelector so the shell binds its click delegation to
+    // this element instead of a deeper surface.
+    querySelector: () => null,
+    addEventListener: (event, listener) => {
+      if (event === "click") clickListeners.push(listener);
+    },
+  };
+  return {
+    container,
+    fire: (dataset: Record<string, string>) => {
+      // A real click only matches the selectors of the element that was hit, so
+      // `closest` answers for this button's own data attributes and nothing else.
+      const attributes = Object.keys(dataset).map(
+        (key) => `data-${key.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}`,
+      );
+      const target = {
+        dataset,
+        closest: (selector: string) =>
+          selector.split(",").some((part) => attributes.some((name) => part.includes(`[${name}]`)))
+            ? target
+            : null,
+      };
+      const event = { target, preventDefault: () => {}, stopPropagation: () => {} };
+      clickListeners.forEach((listener) => listener(event as unknown as Event));
+    },
+  };
+}
+
+test("the WBS window moves an element with the Help arrows, per row and per selection", () => {
+  const moves: Array<[string, string]> = [];
+  const { container, fire } = clickHarness();
+  renderMainWorkspace(container as unknown as HTMLElement, wbsMoveState("W-B"), {
+    onWbsMove: (wbsId, direction) => {
+      moves.push([wbsId, direction]);
+    },
+  });
+  const html = container.innerHTML;
+
+  // Every row carries both arrows; a direction with no sibling stays visible but
+  // off, and says why, instead of pretending the element can move.
+  assert.match(html, /<td class="cp-wbs-move-cell"><button type="button" class="cp-wbs-move" data-wbs-move="up" data-wbs-id="W-A" aria-label="Move up" title="This is the first element at this level\." disabled>↑<\/button><button type="button" class="cp-wbs-move" data-wbs-move="down" data-wbs-id="W-A" aria-label="Move down" title="Move down">↓<\/button><\/td>/);
+  assert.match(html, /data-wbs-move="down" data-wbs-id="W-C"[^>]*disabled>↓/);
+  // The only child of W-A has no direction at all inside its own branch.
+  assert.match(html, /data-wbs-move="up" data-wbs-id="W-A1"[^>]*disabled>↑<\/button><button type="button" class="cp-wbs-move" data-wbs-move="down" data-wbs-id="W-A1"[^>]*disabled>↓/);
+
+  // The window toolbar arrows name the selected element on the button itself.
+  assert.match(html, /<button type="button" class="cp-wbs-move" data-wbs-move="up" data-wbs-id="W-B" aria-label="Move up" title="Move up">↑<\/button>/);
+  fire({ wbsMove: "up", wbsId: "W-B" });
+  assert.deepEqual(moves, [["W-B", "up"]]);
+
+  // A row arrow acts on its own row, not on the selected one.
+  fire({ wbsMove: "down", wbsId: "W-A" });
+  assert.deepEqual(moves, [
+    ["W-B", "up"],
+    ["W-A", "down"],
+  ]);
+});
+
+test("the WBS toolbar arrows close at the branch ends of the selected element", () => {
+  const { container } = clickHarness();
+  renderMainWorkspace(container as unknown as HTMLElement, wbsMoveState("W-A"), {});
+  const html = container.innerHTML;
+  assert.match(html, /<button type="button" class="cp-wbs-move" data-wbs-move="up" data-wbs-id="W-A" aria-label="Move up" title="This is the first element at this level\." disabled>↑<\/button>/);
+  assert.match(html, /<button type="button" class="cp-wbs-move" data-wbs-move="down" data-wbs-id="W-A" aria-label="Move down" title="Move down">↓<\/button>/);
+
+  const none = clickHarness();
+  renderMainWorkspace(none.container as unknown as HTMLElement, wbsMoveState(null), {});
+  assert.match(none.container.innerHTML, /<button type="button" class="cp-wbs-move" data-wbs-move="up" aria-label="Move up" title="This is the first element at this level\." disabled>↑<\/button>/);
+  // An arrow that names no element never moves anything, even if it is clicked.
+  const moves: Array<[string, string]> = [];
+  renderMainWorkspace(none.container as unknown as HTMLElement, wbsMoveState(null), {
+    onWbsMove: (wbsId, direction) => {
+      moves.push([wbsId, direction]);
+    },
+  });
+  none.fire({ wbsMove: "up" });
+  assert.deepEqual(moves, []);
+});
+
+/**
+ * The WBS window in Chart View: renders the window, presses the Chart View
+ * button the same way the shell's click delegation does, and returns the chart
+ * surface the delegation repainted.
+ */
+function wbsChartHtml(presentation: WorkspacePresentation): string {
+  const listeners = new Map<string, (event: Event) => void>();
+  const hierarchy = { innerHTML: "" };
+  const chartButton = {
+    dataset: { wbsView: "chart" } as Record<string, string>,
+    setAttribute: () => undefined,
+    classList: { toggle: () => undefined },
+  };
+  const container = {
+    innerHTML: "",
+    querySelector: (selector: string) => (selector === "[data-wbs-hierarchy]" ? hierarchy : null),
+    querySelectorAll: (selector: string) => (selector === "[data-wbs-view]" ? [chartButton] : []),
+    addEventListener: (type: string, listener: (event: Event) => void) => {
+      if (type === "click") listeners.set(type, listener);
+    },
+  };
+  renderMainWorkspace(container as unknown as HTMLElement, { ...wbsActivityState(), activeMenu: "wbs" as const }, { presentation });
+  assert.match(container.innerHTML, /data-wbs-hierarchy/);
+  listeners.get("click")?.({
+    target: { dataset: { wbsView: "chart" }, closest: (selector: string) => (selector.includes("[data-wbs-view]") ? chartButton : null) },
+  } as unknown as Event);
+  return hierarchy.innerHTML;
+}
+
+test("WBS chart format paints the back and box colours and the box template", () => {
+  const defaultHtml = wbsChartHtml(DEFAULT_PRESENTATION);
+  // The surface keeps what it drew before these switches existed: a plain canvas,
+  // a white box, and the chart's own typeface.
+  assert.match(defaultHtml, /<div class="cp-wbs-chart" data-wbs-chart style="--cp-wbs-chart-back:#ffffff;--cp-wbs-chart-box:#ffffff;--cp-wbs-font-family:Tahoma, &quot;Segoe UI&quot;, sans-serif;--cp-wbs-font-size:11px">/);
+  // The default template shows code, name and the two record facts, in order, and each line
+  // carries the size Chart Box Template stores for it (Help v26 pages.txt:29789-29790).
+  assert.match(defaultHtml, /data-wbs-chart-total="428" data-wbs-chart-width="184"[^>]*--cp-wbs-chart-width:184px/);
+  assert.match(defaultHtml, /<span class="cp-wbs-chart-line cp-wbs-chart-code" data-wbs-chart-field="code" data-wbs-chart-size="92x14" style="width:92px;min-height:14px">1\.1<\/span><strong class="cp-wbs-chart-line" data-wbs-chart-field="name" data-wbs-chart-size="184x16" style="width:184px;min-height:16px">Civil<\/strong><small class="cp-wbs-chart-line" data-wbs-chart-field="sequence" data-wbs-chart-size="80x14" style="width:80px;min-height:14px">#10<\/small><small class="cp-wbs-chart-line" data-wbs-chart-field="revision" data-wbs-chart-size="72x14" style="width:72px;min-height:14px">R1<\/small>/);
+  assert.doesNotMatch(defaultHtml, /data-wbs-chart-field="activities"/);
+
+  const custom = wbsChartHtml({
+    ...DEFAULT_PRESENTATION,
+    wbs: {
+      ...DEFAULT_PRESENTATION.wbs,
+      chartBackColor: "#102030",
+      chartBoxColor: "#ffcc00",
+      chartBoxTemplate: ["name", "activities"],
+    },
+  });
+  assert.match(custom, /style="--cp-wbs-chart-back:#102030;--cp-wbs-chart-box:#ffcc00;--cp-wbs-font-family:/);
+  // Only the ticked information types appear, and the count is the loaded
+  // activity count, singular or plural as in the rest of the shell.
+  assert.match(custom, /<strong class="cp-wbs-chart-line" data-wbs-chart-field="name" data-wbs-chart-size="184x16" style="width:184px;min-height:16px">Earthwork<\/strong><small class="cp-wbs-chart-line" data-wbs-chart-field="activities" data-wbs-chart-size="104x14" style="width:104px;min-height:14px">2 activities<\/small>/);
+  assert.match(custom, /<strong class="cp-wbs-chart-line" data-wbs-chart-field="name" data-wbs-chart-size="184x16" style="width:184px;min-height:16px">Structure<\/strong><small class="cp-wbs-chart-line" data-wbs-chart-field="activities" data-wbs-chart-size="104x14" style="width:104px;min-height:14px">1 activity<\/small>/);
+  // Two elements of 184 and 104 px: Total Width is their sum, the box is as wide as the widest.
+  assert.match(custom, /data-wbs-chart-total="288" data-wbs-chart-width="184"/);
+  assert.doesNotMatch(custom, /data-wbs-chart-field="code"/);
+  assert.doesNotMatch(custom, /data-wbs-chart-field="sequence"/);
+  assert.doesNotMatch(custom, /data-wbs-chart-field="revision"/);
+  // A box is still the element it names, so selection and the detail tabs keep working.
+  assert.match(custom, /<button type="button" class="cp-wbs-chart-node" data-wbs-id="W-A1"/);
+
+  // A shifted and resized box paints in the order and size Chart Box Template saved: Revision
+  // first at 300x40, then a narrow Name (pages.txt:29786, :29789-29790, :29794-29795). Only the
+  // elements in the box add up to Total Width.
+  const shifted = wbsChartHtml({
+    ...DEFAULT_PRESENTATION,
+    wbs: {
+      ...DEFAULT_PRESENTATION.wbs,
+      chartBoxTemplate: ["revision", "name"],
+      chartBoxSizes: {
+        ...DEFAULT_CHART_BOX_SIZES,
+        revision: { width: 300, height: 40 },
+        name: { width: 60, height: 10 },
+      },
+    },
+  });
+  assert.match(shifted, /data-wbs-chart-total="360" data-wbs-chart-width="300"/);
+  assert.match(shifted, /<small class="cp-wbs-chart-line" data-wbs-chart-field="revision" data-wbs-chart-size="300x40" style="width:300px;min-height:40px">R1<\/small><strong class="cp-wbs-chart-line" data-wbs-chart-field="name" data-wbs-chart-size="60x10" style="width:60px;min-height:10px">Earthwork<\/strong>/);
+  assert.doesNotMatch(shifted, /data-wbs-chart-field="code"/);
+});
+
 test("WBS band format applies its own font, ink, height and label selection", () => {
   const container: RenderContainer = { innerHTML: "", querySelectorAll: () => [] };
   renderMainWorkspace(container as unknown as HTMLElement, wbsActivityState(), {
@@ -2580,24 +2940,109 @@ test("activity context menu exposes the reference commands, real ones enabled an
   );
   const commands = items.map((item) => item.command);
   for (const command of [
-    "details", "cut", "copy", "paste", "fill-down", "add", "delete", "dissolve", "renumber",
-    "edit.export-excel", "activity.assign-resources", "link", "columns", "line-numbers", "font-row", "filters",
+    "details", "edit.cut", "edit.copy", "edit.paste", "edit.fill-down", "add", "edit.delete", "edit.dissolve", "edit.renumber",
+    "edit.export-excel", "edit.assign", "link", "columns", "line-numbers", "font-row", "filters",
     "group-sort", "expand-all", "collapse-all", "collapse-to",
   ]) {
     assert.ok(commands.includes(command), `missing context command ${command}`);
   }
+  /* Help v26 Ch.2 "Working with Toolbars and Menus" (printed p.48-49) shows the activity
+     right-click carrying the whole Assign family - Resources, Roles, Activity Codes,
+     Predecessors, Successors - as Edit ▸ Assign, not a single Resources row. The flyout
+     children are asserted here because the matrix counts one row per menu item. */
+  const assignParent = items.find((item) => item.command === "edit.assign");
+  assert.ok(assignParent?.children?.length, "Edit > Assign must carry a flyout");
+  const assignCommands = (assignParent?.children ?? []).map((child) => child.command);
+  assert.deepEqual(assignCommands, [
+    "edit.assign.resources",
+    "edit.assign.roles",
+    "edit.assign.activity-codes",
+    "edit.assign.predecessors",
+    "edit.assign.successors",
+  ]);
+  assert.equal(assignParent?.disabled, undefined, "the Assign parent opens a flyout, it is not a command to gate");
+  // Help v26 Ch.6 "Predecessors and Successors" (printed p.21): the two relationship
+  // tabs are both documented on the activity menu, so a flyout cannot ship one without
+  // the other.
+  for (const command of ["edit.assign.predecessors", "edit.assign.successors"]) {
+    assert.ok(assignCommands.includes(command), `${command} must be reachable from the activity menu`);
+  }
+  // Help's Edit rows carry the same command ids the Edit menu, the toolbar and the
+  // shortcut catalogue use, so a right-click cannot be routed to a second handler.
+  for (const command of ["edit.cut", "edit.copy", "edit.paste", "edit.delete"]) {
+    assert.ok(commands.includes(command), `${command} must be the canonical desktop command id`);
+  }
   const byCommand = new Map(items.map((item) => [item.command, item]));
-  assert.equal(byCommand.get("cut")?.disabled, true);
-  assert.match(byCommand.get("cut")?.reason ?? "", /activity delete route/);
-  assert.equal(byCommand.get("delete")?.disabled, true);
+  // The default renderer options carry no write role, so the clipboard rows are
+  // disabled for that reason rather than for a route the product does have.
+  assert.equal(byCommand.get("edit.cut")?.disabled, true);
+  assert.match(byCommand.get("edit.cut")?.reason ?? "", /write role/);
+  assert.equal(byCommand.get("edit.delete")?.disabled, true);
   // Export to Excel and Assign are real service paths now, so they are enabled
   // instead of carrying a stale "not available" reason.
   assert.notEqual(byCommand.get("edit.export-excel")?.disabled, true);
   assert.equal(byCommand.get("edit.export-excel")?.reason, undefined);
-  assert.notEqual(byCommand.get("activity.assign-resources")?.disabled, true);
-  assert.equal(byCommand.get("activity.assign-resources")?.reason, undefined);
+  const assignByCommand = new Map((assignParent?.children ?? []).map((child) => [child.command, child]));
+  assert.notEqual(assignByCommand.get("edit.assign.resources")?.disabled, true);
+  assert.equal(assignByCommand.get("edit.assign.resources")?.reason, undefined);
+  for (const command of ["edit.assign.roles", "edit.assign.activity-codes", "edit.assign.predecessors", "edit.assign.successors"]) {
+    assert.notEqual(assignByCommand.get(command)?.disabled, true, `${command} routes to an existing window and must be live`);
+    assert.equal(assignByCommand.get(command)?.reason, undefined, `${command} must not carry a reason while enabled`);
+  }
   assert.notEqual(byCommand.get("details")?.disabled, true);
   assert.notEqual(byCommand.get("link")?.disabled, true);
+
+  /* The row-bound Assign children act on a target row, so when the menu is opened without
+     one (keyboard invocation on an unselected grid) they are gated and say why (§3: an
+     unexplained inactive control is a defect). The dictionary and Roles rows are not row-
+     bound and stay live, and the parent remains openable like the desktop menu. */
+  const noTargetAssign = workspaceMenuItems(
+    { state, options: {} },
+    { kind: "table-activity", anchor: {} as HTMLElement },
+  ).find((item) => item.command === "edit.assign");
+  assert.ok(noTargetAssign, "Edit > Assign is documented on the activity menu with no row target too");
+  const noTargetByCommand = new Map((noTargetAssign?.children ?? []).map((child) => [child.command, child]));
+  for (const command of ["edit.assign.resources", "edit.assign.predecessors", "edit.assign.successors"]) {
+    assert.equal(noTargetByCommand.get(command)?.disabled, true, `${command} needs a target activity`);
+    assert.ok(noTargetByCommand.get(command)?.reason, `${command} must state the gating condition`);
+  }
+  for (const command of ["edit.assign.roles", "edit.assign.activity-codes"]) {
+    assert.notEqual(noTargetByCommand.get(command)?.disabled, true, `${command} is a window, not a row action`);
+  }
+
+  // Help Ch.2 p.48-49 puts the same family on the Gantt bar menu, behind a separator.
+  const ganttAssign = workspaceMenuItems(
+    { state, options: {} },
+    { kind: "gantt-activity", activityId: "A-1", anchor: {} as HTMLElement },
+  ).find((item) => item.command === "edit.assign");
+  assert.ok(ganttAssign?.children?.length, "the Gantt activity menu carries Edit > Assign");
+  assert.equal(ganttAssign?.separatorBefore, true);
+
+  /* Help v26 puts Cut/Copy/Paste/Delete on the activity right-click and the workspace
+     has service-backed handlers for all four, so a write session must find them ready:
+     only Paste waits for a non-empty clipboard. Rows with no server contract (Fill
+     Down, Dissolve, Renumber) stay disabled with their reason. */
+  const writeItems = workspaceMenuItems(
+    { state, options: { canWrite: true, activityClipboard: true } },
+    { kind: "table-activity", activityId: "A-1", anchor: {} as HTMLElement },
+  );
+  const writeByCommand = new Map(writeItems.map((item) => [item.command, item]));
+  for (const command of ["edit.cut", "edit.copy", "edit.paste", "edit.delete"]) {
+    assert.notEqual(writeByCommand.get(command)?.disabled, true, `${command} must be serviceable for a writer with a row`);
+    assert.equal(writeByCommand.get(command)?.reason, undefined, `${command} must not carry a reason while enabled`);
+  }
+  for (const command of ["edit.fill-down", "edit.dissolve", "edit.renumber"]) {
+    assert.equal(writeByCommand.get(command)?.disabled, true, `${command} has no server contract and stays disabled`);
+    assert.ok(writeByCommand.get(command)?.reason, `${command} must state why it is disabled`);
+  }
+  const emptyClipboard = workspaceMenuItems(
+    { state, options: { canWrite: true, activityClipboard: false } },
+    { kind: "table-activity", activityId: "A-1", anchor: {} as HTMLElement },
+  );
+  const clipboardByCommand = new Map(emptyClipboard.map((item) => [item.command, item]));
+  assert.equal(clipboardByCommand.get("edit.paste")?.disabled, true, "Paste needs the activity clipboard, like Ctrl+V in the shell");
+  assert.match(clipboardByCommand.get("edit.paste")?.reason ?? "", /clipboard is empty/);
+  assert.notEqual(clipboardByCommand.get("edit.copy")?.disabled, true, "Copy does not depend on the clipboard");
 
   const headerItems = workspaceMenuItems(
     { state, options: {} },
@@ -2616,7 +3061,49 @@ test("activity context menu exposes the reference commands, real ones enabled an
   const linkCommands = ganttLinkItems.map((item) => item.command);
   assert.ok(linkCommands.includes("relationship-edit"));
   assert.ok(linkCommands.includes("relationship-delete"));
-  assert.ok(!linkCommands.includes("cut"), "relationship menus must not carry activity-only commands");
+  assert.ok(!linkCommands.includes("edit.cut"), "relationship menus must not carry activity-only commands");
+});
+
+test("Gantt layout right-click carries Zoom In and Zoom Out at the timescale limits", () => {
+  const month = wbsActivityState();
+  const monthItems = workspaceMenuItems(
+    { state: month, options: {} },
+    { kind: "gantt-timescale", anchor: {} as HTMLElement },
+  );
+  const monthByCommand = new Map(monthItems.map((item) => [item.command, item]));
+  // Help v26 p.379: Zoom In/Out live on the Gantt layout right-click.
+  for (const command of ["view.zoom-in", "view.zoom-out"]) {
+    const item = monthByCommand.get(command);
+    assert.ok(item, `missing ${command}`);
+    assert.notEqual(item?.disabled, true, `${command} is live between the limits`);
+    assert.equal(item?.icon, command === "view.zoom-in" ? "zoomIn" : "zoomOut");
+  }
+  assert.equal(monthByCommand.get("view.zoom-in")?.label, "Zoom In");
+  assert.equal(monthByCommand.get("view.zoom-out")?.label, "Zoom Out");
+  // Day is the finest scale and year the coarsest, so one end of each pair is
+  // gated with a real disabled state rather than a command that does nothing.
+  const day = { ...month, ganttScale: "day" as const };
+  const dayByCommand = new Map(workspaceMenuItems(
+    { state: day, options: {} },
+    { kind: "gantt-timescale", anchor: {} as HTMLElement },
+  ).map((item) => [item.command, item]));
+  assert.equal(dayByCommand.get("view.zoom-in")?.disabled, true);
+  assert.notEqual(dayByCommand.get("view.zoom-out")?.disabled, true);
+  const year = { ...month, ganttScale: "year" as const };
+  const yearByCommand = new Map(workspaceMenuItems(
+    { state: year, options: {} },
+    { kind: "gantt-timescale", anchor: {} as HTMLElement },
+  ).map((item) => [item.command, item]));
+  assert.equal(yearByCommand.get("view.zoom-out")?.disabled, true);
+  assert.notEqual(yearByCommand.get("view.zoom-in")?.disabled, true);
+  // The chart background exposes the same pair as the axis.
+  const emptyCommands = workspaceMenuItems(
+    { state: month, options: {} },
+    { kind: "gantt-empty", anchor: {} as HTMLElement },
+  ).map((item) => item.command);
+  assert.ok(emptyCommands.includes("view.zoom-in"));
+  assert.ok(emptyCommands.includes("view.zoom-out"));
+  assert.deepEqual(emptyCommands.filter((command) => command.startsWith("view.zoom-")), ["view.zoom-in", "view.zoom-out"]);
 });
 
 test("right-click on an activity row selects it, prevents the browser menu and opens the pointer portal", () => {
@@ -3030,9 +3517,44 @@ test("WBS window renders persisted status and the weighted milestone editor", ()
   assert.match(html, />75\.00%</);
   assert.match(html, /data-wbs-milestones-form="W-1"/);
   assert.match(html, /data-wbs-revision="4"/);
-  assert.equal((html.match(/<tr data-wbs-milestone-row>/g) ?? []).length, 4);
+  assert.equal((html.match(/<tr data-wbs-milestone-row\b/g) ?? []).length, 4);
   assert.match(html, /value="Mobilize"/);
-  assert.match(html, /name="milestone_weight" type="number" min="0\.01" step="0\.01" value="9"/);
+  assert.match(html, /name="milestone_weight_0" type="number" min="0\.01" step="0\.01" value="9"/);
+});
+
+// CB-28: a browser that refills a form after a reload matches fields by `name` alone, so per-row
+// controls that share one name come back holding a single row's value in every slot. The milestone
+// table renders one row per record inside one <form>, which is exactly that shape.
+test("WBS milestone rows never share a field name inside their form", () => {
+  const base = withWbsNodes(createWorkspaceState({ tenant_id: "tenant-1", project_id: "project-1", revision: 3 }, "en"), [{
+    id: "W-1", parentKind: "project", parentWbsId: null, localCode: "1", name: "Project",
+    sequenceNumber: 0, recordRevision: 4, status: "active", percentCompleteTechnique: "milestones",
+    milestones: [
+      { id: "M-1", name: "Mobilize", weight: 9, completed: true, sequenceNumber: 0 },
+      { id: "M-2", name: "Handover", weight: 3, completed: false, sequenceNumber: 1 },
+      { id: "M-3", name: "Punch list", weight: 1, completed: false, sequenceNumber: 2 },
+    ],
+  }]);
+  const state = { ...base, activeMenu: "wbs" as const, selectedWbsId: "W-1" };
+  const container: RenderContainer = { innerHTML: "", querySelectorAll: () => [] };
+  renderMainWorkspace(container as unknown as HTMLElement, state);
+  const rows = [...container.innerHTML.matchAll(/<tr data-wbs-milestone-row\b([^>]*)>([\s\S]*?)<\/tr>/g)];
+  assert.equal(rows.length, 6, "one set of three milestone rows per rendered panel");
+  const perPanel = container.innerHTML.split(/(?=<form class="cp-wbs-milestones-form")/).slice(1);
+  assert.equal(perPanel.length, 2, "the editor renders one milestone form per panel");
+  for (const [panelIndex, panel] of perPanel.entries()) {
+    const panelRows = [...panel.matchAll(/<tr data-wbs-milestone-row\b([^>]*)>([\s\S]*?)<\/tr>/g)];
+    assert.equal(panelRows.length, 3, `panel ${panelIndex} renders one row per stored milestone`);
+    const names = panelRows.flatMap(([, , body]) => [...body.matchAll(/\bname="([^"]+)"/g)].map((match) => match[1]));
+    assert.equal(new Set(names).size, names.length, `panel ${panelIndex} gives every control its own name: ${names.join(", ")}`);
+    assert.equal(names.length, 12, `panel ${panelIndex} names all four controls on all three rows`);
+    panelRows.forEach(([, attributes, body], index) => {
+      assert.match(attributes, new RegExp(`data-milestone-token="${index}"`), "the row carries the token its names use");
+      assert.match(body, new RegExp(`name="milestone_id_${index}"`), `row ${index} names its id field for that row`);
+      assert.match(body, /data-milestone-ordinal/, `row ${index} exposes its ordinal cell so Add and Remove can renumber it`);
+      assert.match(body, /data-milestone-field="weight"/, `row ${index} carries the role the reader selects by`);
+    });
+  }
 });
 
 test("WBS toolbar copies the selected element and pastes beneath the selected target", () => {
@@ -3193,4 +3715,615 @@ test("Activity create form offers the stored default cost account from the real 
   };
   listeners.get("submit")?.({ target: form, preventDefault: () => {} } as unknown as Event);
   assert.equal(captured.value?.costAccountId, "CA-CIVIL");
+});
+
+test("a preference repaint keeps the mounted register windows instead of reloading them", () => {
+  const base = createWorkspaceState(
+    { tenant_id: "tenant-1", project_id: "project-1", revision: 3 },
+    "en",
+  );
+  let windowIsPlaceholder = false;
+  const mounted = {
+    dataset: { pageProject: "project-1", pageLocale: "en" } as Record<string, string>,
+    isConnected: true,
+    contains: () => false,
+  };
+  const reattached: unknown[] = [];
+  const placeholder = {
+    replaceWith: (node: unknown) => {
+      reattached.push(node);
+      windowIsPlaceholder = false;
+      mounted.isConnected = true;
+    },
+  };
+  const container = {
+    get innerHTML() {
+      return "";
+    },
+    set innerHTML(_value: string) {
+      // Replacing the markup detaches whatever the page module had mounted.
+      windowIsPlaceholder = true;
+      mounted.isConnected = false;
+    },
+    querySelectorAll: () => [],
+    addEventListener: () => {},
+    querySelector: (selector: string) => (selector === "[data-resources-page]"
+      ? (windowIsPlaceholder ? placeholder : mounted)
+      : null),
+  };
+
+  renderMainWorkspace(container as unknown as HTMLElement, { ...base, activeMenu: "resources" }, {
+    presentation: DEFAULT_PRESENTATION,
+  });
+  assert.deepEqual(reattached, [], "the first paint has no mounted window to preserve");
+  // The page module mounts into the placeholder, which is what the next paint
+  // must find and keep.
+  windowIsPlaceholder = false;
+  mounted.isConnected = true;
+
+  // Edit > User Preferences gives the renderer a new presentation object and
+  // changes nothing else, so the window the user is reading has to survive it.
+  renderMainWorkspace(container as unknown as HTMLElement, { ...base, activeMenu: "resources" }, {
+    presentation: { ...DEFAULT_PRESENTATION, formats: normalizeFormats({ dateOrder: "day-first" }) },
+  });
+  assert.deepEqual(reattached, [mounted], "a preference apply must reattach the mounted window");
+
+  // A window mounted for another project carries that project's rows, so it is
+  // left behind and the placeholder mounts fresh.
+  reattached.length = 0;
+  windowIsPlaceholder = false;
+  mounted.isConnected = true;
+  mounted.dataset.pageProject = "project-2";
+  const monthFirst = { presentation: { ...DEFAULT_PRESENTATION, formats: normalizeFormats({ dateOrder: "month-first" }) } };
+  renderMainWorkspace(container as unknown as HTMLElement, { ...base, activeMenu: "resources" }, monthFirst);
+  assert.deepEqual(reattached, [], "a window from another project must not be reused");
+
+  // Publishing the applied preference bumps the layout revision and renders a
+  // second time with the same presentation object. The sequence main.ts opens
+  // for the apply keeps the window through that round trip, and closing it puts
+  // every later rebuild back on the mount-fresh path.
+  mounted.dataset.pageProject = "project-1";
+  const workspaceContainer = container as unknown as HTMLElement;
+  const endRepaint = beginWorkspaceRepaint(workspaceContainer);
+  reattached.length = 0;
+  windowIsPlaceholder = false;
+  mounted.isConnected = true;
+  renderMainWorkspace(workspaceContainer, { ...base, activeMenu: "resources" }, monthFirst);
+  assert.deepEqual(reattached, [mounted], "the save render of the same apply must keep the window too");
+  assert.equal(isWorkspaceRepaint(workspaceContainer), true, "the sequence stays open until the apply is published");
+  endRepaint();
+  assert.equal(isWorkspaceRepaint(workspaceContainer), false, "a released sequence must not keep preserving windows");
+  endRepaint();
+  assert.equal(isWorkspaceRepaint(workspaceContainer), false, "releasing twice must not close another sequence");
+});
+
+test("a relationship row command deletes once and only after confirmation", () => {
+  const deletes: Array<[string, number]> = [];
+  const { container, fire } = clickHarness();
+  renderMainWorkspace(
+    container as unknown as HTMLElement,
+    createWorkspaceState({ tenant_id: "tenant-1", project_id: "project-1", revision: 3 }, "en"),
+    {
+      onRelationshipDelete: (relationshipId, recordRevision) => {
+        deletes.push([relationshipId, recordRevision]);
+      },
+    },
+  );
+  // The Details relationships tab, the Logic panel and the Gantt arrow menu all
+  // name the link and its revision on the control, so one delegation carries the
+  // same revision-guarded delete for every surface.
+  fire({ relationshipDelete: "rel-1", relationshipRevision: "4" });
+  assert.deepEqual(deletes, [["rel-1", 4]]);
+  const previousWindow = (globalThis as { window?: unknown }).window;
+  (globalThis as { window?: { confirm: () => boolean } }).window = { confirm: () => false };
+  try {
+    fire({ relationshipDelete: "rel-2", relationshipRevision: "9" });
+  } finally {
+    if (previousWindow === undefined) delete (globalThis as { window?: unknown }).window;
+    else (globalThis as { window?: unknown }).window = previousWindow;
+  }
+  assert.deepEqual(deletes, [["rel-1", 4]], "a declined confirmation must not unlink anything");
+  fire({ relationshipDelete: "rel-3", relationshipRevision: "0" });
+  assert.deepEqual(deletes, [["rel-1", 4]], "a link without a usable revision is never deleted blindly");
+});
+
+test("the Projects register row menu offers Create Reflection on a normal project and Preview Changes on a what-if row", () => {
+  const state = wbsActivityState();
+  const registerRows: ProjectSummary[] = [
+    { project_id: "p-src", tenant_id: "tenant-1", name: "North Tower", revision: 4 },
+    { project_id: "p-ref", tenant_id: "tenant-1", name: "North Tower (What-if)", revision: 0, status: "what_if" },
+  ];
+  const record = { state, options: { projects: registerRows, onScenarioContextCommand: () => {} } };
+  const sourceItems = workspaceMenuItems(
+    record,
+    { kind: "project-row", projectId: "p-src", anchor: {} as HTMLElement },
+  );
+  assert.deepEqual(sourceItems.map((item) => item.command), ["scenario.create-reflection"]);
+  assert.equal(sourceItems[0]?.disabled, undefined);
+  assert.equal(sourceItems[0]?.label, "Create Reflection");
+  const reflectionItems = workspaceMenuItems(
+    record,
+    { kind: "project-row", projectId: "p-ref", anchor: {} as HTMLElement },
+  );
+  assert.deepEqual(reflectionItems.map((item) => item.command), [
+    "scenario.compare-with-source",
+    "scenario.preview-changes",
+  ]);
+  assert.equal(reflectionItems[0]?.disabled, undefined);
+  assert.equal(reflectionItems[0]?.label, "Compare with Source");
+  assert.equal(reflectionItems[1]?.label, "Preview Changes to Project");
+  // The Persian register names the same journey for fa sessions.
+  const faRecord = { state: { ...state, locale: "fa" }, options: { projects: registerRows, onScenarioContextCommand: () => {} } };
+  const faSource = workspaceMenuItems(faRecord, { kind: "project-row", projectId: "p-src", anchor: {} as HTMLElement });
+  assert.equal(faSource[0]?.label, "ساختن بازتاب");
+  const faReflection = workspaceMenuItems(faRecord, { kind: "project-row", projectId: "p-ref", anchor: {} as HTMLElement });
+  assert.equal(faReflection[0]?.label, "مقایسه با مبدأ");
+  assert.equal(faReflection[1]?.label, "پیش‌نمایش تغییرات روی پروژه");
+});
+
+test("a shared reference project row refuses reflection with an honest reason", () => {
+  const state = wbsActivityState();
+  const shared: ProjectSummary[] = [
+    { project_id: "p-shared", tenant_id: "tenant-1", name: "Reference Library", revision: 2 },
+  ];
+  const items = workspaceMenuItems(
+    { state, options: { sharedProjects: shared, onScenarioContextCommand: () => {} } },
+    { kind: "project-row", projectId: "p-shared", anchor: {} as HTMLElement },
+  );
+  assert.deepEqual(items.map((item) => item.command), ["scenario.create-reflection"]);
+  assert.equal(items[0]?.disabled, true);
+  assert.match(items[0]?.reason ?? "", /read-only/);
+});
+
+test("without scenario wiring the register row menu is honest instead of dead", () => {
+  const state = wbsActivityState();
+  const items = workspaceMenuItems(
+    { state, options: { projects: [{ project_id: "p-1", tenant_id: "tenant-1", name: "Metro Line", revision: 3 }] } },
+    { kind: "project-row", projectId: "p-1", anchor: {} as HTMLElement },
+  );
+  assert.equal(items[0]?.disabled, true);
+  assert.match(items[0]?.reason ?? "", /scenario service/i);
+});
+
+/**
+ * One register row's answer from the scenario service (Help v26 pp.24-25, SC-12), varied by
+ * each test below. Defaults are the enabled shape: an entry is present and clickable.
+ */
+function menuAnswer(
+  overrides: {
+    what_if?: boolean;
+    merge?: Partial<ScenarioMenuState["merge_reflection"]>;
+    create?: Partial<ScenarioMenuState["create_reflection"]>;
+  } = {},
+): ScenarioMenuState {
+  const whatIf = Boolean(overrides.what_if);
+  return {
+    contract_version: "cubi-scenario-menu-state.v1",
+    kind: "scenario_menu_state",
+    tenant_id: "tenant-1",
+    project_id: whatIf ? "p-ref" : "p-src",
+    what_if_status: whatIf,
+    has_source_link: whatIf,
+    source_project_id: whatIf ? "p-src" : "",
+    link_status: whatIf ? "open" : "",
+    create_reflection: { visible: true, enabled: true, reason_code: "", ...overrides.create },
+    merge_reflection: {
+      visible: true,
+      enabled: true,
+      hidden_reason: "",
+      blockers: [],
+      source: { project_id: "p-src", name: "North Tower", status: "active", checkout_state: "none" },
+      ...overrides.merge,
+    },
+    divergences: [],
+  };
+}
+
+const registerRows: ProjectSummary[] = [
+  { project_id: "p-src", tenant_id: "tenant-1", name: "North Tower", revision: 4 },
+  { project_id: "p-ref", tenant_id: "tenant-1", name: "North Tower (What-if)", revision: 0, status: "what_if" },
+];
+
+function registerMenu(
+  projectId: string,
+  answer: ScenarioMenuState | undefined,
+  locale: "en" | "fa" = "en",
+) {
+  const state = { ...wbsActivityState(), locale };
+  return workspaceMenuItems(
+    {
+      state,
+      options: {
+        projects: registerRows,
+        onScenarioContextCommand: () => {},
+        scenarioMenuState: () => answer,
+      },
+    },
+    { kind: "project-row", projectId, anchor: {} as HTMLElement },
+  );
+}
+
+test("the register hides Preview Changes when the service says the row has no source", () => {
+  // p.25: "hidden when ... a what-if status but no source project field value". The row is
+  // still a reflection the user can compare, so only the merge entry disappears.
+  const hidden = menuAnswer({
+    what_if: true,
+    merge: {
+      visible: false,
+      enabled: false,
+      hidden_reason: "MENU_MERGE_HIDDEN_WHAT_IF_WITHOUT_SOURCE",
+    },
+  });
+  const items = registerMenu("p-ref", hidden);
+  assert.deepEqual(items.map((item) => item.command), ["scenario.compare-with-source"]);
+  assert.equal(items.some((item) => item.disabled), false);
+});
+
+test("a disabled merge entry carries the code the write refuses with, in both languages", () => {
+  const blocked = menuAnswer({
+    what_if: true,
+    merge: {
+      enabled: false,
+      blockers: [{
+        code: "SCENARIO_SUPERUSER_REQUIRED",
+        on: ["reflection"],
+        detail: { missing_on: ["reflection"] },
+      }],
+    },
+  });
+  const english = registerMenu("p-ref", blocked);
+  const preview = english.find((item) => item.command === "scenario.preview-changes");
+  assert.equal(preview?.disabled, true);
+  assert.match(preview?.reason ?? "", /superuser/);
+  const persian = registerMenu("p-ref", blocked, "fa");
+  const persianPreview = persian.find((item) => item.command === "scenario.preview-changes");
+  assert.equal(persianPreview?.disabled, true);
+  assert.match(persianPreview?.reason ?? "", /کاربر ارشد/);
+  // Compare stays clickable: the refusal is about applying, not about reading.
+  assert.equal(english[0]?.command, "scenario.compare-with-source");
+  assert.equal(english[0]?.disabled, undefined);
+});
+
+test("a create entry the account cannot use is disabled with the service's reason", () => {
+  // p.24: "The Create Reflection menu option is disabled when you do not have access to
+  // create projects". The words come from the same code the create route would answer.
+  const denied = menuAnswer({ what_if: false, create: { enabled: false, reason_code: "MENU_CREATE_DENIED_PRIVILEGE" } });
+  const items = registerMenu("p-src", denied);
+  assert.deepEqual(items.map((item) => item.command), ["scenario.create-reflection"]);
+  assert.equal(items[0]?.disabled, true);
+  assert.match(items[0]?.reason ?? "", /create projects/i);
+  const persian = registerMenu("p-src", denied, "fa");
+  assert.match(persian[0]?.reason ?? "", /ساختن پروژه/);
+});
+
+test("the menu answer can never widen the register's own classification", () => {
+  // The service answers for both entries on every row. A normal project row is not a
+  // reflection, so its row's menu must stay Create Reflection even if a cached answer
+  // claims a merge entry: the cache takes entries away and never adds one.
+  const widened = menuAnswer({
+    what_if: false,
+    merge: { visible: true, enabled: true },
+  });
+  const items = registerMenu("p-src", widened);
+  assert.deepEqual(items.map((item) => item.command), ["scenario.create-reflection"]);
+});
+
+test("an enabled answer leaves the register's journey exactly as it was", () => {
+  const allowed = menuAnswer({ what_if: true });
+  const items = registerMenu("p-ref", allowed);
+  assert.deepEqual(items.map((item) => item.command), [
+    "scenario.compare-with-source",
+    "scenario.preview-changes",
+  ]);
+  assert.equal(items[1]?.disabled, undefined);
+});
+
+test("right-clicking a register row asks the service for that row's answer", () => {
+  const listeners = new Map<string, (event: Event) => void>();
+  const container = {
+    innerHTML: "",
+    querySelectorAll: () => [],
+    querySelector: () => null,
+    addEventListener: (type: string, listener: (event: Event) => void) => listeners.set(type, listener),
+  };
+  const probed: string[] = [];
+  const state = {
+    ...createWorkspaceState({ tenant_id: "tenant-1", project_id: "p-src", revision: 4 }, "en"),
+    activeMenu: "project" as const,
+  };
+  renderMainWorkspace(container as unknown as HTMLElement, state, {
+    projects: registerRows,
+    onScenarioContextCommand: () => {},
+    onScenarioMenuProbe: (projectId) => { probed.push(projectId); },
+  });
+  const row = {
+    dataset: { projectRow: "p-src" },
+    getBoundingClientRect: () => ({ left: 8, top: 8, right: 8, bottom: 8, width: 0, height: 0, x: 8, y: 8, toJSON: () => ({}) }),
+    closest: (selector: string) => (selector === "tr[data-project-row]" ? row : null),
+  };
+  listeners.get("contextmenu")?.({
+    target: row,
+    preventDefault: () => {},
+    clientX: 40,
+    clientY: 30,
+  } as unknown as Event);
+  assert.deepEqual(probed, ["p-src"]);
+});
+
+
+/**
+ * p.24's Source Project field as the register paints it (SC-13): the source's Project ID,
+ * read-only, on the reflection's row. The assertions read the table the browser would
+ * show rather than a second copy of the rule, and they count the header against the body so
+ * a column cannot arrive in one and not the other.
+ */
+function registerHtml(
+  links: Record<string, ScenarioSourceLink>,
+  locale: "en" | "fa" = "en",
+): string {
+  const state = {
+    ...createWorkspaceState({ tenant_id: "tenant-1", project_id: "p-1", revision: 3 }, locale),
+    activeMenu: "project" as const,
+  };
+  const listed: ProjectSummary[] = [
+    { project_id: "p-1", tenant_id: "tenant-1", name: "Reflection North", revision: 3 },
+    { project_id: "p-2", tenant_id: "tenant-1", name: "Depot", revision: 2 },
+  ];
+  const container = { innerHTML: "", querySelectorAll: () => [], addEventListener: () => {} };
+  renderMainWorkspace(container as unknown as HTMLElement, state, {
+    projects: listed,
+    scenarioSourceLink: (projectId) => links[projectId],
+  });
+  const html = container.innerHTML;
+  const start = html.indexOf("cp-project-register-table");
+  const end = html.indexOf("</table>", start);
+  return html.slice(start, end);
+}
+
+test("the register paints the Source Project field as a read-only label", () => {
+  const table = registerHtml({
+    "p-1": {
+      project_id: "p-1",
+      source_project_id: "p-0",
+      source_revision: 7,
+      status: "open",
+      created_at: "2026-12-08T00:00:00+00:00",
+    },
+  });
+
+  assert.match(table, /<th>Source Project<\/th>/);
+  assert.match(table, /<code data-project-source-link="p-1">p-0<\/code>/);
+  // A row the service did not name gets an empty field, not a guess and not its own id.
+  assert.match(table, /data-project-source-link-empty="p-2"/);
+
+  const headerCells = (table.match(/<th>/g) ?? []).length;
+  const bodyStart = table.indexOf("<tbody>");
+  const firstRow = table.slice(bodyStart, table.indexOf("</tr>", bodyStart));
+  const bodyCells = (firstRow.match(/<td/g) ?? []).length;
+  assert.equal(headerCells, 9, "the header gained a column the body does not have");
+  assert.equal(bodyCells, headerCells, "the row gained a cell the header does not name");
+
+  const cell = table.slice(table.indexOf('data-project-source-link="p-1"'));
+  const cellHtml = cell.slice(0, cell.indexOf("</td>"));
+  // p.24: "Note that this field is read-only." No control may appear inside it, and no
+  // handler may be wired to it (DEC-014: the link is written by create and by the merge).
+  assert.doesNotMatch(cellHtml, /<input|<select|<button|<textarea|contenteditable|data-project-source-set/);
+});
+
+test("the Source Project column is named in both register languages", () => {
+  assert.match(registerHtml({}), /<th>Source Project<\/th>/);
+  assert.match(registerHtml({}, "fa"), /<th>پروژهٔ مبدأ<\/th>/);
+});
+
+// CB-31 — the Options tab's print choices arrive as render-time DOM stamps, never injected CSS.
+// These assertions pin the stamp vocabulary at the emitter end; ui-layout.test.ts pins the same
+// names at the styles.css end, so a rename on either side fails a suite instead of silently
+// printing wrong. Help `pages.txt:33649-33682`.
+
+test("CB-31: the Options tab's marks land as DOM stamps on the root and the panes", () => {
+  const previousWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
+  Object.defineProperty(globalThis, "window", { value: { localStorage: layoutStorage({}) }, configurable: true });
+  try {
+    const rootOps: Array<[string, string | null]> = [];
+    const root = {
+      setAttribute: (name: string, value: string) => void rootOps.push([name, value]),
+      removeAttribute: (name: string) => void rootOps.push([name, null]),
+    };
+    const container: RenderContainer & { closest: (selector: string) => unknown } = {
+      innerHTML: "",
+      querySelectorAll: () => [],
+      closest: (selector: string) => (selector === "#workspace" ? root : null),
+    };
+    // Shipped marks: the grid stamp is cleared from the root every render and no pane is stamped
+    // out of the print.
+    renderMainWorkspace(container as unknown as HTMLElement, wbsActivityState(), {
+      pageSetup: DEFAULT_PAGE_SETUP,
+    });
+    assert.deepEqual(rootOps, [
+      ["data-cubi-print-grid", null],
+      ["data-cubi-print-break-groups", null],
+    ]);
+    assert.doesNotMatch(container.innerHTML, /data-print-include/);
+    assert.doesNotMatch(container.innerHTML, /data-print-group-break/);
+    assert.doesNotMatch(container.innerHTML, /data-print-break-before/);
+    // Grid Lines off (`:33663`) + Break Page Every Group on (`:33680-33681`): the root stamps
+    // flip, and every group row on both sides marks its page break.
+    rootOps.length = 0;
+    renderMainWorkspace(container as unknown as HTMLElement, wbsActivityState(), {
+      pageSetup: { ...DEFAULT_PAGE_SETUP, options: { print: { gridLines: false }, breakPageEveryGroup: true } },
+    });
+    assert.deepEqual(rootOps, [
+      ["data-cubi-print-grid", "off"],
+      ["data-cubi-print-break-groups", ""],
+    ]);
+    assert.match(container.innerHTML, /data-print-group-break="first" data-wbs-row="W-ROOT"/);
+    assert.match(container.innerHTML, /data-print-group-break="first" data-gantt-wbs-id="W-ROOT"/);
+    // The panes carry their own surface keys: Activity Table (`:33661`) and Gantt (`:33664`).
+    rootOps.length = 0;
+    renderMainWorkspace(container as unknown as HTMLElement, wbsActivityState(), {
+      pageSetup: { ...DEFAULT_PAGE_SETUP, options: { print: { activityTable: false, ganttChart: false } } },
+    });
+    assert.match(container.innerHTML, /id="cp-activity-grid"[^>]*data-print-include="off"/);
+    assert.match(container.innerHTML, /id="cp-gantt"[^>]*data-print-include="off"/);
+    assert.doesNotMatch(container.innerHTML, /id="cp-details"[^>]*data-print-include/);
+  } finally {
+    if (previousWindow) Object.defineProperty(globalThis, "window", previousWindow);
+    else delete (globalThis as { window?: unknown }).window;
+  }
+});
+
+test("CB-31: the network's Trace Logic surface stamps its include mark and its following-page break", () => {
+  // Help: "Trace logic will print on the following page" (`:33676-33677`) - the break stamp is
+  // tied to the Activity Network + Trace Logic pair, and clearing the mark stamps the surface out
+  // of the print without touching the break.
+  const state = {
+    ...withRelationships(
+      withActivities(createWorkspaceState({ tenant_id: "tenant-1", project_id: "project-1", revision: 3 }, "en"), [
+        { id: "A", wbsId: "W1", code: "A", name: "Kickoff" },
+        { id: "B", wbsId: "W1", code: "B", name: "Design" },
+      ]),
+      [{ id: "r1", predecessorId: "A", successorId: "B", type: "FS", lagValue: "2", lagUnit: "working-day", recordRevision: 1 }],
+    ),
+    selectedActivityId: "B",
+  };
+  const storage = layoutStorage({
+    "cubi:workspace:top-layout:tenant-1:project-1:schedule": "activity-network",
+    "cubi:workspace:bottom-layout:tenant-1:project-1:schedule": "trace-logic",
+  });
+  const previousWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
+  Object.defineProperty(globalThis, "window", { value: { localStorage: storage }, configurable: true });
+  try {
+    const container: RenderContainer = { innerHTML: "", querySelectorAll: () => [] };
+    renderMainWorkspace(container as unknown as HTMLElement, state, {
+      pageSetup: { ...DEFAULT_PAGE_SETUP, options: { print: { traceLogic: false } } },
+    });
+    assert.match(
+      container.innerHTML,
+      /id="cp-details"[^>]*data-print-include="off"[^>]*data-print-break-before="page"/,
+    );
+    // Shipped mark: no include stamp, and the following-page break stays.
+    renderMainWorkspace(container as unknown as HTMLElement, state, { pageSetup: DEFAULT_PAGE_SETUP });
+    assert.doesNotMatch(container.innerHTML, /id="cp-details"[^>]*data-print-include/);
+    assert.match(container.innerHTML, /id="cp-details"[^>]*data-print-break-before="page"/);
+  } finally {
+    if (previousWindow) Object.defineProperty(globalThis, "window", previousWindow);
+    else delete (globalThis as { window?: unknown }).window;
+  }
+});
+
+test("CB-31: All Columns adds registry-minus-chosen cells that only paper shows", () => {
+  // Help `:33662`: "Mark to include all columns on the printed layout." The extra cells carry
+  // .cp-print-only-column (a screen-none rule in styles.css), sit after the chosen columns in
+  // registry order, and every row carries them so the header and the body keep one cell count.
+  const registry: FieldRegistry = {
+    registry_version: "p6-field-registry.v1",
+    reference_product: "Oracle Primavera P6 Professional",
+    reference_version: "P6-compatible",
+    status: "active",
+    fields: [
+      { field_id: "activity.id", subject_area: "Activity", p6_field: "Id", display_name: "Activity ID", data_type: "string", writable: true, computed: false, disposition: "standard" },
+      { field_id: "activity.name", subject_area: "Activity", p6_field: "Name", display_name: "Activity Name", data_type: "string", writable: true, computed: false, disposition: "standard" },
+      { field_id: "activity.planned_duration", subject_area: "Activity", p6_field: "PlannedDuration", display_name: "Original Duration", data_type: "duration", writable: true, computed: false, disposition: "standard" },
+      { field_id: "wbs.code", subject_area: "WBS", p6_field: "Code", display_name: "WBS Code", data_type: "string", writable: true, computed: false, disposition: "standard" },
+    ],
+  };
+  const layout: LayoutDefinition = {
+    schema_version: "p6-layout.v1",
+    scope: "project",
+    view_id: "activity",
+    revision: 4,
+    columns: [
+      { field_id: "activity.id", visible: true, order: 0, label: "ID", width: 120, alignment: "start", pinned: false, frozen: false },
+      { field_id: "activity.name", visible: true, order: 1, width: 260, alignment: "start", pinned: false, frozen: false },
+    ],
+  };
+  const state = setP6Presentation(wbsActivityState(), registry, layout);
+  const container: RenderContainer = { innerHTML: "", querySelectorAll: () => [] };
+  renderMainWorkspace(container as unknown as HTMLElement, state, {
+    pageSetup: { ...DEFAULT_PAGE_SETUP, options: { print: { allColumns: true } } },
+  });
+  const html = container.innerHTML;
+  // The header gains the two registry columns the layout does not carry, after the chosen ones.
+  assert.match(html, /data-column-id="activity.planned_duration"[^>]*class="cp-p6-column cp-print-only-column/);
+  assert.match(html, /data-column-id="wbs.code"[^>]*class="cp-p6-column cp-print-only-column/);
+  assert.ok(
+    html.indexOf('data-column-id="wbs.code"') > html.indexOf('data-column-id="activity.name"'),
+    "the print-only columns follow the chosen ones",
+  );
+  // An activity row and a WBS band both carry the cells - every row keeps the header's count.
+  assert.match(html, /data-activity-id="A-1"[^]*?data-column-id="activity.planned_duration"[^>]*class="cp-p6-column cp-print-only-column/);
+  assert.match(html, /data-wbs-row="W-ROOT"[^]*?data-column-id="wbs.code"[^>]*class="cp-p6-column cp-p6-wbs-cell-td cp-print-only-column/);
+  // The mark off emits nothing extra: the printed table is exactly the chosen columns.
+  const chosen: RenderContainer = { innerHTML: "", querySelectorAll: () => [] };
+  renderMainWorkspace(chosen as unknown as HTMLElement, state, { pageSetup: DEFAULT_PAGE_SETUP });
+  assert.doesNotMatch(chosen.innerHTML, /cp-print-only-column/);
+});
+
+test("CB-31: the Timescale window swaps in a second Gantt board for paper", () => {
+  // Help `:33654-33658`: Start and Finish bound the printed date range - a window on the printed
+  // timescale axis, never a row filter. The screen board keeps the full scale.
+  const state = wbsActivityState();
+  const container: RenderContainer = { innerHTML: "", querySelectorAll: () => [] };
+  renderMainWorkspace(container as unknown as HTMLElement, state, {
+    pageSetup: {
+      ...DEFAULT_PAGE_SETUP,
+      options: {
+        timescaleStart: { kind: "custom", date: "2026-09-02" },
+        timescaleFinish: { kind: "custom", date: "2026-09-04" },
+      },
+    },
+  });
+  const html = container.innerHTML;
+  assert.match(html, /class="cp-gantt-print-window has-print-window"/);
+  const screenAt = html.indexOf('class="cp-gantt-screen-layer"');
+  const printAt = html.indexOf('class="cp-gantt-print-layer"');
+  assert.ok(screenAt >= 0 && printAt > screenAt);
+  // NO row filtering: every activity row exists in both boards...
+  assert.equal((html.match(/data-gantt-activity-id="A-1"/g) ?? []).length, 2);
+  // ...but A-1's bar is scaled against a different window on each side, so its geometry
+  // cannot be the same string.
+  const screenBoard = html.slice(screenAt, printAt);
+  const printBoard = html.slice(printAt);
+  const barGeometry = (chunk: string): string | null =>
+    /data-gantt-activity-id="A-1"[\s\S]*?left:([0-9.]+)%;width:([0-9.]+)%/.exec(chunk)?.slice(1).join("/") ?? null;
+  const screenBar = barGeometry(screenBoard);
+  const printBar = barGeometry(printBoard);
+  assert.ok(screenBar && printBar && screenBar !== printBar, `screen ${screenBar} vs print ${printBar}`);
+  // Without a window the markup is exactly one board - the DOM is unchanged.
+  const plain: RenderContainer = { innerHTML: "", querySelectorAll: () => [] };
+  renderMainWorkspace(plain as unknown as HTMLElement, state, { pageSetup: DEFAULT_PAGE_SETUP });
+  assert.doesNotMatch(plain.innerHTML, /cp-gantt-print-window|cp-gantt-screen-layer|cp-gantt-print-layer/);
+});
+
+test("CB-32: Edit > Dissolve states Help's rule for the row under the pointer, then the server cause", () => {
+  const lonely = { ...wbsActivityState(), selectedActivityId: "A-1" };
+  // Typed against the menu builder's own state parameter: withRelationships returns a
+  // WorkspaceState whose selectedActivityId is nullable, so `typeof lonely` is too narrow.
+  const dissolveItem = (target: Parameters<typeof workspaceMenuItems>[0]["state"]) => workspaceMenuItems(
+    { state: target, options: { canWrite: true } },
+    { kind: "table-activity", activityId: "A-1", anchor: {} as HTMLElement },
+  ).find((item) => item.command === "edit.dissolve");
+  const rel = (id: string, predecessorId: string, successorId: string, type: "FS" | "FF") => ({
+    id, predecessorId, successorId, type, lagValue: "0", lagUnit: "d", recordRevision: 1,
+  });
+
+  // pages.txt:11287-11288: without a predecessor there is nothing to rejoin, and the row
+  // says which half is missing instead of a blanket "unavailable".
+  const bare = dissolveItem(lonely);
+  assert.equal(bare?.disabled, true, "the route cannot answer yet, so the row stays disabled");
+  assert.match(bare?.reason ?? "", /with a predecessor/);
+
+  // A predecessor and no successor is still refused, and the sentence names the successor.
+  const predOnly = withRelationships(lonely, [rel("R-P", "A-2", "A-1", "FS")]);
+  assert.match(dissolveItem(predOnly)?.reason ?? "", /with a successor/);
+  assert.doesNotMatch(dissolveItem(predOnly)?.reason ?? "", /with a predecessor/);
+
+  // Both halves: Help would enable the command, so the reason now carries the measured
+  // server cause rather than the selection rule (dissolve_routes.py:35-38).
+  const both = withRelationships(lonely, [
+    rel("R-P", "A-2", "A-1", "FS"),
+    rel("R-S", "A-1", "B-1", "FF"),
+  ]);
+  assert.match(dissolveItem(both)?.reason ?? "", /route is unreachable/);
+  assert.doesNotMatch(dissolveItem(both)?.reason ?? "", /WBS band/);
 });

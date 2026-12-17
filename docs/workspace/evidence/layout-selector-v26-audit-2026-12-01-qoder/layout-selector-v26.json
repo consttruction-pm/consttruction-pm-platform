@@ -1,0 +1,145 @@
+{
+  "contract": "cubi-layout-selector-v26.v1",
+  "baseUrl": "http://127.0.0.1:4235",
+  "gitHead": "535a915abbf0e9eef6d212a921447ba13e8ceb11",
+  "testedCodeSha": "535a915abbf0e9eef6d212a921447ba13e8ceb11",
+  "evidenceCommitSha": null,
+  "capturedAt": "2026-12-01T07:24:20.876Z",
+  "scenarios": [
+    {
+      "id": "01",
+      "name": "Classic Schedule Layout",
+      "status": "pass",
+      "at": "2026-12-01T07:24:37.094Z",
+      "scope": "Project layout · r8",
+      "columns": 8
+    },
+    {
+      "id": "02",
+      "name": "گزینه‌های منو فقط از چیدمان‌های ذخیره‌شدهٔ همان پروژه می‌آیند",
+      "status": "pass",
+      "at": "2026-12-01T07:24:38.714Z",
+      "options": [
+        {
+          "scope": "project",
+          "name": "Classic Schedule Layout",
+          "meta": "Project layout · r8",
+          "checked": "true"
+        }
+      ],
+      "saveAs": "Save a copy under its own layout name"
+    },
+    {
+      "id": "03",
+      "name": "Field team view",
+      "status": "pass",
+      "at": "2026-12-01T07:24:46.329Z",
+      "revision": 0,
+      "columns": 8
+    },
+    {
+      "id": "04",
+      "name": "بازکردن چیدمان پروژه، جدول را پیش‌نمایش می‌دهد و Cancel آن را دقیقاً بازمی‌گرداند",
+      "status": "pass",
+      "at": "2026-12-01T07:24:59.885Z",
+      "hiddenColumnId": "activity.remaining_duration",
+      "userColumns": 7,
+      "projectColumns": 8
+    },
+    {
+      "id": "05",
+      "name": "Apply و بازخوانی صفحه، چیدمان انتخاب‌شده را برای همان کاربر و پروژه بازمی‌گرداند",
+      "status": "pass",
+      "at": "2026-12-01T07:25:43.605Z",
+      "project": "Classic Schedule Layout",
+      "user": "Field team view"
+    },
+    {
+      "id": "06",
+      "name": "Save نسخهٔ ذخیره‌شده را واقعاً افزایش می‌دهد و دادهٔ زمان‌بندی را تغییر نمی‌دهد",
+      "status": "pass",
+      "at": "2026-12-01T07:25:53.251Z",
+      "beforeRevision": 1,
+      "afterRevision": 2,
+      "rows": 255
+    },
+    {
+      "id": "07",
+      "name": "هر پروژه چیدمان و کاتالوگ خودش را دارد و انتخاب کاربر بین پروژه‌ها نشت نمی‌کند",
+      "status": "pass",
+      "at": "2026-12-01T07:26:23.785Z",
+      "projectBefore": "Field team view",
+      "nse": "Classic Schedule Layout",
+      "restored": "Field team view"
+    },
+    {
+      "id": "08",
+      "name": "رابط راست‌به‌چپ، انتخاب‌کننده را بدون شکستن چیدمان نمایش می‌دهد",
+      "status": "pass",
+      "at": "2026-12-01T07:26:31.367Z",
+      "direction": "rtl",
+      "options": 2
+    },
+    {
+      "0": {
+        "width": 1280,
+        "height": 720,
+        "selectorHeight": 24,
+        "menuWithinViewport": true
+      },
+      "1": {
+        "width": 1366,
+        "height": 768,
+        "selectorHeight": 24,
+        "menuWithinViewport": true
+      },
+      "2": {
+        "width": 1920,
+        "height": 1080,
+        "selectorHeight": 24,
+        "menuWithinViewport": true
+      },
+      "id": "09",
+      "name": "در سه وضوح 1280×720 و 1366×768 و 1920×1080 کنترل دیده می‌شود و منو داخل صفحه می‌ماند",
+      "status": "pass",
+      "at": "2026-12-01T07:26:39.390Z"
+    },
+    {
+      "id": "10",
+      "name": "Rename، Export و Import یک پروندهٔ چیدمان واقعی می‌سازند و دادهٔ پروژه را تغییر نمی‌دهند",
+      "status": "pass",
+      "at": "2026-12-01T07:26:52.549Z",
+      "renamed": "Field crew layout",
+      "download": "Field-crew-layout.cubi-layout.json",
+      "imported": "Imported crew layout",
+      "revision": 4,
+      "rows": 255
+    },
+    {
+      "id": "11",
+      "name": "تغییر گروه‌بندی بدون Save وضعیت ذخیره‌نشده نشان می‌دهد و Save آن را منتشر می‌کند",
+      "status": "fail",
+      "at": "2026-12-01T07:26:53.977Z",
+      "error": "Error: ASSERTION_FAILED: group mode did not accept none\n    at assert (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/layout-selector-v26.mjs:40:25)\n    at setGroupBy (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/layout-selector-v26.mjs:132:3)\n    at async file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/layout-selector-v26.mjs:749:7\n    at async scenario (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/layout-selector-v26.mjs:51:22)\n    at async main (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/layout-selector-v26.mjs:743:5)"
+    }
+  ],
+  "screenshots": [
+    "01-default-layout-selector.png",
+    "02-layout-catalogue.png",
+    "03-saved-user-layout.png",
+    "04-layout-preview.png",
+    "05-user-layout-after-reload.png",
+    "06-saved-revision.png",
+    "07-second-project.png",
+    "08-rtl-layout-selector.png",
+    "09-layout-selector-1280x720.png",
+    "09-layout-selector-1366x768.png",
+    "09-layout-selector-1920x1080.png",
+    "10-layout-export.png",
+    "11-layout-import.png"
+  ],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "finishedAt": "2026-12-01T07:26:53.977Z"
+}

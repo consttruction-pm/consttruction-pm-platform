@@ -1,0 +1,4 @@
+PACKAGE_PATHS ['C:\\Users\\SAAM FF\\Documents\\GitHub\\cubi-line3-sch007\\src\\construction_pm', 'C:\\Users\\SAAM FF\\Documents\\GitHub\\consttruction-pm-platform\\src\\construction_pm']
+MODULE_ORIGIN_activity_master_repository=C:\Users\SAAM FF\Documents\GitHub\cubi-line3-sch007\src\construction_pm\activity_master_repository.py
+MODULE_ORIGIN_p6_workspace_presentation=C:\Users\SAAM FF\Documents\GitHub\cubi-line3-sch007\src\construction_pm\p6_workspace_presentation.py
+MODULE_ORIGIN_preview_runtime=C:\Users\SAAM FF\Documents\GitHub\cubi-line3-sch007\src\construction_pm\preview\runtime.py

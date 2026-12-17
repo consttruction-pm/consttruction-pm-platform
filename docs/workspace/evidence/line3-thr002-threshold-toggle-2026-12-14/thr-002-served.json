@@ -1,0 +1,139 @@
+{
+  "witness": "thr-002-served",
+  "port": 4192,
+  "tested_code_sha": "bd9610374",
+  "project_id": "preview-rps-01",
+  "threshold_id": "THR-W26-035010",
+  "generated_issue_id": "THR-THR-W26-035010-R1",
+  "ran_at": "2026-12-14T03:50:11.262176+00:00",
+  "steps": [
+    {
+      "step": "login-as-admin",
+      "pass": true,
+      "status": 303
+    },
+    {
+      "step": "project-under-test",
+      "pass": true,
+      "project_id": "preview-rps-01",
+      "visible": 5
+    },
+    {
+      "step": "seed-open-issue-created",
+      "pass": true,
+      "status": 200,
+      "code": null,
+      "kind": "p6_issue",
+      "issue_id": "SEED-035010"
+    },
+    {
+      "step": "threshold-created-active",
+      "pass": true,
+      "status": 200,
+      "code": null,
+      "revision": 1
+    },
+    {
+      "step": "first-monitor-raises-an-issue",
+      "pass": true,
+      "status": 200,
+      "level": "issue",
+      "generated_issue_id": "THR-THR-W26-035010-R1",
+      "observed": "1"
+    },
+    {
+      "step": "register-lists-the-generated-issue",
+      "pass": true,
+      "generated_issue_id": "THR-THR-W26-035010-R1",
+      "register": [
+        "SEED-035010",
+        "THR-THR-W26-035010-R1"
+      ]
+    },
+    {
+      "step": "repeat-monitor-keeps-the-level-but-no-duplicate-issue",
+      "pass": true,
+      "status": 200,
+      "level": "issue",
+      "generated_issue_id": null
+    },
+    {
+      "step": "status-editor-disable-patches-inactive",
+      "pass": true,
+      "status": 200,
+      "code": null,
+      "stored_status": "inactive",
+      "revision": 2
+    },
+    {
+      "step": "disabled-monitor-generates-nothing",
+      "pass": true,
+      "status": 400,
+      "code": "THRESHOLD_INACTIVE",
+      "category": null
+    },
+    {
+      "step": "no-run-recorded-while-disabled",
+      "pass": true,
+      "status": 200,
+      "runs": [
+        "issue",
+        "issue"
+      ]
+    },
+    {
+      "step": "historical-issues-stay-listed-while-disabled",
+      "pass": true,
+      "generated_issue_id": "THR-THR-W26-035010-R1",
+      "register": [
+        "SEED-035010",
+        "THR-THR-W26-035010-R1"
+      ]
+    },
+    {
+      "step": "status-editor-enable-patches-active",
+      "pass": true,
+      "status": 200,
+      "stored_status": "active",
+      "revision": 3
+    },
+    {
+      "step": "monitoring-resumes-after-re-enable",
+      "pass": true,
+      "status": 200,
+      "level": "issue",
+      "run_sequence": 3,
+      "generated_issue_id": null
+    },
+    {
+      "step": "delete-removes-the-threshold",
+      "pass": true,
+      "status": 200,
+      "code": null
+    },
+    {
+      "step": "delete-removes-the-generated-issue-from-the-register",
+      "pass": true,
+      "generated_issue_id": "THR-THR-W26-035010-R1",
+      "register": [
+        "SEED-035010"
+      ]
+    },
+    {
+      "step": "run-history-left-with-the-threshold",
+      "pass": true,
+      "status": 404,
+      "code": "THRESHOLD_NOT_FOUND"
+    },
+    {
+      "step": "seed-issue-cleaned-up",
+      "pass": true,
+      "status": 200,
+      "code": null,
+      "register": []
+    }
+  ],
+  "failures": [],
+  "passed": 17,
+  "total": 17
+}

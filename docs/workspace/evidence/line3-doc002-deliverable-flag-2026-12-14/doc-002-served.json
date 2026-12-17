@@ -1,0 +1,187 @@
+{
+  "witness": "doc-002-served",
+  "port": 4196,
+  "database": "C:\\Users\\SAAM FF\\AppData\\Local\\cubi-gates\\doc002-witness-served-tenth.sqlite3",
+  "tested_code_sha": "e83f19e0a",
+  "project_id": "preview-rps-01",
+  "document_plain": "DOC-W26-PLAIN-211447",
+  "document_flag": "DOC-W26-FLAG-211447",
+  "legacy_surgery": {
+    "performed": true,
+    "stored_keys": [
+      "content_hash",
+      "deliverable",
+      "document_id",
+      "linked_entity_refs",
+      "project_id",
+      "resource_type",
+      "status",
+      "storage_ref",
+      "tenant_id",
+      "title"
+    ]
+  },
+  "ran_at": "2026-12-14T21:14:49.675828+00:00",
+  "steps": [
+    {
+      "step": "login-as-admin",
+      "pass": true,
+      "status": 303
+    },
+    {
+      "step": "project-under-test",
+      "pass": true,
+      "project_id": "preview-rps-01",
+      "visible": 5
+    },
+    {
+      "step": "create-without-flag-defaults-false",
+      "pass": true,
+      "status": 200,
+      "code": null,
+      "deliverable": false,
+      "keys_have_flag": true,
+      "revision": 1
+    },
+    {
+      "step": "create-with-flag-true",
+      "pass": true,
+      "status": 200,
+      "code": null,
+      "deliverable": true
+    },
+    {
+      "step": "create-with-string-flag-refused",
+      "pass": true,
+      "status": 400,
+      "code": "DOCUMENT_REQUEST_INVALID",
+      "register": [
+        "DOC-W26-FLAG-211447",
+        "DOC-W26-PLAIN-211447"
+      ]
+    },
+    {
+      "step": "list-unfiltered-shows-both",
+      "pass": true,
+      "status": 200,
+      "records": {
+        "DOC-W26-FLAG-211447": true,
+        "DOC-W26-PLAIN-211447": false
+      }
+    },
+    {
+      "step": "list-filter-true-only-deliverable",
+      "pass": true,
+      "status": 200,
+      "records": [
+        [
+          "DOC-W26-FLAG-211447",
+          true
+        ]
+      ]
+    },
+    {
+      "step": "list-filter-false-only-plain",
+      "pass": true,
+      "status": 200,
+      "records": [
+        [
+          "DOC-W26-PLAIN-211447",
+          false
+        ]
+      ]
+    },
+    {
+      "step": "list-filter-non-boolean-refused",
+      "pass": true,
+      "status": 400,
+      "code": "DOCUMENT_REQUEST_INVALID"
+    },
+    {
+      "step": "list-filter-combines-with-search",
+      "pass": true,
+      "yes": [
+        [
+          "DOC-W26-FLAG-211447",
+          true
+        ]
+      ],
+      "no": []
+    },
+    {
+      "step": "metadata-edit-toggles-flag",
+      "pass": true,
+      "status": 200,
+      "code": null,
+      "deliverable": true,
+      "revision": 2,
+      "events_before": [
+        "created"
+      ]
+    },
+    {
+      "step": "flag-edit-lands-an-updated-event",
+      "pass": true,
+      "status": 200,
+      "events": [
+        "created",
+        "updated"
+      ]
+    },
+    {
+      "step": "replay-with-flipped-flag-refused",
+      "pass": true,
+      "status": 409,
+      "code": "DOCUMENT_IDEMPOTENCY_KEY_REUSE",
+      "stored_flag": true,
+      "stored_revision": 2,
+      "read_status": 200
+    },
+    {
+      "step": "status-transition-carries-flag-forward",
+      "pass": true,
+      "status": 200,
+      "code": null,
+      "status_after": "submitted",
+      "flag_after": true
+    },
+    {
+      "step": "legacy-row-without-key-reads-false",
+      "pass": true,
+      "status": 200,
+      "stored_keys_before_edit": [
+        "content_hash",
+        "deliverable",
+        "document_id",
+        "linked_entity_refs",
+        "project_id",
+        "resource_type",
+        "status",
+        "storage_ref",
+        "tenant_id",
+        "title"
+      ],
+      "deliverable": false,
+      "key_in_body": true
+    },
+    {
+      "step": "legacy-row-filters-as-plain",
+      "pass": true,
+      "yes": [
+        [
+          "DOC-W26-PLAIN-211447",
+          true
+        ]
+      ],
+      "no": [
+        [
+          "DOC-W26-FLAG-211447",
+          false
+        ]
+      ]
+    }
+  ],
+  "failures": [],
+  "passed": 16,
+  "total": 16
+}

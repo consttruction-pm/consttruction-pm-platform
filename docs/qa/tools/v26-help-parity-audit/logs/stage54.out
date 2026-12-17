@@ -1,0 +1,5 @@
+SPEC_EXIT=1 log=C:/Users/SAAM FF/Documents/Qoder/2026-12-01/23d99f44/repo/docs/qa/tools/v26-help-parity-audit/logs/stage54-workspace-responsive-v26.log
+    at assert (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/workspace-responsive-v26.mjs:70:25)
+    at file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/workspace-responsive-v26.mjs:501:7
+    at async scenario (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/workspace-responsive-v26.mjs:81:22)
+    at async main (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/workspace-responsive-v26.mjs:487:5)

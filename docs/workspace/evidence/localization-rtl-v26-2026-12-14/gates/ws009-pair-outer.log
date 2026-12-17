@@ -1,0 +1,12 @@
+PAIR START 15:52:39 head=57948727d7bdeb967918d1285071ca3afe1794fa
+127.0.0.1 - [14/Dec/2026 19:25:44] "GET /api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions HTTP/1.1" 200 53
+127.0.0.1 - [14/Dec/2026 19:25:44] "GET /api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW HTTP/1.1" 200 846
+WITNESS33 rc=0 at 15:56:10
+parked md5: a5aec47b04babaf9fd16f0132968d5d6 markers=0
+127.0.0.1 - [14/Dec/2026 19:29:03] "GET /api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions HTTP/1.1" 200 53
+127.0.0.1 - [14/Dec/2026 19:29:03] "GET /api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW HTTP/1.1" 200 846
+WITNESS34 rc=1 at 15:59:13
+apps/web/styles.css: OK
+apps/web/public/styles.css: OK
+WORK-TREE clean after restore
+PAIR DONE 15:59:21

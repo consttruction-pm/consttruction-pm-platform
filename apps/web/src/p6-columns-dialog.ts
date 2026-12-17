@@ -218,6 +218,32 @@ export function updateColumnDraft(
   return { ...draft, columns };
 }
 
+/**
+ * Edit Column width bounds.
+ *
+ * Engineering Help G57530-01, Edit Column dialog box, printed page 58: "Width:
+ * The column's width in pixels. Change the width by choosing a number from 10
+ * to 1000." The same paragraph limits the effect: "The changes you specify
+ * apply to the current layout or dialog box only", which is why the value is
+ * written into the open draft instead of onto every layout.
+ */
+export const EDIT_COLUMN_WIDTH_MIN = 10;
+export const EDIT_COLUMN_WIDTH_MAX = 1000;
+
+/** A typed width outside the printed range is pulled back inside it. */
+export function clampEditColumnWidth(value: unknown): number | undefined {
+  // A cleared field submits an empty string, and Number("") is 0. Collapsing the
+  // column to the minimum because the field happens to be blank is not a width
+  // an administrator chose, so blank means "leave this column as it is".
+  if (typeof value === "string" && value.trim() === "") return undefined;
+  const numeric = Number(value);
+  if (!Number.isFinite(numeric)) return undefined;
+  return Math.min(
+    EDIT_COLUMN_WIDTH_MAX,
+    Math.max(EDIT_COLUMN_WIDTH_MIN, Math.round(numeric)),
+  );
+}
+
 /** Restore the default title while keeping width/alignment from the draft. */
 export function restoreDefaultTitle(draft: P6ColumnsDraft, fieldId: string): P6ColumnsDraft {
   return updateColumnDraft(draft, fieldId, { label: undefined });
@@ -590,6 +616,8 @@ export function openP6ColumnsDialog(options: P6ColumnsDialogOptions): void {
     const defaultTitle = defaultColumnTitle(draft, column);
     const editor = document.createElement("dialog");
     editor.className = "cp-desktop-dialog cp-edit-column-dialog";
+    // Help G57530-01 p.58: the Width field chooses "a number from 10 to 1000",
+    // and the specified changes "apply to the current layout or dialog box only".
     editor.dataset.p6EditColumnDialog = "";
     editor.innerHTML = `<form method="dialog" data-edit-column-form>
       <h2>${esc(ui.editColumn.replace("…", ""))}</h2>
@@ -598,7 +626,7 @@ export function openP6ColumnsDialog(options: P6ColumnsDialogOptions): void {
       </label>
       <p class="cp-dialog-note">${esc(ui.defaultTitle)}: <strong data-edit-default-title>${esc(defaultTitle)}</strong></p>
       <label class="cp-dialog-row"><span>${esc(ui.width)}</span>
-        <input type="number" name="width" min="40" max="800" step="1" value="${esc(String(Math.round(column.width)))}">
+        <input type="number" name="width" min="${EDIT_COLUMN_WIDTH_MIN}" max="${EDIT_COLUMN_WIDTH_MAX}" step="1" value="${esc(String(Math.round(column.width)))}">
       </label>
       <label class="cp-dialog-row"><span>${esc(ui.alignment)}</span>
         <select name="alignment">
@@ -634,11 +662,13 @@ export function openP6ColumnsDialog(options: P6ColumnsDialogOptions): void {
       if (!form) return;
       const data = new FormData(form);
       const rawTitle = String(data.get("title") ?? "").trim();
-      const widthValue = Number(data.get("width"));
+      const widthValue = data.get("width");
       const alignment = data.get("alignment");
       draft = updateColumnDraft(draft, fieldId, {
         label: rawTitle && rawTitle !== defaultTitle ? rawTitle : undefined,
-        width: Number.isFinite(widthValue) ? Math.min(800, Math.max(40, Math.round(widthValue))) : column.width,
+        // The typed width is pulled back inside the printed 10-1000 range and
+        // lands on this draft only, never on the other layouts (p.58).
+        width: clampEditColumnWidth(widthValue) ?? column.width,
         alignment: alignment === "center" || alignment === "end" ? alignment : "start",
       });
       if (editor.open) editor.close();

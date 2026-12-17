@@ -1,0 +1,35 @@
+head=15431cb6aac0cfead1d32e66bf8f8a56b3e7df07
+tree=0a978fbe881c733df80e8af808792374dbdbbcf2
+main_tip=f30c00432
+=== leg A: live DSN (2026-12-16T14:35:03Z) ===
+........................................................................ [ 44%]
+........................................................................ [ 89%]
+.................                                                        [100%]
+161 passed in 788.32s (0:13:08)
+LEG_A_EXIT=0
+=== leg B: no DSN control (2026-12-16T14:48:18Z) ===
+......s...............sss............................................... [ 44%]
+........................................................................ [ 89%]
+.................                                                        [100%]
+=========================== short test summary info ===========================
+SKIPPED [1] tests\test_migrations_summary_register.py:229: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [3] tests\test_summarize_postgres.py:520: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+157 passed, 4 skipped in 685.34s (0:11:25)
+LEG_B_EXIT=0
+
+NOTE_AT: 2026-12-16T15:04:59.986Z (measured, not remembered)
+driver_death=tools005-merge4-python.sh was killed by the tool that launched it at its 25-minute limit, after
+  LEG_B_EXIT=0 was written but before the scripts python_done= line and its .done marker. Both legs above are
+  complete; the compile leg had not started. That leg is re-run alone in tools005-merge4-compile-leg.sh and
+  recorded in tools005-merge4-compile-sweep.txt; the truncated first attempt is kept untouched as
+  tools005-merge4-compile-sweep.truncated-by-tool-timeout.txt.
+leg_C_result=COMPILE_EXIT=0 over py_files=1480 (scope: the whole src and tests trees,
+  which is a different scope from the 44-file delta union merge 2 reported; both heads are 15431cb6a.)
+node_set_parity=leg A 161 passed / 0 skipped against leg B 157 passed / 4 skipped over the same five files,
+  so the two legs name the same 161 tests and the 4 live witnesses in leg A are the DSN doing it:
+  tests\test_migrations_summary_register.py:229 x1 — CONSTRUCTION_PM_POSTGRES_DSN is not configured
+  tests\test_summarize_postgres.py:520 x3 — CONSTRUCTION_PM_POSTGRES_DSN is not configured
+files=tests/test_migrations_summary_register.py tests/test_summarize_postgres.py
+  tests/test_postgres_administration_store.py tests/test_admin_general_options_v26.py tests/test_summarize_periods_v26.py
+  (the list lives in tools/tools005-merge4-python.sh; merge 3s leg A named three families and reported 45 tests, so
+  161 is a wider set, not a larger count of the same set)

@@ -1,0 +1,45 @@
+{
+  "contract": "cubi-assignments-v26.v1",
+  "baseUrl": "http://127.0.0.1:4512",
+  "gitHead": "1a67c02a07eba29da3ad84a06e2296c7e7b287c4",
+  "testedCodeSha": "c7d356ee0a2d6d6ff6232a145c11da17a0a71d02",
+  "evidenceCommitSha": null,
+  "capturedAt": "2026-12-01T09:11:50.799Z",
+  "createdAssignmentIds": [
+    "AS-D2B-MX4H9Y1M-A",
+    "AS-D2B-MX4H9Y1M-B",
+    "AS-D2B-MX4H9Y1M-C"
+  ],
+  "scenarios": [
+    {
+      "columns": [
+        "assignment",
+        "activity",
+        "resource",
+        "role",
+        "units",
+        "unit",
+        "plannedCost",
+        "currency"
+      ],
+      "id": "01",
+      "name": "پنجرهٔ تخصیص‌ها ثبت خالی، هشت ستون پیش‌فرض و گروه‌بندی «هیچ» را از API نشان می‌دهد",
+      "status": "pass",
+      "at": "2026-12-01T09:11:57.415Z"
+    },
+    {
+      "error": "Error: ASSERTION_FAILED: input target not found: [data-assignment-form] input[name=\"resource-id\"]\n    at assert (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/preview-e2e.mjs:62:25)\n    at Page.setInput (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/preview-e2e.mjs:2255:5)\n    at async fillAssignmentForm (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/assignments-v26.mjs:240:3)\n    at async createAssignment (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/assignments-v26.mjs:252:22)\n    at async file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/assignments-v26.mjs:368:19\n    at async scenario (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/assignments-v26.mjs:62:22)\n    at async main (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/assignments-v26.mjs:367:5)",
+      "id": "02",
+      "name": "ایجاد تخصیص از فرم واقعی، خواندن دوباره از API و انتخاب پایدار سطر",
+      "status": "fail",
+      "at": "2026-12-01T09:11:57.682Z"
+    }
+  ],
+  "screenshots": [
+    "01-empty-register.png"
+  ],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "finishedAt": "2026-12-01T09:11:57.682Z"
+}

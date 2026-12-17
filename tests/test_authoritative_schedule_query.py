@@ -706,6 +706,8 @@ def test_query_exposes_negative_float_diagnostic_in_fact_and_explanation():
     check = fact.data["schedule_check"]
     assert check["contract_version"] == "p6-schedule-check.v1"
     assert check["snapshot_id"] == "S-NF-FACT"
+    # The denominators the Check Schedule report divides by (Help p.34).
+    assert check["population"] == {"activities": 2, "relationships": 0}
     assert check["counts"] == {
         "total": 5,
         "ERROR": 0,

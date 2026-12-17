@@ -125,9 +125,10 @@ def _build_app(connection: sqlite3.Connection, *, wire_resources: bool):
         spread_service = P6ResourceSpreadApplicationService(
             SQLiteP6ResourceSpreadRepository(connection), manager
         )
+        resource_repository = SQLiteP6ResourceRepository(connection)
         options = {
             "p6_resource_api": P6ResourceAPI(
-                SQLiteP6ResourceRepository(connection),
+                resource_repository,
                 policy,
                 calendar_repository,
             ),
@@ -135,7 +136,7 @@ def _build_app(connection: sqlite3.Connection, *, wire_resources: bool):
                 assignment_service, period_service, spread_service, policy
             ),
             "resource_write_api": P6ResourceWriteAPI(
-                period_service, policy, assignment_service=assignment_service
+                period_service, policy, resource_repository, assignment_service=assignment_service
             ),
             # The composition seam builds the persisted leveling resolver from
             # the read API plus these exact calendar repositories, so the
@@ -239,4 +240,68 @@ def test_wired_composition_persists_resources_and_assignments_over_http():
     )
     assert status.startswith("200"), fetched
     assert fetched["assignment"] == assignment["assignment"]
+    connection.close()
+
+
+def test_patch_assignment_is_reachable_and_honors_append_only_edits():
+    connection = sqlite3.connect(":memory:")
+    app = _build_app(connection, wire_resources=True)
+
+    _request(
+        app,
+        "POST",
+        "/api/projects/p1/p6/resources",
+        {
+            "resource_id": "R-CREW",
+            "name": "Civil crew",
+            "resource_type": "labor",
+            "unit_of_measure": "crew",
+        },
+    )
+    payload = {
+        "contract_version": "p6-resource-write-api.v1",
+        "assignment_id": "AS-CREW-1",
+        "activity_id": "A-1",
+        "resource_id": "R-CREW",
+        "units": "40",
+        "unit": "labor-unit",
+        "is_driving": True,
+        "units_per_time": "8",
+        "units_per_time_period": "day",
+        "hours_per_units_time_period": "8",
+    }
+    status, created = _request(
+        app, "POST", "/api/projects/p1/p6/resource-assignments", payload
+    )
+    assert status.startswith("200"), created
+
+    # An identical PATCH is an idempotent acknowledgement, never a 404.
+    status, patched = _request(
+        app,
+        "PATCH",
+        "/api/projects/p1/p6/resource-assignments/AS-CREW-1",
+        {"units": "40"},
+    )
+    assert status.startswith("200"), patched
+    assert patched["assignment"]["units"] == "40"
+
+    # A content change is the same append-only conflict POST reports.
+    status, conflict = _request(
+        app,
+        "PATCH",
+        "/api/projects/p1/p6/resource-assignments/AS-CREW-1",
+        {"units": "50"},
+    )
+    assert status.startswith("409"), conflict
+    assert conflict["code"] == "IMMUTABLE_RESOURCE_ASSIGNMENT"
+
+    # A missing id is a domain not-found, not a route-not-found.
+    status, missing = _request(
+        app,
+        "PATCH",
+        "/api/projects/p1/p6/resource-assignments/AS-NOPE",
+        {"units": "8"},
+    )
+    assert status.startswith("404"), missing
+    assert missing["code"] == "P6_RESOURCE_ASSIGNMENT_NOT_FOUND"
     connection.close()

@@ -1,0 +1,7 @@
+=== generated artifacts re-checked AFTER the documentation edits (head 71def6ad2, tracked delta vs HEAD: docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md, docs/workspace/evidence/tools005-summary-periods-2026-12-16/summary.md) ===
+CHECK OK: 26 shortcut rows match DESKTOP_SHORTCUTS.
+SHORTCUT_CHECK_EXIT=0
+toolbar parity matches the register: 139 Help rows, 139 verdicts.
+TOOLBAR_CHECK_EXIT=0
+coverage ledger matches its inputs: 974 Help topics.
+MATRIX_CHECK_EXIT=0

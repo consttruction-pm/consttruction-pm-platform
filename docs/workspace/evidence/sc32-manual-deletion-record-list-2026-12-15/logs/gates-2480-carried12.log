@@ -1,0 +1,37 @@
+start 2026-12-16T15:52:18Z tree=e801fc8629f6d703d2b49103034c541f76e7cb30
+head 43a556b5affdbbe5ec3af00224b9d7c6728a6f61 dirty=no
+origin/main 2ebd6b34b inside this head: yes (main commits this head lacks: 0)
+leg binaries: A=C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\python.exe | E=C:\Program Files\nodejs\npm.CMD | F=C:\Program Files\nodejs\npx.CMD | G=C:\Program Files\nodejs\npm.CMD
+2026-12-16T15:52:18Z WAIT free=1.76GB load=77% floor=2.66 streak=0
+2026-12-16T15:53:18Z WAIT free=2.40GB load=69% floor=2.66 streak=0
+2026-12-16T15:54:18Z WAIT free=1.62GB load=79% floor=2.66 streak=0
+2026-12-16T15:55:19Z WAIT free=1.77GB load=77% floor=2.66 streak=0
+2026-12-16T15:56:19Z WAIT free=2.06GB load=73% floor=2.66 streak=0
+2026-12-16T15:57:19Z WAIT free=1.54GB load=80% floor=2.66 streak=0
+2026-12-16T15:58:19Z WAIT free=1.79GB load=77% floor=2.66 streak=0
+2026-12-16T15:59:20Z WAIT free=1.16GB load=85% floor=2.66 streak=0
+2026-12-16T16:00:20Z WAIT free=1.66GB load=79% floor=2.66 streak=0
+2026-12-16T16:01:20Z WAIT free=1.75GB load=77% floor=2.66 streak=0
+2026-12-16T16:02:20Z WAIT free=1.72GB load=78% floor=2.66 streak=0
+2026-12-16T16:03:20Z WAIT free=1.77GB load=77% floor=2.66 streak=0
+2026-12-16T16:04:20Z WAIT free=1.88GB load=76% floor=2.66 streak=0
+2026-12-16T16:05:20Z WAIT free=1.15GB load=85% floor=2.66 streak=0
+2026-12-16T16:06:20Z WAIT free=1.84GB load=76% floor=2.66 streak=0
+2026-12-16T16:07:20Z WAIT free=1.44GB load=81% floor=2.66 streak=0
+2026-12-16T16:08:20Z WAIT free=2.08GB load=73% floor=2.66 streak=0
+2026-12-16T16:09:20Z WAIT free=2.37GB load=70% floor=2.66 streak=0
+2026-12-16T16:10:20Z WAIT free=1.85GB load=76% floor=2.66 streak=0
+2026-12-16T16:11:20Z WAIT free=1.88GB load=76% floor=2.66 streak=0
+2026-12-16T16:12:20Z WAIT free=2.47GB load=68% floor=2.66 streak=0
+2026-12-16T16:13:21Z WAIT free=2.70GB load=65% floor=2.66 streak=0
+2026-12-16T16:14:21Z WAIT free=1.30GB load=83% floor=2.66 streak=1
+2026-12-16T16:15:21Z WAIT free=1.15GB load=85% floor=2.66 streak=0
+2026-12-16T16:16:21Z WAIT free=1.60GB load=79% floor=2.66 streak=0
+2026-12-16T16:17:21Z WAIT free=1.89GB load=76% floor=2.66 streak=0
+2026-12-16T16:18:21Z WAIT free=1.38GB load=82% floor=2.66 streak=0
+2026-12-16T16:19:21Z WAIT free=1.56GB load=80% floor=2.66 streak=0
+2026-12-16T16:20:22Z WAIT free=1.26GB load=84% floor=2.66 streak=0
+2026-12-16T16:21:22Z WAIT free=1.49GB load=81% floor=2.66 streak=0
+2026-12-16T16:22:22Z WAIT free=1.94GB load=75% floor=2.66 streak=0
+2026-12-16T16:23:22Z WAIT free=1.03GB load=87% floor=2.66 streak=0
+NOTE 2026-12-16T19:22:51Z superseded: replaced at 16:24Z by carried13 on the same head, relaunched so the queue runs the lag-tier runner. This lane declared head 43a556b5a; the log's own line says origin/main 2ebd6b34b was inside it: yes. It queued 31 min across 32 WAIT lines, took 0 RAM windows, started 0 legs and wrote 0 NOBIN lines; so no `legX_exit=` marker was owed and none is claimed. Readings ranged 1.03-2.70 GB against the 2.66 GB floor, 1 of 32 readings at or above it; the chain releases on a streak, so readings that met the floor are not windows it declined. The floor was never lowered by this tool and no sibling process was touched by it. Last line: '2026-12-16T16:23:22Z WAIT free=1.03GB load=87% floor=2.66 streak=0'.

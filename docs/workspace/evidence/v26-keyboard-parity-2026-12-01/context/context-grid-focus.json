@@ -1,0 +1,85 @@
+{
+  "baseUrl": "http://127.0.0.1:53145",
+  "precondition": "activity grid cell focused",
+  "results": [
+    {
+      "row": "K115",
+      "sequence": "Ctrl+N",
+      "help_command": "New",
+      "precondition": "activity cell focused",
+      "page_saw_keydown": true,
+      "shell_prevented_default": true,
+      "dialogs_after": [],
+      "changes": [
+        "focus: \"TD||A100\" -> \"BODY||پوسته وب · محیط کار احراز هویت‌شدهEnglis\""
+      ],
+      "api_writes": [],
+      "native_dialogs": []
+    },
+    {
+      "row": "K116",
+      "sequence": "Ctrl+O",
+      "help_command": "Open",
+      "precondition": "activity cell focused",
+      "page_saw_keydown": true,
+      "shell_prevented_default": true,
+      "dialogs_after": [],
+      "changes": [],
+      "api_writes": [],
+      "native_dialogs": []
+    },
+    {
+      "row": "K121",
+      "sequence": "Ctrl+Z",
+      "help_command": "Undo",
+      "precondition": "activity cell focused",
+      "page_saw_keydown": true,
+      "shell_prevented_default": true,
+      "dialogs_after": [],
+      "changes": [],
+      "api_writes": [],
+      "native_dialogs": []
+    },
+    {
+      "row": "K132",
+      "sequence": "F9",
+      "help_command": "Schedule",
+      "precondition": "activity cell focused",
+      "page_saw_keydown": true,
+      "shell_prevented_default": true,
+      "dialogs_after": [],
+      "changes": [],
+      "api_writes": [],
+      "native_dialogs": []
+    },
+    {
+      "row": "K133",
+      "sequence": "Shift+F9",
+      "help_command": "Level Resources",
+      "precondition": "activity cell focused",
+      "page_saw_keydown": true,
+      "shell_prevented_default": true,
+      "dialogs_after": [],
+      "changes": [],
+      "api_writes": [],
+      "native_dialogs": []
+    },
+    {
+      "row": "K134",
+      "sequence": "Shift+F12",
+      "help_command": "Disable Auto-Reorganization",
+      "precondition": "activity cell focused",
+      "page_saw_keydown": true,
+      "shell_prevented_default": true,
+      "dialogs_after": [
+        "about"
+      ],
+      "changes": [
+        "focus: \"BODY||پوسته وب · محیط کار احراز هویت‌شدهEnglis\" -> \"BUTTON||بستن\"",
+        "dialogs: [] -> [\"about\"]"
+      ],
+      "api_writes": [],
+      "native_dialogs": []
+    }
+  ]
+}

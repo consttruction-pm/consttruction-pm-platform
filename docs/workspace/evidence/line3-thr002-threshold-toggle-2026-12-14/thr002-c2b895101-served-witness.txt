@@ -1,0 +1,20 @@
+PASS login-as-admin :: {"status": 303}
+PASS project-under-test :: {"project_id": "preview-rps-01", "visible": 5}
+PASS seed-open-issue-created :: {"status": 200, "code": null, "kind": "p6_issue", "issue_id": "SEED-030148"}
+PASS threshold-created-active :: {"status": 200, "code": null, "revision": 1}
+PASS first-monitor-raises-an-issue :: {"status": 200, "level": "issue", "generated_issue_id": "THR-THR-W26-030148-R1", "observed": "1"}
+PASS register-lists-the-generated-issue :: {"generated_issue_id": "THR-THR-W26-030148-R1", "register": ["SEED-030148", "THR-THR-W26-030148-R1"]}
+PASS repeat-monitor-keeps-the-level-but-no-duplicate-issue :: {"status": 200, "level": "issue", "generated_issue_id": null}
+PASS status-editor-disable-patches-inactive :: {"status": 200, "code": null, "stored_status": "inactive", "revision": 2}
+PASS disabled-monitor-generates-nothing :: {"status": 400, "code": "THRESHOLD_INACTIVE", "category": null}
+PASS no-run-recorded-while-disabled :: {"status": 200, "runs": ["issue", "issue"]}
+PASS historical-issues-stay-listed-while-disabled :: {"generated_issue_id": "THR-THR-W26-030148-R1", "register": ["SEED-030148", "THR-THR-W26-030148-R1"]}
+PASS status-editor-enable-patches-active :: {"status": 200, "stored_status": "active", "revision": 3}
+PASS monitoring-resumes-after-re-enable :: {"status": 200, "level": "issue", "run_sequence": 3, "generated_issue_id": null}
+PASS delete-removes-the-threshold :: {"status": 200, "code": null}
+PASS delete-removes-the-generated-issue-from-the-register :: {"generated_issue_id": "THR-THR-W26-030148-R1", "register": ["SEED-030148"]}
+PASS run-history-left-with-the-threshold :: {"status": 404, "code": "THRESHOLD_NOT_FOUND"}
+PASS seed-issue-cleaned-up :: {"status": 200, "code": null, "register": []}
+
+THR002_SERVED_SUMMARY checks=17 passed=17 failed=0
+wrote C:\Users\SAAM FF\Documents\GitHub\cubi-line3-thr002\docs\workspace\evidence\line3-thr002-threshold-toggle-2026-12-14\thr-002-served.json

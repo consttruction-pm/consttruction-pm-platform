@@ -1,0 +1,26 @@
+=== 08:01:45 en:redo-K032-multi busy=0 ===
+Help register: 136 rows, 22 direct combos, 114 hot keys, Alt menu letters: f,e,v,p,n,t,a,h
+  SKIP_BUILD=1 -> measuring the existing bundle (not a fresh-product run)
+starting isolated preview runtime (fresh SQLite, own port) ...
+runtime http://127.0.0.1:54623
+  booted: locale=fa/rtl rows=14
+--- phase en ---
+  locale pinned: en -> doc en/ltr
+  forced redo (K032) -> menu model and item dumps re-read
+  top-level menus: workspace(f) edit(e) view(v) project(p) organization(o) tools(t) help(h)
+  menu items read: 127 across 7 menus, 15 submenu rows
+  K032 Alt-E, V (Unlink Activities) -> EXECUTED_NATIVEDIALOGCONFIRM
+  administrator locale re-pinned: en -> en/ltr
+  project administrator menus: workspace(f) edit(e) view(v) project(p) organization(o) tools(t) administration(a) help(h)
+  en phase: menus 15, sequences 89, rows 114/114
+done -> C:\Users\SAAM FF\Documents\Qoder\2026-12-01\23d99f44\repo\apps\web\e2e\artifacts\stage41
+    en:redo-K032-multi exit=0
+=== 08:03:03 FINISHED ===
+assign-cascade.json
+boot-state.json
+context-menus.json
+en-DONE.json
+en-cascades.json
+reset-family.json
+runtime.json
+summary.json

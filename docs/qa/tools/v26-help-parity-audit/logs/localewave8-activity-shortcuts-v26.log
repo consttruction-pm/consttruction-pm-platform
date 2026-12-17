@@ -1,0 +1,26 @@
+[01] F1 lists the whole catalogue with a key for every row and a reason for every unavailable command
+  captured activity-shortcuts-v26\01-shortcuts-catalog-en-1440.png
+  PASS 01. F1 lists the whole catalogue with a key for every row and a reason for every unavailable command
+[02] the dialog search narrows the catalogue and clearing it restores every row
+  captured activity-shortcuts-v26\02-shortcuts-search-en-1440.png
+  PASS 02. the dialog search narrows the catalogue and clearing it restores every row
+[03] Ctrl+A selects the whole scope and Ctrl+S appends a saved layout revision
+  PASS 03. Ctrl+A selects the whole scope and Ctrl+S appends a saved layout revision
+[04] F5 re-reads the project and Insert opens the Add Activity drawer without writing
+  captured activity-shortcuts-v26\03-insert-add-activity-en-1440.png
+  PASS 04. F5 re-reads the project and Insert opens the Add Activity drawer without writing
+[05] Change captures a new chord, persists it across reload and runs the new binding; Reset restores the default
+  captured activity-shortcuts-v26\04-shortcut-rebound-en-1440.png
+  PASS 05. Change captures a new chord, persists it across reload and runs the new binding; Reset restores the default
+[06] a duplicate chord and an unusable chord are refused and never stored
+  captured activity-shortcuts-v26\05-shortcut-refused-en-1440.png
+  PASS 06. a duplicate chord and an unusable chord are refused and never stored
+[07] the dialog localises in fa/RTL at 1280×720 and fits en/LTR at 1920×1080
+  captured activity-shortcuts-v26\06-shortcuts-fa-rtl-1280.png
+  captured activity-shortcuts-v26\07-shortcuts-en-1920.png
+  PASS 07. the dialog localises in fa/RTL at 1280×720 and fits en/LTR at 1920×1080
+[08] the whole run issued no exception, console error or 5xx
+  PASS 08. the whole run issued no exception, console error or 5xx
+
+Activity shortcuts suite: 8/8 passed
+Evidence: C:\Users\SAAM FF\Documents\Qoder\2026-12-01\23d99f44\repo\docs\workspace\evidence\activity-shortcuts-v26-audit-2026-12-02-qoder-localewave8

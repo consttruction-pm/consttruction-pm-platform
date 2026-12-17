@@ -1,0 +1,18 @@
+## topic (docs/qa/tools/v26-help-parity-audit/help-topic-verdicts.tsv)  412 coordinates, 179 still flagged
+   by_tag      ABSENT=92 STALE=82 AMBIGUOUS=5
+   by_kind     path=150 shorthand=17 list=12
+   annotation  ANN_NONE=78 ANN_ABSENT=64 ANN_ELSEWHERE=21 ANN_OK=10 ANN_NA=5 ANN_NEAR=1
+   top_files   project_lifecycle_routes.py=16 workspace-activity-details.ts=13 workspace-administration.ts=12 main.ts=11 workspace-codes.ts=10 administration_persistence.py=9 workspace-desktop-shell.ts=7 administration_api.py=5 <unresolved>=5 summarize.py=5
+   disclosed_by_repair=6 (leave the number, the clause calls it stale) zero_anchor_candidates=1
+   rows_involved=84
+
+## toolbar (docs/qa/tools/v26-help-parity-audit/toolbar-verdicts.tsv)  151 coordinates, 78 still flagged
+   by_tag      ABSENT=45 STALE=32 AMBIGUOUS=1
+   by_kind     path=48 shorthand=30
+   annotation  ANN_NONE=47 ANN_ABSENT=20 ANN_ELSEWHERE=6 ANN_OK=4 ANN_NA=1
+   top_files   pages.txt=39 workspace-desktop-shell.ts=7 workspace-toolbar-registry.ts=7 project_lifecycle_routes.py=4 main.ts=4 production_composition.py=2 workspace-find.ts=2 apply-actuals-api.ts=2 administration_api.py=1 p6_code_repository.py=1
+   disclosed_by_repair=0 (leave the number, the clause calls it stale) zero_anchor_candidates=0
+   rows_involved=19
+
+NOTE corpus cites (docs/reference/help/**/pages.txt) are unverifiable by symbol harvest; they need the literal the
+row quotes to be searched in that corpus, which is a different pass from the code-anchor one above.

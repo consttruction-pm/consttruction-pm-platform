@@ -55,7 +55,7 @@ def expense(**changes: object) -> Expense:
         "wbs_id": "WBS-1",
         "cost_account_id": None,
         "expense_date": "2026-11-01",
-        "accrual_date": "2026-11-02",
+        "accrual_type": "START",
         "planned_amount": Decimal("1000.00"),
         "actual_amount": Decimal("900.00"),
         "remaining_amount": Decimal("100.00"),

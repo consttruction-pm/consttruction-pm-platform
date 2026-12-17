@@ -14,6 +14,7 @@ import {
   saveCostAccount,
   saveExpense,
   setDefaultCostAccount,
+  type ExpenseInput,
 } from "./workspace-expenses.js";
 
 const CONTEXT: ProjectContext = { tenant_id: "t1", project_id: "project-1", revision: 4 };
@@ -28,7 +29,7 @@ const EXPENSE = {
   wbs_id: "WBS-2",
   cost_account_id: "CA-CIVIL",
   expense_date: "2026-10-01",
-  accrual_date: "2026-09-30",
+  accrual_type: "START",
   planned_amount: "1250.50",
   actual_amount: null,
   remaining_amount: "1250.50",
@@ -82,7 +83,7 @@ function listEnvelope(key: "expenses" | "cost_accounts", items: readonly unknown
   return { contract_version: COST_API_VERSION, [key]: items };
 }
 
-function expenseInput(overrides: Record<string, unknown> = {}) {
+function expenseInput(overrides: Partial<ExpenseInput> = {}): ExpenseInput {
   return {
     expenseId: "EXP-100",
     name: "Concrete pump rental",
@@ -91,7 +92,7 @@ function expenseInput(overrides: Record<string, unknown> = {}) {
     wbsId: null,
     costAccountId: "CA-CIVIL",
     expenseDate: "2026-10-01",
-    accrualDate: "2026-09-30",
+    accrualType: "START",
     plannedCost: "1250.50",
     actualCost: null,
     remainingCost: "1250.50",
@@ -128,7 +129,7 @@ test("expense list reads the p6-cost-api contract and preserves stored fields", 
     wbsId: "WBS-2",
     costAccountId: "CA-CIVIL",
     expenseDate: "2026-10-01",
-    accrualDate: "2026-09-30",
+    accrualType: "START",
     plannedCost: "1250.50",
     actualCost: null,
     remainingCost: "1250.50",
@@ -168,6 +169,7 @@ test("expense list fails closed on a foreign contract or malformed row", async (
     [{ planned_amount: 12.5 }, "INVALID_EXPENSE_RECORD"],
     [{ revision: 0 }, "INVALID_EXPENSE_RECORD"],
     [{ revision: "3" }, "INVALID_EXPENSE_RECORD"],
+    [{ accrual_type: "SOMETIMES" }, "INVALID_EXPENSE_RECORD"],
   ];
   for (const [override, code] of cases) {
     const result = await loadExpenses(
@@ -189,7 +191,7 @@ test("expense create posts trimmed identity, references and decimal text", async
     wbsId: "  ",
     costAccountId: " CA-CIVIL ",
     expenseDate: "2026-10-01",
-    accrualDate: "2026-09-30",
+    accrualType: "START",
     plannedCost: " 1250.50 ",
     actualCost: null,
     remainingCost: "1250.50",
@@ -208,7 +210,7 @@ test("expense create posts trimmed identity, references and decimal text", async
     wbs_id: null,
     cost_account_id: "CA-CIVIL",
     expense_date: "2026-10-01",
-    accrual_date: "2026-09-30",
+    accrual_type: "START",
     planned_amount: "1250.50",
     actual_amount: null,
     remaining_amount: "1250.50",
@@ -240,7 +242,7 @@ test("expense edit patches the record with the expected revision", async () => {
     wbs_id: null,
     cost_account_id: "CA-CIVIL",
     expense_date: "2026-10-01",
-    accrual_date: "2026-09-30",
+    accrual_type: "START",
     planned_amount: "1250.50",
     actual_amount: null,
     remaining_amount: "1250.50",
@@ -270,6 +272,13 @@ test("expense create rejects invalid identity, category, currency and decimals w
   if (!badNumber.ok) assert.equal(badNumber.error.code, "INVALID_EXPENSE_NUMBER");
 
   assert.throws(() => buildExpensePayload(expenseInput({ plannedCost: "not-a-number" })), /INVALID_EXPENSE_NUMBER/);
+  assert.throws(
+    () => buildExpensePayload(expenseInput({ accrualType: "MIDDLE" as never })),
+    /INVALID_EXPENSE_ACCRUAL_TYPE/,
+  );
+  const accrual = await saveExpense(transport, CONTEXT, expenseInput({ accrualType: "MIDDLE" as never }));
+  assert.equal(accrual.ok, false);
+  if (!accrual.ok) assert.equal(accrual.error.code, "INVALID_EXPENSE_ACCRUAL_TYPE");
   assert.equal(log.posts.length, 0);
   assert.equal(log.patches.length, 0);
 });

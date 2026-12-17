@@ -59,7 +59,7 @@ def _expense(**overrides):
         "category": "material",
         "currency": "USD",
         "expense_date": "2026-11-01",
-        "accrual_date": "2026-11-02",
+        "accrual_type": "START",
         "planned_amount": "900.00",
         "actual_amount": "900.00",
         "remaining_amount": "0.00",

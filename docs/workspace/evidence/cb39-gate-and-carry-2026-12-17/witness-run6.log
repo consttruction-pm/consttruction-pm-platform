@@ -1,0 +1,65 @@
+# CB-39 monitor-thresholds witness pre-flight 2026-12-16T18:04:27.588Z
+# boot_sample at 2026-12-16T18:04:26.019Z free=2.35GB (taken before any subprocess)
+# pinned_sha=b96c379cbff89cd302d9c6b022182c7625accca4 head=b96c379cbff89cd302d9c6b022182c7625accca4 branch=line5/cb39-monitor-thresholds-dialog-2026-12-16 head_matches=true
+# gate_gb=2.50 free_at_preflight=2.35GB
+# porcelain lines=0 []
+# watcher_request path=C:/Users/SAAM FF/AppData/Roaming/com.qoder.app.stable/remote-control/sessions/ab035c3893eaa42ed689ffd7eed8f502/ee9c41d79577471e912998db/cb39-launch-request.json present=false
+# watcher_request (none on disk - manual launch; the sustained triple must be quoted from cb39-gate-watcher.log)
+# node=C:\Program Files\nodejs\node.exe version=v26.10.0
+# gate_wait boot series 2.35/2.32/2.35/2.27/2.24/2.22/2.28/2.27/2.28/2.25/2.24/2.22/2.22/2.28/2.19/2.28/2.29/2.28/2.31/2.30/2.28/2.25/2.25/2.21/2.28/2.76GB over up to 150s -> 2.76GB (gate stays 2.50GB)
+# witness_browser_processes=0 all_browser_processes=0 (only the profile under %TEMP%\cubi-preview-chrome- is an orphan)
+# bundle newest_src 2026-12-16T17:52:14.201Z workspace-dialog-open-state.test.ts
+# bundle main.bundle.js 2026-12-16T17:55:01.149Z 5621294 bytes
+# bundle newer than newest src : true
+# bundle tokens in served bundle: 5/5
+# harness node_check=0 scenarios=15
+# gate_wait handoff series 2.39/2.35/2.36/2.36/2.36/2.66GB over up to 60s -> 2.66GB
+# handoff_sample at 2026-12-16T18:07:31.285Z free=2.66GB
+# PREFLIGHT-OK witness may launch
+# preflight_exit=0
+[1] the served bundle carries the command and the window opens onto a register read of its own
+  captured monitor-thresholds-v26\01-opened.png
+  PASS 1. the served bundle carries the command and the window opens onto a register read of its own
+[2] Help's five control names are painted, with exactly the two window choices
+  PASS 2. Help's five control names are painted, with exactly the two window choices
+[3] Help's first choice is the default, and its date pair is empty and disabled
+  PASS 3. Help's first choice is the default, and its date pair is empty and disabled
+[4] an empty register is reported as nothing monitored, not as a pass
+  captured monitor-thresholds-v26\04-empty-register.png
+  PASS 4. an empty register is reported as nothing monitored, not as a pass
+[5] three fixtures reach the register, and Reload counts them the way the store does
+  captured monitor-thresholds-v26\05-fixtures-loaded.png
+  PASS 5. three fixtures reach the register, and Reload counts them the way the store does
+[6] clicking the new-window radio enables the pair where it is clicked, with no submit
+  PASS 6. clicking the new-window radio enables the pair where it is clicked, with no submit
+[7] a new window with no dates is refused before any write leaves the page
+  captured monitor-thresholds-v26\07-refused-missing-date.png
+  PASS 7. a new window with no dates is refused before any write leaves the page
+[8] a reversed window is refused and the register is untouched
+  captured monitor-thresholds-v26\08-refused-reversed.png
+  PASS 8. a reversed window is refused and the register is untouched
+[9] a valid window posts one monitor per active threshold and names the disabled row
+  captured monitor-thresholds-v26\09-new-window-batch.png
+  PASS 9. a valid window posts one monitor per active threshold and names the disabled row
+[10] the original choice monitors again and stops claiming a window
+  captured monitor-thresholds-v26\10-original-window-batch.png
+  PASS 10. the original choice monitors again and stops claiming a window
+[11] the draft is the dialog's own state: close/reopen keeps it, switching clears it
+  captured monitor-thresholds-v26\11-draft-survives-reopen.png
+  PASS 11. the draft is the dialog's own state: close/reopen keeps it, switching clears it
+[12] a row created outside the window appears only after Reload
+  captured monitor-thresholds-v26\12-late-row-after-reload.png
+  PASS 12. a row created outside the window appears only after Reload
+[13] a failed read leaves nothing countable and disables Monitor, while the batch that ran survives
+  captured monitor-thresholds-v26\13-failed-read.png
+  captured monitor-thresholds-v26\13-recovered.png
+  PASS 13. a failed read leaves nothing countable and disables Monitor, while the batch that ran survives
+[14] the same flow under Persian runs the same batch
+  captured monitor-thresholds-v26\14-persian-batch.png
+  PASS 14. the same flow under Persian runs the same batch
+[15] the fixtures are removed, and the run wrote only what a monitor batch writes
+  PASS 15. the fixtures are removed, and the run wrote only what a monitor batch writes
+
+Evidence: C:\Users\SAAM FF\Documents\cubi-cb39-thresholds\docs\workspace\evidence\monitor-thresholds-v26-2026-12-16\monitor-thresholds-v26.json
+status passed passed 15 failed 0 monitorPosts 7 writes 17 exceptions 0 consoleErrors 0 5xx 0 dirty 0 duplicateFrames 1
+# harness_exit=0 at 2026-12-16T18:10:51Z

@@ -1,0 +1,25 @@
+{
+  "contract": "cubi-activity-table-font-v26.v1",
+  "baseUrl": "http://127.0.0.1:4235",
+  "gitHead": "535a915abbf0e9eef6d212a921447ba13e8ceb11",
+  "testedCodeSha": "535a915abbf0e9eef6d212a921447ba13e8ceb11",
+  "evidenceCommitSha": null,
+  "capturedAt": "2026-12-01T07:09:19.163Z",
+  "scenarios": [
+    {
+      "id": "01",
+      "name": "the dialog writes font, colours and a fixed row height to the table",
+      "status": "fail",
+      "at": "2026-12-01T07:09:29.000Z",
+      "error": "Error: ASSERTION_FAILED: reset action is missing: بازنشانی به پیش‌فرض\n    at assert (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-table-font-v26.mjs:40:25)\n    at file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-table-font-v26.mjs:263:7\n    at async scenario (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-table-font-v26.mjs:51:22)\n    at async main (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-table-font-v26.mjs:255:5)\n    at async file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-table-font-v26.mjs:371:1"
+    }
+  ],
+  "screenshots": [],
+  "exceptions": [
+    "Error: ASSERTION_FAILED: reset action is missing: بازنشانی به پیش‌فرض\n    at assert (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-table-font-v26.mjs:40:25)\n    at file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-table-font-v26.mjs:263:7\n    at async scenario (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-table-font-v26.mjs:51:22)\n    at async main (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-table-font-v26.mjs:255:5)\n    at async file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-table-font-v26.mjs:371:1"
+  ],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "passed": 0,
+  "failed": 1
+}

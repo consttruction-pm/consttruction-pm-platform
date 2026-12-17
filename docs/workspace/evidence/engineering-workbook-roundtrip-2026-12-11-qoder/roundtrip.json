@@ -1,0 +1,1649 @@
+{
+  "apply": {
+    "atomic": true,
+    "created": {
+      "activities": [
+        "ACT-WB-1",
+        "ACT-WB-2",
+        "ACT-WB-3",
+        "ACT-WB-4"
+      ],
+      "assignments": [
+        "RA-WB-1",
+        "RA-WB-2"
+      ],
+      "calendars": [
+        "CAL-BARE:v1",
+        "CAL-BASE:v1",
+        "CAL-SHIFT:v1",
+        "CUBI-WB-RT-SRC-12DA4179-CAL:1",
+        "CAL-CHILD:v1"
+      ],
+      "costs": [
+        "EXP-WB-1",
+        "EXP-WB-2"
+      ],
+      "relationships": [
+        "REL-WB-1",
+        "REL-WB-2",
+        "REL-WB-3",
+        "REL-WB-4"
+      ],
+      "resources": [
+        "RES-WB-1",
+        "RES-WB-3",
+        "RES-WB-2"
+      ],
+      "wbs": [
+        "WBS-WB-A",
+        "WBS-WB-C",
+        "WBS-WB-B"
+      ]
+    },
+    "created_count": 23,
+    "http_status": 200,
+    "idempotency_key": null,
+    "replayed": false,
+    "valid": true,
+    "wbs_root": null
+  },
+  "comparison": {
+    "documented_pairs_not_as_declared": {},
+    "per_dataset": {
+      "activities": {
+        "classification": {
+          "documented_semantic_transformation": 0,
+          "exact_match": 40,
+          "unexplained_mismatch": 0,
+          "unsupported_with_explicit_warning": 0
+        },
+        "documented_pairs_not_as_declared": [],
+        "fields": [
+          "activity_id",
+          "name",
+          "activity_type",
+          "status",
+          "actual_start",
+          "expected_finish",
+          "duration_value",
+          "duration_unit",
+          "percent_complete",
+          "wbs_id"
+        ],
+        "fields_compared": 40,
+        "identity_field": "activity_id",
+        "rows_compared": 4,
+        "source_checksum": "d4c7f33882bfa75b382c552d78088e6474669db2fd67f484ec3003e828062e3e",
+        "source_only_expected": [],
+        "source_only_rows": [],
+        "source_only_unexpected": [],
+        "source_rows": 4,
+        "target_checksum": "d4c7f33882bfa75b382c552d78088e6474669db2fd67f484ec3003e828062e3e",
+        "target_only_rows": [],
+        "target_rows": 4,
+        "unexplained_examples": []
+      },
+      "assignments": {
+        "classification": {
+          "documented_semantic_transformation": 0,
+          "exact_match": 26,
+          "unexplained_mismatch": 0,
+          "unsupported_with_explicit_warning": 0
+        },
+        "documented_pairs_not_as_declared": [],
+        "fields": [
+          "assignment_id",
+          "activity_id",
+          "resource_id",
+          "role_id",
+          "units",
+          "actual_units",
+          "remaining_units",
+          "planned_cost",
+          "actual_cost",
+          "remaining_cost",
+          "unit",
+          "currency",
+          "calendar_id"
+        ],
+        "fields_compared": 26,
+        "identity_field": "assignment_id",
+        "rows_compared": 2,
+        "source_checksum": "fbfce72ffb336563b079a5b3effa2d6fcf8332ed11d7c3588f7b7a151f0c4d13",
+        "source_only_expected": [],
+        "source_only_rows": [],
+        "source_only_unexpected": [],
+        "source_rows": 2,
+        "target_checksum": "fbfce72ffb336563b079a5b3effa2d6fcf8332ed11d7c3588f7b7a151f0c4d13",
+        "target_only_rows": [],
+        "target_rows": 2,
+        "unexplained_examples": []
+      },
+      "calendars": {
+        "classification": {
+          "documented_semantic_transformation": 0,
+          "exact_match": 90,
+          "unexplained_mismatch": 0,
+          "unsupported_with_explicit_warning": 0
+        },
+        "documented_pairs_not_as_declared": [],
+        "fields": [
+          "calendar_id",
+          "calendar_version",
+          "name",
+          "kind",
+          "calendar_type",
+          "base_calendar_id",
+          "base_calendar_version",
+          "definition_present",
+          "system",
+          "working_weekdays",
+          "holidays",
+          "daily_intervals",
+          "hours_per_day",
+          "hours_per_week",
+          "hours_per_month",
+          "hours_per_year",
+          "exceptions",
+          "work_hours"
+        ],
+        "fields_compared": 90,
+        "identity_field": "calendar_id",
+        "rows_compared": 5,
+        "source_checksum": "ab5f4544108935548ab0c5c00e2c26a2dc7279f6d861f20f72f5eff0f7d5f5c2",
+        "source_only_expected": [],
+        "source_only_rows": [],
+        "source_only_unexpected": [],
+        "source_rows": 5,
+        "target_checksum": "ab5f4544108935548ab0c5c00e2c26a2dc7279f6d861f20f72f5eff0f7d5f5c2",
+        "target_only_rows": [
+          "CUBI-WB-RT-DST-8C4B03D3-CAL"
+        ],
+        "target_rows": 6,
+        "unexplained_examples": []
+      },
+      "costs": {
+        "classification": {
+          "documented_semantic_transformation": 0,
+          "exact_match": 22,
+          "unexplained_mismatch": 0,
+          "unsupported_with_explicit_warning": 0
+        },
+        "documented_pairs_not_as_declared": [],
+        "fields": [
+          "expense_id",
+          "name",
+          "category",
+          "activity_id",
+          "wbs_id",
+          "expense_date",
+          "planned_cost",
+          "actual_cost",
+          "remaining_cost",
+          "currency",
+          "note"
+        ],
+        "fields_compared": 22,
+        "identity_field": "expense_id",
+        "rows_compared": 2,
+        "source_checksum": "8c55fed44b8a7f919a4f586841b4593c6df3dc07d6a1ec055b289be94c250bf8",
+        "source_only_expected": [],
+        "source_only_rows": [],
+        "source_only_unexpected": [],
+        "source_rows": 2,
+        "target_checksum": "8c55fed44b8a7f919a4f586841b4593c6df3dc07d6a1ec055b289be94c250bf8",
+        "target_only_rows": [],
+        "target_rows": 2,
+        "unexplained_examples": []
+      },
+      "relationships": {
+        "classification": {
+          "documented_semantic_transformation": 0,
+          "exact_match": 24,
+          "unexplained_mismatch": 0,
+          "unsupported_with_explicit_warning": 0
+        },
+        "documented_pairs_not_as_declared": [],
+        "fields": [
+          "relationship_id",
+          "predecessor_id",
+          "successor_id",
+          "relationship_type",
+          "lag_value",
+          "lag_unit"
+        ],
+        "fields_compared": 24,
+        "identity_field": "relationship_id",
+        "rows_compared": 4,
+        "source_checksum": "a88277877233ef109fb359c9a8188886363170be658983dd2b0d0eb598b4fc72",
+        "source_only_expected": [],
+        "source_only_rows": [],
+        "source_only_unexpected": [],
+        "source_rows": 4,
+        "target_checksum": "a88277877233ef109fb359c9a8188886363170be658983dd2b0d0eb598b4fc72",
+        "target_only_rows": [],
+        "target_rows": 4,
+        "unexplained_examples": []
+      },
+      "resources": {
+        "classification": {
+          "documented_semantic_transformation": 0,
+          "exact_match": 27,
+          "unexplained_mismatch": 0,
+          "unsupported_with_explicit_warning": 0
+        },
+        "documented_pairs_not_as_declared": [],
+        "fields": [
+          "resource_id",
+          "name",
+          "resource_type",
+          "parent_resource_id",
+          "calendar_id",
+          "default_units_per_time",
+          "unit_of_measure",
+          "email",
+          "is_active"
+        ],
+        "fields_compared": 27,
+        "identity_field": "resource_id",
+        "rows_compared": 3,
+        "source_checksum": "a4acf5c5a7f1d7c3f30292ae3fdc8f1e1b8ec8f07a475882e17c51fe6350c624",
+        "source_only_expected": [],
+        "source_only_rows": [],
+        "source_only_unexpected": [],
+        "source_rows": 3,
+        "target_checksum": "a4acf5c5a7f1d7c3f30292ae3fdc8f1e1b8ec8f07a475882e17c51fe6350c624",
+        "target_only_rows": [],
+        "target_rows": 3,
+        "unexplained_examples": []
+      },
+      "wbs": {
+        "classification": {
+          "documented_semantic_transformation": 2,
+          "exact_match": 13,
+          "unexplained_mismatch": 0,
+          "unsupported_with_explicit_warning": 0
+        },
+        "documented_pairs_not_as_declared": [],
+        "fields": [
+          "wbs_id",
+          "code",
+          "name",
+          "parent_wbs_id",
+          "sequence_number"
+        ],
+        "fields_compared": 15,
+        "identity_field": "wbs_id",
+        "rows_compared": 3,
+        "source_checksum": "74a0068ecb7a2f9f7642d61feb01ecf974c8475dd64b35472ef895a8539d7b34",
+        "source_only_expected": [
+          "WBS-wb-rt-src"
+        ],
+        "source_only_rows": [
+          "WBS-wb-rt-src"
+        ],
+        "source_only_unexpected": [],
+        "source_rows": 4,
+        "target_checksum": "c1155d50ceb093f01030b66c8ba788be30a5e9b636ea5ee11988d82850616d4f",
+        "target_only_rows": [
+          "WBS-wb-rt-dst"
+        ],
+        "target_rows": 4,
+        "unexplained_examples": []
+      }
+    },
+    "source_only_unexpected": [],
+    "totals": {
+      "documented_semantic_transformation": 2,
+      "exact_match": 242,
+      "fields_compared": 244,
+      "rows_compared": 23,
+      "unexplained_mismatch": 0,
+      "unsupported_with_explicit_warning": 0
+    }
+  },
+  "counts_are_unique": "each module ran as its own pytest invocation; the matrix must report them per module and must not add them together",
+  "export": {
+    "bytes": 15296,
+    "manifest": {
+      "headers": [
+        "kind",
+        "name",
+        "fields",
+        "field_count",
+        "row_count",
+        "importable",
+        "note"
+      ],
+      "schema_rows": [
+        {
+          "fields": 0,
+          "name": "p6-exchange-workbook.v1",
+          "note": "project_revision=0",
+          "row_count": 0
+        }
+      ],
+      "sheets": [
+        {
+          "field_count": 18,
+          "importable": false,
+          "name": "project",
+          "note": "WORKBOOK_SHEET_PROJECT_IDENTITY_READONLY",
+          "row_count": 1
+        },
+        {
+          "field_count": 18,
+          "importable": true,
+          "name": "calendars",
+          "note": "calendars: CALENDAR_DEFINITION_ABSENT:CAL-BARE:v1",
+          "row_count": 5
+        },
+        {
+          "field_count": 9,
+          "importable": true,
+          "name": "resources",
+          "note": null,
+          "row_count": 3
+        },
+        {
+          "field_count": 5,
+          "importable": true,
+          "name": "wbs",
+          "note": null,
+          "row_count": 4
+        },
+        {
+          "field_count": 10,
+          "importable": true,
+          "name": "activities",
+          "note": null,
+          "row_count": 4
+        },
+        {
+          "field_count": 13,
+          "importable": true,
+          "name": "assignments",
+          "note": null,
+          "row_count": 2
+        },
+        {
+          "field_count": 11,
+          "importable": true,
+          "name": "costs",
+          "note": null,
+          "row_count": 2
+        },
+        {
+          "field_count": 6,
+          "importable": true,
+          "name": "relationships",
+          "note": null,
+          "row_count": 4
+        },
+        {
+          "field_count": 11,
+          "importable": false,
+          "name": "risks",
+          "note": "WORKBOOK_SHEET_DATASET_READ_ONLY",
+          "row_count": 0
+        }
+      ],
+      "unsupported_entities": [
+        {
+          "entity": "baselines",
+          "fields": 0,
+          "note": "WORKBOOK_ENTITY_NOT_EXPORTED"
+        },
+        {
+          "entity": "baseline_activity_values",
+          "fields": 0,
+          "note": "WORKBOOK_ENTITY_NOT_EXPORTED"
+        },
+        {
+          "entity": "activity_constraints",
+          "fields": 0,
+          "note": "WORKBOOK_ENTITY_NOT_EXPORTED"
+        },
+        {
+          "entity": "user_defined_fields",
+          "fields": 0,
+          "note": "WORKBOOK_ENTITY_NOT_EXPORTED"
+        },
+        {
+          "entity": "activity_codes",
+          "fields": 0,
+          "note": "WORKBOOK_ENTITY_NOT_EXPORTED"
+        },
+        {
+          "entity": "roles",
+          "fields": 0,
+          "note": "WORKBOOK_ENTITY_NOT_EXPORTED"
+        }
+      ]
+    },
+    "route": "GET /api/projects/wb-rt-src/exchange/workbook",
+    "sha256": "ffc65431007c7a0a532d1fcd9534ff2ab54650a2c2fad155687b9ff185d8dcd4",
+    "sheet_row_counts": {
+      "activities": 4,
+      "assignments": 2,
+      "calendars": 5,
+      "costs": 2,
+      "manifest": 16,
+      "project": 1,
+      "relationships": 4,
+      "resources": 3,
+      "risks": 0,
+      "wbs": 4
+    },
+    "sheets": [
+      "project",
+      "calendars",
+      "resources",
+      "wbs",
+      "activities",
+      "assignments",
+      "costs",
+      "relationships",
+      "risks",
+      "manifest"
+    ]
+  },
+  "fixture": {
+    "identities": "application test identities; no production account credential was requested, used or logged",
+    "source_project": "wb-rt-src",
+    "source_row_total": 24,
+    "source_rows_per_dataset": {
+      "activities": 4,
+      "assignments": 2,
+      "calendars": 5,
+      "costs": 2,
+      "relationships": 4,
+      "resources": 3,
+      "wbs": 4
+    },
+    "target_project": "wb-rt-dst",
+    "zero_row_fixture": false
+  },
+  "gate": "CUBI_ROUNDTRIP_EVIDENCE",
+  "generated_at": "2026-12-11T08:30:52.837763+00:00",
+  "idempotency": {
+    "key_reuse_with_other_policy_code": "EXCHANGE_IDEMPOTENCY_KEY_REUSE",
+    "key_reuse_with_other_policy_status": 409,
+    "replay_created_count": 23,
+    "replay_replayed": true,
+    "replay_status": 200
+  },
+  "persistence": {
+    "delta_equals_created": {
+      "activities": 4,
+      "assignments": 2,
+      "calendars": 5,
+      "costs": 2,
+      "relationships": 4,
+      "resources": 3,
+      "wbs": 3
+    },
+    "field_coverage_measured_against_canonical_tables": {
+      "activities": {
+        "canonical_table": "activity_master",
+        "entity_columns_not_carried": [
+          "actual_finish",
+          "remaining_duration",
+          "remaining_start",
+          "percent_complete_type",
+          "planned_finish",
+          "leveling_priority",
+          "original_duration",
+          "status_code",
+          "duration_type",
+          "short_name",
+          "cost_account_id"
+        ],
+        "scope_columns": [
+          "tenant_id",
+          "project_id",
+          "project_revision",
+          "record_revision"
+        ],
+        "table_columns": [
+          "tenant_id",
+          "project_id",
+          "project_revision",
+          "activity_id",
+          "duration_value",
+          "duration_unit",
+          "actual_start",
+          "actual_finish",
+          "remaining_duration",
+          "remaining_start",
+          "percent_complete",
+          "percent_complete_type",
+          "record_revision",
+          "expected_finish",
+          "planned_finish",
+          "leveling_priority",
+          "original_duration",
+          "name",
+          "activity_type",
+          "status",
+          "status_code",
+          "duration_type",
+          "short_name",
+          "cost_account_id"
+        ],
+        "workbook_fields": [
+          "activity_id",
+          "name",
+          "activity_type",
+          "status",
+          "actual_start",
+          "expected_finish",
+          "duration_value",
+          "duration_unit",
+          "percent_complete",
+          "wbs_id"
+        ],
+        "workbook_fields_absent_from_table": [
+          "wbs_id"
+        ]
+      },
+      "assignments": {
+        "canonical_table": "p6_resource_assignment",
+        "entity_columns_not_carried": [
+          "note",
+          "calendar_version",
+          "is_driving",
+          "units_per_time",
+          "units_per_time_period",
+          "hours_per_units_time_period"
+        ],
+        "scope_columns": [
+          "tenant_id",
+          "project_id",
+          "project_revision"
+        ],
+        "table_columns": [
+          "tenant_id",
+          "project_id",
+          "project_revision",
+          "assignment_id",
+          "activity_id",
+          "resource_id",
+          "role_id",
+          "units",
+          "actual_units",
+          "remaining_units",
+          "planned_cost",
+          "actual_cost",
+          "remaining_cost",
+          "unit",
+          "currency",
+          "calendar_id",
+          "note",
+          "calendar_version",
+          "is_driving",
+          "units_per_time",
+          "units_per_time_period",
+          "hours_per_units_time_period"
+        ],
+        "workbook_fields": [
+          "assignment_id",
+          "activity_id",
+          "resource_id",
+          "role_id",
+          "units",
+          "actual_units",
+          "remaining_units",
+          "planned_cost",
+          "actual_cost",
+          "remaining_cost",
+          "unit",
+          "currency",
+          "calendar_id"
+        ],
+        "workbook_fields_absent_from_table": []
+      },
+      "calendars": {
+        "canonical_table": "calendar_master",
+        "entity_columns_not_carried": [],
+        "scope_columns": [
+          "tenant_id",
+          "project_id",
+          "project_revision",
+          "record_revision"
+        ],
+        "table_columns": [
+          "tenant_id",
+          "project_id",
+          "project_revision",
+          "calendar_id",
+          "calendar_version",
+          "kind",
+          "name",
+          "record_revision",
+          "base_calendar_id",
+          "base_calendar_version",
+          "calendar_type"
+        ],
+        "workbook_fields": [
+          "calendar_id",
+          "calendar_version",
+          "name",
+          "kind",
+          "calendar_type",
+          "base_calendar_id",
+          "base_calendar_version",
+          "definition_present",
+          "system",
+          "working_weekdays",
+          "holidays",
+          "daily_intervals",
+          "hours_per_day",
+          "hours_per_week",
+          "hours_per_month",
+          "hours_per_year",
+          "exceptions",
+          "work_hours"
+        ],
+        "workbook_fields_absent_from_table": [
+          "definition_present",
+          "system",
+          "working_weekdays",
+          "holidays",
+          "daily_intervals",
+          "hours_per_day",
+          "hours_per_week",
+          "hours_per_month",
+          "hours_per_year",
+          "exceptions",
+          "work_hours"
+        ]
+      },
+      "costs": {
+        "canonical_table": "p6_expense",
+        "entity_columns_not_carried": [
+          "cost_account_id",
+          "accrual_type",
+          "idempotency_key",
+          "fingerprint"
+        ],
+        "scope_columns": [
+          "tenant_id",
+          "project_id",
+          "project_revision",
+          "record_revision"
+        ],
+        "table_columns": [
+          "tenant_id",
+          "project_id",
+          "project_revision",
+          "expense_id",
+          "name",
+          "category",
+          "activity_id",
+          "wbs_id",
+          "expense_date",
+          "planned_cost",
+          "actual_cost",
+          "remaining_cost",
+          "currency",
+          "note",
+          "cost_account_id",
+          "accrual_type",
+          "record_revision",
+          "idempotency_key",
+          "fingerprint"
+        ],
+        "workbook_fields": [
+          "expense_id",
+          "name",
+          "category",
+          "activity_id",
+          "wbs_id",
+          "expense_date",
+          "planned_cost",
+          "actual_cost",
+          "remaining_cost",
+          "currency",
+          "note"
+        ],
+        "workbook_fields_absent_from_table": []
+      },
+      "relationships": {
+        "canonical_table": "relationship_master",
+        "entity_columns_not_carried": [],
+        "scope_columns": [
+          "tenant_id",
+          "project_id",
+          "project_revision",
+          "record_revision"
+        ],
+        "table_columns": [
+          "tenant_id",
+          "project_id",
+          "project_revision",
+          "relationship_id",
+          "predecessor_id",
+          "successor_id",
+          "relationship_type",
+          "lag_value",
+          "lag_unit",
+          "record_revision"
+        ],
+        "workbook_fields": [
+          "relationship_id",
+          "predecessor_id",
+          "successor_id",
+          "relationship_type",
+          "lag_value",
+          "lag_unit"
+        ],
+        "workbook_fields_absent_from_table": []
+      },
+      "resources": {
+        "canonical_table": "p6_resource_master",
+        "entity_columns_not_carried": [],
+        "scope_columns": [
+          "tenant_id",
+          "project_id",
+          "project_revision",
+          "record_revision"
+        ],
+        "table_columns": [
+          "tenant_id",
+          "project_id",
+          "project_revision",
+          "resource_id",
+          "name",
+          "resource_type",
+          "parent_resource_id",
+          "calendar_id",
+          "default_units_per_time",
+          "unit_of_measure",
+          "email",
+          "is_active",
+          "record_revision"
+        ],
+        "workbook_fields": [
+          "resource_id",
+          "name",
+          "resource_type",
+          "parent_resource_id",
+          "calendar_id",
+          "default_units_per_time",
+          "unit_of_measure",
+          "email",
+          "is_active"
+        ],
+        "workbook_fields_absent_from_table": []
+      },
+      "wbs": {
+        "canonical_table": "wbs_master",
+        "entity_columns_not_carried": [
+          "parent_kind",
+          "status",
+          "percent_complete_technique"
+        ],
+        "scope_columns": [
+          "tenant_id",
+          "project_id",
+          "project_revision",
+          "record_revision"
+        ],
+        "table_columns": [
+          "tenant_id",
+          "project_id",
+          "project_revision",
+          "wbs_id",
+          "parent_kind",
+          "parent_wbs_id",
+          "code",
+          "name",
+          "sequence_number",
+          "record_revision",
+          "status",
+          "percent_complete_technique"
+        ],
+        "workbook_fields": [
+          "wbs_id",
+          "code",
+          "name",
+          "parent_wbs_id",
+          "sequence_number"
+        ],
+        "workbook_fields_absent_from_table": []
+      }
+    },
+    "stored_values_read_from_canonical_tables": {
+      "activities.ACT-WB-2.name": "+Setting out",
+      "costs.EXP-WB-2.name": "-Plant standby",
+      "relationships.REL-WB-4.lag_value": "1.5",
+      "resources.RES-WB-2.default_units_per_time": "0.50",
+      "resources.RES-WB-2.name": "=Crew lead",
+      "wbs.WBS-WB-A.name": "-Site works",
+      "wbs.WBS-WB-A.parent_wbs_id": "WBS-wb-rt-dst",
+      "wbs.WBS-WB-B.parent_wbs_id": "WBS-WB-A"
+    },
+    "table_counts_after_target": {
+      "activities": 4,
+      "assignments": 2,
+      "calendars": 6,
+      "costs": 2,
+      "relationships": 4,
+      "resources": 3,
+      "wbs": 4
+    },
+    "table_counts_before_target": {
+      "activities": 0,
+      "assignments": 0,
+      "calendars": 1,
+      "costs": 0,
+      "relationships": 0,
+      "resources": 0,
+      "wbs": 1
+    }
+  },
+  "preview": {
+    "accepted": 24,
+    "datasets": [
+      {
+        "dataset": "project",
+        "importable": false,
+        "mapped_columns": null,
+        "missing_columns": null,
+        "reason": "WORKBOOK_SHEET_PROJECT_IDENTITY_READONLY",
+        "row_count": 1,
+        "unknown_columns": null,
+        "wbs_root": null
+      },
+      {
+        "dataset": "calendars",
+        "importable": true,
+        "mapped_columns": 18,
+        "missing_columns": [],
+        "reason": null,
+        "row_count": 5,
+        "unknown_columns": [],
+        "wbs_root": null
+      },
+      {
+        "dataset": "resources",
+        "importable": true,
+        "mapped_columns": 9,
+        "missing_columns": [],
+        "reason": null,
+        "row_count": 3,
+        "unknown_columns": [],
+        "wbs_root": null
+      },
+      {
+        "dataset": "wbs",
+        "importable": true,
+        "mapped_columns": 5,
+        "missing_columns": [],
+        "reason": null,
+        "row_count": 4,
+        "unknown_columns": [],
+        "wbs_root": {
+          "action": "map",
+          "notes": [
+            "the file root row is not written; its children attach to the target project root WBS-wb-rt-dst",
+            "the target root keeps its own code, name and sequence: no existing WBS node is overwritten"
+          ],
+          "policy": "map",
+          "source_root_id": "WBS-wb-rt-src",
+          "target_root_id": "WBS-wb-rt-dst"
+        }
+      },
+      {
+        "dataset": "activities",
+        "importable": true,
+        "mapped_columns": 10,
+        "missing_columns": [],
+        "reason": null,
+        "row_count": 4,
+        "unknown_columns": [],
+        "wbs_root": null
+      },
+      {
+        "dataset": "assignments",
+        "importable": true,
+        "mapped_columns": 13,
+        "missing_columns": [],
+        "reason": null,
+        "row_count": 2,
+        "unknown_columns": [],
+        "wbs_root": null
+      },
+      {
+        "dataset": "costs",
+        "importable": true,
+        "mapped_columns": 11,
+        "missing_columns": [],
+        "reason": null,
+        "row_count": 2,
+        "unknown_columns": [],
+        "wbs_root": null
+      },
+      {
+        "dataset": "relationships",
+        "importable": true,
+        "mapped_columns": 6,
+        "missing_columns": [],
+        "reason": null,
+        "row_count": 4,
+        "unknown_columns": [],
+        "wbs_root": null
+      },
+      {
+        "dataset": "risks",
+        "importable": false,
+        "mapped_columns": null,
+        "missing_columns": null,
+        "reason": "WORKBOOK_SHEET_DATASET_READ_ONLY",
+        "row_count": 0,
+        "unknown_columns": null,
+        "wbs_root": null
+      },
+      {
+        "dataset": "manifest",
+        "importable": false,
+        "mapped_columns": null,
+        "missing_columns": null,
+        "reason": "WORKBOOK_SHEET_MANIFEST_READONLY",
+        "row_count": 16,
+        "unknown_columns": null,
+        "wbs_root": null
+      }
+    ],
+    "errors": [],
+    "http_status": 200,
+    "rejected": 0,
+    "row_count": 24,
+    "valid": true,
+    "warnings": [
+      "project: 1 row(s) not imported (WORKBOOK_SHEET_PROJECT_IDENTITY_READONLY)",
+      "manifest: 16 row(s) not imported (WORKBOOK_SHEET_MANIFEST_READONLY)"
+    ]
+  },
+  "reexport": {
+    "bytes": 15371,
+    "route": "GET /api/projects/wb-rt-dst/exchange/workbook",
+    "sha256": "0ddd5d643d8f5ccd679ecfa0686213fc5be6e8684a2b818d4326d35a913e6cf2",
+    "sheet_row_counts": {
+      "activities": 4,
+      "assignments": 2,
+      "calendars": 6,
+      "costs": 2,
+      "manifest": 16,
+      "project": 1,
+      "relationships": 4,
+      "resources": 3,
+      "risks": 0,
+      "wbs": 4
+    }
+  },
+  "regression_exit_zero": true,
+  "regression_logs": [
+    {
+      "exit_code": 0,
+      "exit_zero": true,
+      "label": "test_exchange_workbook",
+      "log": "C:\\Users\\SAAM FF\\AppData\\Local\\Temp\\cubi-wb-smoke\\logs3\\test_exchange_workbook.log",
+      "passed": 8,
+      "seconds": 89.55,
+      "summary_line": "8 passed in 89.55s (0:01:29)",
+      "test_functions": 8
+    },
+    {
+      "exit_code": 0,
+      "exit_zero": true,
+      "label": "test_exchange_calendar_relationship",
+      "log": "C:\\Users\\SAAM FF\\AppData\\Local\\Temp\\cubi-wb-smoke\\logs3\\test_exchange_calendar_relationship.log",
+      "passed": 8,
+      "seconds": 96.78,
+      "summary_line": "8 passed in 96.78s (0:01:36)",
+      "test_functions": 8
+    },
+    {
+      "exit_code": 0,
+      "exit_zero": true,
+      "label": "test_exchange_api",
+      "log": "C:\\Users\\SAAM FF\\AppData\\Local\\Temp\\cubi-wb-smoke\\logs3\\test_exchange_api.log",
+      "passed": 9,
+      "seconds": 104.28,
+      "summary_line": "9 passed in 104.28s (0:01:44)",
+      "test_functions": 9
+    },
+    {
+      "exit_code": 0,
+      "exit_zero": true,
+      "label": "test_exchange_registers",
+      "log": "C:\\Users\\SAAM FF\\AppData\\Local\\Temp\\cubi-wb-smoke\\logs3\\test_exchange_registers.log",
+      "passed": 5,
+      "seconds": 40.21,
+      "summary_line": "5 passed in 40.21s",
+      "test_functions": 5
+    },
+    {
+      "exit_code": 0,
+      "exit_zero": true,
+      "label": "test_exchange_wbs_root_policy",
+      "log": "C:\\Users\\SAAM FF\\AppData\\Local\\Temp\\cubi-wb-smoke\\logs3\\test_exchange_wbs_root_policy.log",
+      "passed": 9,
+      "seconds": 98.82,
+      "summary_line": "9 passed in 98.82s (0:01:38)",
+      "test_functions": 9
+    },
+    {
+      "exit_code": 0,
+      "exit_zero": true,
+      "label": "test_staging_workflow",
+      "log": "C:\\Users\\SAAM FF\\AppData\\Local\\Temp\\cubi-wb-smoke\\logs3\\test_staging_workflow.log",
+      "passed": 21,
+      "seconds": 3.32,
+      "summary_line": "21 passed in 3.32s",
+      "test_functions": 21
+    },
+    {
+      "exit_code": 0,
+      "exit_zero": true,
+      "label": "test_staging_smoke",
+      "log": "C:\\Users\\SAAM FF\\AppData\\Local\\Temp\\cubi-wb-smoke\\logs3\\test_staging_smoke.log",
+      "passed": 8,
+      "seconds": 1.28,
+      "summary_line": "8 passed in 1.28s",
+      "test_functions": 8
+    },
+    {
+      "exit_code": 0,
+      "exit_zero": true,
+      "label": "test_p6_calendar_api",
+      "log": "C:\\Users\\SAAM FF\\AppData\\Local\\Temp\\cubi-wb-smoke\\logs3\\test_p6_calendar_api.log",
+      "passed": 39,
+      "seconds": 3.72,
+      "summary_line": "39 passed in 3.72s",
+      "test_functions": 37
+    },
+    {
+      "exit_code": 0,
+      "exit_zero": true,
+      "label": "test_project_xlsx_export",
+      "log": "C:\\Users\\SAAM FF\\AppData\\Local\\Temp\\cubi-wb-smoke\\logs3\\test_project_xlsx_export.log",
+      "passed": 11,
+      "seconds": 3.18,
+      "summary_line": "11 passed in 3.18s",
+      "test_functions": 11
+    },
+    {
+      "exit_code": 0,
+      "exit_zero": true,
+      "label": "test_p6_xlsx_adapter_integration",
+      "log": "C:\\Users\\SAAM FF\\AppData\\Local\\Temp\\cubi-wb-smoke\\logs3\\test_p6_xlsx_adapter_integration.log",
+      "passed": 1,
+      "seconds": 5.32,
+      "summary_line": "1 passed in 5.32s",
+      "test_functions": 1
+    },
+    {
+      "exit_code": 0,
+      "exit_zero": true,
+      "label": "test_p6_resource_write_api",
+      "log": "C:\\Users\\SAAM FF\\AppData\\Local\\Temp\\cubi-wb-smoke\\logs3\\test_p6_resource_write_api.log",
+      "passed": 10,
+      "seconds": 0.87,
+      "summary_line": "10 passed in 0.87s",
+      "test_functions": 10
+    },
+    {
+      "exit_code": 0,
+      "exit_zero": true,
+      "label": "test_p6_resource_master_api",
+      "log": "C:\\Users\\SAAM FF\\AppData\\Local\\Temp\\cubi-wb-smoke\\logs3\\test_p6_resource_master_api.log",
+      "passed": 17,
+      "seconds": 4.39,
+      "summary_line": "17 passed in 4.39s",
+      "test_functions": 17
+    },
+    {
+      "exit_code": 0,
+      "exit_zero": true,
+      "label": "test_complete_project_roundtrip",
+      "log": "C:\\Users\\SAAM FF\\AppData\\Local\\Temp\\cubi-wb-smoke\\logs3\\test_complete_project_roundtrip.log",
+      "passed": 8,
+      "seconds": 6.18,
+      "summary_line": "8 passed in 6.18s",
+      "test_functions": 8
+    },
+    {
+      "exit_code": 0,
+      "exit_zero": true,
+      "label": "test_round_trip_verification",
+      "log": "C:\\Users\\SAAM FF\\AppData\\Local\\Temp\\cubi-wb-smoke\\logs3\\test_round_trip_verification.log",
+      "passed": 21,
+      "seconds": 4.55,
+      "summary_line": "21 passed in 4.55s",
+      "test_functions": 21
+    },
+    {
+      "exit_code": 0,
+      "exit_zero": true,
+      "label": "test_reverse_mapping",
+      "log": "C:\\Users\\SAAM FF\\AppData\\Local\\Temp\\cubi-wb-smoke\\logs3\\test_reverse_mapping.log",
+      "passed": 13,
+      "seconds": 4.63,
+      "summary_line": "13 passed in 4.63s",
+      "test_functions": 13
+    },
+    {
+      "exit_code": 0,
+      "exit_zero": true,
+      "label": "test_excel_fidelity",
+      "log": "C:\\Users\\SAAM FF\\AppData\\Local\\Temp\\cubi-wb-smoke\\logs3\\test_excel_fidelity.log",
+      "passed": 17,
+      "seconds": 3.72,
+      "summary_line": "17 passed in 3.72s",
+      "test_functions": 17
+    },
+    {
+      "exit_code": 0,
+      "exit_zero": true,
+      "label": "test_golden_datasets",
+      "log": "C:\\Users\\SAAM FF\\AppData\\Local\\Temp\\cubi-wb-smoke\\logs3\\test_golden_datasets.log",
+      "passed": 24,
+      "seconds": 3.22,
+      "summary_line": "24 passed in 3.22s",
+      "test_functions": 24
+    },
+    {
+      "exit_code": 0,
+      "exit_zero": true,
+      "label": "test_import_fidelity",
+      "log": "C:\\Users\\SAAM FF\\AppData\\Local\\Temp\\cubi-wb-smoke\\logs3\\test_import_fidelity.log",
+      "passed": 32,
+      "seconds": 2.99,
+      "summary_line": "32 passed in 2.99s",
+      "test_functions": 32
+    },
+    {
+      "exit_code": 0,
+      "exit_zero": true,
+      "label": "test_p6_interchange_mapping",
+      "log": "C:\\Users\\SAAM FF\\AppData\\Local\\Temp\\cubi-wb-smoke\\logs3\\test_p6_interchange_mapping.log",
+      "passed": 12,
+      "seconds": 5.1,
+      "summary_line": "12 passed in 5.10s",
+      "test_functions": 12
+    },
+    {
+      "exit_code": 0,
+      "exit_zero": true,
+      "label": "test_p6_interchange_roundtrip",
+      "log": "C:\\Users\\SAAM FF\\AppData\\Local\\Temp\\cubi-wb-smoke\\logs3\\test_p6_interchange_roundtrip.log",
+      "passed": 15,
+      "seconds": 2.65,
+      "summary_line": "15 passed in 2.65s",
+      "test_functions": 5
+    },
+    {
+      "exit_code": 0,
+      "exit_zero": true,
+      "label": "test_p6_xer_fidelity",
+      "log": "C:\\Users\\SAAM FF\\AppData\\Local\\Temp\\cubi-wb-smoke\\logs3\\test_p6_xer_fidelity.log",
+      "passed": 11,
+      "seconds": 6.04,
+      "summary_line": "11 passed in 6.04s",
+      "test_functions": 11
+    },
+    {
+      "exit_code": 0,
+      "exit_zero": true,
+      "label": "test_p6_xer_typed_roundtrip_certification",
+      "log": "C:\\Users\\SAAM FF\\AppData\\Local\\Temp\\cubi-wb-smoke\\logs3\\test_p6_xer_typed_roundtrip_certification.log",
+      "passed": 1,
+      "seconds": 4.31,
+      "summary_line": "1 passed in 4.31s",
+      "test_functions": 1
+    },
+    {
+      "exit_code": 0,
+      "exit_zero": true,
+      "label": "test_p6_xml_fidelity",
+      "log": "C:\\Users\\SAAM FF\\AppData\\Local\\Temp\\cubi-wb-smoke\\logs3\\test_p6_xml_fidelity.log",
+      "passed": 13,
+      "seconds": 3.55,
+      "summary_line": "13 passed in 3.55s",
+      "test_functions": 13
+    },
+    {
+      "exit_code": 0,
+      "exit_zero": true,
+      "label": "test_msproject_xml_fidelity",
+      "log": "C:\\Users\\SAAM FF\\AppData\\Local\\Temp\\cubi-wb-smoke\\logs3\\test_msproject_xml_fidelity.log",
+      "passed": 12,
+      "seconds": 4.31,
+      "summary_line": "12 passed in 4.31s",
+      "test_functions": 12
+    },
+    {
+      "exit_code": 0,
+      "exit_zero": true,
+      "label": "test_p6_xlsx_codec",
+      "log": "C:\\Users\\SAAM FF\\AppData\\Local\\Temp\\cubi-wb-smoke\\logs3\\test_p6_xlsx_codec.log",
+      "passed": 9,
+      "seconds": 4.17,
+      "summary_line": "9 passed in 4.17s",
+      "test_functions": 9
+    },
+    {
+      "exit_code": 0,
+      "exit_zero": true,
+      "label": "test_p6_xlsx_scope_validation",
+      "log": "C:\\Users\\SAAM FF\\AppData\\Local\\Temp\\cubi-wb-smoke\\logs3\\test_p6_xlsx_scope_validation.log",
+      "passed": 1,
+      "seconds": 2.12,
+      "summary_line": "1 passed in 2.12s",
+      "test_functions": 1
+    },
+    {
+      "exit_code": 0,
+      "exit_zero": true,
+      "label": "test_p6_mapping_api",
+      "log": "C:\\Users\\SAAM FF\\AppData\\Local\\Temp\\cubi-wb-smoke\\logs3\\test_p6_mapping_api.log",
+      "passed": 3,
+      "seconds": 1.43,
+      "summary_line": "3 passed in 1.43s",
+      "test_functions": 3
+    },
+    {
+      "exit_code": 0,
+      "exit_zero": true,
+      "label": "test_p6_mapping_registry",
+      "log": "C:\\Users\\SAAM FF\\AppData\\Local\\Temp\\cubi-wb-smoke\\logs3\\test_p6_mapping_registry.log",
+      "passed": 5,
+      "seconds": 1.36,
+      "summary_line": "5 passed in 1.36s",
+      "test_functions": 5
+    },
+    {
+      "exit_code": 0,
+      "exit_zero": true,
+      "label": "test_p6_mapping_registry_api",
+      "log": "C:\\Users\\SAAM FF\\AppData\\Local\\Temp\\cubi-wb-smoke\\logs3\\test_p6_mapping_registry_api.log",
+      "passed": 3,
+      "seconds": 1.05,
+      "summary_line": "3 passed in 1.05s",
+      "test_functions": 3
+    }
+  ],
+  "run": {
+    "branch": "feat/stage2-ai-assistant-v1-completion",
+    "head": "b26cc97faaf81ea5a5f5925f9cc83d0acbe37ab9",
+    "measured_sources": {
+      "docs/qa/tools/workbook-roundtrip-witness/witness.py": "9957a58ad499c0717ce1aea3ee3f64dd6326a9488c6701a7a47b543c7d4c06c9",
+      "src/construction_pm/exchange_api.py": "beff86912bcfb54d03564a03630cea5826249ef679bbeb44d63ee27d0a0532b0",
+      "src/construction_pm/exchange_application.py": "430efccbe925da5fc1985d3bd6bf7b3eb5b07e72676a159646383fcdef50e12b",
+      "src/construction_pm/http/project_lifecycle_routes.py": "97f0d18d8267dae73b2b7e1bde5111aaa1c5be835d204100c891d77c8acf227d",
+      "src/construction_pm/importing/round_trip_verification.py": "9c721eb65915ee67cf08ec5983e3228be6daa0881e108975e1a4271aa4fcc30c",
+      "src/construction_pm/importing/staging_workflow.py": "1f22ba6a26ba9616ea1ef39fde0f892b789f7853728f7a676a047d2c66e1c1e3",
+      "src/construction_pm/p6_resource_master_repository.py": "03bb33cc180a2fe5b0865c95192baa0ef1dbebd77ea8f16c0999adfd944ba92e",
+      "tests/test_exchange_workbook.py": "5958c08d99c4564dcbc2758a1eb8d375dc0d62882ae8c39976934eba91bfb00f"
+    },
+    "platform": "Windows-10-10.0.17763-SP0",
+    "python": "3.13.9",
+    "repository": "cubi-migration-reconciliation",
+    "runtime": "construction_pm preview runtime (SQLite), authenticated demo users through the real HTTP routes",
+    "source_object_and_target_object_are_distinct": true,
+    "working_tree_paths": [
+      "apps/web/src/workspace-exchange.ts",
+      "docs/engineering/ENGINEERING_IMPORT_FIDELITY_MATRIX.md",
+      "docs/engineering/ENGINEERING_PAGE_FIELD_HELP_MATRIX.md",
+      "docs/engineering/P6_EXCHANGE_API_CONTRACT.md",
+      "docs/integrations/qoder-plugin/CAPABILITY-STATUS.md",
+      "src/construction_pm/exchange_api.py",
+      "src/construction_pm/exchange_application.py",
+      "src/construction_pm/http/project_lifecycle_routes.py",
+      "src/construction_pm/p6_resource_master_repository.py",
+      "apps/web/src/workspace-exchange-workbook.test.ts",
+      "cubi-qoder-plugin.zip",
+      "docs/qa/tools/workbook-roundtrip-witness/",
+      "docs/workspace/evidence/engineering-workbook-roundtrip-2026-12-11-qoder/",
+      "tests/test_exchange_workbook.py"
+    ]
+  },
+  "scenarios": {
+    "authorization": {
+      "foreign_tenant_export_status": 403,
+      "foreign_tenant_preview_status": 403,
+      "rows_written_by_refused_roles": false,
+      "viewer_apply_code": "EXCHANGE_PERMISSION_DENIED",
+      "viewer_apply_status": 403,
+      "viewer_export_status": 200,
+      "viewer_preview_status": 200,
+      "viewer_preview_valid": true
+    },
+    "invalid_reference": {
+      "apply_status": 400,
+      "error_codes": [
+        "ACTIVITY_WBS_NOT_FOUND"
+      ],
+      "table_counts_unchanged": true,
+      "valid": false
+    },
+    "rollback": {
+      "apply_status": 400,
+      "error_codes": [
+        "ACTIVITY_PERSISTENCE_FAULT"
+      ],
+      "nothing_written": true,
+      "retry_wrote_rows": 23,
+      "rolled_back": true,
+      "same_key_retry_replayed": false,
+      "same_key_retry_status": 200,
+      "staging": {
+        "audit": [
+          "STAGE_COMPLETE:upload",
+          "STAGE_ENTER:mapping",
+          "STAGE_COMPLETE:mapping",
+          "STAGE_ENTER:validation",
+          "STAGE_COMPLETE:validation",
+          "STAGE_ENTER:conflict_detection",
+          "STAGE_COMPLETE:conflict_detection",
+          "STAGE_ENTER:preview",
+          "STAGE_COMPLETE:preview",
+          "STAGE_ENTER:commit",
+          "ROLLBACK:ACTIVITY_PERSISTENCE_FAULT"
+        ],
+        "collection_lengths": {
+          "conflict_detection": {
+            "errors": 0
+          },
+          "mapping": {
+            "errors": 0,
+            "unmapped_fields": 0
+          },
+          "preview": {
+            "warnings": 0
+          },
+          "upload": {
+            "errors": 0
+          },
+          "validation": {
+            "issues": 0,
+            "warning_list": 0
+          }
+        },
+        "current_stage": "commit",
+        "error_count": 0,
+        "scalars": {
+          "conflict_detection": {
+            "baseline_conflicts": 0,
+            "blocked_operations": 0,
+            "calendar_conflicts": 0
+          },
+          "mapping": {
+            "entity_mappings_applied": 7,
+            "fields_mapped": 72,
+            "fields_unmapped": 0
+          },
+          "preview": {
+            "estimated_duration_seconds": 0.0,
+            "total_records": 24
+          },
+          "upload": {
+            "file_format": "xlsx",
+            "file_name": "wb-rt-dst-exchange.xlsx",
+            "sheet_count": 10,
+            "total_rows": 24
+          },
+          "validation": {
+            "errors": 0,
+            "passed": 24,
+            "total_checks": 24,
+            "warnings": 2
+          }
+        },
+        "session_id": "3f852cc736302bb5",
+        "stages_reached": [
+          "upload",
+          "mapping",
+          "validation",
+          "conflict_detection",
+          "preview"
+        ],
+        "status": "rolled_back",
+        "warning_count": 0
+      },
+      "table_counts_after_failure": {
+        "activities": 0,
+        "assignments": 0,
+        "calendars": 1,
+        "costs": 0,
+        "relationships": 0,
+        "resources": 0,
+        "wbs": 1
+      },
+      "table_counts_after_retry": {
+        "activities": 4,
+        "assignments": 2,
+        "calendars": 6,
+        "costs": 2,
+        "relationships": 4,
+        "resources": 3,
+        "wbs": 4
+      },
+      "table_counts_before": {
+        "activities": 0,
+        "assignments": 0,
+        "calendars": 1,
+        "costs": 0,
+        "relationships": 0,
+        "resources": 0,
+        "wbs": 1
+      }
+    },
+    "unknown_sheet_and_bad_row": {
+      "error_codes": [
+        "ACTIVITY_WBS_NOT_FOUND",
+        "EXCHANGE_COLUMN_UNKNOWN",
+        "EXCHANGE_ROW_ARITY",
+        "WORKBOOK_SHEET_UNKNOWN"
+      ],
+      "preview_status": 200,
+      "table_counts_unchanged": true,
+      "valid": false
+    }
+  },
+  "schema": "cubi-workbook-roundtrip-evidence.v1",
+  "source_untouched": {
+    "fingerprints_after": {
+      "activities": "4788466f307424cb498b3d66d764f86d79812c474fe9525493625f0b47dd32ab",
+      "assignments": "ea4a1a515adf038728d4023ff9a5ce2dd6ae109c0c763cef8afffad8003e2ab5",
+      "calendars": "1135336acf91d888aca6f24b7b8d95104fcced1e602032a2da0a6e07fa16eeae",
+      "costs": "22505e11a6bd0f1c63a39fcdffe932c01e031c9160539b82add2de388f00a571",
+      "relationships": "b0818fe5023e0910ef218f33c39a9f9bd5d0cdeede010f15d5722f832154281a",
+      "resources": "1870005af8e027fd8da10be846b3b15fe242b01673f86cc2810da092be0040ec",
+      "wbs": "b1d579d30afc72939b2d80136529ce6517851955d715a2df9a8623beef734561"
+    },
+    "fingerprints_before": {
+      "activities": "4788466f307424cb498b3d66d764f86d79812c474fe9525493625f0b47dd32ab",
+      "assignments": "ea4a1a515adf038728d4023ff9a5ce2dd6ae109c0c763cef8afffad8003e2ab5",
+      "calendars": "1135336acf91d888aca6f24b7b8d95104fcced1e602032a2da0a6e07fa16eeae",
+      "costs": "22505e11a6bd0f1c63a39fcdffe932c01e031c9160539b82add2de388f00a571",
+      "relationships": "b0818fe5023e0910ef218f33c39a9f9bd5d0cdeede010f15d5722f832154281a",
+      "resources": "1870005af8e027fd8da10be846b3b15fe242b01673f86cc2810da092be0040ec",
+      "wbs": "b1d579d30afc72939b2d80136529ce6517851955d715a2df9a8623beef734561"
+    },
+    "unchanged": true
+  },
+  "staging": {
+    "apply": {
+      "audit": [
+        "STAGE_COMPLETE:upload",
+        "STAGE_ENTER:mapping",
+        "STAGE_COMPLETE:mapping",
+        "STAGE_ENTER:validation",
+        "STAGE_COMPLETE:validation",
+        "STAGE_ENTER:conflict_detection",
+        "STAGE_COMPLETE:conflict_detection",
+        "STAGE_ENTER:preview",
+        "STAGE_COMPLETE:preview",
+        "STAGE_ENTER:commit",
+        "STAGE_COMPLETE:commit:tx=50a9c9a68506c4eb",
+        "STAGE_ENTER:results",
+        "WORKFLOW_COMPLETE"
+      ],
+      "collection_lengths": {
+        "commit": {
+          "errors": 0
+        },
+        "conflict_detection": {
+          "errors": 0
+        },
+        "mapping": {
+          "errors": 0,
+          "unmapped_fields": 0
+        },
+        "preview": {
+          "warnings": 0
+        },
+        "results": {
+          "audit_entries": 13
+        },
+        "upload": {
+          "errors": 0
+        },
+        "validation": {
+          "issues": 0,
+          "warning_list": 0
+        }
+      },
+      "current_stage": "results",
+      "error_count": 0,
+      "scalars": {
+        "commit": {
+          "committed_at": "2026-12-11T12:00:42.612670+03:30",
+          "records_persisted": 23,
+          "rolled_back": false,
+          "transaction_id": "50a9c9a68506c4eb"
+        },
+        "conflict_detection": {
+          "baseline_conflicts": 0,
+          "blocked_operations": 0,
+          "calendar_conflicts": 0
+        },
+        "mapping": {
+          "entity_mappings_applied": 7,
+          "fields_mapped": 72,
+          "fields_unmapped": 0
+        },
+        "preview": {
+          "estimated_duration_seconds": 0.0,
+          "total_records": 24
+        },
+        "results": {
+          "completed_at": "2026-12-11T12:00:42.612765+03:30",
+          "final_status": "completed",
+          "total_errors": 0,
+          "total_warnings": 0
+        },
+        "upload": {
+          "file_format": "xlsx",
+          "file_name": "wb-rt-dst-exchange.xlsx",
+          "sheet_count": 10,
+          "total_rows": 24
+        },
+        "validation": {
+          "errors": 0,
+          "passed": 24,
+          "total_checks": 24,
+          "warnings": 2
+        }
+      },
+      "session_id": "50a9c9a68506c4eb",
+      "stages_reached": [
+        "upload",
+        "mapping",
+        "validation",
+        "conflict_detection",
+        "preview",
+        "commit",
+        "results"
+      ],
+      "status": "completed",
+      "warning_count": 0
+    },
+    "preview": {
+      "audit": [
+        "STAGE_COMPLETE:upload",
+        "STAGE_ENTER:mapping",
+        "STAGE_COMPLETE:mapping",
+        "STAGE_ENTER:validation",
+        "STAGE_COMPLETE:validation",
+        "STAGE_ENTER:conflict_detection",
+        "STAGE_COMPLETE:conflict_detection",
+        "STAGE_ENTER:preview",
+        "STAGE_COMPLETE:preview"
+      ],
+      "collection_lengths": {
+        "conflict_detection": {
+          "errors": 0
+        },
+        "mapping": {
+          "errors": 0,
+          "unmapped_fields": 0
+        },
+        "preview": {
+          "warnings": 0
+        },
+        "upload": {
+          "errors": 0
+        },
+        "validation": {
+          "issues": 0,
+          "warning_list": 0
+        }
+      },
+      "current_stage": "preview",
+      "error_count": 0,
+      "scalars": {
+        "conflict_detection": {
+          "baseline_conflicts": 0,
+          "blocked_operations": 0,
+          "calendar_conflicts": 0
+        },
+        "mapping": {
+          "entity_mappings_applied": 7,
+          "fields_mapped": 72,
+          "fields_unmapped": 0
+        },
+        "preview": {
+          "estimated_duration_seconds": 0.0,
+          "total_records": 24
+        },
+        "upload": {
+          "file_format": "xlsx",
+          "file_name": "wb-rt-dst-exchange.xlsx",
+          "sheet_count": 10,
+          "total_rows": 24
+        },
+        "validation": {
+          "errors": 0,
+          "passed": 24,
+          "total_checks": 24,
+          "warnings": 2
+        }
+      },
+      "session_id": "50a9c9a68506c4eb",
+      "stages_reached": [
+        "upload",
+        "mapping",
+        "validation",
+        "conflict_detection",
+        "preview"
+      ],
+      "status": "completed",
+      "warning_count": 0
+    }
+  }
+}

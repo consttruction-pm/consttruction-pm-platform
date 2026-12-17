@@ -37,6 +37,9 @@ from construction_pm.p6_resource_spread_repository import (
     P6ResourceSpreadApplicationService,
     PostgresP6ResourceSpreadRepository,
 )
+from construction_pm.p6_resource_master_repository import (
+    PostgresP6ResourceRepository,
+)
 from construction_pm.p6_resource_write_api import (
     P6_RESOURCE_WRITE_API_VERSION,
     P6ResourceWriteAPI,
@@ -99,7 +102,9 @@ def _resource_apis(connection: object) -> tuple[P6ResourceWriteAPI, P6ResourceRe
         ),
         authorization_policy=policy,
     )
-    write_api = P6ResourceWriteAPI(period_service, policy)
+    resource_repository = PostgresP6ResourceRepository(connection)
+    resource_repository.initialize()
+    write_api = P6ResourceWriteAPI(period_service, policy, resource_repository)
     return write_api, read_api
 
 
@@ -183,6 +188,13 @@ def test_postgres_resource_period_write_api_round_trips_through_read_api() -> No
                 "period_start": "2026-10-01",
                 "units": Decimal("4.25"),
                 "cost": Decimal("425.50"),
+                # RES-007 (row 123) extends the period DTO with the Remaining
+                # (Early) series and the bucket origin: a period written without
+                # them round-trips as absent remaining and the reference-arrival
+                # origin, exactly as the write API stored it.
+                "remaining_units": None,
+                "remaining_cost": None,
+                "origin": "IMPORTED",
             },
         }
 

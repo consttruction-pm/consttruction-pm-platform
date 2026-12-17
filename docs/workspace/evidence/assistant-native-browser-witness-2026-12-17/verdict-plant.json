@@ -1,0 +1,172 @@
+{
+  "verdict": "FAIL",
+  "label": "plant",
+  "contract": "cubi-assistant-native-browser-witness.v1",
+  "git_head": "98a1efb56e90d6750abadb2429c9d511e66d8033",
+  "tested_code_sha": "98a1efb56e90d6750abadb2429c9d511e66d8033",
+  "planted": "S2-RACE,S1-UNKNOWN,S0-COMPOSED",
+  "planted_checks": [
+    {
+      "scenario": "S0-COMPOSED",
+      "un_planted_result": "green",
+      "un_planted_failure": null,
+      "observed": "health says {\"actions_enabled\":true,\"available_tools\":[\"activity.create\",\"activity.update\",\"activity.delete\",\"relationship.create\",\"relationship.update\",\"relationship.delete\",\"baseline.capture\",\"resource.assignme",
+      "at": "2026-12-17T16:44:39.483Z"
+    },
+    {
+      "scenario": "S0-COMPOSED",
+      "un_planted_result": "green",
+      "un_planted_failure": null,
+      "observed": "risk.identify absent from [\"activity.create\",\"activity.update\",\"activity.delete\",\"relationship.create\",\"relationship.update\",\"relationship.delete\",\"baseline.capture\",\"resource.assignment.create\",\"activity.calendar.assign\",\"evm",
+      "at": "2026-12-17T16:44:39.484Z"
+    },
+    {
+      "scenario": "S0-COMPOSED",
+      "un_planted_result": "green",
+      "un_planted_failure": null,
+      "observed": "risk.register_read absent from [\"activity.create\",\"activity.update\",\"activity.delete\",\"relationship.create\",\"relationship.update\",\"relationship.delete\",\"baseline.capture\",\"resource.assignment.create\",\"activity.calendar.assign\",\"evm",
+      "at": "2026-12-17T16:44:39.484Z"
+    },
+    {
+      "scenario": "S0-COMPOSED",
+      "un_planted_result": "green",
+      "un_planted_failure": null,
+      "observed": "team.task_read absent from [\"activity.create\",\"activity.update\",\"activity.delete\",\"relationship.create\",\"relationship.update\",\"relationship.delete\",\"baseline.capture\",\"resource.assignment.create\",\"activity.calendar.assign\",\"evm",
+      "at": "2026-12-17T16:44:39.484Z"
+    },
+    {
+      "scenario": "S0-COMPOSED",
+      "un_planted_result": "green",
+      "un_planted_failure": null,
+      "observed": "wbs.tree absent from [\"activity.create\",\"activity.update\",\"activity.delete\",\"relationship.create\",\"relationship.update\",\"relationship.delete\",\"baseline.capture\",\"resource.assignment.create\",\"activity.calendar.assign\",\"evm",
+      "at": "2026-12-17T16:44:39.484Z"
+    },
+    {
+      "scenario": "S0-COMPOSED",
+      "un_planted_result": "green",
+      "un_planted_failure": null,
+      "observed": "activity.create absent from [\"activity.create\",\"activity.update\",\"activity.delete\",\"relationship.create\",\"relationship.update\",\"relationship.delete\",\"baseline.capture\",\"resource.assignment.create\",\"activity.calendar.assign\",\"evm",
+      "at": "2026-12-17T16:44:39.484Z"
+    },
+    {
+      "scenario": "S0-COMPOSED",
+      "un_planted_result": "green",
+      "un_planted_failure": null,
+      "observed": "the served workbench bundle predates the executed-read notice",
+      "at": "2026-12-17T16:44:39.484Z"
+    },
+    {
+      "scenario": "S1-UNKNOWN",
+      "un_planted_result": "green",
+      "un_planted_failure": null,
+      "observed": "an unknown command must create no record: {\"document\":\"/ai-workbench\",\"message\":\"/no.such.tool {}\",\"http_status\":200,\"code\":null,\"contract_version\":\"ai-assistant-turn.v1\",\"kind\":\"clarification\",\"message_head\":\"Unknown command: no.such.tool. Available commands: activity.create, activity.update, activity.delete, relationship.create, relationship.update, relationship.delete, baseline.capture, resourc",
+      "at": "2026-12-17T16:45:00.340Z"
+    },
+    {
+      "scenario": "S1-UNKNOWN",
+      "un_planted_result": "green",
+      "un_planted_failure": null,
+      "observed": "unknown command was persisted",
+      "at": "2026-12-17T16:45:00.403Z"
+    },
+    {
+      "scenario": "S1-UNKNOWN",
+      "un_planted_result": "green",
+      "un_planted_failure": null,
+      "observed": "a clarification must not fabricate a plan: 0",
+      "at": "2026-12-17T16:45:00.467Z"
+    },
+    {
+      "scenario": "S2-RACE",
+      "un_planted_result": "green",
+      "un_planted_failure": null,
+      "observed": "the raced submit could not run: {\"ok\":true,\"switch_control\":\"[data-desktop-window=\\\"schedule\\\"]\",\"replaced\":true,\"controls\":[\"project\",\"project\",\"roles\",\"schedule\",\"project\",\"wbs\",\"resources\",\"assignments\",\"reports\",\"tracking\",\"schedule\",\"wbs\",\"thresholds\",\"assignments\",\"expenses\",\"documents\",\"issues\",\"risks\",\"schedule\",\"cost\",\"progress\",\"resources\",\"roles\",\"calendars\",\"reports\",\"exchange\",\"backup",
+      "at": "2026-12-17T16:45:57.300Z"
+    },
+    {
+      "scenario": "S2-RACE",
+      "un_planted_result": "green",
+      "un_planted_failure": null,
+      "observed": "[data-desktop-window=\"schedule\"] left the same panel element in the document, so no race was forced",
+      "at": "2026-12-17T16:45:57.719Z"
+    },
+    {
+      "scenario": "S2-RACE",
+      "un_planted_result": "green",
+      "un_planted_failure": null,
+      "observed": "the raced turn did not execute a read: {\"document\":\"/app\",\"message\":\"/team.task_read {}\",\"http_status\":200,\"code\":null,\"contract_version\":\"ai-assistant-turn.v1\",\"kind\":\"answer\",\"message_head\":\"team.task_read: {\\\"as_of\\\":\\\"2026-12-17T16:45:56.379442+00:00\\\",\\\"contract_version\\\":\\\"ai-team-task-tools.v1\\\",\\\"derivation_rules\\\":{\\\"TEAM-B1\\\":\\\"open work is a task whose stored status is open, in_progress",
+      "at": "2026-12-17T16:45:57.867Z"
+    },
+    {
+      "scenario": "S2-RACE",
+      "un_planted_result": "green",
+      "un_planted_failure": null,
+      "observed": "the panel that replaced the answering one shows no recorded read: {\"text\":\"team.task_read: {\\\"as_of\\\":\\\"2026-12-17T16:45:56.379442+00:00\\\",\\\"contract_version\\\":\\\"ai-team-task-tools.v1\\\",\\\"derivation_rules\\\":{\\\"TEAM-B1\\\":\\\"open work is a task whose stored status is open, in_progress or blocked\\\",\\\"TEAM-B10\\\":\\\"a completed task still naming an open dependency is rep",
+      "at": "2026-12-17T16:45:57.867Z"
+    },
+    {
+      "scenario": "S2-RACE",
+      "un_planted_result": "green",
+      "un_planted_failure": null,
+      "observed": "the newest visible answer is not the raced read: team.task_read: {\"as_of\":\"2026-12-17T16:45:56.379442+00:00\",\"contract_version\":\"ai-team-task-tools.v1\",\"derivation_rules\":{\"TEAM-B1\":\"open work is a task whose ",
+      "at": "2026-12-17T16:45:57.867Z"
+    },
+    {
+      "scenario": "S2-RACE",
+      "un_planted_result": "green",
+      "un_planted_failure": null,
+      "observed": "the raced answer rendered stand-in text: []",
+      "at": "2026-12-17T16:45:57.872Z"
+    }
+  ],
+  "planted_fired": [
+    "S0-COMPOSED",
+    "S1-UNKNOWN",
+    "S2-RACE"
+  ],
+  "planted_unreached": [],
+  "plant_coverage": "COMPLETE",
+  "plant_measurement": {
+    "rows": [
+      "S0-COMPOSED",
+      "S1-UNKNOWN",
+      "S2-RACE"
+    ],
+    "per_row": [
+      "S0-COMPOSED:7green+0red",
+      "S1-UNKNOWN:3green+0red",
+      "S2-RACE:6green+0red"
+    ],
+    "unmeasured": [],
+    "coverage": "COMPLETE"
+  },
+  "scenarios_pass": 18,
+  "scenarios_fail": 3,
+  "red_rows": [
+    "S0-COMPOSED",
+    "S1-UNKNOWN",
+    "S2-RACE"
+  ],
+  "scenario_rows": 21,
+  "rows_publishing_returned_fields": 18,
+  "surfaces": {
+    "S0": "ANSWERED",
+    "S1": "FAIL",
+    "S1-FA": "ANSWERED",
+    "S2": "FAIL",
+    "S3": "MISSING_SURFACE",
+    "S4": "DESIGNED_WITHOUT_TURN"
+  },
+  "exceptions": 0,
+  "console_errors": 0,
+  "orphan_turns": 0,
+  "misfiled_turns": 0,
+  "unverifiable_turns": 0,
+  "placeholder_cells": 0,
+  "stand_in_messages": 0,
+  "commands_held_to_schema": 10,
+  "tools_in_source": 68,
+  "api_5xx": 0,
+  "api_5xx_other_than_turn_route": 0,
+  "failure": null
+}

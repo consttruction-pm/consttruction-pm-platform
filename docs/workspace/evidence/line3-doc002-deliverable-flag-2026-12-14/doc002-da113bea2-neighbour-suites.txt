@@ -1,0 +1,10 @@
+DOC-002 document-family neighbours — head da113bea2
+CMD=python -m pytest -q -p no:cacheprovider tests/test_document_api_v1.py tests/test_document_application_reads.py tests/test_document_sqlite_store.py tests/test_document_search.py tests/test_document_retention.py tests/test_document_binary_storage.py tests/test_document_backup_consistency.py tests/test_document_ocr.py tests/test_document_ocr_pipeline.py tests/test_document_scan_and_object_storage.py tests/test_document_scan_http.py tests/test_document_storage_reconciliation.py tests/test_preview_documents.py tests/test_project_lifecycle_http_routes.py
+started_utc=2026-12-14T09:01:45Z
+........................................................................ [ 26%]
+........................................................................ [ 53%]
+........................................................................ [ 80%]
+....................................................                     [100%]
+268 passed in 128.06s (0:02:08)
+NEIGHBOURS_EXIT=0
+ended_utc=2026-12-14T09:04:03Z

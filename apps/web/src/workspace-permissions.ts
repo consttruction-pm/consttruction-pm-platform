@@ -15,7 +15,13 @@ export const PROJECT_ROLE = {
 
 export type ProjectRole = (typeof PROJECT_ROLE)[keyof typeof PROJECT_ROLE];
 
-/** Roles that may write project data; the server enforces PROJECT_WRITE. */
+/**
+ * Roles that may write project data; the server enforces PROJECT_WRITE.
+ *
+ * `global_admin` is not listed here because it is not a project role: the
+ * platform owner receives the effective planner/project-administrator pair in
+ * every project through `effectiveProjectRoles`, mirroring the server policy.
+ */
 export const PROJECT_WRITE_ROLES: readonly string[] = [
   PROJECT_ROLE.planner,
   PROJECT_ROLE.projectAdmin,
@@ -37,10 +43,27 @@ export function hasAnyRole(roles: readonly string[], wanted: readonly string[]):
   return roles.some((role) => wanted.includes(role));
 }
 
+/**
+ * Effective project roles of a session.
+ *
+ * `global_admin` acts as planner and project administrator in every project of
+ * its tenant (see the server's `effective_project_roles`). Ordinary sessions
+ * keep exactly the roles the session service issued.
+ */
+export function effectiveProjectRoles(roles: readonly string[]): readonly string[] {
+  return roles.includes(PROJECT_ROLE.globalAdmin)
+    ? [...roles, PROJECT_ROLE.planner, PROJECT_ROLE.projectAdmin]
+    : roles;
+}
+
 export function canWriteProject(roles: readonly string[]): boolean {
-  return hasAnyRole(roles, PROJECT_WRITE_ROLES);
+  return hasAnyRole(effectiveProjectRoles(roles), PROJECT_WRITE_ROLES);
 }
 
 export function canAdministerProject(roles: readonly string[]): boolean {
-  return hasAnyRole(roles, PROJECT_ADMIN_ROLES);
+  return hasAnyRole(effectiveProjectRoles(roles), PROJECT_ADMIN_ROLES);
+}
+
+export function isProjectAdmin(roles: readonly string[]): boolean {
+  return hasAnyRole(effectiveProjectRoles(roles), [PROJECT_ROLE.projectAdmin]);
 }

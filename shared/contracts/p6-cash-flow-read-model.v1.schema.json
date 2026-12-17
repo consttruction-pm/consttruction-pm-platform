@@ -1,0 +1,111 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "constructionpm://contracts/p6-cash-flow-read-model/v1",
+  "title": "P6 Cash Flow Read Model v1",
+  "type": "object",
+  "required": [
+    "contract_version",
+    "kind",
+    "scope",
+    "query",
+    "periods",
+    "rows",
+    "planned_total",
+    "actual_total",
+    "expense_count",
+    "unattributed_expense_count",
+    "unattributed_planned",
+    "unattributed_actual",
+    "out_of_range_expense_count",
+    "other_currency_expense_count"
+  ],
+  "properties": {
+    "contract_version": {"const": "p6-cash-flow-read-model.v1"},
+    "kind": {"const": "p6_cash_flow_read_model"},
+    "scope": {"$ref": "#/$defs/scope"},
+    "query": {
+      "type": "object",
+      "required": ["from_date", "to_date", "currency", "granularity", "group_by"],
+      "properties": {
+        "from_date": {"type": "string", "format": "date"},
+        "to_date": {"type": "string", "format": "date"},
+        "currency": {"type": "string", "minLength": 1},
+        "granularity": {"const": "MONTH"},
+        "group_by": {"enum": ["NONE", "WBS", "ACTIVITY"]}
+      },
+      "additionalProperties": false
+    },
+    "periods": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/period"}
+    },
+    "rows": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/row"}
+    },
+    "planned_total": {"type": "string"},
+    "actual_total": {"type": "string"},
+    "expense_count": {"type": "integer", "minimum": 0},
+    "unattributed_expense_count": {"type": "integer", "minimum": 0},
+    "unattributed_planned": {"type": "string"},
+    "unattributed_actual": {"type": "string"},
+    "out_of_range_expense_count": {"type": "integer", "minimum": 0},
+    "other_currency_expense_count": {"type": "integer", "minimum": 0}
+  },
+  "$defs": {
+    "scope": {
+      "type": "object",
+      "required": ["tenant_id", "project_id", "project_revision"],
+      "properties": {
+        "tenant_id": {"type": "string", "minLength": 1},
+        "project_id": {"type": "string", "minLength": 1},
+        "project_revision": {"type": "integer", "minimum": 0}
+      },
+      "additionalProperties": false
+    },
+    "period": {
+      "type": "object",
+      "required": ["period_start", "period_end"],
+      "properties": {
+        "period_start": {"type": "string", "format": "date"},
+        "period_end": {"type": "string", "format": "date"}
+      },
+      "additionalProperties": false
+    },
+    "bucket": {
+      "type": "object",
+      "required": ["period_start", "period_end", "planned", "actual"],
+      "properties": {
+        "period_start": {"type": "string", "format": "date"},
+        "period_end": {"type": "string", "format": "date"},
+        "planned": {"type": "string"},
+        "actual": {"type": "string"}
+      },
+      "additionalProperties": false
+    },
+    "row": {
+      "type": "object",
+      "required": [
+        "group_key",
+        "currency",
+        "expense_count",
+        "planned_total",
+        "actual_total",
+        "buckets"
+      ],
+      "properties": {
+        "group_key": {"type": ["string", "null"]},
+        "currency": {"type": "string", "minLength": 1},
+        "expense_count": {"type": "integer", "minimum": 0},
+        "planned_total": {"type": "string"},
+        "actual_total": {"type": "string"},
+        "buckets": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/bucket"}
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

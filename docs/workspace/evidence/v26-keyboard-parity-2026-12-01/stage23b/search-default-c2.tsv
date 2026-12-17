@@ -1,0 +1,7 @@
+pass	locale	query	visible_count	row_ids
+default-c2	fa	layout	0	
+default-c2	fa	چیدمان	3	shortcut.save-layout,shortcut.undo,shortcut.redo
+default-c2	fa	print	0	
+default-c2	fa	چاپ	1	shortcut.print
+default-c2	fa	find	0	
+default-c2	fa	یافتن	2	shortcut.find,shortcut.find-next

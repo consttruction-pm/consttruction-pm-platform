@@ -1,0 +1,34 @@
+{
+  "contract": "cubi-workspace-responsive-v26.v1",
+  "baseUrl": "http://127.0.0.1:4235",
+  "gitHead": "535a915abbf0e9eef6d212a921447ba13e8ceb11",
+  "testedCodeSha": "535a915abbf0e9eef6d212a921447ba13e8ceb11",
+  "evidenceCommitSha": null,
+  "capturedAt": "2026-12-01T07:46:40.514Z",
+  "expected": {
+    "total": 257,
+    "viewports": [
+      "1280x720",
+      "1366x768",
+      "1920x1080",
+      "844x390"
+    ]
+  },
+  "scenarios": [
+    {
+      "id": "01",
+      "name": "1280x720 keeps every pane inside the viewport with no page overflow",
+      "status": "fail",
+      "at": "2026-12-01T07:46:56.642Z",
+      "error": "Error: ASSERTION_FAILED: 1280x720 should not need a workspace scroller\n    at assert (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/workspace-responsive-v26.mjs:70:25)\n    at file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/workspace-responsive-v26.mjs:348:7\n    at async scenario (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/workspace-responsive-v26.mjs:81:22)\n    at async main (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/workspace-responsive-v26.mjs:339:5)"
+    }
+  ],
+  "screenshots": [],
+  "scheduleMutations": [],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "finishedAt": "2026-12-01T07:46:56.650Z",
+  "passed": 0,
+  "failed": 1
+}

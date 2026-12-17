@@ -1,0 +1,448 @@
+{
+  "at": "2026-12-02T02:19:48.023Z",
+  "persona": "planner",
+  "records": [
+    {
+      "sequence": "Alt-E, I, R",
+      "selection_precondition": {
+        "clicked": "A100",
+        "selected": 1,
+        "selectedId": "A100"
+      },
+      "edit_menu_popups": [
+        "edit"
+      ],
+      "flyout_popups": [
+        "edit",
+        "edit.assign"
+      ],
+      "selected_rows_at_flyout": 1,
+      "selected_id_at_flyout": "A100",
+      "flyout_rows": [
+        {
+          "id": "edit.assign.resources",
+          "access": "r",
+          "command": "activity.assign-resources",
+          "window": null,
+          "disabled": false,
+          "label": "Resources…",
+          "reason": ""
+        },
+        {
+          "id": "edit.assign.roles",
+          "access": "o",
+          "command": null,
+          "window": "roles",
+          "disabled": false,
+          "label": "Roles…",
+          "reason": ""
+        },
+        {
+          "id": "edit.assign.activity-codes",
+          "access": "c",
+          "command": "admin.dictionaries",
+          "window": null,
+          "disabled": false,
+          "label": "Activity Codes (Dictionaries)…",
+          "reason": ""
+        },
+        {
+          "id": "edit.assign.predecessors",
+          "access": "p",
+          "command": "activity.predecessors",
+          "window": null,
+          "disabled": false,
+          "label": "Predecessors…",
+          "reason": ""
+        },
+        {
+          "id": "edit.assign.successors",
+          "access": "s",
+          "command": "activity.successors",
+          "window": null,
+          "disabled": false,
+          "label": "Successors…",
+          "reason": ""
+        }
+      ],
+      "row_for_letter": {
+        "id": "edit.assign.resources",
+        "access": "r",
+        "command": "activity.assign-resources",
+        "window": null,
+        "disabled": false,
+        "label": "Resources…",
+        "reason": ""
+      },
+      "key_record": [
+        {
+          "key": "r",
+          "alt": false,
+          "prevented": true
+        }
+      ],
+      "activation": [
+        "active-window",
+        "surface",
+        "window-strip"
+      ],
+      "executed": true,
+      "focus_after": "BODY||New project…",
+      "active_window_after": "assignments"
+    },
+    {
+      "sequence": "Alt-E, I, O",
+      "selection_precondition": {
+        "clicked": "A100",
+        "selected": 1,
+        "selectedId": "A100"
+      },
+      "edit_menu_popups": [
+        "edit"
+      ],
+      "flyout_popups": [
+        "edit",
+        "edit.assign"
+      ],
+      "selected_rows_at_flyout": 1,
+      "selected_id_at_flyout": "A100",
+      "flyout_rows": [
+        {
+          "id": "edit.assign.resources",
+          "access": "r",
+          "command": "activity.assign-resources",
+          "window": null,
+          "disabled": false,
+          "label": "Resources…",
+          "reason": ""
+        },
+        {
+          "id": "edit.assign.roles",
+          "access": "o",
+          "command": null,
+          "window": "roles",
+          "disabled": false,
+          "label": "Roles…",
+          "reason": ""
+        },
+        {
+          "id": "edit.assign.activity-codes",
+          "access": "c",
+          "command": "admin.dictionaries",
+          "window": null,
+          "disabled": false,
+          "label": "Activity Codes (Dictionaries)…",
+          "reason": ""
+        },
+        {
+          "id": "edit.assign.predecessors",
+          "access": "p",
+          "command": "activity.predecessors",
+          "window": null,
+          "disabled": false,
+          "label": "Predecessors…",
+          "reason": ""
+        },
+        {
+          "id": "edit.assign.successors",
+          "access": "s",
+          "command": "activity.successors",
+          "window": null,
+          "disabled": false,
+          "label": "Successors…",
+          "reason": ""
+        }
+      ],
+      "row_for_letter": {
+        "id": "edit.assign.roles",
+        "access": "o",
+        "command": null,
+        "window": "roles",
+        "disabled": false,
+        "label": "Roles…",
+        "reason": ""
+      },
+      "key_record": [
+        {
+          "key": "o",
+          "alt": false,
+          "prevented": true
+        }
+      ],
+      "activation": [
+        "active-window",
+        "surface",
+        "window-strip",
+        "layout:detailsHidden:false->true,detailsCollapsed:false->true"
+      ],
+      "executed": true,
+      "focus_after": "BODY||New project…",
+      "active_window_after": "roles"
+    },
+    {
+      "sequence": "Alt-E, I, C",
+      "selection_precondition": {
+        "clicked": "A100",
+        "selected": 1,
+        "selectedId": "A100"
+      },
+      "edit_menu_popups": [
+        "edit"
+      ],
+      "flyout_popups": [
+        "edit",
+        "edit.assign"
+      ],
+      "selected_rows_at_flyout": 1,
+      "selected_id_at_flyout": "A100",
+      "flyout_rows": [
+        {
+          "id": "edit.assign.resources",
+          "access": "r",
+          "command": "activity.assign-resources",
+          "window": null,
+          "disabled": false,
+          "label": "Resources…",
+          "reason": ""
+        },
+        {
+          "id": "edit.assign.roles",
+          "access": "o",
+          "command": null,
+          "window": "roles",
+          "disabled": false,
+          "label": "Roles…",
+          "reason": ""
+        },
+        {
+          "id": "edit.assign.activity-codes",
+          "access": "c",
+          "command": "admin.dictionaries",
+          "window": null,
+          "disabled": false,
+          "label": "Activity Codes (Dictionaries)…",
+          "reason": ""
+        },
+        {
+          "id": "edit.assign.predecessors",
+          "access": "p",
+          "command": "activity.predecessors",
+          "window": null,
+          "disabled": false,
+          "label": "Predecessors…",
+          "reason": ""
+        },
+        {
+          "id": "edit.assign.successors",
+          "access": "s",
+          "command": "activity.successors",
+          "window": null,
+          "disabled": false,
+          "label": "Successors…",
+          "reason": ""
+        }
+      ],
+      "row_for_letter": {
+        "id": "edit.assign.activity-codes",
+        "access": "c",
+        "command": "admin.dictionaries",
+        "window": null,
+        "disabled": false,
+        "label": "Activity Codes (Dictionaries)…",
+        "reason": ""
+      },
+      "key_record": [
+        {
+          "key": "c",
+          "alt": false,
+          "prevented": true
+        }
+      ],
+      "activation": [
+        "active-window",
+        "admin-tab",
+        "surface",
+        "window-strip",
+        "layout:detailsHidden:true->false,detailsCollapsed:true->false"
+      ],
+      "executed": true,
+      "focus_after": "BODY||New project…",
+      "active_window_after": "administration"
+    },
+    {
+      "sequence": "Alt-E, I, P",
+      "selection_precondition": {
+        "clicked": "A100",
+        "selected": 1,
+        "selectedId": "A100"
+      },
+      "edit_menu_popups": [
+        "edit"
+      ],
+      "flyout_popups": [
+        "edit",
+        "edit.assign"
+      ],
+      "selected_rows_at_flyout": 1,
+      "selected_id_at_flyout": "A100",
+      "flyout_rows": [
+        {
+          "id": "edit.assign.resources",
+          "access": "r",
+          "command": "activity.assign-resources",
+          "window": null,
+          "disabled": false,
+          "label": "Resources…",
+          "reason": ""
+        },
+        {
+          "id": "edit.assign.roles",
+          "access": "o",
+          "command": null,
+          "window": "roles",
+          "disabled": false,
+          "label": "Roles…",
+          "reason": ""
+        },
+        {
+          "id": "edit.assign.activity-codes",
+          "access": "c",
+          "command": "admin.dictionaries",
+          "window": null,
+          "disabled": false,
+          "label": "Activity Codes (Dictionaries)…",
+          "reason": ""
+        },
+        {
+          "id": "edit.assign.predecessors",
+          "access": "p",
+          "command": "activity.predecessors",
+          "window": null,
+          "disabled": false,
+          "label": "Predecessors…",
+          "reason": ""
+        },
+        {
+          "id": "edit.assign.successors",
+          "access": "s",
+          "command": "activity.successors",
+          "window": null,
+          "disabled": false,
+          "label": "Successors…",
+          "reason": ""
+        }
+      ],
+      "row_for_letter": {
+        "id": "edit.assign.predecessors",
+        "access": "p",
+        "command": "activity.predecessors",
+        "window": null,
+        "disabled": false,
+        "label": "Predecessors…",
+        "reason": ""
+      },
+      "key_record": [
+        {
+          "key": "p",
+          "alt": false,
+          "prevented": true
+        }
+      ],
+      "activation": [
+        "active-window",
+        "surface",
+        "window-strip",
+        "drawer-open:tools"
+      ],
+      "executed": true,
+      "focus_after": "BUTTON||Delete",
+      "active_window_after": "schedule"
+    },
+    {
+      "sequence": "Alt-E, I, S",
+      "selection_precondition": {
+        "clicked": "A100",
+        "selected": 1,
+        "selectedId": "A100"
+      },
+      "edit_menu_popups": [
+        "edit"
+      ],
+      "flyout_popups": [
+        "edit",
+        "edit.assign"
+      ],
+      "selected_rows_at_flyout": 1,
+      "selected_id_at_flyout": "A100",
+      "flyout_rows": [
+        {
+          "id": "edit.assign.resources",
+          "access": "r",
+          "command": "activity.assign-resources",
+          "window": null,
+          "disabled": false,
+          "label": "Resources…",
+          "reason": ""
+        },
+        {
+          "id": "edit.assign.roles",
+          "access": "o",
+          "command": null,
+          "window": "roles",
+          "disabled": false,
+          "label": "Roles…",
+          "reason": ""
+        },
+        {
+          "id": "edit.assign.activity-codes",
+          "access": "c",
+          "command": "admin.dictionaries",
+          "window": null,
+          "disabled": false,
+          "label": "Activity Codes (Dictionaries)…",
+          "reason": ""
+        },
+        {
+          "id": "edit.assign.predecessors",
+          "access": "p",
+          "command": "activity.predecessors",
+          "window": null,
+          "disabled": false,
+          "label": "Predecessors…",
+          "reason": ""
+        },
+        {
+          "id": "edit.assign.successors",
+          "access": "s",
+          "command": "activity.successors",
+          "window": null,
+          "disabled": false,
+          "label": "Successors…",
+          "reason": ""
+        }
+      ],
+      "row_for_letter": {
+        "id": "edit.assign.successors",
+        "access": "s",
+        "command": "activity.successors",
+        "window": null,
+        "disabled": false,
+        "label": "Successors…",
+        "reason": ""
+      },
+      "key_record": [
+        {
+          "key": "s",
+          "alt": false,
+          "prevented": true
+        }
+      ],
+      "activation": [
+        "drawer-open:tools"
+      ],
+      "executed": true,
+      "focus_after": "BUTTON||Delete",
+      "active_window_after": "schedule"
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "contract": "cubi-resources-v26.v2",
+  "baseUrl": "http://127.0.0.1:4235",
+  "gitHead": "535a915abbf0e9eef6d212a921447ba13e8ceb11",
+  "testedCodeSha": "535a915abbf0e9eef6d212a921447ba13e8ceb11",
+  "evidenceCommitSha": null,
+  "capturedAt": "2026-12-01T07:39:54.458Z",
+  "createdResourceId": "RPS-CIVIL-CREW-E2E-MX4DZP13",
+  "scenarios": [],
+  "screenshots": [],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "finishedAt": "2026-12-01T07:40:13.441Z"
+}

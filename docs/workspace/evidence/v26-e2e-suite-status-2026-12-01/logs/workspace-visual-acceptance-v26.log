@@ -1,0 +1,35 @@
+
+[1280x720-en]
+  captured visual-acceptance-v26\activities-1280x720-en.png
+  captured visual-acceptance-v26\columns-dialog-1280x720-en.png
+  captured visual-acceptance-v26\details-resized-1280x720-en.png
+
+[1280x720-fa]
+  captured visual-acceptance-v26\activities-1280x720-fa.png
+  captured visual-acceptance-v26\columns-dialog-1280x720-fa.png
+  captured visual-acceptance-v26\details-resized-1280x720-fa.png
+
+[1366x768-en]
+  captured visual-acceptance-v26\activities-1366x768-en.png
+  captured visual-acceptance-v26\columns-dialog-1366x768-en.png
+  captured visual-acceptance-v26\details-resized-1366x768-en.png
+  captured visual-acceptance-v26\window-switch-reports-1366x768-en.png
+  captured visual-acceptance-v26\window-switch-back-1366x768-en.png
+
+[1366x768-fa]
+  captured visual-acceptance-v26\activities-1366x768-fa.png
+  captured visual-acceptance-v26\columns-dialog-1366x768-fa.png
+  captured visual-acceptance-v26\details-resized-1366x768-fa.png
+
+[1920x1080-en]
+  captured visual-acceptance-v26\activities-1920x1080-en.png
+  captured visual-acceptance-v26\columns-dialog-1920x1080-en.png
+  captured visual-acceptance-v26\details-resized-1920x1080-en.png
+
+[1920x1080-fa]
+  captured visual-acceptance-v26\activities-1920x1080-fa.png
+  captured visual-acceptance-v26\columns-dialog-1920x1080-fa.png
+  captured visual-acceptance-v26\details-resized-1920x1080-fa.png
+  captured visual-acceptance-v26\final-state-1280x720-en.png
+
+PASS 6 visual cells at c7d356ee0a2d6d6ff6232a145c11da17a0a71d02

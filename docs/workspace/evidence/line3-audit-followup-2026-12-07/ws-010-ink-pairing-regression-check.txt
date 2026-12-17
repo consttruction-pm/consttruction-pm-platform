@@ -1,0 +1,25 @@
+# WS-010 regression value: the new grid-pairing test run against the COMMITTED stylesheet
+# source under test: git show HEAD:apps/web/styles.css (496891 bytes, HEAD 2c041cfaa)
+# command: node ./node_modules/tsx/dist/cli.mjs --test --test-reporter=spec --test-name-pattern="activity-grid ink" tmp-ws010/src/workspace-contrast.test.ts
+✖ activity-grid ink stays paired with the Table Style paper (17.0073ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 501.8294
+
+✖ failing tests:
+
+test at tmp-ws010\src\workspace-contrast.test.ts:351:1
+✖ activity-grid ink stays paired with the Table Style paper (17.0073ms)
+  AssertionError [ERR_ASSERTION]: layered cells: grid ink must follow the table's own text colour, found var(--skin-text)
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }

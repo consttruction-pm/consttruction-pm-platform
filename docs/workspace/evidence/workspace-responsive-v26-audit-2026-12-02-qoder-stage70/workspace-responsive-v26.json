@@ -1,0 +1,153 @@
+{
+  "contract": "cubi-workspace-responsive-v26.v1",
+  "baseUrl": "http://127.0.0.1:4795",
+  "gitHead": "d7103703d535fb29a1ca4a030f46e8491d07cac4",
+  "testedCodeSha": "d7103703d535fb29a1ca4a030f46e8491d07cac4",
+  "evidenceCommitSha": null,
+  "capturedAt": "2026-12-02T09:00:37.086Z",
+  "expected": {
+    "total": 14,
+    "viewports": [
+      "1280x720",
+      "1366x768",
+      "1920x1080",
+      "844x390"
+    ]
+  },
+  "scenarios": [
+    {
+      "id": "01",
+      "name": "1280x720 keeps every pane inside the viewport with no page overflow",
+      "status": "pass",
+      "at": "2026-12-02T09:00:41.628Z",
+      "rows": 14,
+      "gantt": 592,
+      "grid": 596,
+      "scrollX": 0,
+      "compact": 57
+    },
+    {
+      "id": "02",
+      "name": "1366x768 grows the panes without overlap or clipping",
+      "status": "pass",
+      "at": "2026-12-02T09:00:42.353Z",
+      "gantt": 635,
+      "main": 569
+    },
+    {
+      "id": "03",
+      "name": "1920x1080 gives the Gantt the extra width and keeps every row",
+      "status": "pass",
+      "at": "2026-12-02T09:00:43.213Z",
+      "gantt": 912,
+      "rows": 14
+    },
+    {
+      "id": "04",
+      "name": "844x390 landscape keeps the workspace reachable through its own scroller",
+      "status": "pass",
+      "at": "2026-12-02T09:00:43.997Z",
+      "scrollTop": 329,
+      "detailsTop": 180,
+      "tableScrollX": 203,
+      "compact": 57
+    },
+    {
+      "id": "05",
+      "name": "Every menu stays inside the viewport and Escape restores the trigger",
+      "status": "pass",
+      "at": "2026-12-02T09:00:47.230Z",
+      "menus": 6,
+      "scrolls": 5
+    },
+    {
+      "id": "06",
+      "name": "Application keys work from document.body and never steal a text-field chord",
+      "status": "pass",
+      "at": "2026-12-02T09:00:51.932Z",
+      "menuFocus": "file.new",
+      "selected": 14,
+      "fieldSelected": 2
+    },
+    {
+      "id": "07",
+      "name": "Full Screen performs a real transition and keeps layout and data unchanged",
+      "status": "pass",
+      "at": "2026-12-02T09:00:54.497Z",
+      "capability": {
+        "enabled": true,
+        "api": "function"
+      },
+      "probe": {
+        "called": 1,
+        "resolved": false,
+        "error": "TypeError: not granted"
+      },
+      "entered": "تمام‌صفحه",
+      "rows": 14
+    },
+    {
+      "id": "08",
+      "name": "The table/Gantt splitter drags, clamps, persists and resets",
+      "status": "pass",
+      "at": "2026-12-02T09:01:05.137Z",
+      "direction": "rtl",
+      "dragged": "36.74%",
+      "keyed": "38.74%",
+      "clamped": "25%",
+      "restored": "25.00%"
+    },
+    {
+      "id": "09",
+      "name": "The details splitter responds to pointer and keys, and reset restores 70",
+      "status": "pass",
+      "at": "2026-12-02T09:01:09.343Z",
+      "initial": "70.00%",
+      "keyed": "72%",
+      "max": "80",
+      "dragged": "65",
+      "restored": "65"
+    },
+    {
+      "id": "10",
+      "name": "Persian RTL keeps the same geometry inside 1280x720",
+      "status": "pass",
+      "at": "2026-12-02T09:01:13.038Z",
+      "direction": "rtl",
+      "overflow": 0,
+      "menu": [
+        921,
+        1183
+      ],
+      "splitBefore": 50,
+      "splitAfter": 48
+    },
+    {
+      "id": "11",
+      "name": "The responsive and keyboard work never touches schedule input",
+      "status": "pass",
+      "at": "2026-12-02T09:01:13.053Z",
+      "activities": 14,
+      "writes": 0
+    }
+  ],
+  "screenshots": [
+    "01-1280x720.png",
+    "02-1366x768.png",
+    "03-1920x1080.png",
+    "04-landscape-mobile.png",
+    "05-menu-landscape.png",
+    "06-keyboard-body.png",
+    "07-fullscreen.png",
+    "08-splitter.png",
+    "09-details-splitter.png",
+    "10-rtl.png"
+  ],
+  "scheduleMutations": [],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "finishedAt": "2026-12-02T09:01:13.053Z",
+  "passed": 11,
+  "failed": 0
+}

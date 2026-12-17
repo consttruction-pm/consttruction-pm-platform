@@ -1,0 +1,3 @@
+6d2352103787c4cfe4f08e497c45bb70 *S1-options-summarization-section.png
+png_run07=40 png_run08=1 identical=1 differing=0
+identical_names=*S1-options-summarization-section.png

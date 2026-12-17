@@ -57,6 +57,60 @@ export function isWorkspaceMenuKey(value: string): value is WorkspaceMenuKey {
   return (WORKSPACE_MENU_KEYS as readonly string[]).includes(value);
 }
 
+/** An id in a per-user register: a trimmed string, never a runaway blob. */
+const MAX_SCOPED_ID_LENGTH = 200;
+
+/**
+ * Shared browsers mean shared `localStorage`, so every per-user register is one
+ * `{ [userId]: id }` object whose rows are re-validated on read. A corrupted
+ * value, an array, a non-string or an over-long id is dropped instead of being
+ * guessed at, and an empty user id can never address a row.
+ */
+function readUserScopedMap(
+  key: string,
+  storage: PreferenceStorage | null,
+): Map<string, string> {
+  const entries = new Map<string, string>();
+  const raw = readStoredValue(key, storage);
+  if (!raw) return entries;
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return entries;
+    for (const [userId, value] of Object.entries(parsed as Record<string, unknown>)) {
+      const user = userId.trim();
+      const id = typeof value === "string" ? value.trim() : "";
+      if (user && id && id.length <= MAX_SCOPED_ID_LENGTH) entries.set(user, id);
+    }
+  } catch {
+    // Corrupted storage reads as an empty register, never as a crash.
+  }
+  return entries;
+}
+
+function writeUserScopedMap(
+  key: string,
+  userId: string,
+  value: string | null,
+  storage: PreferenceStorage | null,
+): void {
+  const normalizedUser = userId.trim();
+  if (!normalizedUser) return;
+  const entries = readUserScopedMap(key, storage);
+  const normalizedValue = value?.trim() ?? "";
+  if (normalizedValue && normalizedValue.length <= MAX_SCOPED_ID_LENGTH) {
+    entries.set(normalizedUser, normalizedValue);
+  } else {
+    entries.delete(normalizedUser);
+  }
+  if (!entries.size) {
+    writeStoredValue(key, null, storage);
+    return;
+  }
+  const record: Record<string, string> = {};
+  for (const [user, id] of entries) record[user] = id;
+  writeStoredValue(key, JSON.stringify(record), storage);
+}
+
 /** Stored workspace language, then the language route the visitor chose publicly. */
 export function readWorkspaceLocalePreference(
   available: readonly string[],
@@ -97,20 +151,7 @@ export function readWorkspaceProjectPreference(
   userId: string,
   storage: PreferenceStorage | null = browserStorage(),
 ): string | null {
-  const normalizedUser = userId.trim();
-  if (!normalizedUser) return null;
-  const raw = readStoredValue(WORKSPACE_PROJECT_STORAGE_KEY, storage);
-  if (!raw) return null;
-  try {
-    const values = JSON.parse(raw) as unknown;
-    if (!values || typeof values !== "object" || Array.isArray(values)) return null;
-    const projectId = (values as Record<string, unknown>)[normalizedUser];
-    return typeof projectId === "string" && projectId.trim() && projectId.length <= 200
-      ? projectId.trim()
-      : null;
-  } catch {
-    return null;
-  }
+  return readUserScopedMap(WORKSPACE_PROJECT_STORAGE_KEY, storage).get(userId.trim()) ?? null;
 }
 
 export function rememberWorkspaceProject(
@@ -118,28 +159,33 @@ export function rememberWorkspaceProject(
   projectId: string | null,
   storage: PreferenceStorage | null = browserStorage(),
 ): void {
-  const normalizedUser = userId.trim();
-  if (!normalizedUser) return;
-  let values: Record<string, string> = {};
-  try {
-    const raw = readStoredValue(WORKSPACE_PROJECT_STORAGE_KEY, storage);
-    const parsed = raw ? JSON.parse(raw) as unknown : null;
-    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-      for (const [key, value] of Object.entries(parsed as Record<string, unknown>)) {
-        if (typeof value === "string" && value.trim()) values[key] = value.trim();
-      }
-    }
-  } catch {
-    values = {};
-  }
-  const normalizedProject = projectId?.trim() ?? "";
-  if (normalizedProject) values[normalizedUser] = normalizedProject;
-  else delete values[normalizedUser];
-  writeStoredValue(
-    WORKSPACE_PROJECT_STORAGE_KEY,
-    Object.keys(values).length ? JSON.stringify(values) : null,
-    storage,
-  );
+  writeUserScopedMap(WORKSPACE_PROJECT_STORAGE_KEY, userId, projectId, storage);
+}
+
+/**
+ * Help p.68 Project > Set Default Project. P6 keeps this in the user's own
+ * profile, and the platform has no server field for it, so the choice lives in
+ * this browser under the signed-in user - the same mechanism as the recent
+ * projects register, and deliberately a separate key from the remembered
+ * "last opened" project: an explicit default must survive opening something
+ * else, and neither one ever authorizes access. Bootstrap still re-checks the
+ * id against the project list the server returns for this session.
+ */
+export const WORKSPACE_DEFAULT_PROJECT_STORAGE_KEY = "cubi:workspace-default-project:v1";
+
+export function readDefaultProject(
+  userId: string,
+  storage: PreferenceStorage | null = browserStorage(),
+): string | null {
+  return readUserScopedMap(WORKSPACE_DEFAULT_PROJECT_STORAGE_KEY, storage).get(userId.trim()) ?? null;
+}
+
+export function writeDefaultProject(
+  userId: string,
+  projectId: string | null,
+  storage: PreferenceStorage | null = browserStorage(),
+): void {
+  writeUserScopedMap(WORKSPACE_DEFAULT_PROJECT_STORAGE_KEY, userId, projectId, storage);
 }
 
 /**

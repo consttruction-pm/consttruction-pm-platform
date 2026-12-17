@@ -1,0 +1,26 @@
+Attribution of the red `web` check on the carried head 43a556b5a, measured 2026-12-16T19:52:45Z.
+The claim under test: the red at the browser E2E step is not a verdict about this branch's code. Four independent
+readings have to agree before the record says so; if any refuses, this instrument prints what it read instead.
+
+== 1. git diff --name-only 43f6dd3e1..43a556b5a : 19 path(s), 19 under docs/, 0 outside it
+   subtree apps/web         690f08542954 == 690f08542954 : IDENTICAL
+   subtree apps/web/e2e     970243ab805d == 970243ab805d : IDENTICAL
+   subtree src              8549b46a47cc == 8549b46a47cc : IDENTICAL
+   subtree tests            6e29eee922dc == 6e29eee922dc : IDENTICAL
+   non-docs file list: 2681 paths on the green head, 2681 on the red head, equal as ordered lists: True
+
+== 2. the red attempt's transcript (downloaded 2026-12-16T16:55:44Z, while the run was still at its first attempt)
+   the transcript names the step 'Browser E2E for rendered assistant avatars': yes
+   failure line: E2E FAILED: WAIT_TIMEOUT: schedule flyout opens
+   SC-33's head stopped at the same job for a different reason: E2E FAILED: Page.captureScreenshot: timeout after 30000ms (389 B extract staged)
+
+== 3. the step, read from each run's job list
+   sibling head   head 43f6dd3e1 job web: success, 18 steps, step 12 success
+   this head      head 43a556b5a job web: success, 18 steps, step 12 success (run attempt 2)
+
+== 4. the re-run of this head's failed job
+   attempt 2: completed / success, updated 2026-12-16T17:08:23Z
+   The identical tree went green on attempt 2 at the same step. A red that does not reproduce on a tree
+   that was already green minutes earlier on a sibling head is a runner timing out, not a product verdict.
+
+VERDICT: WEB RED DOES NOT REPRODUCE ON THIS BRANCH'S CODE

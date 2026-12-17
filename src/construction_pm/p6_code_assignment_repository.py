@@ -40,6 +40,30 @@ class P6CodeAssignmentRepository(Protocol):
     def upsert(self, assignment: P6CodeAssignment) -> P6CodeAssignment: ...
     def get(self, scope: BackendScope, code_id: str, value_id: str, owner_type: str, owner_id: str) -> P6CodeAssignment | None: ...
     def list(self, scope: BackendScope, owner_type: str | None = None, owner_id: str | None = None) -> tuple[P6CodeAssignment, ...]: ...
+    def delete(self, scope: BackendScope, code_id: str, value_id: str, owner_type: str, owner_id: str) -> bool: ...
+
+
+def _assignment_key(scope: BackendScope, code_id: str, value_id: str, owner_type: str, owner_id: str) -> tuple[str, str, int, str, str, str, str]:
+    """Validate one delete/get request against the same rules the record uses.
+
+    Removal is keyed by the full primary key, so a missing identifier must fail
+    closed instead of widening the DELETE into "every value of this code".
+    """
+    scope.validate()
+    if not 0 <= scope.project_revision <= MAX_SAFE_REVISION:
+        raise P6CodeAssignmentPersistenceError("INVALID_PROJECT_REVISION")
+    for value, name in (
+        (code_id, "CODE_ID"),
+        (value_id, "VALUE_ID"),
+        (owner_type, "OWNER_TYPE"),
+        (owner_id, "OWNER_ID"),
+    ):
+        if not isinstance(value, str) or not value.strip():
+            raise P6CodeAssignmentPersistenceError(f"INVALID_{name}")
+    return (
+        scope.tenant_id, scope.project_id, scope.project_revision,
+        code_id, value_id, owner_type, owner_id,
+    )
 
 
 @dataclass(frozen=True)
@@ -73,6 +97,18 @@ class P6CodeAssignmentApplicationService:
     ) -> tuple[P6CodeAssignment, ...]:
         with self.transaction_manager.transaction():
             return self.repository.list(scope, owner_type, owner_id)
+
+    def delete(
+        self,
+        scope: BackendScope,
+        code_id: str,
+        value_id: str,
+        owner_type: str,
+        owner_id: str,
+    ) -> bool:
+        _assignment_key(scope, code_id, value_id, owner_type, owner_id)
+        with self.transaction_manager.transaction():
+            return self.repository.delete(scope, code_id, value_id, owner_type, owner_id)
 
 
 def _from_row(scope: BackendScope, row: tuple[object, ...]) -> P6CodeAssignment:
@@ -162,6 +198,15 @@ class SQLiteP6CodeAssignmentRepository:
         rows = self.connection.execute(query + " ORDER BY code_id,value_id,owner_type,owner_id", params).fetchall()
         return tuple(_from_row(scope, row) for row in rows)
 
+    def delete(self, scope: BackendScope, code_id: str, value_id: str, owner_type: str, owner_id: str) -> bool:
+        key = _assignment_key(scope, code_id, value_id, owner_type, owner_id)
+        cursor = self.connection.execute(
+            "DELETE FROM p6_code_assignment "
+            "WHERE tenant_id=? AND project_id=? AND project_revision=? AND code_id=? "
+            "AND value_id=? AND owner_type=? AND owner_id=?", key
+        )
+        return cursor.rowcount > 0
+
 
 class PostgresP6CodeAssignmentRepository:
     def __init__(self, connection: object) -> None:
@@ -231,6 +276,15 @@ class PostgresP6CodeAssignmentRepository:
             query += " AND owner_id=%s"; params += (owner_id,)
         rows = self.connection.execute(query + " ORDER BY code_id,value_id,owner_type,owner_id", params).fetchall()
         return tuple(_from_row(scope, row) for row in rows)
+
+    def delete(self, scope: BackendScope, code_id: str, value_id: str, owner_type: str, owner_id: str) -> bool:
+        key = _assignment_key(scope, code_id, value_id, owner_type, owner_id)
+        cursor = self.connection.execute(
+            "DELETE FROM p6_code_assignment "
+            "WHERE tenant_id=%s AND project_id=%s AND project_revision=%s AND code_id=%s "
+            "AND value_id=%s AND owner_type=%s AND owner_id=%s", key
+        )
+        return cursor.rowcount > 0
 
 
 __all__ = [

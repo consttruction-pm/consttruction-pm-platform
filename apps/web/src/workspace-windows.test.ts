@@ -94,6 +94,23 @@ test("keyboard reordering clamps at the ends", () => {
   assert.deepEqual(moveWorkspaceWindow(["schedule", "project"], "project", 5), ["schedule", "project"]);
 });
 
+test("a project that keeps its own window set still restores the user's tab order", () => {
+  const storage = memoryStorage();
+  // The register opened Schedule then Reports, and the user moved Reports first with Ctrl+Shift+Left.
+  rememberWorkspaceWindows(["schedule", "reports"], storage);
+  rememberProjectWorkspaceWindows("p-1", ["schedule", "reports"], storage);
+  rememberWorkspaceWindowOrder(["reports", "schedule"], storage);
+  assert.deepEqual(readWorkspaceWindows(storage), ["reports", "schedule"]);
+  assert.deepEqual(readProjectWorkspaceWindows("p-1", storage, []), ["reports", "schedule"]);
+
+  // An order that names a window the project does not have must not add it.
+  const partial = memoryStorage({
+    [projectWorkspaceWindowsStorageKey("p-2")]: JSON.stringify(["schedule", "reports"]),
+    [WORKSPACE_WINDOW_ORDER_STORAGE_KEY]: JSON.stringify(["reports", "project", "schedule"]),
+  });
+  assert.deepEqual(readProjectWorkspaceWindows("p-2", partial, []), ["reports", "schedule"]);
+});
+
 test("a saved tab order is applied on read and defaults keep navigation order", () => {
   const storage = memoryStorage({
     [WORKSPACE_WINDOWS_STORAGE_KEY]: JSON.stringify(["project", "schedule", "reports"]),

@@ -1,0 +1,93 @@
+{
+  "contract": "cubi-relationships-v26.v1",
+  "baseUrl": "http://127.0.0.1:59135",
+  "project": "preview-rps-01",
+  "gitHead": "535a915abbf0e9eef6d212a921447ba13e8ceb11",
+  "testedCodeSha": "535a915abbf0e9eef6d212a921447ba13e8ceb11",
+  "capturedAt": "2026-12-01T07:38:51.126Z",
+  "scenarios": [
+    {
+      "count": 15,
+      "sample": [
+        {
+          "id": "REL-RPS-100",
+          "pair": "A100 → A110",
+          "type": "FS",
+          "lag": "0 روز کاری",
+          "revision": 1
+        },
+        {
+          "id": "REL-RPS-110",
+          "pair": "A110 → A120",
+          "type": "FS",
+          "lag": "0 روز کاری",
+          "revision": 1
+        },
+        {
+          "id": "REL-RPS-120",
+          "pair": "A120 → A130",
+          "type": "FS",
+          "lag": "0 روز کاری",
+          "revision": 1
+        }
+      ],
+      "id": "01",
+      "name": "the Logic panel lists every persisted relationship with pair, type and lag",
+      "status": "pass",
+      "at": "2026-12-01T07:39:01.172Z"
+    },
+    {
+      "notice": "یک رابطه به دو فعالیت متفاوت نیاز دارد.",
+      "id": "02",
+      "name": "submitting one activity twice is reported instead of silently ignored",
+      "status": "pass",
+      "at": "2026-12-01T07:39:01.858Z"
+    },
+    {
+      "relationship": {
+        "id": "REL-MX4DYM3Y-2SXU9N",
+        "pair": "A100 → A120",
+        "type": "SS",
+        "lag": "2 روز کاری",
+        "revision": 1,
+        "predecessor": "A100",
+        "successor": "A120"
+      },
+      "id": "03",
+      "name": "a new relationship is created with its type and lag",
+      "status": "pass",
+      "at": "2026-12-01T07:39:02.937Z"
+    },
+    {
+      "id": "04",
+      "name": "the created relationship survives a full reload",
+      "status": "fail",
+      "error": "Error: WAIT_TIMEOUT: reload (last error: DEVTOOLS_CLOSED)\n    at Page.waitFor (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/preview-e2e.mjs:2060:11)\n    at async Page.reload (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/preview-e2e.mjs:2288:19)\n    at async file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/relationships-v26.mjs:298:7\n    at async scenario (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/relationships-v26.mjs:64:22)\n    at async main (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/relationships-v26.mjs:297:5)",
+      "at": "2026-12-01T07:39:23.842Z"
+    }
+  ],
+  "screenshots": [
+    "01-persisted-logic.png",
+    "02-self-link-notice.png",
+    "03-created-ss.png"
+  ],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "writes": [
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:59135/api/projects/preview-rps-01/open"
+    },
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:59135/api/projects/preview-rps-01/p6/relationships"
+    },
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:59135/api/projects/preview-rps-01/open"
+    }
+  ],
+  "finishedAt": "2026-12-01T07:39:23.842Z",
+  "status": "failed"
+}

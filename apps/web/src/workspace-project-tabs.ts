@@ -153,6 +153,84 @@ export function rememberProjectTabs(
   writeStoredValue(projectTabsStorageKey(userId), JSON.stringify(normalized), storage);
 }
 
+/**
+ * Help v26 (PDF p.43 / printed p.14, "Using Hot Keys") describes File > Recent
+ * Projects as the list that "lists the last four projects that were opened and
+ * opens" one, so the register is four wide. `docs/workspace/architecture/workspace-navigation-map.md`
+ * row 25 carries the CUBI shape: "Recent Projects | submenu:recent | Max 4, from
+ * local preferences". Like the tab set this is a browser-local preference and
+ * nothing more: the caller filters it against the session's own authorized project
+ * list before rendering, and the server re-authorizes every open, so a stale or
+ * hand-edited value can only ever name a project the user could open anyway.
+ */
+export const PROJECT_RECENTS_STORAGE_PREFIX = "cubi:workspace-project-recents";
+export const MAX_RECENT_PROJECTS = 4;
+
+function projectRecentsStorageKey(userId: string): string {
+  const normalized = userId.trim();
+  return normalized
+    ? `${PROJECT_RECENTS_STORAGE_PREFIX}:${normalized}`
+    : PROJECT_RECENTS_STORAGE_PREFIX;
+}
+
+/** Most recent first, capped, and limited to ids the session is allowed to open. */
+export function readRecentProjects(
+  userId: string,
+  authorizedIds: readonly string[],
+  storage: PreferenceStorage | null = browserStorage(),
+): string[] {
+  const raw = readStoredValue(projectRecentsStorageKey(userId), storage);
+  if (!raw) return [];
+  const authorized = new Set(authorizedIds.map((id) => id.trim()).filter(Boolean));
+  if (!authorized.size) return [];
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return [];
+    const seen = new Set<string>();
+    const recent: string[] = [];
+    for (const value of parsed) {
+      const id = normalizeId(value);
+      if (!id || !authorized.has(id) || seen.has(id)) continue;
+      seen.add(id);
+      recent.push(id);
+      if (recent.length >= MAX_RECENT_PROJECTS) break;
+    }
+    return recent;
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Records that a project was opened. The active project is never removed by the
+ * user's own action, so closing a tab must not drop it from recents either; an
+ * access loss is handled by the authorized filter on read instead.
+ */
+export function rememberRecentProject(
+  userId: string,
+  projectId: string,
+  storage: PreferenceStorage | null = browserStorage(),
+): void {
+  const id = normalizeId(projectId);
+  if (!id || !userId.trim()) return;
+  const previous = readRecentProjectsRaw(userId, storage);
+  const next = [id, ...previous.filter((value) => value !== id)].slice(0, MAX_RECENT_PROJECTS);
+  writeStoredValue(projectRecentsStorageKey(userId), JSON.stringify(next), storage);
+}
+
+function readRecentProjectsRaw(userId: string, storage: PreferenceStorage | null): string[] {
+  const raw = readStoredValue(projectRecentsStorageKey(userId), storage);
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    return Array.isArray(parsed)
+      ? parsed.filter((value): value is string => typeof value === "string" && Boolean(value.trim()))
+      : [];
+  } catch {
+    return [];
+  }
+}
+
 function browserStorage(): PreferenceStorage | null {
   try {
     return typeof window === "undefined" ? null : window.localStorage;

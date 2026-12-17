@@ -1,0 +1,32 @@
+
+[01] کاتالوگ مجموعه‌های داده و خروجی منابع از مخزن مرجع خوانده می‌شود
+  captured exchange-v26\01-resource-export.png
+  PASS 01. کاتالوگ مجموعه‌های داده و خروجی منابع از مخزن مرجع خوانده می‌شود
+
+[02] خروجی فعالیت‌ها و ریسک‌ها ستون‌های قراردادی خود را دارند
+  captured exchange-v26\02-activities-and-risks.png
+  PASS 02. خروجی فعالیت‌ها و ریسک‌ها ستون‌های قراردادی خود را دارند
+
+[03] فایل معتبر منابع اعتبارسنجی می‌شود و اعمال برای نقش نویسنده فعال است
+  captured exchange-v26\03-valid-preview.png
+  PASS 03. فایل معتبر منابع اعتبارسنجی می‌شود و اعمال برای نقش نویسنده فعال است
+
+[04] اعمال ایدمپوتنت منابع را می‌نویسد، بازپخش همان اجرا را برمی‌گرداند و تاریخچه ثبت می‌شود
+  captured exchange-v26\04-applied-and-history.png
+  PASS 04. اعمال ایدمپوتنت منابع را می‌نویسد، بازپخش همان اجرا را برمی‌گرداند و تاریخچه ثبت می‌شود
+
+[05] فایل نامعتبر خطاهای ردیف و فیلد را نشان می‌دهد و اعمال را می‌بندد
+  captured exchange-v26\05-invalid-preview.png
+  PASS 05. فایل نامعتبر خطاهای ردیف و فیلد را نشان می‌دهد و اعمال را می‌بندد
+
+[06] شناسهٔ موجود و چرخهٔ سلسله‌مراتب پیش از نوشتن رد می‌شوند
+  FAIL 06. شناسهٔ موجود و چرخهٔ سلسله‌مراتب پیش از نوشتن رد می‌شوند
+
+Evidence: C:\Users\SAAM FF\Documents\Qoder\2026-12-01\23d99f44\repo\docs\workspace\evidence\exchange-v26-audit-2026-12-02-qoder-localewave4
+Scenarios: 5/6 passed
+
+FAILED: Error: ASSERTION_FAILED: read-only {"status":200,"body":{"contract_version":"p6-exchange-api.v1","dataset":"activities","format":"csv","columns":["activity_id","name","activity_type","status","actual_start","expected_finish","duration_
+    at assert (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/exchange-v26.mjs:72:25)
+    at file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/exchange-v26.mjs:437:7
+    at async scenario (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/exchange-v26.mjs:83:22)
+    at async main (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/exchange-v26.mjs:414:5)

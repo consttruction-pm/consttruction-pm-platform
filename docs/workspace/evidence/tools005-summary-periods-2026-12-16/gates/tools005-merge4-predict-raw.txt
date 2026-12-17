@@ -1,0 +1,63 @@
+# raw git merge-tree output taken before the merge, against origin/main at e4fdeb522 (PR #2493).
+# 11 python paths conflicted here; the 12th (the acceptance matrix) appeared only when f30c00432
+# (PR #2492, line 3's ledger reconciliation) landed behind it. gates/tools005-merge4-checks.txt recomputes
+# the prediction against the pair the merge actually used, and reproduces the count it names.
+# copied from e2e-tmp/merge4-predict.txt on 2026-12-16; the content below is byte-identical.
+
+b83a343c8e1b4dd4e33039d88b88db4eddd784a0
+100644 ce8136fa459c71483aef757903edd82143b36583 1	src/construction_pm/deployment/migrations.py
+100644 550b82b9c09d2cad39d36e2d1ab88c6c349aa435 2	src/construction_pm/deployment/migrations.py
+100644 b785173e623209561733890c3eb1c38afd170951 3	src/construction_pm/deployment/migrations.py
+100644 b3363524c1a173dfafe33288a5cad737ef75f888 1	tests/test_migrations_admin_categories.py
+100644 c45d18cf4ec071c2a0ba5e2e436affabe2a84810 2	tests/test_migrations_admin_categories.py
+100644 ef5b6d29e37f11dbdd0417bc3d42a29bbca561b4 3	tests/test_migrations_admin_categories.py
+100644 c207699ac51f1012293b6e8860853b2127c2f0f3 1	tests/test_migrations_ai_action_idempotency.py
+100644 00dc9f61595291a5ca158be7478e0c1cdc034b7a 2	tests/test_migrations_ai_action_idempotency.py
+100644 8251cbcb2317a84e3dafce832ed3720e33ac3c9a 3	tests/test_migrations_ai_action_idempotency.py
+100644 863a1c565ff7cee47022895cf1038763eb47962c 1	tests/test_migrations_baseline_registers.py
+100644 f5f0fcb0cdcbeb3011879b94904b6cd470bea060 2	tests/test_migrations_baseline_registers.py
+100644 c98416375d0a938f21f029163fb627471c19bdd6 3	tests/test_migrations_baseline_registers.py
+100644 626d477b3653a5247e30043da7a9c851e8ac47ed 1	tests/test_migrations_consent_notices.py
+100644 27ce28bdaf1f03ac04dcef59a876c476407c352e 2	tests/test_migrations_consent_notices.py
+100644 ab4dba7572516d01f1489ebb01e355e2f6aaae02 3	tests/test_migrations_consent_notices.py
+100644 261df57d34ee7bf9d3a5c45d33c36111ffc42ea7 1	tests/test_migrations_financial_periods.py
+100644 17cac07fb2849d3aadc25ef9205ec41f4299fbcf 2	tests/test_migrations_financial_periods.py
+100644 2b23f1086afdc810ac5a9ea59eea924207f6efb7 3	tests/test_migrations_financial_periods.py
+100644 2678e4bd46a5aa01526a738d4c6b54cedb22014e 1	tests/test_migrations_global_change_registers.py
+100644 8bd114cf9d12b37ac2e966ab46d337ca5e5149ec 2	tests/test_migrations_global_change_registers.py
+100644 331b856bd04ca1fdb45df028094dd2bf1d3f15d5 3	tests/test_migrations_global_change_registers.py
+100644 a4e9046505bfa6cbdbed0d2116b89988d4d11317 1	tests/test_migrations_identity_account_columns.py
+100644 b24a9c6f979c48481b550cacb9254a8e3cc47ed3 2	tests/test_migrations_identity_account_columns.py
+100644 b31f850d3ceab360e98a7aff618a1acb7729cc2b 3	tests/test_migrations_identity_account_columns.py
+100644 0ab3505d9323c9d847087ccd02a340059c931337 1	tests/test_migrations_oauth_authorization.py
+100644 32980843e7cd63c70a10ad6bd126c4ad01a251a0 2	tests/test_migrations_oauth_authorization.py
+100644 442b4b8e815935223384de254a31c91bbb439af4 3	tests/test_migrations_oauth_authorization.py
+100644 8a1a0b004473dac8e806f0c13b667a763f2713c0 1	tests/test_migrations_report_organizations.py
+100644 cd9cdb4061f102d9bda0f8818e354ea1279ef8d0 2	tests/test_migrations_report_organizations.py
+100644 e6d1c65fb9c2be412691aedfe1972af64ffae973 3	tests/test_migrations_report_organizations.py
+100644 cf76dc14ac9a3ba44692e56d0bd8c39398c6358a 1	tests/test_migrations_tracking_registers.py
+100644 31fbc33119b8ba4e3cc7b64d88172ceec2fecbff 2	tests/test_migrations_tracking_registers.py
+100644 43c464edd3a634e44ac24ab4084c1c2a4b76ceeb 3	tests/test_migrations_tracking_registers.py
+
+Auto-merging src/construction_pm/deployment/migrations.py
+CONFLICT (content): Merge conflict in src/construction_pm/deployment/migrations.py
+Auto-merging tests/test_migrations_admin_categories.py
+CONFLICT (content): Merge conflict in tests/test_migrations_admin_categories.py
+Auto-merging tests/test_migrations_ai_action_idempotency.py
+CONFLICT (content): Merge conflict in tests/test_migrations_ai_action_idempotency.py
+Auto-merging tests/test_migrations_baseline_registers.py
+CONFLICT (content): Merge conflict in tests/test_migrations_baseline_registers.py
+Auto-merging tests/test_migrations_consent_notices.py
+CONFLICT (content): Merge conflict in tests/test_migrations_consent_notices.py
+Auto-merging tests/test_migrations_financial_periods.py
+CONFLICT (content): Merge conflict in tests/test_migrations_financial_periods.py
+Auto-merging tests/test_migrations_global_change_registers.py
+CONFLICT (content): Merge conflict in tests/test_migrations_global_change_registers.py
+Auto-merging tests/test_migrations_identity_account_columns.py
+CONFLICT (content): Merge conflict in tests/test_migrations_identity_account_columns.py
+Auto-merging tests/test_migrations_oauth_authorization.py
+CONFLICT (content): Merge conflict in tests/test_migrations_oauth_authorization.py
+Auto-merging tests/test_migrations_report_organizations.py
+CONFLICT (content): Merge conflict in tests/test_migrations_report_organizations.py
+Auto-merging tests/test_migrations_tracking_registers.py
+CONFLICT (content): Merge conflict in tests/test_migrations_tracking_registers.py

@@ -1,0 +1,29 @@
+Help register: 136 rows, 22 direct combos, 114 hot keys, Alt menu letters: f,e,v,p,n,t,a,h
+  building apps/web (tsc + esbuild) ...
+(node:13388) [DEP0190] DeprecationWarning: Passing args to a child process with shell option true can lead to security vulnerabilities, as the arguments are not escaped, only concatenated.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+  build ok in 26s, bundle 3782486 bytes, markers: edit.assign,tools.monitor-thresholds,project.thresholds
+starting isolated preview runtime (fresh SQLite, own port) ...
+runtime http://127.0.0.1:52496
+  booted: locale=fa/rtl rows=14
+--- phase ctxmenu ---
+  table-activity: menu kind=table-activity items=25 disabled=4 ran=13/25
+  table-header: menu kind=table-header items=9 disabled=0 ran=9/9
+  table-wbs: menu kind=table-wbs items=6 disabled=0 ran=5/6
+  gantt-activity: menu kind=gantt-activity items=17 disabled=0 ran=11/17
+  gantt-wbs: menu kind=gantt-wbs items=6 disabled=0 ran=5/6
+  gantt-link: menu kind=gantt-link items=4 disabled=0 ran=3/4
+  gantt-timescale: menu kind=gantt-timescale items=7 disabled=0 ran=7/7
+  gantt-chart: menu kind=gantt-empty items=13 disabled=0 ran=13/13
+  activity-details: menu kind=activity-details items=1 disabled=0 ran=1/1
+  toolbar-rail: menu kind=button items=32 disabled=23 ran=5/32
+  toolbar-rail-multi: menu kind=button items=32 disabled=20 ran=8/32
+  toolbar-family: menu kind=family items=16 disabled=0 ran=14/16
+  toolbar-dock: menu kind=rail items=16 disabled=0 ran=14/16
+  risk-register: NO MENU ran=0/0
+  threshold-register: NO MENU ran=0/0
+  report-register: NO MENU ran=0/0
+  expense-register: NO MENU ran=0/0
+  cost-account-register: NO MENU ran=0/0
+done -> C:\Users\SAAM FF\Documents\Qoder\2026-12-01\23d99f44\repo\apps\web\e2e\artifacts\stage33
+EXIT=0

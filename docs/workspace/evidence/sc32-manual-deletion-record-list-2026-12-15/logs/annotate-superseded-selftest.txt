@@ -1,0 +1,26 @@
+provenance: annotate-superseded.py sha256(normalised LF)=65603d8a0d5baeecea6510740c5672bb913206c676c69dae746b6128f50e2ebc (13440 B, 205 lines)
+provenance: run by record-annotate-selftest.py at 2026-12-16T19:46:47Z, python 3.13.9
+selftest: 15 judged lines = 4 clause states + 2 refused logs + 9 number/sentence controls, 0 misjudged, rc 0
+idempotence: the same tool on gates-2480-carried12.log (3275 B) printed 'already annotated, nothing written' and left the bytes identical
+
+=== annotate-superseded.py --selftest ===
+  ok        main inside, 0 windows, a reading above the floor clauses agree with the log
+  ok        main outside the head                          clauses agree with the log
+  ok        a lane that ran legs                           clauses agree with the log
+  ok        no WAIT readings at all                        clauses agree with the log
+  ok        two head lines                                 refused: ABORT this lane declares 2 head lines, expected exactly 1
+  ok        no head line                                   refused: ABORT this lane declares 0 head lines, expected exactly 1
+  ok        honest note as built                           claims-audit=True  boundaries=True  
+  ok        window count hand-raised to 1                  claims-audit=False boundaries=True  
+  ok        leg count hand-raised to 3                     claims-audit=False boundaries=True  
+  ok        floor count hand-raised to 6 of 6              claims-audit=False boundaries=True  
+  ok        range hand-widened to 2.99 GB                  claims-audit=False boundaries=True  
+  ok        floor quoted as 2.00 GB                        claims-audit=False boundaries=True  
+  ok        the triple clause deleted                      claims-audit=False boundaries=True  
+  ok        run-on clause (v2 shape)                       claims-audit=True  boundaries=False 
+  ok        periods stripped (v2 join)                     claims-audit=True  boundaries=False 
+selftest states: 15 (6 clause + 9 controls), problems: 0
+VERDICT: ANNOTATOR STATES ONLY WHAT THE LOG SUPPORTS
+
+=== the idempotence probe ===
+already annotated, nothing written: gates-2480-carried12.log

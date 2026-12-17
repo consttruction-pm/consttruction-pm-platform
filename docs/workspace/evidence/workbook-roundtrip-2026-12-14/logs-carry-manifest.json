@@ -1,0 +1,256 @@
+{
+  "schema": "cubi-witness-log-carry.v1",
+  "merged_head": "b22a5b4dc",
+  "capture_head_for_carried_logs": "3e8f82381",
+  "src_blobs_changed_between_heads": [
+    "src/construction_pm/deployment/migrations.py",
+    "src/construction_pm/http/project_lifecycle_routes.py",
+    "src/construction_pm/p6_resource_assignment_repository.py",
+    "src/construction_pm/p6_resource_read_api.py",
+    "src/construction_pm/p6_resource_write_api.py",
+    "src/construction_pm/privilege_gates.py",
+    "src/construction_pm/resources/future_periods.py"
+  ],
+  "closure_tool": "docs/qa/tools/workbook-roundtrip-witness (import closure run offline; see ledger Stage 19)",
+  "modules": [
+    {
+      "label": "test_complete_project_roundtrip",
+      "captured_at_head": "3e8f82381",
+      "status": "carried by blob identity",
+      "exit_line": "EXIT=0",
+      "pytest_summary": "8 passed in 15.85s",
+      "log_sha256": "a830143e4387b434ba8cb18d9ef3c56131e41283dd90d39a62846d5f18ccefef"
+    },
+    {
+      "label": "test_excel_fidelity",
+      "captured_at_head": "3e8f82381",
+      "status": "carried by blob identity",
+      "exit_line": "EXIT=0",
+      "pytest_summary": "17 passed in 18.05s",
+      "log_sha256": "4a73434dc7ce47a77c4cb889592af3a16d8d1495db66696d6c26416e319eddf5"
+    },
+    {
+      "label": "test_exchange_api",
+      "captured_at_head": "b22a5b4dc",
+      "status": "re-run on the merged tree",
+      "exit_line": "EXIT=0",
+      "pytest_summary": "9 passed in 115.09s (0:01:55)",
+      "log_sha256": "11b75427e3fce8e3447c2859508077f8fe87a6240a2f8522e1ab2d39f2a84d6a"
+    },
+    {
+      "label": "test_exchange_calendar_relationship",
+      "captured_at_head": "b22a5b4dc",
+      "status": "re-run on the merged tree",
+      "exit_line": "EXIT=0",
+      "pytest_summary": "8 passed in 105.96s (0:01:45)",
+      "log_sha256": "2db71ef4d3db6cfb3893838e7c903b29a3a7a5909ed7e9ee424d50fa097c766c"
+    },
+    {
+      "label": "test_exchange_registers",
+      "captured_at_head": "b22a5b4dc",
+      "status": "re-run on the merged tree",
+      "exit_line": "EXIT=0",
+      "pytest_summary": "5 passed in 67.34s (0:01:07)",
+      "log_sha256": "c633d3383074f11dacd024486eb9ff81ccbdf1734a1a2f8233bc04214ed20484"
+    },
+    {
+      "label": "test_exchange_wbs_root_policy",
+      "captured_at_head": "b22a5b4dc",
+      "status": "re-run on the merged tree",
+      "exit_line": "EXIT=0",
+      "pytest_summary": "9 passed in 126.36s (0:02:06)",
+      "log_sha256": "bdabe0430a081c91a80fc89cdc48dfbf2d1af967a057d90491cee2d553179138"
+    },
+    {
+      "label": "test_exchange_workbook",
+      "captured_at_head": "b22a5b4dc",
+      "status": "re-run on the merged tree",
+      "exit_line": "EXIT=0",
+      "pytest_summary": "11 passed in 181.94s (0:03:01)",
+      "log_sha256": "bd400b7224cbc01b3734c2de4972952234cc41f12dca25ba9c66e981f185c24f"
+    },
+    {
+      "label": "test_golden_datasets",
+      "captured_at_head": "3e8f82381",
+      "status": "carried by blob identity",
+      "exit_line": "EXIT=0",
+      "pytest_summary": "24 passed in 7.92s",
+      "log_sha256": "aaba51c3e5acdeb4f776bfbd51b9b8383af2e7ad61c727a7442cfe5357cb80c1"
+    },
+    {
+      "label": "test_import_fidelity",
+      "captured_at_head": "3e8f82381",
+      "status": "carried by blob identity",
+      "exit_line": "EXIT=0",
+      "pytest_summary": "32 passed in 10.91s",
+      "log_sha256": "1826a2ea866d3cb7835e77948ce8716579305d7d3de3461861eba666ee3e0843"
+    },
+    {
+      "label": "test_msproject_xml_fidelity",
+      "captured_at_head": "3e8f82381",
+      "status": "carried by blob identity",
+      "exit_line": "EXIT=0",
+      "pytest_summary": "12 passed in 10.08s",
+      "log_sha256": "4f68f7496d0fe0c3e85331a34215a73c44a044608b5e30492cd001d8fa23df7d"
+    },
+    {
+      "label": "test_p6_calendar_api",
+      "captured_at_head": "3e8f82381",
+      "status": "carried by blob identity",
+      "exit_line": "EXIT=0",
+      "pytest_summary": "39 passed in 10.60s",
+      "log_sha256": "078816579b38653ef603d2fbcd30f5f5c5c10fe6e72537245f2024f238682545"
+    },
+    {
+      "label": "test_p6_interchange_mapping",
+      "captured_at_head": "3e8f82381",
+      "status": "carried by blob identity",
+      "exit_line": "EXIT=0",
+      "pytest_summary": "12 passed in 8.87s",
+      "log_sha256": "ae181b716f47386b841345e29eff924cbda0d64987cc0f2ccb24ecff8b6b711b"
+    },
+    {
+      "label": "test_p6_interchange_roundtrip",
+      "captured_at_head": "3e8f82381",
+      "status": "carried by blob identity",
+      "exit_line": "EXIT=0",
+      "pytest_summary": "15 passed in 4.28s",
+      "log_sha256": "7c7e6cdb829d55d10486662b3a561cb51bd6500dc40918545c97faa047360576"
+    },
+    {
+      "label": "test_p6_mapping_api",
+      "captured_at_head": "3e8f82381",
+      "status": "carried by blob identity",
+      "exit_line": "EXIT=0",
+      "pytest_summary": "3 passed in 2.09s",
+      "log_sha256": "68e744e650f483533fa4848f75cf6c0c65cbbf4b98426b7048bc7bb043818c00"
+    },
+    {
+      "label": "test_p6_mapping_registry",
+      "captured_at_head": "3e8f82381",
+      "status": "carried by blob identity",
+      "exit_line": "EXIT=0",
+      "pytest_summary": "5 passed in 3.72s",
+      "log_sha256": "34b8d9dd14c3183a300c8f2f7007be9fbb5274875cb155cc414bd04efcebd856"
+    },
+    {
+      "label": "test_p6_mapping_registry_api",
+      "captured_at_head": "3e8f82381",
+      "status": "carried by blob identity",
+      "exit_line": "EXIT=0",
+      "pytest_summary": "3 passed in 6.05s",
+      "log_sha256": "bc66631af89e7f23bd3b546ac06c1fd13c864c828f568eef685edfe92412dd74"
+    },
+    {
+      "label": "test_p6_resource_master_api",
+      "captured_at_head": "b22a5b4dc",
+      "status": "re-run on the merged tree",
+      "exit_line": "EXIT=0",
+      "pytest_summary": "17 passed in 4.87s",
+      "log_sha256": "41b6e72e4b26bcc0e90fc6eb97aea64c1f30efc831c3f969243d30d5bf73e107"
+    },
+    {
+      "label": "test_p6_resource_write_api",
+      "captured_at_head": "b22a5b4dc",
+      "status": "re-run on the merged tree",
+      "exit_line": "EXIT=0",
+      "pytest_summary": "10 passed in 14.31s",
+      "log_sha256": "d247ab22c7e8b8d4aba62afefc2809da337ca566aef846035c4006ab4cab7ac5"
+    },
+    {
+      "label": "test_p6_xer_fidelity",
+      "captured_at_head": "3e8f82381",
+      "status": "carried by blob identity",
+      "exit_line": "EXIT=0",
+      "pytest_summary": "11 passed in 6.87s",
+      "log_sha256": "e142e02fdc47834dddaab3502cbed1d9a6e89faaf0b3f11a390a0c7ad945ffe5"
+    },
+    {
+      "label": "test_p6_xer_typed_roundtrip_certification",
+      "captured_at_head": "3e8f82381",
+      "status": "carried by blob identity",
+      "exit_line": "EXIT=0",
+      "pytest_summary": "1 passed in 12.80s",
+      "log_sha256": "986d4da3f450889fb04ae0ff9fd483a914fbe1179a3104e5e58ca5eedeef5daf"
+    },
+    {
+      "label": "test_p6_xlsx_adapter_integration",
+      "captured_at_head": "3e8f82381",
+      "status": "carried by blob identity",
+      "exit_line": "EXIT=0",
+      "pytest_summary": "1 passed in 5.95s",
+      "log_sha256": "1ffbcc367979e0ca6cc14814486c7657ba242848f3e9d3a06c7a0e3060d9238a"
+    },
+    {
+      "label": "test_p6_xlsx_codec",
+      "captured_at_head": "3e8f82381",
+      "status": "carried by blob identity",
+      "exit_line": "EXIT=0",
+      "pytest_summary": "9 passed in 4.85s",
+      "log_sha256": "94bc0b3e2651d8d7c391e9e0c8516f7f32cfedb968d3c4c1ce05056a8a3c1f68"
+    },
+    {
+      "label": "test_p6_xlsx_scope_validation",
+      "captured_at_head": "3e8f82381",
+      "status": "carried by blob identity",
+      "exit_line": "EXIT=0",
+      "pytest_summary": "1 passed in 10.56s",
+      "log_sha256": "d2cd0d52a05aadd1322ba822f1ca5e89d94846f65a228b0033ad676905198540"
+    },
+    {
+      "label": "test_p6_xml_fidelity",
+      "captured_at_head": "3e8f82381",
+      "status": "carried by blob identity",
+      "exit_line": "EXIT=0",
+      "pytest_summary": "13 passed in 7.65s",
+      "log_sha256": "7e7526e47590d30b4e7e05cdb7b83d55699840825bc137db628e049148286a9c"
+    },
+    {
+      "label": "test_project_xlsx_export",
+      "captured_at_head": "3e8f82381",
+      "status": "carried by blob identity",
+      "exit_line": "EXIT=0",
+      "pytest_summary": "11 passed in 7.10s",
+      "log_sha256": "fa1cbeb219d9eb7580c6d8825b00a5e18442f96d616dac61656603a2d480d211"
+    },
+    {
+      "label": "test_reverse_mapping",
+      "captured_at_head": "3e8f82381",
+      "status": "carried by blob identity",
+      "exit_line": "EXIT=0",
+      "pytest_summary": "13 passed in 8.33s",
+      "log_sha256": "93ad368b0b00a3e81b5a8f7b9b5c93c5794b0f76db29399a33cf38e255b3076f"
+    },
+    {
+      "label": "test_round_trip_verification",
+      "captured_at_head": "3e8f82381",
+      "status": "carried by blob identity",
+      "exit_line": "EXIT=0",
+      "pytest_summary": "21 passed in 7.82s",
+      "log_sha256": "f83f66eca6ce9a3d6d02bc9e8ebdcfd515953c3af8daad9e14dc38d650a03a3a"
+    },
+    {
+      "label": "test_staging_smoke",
+      "captured_at_head": "3e8f82381",
+      "status": "carried by blob identity",
+      "exit_line": "EXIT=0",
+      "pytest_summary": "8 passed in 3.29s",
+      "log_sha256": "377cce3ba80b492d7c71976249ef707c821a9fd94432b8ed4b90a647c05ec892"
+    },
+    {
+      "label": "test_staging_workflow",
+      "captured_at_head": "3e8f82381",
+      "status": "carried by blob identity",
+      "exit_line": "EXIT=0",
+      "pytest_summary": "21 passed in 5.48s",
+      "log_sha256": "6f921db7c07b856980a5caa704b8b6d6b55a84324065db49f46e8adcacc562c7"
+    }
+  ],
+  "counts": {
+    "total": 29,
+    "re_run": 7,
+    "carried": 22,
+    "exit_zero": 29
+  },
+  "rule": "per-module counts are reported per module and are not added into one total"
+}

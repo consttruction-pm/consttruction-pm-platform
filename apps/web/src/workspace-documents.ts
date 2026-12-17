@@ -1,4 +1,9 @@
 import type { ApiResult, ApiTransport, DownloadedBinary, ProjectContext } from "./client.js";
+import { anchorPoint, openContextMenu, type ContextMenuItem } from "./workspace-context-menu.js";
+import {
+  REGISTER_MENU_UNAVAILABLE_REASON,
+  REGISTER_MENU_WRITE_REASON,
+} from "./workspace-register-context-menu.js";
 
 /**
  * Project document register client.
@@ -81,6 +86,7 @@ export type DocumentRecord = {
   storageRef: string;
   contentHash: string;
   linkedEntityRefs: readonly string[];
+  deliverable: boolean;
   revision: number;
 };
 
@@ -129,12 +135,14 @@ export type DocumentInput = {
   storageRef: string;
   contentHash: string;
   linkedEntityRefs: readonly string[];
+  deliverable: boolean;
 };
 
 export type DocumentFilters = {
   resourceType: string;
   status: string;
   search: string;
+  deliverable: string;
 };
 
 export type DocumentPageOptions = {
@@ -186,6 +194,15 @@ function integerValue(value: unknown, code: string): number {
   return value;
 }
 
+function deliverableValue(value: unknown, code: string): boolean {
+  // A record written before the Deliverable flag existed carries no key at all, and
+  // Help's checkbox has no third state: absence reads as unchecked, any other type
+  // (a "yes" string, a number) is a contract break rather than a truthy shortcut.
+  if (value === undefined || value === null) return false;
+  if (typeof value !== "boolean") throw new Error(code);
+  return value;
+}
+
 function stringList(value: unknown, code: string): string[] {
   if (value === undefined || value === null) return [];
   if (!Array.isArray(value) || value.some((item) => typeof item !== "string" || !item.trim())) {
@@ -210,6 +227,7 @@ export function parseDocument(value: unknown): DocumentRecord {
     storageRef: requiredText(value.storage_ref, "INVALID_DOCUMENT_RECORD"),
     contentHash: requiredText(value.content_hash, "INVALID_DOCUMENT_RECORD"),
     linkedEntityRefs: stringList(value.linked_entity_refs, "INVALID_DOCUMENT_RECORD"),
+    deliverable: deliverableValue(value.deliverable, "INVALID_DOCUMENT_RECORD"),
     revision: integerValue(value.revision, "INVALID_DOCUMENT_RECORD"),
   };
 }
@@ -389,6 +407,7 @@ export function buildDocumentPayload(input: DocumentInput, status: string): Reco
     storage_ref: storageRef,
     content_hash: contentHash,
     linked_entity_refs: input.linkedEntityRefs.map((ref) => ref.trim()).filter(Boolean),
+    deliverable: input.deliverable === true,
   };
 }
 
@@ -404,6 +423,11 @@ function filterQuery(filters: DocumentFilters): string {
   if (filters.resourceType.trim()) params.set("resource_type", filters.resourceType.trim());
   if (filters.status.trim()) params.set("status", filters.status.trim());
   if (filters.search.trim()) params.set("search", filters.search.trim());
+  // An empty selection sends nothing: Help's register shows both kinds until the
+  // operator picks one, so "All" must not become deliverable=false.
+  if (filters.deliverable === "true" || filters.deliverable === "false") {
+    params.set("deliverable", filters.deliverable);
+  }
   const query = params.toString();
   return query ? `?${query}` : "";
 }
@@ -411,7 +435,7 @@ function filterQuery(filters: DocumentFilters): string {
 export async function loadDocuments(
   transport: ApiTransport,
   context: ProjectContext,
-  filters: DocumentFilters = { resourceType: "", status: "", search: "" },
+  filters: DocumentFilters = { resourceType: "", status: "", search: "", deliverable: "" },
 ): Promise<ApiResult<readonly DocumentRecord[]>> {
   const result = await transport.get<unknown>(`${documentPath(context)}${filterQuery(filters)}`, context);
   if (!result.ok) return result;
@@ -625,6 +649,50 @@ export async function downloadDocumentContent(
   };
 }
 
+export type DocumentMenuState = {
+  hasSelection: boolean;
+  canWrite: boolean;
+};
+
+/**
+ * The WPs and Docs shortcut menu.
+ *
+ * Help v26 p.814: the right-click menu adds document records and launches
+ * documents, and p.813/p.318: "Right-click and select WP & Doc Details". The
+ * same p.814 sentence also names delete, cut, copy and paste, but the service
+ * exposes no document delete, duplicate or move route, so those rows are absent
+ * instead of being rendered as commands that cannot run.
+ */
+export function documentContextMenuItems(locale: string, state: DocumentMenuState): ContextMenuItem[] {
+  const say = (en: string, fa: string): string => text(locale, en, fa);
+  const unavailable = say(REGISTER_MENU_UNAVAILABLE_REASON.en, REGISTER_MENU_UNAVAILABLE_REASON.fa);
+  const writeDenied = say(REGISTER_MENU_WRITE_REASON.en, REGISTER_MENU_WRITE_REASON.fa);
+  return [
+    {
+      command: "document.add",
+      label: say("Add", "افزودن"),
+      icon: "plus",
+      disabled: !state.canWrite,
+      reason: state.canWrite ? undefined : writeDenied,
+    },
+    {
+      command: "document.launch",
+      label: say("Launch", "اجرا"),
+      icon: "open",
+      disabled: !state.hasSelection,
+      reason: state.hasSelection ? undefined : unavailable,
+    },
+    {
+      command: "document.details",
+      label: say("WP & Doc Details", "جزئیات WP و سند"),
+      icon: "details",
+      separatorBefore: true,
+      disabled: !state.hasSelection,
+      reason: state.hasSelection ? undefined : unavailable,
+    },
+  ];
+}
+
 type PageState = {
   status: "loading" | "loaded" | "error";
   errorCode: string | null;
@@ -658,6 +726,7 @@ function emptyDraft(): DocumentInput {
     storageRef: "",
     contentHash: "",
     linkedEntityRefs: [],
+    deliverable: false,
   };
 }
 
@@ -669,6 +738,7 @@ function draftFrom(record: DocumentRecord): DocumentInput {
     storageRef: record.storageRef,
     contentHash: record.contentHash,
     linkedEntityRefs: [...record.linkedEntityRefs],
+    deliverable: record.deliverable,
   };
 }
 
@@ -695,7 +765,7 @@ export function mountWorkspaceDocumentsPage(host: HTMLElement, options: Document
     uploadKey: null,
     downloadBusy: null,
     transitionReason: "",
-    filters: { resourceType: "", status: "", search: "" },
+    filters: { resourceType: "", status: "", search: "", deliverable: "" },
     busy: false,
     notice: null,
   };
@@ -730,9 +800,9 @@ export function mountWorkspaceDocumentsPage(host: HTMLElement, options: Document
     }
     const rows = state.documents.map((item) => {
       const active = item.documentId === state.selectedDocumentId;
-      return `<tr data-document-row data-document-id="${escapeHtml(item.documentId)}" tabindex="0" role="button" aria-selected="${active}" class="${active ? "is-selected" : ""}"><td><strong>${escapeHtml(item.documentId)}</strong></td><td>${escapeHtml(item.title)}</td><td>${escapeHtml(item.resourceType)}</td><td><span class="cp-document-status" data-status="${escapeHtml(item.status)}">${escapeHtml(item.status)}</span></td><td>${item.linkedEntityRefs.length}</td><td>${item.revision}</td></tr>`;
+      return `<tr data-document-row data-document-id="${escapeHtml(item.documentId)}" tabindex="0" role="button" aria-selected="${active}" class="${active ? "is-selected" : ""}"><td><strong>${escapeHtml(item.documentId)}</strong></td><td>${escapeHtml(item.title)}</td><td>${escapeHtml(item.resourceType)}</td><td><span class="cp-document-status" data-status="${escapeHtml(item.status)}">${escapeHtml(item.status)}</span></td><td><span class="cp-document-deliverable" data-deliverable="${item.deliverable ? "yes" : "no"}">${escapeHtml(item.deliverable ? say("Yes", "بله") : say("No", "خیر"))}</span></td><td>${item.linkedEntityRefs.length}</td><td>${item.revision}</td></tr>`;
     }).join("");
-    return `<div class="cp-register-table-wrap"><table><thead><tr><th>${escapeHtml(say("Document ID", "شناسه سند"))}</th><th>${escapeHtml(say("Title", "عنوان"))}</th><th>${escapeHtml(say("Type", "نوع"))}</th><th>${escapeHtml(say("Status", "وضعیت"))}</th><th>${escapeHtml(say("Links", "پیوندها"))}</th><th>${escapeHtml(say("Rev", "نسخه"))}</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+    return `<div class="cp-register-table-wrap"><table><thead><tr><th>${escapeHtml(say("Document ID", "شناسه سند"))}</th><th>${escapeHtml(say("Title", "عنوان"))}</th><th>${escapeHtml(say("Type", "نوع"))}</th><th>${escapeHtml(say("Status", "وضعیت"))}</th><th>${escapeHtml(say("Deliverable", "قابل تحویل"))}</th><th>${escapeHtml(say("Links", "پیوندها"))}</th><th>${escapeHtml(say("Rev", "نسخه"))}</th></tr></thead><tbody>${rows}</tbody></table></div>`;
   }
 
   function renderFilters(): string {
@@ -740,6 +810,7 @@ export function mountWorkspaceDocumentsPage(host: HTMLElement, options: Document
       <label>${escapeHtml(say("Search", "جستجو"))}<input name="document-search" value="${escapeHtml(state.filters.search)}" placeholder="${escapeHtml(say("ID or title", "شناسه یا عنوان"))}"></label>
       <label>${escapeHtml(say("Type", "نوع"))}<select name="document-filter-type">${optionList(DOCUMENT_TYPES, state.filters.resourceType, say("All", "همه"))}</select></label>
       <label>${escapeHtml(say("Status", "وضعیت"))}<select name="document-filter-status">${optionList(DOCUMENT_STATUSES, state.filters.status, say("All", "همه"))}</select></label>
+      <label>${escapeHtml(say("Deliverable", "قابل تحویل"))}<select name="document-filter-deliverable"><option value="">${escapeHtml(say("All", "همه"))}</option><option value="true"${state.filters.deliverable === "true" ? " selected" : ""}>${escapeHtml(say("Yes", "بله"))}</option><option value="false"${state.filters.deliverable === "false" ? " selected" : ""}>${escapeHtml(say("No", "خیر"))}</option></select></label>
       <button type="button" data-document-action="apply-filters">${escapeHtml(say("Apply", "اعمال"))}</button>
       <button type="button" data-document-action="clear-filters">${escapeHtml(say("Clear", "پاک کردن"))}</button>
     </div>`;
@@ -762,6 +833,7 @@ export function mountWorkspaceDocumentsPage(host: HTMLElement, options: Document
       ${creating ? `<label class="cp-expense-note">${escapeHtml(say("Source file (optional, uploads after the record is created)", "فایل مبدأ (اختیاری، پس از ایجاد رکورد بارگذاری می‌شود)"))}<input type="file" name="document-create-file" accept="${extensions}" ${state.busy ? "disabled" : ""}></label>` : ""}
       <label class="cp-expense-note">${escapeHtml(say("SHA-256 content hash", "هش محتوای SHA-256"))}<input name="document-hash" value="${escapeHtml(draft.contentHash)}" placeholder="sha256:…" ${chosen ? "readonly" : ""} required></label>
       <label class="cp-expense-note">${escapeHtml(say("Linked records (comma separated)", "رکوردهای پیوندشده (با کاما جدا کنید)"))}<input name="document-links" value="${escapeHtml(draft.linkedEntityRefs.join(", "))}"></label>
+      <label class="cp-document-deliverable-field"><input type="checkbox" name="document-deliverable" ${draft.deliverable ? "checked" : ""} ${state.busy ? "disabled" : ""}>${escapeHtml(say("Deliverable", "قابل تحویل"))}</label>
       ${chosen
         ? `<p class="cp-calendar-notice" data-document-chosen-file>${escapeHtml(say(`Selected ${chosen.name} · ${formatBytes(chosen.byteSize)} · ${chosen.contentHash}`, `انتخاب‌شده ${chosen.name} · ${formatBytes(chosen.byteSize)} · ${chosen.contentHash}`))}</p>`
         : `<p class="cp-calendar-notice">${escapeHtml(say("The hash is computed from the selected file. A file selected here is uploaded immediately after the record is created; the server replaces the source reference with its content-addressed reference and records the verified digest.", "هش از فایل انتخاب‌شده محاسبه می‌شود. فایل انتخاب‌شده بلافاصله پس از ایجاد رکورد بارگذاری می‌شود؛ سرور مرجع مبدأ را با مرجع محتوا‌محور خود جایگزین می‌کند و هش تأییدشده را ثبت می‌کند."))}</p>`}
@@ -909,7 +981,7 @@ export function mountWorkspaceDocumentsPage(host: HTMLElement, options: Document
     host.innerHTML = `<div class="cp-register-toolbar"><strong>${escapeHtml(say("Project Documents", "اسناد پروژه"))}</strong><span>${state.documents.length} ${escapeHtml(say("record(s)", "رکورد"))}</span><div><button type="button" data-document-action="new" ${state.busy || !canWrite ? "disabled" : ""}>${escapeHtml(say("New Document", "سند جدید"))}</button><button type="button" data-document-action="reload" ${state.busy ? "disabled" : ""}>${escapeHtml(say("Refresh", "به‌روزرسانی"))}</button></div></div>
       ${renderFilters()}
       ${renderRegister()}
-      <section class="cp-register-details" data-document-details><header><strong>${escapeHtml(say("Document Details", "جزئیات سند"))}</strong><span>${selected() ? escapeHtml(selected()?.documentId ?? "") : escapeHtml(say("No selection", "بدون انتخاب"))}</span></header><div class="cp-register-detail-content">${renderDetails()}</div></section>
+      <section class="cp-register-details" data-document-details tabindex="-1"><header><strong>${escapeHtml(say("Document Details", "جزئیات سند"))}</strong><span>${selected() ? escapeHtml(selected()?.documentId ?? "") : escapeHtml(say("No selection", "بدون انتخاب"))}</span></header><div class="cp-register-detail-content">${renderDetails()}</div></section>
       ${state.notice ? `<p class="cp-calendar-notice" data-document-notice data-state="${state.notice.kind}" role="status">${escapeHtml(state.notice.message)}</p>` : ""}`;
   }
 
@@ -1053,7 +1125,7 @@ export function mountWorkspaceDocumentsPage(host: HTMLElement, options: Document
     await refreshContent(result.data.documentId);
   }
 
-  async function downloadVersion(item: DocumentRecord, version: number): Promise<void> {
+  async function downloadVersion(item: DocumentRecord, version: number, purpose: "download" | "launch" = "download"): Promise<void> {
     if (state.downloadBusy !== null) return;
     state.downloadBusy = version;
     state.notice = null;
@@ -1071,12 +1143,106 @@ export function mountWorkspaceDocumentsPage(host: HTMLElement, options: Document
     saveBinary(result.data.binary, result.data.filename);
     state.notice = {
       kind: "ok",
-      message: say(
-        `Downloaded ${result.data.filename}; SHA-256 verified.`,
-        `${result.data.filename} دانلود شد؛ SHA-256 تأیید شد.`,
-      ),
+      message: purpose === "launch"
+        ? say(
+            `Launched ${result.data.filename}; SHA-256 verified.`,
+            `${result.data.filename} اجرا شد؛ SHA-256 تأیید شد.`,
+          )
+        : say(
+            `Downloaded ${result.data.filename}; SHA-256 verified.`,
+            `${result.data.filename} دانلود شد؛ SHA-256 تأیید شد.`,
+          ),
     };
     render();
+  }
+
+  /**
+   * Launch resolves the document's newest stored version and opens it through
+   * the same verified download path. Help v26 p.63 enables Launch only for a
+   * document with a file location; when no bytes are stored the existing
+   * "No file bytes" notice explains why nothing opened.
+   */
+  async function launchDocument(item: DocumentRecord): Promise<void> {
+    if (state.downloadBusy !== null) return;
+    const result = await loadDocumentContentVersions(transport, context, item.documentId);
+    if (!result.ok) {
+      state.notice = {
+        kind: "error",
+        message: `${contentErrorMessage(result.error.code)} (${result.error.code})`,
+      };
+      render();
+      return;
+    }
+    state.versions = result.data;
+    state.contentStatus = "loaded";
+    state.contentError = null;
+    const latest = result.data.reduce<DocumentContentVersion | null>(
+      (best, version) => (best === null || version.version > best.version ? version : best),
+      null,
+    );
+    if (!latest) {
+      state.notice = {
+        kind: "error",
+        message: say("No file bytes are stored for this document yet.", "هنوز هیچ بایت فایلی برای این سند ذخیره نشده است."),
+      };
+      render();
+      return;
+    }
+    await downloadVersion(item, latest.version, "launch");
+  }
+
+  /**
+   * WP & Doc Details selects the record and returns to the General tab, then
+   * moves focus to the details pane so a keyboard user lands where Help v26
+   * p.813/p.318 says the right-click command takes them.
+   */
+  function showDetails(item: DocumentRecord): void {
+    state.mode = "browse";
+    state.selectedDocumentId = item.documentId;
+    state.tab = "general";
+    state.notice = null;
+    state.transitionReason = "";
+    resetContentState();
+    render();
+    void refreshHistory(item.documentId);
+    host.querySelector<HTMLElement>("[data-document-details]")?.focus();
+  }
+
+  function openDocumentMenu(row: HTMLElement, point: { x: number; y: number }, focusFirst: boolean): void {
+    const documentId = row.dataset.documentId ?? "";
+    if (!documentId) return;
+    if (state.selectedDocumentId !== documentId) {
+      state.selectedDocumentId = documentId;
+      state.mode = "browse";
+      state.tab = "general";
+      state.notice = null;
+      state.transitionReason = "";
+      resetContentState();
+      render();
+      void refreshHistory(documentId);
+    }
+    // Selection re-renders the register, so anchor the menu to the row that
+    // now represents the same record.
+    const anchor =
+      Array.from(host.querySelectorAll<HTMLElement>("[data-document-row]"))
+        .find((candidate) => candidate.dataset.documentId === documentId) ?? row;
+    const item = selected();
+    openContextMenu({
+      x: point.x,
+      y: point.y,
+      anchor,
+      focusFirst,
+      kind: "documents",
+      label: say("Document shortcut menu", "منوی میانبر سند"),
+      direction: locale.split("-")[0] === "fa" ? "rtl" : "ltr",
+      items: documentContextMenuItems(locale, { hasSelection: item !== null, canWrite }),
+      onCommand: (command) => {
+        const current = selected();
+        if (command === "document.add") { startCreate(); return; }
+        if (command === "document.details") { if (current) showDetails(current); return; }
+        if (command === "document.launch") { if (current) void launchDocument(current); }
+      },
+    });
   }
 
   async function reload(keepSelection: string | null): Promise<void> {
@@ -1095,6 +1261,15 @@ export function mountWorkspaceDocumentsPage(host: HTMLElement, options: Document
       state.status = "error";
       state.errorCode = result.error.code;
     }
+    render();
+  }
+
+  function startCreate(): void {
+    state.mode = "create";
+    state.draft = emptyDraft();
+    state.expectedRevision = null;
+    state.createContent = null;
+    state.notice = null;
     render();
   }
 
@@ -1169,12 +1344,7 @@ export function mountWorkspaceDocumentsPage(host: HTMLElement, options: Document
     const action = target.closest<HTMLElement>("[data-document-action]")?.dataset.documentAction;
     if (!action) return;
     if (action === "new") {
-      state.mode = "create";
-      state.draft = emptyDraft();
-      state.expectedRevision = null;
-      state.createContent = null;
-      state.notice = null;
-      render();
+      startCreate();
       return;
     }
     if (action === "cancel") {
@@ -1200,23 +1370,44 @@ export function mountWorkspaceDocumentsPage(host: HTMLElement, options: Document
       const search = host.querySelector<HTMLInputElement>("[name=document-search]");
       const type = host.querySelector<HTMLSelectElement>("[name=document-filter-type]");
       const status = host.querySelector<HTMLSelectElement>("[name=document-filter-status]");
+      const deliverable = host.querySelector<HTMLSelectElement>("[name=document-filter-deliverable]");
       state.filters = {
         search: search?.value ?? "",
         resourceType: type?.value ?? "",
         status: status?.value ?? "",
+        deliverable: deliverable?.value ?? "",
       };
       void reload(null);
       return;
     }
     if (action === "clear-filters") {
-      state.filters = { resourceType: "", status: "", search: "" };
+      state.filters = { resourceType: "", status: "", search: "", deliverable: "" };
       void reload(null);
       return;
     }
     if (action === "edit") { beginEdit(); }
   });
 
+  host.addEventListener("contextmenu", (event) => {
+    const target = event.target as HTMLElement | null;
+    const row = target && typeof target.closest === "function"
+      ? target.closest<HTMLElement>("[data-document-row]")
+      : null;
+    if (!row || !host.contains(row)) return;
+    event.preventDefault();
+    // A keyboard-triggered contextmenu event has no pointer coordinates.
+    const keyboard = event.clientX === 0 && event.clientY === 0;
+    openDocumentMenu(row, keyboard ? anchorPoint(row) : { x: event.clientX, y: event.clientY }, keyboard);
+  });
+
   host.addEventListener("keydown", (event) => {
+    if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) {
+      const row = (event.target as HTMLElement).closest<HTMLElement>("[data-document-row]");
+      if (!row) return;
+      event.preventDefault();
+      openDocumentMenu(row, anchorPoint(row), true);
+      return;
+    }
     if (event.key !== "Enter" && event.key !== " ") return;
     const row = (event.target as HTMLElement).closest<HTMLElement>("[data-document-row]");
     if (!row?.dataset.documentId) return;
@@ -1248,6 +1439,7 @@ export function mountWorkspaceDocumentsPage(host: HTMLElement, options: Document
   host.addEventListener("change", (event) => {
     const target = event.target as HTMLInputElement;
     if (target.name === "document-type") state.draft.resourceType = target.value;
+    if (target.name === "document-deliverable") state.draft.deliverable = target.checked === true;
     if (target.name === "document-content-file" || target.name === "document-create-file") {
       const file = target.files?.[0] ?? null;
       if (target.name === "document-create-file") void chooseCreateContent(file);

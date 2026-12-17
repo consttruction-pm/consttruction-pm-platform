@@ -1,0 +1,131 @@
+==============================================================================
+CUBI Line 3 - Global Change specifications register: local CI gates
+owner policy: the CI gates run in this environment; GitHub carries commits and the PR
+repo: C:/Users/SAAM FF/Documents/GitHub/cubi-line3-impl
+branch: feat/line3-help-parity-2026-12-07  head: b98ce3de22906f4405901e3b176a0d29d246fe18
+node: v26.10.0  typescript: Version 5.9.3
+python: 3.11.4  pytest: pytest 9.1.1
+start: 2026-12-08T15:03:54Z
+host: 2 cores / 4 threads, suites run one at a time
+==============================================================================
+
+### 1. apps/web type-checks (whole project, both configs)
+$ npx tsc --noEmit
+clean (exit 0)
+$ npx tsc -p tsconfig.test.json --noEmit
+clean (exit 0)
+
+### 2. apps/web test files, one at a time (host is 2C/4T; no jsdom, node:test only)
+$ npx tsx --test src/global-change-api.test.ts
+ℹ tests 29
+ℹ pass 29
+ℹ fail 0
+$ npx tsx --test src/workspace-global-changes.test.ts
+ℹ tests 16
+ℹ pass 16
+ℹ fail 0
+$ npx tsx --test src/workspace-command-help.test.ts
+ℹ tests 4
+ℹ pass 4
+ℹ fail 0
+$ npx tsx --test src/help-registry.test.ts
+ℹ tests 13
+ℹ pass 13
+ℹ fail 0
+$ npx tsx --test src/workspace-desktop-shell.test.ts
+ℹ tests 69
+ℹ pass 69
+ℹ fail 0
+$ npx tsx --test src/workspace-desktop-hotkeys.test.ts
+ℹ tests 11
+ℹ pass 11
+ℹ fail 0
+$ npx tsx --test src/workspace-toolbar-rails.test.ts
+ℹ tests 16
+ℹ pass 16
+ℹ fail 0
+$ npx tsx --test src/workspace-toolbars.test.ts
+ℹ tests 4
+ℹ pass 4
+ℹ fail 0
+$ npx tsx --test src/workspace-engineering-shells.test.ts
+ℹ tests 8
+ℹ pass 8
+ℹ fail 0
+$ npx tsx --test src/workspace-shortcut-preferences.test.ts
+ℹ tests 7
+ℹ pass 7
+ℹ fail 0
+$ npx tsx --test src/workspace-register-context-menu.test.ts
+ℹ tests 6
+ℹ pass 6
+ℹ fail 0
+$ npx tsx --test src/workspace-view-submenu-navigation.test.ts
+ℹ tests 2
+ℹ pass 2
+ℹ fail 0
+$ npx tsx --test src/shell-labels.test.ts
+ℹ tests 1
+ℹ pass 1
+ℹ fail 0
+$ npx tsx --test src/global-admin.test.ts
+ℹ tests 17
+ℹ pass 17
+ℹ fail 0
+
+### 3. python suites for this family (targeted, then the whole repository)
+#  the v1 engine has no separate persistence suite: global_change_persistence is exercised
+#  through tests/test_global_change_api.py and tests/test_global_change_routes.py, so the
+#  register's own persistence suite below is the only *-persistence file in this family.
+$ python -m pytest tests/test_global_change_definition.py -q
+....................                                                     [100%]
+20 passed in 6.52s
+$ python -m pytest tests/test_global_change_definition_persistence.py -q
+...............                                                          [100%]
+15 passed in 10.31s
+$ python -m pytest tests/test_global_change_definition_api.py -q
+........................                                                 [100%]
+24 passed in 17.21s
+$ python -m pytest tests/test_global_change_definition_routes.py -q
+...................................................................      [100%]
+67 passed in 17.76s
+$ python -m pytest tests/test_global_change_definition_production_composition.py -q
+..........                                                               [100%]
+10 passed in 47.00s
+$ python -m pytest tests/test_global_change_api.py -q
+...................................                                      [100%]
+35 passed in 8.53s
+$ python -m pytest tests/test_global_change_routes.py -q
+...................................                                      [100%]
+35 passed in 42.39s
+$ python -m pytest tests/test_privilege_gates_v26.py -q
+........................................................................ [ 77%]
+.....................                                                    [100%]
+93 passed in 1.21s
+
+### 4. whole-repository pytest (the CI gate itself, run separately because of host capacity)
+transcript: full-pytest-line3-gcd-2.txt, run on this tree with the family already green
+6721 passed, 354 skipped, 12 warnings, 17 subtests passed in 3158.21s (0:52:38)
+   exit code of that run: 0
+   the 354 skips are the host's: the Postgres suites need P6_TEST_POSTGRES_DSN, unset here.
+   the run that preceded the routes fix read, verbatim (its log lives outside the repository,
+   in the agent session directory, so the line is quoted here rather than referenced):
+   1 failed, 6720 passed, 354 skipped, 12 warnings, 17 subtests passed in 2899.40s (0:48:19)
+   FAILED tests/test_global_change_routes.py::test_the_family_is_mounted_by_the_production_composition
+
+### 5. witnesses (real runtime, not fixtures)
+$ PYTHONPATH=src GCD_BODIES_OUT=<dump> python docs/.../global-change-definition-live-witness.py
+   -> global-change-definition-live-witness.txt (15 numbered blocks, head b98ce3de2)
+$ GCD_BODIES=<dump> ./node_modules/.bin/tsx ../../docs/.../global-change-definition-web-parse.mts
+   -> global-change-definition-web-witness.txt
+   web witness: PASS 33 FAIL 0 GAP 0
+$ python docs/.../global-change-definition-css-reach.py -> global-change-definition-css-reach.txt
+   register rules:    total rules for this window: 85, of which 85 need a .cp-p6 ancestor
+
+### 6. self-check over this transcript
+   web files run: 14 | pass-lines: 14 | non-zero fail lines: 0
+   python lines: 8 | summary lines: 9 | failed/error lines: 0 | no-tests-ran lines: 0
+   type-checks clean: 2 of 2
+
+### 7. end
+finished: 2026-12-08T15:20:05Z

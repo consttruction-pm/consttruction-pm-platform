@@ -1,0 +1,36 @@
+{
+  "contract": "cubi-calendars-usage-v26.v1",
+  "baseUrl": "http://127.0.0.1:4235",
+  "gitHead": "535a915abbf0e9eef6d212a921447ba13e8ceb11",
+  "testedCodeSha": "535a915abbf0e9eef6d212a921447ba13e8ceb11",
+  "evidenceCommitSha": null,
+  "capturedAt": "2026-12-01T07:15:11.449Z",
+  "calendarId": "CUBI-RPS-CAL",
+  "assignmentId": "RPS-E2E-CAL-MX4D3W9F",
+  "scenarios": [
+    {
+      "id": "01",
+      "name": "فهرست استفاده‌کنندگان تقویم، منبع ذخیره‌شده را نشان می‌دهد",
+      "status": "pass",
+      "at": "2026-12-01T07:15:29.512Z",
+      "total": 1,
+      "counts": {
+        "resource_calendar_assignment": 1
+      }
+    },
+    {
+      "id": "02",
+      "name": "تخصیص منبع با مرجع تقویم ذخیره می‌شود",
+      "status": "fail",
+      "at": "2026-12-01T07:15:31.743Z",
+      "error": "Error: ASSERTION_FAILED: input target not found: input[name=\"resource-id\"]\n    at assert (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/preview-e2e.mjs:62:25)\n    at Page.setInput (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/preview-e2e.mjs:2255:5)\n    at async file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/calendars-usage-v26.mjs:274:7\n    at async scenario (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/calendars-usage-v26.mjs:52:22)\n    at async main (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/calendars-usage-v26.mjs:266:5)"
+    }
+  ],
+  "screenshots": [
+    "01-usage-resource-master.png"
+  ],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "finishedAt": "2026-12-01T07:15:31.744Z"
+}

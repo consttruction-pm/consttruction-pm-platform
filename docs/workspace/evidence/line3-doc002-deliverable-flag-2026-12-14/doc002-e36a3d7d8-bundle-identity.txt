@@ -1,0 +1,8 @@
+DOC-002 bundle identity on e36a3d7d8 against the trees the witnesses ran
+ran_utc=2026-12-14T15:19:38Z  (sizes read from the artifacts' own fields, not from shell splitting: the account name contains a space)
+this_build=5434139 bytes sha256 fed7671de0279c2619a6e236d5d83717da73ca64a94dc8487bd53c26549d52b0
+fifth_tree_rebuild=rebuilt_on_e072134bc: 5434139 bytes sha256 fed7671de0279c2619a6e236d5d83717da73ca64a94dc8487bd53c26549d52b0
+witnessed_build_on_009b27b45: 5434139 bytes sha256 fed7671de0279c2619a6e236d5d83717da73ca64a94dc8487bd53c26549d52b0
+BUILD_MATCHES_FIFTH_TREE_REBUILD=YES
+BUILD_MATCHES_WITNESSED=YES (bytes and digest equal the bundle both green witnesses drove)
+main.bundle.js 5434139 bytes sha256 fed7671de0279c2619a6e236d5d83717da73ca64a94dc8487bd53c26549d52b0 — the ls size field and sha256sum digest printed in doc002-e36a3d7d8-build.txt, relabelled here so the phrasing the audit and matrix row quote is literally in the record

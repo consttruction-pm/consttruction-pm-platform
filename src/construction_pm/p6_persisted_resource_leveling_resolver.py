@@ -27,6 +27,7 @@ from .p6_resource_leveling_read_adapter import (
     build_scheduler_leveling_input,
 )
 from .p6_resource_read_api import P6ResourceReadAPI
+from .p6_time_periods import P6TimePeriodPolicy, settings_or_defaults
 from .p6_versioned_resource_calendar_resolver import resolve_p6_resource_calendar
 from .schedule_evaluator import resolve_relationship_lag_resolvers
 from .schedule_input_snapshot_repository import ScheduleInputSnapshot
@@ -186,11 +187,17 @@ def build_persisted_resource_leveling_input_resolver(
     calendar_snapshot_repository: CalendarSnapshotRepository,
     calendar_exception_repository: CalendarExceptionRepository,
     calendar_work_hours_repository: CalendarWorkHourRepository,
+    time_periods_policy: P6TimePeriodPolicy | None = None,
 ) -> Callable[
     [ScheduleInputSnapshot, CalculationContext, CalendarResolverRegistry, AuthorizationContext],
     SchedulerLevelingInput | None,
 ]:
     """Compose real persisted resource and versioned-calendar repositories.
+
+    `time_periods_policy` binds the Admin Preferences Time Periods tab (G57530-01
+    §4 p. 39) to the replay check below: the factor that converted an
+    assignment rate is part of the facts being verified, so a saved change to that
+    tab invalidates a duration derived under the old one instead of replaying it.
 
     Inject the returned callable into build_project_lifecycle_wsgi_app. The
     resolver is invoked only for a snapshot whose date-based options actually
@@ -251,10 +258,16 @@ def build_persisted_resource_leveling_input_resolver(
                 ActivityType.WBS_SUMMARY.value,
                 ActivityType.LEVEL_OF_EFFORT.value,
             }:
-                # WBS Summary dates are a rollup and LOE dates are derived from
-                # its supported relationship semantics; neither may be treated
-                # as a level-able task. Resource assignments on these types are
-                # rejected below rather than silently omitted from the ledger.
+                # Help Ch.6 index 302 (printed page 40 of 61): "WBS Summary activities
+                # are ignored during the leveling process", and LOE dates are derived
+                # from their supported relationship semantics. Neither type is a
+                # leveling candidate, so its assignments contribute no demand or
+                # capacity row to this ledger; that omission is the documented
+                # behaviour, and tests/test_persisted_resource_leveling_resolver.py
+                # pins it. An assignment that *drives* a WBS Summary is a different
+                # case and is refused earlier, at composition, by
+                # WBS_SUMMARY_DRIVING_RESOURCE_UNSUPPORTED in
+                # authoritative_schedule_input_composer.py (Ch.5, printed page 6 of 68).
                 continue
             early = (initial.early_activities or initial.activities).get(activity_id)
             late = (initial.late_activities or initial.activities).get(activity_id)
@@ -387,10 +400,23 @@ def build_persisted_resource_leveling_input_resolver(
         calendar_hours_cache: dict[tuple[str, str], Decimal] = {}
 
         def assignment_calendar_hours(value: dict) -> Decimal | None:
-            """Read the exact hours/day needed by a non-daily assignment rate."""
+            """Read the exact hours/day needed by a non-daily assignment rate.
+
+            G57535-02 p. 694 decides which source answers. Marked (the default)
+            ignores this tab and uses the assignment's calendar, so the calendar
+            read below is unchanged; cleared always uses the tab's Hours/Day, so no
+            calendar is consulted and a missing one cannot block the replay.
+            """
             period = value.get("units_per_time_period")
             if not isinstance(period, str) or period.strip().lower() == "day":
                 return None
+            periods = settings_or_defaults(
+                time_periods_policy, scope.tenant_id, scope.project_id
+            )
+            if not periods.use_assigned_calendar_hours:
+                # The tab answers on its own, so no calendar version is resolved
+                # for the replay; the marked branch below keeps the cached read.
+                return periods.resolve_hours_per_day(None)
             calendar_id = value.get("calendar_id")
             calendar_version = value.get("calendar_version")
             if not isinstance(calendar_id, str) or not isinstance(calendar_version, str):

@@ -1,0 +1,43 @@
+start 2026-12-16T15:03:19Z tree=3407d93594d144665bce255395c215d5ce57f17c
+head e2655988a343d345249fe205cef0a709bc49f90d dirty=no
+origin/main de89f2420 inside this head: yes (main commits this head lacks: 0)
+leg binaries: A=C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\python.exe | E=C:\Program Files\nodejs\npm.CMD | F=C:\Program Files\nodejs\npx.CMD | G=C:\Program Files\nodejs\npm.CMD
+2026-12-16T15:03:20Z WAIT free=2.25GB load=71% floor=2.66 streak=0
+2026-12-16T15:04:20Z WAIT free=1.64GB load=79% floor=2.66 streak=0
+2026-12-16T15:05:21Z WAIT free=2.46GB load=68% floor=2.66 streak=0
+2026-12-16T15:06:21Z WAIT free=1.18GB load=85% floor=2.66 streak=0
+2026-12-16T15:07:21Z WAIT free=2.10GB load=73% floor=2.66 streak=0
+2026-12-16T15:08:21Z WAIT free=1.99GB load=74% floor=2.66 streak=0
+2026-12-16T15:09:21Z WAIT free=1.80GB load=77% floor=2.66 streak=0
+2026-12-16T15:10:21Z WAIT free=2.40GB load=69% floor=2.66 streak=0
+2026-12-16T15:11:21Z WAIT free=1.90GB load=75% floor=2.66 streak=0
+2026-12-16T15:12:21Z WAIT free=1.95GB load=75% floor=2.66 streak=0
+2026-12-16T15:13:21Z WAIT free=1.57GB load=80% floor=2.66 streak=0
+2026-12-16T15:14:22Z WAIT free=2.07GB load=73% floor=2.66 streak=0
+2026-12-16T15:15:23Z WAIT free=0.98GB load=87% floor=2.66 streak=0
+2026-12-16T15:16:23Z WAIT free=0.85GB load=89% floor=2.66 streak=0
+2026-12-16T15:17:23Z WAIT free=0.98GB load=87% floor=2.66 streak=0
+2026-12-16T15:18:23Z WAIT free=0.89GB load=88% floor=2.66 streak=0
+2026-12-16T15:19:23Z WAIT free=1.48GB load=81% floor=2.66 streak=0
+2026-12-16T15:20:23Z WAIT free=0.96GB load=87% floor=2.66 streak=0
+2026-12-16T15:21:23Z WAIT free=1.30GB load=83% floor=2.66 streak=0
+2026-12-16T15:22:23Z WAIT free=1.08GB load=86% floor=2.66 streak=0
+2026-12-16T15:23:23Z WAIT free=1.18GB load=85% floor=2.66 streak=0
+2026-12-16T15:24:23Z WAIT free=1.20GB load=84% floor=2.66 streak=0
+2026-12-16T15:25:23Z WAIT free=1.14GB load=85% floor=2.66 streak=0
+2026-12-16T15:26:23Z WAIT free=1.61GB load=79% floor=2.66 streak=0
+2026-12-16T15:27:23Z WAIT free=1.28GB load=83% floor=2.66 streak=0
+2026-12-16T15:28:23Z WAIT free=1.17GB load=85% floor=2.66 streak=0
+2026-12-16T15:29:23Z WAIT free=0.58GB load=92% floor=2.66 streak=0
+2026-12-16T15:30:23Z WAIT free=1.79GB load=77% floor=2.66 streak=0
+2026-12-16T15:31:24Z WAIT free=1.58GB load=80% floor=2.66 streak=0
+2026-12-16T15:32:24Z WAIT free=1.08GB load=86% floor=2.66 streak=0
+2026-12-16T15:33:24Z WAIT free=1.71GB load=78% floor=2.66 streak=0
+2026-12-16T15:34:24Z WAIT free=1.15GB load=85% floor=2.66 streak=0
+2026-12-16T15:35:24Z WAIT free=0.98GB load=87% floor=2.66 streak=0
+2026-12-16T15:36:24Z WAIT free=0.57GB load=92% floor=2.66 streak=0
+2026-12-16T15:37:24Z WAIT free=1.24GB load=84% floor=2.66 streak=0
+2026-12-16T15:38:24Z WAIT free=1.06GB load=86% floor=2.66 streak=0
+2026-12-16T15:39:24Z WAIT free=1.39GB load=82% floor=2.66 streak=0
+2026-12-16T15:40:24Z WAIT free=1.01GB load=87% floor=2.66 streak=0
+NOTE 2026-12-16T15:44:02Z superseded: main moved to eb71f9b38 (#2484, CB-37) with 9 apps/web paths, so this head is stale. This lane declared head e2655988a (origin/main inside: yes) and queued 37 min across 38 WAIT lines; it took 0 RAM windows and started 0 legs (0 NOBIN), so no marker was owed and none is claimed. Readings ranged 0.57-2.46 GB against the 2.66 GB floor, which was never lowered, and no sibling process was touched; the lane was stopped by its owner while it was still queueing because a queue on a stale tree costs nothing to replace while a window on one costs a window. Last line: '2026-12-16T15:40:24Z WAIT free=1.01GB load=87% floor=2.66 streak=0'

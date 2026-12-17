@@ -1,0 +1,378 @@
+# WS-010 contrast measurement AFTER the fix
+# generated: 2026-12-07T16:44:14Z  branch=feat/line3-help-parity-2026-12-07  HEAD=2c041cfaa  (styles.css uncommitted at generation time)
+# styles.css = apps/web/styles.css working tree, 511767 bytes, byte-identical to apps/web/public/styles.css
+# command (from apps/web): node ./node_modules/tsx/dist/cli.mjs scripts/contrast-probe.mts ./styles.css
+
+stylesheet: ./styles.css
+skins: classic, modern, graphite, arctic, copper, midnight | dark skins: graphite, midnight
+skin tokens: 47 declared anywhere, 24 painted on every skin
+[classic] own=24/47 | rules that read an undeclared skin token=none
+[modern] own=47/47 | rules that read an undeclared skin token=none
+[graphite] own=47/47 | rules that read an undeclared skin token=none
+[arctic] own=47/47 | rules that read an undeclared skin token=none
+[copper] own=47/47 | rules that read an undeclared skin token=none
+[midnight] own=47/47 | rules that read an undeclared skin token=none
+
+================ text contrast (AA 4.5) ================
+
+[classic] surface=#ffffff
+   12.35  ok  --skin-text on --skin-bg (#1f2d3d/#eef1f5)
+   13.99  ok  --skin-text on --skin-surface (#1f2d3d/#ffffff)
+   13.26  ok  --skin-text on --skin-sunken (#1f2d3d/#f7f9fb)
+   11.91  ok  --skin-text on --skin-chrome (#1f2d3d/#e9edf3)
+   11.68  ok  --skin-text on --skin-header (#1f2d3d/#e6ebf2)
+   11.91  ok  --skin-text on --skin-statusbar (#1f2d3d/#e9edf3)
+   11.34  ok  --skin-text on --skin-selection (#1f2d3d/#dbe9f8)
+     n/a  ok  --skin-text on --skin-menu-bg (#1f2d3d/)
+     n/a  ok  --skin-text on --skin-details-bg (#1f2d3d/)
+     n/a  ok  --skin-text on --skin-row-stripe (#1f2d3d/)
+     n/a  ok  --skin-text on --skin-row-hover (#1f2d3d/)
+     n/a  ok  --skin-text on --skin-filter-match (#1f2d3d/)
+    4.83  ok  --skin-muted on --skin-bg (#5b6b7c/#eef1f5)
+    5.47  ok  --skin-muted on --skin-surface (#5b6b7c/#ffffff)
+    4.66  ok  --skin-muted on --skin-chrome (#5b6b7c/#e9edf3)
+    4.57  ok  --skin-muted on --skin-header (#5b6b7c/#e6ebf2)
+    5.69  ok  --skin-accent on --skin-bg (#1e5fa8/#eef1f5)
+    6.45  ok  --skin-accent on --skin-surface (#1e5fa8/#ffffff)
+   10.60  ok  --skin-accent-strong on --skin-surface (#0e3f74/#ffffff)
+     --  --skin-grid-text on --skin-grid-head: token not declared by this skin
+     --  --skin-selected-text on --skin-row-selected: token not declared by this skin
+     --  --skin-selected-text on --skin-filter-selected: token not declared by this skin
+  => all text pairs pass
+
+[modern] surface=#ffffff
+   14.47  ok  --skin-text on --skin-bg (#172033/#eef2f7)
+   16.27  ok  --skin-text on --skin-surface (#172033/#ffffff)
+   15.14  ok  --skin-text on --skin-sunken (#172033/#f4f7fb)
+   15.42  ok  --skin-text on --skin-chrome (#172033/#f7f9fc)
+   14.99  ok  --skin-text on --skin-header (#172033/#f2f6fb)
+   15.60  ok  --skin-text on --skin-statusbar (#172033/#f8fafd)
+   14.08  ok  --skin-text on --skin-selection (#172033/#e3f0ff)
+   16.27  ok  --skin-text on --skin-menu-bg (#172033/#ffffff)
+   15.96  ok  --skin-text on --skin-details-bg (#172033/#fbfdff)
+   15.43  ok  --skin-text on --skin-row-stripe (#172033/#f7f9fd)
+   14.52  ok  --skin-text on --skin-row-hover (#172033/#eaf3fd)
+   14.75  ok  --skin-text on --skin-filter-match (#172033/#fff4c9)
+    5.07  ok  --skin-muted on --skin-bg (#5c677c/#eef2f7)
+    5.70  ok  --skin-muted on --skin-surface (#5c677c/#ffffff)
+    5.40  ok  --skin-muted on --skin-chrome (#5c677c/#f7f9fc)
+    5.25  ok  --skin-muted on --skin-header (#5c677c/#f2f6fb)
+    5.11  ok  --skin-accent on --skin-bg (#1565c0/#eef2f7)
+    5.75  ok  --skin-accent on --skin-surface (#1565c0/#ffffff)
+    8.50  ok  --skin-accent-strong on --skin-surface (#0f4c92/#ffffff)
+   11.08  ok  --skin-grid-text on --skin-grid-head (#24354f/#f8fbfe|#edf3fa)
+   12.99  ok  --skin-selected-text on --skin-row-selected (#10243f/#dcecff)
+    7.63  ok  --skin-selected-text on --skin-filter-selected (#10243f/#e8ab1f)
+  => all text pairs pass
+
+[graphite] surface=#1a2736
+   15.77  ok  --skin-text on --skin-bg (#edf4fb/#111a27)
+   13.65  ok  --skin-text on --skin-surface (#edf4fb/#1a2736)
+   15.17  ok  --skin-text on --skin-sunken (#edf4fb/#121e2c)
+   12.28  ok  --skin-text on --skin-chrome (#edf4fb/#202f40)
+   10.67  ok  --skin-text on --skin-header (#edf4fb/#26394d)
+   13.67  ok  --skin-text on --skin-statusbar (#edf4fb/#192736)
+    8.94  ok  --skin-text on --skin-selection (#edf4fb/#244756)
+   13.65  ok  --skin-text on --skin-menu-bg (#edf4fb/#1a2736)
+   11.46  ok  --skin-text on --skin-details-bg (#edf4fb/#223448)
+   12.71  ok  --skin-text on --skin-row-stripe (#edf4fb/#202c3b)
+   10.69  ok  --skin-text on --skin-row-hover (#edf4fb/#203a49)
+    8.50  ok  --skin-text on --skin-filter-match (#edf4fb/#57431f)
+    8.89  ok  --skin-muted on --skin-bg (#a9bbcd/#111a27)
+    7.70  ok  --skin-muted on --skin-surface (#a9bbcd/#1a2736)
+    6.92  ok  --skin-muted on --skin-chrome (#a9bbcd/#202f40)
+    6.02  ok  --skin-muted on --skin-header (#a9bbcd/#26394d)
+    8.79  ok  --skin-accent on --skin-bg (#4cc8d8/#111a27)
+    7.61  ok  --skin-accent on --skin-surface (#4cc8d8/#1a2736)
+   10.74  ok  --skin-accent-strong on --skin-surface (#8ce8ef/#1a2736)
+   10.06  ok  --skin-grid-text on --skin-grid-head (#edf4fb/#2a3d50|#213245)
+    9.24  ok  --skin-selected-text on --skin-row-selected (#f8fdff/#254a5a)
+    4.92  ok  --skin-selected-text on --skin-filter-selected (#f8fdff/#8a6a24)
+  => all text pairs pass
+
+[arctic] surface=#ffffff
+   11.52  ok  --skin-text on --skin-bg (#173443/#eaf2f6)
+   13.05  ok  --skin-text on --skin-surface (#173443/#ffffff)
+   12.30  ok  --skin-text on --skin-sunken (#173443/#f4f9fb)
+   11.27  ok  --skin-text on --skin-chrome (#173443/#e6f0f3)
+   10.68  ok  --skin-text on --skin-header (#173443/#dcebef)
+   12.53  ok  --skin-text on --skin-statusbar (#173443/#f6fbfc)
+   10.87  ok  --skin-text on --skin-selection (#173443/#d7eff0)
+   13.05  ok  --skin-text on --skin-menu-bg (#173443/#ffffff)
+   12.96  ok  --skin-text on --skin-details-bg (#173443/#fbffff)
+   12.43  ok  --skin-text on --skin-row-stripe (#173443/#f6fafc)
+   11.86  ok  --skin-text on --skin-row-hover (#173443/#e8f7f7)
+   11.79  ok  --skin-text on --skin-filter-match (#173443/#fff3cf)
+    5.46  ok  --skin-muted on --skin-bg (#4a6572/#eaf2f6)
+    6.18  ok  --skin-muted on --skin-surface (#4a6572/#ffffff)
+    5.34  ok  --skin-muted on --skin-chrome (#4a6572/#e6f0f3)
+    5.06  ok  --skin-muted on --skin-header (#4a6572/#dcebef)
+    5.49  ok  --skin-accent on --skin-bg (#086b76/#eaf2f6)
+    6.22  ok  --skin-accent on --skin-surface (#086b76/#ffffff)
+    6.98  ok  --skin-accent-strong on --skin-surface (#08636b/#ffffff)
+   10.30  ok  --skin-grid-text on --skin-grid-head (#1a3b4a/#fbfeff|#e5f1f4)
+   11.29  ok  --skin-selected-text on --skin-row-selected (#12313d/#d5eeee)
+    6.43  ok  --skin-selected-text on --skin-filter-selected (#12313d/#e8a52f)
+  => all text pairs pass
+
+[copper] surface=#fffdfa
+   11.47  ok  --skin-text on --skin-bg (#392a20/#f2e9df)
+   13.55  ok  --skin-text on --skin-surface (#392a20/#fffdfa)
+   12.29  ok  --skin-text on --skin-sunken (#392a20/#f8f1e9)
+   10.81  ok  --skin-text on --skin-chrome (#392a20/#efe2d4)
+    9.99  ok  --skin-text on --skin-header (#392a20/#ead9c7)
+   12.73  ok  --skin-text on --skin-statusbar (#392a20/#faf5ef)
+   10.54  ok  --skin-text on --skin-selection (#392a20/#f4ddcf)
+   13.45  ok  --skin-text on --skin-menu-bg (#392a20/#fffcf7)
+   13.55  ok  --skin-text on --skin-details-bg (#392a20/#fffdf9)
+   12.80  ok  --skin-text on --skin-row-stripe (#392a20/#fbf6ef)
+   12.07  ok  --skin-text on --skin-row-hover (#392a20/#faeee5)
+   12.23  ok  --skin-text on --skin-filter-match (#392a20/#fff1c8)
+    5.95  ok  --skin-muted on --skin-bg (#6b5342/#f2e9df)
+    7.03  ok  --skin-muted on --skin-surface (#6b5342/#fffdfa)
+    5.61  ok  --skin-muted on --skin-chrome (#6b5342/#efe2d4)
+    5.18  ok  --skin-muted on --skin-header (#6b5342/#ead9c7)
+    5.51  ok  --skin-accent on --skin-bg (#964526/#f2e9df)
+    6.51  ok  --skin-accent on --skin-surface (#964526/#fffdfa)
+    8.06  ok  --skin-accent-strong on --skin-surface (#7d3d25/#fffdfa)
+    9.37  ok  --skin-grid-text on --skin-grid-head (#453126/#fffaf4|#efdfce)
+   10.61  ok  --skin-selected-text on --skin-row-selected (#38261b/#f1d9c8)
+    5.00  ok  --skin-selected-text on --skin-filter-selected (#38261b/#cb8b42)
+  => all text pairs pass
+
+[midnight] surface=#10243a
+   16.25  ok  --skin-text on --skin-bg (#eaf4ff/#081727)
+   14.14  ok  --skin-text on --skin-surface (#eaf4ff/#10243a)
+   15.62  ok  --skin-text on --skin-sunken (#eaf4ff/#0b1b2d)
+   12.62  ok  --skin-text on --skin-chrome (#eaf4ff/#142d47)
+   10.76  ok  --skin-text on --skin-header (#eaf4ff/#193954)
+   14.50  ok  --skin-text on --skin-statusbar (#eaf4ff/#0d2237)
+    9.67  ok  --skin-text on --skin-selection (#eaf4ff/#1d4062)
+   14.14  ok  --skin-text on --skin-menu-bg (#eaf4ff/#10243a)
+   11.06  ok  --skin-text on --skin-details-bg (#eaf4ff/#193751)
+   13.21  ok  --skin-text on --skin-row-stripe (#eaf4ff/#16293f)
+   11.63  ok  --skin-text on --skin-row-hover (#eaf4ff/#173350)
+    8.55  ok  --skin-text on --skin-filter-match (#eaf4ff/#55431f)
+    9.49  ok  --skin-muted on --skin-bg (#a6bfd5/#081727)
+    8.26  ok  --skin-muted on --skin-surface (#a6bfd5/#10243a)
+    7.38  ok  --skin-muted on --skin-chrome (#a6bfd5/#142d47)
+    6.29  ok  --skin-muted on --skin-header (#a6bfd5/#193954)
+    8.65  ok  --skin-accent on --skin-bg (#68baff/#081727)
+    7.53  ok  --skin-accent on --skin-surface (#68baff/#10243a)
+   11.36  ok  --skin-accent-strong on --skin-surface (#b9e0ff/#10243a)
+   10.01  ok  --skin-grid-text on --skin-grid-head (#eaf4ff/#1b3e5b|#132c44)
+   10.79  ok  --skin-selected-text on --skin-row-selected (#f8fcff/#1c3d5f)
+    4.73  ok  --skin-selected-text on --skin-filter-selected (#f8fcff/#8d6c26)
+  => all text pairs pass
+
+================ layers vs surface (3:1 for boundaries) ================
+[classic] border=#c3ccd8@  1.62 divider=#dbe2ea@  1.31 row-hover=UNDECL selection=#dbe9f8@  1.23 gantt-selected=UNDECL filter-match=UNDECL network-stroke=UNDECL splitter=UNDECL focus=#b97400@  3.78 titlebar-accent=UNDECL selection-outline=#1976d2@  4.60
+[modern] border=#d9dce2@  1.37 divider=#e7e9ed@  1.21 row-hover=#eaf3fd@  1.12 selection=#e3f0ff@  1.16 gantt-selected=#dfecf9@  1.20 filter-match=#fff4c9@  1.10 network-stroke=#8fb4da@  2.16 splitter=#a9b7c8@  2.04 focus=#1565c0@  5.75 titlebar-accent=#f28c28@  2.45 selection-outline=#1565c0@  5.75
+[graphite] border=#3b4b5b@  1.68 divider=#2d3c4c@  1.34 row-hover=#203a49@  1.28 selection=#244756@  1.53 gantt-selected=#224150@  1.39 filter-match=#57431f@  1.61 network-stroke=#72d2dc@  8.63 splitter=#7895a8@  4.80 focus=#8ce8ef@ 10.74 titlebar-accent=#4cc8d8@  7.61 selection-outline=#4cc8d8@  7.61
+[arctic] border=#d5dfe1@  1.36 divider=#e3e9eb@  1.22 row-hover=#e8f7f7@  1.10 selection=#d7eff0@  1.20 gantt-selected=#e2f1f2@  1.16 filter-match=#fff3cf@  1.11 network-stroke=#55a6ad@  2.82 splitter=#91b1b7@  2.29 focus=#087f88@  4.77 titlebar-accent=#58c7bd@  2.04 selection-outline=#086b76@  6.22
+[copper] border=#ded6cf@  1.42 divider=#eae4de@  1.25 row-hover=#faeee5@  1.12 selection=#f4ddcf@  1.29 gantt-selected=#f6e8e1@  1.18 filter-match=#fff1c8@  1.11 network-stroke=#c58a69@  2.87 splitter=#b89a84@  2.59 focus=#bd653e@  4.06 titlebar-accent=#e49a61@  2.27 selection-outline=#964526@  6.51
+[midnight] border=#28435d@  1.54 divider=#1e364f@  1.27 row-hover=#173350@  1.22 selection=#1d4062@  1.46 gantt-selected=#1e3c5a@  1.38 filter-match=#55431f@  1.65 network-stroke=#77bce9@  7.60 splitter=#7596b2@  5.06 focus=#8acaff@  8.97 titlebar-accent=#68baff@  7.53 selection-outline=#68baff@  7.53
+
+================ status signals vs surface ================
+
+[classic]
+    5.44  ok  --cp-ui-critical = #c0392b hue=6 sat=0.63
+    3.49  ok  --cp-ui-summary = #4f9a3c hue=108 sat=0.44
+    6.32  ok  --cp-ui-bar = #2f5fa8 hue=216 sat=0.56
+   14.68  ok  --cp-ui-milestone = #1f2937 hue=215 sat=0.28
+    8.19  ok  --cp-ui-primary = #1c4f8f hue=213 sat=0.67
+   12.59  ok  --cp-ui-status = #2b3440 hue=214 sat=0.20
+    1.12 deco --cp-ui-node = #fff3b0 hue=51 sat=1.00
+    1.12 deco --cp-ui-nonwork = #eef2f7 hue=213 sat=0.36
+    1.31 deco --cp-ui-selected = #cfe3f7 hue=210 sat=0.71
+     n/a deco --cp-ui-band = MISSING hue=- sat=-
+    6.24  ok  --cp-success = #1b6e45 hue=150 sat=0.61
+    4.18  ok  --cp-warning = #a87100 hue=40 sat=1.00
+    6.62  ok  --cp-error = #a93226 hue=5 sat=0.63
+  => every meaningful signal clears the surface
+
+[modern]
+    5.44  ok  --cp-ui-critical = #c0392b hue=6 sat=0.63
+    3.49  ok  --cp-ui-summary = #4f9a3c hue=108 sat=0.44
+    6.32  ok  --cp-ui-bar = #2f5fa8 hue=216 sat=0.56
+   14.68  ok  --cp-ui-milestone = #1f2937 hue=215 sat=0.28
+    8.19  ok  --cp-ui-primary = #1c4f8f hue=213 sat=0.67
+   12.59  ok  --cp-ui-status = #2b3440 hue=214 sat=0.20
+    1.12 deco --cp-ui-node = #fff3b0 hue=51 sat=1.00
+    1.12 deco --cp-ui-nonwork = #eef2f7 hue=213 sat=0.36
+    1.31 deco --cp-ui-selected = #cfe3f7 hue=210 sat=0.71
+     n/a deco --cp-ui-band = MISSING hue=- sat=-
+    6.24  ok  --cp-success = #1b6e45 hue=150 sat=0.61
+    4.18  ok  --cp-warning = #a87100 hue=40 sat=1.00
+    6.62  ok  --cp-error = #a93226 hue=5 sat=0.63
+  => every meaningful signal clears the surface
+
+[graphite]
+    5.04  ok  --cp-ui-critical = #e8734f hue=14 sat=0.77
+    4.34  ok  --cp-ui-summary = #4f9a3c hue=108 sat=0.44
+    6.00  ok  --cp-ui-bar = #6ba7e8 hue=211 sat=0.73
+   11.21  ok  --cp-ui-milestone = #cfe0ee hue=207 sat=0.48
+    3.17  ok  --cp-ui-primary = #3573c4 hue=214 sat=0.57
+   10.24  ok  --cp-ui-status = #c9d6e2 hue=209 sat=0.30
+   13.48 deco --cp-ui-node = #fff3b0 hue=51 sat=1.00
+   13.46 deco --cp-ui-nonwork = #eef2f7 hue=213 sat=0.36
+   11.52 deco --cp-ui-selected = #cfe3f7 hue=210 sat=0.71
+     n/a deco --cp-ui-band = MISSING hue=- sat=-
+    8.23  ok  --cp-success = #4fd69a hue=153 sat=0.62
+    3.62  ok  --cp-warning = #a87100 hue=40 sat=1.00
+    6.63  ok  --cp-error = #ff8a80 hue=5 sat=1.00
+  => every meaningful signal clears the surface
+
+[arctic]
+    5.44  ok  --cp-ui-critical = #c0392b hue=6 sat=0.63
+    3.49  ok  --cp-ui-summary = #4f9a3c hue=108 sat=0.44
+    6.32  ok  --cp-ui-bar = #2f5fa8 hue=216 sat=0.56
+   14.68  ok  --cp-ui-milestone = #1f2937 hue=215 sat=0.28
+    8.19  ok  --cp-ui-primary = #1c4f8f hue=213 sat=0.67
+   12.59  ok  --cp-ui-status = #2b3440 hue=214 sat=0.20
+    1.12 deco --cp-ui-node = #fff3b0 hue=51 sat=1.00
+    1.12 deco --cp-ui-nonwork = #eef2f7 hue=213 sat=0.36
+    1.31 deco --cp-ui-selected = #cfe3f7 hue=210 sat=0.71
+     n/a deco --cp-ui-band = MISSING hue=- sat=-
+    6.24  ok  --cp-success = #1b6e45 hue=150 sat=0.61
+    4.18  ok  --cp-warning = #a87100 hue=40 sat=1.00
+    6.62  ok  --cp-error = #a93226 hue=5 sat=0.63
+  => every meaningful signal clears the surface
+
+[copper]
+    5.36  ok  --cp-ui-critical = #c0392b hue=6 sat=0.63
+    3.44  ok  --cp-ui-summary = #4f9a3c hue=108 sat=0.44
+    6.22  ok  --cp-ui-bar = #2f5fa8 hue=216 sat=0.56
+   14.46  ok  --cp-ui-milestone = #1f2937 hue=215 sat=0.28
+    8.07  ok  --cp-ui-primary = #1c4f8f hue=213 sat=0.67
+   12.40  ok  --cp-ui-status = #2b3440 hue=214 sat=0.20
+    1.11 deco --cp-ui-node = #fff3b0 hue=51 sat=1.00
+    1.11 deco --cp-ui-nonwork = #eef2f7 hue=213 sat=0.36
+    1.29 deco --cp-ui-selected = #cfe3f7 hue=210 sat=0.71
+     n/a deco --cp-ui-band = MISSING hue=- sat=-
+    6.15  ok  --cp-success = #1b6e45 hue=150 sat=0.61
+    4.11  ok  --cp-warning = #a87100 hue=40 sat=1.00
+    6.52  ok  --cp-error = #a93226 hue=5 sat=0.63
+  => every meaningful signal clears the surface
+
+[midnight]
+    6.19  ok  --cp-ui-critical = #ff7a6e hue=5 sat=1.00
+    4.51  ok  --cp-ui-summary = #4f9a3c hue=108 sat=0.44
+    7.14  ok  --cp-ui-bar = #7fb2f0 hue=213 sat=0.79
+   12.29  ok  --cp-ui-milestone = #cfe6ff hue=211 sat=1.00
+    3.30  ok  --cp-ui-primary = #3573c4 hue=214 sat=0.57
+   11.66  ok  --cp-ui-status = #cfe0f0 hue=209 sat=0.52
+   14.00 deco --cp-ui-node = #fff3b0 hue=51 sat=1.00
+   13.99 deco --cp-ui-nonwork = #eef2f7 hue=213 sat=0.36
+   11.97 deco --cp-ui-selected = #cfe3f7 hue=210 sat=0.71
+     n/a deco --cp-ui-band = MISSING hue=- sat=-
+    9.43  ok  --cp-success = #56e0a4 hue=154 sat=0.69
+    3.76  ok  --cp-warning = #a87100 hue=40 sat=1.00
+    7.86  ok  --cp-error = #ff9d94 hue=5 sat=1.00
+  => every meaningful signal clears the surface
+
+================ literal paper under skin ink ================
+
+[classic] skin ink #1f2d3d | 458 literal surfaces, 43 under 4.5:1
+  1.05 FAIL #1f2937 .cp-vd-bar.is-summary
+  1.23 FAIL #123a6b .cp-mobile-orientation-card
+  1.27 FAIL #173d68 .cp-p6 .cp-tracking-bar-seg.is-profile
+  1.30 FAIL #103f6e .cubi-reference-orbit
+  1.30 FAIL #103f6e .cubi-reference-hero-card
+  1.50 FAIL #000000 .cp-p6 .cp-gantt-bar-tick
+  1.56 FAIL #184b7e .cubi-assistant-workspace-link:hover
+  1.63 FAIL #0000ff .cp-p6 #cp-activity-grid tbody tr.is-selected td.is-pinned, .cp-p6 #cp-activity-grid tbody tr.is
+  1.97 FAIL #0752bd .cubi-reference-cta:hover
+  1.97 FAIL #0752bd .cubi-ref-chart > span
+  2.10 FAIL #125da7 .cp-activity-editor button[type="submit"]:hover
+  2.10 FAIL #125da7 .cp-p6 .cp-p6-inline-activity-editor button[type="submit"]:hover
+
+[modern] skin ink #172033 | 459 literal surfaces, 40 under 4.5:1
+  1.11 FAIL #1f2937 .cp-vd-bar.is-summary
+  1.29 FAIL #000000 .cp-p6 .cp-gantt-bar-tick
+  1.43 FAIL #123a6b .cp-mobile-orientation-card
+  1.47 FAIL #173d68 .cp-p6 .cp-tracking-bar-seg.is-profile
+  1.52 FAIL #103f6e .cubi-reference-orbit
+  1.52 FAIL #103f6e .cubi-reference-hero-card
+  1.82 FAIL #184b7e .cubi-assistant-workspace-link:hover
+  1.89 FAIL #0000ff .cp-p6 #cp-activity-grid tbody tr.is-selected td.is-pinned, .cp-p6 #cp-activity-grid tbody tr.is
+  2.29 FAIL #0752bd .cubi-reference-cta:hover
+  2.29 FAIL #0752bd .cubi-ref-chart > span
+  2.44 FAIL #125da7 .cp-activity-editor button[type="submit"]:hover
+  2.44 FAIL #125da7 .cp-p6 .cp-p6-inline-activity-editor button[type="submit"]:hover
+
+[graphite] skin ink #edf4fb | 459 literal surfaces, 405 under 4.5:1
+  1.00 FAIL #eef4f9 .cubi-control-section
+  1.00 FAIL #eef4fa .cp-columns-option:hover
+  1.00 FAIL #eef4fb .cp-p6 .cp-p6-wbs-toggle:hover
+  1.00 FAIL #eef4fb .cp-p6 .cp-trace-row.is-selected
+  1.00 FAIL #eef4fb .cp-p6 .cp-layout-option:hover
+  1.00 FAIL #eef4fb .cp-p6 .cp-layout-menu-actions button:hover:not(:disabled)
+  1.00 FAIL #eef4fb .cp-p6 .cp-report-run-history button:hover
+  1.00 FAIL #eef4fb .cp-p6 .cp-security-profiles button:hover
+  1.00 FAIL #eff4fa .cp-vd-tab:hover
+  1.00 FAIL #eef4fd .cp-p6 .cp-issue-status[data-status="in_progress"]
+  1.01 FAIL #eef3f8 .cp-filter-row-actions button:hover
+  1.01 FAIL #eef3f8 .cp-wb-signout:hover:not(:disabled)
+
+[arctic] skin ink #173443 | 459 literal surfaces, 44 under 4.5:1
+  1.12 FAIL #1f2937 .cp-vd-bar.is-summary
+  1.15 FAIL #123a6b .cp-mobile-orientation-card
+  1.18 FAIL #173d68 .cp-p6 .cp-tracking-bar-seg.is-profile
+  1.22 FAIL #103f6e .cubi-reference-orbit
+  1.22 FAIL #103f6e .cubi-reference-hero-card
+  1.46 FAIL #184b7e .cubi-assistant-workspace-link:hover
+  1.52 FAIL #0000ff .cp-p6 #cp-activity-grid tbody tr.is-selected td.is-pinned, .cp-p6 #cp-activity-grid tbody tr.is
+  1.61 FAIL #000000 .cp-p6 .cp-gantt-bar-tick
+  1.83 FAIL #0752bd .cubi-reference-cta:hover
+  1.83 FAIL #0752bd .cubi-ref-chart > span
+  1.96 FAIL #125da7 .cp-activity-editor button[type="submit"]:hover
+  1.96 FAIL #125da7 .cp-p6 .cp-p6-inline-activity-editor button[type="submit"]:hover
+
+[copper] skin ink #392a20 | 459 literal surfaces, 43 under 4.5:1
+  1.07 FAIL #1f2937 .cp-vd-bar.is-summary
+  1.21 FAIL #123a6b .cp-mobile-orientation-card
+  1.25 FAIL #173d68 .cp-p6 .cp-tracking-bar-seg.is-profile
+  1.28 FAIL #103f6e .cubi-reference-orbit
+  1.28 FAIL #103f6e .cubi-reference-hero-card
+  1.53 FAIL #000000 .cp-p6 .cp-gantt-bar-tick
+  1.54 FAIL #184b7e .cubi-assistant-workspace-link:hover
+  1.60 FAIL #0000ff .cp-p6 #cp-activity-grid tbody tr.is-selected td.is-pinned, .cp-p6 #cp-activity-grid tbody tr.is
+  1.93 FAIL #0752bd .cubi-reference-cta:hover
+  1.93 FAIL #0752bd .cubi-ref-chart > span
+  2.06 FAIL #125da7 .cp-activity-editor button[type="submit"]:hover
+  2.06 FAIL #125da7 .cp-p6 .cp-p6-inline-activity-editor button[type="submit"]:hover
+
+[midnight] skin ink #eaf4ff | 459 literal surfaces, 404 under 4.5:1
+  1.00 FAIL #eef4f9 .cubi-control-section
+  1.00 FAIL #eef3f8 .cp-filter-row-actions button:hover
+  1.00 FAIL #eef3f8 .cp-wb-signout:hover:not(:disabled)
+  1.00 FAIL #eef4fa .cp-columns-option:hover
+  1.00 FAIL #eef4fb .cp-p6 .cp-p6-wbs-toggle:hover
+  1.00 FAIL #eef4fb .cp-p6 .cp-trace-row.is-selected
+  1.00 FAIL #eef4fb .cp-p6 .cp-layout-option:hover
+  1.00 FAIL #eef4fb .cp-p6 .cp-layout-menu-actions button:hover:not(:disabled)
+  1.00 FAIL #eef4fb .cp-p6 .cp-report-run-history button:hover
+  1.00 FAIL #eef4fb .cp-p6 .cp-security-profiles button:hover
+  1.01 FAIL #eff4fa .cp-vd-tab:hover
+  1.01 FAIL #eef4fd .cp-p6 .cp-issue-status[data-status="in_progress"]
+
+================ same-channel collisions ================
+[classic] clean
+[classic+data-bar-tone=vermilion] clean
+[classic+data-bar-tone=amber] clean
+[modern] clean
+[modern+data-bar-tone=vermilion] clean
+[modern+data-bar-tone=amber] clean
+[graphite] clean
+[graphite+data-bar-tone=vermilion] clean
+[graphite+data-bar-tone=amber] clean
+[arctic] clean
+[arctic+data-bar-tone=vermilion] clean
+[arctic+data-bar-tone=amber] clean
+[copper] clean
+[copper+data-bar-tone=vermilion] clean
+[copper+data-bar-tone=amber] clean
+[midnight] clean
+[midnight+data-bar-tone=vermilion] clean
+[midnight+data-bar-tone=amber] clean

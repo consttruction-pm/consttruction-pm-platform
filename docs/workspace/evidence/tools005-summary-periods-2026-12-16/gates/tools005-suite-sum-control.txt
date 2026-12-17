@@ -1,0 +1,10 @@
+# negative control for tools005-suite-sum.mjs revision 3, run 2026-12-17T00:59:58Z
+# the instrument is driven against throwaway copies of the real transcripts; the copies are deleted by the control itself
+PASS real: every chunk parsed â€” no_summary_lines=0
+PASS real: partition reconciles â€” verdict=partition_ok
+PASS real: collected + module_skips == passed + skipped â€” collected=9674 module_skips=40 passed=9313 skipped=401
+PASS decorated: same pass total as the -q form â€” decorated_passed=9313 real_passed=9313 rewrote=2
+PASS decorated: partition still reconciles â€” verdict=partition_ok
+PASS planted+1: instrument refuses the union â€” verdict=partition_bad
+PASS unexplained file: instrument refuses to count it as a module skip â€” verdict=partition_bad unexplained="chunk-06:tests/conftest.py"
+controls_failed=0

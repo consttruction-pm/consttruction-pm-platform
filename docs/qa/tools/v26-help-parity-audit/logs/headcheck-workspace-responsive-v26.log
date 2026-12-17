@@ -1,0 +1,46 @@
+
+[01] 1280x720 keeps every pane inside the viewport with no page overflow
+  captured workspace-responsive-v26\01-1280x720.png
+  PASS 01. 1280x720 keeps every pane inside the viewport with no page overflow
+
+[02] 1366x768 grows the panes without overlap or clipping
+  captured workspace-responsive-v26\02-1366x768.png
+  PASS 02. 1366x768 grows the panes without overlap or clipping
+
+[03] 1920x1080 gives the Gantt the extra width and keeps every row
+  captured workspace-responsive-v26\03-1920x1080.png
+  PASS 03. 1920x1080 gives the Gantt the extra width and keeps every row
+
+[04] 844x390 landscape keeps the workspace reachable through its own scroller
+  captured workspace-responsive-v26\04-landscape-mobile.png
+  PASS 04. 844x390 landscape keeps the workspace reachable through its own scroller
+
+[05] Every menu stays inside the viewport and Escape restores the trigger
+  captured workspace-responsive-v26\05-menu-landscape.png
+  PASS 05. Every menu stays inside the viewport and Escape restores the trigger
+
+[06] Application keys work from document.body and never steal a text-field chord
+  captured workspace-responsive-v26\06-keyboard-body.png
+  PASS 06. Application keys work from document.body and never steal a text-field chord
+
+[07] Full Screen performs a real transition and keeps layout and data unchanged
+  captured workspace-responsive-v26\07-fullscreen.png
+  PASS 07. Full Screen performs a real transition and keeps layout and data unchanged
+
+[08] The table/Gantt splitter drags, clamps, persists and resets
+  captured workspace-responsive-v26\08-splitter.png
+  PASS 08. The table/Gantt splitter drags, clamps, persists and resets
+
+[09] The details splitter responds to pointer and keys, and reset restores 70
+  captured workspace-responsive-v26\09-details-splitter.png
+  PASS 09. The details splitter responds to pointer and keys, and reset restores 70
+
+[10] Persian RTL keeps the same geometry inside 1280x720
+  captured workspace-responsive-v26\10-rtl.png
+  PASS 10. Persian RTL keeps the same geometry inside 1280x720
+
+[11] The responsive and keyboard work never touches schedule input
+  PASS 11. The responsive and keyboard work never touches schedule input
+
+Scenarios: 11 passed, 0 failed
+Evidence: C:\Users\SAAM FF\Documents\Qoder\2026-12-01\23d99f44\repo\docs\workspace\evidence\workspace-responsive-v26-audit-2026-12-02-qoder-headcheck\workspace-responsive-v26.json

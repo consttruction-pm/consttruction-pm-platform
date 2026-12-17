@@ -1,0 +1,3 @@
+HEAD=59eaf38bb
+PYTHONPATH=/c/Users/SAAM FF/Documents/GitHub/cubi-line3-sch007/src
+MODULE_ORIGIN=C:\Users\SAAM FF\Documents\GitHub\cubi-line3-sch007\src\construction_pm\scheduling\activity_suspend_resume.py

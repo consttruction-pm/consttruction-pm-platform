@@ -1,0 +1,51 @@
+✔ the family namespace is the project's own, with the tail the route expects (9.7568ms)
+✔ the served catalogue parses, and the rules the UI carries survive it (8.8978ms)
+✔ a document the routes did not send stops at the parser (0.6342ms)
+✔ the session envelope keeps the server's window position and lease token (1.21ms)
+✔ a session the contract would refuse never reaches the dialog's state (2.6299ms)
+✔ the preview's missing check-out half is read from the same envelope's lists (1.8649ms)
+✔ a preview without either summary half or without its scope is not a promise (1.1438ms)
+✔ Finish's answer keeps both halves distinguishable (1.6314ms)
+✔ an applied document that lost its bytes is treated as a failure, not an empty export (1.0621ms)
+✔ every read carries the workspace context so the tenant headers survive (1.7118ms)
+✔ a server refusal keeps its own code, and a conflict says the token is stale (1.2664ms)
+✔ an unparsable body is a client failure, never an empty wizard (0.7114ms)
+✔ a transport without PUT cannot edit, and without DELETE cannot abandon (0.8106ms)
+✔ the wizard's own calls post the shape the routes read (1.8752ms)
+✔ a session id is required before any per-session call touches the wire (0.7228ms)
+✔ Finish spends the token the wizard was shown and nothing else (0.4666ms)
+✔ the exported document is offered under the destination's own name (0.9608ms)
+✔ an abandon answer with no body still means the draft is gone (0.3031ms)
+✔ Help's window titles, or the slug's own words when the chapter has none (3.1509ms)
+✔ p.2's open project and p.1's lease come from the session, not from the client (0.6492ms)
+✔ Finish exports the loaded activities in the interchange API's own vocabulary (2.098ms)
+✔ each wizard is defined by its destination, and the other one is a different wizard (1.0438ms)
+✔ Finish is gated by the server's position, the role, and what the contract requires (0.8755ms)
+✔ the wizard opens on the server's first window and shows the token it was given (151.8059ms)
+✔ Next walks the server's window list and the stepper follows it (27.4293ms)
+✔ a project the session has not opened is greyed with p.2's reason (481.3879ms)
+✔ the destination window states the wizard's own target and names the other one (592.9028ms)
+✔ Finish posts the loaded activities and the lease token the wizard was shown (938.3935ms)
+✔ a lost lease is re-read, not retried blindly, and the refusal stays on screen (791.1123ms)
+✔ a reader is walked through the windows and offered no Finish (558.3253ms)
+✔ Cancel abandons the draft, closes the window and writes nothing (262.8974ms)
+✔ the finished window offers its own way out, and no half of a wizard to click (2409.2158ms)
+✔ a refused open is reported with the server's code, not as an empty wizard (1091.4757ms)
+✔ the check-in walk refuses Finish until a document and an action exist (4076.0567ms)
+✔ the update-project-options window can only name the catalogue's scope (1964.0041ms)
+✔ the currency window selects a currency the dictionary offers (4612.204ms)
+✔ an empty currency dictionary is stated, and costs no Finish (2167.8662ms)
+✔ the Finish summary states the chosen currency inside the panel, not in the stepper (1210.3933ms)
+✔ the Finish window is never idle while it still owes its own summary (746.6746ms)
+✔ the baselines window offers only what the workspace actually stores (1453.3289ms)
+✔ the local-database wizard carries the credential edit and names the file p.2 describes (1398.7114ms)
+✔ the Help pages this wizard quotes really carry the sentences it quotes (17.6699ms)
+ℹ tests 42
+ℹ suites 0
+ℹ pass 42
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 25876.0312
+UNIT_EXIT=0

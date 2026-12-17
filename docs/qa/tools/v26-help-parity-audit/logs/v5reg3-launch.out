@@ -1,0 +1,5 @@
+SPEC_EXIT=0 cap=540s log=C:/Users/SAAM FF/Documents/Qoder/2026-12-01/23d99f44/repo/docs/qa/tools/v26-help-parity-audit/logs/v5reg3-activity-columns-v26.log
+  PASS 11. The whole run issued no exception, console error or 5xx
+
+Activity Columns suite passed: 11 scenarios
+Evidence: C:\Users\SAAM FF\Documents\Qoder\2026-12-01\23d99f44\repo\docs\workspace\evidence\activity-columns-v26-audit-2026-12-02-qoder-v5reg3

@@ -22,7 +22,7 @@ Companion to `workspace-information-architecture.md`. This file defines where ev
 | Export | `dialog:export` | — | Wired to existing interchange panel |
 | Print Preview | `dialog:print-preview` | — | Implement after print profile exists |
 | Print | `dialog:print` | Ctrl+P | Disabled until print is wired |
-| Recent Projects | `submenu:recent` | — | Max 5, from local preferences |
+| Recent Projects | `submenu:recent` | Alt+F, J | Max 4 (Help v26 p.43 "the last four projects"), from local preferences; each row opens through the canonical project-tab switch path |
 | Sign Out | `route:/preview/logout` / `/logout` | — | Server endpoint |
 
 ### Edit
@@ -101,7 +101,7 @@ Companion to `workspace-information-architecture.md`. This file defines where ev
 | Item | Target | Shortcut | Notes |
 | --- | --- | --- | --- |
 | Schedule | `dialog:schedule` | F9 | Reuses existing schedule options + run |
-| Level Resources | `dialog:level-resources` | Shift+F9 | Disabled until leveling UI is wired |
+| Level Resources | `dialog:level-resources` | Shift+F9 | Implemented (CB-16); the chord is Help's own and is bound in CB-18 (ENG-KEY-K133) |
 | Apply Actuals | `dialog:apply-actuals` | — | Backend exists; UI pending |
 | Update Progress | `dialog:update-progress` | — | Disabled until progress dialog exists |
 | Recalculate Assignment Costs | `action:recalculate-costs` | — | Backend dependent |

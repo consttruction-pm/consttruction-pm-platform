@@ -1,0 +1,18 @@
+CUBI Line 3 — Comparisons window: local CI-equivalent gate (owner policy: run the CI gates here, not on GitHub)
+run: 2026-12-08T14:12:57+03:30 · interpreter: Python 3.11.4 · pytest: pytest 9.1.1
+note: no lint/type gate exists in this repository's ci.yml (ruff/mypy are not installed on this host); the gate is the pytest suites plus apps/web tsc --noEmit.
+
+$ pytest tests/test_comparisons_api.py tests/test_comparisons_routes.py tests/test_comparisons_production_composition.py tests/test_scenario_diff.py tests/test_scenario_merge.py tests/test_scenario_service.py tests/test_scenario_http_routes.py tests/test_scenario_merge_concurrency.py
+........................................................................ [ 33%]
+........................................................................ [ 66%]
+.......................................................................  [100%]
+215 passed in 82.79s (0:01:22)
+
+$ pytest tests/test_admin_consent_notices_v26.py tests/test_administration_production_composition.py tests/test_authoritative_schedule_snapshot_composer.py tests/test_global_change_routes.py tests/test_leveling_log_production_composition.py tests/test_leveling_log_routes.py tests/test_p6_activity_master_http_routes.py tests/test_p6_activity_operations_http_routes.py tests/test_persisted_resource_leveling_resolver.py tests/test_progress_production_composition.py tests/test_project_lifecycle_http_routes.py tests/test_project_lifecycle_wsgi.py tests/test_resource_production_composition.py tests/test_schedule_query_production_composition.py tests/test_tracking_layout_routes.py tests/test_tracking_production_composition.py
+........................................................................ [ 19%]
+........................................................................ [ 38%]
+........................................................................ [ 57%]
+........................................................................ [ 77%]
+........................................................................ [ 96%]
+.............                                                            [100%]
+373 passed in 127.60s (0:02:07)

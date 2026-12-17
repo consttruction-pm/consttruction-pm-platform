@@ -1,0 +1,63 @@
+spec	status	exit	seconds	detail
+activities-v26-scenarios	FAIL	1	37	ASSERTION_FAILED: could not set [data-desktop-dialog=
+activity-add-edit-v26	PASS	0	27	
+activity-baseline-v26	TIMEOUT	124	256	WAIT_TIMEOUT: project selection
+activity-columns-v26	FAIL	1	11	ASSERTION_FAILED: Copy From empty state is missing: هیچ چیدمان ذخیره‌شدهٔ دیگری برای رونوشت وجود ندارد.
+activity-details-behavior-v26	BLOCKED	-	0	preview runtime did not start on port 4501
+activity-details-v26	FAIL	1	17	ASSERTION_FAILED: unauthorized text was شما اجازهٔ مشاهدهٔ این سوابق را در این پروژه ندارید.
+activity-filters-v26	FAIL	1	12	ASSERTION_FAILED: preview line is missing: پیش‌نمایش: پارامتر و مقدار را انتخاب کنید تا شمار فعالیت‌های مط
+activity-gantt-overlays-v26	FAIL	1	14	ASSERTION_FAILED: line label is 
+activity-group-sort-v26	FAIL	1	13	
+activity-network-v26	FAIL	1	15	ASSERTION_FAILED: edge REL-RPS-100 has no visible point for the context menu: {
+activity-scope-v26	FAIL	1	59	ASSERTION_FAILED: scope summary is missing: همهٔ فعالیت‌ها: 254 ردیف از مدل خواندنی مرجع خروجی گرفته می‌شود
+activity-table-font-v26	FAIL	1	13	
+activity-trace-logic-v26	FAIL	1	11	ASSERTION_FAILED: the stored SS+5d edge label is missing
+activity-wbs-collapse-v26	FAIL	1	8	ASSERTION_FAILED: toggle title after collapse is بازکردن شاخهٔ ساختار شکست
+administration-v26	FAIL	1	15	ASSERTION_FAILED: permissions 19
+assignments-v26	FAIL	1	9	ASSERTION_FAILED: input target not found: [data-assignment-form] input[name=
+context-menus-v26	FAIL	1	27	WAIT_TIMEOUT: planner redirect
+exchange-v26	FAIL	1	13	ASSERTION_FAILED: datasets activities,resources,risks,wbs,assignments,costs
+field-chooser-v26	PASS	0	23	
+gantt-bar-styles-v26	PASS	0	31	
+gantt-calendar-nonworking-toggle-v26	FAIL	1	16	ASSERTION_FAILED: unexpected label: نمایش زمان غیرکاری تقویم
+gantt-fit-v26	PASS	0	28	
+gantt-options-v26	PASS	0	79	
+gantt-scroll-sync-v26	PASS	0	28	
+layout-undo-redo-v26	FAIL	1	16	ERROR: Error: ASSERTION_FAILED: empty undo notice is نسخهٔ قدیمی‌تری از چیدمان در دسترس نیست.
+project-status-v26	PASS	0	37	
+project-tabs-v26	TIMEOUT	124	162	
+register-context-menus-v26	PASS	0	55	
+reports-v26	PASS	0	38	
+resources-v26	PASS	0	32	
+risks-v26	PASS	0	43	
+roles-v26	PASS	0	40	
+thresholds-v26	PASS	0	48	
+toolbar-rails-v26	FAIL	1	12	ASSERTION_FAILED: right rail renders 17 families
+toolbars-v26	TIMEOUT	124	162	
+tracking-v26	PASS	0	22	
+wbs-cut-copy-paste-v26	PASS	0	39	
+wbs-hierarchy-v26	PASS	0	15	
+wbs-status-milestones-v26	PASS	0	26	
+workspace-responsive-v26	FAIL	1	8	ASSERTION_FAILED: 1280x720 should not need a workspace scroller
+workspace-shell-v26	FAIL	1	28	WAIT_TIMEOUT: deep link without session document
+workspace-visual-acceptance-v26	PASS	0	43	
+activity-export-assign-v26	FAIL	1	12	E2E FAILED: Error: ASSERTION_FAILED: notice digest line: activities.xlsx · 6013 بایت · هش تأیید شد
+activity-relationships-v26	FAIL	1	9	ASSERTION_FAILED: the drag did not start on the bar edge
+activity-shortcuts-v26	FAIL	1	7	E2E FAILED: Error: ASSERTION_FAILED: search kept 0 of 27 rows
+activity-wbs-band-v26	FAIL	1	11	
+calendars-v26	FAIL	1	18	ASSERTION_FAILED: month title December 2026
+cost-capture-v26	PASS	0	33	
+documents-binary-v26	FAIL	1	22	
+documents-v26	PASS	0	36	
+expenses-v26	PASS	0	33	
+formula-columns-v26	FAIL	1	9	ASSERTION_FAILED: unexpected result: عبارت معتبر است activity.actual_finish
+issues-v26	PASS	0	32	
+layout-selector-v26	FAIL	1	59	ASSERTION_FAILED: group mode did not accept none
+layout-trace-v26	PASS	0	32	
+progress-history-v26	FAIL	1	8	ASSERTION_FAILED: select target not found: [data-progress-form] [name=
+project-details-v26	PASS	0	64	
+project-register-v26	FAIL	1	37	WAIT_TIMEOUT: register after switch
+projects-v26	FAIL	1	25	WAIT_TIMEOUT: authoritative record for preview-nse-02
+table-layout-line-numbers-prefs-v26	FAIL	1	24	ASSERTION_FAILED: WBS band fieldset is missing: قلم و رنگ جدول | ارتفاع ردیف | قالب باند WBS | نمایش
+workspace-canonical-v26	PASS	0	34	
+workspace-window-tabs-v26	FAIL	1	31	E2E FAILED: Error: ASSERTION_FAILED: order not persisted [

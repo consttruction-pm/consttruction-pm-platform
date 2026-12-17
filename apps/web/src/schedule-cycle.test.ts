@@ -3,8 +3,11 @@ import test from "node:test";
 
 import {
   extractScheduleCheck,
+  extractScheduleCompleteness,
   filterScheduleReferences,
   renderScheduleCheck,
+  renderSchedulePopulation,
+  schedulePopulationLabels,
   type ScheduleCodeReferenceCatalog,
 } from "./schedule-cycle.js";
 
@@ -196,4 +199,246 @@ test("schedule check markup lists every rule and links a finding to its activity
   assert.match(markup, /data-check-focus="A100"/);
   assert.match(markup, /START_NO_EARLIER_THAN · 2026-10-20/);
   assert.match(markup, />No predecessor</);
+});
+
+// ---------------------------------------------------------------------------
+// SCH-006 — the population line the schedule surface shows with its counts.
+
+const servedCompleteness = {
+  contract: "cubi-schedule-completeness.v1",
+  counts: {
+    stored: 2100, snapshot: 2100, output: 2100, returned_facts: 2100,
+    requested: null, cpm_network: 1900, cpm_network_excluded: 200,
+  },
+  equality: {
+    stored_equals_snapshot: true, snapshot_equals_output: true, output_equals_facts: true,
+  },
+  excluded: [
+    {
+      activity_id: "W-0001", stage: "snapshot_to_output",
+      reason_code: "activity_type_out_of_cpm_network",
+      reason_detail: "activity_type=WBS Summary: outside the predecessor-driven network",
+    },
+  ],
+  unexplained_activity_ids: [],
+  unnamed_stored_shortfall: 0,
+  cpm_network_excluded_activity_ids: ["W-0001"],
+  activity_count: 2100,
+  consistent: true,
+  stored_count_source: "activity_master_count",
+  identity: { calculation_run_identity: "run-1" },
+  digest: "d".repeat(64),
+};
+
+test("completeness block is read as the server returned it", () => {
+  const block = extractScheduleCompleteness({ schedule_completeness: servedCompleteness });
+  assert.ok(block);
+  assert.equal(block.stored, 2100);
+  assert.equal(block.snapshot, 2100);
+  assert.equal(block.calculated, 2100);
+  assert.equal(block.returned, 2100);
+  assert.equal(block.cpmNetworkExcluded, 200);
+  assert.equal(block.storedCountSource, "activity_master_count");
+  assert.equal(block.digest, "d".repeat(64));
+  assert.deepEqual(block.excluded, [
+    {
+      activityId: "W-0001",
+      stage: "snapshot_to_output",
+      reasonCode: "activity_type_out_of_cpm_network",
+    },
+  ]);
+});
+
+test("an absent or malformed population block yields nothing rather than invented zeros", () => {
+  assert.equal(extractScheduleCompleteness({}), null);
+  assert.equal(extractScheduleCompleteness({ schedule_completeness: {} }), null);
+  assert.equal(
+    extractScheduleCompleteness({ schedule_completeness: { ...servedCompleteness, contract: "other.v1" } }),
+    null,
+  );
+  // A null stored side is a legitimate answer ("not measured"), never a zero.
+  const unmeasured = extractScheduleCompleteness({
+    schedule_completeness: {
+      ...servedCompleteness,
+      counts: { ...servedCompleteness.counts, stored: null },
+      stored_count_source: "not_supplied",
+    },
+  });
+  assert.ok(unmeasured);
+  assert.equal(unmeasured.stored, null);
+  assert.equal(unmeasured.storedCountSource, "not_supplied");
+  // Anything that is not a non-negative integer is refused outright.
+  assert.equal(
+    extractScheduleCompleteness({
+      schedule_completeness: {
+        ...servedCompleteness,
+        counts: { ...servedCompleteness.counts, snapshot: -3 },
+      },
+    }),
+    null,
+  );
+  assert.equal(
+    extractScheduleCompleteness({
+      schedule_completeness: {
+        ...servedCompleteness,
+        excluded: [{ activity_id: "X", stage: "somewhere_else", reason_code: "guess" }],
+      },
+    }),
+    null,
+  );
+});
+
+test("english population line names all four numbers and the network exclusion", () => {
+  const block = extractScheduleCompleteness({ schedule_completeness: servedCompleteness });
+  assert.ok(block);
+  const markup = renderSchedulePopulation(block, schedulePopulationLabels("en"), "en");
+  assert.match(markup, /data-schedule-population="consistent"/);
+  assert.match(markup, /data-population-digest="d{64}"/);
+  assert.match(markup, /Population of this calculation/);
+  assert.match(markup, /stored: <bdi dir="ltr">2,100<\/bdi>/);
+  assert.match(markup, /in the snapshot: <bdi dir="ltr">2,100<\/bdi>/);
+  assert.match(markup, /calculated: <bdi dir="ltr">2,100<\/bdi>/);
+  assert.match(markup, /returned: <bdi dir="ltr">2,100<\/bdi>/);
+  assert.match(markup, /<bdi dir="ltr">200<\/bdi> of them are Level of Effort or WBS Summary rows/);
+  assert.match(markup, /Completeness source: <bdi dir="ltr">activity_master_count<\/bdi>/);
+  // The rows outside the CPM network are still in the answer, so the line must not
+  // read as though they were lost.
+  assert.doesNotMatch(markup, /without a stated reason/);
+});
+
+test("persian population line is full sentences with locale-grouped numbers", () => {
+  const block = extractScheduleCompleteness({ schedule_completeness: servedCompleteness });
+  assert.ok(block);
+  const markup = renderSchedulePopulation(block, schedulePopulationLabels("fa"), "fa");
+  assert.match(markup, /جامعهٔ این محاسبه/);
+  assert.match(markup, /ذخیره‌شده: <bdi dir="ltr">۲٬۱۰۰<\/bdi>/);
+  assert.match(markup, /محاسبه‌شده: <bdi dir="ltr">۲٬۱۰۰<\/bdi>/);
+  assert.match(markup, /<bdi dir="ltr">۲۰۰<\/bdi> ردیف از آن‌ها سطح تلاش یا خلاصهٔ WBS است/);
+  // Numbers and the repository identifier are isolated so an RTL paragraph does not
+  // reorder them; the identifier itself stays Latin because it is a code.
+  assert.match(markup, /<bdi dir="ltr">activity_master_count<\/bdi>/);
+});
+
+test("a stored table that outgrew the snapshot is shown as a difference", () => {
+  const block = extractScheduleCompleteness({
+    schedule_completeness: {
+      ...servedCompleteness,
+      counts: { ...servedCompleteness.counts, stored: 2140 },
+      equality: { ...servedCompleteness.equality, stored_equals_snapshot: false },
+      unnamed_stored_shortfall: 40,
+      consistent: false,
+    },
+  });
+  assert.ok(block);
+  const markup = renderSchedulePopulation(block, schedulePopulationLabels("en"), "en");
+  assert.match(markup, /data-schedule-population="shortfall"/);
+  assert.match(markup, /The activity table now holds <bdi dir="ltr">2,140<\/bdi> rows against the <bdi dir="ltr">2,100<\/bdi>/);
+  assert.match(markup, /Activities left a population without a stated reason: <bdi dir="ltr">40<\/bdi>\./);
+});
+
+test("an unexplained drop is stated, not smoothed over", () => {
+  const block = extractScheduleCompleteness({
+    schedule_completeness: {
+      ...servedCompleteness,
+      counts: { ...servedCompleteness.counts, output: 2099, returned_facts: 2099, cpm_network_excluded: 0 },
+      equality: { ...servedCompleteness.equality, snapshot_equals_output: false },
+      excluded: [],
+      unexplained_activity_ids: ["A-0777"],
+      consistent: false,
+    },
+  });
+  assert.ok(block);
+  assert.deepEqual(block.unexplained, ["A-0777"]);
+  const markup = renderSchedulePopulation(block, schedulePopulationLabels("en"), "en");
+  assert.match(markup, /data-schedule-population="shortfall"/);
+  assert.match(markup, /Activities left a population without a stated reason: <bdi dir="ltr">1<\/bdi>\./);
+});
+
+test("a fully consistent chain states that nothing was lost", () => {
+  const block = extractScheduleCompleteness({
+    schedule_completeness: {
+      ...servedCompleteness,
+      counts: { ...servedCompleteness.counts, cpm_network_excluded: 0 },
+      excluded: [],
+      cpm_network_excluded_activity_ids: [],
+    },
+  });
+  assert.ok(block);
+  const markup = renderSchedulePopulation(block, schedulePopulationLabels("en"), "en");
+  assert.match(markup, /Every activity in the snapshot was calculated and returned/);
+  assert.match(markup, /data-schedule-population="consistent"/);
+});
+
+test("both locales ship the same population copy keys", () => {
+  const english = schedulePopulationLabels("en");
+  const persian = schedulePopulationLabels("fa");
+  const keys = [
+    "populationTitle", "populationStored", "populationSnapshot", "populationCalculated",
+    "populationReturned", "populationNotMeasured", "populationNetwork", "populationGrowth",
+    "populationShortfall", "populationConsistent", "populationSource",
+    "populationExcluded", "populationMore",
+  ] as const;
+  for (const key of keys) {
+    assert.ok(english[key].length > 0, key);
+    assert.ok(persian[key].length > 0, key);
+    // A template placeholder must survive translation or the number disappears.
+    const braces = (value: string) => (value.match(/\{\w+\}/g) ?? []).sort().join(",");
+    assert.equal(braces(english[key]), braces(persian[key]), key);
+  }
+});
+
+test("a stated exclusion is listed with its reason and its ids", () => {
+  const block = extractScheduleCompleteness({ schedule_completeness: servedCompleteness });
+  assert.ok(block);
+  const markup = renderSchedulePopulation(block, schedulePopulationLabels("en"), "en");
+  assert.match(markup, /data-population-exclusion="activity_type_out_of_cpm_network"/);
+  assert.match(markup, /<bdi dir="ltr">activity_type_out_of_cpm_network<\/bdi> × <bdi dir="ltr">1<\/bdi>/);
+  assert.match(markup, /<bdi dir="ltr">W-0001<\/bdi>/);
+  assert.doesNotMatch(markup, /further ids/);
+  // Persian carries the same machine identifiers; only the prose is translated.
+  const persian = renderSchedulePopulation(block, schedulePopulationLabels("fa"), "fa");
+  assert.match(persian, /دلایل ثبت‌شدهٔ حذف — <bdi dir="ltr">activity_type_out_of_cpm_network<\/bdi> × <bdi dir="ltr">۱<\/bdi>/);
+  assert.match(persian, /<bdi dir="ltr">W-0001<\/bdi>/);
+});
+
+test("a long exclusion list states the full count and only lists what it shows", () => {
+  const entries = Array.from({ length: 30 }, (_, index) => ({
+    activity_id: `X-${String(index + 1).padStart(4, "0")}`,
+    stage: "snapshot_to_output",
+    reason_code: "stated_by_input",
+    reason_detail: "excluded by the request",
+  }));
+  const block = extractScheduleCompleteness({
+    schedule_completeness: { ...servedCompleteness, excluded: entries },
+  });
+  assert.ok(block);
+  const markup = renderSchedulePopulation(block, schedulePopulationLabels("en"), "en");
+  // The count is the whole group, never the number of ids printed.
+  assert.match(markup, /<bdi dir="ltr">stated_by_input<\/bdi> × <bdi dir="ltr">30<\/bdi>/);
+  assert.match(markup, /X-0001/);
+  assert.match(markup, /X-0012/);
+  assert.doesNotMatch(markup, /X-0013/);
+  assert.match(markup, /<bdi dir="ltr">18<\/bdi> further ids are not listed here/);
+});
+
+test("a row invented by the returned side is a stage the client understands", () => {
+  const block = extractScheduleCompleteness({
+    schedule_completeness: {
+      ...servedCompleteness,
+      counts: { ...servedCompleteness.counts, returned_facts: 2101 },
+      excluded: [
+        {
+          activity_id: "GHOST",
+          stage: "facts_outside_output",
+          reason_code: "activity_outside_calculated_output",
+          reason_detail: "the answer returned an activity the calculation never produced",
+        },
+      ],
+    },
+  });
+  assert.ok(block, "the returned-facts stage must not read as a malformed block");
+  assert.equal(block.excluded[0]?.stage, "facts_outside_output");
+  const markup = renderSchedulePopulation(block, schedulePopulationLabels("en"), "en");
+  assert.match(markup, /data-population-exclusion="activity_outside_calculated_output"/);
+  assert.match(markup, /<bdi dir="ltr">GHOST<\/bdi>/);
 });

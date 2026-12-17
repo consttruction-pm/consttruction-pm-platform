@@ -1,0 +1,32 @@
+ADM-005 - landing of PR #2490 proved by tree equality (run 2026-12-16, after the squash)
+
+Command: PYTHONIOENCODING=utf8 py -3 adm005-landing2-proof.py   (run from the clone root)
+PRE=317c83c79 (main before #2490)  GATED=a21943ead (head whose checks were measured)  LANDED=586d860c7
+PREDICTED_TREE=4fa2c1ef046de6de85b2d0318dab2a25580cef0d  (git merge-tree --write-tree origin/main a21943ead, taken before the merge)
+
+trees gated=4fa2c1ef046de6de85b2d0318dab2a25580cef0d landed=4fa2c1ef046de6de85b2d0318dab2a25580cef0d predicted=4fa2c1ef046de6de85b2d0318dab2a25580cef0d
+PASS gated_tree==predicted
+PASS landed_tree==gated_tree
+PASS landed_diff_names==branch_diff_names count=7
+  path docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md
+  path docs/workspace/evidence/line3-adm005-clickable-websites-2026-12-16/adm005-257df5ba4-ci.txt
+  path docs/workspace/evidence/line3-adm005-clickable-websites-2026-12-16/adm005-clickable-websites-audit.md
+  path docs/workspace/evidence/line3-adm005-clickable-websites-2026-12-16/adm005-landing-proof.py
+  path docs/workspace/evidence/line3-adm005-clickable-websites-2026-12-16/adm005-landing-proof.txt
+  path docs/workspace/evidence/line3-adm005-clickable-websites-2026-12-16/adm005-matrix-postcommit.py
+  path docs/workspace/evidence/line3-adm005-clickable-websites-2026-12-16/adm005-matrix-postcommit.txt
+per_file_blob_identity paths=7 mismatches=0
+PASS control:pre_merge_blob_differs_for docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md before=c0d5dca8b after=9a6b1bfaf
+PASS control:corpus_blob_untouched docs/reference/help/engineering-v26/pages.txt 45e98cc37
+PASS control:leg3_module_untouched apps/web/src/workspace-website-launch.ts d30943932
+PASS landed_commit_is_ancestor_of_origin/main
+PASS control:measured_head_is_non_ancestor (why this file exists)
+main_tip=586d860c7 merge_subject=ADM-005: land the squash record for 317c83c79 (tree equality, controls
+landing2_proof failures=0
+proof2_exit=0
+
+Why the controls matter: the matrix line proves the equality test is sensitive (a real change moves the
+blob), the corpus and leg-3 lines prove it is not merely measuring drift (untouched paths compare
+identical), and the non-ancestor line is the defect this record exists to answer - a21943ead is not an
+ancestor of main, so "is it merged?" reads false while every one of its 7 paths is byte-identical in
+586d860c7.

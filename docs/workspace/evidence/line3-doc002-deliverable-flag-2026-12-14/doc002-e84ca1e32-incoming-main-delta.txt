@@ -1,0 +1,7 @@
+DOC-002 merged-in main delta suites — head e84ca1e32 vs origin/main de97d2fff
+CMD=python -m pytest -q -p no:cacheprovider tests/scheduling/test_calendar_exception_overlay_cache.py 
+started_utc=2026-12-14T14:32:17Z
+.......                                                                  [100%]
+7 passed in 3.54s
+INCOMING_EXIT=0
+ended_utc=2026-12-14T14:32:24Z

@@ -7,8 +7,11 @@ from uuid import uuid4
 
 from .application.authorization import (
     AuthorizationError,
+    ENGINEERING_READ_ROLES,
+    ENGINEERING_WRITE_ROLES,
     PLATFORM_OWNER_ROLE,
     Permission,
+    unified_roles,
 )
 from .application.project_lifecycle import ProjectLifecycleError
 from .enterprise_task import (
@@ -25,16 +28,12 @@ from .enterprise_task_repository import (
 )
 
 
-# The platform owner is the tenant owner: the document gate already admits
-# ``global_admin`` to the Enterprise area and the project policy grants it
-# every permission, so the Enterprise task entitlement has to include it as
-# well instead of locking the owner out of its own data.
-_ENTERPRISE_READ_ROLES = frozenset(
-    {"enterprise_viewer", "enterprise_user", "enterprise_admin", PLATFORM_OWNER_ROLE}
-)
-_ENTERPRISE_WRITE_ROLES = frozenset(
-    {"enterprise_user", "enterprise_admin", PLATFORM_OWNER_ROLE}
-)
+# One role authority (CUBI-ARCH-ROLE-001): task access answers from the
+# Engineering role sets, and legacy Enterprise tokens are translated by
+# ``unified_roles``. The platform owner is checked first (D-44), so no task
+# decision can subtract from its authority.
+_ENTERPRISE_READ_ROLES = ENGINEERING_READ_ROLES | {PLATFORM_OWNER_ROLE}
+_ENTERPRISE_WRITE_ROLES = ENGINEERING_WRITE_ROLES | {PLATFORM_OWNER_ROLE}
 
 
 class EnterpriseTaskAuthorizationError(PermissionError):
@@ -215,7 +214,9 @@ class EnterpriseTaskApplicationService:
         roles = getattr(session, "roles", frozenset())
         if not isinstance(roles, (set, frozenset, tuple, list)):
             raise EnterpriseTaskAuthorizationError("ENTERPRISE_ACCESS_DENIED")
-        role_set = frozenset(role for role in roles if isinstance(role, str))
+        role_set = unified_roles(
+            role for role in roles if isinstance(role, str)
+        )
         if not role_set.intersection(_ENTERPRISE_READ_ROLES):
             raise EnterpriseTaskAuthorizationError("ENTERPRISE_ACCESS_DENIED")
         if write and not role_set.intersection(_ENTERPRISE_WRITE_ROLES):

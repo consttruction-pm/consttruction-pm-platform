@@ -1,0 +1,147 @@
+root C:\Users\SAAM FF\AppData\Local\cubi-gates\sc25-base
+checker blob C:\Users\SAAM FF\AppData\Local\cubi-gates\sc25-base\docs\workspace\evidence\sc22-citation-pairing-2026-12-13\enumerate-cites3.py
+scanned files 34 | cites 505 | code-span mentions skipped 30
+  NO-QUOTE       218
+  NOT-IN-CORPUS  148
+  AGREE          58
+  ANCHOR-AGREE   45
+  GROUP          25
+  DISAGREE       11
+
+=== 1. every DISAGREE row, with the phrase's full corpus address ===
+rows: 11
+
+[1] docs/audit/fix-log-scenario.md:974  cites p.24  hint=None
+    source line: has been checked out" at 15684). The genuinely-p.24 content stays p.24 and was left alone: the create-hide
+    phrase       : 'The source project has been checked out'
+    printed on   : l15684 = p.25 of 61
+    pages        : [25]   (cite says p.24)
+
+[2] docs/audit/fix-log-scenario.md:974  cites p.24  hint=None
+    source line: has been checked out" at 15684). The genuinely-p.24 content stays p.24 and was left alone: the create-hide
+    phrase       : 'The source project has been checked out'
+    printed on   : l15684 = p.25 of 61
+    pages        : [25]   (cite says p.24)
+
+[3] docs/audit/fix-log-scenario.md:1048  cites p.22  hint=None
+    source line: cited **p.22**. Measured by footer rather than remembered: the Keep/Delete check boxes are printed on p.22 (corpus
+    phrase       : "Mark the Keep reflection checkbox if you want to keep a record of Risk data. Otherwise, Risk data for the Reflection project will be lost since Risks data is not merged (the source project's Risk data remains unchanged)"
+    printed on   : l15563 = p.23 of 61
+    pages        : [23]   (cite says p.22)
+
+[4] docs/audit/fix-log-scenario.md:1048  cites p.22  hint=None
+    source line: cited **p.22**. Measured by footer rather than remembered: the Keep/Delete check boxes are printed on p.22 (corpus
+    phrase       : "Mark the Keep reflection checkbox if you want to keep a record of Risk data. Otherwise, Risk data for the Reflection project will be lost since Risks data is not merged (the source project's Risk data remains unchanged)"
+    printed on   : l15563 = p.23 of 61
+    pages        : [23]   (cite says p.22)
+
+[5] docs/audit/fix-log-scenario.md:1245  cites p.21  hint=None
+    source line: changes, all activity check boxes will be marked"* is cited across this surface as **p.21** (and once as **p.20**),
+    phrase       : 'By default, if there are any activities with changes, all activity check boxes will be marked'
+    printed on   : l15508 = p.22 of 61
+    pages        : [22]   (cite says p.21)
+
+[6] docs/audit/fix-log-scenario.md:1245  cites p.20  hint=None
+    source line: changes, all activity check boxes will be marked"* is cited across this surface as **p.21** (and once as **p.20**),
+    phrase       : 'By default, if there are any activities with changes, all activity check boxes will be marked'
+    printed on   : l15508 = p.22 of 61
+    pages        : [22]   (cite says p.20)
+
+[7] docs/audit/fix-log-scenario.md:1246  cites p.19  hint=None
+    source line: and the Copy-Baselines sentence as **p.19**. SC-14 applied a footer measurement to the p.24→p.25 drift; this unit
+    phrase       : 'By default, if there are any activities with changes, all activity check boxes will be marked'
+    printed on   : l15508 = p.22 of 61
+    pages        : [22]   (cite says p.19)
+
+[8] docs/audit/fix-log-scenario.md:1246  cites p.24  hint=None
+    source line: and the Copy-Baselines sentence as **p.19**. SC-14 applied a footer measurement to the p.24→p.25 drift; this unit
+    phrase       : 'By default, if there are any activities with changes, all activity check boxes will be marked'
+    printed on   : l15508 = p.22 of 61
+    pages        : [22]   (cite says p.24)
+
+[9] docs/audit/fix-log-scenario.md:1246  cites p.25  hint=None
+    source line: and the Copy-Baselines sentence as **p.19**. SC-14 applied a footer measurement to the p.24→p.25 drift; this unit
+    phrase       : 'By default, if there are any activities with changes, all activity check boxes will be marked'
+    printed on   : l15508 = p.22 of 61
+    pages        : [22]   (cite says p.25)
+
+[10] docs/audit/fix-log-scenario.md:1257  cites p.20  hint=None
+    source line: is printed **p.20**, while p.19 holds *"A reflection is a copy of a project"* (15355) and the five-step workflow
+    phrase       : 'A reflection is a copy of a project'
+    printed on   : l15355 = p.19 of 61
+    pages        : [19]   (cite says p.20)
+
+[11] docs/audit/fix-log-scenario.md:1258  cites p.19-20  hint=None
+    source line: (15376-15380) — which is why the ranges *p.19-20* elsewhere are correct and stayed. The CSH wording *"Since all
+    phrase       : 'Since all check boxes are selected by default'
+    printed on   : l33857 = p.113 of 187
+    pages        : [113]   (cite says p.19-20)
+
+=== 2. the two scenario_merge.py sites SC-09 recorded for the next unit ===
+    scenario_merge.py:6  reflection FAQ (printed p.25 of 61, corpus lines 15666-15717). Where the Help is
+    scenario_merge.py:25  * **Refusals** (p.21 note, p.25 FAQ). The merge needs project-superuser access to
+    scenario_merge.py:34  process failed" plus a log (p.25), not a half-applied project (DEC-008).
+    scenario_merge.py:47  * **What a merge does not do** (p.113, p.22, p.23, p.25). Activities, WBS elements and the
+    scenario_merge.py:50  Risks are not merged, and a Duplicate Record is not resolved automatically. Those
+    scenario_merge.py:126  # The menu-state read (G57535-02 printed pp.24-25 of 61). Its own contract version keeps a
+    scenario_merge.py:132  # directory, and notifying of log file's location" (G57535-02 printed p.25 of 61). The
+    scenario_merge.py:136  # p.25's hide rules for the *Merge Reflection into Source Project* entry. They are menu
+    scenario_merge.py:210  "a Duplicate Record is not resolved automatically by a merge (G57535-02 p.25)"
+        quote 'a Duplicate Record is not resolved automatically by a merge (G57535-02' -> 
+    scenario_merge.py:340  # failure happens" — which is what p.25 describes. A deployment that keeps its
+    scenario_merge.py:380  # p.24: the menu is hidden unless the project carries a source link and a
+    scenario_merge.py:405  # source project and the reflection" (p.25). The unified Engineering model
+    scenario_merge.py:413  # p.25 "The source project has been checked out"), which is stricter than the
+        quote 'The source project has been checked out' -> l15684 = p.25 of 61
+    scenario_merge.py:527  """Answer the Projects register's right-click for one row (G57535-02 pp.24-25).
+    scenario_merge.py:529  p.25 lists five reasons the *Merge Reflection into Source Project* entry is
+    scenario_merge.py:545  # Three of p.25's five hide reasons are this row's own state. The other two name
+    scenario_merge.py:581  # p.24 says deleting the source removes the link, so a link whose source
+    scenario_merge.py:636  # create projects within the EPS node" (p.24). CUBI's create authority is the
+    scenario_merge.py:681  "clause": "G57535-02 pp.24-25: hidden when a group band node is selected",
+        quote 'G57535-02 pp.24-25: hidden when a group band node is selected' -> 
+    scenario_merge.py:686  "clause": "G57535-02 pp.24-25: hidden when more than one project is selected",
+        quote 'G57535-02 pp.24-25: hidden when more than one project is selected' -> 
+    scenario_merge.py:691  "clause": "G57535-02 p.24: disabled without access to create projects within the EPS node",
+        quote 'G57535-02 p.24: disabled without access to create projects within the ' -> 
+    scenario_merge.py:696  "clause": "G57535-02 p.25: disabled when the source and/or reflection is opened in Exclusive mode by another user",
+        quote 'G57535-02 p.25: disabled when the source and/or reflection is opened i' -> 
+    scenario_merge.py:763  "source project (G57535-02 p.21, p.25)",
+        quote 'source project (G57535-02 p.21, p.25)' -> 
+    scenario_merge.py:785  # Any holder blocks a merge, including the actor's own session (p.25).
+    scenario_merge.py:818  "opened in Exclusive mode by another user, to merge (G57535-02 p.21, p.25)",
+        quote 'opened in Exclusive mode by another user, to merge (G57535-02 p.21, p.' -> 
+    scenario_merge.py:990  # p.25: "Scheduling related date fields are not shown in the preview but
+    scenario_merge.py:1462  # p.25 notifies of the log file's location, so the refusal the caller
+    scenario_merge.py:1681  """Journal a rolled-back attempt, write p.25's log, then let the caller see it.
+    scenario_merge.py:1722  # The journal answers "what was attempted"; p.25 promises the operator a file
+    scenario_merge.py:1748  """Append the failed attempt to ``prmReflectionMerge.log`` (G57535-02 p.25).
+    scenario_merge.py:1752  descriptor is returned to the caller because p.25 also requires *notifying of
+    scenario_merge.py:1768  f"prmReflectionMerge.log - reflection merge failure (G57535-02 p.25)",
+        quote 'prmReflectionMerge.log - reflection merge failure (G57535-02 p.25)' -> 
+    scenario_merge.py:1999  + " updated by the merge (G57535-02 p.25): "
+        quote ' updated by the merge (G57535-02 p.25): ' -> 
+    scenario_merge.py:2136  beside it. A row that *does* carry details and hides them all -- p.24 scheduling
+    scenario_merge.py:2159  # p.25: "Scheduling related date fields are not shown in the preview
+    scenario_merge.py:2250  precisely the state Help p.24 says a merge leaves to the user. The Merge column comes from
+
+=== 3. the FAQ answers the note names, read off the sheet ===
+    'The source project has been checked out'                                -> l15684 = p.25 of 61
+        l15684: •     The source project has been checked out
+    'A Duplicate Record is not resolved automatically by a merge'            -> NOT FOUND
+    'You will also need superuser access to the source project'              -> l15467 = p.21 of 61
+        l15467: when selecting a reflection to which you have superuser access. You will also
+    'you will have to manually delete them from the source project'          -> l33870 = p.113 of 187
+        l33870: elements of a project have been deleted from the reflection, you will have to manually
+    'Mark the Keep reflection checkbox if you want to keep a record'         -> l15563 = p.23 of 61
+        l15563: •    When connected to a P6 EPPM database: Mark the Keep reflection checkbox
+    'By default, if there are any activities with changes'                   -> l15508 = p.22 of 61
+        l15508: •     By default, if there are any activities with changes, all activity check boxes will be
+    'A reflection is a copy of a project'                                    -> l15355 = p.19 of 61
+        l15355: A reflection is a copy of a project that has the following characteristics:
+    'Since all check boxes are selected by default'                          -> l33857 = p.113 of 187
+        l33857: Clear All: Clears all check boxes. Since all check boxes are selected by default, this option
+    'We suggest opening and scheduling the source project after merging'     -> l15576 = p.23 of 61
+        l15576: •    We suggest opening and scheduling the source project after merging changes into
+    'need superuser access to the source project'                            -> l15468 = p.21 of 61
+        l15468: need superuser access to the source project associated with the reflection.

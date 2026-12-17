@@ -1,0 +1,43 @@
+live reading of wt-2480: 17 path(s) above the head, 0 of them not under docs/
+start 2026-12-16T16:18:53Z tree=e801fc8629f6d703d2b49103034c541f76e7cb30
+head 43a556b5affdbbe5ec3af00224b9d7c6728a6f61 dirty=no
+origin/main 98d224a50 inside this head: no (main commits this head lacks: 1)
+main above this head: 5 path(s) since the merge base, of which non-docs 2 ['apps/web/src/x.ts', 'src/y.py']
+ABORT main moved with product paths; carry it in before spending a window (no window was taken)
+product lag refused before queueing      rc=2(want 2) queue calls=0/0 wanted line present: yes silence for no-lag: yes  OK
+start 2026-12-16T16:18:58Z tree=e801fc8629f6d703d2b49103034c541f76e7cb30
+head 43a556b5affdbbe5ec3af00224b9d7c6728a6f61 dirty=no
+origin/main 98d224a50 inside this head: no (main commits this head lacks: 1)
+main above this head: 3 path(s) since the merge base, of which non-docs 0 []
+NOTE docs-only lag accepted: 3 documentation path(s) sit above the measured head, the tier the gate renderer already allows and the carry comment states in prose
+leg binaries: A=C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\python.exe | E=C:\Program Files\nodejs\npm.CMD | F=C:\Program Files\nodejs\npx.CMD | G=C:\Program Files\nodejs\npm.CMD
+CEILING reached without a window of 2.66 GB free; no leg was run
+docs-only lag accepted into the queue    rc=3(want 3) queue calls=1/1 wanted line present: yes silence for no-lag: NO  OK
+start 2026-12-16T16:19:03Z tree=e801fc8629f6d703d2b49103034c541f76e7cb30
+head 43a556b5affdbbe5ec3af00224b9d7c6728a6f61 dirty=no
+origin/main 98d224a50 inside this head: no (main commits this head lacks: 1)
+main above this head: 0 path(s) since the merge base, of which non-docs 0 []
+leg binaries: A=C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\python.exe | E=C:\Program Files\nodejs\npm.CMD | F=C:\Program Files\nodejs\npx.CMD | G=C:\Program Files\nodejs\npm.CMD
+CEILING reached without a window of 2.66 GB free; no leg was run
+no lag at all is silent about the tier   rc=3(want 3) queue calls=1/1 wanted line present: n/a silence for no-lag: yes  OK
+start 2026-12-16T16:19:08Z tree=e801fc8629f6d703d2b49103034c541f76e7cb30
+head 43a556b5affdbbe5ec3af00224b9d7c6728a6f61 dirty=no
+origin/main 98d224a50 inside this head: no (main commits this head lacks: 1)
+main above this head: 2 path(s) since the merge base, of which non-docs 0 []
+NOTE docs-only lag accepted: 2 documentation path(s) sit above the measured head, the tier the gate renderer already allows and the carry comment states in prose
+leg binaries: A=C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\python.exe | E=C:\Program Files\nodejs\npm.CMD | F=C:\Program Files\nodejs\npx.CMD | G=C:\Program Files\nodejs\npm.CMD
+2026-12-16T16:19:09Z WAIT free=1.00GB load=50% floor=2.66 streak=0
+2026-12-16T16:19:09Z WAIT free=1.00GB load=50% floor=2.66 streak=0
+STALE 2026-12-16T16:19:09Z main brought 1 product path(s) above this head while the chain queued (3 path(s) total): ['src/app.py']
+ABORT the head went stale in the queue; no window was taken and no leg ran, so this lane owes no legX_exit= marker
+VERDICT: CARRIED GATES INCOMPLETE — main moved past this head with product paths while the chain queued
+
+in-queue staleness (memory pinned below the floor, product path on poll 3):
+  rc is 5 (stale, not ceiling)             OK  5
+  STALE line names the product path        OK  
+  chain declares itself incomplete         OK  
+  no window was opened                     OK  
+  no leg marker was invented               OK  
+
+failures: 0 
+VERDICT: LAG RULE JUDGES BOTH DIRECTIONS

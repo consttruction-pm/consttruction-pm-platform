@@ -1,5 +1,26 @@
 import type { ApiResult, ApiTransport, ProjectContext } from "./client.js";
+import {
+  assignmentCurve,
+  bucketEntryIsReadable,
+  bucketIsEditable,
+  bucketRefusal,
+  buildFutureBucketPayload,
+  DEFAULT_BUCKET_INTERVAL,
+  FUTURE_BUCKET_TIMESCALES,
+  linkedBucketPair,
+  type FutureBucketDraft,
+} from "./future-buckets.js";
+import { buildResourceChoices, loadResourceDictionary, type ResourceDictionaryEntry } from "./resource-dictionary.js";
 import { loadCalendarCatalogue, type WorkspaceCalendarRecord } from "./workspace-calendars.js";
+import { formatCostValue, formatDisplayDate, formatDisplayDayTick, formatStoredRate } from "./workspace-formats.js";
+import {
+  DEFAULT_PRESENTATION,
+  TIME_UNITS,
+  type DisplayFormats,
+  type TimeUnit,
+  type WorkspacePresentation,
+} from "./workspace-presentation.js";
+import type { WorkspaceCalendarMode } from "./workspace-model.js";
 
 export const ASSIGNMENT_READ_API_VERSION = "p6-resource-read-api.v1";
 export const ASSIGNMENT_WRITE_API_VERSION = "p6-resource-write-api.v1";
@@ -33,6 +54,11 @@ export type AssignmentPeriod = {
   periodStart: string;
   units: string;
   cost: string;
+  // RES-007: the second series the 'Edit Future Periods' box names (PDF p. 492), and the
+  // provenance that decides whether the cell is still the user's to change.
+  remainingUnits: string | null;
+  remainingCost: string | null;
+  origin: string | null;
 };
 
 export type AssignmentPeriodInput = {
@@ -62,6 +88,15 @@ export type AssignmentInput = {
   calendarId: string | null;
   calendarVersion: string | null;
   note: string | null;
+  /**
+   * Assignment Units/Time (Help p.694): the rate, the time basis it is quoted
+   * in and the hours that basis carries. The service stores them as one fact, so
+   * the client rejects a half-entered triple instead of guessing the rest. An
+   * editor that never offered rates leaves all three absent.
+   */
+  unitsPerTime?: string | null;
+  unitsPerTimePeriod?: string | null;
+  hoursPerUnitsTimePeriod?: string | null;
 };
 
 export type AssignmentColumnKey =
@@ -81,6 +116,13 @@ export type AssignmentColumnKey =
   | "calendar"
   | "driving"
   | "note";
+
+/** Columns that carry a monetary amount, so the Currency tab governs their form. */
+const ASSIGNMENT_COST_KEYS = new Set<AssignmentColumnKey>([
+  "plannedCost",
+  "actualCost",
+  "remainingCost",
+]);
 
 export type AssignmentGroupBy = "none" | "resource" | "activity" | "role";
 
@@ -130,9 +172,22 @@ export type AssignmentPageOptions = {
   locale: string;
   activities: readonly AssignmentActivityOption[];
   canWrite: boolean;
+  /** User preferences that decide the Units/Time display form (Help p.108). */
+  presentation?: WorkspacePresentation;
+  /** Calendar the period dates are read in, from the same state the grid uses. */
+  calendarMode?: WorkspaceCalendarMode;
 };
 
 export const ASSIGNMENT_STORAGE_KEY = "cubi.assignments.view.v1";
+
+/** The five time bases an assignment rate may be quoted in (Help p.108, p.694). */
+const RATE_BASIS_LABELS: Record<TimeUnit, [string, string]> = {
+  hour: ["Hour", "ساعت"],
+  day: ["Day", "روز"],
+  week: ["Week", "هفته"],
+  month: ["Month", "ماه"],
+  year: ["Year", "سال"],
+};
 
 type ColumnDefinition = {
   key: AssignmentColumnKey;
@@ -282,16 +337,13 @@ export async function loadAssignments(
   }
 }
 
-export function parseAssignmentPeriod(value: unknown): AssignmentPeriod {
-  if (!isRecord(value)) throw new Error("INVALID_ASSIGNMENT_PERIOD_RECORD");
-  if (value.contract_version !== ASSIGNMENT_READ_API_VERSION && value.contract_version !== ASSIGNMENT_WRITE_API_VERSION) {
-    throw new Error("INVALID_ASSIGNMENT_PERIOD_RESPONSE");
-  }
-  if (value.kind !== "resource_assignment_period") {
-    throw new Error("INVALID_ASSIGNMENT_PERIOD_RESPONSE");
-  }
-  const payload = value.period;
-  if (!isRecord(payload)) throw new Error("INVALID_ASSIGNMENT_PERIOD_RESPONSE");
+/**
+ * One stored bucket, read out of the row the contract puts under ``period``.
+ *
+ * Kept apart from the envelope check so the list read, a single fetch and a write answer all
+ * validate the same fields, including the second series (PDF p. 492) that a plain row omits.
+ */
+function periodFields(payload: Record<string, unknown>): AssignmentPeriod {
   const { assignment_id, activity_id, resource_id, period_start } = payload;
   if (
     typeof assignment_id !== "string" || !assignment_id.trim() ||
@@ -310,6 +362,16 @@ export function parseAssignmentPeriod(value: unknown): AssignmentPeriod {
     throw new Error("INVALID_ASSIGNMENT_PERIOD_RECORD");
   }
   if (units === null || cost === null) throw new Error("INVALID_ASSIGNMENT_PERIOD_RECORD");
+  let remainingUnits: string | null;
+  let remainingCost: string | null;
+  try {
+    // Absent is not zero: a bucket typed without the Remaining cell has no second series,
+    // and the grid has to be able to tell that from a stored zero (PDF p. 247).
+    remainingUnits = decimalText(payload.remaining_units);
+    remainingCost = decimalText(payload.remaining_cost);
+  } catch {
+    throw new Error("INVALID_ASSIGNMENT_PERIOD_RECORD");
+  }
   return {
     assignmentId: assignment_id,
     activityId: activity_id,
@@ -317,7 +379,23 @@ export function parseAssignmentPeriod(value: unknown): AssignmentPeriod {
     periodStart: period_start,
     units,
     cost,
+    remainingUnits,
+    remainingCost,
+    origin: optionalText(payload.origin),
   };
+}
+
+export function parseAssignmentPeriod(value: unknown): AssignmentPeriod {
+  if (!isRecord(value)) throw new Error("INVALID_ASSIGNMENT_PERIOD_RECORD");
+  if (value.contract_version !== ASSIGNMENT_READ_API_VERSION && value.contract_version !== ASSIGNMENT_WRITE_API_VERSION) {
+    throw new Error("INVALID_ASSIGNMENT_PERIOD_RESPONSE");
+  }
+  if (value.kind !== "resource_assignment_period") {
+    throw new Error("INVALID_ASSIGNMENT_PERIOD_RESPONSE");
+  }
+  const payload = value.period;
+  if (!isRecord(payload)) throw new Error("INVALID_ASSIGNMENT_PERIOD_RESPONSE");
+  return periodFields(payload);
 }
 
 export async function loadAssignmentPeriods(
@@ -337,6 +415,14 @@ export async function loadAssignmentPeriods(
   }
 }
 
+/** Shape of a decimal the service accepts; the value still has to be positive. */
+const DECIMAL_SHAPE = /^\d+(\.\d+)?$/;
+
+/** A rate and its conversion base are counts of hours, so zero and negatives fail. */
+function positiveDecimal(raw: string): boolean {
+  return DECIMAL_SHAPE.test(raw) && Number(raw) > 0;
+}
+
 function normalizedDecimal(raw: string): string | null {
   const trimmed = raw.trim();
   if (!trimmed) return null;
@@ -353,6 +439,20 @@ export function buildAssignmentPayload(input: AssignmentInput): Record<string, u
   if ((calendarId === null) !== (calendarVersion === null)) {
     throw new Error("INCOMPLETE_CALENDAR_REFERENCE");
   }
+  // The service stores Units/Time as one indivisible fact: rate, basis and the
+  // hours that basis carries. The same rules run here so the form reports the
+  // defect instead of posting a payload the backend is certain to reject.
+  const rate = input.unitsPerTime?.trim() ?? "";
+  const ratePeriod = input.unitsPerTimePeriod?.trim().toLowerCase() ?? "";
+  const rateHours = input.hoursPerUnitsTimePeriod?.trim() ?? "";
+  if (rate || ratePeriod || rateHours) {
+    if (!rate || !ratePeriod || !rateHours) throw new Error("INCOMPLETE_ASSIGNMENT_UNITS_PER_TIME");
+    if (!positiveDecimal(rate)) throw new Error("INVALID_ASSIGNMENT_UNITS_PER_TIME");
+    if (!(TIME_UNITS as readonly string[]).includes(ratePeriod)) {
+      throw new Error("INVALID_ASSIGNMENT_UNITS_PER_TIME_PERIOD");
+    }
+    if (!positiveDecimal(rateHours)) throw new Error("INVALID_ASSIGNMENT_UNITS_PER_TIME_CONVERSION");
+  }
   return {
     contract_version: ASSIGNMENT_WRITE_API_VERSION,
     assignment_id: input.assignmentId.trim(),
@@ -366,6 +466,9 @@ export function buildAssignmentPayload(input: AssignmentInput): Record<string, u
     calendar_id: calendarId,
     calendar_version: calendarVersion,
     note: input.note?.trim() ? input.note.trim() : null,
+    units_per_time: rate ? normalizedDecimal(rate) : null,
+    units_per_time_period: rate ? ratePeriod : null,
+    hours_per_units_time_period: rate ? normalizedDecimal(rateHours) : null,
   };
 }
 
@@ -439,6 +542,109 @@ export async function saveAssignmentPeriod(
   }
 }
 
+/**
+ * The three verbs the 'Edit Future Periods' box grants over one bucket (PDF p. 492),
+ * plus the even spread of an entered total (PDF p. 247).
+ *
+ * The cell goes out exactly as the user typed it — "1d" stays "1d" — because the
+ * conversion into the assignment's own Unit/Time is the server's, off the same factors the
+ * preview in ``future-buckets.ts`` uses. Sending a pre-converted number would let the
+ * browser's idea of an hours-per-day win over the stored one.
+ */
+function futureBucketCellPath(
+  context: ProjectContext,
+  assignmentId: string,
+  periodStart: string,
+): string {
+  return `${periodPath(context)}/${encodeURIComponent(assignmentId.trim())}/${encodeURIComponent(periodStart.trim())}`;
+}
+
+function periodResult(result: ApiResult<unknown>): ApiResult<AssignmentPeriod> {
+  if (!result.ok) return result;
+  try {
+    return { ok: true, data: parseAssignmentPeriod(result.data) };
+  } catch (error) {
+    return localError(error instanceof Error ? error.message : "INVALID_ASSIGNMENT_PERIOD_RESPONSE");
+  }
+}
+
+export async function planFutureBucket(
+  transport: ApiTransport,
+  context: ProjectContext,
+  draft: FutureBucketDraft,
+): Promise<ApiResult<AssignmentPeriod>> {
+  let payload: Record<string, unknown>;
+  try {
+    payload = buildFutureBucketPayload(draft);
+  } catch (error) {
+    return localError(error instanceof Error ? error.message : "FUTURE_BUCKET_FIELDS_REQUIRED");
+  }
+  return periodResult(
+    await transport.post<Record<string, unknown>, unknown>(
+      `${periodPath(context)}/plan`,
+      payload,
+      context,
+      crypto.randomUUID(),
+    ),
+  );
+}
+
+/** Re-type a stored bucket: PUT on the cell itself, which is what PDF p. 248 edits. */
+export async function editFutureBucket(
+  transport: ApiTransport,
+  context: ProjectContext,
+  draft: FutureBucketDraft,
+): Promise<ApiResult<AssignmentPeriod>> {
+  if (!transport.put) return localError("TRANSPORT_VERB_UNAVAILABLE");
+  let payload: Record<string, unknown>;
+  try {
+    payload = buildFutureBucketPayload(draft);
+  } catch (error) {
+    return localError(error instanceof Error ? error.message : "FUTURE_BUCKET_FIELDS_REQUIRED");
+  }
+  delete payload.assignment_id;
+  delete payload.period_start;
+  return periodResult(
+    await transport.put<Record<string, unknown>, unknown>(
+      futureBucketCellPath(context, draft.assignmentId, draft.periodStart),
+      payload,
+      context,
+    ),
+  );
+}
+
+export type FutureBucketDeletion = { assignmentId: string; periodStart: string; deleted: boolean };
+
+export async function deleteFutureBucket(
+  transport: ApiTransport,
+  context: ProjectContext,
+  input: { assignmentId: string; periodStart: string },
+): Promise<ApiResult<FutureBucketDeletion>> {
+  if (!transport.delete) return localError("TRANSPORT_VERB_UNAVAILABLE");
+  if (!input.assignmentId.trim() || !/^\d{4}-\d{2}-\d{2}$/.test(input.periodStart.trim())) {
+    return localError("INVALID_ASSIGNMENT_PERIOD_START");
+  }
+  const result = await transport.delete<Record<string, unknown>, unknown>(
+    futureBucketCellPath(context, input.assignmentId, input.periodStart),
+    {},
+    context,
+  );
+  if (!result.ok) return result;
+  const payload = result.data;
+  if (!isRecord(payload) || payload.kind !== "resource_assignment_period_delete") {
+    return localError("INVALID_ASSIGNMENT_PERIOD_RESPONSE");
+  }
+  return {
+    ok: true,
+    data: {
+      assignmentId: String(payload.assignment_id ?? ""),
+      periodStart: String(payload.period_start ?? ""),
+      deleted: payload.deleted === true,
+    },
+  };
+}
+
+
 type DecimalParts = { negative: boolean; whole: string; fraction: string };
 
 function decimalParts(value: string): DecimalParts {
@@ -484,6 +690,51 @@ export function compareDecimalText(left: string | null, right: string | null): n
   const a = scaledDecimal(left, scale);
   const b = scaledDecimal(right, scale);
   return a === b ? 0 : a < b ? -1 : 1;
+}
+
+/**
+ * Units/Time is one stored fact with three components: the rate, the time basis
+ * it is quoted in, and the hours that basis carries for this record (Help v26
+ * p.108, p.694). The basis vocabulary is the same one the Time Units tab offers.
+ */
+export const RESOURCE_RATE_BASES = TIME_UNITS;
+
+export type ResourceRateBasis = TimeUnit;
+
+export type AssignmentRate = {
+  assignmentId: string;
+  unitsPerTime: string;
+  basis: ResourceRateBasis;
+  hoursPerTimePeriod: string;
+};
+
+const RATE_DECIMAL = /^-?\d+(\.\d+)?$/;
+
+/** Parse a stored rate; null when any component of the fact is absent. */
+export function parseAssignmentRate(record: AssignmentRecord): AssignmentRate | null {
+  const units = record.unitsPerTime?.trim() ?? "";
+  const basis = record.unitsPerTimePeriod?.trim().toLowerCase() ?? "";
+  const hours = record.hoursPerUnitsTimePeriod?.trim() ?? "";
+  if (!units || !RATE_DECIMAL.test(units)) return null;
+  if (!hours || !RATE_DECIMAL.test(hours) || compareDecimalText(hours, "0") <= 0) return null;
+  if (!(RESOURCE_RATE_BASES as readonly string[]).includes(basis)) return null;
+  return {
+    assignmentId: record.assignmentId,
+    unitsPerTime: units,
+    basis: basis as ResourceRateBasis,
+    hoursPerTimePeriod: hours,
+  };
+}
+
+/**
+ * Display form of a stored Units/Time rate under the Time Units preference.
+ *
+ * Only the form comes from the preference ("8h/d" or "100%"); the period and its
+ * hours stay the record's own facts, so an assignment quoted in hours per day is
+ * never restated into a rate the project calendar did not declare.
+ */
+export function formatAssignedRate(row: AssignmentRecord, formats: DisplayFormats): string | null {
+  return formatStoredRate(row.unitsPerTime, row.unitsPerTimePeriod, row.hoursPerUnitsTimePeriod, formats);
 }
 
 export function cellValue(
@@ -715,11 +966,27 @@ type PageState = {
   sort: AssignmentSort;
   filters: AssignmentFilters;
   columns: Set<AssignmentColumnKey>;
-  periodDraft: { periodStart: string; units: string; cost: string };
+  periodDraft: {
+    periodStart: string;
+    units: string;
+    cost: string;
+    // RES-007: the Planned/Remaining pair the box names, the vocabulary the grid is
+    // displayed in, the interval that decides which cells stay open, and the bucket under
+    // edit (PDF pp. 247, 248, 492).
+    remainingUnits: string;
+    remainingCost: string;
+    timescale: string;
+    interval: string;
+    linkPlannedAndAtCompletion: boolean;
+    notStarted: boolean;
+    editing: string | null;
+  };
   periodBusy: boolean;
   periodNotice: { kind: "ok" | "error"; message: string } | null;
   calendars: readonly WorkspaceCalendarRecord[];
   calendarError: string | null;
+  resourceDictionary: readonly ResourceDictionaryEntry[];
+  resourceDictionaryError: string | null;
 };
 
 function emptyDraft(): AssignmentInput {
@@ -735,11 +1002,68 @@ function emptyDraft(): AssignmentInput {
     calendarId: null,
     calendarVersion: null,
     note: null,
+    unitsPerTime: null,
+    unitsPerTimePeriod: null,
+    hoursPerUnitsTimePeriod: null,
   };
 }
 
-function emptyPeriodDraft(): { periodStart: string; units: string; cost: string } {
-  return { periodStart: "", units: "", cost: "" };
+/**
+ * The display choices that outlive one bucket's form.
+ *
+ * The timescale and interval are how the grid is being read, not part of the cell, so
+ * clearing a form must not silently put the panel back to the finest bucket (PDF p. 248).
+ */
+function bucketFormVocabulary(
+  draft: PageState["periodDraft"],
+): Pick<PageState["periodDraft"], "timescale" | "interval" | "linkPlannedAndAtCompletion" | "notStarted"> {
+  return {
+    timescale: draft.timescale,
+    interval: draft.interval,
+    linkPlannedAndAtCompletion: draft.linkPlannedAndAtCompletion,
+    notStarted: draft.notStarted,
+  };
+}
+
+/**
+ * PDF p. 247: with the link option marked, a value typed in one field populates the other
+ * while it is being typed. render() would rebuild the form and drop the caret mid-entry, so
+ * the preview is written into the live inputs instead. It only ever touches the field the
+ * user has not typed in, which is the same rule the rendered form applies through
+ * linkedBucketPair, so the keystroke and the repaint cannot disagree.
+ */
+function syncPeriodMirror(host: HTMLElement, draft: PageState["periodDraft"]): void {
+  const remaining = host.querySelector<HTMLInputElement>('[name="period-remaining-units"]');
+  if (!remaining) return;
+  const preview = linkedBucketPair({
+    linkPlannedAndAtCompletion: draft.linkPlannedAndAtCompletion,
+    notStarted: draft.notStarted,
+    planned: draft.units.trim() ? draft.units.trim() : null,
+    remaining: draft.remainingUnits.trim() ? draft.remainingUnits.trim() : null,
+  });
+  if (draft.remainingUnits.trim()) return;
+  if (preview.remaining !== null) {
+    remaining.value = preview.remaining;
+    remaining.dataset.bucketLinked = "true";
+  } else {
+    remaining.value = "";
+    delete remaining.dataset.bucketLinked;
+  }
+}
+
+function emptyPeriodDraft(): PageState["periodDraft"] {
+  return {
+    periodStart: "",
+    units: "",
+    cost: "",
+    remainingUnits: "",
+    remainingCost: "",
+    timescale: "week",
+    interval: DEFAULT_BUCKET_INTERVAL,
+    linkPlannedAndAtCompletion: false,
+    notStarted: false,
+    editing: null,
+  };
 }
 
 function draftFromAssignment(record: AssignmentRecord, assignmentId: string): AssignmentInput {
@@ -755,6 +1079,9 @@ function draftFromAssignment(record: AssignmentRecord, assignmentId: string): As
     calendarId: record.calendarId,
     calendarVersion: record.calendarVersion,
     note: record.note,
+    unitsPerTime: record.unitsPerTime,
+    unitsPerTimePeriod: record.unitsPerTimePeriod,
+    hoursPerUnitsTimePeriod: record.hoursPerUnitsTimePeriod,
   };
 }
 
@@ -766,10 +1093,36 @@ function storageOrNull(): Storage | null {
   }
 }
 
+/**
+ * Repaint hooks for mounted Assignment Activity Pages. The page owns its browse
+ * state, so a preference change is pushed into the live page instead of
+ * remounting it and losing the selection.
+ */
+const assignmentPageRefreshers = new WeakMap<HTMLElement, (options: AssignmentPageOptions) => void>();
+
+/**
+ * Apply fresh page options to an already mounted page, mounting it when this is
+ * the first call. Display preferences reach the canonical grid and details here.
+ */
+export function updateWorkspaceAssignmentsPage(host: HTMLElement, options: AssignmentPageOptions): void {
+  // Stamped for the workspace renderer's preservation check: the same node is
+  // reattached across a rebuild only while its project and locale are current.
+  host.dataset.pageProject = options.context.project_id;
+  host.dataset.pageLocale = options.locale;
+  const refresh = assignmentPageRefreshers.get(host);
+  if (!refresh) {
+    mountWorkspaceAssignmentsPage(host, options);
+    return;
+  }
+  refresh(options);
+}
+
 export function mountWorkspaceAssignmentsPage(host: HTMLElement, options: AssignmentPageOptions): void {
   if (host.dataset.assignmentsMounted === "true") return;
   host.dataset.assignmentsMounted = "true";
   const { transport, context, locale, activities, canWrite } = options;
+  let pagePresentation = options.presentation ?? DEFAULT_PRESENTATION;
+  let pageCalendarMode: WorkspaceCalendarMode = options.calendarMode ?? "gregorian";
   const prefs = loadAssignmentViewPrefs(storageOrNull(), context.project_id);
   const state: PageState = {
     status: "loading",
@@ -794,6 +1147,8 @@ export function mountWorkspaceAssignmentsPage(host: HTMLElement, options: Assign
     periodNotice: null,
     calendars: [],
     calendarError: null,
+    resourceDictionary: [],
+    resourceDictionaryError: null,
   };
 
   const say = (en: string, fa: string): string => text(locale, en, fa);
@@ -807,6 +1162,22 @@ export function mountWorkspaceAssignmentsPage(host: HTMLElement, options: Assign
   const columnLabel = (column: ColumnDefinition): string => say(column.en, column.fa);
   const visibleColumns = (): ColumnDefinition[] =>
     ASSIGNMENT_COLUMNS.filter((column) => state.columns.has(column.key));
+  const rateFormats = (): DisplayFormats => pagePresentation.formats;
+  /** Cost text under the Currency tab: symbol and decimals only, never a rate. */
+  const costText = (value: string | null): string =>
+    value === null ? "—" : formatCostValue(value, rateFormats()) ?? value;
+  /* Period dates are display text, so the Dates tab governs them; the stored ISO
+     stays in data-period-start and in the <input type="date"> the form reads. */
+  const day = (value: string): string => formatDisplayDate(value, pageCalendarMode, pagePresentation.formats);
+  const dayTick = (value: string): string => formatDisplayDayTick(value, pageCalendarMode, pagePresentation.formats);
+  /** Grid/detail text for one cell; Units/Time and costs follow the preferences. */
+  const cellDisplay = (item: AssignmentRecord, key: AssignmentColumnKey): string => {
+    if (key === "unitsPerTime") return formatAssignedRate(item, rateFormats()) ?? "—";
+    const raw = cellValue(item, key, activityLabel, drivingLabels);
+    if (raw === null) return "—";
+    if (ASSIGNMENT_COST_KEYS.has(key)) return costText(raw);
+    return raw;
+  };
 
   function currentPrefs(): AssignmentViewPrefs {
     return {
@@ -848,7 +1219,7 @@ export function mountWorkspaceAssignmentsPage(host: HTMLElement, options: Assign
     }).join("");
     const rowHtml = (item: AssignmentRecord): string => {
       const active = item.assignmentId === state.selectedId;
-      return `<tr data-assignment-row data-assignment-id="${escapeHtml(item.assignmentId)}" tabindex="0" role="button" aria-selected="${active}" class="${active ? "is-selected" : ""}">${columns.map((column) => `<td>${escapeHtml(cellValue(item, column.key, activityLabel, drivingLabels) ?? "—")}</td>`).join("")}</tr>`;
+      return `<tr data-assignment-row data-assignment-id="${escapeHtml(item.assignmentId)}" tabindex="0" role="button" aria-selected="${active}" class="${active ? "is-selected" : ""}">${columns.map((column) => `<td>${escapeHtml(cellDisplay(item, column.key))}</td>`).join("")}</tr>`;
     };
     let body: string;
     if (state.groupBy === "none") {
@@ -859,8 +1230,8 @@ export function mountWorkspaceAssignmentsPage(host: HTMLElement, options: Assign
         const collapsed = state.collapsed.has(`${state.groupBy}:${group.key}`);
         const totals = [
           `${say("Units", "واحد")}: ${group.totals.units ?? "—"}`,
-          `${say("Planned Cost", "هزینه برنامه‌ای")}: ${group.totals.plannedCost ?? "—"}`,
-          `${say("Actual Cost", "هزینه واقعی")}: ${group.totals.actualCost ?? "—"}`,
+          `${say("Planned Cost", "هزینه برنامه‌ای")}: ${costText(group.totals.plannedCost)}`,
+          `${say("Actual Cost", "هزینه واقعی")}: ${costText(group.totals.actualCost)}`,
         ].join(" · ");
         const groupRow = `<tr class="cp-assignment-group-row" data-assignment-group-row="${escapeHtml(group.key)}"><td colspan="${columns.length}"><button type="button" class="cp-assignment-group-toggle" data-assignment-group-toggle="${escapeHtml(group.key)}" aria-expanded="${!collapsed}">${collapsed ? "▸" : "▾"}</button> <strong>${escapeHtml(group.label)}</strong> <span data-assignment-group-count>(${group.rows.length})</span> <span class="cp-assignment-group-totals" data-assignment-group-totals>${escapeHtml(totals)}</span></td></tr>`;
         return groupRow + (collapsed ? "" : group.rows.map(rowHtml).join(""));
@@ -904,17 +1275,33 @@ export function mountWorkspaceAssignmentsPage(host: HTMLElement, options: Assign
     }).join("");
   }
 
+  /**
+   * Resource choices come from the stored project dictionary, never from the
+   * ids already used by existing assignments and never from free text. A
+   * stored reference that is inactive or missing is preserved but marked so
+   * revising an assignment does not silently drop it; the API still rejects it.
+   */
+  function resourceOptions(current: string): string {
+    const placeholder = `<option value="">${escapeHtml(say("Select a stored resource", "یک منبع ذخیره‌شده انتخاب کنید"))}</option>`;
+    return placeholder + buildResourceChoices(state.resourceDictionary, current).map((choice) => {
+      const label = choice.isActive ? choice.label : `${choice.label} — ${say("unavailable", "در دسترس نیست")}`;
+      return `<option value="${escapeHtml(choice.resourceId)}"${choice.resourceId === current ? " selected" : ""}>${escapeHtml(label)}</option>`;
+    }).join("");
+  }
+
   function renderForm(): string {
     const draft = state.draft;
-    const knownResources = [...new Set(state.assignments.map((item) => item.resourceId))];
     const knownRoles = [...new Set(state.assignments.map((item) => item.roleId).filter((item): item is string => !!item))];
     return `<form data-assignment-form class="cp-assignment-fields">
       <label>${escapeHtml(say("Assignment ID", "شناسه تخصیص"))}<input name="assignment-id" value="${escapeHtml(draft.assignmentId)}" required></label>
       <label>${escapeHtml(say("Activity", "فعالیت"))}<select name="activity-id" required>${activityOptions(draft.activityId)}</select></label>
-      <label>${escapeHtml(say("Resource", "منبع"))}<input name="resource-id" value="${escapeHtml(draft.resourceId)}" list="cp-assignment-resources" required></label>
+      <label>${escapeHtml(say("Resource", "منبع"))}<select name="resource-id" required>${resourceOptions(draft.resourceId)}</select></label>
       <label>${escapeHtml(say("Role", "نقش"))}<input name="role-id" value="${escapeHtml(draft.roleId ?? "")}" list="cp-assignment-roles"></label>
       <label>${escapeHtml(say("Budgeted Units", "واحد بودجه"))}<input name="units" value="${escapeHtml(draft.units ?? "")}" inputmode="decimal"></label>
       <label>${escapeHtml(say("Unit", "واحد"))}<input name="unit" value="${escapeHtml(draft.unit ?? "")}"></label>
+      <label>${escapeHtml(say("Units / Time", "واحد / زمان"))}<input name="units-per-time" value="${escapeHtml(draft.unitsPerTime ?? "")}" inputmode="decimal"></label>
+      <label>${escapeHtml(say("Time Basis", "مبنای زمان"))}<select name="units-per-time-period"><option value="">${escapeHtml(say("Not set", "تنظیم نشده"))}</option>${TIME_UNITS.map((basis) => `<option value="${basis}"${draft.unitsPerTimePeriod === basis ? " selected" : ""}>${escapeHtml(say(RATE_BASIS_LABELS[basis][0], RATE_BASIS_LABELS[basis][1]))}</option>`).join("")}</select></label>
+      <label>${escapeHtml(say("Hours / Time Period", "ساعت / دوره زمان"))}<input name="hours-per-units-time-period" value="${escapeHtml(draft.hoursPerUnitsTimePeriod ?? "")}" inputmode="decimal"></label>
       <label>${escapeHtml(say("Planned Cost", "هزینه برنامه‌ای"))}<input name="planned-cost" value="${escapeHtml(draft.plannedCost ?? "")}" inputmode="decimal"></label>
       <label>${escapeHtml(say("Currency", "ارز"))}<input name="currency" value="${escapeHtml(draft.currency ?? "")}"></label>
       <label>${escapeHtml(say("Calendar", "تقویم"))}<select name="calendar"><option value="">${escapeHtml(say("Project default", "پیش‌فرض پروژه"))}</option>${state.calendars.map((calendar) => {
@@ -925,7 +1312,7 @@ export function mountWorkspaceAssignmentsPage(host: HTMLElement, options: Assign
       <label class="cp-assignment-note">${escapeHtml(say("Note", "یادداشت"))}<input name="note" value="${escapeHtml(draft.note ?? "")}"></label>
       <div class="cp-calendar-panel-actions"><button type="submit" ${state.busy ? "disabled" : ""}>${escapeHtml(say("Create assignment", "ایجاد تخصیص"))}</button><button type="button" data-assignment-action="cancel">${escapeHtml(say("Cancel", "لغو"))}</button></div>
       ${state.calendarError ? `<p class="cp-register-notice" data-assignment-calendar-error>${escapeHtml(say("Stored calendars could not be read", "خواندن تقویم‌های ذخیره‌شده ناموفق بود"))} (${escapeHtml(state.calendarError)})</p>` : ""}
-      <datalist id="cp-assignment-resources">${knownResources.map((id) => `<option value="${escapeHtml(id)}"></option>`).join("")}</datalist>
+      ${state.resourceDictionaryError ? `<p class="cp-register-notice" data-assignment-resource-error>${escapeHtml(say("Stored resources could not be read", "خواندن منابع ذخیره‌شده ناموفق بود"))} (${escapeHtml(state.resourceDictionaryError)})</p>` : ""}
       <datalist id="cp-assignment-roles">${knownRoles.map((id) => `<option value="${escapeHtml(id)}"></option>`).join("")}</datalist>
     </form>
     <p class="cp-register-notice">${escapeHtml(say("Stored assignments are immutable facts. A revision is stored as a new assignment ID so the previous fact stays auditable.", "تخصیص‌های ذخیره‌شده حقایق تغییرناپذیرند. بازنگری با شناسهٔ تخصیص جدید ذخیره می‌شود تا حقیقت قبلی قابل حسابرسی بماند."))}</p>`;
@@ -934,6 +1321,7 @@ export function mountWorkspaceAssignmentsPage(host: HTMLElement, options: Assign
   function renderGeneral(item: AssignmentRecord): string {
     const row = (label: string, value: string | null): string =>
       `<label>${escapeHtml(label)}<input readonly value="${escapeHtml(value ?? say("Not provided", "ارائه نشده"))}"></label>`;
+    const money = (value: string | null): string | null => (value === null ? null : costText(value));
     return `<div class="cp-assignment-fields">
       ${row(say("Assignment ID", "شناسه تخصیص"), item.assignmentId)}
       ${row(say("Activity", "فعالیت"), activityLabel(item.activityId))}
@@ -942,10 +1330,10 @@ export function mountWorkspaceAssignmentsPage(host: HTMLElement, options: Assign
       ${row(say("Budgeted Units", "واحد بودجه"), item.units)}
       ${row(say("Actual Units", "واحد واقعی"), item.actualUnits)}
       ${row(say("Remaining Units", "واحد باقی‌مانده"), item.remainingUnits)}
-      ${row(say("Planned Cost", "هزینه برنامه‌ای"), item.plannedCost)}
-      ${row(say("Actual Cost", "هزینه واقعی"), item.actualCost)}
-      ${row(say("Remaining Cost", "هزینه باقی‌مانده"), item.remainingCost)}
-      ${row(say("Units / Time", "واحد / زمان"), item.unitsPerTime)}
+      ${row(say("Planned Cost", "هزینه برنامه‌ای"), money(item.plannedCost))}
+      ${row(say("Actual Cost", "هزینه واقعی"), money(item.actualCost))}
+      ${row(say("Remaining Cost", "هزینه باقی‌مانده"), money(item.remainingCost))}
+      ${row(say("Units / Time", "واحد / زمان"), formatAssignedRate(item, rateFormats()))}
       ${row(say("Units / Time Period", "دوره واحد / زمان"), item.unitsPerTimePeriod)}
       ${row(say("Hours / Units Time Period", "ساعت / دوره واحد زمان"), item.hoursPerUnitsTimePeriod)}
       ${row(say("Calendar", "تقویم"), item.calendarId)}
@@ -962,28 +1350,77 @@ export function mountWorkspaceAssignmentsPage(host: HTMLElement, options: Assign
       .sort((a, b) => a.periodStart.localeCompare(b.periodStart));
   }
 
+  // The write feedback (PDF p. 492's enter/modify/delete verbs answer the user) must survive
+  // the reload that follows it: the loading and error templates used to drop the element, so
+  // "Bucket deleted." vanished behind "Reading stored assignment periods…" and stayed gone if
+  // the reload failed. All three templates carry it.
+  function periodNoticeHtml(): string {
+    return state.periodNotice
+      ? `<p class="cp-calendar-notice" data-assignment-period-notice data-state="${state.periodNotice.kind}" role="status">${escapeHtml(state.periodNotice.message)}</p>`
+      : "";
+  }
+
   function renderSpreadsheet(item: AssignmentRecord): string {
     const heading = `<strong>${escapeHtml(say("Spreadsheet", "صفحه‌گسترده"))}</strong>`;
     if (state.periodsStatus === "loading") {
-      return `<div data-assignment-panel="spreadsheet">${heading}<div class="cp-calendar-empty" role="status">${escapeHtml(say("Reading stored assignment periods…", "در حال خواندن دوره‌های ذخیره‌شدهٔ تخصیص…"))}</div></div>`;
+      return `<div data-assignment-panel="spreadsheet">${heading}<div class="cp-calendar-empty" role="status">${escapeHtml(say("Reading stored assignment periods…", "در حال خواندن دوره‌های ذخیره‌شدهٔ تخصیص…"))}</div>${periodNoticeHtml()}</div>`;
     }
     if (state.periodsStatus === "error") {
-      return `<div data-assignment-panel="spreadsheet">${heading}<div class="cp-calendar-empty" role="alert">${escapeHtml(say("Stored assignment periods could not be read", "خواندن دوره‌های ذخیره‌شدهٔ تخصیص ناموفق بود"))} (${escapeHtml(state.periodsErrorCode ?? "unknown")})</div></div>`;
+      return `<div data-assignment-panel="spreadsheet">${heading}<div class="cp-calendar-empty" role="alert">${escapeHtml(say("Stored assignment periods could not be read", "خواندن دوره‌های ذخیره‌شدهٔ تخصیص ناموفق بود"))} (${escapeHtml(state.periodsErrorCode ?? "unknown")})</div>${periodNoticeHtml()}</div>`;
     }
     const periods = selectedPeriods(item);
+    const draft = state.periodDraft;
+    // PDF p. 248: the interval preference decides which buckets are open, and a finer one is
+    // gray rather than refused after the fact.
+    const editable = bucketIsEditable({ timescale: draft.timescale, interval: draft.interval });
+    const refusal = bucketRefusal({ timescale: draft.timescale, interval: draft.interval });
+    // PDF p. 245: a bucket typed by hand is what puts Manual on the assignment's Curve.
+    const curve = assignmentCurve(periods.map((period) => period.origin));
+    // PDF p. 247: the option fills the other field for not started work, both directions.
+    const preview = linkedBucketPair({
+      linkPlannedAndAtCompletion: draft.linkPlannedAndAtCompletion,
+      notStarted: draft.notStarted,
+      planned: draft.units.trim() ? draft.units.trim() : null,
+      remaining: draft.remainingUnits.trim() ? draft.remainingUnits.trim() : null,
+    });
+    const unitCell = (value: string | null): string =>
+      value === null ? "—" : escapeHtml(value);
+    const timescaleSelect = (name: string, value: string): string =>
+      `<select name="${name}">${FUTURE_BUCKET_TIMESCALES.map(
+        (option) => `<option value="${option}"${option === value ? " selected" : ""}>${escapeHtml(
+          say(option.replace(/_/g, " "), option === "financial_period" ? "دورهٔ مالی" : option === "hour" ? "ساعت" : option === "day" ? "روز" : option === "week" ? "هفته" : option === "month" ? "ماه" : option === "quarter" ? "فصل" : "سال"),
+        )}</option>`,
+      ).join("")}</select>`;
+    const bucketVocabulary = bucketEntryIsReadable(draft.units)
+      ? null
+      : say(
+          "This cell is not a bucket entry: enter a number, optionally with h, d, w, mo, q or yr.",
+          "این خانه ورودیٔ دوره نیست: یک عدد بنویسید و در صورت نیاز با h، d، w، mo، q یا yr.",
+        );
     const table = periods.length
-      ? `<div class="cp-register-table-wrap"><table><thead><tr><th>${escapeHtml(say("Period Start", "شروع دوره"))}</th><th>${escapeHtml(say("Units", "واحد"))}</th><th>${escapeHtml(say("Cost", "هزینه"))}</th></tr></thead><tbody>${periods.map((period) => `<tr data-assignment-period-row data-period-start="${escapeHtml(period.periodStart)}"><td>${escapeHtml(period.periodStart)}</td><td>${escapeHtml(period.units)}</td><td>${escapeHtml(period.cost)}</td></tr>`).join("")}<tr class="cp-assignment-group-row" data-assignment-period-totals><td>${escapeHtml(say("Total", "جمع"))}</td><td>${escapeHtml(addDecimalText(periods.map((period) => period.units)) ?? "—")}</td><td>${escapeHtml(addDecimalText(periods.map((period) => period.cost)) ?? "—")}</td></tr></tbody></table></div>`
+      ? `<div class="cp-register-table-wrap"><table><thead><tr><th>${escapeHtml(say("Period Start", "شروع دوره"))}</th><th>${escapeHtml(say("Planned Units", "واحدهای برنامه‌ای"))}</th><th>${escapeHtml(say("Remaining (Early) Units", "واحدهای باقی‌مانده (زودرس)"))}</th><th>${escapeHtml(say("Cost", "هزینه"))}</th><th>${escapeHtml(say("Source", "منبع"))}</th><th>${escapeHtml(say("Bucket", "دوره"))}</th></tr></thead><tbody>${periods.map((period) => {
+        const own = period.origin === null || period.origin.toUpperCase() === "MANUAL";
+        return `<tr data-assignment-period-row data-period-start="${escapeHtml(period.periodStart)}" data-bucket-origin="${escapeHtml(period.origin ?? "IMPORTED")}"${editable ? "" : " data-bucket-editable=\"false\""}><td>${escapeHtml(day(period.periodStart))}</td><td>${escapeHtml(period.units)}</td><td>${unitCell(period.remainingUnits)}</td><td>${escapeHtml(costText(period.cost))}</td><td>${escapeHtml(say(own ? "Manual" : "Imported", own ? "دستی" : "واردشده"))}</td><td class="cp-assignment-period-actions"><button type="button" data-assignment-action="period-edit" data-period-start="${escapeHtml(period.periodStart)}"${editable ? "" : " disabled"}>${escapeHtml(say("Edit", "ویرایش"))}</button><button type="button" data-assignment-action="period-delete" data-period-start="${escapeHtml(period.periodStart)}"${editable && own ? "" : " disabled"} title="${escapeHtml(say("Only a bucket you entered can be deleted here.", "فقط دوره‌ای را می‌توانید اینجا حذف کنید که خودتان وارد کرده‌اید."))}">${escapeHtml(say("Delete", "حذف"))}</button></td></tr>`;
+      }).join("")}<tr class="cp-assignment-group-row" data-assignment-period-totals><td>${escapeHtml(say("Total", "جمع"))}</td><td>${escapeHtml(addDecimalText(periods.map((period) => period.units)) ?? "—")}</td><td>${escapeHtml(addDecimalText(periods.map((period) => period.remainingUnits)) ?? "—")}</td><td>${escapeHtml(costText(addDecimalText(periods.map((period) => period.cost))))}</td><td></td><td></td></tr></tbody></table></div>`
       : `<div class="cp-calendar-empty" data-assignment-period-empty>${escapeHtml(say("No time-phased period is stored for this assignment.", "هیچ دورهٔ زمان‌محوری برای این تخصیص ذخیره نشده است."))}</div>`;
-    return `<div data-assignment-panel="spreadsheet">
+    return `<div data-assignment-panel="spreadsheet" data-bucket-timescale="${escapeHtml(draft.timescale)}" data-bucket-interval="${escapeHtml(draft.interval)}"${curve ? ` data-assignment-curve="${escapeHtml(curve)}"` : ""}>
       ${heading}
+      ${curve ? `<p class="cp-calendar-hint" data-assignment-curve-cell>${escapeHtml(say(`Curve: ${curve}`, `منحنی: ${say("Manual", "دستی")}`))}</p>` : ""}
       ${table}
       <form data-assignment-period-form class="cp-assignment-period-fields">
-        <label>${escapeHtml(say("Period Start", "شروع دوره"))}<input type="date" name="period-start" value="${escapeHtml(state.periodDraft.periodStart)}" required></label>
-        <label>${escapeHtml(say("Units", "واحد"))}<input name="period-units" value="${escapeHtml(state.periodDraft.units)}" inputmode="decimal" required></label>
-        <label>${escapeHtml(say("Cost", "هزینه"))}<input name="period-cost" value="${escapeHtml(state.periodDraft.cost)}" inputmode="decimal" required></label>
-        <div class="cp-calendar-panel-actions"><button type="submit" ${state.periodBusy ? "disabled" : ""}>${escapeHtml(say("Add period", "افزودن دوره"))}</button></div>
+        <label>${escapeHtml(say("Period Start", "شروع دوره"))}<input type="date" name="period-start" value="${escapeHtml(draft.periodStart)}" required></label>
+        <label>${escapeHtml(say("Planned Units", "واحدهای برنامه‌ای"))}<input name="period-units" value="${escapeHtml(draft.units)}" inputmode="decimal" placeholder="${escapeHtml(say("8, 1d, 3h", "8، 1d، 3h"))}"${editable ? "" : " disabled"} required></label>
+        <label>${escapeHtml(say("Remaining (Early) Units", "واحدهای باقی‌مانده (زودرس)"))}<input name="period-remaining-units" value="${escapeHtml(preview.remaining ?? draft.remainingUnits)}" inputmode="decimal"${editable ? "" : " disabled"}${preview.remaining !== null && !draft.remainingUnits.trim() ? " data-bucket-linked=\"true\"" : ""}></label>
+        <label>${escapeHtml(say("Cost", "هزینه"))}<input name="period-cost" value="${escapeHtml(draft.cost)}" inputmode="decimal"${editable ? "" : " disabled"}></label>
+        <label>${escapeHtml(say("Timescale", "مقیاس زمانی"))}${timescaleSelect("period-timescale", draft.timescale)}</label>
+        <label>${escapeHtml(say("Interval for time-distributed calculations", "بازهٔ محاسبات منابع زمان‌توزیع"))}${timescaleSelect("period-interval", draft.interval)}</label>
+        <label><input type="checkbox" name="period-link"${draft.linkPlannedAndAtCompletion ? " checked" : ""}> ${escapeHtml(say("Link Budgeted or Planned and At Completion for not started activities", "پیوند بودجه‌ای/برنامه‌ای با زمان‌اتمام برای فعالیت‌های شروع‌نشده"))}</label>
+        <label><input type="checkbox" name="period-not-started"${draft.notStarted ? " checked" : ""}> ${escapeHtml(say("Activity has not started", "فعالیت شروع نشده است"))}</label>
+        <div class="cp-calendar-panel-actions"><button type="submit"${editable && !state.periodBusy ? "" : " disabled"}>${escapeHtml(draft.editing ? say("Save bucket", "ذخیرهٔ دوره") : say("Enter bucket", "ثبت دوره"))}</button>${draft.editing ? `<button type="button" data-assignment-action="period-cancel">${escapeHtml(say("Stop editing", "خروج از ویرایش"))}</button>` : ""}</div>
+        ${!editable ? `<p class="cp-calendar-notice" data-bucket-refusal data-code="${escapeHtml(refusal ?? "")}" role="status">${escapeHtml(say(`Buckets finer than the ${draft.interval} interval are not editable.`, `دوره‌های ریزتر از بازهٔ ${draft.interval} قابل ویرایش نیستند.`))}</p>` : ""}
+        ${bucketVocabulary ? `<p class="cp-calendar-notice" data-bucket-entry-refusal role="status">${escapeHtml(bucketVocabulary)}</p>` : ""}
       </form>
-      ${state.periodNotice ? `<p class="cp-calendar-notice" data-assignment-period-notice data-state="${state.periodNotice.kind}" role="status">${escapeHtml(state.periodNotice.message)}</p>` : ""}
+      ${periodNoticeHtml()}
     </div>`;
   }
 
@@ -997,13 +1434,13 @@ export function mountWorkspaceAssignmentsPage(host: HTMLElement, options: Assign
     const bars = profile.points.map((point) => {
       const value = Number(point.units);
       const height = max > 0 && Number.isFinite(value) ? Math.max(2, Math.round((value / max) * 100)) : 0;
-      return `<div class="cp-assignment-profile-bar" data-assignment-profile-bar data-period-start="${escapeHtml(point.periodStart)}" data-units="${escapeHtml(point.units)}" title="${escapeHtml(`${point.periodStart}: ${point.units} / ${point.cost}`)}"><b style="height:${height}%"></b><em>${escapeHtml(point.periodStart.slice(5))}</em></div>`;
+      return `<div class="cp-assignment-profile-bar" data-assignment-profile-bar data-period-start="${escapeHtml(point.periodStart)}" data-units="${escapeHtml(point.units)}" title="${escapeHtml(`${day(point.periodStart)}: ${point.units} / ${costText(point.cost)}`)}"><b style="height:${height}%"></b><em>${escapeHtml(dayTick(point.periodStart))}</em></div>`;
     }).join("");
     return `<div data-assignment-panel="profile">
       ${heading}
       <p class="cp-calendar-hint" data-assignment-profile-summary>${escapeHtml(say(
-        `Units ${profile.totalUnits ?? "—"} · Cost ${profile.totalCost ?? "—"} · Peak ${profile.maxUnits ?? "—"} over ${profile.points.length} period(s)`,
-        `واحد ${profile.totalUnits ?? "—"} · هزینه ${profile.totalCost ?? "—"} · اوج ${profile.maxUnits ?? "—"} در ${profile.points.length} دوره`,
+        `Units ${profile.totalUnits ?? "—"} · Cost ${costText(profile.totalCost)} · Peak ${profile.maxUnits ?? "—"} over ${profile.points.length} period(s)`,
+        `واحد ${profile.totalUnits ?? "—"} · هزینه ${costText(profile.totalCost)} · اوج ${profile.maxUnits ?? "—"} در ${profile.points.length} دوره`,
       ))}</p>
       <div class="cp-assignment-profile-bars" role="img" aria-label="${escapeHtml(say("Stored units by period", "واحدهای ذخیره‌شده به تفکیک دوره"))}">${bars}</div>
     </div>`;
@@ -1031,6 +1468,15 @@ export function mountWorkspaceAssignmentsPage(host: HTMLElement, options: Assign
       </section>
       ${state.notice ? `<p class="cp-calendar-notice" data-assignment-notice data-state="${state.notice.kind}" role="status">${escapeHtml(state.notice.message)}</p>` : ""}`;
   }
+
+  assignmentPageRefreshers.set(host, (next) => {
+    const presentation = next.presentation ?? DEFAULT_PRESENTATION;
+    const calendarMode = next.calendarMode ?? "gregorian";
+    if (presentation.formats === pagePresentation.formats && calendarMode === pageCalendarMode) return;
+    pagePresentation = presentation;
+    pageCalendarMode = calendarMode;
+    render();
+  });
 
   async function reload(keepSelection: string | null): Promise<void> {
     state.status = "loading";
@@ -1093,7 +1539,9 @@ export function mountWorkspaceAssignmentsPage(host: HTMLElement, options: Assign
       state.mode = "browse";
       state.notice = null;
       state.periodNotice = null;
-      state.periodDraft = emptyPeriodDraft();
+      // Another assignment's bucket inherits the interval the grid is being read at; only
+      // the cell itself starts empty.
+      state.periodDraft = { ...emptyPeriodDraft(), ...bucketFormVocabulary(state.periodDraft) };
       render();
       return;
     }
@@ -1113,6 +1561,66 @@ export function mountWorkspaceAssignmentsPage(host: HTMLElement, options: Assign
       state.draft = draftFromAssignment(item, reviseAssignmentId(item.assignmentId, state.assignments.map((entry) => entry.assignmentId)));
       state.notice = null;
       render();
+      return;
+    }
+    if (action === "period-edit") {
+      const periodStart = target.closest<HTMLElement>("[data-period-start]")?.dataset.periodStart;
+      const item = selected();
+      const period = item && periodStart
+        ? state.periods.find(
+            (row) => row.assignmentId === item.assignmentId && row.periodStart === periodStart,
+          )
+        : undefined;
+      if (!period) return;
+      state.periodDraft = {
+        ...emptyPeriodDraft(),
+        ...bucketFormVocabulary(state.periodDraft),
+        periodStart: period.periodStart,
+        units: period.units,
+        cost: period.cost,
+        remainingUnits: period.remainingUnits ?? "",
+        remainingCost: period.remainingCost ?? "",
+        editing: period.periodStart,
+      };
+      state.periodNotice = null;
+      render();
+      return;
+    }
+    if (action === "period-cancel") {
+      state.periodDraft = { ...emptyPeriodDraft(), ...bucketFormVocabulary(state.periodDraft) };
+      state.periodNotice = null;
+      render();
+      return;
+    }
+    if (action === "period-delete") {
+      const periodStart = target.closest<HTMLElement>("[data-period-start]")?.dataset.periodStart;
+      const item = selected();
+      if (!item || !periodStart || state.periodBusy) return;
+      void (async () => {
+        state.periodBusy = true;
+        state.periodNotice = null;
+        render();
+        const result = await deleteFutureBucket(transport, context, {
+          assignmentId: item.assignmentId,
+          periodStart,
+        });
+        state.periodBusy = false;
+        if (!result.ok) {
+          state.periodNotice = {
+            kind: "error",
+            message: `${say("Bucket was not deleted", "دوره حذف نشد")} (${result.error.code})`,
+          };
+          render();
+          return;
+        }
+        state.periodNotice = {
+          kind: "ok",
+          message: result.data.deleted
+            ? say("Bucket deleted.", "دوره حذف شد.")
+            : say("No bucket was stored for that period.", "برای آن دوره‌ای ذخیره نشده بود."),
+        };
+        await reload(item.assignmentId);
+      })();
       return;
     }
     if (action === "cancel") {
@@ -1159,12 +1667,18 @@ export function mountWorkspaceAssignmentsPage(host: HTMLElement, options: Assign
     if (!target.name) return;
     if (target.name === "period-start") state.periodDraft.periodStart = target.value;
     if (target.name === "period-units") state.periodDraft.units = target.value;
+    if (target.name === "period-remaining-units") state.periodDraft.remainingUnits = target.value;
+    if (target.name === "period-units" || target.name === "period-remaining-units") {
+      syncPeriodMirror(host, state.periodDraft);
+    }
+    if (target.name === "period-remaining-cost") state.periodDraft.remainingCost = target.value;
     if (target.name === "period-cost") state.periodDraft.cost = target.value;
     if (target.name === "assignment-id") state.draft.assignmentId = target.value;
-    if (target.name === "resource-id") state.draft.resourceId = target.value;
     if (target.name === "role-id") state.draft.roleId = target.value;
     if (target.name === "units") state.draft.units = target.value;
     if (target.name === "unit") state.draft.unit = target.value;
+    if (target.name === "units-per-time") state.draft.unitsPerTime = target.value || null;
+    if (target.name === "hours-per-units-time-period") state.draft.hoursPerUnitsTimePeriod = target.value || null;
     if (target.name === "planned-cost") state.draft.plannedCost = target.value;
     if (target.name === "currency") state.draft.currency = target.value;
     if (target.name === "note") state.draft.note = target.value;
@@ -1198,7 +1712,32 @@ export function mountWorkspaceAssignmentsPage(host: HTMLElement, options: Assign
       render();
       return;
     }
+    // Bucket vocabulary is a display decision, so changing it redraws the panel: the
+    // interval decides which cells stay open (PDF p. 248) and the link option decides which
+    // field the module fills for not started work (PDF p. 247).
+    if (target.name === "period-timescale") {
+      state.periodDraft.timescale = target.value;
+      render();
+      return;
+    }
+    if (target.name === "period-interval") {
+      state.periodDraft.interval = target.value;
+      render();
+      return;
+    }
+    if (target.name === "period-link") {
+      state.periodDraft.linkPlannedAndAtCompletion = (target as HTMLInputElement).checked;
+      render();
+      return;
+    }
+    if (target.name === "period-not-started") {
+      state.periodDraft.notStarted = (target as HTMLInputElement).checked;
+      render();
+      return;
+    }
     if (target.name === "activity-id") state.draft.activityId = target.value;
+    if (target.name === "resource-id") state.draft.resourceId = target.value;
+    if (target.name === "units-per-time-period") state.draft.unitsPerTimePeriod = target.value || null;
     if (target.name === "calendar") {
       const [calendarId, calendarVersion] = target.value.split("|");
       state.draft.calendarId = calendarId || null;
@@ -1238,25 +1777,43 @@ export function mountWorkspaceAssignmentsPage(host: HTMLElement, options: Assign
         state.periodBusy = true;
         state.periodNotice = null;
         render();
-        const result = await saveAssignmentPeriod(transport, context, {
+        // The cell the user typed goes to the plan/edit leg, not to the plain period POST:
+        // that one is the reference-file shape and stays immutable provenance.
+        const draft = {
           assignmentId: item.assignmentId,
-          activityId: item.activityId,
-          resourceId: item.resourceId,
           periodStart: state.periodDraft.periodStart,
-          units: state.periodDraft.units,
-          cost: state.periodDraft.cost,
-        });
+          plannedUnits: state.periodDraft.units,
+          plannedCost: state.periodDraft.cost,
+          remainingUnits: state.periodDraft.remainingUnits,
+          remainingCost: state.periodDraft.remainingCost,
+          timescale: state.periodDraft.timescale,
+          interval: state.periodDraft.interval,
+          linkPlannedAndAtCompletion: state.periodDraft.linkPlannedAndAtCompletion,
+          notStarted: state.periodDraft.notStarted,
+        };
+        const editing = state.periodDraft.editing !== null;
+        const result = editing
+          ? await editFutureBucket(transport, context, draft)
+          : await planFutureBucket(transport, context, draft);
         state.periodBusy = false;
         if (!result.ok) {
           state.periodNotice = {
             kind: "error",
-            message: `${say("Period was not saved", "دوره ذخیره نشد")} (${result.error.code})`,
+            message: `${say("Bucket was not saved", "دوره ذخیره نشد")} (${result.error.code})`,
           };
           render();
           return;
         }
-        state.periodDraft = emptyPeriodDraft();
-        state.periodNotice = { kind: "ok", message: say("Period saved.", "دوره ذخیره شد.") };
+        state.periodDraft = { ...emptyPeriodDraft(), ...bucketFormVocabulary(state.periodDraft) };
+        state.periodNotice = {
+          kind: "ok",
+          // PDF p. 248: what arrives in the cell is the assignment's own Unit/Time, which is
+          // the number worth telling the user about.
+          message: say(
+            `Bucket saved as ${result.data.units} ${editing ? "(re-typed)" : ""}.`,
+            `دوره با ${result.data.units} ذخیره شد${editing ? " (بازنویسی شد)" : ""}.`,
+          ),
+        };
         await reload(state.selectedId);
       })();
     }
@@ -1274,6 +1831,19 @@ export function mountWorkspaceAssignmentsPage(host: HTMLElement, options: Assign
     render();
   }
 
+  async function loadResources(): Promise<void> {
+    const result = await loadResourceDictionary(transport, context);
+    if (result.ok) {
+      state.resourceDictionary = result.data;
+      state.resourceDictionaryError = null;
+    } else {
+      state.resourceDictionary = [];
+      state.resourceDictionaryError = result.error.code;
+    }
+    render();
+  }
+
   void reload(null);
   void loadCalendars();
+  void loadResources();
 }

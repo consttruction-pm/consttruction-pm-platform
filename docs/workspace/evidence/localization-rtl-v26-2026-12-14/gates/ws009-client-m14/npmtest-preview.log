@@ -1,0 +1,24 @@
+✔ preview resolver serves the main HTML entry (11.539ms)
+✔ preview resolver serves the application shell at /app (4.8448ms)
+✔ preview resolver strips query strings (3.1482ms)
+✔ preview resolver maps the checkout module into the built web output (24.9028ms)
+✔ preview resolver maps built web output under /dist (2.2007ms)
+✔ preview resolver maps built client-sync output explicitly (4.3254ms)
+✔ preview resolver rejects path traversal outside the preview roots (1.3586ms)
+✔ preview resolver serves public marketing pages with and without trailing slash (6.5248ms)
+✔ preview resolver serves the canonical assistant avatar from the public asset root (1.468ms)
+✔ preview resolver serves the Persian language routes as real documents (9.8492ms)
+✔ the language twins describe themselves and link to each other (36.2536ms)
+✔ every public page and the workspace shell load the shared floating assistant (41.2685ms)
+✔ preview resolver maps the floating assistant module to the compiled Web output (3.6987ms)
+✔ the Enterprise routes resolve to the Enterprise document, never the Engineering shell (5.6134ms)
+✔ the authenticated workspace shell loads the workspace bundle directly (1.1714ms)
+✔ the personal workbench resolves to the authenticated application shell (1.4793ms)
+ℹ tests 16
+ℹ suites 0
+ℹ pass 16
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3088.5253

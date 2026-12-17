@@ -1,0 +1,27 @@
+
+[01] the settings panel shows the stored status and an empty event history
+  captured project-status-v26\01-status-empty-history.png
+  PASS 01. the settings panel shows the stored status and an empty event history
+
+[02] changing the status stores the row and records an event with the actor and revision
+  captured project-status-v26\02-status-saved.png
+  PASS 02. changing the status stores the row and records an event with the actor and revision
+
+[03] a full reload re-reads the same status and append-only history
+  captured project-status-v26\03-status-reload.png
+  PASS 03. a full reload re-reads the same status and append-only history
+
+[04] the same record redraws at 1920x1080
+  captured project-status-v26\04-status-1920.png
+  PASS 04. the same record redraws at 1920x1080
+
+[05] a viewer reads the history but the server rejects a status change
+  captured project-status-v26\05-status-viewer.png
+  PASS 05. a viewer reads the history but the server rejects a status change
+
+[06] the status history fits the Persian 1280x720 layout
+  captured project-status-v26\06-status-fa-1280.png
+  PASS 06. the status history fits the Persian 1280x720 layout
+
+Project status E2E: 6/6 scenarios passed
+Screenshots: 01-status-empty-history.png, 02-status-saved.png, 03-status-reload.png, 04-status-1920.png, 05-status-viewer.png, 06-status-fa-1280.png

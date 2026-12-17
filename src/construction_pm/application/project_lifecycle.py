@@ -1,11 +1,23 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass, replace
 from datetime import date, datetime
 from typing import Protocol
 from urllib.parse import urlsplit
 
-from .authorization import AuthorizationContext, AuthorizationError, Permission, RoleBasedAuthorizationPolicy
+from .authorization import (
+    ACCOUNT_FREE_USER,
+    ACCOUNT_GLOBAL_ADMIN,
+    ACCOUNT_PRO_USER,
+    ACCOUNT_TYPES,
+    AuthorizationContext,
+    AuthorizationError,
+    Permission,
+    ProjectAccessResolver,
+    RoleBasedAuthorizationPolicy,
+    account_type_for_roles,
+    is_platform_owner,
+)
 
 
 class SessionError(ValueError):
@@ -23,6 +35,14 @@ class AuthenticatedSession:
     tenant_id: str
     roles: frozenset[str]
     expires_at: datetime
+    # ``pro_user`` / ``global_admin`` / ``free_user``. The identity store fills
+    # it; an empty value means a session issued before the column existed, and
+    # the account type is then derived from the role tokens.
+    account_type: str = ""
+
+    @property
+    def effective_account_type(self) -> str:
+        return self.account_type or account_type_for_roles(self.roles)
 
     def validate(self, *, now: datetime) -> None:
         for name, value in (
@@ -36,6 +56,8 @@ class AuthenticatedSession:
             not isinstance(role, str) or not role.strip() for role in self.roles
         ):
             raise SessionError("INVALID_SESSION_ROLES")
+        if self.account_type and self.account_type not in ACCOUNT_TYPES:
+            raise SessionError("INVALID_SESSION_ACCOUNT_TYPE")
         if self.expires_at.tzinfo is None or self.expires_at.utcoffset() is None:
             raise SessionError("SESSION_EXPIRY_MUST_BE_TIMEZONE_AWARE")
         if now.tzinfo is None or now.utcoffset() is None:
@@ -460,6 +482,28 @@ class ProjectContext:
     revision: int
     user_id: str
     shared_reference: bool = False
+    # --- the caller's standing in *this* project --------------------------
+    account_type: str = ""
+    project_level: str = ""
+    is_project_owner: bool = False
+    can_manage_members: bool = False
+    can_manage_settings: bool = False
+    wbs_scope_limited: bool = False
+    wbs_roots: frozenset[str] = frozenset()
+    legacy_unclassified: bool = False
+
+    def document(self) -> dict[str, object]:
+        """The response shape of this scope.
+
+        ``asdict`` leaves a frozenset for the client's JSON encoder to stringify,
+        which produced ``"wbs_roots": "frozenset()"`` in the project responses. The
+        scope is a list of branch ids in the collaboration contract, so it is
+        serialized as one here too.
+        """
+
+        payload = asdict(self)
+        payload["wbs_roots"] = sorted(self.wbs_roots)
+        return payload
 
     def authorization_context(self, roles: frozenset[str]) -> AuthorizationContext:
         return AuthorizationContext(
@@ -468,6 +512,30 @@ class ProjectContext:
             user_id=self.user_id,
             roles=roles,
             shared_reference=self.shared_reference,
+            account_type=self.account_type,
+            project_level=self.project_level,
+            is_project_owner=self.is_project_owner,
+            can_manage_members=self.can_manage_members,
+            can_manage_settings=self.can_manage_settings,
+            wbs_scope_limited=self.wbs_scope_limited,
+            wbs_roots=self.wbs_roots,
+            legacy_unclassified=self.legacy_unclassified,
+        )
+
+    def with_grant(self, grant: object | None) -> "ProjectContext":
+        """Attach one membership row (or none) to the resolved project scope."""
+
+        return replace(
+            self,
+            project_level=str(getattr(grant, "level", "") or ""),
+            is_project_owner=bool(getattr(grant, "is_owner", False)),
+            can_manage_members=bool(getattr(grant, "can_manage_members", False)),
+            can_manage_settings=bool(getattr(grant, "can_manage_settings", False)),
+            wbs_scope_limited=bool(getattr(grant, "wbs_scope_limited", False)),
+            wbs_roots=frozenset(getattr(grant, "wbs_roots", ()) or ()),
+            legacy_unclassified=bool(
+                getattr(grant, "legacy_unclassified", False)
+            ),
         )
 
 
@@ -606,12 +674,79 @@ class ProjectLifecycleService:
         policy: RoleBasedAuthorizationPolicy,
         cost_accounts: ProjectCostAccountLookup | None = None,
         obs_nodes: ProjectOBSLookup | None = None,
+        access: ProjectAccessResolver | None = None,
     ) -> None:
         self._sessions = sessions
         self._projects = projects
         self._policy = policy
         self._cost_accounts = cost_accounts
         self._obs_nodes = obs_nodes
+        # The project-collaboration store. Absent only in the unit harnesses that
+        # predate it, where the legacy role tokens still decide project access.
+        self._access = access
+
+    def _grant_for(
+        self, session: AuthenticatedSession, project_id: str
+    ) -> object | None:
+        """One membership row for this account and project, or ``None``.
+
+        Read per request rather than cached on the session: revoking a
+        collaborator must cut their access on the next call, not on their next
+        sign-in.
+        """
+
+        if self._access is None or not project_id:
+            return None
+        return self._access.grant_for(session.tenant_id, project_id, session.user_id)
+
+    def _shared_reference(self, project: ProjectSummary) -> bool:
+        """Whether this project is one of the shared reference projects.
+
+        The list gate and the open gate have to agree on the flag: the decision
+        lets every authenticated account read a shared reference project, so a
+        list gate that leaves it out hides those projects from a Pro User.
+        """
+
+        shared_check = getattr(self._projects, "is_shared_reference_project", None)
+        return bool(
+            callable(shared_check)
+            and shared_check(project.tenant_id, project.project_id)
+        )
+
+    def _unclassified_project(self, session: AuthenticatedSession, project_id: str) -> bool:
+        """Whether this project stands outside the account-type decision.
+
+        A project is *classified* once the collaboration store recorded who owns
+        it. Everything else predates the decision: the unit harnesses that never
+        wire a store, and the projects an earlier deployment seeded or an importer
+        created, which have membership rows but no owner. There the account keeps
+        the authority its role tokens carried before, because stating a level the
+        owner never chose is exactly how a live collaborator gets dropped without
+        a migration plan - which this decision forbids.
+        """
+
+        if self._access is None or not project_id:
+            return True
+        owner = getattr(self._access, "owner", None)
+        if not callable(owner):
+            return True
+        try:
+            return not str(owner(session.tenant_id, project_id) or "")
+        except Exception:  # a database whose schema predates step 44
+            return True
+
+    def _standing(
+        self,
+        context: AuthorizationContext | ProjectContext,
+        session: AuthenticatedSession,
+        project_id: str,
+        grant: object | None,
+    ) -> AuthorizationContext | ProjectContext:
+        """The context, marked so an old project keeps its legacy reach."""
+
+        if grant is not None or not self._unclassified_project(session, project_id):
+            return context
+        return replace(context, legacy_unclassified=True)
 
     def session(self, session_id: str, *, now: datetime) -> AuthenticatedSession:
         session = self._sessions.get(session_id)
@@ -633,44 +768,89 @@ class ProjectLifecycleService:
         self, session_id: str, *, now: datetime
     ) -> tuple[ProjectSummary, ...]:
         session = self.session(session_id, now=now)
-        listed = self._projects.list_for_user(session.tenant_id, session.user_id)
-        # Membership decides which rows the query may return; the role policy
-        # decides whether this session may read a project at all. Both gates
-        # apply, so a membership row alone cannot surface a project to a role
-        # that has no project.read grant.
-        return tuple(
-            project
-            for project in listed
+        list_owner = getattr(self._projects, "list_for_platform_owner", None)
+        if is_platform_owner(session.roles) and callable(list_owner):
+            listed = list_owner(session.tenant_id)
+        else:
+            listed = self._projects.list_for_user(session.tenant_id, session.user_id)
+        # Membership decides which rows the query may return; the account type and
+        # that project's access level decide whether this session may read it. Both
+        # gates apply, so a membership row alone cannot surface a project and a
+        # role alone cannot reach a project the account is not on.
+        # The stored column, not the role-derived value: an account that has been
+        # migrated is judged on its membership rows, while a session from before
+        # the migration keeps its legacy role authority until it is rewritten.
+        account_type = session.account_type
+        visible: list[ProjectSummary] = []
+        for project in listed:
+            grant = self._grant_for(session, project.project_id)
+            context = AuthorizationContext(
+                tenant_id=project.tenant_id,
+                project_id=project.project_id,
+                user_id=session.user_id,
+                roles=session.roles,
+                shared_reference=self._shared_reference(project),
+                account_type=account_type,
+            ).with_grant(grant)
             if self._policy.is_allowed(
-                AuthorizationContext(
-                    tenant_id=project.tenant_id,
-                    project_id=project.project_id,
-                    user_id=session.user_id,
-                    roles=session.roles,
-                ),
+                self._standing(context, session, project.project_id, grant),
                 Permission.PROJECT_READ,
-            )
-        )
+            ):
+                visible.append(project)
+        return tuple(visible)
 
-    def _open_project_for_session(
+    def _project_for_session(
         self, session: AuthenticatedSession, project_id: str
-    ) -> ProjectContext:
-        project = self._projects.get_for_user(
+    ) -> ProjectSummary | None:
+        """Resolve a project without letting a missing membership hide it from
+        the platform owner, whose effective role is project administrator in
+        every project of its tenant."""
+        if is_platform_owner(session.roles):
+            lookup = getattr(self._projects, "get_for_platform_owner", None)
+            if callable(lookup):
+                project = lookup(session.tenant_id, project_id)
+                if project is not None:
+                    return project
+        return self._projects.get_for_user(
             session.tenant_id, project_id, session.user_id
         )
-        if project is None:
-            raise ProjectLifecycleError("PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED")
-        shared_check = getattr(self._projects, "is_shared_reference_project", None)
-        is_shared_reference = bool(
-            callable(shared_check) and shared_check(session.tenant_id, project_id)
-        )
+
+    def _project_write_scope(self, session: AuthenticatedSession) -> dict[str, bool]:
+        """Repository flag that applies the owner's project-wide write scope.
+
+        Kept out of the call for ordinary sessions so every repository keeps
+        enforcing its membership predicate unchanged.
+        """
+        return {"platform_owner": True} if is_platform_owner(session.roles) else {}
+
+    def _context_for_project(
+        self, session: AuthenticatedSession, project: ProjectSummary
+    ) -> ProjectContext:
+        """Resolve the project scope *with* this account's standing in it.
+
+        One place reads the membership row, so every caller downstream — the
+        project open, the workspace read, the P6 registers, the lifecycle edits —
+        decides from the same grant instead of re-deriving it.
+        """
+
+        grant = self._grant_for(session, project.project_id)
         context = ProjectContext(
             tenant_id=project.tenant_id,
             project_id=project.project_id,
             revision=project.revision,
             user_id=session.user_id,
-            shared_reference=is_shared_reference,
-        )
+            shared_reference=self._shared_reference(project),
+            account_type=session.account_type,
+        ).with_grant(grant)
+        return self._standing(context, session, project.project_id, grant)
+
+    def _open_project_for_session(
+        self, session: AuthenticatedSession, project_id: str
+    ) -> ProjectContext:
+        project = self._project_for_session(session, project_id)
+        if project is None:
+            raise ProjectLifecycleError("PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED")
+        context = self._context_for_project(session, project)
         self._policy.require(
             context.authorization_context(session.roles), Permission.PROJECT_READ
         )
@@ -721,20 +901,34 @@ class ProjectLifecycleService:
         now: datetime,
     ) -> ProjectContext:
         session = self.session(session_id, now=now)
-        if not self._policy.is_allowed(
-            AuthorizationContext(
-                tenant_id=session.tenant_id,
-                project_id=project_id,
-                user_id=session.user_id,
-                roles=session.roles,
-            ),
-            Permission.PROJECT_ADMIN,
-        ):
-            raise AuthorizationError("authorization denied for permission=project.admin")
         if not isinstance(project_id, str) or not project_id.strip():
             raise ProjectLifecycleError("PROJECT_ID_REQUIRED")
         if not isinstance(name, str) or not name.strip():
             raise ProjectLifecycleError("PROJECT_NAME_REQUIRED")
+        # Creation is an account-type rule, not a project permission: the project
+        # and its owner row do not exist yet, so there is nothing to be a member
+        # of. A Pro User may create a project without any organizational
+        # membership; a Free User may not. A session from before the account
+        # column keeps the authority it always had (project.admin) so no existing
+        # account loses the ability it was given.
+        creation_context = AuthorizationContext(
+            tenant_id=session.tenant_id,
+            project_id=project_id,
+            user_id=session.user_id,
+            roles=session.roles,
+            account_type=session.account_type,
+        )
+        if not self._policy.can_create_project(creation_context):
+            # Two different refusals reach this point. A Free User is refused by the
+            # decision itself; any other account is refused by the "Add Projects"
+            # privilege its role tokens do not carry, which is what the contract
+            # reported before the decision and what the scenario tests assert.
+            if creation_context.effective_account_type == ACCOUNT_FREE_USER:
+                raise AuthorizationError(
+                    "authorization denied for account_type="
+                    f"{ACCOUNT_FREE_USER}: PROJECT_CREATE_FORBIDDEN"
+                )
+            raise AuthorizationError("authorization denied for permission=project.admin")
         normalized_description = normalize_project_description(description)
         normalized_start_date = normalize_project_start_date(start_date)
         normalized_date_system = normalize_project_date_system(date_system)
@@ -793,21 +987,155 @@ class ProjectLifecycleService:
                 increment_activity_id
             ),
         )
-        return ProjectContext(
-            tenant_id=project.tenant_id,
-            project_id=project.project_id,
-            revision=project.revision,
-            user_id=session.user_id,
+        # The creator becomes the project owner in the same request: the decision
+        # says the one who creates a project invites, re-levels and revokes the
+        # members of *that* project, and that authority has to be a recorded row
+        # rather than an inference from a role. A runtime without an access store
+        # keeps the previous behaviour of a plain membership row.
+        ensure_owner = getattr(self._access, "ensure_owner", None)
+        if callable(ensure_owner):
+            ensure_owner(project.tenant_id, project.project_id, session.user_id)
+        return self._context_for_project(session, project)
+
+    def _member_management_context(
+        self, session: AuthenticatedSession, project_id: str, permission: Permission
+    ) -> ProjectContext:
+        """Authorise a member-management call, then hand back the project scope.
+
+        The grant on the row is what decides it: the project owner, or a member the
+        owner explicitly gave ``can_manage_members``. No global role except the
+        owner's own account can reach here, and a session that is not on the
+        project cannot manage it either.
+        """
+
+        project = self._project_for_session(session, project_id)
+        if project is None:
+            raise ProjectLifecycleError("PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED")
+        context = self._context_for_project(session, project)
+        self._policy.require(context.authorization_context(session.roles), permission)
+        return context
+
+    def project_members(
+        self, session_id: str, project_id: str, *, now: datetime
+    ) -> tuple[dict, ...]:
+        session = self.session(session_id, now=now)
+        context = self._member_management_context(
+            session, project_id, Permission.PROJECT_MEMBERS_MANAGE
         )
+        if self._access is None:
+            return tuple(
+                {
+                    "user_id": user_id,
+                    "level": "",
+                    "is_owner": False,
+                    "can_manage_members": False,
+                    "can_manage_settings": False,
+                    "wbs_scope_limited": False,
+                    "wbs_roots": [],
+                }
+                for user_id in getattr(
+                    self._projects, "member_ids", lambda *a: ()
+                )(context.tenant_id, context.project_id)
+            )
+        return tuple(
+            grant.as_dict()
+            for grant in self._access.list_members(context.tenant_id, context.project_id)
+        )
+
+    def invite_project_member(
+        self,
+        session_id: str,
+        project_id: str,
+        *,
+        target_user_id: str,
+        level: str,
+        can_manage_members: bool = False,
+        can_manage_settings: bool = False,
+        wbs_roots: tuple[str, ...] = (),
+        now: datetime,
+    ) -> dict:
+        session = self.session(session_id, now=now)
+        context = self._member_management_context(
+            session, project_id, Permission.PROJECT_MEMBERS_MANAGE
+        )
+        if self._access is None:
+            raise ProjectLifecycleError("PROJECT_COLLABORATION_UNAVAILABLE")
+        grant = self._access.grant(
+            tenant_id=context.tenant_id,
+            project_id=context.project_id,
+            actor_user_id=session.user_id,
+            target_user_id=target_user_id,
+            level=level,
+            can_manage_members=can_manage_members,
+            can_manage_settings=can_manage_settings,
+            wbs_roots=wbs_roots,
+        )
+        return grant.as_dict()
+
+    def revoke_project_member(
+        self,
+        session_id: str,
+        project_id: str,
+        *,
+        target_user_id: str,
+        now: datetime,
+    ) -> dict:
+        """Drop a collaborator's membership row.
+
+        The next request re-reads the grant through :meth:`_context_for_project`,
+        so removal takes effect immediately; nothing caches a project permission
+        across requests.
+        """
+
+        session = self.session(session_id, now=now)
+        context = self._member_management_context(
+            session, project_id, Permission.PROJECT_MEMBERS_MANAGE
+        )
+        if self._access is None:
+            raise ProjectLifecycleError("PROJECT_COLLABORATION_UNAVAILABLE")
+        removed = self._access.revoke(
+            tenant_id=context.tenant_id,
+            project_id=context.project_id,
+            actor_user_id=session.user_id,
+            target_user_id=target_user_id,
+        )
+        return {
+            "tenant_id": context.tenant_id,
+            "project_id": context.project_id,
+            "user_id": target_user_id,
+            "revoked": bool(removed),
+        }
+
+    def set_project_member_wbs_scope(
+        self,
+        session_id: str,
+        project_id: str,
+        *,
+        target_user_id: str,
+        wbs_roots: tuple[str, ...],
+        now: datetime,
+    ) -> dict:
+        session = self.session(session_id, now=now)
+        context = self._member_management_context(
+            session, project_id, Permission.PROJECT_MEMBERS_MANAGE
+        )
+        if self._access is None:
+            raise ProjectLifecycleError("PROJECT_COLLABORATION_UNAVAILABLE")
+        grant = self._access.set_wbs_scope(
+            tenant_id=context.tenant_id,
+            project_id=context.project_id,
+            actor_user_id=session.user_id,
+            target_user_id=target_user_id,
+            wbs_roots=wbs_roots,
+        )
+        return grant.as_dict()
 
     def get_project(
         self, session_id: str, project_id: str, *, now: datetime
     ) -> ProjectSummary:
         session = self.session(session_id, now=now)
         self._open_project_for_session(session, project_id)
-        project = self._projects.get_for_user(
-            session.tenant_id, project_id, session.user_id
-        )
+        project = self._project_for_session(session, project_id)
         if project is None:
             raise ProjectLifecycleError("PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED")
         return project
@@ -846,18 +1174,13 @@ class ProjectLifecycleService:
         resolve by reloading.
         """
         session = self.session(session_id, now=now)
-        existing = self._projects.get_for_user(
-            session.tenant_id, project_id, session.user_id
-        )
+        existing = self._project_for_session(session, project_id)
         if existing is None:
             raise ProjectLifecycleError("PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED")
         self._policy.require(
-            ProjectContext(
-                tenant_id=existing.tenant_id,
-                project_id=existing.project_id,
-                revision=existing.revision,
-                user_id=session.user_id,
-            ).authorization_context(session.roles),
+            self._context_for_project(session, existing).authorization_context(
+                session.roles
+            ),
             Permission.PROJECT_ADMIN,
         )
         # A checked-out project is editable only by the session that checked it
@@ -981,11 +1304,10 @@ class ProjectLifecycleService:
             activity_id_suffix=normalized_activity_id_suffix,
             activity_id_increment=normalized_activity_id_increment,
             increment_activity_id=normalized_increment_activity_id,
+            **self._project_write_scope(session),
         )
         if updated is None:
-            if self._projects.get_for_user(
-                session.tenant_id, project_id, session.user_id
-            ) is None:
+            if self._project_for_session(session, project_id) is None:
                 raise ProjectLifecycleError("PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED")
             raise ProjectLifecycleError("PROJECT_REVISION_CONFLICT")
         return updated
@@ -1006,18 +1328,13 @@ class ProjectLifecycleService:
         retried request cannot create duplicate history.
         """
         session = self.session(session_id, now=now)
-        existing = self._projects.get_for_user(
-            session.tenant_id, project_id, session.user_id
-        )
+        existing = self._project_for_session(session, project_id)
         if existing is None:
             raise ProjectLifecycleError("PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED")
         self._policy.require(
-            ProjectContext(
-                tenant_id=existing.tenant_id,
-                project_id=existing.project_id,
-                revision=existing.revision,
-                user_id=session.user_id,
-            ).authorization_context(session.roles),
+            self._context_for_project(session, existing).authorization_context(
+                session.roles
+            ),
             Permission.PROJECT_ADMIN,
         )
         if (
@@ -1038,11 +1355,10 @@ class ProjectLifecycleService:
             expected_revision=revision,
             actor_user_id=session.user_id,
             recorded_at=now,
+            **self._project_write_scope(session),
         )
         if updated is None:
-            if self._projects.get_for_user(
-                session.tenant_id, project_id, session.user_id
-            ) is None:
+            if self._project_for_session(session, project_id) is None:
                 raise ProjectLifecycleError("PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED")
             raise ProjectLifecycleError("PROJECT_REVISION_CONFLICT")
         return updated
@@ -1067,18 +1383,13 @@ class ProjectLifecycleService:
         session = self.session(session_id, now=now)
         if not isinstance(checked_out, bool):
             raise ProjectLifecycleError("PROJECT_CHECKOUT_STATE_INVALID")
-        existing = self._projects.get_for_user(
-            session.tenant_id, project_id, session.user_id
-        )
+        existing = self._project_for_session(session, project_id)
         if existing is None:
             raise ProjectLifecycleError("PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED")
         self._policy.require(
-            ProjectContext(
-                tenant_id=existing.tenant_id,
-                project_id=existing.project_id,
-                revision=existing.revision,
-                user_id=session.user_id,
-            ).authorization_context(session.roles),
+            self._context_for_project(session, existing).authorization_context(
+                session.roles
+            ),
             Permission.PROJECT_ADMIN,
         )
         revision = normalize_expected_revision(expected_revision)
@@ -1100,11 +1411,10 @@ class ProjectLifecycleService:
             expected_revision=revision,
             actor_user_id=session.user_id,
             changed_at=now,
+            **self._project_write_scope(session),
         )
         if updated is None:
-            current = self._projects.get_for_user(
-                session.tenant_id, project_id, session.user_id
-            )
+            current = self._project_for_session(session, project_id)
             if current is None:
                 raise ProjectLifecycleError("PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED")
             if current.settings_revision != revision:
@@ -1116,22 +1426,20 @@ class ProjectLifecycleService:
         self, session_id: str, project_id: str, *, now: datetime
     ) -> tuple[ProjectStatusEvent, ...]:
         session = self.session(session_id, now=now)
-        project = self._projects.get_for_user(
-            session.tenant_id, project_id, session.user_id
-        )
+        project = self._project_for_session(session, project_id)
         if project is None:
             raise ProjectLifecycleError("PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED")
         self._policy.require(
-            ProjectContext(
-                tenant_id=project.tenant_id,
-                project_id=project.project_id,
-                revision=project.revision,
-                user_id=session.user_id,
-            ).authorization_context(session.roles),
+            self._context_for_project(session, project).authorization_context(
+                session.roles
+            ),
             Permission.PROJECT_READ,
         )
         return self._projects.status_history_for_user(
-            session.tenant_id, project_id, session.user_id
+            session.tenant_id,
+            project_id,
+            session.user_id,
+            **self._project_write_scope(session),
         )
 
     def record_defaults_application(
@@ -1154,18 +1462,13 @@ class ProjectLifecycleService:
         duplicate the history row.
         """
         session = self.session(session_id, now=now)
-        project = self._projects.get_for_user(
-            session.tenant_id, project_id, session.user_id
-        )
+        project = self._project_for_session(session, project_id)
         if project is None:
             raise ProjectLifecycleError("PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED")
         self._policy.require(
-            ProjectContext(
-                tenant_id=project.tenant_id,
-                project_id=project.project_id,
-                revision=project.revision,
-                user_id=session.user_id,
-            ).authorization_context(session.roles),
+            self._context_for_project(session, project).authorization_context(
+                session.roles
+            ),
             Permission.PROJECT_WRITE,
         )
         event = ProjectDefaultsApplicationEvent(
@@ -1198,20 +1501,18 @@ class ProjectLifecycleService:
         self, session_id: str, project_id: str, *, now: datetime
     ) -> tuple[ProjectDefaultsApplicationEvent, ...]:
         session = self.session(session_id, now=now)
-        project = self._projects.get_for_user(
-            session.tenant_id, project_id, session.user_id
-        )
+        project = self._project_for_session(session, project_id)
         if project is None:
             raise ProjectLifecycleError("PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED")
         self._policy.require(
-            ProjectContext(
-                tenant_id=project.tenant_id,
-                project_id=project.project_id,
-                revision=project.revision,
-                user_id=session.user_id,
-            ).authorization_context(session.roles),
+            self._context_for_project(session, project).authorization_context(
+                session.roles
+            ),
             Permission.PROJECT_READ,
         )
         return self._projects.defaults_history_for_user(
-            session.tenant_id, project_id, session.user_id
+            session.tenant_id,
+            project_id,
+            session.user_id,
+            **self._project_write_scope(session),
         )

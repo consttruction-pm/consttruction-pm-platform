@@ -1,0 +1,54 @@
+=== 08:43:41 stage43 start ===
+--- 08:43:42 activity-network-v26 on 4741 (busy=0) ---
+SPEC_EXIT=1 log=C:/Users/SAAM FF/Documents/Qoder/2026-12-01/23d99f44/repo/docs/qa/tools/v26-help-parity-audit/logs/stage43-activity-network-v26.log
+    at assert (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-network-v26.mjs:46:25)
+    at file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-network-v26.mjs:422:7
+    at async scenario (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-network-v26.mjs:57:22)
+    at async main (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-network-v26.mjs:417:5)
+    activity-network-v26 exit=1
+--- 08:44:16 activity-trace-logic-v26 on 4742 (busy=0) ---
+SPEC_EXIT=1 log=C:/Users/SAAM FF/Documents/Qoder/2026-12-01/23d99f44/repo/docs/qa/tools/v26-help-parity-audit/logs/stage43-activity-trace-logic-v26.log
+    at assert (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-trace-logic-v26.mjs:45:25)
+    at file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-trace-logic-v26.mjs:318:7
+    at async scenario (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-trace-logic-v26.mjs:56:22)
+    at async main (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-trace-logic-v26.mjs:303:5)
+    activity-trace-logic-v26 exit=1
+--- 08:44:45 documents-binary-v26 on 4743 (busy=0) ---
+SPEC_EXIT=1 log=C:/Users/SAAM FF/Documents/Qoder/2026-12-01/23d99f44/repo/docs/qa/tools/v26-help-parity-audit/logs/stage43-documents-binary-v26.log
+    at waitForDownload (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/documents-binary-v26.mjs:265:9)
+    at async file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/documents-binary-v26.mjs:373:26
+    at async scenario (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/documents-binary-v26.mjs:74:22)
+    at async main (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/documents-binary-v26.mjs:369:5)
+    documents-binary-v26 exit=1
+--- 08:45:26 layout-selector-v26 on 4744 (busy=0) ---
+SPEC_EXIT=1 log=C:/Users/SAAM FF/Documents/Qoder/2026-12-01/23d99f44/repo/docs/qa/tools/v26-help-parity-audit/logs/stage43-layout-selector-v26.log
+    at setGroupBy (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/layout-selector-v26.mjs:132:3)
+    at async file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/layout-selector-v26.mjs:749:7
+    at async scenario (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/layout-selector-v26.mjs:51:22)
+    at async main (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/layout-selector-v26.mjs:743:5)
+    layout-selector-v26 exit=1
+--- 08:46:43 progress-history-v26 on 4745 (busy=0) ---
+SPEC_EXIT=1 log=C:/Users/SAAM FF/Documents/Qoder/2026-12-01/23d99f44/repo/docs/qa/tools/v26-help-parity-audit/logs/stage43-progress-history-v26.log
+    at async submitProgress (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/progress-history-v26.mjs:230:3)
+    at async file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/progress-history-v26.mjs:331:7
+    at async scenario (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/progress-history-v26.mjs:76:22)
+    at async main (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/progress-history-v26.mjs:330:5)
+    progress-history-v26 exit=1
+--- 08:47:15 workspace-responsive-v26 on 4746 (busy=0) ---
+SPEC_EXIT=1 log=C:/Users/SAAM FF/Documents/Qoder/2026-12-01/23d99f44/repo/docs/qa/tools/v26-help-parity-audit/logs/stage43-workspace-responsive-v26.log
+    at assert (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/workspace-responsive-v26.mjs:70:25)
+    at file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/workspace-responsive-v26.mjs:348:7
+    at async scenario (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/workspace-responsive-v26.mjs:81:22)
+    at async main (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/workspace-responsive-v26.mjs:339:5)
+    workspace-responsive-v26 exit=1
+--- 08:47:41 workspace-window-tabs-v26 on 4747 (busy=0) ---
+SPEC_EXIT=1 log=C:/Users/SAAM FF/Documents/Qoder/2026-12-01/23d99f44/repo/docs/qa/tools/v26-help-parity-audit/logs/stage43-workspace-window-tabs-v26.log
+    at assert (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/workspace-window-tabs-v26.mjs:63:25)
+    at file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/workspace-window-tabs-v26.mjs:319:7
+    at async scenario (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/workspace-window-tabs-v26.mjs:74:22)
+    at async main (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/workspace-window-tabs-v26.mjs:297:5)
+    workspace-window-tabs-v26 exit=1
+=== 08:48:32 stage43 done ===
+2026-12-02T08:47:07+03:30	progress-history-v26	stage43	1	490d201	69		logs/stage43-progress-history-v26.log
+2026-12-02T08:47:33+03:30	workspace-responsive-v26	stage43	1	490d201	73	FAILED: Error: ASSERTION_FAILED: 1280x720 should not need a workspace scroller	logs/stage43-workspace-responsive-v26.log
+2026-12-02T08:48:23+03:30	workspace-window-tabs-v26	stage43	1	490d201	76	E2E FAILED: Error: ASSERTION_FAILED: order not persisted ["reports","schedule"] -> ["schedule","reports"]	logs/stage43-workspace-window-tabs-v26.log

@@ -1,0 +1,904 @@
+# CUBI v26 — Help Decision Register
+
+مالک: هر پرسش باز یا ابهام فقط از Helpهای پریماورا پاسخ داده می‌شود و به مالک برنمی‌گردد.
+این فایل همان پاسخ‌ها را با نقل‌قول و شمارهٔ صفحهٔ چاپی ثبت می‌کند؛ پیاده‌سازی و تست با همین ارجاع‌هاست.
+
+Authority corpus (all under `docs/reference/help/`):
+
+| Corpus | Document id | Numbering used here |
+| --- | --- | --- |
+| `engineering-v26/pages.txt` | G57535-02, October 9 2026 | printed footer `Page N of M` of each chapter |
+| `user-guide-v26`, `licensing-v26`, `reporting-guide-v26`, `visualizer-help-v26` | as shipped | printed footers |
+
+Every page number below is the printed footer that closes the quoted block, so a
+reviewer can find the sentence with one `grep` of the quoted phrase.
+
+## Standing verdict rules
+
+### V-1 — The owner-account exception is not a Help mismatch (owner ruling, 2026-12-06)
+
+The evaluation account is the product owner's `GLOBAL_ADMIN` account, which carries
+no data filter, no resource security and no project-access restriction. The owner
+ruled that this exception is **not** counted as a mismatch with the Help in any final
+evaluation: no row may be graded `PARTIAL` or `GAP`, and no verdict may be softened,
+because the account used for the run sees more than a restricted user would. What a
+row is graded on is whether the behaviour exists for an account that the Help says is
+restricted, proven by the unit/HTTP tests that run as a project-admin or a viewer, not
+by what the owner account happens to observe.
+
+Scope of the ruling: every verdict line this unit has produced, including the
+Preferences line (the Admin Preferences rows of Units 4-6 and the Chapter 12 rows of
+`CUBI_V26_HELP_CAPABILITY_INVENTORY_2026-12-04.md`). Applying it changed no existing
+row: grepping the `PARTIAL`/`GAP` reasons in the inventory, the parity matrix
+`CUBI_V26_USER_PREFERENCES_PARITY_2026-12-03.md` and the cycle checklist
+`CUBI_V26_PREVIEW_CURRENCY_CYCLE_CHECKLIST_2026-12-05.md` finds none that names the
+owner account, `GLOBAL_ADMIN`, or an unfiltered run as its reason — those rows are
+downgraded for missing behaviour, for a missing source document, or for missing live
+data. The rule is recorded here so a later evaluation run cannot re-introduce the
+downgrade, and so the Preview functional evidence rows are graded against a restricted
+session (checklist item 4 already requires a management session, never
+`GLOBAL_ADMIN`).
+
+### V-2 (DR-5) — The 76/77 topic counts are void; the audit basis is 974 topic rows and 145 vote rows (owner ruling, 2026-12-08)
+
+Any figure that said the v26 parity audit covers 76 or 77 topics is **void** and must
+not be repeated in a report, a PR body, or a matrix row. The pair came from an early
+draft of this line's status notes, before the corpus was expanded; no committed file
+carries it, so nothing in the repository has to be rewritten to retire it — the number
+is retired here instead.
+
+The basis for every coverage percentage on this line is the two committed artifacts
+themselves, and both counts are reproducible from them:
+
+| Artifact | Count | How to re-check |
+| --- | --- | --- |
+| `tools/v26-help-parity-audit/help-coverage-matrix.tsv` | **974** topic rows (975 lines minus the header) | drop the header, count non-empty rows |
+| `tools/v26-help-parity-audit/help-topic-verdicts.tsv` | **145** vote rows (146 lines minus the header) | same |
+
+Splitting each file on its own line terminator and dropping the header gives the two
+numbers.
+
+The 974 rows decompose as 206 `AUDITED_ROW`, 704 `AREA_REVIEWED` and 64
+`OUT_OF_SCOPE`, over 13 numbered `help_chapter` values and 109 distinct
+`help_section` values, with 957 distinct `help_title` values.
+
+**The third figure in the working brief — 30 chapters — is not reproducible from the
+committed artifacts and is therefore not adopted here as a denominator.** What the
+repository actually carries is 13 chapters and 109 sections in the matrix's own
+columns, and 16 and 11 top-level outline entries for the two binding guides
+(`tools/help_pdf_lookup.py chapters --doc engineering-v26` and `--doc
+administration-v26`). Until a source for 30 is produced, coverage is stated per
+chapter and per section as those columns name them, never as "x of 30 chapters".
+
+Status: standing rule. Consequence for this line: a report that leads with a topic
+count leads with 974 and 145, and a reviewer can recompute both with two `wc`-style
+reads of the committed TSVs.
+
+### V-3 (DR-6) — "Permission Matrix" is CUBI naming; no Help claim attaches to the name (owner ruling, 2026-12-08)
+
+The Administration window's privilege grid is called **Permission Matrix** in CUBI
+(`apps/web/src/workspace-administration.ts:4624` `["matrix", "Permission Matrix",
+"ماتریس دسترسی"]`, `apps/web/src/workspace-toolbar-registry.ts:335`
+`cmd("admin.permissions", …)`, `apps/web/src/workspace-navigation.ts:42`). That name is
+ours, and the word does not exist in the v26 authority corpus: `matrix` has **zero**
+matches in `docs/reference/help/administration-v26/pages.txt` and **zero** in
+`docs/reference/help/engineering-v26/pages.txt`.
+
+What the Help does say, and what the tab is really the implementation of, is privileges
+and security profiles. G57530-01's own table of contents prints the sections **Global
+Privilege Definitions (P6 Professional Only)** and **Project Privilege Definitions (P6
+Professional Only)** (`administration-v26/pages.txt:251` and `:259`, whose TOC page
+column reads 10 and 11), and the body defines the object at
+`administration-v26/pages.txt:2877-2881` — the block closes on the chapter footer
+`Page 1 of 21` at `:2906` — in words that name no matrix: "Security profiles are
+collections of privileges that determine what a user assigned that security profile will
+or will not be allowed to do in P6 Professional. Users you create will not have access to
+any projects or features until you assign them a security profile." (The sentence is
+wrapped across lines in the text layer, so grep one clause, not the whole quote.)
+
+Status: standing rule. Consequence for every row this line writes: no matrix row, test
+docstring, PR body, or UI string may cite a Help page as the source of the phrase
+"Permission Matrix", and none may claim that the Help shows a matrix-shaped grid. A row
+about this tab is graded on the privileges it exposes and enforces — the p. 66
+catalogue, the Admin Superuser notes, and the profile rules — and says so in those
+Help terms. The CUBI label stays, because renaming a shipped control is a product
+change, not an audit finding.
+
+### V-4 (DR-7) — A green test witnesses its own capability and scope, never a whole matrix row (owner ruling, 2026-12-08)
+
+Stated by the owner as a standing rule, and applied to everything this line records:
+
+> هر تست سبز یا شاهد مرورگر فقط همان قابلیت و همان دامنه را تأیید می‌کند، نه کل ردیف‌های
+> ماتریس؛ هیچ ردیفی فراتر از شاهد ارتقا نده و دامنهٔ هر شاهد را کنارش بنویس.
+
+Three consequences bind every row this line writes.
+
+**One witness, one capability.** A passing test confirms the behaviour that test
+executes - the named route, the named write, the named column - and nothing that
+merely shares a tab, a window or a chapter with it. `test_directory_writes_reach_the_live_postgres_rows`
+proves that an account created over HTTP lands in `identity_users` with the default
+global profile; it says nothing about the Users toolbar button, the keyboard route, or
+the Resource Access tab, and those stay exactly as they were graded.
+
+**No row is upgraded past its witness.** On 2026-12-08 no value in the `coverage`
+column of `docs/qa/tools/v26-help-parity-audit/help-coverage-matrix.tsv` changed: the
+day's evidence went into `audit_evidence` with an explicit `SCOPE:` clause, and
+`next_action` names what is still unwitnessed. Rows sitting on `AREA_REVIEWED` stay
+there even where a row-level test now exists, because the Help procedure on those rows
+also describes dialog behaviour that no witness in this repository executes. A label may
+change only when a witness covers the procedure that row names, on every surface the
+row's verdict depends on.
+
+**Scope is written beside the evidence, not in a report elsewhere.** Each appended
+clause states which surface it measured (HTTP route, SQL row, WSGI status line,
+statement binding) and which it did not (browser control, print/export, another tab of
+the same window).
+
+The witnesses attached on 2026-12-08, all on the merged head of PR #2290
+(squash `926a97ebe4487cb40a415d7059242a1757f93de3`), with the coordinates re-read from
+that head rather than from the working notes:
+
+| Witness | File:line | Exact claim proved | Surface it does not reach |
+| --- | --- | --- | --- |
+| W-A | `tests/integration/test_postgres_user_directory_membership_live.py:260` | Directory create, Module Access write, global profile assignment and delete move real PostgreSQL rows | Preview-only paths, the dialog UI, Resource Access |
+| W-B | `tests/integration/test_postgres_user_directory_membership_live.py:377` | A password reset through the window replaces the stored hash and the old credential stops working | Admin Preferences policy editing, login UI |
+| W-C | `tests/integration/test_postgres_user_directory_membership_live.py:422` | Project Access assign/remove writes and deletes the live membership row, and the project list follows it | OBS tree editing, project security profile contents |
+| W-D | `tests/integration/test_postgres_user_directory_membership_live.py:541` | A viewer session reads the directory with `can_edit_users` false and is refused create/rename with 403 `ADMIN_PERMISSION_DENIED`, writing no row | Fine-grained privilege matrix, UI affordances |
+| W-E | `tests/test_user_directory_v26.py:744`, `:765`, `:782` | The store binds the `active` column as a boolean on PostgreSQL and as 1/0 on the preview twin | Any behaviour above the statement layer |
+| W-F | `tests/test_preview_runtime.py:762` | `/cubi/enterprise` documents answer route-level 303 to a non-Engineering session; the roles/grants data routes 404 | Any claim that Enterprise features work |
+| W-G | `tests/test_user_directory_http.py:1001` | `global_admin` holds the whole privilege catalogue while owning zero `user_security_profiles` rows | Profile editing UX, project-scoped privilege effect |
+| W-H | `tests/test_role_architecture_guards_v26.py:283` | No migration or schema path ever created a role/grant register | The Enterprise reporting surface itself |
+| W-I | `tests/test_enterprise_workbench_http.py:827` | The workbench store holds no role or grant table | Invitation flows, admin UI |
+| W-J | `tests/test_enterprise_workbench_http.py:862` | Invitation `accept` is a recorded gap, not a hidden route | Any accept behaviour |
+
+W-F, W-H, W-I and W-J prove absence or a redirect. Absence is not parity: they
+guarantee that CUBI does not smuggle in an Enterprise role/grant register, and they
+cannot raise the coverage of any Help row, so they are recorded here and in the matrix
+only where a Help row names the procedure they measure. W-H speaks to the p. 61-67 global
+privilege definitions row (matrix line 920); W-F, W-I and W-J have no Help-row counterpart
+at all - the redirect and the two absence guards describe CUBI's own surface, not a v26
+procedure - so they are recorded in this register and in the PR, and not written into any row.
+
+One coordinate correction, for the record: the PR #2290 body quoted W-A..W-D at
+`:258/:371/:416/:535`. The constants comment added in `73d9ec43b` shifted them by two
+lines; the table above carries the re-read numbers and is the authority.
+
+Status: standing rule. Consequence for the next reviewer: read `SCOPE:` in the row, not
+the row's label, to decide what a witness bought.
+
+---
+
+## Unit 6 — Options: the Admin Preferences General tab
+
+### D-601 — Which fields are on the General tab, and what does an unset one mean?
+
+ch.12 printed p.5 (of 49) gives the three procedures, and each one names its own
+section: "Click the General tab, then type a new code separator character in the
+Code Separator section", "In the Starting Day of Week section, select the day on
+which you want the workweek to begin", "In the Activity Duration section, type a
+default activity duration in minutes, hours, days, weeks, months, or years".
+
+ch.14 printed p.72 (of 187) defines them: "Code Separator: The character that
+separates cost account and activity codes to indicate hierarchy levels. You can
+type a new character." ch.12 printed p.4 adds the fallback the field exists for:
+"The global code separator is used to indicate work breakdown structure (WBS)
+hierarchy levels if you do not specify a code separator for a project."
+
+**Help prints no starting value for any of the three fields.** The inference
+recorded here (not a quoted fact) is therefore: an unset field stores the empty
+string, the product keeps its own behaviour until the administrator types a
+value, and an empty string is a legal saved value that means "cleared". The
+separator is one character, because p.5 types "a character"; a space and
+non-printable characters are refused as they cannot separate anything.
+
+Status: implemented — `AdministrationPreferences.code_separator` +
+`INVALID_ADMIN_CODE_SEPARATOR`, carried by both stores, migration step 37, and
+the Preferences form. Evidence:
+`tests/test_admin_general_options_v26.py::test_a_single_printable_separator_is_accepted`,
+`::test_a_separator_that_is_not_one_visible_character_is_refused`,
+`apps/web/src/workspace-administration.test.ts::the General fields compose one duration and save with the row`.
+
+### D-602 — What does the week start change? (Help explicit)
+
+ch.12 printed p.5 note: "This setting applies to all global, project, and
+resource calendars." ch.14 printed p.72: "Starting Day of Week: The first day of
+the week for global, project, and resource calendars. You can select a new
+weekday."
+
+The stored value is one of the seven lowercase weekday keys, or the empty string
+for "not set"; p.5 says "select the day", so a value outside the seven is refused
+(`INVALID_ADMIN_WEEK_START_DAY`) rather than normalised.
+
+Status: field, validation, storage and dialog are implemented, and the consumers
+p.5 names now read it. The calendar page reads `week_start_day` through
+`resolveWeekStartDay` on mount (`apps/web/src/workspace-calendars.ts`), and the
+value rotates both the work-week rows and the month grid — `weekOrder` reorders
+the seven headings and `buildCalendarMonth` recomputes the leading blank cells
+from the same offset, so a label stays attached to its true weekday. An unset,
+unrecognised or refused value leaves the Monday layout: the product already
+presented Monday before this field existed, and p.5 only says the administrator
+"can select a new weekday", so no starting day is invented.
+Evidence: `apps/web/src/workspace-calendars.test.ts::a stored starting day rotates
+the seven weekday columns`, `::the month grid starts its weeks on the stored day`,
+`::a starting day the window cannot read leaves the week Monday-based`, and the
+backend `tests/test_admin_general_options_v26.py::
+test_the_seven_printed_weekdays_are_the_only_choices`.
+
+### D-603 — What does the default activity duration apply to? (Help explicit)
+
+ch.12 printed p.5 note: "If you change the default activity duration setting, the
+new default applies only to activities added after the change; existing activities
+are not affected." ch.14 printed p.72: "Activity Duration: The default duration
+for activities in all projects. You can type a new duration."
+
+So the value is a whole count plus one of the six printed units, and the units are
+stored in the product's own duration letters `m h d w mo y` — that spelling is the
+inference (Help names the units in words, not as abbreviations); the word list
+itself is quoted. Anything else, including a bare number, a bare unit, a
+fractional duration and a unit outside the six, is refused
+(`INVALID_ADMIN_ACTIVITY_DURATION`).
+
+Status: implemented, with the unit set deliberately narrowed. The POST activity
+route (`src/construction_pm/http/project_lifecycle_routes.py`,
+`administration_default_duration`) applies the stored value only when a create
+body carries neither `duration_value` nor `duration_unit`, and never for a PATCH,
+which is what "existing activities are not affected" requires. The web add form
+shows the same default through `activityDurationDefault`
+(`apps/web/src/workspace-view.ts`), refreshed by `onPreferencesSaved` when the
+General tab is saved. Narrowing: `src/construction_pm/scheduling/time_duration.py`
+gives an activity only `working-day` and `working-hour`, so a `d` or `h` default is
+applied and an `m`, `w`, `mo` or `y` default is left unapplied — converting those
+would need the Hours per Time Period factors the Time Periods tab owns, and no
+factor is invented here. An explicit `null` duration still refuses, and an unset
+default still requires the caller to supply a duration.
+Evidence: `tests/test_admin_general_options_v26.py::
+test_the_stored_default_duration_becomes_a_new_activities_duration`,
+`::test_a_stored_hour_default_is_applied_as_working_hours`,
+`::test_an_unset_default_duration_still_requires_a_duration`,
+`::test_a_default_the_activity_contract_cannot_hold_is_left_unapplied`,
+`::test_the_default_never_rewrites_an_activity_that_already_exists`; web
+`workspace-administration.test.ts::only the minutes/hours/days the activity
+contract can hold become a default`, `workspace-view.test.ts::the General tab
+default duration pre-fills the add-activity form`,
+`workspace-administration.test.ts::the shell learns about a saved General tab and
+nothing about a refused one`.
+
+### D-604 — Who may view and who may edit the General tab? (Help explicit)
+
+ch.12 printed p.3 (of 49): "While all users can view these settings, a user must
+have special security privileges to edit them."
+
+Status: implemented as the existing preferences gate — `PROJECT_READ` for the GET,
+the administration write privilege for the PUT — so a viewer sees the three fields
+disabled and gets no Save button. Evidence:
+`::test_every_role_can_view_the_general_tab_and_only_admins_edit_it` and the web
+test `a viewer reads the General tab but cannot edit it`.
+
+### D-605 — The two remaining General-tab entries: row 2 shipped on step 40, row 1 held
+
+ch.14 printed p.72 lists two more entries on the same tab beyond the three the
+General-tab step shipped (the page runs from the "Page 71 of 187" footer to the
+"Page 72 of 187" footer, so every quotation in D-601…D-605 is on p.72, not p.71).
+
+1. "Finish date filters use start of Current Date, Week, and Month: Determines how
+   to define the timeframe of Current Day, Week, or Month filters that use finish
+   dates. Select this option to define the timeframe based on the beginning of the
+   day, week, or month. Clear this option to define the timeframe based on the end
+   of the day, week, or month." — the rule is unambiguous: marked anchors the
+   window at the start of the period, cleared anchors it at the end.
+2. "Password Policy: The Enable password policy checkbox is marked by default. In
+   accordance with industry standards, the password policy is to authorize a
+   password that is a minimum of 8 characters long, including one alpha and one
+   numeric character. The password policy is recommended, not mandatory, and
+   password limitations are not put into effect until this checkbox is marked. If
+   this checkbox is not marked, passwords can be up to 20 characters in length,
+   according to the original password policy."
+
+Reading the whole paragraph narrows the conflict recorded in the first version of
+this row to one point. Everything p.72 says about the *rules* is already what
+`password_policy_error()` in `src/construction_pm/security_privileges.py` does:
+`POLICY_ON_PASSWORD_MIN_LENGTH = 8`, one alpha and one digit
+(`PASSWORD_POLICY_NEEDS_ALPHA`, `PASSWORD_POLICY_NEEDS_DIGIT`), and
+`POLICY_OFF_PASSWORD_MAX_LENGTH = 20` for the unmarked case, which is the printed
+"up to 20 characters … according to the original password policy". Witness:
+`tests/test_security_profiles_v26.py::test_password_and_login_rules_follow_admin_preferences_policy`
+(now also asserting the printed p.72 ceiling on the marked side, 27 PASS for that
+file). Only the
+*default of the checkbox* was in question: p.72 says it ships marked, while the
+password tests of Units 1-5 started it cleared.
+
+The first version of this row recorded that as a conflict with G57530-01 printed p.59,
+which is a misreading corrected here. Re-read from the guide's own corpus
+(`be65569c2:docs/reference/help/administration-v26/pages.txt`, chapter 8), p.59 prints
+the rule conditionally and nothing else: "If the Enable Password Policy check box is
+cleared in the Admin Preferences dialog box, passwords must be between 1 and 20
+characters long. If the Enable password policy check box is selected in the Admin
+Preferences dialog box, passwords must be at least 8 characters long and must contains
+at least one alpha and one numeric character." It never states a starting state.
+`PREFERENCE_DEFAULTS` shipped `False` as a product choice, not as a Help reading, so the
+two guides do not disagree and ch.14 printed p.72 is the only page in either corpus that
+prints a default for the control.
+
+**Row 2 status (2026-12-06): implemented, with its own migration step.** The Help
+default is now what a project that nobody has configured reports, at all three layers
+that decide it: `PREFERENCE_DEFAULTS["password_policy_enabled"] is True` and both
+`CREATE TABLE` DDLs plus the SQLite converge ALTER carry `DEFAULT 1`
+(`src/construction_pm/administration_persistence.py`), the preferences route keeps the
+printed default when a payload omits the field
+(`bool(_kept("password_policy_enabled", True))` in
+`src/construction_pm/http/project_lifecycle_routes.py`), and
+`administration_api._password_policy_enabled()` falls back to `True` rather than `False`
+when the store cannot answer (fail toward the documented state). Migration **step 40,
+`project-administration-password-policy-default`**, moves only the column default:
+
+    ALTER TABLE project_administration_preferences
+      ALTER COLUMN password_policy_enabled SET DEFAULT 1
+
+It deliberately issues no `UPDATE`. Step 33 created the column with `DEFAULT 0`, so a
+row that stores `0` is exactly what an administrator who cleared the box leaves behind,
+and p.72 prints no rule for overwriting that decision retroactively. Pinned by
+`tests/test_migrations_admin_categories.py` (the step is registered once, its `SET
+DEFAULT 1` runs, `"UPDATE project_administration_preferences" not in sql`) and by
+`tests/test_admin_general_options_v26.py::test_a_stored_cleared_row_is_not_retro_fitted`.
+Witnesses for the marked default itself:
+`::test_the_password_policy_checkbox_starts_marked` (GET preferences on a fresh project
+→ `password_policy_enabled: true`, while the four no-printed-default fields stay blank
+per D-601), `::test_an_unrelated_write_keeps_a_cleared_checkbox_cleared` (a later
+General-tab save that never mentions the box leaves it cleared), and
+`tests/test_user_directory_http.py::test_admin_preferences_toggle_changes_what_add_accepts`
+(GET users → `password_policy.enabled: true` from the first boot). Because the default
+flipped, the two password tests that relied on it being off now clear the checkbox
+explicitly before submitting a 7-character password
+(`tests/test_user_directory_v26.py::test_password_policy_off_allows_a_short_password`),
+which is the honest reading: p.72 lets a password be up to 20 characters *when the box
+is not marked*, so the test has to unmark it. `UserDirectoryService.create_user(password_policy_enabled=False)`
+was left alone — that is a caller-convenience default one layer below the dialog, not
+the printed preference value.
+
+Row 1 stays held, and for two reasons that have not changed: the same
+`administration_persistence.py` representation conflict with the parallel line, and no
+Current Day/Week/Month finish-date filter to anchor — grepping `src/construction_pm` and
+`apps/web/src` for `timeframe`, `this_week`, `current_week`, `current_month`,
+`month_start` and `period_bounds` still returns no filter surface at all — so unlike the
+Exception Site List matcher (which has printed render sites in
+`enterprise/pages/projects.ts` and `portfolio.ts`), shipping a timeframe helper now would
+be code with nothing to consume it. It therefore stays a settled rule plus this row until
+the filter exists.
+
+### D-606 — What does the Options tab's Invalid document types field actually stop? (Help explicit)
+
+ch.12 printed p.3 (of 49): "Prevent users from uploading potentially harmful files as
+documents in P6 Professional by providing a list of invalid file types. Oracle
+recommends that at least the default values of .exe, .com, .bat, .cmd, .vbs, .js, and
+.msi should be entered in this field." The procedure on the same page is "Click the
+Options tab, then type a comma-separated list of file types in the Invalid document
+types field", and the note that bounds the claim is printed there too: "This is not
+intended to replace robust virus checking software and procedures." ch.14 printed
+p.108 (of 187) defines the field under Document Security: "Invalid document types:
+Provide a comma-separated list of file types P6 Professional should not accept for
+upload of documents."
+
+Decisions read off those two pages:
+
+1. Comma-separated, and every printed entry is spelled with a leading dot. A value
+   that is not a dot plus one to eight word characters is refused on save
+   (`INVALID_ADMIN_DOCUMENT_TYPES`) rather than stored and silently ignored at upload;
+   the printed examples leave no other reading.
+2. The seven recommended types are a recommendation, not a shipped value: no printed
+   page gives a starting value for the field, so the stored default stays empty and an
+   empty field blocks no upload — the same rule D-601 applies to the General tab. The
+   recommendation is carried as the field's placeholder and its note, and as the
+   constant `RECOMMENDED_INVALID_DOCUMENT_TYPES` on both sides.
+3. "Should not accept for upload" is an upload-time refusal, and the type compared is
+   the one the server derives from the declared content type, not the name the uploader
+   typed: `.csv` bytes renamed `ledger.pdf` are still refused. `.jpeg` is read as
+   `.jpg` because that is what the storage layer stores for `image/jpeg`.
+4. The field narrows the shipped accept-list, it does not widen it: a type the product
+   never accepts stays refused whether or not it is listed, and the scan gate
+   (`document_scan`) stays separate, exactly as the p.3 note requires.
+
+Status: implemented end to end. Stored column `invalid_document_types`
+(`src/construction_pm/administration_persistence.py`, migration step 38
+`project-administration-document-security`), read back through the preferences DTO,
+and resolved on the upload route (`administration_invalid_document_types()` in
+`src/construction_pm/http/project_lifecycle_routes.py`) into
+`validate_document_content(..., invalid_extensions=...)`
+(`src/construction_pm/document_storage.py`), which raises
+`INVALID_DOCUMENT_TYPE`. The web preferences form carries the field, its note and a
+button that types the printed seven into the field without writing them.
+Evidence — python `tests/test_admin_general_options_v26.py::
+test_the_printed_recommendation_is_seven_dotted_types`,
+`::test_the_options_tab_stores_the_comma_separated_list`,
+`::test_a_type_the_field_would_not_have_accepted_is_refused`,
+`::test_a_body_without_the_key_keeps_the_stored_list`,
+`::test_a_listed_type_is_refused_at_upload_whatever_the_file_is_called`,
+`::test_an_unset_list_and_an_unmatchable_type_block_nothing`; web
+`workspace-administration.test.ts::the Options field prints the recommendation without
+pre-filling it`, `::a stored list comes back into the field and names itself in the
+note`, `::the recommended button types the list and the save sends it`, `::typing a
+type into the list does not write the row`, `::the field splits the list the way the
+server stores it`.
+
+### D-607 — Exception Site List: rule, storage and endpoint landed; the tab UI waits on a protected file (Help explicit)
+
+ch.12 printed p.4 (of 49): "The Exception Site List tab enables you to specify a list
+of websites that users can launch when displayed in user defined fields (UDFs),
+projects websites, or Notebook topics, by double clicking on the website and selecting
+Launch." The same page prints the two state rules and the matching rule:
+
+- "Checkbox: Marked websites are launchable by users."
+- "Site list: Displays a sortable list of websites... You can edit a website in this
+  list by double clicking on it." with Add/Delete buttons.
+- "A selected item with a wildcard in the site allow list overrides an unselected item
+  if it matches the template specified with the wildcard."
+- Paths cannot contain a space (`%20` is allowed), templates must begin with
+  `https://`, `http://`, `ftps://`, `ftp://`, `mailto:` or `telnet://`, and the printed
+  examples fix the semantics: `https://www.magnacorp.com/document` covers
+  `.../document/RiceB/1MCSbdcXKQ` but not `http://...` and not
+  `.../projectnano/document`; `https://*.magnacorp.com` covers
+  `https://server.magnacorp.com/user/942374/my-drive` but not `https://magnacorp.com`,
+  "because the template requires there to be something between https:// and
+  magnacorp.com". ch.14 printed p.62 repeats the list under the same tab name.
+
+Status: the rule is implemented as its own module
+(`src/construction_pm/exception_sites.py`: `SITE_TEMPLATE_SCHEMES`,
+`normalize_site_template`, `site_template_matches`, `ExceptionSite`,
+`resolve_site_launchable`, plus the storage pair `parse_exception_sites` /
+`sites_to_json` / `sites_from_json`) and `tests/test_exception_sites_v26.py` (42 PASS)
+asserts each printed case above, including both negatives printed with
+`https://www.magnacorp.com/document`, the "something between https:// and magnacorp.com"
+reason, `https://*`/`http://*`, and the selected-wildcard-overrides-unselected example.
+Two readings are recorded as implementation choices rather than Help claims, because
+p. 4 prints no rule for them: a `*` stops at a path separator (otherwise the printed
+`/projectnano/document` negative could not hold), and a URL containing a raw space
+matches nothing, since the same page forbids a space in the list at all. A third choice
+is recorded the same way: a submitted list holding one row that breaks a printed rule
+refuses the whole write (`INVALID_ADMIN_SITE_TEMPLATE`) rather than dropping that row,
+because p. 4 prints no partial-accept behaviour and a silently missing row would read as
+"the administrator never added it".
+
+Storage and the HTTP surface landed with migration step 39
+(`project-administration-exception-sites`), one `exception_sites TEXT NOT NULL DEFAULT
+'[]'` column on `project_administration_preferences`, the two keep-current sites in
+`administration_application.py`, and the `_kept("exception_sites", …)` pass-through in
+the preferences PUT. `tests/test_admin_general_options_v26.py` (66 PASS) covers the
+tab-shaped round-trip, a bare template as an unmarked row, the four refusals printed on
+p. 4, three payloads that are not a list, a write that omits the key keeping the stored
+rows, an explicit empty list clearing them, and a view-currency write carrying them
+along.
+
+What remains is the administrator's own half of the tab and the user's half of the
+sentence, both blocked by files this line must not touch rather than by Help: the
+Add/Delete list UI lives in `apps/web/src/workspace-administration.ts`, which the active
+Administration line holds, and "users can launch when displayed in user defined fields
+(UDFs), projects websites, or Notebook topics, by double clicking on the website and
+selecting Launch" needs those three render sites, so `resolve_site_launchable` still has
+no product caller — only its unit tests. Recorded in the ledger entry of 2026-12-06 and
+in checklist گام ۱۰-۵.
+
+The hold that opened this entry is closed: the parallel line committed its preferences
+work as `4b24e8f85`, which released `administration_persistence.py`,
+`administration_application.py` and `src/construction_pm/http/project_lifecycle_routes.py`
+for this slice. Its own General-tab representation (`general_settings` as one JSON cell,
+no migration step) is a merge question, not a Help one, and is recorded in the ledger.
+
+### D-608 — EPS activity code access follows project access (G57530-01 ch. 10 printed p. 84; settled, implemented on the parallel line)
+
+Source: `docs/reference/help/administration-v26/pages.txt` as committed on
+`origin/docs/g57530-01-administration-audit` (`be65569c2`), chapter 10 *Managing
+EPS-level Activity Code Security (P6 Professional Only)*. That corpus is not an ancestor
+of this line's `main`, so the passage was read with
+`git show be65569c2:docs/reference/help/administration-v26/pages.txt` — read-only, no
+file of the other line touched. Verbatim:
+
+> "The EPS-level activity codes that a user has access to is based on their project
+> access. Do the following to set up user security:
+> 1. Set up the OBS security.
+> 2. Set up the EPS structure and select the responsible manager (OBS name) for the EPS
+>    level. The EPS levels the user can access is based on the OBS selected.
+> 3. Assign a project profile to the user. The project profile determines the privileges
+>    for all aspects of a project."
+
+and the next section of the same page: "Only users with the appropriate combination of
+secure code and global EPS-level activity code privileges can add, edit, delete, view,
+and assign 'secure' EPS-level activity codes and values", with the printed privilege
+pairs (`Add/Edit/Delete EPS Activity Code…` project privileges each paired with
+`Add and Delete Secure Codes` / `Edit Secure Codes` / `Assign Secure Codes`, and code
+*values* additionally needing `Add/Edit Activities Except Relationships` plus
+OBS-based activity access).
+
+The auditable consequence for CUBI is a read rule, not a write rule: the code dictionary
+and a project's code assignments must be filtered by the assigned project profile, so a
+session that passes the coarse role policy but has no profile for that project must not
+see the whole dictionary.
+
+**Implementation lives on the parallel line, at its commit `79353b4a2`** —
+`SecurityProfileService.project_access_for` / `has_assigned_profiles`
+(`src/construction_pm/security_profiles.py`), `project_access_route` and
+`evaluate_project_access_gate` (`src/construction_pm/privilege_gates.py`),
+`AdministrationApi.project_access_gate` (`src/construction_pm/administration_api.py`),
+the code/assignment GET checks in `src/construction_pm/http/project_lifecycle_routes.py`,
+and the witnesses `tests/test_privilege_gates_v26.py`,
+`tests/test_privilege_gates_http.py`, `tests/test_project_access_tab_v26.py`. This line
+wrote no code for the row on purpose: the four files above are that commit's own, and a
+second copy here would be the parallel implementation the owner's rule forbids. What is
+recorded instead is the reading of p. 84 and the boundary it leaves open — the guide's
+"secure" EPS-level dictionary and its Secure checkbox have no CUBI surface on either
+line, so the privilege-pairs half of the page stays a GAP until such a surface exists.
+
+**Verdict rule V-1 applies to this row too.** `evaluate_project_access_gate` puts an
+account with no assignment before the profile check, which is the owner-account
+exception; under V-1 that bypass is never a Help mismatch, and the row's grading comes
+from the restricted-session tests named above, not from what `GLOBAL_ADMIN` can read.
+
+### D-609 — ID Lengths, Time Periods (with its abbreviations) and Data Limits: implemented on the parallel line, recorded here by reference
+
+The owner's queue for this line named ID lengths, Online Help URL, Industry Type and
+abbreviations. Before writing code, the parallel Administration line was listed again
+(`git log` in `C:/Users/SAAM FF/Documents/GitHub/cubi-eng-admin`), and three of those rows
+turn out to be taken there, so none of them is implemented a second time here:
+
+- **`9dc5fed84` — ID Lengths tab.** Read against this line's copy of the corpus:
+  ch. 12 printed p. 6 — "Click the ID Lengths tab, then specify the number of characters
+  each code may have. Valid values are 1-40", plus the note "If you change the maximum
+  number of characters in a code length, your change only applies when you add new codes
+  or edit existing codes"; ch. 14 printed p. 87 names the six fields — Project ID, WBS
+  Code, Resource ID, Activity ID, Cost Account ID, Role ID maximum characters. That commit
+  stores the six on the preferences row, enforces them in the activity, cost-account,
+  resource, role and WBS APIs, and witnesses the whole page in
+  `tests/test_p6_id_lengths_v26.py` (605 lines). The printed "only applies when you add
+  new codes or edit existing codes" scope is the part this line would most easily have got
+  wrong, and their tests cover it, which is a second reason not to fork a parallel
+  implementation.
+- **`030a443d5` — Time Periods tab, which is also where the abbreviations live.** The
+  abbreviations are not an Admin Preferences tab of their own: ch. 12 printed p. 7 puts
+  them on the same tab as the conversion factors — step 2 "Click the Time Periods tab",
+  step 3 "In the Hours per Time Period section, type the default number of work hours …",
+  then "In the Time Period Abbreviations section, type the abbreviations you want to use
+  when displaying each time period" — and ch. 14 printed p. 173 defines both sections.
+  Their commit carries the four factors, the "Use assigned calendar to specify the number
+  of work hours for each time period" checkbox and the five abbreviations, with
+  `resolve_hours_per_day` as the single source both converters use. One accuracy note for
+  the integrator: that commit's message cites G57535-02 p. 607 and p. 694 for the field
+  ranges and the abbreviations, whereas the corpus on this line prints those definitions on
+  chapter 14 page 173 (and the procedure on chapter 12 page 7) of 49/187 — the numbering
+  differs, the quoted sentences do not.
+- **`4a674bcb9` — Data Limits tab** (ch. 12 printed p. 6: maximum hierarchy levels, maximum
+  project activity codes, maximum baselines, each beginning "Choose Admin, Admin
+  Preferences. Click the Data Limits tab").
+
+**Why recording beats re-implementing here.** All three rows land on
+`src/construction_pm/administration_persistence.py` and
+`http/project_lifecycle_routes.py`, the two files where the two lines already disagree in
+representation (their `general_settings`/`p6_*` modules versus this line's real columns —
+see the 2026-12-06 topology entry in `PROJECT_STATE_LEDGER.md`). A second copy of the same
+printed tab on this side would turn one merge decision into three.
+
+**Verdict rule V-1 applies to these rows as well:** their grading comes from the
+restricted-session tests of the implementing line, never from what the unfiltered owner
+account can read or write.
+
+**What is left on this line** is the two rows no commit of either line has taken: the
+Options tab's **P6 Professional Online Help URL** (procedure ch. 12 printed p. 8, field
+definition ch. 14 printed p. 108, notes ch. 12 printed p. 9) and the **Industry Type**
+(ch. 12 printed pp. 9-10, including the printed four-row industry table).
+
+### D-610 — An accepted write answered 400: the shared-connection savepoint frame (not a Help question)
+
+Recorded here because it changed how a row of D-605 first read, so that a later reader
+does not repeat the diagnosis.
+
+**Observed, not assumed.** With the Password Policy default flipped to the printed value,
+`tests/test_user_directory_http.py::the_password_policy_toggle_takes_effect_on_the_account_
+window` failed: the second write in the sequence returned
+`{"code":"ADMIN_REQUEST_INVALID","message":"The administration request could not be
+validated.","details":{}}` although the store had accepted it. Two temporary trace prints
+(one in the route's broad `except`, one in `administration_application.py`'s error mapper)
+showed the route handler never raised; the object reaching the mapper was
+`sqlite3.OperationalError: no such savepoint: backend_p0_sp_1`, i.e. the transaction frame's
+own exit was the failing statement. Both prints were reverted before commit.
+
+**Cause.** `TransactionFrame` in `src/construction_pm/backend_p0/transactions.py` opens its
+savepoint only when it starts the transaction. A store that answers a rejected write with
+`connection.rollback()`, or that commits the shared connection, ends that transaction and
+destroys every savepoint nested in it — so the nested frame's `ROLLBACK TO SAVEPOINT` raised
+on the way out. The route group maps any `OperationalError` it does not recognise to the same
+400 as a malformed request, and a failed frame could also have left partial work committed.
+
+**Fix (behavioral, no file of the parallel line touched).** A frame that did not open the
+savepoint treats a vanished savepoint as settled and returns: on a failing path it rolls the
+transaction back once if the connection is still in one; on a succeeding path there is nothing
+left to release. Any other `OperationalError` still propagates, and the owner frame still
+commits on success and rolls back on failure.
+
+**Evidence.** New `tests/backend_p0/test_sqlite_transactions.py` (6 tests): outer frame owns
+and commits the transaction, a failed inner savepoint keeps the outer work, a committed-below
+savepoint exits quietly, a released savepoint on a failing frame drops the transaction, a
+rolled-back transaction below the owner does not raise again, and an unrelated
+`OperationalError` still surfaces. With it, the route group is green again (70 + 143 + 122),
+which is what distinguishes this from a swallowed error: the original test still expects the
+account-window write to be accepted, and it now is.
+
+No Help page governs SQLite savepoints, so V-1 does not apply and no Help citation is claimed.
+
+### D-612 — The Industry tab's four choices and the two effects the pages print
+
+ch.14 printed p.91 ("Industry tab - Admin Preferences dialog box (P6 Professional Only)")
+defines the tab: "Use this tab to choose the type of industry in which you use this
+application. The industry you choose causes the application to use terminology and default
+settings for calculations that most closely align with the selected industry." It lists
+four choices. ch.12 printed p.9 gives the procedure — "Click the Industry tab. Select the
+option that most closely aligns with your industry" — and the table that spells the two
+effects it names: the terminology examples (Budgeted Units / Budgeted Cost / Original
+Duration against Planned Units / Planned Cost / Planned Duration) and the default startup
+window (Activities window against Projects window). p.10 repeats the table and adds the
+note that a later change "is immediately effective for new users" but not for users who
+have logged in since it was last set.
+
+**One corpus variant, recorded rather than smoothed over.** The p.9 table prints
+"High-Technology, Manufacturing" while p.10 and p.91 print "High-Technology, Manufacturing,
+and Others". They are the same choice; the field definition on p.91 is the dialog's own
+wording, so the stored key is `high_technology_manufacturing_others`.
+
+**No starting value.** p.9's "After installing P6 Professional, you must set the industry
+type" is a first-run instruction, not a shipped value, and p.91 prints no default either.
+An unset row therefore stores `""` and the DTO derives no terminology or startup window;
+the dialog, when it attaches, is where a choice is required (the same reading as D-601).
+
+Status: storage and endpoint implemented. `AdministrationPreferences.industry_type` holds
+one of the four keys or `""`; `INVALID_ADMIN_INDUSTRY_TYPE` refuses anything else;
+`as_dict()` derives `industry_terminology` (`budgeted` or `planned`) and
+`industry_startup_window` (`activities` or `projects`) from the p.9 table and nothing more.
+Migration **step 42, `project-administration-industry-type`**, adds the column to deployed
+databases; the SQLite store's converge pass adds it to old local files; both stores read
+and write it; the two whole-row rewrites (`rename_wbs_category`, `set_view_currency`) and
+the preferences PUT (`_kept("industry_type", "")`) carry it. Witnesses:
+`tests/test_admin_general_options_v26.py::test_the_four_printed_industry_rows_map_to_their_printed_effects`,
+`::test_an_unset_industry_choice_derives_nothing`,
+`::test_a_choice_outside_the_printed_four_is_refused`,
+`::test_the_industry_choice_round_trips_and_survives_an_unrelated_write`, and the step-42
+assertions in `tests/test_migrations_admin_categories.py`.
+
+**Held, with its reason:** the Industry tab control (inside
+`apps/web/src/workspace-administration.ts`, the parallel Administration line's file) and
+the terminology sweep the choice would drive. CUBI currently renders one neutral
+"Budgeted or Planned" label (`apps/web/src/workspace-activity-details.ts`) and both
+"Budgeted Units" and "Planned cost" spellings, so picking a set per industry is a real
+surface decision, not a decorative control; it is recorded here instead of half-applied.
+V-1 still governs grading: the choice is not a permission and is evaluated from the stored
+row, never from what `GLOBAL_ADMIN` happens to see.
+
+---
+
+## Unit 5 — Consent Notices
+
+### D-501 — What are the consent types? (was: an inference)
+
+Question that was open: ch.12 printed p.2 says "Select a consent type from the list"
+without printing the list. Earlier work guessed five privacy categories.
+
+Help answer — `engineering-v26/pages.txt`, ch.14 **Consent Notice tab - Admin
+Preferences dialog box (P6 Professional Only)**, printed p.38 of 187:
+
+> "Consent Type: Select the type of consent notice to configure.
+> • Add resources: Enables you to create a consent notice a user must accept before
+> they add, copy and paste, or import Resources in P6 Professional or check in a
+> project.
+> • Add users: … before they can create new users or add users from LDAP …
+> • Download data: … before they export projects, publish project websites, run or
+> schedule reports, or print from P6 Professional.
+> • Login page: … a user must accept to log into P6 Professional.
+> • Visualizer login: … before they log into P6 Visualizer."
+
+Decision: the register holds exactly those five types, keyed
+`add_resources, add_users, download_data, login_page, visualizer_login`, with the
+printed labels in `CONSENT_TYPE_LABELS`. The privacy-category guess is deleted.
+
+Evidence: `tests/test_admin_consent_notices_v26.py::test_the_consent_type_list_is_the_one_the_dialog_prints`
+and `::test_only_the_printed_types_can_be_configured`.
+
+### D-502 — Which acceptance states does the audit tab report?
+
+Help answer — ch.14 **Status of User Acceptance tab - Admin Preferences dialog
+box**, printed p.168 of 187:
+
+> "Status: Shows whether the user has Accepted, Rejected, or Not Responded to this
+> consent notice type."
+> "Modified Date: Shows the date that the user Accepted or Rejected this consent
+> notice type."
+> Columns: "Consent Notice Type … Personal Name … Status … Modified Date … User Email
+> Address … Office Phone".
+
+and ch.12 **Auditing Consent Notices (P6 Professional Only)**, printed p.3 of 49:
+
+> "print a list of the users who have accepted, rejected, or not yet responded to
+> consent notices".
+
+Decision: two stored answers (`CONSENT_DECISIONS = accepted, rejected`) plus the
+derived `CONSENT_STATUS_UNRESPONDED`; the storage read returns
+`(user_id, status, responded_at)` which is the Status + Modified Date pair, and the
+web tab supplies the identity columns from the user directory.
+
+Evidence: `::test_the_grid_reports_the_three_printed_states`.
+
+### D-503 — When does an old answer stop counting?
+
+Help answer — ch.14 printed p.38:
+
+> "Once a user has accepted a consent notice type, they will no longer see that
+> consent notice unless the text has been modified since the last time they accepted
+> the consent notice."
+
+Decision: an acceptance row stores `accepted_text_hash`, the SHA-256 prefix of the
+Consent Message the user was shown (`consent_text_hash`). `ConsentAcceptance.status_for`
+reports Not Responded when that hash no longer matches the configured message, so an
+administrator edit re-prompts every user without deleting their history. Re-accepting
+binds the new hash.
+
+Evidence: `::test_editing_the_text_makes_every_previous_answer_lapse`,
+`::test_recording_an_answer_keeps_the_text_the_user_was_shown`,
+`::test_the_postgres_twin_binds_the_answer_to_the_stored_text`.
+
+### D-504 — What does Forget All User Acceptance reset?
+
+Help answer — ch.14 printed p.168:
+
+> "Forget All User Acceptance: Sets the acceptance status for all users to Not
+> Responded for this consent notice type."
+
+and ch.12 printed p.3: "To reset all users status of this consent notice type, click
+Forget All User Acceptance."
+
+Decision: the operation is scoped to `(tenant, project, consent_type)`; other consent
+types keep their answers. Rows are removed rather than flagged, because the printed
+state is "Not Responded", which the register already expresses as the absence of a
+current answer. Audited as `consent_notice / <type> / forget_all`.
+
+Evidence: `::test_forget_all_resets_one_type_and_leaves_the_others`,
+`::test_the_postgres_forget_all_is_scoped_to_one_consent_type`.
+
+### D-505 — Who does the Email button address? (two pages, different wording)
+
+ch.12 printed p.3: "To email users who have rejected **or not responded** to a consent
+notice click Email."
+ch.14 printed p.168: "Email: Enables you to send an email to the selected users who
+have rejected this consent notice type."
+
+Decision: the procedure page governs what the button is for, the field page describes
+the default selection. The tab therefore offers Email for `rejected` **and**
+`not_responded`, and never sends anything from the administration surface itself; the
+audience is computed from the same status read the grid shows.
+
+Evidence: covered by the D-502 status read; the web tab test pins which rows are
+selectable for Email.
+
+### D-506 — Is there a user-side withdrawal, and per what scope?
+
+Help answer — ch.14 **Personal Information tab - User Preferences dialog box**,
+printed p.112 of 187:
+
+> "Forget User Acceptance: Click this button if you want to withdraw your previous
+> agreements to consent notices."
+
+and **Getting Started → About Consent Notices**, printed p.1 of 93:
+
+> "If you refuse consent, you will be denied access to P6 Professional."
+
+and the same corpus, printed p.80 of 93 (Setting User Preferences, step 12): "Click the
+Personal Information tab, and enter your contact details. You can withdraw your
+acceptance for your details to be kept in the system ny clicking Forget User
+Acceptance."
+
+Decision: two primitives. `forget_consent_acceptance` removes one user's answer for one
+type (the storage-level fact); the service-level withdrawal for the User Preferences
+button clears that user's answers across the five types, because the printed wording is
+plural ("agreements to consent notices"). The login consequence is enforced by the
+`login_page` status read, not by deleting the user.
+
+Evidence: `::test_forget_user_acceptance_withdraws_one_users_answer`.
+
+### D-507 — Modify / Print / Copy / Preview: what is server state?
+
+Help answer — ch.14 printed p.38-39:
+
+> "Modify: Opens the Consent Message Editor to enable you to enter and format a
+> consent message. Print: Enables you to print the consent message. Copy: Copies the
+> text in the Consent Notice Message field to the clipboard. Preview: Enables you to
+> see a preview of the consent notice message as it will be shown to users."
+
+Decision: only the message text is stored. Help nowhere prints a markup model, so the
+register keeps the text as entered and the tab renders it as-is; Modify edits it, Copy
+and Print are client actions with no endpoint, and Preview renders the stored text
+through the same component the user-facing dialog uses, which is what "as it will be
+shown to users" asks for.
+
+### D-508 — May a notice be enabled with an empty Consent Message? (Help silent)
+
+Help is not explicit: ch.12 printed p.2 step 4b says only "Select Enable Consent Notice
+to allow the notice to be shown to users of the selected consent type", and the page
+before it tells the administrator to "Enter and format the text for the consent notice".
+
+Recorded as an inference from those two quoted sentences: enabling a blank notice would
+show a dialog that consents to nothing, so `ADMIN_CONSENT_MESSAGE_REQUIRED` refuses it
+while the type may still be saved as a disabled draft. Not blocking; if a future Help
+page prints otherwise, the code changes with this entry.
+
+Evidence: `::test_enabling_a_notice_without_message_is_refused`.
+
+### D-509 — Which users appear on the Status of User Acceptance tab?
+
+ch.14 printed p.168 gives the columns "Personal Name, Status, Modified Date, User Email
+Address, Office Phone", and ch.12 printed p.3 says the Email button addresses "users who
+have rejected or not responded" while Print gives "a list of all users and their consent
+status". Those two sentences together decide the row set: the tab is built from the
+registered users (Admin > Users, G57530-01 ch.8), because only that register carries a
+name, an e-mail address and a phone, **and** a user who answered is never dropped even
+when no register row matches the answer — hiding a rejection would contradict the
+sentence about e-mailing users who rejected.
+
+Implemented as that union in `AdministrationAPI.consent_acceptance_grid`: register rows
+carry their identity columns and read `Not Responded` until they answer; an answer with
+no register row is listed with the user id in the name column and empty e-mail/phone,
+which is the recorded fallback rather than an invented identity. `directory_available`
+tells the tab which of the two cases it is showing.
+
+Evidence: `::test_the_acceptance_grid_joins_the_users_it_must_show`.
+
+---
+
+## Unit 4 — Financial Periods and its calendar (inferences re-checked against Help)
+
+### D-401 — Period dates cannot overlap and cannot be edited (Help explicit)
+
+ch.12 printed p.24 of 49: "The start and end dates of a financial period cannot overlap
+existing financial period dates." / "You cannot modify the start and end dates of a
+financial period after you create it." / "All periods start at midnight and end at
+11:59 PM."
+ch.14 **Financial Periods dialog box**, printed p.69 of 187: "Start Date: The period
+start date. This field is not editable. End Date: The period end date. This field is not
+editable."
+
+Status: already implemented as `OVERLAPPING_FINANCIAL_PERIOD` and
+`IMMUTABLE_FINANCIAL_PERIOD`. The checkpoint text that called the closed-interval model
+an inference is upgraded to a quoted rule.
+
+### D-402 — Delete is refused for periods holding past actuals, and batch delete is all-or-nothing (Help explicit)
+
+ch.12 printed p.24: "You cannot delete a financial period that contains past period
+actual data for at least one project. If you attempt to delete multiple financial periods
+at the same time, none of the financial periods will be deleted if any period contains
+past period actual data."
+
+Status: implemented as `FINANCIAL_PERIOD_HAS_PERIOD_ACTUALS` plus `delete_many`, which
+rolls the whole selection back.
+
+### D-403 — Deleting a whole calendar (Help has no such procedure)
+
+The ch.12 contents pages (printed pp.20-24 of 49) list "Create a financial period
+calendar" (p.21), "Create a financial period" (p.22), "Create a batch of financial
+periods" (p.23) and "Delete a financial period" (p.24). No page prints a delete-a-
+financial-period-calendar procedure, and ch.14 has no *Financial Period Calendars
+dialog box* reference section — only *Assign Financial Period Calendars dialog box*
+(printed p.15 of 187).
+
+Recorded as not-quoted. The product still needs a refusal rule, so the conservative one
+stays: a calendar that still holds periods, or that is assigned to a project or to the
+default slot, cannot be deleted. Both codes are accepted by the live test
+(`FINANCIAL_PERIOD_CALENDAR_HAS_PERIODS` or `FINANCIAL_PERIOD_CALENDAR_IN_USE`) because
+Help does not print the message.
+
+### D-404 — The privilege that guards all of it (Help explicit)
+
+ch.12 printed pp.21, 22, 23, 24 repeat: "You must have the Add/Edit/Delete Financial
+Period Calendars global privilege to add or edit data in the Financial Periods dialog
+box." Implemented as `global.add_edit_delete_financial_period_calendars` behind
+`AdministrationAPI.security_write_allowed`.
+
+---
+
+## Rules this register keeps for every future unit
+
+1. No question is returned to the owner; the answer is looked up in the supplied Help.
+2. A decision cites file + printed page and quotes the sentence it rests on.
+3. Where the Help is genuinely silent, the entry says so, names the inference, and work
+   continues.

@@ -1,0 +1,5 @@
+SPEC_EXIT=0 cap=540s log=C:/Users/SAAM FF/Documents/Qoder/2026-12-01/23d99f44/repo/docs/qa/tools/v26-help-parity-audit/logs/v5reg2-activity-table-font-v26.log
+  captured activity-table-font-v26\05-table-font-en-1920.png
+  PASS 05. the table presentation fits a 1920x1080 cell
+
+All 5 table font scenarios passed
