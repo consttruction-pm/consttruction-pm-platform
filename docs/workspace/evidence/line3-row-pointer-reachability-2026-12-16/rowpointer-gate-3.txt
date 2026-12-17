@@ -1,0 +1,40 @@
+Section 2.4 round-3 merge gate, run against the head that carries the replace-mode predict.
+head=8e87fd952a20fb874606e1e03a2c39ad57411877
+parent=4f632c80dc1b6a020b4eaee63a0d4e6e95db9a76
+measured_main_tip=4f632c80dc1b6a020b4eaee63a0d4e6e95db9a76 parent_is_main_tip=true
+round1_base=fd23c489082c4ba500285dec23aa95b3966d6326 published=274d1f50cce5c046b4fe17d0269d818936b11e47 round1_parent=10936dc0b5c985fad59128731798f805bcfe99a4
+command: py -3 -u docs/workspace/evidence/line3-row-pointer-reachability-2026-12-16/ledger-rowpointer-gate.py --parent 4f632c80dc1b6a020b4eaee63a0d4e6e95db9a76
+note: the parent is resolved at launch and written here, and it is the merge-base rather than
+      main's tip on purpose: a tip this branch does not contain would show other units' files as
+      out of scope in the digest and scope legs. The gate-2 transcript is unchanged and stays
+      published; this run re-measures the same seven legs after the guard's declared-mover fix,
+      which can only make the scope leg stricter. Earlier round-2 attempts keep their own names
+      in this bundle, and the 17:47 truncation stays outside the repository.
+
+ref=HEAD parent=4f632c80dc1 published=274d1f50cc round1_parent=10936dc0b round1_base=fd23c4890
+  c041e82a33e9a7c7  482428 B  docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md
+  e107171150752528    5659 B  e/ledger-rowpointer-census-landed.py
+  5223c00b90b3ecb6    6805 B  e/ledger-rowpointer-ci-transcript.py
+  0f8f97f467d8c2f3   20024 B  e/ledger-rowpointer-gate.py
+  6a748adbfaed8a32   28878 B  e/ledger-rowpointer-landing-proof.py
+  bdc199fc8f9921de   21513 B  e/ledger-rowpointer-scope.py
+  2bda6ae39b5155fb    8219 B  e/ledger-rowpointer-splice.py
+  ad43b78c4aa8bdc4   25722 B  e/rowpointer-audit.md
+  1303fc57be159225   24380 B  e/rowpointer-census-landed.txt
+  ab9d2f492cd78fba    3236 B  e/rowpointer-ci.txt
+  c451a543c3fbe743    2756 B  e/rowpointer-gate-2-red-prevmap.txt
+  092d167306c48944    2874 B  e/rowpointer-gate-2.txt
+  4505142f4c6a7219    3372 B  e/rowpointer-landing-proof-repair.txt
+  ebac40ac470e7d6b    1672 B  e/rowpointer-landing-proof.txt
+  d2c3893ff3866513    2177 B  e/rowpointer-predict-mover-control.txt
+  6b64d399f248e6e9    1907 B  e/rowpointer-predict-replace.txt
+  f0bdafe8fcd61496    7259 B  e/section-24-prose.md
+compile      GREEN files=10 all_parse
+shape        GREEN exit=0 missing=none
+determinism  GREEN twice_identical=True matches_committed=True landed_transcript_stale=none landed_transcript_selfred=none sha256_16=9e309e8581b211fd
+splice       GREEN exit=0 idempotent=True insert_refused=True identical_to_head=True out=['VERDICT=REFUSED reason=section_2.4_already_present']
+prose        GREEN claims=16 paired=15 unverified=none ref_invariant=True carryforward=274d1f50c:10/7 10936dc0b:10/7 fd23c4890:10/7 98d224a50:9/7 landed_pair=tokens_outside_the_two_tables:20->21; section_2.1_rows_at_ref:119->120 parent_drift=80
+scope        GREEN scope_exit=0 selftest_exit=0 planted=9 uncaught=0
+digest       GREEN files=17 out_of_scope=none
+GATE=GREEN legs=7 red=0
+runner_exit=0

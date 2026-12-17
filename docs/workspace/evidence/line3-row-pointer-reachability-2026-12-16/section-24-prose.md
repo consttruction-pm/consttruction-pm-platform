@@ -50,15 +50,26 @@ inventory by design. The class
 no such object, not that the object was fabricated; section 2.3 resolved its seven such pointers on the
 server and named their landed squashes, and this subsection inherits that resolution rather than
 repeating it.
-This unit is self-counting and edits nothing it measures. It adds section 2.4 and one section 2.1 entry,
-which is the 119th row and cites no hex token; it touches no requirement cell and no existing history
-row. Re-running the same command at the landed ref therefore reads the same 104 rows, the same 37 rows
-with pointers, the same 89 tokens and the same 40/40/0/9 classes - `ledger-rowpointer-scope.py` compares
-the census lines at the two refs and fails if any requirement-cell figure moves. Two lines do move by
-intent: the history-row count goes from 118 to 119, and the count of tokens in pipe-formatted lines outside
-the two tables goes from 20 to 21, the extra one being this subsection's own table header naming the ref it
-measured. Re-running section 2.3's instrument
-reads 9 commit citations with 7 unreachable at `98d224a50` and 10 with 7 at `274d1f50cc` and again at the
-landed head - the numbers that subsection published (`rowpointer-carryforward.txt`). The table is
-`--emit-summary` output, so it can be reproduced at any ref with one command; re-running it against the
-same ref is byte-identical.
+This unit is self-counting and edits nothing it measures. It added section 2.4 and one section 2.1 entry,
+which cites no hex token; it touched no requirement cell and no existing history row. That invariance is
+measured against the commit the merge landed on top of, not against the branch point: `main` had moved by
+the time the pull request was squashed, and the landing parent already carried another line's matrix edit.
+Re-running the census at that parent and at the landed squash (`rowpointer-census-landed.txt`) gives the
+same 104 requirement rows, the same 37 rows with a pointer, the same 108 tokens and the same
+43/51/2/12 classes at both refs, with exactly two lines moving by intent: the section 2.1 row count goes
+from 119 to 120, and the count of tokens in pipe-formatted lines outside the two tables goes from 20 to
+21, the extra one being this subsection's own table header naming the ref it measured.
+`ledger-rowpointer-scope.py` compares the census lines at those two refs the same way and fails if any
+requirement-cell figure moves. The figures printed above stay the `274d1f50cc` reading, and the landing
+proof re-reads that ref rather than trusting this text: 89 tokens, the 40/40/0/9 classes, 18 rows fully
+reachable. At the landing parent the same command reads 108 tokens from the same 37 rows - 43 pointers the
+ref contains, 51 pull-request branch commits it does not, 2 objects that are git objects but not commits,
+12 objects this clone does not hold - and 17 rows fully reachable. The gap is not this unit's insert:
+between `274d1f50cc` and the landing parent another line stamped a requirement row and cited its own
+pointers, which is exactly the drift this subsection exists to measure. It is recorded here so that a
+reader of `main` can tell which ref each number belongs to, and so the next landing that moves a cell
+shows up as a changed reading instead of a stale claim. Re-running section 2.3's instrument
+reads 9 commit citations with 7 unreachable at `98d224a50` and 10 with 7 at `274d1f50cc`, at the landing
+parent and at the landed squash - the numbers that subsection published (`rowpointer-carryforward.txt`).
+The table is `--emit-summary` output, so it can be reproduced at any ref with one command; re-running it
+against the same ref is byte-identical.
