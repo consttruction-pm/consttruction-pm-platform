@@ -1,0 +1,4 @@
+=== python files swept: 28 ===
+swept=28 failures=0
+COMPILE_SWEEP_EXIT=0
+sweep_done=0

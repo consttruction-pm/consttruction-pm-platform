@@ -1,0 +1,64 @@
+2026-12-15T19:02:21Z WATCH_START ceiling_min=600 floor=2.66GB lane=behind-other-locks
+2026-12-15T19:02:33Z waiting 0m free=2.26GB short=0.40GB census python=3 node=1 chrome=18
+2026-12-15T19:04:10Z free=2.68GB streak=1/2 after 1m census python=2 node=0 chrome=0
+2026-12-15T19:05:04Z free=2.67GB streak=2/2 after 2m census python=2 node=0 chrome=0
+2026-12-15T19:05:04Z WINDOW_OPEN free=2.67GB after 162s — running the shipped scenario probe
+2026-12-15T19:05:04Z IN_WINDOW_BUILD_CHECK landing-entry.js 1858 B | main.bundle.js 5478970 B md5 99cd61a481ff | newer than src/scenario-merge-dialog.ts | SC-18w witnessed build 5218684 B md5 eb05276f253c → this head's own client artifact
+2026-12-15T19:07:08Z PROBE_END exit=1
+2026-12-15T19:07:08Z   |   PASS S10. Help's whole-record statuses reach the grid, and a duplicate is never applied
+2026-12-15T19:07:08Z   | 
+2026-12-15T19:07:08Z   | [S11] an activity added on the reflection is shown as Added, offered a live check box, and lands in the source
+2026-12-15T19:07:08Z   |   captured projects-scenario\s11-added-activity-is-markable.png
+2026-12-15T19:07:08Z   |   captured projects-scenario\s11-added-activity-in-the-source.png
+2026-12-15T19:07:08Z   |   PASS S11. an activity added on the reflection is shown as Added, offered a live check box, and lands in the source
+2026-12-15T19:07:08Z   | 
+2026-12-15T19:07:08Z   | [S12] a record deleted from the reflection shows as Not in Reflection: the relationship delete applies, the activity delete is refused in words
+2026-12-15T19:07:08Z   |   FAIL S12. a record deleted from the reflection shows as Not in Reflection: the relationship delete applies, the activity delete is refused in words
+2026-12-15T19:07:08Z   | 
+2026-12-15T19:07:08Z   | Evidence: C:\Users\SAAM FF\Documents\GitHub\cubi-line2-sc32\docs\workspace\evidence\scenario-register-mount-2026-12-08
+2026-12-15T19:07:08Z   | 
+2026-12-15T19:07:08Z   | E2E FAILED: ASSERTION_FAILED: the heading counts the list it introduces: {"heading":"The merge leaves this record in the source project; delete it by hand:","records":1}
+2026-12-15T19:07:08Z   | exceptions: []
+2026-12-15T19:07:08Z   | apiFailures: [
+2026-12-15T19:07:08Z   |   {
+2026-12-15T19:07:08Z   |     "status": 409,
+2026-12-15T19:07:08Z   |     "url": "http://127.0.0.1:57286/api/projects/preview-rps-01-R2/scenario/merge/preview",
+2026-12-15T19:07:08Z   |     "expected": "S9: the no-second-merge refusal (DEC-008) is asserted, not a regression"
+2026-12-15T19:07:08Z   |   }
+2026-12-15T19:07:08Z   | ]
+2026-12-15T19:07:08Z   | consoleErrors: []
+2026-12-15T19:07:08Z evidence parked 9026 B | gitHead=b2bd76b8e capturedAt=2026-12-15T19:05:35.144Z scenarios=12 screenshots=12 exceptions=0 apiFailures=1
+2026-12-15T21:06:39Z WATCH_START ceiling_min=600 floor=2.66GB lane=behind-other-locks
+2026-12-15T21:06:45Z waiting 0m free=2.40GB short=0.26GB census python=1 node=6 chrome=18
+2026-12-15T21:08:22Z free=2.78GB streak=1/2 after 1m census python=1 node=0 chrome=18
+2026-12-15T21:09:10Z free=2.77GB streak=2/2 after 2m census python=1 node=0 chrome=18
+2026-12-15T21:09:10Z WINDOW_OPEN free=2.77GB after 151s — running the shipped scenario probe
+2026-12-15T21:09:10Z IN_WINDOW_BUILD_CHECK landing-entry.js 1858 B | main.bundle.js 5478970 B md5 99cd61a481ff | newer than src/scenario-merge-dialog.ts | SC-18w witnessed build 5218684 B md5 eb05276f253c → this head's own client artifact
+2026-12-15T21:11:14Z PROBE_END exit=0
+2026-12-15T21:11:14Z   |   captured projects-scenario\s13-all-nodes-collapsed.png
+2026-12-15T21:11:14Z   |   captured projects-scenario\s13-find-on-the-grid.png
+2026-12-15T21:11:14Z   |   captured projects-scenario\s13-copied-and-found.png
+2026-12-15T21:11:14Z   |   PASS S13. the Display menu over the real grid: node rows, collapse, copy and find
+2026-12-15T21:11:14Z   | 
+2026-12-15T21:11:14Z   | [S14] print preview: the report document carries the paper, the collapsed node and the merge marks
+2026-12-15T21:11:14Z   |   captured projects-scenario\s14-one-node-collapsed.png
+2026-12-15T21:11:14Z   |   captured projects-scenario\s14-print-preview.png
+2026-12-15T21:11:14Z   |   PASS S14. print preview: the report document carries the paper, the collapsed node and the merge marks
+2026-12-15T21:11:14Z   | 
+2026-12-15T21:11:14Z   | [S6] a reference-bundle row that stays personal still offers Create Reflection
+2026-12-15T21:11:14Z   |   captured projects-scenario\s6-second-owned-row-menu.png
+2026-12-15T21:11:14Z   |   PASS S6. a reference-bundle row that stays personal still offers Create Reflection
+2026-12-15T21:11:14Z   | 
+2026-12-15T21:11:14Z   | [S7] a staged shared reference row is listed apart and refuses reflection read-only
+2026-12-15T21:11:14Z   |   captured projects-scenario\s7-shared-row-in-register.png
+2026-12-15T21:11:14Z   |   captured projects-scenario\s7-shared-row-menu-disabled.png
+2026-12-15T21:11:14Z   |   PASS S7. a staged shared reference row is listed apart and refuses reflection read-only
+2026-12-15T21:11:14Z   | 
+2026-12-15T21:11:14Z   | Evidence: C:\Users\SAAM FF\Documents\GitHub\cubi-line2-sc32\docs\workspace\evidence\scenario-register-mount-2026-12-08
+2026-12-15T21:11:14Z   | 
+2026-12-15T21:11:14Z   | ALL SCENARIOS PASSED
+2026-12-15T21:11:14Z evidence parked 13995 B | gitHead=9fea6cdaf capturedAt=2026-12-15T21:09:31.508Z scenarios=16 screenshots=23 exceptions=0 apiFailures=2
+2026-12-15T21:11:14Z   parked screenshot s12-not-in-reflection-in-the-grid.png 267444 bytes
+2026-12-15T21:11:14Z   parked screenshot s12-source-after-the-removals.png 241327 bytes
+2026-12-15T21:11:14Z   parked screenshot s13-all-nodes-collapsed.png 245811 bytes
+2026-12-15T21:11:14Z   parked screenshot s14-print-preview.png 273199 bytes

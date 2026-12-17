@@ -1,0 +1,42 @@
+# CI readback on the carried head (SC-32, PR #2480)
+head   : 6e9c762d05b97d47c6069d904d8c7336ee7d4f05
+fetched: 2026-12-15T22:12:18Z
+
+## check-runs for the head: name / status / conclusion / started / completed
+test (3.13)	completed	failure	2026-12-15T21:52:31Z	2026-12-15T21:52:34Z
+test (3.11)	completed	failure	2026-12-15T21:52:31Z	2026-12-15T21:52:34Z
+typecheck (apps/client-sync)	completed	failure	2026-12-15T21:52:31Z	2026-12-15T21:52:34Z
+typecheck (apps/mobile)	completed	failure	2026-12-15T21:52:31Z	2026-12-15T21:52:34Z
+typecheck (apps/web)	completed	failure	2026-12-15T21:52:31Z	2026-12-15T21:52:34Z
+test (3.12)	completed	failure	2026-12-15T21:52:31Z	2026-12-15T21:52:34Z
+typecheck (apps/desktop)	completed	failure	2026-12-15T21:52:31Z	2026-12-15T21:52:34Z
+web	completed	failure	2026-12-15T21:52:31Z	2026-12-15T21:52:34Z
+
+## workflow jobs: steps length proves no step executed
+-- run 49656540516
+test (3.12)	failure	2026-12-15T21:52:31Z	2026-12-15T21:52:34Z	0
+test (3.11)	failure	2026-12-15T21:52:31Z	2026-12-15T21:52:34Z	0
+test (3.13)	failure	2026-12-15T21:52:31Z	2026-12-15T21:52:34Z	0
+-- run 49656540564
+web	failure	2026-12-15T21:52:31Z	2026-12-15T21:52:34Z	0
+-- run 49656540631
+typecheck (apps/desktop)	failure	2026-12-15T21:52:31Z	2026-12-15T21:52:34Z	0
+typecheck (apps/web)	failure	2026-12-15T21:52:31Z	2026-12-15T21:52:34Z	0
+typecheck (apps/mobile)	failure	2026-12-15T21:52:31Z	2026-12-15T21:52:34Z	0
+typecheck (apps/client-sync)	failure	2026-12-15T21:52:31Z	2026-12-15T21:52:34Z	0
+
+## check-run annotations (per check-run id)
+152943360298	web	failure	https://github.com/consttruction-pm/consttruction-pm-platform/blob/6e9c762d05b97d47c6069d904d8c7336ee7d4f05/.github	The job was not started because recent account payments have failed or your spending limit needs to be increased. Please check the 'Billing & plans' section in your settings
+152943361090	test (3.11)	failure	https://github.com/consttruction-pm/consttruction-pm-platform/blob/6e9c762d05b97d47c6069d904d8c7336ee7d4f05/.github	The job was not started because recent account payments have failed or your spending limit needs to be increased. Please check the 'Billing & plans' section in your settings
+152943360676	test (3.12)	failure	https://github.com/consttruction-pm/consttruction-pm-platform/blob/6e9c762d05b97d47c6069d904d8c7336ee7d4f05/.github	The job was not started because recent account payments have failed or your spending limit needs to be increased. Please check the 'Billing & plans' section in your settings
+152943361191	test (3.13)	failure	https://github.com/consttruction-pm/consttruction-pm-platform/blob/6e9c762d05b97d47c6069d904d8c7336ee7d4f05/.github	The job was not started because recent account payments have failed or your spending limit needs to be increased. Please check the 'Billing & plans' section in your settings
+152943361059	typecheck (apps/client-sync)	failure	https://github.com/consttruction-pm/consttruction-pm-platform/blob/6e9c762d05b97d47c6069d904d8c7336ee7d4f05/.github	The job was not started because recent account payments have failed or your spending limit needs to be increased. Please check the 'Billing & plans' section in your settings
+152943360401	typecheck (apps/desktop)	failure	https://github.com/consttruction-pm/consttruction-pm-platform/blob/6e9c762d05b97d47c6069d904d8c7336ee7d4f05/.github	The job was not started because recent account payments have failed or your spending limit needs to be increased. Please check the 'Billing & plans' section in your settings
+152943360849	typecheck (apps/mobile)	failure	https://github.com/consttruction-pm/consttruction-pm-platform/blob/6e9c762d05b97d47c6069d904d8c7336ee7d4f05/.github	The job was not started because recent account payments have failed or your spending limit needs to be increased. Please check the 'Billing & plans' section in your settings
+152943360756	typecheck (apps/web)	failure	https://github.com/consttruction-pm/consttruction-pm-platform/blob/6e9c762d05b97d47c6069d904d8c7336ee7d4f05/.github	The job was not started because recent account payments have failed or your spending limit needs to be increased. Please check the 'Billing & plans' section in your settings
+
+## commit statuses (the Vercel context is a status, not a check-run)
+Vercel – cubi-web-preview	failure	https://vercel.com/foroughichamshir-7811?upgradeToPro=github-private-org-to-hobby	Cannot deploy from a private GitHub organization repository on the Hobby plan
+
+## PR rollup (gh api pulls/2480)
+head=6e9c762d0 state=open draft=false mergeable=true/unstable base=fa6d97304

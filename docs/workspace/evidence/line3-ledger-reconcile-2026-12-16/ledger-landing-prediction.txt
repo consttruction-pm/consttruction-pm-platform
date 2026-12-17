@@ -1,0 +1,70 @@
+# landing prediction for PR #2492, taken before the merge (line 3, 2026-12-16)
+# instrument: ledger-landing-proof.py --predict
+# taken_at=2026-12-16T13:15:41Z
+
+branch_head=ee921483a8824be208914e8023df8ce7efb24312
+origin_main=e4fdeb522cddf9f36d01431b92a66b2b0bd8d845 tree=112152373d8aaa51b99289c2b138f3925c3ecf42
+level_with_main=True (origin/main is an ancestor of the branch head)
+merge_tree_prediction=25c1d5ae8de2b528310183f92997873e0377ed21
+branch_head_tree=25c1d5ae8de2b528310183f92997873e0377ed21
+prediction_equals_head_tree=True
+branch_ledger_blob=44495558c2264b5e6cabb742ae12352a7ae94d90 expected=44495558c2264b5e6cabb742ae12352a7ae94d90 matches=True
+VERDICT=PREDICTED
+predict_exit=0
+
+# negative control: the same instrument pointed at a commit that is NOT this merge
+# must report RED, otherwise the equality it will claim after the merge is vacuous.
+planted_wrong_target=e4fdeb522cddf9f36d01431b92a66b2b0bd8d845
+merge_commit=e4fdeb522cddf9f36d01431b92a66b2b0bd8d845 parent=e4fdeb522cddf9f36d01431b92a66b2b0bd8d845~1
+landed_tree=112152373d8aaa51b99289c2b138f3925c3ecf42
+predicted_tree=25c1d5ae8de2b528310183f92997873e0377ed21
+branch_head_tree=25c1d5ae8de2b528310183f92997873e0377ed21
+claim1_landed_equals_prediction=False
+claim2_landed_equals_branch_head_tree=False
+claim3_ledger_blob=9a6b1bfaf8547d853a38da1bafc013b6b0ae70b5 expected=44495558c2264b5e6cabb742ae12352a7ae94d90 matches=False
+control_parent_tree_differs=True (parent=c09484544a7a42546791c5f68c93176eacbb18ca)
+VERDICT=RED
+control_exit=1
+
+# ---------------------------------------------------------------------------
+# revision note, same day, before the merge
+#
+# The run above used BRANCH_HEAD pinned to ee921483a inside the script. That pin was
+# wrong as a design: committing this transcript is itself a commit on the branch, so the
+# head the script names stops being the branch head the moment this file lands, and the
+# instrument would then be proving the tree of a commit that is no longer the PR head.
+# `ledger-landing-proof.py` now resolves the head live from `gh pr view 2492
+# --json headRefOid`, overridable with --head, so whichever head is merged is the head
+# being predicted. The blob 44495558c stays pinned in the script because that is the
+# value the gate recorded and the value that must survive the merge.
+#
+# Two rows of the histogram above therefore describe ee921483a as it stood then; the
+# instrument re-run below is against 9449a7e8b, the head that carries this revision, and
+# after the push the plain `--predict` (live resolution) is run again and its output
+# posted as a comment on PR #2492, because main cannot receive a post-merge transcript
+# without a second PR. Nothing here changes the matrix: no row, no token, blob stays
+# 44495558c.
+
+# predict against the head that carries this revision (2 files: script + this transcript)
+branch_head=9449a7e8bdbecde42a31d7fca6d7aff2920762bc (from --head argument)
+origin_main=e4fdeb522cddf9f36d01431b92a66b2b0bd8d845 tree=112152373d8aaa51b99289c2b138f3925c3ecf42
+level_with_main=True (origin/main is an ancestor of the branch head)
+merge_tree_prediction=2bf3f06ee47ca1fdfdb74ed5c989938d9e7ae99e
+branch_head_tree=2bf3f06ee47ca1fdfdb74ed5c989938d9e7ae99e
+prediction_equals_head_tree=True
+branch_ledger_blob=44495558c2264b5e6cabb742ae12352a7ae94d90 expected=44495558c2264b5e6cabb742ae12352a7ae94d90 matches=True
+VERDICT=PREDICTED
+predict_exit=0
+
+# the same revision-aware instrument, still discriminating: pointed at e4fdeb522, which
+# is a commit on main and not this merge, it must not report green.
+merge_commit=e4fdeb522cddf9f36d01431b92a66b2b0bd8d845 parent=e4fdeb522cddf9f36d01431b92a66b2b0bd8d845~1
+branch_head=9449a7e8bdbecde42a31d7fca6d7aff2920762bc (from --head argument) tree=2bf3f06ee47ca1fdfdb74ed5c989938d9e7ae99e
+landed_tree=112152373d8aaa51b99289c2b138f3925c3ecf42
+predicted_tree=2bf3f06ee47ca1fdfdb74ed5c989938d9e7ae99e
+claim1_landed_equals_prediction=False
+claim2_landed_equals_branch_head_tree=False
+claim3_ledger_blob=9a6b1bfaf8547d853a38da1bafc013b6b0ae70b5 expected=44495558c2264b5e6cabb742ae12352a7ae94d90 matches=False
+control_parent_tree_differs=True (parent=c09484544a7a42546791c5f68c93176eacbb18ca)
+VERDICT=RED
+control_exit=1

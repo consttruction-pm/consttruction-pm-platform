@@ -1,0 +1,236 @@
+{
+ "chunks": 23,
+ "passed": 9313,
+ "skipped": 401,
+ "failed": 0,
+ "errors": 0,
+ "xfailed": 0,
+ "xpassed": 0,
+ "subtests": 17,
+ "wallclock_seconds": 4424.199999999999,
+ "wallclock": "1h13m",
+ "reported_total": 9714,
+ "collected_total": 9674,
+ "collected_source": "ids-from-tree.txt",
+ "module_skip_files": 40,
+ "module_skip_examples": [
+  "tests/integration/test_change_claim_postgres_live.py",
+  "tests/integration/test_claim_day_archive_postgres_live.py",
+  "tests/integration/test_database_parity_postgres_live.py",
+  "tests/integration/test_dependency_graph_postgres_live.py",
+  "tests/integration/test_document_ocr_postgres_live.py",
+  "tests/integration/test_document_postgres_live.py"
+ ],
+ "expected_total": 9714,
+ "partition_ok": true,
+ "per_chunk": [
+  {
+   "chunk": "chunk-00.txt",
+   "tally": "249 passed in 101.31s (0:01:41)",
+   "passed": 249,
+   "skipped": 0,
+   "failed": 0,
+   "errors": 0,
+   "seconds": 101.31
+  },
+  {
+   "chunk": "chunk-01.txt",
+   "tally": "138 passed, 19 skipped in 30.54s",
+   "passed": 138,
+   "skipped": 19,
+   "failed": 0,
+   "errors": 0,
+   "seconds": 30.54
+  },
+  {
+   "chunk": "chunk-02.txt",
+   "tally": "129 passed, 84 skipped in 30.86s",
+   "passed": 129,
+   "skipped": 84,
+   "failed": 0,
+   "errors": 0,
+   "seconds": 30.86
+  },
+  {
+   "chunk": "chunk-03.txt",
+   "tally": "25 passed, 76 skipped in 28.84s",
+   "passed": 25,
+   "skipped": 76,
+   "failed": 0,
+   "errors": 0,
+   "seconds": 28.84
+  },
+  {
+   "chunk": "chunk-04.txt",
+   "tally": "40 passed, 93 skipped in 34.51s",
+   "passed": 40,
+   "skipped": 93,
+   "failed": 0,
+   "errors": 0,
+   "seconds": 34.51
+  },
+  {
+   "chunk": "chunk-05.txt",
+   "tally": "310 passed, 29 skipped in 66.94s (0:01:06)",
+   "passed": 310,
+   "skipped": 29,
+   "failed": 0,
+   "errors": 0,
+   "seconds": 66.94
+  },
+  {
+   "chunk": "chunk-06.txt",
+   "tally": "145 passed in 13.64s",
+   "passed": 145,
+   "skipped": 0,
+   "failed": 0,
+   "errors": 0,
+   "seconds": 13.64
+  },
+  {
+   "chunk": "chunk-07.txt",
+   "tally": "449 passed in 24.52s",
+   "passed": 449,
+   "skipped": 0,
+   "failed": 0,
+   "errors": 0,
+   "seconds": 24.52
+  },
+  {
+   "chunk": "chunk-08.txt",
+   "tally": "909 passed, 3 skipped, 1 warning in 40.51s",
+   "passed": 909,
+   "skipped": 3,
+   "failed": 0,
+   "errors": 0,
+   "seconds": 40.51
+  },
+  {
+   "chunk": "chunk-09.txt",
+   "tally": "577 passed, 29 skipped in 750.13s (0:12:30)",
+   "passed": 577,
+   "skipped": 29,
+   "failed": 0,
+   "errors": 0,
+   "seconds": 750.13
+  },
+  {
+   "chunk": "chunk-10.txt",
+   "tally": "585 passed, 3 warnings in 878.16s (0:14:38)",
+   "passed": 585,
+   "skipped": 0,
+   "failed": 0,
+   "errors": 0,
+   "seconds": 878.16
+  },
+  {
+   "chunk": "chunk-11.txt",
+   "tally": "555 passed in 106.45s (0:01:46)",
+   "passed": 555,
+   "skipped": 0,
+   "failed": 0,
+   "errors": 0,
+   "seconds": 106.45
+  },
+  {
+   "chunk": "chunk-12.txt",
+   "tally": "578 passed in 56.77s",
+   "passed": 578,
+   "skipped": 0,
+   "failed": 0,
+   "errors": 0,
+   "seconds": 56.77
+  },
+  {
+   "chunk": "chunk-13.txt",
+   "tally": "698 passed, 2 skipped, 18 warnings, 17 subtests passed in 443.52s (0:07:23)",
+   "passed": 698,
+   "skipped": 2,
+   "failed": 0,
+   "errors": 0,
+   "seconds": 443.52
+  },
+  {
+   "chunk": "chunk-14.txt",
+   "tally": "543 passed, 5 skipped in 132.83s (0:02:12)",
+   "passed": 543,
+   "skipped": 5,
+   "failed": 0,
+   "errors": 0,
+   "seconds": 132.83
+  },
+  {
+   "chunk": "chunk-15.txt",
+   "tally": "318 passed, 6 skipped, 2 warnings in 108.39s (0:01:48)",
+   "passed": 318,
+   "skipped": 6,
+   "failed": 0,
+   "errors": 0,
+   "seconds": 108.39
+  },
+  {
+   "chunk": "chunk-16.txt",
+   "tally": "431 passed, 1 skipped in 168.18s (0:02:48)",
+   "passed": 431,
+   "skipped": 1,
+   "failed": 0,
+   "errors": 0,
+   "seconds": 168.18
+  },
+  {
+   "chunk": "chunk-17.txt",
+   "tally": "276 passed, 33 skipped, 1 warning in 19.92s",
+   "passed": 276,
+   "skipped": 33,
+   "failed": 0,
+   "errors": 0,
+   "seconds": 19.92
+  },
+  {
+   "chunk": "chunk-18.txt",
+   "tally": "269 passed in 343.37s (0:05:43)",
+   "passed": 269,
+   "skipped": 0,
+   "failed": 0,
+   "errors": 0,
+   "seconds": 343.37
+  },
+  {
+   "chunk": "chunk-19.txt",
+   "tally": "690 passed, 1 skipped in 571.07s (0:09:31)",
+   "passed": 690,
+   "skipped": 1,
+   "failed": 0,
+   "errors": 0,
+   "seconds": 571.07
+  },
+  {
+   "chunk": "chunk-20.txt",
+   "tally": "634 passed, 1 skipped in 179.94s (0:02:59)",
+   "passed": 634,
+   "skipped": 1,
+   "failed": 0,
+   "errors": 0,
+   "seconds": 179.94
+  },
+  {
+   "chunk": "chunk-21.txt",
+   "tally": "549 passed, 18 skipped, 7 warnings in 169.73s (0:02:49)",
+   "passed": 549,
+   "skipped": 18,
+   "failed": 0,
+   "errors": 0,
+   "seconds": 169.73
+  },
+  {
+   "chunk": "chunk-22.txt",
+   "tally": "216 passed, 1 skipped, 1 warning in 124.07s (0:02:04)",
+   "passed": 216,
+   "skipped": 1,
+   "failed": 0,
+   "errors": 0,
+   "seconds": 124.07
+  }
+ ]
+}
+SUITE_SUM_VERDICT=partition_ok collected=9674 module_skips=40 executed=9714

@@ -1,0 +1,56 @@
+TOOLS-005 unit delta (measured 2026-12-16 against HEAD 84198e7c922c2d4953507decdc274f80f2a3e8ce)
+
+== tracked files, diff --stat ==
+ apps/web/public/styles.css                         |   8 +
+ apps/web/src/workspace-administration.test.ts      | 307 +++++++++++++
+ apps/web/src/workspace-administration.ts           | 176 ++++++++
+ apps/web/src/workspace-dialogs.ts                  | 170 +++++++-
+ apps/web/src/workspace-summarize.test.ts           | 461 ++++++++++++++++++++
+ apps/web/src/workspace-summarize.ts                | 227 ++++++++++
+ apps/web/styles.css                                |   8 +
+ .../qa/CUBI_V26_HELP_COVERAGE_MATRIX_2026-12-02.md |   8 +-
+ .../v26-help-parity-audit/help-coverage-matrix.tsv |  10 +-
+ .../v26-help-parity-audit/help-topic-verdicts.tsv  |   8 +-
+ ...26-window-traceability-and-acceptance-matrix.md |   2 +-
+ src/construction_pm/deployment/migrations.py       |  27 ++
+ src/construction_pm/http/production_composition.py |  35 +-
+ .../http/project_lifecycle_routes.py               | 129 +++++-
+ src/construction_pm/p6_summarize_periods.py        |  22 +-
+ src/construction_pm/summarize.py                   | 457 ++++++++++++++++++-
+ src/construction_pm/summarize_persistence.py       | 379 +++++++++++++++-
+ tests/test_admin_general_options_v26.py            |  34 +-
+ tests/test_migrations_admin_categories.py          |   8 +-
+ tests/test_migrations_ai_action_idempotency.py     |  29 +-
+ tests/test_migrations_baseline_registers.py        |  15 +-
+ tests/test_migrations_consent_notices.py           |   8 +-
+ tests/test_migrations_financial_periods.py         |   4 +-
+ tests/test_migrations_global_change_registers.py   |  15 +-
+ tests/test_migrations_identity_account_columns.py  |  31 +-
+ tests/test_migrations_oauth_authorization.py       |  14 +-
+ tests/test_migrations_report_organizations.py      |   8 +-
+ tests/test_migrations_tracking_registers.py        |  18 +-
+ tests/test_summarize.py                            | 483 ++++++++++++++++++++-
+ tests/test_summarize_periods_v26.py                |  43 ++
+ 30 files changed, 3036 insertions(+), 108 deletions(-)
+
+== untracked paths ==
+?? apps/web/e2e/probe-tools005-geometry.mjs
+?? apps/web/e2e/probe-tools005-periods.mjs
+?? apps/web/e2e/probe-tools005-refproject.mjs
+?? apps/web/e2e/probe-tools005-shapes.mjs
+?? apps/web/e2e/probe-tools005-stage.mjs
+?? apps/web/e2e/tools005-summary-periods-v26.mjs
+?? docs/workspace/evidence/tools005-summary-periods-2026-12-16/
+?? e2e-tmp/
+?? src/construction_pm/summarize_postgres.py
+?? tests/test_migrations_summary_register.py
+?? tests/test_summarize_postgres.py
+?? tests/test_summarize_spreads.py
+
+== line counts of the new python/client test surfaces ==
+   460 src/construction_pm/summarize_postgres.py
+   722 tests/test_summarize_postgres.py
+   698 tests/test_summarize_spreads.py
+   378 tests/test_migrations_summary_register.py
+  1054 apps/web/e2e/tools005-summary-periods-v26.mjs
+  3312 total

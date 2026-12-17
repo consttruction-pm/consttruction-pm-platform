@@ -1,0 +1,11 @@
+6d2352103787c4cfe4f08e497c45bb70 *S1-options-summarization-section.png
+a145e0f3aeb32d970c47a604122bf777 *S2-options-saved-read-back.png
+558c756c93532cfa660ff7c591a85343 *S3-dialog-states-marks-and-rule.png
+3074d4f3725fa35f89854acbcc5ff360 *S4-run-stored-spreads.png
+be9138286c6e15c9ba94ae964d300889 *S5-register-spreads-printed.png
+ffc83f979dfc33044499f46326b6bdbd *S6-both-boxes-marked-warning.png
+84a5bf7c6fe0f73e6cd39f0a930a88fd *S6-both-marked-run-rows.png
+c472e5d02049e37e68f373cbc8646bda *S7-cleared-boxes-keep-old-spreads.png
+0bb149d80e13f0c23c328a78eea1e1f3 *S8-persian-section-and-dialog.png
+corrected_run09_run10=png_run09=9 png_run10=9 identical=3 differing=6 only_in_run10=0 only_in_run09=0
+corrected_names: identical=[S1-options-summarization-section.png S2-options-saved-read-back.png S7-cleared-boxes-keep-old-spreads.png] differing=[S3-dialog-states-marks-and-rule.png S4-run-stored-spreads.png S5-register-spreads-printed.png S6-both-boxes-marked-warning.png S6-both-marked-run-rows.png S8-persian-section-and-dialog.png] only10=[] only09=[]

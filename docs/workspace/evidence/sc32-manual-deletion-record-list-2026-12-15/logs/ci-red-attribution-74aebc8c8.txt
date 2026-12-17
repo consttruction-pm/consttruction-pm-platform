@@ -1,0 +1,31 @@
+#2480 CI red attribution on the carried head 74aebc8c8, 2026-12-16T20:55:46Z.
+Three `test (3.x)` jobs are red on this head. The question is not whether they are red but whether they read a
+file of this branch, so the classification is taken from each job's failed *step*, and the reason from its log.
+
+head run 49898597339 (discovered by branch query (head_sha query returned 0 rows)), 3 failed job(s).
+  test (3.12): only preparation steps failed (Initialize containers)
+  test (3.11): only preparation steps failed (Initialize containers)
+  test (3.13): only preparation steps failed (Initialize containers)
+
+== failed-log markers (fetched per job, size recorded so the fetch is provable)
+  test (3.12)    job 153778853640  log   3487 B  marker: 429 Too Many Requests
+  test (3.11)    job 153778854105  log   3487 B  marker: 429 Too Many Requests
+  test (3.13)    job 153778854138  log   2989 B  marker: Docker pull failed
+
+== the same workflow on main's own push of the carried commit 70f900421
+  main run 49896809242, 3 failed job(s), classification environment.
+    test (3.12): only preparation steps failed (Initialize containers)
+    test (3.13): only preparation steps failed (Initialize containers)
+    test (3.11): only preparation steps failed (Initialize containers)
+    test (3.12)    job 153781274628  log   2988 B  marker: Docker pull failed
+    test (3.13)    job 153781275073  log   3558 B  marker: 429 Too Many Requests
+    test (3.11)    job 153781275190  log   3321 B  marker: 429 Too Many Requests
+  same failed steps: True | same marker: True
+
+== verdict
+classification of this head's red: environment.
+VERDICT: CI RED IS ENVIRONMENT AND PRE-EXISTING ON MAIN — the runner could not pull its service image
+(the marker above is a registry answer, not a compiler or a test result), and main's own push of the
+carried commit fails the same step with the same marker. No file of this branch was reached.
+The gate owes a green suite, so the head must be re-run (the next evidence push retriggers it); this
+record does not substitute a green for the missing one.

@@ -1,0 +1,37 @@
+Run 09 — the same witness on the sixth merged tree
+-------------------------------------------------------------
+  branch head   157e5f463 — 8 commits of this unit's own evidence
+                and the witness repair above afae6502f
+  merged chain  afae6502f (merge 6: origin/main 59a3d1a29 over 429a8dcd6, one
+                deploy document, no conflicted path) over 429a8dcd6 (the CB-37 catalogue fixture repair
+                this unit's required SummarizeCatalogue fields forced) over 0529ba6fc (merge 5: origin/main
+                98d224a50 into 39561ffd3 — 12 conflicted python paths across 24
+                hunks, resolved by tools/resolve-merge5.mjs, with tools/fix-store-registry-tests.mjs for
+                #2481's tail assertions)
+  preview       http://127.0.0.1:4303, windows pid 9788, health
+                production=false read_only=false demo_data=true
+                seed=cubi-preview-seed.v4 projects=5 activities=560
+                the health endpoint names this attempt's own database file, so the witness cannot be talking to a
+                preview an earlier run left behind
+  served bundle apps/web/dist/web/src/main.bundle.js 5635316 bytes sha256 adc18fe21089f05aae7ca725231e39e0ad6284ce9b5152ee3dfdb21c81ea8e7f
+                (the digest the merge-5 build leg recorded; run 08 witnessed 370134c4… at 5633735 bytes —
+                main's CB-37 rewrote dialog-open paths and this unit's comments moved, which is why the browser ran)
+                GET from the preview returned the same digest and size, so the witnessed bytes are the built bytes
+  styles_disk_sha256=c488e6672196f17d607e4bb3bd9a3ab2ac87505d4903f66ce903059750b31dc0 styles_served_sha256=c488e6672196f17d607e4bb3bd9a3ab2ac87505d4903f66ce903059750b31dc0 match=yes
+  result        pass, 8/8 scenarios, 0 exceptions,
+                0 console errors, 0 API failures
+                captured 2026-12-16T19:56:39.577Z finished 2026-12-16T19:58:54.051Z
+                gitHead=157e5f463ff52bcb7b2b1a6fc3415cfb17508575 testedCodeSha=157e5f463ff52bcb7b2b1a6fc3415cfb17508575
+                isolation production=false database=C:\Users\SAAM FF\AppData\Local\Temp\cubi-tools005-witness\tools005-run9-attemptB-20261216-232551.sqlite3
+  attempts      A: WITNESS_EXIT=1 with 1 scenario passed; the report lists only the
+                2 it reached before aborting;
+                S2 died at 2026-12-16T19:31:19.453Z with Error: ASSERTION_FAILED: click target not found: [data-administration-page] [data-admin-acti…
+                Archived as gates/tools005-run09-serving-attemptA-red.txt, witness-report-run09-attemptA-red.json,
+                run09-attemptA-red/ and probes/preview-run9-attemptA.log; the cause and the repair are measured in
+                gates/tools005-run09-attemptA-rootcause.md; the repair is f769332f4, which touches
+                1 file (apps/web/e2e/tools005-summary-periods-v26.mjs) and no product source.
+                B: the run above, on port 4303, because attempt A's preview is still holding 4299.
+  images        run09/: 9 png, digests in run09-png-md5.txt
+                corrected_run08_run09=png_run08=9 png_run09=9 identical=5 differing=4 only_in_run09=0 only_in_run08=0
+  attribution   window 2026-12-16T19:55:49.919Z .. 2026-12-16T19:58:57.536Z
+

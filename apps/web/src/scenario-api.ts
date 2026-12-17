@@ -91,6 +91,26 @@ export type ScenarioMergeGridRow = Readonly<{
   not_applied_reason: string;
 }>;
 
+/**
+ * One record the merge leaves in the source project, read out of the answer's own list rather than
+ * off the grid.
+ *
+ * The sheet's manual-deletion sentence names kinds of element; the plan knows which records of
+ * those kinds it refused, and says so once per record. A grid row is the wrong carrier for that
+ * accounting: the operator can collapse a band, and a collapsed band takes its rows out of the
+ * grid and out of the printout. This list is what the instruction "delete the listed records from
+ * the source project by hand" points at.
+ */
+export type ScenarioManualDeletionRecord = Readonly<{
+  domain: string;
+  entity_id: string;
+  activity_id: string;
+  status: string;
+  help_status: string;
+  title: string;
+  reason: string;
+}>;
+
 export type ScenarioBaselineOutcome = Readonly<{
   requested: boolean;
   created: boolean;
@@ -122,6 +142,7 @@ export type ScenarioMergeResponse = Readonly<{
   next_actions: readonly string[];
   next_action_keys: readonly string[];
   warning_keys: readonly string[];
+  manual_deletion_required: readonly ScenarioManualDeletionRecord[];
 }>;
 
 export type ScenarioMergeJournalEntry = Readonly<{
@@ -374,6 +395,28 @@ function parseGridRow(value: unknown): ScenarioMergeGridRow | null {
   return Object.freeze({ ...value } as ScenarioMergeGridRow);
 }
 
+/**
+ * One record of the manual-deletion list. `title` and `activity_id` are what the operator searches
+ * for in the source project, so an answer that omits them is not blank on our side: the empty
+ * string says the record has no name to show, which the label then fills from the entity id.
+ */
+function parseManualDeletionRecord(value: unknown): ScenarioManualDeletionRecord | null {
+  if (!isRecord(value)) return null;
+  const required = ["domain", "entity_id", "status", "reason"] as const;
+  if (required.some((key) => typeof value[key] !== "string")) return null;
+  const optional = ["activity_id", "help_status", "title"] as const;
+  if (optional.some((key) => value[key] !== undefined && value[key] !== null && typeof value[key] !== "string")) return null;
+  return Object.freeze({
+    domain: value.domain as string,
+    entity_id: value.entity_id as string,
+    activity_id: String(value.activity_id ?? ""),
+    status: value.status as string,
+    help_status: String(value.help_status ?? ""),
+    title: String(value.title ?? ""),
+    reason: value.reason as string,
+  });
+}
+
 function parseMergeResponse(value: unknown): ScenarioMergeResponse | null {
   if (!isRecord(value) || value.contract_version !== SCENARIO_MERGE_CONTRACT_VERSION) return null;
   if (value.kind !== "scenario_merge") return null;
@@ -418,6 +461,15 @@ function parseMergeResponse(value: unknown): ScenarioMergeResponse | null {
   // `warning_keys` is additive for the same reason and is read the same way: an answer
   // without it is an older server, not a broken one, and the dialog prints the sentences.
   if (value.warning_keys !== undefined && !Array.isArray(value.warning_keys)) return null;
+  // `manual_deletion_required` is additive to the v1 answer the same way its keys are: an older
+  // payload that reports the refusals only as grid rows is readable, it just has no record list.
+  // A value that is present and is not a list, or holds a record this client cannot name, is a
+  // contract failure — silently dropping half of a work order is how a record stays in the source.
+  if (value.manual_deletion_required !== undefined && !Array.isArray(value.manual_deletion_required)) return null;
+  const manualDeletions = value.manual_deletion_required === undefined
+    ? []
+    : (value.manual_deletion_required as unknown[]).map(parseManualDeletionRecord);
+  if (manualDeletions.some((record) => record === null)) return null;
   return Object.freeze({
     contract_version: SCENARIO_MERGE_CONTRACT_VERSION,
     kind: "scenario_merge",
@@ -449,6 +501,7 @@ function parseMergeResponse(value: unknown): ScenarioMergeResponse | null {
     next_action_keys: Object.freeze(
       Array.isArray(value.next_action_keys) ? [...value.next_action_keys as string[]] : [],
     ),
+    manual_deletion_required: Object.freeze(manualDeletions as ScenarioManualDeletionRecord[]),
   });
 }
 

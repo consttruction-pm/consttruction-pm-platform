@@ -63,7 +63,11 @@ function gridRow(overrides: Partial<ScenarioMergeResponse["grid"][number]> = {})
   };
 }
 
-function response(grid: ScenarioMergeResponse["grid"], runId = "run-1"): ScenarioMergeResponse {
+function response(
+  grid: ScenarioMergeResponse["grid"],
+  runId = "run-1",
+  manualDeletions: ScenarioMergeResponse["manual_deletion_required"] = [],
+): ScenarioMergeResponse {
   return {
     contract_version: "scenario-merge.v1",
     kind: "scenario_merge",
@@ -101,6 +105,7 @@ function response(grid: ScenarioMergeResponse["grid"], runId = "run-1"): Scenari
     warning_keys: [],
     next_actions: [],
     next_action_keys: [],
+    manual_deletion_required: manualDeletions,
   };
 }
 
@@ -843,7 +848,10 @@ const MANUAL_DELETION = [
   "Project Expenses and Project Issues have to be deleted from the source by hand",
 ].join(" ");
 
-function planWithRefusal(reason: string): ScenarioMergeResponse {
+function planWithRefusal(
+  reason: string,
+  manualDeletions: ScenarioMergeResponse["manual_deletion_required"] = [],
+): ScenarioMergeResponse {
   return response([
     ...grid,
     gridRow({
@@ -855,13 +863,49 @@ function planWithRefusal(reason: string): ScenarioMergeResponse {
       will_apply: false,
       not_applied_reason: reason,
     }),
-  ]);
+  ], "run-1", manualDeletions);
 }
 
-function mountedWith(reason: string, locale: string): { html: () => string; restore: () => void } {
+// A record of the plan's own list, written the way scenario_merge._skip writes it: the row's domain,
+// its entity id, the band it belongs to, and the sentence the row carries.
+type ManualRecord = ScenarioMergeResponse["manual_deletion_required"][number];
+
+function manualRecord(overrides: Partial<ManualRecord> = {}): ManualRecord {
+  return {
+    domain: "activities",
+    entity_id: "10021",
+    activity_id: "A-9",
+    status: "not_in_reflection",
+    help_status: "Not in Reflection",
+    title: "Pour foundation",
+    reason: MANUAL_DELETION,
+    ...overrides,
+  };
+}
+
+function recordsOf(...domains: string[]): ManualRecord[] {
+  const titles: Record<string, string> = {
+    activities: "Pour foundation",
+    wbs: "1.2 Substructure",
+    wbs_milestones: "Foundation complete",
+    project: "Seeded Schedule",
+  };
+  return domains.map((domain, index) => manualRecord({
+    domain,
+    entity_id: String(10020 + index),
+    activity_id: domain === "activities" ? `A-${9 + index}` : "",
+    title: titles[domain] ?? domain,
+  }));
+}
+
+function mountedWith(
+  reason: string,
+  locale: string,
+  manualDeletions: ScenarioMergeResponse["manual_deletion_required"] = [],
+): { html: () => string; restore: () => void; dialog: FakeDialog } {
   const harness = mountDialogHarness();
   mountScenarioMergeDialog({
-    response: planWithRefusal(reason),
+    response: planWithRefusal(reason, manualDeletions),
     locale,
     canWrite: true,
     client: new ScenarioClient(new FakeTransport()),
@@ -898,6 +942,84 @@ test("the notice reads in Persian when the dialog does", () => {
     const html = harness.html();
     assert.ok(html.includes("مسائل پروژه"), "the Persian notice names Project Issues in Persian");
     assert.ok(!html.includes("have to be deleted from the source project by hand"), "the English sentence is not what a Persian screen shows");
+  } finally {
+    harness.restore();
+  }
+});
+
+// The sentence says what kinds of element survive a merge. The plan also knows which records it
+// refused, and says so in `manual_deletion_required`; before this unit the client model did not even
+// carry the field, so the screen offered an instruction about a list it never showed.
+test("the instruction is followed by the records it is about", () => {
+  const harness = mountedWith(MANUAL_DELETION, "en", recordsOf("activities", "wbs", "project"));
+  try {
+    const html = harness.html();
+    assert.ok(html.includes("data-scenario-manual-deletion-list"), "the notice is followed by a list, not left alone");
+    const items = html.match(/data-scenario-manual-deletion-record/g) ?? [];
+    assert.equal(items.length, 3, `one line per refused record: ${items.length}`);
+    assert.ok(html.includes("Activities — Pour foundation (A-9)"), `the activity names its band: ${html.slice(html.indexOf("manual-deletion-list"), html.indexOf("manual-deletion-list") + 400)}`);
+    assert.ok(html.includes("WBS element — 1.2 Substructure (10021)"), "a WBS record is named by its element id");
+    assert.ok(html.includes("Project — Seeded Schedule (10022)"), "and so is the project row");
+    assert.ok(html.includes("The merge leaves these 3 records in the source project"), "the line above the list counts the list");
+  } finally {
+    harness.restore();
+  }
+});
+
+test("the record list reads in Persian too", () => {
+  const harness = mountedWith(MANUAL_DELETION, "fa", [manualRecord()]);
+  try {
+    const html = harness.html();
+    assert.ok(html.includes("فعالیت‌ها — Pour foundation (A-9)"), `the kind is Persian even where the name is data: ${html.slice(html.indexOf("manual-deletion-list"), html.indexOf("manual-deletion-list") + 260)}`);
+    assert.ok(html.includes("ادغام این رکورد را در پروژهٔ مبدأ باقی می‌گذارد"), "and one record is counted in Persian");
+    assert.ok(!html.includes("data-scenario-manual-deletion-record>Activities"), "the English kind is not what a Persian screen shows");
+  } finally {
+    harness.restore();
+  }
+});
+
+test("one record named by two rows is listed once", () => {
+  // The plan can refuse the same entity under two bands. Repeating the line would make the count
+  // disagree with the work, and the operator would hunt for a record that is not twice there.
+  const harness = mountedWith(MANUAL_DELETION, "en", [manualRecord(), manualRecord()]);
+  try {
+    const html = harness.html();
+    const items = html.match(/data-scenario-manual-deletion-record/g) ?? [];
+    assert.equal(items.length, 1, `two rows, one record: ${items.length}`);
+    assert.ok(html.includes("The merge leaves this record in the source project"), "and the heading says so in the singular");
+  } finally {
+    harness.restore();
+  }
+});
+
+test("collapsing a node cannot hide a record the operator has to delete", () => {
+  // p.20 step 4: "Expand or collapse the nodes as you would like the information to be displayed in
+  // the printout." A refused record whose only carrier is a grid row disappears with its band, which
+  // is why the work order is printed outside the table.
+  const harness = mountedWith(MANUAL_DELETION, "en", [manualRecord()]);
+  try {
+    assert.ok(harness.html().includes("Activities — Pour foundation (A-9)"), "listed while the grid is open");
+    const collapse = harness.dialog.querySelector('[data-scenario-action="toggle-band"]');
+    assert.ok(collapse, "the dialog exposes the band node the collapse step acts on");
+    harness.dialog.fire("click", collapse);
+    const closed = harness.html();
+    assert.match(closed, /data-scenario-band-node="[^"]*"[^>]*aria-expanded="false"/, "the node is closed on screen");
+    assert.match(closed, /data-scenario-row="[^"]*"[^>]* hidden/, "and its rows are taken out of the table");
+    assert.ok(closed.includes("data-scenario-manual-deletion-record"), "the work order survives the click");
+    assert.ok(closed.includes("Activities — Pour foundation (A-9)"), "the same record, named the same way");
+  } finally {
+    harness.restore();
+  }
+});
+
+test("an answer that carries no record list still says the sentence", () => {
+  // `manual_deletion_required` is additive to the v1 answer, so a payload without it is older, not
+  // broken: the refusal rows are all such an answer has, and they have to keep speaking.
+  const harness = mountedWith(MANUAL_DELETION, "en");
+  try {
+    const html = harness.html();
+    assert.ok(html.includes('class="cp-scenario-manual-deletion" role="note"'), "the notice is printed from the rows");
+    assert.ok(!html.includes("data-scenario-manual-deletion-list"), "and no empty list is invented beside it");
   } finally {
     harness.restore();
   }

@@ -1105,6 +1105,31 @@ def _initialize_industry_type(connection: Any) -> None:
             raise
 
 
+def _initialize_summarize_periods(connection: Any) -> None:
+    """Give a deployed preferences row the Options tab's summarization section.
+
+    G57535-02 ch. 11 printed p. 9 of 31 and ch. 14 printed p. 108 of 187 document the
+    'Select summarization periods' section - the By calendar / By financial period checkboxes
+    and the WBS Level / Resource/Role Assignment Level interval fields - and
+    summarize.py's own catalogue stated that the section "is not stored by this build". No
+    recorded step up to 52 creates a column for it, and a recorded step is never replayed, so
+    a deployed database would answer ``/administration/preferences`` with a missing-column
+    error. Same shape as steps 39-42: additive, idempotent, no data loss. The cell arrives
+    empty because ``SummarizePeriods.from_json`` reads an empty cell as the printed starting
+    state (By calendar marked, both intervals at month, By financial period cleared) rather
+    than the step inventing a row.
+    """
+
+    try:
+        connection.execute(
+            "ALTER TABLE project_administration_preferences"
+            " ADD COLUMN IF NOT EXISTS summarize_periods TEXT NOT NULL DEFAULT '{}'"
+        )
+    except Exception as error:
+        if "already exists" not in str(error).lower():
+            raise
+
+
 def _initialize_knowledge(connection: Any) -> None:
     from ..knowledge.postgres_store import PostgresKnowledgeStore
 
@@ -1411,6 +1436,106 @@ def _initialize_external_application_dictionary(connection: Any) -> None:
     PostgresExternalApplicationStore(connection).initialize()
 
 
+def _initialize_summary_register(connection: Any) -> None:
+    """Give a Postgres-backed deployment the three relations Tools > Summarize writes to.
+
+    Ch. 11's sentence for the command is that it "roll[s] up and save[s] resource quantity,
+    cost, and/or custom user field information" and "saves the new summary values to the project
+    database, overwriting any previously calculated summary values" (printed p. 7 of 31), and
+    Project Details, Settings carries the two stored fields the same procedure names
+    ("Summarize to WBS Level", "Last Summarized On"). ``summarize_persistence.SQLiteProjectSummaryStore``
+    had all three relations since the register landed and ``_build_project_summary_store`` called
+    ``initialize()`` -- but only on the SQLite branch, so on the deployment the composition mounted
+    no store and every click answered ``503 SUMMARIZE_STORE_UNAVAILABLE``.
+
+    The rollup relation is what "overwriting" applies to, the state relation carries the two
+    Settings fields and the one-revision-per-click counter, and the periods relation stores the
+    spreads the Admin, Preferences 'Select summarization periods' section marks (ch. 11 printed
+    p. 9 of 31, ch. 14 printed p. 108 of 187). Money and units stay TEXT because P6 stores an
+    assignment's cost as a string (``p6_resource_assignment_repository.py:231-232``) and the rollup
+    adds it as ``Decimal``; a numeric column would round the values the register exists to keep
+    exact. The DDL is the store's own ``_PG_SCHEMA``, so the two cannot drift.
+    """
+
+    from ..summarize_postgres import PostgresProjectSummaryStore
+
+    PostgresProjectSummaryStore(connection).initialize()
+
+def _initialize_coaching_session_store(connection: Any) -> None:
+    """Give a Postgres-backed deployment the AI coaching session register (Roadmap P2).
+
+    The Roadmap keeps the reference project immutable but lets the coach remember:
+    "Read-only against reference data; session progress may be persisted separately"
+    (docs/ai-workbench/AI_ASSISTANT_V1_CAPABILITY_ROADMAP.md:44). SQLite gets that table from
+    ``SQLiteCoachingSessionStore.initialize()`` in its constructor, so the preview runtime
+    works without this step; a deployment would refuse every append on a missing relation for
+    a capability the tests already prove.
+
+    The store owns the DDL for the register and all three indexes, including the idempotency
+    unique index that makes a replayed append land on the same row, so this step delegates
+    rather than restating column types. Append-only by construction: the store exposes no
+    update or delete, so the step never rewrites a row.
+
+    A row names a tenant, an actor and a project, and carries what that person was taught and
+    when, so the table receives the step-16 direct-API lock every later table gets; the
+    Supabase client roles must not be able to read another tenant's coaching history.
+    """
+
+    from ..coaching_persistence import PostgresCoachingSessionStore
+
+    PostgresCoachingSessionStore(connection).initialize()
+    _harden_tables(connection, ("ai_coaching_session_records",))
+
+
+def _initialize_summarize_store_registers(connection: Any) -> None:
+    """Put the two out-of-registry summarize registers under a version.
+
+    Production's public schema went from 154 to 156 tables at 02:25:53Z on
+    2026-12-14, under the owner's Option A authorization, in six statements
+    recorded by ``@migration-ddl-1797215148.json``: three additive ``ALTER``s on
+    ``activity_master`` and two ``CREATE TABLE``s - ``project_summary_rollup``
+    and ``project_summarize_state`` - followed by
+    ``idx_project_summary_rollup_project``. The three columns arrive from this
+    registry on a cold boot (step 6's own body names them), but nothing in the
+    registry creates the two tables or their index. Their DDL lives in
+    ``summarize_persistence.py:48-83`` and reaches a database only through
+    ``SQLiteProjectSummaryStore.initialize()`` (``:177-181``), which the deployed
+    composition calls only when it finds a sqlite connection
+    (``http/production_composition.py:487-492``). So the deployed database holds
+    two registers that no recorded version owns - the same condition that made
+    the 2026-12-14 boot write against a shape the ledger did not describe.
+
+    The DDL session named its own durable remedy in its artifact: "the durable
+    fix is migrations.py rule 2 - a NEW migration step with the next free
+    version - which is a repository write outside this task's scope". This is
+    that step. It is a new version rather than a revision bump on any recorded
+    step for the reason rule 2 gives, and its body is the store's three own
+    statements executed unchanged, all three ``IF NOT EXISTS``, so the database
+    that already carries the objects converges to the shape it has and nothing
+    else is written. The rollup precedes its index because the index names the
+    table, the same ordering constraint step 52 states for its column and index.
+
+    Two things this does not claim. The Summarize run path still answers
+    ``503 SUMMARIZE_STORE_UNAVAILABLE`` on the Postgres deployment, because
+    ``_build_project_summary_store`` returns ``None`` for a non-sqlite connection
+    (``http/production_composition.py:487-492``); this step converges the schema
+    shape, not the store builder. And it hardens nothing: the applied DDL issued
+    no ``ENABLE ROW LEVEL SECURITY``, so hardening these two tables would be a
+    shape production does not have and a production write, which is an owner
+    decision rather than a migration.
+    """
+
+    from ..summarize_persistence import (
+        CREATE_PROJECT_SUMMARIZE_STATE,
+        CREATE_PROJECT_SUMMARY_ROLLUP,
+        CREATE_PROJECT_SUMMARY_ROLLUP_PROJECT_INDEX,
+    )
+
+    connection.execute(CREATE_PROJECT_SUMMARY_ROLLUP)
+    connection.execute(CREATE_PROJECT_SUMMARIZE_STATE)
+    connection.execute(CREATE_PROJECT_SUMMARY_ROLLUP_PROJECT_INDEX)
+
+
 PRODUCTION_STEPS: tuple[MigrationStep, ...] = (
     MigrationStep(1, "identity", 1, _initialize_identity),
     MigrationStep(2, "global-administration", 1, _initialize_global_administration),
@@ -1550,6 +1675,25 @@ PRODUCTION_STEPS: tuple[MigrationStep, ...] = (
         1,
         _initialize_external_application_dictionary,
     ),
+    MigrationStep(
+        54,
+        "ai-coaching-session-store",
+        1,
+        _initialize_coaching_session_store,
+    ),
+    MigrationStep(
+        55,
+        "summarize-store-registers",
+        1,
+        _initialize_summarize_store_registers,
+    ),
+    MigrationStep(
+        56,
+        "project-administration-summarize-periods",
+        1,
+        _initialize_summarize_periods,
+    ),
+    MigrationStep(57, "project-summary-register", 1, _initialize_summary_register),
 )
 
 

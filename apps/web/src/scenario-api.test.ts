@@ -373,6 +373,67 @@ test("post-merge instruction ids parse, and a payload without them still parses"
   assert.equal(refused.error.code, "INVALID_SCENARIO_RESPONSE");
 });
 
+test("the record list the hand-work instruction points at survives into the model", async () => {
+  const transport = new FakeTransport();
+  transport.responses.push(ok({
+    ...mergeResponse,
+    contract_version: SCENARIO_MERGE_CONTRACT_VERSION,
+    manual_deletion_required: [
+      {
+        domain: "activities", entity_id: "10021", activity_id: "A-9", status: "not_in_reflection",
+        help_status: "Not in Reflection", title: "Pour foundation", reason: "deleted from the source by hand",
+      },
+      {
+        domain: "wbs", entity_id: "20014", status: "not_in_reflection",
+        help_status: "Not in Reflection", reason: "deleted from the source by hand",
+      },
+    ],
+  }));
+
+  const result = await new ScenarioClient(transport).previewMerge(context, "preview-rps-01-R1");
+
+  assert.equal(result.ok, true);
+  if (!result.ok) return;
+  const records = result.data.manual_deletion_required;
+  assert.equal(records.length, 2, "one entry per record the plan refused");
+  assert.equal(records[0].title, "Pour foundation", "the name an operator searches the source project by");
+  assert.equal(records[1].activity_id, "", "a record the answer gives no activity for is no activity, not a broken answer");
+  assert.equal(Object.isFrozen(records), true, "the list is frozen like the rest of the parsed answer");
+});
+
+test("an answer without the record list is older, and a list that is not one is refused", async () => {
+  const legacy = { ...mergeResponse, contract_version: SCENARIO_MERGE_CONTRACT_VERSION } as Record<string, unknown>;
+  delete legacy.manual_deletion_required;
+  const old = new FakeTransport();
+  old.responses.push(ok(legacy));
+
+  const legacyResult = await new ScenarioClient(old).previewMerge(context, "preview-rps-01-R1");
+
+  assert.equal(legacyResult.ok, true);
+  if (!legacyResult.ok) return;
+  assert.deepEqual(legacyResult.data.manual_deletion_required, [], "no list in the answer, none in the model");
+
+  // The negative control for the line above: absence is tolerated, a half-record is not. A parser
+  // that quietly kept an entry with no domain would drop a record off the work order in silence.
+  const notAList = new FakeTransport();
+  notAList.responses.push(ok({ ...mergeResponse, contract_version: SCENARIO_MERGE_CONTRACT_VERSION, manual_deletion_required: "10021" }));
+  const refusedShape = await new ScenarioClient(notAList).previewMerge(context, "preview-rps-01-R1");
+  assert.equal(refusedShape.ok, false);
+  if (refusedShape.ok) return;
+  assert.equal(refusedShape.error.code, "INVALID_SCENARIO_RESPONSE");
+
+  const halfRecord = new FakeTransport();
+  halfRecord.responses.push(ok({
+    ...mergeResponse,
+    contract_version: SCENARIO_MERGE_CONTRACT_VERSION,
+    manual_deletion_required: [{ entity_id: "10021", status: "not_in_reflection", reason: "deleted from the source by hand" }],
+  }));
+  const refusedRecord = await new ScenarioClient(halfRecord).previewMerge(context, "preview-rps-01-R1");
+  assert.equal(refusedRecord.ok, false);
+  if (refusedRecord.ok) return;
+  assert.equal(refusedRecord.error.code, "INVALID_SCENARIO_RESPONSE");
+});
+
 test("warning ids parse beside their sentences, and a payload without them still parses", async () => {
   // SC-33 adds `warning_keys` to the same v1 answer. Like `next_action_keys` it is additive, and
   // for the same reason: an old server or an old client has to keep working, so an absent list

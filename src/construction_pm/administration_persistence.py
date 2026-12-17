@@ -27,6 +27,7 @@ from .p6_data_limits import (
     DataLimits,
 )
 from .p6_id_lengths import ID_LENGTH_KINDS, IdLengths
+from .p6_summarize_periods import SummarizePeriods
 from .p6_time_periods import (
     TIME_PERIOD_ABBREVIATION_KINDS,
     TIME_PERIOD_ABBREVIATION_MAX,
@@ -520,6 +521,13 @@ class AdministrationPreferences:
     # keys, or "" while the administrator has not chosen. The choice itself is stored; its
     # printed terminology and startup window are derived in the DTO, never stored twice.
     industry_type: str = PREFERENCE_DEFAULTS["industry_type"]
+    # Options tab, "Select summarization periods" section (ch. 11 printed p. 9 of 31, ch. 12
+    # printed p. 7 of 49, ch. 14 printed p. 108 of 187): the two checkboxes and the two
+    # interval fields that decide which resource spreads the next summarization run stores.
+    # One JSON cell, for the same reason as the three tabs above it. Before this field the
+    # section had no storage at all, which summarize.py stated in its own catalogue
+    # ("Admin > Preferences summarization periods are not stored by this build").
+    summarize_periods: SummarizePeriods = field(default_factory=SummarizePeriods.defaults)
     revision: int = 0
     updated_at: str | None = None
     updated_by: str | None = None
@@ -670,6 +678,12 @@ class AdministrationPreferences:
         # normalised (D-612).
         if self.industry_type not in INDUSTRY_TYPES + ("",):
             raise AdministrationPersistenceError("INVALID_ADMIN_INDUSTRY_TYPE")
+        # The "Select summarization periods" section of the Options tab validates its own
+        # four fields (two checkboxes, two intervals). Its error is left to propagate rather
+        # than collapsed into AdministrationPersistenceError: it is a ValueError, so every
+        # caller's generic handling still holds, while the preferences route answers with the
+        # printed label of the exact control that was refused.
+        self.summarize_periods.validate()
         if not isinstance(self.revision, int) or self.revision < 0:
             raise AdministrationPersistenceError("INVALID_ADMIN_REVISION")
 
@@ -699,6 +713,12 @@ class AdministrationPreferences:
             "id_lengths": self.id_lengths.as_dict(),
             "data_limits": self.data_limits.as_dict(),
             "time_periods": self.time_periods.as_dict(),
+            # The section's four controls, under the storage keys the dialog sends and reads.
+            # The modes ride beside them as the derived list of spread kinds the next
+            # summarization run may write, so the Tools ▸ Summarize dialog states the rule
+            # without re-deriving it from two checkboxes.
+            "summarize_periods": self.summarize_periods.as_dict(),
+            "summarize_periods_modes": list(self.summarize_periods.modes()),
             "online_help_url": self.online_help_url,
             "online_help_f1_enabled": self.online_help_f1_enabled,
             # Derived, never stored: the printed page decides the Help menu's option from
@@ -1691,6 +1711,7 @@ class SQLiteAdministrationStore:
                 online_help_url TEXT NOT NULL DEFAULT 'http://docs.oracle.com/cd/E63417_01_01/client_help/',
                 online_help_f1_enabled INTEGER NOT NULL DEFAULT 0,
                 industry_type TEXT NOT NULL DEFAULT '',
+                summarize_periods TEXT NOT NULL DEFAULT '{}',
                 revision INTEGER NOT NULL,
                 updated_at TEXT NOT NULL,
                 updated_by TEXT NOT NULL,
@@ -1827,8 +1848,11 @@ class SQLiteAdministrationStore:
                 " ADD COLUMN exception_sites TEXT NOT NULL DEFAULT '[]'"
             )
         # The three JSON tabs of the same dialog (G57530-01 §4 p. 39) converge on
-        # their unset-tab default, exactly like the scalar columns above.
-        for column in ("id_lengths", "data_limits", "time_periods"):
+        # their unset-tab default, exactly like the scalar columns above. The fourth
+        # JSON cell is the Options tab's "Select summarization periods" section, whose
+        # unset default is the printed one: By calendar marked, both intervals at month,
+        # By financial period cleared (ch. 14 printed p. 108).
+        for column in ("id_lengths", "data_limits", "time_periods", "summarize_periods"):
             if column not in preference_columns:
                 self.connection.execute(
                     "ALTER TABLE project_administration_preferences"
@@ -1887,7 +1911,7 @@ class SQLiteAdministrationStore:
                       default_activity_duration, invalid_document_types,
                       exception_sites, id_lengths, data_limits, time_periods,
                       online_help_url, online_help_f1_enabled, industry_type,
-                      revision, updated_at, updated_by
+                      revision, updated_at, updated_by, summarize_periods
                FROM project_administration_preferences
                WHERE tenant_id = ? AND project_id = ?""",
             (tenant_id, project_id),
@@ -1921,6 +1945,9 @@ class SQLiteAdministrationStore:
             revision=row[19],
             updated_at=row[20],
             updated_by=row[21],
+            # The section is read last so the twenty indices above keep their meaning for
+            # every existing row and every existing reader.
+            summarize_periods=SummarizePeriods.from_json(row[22]),
         )
 
     def write_preferences(
@@ -1959,8 +1986,8 @@ class SQLiteAdministrationStore:
                         online_help_url, online_help_f1_enabled,
                         industry_type,
                         revision, updated_at,
-                        updated_by)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        updated_by, summarize_periods)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                    ON CONFLICT (tenant_id, project_id) DO UPDATE SET
                        currency = excluded.currency,
                        unit_of_measure = excluded.unit_of_measure,
@@ -1983,7 +2010,8 @@ class SQLiteAdministrationStore:
                        industry_type = excluded.industry_type,
                        revision = excluded.revision,
                        updated_at = excluded.updated_at,
-                       updated_by = excluded.updated_by""",
+                       updated_by = excluded.updated_by,
+                       summarize_periods = excluded.summarize_periods""",
                 (
                     preferences.tenant_id,
                     preferences.project_id,
@@ -2009,6 +2037,7 @@ class SQLiteAdministrationStore:
                     revision,
                     stamp,
                     actor,
+                    preferences.summarize_periods.to_json(),
                 ),
             )
             self._append_audit(
@@ -2044,6 +2073,7 @@ class SQLiteAdministrationStore:
             online_help_url=preferences.online_help_url,
             online_help_f1_enabled=preferences.online_help_f1_enabled,
             industry_type=preferences.industry_type,
+            summarize_periods=preferences.summarize_periods,
             revision=revision,
             updated_at=stamp,
             updated_by=actor,
@@ -3171,6 +3201,7 @@ class PostgresAdministrationStore:
                 online_help_url TEXT NOT NULL DEFAULT 'http://docs.oracle.com/cd/E63417_01_01/client_help/',
                 online_help_f1_enabled INTEGER NOT NULL DEFAULT 0,
                 industry_type TEXT NOT NULL DEFAULT '',
+                summarize_periods TEXT NOT NULL DEFAULT '{}',
                 revision INTEGER NOT NULL,
                 updated_at TEXT NOT NULL,
                 updated_by TEXT NOT NULL,
@@ -3289,6 +3320,11 @@ class PostgresAdministrationStore:
             " EXISTS online_help_f1_enabled INTEGER NOT NULL DEFAULT 0",
             "ALTER TABLE project_administration_preferences ADD COLUMN IF NOT"
             " EXISTS industry_type TEXT NOT NULL DEFAULT ''",
+            # Options tab, "Select summarization periods" section: one JSON cell beside the
+            # three tab cells above it, defaulting to the unset section ch. 14 printed p. 108
+            # describes (By calendar marked, both intervals at month).
+            "ALTER TABLE project_administration_preferences ADD COLUMN IF NOT"
+            " EXISTS summarize_periods TEXT NOT NULL DEFAULT '{}'",
             "ALTER TABLE project_administration_dictionary ADD COLUMN IF NOT"
             " EXISTS parent_entry_id TEXT",
             "ALTER TABLE project_administration_dictionary ADD COLUMN IF NOT"
@@ -3306,7 +3342,7 @@ class PostgresAdministrationStore:
                       default_activity_duration, invalid_document_types,
                       exception_sites, id_lengths, data_limits, time_periods,
                       online_help_url, online_help_f1_enabled, industry_type,
-                      revision, updated_at, updated_by
+                      revision, updated_at, updated_by, summarize_periods
                FROM project_administration_preferences
                WHERE tenant_id = %s AND project_id = %s""",
             (tenant_id, project_id),
@@ -3340,6 +3376,9 @@ class PostgresAdministrationStore:
             revision=row[19],
             updated_at=row[20],
             updated_by=row[21],
+            # The section is read last so the twenty indices above keep their meaning for
+            # every existing row and every existing reader.
+            summarize_periods=SummarizePeriods.from_json(row[22]),
         )
 
     def write_preferences(
@@ -3368,8 +3407,8 @@ class PostgresAdministrationStore:
                     exception_sites, id_lengths, data_limits, time_periods,
                     online_help_url, online_help_f1_enabled,
                     industry_type,
-                    revision, updated_at, updated_by)
-               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                    revision, updated_at, updated_by, summarize_periods)
+               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                ON CONFLICT (tenant_id, project_id) DO UPDATE SET
                    currency = EXCLUDED.currency,
                    unit_of_measure = EXCLUDED.unit_of_measure,
@@ -3392,7 +3431,8 @@ class PostgresAdministrationStore:
                    industry_type = EXCLUDED.industry_type,
                    revision = EXCLUDED.revision,
                    updated_at = EXCLUDED.updated_at,
-                   updated_by = EXCLUDED.updated_by
+                   updated_by = EXCLUDED.updated_by,
+                   summarize_periods = EXCLUDED.summarize_periods
                WHERE project_administration_preferences.revision = %s""",
             (
                 preferences.tenant_id,
@@ -3419,6 +3459,7 @@ class PostgresAdministrationStore:
                 revision,
                 stamp,
                 actor,
+                preferences.summarize_periods.to_json(),
                 expected_revision,
             ),
         )
@@ -3459,6 +3500,7 @@ class PostgresAdministrationStore:
             online_help_url=preferences.online_help_url,
             online_help_f1_enabled=preferences.online_help_f1_enabled,
             industry_type=preferences.industry_type,
+            summarize_periods=preferences.summarize_periods,
             revision=revision,
             updated_at=stamp,
             updated_by=actor,

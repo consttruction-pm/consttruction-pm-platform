@@ -1,0 +1,50 @@
+WS-001   06aa8768     exists_on_server=True full=06aa8768712f err=-
+         subject=
+         linked_prs=[1896] err=-
+           PR#1896  state=MERGED mergedAt=2026-11-13T08:41:51Z landed_squash=06aa8768712f title=docs(web): WS-006 multi-selection re-audit
+             landed_squash_on_local_main=True
+WS-008   cb9e931f     exists_on_server=True full=cb9e931f65ca err=-
+         subject=
+         linked_prs=[1893] err=-
+           PR#1893  state=MERGED mergedAt=2026-11-13T08:18:10Z landed_squash=8c1c386f22e7 title=feat(web): WS-008 responsive workspace and reachable shell shortcuts
+             landed_squash_on_local_main=True
+ACT-018  2b9bec96     exists_on_server=True full=2b9bec966b3c err=-
+         subject=
+         linked_prs=[1827] err=-
+           PR#1827  state=MERGED mergedAt=2026-11-12T16:46:51Z landed_squash=df696a6523b4 title=test(activities): prove 250+ scale and presentation-free schedule inpu
+             landed_squash_on_local_main=True
+ACT-019  2b9bec96     exists_on_server=True full=2b9bec966b3c err=-
+         subject=
+         linked_prs=[1827] err=-
+           PR#1827  state=MERGED mergedAt=2026-11-12T16:46:51Z landed_squash=df696a6523b4 title=test(activities): prove 250+ scale and presentation-free schedule inpu
+             landed_squash_on_local_main=True
+ACT-020  0a56e7a      exists_on_server=True full=0a56e7a29e2b err=-
+         subject=
+         linked_prs=[1790] err=-
+           PR#1790  state=MERGED mergedAt=2026-11-12T10:21:06Z landed_squash=c57e58b6e932 title=feat(activities): Ctrl and Shift multi-row selection
+             landed_squash_on_local_main=True
+ACT-020  8d73a529     exists_on_server=True full=8d73a529e5bb err=-
+         subject=
+         linked_prs=[1892] err=-
+           PR#1892  state=MERGED mergedAt=2026-11-13T07:58:14Z landed_squash=ed6059d503cf title=feat(web): ACT-020 full-project search, counts, selection and scoped C
+             landed_squash_on_local_main=True
+ACT-021  7c4b5a5b     exists_on_server=True full=7c4b5a5bcbce err=-
+         subject=
+         linked_prs=[1894] err=-
+           PR#1894  state=MERGED mergedAt=2026-11-13T08:31:24Z landed_squash=b68452a3910c title=feat(web): ACT-021 activity grid keyboard navigation and roving tab st
+             landed_squash_on_local_main=True
+SCH-006  0147bb5b     exists_on_server=False full= err=gh: No commit found for SHA: 0147bb5b (HTTP 422)
+         subject=
+         linked_prs=[] err=gh: No commit found for SHA: 0147bb5b (HTTP 422)
+SCH-006  185ea04c     exists_on_server=False full= err=gh: No commit found for SHA: 185ea04c (HTTP 422)
+         subject=
+         linked_prs=[] err=gh: No commit found for SHA: 185ea04c (HTTP 422)
+SCH-006  a1648ad9     exists_on_server=False full= err=gh: No commit found for SHA: a1648ad9 (HTTP 422)
+         subject=
+         linked_prs=[] err=gh: No commit found for SHA: a1648ad9 (HTTP 422)
+SCH-006  c117e491d    exists_on_server=True full=c117e491db32 err=-
+         subject=
+         linked_prs=[2412] err=-
+           PR#2412  state=MERGED mergedAt=2026-12-14T13:28:06Z landed_squash=14f229382766 title=test(sch006): read the schedule population line off a painted page
+             landed_squash_on_local_main=True
+DONE

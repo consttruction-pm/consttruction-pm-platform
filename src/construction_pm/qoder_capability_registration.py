@@ -63,6 +63,14 @@ CANONICAL_CAPABILITY_PERMISSIONS = {
     "calendar.working_days.update": "project.write",
     "change.draft_request": "project.write",
     "change.history.read": "project.read",
+    # The coaching tools measure the immutable reference bundle and append only the coach's own
+    # session journal, which the roadmap keeps separate from project data on purpose ("session
+    # progress may be persisted separately", AI_ASSISTANT_V1_CAPABILITY_ROADMAP.md:44). They
+    # therefore answer on the read grant the pre-flight itself needs rather than a project write
+    # that would imply changing a schedule to teach from it.
+    "coaching.progress_record": "project.read",
+    "coaching.session_read": "project.read",
+    "coaching.session_start": "project.read",
     # The compliance surface reads stored data and appends only the checker's own
     # immutable report row, so it answers on the same grant the Project Checker
     # dialog uses (project.read) rather than a write the tool never performs.
@@ -101,6 +109,13 @@ CANONICAL_CAPABILITY_PERMISSIONS = {
     "global_change.execute": "project.write",
     "global_change.preview": "project.read",
     "management.report": "project.read",
+    # The bid tools read the procurement register and the project's own currency rows and
+    # write nothing, so they carry the grant the P0 and Administration read paths themselves
+    # require (PROJECT_READ in BackendP0ApplicationService and AdministrationApplicationService)
+    # rather than a write the comparison never performs.
+    "procurement.bid_compare": "project.read",
+    "procurement.bid_policy_read": "project.read",
+    "procurement.bid_read": "project.read",
     "project.comparison": "project.read",
     "project.data_date.read": "project.read",
     "project.data_date.update": "project.schedule",
@@ -137,6 +152,13 @@ CANONICAL_CAPABILITY_PERMISSIONS = {
     "schedule.health_summary": "project.read",
     "resource.check_availability": "project.read",
     "scenario.simulate_impact": "project.write",
+    # The coordination tools read the Enterprise task register and the project's own grant rows
+    # and write nothing, so they carry PROJECT_READ - the permission the canonical task service
+    # applies to a project read (enterprise_task_application.py:66) - rather than a write that no
+    # assignment, notification or meeting action here performs.
+    "team.briefing_prepare": "project.read",
+    "team.collaboration_roster": "project.read",
+    "team.task_read": "project.read",
     "wbs.tree": "project.read",
 }
 

@@ -34,6 +34,16 @@ from construction_pm.deployment.migrations import (
 )
 
 _STEP_NAME = "ai-action-idempotency-column"
+# Steps 53 to 57 were appended after this one, so a boot from the deployed ledger reports
+# all six in version order.
+_PENDING_NAMES = [
+    _STEP_NAME,
+    "external-application-dictionary",
+    "ai-coaching-session-store",
+    "summarize-store-registers",
+    "project-administration-summarize-periods",
+    "project-summary-register",
+]
 _LEGACY_COLUMNS = 11  # what production answered for ai_action_proposals
 
 
@@ -149,17 +159,25 @@ def test_the_step_is_registered_at_the_tail_of_a_contiguous_registry() -> None:
     assert step.version == 52
     assert step.run is _initialize_ai_action_idempotency_column
     assert step.revision == 1
-    # Step 53 (the external-application dictionary) was appended after this one, so the
-    # claim here is that this register holds its own slot, not that it is the last entry.
+    # Steps 53 (the external-application dictionary, TOOLS-003), 54 (the AI coaching-session
+    # register, #2493), 55 (the summarize store registers, #2481), 56 (the Admin Preferences
+    # summarization-periods cell) and 57 (the summary register) were appended after this one, so the claim
+    # here is that this register holds its own slot, not that it is the last entry.
+    # Rule 2 says a later change arrives as a new version, which is exactly why this step keeps
+    # version 52 rather than being renumbered or re-run.
+    assert PRODUCTION_STEPS[51].version == step.version
     assert PRODUCTION_STEPS[-1].version > step.version
+    assert PRODUCTION_STEPS[-1].name == "project-summary-register"
     assert [entry.version for entry in PRODUCTION_STEPS] == list(
         range(1, len(PRODUCTION_STEPS) + 1)
     )
 
 
 def test_a_database_recorded_through_step_51_applies_the_steps_after_it() -> None:
-    # This is the deployed ledger: fifty-one recorded steps, so both the proposals
-    # idempotency column and the external-application dictionary are still pending.
+    # This is the deployed ledger: fifty-one recorded steps. Steps 53 (the external-application
+    # dictionary), 54 (the AI coaching-session register), 55 (the summarize store registers), 56 (the Admin
+    # Preferences summarization-periods cell) and 57 (the summary register) were appended after this one, so
+    # a boot from the deployed state applies all six pending steps, in version order.
     recorded = [
         (entry.version, entry.name, entry.checksum, None, entry.revision)
         for entry in PRODUCTION_STEPS
@@ -169,11 +187,11 @@ def test_a_database_recorded_through_step_51_applies_the_steps_after_it() -> Non
 
     report = apply_migrations(connection)  # type: ignore[arg-type]
 
-    assert [step["version"] for step in report.applied] == [52, 53]
-    assert [step["name"] for step in report.applied] == [
-        _STEP_NAME,
-        "external-application-dictionary",
-    ]
+    # 53 is the external-application dictionary, 54 the AI coaching-session register, 55 the summarize
+    # store registers, 56 the summarization-periods cell and 57 the summary register; all five are pending
+    # here for the same reason 52 is.
+    assert [step["version"] for step in report.applied] == [52, 53, 54, 55, 56, 57]
+    assert [step["name"] for step in report.applied] == _PENDING_NAMES
     assert not report.failed
     assert report.drift is None, report.drift
     assert sorted(report.already_applied) == list(range(1, 52))
@@ -311,11 +329,8 @@ def test_a_production_shaped_database_starts_answering_proposal_writes() -> None
 
         report = apply_migrations(connection)
 
-        assert [step["version"] for step in report.applied] == [52, 53]
-        assert [step["name"] for step in report.applied] == [
-            _STEP_NAME,
-            "external-application-dictionary",
-        ]
+        assert [step["version"] for step in report.applied] == [52, 53, 54, 55, 56, 57]
+        assert [step["name"] for step in report.applied] == _PENDING_NAMES
         assert not report.failed
         # Nothing about the recorded steps changed, so the boot that repairs the gap
         # reports no drift of any category.

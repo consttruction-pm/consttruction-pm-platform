@@ -1,0 +1,26 @@
+=== silent stub (no chain log) after 87s, exit 3
+launching on wt-2480 head=43a556b5a dirty=0 main commits this head lacks=0
+batch: @echo off
+"C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\python.exe" -u "C:\Users\SAAM FF\AppData\Local\cubi-gates\merge-seq\stub-chain-silent.py" "C:\Users\SAAM FF\AppData\Local\cubi-gates\merge-seq\gates-2480-launchtest-silent.log" > "C:\Users\SAAM FF\AppData\Local\cubi-gates\merge-seq\nohup-launchtest-silent.out" 2>&1
+CREATE rc=0 pid=13104
+ABORT-INCONCLUSIVE: no log within 78 s, but the chain python IS alive (pid 3296). Do NOT launch another name: the rival census above would refuse it anyway, and killing this one costs the queue position it already holds. Read the log later instead.
+check inconclusive branch: OK
+=== logging stub after 16s, exit 0
+launching on wt-2480 head=43a556b5a dirty=0 main commits this head lacks=0
+batch: @echo off
+"C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\python.exe" -u "C:\Users\SAAM FF\AppData\Local\cubi-gates\merge-seq\stub-chain-logging.py" "C:\Users\SAAM FF\AppData\Local\cubi-gates\merge-seq\gates-2480-launchtest-logging.log" > "C:\Users\SAAM FF\AppData\Local\cubi-gates\merge-seq\nohup-launchtest-logging.out" 2>&1
+CREATE rc=0 pid=12216
+stdout captured at C:\Users\SAAM FF\AppData\Local\cubi-gates\merge-seq\nohup-launchtest-logging.out (0 B)
+chain python pid=16896 parent=cmd.exe (wmiprvse means it is outside this shell)
+2026-12-16T14:40:00Z WAIT free=1.20GB load=88%% floor=2.66 streak=0
+LAUNCHED launchtest-logging
+check success branch: OK
+removed test artifact nohup-launchtest-silent.out
+removed test artifact launch-launchtest-silent.cmd
+removed test artifact launch-carried-launchtest-silent.ps1
+removed test artifact gates-2480-launchtest-logging.log
+removed test artifact nohup-launchtest-logging.out
+removed test artifact launch-launchtest-logging.cmd
+removed test artifact launch-carried-launchtest-logging.ps1
+stub pythons left after cleanup: none
+VERDICT: LAUNCHER PROBE BRANCHES PROVEN

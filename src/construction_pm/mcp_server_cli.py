@@ -18,14 +18,20 @@ from .ai_action_read_tools import (
     BaselineVarianceReadDependencies,
     build_baseline_variance_tool,
 )
+from .ai_action_bid_tools import build_bid_dependencies
 from .ai_action_compliance_tools import build_compliance_dependencies
+from .ai_action_coaching_tools import build_coaching_dependencies
 from .ai_action_risk_tools import build_risk_dependencies
+from .ai_action_team_tools import build_team_dependencies
 from .ai_action_report_intelligence_tools import ReportToolDependencies
 from .ai_action_runtime import AIActionRuntimeError
 from .ai_action_tool_registry import build_ai_action_tools
 from .ai_gateway import CapabilityRegistry, UniversalCapabilityGateway
+from .administration_application import AdministrationApplicationService
+from .administration_persistence import SQLiteAdministrationStore
 from .application.authorization import default_project_policy
 from .activity_master_repository import SQLiteActivityMasterRepository
+from .backend_p0.persistence import SQLiteBackendP0Repository
 from .backend_p0.transactions import SQLiteTransactionManager
 from .budget_api import BudgetAPI
 from .budget_application import BudgetApplicationService
@@ -33,6 +39,7 @@ from .budget_persistence import SQLiteBudgetStore
 from .cost_api import CostAPI
 from .cost_application import CostApplicationService
 from .cost_persistence import SQLiteCostStore
+from .enterprise_task_sqlite_repository import SQLiteEnterpriseTaskRepository
 from .form_builder_api import FormBuilderAPI
 from .form_builder_repository import SQLiteFormBuilderRepository
 from .gateway_audit_sqlite import SQLiteGatewayAuditSink
@@ -63,6 +70,7 @@ from .report_organizations import (
 from .report_persistence import SQLiteReportStore
 from .report_schedules import ReportScheduleService, SQLiteReportScheduleStore
 from .risk_persistence import SQLiteRiskStore
+from .coaching_persistence import SQLiteCoachingSessionStore
 from .schedule_input_snapshot_repository import SQLiteScheduleInputSnapshotRepository
 
 
@@ -197,6 +205,44 @@ def main() -> None:
         budget_api=connector_budget_api,
         cost_api=connector_cost_api,
     )
+    # Coaching is the one capability that does not read the engineer's project: it measures the
+    # approved reference bundle and appends its own journal, so it needs the store on the
+    # connection this connector was pointed at and nothing else.
+    connector_coaching = build_coaching_dependencies(
+        session_store=SQLiteCoachingSessionStore(conn),
+        authorization_policy=policy,
+        project_access=project_access,
+    )
+    # Bids are read-only over two registers the platform already owns: the P0 procurement
+    # records and the Admin, Currencies rows. The connector composes the same stores the
+    # P0 and Administration surfaces serve, over the connection it was pointed at, so an
+    # RFQ the engineer issued is what the assistant compares and the exchange rates it
+    # cites are the administrator's own. A project with no quotations answers with the
+    # blocking condition instead of an invented ranking.
+    connector_administration_store = SQLiteAdministrationStore(conn)
+    connector_administration_store.initialize()
+    connector_bid_repository = SQLiteBackendP0Repository(conn)
+    connector_bids = build_bid_dependencies(
+        repository=connector_bid_repository,
+        administration=AdministrationApplicationService(
+            store=connector_administration_store,
+            authorization_policy=policy,
+            transaction_manager=transaction_manager,
+        ),
+        authorization_policy=policy,
+        project_access=project_access,
+    )
+    # The Enterprise task register is the one store whose adapter takes a connection without
+    # running a statement, so unlike the procurement and compliance registers this composes on
+    # the connector too: the assistant briefs the same rows the task API serves, and initialize()
+    # is the explicit CREATE TABLE IF NOT EXISTS every other connector store already calls.
+    connector_tasks = SQLiteEnterpriseTaskRepository(conn)
+    connector_tasks.initialize()
+    connector_teams = build_team_dependencies(
+        tasks=connector_tasks,
+        authorization_policy=policy,
+        project_access=project_access,
+    )
 
     tools = build_ai_action_tools(
         idempotency_store=idempotency_store,
@@ -210,6 +256,9 @@ def main() -> None:
         ),
         compliance=connector_compliance,
         risks=connector_risks,
+        coaching=connector_coaching,
+        bids=connector_bids,
+        teams=connector_teams,
     )
     register_tools_as_capabilities(registry, tools)
 

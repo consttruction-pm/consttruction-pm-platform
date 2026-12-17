@@ -222,10 +222,23 @@ def test_a_database_recorded_through_the_baseline_step_applies_the_columns() -> 
 
     report = apply_migrations(connection)  # type: ignore[arg-type]
 
-    # Steps 48 to 53 (the global change, tracking-layout, leveling-log, OAuth
-    # authorization server, proposals-idempotency and external-application registers) are
-    # pending on the same boot, and the registry runs in version order.
-    assert [step["version"] for step in report.applied] == [47, 48, 49, 50, 51, 52, 53]
+    # Steps 48 to 57 (the global change, tracking-layout, leveling-log, OAuth
+    # authorization server and proposals-idempotency registers, the external-application dictionary, the
+    # AI coaching-session register, the summarize store registers, the summarization-periods cell and the
+    # summary register) are pending on the same boot, and the registry runs in version order.
+    assert [step["version"] for step in report.applied] == [
+        47,
+        48,
+        49,
+        50,
+        51,
+        52,
+        53,
+        54,
+        55,
+        56,
+        57,
+    ]
     assert report.drift is None, report.drift
     assert sorted(report.already_applied) == list(range(1, 47))
     sql = connection.statements()
@@ -311,7 +324,17 @@ def test_a_production_shaped_database_starts_answering_session_reads() -> None:
         report = apply_migrations(connection)
 
         assert [step["version"] for step in report.applied] == [
-            47, 48, 49, 50, 51, 52, 53
+            47,
+            48,
+            49,
+            50,
+            51,
+            52,
+            53,
+            54,
+            55,
+            56,
+            57,
         ]
         assert [step["name"] for step in report.applied] == [
             _STEP_NAME,
@@ -320,7 +343,14 @@ def test_a_production_shaped_database_starts_answering_session_reads() -> None:
             "leveling-log-register",
             "oauth-authorization-server",
             "ai-action-idempotency-column",
+            # Steps 53 (the external-application dictionary), 54 (the AI coaching-session
+            # store), 55 (the summarize-store registers), 56 (the summarization-periods cell)
+            # and 57 (the summary register) also follow.
             "external-application-dictionary",
+            "ai-coaching-session-store",
+            "summarize-store-registers",
+            "project-administration-summarize-periods",
+            "project-summary-register",
         ]
         assert report.drift is None, report.drift
         columns = {

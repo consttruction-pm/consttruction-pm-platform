@@ -140,6 +140,7 @@ import {
   setReportWizardSubject,
   storeReportWizard,
   validateReportWizardDraft,
+  reportWizardReadResult,
   type ReportWizardAction,
   type ReportWizardDraft,
   type ReportWizardPreview,
@@ -159,6 +160,9 @@ import {
   planGroupMove,
   updateReportBatch,
   updateReportGroup,
+  reportBatchesReadResult,
+  reportGroupsReadResult,
+  REPORT_ORGANIZATION_DRAFT_FIELDS,
   type ReportBatchesAction,
   type ReportBatchesDialogState,
   type ReportBatchesDraft,
@@ -177,15 +181,24 @@ import {
   priorityRowAdd,
   priorityRowMove,
   priorityRowRemove,
+  levelResourcesReadResult,
   type LevelResourcesAction,
   type LevelResourcesActionPayload,
   type LevelResourcesDialogState,
 } from "./workspace-level-resources.js";
 import {
+  defaultMonitorThresholdsState,
+  monitorAllThresholds,
+  monitorThresholdsReadResult,
+  type MonitorThresholdsAction,
+  type MonitorThresholdsActionPayload,
+  type MonitorThresholdsDialogState,
+} from "./workspace-monitor-thresholds.js";
+import {
   ALL_PORTFOLIO_KEY,
   loadPortfolioSelection,
-  portfolioDraftKey,
   storePortfolioSelection,
+  portfolioReadResult,
   type PortfolioSelectionDialogState,
 } from "./workspace-portfolio.js";
 import {
@@ -196,6 +209,7 @@ import {
   runSummarize,
   summarizeDraftIssues,
   summarizeScopeOfCommand,
+  summarizeReadResult,
   type SummarizeAction,
   type SummarizeActionPayload,
   type SummarizeDialogState,
@@ -245,6 +259,7 @@ import {
   publishSnapshotDocument,
   trackingPublishRows,
   trackingLayoutSections,
+  publishLayoutsReadResult,
   type PublishLayoutColumn,
   type PublishLayoutKind,
   type PublishLayoutRow,
@@ -307,7 +322,7 @@ import {
   type FindCriteria,
   type FindHit,
 } from "./workspace-find.js";
-import { mountWorkspaceThresholdsPage } from "./workspace-thresholds.js";
+import { loadThresholds, mountWorkspaceThresholdsPage } from "./workspace-thresholds.js";
 import { mountWorkspaceIssuesPage, requestIssueReveal } from "./workspace-issues.js";
 import { mountWorkspaceDocumentsPage } from "./workspace-documents.js";
 import { loadBaselineActivityDates, loadBaselines, loadScheduleDataDate, mountWorkspaceCostPage, type BaselineRecord } from "./workspace-cost.js";
@@ -661,6 +676,11 @@ let reportBatchesLoading = false;
 let levelResourcesState: LevelResourcesDialogState | null = null;
 let levelResourcesKey = "";
 let levelResourcesLoading = false;
+// CB-39 layer 1: Tools > Monitor Thresholds (Help v26 printed p.103 of 187). Host state, not DOM
+// state: the dialog reports the register read and the batch result it was given, so a repaint cannot
+// leave it showing a window or a count the store does not hold.
+let monitorThresholdsState: MonitorThresholdsDialogState | null = null;
+let monitorThresholdsLoading = false;
 // File > Select Project Portfolio (Help v26 Alt-F, L): the session's portfolio contract, the
 // radio the user is on, and whether a read is already in flight. Host-owned like every other
 // dialog state, because the shell never fetches.
@@ -2134,6 +2154,19 @@ function captureWorkspaceDrafts(container: HTMLElement): WorkspaceDraft[] {
     // the previous render would leave the form holding a code the dictionary now
     // refuses as a duplicate.
     if (owningDialog === "resource-codes" || owningDialog === "project-codes") return;
+    // Monitor Thresholds owns its three controls through the stored draft instead: every submit
+    // folds the whole form into it (`readMonitorThresholdsForm`) and the register read replaces the
+    // records, so the DOM is never the authority for these names. Reviving the captured value is what
+    // let a stale pair survive a choice change - the CB-37 witness class, measured not theorised.
+    if (owningDialog === "monitor-thresholds") return;
+    // The two report outlines own these controls through their draft instead: every action folds the whole
+    // form back into it (`readReportGroupsForm` / `readReportBatchesForm`), and each family's read-result
+    // rule replaces that draft, so the DOM is never the authority for these names. Capturing them revives
+    // the rename a read just ended - Help p.127 words it as a double-click on a row of the register
+    // (`pages.txt:34621`) and p.27 the batch rename the same way (`:29452`) - which is exactly what witness
+    // run 4 measured: the reopened Report Groups window still held the half-typed name.
+    if ((owningDialog === "report-groups" || owningDialog === "report-batches") &&
+      REPORT_ORGANIZATION_DRAFT_FIELDS.includes(field.name)) return;
     if (field instanceof HTMLInputElement && ["hidden", "file", "submit", "button", "reset"].includes(field.type)) return;
     const key = workspaceDraftKey(field);
     if (!key.split("::")[1]) return;
@@ -2157,6 +2190,15 @@ function restoreWorkspaceDrafts(container: HTMLElement, drafts: readonly Workspa
     if (field.matches('dialog[data-desktop-dialog="summarize"] input[name="summarizeScope"]')) return;
     // See the capture above: the code-dictionary forms are host state, not DOM.
     if (owningDialog === "resource-codes" || owningDialog === "project-codes") return;
+    // Monitor Thresholds owns its three controls through the stored draft instead: every submit
+    // folds the whole form into it (`readMonitorThresholdsForm`) and the register read replaces the
+    // records, so the DOM is never the authority for these names. Reviving the captured value is what
+    // let a stale pair survive a choice change - the CB-37 witness class, measured not theorised.
+    if (owningDialog === "monitor-thresholds") return;
+    // And the same reason for the two report outlines: a read that ends the inline rename must reach the
+    // element, instead of being overdrawn by the value the previous render still held.
+    if ((owningDialog === "report-groups" || owningDialog === "report-batches") &&
+      REPORT_ORGANIZATION_DRAFT_FIELDS.includes(field.name)) return;
     const draft = remaining.get(workspaceDraftKey(field));
     if (!draft) return;
     field.value = draft.value;
@@ -4241,17 +4283,11 @@ function renderApp(
     reportWizardReopen();
     try {
       const loaded = await loadReportWizardModel(aiTransport, state.context);
-      reportWizardState = loaded.ok
-        ? {
-            step: "subject",
-            draft: defaultReportWizardDraft(state.context.project_id),
-            catalogue: loaded.catalogue,
-            reports: loaded.reports,
-            preview: null,
-            busy: false,
-            error: null,
-          }
-        : { ...currentReportWizardState(), catalogue: null, reports: [], busy: false, error: loaded.error };
+      // The wizard's own read-result rule: a read starts at the subject step with an empty
+      // draft and no preview, and a failed read cannot leave a previous visit's preview up.
+      reportWizardState = reportWizardReadResult(currentReportWizardState(), loaded.ok
+        ? { ok: true, catalogue: loaded.catalogue, reports: loaded.reports, seed: state.context.project_id }
+        : { ok: false, error: loaded.error });
     } finally {
       reportWizardLoading = false;
       reportWizardReopen();
@@ -4404,15 +4440,7 @@ function renderApp(
     publishLayoutsReopen(kind);
     try {
       const read = await readPublishLayoutRows(kind);
-      storePublishLayouts(kind, {
-        ...currentPublishLayouts(kind),
-        rows: read.rows,
-        // Rows the register no longer holds are dropped from the picks, so the Select
-        // button can never name a layout the server does not have.
-        draft: { ...currentPublishLayouts(kind).draft, selected: currentPublishLayouts(kind).draft.selected.filter((id) => read.rows.some((row) => row.id === id)) },
-        busy: false,
-        error: read.error,
-      });
+      storePublishLayouts(kind, publishLayoutsReadResult(currentPublishLayouts(kind), read));
     } finally {
       publishLayoutsLoading[kind] = false;
       publishLayoutsReopen(kind);
@@ -4655,9 +4683,7 @@ function renderApp(
     reportGroupsReopen();
     try {
       const loaded = await loadReportGroups(aiTransport, state.context);
-      reportGroupsState = loaded.ok
-        ? { groups: loaded.groups, draft: currentReportGroupsState().draft, busy: false, error: null, loaded: true }
-        : { ...currentReportGroupsState(), busy: false, error: loaded.error, loaded: false };
+      reportGroupsState = reportGroupsReadResult(currentReportGroupsState(), loaded);
     } finally {
       reportGroupsLoading = false;
       reportGroupsReopen();
@@ -4796,27 +4822,104 @@ function renderApp(
     levelResourcesReopen();
     try {
       const catalogue = await loadLevelResourcesCatalogue(aiTransport, state.context);
-      const previous = currentLevelResourcesState();
-      levelResourcesState = {
-        catalogue,
-        draft: previous.loaded ? previous.draft : defaultLevelResourcesDraft(catalogue),
-        busy: false,
-        error: null,
-        loaded: true,
-        result: previous.result,
-        runError: previous.runError,
-      };
+      levelResourcesState = levelResourcesReadResult(currentLevelResourcesState(), { ok: true, catalogue });
     } catch (error) {
-      levelResourcesState = {
-        ...currentLevelResourcesState(),
-        busy: false,
+      levelResourcesState = levelResourcesReadResult(currentLevelResourcesState(), {
+        ok: false,
         error: error instanceof Error ? error.message : "LEVEL_RESOURCES_UNAVAILABLE",
-        loaded: false,
-      };
+      });
     } finally {
       levelResourcesLoading = false;
       levelResourcesReopen();
     }
+  };
+  /**
+   * Monitor Thresholds host half (Help v26 printed p.103 of 187, procedure printed p.46 of 61).
+   * Opening reads the open project's threshold register; Monitor posts one immutable run per active
+   * threshold through the shipped contract and then re-reads, so the dialog's counts come from the
+   * store rather than from what the client hoped to write. A refusal keeps its code: the window
+   * names the threshold that did not run instead of showing a batch that silently missed it.
+   */
+  const monitorThresholdsReopen = () => {
+    renderAppPreservingDrafts(container, state, persistence);
+    openDesktopDialog(desktopHost, "monitor-thresholds", { notify: false });
+  };
+  const currentMonitorThresholdsState = (): MonitorThresholdsDialogState =>
+    monitorThresholdsState ?? defaultMonitorThresholdsState();
+  const openMonitorThresholds = async (): Promise<void> => {
+    if (monitorThresholdsLoading) {
+      monitorThresholdsReopen();
+      return;
+    }
+    await applyMonitorThresholds("reload", { draft: currentMonitorThresholdsState().draft });
+  };
+  const applyMonitorThresholds = async (
+    action: MonitorThresholdsAction,
+    payload: MonitorThresholdsActionPayload,
+  ): Promise<void> => {
+    const current = currentMonitorThresholdsState();
+    const draft = payload.draft ?? current.draft;
+    // One read or batch at a time: a second submit while the first is in flight is folded into the
+    // stored draft so the choice the user just made is the one the next repaint shows.
+    if (monitorThresholdsLoading || current.busy) {
+      monitorThresholdsState = { ...current, draft };
+      return;
+    }
+    if (action === "reload") {
+      monitorThresholdsLoading = true;
+      monitorThresholdsState = { ...current, draft, busy: true, error: null };
+      monitorThresholdsReopen();
+      const reloaded = await loadThresholds(aiTransport, state.context);
+      monitorThresholdsState = monitorThresholdsReadResult(current, reloaded.ok
+        ? { ok: true, records: reloaded.data, draft }
+        : { ok: false, error: reloaded.error.code, draft });
+      monitorThresholdsLoading = false;
+      monitorThresholdsReopen();
+      return;
+    }
+    if (current.records === null) {
+      // The register read has not landed yet. Running now would report a batch of zero thresholds as
+      // a pass, so the window says what is missing instead.
+      monitorThresholdsState = { ...current, draft, error: "THRESHOLDS_NOT_LOADED" };
+      monitorThresholdsReopen();
+      return;
+    }
+    monitorThresholdsState = { ...current, draft, busy: true, error: null, progress: null };
+    monitorThresholdsReopen();
+    const run = await monitorAllThresholds(
+      aiTransport,
+      state.context,
+      current.records,
+      draft,
+      (done, total) => {
+        monitorThresholdsState = {
+          ...(monitorThresholdsState ?? current),
+          progress: { done, total },
+        };
+        monitorThresholdsReopen();
+      },
+    );
+    if (!run.ok) {
+      // Nothing was written, so the previous run's outcome stays on screen: it still describes a
+      // batch that happened, and replacing it with an empty block would read as "monitored nothing".
+      monitorThresholdsState = {
+        ...current,
+        draft,
+        busy: false,
+        error: run.error.code,
+        progress: null,
+      };
+      monitorThresholdsReopen();
+      return;
+    }
+    // Re-read so the register the dialog counts is the register the server now holds: a monitored
+    // threshold can raise an issue, and a count read from the pre-run list would be stale on repaint.
+    const reread = await loadThresholds(aiTransport, state.context);
+    monitorThresholdsState = monitorThresholdsReadResult(current, reread.ok
+      ? { ok: true, records: reread.data, draft, result: run.data }
+      : { ok: false, error: reread.error.code, draft, result: run.data });
+    monitorThresholdsLoading = false;
+    monitorThresholdsReopen();
   };
   const applyLevelResources = async (action: LevelResourcesAction, payload: LevelResourcesActionPayload): Promise<void> => {
     const current = currentLevelResourcesState();
@@ -4934,20 +5037,12 @@ function renderApp(
     portfolioReopen();
     try {
       const selection = await loadPortfolioSelection(aiTransport, state.context);
-      portfolioState = {
-        selection,
-        draftKey: portfolioDraftKey(selection, currentPortfolioState()),
-        busy: false,
-        loaded: true,
-        error: null,
-      };
+      portfolioState = portfolioReadResult(currentPortfolioState(), { ok: true, selection });
     } catch (error) {
-      portfolioState = {
-        ...currentPortfolioState(),
-        busy: false,
-        loaded: false,
+      portfolioState = portfolioReadResult(currentPortfolioState(), {
+        ok: false,
         error: error instanceof Error ? error.message : "PORTFOLIO_SELECTION_UNAVAILABLE",
-      };
+      });
     } finally {
       portfolioLoading = false;
       portfolioReopen();
@@ -5035,25 +5130,12 @@ function renderApp(
     summarizeReopen();
     try {
       const catalogue = await loadSummarizeCatalogue(aiTransport, state.context);
-      const loaded = currentSummarizeState();
-      summarizeState = {
-        catalogue,
-        // A first read prefills the ceiling from the register's own stored state; a
-        // reload keeps what the user typed.
-        draft: loaded.loaded ? loaded.draft : defaultSummarizeDraft(catalogue, requestedScope),
-        busy: false,
-        error: null,
-        loaded: true,
-        result: loaded.result,
-        runError: loaded.runError,
-      };
+      summarizeState = summarizeReadResult(currentSummarizeState(), requestedScope, { ok: true, catalogue });
     } catch (error) {
-      summarizeState = {
-        ...currentSummarizeState(),
-        busy: false,
+      summarizeState = summarizeReadResult(currentSummarizeState(), requestedScope, {
+        ok: false,
         error: error instanceof Error ? error.message : "SUMMARIZE_CATALOGUE_UNAVAILABLE",
-        loaded: false,
-      };
+      });
     } finally {
       summarizeLoading = false;
       summarizeReopen();
@@ -5146,9 +5228,7 @@ function renderApp(
     reportBatchesReopen();
     try {
       const loaded = await loadReportBatchModel(aiTransport, state.context);
-      reportBatchesState = loaded.ok
-        ? { batches: loaded.batches, reports: loaded.reports, draft: currentReportBatchesState().draft, results: currentReportBatchesState().results, busy: false, error: null, loaded: true }
-        : { ...currentReportBatchesState(), busy: false, error: loaded.error, loaded: false };
+      reportBatchesState = reportBatchesReadResult(currentReportBatchesState(), loaded);
     } finally {
       reportBatchesLoading = false;
       reportBatchesReopen();
@@ -5342,6 +5422,11 @@ function renderApp(
       // files this session wrote. Without this pass the dialogs show their loading state.
       publishActivityLayouts: currentPublishLayouts("activity"),
       publishTrackingLayouts: currentPublishLayouts("tracking"),
+      // Tools > Monitor Thresholds: the register the host read on open, the stored draft and the
+      // last batch's result. Witness run 4 caught this pass missing - the host did read the register
+      // and did store the answer, but the renderer never received it, so the dialog kept painting
+      // "Loading the project's thresholds…" with Monitor disabled forever.
+      monitorThresholds: currentMonitorThresholdsState(),
       // Enterprise > Resource Codes / Project Codes: the dictionary the host read
       // and the create draft each window is holding. Without this pass the dialogs
       // show their loading state forever.
@@ -5480,6 +5565,9 @@ function renderApp(
         if (name === "report-groups") void openReportGroups();
         if (name === "report-batches") void openReportBatches();
         if (name === "level-resources") void openLevelResources();
+        // Tools > Monitor Thresholds reads the register on open, so the dialog never counts a
+        // threshold the store does not hold.
+        if (name === "monitor-thresholds") void openMonitorThresholds();
         if (name === "select-portfolio") void openPortfolioPicker();
         if (name === "summarize") void openSummarize();
         // Tools > Publish > Activity Layouts / Tracking Layouts read their own register on
@@ -5505,6 +5593,9 @@ function renderApp(
       },
       onLevelResources: (action, payload) => {
         void applyLevelResources(action, payload);
+      },
+      onMonitorThresholds: (action, payload) => {
+        void applyMonitorThresholds(action, payload);
       },
       onPortfolio: (action, payload) => {
         void applyPortfolioSelection(action, payload);

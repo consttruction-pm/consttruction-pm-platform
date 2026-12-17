@@ -1,0 +1,6 @@
+merge 6e9c762d0 | first parent cf7df3c0b (branch) | second parent fa6d97304 (main)
+unit paths at the previous main: 42 (product 11, evidence 31) | main's new delta: 43
+unit blobs identical across the merge: 42 of 42 | differing: 0
+main-side paths the merge adopted verbatim: 43 | already equal on both sides: 0 | branch side kept: 0
+control: a unit path does NOT equal main's version of it: True
+VERDICT: MERGE LOSSLESS (unit blobs intact, main's content visibly arrived)

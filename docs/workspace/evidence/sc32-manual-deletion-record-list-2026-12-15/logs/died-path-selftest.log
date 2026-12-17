@@ -1,0 +1,17 @@
+start 2026-12-16T16:10:52Z tree=e801fc8629f6d703d2b49103034c541f76e7cb30
+head 43a556b5affdbbe5ec3af00224b9d7c6728a6f61 dirty=no
+origin/main 98d224a50 inside this head: no (main commits this head lacks: 1)
+main above this head: 17 path(s) since the merge base, of which non-docs 0 []
+NOTE docs-only lag accepted: 17 documentation path(s) sit above the measured head, the tier the gate renderer already allows and the carry comment states in prose
+leg binaries: A=C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\python.exe | E=C:\Program Files\nodejs\npm.CMD | F=C:\Program Files\nodejs\npx.CMD | G=C:\Program Files\nodejs\npm.CMD
+2026-12-16T16:10:53Z WAIT free=2.34GB load=70% floor=2.66 streak=0
+DIED 2026-12-16T16:10:53Z after 7 log lines, 1 of them WAIT
+Traceback (most recent call last):
+  File "C:\Users\SAAM FF\AppData\Local\cubi-gates\merge-seq\mutant-died-carried8.py", line 265, in <module>
+    _rc = main()
+  File "C:\Users\SAAM FF\AppData\Local\cubi-gates\merge-seq\mutant-died-carried8.py", line 206, in main
+    f = wait_window()
+  File "C:\Users\SAAM FF\AppData\Local\cubi-gates\merge-seq\mutant-died-carried8.py", line 73, in wait_window
+    raise RuntimeError('planted: the queue died here')
+RuntimeError: planted: the queue died here
+EXIT rc=9

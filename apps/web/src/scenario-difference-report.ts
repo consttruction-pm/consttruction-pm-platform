@@ -28,7 +28,7 @@
  * output to an HTML file, zoom, close) and the continuous sheet they act on. The gap is
  * recorded in docs/audit/fix-log-scenario.md rather than papered over with dead buttons.
  */
-import type { ScenarioMergeGridRow, ScenarioMergeResponse } from "./scenario-api.js";
+import type { ScenarioManualDeletionRecord, ScenarioMergeGridRow, ScenarioMergeResponse } from "./scenario-api.js";
 import {
   DEFAULT_PAGE_SETUP,
   PAGE_SETUP_PERCENT_LIMITS,
@@ -39,7 +39,12 @@ import {
   type PageSetup,
 } from "./workspace-page-setup.js";
 import { getWorkspaceLocaleDirection, translateWorkspaceUiText } from "./workspace-localization.js";
-import { notAppliedReasonText } from "./scenario-reasons.js";
+import {
+  manualDeletionHeading,
+  manualDeletionRecordKey,
+  manualDeletionRecordLabels,
+  notAppliedReasonText,
+} from "./scenario-reasons.js";
 import type { WorkspaceLocale } from "./workspace-model.js";
 import type { ScenarioMergeDraft, ScenarioMergeGroupBy } from "./scenario-merge-dialog.js";
 
@@ -178,6 +183,9 @@ export type DifferenceReport = {
   reflectionProjectId: string;
   sourceProjectId: string;
   schedulingFieldsApplied: readonly string[];
+  /** The records the merge leaves in the source, in the plan's own order. Bands can be collapsed;
+   *  this list cannot, which is what makes it the complete statement of the hand work. */
+  manualDeletions: readonly ScenarioManualDeletionRecord[];
   bands: readonly ReportBand[];
   /** Every row in document order, collapsed bands included, so a count never lies. */
   rows: readonly ReportRow[];
@@ -187,6 +195,7 @@ export type DifferenceReport = {
     visibleDifferences: number;
     markedActivities: number;
     notApplied: number;
+    manualDeletions: number;
     byStatus: Readonly<Record<string, number>>;
   };
 };
@@ -256,6 +265,7 @@ export function buildDifferenceReport(
     reflectionProjectId: response.reflection.project_id,
     sourceProjectId: response.source.project_id,
     schedulingFieldsApplied: response.scheduling_fields_applied,
+    manualDeletions: Object.freeze([...response.manual_deletion_required]),
     bands: Object.freeze(bands),
     rows: Object.freeze(rows),
     counts: Object.freeze({
@@ -266,6 +276,7 @@ export function buildDifferenceReport(
         rows.filter((row) => row.mergeMarked && row.carriesBox).map((row) => row.activityId),
       ).size,
       notApplied: rows.filter((row) => row.notApplied).length,
+      manualDeletions: new Set(response.manual_deletion_required.map(manualDeletionRecordKey)).size,
       byStatus: Object.freeze(byStatus),
     }),
   });
@@ -397,6 +408,10 @@ export type ReportUi = {
   notAppliedLabel: string;
   /** The service's sentence for a row it will not apply, read in the interface language. */
   reasonText: (reason: string) => string;
+  /** The line above the printed work order; it counts the plan's list, which no band can hide. */
+  manualDeletionHeading: (count: number) => string;
+  /** Each record the merge leaves in the source, named the way the operator has to look it up. */
+  manualDeletionRecords: (records: readonly ScenarioManualDeletionRecord[]) => readonly string[];
   /** p.112-113: the scheduling fields the merge may still move, though they are not listed. */
   schedulingNote: string;
   emptyReport: string;
@@ -438,6 +453,8 @@ export function reportLabels(locale: string): ReportUi {
     runLabel: t(locale, "Preview run", "اجرای پیش‌نمایش"),
     notAppliedLabel: t(locale, "not applied", "اعمال نشد"),
     reasonText: (reason) => notAppliedReasonText(locale, reason),
+    manualDeletionHeading: (count) => manualDeletionHeading(locale, count),
+    manualDeletionRecords: (records) => manualDeletionRecordLabels(locale, records),
     schedulingNote: t(
       locale,
       "Scheduling date fields are not listed here but may be updated when the changes are merged.",
@@ -601,9 +618,30 @@ const REPORT_STYLES = [
   ".cp-report-collapsed{font-size:11px;font-style:italic;color:#444;margin:2px 0;}",
   ".cp-report-not-applied{color:#7a0000;}",
   ".cp-report-not-applied-reason{display:block;color:#7a0000;font-size:10px;margin-top:2px;}",
+  ".cp-report-manual-deletion{margin-top:12px;}",
+  ".cp-report-manual-deletion ul{margin:2px 0 0;padding-inline-start:18px;font-size:11px;}",
+  ".cp-report-manual-deletion li{page-break-inside:avoid;}",
   ".cp-report-merge{text-align:center;width:3em;}",
   "footer{margin-top:14px;font-size:10px;color:#444;}",
 ].join("\n");
+
+/**
+ * The printed work order: the records a merge leaves in the source, listed outside the bands.
+ *
+ * Every band can be collapsed, and the sheet asks the operator to do that before printing; a
+ * collapsed band puts one italic line where its rows were. A refused record whose only carrier is
+ * such a row would vanish from the paper the operator carries back to the source project, so the
+ * plan's own list is printed once after the bands, whatever their state. It is deliberately not in
+ * the tab-delimited copy: that one is the grid, and a header row of six columns cannot take a list.
+ */
+function manualDeletionSection(report: DifferenceReport, ui: ReportUi): string {
+  const labels = ui.manualDeletionRecords(report.manualDeletions);
+  if (!labels.length) return "";
+  return `<section class="cp-report-manual-deletion" data-report-manual-deletion>
+    <h2>${esc(ui.manualDeletionHeading(labels.length))}</h2>
+    <ul>${labels.map((label) => `<li data-report-manual-deletion-record>${esc(label)}</li>`).join("")}</ul>
+  </section>`;
+}
 
 /**
  * The printable document. It is a whole HTML document because the preview surface feeds it
@@ -690,6 +728,7 @@ ${report.schedulingFieldsApplied.length
 </header>
 <main>
 ${body}
+${manualDeletionSection(report, ui)}
 </main>
 <footer>${esc(report.contract)} · run ${esc(report.runId)}</footer>
 </body>

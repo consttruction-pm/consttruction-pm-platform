@@ -20,6 +20,10 @@ from .ai_action_activity_tools import (
     build_activity_update_tool,
 )
 from .ai_action_baseline_tools import build_baseline_capture_tool
+from .ai_action_bid_tools import (
+    BidToolDependencies,
+    build_bid_tools,
+)
 from .ai_action_calendar_tools import build_activity_calendar_assign_tool
 from .ai_action_comparison_tools import (
     ProjectComparisonDependencies,
@@ -48,6 +52,10 @@ from .ai_action_read_tools import (
 from .ai_action_change_tools import (
     build_draft_change_request_tool,
 )
+from .ai_action_coaching_tools import (
+    CoachingToolDependencies,
+    build_coaching_tools,
+)
 from .ai_action_compliance_tools import (
     ComplianceToolDependencies,
     build_compliance_tools,
@@ -58,6 +66,10 @@ from .ai_action_field_tools import (
 from .ai_action_risk_tools import (
     RiskToolDependencies,
     build_risk_tools,
+)
+from .ai_action_team_tools import (
+    TeamToolDependencies,
+    build_team_tools,
 )
 from .ai_action_scenario_tools import (
     ScenarioSimulationDependencies,
@@ -273,6 +285,9 @@ def build_ai_action_tools(
     report_intelligence: ReportToolDependencies | None = None,
     compliance: ComplianceToolDependencies | None = None,
     risks: RiskToolDependencies | None = None,
+    coaching: CoachingToolDependencies | None = None,
+    bids: BidToolDependencies | None = None,
+    teams: TeamToolDependencies | None = None,
 ) -> tuple[AIActionToolDefinition, ...]:
     """Build every tool whose authoritative boundary this deployment supplies.
 
@@ -595,6 +610,41 @@ def build_ai_action_tools(
                 transaction_manager=transaction_manager,
             )
         )
+    if coaching is not None:
+        # Coaching measures the read-only reference bundle and appends only the coach's own
+        # journal, so it joins the registry beside the compliance and risk surfaces rather than
+        # waiting behind an approval the operation does not need.
+        tools.extend(
+            build_coaching_tools(
+                dependencies=coaching,
+                idempotency_store=idempotency_store,
+                transaction_manager=transaction_manager,
+            )
+        )
+    if bids is not None:
+        # Bid comparison reads the procurement record store and the currency rows through the
+        # one authorization policy the Gateway already checked, so a deployment that composed the
+        # two surfaces from different policies would have the tool refuse the grant mid-read.
+        # Nothing is written, so there is no journal read-back to tie to the transaction.
+        tools.extend(
+            build_bid_tools(
+                dependencies=bids,
+                idempotency_store=idempotency_store,
+                transaction_manager=transaction_manager,
+            )
+        )
+    if teams is not None:
+        # The coordination tools read the Enterprise task register the project window already
+        # serves, so an assistant brief and a window edit cannot disagree about a status. Both
+        # task repositories take a connection without running a statement, which is why this
+        # surface composes on the deployed runtime where the SQLite-only registers cannot.
+        tools.extend(
+            build_team_tools(
+                dependencies=teams,
+                idempotency_store=idempotency_store,
+                transaction_manager=transaction_manager,
+            )
+        )
 
     if not tools:
         raise AIActionRuntimeError("AI_ACTION_TOOL_REGISTRY_EMPTY")
@@ -614,8 +664,10 @@ def build_ai_action_tools(
 __all__ = [
     "ActivityDeleteDependencies",
     "BaselineVarianceReadDependencies",
+    "BidToolDependencies",
     "CalendarReadDependencies",
     "CalendarWorkingDaysUpdateDependencies",
+    "CoachingToolDependencies",
     "ComplianceToolDependencies",
     "DataDateReadDependencies",
     "DataDateUpdateDependencies",

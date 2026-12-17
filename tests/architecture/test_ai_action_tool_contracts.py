@@ -31,6 +31,21 @@ from construction_pm.ai_action_activity_tools import (
 from construction_pm.ai_action_comparison_tools import (
     ProjectComparisonDependencies,
 )
+from construction_pm.ai_action_coaching_tools import build_coaching_dependencies
+from construction_pm.ai_action_team_tools import (
+    TEAM_TOOL_NAMES,
+    build_team_dependencies,
+)
+from construction_pm.enterprise_task_sqlite_repository import (
+    SQLiteEnterpriseTaskRepository,
+)
+from construction_pm.ai_action_bid_tools import (
+    BID_TOOL_NAMES,
+    build_bid_dependencies,
+)
+from construction_pm.administration_application import AdministrationApplicationService
+from construction_pm.administration_persistence import SQLiteAdministrationStore
+from construction_pm.backend_p0.persistence import SQLiteBackendP0Repository
 from construction_pm.ai_action_form_tools import FormToolDependencies
 from construction_pm.ai_action_report_intelligence_tools import (
     REPORT_TOOL_NAMES,
@@ -48,6 +63,7 @@ from construction_pm.application.authorization import (
     default_project_policy,
 )
 from construction_pm.backend_p0.transactions import SQLiteTransactionManager
+from construction_pm.coaching_persistence import SQLiteCoachingSessionStore
 from construction_pm.ai_gateway import CapabilityRegistry
 from construction_pm.form_builder_api import FormBuilderAPI
 from construction_pm.form_builder_repository import SQLiteFormBuilderRepository
@@ -169,6 +185,34 @@ def _compose_connector_tools(tmp_path: Path) -> tuple[AIActionToolDefinition, ..
         project_comparison=comparison,
         form_tools=forms,
         report_intelligence=reports,
+        # The connector composes coaching over the journal store on its own connection, which is
+        # the composition this guard has to see: coaching needs no project register, so it is the
+        # one family the connector builds from a store alone.
+        coaching=build_coaching_dependencies(
+            session_store=SQLiteCoachingSessionStore(connection),
+            authorization_policy=policy,
+            project_access=project_access,
+        ),
+        # Bids are the other family the connector builds itself, over the procurement register and
+        # the currency rows on the connection Qoder pointed it at.
+        # The task register is the one Enterprise store whose adapter takes a connection without
+        # running a statement, so the connector composes the coordination family too; the same
+        # three ids must reach the host that launches this server.
+        teams=build_team_dependencies(
+            tasks=_initialise(SQLiteEnterpriseTaskRepository(connection)),
+            authorization_policy=policy,
+            project_access=project_access,
+        ),
+        bids=build_bid_dependencies(
+            repository=SQLiteBackendP0Repository(connection),
+            administration=AdministrationApplicationService(
+                _initialise(SQLiteAdministrationStore(connection)),
+                policy,
+                transaction_manager,
+            ),
+            authorization_policy=policy,
+            project_access=project_access,
+        ),
     )
 
 
@@ -243,6 +287,32 @@ class TestTheCompositionsExposeRealCapabilities:
         for surface in ("app", "connector"):
             names = {tool.tool_name for tool in composed[surface]}
             assert set(REPORT_TOOL_NAMES) <= names, f"{surface} composes {sorted(names)}"
+
+    def test_both_surfaces_expose_the_bid_comparison_ids(self, composed) -> None:
+        # compare_contractor_bids reaches the user through the native assistant and through the
+        # connector Qoder launches, so an id present only in the roadmap document is a failure.
+        for surface in ("app", "connector"):
+            names = {tool.tool_name for tool in composed[surface]}
+            assert set(BID_TOOL_NAMES) <= names, f"{surface} composes {sorted(names)}"
+
+    def test_both_surfaces_expose_the_team_coordination_ids(self, composed) -> None:
+        # coordinate_team_tasks is one capability line: the assistant surface and the connector must
+        # both carry the three ids, and neither may arrive with a write the acceptance boundary
+        # holds back. The task repositories take a connection without running a statement, which is
+        # why this family composes on the deployed runtime where procurement cannot.
+        for surface in ("app", "connector"):
+            names = {tool.tool_name for tool in composed[surface]}
+            assert set(TEAM_TOOL_NAMES) <= names, f"{surface} composes {sorted(names)}"
+        by_name = {
+            tool.tool_name: tool
+            for tool in (*composed["app"], *composed["connector"])
+            if tool.tool_name in TEAM_TOOL_NAMES
+        }
+        assert set(by_name) == set(TEAM_TOOL_NAMES)
+        for name, tool in sorted(by_name.items()):
+            assert tool.action == "read", f"{name} presents {tool.action} as a read"
+            assert tool.requires_human_approval is False, name
+            assert canonical_permission_for(name) == "project.read", name
 
     def test_the_assistant_reports_the_tools_it_composes(self, composed) -> None:
         # ``/health`` publishes these names, so a definition object leaking into

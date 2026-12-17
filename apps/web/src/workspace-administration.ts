@@ -145,6 +145,40 @@ export function activityDurationDefault(
   return unit ? { count: parts.count, unit } : null;
 }
 
+/**
+ * Admin, Preferences, Options tab, "Select summarization periods" — ch. 11 printed p. 9 of 31 and
+ * ch. 14 printed p. 108 of 187. The page calls the section "global summarization options for storing
+ * resource spreads at the activity and resource levels": the two checkboxes decide whether a
+ * Tools, Summarize run stores spreads at all, and the two selects give the same day two widths —
+ * the WBS Level field is "for storing summarized activity data" and the Resource/Role Assignment
+ * Level field is "for storing summarized resource data". All four belong to the one row the
+ * summarize route reads, so they travel together.
+ */
+export type SummarizePeriodsSection = {
+  byCalendar: boolean;
+  byFinancialPeriod: boolean;
+  wbsInterval: string;
+  resourceInterval: string;
+};
+
+/** The interval vocabulary ch. 11 printed p. 9 prints as examples ("such as week or month"). */
+export const SUMMARIZE_PERIOD_INTERVALS = ["day", "week", "month", "year"] as const;
+
+const SUMMARIZE_PERIOD_INTERVAL_LABELS: Record<string, { en: string; fa: string }> = {
+  day: { en: "Day", fa: "روز" },
+  week: { en: "Week", fa: "هفته" },
+  month: { en: "Month", fa: "ماه" },
+  year: { en: "Year", fa: "سال" },
+};
+
+/** Ch. 14 printed p. 108 marks By calendar and prints no default sentence for the other three. */
+export const SUMMARIZE_PERIODS_DEFAULT: SummarizePeriodsSection = {
+  byCalendar: true,
+  byFinancialPeriod: false,
+  wbsInterval: "month",
+  resourceInterval: "month",
+};
+
 export type AdminPreferences = {
   currency: string;
   unitOfMeasure: string;
@@ -163,6 +197,8 @@ export type AdminPreferences = {
   defaultActivityDuration: string;
   /** ch.12 p.3 / ch.14 p.108: the Options-tab document-type list, empty by default. */
   invalidDocumentTypes: string;
+  /** ch.11 p.9 / ch.14 p.108: the Options-tab summarization section the next run obeys. */
+  summarizePeriods: SummarizePeriodsSection;
   revision: number;
   updatedAt: string | null;
   updatedBy: string | null;
@@ -183,6 +219,8 @@ export type AdminPreferencesInput = {
   weekStartDay?: string;
   defaultActivityDuration?: string;
   invalidDocumentTypes?: string;
+  /** Omitted means "unchanged": ch. 11's section belongs to the same row, not to this dialog. */
+  summarizePeriods?: SummarizePeriodsSection;
 };
 
 /**
@@ -425,6 +463,37 @@ function dictionaryCodeOf(value: unknown): AdminDictionaryCode {
   return value as AdminDictionaryCode;
 }
 
+/**
+ * The stored "Select summarization periods" section, read tolerantly. A runtime without migration
+ * step 56 has no cell to read, and ch. 14 printed p. 108 gives the four controls a printed starting
+ * state, so absence means those defaults rather than an unreadable Preferences panel. An interval
+ * outside the printed vocabulary is kept as the row holds it — the select gains the stored choice,
+ * exactly as the General tab's starting day of week does — because the panel must not silently
+ * rewrite a value it cannot name.
+ */
+export function parseSummarizePeriods(value: unknown): SummarizePeriodsSection {
+  const raw = isRecord(value) ? value : {};
+  const interval = (stored: unknown, fallback: string): string =>
+    typeof stored === "string" && stored.trim()
+      ? stored.trim().toLowerCase()
+      : fallback;
+  return {
+    byCalendar:
+      typeof raw.by_calendar === "boolean"
+        ? raw.by_calendar
+        : SUMMARIZE_PERIODS_DEFAULT.byCalendar,
+    byFinancialPeriod:
+      typeof raw.by_financial_period === "boolean"
+        ? raw.by_financial_period
+        : SUMMARIZE_PERIODS_DEFAULT.byFinancialPeriod,
+    wbsInterval: interval(raw.wbs_interval, SUMMARIZE_PERIODS_DEFAULT.wbsInterval),
+    resourceInterval: interval(
+      raw.resource_interval,
+      SUMMARIZE_PERIODS_DEFAULT.resourceInterval,
+    ),
+  };
+}
+
 export function parsePreferences(value: unknown): AdminPreferences {
   if (!isRecord(value) || value.contract_version !== ADMIN_API_VERSION) {
     throw new Error("INVALID_ADMIN_PREFERENCES");
@@ -488,6 +557,9 @@ export function parsePreferences(value: unknown): AdminPreferences {
       typeof value.invalid_document_types === "string"
         ? value.invalid_document_types
         : "",
+    // A runtime without migration step 56 has no section cell, and ch. 14 printed p. 108 prints the
+    // starting marks, so absence reads as the printed state rather than as an unreadable dialog.
+    summarizePeriods: parseSummarizePeriods(value.summarize_periods),
     revision: integer(value.revision, "INVALID_ADMIN_PREFERENCES"),
     updatedAt: typeof value.updated_at === "string" ? value.updated_at : null,
     updatedBy: typeof value.updated_by === "string" ? value.updated_by : null,
@@ -698,6 +770,19 @@ export async function savePreferences(
       ...(input.invalidDocumentTypes === undefined
         ? {}
         : { invalid_document_types: input.invalidDocumentTypes }),
+      // ch. 11 printed p. 9 makes this the section the next summarize run obeys, so the dialog that
+      // shows it sends all four controls; a caller with no such control leaves the key out, which
+      // the route reads as "unchanged".
+      ...(input.summarizePeriods === undefined
+        ? {}
+        : {
+            summarize_periods: {
+              by_calendar: input.summarizePeriods.byCalendar,
+              by_financial_period: input.summarizePeriods.byFinancialPeriod,
+              wbs_interval: input.summarizePeriods.wbsInterval,
+              resource_interval: input.summarizePeriods.resourceInterval,
+            },
+          }),
       expected_revision: expectedRevision,
     },
     context,
@@ -4149,6 +4234,9 @@ function inputFrom(preferences: AdminPreferences): AdminPreferencesInput {
     weekStartDay: preferences.weekStartDay,
     defaultActivityDuration: preferences.defaultActivityDuration,
     invalidDocumentTypes: preferences.invalidDocumentTypes,
+    // Every caller that rewrites the row sends the section back as it was read, so a currency or
+    // General-tab change cannot clear an administrator's summarization marks.
+    summarizePeriods: { ...preferences.summarizePeriods },
   };
 }
 
@@ -5014,6 +5102,39 @@ export function mountWorkspaceAdministrationPage(
         );
   }
 
+  /**
+   * The note under the Options tab's "Select summarization periods" section. It states what the
+   * stored marks make the next Tools, Summarize run do, in the printed page's own terms: p. 9 names
+   * the two interval fields, and p. 10 gives the three consequences a reader can act on — both
+   * marks lengthen the job, a cleared box leaves the spreads standing ("you must remove them
+   * manually"), and a marked financial box with no financial period calendars defined stores nothing.
+   */
+  function summarizePeriodsNotice(section: SummarizePeriodsSection): string {
+    const widths = `WBS Level ${section.wbsInterval}, Resource/Role Assignment Level ${section.resourceInterval}`;
+    if (!section.byCalendar && !section.byFinancialPeriod) {
+      return say(
+        "Neither box is marked, so a summarize run stores no resource spreads at all; the rollup is still saved, and spreads already in the register are not removed (ch. 11 p. 10).",
+        "هیچ‌یک از دو گزینه علامت ندارد، پس اجرای Summarize هیچ spread منابعی ذخیره نمی‌کند؛ همان جمع‌بندی ذخیره می‌شود و spreadهای پیشین هم پاک نمی‌شوند (باب ۱۱، ص ۱۰).",
+      );
+    }
+    if (section.byCalendar && section.byFinancialPeriod) {
+      return say(
+        `Both boxes are marked, so one run stores the spreads twice over and "the runtime of summarizer jobs will increase" (ch. 11 p. 10). Calendar widths: ${widths}; financial buckets take the Financial Periods dictionary's own periods.`,
+        `هر دو گزینه علامت دارد، پس یک اجرا spreadها را دوباره ذخیره می‌کند و «مدت اجرای کارهای summarizer افزایش می‌یابد» (باب ۱۱، ص ۱۰). پهنای تقویمی: ${widths}؛ سطل‌های مالی از خودِ دوره‌های «Financial Periods» می‌آیند.`,
+      );
+    }
+    if (section.byCalendar) {
+      return say(
+        `By calendar stores summarized activity data and summarized resource data at two widths — ${widths} (ch. 11 p. 9). Clearing the box later leaves these spreads standing; they must be removed manually (p. 10).`,
+        `گزینهٔ «بر اساس تقویم» دادهٔ خلاصه‌شدهٔ فعالیت و منبع را در دو پهنا ذخیره می‌کند — ${widths} (باب ۱۱، ص ۹). اگر بعداً این گزینه را بردارید، همین spreadها سر جایشان می‌مانند و باید دستی حذف شوند (ص ۱۰).`,
+      );
+    }
+    return say(
+      "By financial period stores the spreads in the periods of the Financial Periods dictionary (ch. 14 p. 108). If no financial period calendars are defined the box stays selectable but data is not summarized by financial period (ch. 11 p. 10); the run removes no spread it did not store, which the same page states for the calendar box and this build applies to both boxes.",
+      "گزینهٔ «بر اساس دورهٔ مالی» spreadها را در دوره‌های همان دورهٔ منتشرشدهٔ مالی ذخیره می‌کند (باب ۱۴، ص ۱۰۸). اگر هیچ تقویم دورهٔ مالی تعریف نشده باشد این گزینه قابل انتخاب می‌ماند ولی داده به تفکیک دورهٔ مالی خلاصه نمی‌شود (باب ۱۱، ص ۱۰)؛ اجرای خلاصه‌سازی هیچ spread ذخیره‌نشده را حذف نمی‌کند — همان صفحه این را برای گزینهٔ تقویم می‌گوید و این نسخه آن را به هر دو گزینه اعمال می‌کند.",
+    );
+  }
+
   function renderPreferences(): string {
     const prefs = state.preferences;
     if (!prefs) {
@@ -5035,6 +5156,30 @@ export function mountWorkspaceAdministrationPage(
       preferenceDraft.invalidDocumentTypes ?? "",
     );
     const recommendedTypes = RECOMMENDED_INVALID_DOCUMENT_TYPES.join(", ");
+    // ch. 12 printed p. 3 puts the Options tab's second documented block on the same dialog:
+    // "Select summarization periods", whose two boxes and two interval fields ch. 11 printed
+    // pp. 9-10 describe. Like the week start day, a stored interval outside the printed four
+    // stays selectable so saving this tab cannot silently rewrite it.
+    const section = preferenceDraft.summarizePeriods ?? SUMMARIZE_PERIODS_DEFAULT;
+    const summarizeIntervals = SUMMARIZE_PERIOD_INTERVALS.includes(
+      section.wbsInterval as (typeof SUMMARIZE_PERIOD_INTERVALS)[number],
+    )
+      ? SUMMARIZE_PERIOD_INTERVALS
+      : ([...SUMMARIZE_PERIOD_INTERVALS, section.wbsInterval] as string[]);
+    const resourceIntervals = SUMMARIZE_PERIOD_INTERVALS.includes(
+      section.resourceInterval as (typeof SUMMARIZE_PERIOD_INTERVALS)[number],
+    )
+      ? SUMMARIZE_PERIOD_INTERVALS
+      : ([...SUMMARIZE_PERIOD_INTERVALS, section.resourceInterval] as string[]);
+    const intervalOptions = (values: readonly string[], current: string) =>
+      values
+        .map(
+          (value) =>
+            `<option value="${escapeHtml(value)}" ${current === value ? "selected" : ""}>${escapeHtml(
+              say(SUMMARIZE_PERIOD_INTERVAL_LABELS[value]?.en ?? value, SUMMARIZE_PERIOD_INTERVAL_LABELS[value]?.fa ?? value),
+            )}</option>`,
+        )
+        .join("");
     return `<form data-admin-preferences-form class="cp-expense-fields">
       <label>${escapeHtml(say("Currency", "ارز"))}<input name="admin-currency" maxlength="3" value="${escapeHtml(preferenceDraft.currency)}" ${disabled}></label>
       <label>${escapeHtml(say("Unit of measure", "واحد اندازه‌گیری"))}<input name="admin-unit" maxlength="20" value="${escapeHtml(preferenceDraft.unitOfMeasure)}" ${disabled}></label>
@@ -5046,6 +5191,13 @@ export function mountWorkspaceAdministrationPage(
       <label class="cp-report-field"><span>${escapeHtml(say("Activity duration", "مدت پیش‌فرض فعالیت"))}</span><input name="admin-activity-duration" type="text" inputmode="numeric" maxlength="5" size="5" value="${escapeHtml(duration.count)}" ${disabled}> <select name="admin-activity-duration-unit" ${disabled}>${ACTIVITY_DURATION_UNITS.map((unit) => `<option value="${unit.value}" ${duration.unit === unit.value ? "selected" : ""}>${escapeHtml(say(unit.en, unit.fa))}</option>`).join("")}</select></label>
       <label class="cp-report-field"><input type="checkbox" name="admin-password-policy" data-admin-password-policy ${preferenceDraft.passwordPolicyEnabled ? "checked" : ""} ${disabled}> ${escapeHtml(say("Enable Password Policy", "فعال‌سازی سیاست رمز"))}</label>
       <label class="cp-report-field"><span>${escapeHtml(say("Invalid document types", "انواع فایل نامعتبر"))}</span><input name="admin-invalid-document-types" size="28" placeholder="${escapeHtml(recommendedTypes)}" value="${escapeHtml(preferenceDraft.invalidDocumentTypes ?? "")}" ${disabled}> ${canAdmin ? `<button type="button" data-admin-action="use-recommended-types" ${state.busy ? "disabled" : ""}>${escapeHtml(say("Use recommended list", "فهرست پیشنهادی"))}</button>` : ""}</label>
+      <fieldset class="cp-report-field" data-admin-summarize-section>
+        <legend>${escapeHtml(say("Select summarization periods", "انتخاب دوره‌های خلاصه‌سازی"))}</legend>
+        <label class="cp-report-field"><input type="checkbox" name="admin-summarize-by-calendar" data-admin-summarize-by-calendar ${section.byCalendar ? "checked" : ""} ${disabled}> ${escapeHtml(say("By calendar", "بر اساس تقویم"))}</label>
+        <label class="cp-report-field"><span>${escapeHtml(say("WBS Level", "سطح WBS"))}</span><select name="admin-summarize-wbs-interval" data-admin-summarize-wbs-interval ${disabled}>${intervalOptions(summarizeIntervals, section.wbsInterval)}</select></label>
+        <label class="cp-report-field"><span>${escapeHtml(say("Resource/Role Assignment Level", "سطح انتساب منبع/نقش"))}</span><select name="admin-summarize-resource-interval" data-admin-summarize-resource-interval ${disabled}>${intervalOptions(resourceIntervals, section.resourceInterval)}</select></label>
+        <label class="cp-report-field"><input type="checkbox" name="admin-summarize-by-financial" data-admin-summarize-by-financial ${section.byFinancialPeriod ? "checked" : ""} ${disabled}> ${escapeHtml(say("By financial period", "بر اساس دورهٔ مالی"))}</label>
+      </fieldset>
       <div class="cp-calendar-panel-actions">${canAdmin ? `<button type="submit" ${state.busy ? "disabled" : ""}>${escapeHtml(say("Save preferences", "ذخیره ترجیحات"))}</button>` : ""}<span data-admin-preferences-meta>${escapeHtml(say("Revision", "نسخه"))} ${prefs.revision}${prefs.updatedBy ? ` · ${escapeHtml(prefs.updatedBy)}` : ""}</span></div>
     </form>
     <p class="cp-register-notice">${escapeHtml(say("Preferences are project facts used by financial and calendar presentation. Only a project administrator can change them.", "ترجیحات، واقعیت‌های پروژه برای نمایش مالی و تقویمی هستند و فقط مدیر پروژه می‌تواند آن‌ها را تغییر دهد."))}</p>
@@ -5057,6 +5209,9 @@ export function mountWorkspaceAdministrationPage(
     )}</p>
     <p class="cp-register-notice" data-admin-document-types-hint>${escapeHtml(
       documentTypesNotice(listedTypes),
+    )}</p>
+    <p class="cp-register-notice" data-admin-summarize-hint>${escapeHtml(
+      summarizePeriodsNotice(section),
     )}</p>
     <p class="cp-register-notice" data-admin-password-policy-hint>${escapeHtml(
       preferenceDraft.passwordPolicyEnabled
@@ -7408,6 +7563,27 @@ export function mountWorkspaceAdministrationPage(
         preferenceDraft.passwordPolicyEnabled = (target as HTMLInputElement).checked;
         render();
         break;
+      case "admin-summarize-by-calendar":
+      case "admin-summarize-by-financial":
+      case "admin-summarize-wbs-interval":
+      case "admin-summarize-resource-interval": {
+        // ch. 11 printed pp. 9-10 makes each of the four controls a statement about the next
+        // Tools, Summarize run, so the draft carries it and the note under the tab restates
+        // that run's effect at once. Nothing is written until Save preferences posts the row.
+        const box = target as HTMLInputElement;
+        const next = { ...(preferenceDraft.summarizePeriods ?? SUMMARIZE_PERIODS_DEFAULT) };
+        if (box.type === "checkbox") {
+          if (box.name === "admin-summarize-by-calendar") next.byCalendar = box.checked;
+          else next.byFinancialPeriod = box.checked;
+        } else if (box.name === "admin-summarize-wbs-interval") {
+          next.wbsInterval = box.value;
+        } else {
+          next.resourceInterval = box.value;
+        }
+        preferenceDraft.summarizePeriods = next;
+        render();
+        break;
+      }
       case "admin-user-state":
         state.userDraft.status = target.value === "inactive" ? "inactive" : "active";
         break;

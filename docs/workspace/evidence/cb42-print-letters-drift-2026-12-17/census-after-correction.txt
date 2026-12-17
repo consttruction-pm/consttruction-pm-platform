@@ -1,0 +1,21 @@
+# CB-42 print-letter drift census 2026-12-16T21:01:52.553Z
+# repo C:\Users\SAAM FF\Documents\cubi-cb42-print-letters
+# tabs ["page","margins","header","footer","options"] scaling_modes ["percent","fit-pages","fit-timescale"] include_on ["all-pages","first-page","last-page"]
+# dialog_hooks=32 pageSetup_identifiers=50
+# CB-29 page-setup-v26-2026-12-13 sha=eaa91b13d scenarios=9 scaling=3
+# CB-30 page-setup-v26-2026-12-14 sha=f03b9526e scenarios=14 header=4 footer=4
+# CB-31 page-setup-v26-2026-12-14-options sha=b5d7692d8 scenarios=19 options=1
+
+CB-19 asserted none of these exist | measured on this head | merged witness | register verdict
+  scaling  | PRESENT | CB-29 x3       | VERIFIED  DRIFT: the row asserts an absence the product filled
+  header   | PRESENT | CB-30 x4       | VERIFIED  DRIFT: the row asserts an absence the product filled
+  footer   | PRESENT | CB-30 x4       | VERIFIED  DRIFT: the row asserts an absence the product filled
+  options  | PRESENT | CB-31 x1       | VERIFIED  DRIFT: the row asserts an absence the product filled
+  printer  | absent  | no picker      | VERIFIED  survives as a documented divergence
+
+K004 recites the sentence: false (control nodes stated: 18)
+K005 recites the sentence: false
+DRIFT-COUNT 4/5; survivors: printer
+NOTE: neither row still recites the sentence - the correction has landed, so this census is now a regression guard.
+CENSUS-GREEN: the rows no longer recite a filled absence
+assert_exit=0

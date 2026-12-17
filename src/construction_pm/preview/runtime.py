@@ -68,6 +68,9 @@ from construction_pm.ai_action_compliance_tools import (
     build_compliance_dependencies,
 )
 from construction_pm.ai_action_risk_tools import build_risk_dependencies
+from construction_pm.ai_action_coaching_tools import build_coaching_dependencies
+from construction_pm.ai_action_bid_tools import build_bid_dependencies
+from construction_pm.ai_action_team_tools import build_team_dependencies
 from construction_pm.ai_action_report_intelligence_tools import ReportToolDependencies
 from construction_pm.ai_action_project_plan_tools import build_project_plan_create_tool
 from construction_pm.ai_action_boundary import AIActionApprovalPolicy
@@ -273,6 +276,7 @@ from construction_pm.cost_persistence import CostStore, SQLiteCostStore
 from construction_pm.risk_api import RiskAPI
 from construction_pm.risk_application import RiskApplicationService
 from construction_pm.risk_persistence import SQLiteRiskStore
+from construction_pm.coaching_persistence import SQLiteCoachingSessionStore
 from construction_pm.report_application import (
     AuthoritativeReportDataset,
     ReportApplicationService,
@@ -2070,13 +2074,22 @@ def open_preview_runtime(
     workspace_v2_service = WorkspaceControlRoomReadService(
         canonical_workspace_provider, policy
     )
+    # Named because the bid tools read the identical register the P0 HTTP surface serves:
+    # an RFQ issued through that API is what the assistant compares, not a second copy.
+    backend_p0_repository = InMemoryBackendP0Repository()
     backend_api = BackendP0API(
         BackendP0ApplicationService(
-            repository=InMemoryBackendP0Repository(),
+            repository=backend_p0_repository,
             transaction_manager=repositories.transaction_manager,
             authorization_policy=policy,
         ),
         workspace_read_service=workspace_service,
+    )
+    # One administration service for both surfaces: the Admin, Currencies window and the
+    # bid tools must report the same base currency and the same rates, and the bid tools
+    # hand this service the grant the Gateway already checked.
+    administration_service = AdministrationApplicationService(
+        repositories.administration, policy, repositories.transaction_manager
     )
 
     publisher = AuthoritativeScheduleSnapshotPublisher(
@@ -2421,6 +2434,36 @@ def open_preview_runtime(
             budget_api=budget_api,
             cost_api=cost_api,
         )
+        # Coaching runs its pre-flight over the immutable reference bundle and appends only the
+        # coach's own journal, on this connection, so the session the answer cites is the one a
+        # read-back finds.
+        ai_coaching_dependencies = build_coaching_dependencies(
+            session_store=SQLiteCoachingSessionStore(connection),
+            authorization_policy=policy,
+            project_access=project_access,
+        )
+        # Bids read the procurement records the P0 surface holds and the currency rows the
+        # Administration window saves, through the one policy this runtime authorizes with:
+        # the comparison is over the engineer's own figures or it reports what is missing.
+        ai_bid_dependencies = build_bid_dependencies(
+            repository=backend_p0_repository,
+            administration=administration_service,
+            authorization_policy=policy,
+            project_access=project_access,
+        )
+        # The task register the coordination tools read is the same connection and table the
+        # Enterprise Task HTTP boundary below serves, so a brief and a window edit cannot disagree
+        # about a status. The constructor holds the connection without running a statement and
+        # initialize() is idempotent, which is what lets this surface compose here where the
+        # SQLite-only registers could not.
+        task_repository = SQLiteEnterpriseTaskRepository(connection)
+        task_repository.initialize()
+        ai_team_dependencies = build_team_dependencies(
+            tasks=task_repository,
+            authorization_policy=policy,
+            project_access=project_access,
+            clock=PreviewClock().now,
+        )
         ai_action_runtime = AIActionRuntime(
             store=action_store,
             permission_adapter=permission_adapter,
@@ -2547,6 +2590,12 @@ def open_preview_runtime(
                     # The canonical risk register behind the Risks window, on the same
                     # connection and transaction manager, so a read-back proves the answer.
                     risks=ai_risk_dependencies,
+                    # Coaching over the reference bundle and the session journal on this same
+                    # connection: an assistant session is readable by the next call, and the
+                    # projects it measured stay exactly as imported.
+                    coaching=ai_coaching_dependencies,
+                    bids=ai_bid_dependencies,
+                    teams=ai_team_dependencies,
                 ),
                 project_plan_tool,
             ),
@@ -2603,9 +2652,7 @@ def open_preview_runtime(
     )
     preview_security_profiles = SecurityProfileService(repositories.security_profiles)
     administration_api = AdministrationAPI(
-        AdministrationApplicationService(
-            repositories.administration, policy, repositories.transaction_manager
-        ),
+        administration_service,
         security_profiles=preview_security_profiles,
         # The Users window writes through the same profile service the Security
         # Profiles dialog uses, so a profile assigned from either place is the one

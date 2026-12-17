@@ -1,0 +1,14 @@
+head=afae6502f7ec5a03ced2aaeafa88f84cb463cc0a
+tree=9b4e0448e710dab758935f92bab8b8cf1cbe8528
+main_tip=59a3d1a29
+files=tests/test_migrations_summary_register.py tests/test_migrations_summarize_store.py tests/test_migrations_identity_account_columns.py tests/test_migrations_tracking_registers.py tests/test_summarize_postgres.py tests/test_postgres_administration_store.py tests/test_admin_general_options_v26.py tests/test_summarize_periods_v26.py
+=== cluster probe: which port answers, and whose cluster is it (2026-12-16T17:54:12Z) ===
+port=5433 alive=no OperationalError: connection failed: connection to server at "127.0.0.1", port 5433 fail
+port=5432 alive=yes as=cubi_e2e_test@cubi_e2e_test leftover_cubi_schemas=0
+chosen_dsn=postgresql://cubi_e2e_test@127.0.0.1:5432/cubi_e2e_test
+=== leg A: live DSN (2026-12-16T17:54:19Z) ===
+......
+=== note appended by this line ===
+The relaunch was stopped deliberately with leg A still collecting (leg A started 2026-12-16T17:54:19Z), because the two live-leg repairs were in the working tree but not yet committed:
+the transcript is stamped head=afae6502f while the code under test was not that head's. Cheaper to stop, commit, and re-run than to file a record whose head line
+contradicts its content. The leg re-runs on the committed head; the red it answers is in tools005-merge5-python.attempt1-live-red.txt.

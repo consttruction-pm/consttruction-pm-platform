@@ -92,6 +92,9 @@ from ..p6_persisted_resource_leveling_resolver import (
 from ..form_builder_api import FormBuilderAPI
 from ..ai_action_form_tools import FormToolDependencies
 from ..ai_action_risk_tools import build_risk_dependencies
+from ..ai_action_coaching_tools import build_coaching_dependencies
+from ..ai_action_team_tools import build_team_dependencies
+from ..coaching_persistence import PostgresCoachingSessionStore
 from ..ai_action_report_intelligence_tools import ReportToolDependencies
 from ..ai_gateway import CapabilityRegistry, UniversalCapabilityGateway
 from ..ai_gateway_persistence import PostgresAIGatewayStore
@@ -1611,6 +1614,29 @@ class ProductionRuntime:
             budget_api=budget_api,
             cost_api=cost_api,
         )
+        # Coaching composes here because nothing about it runs at build time: the Postgres
+        # journal store issues no statement from its constructor, and the register itself arrives
+        # through migration step 54, which boot applies and startup health can then prove exists.
+        # The surface reads the approved reference bundle, so unlike the risk and compliance tools
+        # it needs no project register of this deployment.
+        ai_coaching_dependencies = build_coaching_dependencies(
+            session_store=PostgresCoachingSessionStore(connection),
+            authorization_policy=policy,
+            project_access=project_access,
+        )
+
+        # The Enterprise task register is the store this deployment can compose where the
+        # procurement and field-operation registers cannot: PostgresEnterpriseTaskRepository only
+        # holds the connection in __init__ and its schema arrives with the migration registry, so
+        # nothing here runs a statement while the request proxy is still unbuilt (CB-15). One
+        # repository object serves both the task HTTP boundary and the assistant's brief, so a
+        # window edit and a coordination answer cannot disagree about a status.
+        task_repository = PostgresEnterpriseTaskRepository(connection)
+        ai_team_dependencies = build_team_dependencies(
+            tasks=task_repository,
+            authorization_policy=policy,
+            project_access=project_access,
+        )
 
         ai_action_runtime = AIActionRuntime(
             store=ai_action_store,
@@ -1650,6 +1676,18 @@ class ProductionRuntime:
                 # this is ``None``, so the deployed registry simply lacks the capability.
                 compliance=None,
                 risks=ai_risk_dependencies,
+                coaching=ai_coaching_dependencies,
+                # Absent, not stubbed: the bid tools need the procurement register, and this
+                # backend has none. ``SQLiteBackendP0Repository`` is the only implementation of
+                # ``BackendP0Repository`` that persists, and its constructor runs
+                # ``executescript`` plus a commit -- mounted on the request proxy that is the
+                # CB-15 failure shape, and ``backend_p0_records`` has no migration step either.
+                # The currency side is ready here (``PostgresAdministrationStore``), so the
+                # missing piece is solely the Postgres procurement register; until one exists
+                # this registry simply lacks the three procurement capabilities rather than
+                # answering from an invented RFQ.
+                bids=None,
+                teams=ai_team_dependencies,
                 activity_api=activity_api,
                 activity_delete=ActivityDeleteDependencies(
                     activity_repository=activity_repository,
@@ -2248,7 +2286,8 @@ class ProductionRuntime:
         self.api_app = EnterpriseTaskHttpMiddleware(
             self.api_app,
             EnterpriseTaskApplicationService(
-                PostgresEnterpriseTaskRepository(connection),
+                # The object the coordination tools read, not a second adapter over the same table.
+                task_repository,
                 lifecycle_api,
             ),
         )
