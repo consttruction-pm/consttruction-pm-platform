@@ -647,7 +647,7 @@ watcher end: WATCH_DONE all_completed=true head=5ab4d5891 with 4 runs, 9 jobs, 9
 Merge 10 (`e224d6eca`) is the first move under this branch that carries no code. Main's `a361b145c` — line 5's
 CB-44 register-coordinate repair — took 5 paths, all of them under
 `docs/qa/tools/v26-help-parity-audit/`, and 0 of them is
-shared with the 721 paths this branch changes. The merge is exactly its prediction
+shared with the 721 paths this branch changed at merge 10's tip `e224d6eca` (the tip that landed carries `736`, the extra 15 all under `docs/`). The merge is exactly its prediction
 (`tree_equality=yes`, merge tree `4e2b574272d1…` against
 `git merge-tree --write-tree` `4e2b574272d1…`), and `src`, `tests` and `apps` hash identical across it
 (`yes` / `yes` / `yes`), which is the reason merge 9's union and witness
@@ -676,3 +676,49 @@ Landing proceeds by squash from the GitHub side only — no local merge, no push
 proved afterwards by `tools/tools005-land-proof.mjs`: landed tree equal to the `git merge-tree` prediction at the pre-merge main, per-file blob identity against this tree, and a
 planted-mismatch control so the equality cannot be vacuous. The tip's own sha and its checks are recorded by the landing pass in `gates/tools005-landing-head.txt`,
 because a commit cannot name itself.
+
+## Landing
+
+PR #2486 merged by squash from the GitHub side on `10936dc0b` over main `a361b145c`;
+no local merge, no push to `main`, no force. The commit has one parent (`squash_is_squash_single_parent=true`),
+its tree equals the `git merge-tree --write-tree` prediction for `a361b145c` × the graded tip
+(`squash_tree_equals_merge_tree_prediction=true`), and it is an ancestor of `origin/main` (`10936dc0b` now).
+Record: `gates/tools005-landing-head.txt`.
+
+The merged head is `4a55965b2` — the same commit the checks graded green,
+not a later docs commit: 4 runs, 9 jobs, 94 steps, `all_success=true`, all four cited
+workflow names present (`ConstructionPM CI, ConstructionPM Web CI, Client Typecheck, PostgreSQL Integration`), archived in `ci/actions-runs-4a55965b2.json`.
+Vercel on that OID: `success` (success at 2026-12-17T06:35:50Z) — a preview deployment attached to a pushed commit, not production, and not
+read as this row's acceptance witness.
+
+Between the CI-graded head `bb702fb6c` and that tip, `gates/tools005-ci-final-head-landing.txt` measures
+`23` paths, `0` of them outside `docs/`, and `src`, `tests` and `apps` resolve to identical
+tree objects. That is why merge 9's suite union and witness run 10 speak for the landed code: the earlier
+pointer `gates/tools005-ci-final-head.txt` counts the same delta at merge 10's own tip (`5` paths,
+`5` of them under `docs/`, `721` branch paths there), while the tip that landed carries
+`736` branch paths because this bundle's own docs commit added instruments and transcripts under `docs/`.
+
+Post-landing proof, in `land-proof.json`: the squash moved `736` files against
+`a361b145c` for a branch delta of `736`, with `set_equality=true`
+(`landed_not_in_branch=0`, `branch_not_landed=0`),
+`736` of those blobs identical to the blobs the gates ran against, and
+`blob_differing=0`. The same verifier pointed at `4a55965b2~1`
+(the commit under this tip) returns `set_equality=false` and
+`blob_identical=718`, i.e. `control_rejected_as_expected`, so the real run's
+`true` values are measured rather than vacuous. Landing touched `736` files above
+`a361b145c`, `38` of them outside `docs/`.
+
+Size of the landing, agreed by two independent readers: GitHub's own PR record says
+`182013 added / 153 deleted across 736 files`, and
+`git diff --shortstat a361b145c..10936dc0b` says the same. The paginated per-file
+`/pulls/files` rows sum to only `135762` additions because GitHub stops emitting
+patches past its diff budget (`187` of `736` rows report
+`additions=0`); `gates/tools005-land-gap-attrib.txt` attributes that gap file by file. The path and blob census
+above does not depend on those counts.
+
+TOOLS-005 lands as **WIRED_WRITE**, not VERIFIED: the summarization periods are wired, exercised by the
+client witness and green in CI, and the matrix row's acceptance still waits on an owner-side production witness.
+The Help reference blob is untouched by this unit.
+
+This section, and the records it names, are shipped by the landing-record commit on a docs branch: pushing to
+`main` directly is not permitted, so the bundle grows through its own PR.
