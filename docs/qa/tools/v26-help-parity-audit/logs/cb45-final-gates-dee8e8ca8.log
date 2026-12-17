@@ -1,0 +1,55 @@
+# CB-45 final gate sweep on head dee8e8ca8a6a49383d89a4b771c578eb0a3c7bf5 at 2026-12-17T11:28:58Z
+## topic census
+CONTROL rescue_plant=ok seed=:497 tok="parsePreferences" displaced_to=1 displaced_classify=ABSENT displaced_ann=ANN_ELSEWHERE displaced_rescued=no
+CONTROL chop_plant=ok tok="parsePreferences" chopped="parsePreference" midword_cut_ann=ANN_NONE space_after_ann=ANN_OK(parsePreference)
+CONTROL path_specificity=ok kept=["/p6/codes","subject_area"] occurrences={p6_codes:6, api_projects:239} ceiling=30
+RESCUE drifted_before=193 rescued=14 still_drifted=179
+ANNOTATION ANN_OK=37 ANN_NEAR=7 ANN_ELSEWHERE=50 ANN_ABSENT=106 ANN_NONE=207 ANN_NA=5 agree=140 conflict=39
+SUMMARY drift_coordinates=179 rescued_by_annotation=14 ok=90 near=8 historic=4 nocand=117 ok_share=0.22 strict=false
+## toolbar census
+CONTROL rescue_plant=ok seed=src/construction_pm/administration_api.py:573-695 tok="convert_amount" displaced_to=1 displaced_classify=STALE displaced_ann=ANN_ELSEWHERE displaced_rescued=no
+CONTROL chop_plant=ok tok="convert_amount" chopped="convert_amoun" midword_cut_ann=ANN_NONE space_after_ann=ANN_OK(convert_amoun)
+CONTROL path_specificity=ok kept=["/p6/codes","subject_area"] occurrences={p6_codes:6, api_projects:239} ceiling=30
+RESCUE drifted_before=81 rescued=3 still_drifted=78
+ANNOTATION ANN_OK=11 ANN_NEAR=1 ANN_ELSEWHERE=9 ANN_ABSENT=36 ANN_NONE=93 ANN_NA=1 agree=35 conflict=13
+SUMMARY drift_coordinates=78 rescued_by_annotation=3 ok=34 near=2 historic=3 nocand=31 ok_share=0.23 strict=false
+## carry delta: topic register across the merge (pre-merge rescued dump vs final head)
+CENSUSDELTA rows=122 aligned_rows=122 record_count_changed_rows=0 rows_missing_post=0 aligned_positions=409 written_tokens_rewritten=0
+CENSUSDELTA drifted_to_resolved=1 resolved_to_drifted=2 unchanged_tag=406
+REGRESSION R21 pre[apps/web/src/workspace-administration.ts:742-888]=ANN_RESOLVED post[apps/web/src/workspace-administration.ts:742-888]=STALE file=apps/web/src/workspace-administration.ts
+REGRESSION R106 pre[:1106-1177]=ANN_RESOLVED post[:1106-1177]=STALE file=src/construction_pm/user_directory.py
+CONTROL delta_classifier=ok measured_positions=409 token_rewrite_visible=no
+CONTROL partition=RED classified=409 of alignedSlots=412 - some tag transition fell through every branch (a new census tag?)
+## carry delta: toolbar register across the merge
+CENSUSDELTA rows=37 aligned_rows=37 record_count_changed_rows=0 rows_missing_post=0 aligned_positions=149 written_tokens_rewritten=0
+CENSUSDELTA drifted_to_resolved=2 resolved_to_drifted=3 unchanged_tag=144
+REGRESSION R30 pre[src/construction_pm/http/project_lifecycle_routes.py:6873]=NOCAND post[src/construction_pm/http/project_lifecycle_routes.py:6873]=STALE file=src/construction_pm/http/project_lifecycle_routes.py
+REGRESSION R58 pre[:295]=NOCAND post[:295]=STALE file=apps/web/src/workspace-toolbar-registry.ts
+REGRESSION R103 pre[apps/web/src/workspace-cost.ts:730]=NOCAND post[apps/web/src/workspace-cost.ts:730]=STALE file=apps/web/src/workspace-cost.ts
+CONTROL delta_classifier=ok measured_positions=149 token_rewrite_visible=no
+CONTROL partition=RED classified=149 of alignedSlots=151 - some tag transition fell through every branch (a new census tag?)
+BASE 92ad02a03 (merge-base with origin/main)
+PATHS modified=9
+  ok  docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv
+  ok  docs/qa/tools/v26-help-parity-audit/help-coverage-matrix.tsv
+  ok  docs/qa/tools/v26-help-parity-audit/help-toolbar-parity.tsv
+  ok  docs/qa/tools/v26-help-parity-audit/help-topic-verdicts.tsv
+  ok  docs/qa/tools/v26-help-parity-audit/register-coordinate-drift.mjs
+  ok  docs/qa/tools/v26-help-parity-audit/register-coordinate-repair.mjs
+  ok  docs/qa/tools/v26-help-parity-audit/toolbar-verdicts.tsv
+  ok  docs/qa/tools/v26-help-parity-audit/topic-coordinate-open.tsv
+  ok  docs/qa/tools/v26-help-parity-audit/topic-coordinate-repair.mjs
+SCOPE toolbar-verdicts.tsv rows=140 changed=4 citation_column_only=4 other=0 fields_moved=0 verdict_words_moved=0 crlf=140 bare_lf=0
+  ok  toolbar-verdicts.tsv planted_non_citation_edit_caught=1 (on R12, the row the repair touched)
+SCOPE help-topic-verdicts.tsv rows=153 changed=67 citation_column_only=67 other=0 fields_moved=0 verdict_words_moved=0 crlf=153 bare_lf=0
+  ok  help-topic-verdicts.tsv planted_non_citation_edit_caught=1 (on R1, the row the repair touched)
+  ok  build-toolbar-parity.mjs -> matches the register: 139 Help rows, 139 verdicts
+  ok  build-help-coverage-matrix.mjs -> coverage ledger matches its inputs: 974 Help topics
+  ok  register-coordinate-repair.mjs -> REPAIR_CHECK ok decisions=75 anchor_verified=54 corpus_line_verified=21
+  ok  topic-coordinate-repair.mjs -> REPAIR decisions=152 rows=67 occurrences=152 already_applied=152 pending=0 anchor_checks=442 red=0
+  ok  monitor-thresholds-row-cites.mjs -> ROW_CITES ok head=dee8e8ca8 checks=16 red=0
+  ok  row 54 field 8 -> "project_lifecycle_routes.py:6294 -> threshold_application.py:230"
+  ok  row 54 field 9 -> "over 129 harness files (128 at b96c379cb)"
+SUITEROW changed_rows=1 changed_cells=2 listed_edits=2
+  ok  planted_renumber_in_same_cell_rejected=ok (9,669 -> 9,670 in field 9)
+DELIVERY-SCOPE ok boundary+columns+generators+row all green

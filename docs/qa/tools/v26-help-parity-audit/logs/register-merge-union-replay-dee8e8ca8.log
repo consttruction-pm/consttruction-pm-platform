@@ -1,0 +1,8 @@
+UNION repo=C:/Users/SAAM FF/Documents/cubi-cb44-drift head=b050edc6c
+UNION help-topic-verdicts rows=153 identical=82 ours_only=67 theirs_only=4 column_unions=0 unresolved=0
+REPLAY help-topic-verdicts ref=dee8e8ca8 lines_derived=154 lines_landed=154 differing=0
+CONTROL help-topic-verdicts replay_matches_landed_union=ok
+CONTROL help-topic-verdicts planted_dropped_side_detected=ok (R1 differing=1)
+CONTROL help-topic-verdicts planted_cross_side_edit_caught=ok (R1)
+REPLAY ok help-topic-verdicts union_is_disjoint (nothing written)
+UNION ok

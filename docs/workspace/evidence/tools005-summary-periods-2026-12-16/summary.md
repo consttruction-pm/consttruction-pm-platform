@@ -774,3 +774,52 @@ On `b03a3d007`: 47 changed paths, of which 0 are outside `docs/`; GitHub's own c
 Actions: `Client Typecheck` success (attempt 1), `ConstructionPM CI` success (attempt 1) — 7 jobs, 66 steps, `all_completed=true`, `all_success=true`, and 8 check runs all completed without failure (`ci/actions-runs-b03a3d007-probe.json`, `gates/tools005-docs-pr-checks-b03a3d007.txt`; the watcher `gates/ci-watch-2512c.log` never reached `WATCH_DONE` for it and ended in `WATCH_REFUSED`: 8 of its polls died on transient `gh` TLS handshake resets — an instrument defect, not a colour on GitHub — so `tools005-ci-record-any.mjs` now retries the API call and the census above is a direct re-run through it).
 No run for 2 of the unit's four workflows, read from their own `on:` blocks (`ci/actions-check-scope-b03a3d007.json`): `ConstructionPM Web CI` — pull_request declares 2 path patterns; 0 of this head's 47 changed paths match; `PostgreSQL Integration` — pull_request declares 102 path patterns; 0 of this head's 47 changed paths match.
 Vercel on `b03a3d007`: the combined commit status is `success`, the only Vercel row here is `Vercel – cubi-web-preview` = success, and the two repo-wide contexts do not appear on this head at all; they stay a red-on-every-carrying-head environment condition measured in `ci/vercel-env-context-census.json`, and no code was changed for them. `mergeable_state=clean`.
+
+## Post-landing record (published on GitHub)
+
+PR #2512 merged by squash as `92ad02a03` over parent `fd23c4890` with landed tree `ca17d5f77ce4`, equal to the pre-merge `git merge-tree` prediction `ca17d5f77ce4`. 55 paths landed against 55 branch paths, 54 of 55 blobs byte-identical to the graded tree, and the single differing blob is the file the other line also edits; its `+4017/-13` diffstat is GitHub's own record for the PR.
+
+The graded head is `1f05c0cb2`: 2 Actions runs (Client Typecheck, ConstructionPM CI), 7 jobs, 66 steps, `all_completed=true`, `all_success=true`, watched to `WATCH_DONE` at poll 15 with 0 polls lost (`gates/ci-watch-2512d.log`). 2 of the unit's four workflows open no run for a docs-only diff, classified from their own `on:` blocks.
+
+Published artefacts, re-read from GitHub for this section:
+
+- The landing proof and the full probe record for `1f05c0cb2` are in https://github.com/consttruction-pm/consttruction-pm-platform/pull/2512#issuecomment-7803479549 (comment id `7803479549`), together with the scope classification and the negative control.
+- PR #2512's body carries the `## Landed` section (`merged=true`, `merge_commit_sha=92ad02a03`).
+- PR #2486's landing comment was corrected from the stale `#2511` pointer to this squash; the server copy now names `92ad02a03`.
+
+Final cross-check (`tools/tools005-final-crosscheck.mjs`, run for this section and green):
+
+- `origin/main` is `c4d97fd1d`, 1 commit(s) past the squash, and it carries it; the squash has 1 parent.
+- 55 landed paths, 0 outside `docs/`, and 0 of them altered on main since the merge — the evidence is still byte-identical where it landed.
+- 150 backticked tokens in the bundle's own summary and in the TOOLS-005 ledger rows: 140 resolve on main, 10 are prose mentions (basenames, branch names, local build paths), 0 broken evidence pointers.
+- Help reference blob `45e98cc3780c` unchanged since the unit started: `true`. The unit moved no Help blob and no `src`, `tests` or `apps` blob.
+- Ledger: 5 TOOLS-005 rows in `help-topic-verdicts.tsv` all reading `PARTIAL` (the Help-topic verdict vocabulary), and 1 status-change row in the acceptance matrix reading `NOT_AUDITED -> WIRED_WRITE` — the audit-status vocabulary lives there, so TOOLS-005 is WIRED_WRITE, not VERIFIED.
+- Parallel-line integrity: 75 lines the other line added to the shared matrix all survive (`0` lost), and this unit's own 2/2 rows survive on main.
+- The check needed 0 git retries on this run. An earlier version of this instrument answered `unknown revision or path not in the working tree` for the squash commit, and the first fix raised the retry budget on the theory that another line was repacking the shared object store; the real cause was a sha constant typed with one character dropped (39 hex, not 40), which produces exactly that message. The tool now checks every constant by shape and for presence before any range is built from it. A shared-worktree ref race is a separate real hazard — `refs/remotes/origin/*` live in the common git dir, so another line's in-flight fetch can rewind this clone's tracking ref — but it is not what happened here.
+
+Two instrument defects were found after the merge and are fixed in this bundle, and one citation error in the published comment was corrected on the server:
+
+- `tools/tools005-fix-2486-comment.mjs` gated on `pulls/2512 .state == "merged"`. GitHub reports a squash-merged PR as `state=closed` with `merged=true`, so the tool refused a landing that had happened. It now gates on `merged` + `merged_at` + `merge_commit_sha`; re-running it today stops at the anchor control (`anchor found 0 times`) because the server text is already corrected, which is the intended refusal. The copy that produced the published edit ships as `tools/tools005-fix-2486-comment-merged.mjs`.
+- `tools/tools005-fix-witness-citation.mjs` could not be re-run after its own `--apply`, because the applied anchors are gone by design. It now has `--count-only`, which prints the measured series and stops before the anchor stage; on this tree it reports `green_reports=8 runs=2/4/5/6/7/8/9/10 distinct_heads=7 distinct_dbs=8 red_reports=2 unit_paths_identical=11/11 unrelated_moved=10`, the same figures the landed citation carries.
+- A citation error in the published comment, found by the cross-check and corrected on the server rather than hidden: the comment first named `land-proof.json`, which is #2486's record (`pr=2486`, `squash=10936dc0b`, 736 paths), while its table quoted #2512's record. The heading now names `land-proof-2512.json`, shipped in this bundle, and the comment carries that record as JSON.
+
+### Published artefacts recorded in this bundle
+
+| file | size | sha256 (16) | server equality |
+| --- | --- | --- | --- |
+| `published/pr-2486-landing-comment.md` | 4296 bytes | `809ad9c8072afefd` | identical to the server copy at read time |
+| `published/pr-2512-body.md` | 7896 bytes | `b0d268f2cd776b2d` | identical to the server copy at read time |
+| `published/pr-2512-landing-comment.md` | 10807 bytes | `985c25adabed3955` | identical to the server copy at read time |
+
+Each hash was recomputed here and compared against a fresh `gh api` fetch of the same artefact; the tool refuses if any byte differs, so this index is a check and not a transcription.
+
+## Final head of the record branch (measured on 4441ad158)
+
+This section is added by the child of `4441ad158`, and every figure below is measured on `4441ad158` — the head PR #2518 had when they were taken.
+A commit cannot carry a CI measurement of itself, so `4441ad158`'s records live in its child and the child's own colour is published on GitHub instead:
+in its PR body and in the landing-proof comment that quotes the squash commit — the child-head variants of `tools/tools005-pr-body-landed.mjs` and `tools/tools005-post-landing-comment.mjs` do that here. That is the end of the chain, not a gap in it.
+
+On `4441ad158`: 21 changed paths, of which 0 are outside `docs/`; GitHub's own counters for the PR at that head read +1638/-3.
+Actions: `Client Typecheck` success (attempt 1), `ConstructionPM CI` success (attempt 1) — 7 jobs, 66 steps, `all_completed=true`, `all_success=true`, and 8 check runs all completed without failure (`ci/actions-runs-4441ad158-probe.json`, `gates/tools005-docs-pr-checks-4441ad158.txt`; the watcher `gates/ci-watch-2518.log` never reached `WATCH_DONE` for it and ended in `WATCH_REFUSED`: 8 of its polls died on transient `gh` TLS handshake resets — an instrument defect, not a colour on GitHub — so `tools005-ci-record-any.mjs` now retries the API call and the census above is a direct re-run through it).
+No run for 2 of the unit's four workflows, read from their own `on:` blocks (`ci/actions-check-scope-4441ad158.json`): `ConstructionPM Web CI` — pull_request declares 2 path patterns; 0 of this head's 21 changed paths match; `PostgreSQL Integration` — pull_request declares 102 path patterns; 0 of this head's 21 changed paths match.
+Vercel on `4441ad158`: the combined commit status is `failure`, the only Vercel row here is `Vercel – cubi-web-preview` = success, and the two repo-wide contexts appear as consttruction-pm-platform-web=failure, consttruction-pm-platform-public=failure; they stay a red-on-every-carrying-head environment condition measured in `ci/vercel-env-context-census.json`, and no code was changed for them. `mergeable_state=unstable`.

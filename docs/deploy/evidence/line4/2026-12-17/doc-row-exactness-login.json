@@ -1,0 +1,185 @@
+{
+ "instrument": "doc-row-exactness-login",
+ "utc": "2026-12-16T19:37:37Z",
+ "local_stamp_would_have_been": "23:07Z",
+ "base": "59a3d1a29",
+ "doc_blob_on_main": "28611b627850",
+ "doc_size_on_main": 503667,
+ "changed_paths_between_served_commits": 1123,
+ "clean_before": "",
+ "main_base_lines": 6014,
+ "heading": "## 2026-12-16 16:54Z",
+ "edits": {
+  "row_appended": 1,
+  "tail_before_append": "pair and one trailing newline (@`doc-row-exactness-gap.json`)."
+ },
+ "artifacts": {
+  "login": "login-edge-cache-recheck-2497-1797446530.json",
+  "witness": "post-landing-witness-2497-1797440060.json",
+  "vintage": "registry-parity-vintage-55-1797447582.json",
+  "gap": "registry-parity-gap-52-1797437222.json"
+ },
+ "table_a_rows": [
+  "| `GET /login` | HIT, age 37,346, 22,054 B, `d9c226465e6e` | HIT, age 942, 22,054 B, `d9c226465e6e` | all five |",
+  "| `GET /login?bust` | HIT, age 37,347, 22,054 B, `d9c226465e6e` | HIT, age 943, 22,054 B, `d9c226465e6e` | all five |",
+  "| `HEAD /login` | HIT, age 37,350, - B, `-` | HIT, age 944, 0 B, `e3b0c44298fc` | all five |",
+  "| `GET /login with the etag` | HIT, age -, 0 B, `e3b0c44298fc` | HIT, age -, 0 B, `e3b0c44298fc` | all five |",
+  "| `GET /login with a planted etag` | HIT, age 37,351, 22,054 B, `d9c226465e6e` | HIT, age 944, 22,054 B, `d9c226465e6e` | all five |",
+  "| `GET /` | HIT, age 3,219, 5,063 B, `6ac8eae2fcdf` | HIT, age 942, 5,063 B, `a517235576b6` | not: body hash |",
+  "| `GET /enterprise` | MISS, age 0, 776 B, `2241b54e21b3` | MISS, age 0, 776 B, `2241b54e21b3` | all five |",
+  "| `GET /api/health/live` | MISS, age 0, 15 B, `a29ee2b15c49` | MISS, age 0, 15 B, `a29ee2b15c49` | all five |"
+ ],
+ "age_arithmetic": {
+  "created": "2026-12-16T16:46:37Z",
+  "last_modified": "Wed, 16 Dec 2026 18:26:57 GMT",
+  "lm_after_created_seconds": 6020,
+  "row_drift_age": "45,613",
+  "drift_read_at": "05:09:54Z",
+  "loose_first_age_in_the_section": "28632",
+  "pairing_signatures": [
+   [
+    "get",
+    [
+     "login"
+    ]
+   ],
+   [
+    "get",
+    [
+     "bust",
+     "login"
+    ]
+   ],
+   [
+    "head",
+    [
+     "head",
+     "login"
+    ]
+   ],
+   [
+    "get",
+    [
+     "etag",
+     "login"
+    ]
+   ],
+   [
+    "get",
+    [
+     "etag",
+     "login",
+     "planted"
+    ]
+   ],
+   [
+    "get",
+    []
+   ],
+   [
+    "get",
+    [
+     "enterprise"
+    ]
+   ],
+   [
+    "get",
+    [
+     "health/live"
+    ]
+   ]
+  ]
+ },
+ "placeholders_sourced_from_artifacts": 101,
+ "fixed_point_passes": 2,
+ "worktree_dirty": "M docs/deploy/PRODUCTION_VERCEL.md",
+ "probe_dropped_line": "pair and one trailing newline (@`doc-row-exactness-gap.json`).",
+ "main_lines": 6014,
+ "lines": 6062,
+ "bytes": 513739,
+ "h2_rows": 57,
+ "added_nonblank": 30,
+ "main_lines_missing_count": 0,
+ "main_lines_missing": [],
+ "additions_in_rows": [
+  6016
+ ],
+ "markers": 0,
+ "cr": 0,
+ "single_trailing_newline": true,
+ "row_lines": 48,
+ "first_addition_line": 6016,
+ "additions_all_below_main": true,
+ "main_lines_in_order": {
+  "matched": 5443,
+  "of": 5443,
+  "is_subsequence": true
+ },
+ "published_in_the_row": {
+  "lines": true,
+  "bytes": true,
+  "added": true,
+  "rows": true
+ },
+ "citations": {
+  "count": 4,
+  "self_cited": true,
+  "missing_on_disk": [],
+  "all": [
+   "post-landing-witness-2497-1797440060.json",
+   "login-edge-cache-recheck-2497-1797446530.json",
+   "registry-parity-vintage-55-1797447582.json",
+   "doc-row-exactness-login.json"
+  ]
+ },
+ "unfilled_placeholders": [],
+ "controls": {
+  "missing_line_reader_notices_a_dropped_line": true,
+  "byte_counter_notices_appended_text": true,
+  "row_counter_notices_a_renamed_row": true,
+  "citation_reader_notices_a_missing_artifact": true,
+  "placeholder_reader_notices_an_unfilled_field": true,
+  "marker_reader_notices_a_marker": true,
+  "totals_sentence_rewriter_changes_only_digits": true,
+  "last_match_rewriter_spares_the_earlier_sentences": true,
+  "row_is_the_only_change_in_this_worktree": true,
+  "read_comparator_can_answer_no": true,
+  "read_comparator_says_all_five_only_when_everything_matches": true,
+  "read_comparator_notices_a_planted_cache_control": true,
+  "table_generator_produced_eight_rows": true,
+  "pairing_reader_notices_a_shifted_live_read": true,
+  "shape_table_rows_all_carry_a_fingerprint": true,
+  "shape_reader_notices_a_planted_fingerprint": true,
+  "production_hash_reader_notices_a_swap": true,
+  "closing_stamp_is_utc_not_the_local_clock": true,
+  "earlier_stamp_was_read_from_the_document_not_typed": true,
+  "drift_age_was_read_from_the_document_not_typed": true,
+  "drift_age_anchor_separates_the_two_readings": true,
+  "artifact_loader_ignores_parked_files": true
+ },
+ "verdicts": {
+  "every_main_line_survives": true,
+  "main_survives_in_order": true,
+  "additions_confined_to_the_new_row": true,
+  "additions_below_mains_last_line": true,
+  "published_totals_are_the_measured_totals": true,
+  "no_placeholders_left": true,
+  "previous_rows_keep_their_own_totals": true,
+  "one_totals_sentence_was_added": true,
+  "every_citation_exists": true,
+  "login_recheck_instrument_passed": true,
+  "login_identity_checks_held_apart_from_the_named_negative": true,
+  "the_root_document_is_the_only_disagreement": true,
+  "every_age_reading_is_within_one_second_of_the_edge_clock": true,
+  "era_replay_instrument_passed": true,
+  "era_replay_booted_every_historical_registry": true,
+  "era_replay_provenance_guard_held": true,
+  "neither_local_model_reaches_production": true,
+  "the_production_read_is_a_witness_hash": true,
+  "the_served_commit_is_main_tip": true,
+  "the_witness_reds_are_only_the_three_drift_verdicts": true,
+  "no_instrument_performed_a_write": true,
+  "the_two_production_reads_are_the_two_moments": true
+ },
+ "pass": true
+}
