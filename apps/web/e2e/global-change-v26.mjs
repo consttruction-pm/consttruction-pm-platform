@@ -630,8 +630,12 @@ async function main() {
     await scenario("3", "New composes a specification from the served catalogue and Save is one POST", async () => {
       const catalogue = await serverCatalogue(page);
       catalogueFields = {
-        filter: (catalogue.filter_fields ?? []).map((field) => field.name ?? field.field ?? field.id).filter(Boolean),
-        assign: (catalogue.assignment_fields ?? []).map((field) => field.name ?? field.field ?? field.id).filter(Boolean),
+        // The shipped catalogue names filterable fields through the fields[] objects, not a filter_fields
+        // list, and names assignable ones through assignment_fields as bare strings
+        // (global_change_definition_api.py:166-180). The view agrees: filterableFields() in
+        // workspace-global-changes.ts:286-287 and list('assignment_fields') in global-change-api.ts:531.
+        filter: (catalogue.fields ?? []).filter((field) => field && field.filterable === true).map((field) => field.name).filter(Boolean),
+        assign: (catalogue.assignment_fields ?? []).filter((entry) => typeof entry === 'string'),
       };
       assert(catalogueFields.filter.includes(TARGET_FIELD), `the catalogue does not filter on ${TARGET_FIELD}: ${JSON.stringify(catalogueFields.filter).slice(0, 200)}`);
       assert(catalogueFields.assign.includes(FIRST_ASSIGN) && catalogueFields.assign.includes(SECOND_ASSIGN),
