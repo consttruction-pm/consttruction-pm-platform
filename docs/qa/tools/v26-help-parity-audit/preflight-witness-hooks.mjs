@@ -24,9 +24,20 @@ if (!harness || !fs.existsSync(harness)) {
 }
 // <repo>/docs/qa/tools/v26-help-parity-audit -> up four is the checkout root; apps/web/src and
 // src/construction_pm are both measured from there.
-const repoRoot = path.join(here, "..", "..", "..", "..");
+const repoRoot = path.resolve(path.join(here, "..", "..", "..", ".."));
+// Cross-tree trap, measured 2026-12-17: running this copy against another checkout
+// harness silently scanned THIS tree's sources and printed 7 stale references for a harness whose own tree
+// resolves 32/32. The verdict was an artifact of the wrong corpus, so a harness outside this checkout is now a
+// refusal. Passing the src dir explicitly still runs, but says which python root it is reading.
+const harnessAbs = path.resolve(harness);
+if (!harnessAbs.startsWith(repoRoot + path.sep) && !process.argv[3]) {
+  console.error(`PREFLIGHT UNUSABLE: ${harnessAbs} is not inside the checkout this copy lives in (${repoRoot}) - run the preflight committed in the harness's own tree, or pass its apps/web/src dir as the second argument`);
+  process.exit(2);
+}
 const webSrc = path.resolve(process.argv[3] ?? path.join(repoRoot, "apps", "web", "src"));
 const pyRoot = path.join(repoRoot, "src", "construction_pm");
+const pyRootNote = () => pyRoot;
+if (!path.resolve(webSrc).startsWith(repoRoot + path.sep)) console.log(`note: web sources come from another tree (${webSrc}); python routes are still read from ${pyRoot}`);
 // An unreadable corpus would report every reference as stale, which reads like a renamed product rather
 // than a wrong path; say which side is missing and stop.
 for (const [label, dir] of [["apps/web/src", webSrc], ["src/construction_pm", pyRoot]]) {
