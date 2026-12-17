@@ -180,7 +180,9 @@ def test_a_live_choice_run_stores_baseline_rows_in_the_preview(tmp_path: Path) -
     rollup = catalogue["baseline_rollup"]
     assert len(rollup) == item["baseline_rows_written"], (len(rollup), item["baseline_rows_written"])
     assert all(row["source_kind"] == "CURRENT_PROJECT" for row in rollup), rollup[:3]
-    assert all(not row.get("baseline_id") for row in rollup), rollup[:3]
+    # The register's columns are source_kind/source_id; a baseline_id key would read undefined and pass.
+    assert all("baseline_id" not in row for row in rollup), rollup[:3]
+    assert all(not row["source_id"] for row in rollup), rollup[:3]
     # The live half is rolled over the same tree as the current half, so every baseline row answers a
     # WBS node the current run also reported (ch. 11 printed p. 11 makes the field an input to this click).
     assert {row["wbs_id"] for row in rollup} <= {row["wbs_id"] for row in catalogue["rollup"]}, rollup[:3]

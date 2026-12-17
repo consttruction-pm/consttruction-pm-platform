@@ -190,7 +190,11 @@ async function baselineDictionary(page) {
   const result = await api(page, "GET", `/api/projects/${PROJECT}/p6/baselines`);
   assert(result.status === 200, `baseline dictionary read answered ${result.status}`);
   const rows = result.body?.baselines ?? result.body?.items ?? [];
-  return Array.isArray(rows) ? rows : [];
+  // GET /p6/baselines nests the identity: each row is {contract_version, kind, scope, baseline}. The
+  // ids are flattened here so the scenarios below read one shape; measured in gates/t005b-dictionary-probe.log.
+  return Array.isArray(rows)
+    ? rows.map((row) => ({ ...row, baseline_id: row?.baseline?.baseline_id ?? row?.baseline_id ?? null }))
+    : [];
 }
 
 async function summarizeCatalogue(page) {
@@ -782,7 +786,9 @@ async function main() {
       const rollup = afterRun.baseline_rollup ?? [];
       assert(rollup.length > 0, "the register stored no baseline rollup rows for the live run");
       assert(
-        rollup.every((row) => row.source_kind === "CURRENT_PROJECT" && (row.baseline_id === null || row.baseline_id === undefined)),
+        // The register's own column names are source_kind and source_id, so this asserts on them
+        // rather than on a baseline_id key the rollup rows never carry.
+        rollup.every((row) => row.source_kind === "CURRENT_PROJECT" && !row.source_id),
         `a live run stored rows naming a snapshot: ${JSON.stringify(rollup.slice(0, 3))}`,
       );
       report.liveRun = { stored, rollup_rows: rollup.length };
@@ -848,7 +854,7 @@ async function main() {
       const rollup = afterRun.baseline_rollup ?? [];
       assert(rollup.length > 0, "the register stored no baseline rollup rows for the snapshot run");
       assert(
-        rollup.every((row) => row.source_kind === "BASELINE" && row.baseline_id === CAPTURED),
+        rollup.every((row) => row.source_kind === "BASELINE" && row.source_id === CAPTURED),
         `the snapshot run stored rows naming another source: ${JSON.stringify(rollup.slice(0, 3))}`,
       );
       report.snapshotRun = { stored, rollup_rows: rollup.length };
