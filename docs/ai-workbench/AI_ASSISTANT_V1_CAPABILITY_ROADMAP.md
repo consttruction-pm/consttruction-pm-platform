@@ -566,7 +566,8 @@ merged 2026-12-17T02:17:38Z.
 by the agent that produced the evidence. Last tested branch head `2acdd67dcdfe063947c16c328cb160538189e1cd`.
 Evidence: `docs/workspace/evidence/assistant-native-browser-witness-2026-12-17/` — 13 screenshots, the
 ledger pairs for each leg plus the runs they superseded, the witness/contract/control tools, and
-`code-digests.txt` over every shipped artifact.
+`code-digests.txt` over every shipped artifact except the two files that certify that ledger, which cannot
+pin themselves.
 
 - The instrument is a browser driver (`apps/web/e2e/assistant-native-witness.mjs`) that opens real pages
   on the preview runtime, types real `/command` lines into the shipped panel, and files every assistant
@@ -642,6 +643,18 @@ ledger pairs for each leg plus the runs they superseded, the witness/contract/co
   (`control_planted_path_detected=True`) and fails against the near-miss parent head
   (`control_wrong_head_blob_mismatches=3`), so `LANDING_PROOF verdict=PASS pre=52e920eb8 squash=d7a09bf2c
   files=281` is a verdict that could have been red.
+- The digest ledger carried a defect of its own, and the repair is measured with the repaired instrument. The
+  pins were taken from the working copy, but this bundle ships `* text eol=lf`, so git stores every text blob
+  with LF and a reader on another platform cannot reproduce them. The new verifier compares each pin against
+  the object git stores: on main it reports
+  `DIGEST_BLOB_VERIFY verdict=FAIL entries=273 pin_not_blob=69` (63 artifact rows and 6 tested-code rows), on
+  the head before this fix `DIGEST_BLOB_VERIFY verdict=FAIL entries=282 pin_not_blob=70`, and after re-pinning
+  `DIGEST_BLOB_VERIFY verdict=PASS entries=283 pin_not_blob=0` with `artifacts entries=271 pin_not_blob=0` and
+  `tested_code_sha entries=12 pin_not_blob=0`. The re-pinned ledger prints
+  `stored_object_digests=true gitattributes_eol=lf` above its rows, reports `newline_fold_control=PASS`, and
+  the two planted mismatches still trip it: `control_appended_line_rejected=True control_fabricated_pin_rejected=True`. All three runs, both reds and the green, are archived in
+  logs/digest-blob-verify.log, the one measurement file that code-digests.txt refuses to pin, because a
+  verification of a checksum list cannot be certified by that list.
 - Status: this closes §6 item 8 for the assistant surface — it does not move any Stage-4 capability row to
   `LIVE_VERIFIED`. The write side of the §3 read-only boundary, the Postgres-DSN boundary named above, and
   the undelivered scoped workflow remain open, and the per-capability records keep the heads their own gates

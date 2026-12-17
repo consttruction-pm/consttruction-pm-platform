@@ -1,6 +1,6 @@
-generated_utc=2026-12-17T22:20:11Z
-working_head=6a34170f479b4d08e72d6ad990816ad4f3e6f12d
-stored_object_digests=true gitattributes_eol=lf text_files_folded=64
+generated_utc=2026-12-17T22:29:25Z
+working_head=61ee1c37f8af77f8b0fe4d38257202d9ca658acd
+stored_object_digests=true gitattributes_eol=lf text_files_folded=65
 self_excluded=['code-digests.txt', 'digest-blob-verify.log']
 artifacts:
   d8d22cf3ccf2d32f31c07209a95466215d27eb8baceaacb9cf3fec7ba70d8e3a  497  .gitattributes
@@ -78,7 +78,7 @@ artifacts:
   45121c0d7bd2ea2729f6b064be675625144c755bf7151687a0b98fcf0bb58c23  353  logs/ram-sens-low.txt
   6e95c516ad1c9f77f1a497d9cd8363a207d763015a3a8e9107d564b58e076fd8  3648  logs/ram-sensitivity.log
   855f95151c9804f6c94b5bc2a94317061df7b00f20689bd9ec05550f876f70c2  110  logs/record-quote-mutant-control.log
-  01484913ea2821b6692cc5744da2e8807bb663099e9bdff48aa9fa27b346fa2b  333  logs/record-quote-scan.log
+  6e0ecc3369a343c02237c8f714d13a1559f149d04e0338a3d72117ec233bf77e  333  logs/record-quote-scan.log
   4bbfb082fdf8e184d96c4655b123b5e01694791d8d128f90574f2927b0c5e5e4  452  logs/skip-itemize-control-H6.log
   8383c2e88b1d4929eb1782c99afd35d680ff688b9656c34c92b6ca6e0b6332be  2764  logs/suite-sum-H2.log
   a25fdb57b98c343da48d72cd72c8be74b0f4a0ca5983b92c7914acab3da4c14c  206579  logs/webtest-H6.log
@@ -224,7 +224,7 @@ artifacts:
   1d2971f1462638b5efc60816ac373a61c2fac48f941ecd401760ed278bc042aa  1029568  suite-control/logs/collect-tree.txt
   e38603325b7a8c6dac5f5474c02c0080021be4c476efadd8ce60073a45ea0013  1924  suite-control/suite.log
   003958e605541befeb98eb1e371e124849724741d8887e13e49629df1c8194a7  3534  tools/assistant-ci-watch.py
-  4dbfe47d0ba6c4ef281bd218b0b92e374c8c1d4d5a53632a09fb19996dd700f7  3348  tools/assistant-digest-verify.py
+  078e465e809c81ce2883608997f302a76d614794156e89efa268c170411b6ddb  3741  tools/assistant-digest-verify.py
   7d0e635b1a8f9e3a399dc5ef35374f416a8a93fc88783b6b19426303a5890a66  5168  tools/assistant-digests.py
   10835369d5e9ecabd93ae4ab5b28be8c7334b74d6a246491dee34cf5e1fc8a8b  4768  tools/assistant-land-proof.mjs
   8adb72f359ef515c37834b9ff2b4b472ae03c620749840825ecd10ee15941652  11771  tools/assistant-legs-trio.sh

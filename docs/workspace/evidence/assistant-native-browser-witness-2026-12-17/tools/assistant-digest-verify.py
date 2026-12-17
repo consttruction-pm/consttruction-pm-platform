@@ -38,11 +38,19 @@ def rows(text: str, marker: str):
 if not LEDGER.is_file():
     print("DIGEST_VERIFY_REFUSED code-digests.txt is missing")
     raise SystemExit(66)
-head = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "HEAD"],
+rev = sys.argv[1] if len(sys.argv) > 1 else "HEAD"
+head = subprocess.run(["git", "-C", str(ROOT), "rev-parse", rev],
                       capture_output=True, text=True).stdout.strip()
-text = LEDGER.read_text(encoding="utf-8", errors="replace")
+if not head:
+    print(f"DIGEST_VERIFY_REFUSED rev={rev} does not resolve")
+    raise SystemExit(66)
+ledger_blob = blob(head, "code-digests.txt", prefix=REPO + "/")
+if ledger_blob is None:
+    print(f"DIGEST_VERIFY_REFUSED no code-digests.txt committed at {head[:9]}")
+    raise SystemExit(66)
+text = ledger_blob.decode("utf-8", errors="replace")
 lines = [f"generated_utc={subprocess.run(['date', '-u', '+%FT%TZ'], capture_output=True, text=True).stdout.strip()}",
-         f"subject_head={head}"]
+         f"subject_head={head}", f"ledger_source=blob_at_subject_head rev_argument={rev}"]
 
 total = 0
 bad = []

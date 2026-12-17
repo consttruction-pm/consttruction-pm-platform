@@ -1,7 +1,33 @@
-phase=pre_fix purpose=digest_pins_vs_committed_blobs note=the_ledger_on_this_head_pinned_CRLF_working_copies
-note=this_file_is_not_pinned_by_code-digests.txt_because_an_instrument_cannot_certify_the_run_that_certifies_it
-generated_utc=2026-12-17T22:17:31Z
+purpose=each pin in code-digests.txt must equal git cat-file blob of the same path at the same commit
+note=this log is excluded from code-digests.txt because an instrument cannot certify the run that certifies it
+
+=== phase=origin_main
+generated_utc=2026-12-17T22:24:26Z
+subject_head=3cbc94f793e253db323a27ab256c330e718c1a17
+ledger_source=blob_at_subject_head rev_argument=origin/main
+artifacts entries=261 pin_not_blob=63
+  MISMATCH assistant-readbacks-H6.md
+  MISMATCH logs/assistant-paint-control-console.log
+  MISMATCH logs/assistant-skip-itemize-console.log
+  MISMATCH logs/ram-sens-high.txt
+  MISMATCH logs/ram-sens-low.txt
+  MISMATCH suite/logs/chunk-00-1.txt
+  MISMATCH suite/logs/chunk-00.txt
+  MISMATCH suite/logs/chunk-01-1.txt
+tested_code_sha entries=12 pin_not_blob=6
+  MISMATCH apps/web/src/ai-assistant-chat.ts
+  MISMATCH apps/web/src/ai-action-panel.ts
+  MISMATCH apps/web/src/workbench/mount.ts
+  MISMATCH apps/web/src/ai-assistant-chat.test.ts
+  MISMATCH src/construction_pm/preview/runtime.py
+  MISMATCH src/construction_pm/ai_action_team_tools.py
+control_appended_line_rejected=True control_fabricated_pin_rejected=True control_subject=.gitattributes
+DIGEST_BLOB_VERIFY verdict=FAIL entries=273 pin_not_blob=69
+
+=== phase=branch_head_before_the_fix rev=6a34170f4
+generated_utc=2026-12-17T22:25:00Z
 subject_head=6a34170f479b4d08e72d6ad990816ad4f3e6f12d
+ledger_source=blob_at_subject_head rev_argument=6a34170f4
 artifacts entries=270 pin_not_blob=64
   MISMATCH assistant-readbacks-H6.md
   MISMATCH logs/assistant-paint-control-console.log
@@ -20,3 +46,12 @@ tested_code_sha entries=12 pin_not_blob=6
   MISMATCH src/construction_pm/ai_action_team_tools.py
 control_appended_line_rejected=True control_fabricated_pin_rejected=True control_subject=.gitattributes
 DIGEST_BLOB_VERIFY verdict=FAIL entries=282 pin_not_blob=70
+
+=== phase=after_the_fix rev=61ee1c37f
+generated_utc=2026-12-17T22:25:30Z
+subject_head=61ee1c37f8af77f8b0fe4d38257202d9ca658acd
+ledger_source=blob_at_subject_head rev_argument=61ee1c37f
+artifacts entries=271 pin_not_blob=0
+tested_code_sha entries=12 pin_not_blob=0
+control_appended_line_rejected=True control_fabricated_pin_rejected=True control_subject=.gitattributes
+DIGEST_BLOB_VERIFY verdict=PASS entries=283 pin_not_blob=0
