@@ -62,7 +62,7 @@ cat "$WORK"/lists/chunk-* > "$WORK/lists/rebuilt.txt"
 cmp -s "$WORK/lists/rebuilt.txt" "$WORK/lists/all.txt" && PART=0 || PART=1
 {
   echo "suite_preamble=$(date -u +%FT%TZ) files=$TOTAL chunk=$CHUNK chunks=$NCHUNK chunk_file_sum=$CHUNKFILESUM partition_cmp=$PART dupes=$DUPES"
-  echo "partition_growth=from_$OLD_to_$TOTAL delta=$((TOTAL - OLD)) (main's two added test files)"
+  echo "partition_growth=from_${OLD}_to_${TOTAL} delta=$((TOTAL - OLD)) (main's two added test files)"
   comm -13 "$SRC/lists/all.txt" "$WORK/lists/all.txt" | sed 's/^/  new_in_partition /'
   comm -23 "$SRC/lists/all.txt" "$WORK/lists/all.txt" | sed 's/^/  gone_from_partition /'
 } >> "$LOG"
@@ -106,8 +106,14 @@ LC_ALL=C grep -E '^(tests/|src/)' "$WORK/logs/collect-tree.txt" | LC_ALL=C grep 
 IDS_CHUNKS=$(wc -l < "$WORK/lists/ids-from-chunks.txt")
 IDS_TREE=$(wc -l < "$WORK/lists/ids-from-tree.txt")
 cmp -s "$WORK/lists/ids-from-chunks.txt" "$WORK/lists/ids-from-tree.txt" && IDPART=0 || IDPART=1
-# the merge-8 census is the comparison that matters: two added files must show as added ids, not as a silent shift
-echo "id_partition=$(date -u +%FT%TZ) ids_from_chunks=$IDS_CHUNKS ids_from_tree=$IDS_TREE id_cmp=$IDPART collect_bad_chunks=$COLLECT_BAD tree_collect_exit=$TREE_COLLECT_EXIT merge8_collected_total=9674 id_delta=$((IDS_CHUNKS - 9674))" >> "$LOG"
+# the merge-8 census is the comparison that matters: two added files must show as added ids, not as a silent shift.
+# The 9674 is read from merge 8's own union line rather than typed, so this line cannot go stale quietly.
+M8COL=$(grep -oE 'collected_total=[0-9]+' "$BUNDLE/gates/tools005-merge8-chunks.txt" | head -1 | cut -d= -f2)
+if [ -z "$M8COL" ]; then
+  echo "INSTRUMENT_REFUSED no merge-8 collected_total to compare against in gates/tools005-merge8-chunks.txt" >> "$LOG"
+  echo "INSTRUMENT_REFUSED"; exit 67
+fi
+echo "id_partition=$(date -u +%FT%TZ) ids_from_chunks=$IDS_CHUNKS ids_from_tree=$IDS_TREE id_cmp=$IDPART collect_bad_chunks=$COLLECT_BAD tree_collect_exit=$TREE_COLLECT_EXIT merge8_collected_total=$M8COL id_delta=$((IDS_CHUNKS - M8COL))" >> "$LOG"
 if [ "$IDS_CHUNKS" -eq 0 ] || [ "$COLLECT_BAD" -ne 0 ] || [ "$TREE_COLLECT_EXIT" -ne 0 ]; then
   echo "INSTRUMENT_REFUSED collect_bad_chunks=$COLLECT_BAD ids_from_chunks=$IDS_CHUNKS tree_collect_exit=$TREE_COLLECT_EXIT" >> "$LOG"
   echo "INSTRUMENT_REFUSED"; exit 67
@@ -147,7 +153,8 @@ for list in "$WORK"/lists/chunk-*; do
 done
 
 echo "suite_end=$(date -u +%FT%TZ) total_elapsed=$(( $(date +%s) - START ))s failed=$FAILED" >> "$LOG"
-node "$BUNDLE/tools/tools005-suite-sum.mjs" "$WORK" >> "$LOG" 2>&1
+node "$BUNDLE/tools/tools005-suite-sum.mjs" "$WORK" > "$WORK/union-merge9.json" 2>&1
 echo "sum_exit=$?" >> "$LOG"
+tail -2 "$WORK/union-merge9.json" >> "$LOG"
 [ "$FAILED" -eq 0 ] && echo done > "$WORK/suite.done"
 echo "SUITE_FINISHED failed=$FAILED"
