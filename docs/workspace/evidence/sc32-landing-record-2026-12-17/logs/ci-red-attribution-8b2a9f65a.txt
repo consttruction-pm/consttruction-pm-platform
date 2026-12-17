@@ -1,0 +1,12 @@
+#2480 CI red attribution on 8b2a9f65a, 2026-12-17T15:34:47Z.
+head source: argument 8b2a9f65a, verified to sit on the branch whose live head is 8b2a9f65a
+main source: git rev-parse origin/main in wt-2480 -> c4d97fd1d
+The question is not whether a job is red but whether it read a file of this branch, so the classification comes
+from each job's failed *step* and the reason from its log. The failed-job count is read from the run's job list
+below; nothing about how many jobs are red is asserted here.
+
+head run 50077884674 (discovered by branch query (head_sha query returned 0 rows)), 0 failed job(s).
+
+== verdict
+VERDICT: NO RED JOB ON THIS HEAD - the run's job list carries no failure, so there is nothing to
+attribute and nothing to excuse. The checks themselves are read by ci-census-sc33.py, not here.

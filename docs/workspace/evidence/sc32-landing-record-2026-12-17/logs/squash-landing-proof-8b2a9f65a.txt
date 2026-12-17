@@ -1,0 +1,14 @@
+# parked 2026-12-17T16:09:13Z by park-record.py, bound to head 8b2a9f65a
+# head source: git -C wt-2480 rev-parse HEAD -> 8b2a9f65a
+# tool sha256 (newline-normalised) dffe574549726a8408c5e660eac0c9d363ec8fbfcc509009efb44f541d0eb7f1
+#2480 landing proof: the squash tree against the gated tip
+state MERGED | squash 508f075a0 | origin/main 508f075a0 | branch tip 8b2a9f65a
+  landed tree 0a9694e6e475 | merge-tree prediction 0a9694e6e475 | equal: True
+  main gained 131 paths | the gated tip had 131 against the same main | symmetric difference 0 []
+  blob differences between the landed tree and the gated tip: 0
+  of the landed paths, 10 lie outside `docs/`: ['apps/web/e2e/projects-scenario-e2e.mjs', 'apps/web/src/scenario-api.test.ts', 'apps/web/src/scenario-api.ts', 'apps/web/src/scenario-difference-report.test.ts']
+  control a, stale base 10936dc0b: paths 202, symmetric difference 71
+  control b, prediction over the witnessed head 4b20a2f0a: 35b06675f3f4, equals landed tree: False
+
+failures: 0 
+VERDICT: 2480 SQUASH LANDING PROVEN
