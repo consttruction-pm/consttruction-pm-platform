@@ -1,0 +1,153 @@
+{
+  "measured_utc": "2026-12-17T07:00:03.594Z",
+  "instrument": "tools/tools005-ci-record-any.mjs over gh api actions/runs",
+  "queries": [
+    "branch=tools/tools-005-summary-service&per_page=50 filtered to head_sha"
+  ],
+  "head": "4a55965b287f9ecdb43c33eb12d4cff17aeac6fe",
+  "run_count": 4,
+  "all_completed": true,
+  "all_success": true,
+  "workflow_names_seen": [
+    "ConstructionPM CI",
+    "ConstructionPM Web CI",
+    "Client Typecheck",
+    "PostgreSQL Integration"
+  ],
+  "unit_gate_names_absent_on_this_head": [],
+  "absent_note": "all four names this unit cites are present",
+  "runs": [
+    {
+      "run_id": 49993143535,
+      "name": "ConstructionPM CI",
+      "status": "completed",
+      "conclusion": "success",
+      "attempt": 1,
+      "started": "2026-12-17T06:34:35Z",
+      "updated": "2026-12-17T06:50:02Z",
+      "event": "pull_request",
+      "path": ".github/workflows/ci.yml",
+      "head_sha": "4a55965b287f9ecdb43c33eb12d4cff17aeac6fe",
+      "url": "https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49993143535",
+      "jobs_url": "https://api.github.com/repos/consttruction-pm/consttruction-pm-platform/actions/runs/49993143535/jobs"
+    },
+    {
+      "run_id": 49993143450,
+      "name": "ConstructionPM Web CI",
+      "status": "completed",
+      "conclusion": "success",
+      "attempt": 2,
+      "started": "2026-12-17T06:52:36Z",
+      "updated": "2026-12-17T06:57:35Z",
+      "event": "pull_request",
+      "path": ".github/workflows/web.yml",
+      "head_sha": "4a55965b287f9ecdb43c33eb12d4cff17aeac6fe",
+      "url": "https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49993143450",
+      "jobs_url": "https://api.github.com/repos/consttruction-pm/consttruction-pm-platform/actions/runs/49993143450/jobs"
+    },
+    {
+      "run_id": 49993143370,
+      "name": "Client Typecheck",
+      "status": "completed",
+      "conclusion": "success",
+      "attempt": 1,
+      "started": "2026-12-17T06:34:34Z",
+      "updated": "2026-12-17T06:36:10Z",
+      "event": "pull_request",
+      "path": ".github/workflows/client-typecheck.yml",
+      "head_sha": "4a55965b287f9ecdb43c33eb12d4cff17aeac6fe",
+      "url": "https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49993143370",
+      "jobs_url": "https://api.github.com/repos/consttruction-pm/consttruction-pm-platform/actions/runs/49993143370/jobs"
+    },
+    {
+      "run_id": 49993143351,
+      "name": "PostgreSQL Integration",
+      "status": "completed",
+      "conclusion": "success",
+      "attempt": 1,
+      "started": "2026-12-17T06:34:34Z",
+      "updated": "2026-12-17T06:36:38Z",
+      "event": "pull_request",
+      "path": ".github/workflows/postgres-integration.yml",
+      "head_sha": "4a55965b287f9ecdb43c33eb12d4cff17aeac6fe",
+      "url": "https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49993143351",
+      "jobs_url": "https://api.github.com/repos/consttruction-pm/consttruction-pm-platform/actions/runs/49993143351/jobs"
+    }
+  ],
+  "jobs": [
+    {
+      "run_id": 49993143535,
+      "run": "ConstructionPM CI",
+      "job": "test (3.12)",
+      "job_status": "completed",
+      "conclusion": "success",
+      "steps": 10
+    },
+    {
+      "run_id": 49993143535,
+      "run": "ConstructionPM CI",
+      "job": "test (3.11)",
+      "job_status": "completed",
+      "conclusion": "success",
+      "steps": 10
+    },
+    {
+      "run_id": 49993143535,
+      "run": "ConstructionPM CI",
+      "job": "test (3.13)",
+      "job_status": "completed",
+      "conclusion": "success",
+      "steps": 10
+    },
+    {
+      "run_id": 49993143450,
+      "run": "ConstructionPM Web CI",
+      "job": "web",
+      "job_status": "completed",
+      "conclusion": "success",
+      "steps": 18
+    },
+    {
+      "run_id": 49993143370,
+      "run": "Client Typecheck",
+      "job": "typecheck (apps/mobile)",
+      "job_status": "completed",
+      "conclusion": "success",
+      "steps": 9
+    },
+    {
+      "run_id": 49993143370,
+      "run": "Client Typecheck",
+      "job": "typecheck (apps/desktop)",
+      "job_status": "completed",
+      "conclusion": "success",
+      "steps": 9
+    },
+    {
+      "run_id": 49993143370,
+      "run": "Client Typecheck",
+      "job": "typecheck (apps/web)",
+      "job_status": "completed",
+      "conclusion": "success",
+      "steps": 9
+    },
+    {
+      "run_id": 49993143370,
+      "run": "Client Typecheck",
+      "job": "typecheck (apps/client-sync)",
+      "job_status": "completed",
+      "conclusion": "success",
+      "steps": 9
+    },
+    {
+      "run_id": 49993143351,
+      "run": "PostgreSQL Integration",
+      "job": "postgres",
+      "job_status": "completed",
+      "conclusion": "success",
+      "steps": 10
+    }
+  ],
+  "all_jobs_have_steps": true,
+  "total_job_steps": 94
+}
