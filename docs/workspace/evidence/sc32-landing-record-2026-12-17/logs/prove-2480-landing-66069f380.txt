@@ -1,0 +1,15 @@
+# parked 2026-12-17T14:36:24Z by park-record.py, bound to head 66069f380
+# head source: git -C wt-2480 rev-parse HEAD -> 66069f380
+# tool sha256 (newline-normalised) e39a19642d206975e5e9877ae3ca093959d9e27c19a124d3a7c5564910699747
+#2480 landing proof against the main it would merge into
+branch 66069f380 | main c4d97fd1d | merge-base 10936dc0b
+predicted merge tree 0a9694e6e475 | conflicted paths 0 []
+  branch side    paths 131 | blob mismatches 0 
+  main side      paths  71 | blob mismatches 0 
+  paths changed on both sides: 0 []
+  main-side files touching this unit's vocabulary: 0
+  planted mismatch paths 131 | blob mismatches 1 [('apps/web/e2e/projects-scenario-e2e.mjs', '0000000000', '5b272bed4a')]
+  control convicted the planted blob: True (over 131 paths)
+
+failures: 0 
+VERDICT: 2480 LANDING PROOF PASS

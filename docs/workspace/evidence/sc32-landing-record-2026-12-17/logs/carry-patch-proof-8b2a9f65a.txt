@@ -1,0 +1,164 @@
+# parked 2026-12-17T15:36:38Z by park-record.py, bound to head 8b2a9f65a
+# head source: git -C wt-2480 rev-parse HEAD -> 8b2a9f65a
+# tool sha256 (newline-normalised) 60203251b078d6527f1ed69b1fc0af73e4b7dd76447e13f5316f9b675dd7c1df
+paths, unit's own delta: 29 | delta against current main: 131
+added by the repair commits on top of the carry: 102
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/browser/prebuild-log.txt
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/browser/probe-log.txt
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/browser/projects-scenario-evidence-green.json
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/browser/s12-not-in-reflection-in-the-grid.png
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/browser/s12-source-after-the-removals.png
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/browser/s13-all-nodes-collapsed.png
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/browser/s14-print-preview.png
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/browser/watch-log.txt
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/logs/annotate-superseded-record-control.txt
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/logs/annotate-superseded-selftest.txt
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/logs/annotator-v1-false-note-carried12.txt
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/logs/bin-probe-detached-census.txt
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/logs/bin-probe-detached-leglog.txt
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/logs/bin-probe-detached.txt
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/logs/bin-probe-local.txt
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/logs/body-selftest-4b20a2f0a.txt
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/logs/body-selftest-74aebc8c8.txt
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/logs/carry-patch-proof-4b20a2f0a.txt
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/logs/carry-patch-proof-74aebc8c8.txt
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/logs/carry-patch-proof.txt
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/logs/carry-record-selftest-4b20a2f0a.txt
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/logs/carry-record-selftest-74aebc8c8.txt
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/logs/carry2-patch-proof.txt
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/logs/census-shape-probe.txt
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/logs/ci-head-4b20a2f0a.txt
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/logs/ci-head-6e9c762d0.txt
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/logs/ci-head-74aebc8c8.txt
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/logs/ci-instrument-selftests-4b20a2f0a.txt
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/logs/ci-instrument-selftests-74aebc8c8.txt
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/logs/ci-red-attribution-4b20a2f0a.txt
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/logs/ci-red-attribution-74aebc8c8.txt
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/logs/ci-web-failed-transcript-43a556b5a.txt
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/logs/cr-normalization-carried2.txt
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/logs/died-path-selftest-stdout.txt
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/logs/died-path-selftest.log
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/logs/dirt-parse-proof-4b20a2f0a.txt
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/logs/final-gates-carried.txt
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/logs/gates-2480-carried10.log
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/logs/gates-2480-carried11.log
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/logs/gates-2480-carried12.log
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/logs/gates-2480-carried13.log
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/logs/gates-2480-carried14.log
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/logs/gates-2480-carried15.log
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/logs/gates-2480-carried16.log
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/logs/gates-2480-carried17.log
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/logs/gates-2480-carried18.log
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/logs/gates-2480-carried2.log
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/logs/gates-2480-carried3.log
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/logs/gates-2480-carried4.log
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/logs/gates-2480-carried5.log
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/logs/gates-2480-carried6.log
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/logs/gates-2480-carried7.log
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/logs/gates-2480-carried8.log
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/logs/gates-2480-carried9.log
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/logs/gates-carried-harness.txt
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/logs/instrument-compile-census.txt
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/logs/lag-guard-probe.txt
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/logs/landing-proof-4b20a2f0a.txt
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/logs/landing-proof-74aebc8c8.txt
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/logs/launcher-branch-test.txt
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/logs/merge-blob-proof.txt
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/logs/preflight-head-guard.txt
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/logs/render-selftest-4b20a2f0a.txt
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/logs/render-selftest-74aebc8c8.txt
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/logs/s12-identity-carried.txt
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/logs/s12-identity-carried3.txt
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/logs/sc33-webci-failed-line.txt
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/logs/web-red-attribution-43a556b5a.txt
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/scripts/annotate-superseded.py
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/scripts/blame-ci-red.py
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/scripts/carry-2480-main.py
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/scripts/check-instruments.py
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/scripts/ci-census.py
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/scripts/control-annotate-record.py
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/scripts/launch-carried.ps1
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/scripts/mutant-died-carried.py
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/scripts/normalize-lane-log-cr.py
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/scripts/park-ci-selftests.py
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/scripts/park-record.py
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/scripts/patch-2480-body-2.py
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/scripts/preflight-stage-files.py
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/scripts/probe-census-shapes.py
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/scripts/prove-2480-landing.py
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/scripts/prove-carry-patches.py
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/scripts/prove-died-path-carried.py
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/scripts/prove-lag-guard.py
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/scripts/prove-leg-binaries.py
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/scripts/prove-preflight-head.py
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/scripts/prove-s12-identity.py
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/scripts/prove-stage-dirt-parse.py
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/scripts/prove-web-red.py
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/scripts/record-annotate-control.py
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/scripts/record-annotate-selftest.py
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/scripts/record-body-selftest.py
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/scripts/render-2480-carry-comment.py
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/scripts/run-gates-2480-carried.py
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/scripts/selftest-carry-record.py
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/scripts/smoke-carried-runner.py
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/scripts/stage-2480-evidence.py
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/scripts/test-launch-lane-probe.py
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/scripts/watch-carried.py
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/scripts/why-died-lane.py
+lost across the carry: 0
+patch text identical for both deltas: 23 of 29
+   DIFFERS apps/web/e2e/projects-scenario-e2e.mjs cc7cce042bd2 -> b826759a61ed | patch-id dd9458008bd9 -> dd9458008bd9 = edit survived
+   DIFFERS docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/scripts/sc32-bytescan.py 10d40a1a2ca8 -> 621b3ac18135 | patch-id f9208968084e -> 03921801bd7d = EDIT CHANGED
+   DIFFERS docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/scripts/sc32-census-delta.py c378e849732a -> cdea98eb68c6 | patch-id acbdb5ef3e5c -> 63354eba3fbc = EDIT CHANGED
+   DIFFERS docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/scripts/sc32-controls.py 5d01e752a751 -> 534393054e90 | patch-id 07e5877fe08b -> c7eedb8c4182 = EDIT CHANGED
+   DIFFERS docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/scripts/sc32-e2e-static.cjs dac1e6699c5f -> 6694ccda1fe6 | patch-id 864ab122f43c -> 619d31919693 = EDIT CHANGED
+   DIFFERS docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/scripts/sc32-final-gates.py da1da3fb7a2d -> d0700e487565 | patch-id 14fe4904bf6c -> ee23f02cc169 = EDIT CHANGED
+control: planted line changes the patch-id: dd9458008bd9 -> 6fbecad557cc True
+control: the unit's own probe additions still present against main: 42 of 42
+   lines main brought into the probe at this head: 461
+   attribution apps/web/e2e/projects-scenario-e2e.mjs -> main arrived underneath the edit; the edit itself is unchanged
+   attribution docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/scripts/sc32-bytescan.py -> repaired by this unit after the carry: 1 file changed, 3 insertions(+), 1 deletion(-)
+   attribution docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/scripts/sc32-census-delta.py -> repaired by this unit after the carry: 1 file changed, 3 insertions(+), 1 deletion(-)
+   attribution docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/scripts/sc32-controls.py -> repaired by this unit after the carry: 1 file changed, 5 insertions(+), 1 deletion(-)
+   attribution docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/scripts/sc32-e2e-static.cjs -> repaired by this unit after the carry: 1 file changed, 3 insertions(+), 1 deletion(-)
+   attribution docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/scripts/sc32-final-gates.py -> repaired by this unit after the carry: 1 file changed, 19 insertions(+), 9 deletions(-)
+control: the comparison was not vacuous, and every difference is attributed: True
+files changed, ins, del (unit's own): 29 files changed, 4013 insertions(+), 18 deletions(-)
+files changed, ins, del (against main): 131 files changed, 26564 insertions(+), 18 deletions(-)
+measured carry: 6e9c762d0 (main 9befc3418 -> c4d97fd1d) | branch tip compared: 8b2a9f65a
+main's new content for this carry: 1153 files changed, 277481 insertions(+), 439 deletions(-)
+commits main has beyond the previous carry's main: 31
+   main: c4d97fd1d docs(deploy): audit row 58 - the #2501 landing was built 5 s later, and /login re-seeds on a build, not a toke
+   main: 92ad02a03 TOOLS-005: landing record and proof for PR #2486 (docs-only, rebased onto main) (#2512)
+   main: fd23c4890 docs(v26-ledger): record requirement-row pointer reachability on main (#2514)
+   main: 10936dc0b TOOLS-005: Tools > Summarize honours the stored summarization periods (PR #2486)
+   main: a361b145c docs(line5/CB-44): repair register coordinate drift (74 adjudicated cites, 2 instruments) (#2510)
+   main: 903894718 docs(ai-assistant): the coordinate_team_tasks delivery record, and the priority pointer it closes (#2508)
+   main: a0a7e6445 feat(ai-assistant): coordinate_team_tasks over the Enterprise task register (#2507)
+   main: fb920a7ae docs(CB-43): the Store Period Performance row, rewritten from Help's own page (#2506)
+   main: c8e4f76e0 docs(CB-39): the witness bundle, its PARTIAL register row, the fix-log section, and the instruments that prove
+   main: d5717a9fd CB-39: Tools > Monitor Thresholds answers with the register it just read (#2499)
+   main: 731b51630 docs(CB-42): the print-letter rows, corrected from measurement, and the regeneration hazard behind them (#2502
+   main: 70f900421 feat(ai-assistant): compare_contractor_bids over the procurement register (#2500)
+   main: c74a969f4 docs(deploy): re-verify the /login edge-cache row across a replaced entry, and bound the cold-boot gap with a 
+   main: 274d1f50c docs(v26-ledger): record witness-pointer reachability on main (#2498)
+   main: 59a3d1a29 docs(deploy): bound the cold-boot fingerprint gap with four measured exclusions (#2497)
+   main: 98d224a50 docs(v26-ledger): name the 29 evidence bundles no requirement row pointed at (#2495)
+   main: 2ebd6b34b docs(CB-37): land the run-12 witness, its register row and the unit's fix-log section (#2496)
+   main: 3bd13bd2d docs(deploy): land the #2481 witness row for step 55 (#2494)
+   main: eb71f9b38 CB-37: a reopened dialog answers the read it just triggered (#2484)
+   main: de89f2420 feat(deployment): step 55 owns the two out-of-registry summarize registers (main claimed 53, then 54, while th
+   main: f30c00432 docs(v26-ledger): reconcile PRO-002, TOOLS-001, AUTH-001 with merged reality and repair the ledger's table sha
+   main: e4fdeb522 feat(ai-assistant): start_training_session over the coaching tools (#2493)
+   main: 6d743c1ac docs(register): close the /login no-store HIT with the static-path mechanism (#2473)
+   main: 72547d648 feat(ai-assistant): identify_project_risks over the canonical risk register (#2491)
+   main: 586d860c7 ADM-005: land the squash record for 317c83c79 (tree equality, controls, ledger cells) (#2490)
+   main: 317c83c79 ADM-005: Exception Site List served, the tab rendered, Launch and Copy wired (row 130 → WIRED_WRITE) (#2489)
+   main: 2491fb788 TOOLS-003: record the squash landing 8029bf5d5 in the matrix ledger, with the tree-equality proof beside it (#
+   main: 8029bf5d5 TOOLS-003: Tools > Launch Application (matrix row 113) (#2485)
+   main: fa6d97304 feat(ai-assistant): check_compliance over the Project Checker rule set (#2483)
+   main: d522c29ed register(schedule-check): row the witness that landed with no ledger entry (#2472)
+   main: fa4396d57 CB-36: the Dictionaries rail opens Help's two code dictionaries over the stored contract (#2482)
+this unit's own work after authoring (repairs + carries): 1296 files changed, 309048 insertions(+), 511 deletions(-)
+commits on top of the second carry: 45
+VERDICT: CARRY PROVEN

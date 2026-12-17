@@ -1,0 +1,9 @@
+2026-12-17T14:37:39Z recorded in wt-2480 at 2026-12-17T14:37:39Z: the SC-32 branch carried origin/main c4d97fd1d (docs(deploy): audit row 58 - the #2501 landing was built 5 s later, and /login re-seeds on a build, not a token (#2515)) into 8b2a9f65a.
+merge base 10936dc0b; main added 71 path(s), the unit added 131 path(s) since it, overlap 0.
+introduced subset of main's paths      OK  (71 of 71)
+introduced equals main's paths         OK  (unit-side paths inside the merge: 0)
+tree equals the merge-tree prediction  OK  (0a9694e6e vs 0a9694e6e)
+second parent is the main tip          OK  (c4d97fd1d)
+lacks main                             OK  (0)
+worktree clean after the merge         OK  (dirty rows 0)
+origin carries 8b2a9f65a (pushed); no gate leg has run on 8b2a9f65a to completion.
