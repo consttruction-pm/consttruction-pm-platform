@@ -262,16 +262,19 @@ def leg_prose(results, top, parent):
         got = [next(iter(re.findall(r"(?<![A-Za-z0-9_])commit_citations=(\d+)", t)), "?"),
                next(iter(re.findall(r"commit_citations_not_on_[0-9a-f]+=(\d+)", t)), "?")]
         prev_reads.append((ref[:9], got[0], got[1]))
-        prevmap[ref] = ".".join(got)
+        # the same "/" form the prev: wants are written in; a separator drift here reads as a moved figure
+        prevmap[ref] = "/".join(got)
         if prc != 0 or got != [cit, off]:
-            bad.append("carryforward_moved_at_%s:%s_want=%s/%s" % (ref[:9], ".".join(got), cit, off))
+            bad.append("carryforward_moved_at_%s:%s_want=%s/%s" % (ref[:9], "/".join(got), cit, off))
     for needle, want, ref in PAIRED:
         if needle not in flat:
             bad.append("absent_from_prose:%s" % needle[:30])
         elif want.startswith("prev:"):
             # a figure that lives in section 2.3's instrument rather than in this unit's census
-            if prevmap.get(ref) != want[5:]:
-                bad.append("prev_reading_at_%s=%s_want=%s" % (ref[:9], prevmap.get(ref), want[5:]))
+            if ref not in prevmap:
+                bad.append("prev_claim_without_reading_at_%s:%s" % (ref[:9], want[5:]))
+            elif prevmap[ref] != want[5:]:
+                bad.append("prev_reading_at_%s=%s_want=%s" % (ref[:9], prevmap[ref], want[5:]))
         elif want not in cache[ref][1]:
             bad.append("not_read_at_%s:%s" % (ref[:9], want[:40]))
     for prefix, needle in NUMERIC:
