@@ -34,7 +34,8 @@ contradicting it.
 | `rowpointer-ci.txt` | round 1 server state: both check rollups, the commit-status contexts, and each pytest leg read as its own check-run with its duration |
 | `ledger-rowpointer-ci-transcript.py` | the generator of `rowpointer-ci.txt`; reads the check-rollup and commit-status surfaces over HTTPS with retries, then each pytest leg's own check-run object |
 | `rowpointer-gate.txt` | round 1 gate stdout, measured at the pre-merge head |
-| `rowpointer-gate-2.txt` | round 2 gate stdout, measured on `fd23c4890` as the base with the block replaced |
+| `rowpointer-gate-2.txt` | round 2 gate stdout: the clean seven-leg run, `GATE=GREEN legs=7 red=0`, measured on the head that carries this record against `508f075a0` as the landing parent |
+| `rowpointer-gate-2-red-prevmap.txt` | the round-2 run before that one: six legs green, `prose` red because the instrument joined its carry-forward reading with a dot (`10.7`) where the claim is written `10/7` |
 | `rowpointer-landing-proof.txt` | round 1's landing record: `PROVE=RED`, the instrument defect round 2 fixes |
 | `rowpointer-landing-proof-repair.txt` | the repaired instrument re-run against the same landing: `--predict` over local refs, then `--prove fd23c4890`, ending `PROVE=GREEN` |
 
@@ -46,7 +47,7 @@ contradicting it.
     py -3 docs/workspace/evidence/line3-row-pointer-reachability-2026-12-16/ledger-rowpointer-scope.py --ref HEAD --base 274d1f50cc --selftest
     py -3 docs/workspace/evidence/line3-row-pointer-reachability-2026-12-16/ledger-rowpointer-scope.py --ref HEAD --base fd23c4890 --mode replace --delta-rows 0 --delta-outside 0 --selftest
     py -3 docs/workspace/evidence/line3-row-pointer-reachability-2026-12-16/ledger-rowpointer-census-landed.py
-    py -3 docs/workspace/evidence/line3-row-pointer-reachability-2026-12-16/ledger-rowpointer-gate.py
+    py -3 docs/workspace/evidence/line3-row-pointer-reachability-2026-12-16/ledger-rowpointer-gate.py --parent 508f075a0
     py -3 docs/workspace/evidence/line3-row-pointer-reachability-2026-12-16/ledger-rowpointer-landing-proof.py --predict --head <head> --main <main tip> --delta-rows 0 --delta-outside 0
     py -3 docs/workspace/evidence/line3-row-pointer-reachability-2026-12-16/ledger-rowpointer-landing-proof.py --prove <squash> --delta-rows 0 --delta-outside 0
 
@@ -54,7 +55,8 @@ Each is read-only apart from the files named on its own command line. The census
 `git rev-parse`, `git cat-file` and `git merge-base` against the repository it is called from, so it
 measures a ref rather than a working tree, and it works from any checkout of this repository. The gate
 measures `HEAD` against the constants at the top of the file (`274d1f50cc` published, `10936dc0b` parent,
-`fd23c4890` base), so a later reader re-runs round 2 as it ran. The landing proof compares `--prove`
+`fd23c4890` base) and against whatever `--parent` resolves to at launch (default `origin/main`), printing that
+sha in its own header so a reader can tell which landing parent the four edit-measuring legs diffed against. The landing proof compares `--prove`
 against the pins `--predict` writes, so the claims are made before a merge and checked after it; round 1
 pinned those claims to the branch's merge-base, which is the defect round 2 repairs.
 
@@ -137,13 +139,15 @@ with a word-character-only prefix match on field names that contain dots, which 
 now groups fields by the census line that publishes them and fails on an unlocated field, the leg checks the
 transcript's own verdict markers instead of trusting them, the prose block is searched with whitespace
 folded, a `prev:` claim is verified against section 2.3's instrument at the ref it is quoted for, and both
-regexes accept dotted names - the scope guard carried the same pattern bug and was fixed with it. Only the
-clean run of the fixed instruments is published as `rowpointer-gate-2.txt`; the discarded run measured files
-that no longer exist.
+regexes accept dotted names - the scope guard carried the same pattern bug and was fixed with it. That run is
+kept under its own name as `rowpointer-gate-2-red-prevmap.txt`, and the published `rowpointer-gate-2.txt` is
+the clean run of the repaired instruments; two still earlier attempts are recorded nowhere because they
+measured files or refs that no longer match this head, and a 17:47 attempt was truncated by the harness time
+limit, wrote a header and no verdicts, and is parked outside the repository rather than published as evidence.
 
 The subsection itself was reworded through `--replace`, and its invariance sentence now names the
 ref-pinned figures rather than claiming the unit's insert left every number alone. Measured against the
-commit this round lands on - `92ad02a03`, which carries #2512's TOOLS-005 landing record - the swap is 76
+commit this round lands on - `508f075a0`, which carries #2480's SC-32 landing - the swap is 76
 lines out and 87 in, `numstat` reads +23/-12, the matrix goes 658 to 669 lines, and all 137 six-cell
 requirement lines and 122 four-cell history lines are byte identical. Measured against `fd23c4890` instead,
 `numstat` reads +25/-14 and each of those two lists differs by exactly one line: the TOOLS-005 requirement
@@ -153,6 +157,28 @@ scope, digest) against it - measuring an edit against the ref the branch was cut
 matrix line as this unit's drift, which is the round-1 landing-proof mistake in gate form. The published
 pins stay pinned where the prose points: `274d1f50cc` for the absolutes, `10936dc0b` and `fd23c4890` for the
 parent-to-landed pair, and section 2.3's instrument at four refs for the carry-forward.
+
+Re-pointing that measurement from `92ad02a03` to `508f075a0` changed no figure because the matrix blob is the
+same object at both refs (`2c9be27d680c21f6450f7b376f43ab689d1c6f5d`): main moved twice after this branch was
+last rebased, by #2515's deploy audit and #2480's SC-32 landing, and neither touched the matrix. The gate's
+`--parent` was still re-resolved and printed in the transcript header rather than inherited from prose, which
+is what caught the second discarded attempt.
+
+Round 2's published run ends `GATE=GREEN legs=7 red=0` - compile, shape, determinism, splice, prose, scope and
+digest all green, `digest files=14 out_of_scope=none`, one path more than round 1 because the red transcript
+is now itself an authored evidence file. Its `prose` line reports `claims=16 paired=15 unverified=none
+ref_invariant=True landed_pair=tokens_outside_the_two_tables:20->21; section_2.1_rows_at_ref:119->120
+parent_drift=80`, where the drift count is how far section 2.4's census output moved between `fd23c4890` and
+`508f075a0` across three other units' landings. Getting that leg green took one further repair, again in the
+instrument's own string handling: the carry-forward map joined its two figures with a dot, so it held `10.7`
+where a `prev:` claim is written in the census's `10/7` form, and the comparison could never hold even though
+the same run's `carryforward` field showed `10/7` at three refs and `9/7` at the fourth. The map now uses the
+separator the claims use, and a `prev:` claim naming a ref with no reading fails as
+`prev_claim_without_reading_at_<ref>` instead of quietly comparing against a missing key. That the repaired
+comparison still discriminates was shown before the published run by planting one wrong want in the shipped
+file: the leg reported `prev_reading_at_10936dc0b=10/7_want=10/8` and exited 1, and the instrument was
+restored byte for byte - sha256 truncated to 16 hex characters, `0f8f97f467d8c2f3` before the mutant and the
+same value after the restore - so the published transcript measures the shipped instrument.
 
 Server state for round 1 is recorded in `rowpointer-ci.txt`: at the gated head `03d53d86956` and again at
 the landed squash `fd23c489082`, all eight check runs are `completed/success` - including the three pytest
@@ -182,7 +208,12 @@ squash, so all six runs did work.
   is pinned the same way: it was produced by `--ref 65aa6d474`, the commit the transcript measures, so its
   `ref=` line names the parent of the commit that carries the file rather than resolving to a sha itself.
   Only lines that name a ref move between the two; the requirement-cell figures are identical, which is
-  what the scope guard compares.
+  what the scope guard compares. `rowpointer-gate-2.txt` is pinned the same way and to the same extent: its
+  `head=` line names `afdc1dabe`, the commit the run measured, while the commit that carries the transcript is
+  that commit's child, so its `audit` digest line is the blob from before this round's wording and its
+  `files=14` count excludes the transcript itself. That listing cross-checks the mutant control from the other
+  side: its line for `ledger-rowpointer-gate.py` is `0f8f97f467d8c2f3`, the same truncated sha256 the restore
+  reported, so the published run measured the shipped instrument and not the planted one.
 * The gate's digest leg lists the authored paths that exist at the ref it measures, so a transcript never
   carries its own final digest nor the digest of any file written after it: `rowpointer-gate.txt` omits
   `rowpointer-ci.txt`, and the `files=` count in each transcript is the count for its own measured ref,
