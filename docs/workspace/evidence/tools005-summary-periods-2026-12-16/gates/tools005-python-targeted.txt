@@ -1,0 +1,22 @@
+=== module origin (PYTHONPATH proof) ===
+C:\Users\SAAM FF\Documents\GitHub\cubi-util002c\src\construction_pm\summarize_postgres.py
+
+=== leg A: postgres register, live DSN ===
+..................                                                       [100%]
+18 passed in 35.32s
+PG_EXIT=0
+
+=== leg B: summarize families (engine, sqlite register, spreads, migration, admin options) ===
+........................................................................ [ 39%]
+......................s................................................. [ 78%]
+.......................................                                  [100%]
+182 passed, 1 skipped in 859.88s (0:14:19)
+TARGETED_EXIT=0
+
+=== leg C: control - same file with no DSN must skip, not pass ===
+...............sss                                                       [100%]
+=========================== short test summary info ===========================
+SKIPPED [3] tests\test_summarize_postgres.py:520: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+15 passed, 3 skipped in 16.71s
+NODSN_EXIT=0
+py_legs_done=0

@@ -1,0 +1,42 @@
+ca4dcf41a48cdeca6bb1f56f36c04b6e4da9505e
+docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md
+src/construction_pm/deployment/migrations.py
+tests/test_migrations_admin_categories.py
+tests/test_migrations_ai_action_idempotency.py
+tests/test_migrations_baseline_registers.py
+tests/test_migrations_consent_notices.py
+tests/test_migrations_financial_periods.py
+tests/test_migrations_global_change_registers.py
+tests/test_migrations_identity_account_columns.py
+tests/test_migrations_oauth_authorization.py
+tests/test_migrations_report_organizations.py
+tests/test_migrations_tracking_registers.py
+
+Auto-merging apps/web/public/styles.css
+Auto-merging apps/web/styles.css
+Auto-merging docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md
+CONFLICT (content): Merge conflict in docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md
+Auto-merging src/construction_pm/deployment/migrations.py
+CONFLICT (content): Merge conflict in src/construction_pm/deployment/migrations.py
+Auto-merging src/construction_pm/http/production_composition.py
+Auto-merging src/construction_pm/http/project_lifecycle_routes.py
+Auto-merging tests/test_migrations_admin_categories.py
+CONFLICT (content): Merge conflict in tests/test_migrations_admin_categories.py
+Auto-merging tests/test_migrations_ai_action_idempotency.py
+CONFLICT (content): Merge conflict in tests/test_migrations_ai_action_idempotency.py
+Auto-merging tests/test_migrations_baseline_registers.py
+CONFLICT (content): Merge conflict in tests/test_migrations_baseline_registers.py
+Auto-merging tests/test_migrations_consent_notices.py
+CONFLICT (content): Merge conflict in tests/test_migrations_consent_notices.py
+Auto-merging tests/test_migrations_financial_periods.py
+CONFLICT (content): Merge conflict in tests/test_migrations_financial_periods.py
+Auto-merging tests/test_migrations_global_change_registers.py
+CONFLICT (content): Merge conflict in tests/test_migrations_global_change_registers.py
+Auto-merging tests/test_migrations_identity_account_columns.py
+CONFLICT (content): Merge conflict in tests/test_migrations_identity_account_columns.py
+Auto-merging tests/test_migrations_oauth_authorization.py
+CONFLICT (content): Merge conflict in tests/test_migrations_oauth_authorization.py
+Auto-merging tests/test_migrations_report_organizations.py
+CONFLICT (content): Merge conflict in tests/test_migrations_report_organizations.py
+Auto-merging tests/test_migrations_tracking_registers.py
+CONFLICT (content): Merge conflict in tests/test_migrations_tracking_registers.py

@@ -1,0 +1,8 @@
+merge_base=c8e4f76e0 main_tip=c8e4f76e0 changed_paths=0 by_top_dir=
+chunk_files_total=898 unique=898 python=898
+mechanism_carriers=0
+conftest_carriers=0
+affected_chunks=0 []
+carried_chunks=23 [chunk-00, chunk-01, chunk-02, chunk-03, chunk-04, chunk-05, chunk-06, chunk-07, chunk-08, chunk-09, chunk-10, chunk-11, chunk-12, chunk-13, chunk-14, chunk-15, chunk-16, chunk-17, chunk-18, chunk-19, chunk-20, chunk-21, chunk-22]
+affected_chunk_files=0 carried_chunk_files=898
+SUITE_CARRY=ALL_CHUNKS src/tests unchanged and no python file names a changed path

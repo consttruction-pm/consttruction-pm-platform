@@ -1,0 +1,61 @@
+=== leg A: live DSN - this unit's postgres register + migration witness, and main's ADM-005 store ===
+.............................................                            [100%]
+45 passed in 257.49s (0:04:17)
+PG_EXIT=0
+=== leg B: the step registry this unit renumbered, and the two files main's risk tool touches ===
+ssssssssssssssssssssssssss.........s......................s............. [ 61%]
+...........s..................................                           [100%]
+=========================== short test summary info ===========================
+SKIPPED [1] tests\integration\test_cubi_database_operationalization_postgres_live.py:299: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_cubi_database_operationalization_postgres_live.py:348: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_cubi_database_operationalization_postgres_live.py:396: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_cubi_database_operationalization_postgres_live.py:414: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_cubi_database_operationalization_postgres_live.py:432: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_cubi_database_operationalization_postgres_live.py:515: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_cubi_database_operationalization_postgres_live.py:583: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_cubi_database_operationalization_postgres_live.py:688: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_cubi_database_operationalization_postgres_live.py:833: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_cubi_database_operationalization_postgres_live.py:896: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_cubi_database_operationalization_postgres_live.py:1015: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_cubi_database_operationalization_postgres_live.py:1058: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_cubi_database_operationalization_postgres_live.py:1147: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_cubi_database_operationalization_postgres_live.py:1195: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_cubi_database_operationalization_postgres_live.py:1265: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_cubi_database_operationalization_postgres_live.py:1587: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_cubi_database_operationalization_postgres_live.py:1730: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_cubi_database_operationalization_postgres_live.py:1937: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_cubi_database_operationalization_postgres_live.py:2330: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_cubi_database_operationalization_postgres_live.py:2699: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_cubi_database_operationalization_postgres_live.py:3322: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_cubi_database_operationalization_postgres_live.py:3897: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_cubi_database_operationalization_postgres_live.py:4504: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_cubi_database_operationalization_postgres_live.py:4941: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_cubi_database_operationalization_postgres_live.py:5296: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_cubi_database_operationalization_postgres_live.py:5910: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\test_migrations_ai_action_idempotency.py:251: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\test_migrations_identity_account_columns.py:270: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\test_migrations_summary_register.py:229: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+89 passed, 29 skipped in 61.37s (0:01:01)
+REGISTRY_EXIT=0
+=== leg C: control - leg A's files with no DSN must skip, not pass ===
+...............sss......s                                                [100%]
+=========================== short test summary info ===========================
+SKIPPED [3] tests\test_summarize_postgres.py:520: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\test_migrations_summary_register.py:229: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+21 passed, 4 skipped in 12.89s
+NODSN_EXIT=0
+python_exit=0
+
+=== attribution ===
+leg_window_utc=2026-12-16T08:53:57.094Z .. 2026-12-16T08:59:43.864Z
+leg_end_source=tools005-merge3-python.txt.done mtime (written by the runner at leg end)
+attribution_appended_utc=2026-12-16T09:01:35.099Z (this line only; it does not alter the leg)
+bound_head=b902e66d1
+bound_head_full=b902e66d14c05b04d463719273254cbc3e528a83
+bound_tree=37e1546e768109864976942d951e36d2ca8b25f4
+head_committed_at=2026-12-16T12:05:58+03:30
+head_reflog_newest_entry=b902e66d1 HEAD@{2026-12-16 12:05:58 +0330}: commit (merge): TOOLS-005: merge main (ADM-005 Exception Site List
+head_reflog_entries_after_this_commit=0
+tracked_files_differing_from_HEAD_at_bind=docs/workspace/evidence/tools005-summary-periods-2026-12-16/ci/actions-census.json, docs/workspace/evidence/tools005-summary-periods-2026-12-16/summary.md
+tracked_changes_inside_this_window=none
+window_delta=none; the leg ran on exactly the bound tree

@@ -1,0 +1,57 @@
+=== leg 1 typecheck (tsc --noEmit) ===
+TYPECHECK_EXIT=0
+=== leg 2 tsconfig.test.json ===
+TESTTSC_EXIT=0
+=== leg 3 tsconfig.build.json ===
+BUILDTSC_EXIT=0
+=== leg 4 bundle ===
+
+  dist\web\src\main.bundle.js                         5.3mb
+  dist\web\src\global-assistant-launcher.bundle.js  580.8kb
+  dist\web\src\ai-workbench-entry.bundle.js         545.0kb
+  dist\web\src\landing-entry.bundle.js              502.9kb
+  dist\web\src\enterprise-entry.bundle.js           488.7kb
+
+Done in 8368ms
+ESBUILD_EXIT=0
+7c6e8045ef26028f081c223f2bfdc2b7746d37124c8ae873f2c00eeb025e769a *dist/web/src/main.bundle.js
+5575974 bytes
+=== leg 5 preview-server tests ===
+✔ preview resolver serves the main HTML entry (5.0288ms)
+✔ preview resolver serves the application shell at /app (28.3239ms)
+✔ preview resolver strips query strings (2.2862ms)
+✔ preview resolver maps the checkout module into the built web output (2.6686ms)
+✔ preview resolver maps built web output under /dist (1.2278ms)
+✔ preview resolver maps built client-sync output explicitly (0.9772ms)
+✔ preview resolver rejects path traversal outside the preview roots (0.5728ms)
+✔ preview resolver serves public marketing pages with and without trailing slash (7.4915ms)
+✔ preview resolver serves the canonical assistant avatar from the public asset root (1.4593ms)
+✔ preview resolver serves the Persian language routes as real documents (11.3796ms)
+✔ the language twins describe themselves and link to each other (27.6358ms)
+✔ every public page and the workspace shell load the shared floating assistant (29.2305ms)
+✔ preview resolver maps the floating assistant module to the compiled Web output (0.9001ms)
+✔ the Enterprise routes resolve to the Enterprise document, never the Engineering shell (4.3226ms)
+✔ the authenticated workspace shell loads the workspace bundle directly (2.131ms)
+✔ the personal workbench resolves to the authenticated application shell (1.6902ms)
+ℹ tests 16
+ℹ suites 0
+ℹ pass 16
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1733.0991
+PREVIEWTEST_EXIT=0
+=== leg 6 harness selector tests ===
+✔ the login harness only selects ids the served tree defines (2.5363ms)
+✔ the renamed sign-in control is really gone from the tree (1.721ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 6900.522
+HARNESS_EXIT=0
+legs_done=0

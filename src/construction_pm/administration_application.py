@@ -708,6 +708,11 @@ class AdministrationApplicationService:
                 # display-currency change, so it rides along unchanged too
                 # (G57535-02 ch. 12 printed p. 9, ch. 14 printed p. 91).
                 industry_type=current.industry_type,
+                # The "Select summarization periods" section rides along for the same
+                # reason: neither of these operations has a control for it, and dropping the
+                # four fields would reset the intervals to the printed default behind the
+                # administrator's back (ch. 11 printed p. 9 of 31, ch. 14 printed p. 108 of 187).
+                summarize_periods=current.summarize_periods,
             ),
             expected_revision=expected_revision,
             context=context,
@@ -899,6 +904,11 @@ class AdministrationApplicationService:
                 # project is administered for, so the choice is carried over
                 # (G57535-02 ch. 12 printed p. 9, ch. 14 printed p. 91).
                 industry_type=current.industry_type,
+                # The "Select summarization periods" section rides along for the same
+                # reason: neither of these operations has a control for it, and dropping the
+                # four fields would reset the intervals to the printed default behind the
+                # administrator's back (ch. 11 printed p. 9 of 31, ch. 14 printed p. 108 of 187).
+                summarize_periods=current.summarize_periods,
             ),
             expected_revision=expected_revision,
             context=context,

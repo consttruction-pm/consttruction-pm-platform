@@ -1,0 +1,154 @@
+=== merge 9 legs, head d26ac06d3e9fa9a34dd5c0b8798a622baf747cd3 tree c756fee5093b370386e4d9e34b862ccd2eebbbc1 ===
+started=2026-12-17T03:28:59Z
+merged_main=903894718 docs(ai-assistant): the coordinate_team_tasks delivery record, and the priority pointer it closes (#2508)
+previous_main=c8e4f76e0 docs(CB-39): the witness bundle, its PARTIAL register row, the fix-log section, and the instruments that prove both (#2504)
+pre_merge_branch_head=5ab4d5891 docs(tools005): witness run 10 on the merge-8 bytes and repair the union's own two defects
+skipped_main_commits=3 (903894718 docs(ai-assistant): the coordinate_team_tasks delivery record, and the priority pointer it closes (#2508)|a0a7e6445 feat(ai-assistant): coordinate_team_tasks over the Enterprise task register (#2507)|fb920a7ae docs(CB-43): the Store Period Performance row, rewritten from Help's own page (#2506)|)
+merge_base=c8e4f76e077972aeda9e13a4ac03cffa0ec0a073 (c8e4f76e0 docs(CB-39): the witness bundle, its PARTIAL register row, the fix-log section, and the instruments that prove both (#2504))
+merge9_commit=d26ac06d3 parents=5ab4d5891 903894718 subject=Merge origin/main (903894718) into tools/tools-005-summary-service: coordinate_team_tasks over the Enterprise task register, the CB-43 Store Period Performance row and the AI-workbench roadmap — 17 paths with nothing under apps/, so the client bundle the witness served is unchanged and the python half is what must re-run
+pin_check=first parent 5ab4d58914e421ecca661e0775619320c05eed9d is the branch head before merge 9, second parent 90389471865ca5d5fa086fdb93b6955207e1236d is main as merged
+suite_head_ancestor=yes (c11613fa8 is in this history)
+
+--- prediction versus what the merge produced ---
+predicted_tree=c756fee5093b370386e4d9e34b862ccd2eebbbc1 predicted_conflicted_paths=0 predicted_conflict_messages=0
+actual_tree=c756fee5093b370386e4d9e34b862ccd2eebbbc1
+tree_equality=yes (the merge is the prediction: nothing was hand-resolved, so the objects cannot differ)
+
+--- what main brought ---
+main_paths=17
+  added=3899 deleted=28
+  paths_in_src=7
+  paths_in_tests=3
+  paths_in_apps=0
+  paths_in_docs=7
+  paths_ts_or_tsx=0
+  added_paths=5 added_tests=2
+  status M	docs/ai-workbench/AI_ASSISTANT_V1_CAPABILITY_ROADMAP.md
+  status M	docs/integrations/qoder-plugin/ASSISTANT_TOOL_REGISTRY.md
+  status M	docs/integrations/qoder-plugin/INSTALL-AND-VERIFY.md
+  status M	docs/integrations/qoder-plugin/QODER-CONNECTION.md
+  status M	docs/qa/tools/v26-help-parity-audit/help-toolbar-parity.tsv
+  status A	docs/qa/tools/v26-help-parity-audit/store-period-performance-row-cites.mjs
+  status M	docs/qa/tools/v26-help-parity-audit/toolbar-verdicts.tsv
+  status A	src/construction_pm/ai_action_team_tools.py
+  status M	src/construction_pm/ai_action_tool_registry.py
+  status M	src/construction_pm/deployment/production_runtime.py
+  status M	src/construction_pm/mcp_server_cli.py
+  status M	src/construction_pm/preview/runtime.py
+  status M	src/construction_pm/qoder_capability_registration.py
+  status A	src/construction_pm/team_coordination.py
+  status M	tests/architecture/test_ai_action_tool_contracts.py
+  status A	tests/test_ai_action_team_tools.py
+  status A	tests/test_team_coordination.py
+main_paths_missing=0
+paths_this_unit_edited_after_main=0
+main_touched_migrations=0
+  (0 means this unit keeps its registry slots; the census below is the proof, not this line)
+
+--- the code trees the gates measure, and the carry keys ---
+  src tree CHANGED: bfde02ff04f0a5d50286e755c26f04076f63566c -> e3a38759977e1deee45dc889ddde0cbf23e331aa
+  tests tree CHANGED: f3c3c52c4538bb9d1255a5ddb7a8d0b5b9cd17c1 -> f711e1a758b319c6c9575c156ba6d90747f668aa
+  apps tree IDENTICAL to 5ab4d58914e421ecca661e0775619320c05eed9d (49dbeda15af96389b201185805420d3d98b89d47)
+  docs/qa tree CHANGED: cd14b989a30d64089181e8c558a4ab310fa0a17e -> 589d83587790f6c454b13f6b73b3c3dbfd4d52d7
+  docs/integrations tree CHANGED: 35d9b265a6292d0df2e5072c71a83156bfe392a0 -> 91e6bd347f19ac776ee5f0773484d9112d57e9f7
+python_identity_carry_key: src and tests both CHANGED above, so no python leg carries and no chunk carries;
+  apps IDENTICAL above is what lets witness run 10 speak for this tree, which the digest leg below tests.
+diff_vs_pre_merge=17 files
+markers_in_tracked_files=0
+
+--- the registry on the merged tree ---
+steps=57 contiguous=True
+tail=53:external-application-dictionary, 54:ai-coaching-session-store, 55:summarize-store-registers, 56:project-administration-summarize-periods, 57:project-summary-register
+validate_registry_returns_all=True
+  step_of_summarize-store-registers=[55]
+  step_of_project-administration-summarize-periods=[56]
+  step_of_project-summary-register=[57]
+
+--- the built bundle the witness served, against what this tree builds ---
+disk_bundle_sha256=2d67edbaa5ed16a4ca95bb0b9adb9394c9689fcddb58681accdedc6fd495ff03 disk_bundle_bytes=5656653
+run10_served_sha256=2d67edbaa5ed16a4ca95bb0b9adb9394c9689fcddb58681accdedc6fd495ff03 run10_served_bytes=5656653 disk_equals_run10_served=yes
+  (dist/ is a build artifact, not a committed file: tools005-merge9-client-legs.sh rebuilds it on this tree and
+   the equality claim the witness rests on is made from that rebuild, not from this line)
+
+--- carry: does the suite that ran on c11613fa8 speak for this tree? ---
+paths=78 blocking=0 code_same=false client_identical=true verdict=CARRY_REFUSED -> C:/Users/SAAM FF/Documents/GitHub/cubi-util002c/docs/workspace/evidence/tools005-summary-periods-2026-12-16/gates/tools005-merge9-carry.txt
+carry_exit=0
+paths_changed=78
+code_or_test_paths_changed=10
+classifier_scope=the read test matches path literals, so it is decisive for data files a leg would open by name; a python module reached by `import` is caught by code_or_test_paths_changed, not by the literal match, and a CARRY_ALLOWED verdict therefore rests on no code, test or client path having changed at all
+client_tree_before=fecbf2e8afa2652bd979d97780bd2660fccf05ea client_tree_after=fecbf2e8afa2652bd979d97780bd2660fccf05ea client_identical=true
+verdict=CARRY_REFUSED
+
+--- the mention-based chunk scanner, run for the record (merge 9 does NOT carry on it) ---
+SUITE_CARRY_EXIT=0
+merge_base=c8e4f76e0 main_tip=903894718 changed_paths=17 by_top_dir=docs=7 src=7 tests=3
+chunk_files_total=898 unique=898 python=898
+mechanism_carriers=17
+affected_chunks=8 [chunk-00, chunk-10, chunk-11, chunk-12, chunk-13, chunk-14, chunk-20, chunk-21]
+carried_chunks=15 [chunk-01, chunk-02, chunk-03, chunk-04, chunk-05, chunk-06, chunk-07, chunk-08, chunk-09, chunk-15, chunk-16, chunk-17, chunk-18, chunk-19, chunk-22]
+affected_chunk_files=320 carried_chunk_files=578
+carrier list:
+  tests/architecture/test_ai_action_tool_contracts.py :: changed itself
+  tests/architecture/test_production_runtime_documents_wiring.py :: production_runtime.py, runtime.py
+  tests/architecture/test_production_runtime_route_wiring.py :: production_runtime.py, runtime.py
+  tests/architecture/test_qoder_reverse_registration_boundary.py :: production_runtime.py, mcp_server_cli.py, runtime.py
+  tests/test_ai_action_bid_tools.py :: production_runtime.py, runtime.py
+  tests/test_ai_action_coaching_tools.py :: docs/ai-workbench/AI_ASSISTANT_V1_CAPABILITY_ROADMAP.md
+  tests/test_bid_comparison.py :: docs/ai-workbench/AI_ASSISTANT_V1_CAPABILITY_ROADMAP.md
+  tests/test_bid_comparison_policy.py :: docs/ai-workbench/AI_ASSISTANT_V1_CAPABILITY_ROADMAP.md
+  tests/test_coaching_persistence.py :: docs/ai-workbench/AI_ASSISTANT_V1_CAPABILITY_ROADMAP.md
+  tests/test_coaching_playbook.py :: docs/ai-workbench/AI_ASSISTANT_V1_CAPABILITY_ROADMAP.md
+  tests/test_coaching_preflight.py :: docs/ai-workbench/AI_ASSISTANT_V1_CAPABILITY_ROADMAP.md
+  tests/test_global_change_postgres_composition.py :: production_runtime.py, runtime.py
+why_this_is_not_a_carry_basis: src moved in 7 paths and tests in 3, two of them new files outside the 898-file
+  partition; the scanner reads test *text*, which cannot see an import of construction_pm.team_coordination.
+  The python half is therefore re-run whole on this tree (tools005-merge9-suite.sh), not carried.
+
+--- generated artifacts on the merged tree ---
+CHECK OK: 26 shortcut rows match DESKTOP_SHORTCUTS.
+SHORTCUT_CHECK_EXIT=0
+toolbar parity matches the register: 139 Help rows, 139 verdicts.
+TOOLBAR_CHECK_EXIT=0
+coverage ledger matches its inputs: 974 Help topics.
+MATRIX_CHECK_EXIT=0
+
+--- citations on the merged tree ---
+citations_checked=41 problems=0
+CITATIONS_EXIT=0
+
+--- step prose: does any live comment name a step that has since moved? ---
+selftest_registry_step_for_summary_register=57
+selftest_mutant_digit=55
+selftest_direct_caught=yes
+selftest_split_label_caught=yes (1 hit(s) from the wrapped form)
+selftest=pass
+PROSE_SELFTEST_EXIT=0
+step_prose_audit files=1580 labels=7 registry_steps=57 stale=0
+PROSE_AUDIT_EXIT=0
+
+--- the merge-reach question main's own new tests raise ---
+changed_src_modules=7
+  importers_of_ai_action_tool_registry_in_tests=17
+  importers_of_team_coordination_in_tests=2
+  importers_of_ai_action_team_tools_in_tests=2
+  importers_of_qoder_capability_registration_in_tests=12
+  importers_of_production_runtime_in_tests=20
+  importers_of_preview.runtime_in_tests=73
+  importers_of_mcp_server_cli_in_tests=0
+test_files_importing_any_changed_module=113
+  (a reach this wide over the 900-file suite is why the merge-9 python record is a fresh full run)
+
+finished=2026-12-17T03:30:14Z
+leg_exit=0
+tools005-merge9-checks.txt: bound to d26ac06d3 window=2026-12-17T02:53:13.724Z delta_in_window=0
+nd_source=tools005-merge9-checks.txt.done mtime (written by the runner at leg end)
+attribution_appended_utc=2026-12-17T03:30:14.742Z (this line only; it does not alter the leg)
+bound_head=d26ac06d3
+bound_head_full=d26ac06d3e9fa9a34dd5c0b8798a622baf747cd3
+bound_tree=c756fee5093b370386e4d9e34b862ccd2eebbbc1
+head_committed_at=2026-12-17T06:16:54+03:30
+head_reflog_newest_entry=d26ac06d3 HEAD@{2026-12-17 06:16:54 +0330}: merge origin/main: Merge made by the 'ort' strategy.
+head_reflog_entries_after_this_commit=0
+tracked_files_differing_from_HEAD_at_bind=none
+tracked_changes_inside_this_window=none
+window_delta=none; the leg ran on exactly the bound tree

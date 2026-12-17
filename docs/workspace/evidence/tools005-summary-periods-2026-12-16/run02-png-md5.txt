@@ -1,0 +1,9 @@
+12dc3d5b82f43fe4b748b214b4eaa366 *S6-both-marked-run-rows.png
+631fb2e065ee20f12ff3c4748ff7f16c *S7-cleared-boxes-keep-old-spreads.png
+6d2352103787c4cfe4f08e497c45bb70 *S1-options-summarization-section.png
+7c1deb6de0b72d01e9ebc5b6d4bd6824 *S6-both-boxes-marked-warning.png
+a6e142ded72f008227cc0527520276ad *S2-options-saved-read-back.png
+ca8273d6efcf427fe6a4945f98e8d683 *S5-register-spreads-printed.png
+dcd16aea65215cfb8db438fa87cd6068 *S3-dialog-states-marks-and-rule.png
+ec60fa388f6370451cb2050319c4323d *S8-persian-section-and-dialog.png
+f0808945ea64b9bfabe3e42aa75dc1d1 *S4-run-stored-spreads.png

@@ -1,0 +1,19 @@
+head=d26ac06d3e9fa9a34dd5c0b8798a622baf747cd3
+tree=c756fee5093b370386e4d9e34b862ccd2eebbbc1
+main_tip=903894718
+file_count=14  (12 carried from the merge-8 leg list + 2 of main's own new files)
+files=tests/test_migrations_summary_register.py tests/test_migrations_summarize_store.py tests/test_migrations_identity_account_columns.py tests/test_migrations_tracking_registers.py tests/test_summarize_postgres.py tests/test_postgres_administration_store.py tests/test_admin_general_options_v26.py tests/test_summarize_periods_v26.py tests/test_bid_comparison.py tests/test_bid_comparison_policy.py tests/test_ai_action_bid_tools.py tests/architecture/test_ai_action_tool_contracts.py tests/test_ai_action_team_tools.py tests/test_team_coordination.py
+=== cluster probe: which port answers, and whose cluster is it (2026-12-17T03:36:18Z) ===
+port=5433 alive=no OperationalError: connection failed: connection to server at "127.0.0.1", port 5433 fail
+port=5432 alive=no OperationalError: connection failed: connection to server at "127.0.0.1", port 5432 fail
+alive_ports=none
+line3_env_file=present=yes (that file documents the cluster on 5433, which is line 3's; this leg does not write to it)
+chosen_dsn=postgresql://cubi_e2e_test@127.0.0.1:5432/cubi_e2e_test
+ownership=this line's postmaster owns Documents/cubi-ci-tools/pgdata and answers on 5432 (merge-5 probe);
+  5433 is line 3's cluster, so a green leg here is never measured against a database another line is using.
+CLUSTER_REFUSED 5432 does not answer (OperationalError: connection failed: connection to server at "127.0.0.1", port) - the live legs need this line own cluster, not a fallback to 5433
+CLUSTER_REFUSED
+
+# NOTE this attempt refused before running any test: the local cluster was not alive (probe printed alive_ports=none for both
+# 5432 and 5433), so the instrument exited 64 instead of reporting a green it had not measured. tools005-merge9-python.sh starts
+# the postmaster that owns Documents/cubi-ci-tools/pgdata; the canonical transcript beside this file is the run made after that.

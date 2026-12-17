@@ -178,6 +178,7 @@ from construction_pm.portfolio_selection_persistence import (
     SQLitePortfolioSelectionStore,
 )
 from construction_pm.summarize_persistence import SQLiteProjectSummaryStore
+from construction_pm.summarize_postgres import PostgresProjectSummaryStore
 from construction_pm.http.leveling_log_routes import LevelingLogHttpRoutes
 from construction_pm.apply_actuals_api import ApplyActualsService
 from construction_pm.apply_actuals_persistence import SQLiteApplyActualsRunStore
@@ -475,24 +476,34 @@ def _build_project_summary_store(
     *,
     activities: ActivityMasterRepository | None,
     wbs: WBSMasterRepository | None,
-) -> SQLiteProjectSummaryStore | None:
-    """Tools > Summarize's register, or ``None`` when this deployment has no SQLite.
+) -> SQLiteProjectSummaryStore | PostgresProjectSummaryStore | None:
+    """Tools > Summarize's register on either engine, or ``None`` when neither is wired.
 
     The summary rollup is stored data, so it joins the transactional connection the masters already
     use — the activity master's, because that is the one the leveling register documents, with the
     WBS master's as the fallback for a composition that wires the tree without the activity
-    repository. ``None`` is a real answer, stated the way ``_build_leveling_log_service`` states it:
-    the route then refuses a run with ``SUMMARIZE_STORE_UNAVAILABLE`` instead of showing values
-    nothing saved.
+    repository. ``None`` is a real answer for an unrecognised repository: the route then refuses a
+    run with ``SUMMARIZE_STORE_UNAVAILABLE`` instead of showing values nothing saved.
+
+    The PostgreSQL half is what retires the 503. Help's whole sentence for the command is that it
+    "saves the new summary values to the project database", and the deployment runs on PostgreSQL,
+    so the register needs a PostgreSQL twin (``summarize_postgres``); its tables arrive through
+    migration step 57 rather than through composition, exactly as the tracking-layout and
+    leveling-log registers' did, which is why only the SQLite store is ``initialize()``d here.
     """
 
-    for repository in (activities, wbs):
-        connection = getattr(repository, "connection", None)
-        if isinstance(connection, sqlite3.Connection):
-            store = SQLiteProjectSummaryStore(connection)
-            store.initialize()
-            return store
-    return None
+    backend = _register_backend(activities) or _register_backend(wbs)
+    if backend is None:
+        return None
+    engine, connection = backend
+    if engine == "sqlite":
+        store: SQLiteProjectSummaryStore | PostgresProjectSummaryStore = (
+            SQLiteProjectSummaryStore(connection)  # type: ignore[arg-type]
+        )
+        store.initialize()
+    else:
+        store = PostgresProjectSummaryStore(connection)
+    return store
 
 
 def _build_leveling_log_routes(

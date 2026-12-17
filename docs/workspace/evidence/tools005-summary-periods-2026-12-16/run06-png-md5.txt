@@ -1,0 +1,12 @@
+6d2352103787c4cfe4f08e497c45bb70 *S1-options-summarization-section.png
+a6e142ded72f008227cc0527520276ad *S2-options-saved-read-back.png
+216df021f361df5d5a06e6f07065ed26 *S3-dialog-states-marks-and-rule.png
+a0065002f075313c1c0feb330acc1222 *S4-run-stored-spreads.png
+ca7906dc772e3f03762705e7bd2624f1 *S5-register-spreads-printed.png
+8ba8561fcf2c29e856c90ee6b32a3602 *S6-both-boxes-marked-warning.png
+1ec280c2108542c51f1f4869d63133e7 *S6-both-marked-run-rows.png
+7d2e6d4b8d0e8d4433411e3bf3bb3905 *S7-cleared-boxes-keep-old-spreads.png
+55a8834c490e76fb25b21cae9f5b200b *S8-persian-section-and-dialog.png
+png_run05=9 png_run06=9 identical=3 differing=6
+differing_names=*S3-dialog-states-marks-and-rule.png, *S4-run-stored-spreads.png, *S5-register-spreads-printed.png, *S6-both-boxes-marked-warning.png, *S6-both-marked-run-rows.png, *S7-cleared-boxes-keep-old-spreads.png
+identical_names=*S1-options-summarization-section.png, *S2-options-saved-read-back.png, *S8-persian-section-and-dialog.png

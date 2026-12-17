@@ -1,0 +1,19 @@
+....................................................... [  7%]
+........................................................................ [ 18%]
+........................................................................ [ 28%]
+........................................................................ [ 38%]
+....................................................................s.s. [ 49%]
+........................................................................ [ 59%]
+........................................................................ [ 69%]
+........................................................................ [ 79%]
+........................................................................ [ 90%]
+.....................................................................    [100%]
+============================== warnings summary ===============================
+tests/test_global_change_api.py: 12 warnings
+tests/test_global_change_definition_production_composition.py: 2 warnings
+tests/test_global_change_routes.py: 4 warnings
+  C:\Users\SAAM FF\Documents\GitHub\cubi-util002c\src\construction_pm\global_change_persistence.py:574: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    (tenant_id, project_id, revision_after, run_id, _iso(datetime.utcnow())),
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+698 passed, 2 skipped, 18 warnings, 17 subtests passed in 443.52s (0:07:23)
