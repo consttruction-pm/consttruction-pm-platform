@@ -1,0 +1,7 @@
+control_head=98a1efb56e90d6750abadb2429c9d511e66d8033
+sha_before=de9ac750f0fdc90184115aa07e3625ab540d1702d93788b41bbafa98cc3e8de8
+mutated=1
+sha_after=de9ac750f0fdc90184115aa07e3625ab540d1702d93788b41bbafa98cc3e8de8
+PAINT_CONTROL mutant_exit=1 mutant_collected=8 mutant_pass=7 mutant_fail=1 restored_exit=0 restored_collected=8 restored_pass=8 restored_fail=0 red_test="an answer that arrives after the panel is re-mounted is painted into the mounted panel" restore=byte-identical
+PAINT_CONTROL_VERDICT=PASS red_test_matches=an answer that arrives after the panel is re-mounted is painted into the mounted panel
+PAINT_SCRIPT_exit=0

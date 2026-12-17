@@ -1,0 +1,65 @@
+{
+  "contract": "cubi-assistant-native-browser-witness.v1",
+  "started_at": "2026-12-17T07:45:46.391Z",
+  "label": "guard-control",
+  "assistant_composed": true,
+  "git_head": "4a7c4652badc7622b21e9f2bb1e2b3584b6c566d",
+  "tested_code_sha": "4a7c4652badc7622b21e9f2bb1e2b3584b6c566d",
+  "project_id": "preview-rps-01",
+  "turn_contract": "ai-assistant-turn.v1",
+  "driver_contract": {
+    "tools_in_source": 68,
+    "commands_typed": 0,
+    "commands_expected_refused": 0,
+    "commands": []
+  },
+  "planted": null,
+  "evidence_dir": "C:\\Users\\SAAM FF\\Documents\\GitHub\\cubi-migration-reconciliation\\docs\\workspace\\evidence\\assistant-native-browser-witness-2026-12-17",
+  "artifacts_dir": "C:\\Users\\SAAM FF\\Documents\\GitHub\\cubi-migration-reconciliation\\apps\\web\\e2e\\artifacts\\assistant-native-guard-control",
+  "bundle_present": false,
+  "surfaces": [
+    {
+      "scenarios": [
+        {
+          "id": "S0-COMPOSED",
+          "surface": "S0",
+          "name": "the health block reports the turn surface the routes really hold",
+          "status": "fail",
+          "duration_ms": 87,
+          "error": "DRIVER_FIELD_COLLISION S0-COMPOSED: status"
+        }
+      ],
+      "turns": [],
+      "screenshots": [],
+      "id": "S0",
+      "name": "preview composition",
+      "document": "/preview/health",
+      "bundle": "server",
+      "affordance": "health.assistant",
+      "owner": "src/construction_pm/preview/runtime.py",
+      "armed_on": "blank"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "S0-COMPOSED",
+      "surface": "S0",
+      "name": "the health block reports the turn surface the routes really hold",
+      "status": "fail",
+      "duration_ms": 87,
+      "error": "DRIVER_FIELD_COLLISION S0-COMPOSED: status"
+    }
+  ],
+  "screenshots": [],
+  "turn_calls": 0,
+  "exceptions": [],
+  "console_errors": [],
+  "orphan_turns": [],
+  "misfiled_turns": [],
+  "unverifiable_turns": [],
+  "api_failures": [],
+  "failure": "DRIVER_FIELD_COLLISION S0-COMPOSED: status",
+  "finished_at": "2026-12-17T07:46:02.929Z",
+  "placeholder_cells": [],
+  "status": "failed"
+}

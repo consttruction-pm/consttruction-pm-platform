@@ -1,0 +1,6 @@
+# The evidence bundle is byte-pinned: code-digests.txt records the sha256 of every file in it, generated on the
+# Windows host that ran the gates. On an autocrlf checkout those bytes change on the way to disk, so a reviewer on
+# Linux and the instrument on Windows would disagree about the same artifact for a reason that has nothing to do
+# with the evidence. Forcing LF here keeps one digest per file across platforms, and keeps the shell instruments
+# runnable by bash on either.
+* text eol=lf

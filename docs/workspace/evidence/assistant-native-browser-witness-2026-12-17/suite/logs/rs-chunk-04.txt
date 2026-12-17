@@ -1,0 +1,22 @@
+............ssssssssssss.........s.........ss..ss..sss                   [100%]
+=========================== short test summary info ===========================
+SKIPPED [1] tests\scheduling\test_scheduling_job_production_api.py:505: the child must inherit the file database handle opened above
+SKIPPED [1] tests\scheduling\test_scheduling_job_production_api.py:552: the child must inherit the file database handle opened above
+SKIPPED [2] tests\scheduling\test_time_schedule_pipeline_parallelism.py:220: fork is not a safe start method here
+SKIPPED [1] tests\scheduling\test_time_schedule_pipeline_parallelism.py:235: fork is not a safe start method here
+SKIPPED [1] tests\scheduling\test_time_schedule_pipeline_parallelism.py:285: fork is not a safe start method here
+SKIPPED [1] tests\scheduling\test_time_schedule_pipeline_parallelism.py:306: fork is not a safe start method here
+SKIPPED [1] tests\scheduling\test_time_schedule_pipeline_parallelism.py:334: fork is not a safe start method here
+SKIPPED [1] tests\scheduling\test_time_schedule_pipeline_parallelism.py:366: fork is not a safe start method here
+SKIPPED [1] tests\scheduling\test_time_schedule_pipeline_parallelism.py:418: fork is not a safe start method here
+SKIPPED [1] tests\scheduling\test_time_schedule_pipeline_parallelism.py:427: fork is not a safe start method here
+SKIPPED [1] tests\scheduling\test_time_schedule_pipeline_parallelism.py:438: fork is not a safe start method here
+SKIPPED [1] tests\scheduling\test_time_schedule_pipeline_parallelism.py:670: fork is not a safe start method here
+SKIPPED [1] tests\scheduling\test_worker_scheduler.py:171: requires fork to inherit the test fixture
+SKIPPED [1] tests\scheduling\test_worker_scheduler.py:197: requires fork to inherit the test fixture
+SKIPPED [1] tests\scheduling\test_worker_scheduler.py:244: requires fork to inherit the test fixture
+SKIPPED [1] tests\scheduling\test_worker_scheduler.py:262: requires fork to inherit the test fixture
+SKIPPED [1] tests\scheduling\test_worker_scheduler.py:302: requires fork to inherit the test fixture
+SKIPPED [1] tests\scheduling\test_worker_scheduler.py:323: requires fork to inherit the test fixture
+SKIPPED [1] tests\scheduling\test_worker_scheduler.py:333: requires fork to inherit the test fixture
+34 passed, 20 skipped in 15.94s

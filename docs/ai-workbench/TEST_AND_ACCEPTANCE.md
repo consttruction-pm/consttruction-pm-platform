@@ -265,11 +265,28 @@ rows through sixteen measurements (`S0-COMPOSED` measures seven on its own). The
 against the armed names, and refused a leg in which every armed plant had in fact fired. Coverage is now
 computed by `plantMeasurementCoverage()`, which groups measurements by row and reports an armed name with no
 measurement at all as `PLANT_MEASUREMENT_REFUSED`; the wrapper imports that function and `plantAttribution()`
-from `e2e/witness-control.mjs` rather than restating them, so the rule CI tests 18 ways is the rule that decides
-the stage, and the leg's own `plant_measurement` field is recomputed independently and must agree
-(`PLANT_READBACK_DISAGREEMENT`). Both refusal codes are printed before the non-zero exit: each one once named a
-shell variable inside the node script, so the leg exited on a `ReferenceError` and the log carried a stack trace
-where the refusal code should have been.
+from `e2e/witness-control.mjs` rather than restating them, so the rule the 18-test contract suite executes is the
+rule that decides the stage, and the leg's own `plant_measurement` field is recomputed independently and must
+agree (`PLANT_READBACK_DISAGREEMENT`). Both refusal codes are printed before the non-zero exit: each one once
+named a shell variable inside the node script, so the leg exited on a `ReferenceError` and the log carried a
+stack trace where the refusal code should have been.
+
+The same obligation falls on the legs that are not a browser. The CI mutation control for the repaint property
+compares the *collected* counts of the mutant and restored runs and names the row the mutant turned red, because
+moving a test from pass to fail is exactly what a mutation is for — comparing pass counts refused a control that
+had fired as designed. The skip itemizer runs a withhold control (`PLANT_DROP`) and a copy of itself with the
+pre-fix tally pattern, so `SKIP_ITEMIZATION=COMPLETE` means the arithmetic was seen to be capable of refusing
+both a withheld reason group and a summary line it cannot parse. The RAM-sensitivity leg now has two guards over
+its own comparison — a missing tally refuses with `counts_missing` and an unassigned elapsed time refuses with
+`duration_missing` — and each guard is proved necessary on its own: `tools/assistant-ram-controls.sh` and the
+portable `tools/ram-instrument.test.mjs` delete one guard at a time and replay a state in which the other guard is
+satisfied, so the counts mutant can only be explained by the counts guard and the duration mutant only by the
+duration guard. The untouched block is also replayed against four states it must refuse (variables unset, a lost
+summary line, a differing pair, a non-zero leg exit) and one it must pass, with the `PASS` line required to quote
+the tallies and durations read back from the finished run's own log. That proof no longer depends on this host:
+`.github/workflows/assistant-ram-instrument.yml` runs the same instruments on `ubuntu-latest` and the Windows
+memory read path on `windows-latest`, and it prints `LOCAL_RESOURCE_GATE=not_proven_here` because no runner can
+speak for the free RAM that funded the gate on the instrumented machine.
 
 ## 5. Enterprise environment journey (same browser run)
 
