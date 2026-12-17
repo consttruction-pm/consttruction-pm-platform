@@ -417,4 +417,6 @@ The same self-destruction exists on the boundary side, and it produced two misle
 five files of this close-out — `SCOPE toolbar-verdicts.tsv … changed=4 citation_column_only=4 other=0
 verdict_words_moved=0` and `SCOPE help-topic-verdicts.tsv … changed=67 citation_column_only=67 other=0`, all five
 generator/checker legs ok on this tree (`ROW_CITES ok head=862adece3 checks=16 red=0`), the suite row still one
-row in two listed cells, and zero RED lines.
+row in two listed cells, and zero RED lines. That log's own `head=862adece3` line is the HEAD when the run started, not
+the commit that files it: it counted the close-out files while they were still uncommitted, and any commit that records
+its own boundary moves the HEAD it reports, so the discrepancy is disclosed rather than papered over by re-running.
