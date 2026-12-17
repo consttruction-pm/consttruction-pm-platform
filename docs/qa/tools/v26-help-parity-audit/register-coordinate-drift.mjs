@@ -47,6 +47,9 @@
 //   node register-coordinate-drift.mjs [repo-root] [--ledger=<repo-relative.tsv>] [--strict] [--selftest]
 //   --ledger   census another ledger that cites coordinates; help-coverage-matrix.tsv carries 287 of them
 //   --strict   exit 2 when any STALE / ABSENT / NOPATH / AMBIGUOUS coordinate remains (local gate for a repair unit)
+//   ANN_RESOLVED is a coordinate classify() called STALE or ABSENT from the prose BEFORE the cite, whose trailing
+//   annotation (the prose AFTER it) names a credible code symbol that is measurably on the cited line. It counts as
+//   resolved and never as drift; --strict ignores it, and the record keeps the verdict it came from.
 //   --selftest run the planted mutants only, no census output
 // Exit: 0 = census (or self-test) completed, 1 = instrument broken or a control did not fire, 2 = --strict drift.
 import { readFileSync, writeFileSync, existsSync, readdirSync, statSync } from "node:fs";
@@ -141,9 +144,36 @@ function anchorCandidates(text) {
   for (const m of text.match(/[A-Za-z_$][A-Za-z0-9_$]*(?:\.[A-Za-z_$][A-Za-z0-9_$]*)+/g) || []) out.add(m);
   for (const m of text.match(/[a-z][a-z0-9]*(?:-[a-z0-9.]+){1,6}/g) || []) out.add(m);
   for (const m of text.match(/[A-Za-z][A-Za-z0-9]*(?:_[A-Za-z0-9]+)+/g) || []) out.add(m);
+  // Route paths: this register cites endpoints as its evidence ("POST /api/projects/<id>/p6/codes forwards the area
+  // (…:10361)"), and a slash-separated path is neither dotted nor kebab, so the harvest above could not see it and the
+  // cite read STALE at a line whose text is exactly that route. Two segments minimum, so a lone "/api" does not join.
+  for (const m of text.match(/\/[A-Za-z0-9_.<>{}-]+(?:\/[A-Za-z0-9_.<>{}-]+)+/g) || []) {
+    out.add(m);
+    // A server rarely spells the whole route on one line: the lifecycle routes test startswith("/api/projects/") and
+    // endswith("/p6/codes") separately, so only the TAIL of a written route can match a source line. The tail is also
+    // the identifying part - the prefix is what the rarity ceiling below discards as boilerplate.
+    const seg = m.split("/").filter(Boolean);
+    if (seg.length >= 3) out.add("/" + seg.slice(-2).join("/"));
+  }
   for (const m of text.match(/\b(?:data|aria|role)-[a-z-]+/g) || []) out.add(m);
   const stop = new Set(["not", "with", "from", "that", "this", "line", "rows", "listed", "cites", "which", "because", "their", "there"]);
   return [...out].filter((t) => t.length >= 5 && !/\.(txt|ts|tsx|js|mjs|py|json)$/i.test(t) && !stop.has(t.toLowerCase()) && !/^[0-9.\s-]+$/.test(t));
+}
+
+// Route paths are specific only in proportion to how often they appear: "/p6/codes" occurs 6 times in the lifecycle
+// routes and identifies an endpoint, "/api/projects/" occurs 239 times and identifies nothing. The census already has
+// a rarity ceiling for trailing identifiers, so the same ceiling governs the path forms; without it a cite would read
+// OK on any line of a file that serves the API at all, which is matching by construction.
+function specificAnchors(list, lines) {
+  if (!lines) return list;
+  const out = [];
+  for (const c of list) {
+    if (!(c.startsWith("/") && c.slice(1).includes("/"))) { out.push(c); continue; }
+    let occ = 0;
+    for (let j = 0; j < lines.length; j++) if (String(lines[j]).includes(c)) occ++;
+    if (occ && occ <= ANN_MAX_OCC) out.push(c);
+  }
+  return out;
 }
 
 function classify(rec) {
@@ -157,13 +187,14 @@ function classify(rec) {
   // A line the file does not have is a fact no anchor set can soften, so it is decided before the instrument
   // complains that it had nothing to harvest: an anchor-free cite past EOF was drifting either way.
   if (rec.cited > lines.length) return { tag: "STALE", detail: paths[0] + " cited line beyond end of file (" + lines.length + " lines)" };
-  if (!rec.cands.length) return { tag: "NOCAND", detail: paths[0] };
-  const onSpan = (lo, hi) => rec.cands.filter((c) => { for (let i = lo; i <= hi; i++) if ((lines[i - 1] || "").includes(c)) return true; return false; });
+  const cands = specificAnchors(rec.cands, lines);
+  if (!cands.length) return { tag: "NOCAND", detail: paths[0] + (rec.cands.length ? " (every harvested anchor was too common in this file to identify a line)" : "") };
+  const onSpan = (lo, hi) => cands.filter((c) => { for (let i = lo; i <= hi; i++) if ((lines[i - 1] || "").includes(c)) return true; return false; });
   const hit = onSpan(rec.cited, Math.min(lines.length, last));
   if (hit.length) return { tag: "OK", detail: paths[0] + " hit=" + JSON.stringify(hit[0]).slice(0, 70) };
   for (let d = 1; d <= 4; d++) { const h = onSpan(Math.max(1, rec.cited - d), Math.min(lines.length, last + d)); if (h.length) return { tag: "NEAR", detail: paths[0] + " offset=" + d + " hit=" + JSON.stringify(h[0]).slice(0, 60) }; }
   const elsewhere = [];
-  for (let j = 0; j < lines.length; j++) if (rec.cands.some((c) => lines[j].includes(c))) elsewhere.push(j + 1);
+  for (let j = 0; j < lines.length; j++) if (cands.some((c) => lines[j].includes(c))) elsewhere.push(j + 1);
   if (elsewhere.length) return { tag: "STALE", detail: paths[0] + " anchor_lines=" + elsewhere.slice(0, 8).join(",") + (elsewhere.length > 8 ? "+…" : "") + " n=" + elsewhere.length };
   return { tag: "ABSENT", detail: paths[0] + " cands=" + rec.cands.length + " [" + rec.cands.slice(0, 3).join(",").slice(0, 90) + "]" };
 }
@@ -202,7 +233,14 @@ function annotationOf(rec) {
     if (occ > ANN_MAX_OCC) continue;
     cands.add(t);
   }
-  const list = [...cands];
+  const list0 = [...cands];
+  // A symbol that ends the window is only trusted when the window did not cut it: after/afterFar are fixed-length
+  // slices, and a chopped prefix ("project_i" from ".../api/projects/{project_id}") matches the real identifier on a
+  // line as a substring and reports an anchor the sentence never named. Measured: topic row 122 read ANN_OK that way.
+  // Tokens ending anywhere else in the window are whole words and stay; the selftest's planted annotations, which
+  // carry no farNext, are unaffected, so a cut is required to lose a token.
+  const chopped = /[A-Za-z0-9_]/.test(rec.farNext || "");
+  const list = specificAnchors(list0.filter((c) => !(chopped && post.endsWith(c))), lines);
   const shape = { list };
   if (!list.length) return { tag: "ANN_NONE", tok: "", ...shape };
   const last = Math.max(...rec.span);
@@ -266,6 +304,10 @@ function citesOf(reason) {
     const sent = far.search(/\.\s+[A-Z]/);
     if (sent > 0) far = far.slice(0, sent);
     t.afterFar = far;
+    // The character the window stopped on. A fixed-length slice can cut an identifier in half (".../api/projects/
+    // {project_i"), and a chopped prefix matches the real name by substring, so an annotation hit needs to know
+    // whether the text continued as a word right where the window ended.
+    t.farNext = reason[t.end + far.length] || "";
     // A comma-list number has no window of its own before it - the words before ",548" annotate 58 - so its anchors
     // come only from what follows it. Borrowing the primary's anchors would let a drifted continuation read OK on
     // the strength of a sentence written about another line.
@@ -301,7 +343,7 @@ function recordsFrom(rowsWithHeader) {
     for (const t of citesOf(reason)) {
       recs.push({
         regLine: i + 1, toolbar: at(col.toolbar, f), leaf: at(col.leaf, f), status: at(col.status, f), cubi: at(col.cubi, f),
-        rel: t.rel, cited: t.cited, span: t.span, pre: t.pre, after: t.after, afterFar: t.afterFar, cands: t.cands, written: t.written, numText: t.numText, reason, shorthand: t.kind === "bare", list: t.kind === "list",
+        rel: t.rel, cited: t.cited, span: t.span, pre: t.pre, after: t.after, afterFar: t.afterFar, farNext: t.farNext, cands: t.cands, written: t.written, numText: t.numText, reason, shorthand: t.kind === "bare", list: t.kind === "list",
         id: "line" + (i + 1) + " " + at(col.toolbar, f) + " > " + at(col.leaf, f) + " [" + at(col.cubi, f) + "] " + t.written + (t.kind === "bare" ? " (shorthand of " + t.rel + ")" : "") + (t.kind === "list" ? " (list number " + t.numText + ")" : ""),
       });
     }
@@ -444,15 +486,106 @@ if (stRed) process.exit(1);
 
 const recs = recordsFrom(rows);
 const tally = {}, buckets = {}, annTally = {};
+let driftBeforeRescue = 0, rescued = 0;
 for (const r of recs) {
-  const v = classify(r); r.tag = v.tag; r.detail = v.detail; tally[v.tag] = (tally[v.tag] || 0) + 1; (buckets[v.tag] = buckets[v.tag] || []).push(r);
+  const v = classify(r);
   const a = annotationOf(r); r.ann = a.tag; r.annTok = a.tok; r.annList = a.list || []; annTally[a.tag] = (annTally[a.tag] || 0) + 1;
+  // The prose BEFORE a cite is not the only place a row states what sits on the line: this register writes both
+  // orders ("the command row at :295" and ":919 (currency_conversion)"). classify() harvests the first only, so a
+  // perfectly numbered cite read STALE whenever the author put the symbol after it - measured here before this
+  // verdict existed: row 13 cited 919, the file's line 919 is exactly "def currency_conversion(", and the census
+  // still said STALE because its harvested tokens (set-view, construction_pm, convert_amount) live elsewhere.
+  // A drift verdict whose own annotation pass names the symbol ON the cited line is a contradiction inside one
+  // instrument, and a repair round driven by it renumbers true cites. So the annotation gets a vote - a narrow one:
+  // only ANN_OK (on the cited line or span, not ANN_NEAR, which is the off-by-a-few-lines drift this tool hunts),
+  // only for a token credibleSymbols accepts as a code symbol (a prose kebab word that happens to occur there is
+  // not evidence), and only to lift STALE/ABSENT. Everything else keeps classify()'s verdict untouched, and the
+  // record says which verdict it came from so a reader can audit the lift.
+  let final = v.tag;
+  r.rescuedFrom = "";
+  if ((v.tag === "STALE" || v.tag === "ABSENT") && a.tag === "ANN_OK") {
+    const cred = credibleSymbols([a.tok], (r.after || "") + " " + (r.afterFar || ""), resolveCoord(r)[0] || r.rel);
+    if (cred.kept.length === 1) {
+      final = "ANN_RESOLVED"; r.rescuedFrom = v.tag;
+      r.detail = v.detail + " | rescued: the trailing symbol " + JSON.stringify(a.tok) + " is on the cited line (" + v.tag + " came from a prose-only leading harvest)";
+    }
+  }
+  if (["STALE", "ABSENT", "NOPATH", "AMBIGUOUS"].includes(v.tag)) driftBeforeRescue++;
+  if (final === "ANN_RESOLVED") rescued++;
+  if (!r.rescuedFrom) r.detail = v.detail;
+  r.tag = final; tally[final] = (tally[final] || 0) + 1; (buckets[final] = buckets[final] || []).push(r);
 }
-const TAGS = ["OK", "NEAR", "STALE", "ABSENT", "NOPATH", "AMBIGUOUS", "HISTORIC", "NOCAND"];
+{
+  // The rescue must be line-sensitive, or it is a stamp. Take a rescued record and re-ask it at a line the file
+  // knows but where its own symbol is not: the verdict must go back to drift. If the lift were text-only, this
+  // plant would come back ANN_RESOLVED and the control is red.
+  const seedR = recs.find((x) => x.tag === "ANN_RESOLVED");
+  if (!seedR) { console.log("CONTROL rescue_plant=skipped (no record was rescued on this ledger - the lift is inert here)"); }
+  else {
+    const paths = resolveCoord(seedR); const L = linesOf(paths[0]) || [];
+    const last = Math.max(...(seedR.span || [seedR.cited]));
+    const cold = L.findIndex((s, j) => Math.abs(j + 1 - last) > 20 && /\S/.test(String(s)) && !String(s).includes(seedR.annTok)) + 1;
+    const moved = { ...seedR, cited: cold, span: [cold] };
+    const mv = classify(moved), ma = annotationOf(moved);
+    const lifted = mv.tag === "STALE" && ma.tag === "ANN_OK" && credibleSymbols([ma.tok], (moved.after || "") + " " + (moved.afterFar || ""), paths[0]).kept.length === 1;
+    console.log("CONTROL rescue_plant=" + (cold > 0 && !lifted ? "ok" : "RED") + " seed=" + seedR.written + " tok=" + JSON.stringify(seedR.annTok) +
+      " displaced_to=" + cold + " displaced_classify=" + mv.tag + " displaced_ann=" + ma.tag + " displaced_rescued=" + (lifted ? "YES(RED)" : "no"));
+    if (!(cold > 0) || lifted) process.exit(1);
+  }
+  // Second plant, and it has to be a pair. Feed a rescued record an annotation window that ends in a CHOPPED suffix of
+  // its own symbol - a string that genuinely occurs on the cited line, so the pass would hit on it if the chopped form
+  // were trusted. With the cut marked as mid-word (farNext a word character) the guard must refuse it; with the same
+  // text followed by a space the pass must still hit, which is what proves the refusal comes from the cut and not from
+  // the string simply being absent. Without the second half the control could pass on a vacuous "nothing matched".
+  {
+    const seedA = recs.find((x) => x.tag === "ANN_RESOLVED");
+    const pth = seedA ? resolveCoord(seedA) : [];
+    const src = pth.length === 1 ? linesOf(pth[0]) : null;
+    if (!seedA || !src) console.log("CONTROL chop_plant=skipped (no rescued record with a single resolved file)");
+    else {
+      const tok = String(seedA.annTok);
+      const lo = seedA.cited, hi = Math.max(...(seedA.span || [seedA.cited]));
+      let chopped = "", onLine = false;
+      for (let k = tok.length - 1; k >= 5 && !onLine; k--) {
+        const c = tok.slice(0, k);
+        for (let i = lo; i <= Math.min(hi, src.length); i++) if (String(src[i - 1] || "").includes(c)) { chopped = c; onLine = true; break; }
+      }
+      if (!onLine) console.log("CONTROL chop_plant=skipped (no prefix of " + JSON.stringify(tok) + " occurs on the cited span)");
+      else {
+        const win = " see the " + chopped;
+        const base = { ...seedA, after: "", afterFar: win };
+        const cut = annotationOf({ ...base, farNext: tok.charAt(chopped.length) || "x" });
+        const whole = annotationOf({ ...base, farNext: " " });
+        const refused = !(cut.tag === "ANN_OK" && cut.tok === chopped);
+        const hitWhenWhole = whole.tag === "ANN_OK" && whole.tok === chopped;
+        console.log("CONTROL chop_plant=" + (refused && hitWhenWhole ? "ok" : "RED") + " tok=" + JSON.stringify(tok) + " chopped=" + JSON.stringify(chopped) +
+          " midword_cut_ann=" + cut.tag + (cut.tok ? "(" + cut.tok + ")" : "") + " space_after_ann=" + whole.tag + (whole.tok ? "(" + whole.tok + ")" : ""));
+        if (!refused || !hitWhenWhole) process.exit(1);
+      }
+    }
+  }
+  {
+    // The path leg must be specific, not merely present. In the file that serves these routes, "/p6/codes" is 6 lines
+    // out of 13 084 and names an endpoint, while "/api/projects/" is 239 lines and names nothing - so the ceiling has
+    // to keep the first and drop the second, and a non-path token must pass through untouched. Run against the real
+    // file, and a planted ubiquitous path that survived would make the verdict red.
+    const f = "src/construction_pm/http/project_lifecycle_routes.py";
+    const Lp = linesOf(f) || [];
+    const keep = specificAnchors(["/p6/codes", "/api/projects/", "subject_area"], Lp);
+    const occ = (t) => Lp.reduce((n, s) => n + (String(s).includes(t) ? 1 : 0), 0);
+    const psOk = keep.includes("/p6/codes") && !keep.includes("/api/projects/") && keep.includes("subject_area");
+    console.log("CONTROL path_specificity=" + (psOk ? "ok" : "RED") + " kept=" + JSON.stringify(keep) +
+      " occurrences={p6_codes:" + occ("/p6/codes") + ", api_projects:" + occ("/api/projects/") + "} ceiling=" + ANN_MAX_OCC);
+    if (!psOk) process.exit(1);
+  }
+  if (rescued === recs.length || rescued >= driftBeforeRescue) { console.log("CONTROL rescue_scope=RED lifted=" + rescued + " of " + driftBeforeRescue + " drifted"); process.exit(1); }
+  console.log("RESCUE drifted_before=" + driftBeforeRescue + " rescued=" + rescued + " still_drifted=" + (driftBeforeRescue - rescued));
+}
+const TAGS = ["OK", "ANN_RESOLVED", "NEAR", "STALE", "ABSENT", "NOPATH", "AMBIGUOUS", "HISTORIC", "NOCAND"];
 console.log("CENSUS root=" + repoRoot + " register=" + REG_REL + " rows=" + (rows.filter((x) => x.trim()).length - 1) +
   " coordinates=" + recs.length + " shorthand=" + recs.filter((r) => r.shorthand).length + " list_numbers=" + recs.filter((r) => r.list).length + " " +
   TAGS.map((t) => t + "=" + (tally[t] || 0)).join(" ") + " files_read=" + fileCache.size + " index_names=" + fileIndex.size);
-for (const tag of ["STALE", "ABSENT", "NOPATH", "AMBIGUOUS", "NOCAND", "HISTORIC", "NEAR", "OK"]) {
+for (const tag of ["ANN_RESOLVED", "STALE", "ABSENT", "NOPATH", "AMBIGUOUS", "NOCAND", "HISTORIC", "NEAR", "OK"]) {
   const list = buckets[tag] || [];
   if (!list.length) continue;
   console.log("--- " + tag + " (" + list.length + ") ---");
@@ -462,7 +595,7 @@ for (const tag of ["STALE", "ABSENT", "NOPATH", "AMBIGUOUS", "NOCAND", "HISTORIC
 // OK/NEAR by the prose before the cite and ANN_ELSEWHERE/ANN_ABSENT by the annotation are the interesting ones - they
 // mean the row's own claim is not on the line it cites.
 console.log("ANNOTATION " + ["ANN_OK", "ANN_NEAR", "ANN_ELSEWHERE", "ANN_ABSENT", "ANN_NONE", "ANN_NA"].map((t) => t + "=" + (annTally[t] || 0)).join(" ") +
-  " agree=" + recs.filter((r) => (["OK", "NEAR"].includes(r.tag) && ["ANN_OK", "ANN_NEAR"].includes(r.ann)) || (["STALE", "ABSENT", "NOCAND"].includes(r.tag) && ["ANN_ELSEWHERE", "ANN_ABSENT"].includes(r.ann))).length +
+  " agree=" + recs.filter((r) => (["OK", "NEAR"].includes(r.tag) && ["ANN_OK", "ANN_NEAR"].includes(r.ann)) || (["STALE", "ABSENT", "NOCAND"].includes(r.tag) && ["ANN_ELSEWHERE", "ANN_ABSENT"].includes(r.ann)) || (r.tag === "ANN_RESOLVED" && r.ann === "ANN_OK")).length +
   " conflict=" + recs.filter((r) => ["OK", "NEAR"].includes(r.tag) && ["ANN_ELSEWHERE", "ANN_ABSENT"].includes(r.ann)).length);
 // --dump=<path>: the same records, one line per coordinate, with the candidate lines the classifier already found.
 // The path is resolved against the current directory, not the repo, so evidence stays out of the worktree. A repair
@@ -484,6 +617,11 @@ function credibleSymbols(list, prose, rel) {
     const shape = /_/.test(t) || /([a-z])([A-Z])/.test(t) || /^[A-Z][A-Z0-9_]+$/.test(t);
     if (!shape) { dropped.push(t); continue; }
     if (prose && (prose.includes(t + ".py") || prose.includes(t + ".ts") || prose.includes(t + ".tsx"))) { dropped.push(t); continue; }
+    // A token the prose uses as a DIRECTORY is not a symbol the row expects on a line: "src/construction_pm/http/
+    // project_lifecycle_routes.py" names where the code lives, and every file under it contains the segment
+    // "construction_pm" in its own imports. Measured: workspace-administration.ts:742-888 was rescued on
+    // "construction_pm" appearing at line 859, which says nothing about what the cite claims is there.
+    if (prose && prose.includes(t + "/")) { dropped.push(t); continue; }
     if (parts.has(t)) { dropped.push(t); continue; }
     kept.push(t);
   }
@@ -492,29 +630,31 @@ function credibleSymbols(list, prose, rel) {
 {
   // The filter has to discriminate: a real constant survives, while an English kebab word, a module the prose names,
   // a path component and an ordinary noun are all dropped. Without this the column would silently be "everything".
-  const prose = "p6_wbs_master_api.py carries no depth guard, per-bucket and the record";
-  const cs = credibleSymbols(["MAX_CATEGORY_DEPTH", "server-side", "p6_wbs_master_api", "construction_pm", "dialog"], prose, "src/construction_pm/p6_obs_repository.py");
-  const csOk = cs.kept.join(",") === "MAX_CATEGORY_DEPTH" && cs.dropped.length === 4;
+  // The rel deliberately sits OUTSIDE construction_pm, so "construction_pm" can only be dropped by the path-segment
+  // rule (prose spells it as a directory) and not by accident of being part of the cited file's own path.
+  const prose = "p6_wbs_master_api.py carries no depth guard, per-bucket and the record, under src/construction_pm/http/x.py in construction_pm/";
+  const cs = credibleSymbols(["MAX_CATEGORY_DEPTH", "server-side", "p6_wbs_master_api", "construction_pm", "dialog"], prose, "apps/web/src/workspace-administration.ts");
+  const csOk = cs.kept.join(",") === "MAX_CATEGORY_DEPTH" && cs.dropped.length === 4 && cs.dropped.includes("construction_pm");
   console.log("SELFTEST credible_symbols=" + (csOk ? "ok kept=" + cs.kept.join(",") : "RED kept=" + cs.kept.join(",") + " dropped=" + cs.dropped.join(",")));
   if (!csOk) process.exit(1);
 }
 const dumpRel = (argv.find((a) => a.startsWith("--dump=")) || "").split("=")[1];
 if (dumpRel) {
-  const out = ["reg_line\twritten\tnum\tfile\tkind\ttag\tann\tann_token\tann_lines\tanchor_lines\tcands\tannotation_text\tann_sym\tann_sym_lines"];
+  const out = ["reg_line\twritten\tnum\tfile\tkind\ttag\trescued_from\tann\tann_token\tann_lines\tanchor_lines\tcands\tannotation_text\tann_sym\tann_sym_lines"];
   for (const r of recs) {
     const p = resolveCoord(r); const f = p.length === 1 ? p[0] : "";
     const L = f ? linesOf(f) : null;
     const at = (toks) => { const s = new Set(); if (L) for (const c of toks) for (let j = 0; j < L.length; j++) if (L[j].includes(c)) s.add(j + 1); return [...s].slice(0, 12).join(","); };
     const annToks = (r.annList || []).slice(0, 6);
     const cred = credibleSymbols(r.annList || [], (r.after || "") + " " + (r.afterFar || ""), f);
-    out.push([r.regLine, r.written || "", r.numText || "", f, r.shorthand ? "shorthand" : r.list ? "list" : "path", r.tag, r.ann, annToks.join(","), at(annToks), at(r.cands), r.cands.length, ((r.after || "") + (r.afterFar || "")).replace(/\t/g, " ").trim(), cred.kept.slice(0, 6).join(","), at(cred.kept)].join("\t"));
+    out.push([r.regLine, r.written || "", r.numText || "", f, r.shorthand ? "shorthand" : r.list ? "list" : "path", r.tag, r.rescuedFrom || "", r.ann, annToks.join(","), at(annToks), at(r.cands), r.cands.length, ((r.after || "") + (r.afterFar || "")).replace(/\t/g, " ").trim(), cred.kept.slice(0, 6).join(","), at(cred.kept)].join("\t"));
   }
   writeFileSync(path.resolve(dumpRel), out.join("\n") + "\n", "latin1");
   console.log("DUMP wrote " + (out.length - 1) + " coordinate records to " + dumpRel);
 }
 const drift = (tally.STALE || 0) + (tally.ABSENT || 0) + (tally.NOPATH || 0) + (tally.AMBIGUOUS || 0);
 const okShare = (tally.OK || 0) / Math.max(1, recs.length);
-console.log("SUMMARY drift_coordinates=" + drift + " ok=" + (tally.OK || 0) + " near=" + (tally.NEAR || 0) +
+console.log("SUMMARY drift_coordinates=" + drift + " rescued_by_annotation=" + rescued + " ok=" + (tally.OK || 0) + " near=" + (tally.NEAR || 0) +
   " historic=" + (tally.HISTORIC || 0) + " nocand=" + (tally.NOCAND || 0) + " ok_share=" + okShare.toFixed(2) + " strict=" + flags.has("--strict"));
 if (okShare > 0.97) { console.log("DRIFT_CENSUS RED: nearly every coordinate reads OK, which is what matching by construction looks like"); process.exit(1); }
 if (flags.has("--strict") && drift > 0) { console.log("DRIFT_CENSUS drift remains in " + drift + " coordinates"); process.exit(2); }
