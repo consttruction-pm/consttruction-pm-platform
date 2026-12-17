@@ -96,5 +96,10 @@ all 11 exist at the ref. 20 hex tokens sit outside the two tables, all of them i
   `ref=` line names the parent of the commit that carries the file rather than resolving to a sha itself.
   Only lines that name a ref move between the two; the requirement-cell figures are identical, which is
   what the scope guard compares.
+* The gate's digest leg lists the authored paths that exist at the ref it measures, so a transcript never
+  carries its own final digest nor the digest of any file written after it: `rowpointer-gate.txt` omits
+  `rowpointer-ci.txt`, and the `files=` count in each transcript is the count for its own measured ref,
+  printed on that transcript's `digest` line. Nothing outside the matrix and this bundle appears in any
+  of those listings, which is what that leg asserts.
 * Nothing in this unit changes a status. The `BLOCKED_EXTERNAL` divergence and the reachability rule for
   future `VERIFIED` stamps are both the owner's decisions, recorded in section 2.4 and section 2.3.

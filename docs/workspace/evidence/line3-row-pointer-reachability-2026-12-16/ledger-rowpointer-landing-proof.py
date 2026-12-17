@@ -150,8 +150,7 @@ def predict(pr, pins_path):
             "paths": paths, "out_of_scope": [p for p in paths if not in_scope(p)],
             "base_matrix_blob": blob(base, MATRIX_REL), "head_matrix_blob": blob(head, MATRIX_REL),
             "blobs": {p: blob(head, p) for p in paths},
-            "history_rows_at_base": field(run_shape(git("show", "%s:%s" % (base, MATRIX_REL))[1]),
-                                          "history_rows="),
+            "history_rows_at_base": field(run_census(base)[1], "section_2.1_rows_at_ref"),
             "origin_main_at_predict": git("rev-parse", "origin/main")[1].strip(),
             "pr_body_sha256": hashlib.sha256(
                 gh("pr", "view", str(pr), "--json", "body")[1].encode("utf-8")).hexdigest()}
