@@ -49,7 +49,7 @@
 //   --strict   exit 2 when any STALE / ABSENT / NOPATH / AMBIGUOUS coordinate remains (local gate for a repair unit)
 //   --selftest run the planted mutants only, no census output
 // Exit: 0 = census (or self-test) completed, 1 = instrument broken or a control did not fire, 2 = --strict drift.
-import { readFileSync, existsSync, readdirSync, statSync } from "node:fs";
+import { readFileSync, writeFileSync, existsSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -71,6 +71,9 @@ const SHORTHAND = /[\s(]:(\d{1,6})(?:\s*[-–]\s*(\d{1,6}))?(?![\d.:-])/g;
 const SEARCH_DIRS = ["apps/web/src", "apps/web/e2e", "apps/web", "src/construction_pm/http", "src/construction_pm", "docs/reference/help", "docs/qa/tools/v26-help-parity-audit"];
 // A citation is HISTORIC when the prose presents it as a value that used to be true: either the sentence right
 // before it says so, or a commit id right after it pins it to another head.
+// How often a plain-word annotation anchor may appear in the cited file and still count as a claim about that line.
+// Calibrated from the corpus, not guessed: identifier-shaped tokens are exempt, prose nouns are not.
+const ANN_MAX_OCC = 30;
 const HIST_PRE = /\b(?:was|previously|earlier|formerly|old cite|cited|superseded)\b[^.]{0,60}$/i;
 const HIST_POST = /^\s*(?:\(?\s*)?at\s+[0-9a-f]{7,40}\b/i;
 
@@ -161,6 +164,52 @@ function classify(rec) {
   return { tag: "ABSENT", detail: paths[0] + " cands=" + rec.cands.length + " [" + rec.cands.slice(0, 3).join(",").slice(0, 90) + "]" };
 }
 
+// Annotation pass (report-only; it never moves a coordinate out of its classify() verdict).
+//
+// The toolbar register writes its anchor BEFORE the citation ("the command row at :288"), which is what anchorCandidates
+// harvests. This topic register writes it AFTER ("administration_persistence.py:48 DICTIONARY_CODES, :128 the Units of
+// Measure tab entry"), so a whole ledger reads NOCAND or ABSENT for the wrong reason: the instrument looked left while
+// the evidence stood right. Measured here, not assumed - see the ANNOTATION summary and the two selftest cases.
+//
+// A trailing word is only trusted as an anchor when it could not be prose: identifier shape (camelCase, snake_case,
+// kebab, dotted, quoted) or a rare word in that file (<= ANN_MAX_OCC occurrences). "the record" would otherwise make
+// any line mentioning the word record pass.
+function annotationOf(rec) {
+  const paths = resolveCoord(rec);
+  if (paths.length !== 1) return { tag: "ANN_NA", tok: paths.join("|") };
+  const lines = linesOf(paths[0]);
+  if (!lines) return { tag: "ANN_NA", tok: "unreadable" };
+  const post = (rec.after || "") + " " + (rec.afterFar || "");
+  const stop = new Set(["the", "with", "from", "that", "this", "line", "rows", "listed", "which", "because", "their",
+    "there", "where", "when", "into", "also", "only", "none", "holds", "sits", "names", "carries", "defines",
+    "record", "renders", "return", "returns", "button", "dialog", "window", "menu", "command", "column", "value",
+    "values", "inside", "above", "below", "entry", "entries", "field", "fields", "route", "routes", "test", "tests"]);
+  const cands = new Set();
+  for (const t of anchorCandidates(post)) cands.add(t);
+  for (const raw of post.match(/[A-Za-z_][A-Za-z0-9_]{4,}/g) || []) {
+    const t = raw;
+    if (stop.has(t.toLowerCase())) continue;
+    const identifierShape = /_/.test(t) || (/[a-z][A-Z]/.test(t)) || /^[A-Z][a-z]{3,}[A-Z]/.test(t) || t.length >= 12;
+    if (!identifierShape) continue;
+    let occ = 0;
+    for (let j = 0; j < lines.length; j++) if (lines[j].includes(t)) occ++;
+    // A token that appears nowhere in the file is kept: that is the "the symbol is gone" signal, and dropping it
+    // would quietly turn a real absence into "no anchor to check".
+    if (occ > ANN_MAX_OCC) continue;
+    cands.add(t);
+  }
+  const list = [...cands];
+  const shape = { list };
+  if (!list.length) return { tag: "ANN_NONE", tok: "", ...shape };
+  const last = Math.max(...rec.span);
+  const at = (lo, hi) => list.filter((c) => { for (let i = lo; i <= hi; i++) if ((lines[i - 1] || "").includes(c)) return true; return false; });
+  const hit = at(rec.cited, Math.min(lines.length, last));
+  if (hit.length) return { tag: "ANN_OK", tok: hit[0], ...shape };
+  for (let d = 1; d <= 4; d++) { const h = at(Math.max(1, rec.cited - d), Math.min(lines.length, last + d)); if (h.length) return { tag: "ANN_NEAR", tok: h[0] + "@" + d, ...shape }; }
+  let elsewhere = 0; for (let j = 0; j < lines.length; j++) if (list.some((c) => lines[j].includes(c))) elsewhere++;
+  return elsewhere ? { tag: "ANN_ELSEWHERE", tok: elsewhere + " lines", ...shape } : { tag: "ANN_ABSENT", tok: list.slice(0, 2).join(","), ...shape };
+}
+
 // Every coordinate a row writes, in the order it writes it, with shorthand continuations attributed to the file the
 // sentence already named.
 function citesOf(reason) {
@@ -189,6 +238,17 @@ function citesOf(reason) {
     t.cited = t.span[0];
     t.pre = reason.slice(Math.max(0, t.at - 60), t.at);
     t.after = reason.slice(t.end, t.end + 40);
+    // The annotation can run past one clause ("...:151 and is now enforced at the four write routes by NAME/NAME in
+    // path"), so the identifier pass gets a wider window than the HISTORIC prose test - but it stops at the NEXT
+    // coordinate in the row, because the words after that cite are its annotation, not this one's.
+    const nxt = toks[toks.indexOf(t) + 1];
+    const stopAt = nxt ? Math.min(nxt.at, t.end + 160) : t.end + 160;
+    let far = reason.slice(t.end, stopAt);
+    // ...and it stops at the end of the sentence: the next sentence annotates a different claim, and its identifiers
+    // (a test name two sentences on) would otherwise be blamed on this coordinate as ANN_ABSENT.
+    const sent = far.search(/\.\s+[A-Z]/);
+    if (sent > 0) far = far.slice(0, sent);
+    t.afterFar = far;
     t.cands = anchorCandidates(reason.slice(Math.max(0, t.at - 260), t.at));
     t.written = reason.slice(t.at, t.end).trim();
   }
@@ -220,7 +280,7 @@ function recordsFrom(rowsWithHeader) {
     for (const t of citesOf(reason)) {
       recs.push({
         regLine: i + 1, toolbar: at(col.toolbar, f), leaf: at(col.leaf, f), status: at(col.status, f), cubi: at(col.cubi, f),
-        rel: t.rel, cited: t.cited, span: t.span, pre: t.pre, after: t.after, cands: t.cands, reason, shorthand: t.kind === "bare",
+        rel: t.rel, cited: t.cited, span: t.span, pre: t.pre, after: t.after, afterFar: t.afterFar, cands: t.cands, written: t.written, reason, shorthand: t.kind === "bare",
         id: "line" + (i + 1) + " " + at(col.toolbar, f) + " > " + at(col.leaf, f) + " [" + at(col.cubi, f) + "] " + t.written + (t.kind === "bare" ? " (shorthand of " + t.rel + ")" : ""),
       });
     }
@@ -272,6 +332,40 @@ function selftest() {
   const longest = Math.max(...corpusHits.map((p) => (linesOf(p) || []).length));
   const big = classify({ ...pinSeed, rel: "pages.txt", span: [longest - 5], cited: longest - 5, pre: "engineering ", after: "", cands: ["p"] });
   const over = classify({ ...pinSeed, rel: "pages.txt", span: [longest + 90000], cited: longest + 90000, pre: "pages ", after: "", cands: ["p"] });
+  // A sixth mutant pair: the trailing-annotation pass must be able to discriminate. A rare identifier is planted as
+  // the annotation on a line that holds it (ANN_OK) and on a cold line (ANN_ELSEWHERE); a common prose noun, which is
+  // what "the record" is, must be dropped rather than credit whatever line it lands on (ANN_NONE). Without these the
+  // annotation column would be able to say ANN_OK for everything, which is the same vacuity as matching by
+  // construction, only on the far side of the citation.
+  let ann = { ok: "no-seed", cold: "no-seed", prose: "no-seed" };
+  {
+    const seed = candidatesFor[0];
+    const sp = resolveCoord(seed);
+    const ls = sp.length === 1 ? linesOf(sp[0]) : null;
+    if (ls) {
+      const occ = new Map();
+      for (let j = 0; j < ls.length; j++) for (const t of ls[j].match(/[A-Za-z_][A-Za-z0-9_]{5,}/g) || []) {
+        if (!/_/.test(t) && !/[a-z][A-Z]/.test(t)) continue;
+        occ.set(t, (occ.get(t) || 0) + 1);
+      }
+      const rare = [...occ].filter(([t, n]) => n === 1 && !seed.cands.some((c) => t.includes(c) || c.includes(t))).map(([t]) => t)[0];
+      const common = [...occ].filter(([t, n]) => n > ANN_MAX_OCC).map(([t]) => t)[0];
+      if (rare) {
+        const at = ls.findIndex((l) => l.includes(rare)) + 1;
+        let cold = 0;
+        for (let j = 1; j < ls.length && !cold; j++) if (Math.abs(j - at) > 6 && !ls[j - 1].includes(rare)) cold = j;
+        ann.ok = annotationOf({ ...seed, rel: sp[0], cited: at, span: [at], after: " " + rare, afterFar: " " + rare + ", and the rail row" }).tag + "(" + rare + "@" + at + ")";
+        ann.cold = cold ? annotationOf({ ...seed, rel: sp[0], cited: cold, span: [cold], after: " " + rare, afterFar: " " + rare }).tag : "no-cold-line";
+        if (common) ann.prose = annotationOf({ ...seed, rel: sp[0], cited: cold || at, span: [cold || at], after: " " + common, afterFar: " " + common }).tag + "(" + common + ")";
+      }
+    }
+  }
+  if (ann.ok.indexOf("ANN_OK") !== 0) { console.log("SELFTEST-RED: the annotation pass did not credit a rare identifier sitting on the cited line (" + ann.ok + ")"); return 1; }
+  if (ann.cold !== "ANN_ELSEWHERE") { console.log("SELFTEST-RED: the annotation pass called a cold line " + ann.cold + ", so it cannot detect drift either"); return 1; }
+  if (ann.prose.indexOf("ANN_NONE") !== 0 && ann.prose !== "no-seed") {
+    console.log("SELFTEST-RED: a common prose noun was trusted as an anchor (" + ann.prose + ") - the distinctiveness rule is not holding"); return 1;
+  }
+  console.log("SELFTEST annotation controls: rare_identifier_on_line=" + ann.ok + " rare_identifier_on_cold_line=" + ann.cold + " over_common_identifier=" + ann.prose);
   console.log("SELFTEST mutants=" + tried + " discriminating=" + fired + " ghost_path=" + ghost.tag + " pinned=" + pinned.tag +
     " unpinned=" + unpinned.tag + " corpora=" + corpusHits.length + " size_rule=" + big.tag + " beyond_all=" + over.tag);
   if (tried < 3 || fired < 3) { console.log("SELFTEST-RED: fewer than 3 planted falsifications discriminated"); return 1; }
@@ -290,8 +384,11 @@ const stRed = selftest();
 if (stRed) process.exit(1);
 
 const recs = recordsFrom(rows);
-const tally = {}, buckets = {};
-for (const r of recs) { const v = classify(r); r.tag = v.tag; r.detail = v.detail; tally[v.tag] = (tally[v.tag] || 0) + 1; (buckets[v.tag] = buckets[v.tag] || []).push(r); }
+const tally = {}, buckets = {}, annTally = {};
+for (const r of recs) {
+  const v = classify(r); r.tag = v.tag; r.detail = v.detail; tally[v.tag] = (tally[v.tag] || 0) + 1; (buckets[v.tag] = buckets[v.tag] || []).push(r);
+  const a = annotationOf(r); r.ann = a.tag; r.annTok = a.tok; r.annList = a.list || []; annTally[a.tag] = (annTally[a.tag] || 0) + 1;
+}
 const TAGS = ["OK", "NEAR", "STALE", "ABSENT", "NOPATH", "AMBIGUOUS", "HISTORIC", "NOCAND"];
 console.log("CENSUS root=" + repoRoot + " register=" + REG_REL + " rows=" + (rows.filter((x) => x.trim()).length - 1) +
   " coordinates=" + recs.length + " shorthand=" + recs.filter((r) => r.shorthand).length + " " +
@@ -300,7 +397,30 @@ for (const tag of ["STALE", "ABSENT", "NOPATH", "AMBIGUOUS", "NOCAND", "HISTORIC
   const list = buckets[tag] || [];
   if (!list.length) continue;
   console.log("--- " + tag + " (" + list.length + ") ---");
-  for (const r of list) console.log(r.id + " :: " + r.detail + " cands=" + r.cands.length);
+  for (const r of list) console.log(r.id + " :: " + r.detail + " cands=" + r.cands.length + " ann=" + r.ann + (r.annTok ? "(" + r.annTok + ")" : ""));
+}
+// Report-only cross-check: how the trailing-annotation anchor reads for the same coordinate. Coordinates classified
+// OK/NEAR by the prose before the cite and ANN_ELSEWHERE/ANN_ABSENT by the annotation are the interesting ones - they
+// mean the row's own claim is not on the line it cites.
+console.log("ANNOTATION " + ["ANN_OK", "ANN_NEAR", "ANN_ELSEWHERE", "ANN_ABSENT", "ANN_NONE", "ANN_NA"].map((t) => t + "=" + (annTally[t] || 0)).join(" ") +
+  " agree=" + recs.filter((r) => (["OK", "NEAR"].includes(r.tag) && ["ANN_OK", "ANN_NEAR"].includes(r.ann)) || (["STALE", "ABSENT", "NOCAND"].includes(r.tag) && ["ANN_ELSEWHERE", "ANN_ABSENT"].includes(r.ann))).length +
+  " conflict=" + recs.filter((r) => ["OK", "NEAR"].includes(r.tag) && ["ANN_ELSEWHERE", "ANN_ABSENT"].includes(r.ann)).length);
+// --dump=<path>: the same records, one line per coordinate, with the candidate lines the classifier already found.
+// The path is resolved against the current directory, not the repo, so evidence stays out of the worktree. A repair
+// author reads this instead of re-grepping the tree; the decisions it produces are then re-measured by the repair
+// instrument - the dump proposes, it never decides.
+const dumpRel = (argv.find((a) => a.startsWith("--dump=")) || "").split("=")[1];
+if (dumpRel) {
+  const out = ["reg_line\twritten\tfile\tkind\ttag\tann\tann_token\tann_lines\tanchor_lines\tcands\tannotation_text"];
+  for (const r of recs) {
+    const p = resolveCoord(r); const f = p.length === 1 ? p[0] : "";
+    const L = f ? linesOf(f) : null;
+    const at = (toks) => { const s = new Set(); if (L) for (const c of toks) for (let j = 0; j < L.length; j++) if (L[j].includes(c)) s.add(j + 1); return [...s].slice(0, 12).join(","); };
+    const annToks = (r.annList || []).slice(0, 6);
+    out.push([r.regLine, r.written || "", f, r.shorthand ? "shorthand" : "path", r.tag, r.ann, annToks.join(","), at(annToks), at(r.cands), r.cands.length, ((r.after || "") + (r.afterFar || "")).replace(/\t/g, " ").trim()].join("\t"));
+  }
+  writeFileSync(path.resolve(dumpRel), out.join("\n") + "\n", "latin1");
+  console.log("DUMP wrote " + (out.length - 1) + " coordinate records to " + dumpRel);
 }
 const drift = (tally.STALE || 0) + (tally.ABSENT || 0) + (tally.NOPATH || 0) + (tally.AMBIGUOUS || 0);
 const okShare = (tally.OK || 0) / Math.max(1, recs.length);

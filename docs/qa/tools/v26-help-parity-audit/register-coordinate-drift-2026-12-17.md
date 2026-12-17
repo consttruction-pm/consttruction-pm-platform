@@ -102,6 +102,50 @@ ok_share 0.13. That ledger is line-adjacent but larger than the one repaired her
 with this instrument as its gate; it is deliberately not swept into this changeset, which stays 5 files and 29
 repaired register rows.
 
+## Screening the next ledger exposed an instrument blind spot
+
+Pointing the census at `help-topic-verdicts.tsv` — the register that authors the coverage matrix's evidence column —
+gave the census's first run on a ledger that does not write its anchors the way the toolbar register does. The toolbar
+register writes the claim *before* the citation (`the command row at :288`); the topic register writes it *after*
+(`administration_persistence.py:48 DICTIONARY_CODES, :128 the Units of Measure tab entry`), so a pre-citation anchor
+scan reports NOCAND or ABSENT for reasons that have nothing to do with the tree. 84 of 326 coordinates in that ledger
+read NOCAND.
+
+Two additions, both measured rather than assumed:
+
+* **An annotation pass (`ANNOTATION …` line, plus a `--dump=` of every coordinate with its candidate lines).** For
+  each coordinate the words after the citation are harvested within the same clause — cut at the next coordinate and
+  at the end of the sentence — and only identifier-shaped or file-rare tokens (≤ 30 occurrences) count, because
+  otherwise any line containing the word "record" passes. The pass is report-only: it never moves a coordinate out of
+  its `classify()` verdict, and the toolbar numbers are byte-identical before and after it was added (150 coordinates,
+  drift 79, OK 33, NEAR 1, HISTORIC 3, NOCAND 34).
+* **Three annotation controls in the self-test, which runs on every census:** a rare identifier planted on the cited
+  line must read `ANN_OK`, the same identifier on a cold line must read `ANN_ELSEWHERE`, and an identifier that
+  occurs more than 30 times in the file must be dropped (`ANN_NONE`). Fired on both ledgers:
+  `rare_identifier_on_line=ANN_OK(baseline_type@25) rare_identifier_on_cold_line=ANN_ELSEWHERE over_common_identifier=ANN_NONE(ApiResult)`.
+
+What the pass says about each ledger, on head `ce411208f`:
+
+| ledger | coordinates | ANN_OK | ANN_NEAR | ANN_ELSEWHERE | ANN_ABSENT | ANN_NONE | agree | conflict |
+|---|---|---|---|---|---|---|---|---|
+| `toolbar-verdicts.tsv` | 150 | 10 | 0 | 9 | 36 | 94 | 32 | 12 |
+| `help-topic-verdicts.tsv` | 326 | 11 | 1 | 69 | 90 | 151 | 139 | 22 |
+
+`conflict` is the number worth reading: coordinates the pre-citation scan called OK or NEAR while the row's own
+annotation identifier is not on the cited line. Those 12 and 22 are under-reported drift, and they are why this unit
+gates on a repair instrument that re-measures a written claim (`register-coordinate-repair.mjs --check`) rather than
+on any single classifier's verdict. `ANN_ABSENT` is not a verdict either — an annotation can legitimately name a
+symbol that lives in the file the *next* clause cites — so every flagged coordinate still has to be read.
+
+The provenance of the matrix's citations was measured before any repair was planned, by a throwaway script kept as
+local evidence (`cb45-provenance.mjs`; it carries the same negative control as the census — a planted fake citation
+traces to zero sources, a real one traces to its register): **all 211 unique coordinates in
+`help-coverage-matrix.tsv` (326 written citations, 0 orphans) come verbatim from `help-topic-verdicts.tsv`**, and the
+census classifies both ledgers into identical buckets (326 coordinates, 39 shorthand, drift 189) even though one has
+150 rows and the other 974. That fixes where CB-45 must work: repairing the generated matrix would be overwritten by
+the next build, so the repair belongs in the topic register, followed by `build-help-coverage-matrix.mjs` and a
+re-census of both.
+
 ## Controls that fired
 
 * Census self-test on every run: `63/65` planted stale→STALE / ok→OK coordinate pairs discriminated, planted ghost
