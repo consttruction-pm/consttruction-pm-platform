@@ -125,6 +125,22 @@ regression-tested against #2514 itself: `PREDICT=OK`, then
 blob leg, planting a status-token move catches the shape leg - and the `superseded_blob` control now
 reports `landed==merged=True landed==head=False` instead of demanding the impossible identity.
 
+The first full round-2 gate run returned `GATE=RED legs=7 red=2`, and both reds belonged to the
+instruments' own string handling rather than to the matrix. `determinism` read this bundle's landed
+transcript as though every quoted field began its own census line: six of them share one
+(`rows_with_pointer_in_status_cell=37 tokens=108 distinct_objects=87 prefix_merged_groups=83`), so the
+generator published an `<absent>` placeholder where a figure belonged and the leg then asked the census at
+`fd23c4890` to print that placeholder back. `prose` searched a hard-wrapped block for contiguous needles, so
+the four landing-parent claims that span a wrap read as absent; it matched a field name that section 2.3's
+instrument publishes against this unit's census, which can never agree; and it tested the plus-one mover rule
+with a word-character-only prefix match on field names that contain dots, which never matches. The generator
+now groups fields by the census line that publishes them and fails on an unlocated field, the leg checks the
+transcript's own verdict markers instead of trusting them, the prose block is searched with whitespace
+folded, a `prev:` claim is verified against section 2.3's instrument at the ref it is quoted for, and both
+regexes accept dotted names - the scope guard carried the same pattern bug and was fixed with it. Only the
+clean run of the fixed instruments is published as `rowpointer-gate-2.txt`; the discarded run measured files
+that no longer exist.
+
 The subsection itself was reworded through `--replace`, and its invariance sentence now names the
 ref-pinned figures rather than claiming the unit's insert left every number alone. Measured against the
 commit this round lands on - `92ad02a03`, which carries #2512's TOOLS-005 landing record - the swap is 76
