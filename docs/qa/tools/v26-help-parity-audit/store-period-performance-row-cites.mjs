@@ -1,8 +1,11 @@
 // CB-43 register-row citation gate. Row 131 of help-toolbar-parity.tsv and toolbar-verdicts.tsv (Tools > Store Period
-// Performance) carries 33 corpus/code coordinates and six "printed p.N of M" claims. A line number that merely exists
+// Performance) carries 43 unique corpus/code coordinates and six "printed p.N of M" claims. A line number that merely exists
 // proves nothing - the drift this unit repaired cited apps/web/src/main.ts:2943, a line that exists and is an unrelated
 // comment - so every check below names the TEXT that must sit at the address, and the gate also refuses any coordinate
 // the row cites that this script has not resolved (an edited-in citation cannot pass silently).
+// The gate pins both halves of the unit: the row's sentences about the shipped toolbar entry, and the entry itself in
+// apps/web/src/workspace-toolbar-registry.ts, so a ledger that says "the button exists" cannot survive a rebase that
+// drops the button.
 // Help's corpus is hard-wrapped, so a quote may straddle two lines; spanText() joins and collapses whitespace before
 // matching, and one planted control proves that without the join the phrase would be missed.
 //
@@ -87,8 +90,32 @@ for (const [L, n, token, label] of CODE) check("code " + label + " @:" + n, at(L
 check("main.ts:2943 is not the dispatch", !at(mainTs, 2943).includes("period-performance"), at(mainTs, 2943).trim());
 check("main.ts:2943 has the overlay comment it is", at(mainTs, 2943).includes("overlay"), at(mainTs, 2943).trim());
 const toolsCmdCount = registry.filter((l) => l.includes('cmd("tools.')).length;
-check("registry holds 12 tools commands", toolsCmdCount === 12, "count=" + toolsCmdCount);
-check("registry has no entry for this command", registry.filter((l) => l.includes('cmd("tools.period-performance"')).length === 0, "grep=0");
+const entryLines = (lines) => lines.filter((l) => l.includes('cmd("tools.period-performance"'));
+// Layer 1 of this unit ships the toolbar entry, so the row's absence sentence is gone and these pins are what keep the
+// two ledgers honest about a file that other line-5 units edit: a count, an identity, and the three facts the button
+// has to carry for Help's Ch.2 row to be true (the label, the target, and no window restriction).
+check("registry holds 13 tools commands", toolsCmdCount === 13, "count=" + toolsCmdCount);
+check("registry holds exactly one entry for this command", entryLines(registry).length === 1, "grep=" + entryLines(registry).length);
+const ENTRY = [
+  ["Help's leaf as the English label", 'cmd("tools.period-performance", { en: "Store Period Performance"'],
+  ["Help's leaf as the Persian label", 'fa: "ذخیرهٔ عملکرد دوره"'],
+  ["the command the menu row and chord already run", 'run("tools.period-performance")'],
+  ["membership in the Tools family", '["tools", "schedule"]'],
+  ["the icon the shell already maps", '"progress"'],
+];
+for (const [label, token] of ENTRY) {
+  check("registry entry " + label, entryLines(registry).length === 1 && entryLines(registry)[0].includes(token), token);
+}
+check("the entry is not window-restricted", entryLines(registry).length === 1 && !entryLines(registry)[0].includes("windows:"), "no windows: key");
+// "no derivation contract" is a zero, and a zero needs a positive control: the phrase the route file does use has to
+// count nonzero in the same scan, or the absence says nothing about the reader.
+const routeText = routes.join("\n");
+check("the period-actual route family really is served", /activity-period-actuals/.test(routeText), "positive control");
+check("no period-performance route exists", /period-performance/.test(routeText) === false, "hits=0 expected");
+const apiFile = read("src/construction_pm/p6_activity_period_actual_api.py");
+if (!apiFile || apiFile.length < 60) { console.log("ROW_CITES ABORT: p6_activity_period_actual_api.py unreadable or below its 60-line floor"); process.exit(2); }
+const apiText = apiFile.join("\n");
+check("the period-actual API stores caller-supplied values only", /def create\(/.test(apiText) && /def (delete|update)\(/.test(apiText) === false, "create/get/list");
 
 // ---- Help citations, each resolved to the text at its own address ----
 const HELP = [
@@ -155,7 +182,10 @@ if (process.env.CB43_ROW_PROVE === "1") {
   planted.push(["dialog block repointed 1 774 lines up stops being the box", !spanText(eng, 36751 - 1774, 36763 - 1774).startsWith("Store Period Performance dialog box")]);
   planted.push(["admin footer repointed 1 774 lines away is not p.12 of 21", !at(adm, 3610 - 1774).includes("Page 12 of 21")]);
   planted.push(["a fabricated field name is absent from the dialog block", !spanText(eng, 36751, 36763).includes("Financial Period Template:")]);
-  planted.push(["a 13th registry entry changes the counted total", registry.concat(['  cmd("tools.period-performance", { en: "x" }),']).filter((l) => l.includes('cmd("tools.')).length === 13]);
+  planted.push(["a 14th registry entry changes the counted total", registry.concat(['  cmd("tools.planted-entry", { en: "x" }),']).filter((l) => l.includes('cmd("tools.')).length === 14]);
+  planted.push(["a duplicate entry for this command trips the uniqueness predicate", entryLines(registry.concat(['  cmd("tools.period-performance", { en: "x" }),'])).length === 2]);
+  planted.push(["an entry without the run target trips the target pin", entryLines(registry.filter((l) => !l.includes('run("tools.period-performance")'))).length === 0]);
+  planted.push(["a planted route string trips the no-route zero", /period-performance/.test(routeText + '"/p6/period-performance"') === true]);
   planted.push(["a phrase that really exists still counts nonzero", countIn(eng, /Store Period Performance dialog box/) > 0]);
   planted.push(["the stale :2943 line really holds other text", at(mainTs, 2943).includes("overlay") && !at(mainTs, 2943).includes("period-performance")]);
   // Without spanText, Help's hard wrap would make a true quote fail - so the normalizer itself is under test.
@@ -163,7 +193,7 @@ if (process.env.CB43_ROW_PROVE === "1") {
   // The coordinate-accounting sweep must be able to refuse, not just report a count.
   planted.push(["an invented coordinate in the row is refused", unresolvedIn(reason + " (pages.txt:22222)") .length === 1]);
   for (const [label, ok] of planted) { say("  " + (ok ? "control fired   " : "control MISSED  ") + label); if (!ok) red += 1; }
-  check("control set ran", planted.length === 8);
+  check("control set ran", planted.length === 11);
 }
 console.log("head=" + head.slice(0, 9) + " eng_lines=" + eng.length + " adm_lines=" + adm.length + " reason_len=" + reason.length + " unique_coords=" + coordsIn(reason).length + " span_claims=" + cited.length + " tools_cmds=" + toolsCmdCount);
 console.log(rows.join("\n"));
