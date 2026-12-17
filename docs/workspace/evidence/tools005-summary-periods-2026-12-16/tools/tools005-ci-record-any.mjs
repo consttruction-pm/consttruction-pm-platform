@@ -16,8 +16,23 @@ const UNIT_GATE_NAMES = ["ConstructionPM CI", "Client Typecheck", "ConstructionP
 const [sha, out, branch] = process.argv.slice(2);
 if (!sha || !out) throw new Error("need <full-sha> <out-path> [branch]");
 
-const api = (path, q) =>
-  JSON.parse(execFileSync("gh", ["api", `${path}?${q}`, "--jq", "."], { encoding: "utf8", maxBuffer: 32 * 1024 * 1024 }));
+// Retries the API call: on this host `gh` intermittently dies on a TLS handshake reset, and an instrument that
+// treats a transport flap as a census failure makes a watcher refuse a head whose checks are actually green
+// (observed on b03a3d007: 8 polls lost this way, then one direct run returned all_success=true). The retry is
+// bounded and its exhaustion still throws, so a genuine outage is still a refusal rather than a silence.
+const sab = new Int32Array(new SharedArrayBuffer(4));
+const api = (path, q, tries = 5) => {
+  let last = "";
+  for (let i = 0; i < tries; i++) {
+    try {
+      return JSON.parse(execFileSync("gh", ["api", `${path}?${q}`, "--jq", "."], { encoding: "utf8", maxBuffer: 32 * 1024 * 1024 }));
+    } catch (e) {
+      last = String((e && e.stderr) || e);
+      if (i < tries - 1) Atomics.wait(sab, 0, 0, 6000);
+    }
+  }
+  throw new Error(`gh api ${path} failed after ${tries} tries: ${last.split("\n")[0]}`);
+};
 const shape = (r) => ({
   run_id: r.id,
   name: r.name,

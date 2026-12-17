@@ -1,0 +1,110 @@
+{
+  "measured_utc": "2026-12-17T08:37:40.501Z",
+  "instrument": "tools/tools005-ci-record-any.mjs over gh api actions/runs",
+  "queries": [
+    "branch=docs/tools005-landing-record-v2&per_page=50 filtered to head_sha"
+  ],
+  "head": "dba5b49e8b156eea149f110428f92fb3fd7f4b81",
+  "run_count": 2,
+  "all_completed": true,
+  "all_success": true,
+  "workflow_names_seen": [
+    "Client Typecheck",
+    "ConstructionPM CI"
+  ],
+  "unit_gate_names_absent_on_this_head": [
+    "ConstructionPM Web CI",
+    "PostgreSQL Integration"
+  ],
+  "absent_note": "workflows not triggered for dba5b49e8: ConstructionPM Web CI, PostgreSQL Integration (name scoping measured from the run list; no assumption made about why)",
+  "runs": [
+    {
+      "run_id": 50008155265,
+      "name": "Client Typecheck",
+      "status": "completed",
+      "conclusion": "success",
+      "attempt": 1,
+      "started": "2026-12-17T08:15:00Z",
+      "updated": "2026-12-17T08:16:10Z",
+      "event": "pull_request",
+      "path": ".github/workflows/client-typecheck.yml",
+      "head_sha": "dba5b49e8b156eea149f110428f92fb3fd7f4b81",
+      "url": "https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/50008155265",
+      "jobs_url": "https://api.github.com/repos/consttruction-pm/consttruction-pm-platform/actions/runs/50008155265/jobs"
+    },
+    {
+      "run_id": 50008155338,
+      "name": "ConstructionPM CI",
+      "status": "completed",
+      "conclusion": "success",
+      "attempt": 1,
+      "started": "2026-12-17T08:15:00Z",
+      "updated": "2026-12-17T08:36:00Z",
+      "event": "pull_request",
+      "path": ".github/workflows/ci.yml",
+      "head_sha": "dba5b49e8b156eea149f110428f92fb3fd7f4b81",
+      "url": "https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/50008155338",
+      "jobs_url": "https://api.github.com/repos/consttruction-pm/consttruction-pm-platform/actions/runs/50008155338/jobs"
+    }
+  ],
+  "jobs": [
+    {
+      "run_id": 50008155265,
+      "run": "Client Typecheck",
+      "job": "typecheck (apps/web)",
+      "job_status": "completed",
+      "conclusion": "success",
+      "steps": 9
+    },
+    {
+      "run_id": 50008155265,
+      "run": "Client Typecheck",
+      "job": "typecheck (apps/client-sync)",
+      "job_status": "completed",
+      "conclusion": "success",
+      "steps": 9
+    },
+    {
+      "run_id": 50008155265,
+      "run": "Client Typecheck",
+      "job": "typecheck (apps/desktop)",
+      "job_status": "completed",
+      "conclusion": "success",
+      "steps": 9
+    },
+    {
+      "run_id": 50008155265,
+      "run": "Client Typecheck",
+      "job": "typecheck (apps/mobile)",
+      "job_status": "completed",
+      "conclusion": "success",
+      "steps": 9
+    },
+    {
+      "run_id": 50008155338,
+      "run": "ConstructionPM CI",
+      "job": "test (3.13)",
+      "job_status": "completed",
+      "conclusion": "success",
+      "steps": 10
+    },
+    {
+      "run_id": 50008155338,
+      "run": "ConstructionPM CI",
+      "job": "test (3.12)",
+      "job_status": "completed",
+      "conclusion": "success",
+      "steps": 10
+    },
+    {
+      "run_id": 50008155338,
+      "run": "ConstructionPM CI",
+      "job": "test (3.11)",
+      "job_status": "completed",
+      "conclusion": "success",
+      "steps": 10
+    }
+  ],
+  "all_jobs_have_steps": true,
+  "total_job_steps": 66
+}
