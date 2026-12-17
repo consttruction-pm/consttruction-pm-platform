@@ -199,3 +199,46 @@ test("the apply-actuals hook scan can fail, and the shipped vocabularies it depe
     if (!applyModule.includes(`"${caption}`)) throw new Error(`the caption "${caption}" moved out of the module; D1-D5 must be re-measured`);
   }
 });
+/**
+ * The join class that CB-39's witness run 1 died on. `querySelector(prefix + "[data-x]")` asks one element to carry
+ * both the dialog identity and the marker, so every marker read returns null and the harness reports a product
+ * defect - "the source line is not a register count: null" - while the product is fine. A descendant needs a
+ * combinator, and neither `tsx --test` nor a type check notices the difference; only a live witness does, and a
+ * witness costs a RAM window. This scan costs a millisecond and covers every harness in e2e/.
+ */
+const joined = (text) => {
+  const hits = [];
+  const lines = text.split(/\r?\n/);
+  lines.forEach((line, index) => {
+    const selectorCall = /querySelector(?:All)?\(/.test(line);
+    const joinedMarker = /\+\s*["'`][[#.]/.test(line);
+    const spaceQuoted = /\+\s*["'`]\s+["'`]/.test(line);
+    if (selectorCall && joinedMarker && !spaceQuoted) hits.push(`${index + 1}: ${line.trim().slice(0, 140)}`);
+  });
+  return hits;
+};
+
+test("no harness concatenates a marker onto a selector without a combinator", () => {
+  const e2eDir = join(webRoot, "e2e");
+  // The instrument is exempt from its own scan: this file quotes the bad shape in a comment and carries it as the
+  // planted control, so scanning it would report the detector's own documentation as a defect.
+  const harnesses = readdirSync(e2eDir).filter((f) => f.endsWith(".mjs") && f !== "harness-selectors.test.mjs");
+  if (harnesses.length < 50) throw new Error(`harness scan looks broken: ${harnesses.length} files`);
+  const offenders = [];
+  for (const file of harnesses) {
+    for (const hit of joined(readFileSync(join(e2eDir, file), "utf8"))) offenders.push(`${file} ${hit}`);
+  }
+  // Negative control first: the run-1 shape must fire and its fixed twin must stay quiet, otherwise a scan that
+  // finds nothing would let the verdict above pass vacuously.
+  const planted = 'const inDialog = (s) => document.querySelector(${JSON.stringify(selector())} + "[data-mt-source]");';
+  const fixed = 'const inDialog = (s) => document.querySelector(${JSON.stringify(selector())} + " " + s);';
+  if (joined(planted).length !== 1) throw new Error("the combinator detector does not fire on the run-1 shape");
+  if (joined(fixed).length !== 0) throw new Error("the combinator detector fires on the fixed shape");
+  if (offenders.length) {
+    throw new Error(
+      `${offenders.length} harness line(s) join a marker without a combinator, so the marker can only read null:\n` +
+        offenders.map((o) => "  " + o).join("\n"),
+    );
+  }
+});
+

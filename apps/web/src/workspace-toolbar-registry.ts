@@ -460,6 +460,12 @@ export const TOOLBAR_COMMANDS: readonly ToolbarCommandDefinition[] = [
   // Help v26 ch.6 "Level Resources" (printed p.37): the dialog edits the eight
   // stored leveling controls and Run executes the authoritative leveled calc.
   cmd("tools.level-resources", { en: "Level Resources", fa: "ترازبندی منابع" }, "calendar", ["tools", "schedule", "planning"], run("dialog.level-resources"), { windows: scheduleOnly, tooltip: { en: "Level resources through the authoritative calculation", fa: "ترازبندی منابع از طریق محاسبهٔ معتبر" }, disabledReason: whenWindow(scheduleOnly, (context) => (context.capabilities.hasActivities ? null : R.activities)) }),
+  // Help v26 printed p.103 of 187 gives Tools > Monitor Thresholds (Alt-T, M) its own dialog box:
+  // "monitor all of the open project's thresholds at once". The rail row reached the Thresholds
+  // register window before, which edits definitions rather than running a monitor; the register keeps
+  // its own row (nav.thresholds). No disabledReason — the threshold register answers for any loaded
+  // project, and the dialog states what it found, an empty register included.
+  cmd("tools.monitor-thresholds", { en: "Monitor Thresholds", fa: "پایش آستانه‌ها" }, "thresholds", ["tools"], run("dialog.monitor-thresholds"), { tooltip: { en: "Monitor all of the open project's thresholds at once, with their original windows or a new one", fa: "همهٔ آستانه‌های پروژهٔ باز را یکجا پایش کن، با پنجره‌های اصلی یا یک پنجرهٔ جدید" } }),
   // Help v26 Tools > Summarize (hot keys Alt-T, Z with the Open Projects / All Projects fly-outs,
   // printed p.16): the row opens the p6-summarize.v1 catalogue dialog and Run writes the summary
   // register. It carries no disabledReason — the catalogue answers for any loaded project, and what
