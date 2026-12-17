@@ -23,8 +23,11 @@ const gh = (args, tries = 4) => {
   throw new Error(`gh api ${args.join(" ")} failed: ${String(last).split("\n")[0]}`);
 };
 
-const rec = JSON.parse(gh([`repos/${SLUG}/pulls/2512`, "--jq", "{state,number,head_sha:.head.sha,merged_at,merge_commit_sha,additions,deletions}"]));
-if (rec.state !== "merged") throw new Error(`PR #2512 is ${rec.state}, not merged — nothing to correct yet`);
+const rec = JSON.parse(gh([`repos/${SLUG}/pulls/2512`, "--jq", "{state,number,merged,merged_at,head_sha:.head.sha,merge_commit_sha,additions,deletions}"]));
+// GitHub reports a squash-merged PR as state="closed" with merged=true; gating on .state=="merged" refuses a landing
+// that has actually happened (observed on #2512: state=closed, merged=true, merge_commit_sha=92ad02a03…). The merged
+// flag plus merged_at plus the merge commit are what answer "did it land".
+if (rec.merged !== true || !rec.merged_at) throw new Error(`PR #2512 is not merged (state=${rec.state}, merged=${rec.merged}, merged_at=${rec.merged_at})`);
 const landed = rec.merge_commit_sha;
 if (!/^[0-9a-f]{40}$/.test(landed || "")) throw new Error("GitHub reports no merge commit for #2512");
 
