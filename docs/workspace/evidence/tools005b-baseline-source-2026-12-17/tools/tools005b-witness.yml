@@ -1,0 +1,80 @@
+name: TOOLS-005b baseline-source witness
+
+permissions:
+  contents: read
+
+# Branch-scoped on purpose: `web.yml` is shared by every line in this repository and must stay
+# untouched, so this unit's functional witness runs here instead. It boots the same full-stack
+# preview (built bundle + the Python WSGI app + real Chrome) the local runs used, over a disposable
+# SQLite file that the harness creates in the runner's temp directory and names in the report.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: ["main"]
+    paths:
+      - "apps/web/**"
+      - "src/construction_pm/**"
+      - "docs/workspace/evidence/tools005b-baseline-source-2026-12-17/**"
+      - ".github/workflows/tools005b-witness.yml"
+
+jobs:
+  witness:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/web/package.json
+
+      - name: Set up Python for the full-stack preview
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      - name: Install preview runtime dependencies
+        run: python -m pip install --upgrade pip && python -m pip install -e ../..
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Build the served bundle
+        run: npm run build
+
+      - name: Pre-check the witness instrument against the served tree
+        run: node ../../docs/workspace/evidence/tools005b-baseline-source-2026-12-17/tools/t005b-instrument-precheck.mjs
+
+      - name: Functional witness for the Project Baseline source choice
+        timeout-minutes: 12
+        env:
+          CUBI_PYTHON: python
+          CUBI_TESTED_CODE_SHA: ${{ github.sha }}
+          CUBI_EVIDENCE_DATE: "2026-12-17"
+        run: node e2e/tools005b-baseline-source-v26.mjs
+
+      - name: Upload witness evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tools005b-baseline-source-witness
+          path: |
+            apps/web/e2e/artifacts/tools005b-baseline-source-v26/
+            apps/web/e2e/artifacts/preview-server.log
+            docs/workspace/evidence/tools005b-baseline-source-2026-12-17/published/
+            docs/workspace/evidence/tools005b-baseline-source-2026-12-17/witness-report.json
+          if-no-files-found: warn
+          retention-days: 30
