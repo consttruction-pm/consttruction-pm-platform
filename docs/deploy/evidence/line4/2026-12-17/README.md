@@ -44,9 +44,11 @@ replaced is kept under a `superseded-<reason>` name rather than deleted, so the 
 fix; unlabeled authoring iterations are not published.
 
 One consequence of staging an instrument: its own bytes feed the totals its row publishes. Pass 3 therefore froze
-`stage-evidence-row60.py` before row 61 was written, and `fill-row61.py` reads the totals from a dry run of that
+`stage-evidence-row60.py` before row 61 was written, and the row-61 filler reads the totals from a dry run of that
 frozen file rather than from a transcription - the manifest lists 86 entries over 963,510 bytes, 22 of them from
-this pass.
+this pass. That filler is authored on the branch and published by the next pass, which is why this bundle names no
+instrument it does not carry: an earlier draft of this paragraph cited it by file name, and the row-61 gate reader
+answered that a bare name is a bundle citation, so it has to resolve.
 
 Read-only instruments: no production setting was altered and no DDL was issued to produce any file here. Each
 script carries its own plant controls, so a reader can see that the instrument is able to say no.
