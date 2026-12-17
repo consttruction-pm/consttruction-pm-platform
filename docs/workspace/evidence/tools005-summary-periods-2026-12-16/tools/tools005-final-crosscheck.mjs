@@ -24,23 +24,23 @@ const UNIT_START = "a361b145c"; // the main this unit branched from, before its 
 const MATRIX = "docs/qa/tools/v26-help-parity-audit/help-topic-verdicts.tsv";
 const SHARED = "docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md";
 const gitRaw = (a) => execFileSync("git", ["-C", ROOT, ...a], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] }).replace(/\r\n/g, "\n");
-// A fetch can trigger git's auto-gc, and this clone is a linked worktree sharing one object store with the other
-// lines' worktrees, so during their repack window a lookup can answer "unknown revision" for an object that exists
-// (observed twice here on the squash commit, then the same call succeeded unchanged). Retry rather than report a
-// landing as missing; the retry is bounded, so a genuinely absent object is still a refusal.
+// A small retry budget stays useful: this clone is a linked worktree of a common object store that the other lines'
+// worktrees fetch and repack into, and a git call can fail while they do. Do not mistake that for a missing object
+// though: during authoring, 14 retries "fixed" nothing because the real cause was a sha constant typed with one
+// character dropped — which reads as "unknown revision or path not in the working tree" and looks exactly like an
+// object-store problem. The shape and presence guards below are what catch that class of error.
 const sab = new Int32Array(new SharedArrayBuffer(4));
 let gitWaits = 0;
 const git = (a) => {
   let last = null;
-  for (let i = 0; i < 14; i++) {
-    try { return gitRaw(a); } catch (e) { last = e; gitWaits++; Atomics.wait(sab, 0, 0, 8000); }
+  for (let i = 0; i < 4; i++) {
+    try { return gitRaw(a); } catch (e) { last = e; gitWaits++; Atomics.wait(sab, 0, 0, 5000); }
   }
   throw last;
 };
 // Fetch, so "main" here is the server's main and not whatever this clone last saw.
 git(["fetch", "origin", "+refs/heads/main:refs/remotes/origin/main"]);
-// Constants are checked, not trusted: a mistyped sha reads as "unknown revision" and would otherwise look like the
-// landing itself had gone missing.
+// Constants are checked by shape and then for presence, before anything asks for a range built from them.
 for (const [k, v] of [["SQUASH", SQUASH], ["PARENT", PARENT], ["HEAD", HEAD]]) {
   if (!/^[0-9a-f]{40}$/.test(v)) throw new Error(`${k} is not a 40-char sha: "${v}" (${v.length})`);
   git(["cat-file", "-e", `${v}^{commit}`]);
