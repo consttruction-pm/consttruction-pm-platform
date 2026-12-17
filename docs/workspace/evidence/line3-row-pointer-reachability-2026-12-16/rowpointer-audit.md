@@ -19,9 +19,9 @@ contradicting it.
 |---|---|
 | `ledger-rowpointer-reach.py` | the census: requirement status cells, section 1's vocabulary, the tokens outside the two tables |
 | `ledger-rowpointer-splice.py` | the additive insert of section 2.4 plus one section 2.1 row; `--replace` swaps the existing block for the bundle's files instead; refuses to run twice |
-| `ledger-rowpointer-scope.py` | reconstruction guard plus nine planted mutants (`--selftest`); `--mode replace` with `--delta-rows 0 --delta-outside 0` measures a follow-up that swaps the block instead of adding one |
+| `ledger-rowpointer-scope.py` | reconstruction guard plus nine planted mutants (`--selftest`); `--mode replace` with `--delta-rows 0 --delta-outside 0` measures a follow-up that swaps the block instead of adding one, and since round 3 the declared movers are read from the two refs' figures rather than only from the lines that differ |
 | `ledger-rowpointer-gate.py` | seven-leg merge gate, pinned in round 2 to base `fd23c4890` with the published figures read at three refs |
-| `ledger-rowpointer-landing-proof.py` | `--predict` / `--prove` by tree equality, nine claims and four controls, each claim pinned to the landing parent rather than the merge-base |
+| `ledger-rowpointer-landing-proof.py` | `--predict` / `--prove` by tree equality, nine claims and four controls, each claim pinned to the landing parent rather than the merge-base; `--mode replace` makes the pre-merge half valid for a swap round |
 | `rowpointer-census-main.txt` | verbatim census stdout at `274d1f50cc` |
 | `rowpointer-census-head.txt` | verbatim census stdout at the unit's head, kept beside the base read |
 | `rowpointer-census-main.json` | same census as data, for the prose leg |
@@ -38,6 +38,8 @@ contradicting it.
 | `rowpointer-gate-2-red-prevmap.txt` | the round-2 run before that one: six legs green, `prose` red because the instrument joined its carry-forward reading with a dot (`10.7`) where the claim is written `10/7` |
 | `rowpointer-landing-proof.txt` | round 1's landing record: `PROVE=RED`, the instrument defect round 2 fixes |
 | `rowpointer-landing-proof-repair.txt` | the repaired instrument re-run against the same landing: `--predict` over local refs, then `--prove fd23c4890`, ending `PROVE=GREEN` |
+| `rowpointer-predict-replace.txt` | round 3's pre-merge proof: `--predict --mode replace --delta-rows 0 --delta-outside 0` at `fd93e3102`, ending `PREDICT=OK conditions=11 unmet=none` |
+| `rowpointer-predict-mover-control.txt` | the same command declaring one section 2.1 mover instead of none: `SCOPE=RED`, `PREDICT=RED unmet=['block_swap_reconstructs_the_matrix']`, written to its own pins file |
 
 ## How to reproduce
 
@@ -48,7 +50,7 @@ contradicting it.
     py -3 docs/workspace/evidence/line3-row-pointer-reachability-2026-12-16/ledger-rowpointer-scope.py --ref HEAD --base fd23c4890 --mode replace --delta-rows 0 --delta-outside 0 --selftest
     py -3 docs/workspace/evidence/line3-row-pointer-reachability-2026-12-16/ledger-rowpointer-census-landed.py
     py -3 docs/workspace/evidence/line3-row-pointer-reachability-2026-12-16/ledger-rowpointer-gate.py --parent 508f075a0
-    py -3 docs/workspace/evidence/line3-row-pointer-reachability-2026-12-16/ledger-rowpointer-landing-proof.py --predict --head <head> --main <main tip> --delta-rows 0 --delta-outside 0
+    py -3 docs/workspace/evidence/line3-row-pointer-reachability-2026-12-16/ledger-rowpointer-landing-proof.py --predict --head <head> --main <main tip> --delta-rows 0 --delta-outside 0 --mode replace
     py -3 docs/workspace/evidence/line3-row-pointer-reachability-2026-12-16/ledger-rowpointer-landing-proof.py --prove <squash> --delta-rows 0 --delta-outside 0
 
 Each is read-only apart from the files named on its own command line. The census runs `git show`,
@@ -187,6 +189,50 @@ legs were also read individually, because a rollup row can read green on this ho
 no steps; each took between 850 and 980 seconds on the head and between 865 and 971 seconds on the landed
 squash, so all six runs did work.
 
+## Round 3: the pre-merge proof made replace-aware
+
+Round 2 left the merge gate green and `--prove` repaired, but the pre-merge half still refused the round:
+`--predict` ended `PREDICT=RED` at `4aac4262e` while every fact it printed was healthy - `merge_tree_clean=True`,
+`out_of_scope=none`, the landing parent's matrix blob equal to the base's, section 2.3's carry-forward reading
+of 10 citations with 7 off `main`. The failing term was the instrument's own `matrix_deleted == "0"` claim,
+which belongs to an additive round: a follow-up that swaps the existing section 2.4 block deletes the lines it
+replaces by definition. The verdict also named no reason, so a reader could not tell a stale assumption from a
+blocked merge.
+
+`--predict` now takes `--mode insert|replace`, prints the name of every unmet condition, and for a replace round
+hands the delete-claim to this bundle's reconstruction guard: the base matrix plus the bundle's prose, table and
+history row, rebuilt and compared byte for byte with the committed matrix. That is a stronger claim than "nothing
+was deleted" - it shows the deletions are exactly the block being swapped and that no requirement cell or existing
+history row moved with them. The guard runs between the merge-base and the head, and the leg prints whether the
+landing parent's matrix blob is the same object as the base's; where it is, the reading transfers to the parent
+untouched.
+
+Repairing that leg exposed a second instrument defect, in the guard itself. Declaring one section 2.1 mover - a
+row this unit's swap does not add - still ended `SCOPE=GREEN`, because both mover checks ran only over the census
+and shape lines that differed, and a swap that moves nothing leaves both diff lists empty. The guard now reads
+`section_2.1_rows_at_ref`, `tokens_outside_the_two_tables` and the shape report's `history_rows` from the base and
+ref figures unconditionally, and a declared field it cannot locate fails by name instead of passing silently. The
+published control (`rowpointer-predict-mover-control.txt`) shows the repaired check discriminating: `REJECT
+shape_history_moved_by_0_want_1:120->120`, `REJECT census_history_moved_by_0_want_1:120->120`, `SCOPE=RED`, the
+leg reporting `mode=replace conditions=11 unmet=['block_swap_reconstructs_the_matrix']`, and `runner_exit=1`. The
+correct declaration at the same head ends `PREDICT=OK conditions=11 unmet=none` with `runner_exit=0`
+(`rowpointer-predict-replace.txt`), and both runs name the instrument that produced them:
+`instrument_sha256_16=6a748adbfaed8a32`.
+
+Figures for the published pre-merge run: head `fd93e3102`, measured `main` `4f632c80d`, which is also this
+branch's merge-base after the round-3 merge, so `main_moved_past_base=False`; 15 changed paths and
+`out_of_scope=none`; matrix delta `+23/-12`; matrix blob `2c9be27d680c` at both base and parent and
+`029d79c8814a` at the head, which is the blob `git merge-tree` predicts for the merge
+(`predicted_tree=66eaef9cea48`); `section_2.1_rows_at_ref=120` and `tokens_outside_the_two_tables=21` at the
+parent against declared movers of 0 and 0; `census_base_to_parent_drift=0 none`. `main` moved twice more between
+round 2's gate run and this one, to `48a0738c7` and then `4f632c80d`, and neither move touched the matrix, which is
+why the gate re-resolves its parent at launch rather than inheriting it from prose.
+
+The pins `--prove` reads come from the last `--predict`, and that has to run against the exact commit the pull
+request ends on; a transcript of the final run cannot live inside the commit it measures. The published pair
+therefore documents the head that carried the repaired instruments, and the final head's `PREDICT` line, the merge
+sha and the `PROVE` line are recorded on the pull request as they are produced.
+
 ## Limits
 
 * `absent from this clone` is fetch-dependent. It means this clone holds no such object, not that the
@@ -219,5 +265,12 @@ squash, so all six runs did work.
   `rowpointer-ci.txt`, and the `files=` count in each transcript is the count for its own measured ref,
   printed on that transcript's `digest` line. Nothing outside the matrix and this bundle appears in any
   of those listings, which is what that leg asserts.
+* A declared mover is only evidence when the check runs whether or not anything moved. Round 3 found the scope
+  guard comparing `--delta-rows`/`--delta-outside` inside the loops over census and shape lines that differed,
+  which is vacuous for exactly the no-mover case a replace round needs; the guard now reads those figures from
+  both refs directly, and the wrong-declaration control in `rowpointer-predict-mover-control.txt` is what shows
+  the comparison discriminates rather than merely passing. The same rule governs `--predict`'s verdict: it names
+  the condition it could not meet, because a red that explains nothing cannot be triaged against the merge it
+  claims to precede.
 * Nothing in this unit changes a status. The `BLOCKED_EXTERNAL` divergence and the reachability rule for
   future `VERIFIED` stamps are both the owner's decisions, recorded in section 2.4 and section 2.3.
