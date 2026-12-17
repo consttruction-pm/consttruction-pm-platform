@@ -1,6 +1,6 @@
-SCOPE repo=C:/Users/SAAM FF/Documents/cubi-cb44-drift head=4f632c80d
+SCOPE repo=C:/Users/SAAM FF/Documents/cubi-cb44-drift head=862adece3
 BASE 48a0738c7 (merge-base with origin/main unless given)
-PATHS modified=29
+PATHS modified=30
   ok  docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv
   ok  docs/qa/tools/v26-help-parity-audit/delivery-scope.mjs
   ok  docs/qa/tools/v26-help-parity-audit/help-coverage-matrix.tsv
@@ -11,11 +11,14 @@ PATHS modified=29
   ok  docs/qa/tools/v26-help-parity-audit/logs/delivery-scope-17af73cde.log
   ok  docs/qa/tools/v26-help-parity-audit/logs/delivery-scope-2026-12-17-final.log
   ok  docs/qa/tools/v26-help-parity-audit/logs/delivery-scope-2026-12-17.log
+  ok  docs/qa/tools/v26-help-parity-audit/logs/delivery-scope-2516-landed.log
+  ok  docs/qa/tools/v26-help-parity-audit/logs/landing-state-2516.json
   ok  docs/qa/tools/v26-help-parity-audit/logs/register-carry-delta-2026-12-17.log
   ok  docs/qa/tools/v26-help-parity-audit/logs/register-merge-union-replay-dee8e8ca8.log
   ok  docs/qa/tools/v26-help-parity-audit/logs/register-provenance-merged.log
   ok  docs/qa/tools/v26-help-parity-audit/logs/residual-scope-17af73cde.log
   ok  docs/qa/tools/v26-help-parity-audit/logs/residual-scope-2026-12-17.log
+  ok  docs/qa/tools/v26-help-parity-audit/logs/squash-landing-proof-2516.log
   ok  docs/qa/tools/v26-help-parity-audit/register-carry-delta.mjs
   ok  docs/qa/tools/v26-help-parity-audit/register-coordinate-drift-2026-12-17.md
   ok  docs/qa/tools/v26-help-parity-audit/register-coordinate-drift.mjs
@@ -23,13 +26,11 @@ PATHS modified=29
   ok  docs/qa/tools/v26-help-parity-audit/register-merge-union.mjs
   ok  docs/qa/tools/v26-help-parity-audit/register-provenance.mjs
   ok  docs/qa/tools/v26-help-parity-audit/register-residual-scope.mjs
+  ok  docs/qa/tools/v26-help-parity-audit/squash-landing-proof.mjs
   ok  docs/qa/tools/v26-help-parity-audit/toolbar-verdicts.tsv
   ok  docs/qa/tools/v26-help-parity-audit/topic-coordinate-open.tsv
   ok  docs/qa/tools/v26-help-parity-audit/topic-coordinate-repair.mjs
-  ok  docs/qa/tools/v26-help-parity-audit/logs/delivery-scope-2516-landed.log
-  ok  docs/qa/tools/v26-help-parity-audit/logs/landing-state-2516.json
-  ok  docs/qa/tools/v26-help-parity-audit/logs/squash-landing-proof-2516.log
-  ok  docs/qa/tools/v26-help-parity-audit/squash-landing-proof.mjs
+  ok  docs/qa/tools/v26-help-parity-audit/logs/landing-state-2516-presnapshot.json
 SCOPE toolbar-verdicts.tsv rows=140 changed=4 citation_column_only=4 other=0 fields_moved=0 verdict_words_moved=0 crlf=140 bare_lf=0
   ok  toolbar-verdicts.tsv planted_non_citation_edit_caught=1 (on R12, the row the repair touched)
 SCOPE help-topic-verdicts.tsv rows=153 changed=67 citation_column_only=67 other=0 fields_moved=0 verdict_words_moved=0 crlf=153 bare_lf=0
@@ -38,7 +39,7 @@ SCOPE help-topic-verdicts.tsv rows=153 changed=67 citation_column_only=67 other=
   ok  build-help-coverage-matrix.mjs -> coverage ledger matches its inputs: 974 Help topics
   ok  register-coordinate-repair.mjs -> REPAIR_CHECK ok decisions=75 anchor_verified=54 corpus_line_verified=21
   ok  topic-coordinate-repair.mjs -> REPAIR decisions=152 rows=67 occurrences=152 already_applied=152 pending=0 anchor_checks=442 red=0
-  ok  monitor-thresholds-row-cites.mjs -> ROW_CITES ok head=4f632c80d checks=16 red=0
+  ok  monitor-thresholds-row-cites.mjs -> ROW_CITES ok head=862adece3 checks=16 red=0
   ok  row 54 field 8 -> "project_lifecycle_routes.py:6294 -> threshold_application.py:230"
   ok  row 54 field 9 -> "over 129 harness files (128 at b96c379cb)"
 SUITEROW changed_rows=1 changed_cells=2 listed_edits=2

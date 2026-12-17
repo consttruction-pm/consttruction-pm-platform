@@ -396,7 +396,10 @@ its `--main-pre` value had to be supplied rather than read from a live snapshot;
 the same one a session-side probe recorded independently at 17:15:18Z, sixteen minutes before `merged_at=17:31:51Z`, and
 `git rev-parse 4f632c80d^` confirms it is the squash's first parent. So the file-set claim is not circular here — but a
 future reader running only `--verify` without an independent pre-merge main has no such protection, which is why
-`--prepare` belongs before the merge.
+`--prepare` belongs before the merge. That 17:15:18Z snapshot is committed next to the retroactive one
+(`logs/landing-state-2516-presnapshot.json` against `logs/landing-state-2516.json`); the two agree on `mainSha`,
+`headSha`, `base`, all 25 paths and all 25 blobs, and differ only in `at` — which is exactly what an early
+`--prepare` buys.
 
 Both controls discriminate. A planted blob substitution is caught, so the identity claim is not a comparison of a file
 with itself. And re-predicting the merge from the head's *parent* yields a different tree (`142996f8baf5` against
@@ -410,8 +413,8 @@ The same self-destruction exists on the boundary side, and it produced two misle
 `changed=0` and seven REDs — not a regression but a unit whose delta had moved into history. Naming a stale base instead
 (the pre-merge `29d62a214`) is worse in a different way: other lines land on main meanwhile, and 15 paths from line 2's
 `sc32-landing-record` evidence were attributed to this unit. The honest ref for a landed squash is its own parent, so
-`logs/delivery-scope-2516-landed.log` runs it against `48a0738c7` and reads `PATHS modified=29` — the unit's 25 plus the
-four files of this close-out — `SCOPE toolbar-verdicts.tsv … changed=4 citation_column_only=4 other=0
+`logs/delivery-scope-2516-landed.log` runs it against `48a0738c7` and reads `PATHS modified=30` — the unit's 25 plus the
+five files of this close-out — `SCOPE toolbar-verdicts.tsv … changed=4 citation_column_only=4 other=0
 verdict_words_moved=0` and `SCOPE help-topic-verdicts.tsv … changed=67 citation_column_only=67 other=0`, all five
-generator/checker legs ok on the landed head (`ROW_CITES ok head=4f632c80d checks=16 red=0`), the suite row still one
+generator/checker legs ok on this tree (`ROW_CITES ok head=862adece3 checks=16 red=0`), the suite row still one
 row in two listed cells, and zero RED lines.
