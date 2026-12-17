@@ -1,0 +1,21 @@
+ssssssss.sss.s                                                           [100%]
+============================== warnings summary ===============================
+tests\scheduling\test_p0n_postgres_adapter.py:40
+  C:\Users\SAAM FF\Documents\GitHub\cubi-migration-reconciliation\tests\scheduling\test_p0n_postgres_adapter.py:40: PytestUnknownMarkWarning: Unknown pytest.mark.postgres - is this a typo?  You can register custom marks to avoid this warning - for details, see https://docs.pytest.org/en/stable/how-to/mark.html
+    pytestmark = pytest.mark.postgres
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+SKIPPED [1] tests\scheduling\test_p0n_postgres_adapter.py:163: child processes inherit the in-memory fixtures through fork
+SKIPPED [1] tests\scheduling\test_p0n_postgres_adapter.py:184: child processes inherit the in-memory fixtures through fork
+SKIPPED [1] tests\scheduling\test_p0n_postgres_adapter.py:218: child processes inherit the in-memory fixtures through fork
+SKIPPED [1] tests\scheduling\test_scheduling_job_executor_process.py:155: child processes inherit the in-memory fixtures through fork
+SKIPPED [1] tests\scheduling\test_scheduling_job_executor_process.py:170: child processes inherit the in-memory fixtures through fork
+SKIPPED [1] tests\scheduling\test_scheduling_job_executor_process.py:181: child processes inherit the in-memory fixtures through fork
+SKIPPED [1] tests\scheduling\test_scheduling_job_executor_process.py:199: child processes inherit the in-memory fixtures through fork
+SKIPPED [1] tests\scheduling\test_scheduling_job_executor_process.py:217: child processes inherit the in-memory fixtures through fork
+SKIPPED [1] tests\scheduling\test_scheduling_job_executor_process.py:247: child processes inherit the in-memory fixtures through fork
+SKIPPED [1] tests\scheduling\test_scheduling_job_executor_process.py:275: child processes inherit the in-memory fixtures through fork
+SKIPPED [1] tests\scheduling\test_scheduling_job_executor_process.py:298: child processes inherit the in-memory fixtures through fork
+SKIPPED [1] tests\scheduling\test_scheduling_job_executor_process.py:343: child processes inherit the in-memory fixtures through fork
+2 passed, 12 skipped, 1 warning in 12.65s

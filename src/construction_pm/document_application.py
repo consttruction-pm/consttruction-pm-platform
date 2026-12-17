@@ -166,6 +166,7 @@ class DocumentApplicationService:
         resource_type: str | None = None,
         status: str | None = None,
         search: str | None = None,
+        deliverable: bool | None = None,
         limit: int = DEFAULT_DOCUMENT_PAGE_SIZE,
     ) -> tuple[StoredDocument, ...]:
         self._check_permission(context, tenant_id, project_id, Permission.PROJECT_READ)
@@ -175,6 +176,7 @@ class DocumentApplicationService:
             resource_type=resource_type,
             status=status,
             search=search,
+            deliverable=deliverable,
             limit=limit,
         )
 

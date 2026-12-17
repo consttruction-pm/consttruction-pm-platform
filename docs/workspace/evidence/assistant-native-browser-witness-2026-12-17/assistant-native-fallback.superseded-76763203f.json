@@ -1,0 +1,275 @@
+{
+  "contract": "cubi-assistant-native-browser-witness.v1",
+  "started_at": "2026-12-17T08:00:55.988Z",
+  "label": "fallback",
+  "assistant_composed": false,
+  "git_head": "76763203f20abad3fd30f34e0f7629ec564965fc",
+  "tested_code_sha": "76763203f20abad3fd30f34e0f7629ec564965fc",
+  "project_id": "preview-rps-01",
+  "turn_contract": "ai-assistant-turn.v1",
+  "driver_contract": {
+    "tools_in_source": 68,
+    "commands_typed": 2,
+    "commands_expected_refused": 0,
+    "commands": [
+      {
+        "document": "/ai-workbench",
+        "text": "/risk.identify {}",
+        "structured": true
+      },
+      {
+        "document": "/app",
+        "text": "/risk.register_read {}",
+        "structured": true
+      }
+    ]
+  },
+  "planted": null,
+  "evidence_dir": "C:\\Users\\SAAM FF\\Documents\\GitHub\\cubi-migration-reconciliation\\docs\\workspace\\evidence\\assistant-native-browser-witness-2026-12-17",
+  "artifacts_dir": "C:\\Users\\SAAM FF\\Documents\\GitHub\\cubi-migration-reconciliation\\apps\\web\\e2e\\artifacts\\assistant-native-fallback",
+  "bundle_present": false,
+  "surfaces": [
+    {
+      "scenarios": [
+        {
+          "id": "S5-HEALTH",
+          "surface": "S5",
+          "name": "the health block does not claim a surface the routes do not hold",
+          "status": "pass",
+          "duration_ms": 1,
+          "turn_surface_composed": false,
+          "actions_enabled": true
+        },
+        {
+          "id": "S5-FALLBACK",
+          "surface": "S5",
+          "name": "the unmounted surface refuses, and the panel says so out loud",
+          "status": "pass",
+          "duration_ms": 15820,
+          "sources": [
+            "dom",
+            "http"
+          ],
+          "turn": {
+            "document": "/ai-workbench",
+            "message": "/risk.identify {}",
+            "http_status": 503,
+            "code": "AI_ASSISTANT_NOT_CONFIGURED",
+            "contract_version": null,
+            "kind": null,
+            "message_head": "",
+            "reply_chars": 0,
+            "reply_tail": "",
+            "proposal_id": null,
+            "proposal_status": null,
+            "proposal_tool": null,
+            "proposal_action": null,
+            "requires_human_approval": null,
+            "recorded_result": false,
+            "origin_document": "/ai-workbench",
+            "filed_under": "/ai-workbench"
+          },
+          "notice": "No AI provider is configured in this environment, so the sentence was routed through the deterministic command planner. Free-form conversation and generated proposals stay unavailable until a provider is configured.",
+          "assistant": 0,
+          "plan_blocks": 4,
+          "fallback_panel": true
+        }
+      ],
+      "turns": [
+        {
+          "document": "/ai-workbench",
+          "message": "/risk.identify {}",
+          "http_status": 503,
+          "code": "AI_ASSISTANT_NOT_CONFIGURED",
+          "contract_version": null,
+          "kind": null,
+          "message_head": "",
+          "reply_chars": 0,
+          "reply_tail": "",
+          "proposal_id": null,
+          "proposal_status": null,
+          "proposal_tool": null,
+          "proposal_action": null,
+          "requires_human_approval": null,
+          "recorded_result": false,
+          "origin_document": "/ai-workbench",
+          "filed_under": "/ai-workbench"
+        }
+      ],
+      "screenshots": [
+        "s5-fallback-disclosure.png"
+      ],
+      "id": "S5",
+      "name": "workbench without the turn surface",
+      "document": "/ai-workbench",
+      "bundle": "ai-workbench-entry.bundle.js",
+      "affordance": "#aiw-command-form",
+      "owner": "src/workbench/mount.ts",
+      "armed_on": "blank",
+      "verdict": "HONEST_FALLBACK"
+    },
+    {
+      "scenarios": [
+        {
+          "id": "S6-REFUSED",
+          "surface": "S6",
+          "name": "the workspace panel reports unavailability instead of answering",
+          "status": "pass",
+          "duration_ms": 8049,
+          "sources": [
+            "dom",
+            "http"
+          ],
+          "turn": {
+            "document": "/app",
+            "message": "/risk.register_read {}",
+            "http_status": 503,
+            "code": "AI_ASSISTANT_NOT_CONFIGURED",
+            "contract_version": null,
+            "kind": null,
+            "message_head": "",
+            "reply_chars": 0,
+            "reply_tail": "",
+            "proposal_id": null,
+            "proposal_status": null,
+            "proposal_tool": null,
+            "proposal_action": null,
+            "requires_human_approval": null,
+            "recorded_result": false,
+            "origin_document": "/app",
+            "filed_under": "/app"
+          },
+          "panel_statement": "The assistant is not configured or temporarily unavailable. Verify the server-side AI provider and authorized action runtime.",
+          "status_kind": "error",
+          "assistant_nodes": 0,
+          "notice": ""
+        }
+      ],
+      "turns": [
+        {
+          "document": "/app",
+          "message": "/risk.register_read {}",
+          "http_status": 503,
+          "code": "AI_ASSISTANT_NOT_CONFIGURED",
+          "contract_version": null,
+          "kind": null,
+          "message_head": "",
+          "reply_chars": 0,
+          "reply_tail": "",
+          "proposal_id": null,
+          "proposal_status": null,
+          "proposal_tool": null,
+          "proposal_action": null,
+          "requires_human_approval": null,
+          "recorded_result": false,
+          "origin_document": "/app",
+          "filed_under": "/app"
+        }
+      ],
+      "screenshots": [
+        "s6-workspace-unavailable.png"
+      ],
+      "id": "S6",
+      "name": "workspace chat without the turn surface",
+      "document": "/app",
+      "bundle": "main.bundle.js",
+      "affordance": "#cp-ai-assistant-chat",
+      "owner": "src/ai-assistant-chat.ts",
+      "armed_on": "/ai-workbench",
+      "verdict": "REFUSED_AS_EXPECTED"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "S5-HEALTH",
+      "surface": "S5",
+      "name": "the health block does not claim a surface the routes do not hold",
+      "status": "pass",
+      "duration_ms": 1,
+      "turn_surface_composed": false,
+      "actions_enabled": true
+    },
+    {
+      "id": "S5-FALLBACK",
+      "surface": "S5",
+      "name": "the unmounted surface refuses, and the panel says so out loud",
+      "status": "pass",
+      "duration_ms": 15820,
+      "sources": [
+        "dom",
+        "http"
+      ],
+      "turn": {
+        "document": "/ai-workbench",
+        "message": "/risk.identify {}",
+        "http_status": 503,
+        "code": "AI_ASSISTANT_NOT_CONFIGURED",
+        "contract_version": null,
+        "kind": null,
+        "message_head": "",
+        "reply_chars": 0,
+        "reply_tail": "",
+        "proposal_id": null,
+        "proposal_status": null,
+        "proposal_tool": null,
+        "proposal_action": null,
+        "requires_human_approval": null,
+        "recorded_result": false,
+        "origin_document": "/ai-workbench",
+        "filed_under": "/ai-workbench"
+      },
+      "notice": "No AI provider is configured in this environment, so the sentence was routed through the deterministic command planner. Free-form conversation and generated proposals stay unavailable until a provider is configured.",
+      "assistant": 0,
+      "plan_blocks": 4,
+      "fallback_panel": true
+    },
+    {
+      "id": "S6-REFUSED",
+      "surface": "S6",
+      "name": "the workspace panel reports unavailability instead of answering",
+      "status": "pass",
+      "duration_ms": 8049,
+      "sources": [
+        "dom",
+        "http"
+      ],
+      "turn": {
+        "document": "/app",
+        "message": "/risk.register_read {}",
+        "http_status": 503,
+        "code": "AI_ASSISTANT_NOT_CONFIGURED",
+        "contract_version": null,
+        "kind": null,
+        "message_head": "",
+        "reply_chars": 0,
+        "reply_tail": "",
+        "proposal_id": null,
+        "proposal_status": null,
+        "proposal_tool": null,
+        "proposal_action": null,
+        "requires_human_approval": null,
+        "recorded_result": false,
+        "origin_document": "/app",
+        "filed_under": "/app"
+      },
+      "panel_statement": "The assistant is not configured or temporarily unavailable. Verify the server-side AI provider and authorized action runtime.",
+      "status_kind": "error",
+      "assistant_nodes": 0,
+      "notice": ""
+    }
+  ],
+  "screenshots": [
+    "s5-fallback-disclosure.png",
+    "s6-workspace-unavailable.png"
+  ],
+  "turn_calls": 2,
+  "exceptions": [],
+  "console_errors": [],
+  "orphan_turns": [],
+  "misfiled_turns": [],
+  "unverifiable_turns": [],
+  "api_failures": [],
+  "finished_at": "2026-12-17T08:02:06.814Z",
+  "placeholder_cells": [],
+  "status": "passed"
+}

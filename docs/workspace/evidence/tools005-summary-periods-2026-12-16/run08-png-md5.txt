@@ -1,0 +1,14 @@
+6d2352103787c4cfe4f08e497c45bb70 *S1-options-summarization-section.png
+a145e0f3aeb32d970c47a604122bf777 *S2-options-saved-read-back.png
+6e8d5fa3228da8ada0238f4e0c9367b1 *S3-dialog-states-marks-and-rule.png
+941b0db9ae28d7769a742ba694effd23 *S4-run-stored-spreads.png
+8ef35898684e5847531f2ce675c62fc0 *S5-register-spreads-printed.png
+3d1057239884b00d4af4f6c058fb53e0 *S6-both-boxes-marked-warning.png
+8b815570644dfeeec45acd29f579ffc7 *S6-both-marked-run-rows.png
+c472e5d02049e37e68f373cbc8646bda *S7-cleared-boxes-keep-old-spreads.png
+55a8834c490e76fb25b21cae9f5b200b *S8-persian-section-and-dialog.png
+png_run07=40 png_run08=9 identical=4 differing=5
+differing_names=*S4-run-stored-spreads.png, *S5-register-spreads-printed.png, *S6-both-boxes-marked-warning.png, *S6-both-marked-run-rows.png, *S8-persian-section-and-dialog.png
+identical_names=*S1-options-summarization-section.png, *S2-options-saved-read-back.png, *S3-dialog-states-marks-and-rule.png, *S7-cleared-boxes-keep-old-spreads.png
+corrected_run07_run08=png_run07=9 png_run08=9 identical=5 differing=4 only_in_run08=0 only_in_run07=0
+corrected_names: identical=[S1-options-summarization-section.png S2-options-saved-read-back.png S3-dialog-states-marks-and-rule.png S7-cleared-boxes-keep-old-spreads.png S8-persian-section-and-dialog.png] differing=[S4-run-stored-spreads.png S5-register-spreads-printed.png S6-both-boxes-marked-warning.png S6-both-marked-run-rows.png] only08=[] only07=[]

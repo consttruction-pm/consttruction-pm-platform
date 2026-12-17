@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from datetime import datetime, timezone
 
 import pytest
@@ -13,6 +14,7 @@ from construction_pm.document_persistence import (
     DocumentRecord,
     DocumentRevisionConflict,
     PostgresDocumentStore,
+    SQLiteDocumentStore,
 )
 
 
@@ -115,6 +117,56 @@ def test_idempotency_reuse_is_rejected():
     store.persist(make_document(), idempotency_key="idem-1", actor_id="user-1", occurred_at=NOW)
     with pytest.raises(DocumentIdempotencyReuse, match="DOCUMENT_IDEMPOTENCY_KEY_REUSE"):
         store.persist(make_document(title="Tampered"), idempotency_key="idem-1", actor_id="user-1", occurred_at=NOW)
+
+
+def test_deliverable_flag_is_part_of_the_record_and_of_its_create_identity():
+    # Help's checkbox has no third state, so the model defaults to off and accepts a
+    # boolean only; a string would quietly turn every "false" payload into a deliverable.
+    assert make_document().deliverable is False
+    assert make_document(deliverable=True).as_dict()["deliverable"] is True
+    with pytest.raises(ValueError, match="INVALID_DOCUMENT_DELIVERABLE_FLAG"):
+        make_document(deliverable="yes").validate()
+    with pytest.raises(ValueError, match="INVALID_DOCUMENT_DELIVERABLE_FLAG"):
+        make_document(deliverable=1).validate()
+
+    store = PostgresDocumentStore(FakeConnection())
+    store.persist(make_document(), idempotency_key="idem-2", actor_id="user-1", occurred_at=NOW)
+    with pytest.raises(DocumentIdempotencyReuse, match="DOCUMENT_IDEMPOTENCY_KEY_REUSE"):
+        store.persist(
+            make_document(deliverable=True),
+            idempotency_key="idem-2",
+            actor_id="user-1",
+            occurred_at=NOW,
+        )
+
+
+def test_a_stored_record_without_the_deliverable_key_deserializes_as_off():
+    legacy = {
+        "document_id": "doc-1",
+        "tenant_id": "tenant-1",
+        "project_id": "project-1",
+        "resource_type": "drawing",
+        "title": "Pre-DOC-002 record",
+        "status": "draft",
+        "storage_ref": "object://documents/doc-1",
+        "content_hash": "sha256:" + "a" * 64,
+        "linked_entity_refs": [],
+    }
+    payload = json.dumps(legacy, sort_keys=True)
+    for store in (PostgresDocumentStore, SQLiteDocumentStore):
+        record = store._from_json(payload)
+        assert record.deliverable is False
+        assert record.as_dict()["deliverable"] is False
+
+
+def test_the_deliverable_filter_rejects_a_non_boolean_before_any_sql():
+    from construction_pm.document_persistence import _validate_document_filters
+
+    _validate_document_filters(None, None, None, None)
+    _validate_document_filters(None, None, None, True)
+    _validate_document_filters(None, None, None, False)
+    with pytest.raises(ValueError, match="INVALID_DOCUMENT_DELIVERABLE_FILTER"):
+        _validate_document_filters(None, None, None, "yes")
 
 
 def test_stale_revision_is_rejected_and_history_is_append_only():

@@ -17,6 +17,7 @@ from construction_pm.threshold_persistence import SQLiteThresholdStore, Threshol
 
 NOW = datetime(2026, 11, 12, 14, 0, tzinfo=timezone.utc)
 WRITER_CALLS: list[str] = []
+DELETER_CALLS: list[str] = []
 
 
 def context(role: str = "planner", *, user: str = "u-1") -> AuthorizationContext:
@@ -56,6 +57,11 @@ def write_issue(issue, *, context, occurred_at) -> str:
     return issue.issue_id
 
 
+def delete_issue(tenant_id, project_id, issue_id, *, context, occurred_at) -> bool:
+    DELETER_CALLS.append(issue_id)
+    return True
+
+
 @pytest.fixture()
 def api() -> ThresholdAPI:
     connection = sqlite3.connect(":memory:")
@@ -67,6 +73,7 @@ def api() -> ThresholdAPI:
         SQLiteTransactionManager(connection),
         Metrics("6", "8"),
         write_issue,
+        delete_issue,
     )
     return ThresholdAPI(service)
 

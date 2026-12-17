@@ -124,28 +124,43 @@ const R = {
   selection: reason("Select an activity in the grid first", "ابتدا یک فعالیت را در جدول انتخاب کنید"),
   activities: reason("Load activities in the Activities window first", "ابتدا فعالیت‌ها را در پنجرهٔ فعالیت‌ها بارگذاری کنید"),
   fillDown: reason("Fill Down needs editable table cells; edit each activity in Activity Details", "پرکردن به پایین به سلول‌های ویرایش‌پذیر نیاز دارد؛ هر فعالیت را در جزئیات فعالیت ویرایش کنید"),
-  // Chapter 2 correction: Help defines Edit > Dissolve as deleting the activity and
-  // joining its predecessor to its successor with a finish-to-start relationship
-  // (docs/reference/help/engineering-v26/pages.txt:4784). CUBI ships those two
-  // primitives separately (edit.delete, edit.link) and models its own Dissolve rows
-  // on the WBS-band operation, which has no server contract. The rail button states
-  // both facts instead of implying a missing service for the activity case.
-  dissolve: reason("Help's Dissolve deletes the activity and joins its predecessor to its successor; CUBI runs Delete and Link separately, and dissolving a WBS band has no server contract", "در Help گزینهٔ Dissolve فعالیت را حذف و با رابط finish-to-start فعالیت قبل را به بعد وصل می‌کند؛ CUBI حذف و پیوند را جدا اجرا می‌کند و انحلال باند WBS قرارداد سمت سرور ندارد"),
+  // CB-32 (ENG-KEY-K023): Help defines Edit > Dissolve as deleting the selected activity
+  // and joining its predecessor to its successors with a finish-to-start relationship
+  // (docs/reference/help/engineering-v26/pages.txt:2920-2926, chord Alt-E, O at :2077,
+  // window column "Activities"). The earlier string on this row described dissolving a WBS
+  // band, which is not Help's command, and claimed the capability had no server contract at
+  // all. Both halves were wrong: the atomic engine is on main
+  // (src/construction_pm/activity_dissolve_api.py, tested by tests/test_activity_dissolve_api.py
+  // and tests/test_activity_operations_e2e.py), and its HTTP family is mounted
+  // (src/construction_pm/http/production_composition.py:1263,1315). What is missing is reach:
+  // dissolve_routes.py:35-38 only owns paths that begin with /p6/activities/, while the WSGI
+  // dispatcher passes the full /api/projects/<id>/p6/... path (src/construction_pm/http/wsgi.py:163-171),
+  // and its parser then wants three segments and answers 501. Measured in-process on 8dd45cd83:
+  // the canonical path -> owns=false/handle=null, /p6/activities/<id>/dissolve -> 404,
+  // /p6/activities/dissolve -> 501. The client contract that waits for that fix is
+  // apps/web/src/activity-dissolve.ts. The row stays disabled until the route answers.
+  dissolve: reason("Help's Dissolve deletes the selected activity and rejoins its predecessor to its successors; the server engine ships but its route is unreachable, so CUBI cannot run the command yet", "Dissolve در Help فعالیت انتخاب‌شده را حذف و پیشین آن را به پسین‌هایش وصل می‌کند؛ موتور سمت سرور هست ولی مسیرش در دسترس نیست، پس CUBI هنوز نمی‌تواند این فرمان را اجرا کند"),
   additional: reason("CUBI keeps one canonical Activities window per project; use the window tabs instead of a second table", "CUBI برای هر پروژه یک پنجرهٔ فعالیت متعارف نگه می‌دارد؛ به‌جای جدول دوم از زبانه‌های پنجره استفاده کنید"),
   // Chapter 2 audit rule: a disabled command states why it is disabled and where the
   // capability actually lives. A blanket "not available yet" is only allowed when no
   // shipped surface provides the behaviour, so each reason below names the surface or
   // the missing server contract the audit found.
-  currencies: reason("CUBI reads currencies from stored expenses and baselines; a currency dictionary has no server contract", "CUBI ارزها را از هزینه‌ها و مبناهای ذخیره‌شده می‌خواند؛ واژه‌نامهٔ ارز قرارداد سمت سرور ندارد"),
-  resourceCodes: reason("Activity codes are served by the project code dictionary; a resource code dictionary has no stored contract yet, so the window would list nothing", "کدهای فعالیت از فرهنگ واژگان کد پروژه خوانده می‌شوند؛ اما فرهنگ کد منابع هنوز قرارداد ذخیره‌سازی ندارد و پنجره چیزی برای نمایش نخواهد داشت"),
-  projectCodes: reason("Activity codes are served by the project code dictionary; a project-level code dictionary has no stored contract yet, so the window would list nothing", "کدهای فعالیت از فرهنگ واژگان کد پروژه خوانده می‌شوند؛ اما فرهنگ کد سطح پروژه هنوز قرارداد ذخیره‌سازی ندارد و پنجره چیزی برای نمایش نخواهد داشت"),
+  // CB-34: this reason went out with the row that used it. The currency dictionary is
+  // served (administration_api.py:462-582, project_lifecycle_routes.py:7372 GET and :7392 POST,
+  // tests/test_admin_currencies_v26.py), so no rail row may claim otherwise.
+  // CB-36: these two "no stored contract yet" reasons went out with the rows that
+  // used them. They were false: `p6_code_definition` carries a free-text
+  // `subject_area` column (`subject_area: str` at p6_code_repository.py:33, NOT NULL at
+  // :78, indexed at :83) and the deployed POST /p6/codes forwards whatever area the
+  // client names
+  // (project_lifecycle_routes.py:9825), so Resource Codes and Project Codes are
+  // the same stored dictionary read through another area.
   // CB-15: report generation itself is served (`p6-report-api.v1` stores
   // definitions, runs them and exports the result), so the blanket "reports are
   // not available" reason would contradict the product. The organising half
   // shipped too - Report Groups and Batch Reports hold stored contracts and
   // their rows run dialogs - so their reasons are gone with the dead rows.
   publish: reason("Publishing writes to an external target; this deployment exposes no publishing endpoint", "انتشار به مقصدی بیرونی می‌نویسد؛ این محیط پایانهٔ انتشار ارائه نمی‌دهد"),
-  findNext: reason("Find Next needs the current result set; use Find in the activity table", "یافتن مورد بعدی به نتیجهٔ فیلتر جاری نیاز دارد؛ از یافتن در جدول فعالیت استفاده کنید"),
   admin: reason("Requires the project administrator role", "به نقش مدیر پروژه نیاز دارد"),
   activitiesWindow: reason("Switch to the Activities window to use this command", "برای استفاده از این فرمان به پنجرهٔ فعالیت‌ها بروید"),
   layout: reason("This project has no saved layout to write", "این پروژه چیدمان ذخیره‌شده‌ای برای نوشتن ندارد"),
@@ -225,6 +240,15 @@ export const TOOLBAR_COMMANDS: readonly ToolbarCommandDefinition[] = [
   // rail button runs it instead of sitting disabled.
   cmd("project.set-default", { en: "Set Default Project", fa: "تنظیم پروژهٔ پیش‌فرض" }, "project", ["project"], run("project.set-default"), { tooltip: { en: "Open this project first in this browser", fa: "این پروژه را نخستین بازشدنی در همین مرورگر می‌کند" } }),
   cmd("project.interchange", { en: "Import / Export", fa: "ورود / خروجی" }, "exchange", ["project-tools", "tools", "project"], run("project.interchange")),
+  // Help v26 pages.txt:2832 and :2849 document File > Check In and File > Check Out as the two
+  // wizard launches, and pages.txt:4033/4062/4066 put both on the Action toolbar under
+  // "File > Check In" / "File > Check Out". The rail buttons run the same commands the menu rows do,
+  // which open the Ch.13 wizard in workspace-remote-exchange.ts; the wizard itself decides whether a
+  // project is open or already leased, so these rows are not pre-disabled. Persian reuses the
+  // checkout glossary the General tab already ships (bootstrap-labels.ts:293 "قفل کردن" /
+  // :294 "باز کردن قفل") instead of inventing a second word for the same lease.
+  cmd("project.check-out", { en: "Check Out", fa: "قفل کردن" }, "lock", ["project-tools", "tools"], run("file.check-out"), { tooltip: { en: "Start the Check Out wizard", fa: "ویزارد Check Out را باز می‌کند" } }),
+  cmd("project.check-in", { en: "Check In", fa: "باز کردن قفل" }, "unlock", ["project-tools", "tools"], run("file.check-in"), { tooltip: { en: "Start the Check In wizard", fa: "ویزارد Check In را باز می‌کند" } }),
   // Help chapter 2 puts "Baselines" on the Project Toolbar and in the Project
   // menu. The baseline surface is real: workspace-cost.ts renders the stored
   // baselines and the capture form that POSTs /p6/baselines/capture, main.ts reads
@@ -263,10 +287,21 @@ export const TOOLBAR_COMMANDS: readonly ToolbarCommandDefinition[] = [
   cmd("edit.link", { en: "Link", fa: "پیوند" }, "link", ["edit"], run("edit.link"), { windows: scheduleOnly, disabledReason: whenWindow(scheduleOnly, (context) => (context.capabilities.hasSelectedActivity ? null : R.selection)) }),
   cmd("edit.unlink", { en: "Unlink", fa: "قطع پیوند" }, "unlink", ["edit"], run("edit.unlink"), { windows: scheduleOnly, disabledReason: whenWindow(scheduleOnly, (context) => (!context.capabilities.hasMultiSelection ? R.multi : context.capabilities.hasRelationships ? null : R.relationships)) }),
   cmd("edit.fill-down", { en: "Fill Down", fa: "پرکردن به پایین" }, "fill", ["edit"], run("edit.select-all"), { windows: scheduleOnly, disabledReason: always(R.fillDown) }),
-  cmd("edit.dissolve", { en: "Dissolve", fa: "انحلال" }, "dissolve", ["edit"], run("view.collapse-to"), { windows: chartWindows, disabledReason: always(R.dissolve) }),
+  // Help's window column for Dissolve is Activities (pages.txt:2920-2926), so the row sits in
+  // the schedule window only; the earlier chartWindows scope is what pulled the retired WBS-band
+  // reading into the rail. The target is a stand-in for a row that no state enables, the same
+  // convention edit.fill-down above uses, and apps/web/src/activity-dissolve.ts holds the write
+  // the real target will make once the route answers.
+  cmd("edit.dissolve", { en: "Dissolve", fa: "انحلال" }, "dissolve", ["edit"], run("view.collapse-to"), { windows: scheduleOnly, disabledReason: whenWindow(scheduleOnly, (context) => (context.capabilities.hasSelectedActivity ? R.dissolve : R.selection)) }),
 
   // Right rail — Layout.
   cmd("layout.open", { en: "Open Layout", fa: "بازکردن چیدمان" }, "folder", ["layout"], run("layout.open"), { windows: scheduleOnly, disabledReason: whenWindow(scheduleOnly, (context) => (context.capabilities.canOpenFieldChooser ? null : R.fields)) }),
+  // Help Ch.9 reaches the register the same way from the other side: "click the Display Options bar
+  // in the Layout window and choose Layout, Open". CUBI has one Display Options rail per window, so
+  // the row sits there over the served p6-tracking-layout.v1 register. The schedule window is the
+  // only one whose layout the register can describe, hence the same window list as Open Layout, and
+  // no capability gates it further: reading the register is what any project member may do.
+  cmd("view.tracking-layouts", { en: "Tracking Layouts", fa: "چیدمان‌های رهگیری" }, "panels", ["layout"], run("view.tracking-layouts"), { windows: scheduleOnly, tooltip: { en: "Open the tracking layout register", fa: "بازکردن دفترچهٔ چیدمان‌های رهگیری" }, disabledReason: whenWindow(scheduleOnly) }),
   cmd("layout.save", { en: "Save Layout", fa: "ذخیرهٔ چیدمان" }, "save", ["layout"], run("layout.save"), { windows: scheduleOnly, disabledReason: whenWindow(scheduleOnly, (context) => (context.capabilities.hasLayout ? null : R.layout)) }),
   cmd("layout.save-as", { en: "Save Layout As", fa: "ذخیرهٔ چیدمان با نام" }, "saveAs", ["layout"], run("layout.save-as"), { windows: scheduleOnly, disabledReason: whenWindow(scheduleOnly, (context) => (context.capabilities.hasLayout ? null : R.layout)) }),
   cmd("layout.bars", { en: "Bars", fa: "میله‌ها" }, "bars", ["layout"], run("dialog.bars"), { windows: chartWindows, disabledReason: whenWindow(chartWindows) }),
@@ -296,7 +331,17 @@ export const TOOLBAR_COMMANDS: readonly ToolbarCommandDefinition[] = [
   // command; editing a profile stays a platform-policy change and is reported by the
   // menu row, not by a dead toolbar button.
   cmd("enterprise.security", { en: "Security Profiles", fa: "پروفایل‌های امنیتی" }, "lock", ["administrator"], run("admin.permissions"), { adminOnly: true, tooltip: { en: "Open the role and permission matrix", fa: "بازکردن ماتریس نقش و دسترسی" } }),
-  cmd("enterprise.currencies", { en: "Currencies", fa: "ارزها" }, "money", ["administrator"], run("admin.language"), { disabledReason: always(R.currencies), adminOnly: true }),
+  // CB-34: Help v26 documents exactly one Currencies command - "choose Admin,
+  // Currencies" (pages.txt:30247-30249, dialog box topic; :4148 the Action Toolbar row;
+  // Alt-A, C at :2204) - and admin.currencies below is that command, already a MATCH row
+  // (help-toolbar-parity.tsv line 13). This family previously carried a second, invented
+  // "enterprise.currencies" row that was permanently greyed on the reason "a currency
+  // dictionary has no server contract". The reason was false: administration_api.py:462-582
+  // stores the dictionary with G57530-01 §6's fields, project_lifecycle_routes.py:7372 and
+  // :7392 serve the read and the write, and tests/test_admin_currencies_v26.py proves the
+  // contract (17 tests). Its nominal target was also the wrong command (run("admin.language")).
+  // Removing the row deletes a lie, not a capability: nothing in Help, the parity ledger or a
+  // stored preference depends on an id that no surface ever dispatched.
   // Help's "Audit History" answers "what changed in this project". CUBI ships that
   // answer as the Administration window's Audit tab, which reads the project trail
   // from GET /api/projects/<id>/audit (apps/web/src/workspace-administration.ts
@@ -356,21 +401,30 @@ export const TOOLBAR_COMMANDS: readonly ToolbarCommandDefinition[] = [
   cmd("display.collapse-to", { en: "Collapse To", fa: "بستن تا" }, "collapseTo", ["display", "critical-check"], run("view.collapse-to"), { windows: chartWindows, disabledReason: whenWindow(chartWindows, (context) => (context.capabilities.hasWbs && context.capabilities.groupByWbs ? null : R.wbsGroup)) }),
   cmd("display.fullscreen", { en: "Full Screen", fa: "تمام‌صفحه" }, "fullscreen", ["display"], { kind: "fullscreen" }),
 
-  // Right rail — Find.
-  cmd("find.find", { en: "Find", fa: "یافتن" }, "find", ["find"], run("edit.find"), { windows: scheduleOnly, disabledReason: whenWindow(scheduleOnly) }),
-  // Help v26 gives Find Next its own command (Alt+E, N and F3) and the CUBI
-  // desktop shell now runs it: the button steps through the filtered result set
-  // instead of being parked as unavailable, and it is only greyed when there are
-  // no activities to step through.
-  cmd("find.next", { en: "Find Next", fa: "یافتن مورد بعدی" }, "right", ["find"], run("edit.find-next"), { windows: scheduleOnly, disabledReason: whenWindow(scheduleOnly, (context) => (context.capabilities.hasActivities ? null : R.activities)) }),
+  // Right rail — Find. Help v26 gives both rows of this family the window column `All`
+  // (pages.txt:3011-3015 and 3026-3029, printed p.30), and Edit > Find "search[es] for a value you
+  // specify in the active window", so neither button is parked on the schedule any more.
+  cmd("find.find", { en: "Find", fa: "یافتن" }, "find", ["find"], run("edit.find")),
+  // Help v26 gives Find Next its own command (Alt-E, N and F3, pages.txt:2090 and 5070) and binds it
+  // to "the search criteria you previously entered in the Find dialog box". CUBI runs it against the
+  // remembered criteria of whichever window is active; when the window has no remembered Find the
+  // command opens Help's dialog box instead of doing nothing, so the button never needs a reason.
+  cmd("find.next", { en: "Find Next", fa: "یافتن مورد بعدی" }, "right", ["find"], run("edit.find-next")),
 
   // Right rail — Dictionaries. Activity codes have a canonical service in this
   // deployment (/p6/codes plus /p6/code-assignments) and are maintained in the
-  // Details pane, so the button runs a real command. Resource and project code
-  // dictionaries have no stored contract yet and stay disabled with that reason.
+  // Details pane, so the button runs a real command.
   cmd("dict.activity-codes", { en: "Activity Codes", fa: "کدهای فعالیت" }, "columns", ["dictionaries"], run("tools.activity-codes"), { windows: scheduleOnly, disabledReason: whenWindow(scheduleOnly, (context) => (context.capabilities.hasActivities ? null : R.activities)) }),
-  cmd("dict.resource-codes", { en: "Resource Codes", fa: "کدهای منابع" }, "resource", ["dictionaries"], run("admin.language"), { disabledReason: always(R.resourceCodes) }),
-  cmd("dict.project-codes", { en: "Project Codes", fa: "کدهای پروژه" }, "project", ["dictionaries"], run("admin.language"), { disabledReason: always(R.projectCodes) }),
+  // CB-36: both rows used to be greyed with "no stored contract yet" while carrying
+  // `admin.language` as their target. The dictionary stores a subject_area column
+  // (p6_code_repository.py:33 declares it, :78 stores it, POST forwards any area at
+  // project_lifecycle_routes.py:9825, and the seeded activity codes prove the round
+  // trip), so the claim was false and the target was a placeholder. Help gives both
+  // rows the window column `All` and says each opens its own dialog box
+  // (engineering-v26 pages.txt:3535-3543, :3564-3575), so they now open that window
+  // from any surface, and the dialog states the controls the contract cannot persist.
+  cmd("dict.resource-codes", { en: "Resource Codes", fa: "کدهای منابع" }, "resource", ["dictionaries"], run("dialog.resource-codes"), { tooltip: { en: "Open the Resource Codes dictionary (Help: create, edit and delete resource codes)", fa: "باز کردن فرهنگ کدهای منبع (Help: ساخت، ویرایش و حذف کدهای منبع)" } }),
+  cmd("dict.project-codes", { en: "Project Codes", fa: "کدهای پروژه" }, "project", ["dictionaries"], run("dialog.project-codes"), { tooltip: { en: "Open the Project Codes dictionary (Help: create, edit and delete global and project codes)", fa: "باز کردن فرهنگ کدهای پروژه (Help: ساخت، ویرایش و حذف کدهای سراسری و پروژه)" } }),
 
   // Right rail — Publish.
   cmd("publish.pdf", { en: "Publish to PDF", fa: "انتشار به PDF" }, "export", ["publish"], run("file.print"), { disabledReason: always(R.publish) }),
@@ -399,9 +453,19 @@ export const TOOLBAR_COMMANDS: readonly ToolbarCommandDefinition[] = [
   // window, exactly as Help states ("enabled when you display an Activity table
   // or Gantt Chart in the active window").
   cmd("tools.check-schedule", { en: "Check Schedule", fa: "بررسی زمان‌بندی" }, "check", ["tools", "schedule", "planning"], run("dialog.check-schedule"), { windows: scheduleOnly, tooltip: { en: "Run Help's schedule-quality checks against this project's saved activities", fa: "اجرای بررسی‌های کیفیت زمان‌بندی Help روی فعالیت‌های ذخیره‌شدهٔ این پروژه" }, disabledReason: whenWindow(scheduleOnly, (context) => (context.capabilities.hasActivities ? null : R.activities)) }),
+  // Help v26 Ch.11 step 1: Tools > Project Checker assesses "the health of the data that
+  // constitutes projects" across the whole project, so the entry needs no activity selection and no
+  // schedule settings — only an open project. Help's own page puts the row next to Check Schedule.
+  cmd("tools.project-checker", { en: "Project Checker", fa: "بررسی پروژه" }, "check", ["tools"], run("tools.project-checker"), { tooltip: { en: "Check the project data for unique key, foreign key and business rule violations", fa: "بررسی دادهٔ پروژه برای تخلف کلید یکتا، کلید خارجی و قواعد تجاری" } }),
   // Help v26 ch.6 "Level Resources" (printed p.37): the dialog edits the eight
   // stored leveling controls and Run executes the authoritative leveled calc.
   cmd("tools.level-resources", { en: "Level Resources", fa: "ترازبندی منابع" }, "calendar", ["tools", "schedule", "planning"], run("dialog.level-resources"), { windows: scheduleOnly, tooltip: { en: "Level resources through the authoritative calculation", fa: "ترازبندی منابع از طریق محاسبهٔ معتبر" }, disabledReason: whenWindow(scheduleOnly, (context) => (context.capabilities.hasActivities ? null : R.activities)) }),
+  // Help v26 printed p.103 of 187 gives Tools > Monitor Thresholds (Alt-T, M) its own dialog box:
+  // "monitor all of the open project's thresholds at once". The rail row reached the Thresholds
+  // register window before, which edits definitions rather than running a monitor; the register keeps
+  // its own row (nav.thresholds). No disabledReason — the threshold register answers for any loaded
+  // project, and the dialog states what it found, an empty register included.
+  cmd("tools.monitor-thresholds", { en: "Monitor Thresholds", fa: "پایش آستانه‌ها" }, "thresholds", ["tools"], run("dialog.monitor-thresholds"), { tooltip: { en: "Monitor all of the open project's thresholds at once, with their original windows or a new one", fa: "همهٔ آستانه‌های پروژهٔ باز را یکجا پایش کن، با پنجره‌های اصلی یا یک پنجرهٔ جدید" } }),
   // Help v26 Tools > Summarize (hot keys Alt-T, Z with the Open Projects / All Projects fly-outs,
   // printed p.16): the row opens the p6-summarize.v1 catalogue dialog and Run writes the summary
   // register. It carries no disabledReason — the catalogue answers for any loaded project, and what

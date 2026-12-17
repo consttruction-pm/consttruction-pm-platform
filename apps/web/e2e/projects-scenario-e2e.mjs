@@ -21,6 +21,11 @@
  * reflection it guards. The service half is pinned in tests/test_scenario_merge.py;
  * this is the transport and the read model agreeing with it.
  *
+ * S15 witnesses the warning surface of the same dialog (SC-33): the answer the page's own preview
+ * call receives carries (sentence, id) pairs, and the block under the grid has to show every one of
+ * them — as served in English, and localized from the id in Persian, with the count, the tense and
+ * the field list the service alone knows still inside the line.
+ *
  * S7 needs a row the register classifies as Shared, and the preview seeds no such
  * build (its reference bundle projects stay personal), so the probe stages one
  * into its own temporary database through e2e/stage-shared-reference.py — the
@@ -38,7 +43,7 @@ import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
-import { Page, launchChrome, waitForHttp, artifactsDir, gitHead, startManagedRuntime } from "./preview-e2e.mjs";
+import { Page, launchChrome, waitForHttp, artifactsDir, gitHead, startManagedRuntime, pinWorkspaceLanguage } from "./preview-e2e.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 
@@ -86,15 +91,32 @@ async function scenario(id, name, body) {
 }
 
 const registerState = `(() => {
-  const rows = [...document.querySelectorAll("[data-project-row]")].map((row) => ({
-    id: row.dataset.projectRow,
-    current: row.getAttribute("aria-current") === "true",
-    cells: [...row.querySelectorAll("td")].map((cell) => (cell.textContent || "").trim()),
-    sharedBadge: Boolean(row.querySelector(".cp-project-shared-badge")),
-  }));
+  // The register's columns come from the header list in workspace-view.ts:4073, and
+  // that order has already moved once: SC-13's Source Project column (p.24 of 61, “select
+  // Source Project and click to move the Source Project field into the Selected Options
+  // column”) went in at index 2 and pushed Status from 6 to 7, so a hard cell index read the
+  // Primary Calendar code instead. The status line is located by its header, so the next
+  // insertion fails loudly with the header list rather than asserting the wrong column.
+  const firstRow = document.querySelector("[data-project-row]");
+  const headers = firstRow
+    ? [...(((firstRow.closest("table") || { querySelectorAll: () => [] }).querySelectorAll("thead th")))].map((th) => (th.textContent || "").trim())
+    : [];
+  const statusIndex = headers.findIndex((header) => header === "Status" || header === "\u0648\u0636\u0639\u06cc\u062a");
+  const rows = [...document.querySelectorAll("[data-project-row]")].map((row) => {
+    const cells = [...row.querySelectorAll("td")].map((cell) => (cell.textContent || "").trim());
+    return {
+      id: row.dataset.projectRow,
+      current: row.getAttribute("aria-current") === "true",
+      cells: cells,
+      status: statusIndex >= 0 ? cells[statusIndex] : null,
+      sharedBadge: Boolean(row.querySelector(".cp-project-shared-badge")),
+    };
+  });
   const notice = document.querySelector("[data-scenario-operation-notice]");
   return {
     rows,
+    headers,
+    statusIndex,
     notice: notice ? { state: notice.dataset.state, text: (notice.textContent || "").trim() } : null,
   };
 })()`;
@@ -173,6 +195,277 @@ async function clickMenuItem(page, command) {
 
 const SHARED_PROJECT = "CUBI-DAM-001";
 const SHARED_READ_ONLY_REASON = "Shared reference projects are read-only and cannot be reflected.";
+
+// ---------------------------------------------------------------------------
+// SC-18's post-merge notice, as the product words it.
+//
+// These four strings are copied from apps/web/src/scenario-merge-dialog.ts:
+// nextActionSentences (open_and_schedule_source / delete_listed_records_manually, both locales) and
+// postMergeNotice's head template (both locales). check-merge-notice.py compares them byte-for-byte with
+// that source on the same head and aborts on any difference, so this probe asserts the product's own
+// sentence rather than a paraphrase of it, and a drift in the client fails the check rather than the run.
+// The join is postMergeNotice's: the head first, then each instruction the service's ids named, with a
+// single space — Help v26 p.23's advice (“We suggest opening and scheduling the source project after merging changes into it.”) riding on the applied answer, in the workspace's locale.
+// ---------------------------------------------------------------------------
+const POST_MERGE_HEAD = {
+  en: (operations, projectId) => `Merge applied: ${operations} record operations written to ${projectId}.`,
+  fa: (operations, projectId) => `ادغام اعمال شد: ${operations} عملیات روی رکوردها در پروژهٔ ${projectId} نوشته شد.`,
+};
+const NEXT_ACTION_SENTENCES = {
+  en: {
+    open_and_schedule_source: "We suggest opening and scheduling the source project after merging changes into it.",
+    delete_listed_records_manually: "Delete the listed records from the source project by hand; a merge leaves them in place.",
+  },
+  fa: {
+    open_and_schedule_source: "توصیه می‌شود پس از ادغام تغییرات در پروژهٔ مبدأ، آن پروژه را باز کنید و زمان‌بندی‌اش را اجرا کنید.",
+    delete_listed_records_manually: "رکوردهای فهرست‌شده را به‌صورت دستی از پروژهٔ مبدأ حذف کنید؛ ادغام آن‌ها را از بین نمی‌برد.",
+  },
+};
+
+/**
+ * The sentence the register must paint, built the way postMergeNotice builds it.
+ *
+ * An id the table does not know falls back to the sentence the service paired with it, exactly as
+ * postMergeInstructions does; that fallback is what keeps a new server-side instruction visible, and the
+ * probe asserts it rather than assuming the table covers everything.
+ */
+function expectedMergeNotice(locale, response) {
+  const head = POST_MERGE_HEAD[locale](response.counts?.operations ?? 0, response.source?.project_id ?? "");
+  const keys = response.next_action_keys ?? [];
+  const sentences = response.next_actions ?? [];
+  if (!keys.length) return [head, ...sentences].join(" ");
+  const lines = [];
+  keys.forEach((key, index) => {
+    const line = NEXT_ACTION_SENTENCES[locale]?.[key] ?? sentences[index] ?? "";
+    if (line) lines.push(line);
+  });
+  return [head, ...lines].join(" ");
+}
+
+/**
+ * The apply door: the POST whose *path* ends at `/scenario/merge`.
+ *
+ * The first rule excluded substrings (`!url.includes("/preview")`), meant to drop `/scenario/merge/preview`.
+ * On this fixture that silently dropped the apply itself: the seeded reflection is `preview-rps-01-R1`, so every
+ * real apply URL contains the word `preview` inside the project id. That is why 2026-12-12T10:21Z and
+ * 2026-12-13T03:50Z both recorded `captureState {array:true, length:0, patched:true}` and `cdpRows: []` while the
+ * merge demonstrably applied — the source duration moved, the history gained an `applied` entry, and the notice
+ * was painted from the answer. Matching the end of the path instead of the middle of the string keeps the three
+ * doors apart without caring what the project is called.
+ *
+ * The rule exists once, as this function. The in-page wrapper receives it by source text, so the browser and the
+ * probe cannot drift into running two different filters, and `check-merge-capture.py` runs this same text.
+ */
+function isMergeApplyUrl(url) {
+  if (typeof url !== "string" || !url) return false;
+  const path = url.replace(/^[A-Za-z][A-Za-z0-9+.-]*:\/\/[^/?#]*/, "").split(/[?#]/)[0];
+  return /\/scenario\/merge\/?$/.test(path);
+}
+
+const IS_MERGE_APPLY_RULE = isMergeApplyUrl.toString();
+
+/**
+ * Captures the page's own merge-apply answer.
+ *
+ * The notice has to be compared against the answer of *this* apply, so the response is read off the wire.
+ * The transport calls fetch with a URL object (apps/web/src/client.ts:153, :213), which has href and not
+ * url, so both shapes are read; keying on only one captures nothing and the scenario then fails on its own
+ * guard with the page looking guilty.
+ */
+async function installMergeCapture(page) {
+  const installed = await page.evaluate(`(() => {
+    ${IS_MERGE_APPLY_RULE}
+    if (window.__sch18Merge) return true;
+    const native = window.fetch;
+    window.__sch18Merge = [];
+    window.fetch = async (...args) => {
+      const response = await native.apply(window, args);
+      const first = args[0];
+      const url = typeof first === "string" ? first : ((first && (first.url || first.href)) || "");
+      const method = ((args[1] && args[1].method) || (first && first.method) || "GET").toUpperCase();
+      // One rule for both doors: this function's own text, injected above.
+      if (method === "POST" && isMergeApplyUrl(url)) {
+        let body = null;
+        try { body = await response.clone().json(); } catch { body = null; }
+        window.__sch18Merge.push({ at: new Date().toISOString(), url, status: response.status, body });
+      }
+      return response;
+    };
+    return true;
+  })()`);
+  assert(installed, "the merge capture could not be installed");
+}
+
+/**
+ * Reports whether the in-page wrapper is actually the function the page now calls.
+ *
+ * The window of 10:21:26.877Z is why this exists: S5 passed, the notice was read, and `__sch18Merge` was empty.
+ * `check-merge-capture.py` proves the wrapper's filter matches the shipped call shape in Node, so the array
+ * staying empty means the page did not route the apply through the function this probe installed. Recording the
+ * identity, instead of only the array, turns the next window's failure into an answer.
+ */
+async function mergeCaptureState(page) {
+  return page.evaluate(`(() => ({
+    array: Array.isArray(window.__sch18Merge),
+    length: Array.isArray(window.__sch18Merge) ? window.__sch18Merge.length : -1,
+    patched: String(window.fetch).includes("__sch18Merge"),
+  }))()`);
+}
+
+/**
+ * Captures the dialog's own merge-preview answer (SC-33).
+ *
+ * Separate from `__sch18Merge` on purpose: S5 and S16 select the apply answer from that array, and a
+ * preview row pushed into it would sit one click away of their `.pop()`. The wrapper is cumulative
+ * and the URL is kept, so a leg can select its own reflection's newest preview.
+ */
+async function installPreviewCapture(page) {
+  const installed = await page.evaluate(`(() => {
+    if (window.__sch33Preview) return String(window.fetch).includes("__sch33Preview");
+    const native = window.fetch;
+    window.__sch33Preview = [];
+    window.fetch = async (...args) => {
+      const response = await native.apply(window, args);
+      const first = args[0];
+      const url = typeof first === "string" ? first : ((first && (first.url || first.href)) || "");
+      const method = ((args[1] && args[1].method) || (first && first.method) || "GET").toUpperCase();
+      if (method === "POST" && /\\/scenario\\/merge\\/preview$/.test(url)) {
+        let body = null;
+        try { body = await response.clone().json(); } catch { body = null; }
+        window.__sch33Preview.push({ at: new Date().toISOString(), url, status: response.status, body });
+      }
+      return response;
+    };
+    return String(window.fetch).includes("__sch33Preview");
+  })()`);
+  assert(installed, "the preview capture is not the fetch the page now calls");
+}
+
+/** How many preview answers the page has received for this reflection so far. */
+async function previewRowCount(page, projectId) {
+  const rows = await page.evaluate(`(() => (window.__sch33Preview || []).slice())()`);
+  return rows.filter((row) => decodeURIComponent(String(row.url ?? "")).includes(projectId)).length;
+}
+
+/**
+ * The newest preview answer the page itself received, with the capture state on failure.
+ *
+ * `atLeast` is what makes this a wait rather than a snapshot: the dialog reports itself open before the
+ * preview round-trip lands, and a leg that read the array immediately would either find nothing or, worse,
+ * find the *previous* opening's answer and call it the current one. A caller therefore notes the count
+ * before it opens the dialog and asks for one more row than it saw.
+ */
+async function lastPreviewAnswer(page, projectId, atLeast = 1) {
+  let mine = [];
+  for (let attempt = 0; attempt < 40; attempt += 1) {
+    const rows = await page.evaluate(`(() => (window.__sch33Preview || []).slice())()`);
+    mine = rows.filter((row) => decodeURIComponent(String(row.url ?? "")).includes(projectId));
+    if (mine.length >= atLeast) break;
+    await sleep(250);
+  }
+  const last = mine[mine.length - 1] ?? null;
+  if (!last) {
+    const patched = await page.evaluate(`(() => String(window.fetch).includes("__sch33Preview"))()`);
+    assert(false, `no captured preview answer for ${projectId} after ${atLeast} row(s): ${JSON.stringify({
+      total: mine.length, urls: mine.map((row) => row.url), patched,
+    })}`);
+  }
+  assert(last.status === 200 && last.body, `the captured preview for ${projectId} answered ${last.status}: ${JSON.stringify(last.body)?.slice(0, 300)}`);
+  return last.body;
+}
+
+/**
+ * Door two: the same answer read off the DevTools network stack, which sees the request whether or not the
+ * page's own `fetch` is patched. `Network.enable` is already on (preview-e2e.mjs:2059), and the Cdp dispatcher
+ * keeps a list per method (preview-e2e.mjs:1986), so adding and later removing these listeners cannot disturb
+ * the harness's own 5xx collector. Bodies are fetched on `loadingFinished`, the same ordering the harness uses
+ * for `apiFailures`, and a row whose body cannot be read keeps a `bodyError` rather than vanishing.
+ */
+function observeMergeApply(page) {
+  const rows = [];
+  const wanted = new Map();
+  const onRequest = (params) => {
+    const request = params?.request ?? {};
+    if (String(request.method ?? "").toUpperCase() === "POST" && isMergeApplyUrl(request.url ?? "")) {
+      wanted.set(params.requestId, request.url);
+    }
+  };
+  const onResponse = (params) => {
+    const url = wanted.get(params.requestId);
+    if (!url) return;
+    rows.push({
+      at: new Date().toISOString(), url, requestId: params.requestId,
+      status: params.response?.status ?? null, body: null,
+    });
+  };
+  const onFinish = (params) => {
+    const row = rows.find((item) => item.requestId === params.requestId && item.body === null);
+    if (!row) return;
+    page.cdp.send("Network.getResponseBody", { requestId: params.requestId }).then((got) => {
+      try {
+        row.body = JSON.parse(String(got.body ?? ""));
+      } catch (error) {
+        row.bodyError = String(error?.message ?? error).slice(0, 140);
+      }
+    }, (error) => {
+      row.bodyError = String(error?.message ?? error).slice(0, 140);
+    });
+  };
+  const pairs = [["Network.requestWillBeSent", onRequest], ["Network.responseReceived", onResponse],
+    ["Network.loadingFinished", onFinish]];
+  for (const [method, listener] of pairs) page.cdp.on(method, listener);
+  return {
+    rows,
+    detach() {
+      for (const [method, listener] of pairs) {
+        const list = page.cdp.listeners?.get?.(method) ?? [];
+        const at = list.indexOf(listener);
+        if (at >= 0) list.splice(at, 1);
+      }
+    },
+  };
+}
+
+/** Waits for the network door to have a parsed answer; timing, not judgement — the assertions are elsewhere. */
+async function waitForNetworkMergeRow(observer, timeoutMs = 8000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const ready = observer.rows.filter((row) => row.body && typeof row.body === "object");
+    if (ready.length) return ready[ready.length - 1];
+    await sleep(100);
+  }
+  return null;
+}
+
+/** Reads the painted answer out of the DOM: the node the register prepends, not a copy of the response. */
+async function readPaintedNotice(page) {
+  // The apply and dialog.close() share the merge() microtask (scenario-merge-dialog.ts:1148-1150 closes
+  // first, then calls onMerged), so the paint lands a beat after the loop below sees the dialog gone.
+  // Waiting for the node is timing, not judgement: the element, its state and its text are all still
+  // asserted in full afterwards, and waitFor throws if the notice never appears.
+  await page.waitFor(
+    `Boolean(document.querySelector('[data-scenario-operation-notice][data-state="ok"]'))`,
+    "register post-merge operation notice",
+    10000,
+  );
+  return page.evaluate(`(() => {
+    const nodes = [...document.querySelectorAll("[data-scenario-operation-notice]")];
+    const node = nodes[0] ?? null;
+    const register = document.querySelector("[data-project-register]");
+    const raw = node ? (node.textContent || "") : "";
+    return {
+      nodes: nodes.length,
+      tag: node ? node.tagName.toLowerCase() : null,
+      state: node ? (node.dataset.state ?? null) : null,
+      role: node ? node.getAttribute("role") : null,
+      insideRegister: Boolean(node && register && register.contains(node)),
+      // Trim only: the product assigns textContent, so collapsing whitespace here would hide a
+      // double space the client actually paints, and the byte comparison below is the claim.
+      text: raw.trim(),
+      length: raw.length,
+    };
+  })()`);
+}
 
 // Same rule the managed runtime uses to pick the interpreter, so the staging step
 // runs under the Python that the repository's own probes already trust.
@@ -376,6 +669,17 @@ const dialogState = `(() => {
       text: form.querySelector("[data-scenario-merge]")?.textContent?.trim() ?? null,
     },
     notice: (form.querySelector("[data-scenario-notice]")?.textContent || "").trim(),
+    // SC-33: the warning block has to be counted against the served answer, so the probe reads the
+    // rendered lines *and* the id each item carries. An item without an id is a line the interface
+    // could not have localized, which is exactly the distinction the witness is about.
+    warnings: {
+      present: Boolean(dialog.querySelector("[data-scenario-warnings]")),
+      label: dialog.querySelector("[data-scenario-warnings]")?.getAttribute("aria-label") ?? null,
+      lines: [...(dialog.querySelectorAll("[data-scenario-warnings] [data-scenario-warning]") ?? [])].map((item) => ({
+        id: item.dataset.scenarioWarning ?? null,
+        text: (item.textContent || "").trim(),
+      })),
+    },
   };
 })()`;
 
@@ -560,7 +864,8 @@ async function main() {
       assert(after.notice?.text.startsWith("Reflection created"), `notice text: ${after.notice?.text}`);
       const newRow = after.rows.find((row) => !seededIds.includes(row.id) && row.id !== "preview-rps-01");
       assert(newRow, `no new register row appeared; rows=${JSON.stringify(after.rows.map((row) => row.id))}`);
-      const statusCell = newRow.cells[6] ?? "";
+      assert(after.statusIndex >= 0, `the register exposes no Status header to find the cell in: ${JSON.stringify(after.headers)}`);
+      const statusCell = newRow.status ?? "";
       assert(statusCell.includes("What-If"), `new row ${newRow.id} status cell: ${statusCell}`);
       assert(after.rows.length === before.rows.length + 1, `register grew by exactly one row: ${before.rows.length} -> ${after.rows.length}`);
       reflectionId = newRow.id;
@@ -693,14 +998,16 @@ async function main() {
       const initial = await read();
       assert(initial.marks.length >= 1, `the grid carries no Merge checkboxes: ${JSON.stringify(initial.marks)}`);
       assert(initial.marks.every((mark) => mark.checked && !mark.disabled),
-        `Help p.21 marks every mergeable activity by default: ${JSON.stringify(initial.marks)}`);
+        `Help p.22 marks every mergeable activity by default: ${JSON.stringify(initial.marks)}`);
       assert(initial.merge.disabled === false, "Merge Changes must be enabled while activities are marked");
       assert(initial.actions.selectAll.disabled === false && initial.actions.clearAll.disabled === false,
         `Select/Clear All availability: ${JSON.stringify(initial.actions)}`);
       assert(initial.actions.selectAll.text === "Select All" && initial.actions.clearAll.text === "Clear All",
         `grid action labels: ${JSON.stringify(initial.actions)}`);
-      // Help p.113 renders the pair as "Display: Reflection Differences": the span
-      // carries the sentence's colon, the select's accessible name is the bare label.
+      // Help p.113 renders the pair as “Display: Reflection Differences: Displays a menu
+      // that permits you to perform the following operations: copy, select all, find, find
+      // next, print preview.” — the span carries the sentence's colon, the select's
+      // accessible name is the bare label.
       assert(initial.display.label === "Display:" && initial.display.aria === "Display"
         && initial.display.value === "Reflection Differences",
         `Display menu: ${JSON.stringify(initial.display)}`);
@@ -752,8 +1059,17 @@ async function main() {
       };
     });
 
+    let s5painted = null;
+    let s5apply = null;
+    let s5applyVia = null;
+    let s5captureState = null;
     await scenario("S5", "Merge Changes applies the marked changes to the source project", async () => {
       assert(!dialog.merge.disabled, `Merge Changes unexpectedly disabled (canWrite=false): ${JSON.stringify(dialog.merge)}`);
+      // SC-18's witness needs the apply's own answer and the painted notice of the same moment, so the
+      // capture goes on before the click and the read happens as soon as the dialog is gone. Two doors, both
+      // opened before the click: the page's own `fetch`, and the DevTools network stack behind it.
+      await installMergeCapture(page);
+      const net = observeMergeApply(page);
       await page.evaluate(`(() => {
         document.querySelector("[data-scenario-merge-dialog] [data-scenario-merge]")?.click();
         return true;
@@ -788,9 +1104,99 @@ async function main() {
       assert(String(witness.duration) === "8", `source activity ${edit.activityId} duration after merge: ${JSON.stringify(witness.duration)} (expected 8)`);
       const applied = (witness.history.merges ?? []).filter((entry) => entry.outcome === "applied");
       assert(applied.length >= 1, `merge history records no applied entry: ${JSON.stringify(witness.history)}`);
+      // The notice exists only between the apply and the next register repaint, so it is read here and
+      // judged in S5b; reading it later would judge a DOM state the product never showed anyone.
+      s5painted = await readPaintedNotice(page);
+      const captured = await page.evaluate(`(() => (window.__sch18Merge || []).slice())()`);
+      const captureState = await mergeCaptureState(page);
+      s5captureState = captureState;
+      // Selected by the reflection this scenario merged, not by position: the array is cumulative, and the
+      // Persian leg appends its own apply to the same page later in the run.
+      const pageRow = captured.filter((row) => decodeURIComponent(String(row.url ?? "")).includes(reflectionId)).pop() ?? null;
+      // When the page door answered, the network door is still given a short grace period: the two are meant to
+      // see one request, and a cross-check needs both.
+      const cdpRow = await waitForNetworkMergeRow(net, pageRow ? 1500 : 8000);
+      net.detach();
+      s5apply = pageRow ?? cdpRow ?? null;
+      s5applyVia = pageRow && cdpRow ? "both" : pageRow ? "page" : cdpRow ? "cdp" : null;
+      if (pageRow && cdpRow) {
+        assert(pageRow.status === cdpRow.status,
+          `the capture doors disagree on the apply status: ${JSON.stringify({ page: pageRow.status, cdp: cdpRow.status })}`);
+        assert(JSON.stringify(pageRow.body?.next_action_keys ?? null) === JSON.stringify(cdpRow.body?.next_action_keys ?? null),
+          `the capture doors disagree on next_action_keys: ${JSON.stringify({
+            page: pageRow.body?.next_action_keys ?? null, cdp: cdpRow.body?.next_action_keys ?? null })}`);
+      }
       await closeMenu(page);
       await capture(page, "s5-merge-outcome");
-      return { dialogApplied: true, sourceDuration: witness.duration, appliedMerges: applied.length };
+      return { dialogApplied: true, sourceDuration: witness.duration, appliedMerges: applied.length,
+        painted: s5painted, applyStatus: s5apply ? s5apply.status : null, applyVia: s5applyVia,
+        captureState, cdpRows: net.rows.map((row) => ({ url: row.url, status: row.status,
+          hasBody: Boolean(row.body) && typeof row.body === "object", bodyError: row.bodyError ?? null })) };
+    });
+
+    // Help p.23: “We suggest opening and scheduling the source project after merging changes into it.”
+    await scenario("S5b", "the applied merge paints the post-merge instruction on the register, in English", async () => {
+      assert(s5painted, "S5 never read the painted notice");
+      assert(s5apply && s5apply.status === 200,
+        `no 200 apply answer on either door: ${JSON.stringify({ s5apply, via: s5applyVia, state: s5captureState })}`);
+      const answer = s5apply.body ?? {};
+      // The service, not the page, decides which instructions apply — and p.23's (“We suggest opening and scheduling the source project after merging changes into it.”) is the one this unit exists for.
+      const keys = answer.next_action_keys ?? [];
+      assert(keys.includes("open_and_schedule_source"), `the apply answer carries no p.23 instruction id (“We suggest opening and scheduling the source project after merging changes into it.”): ${JSON.stringify(keys)}`);
+      assert((answer.next_actions ?? []).length === keys.length,
+        `ids and sentences differ in length: ${JSON.stringify(answer.next_actions)} / ${JSON.stringify(keys)}`);
+      assert(!(answer.next_actions ?? []).some((s) => /p\.22/.test(s)),
+        `a served instruction still cites p.22 (“By default, if there are any activities with changes, all activity check boxes will be marked.”): ${JSON.stringify(answer.next_actions)}`);
+      assert(s5painted.nodes === 1, `the register paints ${s5painted.nodes} operation notices`);
+      assert(s5painted.state === "ok" && s5painted.role === "status",
+        `notice state/role: ${JSON.stringify({ state: s5painted.state, role: s5painted.role })}`);
+      assert(s5painted.tag === "p" && s5painted.insideRegister,
+        `the notice is not the paragraph inside the register: ${JSON.stringify(s5painted)}`);
+      const expected = expectedMergeNotice("en", answer);
+      assert(s5painted.text === expected,
+        `the painted sentence differs from the client's own line:\n  painted:  ${s5painted.text}\n  expected: ${expected}`);
+      assert(s5painted.text.includes(NEXT_ACTION_SENTENCES.en.open_and_schedule_source),
+        "p.23's instruction (“We suggest opening and scheduling the source project after merging changes into it.”) is absent from the painted notice");
+      assert(/Merge applied: \d+ record operations written to preview-rps-01\./.test(s5painted.text),
+        `the notice does not lead with the applied answer: ${s5painted.text}`);
+      // The same rule as S16: the interface localizes from the id, so the painted line is the client's
+      // sentence, never the served journalled one with its Help citation (scenario_merge.py:2013-2021).
+      assert(!/G57535-02|Open and schedule the source project/.test(s5painted.text),
+        `the notice pasted the served sentence instead of the client's own line: ${s5painted.text}`);
+      // Durability, not just a moment. The window of 05:48:20.890Z proved the apply was real (source duration
+      // 8, an `applied` entry in the merge history) and still could not read the notice: the source re-read the
+      // apply triggers ends in `renderApp`, which rebuilds the shell (main.ts:2151) and unmounts the paragraph
+      // `onMerged` had just painted. An operator who looks away for a second must still be able to finish
+      // reading p.23's instruction (“We suggest opening and scheduling the source project after merging changes into it.”), so the witness reads it again once the repaint has had time to land.
+      await sleep(2500);
+      const again = await page.evaluate(`(() => {
+        const nodes = [...document.querySelectorAll("[data-scenario-operation-notice]")];
+        const node = nodes[0] ?? null;
+        const register = document.querySelector("[data-project-register]");
+        return {
+          nodes: nodes.length,
+          connected: Boolean(node && node.isConnected),
+          insideRegister: Boolean(node && register && register.contains(node)),
+          state: node ? (node.dataset.state ?? null) : null,
+          text: node ? (node.textContent || "").trim() : "",
+        };
+      })()`);
+      assert(again.nodes === 1 && again.connected && again.insideRegister && again.state === "ok",
+        `the post-merge notice did not survive the source refresh the apply caused: ${JSON.stringify(again)}`);
+      assert(again.text === expected,
+        `the notice changed after the repaint:\n  before: ${s5painted.text}\n  after:  ${again.text}`);
+      await capture(page, "s5b-post-merge-notice-en");
+      return {
+        keys,
+        operations: answer.counts?.operations ?? null,
+        painted: s5painted,
+        durable: again,
+        applyVia: s5applyVia,
+        captureState: s5captureState,
+        expected,
+        equal: s5painted.text === expected,
+        durableEqual: again.text === expected,
+      };
     });
 
     const s8 = await scenario("S8", "the Prior-to-merging baseline box leaves a real baseline in the source project", async () => {
@@ -955,27 +1361,54 @@ async function main() {
         `S8 must leave exactly one applied row before S9: ${JSON.stringify(beforeAttempt.merges)}`);
 
       await closeMenu(page);
-      await openRowMenu(page, mergedId);
-      await clickMenuItem(page, "scenario.preview-changes");
-      // The refusal belongs to the preview door, so no dialog opens and the register's own
-      // notice line carries the sentence. Poll for it instead of sleeping a fixed amount.
-      let shown = null;
-      for (let attempt = 0; attempt < 40 && !shown; attempt += 1) {
-        await sleep(250);
-        const state = await page.evaluate(registerState);
-        if (state.notice && state.notice.state === "error") shown = state.notice;
-      }
-      assert(shown, `no error notice appeared for the second preview: ${JSON.stringify(await page.evaluate(registerState))}`);
+      // SC-13's menu states (p.25's disabled shapes, merged in 6ce5e8c65) changed how this
+      // refusal reaches the user: workspace-view.ts:2480 now renders Preview Changes disabled
+      // and carries the blocker's sentence, because scenario_merge.py:548 answers a merged
+      // record with the SCENARIO_ALREADY_MERGED blocker. The click path is gone by design, so
+      // the witness reads the entry itself, forces the disabled control, and asks the service
+      // the same question the page no longer lets the user ask.
+      const mergedMenu = await openRowMenu(page, mergedId);
+      const previewEntry = (mergedMenu.items ?? []).find((entry) => entry.command === "scenario.preview-changes");
+      assert(previewEntry, `a merged reflection's menu lost Preview Changes: ${JSON.stringify(mergedMenu.items)}`);
+      assert(previewEntry.disabled === true, `the second merge must be offered disabled, not clickable: ${JSON.stringify(previewEntry)}`);
+      assert(typeof previewEntry.reason === "string" && previewEntry.reason.length > 0,
+        `the disabled entry must carry a reason: ${JSON.stringify(previewEntry)}`);
+      assert(!previewEntry.reason.includes("SCENARIO_ALREADY_MERGED"),
+        `the disabled entry shows the bare code instead of the sentence: ${previewEntry.reason}`);
+      assert(/already been merged/i.test(previewEntry.reason), `merged-entry reason: ${previewEntry.reason}`);
+      assert(/merges once/i.test(previewEntry.reason), `the reason must state the one-merge rule (DEC-008): ${previewEntry.reason}`);
+      await capture(page, "s9-merged-entry-disabled");
+      // A forced click on the disabled control must do nothing at all: no dialog, no notice,
+      // the same guard S7 proves for the shared-reference row.
+      const forced = await page.evaluate(`(() => {
+        const button = document.querySelector('.cp-context-menu-portal[data-context-menu-kind="project-row"] [data-activity-menu-command="scenario.preview-changes"]');
+        if (!button) return "missing";
+        button.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+        return button.hasAttribute("disabled") ? "disabled" : "enabled";
+      })()`);
+      assert(forced === "disabled", `the forced click found the entry ${forced}`);
+      await sleep(1200);
+      const afterForce = await page.evaluate(registerState);
+      assert(!afterForce.notice || afterForce.notice.state !== "error",
+        `a disabled entry must not fire the command: ${JSON.stringify(afterForce.notice)}`);
+      await closeMenu(page);
+      // The refusal the entry spares the user from asking for is still the service's own
+      // sentence, read from the same session the browser holds.
+      const refusal = await page.evaluate(`(async () => {
+        const response = await fetch("/api/projects/" + encodeURIComponent(${JSON.stringify(mergedId)}) + "/scenario/merge/preview", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+        return { status: response.status, body: await response.json().catch(() => ({})) };
+      })()`, { awaitPromise: true });
+      assert(refusal.status === 409, `the second preview must be refused with 409: ${JSON.stringify(refusal)}`);
+      // The stable code stays in the answer: it is what the journal, the audit event and
+      // the tests name, and a localized reason must not paper over it (DEC-008).
+      assert(refusal.body?.code === "SCENARIO_ALREADY_MERGED", `refusal lost the stable code: ${JSON.stringify(refusal.body)}`);
+      assert(/already been merged/i.test(refusal.body?.message ?? ""),
+        `the refusal is a bare code, not a sentence: ${JSON.stringify(refusal.body)}`);
       const dialogOpen = await page.evaluate(`(() => {
         const dialog = document.querySelector("[data-scenario-merge-dialog]");
         return Boolean(dialog && dialog.open);
       })()`);
       assert(dialogOpen === false, "a merged reflection must not get a merge dialog");
-      // The stable code stays in the sentence: it is what the journal, the audit event and
-      // the tests name, and a localized reason must not paper over it (DEC-008).
-      assert(shown.text.includes("SCENARIO_ALREADY_MERGED"), `notice lost the stable code: ${shown.text}`);
-      assert(/already been merged/i.test(shown.text), `the refusal is a bare code, not a sentence: ${shown.text}`);
-      assert(/Nothing was written/i.test(shown.text), `the notice must still say nothing was written: ${shown.text}`);
 
       // "Nothing was written" has to be true rather than claimed: the source keeps the
       // duration the first merge applied, the journal gains no row for the refused
@@ -997,7 +1430,8 @@ async function main() {
         }
       }
       return {
-        notice: shown.text,
+        entryReason: previewEntry.reason,
+        refusal: { status: refusal.status, code: refusal.body?.code, message: refusal.body?.message },
         journalRows: afterAttempt.merges.length,
         appliedMerges: afterAttempt.merges.filter((entry) => entry.outcome === "applied").length,
         sourceDuration: afterAttempt.duration,
@@ -1165,9 +1599,11 @@ async function main() {
       };
     });
     await scenario("S11", "an activity added on the reflection is shown as Added, offered a live check box, and lands in the source", async () => {
-      // Help G57535-02 printed p.113 of 187 lists *Added* among the four statuses the Preview
-      // Changes dialog can show, and p.21 says every changed activity's check box is marked by
-      // default. Before this unit the status could not appear at all: scenario_diff builds an
+      // Help G57535-02 printed p.113 of 187 lists *Added* — “Added: Indicates the field and
+      // its corresponding value is present in the reflection, but not in the source project” —
+      // among the four statuses the Preview Changes dialog can show, and p.22 says “By
+      // default, if there are any activities with changes, all activity check boxes will be
+      // marked.” Before this unit the status could not appear at all: scenario_diff builds an
       // added record with no field details and scenario_merge._grid emitted one line per field
       // detail. This scenario is the processable half of that fix, taken all the way through the
       // product's own doors — the reflection gains an activity over POST /p6/activities, the
@@ -1241,7 +1677,7 @@ async function main() {
       assert(addedRow.value_before_merging === "" && addedRow.value_after_merging === addedName,
         `an addition exists only after merging, by its title: ${JSON.stringify(addedRow)}`);
       assert(addedRow.merge_selectable === true && addedRow.marked === true && addedRow.will_apply === true,
-        `p.21 marks every changed activity by default: ${JSON.stringify(addedRow)}`);
+        `p.22 marks every changed activity by default: ${JSON.stringify(addedRow)}`);
       assert(preview.planned.some((op) => op === `activity.create:${addedId}`),
         `the plan must carry the create behind the Added row: ${JSON.stringify(preview.planned)}`);
       const offered = [...new Set(preview.rows.filter((row) => row.merge_selectable).map((row) => row.activity_id).filter(Boolean))].sort();
@@ -1407,7 +1843,10 @@ async function main() {
         return {
           status: response.status,
           rows: (payload.grid ?? []).map(pick),
-          manual: (payload.manual_deletion_required ?? []).map((item) => ({ entity_id: item.entity_id, reason: item.reason ?? "" })),
+          manual: (payload.manual_deletion_required ?? []).map((item) => ({
+            entity_id: item.entity_id, domain: item.domain ?? "", title: item.title ?? "",
+            activity_id: item.activity_id ?? "", reason: item.reason ?? "",
+          })),
           planned: (payload.planned_operations ?? []).map((op) => op.kind + ":" + (op.entity_id ?? "")),
         };
       })()`, { awaitPromise: true });
@@ -1459,6 +1898,64 @@ async function main() {
       const shownRelationship = rows.filter((row) => /^Not in Reflection/.test(row.status) && row.fields.includes(pairTitle));
       assert(shownRelationship.length === 1, `the removed relationship must render once: ${JSON.stringify(rows)}`);
       assert(!/\(not applied\)/i.test(shownRelationship[0].status), `a row the merge applies must not read as refused: ${JSON.stringify(shownRelationship[0])}`);
+
+      // The sentence the service computed for that row has to reach the screen, not only the payload.
+      // Help's own words name a list of element kinds, so the probe reads the list back: a marker that
+      // says "not applied" without saying what to delete by hand is the defect this closes.
+      const surfaced = await page.evaluate(`(() => {
+        const dialog = document.querySelector("[data-scenario-merge-dialog]");
+        const marks = [...dialog.querySelectorAll('[data-scenario-grid] .cp-scenario-not-applied')].map((node) => ({
+          text: node.textContent.trim(),
+          title: node.getAttribute("title") ?? "",
+        }));
+        const notes = [...dialog.querySelectorAll("[data-scenario-manual-deletion]")].map((node) => node.textContent.trim());
+        const heading = dialog.querySelector("[data-scenario-manual-deletion-count]")?.textContent?.trim() ?? "";
+        const records = [...dialog.querySelectorAll("[data-scenario-manual-deletion-list] li[data-scenario-manual-deletion-record]")].map((node) => node.textContent.trim());
+        return { marks, notes, heading, records };
+      })()`);
+      const refusedMark = surfaced.marks.find((mark) => /Project Issues/.test(mark.title));
+      assert(refusedMark, `the refused row must carry the sheet's list of kinds as its own explanation: ${JSON.stringify(surfaced.marks)}`);
+      assert(/by hand/i.test(refusedMark.title), "and the instruction, not only the list");
+      assert(surfaced.notes.length === 1, `the dialog says the manual-deletion instruction exactly once: ${JSON.stringify(surfaced.notes)}`);
+      for (const kind of ["Activities", "Resource Assignments", "WBS elements", "Work Products and Documents", "Project Expenses", "Project Issues"]) {
+        assert(surfaced.notes[0].includes(kind), `the notice loses the listed kind ${kind}: ${surfaced.notes[0]}`);
+      }
+      // The sentence promises "the listed records". Everything under here checks the promise against
+      // the same preview's own payload: that a list exists on screen, that it holds exactly the
+      // records the plan refused, and that each one is findable by the reference an operator has to
+      // type into P6. This is the half no payload assertion can prove, because the defect was a
+      // parsed field no surface read.
+      assert(surfaced.records.length === preview.manual.length,
+        `the dialog lists exactly the records the plan refused: ${JSON.stringify({ list: surfaced.records, plan: preview.manual })}`);
+      const refs = surfaced.records.map((text) => text.match(/\(([^()]+)\)\s*$/)?.[1] ?? "");
+      const wanted = preview.manual.map((item) => (item.activity_id && item.activity_id !== item.entity_id ? item.activity_id : item.entity_id));
+      assert(refs.every((ref) => ref !== ""), `every record line carries a reference: ${JSON.stringify(surfaced.records)}`);
+      assert(new Set(refs).size === refs.length, `one record is listed once: ${JSON.stringify(refs)}`);
+      assert(wanted.every((ref) => refs.includes(ref)) && refs.every((ref) => wanted.includes(ref)),
+        `the on-screen references are the refused records, neither more nor fewer: ${JSON.stringify({ refs, wanted })}`);
+      const activityLine = surfaced.records[refs.indexOf(removed.activityId)];
+      assert(activityLine, `the deleted activity has to be listed by its activity id: ${JSON.stringify(surfaced.records)}`);
+      assert(/^Activities\b/.test(activityLine), `the record is named by its kind, not only by its id: ${activityLine}`);
+      if (removed.activityName) {
+        assert(activityLine.includes(removed.activityName), `the record keeps the name the source shows: ${activityLine}`);
+      }
+      // The heading counts its list the way the authority spells it: one record is named by the singular
+      // demonstrative and carries no digit, more than one is named by the numeral itself. Demanding a digit in
+      // the one-record case is what this leg got wrong on its first page run — the product said "this record"
+      // and was right — so both shapes are pinned here, digit-forbidden in one direction and required in the other.
+      const headingDigits = surfaced.heading.match(/\d+/);
+      if (surfaced.records.length === 1) {
+        assert(/this record\b/.test(surfaced.heading) && !headingDigits && !/\brecords\b/.test(surfaced.heading),
+          `one refused record is named in the singular, with no digit and no plural: ${JSON.stringify({ heading: surfaced.heading, records: surfaced.records })}`);
+      } else {
+        assert(headingDigits && Number(headingDigits[0]) === surfaced.records.length && /\brecords\b/.test(surfaced.heading),
+          `the heading's numeral is the length of the list it introduces: ${JSON.stringify({ heading: surfaced.heading, records: surfaced.records })}`);
+      }
+      assert(surfaced.records.length === 1 ? /\brecord\b(?!s)/.test(surfaced.heading) : /\brecords\b/.test(surfaced.heading),
+        `the heading agrees with the list in number: ${JSON.stringify(surfaced.heading)}`);
+      assert(surfaced.marks.filter((mark) => /by hand/i.test(mark.title)).length
+        === preview.rows.filter((row) => !row.will_apply && /deleted from the source by hand/i.test(row.not_applied_reason)).length,
+        `every refused row's sentence has to reach the screen once: ${JSON.stringify({ marks: surfaced.marks, rows: preview.rows.filter((row) => !row.will_apply) })}`);
       await capture(page, "s12-not-in-reflection-in-the-grid");
 
       const ending = await page.evaluate(`(async () => {
@@ -1499,6 +1996,8 @@ async function main() {
         activityRow: missingActivity,
         relationshipRow: missingRelationship,
         manualDeletionRequired: preview.manual,
+        manualDeletionHeading: surfaced.heading,
+        manualDeletionList: surfaced.records,
         source: witness,
       };
     });
@@ -1583,7 +2082,11 @@ async function main() {
       const copyIdle = idle.displayMenu.items.find((item) => item.command === "copy");
       const printIdle = idle.displayMenu.items.find((item) => item.command === "print-preview");
       assert(copyIdle?.disabled === true && (copyIdle?.reason ?? "").length > 0, `copy with nothing visible: ${JSON.stringify(copyIdle)}`);
-      assert(printIdle?.disabled === true && (printIdle?.reason ?? "").length > 0, `print preview with nothing visible: ${JSON.stringify(printIdle)}`);
+      // Print preview is not copy's question. p.20 steps 3-5 collapse the nodes that must not
+      // reach the printout and only then ask for the preview, so the command has to survive a fully
+      // collapsed grid; what it produces there is S14's document, not an empty clipboard.
+      assert(printIdle?.disabled === false && (printIdle?.reason ?? "") === "",
+        `a collapsed grid must still reach the print preview: ${JSON.stringify(printIdle)}`);
       await capture(page, "s13-all-nodes-collapsed", reportEvidenceDir);
 
       const expanded = await runDisplayCommand(page, "expand-all");
@@ -1684,8 +2187,42 @@ async function main() {
       // magnify/reduce pair. The preview is a document of its own, so every claim here is measured
       // inside that document rather than in the dialog behind it.
       assert(s13 && s13.reflectionId, "S13 must leave a reflection with differences to preview");
+      // One difference under the default "Group changes by: Activity" is one band node, and a single
+      // node cannot show the split the reference describes: collapsing it collapses everything. The
+      // second difference is made the way S2b and S13 make one -- a real PATCH on the reflection over
+      // the API the grid reads -- with the duration taken from the activity's own value so the edit is
+      // never a no-op that leaves the grid unchanged.
+      const second = await page.evaluate(`(async () => {
+        const reflection = ${JSON.stringify(s13.reflectionId)};
+        const list = await fetch("/api/projects/" + encodeURIComponent(reflection) + "/p6/activities").then((r) => r.json());
+        const items = (list.activities ?? []).map((item) => item.activity).filter(Boolean);
+        items.sort((a, b) => String(a.activity_id).localeCompare(String(b.activity_id)));
+        const activity = items[1];
+        if (!activity) return { ok: false, reason: "the reflection has a single activity to group" };
+        const base = Number(activity.duration_value);
+        const response = await fetch(
+          "/api/projects/" + encodeURIComponent(reflection) + "/p6/activities/" + encodeURIComponent(activity.activity_id),
+          {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              contract_version: "p6-activity-master-api.v1",
+              expected_revision: activity.record_revision,
+              name: activity.name,
+              duration_value: (Number.isFinite(base) ? base : 1) + 3,
+              duration_unit: activity.duration_unit ?? "d",
+              wbs_id: activity.wbs_id,
+              duration_type: activity.duration_type ?? "fixed",
+              cost_account_id: activity.cost_account_id ?? null,
+            }),
+          },
+        );
+        return { ok: response.status === 200 || response.status === 201, status: response.status, id: activity.activity_id };
+      })()`, { awaitPromise: true });
+      assert(second.ok, `the second band could not be created on the reflection: ${JSON.stringify(second)}`);
       const state = await openMergeDialog(page, s13.reflectionId);
       assert(state.gridKeys.length >= 1, `the previewed reflection shows no differences: ${JSON.stringify(state.gridKeys)}`);
+      assert(state.bandNodes.length >= 2, `S14 needs two band nodes to split: ${JSON.stringify(state.bandNodes)}`);
 
       const toggled = await page.evaluate(`(() => {
         const button = document.querySelector('[data-scenario-merge-dialog] [data-scenario-band-node] [data-scenario-action="toggle-band"]');
@@ -1720,6 +2257,13 @@ async function main() {
       const appPaper = declarations(paper.css);
       assert(appPaper.length > 0, `there is no @page rule to print on: ${JSON.stringify(paper)}`);
 
+      // The commands live in the menu over the grid (p.113), and the menu markup only exists while it
+      // is open, so the preview is reached the way an operator reaches it. Reading the item on the way
+      // in also witnesses DEC-017's own claim: with a node collapsed the command is still clickable.
+      const menu = await clickDialogAction(page, "display-menu");
+      const printItem = menu.displayMenu.items.find((item) => item.command === "print-preview");
+      assert(printItem && printItem.disabled === false && (printItem.reason ?? "") === "",
+        `print preview must be reachable with a node collapsed: ${JSON.stringify(printItem)}`);
       const previewed = await runDisplayCommand(page, "print-preview");
       assert(JSON.stringify(previewed.gridKeys) === JSON.stringify(split.gridKeys),
         "opening a preview must not change the grid behind it");
@@ -1842,6 +2386,99 @@ async function main() {
         reportContract: surface.contract,
       };
     });
+    // SC-33: the notes the merge service decides it owes must reach the operator, one line each, in
+    // the language of the screen. The served pairing is read off the wire from the dialog's own
+    // preview call, so every claim below compares the rendered block with the answer that produced
+    // it — not with a copy of the wording kept inside this probe.
+    const WARNING_FA_MARKERS = {
+      relationship_removal_needs_baseline: ["رابطه از پروژهٔ مبدأ", "DEC-001"],
+      manual_deletion_required: ["G57535-02 ص ۱۱۳", "حذف نمی‌کند"],
+      no_prior_merge_baseline: ["G57535-02 ص ۲۲", "علامت نخورده"],
+      scheduling_fields_updated: ["G57535-02 ص ۲۵"],
+    };
+    await scenario("S15", "the merge dialog shows the served warnings, one line each, in the language of the screen", async () => {
+      const reflectionId = s13?.reflectionId ?? null;
+      assert(reflectionId, "S13 must leave a reflection for the warning surface to be witnessed on");
+      await installPreviewCapture(page);
+
+      // English half: the block is the served sentences, in the served order, and nothing of the
+      // pairing is invented by the interface.
+      const seenEnglish = await previewRowCount(page, reflectionId);
+      const english = await openMergeDialog(page, reflectionId);
+      const enAnswer = await lastPreviewAnswer(page, reflectionId, seenEnglish + 1);
+      const enWarnings = Array.isArray(enAnswer.warnings) ? enAnswer.warnings : null;
+      const enKeys = Array.isArray(enAnswer.warning_keys) ? enAnswer.warning_keys : null;
+      assert(enWarnings && enKeys, `the served preview carries no warning pairing: ${JSON.stringify({ warnings: enAnswer?.warnings, warning_keys: enAnswer?.warning_keys })}`);
+      assert(enKeys.length === enWarnings.length, `the service sent ${enWarnings.length} sentences with ${enKeys.length} ids: ${JSON.stringify(enKeys)}`);
+      // The dialog's preview request is the register's empty one, so the prior-to-merging box is
+      // untouched and the rollback note is owed: "Mark the Create a copy of the source project as a
+      // baseline if you would like to create a baseline in the source project" (corpus 15534-15536,
+      // sheet footer `Page 22 of 61` at 15554). A leg that compared two empty lists would pass
+      // without ever showing a warning, so the run has to carry at least one.
+      assert(enWarnings.length >= 1, `the default preview answered with no warning at all: ${JSON.stringify(enAnswer.baseline)}`);
+      assert(english.warnings.present === true, "the dialog renders no warning block although the answer carries warnings");
+      assert(english.warnings.label === "Warnings", `the block's accessible name is ${JSON.stringify(english.warnings.label)}`);
+      assert(JSON.stringify(english.warnings.lines.map((line) => line.text)) === JSON.stringify(enWarnings),
+        `the rendered English lines are not the served sentences:\n  served:  ${JSON.stringify(enWarnings)}\n  painted: ${JSON.stringify(english.warnings.lines.map((line) => line.text))}`);
+      assert(JSON.stringify(english.warnings.lines.map((line) => line.id)) === JSON.stringify(enKeys),
+        `the items do not carry the ids the answer paired with them: served ${JSON.stringify(enKeys)}, painted ${JSON.stringify(english.warnings.lines.map((line) => line.id))}`);
+      await capture(page, "s15-warnings-in-english");
+      await page.evaluate(`(() => { document.querySelector('[data-scenario-merge-dialog] [data-scenario-cancel]')?.click(); return true; })()`);
+      await sleep(400);
+
+      // Persian half: the same ids on the same answer, localized from the id (DEC-008) rather than
+      // pasted from the journalled English, with the dynamic parts the sentence alone knows.
+      const pinned = await pinWorkspaceLanguage(page, "fa");
+      assert(pinned.lang === "fa", `the workspace did not settle on fa: ${JSON.stringify(pinned)}`);
+      // The patch lives on the page's own window, and a locale switch is a re-render rather than a
+      // navigation — but the capture is installed defensively, because a leg that silently lost its
+      // wrapper would read the *English* row again and report it as the Persian one.
+      await installPreviewCapture(page);
+      const seenPersian = await previewRowCount(page, reflectionId);
+      const persian = await openMergeDialog(page, reflectionId);
+      const faAnswer = await lastPreviewAnswer(page, reflectionId, seenPersian + 1);
+      assert(Array.isArray(faAnswer.warning_keys) && faAnswer.warning_keys.length === faAnswer.warnings.length,
+        `the fa preview answer lost the pairing: ${JSON.stringify({ warnings: faAnswer?.warnings, warning_keys: faAnswer?.warning_keys })}`);
+      assert(faAnswer.warnings.length >= 1, "the fa preview answered with no warning at all");
+      assert(persian.warnings.lines.length === faAnswer.warnings.length,
+        `the Persian screen shows ${persian.warnings.lines.length} of ${faAnswer.warnings.length} served warnings`);
+      assert(JSON.stringify(persian.warnings.lines.map((line) => line.id)) === JSON.stringify(faAnswer.warning_keys),
+        `the fa items carry different ids than the answer paired: served ${JSON.stringify(faAnswer.warning_keys)}, painted ${JSON.stringify(persian.warnings.lines.map((line) => line.id))}`);
+      assert(persian.warnings.label === "هشدارها", `the fa block's accessible name is ${JSON.stringify(persian.warnings.label)}`);
+      persian.warnings.lines.forEach((line, index) => {
+        const served = faAnswer.warnings[index];
+        const markers = WARNING_FA_MARKERS[line.id];
+        if (!markers) {
+          // An id this probe has not caught up with must still be readable, so the served sentence
+          // is what the item has to carry — the same fallback the dialog documents.
+          assert(line.text === served, `an unknown warning id was neither kept nor labelled: ${JSON.stringify(line)}`);
+          return;
+        }
+        assert(/[؀-ۿ]/.test(line.text), `the ${line.id} item is not rendered in Persian: ${line.text}`);
+        assert(markers.every((marker) => line.text.includes(marker)),
+          `the fa sentence for ${line.id} drops ${JSON.stringify(markers)}: ${line.text}`);
+        assert(line.text !== served,
+          `the fa screen pasted the served English sentence for ${line.id} instead of localizing the id: ${line.text}`);
+        // Whatever the sentence interpolates stays: a count, a field list, a project-shaped string.
+        const count = /^(\d+)/.exec(served)?.[1];
+        if (count) assert(line.text.startsWith(count), `the fa sentence lost the count ${count}: ${line.text}`);
+        const fields = /\): (.+)$/.exec(served)?.[1];
+        if (fields) assert(line.text.includes(fields), `the fa sentence lost the field list ${fields}: ${line.text}`);
+      });
+      await capture(page, "s15-warnings-in-persian");
+      await page.evaluate(`(() => { document.querySelector('[data-scenario-merge-dialog] [data-scenario-cancel]')?.click(); return true; })()`);
+      await pinWorkspaceLanguage(page, "en");
+
+      return {
+        reflectionId,
+        englishIds: enKeys,
+        englishLines: enWarnings.length,
+        persianIds: faAnswer.warning_keys,
+        persianLines: persian.warnings.lines.map((line) => line.text),
+        persianLabel: persian.warnings.label,
+      };
+    });
+
     await scenario("S6", "a reference-bundle row that stays personal still offers Create Reflection", async () => {
       await page.evaluate(`(() => {
         const dialog = document.querySelector("[data-scenario-merge-dialog]");
@@ -1958,6 +2595,157 @@ async function main() {
         service: { status: refusal.status, code: refusal.payload.code, message: refusal.payload.message, detail: refusal.payload.detail },
         reflectionsAfter: refusal.reflections,
         registerRows: { before: rowsBefore, after: afterForced.rows.length },
+      };
+    });
+
+    // S16 is last on purpose: it leaves the workspace in Persian, and every scenario above it judges
+    // English literals. It is the half SC-18 left owed — the fix-log pins both locales in
+    // apps/web/src/scenario-merge-dialog.test.ts, but nothing had read the notice off a painted page in
+    // either, and the Persian one is the sentence the operator in question actually sees.
+    // Help p.23: “We suggest opening and scheduling the source project after merging changes into it.”
+    await scenario("S16", "the same applied merge paints the post-merge instruction in Persian", async () => {
+      const pinned = await pinWorkspaceLanguage(page, "fa");
+      const before = await page.evaluate(registerState);
+      assert(before.headers.length > 0, "the register lost its headers when the locale changed");
+      const known = before.rows.map((row) => row.id);
+
+      await openRowMenu(page, "preview-rps-01");
+      await clickMenuItem(page, "scenario.create-reflection");
+      await page.waitFor(
+        `Boolean(document.querySelector('[data-scenario-operation-notice][data-state="ok"]'))`,
+        "register operation notice (fa)",
+        30000,
+      );
+      await sleep(1200);
+      const created = await page.evaluate(registerState);
+      assert(created.notice?.text.startsWith("بازتاب ساخته شد"),
+        `the fa create notice is not the localized line: ${created.notice?.text}`);
+      const row = created.rows.find((entry) => !known.includes(entry.id));
+      assert(row, `no new register row appeared in fa; rows=${JSON.stringify(created.rows.map((e) => e.id))}`);
+      const faReflection = row.id;
+
+      // A fresh copy is identical to its source, so the difference is made the way S2b makes one: a real
+      // PATCH on the reflection, through the same endpoint the activity editor uses.
+      const edited = await page.evaluate(`(async () => {
+        const list = await fetch("/api/projects/" + encodeURIComponent(${JSON.stringify(faReflection)}) + "/p6/activities").then((r) => r.json());
+        const items = (list.activities ?? []).map((item) => item.activity).filter(Boolean);
+        items.sort((a, b) => String(a.activity_id).localeCompare(String(b.activity_id)));
+        const activity = items[0];
+        if (!activity) return { ok: false, reason: "no activities on the reflection" };
+        const response = await fetch(
+          "/api/projects/" + encodeURIComponent(${JSON.stringify(faReflection)}) + "/p6/activities/" + encodeURIComponent(activity.activity_id),
+          {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              contract_version: "p6-activity-master-api.v1",
+              expected_revision: activity.record_revision,
+              name: activity.name,
+              duration_value: 11,
+              duration_unit: activity.duration_unit ?? "d",
+              wbs_id: activity.wbs_id,
+              duration_type: activity.duration_type ?? "fixed",
+              cost_account_id: activity.cost_account_id ?? null,
+            }),
+          },
+        );
+        return { ok: response.status === 200 || response.status === 201, status: response.status, id: activity.activity_id };
+      })()`, { awaitPromise: true });
+      assert(edited.ok, `fa reflection activity PATCH failed: ${JSON.stringify(edited)}`);
+
+      await openMergeDialog(page, faReflection);
+      let state = await page.evaluate(dialogState);
+      if (state.merge.disabled) {
+        state = await clickDialogAction(page, "select-all");
+      }
+      assert(state.merge.disabled === false, `Merge Changes stayed disabled in fa: ${JSON.stringify(state.merge)}`);
+      await installMergeCapture(page);
+      // The capture array is cumulative across the run, and by now it holds the English apply too, so the fa
+      // answer is selected by the reflection it belongs to rather than by position.
+      const netFa = observeMergeApply(page);
+      await page.evaluate(`(() => {
+        document.querySelector("[data-scenario-merge-dialog] [data-scenario-merge]")?.click();
+        return true;
+      })()`);
+      // Locale-free ending detection: the dialog unmounts on success, and stays open with its own refusal.
+      const ending = await page.evaluate(`(async () => {
+        const deadline = Date.now() + 30000;
+        while (Date.now() < deadline) {
+          const dialog = document.querySelector("[data-scenario-merge-dialog]");
+          if (!dialog || !dialog.open) return { applied: true };
+          await new Promise((resolve) => setTimeout(resolve, 250));
+        }
+        const dialog = document.querySelector("[data-scenario-merge-dialog]");
+        return { applied: false, notice: (dialog?.querySelector("[data-scenario-notice]")?.textContent || "").trim() };
+      })()`, { awaitPromise: true });
+      assert(ending.applied === true, `the fa merge neither applied nor refused: ${JSON.stringify(ending)}`);
+
+      const painted = await readPaintedNotice(page);
+      const captured = await page.evaluate(`(() => (window.__sch18Merge || []).slice())()`);
+      const faState = await mergeCaptureState(page);
+      const forFa = (rows) => rows.filter((row) => decodeURIComponent(String(row.url ?? "")).includes(faReflection));
+      const pageFa = forFa(captured).pop() ?? null;
+      const cdpFa = await waitForNetworkMergeRow(netFa, pageFa ? 1500 : 8000);
+      netFa.detach();
+      const apply = pageFa ?? cdpFa ?? null;
+      const applyVia = pageFa && cdpFa ? "both" : pageFa ? "page" : cdpFa ? "cdp" : null;
+      assert(apply && apply.status === 200,
+        `no fa 200 apply answer on either door: ${JSON.stringify({ apply, via: applyVia, state: faState,
+          pageRows: forFa(captured).length, cdpRows: netFa.rows.length })}`);
+      const answer = apply.body ?? {};
+      assert((answer.next_action_keys ?? []).includes("open_and_schedule_source"),
+        `the fa apply answer carries no p.23 instruction id (“We suggest opening and scheduling the source project after merging changes into it.”): ${JSON.stringify(answer.next_action_keys)}`);
+      assert(answer.source?.project_id === "preview-rps-01", `fa merge source: ${JSON.stringify(answer.source)}`);
+      assert(painted.nodes === 1, `the fa register paints ${painted.nodes} operation notices`);
+      assert(painted.state === "ok" && painted.role === "status",
+        `fa notice state/role: ${JSON.stringify({ state: painted.state, role: painted.role })}`);
+      assert(painted.insideRegister, `the fa notice is not inside the register: ${JSON.stringify(painted)}`);
+      const expected = expectedMergeNotice("fa", answer);
+      assert(painted.text === expected,
+        `the painted fa sentence differs from the client's own line:\n  painted:  ${painted.text}\n  expected: ${expected}`);
+      assert(painted.text.includes(NEXT_ACTION_SENTENCES.fa.open_and_schedule_source),
+        "p.23's instruction (“We suggest opening and scheduling the source project after merging changes into it.”) is absent from the painted fa notice");
+      assert(!/Merge applied/.test(painted.text),
+        `the painted notice still carries the English head: ${painted.text}`);
+      // The service's sentences are journalled English with a Help citation attached
+      // (scenario_merge.py:2013-2021). Painting one in Persian would look like a pass to anyone who only
+      // checked "is there advice", so the citation and the served wording are ruled out explicitly: the
+      // localization must come from the id, which is what DEC-014 means.
+      assert(!/G57535-02|Open and schedule the source project/.test(painted.text),
+        `the fa notice pasted the served English sentence instead of localizing the id: ${painted.text}`);
+      // The durability read S5b makes, repeated here: the refresh the apply triggers is locale-independent, so
+      // a Persian line that only survived until the repaint would be a pass this witness must not award.
+      await sleep(2500);
+      const againFa = await page.evaluate(`(() => {
+        const nodes = [...document.querySelectorAll("[data-scenario-operation-notice]")];
+        const node = nodes[0] ?? null;
+        const register = document.querySelector("[data-project-register]");
+        return {
+          nodes: nodes.length,
+          connected: Boolean(node && node.isConnected),
+          insideRegister: Boolean(node && register && register.contains(node)),
+          state: node ? (node.dataset.state ?? null) : null,
+          text: node ? (node.textContent || "").trim() : "",
+        };
+      })()`);
+      assert(againFa.nodes === 1 && againFa.connected && againFa.insideRegister && againFa.state === "ok",
+        `the painted fa notice did not survive the source refresh the apply caused: ${JSON.stringify(againFa)}`);
+      assert(againFa.text === expected,
+        `the fa notice changed after the repaint:\n  before: ${painted.text}\n  after:  ${againFa.text}`);
+      await capture(page, "s16-post-merge-notice-fa");
+      return {
+        locale: pinned?.lang ?? null,
+        reflectionId: faReflection,
+        keys: answer.next_action_keys,
+        operations: answer.counts?.operations ?? null,
+        painted,
+        durable: againFa,
+        applyVia,
+        captureState: faState,
+        cdpRows: netFa.rows.map((row) => ({ url: row.url, status: row.status,
+          hasBody: Boolean(row.body) && typeof row.body === "object", bodyError: row.bodyError ?? null })),
+        expected,
+        equal: painted.text === expected,
       };
     });
   } catch (error) {

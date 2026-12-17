@@ -1,0 +1,17 @@
+Proof of PR #2514's landing, first run of ledger-rowpointer-landing-proof.py at the landed squash fd23c4890.
+Instrument as shipped with the unit: every comparison pinned to the merge-base 274d1f50cc.
+
+CLAIM tree     PASS landed=d7cdc113a9e0 predicted=d7cdc113a9e0
+CLAIM parent   FAIL parent=10936dc0b5c base=274d1f50cce matrix_blob_at_parent_equals_base=False
+CLAIM blobs    FAIL paths=16 identical=False ['docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md landed=27d946d1e08aa87cb77ef0dacc60d53baf98cec6 predicted=2ab2a93aeaef4894d41e2cf41e2e09b7eea63037']
+CLAIM delta    PASS matrix=+77/-0 expected=+77/-0 changed=16 out_of_scope=none
+CLAIM content  FAIL heading=1 own_row=1 requirement_lines_identical=False n=137
+CLAIM table    PASS matrix_header_equals_bundle=True n=1
+CLAIM census   FAIL exit=0 mismatch=['rows_fully_reachable_on_ref=17', 'tokens=108', 'class:absent from this clone=12', 'class:branch commit off main=51', 'class:not a commit object=2', 'class:on main=43'] history_rows=120 base=118
+CLAIM carryforward FAIL section_2.3_census_identical_at_base_and_landed=False commit_citations=10
+CONTROL requirement_census  False base=['104', '18', '10', '37', '89'] landed=['104', '17', '10', '37', '108'] (must be equal: no cell edited)
+CONTROL superseded_blob     False base=893cf20322cc head=2ab2a93aeaef landed_equals_head=False
+CONTROL planted_digest      True forging docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md must trip the blob leg
+CONTROL planted_status_move True moving SCH-006's token must trip the VERIFIED:7 pin
+PROVE=RED claims=8 failed=5 controls=[False, False, True, True]
+PROVE_EXIT=1

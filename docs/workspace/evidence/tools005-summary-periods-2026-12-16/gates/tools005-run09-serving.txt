@@ -1,0 +1,33 @@
+head=157e5f463ff52bcb7b2b1a6fc3415cfb17508575
+dist_bundle_bytes=5635316 dist_bundle_sha256=adc18fe21089f05aae7ca725231e39e0ad6284ce9b5152ee3dfdb21c81ea8e7f
+merge5_build_leg_sha256=adc18fe21089f05aae7ca725231e39e0ad6284ce9b5152ee3dfdb21c81ea8e7f
+starting preview on 4303 with C:\Users\SAAM FF\AppData\Local/Temp/cubi-tools005-witness/tools005-run9-attemptB-20261216-232551.sqlite3
+bash_pid=31548
+health={"activity_count": 560, "assistant": {"actions_enabled": false, "available_tools": [], "enabled": false, "provider_configured": false, "provider_environment_complete": false}, "capacity_segment_count": 93, "database": "C:\\Users\\SAAM FF\\AppData\\Local\\Temp\\cubi-tools005-witness\\tools005-run9-attemptB-20261216-232551.sqlite3", "demo_data": true, "demo_project_count": 5, "mode": "local-full-stack-preview", "private_owner_login_enabled": false, "production": false, "project_count": 5, "public_demo": false, "rate_fact_count": 123, "read_only": false, "resource_count": 122, "seed_version": "cubi-preview-seed.v4", "session_count": 0, "status": "ok", "tenant_id": "cubi-preview-tenant", "wbs_node_count": 413, "web_root": "C:\\Users\\SAAM FF\\Documents\\GitHub\\cubi-util002c\\apps\\web"}
+health_db_is_this_attempts_file=yes basename=tools005-run9-attemptB-20261216-232551.sqlite3
+preview_windows_pid=9788
+served_bytes=5635316 served_sha256=adc18fe21089f05aae7ca725231e39e0ad6284ce9b5152ee3dfdb21c81ea8e7f
+styles_disk_sha256=c488e6672196f17d607e4bb3bd9a3ab2ac87505d4903f66ce903059750b31dc0 styles_served_sha256=c488e6672196f17d607e4bb3bd9a3ab2ac87505d4903f66ce903059750b31dc0 match=yes
+WITNESS_EXIT=0
+report_archived=yes
+run09_pngs=9
+44658d438814679b3ac9c1fb1915cbe3 *S8-persian-section-and-dialog.png
+png_run08=12 png_run09=9 identical=4 differing=5
+differing_names=*S4-run-stored-spreads.png, *S5-register-spreads-printed.png, *S6-both-boxes-marked-warning.png, *S7-cleared-boxes-keep-old-spreads.png, *S8-persian-section-and-dialog.png
+identical_names=*S1-options-summarization-section.png, *S2-options-saved-read-back.png, *S3-dialog-states-marks-and-rule.png, *S6-both-marked-run-rows.png
+preview_stopped=refused (pid 9788 left running, no /F escalation)
+run9_done
+
+=== attribution ===
+leg_window_utc=2026-12-16T19:55:49.919Z .. 2026-12-16T19:58:57.536Z
+leg_end_source=tools005-run09-serving.txt.done mtime (written by the runner at leg end)
+attribution_appended_utc=2026-12-16T20:00:42.455Z (this line only; it does not alter the leg)
+bound_head=157e5f463
+bound_head_full=157e5f463ff52bcb7b2b1a6fc3415cfb17508575
+bound_tree=b26f93c968f179c16d86032dc074b0ac89967c75
+head_committed_at=2026-12-16T23:25:03+03:30
+head_reflog_newest_entry=157e5f463 HEAD@{2026-12-16 23:25:03 +0330}: commit: TOOLS-005: archive run 09 attempt A with the timing that e
+head_reflog_entries_after_this_commit=0
+tracked_files_differing_from_HEAD_at_bind=none
+tracked_changes_inside_this_window=none
+window_delta=none; the leg ran on exactly the bound tree

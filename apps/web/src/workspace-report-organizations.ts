@@ -295,6 +295,75 @@ export function defaultReportBatchesState(): ReportBatchesDialogState {
 }
 
 /**
+ * The state a *read* of the group outline leaves behind - opening the window or pressing
+ * Reload, the two moments the register is re-declared.
+ *
+ * `draft.editing` names the row the operator had double-clicked to rename (Help p.127: "To
+ * change a report group name, double-click it") and `draft.name` is the text typed into that
+ * inline editor. Both describe a visit that has ended: reopened on a read, the outline Help
+ * documents is the register, never a half-typed rename aimed at a row this read may no longer
+ * return. The rows themselves follow the other half of the rule - a failed read says what the
+ * service answered and keeps the outline the operator could already see, so a transport blip
+ * never empties a register. Same contract the code dictionaries ship (`dictionaryReadResult`).
+ */
+export function reportGroupsReadResult(
+  previous: ReportGroupsDialogState,
+  outcome: { ok: true; groups: readonly ReportGroupRecord[] } | { ok: false; error: string },
+): ReportGroupsDialogState {
+  const cleared = { ...previous, draft: defaultReportGroupsDraft(), busy: false };
+  return outcome.ok
+    ? { ...cleared, groups: [...outcome.groups], loaded: true, error: null }
+    : { ...cleared, loaded: false, error: outcome.error };
+}
+
+/**
+ * The state a *read* of the batch register leaves behind.
+ *
+ * `draft.editing` is the batch whose members were being rearranged and `results` is the
+ * per-member outcome of one specific Run (the type comment says as much). Both are one-shot
+ * facts about the action that produced them, so a read replaces them exactly as the outline
+ * does; `batches` and `reports` follow the last-good rule.
+ */
+export function reportBatchesReadResult(
+  previous: ReportBatchesDialogState,
+  outcome:
+    | { ok: true; batches: readonly ReportBatchRecord[]; reports: readonly ReportDefinition[] }
+    | { ok: false; error: string },
+): ReportBatchesDialogState {
+  const cleared = { ...previous, draft: defaultReportBatchesDraft(), results: null, busy: false };
+  return outcome.ok
+    ? { ...cleared, batches: [...outcome.batches], reports: [...outcome.reports], loaded: true, error: null }
+    : { ...cleared, loaded: false, error: outcome.error };
+}
+
+/**
+ * Controls whose value the outline's own draft owns, for both report families.
+ *
+ * Help p.127 documents a group rename as a double-click on a row of the register ("To change a
+ * report group name, double-click it") and p.27 words the batch rename the same way, so text typed
+ * into these controls belongs to the visit that typed it - the same conclusion the two read
+ * results above reach by replacing `draft` outright, and the reason `readReportGroupsForm` folds
+ * the whole form back into the draft on every action so no re-render can lose a typed name through
+ * the model. The DOM is therefore never the authority for these names, which is why the host that
+ * mirrors DOM values across a re-render has to skip them: without the exemption the render that
+ * follows a read re-draws the half-typed name from the element the read had just cleared, which is
+ * exactly what the CB-37 witness measured on run 4 when a reopened Report Groups window still held
+ * the abandoned rename.
+ *
+ * The hidden carry-overs (`reportGroupEditing`, `reportGroupId`, `reportBatchEditing`,
+ * `reportBatchMembers`) and the two submit buttons are deliberately absent - the host never mirrors
+ * a hidden or a button value, so they need no exemption.
+ */
+export const REPORT_ORGANIZATION_DRAFT_FIELDS: readonly string[] = [
+  "reportGroupIdDraft",
+  "reportGroupName",
+  "reportGroupParent",
+  "reportGroupPosition",
+  "reportBatchId",
+  "reportBatchName",
+];
+
+/**
  * The outline reads the whole form back on every action, so a typed name is
  * never lost by a re-render. The hidden `editing` field distinguishes an edit
  * of a stored group from a create; the parent select offers only stored ids

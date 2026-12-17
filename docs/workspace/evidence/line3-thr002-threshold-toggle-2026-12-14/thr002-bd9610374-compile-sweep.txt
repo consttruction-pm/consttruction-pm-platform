@@ -1,0 +1,11 @@
+HEAD=bd9610374 GATE=compile-sweep STARTED=2026-12-14T04:02:55Z
+OK docs/workspace/evidence/line3-thr002-threshold-toggle-2026-12-14/thr-002-served-witness.py
+OK src/construction_pm/deployment/production_runtime.py
+OK src/construction_pm/preview/runtime.py
+OK src/construction_pm/threshold_application.py
+OK src/construction_pm/threshold_persistence.py
+OK tests/test_threshold_api.py
+OK tests/test_threshold_application.py
+OK tests/test_threshold_http_routes.py
+COMPILE_SCANNED=8 COMPILE_FAILED=0
+EXIT=0

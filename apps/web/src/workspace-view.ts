@@ -1,6 +1,8 @@
 import type { WorkspaceActivityGroupLevel, WorkspaceActivityRow, WorkspaceCalendarMode, WorkspaceCellValue, WorkspaceColumn, WorkspaceColumnDataType, WorkspaceGanttScale, WorkspaceProjectCalendar, WorkspaceRelationshipRow, WorkspaceRelationshipType, WorkspaceState, WorkspaceWbsMilestone } from "./workspace-model.js";
 import { computeNextActivityId } from "./activity-id.js";
 import { selectedActivityIdList, toWorkspaceColumnDataType } from "./workspace-model.js";
+import { dissolveRefusal } from "./activity-dissolve.js";
+import { resolvePageSetupPrint, resolvePageSetupTimescaleWindow, type PageSetup, type PageSetupPrintKey, type PageSetupTimescaleWindow } from "./workspace-page-setup.js";
 import type { ProjectSummary } from "./session-api.js";
 import type { ScenarioMenuState, ScenarioSourceLink } from "./scenario-api.js";
 import { menuEntryReason } from "./scenario-merge-dialog.js";
@@ -98,11 +100,15 @@ import {
 import type { EarnedValuePeriodSeriesSource } from "./workspace-evm-period-series.js";
 import { activityDurationDefault } from "./workspace-administration.js";
 import {
+  DEFAULT_CHART_BOX_SIZES,
   DEFAULT_PRESENTATION,
   GANTT_BAR_KINDS,
+  WBS_CHART_BOX_FIELDS,
   activityBarFacts,
   barKindMatchesFilter,
   barLabelText,
+  chartBoxBoxWidth,
+  chartBoxTotalWidth,
   ganttFinishIdName,
   hasActualDates,
   hasBaselineDates,
@@ -114,6 +120,7 @@ import {
   type GanttBarStyle,
   type GanttLabelFormat,
   type DisplayFormats,
+  type WbsChartBoxField,
   type WorkspacePresentation,
 } from "./workspace-presentation.js";
 
@@ -1062,12 +1069,12 @@ function bindWorkspaceEvents(container: HTMLElement): void {
       const expectedRevision = Number(form.dataset.wbsRevision ?? "");
       const rows = [...form.querySelectorAll<HTMLElement>("[data-wbs-milestone-row]")];
       const milestones: WorkspaceWbsMilestone[] = rows.map((row, index) => {
-        const field = (name: string): HTMLInputElement | null => row.querySelector<HTMLInputElement>(`[name="${name}"]`);
+        const field = (role: string): HTMLInputElement | null => row.querySelector<HTMLInputElement>(`[data-milestone-field="${role}"]`);
         return {
-          id: field("milestone_id")?.value.trim() ?? "",
-          name: field("milestone_name")?.value.trim() ?? "",
-          weight: Number(field("milestone_weight")?.value ?? ""),
-          completed: field("milestone_completed")?.checked ?? false,
+          id: field("id")?.value.trim() ?? "",
+          name: field("name")?.value.trim() ?? "",
+          weight: Number(field("weight")?.value ?? ""),
+          completed: field("completed")?.checked ?? false,
           sequenceNumber: index,
         };
       });
@@ -1534,7 +1541,16 @@ function bindWorkspaceEvents(container: HTMLElement): void {
       const form = target.closest<HTMLFormElement>("[data-wbs-milestones-form]");
       const body = form?.querySelector<HTMLElement>("[data-wbs-milestone-rows]");
       if (form && body) {
-        body.insertAdjacentHTML("beforeend", wbsMilestoneRowMarkup(state.locale, { id: "", name: "", weight: "1", completed: false }));
+        body.insertAdjacentHTML(
+          "beforeend",
+          wbsMilestoneRowMarkup(
+            state.locale,
+            { id: "", name: "", weight: "1", completed: false },
+            nextWbsMilestoneToken(body),
+            body.querySelectorAll("[data-wbs-milestone-row]").length + 1,
+          ),
+        );
+        renumberWbsMilestoneRows(body);
         const added = body.querySelector<HTMLElement>("[data-wbs-milestone-row]:last-child input");
         added?.focus();
         updateWbsMilestoneRollup(form);
@@ -1544,6 +1560,8 @@ function bindWorkspaceEvents(container: HTMLElement): void {
     if ("wbsMilestoneRemove" in target.dataset) {
       const form = target.closest<HTMLFormElement>("[data-wbs-milestones-form]");
       target.closest<HTMLElement>("[data-wbs-milestone-row]")?.remove();
+      const body = form?.querySelector<HTMLElement>("[data-wbs-milestone-rows]");
+      if (body) renumberWbsMilestoneRows(body);
       if (form) updateWbsMilestoneRollup(form);
       return;
     }
@@ -2281,7 +2299,7 @@ function activityMenuItems(
     contextItem(state, "edit.fill-down", ACTIVITY_CONTEXT_LABELS.fillDown, "fill", { shortcut: "Ctrl+E", disabled: true, reason: ACTIVITY_CONTEXT_REASONS.fillDown }),
     contextItem(state, "add", ACTIVITY_CONTEXT_LABELS.add, "plus", { shortcut: "Ins", disabled: !state.wbsNodes.length }),
     contextItem(state, "edit.delete", ACTIVITY_CONTEXT_LABELS.delete, "delete", { shortcut: "Del", disabled: editDisabled, reason: editReason }),
-    contextItem(state, "edit.dissolve", ACTIVITY_CONTEXT_LABELS.dissolve, "dissolve", { disabled: true, reason: ACTIVITY_CONTEXT_REASONS.dissolve }),
+    contextItem(state, "edit.dissolve", ACTIVITY_CONTEXT_LABELS.dissolve, "dissolve", { disabled: true, reason: dissolveContextReason(activityId, state.relationships) }),
     contextItem(state, "edit.renumber", ACTIVITY_CONTEXT_LABELS.renumber, "renumber", { disabled: true, reason: ACTIVITY_CONTEXT_REASONS.renumber }),
     contextItem(state, "edit.export-excel", ACTIVITY_CONTEXT_LABELS.exportExcel, "excel"),
     assignContextMenuItems(state, hasActivity, false),
@@ -2872,28 +2890,43 @@ function renderWbsChart(
     `--cp-wbs-font-family:${presentationFontFamily(wbs.fontFamily)}`,
     `--cp-wbs-font-size:${wbs.fontSize}px`,
   ].join(";");
+  // Help v26 gives each element in the chart box its own Width and Height and reports the sum of
+  // the Width column as Total Width (pages.txt:29789-29791). The box is stacked, so each line
+  // paints at its own width — the widest one sets the box's floor — while the total stays
+  // observable on the node so the dialog's read-out can be checked against the chart.
+  const chartTotal = chartBoxTotalWidth(wbs.chartBoxTemplate, wbs.chartBoxSizes);
+  const chartWidth = chartBoxBoxWidth(wbs.chartBoxTemplate, wbs.chartBoxSizes);
+  const chartBoxStyles = WBS_CHART_BOX_FIELDS.reduce((acc, field) => {
+    const size = wbs.chartBoxSizes[field] ?? DEFAULT_CHART_BOX_SIZES[field];
+    // Width is the element's own box (text wraps inside it) and Height is its floor, which
+    // is what Help's Width/Height columns mean for a painted line. The size is echoed as a
+    // data attribute so the saved template can be read back off the painted box.
+    acc[field] = `data-wbs-chart-size="${size.width}x${size.height}" style="width:${size.width}px;min-height:${size.height}px"`;
+    return acc;
+  }, {} as Record<WbsChartBoxField, string>);
   const cards = rows.map(({ node, depth, hasChildren, orphan }) => {
     const selected = selectedWbsId === node.id;
     const lines = wbs.chartBoxTemplate.map((field) => {
+      const box = `class="cp-wbs-chart-line${field === "code" ? " cp-wbs-chart-code" : ""}" data-wbs-chart-field="${field}" ${chartBoxStyles[field]}`;
       switch (field) {
         case "code":
-          return `<span class="cp-wbs-chart-code" data-wbs-chart-field="code">${escapeHtml(node.localCode)}</span>`;
+          return `<span ${box}>${escapeHtml(node.localCode)}</span>`;
         case "name":
-          return `<strong data-wbs-chart-field="name">${escapeHtml(node.name)}</strong>`;
+          return `<strong ${box}>${escapeHtml(node.name)}</strong>`;
         case "activities": {
           const count = counts.get(node.id) ?? 0;
-          return `<small data-wbs-chart-field="activities">${count} ${escapeHtml(uiText(locale, count === 1 ? "activity" : "activities", "فعالیت"))}</small>`;
+          return `<small ${box}>${count} ${escapeHtml(uiText(locale, count === 1 ? "activity" : "activities", "فعالیت"))}</small>`;
         }
         case "sequence":
-          return `<small data-wbs-chart-field="sequence">#${node.sequenceNumber}</small>`;
+          return `<small ${box}>#${node.sequenceNumber}</small>`;
         case "revision":
-          return `<small data-wbs-chart-field="revision">R${node.recordRevision}</small>`;
+          return `<small ${box}>R${node.recordRevision}</small>`;
         default:
           return "";
       }
     }).join("");
     return `<li class="cp-wbs-chart-item" role="treeitem" aria-level="${depth}" aria-selected="${selected}"${hasChildren ? ' aria-expanded="true"' : ""}>
-      <button type="button" class="cp-wbs-chart-node${selected ? " is-selected" : ""}${orphan ? " is-orphan" : ""}" data-wbs-id="${escapeAttribute(node.id)}" data-wbs-depth="${depth}" aria-current="${selected ? "true" : "false"}" style="margin-inline-start:${(depth - 1) * 22}px">${lines}</button>
+      <button type="button" class="cp-wbs-chart-node${selected ? " is-selected" : ""}${orphan ? " is-orphan" : ""}" data-wbs-id="${escapeAttribute(node.id)}" data-wbs-depth="${depth}" data-wbs-chart-total="${chartTotal}" data-wbs-chart-width="${chartWidth}" aria-current="${selected ? "true" : "false"}" style="margin-inline-start:${(depth - 1) * 22}px;--cp-wbs-chart-width:${chartWidth}px">${lines}</button>
     </li>`;
   }).join("");
   return `<div class="cp-wbs-chart" data-wbs-chart style="${escapeAttribute(surface)}"><ul class="cp-wbs-chart-list" role="tree" aria-label="${escapeAttribute(uiText(locale, "WBS chart", "نمودار WBS"))}">${cards}</ul></div>`;
@@ -3178,6 +3211,12 @@ export type WorkspaceRendererOptions = {
   onGanttDisplayToggle?: (kind: "baseline" | "progress-line" | "data-date-line", visible: boolean) => void;
   onGanttCommand?: (command: "bars" | "font-row" | "user-preferences") => void;
   onProjectSettings?: () => void;
+  /**
+   * The File > Page Setup record. Its Options tab steers the print through the
+   * stamps this render emits (Help pages.txt:33649-33682); the downloaded
+   * report never carries those stamps and is unaffected by design.
+   */
+  pageSetup?: PageSetup;
   /** Authoritative metadata row of the open project, when the server returned it. */
   projectSummary?: ProjectSummary | null;
   /** Stored cost-account hierarchy of the open project. */
@@ -3452,6 +3491,34 @@ export function renderMainWorkspace(container: HTMLElement, state: WorkspaceStat
   // reference stylesheet, so they must not widen the table either.
   const activityTableWidth =
     state.columns.reduce((total, column) => total + column.width, 0) + (lineNumbers ? 40 : 0);
+  // CB-31 — the Options tab's print choices become render-time stamps and
+  // nothing else: pageSetupCss stays byte-identical, so the downloaded report
+  // (whose generated DOM never carries these stamps) is untouched by design.
+  // Help pages.txt:33649-33682. These three are declared before the row render
+  // below because the group rows carry the break stamp.
+  const pageSetupOptions = options.pageSetup?.options;
+  const printMarks = resolvePageSetupPrint(pageSetupOptions);
+  const printGroupBreak = Boolean(pageSetupOptions?.breakPageEveryGroup);
+  // All Columns' registry-minus-chosen cells, and the Timescale Start/Finish window the
+  // printed axis carries (`:33650-33651`, `:33654-33658`); the named kinds resolve
+  // against the scheduled data the state holds, never against a guess.
+  const printColumns = printMarks.allColumns
+    ? printColumnsFor(state)
+    : { columns: state.columns as readonly WorkspaceColumn[], printOnlyIds: new Set<string>() };
+  let projectStartMs = Number.POSITIVE_INFINITY;
+  let projectFinishMs = Number.NEGATIVE_INFINITY;
+  for (const activity of state.activities) {
+    const startMs = activity.gantt ? Date.parse(activity.gantt.start) : Number.NaN;
+    const finishMs = activity.gantt ? Date.parse(activity.gantt.finish) : Number.NaN;
+    if (Number.isFinite(startMs) && startMs < projectStartMs) projectStartMs = startMs;
+    if (Number.isFinite(finishMs) && finishMs > projectFinishMs) projectFinishMs = finishMs;
+  }
+  const dataDateMs = options.dataDate ? Date.parse(options.dataDate) : Number.NaN;
+  const timescaleWindow = resolvePageSetupTimescaleWindow(pageSetupOptions, {
+    projectStartMs: Number.isFinite(projectStartMs) ? projectStartMs : null,
+    projectFinishMs: Number.isFinite(projectFinishMs) ? projectFinishMs : null,
+    dataDateMs: Number.isFinite(dataDateMs) ? dataDateMs : null,
+  });
   const treeGuides = buildWbsTreeGuides(displayRows);
   let activityLineNumber = 0;
   // Roving tabindex: the activity rows share one Tab stop, and the primary
@@ -3460,10 +3527,10 @@ export function renderMainWorkspace(container: HTMLElement, state: WorkspaceStat
     ?? displayRows.find((row) => row.kind === "activity")?.activity.id
     ?? null;
   const activityRowMarkup = displayRows.map((row, index) => {
-    if (row.kind === "wbs") return renderWbsGroupRow(row, state, stickyOffsets, presentation, t, treeGuides[index]);
-    if (row.kind === "fieldGroup") return renderFieldGroupRow(row, state, stickyOffsets, presentation, t, treeGuides[index]);
+    if (row.kind === "wbs") return renderWbsGroupRow(row, state, stickyOffsets, presentation, t, treeGuides[index], printGroupBreak, printColumns);
+    if (row.kind === "fieldGroup") return renderFieldGroupRow(row, state, stickyOffsets, presentation, t, treeGuides[index], printGroupBreak, printColumns);
     activityLineNumber += 1;
-    return renderActivityRow(row.activity, state, stickyOffsets, presentation, activityLineNumber, row.depth, treeColumnId, treeGuides[index], row.activity.id === tabbableRowId);
+    return renderActivityRow(row.activity, state, stickyOffsets, presentation, activityLineNumber, row.depth, treeColumnId, treeGuides[index], row.activity.id === tabbableRowId, printColumns);
   }).join("");
 
   const rail = {
@@ -3585,6 +3652,27 @@ export function renderMainWorkspace(container: HTMLElement, state: WorkspaceStat
     if (preservedPages.some((page) => page.node.contains(active))) pageFocus = active;
   }
 
+  // CB-31, continued: the bottom pane's surface key and the two root stamps.
+  const bottomPrintKey: PageSetupPrintKey | null =
+    bottomLayout === "trace-logic" ? "traceLogic"
+      : bottomLayout === "usage-profile" ? "profile"
+        : bottomLayout === "usage-spreadsheet" ? "spreadsheet"
+          : null;
+  // The root lookup and its writes are best-effort exactly the way the preserve
+  // pass above is (`querySelector?.`): a bare container that is not an element
+  // simply carries no root stamps. The real shell is always #workspace.
+  const workspaceRoot = container.closest?.<HTMLElement>("#workspace")
+    ?? (container.id === "workspace" ? container : null);
+  if (workspaceRoot) {
+    // Grid Lines (`:33663`) and Break Page Every Group (`:33680-33681`) stamp
+    // the workspace root, which survives innerHTML re-renders - set or clear
+    // every render so a cleared Options tab cannot leave a stale stamp behind.
+    if (printMarks.gridLines) workspaceRoot.removeAttribute?.("data-cubi-print-grid");
+    else workspaceRoot.setAttribute?.("data-cubi-print-grid", "off");
+    if (printGroupBreak) workspaceRoot.setAttribute?.("data-cubi-print-break-groups", "");
+    else workspaceRoot.removeAttribute?.("data-cubi-print-break-groups");
+  }
+
   container.innerHTML = `
     <section class="cp-workspace cp-p6-workspace" dir="${state.direction}" data-project="${escapeAttribute(state.context.project_id)}" data-active-menu="${state.activeMenu}" data-table-row-mode="${tablePresentation.rowHeightMode}" data-show-icons="${tablePresentation.showIcons}" data-line-numbers="${lineNumbers}" style="${escapeAttribute(presentationVars)}">
       <header class="cp-header">
@@ -3604,7 +3692,7 @@ export function renderMainWorkspace(container: HTMLElement, state: WorkspaceStat
               ${toolbarRails.floating}
               <div class="cp-layout-selector-host" data-layout-selector-host data-workspace-menu="schedule" role="region" aria-label="${escapeAttribute(uiText(state.locale, "Activities layout", "چیدمان فعالیت‌ها"))}"></div>
               <section class="cp-p6-split" data-panel-split data-top-layout="${topLayout}" data-split-key="${escapeAttribute(tableSplitKey)}" data-workspace-menu="schedule" style="--cp-split-table:${tableSplit.toFixed(2)}%">
-                <section id="cp-activity-grid" class="cp-panel cp-grid" ${!state.visiblePanels.activity_grid ? "hidden" : ""} data-workspace-menu="schedule" tabindex="-1">
+                <section id="cp-activity-grid" class="cp-panel cp-grid" ${!state.visiblePanels.activity_grid ? "hidden" : ""}${printMarks.activityTable ? "" : " data-print-include=\"off\""} data-workspace-menu="schedule" tabindex="-1">
                   <div class="cp-p6-grid-head">
                     <h2>${escapeHtml(t.activities)}</h2>
                     <div class="cp-p6-grid-actions" role="group" aria-label="${escapeAttribute(uiText(state.locale, "Activities toolbar", "نوار ابزار فعالیت‌ها"))}">
@@ -3627,25 +3715,25 @@ export function renderMainWorkspace(container: HTMLElement, state: WorkspaceStat
                   ${renderActivityExportDialog(activityCounts, t, state)}
                   <div class="cp-table-wrap">
                     <table role="grid" aria-label="${escapeAttribute(t.activities)}" aria-multiselectable="true" style="width:${activityTableWidth}px">
-                      <thead><tr role="row">${lineNumbers ? `<th role="columnheader" scope="col" class="cp-p6-line-number">#</th>` : ""}${state.columns.map((column) => `<th role="columnheader" scope="col" tabindex="-1" data-column-id="${escapeAttribute(column.id)}" data-column-type="${column.dataType}" data-column-alignment="${column.alignment}" data-column-pinned="${column.pinned}" data-column-frozen="${column.frozen}" class="cp-p6-column${column.pinned ? " is-pinned" : ""}${column.frozen ? " is-frozen" : ""}" style="width:${column.width}px;text-align:${column.alignment}${stickyOffsets.has(column.id) ? `;--cp-p6-sticky-offset:${stickyOffsets.get(column.id)}px` : ""}"><span class="cp-p6-column-label">${escapeHtml(localizeWorkspaceLabel(state.locale, column.label))}${column.formula ? `<span aria-label="${escapeAttribute(t.formulaColumn)}">ƒx</span>` : ""}</span><span class="cp-p6-column-resize" data-column-resize="${escapeAttribute(column.id)}" role="separator" aria-orientation="vertical" aria-label="${escapeAttribute(uiText(state.locale, `Resize ${localizeWorkspaceLabel(state.locale, column.label)} column`, `تغییر عرض ستون ${localizeWorkspaceLabel(state.locale, column.label)}`))}" aria-valuemin="${MIN_COLUMN_WIDTH}" aria-valuemax="${MAX_COLUMN_WIDTH}" aria-valuenow="${column.width}" tabindex="0" data-resize-handle="column"></span></th>`).join("")}<th role="columnheader" scope="col" class="cp-logic-column">${escapeHtml(t.predecessorsColumn)}</th><th role="columnheader" scope="col" class="cp-actions-column"></th></tr></thead>
-                      <tbody>${displayRows.length ? activityRowMarkup : `<tr role="row"><td role="gridcell" colspan="${Math.max(1, state.columns.length + 2 + (lineNumbers ? 1 : 0))}">${escapeHtml(state.activities.length ? t.noMatchingActivities : t.noActivities)}</td></tr>`}</tbody>
+                      <thead><tr role="row">${lineNumbers ? `<th role="columnheader" scope="col" class="cp-p6-line-number">#</th>` : ""}${printColumns.columns.map((column) => `<th role="columnheader" scope="col" tabindex="-1" data-column-id="${escapeAttribute(column.id)}" data-column-type="${column.dataType}" data-column-alignment="${column.alignment}" data-column-pinned="${column.pinned}" data-column-frozen="${column.frozen}" class="cp-p6-column${printColumns.printOnlyIds.has(column.id) ? " cp-print-only-column" : ""}${column.pinned ? " is-pinned" : ""}${column.frozen ? " is-frozen" : ""}" style="width:${column.width}px;text-align:${column.alignment}${stickyOffsets.has(column.id) ? `;--cp-p6-sticky-offset:${stickyOffsets.get(column.id)}px` : ""}"><span class="cp-p6-column-label">${escapeHtml(localizeWorkspaceLabel(state.locale, column.label))}${column.formula ? `<span aria-label="${escapeAttribute(t.formulaColumn)}">ƒx</span>` : ""}</span><span class="cp-p6-column-resize" data-column-resize="${escapeAttribute(column.id)}" role="separator" aria-orientation="vertical" aria-label="${escapeAttribute(uiText(state.locale, `Resize ${localizeWorkspaceLabel(state.locale, column.label)} column`, `تغییر عرض ستون ${localizeWorkspaceLabel(state.locale, column.label)}`))}" aria-valuemin="${MIN_COLUMN_WIDTH}" aria-valuemax="${MAX_COLUMN_WIDTH}" aria-valuenow="${column.width}" tabindex="0" data-resize-handle="column"></span></th>`).join("")}<th role="columnheader" scope="col" class="cp-logic-column">${escapeHtml(t.predecessorsColumn)}</th><th role="columnheader" scope="col" class="cp-actions-column"></th></tr></thead>
+                      <tbody>${displayRows.length ? activityRowMarkup : `<tr role="row"><td role="gridcell" colspan="${Math.max(1, printColumns.columns.length + 2 + (lineNumbers ? 1 : 0))}">${escapeHtml(state.activities.length ? t.noMatchingActivities : t.noActivities)}</td></tr>`}</tbody>
                     </table>
                   </div>
                 </section>
                 ${topLayout === "table-only" ? "" : `<div class="cp-p6-splitter" data-panel-splitter role="separator" aria-orientation="vertical" tabindex="0" aria-label="${escapeAttribute(topLayout === "activity-network" ? uiText(state.locale, "Resize table and Activity Network", "تغییر اندازهٔ جدول و شبکهٔ فعالیت‌ها") : uiText(state.locale, "Resize table and Gantt", "تغییر اندازهٔ جدول و گانت"))}" aria-valuemin="${MIN_TABLE_SPLIT}" aria-valuemax="${MAX_TABLE_SPLIT}" aria-valuenow="${tableSplit.toFixed(0)}" data-resize-handle="table-gantt"><span></span></div>
                 ${topLayout === "activity-network"
                   ? renderActivityNetwork(state.activities, state.relationships, state.locale, state.selectedActivityId, readNetworkZoom(networkZoomStorageKey(state)), networkZoomStorageKey(state))
-                  : `<section id="cp-gantt" class="cp-panel cp-gantt" ${!state.visiblePanels.gantt ? "hidden" : ""} data-workspace-menu="schedule" tabindex="-1">
+                  : `<section id="cp-gantt" class="cp-panel cp-gantt" ${!state.visiblePanels.gantt ? "hidden" : ""}${printMarks.ganttChart ? "" : " data-print-include=\"off\""} data-workspace-menu="schedule" tabindex="-1">
                   <div class="cp-p6-gantt-head">
                     <h2>${escapeHtml(t.gantt)}</h2>
                   </div>
-                  ${renderGantt(displayRows, state.relationships, state.ganttScale, state.calendarMode, scale, t, state.selectedActivityId, state.showGanttRelationships, presentation, state.locale, options.dataDate ?? null, state.projectCalendar, selectedActivityIdList(state))}
+                  ${renderGantt(displayRows, state.relationships, state.ganttScale, state.calendarMode, scale, t, state.selectedActivityId, state.showGanttRelationships, presentation, state.locale, options.dataDate ?? null, state.projectCalendar, selectedActivityIdList(state), printGroupBreak, timescaleWindow)}
                 </section>`}`}
               </section>
               ${renderP6ModuleStage(container, state, t, options)}
             </div>
             <div class="cp-details-splitter" data-details-splitter data-split-key="${escapeAttribute(detailsSplitKey)}" role="separator" aria-orientation="horizontal" tabindex="0" aria-label="${escapeAttribute(uiText(state.locale, "Resize activity area and details", "تغییر اندازهٔ ناحیهٔ فعالیت و جزئیات"))}" aria-valuemin="${MIN_DETAILS_SPLIT}" aria-valuemax="${MAX_DETAILS_SPLIT}" aria-valuenow="${detailsSplit.toFixed(0)}" data-resize-handle="details"><span></span></div>
-            <aside id="cp-details" class="cp-panel cp-details" ${detailsVisible ? "" : "hidden"} data-bottom-surface="${bottomLayout}" data-workspace-menu="project schedule progress resources cost documents reports control settings" aria-labelledby="${bottomLayoutHeading(bottomLayout)}">${renderBottomPaneContent(state, t, container, options)}</aside>
+            <aside id="cp-details" class="cp-panel cp-details" ${detailsVisible ? "" : "hidden"}${bottomPrintKey && !printMarks[bottomPrintKey] ? " data-print-include=\"off\"" : ""}${topLayout === "activity-network" && bottomLayout === "trace-logic" ? " data-print-break-before=\"page\"" : ""} data-bottom-surface="${bottomLayout}" data-workspace-menu="project schedule progress resources cost documents reports control settings" aria-labelledby="${bottomLayoutHeading(bottomLayout)}">${renderBottomPaneContent(state, t, container, options)}</aside>
           </main>
           <div class="cp-p6-drawer cp-p6-wbs-drawer" data-wbs-drawer hidden aria-label="${escapeAttribute(t.wbs)}">
             <div class="cp-p6-drawer-head"><strong>${escapeHtml(t.wbs)}</strong><button type="button" data-wbs-drawer-close title="${escapeAttribute(rail.close)}" aria-label="${escapeAttribute(rail.close)}">${workspaceIcon("close")}</button></div>
@@ -5357,9 +5445,31 @@ const ACTIVITY_CONTEXT_REASONS = {
   noSelection: { en: "This needs a selected activity row.", fa: "این فرمان یک ردیف فعالیت انتخاب‌شده می‌خواهد." },
   clipboard: { en: "Copy or cut an activity first; the clipboard is empty.", fa: "ابتدا فعالیتی را کپی یا برش کنید؛ کلیپ‌بورد خالی است." },
   fillDown: { en: "Fill Down needs editable table cells; CUBI edits each activity in Activity Details.", fa: "پرکردن به پایین به سلول‌های ویرایش‌پذیر نیاز دارد؛ CUBI هر فعالیت را در جزئیات فعالیت ویرایش می‌کند." },
-  dissolve: { en: "Dissolving a WBS band while keeping its activities has no server contract; move its activities and delete the band instead.", fa: "انحلال یک باند WBS با نگه‌داشتن فعالیت‌های آن قرارداد سمت سرور ندارد؛ فعالیت‌ها را منتقل و باند را حذف کنید." },
+  dissolve: { en: "Help's Dissolve deletes the selected activity and rejoins its predecessor to its successors; the server engine ships but its route is unreachable, so CUBI cannot run it yet.", fa: "Dissolve در Help فعالیت انتخاب‌شده را حذف و پیشین آن را به پسین‌هایش وصل می‌کند؛ موتور سمت سرور هست ولی مسیر HTTP آن در دسترس نیست، پس CUBI هنوز این فرمان را اجرا نمی‌کند." },
+  // Help pages.txt:11287-11288: "You cannot dissolve an activity unless it has a predecessor
+  // and successor", which is the same rule the command's enablement states at :2924-2926. The
+  // context menu names the missing half off the loaded relationship rows.
+  dissolveNoPredecessor: { en: "Dissolve needs an activity with a predecessor; this row has none.", fa: "انحلال فعالیتی با پیش‌نیاز می‌خواهد؛ این ردیف پیش‌نیاز ندارد." },
+  dissolveNoSuccessor: { en: "Dissolve needs an activity with a successor; this row has none.", fa: "انحلال فعالیتی با پس‌نیاز می‌خواهد؛ این ردیف پس‌نیاز ندارد." },
   renumber: { en: "Activity identifiers are assigned by the project service; bulk renumbering has no server contract.", fa: "شناسهٔ فعالیت‌ها را سرویس پروژه تعیین می‌کند؛ شماره‌گذاری دوبارهٔ گروهی قرارداد سمت سرور ندارد." },
 } as const;
+
+/**
+ * CB-32: the Dissolve row states Help's own refusal for the row under the pointer before it
+ * states the server cause, so a row that Help would leave disabled says why Help leaves it
+ * disabled (pages.txt:11287-11288) and a row Help would enable says what CUBI still lacks.
+ * The command stays disabled either way: dissolve_routes.py cannot answer a served path.
+ */
+function dissolveContextReason(
+  activityId: string | undefined,
+  relationships: readonly WorkspaceRelationshipRow[],
+): { en: string; fa: string } {
+  const refusal = dissolveRefusal(activityId, relationships);
+  if (refusal === "NO_ACTIVITY") return ACTIVITY_CONTEXT_REASONS.noSelection;
+  if (refusal === "NO_PREDECESSOR") return ACTIVITY_CONTEXT_REASONS.dissolveNoPredecessor;
+  if (refusal === "NO_SUCCESSOR") return ACTIVITY_CONTEXT_REASONS.dissolveNoSuccessor;
+  return ACTIVITY_CONTEXT_REASONS.dissolve;
+}
 
 function contextMenuText(label: { en: string; fa: string }, locale: string): string {
   return uiText(locale, label.en, label.fa);
@@ -5432,6 +5542,57 @@ function markFilterHighlights(container: HTMLElement, application: ActivityFilte
   container.querySelectorAll<HTMLElement>("[data-gantt-activity-id]").forEach((row) => mark(row, row.dataset.ganttActivityId));
 }
 
+/**
+ * CB-31 — All Columns (`pages.txt:33662`, "Mark to include all columns on the printed
+ * layout"): the registry columns the layout does not carry, synthesized the way
+ * setP6Presentation builds the chosen ones but appended after them in registry order,
+ * aligned "start", and present only for paper - the `.cp-print-only-column` cells are a
+ * screen-none rule in styles.css. Values the workspace read does not return print "—",
+ * never a guess.
+ */
+type PrintColumns = {
+  /** Chosen columns first, then the print-only ones. */
+  columns: readonly WorkspaceColumn[];
+  printOnlyIds: ReadonlySet<string>;
+};
+
+const EMPTY_PRINT_ONLY_IDS: ReadonlySet<string> = new Set();
+
+function printColumnsFor(state: WorkspaceState): PrintColumns {
+  if (!state.p6FieldRegistry) return { columns: state.columns, printOnlyIds: new Set() };
+  const chosen = new Set(state.columns.map((column) => column.id));
+  const printOnly = state.p6FieldRegistry.fields
+    .filter((field) => !chosen.has(field.field_id))
+    .map((field) => ({
+      id: field.field_id,
+      label: field.display_name,
+      dataType: toWorkspaceColumnDataType(field.data_type),
+      unit: field.unit ?? null,
+      editable: false,
+      formula: field.formula ?? null,
+      width: 120,
+      alignment: "start" as const,
+      pinned: false,
+      frozen: false,
+    }));
+  return {
+    columns: [...state.columns, ...printOnly],
+    printOnlyIds: new Set(printOnly.map((column) => column.id)),
+  };
+}
+
+/**
+ * CB-31 — the printed timescale window (`:33650-33651`, `:33654-33658`) clipped to the
+ * drawn axis: a bound outside the scheduled data trims to its edge instead of inventing
+ * empty paper, and a window that contains no drawn time keeps the single board.
+ */
+function clipGanttScale(scale: GanttScale, window: PageSetupTimescaleWindow): GanttScale | null {
+  const startMs = Math.max(scale.startMs, window.start ? window.start.ms : scale.startMs);
+  const endMs = Math.min(scale.endMs, window.finish ? window.finish.ms : scale.endMs);
+  if (!(endMs > startMs)) return null;
+  return { startMs, endMs, rangeMs: endMs - startMs };
+}
+
 function renderActivityRow(
   activity: WorkspaceActivityRow,
   state: WorkspaceState,
@@ -5442,6 +5603,7 @@ function renderActivityRow(
   treeColumnId: string | null = null,
   guide: WbsTreeGuide = { depth: indentDepth, rails: [], lastChild: true, hasChildren: false, collapsed: false },
   tabbable = true,
+  printColumns?: PrintColumns,
 ): string {
   const selected = selectedActivityIdList(state).includes(activity.id);
   const predecessors = predecessorSummary(activity.id, state);
@@ -5451,7 +5613,9 @@ function renderActivityRow(
     : null;
   const rowIcon = showIcons ? activityTypeIcon(activity) : "";
   const formatContext = cellFormatContext(state, presentation);
-  const cells = state.columns.map((column) => {
+  const gridColumns = printColumns ? printColumns.columns : state.columns;
+  const printOnlyIds = printColumns ? printColumns.printOnlyIds : EMPTY_PRINT_ONLY_IDS;
+  const cells = gridColumns.map((column) => {
     const value = renderCell(column, activity, state.calendarMode, formatContext);
     const isTree = column.id === treeColumnId;
     const content = isTree
@@ -5465,7 +5629,7 @@ function renderActivityRow(
       )
       : value;
     const treeColor = isTree ? `;--cp-wbs-level:${wbsLevelColor(presentation.wbs, branchLevel(guide))}` : "";
-    return `<td role="gridcell" data-column-id="${escapeAttribute(column.id)}" data-column-type="${column.dataType}" data-column-alignment="${column.alignment}" data-column-pinned="${column.pinned}" data-column-frozen="${column.frozen}" class="cp-p6-column${isTree ? " cp-p6-tree-cell" : ""}${column.pinned ? " is-pinned" : ""}${column.frozen ? " is-frozen" : ""}" style="text-align:${column.alignment};width:${column.width}px${treeColor}${stickyOffsets.has(column.id) ? `;--cp-p6-sticky-offset:${stickyOffsets.get(column.id)}px` : ""}">${content}</td>`;
+    return `<td role="gridcell" data-column-id="${escapeAttribute(column.id)}" data-column-type="${column.dataType}" data-column-alignment="${column.alignment}" data-column-pinned="${column.pinned}" data-column-frozen="${column.frozen}" class="cp-p6-column${printOnlyIds.has(column.id) ? " cp-print-only-column" : ""}${isTree ? " cp-p6-tree-cell" : ""}${column.pinned ? " is-pinned" : ""}${column.frozen ? " is-frozen" : ""}" style="text-align:${column.alignment};width:${column.width}px${treeColor}${stickyOffsets.has(column.id) ? `;--cp-p6-sticky-offset:${stickyOffsets.get(column.id)}px` : ""}">${content}</td>`;
   }).join("");
   const lineNumberCell = presentation.table.lineNumbers
     ? `<td role="gridcell" class="cp-p6-line-number">${rowNumber}</td>`
@@ -5485,6 +5649,8 @@ function renderFieldGroupRow(
   presentation: WorkspacePresentation,
   t: WorkspaceLabels,
   guide: WbsTreeGuide,
+  printGroupBreak = false,
+  printColumns?: PrintColumns,
 ): string {
   const nameColumnId = state.columns.find((column) => column.id === "activity_name" || column.id === "activity.name")?.id ?? null;
   const treeColumnId = state.columns.find((column) => column.id === "activity_id" || column.id === "activity.id")?.id
@@ -5508,7 +5674,9 @@ function renderFieldGroupRow(
   // room to show a long status or code without clipping.
   const toggleMarkup = `<button type="button" class="cp-p6-wbs-toggle" data-band-toggle="${escapeAttribute(row.bandKey)}" aria-expanded="${row.collapsed ? "false" : "true"}" title="${escapeAttribute(toggleTitle)}">${row.collapsed ? "+" : "−"}</button>`;
   const labelMarkup = `<span class="cp-p6-group-cell"><span class="cp-p6-group-label" data-group-field="${escapeAttribute(row.fieldId)}">${escapeHtml(row.label)}</span><span class="cp-p6-group-count" title="${escapeAttribute(uiText(state.locale, `${count} activities`, `${count} فعالیت`))}">(${count})</span></span>`;
-  const cells = state.columns.map((column) => {
+  const gridColumns = printColumns ? printColumns.columns : state.columns;
+  const printOnlyIds = printColumns ? printColumns.printOnlyIds : EMPTY_PRINT_ONLY_IDS;
+  const cells = gridColumns.map((column) => {
     const last = column.id.split(".").pop() ?? column.id;
     const isStart = last === "start";
     const isFinish = last === "finish";
@@ -5535,7 +5703,7 @@ function renderFieldGroupRow(
       content = `${row.summary.progressPercent}%`;
       derived = true;
     }
-    return `<td role="gridcell" data-column-id="${escapeAttribute(column.id)}" data-column-type="${column.dataType}" data-column-alignment="${column.alignment}" data-column-pinned="${column.pinned}" data-column-frozen="${column.frozen}"${derived ? ` data-rollup="display" title="${escapeAttribute(rollupTitle)}"` : ""} class="cp-p6-column cp-p6-wbs-cell-td${isTree ? " cp-p6-tree-cell" : ""}${column.pinned ? " is-pinned" : ""}${column.frozen ? " is-frozen" : ""}" style="text-align:${column.alignment};width:${column.width}px${stickyOffsets.has(column.id) ? `;--cp-p6-sticky-offset:${stickyOffsets.get(column.id)}px` : ""}">${content}</td>`;
+    return `<td role="gridcell" data-column-id="${escapeAttribute(column.id)}" data-column-type="${column.dataType}" data-column-alignment="${column.alignment}" data-column-pinned="${column.pinned}" data-column-frozen="${column.frozen}"${derived ? ` data-rollup="display" title="${escapeAttribute(rollupTitle)}"` : ""} class="cp-p6-column cp-p6-wbs-cell-td${printOnlyIds.has(column.id) ? " cp-print-only-column" : ""}${isTree ? " cp-p6-tree-cell" : ""}${column.pinned ? " is-pinned" : ""}${column.frozen ? " is-frozen" : ""}" style="text-align:${column.alignment};width:${column.width}px${stickyOffsets.has(column.id) ? `;--cp-p6-sticky-offset:${stickyOffsets.get(column.id)}px` : ""}">${content}</td>`;
   }).join("");
   const lineNumberCell = presentation.table.lineNumbers ? `<td role="gridcell" class="cp-p6-line-number"></td>` : "";
   const levelColor = wbsLevelColor(presentation.wbs, row.depth);
@@ -5547,7 +5715,7 @@ function renderFieldGroupRow(
     `--cp-wbs-font-size:${presentation.wbs.fontSize}px`,
     `--cp-wbs-row-height:${presentation.wbs.rowHeight}px`,
   ].join(";");
-  return `<tr role="row" data-field-group-row="${escapeAttribute(row.bandKey)}" data-group-field="${escapeAttribute(row.fieldId)}" data-group-level="${row.level}" data-group-value="${escapeAttribute(row.valueKey)}" data-band-depth="${row.depth}" data-band-collapsed="${row.collapsed}" tabindex="0" aria-label="${escapeAttribute(`${fieldLabel}: ${row.label}`)}" aria-expanded="${row.collapsed ? "false" : "true"}" class="cp-p6-wbs-band cp-p6-tree-band cp-p6-field-band${row.collapsed ? " is-collapsed" : ""}" style="${escapeAttribute(bandStyle)}">${lineNumberCell}${cells}<td class="cp-logic-column"></td><td class="cp-actions-column"></td></tr>`;
+  return `<tr role="row"${printGroupBreak ? " data-print-group-break=\"first\"" : ""} data-field-group-row="${escapeAttribute(row.bandKey)}" data-group-field="${escapeAttribute(row.fieldId)}" data-group-level="${row.level}" data-group-value="${escapeAttribute(row.valueKey)}" data-band-depth="${row.depth}" data-band-collapsed="${row.collapsed}" tabindex="0" aria-label="${escapeAttribute(`${fieldLabel}: ${row.label}`)}" aria-expanded="${row.collapsed ? "false" : "true"}" class="cp-p6-wbs-band cp-p6-tree-band cp-p6-field-band${row.collapsed ? " is-collapsed" : ""}" style="${escapeAttribute(bandStyle)}">${lineNumberCell}${cells}<td class="cp-logic-column"></td><td class="cp-actions-column"></td></tr>`;
 }
 
 /** A leaf activity belongs to the branch one level above its indent. */
@@ -5562,6 +5730,8 @@ function renderWbsGroupRow(
   presentation: WorkspacePresentation,
   t: WorkspaceLabels,
   guide: WbsTreeGuide,
+  printGroupBreak = false,
+  printColumns?: PrintColumns,
 ): string {
   const treeColumnId = state.columns.find((column) => column.id === "activity_id" || column.id === "activity.id")?.id
     ?? state.columns.find((column) => column.id === "activity_name" || column.id === "activity.name")?.id
@@ -5581,7 +5751,9 @@ function renderWbsGroupRow(
   const codeMarkup = bandLabels.code
     ? `<span class="cp-p6-wbs-code">${escapeHtml(row.node.localCode)}</span>`
     : "";
-  const cells = state.columns.map((column) => {
+  const gridColumns = printColumns ? printColumns.columns : state.columns;
+  const printOnlyIds = printColumns ? printColumns.printOnlyIds : EMPTY_PRINT_ONLY_IDS;
+  const cells = gridColumns.map((column) => {
     const last = column.id.split(".").pop() ?? column.id;
     const isStart = last === "start";
     const isFinish = last === "finish";
@@ -5612,7 +5784,7 @@ function renderWbsGroupRow(
       content = `${row.summary.progressPercent}%`;
       derived = true;
     }
-    return `<td role="gridcell" data-column-id="${escapeAttribute(column.id)}" data-column-type="${column.dataType}" data-column-alignment="${column.alignment}" data-column-pinned="${column.pinned}" data-column-frozen="${column.frozen}"${derived ? ` data-rollup="display" title="${escapeAttribute(rollupTitle)}"` : ""} class="cp-p6-column cp-p6-wbs-cell-td${isTree ? " cp-p6-tree-cell" : ""}${column.pinned ? " is-pinned" : ""}${column.frozen ? " is-frozen" : ""}" style="text-align:${column.alignment};width:${column.width}px${stickyOffsets.has(column.id) ? `;--cp-p6-sticky-offset:${stickyOffsets.get(column.id)}px` : ""}">${content}</td>`;
+    return `<td role="gridcell" data-column-id="${escapeAttribute(column.id)}" data-column-type="${column.dataType}" data-column-alignment="${column.alignment}" data-column-pinned="${column.pinned}" data-column-frozen="${column.frozen}"${derived ? ` data-rollup="display" title="${escapeAttribute(rollupTitle)}"` : ""} class="cp-p6-column cp-p6-wbs-cell-td${printOnlyIds.has(column.id) ? " cp-print-only-column" : ""}${isTree ? " cp-p6-tree-cell" : ""}${column.pinned ? " is-pinned" : ""}${column.frozen ? " is-frozen" : ""}" style="text-align:${column.alignment};width:${column.width}px${stickyOffsets.has(column.id) ? `;--cp-p6-sticky-offset:${stickyOffsets.get(column.id)}px` : ""}">${content}</td>`;
   }).join("");
   const lineNumberCell = presentation.table.lineNumbers ? `<td role="gridcell" class="cp-p6-line-number"></td>` : "";
   const levelColor = wbsLevelColor(presentation.wbs, row.depth);
@@ -5624,7 +5796,7 @@ function renderWbsGroupRow(
     `--cp-wbs-font-size:${presentation.wbs.fontSize}px`,
     `--cp-wbs-row-height:${presentation.wbs.rowHeight}px`,
   ].join(";");
-  return `<tr role="row" data-wbs-row="${escapeAttribute(row.wbsId)}" data-band-key="${escapeAttribute(row.bandKey)}" data-wbs-level="${Math.min(6, row.depth + 1)}" data-wbs-depth="${row.depth}" data-wbs-collapsed="${row.collapsed}" tabindex="0" aria-label="${escapeAttribute(`${row.node.localCode} ${row.node.name}`)}" aria-expanded="${row.collapsed ? "false" : "true"}" class="cp-p6-wbs-band cp-p6-tree-band${row.collapsed ? " is-collapsed" : ""}" style="${escapeAttribute(bandStyle)}">${lineNumberCell}${cells}<td class="cp-logic-column"></td><td class="cp-actions-column"></td></tr>`;
+  return `<tr role="row"${printGroupBreak ? " data-print-group-break=\"first\"" : ""} data-wbs-row="${escapeAttribute(row.wbsId)}" data-band-key="${escapeAttribute(row.bandKey)}" data-wbs-level="${Math.min(6, row.depth + 1)}" data-wbs-depth="${row.depth}" data-wbs-collapsed="${row.collapsed}" tabindex="0" aria-label="${escapeAttribute(`${row.node.localCode} ${row.node.name}`)}" aria-expanded="${row.collapsed ? "false" : "true"}" class="cp-p6-wbs-band cp-p6-tree-band${row.collapsed ? " is-collapsed" : ""}" style="${escapeAttribute(bandStyle)}">${lineNumberCell}${cells}<td class="cp-logic-column"></td><td class="cp-actions-column"></td></tr>`;
 }
 
 function activityTypeKind(activity: WorkspaceActivityRow): "milestone" | "summary" | "loe" | "task" {
@@ -5912,6 +6084,8 @@ function renderGantt(
   dataDate: string | null = null,
   projectCalendar: WorkspaceProjectCalendar | null = null,
   selectedActivityIds?: readonly string[],
+  printGroupBreak = false,
+  printWindow: PageSetupTimescaleWindow | null = null,
 ): string {
   if (!rows.length) {
     return `<div class="cp-gantt-placeholder" role="img" aria-label="${escapeAttribute(t.gantt)}">${escapeHtml(t.noSchedule)}</div>`;
@@ -5921,6 +6095,12 @@ function renderGantt(
   // under a neutral axis instead of being replaced by a "no schedule" claim.
   const hasTimeline = scale !== null;
   const viewScale: GanttScale = scale ?? { startMs: 0, endMs: 1, rangeMs: 1 };
+  // CB-31 — the Timescale Start/Finish window (Help `:33650-33651`, `:33654-33658`)
+  // bounds the PRINTED axis to a date range without filtering rows: when the Options
+  // tab sets one, the printed board is a second pass over the same rows with the scale
+  // clipped to the window, and the screen board keeps the full scale. The two swap by
+  // media query in styles.css; without a window the markup is exactly one board.
+  const windowedScale = scale !== null && printWindow ? clipGanttScale(scale, printWindow) : null;
   // Every derived value on the chart — band rollups, bar duration labels — is
   // printed with the same preferences the table uses.
   const formatContext = cellFormatContextFrom(presentation.formats, projectCalendar?.factors ?? null);
@@ -6124,9 +6304,14 @@ function renderGantt(
     : "";
   const legendTop = gantt.legend.visible && gantt.legend.position === "top" ? legend : "";
   const legendBottom = gantt.legend.visible && gantt.legend.position === "bottom" ? legend : "";
-  const rowsMarkup = renderGanttRows(rows, barById, activityById, presentation, rowHeight, rowMetrics, selectedActivityId, t, locale, viewScale, calendarMode, selectedActivityIds ? new Set(selectedActivityIds) : null, showRelationships, formatContext);
+  const rowsMarkup = renderGanttRows(rows, barById, activityById, presentation, rowHeight, rowMetrics, selectedActivityId, t, locale, viewScale, calendarMode, selectedActivityIds ? new Set(selectedActivityIds) : null, showRelationships, formatContext, printGroupBreak);
 
-  return `<div class="cp-gantt-board" role="region" aria-label="${escapeAttribute(t.gantt)}" data-gantt-scale-mode="${ganttScale}" data-bar-labels="${gantt.showBarLabels}" style="--cp-gantt-row-height:${rowHeight}px;--cp-gantt-rows-height:${rowsHeight}px;--cp-gantt-content-width:${contentWidth}px;--cp-bar-label-size:${gantt.labelFontSize}px;--cp-bar-label-color:${gantt.labelColor}">${toolbar}${legendTop}<div class="cp-gantt-chart" style="--cp-gantt-rows:${rows.length}" data-gantt-rows="${rows.length}">${axis}<div class="cp-gantt-body" data-gantt-body="${rows.length}" style="height:${rowsHeight}px">${nonWorkingLayer}${gridLines || minorVertical ? `<div class="cp-gantt-grid" aria-hidden="true">${gridLines}${minorVertical}</div>` : ""}${horizontalSight.length ? `<div class="cp-gantt-sight-lines" aria-hidden="true">${horizontalSight.join("")}</div>` : ""}${rowsMarkup}${progressLine}${dataDateLine}${linkSvg}${lagBadges}</div>${legendBottom}</div></div>`;
+  const board = `<div class="cp-gantt-board" role="region" aria-label="${escapeAttribute(t.gantt)}" data-gantt-scale-mode="${ganttScale}" data-bar-labels="${gantt.showBarLabels}" style="--cp-gantt-row-height:${rowHeight}px;--cp-gantt-rows-height:${rowsHeight}px;--cp-gantt-content-width:${contentWidth}px;--cp-bar-label-size:${gantt.labelFontSize}px;--cp-bar-label-color:${gantt.labelColor}">${toolbar}${legendTop}<div class="cp-gantt-chart" style="--cp-gantt-rows:${rows.length}" data-gantt-rows="${rows.length}">${axis}<div class="cp-gantt-body" data-gantt-body="${rows.length}" style="height:${rowsHeight}px">${nonWorkingLayer}${gridLines || minorVertical ? `<div class="cp-gantt-grid" aria-hidden="true">${gridLines}${minorVertical}</div>` : ""}${horizontalSight.length ? `<div class="cp-gantt-sight-lines" aria-hidden="true">${horizontalSight.join("")}</div>` : ""}${rowsMarkup}${progressLine}${dataDateLine}${linkSvg}${lagBadges}</div>${legendBottom}</div></div>`;
+  if (!windowedScale) return board;
+  // The windowed twin recomputes every bar, tick, link and sight line against the
+  // clipped scale; the copy stays out of the screen and the original out of the print.
+  const printBoard = renderGantt(rows, relationships, ganttScale, calendarMode, windowedScale, t, selectedActivityId, showRelationships, presentation, locale, dataDate, projectCalendar, selectedActivityIds, printGroupBreak);
+  return `<div class="cp-gantt-print-window has-print-window"><div class="cp-gantt-screen-layer">${board}</div><div class="cp-gantt-print-layer">${printBoard}</div></div>`;
 }
 
 function renderGanttRows(
@@ -6144,6 +6329,7 @@ function renderGanttRows(
   selectedIds: ReadonlySet<string> | null = null,
   showRelationships = false,
   formatContext: CellFormatContext | null = null,
+  printGroupBreak = false,
 ): string {
   const labelFormat = ganttLabelFormat(calendarMode, locale, formatContext);
   return rows.map((row, index) => {
@@ -6153,10 +6339,10 @@ function renderGanttRows(
     const groupEnd = !next || next.depth < row.depth || (isWorkspaceBandRow(row) && next.depth <= row.depth);
     const metric = rowMetrics[index];
     if (row.kind === "wbs") {
-      return renderGanttWbsRow(row, presentation, t, locale, scale, calendarMode, groupEnd, Math.max(14, (metric?.height ?? presentation.wbs.rowHeight) - 1), labelFormat);
+      return renderGanttWbsRow(row, presentation, t, locale, scale, calendarMode, groupEnd, Math.max(14, (metric?.height ?? presentation.wbs.rowHeight) - 1), labelFormat, printGroupBreak);
     }
     if (row.kind === "fieldGroup") {
-      return renderGanttFieldGroupRow(row, presentation, locale, scale, calendarMode, groupEnd, Math.max(14, (metric?.height ?? presentation.wbs.rowHeight) - 1), labelFormat);
+      return renderGanttFieldGroupRow(row, presentation, locale, scale, calendarMode, groupEnd, Math.max(14, (metric?.height ?? presentation.wbs.rowHeight) - 1), labelFormat, printGroupBreak);
     }
     return renderGanttActivityRow(row.activity, barById.get(row.activity.id), activityById, presentation, metric?.height ?? rowHeight, selectedActivityId, t, locale, scale, calendarMode, row.depth, groupEnd, selectedIds, showRelationships, labelFormat);
   }).join("");
@@ -6246,6 +6432,7 @@ function renderGanttWbsRow(
   groupEnd: boolean,
   rowHeight: number,
   labelFormat: GanttLabelFormat = {},
+  printGroupBreak = false,
 ): string {
   const title = uiText(
     locale,
@@ -6268,7 +6455,7 @@ function renderGanttWbsRow(
   const color = wbsLevelColor(presentation.wbs, row.depth);
   // The group row uses the band height, so it stays level with the table band
   // even when the band typography needs a taller row.
-  return `<div class="cp-gantt-row cp-gantt-group-row${groupEnd ? " is-group-end" : ""}" data-gantt-wbs-id="${escapeAttribute(row.wbsId)}" data-gantt-depth="${row.depth}" tabindex="-1" data-wbs-level="${Math.min(6, row.depth + 1)}" style="--cp-wbs-level:${color};--cp-gantt-row-height:${rowHeight}px" aria-label="${escapeAttribute(title)}"><div class="cp-gantt-track">${bar}</div></div>`;
+  return `<div class="cp-gantt-row cp-gantt-group-row${groupEnd ? " is-group-end" : ""}"${printGroupBreak ? " data-print-group-break=\"first\"" : ""} data-gantt-wbs-id="${escapeAttribute(row.wbsId)}" data-gantt-depth="${row.depth}" tabindex="-1" data-wbs-level="${Math.min(6, row.depth + 1)}" style="--cp-wbs-level:${color};--cp-gantt-row-height:${rowHeight}px" aria-label="${escapeAttribute(title)}"><div class="cp-gantt-track">${bar}</div></div>`;
 }
 
 function fieldGroupSummaryLabelText(field: GanttBarStyle["labelField"], row: WorkspaceFieldGroupRow, format: GanttLabelFormat = {}): string {
@@ -6299,6 +6486,7 @@ function renderGanttFieldGroupRow(
   groupEnd: boolean,
   rowHeight: number,
   labelFormat: GanttLabelFormat = {},
+  printGroupBreak = false,
 ): string {
   const fieldLabel = groupFieldLabel(row.fieldId, locale);
   const title = `${fieldLabel}: ${row.label} — ` + (locale.toLowerCase().startsWith("fa")
@@ -6318,7 +6506,7 @@ function renderGanttFieldGroupRow(
     title,
   );
   const color = wbsLevelColor(presentation.wbs, row.depth);
-  return `<div class="cp-gantt-row cp-gantt-group-row cp-gantt-field-group-row${groupEnd ? " is-group-end" : ""}" data-gantt-field-group="${escapeAttribute(row.bandKey)}" data-group-field="${escapeAttribute(row.fieldId)}" data-gantt-depth="${row.depth}" tabindex="-1" data-wbs-level="${Math.min(6, row.depth + 1)}" style="--cp-wbs-level:${color};--cp-gantt-row-height:${rowHeight}px" aria-label="${escapeAttribute(title)}"><div class="cp-gantt-track">${bar}</div></div>`;
+  return `<div class="cp-gantt-row cp-gantt-group-row cp-gantt-field-group-row${groupEnd ? " is-group-end" : ""}"${printGroupBreak ? " data-print-group-break=\"first\"" : ""} data-gantt-field-group="${escapeAttribute(row.bandKey)}" data-group-field="${escapeAttribute(row.fieldId)}" data-gantt-depth="${row.depth}" tabindex="-1" data-wbs-level="${Math.min(6, row.depth + 1)}" style="--cp-wbs-level:${color};--cp-gantt-row-height:${rowHeight}px" aria-label="${escapeAttribute(title)}"><div class="cp-gantt-track">${bar}</div></div>`;
 }
 
 function renderGanttActivityRow(
@@ -6445,15 +6633,37 @@ const WBS_DETAIL_TABS = [
 function wbsMilestoneRowMarkup(
   locale: WorkspaceState["locale"],
   item: { id: string; name: string; weight: string; completed: boolean },
+  token: number,
+  ordinal: number,
 ): string {
-  return `<tr data-wbs-milestone-row>
-    <td></td>
-    <td><input name="milestone_id" maxlength="80" value="${escapeAttribute(item.id)}" required autocomplete="off"></td>
-    <td><input name="milestone_name" maxlength="180" value="${escapeAttribute(item.name)}" required autocomplete="off"></td>
-    <td><input name="milestone_weight" type="number" min="0.01" step="0.01" value="${escapeAttribute(item.weight)}" required></td>
-    <td><input name="milestone_completed" type="checkbox"${item.completed ? " checked" : ""}></td>
+  // One name per row, and a role attribute for the readers. A browser that puts a form back after a
+  // reload matches fields by `name` only, so rows that share `milestone_id` come back holding one
+  // remembered value in every slot (measured three times on the served build for CB-28). Nothing in
+  // this editor reads FormData, so the readers select by role inside the row and never by name.
+  return `<tr data-wbs-milestone-row data-milestone-token="${token}">
+    <td data-milestone-ordinal>${ordinal}</td>
+    <td><input data-milestone-field="id" name="milestone_id_${token}" maxlength="80" value="${escapeAttribute(item.id)}" required autocomplete="off"></td>
+    <td><input data-milestone-field="name" name="milestone_name_${token}" maxlength="180" value="${escapeAttribute(item.name)}" required autocomplete="off"></td>
+    <td><input data-milestone-field="weight" name="milestone_weight_${token}" type="number" min="0.01" step="0.01" value="${escapeAttribute(item.weight)}" required></td>
+    <td><input data-milestone-field="completed" name="milestone_completed_${token}" type="checkbox"${item.completed ? " checked" : ""}></td>
     <td><button type="button" data-wbs-milestone-remove aria-label="${escapeAttribute(uiText(locale, "Remove milestone", "حذف نقطه عطف"))}">${workspaceIcon("close")}</button></td>
   </tr>`;
+}
+
+/** Tokens are handed out once per form and never reused, so a removed row cannot free a name for a later row to inherit. */
+function nextWbsMilestoneToken(body: HTMLElement): number {
+  return [...body.querySelectorAll<HTMLElement>("[data-milestone-token]")].reduce(
+    (highest, row) => Math.max(highest, Number(row.dataset.milestoneToken ?? 0) + 1),
+    0,
+  );
+}
+
+/** The ordinal column is the row's position, so Add and Remove renumber it rather than leaving stale counts. */
+function renumberWbsMilestoneRows(body: HTMLElement): void {
+  [...body.querySelectorAll<HTMLElement>("[data-wbs-milestone-row]")].forEach((row, index) => {
+    const cell = row.querySelector<HTMLElement>("[data-milestone-ordinal]");
+    if (cell) cell.textContent = String(index + 1);
+  });
 }
 
 /** Mirrors the server's weighted roll-up from the editor's current values. */
@@ -6462,10 +6672,10 @@ function updateWbsMilestoneRollup(form: HTMLElement): void {
   if (!host) return;
   const rows = [...form.querySelectorAll<HTMLElement>("[data-wbs-milestone-row]")];
   const milestones: WorkspaceWbsMilestone[] = rows.map((row, index) => ({
-    id: row.querySelector<HTMLInputElement>('[name="milestone_id"]')?.value.trim() ?? "",
-    name: row.querySelector<HTMLInputElement>('[name="milestone_name"]')?.value.trim() ?? "",
-    weight: Number(row.querySelector<HTMLInputElement>('[name="milestone_weight"]')?.value ?? "0"),
-    completed: row.querySelector<HTMLInputElement>('[name="milestone_completed"]')?.checked ?? false,
+    id: row.querySelector<HTMLInputElement>('[data-milestone-field="id"]')?.value.trim() ?? "",
+    name: row.querySelector<HTMLInputElement>('[data-milestone-field="name"]')?.value.trim() ?? "",
+    weight: Number(row.querySelector<HTMLInputElement>('[data-milestone-field="weight"]')?.value ?? "0"),
+    completed: row.querySelector<HTMLInputElement>('[data-milestone-field="completed"]')?.checked ?? false,
     sequenceNumber: index,
   }));
   const total = milestones.reduce((sum, item) => sum + (Number.isFinite(item.weight) ? item.weight : 0), 0);
@@ -6525,14 +6735,9 @@ function renderWbsDetails(state: WorkspaceState, activeTab: string): string {
       const milestones = node.milestones;
       const weighted = weightedPercentComplete(milestones);
       const totalWeight = milestones.reduce((sum, item) => sum + item.weight, 0);
-      const rows = milestones.map((item, index) => `<tr data-wbs-milestone-row>
-        <td>${index + 1}</td>
-        <td><input name="milestone_id" maxlength="80" value="${escapeAttribute(item.id)}" required autocomplete="off"></td>
-        <td><input name="milestone_name" maxlength="180" value="${escapeAttribute(item.name)}" required autocomplete="off"></td>
-        <td><input name="milestone_weight" type="number" min="0.01" step="0.01" value="${item.weight}" required></td>
-        <td><input name="milestone_completed" type="checkbox"${item.completed ? " checked" : ""}></td>
-        <td><button type="button" data-wbs-milestone-remove aria-label="${escapeAttribute(uiText(state.locale, "Remove milestone", "حذف نقطه عطف"))}">${workspaceIcon("close")}</button></td>
-      </tr>`).join("");
+      const rows = milestones
+        .map((item, index) => wbsMilestoneRowMarkup(state.locale, { ...item, weight: String(item.weight) }, index, index + 1))
+        .join("");
       return `<div class="cp-wbs-milestones">
         <div class="cp-activity-detail-fields">
           <div class="cp-activity-detail-field"><span>${escapeHtml(uiText(state.locale, "Technique", "روش"))}</span><strong>${escapeHtml(wbsTechniqueLabel(state.locale, node.percentCompleteTechnique))}</strong></div>

@@ -345,6 +345,36 @@ export function defaultReportWizardDraft(seed = ""): ReportWizardDraft {
   };
 }
 
+/**
+ * The state a *read* of the report register leaves behind - the wizard's own open and its
+ * Reload, which is the same request.
+ *
+ * A successful read starts the wizard at the beginning: Help's Report Wizard row (pages.txt:
+ * 3873-3874) describes it as the way to *start* a report, so a reopened window opens on the
+ * subject step with an empty draft, never on step three of a visit that was abandoned.
+ * `preview` is the one field that must clear in both halves: it is either the definition text
+ * or the rows one specific run returned, and a read that failed cannot make it current.
+ */
+export function reportWizardReadResult(
+  previous: ReportWizardState,
+  outcome:
+    | { ok: true; catalogue: ReportWizardCatalogue; reports: readonly ReportWizardEntry[]; seed: string }
+    | { ok: false; error: string },
+): ReportWizardState {
+  if (outcome.ok) {
+    return {
+      step: "subject",
+      draft: defaultReportWizardDraft(outcome.seed),
+      catalogue: outcome.catalogue,
+      reports: [...outcome.reports],
+      preview: null,
+      busy: false,
+      error: null,
+    };
+  }
+  return { ...previous, catalogue: null, reports: [], preview: null, busy: false, error: outcome.error };
+}
+
 export function reportWizardDraftId(seed = ""): string {
   const stamp = Date.now().toString(36);
   const suffix = seed ? `-${seed.replace(/[^A-Za-z0-9]+/g, "").slice(0, 6)}` : "";

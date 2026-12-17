@@ -239,6 +239,33 @@ test("a malformed preference falls back to complete defaults instead of an empty
   assert.equal(normalizeToolbarConfig({ families: [{ id: "unknown" }] }).families.length, TOOLBAR_FAMILIES.length);
 });
 
+test("a stored preference naming a retired command degrades without losing the family", () => {
+  // CB-34 removed the invented enterprise.currencies rail row. A user who saved a toolbar
+  // while it existed must not lose the administrator family, its other buttons, or the
+  // Help-documented Currencies row: workspace-toolbar-config.ts:104 drops any id the registry
+  // no longer defines, and :132-139 re-adds every current command with its default visibility.
+  const stored = normalizeToolbarConfig({
+    families: [{
+      id: "administrator",
+      buttons: [
+        { id: "enterprise.currencies", visible: true },
+        { id: "admin.currencies", visible: true },
+        { id: "enterprise.users", visible: true },
+      ],
+      separators: ["enterprise.currencies"],
+    }],
+  });
+  const family = stored.families.find((entry) => entry.id === "administrator");
+  assert.ok(family, "the administrator family survives");
+  const ids = family.buttons.map((button) => button.id);
+  assert.ok(!ids.includes("enterprise.currencies"), "the retired id is dropped");
+  assert.ok(!family.separators.includes("enterprise.currencies"), "its separator reference goes too");
+  assert.ok(ids.includes("admin.currencies"), "Help's Currencies row is still there");
+  // Normalisation keeps the user's stored order and appends the rest, so the invariant is
+  // the set of ids, not their sequence.
+  assert.deepEqual([...ids].sort(), toolbarCommandsForFamily("administrator").map((command) => command.id).sort());
+});
+
 test("disabled commands expose a reason and administrator commands respect the role", () => {
   const permissions = toolbarCommand("admin.permissions");
   assert.ok(permissions);
@@ -474,6 +501,40 @@ test("rendering exposes both rails, every family and its Add or Remove control",
   assert.doesNotMatch(markup.right, /<button[^>]*data-tool-command-id="enterprise\.users"[^>]*data-tool-disabled="true"/);
   // Commands still without a server contract keep their label but carry no target
   // attribute, so a click cannot fire a command that is not available.
-  assert.match(markup.right, /<button[^>]*data-tool-command-id="enterprise\.currencies"[^>]*data-tool-disabled="true"[^>]*>/);
-  assert.doesNotMatch(markup.right, /<button[^>]*data-tool-command-id="enterprise\.currencies"[^>]*data-desktop-command=/);
+  // CB-34 moved this example off enterprise.currencies: the currency dictionary ships
+  // (administration_api.py:462-582, project_lifecycle_routes.py:7372 GET and :7392 POST,
+  // tests/test_admin_currencies_v26.py), so that row was a lie rather than an illustration.
+  // CB-36 moves it off the code dictionaries for the same reason. `p6_code_definition`
+  // stores a free-text subject_area (`subject_area: str` at p6_code_repository.py:33,
+  // NOT NULL at :78, indexed at :83) and the deployed POST forwards whatever area the
+  // client names
+  // (project_lifecycle_routes.py:9825), so Help's Resource Codes and Project Codes
+  // windows (engineering-v26 pages.txt:3535-3543, :3564-3575) address a contract that
+  // exists; both rows now carry their dialog command and neither is greyed.
+  for (const row of ["resource-codes", "project-codes"]) {
+    assert.match(
+      markup.right,
+      new RegExp(`<button[^>]*data-tool-command-id="dict\\.${row}"[^>]*data-desktop-command="dialog\\.${row}"[^>]*>`),
+      `Dictionaries > ${row} reaches Help's window`,
+    );
+    assert.doesNotMatch(
+      markup.right,
+      new RegExp(`<button[^>]*data-tool-command-id="dict\\.${row}"[^>]*data-tool-disabled="true"`),
+      `Dictionaries > ${row} is no longer denied`,
+    );
+  }
+  // Help v26 documents one Currencies command - "choose Admin, Currencies"
+  // (pages.txt:30247-30249, the Action Toolbar row at :4148, Alt-A, C at :2204) - and the rail
+  // reaches it through the Administration window's currency tab, so the row is enabled, carries
+  // that desktop command, and no second Currencies button exists in the family.
+  assert.match(markup.right, /<button[^>]*data-tool-command-id="admin\.currencies"[^>]*data-desktop-command="admin\.currencies"[^>]*>/);
+  assert.doesNotMatch(markup.right, /<button[^>]*data-tool-command-id="admin\.currencies"[^>]*data-tool-disabled="true"/);
+  assert.doesNotMatch(markup.right, /data-tool-command-id="enterprise\.currencies"/, "the invented duplicate is gone; Help has one Currencies row");
+  // Counted on the command attribute rather than the label text, which the rail renders
+  // through a localised span: one currencies row in both rails is the invariant.
+  assert.equal(
+    (markup.right.concat(markup.left).match(/data-tool-command-id="[a-z.]*currencies"/g) ?? []).length,
+    1,
+    "one Currencies row in the rail",
+  );
 });

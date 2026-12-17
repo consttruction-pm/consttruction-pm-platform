@@ -2,8 +2,12 @@
  * HTTP client for the scenario (Reflection) service — Line 2.
  *
  * The routes mirror the Help G57535-02 journey: Create Reflection (printed
- * p.19-20 of 61) and the *Preview Changes to Project* dialog (p.21-22 of 61 and
- * p.112-114 of 187). Every response is shape-checked before it reaches a caller,
+ * p.19-20 of 61, “In the context menu, click Create Reflection.”) and the *Preview Changes
+ * to Project* dialog (p.21-22 of 61, “If there are any changes to merge, the system responds
+ * by displaying the Preview Changes to Project dialog box.”, and p.112-114 of 187, “Use the
+ * Preview Changes to Project dialog box to choose which changes made to a reflection should
+ * be merged into the source project.”). Every response is shape-checked before it reaches a
+ * caller,
  * the same discipline the AI action client applies to its contract.
  *
  * The server is the authority: unsupported dialog boxes (.xer backup, delete /
@@ -65,7 +69,9 @@ export type ScenarioReflectionList = Readonly<{
   reflections: readonly ScenarioRecord[];
 }>;
 
-/** One grid line of the *Preview Changes to Project* dialog (p.112-113). */
+/** One grid line of the *Preview Changes to Project* dialog (p.112-113, “Field:
+ *  Identifies the fields that have changed in the reflection. Value before merging:
+ *  Identifies data that populates this field in the source project.”). */
 export type ScenarioMergeGridRow = Readonly<{
   domain: string;
   subject_area: string;
@@ -83,6 +89,26 @@ export type ScenarioMergeGridRow = Readonly<{
   will_apply: boolean;
   operation: string;
   not_applied_reason: string;
+}>;
+
+/**
+ * One record the merge leaves in the source project, read out of the answer's own list rather than
+ * off the grid.
+ *
+ * The sheet's manual-deletion sentence names kinds of element; the plan knows which records of
+ * those kinds it refused, and says so once per record. A grid row is the wrong carrier for that
+ * accounting: the operator can collapse a band, and a collapsed band takes its rows out of the
+ * grid and out of the printout. This list is what the instruction "delete the listed records from
+ * the source project by hand" points at.
+ */
+export type ScenarioManualDeletionRecord = Readonly<{
+  domain: string;
+  entity_id: string;
+  activity_id: string;
+  status: string;
+  help_status: string;
+  title: string;
+  reason: string;
 }>;
 
 export type ScenarioBaselineOutcome = Readonly<{
@@ -114,6 +140,9 @@ export type ScenarioMergeResponse = Readonly<{
   after_merging: Readonly<{ requested: string; applied: string }>;
   warnings: readonly string[];
   next_actions: readonly string[];
+  next_action_keys: readonly string[];
+  warning_keys: readonly string[];
+  manual_deletion_required: readonly ScenarioManualDeletionRecord[];
 }>;
 
 export type ScenarioMergeJournalEntry = Readonly<{
@@ -138,11 +167,11 @@ export type ScenarioMergeHistory = Readonly<{
 }>;
 
 /**
- * The Projects register's right-click answer for one row (pp.24-25 of 61). The codes are
- * menu reasons, never HTTP statuses: `hidden_reason` names the row shape p.25 hides the
+ * The Projects register's right-click answer for one row (pp.24-25 of 61, corpus 15651-15687).
+ * The codes are menu reasons, never HTTP statuses: `hidden_reason` names the row shape p.25 hides the
  * merge entry for, `blockers` carry the service's own refusal codes for the rules a
- * client must not evaluate for itself, and `divergences` state the pp.24-25 clauses this
- * product cannot observe instead of dropping them.
+ * client must not evaluate for itself, and `divergences` state the clauses this product
+ * cannot observe (pp.24-25, corpus 15653-15675) instead of dropping them.
  */
 export const SCENARIO_MENU_STATE_CONTRACT_VERSION = "cubi-scenario-menu-state.v1" as const;
 
@@ -181,7 +210,9 @@ export type ScenarioMenuState = Readonly<{
 export const SCENARIO_SOURCE_LINKS_CONTRACT_VERSION = "cubi-scenario-source-links.v1" as const;
 
 /**
- * One register row's Source Project answer (Help G57535-02 p.24).
+ * One register row's Source Project answer (Help G57535-02 p.24, “The system responds by
+ * displaying the name of the Project ID in the Source Project field of reflection projects.
+ * Note that this field is read-only.”).
  *
  * The field shows the source's Project ID and is read-only, so this carries only what
  * the repository stores for the link — the same row :meth:`require_reflection` reads when
@@ -364,6 +395,28 @@ function parseGridRow(value: unknown): ScenarioMergeGridRow | null {
   return Object.freeze({ ...value } as ScenarioMergeGridRow);
 }
 
+/**
+ * One record of the manual-deletion list. `title` and `activity_id` are what the operator searches
+ * for in the source project, so an answer that omits them is not blank on our side: the empty
+ * string says the record has no name to show, which the label then fills from the entity id.
+ */
+function parseManualDeletionRecord(value: unknown): ScenarioManualDeletionRecord | null {
+  if (!isRecord(value)) return null;
+  const required = ["domain", "entity_id", "status", "reason"] as const;
+  if (required.some((key) => typeof value[key] !== "string")) return null;
+  const optional = ["activity_id", "help_status", "title"] as const;
+  if (optional.some((key) => value[key] !== undefined && value[key] !== null && typeof value[key] !== "string")) return null;
+  return Object.freeze({
+    domain: value.domain as string,
+    entity_id: value.entity_id as string,
+    activity_id: String(value.activity_id ?? ""),
+    status: value.status as string,
+    help_status: String(value.help_status ?? ""),
+    title: String(value.title ?? ""),
+    reason: value.reason as string,
+  });
+}
+
 function parseMergeResponse(value: unknown): ScenarioMergeResponse | null {
   if (!isRecord(value) || value.contract_version !== SCENARIO_MERGE_CONTRACT_VERSION) return null;
   if (value.kind !== "scenario_merge") return null;
@@ -401,6 +454,22 @@ function parseMergeResponse(value: unknown): ScenarioMergeResponse | null {
   const baselineWould = parseBoolean(value.baseline.would_create) ?? false;
   if (baselineRequested === null || baselineCreated === null) return null;
   if (!Array.isArray(value.scheduling_fields_applied) || !Array.isArray(value.warnings) || !Array.isArray(value.next_actions)) return null;
+  // `next_action_keys` is additive to the v1 answer, so its absence is an older payload
+  // rather than a broken one: the interface then reads the English sentence it pairs
+  // with. A value that is present and not a list is still a contract failure.
+  if (value.next_action_keys !== undefined && !Array.isArray(value.next_action_keys)) return null;
+  // `warning_keys` is additive for the same reason and is read the same way: an answer
+  // without it is an older server, not a broken one, and the dialog prints the sentences.
+  if (value.warning_keys !== undefined && !Array.isArray(value.warning_keys)) return null;
+  // `manual_deletion_required` is additive to the v1 answer the same way its keys are: an older
+  // payload that reports the refusals only as grid rows is readable, it just has no record list.
+  // A value that is present and is not a list, or holds a record this client cannot name, is a
+  // contract failure — silently dropping half of a work order is how a record stays in the source.
+  if (value.manual_deletion_required !== undefined && !Array.isArray(value.manual_deletion_required)) return null;
+  const manualDeletions = value.manual_deletion_required === undefined
+    ? []
+    : (value.manual_deletion_required as unknown[]).map(parseManualDeletionRecord);
+  if (manualDeletions.some((record) => record === null)) return null;
   return Object.freeze({
     contract_version: SCENARIO_MERGE_CONTRACT_VERSION,
     kind: "scenario_merge",
@@ -425,7 +494,14 @@ function parseMergeResponse(value: unknown): ScenarioMergeResponse | null {
       applied: String(value.after_merging.applied ?? ""),
     }),
     warnings: Object.freeze([...value.warnings as string[]]),
+    warning_keys: Object.freeze(
+      Array.isArray(value.warning_keys) ? [...value.warning_keys as string[]] : [],
+    ),
     next_actions: Object.freeze([...value.next_actions as string[]]),
+    next_action_keys: Object.freeze(
+      Array.isArray(value.next_action_keys) ? [...value.next_action_keys as string[]] : [],
+    ),
+    manual_deletion_required: Object.freeze(manualDeletions as ScenarioManualDeletionRecord[]),
   });
 }
 
@@ -648,8 +724,8 @@ export class ScenarioClient {
   }
 
   /**
-   * pp.24-25: the row's own menu answer. The register reads it instead of judging authority
-   * itself, so a greyed-out entry and a refused merge always say the same thing.
+   * pp.24-25 (corpus 15656-15687): the row's own menu answer. The register reads it instead
+   * of judging authority itself, so a greyed-out entry and a refused merge always say the same thing.
    */
   async getMenuState(context: ProjectContext, projectId: string): Promise<ApiResult<ScenarioMenuState>> {
     const result = await this.transport.get<unknown>(
@@ -662,7 +738,10 @@ export class ScenarioClient {
   }
 
   /**
-   * p.24: the Source Project field for a page of register rows, in one read.
+   * p.24: the Source Project field for a page of register rows, in one read — the sheet
+   * adds the column with “In the General section of the Available Options column, select
+   * Source Project and click to move the Source Project field into the Selected Options
+   * column.”, and the field it then prints is read-only.
    *
    * The register renders many rows at once, so the column is asked for as a batch instead
    * of one request per row. An empty page of rows is answered locally: there is nothing

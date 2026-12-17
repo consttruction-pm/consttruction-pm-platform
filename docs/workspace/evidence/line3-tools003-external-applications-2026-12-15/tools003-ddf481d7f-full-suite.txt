@@ -1,0 +1,88 @@
+TOOLS-003 whole-backend pytest — head ddf481d7f
+started_utc=2026-12-15T21:13:54Z  attempts=3  need_free>=2.8 need_commit>=3.4
+PYTHONPATH=/c/Users/SAAM FF/Documents/GitHub/cubi-line3-tools003/src (this clone's own src, never an editable install of another checkout)
+code_dirty=0 files at launch
+gate round=1 FREE_GB=2.7 COMMIT_GB=15.56 BUSY_NODE=0 PYTHON=0 CHROME=17 need_free>=2.8 need_commit>=3.4 ok=no
+gate round=2 FREE_GB=2.66 COMMIT_GB=15.48 BUSY_NODE=0 PYTHON=1 CHROME=18 need_free>=2.8 need_commit>=3.4 ok=no
+gate round=3 FREE_GB=2.15 COMMIT_GB=14.88 BUSY_NODE=0 PYTHON=0 CHROME=18 need_free>=2.8 need_commit>=3.4 ok=no
+gate round=4 FREE_GB=1.88 COMMIT_GB=14.65 BUSY_NODE=0 PYTHON=0 CHROME=17 need_free>=2.8 need_commit>=3.4 ok=no
+gate round=5 FREE_GB=2.62 COMMIT_GB=15.44 BUSY_NODE=0 PYTHON=0 CHROME=18 need_free>=2.8 need_commit>=3.4 ok=no
+gate round=6 FREE_GB=2.35 COMMIT_GB=15.28 BUSY_NODE=0 PYTHON=0 CHROME=25 need_free>=2.8 need_commit>=3.4 ok=no
+gate round=7 FREE_GB=2.6 COMMIT_GB=15.48 BUSY_NODE=0 PYTHON=0 CHROME=19 need_free>=2.8 need_commit>=3.4 ok=no
+gate round=8 FREE_GB=2.6 COMMIT_GB=15.48 BUSY_NODE=0 PYTHON=1 CHROME=18 need_free>=2.8 need_commit>=3.4 ok=no
+gate round=9 FREE_GB=2.62 COMMIT_GB=15.53 BUSY_NODE=0 PYTHON=0 CHROME=18 need_free>=2.8 need_commit>=3.4 ok=no
+gate round=10 FREE_GB=2 COMMIT_GB=14.93 BUSY_NODE=0 PYTHON=0 CHROME=30 need_free>=2.8 need_commit>=3.4 ok=no
+gate round=11 FREE_GB=2.64 COMMIT_GB=15.52 BUSY_NODE=0 PYTHON=0 CHROME=18 need_free>=2.8 need_commit>=3.4 ok=no
+gate round=12 FREE_GB=2.61 COMMIT_GB=15.5 BUSY_NODE=0 PYTHON=0 CHROME=18 need_free>=2.8 need_commit>=3.4 ok=no
+gate round=13 FREE_GB=2.61 COMMIT_GB=15.53 BUSY_NODE=0 PYTHON=0 CHROME=18 need_free>=2.8 need_commit>=3.4 ok=no
+gate round=14 FREE_GB=2.21 COMMIT_GB=15.3 BUSY_NODE=0 PYTHON=0 CHROME=19 need_free>=2.8 need_commit>=3.4 ok=no
+gate round=15 FREE_GB=1.66 COMMIT_GB=14.67 BUSY_NODE=0 PYTHON=2 CHROME=18 need_free>=2.8 need_commit>=3.4 ok=no
+gate round=16 FREE_GB=2.34 COMMIT_GB=15.41 BUSY_NODE=0 PYTHON=0 CHROME=18 need_free>=2.8 need_commit>=3.4 ok=no
+gate round=17 FREE_GB=2.35 COMMIT_GB=15.52 BUSY_NODE=0 PYTHON=0 CHROME=17 need_free>=2.8 need_commit>=3.4 ok=no
+gate round=18 FREE_GB=2.36 COMMIT_GB=15.56 BUSY_NODE=0 PYTHON=0 CHROME=17 need_free>=2.8 need_commit>=3.4 ok=no
+gate round=19 FREE_GB=2.3 COMMIT_GB=15.46 BUSY_NODE=0 PYTHON=2 CHROME=18 need_free>=2.8 need_commit>=3.4 ok=no
+gate round=20 FREE_GB=2.33 COMMIT_GB=15.5 BUSY_NODE=0 PYTHON=0 CHROME=18 need_free>=2.8 need_commit>=3.4 ok=no
+gate round=21 FREE_GB=2.23 COMMIT_GB=15.43 BUSY_NODE=0 PYTHON=0 CHROME=17 need_free>=2.8 need_commit>=3.4 ok=no
+gate round=22 FREE_GB=2.11 COMMIT_GB=15.29 BUSY_NODE=0 PYTHON=1 CHROME=18 need_free>=2.8 need_commit>=3.4 ok=no
+gate round=23 FREE_GB=2.06 COMMIT_GB=15.18 BUSY_NODE=0 PYTHON=1 CHROME=18 need_free>=2.8 need_commit>=3.4 ok=no
+gate round=24 FREE_GB=1.99 COMMIT_GB=15.24 BUSY_NODE=0 PYTHON=2 CHROME=18 need_free>=2.8 need_commit>=3.4 ok=no
+gate round=25 FREE_GB=1.92 COMMIT_GB=15.07 BUSY_NODE=0 PYTHON=2 CHROME=20 need_free>=2.8 need_commit>=3.4 ok=no
+gate round=26 FREE_GB=1.8 COMMIT_GB=14.95 BUSY_NODE=0 PYTHON=2 CHROME=30 need_free>=2.8 need_commit>=3.4 ok=no
+gate round=27 FREE_GB=1.77 COMMIT_GB=14.99 BUSY_NODE=0 PYTHON=1 CHROME=26 need_free>=2.8 need_commit>=3.4 ok=no
+gate round=28 FREE_GB=1.86 COMMIT_GB=15.02 BUSY_NODE=0 PYTHON=1 CHROME=19 need_free>=2.8 need_commit>=3.4 ok=no
+gate round=29 FREE_GB=2.03 COMMIT_GB=15.22 BUSY_NODE=0 PYTHON=1 CHROME=18 need_free>=2.8 need_commit>=3.4 ok=no
+gate round=30 FREE_GB=1.98 COMMIT_GB=15.21 BUSY_NODE=0 PYTHON=1 CHROME=18 need_free>=2.8 need_commit>=3.4 ok=no
+gate round=31 FREE_GB=1.79 COMMIT_GB=15.09 BUSY_NODE=0 PYTHON=1 CHROME=19 need_free>=2.8 need_commit>=3.4 ok=no
+gate round=32 FREE_GB=1.41 COMMIT_GB=14.54 BUSY_NODE=0 PYTHON=2 CHROME=18 need_free>=2.8 need_commit>=3.4 ok=no
+gate round=33 FREE_GB=1.2 COMMIT_GB=14.31 BUSY_NODE=0 PYTHON=2 CHROME=19 need_free>=2.8 need_commit>=3.4 ok=no
+gate round=34 FREE_GB=1.99 COMMIT_GB=15.15 BUSY_NODE=0 PYTHON=2 CHROME=19 need_free>=2.8 need_commit>=3.4 ok=no
+gate round=35 FREE_GB=2.07 COMMIT_GB=15.12 BUSY_NODE=0 PYTHON=2 CHROME=19 need_free>=2.8 need_commit>=3.4 ok=no
+gate round=36 FREE_GB=2.06 COMMIT_GB=15.07 BUSY_NODE=0 PYTHON=2 CHROME=19 need_free>=2.8 need_commit>=3.4 ok=no
+gate round=37 FREE_GB=2.04 COMMIT_GB=15.1 BUSY_NODE=0 PYTHON=2 CHROME=19 need_free>=2.8 need_commit>=3.4 ok=no
+gate round=38 FREE_GB=2.07 COMMIT_GB=15.17 BUSY_NODE=0 PYTHON=2 CHROME=19 need_free>=2.8 need_commit>=3.4 ok=no
+gate round=39 FREE_GB=1.82 COMMIT_GB=15.02 BUSY_NODE=0 PYTHON=2 CHROME=20 need_free>=2.8 need_commit>=3.4 ok=no
+gate round=40 FREE_GB=2.05 COMMIT_GB=15.12 BUSY_NODE=0 PYTHON=2 CHROME=19 need_free>=2.8 need_commit>=3.4 ok=no
+attempt=1 gate_not_met after 40 rounds; host=FREE_GB=1.93 COMMIT_GB=14.97 BUSY_NODE=0 PYTHON=1 CHROME=19
+gate round=1 FREE_GB=1.45 COMMIT_GB=14.51 BUSY_NODE=1 PYTHON=1 CHROME=20 need_free>=2.8 need_commit>=3.4 ok=no
+gate round=2 FREE_GB=1.4 COMMIT_GB=14.34 BUSY_NODE=1 PYTHON=1 CHROME=19 need_free>=2.8 need_commit>=3.4 ok=no
+gate round=3 FREE_GB=2.03 COMMIT_GB=14.99 BUSY_NODE=1 PYTHON=1 CHROME=19 need_free>=2.8 need_commit>=3.4 ok=no
+gate round=4 FREE_GB=1.69 COMMIT_GB=14.63 BUSY_NODE=1 PYTHON=0 CHROME=19 need_free>=2.8 need_commit>=3.4 ok=no
+gate round=5 FREE_GB=1.93 COMMIT_GB=14.83 BUSY_NODE=1 PYTHON=0 CHROME=21 need_free>=2.8 need_commit>=3.4 ok=no
+gate round=6 FREE_GB=1.84 COMMIT_GB=14.77 BUSY_NODE=1 PYTHON=0 CHROME=19 need_free>=2.8 need_commit>=3.4 ok=no
+gate round=7 FREE_GB=1.69 COMMIT_GB=14.78 BUSY_NODE=0 PYTHON=1 CHROME=32 need_free>=2.8 need_commit>=3.4 ok=no
+gate round=8 FREE_GB=1.42 COMMIT_GB=14.48 BUSY_NODE=1 PYTHON=1 CHROME=32 need_free>=2.8 need_commit>=3.4 ok=no
+gate round=9 FREE_GB=1.8 COMMIT_GB=14.64 BUSY_NODE=2 PYTHON=1 CHROME=19 need_free>=2.8 need_commit>=3.4 ok=no
+gate round=10 FREE_GB=1.31 COMMIT_GB=14.36 BUSY_NODE=0 PYTHON=0 CHROME=36 need_free>=2.8 need_commit>=3.4 ok=no
+gate round=11 FREE_GB=1.68 COMMIT_GB=14.79 BUSY_NODE=0 PYTHON=0 CHROME=38 need_free>=2.8 need_commit>=3.4 ok=no
+gate round=12 FREE_GB=1.42 COMMIT_GB=14.5 BUSY_NODE=0 PYTHON=1 CHROME=24 need_free>=2.8 need_commit>=3.4 ok=no
+gate round=13 FREE_GB=1.28 COMMIT_GB=14.53 BUSY_NODE=0 PYTHON=1 CHROME=19 need_free>=2.8 need_commit>=3.4 ok=no
+gate round=14 FREE_GB=1.63 COMMIT_GB=14.69 BUSY_NODE=0 PYTHON=1 CHROME=20 need_free>=2.8 need_commit>=3.4 ok=no
+gate round=15 FREE_GB=1.33 COMMIT_GB=14.36 BUSY_NODE=0 PYTHON=1 CHROME=27 need_free>=2.8 need_commit>=3.4 ok=no
+gate round=16 FREE_GB=1.64 COMMIT_GB=14.79 BUSY_NODE=0 PYTHON=1 CHROME=19 need_free>=2.8 need_commit>=3.4 ok=no
+gate round=17 FREE_GB=1.69 COMMIT_GB=14.49 BUSY_NODE=0 PYTHON=1 CHROME=19 need_free>=2.8 need_commit>=3.4 ok=no
+gate round=18 FREE_GB=1.12 COMMIT_GB=13.88 BUSY_NODE=1 PYTHON=1 CHROME=41 need_free>=2.8 need_commit>=3.4 ok=no
+gate round=19 FREE_GB=2.04 COMMIT_GB=15.04 BUSY_NODE=0 PYTHON=1 CHROME=20 need_free>=2.8 need_commit>=3.4 ok=no
+gate round=20 FREE_GB=2.24 COMMIT_GB=15.19 BUSY_NODE=0 PYTHON=2 CHROME=18 need_free>=2.8 need_commit>=3.4 ok=no
+gate round=21 FREE_GB=2.25 COMMIT_GB=15.22 BUSY_NODE=0 PYTHON=2 CHROME=18 need_free>=2.8 need_commit>=3.4 ok=no
+gate round=22 FREE_GB=2.36 COMMIT_GB=15.34 BUSY_NODE=0 PYTHON=2 CHROME=18 need_free>=2.8 need_commit>=3.4 ok=no
+gate round=23 FREE_GB=2.44 COMMIT_GB=15.41 BUSY_NODE=0 PYTHON=2 CHROME=18 need_free>=2.8 need_commit>=3.4 ok=no
+gate round=24 FREE_GB=2.3 COMMIT_GB=15.28 BUSY_NODE=0 PYTHON=2 CHROME=17 need_free>=2.8 need_commit>=3.4 ok=no
+gate round=25 FREE_GB=1.63 COMMIT_GB=14.63 BUSY_NODE=0 PYTHON=2 CHROME=17 need_free>=2.8 need_commit>=3.4 ok=no
+gate round=26 FREE_GB=2.26 COMMIT_GB=15.27 BUSY_NODE=0 PYTHON=2 CHROME=17 need_free>=2.8 need_commit>=3.4 ok=no
+gate round=27 FREE_GB=2.11 COMMIT_GB=15.14 BUSY_NODE=1 PYTHON=2 CHROME=28 need_free>=2.8 need_commit>=3.4 ok=no
+gate round=28 FREE_GB=1.01 COMMIT_GB=13.99 BUSY_NODE=1 PYTHON=2 CHROME=34 need_free>=2.8 need_commit>=3.4 ok=no
+gate round=29 FREE_GB=1.75 COMMIT_GB=14.74 BUSY_NODE=0 PYTHON=2 CHROME=23 need_free>=2.8 need_commit>=3.4 ok=no
+gate round=30 FREE_GB=2.27 COMMIT_GB=15.03 BUSY_NODE=1 PYTHON=2 CHROME=28 need_free>=2.8 need_commit>=3.4 ok=no
+gate round=31 FREE_GB=1.17 COMMIT_GB=14.11 BUSY_NODE=1 PYTHON=3 CHROME=51 need_free>=2.8 need_commit>=3.4 ok=no
+gate round=32 FREE_GB=0.75 COMMIT_GB=13.53 BUSY_NODE=0 PYTHON=2 CHROME=48 need_free>=2.8 need_commit>=3.4 ok=no
+gate round=33 FREE_GB=0.47 COMMIT_GB=12.82 BUSY_NODE=0 PYTHON=2 CHROME=24 need_free>=2.8 need_commit>=3.4 ok=no
+gate round=34 FREE_GB=2.72 COMMIT_GB=15.52 BUSY_NODE=0 PYTHON=2 CHROME=18 need_free>=2.8 need_commit>=3.4 ok=no
+gate round=35 FREE_GB=2.51 COMMIT_GB=15.15 BUSY_NODE=0 PYTHON=2 CHROME=28 need_free>=2.8 need_commit>=3.4 ok=no
+stopped_utc=2026-12-15T21:58:30Z  reason=superseded, not starved
+origin/main moved again while this runner waited (45438e72a -> fa6d97304, 4 commits / 68 files:
+src=8 tests=3 apps/web=17 docs=40). That delta lands on src and tests, so the whole-backend inputs move
+again and a tally measured on ddf481d7f would belong to a tree the PR no longer merges. The wrapper was
+stopped before it could be granted rather than let it spend ~1h48m of a 2C/4T host on a superseded tree;
+no suite figure is claimed from this log. Rounds 1-33 of attempt 2 and 1-40 of attempt 1 are kept as the
+record of the host state (FREE_GB 0.47-2.66, CHROME 17-51, sibling line's preview server resident).
+full_suite_final_exit=not_measured

@@ -1,0 +1,59 @@
+# merge-8 chunk re-run (chunk-04, chunk-05, chunk-13) + carry union
+head=c11613fa8096e4e935179ec97dd84b2d79311fe6
+tree=d7520b5bd27a74958b5e28b30501333a2b7977e1
+pin=c11613fa8
+list_copy=chunk-04 cmp=identical files=40
+list_copy=chunk-05 cmp=identical files=40
+list_copy=chunk-13 cmp=identical files=40
+rerun_files=120 carried_files=898
+run=chunk-04 files=40 elapsed=1s -> 2026-12-17T01:54:40Z
+chunk-04_exit=0
+40 passed, 93 skipped in 13.84s
+run=chunk-05 files=40 elapsed=18s -> 2026-12-17T01:54:56Z
+chunk-05_exit=0
+310 passed, 29 skipped in 40.37s
+run=chunk-13 files=40 elapsed=62s -> 2026-12-17T01:55:40Z
+chunk-13_exit=0
+698 passed, 2 skipped, 18 warnings, 17 subtests passed in 510.48s (0:08:30)
+#
+# --- union repair block (appended after the leg finished; the superseded verdict is archived by name) -----------
+# The union this leg first ran printed "CARRY_UNION_VERDICT=refused (partition or identity broke)" and the shell still
+# recorded union_exit=0 / CHUNKS_EXIT=0; that whole tail is kept verbatim in
+# gates/tools005-merge8-chunks.attempt1-union-exit0-defect.txt. Two separate instrument defects, both fixed in
+# tools/tools005-suite-carry-union.mjs:
+#
+#   1. It compared the 23-chunk tally (9714 = 9313 passed + 401 skipped) against suite/union-rev3.json's raw
+#      collected_total (9674 node ids), ignoring the term that same record reconciles: module_skip_files=40, the 40
+#      files handed to pytest that yield no node id because they skip at import, each worth exactly one skipped item.
+#      9674 + 40 = 9714 = expected_total, so the partition was complete and the refusal was arithmetic against the
+#      wrong target, not a hole in the run. The instrument now asserts the base's own arithmetic
+#      (expected_total == collected_total + module_skip_files, unexplained_files == 0) and closes against
+#      expected_total.
+#   2. A refused verdict exited 0. The calling shell therefore could not see the refusal. Fixed with an explicit
+#      non-zero exit, and proven by tools/tools005-suite-carry-union-controls.mjs
+#      (gates/tools005-merge8-chunks-controls.txt), which plants a swapped path in one re-run list (exit 65) and a
+#      red tally in one re-run log with byte-identical lists (exit 1). Before that fix the second control refused in
+#      words and exited 0.
+#
+# Re-run of the same instrument on the same transcripts, no pytest involved:
+list_identity chunk-04: before_files=40 rerun_files=40 identical=yes
+list_identity chunk-05: before_files=40 rerun_files=40 identical=yes
+list_identity chunk-13: before_files=40 rerun_files=40 identical=yes
+rerun chunk-04: "40 passed, 93 skipped in 13.84s" exit_marker=0
+rerun chunk-05: "310 passed, 29 skipped in 40.37s" exit_marker=0
+rerun chunk-13: "698 passed, 2 skipped, 18 warnings, 17 subtests passed in 510.48s (0:08:30)" exit_marker=0
+count_compare chunk-04: before=40p/93s rerun=40p/93s same=yes
+count_compare chunk-05: before=310p/29s rerun=310p/29s same=yes
+count_compare chunk-13: before=698p/2s rerun=698p/2s same=yes
+carried_chunks=20 rerun_chunks=3 total_chunks=23 of 23
+carried_passed=8265 carried_skipped=277
+rerun_passed=1048 rerun_skipped=124 rerun_wallclock_s=564.69
+SUITE_ON_MERGE8=9313 passed, 401 skipped, 0 failed, 0 errors, 0 xfailed, 0 xpassed, 17 subtests
+CHUNK_RERUN_TALLY=1048 passed, 124 skipped, 0 failed, 0 errors
+reported_total=9714 collected_total=9674 module_skip_files=40 expected_total=9714 identity=yes
+partition=carried=20 rerun=3 union=23 chunk_file_lists_identical=yes src_identical=true tests_identical=true reported_eq_expected=true
+CARRY_UNION_VERDICT=merge8_suite_carries
+# Corrected union exit codes for that re-run (the original wrapper lines stay in the archived file untouched):
+union_exit_after_fix=0
+CHUNKS_EXIT_after_fix=0
+chunks_end=2026-12-17T02:04:13Z wallclock=575s

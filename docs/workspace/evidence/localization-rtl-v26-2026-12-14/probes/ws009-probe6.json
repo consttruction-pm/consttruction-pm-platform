@@ -1,0 +1,391 @@
+{
+ "baseUrl": "http://127.0.0.1:4315",
+ "projectId": "preview-rps-01",
+ "at": "2026-12-14T14:42:35.535Z",
+ "steps": [
+  {
+   "id": "en-chain",
+   "present": true,
+   "instances": 1,
+   "board": {
+    "overflowX": "hidden",
+    "delta": 0,
+    "clientWidth": 635,
+    "contentWidthVar": "800px"
+   },
+   "chain": [
+    {
+     "path": "div.cp-gantt-chart",
+     "overflowX": "auto",
+     "direction": "ltr",
+     "clientWidth": 635,
+     "scrollWidth": 803,
+     "delta": 168,
+     "scrollLeft": 0,
+     "fromEnd": 168,
+     "contentWidthVar": "800px"
+    }
+   ]
+  },
+  {
+   "id": "en-load",
+   "present": true,
+   "scroller": "cp-gantt-chart",
+   "scrollerScrollWidth": 803,
+   "scrollerClientWidth": 635,
+   "scrollerDirection": "ltr",
+   "clip": {
+    "left": 691,
+    "right": 1326,
+    "width": 635
+   },
+   "scrollLeft": 0,
+   "fromEnd": 168,
+   "delta": 168,
+   "ticks": 4,
+   "ticksOutside": 1,
+   "tickFirst": {
+    "text": "Sep",
+    "left": 691,
+    "right": 711,
+    "outside": 0,
+    "styleLeft": "0px",
+    "styleRight": "779.875px"
+   },
+   "tickLast": {
+    "text": "Dec",
+    "left": 1459,
+    "right": 1479,
+    "outside": 1,
+    "styleLeft": "778.078px",
+    "styleRight": "1.46875px"
+   },
+   "bars": 17,
+   "barsOutside": 3,
+   "barFirst": {
+    "text": "21-Sep-26, A",
+    "left": 686,
+    "right": 696,
+    "outside": 0,
+    "styleLeft": "0px",
+    "styleRight": "795px"
+   },
+   "barLast": {
+    "text": "01-Dec-26, A",
+    "left": 1425,
+    "right": 1469,
+    "outside": 1,
+    "styleLeft": "734.234px",
+    "styleRight": "21.9375px"
+   }
+  },
+  {
+   "id": "en-scrolled-end",
+   "set": {
+    "scrollLeft": 168,
+    "fromEnd": 0
+   },
+   "read": {
+    "present": true,
+    "scroller": "cp-gantt-chart",
+    "scrollerScrollWidth": 803,
+    "scrollerClientWidth": 635,
+    "scrollerDirection": "ltr",
+    "clip": {
+     "left": 691,
+     "right": 1326,
+     "width": 635
+    },
+    "scrollLeft": 168,
+    "fromEnd": 0,
+    "delta": 168,
+    "ticks": 4,
+    "ticksOutside": 2,
+    "tickFirst": {
+     "text": "Sep",
+     "left": 523,
+     "right": 543,
+     "outside": 1,
+     "styleLeft": "0px",
+     "styleRight": "779.875px"
+    },
+    "tickLast": {
+     "text": "Dec",
+     "left": 1291,
+     "right": 1311,
+     "outside": 0,
+     "styleLeft": "778.078px",
+     "styleRight": "1.46875px"
+    },
+    "bars": 17,
+    "barsOutside": 6,
+    "barFirst": {
+     "text": "21-Sep-26, A",
+     "left": 518,
+     "right": 528,
+     "outside": 1,
+     "styleLeft": "0px",
+     "styleRight": "795px"
+    },
+    "barLast": {
+     "text": "01-Dec-26, A",
+     "left": 1257,
+     "right": 1301,
+     "outside": 0,
+     "styleLeft": "734.234px",
+     "styleRight": "21.9375px"
+    }
+   }
+  },
+  {
+   "id": "en-scrolled-start",
+   "set": {
+    "scrollLeft": 0,
+    "fromEnd": 168
+   },
+   "read": {
+    "present": true,
+    "scroller": "cp-gantt-chart",
+    "scrollerScrollWidth": 803,
+    "scrollerClientWidth": 635,
+    "scrollerDirection": "ltr",
+    "clip": {
+     "left": 691,
+     "right": 1326,
+     "width": 635
+    },
+    "scrollLeft": 0,
+    "fromEnd": 168,
+    "delta": 168,
+    "ticks": 4,
+    "ticksOutside": 1,
+    "tickFirst": {
+     "text": "Sep",
+     "left": 691,
+     "right": 711,
+     "outside": 0,
+     "styleLeft": "0px",
+     "styleRight": "779.875px"
+    },
+    "tickLast": {
+     "text": "Dec",
+     "left": 1459,
+     "right": 1479,
+     "outside": 1,
+     "styleLeft": "778.078px",
+     "styleRight": "1.46875px"
+    },
+    "bars": 17,
+    "barsOutside": 3,
+    "barFirst": {
+     "text": "21-Sep-26, A",
+     "left": 686,
+     "right": 696,
+     "outside": 0,
+     "styleLeft": "0px",
+     "styleRight": "795px"
+    },
+    "barLast": {
+     "text": "01-Dec-26, A",
+     "left": 1425,
+     "right": 1469,
+     "outside": 1,
+     "styleLeft": "734.234px",
+     "styleRight": "21.9375px"
+    }
+   }
+  },
+  {
+   "id": "fa-chain",
+   "present": true,
+   "instances": 1,
+   "board": {
+    "overflowX": "hidden",
+    "delta": 0,
+    "clientWidth": 635,
+    "contentWidthVar": "800px"
+   },
+   "chain": [
+    {
+     "path": "div.cp-gantt-chart",
+     "overflowX": "auto",
+     "direction": "rtl",
+     "clientWidth": 635,
+     "scrollWidth": 808,
+     "delta": 173,
+     "scrollLeft": 0,
+     "fromEnd": 173,
+     "contentWidthVar": "800px"
+    }
+   ]
+  },
+  {
+   "id": "fa-load",
+   "present": true,
+   "scroller": "cp-gantt-chart",
+   "scrollerScrollWidth": 808,
+   "scrollerClientWidth": 635,
+   "scrollerDirection": "rtl",
+   "clip": {
+    "left": 40,
+    "right": 675,
+    "width": 635
+   },
+   "scrollLeft": 0,
+   "fromEnd": 173,
+   "delta": 173,
+   "ticks": 4,
+   "ticksOutside": 2,
+   "tickFirst": {
+    "text": "شهریور",
+    "left": -125,
+    "right": -94,
+    "outside": 1,
+    "styleLeft": "0px",
+    "styleRight": "768.922px"
+   },
+   "tickLast": {
+    "text": "آذر",
+    "left": 647,
+    "right": 659,
+    "outside": 0,
+    "styleLeft": "778.078px",
+    "styleRight": "10.3281px"
+   },
+   "bars": 17,
+   "barsOutside": 6,
+   "barFirst": {
+    "text": "21-Sep-26, A",
+    "left": -130,
+    "right": -120,
+    "outside": 1,
+    "styleLeft": "0px",
+    "styleRight": "795px"
+   },
+   "barLast": {
+    "text": "01-Dec-26, A",
+    "left": 609,
+    "right": 653,
+    "outside": 0,
+    "styleLeft": "734.234px",
+    "styleRight": "21.9375px"
+   }
+  },
+  {
+   "id": "fa-scrolled-end",
+   "set": {
+    "scrollLeft": 0,
+    "fromEnd": 173
+   },
+   "read": {
+    "present": true,
+    "scroller": "cp-gantt-chart",
+    "scrollerScrollWidth": 808,
+    "scrollerClientWidth": 635,
+    "scrollerDirection": "rtl",
+    "clip": {
+     "left": 40,
+     "right": 675,
+     "width": 635
+    },
+    "scrollLeft": 0,
+    "fromEnd": 173,
+    "delta": 173,
+    "ticks": 4,
+    "ticksOutside": 2,
+    "tickFirst": {
+     "text": "شهریور",
+     "left": -125,
+     "right": -94,
+     "outside": 1,
+     "styleLeft": "0px",
+     "styleRight": "768.922px"
+    },
+    "tickLast": {
+     "text": "آذر",
+     "left": 647,
+     "right": 659,
+     "outside": 0,
+     "styleLeft": "778.078px",
+     "styleRight": "10.3281px"
+    },
+    "bars": 17,
+    "barsOutside": 6,
+    "barFirst": {
+     "text": "21-Sep-26, A",
+     "left": -130,
+     "right": -120,
+     "outside": 1,
+     "styleLeft": "0px",
+     "styleRight": "795px"
+    },
+    "barLast": {
+     "text": "01-Dec-26, A",
+     "left": 609,
+     "right": 653,
+     "outside": 0,
+     "styleLeft": "734.234px",
+     "styleRight": "21.9375px"
+    }
+   }
+  },
+  {
+   "id": "fa-scrolled-start",
+   "set": {
+    "scrollLeft": -173,
+    "fromEnd": 346
+   },
+   "read": {
+    "present": true,
+    "scroller": "cp-gantt-chart",
+    "scrollerScrollWidth": 808,
+    "scrollerClientWidth": 635,
+    "scrollerDirection": "rtl",
+    "clip": {
+     "left": 40,
+     "right": 675,
+     "width": 635
+    },
+    "scrollLeft": -173,
+    "fromEnd": 346,
+    "delta": 173,
+    "ticks": 4,
+    "ticksOutside": 1,
+    "tickFirst": {
+     "text": "شهریور",
+     "left": 48,
+     "right": 79,
+     "outside": 0,
+     "styleLeft": "0px",
+     "styleRight": "768.922px"
+    },
+    "tickLast": {
+     "text": "آذر",
+     "left": 820,
+     "right": 832,
+     "outside": 1,
+     "styleLeft": "778.078px",
+     "styleRight": "10.3281px"
+    },
+    "bars": 17,
+    "barsOutside": 3,
+    "barFirst": {
+     "text": "21-Sep-26, A",
+     "left": 43,
+     "right": 53,
+     "outside": 0,
+     "styleLeft": "0px",
+     "styleRight": "795px"
+    },
+    "barLast": {
+     "text": "01-Dec-26, A",
+     "left": 782,
+     "right": 826,
+     "outside": 1,
+     "styleLeft": "734.234px",
+     "styleRight": "21.9375px"
+    }
+   }
+  }
+ ]
+}

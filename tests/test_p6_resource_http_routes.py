@@ -312,6 +312,76 @@ def test_resource_http_delete_reports_references_and_keeps_the_row():
     assert status == 200
 
 
+def test_resource_http_delete_reports_an_activity_primary_resource_and_keeps_the_row():
+    """RES-006: an activity holds the reference, so the delete refuses rather than
+    leaving the table and the Details pane pointing at a dead resource id."""
+    from dataclasses import replace
+    from datetime import date
+    from decimal import Decimal
+
+    from construction_pm.activity_master_repository import (
+        ActivityMaster,
+        SQLiteActivityMasterRepository,
+    )
+    from construction_pm.scheduling.time_duration import DurationUnit
+
+    connection = sqlite3.connect(":memory:")
+    r = routes(connection=connection)
+    _create_resource(r)
+    SQLiteActivityMasterRepository(connection).save(
+        replace(
+            ActivityMaster(
+                BackendScope("t1", "p1", 2),
+                "A-1",
+                Decimal("2"),
+                DurationUnit.WORKING_DAY,
+                date(2026, 9, 21),
+                0,
+                None,
+            ),
+            primary_resource_id="R-DEL",
+        )
+    )
+
+    status, _, body = r.handle(
+        "DELETE",
+        "/api/projects/p1/p6/resources/R-DEL",
+        cookies={"cp_session": "s1"},
+        body=json.dumps({"expected_revision": 1}).encode(),
+    )
+
+    assert status == 409
+    error = json.loads(body)
+    assert error["code"] == "RESOURCE_IN_USE"
+    assert error["details"]["dependencies"]["activity_primary_resources"] == 1
+    assert (
+        SQLiteActivityMasterRepository(connection)
+        .get(BackendScope("t1", "p1", 2), "A-1")
+        .primary_resource_id
+        == "R-DEL"
+    )
+    status, _, _ = r.handle(
+        "GET", "/api/projects/p1/p6/resources/R-DEL", cookies={"cp_session": "s1"}
+    )
+    assert status == 200
+
+    # Clearing the activity-level reference releases the resource: the guard follows
+    # the stored value, not a cached copy of it.
+    activities = SQLiteActivityMasterRepository(connection)
+    current = activities.get(BackendScope("t1", "p1", 2), "A-1")
+    activities.save(
+        replace(current, primary_resource_id=None),
+        expected_revision=current.record_revision,
+    )
+    status, _, _ = r.handle(
+        "DELETE",
+        "/api/projects/p1/p6/resources/R-DEL",
+        cookies={"cp_session": "s1"},
+        body=json.dumps({"expected_revision": 1}).encode(),
+    )
+    assert status == 200
+
+
 def test_resource_http_delete_enforces_write_permission_and_project_scope():
     viewer = routes(roles=("viewer",))
     viewer.connection.execute(

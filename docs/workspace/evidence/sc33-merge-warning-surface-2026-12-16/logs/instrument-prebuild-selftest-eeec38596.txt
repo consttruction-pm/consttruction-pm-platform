@@ -1,0 +1,18 @@
+2026-12-16T07:55:17Z recorded on the worktree at eeec38596, whose committed sc33-prebuild.py is blob b1b1e2c06 and stage-sc33-evidence.py is blob e3cf9cbf0.
+It judges: pure classifier over the committed build_verdict(): planted transcripts, none excused without a marker
+Command: -X utf8 C:\Users\SAAM FF\Documents\GitHub\cubi-line2-sc33\docs\workspace\evidence\sc33-merge-warning-surface-2026-12-16\scripts\sc33-prebuild.py --selftest
+Exit code seen by a shell: 0 (the word in the output is not the verdict; this number is)
+free_gb() = 1.6652565002441406 | sane: True
+artifacts_fresh: False | artifacts absent: landing-entry.js False main.bundle.js False
+control: a build is required before the queue can be armed = True
+node heap OOM during tsc                       want=ENV     got=ENV     OK | tsc died on the host: rc=134 free=1.10 GB floor=2.66 | marker 'Allocation failed' | last line: FATAL ERROR: Reached heap
+esbuild ENOMEM                                 want=ENV     got=ENV     OK | tsc died on the host: rc=1 free=0.80 GB floor=2.66 | marker 'ENOMEM' | last line: ERROR: write /dev/stdout: ENOMEM
+bare crash exit, no toolchain line             want=ENV     got=ENV     OK | tsc exited with a host-level code and printed no toolchain error: rc=3221225477 free=1.40 GB floor=2.66 | transcript lin
+process killed phrase                          want=ENV     got=ENV     OK | tsc died on the host: rc=1 free=2.00 GB floor=2.66 | marker 'was killed' | last line: child process was killed by the jo
+type error while memory was low                want=PRODUCT got=PRODUCT OK | tsc failed with no memory marker in its own transcript: rc=2 free=1.20 GB floor=2.66 | last line: src/scenario.ts(41,9):
+crash code but a real error printed            want=PRODUCT got=PRODUCT OK | tsc failed with no memory marker in its own transcript: rc=137 free=1.20 GB floor=2.66 | last line: src/scenario.ts(9,1)
+the word killed inside a path                  want=PRODUCT got=PRODUCT OK | tsc failed with no memory marker in its own transcript: rc=2 free=3.00 GB floor=2.66 | last line: src/killed-row-warning
+empty transcript, ordinary exit code           want=PRODUCT got=PRODUCT OK | tsc failed with no memory marker in its own transcript: rc=1 free=2.10 GB floor=2.66 | last line: (empty transcript)
+fmt_gb(None) = 'read failed' | control: no TypeError after a failed reading = True
+BUILD VERDICT SELFTEST PASS (9 states, 0 wrong)
+

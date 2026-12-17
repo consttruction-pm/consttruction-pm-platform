@@ -26,7 +26,7 @@ never derive a preview).
 from __future__ import annotations
 
 import json
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any, Mapping, Protocol
 from urllib.parse import urlsplit
 
@@ -436,7 +436,10 @@ class GlobalChangeHttpRoutes:
     def _now(self) -> datetime:
         if self._clock is not None:
             return self._clock.now()
-        return datetime.now()
+        # The session boundary this family authenticates against refuses a naive now
+        # (SessionError: NOW_MUST_BE_TIMEZONE_AWARE), so the deployment default has to be
+        # UTC-aware, exactly like the clock the /api/session path injects.
+        return datetime.now(timezone.utc)
 
     def _record_audit(
         self,

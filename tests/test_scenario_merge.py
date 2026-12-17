@@ -3,10 +3,13 @@
 These cases run on the real SQLite stack (the same repositories the preview runtime
 wires), with the merge expressed the way the dialog expresses it — marked activity
 bands, a Prior-to-merging baseline, an After-merging outcome. Every assertion is
-anchored in Help G57535-02: printed p.21-22 of 61 (the procedure and its notes),
-printed p.112-114 of 187 (the Preview Changes to Project dialog reference) and printed
-p.25 of 61 (the reflection FAQ). Where the Help cannot be honoured at all the test
-asserts the *refusal*, never a substitute behaviour.
+anchored in Help G57535-02: printed p.21-22 of 61, “If there are any changes to merge, the
+system responds by displaying the Preview Changes to Project dialog box.” (the procedure and
+its notes); printed p.25 of 61, “Why is the Merge Reflection into Source Project disabled?”
+(the reflection FAQ); and printed p.112-114 of 187, “Use the Preview Changes to Project dialog
+box to choose which changes made to a reflection should be merged into the source project.”
+(the dialog reference). Where the Help cannot be honoured at all the test asserts the
+*refusal*, never a substitute behaviour.
 """
 
 from __future__ import annotations
@@ -40,6 +43,7 @@ from construction_pm.scenario_merge import (
     AFTER_KEEP,
     BAND_WITHOUT_CHECKBOX_REASON,
     MANUAL_DELETION_REASON,
+    MANUAL_DELETION_WARNING,
     MENU_CREATE_DENIED_PRIVILEGE,
     MENU_MERGE_HIDDEN_NOT_REFLECTION,
     MENU_MERGE_HIDDEN_SOURCE_WITHOUT_WHAT_IF,
@@ -47,6 +51,9 @@ from construction_pm.scenario_merge import (
     MENU_STATE_CONTRACT_VERSION,
     MERGE_FAILURE_LOG_NAME,
     MERGE_SERVICE_VERSION,
+    NO_PRIOR_BASELINE_WARNING,
+    RELATIONSHIP_REMOVAL_WARNING,
+    SCHEDULING_FIELDS_WARNING,
     ScenarioMergeService,
 )
 from construction_pm.scenario_repository import RUN_DIFFERENCE, SCENARIO_MERGED, SCENARIO_OPEN
@@ -57,6 +64,25 @@ from test_scenario_service import NOW, SOURCE, Harness, _seed_source
 
 @pytest.fixture
 def stack() -> Harness:
+    harness = Harness()
+    try:
+        yield harness
+    finally:
+        harness.close()
+
+
+@pytest.fixture
+def other_stack() -> Harness:
+    """A second preview stack, for a test that has to compare two merges.
+
+    ``Harness`` opens its own in-memory SQLite, so a second instance is a second world: same
+    fixture source project, same clock, none of the same rows. That is what a comparison needs.
+    Asking one stack to hold two source projects is not a comparison, it is a second seed of the
+    same id, and ``_seed_source`` refuses it the way the product does; and merging the first
+    reflection would have changed the very source the second merge is measured against. The
+    concurrency suite builds its racing stacks the same way, for the same reason.
+    """
+
     harness = Harness()
     try:
         yield harness
@@ -267,12 +293,13 @@ def _added_activity(stack: Harness, reflection_id: str, activity_id: str, **chan
     )
 
 
-# ------------------------------------------------------------- selection (p.20-21)
+# ------------------------------------------------------------- selection (p.21-22)
 
 
 def test_a_default_merge_applies_every_changed_activity(stack: Harness) -> None:
-    """p.21: "if there are any activities with changes, all activity check boxes will
-    be marked", and Merge Changes writes them into the source project."""
+    """p.22 of 61: "By default, if there are any activities with changes, all activity
+    check boxes will be marked" (corpus 15508-15509, sheet footer `Page 22 of 61`
+    at 15554), and Merge Changes writes them into the source project."""
 
     session_id, reflection_id = _edited(stack)
     result = _merge_service(stack).merge(session_id, reflection_id, now=stack.clock())
@@ -881,6 +908,202 @@ def test_the_xer_backup_and_reflection_removal_options_are_refused(stack: Harnes
     assert _activity(stack, SOURCE, "A100").duration_value == Decimal("10")
 
 
+def test_the_post_merge_instruction_cites_printed_p23_and_carries_a_key(stack: Harness) -> None:
+    """G57535-02 printed p.23 of 61, the first Note under "Merge the changes".
+
+    "We suggest opening and scheduling the source project after merging changes into
+    it" (corpus 15576-15577, sheet footer `Page 23 of 61` at 15610). Two things are
+    pinned because the interface needs both: the sentence names the page it comes from
+    -- it cited p.22 until this was measured, and p.22's body is the After-merging
+    check boxes (15540-15547, footer at 15554) -- and it arrives beside a stable id,
+    so a Persian operator reads the advice instead of the journalled English.
+    """
+
+    session_id, reflection_id = _edited(stack)
+    service = _merge_service(stack)
+
+    preview = service.merge(session_id, reflection_id, dry_run=True, now=stack.clock())
+    applied = service.merge(
+        session_id, reflection_id, run_id=preview["run_id"], now=stack.clock()
+    )
+
+    assert preview["next_action_keys"] == ["open_and_schedule_source"], preview
+    assert applied["next_action_keys"] == ["open_and_schedule_source"], applied
+    for label, result in (("preview", preview), ("apply", applied)):
+        sentences = result["next_actions"]
+        keys = result["next_action_keys"]
+        assert len(sentences) == len(keys), (label, sentences, keys)
+        assert sentences[0].startswith("Open and schedule the source project"), (label, sentences)
+        assert "G57535-02 p.23" in sentences[0], (label, sentences)
+        assert all("p.22" not in note for note in sentences), (label, sentences)
+
+    # The journal row keeps the same pair, so the merge log and the answer the operator
+    # was shown cannot drift apart afterwards.
+    logged = service.merge_history(session_id, reflection_id, now=stack.clock())["merges"][0]
+    assert logged["detail"]["next_action_keys"] == applied["next_action_keys"], logged
+    assert logged["detail"]["next_actions"] == applied["next_actions"], logged
+
+
+def test_a_manual_deletion_extends_the_instruction_pair_in_order(stack: Harness) -> None:
+    """The second instruction joins both lists together, or neither.
+
+    p.113's "you will have to manually delete them from the source project" is only an
+    instruction when a merge actually left a record behind. Whether one applies is the
+    service's decision; the interface reads the ids it sends (DEC-014), so the order and
+    the membership of the two lists are the contract.
+    """
+
+    session_id, reflection_id = _edited(stack)
+    _delete_activity(stack, reflection_id, "A110")
+
+    result = _merge_service(stack).merge(session_id, reflection_id, now=stack.clock())
+
+    assert [item["entity_id"] for item in result["manual_deletion_required"]] == ["A110"], result
+    assert result["next_action_keys"] == [
+        "open_and_schedule_source",
+        "delete_listed_records_manually",
+    ], result
+    assert len(result["next_actions"]) == 2, result
+    assert "manually" in result["next_actions"][1], result
+    assert "p.113" in result["next_actions"][1], result
+
+
+def test_merge_warnings_are_answered_with_their_ids_in_the_order_said(
+    stack: Harness,
+) -> None:
+    """Every note the merge says is a note the dialog can name.
+
+    The sentences come from four places and one engine limit: DEC-001's indistinguishable
+    relationship removal; the records a merge leaves behind, p.113 of 187, corpus 33852-33854; the
+    baseline the dialog is told to offer ("Mark the Create a copy of the source project as a
+    baseline if you would like to create a baseline in the source project with the name of the
+    project with - Bx appended to it", p.22 of 61, corpus 15534-15536, footer at 15554); and the
+    dates the preview hides ("Scheduling related date fields are not shown in the preview but may
+    be updated upon merging changes", p.25 of 61, corpus 15698-15699, footer at 15718). Each page
+    address is written beside the corpus band that proves it, because the checker pairs a cite with
+    the band on its own line and reads a band wrapped to the next line against the neighbouring
+    sentence. The interface translates from the id and never from the English it is paired with
+    (DEC-008), so the pairing itself is the contract: same length, same order, no id that is not one
+    of the four, and no note the id list has swallowed.
+    """
+
+    session_id, reflection_id = _edited(stack, ("A100", {"planned_finish": date(2026, 12, 20)}))
+    _drop_relationship(stack, reflection_id, "REL-1")
+    _delete_activity(stack, reflection_id, "A110")
+
+    result = _merge_service(stack).merge(session_id, reflection_id, now=stack.clock())
+
+    keys, notes = result["warning_keys"], result["warnings"]
+    assert len(keys) == len(notes), (keys, notes)
+    canonical = [
+        RELATIONSHIP_REMOVAL_WARNING,
+        MANUAL_DELETION_WARNING,
+        NO_PRIOR_BASELINE_WARNING,
+        SCHEDULING_FIELDS_WARNING,
+    ]
+    assert [key for key in canonical if key in keys] == keys, (keys, canonical)
+    # All four are owed here: a relationship removed with no baseline to undo it, a record the
+    # merge leaves in the source, the missing rollback copy, and the date the preview hides — the
+    # planned-finish edit, which the same answer lists under `scheduling_fields_applied`.
+    assert keys == canonical, keys
+    assert result["scheduling_fields_applied"] == ["A100.planned_finish"], result
+    paired = dict(zip(keys, notes))
+    assert "DEC-001" in paired[RELATIONSHIP_REMOVAL_WARNING], paired
+    assert "manual_deletion_required" in paired[MANUAL_DELETION_WARNING], paired
+    assert "prior-to-merge baseline" in paired[NO_PRIOR_BASELINE_WARNING], paired
+    assert paired[SCHEDULING_FIELDS_WARNING].endswith(
+        ", ".join(result["scheduling_fields_applied"])
+    ), (paired[SCHEDULING_FIELDS_WARNING], result["scheduling_fields_applied"])
+
+
+def test_the_warning_ids_keep_the_preview_tense_and_reach_the_journal(
+    stack: Harness,
+) -> None:
+    """A preview warns about what *would* happen; the apply about what did — same ids.
+
+    The sentences differ only in tense, which is exactly what the ids are for: the dialog
+    cannot re-derive whether it is looking at a preview, and the journal row has to carry the
+    same pair the operator was shown so the two surfaces cannot drift after the write
+    (DEC-014).
+    """
+
+    session_id, reflection_id = _edited(
+        stack, ("A100", {"planned_finish": date(2026, 12, 20)})
+    )
+    service = _merge_service(stack)
+
+    preview = service.merge(session_id, reflection_id, dry_run=True, now=stack.clock())
+    applied = service.merge(
+        session_id, reflection_id, run_id=preview["run_id"], now=stack.clock()
+    )
+
+    assert preview["warning_keys"] == applied["warning_keys"], (preview, applied)
+    pre = dict(zip(preview["warning_keys"], preview["warnings"]))
+    post = dict(zip(applied["warning_keys"], applied["warnings"]))
+    assert "would be updated" in pre[SCHEDULING_FIELDS_WARNING], pre
+    assert "were updated" in post[SCHEDULING_FIELDS_WARNING], post
+    assert "would have no" in pre[NO_PRIOR_BASELINE_WARNING], pre
+    assert "has no" in post[NO_PRIOR_BASELINE_WARNING], post
+
+    logged = _journal(stack, reflection_id)[0].detail
+    assert logged["warning_keys"] == applied["warning_keys"], logged
+    assert logged["warnings"] == applied["warnings"], logged
+
+
+def test_marking_the_prior_baseline_retires_exactly_the_notes_that_ask_for_it(
+    stack: Harness,
+    other_stack: Harness,
+) -> None:
+    """An id is sent because a sentence was said, never the other way round.
+
+    "Mark the Create a copy of the source project as a baseline if you would like to create a
+    baseline in the source project with the name of the project with - Bx appended to it" (corpus
+    15534-15536, sheet footer `Page 22 of 61` at 15554) names the box the rollback note points at,
+    so a marked box retires that note and the removal note whose only remedy it is. The date the
+    preview hides is owed regardless, and the id list has to follow the sentences rather than lead
+    them: an entry with no sentence of its own would make the dialog translate a note the service
+    never wrote.
+
+    The two halves run on two stacks because they have to be two worlds: the marked merge must
+    start from the same untouched source the unmarked one started from, not from the source the
+    unmarked merge had already written into. Both compositions carry the baseline capture stub, so
+    the only difference between them is the box.
+    """
+
+    unmarked_session, unmarked_id = _edited(stack, ("A100", {"planned_finish": date(2026, 12, 20)}))
+    marked_session, marked_id = _edited(
+        other_stack, ("A100", {"planned_finish": date(2026, 12, 20)})
+    )
+    _drop_relationship(stack, unmarked_id, "REL-1")
+    _drop_relationship(other_stack, marked_id, "REL-1")
+
+    unmarked_capture, _unmarked_stub = _baseline_api(stack)
+    marked_capture, _marked_stub = _baseline_api(other_stack)
+
+    unmarked = _merge_service(stack, baseline_capture=unmarked_capture).merge(
+        unmarked_session, unmarked_id, now=stack.clock()
+    )
+    marked = _merge_service(other_stack, baseline_capture=marked_capture).merge(
+        marked_session, marked_id, options={"baseline_copy": True}, now=other_stack.clock()
+    )
+
+    for label, result in (("unmarked", unmarked), ("marked", marked)):
+        assert len(result["warning_keys"]) == len(result["warnings"]), (label, result)
+
+    assert [RELATIONSHIP_REMOVAL_WARNING, NO_PRIOR_BASELINE_WARNING] == [
+        key for key in unmarked["warning_keys"]
+        if key in (RELATIONSHIP_REMOVAL_WARNING, NO_PRIOR_BASELINE_WARNING)
+    ], unmarked["warning_keys"]
+    assert RELATIONSHIP_REMOVAL_WARNING not in marked["warning_keys"], marked["warning_keys"]
+    assert NO_PRIOR_BASELINE_WARNING not in marked["warning_keys"], marked["warning_keys"]
+    # The hidden dates are not the baseline's business: the box retires two notes, not the third.
+    assert SCHEDULING_FIELDS_WARNING in marked["warning_keys"], marked["warning_keys"]
+    assert set(marked["warning_keys"]) < set(unmarked["warning_keys"]), (
+        unmarked["warning_keys"], marked["warning_keys"],
+    )
+    assert marked["warnings"], marked
+
+
 def test_a_successful_merge_keeps_the_reflection_and_journals_the_choice(
     stack: Harness,
 ) -> None:
@@ -1039,9 +1262,11 @@ def test_the_journal_reports_what_the_difference_run_did_not_look_at(stack: Harn
 
 
 def test_an_added_activity_gets_a_grid_line_of_its_own(stack: Harness) -> None:
-    """p.113: the Status column can say *Added*. An added activity carries no field
-    differences, so the record itself has to be the line -- and it has to offer the box the
-    plan will honour, because ``mergeRequest`` sends exactly the ids the grid offered."""
+    """p.113: the Status column can say *Added* — “Added: Indicates the field and its
+    corresponding value is present in the reflection, but not in the source project.” An
+    added activity carries no field differences, so the record itself has to be the line --
+    and it has to offer the box the plan will honour, because ``mergeRequest`` sends exactly
+    the ids the grid offered."""
 
     session_id, reflection_id = _edited(stack)
     _added_activity(stack, reflection_id, "A900")
@@ -1134,7 +1359,7 @@ def test_a_row_with_only_hidden_fields_still_has_no_grid_line(stack: Harness) ->
     assert result["scheduling_fields_applied"], result
 
 
-# --------------------------------------------- pp.24-25: the row's right-click
+# ------------------------------------- pp.24-25 (corpus 15651-15687): the row's right-click
 
 
 def _blocker_codes(state: dict) -> list[str]:
@@ -1144,10 +1369,11 @@ def _blocker_codes(state: dict) -> list[str]:
 def test_menu_state_hides_the_merge_entry_for_the_row_shapes_p25_names(
     stack: Harness,
 ) -> None:
-    """p.25 hides *Merge Reflection into Source Project* for a project with no source
-    value, for a source value without a what-if status, and for a what-if status without
-    a source value. Each row shape is answered with its own reason, because a menu that
-    simply shortens itself leaves the operator guessing."""
+    """p.25 hides *Merge Reflection into Source Project* — “Why don't I see the Merge
+    Reflection into Source Project menu option when I right click on a reflection project?” —
+    for a project with no source value, for a source value without a what-if status, and for
+    a what-if status without a source value. Each row shape is answered with its own reason,
+    because a menu that simply shortens itself leaves the operator guessing."""
 
     session_id, reflection_id = _plain_reflection(stack)
     service = _merge_service(stack)
@@ -1264,9 +1490,9 @@ def test_menu_state_disables_the_merge_entry_for_the_authority_rules_p25_names(
 def test_menu_state_names_the_help_rules_this_product_cannot_observe(
     stack: Harness,
 ) -> None:
-    """pp.24-25's band-node, multi-selection and EPS-node halves have no CUBI state to read.
-    They are returned as divergence records citing the clause and the DEC entry, so the
-    clause is visibly accounted for rather than quietly dropped."""
+    """The pp.24-25 (corpus 15653-15675) band-node, multi-selection and EPS-node halves have no
+    CUBI state to read. They are returned as divergence records citing the clause and the DEC
+    entry, so the clause is visibly accounted for rather than quietly dropped."""
 
     session_id, reflection_id = _plain_reflection(stack)
     state = _merge_service(stack).menu_state(session_id, reflection_id, now=stack.clock())
@@ -1284,8 +1510,8 @@ def test_menu_state_names_the_help_rules_this_product_cannot_observe(
     clauses = {item["code"]: item["clause"] for item in state["divergences"]}
     assert clauses["MENU_CREATE_EPS_NODE_SCOPE"].startswith("G57535-02 p.24:")
     assert clauses["MENU_DISABLE_EXCLUSIVE_OPEN"].startswith("G57535-02 p.25:")
-    assert clauses["MENU_HIDE_GROUP_BAND_NODE"].startswith("G57535-02 pp.24-25:")
-    assert clauses["MENU_HIDE_MULTI_PROJECT_SELECTION"].startswith("G57535-02 pp.24-25:")
+    assert clauses["MENU_HIDE_GROUP_BAND_NODE"].startswith("G57535-02 pp.24-25:")  # corpus 15653-15674
+    assert clauses["MENU_HIDE_MULTI_PROJECT_SELECTION"].startswith("G57535-02 pp.24-25:")  # corpus 15654-15675
 
 
 def test_a_failed_merge_writes_prmreflectionmerge_log_and_names_its_location(

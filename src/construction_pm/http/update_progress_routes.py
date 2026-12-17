@@ -30,7 +30,7 @@ of 49"). Both POSTs answer to it through ``privilege_gates``; nothing is invente
 from __future__ import annotations
 
 import json
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any, Mapping, Protocol
 from urllib.parse import unquote, urlsplit
 
@@ -445,7 +445,11 @@ class UpdateProgressHttpRoutes:
     def _now(self) -> datetime:
         if self._clock is not None:
             return self._clock.now()
-        return datetime.now()
+        # Aware UTC, the same rule the register families carry: this value is handed to
+        # ``get_session(now=...)`` and ``open_project(now=...)``, whose boundaries are stored
+        # aware, so the bare naive factory is the defect ``test_enterprise_register_clock.py``
+        # guards. Injected clocks stay authoritative; this is only the fallback.
+        return datetime.now(timezone.utc)
 
     def _record_audit(
         self,

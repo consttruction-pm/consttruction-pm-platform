@@ -1,0 +1,81 @@
+ci_head=2aeeeb041a897cf85bed470dde095e294b6c35d1
+measured_utc=2026-12-16T02:40:55Z
+check_runs:
+  typecheck (apps/client-sync)|completed|failure
+  typecheck (apps/desktop)|completed|failure
+  test (3.13)|completed|failure
+  typecheck (apps/web)|completed|failure
+  test (3.12)|completed|failure
+  typecheck (apps/mobile)|completed|failure
+  test (3.11)|completed|failure
+  web|completed|failure
+statuses:
+  Vercel – cubi-web-preview failure :: Cannot deploy from a private GitHub organization repository on the Hobby plan
+  Vercel – consttruction-pm-platform-web failure :: Deployment failed.
+  Vercel – consttruction-pm-platform-public failure :: Deployment failed.
+runs_on_this_head:
+  49703141814 ConstructionPM CI pull_request completed/failure started=2026-12-16T02:37:28Z updated=2026-12-16T02:37:33Z
+  49703141928 Client Typecheck pull_request completed/failure started=2026-12-16T02:37:28Z updated=2026-12-16T02:37:33Z
+  49703141791 ConstructionPM Web CI pull_request completed/failure started=2026-12-16T02:37:28Z updated=2026-12-16T02:37:32Z
+jobs_on_this_head (steps=0 means no step ever ran):
+  run=49703141814 test (3.11) steps=0 started=2026-12-16T02:37:29Z ended=2026-12-16T02:37:32Z html=https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49703141814/job/153105128889
+  run=49703141814 test (3.12) steps=0 started=2026-12-16T02:37:29Z ended=2026-12-16T02:37:32Z html=https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49703141814/job/153105129220
+  run=49703141814 test (3.13) steps=0 started=2026-12-16T02:37:29Z ended=2026-12-16T02:37:32Z html=https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49703141814/job/153105129503
+  run=49703141928 typecheck (apps/mobile) steps=0 started=2026-12-16T02:37:29Z ended=2026-12-16T02:37:31Z html=https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49703141928/job/153105129180
+  run=49703141928 typecheck (apps/web) steps=0 started=2026-12-16T02:37:29Z ended=2026-12-16T02:37:32Z html=https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49703141928/job/153105129484
+  run=49703141928 typecheck (apps/desktop) steps=0 started=2026-12-16T02:37:29Z ended=2026-12-16T02:37:31Z html=https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49703141928/job/153105129505
+  run=49703141928 typecheck (apps/client-sync) steps=0 started=2026-12-16T02:37:29Z ended=2026-12-16T02:37:32Z html=https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49703141928/job/153105129525
+  run=49703141791 web steps=0 started=2026-12-16T02:37:29Z ended=2026-12-16T02:37:32Z html=https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49703141791/job/153105128745
+log_for_one_job:
+log not found: 153105128889
+census_last_100_runs_any_branch:
+expected an object but got: number (34152)
+  newest_five:
+    Client Typecheck head=2aeeeb041 branch=feat/line3-adm005-clickable-websites completed/failure 2026-12-16T02:37:33Z
+    ConstructionPM CI head=2aeeeb041 branch=feat/line3-adm005-clickable-websites completed/failure 2026-12-16T02:37:33Z
+    ConstructionPM Web CI head=2aeeeb041 branch=feat/line3-adm005-clickable-websites completed/failure 2026-12-16T02:37:32Z
+    ConstructionPM CI head=8d809bcff branch=line2/sc33-merge-warning-surface-2026-12-16 completed/failure 2026-12-16T02:32:22Z
+    ConstructionPM Web CI head=8d809bcff branch=line2/sc33-merge-warning-surface-2026-12-16 completed/failure 2026-12-16T02:32:22Z
+census_last_100_runs_any_branch (fixed):
+failed to parse jq expression (line 1, column 48)
+    [.workflow_runs[] | "\(.status)/\(.conclusion)")] | group_by(.) | map("\(.[0])=\(length)") | "  " + join("  ")
+                                                   ^  unexpected token ")"
+  branches=10 covered_by_the_census
+steps_zero_over_those_100_runs:
+  (sampled below)
+  run=49703141928 typecheck (apps/mobile) steps=0
+  run=49703141928 typecheck (apps/web) steps=0
+  run=49703141928 typecheck (apps/desktop) steps=0
+  run=49703141928 typecheck (apps/client-sync) steps=0
+  run=49703141814 test (3.11) steps=0
+  run=49703141814 test (3.12) steps=0
+  run=49703141814 test (3.13) steps=0
+  run=49703141791 web steps=0
+  run=49702394608 test (3.11) steps=0
+  run=49702394608 test (3.13) steps=0
+  run=49702394608 test (3.12) steps=0
+  run=49702394536 web steps=0
+  run=49702394523 typecheck (apps/web) steps=0
+  run=49702394523 typecheck (apps/mobile) steps=0
+  run=49702394523 typecheck (apps/client-sync) steps=0
+  run=49702394523 typecheck (apps/desktop) steps=0
+census_last_100_runs_any_branch (fixed):
+  total=100 failure=100
+  verdict_source: every run in this window belongs to a different line as well, so the red is
+  repository-wide infrastructure state, not a property of the ADM-005 head.
+
+== diagnosis: the hosted red is infrastructure, not this branch ==
+Eight jobs across the three pull_request runs of 2aeeeb041 each report steps=0 and finish in three seconds
+(02:37:29Z -> 02:37:32Z), and `gh run view 49703141814 --log-failed` answers "log not found: 153105128889" -
+there is no log object because no step ever executed. The same is true of the sibling runs sampled in the same
+window (49702394608, 49702394536, 49702394523, all steps=0); 49702394608 was read back individually and is
+ConstructionPM CI on head 8d809bcff of line2/sc33-merge-warning-surface-2026-12-16, completed/failure at
+02:32:22Z.
+The repository-wide census over the last 100 workflow runs of any kind is failure=100 across 10 branches.
+Vercel's own status description names the cause for the preview: "Cannot deploy from a private GitHub
+organization repository on the Hobby plan".
+verdict: the hosted CI leg and the Preview leg are BLOCKED on organisation capacity and plan state. This is the
+same finding TOOLS-003 recorded on 2026-12-15 in
+docs/workspace/evidence/line3-tools003-external-applications-2026-12-15/tools003-c3c7fee00-ci.txt; no code,
+workflow, or setting was changed to make these rows look different, and the local gates in this directory are
+the only executed evidence for this head.

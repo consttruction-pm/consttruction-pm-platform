@@ -7,8 +7,12 @@ must reproduce the same run, a run must never edit either side, and a saved run
 must reopen as the rows that were captured then.
 
 Authority: Help G57535-02 *Printing a reflection difference report* / *Preview
-changes to be merged* (printed p.20-21 of 61), the *Preview Changes to Project
-dialog box* reference (printed p.113 of 187) and its FAQ (printed p.25).
+changes to be merged* (printed p.20-21 of 61, “The Preview Changes to Project dialog box
+provides a print function that allows you to print a report that lists the differences
+between the reflection and the source project.”), the *Preview Changes to Project dialog
+box* reference (printed p.113 of 187, “Subject Area: Shows all changes made to the project
+by table (activity, codes, documents, issues, etc).”) and its FAQ (printed p.25, “Why is
+the Merge Reflection into Source Project disabled?”).
 """
 
 from __future__ import annotations
@@ -550,7 +554,8 @@ def test_a_logic_change_is_an_updated_relationship_row(stack: Harness) -> None:
 
 
 def test_project_metadata_changes_show_in_a_project_band(stack: Harness) -> None:
-    """Help p.112: project changes appear in their own banding.
+    """Help p.113 of 187 (corpus 33852-33854): project changes appear
+    in their own banding.
 
     The row is identified by the source project id, because that is the project a
     merge would write to; the reflection is only the other side of the pair.
@@ -615,7 +620,8 @@ def test_the_derived_reflection_name_is_not_reported_as_a_change(
 
 def test_both_groupings_come_from_one_difference_set(stack: Harness) -> None:
     """Select All / Clear All act on the Merge column, which only the activity
-    grouping has (Help p.112), so the subject-area view must not recompute."""
+    grouping has (Help p.21 of 61, p.113 of 187), so the subject-area view
+    must not recompute."""
 
     session_id, reflection_id, service = _prepared(stack)
     _bump_activity(stack, reflection_id, "A100", duration_value=Decimal("30"))
@@ -642,7 +648,8 @@ def test_both_groupings_come_from_one_difference_set(stack: Harness) -> None:
 
     activity_bands = activities["result"]["groups"]
     # An activity band holds that activity's own rows plus the logic hanging off
-    # it; the WBS rename keeps its own band (Help p.112), and a milestone change
+    # it; the WBS rename keeps its own band (Help p.113 of 187), and a
+    # milestone change
     # would band under its element too.
     assert [band["band"] for band in activity_bands] == ["A100", "A110", "WBS-STRUCT"]
     a100 = next(band for band in activity_bands if band["band"] == "A100")
@@ -672,7 +679,9 @@ def test_both_groupings_come_from_one_difference_set(stack: Harness) -> None:
 
 
 def test_the_selection_defaults_to_every_changed_activity(stack: Harness) -> None:
-    """Help p.20: all check boxes are selected by default."""
+    """Help p.22 of 61: "By default, if there are any activities with changes, all
+    activity check boxes will be marked"; the dialog reference words the same state
+    as "Since all check boxes are selected by default" (printed p.113 of 187)."""
 
     session_id, reflection_id, service = _prepared(stack)
     _bump_activity(stack, reflection_id, "A100", duration_value=Decimal("30"))
@@ -808,6 +817,30 @@ def test_coverage_names_the_domains_that_are_not_compared(stack: Harness) -> Non
     }
 
 
+def test_the_risk_note_carries_printed_p23_and_both_halves(stack: Harness) -> None:
+    """G57535-02 printed p.23 answers two questions in the same bullet.
+
+    "Mark the Keep reflection checkbox if you want to keep a record of Risk data.
+    Otherwise, Risk data for the Reflection project will be lost since Risks data is not
+    merged (the source project's Risk data remains unchanged)." The page is the one the
+    footer that closes the sheet names (corpus line 15610 reads `Page 23 of 61`) with the
+    bullet at 15563-15566; the Keep/Delete check boxes themselves are p.22 (15542, 15544),
+    which is the page this note used to cite.
+    """
+
+    session_id, reflection_id, service = _prepared(stack)
+
+    coverage = service.compare(session_id, reflection_id, now=stack.clock())["result"][
+        "coverage"
+    ]
+    note = coverage["not_compared"]["risks"]
+
+    assert "p.23" in note
+    assert "p.22" not in note
+    assert "not merged" in note
+    assert "kept" in note
+
+
 def test_unresolved_relationship_endpoints_are_incomparable(
     stack: Harness,
 ) -> None:
@@ -882,9 +915,12 @@ def test_reading_a_difference_needs_read_access_not_add_projects(
 ) -> None:
     """Comparison writes no schedule data, so the Add Projects gate must not apply.
 
-    Help p.20 puts Preview Differences in the same workflow as creating a
-    reflection, but a viewer who can see both projects must still be able to see
-    what would change.
+    Help p.20 puts the *Preview Changes to Project* dialog in the same workflow as
+    creating a reflection — “The Preview Changes to Project dialog box provides a print
+    function that allows you to print a report that lists the differences between the
+    reflection and the source project.” — the printing procedure at corpus 15431-15436
+    opens it through Merge Reflection into Source Project, but a viewer who can see both
+    projects must still be able to see what would change.
     """
 
     author = stack.sign_in("author-1", ("project_admin",))

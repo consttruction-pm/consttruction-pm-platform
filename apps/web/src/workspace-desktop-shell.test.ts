@@ -7,9 +7,11 @@ import {
   getDesktopToolbar,
   getDesktopToolbarGroups,
   contextHelpTopic,
+  clearShortcutSearch,
   matchDesktopShortcut,
   normalizeShortcutSearchText,
   openDesktopDialog,
+  recordShortcutSearch,
   renderDesktopShell,
   shortcutConflicts,
   shortcutSearchText,
@@ -22,6 +24,11 @@ import {
 import { DEFAULT_PRESENTATION, type WorkspacePresentation } from "./workspace-presentation.js";
 import { workspaceIcon } from "./workspace-icons.js";
 import { WORKSPACE_TOOLBAR_GROUPS, type WorkspaceToolbarGroup } from "./workspace-toolbars.js";
+// TOOLS-003: the Tools rows come from the dictionary read, so the shell test feeds served rows.
+import {
+  NO_OPEN_PROJECT_REASON,
+  type ExternalApplicationMenuRow,
+} from "./workspace-external-applications.js";
 
 const capable: DesktopShellCapabilities = {
   canUndoLayout: true,
@@ -336,6 +343,109 @@ test("File > Page Setup opens the dialog that writes the printed page", () => {
   }
   // The dialog is prefilled from the stored contract, not from a guess.
   assert.match(host.innerHTML, /name="pageSetupSize"[\s\S]*?<option value="A4" selected>/);
+  // Help's dialog is a tabbed box (pages.txt:33747-33756), and the open tab is part of the
+  // submitted form so the Apply/OK pass can report which one the user was looking at.
+  assert.match(host.innerHTML, /<input type="hidden" name="pageSetupTab" value="page" data-page-setup-tab-field>/);
+  assert.match(host.innerHTML, /role="tablist"[\s\S]*?data-page-setup-tab="page" aria-selected="true"/);
+  assert.match(host.innerHTML, /data-page-setup-tab="margins" aria-selected="false"/);
+  assert.match(host.innerHTML, /<div data-page-setup-panel="page">/);
+  assert.match(host.innerHTML, /<div data-page-setup-panel="margins" hidden>/);
+  // "Width: Displays the width of the selected paper size" (:33782-33783): A4 landscape reads the
+  // long side as width, so the display comes from the paper table turned by the orientation.
+  assert.match(host.innerHTML, /<output data-page-setup-paper-width>297 mm<\/output>/);
+  assert.match(host.innerHTML, /<output data-page-setup-paper-height>210 mm<\/output>/);
+  assert.match(host.innerHTML, /<output data-page-setup-scaling-value>100%<\/output>/);
+  // The dialog states the whole contract in one line, so the read-out and the form cannot disagree
+  // about which page printing would use.
+  assert.match(host.innerHTML, /<output data-page-setup-contract>A4 landscape · 10\/10\/10\/10 mm · 100%<\/output>/);
+  // "Sample: Shows how the selected margins will appear on the printed page" (:33101-33109).
+  assert.match(host.innerHTML, /--cp-page-sample-ratio:297\/210;/);
+  assert.match(host.innerHTML, /data-page-setup-sample-text style="top:4\.76%;/);
+  assert.match(host.innerHTML, /<output data-page-setup-sample-label>297 mm × 210 mm · 277 mm × 190 mm<\/output>/);
+  // "Apply: Click to see your selections without closing this dialog box" (:33754).
+  assert.match(host.innerHTML, /<button type="submit" data-dialog-apply data-page-setup-apply>/);
+  // CB-30: Help's box also has a Header and a Footer tab, each with the same five controls
+  // (pages.txt:32468-32474, :31594-31600), and the Margins tab owns the two band distances
+  // (:33105-33106, :33124-33125). Every one of them is rendered, and every one is prefilled.
+  assert.match(host.innerHTML, /data-page-setup-tab="header" aria-selected="false"/);
+  assert.match(host.innerHTML, /data-page-setup-tab="footer" aria-selected="false"/);
+  assert.match(host.innerHTML, /<div data-page-setup-panel="header" hidden>/);
+  assert.match(host.innerHTML, /<div data-page-setup-panel="footer" hidden>/);
+  for (const side of ["Header", "Footer"]) {
+    for (const control of ["Sections", "IncludeOn", "HeightIn", "Subject1", "Dividers", "OffsetMm"]) {
+      assert.match(host.innerHTML, new RegExp(`name="pageSetup${side}${control}"`), `the ${side.toLowerCase()} tab lost ${control}`);
+    }
+  }
+  // A one-section band renders the other subject selects hidden and disabled, so raising the count
+  // reveals a control that exists rather than rebuilding the form under the user's hands.
+  assert.match(host.innerHTML, /data-page-setup-band-section="2" hidden/);
+  assert.match(host.innerHTML, /name="pageSetupHeaderSubject2"[\s\S]{0,200}?disabled aria-disabled="true"/);
+  // The unchecking path needs a submitted value, so the checkbox is preceded by a hidden "off".
+  assert.match(host.innerHTML, /<input type="hidden" name="pageSetupHeaderDividers" value="off"/);
+  // "Header: The distance between the top edge of the paper and the top edge of the printed layout"
+  // sits among the four edges, in the same millimetre range.
+  assert.match(host.innerHTML, /name="pageSetupHeaderOffsetMm" min="0" max="60" step="1" value="5"/);
+  // Nothing selected means nothing printed, and the sample says so by drawing no strip.
+  assert.match(host.innerHTML, /<output data-page-setup-band-readout="header">prints nothing<\/output>/);
+  assert.match(host.innerHTML, /data-page-setup-sample-band="header" hidden>/);
+  assert.match(host.innerHTML, /data-page-setup-sample-band="footer" hidden>/);
+  // The tabs carry Help's names - in this state's language, English; the same table renders the
+  // Persian pair when the shell is in fa.
+  assert.match(host.innerHTML, /data-page-setup-tab="header"[\s\S]*?>Header<\/button>/);
+  assert.match(host.innerHTML, /data-page-setup-tab="footer"[\s\S]*?>Footer<\/button>/);
+});
+
+test("View > Chart Box Template answers Help's letter and opens the sized box dialog", () => {
+  const viewMenu = getDesktopMenus(shellState()).find((menu) => menu.id === "view")!;
+  const row = viewMenu.items.find((item) => item.id === "view.chart-box");
+  assert.ok(row, "the View menu lost its Chart Box Template row");
+  assert.equal(row.command, "dialog.chart-box-template");
+  assert.equal(row.accessKey, "x", "Help's Using Hot Keys prints Alt-V, X for Chart Box Template");
+  assert.equal(row.disabledReason, undefined, "the row opens a dialog that really paints the box");
+  // The row sits with the other chart-format rows, after Table Font and Row.
+  const order = viewMenu.items.map((item) => item.id);
+  assert.ok(order.indexOf("view.font-row") < order.indexOf("view.chart-box"));
+
+  // Help p.63's Top Layout Toolbar row owns the same command in the window that paints the chart
+  // box, and carries the icon registered for it.
+  const toolbar = getDesktopToolbar({ ...shellState(), activeWindow: "wbs" });
+  const rail = toolbar.find((item) => item.id === "toolbar.chart-box");
+  assert.ok(rail, "the layout rail lost its Chart Box Template button");
+  assert.equal(rail.command, "dialog.chart-box-template");
+  assert.equal(rail.icon, "chartBox");
+  assert.equal(rail.group, "layout");
+  assert.deepEqual(rail.windows, ["wbs"]);
+  assert.ok(
+    getDesktopToolbar(shellState()).every((item) => item.id !== "toolbar.chart-box"),
+    "the button belongs to the window that paints the chart box",
+  );
+
+  const host = {
+    innerHTML: "",
+    addEventListener: () => {},
+    querySelectorAll: () => [],
+    querySelector: () => null,
+    contains: () => true,
+  };
+  const wbsState = { ...shellState({}, "en", DEFAULT_PRESENTATION_FOR_TEST), activeWindow: "wbs" as const };
+  renderDesktopShell(host as unknown as HTMLElement, wbsState, {
+    onWindowOpen: () => {},
+    onWindowClose: () => {},
+    onCommand: () => {},
+  });
+  // The dialog is rendered with its documented controls, not a stub.
+  assert.match(host.innerHTML, /data-desktop-dialog="chart-box-template"/);
+  assert.match(host.innerHTML, /data-chart-box-grid/);
+  assert.match(host.innerHTML, /data-chart-box-total="428"/);
+  assert.match(host.innerHTML, /data-chart-box-add-field/);
+  assert.match(host.innerHTML, /data-chart-box-sample/);
+  // The letter Help prints is on the rendered row, and the row owns the chart-box glyph, so
+  // Alt+V, X walks to the same command the rail button fires.
+  const rowMarkup = /<button[^>]*data-desktop-item="view\.chart-box"[^>]*>[\s\S]*?<\/button>/.exec(host.innerHTML);
+  assert.ok(rowMarkup, "the View row must be rendered so Alt+V, X has a target");
+  assert.match(rowMarkup[0], /data-desktop-command="dialog\.chart-box-template"/);
+  assert.match(rowMarkup[0], /data-desktop-item-access="x"/);
+  assert.match(rowMarkup[0], /data-cp-icon="chartBox"/);
 });
 
 test("File > Print Setup takes Help's letter and opens the printer sheet", () => {
@@ -854,6 +964,101 @@ test("the shortcuts dialog is searchable and explains conflicts", () => {
   assert.doesNotMatch(html, /cp-shortcut-conflicts/);
 });
 
+test("a repaint restores the typed shortcut search rather than an empty box over a filtered table", () => {
+  // The shell decides what to restore by reading the open dialog out of the DOM before it writes, so
+  // the fake host has to answer that one selector for the render to look like a background repaint.
+  const dialogs: Record<string, { open: boolean; dataset: { desktopDialog: string } }> = {
+    'dialog[data-desktop-dialog][open]': { open: true, dataset: { desktopDialog: "shortcuts" } },
+  };
+  const host = {
+    innerHTML: "",
+    addEventListener: () => {},
+    querySelectorAll: () => [],
+    querySelector: (selector: string) => (dialogs[selector] as unknown as HTMLDialogElement) ?? null,
+    contains: () => true,
+  };
+  const shell = host as unknown as HTMLElement;
+  const handlers = { onWindowOpen: () => {}, onWindowClose: () => {}, onCommand: () => {} };
+  const render = () => renderDesktopShell(shell, shellState(), handlers);
+  const rows = (markup: string) => [...markup.matchAll(/<tr data-shortcut-row( hidden)? data-shortcut-text="([^"]*)"/g)];
+
+  render();
+  assert.match(host.innerHTML, /data-shortcut-search[^>]*value=""/);
+  assert.doesNotMatch(host.innerHTML, /<tr data-shortcut-row hidden/);
+  assert.ok(rows(host.innerHTML).length > 20, "the whole catalogue is on screen before anything is typed");
+
+  recordShortcutSearch(shell, "layout");
+  render();
+  assert.match(host.innerHTML, /data-shortcut-search[^>]*value="layout"/, "the field keeps what was typed");
+  for (const row of rows(host.innerHTML)) {
+    assert.equal(
+      row[1] === " hidden",
+      !row[2].includes("layout"),
+      `row "${row[2]}" hidden=${row[1] === " hidden"} against the restored query`,
+    );
+  }
+  assert.match(host.innerHTML, /data-shortcut-empty hidden/, "rows matched, so the no-match note stays away");
+
+  // A query that matches nothing has to show its own emptiness rather than a table that looks intact.
+  recordShortcutSearch(shell, "zzz");
+  render();
+  assert.match(host.innerHTML, /data-shortcut-search[^>]*value="zzz"/);
+  assert.equal(rows(host.innerHTML).filter((row) => row[1] !== " hidden").length, 0, "nothing matches");
+  assert.doesNotMatch(host.innerHTML, /data-shortcut-empty hidden/, "the no-match note is visible");
+
+  // A close that does reach the shell arrives as a render with no open dialog. The query goes with it:
+  // reopening must not come up filtered by a search nobody can see any more.
+  delete dialogs["dialog[data-desktop-dialog][open]"];
+  render();
+  assert.match(host.innerHTML, /data-shortcut-search[^>]*value=""/, "the retired query is not restored");
+  assert.doesNotMatch(host.innerHTML, /<tr data-shortcut-row hidden/, "the whole catalogue is back");
+  assert.match(host.innerHTML, /data-shortcut-empty hidden/);
+});
+
+test("closing the catalogue without a render retires the search on the node too", () => {
+  // The dismissal the shell never sees: form method="dialog" and Escape hide this very node in place, so
+  // the close listener has to reset it. The fake dialog answers only the selectors that listener touches;
+  // each assertion below fails if the reset skips that half, which is what the witness caught.
+  const rows = [{ hidden: true }, { hidden: true }, { hidden: false }];
+  const field = { value: "layout" };
+  const emptyNote = { hidden: false };
+  const dialog = {
+    querySelector: (selector: string) =>
+      selector === "[data-shortcut-search]" ? field : selector === "[data-shortcut-empty]" ? emptyNote : null,
+    querySelectorAll: (selector: string) => (selector === "[data-shortcut-row]" ? rows : []),
+  };
+  // The fake still reports the catalogue open, which isolates the recorded half of the reset from the
+  // render-time rule: without the delete this render restores "layout" however the node was left.
+  const dialogs: Record<string, { open: boolean; dataset: { desktopDialog: string } }> = {
+    'dialog[data-desktop-dialog][open]': { open: true, dataset: { desktopDialog: "shortcuts" } },
+  };
+  const host = {
+    innerHTML: "",
+    addEventListener: () => {},
+    querySelectorAll: () => [],
+    querySelector: (selector: string) => (dialogs[selector] as unknown as HTMLDialogElement) ?? null,
+    contains: () => true,
+  };
+  const shell = host as unknown as HTMLElement;
+  const handlers = { onWindowOpen: () => {}, onWindowClose: () => {}, onCommand: () => {} };
+
+  recordShortcutSearch(shell, "layout");
+  clearShortcutSearch(shell, dialog as unknown as HTMLElement);
+  assert.equal(field.value, "", "the box is empty for whoever opens it next");
+  assert.deepEqual(rows.map((row) => row.hidden), [false, false, false], "every row is on screen again");
+  assert.equal(emptyNote.hidden, true, "the no-match note is put away with the query");
+  renderDesktopShell(shell, shellState(), handlers);
+  assert.match(host.innerHTML, /data-shortcut-search[^>]*value=""/, "the recorded query is gone as well");
+  assert.doesNotMatch(host.innerHTML, /<tr data-shortcut-row hidden/, "the reopened catalogue is whole");
+
+  // Restoring a value means writing it into an attribute, so the quotes and angle brackets a person can
+  // type have to leave the markup as text rather than as markup of their own.
+  recordShortcutSearch(shell, 'a"<b>');
+  renderDesktopShell(shell, shellState(), handlers);
+  assert.match(host.innerHTML, /data-shortcut-search[^>]*value="a&quot;&lt;b&gt;"/);
+  assert.doesNotMatch(host.innerHTML, /value="a"<b>/, "a typed quote cannot close the attribute");
+});
+
 test("the shortcut search finds a row in either language and by id or chord", () => {
   const shortcuts = getDesktopShortcuts(["schedule"]);
   const byId = (id: string) => shortcuts.find((item) => item.id === id)!;
@@ -1313,10 +1518,13 @@ test("Edit menu exposes Select All, Link/Unlink and honest long-tail entries", (
   assert.equal(item("edit.select-all")?.disabledReason, undefined);
   assert.equal(item("edit.link")?.command, "edit.link");
   assert.equal(item("edit.unlink")?.command, "edit.unlink");
-  // Fill Down and Dissolve have no safe write contract yet, so they must state
-  // the CUBI equivalent instead of pretending a button is enough.
+  // Fill Down states the CUBI equivalent; Dissolve (CB-32) states Help's activity semantics
+  // and the measured reason the command cannot run: the engine is on main, its route is not
+  // reachable, so the row must not read as a missing service nor as a working button.
   assert.match(item("edit.fill-down")?.disabledReason?.en ?? "", /Activity Details/);
-  assert.match(item("edit.dissolve")?.disabledReason?.en ?? "", /server contract/);
+  assert.match(item("edit.dissolve")?.disabledReason?.en ?? "", /deletes the selected activity and rejoins its predecessor/);
+  assert.match(item("edit.dissolve")?.disabledReason?.en ?? "", /route is unreachable/);
+  assert.doesNotMatch(item("edit.dissolve")?.disabledReason?.en ?? "", /WBS band/);
   assert.match(
     getDesktopMenus(shellState()).find((menu) => menu.id === "project")?.items
       .find((entry) => entry.id === "project.additional-activities")?.disabledReason?.en ?? "",
@@ -1366,15 +1574,30 @@ test("Help's Edit flyouts and Tools/Project rows carry their documented letters 
   assert.equal(item("tools", "tools.schedule")?.accessKey, "s");
   assert.equal(item("tools", "tools.schedule")?.command, "tools.run-schedule");
   assert.equal(item("tools", "tools.search")?.accessKey, "e", "search no longer claims Help's Schedule letter");
-  for (const [id, letter, target] of [
-    ["tools.monitor-thresholds", "m", "thresholds"],
-    ["tools.issue-navigation", "i", "issues"],
-  ] as const) {
-    const row = item("tools", id);
-    assert.equal(row?.accessKey, letter, `${id} answers Help's Alt+T, ${letter.toUpperCase()}`);
-    assert.equal(row?.window, target, `${id} opens the canonical ${target} window`);
-    assert.equal(row?.disabledReason, undefined);
-  }
+  // Help v26 printed p.103 of 187 gives Tools > Monitor Thresholds a dialog box of its own ("Use the
+  // Monitor Thresholds dialog box to monitor all of the open project's thresholds at once"), so this
+  // row stops being a window switch to the register: the register is a destination, the dialog runs
+  // the batch. Help's Alt+T, M letter is unchanged by that.
+  const monitorThresholdsRow = item("tools", "tools.monitor-thresholds");
+  assert.equal(monitorThresholdsRow?.accessKey, "m", "tools.monitor-thresholds answers Help's Alt+T, M");
+  assert.equal(monitorThresholdsRow?.command, "dialog.monitor-thresholds");
+  assert.equal(monitorThresholdsRow?.window, undefined, "the dialog is Help's own window, not the register");
+  assert.equal(monitorThresholdsRow?.disabledReason, undefined);
+
+  // Help v26 Ch.6 names the Issue Navigator as a window of its own ("Choose Tools, Issue
+  // Navigator", then "Select the issue you want to review"), and CUBI now ships it over
+  // p6-issue-navigator.v1. The row keeps Help's Alt+T, I letter and stops being a window switch to
+  // the single-project register: the navigator is the aggregation, the register is a destination.
+  const issueNavigation = item("tools", "tools.issue-navigation");
+  assert.equal(issueNavigation?.accessKey, "i", "tools.issue-navigation answers Help's Alt+T, I");
+  assert.equal(issueNavigation?.command, "tools.issue-navigation");
+  assert.equal(issueNavigation?.window, undefined, "the navigator is a dialog, not a window switch");
+  assert.equal(
+    issueNavigation?.disabledReason,
+    undefined,
+    "the surface and its endpoint exist, so the row must not be greyed",
+  );
+  assert.equal(issueNavigation?.label.fa, "پیمایش مسائل…", "the menu row keeps Help's row name");
 
   // Help v26 Ch.14 (printed "Page 181 of 187") gives Tools > Update Progress its own dialog box,
   // and CUBI now ships that dialog over p6-update-progress.v1. The row therefore runs the command
@@ -1790,8 +2013,9 @@ test("each mapped shortcut also links to its official P6 Help topic", () => {
   assert.match(html, /class="cp-shortcut-help" href="https:\/\/docs\.oracle\.com\/cd\/G48902_01\/client_help\/en_US\/managing_projects_using_the_eps\.htm"/);
   assert.match(html, /aria-label="Help: Managing projects using the EPS"/);
   assert.match(html, /target="_blank" rel="noopener noreferrer"/);
-  // An unmapped CUBI-only command stays without a link instead of citing a guess.
-  assert.match(html, /data-shortcut-id="shortcut\.find"><td>Find activities<\/td><td><kbd>Ctrl\+F<\/kbd><\/td><td class="cp-shortcut-actions">[^<]*<button[^>]*>Change<\/button><\/td><td class="cp-shortcut-help-cell"><\/td>/);
+  // An unmapped CUBI-only command stays without a link instead of citing a guess. Help's Find row
+  // searches the active window (pages.txt:3011-3015), so the catalogue names the window, not activities.
+  assert.match(html, /data-shortcut-id="shortcut\.find"><td>Find in the active window<\/td><td><kbd>Ctrl\+F<\/kbd><\/td><td class="cp-shortcut-actions">[^<]*<button[^>]*>Change<\/button><\/td><td class="cp-shortcut-help-cell"><\/td>/);
 });
 
 test("Tools > Check Schedule runs Help's dialog and is enabled on the Activities window", () => {
@@ -1819,7 +2043,12 @@ test("the rendered shell carries the Check Schedule sheet and the stored Page Se
     host as unknown as HTMLElement,
     {
       ...shellState({ hasActivities: true }),
-      pageSetup: { size: "Legal", orientation: "portrait", margins: { top: 20, right: 15, bottom: 20, left: 15 } },
+      pageSetup: {
+        size: "Legal",
+        orientation: "portrait",
+        margins: { top: 20, right: 15, bottom: 20, left: 15 },
+        scaling: { mode: "fit-pages", wide: 2, tall: 1 },
+      },
     },
     { onWindowOpen: () => {}, onWindowClose: () => {}, onCommand: () => {} },
   );
@@ -1829,6 +2058,15 @@ test("the rendered shell carries the Check Schedule sheet and the stored Page Se
   // The Page Setup dialog is prefilled from the stored contract, not the shipped default.
   assert.match(host.innerHTML, /name="pageSetupSize"[\s\S]*?<option value="Legal" selected>/);
   assert.match(host.innerHTML, /name="pageSetupMarginTop" min="0" max="60" step="1" value="20"/);
+  // Scaling is prefilled the same way: the stored mode is the checked radio and its own number
+  // is in the box, so reopening the dialog cannot silently move the user back to 100%.
+  assert.match(host.innerHTML, /<div class="cp-dialog-scaling" data-page-setup-scaling="fit-pages">\s*<label class="cp-dialog-check"><input type="radio" name="pageSetupScalingMode" value="fit-pages" data-page-setup-scaling-mode checked>/);
+  assert.match(host.innerHTML, /name="pageSetupFitWide" min="1" max="20" step="1" value="2"/);
+  assert.match(host.innerHTML, /name="pageSetupFitTall" min="1" max="20" step="1" value="1"/);
+  // The modes that are not selected are disabled, so their stale numbers cannot be submitted.
+  assert.match(host.innerHTML, /name="pageSetupScalingPercent" min="10" max="400" step="1" value="100" disabled/);
+  assert.match(host.innerHTML, /data-page-setup-scaling="percent" aria-disabled="true"/);
+  assert.match(host.innerHTML, /<output data-page-setup-contract>Legal portrait · 20\/15\/20\/15 mm · fit 2x1<\/output>/);
 });
 
 /**
@@ -1867,19 +2105,29 @@ test("Tools > Reports is Help's flyout and Report Wizard runs the dialog", () =>
   assert.equal(wizard?.disabledReason, undefined, "the wizard is a live command, not a reason");
   assert.equal(wizard?.accessKey, "w", "Help: Alt-T, W");
 
-  // Publish is documented with the same Alt-T, P letter as Reports; its rows
-  // open one announcement dialog that names what Help promises (layout
-  // snapshots to an EPPM project web site) and that this deployment implements
-  // no publishing endpoint - coarse announcement only, no publish write.
+  // CB-27 replaced the coarse announcement for the two layout rows with what
+  // Help actually documents: Alt-T, ?, A opens "Select Activity Layouts to
+  // Publish" and ?, T opens "Select Tracking Layouts to Publish", each writing
+  // the picked layouts to a file (witnessed in
+  // docs/workspace/evidence/line5-publish-layouts-v26-2026-12-11/summary.md).
+  // Project Web Site keeps the announcement because this deployment implements
+  // no EPPM publishing endpoint - coarse announcement only, no publish write.
+  // Publish's own letter is the shell's fallback "b", not Help's printed "p"
+  // (p belongs to Tools > Reports); that is pinned in
+  // workspace-desktop-hotkeys.test.ts, not here.
   const publish = byId.get("tools.publish");
   assert.equal(publish?.disabledReason, undefined, "the Publish flyout itself is reachable");
   assert.deepEqual(
-    publish?.submenu?.map((entry) => [entry.accessKey, entry.id]),
-    [["p", "tools.publish.site"], ["a", "tools.publish.activity-layouts"], ["t", "tools.publish.tracking-layouts"]],
+    publish?.submenu?.map((entry) => [entry.accessKey, entry.id, entry.command ?? "disabled"]),
+    [
+      ["p", "tools.publish.site", "dialog.publish-announcement"],
+      ["a", "tools.publish.activity-layouts", "dialog.publish-activity-layouts"],
+      ["t", "tools.publish.tracking-layouts", "dialog.publish-tracking-layouts"],
+    ],
   );
   assert.ok(
-    (publish?.submenu ?? []).every((entry) => entry.command === "dialog.publish-announcement" && !entry.disabledReason),
-    "publish rows run the announcement dialog instead of staying dead",
+    (publish?.submenu ?? []).every((entry) => !entry.disabledReason),
+    "publish rows run a dialog instead of staying dead",
   );
 });
 
@@ -2003,4 +2251,232 @@ test("an open whose handler re-renders shows the dialog that render produced", (
   );
   openDesktopDialog(host as unknown as HTMLElement, "report-wizard");
   assert.deepEqual(shown, ["after"], "showing a dialog the render threw away throws InvalidStateError in the browser");
+});
+
+// ---------------------------------------------------------------- TOOLS-003 dictionary rows
+//
+// Help v26 Ch.11 (matrix row 113) puts the administrator's applications on the Tools menu, and its two
+// display rules — VisibleInMenu hides a row (23092-23093) and a token that needs an open project is disabled
+// when none is (23048-23049, 23089-23091) — arrive as the served row's enabled pair. The shell renders that
+// pair in the served order; it neither counts open projects nor hides a row on its own.
+
+const DICTIONARY_ROWS: ExternalApplicationMenuRow[] = [
+  {
+    entryName: "status-report",
+    scope: "global",
+    projectId: "",
+    label: "Status Report",
+    sortOrder: 10,
+    revision: 2,
+    apiApplication: false,
+    enabled: true,
+    disabledReason: "",
+  },
+  {
+    entryName: "site-tool",
+    scope: "project",
+    projectId: "p1",
+    label: "Site Tool",
+    sortOrder: 20,
+    revision: 1,
+    apiApplication: false,
+    enabled: false,
+    disabledReason: NO_OPEN_PROJECT_REASON,
+  },
+  {
+    entryName: "odd-tool",
+    scope: "global",
+    projectId: "",
+    label: "Odd Tool",
+    sortOrder: 30,
+    revision: 4,
+    apiApplication: true,
+    enabled: false,
+    disabledReason: "EXTERNAL_APPLICATION_A_FUTURE_REASON",
+  },
+];
+
+test("the Tools menu lists the dictionary in the served order under the shipped rows", () => {
+  const tools = getDesktopMenus({ ...shellState(), externalApplications: DICTIONARY_ROWS })
+    .find((entry) => entry.id === "tools");
+  const ids = tools?.items.map((entry) => entry.id) ?? [];
+  assert.deepEqual(
+    ids.filter((id) => id.startsWith("tools.application.")),
+    [
+      "tools.application.global.status-report",
+      "tools.application.project.site-tool",
+      "tools.application.global.odd-tool",
+    ],
+    "the order and the scope prefix are the server's, not a local sort",
+  );
+  assert.ok(
+    ids.indexOf("tools.issue-navigation") < ids.indexOf("tools.application.global.status-report"),
+    "dictionary rows come after the Tools rows CUBI already ships",
+  );
+  assert.equal(ids[ids.indexOf("tools.application.global.status-report") - 1], "tools.sep-applications");
+  const item = (id: string): DesktopMenuItem | undefined => tools?.items.find((entry) => entry.id === id);
+  assert.equal(item("tools.application.global.status-report")?.command, undefined);
+  assert.equal(item("tools.application.global.status-report")?.window, undefined);
+  assert.deepEqual(item("tools.application.global.status-report")?.externalApplication, {
+    entryName: "status-report",
+    scope: "global",
+  });
+  assert.equal(item("tools.application.global.status-report")?.label.en, "Status Report");
+  assert.equal(item("tools.application.global.status-report")?.disabledReason, undefined);
+  assert.equal(item("tools.application.project.site-tool")?.disabledReason?.en, "No project is open");
+  assert.equal(item("tools.application.project.site-tool")?.disabledReason?.fa, "هیچ پروژه‌ای باز نیست");
+  // A reason this shell has never seen shows its own code rather than a borrowed sentence.
+  assert.equal(item("tools.application.global.odd-tool")?.disabledReason?.en, "EXTERNAL_APPLICATION_A_FUTURE_REASON");
+
+  // With no dictionary read there is no block and no orphan separator.
+  const bare = getDesktopMenus(shellState()).find((entry) => entry.id === "tools");
+  assert.ok(!bare?.items.some((entry) => entry.id.startsWith("tools.application.")));
+  assert.ok(!bare?.items.some((entry) => entry.id === "tools.sep-applications"));
+});
+
+test("pressing a dictionary row hands the host the entry identity and nothing else", () => {
+  const render = (locale: string): { host: { innerHTML: string }; click: ((event: Event) => void) | undefined } => {
+    const listeners = new Map<string, (event: Event) => void>();
+    const host = {
+      innerHTML: "",
+      addEventListener: (type: string, listener: (event: Event) => void) => listeners.set(type, listener),
+      querySelectorAll: () => [],
+      querySelector: () => null,
+      contains: () => true,
+    };
+    renderDesktopShell(
+      host as unknown as HTMLElement,
+      { ...shellState({}, locale), externalApplications: DICTIONARY_ROWS },
+      { onWindowOpen: () => {}, onWindowClose: () => {}, onCommand: () => {}, onExternalApplicationLaunch: () => {} },
+    );
+    return { host, click: listeners.get("click") };
+  };
+  const english = render("en");
+  assert.match(
+    english.host.innerHTML,
+    /data-desktop-application="status-report" data-desktop-application-scope="global"/,
+  );
+  assert.match(
+    english.host.innerHTML,
+    /data-desktop-application="site-tool" data-desktop-application-scope="project"[^>]*disabled/,
+    "Help's disable rule renders as a disabled row, not a live one",
+  );
+  assert.match(english.host.innerHTML, /No project is open/);
+  const persian = render("fa-IR");
+  assert.match(persian.host.innerHTML, /هیچ پروژه‌ای باز نیست/);
+
+  const launched: string[] = [];
+  const listeners = new Map<string, (event: Event) => void>();
+  const host = {
+    innerHTML: "",
+    addEventListener: (type: string, listener: (event: Event) => void) => listeners.set(type, listener),
+    querySelectorAll: () => [],
+    querySelector: () => null,
+    contains: () => true,
+  };
+  renderDesktopShell(
+    host as unknown as HTMLElement,
+    { ...shellState(), externalApplications: DICTIONARY_ROWS },
+    {
+      onWindowOpen: () => {},
+      onWindowClose: () => {},
+      onCommand: () => {},
+      onExternalApplicationLaunch: (row) => launched.push(`${row.scope}:${row.entryName}`),
+    },
+  );
+  const fire = (entryName: string, scope: string, disabled: boolean): void => {
+    const target = {
+      dataset: { desktopApplication: entryName, desktopApplicationScope: scope },
+      hasAttribute: (name: string) => disabled && name === "disabled",
+      closest: (selector: string) => (selector === "[data-desktop-application]" ? target : null),
+    };
+    listeners.get("click")?.({ target, stopPropagation: () => {} } as unknown as Event);
+  };
+  fire("status-report", "global", false);
+  assert.deepEqual(launched, ["global:status-report"], "the press carries only the dictionary identity");
+  fire("site-tool", "project", true);
+  assert.deepEqual(launched, ["global:status-report"], "a row the server disabled is not launchable");
+});
+
+/**
+ * TOOLS-003: a background render must not close a menu the person is looking at.
+ *
+ * The shell writes its whole chrome — menubar included — on every render, and the markup it writes ships
+ * closed. The Chromium walk met that as a Tools menu that opened and vanished while the dictionary
+ * refetch after a DELETE resolved. This host keeps just enough structure to see the effect: assigning
+ * innerHTML rebuilds the trigger and popup in their shipped closed state, exactly as the real DOM does, so
+ * a pass here means the render reopened the menu rather than that the old node survived.
+ */
+type CarryTrigger = {
+  dataset: { desktopMenu: string };
+  attrs: Map<string, string>;
+  setAttribute: (name: string, value: string) => void;
+  getAttribute: (name: string) => string | null;
+  focus: () => void;
+  querySelector: (selector: string) => null;
+};
+
+function menuCarryHost() {
+  const freshTrigger = (): CarryTrigger => {
+    const attrs = new Map([["aria-expanded", "false"]]);
+    return {
+      dataset: { desktopMenu: "tools" },
+      attrs,
+      setAttribute: (name: string, value: string) => { attrs.set(name, value); },
+      getAttribute: (name: string) => attrs.get(name) ?? null,
+      focus: () => {},
+      querySelector: () => null,
+    };
+  };
+  const state = { trigger: freshTrigger(), popup: { hidden: true, querySelector: () => null } };
+  let rebuilt = 0;
+  const host = {
+    set innerHTML(_value: string) {
+      rebuilt += 1;
+      state.trigger = freshTrigger();
+      state.popup = { hidden: true, querySelector: () => null };
+    },
+    get innerHTML() { return ""; },
+    addEventListener: () => {},
+    querySelector: (selector: string) => {
+      if (selector.includes('[data-desktop-menu][aria-expanded="true"]')) {
+        return state.trigger.getAttribute("aria-expanded") === "true" ? state.trigger : null;
+      }
+      if (selector.startsWith('[data-desktop-menu="')) return state.trigger;
+      if (selector.startsWith('[data-desktop-popup="')) return state.popup;
+      return null;
+    },
+    querySelectorAll: (selector: string) => (selector === "[data-desktop-menu]" ? [state.trigger] : []),
+    contains: () => true,
+  };
+  const handlers = { onWindowOpen: () => {}, onWindowClose: () => {}, onCommand: () => {} };
+  return {
+    host: host as unknown as HTMLElement,
+    handlers,
+    renders: () => rebuilt,
+    open: () => { state.trigger.setAttribute("aria-expanded", "true"); state.popup.hidden = false; },
+    expanded: () => state.trigger.getAttribute("aria-expanded"),
+    popupHidden: () => state.popup.hidden,
+  };
+}
+
+test("a render nobody caused keeps the open Tools menu open", () => {
+  const fixture = menuCarryHost();
+  renderDesktopShell(fixture.host, { ...shellState(), externalApplications: DICTIONARY_ROWS }, fixture.handlers);
+  fixture.open();
+  const beforeRender = fixture.expanded();
+  assert.equal(beforeRender, "true", "the fixture starts from an open menu");
+  renderDesktopShell(fixture.host, { ...shellState(), externalApplications: DICTIONARY_ROWS }, fixture.handlers);
+  assert.ok(fixture.renders() >= 2, "the second render really rebuilt the chrome");
+  assert.equal(fixture.expanded(), "true", "the rebuilt trigger is expanded again");
+  assert.equal(fixture.popupHidden(), false, "the rebuilt popup is on screen");
+});
+
+test("a render with no menu open does not invent one", () => {
+  const fixture = menuCarryHost();
+  renderDesktopShell(fixture.host, { ...shellState(), externalApplications: DICTIONARY_ROWS }, fixture.handlers);
+  assert.equal(fixture.expanded(), "false", "the shipped markup is closed");
+  renderDesktopShell(fixture.host, { ...shellState(), externalApplications: DICTIONARY_ROWS }, fixture.handlers);
+  assert.equal(fixture.expanded(), "false", "a carry with nothing to carry stays closed");
+  assert.equal(fixture.popupHidden(), true, "the popup is not shown by the carry");
 });

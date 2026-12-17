@@ -1,0 +1,22 @@
+# Run 10's report object was overwritten by run 11 (the harness writes one fixed filename in both the
+# artifacts folder and the evidence folder), so the facts read out of it are banked here verbatim, next
+# to the full wrapper log witness-run10-log.txt.
+capturedAt 2026-12-13T16:49:37.022Z
+gitHead 48a72f773244cde92eb0a265b6cf9c59bb658c2f
+testedCodeSha 48a72f773244cde92eb0a265b6cf9c59bb658c2f
+baseUrl http://127.0.0.1:4299  projectId preview-rps-01
+scenarios S0 pass, S1 pass, S2 pass, S3 pass, S4 pass, S5 fail (S6-S8 not executed)
+exceptions 0, consoleErrors 0, apiFailures 0, apiCalls 34
+S5 error, verbatim:
+  Error: ASSERTION_FAILED: no filter_rows on the wire: /api/projects/preview-rps-01/tracking/
+  resource-explorer?view=resource&filter=customize&group=level&filter_combinator=all&filter_rows=
+  %5B%7B%22field%22%3A%22resource_type%22%2C%22is%22%3A%22is+one+of%22%2C%22value%22%3A%22labor%2C
+  material%22%7D%5D
+      at assert (apps/web/e2e/resource-explorer-v26.mjs:98:25)
+      at apps/web/e2e/resource-explorer-v26.mjs:1111:7
+      at async scenario (apps/web/e2e/resource-explorer-v26.mjs:109:22)
+      at async main (apps/web/e2e/resource-explorer-v26.mjs:1048:5)
+Decoding the printed filter_rows gives [{"field":"resource_type","is":"is one of","value":
+"labor,material"}], which is what S5 asserts for - so the product satisfied the assertion and the harness
+could not read it. Confirmed with node on that exact URL: strip-then-parse answers search "" and
+filter_rows null, parse-direct answers the decoded document.

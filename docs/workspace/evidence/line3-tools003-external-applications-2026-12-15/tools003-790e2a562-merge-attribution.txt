@@ -1,0 +1,78 @@
+TOOLS-003 combined-tree merge gate — attribution
+ran_utc=2026-12-15T20:24:16Z
+HEAD=790e2a562 (final head)
+merge_commit=790e2a562165878c8e4817df55e46a89fbc1bac8 (combined)
+combined_head=790e2a562165878c8e4817df55e46a89fbc1bac8
+origin_main=45438e72af91e5194c26cec3f1a9101dd3342b95
+merge_base=bb9cb68639bc0765164e6afe859fb5797946dd8e
+merge_parents=790e2a562165878c8e4817df55e46a89fbc1bac8 d67bce7b8b890be164ca60c2390dcad5d51c3f72 45438e72af91e5194c26cec3f1a9101dd3342b95
+merged_tree=8466f4c3c71e43f23584c224d5fbaf06470eecdb
+merge_tree_written=a9eeddd1c28fd135137d1be3d09f54e91d252826
+merge_tree_exit=1
+predicted_tree_matches_merge_tree=NO
+
+Conflict list from merge-tree: [100644 b06f317ff109a2bcaa529f1e365bee89ded35eb4 1	docs/workspace/evidence/v26-keyboard-parity-2026-12-01/cubi-shortcut-catalogue.tsv 100644 052b74df59faa387029897df7d3eda73e430629b 2	docs/workspace/evidence/v26-keyboard-parity-2026-12-01/cubi-shortcut-catalogue.tsv 100644 040e3dcb30719adaae279c1083a8700ddb29c768 3	docs/workspace/evidence/v26-keyboard-parity-2026-12-01/cubi-shortcut-catalogue.tsv 100644 6ef79daed9034d1416b79f5b579dba4018081437 1	src/construction_pm/http/wsgi.py 100644 ccdfc883ad0f73e574aa0ad37ee7e97d072b18e5 2	src/construction_pm/http/wsgi.py ]
+
+unit delta files (merge_base..MERGE^1): count=97
+incoming main delta files (merge_base..MERGE^2): count=36
+
+shared files between the two deltas: apps/web/src/main.ts apps/web/src/workspace-desktop-shell.ts docs/workspace/evidence/v26-keyboard-parity-2026-12-01/cubi-shortcut-catalogue.tsv src/construction_pm/http/production_composition.py src/construction_pm/http/wsgi.py 
+incoming non-docs files:
+  apps/web/e2e/projects-scenario-e2e.mjs
+  apps/web/e2e/stage-cost-currency.py
+  apps/web/e2e/stage-duplicate-relationship.py
+  apps/web/e2e/stage-shared-reference.py
+  apps/web/e2e/staging_checkout.py
+  apps/web/src/main.ts
+  apps/web/src/project-checker-api.test.ts
+  apps/web/src/project-checker-api.ts
+  apps/web/src/workspace-command-help.ts
+  apps/web/src/workspace-command-icons.ts
+  apps/web/src/workspace-desktop-shell.ts
+  apps/web/src/workspace-project-checker.test.ts
+  apps/web/src/workspace-project-checker.ts
+  apps/web/src/workspace-toolbar-registry.ts
+  src/construction_pm/http/production_composition.py
+  src/construction_pm/http/project_checker_routes.py
+  src/construction_pm/http/wsgi.py
+  src/construction_pm/project_checker.py
+  src/construction_pm/project_checker_api.py
+  src/construction_pm/project_checker_persistence.py
+  src/construction_pm/project_checker_report.py
+  tests/test_project_checker.py
+  tests/test_project_checker_persistence.py
+  tests/test_project_checker_production_composition.py
+  tests/test_project_checker_routes.py
+
+blob identity of the merged tree against both parents:
+src_HEAD=ac2fa1732594c8f7ac6109de44276eed8551fc27 src_unit=06e0d92000f2a629036cb87a3dafbd1ee4cc53e0 src_main=f75313cb56f90a688e8a1ca13b4938b541aeaa86
+tests_HEAD=e6f426d7727aaa08d75bda77471981a118bb96a9 tests_unit=1bc7ad489997afd3d390d0ef586903e19aa57daf tests_main=f0b595e9bb65451515ac27d4c6a1d9d39ac35352
+client_src_HEAD=cb00b3ede33c34633b23f43f02c16b3a48d2503d client_src_unit=1d914252b17aeaba3b0c442a9c8f458a64e7ecd9 client_src_main=2b2ac9b8bf7959dc998c2666f21795e02f473c77
+styles_HEAD=889d47ed281c5edc577552c21ac770e3a33aa82e styles_unit=889d47ed281c5edc577552c21ac770e3a33aa82e styles_main=f71c695ec58102fc1c39c132385c0dbb0585d5da
+
+matrix state (the row this unit stamps is written after this gate, so the merge's second parent is main's version):
+matrix_HEAD=2e9739e1440d3c55276a60f6dff329f3f74dfe90
+matrix_main=2e9739e1440d3c55276a60f6dff329f3f74dfe90
+matrix_row_113_in_HEAD=| TOOLS-003 | Tools > Launch Application runs an administrator-defined external applicatio
+
+cumulative state against current main, for the landing sentence:
+branch_files_vs_main=97
+outside_docs=36
+main_tip=45438e72a
+
+
+== fourth merge (origin/main 45438e72a = TOOLS-001 #2370 + SC-18 #2416) resolution proof ==
+ran_utc=2026-12-15T20:30:22Z
+conflicted_files=2 unique paths (merge-tree prints one row per stage, six rows for these two files — an earlier cut of this instrument counted the rows): docs/workspace/evidence/v26-keyboard-parity-2026-12-01/cubi-shortcut-catalogue.tsv; src/construction_pm/http/wsgi.py
+resolved_tree_differs_from_merge_tree_prediction_in=2 files: docs/workspace/evidence/v26-keyboard-parity-2026-12-01/cubi-shortcut-catalogue.tsv; src/construction_pm/http/wsgi.py
+expectation: exactly the conflicted set. Every auto-merged path is byte-identical to the mechanical
+prediction, so no hand resolution leaked into a file git had already settled.
+conflict_markers_left_in_resolved_files=0 (expected 0)
+main_moved_files=36 taken_verbatim_from_main=31
+branch_moved_files=97 taken_verbatim_from_branch=92
+shared_between_both_parents=5: apps/web/src/main.ts; apps/web/src/workspace-desktop-shell.ts; docs/workspace/evidence/v26-keyboard-parity-2026-12-01/cubi-shortcut-catalogue.tsv; src/construction_pm/http/production_composition.py; src/construction_pm/http/wsgi.py
+These five are where each side's own evidence has to be attributed to its pre-merge tip: wsgi.py and
+the shortcut catalogue were resolved by hand (union of clauses; regeneration of the generated file),
+and main.ts, workspace-desktop-shell.ts and production_composition.py auto-merged both sides' hunks.
+main added no migration step, so the merged registry tail is this branch's 53 and the sibling pins
+this branch swept stay correct without a further pass.

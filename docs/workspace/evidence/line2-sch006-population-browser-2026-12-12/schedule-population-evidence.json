@@ -1,0 +1,778 @@
+{
+  "contract": "cubi-schedule-population-browser.v1",
+  "baseUrl": "http://127.0.0.1:4199",
+  "gitHead": "c117e491db32bef64f358de2b84d9562808366e0",
+  "capturedAt": "2026-12-14T09:38:09.203Z",
+  "project": "preview-rps-01",
+  "expectedPopulation": {
+    "stored": 2100,
+    "snapshot": 2100,
+    "calculated": 2100,
+    "returned": 2100,
+    "cpmNetworkExcluded": 105
+  },
+  "expectedSource": "activity_master_count",
+  "clientLineFile": "docs/workspace/evidence/line3-sch006-completeness-2026-12-10/sch-006-client-line-2100.txt",
+  "servedDir": "C:\\Users\\SAAM FF\\AppData\\Local\\cubi-gates\\sch006-build",
+  "locales": [
+    "en",
+    "fa"
+  ],
+  "runs": {
+    "en": {
+      "servedFile": "C:\\Users\\SAAM FF\\AppData\\Local\\cubi-gates\\sch006-build\\served-2100-en.json",
+      "servedPresent": true,
+      "opened": {
+        "personas": {
+          "formCount": 6,
+          "order": [
+            {
+              "index": 0,
+              "role": "planner",
+              "title": "Planner برنامه‌ریز Read projects, edit activities, save layouts and publish schedule snapshots."
+            },
+            {
+              "index": 1,
+              "role": "viewer",
+              "title": "Viewer بازبین Read-only project access. Writes are denied by the server."
+            },
+            {
+              "index": 2,
+              "role": "admin",
+              "title": "Project administrator مدیر پروژه Planner capabilities plus project creation."
+            },
+            {
+              "index": 3,
+              "role": "enterprise",
+              "title": "Enterprise administrator مدیر سازمانی Enterprise reporting persona. Opens the /cubi Enterprise Workbench; its tier comes"
+            },
+            {
+              "index": 4,
+              "role": "newcomer",
+              "title": "New account (no projects) حساب تازه (بدون پروژه) A new account with no project yet. Use it to create and open the first "
+            },
+            {
+              "index": 5,
+              "role": "free",
+              "title": "Free User (selected forms only) کاربر آزاد (فقط فرم‌های انتخابی) A limited account. It has no Engineering entry and no p"
+            }
+          ]
+        },
+        "signedOut": null,
+        "adminPersonaIndex": 2,
+        "adminPersonaTitle": "Project administrator مدیر پروژه Planner capabilities plus project creation.",
+        "needsPick": true,
+        "pinned": {
+          "lang": "en",
+          "dir": "ltr",
+          "selected": "en",
+          "stored": "en",
+          "rows": 2100,
+          "controlWaitMs": 1273,
+          "pinMs": 7509,
+          "dispatches": 1,
+          "droppedAnswers": 0,
+          "failedReads": 0,
+          "settleMs": 9659,
+          "pinDiag": {
+            "install": {
+              "nodes": 129828,
+              "activityRows": 2100,
+              "localeControls": 2,
+              "ready": "complete",
+              "memoryMB": 13
+            },
+            "collect": {
+              "longtaskCount": 15,
+              "longtaskMaxMs": 7493,
+              "longtaskSumMs": 44130,
+              "longestTasks": [
+                {
+                  "name": "self",
+                  "startMs": 53428,
+                  "durationMs": 7493
+                },
+                {
+                  "name": "self",
+                  "startMs": 21107,
+                  "durationMs": 6023
+                },
+                {
+                  "name": "self",
+                  "startMs": 39952,
+                  "durationMs": 5912
+                },
+                {
+                  "name": "self",
+                  "startMs": 33579,
+                  "durationMs": 5800
+                },
+                {
+                  "name": "self",
+                  "startMs": 46258,
+                  "durationMs": 5485
+                }
+              ],
+              "eventCount": 0,
+              "eventMaxMs": 0,
+              "topEvents": [],
+              "frames": 27,
+              "maxFrameGapMs": 7499,
+              "observerMs": 47253,
+              "nodes": 133972,
+              "activityRows": 2100,
+              "runButton": true,
+              "visibility": "visible",
+              "longtaskObserver": "ok",
+              "eventObserver": "ok"
+            },
+            "latency": {
+              "baseline": [
+                "timeout",
+                "timeout",
+                "timeout",
+                "timeout",
+                "timeout",
+                "timeout",
+                "timeout",
+                "timeout",
+                "timeout",
+                "timeout",
+                "timeout",
+                "timeout"
+              ],
+              "duringDispatch": [],
+              "collected": [
+                {
+                  "attempt": 1,
+                  "dispatchMs": 9229,
+                  "trivial": [
+                    "timeout",
+                    "timeout",
+                    "timeout"
+                  ]
+                }
+              ]
+            },
+            "host": {
+              "freememMB": 531,
+              "totalmemMB": 8097,
+              "maxLagMs": 413,
+              "medianLagMs": 6,
+              "lagSamples": 175,
+              "observedMs": 48225
+            },
+            "events": {
+              "navigationEvents": [
+                {
+                  "atMs": 71723,
+                  "method": "Page.frameStartedLoading",
+                  "frameId": "53A61B9997493573520151D40D88950A"
+                },
+                {
+                  "atMs": 71928,
+                  "method": "Page.frameNavigated",
+                  "frameId": null
+                },
+                {
+                  "atMs": 71950,
+                  "method": "Runtime.executionContextCreated",
+                  "frameId": null
+                },
+                {
+                  "atMs": 71993,
+                  "method": "Page.domContentEventFired",
+                  "frameId": null
+                },
+                {
+                  "atMs": 71994,
+                  "method": "Page.loadEventFired",
+                  "frameId": null
+                },
+                {
+                  "atMs": 71994,
+                  "method": "Page.frameStoppedLoading",
+                  "frameId": "53A61B9997493573520151D40D88950A"
+                },
+                {
+                  "atMs": 72071,
+                  "method": "Page.frameStartedLoading",
+                  "frameId": "53A61B9997493573520151D40D88950A"
+                },
+                {
+                  "atMs": 72094,
+                  "method": "Page.frameNavigated",
+                  "frameId": null
+                },
+                {
+                  "atMs": 72110,
+                  "method": "Runtime.executionContextCreated",
+                  "frameId": null
+                },
+                {
+                  "atMs": 72112,
+                  "method": "Page.domContentEventFired",
+                  "frameId": null
+                },
+                {
+                  "atMs": 72112,
+                  "method": "Page.loadEventFired",
+                  "frameId": null
+                },
+                {
+                  "atMs": 72118,
+                  "method": "Page.frameStoppedLoading",
+                  "frameId": "53A61B9997493573520151D40D88950A"
+                },
+                {
+                  "atMs": 72155,
+                  "method": "Page.frameStartedLoading",
+                  "frameId": "53A61B9997493573520151D40D88950A"
+                },
+                {
+                  "atMs": 72188,
+                  "method": "Page.frameNavigated",
+                  "frameId": null
+                },
+                {
+                  "atMs": 72209,
+                  "method": "Runtime.executionContextCreated",
+                  "frameId": null
+                },
+                {
+                  "atMs": 72738,
+                  "method": "Page.domContentEventFired",
+                  "frameId": null
+                },
+                {
+                  "atMs": 72739,
+                  "method": "Page.loadEventFired",
+                  "frameId": null
+                },
+                {
+                  "atMs": 72739,
+                  "method": "Page.frameStoppedLoading",
+                  "frameId": "53A61B9997493573520151D40D88950A"
+                },
+                {
+                  "atMs": 75789,
+                  "method": "Page.frameStartedLoading",
+                  "frameId": "53A61B9997493573520151D40D88950A"
+                },
+                {
+                  "atMs": 75805,
+                  "method": "Page.navigatedWithinDocument",
+                  "frameId": "53A61B9997493573520151D40D88950A"
+                },
+                {
+                  "atMs": 75805,
+                  "method": "Page.frameStoppedLoading",
+                  "frameId": "53A61B9997493573520151D40D88950A"
+                }
+              ],
+              "dropped": 0,
+              "count": 0
+            },
+            "windowMs": 48225,
+            "dispatches": 1,
+            "droppedAnswers": 0,
+            "failedReads": 0,
+            "pinMs": 7509,
+            "controlWaitMs": 1273,
+            "settleMs": 9657,
+            "cause": {
+              "cause": "thread-saturated",
+              "evidence": "3 of 3 trivial round trips exceeded 2000ms while the dispatch was in flight"
+            }
+          }
+        },
+        "shell": {
+          "lang": "en",
+          "dir": "ltr",
+          "stored": "en",
+          "runLabel": "Calculate and show results"
+        },
+        "control": {
+          "label": "Calculate and show results",
+          "insideScheduleRun": true,
+          "sectionId": "cp-schedule-run",
+          "disabled": false
+        }
+      },
+      "painted": {
+        "paintedCount": 1,
+        "totalOnPage": 1,
+        "insideScheduleRun": 1,
+        "inResultsPanel": true,
+        "state": "consistent",
+        "digest": "185ea04cd2c50c73b1658519c1a8a9e158f185cdfd71c76cdc84327055072a43",
+        "text": "Population of this calculation: stored: 2,100 · in the snapshot: 2,100 · calculated: 2,100 · returned: 2,100 105 of them are Level of Effort or WBS Summary rows, which the shared core dates outside the predecessor-driven network. Completeness source: activity_master_count.",
+        "html": "<p class=\"cp-schedule-population\" data-schedule-population=\"consistent\" data-population-digest=\"185ea04cd2c50c73b1658519c1a8a9e158f185cdfd71c76cdc84327055072a43\"><b>Population of this calculation:</b> stored: <bdi dir=\"ltr\">2,100</bdi> · in the snapshot: <bdi dir=\"ltr\">2,100</bdi> · calculated: <bdi dir=\"ltr\">2,100</bdi> · returned: <bdi dir=\"ltr\">2,100</bdi> <span class=\"cp-muted\"><bdi dir=\"ltr\">105</bdi> of them are Level of Effort or WBS Summary rows, which the shared core dates outside the predecessor-driven network.</span> <span class=\"cp-muted\">Completeness source: <bdi dir=\"ltr\">activity_master_count</bdi>.</span></p>",
+        "expectedText": "Population of this calculation: stored: 2,100 · in the snapshot: 2,100 · calculated: 2,100 · returned: 2,100 105 of them are Level of Effort or WBS Summary rows, which the shared core dates outside the predecessor-driven network. Completeness source: activity_master_count.",
+        "expectedHtml": "<p class=\"cp-schedule-population\" data-schedule-population=\"consistent\" data-population-digest=\"185ea04cd2c50c73b1658519c1a8a9e158f185cdfd71c76cdc84327055072a43\"><b>Population of this calculation:</b> stored: <bdi dir=\"ltr\">2,100</bdi> · in the snapshot: <bdi dir=\"ltr\">2,100</bdi> · calculated: <bdi dir=\"ltr\">2,100</bdi> · returned: <bdi dir=\"ltr\">2,100</bdi> <span class=\"cp-muted\"><bdi dir=\"ltr\">105</bdi> of them are Level of Effort or WBS Summary rows, which the shared core dates outside the predecessor-driven network.</span> <span class=\"cp-muted\">Completeness source: <bdi dir=\"ltr\">activity_master_count</bdi>.</span></p>",
+        "textEqual": true,
+        "htmlEqual": true,
+        "tableRows": 2100,
+        "statusText": ""
+      },
+      "answer": {
+        "at": "2026-12-14T09:39:25.893Z",
+        "status": 200,
+        "activityCount": 2100,
+        "runIdentity": "9b5ad2604a7c261702cacd090c087bbf36b188404ac6b021921664d7ce6ff67a",
+        "digest": "185ea04cd2c50c73b1658519c1a8a9e158f185cdfd71c76cdc84327055072a43",
+        "counts": {
+          "stored": 2100,
+          "snapshot": 2100,
+          "output": 2100,
+          "returned_facts": 2100,
+          "requested": null,
+          "cpm_network": 1995,
+          "cpm_network_excluded": 105
+        },
+        "equality": {
+          "stored_equals_snapshot": true,
+          "snapshot_equals_output": true,
+          "output_equals_facts": true
+        },
+        "contract": "cubi-schedule-completeness.v1",
+        "consistent": true,
+        "storedCountSource": "activity_master_count",
+        "excluded": 0,
+        "unexplained": 0,
+        "identity": {
+          "snapshot_id": "c1478571-2ac7-47fb-8eca-541c10482bd8",
+          "snapshot_hash": "3367508dd71fb72de8015cd6ea56af182f2188ce2bed243392975ca13f0e2a83",
+          "calculation_run_identity": "9b5ad2604a7c261702cacd090c087bbf36b188404ac6b021921664d7ce6ff67a",
+          "project_id": "preview-rps-01",
+          "project_revision": 7,
+          "mode": "DATE_BASED"
+        },
+        "hasCompleteness": true,
+        "captureError": null
+      },
+      "expectedFileDigest": "a1648ad93cf542713e05d1c6d4ef4e35cf966adedd1d0aa2cc324380a5eee7e9"
+    },
+    "fa": {
+      "servedFile": "C:\\Users\\SAAM FF\\AppData\\Local\\cubi-gates\\sch006-build\\served-2100-fa.json",
+      "servedPresent": true,
+      "opened": {
+        "personas": {
+          "formCount": 6,
+          "order": [
+            {
+              "index": 0,
+              "role": "planner",
+              "title": "Planner برنامه‌ریز Read projects, edit activities, save layouts and publish schedule snapshots."
+            },
+            {
+              "index": 1,
+              "role": "viewer",
+              "title": "Viewer بازبین Read-only project access. Writes are denied by the server."
+            },
+            {
+              "index": 2,
+              "role": "admin",
+              "title": "Project administrator مدیر پروژه Planner capabilities plus project creation."
+            },
+            {
+              "index": 3,
+              "role": "enterprise",
+              "title": "Enterprise administrator مدیر سازمانی Enterprise reporting persona. Opens the /cubi Enterprise Workbench; its tier comes"
+            },
+            {
+              "index": 4,
+              "role": "newcomer",
+              "title": "New account (no projects) حساب تازه (بدون پروژه) A new account with no project yet. Use it to create and open the first "
+            },
+            {
+              "index": 5,
+              "role": "free",
+              "title": "Free User (selected forms only) کاربر آزاد (فقط فرم‌های انتخابی) A limited account. It has no Engineering entry and no p"
+            }
+          ]
+        },
+        "signedOut": 0,
+        "adminPersonaIndex": 2,
+        "adminPersonaTitle": "Project administrator مدیر پروژه Planner capabilities plus project creation.",
+        "needsPick": false,
+        "pinned": {
+          "lang": "fa",
+          "dir": "rtl",
+          "selected": "fa",
+          "stored": "fa",
+          "rows": 2100,
+          "controlWaitMs": 4,
+          "pinMs": 5386,
+          "dispatches": 1,
+          "droppedAnswers": 0,
+          "failedReads": 0,
+          "settleMs": 6889,
+          "pinDiag": {
+            "install": {
+              "nodes": 133793,
+              "activityRows": 2100,
+              "localeControls": 2,
+              "ready": "complete",
+              "memoryMB": 55
+            },
+            "collect": {
+              "longtaskCount": 2,
+              "longtaskMaxMs": 5377,
+              "longtaskSumMs": 5755,
+              "longestTasks": [
+                {
+                  "name": "self",
+                  "startMs": 59764,
+                  "durationMs": 5377
+                },
+                {
+                  "name": "self",
+                  "startMs": 65141,
+                  "durationMs": 378
+                }
+              ],
+              "eventCount": 0,
+              "eventMaxMs": 0,
+              "topEvents": [],
+              "frames": 675,
+              "maxFrameGapMs": 5382,
+              "observerMs": 20178,
+              "nodes": 133938,
+              "activityRows": 2100,
+              "runButton": true,
+              "visibility": "visible",
+              "longtaskObserver": "ok",
+              "eventObserver": "ok"
+            },
+            "latency": {
+              "baseline": [
+                106,
+                2,
+                1,
+                1,
+                2,
+                1,
+                1,
+                1,
+                1,
+                603,
+                562,
+                1
+              ],
+              "duringDispatch": [],
+              "collected": [
+                {
+                  "attempt": 1,
+                  "dispatchMs": 6123,
+                  "trivial": [
+                    "timeout",
+                    "timeout"
+                  ]
+                }
+              ]
+            },
+            "host": {
+              "freememMB": 1972,
+              "totalmemMB": 8097,
+              "maxLagMs": 186,
+              "medianLagMs": 6,
+              "lagSamples": 115,
+              "observedMs": 20259
+            },
+            "events": {
+              "navigationEvents": [],
+              "dropped": 0,
+              "count": 0
+            },
+            "windowMs": 20259,
+            "dispatches": 1,
+            "droppedAnswers": 0,
+            "failedReads": 0,
+            "pinMs": 5386,
+            "controlWaitMs": 4,
+            "settleMs": 6889,
+            "cause": {
+              "cause": "thread-saturated",
+              "evidence": "2 of 2 trivial round trips exceeded 2000ms while the dispatch was in flight"
+            }
+          }
+        },
+        "shell": {
+          "lang": "fa",
+          "dir": "rtl",
+          "stored": "fa",
+          "runLabel": "محاسبه و نمایش نتیجه"
+        },
+        "control": {
+          "label": "محاسبه و نمایش نتیجه",
+          "insideScheduleRun": true,
+          "sectionId": "cp-schedule-run",
+          "disabled": false
+        }
+      },
+      "painted": {
+        "paintedCount": 1,
+        "totalOnPage": 1,
+        "insideScheduleRun": 1,
+        "inResultsPanel": true,
+        "state": "consistent",
+        "digest": "0147bb5bc7d8fa91eed9f184e1e1b93f314ddf27206f2a223d0e3d96e798408e",
+        "text": "جامعهٔ این محاسبه: ذخیره‌شده: ۲٬۱۰۰ · در تصویر: ۲٬۱۰۰ · محاسبه‌شده: ۲٬۱۰۰ · بازگردانده‌شده: ۲٬۱۰۰ ۱۰۵ ردیف از آن‌ها سطح تلاش یا خلاصهٔ WBS است و هستهٔ مشترک زمان‌بندی تاریخ‌هایشان را بیرون از شبکهٔ پیش‌نیازها به دست می‌آورد. منبع این سنجش: activity_master_count.",
+        "html": "<p class=\"cp-schedule-population\" data-schedule-population=\"consistent\" data-population-digest=\"0147bb5bc7d8fa91eed9f184e1e1b93f314ddf27206f2a223d0e3d96e798408e\"><b>جامعهٔ این محاسبه:</b> ذخیره‌شده: <bdi dir=\"ltr\">۲٬۱۰۰</bdi> · در تصویر: <bdi dir=\"ltr\">۲٬۱۰۰</bdi> · محاسبه‌شده: <bdi dir=\"ltr\">۲٬۱۰۰</bdi> · بازگردانده‌شده: <bdi dir=\"ltr\">۲٬۱۰۰</bdi> <span class=\"cp-muted\"><bdi dir=\"ltr\">۱۰۵</bdi> ردیف از آن‌ها سطح تلاش یا خلاصهٔ WBS است و هستهٔ مشترک زمان‌بندی تاریخ‌هایشان را بیرون از شبکهٔ پیش‌نیازها به دست می‌آورد.</span> <span class=\"cp-muted\">منبع این سنجش: <bdi dir=\"ltr\">activity_master_count</bdi>.</span></p>",
+        "expectedText": "جامعهٔ این محاسبه: ذخیره‌شده: ۲٬۱۰۰ · در تصویر: ۲٬۱۰۰ · محاسبه‌شده: ۲٬۱۰۰ · بازگردانده‌شده: ۲٬۱۰۰ ۱۰۵ ردیف از آن‌ها سطح تلاش یا خلاصهٔ WBS است و هستهٔ مشترک زمان‌بندی تاریخ‌هایشان را بیرون از شبکهٔ پیش‌نیازها به دست می‌آورد. منبع این سنجش: activity_master_count.",
+        "expectedHtml": "<p class=\"cp-schedule-population\" data-schedule-population=\"consistent\" data-population-digest=\"0147bb5bc7d8fa91eed9f184e1e1b93f314ddf27206f2a223d0e3d96e798408e\"><b>جامعهٔ این محاسبه:</b> ذخیره‌شده: <bdi dir=\"ltr\">۲٬۱۰۰</bdi> · در تصویر: <bdi dir=\"ltr\">۲٬۱۰۰</bdi> · محاسبه‌شده: <bdi dir=\"ltr\">۲٬۱۰۰</bdi> · بازگردانده‌شده: <bdi dir=\"ltr\">۲٬۱۰۰</bdi> <span class=\"cp-muted\"><bdi dir=\"ltr\">۱۰۵</bdi> ردیف از آن‌ها سطح تلاش یا خلاصهٔ WBS است و هستهٔ مشترک زمان‌بندی تاریخ‌هایشان را بیرون از شبکهٔ پیش‌نیازها به دست می‌آورد.</span> <span class=\"cp-muted\">منبع این سنجش: <bdi dir=\"ltr\">activity_master_count</bdi>.</span></p>",
+        "textEqual": true,
+        "htmlEqual": true,
+        "tableRows": 2100,
+        "statusText": ""
+      },
+      "answer": {
+        "at": "2026-12-14T09:40:53.300Z",
+        "status": 200,
+        "activityCount": 2100,
+        "runIdentity": "a23843cf6a441fa39b2d050aab2406b73e2980d1260dd5c42d2a3c288e4f9b09",
+        "digest": "0147bb5bc7d8fa91eed9f184e1e1b93f314ddf27206f2a223d0e3d96e798408e",
+        "counts": {
+          "stored": 2100,
+          "snapshot": 2100,
+          "output": 2100,
+          "returned_facts": 2100,
+          "requested": null,
+          "cpm_network": 1995,
+          "cpm_network_excluded": 105
+        },
+        "equality": {
+          "stored_equals_snapshot": true,
+          "snapshot_equals_output": true,
+          "output_equals_facts": true
+        },
+        "contract": "cubi-schedule-completeness.v1",
+        "consistent": true,
+        "storedCountSource": "activity_master_count",
+        "excluded": 0,
+        "unexplained": 0,
+        "identity": {
+          "snapshot_id": "2302cfbc-d1e1-4e57-91d8-56a57e821753",
+          "snapshot_hash": "7202174f458fd0f1fba2c2a97fab04856f39bd4d4162d4020ecf54a299d76867",
+          "calculation_run_identity": "a23843cf6a441fa39b2d050aab2406b73e2980d1260dd5c42d2a3c288e4f9b09",
+          "project_id": "preview-rps-01",
+          "project_revision": 7,
+          "mode": "DATE_BASED"
+        },
+        "hasCompleteness": true,
+        "captureError": null
+      },
+      "expectedFileDigest": "a1648ad93cf542713e05d1c6d4ef4e35cf966adedd1d0aa2cc324380a5eee7e9"
+    }
+  },
+  "scenarios": [
+    {
+      "id": "B-en",
+      "name": "the en run paints the 2,100 population line inside #cp-schedule-run",
+      "status": "pass",
+      "at": "2026-12-14T09:39:36.100Z",
+      "elapsedMs": 12575,
+      "persona": {
+        "adminIndex": 2,
+        "adminTitle": "Project administrator مدیر پروژه Planner capabilities plus project creation.",
+        "forms": 6
+      },
+      "locale": {
+        "lang": "en",
+        "dir": "ltr",
+        "stored": "en",
+        "runLabel": "Calculate and show results"
+      },
+      "runControl": {
+        "label": "Calculate and show results",
+        "insideScheduleRun": true,
+        "sectionId": "cp-schedule-run",
+        "disabled": false
+      },
+      "projectPick": true,
+      "resultRows": 2100,
+      "served": {
+        "digest": "12fbbd667c44c231d59328b2b7872446a89e8842b085eef15048e8a48974dc35",
+        "revision": 7,
+        "snapshotId": "58b9574f-a64c-4412-b8d2-292589a79f8a",
+        "counts": {
+          "cpm_network": 1995,
+          "cpm_network_excluded": 105,
+          "output": 2100,
+          "requested": null,
+          "returned_facts": 2100,
+          "snapshot": 2100,
+          "stored": 2100
+        }
+      },
+      "run": {
+        "status": 200,
+        "digest": "185ea04cd2c50c73b1658519c1a8a9e158f185cdfd71c76cdc84327055072a43",
+        "counts": {
+          "stored": 2100,
+          "snapshot": 2100,
+          "output": 2100,
+          "returned_facts": 2100,
+          "requested": null,
+          "cpm_network": 1995,
+          "cpm_network_excluded": 105
+        },
+        "equality": {
+          "stored_equals_snapshot": true,
+          "snapshot_equals_output": true,
+          "output_equals_facts": true
+        },
+        "identity": {
+          "snapshot_id": "c1478571-2ac7-47fb-8eca-541c10482bd8",
+          "snapshot_hash": "3367508dd71fb72de8015cd6ea56af182f2188ce2bed243392975ca13f0e2a83",
+          "calculation_run_identity": "9b5ad2604a7c261702cacd090c087bbf36b188404ac6b021921664d7ce6ff67a",
+          "project_id": "preview-rps-01",
+          "project_revision": 7,
+          "mode": "DATE_BASED"
+        },
+        "activityCount": 2100,
+        "runIdentity": "9b5ad2604a7c261702cacd090c087bbf36b188404ac6b021921664d7ce6ff67a"
+      },
+      "painted": {
+        "state": "consistent",
+        "digest": "185ea04cd2c50c73b1658519c1a8a9e158f185cdfd71c76cdc84327055072a43",
+        "text": "Population of this calculation: stored: 2,100 · in the snapshot: 2,100 · calculated: 2,100 · returned: 2,100 105 of them are Level of Effort or WBS Summary rows, which the shared core dates outside the predecessor-driven network. Completeness source: activity_master_count.",
+        "tableRows": 2100
+      },
+      "comparisons": {
+        "textEqual": true,
+        "htmlEqual": true,
+        "digestMatchesOwnRun": true,
+        "countsMatchServed": true,
+        "servedCountKeyOrder": [
+          "cpm_network",
+          "cpm_network_excluded",
+          "output",
+          "requested",
+          "returned_facts",
+          "snapshot",
+          "stored"
+        ],
+        "runCountKeyOrder": [
+          "stored",
+          "snapshot",
+          "output",
+          "returned_facts",
+          "requested",
+          "cpm_network",
+          "cpm_network_excluded"
+        ],
+        "expectedFileDigest": "a1648ad93cf542713e05d1c6d4ef4e35cf966adedd1d0aa2cc324380a5eee7e9",
+        "expectedRows": 2100
+      }
+    },
+    {
+      "id": "B-fa",
+      "name": "the fa run paints the 2,100 population line inside #cp-schedule-run",
+      "status": "pass",
+      "at": "2026-12-14T09:41:00.070Z",
+      "elapsedMs": 8242,
+      "persona": {
+        "adminIndex": 2,
+        "adminTitle": "Project administrator مدیر پروژه Planner capabilities plus project creation.",
+        "forms": 6
+      },
+      "locale": {
+        "lang": "fa",
+        "dir": "rtl",
+        "stored": "fa",
+        "runLabel": "محاسبه و نمایش نتیجه"
+      },
+      "runControl": {
+        "label": "محاسبه و نمایش نتیجه",
+        "insideScheduleRun": true,
+        "sectionId": "cp-schedule-run",
+        "disabled": false
+      },
+      "projectPick": false,
+      "resultRows": 2100,
+      "served": {
+        "digest": "e250e96bc372d4a59c2af5b7fb6893d96008f9946f4b21a94fd1ab9171ae41de",
+        "revision": 7,
+        "snapshotId": "8e33550e-eb6b-4bbf-aa54-cc06d01e9044",
+        "counts": {
+          "cpm_network": 1995,
+          "cpm_network_excluded": 105,
+          "output": 2100,
+          "requested": null,
+          "returned_facts": 2100,
+          "snapshot": 2100,
+          "stored": 2100
+        }
+      },
+      "run": {
+        "status": 200,
+        "digest": "0147bb5bc7d8fa91eed9f184e1e1b93f314ddf27206f2a223d0e3d96e798408e",
+        "counts": {
+          "stored": 2100,
+          "snapshot": 2100,
+          "output": 2100,
+          "returned_facts": 2100,
+          "requested": null,
+          "cpm_network": 1995,
+          "cpm_network_excluded": 105
+        },
+        "equality": {
+          "stored_equals_snapshot": true,
+          "snapshot_equals_output": true,
+          "output_equals_facts": true
+        },
+        "identity": {
+          "snapshot_id": "2302cfbc-d1e1-4e57-91d8-56a57e821753",
+          "snapshot_hash": "7202174f458fd0f1fba2c2a97fab04856f39bd4d4162d4020ecf54a299d76867",
+          "calculation_run_identity": "a23843cf6a441fa39b2d050aab2406b73e2980d1260dd5c42d2a3c288e4f9b09",
+          "project_id": "preview-rps-01",
+          "project_revision": 7,
+          "mode": "DATE_BASED"
+        },
+        "activityCount": 2100,
+        "runIdentity": "a23843cf6a441fa39b2d050aab2406b73e2980d1260dd5c42d2a3c288e4f9b09"
+      },
+      "painted": {
+        "state": "consistent",
+        "digest": "0147bb5bc7d8fa91eed9f184e1e1b93f314ddf27206f2a223d0e3d96e798408e",
+        "text": "جامعهٔ این محاسبه: ذخیره‌شده: ۲٬۱۰۰ · در تصویر: ۲٬۱۰۰ · محاسبه‌شده: ۲٬۱۰۰ · بازگردانده‌شده: ۲٬۱۰۰ ۱۰۵ ردیف از آن‌ها سطح تلاش یا خلاصهٔ WBS است و هستهٔ مشترک زمان‌بندی تاریخ‌هایشان را بیرون از شبکهٔ پیش‌نیازها به دست می‌آورد. منبع این سنجش: activity_master_count.",
+        "tableRows": 2100
+      },
+      "comparisons": {
+        "textEqual": true,
+        "htmlEqual": true,
+        "digestMatchesOwnRun": true,
+        "countsMatchServed": true,
+        "servedCountKeyOrder": [
+          "cpm_network",
+          "cpm_network_excluded",
+          "output",
+          "requested",
+          "returned_facts",
+          "snapshot",
+          "stored"
+        ],
+        "runCountKeyOrder": [
+          "stored",
+          "snapshot",
+          "output",
+          "returned_facts",
+          "requested",
+          "cpm_network",
+          "cpm_network_excluded"
+        ],
+        "expectedFileDigest": "a1648ad93cf542713e05d1c6d4ef4e35cf966adedd1d0aa2cc324380a5eee7e9",
+        "expectedRows": 2100
+      }
+    }
+  ],
+  "screenshots": [
+    "b-en-population-line.png",
+    "b-fa-population-line.png"
+  ],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": []
+}

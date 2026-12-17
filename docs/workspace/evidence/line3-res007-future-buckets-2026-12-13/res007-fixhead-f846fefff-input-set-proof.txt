@@ -1,0 +1,14 @@
+RES-007 fix-head input-set transfer proof — head f846fefff
+GATED_HEAD=a30134e7a (npm test CLIENT_EXIT=0 DURATION_MS=420563 ended 2026-12-14T00:16:41Z;
+  python legs + neighbours gated on the same head)
+
+--- FULL diff a30134e7a..f846fefff (name-only) ---
+apps/web/e2e/assignments-v26.mjs
+
+--- INTERSECTION with npm-test gate inputs (apps/web/package.json, tsconfig*.json, src/*.test.ts, preview-server.test.mjs) ---
+--- INTERSECTION with python gate scope (src, tests) ---
+--- INTERSECTION with typecheck/build inputs (apps/web/src, apps/web/tsconfig*.json) ---
+
+(empty intersections license transferring that leg's figure from GATED_HEAD;
+ typecheck and build are re-stamped below on this head regardless)
+ended_utc=2026-12-14T00:32:51Z

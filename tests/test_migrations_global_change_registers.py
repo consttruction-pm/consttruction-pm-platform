@@ -111,14 +111,16 @@ def test_the_step_creates_the_registers_and_nothing_else() -> None:
     assert not any("?" in line for line in statements), "psycopg binds %s, not ?"
 
 
-def test_the_step_is_registered_at_the_tail_of_a_contiguous_registry() -> None:
+def test_the_step_is_registered_near_the_tail_of_a_contiguous_registry() -> None:
     step = _step_by_name("global-change-registers")
     assert step.version == 48
     assert step.run is _initialize_global_change_registers
     assert step.revision == 1
-    # Nothing precedes it out of order, and it is the newest claim on the tail, so a
-    # database recorded through step 47 converges with exactly this step.
-    assert PRODUCTION_STEPS[-1].version == step.version
+    # Steps 49 (the tracking-layout register), 50 (the leveling-log register) and
+    # 51 (the OAuth authorization server) were appended after this one, so the claim
+    # here is that nothing precedes step 48 out of order and its own position is fixed,
+    # not that it is the last entry.
+    assert PRODUCTION_STEPS[-1].version > step.version
     assert [entry.version for entry in PRODUCTION_STEPS] == list(
         range(1, len(PRODUCTION_STEPS) + 1)
     )
@@ -134,7 +136,23 @@ def test_a_database_recorded_through_the_identity_step_applies_the_registers() -
 
     report = apply_migrations(connection)  # type: ignore[arg-type]
 
-    assert [step["version"] for step in report.applied] == [48]
+    # Steps 49 (the tracking-layout register), 50 (the leveling-log register),
+    # 51 (the OAuth authorization server), 52 (the proposals idempotency column), 53 (the
+    # external-application dictionary), 54 (the AI coaching-session register), 55 (the summarize store
+    # registers), 56 (the Admin Preferences summarization-periods cell) and 57 (the summary register) land on
+    # the same boot, in version order.
+    assert [step["version"] for step in report.applied] == [
+        48,
+        49,
+        50,
+        51,
+        52,
+        53,
+        54,
+        55,
+        56,
+        57,
+    ]
     assert report.drift is None, report.drift
     assert sorted(report.already_applied) == list(range(1, 48))
     for relation in _REGISTERS + _ORDERING:

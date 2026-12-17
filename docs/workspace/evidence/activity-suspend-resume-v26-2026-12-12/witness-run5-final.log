@@ -1,0 +1,46 @@
+
+[01] the Status tab reads the interruption instead of inventing it, and states Help's placement
+  captured activity-suspend-resume-v26\01-status-tab-read.png
+  PASS 01. the Status tab reads the interruption instead of inventing it, and states Help's placement
+
+[02] the unbroken schedule places the remaining work from the status date
+  captured activity-suspend-resume-v26\02-schedule-baseline.png
+  PASS 02. the unbroken schedule places the remaining work from the status date
+
+[03] a planner's suspend and resume dates save with one PATCH and come back from the route
+  captured activity-suspend-resume-v26\03-saved-dates.png
+  PASS 03. a planner's suspend and resume dates save with one PATCH and come back from the route
+
+[04] the served forward pass pushes the interrupted work out to the resume date
+  captured activity-suspend-resume-v26\04-pushed-out-to-resume.png
+  PASS 04. the served forward pass pushes the interrupted work out to the resume date
+
+[05] a resume date without a suspend date is refused in the pane before any request
+  captured activity-suspend-resume-v26\05-resume-without-suspend.png
+  PASS 05. a resume date without a suspend date is refused in the pane before any request
+
+[06] a stop that does not interrupt recorded progress is refused with Help's rule
+  captured activity-suspend-resume-v26\06-suspend-before-actual-start.png
+  PASS 06. a stop that does not interrupt recorded progress is refused with Help's rule
+
+[07] an activity with no actual start cannot take a suspend date
+  captured activity-suspend-resume-v26\07-actual-start-required.png
+  PASS 07. an activity with no actual start cannot take a suspend date
+
+[08] the served route applies the same rules and answers with the codes the pane localises
+  captured activity-suspend-resume-v26\08-server-codes.png
+  PASS 08. the served route applies the same rules and answers with the codes the pane localises
+
+[09] clearing both dates restores the fixture and the schedule returns to its baseline
+  captured activity-suspend-resume-v26\09-cleared-restored.png
+  PASS 09. clearing both dates restores the fixture and the schedule returns to its baseline
+
+[10] the Persian pane renders the pair, the rule and the refusal without an English remnant
+  captured activity-suspend-resume-v26\10-suspend-fa-rtl.png
+  PASS 10. the Persian pane renders the pair, the rule and the refusal without an English remnant
+
+All 10 suspend/resume scenarios passed
+
+report: 10/10 scenarios passed -> C:\Users\SAAM FF\Documents\GitHub\cubi-util002c\apps\web\e2e\artifacts\activity-suspend-resume-v26\report.json
+writes: 12 (POST projects/preview-rps-01/open=200, POST projects/preview-rps-01/p6/schedule/snapshots=201, POST v1/schedule/query=200, PATCH projects/preview-rps-01/p6/activities/A130=200, POST projects/preview-rps-01/p6/schedule/snapshots=201, POST v1/schedule/query=200, PATCH projects/preview-rps-01/p6/activities/A130=400, PATCH projects/preview-rps-01/p6/activities/A130=400, PATCH projects/preview-rps-01/p6/activities/A130=400, PATCH projects/preview-rps-01/p6/activities/A130=200, POST projects/preview-rps-01/p6/schedule/snapshots=201, POST v1/schedule/query=200)
+exceptions: 0, console errors: 0, api failures: 3

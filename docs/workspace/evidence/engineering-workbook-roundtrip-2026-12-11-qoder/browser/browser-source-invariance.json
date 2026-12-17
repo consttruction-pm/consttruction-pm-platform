@@ -1,0 +1,90 @@
+{
+  "sheets": [
+    "project",
+    "calendars",
+    "resources",
+    "wbs",
+    "activities",
+    "assignments",
+    "costs",
+    "relationships",
+    "risks",
+    "manifest"
+  ],
+  "per_sheet": {
+    "project": {
+      "cells": 36,
+      "row_a": 2,
+      "row_b": 2,
+      "mismatch": 0,
+      "detail": []
+    },
+    "calendars": {
+      "cells": 54,
+      "row_a": 3,
+      "row_b": 3,
+      "mismatch": 0,
+      "detail": []
+    },
+    "resources": {
+      "cells": 18,
+      "row_a": 2,
+      "row_b": 2,
+      "mismatch": 0,
+      "detail": []
+    },
+    "wbs": {
+      "cells": 20,
+      "row_a": 4,
+      "row_b": 4,
+      "mismatch": 0,
+      "detail": []
+    },
+    "activities": {
+      "cells": 70,
+      "row_a": 7,
+      "row_b": 7,
+      "mismatch": 0,
+      "detail": []
+    },
+    "assignments": {
+      "cells": 13,
+      "row_a": 1,
+      "row_b": 1,
+      "mismatch": 0,
+      "detail": []
+    },
+    "costs": {
+      "cells": 11,
+      "row_a": 1,
+      "row_b": 1,
+      "mismatch": 0,
+      "detail": []
+    },
+    "relationships": {
+      "cells": 42,
+      "row_a": 7,
+      "row_b": 7,
+      "mismatch": 0,
+      "detail": []
+    },
+    "risks": {
+      "cells": 11,
+      "row_a": 1,
+      "row_b": 1,
+      "mismatch": 0,
+      "detail": []
+    },
+    "manifest": {
+      "cells": 119,
+      "row_a": 17,
+      "row_b": 17,
+      "mismatch": 0,
+      "detail": []
+    }
+  },
+  "totals": {
+    "cells": 394,
+    "mismatch": 0
+  }
+}

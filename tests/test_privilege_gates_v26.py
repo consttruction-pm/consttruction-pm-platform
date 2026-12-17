@@ -158,6 +158,17 @@ def _target(*, owner: bool = False) -> TargetUser:
         ("POST", "/api/projects/p1/thresholds", b"", "project.add_edit_delete_issues"),
         ("POST", "/api/projects/p1/documents", b"", "project.add_edit_delete_documents"),
         ("POST", "/api/projects/p1/documents/d-1/content", b"", "project.add_edit_delete_documents"),
+        # Ch.14 gives the external-application dictionary two owners: the tenant-wide list
+        # is administered by "Administer Global External Applications" (v26 p.485) and the
+        # rows under the literal /project segment by "Administer Project External
+        # Applications" (p.489). The first segment decides, so a global entry whose *name*
+        # merely begins with "project" stays in the global box.
+        ("POST", "/api/projects/p1/external-applications", b"", "global.administer_global_external_applications"),
+        ("PUT", "/api/projects/p1/external-applications/Calculator", b"", "global.administer_global_external_applications"),
+        ("DELETE", "/api/projects/p1/external-applications/Calculator?expected_revision=2", b"", "global.administer_global_external_applications"),
+        ("POST", "/api/projects/p1/external-applications/project", b"", "project.administer_project_external_applications"),
+        ("PATCH", "/api/projects/p1/external-applications/project/Scheduler", b"", "project.administer_project_external_applications"),
+        ("POST", "/api/projects/p1/external-applications/project-sync", b"", "global.administer_global_external_applications"),
         # Under /p6: project calendars (p. 68) and the financial-period register
         # whose box is global (p. 67).
         ("POST", "/api/projects/p1/p6/calendars", b"", "project.add_edit_delete_project_calendars"),
@@ -211,6 +222,11 @@ def test_the_journal_route_follows_the_operation_it_carries() -> None:
         ("GET", "/api/projects/p1/risks"),
         ("GET", "/api/projects/p1/documents"),
         ("GET", "/api/projects/p1/p6/financial-periods"),
+        # Ch.11 lets any user open Tools and launch what the administrator defined, so the
+        # menu and the launch payload are reads; only the dictionary writes cost a box.
+        ("GET", "/api/projects/p1/external-applications"),
+        ("GET", "/api/projects/p1/external-applications/menu"),
+        ("GET", "/api/projects/p1/external-applications/Calculator/resolve"),
         # Routes the guide gives no distinct box, or whose CUBI shape is wider
         # than the box, stay on the coarse policy. See the module docstring.
         ("POST", "/api/projects/p1/p6/resource-assignments"),
@@ -276,6 +292,38 @@ def test_the_cited_page_of_the_committed_help_carries_the_box() -> None:
             rule.v26_page,
             definition.label_en,
         )
+
+
+def test_the_derived_project_box_route_cites_the_page_that_actually_carries_it() -> None:
+    """The /project half of the dictionary is decided at match time, not in the table.
+
+    Because no :class:`_Rule` carries its key, the paired page check above never sees it, so
+    this reads the citation back out of the committed text directly: the box, its sentence,
+    and the section it belongs to.
+    """
+
+    pages = io.open(HELP_TEXT, encoding="utf-8", errors="replace").read().split("\f")
+
+    def flatten(page: int) -> str:
+        return " ".join(pages[page - 1].split())
+
+    project = route_privilege("POST", "/api/projects/p1/external-applications/project", b"")
+    assert project.key == "project.administer_project_external_applications"
+    assert project.scope == PROJECT_SCOPE
+    assert project.v26_page == 489
+    assert project.v26_page >= PROJECT_DEFINITIONS_START
+    assert "Administer Project External Applications option" in flatten(project.v26_page)
+    assert "enable users to modify entries in the External Applications" in flatten(
+        project.v26_page
+    )
+
+    glob = route_privilege("POST", "/api/projects/p1/external-applications", b"")
+    assert glob.key == "global.administer_global_external_applications"
+    assert glob.scope == GLOBAL_SCOPE
+    assert glob.v26_page == 485
+    assert glob.help_page == PRIVILEGE_BY_KEY[glob.key].page
+    assert "Administer Global External Applications option" in flatten(glob.v26_page)
+    assert "create, modify, and remove entries in the" in flatten(glob.v26_page)
 
 
 def test_the_administration_boxes_the_other_units_gate_are_the_guide_pages() -> None:
@@ -538,6 +586,9 @@ def test_the_module_catalogue_and_the_gate_agree_on_keys() -> None:
         ("/api/projects", True),
         ("/api/projects/p1/p6/activities", True),
         ("/api/projects/p1/administration/users", True),
+        # The Issue Navigator aggregates across projects, so it lives outside the
+        # /api/projects/{id} prefix — and still inside the Engineering environment.
+        ("/api/p6/issue-navigator", True),
         ("/api/shared-projects", True),
         ("/api/organization/forms", True),
         ("/api/audit", True),

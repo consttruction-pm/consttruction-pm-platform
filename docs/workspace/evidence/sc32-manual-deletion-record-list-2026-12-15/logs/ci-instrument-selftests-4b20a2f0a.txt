@@ -1,0 +1,33 @@
+Selftests of the two CI instruments, run 2026-12-17T09:09Z on head 4b20a2f0a.
+head source: git -C wt-2480 rev-parse HEAD -> 4b20a2f0a
+Each block below is the verbatim stdout of a subprocess this run started; each tool is pinned by the sha256 of
+the newline-normalised source it executed, so the record cannot be quoted for a version that no longer exists.
+
+== ci-census-sc33.py --selftest
+exit 0 | selftest states: 9, problems: 0 | VERDICT: RED CLASSIFIER JUDGES EVERY PLANTED STATE
+tool sha256 (normalised) 3c745a8b00d6ce6a90a943d67dae40ee44b4b38d27633baa5f8b334c3b2182fb
+
+    preparation only (containers)          pre 1 reach 0 (want 1/0) ok
+    suite itself failed                    pre 0 reach 1 (want 0/1) ok
+    containers then suite                  pre 0 reach 1 (want 0/1) ok
+    no failed step listed                  pre 0 reach 1 (want 0/1) ok
+    green jobs are not reds                pre 0 reach 0 (want 0/0) ok
+    checkout red                           pre 1 reach 0 (want 1/0) ok
+    dependency install names the suite     pre 1 reach 0 (want 1/0) ok
+    no steps at all                        pre 0 reach 1 (want 0/1) ok
+    mixed jobs                             pre 1 reach 1 (want 1/1) ok
+  selftest states: 9, problems: 0
+  VERDICT: RED CLASSIFIER JUDGES EVERY PLANTED STATE
+
+== blame-ci-red-carried15.py --selftest
+exit 0 | selftest states: 6, problems: 0 | VERDICT: RED ATTRIBUTOR JUDGES EVERY PLANTED STATE
+tool sha256 (normalised) 279c70549e8e6f3cd835ed65cf448ab93ade761832a64723185d80456a3939fc
+
+    [('test (3.11)', ['Initialize containers'], 1) got environment        want environment        ok
+    [('test (3.12)', ['Run test suite'], 2)]       got code               want code               ok
+    [('test (3.13)', ['Install package and test de got environment        want environment        ok
+    [('a', ['Initialize containers'], 1), ('b', [' got code/environment   want code/environment   ok
+    [('c', [], 4)]                                 got unclassifiable     want unclassifiable     ok
+    []                                             got no reds            want no reds            ok
+  selftest states: 6, problems: 0
+  VERDICT: RED ATTRIBUTOR JUDGES EVERY PLANTED STATE

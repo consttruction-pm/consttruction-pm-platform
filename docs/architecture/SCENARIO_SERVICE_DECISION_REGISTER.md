@@ -46,6 +46,17 @@ Refreshed again the same day for DEC-008: the contract is
 `cubi-scenario-register-mount.v5`, whose **S9** is the first witness that the
 no-second-merge refusal is *readable* in the page and not only correct over HTTP.
 
+Refreshed on 2026-12-10 for DEC-017: the contract is
+`cubi-scenario-register-mount.v7` from SC-11 onward, and the client evidence for the Display menu
+and the print pass is **34 tests, 34 passed / 0 failed** (`scenario-difference-report.test.ts` plus
+`scenario-merge-dialog.test.ts`) on the head that merges `origin/main` = `6ce5e8c65`, with CI's own
+`test (3.11)` 13m21s, `test (3.12)` 13m0s, `test (3.13)` 11m10s, four typecheck legs and the `web`
+leg green on the same combined head (merged as `437a46e29`). Re-measured after `origin/main` was merged
+in again for SC-16 (`294dba37d`), the same two files still answer **34 tests / 34 pass / 0 fail**, which
+is the number DEC-017's witness block quotes. The page-level witness for the preview
+surface (probe **S13**/**S14**) is queued behind this host's resource gate and is recorded in the
+fix log when it runs, not before.
+
 ---
 
 ## DEC-001 — does a schedule write raise `project_revision`?
@@ -665,14 +676,17 @@ agreement, so it would need its own guard instead.
 
 ## DEC-015 — the register's Source Project column is answered by the scenario service; the Columns ▸ Customize dialog is not this line's surface
 
-**Status: BLOCKED — the divergence below is a proposal, not a decision (owner ruling needed, 2026-12-10).**
-A `DOCUMENTED DIVERGENCE` row in this register records that Line 2 shipped one reading of a Help clause;
-it does not retire the clause. Two readings remain open and both are costed here so the choice is the owner's:
+**Status: DOCUMENTED DIVERGENCE — Option A is the recorded path, with witness (Line 2, 2026-12-10).**
+The owner's ruling of 2026-12-10 retires the wait: Help v26 is the authority, and where Help is not
+explicit the divergence is *recorded* rather than left BLOCKED for a decision nobody is holding. This
+row does not retire the clause — the visibility half stays a documented debt, stated below with its
+cost — but it stops presenting an open question to the owner. Both readings stay costed here because
+the rejection of Option B is a measurement, not a preference:
 
 - **Option A — the column stays always-present and the dialog is another line's work.** Nothing further
   lands in this unit; p.24's procedure (15636-15641) stays unexecutable for a real user, and the row in
-  the audit matrix keeps a BLOCKED status until the command-bar line lists `Source Project` in
-  *Customize*. Cost: zero additional code here, one permanent documentation debt, and the visibility
+  the audit matrix (Line 3's file, not edited by this line) keeps its open status until the
+  command-bar line lists `Source Project` in *Customize*. Cost: zero additional code here, one permanent documentation debt, and the visibility
   half of the clause is covered by no test.
 - **Option B — Line 2 also implements the Customize entry for this one field.** Cost: it crosses the
   DEC-011 ownership boundary into the column-editor surface (`apps/web/src/workspace-view.ts` plus the
@@ -681,8 +695,23 @@ it does not retire the clause. Two readings remain open and both are costed here
   a coordinated single PR, not an amendment to this one. It also makes this column's visibility a
   special case of a dialog that has no other scenario field in it.
 
-This line has implemented only the value half (the batch read and the read-only cell). It has **not**
-decided that the visibility half is out of scope for the product; that is the open question above.
+This line has implemented only the value half (the batch read and the read-only cell). The visibility
+half is recorded as divergent, not as absent by accident, and the measurement below is what that
+recording rests on.
+
+**Witness (measured on `c1c5e5b57`, 2026-12-10).**
+
+| check | result |
+| --- | --- |
+| Projects register header | `apps/web/src/workspace-view.ts:4072-4073` — one fixed `<thead>`, **9 `<th>` cells**, derived from no stored preference; the only place a row carries the link is `workspace-view.ts:4017`, as `<code data-project-source-link=…>` (an element, not an input, which is how p.24's "this field is read-only" is honoured) |
+| what the Columns dialog actually edits | `apps/web/src/main.ts:4933` opens `openP6ColumnsDialog` with `state.p6FieldRegistry` and reads its catalog through `loadLayoutCatalog(…, "activity")`; the registry read is `src/construction_pm/backend_p0/workspace_read_provider.py:322` → `list_fields(scope, registry_version, "Activity")` |
+| is `source_project` a registry field? | `grep -c "source_project" src/construction_pm/p6_field_registry_repository.py` → **0**; the field registry is per-project/revision but its subject areas are the activity table's |
+| the value half that *is* pinned | `tests/test_scenario_source_links.py` — 8 column tests (`:57`, `:82`, `:109`, `:126`, `:143`, `:167`, `:192`, `:213`) over the batch route, plus the browser witness `apps/web/e2e/projects-scenario-menu-state-e2e.mjs` and the p.24 row of `docs/audit/fix-log-scenario.md` |
+| consequence, stated plainly | p.24's procedure (15636-15641) is **not executable in CUBI**: there is no project-register column chooser to move the field into, and the field cannot be hidden either. The visible outcome the FAQ promises is served, the route to it is not. |
+
+Option B stays rejected for the recorded reason, not because nobody priced it: it enters the
+column-editor surface (DEC-011), needs a per-user project-register preference that does not exist, and
+collides with the command-bar line's files, which this line does not edit.
 
 **Question.** Help G57535-02 (printed **p.24** of 61, corpus lines 15633-15643) answers
 "Can I view the link in the reflection to the source project?" with a five-step procedure whose
@@ -747,9 +776,12 @@ shrinks to the batch route plus a column id the dialog can list.
 
 ## DEC-016 — p.24's Contributor module note has no module to gate against (DOCUMENTED DIVERGENCE), and the reflection's OBS is the source's own assignment
 
-**Status: BLOCKED — the divergence below is a proposal, not a decision (owner ruling needed, 2026-12-10).**
-Two readings stay open, and the pin test deliberately fails on the second one so the clause has to be
-re-read rather than quietly dropped:
+**Status: DOCUMENTED DIVERGENCE — Option A is the recorded path, with witness (Line 2, 2026-12-10).**
+The owner's ruling of 2026-12-10 retires the wait. Help v26 states no rule about which module keys an
+installation has — the row's own evidence paragraph says so — so this is the case the ruling names:
+where Help is not explicit, the divergence is recorded with a witness rather than held open. Both
+readings stay costed, and the enforcement half is not a claim: the pin test deliberately fails the
+moment a Contributor module appears, so the clause has to be re-read instead of quietly dropped.
 
 - **Option A — record the clause as unobservable.** Keep `MODULE_KEYS == ("engineering", "enterprise")`
   pinned and the divergence BLOCKED in the matrix. Cost: no code, no migration, but p.24's Contributor
@@ -762,8 +794,20 @@ re-read rather than quietly dropped:
   and tests outside `scenario/*`. That is a security change with an owner decision and a review in front
   of it, not a scenario unit.
 
-Line 2 implemented the OBS half (the reflection inherits the source's `obs_id`) and pinned, did not
-resolve, the Contributor half.
+Line 2 implemented the OBS half (the reflection inherits the source's `obs_id`) and recorded the
+Contributor half as unobservable.
+
+**Witness (measured on `c1c5e5b57`, 2026-12-10).** `construction_pm.security_privileges.MODULES`
+(`security_privileges.py:1036`) defines exactly `engineering` and `enterprise`, `MODULE_KEYS` is
+derived from it at `:1055`, and the pin at `tests/test_scenario_source_links.py:274-277` —
+`test_the_contributor_module_note_has_no_module_to_gate_yet`, defined at `:258` — asserts that derived
+inventory, so
+adding a Contributor module without reading p.24's sentence (corpus 15624-15629, printed under the
+`Page 24 of 61` footer at 15665) fails the suite. The OBS half has its own pin at
+`tests/test_scenario_source_links.py:224`
+(`test_the_reflection_is_created_assigned_to_the_sources_obs`). Every WBS/activity write a reflection
+makes is governed by the gates the product does have (`privilege_gates.py`), which is what the
+sentence's *effect* reduces to in CUBI today.
 
 **Question.** The same printed page carries two sentences that name surfaces outside the scenario
 journey: "Regardless of security privilege settings, users with Contributor module access (assigned
@@ -804,3 +848,162 @@ Pass counts are as recorded in DEC-015's evidence block, all at head `5a44d9a55`
 **What would settle it.** An enterprise module list that includes a Contributor (or Team Member)
 module key. Then p.24's sentence becomes enforceable per module, this divergence closes, and the pin
 test turns into a real gate on the WBS and activity routes.
+
+## DEC-017 — the Print Preview dialog pages a sheet the application never paginates (DOCUMENTED DIVERGENCE)
+
+**Status: DOCUMENTED DIVERGENCE — Option A is the recorded path, with witness (Line 2, 2026-12-10).**
+The owner's ruling of 2026-12-10 retires the wait. p.114 lists the reference dialog's controls;
+it states no rule that a continuous sheet breaks — Help is describing a pager, not requiring one —
+so this is the case the ruling names: the divergence is recorded with a witness rather than held
+BLOCKED. SC-11 ships the Print Preview surface with the controls that act on something in this code
+base and leaves the six page-stepping controls out, said out loud in the surface itself. Both
+readings stay costed, because the rejection of Option B is a measurement and not a preference:
+
+- **Option A — keep the continuous sheet.** The preview carries print, output to an HTML file,
+  magnify/reduce and close. Cost: nothing beyond this register row and the sentence already written in
+  the module header; the audit matrix keeps an open clause for p.114's paging buttons.
+- **Option B — add page stepping.** Cost: the reference text conditions those buttons on "if multiple
+  pages are printed horizontally/vertically", and page breaks here are the browser's — there is no
+  page breaker to step, so a pager has to invent one (a viewport-height scroller plus a computed page
+  count) that the browser may contradict when the sheet is actually printed. Roughly a page-break
+  calculator, its tests, and a preview that can disagree with its own printout.
+
+**Question.** Does CUBI reproduce p.114's paging controls as a simulated breaker, or is the continuous
+sheet the product's answer?
+
+**Help evidence.** "Display: Reflection Differences: Displays a menu that permits you to perform the
+following operations: copy, select all, find, find next, print preview. expand all, and collapse all."
+(corpus lines 33859-33860, sheet footer `Page 113 of 187` at 33896) and the Print Preview dialog box
+control list (33905-33956, sheet footer `Page 114 of 187` at 33964), which names first page, next page
+to the left, next page to the right, previous page back, next page forward, last page, magnify, reduce,
+Help and Close next to print and output-to-HTML.
+
+**Decision.** Option A, recorded: the preview ships the controls that change something and the sheet
+they act on. `renderPreviewSurface`
+(`apps/web/src/scenario-difference-report.ts:658-678`, measured on this head — the row quoted
+`:657-676` until now, and this sweep corrected its own line reference the same way it corrected the
+citations) carries the four actions plus the percentage readout; `scenario-merge-dialog.ts:957` prints
+through the frame's own `view.print()`, which hands the default-printer, paper-size and orientation
+choices to the browser dialog the user already has (p.20's step 6).
+
+**Consequence.** p.114's six paging controls and its Help button stay unimplemented, stated in the
+module header, in the preview surface's own note, and in the SC-11 row of
+`docs/audit/fix-log-scenario.md` rather than covered by dead markup. Line 3's audit matrix keeps the
+clause as its own row — that file is Line 3's to edit, and this row is the answer Line 2 records
+for it, which is what closes the owner-ruling half of it.
+
+**Witness (measured on the combined head `294dba37d`, 2026-12-10).**
+
+| check | result |
+| --- | --- |
+| what the preview bar offers | `apps/web/src/scenario-difference-report.ts:658` `renderPreviewSurface`, buttons at `:667-673` — print, output to an HTML file, magnify, reduce, close — plus the percentage readout at `:671`; every control in the bar changes something |
+| is the gap stated to the user? | `previewNote` at `:448-452`, in both locales: "The sheet below is continuous: the browser breaks it into pages in its own print dialog, and the paper is the one Page Setup sets. The reference dialog's page-by-page buttons belong to a pager this application does not have, so they are not offered here." |
+| is there a pager to step? | `grep -in -e "first page" -e "last page" -e "next page" -e "previous page" apps/web/src/scenario-difference-report.ts apps/web/src/scenario-merge-dialog.ts` → **0 hits**; the module carries no page model, so a stepping control has nothing to move |
+| where pagination actually lives | the report document's own `@page` rule — `reportPageCss` at `:475`, read back by `pageSetupFromDocument` at `:519` — printed through the frame: `apps/web/src/scenario-merge-dialog.ts:957` `view.print()`. Paper and orientation are the browser dialog's, which is p.20 step 6's own surface |
+| what is pinned | `apps/web/src/scenario-difference-report.test.ts:283` (file name, document, controls and the named gap in one assertion) and `:299` (magnify/reduce cannot be clicked out of a usable range); the two scenario client files measure **34 tests / 34 pass / 0 fail** on this head |
+
+Option B stays rejected for that recorded reason: a breaker would have to invent page geometry the
+browser may contradict at print time — a preview that disagrees with its own printout — and it would
+add dead controls to a bar whose every button is live. What the sheet's paging *would* need is a
+page-break model owned by the print surface, which is a Line-3-scale change, not a scenario one.
+
+**Page-level witness (executed).** The same controls were exercised in the browser by probe scenarios
+**S13/S14** of `apps/web/e2e/projects-scenario-e2e.mjs` on contract `cubi-scenario-register-mount.v7`, on
+`fb60749c1` after `npm run build`: probe exit 0, **16 pass records** (S1, S2, S2b, S3, S4, S4b, S5, S8, S9, S10, S11, S12, S13, S14, S6, S7),
+0 fail, 0 exceptions, 0 console errors, captured 2026-12-10T19:22:18.154Z. S14's own record is the one DEC-017
+is about: on `preview-rps-01-R6` it closes the band `A100`, opens the preview, and
+reads the document inside the frame - the paper carries 1 row against 1 row visible
+in the grid, the closed node arrives as a node with zero rows and the note "Collapsed node: 1 difference (1 marked for merge) are not printed.",
+1 merge mark survives, the HTML command writes 2538 bytes as `difference-report-preview-rps-01-R6-diff-cubi-pr...`,
+and the print button reaches the report document's own print pass once on the sheet
+`size: A4 landscape; margin: 10mm 10mm 10mm 10mm;` (application rule). No page-stepping control exists to click, which is the divergence
+this row records rather than a gap the operator has to discover; the two probe repairs the run itself
+demanded are recorded in the SC-11 fix-log row, not hidden by it.
+
+
+## DEC-018 — p.21's identity-field clause: one of its six fields can add a record, the other five have no reflection surface (DOCUMENTED DIVERGENCE)
+
+**Status: DOCUMENTED DIVERGENCE — recorded with a witness (Line 2, 2026-12-11).** Help lists six fields in one
+breath and predicts the same outcome for all of them, but the outcome it describes belongs to the tables those
+fields key, not to the activity row. CUBI's Scenario Service compares five domains and hands resources and
+costs to their own surfaces, so only the Activity ID case is reproducible by a reflection today. The divergence
+is recorded here with the measurement that shows it, and each of the five stays named rather than quietly
+dropped.
+
+**Question.** When a reflection changes Project ID, Activity ID, Resource ID, Role ID, Cost Account or
+Price/Unit, does the merge add new entries to the source project for all six?
+
+**Help evidence.** "Changes you make to the following fields in a reflection project will result in new entries
+being added to the source project when you merge a reflection into the source project: Project ID, Activity ID,
+Resource ID, Role ID, Cost Account, and Price/Unit. For example, assume that the source project contains an
+activity with an Activity ID of A1000. After creating a reflection, you change the Activity ID from A1000 to
+A1005 in the reflection project. Then, when you merge the reflection project into the source project, the
+source project now contains two activities, A1000 and A1005, which are identical except for the Activity ID."
+(corpus lines 15471-15478, sheet footer `Page 21 of 61` at 15501; the sheet is the 61-page reflections chapter
+of G57535-02, so the page number is meaningless without that size.)
+
+**Decision.** Field by field, following where the value is stored:
+
+- **Activity ID — Help's behavior, shipped.** `_ACTIVITY_FIELDS` (`scenario_merge.py:216-218`) is the record's
+  own field set *minus* `activity_id`, so a renamed id can never be written as an update; the only path that
+  carries it is `activity.create` for a row the source does not have (`:935-953`). A rename therefore leaves
+  the original activity in place and adds the new one — p.21's A1000/A1005 result, already witnessed by
+  `test_a_renamed_activity_id_becomes_a_new_source_record`.
+- **Cost Account — a column, not a record.** `ActivityMaster.cost_account_id` is one comparable column of the
+  activity row (`FIELD_LABELS` at `scenario_diff.py:155`, and the activity comparison skips only `name` and
+  `wbs_id`), and a column change travels `activity.update`, which rebuilds the *existing* source row
+  (`scenario_merge.py:972-983`). The merge applies the new account to the activity the user edited and adds no
+  second record. Costing Option B (an added row per changed column) shows why it is not taken: the row already
+  exists on both sides, so duplicating it on a column edit would fork the activity the moment a planner
+  reclassified costs, and every later difference run would compare two candidates for one id.
+- **Resource ID, Role ID, Price/Unit — no reflection surface.** Those fields key assignment and expense rows,
+  and `NOT_COMPARED_DOMAINS` (`scenario_diff.py:105-119`) declares resources owned by the resource surface and
+  costs owned by the cost surface (CMP-01 §6.5-§6.8). `ActivityMaster` has no column for any of three, so the
+  grid can neither offer the edit nor mark it, and the merge has nothing to add. The domains ride on the served
+  contract (`result["coverage"]["not_compared"]`) so the silence is stated, not implied.
+- **Project ID — the reflection's own identity.** `_PROJECT_VOLUME_FIELDS` (`scenario_diff.py:184-198`) holds
+  `project_id` precisely so that a difference there reads as two different projects rather than a change to
+  merge, and the project comparison skips that set (`:779`). The source keeps its id.
+
+**Consequence.** p.21's clause is covered for the one field whose record the Scenario Service owns, and the
+other five are recorded as divergences with their reason: a column that updates in place, three fields on
+domains the service does not read, and one field that is the reflection's identity. `default_cost_account_id`
+stays excluded from the project band for the reason already registered, and no existing assertion is relaxed:
+the rename test, the marked-band refusal and the duplicate-record handling all keep their witness.
+
+**Witness (measured on `f101773f0`).** `py -3 -m pytest tests/test_scenario_identity_fields.py` returned **5 pass records, 0 failures, 0 errors, 0 skips** in 15.889 s (junit `tests=5 failures=0 errors=0 skipped=0`, timestamp 2026-12-11T05:48:44.538129+03:30), from a clean worktree at that head. The five: `test_a_changed_cost_account_updates_the_source_activity_itself`, `test_the_activity_id_is_not_a_mergeable_field_at_all`, `test_resource_and_cost_rows_are_outside_the_difference_model`, `test_the_source_project_keeps_its_own_identity_after_a_merge`, `test_activity_master_has_no_column_for_the_p21_assignment_fields`. The Cost Account case is the measured half: after the merge the source still holds exactly `A100` and `A110`, with `A100.cost_account_id` carrying the reflection's new value, so no second record was added; the replay of the stored difference run reports the same row set as the live comparison. The branch then took current main `70f4ca32d` as a parent (`a6d7bdc3c`), because those 125 files include 5 server modules that this unit's tests import through the same package. On that combined tree the same file re-ran from a clean worktree: **5 pass records, 0 failures, 0 errors, 0 skips** in 10.727 s (junit `tests=5 failures=0 errors=0 skipped=0`, timestamp 2026-12-11T12:04:34.545540+03:30), and the scenario family whose helpers it borrows (`test_scenario_diff.py`, `test_scenario_merge.py`, `test_scenario_service.py`) ran with it: **127 records, 0 failures, 0 errors, 0 skips** in 24.703 s. Neither run relies on the installed package: with `PYTHONPATH` pointed at this clone the interpreter resolves `construction_pm.privilege_gates` to `C:\Users\SAAM FF\Documents\GitHub\cubi-line2-sc20\src\construction_pm\privilege_gates.py` and, measured in the same command, without it the same interpreter resolves the module to `C:\Users\SAAM FF\Documents\GitHub\consttruction-pm-platform\src\construction_pm\privilege_gates.py` — a second clone. None of main's 125 files touches anything this branch touches (intersection 0), so the merge moves no line the five records assert on.
+
+## DEC-019 — the reflection's name: Help's "incremental number appended", the product's " - Reflection N" (DOCUMENTED DIVERGENCE)
+
+**Status: DOCUMENTED DIVERGENCE — recorded with a witness (Line 2, 2026-12-14). BLOCKED on the owner's ruling; both options costed below.** Help promises the source project's name with an incremental number appended to it. The product appends " - Reflection N": the source name survives whole and the distinguishing increment arrives with the word "Reflection" in front of it. The clause's keep-and-append half is shipped and pinned; the exact suffix wording is the product's own choice, and that is what this row costs.
+
+**Question.** When a reflection of "Tower Block A" is created, what name does the new project carry?
+
+**Help evidence.** "The reflection you create will have the same name as the source project with an incremental number appended to it." (corpus 15384-15385, sheet footer `Page 19 of 61` at 15392.) The clause names two things: the source name is kept, and an incremental number is appended. It does not spell a separator, a word, or a format for that increment.
+
+**Decision.** Both readings costed; the owner's ruling decides:
+
+- **Option A — keep " - Reflection N" (what the product ships).** `stored.name` for three creations of Tower Block A reads "Tower Block A - Reflection 1", "Tower Block A - Reflection 2", "Tower Block A - Reflection 3", and the derived identities are `preview-rps-01-R1`, `-R2`, `-R3` from the same increment (`create_reflection`, `scenario_service.py`; pinned by `test_p19s_naming_rule_keeps_the_source_name_and_appends_an_increment` and the earlier `test_names_and_ids_are_derived_and_stay_unique`). Cost: the suffix carries one word the clause never names, so a reader comparing the letter of the sentence to the dialog sees more than the sentence promises.
+- **Option B — append the number alone (the literal reading).** "Tower Block A1", "Tower Block A 1" or "Tower Block A (1)" — the clause fixes none of the three, so the literal reading itself has to choose, and the choice is unverifiable against the sheet. Cost: a rename of the naming rule, every fixture and expected name in the scenario family, and a re-derivation decision for the `-R1` identity convention that the e2e probes and the HTTP routes already key on. No operator value has been identified for it, and "never weaken a test" means Option B cannot land without the owner rewriting the pins on purpose.
+
+**Consequence.** The clause is covered on its keep-and-append half by a real three-creation pin, and the suffix wording is a named divergence instead of an unspoken assumption. Until the owner rules, the product's own behaviour is what the pin asserts, the row stays BLOCKED, and neither option is treated as decided.
+
+**Witness (measured on this branch's worktree, base `f6f71a908`).** `PYTHONPATH=src py -3 -m pytest tests/test_scenario_service.py` returned **42 pass records, 0 failures** in 46.05 s from the SC-23 worktree, and `npx tsx --test src/scenario-merge-dialog.test.ts` returned **26 pass records, 0 failures**; both runs are re-verified on the final tree before the merge witness attaches. The three-creation pin asserts the exact name list and the exact identity list quoted under Option A, so both halves of the clause's sentence are load-bearing in CI and not in prose alone.
+
+## DEC-020 — the merge check boxes outside the Activity grouping: Help says unavailable, the product gives every activity a box (DOCUMENTED DIVERGENCE)
+
+**Status: DOCUMENTED DIVERGENCE — recorded with a witness (Line 2, 2026-12-14). BLOCKED on the owner's ruling; both options costed below.** Help's grouping note says two things in one sentence: marking or clearing a box in the Activity grouping has a corresponding effect in the Subject Area grouping, and the check boxes "are not available" there. The product ships the correspondence half and diverges on the availability half: every activity in the group gets its own box under both groupings.
+
+**Question.** In the Subject Area grouping, does the operator get a merge check box per activity?
+
+**Help evidence.** "Marking or clearing an activity check box in the Activity grouping has a corresponding affect in the Subject Area grouping even though the check boxes are not available. Ensure the Activity radio button is marked if you need to understand or change which activities are to be merged." (corpus 15510-15513, sheet footer `Page 22 of 61` at 15554; the "affect" spelling is the sheet's own.)
+
+**Decision.** Both options costed; the owner's ruling decides:
+
+- **Option A — boxes in both groupings (what the product ships).** `carriesCheckBox` offers one box per selectable activity whichever grouping is on the radio button (`scenario-merge-dialog.ts`), pinned by `test_subject-area grouping gives every activity in the group its own box` (SC-10) and carried across groupings by the pin SC-23 adds under the title "p.22's correspondence: a mark made under one grouping carries to the other". Cost: the letter of "the check boxes are not available" is not what the dialog draws, and Help's advice to mark the Activity radio button first reads as conservative rather than necessary.
+- **Option B — boxes only in the Activity grouping (the literal reading).** The Subject Area grouping would render its rows without boxes, marks would carry invisibly exactly as the clause describes, and the operator would switch to the Activity grouping to change one. Cost: SC-10's pin is rewritten — which "never weaken a test" forbids without an owner decision on purpose — plus an unavailable state in the render and a loss of the direct fix the product offers today when a planner spots a wrong mark while grouping by subject area.
+
+**Consequence.** The correspondence invariant (one mark state, two orders) is pinned as Help behaviour in both directions, and the availability gap is a named divergence with its cost on both sides. The row stays BLOCKED until the owner rules; the shipped behaviour stays pinned meanwhile, so a merge can never drop a record because a band was displayable but unmarkable.
+
+**Witness (measured on this branch's worktree, base `f6f71a908`).** `npx tsx --test src/scenario-merge-dialog.test.ts` returned **26 pass records, 0 failures** (49.97 s for the file's suite), including the correspondence pin (toggle under `subject_area` reads `["A-2"]` under `activity`, the remark reads `["A-1", "A-2"]` back under `subject_area`, and a clear under either grouping clears the other) and SC-10's box pin unchanged. `npx tsc --noEmit` over `apps/web` is clean, so the dialog's own types carry the mark state as one map keyed by activity id, which is the mechanism the correspondence clause describes.
+

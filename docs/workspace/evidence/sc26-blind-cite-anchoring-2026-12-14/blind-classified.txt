@@ -1,0 +1,270 @@
+# blind code cites classified by classify-blind-cites.py on C:\Users\SAAM FF\Documents\GitHub\cubi-line2-sc26
+# rel:line  checker-kind  cited p.A-B  class  |  cite line
+apps/web/e2e/activities-v26-scenarios.mjs               :758   NOT-IN-CORPUS  p.85-85  SHORT            | // Help v26 (p.85) binds F1 to the active window's Help topic; the shortcut
+apps/web/e2e/projects-scenario-e2e.mjs                  :18    NO-QUOTE       p.22-22  SHORT            | * Prior-to-merging baseline box ticked (it arrives unticked, Help p.22), Merge
+apps/web/e2e/projects-scenario-e2e.mjs                  :90    NO-QUOTE       p.24-24  SHORT            | // that order has already moved once: SC-13's Source Project column (p.24 of 61) went
+apps/web/e2e/projects-scenario-e2e.mjs                  :398   NO-QUOTE       p.20-20  SHORT            | // The print-preview surface is a document of its own (p.20 step 6 prints the preview, not the
+apps/web/e2e/projects-scenario-e2e.mjs                  :444   NO-QUOTE       p.113-113 SHORT            | /** Clicks one command of the Display menu, which is the surface Help p.113 names. */
+apps/web/e2e/projects-scenario-e2e.mjs                  :713   NOT-IN-CORPUS  p.22-22  NO-WINDOW        | `Help p.22 marks every mergeable activity by default: ${JSON.stringify(initial.marks)}`);
+apps/web/e2e/projects-scenario-e2e.mjs                  :719   NOT-IN-CORPUS  p.113-113 SHORT            | // Help p.113 renders the pair as "Display: Reflection Differences": the span
+apps/web/e2e/projects-scenario-e2e.mjs                  :886   NOT-IN-CORPUS  p.22-22  SHORT            | // Help p.22: the box is offered, unticked, and the naming rule is stated.
+apps/web/e2e/projects-scenario-e2e.mjs                  :937   NOT-IN-CORPUS  p.22-22  NO-WINDOW        | assert(String(created.notes ?? "").includes(secondId) && String(created.notes ?? "").includes("p.22"),
+apps/web/e2e/projects-scenario-e2e.mjs                  :975   NO-QUOTE       p.25-25  SHORT            | // SC-13's menu states (p.25's disabled shapes, merged in 6ce5e8c65) changed how this
+apps/web/e2e/projects-scenario-e2e.mjs                  :1213  NOT-IN-CORPUS  p.113-113 SHORT            | // Help G57535-02 printed p.113 of 187 lists *Added* among the four statuses the Preview
+apps/web/e2e/projects-scenario-e2e.mjs                  :1214  NOT-IN-CORPUS  p.22-22  SHORT            | // Changes dialog can show, and p.22 says every changed activity's check box is marked by
+apps/web/e2e/projects-scenario-e2e.mjs                  :1289  NO-QUOTE       p.22-22  NO-WINDOW        | `p.22 marks every changed activity by default: ${JSON.stringify(addedRow)}`);
+apps/web/e2e/projects-scenario-e2e.mjs                  :1361  NOT-IN-CORPUS  p.113-113 SHORT            | // The third of Help p.113's four statuses. It describes a record the source project still
+apps/web/e2e/projects-scenario-e2e.mjs                  :1631  NO-QUOTE       p.20-20  SHORT            | // Print preview is not copy's question. p.20 steps 3-5 collapse the nodes that must not
+apps/web/e2e/projects-scenario-e2e.mjs                  :1644  NOT-IN-CORPUS  p.20-20  SHORT            | // p.20 step 5 reaches the same menu by right-clicking inside the grid, at the cursor.
+apps/web/e2e/projects-scenario-e2e.mjs                  :1806  NO-QUOTE       p.113-113 SHORT            | // The commands live in the menu over the grid (p.113), and the menu markup only exists while it
+apps/web/e2e/projects-scenario-e2e.mjs                  :1840  NO-QUOTE       p.114-114 SHORT            | // p.114's HTML output. The blob and the file name the product handed the browser are the
+apps/web/e2e/projects-scenario-e2e.mjs                  :1870  NOT-IN-CORPUS  p.114-114 SHORT            | // p.114's magnify/reduce pair, measured on the same document.
+apps/web/e2e/projects-scenario-menu-state-e2e.mjs       :5     NO-QUOTE       p.25-25  SHORT            | * G57535-02 printed p.25 of 61 lists five reasons the *Merge Reflection into Source
+apps/web/e2e/projects-scenario-menu-state-e2e.mjs       :20    NO-QUOTE       p.25-25  SHORT            | * before this unit's wiring; this file exists because that probe cannot see the p.25
+apps/web/e2e/projects-scenario-menu-state-e2e.mjs       :90    NO-QUOTE       p.24-24  SHORT            | // that order has already moved once: SC-13's Source Project column (p.24 of 61) went
+apps/web/e2e/projects-scenario-menu-state-e2e.mjs       :297   NOT-IN-CORPUS  p.25-25  SHORT            | // The p.25 merge-failure notification (``prmReflectionMerge.log`` and its location in
+apps/web/e2e/projects-scenario-menu-state-e2e.mjs       :300   NO-QUOTE       p.25-25  SHORT            | // p.25's clause covers a merge that began and rolled back. It is pinned instead by
+apps/web/e2e/projects-scenario-menu-state-e2e.mjs       :334   NOT-IN-CORPUS  p.25-25  SHORT            | // p.25's first hide reason: an ordinary project is not a reflection, so the merge
+apps/web/src/scenario-api.test.ts                       :331   NOT-IN-CORPUS  p.23-23  SHORT            | // SC-18 adds `next_action_keys` to the v1 answer (G57535-02 printed p.23 of 61). It is
+apps/web/src/scenario-api.test.ts                       :399   NOT-IN-CORPUS  p.25-25  NO-WINDOW        | clause: "G57535-02 p.25: disabled when the source is opened in Exclusive mode by another user",
+apps/web/src/scenario-api.test.ts                       :442   NO-QUOTE       p.24-24  SHORT            | * One page of register rows as the service answers them (Help v26 p.24, SC-13): the
+apps/web/src/scenario-api.ts                            :5     NO-QUOTE       p.19-20  SHORT            | * p.19-20 of 61) and the *Preview Changes to Project* dialog (p.21-22 of 61 and
+apps/web/src/scenario-api.ts                            :5     NO-QUOTE       p.21-22  SHORT            | * p.19-20 of 61) and the *Preview Changes to Project* dialog (p.21-22 of 61 and
+apps/web/src/scenario-api.ts                            :6     NO-QUOTE       p.112-114 SHORT            | * p.112-114 of 187). Every response is shape-checked before it reaches a caller,
+apps/web/src/scenario-api.ts                            :68    NO-QUOTE       p.112-113 SHORT            | /** One grid line of the *Preview Changes to Project* dialog (p.112-113). */
+apps/web/src/scenario-api.ts                            :143   NO-QUOTE       p.25-25  SHORT            | * menu reasons, never HTTP statuses: `hidden_reason` names the row shape p.25 hides the
+apps/web/src/scenario-api.ts                            :185   NOT-IN-CORPUS  p.24-24  SHORT            | * One register row's Source Project answer (Help G57535-02 p.24).
+apps/web/src/scenario-api.ts                            :206   NO-QUOTE       p.24-24  SHORT            | /** Reflections whose stored source no longer resolves for this session (p.24's delete rule). */
+apps/web/src/scenario-api.ts                            :620   NO-QUOTE       p.19-20  SHORT            | /** p.19-20: every reflection of one source project this session may read. */
+apps/web/src/scenario-api.ts                            :631   NO-QUOTE       p.19-20  SHORT            | /** p.19-20: the Create Reflection command, including its Copy Baselines answer. */
+apps/web/src/scenario-api.ts                            :647   NO-QUOTE       p.24-24  SHORT            | /** p.24: the stored source link for one reflection, or the 404 refusal. */
+apps/web/src/scenario-api.ts                            :673   NO-QUOTE       p.24-24  SHORT            | * p.24: the Source Project field for a page of register rows, in one read.
+apps/web/src/scenario-api.ts                            :698   NO-QUOTE       p.21-21  SHORT            | /** p.21/p.112: preview the grid; the server writes nothing in this call. */
+apps/web/src/scenario-api.ts                            :698   NO-QUOTE       p.112-112 SHORT            | /** p.21/p.112: preview the grid; the server writes nothing in this call. */
+apps/web/src/scenario-api.ts                            :710   NO-QUOTE       p.22-22  SHORT            | /** p.22: apply the marked changes; run_id pins the grid the user saw. */
+apps/web/src/scenario-api.ts                            :722   NO-QUOTE       p.24-24  SHORT            | /** p.24: the merge log for one reflection, oldest first. */
+apps/web/src/scenario-difference-report.test.ts         :157   NOT-IN-CORPUS  p.113-113 NO-WINDOW        | test("p.113 Activity banding vs Subject Area banding both reach the report", () => {
+apps/web/src/scenario-difference-report.test.ts         :165   NOT-IN-CORPUS  p.20-20  NO-WINDOW        | test("p.20 step 4: a collapsed node hides its rows from the printout, not from the counts", () => {
+apps/web/src/scenario-difference-report.test.ts         :189   NOT-IN-CORPUS  p.113-113 NO-WINDOW        | test("p.113 copy: tab-delimited, banded, and without cell breaks", () => {
+apps/web/src/scenario-difference-report.test.ts         :211   NOT-IN-CORPUS  p.113-113 NO-WINDOW        | test("p.113 find/find next: case-insensitive, visible only, wrapping, and blank is not a search", () => {
+apps/web/src/scenario-difference-report.test.ts         :297   NOT-IN-CORPUS  p.20-20  NO-WINDOW        | test("p.20 step 4 on paper: the collapsed band prints its node line and none of its rows", () => {
+apps/web/src/scenario-difference-report.test.ts         :322   NOT-IN-CORPUS  p.114-114 NO-WINDOW        | test("p.114 output: the file name is safe and the preview carries the document, the controls and the named gap", () => {
+apps/web/src/scenario-difference-report.test.ts         :338   NOT-IN-CORPUS  p.114-114 NO-WINDOW        | test("p.114 magnify/reduce stay inside a usable range", () => {
+apps/web/src/scenario-difference-report.ts              :19    NO-QUOTE       p.20-20  SHORT            | * `@page { size … ; margin … }` — the only page rule a browser honours — and p.20 step 6
+apps/web/src/scenario-difference-report.ts              :24    NO-QUOTE       p.114-114 SHORT            | * DOCUMENTED DIVERGENCE (p.114, "Print Preview dialog box"): the reference surface also
+apps/web/src/scenario-difference-report.ts              :124   NO-QUOTE       p.113-113 SHORT            | /** p.113 "collapse all": every band node in the current grouping. */
+apps/web/src/scenario-difference-report.ts              :129   NO-QUOTE       p.113-113 SHORT            | /** p.113 "expand all". */
+apps/web/src/scenario-difference-report.ts              :153   NO-QUOTE       p.112-113 SHORT            | /** p.112-113: the row is listed but the plan will not apply it. */
+apps/web/src/scenario-difference-report.ts              :195   NO-QUOTE       p.20-20  SHORT            | * with the node state from p.20 step 4 applied. Nothing here knows about HTML or the
+apps/web/src/scenario-difference-report.ts              :287   NO-QUOTE       p.113-113 SHORT            | * p.113 "copy": the tab-delimited text the grid puts on the clipboard. The leading Group
+apps/web/src/scenario-difference-report.ts              :337   NO-QUOTE       p.113-113 SHORT            | * p.113 "find": every visible cell that contains the needle, in document order,
+apps/web/src/scenario-difference-report.ts              :357   NO-QUOTE       p.113-113 SHORT            | * p.113 "find next": advance one match, wrapping at the end so the control keeps working
+apps/web/src/scenario-difference-report.ts              :395   NO-QUOTE       p.112-113 SHORT            | /** p.112-113: the scheduling fields the merge may still move, though they are not listed. */
+apps/web/src/scenario-difference-report.ts              :404   NO-QUOTE       p.114-114 SHORT            | /** The named gap from p.114, said on the surface it applies to rather than hidden in code. */
+apps/web/src/scenario-difference-report.ts              :523   NO-QUOTE       p.20-20  SHORT            | * application is already using (p.20 step 6 points at one page-setup contract, not two), and
+apps/web/src/scenario-difference-report.ts              :579   NOT-IN-CORPUS  p.114-114 SHORT            | /** p.114 "Outputs the report to an HTML file and location you specify". */
+apps/web/src/scenario-difference-report.ts              :691   NO-QUOTE       p.114-114 SHORT            | * p.114 magnify/reduce. The preview scales the sheet it shows; clamped so a run of clicks
+apps/web/src/scenario-difference-report.ts              :702   NO-QUOTE       p.114-114 SHORT            | * The Print Preview surface (p.114: "Use the Print Preview dialog box to preview the selected
+apps/web/src/scenario-merge-dialog.test.ts              :114   NOT-IN-CORPUS  p.22-22  NO-WINDOW        | test("p.22 default: every mergeable activity check box is marked", () => {
+apps/web/src/scenario-merge-dialog.test.ts              :243   NOT-IN-CORPUS  p.88-88  NO-WINDOW        | test("p.88's Note reads as the grant refusal it is, in both locales (G57535-02 p.88 of 93)", () => {
+apps/web/src/scenario-merge-dialog.test.ts              :243   NOT-IN-CORPUS  p.88-88  NO-WINDOW        | test("p.88's Note reads as the grant refusal it is, in both locales (G57535-02 p.88 of 93)", () => {
+apps/web/src/scenario-merge-dialog.test.ts              :382   NO-QUOTE       p.113-113 SHORT            | // SC-11: the p.113 Display menu is the same seven commands in the reference's order, and the
+apps/web/src/scenario-merge-dialog.test.ts              :392   NOT-IN-CORPUS  p.113-113 NO-WINDOW        | test("Display menu carries p.113's seven operations in the reference order", () => {
+apps/web/src/scenario-merge-dialog.test.ts              :447   NOT-IN-CORPUS  p.25-25  NO-WINDOW        | test("a failed merge notice names the location of prmReflectionMerge.log (p.25)", () => {
+apps/web/src/scenario-merge-dialog.test.ts              :459   NOT-IN-CORPUS  p.25-25  SHORT            | // p.25 promises a *message* that the merge process failed, before it promises the file.
+apps/web/src/scenario-merge-dialog.test.ts              :529   NOT-IN-CORPUS  p.23-23  NO-WINDOW        | next_actions: ["Open and schedule the source project after merging changes (G57535-02 p.23)."],
+apps/web/src/scenario-merge-dialog.test.ts              :550   NOT-IN-CORPUS  p.23-23  STRING-LITERAL   | "Open and schedule the source project after merging changes (G57535-02 p.23).",
+apps/web/src/scenario-merge-dialog.test.ts              :551   NOT-IN-CORPUS  p.113-113 STRING-LITERAL   | "Delete the listed records from the source project manually; a merge leaves them in place (G57535-02 p.113).",
+apps/web/src/scenario-merge-dialog.test.ts              :563   NOT-IN-CORPUS  p.99-99  NO-WINDOW        | next_actions: ["Do the thing a newer service invented (G57535-02 p.99)."],
+apps/web/src/scenario-merge-dialog.test.ts              :567   NOT-IN-CORPUS  p.99-99  STRING-LITERAL   | "Do the thing a newer service invented (G57535-02 p.99).",
+apps/web/src/scenario-merge-dialog.test.ts              :574   NOT-IN-CORPUS  p.23-23  NO-WINDOW        | next_actions: ["Open and schedule the source project after merging changes (G57535-02 p.23)."],
+apps/web/src/scenario-merge-dialog.test.ts              :578   NOT-IN-CORPUS  p.23-23  STRING-LITERAL   | "Open and schedule the source project after merging changes (G57535-02 p.23).",
+apps/web/src/scenario-merge-dialog.ts                   :2     NO-QUOTE       p.21-22  SHORT            | * The *Preview Changes to Project* dialog (Help G57535-02, printed p.21-22 of 61
+apps/web/src/scenario-merge-dialog.ts                   :3     NO-QUOTE       p.112-114 SHORT            | * and p.112-114 of 187) — Line 2 scenario wiring.
+apps/web/src/scenario-merge-dialog.ts                   :87    NO-QUOTE       p.112-113 SHORT            | /** The activities whose Merge check box the dialog may mark (p.112-113). */
+apps/web/src/scenario-merge-dialog.ts                   :253   NO-QUOTE       p.88-88  SHORT            | * p.88's Note, in the page's own words: the reflection exists, but it never became
+apps/web/src/scenario-merge-dialog.ts                   :344   NO-QUOTE       p.25-25  SHORT            | // p.25 does not let a failed merge end as a bare sentence: the notification carries the
+apps/web/src/scenario-merge-dialog.ts                   :351   NO-QUOTE       p.25-25  SHORT            | * p.25: "If the merge fails, P6 displays a message and writes prmReflectionMerge.log in
+apps/web/src/scenario-merge-dialog.ts                   :432   NO-QUOTE       p.23-23  SHORT            | * applied answer itself — what was written and where — and the rest is p.23's
+apps/web/src/scenario-merge-dialog.ts                   :449   NO-QUOTE       p.25-25  SHORT            | * The sentence a disabled register menu item carries (Help v26 p.25: the entry is
+apps/web/src/scenario-merge-dialog.ts                   :525   NO-QUOTE       p.113-113 SHORT            | /** p.113 Display menu items, and the reason a disabled one is disabled. */
+apps/web/src/scenario-merge-dialog.ts                   :721   NO-QUOTE       p.20-20  SHORT            | * What the grid is showing right now: the node state from p.20 step 4, whether the p.113
+apps/web/src/scenario-merge-dialog.ts                   :721   NO-QUOTE       p.113-113 SHORT            | * What the grid is showing right now: the node state from p.20 step 4, whether the p.113
+apps/web/src/scenario-merge-dialog.ts                   :769   NO-QUOTE       p.113-113 SHORT            | * p.113's Display menu, in the order the reference names it: copy, select all, find, find next,
+apps/web/src/scenario-merge-dialog.ts                   :939   NOT-IN-CORPUS  p.113-113 SHORT            | /** The p.113 Display state: which nodes are collapsed, whether the menu is open, what find is running. */
+apps/web/src/scenario-merge-dialog.ts                   :1018  NO-QUOTE       p.20-20  SHORT            | /** p.20 step 5-7: the report is previewed as its own document, and that document is what prints. */
+apps/web/src/scenario-merge-dialog.ts                   :1046  NOT-IN-CORPUS  p.114-114 SHORT            | /** p.114 "Outputs the report to an HTML file and location you specify". */
+apps/web/src/scenario-merge-dialog.ts                   :1171  NOT-IN-CORPUS  p.20-20  SHORT            | // p.20 step 4, and the same set feeds the report: this click is the printout's layout.
+apps/web/src/scenario-merge-dialog.ts                   :1229  NO-QUOTE       p.20-20  SHORT            | // Re-banding changes the nodes themselves, so the collapsed set cannot survive it; p.20
+apps/web/src/scenario-merge-dialog.ts                   :1257  NOT-IN-CORPUS  p.114-114 SHORT            | /** p.114's controls, as they act on this code base: print, HTML output, magnify/reduce, close. */
+apps/web/src/scenario-merge-dialog.ts                   :1273  NO-QUOTE       p.20-20  SHORT            | // p.20 step 5: "Right click anywhere inside the grid and choose Print Preview from the context
+src/construction_pm/http/scenario_routes.py             :4     NO-QUOTE       p.19-20  SHORT            | in the Projects view context menu (printed p.19-20 of 61, with the Copy Baselines
+src/construction_pm/http/scenario_routes.py             :6     NO-QUOTE       p.21-22  SHORT            | which opens the *Preview Changes to Project* dialog (printed p.21-22 of 61 and
+src/construction_pm/http/scenario_routes.py             :7     NO-QUOTE       p.112-114 SHORT            | p.112-114 of 187). This module serves both under ``/api/projects/{id}/scenario*``:
+src/construction_pm/http/scenario_routes.py             :11    NO-QUOTE       p.24-24  SHORT            | (printed p.24 of 61) — sits under ``/api/scenario`` because a page of rows has no
+src/construction_pm/http/scenario_routes.py             :39    NO-QUOTE       p.113-113 SHORT            | # Help p.113 names the element kinds a merge never deletes; the transport only needs
+src/construction_pm/http/scenario_routes.py             :43    NO-QUOTE       p.19-20  SHORT            | # Help p.19-20: the Copy Baselines dialog answers before the copy is made. The
+src/construction_pm/http/scenario_routes.py             :76    NOT-IN-CORPUS  p.88-88  SHORT            | # p.88's Note refused the what-if mark: a grant problem the session can ask an
+src/construction_pm/http/scenario_routes.py             :159   NO-QUOTE       p.24-24  SHORT            | # because the column answers a page of rows at once (p.24).
+src/construction_pm/http/scenario_routes.py             :182   NO-QUOTE       p.24-24  SHORT            | # Project column (p.24). A pure read like menu-state: nothing is audited,
+src/construction_pm/http/scenario_routes.py             :199   NOT-IN-CORPUS  p.24-24  SHORT            | # stored link is not a reflection, and p.24 hides the menu for it.
+src/construction_pm/http/scenario_routes.py             :206   NOT-IN-CORPUS  p.19-20  SHORT            | # p.19-20: the source-scoped half of the journey. The list feeds the
+src/construction_pm/http/scenario_routes.py             :246   NO-QUOTE       p.25-25  SHORT            | # p.25's hide/disable rules are read here so the register states the same
+src/construction_pm/http/scenario_routes.py             :295   NOT-IN-CORPUS  p.19-20  STRING-LITERAL   | """Shape-check the Create Reflection dialog's inputs (p.19-20)."""
+src/construction_pm/http/scenario_routes.py             :384   NO-QUOTE       p.25-25  SHORT            | # from SC-12 on, the ``prmReflectionMerge.log`` location p.25 promises to notify -
+src/construction_pm/scenario_api.py                     :347   NO-QUOTE       p.68-68  SHORT            | # (G57530-01 p.68) governs it: the lifecycle service's refusal is
+src/construction_pm/scenario_api.py                     :588   NO-QUOTE       p.19-20  SHORT            | (p.19-20); a shared reference build is listed apart from the personal
+src/construction_pm/scenario_api.py                     :686   NOT-IN-CORPUS  p.88-88  STRING-LITERAL   | """Answer p.88's Note as the refusal it is, not as a broken write.
+src/construction_pm/scenario_diff.py                    :6     NO-QUOTE       p.20-21  SHORT            | report* / *Preview changes to be merged* (printed p.20-21 of 61) and the
+src/construction_pm/scenario_diff.py                    :7     NO-QUOTE       p.113-113 SHORT            | *Preview Changes to Project dialog box* reference (printed p.113 of 187)
+src/construction_pm/scenario_diff.py                    :112   NOT-IN-CORPUS  p.22-22  SHORT            | # G57535-02 printed p.23, not p.22: the Keep/Delete check boxes are p.22 (corpus
+src/construction_pm/scenario_diff.py                    :112   NOT-IN-CORPUS  p.22-22  SHORT            | # G57535-02 printed p.23, not p.22: the Keep/Delete check boxes are p.22 (corpus
+src/construction_pm/scenario_diff.py                    :112   NOT-IN-CORPUS  p.23-23  SHORT            | # G57535-02 printed p.23, not p.22: the Keep/Delete check boxes are p.22 (corpus
+src/construction_pm/scenario_diff.py                    :116   NOT-IN-CORPUS  p.23-23  STRING-LITERAL   | "record survives only while the reflection is kept (G57535-02 p.23)"
+src/construction_pm/scenario_diff.py                    :128   NO-QUOTE       p.25-25  SHORT            | # Help p.25: scheduling-related date fields are recorded but not displayed.
+src/construction_pm/scenario_diff.py                    :253   NO-QUOTE       p.22-22  SHORT            | Help p.21 gives check boxes to activity rows (corpus 15492-15493) and p.22
+src/construction_pm/scenario_diff.py                    :254   NO-QUOTE       p.25-25  SHORT            | marks every changed one by default (15508-15509), while p.25 says a duplicate
+src/construction_pm/scenario_diff.py                    :275   NO-QUOTE       p.25-25  SHORT            | # Help p.25: a duplicate is not resolved automatically by a merge, so
+src/construction_pm/scenario_diff.py                    :363   NOT-IN-CORPUS  p.25-25  STRING-LITERAL   | "updated when changes are merged (G57535-02 p.25)"
+src/construction_pm/scenario_diff.py                    :681   NO-QUOTE       p.113-113 SHORT            | # Help p.113 gives two causes for a *Not in Reflection* row: deleted from
+src/construction_pm/scenario_diff.py                    :691   NOT-IN-CORPUS  p.113-113 STRING-LITERAL   | "copied (G57535-02 p.113)"
+src/construction_pm/scenario_diff.py                    :1017  NOT-IN-CORPUS  p.25-25  STRING-LITERAL   | "automatically (G57535-02 p.25)"
+src/construction_pm/scenario_diff.py                    :1119  NOT-IN-CORPUS  p.25-25  STRING-LITERAL   | "— update the resources in the source project manually (G57535-02 p.25)"
+src/construction_pm/scenario_merge.py                   :19    NO-QUOTE       p.21-22  SHORT            | * **Selection** (p.21-22, p.113). Check boxes exist "for activity rows" (p.21) and
+src/construction_pm/scenario_merge.py                   :19    NO-QUOTE       p.21-21  SHORT            | * **Selection** (p.21-22, p.113). Check boxes exist "for activity rows" (p.21) and
+src/construction_pm/scenario_merge.py                   :19    NO-QUOTE       p.113-113 SHORT            | * **Selection** (p.21-22, p.113). Check boxes exist "for activity rows" (p.21) and
+src/construction_pm/scenario_merge.py                   :25    NO-QUOTE       p.21-21  SHORT            | * **Refusals** (p.21 note, p.25 FAQ). The merge needs project-superuser access to
+src/construction_pm/scenario_merge.py                   :25    NO-QUOTE       p.25-25  SHORT            | * **Refusals** (p.21 note, p.25 FAQ). The merge needs project-superuser access to
+src/construction_pm/scenario_merge.py                   :40    NO-QUOTE       p.113-114 SHORT            | * **After merging** (pp.22-23, p.113-114). ``Keep reflection`` is the supported outcome.
+src/construction_pm/scenario_merge.py                   :52    NOT-IN-CORPUS  p.21-21  SHORT            | * **Identity changes** (p.21 note). A changed Activity ID yields a *new* record in the
+src/construction_pm/scenario_merge.py                   :136   NOT-IN-CORPUS  p.25-25  SHORT            | # p.25's hide rules for the *Merge Reflection into Source Project* entry. They are menu
+src/construction_pm/scenario_merge.py                   :144   NOT-IN-CORPUS  p.22-22  SHORT            | # The "After merging" radio group (p.22, p.113-114).
+src/construction_pm/scenario_merge.py                   :144   NOT-IN-CORPUS  p.113-114 SHORT            | # The "After merging" radio group (p.22, p.113-114).
+src/construction_pm/scenario_merge.py                   :195   NOT-IN-CORPUS  p.113-113 SHORT            | # Help p.113 names the element kinds a merge never deletes from the source. They are
+src/construction_pm/scenario_merge.py                   :203   NOT-IN-CORPUS  p.113-113 STRING-LITERAL   | "elements have to be deleted from the source by hand (G57535-02 p.113)"
+src/construction_pm/scenario_merge.py                   :207   NOT-IN-CORPUS  p.21-21  STRING-LITERAL   | "change is displayed but not merged (G57535-02 p.21, p.112)"
+src/construction_pm/scenario_merge.py                   :207   NOT-IN-CORPUS  p.112-112 STRING-LITERAL   | "change is displayed but not merged (G57535-02 p.21, p.112)"
+src/construction_pm/scenario_merge.py                   :210   NOT-IN-CORPUS  p.25-25  STRING-LITERAL   | "a Duplicate Record is not resolved automatically by a merge (G57535-02 p.25)"
+src/construction_pm/scenario_merge.py                   :340   NO-QUOTE       p.25-25  SHORT            | # failure happens" — which is what p.25 describes. A deployment that keeps its
+src/construction_pm/scenario_merge.py                   :431   NOT-IN-CORPUS  p.21-21  SHORT            | # p.21: "If there are any changes to merge, the system responds by
+src/construction_pm/scenario_merge.py                   :529   NO-QUOTE       p.25-25  SHORT            | p.25 lists five reasons the *Merge Reflection into Source Project* entry is
+src/construction_pm/scenario_merge.py                   :545   NO-QUOTE       p.25-25  SHORT            | # Three of p.25's five hide reasons are this row's own state. The other two name
+src/construction_pm/scenario_merge.py                   :691   NOT-IN-CORPUS  p.24-24  STRING-LITERAL   | "clause": "G57535-02 p.24: disabled without access to create projects within the EPS node",
+src/construction_pm/scenario_merge.py                   :696   NOT-IN-CORPUS  p.25-25  STRING-LITERAL   | "clause": "G57535-02 p.25: disabled when the source and/or reflection is opened in Exclusive mode by another user",
+src/construction_pm/scenario_merge.py                   :763   NOT-IN-CORPUS  p.21-21  STRING-LITERAL   | "source project (G57535-02 p.21, p.25)",
+src/construction_pm/scenario_merge.py                   :763   NOT-IN-CORPUS  p.25-25  STRING-LITERAL   | "source project (G57535-02 p.21, p.25)",
+src/construction_pm/scenario_merge.py                   :785   NO-QUOTE       p.25-25  SHORT            | # Any holder blocks a merge, including the actor's own session (p.25).
+src/construction_pm/scenario_merge.py                   :818   NOT-IN-CORPUS  p.21-21  STRING-LITERAL   | "opened in Exclusive mode by another user, to merge (G57535-02 p.21, p.25)",
+src/construction_pm/scenario_merge.py                   :818   NOT-IN-CORPUS  p.25-25  STRING-LITERAL   | "opened in Exclusive mode by another user, to merge (G57535-02 p.21, p.25)",
+src/construction_pm/scenario_merge.py                   :1078  NO-QUOTE       p.22-22  SHORT            | # p.22 of 61: "By default, if there are any activities with changes, all
+src/construction_pm/scenario_merge.py                   :1233  NO-QUOTE       p.22-22  SHORT            | Returns ``(requested, name_override, currency_override)``. Help p.22 gives the box
+src/construction_pm/scenario_merge.py                   :1280  NOT-IN-CORPUS  p.22-22  STRING-LITERAL   | "(G57535-02 p.22); the merge cannot be rolled back through this service",
+src/construction_pm/scenario_merge.py                   :1300  NOT-IN-CORPUS  p.22-22  STRING-LITERAL   | "(G57535-02 p.22)",
+src/construction_pm/scenario_merge.py                   :1315  NOT-IN-CORPUS  p.22-22  SHORT            | with ``- Bx`` appended, x incremented (p.22), so the name is derived from the
+src/construction_pm/scenario_merge.py                   :1328  NOT-IN-CORPUS  p.22-22  STRING-LITERAL   | "(G57535-02 p.22); the merge cannot be rolled back through this service",
+src/construction_pm/scenario_merge.py                   :1350  NOT-IN-CORPUS  p.22-22  STRING-LITERAL   | f"{source.project_id} (G57535-02 p.22)"
+src/construction_pm/scenario_merge.py                   :1462  NO-QUOTE       p.25-25  SHORT            | # p.25 notifies of the log file's location, so the refusal the caller
+src/construction_pm/scenario_merge.py                   :1635  NOT-IN-CORPUS  p.22-22  STRING-LITERAL   | "(G57535-02 p.22, DEC-003)",
+src/construction_pm/scenario_merge.py                   :1681  NO-QUOTE       p.25-25  STRING-LITERAL   | """Journal a rolled-back attempt, write p.25's log, then let the caller see it.
+src/construction_pm/scenario_merge.py                   :1722  NO-QUOTE       p.25-25  SHORT            | # The journal answers "what was attempted"; p.25 promises the operator a file
+src/construction_pm/scenario_merge.py                   :1748  NO-QUOTE       p.25-25  STRING-LITERAL   | """Append the failed attempt to ``prmReflectionMerge.log`` (G57535-02 p.25).
+src/construction_pm/scenario_merge.py                   :1752  NO-QUOTE       p.25-25  SHORT            | descriptor is returned to the caller because p.25 also requires *notifying of
+src/construction_pm/scenario_merge.py                   :1768  NOT-IN-CORPUS  p.25-25  STRING-LITERAL   | f"prmReflectionMerge.log - reflection merge failure (G57535-02 p.25)",
+src/construction_pm/scenario_merge.py                   :1825  NO-QUOTE       p.19-19  SHORT            | The copy gives the root its own id (p.19), so the same activity slot has two
+src/construction_pm/scenario_merge.py                   :1973  NOT-IN-CORPUS  p.113-113 SHORT            | # to the source afterwards", and a relationship removal is not on Help p.113's
+src/construction_pm/scenario_merge.py                   :1985  NOT-IN-CORPUS  p.113-113 STRING-LITERAL   | "project: a merge does not delete them (G57535-02 p.113)."
+src/construction_pm/scenario_merge.py                   :1990  NOT-IN-CORPUS  p.22-22  STRING-LITERAL   | "rollback copy in the source project (G57535-02 p.22)."
+src/construction_pm/scenario_merge.py                   :1993  NOT-IN-CORPUS  p.22-22  STRING-LITERAL   | "rollback copy in the source project (G57535-02 p.22)."
+src/construction_pm/scenario_merge.py                   :2016  NOT-IN-CORPUS  p.23-23  STRING-LITERAL   | "(G57535-02 p.23)."
+src/construction_pm/scenario_merge.py                   :2021  NOT-IN-CORPUS  p.113-113 STRING-LITERAL   | "leaves them in place (G57535-02 p.113)."
+src/construction_pm/scenario_merge.py                   :2128  NO-QUOTE       p.112-113 SHORT            | (G57535-02 printed p.112-113; CMP-01 §29 asks the same disclosure in the report).
+src/construction_pm/scenario_merge.py                   :2130  NO-QUOTE       p.113-113 SHORT            | Three of the four statuses p.113 of 187 names describe a whole record rather than a
+src/construction_pm/scenario_merge.py                   :2159  NO-QUOTE       p.25-25  SHORT            | # p.25: "Scheduling related date fields are not shown in the preview
+tests/e2e_baseline_inactivation_witness.py              :12    NOT-IN-CORPUS  p.61-61  SHORT            | Delete). It never names an Inactivate button; §8 p.61 gives the privilege that
+tests/e2e_baseline_inactivation_witness.py              :189   NO-QUOTE       p.61-61  SHORT            | Help §8 p.61 names Add/Edit/Delete Categories as the privilege. The
+tests/test_scenario_diff.py                             :10    NO-QUOTE       p.20-21  SHORT            | changes to be merged* (printed p.20-21 of 61), the *Preview Changes to Project
+tests/test_scenario_diff.py                             :11    NO-QUOTE       p.25-25  SHORT            | dialog box* reference (printed p.113 of 187) and its FAQ (printed p.25).
+tests/test_scenario_diff.py                             :11    NO-QUOTE       p.113-113 SHORT            | dialog box* reference (printed p.113 of 187) and its FAQ (printed p.25).
+tests/test_scenario_diff.py                             :253   NOT-IN-CORPUS  p.113-113 STRING-LITERAL   | """Help p.113: Status, Field, Value before merging, Value after merging."""
+tests/test_scenario_diff.py                             :299   NOT-IN-CORPUS  p.25-25  STRING-LITERAL   | """Help p.25: scheduling-related dates are hidden from the preview."""
+tests/test_scenario_diff.py                             :317   NOT-IN-CORPUS  p.25-25  NO-WINDOW        | assert "G57535-02 p.25" in planned["note"]
+tests/test_scenario_diff.py                             :318   NOT-IN-CORPUS  p.25-25  SHORT            | # Recorded, so the merge step can still apply them (p.25: "may be updated
+tests/test_scenario_diff.py                             :386   NO-QUOTE       p.113-113 STRING-LITERAL   | """Help p.113 gives two causes; the pinned revision decides which one is said.
+tests/test_scenario_diff.py                             :411   NOT-IN-CORPUS  p.113-113 NO-WINDOW        | assert "G57535-02 p.113" in row["note"]
+tests/test_scenario_diff.py                             :497   NO-QUOTE       p.113-113 STRING-LITERAL   | """Help p.113: Duplicate Record appears when two rows carry the same identity.
+tests/test_scenario_diff.py                             :619   NOT-IN-CORPUS  p.21-21  SHORT            | grouping has (Help p.21 of 61, p.113 of 187), so the subject-area view
+tests/test_scenario_diff.py                             :619   NOT-IN-CORPUS  p.113-113 SHORT            | grouping has (Help p.21 of 61, p.113 of 187), so the subject-area view
+tests/test_scenario_diff.py                             :647   NOT-IN-CORPUS  p.113-113 SHORT            | # it; the WBS rename keeps its own band (Help p.113 of 187), and a
+tests/test_scenario_diff.py                             :817   NO-QUOTE       p.23-23  STRING-LITERAL   | """G57535-02 printed p.23 answers two questions in the same bullet.
+tests/test_scenario_diff.py                             :834   NO-QUOTE       p.23-23  NO-WINDOW        | assert "p.23" in note
+tests/test_scenario_diff.py                             :835   NO-QUOTE       p.22-22  NO-WINDOW        | assert "p.22" not in note
+tests/test_scenario_diff.py                             :914   NO-QUOTE       p.20-20  SHORT            | Help p.20 puts the *Preview Changes to Project* dialog in the same workflow as
+tests/test_scenario_http_routes.py                      :4     NO-QUOTE       p.21-22  SHORT            | Reflection into Source Project*, which opens the dialog (printed p.21-22 of 61 and
+tests/test_scenario_http_routes.py                      :5     NO-QUOTE       p.112-114 SHORT            | p.112-114 of 187). Those are the routes under test here, served by
+tests/test_scenario_http_routes.py                      :12    NO-QUOTE       p.19-20  SHORT            | routes (printed p.19-20 of 61 — the Create Reflection command and the source's
+tests/test_scenario_http_routes.py                      :156   NOT-IN-CORPUS  p.19-20  SHORT            | # Creation travels over the real route (p.19-20), so every merge test below also
+tests/test_scenario_http_routes.py                      :219   NOT-IN-CORPUS  p.24-24  STRING-LITERAL   | """The dialog labels two projects; p.24 hides the command unless the link exists."""
+tests/test_scenario_http_routes.py                      :239   NO-QUOTE       p.25-25  SHORT            | The route is a read: it must answer both row shapes p.25 describes, change nothing,
+tests/test_scenario_http_routes.py                      :276   NOT-IN-CORPUS  p.25-25  SHORT            | # p.25 gives for a row that is not a reflection.
+tests/test_scenario_http_routes.py                      :387   NO-QUOTE       p.19-20  STRING-LITERAL   | """p.19-20: Create Reflection copies the schedule; the source lists its reflections.
+tests/test_scenario_http_routes.py                      :389   NO-QUOTE       p.24-24  SHORT            | The FAQ allows several reflections per source (p.24), so the list names every
+tests/test_scenario_http_routes.py                      :447   NOT-IN-CORPUS  p.19-19  SHORT            | # The source itself can never become its own reflection (p.19: it is a copy).
+tests/test_scenario_http_routes.py                      :493   NOT-IN-CORPUS  p.21-21  STRING-LITERAL   | """p.21 previews before it merges: the grid, the plan, and no source change."""
+tests/test_scenario_http_routes.py                      :527   NO-QUOTE       p.112-113 SHORT            | # Help's four dialog columns, named as the reference names them (p.112-113).
+tests/test_scenario_http_routes.py                      :536   NOT-IN-CORPUS  p.25-25  SHORT            | # p.25: scheduling date fields stay out of the grid; the apply lists them by name.
+tests/test_scenario_http_routes.py                      :550   NO-QUOTE       p.23-23  STRING-LITERAL   | """G57535-02 printed p.23 says why the Keep reflection box matters for risk data, and the
+tests/test_scenario_http_routes.py                      :569   NO-QUOTE       p.23-23  NO-WINDOW        | assert "p.23" in note, note
+tests/test_scenario_http_routes.py                      :575   NOT-IN-CORPUS  p.25-25  STRING-LITERAL   | """Apply writes through the P6 boundaries; the journal is the merge log (p.25)."""
+tests/test_scenario_http_routes.py                      :626   NOT-IN-CORPUS  p.22-22  SHORT            | # the journal row it wrote carries the same pair. A citation that drifts back to p.22
+tests/test_scenario_http_routes.py                      :629   NOT-IN-CORPUS  p.23-23  NO-WINDOW        | assert any("G57535-02 p.23" in note for note in applied["next_actions"]), applied
+tests/test_scenario_http_routes.py                      :630   NOT-IN-CORPUS  p.22-22  NO-WINDOW        | assert all("p.22" not in note for note in applied["next_actions"]), applied
+tests/test_scenario_http_routes.py                      :647   NOT-IN-CORPUS  p.21-21  STRING-LITERAL   | """p.21/p.25 need a project superuser; Invariant 1 keeps the owner un-narrowed."""
+tests/test_scenario_http_routes.py                      :647   NOT-IN-CORPUS  p.25-25  STRING-LITERAL   | """p.21/p.25 need a project superuser; Invariant 1 keeps the owner un-narrowed."""
+tests/test_scenario_http_routes.py                      :1074  NO-QUOTE       p.88-88  STRING-LITERAL   | """p.88's Note over the deployed composition: a grant refusal, in words, at 403.
+tests/test_scenario_identity_fields.py                  :1     NO-QUOTE       p.21-21  STRING-LITERAL   | """SC-20: Help p.21's identity-field clause, taken field by field.
+tests/test_scenario_identity_fields.py                  :80    NOT-IN-CORPUS  p.21-21  STRING-LITERAL   | """p.21 names Cost Account among the fields whose edit "will result in new entries being added to the
+tests/test_scenario_identity_fields.py                  :117   NO-QUOTE       p.21-21  SHORT            | new id into the source. This is the mechanism behind p.21's A1000/A1005 example."""
+tests/test_scenario_identity_fields.py                  :122   NO-QUOTE       p.21-21  SHORT            | # Every other p.21 field is absent from the mergeable column set of an activity row.
+tests/test_scenario_identity_fields.py                  :128   NOT-IN-CORPUS  p.21-21  STRING-LITERAL   | """p.21's Resource ID, Role ID and Price/Unit key assignment and expense rows. The Scenario Service never
+tests/test_scenario_identity_fields.py                  :173   NO-QUOTE       p.21-21  STRING-LITERAL   | """p.21 also names Project ID. ``project_id`` is a volume field of the reflection's own identity, so a
+tests/test_scenario_identity_fields.py                  :200   NO-QUOTE       p.21-21  SHORT            | # ...while the identity field p.21 names is never offered as a change.
+tests/test_scenario_identity_fields.py                  :212   NO-QUOTE       p.21-21  SHORT            | reason those three clauses of p.21 have no reflection-side surface in CUBI."""
+tests/test_scenario_merge.py                            :1     NO-QUOTE       p.21-22  STRING-LITERAL   | """Merging a reflection into its source: the Merge Changes button of Help p.21-22.
+tests/test_scenario_merge.py                            :6     NO-QUOTE       p.21-22  SHORT            | anchored in Help G57535-02: printed p.21-22 of 61 (the procedure and its notes),
+tests/test_scenario_merge.py                            :7     NO-QUOTE       p.112-114 SHORT            | printed p.112-114 of 187 (the Preview Changes to Project dialog reference) and printed
+tests/test_scenario_merge.py                            :8     NO-QUOTE       p.25-25  SHORT            | p.25 of 61 (the reflection FAQ). Where the Help cannot be honoured at all the test
+tests/test_scenario_merge.py                            :270   NO-QUOTE       p.21-22  SHORT            | # ------------------------------------------------------------- selection (p.21-22)
+tests/test_scenario_merge.py                            :327   NO-QUOTE       p.113-113 STRING-LITERAL   | """p.113 keeps Clear All to mark a few boxes afterwards. A merge with nothing
+tests/test_scenario_merge.py                            :356   NOT-IN-CORPUS  p.21-21  STRING-LITERAL   | """p.21 gives check boxes to activity rows only, so a reflection whose only edit is
+tests/test_scenario_merge.py                            :394   NOT-IN-CORPUS  p.21-21  SHORT            | # ------------------------------------------------------- refusal states (p.21, p.25)
+tests/test_scenario_merge.py                            :394   NOT-IN-CORPUS  p.25-25  SHORT            | # ------------------------------------------------------- refusal states (p.21, p.25)
+tests/test_scenario_merge.py                            :398   NOT-IN-CORPUS  p.21-21  STRING-LITERAL   | """p.21: the dialog only appears "if there are any changes to merge"."""
+tests/test_scenario_merge.py                            :540   NO-QUOTE       p.113-113 STRING-LITERAL   | """p.113 protects activities, WBS elements and the other named elements from a merge
+tests/test_scenario_merge.py                            :555   NOT-IN-CORPUS  p.113-113 STRING-LITERAL   | """p.113: "merging will not necessarily remove items from the source project ... you
+tests/test_scenario_merge.py                            :615   NOT-IN-CORPUS  p.21-21  STRING-LITERAL   | """p.21: after changing A1000 to A1005 in the reflection, "the source project now
+tests/test_scenario_merge.py                            :660   NO-QUOTE       p.21-21  SHORT            | changes have no check box (p.21), so the refusal names what to create."""
+tests/test_scenario_merge.py                            :723   NO-QUOTE       p.22-22  SHORT            | # --------------------------------------------------- prior to / after merging (p.22)
+tests/test_scenario_merge.py                            :911   NOT-IN-CORPUS  p.23-23  NO-WINDOW        | assert "G57535-02 p.23" in sentences[0], (label, sentences)
+tests/test_scenario_merge.py                            :912   NOT-IN-CORPUS  p.22-22  NO-WINDOW        | assert all("p.22" not in note for note in sentences), (label, sentences)
+tests/test_scenario_merge.py                            :924   NOT-IN-CORPUS  p.113-113 SHORT            | p.113's "you will have to manually delete them from the source project" is only an
+tests/test_scenario_merge.py                            :942   NOT-IN-CORPUS  p.113-113 NO-WINDOW        | assert "p.113" in result["next_actions"][1], result
+tests/test_scenario_merge.py                            :978   NOT-IN-CORPUS  p.25-25  STRING-LITERAL   | """p.25 answers a failed merge with "the merge process failed" plus a log, not a
+tests/test_scenario_merge.py                            :1099  NO-QUOTE       p.113-113 SHORT            | # ------------------------------------- whole-record rows in the grid (p.113 of 187)
+tests/test_scenario_merge.py                            :1103  NO-QUOTE       p.113-113 STRING-LITERAL   | """p.113: the Status column can say *Added*. An added activity carries no field
+tests/test_scenario_merge.py                            :1126  NO-QUOTE       p.113-113 STRING-LITERAL   | """p.113's third status, and the reason it cannot be applied: the merge leaves the source
+tests/test_scenario_merge.py                            :1208  NO-QUOTE       p.25-25  STRING-LITERAL   | """p.25 hides *Merge Reflection into Source Project* for a project with no source
+tests/test_scenario_merge.py                            :1231  NO-QUOTE       p.24-24  SHORT            | # The create half of p.24 is the account's own authority; a project admin has it.
+tests/test_scenario_merge.py                            :1316  NO-QUOTE       p.24-24  SHORT            | # p.24's create rule is CUBI's account rule, read from the same policy the create
+tests/test_scenario_merge.py                            :1343  NOT-IN-CORPUS  p.24-24  SHORT            | # p.24, the merge halves p.25, and the two hide shapes both pages list are cited to
+tests/test_scenario_merge.py                            :1343  NOT-IN-CORPUS  p.25-25  SHORT            | # p.24, the merge halves p.25, and the two hide shapes both pages list are cited to
+tests/test_scenario_merge.py                            :1346  NOT-IN-CORPUS  p.24-24  NO-WINDOW        | assert clauses["MENU_CREATE_EPS_NODE_SCOPE"].startswith("G57535-02 p.24:")
+tests/test_scenario_merge.py                            :1347  NOT-IN-CORPUS  p.25-25  NO-WINDOW        | assert clauses["MENU_DISABLE_EXCLUSIVE_OPEN"].startswith("G57535-02 p.25:")
+tests/test_scenario_merge.py                            :1355  NO-QUOTE       p.25-25  STRING-LITERAL   | """p.25: a failed merge answers with the message *and* the ``prmReflectionMerge.log``
+tests/test_scenario_merge_concurrency.py                :46    NOT-IN-CORPUS  p.21-21  SHORT            | # "no changes to merge" refusal (p.21), so it is an honest outcome, not a defect.
+tests/test_scenario_service.py                          :571   NO-QUOTE       p.20-20  STRING-LITERAL   | """Help p.20 of 61: the Copy column of the Copy Baselines dialog decides.
+tests/test_scenario_service.py                          :766   NO-QUOTE       p.88-88  SHORT            | Splitting p.88's Note out is only correct if nothing that was a failure before
+tests/test_scenario_service.py                          :839   NO-QUOTE       p.68-68  SHORT            | G57530-01 p.68 (v26 p.488) makes "Add Projects" the box that decides project
+tests/test_scenario_source_links.py                     :1     NO-QUOTE       p.24-24  STRING-LITERAL   | """SC-13: the three open printed-p.24 clauses, read the way the clause states them.
+tests/test_scenario_source_links.py                     :50    NOT-IN-CORPUS  p.24-24  STRING-LITERAL   | """Two reflections of one source, which p.24 explicitly allows."""
+tests/test_scenario_source_links.py                     :227   NOT-IN-CORPUS  p.24-24  STRING-LITERAL   | """p.24's create procedure: "assigning it to the appropriate OBS."
+tests/test_scenario_source_links.py                     :271   NO-QUOTE       p.24-24  SHORT            | so p.24's sentence is read again instead of quietly becoming unenforced.

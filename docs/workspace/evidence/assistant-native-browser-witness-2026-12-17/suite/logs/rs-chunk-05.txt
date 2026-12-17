@@ -1,0 +1,5 @@
+.......................s.s                                               [100%]
+=========================== short test summary info ===========================
+SKIPPED [1] tests\test_global_administration.py:172: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\test_global_administration_http.py:125: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+24 passed, 2 skipped in 13.05s

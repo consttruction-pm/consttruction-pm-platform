@@ -1,0 +1,16 @@
+# parked 2026-12-17T14:33:59Z by park-record.py, bound to head 4b20a2f0a
+# head source: git -C wt-2480 rev-parse HEAD -> 4b20a2f0a
+# tool sha256 (newline-normalised) 78dd09d6bc784d1005a22305916af8c3c7432c7a76923913f9d8d7db5f2f6fe0
+FILES targets parsed: 51 literal + 9 head-bound at 4b20a2f0a = 60
+old fixed-offset rule misreads 4 of 14 line forms:
+  modified, bundle-owned, first line (the strip victim) / stripped -> 'ocs/workspace/evidence/sc32-manual-deletion-record-list-2'
+  modified, bundle-owned, second line / stripped -> 'ocs/workspace/evidence/sc32-manual-deletion-record-list-2'
+  modified, foreign path / stripped -> 'rc/construction_pm/scenario_service.py'
+  deleted, foreign path / stripped -> 'ocs/deploy/PRODUCTION_VERCEL.md'
+delta rule judged 7 planted states; the old count rule would refuse the correct partial re-run: True
+live worktree: 23 change(s), 0 outside the unit's evidence folder, 20 named by the static FILES parse, 3 are lane logs that FILES only builds while running
+  RUNTIME-NAMED gates-2480-carried16.log
+  RUNTIME-NAMED gates-2480-carried17.log
+  RUNTIME-NAMED gates-2480-carried18.log
+checked 21 states, problems 0
+VERDICT: PORCELAIN PARSE PROVEN

@@ -14,17 +14,29 @@ This module keeps the same idempotent DDL (no ``DROP``/``TRUNCATE``, only
   applied time, duration and the structural fingerprint observed afterwards;
 * a checksum per step so an edited or reordered step is detected instead of
   silently re-running different DDL under an old version;
+* a body hash per step so DDL added to a step's body *after* the ledger
+  recorded that version is detected and reported as body drift - a recorded
+  step is never re-run, only pending steps execute, so re-running this
+  registry always applies zero recorded steps;
+* fail-isolated execution: every step runs inside its own isolation scope - a
+  savepoint under a transaction-owning connection, a per-step transaction under
+  an autocommit one - and a step whose body raises is rolled back, logged and
+  reported instead of aborting the bootstrap - one failing step can never take
+  readiness down;
 * a structural fingerprint over ``information_schema`` so columns added or
   removed outside the registry are reported as schema drift.
 
 Rules for changing a step:
 
 1. Additive DDL inside an existing step requires bumping ``revision``. The
-   checksum then differs, which is reported as registry drift on the next run.
+   checksum then differs, which is reported as registry drift on the next run,
+   and the body hash reports the changed body - the operator, not this module,
+   applies the change to an already-migrated database.
 2. Prefer a *new* step with the next free version for any change that new code
    depends on. Re-running every step is cheap; changing history is not.
 3. Never add destructive statements. A destructive change needs an explicit,
    reviewed migration with a backup and a documented rollback, not this module.
+   Rule 3 is also why no recorded step is ever re-run automatically.
 
 Drift policy is ``report`` by default: a mismatch produces a structured
 finding and the deployment continues, because a legacy database may legitimately
@@ -36,10 +48,12 @@ explained.
 from __future__ import annotations
 
 import hashlib
+import inspect
 import os
 import time
+from contextlib import contextmanager
 from dataclasses import dataclass, field
-from typing import Any, Callable, Iterable, Mapping
+from typing import Any, Callable, Iterable, Iterator, Mapping
 
 LEDGER_TABLE = "cubi_schema_migration"
 DRIFT_POLICY_ENV = "CUBI_SCHEMA_DRIFT_POLICY"
@@ -53,6 +67,29 @@ class MigrationError(RuntimeError):
         super().__init__(code)
         self.code = code
         self.detail = detail
+
+
+def _body_hash_of(run: Callable[[Any], None]) -> str:
+    """A stable hash of a step body's source, falling back to its bytecode.
+
+    ``inspect.getsource`` needs the deployed file, which the production runtime
+    has; a callable built at runtime (as tests do) has none, so its code object is
+    hashed instead. Both are deterministic within one environment, which is what
+    the ledger comparison in ``apply_migrations`` needs.
+    """
+
+    try:
+        source = inspect.getsource(run)
+    except (OSError, TypeError):
+        source = ""
+    if source:
+        return hashlib.sha256(source.encode("utf-8")).hexdigest()
+    code = getattr(run, "__code__", None)
+    if code is not None:
+        payload = code.co_code + b"\x00" + repr(code.co_consts).encode("utf-8", "replace")
+        return hashlib.sha256(payload).hexdigest()
+    fallback = f"{getattr(run, '__module__', '')}.{getattr(run, '__qualname__', repr(run))}"
+    return hashlib.sha256(fallback.encode("utf-8")).hexdigest()
 
 
 @dataclass(frozen=True)
@@ -72,12 +109,26 @@ class MigrationStep:
         payload = f"{self.version}|{self.name}|{self.revision}|{module}.{qualname}"
         return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
+    @property
+    def body_hash(self) -> str:
+        """A hash of the step's body as deployed, beside ``checksum`` in the ledger.
+
+        The identity checksum above deliberately ignores the body - it must stay
+        reproducible at old revisions - so an edited body was invisible to drift.
+        This hash closes that hole: it moves whenever the body does, which is what
+        the detection in ``apply_migrations`` reports as body drift.
+        """
+
+        return _body_hash_of(self.run)
+
 
 @dataclass(frozen=True)
 class MigrationReport:
     """What happened on this run; safe to log and to turn into evidence."""
 
     applied: tuple[dict[str, object], ...] = ()
+    failed: tuple[dict[str, object], ...] = ()
+    body_baseline: tuple[int, ...] = ()
     already_applied: tuple[int, ...] = ()
     drift: Mapping[str, object] | None = None
     schema_hash: str = ""
@@ -1054,6 +1105,31 @@ def _initialize_industry_type(connection: Any) -> None:
             raise
 
 
+def _initialize_summarize_periods(connection: Any) -> None:
+    """Give a deployed preferences row the Options tab's summarization section.
+
+    G57535-02 ch. 11 printed p. 9 of 31 and ch. 14 printed p. 108 of 187 document the
+    'Select summarization periods' section - the By calendar / By financial period checkboxes
+    and the WBS Level / Resource/Role Assignment Level interval fields - and
+    summarize.py's own catalogue stated that the section "is not stored by this build". No
+    recorded step up to 52 creates a column for it, and a recorded step is never replayed, so
+    a deployed database would answer ``/administration/preferences`` with a missing-column
+    error. Same shape as steps 39-42: additive, idempotent, no data loss. The cell arrives
+    empty because ``SummarizePeriods.from_json`` reads an empty cell as the printed starting
+    state (By calendar marked, both intervals at month, By financial period cleared) rather
+    than the step inventing a row.
+    """
+
+    try:
+        connection.execute(
+            "ALTER TABLE project_administration_preferences"
+            " ADD COLUMN IF NOT EXISTS summarize_periods TEXT NOT NULL DEFAULT '{}'"
+        )
+    except Exception as error:
+        if "already exists" not in str(error).lower():
+            raise
+
+
 def _initialize_knowledge(connection: Any) -> None:
     from ..knowledge.postgres_store import PostgresKnowledgeStore
 
@@ -1230,6 +1306,236 @@ def _initialize_global_change_registers(connection: Any) -> None:
     PostgresGlobalChangeDefinitionStore(connection).initialize()
 
 
+def _initialize_oauth_authorization_server(connection: Any) -> None:
+    """Give a Postgres-backed deployment the four grant relations of §9.
+
+    The authorization server is the only way a connector reaches a CUBI account, so
+    its state has to live in the same database as the identity it authenticates
+    against: a restart must not hand out a second code for a spent one, and a revoke
+    has to survive the process that issued it. ``oauth_clients`` and
+    ``oauth_client_consent`` hold the administrator's registration and the account
+    owner's recorded approval; ``oauth_authorization_code`` and ``oauth_token`` hold
+    only hashes, never a presented secret.
+
+    These relations carry credential material, so they get the step-16 direct-API
+    lock that every table created after it receives. Without it the Supabase client
+    roles could read a row and replay a token hash.
+    """
+
+    from ..oauth_store import PostgresOAuthStore
+
+    PostgresOAuthStore(connection).initialize()
+    _harden_tables(
+        connection,
+        (
+            "oauth_clients",
+            "oauth_authorization_code",
+            "oauth_token",
+            "oauth_client_consent",
+        ),
+    )
+
+
+# -- tracking and leveling document registers (steps 49, 50) --------------
+def _initialize_tracking_layout_register(connection: Any) -> None:
+    """Give a Postgres-backed deployment the two relations the Tracking window saves to.
+
+    Help v26 makes a tracking layout a stored, named, shareable document, not a session
+    setting: G57535-02 ch.8 "Tracking Projects" lists "Save a tracking layout", "Open a
+    tracking layout", "Share a layout with other users", "Export a tracking layout",
+    "Import a tracking layout" and "Delete a tracking layout" as procedures, and the
+    clauses TRK-002 audits -- "Hide or show the top window in a tracking layout", "Hide
+    or show the bottom window in a tracking layout", "Filter a tracking layout", "Group
+    and sort a tracking layout using standard settings", "Change the display timeperiod
+    for a timescaled tracking layout" (printed pp. 3-8 of the chapter) -- are all
+    properties of the document those procedures save and re-open.
+
+    ``SQLiteTrackingLayoutStore.initialize()`` existed and only the SQLite branch of
+    route composition called it, so on the deployment the register was unmounted: every
+    one of those procedures answered 404. The head relation is the current document;
+    the revisions relation is the append-only history that makes "open an older layout"
+    and a deleted register's audit trail possible, so both arrive together.
+    """
+
+    from ..tracking_layout_persistence import PostgresTrackingLayoutStore
+
+    PostgresTrackingLayoutStore(connection).initialize()
+
+
+def _initialize_leveling_log_register(connection: Any) -> None:
+    """Give a Postgres-backed deployment the Leveling Log register (SCH-005).
+
+    G57535-02 ch.6 makes leveling output something the product records rather than
+    recomputes ("record your leveling results in a log file", index 301), and the window
+    reads that record back after the schedule has been re-leveled. Without this relation
+    the deployment had no place for the record, so ``_build_leveling_log_service``
+    returned ``None`` and the leveling-log routes were absent.
+
+    The register is append-only by construction -- the store exposes no update or delete
+    -- so this step creates one relation and its three indexes, and never rewrites a row.
+    """
+
+    from ..leveling_log_persistence import PostgresLevelingLogStore
+
+    PostgresLevelingLogStore(connection).initialize()
+
+
+def _initialize_ai_action_idempotency_column(connection: Any) -> None:
+    """Give a deployed proposals register the idempotency column the store binds to.
+
+    ``ai_action_proposals`` is recorded from step 12, and a recorded step is never
+    re-run: only pending versions execute (``:1770``). The store's own DDL later grew a
+    twelfth column (``ai_action_runtime.py:227``) and a unique partial index over it
+    (``:235-238``), so an already-migrated database kept the eleven-column shape while
+    the code that writes and reads proposals assumed twelve. ``create()`` binds the
+    column (``:265``), ``get()`` selects it (``:293``) and
+    ``find_by_idempotency_key()`` filters on it (``:326-328``) -- the lookup the runtime
+    uses to retire a repeated call (``:558-566``) -- so on that shape every proposal
+    write or read answers ``UndefinedColumn:42703``. Production measured exactly that
+    on 2026-12-14: eleven columns read, ``idempotency_key`` and
+    ``idx_ai_action_idempotency`` absent, and both proposal tables holding zero rows
+    (``ai-store-gap-scan-1797232961.json``, whose controls ran the store's own DDL on an
+    empty database and then dropped the named column to prove the comparator notices).
+
+    Rule 2 at the head of this module is why this is its own step rather than a revision
+    bump on step 12: the change is something new code depends on, and rewriting the
+    recorded body of a step that production already trusts is what took the deployment
+    down earlier the same day. The ordering is not interchangeable either -- calling
+    ``PostgresAIActionRuntimeStore.initialize()`` first would abort on its own
+    ``CREATE UNIQUE INDEX`` because that statement names the missing column, so the
+    ``ALTER`` has to converge the table before the index can be created.
+    """
+
+    connection.execute(
+        "ALTER TABLE IF EXISTS ai_action_proposals "
+        "ADD COLUMN IF NOT EXISTS idempotency_key TEXT"
+    )
+
+    from ..ai_action_runtime import PostgresAIActionRuntimeStore
+
+    PostgresAIActionRuntimeStore(connection).initialize()
+
+
+def _initialize_external_application_dictionary(connection: Any) -> None:
+    """Give a Postgres-backed deployment the Tools dictionary (TOOLS-003).
+
+    Help v26 Ch.11 turns Tools > Launching External Applications into a named dictionary
+    ("Each node must have a unique name", corpus 22999) that Ch.14 splits across two
+    administrators, and Ch.14's windows read and write rows rather than a workstation XML
+    file. Without this relation the routes answer ROUTE_NOT_FOUND in a deployment while the
+    preview runtime — which gets the table from the store's own ``initialize()`` — works, so
+    the surface would be testable only locally.
+
+    Two relations: the dictionary and its append-only trail. The store owns the DDL for both,
+    including the scope index the menu query needs, so this step delegates instead of restating
+    column types here; a deployed schema and the preview schema therefore cannot drift.
+    """
+
+    from ..external_application_persistence import PostgresExternalApplicationStore
+
+    PostgresExternalApplicationStore(connection).initialize()
+
+
+def _initialize_summary_register(connection: Any) -> None:
+    """Give a Postgres-backed deployment the three relations Tools > Summarize writes to.
+
+    Ch. 11's sentence for the command is that it "roll[s] up and save[s] resource quantity,
+    cost, and/or custom user field information" and "saves the new summary values to the project
+    database, overwriting any previously calculated summary values" (printed p. 7 of 31), and
+    Project Details, Settings carries the two stored fields the same procedure names
+    ("Summarize to WBS Level", "Last Summarized On"). ``summarize_persistence.SQLiteProjectSummaryStore``
+    had all three relations since the register landed and ``_build_project_summary_store`` called
+    ``initialize()`` -- but only on the SQLite branch, so on the deployment the composition mounted
+    no store and every click answered ``503 SUMMARIZE_STORE_UNAVAILABLE``.
+
+    The rollup relation is what "overwriting" applies to, the state relation carries the two
+    Settings fields and the one-revision-per-click counter, and the periods relation stores the
+    spreads the Admin, Preferences 'Select summarization periods' section marks (ch. 11 printed
+    p. 9 of 31, ch. 14 printed p. 108 of 187). Money and units stay TEXT because P6 stores an
+    assignment's cost as a string (``p6_resource_assignment_repository.py:231-232``) and the rollup
+    adds it as ``Decimal``; a numeric column would round the values the register exists to keep
+    exact. The DDL is the store's own ``_PG_SCHEMA``, so the two cannot drift.
+    """
+
+    from ..summarize_postgres import PostgresProjectSummaryStore
+
+    PostgresProjectSummaryStore(connection).initialize()
+
+def _initialize_coaching_session_store(connection: Any) -> None:
+    """Give a Postgres-backed deployment the AI coaching session register (Roadmap P2).
+
+    The Roadmap keeps the reference project immutable but lets the coach remember:
+    "Read-only against reference data; session progress may be persisted separately"
+    (docs/ai-workbench/AI_ASSISTANT_V1_CAPABILITY_ROADMAP.md:44). SQLite gets that table from
+    ``SQLiteCoachingSessionStore.initialize()`` in its constructor, so the preview runtime
+    works without this step; a deployment would refuse every append on a missing relation for
+    a capability the tests already prove.
+
+    The store owns the DDL for the register and all three indexes, including the idempotency
+    unique index that makes a replayed append land on the same row, so this step delegates
+    rather than restating column types. Append-only by construction: the store exposes no
+    update or delete, so the step never rewrites a row.
+
+    A row names a tenant, an actor and a project, and carries what that person was taught and
+    when, so the table receives the step-16 direct-API lock every later table gets; the
+    Supabase client roles must not be able to read another tenant's coaching history.
+    """
+
+    from ..coaching_persistence import PostgresCoachingSessionStore
+
+    PostgresCoachingSessionStore(connection).initialize()
+    _harden_tables(connection, ("ai_coaching_session_records",))
+
+
+def _initialize_summarize_store_registers(connection: Any) -> None:
+    """Put the two out-of-registry summarize registers under a version.
+
+    Production's public schema went from 154 to 156 tables at 02:25:53Z on
+    2026-12-14, under the owner's Option A authorization, in six statements
+    recorded by ``@migration-ddl-1797215148.json``: three additive ``ALTER``s on
+    ``activity_master`` and two ``CREATE TABLE``s - ``project_summary_rollup``
+    and ``project_summarize_state`` - followed by
+    ``idx_project_summary_rollup_project``. The three columns arrive from this
+    registry on a cold boot (step 6's own body names them), but nothing in the
+    registry creates the two tables or their index. Their DDL lives in
+    ``summarize_persistence.py:48-83`` and reaches a database only through
+    ``SQLiteProjectSummaryStore.initialize()`` (``:177-181``), which the deployed
+    composition calls only when it finds a sqlite connection
+    (``http/production_composition.py:487-492``). So the deployed database holds
+    two registers that no recorded version owns - the same condition that made
+    the 2026-12-14 boot write against a shape the ledger did not describe.
+
+    The DDL session named its own durable remedy in its artifact: "the durable
+    fix is migrations.py rule 2 - a NEW migration step with the next free
+    version - which is a repository write outside this task's scope". This is
+    that step. It is a new version rather than a revision bump on any recorded
+    step for the reason rule 2 gives, and its body is the store's three own
+    statements executed unchanged, all three ``IF NOT EXISTS``, so the database
+    that already carries the objects converges to the shape it has and nothing
+    else is written. The rollup precedes its index because the index names the
+    table, the same ordering constraint step 52 states for its column and index.
+
+    Two things this does not claim. The Summarize run path still answers
+    ``503 SUMMARIZE_STORE_UNAVAILABLE`` on the Postgres deployment, because
+    ``_build_project_summary_store`` returns ``None`` for a non-sqlite connection
+    (``http/production_composition.py:487-492``); this step converges the schema
+    shape, not the store builder. And it hardens nothing: the applied DDL issued
+    no ``ENABLE ROW LEVEL SECURITY``, so hardening these two tables would be a
+    shape production does not have and a production write, which is an owner
+    decision rather than a migration.
+    """
+
+    from ..summarize_persistence import (
+        CREATE_PROJECT_SUMMARIZE_STATE,
+        CREATE_PROJECT_SUMMARY_ROLLUP,
+        CREATE_PROJECT_SUMMARY_ROLLUP_PROJECT_INDEX,
+    )
+
+    connection.execute(CREATE_PROJECT_SUMMARY_ROLLUP)
+    connection.execute(CREATE_PROJECT_SUMMARIZE_STATE)
+    connection.execute(CREATE_PROJECT_SUMMARY_ROLLUP_PROJECT_INDEX)
+
+
 PRODUCTION_STEPS: tuple[MigrationStep, ...] = (
     MigrationStep(1, "identity", 1, _initialize_identity),
     MigrationStep(2, "global-administration", 1, _initialize_global_administration),
@@ -1349,6 +1655,45 @@ PRODUCTION_STEPS: tuple[MigrationStep, ...] = (
         _initialize_identity_account_columns,
     ),
     MigrationStep(48, "global-change-registers", 1, _initialize_global_change_registers),
+    MigrationStep(49, "tracking-layout-register", 1, _initialize_tracking_layout_register),
+    MigrationStep(50, "leveling-log-register", 1, _initialize_leveling_log_register),
+    MigrationStep(
+        51,
+        "oauth-authorization-server",
+        1,
+        _initialize_oauth_authorization_server,
+    ),
+    MigrationStep(
+        52,
+        "ai-action-idempotency-column",
+        1,
+        _initialize_ai_action_idempotency_column,
+    ),
+    MigrationStep(
+        53,
+        "external-application-dictionary",
+        1,
+        _initialize_external_application_dictionary,
+    ),
+    MigrationStep(
+        54,
+        "ai-coaching-session-store",
+        1,
+        _initialize_coaching_session_store,
+    ),
+    MigrationStep(
+        55,
+        "summarize-store-registers",
+        1,
+        _initialize_summarize_store_registers,
+    ),
+    MigrationStep(
+        56,
+        "project-administration-summarize-periods",
+        1,
+        _initialize_summarize_periods,
+    ),
+    MigrationStep(57, "project-summary-register", 1, _initialize_summary_register),
 )
 
 
@@ -1389,7 +1734,8 @@ def _ensure_ledger(connection: Any) -> None:
             applied_at TIMESTAMPTZ NOT NULL DEFAULT now(),
             duration_ms INTEGER NOT NULL DEFAULT 0,
             runtime_version INTEGER NOT NULL,
-            structure_hash TEXT
+            structure_hash TEXT,
+            body_hash TEXT
         )"""
     )
     # A database whose ledger predates the revision column cannot be widened by the
@@ -1403,6 +1749,9 @@ def _ensure_ledger(connection: Any) -> None:
     )
     connection.execute(
         f"ALTER TABLE {LEDGER_TABLE} ADD COLUMN IF NOT EXISTS step_revision INTEGER"
+    )
+    connection.execute(
+        f"ALTER TABLE {LEDGER_TABLE} ADD COLUMN IF NOT EXISTS body_hash TEXT"
     )
 
 
@@ -1421,6 +1770,20 @@ def _ledger_rows(connection: Any) -> list[_LedgerRow]:
         )
         for row in rows
     ]
+
+
+def _ledger_body_hashes(connection: Any) -> dict[int, str | None]:
+    """What each recorded version's body hashed to when it ran.
+
+    Kept as its own read so the five-column identity read above stays exactly the
+    shape its callers and test harnesses answer; a row without a hash simply maps
+    to ``None``, which ``apply_migrations`` reports as a baseline to record.
+    """
+
+    rows = connection.execute(
+        f"SELECT version, body_hash FROM {LEDGER_TABLE} ORDER BY version"
+    ).fetchall()
+    return {int(row[0]): (None if row[1] is None else str(row[1])) for row in rows}
 
 
 def _drift_policy() -> str:
@@ -1444,6 +1807,48 @@ def _validate_registry(steps: Iterable[MigrationStep]) -> tuple[MigrationStep, .
     return ordered
 
 
+@contextmanager
+def _step_scope(connection: Any, version: int) -> Iterator[None]:
+    """Isolate one step so that its failure can never leak half-applied DDL.
+
+    Which primitive provides that isolation depends on how the caller manages
+    its connection, and both shapes are real:
+
+    * A transaction-owning caller (the production pool, which connects with
+      ``autocommit=False``) gets a savepoint inside the caller's transaction:
+      the failing step rolls back, the rest of the bootstrap continues, and the
+      caller still commits or rolls back the whole thing.
+    * An autocommit caller gets psycopg's ``transaction()`` block. Postgres
+      refuses a bare savepoint there - ``SAVEPOINT can only be used in
+      transaction blocks``, SQLSTATE 25P01 - and that is exactly what the live
+      integration suites use, so emitting only the raw statement made every
+      step of a fresh boot report ``NoActiveSqlTransaction:25P01`` and left the
+      database with no tables at all. The block opens a transaction for this
+      step alone and commits it (step plus ledger row) on success.
+
+    A connection object that reports neither (every unit-test double) keeps the
+    savepoint path, which is what those harnesses record.
+    """
+
+    if getattr(connection, "autocommit", False):
+        with connection.transaction():
+            yield
+        return
+
+    savepoint = f"cubi_migration_step_{version}"
+    connection.execute(f"SAVEPOINT {savepoint}")
+    try:
+        yield
+    except BaseException:
+        try:
+            connection.execute(f"ROLLBACK TO SAVEPOINT {savepoint}")
+            connection.execute(f"RELEASE SAVEPOINT {savepoint}")
+        except Exception:
+            pass
+        raise
+    connection.execute(f"RELEASE SAVEPOINT {savepoint}")
+
+
 def apply_migrations(
     connection: Any,
     *,
@@ -1452,8 +1857,17 @@ def apply_migrations(
 ) -> MigrationReport:
     """Apply pending steps in order and record the outcome.
 
-    The caller owns the surrounding transaction; this function never commits or
-    rolls back so a failed step leaves the whole bootstrap unapplied.
+    Only pending steps execute: a version the ledger already holds is never
+    re-run, and a recorded step whose body hash no longer matches the deployed
+    body is reported as body drift for the operator to apply. Each step runs
+    fail-isolated in its own scope (``_step_scope``) - a step whose body raises
+    is rolled back, logged and reported in ``failed``, and the bootstrap
+    continues, so one failing step can never take readiness down.
+
+    A transaction-owning caller keeps ownership: this function never commits or
+    rolls back the caller's transaction. An autocommit caller has no surrounding
+    transaction to own, so each applied step is committed with its ledger row by
+    its own scope.
     """
 
     registry = _validate_registry(PRODUCTION_STEPS if steps is None else steps)
@@ -1499,20 +1913,70 @@ def apply_migrations(
         else:
             checksum_drift.append(record)
 
+    body_hashes = _ledger_body_hashes(connection)
+    body_drift: list[dict[str, object]] = []
+    body_baseline: list[int] = []
+    for step in registry:
+        row = recorded.get(step.version)
+        if row is None:
+            continue
+        recorded_body = body_hashes.get(step.version)
+        if recorded_body is None:
+            # A row written before body tracking carries no proof either way.
+            # The current body becomes the baseline for future detection; the
+            # step itself is not executed - only pending steps ever run.
+            connection.execute(
+                f"UPDATE {LEDGER_TABLE} SET body_hash=%s WHERE version=%s",
+                (step.body_hash, step.version),
+            )
+            body_baseline.append(step.version)
+        elif recorded_body != step.body_hash:
+            body_drift.append(
+                {
+                    "version": step.version,
+                    "name": step.name,
+                    "recorded_hash": recorded_body[:12],
+                    "registry_hash": step.body_hash[:12],
+                }
+            )
+
     applied: list[dict[str, object]] = []
+    failed: list[dict[str, object]] = []
     runtime_version = registry[-1].version
     for step in registry:
         if step.version in recorded:
             continue
         started = time.monotonic()
-        step.run(connection)
-        duration_ms = int((time.monotonic() - started) * 1000)
-        connection.execute(
-            f"INSERT INTO {LEDGER_TABLE} "
-            "(version, name, checksum, step_revision, duration_ms, runtime_version) "
-            "VALUES (%s, %s, %s, %s, %s, %s)",
-            (step.version, step.name, step.checksum, step.revision, duration_ms, runtime_version),
-        )
+        try:
+            with _step_scope(connection, step.version):
+                step.run(connection)
+                duration_ms = int((time.monotonic() - started) * 1000)
+                connection.execute(
+                    f"INSERT INTO {LEDGER_TABLE} "
+                    "(version, name, checksum, step_revision, body_hash, duration_ms, runtime_version) "
+                    "VALUES (%s, %s, %s, %s, %s, %s, %s)",
+                    (step.version, step.name, step.checksum, step.revision, step.body_hash,
+                     duration_ms, runtime_version),
+                )
+        except Exception as exc:  # a step failure must never abort the bootstrap
+            duration_ms = int((time.monotonic() - started) * 1000)
+            signature = "%s:%s" % (
+                type(exc).__name__,
+                str(getattr(exc, "sqlstate", "") or getattr(exc, "pgcode", "") or "-"),
+            )
+            failed.append(
+                {
+                    "version": step.version,
+                    "name": step.name,
+                    "duration_ms": duration_ms,
+                    "signature": signature,
+                }
+            )
+            print(
+                "cubi: migration step failed version=%d name=%s signature=%s"
+                % (step.version, step.name, signature)
+            )
+            continue
         applied.append(
             {"version": step.version, "name": step.name, "duration_ms": duration_ms}
         )
@@ -1541,11 +2005,12 @@ def apply_migrations(
     if policy not in DRIFT_POLICIES:
         policy = "report"
     drift: Mapping[str, object] | None = None
-    if checksum_drift or revision_drift or structural_drift:
+    if checksum_drift or revision_drift or body_drift or structural_drift:
         drift = {
             "policy": policy,
             "checksum": checksum_drift,
             "revision": revision_drift,
+            "body": body_drift,
             "structural": structural_drift,
             "recorded_hash": (previous_hash or "")[:16],
             "current_hash": schema_hash[:16],
@@ -1554,6 +2019,8 @@ def apply_migrations(
     final_rows = _ledger_rows(connection)
     report = MigrationReport(
         applied=tuple(applied),
+        failed=tuple(failed),
+        body_baseline=tuple(body_baseline),
         already_applied=tuple(
             sorted(version for version in recorded if version in known)
         ),
@@ -1568,7 +2035,11 @@ def apply_migrations(
             detail=(
                 "checksum"
                 if checksum_drift
-                else ("revision" if revision_drift else "structure")
+                else (
+                    "revision"
+                    if revision_drift
+                    else ("body" if body_drift else "structure")
+                )
             ),
         )
     return report

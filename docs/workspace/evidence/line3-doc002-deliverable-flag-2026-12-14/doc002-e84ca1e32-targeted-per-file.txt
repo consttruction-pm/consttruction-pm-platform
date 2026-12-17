@@ -1,0 +1,5 @@
+DOC-002 targeted backend suites, per file — head e84ca1e32
+started_utc=2026-12-14T14:29:39Z
+tests/test_document_persistence.py exit=0 :: 14 passed in 1.64s
+tests/test_document_http_routes.py exit=0 :: 14 passed in 23.71s
+ended_utc=2026-12-14T14:30:20Z

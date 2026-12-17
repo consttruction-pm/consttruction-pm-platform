@@ -1,0 +1,27 @@
+SC-27 evidence bundle — run record
+==================================
+
+tree          7ecb56a1d (origin/main at branch creation, cubi-line2-sc27)
+date          2026-12-14, runs between 15:20Z and 15:40Z
+interpreter   py -3 (3.13.9); checker docs/workspace/evidence/sc22-citation-pairing-2026-12-13/enumerate-cites3.py
+              blob 44f19d28547076451365882897fad689335732d1 — unmodified by this unit
+corpus        docs/reference/help/engineering-v26/pages.txt (43,090 lines, 789 footers, printed pages 1..187)
+
+command                                          exit
+measure-pp-form.py <tree>                            0   -> measure-pp-form.out
+enumerate-cites-pp.py <tree> --show                  0   -> pp-census.out
+check-pp-widening.py <tree>                          0   -> check-pp-widening.out   (16 PASS, 0 FAIL)
+measure-blind-population.py <tree>                   0   -> measure-blind-population.out
+classify-pp-sites.py <tree>                          0   -> classify-pp-sites.out
+list-pp-sites.py <tree>                              0   -> list-pp-sites.out
+
+numbers every output above agrees on
+  committed rule   34 files | 509 rows | 59 skipped mentions
+  plural rule      34 files | 528 rows | 60 skipped mentions
+  added 19, dropped 0, existing verdicts moved 0
+  blind code cites 268 -> 287 (NO-QUOTE 145 -> 152, NOT-IN-CORPUS 123 -> 135)
+
+the plural rule leaves the shipped checker alone: `git diff --name-only HEAD --
+docs/workspace/evidence/sc22-citation-pairing-2026-12-13/enumerate-cites3.py` is empty on this branch, and the
+fixture directory `check-pp-widening.py` builds lives under %LOCALAPPDATA%\cubi-gates\sc27-build\widening-probe,
+never inside the checkout.

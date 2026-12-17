@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 import json
-from typing import Callable, Mapping
+from typing import Callable, Iterable, Mapping
 
 from construction_pm.backend_p0.schedule_query import ScheduleQueryApplicationService
 from construction_pm.backend_p0.errors import BackendApplicationError, ErrorCategory
@@ -18,6 +18,13 @@ from construction_pm.control_intelligence.graph import ControlDomain
 from construction_pm.control_intelligence.scenario import ScenarioChange
 from construction_pm.control_intelligence.query import ScheduleQueryAnswer, ScheduleQueryKind, ScheduleQueryRequest
 from construction_pm.leveling_log import LevelingRunFacts, LevelingSink
+from construction_pm.schedule_completeness import (
+    ScheduleCompletenessError,
+    attach_returned_facts,
+    attach_stored_count,
+    build_completeness_document,
+    require_explained,
+)
 from construction_pm.schedule_evaluator import (
     ScheduleEvaluationError,
     ScheduleEvaluationResult,
@@ -58,6 +65,36 @@ class AuthoritativeScheduleQueryProvider:
     # project and actor are request facts that this adapter owns, so the sink arrives
     # scope-free and is bound per request below. ``None`` keeps the pre-SCH-005 path.
     leveling_recorder: LevelingSink | None = None
+
+    # SCH-006's stored half. The calculation must not read a mutable table, so the
+    # persisted population size arrives as a callable that the composition root binds
+    # to its repository, and is used for one thing only: the completeness number
+    # served with an answer. It is never consulted for a calculated value, so two
+    # reads of one snapshot still agree. ``(None, reason)`` is a legitimate answer and
+    # leaves the stored side reported as unmeasured rather than guessed.
+    stored_activity_counter: (
+        Callable[[BackendScope], tuple[int | None, str]] | None
+    ) = None
+
+    def read_stored_population(
+        self, scope: BackendScope
+    ) -> tuple[int | None, str] | None:
+        """Ask the wired repository how many activities it stores, or say why it cannot."""
+        counter = self.stored_activity_counter
+        if counter is None:
+            return None
+        try:
+            value = counter(scope)
+        except Exception:  # a failed count is a reported gap, never a silent zero
+            return (None, "stored_count_read_failed")
+        if not isinstance(value, tuple) or len(value) != 2:
+            return (None, "stored_count_counter_shape")
+        count, source = value
+        if count is None:
+            return (None, str(source or "stored_count_unavailable"))
+        if isinstance(count, bool) or not isinstance(count, int) or count < 0:
+            return (None, "stored_count_not_a_count")
+        return (count, str(source or "activity_master_count"))
 
     def bind_leveling_recorder(
         self, auth_context: AuthorizationContext
@@ -193,6 +230,13 @@ class AuthoritativeScheduleQueryProvider:
                     else self.bind_leveling_recorder(auth_context)
                 ),
             )
+            # SCH-006 at the read boundary: a calculation that lost activities from
+            # the snapshot it was handed is refused here, so no projection can serve
+            # a shorter answer than its own input. The stored table is compared
+            # outside this call — rows added after an immutable snapshot was captured
+            # are a difference to report, not a defect to refuse a read over.
+            if result.schedule_completeness is not None:
+                require_explained(result.schedule_completeness)
         except ValueError as exc:
             # Keep fail-closed calculation behavior while translating a core
             # rejection into the stable Schedule Query validation contract.
@@ -211,7 +255,45 @@ class AuthoritativeScheduleQueryProvider:
             content_hash=result.calculation_run_identity,
         )
 
-        data = _project_result(request, result, source)
+        data = _project_result(
+            request,
+            result,
+            source,
+            stored=self.read_stored_population(scope),
+        )
+        # The projection is part of the population chain, so the numbers are checked
+        # again after it ran: an answer that returned fewer activities than the core
+        # produced must not be servable. The rows the answer actually carries are
+        # re-measured here rather than trusted from the projection's own build, because
+        # the truncation SCH-006 exists to prevent — a page size, a cap, a filter applied
+        # on the way out — lands after the envelope was assembled. The stored dimension
+        # is excluded on purpose: a table that grew after an immutable snapshot was
+        # captured is a difference to publish with the answer, not a defect to refuse a
+        # read over.
+        served_document = data.get("schedule_completeness") if isinstance(data, Mapping) else None
+        if isinstance(served_document, Mapping):
+            served_ids = _served_activity_ids(data)
+            check_document: Mapping[str, object] = served_document
+            if served_ids is not None:
+                check_document = attach_returned_facts(
+                    served_document,
+                    output_ids=result.evaluated_activity_ids,
+                    facts_ids=served_ids,
+                    selection=served_document.get("returned_facts_scope")
+                    == "requested_selection",
+                )
+            try:
+                require_explained(check_document, include_stored=False)
+            except ScheduleCompletenessError as exc:
+                raise BackendApplicationError(
+                    ErrorCategory.VALIDATION,
+                    str(exc),
+                    "Schedule answer did not return the population its own calculation produced.",
+                ) from exc
+            if isinstance(data, dict) and served_ids is not None:
+                # The served document is the measured one, so a client recomputing the
+                # digest from the rows it received arrives at the same number.
+                data = {**data, "schedule_completeness": check_document}
         return ScheduleQueryAnswer(
             query_id=request.query_id,
             scope=request.scope,
@@ -403,10 +485,85 @@ def _schedule_check_payload(
     )
 
 
+def _completeness_block(
+    result: ScheduleEvaluationResult,
+    request: ScheduleQueryRequest,
+    *,
+    selected_ids: set[str] | None = None,
+    stored: tuple[int | None, str] | None = None,
+    facts_ids: Iterable[str] | None = None,
+) -> dict[str, object]:
+    """Serve SCH-006's population comparison beside the count it counted.
+
+    The full projections answer for every calculated activity, so their completeness
+    document is the one the evaluator built at the boundary that owns both sides. A
+    FILTER answer deliberately names fewer activities: that is a narrower question,
+    not a lost activity, so it is reported as a selection over the evaluator's own
+    output and carries the ids the request named that the calculation does not have.
+
+    ``stored`` is the persisted population as read outside the calculation. It is
+    folded into the served document, not into the enforced one: a snapshot is
+    immutable and the Activity Master is not, so a table that grew after the snapshot
+    was captured is a difference to show, not a reason to refuse an answer. What the
+    calculation itself lost is still refused, at the read boundary.
+
+    ``facts_ids`` is the population this projection actually returns. An envelope that
+    carries no per-activity map (EXPLANATION) passes nothing and its returned-facts
+    number stays the calculation's own; a FACT passes the ids it built, so that number
+    becomes a measurement of the served answer, and a FILTER marks its subset as
+    measured against a selection rather than as a loss.
+    """
+    document = result.schedule_completeness
+    if document is None:
+        return {}
+    if selected_ids is None:
+        served = dict(document)
+        if facts_ids is not None:
+            served = attach_returned_facts(
+                served,
+                output_ids=result.evaluated_activity_ids,
+                facts_ids=facts_ids,
+            )
+        if stored is not None:
+            served = attach_stored_count(
+                served, stored_count=stored[0], stored_count_source=stored[1]
+            )
+        return served
+    calculated = result.evaluated_activity_ids
+    projection = build_completeness_document(
+        snapshot_ids=calculated,
+        output_ids=calculated,
+        requested_ids=tuple(sorted(selected_ids & set(calculated))),
+        identity=dict(document.get("identity") or {}),
+    )
+    projection["requested_not_calculated"] = sorted(
+        str(item) for item in selected_ids if str(item) not in set(calculated)
+    )
+    if facts_ids is not None:
+        # A FILTER names fewer activities because the request asked it to. The returned
+        # side is still measured — that is the number §5 asks for — but a deliberate
+        # subset is recorded as a selection, never folded into the loss stages.
+        projection = attach_returned_facts(
+            projection,
+            output_ids=calculated,
+            facts_ids=facts_ids,
+            selection=True,
+        )
+    if stored is not None:
+        projection["stored_population"] = {
+            "count": stored[0],
+            "source": stored[1],
+            "snapshot": len(calculated),
+        }
+    return projection
+
+
 def _project_result(
     request: ScheduleQueryRequest,
     result: ScheduleEvaluationResult | None,
     source: SourceReference,
+    *,
+    stored: tuple[int | None, str] | None = None,
 ) -> Mapping[str, object]:
     if request.kind is ScheduleQueryKind.SCENARIO:
         return _project_scenario_proposal(request, source)
@@ -420,14 +577,20 @@ def _project_result(
             else result.resource_dependent_placement.to_payload()
         )
         if request.kind is ScheduleQueryKind.FACT:
+            # Built before the envelope so SCH-006 can measure the population this
+            # answer actually returns, instead of restating what the calculation held.
+            projected = {
+                key: _date_activity_fact(value, result.date_result.floats[key])
+                for key, value in sorted(activities.items())
+            }
             data: dict[str, object] = {
                 "calculation_run_identity": result.calculation_run_identity,
                 "project_finish": result.project_finish.isoformat(),
                 "activity_count": len(activities),
-                "activities": {
-                    key: _date_activity_fact(value, result.date_result.floats[key])
-                    for key, value in sorted(activities.items())
-                },
+                "schedule_completeness": _completeness_block(
+                    result, request, stored=stored, facts_ids=tuple(projected)
+                ),
+                "activities": projected,
                 "diagnostics": _diagnostic_payload(result),
                 "schedule_check": _schedule_check_payload(result, request),
             }
@@ -452,6 +615,13 @@ def _project_result(
                 "calculation_run_identity": result.calculation_run_identity,
                 "activities": selected,
                 "count": len(selected),
+                "schedule_completeness": _completeness_block(
+                    result,
+                    request,
+                    selected_ids=selected_ids,
+                    stored=stored,
+                    facts_ids=tuple(selected),
+                ),
                 "diagnostics": _diagnostic_payload(result, selected_ids),
             }
             if placement is not None:
@@ -463,6 +633,7 @@ def _project_result(
                 "calculation_run_identity": result.calculation_run_identity,
                 "project_finish": result.project_finish.isoformat(),
                 "activity_count": len(activities),
+                "schedule_completeness": _completeness_block(result, request, stored=stored),
                 "explanation_key": "schedule.query.explanation.calculated_from_snapshot",
                 "diagnostics": _diagnostic_payload(result),
                 "schedule_check": _schedule_check_payload(result, request),
@@ -473,17 +644,21 @@ def _project_result(
 
     if result.time_activities is not None:
         if request.kind is ScheduleQueryKind.FACT:
+            projected_time = {
+                key: {
+                    "start": value.start.isoformat(),
+                    "finish": value.finish.isoformat(),
+                }
+                for key, value in sorted(result.time_activities.items())
+            }
             return {
                 "calculation_run_identity": result.calculation_run_identity,
                 "activity_count": len(result.time_activities),
+                "schedule_completeness": _completeness_block(
+                    result, request, stored=stored, facts_ids=tuple(projected_time)
+                ),
                 "project_finish": result.project_finish.isoformat(),
-                "activities": {
-                    key: {
-                        "start": value.start.isoformat(),
-                        "finish": value.finish.isoformat(),
-                    }
-                    for key, value in sorted(result.time_activities.items())
-                },
+                "activities": projected_time,
                 "schedule_check": _schedule_check_payload(result, request),
             }
 
@@ -492,11 +667,26 @@ def _project_result(
                 "calculation_run_identity": result.calculation_run_identity,
                 "project_finish": result.project_finish.isoformat(),
                 "activity_count": len(result.time_activities),
+                "schedule_completeness": _completeness_block(result, request, stored=stored),
                 "schedule_check": _schedule_check_payload(result, request),
                 "explanation_key": "schedule.query.explanation.calculated_from_snapshot",
             }
 
     raise ValueError("UNSUPPORTED_SCHEDULE_QUERY_PROJECTION")
+
+
+def _served_activity_ids(data: Mapping[str, object]) -> tuple[str, ...] | None:
+    """The activity ids an answer will actually carry to the client, or ``None``.
+
+    Every row-carrying projection keys its map by activity id, so the map is the
+    population the client can count. Envelopes that carry no map (EXPLANATION,
+    SCENARIO) report ``None`` and are checked against the calculation's own numbers
+    instead of against a row count that never existed.
+    """
+    rows = data.get("activities")
+    if isinstance(rows, Mapping):
+        return tuple(str(key) for key in rows)
+    return None
 
 
 def _resolve_snapshot_id(

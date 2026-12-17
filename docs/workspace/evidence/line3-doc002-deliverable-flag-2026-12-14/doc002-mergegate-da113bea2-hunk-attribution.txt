@@ -1,0 +1,45 @@
+DOC-002 third combined-tree merge gate — attribution
+ran_utc=2026-12-14T08:53:12Z
+HEAD=da113bea2 (combined)
+combined_head=da113bea245995c1d7d8f39e8ae8bb264c9859d0
+origin_main=aa85076e67e1324360ed4ba3b2c4937e47ba791f
+merge_base=c8352907c3fc92f0ddb3d9fd30126061c2d4acc8
+parents=da113bea245995c1d7d8f39e8ae8bb264c9859d0 490e6177dc08d914c945ccc61180acd2e197f232 aa85076e67e1324360ed4ba3b2c4937e47ba791f
+merged_tree=b8d33cb21a51c9225f5c67cad8692d1a4dd48de2
+merge_tree_written=b8d33cb21a51c9225f5c67cad8692d1a4dd48de2
+merge_tree_exit=0
+
+unit delta files (merge_base..HEAD^1): count=89
+incoming main delta files (merge_base..HEAD^2): count=187
+
+shared files between the two deltas: src/construction_pm/http/project_lifecycle_routes.py 
+conflict_list_from_merge_tree: []
+
+blob identity: HEAD src vs HEAD^1 src, HEAD apps vs HEAD^1 apps
+src_HEAD=6a7a488c7ef9f3ec07767f396677da2cf1271ce9 src_unit=adb64ca6e1a6ce11f2c2b49a99438c3ba79a2de7
+apps_HEAD=31dfebf5ef4e9a929173a85a80e5876640111ed3 apps_unit=9f1af4d47a9d809dd523f89bc784a845e2443fac
+src_main=5e0aa990a721c56ff5dfb6c4c620349f9b2a2a92 apps_main=8722f3d3e2927bd686efebf0c3b16f87689cf9c8
+
+=== shared file src/construction_pm/http/project_lifecycle_routes.py ===
+lines_in_HEAD=12458
+unit hunks (c8352907c3fc92f0ddb3d9fd30126061c2d4acc8..HEAD^1):
+  @@ -4586,0 +4587,22 @@ class ProjectLifecycleHttpRoutes:
+  @@ -4753,0 +4776,3 @@ class ProjectLifecycleHttpRoutes:
+  @@ -4775,0 +4801 @@ class ProjectLifecycleHttpRoutes:
+  @@ -4999,0 +5026 @@ class ProjectLifecycleHttpRoutes:
+  @@ -5036,0 +5064 @@ class ProjectLifecycleHttpRoutes:
+main hunks (c8352907c3fc92f0ddb3d9fd30126061c2d4acc8..HEAD^2):
+  @@ -7742,0 +7743,56 @@ class ProjectLifecycleHttpRoutes:
+  @@ -7753,0 +7810,3 @@ class ProjectLifecycleHttpRoutes:
+  @@ -7768,0 +7828,3 @@ class ProjectLifecycleHttpRoutes:
+merged blob carries the unit's hunk: deliverable_lines=10
+merged blob carries main's hunk: workbook_lines=6
+unit_marker_in_HEAD^1=10 unit_marker_in_HEAD^2=0
+main_marker_in_HEAD^1=0 main_marker_in_HEAD^2=6
+diff_HEAD_vs_unit_side=62	0	src/construction_pm/http/project_lifecycle_routes.py 
+diff_HEAD_vs_main_side=28	0	src/construction_pm/http/project_lifecycle_routes.py 
+
+derived from the two hunk lists above (no new measurement):
+unit_hunk_starts=[4587, 4776, 4801, 5026, 5064]
+main_hunk_starts=[7743, 7810, 7828]
+derived_hunk_gap=2,679 lines (first main hunk 7743 minus last unit hunk 5064)

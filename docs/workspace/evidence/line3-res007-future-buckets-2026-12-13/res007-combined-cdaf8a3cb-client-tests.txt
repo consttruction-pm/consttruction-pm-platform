@@ -1,0 +1,12 @@
+RES-007 npm test — head cdaf8a3cb (resume: the chain's first run was stopped mid-suite)
+CMD=npm test (tsc -p tsconfig.test.json && tsx --test src/*.test.ts && node --test preview-server.test.mjs)
+npm error code ENOENT
+npm error syscall open
+npm error path C:\Users\SAAM FF\Documents\GitHub\cubi-line3-res007\package.json
+npm error errno -4058
+npm error enoent Could not read package.json: Error: ENOENT: no such file or directory, open 'C:\Users\SAAM FF\Documents\GitHub\cubi-line3-res007\package.json'
+npm error enoent This is related to npm not being able to find a file.
+npm error enoent
+npm error A complete log of this run can be found in: C:\Users\SAAM FF\AppData\Local\npm-cache\_logs\2026-12-13T23_52_33_445Z-debug-0.log
+CLIENT_EXIT=127 DURATION_MS=22397
+ended_utc=2026-12-13T23:52:39Z

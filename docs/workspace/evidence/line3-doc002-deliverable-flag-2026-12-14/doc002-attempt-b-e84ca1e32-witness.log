@@ -1,0 +1,59 @@
+DOC002_WITNESS_HEAD=e84ca1e32 served_port=4192 browser_port=4193
+DOC002_WITNESS_BRANCH=feat/line3-doc002-deliverable
+--- interpreter + module origin (must be this checkout) ---
+SERVER_ORIGIN=C:\Users\SAAM FF\Documents\GitHub\cubi-line3-res007\src\construction_pm\preview\server.py
+=== leg 1: served HTTP witness ===
+SERVER_PID=74717 PORT=4192 DB=doc002-witness-served.sqlite3
+SERVER_ANSWERED_AFTER=8s CODE_ON_/login=200
+SERVER_READY=yes PORT=4192
+SERVED_EXIT=0
+PASS list-filter-false-only-plain :: {"status": 200, "records": [["DOC-W26-PLAIN-144116", false]]}
+PASS list-filter-non-boolean-refused :: {"status": 400, "code": "DOCUMENT_REQUEST_INVALID"}
+PASS list-filter-combines-with-search :: {"yes": [["DOC-W26-FLAG-144116", true]], "no": []}
+PASS metadata-edit-toggles-flag :: {"status": 200, "code": null, "deliverable": true, "revision": 2, "events_before": ["created"]}
+PASS flag-edit-lands-an-updated-event :: {"status": 200, "events": ["created", "updated"]}
+PASS replay-with-flipped-flag-refused :: {"status": 409, "code": "DOCUMENT_IDEMPOTENCY_KEY_REUSE", "stored_flag": true, "stored_revision": 2, "read_status": 200}
+PASS status-transition-carries-flag-forward :: {"status": 200, "code": null, "status_after": "submitted", "flag_after": true}
+PASS legacy-row-without-key-reads-false :: {"status": 200, "stored_keys_before_edit": ["content_hash", "deliverable", "document_id", "linked_entity_refs", "project_id", "resource_type", "status", "storage_ref", "tenant_id", "title"], "deliverable": false, "key_in_body": true}
+PASS legacy-row-filters-as-plain :: {"yes": [["DOC-W26-PLAIN-144116", true]], "no": [["DOC-W26-FLAG-144116", false]]}
+
+DOC002_SERVED_SUMMARY checks=16 passed=16 failed=0
+wrote C:\Users\SAAM FF\Documents\GitHub\cubi-line3-res007\docs\workspace\evidence\line3-doc002-deliverable-flag-2026-12-14\doc-002-served.json
+SERVER_CLOSED PORT=4192
+=== leg 2: browser witness (17 scenarios) ===
+SERVER_PID=74782 PORT=4193 DB=doc002-witness-browser.sqlite3
+SERVER_ANSWERED_AFTER=8s CODE_ON_/login=200
+SERVER_READY=yes PORT=4193
+FETCH_READY=200
+APP_STATUS=302
+BROWSER_EXIT=1
+  PASS 06. گذار وضعیت مجاز با دلیل ثبت می‌شود و تأیید برای Planner غیرفعال است
+
+[07] مدیر پروژه سند ارسالی را تأیید می‌کند و تصمیم در تاریخچه ثبت می‌شود
+  captured documents-v26\07-approved-admin.png
+  PASS 07. مدیر پروژه سند ارسالی را تأیید می‌کند و تصمیم در تاریخچه ثبت می‌شود
+
+[08] گذار نامعتبر در نمودار وضعیت با 400 رد می‌شود و رکورد تغییر نمی‌کند
+  PASS 08. گذار نامعتبر در نمودار وضعیت با 400 رد می‌شود و رکورد تغییر نمی‌کند
+
+[09] پالایه‌ها و جستجوی سمت سرور فقط رکورد مطابق را برمی‌گردانند
+  FAIL 09. پالایه‌ها و جستجوی سمت سرور فقط رکورد مطابق را برمی‌گردانند
+Error: WAIT_TIMEOUT: type filter result
+    at Page.waitFor (file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-line3-res007/apps/web/e2e/preview-e2e.mjs:2135:11)
+    at async file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-line3-res007/apps/web/e2e/documents-v26.mjs:596:7
+    at async scenario (file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-line3-res007/apps/web/e2e/documents-v26.mjs:83:22)
+    at async main (file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-line3-res007/apps/web/e2e/documents-v26.mjs:578:5)
+SERVER_CLOSED PORT=4193
+COPIED documents-v26.json
+MISSING_ARTIFACT 14-deliverable-flagged.png
+MISSING_ARTIFACT 15-deliverable-unset.png
+MISSING_ARTIFACT 16-deliverable-filters.png
+MISSING_ARTIFACT 13-documents-1280x720-fa.png
+01-empty-register.png
+02-created.png
+03-edited-history.png
+05-revision-conflict.png
+06-submitted-planner-gated.png
+07-approved-admin.png
+documents-v26.json
+DOC002_WITNESSES_DONE served_exit=0 browser_exit=1

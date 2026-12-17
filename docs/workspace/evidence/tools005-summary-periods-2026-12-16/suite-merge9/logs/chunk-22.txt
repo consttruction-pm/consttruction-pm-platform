@@ -1,0 +1,11 @@
+........................................................................ [ 25%]
+........................................................................ [ 50%]
+........................................................................ [ 76%]
+....................................................................     [100%]
+============================== warnings summary ===============================
+tests/test_v26_reference_reproduction.py::ReproductionTests::test_pages_txt_is_reproducible_from_the_committed_pdf
+  C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\Lib\unittest\case.py:606: UserWarning: pages.txt reproduction is limited to the producer build of xpdf 4.06 on POSIX; a matching version string is not a matching build, and the installed build is xpdf 4.06 on win32. Different bytes: engineering-v26: d2b6bfffa0928547 != 6977137f4b20a76d. Set CUBI_V26_REFERENCE_EXTRACTOR=1 only in an environment verified to reproduce the committed bytes.
+    if method() is not None:
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+284 passed, 1 skipped, 1 warning in 170.75s (0:02:50)

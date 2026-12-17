@@ -22,7 +22,11 @@ class AIGatewayError(ValueError):
         self.code = code
 
 
-_CAPABILITY_ID = re.compile(r"^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$")
+# Underscores are allowed because the Workstream A tool identifiers the Registry
+# documents are ``form_create`` … ``form_report_provenance``, and an agent must see
+# in ``tools/list`` exactly the identifier it is told to call. Nothing parses a
+# capability id, only this grammar and equality against an entitlement list.
+_CAPABILITY_ID = re.compile(r"^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$")
 _VERSION = re.compile(r"^[1-9][0-9]*\.[0-9]+(?:\.[0-9]+)?$")
 _HOST = re.compile(r"^[a-z][a-z0-9-]{1,31}$")
 _PERMISSION = re.compile(r"^[a-z][a-z0-9]*(?:[.:_-][a-z0-9]+)*$")
@@ -172,6 +176,10 @@ class GatewayPrincipal:
     project_id: str | None = None
     object_id: str | None = None
     revision_id: str | None = None
+    # The stored account column, not a claim: ``pro_user`` / ``global_admin`` /
+    # ``free_user``. The Engineering policy treats an empty value as a session
+    # that predates the column and derives the type from the role tokens.
+    account_type: str = ""
 
     def validate(self) -> None:
         for field in ("subject_id", "tenant_id"):

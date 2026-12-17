@@ -1,0 +1,39 @@
+
+[01] the activity editor exposes the suspend/resume pair Help's Status tab edits
+  captured suspend-resume-v26\01-editor-pair-fa.png
+  PASS 01. the activity editor exposes the suspend/resume pair Help's Status tab edits
+
+[02] Help's actual-start precondition refuses a suspend on a not-started activity
+  captured suspend-resume-v26\02-refusal-visible.png
+  PASS 02. Help's actual-start precondition refuses a suspend on a not-started activity
+
+[03] saving the pair persists it and the editor reopens with the stored dates
+  PASS 03. saving the pair persists it and the editor reopens with the stored dates
+
+[04] Activity Details > Status shows both dates the way the Help page names them
+  captured suspend-resume-v26\03-details-status-fa.png
+  PASS 04. Activity Details > Status shows both dates the way the Help page names them
+
+[05] the Columns dialog offers both ids and the table then renders them
+  captured suspend-resume-v26\04-columns-fa.png
+  PASS 05. the Columns dialog offers both ids and the table then renders them
+
+[06] the served Persian locale names both columns and both Status fields
+  captured suspend-resume-v26\05-headers-fa.png
+  PASS 06. the served Persian locale names both columns and both Status fields
+
+[07] switching to English renames both columns and both Status fields
+  captured suspend-resume-v26\06-headers-en.png
+  PASS 07. switching to English renames both columns and both Status fields
+
+[08] clearing both inputs restores the activity and the cells stop being served
+  captured suspend-resume-v26\07-cleared-en.png
+  PASS 08. clearing both inputs restores the activity and the cells stop being served
+
+[09] the walk left no server fault and every write was a pair the scenarios caused
+  PASS 09. the walk left no server fault and every write was a pair the scenarios caused
+
+All 9 suspend-resume scenarios passed
+
+report: 9/9 scenarios passed -> C:\Users\SAAM FF\Documents\GitHub\cubi-line3-sch007\apps\web\e2e\artifacts\suspend-resume-v26\report.json
+BROWSER_EXIT=0

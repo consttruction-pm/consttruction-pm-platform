@@ -1,0 +1,21 @@
+2026-12-16T07:55:17Z recorded on the worktree at eeec38596, whose committed sc33-prebuild.py is blob b1b1e2c06 and stage-sc33-evidence.py is blob e3cf9cbf0.
+It judges: the post-window path executed against a fake web tree: steady build, two environment stops, one product red, one ceiling, one failed reading
+Command: -X utf8 C:\Users\SAAM FF\AppData\Local\cubi-gates\sc33-probe\smoke-sc33-prebuild.py
+Exit code seen by a shell: 0 (the word in the output is not the verdict; this number is)
+shipped poll 45 s preserved, harness override in place
+committed source 18586 B | harness root C:\Users\SAAMFF~1\AppData\Local\Temp\sc33-prebuild-smoke-bmld24mb
+steady window, both steps build    exit=0 in 4.6s reads=3 -> OK
+   log 853 B | verdict line: (none)
+tsc dies on the heap               exit=8 in 1.2s reads=4 -> OK
+   log 892 B | verdict line: 2026-12-16T07:55:25Z VERDICT: SC33 PREBUILD INCOMPLETE (environment) — the host lost the window during the bui
+tsc fails on this unit's code      exit=3 in 0.8s reads=4 -> OK
+   log 873 B | verdict line: 2026-12-16T07:55:26Z VERDICT: SC33 PREBUILD RED (product) — tsc failed while the host still had memory, which 
+esbuild dies on the heap           exit=9 in 6.1s reads=4 -> OK
+   log 953 B | verdict line: 2026-12-16T07:55:32Z VERDICT: SC33 PREBUILD INCOMPLETE (environment) — the host lost the window during the bun
+window never opens                 exit=2 in 6.5s reads=716 -> OK
+   log 300 B | verdict line: (none)
+read fails after the window opened exit=0 in 3.7s reads=3 -> OK
+   log 1051 B | verdict line: (none)
+SMOKE-PREBUILD PASS — 6 cases, 0 wrong
+parked: C:\Users\SAAMFF~1\AppData\Local\Temp\sc33-prebuild-smoke-bmld24mb
+

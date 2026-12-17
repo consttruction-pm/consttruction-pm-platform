@@ -1,0 +1,6 @@
+suite_preamble=2026-12-16T00:14:09Z files=884 chunk=40 chunks=23 chunk_file_sum=884 partition_cmp=0 dupes=0 head=e18930d0fc2d158d8755badc53437d3f30861424
+wait=collect-A foreign_pytest=1 2026-12-16T00:14:13Z
+wait=collect-A foreign_pytest=1 2026-12-16T00:15:21Z
+wait=collect-A foreign_pytest=1 2026-12-16T00:16:26Z
+wait=collect-A foreign_pytest=1 2026-12-16T00:17:31Z
+wait=collect-A foreign_pytest=1 2026-12-16T00:18:39Z

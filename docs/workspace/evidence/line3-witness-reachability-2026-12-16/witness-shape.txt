@@ -1,0 +1,11 @@
+main_rows=104 main_shape_problems=0
+history_rows=118 history_shape_problems=0
+ROW PRO-002   token='WIRED_WRITE (both halves; stamped 2026-12-16 by the audit li' head='Apply actuals and store period performance'
+ROW TOOLS-001 token='WIRED_WRITE (stamped 2026-12-16 by the audit line on the mer' head='Tools > Project Checker runs a rule pass over'
+ROW AUTH-001  token="WIRED_WRITE (stamped 2026-12-16 by the audit line's evidence" head='A user changes their own password from the pr'
+ROW DOC-002   token='WIRED_WRITE (the flag is implemented and witnessed end to en' head='A work product or document can be identified '
+ROW RES-007   token='WIRED_WRITE (bucket enter/modify/delete over `POST\\|PUT\\|PAT' head='Manual planning of future-period assignments '
+ROW TRK-003   token='MISSING (source-inspected on `327de401c`; the matrix has no ' head='The Resource Explorer window shows resource-l'
+histogram=MISSING:6 NOT_APPLICABLE:3 NOT_AUDITED:9 SHELL_ONLY:2 VERIFIED:7 WIRED_READ:12 WIRED_WRITE:65
+TOTALS status_rows=104 open=94
+VERDICT=GREEN

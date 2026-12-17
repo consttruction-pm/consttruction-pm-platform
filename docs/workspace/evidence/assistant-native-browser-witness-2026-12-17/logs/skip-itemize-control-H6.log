@@ -1,0 +1,5 @@
+skip_controls head=98a1efb56e90d6750abadb2429c9d511e66d8033 at=2026-12-17T17:41:58Z
+control=clean exit=0 verdict=SKIP_ITEMIZATION=COMPLETE
+control=plant_drop exit=66 verdict=SKIP_ITEMIZATION=RED_AS_PLANTED line=itemized=383 counted=401
+control=old_tally_mutant exit=66 verdict=SKIP_ITEMIZATION=INCOMPLETE mismatch=count_mismatch=00:gate=48:rs=0,01:gate=188:rs=0,07:gate=34:rs=0
+SKIP_CONTROL_VERDICT=PASS drop_refused=66 mutant_refused=66 clean_green=1

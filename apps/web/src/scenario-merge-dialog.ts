@@ -1,12 +1,16 @@
 /**
- * The *Preview Changes to Project* dialog (Help G57535-02, printed p.21-22 of 61
- * and p.112-114 of 187) — Line 2 scenario wiring.
+ * The *Preview Changes to Project* dialog (Help G57535-02, printed p.21-22 of 61, “There
+ * are two ways the changes can be viewed, or grouped, in the Preview Changes to Project
+ * dialog box: by subject area or by activity.”, and p.112-114 of 187, “Use the Preview
+ * Changes to Project dialog box to choose which changes made to a reflection should be
+ * merged into the source project.”) — Line 2 scenario wiring.
  *
  * The reference dialog shows the difference grid (Status / Field / Value before
  * merging / Value after merging / Merge), groups changes by Activity (default) or
- * Subject Area, marks every activity check box by default (p.21: "By default, if
- * there are any activities with changes, all activity check boxes will be
- * marked"), offers the Prior to merging baseline copy, the After merging radio
+ * Subject Area, marks every activity check box by default (p.22 of 61: "By
+ * default, if there are any activities with changes, all activity check boxes
+ * will be marked"; corpus 15508-15509 under the `Page 22 of 61` footer at 15554),
+ * offers the Prior to merging baseline copy, the After merging radio
  * group and the Merge Changes button.
  *
  * Two reference boxes are rendered disabled with their reasons instead of being
@@ -21,8 +25,15 @@
  * ScenarioClient.
  */
 import type { ProjectContext } from "./client.js";
-import type { ScenarioClient, ScenarioMergeResponse } from "./scenario-api.js";
+import type { ScenarioClient, ScenarioManualDeletionRecord, ScenarioMergeResponse } from "./scenario-api.js";
 import { translateWorkspaceUiText } from "./workspace-localization.js";
+import {
+  isManualDeletionReason,
+  manualDeletionHeading,
+  manualDeletionNotice,
+  manualDeletionRecordLabels,
+  notAppliedReasonText,
+} from "./scenario-reasons.js";
 import {
   bandKeys,
   buildDifferenceReport,
@@ -96,7 +107,7 @@ export function selectableActivities(response: ScenarioMergeResponse): readonly 
   return ordered;
 }
 
-/** p.21: by default every mergeable activity check box is marked. */
+/** p.22 of 61 (corpus 15508-15509): by default every mergeable activity row is marked. */
 export function createScenarioMergeDraft(response: ScenarioMergeResponse): ScenarioMergeDraft {
   const marked: Record<string, boolean> = {};
   for (const activityId of selectableActivities(response)) {
@@ -248,6 +259,19 @@ export function alreadyMergedReason(locale: string): string {
   );
 }
 
+/**
+ * p.88's Note, in the page's own words: the reflection exists, but it never became
+ * What-If, so it cannot be merged from this session. Named apart from a write failure
+ * because the user's next step differs: one needs an access grant, the other a retry.
+ */
+export function statusWriteDeniedReason(locale: string): string {
+  return t(
+    locale,
+    "The reflection project was created, but it could not be marked What-If. Changing a project's status requires the appropriate access rights, so this reflection cannot be merged from this session.",
+    "پروژهٔ بازتاب ساخته شد، اما نتوانست وضعیت فرضی بگیرد؛ تغییر وضعیت یک پروژه به دسترسی مناسب نیاز دارد، بنابراین این بازتاب از این نشست ادغام نخواهد شد.",
+  );
+}
+
 /** DEC-008/DEC-005: the diff engine answers an identical reflection with this code. */
 export function nothingToMergeReason(locale: string): string {
   return t(
@@ -303,6 +327,7 @@ export function mergeTransactionUnavailableReason(locale: string): string {
 
 const refusalReasons: Readonly<Record<string, (locale: string) => string>> = Object.freeze({
   SCENARIO_ALREADY_MERGED: alreadyMergedReason,
+  SCENARIO_STATUS_WRITE_DENIED: statusWriteDeniedReason,
   SCENARIO_NOTHING_TO_MERGE: nothingToMergeReason,
   SCENARIO_SOURCE_CHECKED_OUT: sourceCheckedOutReason,
   SCENARIO_SELECTION_EMPTY: emptySelectionReason,
@@ -362,6 +387,161 @@ export function failureLogNotice(locale: string, details: unknown): string {
 }
 
 /**
+ * The instructions a merge answer carries, keyed by the id the service sends.
+ *
+ * G57535-02 printed p.23 of 61 states the first one under "Merge the changes" — "We
+ * suggest opening and scheduling the source project after merging changes into it"
+ * (corpus 15576-15577, sheet footer `Page 23 of 61` at 15610) — and printed p.113 of
+ * 187 the second, for the records a merge leaves behind. The wording is here so a
+ * Persian operator reads the advice instead of the journal's English; the service
+ * stays the author of *whether* an instruction applies, which is what DEC-014 means
+ * by the interface carrying the service's own answer.
+ */
+const nextActionSentences: Record<string, (locale: string) => string> = {
+  open_and_schedule_source: (locale) =>
+    t(
+      locale,
+      "We suggest opening and scheduling the source project after merging changes into it.",
+      "توصیه می‌شود پس از ادغام تغییرات در پروژهٔ مبدأ، آن پروژه را باز کنید و زمان‌بندی‌اش را اجرا کنید.",
+    ),
+  delete_listed_records_manually: (locale) =>
+    t(
+      locale,
+      "Delete the listed records from the source project by hand; a merge leaves them in place.",
+      "رکوردهای فهرست‌شده را به‌صورت دستی از پروژهٔ مبدأ حذف کنید؛ ادغام آن‌ها را از بین نمی‌برد.",
+    ),
+};
+
+/**
+ * The instruction lines of one merge answer, in the service's own order.
+ *
+ * An id this table does not know keeps the sentence the service paired with it: an
+ * instruction the product decided to give is never dropped because the interface has
+ * not caught up with it. A payload that predates the ids falls back to the sentences
+ * wholesale, and the two lists are pinned to equal length on the service side.
+ */
+export function postMergeInstructions(
+  locale: string,
+  response: Pick<ScenarioMergeResponse, "next_actions" | "next_action_keys">,
+): string[] {
+  const sentences = response.next_actions ?? [];
+  const keys = response.next_action_keys ?? [];
+  if (!keys.length) return [...sentences];
+  const lines: string[] = [];
+  keys.forEach((key, index) => {
+    const line = nextActionSentences[key]?.(locale) ?? sentences[index] ?? "";
+    if (line) lines.push(line);
+  });
+  return lines;
+}
+
+/**
+ * The notice the register shows when a merge is applied.
+ *
+ * The dialog closes on success and nothing else said so, so the first sentence is the
+ * applied answer itself — what was written and where — and the rest is p.23's
+ * instruction. Both come from the response, not from a client-side guess.
+ */
+export function postMergeNotice(
+  locale: string,
+  response: ScenarioMergeResponse,
+): string {
+  const operations = response.counts.operations ?? 0;
+  const head = t(
+    locale,
+    `Merge applied: ${operations} record operations written to ${response.source.project_id}.`,
+    `ادغام اعمال شد: ${operations} عملیات روی رکوردها در پروژهٔ ${response.source.project_id} نوشته شد.`,
+  );
+  return [head, ...postMergeInstructions(locale, response)].join(" ");
+}
+
+/**
+ * The warnings a merge answer carries, keyed by the id the service sends.
+ *
+ * Four notes exist because four things are true of a merge and of nothing else. Each page address
+ * sits on the same line as the corpus band that proves it: the checker pairs a cite with the band on
+ * its own line, and a band wrapped to the next line is read against the neighbouring sentence.
+ *
+ * - DEC-001's indistinguishable relationship removal, answered by the dialog the merge opens:
+ *   p.21 of 61, corpus 15486-15487, sheet footer `Page 21 of 61` at 15501;
+ * - the records a merge leaves behind in the source project, p.113 of 187, corpus 33852-33854;
+ * - the baseline copy that makes the merge reversible, p.22 of 61, corpus 15534-15536, sheet footer
+ *   `Page 22 of 61` at 15554;
+ * - the scheduling dates the preview never shows, p.25 of 61, corpus 15698-15699, sheet footer
+ *   `Page 25 of 61` at 15718.
+ *
+ * The English half is the service's own sentence, returned untouched: the journal, the refusal and
+ * the screen must not describe one rule in two vocabularies (DEC-014). Only the Persian half is
+ * written here, and it is written against that sentence, so the count, the tense and the field list
+ * the service alone knows survive the translation instead of being guessed at.
+ */
+const warningSentences: Record<string, (locale: string, sentence: string) => string> = {
+  relationship_removal_needs_baseline: (locale, sentence) => {
+    const count = /^(\d+) source relationship\(s\)/.exec(sentence)?.[1] ?? "";
+    const preview = sentence.includes("would be removed");
+    if (!count) return sentence;
+    return t(
+      locale,
+      sentence,
+      `${count} رابطه از پروژهٔ مبدأ با این ادغام ${preview ? "حذف خواهد شد" : "حذف شد"}. ` +
+        "موتور نمی‌تواند حذفِ رکورد در بازتاب را از افزوده‌شدنِ همان رابطه به مبدأ پس از ساختِ " +
+        "بازتاب تشخیص دهد (DEC-001)؛ برای برگشت‌پذیر شدن این حذف، جعبهٔ baselineِ «پیش از ادغام» را علامت بزنید.",
+    );
+  },
+  manual_deletion_required: (locale, sentence) =>
+    t(
+      locale,
+      sentence,
+      "رکوردهایی که زیرِ manual_deletion_required فهرست شده‌اند هنوز در پروژهٔ مبدأ وجود دارند؛ " +
+        "ادغام آن‌ها را حذف نمی‌کند (G57535-02 ص ۱۱۳).",
+    ),
+  no_prior_merge_baseline: (locale, sentence) => {
+    const preview = sentence.includes("is marked");
+    return t(
+      locale,
+      sentence,
+      "هیچ baselineِ پیش از ادغام علامت نخورده است، پس این ادغام نسخهٔ بازگشتی‌ای در پروژهٔ مبدأ " +
+        `${preview ? "نخواهد داشت" : "ندارد"} (G57535-02 ص ۲۲).`,
+    );
+  },
+  scheduling_fields_updated: (locale, sentence) => {
+    const at = sentence.indexOf("): ");
+    const fields = at < 0 ? "" : sentence.slice(at + 3);
+    const preview = sentence.includes("would be updated");
+    if (!fields) return sentence;
+    return t(
+      locale,
+      sentence,
+      "فیلدهای تاریخِ مربوط به زمان‌بندی در پیش‌نمایش نشان داده نمی‌شوند، اما ادغام آن‌ها را " +
+        `${preview ? "به‌روزرسانی خواهد کرد" : "به‌روزرسانی کرد"} (G57535-02 ص ۲۵): ${fields}`,
+    );
+  },
+};
+
+/**
+ * The warning lines of one merge answer, in the service's own order, one per warning.
+ *
+ * The loop walks the sentences, not the ids: a note the service emitted without a key of its
+ * own is still a note the operator has to see, so it is printed in the English the service
+ * journalled rather than dropped for the interface not knowing it yet. An answer that predates
+ * the ids takes the same path for every line.
+ */
+export function mergeWarningLines(
+  locale: string,
+  response: Pick<ScenarioMergeResponse, "warnings" | "warning_keys">,
+): string[] {
+  const sentences = response.warnings ?? [];
+  const keys = response.warning_keys ?? [];
+  const lines: string[] = [];
+  sentences.forEach((sentence, index) => {
+    const key = keys[index];
+    const line = (key && warningSentences[key]?.(locale, sentence)) || sentence;
+    if (line) lines.push(line);
+  });
+  return lines;
+}
+
+/**
  * The sentence a disabled register menu item carries (Help v26 p.25: the entry is
  * *disabled* when the source is checked out, when a side is opened by another user, or
  * when the account lacks the privilege). One table for both surfaces on purpose: the
@@ -380,6 +560,8 @@ export function menuEntryReason(locale: string, code: string): string {
       return sourceCheckedOutReason(locale);
     case "SCENARIO_ALREADY_MERGED":
       return alreadyMergedReason(locale);
+    case "SCENARIO_STATUS_WRITE_DENIED":
+      return statusWriteDeniedReason(locale);
     case "SCENARIO_CROSS_TENANT_LINK":
       return t(
         locale,
@@ -463,7 +645,16 @@ export type DialogUi = {
   mergeFailed: string;
   cancel: string;
   notApplied: string;
+  /** The service's own sentence for a row it will not apply, read in the interface language. */
+  reasonText: (reason: string) => string;
+  /** The manual-deletion instruction, said once for a plan that needs hand work. */
+  manualDeletionNotice: string;
+  /** The line above the record list: it counts the plan's own list, not the rows on screen. */
+  manualDeletionHeading: (count: number) => string;
+  /** Each record the merge leaves in the source, named the way the operator has to look it up. */
+  manualDeletionRecords: (records: readonly ScenarioManualDeletionRecord[]) => readonly string[];
   schedulingNote: string;
+  warningsTitle: string;
 };
 
 /** The dialog's label table, open to callers that need the same sentences the dialog shows. */
@@ -552,11 +743,17 @@ function labels(locale: string): DialogUi {
     ),
     cancel: t(locale, "Cancel", "لغو"),
     notApplied: t(locale, "not applied", "اعمال نشد"),
+    reasonText: (reason) => notAppliedReasonText(locale, reason),
+    manualDeletionNotice: manualDeletionNotice(locale),
+    manualDeletionHeading: (count) => manualDeletionHeading(locale, count),
+    manualDeletionRecords: (records) => manualDeletionRecordLabels(locale, records),
     schedulingNote: t(
       locale,
       "Scheduling related date fields are not shown here but may be updated upon merging changes.",
       "فیلدهای تاریخِ زمان‌بندی اینجا نشان داده نمی‌شوند اما ممکن است هنگام ادغام تغییرات به‌روزرسانی شوند.",
     ),
+    // The same word the interchange panel uses for the same idea, so one vocabulary (DEC-014).
+    warningsTitle: t(locale, "Warnings", "هشدارها"),
   };
 }
 
@@ -568,6 +765,34 @@ function labels(locale: string): DialogUi {
  */
 export { carriesCheckBox, groupRows, type GridGroup } from "./scenario-difference-report.js";
 
+
+/**
+ * The hand-work block under the grid: the sheet's sentence, then every record it speaks about.
+ *
+ * The previous unit put that sentence on the refused rows and once below the grid. The rows are a
+ * poor carrier for the *records*: the Display menu's collapse step hides a band, and a collapsed
+ * band takes its rows out of the grid — so the work order an operator has to carry out afterwards
+ * can be reduced to a sentence about records they cannot currently see. The plan answers with its
+ * own record list, so this block reads the list and stays complete whatever the grid is showing.
+ *
+ * A payload older than the list still gets the sentence: `manual_deletion_required` is additive,
+ * and the rows are all such an answer has.
+ */
+function manualDeletionBlock(response: ScenarioMergeResponse, ui: DialogUi): string {
+  const labels = ui.manualDeletionRecords(response.manual_deletion_required);
+  const namedByRow = response.grid.some((row) => isManualDeletionReason(row.not_applied_reason));
+  if (!labels.length && !namedByRow) return "";
+  const list = labels.length
+    ? `<p class="cp-scenario-manual-deletion-count" data-scenario-manual-deletion-count>${esc(ui.manualDeletionHeading(labels.length))}</p>
+      <ul class="cp-scenario-manual-deletion-list" data-scenario-manual-deletion-list>
+        ${labels.map((label) => `<li data-scenario-manual-deletion-record>${esc(label)}</li>`).join("\n        ")}
+      </ul>`
+    : "";
+  return `<div class="cp-scenario-manual-deletion" role="note" data-scenario-manual-deletion>
+      <p>${esc(ui.manualDeletionNotice)}</p>
+      ${list}
+    </div>`;
+}
 
 function renderGridBody(
   response: ScenarioMergeResponse,
@@ -603,8 +828,8 @@ function renderGridBody(
       </tr>`);
     // The Merge column marks a band, not a row, so the box belongs to one row per activity
     // inside the group: that activity's first merge-selectable row. Anchoring it to index 0 let
-    // a whole-record row the user cannot mark -- a Duplicate Record, p.24 -- swallow the box of a
-    // record the merge can apply, and subject-area grouping left every activity after the first
+    // a whole-record row the user cannot mark -- a Duplicate Record (p.25 at 15689-15691) -- swallow
+    // the box of a record the merge can apply, and subject-area grouping left every activity after the first
     // one in the group without a box at all. mergeRequest sends explicit ids the moment a box is
     // cleared, so an unmarkable row is a silently dropped record.
     const boxed = new Set<string>();
@@ -616,7 +841,7 @@ function renderGridBody(
       rowId += 1;
       const isTarget = active !== null && active.rowId === thisRowId;
       parts.push(`<tr data-scenario-row="${esc(group.key)}" data-scenario-band="${esc(group.key)}" data-scenario-row-id="${thisRowId}"${isTarget ? ' data-scenario-find="active"' : ""}${isCollapsed ? " hidden" : ""}>
-        <td>${esc(row.status)}${row.will_apply ? "" : ` <small class="cp-scenario-not-applied">(${esc(ui.notApplied)})</small>`}</td>
+        <td>${esc(row.status)}${row.will_apply ? "" : ` <small class="cp-scenario-not-applied"${row.not_applied_reason ? ` title="${esc(ui.reasonText(row.not_applied_reason))}"` : ""}>(${esc(ui.notApplied)})</small>`}</td>
         <td>${esc(row.label || row.field)}</td>
         <td>${esc(row.value_before_merging)}</td>
         <td>${esc(row.value_after_merging)}</td>
@@ -769,6 +994,12 @@ function renderDialogBody(
   display: ScenarioDisplayState,
 ): string {
   const mergeEnabled = options.canWrite && canMerge(response, draft);
+  // Read once, because the block the operator sees has to be the block the probe counts.
+  const warningLines = mergeWarningLines(options.locale, response);
+  // The id rides along on the item so a witness can prove the line came from the pairing and not
+  // from a string match; an answer that carries no ids leaves the attribute empty rather than
+  // guessing which note is which.
+  const warningKeys = response.warning_keys ?? [];
   const groupRadio = (value: ScenarioMergeGroupBy, label: string): string =>
     `<label class="cp-scenario-group-option">
       <input type="radio" name="group-by" value="${value}"${draft.group_by === value ? " checked" : ""}>
@@ -812,6 +1043,12 @@ function renderDialogBody(
     ${response.scheduling_fields_applied.length
       ? `<p class="cp-scenario-scheduling" role="note">${esc(ui.schedulingNote)} <code>${esc(response.scheduling_fields_applied.join(", "))}</code></p>`
       : ""}
+    ${warningLines.length
+      ? `<ul class="cp-scenario-warnings" role="note" aria-label="${esc(ui.warningsTitle)}" data-scenario-warnings>${warningLines
+          .map((line, index) => `<li class="cp-scenario-warning" data-scenario-warning="${esc(warningKeys[index] ?? "")}">${esc(line)}</li>`)
+          .join("")}</ul>`
+      : ""}
+    ${manualDeletionBlock(response, ui)}
     <fieldset class="cp-scenario-prior">
       <legend>${esc(ui.priorToMerging)}</legend>
       <label class="cp-scenario-prior-option">

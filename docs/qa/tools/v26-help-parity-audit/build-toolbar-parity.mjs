@@ -189,7 +189,10 @@ function readShellIds() {
     labels.set(normalize(match[2]), match[1]);
     ids.add(match[1]);
   }
-  for (const match of source.matchAll(/"([a-z][a-z0-9]*(?:\.[a-z0-9-]+)+)"/g)) ids.add(match[1]);
+  // Command ids are dotted and may carry underscores (dialog.summarize.all_projects,
+  // ...open_projects). The class must allow `_` or a real, shell-wired command reads as
+  // "undefined" and a correct verdict row throws on --check (CB-17 Tools > Summarize).
+  for (const match of source.matchAll(/"([a-z][a-z0-9_]*(?:\.[a-z0-9_-]+)+)"/g)) ids.add(match[1]);
   return { labels, ids };
 }
 

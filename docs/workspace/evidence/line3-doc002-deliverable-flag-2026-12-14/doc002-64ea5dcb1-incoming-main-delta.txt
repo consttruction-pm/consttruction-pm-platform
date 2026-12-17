@@ -1,0 +1,7 @@
+DOC-002 merged-in main delta suites — head 64ea5dcb1 vs origin/main f7aa8d4d4
+CMD=python -m pytest -q -p no:cacheprovider tests/test_migrations_body_change_detection.py tests/test_migrations_tracking_registers.py 
+started_utc=2026-12-14T07:21:41Z
+............                                                             [100%]
+12 passed in 3.34s
+INCOMING_EXIT=0
+ended_utc=2026-12-14T07:21:45Z

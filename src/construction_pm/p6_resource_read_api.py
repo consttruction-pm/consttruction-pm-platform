@@ -118,6 +118,14 @@ def _period_dto(item: P6ResourceAssignmentPeriodValue) -> dict[str, Any]:
             "assignment_id": item.assignment_id, "activity_id": item.activity_id,
             "resource_id": item.resource_id, "period_start": item.period_start,
             "units": item.units, "cost": item.cost,
+            # RES-007: the reload of a typed cell has to show both series the 'Edit Future
+            # Periods' box names (PDF p. 492) and whose origin decides whether the cell is
+            # still the user's. The Curve column is not restated on the row: PDF p. 245 keeps
+            # it on the assignment, and resources.future_periods.assignment_curve derives it
+            # from exactly these origins.
+            "remaining_units": item.remaining_units,
+            "remaining_cost": item.remaining_cost,
+            "origin": item.origin,
         },
     }
 

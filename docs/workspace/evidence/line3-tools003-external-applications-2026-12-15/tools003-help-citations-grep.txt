@@ -1,0 +1,29 @@
+TOOLS-003 Help citation grep — P6 Professional Help G57535-02 (v26), committed corpus
+corpus=docs/reference/help/engineering-v26/pages.txt lines=43090 control_breaks_inside_lines=815
+Line numbers are grep-compatible (split on 
+ only); the first attempt used splitlines(),
+which counts those control breaks as new lines and shifted every hit by 400+ lines.
+
+CONFIRMED cited=22973 found_line=[22973] :: Launching External Applications
+CONFIRMED cited=22975 found_line=[22975] :: Open external applications from the Tools menu
+CONFIRMED cited=22979 found_line=[22980] :: Primavera.Config.xml
+CONFIRMED cited=22999 found_line=[22999] :: Each node must have a unique name
+CONFIRMED cited=23041 found_line=[23042] :: <Menu_Name>
+CONFIRMED cited=23042 found_line=[23042] :: Required. The text to be shown in the Tools menu
+WRONG_LINE cited=23044 found_line=[23093] :: Possible values are Y and N
+NOT_IN_CORPUS cited=23043 :: <API_Application>
+CONFIRMED cited=23046 found_wrapped_from_line=[23044, 23045, 23046] :: Required. The path and name of the .exe file to be opened
+CONFIRMED cited=23048 found_wrapped_from_line=[23046, 23047, 23048] :: should show in the tools menu even if there are no projects open
+CONFIRMED cited=23064 found_wrapped_from_line=[23062, 23063, 23064] :: Optional. Specifies any parameters to be passed to the application
+CONFIRMED cited=23089 found_wrapped_from_line=[23087, 23088, 23089] :: $PROJECT_CODES or $PROJECT_IDS parameters
+CONFIRMED cited=23090 found_wrapped_from_line=[23088, 23089, 23090] :: the menu item will be disabled on the Tools menu
+CONFIRMED cited=23092 found_line=[23092] :: <VisibleInMenu>
+CONFIRMED cited=23092 found_wrapped_from_line=[23090, 23091, 23092] :: Required. Specifies whether the menu item should be visible
+CONFIRMED cited=23094 found_wrapped_from_line=[23092, 23093, 23094] :: Required. The working directory of the application to be called
+CONFIRMED cited=23101 found_line=[23101] :: If using multiple parameters, you must use a semicolon as the separator
+CONFIRMED cited=26202 found_line=[26202] :: Administer Global External Applications option
+CONFIRMED cited=26203 found_wrapped_from_line=[26201, 26202, 26203] :: create, modify, and remove entries in the list of global external applic
+CONFIRMED cited=26415 found_line=[26415] :: Administer Project External Applications option
+CONFIRMED cited=26416 found_wrapped_from_line=[26414, 26415, 26416] :: modify entries in the External Applications feature
+
+CITATION_GREP quotes=21 problems=2

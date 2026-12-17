@@ -1,0 +1,8 @@
+RES-007 targeted backend suites, together — head a30134e7a
+CMD=python -m pytest -q -p no:cacheprovider tests/test_p6_future_bucket_planning.py tests/test_project_lifecycle_http_routes.py
+started_utc=2026-12-13T23:58:43Z
+........................................................................ [ 51%]
+.....................................................................    [100%]
+141 passed in 15.50s
+TOGETHER_EXIT=0
+ended_utc=2026-12-13T23:59:04Z

@@ -1,0 +1,21 @@
+DOC-002 hosted CI record for head 3f73a6eeb-attempt3
+collected_utc=2026-12-14T19:29:11Z
+checks_seen=10 not_green=1
+status_rollup_state=unreadable: Expecting value: line 1 column 1 (char 0)
+
+checks (name / result / duration / url):
+  Vercel – cubi-web-preview | fail | 0 | https://vercel.com/foroughichamshir-7811?upgradeToPro=github-private-org-to-hobby
+  web | pass | 6m3s | https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49360679346/job/151937801004
+  postgres | pass | 1m59s | https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49360679342/job/151906614578
+  test (3.11) | pass | 16m6s | https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49360679363/job/151906615484
+  test (3.12) | pass | 14m16s | https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49360679363/job/151906615512
+  test (3.13) | pass | 12m25s | https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49360679363/job/151906614938
+  typecheck (apps/client-sync) | pass | 46s | https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49360679474/job/151906615995
+  typecheck (apps/desktop) | pass | 40s | https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49360679474/job/151906616068
+  typecheck (apps/mobile) | pass | 46s | https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49360679474/job/151906616160
+  typecheck (apps/web) | pass | 1m58s | https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49360679474/job/151906615555
+
+commit statuses (the Vercel projects report here, not in the check list):
+
+note=gh pr checks lists only Actions jobs and the branch's own Vercel project; the other two
+Vercel contexts belong to other projects and are recorded here as project state.

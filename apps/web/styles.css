@@ -997,9 +997,15 @@ th {
 .cp-wbs-chart-node {
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
   gap: 1px;
-  min-width: 160px;
-  max-width: 280px;
+  /* Chart Box Template sizes each element on its own and the box ends up exactly as wide as its
+     widest one (Help v26 pages.txt:29789-29791), so Help's Width has to be available to the text
+     instead of being eaten by the node's own padding and border, which the universal border-box
+     rule at the top of this file would do. */
+  box-sizing: content-box;
+  min-width: var(--cp-wbs-chart-width, 160px);
+  max-width: none;
   padding: 6px 9px;
   border: 1px solid var(--cubi-neutral-border);
   border-radius: 6px;
@@ -1025,6 +1031,16 @@ th {
   color: var(--cp-blue);
   font-variant-numeric: tabular-nums;
   font-size: 11px;
+}
+
+/* One data element line inside a chart box. Width and Height arrive inline from Chart Box
+   Template, so the rule only keeps the box model honest: the line respects its own width, wraps
+   inside it, and never pushes the card wider than the widest element. The Chart Box Template
+   Sample Box reuses this class so the preview cannot drift from the painted chart. */
+.cp-wbs-chart-line {
+  box-sizing: border-box;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 .cp-wbs-chart-node strong {
@@ -2457,6 +2473,10 @@ th {
 .cp-calendar-holidays form button { border:1px solid var(--cp-navy); border-radius:.45rem; background:var(--cp-navy); color:#fff; padding:.55rem .85rem; cursor:pointer; }
 .cp-calendar-holidays form button:disabled { opacity:.6; cursor:wait; }
 .cp-reference-meta, .cp-schedule-result-meta { display:flex; gap:.55rem 1rem; align-items:center; flex-wrap:wrap; color:var(--cp-muted); font-size:.82rem; }
+.cp-schedule-population { margin:.45rem 0 .75rem; color:var(--cp-muted); font-size:.82rem; line-height:1.6; }
+.cp-schedule-population bdi { unicode-bidi:isolate; font-variant-numeric:tabular-nums; }
+.cp-schedule-population[data-schedule-population="shortfall"] { color:var(--cp-error); }
+.cp-schedule-population[data-schedule-population="difference"] { color:var(--cp-warning); }
 .cp-reference-filters { display:grid; grid-template-columns:minmax(180px,2fr) repeat(3,minmax(130px,1fr)); gap:.6rem; }
 .cp-reference-filters label { display:grid; gap:.35rem; color:var(--cp-navy); font-size:.82rem; min-width:0; }
 .cp-reference-filters input, .cp-reference-filters select { width:100%; min-width:0; border:1px solid var(--cp-border); border-radius:.4rem; padding:.55rem; background:#fff; color:var(--cp-text); }
@@ -3731,6 +3751,25 @@ a.cp-submenu-item:hover,a.cp-submenu-item:focus-visible{color:var(--cubi-enginee
 .cp-desktop-dialog::backdrop { background: rgba(8, 26, 47, .38); }
 .cp-desktop-dialog h2 { margin: 0 0 12px; font-size: 17px; }
 .cp-desktop-dialog table { width: 100%; border-collapse: collapse; margin-bottom: 14px; }
+/* WS-009 (RTL/LTR coverage): the Keyboard Shortcuts tables must fit their dialog in both directions.
+   Measured on the served build in docs/workspace/evidence/localization-rtl-v26-2026-12-14
+   (witness run 28 before / run 29 after, scenario L11): with automatic layout the "Editing" and
+   "View and schedule" tables needed 698px and 855px in ltr and 663px and 844px in rtl against a
+   518px content box, so the dialog scrolled 337px sideways in en and 326px in fa (855 - 518 and 844 - 518) and the
+   Change/Help columns left the frame. A fixed layout with proportional columns keeps all three
+   tables at 518px with zero horizontal scroll on both sides; nothing here names a physical edge. */
+.cp-desktop-dialog[data-desktop-dialog="shortcuts"] table { table-layout: fixed; }
+.cp-desktop-dialog[data-desktop-dialog="shortcuts"] th,
+.cp-desktop-dialog[data-desktop-dialog="shortcuts"] td { white-space: normal; overflow-wrap: anywhere; }
+.cp-desktop-dialog[data-desktop-dialog="shortcuts"] th:nth-child(1),
+.cp-desktop-dialog[data-desktop-dialog="shortcuts"] td:nth-child(1) { width: 42%; }
+.cp-desktop-dialog[data-desktop-dialog="shortcuts"] th:nth-child(2),
+.cp-desktop-dialog[data-desktop-dialog="shortcuts"] td:nth-child(2) { width: 30%; }
+.cp-desktop-dialog[data-desktop-dialog="shortcuts"] th:nth-child(3),
+.cp-desktop-dialog[data-desktop-dialog="shortcuts"] td:nth-child(3) { width: 17%; }
+.cp-desktop-dialog[data-desktop-dialog="shortcuts"] th:nth-child(4),
+.cp-desktop-dialog[data-desktop-dialog="shortcuts"] td:nth-child(4) { width: 11%; }
+.cp-desktop-dialog[data-desktop-dialog="shortcuts"] .cp-shortcut-actions { white-space: normal; }
 .cp-desktop-dialog th,
 .cp-desktop-dialog td { padding: 6px 8px; border-bottom: 1px solid #e6ebf1; font-size: 12.5px; text-align: start; }
 .cp-desktop-dialog kbd { padding: 1px 5px; border: 1px solid #cfd8e3; border-radius: 3px; background: #f6f8fb; font-size: 11.5px; }
@@ -3906,6 +3945,14 @@ a.cp-submenu-item:hover,a.cp-submenu-item:focus-visible{color:var(--cubi-enginee
 .cp-desktop-dialog[data-desktop-dialog="user-preferences"] { width: min(680px, calc(100vw - 32px)); }
 .cp-option-dialog form { display: block; }
 .cp-desktop-dialog[data-desktop-dialog="check-schedule"] { width: min(760px, calc(100vw - 32px)); }
+/* Tools > Summarize carries two register tables (11 WBS-node columns, 9 stored-spread columns).
+   At the option-dialog default of 520 px their last columns — Currency and Summarized At — sit
+   outside the dialog, so the dialog takes the bars/check-schedule precedent and widens, and each
+   register scrolls inside its own group instead of stretching the whole dialog on a narrow
+   viewport. */
+.cp-desktop-dialog[data-desktop-dialog="summarize"] { width: min(1180px, calc(100vw - 32px)); }
+.cp-desktop-dialog[data-desktop-dialog="summarize"] fieldset[data-summarize-rollup],
+.cp-desktop-dialog[data-desktop-dialog="summarize"] fieldset[data-summarize-spreads] { overflow-x: auto; }
 .cp-dialog-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--cp-ui-border); margin-bottom: 10px; }
 .cp-dialog-tab { min-height: 30px; padding: 5px 10px; border: 1px solid transparent; border-radius: 4px 4px 0 0; background: transparent; color: #46586d; font: inherit; font-size: 12px; cursor: pointer; }
 .cp-dialog-tab.is-active { border-color: var(--cp-ui-border); border-bottom-color: #fff; background: #fff; color: var(--cubi-engineering-blue, #1769aa); font-weight: 700; }
@@ -3933,6 +3980,26 @@ a.cp-submenu-item:hover,a.cp-submenu-item:focus-visible{color:var(--cubi-enginee
 .cp-dialog-row select { border: 1px solid var(--cp-ui-border); border-radius: 4px; background: #fff; color: #1f2d3d; font: inherit; font-size: 12px; }
 .cp-dialog-radios { display: flex; gap: 18px; margin-top: 8px; font-size: 12px; }
 .cp-dialog-radios label { display: inline-flex; align-items: center; gap: 5px; }
+/* Chart Box Template (Help v26 pages.txt:29783-29795): one row per data element, with Width and
+   Height fields that reach the painted box, a selected radio the list actions work on, and the
+   Total Width read-out under the column. */
+.cp-chart-box-grid { width: 100%; border-collapse: collapse; font-size: 12px; }
+.cp-chart-box-grid th, .cp-chart-box-grid td { padding: 3px 6px; border-block-end: 1px solid var(--cp-ui-border); text-align: start; }
+.cp-chart-box-grid thead th { color: #46586d; font-size: 11px; font-weight: 700; }
+.cp-chart-box-grid input[type="number"] { width: 74px; min-height: 26px; padding: 2px 6px; border: 1px solid var(--cp-ui-border); border-radius: 4px; background: #fff; color: #1f2d3d; font: inherit; font-size: 12px; font-variant-numeric: tabular-nums; }
+.cp-chart-box-grid tfoot th { font-size: 11px; font-weight: 700; color: #2b3a4d; }
+.cp-chart-box-grid td[data-chart-box-total] { font-variant-numeric: tabular-nums; font-weight: 600; color: #1f2d3d; }
+.cp-dialog-radios select[name="chartBoxAddField"] { min-width: 150px; }
+.cp-chart-box-sample-wrap {
+  display: flex;
+  padding: 10px;
+  border: 1px dashed var(--cp-ui-border);
+  border-radius: 6px;
+  background: #fff;
+  overflow: auto;
+}
+/* The sample box borrows the chart's own class, so it must not read as clickable here. */
+.cp-chart-box-sample-wrap .cp-wbs-chart-node { cursor: default; }
 .cp-dialog-check { display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: 12px; }
 .cp-dialog-buttons { display: flex; justify-content: flex-end; gap: 6px; }
 .cp-dialog-buttons button {
@@ -5237,9 +5304,17 @@ body:has(.cp-vd) .cubi-assistant-launcher { display: none; }
 
 /* The preview runtime appends a fixed banner at the viewport bottom. Reserve
    its height so the lowest workspace bar (language, calendar, Details toggle
-   and theme) stays visible and clickable instead of sliding under the banner. */
-body:has(#cubi-preview-banner) .cp-p6 {
-  height: calc(100vh - 46px);
+   and theme) stays visible and clickable instead of sliding under the banner.
+   Screen only: the reservation is a screen concern, and in print it must not
+   hold the shell box at viewport height. The box is the flow the print pass
+   paginates, and a viewport-height box that overflows (its content paints onto
+   the next sheet) lays out what follows it at the box's edge instead of after
+   the printed content - which put the Footer tab's single-sheet band on the
+   first sheet instead of the last (CB-30's S14). */
+@media screen {
+  body:has(#cubi-preview-banner) .cp-p6 {
+    height: calc(100vh - 46px);
+  }
 }
 .cp-p6 > .cp-desktop-host {
   order: 1;
@@ -9494,6 +9569,57 @@ html[data-cubi-theme-surface="layered"] :focus-visible { outline-color:var(--ski
 .cp-p6 .cp-issue-documents { margin: 4px 0; padding-left: 16px; font-size: 11px; }
 .cp-p6 .cp-issue-comment { display: flex; gap: 6px; align-items: flex-end; margin-top: 8px; font-size: 10px; }
 .cp-p6 .cp-issue-detail-body { padding: 4px 0; }
+/* The Issue Navigator is a <dialog> appended to document.body, so it sits outside .cp-p6 and needs
+   the shared .cp-modal-register scope to reach the rules the register gets from its own ancestor
+   (the same pair the Apply Actuals and Update Progress windows use). */
+.cp-modal-register .cp-issue-status,
+.cp-modal-register .cp-issue-priority {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 9px;
+  font-size: 10px;
+  text-transform: capitalize;
+  background: #eef2f7;
+  border: 1px solid #c9d4e1;
+}
+.cp-modal-register .cp-issue-status[data-status="open"] { background: #fdf6e3; border-color: #e2c98a; }
+.cp-modal-register .cp-issue-status[data-status="in_progress"] { background: #eef4fd; border-color: #9db9de; }
+.cp-modal-register .cp-issue-status[data-status="resolved"] { background: #eefaf0; border-color: #9fcfae; }
+.cp-modal-register .cp-issue-status[data-status="closed"] { background: #f0f2f5; border-color: #c2c9d2; color: #5a6673; }
+.cp-modal-register .cp-issue-priority[data-priority="critical"] { background: #fdecec; border-color: #dda3a3; color: #8d2020; }
+.cp-modal-register .cp-issue-priority[data-priority="high"] { background: #fdf4e7; border-color: #ddbf92; }
+.cp-modal-register .cp-issue-nav-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 1px solid #cbd5e1;
+  border-bottom: 0;
+  background: #eef2f7;
+  font-size: 9px;
+}
+.cp-modal-register .cp-issue-nav-options label { display: grid; gap: 3px; color: #52657a; }
+.cp-modal-register .cp-issue-nav-options input,
+.cp-modal-register .cp-issue-nav-options select { min-height: 24px; font: inherit; font-size: 9px; }
+.cp-modal-register .cp-issue-nav-toggle { display: flex; flex-direction: row; align-items: center; gap: 5px; }
+.cp-modal-register .cp-issue-nav-table { max-height: 46vh; overflow: auto; border: 1px solid #cbd5e1; background: #fff; }
+.cp-modal-register .cp-issue-nav-table tbody tr[data-issue-nav-row] { cursor: pointer; }
+.cp-modal-register .cp-issue-nav-table tbody tr[data-issue-nav-row]:hover { background: #f4f8fd; }
+.cp-modal-register .cp-issue-nav-table tbody tr[data-issue-nav-row].is-selected { background: #e8f0fa; box-shadow: inset 3px 0 0 #173d68; }
+.cp-modal-register .cp-issue-nav-summary { padding: 6px 2px; color: #52657a; font-size: 9px; }
+/* TOOLS-003 opens its window the same way as the navigator: a <dialog> on document.body, so
+   its rules hang off the shared scope rather than a new ancestor class. */
+.cp-modal-register .cp-external-application-facts { table-layout: fixed; }
+.cp-modal-register .cp-external-application-facts th { width: 32%; vertical-align: top; color: #52657a; font-weight: 600; }
+.cp-modal-register .cp-external-application-facts td { overflow-wrap: anywhere; }
+.cp-modal-register .cp-external-application-facts code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 10.5px; }
+/* The command line is the window's subject: it wraps instead of clipping, and a withheld credential
+   stays a name the operator can read rather than a value this build never received. */
+.cp-modal-register .cp-external-application-cmd { display: block; padding: 5px 7px; border: 1px solid #dbe3ec; border-radius: 2px; background: #f7f9fb; color: #26394d; white-space: pre-wrap; }
+.cp-modal-register .cp-external-application-notice { margin: 0; padding: 7px 9px; border: 1px solid #e1d4b8; background: #fffaf0; color: #785a2b; font-size: 11px; line-height: 1.55; overflow-wrap: anywhere; }
+.cp-modal-register .cp-external-application-notice[data-external-application-notice="resolved"] { border-color: #b7d8c2; background: #f2fbf5; color: #1d6b42; }
+.cp-modal-register .cp-external-application-notice[data-external-application-notice="failed"] { border-color: #e3bcbc; background: #fff5f5; color: #8c2626; }
 .cp-p6 .cp-document-status {
   display: inline-block;
   padding: 1px 6px;
@@ -9508,6 +9634,11 @@ html[data-cubi-theme-surface="layered"] :focus-visible { outline-color:var(--ski
 .cp-p6 .cp-document-status[data-status="approved"] { background: #eefaf0; border-color: #9fcfae; }
 .cp-p6 .cp-document-status[data-status="rejected"] { background: #fdecec; border-color: #dda3a3; color: #8d2020; }
 .cp-p6 .cp-document-status[data-status="superseded"] { background: #f0f2f5; border-color: #c2c9d2; color: #8a6d3b; }
+.cp-p6 .cp-document-deliverable { display: inline-block; padding: 1px 7px; border: 1px solid #c2c9d2;
+  border-radius: 9px; font-size: 11px; color: #8a94a0; background: #ffffff; }
+.cp-p6 .cp-document-deliverable[data-deliverable="yes"] { border-color: #9fcfae; background: #eefaf0; color: #1f6b3a; font-weight: 600; }
+.cp-p6 .cp-document-deliverable-field { display: flex; align-items: center; gap: 6px; }
+.cp-p6 .cp-document-deliverable-field input { width: auto; }
 .cp-p6 .cp-document-content { display: grid; gap: 7px; padding: 2px 0; }
 .cp-p6 .cp-document-upload { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: flex-end; }
 .cp-p6 .cp-document-upload label { display: flex; flex-direction: column; gap: 3px; color: #52657a; font-size: 9px; }
@@ -10865,3 +10996,283 @@ dialog.cp-report-import::backdrop{background:rgba(15,34,56,.32)}
 .cp-replace-rows { width: 100%; border-collapse: collapse; font-size: 12px; }
 .cp-replace-rows th, .cp-replace-rows td { padding: 3px 6px; border: 1px solid var(--cp-border, #cbd5e1); text-align: start; }
 .cp-replace-rows th { color: var(--cp-muted, #64748b); font-weight: 600; }
+
+/* TRK-003 Resource Explorer (Help v26 Ch.8, printed pp.12-17 of 31). The window is the
+   left pane of the Resource Analysis layout, so the two panes share one grid; the
+   Display Options bar keeps Select View / Filter By / Group and Sort By / Columns on a
+   single row and the projection's own numbers are the only thing the table prints. */
+.cp-p6 .cp-resource-layout { display: grid; grid-template-columns: minmax(260px, 0.85fr) minmax(0, 1.5fr); gap: 8px; flex: 1 1 auto; min-height: 0; }
+.cp-p6 .cp-explorer-pane { display: flex; flex-direction: column; min-width: 0; min-height: 180px; border: 1px solid #cbd5e1; background: #fff; color: #244463; font-size: 10px; }
+.cp-p6 .cp-explorer-bar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px 8px; padding: 7px 9px; border-bottom: 1px solid #d8e0e9; background: #f2f5f9; }
+.cp-p6 .cp-explorer-bar-title { color: #46586d; font-size: 9.5px; font-weight: 700; letter-spacing: 0.02em; }
+.cp-p6 .cp-explorer-bar label,
+.cp-p6 .cp-explorer-control { display: grid; gap: 2px; color: #718096; font-size: 9px; }
+.cp-p6 .cp-explorer-control { align-items: start; }
+.cp-p6 .cp-explorer-bar select,
+.cp-p6 .cp-explorer-filter select,
+.cp-p6 .cp-explorer-filter input { min-width: 92px; padding: 3px 4px; border: 1px solid #cbd5e1; border-radius: 3px; background: #fff; color: #244463; font: inherit; }
+.cp-p6 .cp-explorer-bar button,
+.cp-p6 .cp-explorer-filter button,
+.cp-p6 .cp-explorer-selection button { padding: 3px 7px; border: 1px solid #b8c6d8; border-radius: 3px; background: #fff; color: #2f4f72; font: inherit; cursor: pointer; }
+.cp-p6 .cp-explorer-bar button[aria-pressed="true"],
+.cp-p6 .cp-explorer-bar button.is-open,
+.cp-p6 .cp-explorer-filter button[aria-expanded="true"] { border-color: #2f6fb0; background: #e6f0fa; color: #14456f; font-weight: 700; }
+.cp-p6 .cp-explorer-bar button:disabled { color: #9aabbf; cursor: default; }
+.cp-p6 .cp-explorer-filter { display: grid; gap: 4px; padding: 7px 9px; border-bottom: 1px solid #d8e0e9; background: #fbfcfe; }
+.cp-p6 .cp-explorer-filter-head { display: flex; align-items: center; gap: 8px; color: #718096; font-size: 9px; }
+.cp-p6 .cp-explorer-filter-head label { display: flex; align-items: center; gap: 4px; }
+.cp-p6 .cp-explorer-row { display: grid; grid-template-columns: 1.1fr 1fr 1fr auto; align-items: center; gap: 4px; }
+.cp-p6 .cp-explorer-row input:disabled { background: #f1f4f8; color: #9aabbf; }
+.cp-p6 .cp-explorer-columns { display: grid; gap: 5px; padding: 7px 9px; border-bottom: 1px solid #d8e0e9; background: #fbfcfe; font-size: 9.5px; }
+.cp-p6 .cp-explorer-columns p { margin: 0; color: #718096; font-size: 9px; line-height: 1.5; }
+.cp-p6 .cp-explorer-column-list { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 10px; max-height: 150px; overflow: auto; }
+.cp-p6 .cp-explorer-column { display: flex; align-items: center; gap: 5px; color: #33465e; }
+.cp-p6 .cp-explorer-body { display: flex; flex: 1 1 auto; flex-direction: column; gap: 6px; min-height: 0; padding: 6px 8px; }
+.cp-p6 .cp-explorer-scroll { flex: 1 1 auto; min-height: 0; }
+.cp-p6 .cp-explorer-table td.cp-explorer-name { position: relative; padding-inline-start: calc(6px + var(--cp-explorer-depth, 0) * 12px); font-weight: 600; }
+.cp-p6 .cp-explorer-table tr[aria-selected="true"] td,
+.cp-p6 .cp-explorer-table tr[aria-selected="true"] th { background: #e6f0fa; }
+.cp-p6 .cp-explorer-table tr[aria-selected="true"] { outline: 1px solid #2f6fb0; outline-offset: -1px; }
+.cp-p6 .cp-explorer-count { margin-inline-start: 5px; padding: 0 4px; border-radius: 7px; background: #eef2f7; color: #66788c; font-size: 8.5px; }
+.cp-p6 .cp-explorer-detached { margin-inline-start: 4px; color: #a0704a; }
+.cp-p6 .cp-explorer-selection { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 7px; padding: 5px 6px; border: 1px dashed #cbd8e6; color: #46586d; font-size: 9px; }
+.cp-p6 .cp-explorer-chip { display: inline-flex; align-items: baseline; gap: 4px; padding: 2px 6px; border-radius: 9px; background: #eef4fb; }
+.cp-p6 .cp-explorer-chip em { color: #718096; font-size: 8.5px; font-style: normal; }
+.cp-p6 .cp-explorer-chip strong { color: #173d68; font-variant-numeric: tabular-nums; }
+.cp-p6 .cp-explorer-periods { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.cp-p6 .cp-explorer-periods li { display: grid; gap: 1px; padding: 2px 6px; border: 1px solid #d8e0e9; border-radius: 3px; background: #fbfcfe; font-size: 8.5px; }
+.cp-p6 .cp-explorer-periods strong,
+.cp-p6 .cp-explorer-periods em { font-variant-numeric: tabular-nums; }
+.cp-p6 .cp-explorer-periods em { color: #66788c; font-style: normal; }
+.cp-p6 .cp-explorer-unknown,
+.cp-p6 .cp-explorer-superseded { color: #a0704a; }
+.cp-p6 .cp-explorer-hint { margin: 0; color: #718096; font-size: 9px; line-height: 1.5; }
+.cp-p6 .cp-explorer-warnings { margin: 0; padding: 4px 9px 4px 18px; border: 1px solid #e7d8b6; background: #fdf8ec; color: #7a5b12; font-size: 9px; line-height: 1.6; }
+.cp-p6 .cp-explorer-empty { display: grid; flex: 1 1 auto; place-content: center; padding: 10px; color: #6a7789; font-size: 9.5px; text-align: center; }
+.cp-p6 .cp-explorer-foot { display: flex; justify-content: space-between; gap: 8px; padding: 4px 9px; border-top: 1px solid #d8e0e9; background: #f7f9fc; color: #718096; font-size: 8.5px; }
+.cp-p6 .cp-explorer-foot [data-explorer-basis-scope] { color: #46586d; }
+@media (max-width: 1100px) { .cp-p6 .cp-resource-layout { grid-template-columns: minmax(0, 1fr); } .cp-p6 .cp-explorer-pane { min-height: 220px; } }
+@media (max-width: 720px) { .cp-p6 .cp-explorer-column-list { grid-template-columns: 1fr; } .cp-p6 .cp-explorer-row { grid-template-columns: 1fr 1fr; } }
+
+/* ---------------------------------------------------------------------------
+   Page Setup dialog (Help v26 p.111 "Page Setup dialog box": the button
+   contract at pages.txt 33747-33756, the Page tab at 33759-33783, and the
+   Margins tab at 33101-33109). The read-out lines are the
+   displays Help names - "Width: Displays the width of the selected paper size",
+   "Height: …" and the printed size the scaling resolves to - and the sample is
+   Help's "Sample: Shows how the selected margins will appear on the printed
+   page", drawn from the same numbers rather than from a picture.
+--------------------------------------------------------------------------- */
+.cp-dialog-readout { display: flex; align-items: center; gap: 8px; margin: 4px 0; font-size: 12px; }
+.cp-dialog-readout > span { min-width: 96px; color: var(--cp-muted, #64748b); }
+.cp-dialog-readout output { font-weight: 600; }
+.cp-dialog-scaling { margin-bottom: 6px; }
+.cp-dialog-scaling[aria-disabled="true"] { opacity: .62; }
+.cp-dialog-inline-field { display: flex; align-items: center; gap: 6px; margin-inline-start: 22px; margin-block: 2px; }
+.cp-dialog-inline-field > span { font-size: 12px; color: var(--cp-muted, #64748b); }
+.cp-dialog-inline-field input { width: 74px; }
+.cp-dialog-inline-field input:disabled { background: #f4f6f9; }
+.cp-dialog-aside { font-size: 11px; color: var(--cp-muted, #64748b); }
+.cp-page-sample {
+  position: relative;
+  height: 118px;
+  width: auto;
+  max-width: 100%;
+  aspect-ratio: var(--cp-page-sample-ratio, 1.414);
+  margin: 6px 0;
+  border: 1px solid var(--cp-ui-border, #cbd5e1);
+  background: #fff;
+}
+.cp-page-sample-text {
+  position: absolute;
+  background: rgba(23, 105, 170, .16);
+  border: 1px dashed var(--cubi-engineering-blue, #1769aa);
+}
+
+/* ---------------------------------------------------------------------------
+   Page Setup Header/Footer bands (Help v26 pages.txt:32468-32474, :31594-31600,
+   and the two distances on the Margins tab at :33105-33106, :33124-33125).
+   Two separate concerns live here. The sample strip is a display inside the
+   dialog: it shows where the band sits on the sheet, in the same percentage
+   geometry as the printed area, and is marked when the band crosses the text
+   margin. The printed band itself is a node applyPageSetupBands writes into
+   document.body; its position and height come from the generated rules in the
+   page-setup style element, so nothing below repeats a stored number - only
+   typography, the row of sections, and the divider rules Help's
+   "Show Section Divider Lines" authors. On screen the nodes are hidden because
+   a band belongs to the sheet, not to the workspace.
+--------------------------------------------------------------------------- */
+.cp-page-sample-band {
+  position: absolute;
+  inset-inline: 8%;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  gap: 0;
+  padding-inline: 2px;
+  font-size: 7px;
+  line-height: 1;
+  white-space: nowrap;
+  color: #0f172a;
+  background: rgba(23, 105, 170, .30);
+  border: 1px solid var(--cubi-engineering-blue, #1769aa);
+  pointer-events: none;
+}
+.cp-page-sample-band[hidden] { display: none; }
+/* A band placed on one sheet is in the flow of the content, not pinned to the edge. */
+.cp-page-sample-band[data-page-setup-band-placement="flow"] {
+  border-style: dashed;
+  background: rgba(23, 105, 170, .16);
+}
+.cp-page-sample-band[data-page-setup-band-overlaps="true"] {
+  border-color: #b42318;
+  background: rgba(180, 35, 24, .18);
+  color: #7a1a12;
+}
+.cp-dialog-band-section > span { color: var(--cp-muted, #64748b); }
+
+@media screen {
+  [data-cubi-print-band] { display: none; }
+}
+@media print {
+  .cp-print-band {
+    align-items: center;
+    overflow: hidden;
+    font-size: 10pt;
+    line-height: 1.25;
+    color: #111;
+  }
+  .cp-print-band-section {
+    flex: 1 1 0;
+    min-width: 0;
+    padding-inline: 2mm;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .cp-print-band[data-cubi-print-dividers="on"] .cp-print-band-section + .cp-print-band-section {
+    border-inline-start: 0.5pt solid #1f2937;
+  }
+  /* The band shares the page with the sheet the workspace prints; a body that clips would drop it. */
+  body { overflow: visible; }
+}
+
+/* ---------------------------------------------------------------------- */
+/* CB-31 — File > Page Setup, Options tab (Help pages.txt:33649-33682).   */
+/* The Options tab steers the print through render-time DOM stamps only:   */
+/* pageSetupCss stays byte-identical, so the downloaded report - whose     */
+/* generated DOM never carries these stamps - prints exactly as its        */
+/* generator emits it. The dialog stores choices; the shell stamps the     */
+/* panes it renders; these rules are the whole print effect.               */
+/* ---------------------------------------------------------------------- */
+@media print {
+  /* "Mark to include … on the printed layout" (`:33661-33677`): a pane the
+     author cleared prints nothing. The stamp is on the pane root, so the
+     pane's own subtree leaves the flow with it. */
+  [data-print-include="off"] { display: none !important; }
+  /* Grid Lines (`:33663`): clearing the mark takes the dotted Gantt grid and
+     the sight lines out and drops the table's cell rules to transparent -
+     the bars and the text stay exactly where they are. */
+  #workspace[data-cubi-print-grid="off"] .cp-gantt-grid,
+  #workspace[data-cubi-print-grid="off"] .cp-gantt-sight-lines { display: none !important; }
+  #workspace[data-cubi-print-grid="off"] #cp-activity-grid thead th {
+    border-bottom-color: transparent;
+    border-inline-end-color: transparent;
+  }
+  #workspace[data-cubi-print-grid="off"] #cp-activity-grid tbody td {
+    border-bottom-color: transparent;
+    border-inline-end-color: transparent;
+  }
+  /* "Break Page Every Group: Mark to start a new page each time the group
+     changes in the printed layout" (`:33680-33681`). A forced break at the
+     top of a sheet is ignored per CSS-BREAK §4.1, so the first group's
+     stamp cannot open an empty sheet. */
+  [data-cubi-print-break-groups] [data-print-group-break="first"] {
+    break-before: page;
+    page-break-before: always;
+  }
+  /* The break above only lands if the sheet can fragment at all, and a clipped box cannot: every
+     box between the sheet and the table's rows is a screen scroller, `overflow: hidden` with a
+     viewport-sized height (`.cp-p6 .cp-p6-split`, `.cp-p6-primary`, `.cp-p6-body`, `.cp-p6-shell`,
+     `.cp-p6-workspace`, `.cp-main`, `#cp-activity-grid`, `.cp-table-wrap`). Chrome's print pass
+     painted all seven groups on one sheet while those boxes held, whatever the row said. Released
+     for print only, and only while the mark is on - measured on the served build: the same marked
+     print goes from 2 sheets to 7, one per group, and a print without the stamp keeps the geometry
+     the CB-29/30 bands were witnessed on. `display` is untouched on purpose: `.cp-p6-split` is
+     `display: grid !important` for the schedule view, and a release that had to out-shout it
+     stacked the panes and moved the board onto the table's first sheet. */
+  #workspace[data-cubi-print-break-groups] .cp-p6-workspace,
+  #workspace[data-cubi-print-break-groups] .cp-p6-shell,
+  #workspace[data-cubi-print-break-groups] .cp-p6-body,
+  #workspace[data-cubi-print-break-groups] .cp-main,
+  #workspace[data-cubi-print-break-groups] .cp-p6-primary,
+  #workspace[data-cubi-print-break-groups] .cp-p6-split,
+  #workspace[data-cubi-print-break-groups] #cp-activity-grid,
+  #workspace[data-cubi-print-break-groups] .cp-table-wrap {
+    overflow: visible;
+    height: auto;
+    max-height: none;
+  }
+  /* "If you display the Activity Network Diagram on the top part of the
+     layout, Trace logic will print on the following page" (`:33676-33677`). */
+  [data-print-break-before="page"] {
+    break-before: page;
+    page-break-before: always;
+  }
+  /* All Columns (`:33662`): "Mark to include all columns on the printed layout" is a claim about the
+     sheet, and three screen rules stood between the added columns and it. Measured on the served build
+     against the real PDF text (session probe `cb31-columns-probe4.mjs`, scoring every print-only column
+     that has a paper-readable value, not one token from the set): untouched, 2 of 7 reachable columns
+     land. (1) The table is `width: max-content; table-layout: fixed` (`:6093`), so the columns the mark
+     adds keep the screen's column geometry however wide they need. (2) It sits in a 666 px scroll window
+     and a clipped box does not paint past its client edge for print any more than it fragments vertically -
+     releasing `#cp-activity-grid` and `.cp-table-wrap` alone reaches 5 of 7. (3) The pane is still handed
+     half the sheet: `.cp-p6 .cp-p6-split` is `grid-template-columns: minmax(0, var(--cp-split-table, 52%))
+     4px ...`, and A4 landscape at the Page tab's 10 mm margins is about 1047 CSS px of content box
+     against a 1246 px table, so the track goes to a single column and the print-only state's type scale
+     is capped at 9 px over 2 px 3 px padding. At the resulting 1093 px all 7 columns reach the paper and
+     the document stays two sheets. Panes print one below the other in that state, which is the order
+     Help's own print model uses ("If you display the Activity Network Diagram on the top part of the
+     layout, Trace logic will print on the following page", `:33676-33677`). Every selector is keyed on
+     `:has(.cp-print-only-column)`: a print without the mark - CB-29/30's bands, S17's group breaks, and
+     the shipped defaults (`PAGE_SETUP_PRINT_DEFAULTS.allColumns = false`) - keeps the geometry it was
+     witnessed on, and the cap only ever shrinks a layout's own `--cp-p6-font-size`, never raises it. */
+  #workspace:has(.cp-print-only-column) #cp-activity-grid table {
+    width: auto;
+    table-layout: auto;
+  }
+  #workspace:has(.cp-print-only-column) .cp-p6-split {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  #workspace:has(.cp-print-only-column) #cp-activity-grid {
+    width: 100%;
+    max-width: none;
+    overflow: visible;
+  }
+  #workspace:has(.cp-print-only-column) #cp-activity-grid .cp-table-wrap {
+    overflow: visible;
+    width: auto;
+    max-width: none;
+  }
+  #workspace:has(.cp-print-only-column) #cp-activity-grid table {
+    font-size: min(9px, var(--cp-p6-font-size, 10.5px));
+  }
+  #workspace:has(.cp-print-only-column) #cp-activity-grid th,
+  #workspace:has(.cp-print-only-column) #cp-activity-grid td {
+    padding: 2px 3px;
+  }
+  /* The Timescale Start/Finish window (`:33654-33658`): the twin Gantt boards
+     swap by media - the printed one is the board recomputed against the
+     window, and none of the screen board's controls print. */
+  .cp-gantt-screen-layer { display: none !important; }
+  .cp-gantt-print-layer .cp-gantt-toolbar,
+  .cp-gantt-print-layer .cp-gantt-legend { display: none !important; }
+}
+@media screen {
+  /* All Columns (`:33662`): the print-only column cells live in the DOM so
+     the print can widen the table, but on screen the table shows exactly the
+     columns the author chose. */
+  .cp-print-only-column { display: none; }
+  /* The windowed board's printed twin never shows on screen. */
+  .cp-gantt-print-layer { display: none; }
+}

@@ -2143,6 +2143,68 @@ def test_level_of_effort_and_wbs_summary_schedule_end_to_end(tmp_path):
     fixture["connection"].close()
 
 
+def test_wbs_summary_constraint_fails_closed_at_composition(tmp_path):
+    """The other half of the same Help sentence as the Level of Effort case above.
+
+    "You cannot apply constraints to Level of Effort and WBS Summary activities" (Ch.5,
+    printed page 6 of 68, PDF page 200). The write API already refuses the constraint for
+    both types, so this asserts the snapshot seam independently: a summary constraint
+    that reached the store by another path -- a row persisted before that rule existed --
+    must stop publication rather than silently roll the summary up around a fixed date.
+    """
+
+    fixture = _fixture(tmp_path)
+    app = fixture["app"]
+    scope = fixture["scope"]
+    for activity in (
+        {"activity_id": "P2", "duration_value": "2"},
+        {
+            "activity_id": "WBS-C",
+            "duration_value": "0",
+            "activity_type": ActivityType.WBS_SUMMARY.value,
+        },
+    ):
+        status, _ = _request(
+            app,
+            "POST",
+            "/api/projects/p1/p6/activities",
+            {
+                "contract_version": "p6-activity-master-api.v1",
+                "name": activity["activity_id"],
+                "duration_unit": "working-day",
+                "wbs_id": "W-ROOT",
+                **activity,
+            },
+        )
+        assert status == "201 Created"
+    fixture["constraint_repo"].save(
+        ConstraintMaster(
+            scope=scope,
+            constraint_id="CON-WBS",
+            activity_id="WBS-C",
+            constraint_type=ConstraintType.START_NO_LATER_THAN,
+            constraint_date=date(2026, 11, 10),
+        )
+    )
+
+    settings_status, _ = _save_settings(
+        app,
+        options=ScheduleOptions(data_date=date(2026, 11, 2)),
+        project_start=date(2026, 11, 2),
+    )
+    assert settings_status == "201 Created"
+    publication_status, error = _request(
+        app,
+        "POST",
+        "/api/projects/p1/p6/schedule/snapshots",
+        {"contract_version": "p6-schedule-snapshot-api.v1", "timezone": "UTC"},
+    )
+    assert publication_status == "400 Bad Request"
+    assert "WBS_SUMMARY_CONSTRAINT_UNSUPPORTED:WBS-C" in error["code"]
+    assert fixture["snapshot_repo"].list(scope) == ()
+    fixture["connection"].close()
+
+
 def test_level_of_effort_constraint_fails_closed_at_composition(tmp_path):
     fixture = _fixture(tmp_path)
     app = fixture["app"]
@@ -2750,6 +2812,132 @@ def test_composer_rejects_resource_assignments_on_milestones(
         match="MILESTONE_RESOURCE_ASSIGNMENT_UNSUPPORTED:M-1:AS-M",
     ):
         fixture["composer"].compose(scope, snapshot_id="SNAP-MILESTONE")
+
+
+def test_composer_refuses_a_driving_resource_assignment_on_a_wbs_summary(tmp_path):
+    """Help Ch.5, "Define activity types", printed page 6 of 68 (PDF page 200).
+
+    "You cannot assign resources that drive activity dates to WBS summary activities."
+    A WBS Summary's dates are the rollup of its members, so a driving assignment has no
+    dates of its own to drive: the snapshot would carry a claim the product says cannot
+    exist. The refusal is at composition, so the stored row is left intact for the
+    owner to change rather than being deleted or rewritten by the scheduler.
+    """
+
+    fixture = _fixture(tmp_path)
+    app = fixture["app"]
+    scope = fixture["scope"]
+
+    status, _ = _request(
+        app,
+        "POST",
+        "/api/projects/p1/p6/activities",
+        {
+            "contract_version": "p6-activity-master-api.v1",
+            "activity_id": "WBS-1",
+            "name": "Work summary",
+            "duration_value": "0",
+            "duration_unit": DurationUnit.WORKING_DAY.value,
+            "activity_type": ActivityType.WBS_SUMMARY.value,
+            "wbs_id": "W-ROOT",
+        },
+    )
+    assert status == "201 Created"
+
+    fixture["resource_assignments"].upsert(
+        P6ResourceAssignment(
+            scope=scope,
+            assignment_id="AS-DRIVE",
+            activity_id="WBS-1",
+            resource_id="RES-1",
+            units=Decimal("4"),
+            unit="labor-unit",
+            is_driving=True,
+        )
+    )
+    fixture["connection"].commit()
+
+    settings_status, _ = _save_settings(
+        app,
+        options=ScheduleOptions(data_date=date(2026, 11, 2)),
+        project_start=date(2026, 11, 2),
+    )
+    assert settings_status == "201 Created"
+
+    with pytest.raises(
+        ScheduleInputCompositionError,
+        match="WBS_SUMMARY_DRIVING_RESOURCE_UNSUPPORTED:WBS-1:AS-DRIVE",
+    ):
+        fixture["composer"].compose(scope, snapshot_id="SNAP-WBS-DRIVING")
+
+    # The refusal is a gate, not a repair: the persisted row is still there, still
+    # driving, and the owner can remove it through the assignment API it came from.
+    stored = fixture["resource_assignments"].get(scope, "AS-DRIVE")
+    assert stored is not None and stored.is_driving is True
+
+
+@pytest.mark.parametrize(
+    "driving_flag",
+    [False, None],
+    ids=["nondriving", "legacy-unresolved"],
+)
+def test_composer_keeps_a_wbs_summary_assignment_that_does_not_claim_to_drive(
+    tmp_path, driving_flag
+):
+    """The other two values of the flag are not this clause's business.
+
+    A nondriving assignment is what Help permits on a summary, and a NULL flag on a
+    legacy row is an absence rather than an assertion that the assignment drives --
+    the repository's own comment says never to infer a driving role, so the composer
+    may not coerce it into True either. Neither blocks the snapshot, and neither can
+    reach the calculation: assignment facts are only built for Resource Dependent
+    activities, which is the same exclusion Ch.6 index 302 states for leveling.
+    """
+
+    fixture = _fixture(tmp_path)
+    app = fixture["app"]
+    scope = fixture["scope"]
+
+    status, _ = _request(
+        app,
+        "POST",
+        "/api/projects/p1/p6/activities",
+        {
+            "contract_version": "p6-activity-master-api.v1",
+            "activity_id": "WBS-1",
+            "name": "Work summary",
+            "duration_value": "0",
+            "duration_unit": DurationUnit.WORKING_DAY.value,
+            "activity_type": ActivityType.WBS_SUMMARY.value,
+            "wbs_id": "W-ROOT",
+        },
+    )
+    assert status == "201 Created"
+    fixture["resource_assignments"].upsert(
+        P6ResourceAssignment(
+            scope=scope,
+            assignment_id="AS-SUM",
+            activity_id="WBS-1",
+            resource_id="RES-1",
+            units=Decimal("4"),
+            unit="labor-unit",
+            is_driving=driving_flag,
+        )
+    )
+    fixture["connection"].commit()
+    settings_status, _ = _save_settings(
+        app,
+        options=ScheduleOptions(data_date=date(2026, 11, 2)),
+        project_start=date(2026, 11, 2),
+    )
+    assert settings_status == "201 Created"
+
+    snapshot = fixture["composer"].compose(scope, snapshot_id="SNAP-WBS-KEPT")
+    summary = next(item for item in snapshot.activities if item.id == "WBS-1")
+    assert summary.activity_type is ActivityType.WBS_SUMMARY
+    assert [
+        fact.assignment_id for fact in snapshot.resource_dependent_assignment_facts
+    ] == []
 
 
 def test_project_schedule_settings_require_a_stored_project_calendar(tmp_path):

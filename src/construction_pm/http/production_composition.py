@@ -4,7 +4,11 @@ import os
 import sqlite3
 from typing import Callable, Mapping
 
-from construction_pm.application.authorization import AuthorizationContext, AuthorizationPolicy
+from construction_pm.application.authorization import (
+    AuthorizationContext,
+    AuthorizationPolicy,
+    RoleBasedAuthorizationPolicy,
+)
 from construction_pm.calendar_exception_repository import CalendarExceptionRepository
 from construction_pm.calendar_master_repository import CalendarMasterRepository
 from construction_pm.calendar_snapshot_repository import CalendarSnapshotRepository
@@ -18,6 +22,7 @@ from construction_pm.backend_p0.schedule_query import ScheduleQueryAPI, Schedule
 from construction_pm.activity_master_repository import (
     ActivityMasterRepository,
     PostgresActivityMasterRepository,
+    persisted_activity_count,
 )
 from construction_pm.activity_progress_history import ActivityProgressHistoryRepository
 from construction_pm.backend_p0.transactions import TransactionManager
@@ -72,6 +77,7 @@ from construction_pm.p6_financial_period_calendar_api import (
 from construction_pm.p6_issue_api import P6IssueAPI
 from construction_pm.p6_activity_step_api import P6ActivityStepReadAPI
 from construction_pm.document_api import DocumentAPI
+from construction_pm.external_application_api import ExternalApplicationAPI
 from construction_pm.budget_api import BudgetAPI
 from construction_pm.cost_api import CostAPI
 from construction_pm.risk_api import RiskAPI
@@ -117,6 +123,16 @@ from construction_pm.tracking_read_model import (
     TrackingSources,
 )
 from construction_pm.p6_resource_assignment_repository import P6ResourceAssignmentRepository
+from construction_pm.p6_resource_assignment_repository import (
+    P6ResourceAssignmentPeriodRepository,
+)
+from construction_pm.p6_role_repository import P6RoleRepository
+from construction_pm.p6_role_dictionary_repository import P6RoleDictionaryRepository
+from construction_pm.resource_explorer import (
+    ResourceExplorerAPI,
+    ResourceExplorerService,
+    ResourceExplorerSources,
+)
 from construction_pm.p6_resource_master_repository import P6ResourceRepository
 from construction_pm.schedule_calculation_context_repository import CalculationContextRepository
 from construction_pm.schedule_input_snapshot_repository import ScheduleInputSnapshot, ScheduleInputSnapshotRepository
@@ -147,15 +163,29 @@ from construction_pm.http.global_change_definition_routes import (
     GlobalChangeDefinitionHttpRoutes,
 )
 from construction_pm.tracking_layout_api import TrackingLayoutService
-from construction_pm.tracking_layout_persistence import SQLiteTrackingLayoutStore
+from construction_pm.tracking_layout_persistence import (
+    PostgresTrackingLayoutStore,
+    SQLiteTrackingLayoutStore,
+)
 from construction_pm.http.tracking_layout_routes import TrackingLayoutHttpRoutes
+from construction_pm.http.project_remote_exchange_routes import RemoteExchangeHttpRoutes
 from construction_pm.leveling_log_api import LevelingLogService
-from construction_pm.leveling_log_persistence import SQLiteLevelingLogStore
+from construction_pm.leveling_log_persistence import (
+    PostgresLevelingLogStore,
+    SQLiteLevelingLogStore,
+)
+from construction_pm.portfolio_selection_persistence import (
+    SQLitePortfolioSelectionStore,
+)
 from construction_pm.summarize_persistence import SQLiteProjectSummaryStore
+from construction_pm.summarize_postgres import PostgresProjectSummaryStore
 from construction_pm.http.leveling_log_routes import LevelingLogHttpRoutes
 from construction_pm.apply_actuals_api import ApplyActualsService
 from construction_pm.apply_actuals_persistence import SQLiteApplyActualsRunStore
 from construction_pm.http.apply_actuals_routes import ApplyActualsHttpRoutes
+from construction_pm.project_checker_api import ProjectCheckerService
+from construction_pm.project_checker_persistence import SQLiteProjectCheckerRunStore
+from construction_pm.http.project_checker_routes import ProjectCheckerHttpRoutes
 from construction_pm.http.update_progress_routes import UpdateProgressHttpRoutes
 from construction_pm.update_progress_api import UpdateProgressService, facts_from_schedule_data
 from construction_pm.update_progress_persistence import SQLiteUpdateProgressRunStore
@@ -170,10 +200,10 @@ from construction_pm.p6_financial_period_repository import (
 )
 
 
-def _global_change_backend(
+def _register_backend(
     activities: ActivityMasterRepository | None,
 ) -> tuple[str, object] | None:
-    """Which engine can carry the Global Change family, and on which connection.
+    """Which engine can carry a persisted document register, and on which connection.
 
     ``("sqlite", connection)`` for the preview slice, ``("postgres", connection)`` for
     the deployment, ``None`` for anything else. A window that can list activities but
@@ -185,6 +215,12 @@ def _global_change_backend(
     because the deployment hands repositories a request-scoped proxy whose target is
     bound per request, so no ``isinstance`` test on the connection can tell a database
     dialect at composition time.
+
+    This is one rule for four families -- the Global Change engine and its saved
+    specifications, the tracking-layout register (TRK-002) and the leveling-log
+    register (SCH-005) -- because all four store documents on the connection the
+    authoritative Activity Master already uses, and a register that cannot write inside
+    the request transaction is worse than an unmounted one.
     """
 
     if activities is None:
@@ -197,6 +233,20 @@ def _global_change_backend(
     if isinstance(activities, PostgresActivityMasterRepository):
         return ("postgres", connection)
     return None
+
+
+def _global_change_backend(
+    activities: ActivityMasterRepository | None,
+) -> tuple[str, object] | None:
+    """The Global Change family's engine decision; the rule is :func:`_register_backend`.
+
+    Kept as the name UTIL-001's composition tests import, and as the place that
+    family's reasoning is documented. It delegates: no second copy of the decision
+    exists, so a window cannot disagree with the register beside it about which
+    engines are mountable.
+    """
+
+    return _register_backend(activities)
 
 
 def _build_global_change_routes(
@@ -299,20 +349,34 @@ def _build_tracking_layout_routes(
     audit_recorder: CentralAuditRecorder | None,
     clock: Clock | None,
 ) -> TrackingLayoutHttpRoutes | None:
-    """Mount the tracking-layout register, or not at all.
+    """Mount the tracking-layout register on whichever engine the deployment runs.
 
-    A saved layout is a persisted document, so the family needs the same
-    transactional SQLite connection the activity master uses. A deployment wired
-    with some other activity repository gets ``None`` here: the routes are absent
-    and answer 404 through the lifecycle router, rather than pretending a layout
-    was saved. ``initialize`` is ``IF NOT EXISTS``, so a restart is a no-op.
+    A saved layout is a persisted document, so the family needs the same transactional
+    connection the activity master uses -- which is what :func:`_register_backend`
+    decides. Both engines now satisfy it: the SQLite repository of the preview slice,
+    and ``PostgresActivityMasterRepository`` on the deployment, where the store joins
+    the request transaction through ``register_transaction.transaction_scope`` and the
+    request boundary stays the only committer.
+
+    A deployment wired with some other activity repository still gets ``None``: the
+    routes are absent and answer 404 through the lifecycle router, rather than
+    pretending a layout was saved. Only the SQLite branch calls ``initialize`` here --
+    boot has to stay DDL-free and the request connection is not even bound at
+    composition time, so the PostgreSQL relations arrive with ``deployment/migrations``
+    step 49.
     """
 
-    connection = getattr(activities, "connection", None)
-    if activities is None or not isinstance(connection, sqlite3.Connection):
+    backend = _register_backend(activities)
+    if backend is None:
         return None
-    store = SQLiteTrackingLayoutStore(connection)
-    store.initialize()
+    engine, connection = backend
+    if engine == "sqlite":
+        store: SQLiteTrackingLayoutStore | PostgresTrackingLayoutStore = (
+            SQLiteTrackingLayoutStore(connection)  # type: ignore[arg-type]
+        )
+        store.initialize()
+    else:
+        store = PostgresTrackingLayoutStore(connection)
     return TrackingLayoutHttpRoutes(
         service=TrackingLayoutService(
             store=store, clock=clock, audit_recorder=audit_recorder
@@ -324,25 +388,85 @@ def _build_tracking_layout_routes(
     )
 
 
+def _build_remote_exchange_routes(
+    *,
+    lifecycle_api: ProjectLifecycleAPI,
+    p6_interchange_api: P6InterchangeAPI | None,
+    administration_api: AdministrationAPI | None,
+    audit_recorder: CentralAuditRecorder | None,
+    authorization_policy: RoleBasedAuthorizationPolicy | None,
+    clock: Clock | None,
+) -> RemoteExchangeHttpRoutes | None:
+    """The Ch.13 check-out / check-in wizard, on the two authorities it already owes.
+
+    UTIL-002c adds no store, so unlike the tracking-layout register there is no engine question
+    here: the wizard reads its open-project answer and its exclusive lease from the lifecycle API,
+    and serialises the payload through the interchange API that File > Import/Export already uses.
+    Without that API there is nothing for Finish to do, so the family is absent rather than mounted
+    half way -- the same posture as every other optional family, and the routes keep their own
+    ``INTERCHANGE_UNAVAILABLE`` answer for a deployment that loses the seam later.
+    """
+
+    if p6_interchange_api is None:
+        return None
+    return RemoteExchangeHttpRoutes(
+        sessions=lifecycle_api,
+        interchange_api=p6_interchange_api,
+        administration_api=administration_api,
+        authorization_policy=authorization_policy,
+        audit_recorder=audit_recorder,
+        clock=clock,
+    )
+
+
+def _build_portfolio_selection_store(
+    *, activities: ActivityMasterRepository | None
+) -> SQLitePortfolioSelectionStore | None:
+    """Where a session's current portfolio is remembered, or ``None`` without SQLite.
+
+    ENG-KEY-K013 (File > Select Project Portfolio) stores one preference row per session, so
+    it joins the same transactional connection the activity master uses; a portfolio that one
+    worker remembers and the next forgets would narrow ``GET /api/projects`` unpredictably.
+    ``None`` is a real answer: the picker still lists the derived portfolios, the read says
+    ``persisted=false``, and the write refuses instead of pretending.
+    """
+
+    connection = getattr(activities, "connection", None)
+    if not isinstance(connection, sqlite3.Connection):
+        return None
+    store = SQLitePortfolioSelectionStore(connection)
+    store.initialize()
+    return store
+
+
 def _build_leveling_log_service(
     *,
     activities: ActivityMasterRepository | None,
     audit_recorder: CentralAuditRecorder | None,
     clock: Clock | None,
 ) -> LevelingLogService | None:
-    """The leveling register's service, or ``None`` when the deployment has no SQLite.
+    """The leveling register's service on either engine, or ``None`` when neither is wired.
 
     Like the tracking-layout register, a recorded leveling run is a persisted document,
-    so it joins the same transactional connection the activity master uses. Returning
-    ``None`` is a real answer: the provider then runs with no recorder, the schedule
-    behaves exactly as it did before SCH-005, and the log routes are absent.
+    so it joins the same transactional connection the activity master uses --
+    :func:`_register_backend`'s decision, shared so the two registers cannot disagree
+    about which deployment they mount on. Returning ``None`` is still a real answer for
+    an unrecognised repository: the provider then runs with no recorder, the schedule
+    behaves exactly as it did before SCH-005, and the log routes are absent rather than
+    accepting a record nothing saved.
     """
 
-    connection = getattr(activities, "connection", None)
-    if activities is None or not isinstance(connection, sqlite3.Connection):
+    backend = _register_backend(activities)
+    if backend is None:
         return None
-    store = SQLiteLevelingLogStore(connection)
-    store.initialize()
+    engine, connection = backend
+    if engine == "sqlite":
+        store: SQLiteLevelingLogStore | PostgresLevelingLogStore = (
+            SQLiteLevelingLogStore(connection)  # type: ignore[arg-type]
+        )
+        store.initialize()
+    else:
+        store = PostgresLevelingLogStore(connection)
     return LevelingLogService(
         store=store, clock=clock, audit_recorder=audit_recorder
     )
@@ -352,24 +476,34 @@ def _build_project_summary_store(
     *,
     activities: ActivityMasterRepository | None,
     wbs: WBSMasterRepository | None,
-) -> SQLiteProjectSummaryStore | None:
-    """Tools > Summarize's register, or ``None`` when this deployment has no SQLite.
+) -> SQLiteProjectSummaryStore | PostgresProjectSummaryStore | None:
+    """Tools > Summarize's register on either engine, or ``None`` when neither is wired.
 
     The summary rollup is stored data, so it joins the transactional connection the masters already
     use — the activity master's, because that is the one the leveling register documents, with the
     WBS master's as the fallback for a composition that wires the tree without the activity
-    repository. ``None`` is a real answer, stated the way ``_build_leveling_log_service`` states it:
-    the route then refuses a run with ``SUMMARIZE_STORE_UNAVAILABLE`` instead of showing values
-    nothing saved.
+    repository. ``None`` is a real answer for an unrecognised repository: the route then refuses a
+    run with ``SUMMARIZE_STORE_UNAVAILABLE`` instead of showing values nothing saved.
+
+    The PostgreSQL half is what retires the 503. Help's whole sentence for the command is that it
+    "saves the new summary values to the project database", and the deployment runs on PostgreSQL,
+    so the register needs a PostgreSQL twin (``summarize_postgres``); its tables arrive through
+    migration step 57 rather than through composition, exactly as the tracking-layout and
+    leveling-log registers' did, which is why only the SQLite store is ``initialize()``d here.
     """
 
-    for repository in (activities, wbs):
-        connection = getattr(repository, "connection", None)
-        if isinstance(connection, sqlite3.Connection):
-            store = SQLiteProjectSummaryStore(connection)
-            store.initialize()
-            return store
-    return None
+    backend = _register_backend(activities) or _register_backend(wbs)
+    if backend is None:
+        return None
+    engine, connection = backend
+    if engine == "sqlite":
+        store: SQLiteProjectSummaryStore | PostgresProjectSummaryStore = (
+            SQLiteProjectSummaryStore(connection)  # type: ignore[arg-type]
+        )
+        store.initialize()
+    else:
+        store = PostgresProjectSummaryStore(connection)
+    return store
 
 
 def _build_leveling_log_routes(
@@ -594,6 +728,44 @@ def _build_comparisons_routes(
     )
 
 
+def _build_project_checker_routes(
+    *,
+    activities: ActivityMasterRepository | None,
+    lifecycle_api: ProjectLifecycleAPI,
+    administration_api: AdministrationAPI | None,
+    audit_recorder: CentralAuditRecorder | None,
+    clock: Clock | None,
+) -> ProjectCheckerHttpRoutes | None:
+    """Mount the Project Checker, or not at all.
+
+    The tool reads the stored project and writes only its own report, so it needs the same
+    SQLite connection the Activity Master uses -- the register families all bind there, and Help
+    index 453 treats SQLite as exactly the backend where any user may run the checker. On a
+    Postgres deployment the builder returns ``None``, the namespace 404s through the lifecycle
+    router, and the Admin-Superuser branch Help describes for Oracle, MS SQL and Cloud Connect is
+    the half that has no code yet; that is stated in the unit audit rather than faked here.
+    """
+
+    if activities is None:
+        return None
+    connection = getattr(activities, "connection", None)
+    if not isinstance(connection, sqlite3.Connection):
+        return None
+    store = SQLiteProjectCheckerRunStore(connection)
+    store.initialize()
+    return ProjectCheckerHttpRoutes(
+        service=ProjectCheckerService(
+            connection=connection,
+            store=store,
+            **({"clock": clock.now} if clock is not None else {}),
+        ),
+        sessions=lifecycle_api,
+        administration_api=administration_api,
+        audit_recorder=audit_recorder,
+        clock=clock,
+    )
+
+
 def build_project_lifecycle_wsgi_app(
     *,
     lifecycle_api: ProjectLifecycleAPI,
@@ -651,9 +823,15 @@ def build_project_lifecycle_wsgi_app(
     p6_issue_api: P6IssueAPI | None = None,
     p6_activity_step_api: P6ActivityStepReadAPI | None = None,
     document_api: DocumentAPI | None = None,
+    external_application_api: ExternalApplicationAPI | None = None,
     tracking_read_api: TrackingReadAPI | None = None,
     tracking_resource_assignment_repository: P6ResourceAssignmentRepository | None = None,
     tracking_resource_repository: P6ResourceRepository | None = None,
+    tracking_resource_period_repository: P6ResourceAssignmentPeriodRepository | None = None,
+    tracking_role_repository: P6RoleRepository | None = None,
+    tracking_role_dictionary_repository: P6RoleDictionaryRepository | None = None,
+    tracking_resource_security: object | None = None,
+    resource_explorer_api: ResourceExplorerAPI | None = None,
     budget_api: BudgetAPI | None = None,
     cost_api: CostAPI | None = None,
     threshold_api: ThresholdAPI | None = None,
@@ -708,6 +886,16 @@ def build_project_lifecycle_wsgi_app(
     metrics_export: MetricsExportService | None = None,
     environment: Mapping[str, str] | None = None,
     operational_endpoints: bool = True,
+    # The authorization server needs the identity service that owns the session
+    # behind the cookie, so a deployment that has no identity gets no OAuth surface
+    # rather than one that answers every request with a refusal.
+    identity_service: object | None = None,
+    oauth_service: object | None = None,
+    # The hosted MCP connector needs the Gateway the deployment composed, because a
+    # session must invoke the same capabilities the native assistant does. With no
+    # gateway there is no /api/mcp at all rather than one that refuses every request.
+    mcp_gateway: object | None = None,
+    mcp_project_access: object | None = None,
 ) -> ProjectLifecycleWsgiApp:
     """Compose the production-facing lifecycle WSGI seam.
 
@@ -765,6 +953,17 @@ def build_project_lifecycle_wsgi_app(
         calculation_context_repository=calculation_context_repository,
         leveling_input_resolver=leveling_input_resolver,
         cost_inputs_resolver=cost_inputs_resolver,
+        # SCH-006's stored half. A single aggregate read per answered query, bound to
+        # the same scope predicate the snapshot was composed from, and absent whenever
+        # no Activity Master is wired — which the served document then reports as an
+        # unmeasured stored side rather than a zero.
+        stored_activity_counter=(
+            None
+            if activity_master_repository is None
+            else lambda scope: persisted_activity_count(
+                activity_master_repository, scope
+            )
+        ),
         leveling_recorder=(
             None if leveling_log_service is None else leveling_log_service.sink
         ),
@@ -821,6 +1020,27 @@ def build_project_lifecycle_wsgi_app(
                 ),
             ),
             authorization_policy,
+        )
+    if resource_explorer_api is None and (
+        tracking_resource_repository is not None
+        or tracking_resource_assignment_repository is not None
+        or tracking_role_repository is not None
+    ):
+        # The Resource Explorer pane reads the dictionaries and the persisted
+        # assignments, not the schedule projection, so it is composed even where no
+        # snapshot has ever been published (Help Ch. 8, printed p. 12 of 31).
+        resource_explorer_api = ResourceExplorerAPI(
+            ResourceExplorerService(
+                ResourceExplorerSources(
+                    resource_repository=tracking_resource_repository,
+                    assignment_repository=tracking_resource_assignment_repository,
+                    period_repository=tracking_resource_period_repository,
+                    role_repository=tracking_role_repository,
+                    role_dictionary_repository=tracking_role_dictionary_repository,
+                )
+            ),
+            authorization_policy,
+            resource_security=tracking_resource_security,
         )
     runtime_config_requested = (
         ai_action_permission_adapter is not None
@@ -927,6 +1147,10 @@ def build_project_lifecycle_wsgi_app(
                 activity_repository=activity_master_repository,
                 wbs_repository=wbs_master_repository,
                 relationship_repository=relationship_master_repository,
+                # RES-006: the same resource register the tracking read model is given,
+                # so the activity grid's Primary Resource column can resolve a stored id
+                # to its name. Unset leaves the name column unreported, never guessed.
+                resource_repository=tracking_resource_repository,
             ),
             authorization_policy=authorization_policy,
         )
@@ -949,6 +1173,14 @@ def build_project_lifecycle_wsgi_app(
         lifecycle_api=lifecycle_api,
         administration_api=administration_api,
         audit_recorder=central_audit_recorder,
+        clock=clock,
+    )
+    remote_exchange_routes = _build_remote_exchange_routes(
+        lifecycle_api=lifecycle_api,
+        p6_interchange_api=p6_interchange_api,
+        administration_api=administration_api,
+        audit_recorder=central_audit_recorder,
+        authorization_policy=authorization_policy,
         clock=clock,
     )
     leveling_log_routes = _build_leveling_log_routes(
@@ -1044,7 +1276,9 @@ def build_project_lifecycle_wsgi_app(
         p6_issue_api=p6_issue_api,
         p6_activity_step_api=p6_activity_step_api,
         document_api=document_api,
+        external_application_api=external_application_api,
         tracking_read_api=tracking_read_api,
+        resource_explorer_api=resource_explorer_api,
         budget_api=budget_api,
         cost_api=cost_api,
         threshold_api=threshold_api,
@@ -1070,6 +1304,11 @@ def build_project_lifecycle_wsgi_app(
         ai_assistant_orchestrator=ai_assistant_orchestrator,
         form_builder_api=form_builder_api,
         project_summary_store=project_summary_store,
+        # ENG-KEY-K013: File > Select Project Portfolio narrows GET /api/projects through the
+        # session's stored choice, so the route needs the one-row-per-session store.
+        portfolio_store=_build_portfolio_selection_store(
+            activities=activity_master_repository
+        ),
     )
     # Zero-intersection mount: dissolve and fill down routes (Help v26 K023/K033).
     # Builders return None fail-closed if dependencies are missing.
@@ -1084,6 +1323,41 @@ def build_project_lifecycle_wsgi_app(
         lifecycle_api=lifecycle_api,
         authorization_policy=authorization_policy,
     )
+    project_checker_routes = _build_project_checker_routes(
+        activities=activity_master_repository,
+        lifecycle_api=lifecycle_api,
+        administration_api=administration_api,
+        audit_recorder=central_audit_recorder,
+        clock=clock,
+    )
+    # Zero-intersection mount: the CUBI authorization server (§9). Dynamic
+    # registration stays closed unless the deployment opens it explicitly.
+    from .oauth_routes import build_oauth_routes
+
+    # The Streamable-HTTP MCP transport (§11): one endpoint, the bearer in the
+    # Authorization header, and no password path at all. It is mounted only with an
+    # authorization server behind it, so a session cannot be opened anonymously.
+    mcp_routes = None
+    if mcp_gateway is not None and identity_service is not None and oauth_service is not None:
+        from .mcp_http_routes import build_mcp_http_routes
+        from construction_pm.mcp_authentication import MCPAuthenticator
+
+        mcp_routes = build_mcp_http_routes(
+            gateway=mcp_gateway,
+            authenticator=MCPAuthenticator(identity_service, oauth_service=oauth_service),
+            project_access=mcp_project_access,
+        )
+
+    oauth_routes = build_oauth_routes(
+        service=oauth_service,
+        identity=identity_service,
+        allow_dynamic_registration=str(
+            (os.environ if environment is None else environment).get(
+                "CUBI_OAUTH_DYNAMIC_REGISTRATION", ""
+            )
+        ).strip().lower()
+        in {"1", "true", "yes", "on"},
+    )
 
     app: object = ProjectLifecycleWsgiApp(
         routes,
@@ -1095,12 +1369,16 @@ def build_project_lifecycle_wsgi_app(
                 global_change_routes,
                 global_change_definition_routes,
                 tracking_layout_routes,
+                remote_exchange_routes,
                 leveling_log_routes,
                 apply_actuals_routes,
                 update_progress_routes,
                 comparisons_routes,
                 dissolve_routes,
                 fill_down_routes,
+                project_checker_routes,
+                oauth_routes,
+                mcp_routes,
             )
             if family is not None
         ),

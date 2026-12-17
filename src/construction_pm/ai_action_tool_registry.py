@@ -8,6 +8,8 @@ below still enforces its own single-connection contract; this module only
 decides which tools the deployment actually exposes.
 """
 
+import inspect
+from typing import Any
 from dataclasses import dataclass
 
 from .activity_master_repository import ActivityMasterRepository
@@ -18,23 +20,60 @@ from .ai_action_activity_tools import (
     build_activity_update_tool,
 )
 from .ai_action_baseline_tools import build_baseline_capture_tool
+from .ai_action_bid_tools import (
+    BidToolDependencies,
+    build_bid_tools,
+)
 from .ai_action_calendar_tools import build_activity_calendar_assign_tool
 from .ai_action_comparison_tools import (
     ProjectComparisonDependencies,
     build_project_comparison_tool,
+)
+from .ai_action_form_tools import (
+    FormToolDependencies,
+    build_form_tools,
 )
 from .ai_action_read_tools import (
     BaselineVarianceReadDependencies,
     EarnedValueReadDependencies,
     ResourceCapacityReadDependencies,
     ResourceLevelingReadDependencies,
+    ScheduleHealthReadDependencies,
     WBSReadDependencies,
+    build_analyze_schedule_health_tool,
     build_baseline_variance_tool,
+    build_check_resource_availability_tool,
     build_evm_summary_tool,
     build_resource_capacity_tool,
     build_resource_leveling_tool,
     build_schedule_critical_path_tool,
     build_wbs_tree_tool,
+)
+from .ai_action_change_tools import (
+    build_draft_change_request_tool,
+)
+from .ai_action_coaching_tools import (
+    CoachingToolDependencies,
+    build_coaching_tools,
+)
+from .ai_action_compliance_tools import (
+    ComplianceToolDependencies,
+    build_compliance_tools,
+)
+from .ai_action_field_tools import (
+    build_log_field_event_tool,
+)
+from .ai_action_risk_tools import (
+    RiskToolDependencies,
+    build_risk_tools,
+)
+from .ai_action_team_tools import (
+    TeamToolDependencies,
+    build_team_tools,
+)
+from .ai_action_scenario_tools import (
+    ScenarioSimulationDependencies,
+    build_simulate_schedule_impact_tool,
 )
 from .ai_action_data_date_tools import (
     DataDateReadDependencies,
@@ -64,13 +103,25 @@ from .ai_action_relationship_tools import (
     build_relationship_delete_tool,
     build_relationship_update_tool,
 )
+from .ai_action_report_intelligence_tools import (
+    ReportToolDependencies,
+    build_report_intelligence_tools,
+)
 from .ai_action_resource_tools import (
     build_resource_assignment_create_tool,
     build_resource_assignment_write_api,
 )
-from .ai_action_runtime import AIActionRuntimeError, AIActionToolDefinition
-from .application.authorization import AuthorizationPolicy
+from .ai_action_runtime import (
+    AIActionRuntimeContext,
+    AIActionRuntimeError,
+    AIActionToolDefinition,
+)
+from .application.authorization import (
+    AuthorizationContext,
+    AuthorizationPolicy,
+)
 from .backend_p0.authoritative_schedule_facts import PublishedScheduleFactsProvider
+from .backend_p0.models import BackendScope
 from .p6_activity_master_api import P6ActivityMasterAPI
 from .p6_activity_operations import ActivityOperationStore, P6ActivityOperationAPI
 from .p6_baseline_capture_api import P6BaselineCaptureAPI
@@ -107,6 +158,102 @@ class ResourceAssignmentDependencies:
     authorization_policy: AuthorizationPolicy
 
 
+_LEGACY_WRITE_ACTIONS = {"update": "write", "execute": "write"}
+
+
+def _uses_legacy_handler_shape(execute) -> bool:
+    """True for the pre-runtime calling convention: keyword-only scope arguments."""
+
+    try:
+        parameters = inspect.signature(execute).parameters
+    except (TypeError, ValueError):
+        return False
+    return {"scope", "auth_context", "payload"} <= set(parameters) and all(
+        parameter.kind is inspect.Parameter.KEYWORD_ONLY
+        for parameter in parameters.values()
+    )
+
+
+def _bridge_legacy_tool(tool: dict) -> AIActionToolDefinition:
+    """Put a dict-style tool onto the calling convention the runtime uses.
+
+    The legacy factories receive a ``BackendScope`` and an ``AuthorizationContext``
+    from whoever calls them, while the runtime gives an executor only the
+    authenticated :class:`AIActionRuntimeContext`. Deriving both objects here, in
+    one place, keeps each service in charge of its own permission check instead of
+    rewriting eight tools, and refuses a proposal whose scope no longer matches the
+    context that authorised it. The legacy ``"update"``/``"execute"`` action words
+    become ``"write"`` because a contract that mutates must not be advertised as a
+    read.
+    """
+
+    tool_name = str(tool["tool_name"])
+    legacy_validate = tool["validate_payload"]
+    legacy_execute = tool["execute"]
+    action = _LEGACY_WRITE_ACTIONS.get(str(tool["action"]), str(tool["action"]))
+
+    def code(verdict: object) -> str:
+        return f"AI_ACTION_TOOL_PAYLOAD_INVALID:{tool_name}:{verdict}"
+
+    def validate_payload(payload):
+        # An absent payload and an empty object are the same request here, and the
+        # field-level verdict ("calendar_id_required") is the useful answer.
+        verdict, _ = legacy_validate(dict(payload or {}))
+        if verdict:
+            raise AIActionRuntimeError(code(verdict))
+        return dict(payload or {})
+
+    def execute(payload, proposal, idempotency_key, context):
+        if (
+            proposal.tenant_id != context.tenant_id
+            or proposal.project_id != context.project_id
+            or proposal.project_revision_id != context.project_revision_id
+            or proposal.requested_by != context.subject_id
+        ):
+            raise AIActionRuntimeError(
+                f"AI_ACTION_TOOL_SCOPE_MISMATCH:{tool_name}"
+            )
+        scope, auth = _legacy_arguments(context)
+        return legacy_execute(
+            scope=scope, auth_context=auth, payload=dict(payload or {})
+        )
+
+    return AIActionToolDefinition(
+        tool_name=tool_name,
+        action=action,
+        resource_domain=str(tool["resource_domain"]),
+        requires_human_approval=bool(tool["requires_human_approval"]),
+        validate_payload=validate_payload,
+        execute=execute,
+        description=str(tool.get("description", "")),
+        input_schema=tool.get("input_schema"),
+    )
+
+
+def _legacy_arguments(
+    context: AIActionRuntimeContext,
+) -> tuple[BackendScope, AuthorizationContext]:
+    context.validate()
+    revision = context.project_revision_id
+    try:
+        number = int(revision, 10)
+    except (TypeError, ValueError) as exc:
+        raise AIActionRuntimeError("AI_ACTION_TOOL_PROJECT_REVISION_INVALID") from exc
+    if number < 0 or str(number) != revision.strip():
+        raise AIActionRuntimeError("AI_ACTION_TOOL_PROJECT_REVISION_INVALID")
+    scope = BackendScope(context.tenant_id, context.project_id, number)
+    scope.validate()
+    auth = AuthorizationContext(
+        tenant_id=context.tenant_id,
+        project_id=context.project_id,
+        user_id=context.subject_id,
+        roles=context.roles,
+        account_type=context.account_type,
+    )
+    auth.validate()
+    return scope, auth
+
+
 def build_ai_action_tools(
     *,
     idempotency_store: AIActionExecutionIdempotencyStore,
@@ -120,6 +267,9 @@ def build_ai_action_tools(
     earned_value_read: EarnedValueReadDependencies | None = None,
     schedule_facts: PublishedScheduleFactsProvider | None = None,
     baseline_variance: BaselineVarianceReadDependencies | None = None,
+    scenario_simulation: ScenarioSimulationDependencies | None = None,
+    field_operations: Any | None = None,
+    change_claims: Any | None = None,
     wbs_read: WBSReadDependencies | None = None,
     resource_capacity_read: ResourceCapacityReadDependencies | None = None,
     resource_leveling_read: ResourceLevelingReadDependencies | None = None,
@@ -131,6 +281,13 @@ def build_ai_action_tools(
     global_change_execute: GlobalChangeExecuteDependencies | None = None,
     management_report: ManagementReportDependencies | None = None,
     project_comparison: ProjectComparisonDependencies | None = None,
+    form_tools: FormToolDependencies | None = None,
+    report_intelligence: ReportToolDependencies | None = None,
+    compliance: ComplianceToolDependencies | None = None,
+    risks: RiskToolDependencies | None = None,
+    coaching: CoachingToolDependencies | None = None,
+    bids: BidToolDependencies | None = None,
+    teams: TeamToolDependencies | None = None,
 ) -> tuple[AIActionToolDefinition, ...]:
     """Build every tool whose authoritative boundary this deployment supplies.
 
@@ -235,6 +392,65 @@ def build_ai_action_tools(
         tools.append(
             build_schedule_critical_path_tool(
                 schedule_facts_provider=schedule_facts,
+                idempotency_store=idempotency_store,
+                transaction_manager=transaction_manager,
+            )
+        )
+        # The health summary composes the very dependency bags the dedicated
+        # tools above and below are built from, so every section it reports is
+        # produced by the same canonical service instance the assistant can also
+        # reach tool-by-tool.
+        tools.append(
+            build_analyze_schedule_health_tool(
+                schedule_facts_provider=schedule_facts,
+                schedule_health=ScheduleHealthReadDependencies(
+                    earned_value_read=earned_value_read,
+                    baseline_variance=baseline_variance,
+                    resource_capacity_read=resource_capacity_read,
+                    resource_leveling_read=resource_leveling_read,
+                ),
+                idempotency_store=idempotency_store,
+                transaction_manager=transaction_manager,
+            )
+        )
+
+    if schedule_facts is not None and resource_capacity_read is not None and resource_assignment is not None:
+        # Availability composes the same capacity and assignment bags the
+        # dedicated resource tools are built from: one set of canonical
+        # services, no second leveling engine.
+        tools.append(
+            build_check_resource_availability_tool(
+                resource_capacity_read=resource_capacity_read,
+                resource_assignment=resource_assignment,
+                schedule_facts_provider=schedule_facts,
+                resource_leveling_read=resource_leveling_read,
+                idempotency_store=idempotency_store,
+                transaction_manager=transaction_manager,
+            )
+        )
+
+    if change_claims is not None:
+        tools.append(
+            build_draft_change_request_tool(
+                change_claims=change_claims,
+                idempotency_store=idempotency_store,
+                transaction_manager=transaction_manager,
+            )
+        )
+
+    if field_operations is not None:
+        tools.append(
+            build_log_field_event_tool(
+                field_operations=field_operations,
+                idempotency_store=idempotency_store,
+                transaction_manager=transaction_manager,
+            )
+        )
+
+    if scenario_simulation is not None:
+        tools.append(
+            build_simulate_schedule_impact_tool(
+                simulation=scenario_simulation,
                 idempotency_store=idempotency_store,
                 transaction_manager=transaction_manager,
             )
@@ -355,12 +571,89 @@ def build_ai_action_tools(
             )
         )
 
+    if form_tools is not None:
+        tools.extend(
+            build_form_tools(
+                dependencies=form_tools,
+                idempotency_store=idempotency_store,
+                transaction_manager=transaction_manager,
+            )
+        )
+
+    if report_intelligence is not None:
+        tools.extend(
+            build_report_intelligence_tools(
+                dependencies=report_intelligence,
+                idempotency_store=idempotency_store,
+                transaction_manager=transaction_manager,
+            )
+        )
+
+    if compliance is not None:
+        # Both compliance tools read the one Project Checker service the dialog mounts,
+        # so what the assistant reports is what the saved report contains.
+        tools.extend(
+            build_compliance_tools(
+                dependencies=compliance,
+                idempotency_store=idempotency_store,
+                transaction_manager=transaction_manager,
+            )
+        )
+
+    if risks is not None:
+        # The risk tools read the same register service the Risks window writes through, so
+        # an assistant answer and a window edit cannot disagree about a rating.
+        tools.extend(
+            build_risk_tools(
+                dependencies=risks,
+                idempotency_store=idempotency_store,
+                transaction_manager=transaction_manager,
+            )
+        )
+    if coaching is not None:
+        # Coaching measures the read-only reference bundle and appends only the coach's own
+        # journal, so it joins the registry beside the compliance and risk surfaces rather than
+        # waiting behind an approval the operation does not need.
+        tools.extend(
+            build_coaching_tools(
+                dependencies=coaching,
+                idempotency_store=idempotency_store,
+                transaction_manager=transaction_manager,
+            )
+        )
+    if bids is not None:
+        # Bid comparison reads the procurement record store and the currency rows through the
+        # one authorization policy the Gateway already checked, so a deployment that composed the
+        # two surfaces from different policies would have the tool refuse the grant mid-read.
+        # Nothing is written, so there is no journal read-back to tie to the transaction.
+        tools.extend(
+            build_bid_tools(
+                dependencies=bids,
+                idempotency_store=idempotency_store,
+                transaction_manager=transaction_manager,
+            )
+        )
+    if teams is not None:
+        # The coordination tools read the Enterprise task register the project window already
+        # serves, so an assistant brief and a window edit cannot disagree about a status. Both
+        # task repositories take a connection without running a statement, which is why this
+        # surface composes on the deployed runtime where the SQLite-only registers cannot.
+        tools.extend(
+            build_team_tools(
+                dependencies=teams,
+                idempotency_store=idempotency_store,
+                transaction_manager=transaction_manager,
+            )
+        )
+
     if not tools:
         raise AIActionRuntimeError("AI_ACTION_TOOL_REGISTRY_EMPTY")
     converted: list[AIActionToolDefinition] = []
     for tool in tools:
         if isinstance(tool, AIActionToolDefinition):
             converted.append(tool)
+        elif isinstance(tool, dict) and _uses_legacy_handler_shape(tool["execute"]):
+            converted.append(_bridge_legacy_tool(tool))
         elif isinstance(tool, dict):
             converted.append(AIActionToolDefinition(**tool))
         else:
@@ -371,14 +664,20 @@ def build_ai_action_tools(
 __all__ = [
     "ActivityDeleteDependencies",
     "BaselineVarianceReadDependencies",
+    "BidToolDependencies",
     "CalendarReadDependencies",
     "CalendarWorkingDaysUpdateDependencies",
+    "CoachingToolDependencies",
+    "ComplianceToolDependencies",
     "DataDateReadDependencies",
     "DataDateUpdateDependencies",
     "EarnedValueReadDependencies",
+    "FormToolDependencies",
     "ResourceAssignmentDependencies",
     "ResourceCapacityReadDependencies",
     "ResourceLevelingReadDependencies",
+    "ReportToolDependencies",
+    "RiskToolDependencies",
     "WBSReadDependencies",
     "build_ai_action_tools",
 ]

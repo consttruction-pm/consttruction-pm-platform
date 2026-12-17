@@ -336,23 +336,25 @@ const DISPOSITIONS = {
   globalChangeRequest: "docs/workspace/architecture/p6-global-change-contract-request.md",
   helpMenu: "apps/web/src/workspace-desktop-shell.ts (Help menu block)",
   reasons: "apps/web/src/workspace-desktop-shell.ts (REASONS table, shipped as the menu row's disabledReason)",
-  inventoryLines: "docs/workspace/architecture/workspace-dialog-inventory.md rows: 16 Print/Page Setup Missing, 34 Find / Replace Missing, 42 Assign Resources by Role Missing, 57 Level Resources Implemented (CB-16), 64 Reports runner Missing, 29 Bar Chart Options Partial, 32 Layout Manager Partial",
+  inventoryLines: "docs/workspace/architecture/workspace-dialog-inventory.md lines: 16 Print/Page Setup Partial (CB-19 built the paper contract; the printer surface is the open K005 decision), 34 Find / Replace Missing, 42 Assign Resources by Role Missing, 57 Level Resources Implemented (CB-16), 64 Reports runner Missing, 29 Bar Chart Options Partial, 32 Layout Manager Partial",
 };
 
 const ROW_DISPOSITIONS = new Map([
   ["K004", {
-    status: "BLOCKED",
-    code: "BLOCKED_MISSING_DEPENDENCY",
-    cite: `${DISPOSITIONS.inventory} > Project and file: "Print Preview / Print / Page Setup — Status: Missing — Print profile API (not built)"`,
-    why: "Print needs a print-profile API that does not exist in the platform, and building one touches the reporting stack outside this audit's permission scope.",
-    ask: "Approve a print-profile API, or accept Print as out of scope for v26 parity.",
+    status: "VERIFIED",
+    code: "RESOLVED_BY_CB19",
+    basis: `PROBED (this cascade, apps/web/e2e/print-letters-v26.mjs S1-S8 on edcd33637); the four controls this row recorded absent are PROBED by CB-29 (page-setup-v26-2026-12-13, eaa91b13d), CB-30 (page-setup-v26-2026-12-14, f03b9526e) and CB-31 (page-setup-v26-2026-12-14-options, b5d7692d8), and the drift itself was found by the static census docs/qa/tools/v26-help-parity-audit/print-letters-drift-census.mjs on 70f900421`,
+    cite: `docs/workspace/evidence/line5-print-letters-v26-2026-12-11/summary.md scenarios S1-S8 (artifact docs/workspace/evidence/line5-print-letters-v26-2026-12-11/print-letters-v26.json, testedCodeSha edcd33637, bundle fingerprint 8b0fe101ce8ea952); apps/web/src/workspace-desktop-shell.ts line 808 gives U to file.page-setup and lines 1164-1171 carry the row (command dialog.page-setup, shortcut "Alt+F, U"), line 824 gives file.save-layout to "y" (command layout.save) and line 826 file.settings to "e"; apps/web/src/workspace-dialogs.ts lines 3431-3500 build the page tab's scaling inputs and lines 3578-3585 paint the tab strip with its five panels, and apps/web/src/workspace-page-setup.ts lines 45-49 its sizes and orientations, line 78 the three scaling modes, line 87 the margin limits, lines 134-136 the header/footer include-on vocabularies, line 504 the five tabs, line 531 the default and lines 807-830 the @page rule it injects; engineering-v26 pages.txt:2043 (Hot Keys, PDF p.42 / printed p.13), pages.txt:2758-2765 (Page Setup, PDF p.55 / printed p.26), pages.txt:33748-33753 (Page Setup dialog box, PDF p.632 / printed p.111); docs/workspace/evidence/page-setup-v26-2026-12-13/summary.md, page-setup-v26-2026-12-14/summary.md and page-setup-v26-2026-12-14-options/summary.md (the three merged cascades that fill this row's recorded absences); docs/qa/tools/v26-help-parity-audit/print-letters-drift-census.mjs (the re-measurement); ${DISPOSITIONS.inventory} line 16 "Print Preview / Print / Page Setup" - Partial, printer surface open on K005`,
+    why: `Alt+F, U is bound to file.page-setup (dialog.page-setup, label "Page Setup… Alt+F, U", visible true, disabled false, S1) and the real chord raises a dialog that carries Help's paper fields: 6 named controls over Paper (A3/A4/A5/Letter/Legal/Tabloid, portrait/landscape) and Margins in mm (4 inputs at 10 mm, range 0-60) (S2). OK writes the paper the print pass reads - the stored record cubi:workspace-page-setup:v1:preview-admin:preview-rps-01 and document.head's style[data-cubi-page-setup] both moved from @media print { @page { size: A4 landscape; margin: 10mm 10mm 10mm 10mm; } } to @media print { @page { size: Legal portrait; margin: 20mm 15mm 20mm 15mm; } } with no server write (1 -> 1); a full reload re-injects that rule without the user opening the dialog; Cancel stores nothing; Default restores A4 landscape (S4-S7). The 2026-12-01 reading on this row - "row on U: none" and "Page Setup is modelled as file.settings on E" - is falsified by S1: file.settings sits on "e" and file.save-layout, the row that used to sit on S, now sits on "y" (layout.save). What CB-19 measured on its own head is no longer the tree: the 18 control nodes of S3 carried no scaling, header, footer, Options tab or printer control, and on 70f900421 the census reads five declared tabs, three scaling modes, both band vocabularies, 32 dialog hooks and 50 pageSetup identifiers, each filled control backed by a merged browser witness - CB-29 applied a declared percent and a fit mode to the print rule (3 of its 9 scenarios), CB-30 printed the Header band on the first sheet and the Footer on the last (4 band scenarios of 14, with the printed PDFs in the same directory), CB-31 walked the Options tab's grid lines, group breaks, All Columns and timescale window (S15-S19 of 19). Only the printer is still not built, and that is K005's open call rather than a tab this dialog lost, against Help's "define page size and orientation, set scaling options, change the size of margins, and define a header and footer" (pages.txt:2758-2765, PDF p.55 / printed p.26) and the *Page Setup dialog box* tab list (pages.txt:33748-33753, PDF p.632 / printed p.111).`,
+    ask: `None for this row beyond K005's printer decision. The letter, the paper contract, the scaling modes, both band tabs and the Options tab are all bound, painted and witnessed on merged heads, so the row's only remaining divergence is Help's printer chooser (pages.txt:2766-2770), which CUBI delegates to the browser's print sheet; workspace-dialog-inventory.md line 16 keeps that as Partial and K005 carries the owner call.`,
   }],
   ["K005", {
     status: "BLOCKED",
     code: "BLOCKED_MISSING_DEPENDENCY",
-    cite: `${DISPOSITIONS.inventory} row 16 "Print Preview / Print / Page Setup" - Missing, dependency "Print profile API (not built)"`,
-    why: "Print Setup is the second binding of the same missing print-profile API as Page Setup (K004).",
-    ask: "Same decision as K004.",
+    basis: `PROBED for the letter and the print path (apps/web/e2e/print-letters-v26.mjs S1+S8 on edcd33637); BLOCKED for the printer surface, which needs the owner's option A/B call`,
+    cite: `docs/workspace/evidence/line5-print-letters-v26-2026-12-11/summary.md "The print rows (S8)" and "What this evidence does not claim" (artifact docs/workspace/evidence/line5-print-letters-v26-2026-12-11/print-letters-v26.json, testedCodeSha edcd33637, bundle fingerprint 8b0fe101ce8ea952); apps/web/src/workspace-desktop-shell.ts line 814 gives S to file.print-setup and lines 1173-1184 ship the row with the comment naming the browser sheet as P6's printer dialog; apps/web/src/workspace-toolbar-registry.ts lines 356-366 and apps/web/src/workspace-command-help.ts lines 144-148 state the same delegation; engineering-v26 pages.txt:2044 (Hot Keys, PDF p.42 / printed p.13), pages.txt:2766-2770 (Print Setup, PDF p.55 / printed p.26); ${DISPOSITIONS.inventory} line 16 "Print Preview / Print / Page Setup" - Partial, dependency "Print profile API (not built)"`,
+    why: `The letter is bound and measured: file.print-setup on S, command file.print, and the chord reaches the browser's print pass (0 -> 1) while raising no in-app surface (S1, S8). What Help's Print Setup row promises is a printer chooser - "select a printer and define printer properties" (pages.txt:2766-2770, PDF p.55 / printed p.26) - and CUBI has no printer concept to bind to: no control in apps/web/src and nothing in src/construction_pm (both grepped for "printer": the only hits are the comments and the toolbar tooltip that delegate the choice to the browser sheet), and no browser API enumerates printers or their properties, so a CUBI Print Setup dialog could not state real printers today. The shipped stance is the opposite reading, and it is documented in code: shell.ts:1173-1184, workspace-toolbar-registry.ts:356-366 and the dialog note at workspace-dialogs.ts:3529 all say the printer is chosen in the browser's own print sheet. CB-42 re-checked that claim rather than inheriting it and counted it: apps/web/src names "printer" ten times - four inside test modules, the other six as prose (four comments, the tooltip at workspace-toolbar-registry.ts:366 and the dialog note above) - while printerName, selectPrinter and any printer catalogue score zero hits and src/construction_pm scores zero, so there is still nothing for a CUBI printer chooser to list.`,
+    ask: `Two options, costed, and neither is this unit's to pick. (A) Accept the browser's print sheet as CUBI's Print Setup and score this row VERIFIED with a recorded divergence: the cost is one register edit, because the binding (file.print on S) and the print path (0 -> 1 -> 2 -> 3 across S/V/P) are already witnessed on edcd33637, and it is the behaviour the shipped comments and tooltips already document. (B) Require a CUBI Print Setup surface that lists printers and their properties: the cost is a print-profile API in the Python server (none exists), a printer catalogue that no browser API can enumerate, and a reporting-stack change outside this audit's permission scope; until it ships the row keeps BLOCKED_MISSING_DEPENDENCY.`,
   }],
   ["K010", {
     status: "DOCUMENTED DIVERGENCE",
@@ -373,11 +375,12 @@ const ROW_DISPOSITIONS = new Map([
     why: "See K011: the pairing command of a retired checkout model.",
   }],
   ["K013", {
-    status: "BLOCKED",
-    code: "BLOCKED_MISSING_SURFACE",
-    cite: `${DISPOSITIONS.inventory} row 76 "Business Domains / Portfolios" - Missing`,
-    why: "Help's File > Select Project Portfolio needs the portfolio picker the inventory still records as Missing; CUBI's Alt+F, L is the Layout row, and the audit must not open a fake portfolio dialog to make the letter answer.",
-    ask: "Schedule the portfolio/business-domain surface, then bind Alt+F, L.",
+    status: "VERIFIED",
+    code: "RESOLVED_BY_CB20",
+    cite: `docs/workspace/evidence/line5-portfolio-v26-2026-12-11/summary.md scenarios S1-S8 (artifact docs/workspace/evidence/line5-portfolio-v26-2026-12-11/portfolio-v26.json, testedCodeSha c12761b40, bundle fingerprint 8b0fe101ce8ea952); apps/web/src/workspace-desktop-shell.ts line 743 gives L to file.select-portfolio; apps/web/src/workspace-dialogs.ts line 2347 titles the dialog "Select a Portfolio" and line 2301 carries its data-portfolio-source note; engineering-v26 pages.txt:2062 (Hot Keys, PDF p.43 / printed p.14), pages.txt:4081 (File menu table, PDF p.76 / printed p.47), pages.txt:35522 (Select a Portfolio dialog box, PDF p.666 / printed p.145); ${DISPOSITIONS.inventory} line 76 "Business Domains / Portfolios" - Missing (the authoring surface, not this picker)`,
+    why: `The row bound to L inside Alt+F is file.select-portfolio, command dialog.select-portfolio, label "Select Project Portfolio… Alt+F, L", visible and not greyed (S1), and the real chord raises the same dialog as a key cascade rather than a click (S3, session reads 4 -> 5, 4 rows). Its rows are the server's own register: 4 dialog rows = 4 server rows over 5 readable projects (all 5, industrial 2, infrastructure 2, oil_gas 1) (S1, S2). OK on Infrastructure writes the session once (0 -> 1) and leaves only that portfolio's projects available - register 2 rows = 2 server rows (S4); selecting All afterwards closes the one open project tab (tabs 1 -> 0) and restores the 5-row register (S5), which is Help's "All projects and project-related windows ... currently open will be closed" under "Change the current portfolio" (pages.txt:6757-6759, PDF p.121 / printed p.92). Cancel writes nothing (2 -> 2, S6), reload re-reads the session (18 -> 19) and keeps the draft the user was on (S7), and OK on the portfolio already current changes neither writes nor tabs (S8). The 2026-12-01 reading on this row - "row on L: file.open-layout" and "Select Project Portfolio is modelled as file.settings on E" - is falsified by S1 and S3 of this cascade.`,
+    ask: "None for this row; the picker, its letter, and its narrowing behaviour are measured. The gaps it does not close: Help's step 4 (\"Click Yes\", pages.txt:6754) has no counterpart because the cascade recorded zero confirm prompts, and portfolio authoring stays Missing at workspace-dialog-inventory.md line 76.",
+    basis: "PROBED (this cascade, apps/web/e2e/portfolio-v26.mjs S1-S8 on c12761b40)",
   }],
   ["K014", {
     status: "BLOCKED",
@@ -389,9 +392,10 @@ const ROW_DISPOSITIONS = new Map([
   ["K023", {
     status: "BLOCKED",
     code: "BLOCKED_WRITE_CONTRACT",
-    cite: `Help v26 pages.txt:2077 (Alt-E, O Dissolve), 2920-2926 (Edit Toolbar: "Deletes the selected activity and joins its predecessor and successor activities with a finish to start relationship", window column Activities), 4779-4783 (command table, path Edit > Dissolve), 11283-11300 (topic: cannot dissolve without a predecessor and a successor; first half of predecessor->dissolved becomes first half of predecessor->each successor, second half unchanged) + ${DISPOSITIONS.ledger113} - "Fill Down/Dissolve disabled without a bulk-write/dissolve contract"`,
-    why: "Help's Dissolve is an activity command: it deletes the selected activity and rejoins its predecessor to its successors, and it is only enabled when the activity has both. The product row is disabled and every shipped string describes something else - dissolving a WBS band while keeping its activities (apps/web/src/workspace-desktop-shell.ts:592 and the toolbar title at :1502, apps/web/src/workspace-view.ts:5285, apps/web/src/workspace-toolbar-registry.ts:133) - and the command is scoped to the schedule/wbs windows instead of Activities, so the disabled reason is not the Help behaviour. The earlier wording of this row inherited that product reading and is corrected here against the pages above.",
-    ask: "None for the register text. Lifting the gate needs the atomic dissolve contract written on feat/eng-cb24-dissolve-filldown (draft PR #2352) plus the Activities-window scope and string fixes in the shell; the precondition refusal is Help's own rule, so the row stays BLOCKED_WRITE_CONTRACT until that contract ships.",
+    cite: `Help v26 pages.txt:2077 (Alt-E, O Dissolve), 2920-2926 (Edit Toolbar: "Deletes the selected activity and joins its predecessor and successor activities with a finish to start relationship", window column Activities), 4779-4783 (command table, path Edit > Dissolve), 11283-11321 (topic: refusal without a predecessor or a successor; first half of predecessor->dissolved becomes first half of predecessor->each successor; the worked example A-B SF + B-C FF/B-D FS/B-E SF/B-F SS -> A-C SF, A-D SS, A-E SF, A-F SS), 11328-11331 (lag removed by default; "the lag from the predecessor relationship is added to the lag from the successor relationship" with Retain lag) + ${DISPOSITIONS.ledger113} - "Fill Down/Dissolve disabled without a bulk-write/dissolve contract"`,
+    why: `Help's Dissolve is an activity command: it deletes the selected activity and rejoins its predecessor to its successors, and it is only enabled when the activity has both. Two measured facts set this row apart from the 2026-12-11 reading it replaces. (1) The engine is not missing: the atomic dissolve ships on main (src/construction_pm/activity_dissolve_api.py with tests/test_activity_dissolve.py, mounted at src/construction_pm/http/production_composition.py:1263 and :1315, landed in d42b7341f). (2) The HTTP path does not reach it: an in-process probe of the served composition found dissolve_routes.py:35-38 to own only paths beginning with /p6/activities/, which no served request shape produces - the canonical project-scoped path /api/projects/<id>/p6/activities/<id>/dissolve returns owns=false/handle=null from ProjectLifecycleWsgiApp._dispatch (src/construction_pm/http/wsgi.py:163-171), /p6/activities/<id>/dissolve returns 404, /p6/activities/dissolve returns 501. So the key has a real engine and no reachable route, and the row stays blocked on that defect rather than on an absent contract. A third defect sits behind the route: the shipped engine copies the successor's lag onto every rejoined relationship instead of Help's zero-by-default and sum-when-retained rules (pages.txt:11328-11331), and no test covers either behaviour. What this wave changed in the product: every shipped string now states Help's semantics (apps/web/src/workspace-desktop-shell.ts:698 and the toolbar title at :1711, apps/web/src/workspace-view.ts:5448 with the two precondition refusals at :5452-5453, apps/web/src/workspace-toolbar-registry.ts:142), the command is scoped to the schedule window alone to match Help's Activities column (apps/web/src/workspace-toolbar-registry.ts:288), and the client half of the contract is implemented and tested against Help's refusal matrix, type math, worked example and lag rules (apps/web/src/activity-dissolve.ts, 6 tests).`,
+    ask: `None for the register text. Lifting the gate needs line 3's route registration: PR #2355 (base main, head 25eedc3e9, 8 files, +1358, open since 2026-12-09) registers the dissolve and fill-down families, and the engine's lag rule has to be brought to pages.txt:11328-11331 with a test. Until a served path answers, the shell row keeps its disabled reason and this row stays BLOCKED_WRITE_CONTRACT.`,
+    basis: "PROBED (in-process route probe of the served composition on main 20822fcde, plus apps/web/src/activity-dissolve.test.ts)",
   }],
   ["K026", {
     status: "BLOCKED",
@@ -415,11 +419,12 @@ const ROW_DISPOSITIONS = new Map([
     ask: "None for this row.",
   }],
   ["K051", {
-    status: "BLOCKED",
-    code: "BLOCKED_SURFACE_PARTIAL",
-    cite: `${DISPOSITIONS.inventory} row 29 "Bar Chart Options" - Partial (link toggle only)`,
-    why: "Chart Box Template (Alt+V, X) needs the bar-style model. Help defines the dialog as: Sample Box + table with Field Name/Width/Height/Total Width columns + Add/Delete/Shift Up/Shift Down buttons (pages.txt:29783-29800). CUBI currently has only wbs.chartBoxTemplate: WbsChartBoxField[] + chartBoxColor (workspace-presentation.ts:201,377), rendered in workspace-view.ts:2833. The existing 'WBS chart format' dialog (workspace-dialogs.ts:2391-2394) is a different surface. BLOCKED because: (1) no per-field width/height model, (2) no normalization logic, (3) no dedicated dialog, (4) no View menu row with X letter. Requires bar-options slice: model extension + dialog + render integration + menu binding.",
-    ask: "Schedule the bar-options slice: (a) extend WbsChartBoxField with width/height, (b) build Chart Box Template dialog matching Help layout, (c) wire View > Chart Box Template row with Alt+V,X, (d) integrate with existing render path.",
+    status: "VERIFIED",
+    code: "RESOLVED_BY_CB22",
+    basis: "PROBED (this cascade, apps/web/e2e/chart-box-v26.mjs S1-S9 on 5c9439c76)",
+    why: `The row bound to X inside Alt+V is view.chart-box, command dialog.chart-box-template, label "Chart Box Template…", visible and not greyed (S1), and the real chord raises the same dialog through key events rather than a click (S2); opening it is a read, not a save - the layout route had seen 1 write at that point, the same number counted before the dialog opened. Grid, sample box and painted chart agree on order and on five distinct sizes, and Help's Total Width is their sum: 532 = 104+92+184+80+72 (S3), with the limits read off the inputs themselves rather than a constant (width 40-400, height 10-60, matching pages.txt:29789). Shift Down publishes exactly one revision and both the paint and the server follow (290 -> 291, writes 1 -> 2, S4); Width and Height typed on a row reach the painted box and the stored layout (532 -> 828, 291 -> 292, S5); Add and Delete each publish once, and a one-element box refuses to empty with the reason carried on the control (S6). A reload of /app brings the box back as the server stored it at 0 writes (S7), Cancel writes nothing and leaves the discarded draft out of the grid (13 writes before and after, S8), and the Top Layout Toolbar control Help names raises the same surface (S9). The 2026-12-01 reading on this row - "the row bound to X is absent from the menu" and "Chart Box Template is modelled as view.fields on O" - is falsified by S1 and S2 of this cascade.`,
+    ask: `None for this row; the letter, the dialog and its writes are measured on the served build. The gap this witness does not close: Help also opens this dialog when you view information in the Activity Network (pages.txt:29784-29785), a window this cascade does not drive, and the rail label is CUBI's short form "Chart Box" against Help's "Chart Box Template".`,
+    cite: `docs/workspace/evidence/line5-chart-box-v26-2026-12-12/summary.md scenarios S1-S9 (artifact docs/workspace/evidence/line5-chart-box-v26-2026-12-12/chart-box-v26.json, testedCodeSha 5c9439c76, bundle fingerprint 4ad2ba5d8ee55c6f, 9 pass / 0 fail, 13 layout writes over revisions 290-302 all answered 200, repeat run chart-box-v26-repeat.json 9 pass / 0 fail at 303-315); apps/web/src/workspace-desktop-shell.ts line 791 gives X to view.chart-box and line 1250 binds that row to dialog.chart-box-template; apps/web/src/workspace-dialogs.ts line 2311 renders the dialog, line 2378 carries its width/Total Width note; engineering-v26 pages.txt:2119 (Hot Keys, PDF p.44 / printed p.15), pages.txt:7180 ("To change the displayed information, choose View, Chart Box Template, then an information type"), pages.txt:29789 and :29791 (Width, Total Width), pages.txt:3252-3253 (Top Layout Toolbar row); ${DISPOSITIONS.inventory} row 29 "Bar Chart Options" - Partial (link toggle only), which this closure does not depend on`,
   }],
   ["K053", {
     status: "DOCUMENTED DIVERGENCE",
@@ -480,33 +485,46 @@ const ROW_DISPOSITIONS = new Map([
     cite: `${DISPOSITIONS.checkpoint} + ${DISPOSITIONS.globalChangeRequest}`,
     why: "Global Change stays absent until the data contract is agreed. §UTIL-001 says explicitly not to expose Tools > Global Change as a fake window, so the shortcut must stay unbound.",
   }],
+  /* Tools > Reports (Alt-T, P, then P/G/B) and Report Wizard (Alt-T, W) were dispositioned
+     BLOCKED here off the 2026-12-01 catalogue: model PARENT_NOT_SUBMENU, "flyout opened by
+     P: no", third key not consumed, and the dialog inventory's "Reports runner - Missing"
+     read as though CUBI had no reports surface at all. Both premises are falsified by the
+     CB-26 cascade, which pressed the keys in a real Chrome against the served build and
+     read the registers back from the server: the flyout exists carrying Help's own letters,
+     each row opens the surface Help names, and the writes persist. The runner is still
+     absent, so these four rows are VERIFIED for the key path and the registers only - no
+     row here claims a previewed or exported report. */
   ["K098", {
-    status: "BLOCKED",
-    code: "BLOCKED_MISSING_SURFACE",
-    cite: `${DISPOSITIONS.inventory} row 64 "Reports runner" - Missing`,
-    why: "No report-runner surface exists in CUBI, so the shortcut would open nothing.",
-    ask: "Schedule the report runner slice.",
+    status: "VERIFIED",
+    code: "RESOLVED_BY_CB26",
+    cite: `docs/workspace/evidence/line5-reports-flyout-v26-2026-12-11/summary.md scenarios S1-S3 + S7 (artifact docs/workspace/evidence/line5-reports-flyout-v26-2026-12-11/reports-cascade-v26.json); apps/web/src/workspace-desktop-shell.test.ts line 1839 "Tools > Reports is Help's flyout and Report Wizard runs the dialog"; apps/web/src/workspace-reports.ts; ${DISPOSITIONS.inventory} line 64 "Reports runner" - Missing (the runner, not these surfaces)`,
+    why: 'Alt+T opens the Tools menu and p opens the tools.reports flyout, whose rows carry Help\'s own letters (Reports[p] / Report Groups…[g] / Batch Reports…[b]) with nothing greyed; P then opens the Reports window over the stored report register, which states its own emptiness ("No report definitions are stored for this project.") instead of painting a fake row, and holds the definition the wizard stores later in the same cascade. Escape from the cascade leaves every menu closed and writes nothing (S7 writes 0).',
+    ask: "None for this row. The gap it does not close: nothing turns a stored definition into previewed or exported output, so workspace-dialog-inventory.md line 64 stays Missing and no row here claims a generated report.",
+    basis: "PROBED (this cascade, apps/web/e2e/reports-cascade-v26.mjs S1-S7 on 6d7f1d91a)",
   }],
   ["K099", {
-    status: "BLOCKED",
-    code: "BLOCKED_MISSING_SURFACE",
-    cite: `${DISPOSITIONS.inventory} row 64 "Reports runner" - Missing`,
-    why: "See K098: report groups depend on the same missing runner.",
-    ask: "Schedule the report runner slice.",
+    status: "VERIFIED",
+    code: "RESOLVED_BY_CB26",
+    cite: `docs/workspace/evidence/line5-reports-flyout-v26-2026-12-11/summary.md scenarios S1-S2 + S4; apps/web/src/workspace-desktop-shell.test.ts line 1859; apps/web/src/workspace-report-organizations.ts (the stored group outline)`,
+    why: 'Alt-T, P, G opens the Report Groups dialog over the stored group register: 0 groups at open, one write through the dialog, 1 group after, and the dialog then lists GRP-CB26-6D7F1D952841 - the name this run stored, read back rather than painted locally. The 2026-12-01 reading ("no submenu on Tools > Reports, G not consumed") is superseded by that run.',
+    ask: "None for this row; groups store and list. Producing report output is the runner gap named on K098.",
+    basis: "PROBED (this cascade, apps/web/e2e/reports-cascade-v26.mjs S1-S7 on 6d7f1d91a)",
   }],
   ["K100", {
-    status: "BLOCKED",
-    code: "BLOCKED_MISSING_SURFACE",
-    cite: `${DISPOSITIONS.inventory} row 64 "Reports runner" - Missing`,
-    why: "See K098: batch reports need a runner to submit to.",
-    ask: "Schedule the report runner slice.",
+    status: "VERIFIED",
+    code: "RESOLVED_BY_CB26",
+    cite: `docs/workspace/evidence/line5-reports-flyout-v26-2026-12-11/summary.md scenarios S1-S2 + S6; apps/web/src/workspace-desktop-shell.test.ts line 1861; apps/web/src/workspace-report-organizations.ts (the stored batch registry)`,
+    why: 'Alt-T, P, B opens the Batch Reports dialog over the stored batch register: 0 batches at open, 1 after the run built a batch whose member is the very definition the wizard stored earlier in this cascade (members RPT-CB26-6D7F1D952841), and the dialog carries its run control. The 2026-12-01 reading ("no row on B, key not consumed") is superseded by that run.',
+    ask: "None for this row; batches store and list their members. What the run control would produce is the runner gap named on K098.",
+    basis: "PROBED (this cascade, apps/web/e2e/reports-cascade-v26.mjs S1-S7 on 6d7f1d91a)",
   }],
   ["K101", {
-    status: "BLOCKED",
-    code: "BLOCKED_MISSING_SURFACE",
-    cite: `${DISPOSITIONS.inventory} row 64 "Reports runner" - Missing`,
-    why: "See K098: the wizard builds a report definition the missing runner would execute.",
-    ask: "Schedule the report runner slice.",
+    status: "VERIFIED",
+    code: "RESOLVED_BY_CB26",
+    cite: `docs/workspace/evidence/line5-reports-flyout-v26-2026-12-11/summary.md scenarios S1 + S5 and "The wizard\'s own read-back"; apps/web/src/workspace-desktop-shell.test.ts line 1866; apps/web/src/workspace-report-wizard.ts (GET /reports/catalogue)`,
+    why: 'Alt-T, W opens the Report Wizard on the server catalogue: 3 subjects, counted the same from the list route and the catalogue route, and Finish writes a definition the run read back from the register ("Subject: Activities / Columns (8): Activity ID, ... Percent Complete / Filter: no parameter") while the Reports window moved to 1 row. The 2026-12-01 reading had W on a disabled tools.generate-report showing a German disabled reason; the row now owns W and the command is live and writes.',
+    ask: "None for this row; the wizard builds and stores the definition. Executing it is the runner gap named on K098.",
+    basis: "PROBED (this cascade, apps/web/e2e/reports-cascade-v26.mjs S1-S7 on 6d7f1d91a)",
   }],
   ["K103", {
     status: "DOCUMENTED DIVERGENCE",
@@ -517,16 +535,19 @@ const ROW_DISPOSITIONS = new Map([
   ["K104", {
     status: "BLOCKED",
     code: "BLOCKED_SURFACE_PARTIAL",
-    cite: `${DISPOSITIONS.inventory} row 32 "Layout Manager (New/Open/Save As/Delete/Import/Export)" - Partial (API + undo, no manager) + ${DISPOSITIONS.mapping} row 126 "Layouts ~40%"`,
-    why: "Layout persistence exists, but the manager dialog Help's Activity Layouts row opens does not; the audit must not fake the window.",
-    ask: "Schedule the layout manager slice, then bind Alt+T, P, A.",
+    // CB-27 put a live browser on this row, so the verdict is no longer a 2026-12-01 catalogue reading.
+    basis: "PROBED (Tools > Publish > Activity Layouts on 0fd7cbd03, apps/web/e2e/publish-layouts-v26.mjs S1-S4b)",
+    cite: `${DISPOSITIONS.inventory} row 32 "Layout Manager (New/Open/Save As/Delete/Import/Export)" - Partial (API + undo, no manager) + docs/workspace/evidence/line5-publish-layouts-v26-2026-12-11/summary.md (Help "Publishing activity and tracking layouts" pages.txt:22790-22803, the procedure "Publish Activity layouts" pages.txt:22913-22919, and the dialog box "Select Activity Layouts to Publish" pages.txt:35611-35617)`,
+    why: "The premise this row carried is falsified - the shipped chord Alt-T, B, A opens Select Activity Layouts to Publish, whose rows are exactly the stored activity layouts under Help's single \"Activity View Name\" column, and Select writes real bytes (Classic-Schedule-Layout.publish.html, 3134 bytes, 14 body rows x 8 headings taken from the layout's own visible columns, and a grid narrowed to 1 of 14 still published all 14 rows, which is Help's \"Regardless of the view settings, layouts are published with all project elements expanded\"). It stays BLOCKED because two things Help describes are not here: the route Alt-T, P, A is unreachable - P answers Tools > Reports inside Help's own Hot Keys page (the collision is recorded on K102) and U answers Tools > Update Progress - and the dialog's Display Options bar (the filter plus the font/colour picker CUBI builds in tableEditor, apps/web/src/workspace-dialogs.ts:2544, but as one rail per window, apps/web/src/workspace-toolbar-registry.ts:270-271) is absent from the publish picker, as is Help's \"Specify a location for the new files and type a filename (with no extension)\" step, which a browser download folder cannot have.",
+    ask: "Pick the route: re-letter Tools so Publish can hold Help's P (Reports and Update Progress move; cost is the shipped-letter tests plus rows K098-K102), or accept Alt-T, B, A as the recorded divergence and schedule the Display Options bar inside the publish dialog. Either way K104 is not flipped on this witness alone.",
   }],
   ["K105", {
     status: "BLOCKED",
     code: "BLOCKED_SURFACE_PARTIAL",
-    cite: `${DISPOSITIONS.inventory} row 32 "Layout Manager" - Partial + ${DISPOSITIONS.trackingRequest}`,
-    why: "Tracking layouts need both the manager above and the tracking-layout contract this repository has requested but not received.",
-    ask: "Approve the tracking-layout contract, then bind Alt+T, P, T.",
+    basis: "PROBED (Tools > Publish > Tracking Layouts on 0fd7cbd03, apps/web/e2e/publish-layouts-v26.mjs S5-S7)",
+    cite: `docs/workspace/evidence/line5-publish-layouts-v26-2026-12-11/summary.md (Help "Publish tracking layouts" pages.txt:22922-22928 and the dialog box "Select Tracking Layouts to Publish" pages.txt:36279-36286, whose "To sort the display, click the Display Type column label" is the click S7 measures) + ${DISPOSITIONS.trackingRequest}`,
+    why: "The tracking-layout contract this row was waiting on is live and the surface exists - Alt-T, B, T opens Select Tracking Layouts to Publish with Help's own Tracking Layout and Display Type columns over 15 stored layouts, Select writes the visible pane only (2268 bytes, 14 rows x 4 headings, the hidden pane absent from the file), and clicking the Display Type label reorders the display while the stored register keeps its order and revision and issues no write. It stays BLOCKED on the same two gaps as K104, because Help's parent letter P is spoken for twice over and the publish picker carries neither Help's Display Options bar (fonts/colours) nor its location-and-filename step.",
+    ask: "Pick the route with K104: re-letter Tools for Help's P, or record Alt-T, B, T as the divergence and schedule the Display Options bar in the publish picker. The manager dialog is no longer the blocker and the tracking-layout request can be closed as delivered.",
   }],
   ["K106", {
     status: "BLOCKED",

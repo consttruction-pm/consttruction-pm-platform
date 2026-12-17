@@ -28,14 +28,23 @@
  * output to an HTML file, zoom, close) and the continuous sheet they act on. The gap is
  * recorded in docs/audit/fix-log-scenario.md rather than papered over with dead buttons.
  */
-import type { ScenarioMergeGridRow, ScenarioMergeResponse } from "./scenario-api.js";
+import type { ScenarioManualDeletionRecord, ScenarioMergeGridRow, ScenarioMergeResponse } from "./scenario-api.js";
 import {
   DEFAULT_PAGE_SETUP,
+  PAGE_SETUP_PERCENT_LIMITS,
+  PAGE_SETUP_PRINT_TARGETS,
   PAGE_SETUP_STYLE_MARKER,
   pageSetupCss,
+  REPORT_PRINT_TARGET,
   type PageSetup,
 } from "./workspace-page-setup.js";
 import { getWorkspaceLocaleDirection, translateWorkspaceUiText } from "./workspace-localization.js";
+import {
+  manualDeletionHeading,
+  manualDeletionRecordKey,
+  manualDeletionRecordLabels,
+  notAppliedReasonText,
+} from "./scenario-reasons.js";
 import type { WorkspaceLocale } from "./workspace-model.js";
 import type { ScenarioMergeDraft, ScenarioMergeGroupBy } from "./scenario-merge-dialog.js";
 
@@ -55,10 +64,10 @@ function esc(value: string): string {
 }
 
 /**
- * One band of the difference grid: everything grouped under an Activity ID (p.113
- * "The Activity ID appears as a band") or under a subject area (p.113 "Shows all changes
- * made to the project by table"). Keyed by the same rule the dialog has always used so
- * the two views of the same merge cannot disagree.
+ * One band of the difference grid: everything grouped under an Activity ID (p.113, corpus 33851-33852:
+ * "The Activity ID appears as a band") or under a subject area (p.113, corpus 33849: "Shows all changes
+ * made to the project by table"). Keyed by the same rule the dialog has always used so the two views of
+ * the same merge cannot disagree.
  */
 export type GridGroup = {
   key: string;
@@ -174,6 +183,9 @@ export type DifferenceReport = {
   reflectionProjectId: string;
   sourceProjectId: string;
   schedulingFieldsApplied: readonly string[];
+  /** The records the merge leaves in the source, in the plan's own order. Bands can be collapsed;
+   *  this list cannot, which is what makes it the complete statement of the hand work. */
+  manualDeletions: readonly ScenarioManualDeletionRecord[];
   bands: readonly ReportBand[];
   /** Every row in document order, collapsed bands included, so a count never lies. */
   rows: readonly ReportRow[];
@@ -183,6 +195,7 @@ export type DifferenceReport = {
     visibleDifferences: number;
     markedActivities: number;
     notApplied: number;
+    manualDeletions: number;
     byStatus: Readonly<Record<string, number>>;
   };
 };
@@ -252,6 +265,7 @@ export function buildDifferenceReport(
     reflectionProjectId: response.reflection.project_id,
     sourceProjectId: response.source.project_id,
     schedulingFieldsApplied: response.scheduling_fields_applied,
+    manualDeletions: Object.freeze([...response.manual_deletion_required]),
     bands: Object.freeze(bands),
     rows: Object.freeze(rows),
     counts: Object.freeze({
@@ -262,6 +276,7 @@ export function buildDifferenceReport(
         rows.filter((row) => row.mergeMarked && row.carriesBox).map((row) => row.activityId),
       ).size,
       notApplied: rows.filter((row) => row.notApplied).length,
+      manualDeletions: new Set(response.manual_deletion_required.map(manualDeletionRecordKey)).size,
       byStatus: Object.freeze(byStatus),
     }),
   });
@@ -302,7 +317,9 @@ export function differenceReportTsv(report: DifferenceReport, ui: ReportUi): str
     .map((row) =>
       [
         cellText(row.bandTitle),
-        cellText(row.status),
+        cellText(row.notApplied
+          ? `${row.status} (${ui.notAppliedLabel}${ui.reasonText(row.notAppliedReason) ? `: ${ui.reasonText(row.notAppliedReason)}` : ""})`
+          : row.status),
         cellText(row.label || row.field),
         cellText(row.before),
         cellText(row.after),
@@ -389,6 +406,12 @@ export type ReportUi = {
   capturedLabel: string;
   runLabel: string;
   notAppliedLabel: string;
+  /** The service's sentence for a row it will not apply, read in the interface language. */
+  reasonText: (reason: string) => string;
+  /** The line above the printed work order; it counts the plan's list, which no band can hide. */
+  manualDeletionHeading: (count: number) => string;
+  /** Each record the merge leaves in the source, named the way the operator has to look it up. */
+  manualDeletionRecords: (records: readonly ScenarioManualDeletionRecord[]) => readonly string[];
   /** p.112-113: the scheduling fields the merge may still move, though they are not listed. */
   schedulingNote: string;
   emptyReport: string;
@@ -429,6 +452,9 @@ export function reportLabels(locale: string): ReportUi {
     capturedLabel: t(locale, "Report generated", "زمان تولید گزارش"),
     runLabel: t(locale, "Preview run", "اجرای پیش‌نمایش"),
     notAppliedLabel: t(locale, "not applied", "اعمال نشد"),
+    reasonText: (reason) => notAppliedReasonText(locale, reason),
+    manualDeletionHeading: (count) => manualDeletionHeading(locale, count),
+    manualDeletionRecords: (records) => manualDeletionRecordLabels(locale, records),
     schedulingNote: t(
       locale,
       "Scheduling date fields are not listed here but may be updated when the changes are merged.",
@@ -471,15 +497,49 @@ export function reportLabels(locale: string): ReportUi {
   };
 }
 
-/** The print rules the report document carries: the page-setup contract, not a copy of it. */
+/**
+ * The print rules the report document carries: the page-setup contract, not a copy of it. The
+ * scaling rule names the report's own root, because a downloaded document has no `.cp-p6
+ * #workspace` element to zoom - the same number, applied to the surface that exists there.
+ */
 export function reportPageCss(setup: PageSetup = DEFAULT_PAGE_SETUP): string {
-  return pageSetupCss(setup);
+  return pageSetupCss(setup, null, REPORT_PRINT_TARGET);
 }
 
 const PAGE_RULE = /@page\s*\{\s*size:\s*([A-Za-z0-9]+)\s+(portrait|landscape)\s*;\s*margin:\s*([\d.]+)mm\s+([\d.]+)mm\s+([\d.]+)mm\s+([\d.]+)mm\s*;?\s*\}/;
 
+/**
+ * The scaling rule that rides next to the page rule. The selector is matched through the list the
+ * writer owns rather than being spelled out again here: this module has to read the rule for
+ * whichever surface it was written for - the live workspace or the downloaded report - and a
+ * reader that hard-coded one would silently print the other at normal size. A block that is not a
+ * bare zoom declaration is not matched at all, so an unrelated `zoom` cannot be mistaken for the
+ * page contract.
+ */
+const ZOOM_RULE = new RegExp(
+  `(?:${PAGE_SETUP_PRINT_TARGETS.map((selector) => selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})\\s*\\{\\s*zoom:\\s*([^;}]+?)\\s*;?\\s*\\}`,
+);
+
+/** A CSS percentage, which is the only unit `pageSetupCss` writes for a zoom. */
+const PERCENT_LITERAL = /^(\d+(?:\.\d+)?)%$/;
+
 /** The order `pageSetupCss` writes the four edges in, kept next to the reader that undoes it. */
 const PAGE_RULE_SOURCE_ORDER = ["top", "right", "bottom", "left"] as const;
+
+/**
+ * The zoom the print rules ask for. A document that carries no scaling rule prints at normal
+ * size, which is exactly the promise `pageSetupCss` makes when nothing changes, so the caller
+ * reads absence as 100 and a rule it cannot parse as null.
+ */
+export function declaredPrintPercent(css: string): number | null {
+  const found = ZOOM_RULE.exec(css || "");
+  if (!found) return null;
+  const percent = Number(PERCENT_LITERAL.exec(found[1])?.[1]);
+  if (!Number.isFinite(percent) || percent < PAGE_SETUP_PERCENT_LIMITS.min || percent > PAGE_SETUP_PERCENT_LIMITS.max) {
+    return null;
+  }
+  return percent;
+}
 
 /**
  * Reads back the rule workspace-page-setup.ts wrote. The report has to print on the paper the
@@ -487,9 +547,16 @@ const PAGE_RULE_SOURCE_ORDER = ["top", "right", "bottom", "left"] as const;
  * `@page` is the only place that contract is kept in a form a browser honours, so the rule is
  * parsed rather than a second default being invented. A rule the module did not write yields
  * null, which sends the caller back to DEFAULT_PAGE_SETUP instead of guessing.
+ *
+ * Scaling rides in the second rule the writer emits on the print surface, because `zoom` is not
+ * an `@page` property. A resolved fit mode therefore arrives here as the number it measured out
+ * to, which is the only thing the downloaded document can act on: it has no laid-out surface to
+ * re-measure. A document written at normal size carries no zoom rule at all, exactly as
+ * `pageSetupCss` promises, so the absent rule reads back as 100% rather than as a lost choice.
  */
 export function parsePageSetupCss(css: string): PageSetup | null {
-  const found = PAGE_RULE.exec(css || "");
+  const source = css || "";
+  const found = PAGE_RULE.exec(source);
   if (!found) return null;
   const size = found[1];
   const orientation = found[2];
@@ -503,10 +570,16 @@ export function parsePageSetupCss(css: string): PageSetup | null {
     if (!Number.isFinite(value)) return null;
     parsed[edge] = value;
   }
+  const percent = declaredPrintPercent(source);
+  // A scaling rule that this module cannot read is not treated as normal size: the same
+  // fail-closed rule as the page applies, so the caller falls back to the shipped contract rather
+  // than printing on the right paper at a guessed scale.
+  if (ZOOM_RULE.test(source) && percent === null) return null;
   return {
     size: size as PageSetup["size"],
     orientation: orientation as PageSetup["orientation"],
     margins: parsed as unknown as PageSetup["margins"],
+    scaling: { mode: "percent", percent: percent ?? 100 },
   };
 }
 
@@ -544,9 +617,31 @@ const REPORT_STYLES = [
   "tbody tr{page-break-inside:avoid;}",
   ".cp-report-collapsed{font-size:11px;font-style:italic;color:#444;margin:2px 0;}",
   ".cp-report-not-applied{color:#7a0000;}",
+  ".cp-report-not-applied-reason{display:block;color:#7a0000;font-size:10px;margin-top:2px;}",
+  ".cp-report-manual-deletion{margin-top:12px;}",
+  ".cp-report-manual-deletion ul{margin:2px 0 0;padding-inline-start:18px;font-size:11px;}",
+  ".cp-report-manual-deletion li{page-break-inside:avoid;}",
   ".cp-report-merge{text-align:center;width:3em;}",
   "footer{margin-top:14px;font-size:10px;color:#444;}",
 ].join("\n");
+
+/**
+ * The printed work order: the records a merge leaves in the source, listed outside the bands.
+ *
+ * Every band can be collapsed, and the sheet asks the operator to do that before printing; a
+ * collapsed band puts one italic line where its rows were. A refused record whose only carrier is
+ * such a row would vanish from the paper the operator carries back to the source project, so the
+ * plan's own list is printed once after the bands, whatever their state. It is deliberately not in
+ * the tab-delimited copy: that one is the grid, and a header row of six columns cannot take a list.
+ */
+function manualDeletionSection(report: DifferenceReport, ui: ReportUi): string {
+  const labels = ui.manualDeletionRecords(report.manualDeletions);
+  if (!labels.length) return "";
+  return `<section class="cp-report-manual-deletion" data-report-manual-deletion>
+    <h2>${esc(ui.manualDeletionHeading(labels.length))}</h2>
+    <ul>${labels.map((label) => `<li data-report-manual-deletion-record>${esc(label)}</li>`).join("")}</ul>
+  </section>`;
+}
 
 /**
  * The printable document. It is a whole HTML document because the preview surface feeds it
@@ -584,7 +679,11 @@ export function renderReportHtml(
           }
           const rows = band.rows.map((row) => {
             const notApplied = row.notApplied
-              ? ` <span class="cp-report-not-applied">(${esc(ui.notAppliedLabel)})</span>`
+              ? ` <span class="cp-report-not-applied">(${esc(ui.notAppliedLabel)})</span>${
+                  ui.reasonText(row.notAppliedReason)
+                    ? `<span class="cp-report-not-applied-reason">${esc(ui.reasonText(row.notAppliedReason))}</span>`
+                    : ""
+                }`
               : "";
             return `<tr data-scenario-row="${esc(row.bandKey)}">
               <td>${esc(row.status)}${notApplied}</td>
@@ -629,6 +728,7 @@ ${report.schedulingFieldsApplied.length
 </header>
 <main>
 ${body}
+${manualDeletionSection(report, ui)}
 </main>
 <footer>${esc(report.contract)} · run ${esc(report.runId)}</footer>
 </body>

@@ -18,6 +18,7 @@ from .scheduling.activity import (
     ActivityStatusCode,
     PercentCompleteType,
 )
+from .scheduling.activity_suspend_resume import suspend_resume_violation
 from .scheduling.authoritative_schedule import (
     ActivityCalendarAssignment,
     AuthoritativeScheduleInput,
@@ -491,12 +492,44 @@ def _materialize_payload(
             if raw_wbs_id is not None and raw_wbs_id in wbs_ancestry_values:
                 raise SnapshotMaterializationError("INVALID_ACTIVITY_WBS_ANCESTRY")
 
+            # The interruption days belong to the schedule input, not only to the record. Help's
+            # Manually Planning Future Period Assignments FAQ (printed p.45 of 68) states that "any
+            # work that is planned to occur during the suspend time is pushed out to the resume
+            # date", and the forward pass can only do that when the two days survive publication:
+            # a snapshot that dropped them would place the remaining work straight through the
+            # window. A snapshot published before these days existed has neither key and keeps its
+            # unsplit placement byte for byte.
+            actual_start_value = _date(actual) if actual is not None else None
+            actual_finish_value = (
+                _date(item["actual_finish"]) if item.get("actual_finish") is not None else None
+            )
+            raw_suspend = item.get("suspend_date")
+            suspend_value = _date(raw_suspend) if raw_suspend is not None else None
+            raw_resume = item.get("resume_date")
+            resume_value = _date(raw_resume) if raw_resume is not None else None
+            if suspend_value is not None or resume_value is not None:
+                # ``Activity.__post_init__`` applies the same canonical rules; checking them here is
+                # what lets a corrupt snapshot answer with its own code instead of a bare ValueError.
+                violation = suspend_resume_violation(
+                    actual_start=actual_start_value,
+                    actual_finish=actual_finish_value,
+                    suspend_date=suspend_value,
+                    resume_date=resume_value,
+                    activity_type=activity_type,
+                )
+                if violation is not None:
+                    raise SnapshotMaterializationError(
+                        f"INVALID_ACTIVITY_SUSPEND_RESUME:{violation}"
+                    )
+
             activities.append(
                 Activity(
                     id=activity_id,
                     duration=int(duration_value),
-                    actual_start=_date(actual) if actual is not None else None,
-                    actual_finish=_date(item["actual_finish"]) if item.get("actual_finish") is not None else None,
+                    actual_start=actual_start_value,
+                    actual_finish=actual_finish_value,
+                    suspend_date=suspend_value,
+                    resume_date=resume_value,
                     remaining_duration=_strict_integer(item["remaining_duration"], "INVALID_ACTIVITY_REMAINING_DURATION") if item.get("remaining_duration") is not None else None,
                     remaining_start=_date(item["remaining_start"]) if item.get("remaining_start") is not None else None,
                     percent_complete=_finite_percent_complete(item["percent_complete"]) if item.get("percent_complete") is not None else None,

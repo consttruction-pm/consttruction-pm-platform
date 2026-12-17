@@ -1,0 +1,25 @@
+  bbabd0f58cb601eb  453653 B  docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md
+  a06ac60e792cad72     910 B  e/history-row.md
+  47ca1450c67a5bab   12877 B  e/ledger-rowpointer-gate.py
+  21ca2f560b0b691b   14632 B  e/ledger-rowpointer-landing-proof.py
+  2c0b7188d9b37660   16555 B  e/ledger-rowpointer-reach.py
+  c3d11a39c82d1b87   17441 B  e/ledger-rowpointer-scope.py
+  e59c7b772f1a1a8a    6201 B  e/ledger-rowpointer-splice.py
+  cb1cd37a3d258a0e    8269 B  e/rowpointer-audit.md
+  586ae5e0ca378941     932 B  e/rowpointer-carryforward.txt
+  6fd25cd5113d5018    9461 B  e/rowpointer-census-head.txt
+  95fd7fc9b95cecd0   32859 B  e/rowpointer-census-main.json
+  9e309e8581b211fd    9462 B  e/rowpointer-census-main.txt
+  7a4c57e60a405f2a    1447 B  e/rowpointer-gate.txt
+  b1c182bc36512d38     693 B  e/rowpointer-summary.md
+  aa39ce9aafd43157   10439 B  e/rowpointer-table.md
+  54752901ca6e1250    6078 B  e/section-24-prose.md
+compile      GREEN files=8 all_parse
+shape        GREEN exit=0 missing=none
+determinism  GREEN twice_identical=True matches_committed=True sha256_16=9e309e8581b211fd
+splice       GREEN exit=0 refused=True identical_to_head=True out=['VERDICT=REFUSED reason=section_2.4_already_present']
+prose        GREEN claims=17 unverified=none ref_invariant=True history_118_to_119=True carryforward=274d1f50c:10/7 98d224a50:9/7 outside_moved=['20 on main->21']
+scope        GREEN scope_exit=0 selftest_exit=0 planted=9 uncaught=0
+digest       GREEN files=16 out_of_scope=none
+GATE=GREEN legs=7 red=0
+GATE_EXIT=0

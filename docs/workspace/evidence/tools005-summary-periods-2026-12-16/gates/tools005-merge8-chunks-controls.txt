@@ -1,0 +1,25 @@
+# planted controls against tools005-suite-carry-union.mjs (real transcripts copied, then deleted)
+control=listswap planted="chunk-04: tests/integration/test_sync_transport.py substituted for the first real path (list length held at 40)"
+  list_identity chunk-04: before_files=40 rerun_files=40 identical=NO
+  CARRY_UNION_VERDICT=refused (chunk chunk-04 is not the same list that carried)
+control=listswap exit=65 verdict="refused (chunk chunk-04 is not the same list that carried)"
+control=redtally planted="chunk-05: '310 passed, 29 skipped' rewritten to '2 failed, 308 passed, 29 skipped' with the lists left byte-identical"
+  list_identity chunk-04: before_files=40 rerun_files=40 identical=yes
+  list_identity chunk-05: before_files=40 rerun_files=40 identical=yes
+  list_identity chunk-13: before_files=40 rerun_files=40 identical=yes
+  rerun chunk-04: "40 passed, 93 skipped in 13.84s" exit_marker=0
+  rerun chunk-05: "2 failed, 308 passed, 29 skipped in 40.37s" exit_marker=0
+  rerun chunk-13: "698 passed, 2 skipped, 18 warnings, 17 subtests passed in 510.48s (0:08:30)" exit_marker=0
+  count_compare chunk-04: before=40p/93s rerun=40p/93s same=yes
+  count_compare chunk-05: before=310p/29s rerun=308p/29s same=NO
+  count_compare chunk-13: before=698p/2s rerun=698p/2s same=yes
+  carried_chunks=20 rerun_chunks=3 total_chunks=23 of 23
+  carried_passed=8265 carried_skipped=277
+  rerun_passed=1046 rerun_skipped=124 rerun_wallclock_s=564.69
+  SUITE_ON_MERGE8=9311 passed, 401 skipped, 2 failed, 0 errors, 0 xfailed, 0 xpassed, 17 subtests
+  CHUNK_RERUN_TALLY=1046 passed, 124 skipped, 2 failed, 0 errors
+  reported_total=9714 collected_total=9674 module_skip_files=40 expected_total=9714 identity=yes
+  partition=carried=20 rerun=3 union=23 chunk_file_lists_identical=yes src_identical=true tests_identical=true reported_eq_expected=true
+  CARRY_UNION_VERDICT=refused (nonzero failed)
+control=redtally exit=1 verdict="refused (nonzero failed)"
+UNION_CONTROLS_VERDICT=both_controls_refused_and_exited_nonzero

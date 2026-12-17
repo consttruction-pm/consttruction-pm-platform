@@ -15,11 +15,13 @@ import {
 import type { WorkspaceMenuKey } from "./workspace-model.js";
 import type { WorkspaceControlSummary } from "./workspace-control-intelligence.js";
 import { createWorkspaceState, setP6Presentation, withActivities, withRelationships, withWbsNodes } from "./workspace-model.js";
-import { DEFAULT_PRESENTATION, normalizeFormats, normalizePresentation } from "./workspace-presentation.js";
+import { DEFAULT_CHART_BOX_SIZES, DEFAULT_PRESENTATION, normalizeFormats, normalizePresentation } from "./workspace-presentation.js";
 import type { DisplayFormats, WorkspacePresentation } from "./workspace-presentation.js";
 import type { ProjectSummary } from "./session-api.js";
 import type { ScenarioMenuState, ScenarioSourceLink } from "./scenario-api.js";
 import { setCollapsedWbsIds } from "./workspace-wbs-display.js";
+import { DEFAULT_PAGE_SETUP } from "./workspace-page-setup.js";
+import type { FieldRegistry, LayoutDefinition } from "./p6-field-layout-foundation.js";
 
 type RenderContainer = {
   innerHTML: string;
@@ -2840,8 +2842,10 @@ test("WBS chart format paints the back and box colours and the box template", ()
   // The surface keeps what it drew before these switches existed: a plain canvas,
   // a white box, and the chart's own typeface.
   assert.match(defaultHtml, /<div class="cp-wbs-chart" data-wbs-chart style="--cp-wbs-chart-back:#ffffff;--cp-wbs-chart-box:#ffffff;--cp-wbs-font-family:Tahoma, &quot;Segoe UI&quot;, sans-serif;--cp-wbs-font-size:11px">/);
-  // The default template shows code, name and the two record facts, in order.
-  assert.match(defaultHtml, /<span class="cp-wbs-chart-code" data-wbs-chart-field="code">1\.1<\/span><strong data-wbs-chart-field="name">Civil<\/strong><small data-wbs-chart-field="sequence">#10<\/small><small data-wbs-chart-field="revision">R1<\/small>/);
+  // The default template shows code, name and the two record facts, in order, and each line
+  // carries the size Chart Box Template stores for it (Help v26 pages.txt:29789-29790).
+  assert.match(defaultHtml, /data-wbs-chart-total="428" data-wbs-chart-width="184"[^>]*--cp-wbs-chart-width:184px/);
+  assert.match(defaultHtml, /<span class="cp-wbs-chart-line cp-wbs-chart-code" data-wbs-chart-field="code" data-wbs-chart-size="92x14" style="width:92px;min-height:14px">1\.1<\/span><strong class="cp-wbs-chart-line" data-wbs-chart-field="name" data-wbs-chart-size="184x16" style="width:184px;min-height:16px">Civil<\/strong><small class="cp-wbs-chart-line" data-wbs-chart-field="sequence" data-wbs-chart-size="80x14" style="width:80px;min-height:14px">#10<\/small><small class="cp-wbs-chart-line" data-wbs-chart-field="revision" data-wbs-chart-size="72x14" style="width:72px;min-height:14px">R1<\/small>/);
   assert.doesNotMatch(defaultHtml, /data-wbs-chart-field="activities"/);
 
   const custom = wbsChartHtml({
@@ -2856,13 +2860,34 @@ test("WBS chart format paints the back and box colours and the box template", ()
   assert.match(custom, /style="--cp-wbs-chart-back:#102030;--cp-wbs-chart-box:#ffcc00;--cp-wbs-font-family:/);
   // Only the ticked information types appear, and the count is the loaded
   // activity count, singular or plural as in the rest of the shell.
-  assert.match(custom, /<strong data-wbs-chart-field="name">Earthwork<\/strong><small data-wbs-chart-field="activities">2 activities<\/small>/);
-  assert.match(custom, /<strong data-wbs-chart-field="name">Structure<\/strong><small data-wbs-chart-field="activities">1 activity<\/small>/);
+  assert.match(custom, /<strong class="cp-wbs-chart-line" data-wbs-chart-field="name" data-wbs-chart-size="184x16" style="width:184px;min-height:16px">Earthwork<\/strong><small class="cp-wbs-chart-line" data-wbs-chart-field="activities" data-wbs-chart-size="104x14" style="width:104px;min-height:14px">2 activities<\/small>/);
+  assert.match(custom, /<strong class="cp-wbs-chart-line" data-wbs-chart-field="name" data-wbs-chart-size="184x16" style="width:184px;min-height:16px">Structure<\/strong><small class="cp-wbs-chart-line" data-wbs-chart-field="activities" data-wbs-chart-size="104x14" style="width:104px;min-height:14px">1 activity<\/small>/);
+  // Two elements of 184 and 104 px: Total Width is their sum, the box is as wide as the widest.
+  assert.match(custom, /data-wbs-chart-total="288" data-wbs-chart-width="184"/);
   assert.doesNotMatch(custom, /data-wbs-chart-field="code"/);
   assert.doesNotMatch(custom, /data-wbs-chart-field="sequence"/);
   assert.doesNotMatch(custom, /data-wbs-chart-field="revision"/);
   // A box is still the element it names, so selection and the detail tabs keep working.
   assert.match(custom, /<button type="button" class="cp-wbs-chart-node" data-wbs-id="W-A1"/);
+
+  // A shifted and resized box paints in the order and size Chart Box Template saved: Revision
+  // first at 300x40, then a narrow Name (pages.txt:29786, :29789-29790, :29794-29795). Only the
+  // elements in the box add up to Total Width.
+  const shifted = wbsChartHtml({
+    ...DEFAULT_PRESENTATION,
+    wbs: {
+      ...DEFAULT_PRESENTATION.wbs,
+      chartBoxTemplate: ["revision", "name"],
+      chartBoxSizes: {
+        ...DEFAULT_CHART_BOX_SIZES,
+        revision: { width: 300, height: 40 },
+        name: { width: 60, height: 10 },
+      },
+    },
+  });
+  assert.match(shifted, /data-wbs-chart-total="360" data-wbs-chart-width="300"/);
+  assert.match(shifted, /<small class="cp-wbs-chart-line" data-wbs-chart-field="revision" data-wbs-chart-size="300x40" style="width:300px;min-height:40px">R1<\/small><strong class="cp-wbs-chart-line" data-wbs-chart-field="name" data-wbs-chart-size="60x10" style="width:60px;min-height:10px">Earthwork<\/strong>/);
+  assert.doesNotMatch(shifted, /data-wbs-chart-field="code"/);
 });
 
 test("WBS band format applies its own font, ink, height and label selection", () => {
@@ -3492,9 +3517,44 @@ test("WBS window renders persisted status and the weighted milestone editor", ()
   assert.match(html, />75\.00%</);
   assert.match(html, /data-wbs-milestones-form="W-1"/);
   assert.match(html, /data-wbs-revision="4"/);
-  assert.equal((html.match(/<tr data-wbs-milestone-row>/g) ?? []).length, 4);
+  assert.equal((html.match(/<tr data-wbs-milestone-row\b/g) ?? []).length, 4);
   assert.match(html, /value="Mobilize"/);
-  assert.match(html, /name="milestone_weight" type="number" min="0\.01" step="0\.01" value="9"/);
+  assert.match(html, /name="milestone_weight_0" type="number" min="0\.01" step="0\.01" value="9"/);
+});
+
+// CB-28: a browser that refills a form after a reload matches fields by `name` alone, so per-row
+// controls that share one name come back holding a single row's value in every slot. The milestone
+// table renders one row per record inside one <form>, which is exactly that shape.
+test("WBS milestone rows never share a field name inside their form", () => {
+  const base = withWbsNodes(createWorkspaceState({ tenant_id: "tenant-1", project_id: "project-1", revision: 3 }, "en"), [{
+    id: "W-1", parentKind: "project", parentWbsId: null, localCode: "1", name: "Project",
+    sequenceNumber: 0, recordRevision: 4, status: "active", percentCompleteTechnique: "milestones",
+    milestones: [
+      { id: "M-1", name: "Mobilize", weight: 9, completed: true, sequenceNumber: 0 },
+      { id: "M-2", name: "Handover", weight: 3, completed: false, sequenceNumber: 1 },
+      { id: "M-3", name: "Punch list", weight: 1, completed: false, sequenceNumber: 2 },
+    ],
+  }]);
+  const state = { ...base, activeMenu: "wbs" as const, selectedWbsId: "W-1" };
+  const container: RenderContainer = { innerHTML: "", querySelectorAll: () => [] };
+  renderMainWorkspace(container as unknown as HTMLElement, state);
+  const rows = [...container.innerHTML.matchAll(/<tr data-wbs-milestone-row\b([^>]*)>([\s\S]*?)<\/tr>/g)];
+  assert.equal(rows.length, 6, "one set of three milestone rows per rendered panel");
+  const perPanel = container.innerHTML.split(/(?=<form class="cp-wbs-milestones-form")/).slice(1);
+  assert.equal(perPanel.length, 2, "the editor renders one milestone form per panel");
+  for (const [panelIndex, panel] of perPanel.entries()) {
+    const panelRows = [...panel.matchAll(/<tr data-wbs-milestone-row\b([^>]*)>([\s\S]*?)<\/tr>/g)];
+    assert.equal(panelRows.length, 3, `panel ${panelIndex} renders one row per stored milestone`);
+    const names = panelRows.flatMap(([, , body]) => [...body.matchAll(/\bname="([^"]+)"/g)].map((match) => match[1]));
+    assert.equal(new Set(names).size, names.length, `panel ${panelIndex} gives every control its own name: ${names.join(", ")}`);
+    assert.equal(names.length, 12, `panel ${panelIndex} names all four controls on all three rows`);
+    panelRows.forEach(([, attributes, body], index) => {
+      assert.match(attributes, new RegExp(`data-milestone-token="${index}"`), "the row carries the token its names use");
+      assert.match(body, new RegExp(`name="milestone_id_${index}"`), `row ${index} names its id field for that row`);
+      assert.match(body, /data-milestone-ordinal/, `row ${index} exposes its ordinal cell so Add and Remove can renumber it`);
+      assert.match(body, /data-milestone-field="weight"/, `row ${index} carries the role the reader selects by`);
+    });
+  }
 });
 
 test("WBS toolbar copies the selected element and pastes beneath the selected target", () => {
@@ -4053,4 +4113,217 @@ test("the register paints the Source Project field as a read-only label", () => 
 test("the Source Project column is named in both register languages", () => {
   assert.match(registerHtml({}), /<th>Source Project<\/th>/);
   assert.match(registerHtml({}, "fa"), /<th>پروژهٔ مبدأ<\/th>/);
+});
+
+// CB-31 — the Options tab's print choices arrive as render-time DOM stamps, never injected CSS.
+// These assertions pin the stamp vocabulary at the emitter end; ui-layout.test.ts pins the same
+// names at the styles.css end, so a rename on either side fails a suite instead of silently
+// printing wrong. Help `pages.txt:33649-33682`.
+
+test("CB-31: the Options tab's marks land as DOM stamps on the root and the panes", () => {
+  const previousWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
+  Object.defineProperty(globalThis, "window", { value: { localStorage: layoutStorage({}) }, configurable: true });
+  try {
+    const rootOps: Array<[string, string | null]> = [];
+    const root = {
+      setAttribute: (name: string, value: string) => void rootOps.push([name, value]),
+      removeAttribute: (name: string) => void rootOps.push([name, null]),
+    };
+    const container: RenderContainer & { closest: (selector: string) => unknown } = {
+      innerHTML: "",
+      querySelectorAll: () => [],
+      closest: (selector: string) => (selector === "#workspace" ? root : null),
+    };
+    // Shipped marks: the grid stamp is cleared from the root every render and no pane is stamped
+    // out of the print.
+    renderMainWorkspace(container as unknown as HTMLElement, wbsActivityState(), {
+      pageSetup: DEFAULT_PAGE_SETUP,
+    });
+    assert.deepEqual(rootOps, [
+      ["data-cubi-print-grid", null],
+      ["data-cubi-print-break-groups", null],
+    ]);
+    assert.doesNotMatch(container.innerHTML, /data-print-include/);
+    assert.doesNotMatch(container.innerHTML, /data-print-group-break/);
+    assert.doesNotMatch(container.innerHTML, /data-print-break-before/);
+    // Grid Lines off (`:33663`) + Break Page Every Group on (`:33680-33681`): the root stamps
+    // flip, and every group row on both sides marks its page break.
+    rootOps.length = 0;
+    renderMainWorkspace(container as unknown as HTMLElement, wbsActivityState(), {
+      pageSetup: { ...DEFAULT_PAGE_SETUP, options: { print: { gridLines: false }, breakPageEveryGroup: true } },
+    });
+    assert.deepEqual(rootOps, [
+      ["data-cubi-print-grid", "off"],
+      ["data-cubi-print-break-groups", ""],
+    ]);
+    assert.match(container.innerHTML, /data-print-group-break="first" data-wbs-row="W-ROOT"/);
+    assert.match(container.innerHTML, /data-print-group-break="first" data-gantt-wbs-id="W-ROOT"/);
+    // The panes carry their own surface keys: Activity Table (`:33661`) and Gantt (`:33664`).
+    rootOps.length = 0;
+    renderMainWorkspace(container as unknown as HTMLElement, wbsActivityState(), {
+      pageSetup: { ...DEFAULT_PAGE_SETUP, options: { print: { activityTable: false, ganttChart: false } } },
+    });
+    assert.match(container.innerHTML, /id="cp-activity-grid"[^>]*data-print-include="off"/);
+    assert.match(container.innerHTML, /id="cp-gantt"[^>]*data-print-include="off"/);
+    assert.doesNotMatch(container.innerHTML, /id="cp-details"[^>]*data-print-include/);
+  } finally {
+    if (previousWindow) Object.defineProperty(globalThis, "window", previousWindow);
+    else delete (globalThis as { window?: unknown }).window;
+  }
+});
+
+test("CB-31: the network's Trace Logic surface stamps its include mark and its following-page break", () => {
+  // Help: "Trace logic will print on the following page" (`:33676-33677`) - the break stamp is
+  // tied to the Activity Network + Trace Logic pair, and clearing the mark stamps the surface out
+  // of the print without touching the break.
+  const state = {
+    ...withRelationships(
+      withActivities(createWorkspaceState({ tenant_id: "tenant-1", project_id: "project-1", revision: 3 }, "en"), [
+        { id: "A", wbsId: "W1", code: "A", name: "Kickoff" },
+        { id: "B", wbsId: "W1", code: "B", name: "Design" },
+      ]),
+      [{ id: "r1", predecessorId: "A", successorId: "B", type: "FS", lagValue: "2", lagUnit: "working-day", recordRevision: 1 }],
+    ),
+    selectedActivityId: "B",
+  };
+  const storage = layoutStorage({
+    "cubi:workspace:top-layout:tenant-1:project-1:schedule": "activity-network",
+    "cubi:workspace:bottom-layout:tenant-1:project-1:schedule": "trace-logic",
+  });
+  const previousWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
+  Object.defineProperty(globalThis, "window", { value: { localStorage: storage }, configurable: true });
+  try {
+    const container: RenderContainer = { innerHTML: "", querySelectorAll: () => [] };
+    renderMainWorkspace(container as unknown as HTMLElement, state, {
+      pageSetup: { ...DEFAULT_PAGE_SETUP, options: { print: { traceLogic: false } } },
+    });
+    assert.match(
+      container.innerHTML,
+      /id="cp-details"[^>]*data-print-include="off"[^>]*data-print-break-before="page"/,
+    );
+    // Shipped mark: no include stamp, and the following-page break stays.
+    renderMainWorkspace(container as unknown as HTMLElement, state, { pageSetup: DEFAULT_PAGE_SETUP });
+    assert.doesNotMatch(container.innerHTML, /id="cp-details"[^>]*data-print-include/);
+    assert.match(container.innerHTML, /id="cp-details"[^>]*data-print-break-before="page"/);
+  } finally {
+    if (previousWindow) Object.defineProperty(globalThis, "window", previousWindow);
+    else delete (globalThis as { window?: unknown }).window;
+  }
+});
+
+test("CB-31: All Columns adds registry-minus-chosen cells that only paper shows", () => {
+  // Help `:33662`: "Mark to include all columns on the printed layout." The extra cells carry
+  // .cp-print-only-column (a screen-none rule in styles.css), sit after the chosen columns in
+  // registry order, and every row carries them so the header and the body keep one cell count.
+  const registry: FieldRegistry = {
+    registry_version: "p6-field-registry.v1",
+    reference_product: "Oracle Primavera P6 Professional",
+    reference_version: "P6-compatible",
+    status: "active",
+    fields: [
+      { field_id: "activity.id", subject_area: "Activity", p6_field: "Id", display_name: "Activity ID", data_type: "string", writable: true, computed: false, disposition: "standard" },
+      { field_id: "activity.name", subject_area: "Activity", p6_field: "Name", display_name: "Activity Name", data_type: "string", writable: true, computed: false, disposition: "standard" },
+      { field_id: "activity.planned_duration", subject_area: "Activity", p6_field: "PlannedDuration", display_name: "Original Duration", data_type: "duration", writable: true, computed: false, disposition: "standard" },
+      { field_id: "wbs.code", subject_area: "WBS", p6_field: "Code", display_name: "WBS Code", data_type: "string", writable: true, computed: false, disposition: "standard" },
+    ],
+  };
+  const layout: LayoutDefinition = {
+    schema_version: "p6-layout.v1",
+    scope: "project",
+    view_id: "activity",
+    revision: 4,
+    columns: [
+      { field_id: "activity.id", visible: true, order: 0, label: "ID", width: 120, alignment: "start", pinned: false, frozen: false },
+      { field_id: "activity.name", visible: true, order: 1, width: 260, alignment: "start", pinned: false, frozen: false },
+    ],
+  };
+  const state = setP6Presentation(wbsActivityState(), registry, layout);
+  const container: RenderContainer = { innerHTML: "", querySelectorAll: () => [] };
+  renderMainWorkspace(container as unknown as HTMLElement, state, {
+    pageSetup: { ...DEFAULT_PAGE_SETUP, options: { print: { allColumns: true } } },
+  });
+  const html = container.innerHTML;
+  // The header gains the two registry columns the layout does not carry, after the chosen ones.
+  assert.match(html, /data-column-id="activity.planned_duration"[^>]*class="cp-p6-column cp-print-only-column/);
+  assert.match(html, /data-column-id="wbs.code"[^>]*class="cp-p6-column cp-print-only-column/);
+  assert.ok(
+    html.indexOf('data-column-id="wbs.code"') > html.indexOf('data-column-id="activity.name"'),
+    "the print-only columns follow the chosen ones",
+  );
+  // An activity row and a WBS band both carry the cells - every row keeps the header's count.
+  assert.match(html, /data-activity-id="A-1"[^]*?data-column-id="activity.planned_duration"[^>]*class="cp-p6-column cp-print-only-column/);
+  assert.match(html, /data-wbs-row="W-ROOT"[^]*?data-column-id="wbs.code"[^>]*class="cp-p6-column cp-p6-wbs-cell-td cp-print-only-column/);
+  // The mark off emits nothing extra: the printed table is exactly the chosen columns.
+  const chosen: RenderContainer = { innerHTML: "", querySelectorAll: () => [] };
+  renderMainWorkspace(chosen as unknown as HTMLElement, state, { pageSetup: DEFAULT_PAGE_SETUP });
+  assert.doesNotMatch(chosen.innerHTML, /cp-print-only-column/);
+});
+
+test("CB-31: the Timescale window swaps in a second Gantt board for paper", () => {
+  // Help `:33654-33658`: Start and Finish bound the printed date range - a window on the printed
+  // timescale axis, never a row filter. The screen board keeps the full scale.
+  const state = wbsActivityState();
+  const container: RenderContainer = { innerHTML: "", querySelectorAll: () => [] };
+  renderMainWorkspace(container as unknown as HTMLElement, state, {
+    pageSetup: {
+      ...DEFAULT_PAGE_SETUP,
+      options: {
+        timescaleStart: { kind: "custom", date: "2026-09-02" },
+        timescaleFinish: { kind: "custom", date: "2026-09-04" },
+      },
+    },
+  });
+  const html = container.innerHTML;
+  assert.match(html, /class="cp-gantt-print-window has-print-window"/);
+  const screenAt = html.indexOf('class="cp-gantt-screen-layer"');
+  const printAt = html.indexOf('class="cp-gantt-print-layer"');
+  assert.ok(screenAt >= 0 && printAt > screenAt);
+  // NO row filtering: every activity row exists in both boards...
+  assert.equal((html.match(/data-gantt-activity-id="A-1"/g) ?? []).length, 2);
+  // ...but A-1's bar is scaled against a different window on each side, so its geometry
+  // cannot be the same string.
+  const screenBoard = html.slice(screenAt, printAt);
+  const printBoard = html.slice(printAt);
+  const barGeometry = (chunk: string): string | null =>
+    /data-gantt-activity-id="A-1"[\s\S]*?left:([0-9.]+)%;width:([0-9.]+)%/.exec(chunk)?.slice(1).join("/") ?? null;
+  const screenBar = barGeometry(screenBoard);
+  const printBar = barGeometry(printBoard);
+  assert.ok(screenBar && printBar && screenBar !== printBar, `screen ${screenBar} vs print ${printBar}`);
+  // Without a window the markup is exactly one board - the DOM is unchanged.
+  const plain: RenderContainer = { innerHTML: "", querySelectorAll: () => [] };
+  renderMainWorkspace(plain as unknown as HTMLElement, state, { pageSetup: DEFAULT_PAGE_SETUP });
+  assert.doesNotMatch(plain.innerHTML, /cp-gantt-print-window|cp-gantt-screen-layer|cp-gantt-print-layer/);
+});
+
+test("CB-32: Edit > Dissolve states Help's rule for the row under the pointer, then the server cause", () => {
+  const lonely = { ...wbsActivityState(), selectedActivityId: "A-1" };
+  // Typed against the menu builder's own state parameter: withRelationships returns a
+  // WorkspaceState whose selectedActivityId is nullable, so `typeof lonely` is too narrow.
+  const dissolveItem = (target: Parameters<typeof workspaceMenuItems>[0]["state"]) => workspaceMenuItems(
+    { state: target, options: { canWrite: true } },
+    { kind: "table-activity", activityId: "A-1", anchor: {} as HTMLElement },
+  ).find((item) => item.command === "edit.dissolve");
+  const rel = (id: string, predecessorId: string, successorId: string, type: "FS" | "FF") => ({
+    id, predecessorId, successorId, type, lagValue: "0", lagUnit: "d", recordRevision: 1,
+  });
+
+  // pages.txt:11287-11288: without a predecessor there is nothing to rejoin, and the row
+  // says which half is missing instead of a blanket "unavailable".
+  const bare = dissolveItem(lonely);
+  assert.equal(bare?.disabled, true, "the route cannot answer yet, so the row stays disabled");
+  assert.match(bare?.reason ?? "", /with a predecessor/);
+
+  // A predecessor and no successor is still refused, and the sentence names the successor.
+  const predOnly = withRelationships(lonely, [rel("R-P", "A-2", "A-1", "FS")]);
+  assert.match(dissolveItem(predOnly)?.reason ?? "", /with a successor/);
+  assert.doesNotMatch(dissolveItem(predOnly)?.reason ?? "", /with a predecessor/);
+
+  // Both halves: Help would enable the command, so the reason now carries the measured
+  // server cause rather than the selection rule (dissolve_routes.py:35-38).
+  const both = withRelationships(lonely, [
+    rel("R-P", "A-2", "A-1", "FS"),
+    rel("R-S", "A-1", "B-1", "FF"),
+  ]);
+  assert.match(dissolveItem(both)?.reason ?? "", /route is unreachable/);
+  assert.doesNotMatch(dissolveItem(both)?.reason ?? "", /WBS band/);
 });

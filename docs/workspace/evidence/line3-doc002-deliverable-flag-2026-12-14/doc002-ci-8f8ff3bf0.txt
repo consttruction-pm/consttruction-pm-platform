@@ -1,0 +1,107 @@
+watch_start_utc=2026-12-14T22:14:12Z pr=2443 head=8f8ff3bf04200f3310014262add1119e7bd055f3 repo=consttruction-pm/consttruction-pm-platform
+Vercel – cubi-web-preview	fail	0	https://vercel.com/foroughichamshir-7811?upgradeToPro=github-private-org-to-hobby	Cannot deploy from a private GitHub organization repository on the Hobby plan
+test (3.11)	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49406169106/job/152068831308	
+test (3.12)	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49406169106/job/152068831834	
+test (3.13)	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49406169106/job/152068831870	
+typecheck (apps/client-sync)	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49406169285/job/152068834849	
+typecheck (apps/desktop)	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49406169285/job/152068846829	
+typecheck (apps/mobile)	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49406169285/job/152068835015	
+typecheck (apps/web)	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49406169285/job/152068839052	
+Vercel – cubi-web-preview	fail	0	https://vercel.com/foroughichamshir-7811?upgradeToPro=github-private-org-to-hobby	Cannot deploy from a private GitHub organization repository on the Hobby plan
+typecheck (apps/mobile)	pass	39s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49406169285/job/152068835015	
+typecheck (apps/web)	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49406169285/job/152068839052	
+typecheck (apps/desktop)	pass	43s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49406169285/job/152068846829	
+test (3.11)	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49406169106/job/152068831308	
+typecheck (apps/client-sync)	pass	40s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49406169285/job/152068834849	
+test (3.12)	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49406169106/job/152068831834	
+test (3.13)	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49406169106/job/152068831870	
+Vercel – cubi-web-preview	fail	0	https://vercel.com/foroughichamshir-7811?upgradeToPro=github-private-org-to-hobby	Cannot deploy from a private GitHub organization repository on the Hobby plan
+typecheck (apps/desktop)	pass	43s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49406169285/job/152068846829	
+typecheck (apps/mobile)	pass	39s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49406169285/job/152068835015	
+typecheck (apps/web)	pass	1m57s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49406169285/job/152068839052	
+test (3.11)	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49406169106/job/152068831308	
+typecheck (apps/client-sync)	pass	40s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49406169285/job/152068834849	
+test (3.12)	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49406169106/job/152068831834	
+test (3.13)	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49406169106/job/152068831870	
+Vercel – cubi-web-preview	fail	0	https://vercel.com/foroughichamshir-7811?upgradeToPro=github-private-org-to-hobby	Cannot deploy from a private GitHub organization repository on the Hobby plan
+typecheck (apps/desktop)	pass	43s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49406169285/job/152068846829	
+typecheck (apps/mobile)	pass	39s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49406169285/job/152068835015	
+typecheck (apps/web)	pass	1m57s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49406169285/job/152068839052	
+test (3.11)	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49406169106/job/152068831308	
+typecheck (apps/client-sync)	pass	40s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49406169285/job/152068834849	
+test (3.12)	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49406169106/job/152068831834	
+test (3.13)	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49406169106/job/152068831870	
+Vercel – cubi-web-preview	fail	0	https://vercel.com/foroughichamshir-7811?upgradeToPro=github-private-org-to-hobby	Cannot deploy from a private GitHub organization repository on the Hobby plan
+typecheck (apps/desktop)	pass	43s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49406169285/job/152068846829	
+typecheck (apps/mobile)	pass	39s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49406169285/job/152068835015	
+typecheck (apps/web)	pass	1m57s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49406169285/job/152068839052	
+test (3.11)	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49406169106/job/152068831308	
+typecheck (apps/client-sync)	pass	40s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49406169285/job/152068834849	
+test (3.12)	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49406169106/job/152068831834	
+test (3.13)	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49406169106/job/152068831870	
+Vercel – cubi-web-preview	fail	0	https://vercel.com/foroughichamshir-7811?upgradeToPro=github-private-org-to-hobby	Cannot deploy from a private GitHub organization repository on the Hobby plan
+typecheck (apps/desktop)	pass	43s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49406169285/job/152068846829	
+typecheck (apps/mobile)	pass	39s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49406169285/job/152068835015	
+typecheck (apps/web)	pass	1m57s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49406169285/job/152068839052	
+test (3.11)	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49406169106/job/152068831308	
+typecheck (apps/client-sync)	pass	40s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49406169285/job/152068834849	
+test (3.12)	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49406169106/job/152068831834	
+test (3.13)	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49406169106/job/152068831870	
+Vercel – cubi-web-preview	fail	0	https://vercel.com/foroughichamshir-7811?upgradeToPro=github-private-org-to-hobby	Cannot deploy from a private GitHub organization repository on the Hobby plan
+typecheck (apps/desktop)	pass	43s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49406169285/job/152068846829	
+typecheck (apps/mobile)	pass	39s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49406169285/job/152068835015	
+typecheck (apps/web)	pass	1m57s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49406169285/job/152068839052	
+test (3.11)	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49406169106/job/152068831308	
+typecheck (apps/client-sync)	pass	40s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49406169285/job/152068834849	
+test (3.12)	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49406169106/job/152068831834	
+test (3.13)	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49406169106/job/152068831870	
+Vercel – cubi-web-preview	fail	0	https://vercel.com/foroughichamshir-7811?upgradeToPro=github-private-org-to-hobby	Cannot deploy from a private GitHub organization repository on the Hobby plan
+typecheck (apps/desktop)	pass	43s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49406169285/job/152068846829	
+typecheck (apps/mobile)	pass	39s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49406169285/job/152068835015	
+typecheck (apps/web)	pass	1m57s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49406169285/job/152068839052	
+test (3.11)	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49406169106/job/152068831308	
+typecheck (apps/client-sync)	pass	40s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49406169285/job/152068834849	
+test (3.12)	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49406169106/job/152068831834	
+test (3.13)	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49406169106/job/152068831870	
+Vercel – cubi-web-preview	fail	0	https://vercel.com/foroughichamshir-7811?upgradeToPro=github-private-org-to-hobby	Cannot deploy from a private GitHub organization repository on the Hobby plan
+typecheck (apps/desktop)	pass	43s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49406169285/job/152068846829	
+typecheck (apps/mobile)	pass	39s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49406169285/job/152068835015	
+typecheck (apps/web)	pass	1m57s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49406169285/job/152068839052	
+test (3.11)	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49406169106/job/152068831308	
+typecheck (apps/client-sync)	pass	40s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49406169285/job/152068834849	
+test (3.12)	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49406169106/job/152068831834	
+test (3.13)	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49406169106/job/152068831870	
+poll_error_utc=2026-12-14T22:26:07Z gh returned nothing :: Post "https://api.github.com/graphql": net/http: TLS handshake timeout , retrying
+Vercel – cubi-web-preview	fail	0	https://vercel.com/foroughichamshir-7811?upgradeToPro=github-private-org-to-hobby	Cannot deploy from a private GitHub organization repository on the Hobby plan
+typecheck (apps/desktop)	pass	43s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49406169285/job/152068846829	
+typecheck (apps/mobile)	pass	39s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49406169285/job/152068835015	
+typecheck (apps/web)	pass	1m57s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49406169285/job/152068839052	
+test (3.11)	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49406169106/job/152068831308	
+typecheck (apps/client-sync)	pass	40s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49406169285/job/152068834849	
+test (3.12)	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49406169106/job/152068831834	
+test (3.13)	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49406169106/job/152068831870	
+Vercel – cubi-web-preview	fail	0	https://vercel.com/foroughichamshir-7811?upgradeToPro=github-private-org-to-hobby	Cannot deploy from a private GitHub organization repository on the Hobby plan
+typecheck (apps/desktop)	pass	43s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49406169285/job/152068846829	
+typecheck (apps/mobile)	pass	39s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49406169285/job/152068835015	
+typecheck (apps/web)	pass	1m57s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49406169285/job/152068839052	
+test (3.11)	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49406169106/job/152068831308	
+typecheck (apps/client-sync)	pass	40s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49406169285/job/152068834849	
+test (3.12)	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49406169106/job/152068831834	
+test (3.13)	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49406169106/job/152068831870	
+Vercel – cubi-web-preview	fail	0	https://vercel.com/foroughichamshir-7811?upgradeToPro=github-private-org-to-hobby	Cannot deploy from a private GitHub organization repository on the Hobby plan
+test (3.11)	pass	15m21s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49406169106/job/152068831308	
+typecheck (apps/client-sync)	pass	40s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49406169285/job/152068834849	
+typecheck (apps/desktop)	pass	43s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49406169285/job/152068846829	
+typecheck (apps/mobile)	pass	39s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49406169285/job/152068835015	
+typecheck (apps/web)	pass	1m57s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49406169285/job/152068839052	
+test (3.12)	pending	0	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49406169106/job/152068831834	
+test (3.13)	pass	14m41s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49406169106/job/152068831870	
+Vercel – cubi-web-preview	fail	0	https://vercel.com/foroughichamshir-7811?upgradeToPro=github-private-org-to-hobby	Cannot deploy from a private GitHub organization repository on the Hobby plan
+test (3.11)	pass	15m21s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49406169106/job/152068831308	
+test (3.12)	pass	16m23s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49406169106/job/152068831834	
+test (3.13)	pass	14m41s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49406169106/job/152068831870	
+typecheck (apps/client-sync)	pass	40s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49406169285/job/152068834849	
+typecheck (apps/desktop)	pass	43s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49406169285/job/152068846829	
+typecheck (apps/mobile)	pass	39s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49406169285/job/152068835015	
+typecheck (apps/web)	pass	1m57s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49406169285/job/152068839052	
+watch_done_utc=2026-12-14T22:31:29Z NOT_GREEN

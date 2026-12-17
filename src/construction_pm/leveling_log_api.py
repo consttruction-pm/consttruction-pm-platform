@@ -91,6 +91,7 @@ class LevelingLogService:
         backward_shifts: Sequence[Any] = (),
         conflicts_before: Sequence[Any] = (),
         residual_over_allocations: Sequence[Any] = (),
+        resource_dependent_placement: Any = None,
         note: str | None = None,
     ) -> dict[str, Any]:
         """Build the log for one leveling run and record it."""
@@ -109,6 +110,7 @@ class LevelingLogService:
             backward_shifts=backward_shifts,
             conflicts_before=conflicts_before,
             residual_over_allocations=residual_over_allocations,
+            resource_dependent_placement=resource_dependent_placement,
             logged_at=self._now().isoformat(),
             note=note,
         )
@@ -177,6 +179,7 @@ class LevelingLogService:
             backward_shifts=facts.backward_shifts,
             conflicts_before=facts.conflicts_before,
             residual_over_allocations=facts.residual_over_allocations,
+            resource_dependent_placement=facts.resource_dependent_placement,
             note=(None if facts.error is None else f"leveling refused: {facts.error}"[:512]),
         )
 

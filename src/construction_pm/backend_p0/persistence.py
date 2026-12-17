@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+from datetime import date
 from decimal import Decimal
 
 from .errors import OptimisticLockError
@@ -166,6 +167,20 @@ def _json_default(value: object) -> object:
     if isinstance(value, Decimal):
         return str(value)
     raise TypeError(f"Object of type {type(value).__name__} is not JSON serializable")
+
+
+def _day(value: object) -> date:
+    """Read back the calendar day a ``date`` field was written with.
+
+    ``ProcurementQuote.valid_until`` is declared a ``date``, but the model checks it with
+    ``isinstance(value, date)``, which also admits a ``datetime``. Such a row serializes as
+    ``2027-01-15T00:00:00+00:00``, and ``date.fromisoformat`` refuses that text -- so one write of an
+    instant makes every later read of the whole register raise, and the row cannot be repaired. The
+    day the record means is recovered from the text instead of losing it.
+    """
+
+    head = value[:10] if isinstance(value, str) and len(value) > 10 else value
+    return date.fromisoformat(head)  # type: ignore[arg-type]
 
 
 def _record_from_payload(payload: dict) -> Record:
@@ -343,7 +358,7 @@ def _record_from_payload(payload: dict) -> Record:
             supplier_id=payload["supplier_id"],
             status=payload["status"],
             currency=payload["currency"],
-            valid_until=date.fromisoformat(payload["valid_until"]),
+            valid_until=_day(payload["valid_until"]),
             items=items,
             audit=audit,
             delivery_terms_key=payload.get("delivery_terms_key"),

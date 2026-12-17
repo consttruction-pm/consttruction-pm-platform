@@ -1,0 +1,21 @@
+measured_utc=2026-12-14T19:07:48Z by git merge-tree --write-tree on the local clone (head 3f73a6eeb)
+
+GREEN_ci_run49341805716 merge_tree=2bc02daebc5d2d0aab183e166c00e7e1ef98f208  sides=20822fcde+4fbb78527
+  src_oid=ac8a1a187c9f48b049284219ad2b8734e91eb8ba
+  apps_oid=315e016310ee22a2f6e32f61f08d4316cc43b4a4
+  tests_oid=a831dbc05b7c302e5455d679e4c3c935b169111c
+  docs_oid=2cc778f39713bc4723f353f71c0877d6a25fe62b
+  bundle_input_apps_web_src=d08313d48b3b6929fd027fab968fb4da032a80c9
+  styles_blob=0f26eb9db4fc6c46cf9813a4a8869c5f7de1c81d
+  shell_blob=194867969c4b5850bf90e803b25331bfd8e90304
+  preview_e2e_blob=015b0f9e67417cd43e56fdb84a0dacd4cbc27557
+
+RED_ci_run49360679346 merge_tree=d79770a696f5fccd2c70605f54135686ac4b9bf3  sides=37eee7752+3f73a6eeb
+  src_oid=ac8a1a187c9f48b049284219ad2b8734e91eb8ba
+  apps_oid=315e016310ee22a2f6e32f61f08d4316cc43b4a4
+  tests_oid=a831dbc05b7c302e5455d679e4c3c935b169111c
+  docs_oid=fa92052fd9c5b292e149095bbdd72c82089dc435
+  bundle_input_apps_web_src=d08313d48b3b6929fd027fab968fb4da032a80c9
+  styles_blob=0f26eb9db4fc6c46cf9813a4a8869c5f7de1c81d
+  shell_blob=194867969c4b5850bf90e803b25331bfd8e90304
+  preview_e2e_blob=015b0f9e67417cd43e56fdb84a0dacd4cbc27557

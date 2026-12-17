@@ -1,0 +1,27 @@
+# CI gate reading for 19477d50789055178488e7b3cabb54d4bba79bd9
+# pulled 2026-12-16T23:52:56.877Z
+
+run 49932219972 ConstructionPM CI conclusion=success
+  job test (3.11) completed/success  tested=b78b0c6 Merge 19477d50789055178488e7b3cabb54d4bba79bd9 into 70f9004216f24df916e6a6b37d6118ad93a95409
+    9669 passed, 25 skipped, 5 warnings, 17 subtests passed in 822.95s (0:13:42)
+  job test (3.13) completed/success  tested=b78b0c6 Merge 19477d50789055178488e7b3cabb54d4bba79bd9 into 70f9004216f24df916e6a6b37d6118ad93a95409
+    9669 passed, 25 skipped, 31 warnings, 17 subtests passed in 632.86s (0:10:32)
+  job test (3.12) completed/success  tested=b78b0c6 Merge 19477d50789055178488e7b3cabb54d4bba79bd9 into 70f9004216f24df916e6a6b37d6118ad93a95409
+    9669 passed, 25 skipped, 31 warnings, 17 subtests passed in 721.51s (0:12:01)
+run 49932220093 ConstructionPM Web CI conclusion=success
+  job web completed/success  tested=b78b0c6 Merge 19477d50789055178488e7b3cabb54d4bba79bd9 into 70f9004216f24df916e6a6b37d6118ad93a95409
+    # tests 2412
+    # suites 11
+    # pass 2412
+    # fail 0
+    # skipped 0
+    # tests 16
+    # suites 0
+    # pass 16
+    # fail 0
+    # skipped 0
+    # tests 3
+    # suites 0
+    # pass 3
+    # fail 0
+    # skipped 0

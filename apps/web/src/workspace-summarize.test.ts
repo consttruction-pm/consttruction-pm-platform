@@ -10,6 +10,7 @@ import {
   defaultSummarizeState,
   loadSummarizeCatalogue,
   parseSummarizeCatalogue,
+  parseSummarizePeriodsView,
   parseSummarizeRunResult,
   readSummarizeAction,
   readSummarizeForm,
@@ -17,9 +18,13 @@ import {
   summarizeDraftIssues,
   summarizeLastRunOn,
   summarizeNodeRows,
+  summarizePeriodNotes,
+  summarizePeriodOutcome,
   summarizeScopeOfCommand,
   type SummarizeCatalogue,
 } from "./workspace-summarize.js";
+import { summarizeDialogMarkup, type DialogOptions } from "./workspace-dialogs.js";
+import { DEFAULT_PRESENTATION } from "./workspace-presentation.js";
 
 /**
  * Fixtures are the two `p6-summarize.v1` answers verbatim:
@@ -61,6 +66,62 @@ const emptyStoredRow = {
   summarized_at: "2026-10-01T08:00:00+00:00",
 };
 
+/**
+ * The section `build_summarize_catalogue` publishes (summarize.py:814-823): the stored marks from
+ * `SummarizePeriods.as_dict()`, the modes those marks imply, and the two server-side constants
+ * `SUMMARIZE_PERIOD_LABELS` and `SUMMARIZE_PERIOD_INCREMENTS` (p6_summarize_periods.py:94-103) that
+ * let the dialog print ch. 14 printed p. 108's own words instead of a client copy.
+ */
+const periodsSection = {
+  by_calendar: true,
+  by_financial_period: false,
+  wbs_interval: "month",
+  resource_interval: "week",
+  modes: ["calendar"],
+  labels: {
+    by_calendar: "By calendar",
+    wbs_interval: "WBS Level",
+    resource_interval: "Resource/Role Assignment Level",
+    by_financial_period: "By financial period",
+  },
+  intervals: ["day", "week", "month", "year"],
+  read: true,
+};
+
+/**
+ * Two `project_summary_periods` rows as `list_periods` answers them (summarize_persistence.py:710-732):
+ * a calendar row keyed by the ISO date its bucket starts on, and a financial row whose width belongs
+ * to the Financial Periods dictionary, so its `interval` is null and its key is a period id.
+ */
+const spreadAnswer = [
+  {
+    mode: "calendar",
+    subject_kind: "wbs",
+    subject_id: "W-2",
+    period_key: "2026-10-01",
+    interval: "month",
+    period_start: "2026-10-01",
+    period_end: "2026-10-31",
+    metric: "units",
+    value: "16",
+    currency: "USD",
+    summarized_at: "2026-11-20T10:15:00+00:00",
+  },
+  {
+    mode: "financial",
+    subject_kind: "resource",
+    subject_id: "R-7",
+    period_key: "FP-2026-11",
+    interval: null,
+    period_start: "2026-11-01",
+    period_end: "2026-11-30",
+    metric: "cost",
+    value: null,
+    currency: null,
+    summarized_at: "2026-11-20T10:15:00+00:00",
+  },
+];
+
 const catalogueAnswer = {
   contract_version: SUMMARIZE_CONTRACT,
   kind: "summarize_catalogue",
@@ -77,6 +138,7 @@ const catalogueAnswer = {
     },
   ],
   store_available: true,
+  summarize_periods: periodsSection,
   project: {
     project_id: "P-1",
     summarize_to_wbs_level: 3,
@@ -90,6 +152,8 @@ const catalogueAnswer = {
     { wbs_id: "W-4", code: "1.3", name: "Backfill", level: 3 },
   ],
   rollup: [storedRow, emptyStoredRow],
+  spreads: spreadAnswer,
+  spreads_truncated: false,
   projects: [
     { project_id: "P-1", name: "River Crossing" },
     { project_id: "P-2", name: "Depot Refit" },
@@ -115,6 +179,16 @@ const runAnswer = {
       summarized_at: "2026-11-20T10:15:00+00:00",
       record_revision: 8,
       summarize_to_wbs_level: 3,
+      // summarize.py:700-705 publishes these six beside the rollup for every project it rolled.
+      // The marks above are calendar-only and the register already held a calendar spread, so the
+      // honest note list is empty; the failure row below is the server's early return, which
+      // carries only project_id, name and error.
+      spreads_written: 6,
+      summarize_periods_read: true,
+      period_modes_selected: ["calendar"],
+      period_modes_applied: ["calendar"],
+      period_modes_replaced: ["calendar"],
+      period_notes: [],
       rollup: [storedRow],
     },
     { project_id: "P-2", name: "Depot Refit", error: "SUMMARIZE_REVISION_CONFLICT" },
@@ -369,3 +443,390 @@ test("the catalogue and the run share one route and surface the server's codes",
   const conflicted = fakeTransport([{ ok: false, error: { code: "SUMMARIZE_REVISION_CONFLICT", retryable: false, message_key: "error.request.invalid", available_actions: [] } }]);
   await assert.rejects(() => runSummarize(conflicted.transport, context, body, "key-2"), /SUMMARIZE_REVISION_CONFLICT/);
 });
+
+/**
+ * The 'Select summarization periods' section, seen from Tools > Summarize. Ch. 11 printed pp. 9-10
+ * of 31 make the two marks the cause of what a run stores, and ch. 14 printed p. 108 of 187 defines
+ * the four fields, so the dialog has to distinguish marks the administrator set from a row the
+ * deployment could not read from a deployment with no section at all - each is a different run.
+ */
+function periodsWith(patch: Record<string, unknown>) {
+  return { ...periodsSection, ...patch };
+}
+
+function catalogueWith(periods: unknown): SummarizeCatalogue {
+  return parseSummarizeCatalogue({ ...catalogueAnswer, summarize_periods: periods });
+}
+
+function dialogOptions(patch: Partial<DialogOptions> = {}): DialogOptions {
+  return {
+    locale: "en",
+    layout: { groupBy: "wbs", ganttScale: "day", showRelationships: true, density: "compact" },
+    sortColumns: [{ id: "name", label: "Activity Name" }],
+    sortColumnId: "name",
+    sortDirection: "asc",
+    sortLevels: [{ columnId: "name", direction: "asc" }],
+    rowHeight: 26,
+    fontSize: 12,
+    barHeight: 16,
+    barTone: "crimson",
+    presentation: DEFAULT_PRESENTATION,
+    dataAvailability: { actual: true, baseline: false },
+    summarize: defaultSummarizeState(),
+    ...patch,
+  };
+}
+
+/** Undo `esc` so an assertion can quote the printed sentence rather than its entities. */
+function printed(html: string, marker: string, closer: "p" | "div" = "p"): string {
+  const raw = new RegExp(`${marker}>([\\s\\S]*?)</${closer}>`).exec(html)?.[1] ?? "";
+  return raw
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&amp;/g, "&");
+}
+
+test("the summarization section parses with the server's labels, and a missing one stays missing", () => {
+  const periods = catalogueWith(periodsSection).periods;
+  assert.ok(periods);
+  assert.equal(periods.byCalendar, true);
+  assert.equal(periods.byFinancialPeriod, false);
+  assert.equal(periods.wbsInterval, "month");
+  assert.equal(periods.resourceInterval, "week");
+  assert.deepEqual(periods.modes, ["calendar"]);
+  assert.deepEqual(periods.intervals, ["day", "week", "month", "year"]);
+  assert.equal(periods.labels.resource_interval, "Resource/Role Assignment Level");
+  assert.equal(periods.read, true);
+
+  // Absent is reported as absent: the dialog must not present the printed defaults as a choice.
+  assert.equal(catalogueWith(undefined).periods, null);
+  assert.equal(parseSummarizePeriodsView(null), null);
+  assert.equal(parseSummarizePeriodsView("month"), null);
+  // A payload from before the block published `read` is still a section the store answered for.
+  const { read: _dropped, ...beforeRead } = periodsSection;
+  assert.equal(parseSummarizePeriodsView(beforeRead)?.read, true);
+  // A mark that is not a boolean is a mark that was never made, and a width the server did not
+  // state as text is no width; neither becomes a truthy accident or an invented default.
+  const sloppy = parseSummarizePeriodsView(periodsWith({ by_calendar: "yes", wbs_interval: 7, modes: "calendar" }));
+  assert.equal(sloppy?.byCalendar, false);
+  assert.equal(sloppy?.wbsInterval, "");
+  assert.deepEqual(sloppy?.modes, []);
+});
+
+test("a run states the periods it stored, the ones it overwrote and the rows it left", () => {
+  const result = parseSummarizeRunResult(runAnswer);
+  const rolled = result.projects[0];
+  assert.equal(rolled.spreadsWritten, 6);
+  assert.equal(rolled.periodsRead, true);
+  assert.deepEqual(rolled.modesSelected, ["calendar"]);
+  assert.deepEqual(rolled.modesReplaced, ["calendar"]);
+  assert.equal(
+    summarizePeriodOutcome(rolled)?.en,
+    "Periods stored for: By calendar. Overwritten: By calendar. Spread rows: 6.",
+  );
+  assert.match(summarizePeriodOutcome(rolled)?.fa ?? "", /^دوره‌های ذخیره‌شده: بر اساس تقویم\. بازنویسی‌شده: بر اساس تقویم\. ردیف‌های spread: 6\.$/);
+  assert.deepEqual(summarizePeriodNotes(rolled), []);
+  // A catalogue row is not a run, so it has no outcome to print.
+  assert.equal(summarizePeriodOutcome(catalogueWith(periodsSection).projects[0]), null);
+  // The server's early return for a failed project carries only id, name and error; the parser
+  // invents no zero spreads for it.
+  assert.equal(result.projects[1].spreadsWritten, null);
+  assert.equal(summarizePeriodOutcome(result.projects[1]), null);
+  assert.deepEqual(summarizePeriodNotes(result.projects[1]), []);
+
+  // Both boxes cleared (ch. 11 printed p. 10 first bullet): the rollup is saved, nothing is spread.
+  const cleared = parseSummarizeRunResult({
+    ...runAnswer,
+    projects: [
+      {
+        ...runAnswer.projects[0],
+        spreads_written: 0,
+        period_modes_selected: [],
+        period_modes_applied: [],
+        period_modes_replaced: [],
+        period_notes: ["both-summarization-period-options-cleared"],
+      },
+    ],
+  });
+  assert.equal(
+    summarizePeriodOutcome(cleared.projects[0])?.en,
+    "Periods stored for: nothing. Overwritten: nothing. Spread rows: 0.",
+  );
+  assert.deepEqual(summarizePeriodNotes(cleared.projects[0]).map((note) => note.en), [
+    "Neither 'By calendar' nor 'By financial period' is marked on the Options tab, so this run stored no resource spreads; the rollup itself is still saved.",
+  ]);
+
+  // 'By financial period' marked with no financial period calendars (p. 10 second bullet): the
+  // calendar half still runs, so applied names one mode while selected names two.
+  const noDictionary = parseSummarizeRunResult({
+    ...runAnswer,
+    projects: [
+      {
+        ...runAnswer.projects[0],
+        spreads_written: 6,
+        period_modes_selected: ["calendar", "financial"],
+        period_modes_applied: ["calendar"],
+        period_modes_replaced: [],
+        period_notes: ["financial-periods-not-defined"],
+      },
+    ],
+  });
+  assert.equal(
+    summarizePeriodOutcome(noDictionary.projects[0])?.en,
+    "Periods stored for: By calendar. Overwritten: nothing. Spread rows: 6.",
+  );
+  assert.match(summarizePeriodNotes(noDictionary.projects[0])[0].fa, /هیچ تقویم دورهٔ مالی تعریف نشده است/);
+
+  // A note code this build does not know is passed through, never dropped and never reworded.
+  const future = parseSummarizeRunResult({
+    ...runAnswer,
+    projects: [{ ...runAnswer.projects[0], period_notes: ["a-note-from-a-later-build"] }],
+  });
+  assert.deepEqual(summarizePeriodNotes(future.projects[0]), [
+    { en: "a-note-from-a-later-build", fa: "a-note-from-a-later-build" },
+  ]);
+});
+
+test("the dialog prints the administrator's marks and the rule that follows from them", () => {
+  const html = summarizeDialogMarkup(dialogOptions({ summarize: { ...defaultSummarizeState(), catalogue: catalogueWith(periodsSection), loaded: true } }));
+  assert.match(html, /<fieldset class="cp-dialog-group" data-summarize-periods>/);
+  assert.equal(
+    printed(html, "data-summarize-periods-state"),
+    "By calendar is marked (WBS Level month, Resource/Role Assignment Level week); By financial period is cleared.",
+  );
+  assert.equal(
+    printed(html, "data-summarize-periods-rule"),
+    "By calendar stores the activity and resource spreads at the two widths above; spreads a marked run left behind are not removed when the box is later cleared (ch. 11 p. 10).",
+  );
+
+  // Both marked: the page's own warning about the summarizer jobs, in the page's words.
+  const both = summarizeDialogMarkup(
+    dialogOptions({
+      summarize: { ...defaultSummarizeState(), catalogue: catalogueWith(periodsWith({ by_financial_period: true, modes: ["calendar", "financial"] })), loaded: true },
+    }),
+  );
+  assert.equal(
+    printed(both, "data-summarize-periods-state"),
+    "By calendar is marked (WBS Level month, Resource/Role Assignment Level week); By financial period is marked.",
+  );
+  assert.match(printed(both, "data-summarize-periods-rule"), /the runtime of summarizer jobs increases \(ch\. 11 p\. 10\)/);
+
+  // Financial only: the rule points at the Financial Periods dictionary, which is ch. 14's own
+  // dependency for that box (printed p. 108).
+  const financial = summarizeDialogMarkup(
+    dialogOptions({
+      summarize: {
+        ...defaultSummarizeState(),
+        catalogue: catalogueWith(periodsWith({ by_calendar: false, by_financial_period: true, modes: ["financial"] })),
+        loaded: true,
+      },
+    }),
+  );
+  assert.match(printed(financial, "data-summarize-periods-state"), /By calendar is cleared .*By financial period is marked\.$/);
+  assert.match(printed(financial, "data-summarize-periods-rule"), /Financial Periods dictionary/);
+
+  // Neither marked: the run saves the rollup and stores no spreads at all.
+  const neither = summarizeDialogMarkup(
+    dialogOptions({
+      summarize: { ...defaultSummarizeState(), catalogue: catalogueWith(periodsWith({ by_calendar: false, modes: [] })), loaded: true },
+    }),
+  );
+  assert.match(printed(neither, "data-summarize-periods-rule"), /^Neither box is marked, so a run saves the rollup and stores no resource spreads at all/);
+
+  // The row could not be read: the marks shown are the printed defaults and the run stores nothing.
+  const unreadable = summarizeDialogMarkup(
+    dialogOptions({
+      summarize: { ...defaultSummarizeState(), catalogue: catalogueWith(periodsWith({ read: false })), loaded: true },
+    }),
+  );
+  assert.match(printed(unreadable, "data-summarize-periods-state"), /could not be read.*printed defaults/);
+  assert.match(printed(unreadable, "data-summarize-periods-rule"), /^Nothing is marked that the dialog can see/);
+
+  // No section at all is a third state, worded differently from an unreadable row.
+  const sectionless = summarizeDialogMarkup(dialogOptions());
+  assert.match(printed(sectionless, "data-summarize-periods-state"), /answered no summarization-period section/);
+  assert.equal(
+    printed(sectionless, "data-summarize-periods-state") === printed(unreadable, "data-summarize-periods-state"),
+    false,
+  );
+
+  // Persian keeps the server's field names and translates the marks and the widths.
+  const fa = summarizeDialogMarkup(
+    dialogOptions({
+      locale: "fa",
+      summarize: { ...defaultSummarizeState(), catalogue: catalogueWith(periodsSection), loaded: true },
+    }),
+  );
+  assert.match(printed(fa, "data-summarize-periods-state"), /«By calendar» علامت دارد \(WBS Level ماه/);
+  assert.match(printed(fa, "data-summarize-periods-state"), /«By financial period» علامت ندارد/);
+  assert.match(printed(fa, "data-summarize-periods-rule"), /گزینهٔ «بر اساس تقویم»/);
+});
+
+test("each project row says what its own run stored, and an unrun project says nothing", () => {
+  const html = summarizeDialogMarkup(
+    dialogOptions({
+      summarize: {
+        ...defaultSummarizeState(),
+        catalogue: catalogueWith(periodsSection),
+        loaded: true,
+        result: parseSummarizeRunResult({
+          ...runAnswer,
+          projects: [
+            { ...runAnswer.projects[0], period_notes: ["financial-periods-out-of-range", "no-timephased-assignment-rows"] },
+            runAnswer.projects[1],
+          ],
+        }),
+      },
+    }),
+  );
+  const outcome = printed(html, 'data-summarize-period-outcome="P-1"', "div");
+  assert.match(outcome, /^Periods stored for: By calendar\. Overwritten: By calendar\. Spread rows: 6\./);
+  const notes = [...outcome.matchAll(/data-summarize-period-note="P-1-(\d+)">([^<]*)/g)];
+  assert.deepEqual(notes.map(([, index]) => index), ["0", "1"]);
+  assert.match(notes[0][2], /Some summarized days fall outside the stored financial periods/);
+  assert.match(notes[1][2], /The project has no timephased assignment rows/);
+  // P-2 failed before the spreading step, so its verdict cell carries no period facts at all, and
+  // it is not described with the wording reserved for a run that rolled without stating periods.
+  assert.equal(html.includes('data-summarize-period-outcome="P-2"'), false);
+  assert.equal(html.includes("the run stated no summarization-period outcome"), false);
+  assert.match(html, /Failed: SUMMARIZE_REVISION_CONFLICT/);
+
+  // A project the run wrote with no period fields is said honestly, not as "0 spreads".
+  const silent = summarizeDialogMarkup(
+    dialogOptions({
+      summarize: {
+        ...defaultSummarizeState(),
+        catalogue: catalogueWith(periodsSection),
+        loaded: true,
+        result: parseSummarizeRunResult({
+          ...runAnswer,
+          projects: [
+            {
+              project_id: "P-1",
+              name: "River Crossing",
+              error: null,
+              rows_written: 3,
+              summarized_at: "2026-11-20T10:15:00+00:00",
+            },
+          ],
+          errors: [],
+          projects_failed: 0,
+        }),
+      },
+    }),
+  );
+  assert.equal(
+    printed(silent, 'data-summarize-period-outcome="P-1"', "div"),
+    "the run stated no summarization-period outcome",
+  );
+});
+
+test("the stored spreads parse as the register answers them, with no invented value or width", () => {
+  const catalogue = catalogueWith(periodsSection);
+  assert.equal(catalogue.spreads.length, 2);
+  assert.equal(catalogue.spreadsTruncated, false);
+  const calendar = catalogue.spreads[0];
+  assert.deepEqual(
+    [calendar.mode, calendar.subjectKind, calendar.subjectId, calendar.periodKey, calendar.interval],
+    ["calendar", "wbs", "W-2", "2026-10-01", "month"],
+  );
+  assert.deepEqual(
+    [calendar.periodStart, calendar.periodEnd, calendar.metric, calendar.value, calendar.currency],
+    ["2026-10-01", "2026-10-31", "units", "16", "USD"],
+  );
+  // A financial row's width belongs to the Financial Periods dictionary, so the register's null
+  // stays null instead of borrowing the calendar row's month, and an absent value stays absent.
+  const financial = catalogue.spreads[1];
+  assert.equal(financial.interval, null);
+  assert.equal(financial.value, null);
+  assert.equal(financial.currency, null);
+  assert.deepEqual(
+    parseSummarizeCatalogue({ ...catalogueAnswer, spreads: undefined }).spreads,
+    [],
+  );
+  // A number is printed as the text the client shows, and a list that is not a list is no list.
+  assert.equal(
+    parseSummarizeCatalogue({ ...catalogueAnswer, spreads: [{ ...spreadAnswer[0], value: 12.5 }] }).spreads[0]
+      .value,
+    "12.5",
+  );
+  assert.equal(parseSummarizeCatalogue({ ...catalogueAnswer, spreads: "none", spreads_truncated: 1 }).spreads.length, 0);
+  assert.equal(parseSummarizeCatalogue({ ...catalogueAnswer, spreads: "none", spreads_truncated: 1 }).spreadsTruncated, false);
+});
+
+test("the dialog prints the stored spreads, the register's own cut, and the empty case in words", () => {
+  const html = summarizeDialogMarkup(
+    dialogOptions({ summarize: { ...defaultSummarizeState(), catalogue: catalogueWith(periodsSection), loaded: true } }),
+  );
+  assert.match(html, /<fieldset class="cp-dialog-group" data-summarize-spreads>/);
+  const rows = [...html.matchAll(/<tr data-summarize-spread="(\d+)">([\s\S]*?)<\/tr>/g)];
+  assert.deepEqual(rows.map(([, index]) => index), ["0", "1"]);
+  assert.match(rows[0][2], /By calendar/);
+  assert.match(rows[0][2], /WBS — W-2/);
+  assert.match(rows[0][2], /<td>month<\/td>/);
+  assert.match(rows[0][2], /<td>2026-10-01 → 2026-10-31<\/td>/);
+  assert.match(rows[0][2], /<td>Units<\/td>/);
+  assert.match(rows[0][2], /<td>16<\/td>/);
+  assert.match(rows[1][2], /By financial period/);
+  assert.match(rows[1][2], /Resource — R-7/);
+  assert.match(rows[1][2], /dictionary period/);
+  assert.match(rows[1][2], /not stored/);
+  assert.equal(html.includes("data-summarize-spreads-truncated"), false);
+  assert.equal(html.includes("data-summarize-spreads-empty"), false);
+
+  // The register's cut is repeated as the server states it, not presented as the whole spread.
+  const cut = summarizeDialogMarkup(
+    dialogOptions({
+      summarize: { ...defaultSummarizeState(), catalogue: parseSummarizeCatalogue({ ...catalogueAnswer, spreads_truncated: true }), loaded: true },
+    }),
+  );
+  assert.match(printed(cut, "data-summarize-spreads-truncated"), /cut this list at 2 rows/);
+
+  // Empty with a marked section: the run has written none yet, and clearing a box leaves rows standing.
+  const markedEmpty = summarizeDialogMarkup(
+    dialogOptions({
+      summarize: { ...defaultSummarizeState(), catalogue: parseSummarizeCatalogue({ ...catalogueAnswer, spreads: [] }), loaded: true },
+    }),
+  );
+  assert.match(printed(markedEmpty, "data-summarize-spreads-empty"), /no spread rows for this project yet/);
+
+  // Empty with neither box marked is the expected outcome of that run, which is a different sentence.
+  const clearedEmpty = summarizeDialogMarkup(
+    dialogOptions({
+      summarize: {
+        ...defaultSummarizeState(),
+        catalogue: parseSummarizeCatalogue({
+          ...catalogueAnswer,
+          spreads: [],
+          summarize_periods: periodsWith({ by_calendar: false, modes: [] }),
+        }),
+        loaded: true,
+      },
+    }),
+  );
+  assert.match(printed(clearedEmpty, "data-summarize-spreads-empty"), /a run with neither box marked/);
+  assert.equal(
+    printed(clearedEmpty, "data-summarize-spreads-empty") === printed(markedEmpty, "data-summarize-spreads-empty"),
+    false,
+  );
+
+  // An unread catalogue is not an empty register.
+  const loading = summarizeDialogMarkup(dialogOptions({ summarize: { ...defaultSummarizeState(), loaded: false } }));
+  assert.match(loading, /data-summarize-spreads-loading/);
+
+  // Persian names the mode, the subject and the metric in the page's own words, and keeps the value.
+  const fa = summarizeDialogMarkup(
+    dialogOptions({ locale: "fa", summarize: { ...defaultSummarizeState(), catalogue: catalogueWith(periodsSection), loaded: true } }),
+  );
+  const faRows = [...fa.matchAll(/<tr data-summarize-spread="(\d+)">([\s\S]*?)<\/tr>/g)];
+  assert.match(faRows[0][2], /بر اساس تقویم/);
+  assert.match(faRows[0][2], /<td>ماه<\/td>/);
+  assert.match(faRows[0][2], /<td>واحدها<\/td>/);
+  assert.match(faRows[0][2], /<td>16<\/td>/);
+  assert.match(faRows[1][2], /بر اساس دورهٔ مالی/);
+  assert.match(faRows[1][2], /منبع — R-7/);
+  assert.match(faRows[1][2], /دورهٔ فهرست/);
+});
+

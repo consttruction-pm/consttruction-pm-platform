@@ -258,6 +258,10 @@ function openMenuPopup(rows: RowSpec[]) {
     querySelector: (selector: string) => {
       if (selector.includes("dialog[open]")) return null;
       if (selector.includes("data-desktop-menu][aria-expanded")) return trigger;
+      // The rendered trigger is <button … data-desktop-menu="edit"> (shell.ts:1911), which is how
+      // triggerFor() finds it again. Left out of the fake, openMenu() closed the popup in closeMenus()
+      // and then returned at its trigger guard, so the menu the fixture claims is open went hidden.
+      if (selector.startsWith('[data-desktop-menu="')) return trigger;
       if (selector.startsWith("[data-desktop-popup=")) return popup;
       return null;
     },
@@ -445,6 +449,9 @@ function openSubmenuFixture() {
       if (selector.includes("data-desktop-menu][aria-expanded")) return menuTrigger;
       if (selector.includes('data-desktop-submenu-trigger="view.windows"')) return triggerRow;
       if (selector.includes('data-desktop-submenu-popup="view.windows"')) return flyout;
+      // Same trigger shape as the rendered menubar (shell.ts:1911); without it openMenu() bails at its
+      // guard after closeMenus() has already hidden the popup and the flyout.
+      if (selector.startsWith('[data-desktop-menu="')) return menuTrigger;
       if (selector.startsWith("[data-desktop-popup=")) return popup;
       return null;
     },
@@ -513,4 +520,30 @@ test("a submenu letter cannot be answered by the menu that owns the flyout", () 
   const event = fixture.press({ key: "f" });
   assert.deepEqual(opened, [], "an unbound letter in the open flyout runs nothing");
   assert.equal(event.defaultPrevented, false, "the letter is left to the rest of the shell");
+});
+
+/**
+ * Help p.16 prints Tools > Publish on Alt-T, P with the registers on A and T. CUBI cannot carry
+ * that: P is Tools > Reports on the same page (the collision is recorded on ENG-KEY-K102), and U
+ * belongs to Tools > Update Progress, which Help itself binds at Alt+T, U. The row therefore keeps
+ * the next free letter of its own label, and this test is what stops the letter from drifting
+ * without anyone noticing: the keyboard path to both registers is the one CB-27 witnesses.
+ */
+test("Tools > Publish keeps a letter of its own and Help's letters inside its flyout", () => {
+  for (const locale of ["en", "fa"]) {
+    const tools = getDesktopMenus(shellState({}, locale)).find((menu) => menu.id === "tools");
+    assert.ok(tools, "the Tools menu left the shell");
+    const publish = tools.items.find((row) => row.id === "tools.publish");
+    assert.ok(publish, "Tools lost its Publish row");
+    assert.equal(publish.accessKey, "b", `Publish answers to "${publish.accessKey}", not the letter the shell declares`);
+    const letters = new Map(tools.items.filter((row) => row.accessKey).map((row) => [row.accessKey!, row.id]));
+    // The two rows that hold Help's letters are the reason Publish cannot have either of them.
+    assert.equal(letters.get("p"), "tools.reports");
+    assert.equal(letters.get("u"), "tools.update-progress");
+    assert.deepEqual(
+      (publish.submenu ?? []).map((row) => `${row.id}=${row.accessKey}`),
+      ["tools.publish.site=p", "tools.publish.activity-layouts=a", "tools.publish.tracking-layouts=t"],
+      "Help p.147/p.161 give the Publish flyout the letters P, A and T",
+    );
+  }
 });

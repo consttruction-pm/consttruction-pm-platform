@@ -1,0 +1,10 @@
+DOC-002 merged-in main code neighbours — head e84ca1e32 (merge base 14f229382766657d8ea956feb959b744d9bf7edb, main side de97d2fff)
+MAIN_MODULES_CHANGED=1 MATCHED_TEST_FILES=1
+CMD=python -m pytest -q -p no:cacheprovider tests/scheduling/test_calendar_exception_overlay_cache.py tests/test_scenario_diff.py tests/test_scenario_http_routes.py tests/test_scenario_identity_fields.py tests/test_scenario_merge.py tests/test_scenario_merge_concurrency.py tests/test_scenario_postgres_runs.py tests/test_scenario_service.py tests/test_scenario_source_links.py 
+started_utc=2026-12-14T14:32:34Z
+........................................................................ [ 41%]
+........................................................................ [ 83%]
+............................                                             [100%]
+172 passed in 95.28s (0:01:35)
+SCENARIO_NEIGHBOURS_EXIT=0
+ended_utc=2026-12-14T14:34:14Z

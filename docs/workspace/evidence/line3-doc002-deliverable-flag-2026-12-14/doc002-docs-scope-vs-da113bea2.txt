@@ -1,0 +1,14 @@
+measured_utc=2026-12-14T12:19:15Z
+base=da113bea2 base_full=da113bea245995c1d7d8f39e8ae8bb264c9859d0
+index_tree=31a649d20efc4030e8deb1726929f65f3e1d63fa
+worktree_head=da113bea2
+git_diff_name_only_BASE..INDEX_TREE_outside_docs=0
+files_changed_under_docs=44
+diffstat_last_line=44 files changed, 3307 insertions(+), 59 deletions(-)
+src_BASE=6a7a488c7ef9f3ec07767f396677da2cf1271ce9
+src_index=6a7a488c7ef9f3ec07767f396677da2cf1271ce9
+apps_BASE=31dfebf5ef4e9a929173a85a80e5876640111ed3
+apps_index=31dfebf5ef4e9a929173a85a80e5876640111ed3
+unstaged_or_untracked_outside_docs=0
+styles_css_crlf_worktree=11062 styles_css_crlf_head_blob=0 git_diff_HEAD_bytes=0
+note_apps_web_styles_css=shows as modified on stat alone; git diff HEAD -- apps/web/styles.css prints 0 bytes, the difference is checkout line-ending conversion (core.autocrlf), and the apps subtree oid above is the proof that nothing under apps/ changes in the tree being committed

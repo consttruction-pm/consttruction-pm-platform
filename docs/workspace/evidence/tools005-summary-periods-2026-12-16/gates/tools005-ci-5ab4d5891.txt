@@ -1,0 +1,35 @@
+# Actions + Vercel record for the pushed head 5ab4d5891 (the commit that carries witness run 10)
+#
+# This is the head that was pushed before merge 9, so it is the remote half of the evidence chain rather than the
+# landing head. It is recorded here because the branch's own CI history needs a green row that is attached to an OID
+# the PR actually contains, and because the two earlier refusals (the 0-step Actions census on 15b2dbc6a and the
+# quota-locked Vercel row) are superseded by this measurement, not by a re-reading of them.
+#
+# instrument: node tools/tools005-ci-record-any.mjs <full-sha> ci/actions-runs-5ab4d5891.json tools/tools-005-summary-service
+# watcher:    e2e-tmp/ci-watch-5ab4d5891.sh (background, 120 s period, pinned to HEAD at its own launch)
+# watcher end: WATCH_DONE all_completed=true head=5ab4d5891
+recorded_utc=2026-12-17T03:14Z
+
+polls (one line per poll; the census in ci/actions-runs-5ab4d5891.json is the same instrument the watcher called):
+  poll=1 2026-12-17T02:39:47Z runs=4 all_completed=false total_steps=88
+  poll=2 2026-12-17T02:41:54Z runs=4 all_completed=false total_steps=90
+  poll=3 2026-12-17T02:44:00Z runs=4 all_completed=false total_steps=91
+  poll=4 2026-12-17T02:46:09Z runs=4 all_completed=false total_steps=91
+  poll=5 2026-12-17T02:48:21Z runs=4 all_completed=false total_steps=91
+  poll=8 2026-12-17T02:58:06Z runs=4 all_completed=true  all_success=true total_steps=94 -> WATCH_DONE
+
+final census (re-run after the watcher stopped, so the archived JSON is a completed measurement and not a mid-flight one):
+  head=5ab4d5891 runs=4 all_completed=true all_success=true
+  names=Client Typecheck/PostgreSQL Integration/ConstructionPM Web CI/ConstructionPM CI
+  absent=none jobs=9 all_jobs_have_steps=true total_steps=94
+
+vercel (node tools/tools005-vercel-record.mjs ci/vercel-status-5ab4d5891.json 5ab4d5891):
+  5ab4d5891 combined=success vercel=success@2026-12-17T02:39:35Z
+  description="Deployment has completed", context="Vercel"
+  target=https://vercel.com/hasan-28ad/cubi-web-preview/EBJ9EYYnMJHWtRX4t5kax3hk1han
+  limitation=the Vercel CLI on this host defaults to the foroughichamshir-7811 scope and cannot resolve hasan-28ad
+    ("The specified scope does not exist"), so no preview URL is claimed from a fetch here; the claim is the commit
+    status GitHub attached to this commit's own OID.
+
+what this row does NOT say: it does not say the landing tree is green. The landing head is stamped after merge 9's own
+legs finish (gates/tools005-ci-final-head.txt), and the PR body quotes that head, not this one.

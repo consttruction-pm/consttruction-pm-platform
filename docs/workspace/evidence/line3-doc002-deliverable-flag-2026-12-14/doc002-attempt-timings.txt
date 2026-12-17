@@ -1,0 +1,58 @@
+DOC-002 — the page witness's two red attempts on e84ca1e32, with their raw transcripts in this directory
+
+  copied verbatim: doc002-attempt-a-e84ca1e32-witness.log  <-  C:\Users\SAAM FF\AppData\Local\cubi-gates\doc002-witnesses-6.log  (4105 bytes)
+  copied verbatim: doc002-attempt-b-e84ca1e32-witness.log  <-  C:\Users\SAAM FF\AppData\Local\cubi-gates\doc002-witnesses-6b.log  (3998 bytes)
+  copied verbatim: doc002-attempt-a-e84ca1e32-browser-witness.txt  <-  C:\Users\SAAM FF\AppData\Local\cubi-gates\doc002-park-2026-12-14\doc002-e84ca1e32-browser-witness.txt  (2117 bytes)
+  copied verbatim: doc002-attempt-a-e84ca1e32-documents-v26.json  <-  C:\Users\SAAM FF\AppData\Local\cubi-gates\doc002-park-2026-12-14\doc002-e84ca1e32-documents-v26.json  (3487 bytes)
+
+  doc002-attempt-a-e84ca1e32-witness.log: served witness checks=16 passed=16 failed=0; page witness stopped at scenario 05 with `ASSERTION_FAILED: authoritative revision after conflict undefined`
+  doc002-attempt-b-e84ca1e32-witness.log: served witness checks=16 passed=16 failed=0; page witness stopped at scenario 09 with `WAIT_TIMEOUT: type filter result`
+
+
+seconds between consecutive scenario stamps, as the harness wrote them (blank = never reached):
+  scenario      attempt a e84ca1e  attempt b e84ca1e  green 009b27b45 §  green e36a3d7d8 §
+  01                         pass               pass               pass               pass
+  02                    pass 3.2s          pass 5.6s          pass 7.4s          pass 2.8s
+  03                    pass 5.8s          pass 2.6s          pass 3.8s          pass 2.8s
+  04                    pass 2.3s          pass 0.1s          pass 0.2s          pass 1.7s
+  05                    fail 5.2s          pass 1.4s          pass 2.5s          pass 2.9s
+  06                                       pass 3.2s          pass 2.5s          pass 2.5s
+  07                                      pass 19.5s         pass 17.2s         pass 12.0s
+  08                                       pass 4.9s          pass 0.6s          pass 0.2s
+  09                                      fail 23.8s          pass 6.6s          pass 6.2s
+  10                                                          pass 2.0s          pass 1.3s
+  11                                                         pass 11.8s         pass 10.8s
+  12                                                         pass 20.2s         pass 13.6s
+  13                                                          pass 3.1s          pass 3.6s
+  14                                                         pass 12.8s         pass 20.1s
+  15                                                         pass 17.1s         pass 13.1s
+  16                                                          pass 4.2s          pass 4.6s
+  17                                                          pass 0.5s          pass 0.7s
+
+largest red/green ratios, per scenario each pair actually reached:
+  scenario 08: attempt b e84ca1e32 4.9s vs green 009b27b45 §4.6 0.6s  = 8.6x
+  scenario 09: attempt b e84ca1e32 23.8s vs green e36a3d7d8 §4.8 6.2s  = 3.9x
+  scenario 09: attempt b e84ca1e32 23.8s vs green 009b27b45 §4.6 6.6s  = 3.6x
+  scenario 05: attempt a e84ca1e32 5.2s vs green 009b27b45 §4.6 2.5s  = 2.1x
+  scenario 03: attempt a e84ca1e32 5.8s vs green e36a3d7d8 §4.8 2.8s  = 2.0x
+total of the same stamps: attempt a e84ca1e32 16.4s over 5 scenarios; attempt b e84ca1e32 61.2s over 9 scenarios; green 009b27b45 §4.6 112.4s over 17 scenarios; green e36a3d7d8 §4.8 98.9s over 17 scenarios
+median scenario stamp: attempt a e84ca1e32: median 5.2s of 4; attempt b e84ca1e32: median 4.9s of 8; green 009b27b45 §4.6: median 4.2s of 16; green e36a3d7d8 §4.8: median 3.6s of 16
+
+reading, stated only as far as these numbers carry it: the records do NOT show a run that was slow everywhere.
+Attempt a reached five scenarios (median stamp 5.2s against the green runs' 3.6-4.2s) and failed an
+assertion that reads the revision the server reports after a 409. Attempt b ran 01-08 with a median of
+4.9s and a slowest passing step of 19.5s where §4.6's run took 17.2s for the same scenario, then spent
+23.8s on scenario 09 against a 20s wait budget that the green runs clear in 6.2-6.6s. So the shape is
+one step that did not complete in time inside an otherwise ordinary run — which is not proof of a slow host
+and is not proof of a client defect either.
+
+What is established beside it: the served leg, driving the same code over HTTP with no browser, was
+16/16 under both red runs; the client bytes the red and green page runs drove are the same oid
+(apps/web/src is identical from e072134bc through e36a3d7d8 in doc002-sixth-tree-merge-and-carry.txt
+and doc002-e36a3d7d8-harness-scope.txt); and the run on top of the diagnostic is 17/17 with empty
+exceptions and consoleErrors.
+
+So the two failures are disclosed as unreproduced, not as explained. What the next red run will give that
+these transcripts cannot is the observed row ids, placeholder, notice and filter values, which is exactly
+the difference between a late answer and a wrong one. The diagnostic itself is proved against a stub
+page in doc002-waitdiag-proof.mjs rather than trusted.

@@ -1,0 +1,82 @@
+DOC-002 fourth combined-tree merge gate — attribution
+ran_utc=2026-12-14T12:53:00Z
+HEAD=009b27b45 (combined)
+combined_head=009b27b453aacaefa0321dd2059dd9e161380359
+origin_main=4866aa29781c6abc0e7c3445c235ec54db457c4e
+merge_base=aa85076e67e1324360ed4ba3b2c4937e47ba791f
+parents=009b27b453aacaefa0321dd2059dd9e161380359 4bc0ff081a1169d51cc83f385bd8b88ac8ff84d7 4866aa29781c6abc0e7c3445c235ec54db457c4e
+merged_tree=a476e1c9b818b273c0c3153e99a987a732edb6b7
+merge_tree_written=a476e1c9b818b273c0c3153e99a987a732edb6b7
+merge_tree_exit=0
+
+unit delta files (merge_base..HEAD^1): count=102
+incoming main delta files (merge_base..HEAD^2): count=105
+
+shared files between the two deltas: apps/web/public/styles.css apps/web/styles.css docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md src/construction_pm/http/project_lifecycle_routes.py 
+conflict_list_from_merge_tree: []
+
+blob identity: HEAD src vs HEAD^1 src, HEAD apps vs HEAD^1 apps
+src_HEAD=1dc1c6f3c50d81710d1d9e47b1f9cc5ea92041e7 src_unit=6a7a488c7ef9f3ec07767f396677da2cf1271ce9
+apps_HEAD=6248ddf04cff13b1af819c1e18bded7413104050 apps_unit=31dfebf5ef4e9a929173a85a80e5876640111ed3
+src_main=20ca9a4a815646ea96fe282071b78fedd94ff0f8 apps_main=438e9c7542ff01e337c9d4822c068fece89607cf
+
+=== shared file apps/web/public/styles.css (unit marker: deliverable / main marker: .cp-p6) ===
+lines_in_HEAD=11119
+unit hunks (aa85076e67e1324360ed4ba3b2c4937e47ba791f..HEAD^1):
+  @@ -9597,0 +9598,5 @@ html[data-cubi-theme-surface="layered"] :focus-visible { outline-color:var(--ski
+main hunks (aa85076e67e1324360ed4ba3b2c4937e47ba791f..HEAD^2):
+  @@ -10955,0 +10956,57 @@ dialog.cp-report-import::backdrop{background:rgba(15,34,56,.32)}
+unit_marker_in_HEAD=deliverable count: 4
+main_marker_in_HEAD=.cp-p6 count: 1719
+unit_marker_in_HEAD^1=4 unit_marker_in_HEAD^2=0
+main_marker_in_HEAD^1=1667 main_marker_in_HEAD^2=1715
+diff_HEAD_vs_unit_side=57	0	apps/web/public/styles.css 
+diff_HEAD_vs_main_side=5	0	apps/web/public/styles.css 
+=== shared file apps/web/styles.css (unit marker: deliverable / main marker: .cp-p6) ===
+lines_in_HEAD=11119
+unit hunks (aa85076e67e1324360ed4ba3b2c4937e47ba791f..HEAD^1):
+  @@ -9597,0 +9598,5 @@ html[data-cubi-theme-surface="layered"] :focus-visible { outline-color:var(--ski
+main hunks (aa85076e67e1324360ed4ba3b2c4937e47ba791f..HEAD^2):
+  @@ -10955,0 +10956,57 @@ dialog.cp-report-import::backdrop{background:rgba(15,34,56,.32)}
+unit_marker_in_HEAD=deliverable count: 4
+main_marker_in_HEAD=.cp-p6 count: 1719
+unit_marker_in_HEAD^1=4 unit_marker_in_HEAD^2=0
+main_marker_in_HEAD^1=1667 main_marker_in_HEAD^2=1715
+diff_HEAD_vs_unit_side=57	0	apps/web/styles.css 
+diff_HEAD_vs_main_side=5	0	apps/web/styles.css 
+=== shared file docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md (unit marker: DOC-002 / main marker: TRK-003) ===
+lines_in_HEAD=425
+unit hunks (aa85076e67e1324360ed4ba3b2c4937e47ba791f..HEAD^1):
+  @@ -121 +121 @@ The source-page column identifies the section or chapter in the Version 26 HTML
+  @@ -139,0 +140 @@ The source-page column identifies the section or chapter in the Version 26 HTML
+main hunks (aa85076e67e1324360ed4ba3b2c4937e47ba791f..HEAD^2):
+  @@ -125 +125 @@ The source-page column identifies the section or chapter in the Version 26 HTML
+  @@ -140,0 +141 @@ The source-page column identifies the section or chapter in the Version 26 HTML
+unit_marker_in_HEAD=DOC-002 count: 3
+main_marker_in_HEAD=TRK-003 count: 3
+unit_marker_in_HEAD^1=3 unit_marker_in_HEAD^2=2
+main_marker_in_HEAD^1=2 main_marker_in_HEAD^2=3
+diff_HEAD_vs_unit_side=2	1	docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md 
+diff_HEAD_vs_main_side=2	1	docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md 
+=== shared file src/construction_pm/http/project_lifecycle_routes.py (unit marker: deliverable / main marker: resource_explorer) ===
+lines_in_HEAD=12525
+unit hunks (aa85076e67e1324360ed4ba3b2c4937e47ba791f..HEAD^1):
+  @@ -4586,0 +4587,22 @@ class ProjectLifecycleHttpRoutes:
+  @@ -4753,0 +4776,3 @@ class ProjectLifecycleHttpRoutes:
+  @@ -4775,0 +4801 @@ class ProjectLifecycleHttpRoutes:
+  @@ -4999,0 +5026 @@ class ProjectLifecycleHttpRoutes:
+  @@ -5036,0 +5064 @@ class ProjectLifecycleHttpRoutes:
+main hunks (aa85076e67e1324360ed4ba3b2c4937e47ba791f..HEAD^2):
+  @@ -198,0 +199,5 @@ from ..tracking_read_model import (
+  @@ -489,0 +495 @@ class ProjectLifecycleHttpRoutes:
+  @@ -564,0 +571 @@ class ProjectLifecycleHttpRoutes:
+  @@ -4560,0 +4568,60 @@ class ProjectLifecycleHttpRoutes:
+unit_marker_in_HEAD=deliverable count: 10
+main_marker_in_HEAD=resource_explorer count: 5
+unit_marker_in_HEAD^1=10 unit_marker_in_HEAD^2=0
+main_marker_in_HEAD^1=0 main_marker_in_HEAD^2=5
+diff_HEAD_vs_unit_side=67	0	src/construction_pm/http/project_lifecycle_routes.py 
+diff_HEAD_vs_main_side=28	0	src/construction_pm/http/project_lifecycle_routes.py 
+
+css parity is a test, not an assertion here: apps/web/styles.css and apps/web/public/styles.css are
+both shared, and workspace-presentation-css.test.ts / the client CSS-parity pair are re-run on this tree.

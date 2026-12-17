@@ -1,0 +1,3 @@
+PASS login-as-admin :: {"status": 303}
+PASS project-under-test :: {"project_id": "preview-rps-01", "visible": 5}
+FAIL assignment-available :: {"count": 0}

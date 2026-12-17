@@ -1,0 +1,39 @@
+TOOLS-003 combined-tree merge gate — attribution
+ran_utc=2026-12-15T06:34:02Z
+HEAD=e040804e9 (final head)
+merge_commit=e040804e9 (combined)
+combined_head=e040804e98ec22bf55dc0188cdf9463ba8459f50
+origin_main=c4c69644c7c400e8a3b53907a6be27b71954c194
+merge_base=d27fd5837c308664a865ff9150c2a61b7e58c687
+merge_parents=e040804e98ec22bf55dc0188cdf9463ba8459f50 5cef18e10c1d2b324166ec875a5daec1250752f7 c4c69644c7c400e8a3b53907a6be27b71954c194
+merged_tree=f0a54530de92bf368355038e9618709527979779
+merge_tree_written=f0a54530de92bf368355038e9618709527979779
+merge_tree_exit=0
+predicted_tree_matches_merge_tree=YES
+
+Conflict list from merge-tree: []
+
+unit delta files (merge_base..MERGE^1): count=35
+incoming main delta files (merge_base..MERGE^2): count=19
+
+shared files between the two deltas: none 
+incoming non-docs files:
+  apps/web/e2e/admin-currencies-rail-v26.mjs
+  apps/web/src/workspace-toolbar-rails.test.ts
+  apps/web/src/workspace-toolbar-registry.ts
+
+blob identity of the merged tree against both parents:
+src_HEAD=d606730b342ca7246ef1c457ecc20fc4448a3f4e src_unit=d606730b342ca7246ef1c457ecc20fc4448a3f4e src_main=7be2293e42432c467bdaee6ba85229c0d89983bc
+tests_HEAD=bd3170268723d77be240867d43af0d72724574cc tests_unit=bd3170268723d77be240867d43af0d72724574cc tests_main=61cd8b521670a078b3aa188840c0b16406d123a7
+client_src_HEAD=5fc24da2d45c8e59f804f7ae96bb1b79ad54f7a0 client_src_unit=b95b807607ee4d5ce2886008704a26f688bb95d9 client_src_main=178d5b9490fb5673e12ba0fca6ef1d091aa8633d
+styles_HEAD=889d47ed281c5edc577552c21ac770e3a33aa82e styles_unit=889d47ed281c5edc577552c21ac770e3a33aa82e styles_main=f71c695ec58102fc1c39c132385c0dbb0585d5da
+
+matrix state (the row this unit stamps is written after this gate, so the merge's second parent is main's version):
+matrix_HEAD=2e9739e1440d3c55276a60f6dff329f3f74dfe90
+matrix_main=2e9739e1440d3c55276a60f6dff329f3f74dfe90
+matrix_row_113_in_HEAD=| TOOLS-003 | Tools > Launch Application runs an administrator-defined external applicatio
+
+cumulative state against current main, for the landing sentence:
+branch_files_vs_main=35
+outside_docs=34
+main_tip=c4c69644c

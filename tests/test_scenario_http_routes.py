@@ -1,8 +1,11 @@
 """HTTP surface for the *Preview Changes to Project* dialog (Line 2, P4).
 
 Help G57535-02 gives the merge one entry point: the Projects view command *Merge
-Reflection into Source Project*, which opens the dialog (printed p.21-22 of 61 and
-p.112-114 of 187). Those are the routes under test here, served by
+Reflection into Source Project*, which opens the dialog (printed p.21-22 of 61, “If there
+are any changes to merge, the system responds by displaying the Preview Changes to Project
+dialog box.”, and p.112-114 of 187, “Use the Preview Changes to Project dialog box to choose
+which changes made to a reflection should be merged into the source project.”). Those are the
+routes under test here, served by
 :class:`~construction_pm.http.scenario_routes.ScenarioHttpMiddleware` as it is mounted
 by the *deployed* preview composition (:func:`open_preview_runtime`), so a pass means
 the routes exist in the application the product actually runs, not only in a hand-built
@@ -30,6 +33,7 @@ from io import BytesIO
 import pytest
 
 from construction_pm.activity_master_repository import SQLiteActivityMasterRepository
+from construction_pm.application.authorization import AuthorizationError
 from construction_pm.backend_p0.models import BackendScope
 from construction_pm.importing.reference_journal import SQLiteReferenceJournal
 from construction_pm.p6_resource_assignment_repository import (
@@ -233,7 +237,8 @@ def test_the_scenario_read_route_names_the_source_link(runtime) -> None:
 
 
 def test_the_menu_state_route_answers_both_rows_and_writes_nothing(runtime) -> None:
-    """pp.24-25 are about the right-click, so the register asks the service, not a guess.
+    """pp.24-25 (corpus 15651-15671) are about the right-click, so the register asks the
+    service, not a guess.
 
     The route is a read: it must answer both row shapes p.25 describes, change nothing,
     and give the same bytes twice, because a menu that journalled its own refusals would
@@ -383,10 +388,12 @@ def test_the_menu_state_route_agrees_with_what_the_routes_actually_do(runtime) -
 
 
 def test_the_create_route_copies_the_source_and_the_list_route_names_it(runtime) -> None:
-    """p.19-20: Create Reflection copies the schedule; the source lists its reflections.
+    """p.19-20: Create Reflection copies the schedule — “In the context menu, click
+    Create Reflection.” is step 2 of it — and the source lists its reflections.
 
-    The FAQ allows several reflections per source (p.24), so the list names every
-    reflection the source still has, and the create answer reports what the copy moved.
+    The FAQ allows several reflections per source (p.24, “Can I have multiple reflections
+    pointing to the same source project?”), so the list names every reflection the source
+    still has, and the create answer reports what the copy moved.
     """
 
     owner = _session(runtime, OWNER)
@@ -545,6 +552,31 @@ def test_the_preview_route_returns_the_grid_and_writes_nothing(runtime) -> None:
     assert history["merges"] == [], history
 
 
+def test_the_served_preview_answers_the_risk_question_from_printed_p23(runtime) -> None:
+    """G57535-02 printed p.23 says why the Keep reflection box matters for risk data, and the
+    preview payload is where that answer has to be readable, not only storable: the bullet at
+    corpus 15563-15566 sits above the footer that closes the sheet (line 15610 reads
+    `Page 23 of 61`), and it is the sentence the engine's own risks note now cites.
+    """
+
+    owner = _session(runtime, OWNER)
+    reflection_id, _ = _reflection(runtime, owner)
+
+    status, body = _request(
+        runtime.app,
+        "POST",
+        _scenario_path(reflection_id, "merge/preview"),
+        body={"options": {}},
+        cookie=owner,
+    )
+    assert status == 200, body
+
+    note = body["coverage"]["not_compared"]["risks"]
+    assert "p.23" in note, note
+    assert "not merged" in note, note
+    assert "kept" in note, note
+
+
 def test_the_apply_route_merges_and_the_history_route_logs_it(runtime) -> None:
     """Apply writes through the P6 boundaries; the journal is the merge log (p.25)."""
 
@@ -594,6 +626,16 @@ def test_the_apply_route_merges_and_the_history_route_logs_it(runtime) -> None:
     assert logged["detail"]["atomic"] is True, logged
     assert logged["detail"]["records"], logged
     assert logged["source_project_id"] == SOURCE, logged
+
+    # SC-18: the apply route answers with p.23's instruction (corpus 15576-15577,
+    # sheet footer `Page 23 of 61` at 15610) and the id the interface localizes from, and
+    # the journal row it wrote carries the same pair. A citation that drifts back to p.22
+    # now fails a served route rather than only a unit call.
+    assert applied["next_action_keys"][0] == "open_and_schedule_source", applied
+    assert any("G57535-02 p.23" in note for note in applied["next_actions"]), applied
+    assert all("p.22" not in note for note in applied["next_actions"]), applied
+    assert logged["detail"]["next_action_keys"] == applied["next_action_keys"], logged
+    assert logged["detail"]["next_actions"] == applied["next_actions"], logged
 
     # A second merge of the same reflection is refused, not re-derived (DEC-008).
     status, body = _request(
@@ -1032,6 +1074,70 @@ def test_the_source_links_route_is_read_only(runtime) -> None:
     # Only this one batch path is owned; an invented sibling must not be answered here.
     status, body = _request(runtime.app, "GET", "/api/scenario/source-flags", cookie=owner)
     assert status == 404, body
+
+
+def test_a_denied_what_if_mark_answers_the_create_route_with_403(runtime) -> None:
+    """p.88's Note over the deployed composition: a grant refusal, in words, at 403.
+
+    The transport table is what makes the split visible outside Python. An unlisted code
+    answers 400 (a request the caller can edit), the write failure answers 500 (a broken
+    deployment), and only a listed grant refusal answers 403 -- the status that tells a
+    client to go and ask for the access right instead of retrying the same call. The
+    refusal is staged on the composition's own lifecycle object because the real policy
+    cannot refuse it for the creator of the project (see
+    ``test_a_denied_what_if_mark_is_answered_as_a_grant_refusal`` for the reasoning, and
+    ``test_status_event_is_recorded_for_the_what_if_change`` for the ordinary mark).
+
+    The reflection id is supplied rather than auto-named: the refusal leaves a real project
+    behind, and a ``-R1`` leftover would collide with every later ``_reflection`` call in
+    this module.
+    """
+
+    owner = _session(runtime, OWNER)
+    lifecycle = runtime.lifecycle_api
+    original = lifecycle.set_project_status
+
+    def refuse(*args, **kwargs):
+        raise AuthorizationError("authorization denied for permission=project.admin")
+
+    lifecycle.set_project_status = refuse
+    try:
+        status, body = _request(
+            runtime.app,
+            "POST",
+            _scenario_path(SOURCE, "reflections"),
+            body={"reflection_project_id": "preview-rps-01-sc17-denied"},
+            cookie=owner,
+        )
+    finally:
+        lifecycle.set_project_status = original
+
+    assert status == 403, body
+    assert body["code"] == "SCENARIO_STATUS_WRITE_DENIED", body
+    assert body["message_key"] == "error.scenario_status_write_denied", body
+    assert "access rights" in body["message"], body
+    assert body["details"]["access_rights_required"] is True, body
+    assert body["detail"]["reflection_project_id"] == "preview-rps-01-sc17-denied", body
+    assert "authorization denied" in body["details"]["reason"], body
+
+    # The sentence the client will show promises two things; both are read back here from
+    # the product rather than asserted only inside one layer: the project exists, and it is
+    # not a reflection.
+    read_status, read = _request(
+        runtime.app, "GET", _scenario_path("preview-rps-01-sc17-denied"), cookie=owner
+    )
+    assert (read_status, read["code"]) == (404, "SCENARIO_NOT_A_REFLECTION"), read
+
+    # And the ordinary create on the same composition still answers 201, so the staged
+    # refusal above cannot be an artefact of a broken fixture.
+    restored = _request(
+        runtime.app,
+        "POST",
+        _scenario_path(SOURCE, "reflections"),
+        body={"reflection_project_id": "preview-rps-01-sc17-granted"},
+        cookie=owner,
+    )
+    assert restored[0] == 201, restored[1]
 
 
 def test_the_source_links_route_answers_the_same_twice_and_writes_nothing(runtime) -> None:

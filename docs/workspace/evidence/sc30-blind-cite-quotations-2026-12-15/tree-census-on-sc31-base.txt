@@ -1,0 +1,3 @@
+working tree rows 516 files 36 {'AGREE': 101, 'ANCHOR-AGREE': 84, 'GROUP': 24, 'NO-QUOTE': 172, 'NOT-IN-CORPUS': 135} blind 307
+fix-log rows 152 blind 84 {'AGREE': 18, 'ANCHOR-AGREE': 40, 'GROUP': 10, 'NO-QUOTE': 64, 'NOT-IN-CORPUS': 20}
+thirteen quoted files blind 175

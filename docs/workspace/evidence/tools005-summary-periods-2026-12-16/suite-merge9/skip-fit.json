@@ -1,0 +1,472 @@
+{
+  "union_skipped": 401,
+  "module_placeholders": 40,
+  "module_kinds": {
+    "dsn-gated": 39,
+    "importorskip:pmcontrols": 1
+  },
+  "module_detail": [
+    {
+      "file": "tests/integration/test_change_claim_postgres_live.py",
+      "chunk": "chunk-01",
+      "kind": "dsn-gated"
+    },
+    {
+      "file": "tests/integration/test_claim_day_archive_postgres_live.py",
+      "chunk": "chunk-01",
+      "kind": "dsn-gated"
+    },
+    {
+      "file": "tests/integration/test_database_parity_postgres_live.py",
+      "chunk": "chunk-02",
+      "kind": "dsn-gated"
+    },
+    {
+      "file": "tests/integration/test_dependency_graph_postgres_live.py",
+      "chunk": "chunk-02",
+      "kind": "dsn-gated"
+    },
+    {
+      "file": "tests/integration/test_document_ocr_postgres_live.py",
+      "chunk": "chunk-02",
+      "kind": "dsn-gated"
+    },
+    {
+      "file": "tests/integration/test_document_postgres_live.py",
+      "chunk": "chunk-02",
+      "kind": "dsn-gated"
+    },
+    {
+      "file": "tests/integration/test_document_retention_postgres_live.py",
+      "chunk": "chunk-02",
+      "kind": "dsn-gated"
+    },
+    {
+      "file": "tests/integration/test_document_search_postgres_live.py",
+      "chunk": "chunk-02",
+      "kind": "dsn-gated"
+    },
+    {
+      "file": "tests/integration/test_exchange_postgres_live.py",
+      "chunk": "chunk-02",
+      "kind": "dsn-gated"
+    },
+    {
+      "file": "tests/integration/test_field_assurance_templates_postgres_live.py",
+      "chunk": "chunk-02",
+      "kind": "dsn-gated"
+    },
+    {
+      "file": "tests/integration/test_field_operations_postgres_live.py",
+      "chunk": "chunk-02",
+      "kind": "dsn-gated"
+    },
+    {
+      "file": "tests/integration/test_portfolio_control_persistence_postgres_live.py",
+      "chunk": "chunk-03",
+      "kind": "dsn-gated"
+    },
+    {
+      "file": "tests/integration/test_portfolio_decision_postgres_live.py",
+      "chunk": "chunk-03",
+      "kind": "dsn-gated"
+    },
+    {
+      "file": "tests/integration/test_postgres_atomic_conflict_live.py",
+      "chunk": "chunk-03",
+      "kind": "dsn-gated"
+    },
+    {
+      "file": "tests/integration/test_postgres_calendar_exception_repository.py",
+      "chunk": "chunk-03",
+      "kind": "dsn-gated"
+    },
+    {
+      "file": "tests/integration/test_postgres_calendar_master_repository.py",
+      "chunk": "chunk-03",
+      "kind": "dsn-gated"
+    },
+    {
+      "file": "tests/integration/test_postgres_calendar_snapshot_repository.py",
+      "chunk": "chunk-03",
+      "kind": "dsn-gated"
+    },
+    {
+      "file": "tests/integration/test_postgres_idempotency_lock_live.py",
+      "chunk": "chunk-03",
+      "kind": "dsn-gated"
+    },
+    {
+      "file": "tests/integration/test_postgres_issue_678_backend_runtime_regression_live.py",
+      "chunk": "chunk-03",
+      "kind": "dsn-gated"
+    },
+    {
+      "file": "tests/integration/test_postgres_live.py",
+      "chunk": "chunk-03",
+      "kind": "dsn-gated"
+    },
+    {
+      "file": "tests/integration/test_postgres_p6_baseline_repository.py",
+      "chunk": "chunk-03",
+      "kind": "dsn-gated"
+    },
+    {
+      "file": "tests/integration/test_postgres_p6_field_registry.py",
+      "chunk": "chunk-03",
+      "kind": "dsn-gated"
+    },
+    {
+      "file": "tests/integration/test_postgres_p6_field_registry_api_live.py",
+      "chunk": "chunk-03",
+      "kind": "dsn-gated"
+    },
+    {
+      "file": "tests/integration/test_postgres_p6_field_registry_live.py",
+      "chunk": "chunk-03",
+      "kind": "dsn-gated"
+    },
+    {
+      "file": "tests/integration/test_postgres_p6_financial_period_repository.py",
+      "chunk": "chunk-03",
+      "kind": "dsn-gated"
+    },
+    {
+      "file": "tests/integration/test_postgres_p6_formula_definition_repository.py",
+      "chunk": "chunk-03",
+      "kind": "dsn-gated"
+    },
+    {
+      "file": "tests/integration/test_postgres_p6_mapping_registry.py",
+      "chunk": "chunk-03",
+      "kind": "dsn-gated"
+    },
+    {
+      "file": "tests/integration/test_postgres_p6_relationship_repository.py",
+      "chunk": "chunk-03",
+      "kind": "dsn-gated"
+    },
+    {
+      "file": "tests/integration/test_postgres_p6_schedule_snapshot_concurrency.py",
+      "chunk": "chunk-04",
+      "kind": "dsn-gated"
+    },
+    {
+      "file": "tests/integration/test_postgres_p6_user_defined_field_values.py",
+      "chunk": "chunk-04",
+      "kind": "dsn-gated"
+    },
+    {
+      "file": "tests/integration/test_postgres_portfolio_action_transition_live.py",
+      "chunk": "chunk-04",
+      "kind": "dsn-gated"
+    },
+    {
+      "file": "tests/integration/test_postgres_project_schedule_settings_live.py",
+      "chunk": "chunk-04",
+      "kind": "dsn-gated"
+    },
+    {
+      "file": "tests/integration/test_postgres_schedule_input_snapshot.py",
+      "chunk": "chunk-04",
+      "kind": "dsn-gated"
+    },
+    {
+      "file": "tests/integration/test_postgres_sync_atomic_rollback_live.py",
+      "chunk": "chunk-04",
+      "kind": "dsn-gated"
+    },
+    {
+      "file": "tests/integration/test_postgres_sync_state_live.py",
+      "chunk": "chunk-04",
+      "kind": "dsn-gated"
+    },
+    {
+      "file": "tests/integration/test_procurement_postgres_live.py",
+      "chunk": "chunk-04",
+      "kind": "dsn-gated"
+    },
+    {
+      "file": "tests/integration/test_report_postgres_live.py",
+      "chunk": "chunk-04",
+      "kind": "dsn-gated"
+    },
+    {
+      "file": "tests/integration/test_storage_reconciliation_postgres_live.py",
+      "chunk": "chunk-04",
+      "kind": "dsn-gated"
+    },
+    {
+      "file": "tests/integration/test_tracking_postgres_live.py",
+      "chunk": "chunk-05",
+      "kind": "dsn-gated"
+    },
+    {
+      "file": "tests/validation/test_pmcontrols_oracle.py",
+      "chunk": "chunk-22",
+      "kind": "importorskip:pmcontrols"
+    }
+  ],
+  "dsn_items_fitted_globally": 447,
+  "chunks": 23,
+  "fitted_chunks": [
+    "chunk-00",
+    "chunk-01",
+    "chunk-02",
+    "chunk-03",
+    "chunk-04",
+    "chunk-05",
+    "chunk-06",
+    "chunk-07",
+    "chunk-08",
+    "chunk-10",
+    "chunk-11",
+    "chunk-12",
+    "chunk-15",
+    "chunk-16",
+    "chunk-17",
+    "chunk-18",
+    "chunk-22"
+  ],
+  "residual_chunks": [
+    "chunk-09",
+    "chunk-13",
+    "chunk-14",
+    "chunk-19",
+    "chunk-20",
+    "chunk-21"
+  ],
+  "residual_chunks_reported_skips": 56,
+  "per_chunk": [
+    {
+      "chunk": "chunk-00",
+      "files": 40,
+      "reported_skipped": 0,
+      "module_placeholders": 0,
+      "dsn_carrying_files": 0,
+      "dsn_carrying_items": 0,
+      "residual": 0
+    },
+    {
+      "chunk": "chunk-01",
+      "files": 40,
+      "reported_skipped": 19,
+      "module_placeholders": 2,
+      "dsn_carrying_files": 8,
+      "dsn_carrying_items": 17,
+      "residual": 0
+    },
+    {
+      "chunk": "chunk-02",
+      "files": 40,
+      "reported_skipped": 84,
+      "module_placeholders": 9,
+      "dsn_carrying_files": 13,
+      "dsn_carrying_items": 75,
+      "residual": 0
+    },
+    {
+      "chunk": "chunk-03",
+      "files": 40,
+      "reported_skipped": 76,
+      "module_placeholders": 17,
+      "dsn_carrying_files": 17,
+      "dsn_carrying_items": 59,
+      "residual": 0
+    },
+    {
+      "chunk": "chunk-04",
+      "files": 40,
+      "reported_skipped": 93,
+      "module_placeholders": 10,
+      "dsn_carrying_files": 18,
+      "dsn_carrying_items": 83,
+      "residual": 0
+    },
+    {
+      "chunk": "chunk-05",
+      "files": 40,
+      "reported_skipped": 29,
+      "module_placeholders": 1,
+      "dsn_carrying_files": 4,
+      "dsn_carrying_items": 28,
+      "residual": 0
+    },
+    {
+      "chunk": "chunk-06",
+      "files": 40,
+      "reported_skipped": 0,
+      "module_placeholders": 0,
+      "dsn_carrying_files": 0,
+      "dsn_carrying_items": 0,
+      "residual": 0
+    },
+    {
+      "chunk": "chunk-07",
+      "files": 40,
+      "reported_skipped": 0,
+      "module_placeholders": 0,
+      "dsn_carrying_files": 0,
+      "dsn_carrying_items": 0,
+      "residual": 0
+    },
+    {
+      "chunk": "chunk-08",
+      "files": 40,
+      "reported_skipped": 3,
+      "module_placeholders": 0,
+      "dsn_carrying_files": 1,
+      "dsn_carrying_items": 3,
+      "residual": 0
+    },
+    {
+      "chunk": "chunk-09",
+      "files": 40,
+      "reported_skipped": 29,
+      "module_placeholders": 0,
+      "dsn_carrying_files": 0,
+      "dsn_carrying_items": 0,
+      "residual": 29
+    },
+    {
+      "chunk": "chunk-10",
+      "files": 40,
+      "reported_skipped": 0,
+      "module_placeholders": 0,
+      "dsn_carrying_files": 0,
+      "dsn_carrying_items": 0,
+      "residual": 0
+    },
+    {
+      "chunk": "chunk-11",
+      "files": 40,
+      "reported_skipped": 0,
+      "module_placeholders": 0,
+      "dsn_carrying_files": 0,
+      "dsn_carrying_items": 0,
+      "residual": 0
+    },
+    {
+      "chunk": "chunk-12",
+      "files": 40,
+      "reported_skipped": 0,
+      "module_placeholders": 0,
+      "dsn_carrying_files": 0,
+      "dsn_carrying_items": 0,
+      "residual": 0
+    },
+    {
+      "chunk": "chunk-13",
+      "files": 40,
+      "reported_skipped": 2,
+      "module_placeholders": 0,
+      "dsn_carrying_files": 2,
+      "dsn_carrying_items": 9,
+      "residual": -7
+    },
+    {
+      "chunk": "chunk-14",
+      "files": 40,
+      "reported_skipped": 5,
+      "module_placeholders": 0,
+      "dsn_carrying_files": 4,
+      "dsn_carrying_items": 28,
+      "residual": -23
+    },
+    {
+      "chunk": "chunk-15",
+      "files": 40,
+      "reported_skipped": 6,
+      "module_placeholders": 0,
+      "dsn_carrying_files": 2,
+      "dsn_carrying_items": 6,
+      "residual": 0
+    },
+    {
+      "chunk": "chunk-16",
+      "files": 40,
+      "reported_skipped": 1,
+      "module_placeholders": 0,
+      "dsn_carrying_files": 1,
+      "dsn_carrying_items": 1,
+      "residual": 0
+    },
+    {
+      "chunk": "chunk-17",
+      "files": 40,
+      "reported_skipped": 33,
+      "module_placeholders": 0,
+      "dsn_carrying_files": 9,
+      "dsn_carrying_items": 33,
+      "residual": 0
+    },
+    {
+      "chunk": "chunk-18",
+      "files": 40,
+      "reported_skipped": 0,
+      "module_placeholders": 0,
+      "dsn_carrying_files": 0,
+      "dsn_carrying_items": 0,
+      "residual": 0
+    },
+    {
+      "chunk": "chunk-19",
+      "files": 40,
+      "reported_skipped": 1,
+      "module_placeholders": 0,
+      "dsn_carrying_files": 2,
+      "dsn_carrying_items": 38,
+      "residual": -37
+    },
+    {
+      "chunk": "chunk-20",
+      "files": 40,
+      "reported_skipped": 1,
+      "module_placeholders": 0,
+      "dsn_carrying_files": 2,
+      "dsn_carrying_items": 10,
+      "residual": -9
+    },
+    {
+      "chunk": "chunk-21",
+      "files": 40,
+      "reported_skipped": 18,
+      "module_placeholders": 0,
+      "dsn_carrying_files": 4,
+      "dsn_carrying_items": 57,
+      "residual": -39
+    },
+    {
+      "chunk": "chunk-22",
+      "files": 20,
+      "reported_skipped": 1,
+      "module_placeholders": 1,
+      "dsn_carrying_files": 0,
+      "dsn_carrying_items": 0,
+      "residual": 0
+    }
+  ],
+  "rs_file_count": 20,
+  "rs_files": [
+    "tests/scheduling/test_scheduling_job_executor_process.py",
+    "tests/scheduling/test_scheduling_job_production_api.py",
+    "tests/scheduling/test_time_schedule_pipeline_parallelism.py",
+    "tests/scheduling/test_worker_scheduler.py",
+    "tests/test_excel_fidelity.py",
+    "tests/test_global_administration.py",
+    "tests/test_global_administration_http.py",
+    "tests/test_help_booklet_register.py",
+    "tests/test_migrations_ai_action_idempotency.py",
+    "tests/test_migrations_identity_account_columns.py",
+    "tests/test_migrations_summarize_store.py",
+    "tests/test_migrations_summary_register.py",
+    "tests/test_project_schedule_settings_repository.py",
+    "tests/test_qoder_plugin_package.py",
+    "tests/test_schedule_calculation_context_repository.py",
+    "tests/test_schedule_completeness_scale.py",
+    "tests/test_schedule_input_snapshot_repository.py",
+    "tests/test_scheduling_job_postgres.py",
+    "tests/test_summarize_postgres.py",
+    "tests/test_threshold_postgres_store.py"
+  ]
+}

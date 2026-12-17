@@ -1,0 +1,83 @@
+=== merge 4 legs, head 15431cb6aac0cfead1d32e66bf8f8a56b3e7df07 tree 0a978fbe881c733df80e8af808792374dbdbbcf2 ===
+started=2026-12-16T16:16:38Z
+attempt=2 retried_at=2026-12-16T16:16:39Z attempt_1_archive=gates/tools005-merge4-checks.attempt1-driver-died.txt
+merged_main=f30c00432 (docs(v26-ledger): reconcile PRO-002, TOOLS-001, AUTH-001 with merged reality and repair the ledger's table shape (#2492))
+code_main=e4fdeb522 (feat(ai-assistant): start_training_session over the coaching tools (#2493))
+merge_base=72547d6480980cf60ff8f769c14ca6933aef37f8
+merge_commit=b8d1060cd parents=2ae8526cf f30c00432 subject=Merge origin/main (f30c00432) into tools/tools-005-summary-service
+
+--- prediction versus what the merge produced ---
+predicted_tree=8233db5b1084ae0951379d4ba979100d6eb99c23 predicted_conflicted_paths=12 predicted_conflict_messages=12
+actual_tree=ab09e21e6416f7f0be50a6b8acba950f0572f5b3 (differs by construction: the predicted tree still
+  carries conflict markers, this one carries the authored resolutions)
+resolved_by_this_unit=11 python paths (src/construction_pm/deployment/migrations.py + 10 tests/test_migrations_*.py), authored in tools/resolve-merge4.mjs and validated --dir before use
+resolved_matrix=docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md kept as the union: line 3's five reconciliation entries above this unit's TOOLS-005 row (tools/resolve-matrix-conflict.mjs)
+
+--- main's side survived ---
+main_paths=60
+main_paths_missing=0
+lines_changed_against_main's_text (git diff --numstat f30c00432 HEAD over main's paths):
+  added=202 deleted=60 files_with_deletions=12
+deletion_note=every deleted line is a tally or comment naming the old step numbers, or the two
+  registry assertions in tests/test_migrations_coaching_sessions.py that described a registry ending
+  at 54; no coaching, ledger or matrix content that main landed is removed
+
+--- the registry on the merged tree ---
+steps=56 contiguous=True
+tail=53:external-application-dictionary, 54:ai-coaching-session-store, 55:project-administration-summarize-periods, 56:project-summary-register
+  ai-coaching-session-store: count=1 at [54]
+  project-administration-summarize-periods: count=1 at [55]
+  project-summary-register: count=1 at [56]
+markers_in_tracked_files=0
+
+--- carry: does the suite that ran on 372080f4f4061c56fdf6fbe5d2dbf041b3bb1123 speak for this tree? ---
+carry_source=standalone tools005-carry-proof.mjs run, cited not re-measured
+carry_measured_at=2026-12-16T16:12:03Z
+verdict=CARRY_REFUSED
+carry_exit=reused
+
+--- client bytes: the witness chain ---
+apps_web_tree_suite_head=af838b5628c9f32a55dc533f5d1d7071e946ac60
+apps_web_tree_head=ce2c2d510b80c966b6093b3fe682f43060d6a5aa
+dist_digest_merge3_build=b1322c8b5c7031efb622c5b61d9f56a2e282fe80f6e934edea3276baf1e8ee3c
+dist_digest_merge4_build=370134c40a5bd20f2d562886b553e7ac5ae40873c9e1e298a4d90f6eb8e05ca9
+run08_witnessed_digest=370134c40a5bd20f2d562886b553e7ac5ae40873c9e1e298a4d90f6eb8e05ca9
+run08_served_bundle_sha256=370134c40a5bd20f2d562886b553e7ac5ae40873c9e1e298a4d90f6eb8e05ca9
+run08_served_styles_sha256=c488e6672196f17d607e4bb3bd9a3ab2ac87505d4903f66ce903059750b31dc0 styles_disk_sha256=c488e6672196f17d607e4bb3bd9a3ab2ac87505d4903f66ce903059750b31dc0
+
+--- generated artifacts on the merged tree ---
+CHECK OK: 26 shortcut rows match DESKTOP_SHORTCUTS.
+SHORTCUT_CHECK_EXIT=0
+toolbar parity matches the register: 139 Help rows, 139 verdicts.
+TOOLBAR_CHECK_EXIT=0
+coverage ledger matches its inputs: 974 Help topics.
+MATRIX_CHECK_EXIT=0
+
+--- citations on the merged tree ---
+citations_checked=37 problems=0
+CITATIONS_EXIT=0
+
+finished=2026-12-16T16:19:02Z
+leg_exit=0
+warning: in the working copy of 'docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/tools005-citations-verify.mjs', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/tools005-merge4-checks.sh', LF will be replaced by CRLF the next time Git touches it
+tools005-merge4-checks.txt: bound to 15431cb6a window=2026-12-16T16:12:24.004Z delta_in_window=2
+nd_source=tools005-merge4-checks.txt.done mtime (written by the runner at leg end)
+attribution_appended_utc=2026-12-16T16:19:36.285Z (this line only; it does not alter the leg)
+bound_head=15431cb6a
+bound_head_full=15431cb6aac0cfead1d32e66bf8f8a56b3e7df07
+bound_tree=0a978fbe881c733df80e8af808792374dbdbbcf2
+head_committed_at=2026-12-16T17:56:11+03:30
+head_reflog_newest_entry=15431cb6a HEAD@{2026-12-16 17:56:11 +0330}: commit: test(tools005): stop the coaching registry test from claim
+head_reflog_entries_after_this_commit=0
+tracked_files_differing_from_HEAD_at_bind=docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md, docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/lists/all.txt, docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/lists/chunk-00, docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/lists/chunk-01, docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/lists/chunk-02, docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/lists/chunk-03, docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/lists/chunk-04, docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/lists/chunk-05, docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/lists/chunk-06, docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/lists/chunk-07, docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/lists/chunk-08, docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/lists/chunk-09, docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/lists/chunk-10, docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/lists/chunk-11, docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/lists/chunk-12, docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/lists/chunk-13, docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/lists/chunk-14, docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/lists/chunk-15, docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/lists/chunk-16, docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/lists/chunk-17, docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/lists/chunk-18, docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/lists/chunk-19, docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/lists/chunk-20, docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/lists/chunk-21, docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/lists/chunk-22, docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/lists/ids-from-chunks.txt, docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/lists/ids-from-tree.txt, docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/chunk-00.txt, docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/chunk-01.txt, docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/chunk-02.txt, docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/chunk-03.txt, docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/chunk-04.txt, docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/chunk-05.txt, docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/chunk-06.txt, docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/chunk-07.txt, docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/chunk-08.txt, docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/chunk-09.txt, docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/chunk-10.txt, docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/chunk-11.txt, docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/chunk-12.txt, docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/chunk-13.txt, docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/chunk-14.txt, docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/chunk-15.txt, docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/chunk-16.txt, docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/collect-chunk-00.txt, docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/collect-chunk-01.txt, docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/collect-chunk-02.txt, docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/collect-chunk-03.txt, docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/collect-chunk-04.txt, docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/collect-chunk-05.txt, docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/collect-chunk-06.txt, docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/collect-chunk-07.txt, docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/collect-chunk-08.txt, docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/collect-chunk-09.txt, docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/collect-chunk-10.txt, docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/collect-chunk-11.txt, docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/collect-chunk-12.txt, docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/collect-chunk-13.txt, docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/collect-chunk-14.txt, docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/collect-chunk-15.txt, docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/collect-chunk-16.txt, docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/collect-chunk-17.txt, docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/collect-chunk-18.txt, docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/collect-chunk-19.txt, docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/collect-chunk-20.txt, docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/collect-chunk-21.txt, docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/collect-chunk-22.txt, docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/collect-tree.txt, docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/markers/chunk-00.done, docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/markers/chunk-01.done, docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/markers/chunk-02.done, docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/markers/chunk-03.done, docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/markers/chunk-04.done, docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/markers/chunk-05.done, docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/markers/chunk-06.done, docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/markers/chunk-07.done, docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/markers/chunk-08.done, docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/markers/chunk-09.done, docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/markers/chunk-10.done, docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/markers/chunk-11.done, docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/markers/chunk-12.done, docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/markers/chunk-13.done, docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/markers/chunk-14.done, docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/markers/chunk-15.done, docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/suite.log, docs/workspace/evidence/tools005-summary-periods-2026-12-16/summary.md, docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/tools005-carry-proof.mjs, docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/tools005-citations-verify.mjs, docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/tools005-closeout-checks.sh, docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/tools005-merge4-checks.sh, docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/tools005-suite-chunks.sh
+tracked_changes_inside_this_window=docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/tools005-citations-verify.mjs, docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/tools005-merge4-checks.sh
+docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/tools005-citations-verify.mjs: opens_in_this_legs_inputs=0 prose_mentions=4
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/tools005-citations-verify.mjs: diff_vs_HEAD_numstat=5	3	docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/tools005-citations-verify.mjs
+  mention docs\workspace\evidence\tools005-summary-periods-2026-12-16\tools\tools005-closeout-checks.sh:50: node "$BUNDLE/tools/tools005-citations-verify.mjs"
+  mention docs\workspace\evidence\tools005-summary-periods-2026-12-16\tools\tools005-merge4-checks.sh:112: node "$BUNDLE/tools/tools005-citations-verify.mjs"
+  mention docs\workspace\evidence\tools005-summary-periods-2026-12-16\tools\tools005-postdocs-checks.sh:33: node "$BUNDLE/tools/tools005-citations-verify.mjs"
+  mention e2e-tmp\tools005-postdocs-checks.sh:33: node "$BUNDLE/tools/tools005-citations-verify.mjs"
+docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/tools005-merge4-checks.sh: opens_in_this_legs_inputs=0 prose_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/tools005-merge4-checks.sh: diff_vs_HEAD_numstat=82	17	docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/tools005-merge4-checks.sh
+window_delta_class=documents; the read test above found this leg's inputs do not open them

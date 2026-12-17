@@ -1,0 +1,203 @@
+{
+  "witness": "pro-004-served",
+  "port": 4191,
+  "tested_code_sha": "59eaf38bb59d30d33c38e4467d462ff615527200",
+  "module_origin": "C:\\Users\\SAAM FF\\Documents\\GitHub\\cubi-line3-sch007\\src\\construction_pm\\preview\\server.py",
+  "project_id": "preview-rps-01",
+  "activity_id": "PRO004M005419",
+  "activity_without_actual_start": "PRO004N005419",
+  "level_of_effort_activity": "PRO004L005419",
+  "wbs_id": "WBS-RPS-ROOT",
+  "baseline_actual_duration_days": 45,
+  "suspended_actual_duration_days": 44,
+  "cleared_actual_duration_days": 45,
+  "ran_at": "2026-12-12T00:54:42.688422+00:00",
+  "steps": [
+    {
+      "step": "login-as-admin",
+      "pass": true,
+      "status": 303
+    },
+    {
+      "step": "project-listed",
+      "pass": true,
+      "project_id": "preview-rps-01",
+      "count": 5
+    },
+    {
+      "step": "wbs-anchor-available",
+      "pass": true,
+      "wbs_id": "WBS-RPS-ROOT",
+      "count": 7
+    },
+    {
+      "step": "create-activity-with-actual-start",
+      "pass": true,
+      "status": 201,
+      "activity_id": "PRO004M005419",
+      "error": null
+    },
+    {
+      "step": "create-activity-without-actual-start",
+      "pass": true,
+      "status": 201,
+      "activity_id": "PRO004N005419"
+    },
+    {
+      "step": "create-level-of-effort-activity",
+      "pass": true,
+      "status": 201,
+      "activity_id": "PRO004L005419"
+    },
+    {
+      "step": "dto-carries-the-pair-when-nothing-is-set",
+      "pass": true,
+      "status": 200,
+      "suspend_date": null,
+      "resume_date": null
+    },
+    {
+      "step": "plan-serves-a-baseline-actual-duration",
+      "pass": true,
+      "status": 200,
+      "writes": false,
+      "actual_duration_days": 45
+    },
+    {
+      "step": "suspend-before-actual-start-refused",
+      "pass": true,
+      "status": 400,
+      "code": "SUSPEND_DATE_REQUIRES_ACTUAL_START"
+    },
+    {
+      "step": "suspend-on-level-of-effort-refused",
+      "pass": true,
+      "status": 400,
+      "code": "SUSPEND_RESUME_REQUIRES_TASK_OR_RESOURCE_DEPENDENT"
+    },
+    {
+      "step": "refusal-stored-nothing",
+      "pass": true,
+      "suspend_date": null
+    },
+    {
+      "step": "resume-without-suspend-refused",
+      "pass": true,
+      "status": 400,
+      "code": "RESUME_DATE_WITHOUT_SUSPEND_DATE"
+    },
+    {
+      "step": "suspend_on_the_actual_start_day_refused",
+      "pass": true,
+      "status": 400,
+      "code": "SUSPEND_DATE_NOT_AFTER_ACTUAL_START"
+    },
+    {
+      "step": "malformed-suspend-date-refused",
+      "pass": true,
+      "status": 400,
+      "code": "INVALID_SUSPEND_DATE"
+    },
+    {
+      "step": "suspend-date-persists-under-revision-control",
+      "pass": true,
+      "status": 200,
+      "suspend_date": "2026-11-10",
+      "revision": 2,
+      "error": null
+    },
+    {
+      "step": "resume-date-persists-beside-the-suspend-date",
+      "pass": true,
+      "status": 200,
+      "suspend_date": "2026-11-10",
+      "resume_date": "2026-11-11",
+      "revision": 3,
+      "error": null
+    },
+    {
+      "step": "stale-revision-refused",
+      "pass": true,
+      "status": 409,
+      "code": "REVISION_CONFLICT"
+    },
+    {
+      "step": "resume_on_the_suspend_day_refused",
+      "pass": true,
+      "status": 400,
+      "code": "RESUME_DATE_NOT_AFTER_SUSPEND_DATE"
+    },
+    {
+      "step": "refusals-left-the-pair-and-revision-alone",
+      "pass": true,
+      "suspend_date": "2026-11-10",
+      "resume_date": "2026-11-11",
+      "revision": 3
+    },
+    {
+      "step": "suspended-day-counts-as-nonworktime",
+      "pass": true,
+      "status": 200,
+      "baseline": 45,
+      "suspended": 44,
+      "formula": "remaining_is_duration_minus_actual_duration",
+      "progress_basis": "BASIS_ELAPSED_WORKING_DAYS"
+    },
+    {
+      "step": "absent-keys-preserve-the-pair",
+      "pass": true,
+      "status": 200,
+      "suspend_date": "2026-11-10",
+      "resume_date": "2026-11-11",
+      "revision": 4
+    },
+    {
+      "step": "read-model-carries-both-date-cells",
+      "pass": true,
+      "status": 200,
+      "suspend": "2026-11-10",
+      "resume": "2026-11-11"
+    },
+    {
+      "step": "curated-catalogue-offers-both-columns",
+      "pass": true,
+      "status": 200,
+      "offered": 22,
+      "keys": [
+        "computed",
+        "data_type",
+        "display_name",
+        "disposition",
+        "field_id",
+        "filterable",
+        "nullable",
+        "orderable"
+      ]
+    },
+    {
+      "step": "clearing-by-null-removes-both-dates",
+      "pass": true,
+      "status": 200,
+      "suspend_date": null,
+      "resume_date": null,
+      "revision": 5,
+      "error": null
+    },
+    {
+      "step": "schedule-answer-returns-to-baseline-after-clear",
+      "pass": true,
+      "baseline": 45,
+      "after_clear": 45
+    },
+    {
+      "step": "read-model-drops-cleared-cells",
+      "pass": true,
+      "status": 200,
+      "suspend": null,
+      "resume": null
+    }
+  ],
+  "failures": [],
+  "passed": 26,
+  "total": 26
+}
