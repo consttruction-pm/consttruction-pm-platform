@@ -339,6 +339,7 @@ from construction_pm.p6_baseline_assignment import (
 )
 from construction_pm.p6_baseline_assignment_api import P6BaselineAssignmentAPI
 from construction_pm.p6_baseline_capture import (
+    CapturedStateBaselineCurrentSource,
     P6BaselineCaptureService,
     PublishedScheduleCaptureSource,
 )
@@ -2165,16 +2166,17 @@ def open_preview_runtime(
         ),
         policy,
     )
+    baseline_capture_service = P6BaselineCaptureService(
+        baseline_repository=repositories.baselines,
+        baseline_activity_repository=repositories.baseline_activities,
+        activity_repository=repositories.activities,
+        assignment_repository=repositories.resource_assignments,
+        expense_repository=repositories.expenses,
+        schedule_source=PublishedScheduleCaptureSource(facts_provider),
+        transaction_manager=repositories.transaction_manager,
+    )
     baseline_capture_api = P6BaselineCaptureAPI(
-        P6BaselineCaptureService(
-            baseline_repository=repositories.baselines,
-            baseline_activity_repository=repositories.baseline_activities,
-            activity_repository=repositories.activities,
-            assignment_repository=repositories.resource_assignments,
-            expense_repository=repositories.expenses,
-            schedule_source=PublishedScheduleCaptureSource(facts_provider),
-            transaction_manager=repositories.transaction_manager,
-        ),
+        baseline_capture_service,
         policy,
     )
 
@@ -2896,10 +2898,14 @@ def open_preview_runtime(
         p6_baseline_assignment_api=baseline_assignment_api,
         p6_baseline_conversion_api=baseline_conversion_api,
         p6_baseline_capture_api=baseline_capture_api,
-        # The preview's "project as it stands now" is the current-activity service, which is already the
-        # current_source for conversion and baseline update; Summarize reads the same authority so its
-        # Current Project option cannot disagree with the window it is compared against.
-        p6_baseline_current_source=repositories.current_activity_service,
+        # Help's "current project" answer in Tools > Summarize (ch. 11 printed p. 11 of 31, register
+        # p. 433) has to roll the project as it durably stands, which is what the capture service reads
+        # as "new project information" — so the preview wires the same reader production wires
+        # (production_runtime.py:1363). The previous value, repositories.current_activity_service,
+        # reads the p6_current_activity_value register, and no preview route, fixture or seed writes
+        # that table; the live choice could therefore only ever answer "the selected baseline holds no
+        # activity rows" here while the deployed app stored rows.
+        p6_baseline_current_source=CapturedStateBaselineCurrentSource(baseline_capture_service),
         p6_earned_value_read_api=earned_value_read_api,
         p6_earned_value_period_api=earned_value_period_api,
         p6_cash_flow_api=cash_flow_api,

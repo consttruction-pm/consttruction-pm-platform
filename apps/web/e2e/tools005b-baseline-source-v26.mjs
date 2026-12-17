@@ -75,6 +75,7 @@ const ASSIGN_CONTRACT = "p6-baseline-assignment-api.v1";
 const CURRENT_VALUE = "__current_project__";
 const stamp = Date.now().toString(36).toUpperCase();
 const CAPTURED = `T5B-BL-${stamp}`;
+const CURRENCY_CARRIER = `T5B-CUR-${stamp}`;
 
 const assignDialog = 'dialog[data-baseline-dialog="assign"]';
 const historyDialog = 'dialog[data-baseline-dialog="history"]';
@@ -531,7 +532,7 @@ function pngDigests() {
  * the page submits — so the dictionary the assign select lists is the one this page re-read after
  * the write, not a fixture.
  */
-async function captureBaselineThroughForm(page, baselineId, name) {
+async function captureBaselineThroughForm(page, baselineId, name, currency = "USD") {
   const raised = await page.evaluate(`(() => {
     const button = document.querySelector(${JSON.stringify(`${costRoot} [data-cost-capture-action="new"]`)});
     if (!button || button.disabled) return "unavailable";
@@ -549,6 +550,14 @@ async function captureBaselineThroughForm(page, baselineId, name) {
     const type = form.querySelector('[name="capture-type"]');
     type.value = "USER_SELECTED";
     if (type.value !== "USER_SELECTED") return "type refused";
+    // The Currency box arrives empty: it only carries a placeholder, and this project's current cost
+    // rollup determines no currency, so the route refuses a capture without one
+    // (BASELINE_CAPTURE_CURRENCY_REQUIRED, measured here and in
+    // tests/test_summarize_preview_live_source.py). Naming it is ch. 6's own step.
+    const currencyBox = form.querySelector('[name="capture-currency"]');
+    if (!currencyBox) return "currency field missing";
+    currencyBox.value = ${JSON.stringify(currency)};
+    if (currencyBox.value !== ${JSON.stringify(currency)}) return "currency refused";
     return "filled";
   })()`);
   assert(filled === "filled", `the capture form would not take the draft: ${filled}`);
@@ -739,7 +748,22 @@ async function main() {
       return { field: view.baselineState, catalogue_block: block };
     });
 
-    await scenario("S4", "a run with the live choice stores baseline rows whose source has no id", async () => {
+    await scenario("S4", "the live choice rolls the project's current window once it carries a currency", async () => {
+      // The seeded preview project is dated but unpriced: the capture route answers
+      // BASELINE_CAPTURE_CURRENCY_REQUIRED for it, and P6BaselineCaptureService.current_baseline_rows
+      // yields nothing while no currency is determinable. Storing a baseline through the Add button is
+      // the product's own way to give the project a currency, so the live run then has a budget window
+      // to roll. tests/test_summarize_preview_live_source.py pins the same two facts, including that an
+      // unpriced project with no stored baseline honestly stores nothing.
+      await closeSummarize(page);
+      await openCost(page);
+      await captureBaselineThroughForm(page, CURRENCY_CARRIER, "TOOLS-005b witness currency carrier");
+      const afterCapture = await summaryRecord(page);
+      assert(
+        afterCapture?.roles?.PROJECT?.source_kind === "CURRENT_PROJECT",
+        `the capture moved the live slot: ${JSON.stringify(afterCapture?.roles?.PROJECT)}`,
+      );
+      await openSummarize(page);
       const view = await runSummarize(page);
       const outcome = view.outcomes.find((row) => row.project === PROJECT);
       assert(outcome, `no baseline outcome line for ${PROJECT}: ${JSON.stringify(view.outcomes)}`);
@@ -763,7 +787,7 @@ async function main() {
       );
       report.liveRun = { stored, rollup_rows: rollup.length };
       await capture(page, "S4-live-run-stores-rows-naming-the-current-project");
-      return { outcome: outcome.text, run_line: view.baselineRunLine, rollup_rows: rollup.length };
+      return { outcome: outcome.text, run_line: view.baselineRunLine, rollup_rows: rollup.length, currency_carrier: CURRENCY_CARRIER };
     });
 
     await scenario("S5", "the same dialog can name a stored baseline, and the warning says what it replaces", async () => {
