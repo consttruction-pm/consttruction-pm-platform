@@ -1,5 +1,5 @@
-generated_utc=2026-12-17T20:10:19Z
-working_head=3d5cf05b91e9f00d8f2540b34c24474a21019bb5
+generated_utc=2026-12-17T20:35:21Z
+working_head=2acdd67dcdfe063947c16c328cb160538189e1cd
 artifacts:
   d8d22cf3ccf2d32f31c07209a95466215d27eb8baceaacb9cf3fec7ba70d8e3a  497  .gitattributes
   1d38973f6a2b2a1defc2425d3484719de3363097a305c87a1e65175a0a0f789d  69357  assistant-native-enabled-premerge-a1c97cbd8.json
@@ -66,6 +66,7 @@ artifacts:
   eca547d07ade5007e0c4239a0cdf3d1bcd8bff640413c1b1830865480198dda8  2179  logs/plant-readback-control-H5.log
   98231609971a276e9c1485c719045a5b8fc235eb76bbea65d5f4239fa8852218  2364  logs/plant-readback-control-H6.log
   83a013dd911d092c0d7403aa87f8ed9eca8eb0a8dce0cbd1b09151303e951003  2413  logs/ram-control-H6.log
+  1925a241c788dfbed20465a2b608ee22b78023d80ae20e9aa57bfc3a3564c731  3381  logs/ram-instrument-ci-ubuntu.log
   a20a5645cef9d96f3b937cf484e16fe044ab6d95e6ce63c6a0b528c3bdf95692  4613  logs/ram-instrument-ci-win32-console.log
   bbfa6d0db392a68dd7ac2303fb8f3c78c72f5e09ea90dcd5218549fa19477434  5413  logs/ram-instrument-ci-win32.jsonl
   39e4a537ac7d78fa28cdd6f86bf7d7d94fe7f5acfd62e4a5cbf747ef7272a67b  358  logs/ram-sens-high.txt

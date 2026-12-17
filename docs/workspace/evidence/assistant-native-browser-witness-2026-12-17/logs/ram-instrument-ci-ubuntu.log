@@ -1,0 +1,41 @@
+hosted extract of the web CI job log for PR #2513 - not the full transcript, and not produced on this host
+run=50146926507 job=154633954262 url=https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/50146926507/job/154633954262
+branch_head=2acdd67dcdfe063947c16c328cb160538189e1cd
+checked_out_sha=52b7c64370b4103e050ee33ef5bc3ca07e36da44 (the pull_request merge ref: Merge 2acdd67dc into 57e6c8104)
+main_parent=57e6c81042438ccd44f810053fbd2bc02eafcb81, which is one commit and 19 files behind origin/main 6c1f9dc1d; 0 of those files are under apps/web
+runner=GitHub Actions ubuntu-26 image, node=v22.23.5; the RAM comparison itself (the pytest legs) ran on the instrumented Windows host, not here
+marker_lines_follow verbatim_after_collapsing_the job/step/tab_prefix
+web/Test 2026-12-17T20:12:19.2414533Z > tsc -p tsconfig.test.json && tsx --test src/*.test.ts && node --test preview-server.test.mjs && node --test e2e/harness-selectors.test.mjs && node --test e2e/witness-control.test.mjs && node --test e2e/ram-instrument.test.mjs
+web/Test 2026-12-17T20:12:53.4321044Z # tests 2452
+web/Test 2026-12-17T20:12:53.4321295Z # pass 2452
+web/Test 2026-12-17T20:12:53.4321440Z # fail 0
+web/Test 2026-12-17T20:12:53.4321562Z # cancelled 0
+web/Test 2026-12-17T20:12:53.4321677Z # skipped 0
+web/Test 2026-12-17T20:12:53.5523203Z # tests 16
+web/Test 2026-12-17T20:12:53.5523685Z # pass 16
+web/Test 2026-12-17T20:12:53.5523928Z # fail 0
+web/Test 2026-12-17T20:12:53.5524168Z # cancelled 0
+web/Test 2026-12-17T20:12:53.5524475Z # skipped 0
+web/Test 2026-12-17T20:12:53.7650611Z # tests 8
+web/Test 2026-12-17T20:12:53.7651809Z # pass 8
+web/Test 2026-12-17T20:12:53.7652048Z # fail 0
+web/Test 2026-12-17T20:12:53.7652296Z # cancelled 0
+web/Test 2026-12-17T20:12:53.7657203Z # skipped 0
+web/Test 2026-12-17T20:12:54.3552150Z # tests 18
+web/Test 2026-12-17T20:12:54.3552646Z # pass 18
+web/Test 2026-12-17T20:12:54.3552913Z # fail 0
+web/Test 2026-12-17T20:12:54.3553157Z # cancelled 0
+web/Test 2026-12-17T20:12:54.3553419Z # skipped 0
+web/Test 2026-12-17T20:12:54.7468872Z # RAM_WRAPPER platform=linux RAM_CI head=52b7c64370b4103e050ee33ef5bc3ca07e36da44 platform=linux node=v22.23.5 runner=GitHub Actions 1000092504 image=ubuntu26 assertions=17 pass=15 fail=0 skip=2 missing=none
+web/Test 2026-12-17T20:12:55.0991929Z # RAM_CONTROLS platform=linux verdict=PASS log=/tmp/cubi-ram-ci-dHsRdS/ram-control-H6.log
+web/Test 2026-12-17T20:12:55.1029289Z # DISCLOSURE_QUOTES quoted=18 missing=0 control=planted_mismatch_detected(1) logs=19
+web/Test 2026-12-17T20:12:55.1151506Z # tests 3
+web/Test 2026-12-17T20:12:55.1152051Z # pass 3
+web/Test 2026-12-17T20:12:55.1152309Z # fail 0
+web/Test 2026-12-17T20:12:55.1152749Z # cancelled 0
+web/Test 2026-12-17T20:12:55.1153040Z # skipped 0
+rollup_attribution in npm-test chain order: 2452 = tsx --test src/*.test.ts, 16 = preview-server.test.mjs, 8 = e2e/harness-selectors.test.mjs,
+  18 = e2e/witness-control.test.mjs, 3 = e2e/ram-instrument.test.mjs (the instrument exec, the shell controls, the quote readback);
+  sum 2497 tests with # fail 0 in every group, none skipped, on a hosted runner with no relation to the instrumented box
+note the wrapper asserts LOCAL_RESOURCE_GATE=not_proven_here inside the exec'd instrument output rather than echoing that line,
+  so it is covered by the passing test, not by a marker line in this extract
