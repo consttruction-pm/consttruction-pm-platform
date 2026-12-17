@@ -8,17 +8,28 @@
 
 ## 1. One official Preview — immutable project rule
 
+> **Superseded 2026-12-01 by explicit product-owner decision.** The former official
+> alias `https://cubi-web-preview-git-feat-vercel-p-8eb184-foroughichamshir-7811.vercel.app`
+> is no longer valid — it is recorded in `docs/governance/PROJECT_STATE_LEDGER.md` as
+> returning HTTP 404 `DEPLOYMENT_NOT_FOUND` — and must not be used for any new test,
+> verification or acceptance claim. Section 1 below is the only current reference.
+
 The one and only official CUBI Preview entry is:
 
-**https://cubi-web-preview-git-feat-vercel-p-8eb184-foroughichamshir-7811.vercel.app/app?project=preview-rps-01&view=live**
+**https://cubi-web-preview-git-main-foroughichamshir-7811.vercel.app/login?next=/workbench**
 
-- This is the canonical shared Preview URL and the canonical Engineering workspace project is `preview-rps-01` (Riverside Pump Station Upgrade).
+- This is the canonical shared Preview URL. Its unauthenticated entry point is
+  `/login?next=/workbench` (rewritten to `/api/shell?__path=workbench` by `vercel.json`);
+  after authentication the canonical Engineering workspace project is `preview-rps-01`
+  (Riverside Pump Station Upgrade), seeded in `src/construction_pm/preview/fixtures.py`.
 - Do not create, select, publish, or report a new Vercel project, parallel Preview environment, random deployment URL, per-PR Preview URL, or replacement alias as the official Preview.
 - Do not change this URL in project instructions, test reports, documentation, or agent prompts without explicit product-owner approval.
 - Every agent must test against this same official entry. A deployment-specific URL may be used internally by the platform, but it is not a second product Preview and must never be presented as the canonical link.
 - A new deployment must update the version behind the established official entry; it must not change the canonical entry point.
 - If the official alias does not resolve to the intended current deployment, stop and report the routing/alias problem. Do not silently invent another Preview URL.
 - Local test servers and CI ephemeral environments may be used only as auxiliary test machinery; they are not user-facing Preview environments and do not replace the canonical Preview.
+- **Deployment identity is a separate gate.** Documenting the official entry does not prove which build it serves. Until the exact served commit of this Preview is proven by an independent mechanism, live-Preview behavioural claims remain `BLOCKED`. `Last-Modified`, `X-Vercel-Cache`, `Age` or any timestamp correlation against a commit date is **not** acceptable SHA evidence.
+- **Every test claim must name its evidence environment:** `STATIC` (repository/code inspection), `LOCAL_RUNTIME` (local build of the audited SHA through `apps/web/preview-server.mjs` and `apps/web/e2e`), or `OFFICIAL_PREVIEW` (the URL above, with proven served SHA). Local-runtime evidence may never be presented as Preview verification.
 
 ## 2. Mandatory reading before any work
 
