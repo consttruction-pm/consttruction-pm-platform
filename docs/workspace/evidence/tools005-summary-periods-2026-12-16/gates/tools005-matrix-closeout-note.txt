@@ -1,0 +1,11 @@
+patch-tools005-matrix-closeout.mjs at 2026-12-17T01:16:20.860Z
+head=15b2dbc6a44b48850aba79afdf8ba5c3d042c386 tree=b3cc83483e7d60845a444ee480230b1354600fbc suite_head=15b2dbc6a44b48850aba79afdf8ba5c3d042c386 merge=b8d1060cdde13eee8d0d08c77ca3820005487b53 tree=ab09e21e6416f7f0be50a6b8acba950f0572f5b3 main=f30c00432895eaae56b2c37885e40145d35f41ff
+predicted_paths=12 raw_predicted=11 main_paths=60 missing=0 added=202 deleted=60 steps=56 markers=0 coaching_fix=0529ba6fc73f4c26a311c1e08171f6e5e74b4b27
+carry paths_changed=157 code_or_test_paths_changed=36 client_identical=false verdict=CARRY_REFUSED verdict=CARRY_REFUSED code_paths_across_merge=36
+SUITE_FINISHED failed=0 reported_total=9714 chunks=23 wallclock=1h13m
+run08 served=370134c40a5bd20f2d562886b553e7ac5ae40873c9e1e298a4d90f6eb8e05ca9 bytes=5633735 build=370134c40a5bd20f2d562886b553e7ac5ae40873c9e1e298a4d90f6eb8e05ca9 (merge3 was b1322c8b5c70…) corrected_run07_run08=png_run07=9 png_run08=9 identical=5 differing=4 only_in_run08=0 only_in_run07=0
+run08 head=15431cb6aac0cfead1d32e66bf8f8a56b3e7df07 equals_merge4_bound_head=true code_paths_between_run08_head_and_head=46 (later merges 5-7; run 09 is the current witness)
+client tests 2400/2400/0 compile_exit=0 py_files=1480
+python legA="161 passed in 788.32s (0:13:08)" legB="157 passed, 4 skipped in 685.34s (0:11:25)"
+aborted run 6409/346 over 680/889 files, 17 chunks
+

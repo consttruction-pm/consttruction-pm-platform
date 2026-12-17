@@ -297,3 +297,211 @@ that is actually checked out and exits 1 on a mismatch. On `b902e66d1` it first 
 (PROJECT_READ); `workspace-administration.ts` 4836-4855 → 5163-5214 with the legend at 5195 and the
 tolerant read at 474; `main.ts` 7159 → 7099 (`onPreferencesSaved`) and 7470 (`renderAppPreservingDrafts`).
 Current state: `citations_checked=37 problems=0`.
+
+
+## Merge 6: a clean main move, and what a clean merge is allowed to inherit
+
+Main moved once more while merge 5's legs ran: `59a3d1a29` changes a single
+file, `docs/deploy/PRODUCTION_VERCEL.md`, `added=31 deleted=0`, and no `src`, `tests` or `apps` path
+(`code_paths_touched=0`). It was taken as `git merge` produced it — `merge6_commit=afae6502f parents=429a8dcd6 59a3d1a29 subject=Merge origin/main (59a3d1a29) into tools/tools-005-summary-service: docs-only, no registry collision` — because the ownership
+boundary says line 1's Enterprise units merge another line's deploy document rather than edit it.
+
+This merge is measured from objects, not described. `git merge-tree --write-tree 429a8dcd6 59a3d1a29` made the
+prediction before the merge existed, and the merge matched it exactly: `predicted_tree=9b4e0448e710…` and
+`actual_tree=9b4e0448e710…` are the same OID, `predicted_conflicted_paths=0`,
+`markers_in_tracked_files=0`. Where a merge needs hand-written resolution the produced tree differs from the
+prediction by construction (merge 5 above); where it does not, tree equality is the proof that nothing was
+hand-resolved. The changed file list against the pre-merge head is `docs/deploy/PRODUCTION_VERCEL.md`, and the code
+sub-trees come through untouched: src=identical tests=identical apps=identical docs/qa=identical. The registry still reads `steps=57 contiguous=True`
+(`tail=55:summarize-store-registers, 56:project-administration-summarize-periods, 57:project-summary-register`), and `apps/web/dist` still hashes `adc18fe2…` — `same_as_disk=yes` against
+the merge-5 build leg.
+
+That is why the remaining legs run once on this tree instead of being re-measured per main move.
+`tools/tools005-carry-proof.mjs` over `372080f4f` → `afae6502f` says
+
+```
+paths=279 blocking=0 code_same=false client_identical=false verdict=CARRY_REFUSED
+```
+
+`verdict=CARRY_REFUSED` — refused, and refused for the same reason merge 5 was: the instrument compares against the head
+the suite actually ran on (`372080f4f`), not against the merge. What merge 6 contributes to the record is the other
+half of that comparison, visible in the same transcript: nothing this unit's legs execute moved between the merge and
+the leg, so merge 6 costs a documentation re-read rather than a suite re-run. Merge 5's refusal was a code merge
+moving the ground under a suite number; merge 6 moves one deploy document. The distinction is the instrument's, not
+this paragraph's: the same script, the same inputs, the opposite reason, because `src` and `tests` and the client
+contract are byte-identical here.
+
+Above the leg's bound head `110585187` there are now 37 documentation paths and
+`13` code paths; all 13 are main's — measured as
+`git diff --name-only 110585187 b86751b0d -- src tests` and checked path-by-path against main's own
+merge-7 delta, with `0` left over — so merge 7 (`b86751b0d`, next section) is the only thing that moved code
+past this leg, and this unit added none of its own. The partitioned suite ran after that, on `15b2dbc6a`,
+and closes `SUITE_FINISHED failed=0`; `src`, `tests`, `apps` and `tools` differ by
+`0` paths between the suite head and this head, which is what lets one suite number gate both
+this section and the landing tree.
+
+
+## Merge 7: main brings code without taking a slot, and the witness survives it
+
+Main moved 3 times while this unit wrote merge-5 and merge-6 evidence — `70f900421 c74a969f4 274d1f50c`
+— and the third is the one that mattered: `70f900421` (PR #2500, `compare_contractor_bids` over the procurement
+register) touches 9 `src` paths and 4 `tests` paths. It was taken as `b86751b0d` — first parent
+`d7adc47a5`, second parent `70f900421`, subject `#2500 bid comparison, no registry slot claimed, zero
+conflicted paths` — with `59a3d1a29` as the previous main tip, so nothing between merge 6 and this head is unmeasured.
+
+The collision that consumed merges 4, 5 and 6 is absent, and that is a measurement rather than an impression:
+`git diff --name-only 59a3d1a29 70f900421 -- src/construction_pm/deployment/migrations.py` returns
+`0` paths, main's own registry at the merge's second parent still ends at
+`summarize-store-registers` (`main_registry_end_at_merge_parent=[55]`), and the merged registry measures
+`steps=57 contiguous=True`, `_validate_registry` returning all 57 entries
+(`validate_registry_returns_all=True`), and
+`tail=53:external-application-dictionary, 54:ai-coaching-session-store, 55:summarize-store-registers, 56:project-administration-summarize-periods, 57:project-summary-register`. The merge is also exactly its own prediction — `git merge-tree --write-tree --name-only d7adc47a5 70f900421` produced tree
+`ac65ba94381fa45b411dab79c663e55cba8e5bff` with `predicted_conflicted_paths=0`, and the merge produced tree `ac65ba94381fa45b411dab79c663e55cba8e5bff` — the same
+OID, quoted in full because a nine-character truncation of both sides would prove nothing — which is the
+object-level statement that nothing here was hand-resolved, alongside `markers_in_tracked_files=0` and
+added=18031 deleted=6 against the previous main. All
+37 paths main changed survive (`main_paths_missing=0`); the only one whose text differs from
+main's after the merge is `docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md`
+(`paths_this_unit_edited_after_main=1`), where this unit's own capability row and delivery row sit beside
+line 3's rows rather than replacing them.
+
+Two gates then had to decide, and they decided in opposite directions.
+
+The browser witness does not run again. `apps` hashes `b53bd7510ea9…` at both `d7adc47a5` and the merge,
+the four sub-trees this unit's gates read being src=changed tests=changed apps=identical docs/qa=identical, so the merged tree serves the bytes run 09 already witnessed: `disk_bundle_sha256=adc18fe21089…`
+at 5635316 bytes equals the merge-5 build leg (`same_as_disk=yes`) and the digest run 09 actually served
+(`same_as_disk=yes`, cross-read from `gates/tools005-run09-serving.txt` as `adc18fe21089…`).
+A rebuild on an unchanged `apps` tree would produce the same bundle and prove nothing new, so run 09 stays the witness
+for the merged tree and the merge's cost is measured in python instead.
+
+The suite does run again. `tools/tools005-carry-proof.mjs` over `372080f4f` → `b86751b0d` says
+
+```
+paths=372 blocking=0 code_same=false client_identical=false verdict=CARRY_REFUSED
+```
+
+`verdict=CARRY_REFUSED` with `code_or_test_paths_changed=54`: `src` and `tests` moved, which is precisely the
+condition a suite number does not cross. So the merge's own legs were re-measured on the merged tree rather than
+inherited — the migration families `78 passed, 45 skipped, 9591 deselected, 5 warnings in 58.45s` (`MIGRATIONS_LEG_EXIT=0`), main's new bid families
+`145 passed in 41.56s` run beside them (`BID_LEG_EXIT=0`) so the merge is shown not to damage the code it brought, and the
+whole-tree builtin-`compile()` sweep `compile_sweep files=1672 failures=0`. The full partitioned suite then ran on `15b2dbc6a`, which
+sits above the merge by 0 code paths and 5 documentation paths
+(b86751b0d → 15b2dbc6a), so one suite number covers both the merge and the tree that lands. The leg itself
+binds to `b86751b0d` with `window_delta=none; the leg ran on exactly the bound tree`, meaning no tracked file changed while it ran.
+
+
+## Witness run 09: the browser had to run again, and merge 7 made that run the last one
+
+Run 09 exists because main's CB-37 fix (`eb71f9b38`, PR #2484) landed under this branch and changed the client this
+unit serves. `gates/tools005-run09-serving.txt` binds the leg to `157e5f463` and records what the preview
+returned: 5635316 bytes of `apps/web/dist/web/src/main.bundle.js` at `adc18fe21089…`, identical to the
+file on disk and to the digest the merge-5 build leg wrote, and deliberately not run 08's
+`370134c40a5b…` at 5633735 bytes — same file name, different bytes, which is why the browser ran
+rather than carried. The styles sheet matches (`match=yes`).
+
+Attempt A went red first: `WITNESS_EXIT=1` on `4065d3571`, 2 scenario(s) reached before the abort,
+`S2` failing with `Error: ASSERTION_FAILED: click target not found: [data-administration-page] [data-admin-action="reload"]
+    at assert…`. It is kept whole — `gates/tools005-run09-serving-attemptA-red.txt`,
+`witness-report-run09-attemptA-red.json`, `run09-attemptA-red/`, `probes/preview-run9-attemptA.log` — and two things
+about it are recorded rather than glossed. The served digest in attempt A's own transcript is
+`adc18fe21089…`, the bytes attempt B later passed on, so the red belonged to the driver and not to the
+bundle; and the repair, `f769332f4`, touches `apps/web/e2e/tools005-summary-periods-v26.mjs` and no product source, asserted here from
+`git diff --name-only f769332f4^ f769332f4` rather than from the commit message.
+`gates/tools005-run09-attemptA-rootcause.md` carries the mechanism: the harness settled a click while the remounted
+window was still re-reading registers after its own save, and `settleAdministration` now waits on
+`[data-admin-tab]` plus `[data-admin-preferences-meta]` and requires the printed revision to hold across six quiet
+intervals, so a window stuck in its loading branch still goes red on a named condition.
+
+Attempt B is the run that counts: `result=pass`, 8/8 scenarios,
+exceptions=0, consoleErrors=0, apiFailures=0, captured 2026-12-16T19:56:39.577Z and finished 2026-12-16T19:58:54.051Z, on port 4303 because attempt A's preview still
+holds 4299. It ran against a disposable database (`tools005-run9-attemptB-20261216-232551.sqlite3`) that the health endpoint itself names
+(`health_db_is_this_attempts_file=yes`) with `production=false read_only=false`, so the isolation proof and
+the witness are in the same transcript. The 9 screenshots and their digests are in `run09/` and
+`run09-png-md5.txt`; against run 08 the comparison is corrected_run08_run09=png_run08=9 png_run09=9 identical=5 differing=4 only_in_run09=0 only_in_run08=0. That line is the check that the images differ where
+the DOM differs and stay byte-identical where it does not — a witness whose screenshots never change is a witness that
+never painted. The preview at pid 9788 was asked to stop gracefully and refused, so it is left running:
+`preview_stopped=refused (pid 9788 left running, no /F escalation)`; this host forbids `/F`, and an orphaned local preview over a disposable SQLite
+file is the honest cost of that rule.
+
+Merge 7 makes this the last browser run for the landing tree, and that is a measurement rather than a convenience:
+`apps tree IDENTICAL to d7adc47a5 (b53bd7510ea9a73cad158c97ed4b927e8fc4534e)`, so `b86751b0d` builds and serves the same `adc18fe21089…` run 09 witnessed, and the merge's
+re-measurement is python-only. Had `apps` moved, a run 10 would be owed before this row could carry a witness at all.
+
+
+## Merge 4: main took this unit's migration slot
+
+`origin/main` moved twice while the partitioned suite ran. `e4fdeb522` landed
+PR #2493 (*ai-coaching-session-store*) on migration step 54 — the step this unit's
+`project-administration-summarize-periods` occupied — and `f30c00432`
+(PR #2492, line 3's ledger reconciliation) landed behind it. Both were merged here as one commit: `merge_commit=b8d1060cd parents=2ae8526cf f30c00432 subject=Merge origin/main (f30c00432) into tools/tools-005-summary-service`.
+The collision was predicted before it was performed: `git merge-tree --write-tree 2ae8526cf f30c00432` named
+12 conflicted paths (`gates/tools005-merge4-predict-raw.txt` carries 11 `CONFLICT (content)`
+lines against the PR #2493 tip; the twelfth path against the pair is line 3's acceptance-matrix row, which the raw
+prediction against `e4fdeb522` did not see). Eleven python paths — `src/construction_pm/deployment/migrations.py`
+and ten `tests/test_migrations_*.py` — were resolved by `tools/resolve-merge4.mjs`, which rewrites only the step
+digits it is told about and refuses if an anchor appears other than exactly once; the matrix was resolved by
+`tools/resolve-matrix-conflict.mjs` as a union, keeping line 3's five reconciliation entries above this unit's row.
+
+Loss was measured rather than argued. All 60 paths changed by main since the merge base still exist
+(`main_paths_missing=0`), and against main's own text this tree carries `added=202 deleted=60 files_with_deletions=12` — every deleted line
+being a tally or a comment naming the old step numbers, except two assertions in main's
+`tests/test_migrations_coaching_sessions.py` that described a registry ending at 54, corrected in `0529ba6fc`
+as merge maintenance. `markers_in_tracked_files=0`. The merged registry reads `steps=56 contiguous=True`,
+`tail=53:external-application-dictionary, 54:ai-coaching-session-store, 55:project-administration-summarize-periods, 56:project-summary-register`, with `  ai-coaching-session-store: count=1 at [54]`, `  project-administration-summarize-periods: count=1 at [55]`
+and `  project-summary-register: count=1 at [56]`.
+
+The suite that had been running could not be carried: `tools/tools005-carry-proof.mjs` measured
+
+```
+paths_changed=157 code_or_test_paths_changed=36 client_identical=false verdict=CARRY_REFUSED
+```
+
+for `372080f4f` → `b8d1060cd` — `verdict=CARRY_REFUSED`, which is the instrument saying a code merge is exactly the
+condition a suite number does not cross. The run had reached 17 of 23 chunks when it was stopped
+(`passed=6409 skipped=346 subtests=17 failed=0 results=6755`, `files_run=680 of 889` test files, 17..22 never started) and is archived with its own note under
+`suite/aborted-premerge4-17of23/` rather than being finished onto a head that was about to move.
+
+Everything the merge touches was therefore measured again on the merged tree:
+
+| Leg | Result | Transcript |
+|---|---|---|
+| client legs | six exits 0: typecheck, `tsc` test + build, esbuild, preview-server tests, harness selectors; bundle `370134c4…` at 5633735 bytes | `gates/tools005-merge4-client-legs.txt` |
+| client suite | tests 2400, pass 2400, fail 0 (the same count as merge 3 because no client test was added since — measured, not carried) | `gates/tools005-merge4-client-tests.txt` |
+| compile sweep | exit 0 over 1480 python files in `src` and `tests` (a wider scope than merge 2's 44-file delta union) | `gates/tools005-merge4-compile-sweep.txt` |
+| python leg A, live DSN | 161 passed in 788.32s (0:13:08), 0 skipped — the step-55/56 witnesses executed | `gates/tools005-merge4-python.txt` |
+| python leg B, no DSN | 157 passed, 4 skipped in 685.34s (0:11:25); all four skips named — the same 161 tests as leg A, so the live coverage is the DSN's doing | `gates/tools005-merge4-python.txt` |
+| generated artifacts | 26 shortcut rows, 139 Help rows, 139 verdicts, 974 Help topics, all `--check` exits 0 | `gates/tools005-merge4-checks.txt` |
+| citations | `citations_checked=37 problems=0` | `gates/tools005-merge4-checks.txt` |
+| witness | run 08: 8/8 scenarios, 0 exceptions, 0 console errors, 0 API failures | `gates/tools005-run08-serving.txt` |
+
+`apps/web` is `af838b5628c9…` before the merge and `ce2c2d510b80…` after it, and the bundle rebuilt to
+5633735 bytes with a different digest than merge 3's `b1322c8b…` — the same byte length, different
+bytes. That is why the browser ran again instead of carrying: a witnessed bundle is only worth what the served
+bundle equals. Run 08 served 5633735 bytes `370134c4…`, equal to the file on disk and to the
+build leg, on a fresh disposable SQLite file whose name the health endpoint printed, so the preview could not be
+the orphan attempt A had left on another port. corrected_run07_run08=png_run07=9 png_run08=9 identical=5 differing=4 only_in_run08=0 only_in_run07=0 against run 07's nine images. Attempt A went red in
+scenario 2 on a `Reload` click the shared harness settles for 2.5 s while the page re-read nine registers after its
+own save — kept as `gates/tools005-run08-serving-attemptA-red.txt` rather than hidden, because the tree had not
+changed (`git diff -U0 b902e66d1 HEAD -- apps/web/src` moves no non-comment line) and the fix belongs to the
+shared harness, which is not this unit's file to edit. Attempt B was refused by this unit's own new
+health-database proof, which compared an unescaped path against the doubled backslashes JSON writes; that
+instrument bug and its fix are recorded in `gates/tools005-run08-serving-attemptB-instrument-refusal.txt`.
+
+## The suite on the final head
+
+suite_preamble=2026-12-16T20:48:54Z files=898 chunk=40 chunks=23 chunk_file_sum=898 partition_cmp=0 dupes=0 head=15b2dbc6a44b48850aba79afdf8ba5c3d042c386
+id_partition=2026-12-16T21:12:26Z ids_from_chunks=9674 ids_from_tree=9674 id_cmp=0 collect_bad_chunks=0 tree_collect_exit=0 argv_bytes_all=39619
+suite_end=2026-12-16T22:28:27Z total_elapsed=4560s failed=0
+
+| passed | skipped | failed | errors | xfailed | xpassed | chunks | reported | collected | wallclock |
+|---|---|---|---|---|---|---|---|---|---|
+| 9313 | 401 | 0 | 0 | 0 | 0 | 23 | 9714 | 9674 | 1h13m |
+
+`SUITE_FINISHED failed=0`, on `15b2dbc6a` (`tree b3cc83483`). The chunks are an exact
+partition — the file lists union to the repository's own list (`partition_cmp=0`, `dupes=0`) and the node ids collected
+over the chunk lists are byte-identical to those collected over `tests/` (`id_cmp=0`) — so the total is a sum of a
+partition, not a sum of overlapping sets.
+
+Step digits in this section and in the matrix row: merge 4 shifted this unit's numbers by one, so every digit
+earlier in the record names the step as it was numbered while that leg ran; the step *names* never changed, and
+`tools/resolve-merge4.mjs --audit` prints the census that shows no stale digit survives.
