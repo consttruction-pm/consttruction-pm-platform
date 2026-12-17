@@ -23,7 +23,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   HARNESS_RECORD_FIELDS, assertionFailure, collidingFields, isPlantedFailure, ledgerCollisions,
-  makeExpect, plantAttribution, plantCoverage, takePlant,
+  makeExpect, plantAttribution, plantCoverage, plantMeasurementCoverage, takePlant,
 } from "./witness-control.mjs";
 import { parseModule, registeredScenarioIds, scanScenarioBodies } from "./witness-scan.mjs";
 
@@ -259,4 +259,55 @@ test("a plant-leg red is only a finding when the clean leg cannot explain it", (
     "a red with no plant behind it and no clean-leg history is never explained by absence");
   assert.deepEqual(plantAttribution({ fired: ["S2-RACE"], plantReds: ["S2-RACE", "S2-RACE"] }),
     { unexplained: [], attribution: "CLEAN" }, "a repeated row name cannot inflate the count");
+});
+
+test("coverage of a deferred plant counts rows, not measurement records", () => {
+  // The shape the H5 leg really produced: three armed rows, sixteen measurements, because a planted row now
+  // finishes its body and each of its own assertions records what it measured. A readback that compared
+  // records to the armed list refused that leg as incomplete while every named row had in fact fired.
+  const armed = ["S0-COMPOSED", "S1-UNKNOWN", "S2-RACE"];
+  const checks = [
+    ...Array.from({ length: 7 }, () => ({ scenario: "S0-COMPOSED", un_planted_result: "green" })),
+    ...Array.from({ length: 3 }, () => ({ scenario: "S1-UNKNOWN", un_planted_result: "green" })),
+    ...Array.from({ length: 6 }, () => ({ scenario: "S2-RACE", un_planted_result: "green" })),
+  ];
+  const full = plantMeasurementCoverage(armed, checks);
+  assert.deepEqual(full.rows, armed);
+  assert.deepEqual(full.per_row, ["S0-COMPOSED:7green+0red", "S1-UNKNOWN:3green+0red", "S2-RACE:6green+0red"]);
+  assert.deepEqual(full.unmeasured, []);
+  assert.equal(full.coverage, "COMPLETE", "over-coverage of a row that ran all its assertions is not a gap");
+  // A name whose body never ran has no record at all: that is the gap this rule exists to catch.
+  const gap = plantMeasurementCoverage(armed, checks.filter((c) => c.scenario !== "S1-UNKNOWN"));
+  assert.deepEqual(gap.unmeasured, ["S1-UNKNOWN"]);
+  assert.equal(gap.coverage, "INCOMPLETE");
+  // Measured reds are coverage too: the plant contradicted a condition the page genuinely failed.
+  assert.deepEqual(plantMeasurementCoverage(["S2-RACE"], [{ scenario: "S2-RACE", un_planted_result: "red" }]).per_row,
+    ["S2-RACE:0green+1red"]);
+  // A record for a row nobody armed may not stand in for an armed row that never ran.
+  assert.deepEqual(plantMeasurementCoverage(["S5-HEALTH"], checks).unmeasured, ["S5-HEALTH"]);
+  assert.equal(plantMeasurementCoverage(armed, []).coverage, "INCOMPLETE");
+  assert.equal(plantMeasurementCoverage([], []).coverage, "COMPLETE", "no armed name means nothing to measure");
+  // The stale equality this replaces: same rows, more records, verdict unchanged.
+  assert.equal(plantMeasurementCoverage(armed, [...checks, checks[0]]).coverage, "COMPLETE");
+});
+
+test("the leg readback shares these rules instead of restating them", () => {
+  // `tools/assistant-legs-trio.sh` is the instrument that turns a ledger into a stage verdict, and it carries
+  // the committed evidence for this unit. If it re-derived coverage or attribution inline, the copy CI tests
+  // could drift from the copy that decides PASS — which is how the records-vs-rows rule outlived the design
+  // change that made it wrong and refused a leg whose three plants had all fired.
+  const trio = readFileSync(join(here, "..", "..", "..", "docs", "workspace", "evidence",
+    "assistant-native-browser-witness-2026-12-17", "tools", "assistant-legs-trio.sh"), "utf8")
+    .replace(/\r\n/g, "\n");
+  assert.match(trio, /plantAttribution, plantMeasurementCoverage/,
+    "the readback stopped importing the tested rules and is inventing its own");
+  assert.equal(count(trio, "checks.length === armed.length"), 0,
+    "the pre-deferral equality is back: a planted row that measures every assertion it owns would be refused");
+  // A refusal line has to name itself. Both of these once referenced a shell variable that JavaScript never
+  // had, so the leg exited non-zero on a ReferenceError and the log carried a stack trace instead of the code.
+  for (const refusal of ["PLANT_MEASUREMENT_REFUSED", "PLANT_ATTRIBUTION_REFUSED", "PLANT_READBACK_DISAGREEMENT"]) {
+    const line = trio.split("\n").find((l) => l.includes(refusal) && l.includes("console.log"));
+    assert.ok(line, `${refusal} is no longer printed by the readback`);
+    assert.doesNotMatch(line, /\$\{label\}/, `${refusal} interpolates a shell variable inside node and crashes`);
+  }
 });

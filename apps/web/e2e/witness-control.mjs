@@ -96,6 +96,37 @@ export function takePlant(pending, scenarioId) {
 }
 
 /**
+ * Which rows the plants actually measured, counted by row rather than by record.
+ *
+ * A deferred red lets its body keep running, so one planted row writes a measurement for every assertion it
+ * owns (`S0-COMPOSED` measured seven on the H5 leg). Counting records against the armed list would call that
+ * over-coverage and refuse a leg that contradicted every row it named, which is the opposite failure from the
+ * one `plantCoverage` guards against. `unmeasured` is still the real risk: an armed name whose body never ran
+ * has no record at all.
+ */
+export function plantMeasurementCoverage(armedIds, checks) {
+  const armed = [...new Set(armedIds ?? [])];
+  const byRow = new Map();
+  for (const record of checks ?? []) {
+    const row = record?.scenario;
+    if (!armed.includes(row)) continue;
+    const seen = byRow.get(row) ?? { measurements: 0, green: 0, red: 0 };
+    seen.measurements += 1;
+    if (record.un_planted_result === "green") seen.green += 1;
+    else if (record.un_planted_result === "red") seen.red += 1;
+    byRow.set(row, seen);
+  }
+  const rows = [...byRow.keys()].sort();
+  const unmeasured = armed.filter((id) => !byRow.has(id));
+  return {
+    rows,
+    per_row: rows.map((id) => `${id}:${byRow.get(id).green}green+${byRow.get(id).red}red`),
+    unmeasured,
+    coverage: unmeasured.length === 0 && rows.length === armed.length ? "COMPLETE" : "INCOMPLETE",
+  };
+}
+
+/**
  * Every red in a planted leg has to be explainable: either the plant contradicted that row, or the same row
  * was already red in the clean leg on the same head. Anything else measured the harness, not the product,
  * which is exactly how a planted abort used to turn an unrelated row red while the ledger still read as a

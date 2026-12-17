@@ -30,7 +30,7 @@
  * a read-only copy of the SQLite file the running server holds. A scenario passes only when the
  * sources agree.
  *
- * Non-vacuity, in nine parts:
+ * Non-vacuity, in ten parts:
  *   - phase B replays the same surface against a runtime that does not compose the turn surface,
  *     where the honest outcome is a 503 and a disclosed fallback, so "ANSWERED" cannot be the
  *     only verdict this driver is capable of producing;
@@ -62,6 +62,11 @@
  *   - a red in a planted leg must be attributable: the trio wrapper compares the planted leg's `red_rows`
  *     with the clean leg's on the same head and refuses the stage if a row went red that the plant never
  *     contradicted and the clean leg did not already report.
+ *   - coverage is counted by row, never by record: a planted row measures every assertion it owns, so one
+ *     leg contradicts three rows through sixteen measurements (`S0-COMPOSED` alone measures seven). The
+ *     wrapper refuses an armed name that wrote no measurement (`PLANT_MEASUREMENT_REFUSED`) and refuses a
+ *     ledger whose own `plant_measurement` disagrees with what it recomputes, so the readback cannot quietly
+ *     keep the pre-deferral rule that one measurement per armed row was proof of anything.
  *
  * Usage:
  *   CUBI_CHROME_NO_SANDBOX=1 node e2e/assistant-native-witness.mjs
@@ -78,7 +83,7 @@ import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { Page, launchChrome, startManagedRuntime, gitHead, artifactsDir, pinWorkspaceLanguage } from "./preview-e2e.mjs";
 import { commandContractError, sourceToolContract } from "./assistant-contract.mjs";
-import { HARNESS_RECORD_FIELDS, assertionFailure, collidingFields, makeExpect, plantCoverage, takePlant } from "./witness-control.mjs";
+import { HARNESS_RECORD_FIELDS, assertionFailure, collidingFields, makeExpect, plantCoverage, plantMeasurementCoverage, takePlant } from "./witness-control.mjs";
 
 const PROJECT_ID = "preview-rps-01";
 const TURN_CONTRACT = "ai-assistant-turn.v1";
@@ -1760,6 +1765,10 @@ function writeReport(report) {
   writeFileSync(join(outDir, "assistant-native.json"), payload);
   writeFileSync(join(evidenceDir, `assistant-native-${report.label}.json`), payload);
   const redRows = scenarios.filter((item) => item.status === "fail");
+  // Rows, not records: a planted body runs every assertion it owns before its forced red lands, so a leg that
+  // contradicts three rows legitimately publishes sixteen measurements. The trio wrapper reads the same
+  // function, so the ledger and the readback cannot disagree about what "complete" meant.
+  const plantMeasurement = plantMeasurementCoverage([...plantIds], plantedChecks);
   const lines = [
     "# Native assistant browser witness - " + report.label,
     "",
@@ -1814,13 +1823,16 @@ function writeReport(report) {
       (apiFailures.some((item) => !item.turn_route)
         ? " -> " + json(apiFailures.filter((item) => !item.turn_route)) : ""),
     "- planted controls, each with the un-planted assertion it actually ran: " + plantedChecks.length +
+      " measurements over " + plantMeasurement.rows.length + " rows" +
       (plantedChecks.length ? " -> " + json(plantedChecks) : ""),
     "- planted names armed: " + (plantIds.size ? [...plantIds].join(",") : "none") +
       "; fired: " + (report.planted_fired?.length ? report.planted_fired.join(",") : "none") +
       "; never reached by this composition: " +
       (report.planted_unreached?.length ? report.planted_unreached.join(",") : "none"),
     "- planted rows, each forced only after its own body finished: " +
-      ([...new Set(plantedChecks.map((item) => item.scenario))].sort().join(",") || "none"),
+      (plantMeasurement.per_row.join(", ") || "none") +
+      "; every armed row measured: " + plantMeasurement.coverage +
+      (plantMeasurement.unmeasured.length ? " -> " + plantMeasurement.unmeasured.join(",") : ""),
     "- red rows in this leg: " + (redRows.map((item) => item.id).sort().join(",") || "none"),
     "- scenario rows carrying a published body field list: " +
       scenarios.filter((item) => item.returned_fields).length + " of " + scenarios.length,
@@ -1840,6 +1852,7 @@ function writeReport(report) {
     planted_fired: report.planted_fired ?? [],
     planted_unreached: report.planted_unreached ?? [],
     plant_coverage: (report.planted_unreached ?? []).length ? "INCOMPLETE" : "COMPLETE",
+    plant_measurement: plantMeasurement,
     scenarios_pass: scenarios.filter((item) => item.status === "pass").length,
     scenarios_fail: reds.length,
     // Named, not counted: a planted leg may only go red on rows the plant itself contradicted.
@@ -1952,9 +1965,14 @@ async function main() {
   if (exceptions.length) log(`PAGE EXCEPTIONS: ${exceptions.map((item) => String(item).slice(0, 120)).join(" | ")}`);
   log(`page exceptions: ${exceptions.length}, console errors: ${consoleErrors.length}`);
   if (plantIds.size) {
+    // Recomputed here rather than read out of the ledger: the console line is what a wrapper without the JSON
+    // still has to reason about, and it must not disagree with the verdict file.
+    const measured = plantMeasurementCoverage([...plantIds], report.planted_checks ?? []);
     log(`plant armed=${[...plantIds].join(",")} fired=${(report.planted_fired ?? []).join(",") || "none"}` +
       (report.planted_unreached?.length
-        ? ` PLANT_UNREACHED=${report.planted_unreached.join(",")}` : " plant_coverage=COMPLETE"));
+        ? ` PLANT_UNREACHED=${report.planted_unreached.join(",")}` : " plant_coverage=COMPLETE") +
+      ` plant_rows=${measured.rows.join(",")} plant_measurement=${measured.coverage}` +
+      (measured.unmeasured.length ? ` PLANT_MEASUREMENT_REFUSED=${measured.unmeasured.join(",")}` : ""));
   }
   log(`WITNESS_VERDICT=${verdict.verdict}`);
   if (verdict.verdict !== "PASS") process.exitCode = 1;

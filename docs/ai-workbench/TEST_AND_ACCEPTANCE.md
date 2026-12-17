@@ -259,6 +259,18 @@ publishes `red_rows`, and the trio wrapper compares a planted leg against the cl
 that neither its own plant contradicted nor the clean leg already reported refuses the stage as
 `PLANT_ATTRIBUTION_REFUSED` instead of being published as a product finding.
 
+Deferral changed what a planted row publishes, and the readback had to follow it. Because a planted body now
+runs to completion, each of its own assertions records the condition it measured, so one leg contradicts three
+rows through sixteen measurements (`S0-COMPOSED` measures seven on its own). The wrapper still counted records
+against the armed names, and refused a leg in which every armed plant had in fact fired. Coverage is now
+computed by `plantMeasurementCoverage()`, which groups measurements by row and reports an armed name with no
+measurement at all as `PLANT_MEASUREMENT_REFUSED`; the wrapper imports that function and `plantAttribution()`
+from `e2e/witness-control.mjs` rather than restating them, so the rule CI tests 18 ways is the rule that decides
+the stage, and the leg's own `plant_measurement` field is recomputed independently and must agree
+(`PLANT_READBACK_DISAGREEMENT`). Both refusal codes are printed before the non-zero exit: each one once named a
+shell variable inside the node script, so the leg exited on a `ReferenceError` and the log carried a stack trace
+where the refusal code should have been.
+
 ## 5. Enterprise environment journey (same browser run)
 
 The same managed run drives the Enterprise environment from its own document,
