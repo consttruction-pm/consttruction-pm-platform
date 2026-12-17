@@ -1,0 +1,17 @@
+watch_head=3b90ab349 branch=docs/tools005-landing-record-v2 remote_confirmed=2026-12-17T08:54:05Z
+poll=1 2026-12-17T08:54:50Z head=3b90ab349 runs=2 all_completed=false all_success=false names=ConstructionPM CI/Client Typecheck absent=ConstructionPM Web CI/PostgreSQL Integration jobs=7 all_jobs_have_steps=true total_steps=60 -> ci/actions-runs-3b90ab349-probe.json
+poll=2 2026-12-17T08:56:19Z NOT_THIS_HEAD census_says=Node.js v26.10.0 bad_polls=1
+poll=3 2026-12-17T08:57:48Z head=3b90ab349 runs=2 all_completed=false all_success=false names=ConstructionPM CI/Client Typecheck absent=ConstructionPM Web CI/PostgreSQL Integration jobs=7 all_jobs_have_steps=true total_steps=63 -> ci/actions-runs-3b90ab349-probe.json
+poll=4 2026-12-17T08:59:29Z head=3b90ab349 runs=2 all_completed=false all_success=false names=ConstructionPM CI/Client Typecheck absent=ConstructionPM Web CI/PostgreSQL Integration jobs=7 all_jobs_have_steps=true total_steps=63 -> ci/actions-runs-3b90ab349-probe.json
+poll=5 2026-12-17T09:01:17Z NOT_THIS_HEAD census_says=Node.js v26.10.0 bad_polls=2
+poll=6 2026-12-17T09:03:00Z head=3b90ab349 runs=2 all_completed=false all_success=false names=ConstructionPM CI/Client Typecheck absent=ConstructionPM Web CI/PostgreSQL Integration jobs=7 all_jobs_have_steps=true total_steps=63 -> ci/actions-runs-3b90ab349-probe.json
+poll=7 2026-12-17T09:04:23Z head=3b90ab349 runs=2 all_completed=false all_success=false names=ConstructionPM CI/Client Typecheck absent=ConstructionPM Web CI/PostgreSQL Integration jobs=7 all_jobs_have_steps=true total_steps=63 -> ci/actions-runs-3b90ab349-probe.json
+poll=8 2026-12-17T09:05:48Z head=3b90ab349 runs=2 all_completed=false all_success=false names=ConstructionPM CI/Client Typecheck absent=ConstructionPM Web CI/PostgreSQL Integration jobs=7 all_jobs_have_steps=true total_steps=64 -> ci/actions-runs-3b90ab349-probe.json
+poll=9 2026-12-17T09:07:00Z head=3b90ab349 runs=2 all_completed=false all_success=false names=ConstructionPM CI/Client Typecheck absent=ConstructionPM Web CI/PostgreSQL Integration jobs=7 all_jobs_have_steps=true total_steps=64 -> ci/actions-runs-3b90ab349-probe.json
+poll=10 2026-12-17T09:08:39Z NOT_THIS_HEAD census_says=Node.js v26.10.0 bad_polls=3
+poll=11 2026-12-17T09:09:55Z head=3b90ab349 runs=2 all_completed=false all_success=false names=ConstructionPM CI/Client Typecheck absent=ConstructionPM Web CI/PostgreSQL Integration jobs=7 all_jobs_have_steps=true total_steps=65 -> ci/actions-runs-3b90ab349-probe.json
+poll=12 2026-12-17T09:11:41Z NOT_THIS_HEAD census_says=Node.js v26.10.0 bad_polls=4
+poll=13 2026-12-17T09:13:04Z NOT_THIS_HEAD census_says=Node.js v26.10.0 bad_polls=5
+poll=14 2026-12-17T09:14:24Z NOT_THIS_HEAD census_says=Node.js v26.10.0 bad_polls=6
+poll=15 2026-12-17T09:15:50Z head=3b90ab349 runs=2 all_completed=true all_success=true names=Client Typecheck/ConstructionPM CI absent=ConstructionPM Web CI/PostgreSQL Integration jobs=7 all_jobs_have_steps=true total_steps=66 -> ci/actions-runs-3b90ab349-probe.json
+WATCH_DONE all_completed=true all_success=true head=3b90ab349

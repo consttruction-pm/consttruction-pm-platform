@@ -1,0 +1,27 @@
+# Checks on the docs-only landing-record head b03a3d007 (PR #2512)
+
+measured_utc=2026-12-17T09:55:57Z
+head=b03a3d00785cfc6ddfdf7b7f78d5c84e41508d0b
+merge_base=10936dc0b5c985fad59128731798f805bcfe99a4
+pr_state=open head_matches_pr=true mergeable=true mergeable_state=clean
+changed_paths=47 non_docs_paths=0
+github_totals=+3634/-3 git_shortstat=3634 insertions(+), 3 deletions(-)
+
+## Workflows GitHub opened for this head
+  Client Typecheck: completed/success attempt=1 https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/50021562546
+  ConstructionPM CI: completed/success attempt=1 https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/50021562314
+  jobs=7 total_job_steps=66 all_jobs_have_steps=true
+
+## Workflows that legitimately opened no run here (from each workflow's own on: block)
+  ConstructionPM Web CI (web.yml): pull_request declares 2 path patterns; 0 of this head's 47 changed paths match
+  PostgreSQL Integration (postgres-integration.yml): pull_request declares 102 path patterns; 0 of this head's 47 changed paths match
+
+Both records agree: predicted_in_scope=["ConstructionPM CI","Client Typecheck"] observed=["Client Typecheck","ConstructionPM CI"]
+
+## Vercel on this head
+  combined_commit_status=success
+  status: Vercel – cubi-web-preview = success
+  repo_wide_contexts_carried_here=neither — they do not appear on this head
+  check_runs=8 all completed without failure
+  census (other heads): ci/vercel-env-context-census.json records consttruction-pm-platform-web and consttruction-pm-platform-public red on every PR head that carries them, with 0 deployment objects behind the status.
+  mergeable_state reads "clean" here, not "blocked". No code was changed to make any Vercel row green.

@@ -647,7 +647,7 @@ watcher end: WATCH_DONE all_completed=true head=5ab4d5891 with 4 runs, 9 jobs, 9
 Merge 10 (`e224d6eca`) is the first move under this branch that carries no code. Main's `a361b145c` — line 5's
 CB-44 register-coordinate repair — took 5 paths, all of them under
 `docs/qa/tools/v26-help-parity-audit/`, and 0 of them is
-shared with the 721 paths this branch changes. The merge is exactly its prediction
+shared with the 721 paths this branch changed at merge 10's tip `e224d6eca` (the tip that landed carries `736`, the extra 15 all under `docs/`). The merge is exactly its prediction
 (`tree_equality=yes`, merge tree `4e2b574272d1…` against
 `git merge-tree --write-tree` `4e2b574272d1…`), and `src`, `tests` and `apps` hash identical across it
 (`yes` / `yes` / `yes`), which is the reason merge 9's union and witness
@@ -676,3 +676,101 @@ Landing proceeds by squash from the GitHub side only — no local merge, no push
 proved afterwards by `tools/tools005-land-proof.mjs`: landed tree equal to the `git merge-tree` prediction at the pre-merge main, per-file blob identity against this tree, and a
 planted-mismatch control so the equality cannot be vacuous. The tip's own sha and its checks are recorded by the landing pass in `gates/tools005-landing-head.txt`,
 because a commit cannot name itself.
+
+## Landing
+
+PR #2486 merged by squash from the GitHub side on `10936dc0b` over main `a361b145c`;
+no local merge, no push to `main`, no force. The commit has one parent (`squash_is_squash_single_parent=true`),
+its tree equals the `git merge-tree --write-tree` prediction for `a361b145c` × the graded tip
+(`squash_tree_equals_merge_tree_prediction=true`), and it is an ancestor of `origin/main` (`10936dc0b` now).
+Record: `gates/tools005-landing-head.txt`.
+
+The merged head is `4a55965b2` — the same commit the checks graded green,
+not a later docs commit: 4 runs, 9 jobs, 94 steps, `all_success=true`, all four cited
+workflow names present (`ConstructionPM CI, ConstructionPM Web CI, Client Typecheck, PostgreSQL Integration`), archived in `ci/actions-runs-4a55965b2.json`.
+Vercel on that OID: `success` (success at 2026-12-17T06:35:50Z) — a preview deployment attached to a pushed commit, not production, and not
+read as this row's acceptance witness.
+
+Between the CI-graded head `bb702fb6c` and that tip, `gates/tools005-ci-final-head-landing.txt` measures
+`23` paths, `0` of them outside `docs/`, and `src`, `tests` and `apps` resolve to identical
+tree objects. That is why merge 9's suite union and witness run 10 speak for the landed code: the earlier
+pointer `gates/tools005-ci-final-head.txt` counts the same delta at merge 10's own tip (`5` paths,
+`5` of them under `docs/`, `721` branch paths there), while the tip that landed carries
+`736` branch paths because this bundle's own docs commit added instruments and transcripts under `docs/`.
+
+Post-landing proof, in `land-proof.json`: the squash moved `736` files against
+`a361b145c` for a branch delta of `736`, with `set_equality=true`
+(`landed_not_in_branch=0`, `branch_not_landed=0`),
+`736` of those blobs identical to the blobs the gates ran against, and
+`blob_differing=0`. The same verifier pointed at `4a55965b2~1`
+(the commit under this tip) returns `set_equality=false` and
+`blob_identical=718`, i.e. `control_rejected_as_expected`, so the real run's
+`true` values are measured rather than vacuous. Landing touched `736` files above
+`a361b145c`, `38` of them outside `docs/`.
+
+Size of the landing, agreed by two independent readers: GitHub's own PR record says
+`182013 added / 153 deleted across 736 files`, and
+`git diff --shortstat a361b145c..10936dc0b` says the same. The paginated per-file
+`/pulls/files` rows sum to only `135762` additions because GitHub stops emitting
+patches past its diff budget (`187` of `736` rows report
+`additions=0`); `gates/tools005-land-gap-attrib.txt` attributes that gap file by file. The path and blob census
+above does not depend on those counts.
+
+TOOLS-005 lands as **WIRED_WRITE**, not VERIFIED: the summarization periods are wired, exercised by the
+client witness and green in CI, and the matrix row's acceptance still waits on an owner-side production witness.
+The Help reference blob is untouched by this unit.
+
+This section, and the records it names, are shipped by the landing-record commit on a docs branch: pushing to
+`main` directly is not permitted, so the bundle grows through its own PR.
+
+## Landing record ships as PR #2512
+
+The landing records above cannot ride on dba5b49e8's own PR because #2486 was already closed by the
+squash, so they ship as a docs-only PR of their own: 31 paths, +2310/-3, all under `docs/` (the classifier counts 0 non-docs paths in the same diff; GitHub's own file counter had not finished computing when this line was generated).
+
+Checks on dba5b49e8: `Client Typecheck` success (attempt 1), `ConstructionPM CI` success (attempt 1) — 7 jobs, 66 steps, `all_completed=true`, `all_success=true` (`ci/actions-runs-dba5b49e8-probe.json`).
+
+Two of this unit's four workflows opened no run for this head, and the reason is read off the workflow files rather than guessed (`ci/actions-check-scope-dba5b49e8.json`): `ConstructionPM Web CI` — pull_request declares 2 path patterns; 0 of this head's 31 changed paths match; `PostgreSQL Integration` — pull_request declares 102 path patterns; 0 of this head's 31 changed paths match.
+The same classifier predicts all four for the landing head `4a55965b2` and GitHub ran all four there (`ci/actions-check-scope-4a55965b2.json`), so the empty set above is not a vacuous pass.
+
+The two repo-wide Vercel contexts (`consttruction-pm-platform-web`, `consttruction-pm-platform-public`) do not appear on this head at all (its only commit status is `Vercel – cubi-web-preview`). Where they do appear they are red everywhere: 17 of 17 recent PR heads that carry them, green on 0, including docs-only branches, with 0 deployment objects behind the head the census queried (`ci/vercel-env-context-census.json`) — a refused build, not a verdict on any commit. `mergeable_state` here is `clean`, and no code was changed for those two rows.
+
+## Final head of the record branch (measured on 3b90ab349)
+
+This section is added by the child of `3b90ab349`, and every figure below is measured on `3b90ab349` — the head PR #2512 had when they were taken.
+A commit cannot carry a CI measurement of itself, so `3b90ab349`'s records live in its child and the child's own colour is published on GitHub instead:
+in the PR body (regenerated by `tools/tools005-fix-pr-body-2512.mjs` from the child head's records) and in the landing-proof comment that quotes the squash commit. That is the end of the chain, not a gap in it.
+
+On `3b90ab349`: 41 changed paths, of which 0 are outside `docs/`; GitHub's own counters for the PR at that head read +3238/-3.
+Actions: `Client Typecheck` success (attempt 1), `ConstructionPM CI` success (attempt 1) — 7 jobs, 66 steps, `all_completed=true`, `all_success=true`, and 8 check runs all completed without failure (`ci/actions-runs-3b90ab349-probe.json`, `gates/tools005-docs-pr-checks-3b90ab349.txt`; the watcher log `gates/ci-watch-2512b.log` reached `WATCH_DONE` for this head at poll 15 after 6 polls lost to transient `gh` TLS handshake failures).
+No run for 2 of the unit's four workflows, read from their own `on:` blocks (`ci/actions-check-scope-3b90ab349.json`): `ConstructionPM Web CI` — pull_request declares 2 path patterns; 0 of this head's 41 changed paths match; `PostgreSQL Integration` — pull_request declares 102 path patterns; 0 of this head's 41 changed paths match.
+Vercel on `3b90ab349`: the combined commit status is `success`, the only Vercel row here is `Vercel – cubi-web-preview` = success, and the two repo-wide contexts do not appear on this head at all; they stay a red-on-every-carrying-head environment condition measured in `ci/vercel-env-context-census.json`, and no code was changed for them. `mergeable_state=clean`.
+
+## Ledger witness citation corrected from the reports
+
+The four TOOLS-005 rows that landed with #2486 cited the witness as "8/8 green on head 84198e7c9, runs 2 and 4". That
+understated what the bundle holds, so `tools/tools005-fix-witness-citation.mjs` rewrote the citation from the reports
+themselves and the numbers it printed are the numbers now in the ledger: **8 green reports** (runs 2, 4, 5, 6, 7, 8, 9,
+10), each 8/8 scenarios, on **7 distinct branch heads**, each against its own disposable SQLite file (**8 distinct
+database paths**, checked for collision rather than assumed), plus **2 aborted attempt-A reports kept as reds**. The
+last green run is 10 on head `46be9d007`; **all 11 paths those rows cite** are the same blob there as on landed main
+`10936dc0b` (`git rev-parse <rev>:<path>` per file), while **10 unrelated `src`/`tests` paths** differ only because
+main gained other units in between — the script refuses if any unit path is among those moved.
+
+`docs/qa/tools/v26-help-parity-audit/help-topic-verdicts.tsv` and the generated `help-coverage-matrix.tsv` were
+regenerated with `build-help-coverage-matrix.mjs` (which reports `coverage ledger matches its inputs: 974 Help topics`)
+and `build-toolbar-parity.mjs --check` still reports `139 Help rows, 139 verdicts`. The stale head is gone from both
+ledgers (0 mentions); the one remaining mention is in
+`docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md` line 147, where it is a dated record of
+what the merge happened against, not a witness claim, so it was left alone.
+
+## Final head of the record branch (measured on b03a3d007)
+
+This section is added by the child of `b03a3d007`, and every figure below is measured on `b03a3d007` — the head PR #2512 had when they were taken.
+A commit cannot carry a CI measurement of itself, so `b03a3d007`'s records live in its child and the child's own colour is published on GitHub instead:
+in the PR body (regenerated by `tools/tools005-fix-pr-body-2512.mjs` from the child head's records) and in the landing-proof comment that quotes the squash commit. That is the end of the chain, not a gap in it.
+
+On `b03a3d007`: 47 changed paths, of which 0 are outside `docs/`; GitHub's own counters for the PR at that head read +3634/-3.
+Actions: `Client Typecheck` success (attempt 1), `ConstructionPM CI` success (attempt 1) — 7 jobs, 66 steps, `all_completed=true`, `all_success=true`, and 8 check runs all completed without failure (`ci/actions-runs-b03a3d007-probe.json`, `gates/tools005-docs-pr-checks-b03a3d007.txt`; the watcher `gates/ci-watch-2512c.log` never reached `WATCH_DONE` for it and ended in `WATCH_REFUSED`: 8 of its polls died on transient `gh` TLS handshake resets — an instrument defect, not a colour on GitHub — so `tools005-ci-record-any.mjs` now retries the API call and the census above is a direct re-run through it).
+No run for 2 of the unit's four workflows, read from their own `on:` blocks (`ci/actions-check-scope-b03a3d007.json`): `ConstructionPM Web CI` — pull_request declares 2 path patterns; 0 of this head's 47 changed paths match; `PostgreSQL Integration` — pull_request declares 102 path patterns; 0 of this head's 47 changed paths match.
+Vercel on `b03a3d007`: the combined commit status is `success`, the only Vercel row here is `Vercel – cubi-web-preview` = success, and the two repo-wide contexts do not appear on this head at all; they stay a red-on-every-carrying-head environment condition measured in `ci/vercel-env-context-census.json`, and no code was changed for them. `mergeable_state=clean`.
