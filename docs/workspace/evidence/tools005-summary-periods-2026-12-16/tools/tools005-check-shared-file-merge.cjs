@@ -7,7 +7,12 @@
 // printed with its owner.
 const { execFileSync } = require("node:child_process");
 // The repository is this checkout, not one absolute path baked in at authoring time.
-const ROOT = execFileSync("git", ["rev-parse", "--show-toplevel"], { encoding: "utf8" }).trim();
+// git answers only when the caller is inside a working tree, so this file's own location is the fallback: the
+// bundle sits five directories under the checkout root, which makes the tool runnable from anywhere.
+const ROOT = (() => {
+  try { return execFileSync("git", ["rev-parse", "--show-toplevel"], { encoding: "utf8" }).trim(); }
+  catch { return __dirname.split(/[\\/]/).slice(0, -5).join("/"); }
+})();
 const FILE = "docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md";
 const BASE = "10936dc0b5c985fad59128731798f805bcfe99a4";
 const MAIN = process.argv[2] || "origin/main";

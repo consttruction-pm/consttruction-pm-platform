@@ -11,7 +11,12 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 
 // The repository is this checkout, not one absolute path baked in at authoring time.
-const ROOT = execFileSync("git", ["rev-parse", "--show-toplevel"], { encoding: "utf8" }).trim();
+// git answers only when the caller is inside a working tree, so the module's own location is the fallback: this
+// bundle sits five directories under the checkout root, which makes the tools runnable from anywhere.
+const ROOT = (() => {
+  try { return execFileSync("git", ["rev-parse", "--show-toplevel"], { encoding: "utf8" }).trim(); }
+  catch { return import.meta.filename.replace(/\\/g, "/").split("/").slice(0, -5).join("/"); }
+})();
 const BUNDLE = "docs/workspace/evidence/tools005-summary-periods-2026-12-16";
 const SLUG = "consttruction-pm/consttruction-pm-platform";
 const SQUASH = "92ad02a0358bb370a9e17a60aabdbd151691c526";
