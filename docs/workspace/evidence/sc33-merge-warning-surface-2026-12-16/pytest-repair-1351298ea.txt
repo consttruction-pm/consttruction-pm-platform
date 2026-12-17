@@ -1,0 +1,17 @@
+SC-33 CI repair, local pytest transcript on head 1351298ea, 2026-12-17T18:54:19Z.
+Interpreter 3.13.9 | checkout C:\Users\SAAM FF\AppData\Local\cubi-gates\sc33-ci-fix\wt | worktree dirty lines 0 (0 means this transcript measures the committed tree).
+Command: C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\python.exe -X utf8 -m pytest tests/test_help_quote_pairing.py tests/test_scenario_merge.py -p no:cacheprovider -q
+The CI matrix on the pushed head is the authority for the unit; this transcript only shows the repair was
+measured before it was published. The verdict comes from record-pytest.py::read_verdict, whose planted-state
+selftest is parked beside this file, and which refuses a green unless the exit code and the summary agree.
+
+== verdict, read from the process and from its prose
+  pytest exit=0 | summary line: 56 passed in 35.82s
+  passed 56 | failed 0 | errors 0 | skipped 0 | xfailed 0 | xpassed 0 | warnings 0
+  reasons this is not a green: none
+
+== full transcript
+........................................................                 [100%]
+56 passed in 35.82s
+
+VERDICT: LOCAL PYTEST GREEN ON THE REPAIRED TREE
