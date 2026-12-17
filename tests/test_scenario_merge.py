@@ -71,6 +71,25 @@ def stack() -> Harness:
         harness.close()
 
 
+@pytest.fixture
+def other_stack() -> Harness:
+    """A second preview stack, for a test that has to compare two merges.
+
+    ``Harness`` opens its own in-memory SQLite, so a second instance is a second world: same
+    fixture source project, same clock, none of the same rows. That is what a comparison needs.
+    Asking one stack to hold two source projects is not a comparison, it is a second seed of the
+    same id, and ``_seed_source`` refuses it the way the product does; and merging the first
+    reflection would have changed the very source the second merge is measured against. The
+    concurrency suite builds its racing stacks the same way, for the same reason.
+    """
+
+    harness = Harness()
+    try:
+        yield harness
+    finally:
+        harness.close()
+
+
 # --------------------------------------------------------------------- test doubles
 
 
@@ -1033,6 +1052,7 @@ def test_the_warning_ids_keep_the_preview_tense_and_reach_the_journal(
 
 def test_marking_the_prior_baseline_retires_exactly_the_notes_that_ask_for_it(
     stack: Harness,
+    other_stack: Harness,
 ) -> None:
     """An id is sent because a sentence was said, never the other way round.
 
@@ -1043,17 +1063,28 @@ def test_marking_the_prior_baseline_retires_exactly_the_notes_that_ask_for_it(
     preview hides is owed regardless, and the id list has to follow the sentences rather than lead
     them: an entry with no sentence of its own would make the dialog translate a note the service
     never wrote.
+
+    The two halves run on two stacks because they have to be two worlds: the marked merge must
+    start from the same untouched source the unmarked one started from, not from the source the
+    unmarked merge had already written into. Both compositions carry the baseline capture stub, so
+    the only difference between them is the box.
     """
 
-    service = _merge_service(stack)
     unmarked_session, unmarked_id = _edited(stack, ("A100", {"planned_finish": date(2026, 12, 20)}))
-    marked_session, marked_id = _edited(stack, ("A100", {"planned_finish": date(2026, 12, 20)}))
+    marked_session, marked_id = _edited(
+        other_stack, ("A100", {"planned_finish": date(2026, 12, 20)})
+    )
     _drop_relationship(stack, unmarked_id, "REL-1")
-    _drop_relationship(stack, marked_id, "REL-1")
+    _drop_relationship(other_stack, marked_id, "REL-1")
 
-    unmarked = service.merge(unmarked_session, unmarked_id, now=stack.clock())
-    marked = service.merge(
-        marked_session, marked_id, options={"baseline_copy": True}, now=stack.clock()
+    unmarked_capture, _unmarked_stub = _baseline_api(stack)
+    marked_capture, _marked_stub = _baseline_api(other_stack)
+
+    unmarked = _merge_service(stack, baseline_capture=unmarked_capture).merge(
+        unmarked_session, unmarked_id, now=stack.clock()
+    )
+    marked = _merge_service(other_stack, baseline_capture=marked_capture).merge(
+        marked_session, marked_id, options={"baseline_copy": True}, now=other_stack.clock()
     )
 
     for label, result in (("unmarked", unmarked), ("marked", marked)):
