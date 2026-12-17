@@ -3,7 +3,7 @@
 A gate that has only ever printed "clean" is unproven — it might be printing that for any input, which is the failure mode
 this unit's other instruments were rewritten for. So each state below is a fresh copy of the real bundle with exactly one
 defect planted, and the mutant must fail both the exit code and a named reason. The clean control runs first, so a refusal
-that fires on everything (a broken temp copy, say) cannot be mistaken for ten working guards.
+that fires on everything (a broken temp copy, say) cannot be mistaken for twelve working guards.
 
 Usage: python gate-followup-selftest.py --gate <gate-followup.py> --wt <real worktree> --bundle <repo-relative bundle>
 """
@@ -19,7 +19,7 @@ PY = sys.executable
 STATES = [
     ("clean", [], "VERDICT: STAGED FILES CLEAN", 0),
     ("one product path joins the commit", [("++path", "src/construction_pm/scenario_merge.py")], "OUTSIDE ", 1),
-    ("a record carries CRLF", [("~census", "\r\n")], "CR ", 1),
+    ("a record carries CRLF", [("++crlf", "logs/watch-ci-ca5b6120f.txt", "\r\n")], "CR ", 1),
     ("a shipped .py does not compile", [("++py", "def broken(:")], "SYNTAX ERROR", 1),
     ("the write-up quotes a number its record no longer holds", [("~green", "9885", "9884")], "NOT IN RECORD", 1),
     ("the shipped arm text is not the digest the doc claims", [("~arm", "Write-Output", "write-output")], "DRIFT from the claimed", 1),
@@ -30,6 +30,12 @@ STATES = [
     ("the lane path the doc cites does not exist", [("++lane", "sc33-witness-build/sc33-prebuild.log", "swap")],
      "a lane path that exists beside neither", 1),
     ("a path outside the unit is deleted", [("++gone", "apps/web/src/gone.py")], "DELETED OUTSIDE THE UNIT", 1),
+    ("the shipped watcher is not the digest the write-up names", [("++mutate", "scripts/watch-ci.py",
+                                                                  "def emit(", "def emit_mutant(")],
+     "DRIFT from the claimed", 1),
+    ("the write-up names a job id its matrix record no longer holds", [("++mutate", "ci-green-ca5b6120f.txt",
+                                                                       "154644325408", "154600000000")],
+     "NOT IN RECORD", 1),
 ]
 
 
@@ -96,9 +102,6 @@ def apply_mutations(wt, bundle, cmds):
             added.append(os.path.join(bundle, "scripts", "mutant.py").replace("\\", "/"))
         elif kind == "++gone":
             added.append(c[1])  # listed but never created: the gate must see a deletion outside the unit
-        elif kind == "~census":
-            p = os.path.join(wt, bundle, "logs", "arm-parse-census.txt")
-            open(p, "ab").write(c[1].encode("utf-8"))
         elif kind == "~green":
             p = os.path.join(wt, bundle, "ci-green-d35871649.txt")
             t = open(p, encoding="utf-8", errors="replace").read().replace(c[1], c[2])
@@ -111,6 +114,20 @@ def apply_mutations(wt, bundle, cmds):
             p = os.path.join(wt, bundle, "ci-repair-2026-12-17.md")
             t = open(p, encoding="utf-8").read().replace(c[1], c[2])
             open(p, "w", encoding="utf-8", newline="\n").write(t)
+        elif kind == "++crlf":
+            # Planted on a file this commit actually carries: the gate walks the staged paths, so appending a CR to an
+            # already-committed record tests nothing except the gate's right to ignore a file nobody is committing.
+            p = os.path.join(wt, bundle, c[1].replace("\\", "/"))
+            open(p, "ab").write(c[2].encode("utf-8"))
+        elif kind == "++mutate":
+            # A general in-bundle text mutation, so a state can target any record or shipped tool rather than
+            # reusing a hardcoded path for each new claim the write-up gains.
+            p = os.path.join(wt, bundle, c[1].replace("\\", "/"))
+            raw = open(p, "rb").read()
+            if raw.count(c[2].encode("utf-8")) == 0:
+                raise SystemExit("ABORT the mutant token %r is not in %s, so this state would plant nothing"
+                                 % (c[2], c[1]))
+            open(p, "wb").write(raw.replace(c[2].encode("utf-8"), c[3].encode("utf-8")))
         elif kind == "++rename":
             src = os.path.join(wt, bundle, c[1])
             open(os.path.join(wt, bundle, c[2]), "wb").write(open(src, "rb").read())
