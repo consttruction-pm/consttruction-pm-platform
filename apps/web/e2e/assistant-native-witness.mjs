@@ -47,10 +47,11 @@
  *   CUBI_PLANT=S1-RISK node e2e/assistant-native-witness.mjs             # must report FAIL
  */
 
-import { copyFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { Page, launchChrome, startManagedRuntime, gitHead, artifactsDir, pinWorkspaceLanguage } from "./preview-e2e.mjs";
+import { commandContractError, sourceToolContract } from "./assistant-contract.mjs";
 
 const PROJECT_ID = "preview-rps-01";
 const TURN_CONTRACT = "ai-assistant-turn.v1";
@@ -59,6 +60,33 @@ const composeAssistant = process.env.CUBI_ASSISTANT_ENABLED !== "false"
 const label = process.env.CUBI_LABEL || (composeAssistant ? "enabled" : "fallback");
 const plant = process.env.CUBI_PLANT || "";
 const evidenceDate = process.env.CUBI_EVIDENCE_DATE || "2026-12-17";
+
+/**
+ * The reply the page renders is clipped by the server's own limit, so the driver reads that
+ * number out of the source it is testing instead of assuming where an answer may end.
+ */
+function serverReplyLimit() {
+  const source = readFileSync(
+    join(artifactsDir, "..", "..", "..", "..", "src", "construction_pm", "ai_assistant_orchestration.py"),
+    "utf8",
+  );
+  const found = source.match(/^MAX_ASSISTANT_REPLY_CHARS\s*=\s*([0-9_]+)\s*$/m);
+  if (!found) throw new Error("REPLY_LIMIT_NOT_IN_SOURCE");
+  return Number(found[1].replace(/_/g, ""));
+}
+
+const REPLY_LIMIT = serverReplyLimit();
+
+/**
+ * Commands are typed only if the shipped `input_schema` of the named tool accepts their payload.
+ * The first Persian run lost a whole witness window to `{"audience": "standup"}`, which the server
+ * rightly refused; that mistake belongs to the driver and is now caught before Chrome starts.
+ */
+const REPO_ROOT = join(artifactsDir, "..", "..", "..", "..");
+const TOOL_CONTRACT = sourceToolContract(REPO_ROOT);
+if (TOOL_CONTRACT.size < 40) throw new Error(`TOOL_CONTRACT_SCAN_BROKEN: ${TOOL_CONTRACT.size} tools`);
+let liveToolNames = null;
+const commandsChecked = [];
 
 const outDir = join(artifactsDir, `assistant-native-${label}`);
 const evidenceDir = join(
@@ -128,14 +156,18 @@ async function scenario(current, id, name, body) {
     log(`  PASS ${id} (${record.duration_ms} ms)`);
     return record;
   } catch (error) {
+    const message = String(error instanceof Error ? error.message : error);
     const record = {
       id, surface: current.id, name, status: "fail", duration_ms: Date.now() - started,
-      error: String(error instanceof Error ? error.message : error),
+      error: message,
     };
     scenarios.push(record);
     current.scenarios.push(record);
-    log(`  FAIL ${id}: ${record.error.slice(0, 240)}`);
-    throw error;
+    log(`  FAIL ${id}: ${message.slice(0, 240)}`);
+    // A product assertion that went red is a finding about the surface, not a broken driver: the
+    // remaining surfaces still have to be measured on the same head, so only a harness error aborts.
+    if (!message.startsWith("ASSERTION_FAILED")) throw error;
+    return record;
   }
 }
 
@@ -219,6 +251,8 @@ function watchTurns(cdp) {
       contract_version: parsed?.contract_version ?? null,
       kind: parsed?.kind ?? null,
       message_head: String(parsed?.message ?? "").slice(0, 260),
+      reply_chars: String(parsed?.message ?? "").length,
+      reply_tail: String(parsed?.message ?? "").slice(-12),
       proposal_id: parsed?.proposal?.proposal_id ?? null,
       proposal_status: parsed?.proposal?.status ?? null,
       proposal_tool: parsed?.proposal?.tool_name ?? null,
@@ -228,6 +262,9 @@ function watchTurns(cdp) {
     };
     record.origin_document = entry.referrer ?? await frameOrigin(cdp, entry.frame_id);
     record.filed_under = entry.document;
+    // The driver compares the whole reply against the page; the report keeps only its head,
+    // length and tail, so the evidence file does not carry the payload twice.
+    Object.defineProperty(record, "reply", { value: String(parsed?.message ?? ""), enumerable: false });
     if (!record.origin_document) {
       // A capture nobody can attribute is a bucket without a connection, not an empty result.
       unverifiableTurns.push(record);
@@ -274,19 +311,51 @@ function lastTurn(current, from) {
   return added[added.length - 1] ?? null;
 }
 
-async function ask(page, current, { form, field }, text) {
+/**
+ * Types a command into a surface and waits for the browser to actually issue the turn.
+ *
+ * A page can hold the form in the DOM before its own listeners are attached, and a submit that
+ * is swallowed there looks identical to a refused command later on, so the driver only reports a
+ * question it watched leave the page.
+ */
+async function ask(page, current, { form, field, expectRefusal = false }, text) {
+  const reason = commandContractError(TOOL_CONTRACT, text,
+    { available: liveToolNames, allowUnknown: expectRefusal });
+  if (reason) throw new Error(`DRIVER_CONTRACT_RED from ${current.document}: ${reason}`);
+  commandsChecked.push({ document: current.document, text, expect_refusal: expectRefusal });
   const before = current.turns.length;
-  const submitted = await page.evaluate(`(() => {
-    const node = document.querySelector(${JSON.stringify(form)});
-    const input = node?.querySelector(${JSON.stringify(field)});
-    if (!node || !input) return false;
-    input.value = ${JSON.stringify(text)};
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-    node.requestSubmit();
-    return true;
-  })()`);
-  assert(submitted, `submit control absent: ${form} / ${field}`);
-  return { before };
+  const attempts = [];
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const sent = await page.evaluate(`(() => {
+      const node = document.querySelector(${JSON.stringify(form)});
+      const input = node?.querySelector(${JSON.stringify(field)});
+      if (!node || !input) return { ok: false, reason: "submit control absent" };
+      const proto = input instanceof HTMLTextAreaElement
+        ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+      const descriptor = Object.getOwnPropertyDescriptor(proto, "value");
+      if (descriptor?.set) descriptor.set.call(input, ${JSON.stringify(text)});
+      else input.value = ${JSON.stringify(text)};
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      const button = node.querySelector("[type=submit]");
+      if (button) button.click();
+      else if (typeof node.requestSubmit === "function") node.requestSubmit();
+      else node.dispatchEvent(new SubmitEvent("submit", { bubbles: true, cancelable: true }));
+      return { ok: true, value: input.value, had_button: Boolean(button), ready: document.readyState };
+    })()`);
+    attempts.push({ attempt, ...sent });
+    if (!sent.ok) break;
+    const deadline = Date.now() + 15000;
+    while (Date.now() < deadline) {
+      if (current.turns.length > before) return { before, send: sent, attempts };
+      await new Promise((resolve) => setTimeout(resolve, 250));
+    }
+  }
+  const state = await page.evaluate(`(() => ({
+    ready: document.readyState,
+    forms: document.querySelectorAll("form").length,
+    scripts: [...document.querySelectorAll("script[src]")].map((item) => item.src.split("/").pop()),
+  }))()`);
+  throw new Error(`SUBMIT_NOT_ISSUED from ${current.document}: ${json(attempts)} page ${json(state)}`);
 }
 
 /** Reads the newest assistant message rendered by a transcript region. */
@@ -304,15 +373,65 @@ async function waitForAssistantText(page, scope, textClass, needle, timeoutMs = 
   const condition = needle === null
     ? "Boolean(last)"
     : `Boolean(last && last.textContent.includes(${JSON.stringify(needle)}))`;
-  await page.waitFor(
-    `(() => {
-      const nodes = document.querySelectorAll(${JSON.stringify(`${scope} ${textClass}`)});
-      const last = nodes[nodes.length - 1];
-      return ${condition};
-    })()`,
-    `assistant text ${needle ? `containing "${needle}"` : ""} in ${scope}`,
-    timeoutMs,
-  );
+  try {
+    await page.waitFor(
+      `(() => {
+        const nodes = document.querySelectorAll(${JSON.stringify(`${scope} ${textClass}`)});
+        const last = nodes[nodes.length - 1];
+        return ${condition};
+      })()`,
+      `assistant text ${needle ? `containing "${needle}"` : ""} in ${scope}`,
+      timeoutMs,
+    );
+  } catch (error) {
+    // The page not showing what was asked of it is an observation about the surface, not a broken
+    // driver, so it is recorded as a scenario red and the remaining surfaces still get measured.
+    throw new Error(`ASSERTION_FAILED: ${String(error instanceof Error ? error.message : error)}`);
+  }
+}
+
+/** Waits for the browser to finish reporting the turn it already issued. */
+async function waitTurn(current, from, timeoutMs = 20000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    if (current.turns.length > from) return lastTurn(current, from);
+    await new Promise((resolve) => setTimeout(resolve, 200));
+  }
+  throw new Error(`ASSERTION_FAILED: no turn response captured on ${current.document}`);
+}
+
+/**
+ * Rendered conversation text that stands in for an answer instead of being one.
+ * The composer's own `placeholder` attribute is deliberate instructional copy, so only message
+ * bodies are scanned.
+ */
+const PLACEHOLDER_PATTERN = "lorem ipsum|\\bTODO\\b|\\bFIXME\\b|placeholder|coming soon|not implemented|\\bXXX\\b";
+function readPlaceholders(scope, textClass) {
+  return `(() => {
+    const pattern = new RegExp(${JSON.stringify(PLACEHOLDER_PATTERN)}, "i");
+    return [...document.querySelectorAll(${JSON.stringify(`${scope} ${textClass}`)})]
+      .map((node) => node.textContent)
+      .filter((text) => pattern.test(text)).slice(0, 3);
+  })()`;
+}
+
+/**
+ * Evidence cells the report would print as a measurement behind which there is none: a turn that
+ * claims an executed read yet carries no kind, tool or record status.
+ */
+function placeholderCells() {
+  const rows = [];
+  for (const item of surfaces) {
+    for (const turn of item.turns) {
+      if (turn.kind !== "answer" && turn.recorded_result !== true) continue;
+      for (const field of ["kind", "proposal_tool", "proposal_status"]) {
+        if (turn[field] === null || turn[field] === undefined || turn[field] === "") {
+          rows.push({ surface: item.document, message: String(turn.message).slice(0, 40), field });
+        }
+      }
+    }
+  }
+  return rows;
 }
 
 /** A read-only look at the store the live server is writing to. */
@@ -321,10 +440,19 @@ function readStore(database) {
     "import json,sqlite3,sys",
     "db=sys.argv[-1].replace('\\\\','/')",
     "con=sqlite3.connect('file:%s?mode=ro'%db,uri=True,timeout=15)",
+    "CITE=('rules_version','writes','contract_version','candidate_domains','node_count',"
+      + "'candidate_count','task_count','read_back','truncated')",
+    "def cite(raw):",
+    "    if raw is None: return None",
+    "    doc=json.loads(raw)",
+    "    out={key:doc.get(key) for key in CITE if key in doc}",
+    "    out['_result_bytes']=len(raw)",
+    "    out['_top_level_keys']=len(doc)",
+    "    return out",
     "props=[{'proposal_id':r[0],'status':r[1],'tool_name':json.loads(r[2]).get('tool_name'),"
       + "'action':json.loads(r[2]).get('action'),'requested_by':json.loads(r[2]).get('requested_by'),"
       + "'requires_human_approval':json.loads(r[2]).get('requires_human_approval'),"
-      + "'has_result':r[3] is not None} for r in con.execute("
+      + "'has_result':r[3] is not None,'citable':cite(r[3])} for r in con.execute("
       + "'select proposal_id,status,proposal_json,result_json from ai_action_proposals')]",
     "events=[{'event_type':r[0],'proposal_id':r[1]} for r in con.execute("
       + "'select event_type,proposal_id from ai_action_audit_events')]",
@@ -405,6 +533,8 @@ async function runEnabledPhase() {
   const wbs0 = await planner.get(`/api/projects/${PROJECT_ID}/p6/wbs`);
   const risks0 = await planner.get(`/api/projects/${PROJECT_ID}/risks`);
   const store0 = readStore(runtime.database);
+  // From here on the driver may only ask for tools this composition really registered.
+  liveToolNames = health0.assistant?.available_tools ?? null;
 
   try {
     // ------------------------------------------------------------ S0 the composition itself
@@ -496,12 +626,20 @@ async function runEnabledPhase() {
       }))()`);
       const planBlocks = await page.evaluate(`document.querySelectorAll("#aiw-plan-region .aiw-plan-block").length`);
       const turn = lastTurn(workbench, before);
-      expect(/"rules_version":"identify-project-risks-rules-v1"/.test(view.text),
-        `the answer must cite the published rules: ${view.text.slice(0, 200)}`, "S1-RISK");
-      expect(/"writes":"none"/.test(view.text),
-        `the read must declare that it wrote nothing: ${view.text.slice(0, 200)}`, "S1-RISK");
-      expect(/"candidate_domains":/.test(view.text),
+      expect(view.text === turn?.reply,
+        `the page rendered something other than the reply the server sent: dom ${json(view.text.slice(0, 120))} reply ${json(String(turn?.reply ?? "").slice(0, 120))}`,
+        "S1-RISK");
+      expect(view.text.length === turn?.reply_chars,
+        `the page rendered ${view.text.length} chars for a ${turn?.reply_chars}-char reply`, "S1-RISK");
+      expect(/"contract_version":"ai-risk-identification\.v1"/.test(view.text),
+        `the answer must name the contract it measured under: ${view.text.slice(0, 200)}`, "S1-RISK");
+      expect(/"candidate_domains":\["schedule","cost","resource","quality"\]/.test(view.text),
         `the answer must name the domains it examined: ${view.text.slice(0, 200)}`, "S1-RISK");
+      // The citable payload is longer than any single reply, so the clip marker is what tells a
+      // reader the measurement continues past the rendered text; the stored result carries the rest.
+      expect((turn?.reply_chars ?? 0) >= REPLY_LIMIT ? view.text.endsWith("...") : !view.text.endsWith("..."),
+        `the ${turn?.reply_chars}-char reply neither fits the ${REPLY_LIMIT}-limit nor shows it was clipped: ${json(view.text.slice(-24))}`,
+        "S1-RISK");
       expect(!/stored a proposal/i.test(notice),
         `an executed read must not be described as awaiting approval: ${notice}`, "S1-RISK");
       expect(/answered from the project's own data/.test(notice),
@@ -513,13 +651,21 @@ async function runEnabledPhase() {
       expect(controls.review === 0 && controls.decide === 0 && controls.execute === 0,
         `a read must not offer a decision control: ${json(controls)}`, "S1-RISK");
       expect(planBlocks === 0, `the canonical answer must not also show a fallback plan: ${planBlocks}`, "S1-RISK");
+      const placeholders = await page.evaluate(readPlaceholders(
+        "#aiw-transcript", '[data-chat-role="assistant"] .aiw-chat-text',
+      ));
+      expect(placeholders.length === 0,
+        `the transcript rendered stand-in text instead of an answer: ${json(placeholders)}`, "S1-RISK");
       await capture(page, workbench, "s1-workbench-risk-answer");
       return {
         sources: ["dom", "http", "panel"],
         turn,
         notice,
+        reply_limit: REPLY_LIMIT,
         transcript_messages: view.count,
+        placeholder_messages: placeholders.length,
         answer_head: view.text.slice(0, 240),
+        answer_tail: view.text.slice(-24),
         candidate_count: (view.text.match(/"candidate_count":(\d+)/) ?? [])[1] ?? null,
         observed_fact_count: (view.text.match(/"observed_fact_count":(\d+)/) ?? [])[1] ?? null,
         decision_controls: controls,
@@ -616,7 +762,8 @@ async function runEnabledPhase() {
 
     await scenario(workbench, "S1-UNKNOWN", "an unknown command clarifies and records nothing", async () => {
       const { before } = await ask(page, workbench,
-        { form: "#aiw-command-form", field: "#aiw-command-input" }, "/no.such.tool {}");
+        { form: "#aiw-command-form", field: "#aiw-command-input", expectRefusal: true },
+        "/no.such.tool {}");
       await waitForAssistantText(page, "#aiw-transcript", '[data-chat-role="assistant"] .aiw-chat-text',
         "Unknown command");
       const turn = lastTurn(workbench, before);
@@ -632,7 +779,7 @@ async function runEnabledPhase() {
 
     await scenario(workbench, "S1-FREEFORM", "a free-form sentence names the supported format instead of guessing", async () => {
       const { before } = await ask(page, workbench,
-        { form: "#aiw-command-form", field: "#aiw-command-input" },
+        { form: "#aiw-command-form", field: "#aiw-command-input", expectRefusal: true },
         "Which activity is most likely to delay handover?");
       await waitForAssistantText(page, "#aiw-transcript", '[data-chat-role="assistant"] .aiw-chat-text', null);
       const view = await page.evaluate(readLatestAssistant(
@@ -668,7 +815,11 @@ async function runEnabledPhase() {
         "#aiw-command-form", "workbench in Persian");
       const { before } = await ask(page, fa,
         { form: "#aiw-command-form", field: "#aiw-command-input" },
-        '/team.briefing_prepare {"audience": "standup"}');
+        '/team.briefing_prepare {"mode": "standup"}');
+      const turn = await waitTurn(fa, before);
+      expect(turn?.http_status === 200,
+        `the Persian briefing turn was refused: ${json(turn)}`, "S1-PERSIAN");
+      expect(turn?.kind === "answer", `the Persian turn did not answer: ${json(turn)}`, "S1-PERSIAN");
       await waitForAssistantText(page, "#aiw-transcript", '[data-chat-role="assistant"] .aiw-chat-text',
         "team.briefing_prepare");
       const view = await page.evaluate(`(() => {
@@ -680,17 +831,21 @@ async function runEnabledPhase() {
           author: document.querySelector('#aiw-transcript [data-chat-role="assistant"] .aiw-chat-author')?.textContent ?? "",
         };
       })()`);
-      const turn = lastTurn(fa, before);
-      expect(turn?.kind === "answer", `the Persian turn did not answer: ${json(turn)}`, "S1-PERSIAN");
-      expect(/"rules_version":"coordinate-team-tasks-rules-v1"/.test(view.text),
-        `the Persian answer must still cite its rules: ${view.text.slice(0, 200)}`, "S1-PERSIAN");
+      expect(view.text === turn?.reply && view.text.startsWith("team.briefing_prepare:"),
+        `the Persian answer is not the briefing the tool returned: ${json(view.text.slice(0, 200))}`, "S1-PERSIAN");
       expect(view.lang === "fa" && view.dir === "rtl",
         `the document is ${view.lang}/${view.dir}, not fa/rtl`, "S1-PERSIAN");
       expect(view.author.length > 0 && view.author !== "Assistant",
         `the assistant author was not translated: ${view.author}`, "S1-PERSIAN");
+      const placeholders = await page.evaluate(readPlaceholders(
+        "#aiw-transcript", '[data-chat-role="assistant"] .aiw-chat-text',
+      ));
+      expect(placeholders.length === 0,
+        `the Persian transcript rendered stand-in text: ${json(placeholders)}`, "S1-PERSIAN");
       await capture(page, fa, "s1f-workbench-fa-briefing");
       fa.verdict = "ANSWERED";
       return { lang: view.lang, dir: view.dir, author: view.author, turn,
+        placeholder_messages: placeholders.length,
         answer_head: view.text.slice(0, 220) };
     });
 
@@ -710,6 +865,27 @@ async function runEnabledPhase() {
       const pending = byTool.get("activity.create");
       expect(pending && pending.status === "proposed" && pending.has_result === false,
         `activity.create server record: ${json(pending)}`, "S1-STORE");
+      // Whatever the reply clipped, the stored result still carries: an executed read is citable
+      // because it names the rules and contract it measured under, and that it wrote nothing.
+      const citableOf = (tool) => byTool.get(tool)?.citable ?? null;
+      const risk = citableOf("risk.identify");
+      expect(risk?.rules_version === "identify-project-risks-rules-v1"
+        && risk?.writes === "none"
+        && risk?.contract_version === "ai-risk-identification.v1"
+        && risk?.read_back?.register_unchanged === true
+        && json(risk?.candidate_domains) === json(["schedule", "cost", "resource", "quality"]),
+      `the stored risk answer is not citable: ${json(risk)}`, "S1-STORE");
+      for (const tool of ["team.task_read", "team.briefing_prepare"]) {
+        const record = citableOf(tool);
+        expect(typeof record?.rules_version === "string" && /-rules-v\d+$/.test(record.rules_version)
+          && record.writes === "none",
+        `${tool} stored no rules version or write declaration: ${json(record)}`, "S1-STORE");
+      }
+      const tree = citableOf("wbs.tree");
+      expect(Number.isInteger(tree?.node_count) && tree.node_count > 0 && tree._result_bytes > 0,
+        `the stored WBS read has no measurable payload: ${json(tree)}`, "S1-STORE");
+      expect(pending.citable === null,
+        `a proposal awaiting a decision cannot carry a result: ${json(pending.citable)}`, "S1-STORE");
       const newEvents = store.audit_events.slice(store0.audit_events.length);
       const types = [...new Set(newEvents.map((item) => item.event_type))];
       expect(types.some((type) => type === "assistant_turn_requested"),
@@ -720,6 +896,12 @@ async function runEnabledPhase() {
       return {
         sources: ["store", "http"],
         proposals_recorded: newProposals.length,
+        citable_rules_versions: Object.fromEntries(
+          [...byTool].map(([tool, item]) => [tool, item.citable?.rules_version ?? null]),
+        ),
+        stored_result_bytes: Object.fromEntries(
+          [...byTool].map(([tool, item]) => [tool, item.citable?._result_bytes ?? 0]),
+        ),
         proposal_statuses: Object.fromEntries([...byTool].map(([tool, item]) => [tool, item.status])),
         audit_event_types: types,
         audit_events_recorded: newEvents.length,
@@ -804,8 +986,14 @@ async function runEnabledPhase() {
         `the recorded read must be cited by its server id: ${view.notice}`, "S2-ANSWER");
       expect(view.status_kind === "success" && view.status.length === 0,
         `a successful read must not raise a status line: ${json(view).slice(0, 160)}`, "S2-ANSWER");
+      const placeholders = await page.evaluate(readPlaceholders(
+        "#cp-ai-assistant-chat", ".cp-ai-chat-message-assistant .cp-ai-chat-text",
+      ));
+      expect(placeholders.length === 0,
+        `the workspace transcript rendered stand-in text: ${json(placeholders)}`, "S2-ANSWER");
       await capture(page, workspace, "s2-workspace-assistant-answer");
       return { sources: ["dom", "http"], turn, notice: view.notice,
+        placeholder_messages: placeholders.length,
         answer_head: view.text.slice(0, 240), register_count:
           (view.text.match(/"risk_count":(\d+)/) ?? [])[1] ?? null };
     });
@@ -1134,11 +1322,20 @@ function writeReport(report) {
     "",
     "## Runtime noise",
     "",
+    "- driver commands held to the shipped schema: " + commandsChecked.length +
+      " (" + commandsChecked.filter((item) => item.expect_refusal).length + " intended refusals)" +
+      " against " + TOOL_CONTRACT.size + " tools in src/construction_pm",
     "- page exceptions: " + exceptions.length,
     "- console errors: " + consoleErrors.length,
     "- assistant turns filed against no surface: " + orphanTurns.length,
     "- assistant turns filed under the wrong document: " + misfiledTurns.length,
     "- assistant turns with no verifiable issuing document: " + unverifiableTurns.length,
+    "- evidence cells claiming a read with no measurement behind them: " +
+      (report.placeholder_cells ?? []).length +
+      ((report.placeholder_cells ?? []).length
+        ? " -> " + json(report.placeholder_cells) : ""),
+    "- assistant messages carrying stand-in text: " + scenarios
+      .reduce((sum, item) => sum + (item.placeholder_messages ?? 0), 0),
     "- 5xx api responses: " + apiFailures.filter((item) => item.status >= 500).length,
     ""
   ];
@@ -1160,6 +1357,10 @@ function writeReport(report) {
     orphan_turns: orphanTurns.length,
     misfiled_turns: misfiledTurns.length,
     unverifiable_turns: unverifiableTurns.length,
+    placeholder_cells: (report.placeholder_cells ?? []).length,
+    stand_in_messages: scenarios.reduce((sum, item) => sum + (item.placeholder_messages ?? 0), 0),
+    commands_held_to_schema: commandsChecked.filter((item) => !item.expect_refusal).length,
+    tools_in_source: TOOL_CONTRACT.size,
     failure: report.failure ?? null,
   };
   writeFileSync(join(outDir, "verdict.json"), JSON.stringify(verdict, null, 2));
@@ -1177,6 +1378,7 @@ async function main() {
     tested_code_sha: process.env.CUBI_TESTED_CODE_SHA || gitHead(),
     project_id: PROJECT_ID,
     turn_contract: TURN_CONTRACT,
+    driver_contract: null,
     planted: plant || null,
     evidence_dir: evidenceDir,
     artifacts_dir: outDir,
@@ -1205,9 +1407,19 @@ async function main() {
     await drainTeardowns();
   }
   report.finished_at = new Date().toISOString();
+  // Assembled after the phase: a command is appended as it is typed, so a block built when the
+  // report object was created would publish an empty list however many commands the run sent.
+  report.driver_contract = {
+    tools_in_source: TOOL_CONTRACT.size,
+    commands_typed: commandsChecked.length,
+    commands_expected_refused: commandsChecked.filter((item) => item.expect_refusal).length,
+    commands: commandsChecked.map((item) => ({ document: item.document, text: item.text.trim() })),
+  };
   report.turn_calls = surfaces.reduce((sum, item) => sum + item.turns.length, 0);
   const reds = scenarios.filter((item) => item.status === "fail");
   const undictated = surfaces.filter((item) => !item.verdict);
+  const placeholderRows = placeholderCells();
+  report.placeholder_cells = placeholderRows;
   // An uncaught page exception means the page kept rendering while its own script
   // broke, which is exactly the state a confident DOM would hide. Console errors are
   // reported but not gated: a deliberately refused turn request logs its own 503.
@@ -1215,7 +1427,8 @@ async function main() {
   // call, so a misfiled or unattributable capture fails the witness even when the page looks right.
   report.status = !failure && reds.length === 0 && undictated.length === 0
     && orphanTurns.length === 0 && misfiledTurns.length === 0
-    && unverifiableTurns.length === 0 && exceptions.length === 0 ? "passed" : "failed";
+    && unverifiableTurns.length === 0 && placeholderRows.length === 0
+    && exceptions.length === 0 ? "passed" : "failed";
   const verdict = writeReport(report);
   log(`\nsurfaces: ${surfaces.map((item) => `${item.id}=${item.verdict ?? "UNVERDICTED"}`).join(" ")}`);
   log(`turn calls captured: ${report.turn_calls}`);
@@ -1226,6 +1439,9 @@ async function main() {
     log(`MISFILED TURN CAPTURES: ${misfiledTurns.map((item) => item.filed_under + "<>" + item.origin_document).join(" | ")}`);
   }
   if (unverifiableTurns.length) log(`UNVERIFIABLE TURN ORIGINS: ${unverifiableTurns.length}`);
+  if (placeholderRows.length) {
+    log(`PLACEHOLDER CELLS: ${placeholderRows.map((row) => `${row.surface}:${row.field}`).join(" | ")}`);
+  }
   if (exceptions.length) log(`PAGE EXCEPTIONS: ${exceptions.map((item) => String(item).slice(0, 120)).join(" | ")}`);
   log(`page exceptions: ${exceptions.length}, console errors: ${consoleErrors.length}`);
   log(`WITNESS_VERDICT=${verdict.verdict}`);
