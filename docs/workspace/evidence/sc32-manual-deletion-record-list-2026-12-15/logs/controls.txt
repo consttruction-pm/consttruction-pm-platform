@@ -1,0 +1,16 @@
+required set is the record parser's             ok  ['domain', 'entity_id', 'reason', 'status']
+optional set is the record parser's             ok  ['activity_id', 'help_status', 'title']
+each key list appears once                      ok  
+renamed payload breaks the model pin            ok  
+renamed payload breaks the parser pin           ok  
+renamed payload trips the attribute-name guard  ok  
+kind table reads all four                       ok  ['activities', 'project', 'wbs', 'wbs_milestones']
+kind table shrinks when one is removed          ok  
+hidden details give no grid line                ok  
+shown details do give one                       ok  1
+record reason is the service sentence           ok  
+empty plan lists nothing                        ok  
+action ids are exactly the two                  ok  ['delete_listed_records_manually', 'open_and_schedule_source']
+both action sentences extracted                 ok  [('Delete the listed records from the source project by hand; a merge leaves them in place.', 'رکوردهای فهرست\u200cشده را به\u200cصورت دستی از پروژهٔ مبدأ حذف ک
+controls 14 failed 0
+VERDICT: CONTROLS PASS

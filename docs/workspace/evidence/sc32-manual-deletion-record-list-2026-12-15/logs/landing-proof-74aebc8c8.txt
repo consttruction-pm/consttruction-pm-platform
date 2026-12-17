@@ -1,0 +1,12 @@
+#2480 landing proof against the main it would merge into
+branch 74aebc8c8 | main 70f900421 | merge-base 70f900421
+predicted merge tree b7a46ac0d49f | conflicted paths 0 []
+  branch side    paths  46 | blob mismatches 0 
+  main side      paths   0 | blob mismatches 0 
+  paths changed on both sides: 0 []
+  main-side files touching this unit's vocabulary: 0
+  planted mismatch paths  46 | blob mismatches 1 [('apps/web/e2e/projects-scenario-e2e.mjs', '0000000000', '5b272bed4a')]
+  control convicted the planted blob: True (over 46 paths)
+
+failures: 0 
+VERDICT: 2480 LANDING PROOF PASS

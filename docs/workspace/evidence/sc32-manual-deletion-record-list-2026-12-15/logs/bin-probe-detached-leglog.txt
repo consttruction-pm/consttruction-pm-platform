@@ -1,0 +1,11 @@
+--- leg E C:\Program Files\nodejs\npm.CMD --version start 2026-12-16T14:20:32Z
+11.19.1
+legE_exit=0
+--- leg F C:\Program Files\nodejs\npx.CMD --no-install tsx --version start 2026-12-16T14:20:43Z
+tsx v4.23.15
+node v26.10.0
+legF_exit=0
+--- leg G C:\Program Files\nodejs\npm.CMD --version start 2026-12-16T14:21:16Z
+11.19.1
+legG_exit=0
+legX_NOBIN npm-absent-for-test is not resolvable on this PATH, so this leg never started

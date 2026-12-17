@@ -1,0 +1,35 @@
+paths, unit's own delta: 29 | delta against current main: 31
+added by the repair commits on top of the carry: 2
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/logs/final-gates-carried.txt
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/scripts/prove-s12-identity.py
+lost across the carry: 0
+patch text identical for both deltas: 23 of 29
+   DIFFERS apps/web/e2e/projects-scenario-e2e.mjs cc7cce042bd2 -> b826759a61ed | patch-id dd9458008bd9 -> dd9458008bd9 = edit survived
+   DIFFERS docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/scripts/sc32-bytescan.py 10d40a1a2ca8 -> 621b3ac18135 | patch-id f9208968084e -> 03921801bd7d = EDIT CHANGED
+   DIFFERS docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/scripts/sc32-census-delta.py c378e849732a -> cdea98eb68c6 | patch-id acbdb5ef3e5c -> 63354eba3fbc = EDIT CHANGED
+   DIFFERS docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/scripts/sc32-controls.py 5d01e752a751 -> 534393054e90 | patch-id 07e5877fe08b -> c7eedb8c4182 = EDIT CHANGED
+   DIFFERS docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/scripts/sc32-e2e-static.cjs dac1e6699c5f -> 6694ccda1fe6 | patch-id 864ab122f43c -> 619d31919693 = EDIT CHANGED
+   DIFFERS docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/scripts/sc32-final-gates.py da1da3fb7a2d -> d0700e487565 | patch-id 14fe4904bf6c -> ee23f02cc169 = EDIT CHANGED
+control: planted line changes the patch-id: dd9458008bd9 -> 6fbecad557cc True
+control: the unit's own probe additions still present against main: 42 of 42
+   lines main brought into the probe at this head: 461
+   attribution apps/web/e2e/projects-scenario-e2e.mjs -> main arrived underneath the edit; the edit itself is unchanged
+   attribution docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/scripts/sc32-bytescan.py -> repaired on top of the carry: 1 file changed, 3 insertions(+), 1 deletion(-)
+   attribution docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/scripts/sc32-census-delta.py -> repaired on top of the carry: 1 file changed, 3 insertions(+), 1 deletion(-)
+   attribution docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/scripts/sc32-controls.py -> repaired on top of the carry: 1 file changed, 5 insertions(+), 1 deletion(-)
+   attribution docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/scripts/sc32-e2e-static.cjs -> repaired on top of the carry: 1 file changed, 3 insertions(+), 1 deletion(-)
+   attribution docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/scripts/sc32-final-gates.py -> repaired on top of the carry: 1 file changed, 19 insertions(+), 9 deletions(-)
+control: the comparison was not vacuous, and every difference is attributed: True
+files changed, ins, del (unit's own): 29 files changed, 4013 insertions(+), 18 deletions(-)
+files changed, ins, del (against main): 31 files changed, 4143 insertions(+), 18 deletions(-)
+main's content beyond this branch's base: 49 files changed, 9049 insertions(+), 105 deletions(-)
+commits main has that the branch base does not: 7
+   main: 963489aa5 SC-31: pair the ten cites SC-18w landed in the probe, rather than raising its ceiling
+   main: cae66da7e Merge main (TOOLS-001 + SC-18w landing) into the SC-31 branch for the merge gate
+   main: 45438e72a TOOLS-001: Project Checker — 22 checks over stored project data, served report (#2370)
+   main: 62725e959 SC-18: p.23's post-merge instruction witnessed on the painted register (en + fa) (#2416)
+   main: bb9cb6863 feat(ai-assistant): draft_change_request tool over the canonical change/claim API (#2479)
+   main: 067457826 feat(ai-assistant): connect log_field_event as a real assistant tool (#2477)
+   main: 26f644744 test(ai-assistant): verify generate_custom_report through the assistant journey (#2476)
+repairs on top of the carry: 7 files changed, 143 insertions(+), 13 deletions(-)
+VERDICT: CARRY PROVEN

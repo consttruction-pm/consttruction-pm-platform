@@ -1,0 +1,9 @@
+touched paths 12
+surface files parked per side 40
+base: rows 516 files 40 blind 307 {'AGREE': 101, 'ANCHOR-AGREE': 84, 'GROUP': 24, 'NO-QUOTE': 172, 'NOT-IN-CORPUS': 135}
+new: rows 517 files 40 blind 307 {'AGREE': 102, 'ANCHOR-AGREE': 84, 'GROUP': 24, 'NO-QUOTE': 172, 'NOT-IN-CORPUS': 135}
+row fields ['cited', 'cited_to', 'hint', 'hits', 'kind', 'line', 'ncites', 'phrase', 'qkey', 'rel']
+rows added 1 rows removed 0
+  + 1 apps/web/src/scenario-merge-dialog.test.ts p.20 kind=AGREE corpus=1 phrase='Expand or collapse the nodes as you would like the informati'
+added rows per file {'apps/web/src/scenario-merge-dialog.test.ts': 1}
+VERDICT: DELTA ATTRIBUTED

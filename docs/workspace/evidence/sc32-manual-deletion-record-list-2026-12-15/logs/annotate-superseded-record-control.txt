@@ -1,0 +1,31 @@
+provenance: control-annotate-record.py sha256(normalised LF)=3a1414ee18c483b96eca8d1d17458523f5e83335e412598fa7d3252052de0509 (5352 B)
+provenance: mutates annotate-superseded.py sha256(normalised LF)=65603d8a0d5baeecea6510740c5672bb913206c676c69dae746b6128f50e2ebc (13440 B)
+provenance: run by record-annotate-control.py at 2026-12-16T19:46:48Z, python 3.13.9, control rc 0
+What the mutant changes: the idempotence guard line is replaced, and the copy's LANE constant points at the scratch
+folder %LOCALAPPDATA%\cubi-gates\annotate-mutant-control, so the real gates-2480-carried12.log is only ever read.
+The control asserts the real log's bytes are unchanged, that the scratch copy gained a second NOTE line, and that the
+same record tool still accepts the unmutated annotator - an auditor that refuses everything is as useless as one that
+accepts everything.
+
+=== control-annotate-record.py ===
+--- mutant run: rc=1 ---
+  | selftest rc=0 | judged lines 15 (clause 4 + refused 2 + controls 9) | problems 0 | verdict ANNOTATOR STATES ONLY WHAT THE LOG SUPPORTS
+  | idempotence rc=1 | lane log untouched: False (3275 B)
+  |   ! the idempotence probe did not leave the lane alone (rc 1): annotated gates-2480-carried12.log (3275 B -> 3972 B)
+  | NOTE 2026-12-16T19:46:46Z superseded
+  |   ! the probe CHANGED the lane log: 3275 B -> 3972 B
+  | ABORT (nothing written)
+  ok        the record refused
+  ok        it wrote nothing at its output path
+  ok        it named the touched-bytes or the no-op guard
+  ok        it did not blame an unrelated guard
+  ok        the mutant really double-annotated the scratch lane
+  ok        the real lane log was not touched
+--- real-tool run: rc=0 ---
+  | selftest rc=0 | judged lines 15 (clause 4 + refused 2 + controls 9) | problems 0 | verdict ANNOTATOR STATES ONLY WHAT THE LOG SUPPORTS
+  | idempotence rc=0 | lane log untouched: True (3275 B)
+  | wrote annotate-superseded-selftest.txt | 2184 B | CR 0 | digest quoted: True | verdict quoted: True
+  | VERDICT: ANNOTATOR RECORD PARKED
+  ok        the same record tool accepts the real annotator (rc 0)
+checks: 7, problems: 0
+VERDICT: RECORD AUDITOR CAN REFUSE
