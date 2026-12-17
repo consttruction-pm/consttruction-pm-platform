@@ -1,0 +1,26 @@
+CARRYDELTA repo=C:/Users/SAAM FF/Documents/cubi-cb44-drift head=b050edc6c base=92ad02a03
+CENSUS topic base: SUMMARY drift_coordinates=228 rescued_by_annotation=2 ok=54 near=7 historic=4 nocand=117
+CENSUS topic post: SUMMARY drift_coordinates=179 rescued_by_annotation=14 ok=90 near=8 historic=4 nocand=117
+DELTA topic records=412 aligned_rows=122 record_count_changed_rows=0 tokens_rewritten=176 drifted_to_resolved=49 resolved_to_drifted=0 same_class_move=1 unknown_tag=0 unchanged=362
+  MOVE R122 [apps/web/src/workspace-codes.ts:70-120] OK->NEAR/good
+  CONTROL partition=ok classified=412/412
+RESTORE ok topic sha=2fcc87caa4
+CENSUS toolbar base: SUMMARY drift_coordinates=81 rescued_by_annotation=2 ok=32 near=2 historic=3 nocand=31
+CENSUS toolbar post: SUMMARY drift_coordinates=78 rescued_by_annotation=3 ok=34 near=2 historic=3 nocand=31
+DELTA toolbar records=151 aligned_rows=37 record_count_changed_rows=0 tokens_rewritten=5 drifted_to_resolved=3 resolved_to_drifted=0 same_class_move=0 unknown_tag=0 unchanged=148
+  CONTROL partition=ok classified=151/151
+RESTORE ok toolbar sha=d9407b0936
+DELTA planted-control records=4 aligned_rows=4 record_count_changed_rows=0 tokens_rewritten=0 drifted_to_resolved=1 resolved_to_drifted=1 same_class_move=1 unknown_tag=1 unchanged=0
+  REGRESSION R3 pre[x.mjs:10]=NOCAND post[x.mjs:10]=STALE
+  MOVE R4 [y.mjs:20] OK->NEAR/good
+  UNKNOWN R6 OK->BRAND_NEW
+  CONTROL partition=ok classified=4/4
+CONTROL four_bucket_classifier=ok
+CONTROL planted_regression_verdict_isolated=ok
+DELTA planted-loudness records=4 aligned_rows=4 record_count_changed_rows=0 tokens_rewritten=0 drifted_to_resolved=1 resolved_to_drifted=1 same_class_move=1 unknown_tag=1 unchanged=0
+  REGRESSION R3 pre[x.mjs:10]=NOCAND post[x.mjs:10]=STALE
+  MOVE R4 [y.mjs:20] OK->NEAR/good
+  UNKNOWN R6 OK->BRAND_NEW
+  CONTROL partition=ok classified=4/4
+CONTROL real_regression_path_is_loud=ok
+CARRYDELTA ok: same census, same tree, no resolved coordinate broken

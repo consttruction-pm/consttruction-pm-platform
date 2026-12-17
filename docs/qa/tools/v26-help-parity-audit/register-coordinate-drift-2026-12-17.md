@@ -258,15 +258,26 @@ asserts its own partition: when `ANN_RESOLVED` was added to the census and not t
 positions fell through every branch and the script quietly reported a total 400 of 412. A join that cannot state
 `classified == aligned_slots` is decoration.
 
+That comparison is now the repo instrument `register-carry-delta.mjs` (defaults to `merge-base HEAD origin/main`,
+`--base=`/`--ledger=`/`--keep-dumps` for other rounds). Its own run on this head is kept in
+`logs/register-carry-delta-2026-12-17.log`, and it carries two controls beyond the four-bucket plant: the synthetic
+`resolved_to_drifted` must be *reported without* turning the process red — otherwise the instrument could never be used
+as a gate, since it would always fail its own self-test — and the same synthetic data under the real (non-plant) path
+must turn it red, so the first control is not just a silent classifier. Both print `ok`, and the earlier version of this
+script failed exactly that way: `CARRYDELTA RED exit=1` with every register leg green.
+
 ## The merge with line 3
 
 `92ad02a03` edited the `evidence` cell of 4 rows of `help-topic-verdicts.tsv` while this unit re-anchored 67. Measured
 before resolving: identical row sets (153 rows), 82 rows untouched by either side, 0 rows where both sides changed the
 same column. The register is therefore a row-wise union, and line 3's pointer-reachability findings stay byte for byte
 (`git diff --numstat HEAD^1 HEAD -- help-topic-verdicts.tsv` → 4/4, exactly their rows). The union is written by
-`cb45-merge-union.mjs` (session-side evidence, like `cb45-provenance.mjs` above; the repo carries the instruments that gate on every merge, not the
-scripts that produced this one), whose planted cross-side edit — line 3 editing the same evidence cell — is refused rather than
-resolved by preference. The two derived tables were not merged by hand at all: both were regenerated from the merged
+`register-merge-union.mjs`, which reads the three merge stages by default and takes `--replay=<merge-ref>` to rebuild a
+past merge from its own parents. Replaying `dee8e8ca8` reproduces the landed register byte for byte (`differing=0` over
+154 lines, `logs/register-merge-union-replay-dee8e8ca8.log`). Its plants fire both ways: a cross-side edit of the same
+evidence cell — line 3 editing the cell this unit repaired — is refused rather than resolved by preference, and
+reverting one ours-only row to base, the damage a side-losing merge actually does, is detected. `cb45-provenance.mjs`
+stays session-side; the scripts that gate every merge live in the repo, the script that produced this one number does not. The two derived tables were not merged by hand at all: both were regenerated from the merged
 registers, so `build-toolbar-parity.mjs --check` and `build-help-coverage-matrix.mjs --check` pass on the merge commit
 itself.
 
@@ -281,20 +292,37 @@ itself.
 * `monitor-thresholds-row-cites.mjs` → 16 checks, red=0, planted controls 3/3. It was red twice on this head before the
   last fix: `project_lifecycle_routes.py:6183` (the monitor call is at 6294 today, same line-identity method) and the
   harness-file census in the CB-39 witness row (128 at `b96c379cb`, 129 on this head, re-measured 3 pass / 0 fail).
-* Delivery boundary: 9 paths, all under `docs/qa/`; zero `src/`, `apps/`, `docs/deploy/`, `docs/reference/` lines; each
-  register changed only inside its citation column (67 and 4 rows), verdict words unmoved, 153 and 140 CRLF breaks with
-  zero bare LF.
+* Delivery boundary, measured by `delivery-scope.mjs` (`logs/delivery-scope-2026-12-17.log`): 18 paths, all under
+  `docs/qa/`; zero `src/`, `apps/`, `docs/deploy/`, `docs/reference/` lines; each register changed only inside its
+  citation column (67 and 4 rows), verdict words unmoved, 153 and 140 CRLF breaks with zero bare LF. The bundle runs the
+  five generators/checkers above on the same tree and re-checks the hand-edited witness row against an authorised
+  literal list, which rejects a renumber planted inside the cell it just accepted (`9,669` → `9,670` refused).
 
 ## Still open
 
 * 179 topic and 78 toolbar coordinates are still flagged. 92 and 45 read ABSENT — the sentence's claim is prose or a
   Help-corpus line from which no symbol can be harvested — and 82 and 32 read STALE against an anchor the census matched
-  to a different line. Every one needs a per-row read; that is the next unit's scope, not a mechanical pass.
+  to a different line. `logs/cb46-scope-analysis.txt` breaks that residue into the next unit's work list: 84 topic rows
+  and 19 toolbar rows, by kind `path=150 / shorthand=17 / list=12` and `path=48 / shorthand=30`, with 78 and 47 carrying
+  no annotation at all and 39 of the toolbar cites pointing into the `pages.txt` corpus, which a symbol harvest cannot
+  verify and needs a literal-search pass instead. Every one needs a per-row read; that is the next unit's scope, not a
+  mechanical pass.
 * Row 58's two `production_composition.py` cites stay census-STALE because that sentence names modules rather than line
   symbols. Countervailing evidence: CB-44's explicit `build_dissolve_routes` and `dissolve_routes,` anchors both pass.
 * 22 disclosures stay unrenumbered by the historical-mention guard.
 * Carried boundary blocker from CB-43: Help's multi-project Store Now needs a derivation endpoint in
   `src/construction_pm`, outside line 5's declared scope.
+
+## What moved to GitHub rather than staying on the drive
+
+The round closed with an owner rule: a unit is not finished where its result lives only in a local session directory. So
+the three instruments that made the claims above are committed next to the ledgers they gate — `register-carry-delta.mjs`,
+`register-merge-union.mjs`, `delivery-scope.mjs` — each self-locating, so they run from any checkout rather than from one
+machine's absolute path, and each with a plant that proves its guard can fire. The run logs that back the numbers are
+committed under `logs/` beside the 387 the directory already carries. Two of the three gained something by the move: the
+carry delta needed the verdict-isolation controls described above, and the union needed `--replay`, because an instrument
+that can only run while a merge conflict is live can never be validated, and an unvalidated instrument is an
+assumption.
 
 No browser witness ran or was required in either round: these units change no shipped code, and the charter keeps the
 previous witness for docs-only units.
