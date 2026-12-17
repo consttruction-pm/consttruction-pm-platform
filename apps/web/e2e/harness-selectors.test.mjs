@@ -223,6 +223,22 @@ test("every command the assistant witness types is one the shipped schema accept
   }
 });
 
+test("the command scan reads driver lines, not the prose that describes them", () => {
+  // Negative control for the comment filter: prose that quotes the command shape must not reach the
+  // schema (it was never typed), while a command the driver builds inside a template literal must
+  // still be collected. A filter that dropped every backtick line would pass the first half and
+  // silently lose the second.
+  const prose = " * The driver sends `/tool.name {json}` lines and nothing else.\n";
+  if (driverCommands(prose).length !== 0) {
+    throw new Error("the command scan treats a documentation example as a typed command");
+  }
+  const built = "  const command = `/activity.create ${json({ wbs_id: 'W1' })}`;\n";
+  const kept = driverCommands(built);
+  if (kept.length !== 1 || !kept[0].text.includes("wbs_id")) {
+    throw new Error(`the command scan lost a command the driver builds: ${JSON.stringify(kept)}`);
+  }
+});
+
 test("the command contract scan fires on the payload mistake it exists to catch", () => {
   // Negative control: an empty contract or a broken extractor would make the parity test above
   // pass for any command at all, so the exact historical mistake is replayed here.

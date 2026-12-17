@@ -173,8 +173,14 @@ export function commandContractError(contract, text, { available = null, allowUn
  */
 export function driverCommands(source) {
   const found = [];
+  const lines = source.split("\n");
   const lineAt = (offset) => source.slice(0, offset).split("\n").length;
+  // Documentation quotes a command shape to explain the contract, and a scan that read it as a typed
+  // message would report prose the server has never seen. Only whole-line comments are excluded; a
+  // command built inside a template literal on a code line stays in scope.
+  const isProse = (line) => /^\s*(\*|\/\/|\/\*)/.test(line);
   for (const m of source.matchAll(/(["'`])\s*(\/[a-z][a-z0-9]*(?:\.[a-z0-9_]+)+)/g)) {
+    if (isProse(lines[lineAt(m.index) - 1] ?? "")) continue;
     let text = m[2];
     const rest = source.slice(m.index + m[0].length);
     if (/^\s*\{/.test(rest)) {

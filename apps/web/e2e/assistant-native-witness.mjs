@@ -319,10 +319,16 @@ function lastTurn(current, from) {
  * question it watched leave the page.
  */
 async function ask(page, current, { form, field, expectRefusal = false }, text) {
-  const reason = commandContractError(TOOL_CONTRACT, text,
-    { available: liveToolNames, allowUnknown: expectRefusal });
-  if (reason) throw new Error(`DRIVER_CONTRACT_RED from ${current.document}: ${reason}`);
-  commandsChecked.push({ document: current.document, text, expect_refusal: expectRefusal });
+  // The contract governs `/tool.name {json}` lines, which are the only messages the server routes to
+  // a tool. A free-form sentence is the opposite case: the surface has to clarify it, so the driver
+  // must be allowed to send text no schema describes.
+  const structured = /^\s*\/[a-z][a-z0-9]*(?:\.[a-z0-9_]+)+/.test(text);
+  if (structured) {
+    const reason = commandContractError(TOOL_CONTRACT, text,
+      { available: liveToolNames, allowUnknown: expectRefusal });
+    if (reason) throw new Error(`DRIVER_CONTRACT_RED from ${current.document}: ${reason}`);
+  }
+  commandsChecked.push({ document: current.document, text, structured, expect_refusal: expectRefusal });
   const before = current.turns.length;
   const attempts = [];
   for (let attempt = 0; attempt < 3; attempt += 1) {
@@ -1322,9 +1328,11 @@ function writeReport(report) {
     "",
     "## Runtime noise",
     "",
-    "- driver commands held to the shipped schema: " + commandsChecked.length +
-      " (" + commandsChecked.filter((item) => item.expect_refusal).length + " intended refusals)" +
-      " against " + TOOL_CONTRACT.size + " tools in src/construction_pm",
+    "- driver messages typed: " + commandsChecked.length + ", of which " +
+      commandsChecked.filter((item) => item.structured).length +
+      " were /command lines held to the shipped schema of " + TOOL_CONTRACT.size +
+      " tools in src/construction_pm (" +
+      commandsChecked.filter((item) => item.expect_refusal).length + " intended refusals)",
     "- page exceptions: " + exceptions.length,
     "- console errors: " + consoleErrors.length,
     "- assistant turns filed against no surface: " + orphanTurns.length,
@@ -1359,7 +1367,7 @@ function writeReport(report) {
     unverifiable_turns: unverifiableTurns.length,
     placeholder_cells: (report.placeholder_cells ?? []).length,
     stand_in_messages: scenarios.reduce((sum, item) => sum + (item.placeholder_messages ?? 0), 0),
-    commands_held_to_schema: commandsChecked.filter((item) => !item.expect_refusal).length,
+    commands_held_to_schema: commandsChecked.filter((item) => item.structured && !item.expect_refusal).length,
     tools_in_source: TOOL_CONTRACT.size,
     failure: report.failure ?? null,
   };
@@ -1413,7 +1421,9 @@ async function main() {
     tools_in_source: TOOL_CONTRACT.size,
     commands_typed: commandsChecked.length,
     commands_expected_refused: commandsChecked.filter((item) => item.expect_refusal).length,
-    commands: commandsChecked.map((item) => ({ document: item.document, text: item.text.trim() })),
+    commands: commandsChecked.map((item) => ({
+      document: item.document, text: item.text.trim(), structured: item.structured,
+    })),
   };
   report.turn_calls = surfaces.reduce((sum, item) => sum + item.turns.length, 0);
   const reds = scenarios.filter((item) => item.status === "fail");
