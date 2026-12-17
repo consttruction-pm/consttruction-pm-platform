@@ -1,0 +1,43 @@
+TRK-002 live Preview observation -- 2026-12-08
+HEAD at run time: bcb4f1a4ec894ad6110d2a1fcf5495462f5fddb2
+Worktree:      C:/Users/SAAM FF/Documents/GitHub/cubi-line3-impl (branch feat/line3-help-parity-2026-12-07)
+
+Server (its own database, so the owner's instance on 4187 was not touched):
+  PYTHONPATH=src py -3 -m construction_pm.preview.server \
+      --database .preview/trk002-evidence.sqlite3 --reset --port 4188
+  listening PID 15056, 127.0.0.1:4188 only
+
+Client:
+  py -3 docs/workspace/evidence/line3-audit-followup-2026-12-07/live_preview_tracking_layout_check.py
+
+Every line below is an HTTP round trip over a socket; the register, the activity
+master and the SQLite file are re-read between the calls.
+
+unauthenticated GET register                 401 SESSION_REQUIRED
+POST /login role=admin                       303 cookie=True
+POST /login role=viewer                      303 cookie=True
+activity register read                       14 activities, project revision 7
+GET .../catalogue                            200 kinds=['project-table', 'project-bar-chart', 'project-gantt-profile', 'resource-analysis'] availability=['current-user', 'all-users', 'another-user']
+POST .../tracking-layouts                    201 layout_id=tl-9537f5974256d1e5
+register lists it back                       ('Live cycle', 0, 'preview-admin')
+PUT revision 1 (hide left)                   200 head=1 visibility=False
+PUT same document again                      200 head=1 (replay)
+PUT different content, stale                 409 TRACKING_LAYOUT_REVISION_CONFLICT head=1 submitted=0
+GET .../revisions                            200 revisions=[1, 0]
+POST .../copy (Save As)                      201 new_id=True revision=0
+viewer GET register                          200 sees=['Live shared'] owners=['preview-admin']
+viewer POST register                         403 TRACKING_LAYOUT_WRITE_NOT_AUTHORIZED (None)
+POST .../share (another user)                200 head=1 shared_user_id=preview-viewer
+viewer sees the share                        names=['Live shared']
+GET .../export                               200 format=cubi-tracking-layout.v1 leaks=[]
+POST .../import (same name)                  409 TRACKING_LAYOUT_NAME_TAKEN
+POST .../import (renamed)                    201 new_id=True revision=0
+DELETE without revision                      400 TRACKING_LAYOUT_REVISION_REQUIRED
+DELETE at a wrong revision                   409 TRACKING_LAYOUT_REVISION_CONFLICT
+DELETE revision=1                            200 kind=tracking_layout_deleted
+GET the deleted layout                       404 TRACKING_LAYOUT_NOT_FOUND
+history survives the delete                  entries 0 -> 2, revisions rows 5
+central audit actions                        200 ['tracking_layout.copied', 'tracking_layout.deleted', 'tracking_layout.denied', 'tracking_layout.imported', 'tracking_layout.saved', 'tracking_layout.shared']
+schedule untouched                           durations identical = True, revision 7 -> 7
+
+PASS: save/open/share/copy/export/import/delete observed over HTTP on 127.0.0.1:4188

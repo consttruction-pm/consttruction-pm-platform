@@ -601,7 +601,7 @@ P6_OPTION_REFERENCE: Final[tuple[P6OptionReference, ...]] = (
         cubi_code_paths=("src/construction_pm/p6_resource_assignment_repository.py", "src/construction_pm/p6_resource_write_api.py", "src/construction_pm/authoritative_schedule_input_composer.py"),
         regression_tests=("tests/test_p6_resource_assignment_repository.py", "tests/test_authoritative_schedule_snapshot_composer.py"),
         coverage=KNOWN_GAP,
-        known_gap="The current authoritative schedule composer still rejects Resource Dependent activity scheduling; the persisted flag is not yet sufficient to calculate dates.",
+        known_gap="No project-level default is stored for this option: assignment creation takes is_driving from the request and leaves it NULL when absent (src/construction_pm/http/project_lifecycle_routes.py), so neither checkbox state has an effect yet. Resource Dependent scheduling is no longer the blocker this row claimed: the composer emits resource_dependent_assignment_facts and the Shared Core places driving and nondriving assignments from them.",
     ),
     P6OptionReference(
         id="OPT-RES-002", requirement_id="RES-004", area="Resources / User Preferences",

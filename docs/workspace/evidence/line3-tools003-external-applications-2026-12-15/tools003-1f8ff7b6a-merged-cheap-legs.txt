@@ -1,0 +1,13 @@
+TOOLS-003 cheap legs on the merged tree — head 1f8ff7b6a (1f8ff7b6a025fe3eff21ac694790509214165203)
+merge parents: 466a1554f (branch) + fa6d97304 (origin/main)
+started_utc=2026-12-15T22:00:22Z  host_before=FREE_GB=2.59 COMMIT_GB=15.19 BUSY_NODE=0 PYTHON=2 CHROME=19
+== compile sweep (src + tests) ==
+COMPILE_SWEEP files=1462 failures=0 elapsed_ms=19074
+HEAD=1f8ff7b6a compile_exit=0 compile_ms=19378 host=FREE_GB=2.43 COMMIT_GB=15 BUSY_NODE=0 PYTHON=2 CHROME=20
+== served HTTP witness (port 4206) ==
+HEAD=1f8ff7b6a served_exit=0 served_ms=20017 host=FREE_GB=2.45 COMMIT_GB=15.05 BUSY_NODE=0 PYTHON=3 CHROME=19
+== citation verify ==
+HEAD=1f8ff7b6a citation_exit=0 citation_ms=863
+CITATION_VERIFY quotes=20 problems=0 controls_fired=3/3 controls_ok=True
+merged_cheap_exit compile=0 served=0 citation=0 ended_utc=2026-12-15T22:01:11Z
+host_after=FREE_GB=2.5 COMMIT_GB=15.14 BUSY_NODE=0 PYTHON=2 CHROME=19

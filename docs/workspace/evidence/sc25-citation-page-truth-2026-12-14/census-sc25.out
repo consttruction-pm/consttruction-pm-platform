@@ -1,0 +1,89 @@
+base    C:\Users\SAAM FF\AppData\Local\cubi-gates\sc25-base | files 34 | rows 505 | skipped 30
+patched C:\Users\SAAM FF\Documents\GitHub\cubi-line2-sc25 | files 34 | rows 507 | skipped 46
+
+=== tally, all files ===
+  base    AGREE=58  ANCHOR-AGREE=45  DISAGREE=11  GROUP=25  NO-QUOTE=218  NOT-IN-CORPUS=148
+  patched AGREE=55  ANCHOR-AGREE=75  GROUP=24  NO-QUOTE=207  NOT-IN-CORPUS=146
+  delta   AGREE=-3  ANCHOR-AGREE=+30  DISAGREE=-11  GROUP=-1  NO-QUOTE=-11  NOT-IN-CORPUS=-2
+
+=== tally, code files ===
+  base    AGREE=39  ANCHOR-AGREE=20  GROUP=14  NO-QUOTE=160  NOT-IN-CORPUS=128
+  patched AGREE=37  ANCHOR-AGREE=35  GROUP=14  NO-QUOTE=149  NOT-IN-CORPUS=126
+  delta   AGREE=-2  ANCHOR-AGREE=+15  NO-QUOTE=-11  NOT-IN-CORPUS=-2
+
+=== A. code-file rows that changed verdict (line-keyed, both trees agree on line numbers) ===
+NO-QUOTE       -> ANCHOR-AGREE   src/construction_pm/scenario_api.py:38 cites p.24-24
+      base    p.24's FAQ makes it a read-only field of the reflection's row, so
+      patched p.24's FAQ at 15642-15643 makes it a read-only field of the row, so
+NOT-IN-CORPUS  -> ANCHOR-AGREE   src/construction_pm/scenario_api.py:90 cites p.24-24
+      base    # The payload version of the register-wide Source Project read (p.24). It is a
+      patched # The payload version of the register-wide Source Project read (p.24 at 15642-15643). It is a
+NO-QUOTE       -> ANCHOR-AGREE   src/construction_pm/scenario_api.py:332 cites p.24-24
+      base    # p.24's create procedure says the reflection is made "assigning it to
+      patched # p.24's create procedure (at 15621) says the reflection is made by
+NO-QUOTE       -> ANCHOR-AGREE   src/construction_pm/scenario_api.py:475 cites p.24-24
+      base    G57535-02 p.24's FAQ makes the link a field of the reflection's own row:
+      patched G57535-02 p.24's FAQ (at 15642-15643) makes the link a field of the row:
+NO-QUOTE       -> ANCHOR-AGREE   src/construction_pm/scenario_api.py:519 cites p.24-24
+      base    # p.24's FAQ: deleting the source project takes the value out of the
+      patched # p.24's FAQ at 15648-15649: deleting the source project empties the
+NO-QUOTE       -> ANCHOR-AGREE   src/construction_pm/scenario_api.py:535 cites p.24-24
+      base    # is a different statement from "no answer was read" (p.24: the field
+      patched # is a different statement from "no answer was read" (p.24 at 15642-15643:
+AGREE          -> ANCHOR-AGREE   src/construction_pm/scenario_merge.py:412 cites p.21-21
+      base    # The source may not be checked out at all (p.21 "nor can it be checked out",
+      patched # The source may not be checked out at all (p.21 at 15469-15470 "nor can it be
+AGREE          -> ANCHOR-AGREE   src/construction_pm/scenario_merge.py:413 cites p.25-25
+      base    # p.25 "The source project has been checked out"), which is stricter than the
+      patched # checked out", p.25 at 15684 "The source project has been checked out"), which
+NO-QUOTE       -> ANCHOR-AGREE   src/construction_pm/scenario_merge.py:581 cites p.24-24
+      base    # p.24 says deleting the source removes the link, so a link whose source
+      patched # p.24 at 15648-15649 says deleting the source removes the link, so a link
+NO-QUOTE       -> ANCHOR-AGREE   src/construction_pm/scenario_merge.py:636 cites p.24-24
+      base    # create projects within the EPS node" (p.24). CUBI's create authority is the
+      patched # create projects within the EPS node" (p.24 at 15657-15658). CUBI's create
+NO-QUOTE       -> ANCHOR-AGREE   src/construction_pm/scenario_merge.py:990 cites p.25-25
+      base    # p.25: "Scheduling related date fields are not shown in the preview but
+      patched # p.25 at 15698-15699: "Scheduling related date fields are not shown in the
+REMOVED        apps/web/src/scenario-merge-dialog.ts:692 cites p.24-24 | NO-QUOTE
+REMOVED        src/construction_pm/scenario_merge.py:380 cites p.24-24 | NOT-IN-CORPUS
+REMOVED        src/construction_pm/scenario_merge.py:2136 cites p.24-24 | NO-QUOTE
+REMOVED        src/construction_pm/scenario_merge.py:2250 cites p.24-24 | NO-QUOTE
+ADDED          apps/web/src/scenario-merge-dialog.ts:692 cites p.25-25 | ANCHOR-AGREE
+ADDED          src/construction_pm/scenario_merge.py:380 cites p.25-25 | ANCHOR-AGREE
+ADDED          src/construction_pm/scenario_merge.py:2137 cites p.25-25 | ANCHOR-AGREE
+ADDED          src/construction_pm/scenario_merge.py:2250 cites p.25-25 | ANCHOR-AGREE
+code rows changed=11 removed=4 added=4 (of 361 base / 361 patched code rows)
+
+=== B. audit-log rows that changed verdict (multiset, line dropped) ===
+-1  fix-log-scenario.md cites p.19-19  DISAGREE
+-1  fix-log-scenario.md cites p.19-20  DISAGREE
++2  fix-log-scenario.md cites p.20-20  ANCHOR-AGREE
+-2  fix-log-scenario.md cites p.20-20  DISAGREE
+-1  fix-log-scenario.md cites p.21-21  AGREE
+-1  fix-log-scenario.md cites p.21-21  DISAGREE
++3  fix-log-scenario.md cites p.22-22  ANCHOR-AGREE
+-2  fix-log-scenario.md cites p.22-22  DISAGREE
+-1  fix-log-scenario.md cites p.22-22  GROUP
++2  fix-log-scenario.md cites p.23-23  ANCHOR-AGREE
++1  fix-log-scenario.md cites p.24-24  ANCHOR-AGREE
+-3  fix-log-scenario.md cites p.24-24  DISAGREE
++5  fix-log-scenario.md cites p.25-25  ANCHOR-AGREE
+-1  fix-log-scenario.md cites p.25-25  DISAGREE
++2  fix-log-scenario.md cites p.113-113  ANCHOR-AGREE
+prose rows: base 144 | patched 146 | delta +2
+
+=== C. the rows the checker convicts, per tree ===
+base     convicting rows 11 | docs/audit/fix-log-scenario.md=11
+         DISAGREE        docs/audit/fix-log-scenario.md:974 cites p.24 | The source project has been checked out
+         DISAGREE        docs/audit/fix-log-scenario.md:974 cites p.24 | The source project has been checked out
+         DISAGREE        docs/audit/fix-log-scenario.md:1048 cites p.22 | Mark the Keep reflection checkbox if you want to keep a reco
+         DISAGREE        docs/audit/fix-log-scenario.md:1048 cites p.22 | Mark the Keep reflection checkbox if you want to keep a reco
+         DISAGREE        docs/audit/fix-log-scenario.md:1245 cites p.21 | By default, if there are any activities with changes, all ac
+         DISAGREE        docs/audit/fix-log-scenario.md:1245 cites p.20 | By default, if there are any activities with changes, all ac
+         DISAGREE        docs/audit/fix-log-scenario.md:1246 cites p.19 | By default, if there are any activities with changes, all ac
+         DISAGREE        docs/audit/fix-log-scenario.md:1246 cites p.24 | By default, if there are any activities with changes, all ac
+         DISAGREE        docs/audit/fix-log-scenario.md:1246 cites p.25 | By default, if there are any activities with changes, all ac
+         DISAGREE        docs/audit/fix-log-scenario.md:1257 cites p.20 | A reflection is a copy of a project
+         DISAGREE        docs/audit/fix-log-scenario.md:1258 cites p.19 | Since all check boxes are selected by default
+patched  convicting rows 0 | 

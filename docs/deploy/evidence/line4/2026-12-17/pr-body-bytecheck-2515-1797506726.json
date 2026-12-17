@@ -1,0 +1,29 @@
+{
+ "instrument": "pr-body-bytecheck-2515",
+ "utc": "2026-12-17T11:25:26Z",
+ "pr": 2515,
+ "rc": 0,
+ "body_bytes": 4831,
+ "body_sha256_12": "c39c7fb1339f",
+ "nonascii_codepoints": {
+  "U+2014": 9,
+  "U+2026": 1
+ },
+ "nonascii_total": 10,
+ "cp1252_decoded_bytes": 4880,
+ "cp1252_sha256_12": "67e93d04c056",
+ "mojibake_differs_from_stored": true,
+ "mojibake_first_differing_offset": 70,
+ "local_file_bytes": 4831,
+ "local_sha256_12": "c39c7fb1339f",
+ "local_matches_remote_body": true,
+ "conclusion": "the stored body is byte-exact; the apparent mismatch was the reader decoding gh's UTF-8 output as cp1252, so no re-post was needed and none was issued",
+ "writes_performed": [],
+ "controls": {
+  "digest_reader_notices_a_planted_byte": true,
+  "codepoint_counter_notices_a_replacement": true,
+  "byte_reader_separates_the_two_pipes": true,
+  "offset_reader_locates_the_split": true,
+  "local_reader_notices_a_trailing_newline": true
+ }
+}

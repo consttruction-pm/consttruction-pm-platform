@@ -1,0 +1,37 @@
+
+[01] Cost Overview without baselines shows the capture entry point and no fabricated values
+  captured cost-capture-v26\01-cost-empty.png
+  PASS 01. Cost Overview without baselines shows the capture entry point and no fabricated values
+
+[02] a stored expense rolls into the captured baseline budget
+  PASS 02. a stored expense rolls into the captured baseline budget
+
+[03] capturing from the UI stores the calculated schedule as an immutable baseline
+  captured cost-capture-v26\03-capture-form.png
+  captured cost-capture-v26\03-captured-baseline-selected.png
+  PASS 03. capturing from the UI stores the calculated schedule as an immutable baseline
+
+[04] replaying the same capture is idempotent and never duplicates rows
+  PASS 04. replaying the same capture is idempotent and never duplicates rows
+
+[05] a stale revision is rejected with a conflict and the page stays unchanged
+  PASS 05. a stale revision is rejected with a conflict and the page stays unchanged
+
+[06] the captured baseline is measurable through the shared earned-value read model
+  captured cost-capture-v26\06-evm-form.png
+  captured cost-capture-v26\06-evm-result.png
+  PASS 06. the captured baseline is measurable through the shared earned-value read model
+
+[07] the captured baseline survives a full page reload
+  captured cost-capture-v26\07-after-reload-1920.png
+  PASS 07. the captured baseline survives a full page reload
+
+[08] a viewer sees the stored baseline read-only and cannot capture
+  captured cost-capture-v26\08-fa-rtl-1280x720-viewer.png
+  PASS 08. a viewer sees the stored baseline read-only and cannot capture
+
+[09] the capture form stays inside a 1280x720 Persian right-to-left workspace
+  captured cost-capture-v26\09-fa-rtl-1280x720-capture-form.png
+  PASS 09. the capture form stays inside a 1280x720 Persian right-to-left workspace
+
+PASS 9 scenarios, 8 screenshots at c7d356ee0a2d6d6ff6232a145c11da17a0a71d02

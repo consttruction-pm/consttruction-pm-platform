@@ -1,0 +1,194 @@
+{
+  "dialog_open": true,
+  "rows": [
+    {
+      "id": "shortcut.new",
+      "keys": "Ctrl+N",
+      "label": "پروژهٔ جدید",
+      "unavailable": false,
+      "reason": ""
+    },
+    {
+      "id": "shortcut.open",
+      "keys": "Ctrl+O",
+      "label": "بازکردن پروژه",
+      "unavailable": false,
+      "reason": ""
+    },
+    {
+      "id": "shortcut.close-window",
+      "keys": "Ctrl+W",
+      "label": "بستن پنجره",
+      "unavailable": false,
+      "reason": ""
+    },
+    {
+      "id": "shortcut.print",
+      "keys": "Ctrl+P",
+      "label": "چاپ",
+      "unavailable": false,
+      "reason": ""
+    },
+    {
+      "id": "shortcut.save-layout",
+      "keys": "Ctrl+S",
+      "label": "ذخیرهٔ چیدمان",
+      "unavailable": false,
+      "reason": ""
+    },
+    {
+      "id": "shortcut.refresh",
+      "keys": "F5",
+      "label": "به‌روزرسانی داده‌های پروژه",
+      "unavailable": false,
+      "reason": ""
+    },
+    {
+      "id": "shortcut.help",
+      "keys": "F1",
+      "label": "کلیدهای میانبر",
+      "unavailable": false,
+      "reason": ""
+    },
+    {
+      "id": "shortcut.about",
+      "keys": "Shift+F12",
+      "label": "دربارهٔ محیط کار CUBI",
+      "unavailable": false,
+      "reason": ""
+    },
+    {
+      "id": "shortcut.window.schedule",
+      "keys": "Alt+1",
+      "label": "فعالیت‌ها",
+      "unavailable": false,
+      "reason": ""
+    },
+    {
+      "id": "shortcut.window.project",
+      "keys": "Alt+2",
+      "label": "پروژه‌ها",
+      "unavailable": false,
+      "reason": ""
+    },
+    {
+      "id": "shortcut.undo",
+      "keys": "Ctrl+Z",
+      "label": "بازگردانی تغییر چیدمان",
+      "unavailable": false,
+      "reason": ""
+    },
+    {
+      "id": "shortcut.redo",
+      "keys": "Ctrl+Y",
+      "label": "اعمال دوبارهٔ تغییر چیدمان",
+      "unavailable": true,
+      "reason": "در دسترس نیست — تغییری برای اعمال دوباره وجود ندارد"
+    },
+    {
+      "id": "shortcut.cut",
+      "keys": "Ctrl+X",
+      "label": "برش",
+      "unavailable": true,
+      "reason": "در دسترس نیست — ابتدا یک فعالیت را در جدول انتخاب کنید"
+    },
+    {
+      "id": "shortcut.copy",
+      "keys": "Ctrl+C",
+      "label": "کپی",
+      "unavailable": true,
+      "reason": "در دسترس نیست — ابتدا یک فعالیت را در جدول انتخاب کنید"
+    },
+    {
+      "id": "shortcut.paste",
+      "keys": "Ctrl+V",
+      "label": "چسباندن",
+      "unavailable": true,
+      "reason": "در دسترس نیست — ابتدا فعالیتی را کپی یا برش کنید؛ کلیپ‌بورد خالی است"
+    },
+    {
+      "id": "shortcut.delete",
+      "keys": "Del",
+      "label": "حذف فعالیت",
+      "unavailable": true,
+      "reason": "در دسترس نیست — ابتدا یک فعالیت را در جدول انتخاب کنید"
+    },
+    {
+      "id": "shortcut.insert",
+      "keys": "Ins",
+      "label": "درج فعالیت",
+      "unavailable": false,
+      "reason": ""
+    },
+    {
+      "id": "shortcut.find",
+      "keys": "Ctrl+F",
+      "label": "یافتن فعالیت‌ها",
+      "unavailable": false,
+      "reason": ""
+    },
+    {
+      "id": "shortcut.select-all",
+      "keys": "Ctrl+A",
+      "label": "انتخاب همهٔ فعالیت‌های نمایان",
+      "unavailable": false,
+      "reason": ""
+    },
+    {
+      "id": "shortcut.find-next",
+      "keys": "F3",
+      "label": "یافتن مورد بعدی",
+      "unavailable": true,
+      "reason": "در دسترس نیست — یافتن مورد بعدی به نتیجهٔ فیلتر جاری نیاز دارد"
+    },
+    {
+      "id": "shortcut.refresh-ctrl-r",
+      "keys": "Ctrl+R",
+      "label": "به‌روزرسانی داده‌های پروژه (Ctrl+R)",
+      "unavailable": true,
+      "reason": "در دسترس نیست — Ctrl+R در مرورگر برای بارگذاری دوباره رزرو شده است؛ از F5 یا فرمان به‌روزرسانی استفاده کنید"
+    },
+    {
+      "id": "shortcut.schedule",
+      "keys": "F9",
+      "label": "زمان‌بندی فعالیت‌ها",
+      "unavailable": false,
+      "reason": ""
+    },
+    {
+      "id": "shortcut.schedule-options",
+      "keys": "Shift+F9",
+      "label": "تنظیمات زمان‌بندی",
+      "unavailable": false,
+      "reason": ""
+    },
+    {
+      "id": "shortcut.leveling",
+      "keys": "F7",
+      "label": "تسطیح منابع",
+      "unavailable": true,
+      "reason": "در دسترس نیست — تسطیح منابع هنوز در این محیط کار در دسترس نیست"
+    },
+    {
+      "id": "shortcut.commit",
+      "keys": "F10",
+      "label": "ثبت تغییرات",
+      "unavailable": true,
+      "reason": "در دسترس نیست — ویرایش آماده‌ای برای ثبت وجود ندارد"
+    },
+    {
+      "id": "shortcut.expand-all",
+      "keys": "Ctrl+Num +",
+      "label": "بازکردن همهٔ باندهای WBS",
+      "unavailable": false,
+      "reason": ""
+    },
+    {
+      "id": "shortcut.collapse-all",
+      "keys": "Ctrl+Num -",
+      "label": "بستن همهٔ باندهای WBS",
+      "unavailable": false,
+      "reason": ""
+    }
+  ]
+}

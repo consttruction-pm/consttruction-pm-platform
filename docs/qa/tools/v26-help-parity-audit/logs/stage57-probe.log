@@ -1,0 +1,136 @@
+127.0.0.1 - [02/Dec/2026 09:57:47] "GET /preview/health HTTP/1.1" 200 829
+  download_channel_probe_setup: {"page":{"ok":true,"result":{}},"browser":n127.0.0.1 - [02/Dec/2026 09:57:49] "GET /preview/logi  login_button_text: {"label":"admin","found":"Project administrator مدیر پروژه\nPlanner","buttons":["Sign out"]}
+  documents_login: {"role":"admin","ok":true}
+  documents_register: {"opened":true,"status":"loaded","rows":[],"versionRows":[],"downloadButtons":[],"anchors":[],"apiRequests":4}
+  documents_create_form_filled: {"id":true,"title":true,"storage":true,"file":"assigned","valid":false,"firstInvalid":"document-hash"}
+  documents_hash_state: {"hashed":true,"expectedSha":"sha256:35bfb0913fec7b2cf22206294b31c87953e2d0049de9ac6522dfe374d7b7bb52","chosen":"Selected probe-evidence.pdf · 58 B · sha256:35bfb0913fec7b2cf22206294b31c87953e2d0049de9ac","hashField":"sha256:35bfb0913fec7b2cf22206294b31c87953e2d0049de9ac6522dfe374d7b7bb52","uploadDisabled":null,"submitLabel":"Create document"}
+  documents_after_create: {"rowPresent":false,"status":"loading","selected":"DOC-PROBE-MX5QV46T","notice":"Stored version 1 and verified sha256:35bfb0913fec…","versionRows":[],"downloadButtons":[]}
+  documents_product_download_click: {"rowSelectedForVersions":true,"buttonClicked":true,"filesBefore":["downloads.htm.crdownload"],"filesAfter":["downloads.htm (1).crdownload","downloads.htm.crdownload"],"downloadEvents":[]}
+  documents_after_download_click: {"notice":"The file operation did not complete. (DOCUMENT_CONTENT_HASH_MISSING)","noticeState":"error"}
+  blob_download_on_page_session: {"created":"clicked:probe-page-session.txt","landed":true,"dir":["probe-page-session.txt"]}
+  downloads_seen_via_cdp: {"count":14,"sample":[{"via":"Browser.downloadWillBegin","frameId":"D358CF0626B2A9044C200F9676D4A91B","guid":"b6776680-447b-4b7e-bc4b-9303e55a050b","url":"blob:http://127.0.0.1:4771/051d0771-ebeb-469d-a2e9-7ffd15973ca8","suggestedFilename":"probe-page-session.txt"},{"via":"Page.downloadWillBegin","frameId":"D358CF0626B2A9044C200F9676D4A91B","guid":"b6776680-447b-4b7e-bc4b-9303e55a050b","url":"blob:http://127.0.0.1:4771/051d0771-ebeb-469d-a2e9-7ffd15973ca8","suggestedFilename":"probe-page-session
+  blob_download_on_browser_session: {"endpoint":"ws://127.0.0.1:57199/devtools/browser/<id>","set":{"ok":true,"result":{}},"attempt":{"created":"clicked:probe-browser-session.txt","landed":true,"dir":["probe-browser-session.txt","probe-page-session.txt"]}}
+  writes_seen: {"writes":["POST http://127.0.0.1:4771/api/projects/preview-rps-01/open","POST http://127.0.0.1:4771/api/projects/preview-rps-01/open","POST http://127.0.0.1:4771/api/projects/preview-rps-01/documents","POST http://127.0.0.1:4771/api/projects/preview-rps-01/documents/DOC-PROBE-MX5QV46T/content?expected_revision=1&content_type=application%2Fpdf&filename=probe-evidence.pdf&idempotency_key=cafe0217-a159-4fff-8971-22ffc03bb752"]}
+  exceptions: {"count":0,"sample":[]}
+  artifacts: {"outDir":"C:\\Users\\SAAM FF\\Documents\\Qoder\\2026-12-01\\23d99f44\\repo\\apps\\web\\e2e\\artifacts\\stage57","downloadsDir":"C:\\Users\\SAAM FF\\Documents\\Qoder\\2026-12-01\\23d99f44\\repo\\apps\\web\\e2e\\artifacts\\stage57\\downloads","exists":true}
+done -> C:\Users\SAAM FF\Documents\Qoder\2026-12-01\23d99f44\repo\apps\web\e2e\artifacts\stage57/needs-review.json
+.0.1 - [02/Dec/2026 09:57:51] "GET /api/projects/preview-rps-01/p6/resource-capacities HTTP/1.1" 200 412
+127.0.0.1 - [02/Dec/2026 09:57:51] "GET /api/projects/preview-rps-01/p6/formula-columns HTTP/1.1" 200 192
+127.0.0.1 - [02/Dec/2026 09:57:51] "GET /api/v1/schedule/code-reference HTTP/1.1" 200 38633
+127.0.0.1 - [02/Dec/2026 09:57:51] "GET /api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW HTTP/1.1" 200 846
+127.0.0.1 - [02/Dec/2026 09:57:51] "GET /api/projects/preview-rps-01/p6/schedule/settings HTTP/1.1" 200 686
+127.0.0.1 - [02/Dec/2026 09:57:51] "GET /api/projects/preview-rps-01/p6/calendars HTTP/1.1" 200 664
+127.0.0.1 - [02/Dec/2026 09:57:51] "GET /api/projects/preview-rps-01/p6/schedule/settings HTTP/1.1" 200 686
+127.0.0.1 - [02/Dec/2026 09:57:51] "GET /api/projects/preview-rps-01/p6/calendars HTTP/1.1" 200 664
+127.0.0.1 - [02/Dec/2026 09:57:51] "GET /api/projects/preview-rps-01/p6/formula-columns HTTP/1.1" 200 192
+127.0.0.1 - [02/Dec/2026 09:57:51] "GET /api/projects/preview-rps-01/p6/resource-capacities HTTP/1.1" 200 412
+127.0.0.1 - [02/Dec/2026 09:57:51] "GET /api/projects/preview-rps-01/p6/schedule/settings HTTP/1.1" 200 686
+127.0.0.1 - [02/Dec/2026 09:57:51] "GET /api/projects/preview-rps-01/p6/calendars HTTP/1.1" 200 664
+127.0.0.1 - [02/Dec/2026 09:57:51] "GET /api/projects/preview-rps-01/p6/formula-columns HTTP/1.1" 200 192
+127.0.0.1 - [02/Dec/2026 09:57:51] "GET /api/projects/preview-rps-01/p6/resource-capacities HTTP/1.1" 200 412
+127.0.0.1 - [02/Dec/2026 09:57:51] "GET /api/projects/preview-rps-01/p6/schedule/settings HTTP/1.1" 200 686
+127.0.0.1 - [02/Dec/2026 09:57:51] "GET /api/projects/preview-rps-01/p6/calendars HTTP/1.1" 200 664
+127.0.0.1 - [02/Dec/2026 09:57:51] "GET /api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW HTTP/1.1" 200 846
+127.0.0.1 - [02/Dec/2026 09:57:51] "GET /api/projects/preview-rps-01/p6/schedule/settings HTTP/1.1" 200 686
+127.0.0.1 - [02/Dec/2026 09:57:51] "GET /api/projects/preview-rps-01/p6/calendars HTTP/1.1" 200 664
+127.0.0.1 - [02/Dec/2026 09:57:51] "GET /api/projects/preview-rps-01/p6/formula-columns HTTP/1.1" 200 192
+127.0.0.1 - [02/Dec/2026 09:57:51] "GET /api/projects/preview-rps-01/p6/resource-capacities HTTP/1.1" 200 412
+127.0.0.1 - [02/Dec/2026 09:57:51] "GET /api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW HTTP/1.1" 200 846
+127.0.0.1 - [02/Dec/2026 09:57:52] "GET /api/projects/preview-rps-01/p6/schedule/settings HTTP/1.1" 200 686
+127.0.0.1 - [02/Dec/2026 09:57:52] "GET /api/projects/preview-rps-01/p6/calendars HTTP/1.1" 200 664
+127.0.0.1 - [02/Dec/2026 09:57:52] "GET /api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions HTTP/1.1" 200 53
+127.0.0.1 - [02/Dec/2026 09:57:52] "GET /api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW HTTP/1.1" 200 846
+127.0.0.1 - [02/Dec/2026 09:57:52] "GET /api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions HTTP/1.1" 200 53
+127.0.0.1 - [02/Dec/2026 09:57:52] "GET /api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions HTTP/1.1" 200 53
+127.0.0.1 - [02/Dec/2026 09:57:52] "GET /api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW HTTP/1.1" 200 846
+127.0.0.1 - [02/Dec/2026 09:57:52] "GET /api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions HTTP/1.1" 200 53
+127.0.0.1 - [02/Dec/2026 09:57:52] "GET /api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions HTTP/1.1" 200 53
+127.0.0.1 - [02/Dec/2026 09:57:52] "GET /api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW HTTP/1.1" 200 846
+127.0.0.1 - [02/Dec/2026 09:57:52] "GET /api/projects/preview-rps-01/p6/schedule/settings HTTP/1.1" 200 686
+127.0.0.1 - [02/Dec/2026 09:57:52] "GET /api/projects/preview-rps-01/p6/calendars HTTP/1.1" 200 664
+127.0.0.1 - [02/Dec/2026 09:57:52] "GET /api/projects/preview-rps-01/p6/formula-columns HTTP/1.1" 200 192
+127.0.0.1 - [02/Dec/2026 09:57:52] "GET /api/projects/preview-rps-01/p6/resource-capacities HTTP/1.1" 200 412
+127.0.0.1 - [02/Dec/2026 09:57:52] "GET /api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions HTTP/1.1" 200 53
+127.0.0.1 - [02/Dec/2026 09:57:52] "GET /api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW HTTP/1.1" 200 846
+127.0.0.1 - [02/Dec/2026 09:57:52] "GET /api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions HTTP/1.1" 200 53
+127.0.0.1 - [02/Dec/2026 09:57:53] "GET /preview/login?next=%2Fapp%3Fview%3Dlive HTTP/1.1" 200 1306
+127.0.0.1 - [02/Dec/2026 09:57:53] "POST /preview/logout HTTP/1.1" 303 0
+127.0.0.1 - [02/Dec/2026 09:57:53] "GET /preview/login?next=%2Fapp%3Fview%3Dlive HTTP/1.1" 200 2074
+127.0.0.1 - [02/Dec/2026 09:57:53] "POST /preview/login HTTP/1.1" 303 0
+127.0.0.1 - [02/Dec/2026 09:57:53] "GET /app?view=live HTTP/1.1" 200 1457
+127.0.0.1 - [02/Dec/2026 09:57:53] "GET /api/session HTTP/1.1" 200 135
+127.0.0.1 - [02/Dec/2026 09:57:53] "GET /api/projects HTTP/1.1" 200 814
+127.0.0.1 - [02/Dec/2026 09:57:53] "GET /api/shared-projects HTTP/1.1" 200 15
+127.0.0.1 - [02/Dec/2026 09:57:53] "GET /api/projects HTTP/1.1" 200 814
+127.0.0.1 - [02/Dec/2026 09:57:53] "POST /api/projects/preview-rps-01/open HTTP/1.1" 200 141
+127.0.0.1 - [02/Dec/2026 09:57:54] "GET /api/v2/workspace/control-room/read HTTP/1.1" 200 2684
+127.0.0.1 - [02/Dec/2026 09:57:54] "GET /api/projects/preview-rps-01/p6/calendars HTTP/1.1" 200 664
+127.0.0.1 - [02/Dec/2026 09:57:54] "GET /api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/snapshot HTTP/1.1" 200 616
+127.0.0.1 - [02/Dec/2026 09:57:54] "GET /api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/day-facts HTTP/1.1" 200 312
+127.0.0.1 - [02/Dec/2026 09:57:54] "GET /api/projects/preview-rps-01/p6/fields/p6-field-registry.v1 HTTP/1.1" 200 818
+127.0.0.1 - [02/Dec/2026 09:57:54] "GET /api/projects/preview-rps-01/p6/layouts/project/activity HTTP/1.1" 200 613
+127.0.0.1 - [02/Dec/2026 09:57:54] "GET /cubi-assistant-avatar.svg HTTP/1.1" 200 4911
+127.0.0.1 - [02/Dec/2026 09:57:54] "GET /cubi-platform-logo-primary.svg HTTP/1.1" 200 37264
+127.0.0.1 - [02/Dec/2026 09:57:54] "GET /api/projects/preview-rps-01/p6/layouts/project/activity/revisions HTTP/1.1" 200 669
+127.0.0.1 - [02/Dec/2026 09:57:54] "GET /api/projects/preview-rps-01/p6/resource-capacities HTTP/1.1" 200 412
+127.0.0.1 - [02/Dec/2026 09:57:54] "GET /api/projects/preview-rps-01/p6/formula-columns HTTP/1.1" 200 192
+127.0.0.1 - [02/Dec/2026 09:57:54] "GET /api/v1/schedule/code-reference HTTP/1.1" 200 38633
+127.0.0.1 - [02/Dec/2026 09:57:54] "GET /api/projects/preview-rps-01 HTTP/1.1" 200 708
+127.0.0.1 - [02/Dec/2026 09:57:54] "GET /api/projects/preview-rps-01/p6/cost-accounts HTTP/1.1" 200 64
+127.0.0.1 - [02/Dec/2026 09:57:54] "GET /api/projects/preview-rps-01/p6/schedule/settings HTTP/1.1" 200 686
+127.0.0.1 - [02/Dec/2026 09:57:55] "GET /api/projects/preview-rps-01/p6/baselines HTTP/1.1" 200 56
+127.0.0.1 - [02/Dec/2026 09:57:55] "GET /api/projects/preview-rps-01/p6/formula-columns HTTP/1.1" 200 192
+127.0.0.1 - [02/Dec/2026 09:57:55] "GET /api/v1/schedule/code-reference HTTP/1.1" 200 38633
+127.0.0.1 - [02/Dec/2026 09:57:55] "GET /api/projects/preview-rps-01/p6/resource-capacities HTTP/1.1" 200 412
+127.0.0.1 - [02/Dec/2026 09:57:55] "GET /api/projects/preview-rps-01/p6/resource-assignment-periods HTTP/1.1" 200 59
+127.0.0.1 - [02/Dec/2026 09:57:55] "GET /api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW HTTP/1.1" 200 846
+127.0.0.1 - [02/Dec/2026 09:57:55] "GET /api/projects/preview-rps-01/p6/schedule/settings HTTP/1.1" 200 686
+127.0.0.1 - [02/Dec/2026 09:57:55] "GET /api/projects/preview-rps-01/p6/calendars HTTP/1.1" 200 664
+127.0.0.1 - [02/Dec/2026 09:57:55] "GET /api/projects/preview-rps-01/p6/formula-columns HTTP/1.1" 200 192
+127.0.0.1 - [02/Dec/2026 09:57:55] "GET /api/projects/preview-rps-01/p6/resource-capacities HTTP/1.1" 200 412
+127.0.0.1 - [02/Dec/2026 09:57:55] "GET /api/v1/schedule/code-reference HTTP/1.1" 200 38633
+127.0.0.1 - [02/Dec/2026 09:57:55] "GET /api/projects/preview-rps-01/p6/schedule/settings HTTP/1.1" 200 686
+127.0.0.1 - [02/Dec/2026 09:57:55] "GET /api/projects/preview-rps-01/p6/calendars HTTP/1.1" 200 664
+127.0.0.1 - [02/Dec/2026 09:57:55] "GET /api/projects/preview-rps-01/p6/formula-columns HTTP/1.1" 200 192
+127.0.0.1 - [02/Dec/2026 09:57:55] "GET /api/projects/preview-rps-01/p6/resource-capacities HTTP/1.1" 200 412
+127.0.0.1 - [02/Dec/2026 09:57:55] "GET /api/projects/preview-rps-01/p6/schedule/settings HTTP/1.1" 200 686
+127.0.0.1 - [02/Dec/2026 09:57:55] "GET /api/projects/preview-rps-01/p6/calendars HTTP/1.1" 200 664
+127.0.0.1 - [02/Dec/2026 09:57:55] "GET /api/projects/preview-rps-01/p6/formula-columns HTTP/1.1" 200 192
+127.0.0.1 - [02/Dec/2026 09:57:55] "GET /api/projects/preview-rps-01/p6/resource-capacities HTTP/1.1" 200 412
+127.0.0.1 - [02/Dec/2026 09:57:55] "GET /api/projects/preview-rps-01/p6/schedule/settings HTTP/1.1" 200 686
+127.0.0.1 - [02/Dec/2026 09:57:55] "GET /api/projects/preview-rps-01/p6/calendars HTTP/1.1" 200 664
+127.0.0.1 - [02/Dec/2026 09:57:55] "GET /api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW HTTP/1.1" 200 846
+127.0.0.1 - [02/Dec/2026 09:57:56] "GET /api/projects/preview-rps-01/p6/schedule/settings HTTP/1.1" 200 686
+127.0.0.1 - [02/Dec/2026 09:57:56] "GET /api/projects/preview-rps-01/p6/calendars HTTP/1.1" 200 664
+127.0.0.1 - [02/Dec/2026 09:57:56] "GET /api/projects/preview-rps-01/p6/resource-capacities HTTP/1.1" 200 412
+127.0.0.1 - [02/Dec/2026 09:57:56] "GET /api/projects/preview-rps-01/p6/formula-columns HTTP/1.1" 200 192
+127.0.0.1 - [02/Dec/2026 09:57:56] "GET /api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions HTTP/1.1" 200 53
+127.0.0.1 - [02/Dec/2026 09:57:56] "GET /api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW HTTP/1.1" 200 846
+127.0.0.1 - [02/Dec/2026 09:57:56] "GET /api/projects/preview-rps-01/p6/schedule/settings HTTP/1.1" 200 686
+127.0.0.1 - [02/Dec/2026 09:57:56] "GET /api/projects/preview-rps-01/p6/calendars HTTP/1.1" 200 664
+127.0.0.1 - [02/Dec/2026 09:57:56] "GET /api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions HTTP/1.1" 200 53
+127.0.0.1 - [02/Dec/2026 09:57:56] "GET /api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW HTTP/1.1" 200 846
+127.0.0.1 - [02/Dec/2026 09:57:56] "GET /api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions HTTP/1.1" 200 53
+127.0.0.1 - [02/Dec/2026 09:57:56] "GET /api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW HTTP/1.1" 200 846
+127.0.0.1 - [02/Dec/2026 09:57:56] "GET /api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions HTTP/1.1" 200 53
+127.0.0.1 - [02/Dec/2026 09:57:56] "GET /api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW HTTP/1.1" 200 846
+127.0.0.1 - [02/Dec/2026 09:57:56] "GET /api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions HTTP/1.1" 200 53
+127.0.0.1 - [02/Dec/2026 09:57:56] "GET /api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions HTTP/1.1" 200 53
+127.0.0.1 - [02/Dec/2026 09:57:57] "GET /api/projects/preview-rps-01/p6/schedule/settings HTTP/1.1" 200 686
+127.0.0.1 - [02/Dec/2026 09:57:57] "GET /api/projects/preview-rps-01/p6/calendars HTTP/1.1" 200 664
+127.0.0.1 - [02/Dec/2026 09:57:57] "GET /api/projects/preview-rps-01/documents HTTP/1.1" 200 41
+127.0.0.1 - [02/Dec/2026 09:57:57] "GET /api/projects/preview-rps-01/p6/formula-columns HTTP/1.1" 200 192
+127.0.0.1 - [02/Dec/2026 09:57:57] "GET /api/projects/preview-rps-01/p6/resource-capacities HTTP/1.1" 200 412
+127.0.0.1 - [02/Dec/2026 09:57:57] "GET /api/projects/preview-rps-01/p6/calendars/CUBI-RPS-CAL/1/exceptions HTTP/1.1" 200 53
+127.0.0.1 - [02/Dec/2026 09:57:57] "GET /api/projects/preview-rps-01/p6/resource-capacities/RPS-CIVIL-CREW HTTP/1.1" 200 846
+127.0.0.1 - [02/Dec/2026 09:58:00] "POST /api/projects/preview-rps-01/documents HTTP/1.1" 200 373
+127.0.0.1 - [02/Dec/2026 09:58:01] "GET /api/projects/preview-rps-01/documents HTTP/1.1" 200 414
+127.0.0.1 - [02/Dec/2026 09:58:01] "GET /api/projects/preview-rps-01/documents/DOC-PROBE-MX5QV46T/history HTTP/1.1" 200 198
+127.0.0.1 - [02/Dec/2026 09:58:01] "POST /api/projects/preview-rps-01/documents/DOC-PROBE-MX5QV46T/content?expected_revision=1&content_type=application%2Fpdf&filename=probe-evidence.pdf&idempotency_key=cafe0217-a159-4fff-8971-22ffc03bb752 HTTP/1.1" 201 684
+127.0.0.1 - [02/Dec/2026 09:58:01] "GET /api/projects/preview-rps-01/documents HTTP/1.1" 200 495
+127.0.0.1 - [02/Dec/2026 09:58:01] "GET /api/projects/preview-rps-01/documents/DOC-PROBE-MX5QV46T/history HTTP/1.1" 200 386
+127.0.0.1 - [02/Dec/2026 09:58:01] "GET /api/projects/preview-rps-01/documents/DOC-PROBE-MX5QV46T/content/versions HTTP/1.1" 200 530
+127.0.0.1 - [02/Dec/2026 09:58:01] "GET /api/projects/preview-rps-01/documents/DOC-PROBE-MX5QV46T/history HTTP/1.1" 200 386
+127.0.0.1 - [02/Dec/2026 09:58:03] "GET /api/projects/preview-rps-01/documents/DOC-PROBE-MX5QV46T/content/1 HTTP/1.1" 200 58
+127.0.0.1 - [02/Dec/2026 09:58:03] "GET /api/projects/preview-rps-01/documents/DOC-PROBE-MX5QV46T/content/1 HTTP/1.1" 200 58
+    probe exit=0

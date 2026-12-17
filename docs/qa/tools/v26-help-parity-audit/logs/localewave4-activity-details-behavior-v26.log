@@ -1,0 +1,43 @@
+
+[01] the pane exposes seventeen tabs in the canonical order with one materialized panel
+  captured activity-details-behavior-v26\01-tabs-en-1440.png
+  PASS 01
+
+[02] the pane follows the selected activity and shows its authoritative values
+  captured activity-details-behavior-v26\02-selection-a100-en-1440.png
+  PASS 02
+
+[03] previous and next navigation moves the selection and keeps the pane content in sync
+  captured activity-details-behavior-v26\03-navigation-en-1440.png
+  PASS 03
+
+[04] every data tab settles into rows or an explicit notice, never an empty claim
+  captured activity-details-behavior-v26\04-data-tabs-en-1440.png
+  PASS 04
+
+[05] switching tabs keeps the grid scroll position and the active tab survives a reload
+  captured activity-details-behavior-v26\05-active-tab-reload-en-1440.png
+  PASS 05
+
+[06] Customize Tabs moves, removes, guards the last tab, applies and cancels
+  captured activity-details-behavior-v26\06-customize-en-1440.png
+  PASS 06
+
+[07] Details visibility is scoped per window and never leaks into another window
+  captured activity-details-behavior-v26\07-visibility-project-visible-en-1440.png
+  captured activity-details-behavior-v26\07-visibility-activities-hidden-en-1440.png
+  PASS 07
+
+[08] the tab strip is roving-focus accessible and arrow keys are recorded as a known gap
+  captured activity-details-behavior-v26\08-keyboard-en-1440.png
+  PASS 08
+
+[09] fa/RTL at 1280x720 localizes the tabs and Customize dialog without overflow
+  captured activity-details-behavior-v26\09-details-fa-rtl-1280.png
+  PASS 09
+
+[10] en/LTR at 1920x1080 keeps one tab row and a readable Details pane
+  captured activity-details-behavior-v26\10-details-en-1920.png
+  PASS 10
+
+ALL 10 SCENARIOS PASS · 11 screenshots · known gaps: 1

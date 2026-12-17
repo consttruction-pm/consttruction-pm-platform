@@ -1,0 +1,32 @@
+# PRO-004 full Python suite on the combined tree, 22 disjoint pytest processes.
+# Finished 05:45:48Z on 2026-12-12; the 22 result lines span 04:32:15Z to 05:45:48Z (4413 s of wall clock), and the chunks themselves sum to 4392.18 s of pytest time run one at a time.
+# Head at collection: 2e2bd038d76c7f53bba42384a569717d29537723
+# File list: git ls-files tests | grep -E '\.py$' | grep -E '(^|/)test_' | sort -> 842 files; split -l 40 -> 22 chunks
+# Provenance printed by every chunk's interpreter: C:\Users\SAAM FF\Documents\GitHub\cubi-util002c\src\construction_pm
+# The full -q transcripts (~4.4 MB) stay in the unit scratch directory; this digest is what the figures in summary.md, the ledger and the PR body are read from.
+
+TOTAL  passed=8176  skipped=394  subtests_passed=17  failed_chunks=0  FAILED_or_ERROR_lines=0  files=842  unique_files=842  duplicates=0
+
+chunk  rc  files  failed_or_error_lines  bytes  finished_utc  verbatim pytest summary
+    1  0     40                     0      351  04:32:15  245 passed in 81.94s (0:01:21)
+    2  0     40                     0      273  04:32:40  138 passed, 19 skipped in 20.66s
+    3  0     40                     0      273  04:33:12  129 passed, 84 skipped in 25.05s
+    4  0     40                     0      192  04:34:02  25 passed, 76 skipped in 39.69s
+    5  0     40                     0      192  04:34:49  40 passed, 93 skipped in 36.16s
+    6  0     40                     0      433  04:35:43  310 passed, 29 skipped in 50.86s
+    7  0     40                     0      180  04:35:55  134 passed in 9.85s
+    8  0     40                     0      581  04:36:17  434 passed in 19.40s
+    9  0     40                     0     1619  04:36:59  894 passed, 3 skipped, 1 warning in 38.25s
+   10  0     40                     0      845  04:57:04  645 passed, 29 skipped in 1199.59s (0:19:59)
+   11  0     40                     0     1529  04:59:19  508 passed, 3 warnings in 129.24s (0:02:09)
+   12  0     40                     0      512  05:01:59  404 passed in 150.44s (0:02:30)
+   13  0     40                     0     1354  05:05:03  585 passed, 2 skipped, 12 warnings, 17 subtests passed in 180.96s (0:03:00)
+   14  0     40                     0     1961  05:07:15  629 passed, 1 skipped, 6 warnings in 128.50s (0:02:08)
+   15  0     40                     0     1344  05:08:02  344 passed, 6 skipped, 2 warnings in 44.58s
+   16  0     40                     0      523  05:13:45  429 passed, 1 skipped in 339.48s (0:05:39)
+   17  0     40                     0      976  05:14:15  263 passed, 33 skipped, 1 warning in 26.73s
+   18  0     40                     0      352  05:21:39  251 passed in 441.03s (0:07:21)
+   19  0     40                     0      843  05:35:32  704 passed, 1 skipped in 827.09s (0:13:47)
+   20  0     40                     0      763  05:41:39  582 passed, 5 skipped in 360.01s (0:06:00)
+   21  0     40                     0    12367  05:45:45  480 passed, 11 skipped, 8 warnings in 241.79s (0:04:01)
+   22  0      2                     0      109  05:45:47  3 passed, 1 skipped in 0.88s

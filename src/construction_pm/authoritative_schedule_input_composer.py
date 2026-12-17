@@ -27,6 +27,7 @@ from .p6_resource_assignment_repository import (
     P6ResourceAssignmentPeriodRepository,
     P6ResourceAssignmentRepository,
 )
+from .p6_time_periods import P6TimePeriodPolicy, settings_or_defaults
 from .project_schedule_settings_repository import (
     ProjectScheduleSettings,
     ProjectScheduleSettingsPersistenceError,
@@ -82,6 +83,7 @@ class AuthoritativeScheduleInputComposer:
         resource_assignment_repository: P6ResourceAssignmentRepository,
         resource_period_repository: P6ResourceAssignmentPeriodRepository,
         project_schedule_settings_repository: ProjectScheduleSettingsRepository,
+        time_periods_policy: P6TimePeriodPolicy | None = None,
         wbs_repository: WBSMasterRepository | None = None,
     ) -> None:
         self.activity_repository = activity_repository
@@ -93,6 +95,7 @@ class AuthoritativeScheduleInputComposer:
         self.resource_assignment_repository = resource_assignment_repository
         self.resource_period_repository = resource_period_repository
         self.project_schedule_settings_repository = project_schedule_settings_repository
+        self.time_periods_policy = time_periods_policy
         self.wbs_repository = wbs_repository
 
     @staticmethod
@@ -201,6 +204,40 @@ class AuthoritativeScheduleInputComposer:
         if not value.is_finite() or value <= 0:
             raise ScheduleInputCompositionError("INVALID_CALENDAR_HOURS_PER_DAY")
         return value
+
+    def _hours_per_day_for_rate(
+        self, scope: BackendScope, assignment: object
+    ) -> Decimal | None:
+        """The hours-per-day a non-daily assignment rate converts through.
+
+        G57530-01 §4 p. 39 ("Set default workhours") gives the administrator two
+        modes on the Time Periods tab, and G57535-02 p. 694 states each as an
+        absolute. Marked: P6 "converts and stores units and durations using the Hours
+        per Time Period settings defined in each activity's or resource's assigned
+        calendar" - which is this class's existing behaviour, including that an
+        assignment with no versioned calendar leaves the factor unresolved rather than
+        borrowing the tab's number. Cleared: P6 "always use[s] the Hours per Time
+        Period settings you specify on this tab" - so the tab answers and the
+        calendar is not read at all. Exactly one source is consulted per mode.
+        """
+        periods = settings_or_defaults(
+            self.time_periods_policy, scope.tenant_id, scope.project_id
+        )
+        if not periods.use_assigned_calendar_hours:
+            # The tab answers on its own: the calendar is not consulted, so a
+            # calendar-less assignment still converts in this mode.
+            return periods.resolve_hours_per_day(None)
+        calendar_id = getattr(assignment, "calendar_id", None)
+        calendar_version = getattr(assignment, "calendar_version", None)
+        if not isinstance(calendar_id, str) or not calendar_id.strip():
+            return None
+        if not isinstance(calendar_version, str) or not calendar_version.strip():
+            return None
+        return periods.resolve_hours_per_day(
+            self._load_calendar_hours_per_day(
+                scope, calendar_id, calendar_version
+            )
+        )
 
     def _wbs_ancestry_map(
         self,
@@ -436,6 +473,26 @@ class AuthoritativeScheduleInputComposer:
                         "MILESTONE_RESOURCE_ASSIGNMENT_UNSUPPORTED:"
                         f"{item.activity_id}:{milestone_assignments[0].assignment_id}"
                     )
+            if raw_activity_type == ActivityType.WBS_SUMMARY.value:
+                # Help Ch.5, "Define activity types", printed page 6 of 68 (PDF page
+                # 200): "You cannot assign resources that drive activity dates to WBS
+                # summary activities." A WBS Summary's dates are the rollup of its
+                # members, so a driving assignment would silently compete with that
+                # rollup. A nondriving assignment is allowed through: it never drives
+                # dates, and it is ignored by leveling (Ch.6 index 302: "WBS Summary
+                # activities are ignored during the leveling process"). A NULL flag is
+                # not an assertion that the assignment drives, and the placement core
+                # refuses NULL on its own; nothing here coerces it into either value.
+                driving_on_summary = [
+                    assignment
+                    for assignment in assignments_by_activity.get(item.activity_id, [])
+                    if assignment.is_driving is True
+                ]
+                if driving_on_summary:
+                    raise ScheduleInputCompositionError(
+                        "WBS_SUMMARY_DRIVING_RESOURCE_UNSUPPORTED:"
+                        f"{item.activity_id}:{driving_on_summary[0].assignment_id}"
+                    )
             activity_wbs_id = item.wbs_id
             activity_wbs_ancestry: tuple[str, ...] = ()
             if activity_wbs_id is not None:
@@ -592,19 +649,11 @@ class AuthoritativeScheduleInputComposer:
                             assignment.remaining_units if in_progress else None
                         ),
                         calendar_hours_per_day=(
-                            self._load_calendar_hours_per_day(
-                                scope,
-                                assignment.calendar_id,
-                                assignment.calendar_version,
-                            )
+                            self._hours_per_day_for_rate(scope, assignment)
                             if (
                                 isinstance(assignment.units_per_time_period, str)
                                 and assignment.units_per_time_period.strip().lower()
                                 != "day"
-                                and isinstance(assignment.calendar_id, str)
-                                and assignment.calendar_id.strip()
-                                and isinstance(assignment.calendar_version, str)
-                                and assignment.calendar_version.strip()
                             )
                             else None
                         ),
@@ -753,6 +802,8 @@ class AuthoritativeScheduleInputComposer:
                         actual_finish=self._date_value(item.actual_finish, field_name="actual_finish", activity_id=item.activity_id),
                         remaining_duration=remaining_duration_value,
                         remaining_start=self._date_value(item.remaining_start, field_name="remaining_start", activity_id=item.activity_id),
+                        suspend_date=self._date_value(item.suspend_date, field_name="suspend_date", activity_id=item.activity_id),
+                        resume_date=self._date_value(item.resume_date, field_name="resume_date", activity_id=item.activity_id),
                         percent_complete=item.percent_complete,
                         percent_complete_type=item.percent_complete_type,
                         expected_finish=self._date_value(item.expected_finish, field_name="expected_finish", activity_id=item.activity_id),
@@ -832,6 +883,20 @@ class AuthoritativeScheduleInputComposer:
             ):
                 raise ScheduleInputCompositionError(
                     "LEVEL_OF_EFFORT_CONSTRAINT_UNSUPPORTED:"
+                    f"{constraint.activity_id}"
+                )
+            if (
+                activity_type_by_id.get(constraint.activity_id)
+                is ActivityType.WBS_SUMMARY
+            ):
+                # The same sentence of Help Ch.5, "Define activity types", printed page 6
+                # of 68 (PDF page 200): "You cannot apply constraints to Level of Effort
+                # and WBS Summary activities." p6_constraint_api refuses the write for
+                # both types already; this is the snapshot-side net, which is what keeps a
+                # summary row persisted before that rule from rolling up a date the
+                # reference product says cannot exist.
+                raise ScheduleInputCompositionError(
+                    "WBS_SUMMARY_CONSTRAINT_UNSUPPORTED:"
                     f"{constraint.activity_id}"
                 )
 

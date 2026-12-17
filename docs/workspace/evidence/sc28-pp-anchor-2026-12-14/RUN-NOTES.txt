@@ -1,0 +1,129 @@
+SC-28 evidence bundle — run record
+==================================
+
+tree          1cbb18702 (origin/main at branch creation, worktree cubi-line2-sc28) as the pristine side; the unit is
+              the diff from that commit to the branch tip. Two counts, because they answer different questions:
+              `git diff --shortstat 1cbb18702 HEAD` = 2415 insertions, 27 deletions over 32 files, of which 24 files
+              are this read-only evidence directory; `git diff --shortstat 1cbb18702 HEAD -- apps src tests
+              docs/audit/fix-log-scenario.md` = 112 insertions, 27 deletions over 8 changed files, and 31 of those
+              inserted lines are in the 7 code files, the remaining 81 being the register row.
+date          2026-12-14, runs between 16:20Z and 18:05Z
+interpreter   py -3 (3.13.9); checker docs/workspace/evidence/sc22-citation-pairing-2026-12-13/enumerate-cites3.py
+              blob 44f19d28547076451365882897fad689335732d1 — read, never modified, by every script here
+corpus        docs/reference/help/engineering-v26/pages.txt — 43,090 lines, booklet sizes present in footers
+              [3, 5, 6, 16, 18, 28, 31, 48, 49, 61, 66, 68, 79, 93, 187]; the cited booklet is the 61-page one
+              docs/reference/help/administration-v26/pages.txt — 4,401 lines, 78 footers, sizes
+              [1, 2, 3, 4, 5, 7, 9, 21, 25]
+
+command                                                  exit
+measure-pp-target-pages.py <tree> 61 22 25                  0  -> pp-pages-22-25.out
+measure-pp-target-pages.py <tree> 61 22 25 --full           0  -> pages-22-25-full.out
+inventory-pp-sites.py <tree> <out>                          0  -> inventory-pp-sites.out
+site-context.py <tree> <out>                                0  -> site-context.out
+verify-anchors.py <tree> <out> 1cbb18702                    0  -> verify-anchors.out, verify-anchors-final.out
+verify-negative.py <tree> <out> 1cbb18702                   1  -> verify-negative.out (1 = the plant was caught)
+prove-comment-only.py <tree> <out> 1cbb18702                0  -> prove-comment-only.out
+check-admin-cite.py <tree> <out>                            0  -> check-admin-cite.out
+local-ci-cheap.py <tree> <out> 1cbb18702                   0  -> local-ci-cheap.out
+count-singular-ranges.py <tree> <out>                       0  -> count-singular-ranges.out
+combined-gates.py <tree> <out> 1cbb18702 origin/main        0  -> combined-gates.out
+
+numbers the artifacts agree on
+  committed rule   34 files | 509 rows | 61 skipped mentions on the pristine tree, 76 once this register row exists
+                   (both from combined-gates.out, same 36-path selection, rows unchanged at 509 in both directions)
+  plural rule      34 files | 528 rows | 69 skipped on the pristine tree, 89 once this register row exists
+  rows only the plural rule reaches: 19 — 17 `pp.24-25`, 1 `pp.22-23` (both Engineering) and 1 `pp.43-51` (G57530-01)
+  after the anchors: 18/18 Engineering rows ANCHOR-AGREE, the G57530-01 row still NOT-IN-CORPUS by design
+  plural rule, code rows:  blind 287 -> 269, ANCHOR-AGREE 44 -> 62 (+18 and -18 are the same eighteen rows)
+  plural rule, all rows:   blind 365 -> 347, ANCHOR-AGREE 84 -> 102
+  shipped rule, code rows: blind 268 -> 268, ANCHOR-AGREE 44 -> 44, rows 363 -> 363, kind changes 0
+  drift +0/-0 rows, 0 rows added, 0 removed, 0 changed rows outside the tracked sites, selection identical True
+
+what the unit changed. Seven code files plus `docs/audit/fix-log-scenario.md`: 18 corpus addresses written into
+comments and docstrings next to the plural cites SC-27 made readable. `prove-comment-only.py` tests the claim that
+this is notation rather than behaviour — for the three Python files the AST is identical once docstrings are
+dropped, for the four TypeScript/JS files every non-whitespace character outside comments is identical, and for the
+register file the committed text is a byte-for-byte prefix of the working text. Eight controls accompany it, all
+caught: a planted `const x = 2`, a planted JS code change, an added JS comment that must survive as identical code,
+a planted template-literal text change that the comment stripper must not swallow, a planted Python code change that
+must survive docstring removal, a changed docstring that must not change the AST, a planted rewrite inside an
+existing register row, and a reordered register line.
+
+why the comparator's PASS is not vacuous. `verify-negative.py` copies the in-scope files to scratch, replaces one
+honest anchor with `corpus 15720-15800` — 69 lines further into the same sheet, so the plant is well-formed,
+resolvable, and wrong only about which pages those lines are on — and the row comes back ANCHOR-DISAGREE with its
+endpoints resolving to printed `p.26` and `p.27`. Exactly one row moves and the ANCHOR-AGREE census drops 102 -> 101,
+so the failure belongs to the planted anchor and not to the run. It exits 1 because 1 is what "caught" means here.
+
+why the plural rule is not committed. `inventory-pp-sites.py` and `verify-anchors.py` set `ck.CITE` at runtime and
+leave the checker file alone, so the shipped census stays 509 rows for every lane that quotes it. `git diff
+--name-only HEAD -- docs/workspace/evidence/sc22-citation-pairing-2026-12-13/enumerate-cites3.py` is empty on this
+branch.
+
+the 19th site. `tests/e2e_baseline_inactivation_witness.py:11` cites `G57530-01 §5 pp.43-51`. The administration
+extraction has no 51-page range to resolve: `check-admin-cite.out` lists the sizes its own footers print
+([1, 2, 3, 4, 5, 7, 9, 21, 25]), finds no 93-page booklet, and reports 0 corpus lines mentioning inactivate. The
+substance the witness asserts is present and located in the same artifact — `Baseline Types (P6 Professional Only)`
+at 2207, `Create a baseline type` at 2209, `Edit a baseline type` at 2228, `Delete a baseline type` at 2242, a third
+`Choose Admin, Admin Categories` step at 2244, contents entries at 177/179/181/183 naming printed pages 1 and 2 of the
+9-page booklet that holds those body lines. The row is therefore left NOT-IN-CORPUS and that file is not edited: it
+belongs to commit 436107571, another lane's closed unit.
+
+local CI legs that cost no RAM window. `local-ci-cheap.py` compiles every Python file the unit touches or adds with
+`compile()` rather than `ast.parse` (this lane learned that ast accepts what the compiler rejects), parses the
+modified `.mjs` with `node --check`, runs the two Python test files it edited with `PYTHONPATH` pinned to this
+checkout's `src`, and checks that each committed artifact is non-trivial: `tests/test_scenario_http_routes.py` 22
+passed in 90.01s, `tests/test_scenario_merge.py` 46 passed in 26.41s, 0 failures. The `apps/web` client legs are not
+run locally — `typecheck (apps/web)` runs the whole client suite and needs the RAM window — but CI ran that leg green
+on this branch's head (`ci-watch-<head>.txt` in the gate directory), so the gap is closed by the pipeline rather than
+claimed here. `local-ci-cheap.py` now takes the base ref for the same reason the other gates do: its target list is a
+`git diff`, and against `HEAD` after committing that list is empty while the script still prints PASS.
+
+reproduced after the commit, and one defect found while doing it. The gate scripts take the pristine side as an
+argument (`<tree> <out> [base-ref]`) for exactly this reason: once the unit is committed, `HEAD` carries the anchors
+too and the deltas would collapse to zero. Re-running against 1cbb18702 from the committed tree gives
+`verify-anchors-repro.out` and `verify-negative-repro.out`, which `cmp` reports byte-identical to the recorded
+`verify-anchors-final.out` and `verify-negative.out` — the numbers above are therefore reproducible from this branch
+rather than a transcript of a state that no longer exists.
+
+That check is what exposed the exception. The first post-commit `prove-comment-only` run exited 1 with
+`ABORT git show …RUN-NOTES.txt: exists on disk, but not in '1cbb18702'`, and reading the committed script showed why:
+it enumerated its targets with an unfiltered `git diff --name-only <ref>`, so files the unit *adds* entered the
+modified-file loop, where there is no "before" to compare. The recorded `prove-comment-only.out` in this directory had
+been produced by a locally patched copy that was never committed, so the artifact and the committed script disagreed —
+a reproduction claim that did not reproduce. The script now carries that split (`--diff-filter=M` for gated files,
+`--diff-filter=A` listed for the record), and both `prove-comment-only.out` and `prove-comment-only-repro.out` were
+regenerated from it: identical 4251-byte runs, 8 modified files passing their gates, 8 controls caught, and the 26
+files the unit adds named with their sizes, because an added file has no "before" and cannot participate in a
+notation gate.
+
+what is *not* in scope, counted. `count-singular-ranges.py` runs the committed pattern unmodified on the committed
+tree: 509 rows, 76 skipped mentions, and 38 rows that cite more than one page in the singular range form (37 in code,
+1 in this register) — `p.19-20` 11 rows, `p.21-22` 9, `p.112-114` 6, `p.112-113` 6, `p.20-21` 2, `p.113-114` 2,
+`p.19-21` 1. Only 3 of those 38 already carry an anchor the shipped rule accepts, and 14 name pages beyond the
+61-page booklet, which is why they belong to the booklet-identification unit rather than to this one.
+
+merged tree, measured before any merge happened. Main moved three commits after this branch was cut (1cbb18702 ->
+37eee7752), so `combined-gates.py` writes the tree a merge would produce with `git merge-tree --write-tree` — no branch,
+no commit, no push — and reports three things. Its own output names the three refs it measured, because this bundle is
+part of the diff it counts and the file totals therefore move with every commit here. Attribution: every branch path
+carries this branch's blob in the combined tree and every main path carries main's, with 0 overlap between the two
+file sets. Two runs, because main kept landing while this unit was under review: against `other = 37eee7752` main's
+delta was 6 files (2 markdown, 4 TSV); against `other = 7bd916635` (WS-009, #2459) it was 253 files across
+png/log/txt/md5/cjs/sh/json/md/mjs/css/ts/py. Both runs report 0 overlap with this bundle, and neither finds Python
+under `src/`, so this unit's two pytest legs import nothing main touched and carry unchanged while CI re-runs the
+client suite on the merged ref. Non-vacuity: the same comparison applied to a file main rewrote
+(`docs/audit/fix-log-commandbar.md` in the first run, `apps/web/e2e/page-setup-v26.mjs` in the second) comes back
+*different* from this branch's version — the equality report is a measurement, not a comparator that always says yes.
+Census: the committed checker run for real over both combined trees gives 34 files | 509 rows | 76 skipped, with a
+kind-by-kind verdict census identical to the branch tip's (ANCHOR-AGREE 84, AGREE 55, GROUP 24, NO-QUOTE 203,
+NOT-IN-CORPUS 143), which is what the register's 509-row figure rests on after landing. The run is repeated against
+the final pushed head from the gate directory before the merge, and the squash commit is then proved against that
+prediction by the landing proof rather than by this file.
+
+scratch lives outside the checkout. `verify-anchors.py` and `verify-negative.py` materialise their pristine tree
+(`base-tree`, from `git archive <base-ref>` of exactly the paths the checker's own `SUBS`/name rule selects) and
+planted tree under %LOCALAPPDATA%\cubi-gates\sc28-build\, never inside a worktree; override with SC28_SCRATCH. The row
+they scan is the same 36-path selection in both directions, which is what `selection identical: True` reports, and
+`combined-gates.py` archives that same 36-path set for the combined tree. The CI reading lives in the gate directory
+too (`ci-watch-<head>.txt`), not here, because it is a live log that changes until the pipeline settles.

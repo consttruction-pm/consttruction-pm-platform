@@ -1,0 +1,16 @@
+head=c146e3cbaea1e0d044153c12a5df3fa77a3609bf
+tree=2aededf38a8168ec92fd15f5e3db54781efebc29
+main_tip=59a3d1a29
+files=tests/test_migrations_summary_register.py tests/test_migrations_summarize_store.py tests/test_migrations_identity_account_columns.py tests/test_migrations_tracking_registers.py tests/test_summarize_postgres.py tests/test_postgres_administration_store.py tests/test_admin_general_options_v26.py tests/test_summarize_periods_v26.py
+=== cluster probe: which port answers, and whose cluster is it (2026-12-16T19:03:34Z) ===
+port=5433 alive=no OperationalError: connection failed: connection to server at "127.0.0.1", port 5433 fail
+port=5432 alive=yes as=cubi_e2e_test@cubi_e2e_test leftover_cubi_schemas=0
+chosen_dsn=postgresql://cubi_e2e_test@127.0.0.1:5432/cubi_e2e_test
+=== leg A: live DSN (2026-12-16T19:03:40Z) ===
+........................................................................ [ 39%]
+........................................................................ [ 79%]
+.....................................                                    [100%]
+181 passed in 944.29s (0:15:44)
+LEG_A_EXIT=0
+=== leg B: no DSN control (2026-12-16T19:19:36Z) ===
+ARCHIVED 2026-12-16T19:24Z - attempt 5 stopped on purpose. It was relaunched at 19:03:34Z because attempt 4 was believed to have been cut by the harness ten-minute cap; attempt 4 was in fact still running and finished green on the same head (see tools005-merge5-python.attempt4-green-on-c146e3cba.txt). With that known, attempt 5 added no verdict, and its leg A was still in progress with another line's full suite on the host, so it was stopped to keep a single RAM leg on the machine. Its own leg A reached the 79 percent row; the trailing python_done=0 in this file was written by attempt 4 by name and is not attempt 5's completion.

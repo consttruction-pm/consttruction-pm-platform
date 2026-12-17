@@ -4,6 +4,8 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Mapping
 
+from .application.authorization import ENGINEERING_READ_ROLES
+
 MAX_SAFE_REVISION = 9_007_199_254_740_991
 DEFAULT_MAX_DASHBOARD_PORTLETS = 12
 MAX_DASHBOARD_PORTLETS = 50
@@ -11,7 +13,13 @@ DEFAULT_MAX_ROWS_PER_PORTLET = 100
 MAX_ROWS_PER_PORTLET = 500
 DASHBOARD_GRID_COLUMNS = 12
 DASHBOARD_GRID_ROWS = 100
-ENTERPRISE_ROLES = frozenset({"enterprise_admin", "enterprise_user", "enterprise_viewer"})
+# A dashboard may be shared with an Engineering role (the one authority) and,
+# for stored rows written before CUBI-ARCH-ROLE-001, with a legacy Enterprise
+# token. The legacy names are accepted by the *writer* only; the view check
+# translates them through unified_roles.
+ENTERPRISE_ROLES = ENGINEERING_READ_ROLES | frozenset(
+    {"enterprise_admin", "enterprise_user", "enterprise_viewer"}
+)
 
 PORTFOLIO_CONTROL_SNAPSHOT = "portfolio-control-snapshot.v1"
 PORTFOLIO_DECISION = "portfolio-decision.v1"

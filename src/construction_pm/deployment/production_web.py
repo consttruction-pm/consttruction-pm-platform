@@ -24,6 +24,11 @@ from pathlib import Path
 from typing import Any, Callable, Iterable, Mapping
 from urllib.parse import parse_qs, quote, unquote, urlencode, urlsplit
 
+from ..application.authorization import (
+    ENGINEERING_READ_ROLES,
+    PLATFORM_OWNER_ROLE,
+    unified_roles,
+)
 from ..identity_session import (
     CSRF_COOKIE_NAME,
     CSRF_HEADER_NAME,
@@ -59,10 +64,18 @@ CUBI_ENTERPRISE_PREFIX = CUBI_PATH + "/enterprise"
 # Administration document (/admin); every other authenticated account is sent
 # back to the Personal Workbench, where the environment is chosen.
 PLATFORM_OWNER_ROLE = "global_admin"
-ENTERPRISE_ACCESS_ROLES = frozenset(
+# One role authority (CUBI-ARCH-ROLE-001): an Engineering role is the Enterprise
+# entitlement. The legacy enterprise_* names stay accepted for stored sessions
+# and are translated by unified_roles.
+ENTERPRISE_ACCESS_ROLES = ENGINEERING_READ_ROLES | frozenset(
     {"enterprise_admin", "enterprise_user", "enterprise_viewer", PLATFORM_OWNER_ROLE}
 )
 API_PREFIX = "/api/"
+# §9: the CUBI authorization server. The grant endpoints live under ``/api`` like
+# every other surface, but the RFC 8414 metadata document is fixed at the issuer
+# root, so it cannot be moved inside the API namespace.
+OAUTH_API_PREFIX = "/api/oauth/"
+OAUTH_METADATA_PATH = "/.well-known/oauth-authorization-server"
 LOGIN_BODY_LIMIT = 8_192
 API_BODY_LIMIT = 1_048_576
 
@@ -375,6 +388,7 @@ class ProductionWebApp:
         secure_cookies: bool,
         readiness: Callable[[], Mapping[str, object]],
         ip_secret: str | None = None,
+        oauth_enabled: bool = False,
     ) -> None:
         if not _origin_is_acceptable(public_origin):
             raise ValueError("PUBLIC_ORIGIN_MUST_BE_HTTPS")
@@ -384,6 +398,11 @@ class ProductionWebApp:
         self.public_origin = public_origin.rstrip("/")
         self.secure_cookies = secure_cookies
         self.readiness = readiness
+        # The authorization server answers connector clients that send no browser
+        # Origin, so it needs a dispatch branch of its own. A deployment that wires
+        # no OAuth service keeps the flag off and gets a named refusal instead of
+        # opening that branch.
+        self.oauth_enabled = oauth_enabled
         # Use the identity secret the service actually verifies with; the
         # environment fallback only exists for callers that construct the
         # service directly.
@@ -413,7 +432,15 @@ class ProductionWebApp:
             environ = dict(environ)
             environ["PATH_INFO"] = path
         if rewritten is not None:
-            path = "/api/" + rewritten[0].lstrip("/")
+            inner = rewritten[0].lstrip("/")
+            # The RFC 8414 metadata document is fixed at the issuer root, so a
+            # rewrite naming a well-known path restores that path instead of
+            # nesting it under /api.
+            path = (
+                "/" + inner
+                if inner.startswith(".well-known/")
+                else "/api/" + inner
+            )
             environ = dict(environ)
             environ["PATH_INFO"] = path
             environ["QUERY_STRING"] = "&".join(
@@ -474,6 +501,17 @@ class ProductionWebApp:
             return self._logout(environ)
         if path == "/api/account/password" and method == "POST":
             return self._change_password(environ)
+        if path == OAUTH_METADATA_PATH or path.startswith(OAUTH_API_PREFIX):
+            if not self.oauth_enabled:
+                return _json(404, {"code": "OAUTH_SURFACE_DISABLED"}, cache="no-store")
+            # The browser Origin check cannot apply here: a native connector posts
+            # its code exchange with no Origin and no Referer, and the same-origin
+            # consent form posts a body rather than the CSRF header. The family
+            # answers both safely on its own -- it requires the double-submit CSRF
+            # token on the consent call and a client credential or a live session on
+            # every other state-changing call -- so the transport gate is skipped
+            # rather than the protection.
+            return self._api(method, path, environ, browser_gate=False)
         if path.startswith(API_PREFIX):
             return self._api(method, path, environ)
         if path in (ENTERPRISE_PATH, ENTERPRISE_PATH + "/"):
@@ -522,7 +560,11 @@ class ProductionWebApp:
             return _json(400, {"code": "LOGIN_REQUEST_INVALID"}, cache="no-store")
         if not isinstance(payload, dict):
             return _json(400, {"code": "LOGIN_REQUEST_INVALID"}, cache="no-store")
-        email = payload.get("username", payload.get("email"))
+        # ``dict.get(key, default)`` only consults the default when the key is
+        # *absent*, so a body that carries "username": null (an empty form field
+        # serialized by a JSON client) used to reject an account that does have an
+        # email. Admin-created E2E accounts on production have no username at all.
+        email = payload.get("username") or payload.get("email")
         password = payload.get("password")
         if not isinstance(email, str) or not isinstance(password, str):
             return _json(400, {"code": "LOGIN_REQUEST_INVALID"}, cache="no-store")
@@ -694,9 +736,14 @@ class ProductionWebApp:
         )
 
     def _api(
-        self, method: str, path: str, environ: Mapping[str, Any]
+        self,
+        method: str,
+        path: str,
+        environ: Mapping[str, Any],
+        *,
+        browser_gate: bool = True,
     ) -> tuple[int, list[tuple[str, str]], bytes]:
-        if method not in {"GET", "HEAD", "OPTIONS"}:
+        if browser_gate and method not in {"GET", "HEAD", "OPTIONS"}:
             if not self._origin_allowed(environ):
                 return _json(403, {"code": "CSRF_ORIGIN_MISMATCH"}, cache="no-store")
             cookies = _cookie_values(environ)
@@ -761,11 +808,20 @@ class ProductionWebApp:
             project_values = query.get("project", [])
             project_id = project_values[0].strip() if len(project_values) == 1 else ""
             roles = frozenset(getattr(session, "roles", ()) or ())
-            # The platform owner must be able to open the Engineering
-            # project picker before the first project exists. A selected
-            # project still has to pass the same server-side authorization.
-            if (not project_id and PLATFORM_OWNER_ROLE not in roles) or (
-                project_id and not self._project_is_authorized(environ, project_id)
+            needs_register = bool(project_id) or PLATFORM_OWNER_ROLE not in roles
+            authorized = self._authorized_project_ids(environ) if needs_register else frozenset()
+            # The platform owner must be able to open the Engineering project
+            # picker before the first project exists, so an empty register is
+            # still the owner's page. Every other account is measured against
+            # the register itself: G57530-01 pp. 59 and 78 key project entry to
+            # the Project Access rows rather than to the owner role, and the
+            # rows behind ``GET /api/projects`` are exactly what the shell's own
+            # project list reads. An account that can reach a project through
+            # the API therefore reaches the same workspace document; an account
+            # with no authorized project has nothing to open and stays on the
+            # AI Workbench.
+            if (project_id and project_id not in authorized) or (
+                not project_id and PLATFORM_OWNER_ROLE not in roles and not authorized
             ):
                 return 303, [
                     ("Location", f"{WORKBENCH_PATH}/"),
@@ -791,8 +847,15 @@ class ProductionWebApp:
             ("Cache-Control", "no-store"),
         ], page.read_bytes()
 
-    def _project_is_authorized(self, environ: Mapping[str, Any], project_id: str) -> bool:
-        """Resolve the caller's actual project register before serving Engineering."""
+    def _authorized_project_ids(self, environ: Mapping[str, Any]) -> frozenset[str]:
+        """The projects this session's own API answers with.
+
+        ``GET /api/projects`` is the register the workspace shell lists, and it
+        authorizes through the same membership and Project Access rows as every
+        other project call. Reading it here keeps the document gate and the API
+        gate on one source of truth; a register this session cannot read is an
+        empty one, which is what the caller bounces on.
+        """
         probe = dict(environ)
         probe["REQUEST_METHOD"] = "GET"
         probe["PATH_INFO"] = "/api/projects"
@@ -807,15 +870,18 @@ class ProductionWebApp:
         try:
             body = b"".join(self.api_app(probe, capture_start_response))
             if captured.get("status") != 200:
-                return False
+                return frozenset()
             payload = json.loads(body.decode("utf-8"))
             projects = payload.get("projects", []) if isinstance(payload, dict) else []
-            return isinstance(projects, list) and any(
-                isinstance(project, dict) and project.get("project_id") == project_id
+            if not isinstance(projects, list):
+                return frozenset()
+            return frozenset(
+                str(project.get("project_id"))
                 for project in projects
+                if isinstance(project, dict) and project.get("project_id")
             )
         except (TypeError, ValueError, UnicodeDecodeError):
-            return False
+            return frozenset()
 
     def _workbench(
         self, method: str, environ: Mapping[str, Any]

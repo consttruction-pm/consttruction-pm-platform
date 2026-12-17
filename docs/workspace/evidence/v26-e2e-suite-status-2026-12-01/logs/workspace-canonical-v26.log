@@ -1,0 +1,35 @@
+
+[01] منوی Tools گزارش‌ها، ورود/خروجی و پشتیبان‌گیری را بدون دلیل غیرفعالی باز می‌کند
+  captured workspace-canonical-v26\01-tools-menu.png
+  captured workspace-canonical-v26\02-reports-window.png
+  PASS 01. منوی Tools گزارش‌ها، ورود/خروجی و پشتیبان‌گیری را بدون دلیل غیرفعالی باز می‌کند
+
+[02] Tools / Project CSV Import / Export پنجرهٔ واقعی تبادل را باز می‌کند
+  captured workspace-canonical-v26\03-exchange-window.png
+  PASS 02. Tools / Project CSV Import / Export پنجرهٔ واقعی تبادل را باز می‌کند
+
+[03] Tools / Project Backup / Recovery پنجرهٔ پشتیبان‌گیری را باز می‌کند
+  captured workspace-canonical-v26\04-backup-window.png
+  PASS 03. Tools / Project Backup / Recovery پنجرهٔ پشتیبان‌گیری را باز می‌کند
+
+[04] منوی Administration ماتریس دسترسی، دسته‌ها، دوره‌ها و بازیابی را به پنجره‌های واقعی می‌رساند
+  captured workspace-canonical-v26\05-administration-menu.png
+  captured workspace-canonical-v26\06-administration-window.png
+  captured workspace-canonical-v26\07-administration-recovery.png
+  PASS 04. منوی Administration ماتریس دسترسی، دسته‌ها، دوره‌ها و بازیابی را به پنجره‌های واقعی می‌رساند
+
+[05] تمام چهار پنجره هم‌زمان در نوار زبانه‌ها می‌مانند و با زبانه جابه‌جا می‌شوند
+  captured workspace-canonical-v26\08-four-windows.png
+  PASS 05. تمام چهار پنجره هم‌زمان در نوار زبانه‌ها می‌مانند و با زبانه جابه‌جا می‌شوند
+
+[06] بازبین منوی مدیریت را نمی‌بیند اما پنجره‌های پروژه را فقط خواندنی باز می‌کند
+  captured workspace-canonical-v26\09-viewer-canonical.png
+  PASS 06. بازبین منوی مدیریت را نمی‌بیند اما پنجره‌های پروژه را فقط خواندنی باز می‌کند
+
+[07] چیدمان فارسی راست‌به‌چپ در ۱۲۸۰×۷۲۰ از منوی کانونیک بدون نشان تجاری بیرونی
+  captured workspace-canonical-v26\10-persian-tools.png
+  captured workspace-canonical-v26\11-persian-workspace.png
+  PASS 07. چیدمان فارسی راست‌به‌چپ در ۱۲۸۰×۷۲۰ از منوی کانونیک بدون نشان تجاری بیرونی
+
+Evidence: C:\Users\SAAM FF\Documents\Qoder\2026-12-01\23d99f44\repo\docs\workspace\evidence\workspace-canonical-v26-audit-2026-12-01-qoder-iso
+Scenarios: 7/7 passed

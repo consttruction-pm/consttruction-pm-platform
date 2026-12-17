@@ -1,0 +1,116 @@
+==============================================================================
+CUBI Line 3 - specifications register: the same gates against merged main
+why: PR #2301 squash-merged as 36cb5372b on a main that had moved past this
+     branch's base with CB-15 (#2297 / c499e8708), which edits the five shell
+     wiring files this package also edits. Auto-merge is textual; this is the
+     behaviour check on the result.
+tree: detached worktree C:/Users/SAAM FF/Documents/GitHub/cubi-line3-maincheck
+head: 36cb5372b166704ae51e2d0c19612b760a57f434
+==============================================================================
+
+### 0. the overlap, read from the merged tree
+   apps/web/src/main.ts: tools.global-change x1  report-commands x2
+   apps/web/src/workspace-desktop-shell.ts: tools.global-change x3  report-commands x14
+   apps/web/src/workspace-toolbar-registry.ts: tools.global-change x1  report-commands x1
+   apps/web/src/workspace-command-icons.ts: tools.global-change x1  report-commands x4
+   apps/web/src/workspace-command-help.ts: tools.global-change x1  report-commands x0
+
+### 1. apps/web type-checks on merged main (duplicate keys would fail here)
+$ npx tsc --noEmit
+clean (exit 0)
+$ npx tsc -p tsconfig.test.json --noEmit
+clean (exit 0)
+
+### 2. apps/web test files on merged main, one at a time
+$ npx tsx --test src/global-change-api.test.ts
+ℹ tests 29
+ℹ pass 29
+ℹ fail 0
+$ npx tsx --test src/workspace-global-changes.test.ts
+ℹ tests 16
+ℹ pass 16
+ℹ fail 0
+$ npx tsx --test src/workspace-command-help.test.ts
+ℹ tests 4
+ℹ pass 4
+ℹ fail 0
+$ npx tsx --test src/help-registry.test.ts
+ℹ tests 13
+ℹ pass 13
+ℹ fail 0
+$ npx tsx --test src/workspace-desktop-shell.test.ts
+ℹ tests 70
+ℹ pass 70
+ℹ fail 0
+$ npx tsx --test src/workspace-desktop-hotkeys.test.ts
+ℹ tests 11
+ℹ pass 11
+ℹ fail 0
+$ npx tsx --test src/workspace-toolbar-rails.test.ts
+ℹ tests 16
+ℹ pass 16
+ℹ fail 0
+$ npx tsx --test src/workspace-toolbars.test.ts
+ℹ tests 4
+ℹ pass 4
+ℹ fail 0
+$ npx tsx --test src/workspace-engineering-shells.test.ts
+ℹ tests 8
+ℹ pass 8
+ℹ fail 0
+$ npx tsx --test src/workspace-shortcut-preferences.test.ts
+ℹ tests 7
+ℹ pass 7
+ℹ fail 0
+$ npx tsx --test src/workspace-register-context-menu.test.ts
+ℹ tests 6
+ℹ pass 6
+ℹ fail 0
+$ npx tsx --test src/workspace-view-submenu-navigation.test.ts
+ℹ tests 2
+ℹ pass 2
+ℹ fail 0
+$ npx tsx --test src/shell-labels.test.ts
+ℹ tests 1
+ℹ pass 1
+ℹ fail 0
+$ npx tsx --test src/global-admin.test.ts
+ℹ tests 17
+ℹ pass 17
+ℹ fail 0
+$ npx tsx --test src/workspace-report-organizations.test.ts
+ℹ tests 9
+ℹ pass 9
+ℹ fail 0
+
+### 3. python suites on merged main
+$ python -m pytest tests/test_global_change_definition.py -q
+....................                                                     [100%]
+20 passed in 8.87s
+$ python -m pytest tests/test_global_change_definition_persistence.py -q
+...............                                                          [100%]
+15 passed in 8.61s
+$ python -m pytest tests/test_global_change_definition_api.py -q
+........................                                                 [100%]
+24 passed in 7.21s
+$ python -m pytest tests/test_global_change_definition_routes.py -q
+...................................................................      [100%]
+67 passed in 23.85s
+$ python -m pytest tests/test_global_change_definition_production_composition.py -q
+..........                                                               [100%]
+10 passed in 44.10s
+$ python -m pytest tests/test_global_change_api.py -q
+...................................                                      [100%]
+35 passed in 6.69s
+$ python -m pytest tests/test_global_change_routes.py -q
+...................................                                      [100%]
+35 passed in 23.78s
+$ python -m pytest tests/test_privilege_gates_v26.py -q
+.....................                                                    [100%]
+93 passed in 2.24s
+
+### 4. self-check
+   web files run: 15 | pass-lines: 15 | non-zero fail lines: 0
+   python summary lines: 8 | failed/error/no-tests lines: 0
+   type-checks clean: 2 of 2
+   finished: 2026-12-08T15:44:22Z

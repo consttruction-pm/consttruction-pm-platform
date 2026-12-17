@@ -1,0 +1,143 @@
+# gate for the landing-proof commit, line 3, 2026-12-16
+# repo root=C:\Users\SAAM FF\Documents\GitHub\cubi-line3-tools003
+
+ledger_blob_in_head=44495558c2264b5e6cabb742ae12352a7ae94d90 expected=44495558c2264b5e6cabb742ae12352a7ae94d90 matches=True
+numstat ee921483a..working tree:
+70	0	docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-landing-prediction.txt
+121	0	docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-landing-proof.py
+17	3	docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-reconcile-audit.md
+warning: in the working copy of 'docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-reconcile-audit.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-landing-proof.py', LF will be replaced by CRLF the next time Git touches it
+matrix_touched_since_that_head=False
+numstat origin/main..HEAD:
+27	21	docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md
+96	0	docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/adm005-landing2-proof.py
+32	0	docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/adm005-landing2-proof.txt
+21	0	docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-agg-census.py
+207	0	docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-ci-leg-settled.txt
+199	0	docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-ci-leg.py
+119	0	docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-ci-leg.txt
+31	0	docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-compile-gate.py
+127	0	docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-escape-history.py
+32	0	docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-final-head.txt
+105	0	docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-gate-final.txt
+45	0	docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-gate-followup.txt
+43	0	docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-gate.txt
+63	0	docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-glyph-delta.py
+38	0	docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-glyph-scan.py
+45	0	docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-glyph-scan.txt
+27	0	docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-landing-prediction.txt
+98	0	docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-landing-proof.py
+87	0	docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-matrix-scope.py
+18	0	docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-matrix-scope.txt
+64	0	docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-name-census.py
+13	0	docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-normalise-crlf.py
+338	0	docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-reconcile-audit.md
+64	0	docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-reconcile-lines.py
+39	0	docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-replay-main.py
+99	0	docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-replay-note.txt
+58	0	docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-rerun-control.py
+342	0	docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-shape-after.txt
+171	0	docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-shape-before.txt
+66	0	docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-splice-history.py
+61	0	docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-verify-matrix.py
+
+### compile sweep  exit=0
+COMPILE_SCANNED=17 COMPILE_FAILED=0
+negative_control_planted_syntax_error_detected=True
+VERDICT=GREEN
+
+### shape verifier  exit=1
+Traceback (most recent call last):
+  File "C:\Users\SAAM FF\Documents\GitHub\cubi-line3-tools003\docs\workspace\evidence\line3-ledger-reconcile-2026-12-16\ledger-verify-matrix.py", line 61, in <module>
+    raise SystemExit(main(sys.argv[1]))
+                          ~~~~~~~~^^^
+IndexError: list index out of range
+
+### scope control  exit=0
+working_file crlf=436 lone_lf=0 (this host checks out CRLF; the blob is LF)
+main_rows base=104 head=104
+history_rows base=110 head=116 delta=+6
+main_shape_problems base=2 head=0
+history_shape_problems base=16 head=0
+main_rows_touched=5 ids=['PRO-002', 'TOOLS-001', 'DOC-002', 'RES-007', 'AUTH-001']
+  PRO-002   len 261->1946 escapes_only=False cells 6->6
+  TOOLS-001 len 598->2091 escapes_only=False cells 6->6
+  DOC-002   len 5760->5761 escapes_only=True cells 7->6
+  RES-007   len 1876->1879 escapes_only=True cells 9->6
+  AUTH-001  len 623->2759 escapes_only=False cells 6->6
+history_new_rows=5
+history_tail=111 base=110
+history_content_preserved=True chars=276687
+negative_control_history=True
+main_rows_identical=99 of 104
+outside_tables_identical=True
+VERDICT=GREEN
+
+### glyph delta  exit=0
+base_non_ascii_codepoints=55 working_non_ascii_codepoints=55
+DELTA U+00A7 SECTION SIGN base=139 working=140
+DELTA U+2014 EM DASH base=226 working=234
+DELTA U+2192 RIGHTWARDS ARROW base=134 working=137
+no_deltas=False
+typographic_deltas=3 cjk_or_arabic_or_other_deltas=0
+ledger-reconcile-audit.md    literal_backslash_u=0 cjk_or_arabic=none verdict=CLEAN
+ledger-ci-leg.py             literal_backslash_u=0 cjk_or_arabic=none verdict=CLEAN
+ledger-ci-leg.txt            literal_backslash_u=0 cjk_or_arabic=none verdict=CLEAN
+ledger-ci-leg-settled.txt    literal_backslash_u=0 cjk_or_arabic=none verdict=CLEAN
+ledger-gate-followup.txt     literal_backslash_u=0 cjk_or_arabic=none verdict=CLEAN
+ledger-matrix-scope.py       literal_backslash_u=0 cjk_or_arabic=none verdict=CLEAN
+ledger-rerun-control.py      literal_backslash_u=0 cjk_or_arabic=none verdict=CLEAN
+ledger-glyph-delta.py        literal_backslash_u=0 cjk_or_arabic=none verdict=CLEAN
+files_with_leaks=none
+VERDICT=GREEN
+
+### determinism rerun  exit=0
+probe_lines_before=431 first='# Version 26 to CUBI Window Traceability' last='limits are explicit in the matrix and ar'
+tool=C:\Users\SAAM FF\Documents\GitHub\cubi-line3-tools003\docs\workspace\evidence\line3-ledger-reconcile-2026-12-16\ledger-escape-history.py
+history_block lines 140-249 rows=110
+FIXED line=146 escapes=1
+FIXED line=148 escapes=3
+FIXED line=149 escapes=3
+FIXED line=161 escapes=1
+FIXED line=162 escapes=1
+FIXED line=164 escapes=0
+FIXED line=164 escapes=0
+FIXED line=186 escapes=6
+FIXED line=204 escapes=2
+FIXED line=205 escapes=2
+FIXED line=206 escapes=6
+FIXED line=207 escapes=1
+FIXED line=208 escapes=3
+FIXED line=209 escapes=1
+FIXED line=210 escapes=4
+FIXED line=220 escapes=1
+FIXED line=223 escapes=3
+fixed=17 unresolved=0 split_rows=[(164, [4, 4])]
+written lines=432 (block was 110, now 111)
+tool_exit=0
+probe_lines_after=432 (was 431, +1 for the seam split)
+head_kept=True
+tail_kept=True
+tool_rows=111 committed_rows=111 identical=True
+VERDICT=GREEN
+
+### landing instrument, discrimination control (must be RED)
+merge_commit=e4fdeb522cddf9f36d01431b92a66b2b0bd8d845 parent=e4fdeb522cddf9f36d01431b92a66b2b0bd8d845~1
+branch_head=ee921483a8824be208914e8023df8ce7efb24312 (from --head argument) tree=25c1d5ae8de2b528310183f92997873e0377ed21
+landed_tree=112152373d8aaa51b99289c2b138f3925c3ecf42
+predicted_tree=25c1d5ae8de2b528310183f92997873e0377ed21
+claim1_landed_equals_prediction=False
+claim2_landed_equals_branch_head_tree=False
+claim3_ledger_blob=9a6b1bfaf8547d853a38da1bafc013b6b0ae70b5 expected=44495558c2264b5e6cabb742ae12352a7ae94d90 matches=False
+control_parent_tree_differs=True (parent=c09484544a7a42546791c5f68c93176eacbb18ca)
+VERDICT=RED
+control_exit=1 (1 is the required value)
+control_fires=True
+
+### glyph scan of the files this commit adds
+ledger-landing-proof.py backslash_u=0 cjk_or_arabic=0 CLEAN
+ledger-landing-prediction.txt backslash_u=0 cjk_or_arabic=0 CLEAN
+ledger-gate-landing.py backslash_u=0 cjk_or_arabic=0 CLEAN
+files_with_leaks=none
+VERDICT=GREEN

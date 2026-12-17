@@ -1,0 +1,43 @@
+
+[01] A planner sees the authoritative validation form and the save lifecycle
+  captured formula-columns-v26\01-planner-editor.png
+  PASS 01. A planner sees the authoritative validation form and the save lifecycle
+
+[02] Invalid expressions show the authoritative code and a plain-language reason
+  captured formula-columns-v26\02-invalid-expression.png
+  PASS 02. Invalid expressions show the authoritative code and a plain-language reason
+
+[03] A valid expression returns authoritative dependencies and result type
+  captured formula-columns-v26\03-valid-expression.png
+  PASS 03. A valid expression returns authoritative dependencies and result type
+
+[04] Saving persists the definition and the catalogue shows its full identity
+  captured formula-columns-v26\04-saved-column.png
+  PASS 04. Saving persists the definition and the catalogue shows its full identity
+
+[05] Applying the column adds it to the layout and every cell is the server value
+  captured formula-columns-v26\05-applied-grid.png
+  PASS 05. Applying the column adds it to the layout and every cell is the server value
+
+[06] A full reload restores the saved column, layout and server values
+  captured formula-columns-v26\06-reload-restored.png
+  PASS 06. A full reload restores the saved column, layout and server values
+
+[07] A duplicate id with a different definition is rejected with a meaningful error
+  captured formula-columns-v26\07-duplicate-rejected.png
+  PASS 07. A duplicate id with a different definition is rejected with a meaningful error
+
+[08] A zero divisor validates but yields empty server cells, never a fabricated number
+  captured formula-columns-v26\08-division-by-zero-empty-cells.png
+  PASS 08. A zero divisor validates but yields empty server cells, never a fabricated number
+
+[09] A Viewer can validate but never save or apply a formula column
+  captured formula-columns-v26\09-viewer-readonly.png
+  PASS 09. A Viewer can validate but never save or apply a formula column
+
+[10] No browser evaluation endpoint is contacted during the lifecycle
+  PASS 10. No browser evaluation endpoint is contacted during the lifecycle
+  captured formula-columns-v26\10-final.png
+
+Formula-column suite passed: 10 scenarios
+Evidence: C:\Users\SAAM FF\Documents\Qoder\2026-12-01\23d99f44\repo\docs\workspace\evidence\formula-columns-v26-audit-2026-12-02-qoder-localewave4

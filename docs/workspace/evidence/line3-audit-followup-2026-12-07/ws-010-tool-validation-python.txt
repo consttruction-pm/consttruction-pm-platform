@@ -1,0 +1,30 @@
+# WS-010 independent validation (2 of 3): WCAG arithmetic re-implemented in Python
+# generated: 2026-12-07T18:25:33Z  branch=feat/line3-help-parity-2026-12-07  HEAD=2c041cfaa
+# script: docs/workspace/evidence/line3-audit-followup-2026-12-07/ws-010-tool-validation.py
+# command: py -3 docs/workspace/evidence/line3-audit-followup-2026-12-07/ws-010-tool-validation.py
+# tool under test: apps/web/src/workspace-contrast.ts; no code is shared between the two implementations
+
+================ published WCAG reference vectors ================
+  21.00:1  AA pass  black on white  (published 21.0:1, delta 0.00)
+   4.54:1  AA pass  #767676 on white  (published 4.54:1, delta 0.00)
+   3.03:1  AA FAIL  #949494 on white  (published 3.03:1, delta 0.00)
+   8.59:1  AA pass  white on blue  (published 8.59:1, delta 0.00)
+   8.00:1  AA pass  yellow on blue  (published 8.0:1, delta 0.00)
+   2.33:1  AA FAIL  #777777 on #bbbbbb  (published 2.33:1, delta 0.00)
+
+================ the pairs the WS-010 fixes were chosen for ================
+   8.50:1  AA pass  graphite filter band #57431f with skin ink #edf4fb
+   4.92:1  AA pass  graphite filter + selected #8a6a24 with #f8fdff
+   8.55:1  AA pass  midnight filter band #55431f with #eaf4ff
+   4.73:1  AA pass  midnight filter + selected #8d6c26 with #f8fcff
+  13.12:1  AA pass  classic filter band #fff3c4 with #0e2a46
+  11.72:1  AA pass  classic filter + selected #ffe58f with #0e2a46
+   1.11:1  AA FAIL  pre-fix defect: graphite skin ink #edf4fb on the white table paper
+   1.11:1  AA FAIL  pre-fix defect: classic white selection ink on the amber band
+  15.98:1  AA pass  graphite selected row: table ink on the doubled skin tint over the table paper
+
+================ alpha compositing, the rule the probe and the engine share ================
+rgba(76,200,216,.22) over the table paper #ffffff -> #d8f3f6
+the same tint again (.cp-p6 tr.is-selected under the cell rule) -> #b9e9f0 = the #b9e9f0 the live engine measured on graphite
+  16.02:1  AA pass  table ink on that doubled band
+   2.22:1  AA FAIL  the same tint assumed over the dark skin surface #1a2736 -- rejected by the engine, because the table owns its paper

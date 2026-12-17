@@ -1,0 +1,15 @@
+selected activity A110
+
+[01] منوی زمینهٔ ردیف، Export to Excel و Assign Resources را فعال (بدون دلیل غیرفعال) نشان می‌دهد
+  captured activity-export-assign-v26\01-row-menu-enabled.png
+  PASS 01. منوی زمینهٔ ردیف، Export to Excel و Assign Resources را فعال (بدون دلیل غیرفعال) نشان می‌دهد
+
+[02] Export to Excel یک activities.xlsx واقعی با هش تأییدشدهٔ پاسخ دانلود می‌کند
+  FAIL 02. Export to Excel یک activities.xlsx واقعی با هش تأییدشدهٔ پاسخ دانلود می‌کند
+
+wrote C:\Users\SAAM FF\Documents\Qoder\2026-12-01\23d99f44\repo\apps\web\e2e\artifacts\activity-export-assign-v26\activity-export-assign-v26.json
+
+E2E FAILED: Error: DOWNLOAD_TIMEOUT: no settled .xlsx in C:\Users\SAAM FF\Documents\Qoder\2026-12-01\23d99f44\repo\apps\web\e2e\artifacts\activity-export-assign-v26\downloads (activities.xlsx, activities.xlsx.crdownload, downloads.htm.crdownload)
+    at Timeout.poll [as _onTimeout] (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-export-assign-v26.mjs:174:48)
+    at listOnTimeout (node:internal/timers:685:17)
+    at process.processTimers (node:internal/timers:618:7)

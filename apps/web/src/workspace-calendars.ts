@@ -12,6 +12,7 @@ import {
   isValidCanonicalIsoDate,
   parseJalaliDateInput,
 } from "./workspace-jalali-entry.js";
+import { loadPreferences } from "./workspace-administration.js";
 
 export const CALENDAR_CATALOG_CONTRACT = "p6-calendar-read-api.v1";
 export const CALENDAR_API_CONTRACT = "p6-calendar.v1";
@@ -56,6 +57,8 @@ export type CalendarPageOptions = {
   context: ProjectContext;
   locale: string;
   catalog: WorkspaceCalendarCatalog;
+  /** Omitted means "read it from Admin Preferences" (ch. 12 printed p. 5). */
+  weekStartDay?: string;
 };
 
 const WEEKDAYS: readonly { index: number; en: string; fa: string }[] = [
@@ -67,6 +70,56 @@ const WEEKDAYS: readonly { index: number; en: string; fa: string }[] = [
   { index: 5, en: "Saturday", fa: "شنبه" },
   { index: 6, en: "Sunday", fa: "یکشنبه" },
 ];
+
+/**
+ * ch. 12 printed p. 5 types a day in the "Starting Day of Week" section and its
+ * note says "This setting applies to all global, project, and resource
+ * calendars"; ch. 14 printed p. 71 repeats it as "The first day of the week for
+ * global, project, and resource calendars". The stored value is one of the seven
+ * lowercase weekday names, or the empty string while nothing is set (Decision
+ * Register D-601 and D-602), and Help prints no starting value, so an unset
+ * setting keeps this window's own Monday-based week rather than a guessed one.
+ */
+const WEEK_START_INDEX: readonly (readonly [string, number])[] = [
+  ["monday", 0],
+  ["tuesday", 1],
+  ["wednesday", 2],
+  ["thursday", 3],
+  ["friday", 4],
+  ["saturday", 5],
+  ["sunday", 6],
+];
+
+/** How many of this window's Monday-based weekdays precede the stored start. */
+export function weekStartOffset(weekStartDay: string | null | undefined): number {
+  const key = (weekStartDay ?? "").trim().toLowerCase();
+  return WEEK_START_INDEX.find(([name]) => name === key)?.[1] ?? 0;
+}
+
+/** The seven weekday columns, rotated so the stored starting day is first. */
+export function weekOrder(
+  weekStartDay: string | null | undefined,
+): { index: number; en: string; fa: string }[] {
+  const offset = weekStartOffset(weekStartDay);
+  return [...WEEKDAYS.slice(offset), ...WEEKDAYS.slice(0, offset)];
+}
+
+/**
+ * Read the window's starting weekday from Admin Preferences, because ch. 12
+ * printed p. 5 applies the "Starting Day of Week" setting to "all global,
+ * project, and resource calendars". A refused read, a missing value or a day the
+ * field would not print all return "" so the week stays Monday-based instead of
+ * guessing a day.
+ */
+export async function resolveWeekStartDay(
+  transport: ApiTransport,
+  context: ProjectContext,
+): Promise<string> {
+  const result = await loadPreferences(transport, context);
+  if (!result.ok) return "";
+  const stored = (result.data.weekStartDay ?? "").trim().toLowerCase();
+  return WEEK_START_INDEX.some(([name]) => name === stored) ? stored : "";
+}
 
 const EXCEPTION_MODE_LABELS: readonly { value: string; en: string; fa: string }[] = [
   { value: "nonwork", en: "Non-working day", fa: "روز غیرکاری" },
@@ -507,15 +560,22 @@ export function shiftCalendarMonth(system: "gregorian" | "jalali", anchor: strin
  * Build the visible month for the calendar month grid. Working days come from
  * the stored snapshot, non-working markers and hours from stored exceptions.
  * Invalid input returns null so the grid never invents a date.
+ *
+ * `weekStartDay` is the Admin Preferences starting day (ch. 12 printed p. 5): it
+ * only rotates the seven columns, so an empty or unknown value leaves the
+ * Monday-based grid that the stored weekday indexes describe.
  */
 export function buildCalendarMonth(
   system: string | null,
   anchor: string,
   workingWeekdays: readonly number[],
   exceptions: readonly CalendarException[],
+  weekStartDay?: string | null,
 ): CalendarMonthGrid | null {
   if (!isValidCanonicalIsoDate(anchor)) return null;
   const resolved: "gregorian" | "jalali" = system === "jalali" ? "jalali" : "gregorian";
+  const offset = weekStartOffset(weekStartDay);
+  const leading = (weekday: number): number => (weekday - offset + 7) % 7;
   const working = new Set(workingWeekdays);
   const byDate = new Map(exceptions.map((item) => [item.date, item]));
   const make = (date: string, label: string): CalendarMonthDay => {
@@ -532,7 +592,7 @@ export function buildCalendarMonth(
       days.push(make(date, String(day)));
     }
     if (!days.length) return null;
-    return { system: resolved, year, month, leading: days[0].weekday, days };
+    return { system: resolved, year, month, leading: leading(days[0].weekday), days };
   }
   const [year, month] = first.split("-").map(Number);
   const count = new Date(Date.UTC(year, month, 0)).getUTCDate();
@@ -540,7 +600,7 @@ export function buildCalendarMonth(
   for (let day = 1; day <= count; day += 1) {
     days.push(make(`${first.slice(0, 8)}${String(day).padStart(2, "0")}`, String(day)));
   }
-  return { system: resolved, year, month, leading: days[0].weekday, days };
+  return { system: resolved, year, month, leading: leading(days[0].weekday), days };
 }
 
 export async function updateCalendar(
@@ -955,6 +1015,7 @@ type PageState = {
   monthAnchor: string | null;
   monthSelected: string | null;
   monthAction: "nonwork" | "standard";
+  weekStartDay: string;
 };
 
 function selectedRecord(state: PageState): WorkspaceCalendarRecord | null {
@@ -993,6 +1054,7 @@ export function mountWorkspaceCalendarPage(host: HTMLElement, options: CalendarP
     monthAnchor: null,
     monthSelected: null,
     monthAction: "nonwork",
+    weekStartDay: options.weekStartDay ?? "",
   };
 
   const say = (en: string, fa: string): string => text(locale, en, fa);
@@ -1078,7 +1140,7 @@ export function mountWorkspaceCalendarPage(host: HTMLElement, options: CalendarP
     const showShifts = record.kind === "working-time";
     const standardFor = (weekday: number) => state.workHours.find((item) => item.kind === "standard_work_week" && item.weekday === weekday) ?? null;
     const detailedFor = (weekday: number) => state.workHours.find((item) => item.kind === "standard_detailed_work_hours" && item.weekday === weekday) ?? null;
-    const rows = WEEKDAYS.map((day) => {
+    const rows = weekOrder(state.weekStartDay).map((day) => {
       const standard = standardFor(day.index);
       const detailed = detailedFor(day.index);
       const working = standard?.isWorkingDay ?? snapshot.workingWeekdays.includes(day.index);
@@ -1125,11 +1187,11 @@ export function mountWorkspaceCalendarPage(host: HTMLElement, options: CalendarP
       return `<div class="cp-calendar-empty">${escapeHtml(say("Select a calendar to read its working time.", "برای خواندن ساعات کاری، یک تقویم انتخاب کنید."))}</div>`;
     }
     const anchor = state.monthAnchor ?? new Date().toISOString().slice(0, 10);
-    const grid = buildCalendarMonth(snapshot.system, anchor, snapshot.workingWeekdays, state.exceptions);
+    const grid = buildCalendarMonth(snapshot.system, anchor, snapshot.workingWeekdays, state.exceptions, state.weekStartDay);
     if (!grid) {
       return `<div class="cp-calendar-empty" role="alert">${escapeHtml(say("The calendar month could not be built from the stored definition.", "ماه تقویم از تعریف ذخیره‌شده ساخته نشد."))}</div>`;
     }
-    const head = WEEKDAYS.map((day) => `<th><button type="button" data-calendar-month-weekday="${day.index}" title="${escapeAttribute(say("Apply the last chosen action to every " + day.en + " in this month", "اعمال آخرین اقدام انتخاب‌شده روی همهٔ " + day.fa + "‌های این ماه"))}">${escapeHtml(text(locale, day.en, day.fa))}</button></th>`).join("");
+    const head = weekOrder(state.weekStartDay).map((day) => `<th><button type="button" data-calendar-month-weekday="${day.index}" title="${escapeAttribute(say("Apply the last chosen action to every " + day.en + " in this month", "اعمال آخرین اقدام انتخاب‌شده روی همهٔ " + day.fa + "‌های این ماه"))}">${escapeHtml(text(locale, day.en, day.fa))}</button></th>`).join("");
     const blanks = Array.from({ length: grid.leading }, () => "<td class=\"cp-calendar-month-blank\"></td>").join("");
     const cells = grid.days.map((day) => {
       const nonwork = !day.working || day.exception?.mode === "nonwork";
@@ -1589,7 +1651,7 @@ export function mountWorkspaceCalendarPage(host: HTMLElement, options: CalendarP
       const record = selectedRecord(state);
       const weekday = Number(monthWeekday.dataset.calendarMonthWeekday);
       const anchor = state.monthAnchor ?? new Date().toISOString().slice(0, 10);
-      const grid = buildCalendarMonth(state.snapshot.system, anchor, state.snapshot.workingWeekdays, state.exceptions);
+      const grid = buildCalendarMonth(state.snapshot.system, anchor, state.snapshot.workingWeekdays, state.exceptions, state.weekStartDay);
       if (record && grid && Number.isInteger(weekday)) {
         void applyMonthMode(
           record,
@@ -1855,6 +1917,18 @@ export function mountWorkspaceCalendarPage(host: HTMLElement, options: CalendarP
       render();
     })();
   });
+
+  // The window does not own its starting weekday: ch. 12 printed p. 5 puts it in
+  // Admin Preferences and applies it to global, project and resource calendars,
+  // so an embedding that has no value yet reads it once. A failing read keeps the
+  // Monday-based week rather than guessing a day.
+  if (options.weekStartDay === undefined) {
+    void resolveWeekStartDay(transport, context).then((day) => {
+      if (!day) return;
+      state.weekStartDay = day;
+      render();
+    });
+  }
 
   render();
 }

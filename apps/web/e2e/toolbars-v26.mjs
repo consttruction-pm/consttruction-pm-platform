@@ -542,11 +542,18 @@ async function main() {
     log(`\nPASS ${cells.length} toolbar cells at ${testedCodeSha}`);
     log(`Evidence: ${join(evidenceDir, "report.json")}`);
   } finally {
+    // Harness fix (the run was recorded BLOCKED although the report said PASS): the CDP
+    // socket kept the event loop alive after chrome.stop(), so the process never exited
+    // and the runner's timeout decided the verdict. Same teardown the passing specs use.
+    try { page.cdp.close(); } catch {}
     await chrome.stop();
+    try { chrome.child?.kill("SIGKILL"); } catch {}
   }
 }
 
-main().catch((error) => {
-  process.stderr.write(`${error && error.stack ? error.stack : error}\n`);
-  process.exitCode = 1;
-});
+main()
+  .then(() => process.exit(0))
+  .catch((error) => {
+    process.stderr.write(`${error && error.stack ? error.stack : error}\n`);
+    process.exit(1);
+  });

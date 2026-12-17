@@ -1,0 +1,332 @@
+### apps/web/e2e/projects-scenario-e2e.mjs
+--- apps/web/e2e/projects-scenario-e2e.mjs:90
+   88| const registerState = `(() => {
+   89|   // The register's columns come from the header list in workspace-view.ts:4073, and
+   90|   // that order has already moved once: SC-13's Source Project column (p.24 of 61) went
+   91|   // in at index 2 and pushed Status from 6 to 7, so a hard cell index silently read the
+   92|   // Primary Calendar code instead. The status line is located by its header, so the next
+   93|   // insertion fails loudly with the header list rather than asserting the wrong column.
+
+--- apps/web/e2e/projects-scenario-e2e.mjs:719
+  717|       assert(initial.actions.selectAll.text === "Select All" && initial.actions.clearAll.text === "Clear All",
+  718|         `grid action labels: ${JSON.stringify(initial.actions)}`);
+  719|       // Help p.113 renders the pair as "Display: Reflection Differences": the span
+  720|       // carries the sentence's colon, the select's accessible name is the bare label.
+  721|       assert(initial.display.label === "Display:" && initial.display.aria === "Display"
+  722|         && initial.display.value === "Reflection Differences",
+
+--- apps/web/e2e/projects-scenario-e2e.mjs:1213
+ 1211|     });
+ 1212|     await scenario("S11", "an activity added on the reflection is shown as Added, offered a live check box, and lands in the source", async () => {
+ 1213|       // Help G57535-02 printed p.113 of 187 lists *Added* among the four statuses the Preview
+ 1214|       // Changes dialog can show, and p.22 says every changed activity's check box is marked by
+ 1215|       // default. Before this unit the status could not appear at all: scenario_diff builds an
+ 1216|       // added record with no field details and scenario_merge._grid emitted one line per field
+
+### apps/web/e2e/projects-scenario-menu-state-e2e.mjs
+--- apps/web/e2e/projects-scenario-menu-state-e2e.mjs:5
+    3|  * Browser E2E for the Projects register's pp.24-25 (corpus 15651-15687) menu state (SC-12, DEC-014).
+    4|  *
+    5|  * G57535-02 printed p.25 of 61 lists five reasons the *Merge Reflection into Source
+    6|  * Project* entry is hidden and three it is disabled. SC-12 makes the register *ask the
+    7|  * merge service* instead of judging for itself, so this probe's subject is the agreement
+    8|  * between three doors that must never disagree: the row's context menu, the
+
+--- apps/web/e2e/projects-scenario-menu-state-e2e.mjs:90
+   88| const registerState = `(() => {
+   89|   // The register's columns come from the header list in workspace-view.ts:4073, and
+   90|   // that order has already moved once: SC-13's Source Project column (p.24 of 61) went
+   91|   // in at index 2 and pushed Status from 6 to 7, so a hard cell index silently read the
+   92|   // Primary Calendar code instead. The status line is located by its header, so the next
+   93|   // insertion fails loudly with the header list rather than asserting the wrong column.
+
+### apps/web/src/scenario-api.test.ts
+--- apps/web/src/scenario-api.test.ts:442
+  440| 
+  441| /**
+  442|  * One page of register rows as the service answers them (Help v26 p.24, SC-13): the
+  443|  * Source Project field is a read-only label of the source's Project ID, so the batch has
+  444|  * to arrive whole or not at all.
+  445|  */
+
+### apps/web/src/scenario-api.ts
+--- apps/web/src/scenario-api.ts:5
+    3|  *
+    4|  * The routes mirror the Help G57535-02 journey: Create Reflection (printed
+    5|  * p.19-20 of 61) and the *Preview Changes to Project* dialog (p.21-22 of 61 and
+    6|  * p.112-114 of 187). Every response is shape-checked before it reaches a caller,
+    7|  * the same discipline the AI action client applies to its contract.
+    8|  *
+
+--- apps/web/src/scenario-api.ts:6
+    4|  * The routes mirror the Help G57535-02 journey: Create Reflection (printed
+    5|  * p.19-20 of 61) and the *Preview Changes to Project* dialog (p.21-22 of 61 and
+    6|  * p.112-114 of 187). Every response is shape-checked before it reaches a caller,
+    7|  * the same discipline the AI action client applies to its contract.
+    8|  *
+    9|  * The server is the authority: unsupported dialog boxes (.xer backup, delete /
+
+--- apps/web/src/scenario-api.ts:68
+   66| }>;
+   67| 
+   68| /** One grid line of the *Preview Changes to Project* dialog (p.112-113). */
+   69| export type ScenarioMergeGridRow = Readonly<{
+   70|   domain: string;
+   71|   subject_area: string;
+
+--- apps/web/src/scenario-api.ts:185
+  183| 
+  184| /**
+  185|  * One register row's Source Project answer (Help G57535-02 p.24).
+  186|  *
+  187|  * The field shows the source's Project ID and is read-only, so this carries only what
+  188|  * the repository stores for the link — the same row :meth:`require_reflection` reads when
+
+--- apps/web/src/scenario-api.ts:673
+  671| 
+  672|   /**
+  673|    * p.24: the Source Project field for a page of register rows, in one read.
+  674|    *
+  675|    * The register renders many rows at once, so the column is asked for as a batch instead
+  676|    * of one request per row. An empty page of rows is answered locally: there is nothing
+
+### apps/web/src/scenario-difference-report.test.ts
+--- apps/web/src/scenario-difference-report.test.ts:157
+  155| });
+  156| 
+  157| test("p.113 Activity banding vs Subject Area banding both reach the report", () => {
+  158|   const bySubject = buildDifferenceReport(sample, setGroupBy(draft, "subject_area"));
+  159| 
+  160|   assert.deepEqual([...bandKeys(bySubject)].sort(), ["Activity", "Documents"]);
+
+### apps/web/src/scenario-merge-dialog.ts
+--- apps/web/src/scenario-merge-dialog.ts:2
+    1| /**
+    2|  * The *Preview Changes to Project* dialog (Help G57535-02, printed p.21-22 of 61
+    3|  * and p.112-114 of 187) — Line 2 scenario wiring.
+    4|  *
+    5|  * The reference dialog shows the difference grid (Status / Field / Value before
+
+--- apps/web/src/scenario-merge-dialog.ts:3
+    1| /**
+    2|  * The *Preview Changes to Project* dialog (Help G57535-02, printed p.21-22 of 61
+    3|  * and p.112-114 of 187) — Line 2 scenario wiring.
+    4|  *
+    5|  * The reference dialog shows the difference grid (Status / Field / Value before
+    6|  * merging / Value after merging / Merge), groups changes by Activity (default) or
+
+### src/construction_pm/http/scenario_routes.py
+--- src/construction_pm/http/scenario_routes.py:4
+    2| 
+    3| Help G57535-02 gives the reflection its two dialogs one journey: *Create Reflection*
+    4| in the Projects view context menu (printed p.19-20 of 61, with the Copy Baselines
+    5| dialog when the source holds baselines) and *Merge Reflection into Source Project*,
+    6| which opens the *Preview Changes to Project* dialog (printed p.21-22 of 61 and
+    7| p.112-114 of 187). This module serves both under ``/api/projects/{id}/scenario*``:
+
+--- src/construction_pm/http/scenario_routes.py:6
+    4| in the Projects view context menu (printed p.19-20 of 61, with the Copy Baselines
+    5| dialog when the source holds baselines) and *Merge Reflection into Source Project*,
+    6| which opens the *Preview Changes to Project* dialog (printed p.21-22 of 61 and
+    7| p.112-114 of 187). This module serves both under ``/api/projects/{id}/scenario*``:
+    8| the create/list routes for the source project, and the grid, the apply and the merge
+    9| log for the reflection. The one route that is not about a single project —
+
+--- src/construction_pm/http/scenario_routes.py:7
+    5| dialog when the source holds baselines) and *Merge Reflection into Source Project*,
+    6| which opens the *Preview Changes to Project* dialog (printed p.21-22 of 61 and
+    7| p.112-114 of 187). This module serves both under ``/api/projects/{id}/scenario*``:
+    8| the create/list routes for the source project, and the grid, the apply and the merge
+    9| log for the reflection. The one route that is not about a single project —
+   10| ``/api/scenario/source-links``, the Projects register's Source Project column
+
+--- src/construction_pm/http/scenario_routes.py:11
+    9| log for the reflection. The one route that is not about a single project —
+   10| ``/api/scenario/source-links``, the Projects register's Source Project column
+   11| (printed p.24 of 61) — sits under ``/api/scenario`` because a page of rows has no
+   12| one project id to hang a path on. Both shapes share this module's session
+   13| resolution, so neither can be reached without the cookie.
+   14| 
+
+--- src/construction_pm/http/scenario_routes.py:206
+  204| 
+  205|         if tail == ["reflections"]:
+  206|             # p.19-20: the source-scoped half of the journey. The list feeds the
+  207|             # Projects view's Source Project column and the dialog's "reflection (x)"
+  208|             # label (the FAQ allows several reflections per source); the create is
+  209|             # the Create Reflection context menu, including its Copy Baselines answer.
+
+### src/construction_pm/scenario_diff.py
+--- src/construction_pm/scenario_diff.py:6
+    4| 
+    5| * The product procedure. Help G57535-02 *Printing a reflection difference
+    6|   report* / *Preview changes to be merged* (printed p.20-21 of 61) and the
+    7|   *Preview Changes to Project dialog box* reference (printed p.113 of 187)
+    8|   define the grid: **Group Changes By** Activity (default) or Subject Area, a
+    9|   **Merge** column of checkboxes that only appears in the Activity grouping,
+
+--- src/construction_pm/scenario_diff.py:7
+    5| * The product procedure. Help G57535-02 *Printing a reflection difference
+    6|   report* / *Preview changes to be merged* (printed p.20-21 of 61) and the
+    7|   *Preview Changes to Project dialog box* reference (printed p.113 of 187)
+    8|   define the grid: **Group Changes By** Activity (default) or Subject Area, a
+    9|   **Merge** column of checkboxes that only appears in the Activity grouping,
+   10|   and rows carrying **Status**, **Field**, **Value before merging** (the source)
+
+--- src/construction_pm/scenario_diff.py:128
+  126| _VOLUME_FIELDS = frozenset({"scope", "record_revision"})
+  127| 
+  128| # Help p.25: scheduling-related date fields are recorded but not displayed.
+  129| # Actual dates are progress data an Activity Owner enters, so they stay visible;
+  130| # these are the values a reschedule produces.
+  131| _SCHEDULING_DATE_FIELDS = frozenset(
+
+--- src/construction_pm/scenario_diff.py:681
+  679|         incomparable: list[dict[str, str]] = []
+  680| 
+  681|         # Help p.113 gives two causes for a *Not in Reflection* row: deleted from
+  682|         # the reflection, or added to the source after it was created. This build
+  683|         # cannot tell them apart: schedule writes on either side leave
+  684|         # ``project_revision`` where it was (pinned in tests/test_scenario_service.py),
+
+### src/construction_pm/scenario_merge.py
+--- src/construction_pm/scenario_merge.py:40
+   38|   :class:`~construction_pm.p6_baseline_capture_api.P6BaselineCaptureAPI`. The ``.xer`` half is
+   39|   refused, not faked (DEC-004).
+   40| * **After merging** (pp.22-23, corpus 15540-15577; p.113-114). ``Keep reflection`` is the supported outcome.
+   41|   ``Delete reflection`` and ``Replace reflection`` both need a project delete that
+   42|   ``src/construction_pm`` does not have, so they are refused (DEC-003). p.23 adds the
+   43|   advice the product has to give rather than keep in a payload: "We suggest opening and
+
+--- src/construction_pm/scenario_merge.py:52
+   50|   Risks are not merged, and a Duplicate Record is not resolved automatically. Those
+   51|   rows come back in ``manual_deletion_required`` / ``not_applied``.
+   52| * **Identity changes** (p.21 note). A changed Activity ID yields a *new* record in the
+   53|   source rather than an update. That falls out of the difference contract for free:
+   54|   :mod:`scenario_diff` matches copied ids, so a renamed id is one Added row plus one
+   55|   Not in Reflection row, and the merge creates the id the reflection holds while the
+
+--- src/construction_pm/scenario_merge.py:137
+  135| MERGE_FAILURE_LOG_NAME = "prmReflectionMerge.log"
+  136| 
+  137| # p.25's hide rules for the *Merge Reflection into Source Project* entry. They are menu
+  138| # reasons, not HTTP refusals, so they never enter ``_STATUS_BY_CODE``.
+  139| MENU_MERGE_HIDDEN_NOT_REFLECTION = "MENU_MERGE_HIDDEN_NOT_REFLECTION"
+  140| MENU_MERGE_HIDDEN_SOURCE_WITHOUT_WHAT_IF = "MENU_MERGE_HIDDEN_SOURCE_WITHOUT_WHAT_IF"
+
+--- src/construction_pm/scenario_merge.py:432
+  430|         rows = list(difference["result"]["differences"])
+  431|         if not rows:
+  432|             # p.21: "If there are any changes to merge, the system responds by
+  433|             # displaying the Preview Changes to Project dialog box."
+  434|             raise ScenarioError(
+  435|                 "SCENARIO_NOTHING_TO_MERGE",
+
+--- src/construction_pm/scenario_merge.py:531
+  529|         (G57535-02 pp.24-25, corpus 15651-15687).
+  530| 
+  531|         p.25 lists five reasons the *Merge Reflection into Source Project* entry is
+  532|         hidden and three it is disabled. The hidden half is state the row already
+  533|         carries; the disabled half is authority the client must never derive for itself,
+  534|         so each blocker below is the *same* predicate the merge applies to this session
+
+--- src/construction_pm/scenario_merge.py:1235
+ 1233|         """The dialog's *Prior to merging* box, validated the same way in both passes.
+ 1234| 
+ 1235|         Returns ``(requested, name_override, currency_override)``. Help p.22 gives the box
+ 1236|         and the derived name but no currency field, while the platform's capture boundary
+ 1237|         takes its currency from the project's own cost rows; the override exists so the
+ 1238|         caller can state what that boundary's own Baselines page lets it state (DEC-012),
+
+--- src/construction_pm/scenario_merge.py:2132
+ 2130|         (G57535-02 printed p.112-113; CMP-01 §29 asks the same disclosure in the report).
+ 2131| 
+ 2132|         Three of the four statuses p.113 of 187 names describe a whole record rather than a
+ 2133|         field -- *Added*, *Not in Reflection*, *Duplicate Record* -- and ``scenario_diff``
+ 2134|         gives those rows no field details at all, so the field loop alone could never show
+ 2135|         them: the dialog would only ever speak Updated fields while the plan created, deleted
+
+### tests/test_scenario_diff.py
+--- tests/test_scenario_diff.py:10
+    8| 
+    9| Authority: Help G57535-02 *Printing a reflection difference report* / *Preview
+   10| changes to be merged* (printed p.20-21 of 61), the *Preview Changes to Project
+   11| dialog box* reference (printed p.113 of 187) and its FAQ (printed p.25).
+   12| """
+   13| 
+
+--- tests/test_scenario_diff.py:914
+  912|     """Comparison writes no schedule data, so the Add Projects gate must not apply.
+  913| 
+  914|     Help p.20 puts the *Preview Changes to Project* dialog in the same workflow as
+  915|     creating a reflection (the printing procedure at corpus 15431-15436 opens it
+  916|     through Merge Reflection into Source Project), but a viewer who can see both
+  917|     projects must still be able to see what would change.
+
+### tests/test_scenario_http_routes.py
+--- tests/test_scenario_http_routes.py:4
+    2| 
+    3| Help G57535-02 gives the merge one entry point: the Projects view command *Merge
+    4| Reflection into Source Project*, which opens the dialog (printed p.21-22 of 61 and
+    5| p.112-114 of 187). Those are the routes under test here, served by
+    6| :class:`~construction_pm.http.scenario_routes.ScenarioHttpMiddleware` as it is mounted
+    7| by the *deployed* preview composition (:func:`open_preview_runtime`), so a pass means
+
+--- tests/test_scenario_http_routes.py:5
+    3| Help G57535-02 gives the merge one entry point: the Projects view command *Merge
+    4| Reflection into Source Project*, which opens the dialog (printed p.21-22 of 61 and
+    5| p.112-114 of 187). Those are the routes under test here, served by
+    6| :class:`~construction_pm.http.scenario_routes.ScenarioHttpMiddleware` as it is mounted
+    7| by the *deployed* preview composition (:func:`open_preview_runtime`), so a pass means
+    8| the routes exist in the application the product actually runs, not only in a hand-built
+
+--- tests/test_scenario_http_routes.py:390
+  388|     """p.19-20: Create Reflection copies the schedule; the source lists its reflections.
+  389| 
+  390|     The FAQ allows several reflections per source (p.24), so the list names every
+  391|     reflection the source still has, and the create answer reports what the copy moved.
+  392|     """
+  393| 
+
+### tests/test_scenario_merge.py
+--- tests/test_scenario_merge.py:6
+    4| wires), with the merge expressed the way the dialog expresses it — marked activity
+    5| bands, a Prior-to-merging baseline, an After-merging outcome. Every assertion is
+    6| anchored in Help G57535-02: printed p.21-22 of 61 (the procedure and its notes),
+    7| printed p.112-114 of 187 (the Preview Changes to Project dialog reference) and printed
+    8| p.25 of 61 (the reflection FAQ). Where the Help cannot be honoured at all the test
+    9| asserts the *refusal*, never a substitute behaviour.
+
+--- tests/test_scenario_merge.py:7
+    5| bands, a Prior-to-merging baseline, an After-merging outcome. Every assertion is
+    6| anchored in Help G57535-02: printed p.21-22 of 61 (the procedure and its notes),
+    7| printed p.112-114 of 187 (the Preview Changes to Project dialog reference) and printed
+    8| p.25 of 61 (the reflection FAQ). Where the Help cannot be honoured at all the test
+    9| asserts the *refusal*, never a substitute behaviour.
+   10| """
+
+--- tests/test_scenario_merge.py:1103
+ 1101| 
+ 1102| def test_an_added_activity_gets_a_grid_line_of_its_own(stack: Harness) -> None:
+ 1103|     """p.113: the Status column can say *Added*. An added activity carries no field
+ 1104|     differences, so the record itself has to be the line -- and it has to offer the box the
+ 1105|     plan will honour, because ``mergeRequest`` sends exactly the ids the grid offered."""
+ 1106| 
+
+--- tests/test_scenario_merge.py:1208
+ 1206|     stack: Harness,
+ 1207| ) -> None:
+ 1208|     """p.25 hides *Merge Reflection into Source Project* for a project with no source
+ 1209|     value, for a source value without a what-if status, and for a what-if status without
+ 1210|     a source value. Each row shape is answered with its own reason, because a menu that
+ 1211|     simply shortens itself leaves the operator guessing."""
+
+### tests/test_scenario_service.py
+--- tests/test_scenario_service.py:571
+  569|     harness: Harness,
+  570| ) -> None:
+  571|     """Help p.20 of 61: the Copy column of the Copy Baselines dialog decides.
+  572| 
+  573|     A reflection must hold exactly the baselines the caller marked, with their
+  574|     activity values, under the reflection's own scope.
+

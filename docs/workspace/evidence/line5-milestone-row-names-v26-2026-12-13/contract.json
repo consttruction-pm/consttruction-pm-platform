@@ -1,0 +1,1715 @@
+{
+  "contract": "cubi-wbs-milestone-row-names.v1",
+  "baseUrl": "http://127.0.0.1:4216",
+  "gitHead": "17c67cc8cc98cc1ba7d3c07797a64d2c4eed39ae",
+  "testedCodeSha": "17c67cc8c",
+  "capturedAt": "2026-12-13T03:41:34.146Z",
+  "project": "preview-rps-01",
+  "wbsNode": "WBS-RPS-ROOT",
+  "bundle": {
+    "fingerprint": "8484ca13864ad5c7",
+    "files": [
+      {
+        "name": "ai-workbench-entry.bundle.js",
+        "bytes": 557696,
+        "sha256": "23507da06e54af3636e91394e986a44c93f68f1decc8c7a30add1b7a6452abbf"
+      },
+      {
+        "name": "enterprise-entry.bundle.js",
+        "bytes": 500380,
+        "sha256": "31e3c06c15105edc04c4febd798f5afde33ec1490959816270c32f23da9521f1"
+      },
+      {
+        "name": "global-assistant-launcher.bundle.js",
+        "bytes": 594715,
+        "sha256": "7ed2464f5c3217948780b649e7a4b465cc0f5c8c299e4f35a2bc6b19ba29d646"
+      },
+      {
+        "name": "landing-entry.bundle.js",
+        "bytes": 514977,
+        "sha256": "56fe563387e85b50fb8391c937386bf008b3014893b587b840a335f36df2117c"
+      },
+      {
+        "name": "main.bundle.js",
+        "bytes": 5251017,
+        "sha256": "1e1bbed066f10b44d1f4a5d3a6935f13b7a582d9966e7f000e0eef323a801e6b"
+      }
+    ],
+    "served": [
+      {
+        "name": "ai-workbench-entry.bundle.js",
+        "diskSha256": "23507da06e54af3636e91394e986a44c93f68f1decc8c7a30add1b7a6452abbf",
+        "servedSha256": "23507da06e54af3636e91394e986a44c93f68f1decc8c7a30add1b7a6452abbf",
+        "matchesDisk": true
+      },
+      {
+        "name": "enterprise-entry.bundle.js",
+        "diskSha256": "31e3c06c15105edc04c4febd798f5afde33ec1490959816270c32f23da9521f1",
+        "servedSha256": "31e3c06c15105edc04c4febd798f5afde33ec1490959816270c32f23da9521f1",
+        "matchesDisk": true
+      },
+      {
+        "name": "global-assistant-launcher.bundle.js",
+        "diskSha256": "7ed2464f5c3217948780b649e7a4b465cc0f5c8c299e4f35a2bc6b19ba29d646",
+        "servedSha256": "7ed2464f5c3217948780b649e7a4b465cc0f5c8c299e4f35a2bc6b19ba29d646",
+        "matchesDisk": true
+      },
+      {
+        "name": "landing-entry.bundle.js",
+        "diskSha256": "56fe563387e85b50fb8391c937386bf008b3014893b587b840a335f36df2117c",
+        "servedSha256": "56fe563387e85b50fb8391c937386bf008b3014893b587b840a335f36df2117c",
+        "matchesDisk": true
+      },
+      {
+        "name": "main.bundle.js",
+        "diskSha256": "1e1bbed066f10b44d1f4a5d3a6935f13b7a582d9966e7f000e0eef323a801e6b",
+        "servedSha256": "1e1bbed066f10b44d1f4a5d3a6935f13b7a582d9966e7f000e0eef323a801e6b",
+        "matchesDisk": true
+      }
+    ]
+  },
+  "scenarios": [
+    {
+      "id": "S1",
+      "name": "the grid renders one row per stored milestone, each control named for its row",
+      "status": "pass",
+      "at": "2026-12-13T03:42:06.415Z",
+      "durationMs": 978,
+      "details": {
+        "rows": [
+          {
+            "n": 1,
+            "token": "0",
+            "ordinal": "1",
+            "id": "CB28-A",
+            "name": "Design freeze",
+            "weight": "3",
+            "completed": true
+          },
+          {
+            "n": 2,
+            "token": "1",
+            "ordinal": "2",
+            "id": "CB28-B",
+            "name": "Long-span delivery",
+            "weight": "5",
+            "completed": false
+          },
+          {
+            "n": 3,
+            "token": "2",
+            "ordinal": "3",
+            "id": "CB28-C",
+            "name": "Handover to operations",
+            "weight": "2",
+            "completed": false
+          }
+        ],
+        "names": [
+          "milestone_id_0",
+          "milestone_name_0",
+          "milestone_weight_0",
+          "milestone_completed_0",
+          "milestone_id_1",
+          "milestone_name_1",
+          "milestone_weight_1",
+          "milestone_completed_1",
+          "milestone_id_2",
+          "milestone_name_2",
+          "milestone_weight_2",
+          "milestone_completed_2"
+        ],
+        "total": "10",
+        "rollup": "30.00%",
+        "revision": "25"
+      }
+    },
+    {
+      "id": "S2",
+      "name": "typing into one row changes that row alone, and the roll-up follows the live grid",
+      "status": "pass",
+      "at": "2026-12-13T03:42:08.042Z",
+      "durationMs": 1627,
+      "details": {
+        "before": [
+          {
+            "n": 1,
+            "token": "0",
+            "ordinal": "1",
+            "id": "CB28-A",
+            "name": "Design freeze",
+            "weight": "3",
+            "completed": true
+          },
+          {
+            "n": 2,
+            "token": "1",
+            "ordinal": "2",
+            "id": "CB28-B",
+            "name": "Long-span delivery",
+            "weight": "5",
+            "completed": false
+          },
+          {
+            "n": 3,
+            "token": "2",
+            "ordinal": "3",
+            "id": "CB28-C",
+            "name": "Handover to operations",
+            "weight": "2",
+            "completed": false
+          }
+        ],
+        "after": [
+          {
+            "n": 1,
+            "token": "0",
+            "ordinal": "1",
+            "id": "CB28-A",
+            "name": "Edited first only",
+            "weight": "11",
+            "completed": true
+          },
+          {
+            "n": 2,
+            "token": "1",
+            "ordinal": "2",
+            "id": "CB28-B",
+            "name": "Long-span delivery",
+            "weight": "5",
+            "completed": false
+          },
+          {
+            "n": 3,
+            "token": "2",
+            "ordinal": "3",
+            "id": "CB28-C",
+            "name": "Handover to operations",
+            "weight": "2",
+            "completed": false
+          }
+        ],
+        "total": "18",
+        "rollup": "61.11%"
+      }
+    },
+    {
+      "id": "S3",
+      "name": "Add appends a blank row rather than a copy of a row the user typed in",
+      "status": "pass",
+      "at": "2026-12-13T03:42:08.702Z",
+      "durationMs": 660,
+      "details": {
+        "rows": [
+          {
+            "n": 1,
+            "token": "0",
+            "ordinal": "1",
+            "id": "CB28-A",
+            "name": "Edited first only",
+            "weight": "11",
+            "completed": true
+          },
+          {
+            "n": 2,
+            "token": "1",
+            "ordinal": "2",
+            "id": "CB28-B",
+            "name": "Long-span delivery",
+            "weight": "5",
+            "completed": false
+          },
+          {
+            "n": 3,
+            "token": "2",
+            "ordinal": "3",
+            "id": "CB28-C",
+            "name": "Handover to operations",
+            "weight": "2",
+            "completed": false
+          },
+          {
+            "n": 4,
+            "token": "3",
+            "ordinal": "4",
+            "id": "",
+            "name": "",
+            "weight": "1",
+            "completed": false
+          }
+        ],
+        "names": [
+          "milestone_id_0",
+          "milestone_name_0",
+          "milestone_weight_0",
+          "milestone_completed_0",
+          "milestone_id_1",
+          "milestone_name_1",
+          "milestone_weight_1",
+          "milestone_completed_1",
+          "milestone_id_2",
+          "milestone_name_2",
+          "milestone_weight_2",
+          "milestone_completed_2",
+          "milestone_id_3",
+          "milestone_name_3",
+          "milestone_weight_3",
+          "milestone_completed_3"
+        ],
+        "distinctNames": 16
+      }
+    },
+    {
+      "id": "S4",
+      "name": "Remove renumbers the column and never frees a name for a later row to inherit",
+      "status": "pass",
+      "at": "2026-12-13T03:42:09.765Z",
+      "durationMs": 1063,
+      "details": {
+        "ordinals": [
+          "1",
+          "2",
+          "3"
+        ],
+        "tokens": [
+          "1",
+          "2",
+          "3",
+          "4"
+        ],
+        "names": [
+          "milestone_id_1",
+          "milestone_name_1",
+          "milestone_weight_1",
+          "milestone_completed_1",
+          "milestone_id_2",
+          "milestone_name_2",
+          "milestone_weight_2",
+          "milestone_completed_2",
+          "milestone_id_3",
+          "milestone_name_3",
+          "milestone_weight_3",
+          "milestone_completed_3",
+          "milestone_id_4",
+          "milestone_name_4",
+          "milestone_weight_4",
+          "milestone_completed_4"
+        ]
+      }
+    },
+    {
+      "id": "S5",
+      "name": "a browser reload re-renders each row from its own stored record (the CB-22 class, three rounds)",
+      "status": "pass",
+      "at": "2026-12-13T03:42:28.805Z",
+      "durationMs": 19040,
+      "details": {
+        "rounds": [
+          {
+            "round": 1,
+            "reentered": {
+              "usedProjectCard": false
+            },
+            "server": [
+              {
+                "id": "CB28-A",
+                "name": "Design freeze",
+                "weight": "3"
+              },
+              {
+                "id": "CB28-B",
+                "name": "Long-span delivery",
+                "weight": "5"
+              },
+              {
+                "id": "CB28-C",
+                "name": "Handover to operations",
+                "weight": "2"
+              }
+            ],
+            "dom": [
+              {
+                "id": "CB28-A",
+                "name": "Design freeze",
+                "weight": "3",
+                "token": "0"
+              },
+              {
+                "id": "CB28-B",
+                "name": "Long-span delivery",
+                "weight": "5",
+                "token": "1"
+              },
+              {
+                "id": "CB28-C",
+                "name": "Handover to operations",
+                "weight": "2",
+                "token": "2"
+              }
+            ],
+            "distinctDomIds": 3,
+            "rowCount": 3,
+            "matchesRecord": true,
+            "namesUnique": true
+          },
+          {
+            "round": 2,
+            "reentered": {
+              "usedProjectCard": false
+            },
+            "server": [
+              {
+                "id": "CB28-A",
+                "name": "Design freeze",
+                "weight": "3"
+              },
+              {
+                "id": "CB28-B",
+                "name": "Long-span delivery",
+                "weight": "5"
+              },
+              {
+                "id": "CB28-C",
+                "name": "Handover to operations",
+                "weight": "2"
+              }
+            ],
+            "dom": [
+              {
+                "id": "CB28-A",
+                "name": "Design freeze",
+                "weight": "3",
+                "token": "0"
+              },
+              {
+                "id": "CB28-B",
+                "name": "Long-span delivery",
+                "weight": "5",
+                "token": "1"
+              },
+              {
+                "id": "CB28-C",
+                "name": "Handover to operations",
+                "weight": "2",
+                "token": "2"
+              }
+            ],
+            "distinctDomIds": 3,
+            "rowCount": 3,
+            "matchesRecord": true,
+            "namesUnique": true
+          },
+          {
+            "round": 3,
+            "reentered": {
+              "usedProjectCard": false
+            },
+            "server": [
+              {
+                "id": "CB28-A",
+                "name": "Design freeze",
+                "weight": "3"
+              },
+              {
+                "id": "CB28-B",
+                "name": "Long-span delivery",
+                "weight": "5"
+              },
+              {
+                "id": "CB28-C",
+                "name": "Handover to operations",
+                "weight": "2"
+              }
+            ],
+            "dom": [
+              {
+                "id": "CB28-A",
+                "name": "Design freeze",
+                "weight": "3",
+                "token": "0"
+              },
+              {
+                "id": "CB28-B",
+                "name": "Long-span delivery",
+                "weight": "5",
+                "token": "1"
+              },
+              {
+                "id": "CB28-C",
+                "name": "Handover to operations",
+                "weight": "2",
+                "token": "2"
+              }
+            ],
+            "distinctDomIds": 3,
+            "rowCount": 3,
+            "matchesRecord": true,
+            "namesUnique": true
+          }
+        ],
+        "collapsedRounds": []
+      }
+    },
+    {
+      "id": "S6",
+      "name": "saving the grid straight after a reload writes the rows it showed, one record each",
+      "status": "pass",
+      "at": "2026-12-13T03:42:30.375Z",
+      "durationMs": 1569,
+      "details": {
+        "posted": [
+          {
+            "method": "PUT",
+            "url": "/api/projects/preview-rps-01/p6/wbs/WBS-RPS-ROOT/milestones",
+            "at": "2026-12-13T03:42:28.842Z",
+            "scenario": "S6",
+            "postedIds": [
+              "CB28-A",
+              "CB28-B",
+              "CB28-C"
+            ]
+          }
+        ],
+        "before": [
+          {
+            "n": 1,
+            "id": "CB28-A",
+            "name": "Design freeze",
+            "weight": "3",
+            "completed": true,
+            "revision": 1
+          },
+          {
+            "n": 2,
+            "id": "CB28-B",
+            "name": "Long-span delivery",
+            "weight": "5",
+            "completed": false,
+            "revision": 1
+          },
+          {
+            "n": 3,
+            "id": "CB28-C",
+            "name": "Handover to operations",
+            "weight": "2",
+            "completed": false,
+            "revision": 1
+          }
+        ],
+        "after": [
+          {
+            "n": 1,
+            "id": "CB28-A",
+            "name": "Design freeze",
+            "weight": "3",
+            "completed": true,
+            "revision": 1
+          },
+          {
+            "n": 2,
+            "id": "CB28-B",
+            "name": "Long-span delivery",
+            "weight": "5",
+            "completed": false,
+            "revision": 1
+          },
+          {
+            "n": 3,
+            "id": "CB28-C",
+            "name": "Handover to operations",
+            "weight": "2",
+            "completed": false,
+            "revision": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "S7",
+      "name": "per-row edits reach the server per row, in both directions",
+      "status": "pass",
+      "at": "2026-12-13T03:42:37.875Z",
+      "durationMs": 7500,
+      "details": {
+        "typed": [
+          {
+            "n": 1,
+            "token": "0",
+            "ordinal": "1",
+            "id": "CB28-A",
+            "name": "Design freeze moved",
+            "weight": "4",
+            "completed": false
+          },
+          {
+            "n": 2,
+            "token": "1",
+            "ordinal": "2",
+            "id": "CB28-D",
+            "name": "Third-party test",
+            "weight": "6",
+            "completed": true
+          },
+          {
+            "n": 3,
+            "token": "2",
+            "ordinal": "3",
+            "id": "CB28-C",
+            "name": "Handover to operations",
+            "weight": "2",
+            "completed": false
+          }
+        ],
+        "record": [
+          {
+            "n": 1,
+            "id": "CB28-A",
+            "name": "Design freeze moved",
+            "weight": "4",
+            "completed": false,
+            "revision": 1
+          },
+          {
+            "n": 2,
+            "id": "CB28-D",
+            "name": "Third-party test",
+            "weight": "6",
+            "completed": true,
+            "revision": 1
+          },
+          {
+            "n": 3,
+            "id": "CB28-C",
+            "name": "Handover to operations",
+            "weight": "2",
+            "completed": false,
+            "revision": 1
+          }
+        ],
+        "posted": [
+          {
+            "method": "PUT",
+            "url": "/api/projects/preview-rps-01/p6/wbs/WBS-RPS-ROOT/milestones",
+            "at": "2026-12-13T03:42:35.545Z",
+            "scenario": "S7",
+            "postedIds": [
+              "CB28-A",
+              "CB28-D",
+              "CB28-C"
+            ]
+          }
+        ],
+        "typedCells": [
+          {
+            "attempt": 1,
+            "held": "CB28-A"
+          },
+          {
+            "attempt": 1,
+            "held": "Design freeze moved"
+          },
+          {
+            "attempt": 1,
+            "held": "4"
+          },
+          {
+            "attempt": 1,
+            "held": "CB28-D"
+          },
+          {
+            "attempt": 1,
+            "held": "Third-party test"
+          },
+          {
+            "attempt": 1,
+            "held": "6"
+          },
+          {
+            "attempt": 1,
+            "held": "CB28-C"
+          },
+          {
+            "attempt": 1,
+            "held": "Handover to operations"
+          },
+          {
+            "attempt": 1,
+            "held": "2"
+          }
+        ]
+      }
+    },
+    {
+      "id": "S8",
+      "name": "a Persian grid keeps the same per-row identity",
+      "status": "pass",
+      "at": "2026-12-13T03:42:41.583Z",
+      "durationMs": 3708,
+      "details": {
+        "rows": [
+          {
+            "n": 1,
+            "token": "0",
+            "ordinal": "1",
+            "id": "CB28-A",
+            "name": "Design freeze moved",
+            "weight": "4",
+            "completed": false
+          },
+          {
+            "n": 2,
+            "token": "1",
+            "ordinal": "2",
+            "id": "CB28-D",
+            "name": "Third-party test",
+            "weight": "6",
+            "completed": true
+          },
+          {
+            "n": 3,
+            "token": "2",
+            "ordinal": "3",
+            "id": "CB28-C",
+            "name": "Handover to operations",
+            "weight": "2",
+            "completed": false
+          }
+        ],
+        "names": [
+          "milestone_id_0",
+          "milestone_name_0",
+          "milestone_weight_0",
+          "milestone_completed_0",
+          "milestone_id_1",
+          "milestone_name_1",
+          "milestone_weight_1",
+          "milestone_completed_1",
+          "milestone_id_2",
+          "milestone_name_2",
+          "milestone_weight_2",
+          "milestone_completed_2"
+        ],
+        "dir": "rtl"
+      }
+    }
+  ],
+  "checks": [
+    {
+      "id": "s1-rows-match-record",
+      "name": "every row holds its own stored milestone, in order",
+      "ok": true,
+      "detail": {
+        "grid": [
+          {
+            "n": 1,
+            "token": "0",
+            "ordinal": "1",
+            "id": "CB28-A",
+            "name": "Design freeze",
+            "weight": "3",
+            "completed": true
+          },
+          {
+            "n": 2,
+            "token": "1",
+            "ordinal": "2",
+            "id": "CB28-B",
+            "name": "Long-span delivery",
+            "weight": "5",
+            "completed": false
+          },
+          {
+            "n": 3,
+            "token": "2",
+            "ordinal": "3",
+            "id": "CB28-C",
+            "name": "Handover to operations",
+            "weight": "2",
+            "completed": false
+          }
+        ],
+        "record": [
+          {
+            "n": 1,
+            "id": "CB28-A",
+            "name": "Design freeze",
+            "weight": "3",
+            "completed": true,
+            "revision": 1
+          },
+          {
+            "n": 2,
+            "id": "CB28-B",
+            "name": "Long-span delivery",
+            "weight": "5",
+            "completed": false,
+            "revision": 1
+          },
+          {
+            "n": 3,
+            "id": "CB28-C",
+            "name": "Handover to operations",
+            "weight": "2",
+            "completed": false,
+            "revision": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "s1-names-unique",
+      "name": "no two controls inside the milestone form share a name",
+      "ok": true,
+      "detail": {
+        "names": [
+          "milestone_id_0",
+          "milestone_name_0",
+          "milestone_weight_0",
+          "milestone_completed_0",
+          "milestone_id_1",
+          "milestone_name_1",
+          "milestone_weight_1",
+          "milestone_completed_1",
+          "milestone_id_2",
+          "milestone_name_2",
+          "milestone_weight_2",
+          "milestone_completed_2"
+        ],
+        "distinct": 12
+      }
+    },
+    {
+      "id": "s1-role-fields",
+      "name": "each row exposes the four roles the readers select by",
+      "ok": true,
+      "detail": {
+        "roleFields": [
+          "id",
+          "name",
+          "weight",
+          "completed",
+          "id",
+          "name",
+          "weight",
+          "completed",
+          "id",
+          "name",
+          "weight",
+          "completed"
+        ]
+      }
+    },
+    {
+      "id": "s1-form-identity",
+      "name": "the form belongs to the node it claims",
+      "ok": true,
+      "detail": {
+        "forNode": "WBS-RPS-ROOT",
+        "revision": "25"
+      }
+    },
+    {
+      "id": "s2-single-row-edit",
+      "name": "row 1 holds the typed text and rows 2-3 are byte-identical to before",
+      "ok": true,
+      "detail": {
+        "before": [
+          {
+            "n": 1,
+            "token": "0",
+            "ordinal": "1",
+            "id": "CB28-A",
+            "name": "Design freeze",
+            "weight": "3",
+            "completed": true
+          },
+          {
+            "n": 2,
+            "token": "1",
+            "ordinal": "2",
+            "id": "CB28-B",
+            "name": "Long-span delivery",
+            "weight": "5",
+            "completed": false
+          },
+          {
+            "n": 3,
+            "token": "2",
+            "ordinal": "3",
+            "id": "CB28-C",
+            "name": "Handover to operations",
+            "weight": "2",
+            "completed": false
+          }
+        ],
+        "after": [
+          {
+            "n": 1,
+            "token": "0",
+            "ordinal": "1",
+            "id": "CB28-A",
+            "name": "Edited first only",
+            "weight": "3",
+            "completed": true
+          },
+          {
+            "n": 2,
+            "token": "1",
+            "ordinal": "2",
+            "id": "CB28-B",
+            "name": "Long-span delivery",
+            "weight": "5",
+            "completed": false
+          },
+          {
+            "n": 3,
+            "token": "2",
+            "ordinal": "3",
+            "id": "CB28-C",
+            "name": "Handover to operations",
+            "weight": "2",
+            "completed": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2-no-unsubmitted-write",
+      "name": "editing the grid sent no write",
+      "ok": true,
+      "detail": {
+        "writes": 2
+      }
+    },
+    {
+      "id": "s2-rollup-follows",
+      "name": "the total the panel prints is the sum of the weights the rows hold",
+      "ok": true,
+      "detail": {
+        "total": "18",
+        "weights": [
+          "11",
+          "5",
+          "2"
+        ],
+        "rollup": "61.11%"
+      }
+    },
+    {
+      "id": "s3-row-count",
+      "name": "one Add adds exactly one row",
+      "ok": true,
+      "detail": {
+        "before": 3,
+        "after": 4
+      }
+    },
+    {
+      "id": "s3-new-row-blank",
+      "name": "the new row arrives empty with the product's default weight, not holding a typed row's values",
+      "ok": true,
+      "detail": {
+        "added": {
+          "n": 4,
+          "token": "3",
+          "ordinal": "4",
+          "id": "",
+          "name": "",
+          "weight": "1",
+          "completed": false
+        },
+        "typedRows": [
+          {
+            "id": "CB28-A",
+            "name": "Edited first only",
+            "weight": "11"
+          },
+          {
+            "id": "CB28-B",
+            "name": "Long-span delivery",
+            "weight": "5"
+          },
+          {
+            "id": "CB28-C",
+            "name": "Handover to operations",
+            "weight": "2"
+          }
+        ]
+      }
+    },
+    {
+      "id": "s3-new-name-unused",
+      "name": "the new row names its controls with a token no live row uses",
+      "ok": true,
+      "detail": {
+        "tokens": [
+          "0",
+          "1",
+          "2",
+          "3"
+        ]
+      }
+    },
+    {
+      "id": "s3-ordinal",
+      "name": "the ordinal column counts the new row",
+      "ok": true,
+      "detail": {
+        "ordinals": [
+          "1",
+          "2",
+          "3",
+          "4"
+        ]
+      }
+    },
+    {
+      "id": "s4-ordinals-contiguous",
+      "name": "after removing the first row the ordinals read 1, 2, 3 instead of the old counts",
+      "ok": true,
+      "detail": {
+        "ordinals": [
+          "1",
+          "2",
+          "3"
+        ],
+        "ids": [
+          "CB28-B",
+          "CB28-C",
+          ""
+        ]
+      }
+    },
+    {
+      "id": "s4-token-monotonic",
+      "name": "the row added after a removal gets a token higher than every token the form has used",
+      "ok": true,
+      "detail": {
+        "highestBefore": 3,
+        "newest": "4",
+        "tokens": [
+          "1",
+          "2",
+          "3",
+          "4"
+        ]
+      }
+    },
+    {
+      "id": "s4-names-still-unique",
+      "name": "the form still holds no repeated name after add and remove",
+      "ok": true,
+      "detail": {
+        "names": [
+          "milestone_id_1",
+          "milestone_name_1",
+          "milestone_weight_1",
+          "milestone_completed_1",
+          "milestone_id_2",
+          "milestone_name_2",
+          "milestone_weight_2",
+          "milestone_completed_2",
+          "milestone_id_3",
+          "milestone_name_3",
+          "milestone_weight_3",
+          "milestone_completed_3",
+          "milestone_id_4",
+          "milestone_name_4",
+          "milestone_weight_4",
+          "milestone_completed_4"
+        ],
+        "distinct": 16
+      }
+    },
+    {
+      "id": "s5-no-reload-collapse",
+      "name": "after every reload each row holds its own milestone - no row carries another row's values",
+      "ok": true,
+      "detail": {
+        "collapsedRounds": [],
+        "rounds": [
+          {
+            "round": 1,
+            "distinctDomIds": 3,
+            "rowCount": 3
+          },
+          {
+            "round": 2,
+            "distinctDomIds": 3,
+            "rowCount": 3
+          },
+          {
+            "round": 3,
+            "distinctDomIds": 3,
+            "rowCount": 3
+          }
+        ]
+      }
+    },
+    {
+      "id": "s5-typed-edit-not-resurrected",
+      "name": "the reload shows the stored list rather than the grid the user had left unsaved",
+      "ok": true,
+      "detail": {
+        "lastRound": [
+          {
+            "id": "CB28-A",
+            "name": "Design freeze",
+            "weight": "3",
+            "token": "0"
+          },
+          {
+            "id": "CB28-B",
+            "name": "Long-span delivery",
+            "weight": "5",
+            "token": "1"
+          },
+          {
+            "id": "CB28-C",
+            "name": "Handover to operations",
+            "weight": "2",
+            "token": "2"
+          }
+        ]
+      }
+    },
+    {
+      "id": "s6-one-write",
+      "name": "one Save is one accepted milestone write",
+      "ok": true,
+      "detail": {
+        "posted": [
+          {
+            "method": "PUT",
+            "url": "/api/projects/preview-rps-01/p6/wbs/WBS-RPS-ROOT/milestones",
+            "at": "2026-12-13T03:42:28.842Z",
+            "scenario": "S6",
+            "postedIds": [
+              "CB28-A",
+              "CB28-B",
+              "CB28-C"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "s6-ids-survive",
+      "name": "the stored list still holds one distinct milestone per row - the reload did not seed a duplicate",
+      "ok": true,
+      "detail": {
+        "before": [
+          "CB28-A",
+          "CB28-B",
+          "CB28-C"
+        ],
+        "after": [
+          "CB28-A",
+          "CB28-B",
+          "CB28-C"
+        ]
+      }
+    },
+    {
+      "id": "s6-payload-equals-grid",
+      "name": "what the server holds after the save is what the rows showed before it",
+      "ok": true,
+      "detail": {
+        "grid": [
+          {
+            "n": 1,
+            "token": "0",
+            "ordinal": "1",
+            "id": "CB28-A",
+            "name": "Design freeze",
+            "weight": "3",
+            "completed": true
+          },
+          {
+            "n": 2,
+            "token": "1",
+            "ordinal": "2",
+            "id": "CB28-B",
+            "name": "Long-span delivery",
+            "weight": "5",
+            "completed": false
+          },
+          {
+            "n": 3,
+            "token": "2",
+            "ordinal": "3",
+            "id": "CB28-C",
+            "name": "Handover to operations",
+            "weight": "2",
+            "completed": false
+          }
+        ],
+        "record": [
+          {
+            "n": 1,
+            "id": "CB28-A",
+            "name": "Design freeze",
+            "weight": "3",
+            "completed": true,
+            "revision": 1
+          },
+          {
+            "n": 2,
+            "id": "CB28-B",
+            "name": "Long-span delivery",
+            "weight": "5",
+            "completed": false,
+            "revision": 1
+          },
+          {
+            "n": 3,
+            "id": "CB28-C",
+            "name": "Handover to operations",
+            "weight": "2",
+            "completed": false,
+            "revision": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "s6-no-refusal",
+      "name": "the editor raised no duplicate-ID refusal",
+      "ok": true,
+      "detail": {
+        "error": "",
+        "failures": []
+      }
+    },
+    {
+      "id": "s7-grid-holds-own-values",
+      "name": "each row kept the value typed into it and no other row",
+      "ok": true,
+      "detail": {
+        "typed": [
+          {
+            "id": "CB28-A",
+            "name": "Design freeze moved",
+            "weight": "4"
+          },
+          {
+            "id": "CB28-D",
+            "name": "Third-party test",
+            "weight": "6"
+          },
+          {
+            "id": "CB28-C",
+            "name": "Handover to operations",
+            "weight": "2"
+          }
+        ]
+      }
+    },
+    {
+      "id": "s7-server-per-row",
+      "name": "the stored records are the rows, in order, with their own weights",
+      "ok": true,
+      "detail": {
+        "record": [
+          {
+            "n": 1,
+            "id": "CB28-A",
+            "name": "Design freeze moved",
+            "weight": "4",
+            "completed": false,
+            "revision": 1
+          },
+          {
+            "n": 2,
+            "id": "CB28-D",
+            "name": "Third-party test",
+            "weight": "6",
+            "completed": true,
+            "revision": 1
+          },
+          {
+            "n": 3,
+            "id": "CB28-C",
+            "name": "Handover to operations",
+            "weight": "2",
+            "completed": false,
+            "revision": 1
+          }
+        ],
+        "wanted": [
+          {
+            "id": "CB28-A",
+            "name": "Design freeze moved",
+            "weight": 4,
+            "completed": false
+          },
+          {
+            "id": "CB28-D",
+            "name": "Third-party test",
+            "weight": 6,
+            "completed": true
+          },
+          {
+            "id": "CB28-C",
+            "name": "Handover to operations",
+            "weight": 2,
+            "completed": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "s7-posted-payload",
+      "name": "the write the page issued carried three distinct ids",
+      "ok": true,
+      "detail": {
+        "posted": [
+          {
+            "method": "PUT",
+            "url": "/api/projects/preview-rps-01/p6/wbs/WBS-RPS-ROOT/milestones",
+            "at": "2026-12-13T03:42:35.545Z",
+            "scenario": "S7",
+            "postedIds": [
+              "CB28-A",
+              "CB28-D",
+              "CB28-C"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "s8-fa-rows-match-record",
+      "name": "the right-to-left render holds each milestone in its own row",
+      "ok": true,
+      "detail": {
+        "rows": [
+          {
+            "n": 1,
+            "token": "0",
+            "ordinal": "1",
+            "id": "CB28-A",
+            "name": "Design freeze moved",
+            "weight": "4",
+            "completed": false
+          },
+          {
+            "n": 2,
+            "token": "1",
+            "ordinal": "2",
+            "id": "CB28-D",
+            "name": "Third-party test",
+            "weight": "6",
+            "completed": true
+          },
+          {
+            "n": 3,
+            "token": "2",
+            "ordinal": "3",
+            "id": "CB28-C",
+            "name": "Handover to operations",
+            "weight": "2",
+            "completed": false
+          }
+        ],
+        "names": [
+          "milestone_id_0",
+          "milestone_name_0",
+          "milestone_weight_0",
+          "milestone_completed_0",
+          "milestone_id_1",
+          "milestone_name_1",
+          "milestone_weight_1",
+          "milestone_completed_1",
+          "milestone_id_2",
+          "milestone_name_2",
+          "milestone_weight_2",
+          "milestone_completed_2"
+        ],
+        "distinct": 12
+      }
+    }
+  ],
+  "screenshots": [
+    "s1-grid.png",
+    "s3-after-add.png",
+    "s5-after-reload.png",
+    "s7-per-row.png",
+    "s8-fa-grid.png"
+  ],
+  "reloadRounds": [
+    {
+      "round": 1,
+      "reentered": {
+        "usedProjectCard": false
+      },
+      "server": [
+        {
+          "id": "CB28-A",
+          "name": "Design freeze",
+          "weight": "3"
+        },
+        {
+          "id": "CB28-B",
+          "name": "Long-span delivery",
+          "weight": "5"
+        },
+        {
+          "id": "CB28-C",
+          "name": "Handover to operations",
+          "weight": "2"
+        }
+      ],
+      "dom": [
+        {
+          "id": "CB28-A",
+          "name": "Design freeze",
+          "weight": "3",
+          "token": "0"
+        },
+        {
+          "id": "CB28-B",
+          "name": "Long-span delivery",
+          "weight": "5",
+          "token": "1"
+        },
+        {
+          "id": "CB28-C",
+          "name": "Handover to operations",
+          "weight": "2",
+          "token": "2"
+        }
+      ],
+      "distinctDomIds": 3,
+      "rowCount": 3,
+      "matchesRecord": true,
+      "namesUnique": true
+    },
+    {
+      "round": 2,
+      "reentered": {
+        "usedProjectCard": false
+      },
+      "server": [
+        {
+          "id": "CB28-A",
+          "name": "Design freeze",
+          "weight": "3"
+        },
+        {
+          "id": "CB28-B",
+          "name": "Long-span delivery",
+          "weight": "5"
+        },
+        {
+          "id": "CB28-C",
+          "name": "Handover to operations",
+          "weight": "2"
+        }
+      ],
+      "dom": [
+        {
+          "id": "CB28-A",
+          "name": "Design freeze",
+          "weight": "3",
+          "token": "0"
+        },
+        {
+          "id": "CB28-B",
+          "name": "Long-span delivery",
+          "weight": "5",
+          "token": "1"
+        },
+        {
+          "id": "CB28-C",
+          "name": "Handover to operations",
+          "weight": "2",
+          "token": "2"
+        }
+      ],
+      "distinctDomIds": 3,
+      "rowCount": 3,
+      "matchesRecord": true,
+      "namesUnique": true
+    },
+    {
+      "round": 3,
+      "reentered": {
+        "usedProjectCard": false
+      },
+      "server": [
+        {
+          "id": "CB28-A",
+          "name": "Design freeze",
+          "weight": "3"
+        },
+        {
+          "id": "CB28-B",
+          "name": "Long-span delivery",
+          "weight": "5"
+        },
+        {
+          "id": "CB28-C",
+          "name": "Handover to operations",
+          "weight": "2"
+        }
+      ],
+      "dom": [
+        {
+          "id": "CB28-A",
+          "name": "Design freeze",
+          "weight": "3",
+          "token": "0"
+        },
+        {
+          "id": "CB28-B",
+          "name": "Long-span delivery",
+          "weight": "5",
+          "token": "1"
+        },
+        {
+          "id": "CB28-C",
+          "name": "Handover to operations",
+          "weight": "2",
+          "token": "2"
+        }
+      ],
+      "distinctDomIds": 3,
+      "rowCount": 3,
+      "matchesRecord": true,
+      "namesUnique": true
+    }
+  ],
+  "writes": [
+    {
+      "method": "POST",
+      "url": "/api/projects/preview-rps-01/open",
+      "at": "2026-12-13T03:41:46.143Z",
+      "scenario": "setup",
+      "postedIds": null
+    },
+    {
+      "method": "PUT",
+      "url": "/api/projects/preview-rps-01/p6/wbs/WBS-RPS-ROOT/milestones",
+      "at": "2026-12-13T03:42:02.574Z",
+      "scenario": "setup",
+      "postedIds": [
+        "CB28-A",
+        "CB28-B",
+        "CB28-C"
+      ]
+    },
+    {
+      "method": "POST",
+      "url": "/api/projects/preview-rps-01/open",
+      "at": "2026-12-13T03:42:10.862Z",
+      "scenario": "S5",
+      "postedIds": null
+    },
+    {
+      "method": "POST",
+      "url": "/api/projects/preview-rps-01/open",
+      "at": "2026-12-13T03:42:18.651Z",
+      "scenario": "S5",
+      "postedIds": null
+    },
+    {
+      "method": "POST",
+      "url": "/api/projects/preview-rps-01/open",
+      "at": "2026-12-13T03:42:24.248Z",
+      "scenario": "S5",
+      "postedIds": null
+    },
+    {
+      "method": "PUT",
+      "url": "/api/projects/preview-rps-01/p6/wbs/WBS-RPS-ROOT/milestones",
+      "at": "2026-12-13T03:42:28.842Z",
+      "scenario": "S6",
+      "postedIds": [
+        "CB28-A",
+        "CB28-B",
+        "CB28-C"
+      ]
+    },
+    {
+      "method": "PUT",
+      "url": "/api/projects/preview-rps-01/p6/wbs/WBS-RPS-ROOT/milestones",
+      "at": "2026-12-13T03:42:35.545Z",
+      "scenario": "S7",
+      "postedIds": [
+        "CB28-A",
+        "CB28-D",
+        "CB28-C"
+      ]
+    },
+    {
+      "method": "PUT",
+      "url": "/api/projects/preview-rps-01/p6/wbs/WBS-RPS-ROOT/milestones",
+      "at": "2026-12-13T03:42:47.920Z",
+      "scenario": "cleanup",
+      "postedIds": [
+        "PB-ONE-1-1",
+        "PB-TWO-2-2"
+      ]
+    }
+  ],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "startState": {
+    "stored": [
+      {
+        "n": 1,
+        "id": "PB-ONE-1-1",
+        "name": "Probe firstsign freeze moved",
+        "weight": "3",
+        "completed": true,
+        "revision": 1
+      },
+      {
+        "n": 2,
+        "id": "PB-TWO-2-2",
+        "name": "Probe second",
+        "weight": "7",
+        "completed": false,
+        "revision": 1
+      }
+    ]
+  },
+  "seed": {
+    "posted": [
+      {
+        "method": "PUT",
+        "url": "/api/projects/preview-rps-01/p6/wbs/WBS-RPS-ROOT/milestones",
+        "at": "2026-12-13T03:42:02.574Z",
+        "scenario": "setup",
+        "postedIds": [
+          "CB28-A",
+          "CB28-B",
+          "CB28-C"
+        ]
+      }
+    ],
+    "grid": {
+      "mounted": true,
+      "rows": [
+        {
+          "n": 1,
+          "token": "0",
+          "ordinal": "1",
+          "id": "CB28-A",
+          "name": "Design freeze",
+          "weight": "3",
+          "completed": true
+        },
+        {
+          "n": 2,
+          "token": "1",
+          "ordinal": "2",
+          "id": "CB28-B",
+          "name": "Long-span delivery",
+          "weight": "5",
+          "completed": false
+        },
+        {
+          "n": 3,
+          "token": "2",
+          "ordinal": "3",
+          "id": "CB28-C",
+          "name": "Handover to operations",
+          "weight": "2",
+          "completed": false
+        }
+      ],
+      "names": [
+        "milestone_id_0",
+        "milestone_name_0",
+        "milestone_weight_0",
+        "milestone_completed_0",
+        "milestone_id_1",
+        "milestone_name_1",
+        "milestone_weight_1",
+        "milestone_completed_1",
+        "milestone_id_2",
+        "milestone_name_2",
+        "milestone_weight_2",
+        "milestone_completed_2"
+      ],
+      "distinctNames": 12,
+      "roleFields": [
+        "id",
+        "name",
+        "weight",
+        "completed",
+        "id",
+        "name",
+        "weight",
+        "completed",
+        "id",
+        "name",
+        "weight",
+        "completed"
+      ],
+      "revision": "25",
+      "forNode": "WBS-RPS-ROOT",
+      "total": "10",
+      "rollup": "30.00%",
+      "error": ""
+    },
+    "storedAfter": [
+      {
+        "n": 1,
+        "id": "CB28-A",
+        "name": "Design freeze",
+        "weight": "3",
+        "completed": true,
+        "revision": 1
+      },
+      {
+        "n": 2,
+        "id": "CB28-B",
+        "name": "Long-span delivery",
+        "weight": "5",
+        "completed": false,
+        "revision": 1
+      },
+      {
+        "n": 3,
+        "id": "CB28-C",
+        "name": "Handover to operations",
+        "weight": "2",
+        "completed": false,
+        "revision": 1
+      }
+    ]
+  },
+  "finishedAt": "2026-12-13T03:42:49.943Z",
+  "cleanup": {
+    "restoredTo": [
+      {
+        "n": 1,
+        "id": "PB-ONE-1-1",
+        "name": "Probe firstsign freeze moved",
+        "weight": "3",
+        "completed": true,
+        "revision": 1
+      },
+      {
+        "n": 2,
+        "id": "PB-TWO-2-2",
+        "name": "Probe second",
+        "weight": "7",
+        "completed": false,
+        "revision": 1
+      }
+    ],
+    "wanted": [
+      "PB-ONE-1-1",
+      "PB-TWO-2-2"
+    ]
+  },
+  "passed": 24,
+  "failed": 0,
+  "scenarioPass": 8,
+  "scenarioFail": 0
+}

@@ -1,0 +1,58 @@
+DOC-002 seventh combined tree — merge identity and what moved against the witnessed sixth tree
+ran_utc=2026-12-14T17:27:59Z
+head=8195bc7d4 full=8195bc7d4aec08e43c94cb88903492a9359316b2
+parents=8195bc7d4aec08e43c94cb88903492a9359316b2 4fbb78527452f9231c7349424f1da91abef2de80 20822fcdec05c6f2dbb5d4a8cc66512cdf477939
+merge_base=de97d2fff64da1355dbe495136f2a2757a585aa3 (de97d2fff)
+origin_main=20822fcde 20822fcdec05c6f2dbb5d4a8cc66512cdf477939
+merged_tree=2bc02daebc5d2d0aab183e166c00e7e1ef98f208
+merge_tree_written=2bc02daebc5d2d0aab183e166c00e7e1ef98f208
+merge_tree_exit=0
+predicted_tree_matches_commit_tree=YES
+
+main's advance merged this round: 7 commits
+  20822fcde CB-33 — the parity registers claimed four shipped features did not exist (#2458)
+  8e6033e6f docs(register): measure the open schema.drift.revision entry and stamp 52/156 on the live clause (#2457)
+  1cbb18702 SC-27 — read the plural citation form, with the widening gate re-baselined (#2456)
+  8dd45cd83 CB-31 — File > Page Setup: the Options tab, witnessed on the paper it prints (#2453)
+  7ecb56a1d docs(register): correct the /login no-store clause and this line's Age=26h inference with a cold-to-warm witness (#2455)
+  645fdb482 SC-26 — six Help quotations the sheet never wrote, corrected in comment only (#2451)
+  fcafb8317 docs(ai-assistant): add 11-capability V1 roadmap
+
+shared paths between the two deltas (merge_base..HEAD^1 vs merge_base..HEAD^2):
+  apps/web/public/styles.css
+  apps/web/styles.css
+
+measured inputs of every leg, this head against e36a3d7d8 (the tree §4.8's witnesses are stamped to)
+  src CHANGED c1a9c48ac13da5706987d0b870d6484fd1741f85 -> ac8a1a187c9f48b049284219ad2b8734e91eb8ba
+  tests IDENTICAL a831dbc05b7c302e5455d679e4c3c935b169111c
+  apps/web/src CHANGED 38344110d6e75f92dc8c3be0219b8a5a45f6f19c -> d08313d48b3b6929fd027fab968fb4da032a80c9
+  apps/web/e2e CHANGED 059a6902e013b2435ceca2b2547a02e5b9778b06 -> 392bfa600164edee108b311d003c38359a6714a3
+  apps/web/styles.css CHANGED 0208c060a0499fa08dc4b2274b192e726faadc06 -> 0f26eb9db4fc6c46cf9813a4a8869c5f7de1c81d
+  apps/web/public/styles.css CHANGED 0208c060a0499fa08dc4b2274b192e726faadc06 -> 0f26eb9db4fc6c46cf9813a4a8869c5f7de1c81d
+  apps/web/package.json IDENTICAL 950de36f7b0a85a82eaf0574d4ccdc450e21d12d
+  apps/web/tsconfig.json IDENTICAL fe4ca0c15aef0c8fa54daa103e267eaced45c30f
+  apps/web/tsconfig.test.json IDENTICAL 374bda79195b07d0698c41bcbfe91ba608690eeb
+  apps/web/tsconfig.build.json IDENTICAL 0d05945279151e26bbd9886f42c4936128f0d730
+  docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md CHANGED e4b7097d5b7c81451c1b7c3e15d792b1d52cc03e -> b1d57b6ba58157de2a8f33a4f516827f3ddeba3e
+
+files main's side changed under src/: 3
+files main's side changed under apps/web/src/: 10
+files main's side changed under tests/: 0
+files main's side changed under docs/: 74
+
+unit's own non-docs files (first-parent, non-merge commits only; 13 expected):
+  count=13
+  apps/web/e2e/documents-v26.mjs
+  apps/web/public/styles.css
+  apps/web/src/workspace-activity-details.test.ts
+  apps/web/src/workspace-documents.test.ts
+  apps/web/src/workspace-documents.ts
+  apps/web/styles.css
+  src/construction_pm/document_api.py
+  src/construction_pm/document_application.py
+  src/construction_pm/document_persistence.py
+  src/construction_pm/http/project_lifecycle_routes.py
+  tests/integration/test_document_postgres_live.py
+  tests/test_document_http_routes.py
+  tests/test_document_persistence.py
+of those, files main's side also moved this round: apps/web/public/styles.css apps/web/styles.css 

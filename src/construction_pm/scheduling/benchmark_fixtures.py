@@ -26,7 +26,6 @@ from __future__ import annotations
 import hashlib
 import json
 import platform
-import resource
 import statistics
 import sys
 import time
@@ -34,6 +33,11 @@ from dataclasses import dataclass
 from datetime import date, datetime, time as day_time, timedelta, timezone
 from decimal import Decimal
 from typing import Callable, Iterable, Mapping, Sequence
+
+try:  # POSIX already reports the peak RSS high-water mark through getrusage.
+    import resource
+except ModuleNotFoundError:  # Windows ships no POSIX resource module; PSAPI is used instead.
+    resource = None  # type: ignore[assignment]
 
 from .activity import Activity
 from .calendar import WorkingCalendar, WorkingTimeResolver
@@ -909,10 +913,60 @@ def summarize_ms(samples: Sequence[float]) -> TimingSummary:
     )
 
 
-def peak_rss_kb() -> int:
-    """Process peak RSS in kibibytes (Linux ``ru_maxrss`` unit)."""
+def _win32_peak_working_set_kb() -> int:
+    """This process' peak working set in kibibytes, read from PSAPI.
 
-    return int(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss)
+    ``PROCESS_MEMORY_COUNTERS_EX.PeakWorkingSetSize`` is the Windows counterpart of
+    the ``ru_maxrss`` high-water mark and, being a working-set size, is reported in
+    bytes rather than kibibytes.
+    """
+
+    import ctypes
+    from ctypes import wintypes
+
+    class ProcessMemoryCountersEx(ctypes.Structure):
+        _fields_ = [
+            ("cb", wintypes.DWORD),
+            ("PageFaultCount", wintypes.DWORD),
+            ("PeakWorkingSetSize", ctypes.c_size_t),
+            ("WorkingSetSize", ctypes.c_size_t),
+            ("QuotaPeakPagedPoolUsage", ctypes.c_size_t),
+            ("QuotaPagedPoolUsage", ctypes.c_size_t),
+            ("QuotaPeakNonPagedPoolUsage", ctypes.c_size_t),
+            ("QuotaNonPagedPoolUsage", ctypes.c_size_t),
+            ("PagefileUsage", ctypes.c_size_t),
+            ("PeakPagefileUsage", ctypes.c_size_t),
+        ]
+
+    counters = ProcessMemoryCountersEx()
+    counters.cb = ctypes.sizeof(counters)
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.GetCurrentProcess.restype = wintypes.HANDLE
+    kernel32.GetCurrentProcess.argtypes = []
+    read_counters = getattr(kernel32, "K32GetProcessMemoryInfo", None)
+    if read_counters is None:  # Pre-Win8 builds export the entry point from psapi.dll.
+        psapi = ctypes.WinDLL("psapi", use_last_error=True)
+        read_counters = psapi.GetProcessMemoryInfo
+    read_counters.restype = wintypes.BOOL
+    read_counters.argtypes = [wintypes.HANDLE, ctypes.POINTER(ProcessMemoryCountersEx)]
+    if not read_counters(kernel32.GetCurrentProcess(), ctypes.byref(counters)):
+        raise ctypes.WinError(ctypes.get_last_error())
+    return int(counters.PeakWorkingSetSize // 1024)
+
+
+def peak_rss_kb() -> int:
+    """Process peak RSS in kibibytes (Linux ``ru_maxrss`` unit).
+
+    Windows has no POSIX ``resource`` module, so the same high-water mark is read
+    from PSAPI; a benchmark that cannot measure memory says so instead of reporting
+    a zero that would quietly pass every memory ceiling.
+    """
+
+    if resource is not None:
+        return int(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss)
+    if sys.platform == "win32":
+        return _win32_peak_working_set_kb()
+    raise NotImplementedError(f"peak RSS is not measurable on {platform.system()}")
 
 
 def measure(

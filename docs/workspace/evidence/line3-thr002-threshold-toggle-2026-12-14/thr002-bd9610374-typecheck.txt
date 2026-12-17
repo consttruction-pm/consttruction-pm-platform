@@ -1,0 +1,6 @@
+HEAD=bd9610374 GATE=typecheck STARTED=2026-12-14T03:55:27Z
+
+> @construction-pm/web@0.1.0 typecheck
+> tsc --noEmit
+
+EXIT=0

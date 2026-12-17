@@ -1,0 +1,9 @@
+127.0.0.1 - [02/Dec/2026 10:33:52] "GET /preview/health HTTP/1.1" 200 825
+127.0.0.1 - [02/Dec/2026 10:33:52] "POST /preview/login HTTP/1.1" 303 0
+127.0.0.1 - [02/Dec/2026 10:33:52] "POST /app?view=live HTTP/1.0" 200 2853
+127.0.0.1 - [02/Dec/2026 10:33:53] "GET /api/projects HTTP/1.1" 200 3927
+127.0.0.1 - [02/Dec/2026 10:33:55] "POST /api/projects/preview-nse-02/documents HTTP/1.1" 200 379
+127.0.0.1 - [02/Dec/2026 10:33:56] "POST /api/projects/preview-nse-02/documents/DOC-PROBE-HTTP-1/content HTTP/1.1" 201 666
+127.0.0.1 - [02/Dec/2026 10:33:57] "GET /api/projects/preview-nse-02/documents/DOC-PROBE-HTTP-1/content/1 HTTP/1.1" 200 31
+ject_id":"preview-nse-02","resource_type":"drawing","title":"Stage58 HTTP probe","status":"draft","storage_ref":"object://documents/DOC-PROBE-HTTP-1/probe","content_hash":"sha256:eb5922d26b508d398b3ed9a53299befa6f843856ff106d4dee0b8690feedab1b","linked_entity_refs":[],"contract_version":"1.0","revision":1}
+{"contract_version":"1.0","document_id":"DOC-PROBE-HTTP-1","content":{"document_id":"DOC-PROBE-HTTP-1","version":1,"document_revision":2,"content_hash":"sha256:eb5922d26b508d398b3ed9a53299befa6f843856ff106d4dee0b8690feedab1b","content_type":"text/plain","byte_size":31,"original_filename":"probe.txt","uploaded_at":"2026-12-02T07:03:56.392254+00:00","uploaded_by":"preview-admin","scan":{"status":"clean","engine":"reference","engine_version":"1","detail":"","scanned_at":"2026-12-02T07:03:56.392254+00:00"}},"storage_ref":"local:v1/d3c244dc08cebaf8/bd557d359cab3936/eb/eb5922d26b508d398b3ed9a53299befa6f843856ff106d4dee0b8690feedab1b.txt","idempotent_replay":false}

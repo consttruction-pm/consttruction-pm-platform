@@ -1,0 +1,108 @@
+locale	menu_id	menu_access_key	menu_label	item_index	item_label	item_shortcut	disabled	item_title
+fa	workspace	f	فایل	0	پروژهٔ جدید…	Ctrl+N	false	
+fa	workspace	f	فایل	1	بازکردن پروژه…	Ctrl+O	false	
+fa	workspace	f	فایل	2	بازکردن چیدمان…		false	
+fa	workspace	f	فایل	3	ذخیرهٔ چیدمان	Ctrl+S	false	
+fa	workspace	f	فایل	4	ذخیرهٔ چیدمان با نام…		false	
+fa	workspace	f	فایل	5	مشخصات پروژه…		false	
+fa	workspace	f	فایل	6	ورود / خروجی…		false	
+fa	workspace	f	فایل	7	چاپ…	Ctrl+P	false	
+fa	workspace	f	فایل	8	به‌روزرسانی داده	F5	false	
+fa	workspace	f	فایل	9	بستن پنجره	Ctrl+W	false	
+fa	edit	e	ویرایش	0	بازگردانی تغییر چیدمان	Ctrl+Z	false	
+fa	edit	e	ویرایش	1	اعمال دوبارهٔ تغییر چیدمان		true	تغییری برای اعمال دوباره وجود ندارد
+fa	edit	e	ویرایش	2	برش		true	ابتدا یک فعالیت را در جدول انتخاب کنید
+fa	edit	e	ویرایش	3	کپی		true	ابتدا یک فعالیت را در جدول انتخاب کنید
+fa	edit	e	ویرایش	4	چسباندن		true	ابتدا فعالیتی را کپی یا برش کنید؛ کلیپ‌بورد خالی است
+fa	edit	e	ویرایش	5	حذف فعالیت		true	ابتدا یک فعالیت را در جدول انتخاب کنید
+fa	edit	e	ویرایش	6	یافتن فعالیت‌ها…	Ctrl+F	false	
+fa	edit	e	ویرایش	7	گروه‌بندی بر اساس WBS		false	
+fa	edit	e	ویرایش	8	معکوس کردن جهت ترتیب		false	
+fa	edit	e	ویرایش	9	انتخاب همهٔ فعالیت‌ها	Ctrl+A	false	
+fa	edit	e	ویرایش	10	پیوند فعالیت‌ها…		true	ابتدا یک فعالیت را در جدول انتخاب کنید
+fa	edit	e	ویرایش	11	قطع پیوند فعالیت‌ها…		true	برای قطع پیوند، دست‌کم دو فعالیت را انتخاب کنید
+fa	edit	e	ویرایش	12	پرکردن به پایین		true	پرکردن به پایین به سلول‌های ویرایش‌پذیر نیاز دارد؛ CUBI هر فعالیت را در جزئیات فعالیت ویرا
+fa	edit	e	ویرایش	13	انحلال		true	انحلال یک باند WBS با نگه‌داشتن فعالیت‌های آن قرارداد سمت سرور ندارد؛ فعالیت‌ها را منتقل و
+fa	view	v	نما	0	ستون‌ها…		false	
+fa	view	v	نما	1	فیلترها…		false	
+fa	view	v	نما	2	گروه‌بندی و ترتیب…		false	
+fa	view	v	نما	3	مقیاس زمانی…		false	
+fa	view	v	نما	4	سبک میله‌ها…		false	
+fa	view	v	نما	5	قلم و ردیف جدول…		false	
+fa	view	v	نما	6	ترجیحات کاربر…		false	
+fa	view	v	نما	7	شمارهٔ ردیف		false	
+fa	view	v	نما	8	نوار عنوان		false	
+fa	view	v	نما	9	نوار منو		false	
+fa	view	v	نما	10	نوار وضعیت		false	
+fa	view	v	نما	11	ریل‌های ابزار		false	
+fa	view	v	نما	12	بازکردن همه	Ctrl+Num +	false	
+fa	view	v	نما	13	بستن همه	Ctrl+Num -	false	
+fa	view	v	نما	14	بستن تا…		false	
+fa	view	v	نما	15	بزرگ‌نمایی		false	
+fa	view	v	نما	16	کوچک‌نمایی		false	
+fa	view	v	نما	17	تناسب با پنجره		false	
+fa	view	v	نما	18	نمایش WBS پروژه		false	
+fa	view	v	نما	19	نمایش گانت		false	
+fa	view	v	نما	20	پنهان کردن جزئیات		false	
+fa	view	v	نما	21	نمایش در بالا: جدول فعالیت‌ها		false	
+fa	view	v	نما	22	نمایش در بالا: جدول + نمودار گانت		false	
+fa	view	v	نما	23	نمایش در بالا: شبکهٔ فعالیت‌ها		false	
+fa	view	v	نما	24	نمایش در پایین: جزئیات فعالیت		false	
+fa	view	v	نما	25	نمایش در پایین: ردیابی منطق		true	ابتدا یک فعالیت را در جدول انتخاب کنید
+fa	view	v	نما	26	نمایش در پایین: صفحه‌گستردهٔ مصرف فعالیت		true	این پروژه دورهٔ تخصیصی برای نمایش ذخیره نکرده است
+fa	view	v	نما	27	نمایش در پایین: نیم‌رخ مصرف فعالیت		true	این پروژه دورهٔ تخصیصی برای نمایش ذخیره نکرده است
+fa	view	v	نما	28	نمایش در پایین: بدون نما		false	
+fa	view	v	نما	29	تغییر تقویم نمایش		false	
+fa	view	v	نما	30	نوار ابزار: محیط کار		false	
+fa	view	v	نما	31	نوار ابزار: ویرایش		false	
+fa	view	v	نما	32	نوار ابزار: چیدمان		false	
+fa	view	v	نما	33	نوار ابزار: نما		false	
+fa	view	v	نما	34	نوار ابزار: پروژه		false	
+fa	view	v	نما	35	نوار ابزار: فعالیت‌ها		false	
+fa	view	v	نما	36	نوار ابزار: ساختار شکست		false	
+fa	view	v	نما	37	نوار ابزار: گانت / نمودارها		false	
+fa	view	v	نما	38	نوار ابزار: منابع		false	
+fa	view	v	نما	39	نوار ابزار: گزارش‌ها		false	
+fa	view	v	نما	40	نوار ابزار: ابزارها		false	
+fa	view	v	نما	41	CUBI کلاسیک — مرجع نسخه ۲۶		false	
+fa	view	v	نما	42	CUBI مدرن سه‌بعدی		false	
+fa	view	v	نما	43	CUBI گرافیت		false	
+fa	view	v	نما	44	CUBI قطبی		false	
+fa	view	v	نما	45	CUBI مس		false	
+fa	view	v	نما	46	CUBI نیمه‌شب		false	
+fa	view	v	نما	47	بستن پنجرهٔ جاری		false	
+fa	project	p	پروژه	0	فعالیت‌ها	Alt+1	false	
+fa	project	p	پروژه	1	مشخصات پروژه…		false	
+fa	project	p	پروژه	2	افزودن عنصر WBS		false	
+fa	project	p	پروژه	3	افزودن فعالیت	Insert	false	
+fa	project	p	پروژه	4	ویرایش فعالیت انتخاب‌شده		true	ابتدا یک فعالیت را در جدول انتخاب کنید
+fa	project	p	پروژه	5	روابط		false	
+fa	project	p	پروژه	6	نمای فعالیت‌های تکمیلی		true	CUBI برای هر پروژه یک پنجرهٔ فعالیت متعارف نگه می‌دارد؛ به‌جای جدول همگام دوم از زبانه‌های
+fa	project	p	پروژه	7	زمان‌بندی فعالیت‌ها	F9	false	
+fa	project	p	پروژه	8	تنظیمات زمان‌بندی		false	
+fa	project	p	پروژه	9	ویرایشگر فرمول		false	
+fa	project	p	پروژه	10	مرجع زمان‌بندی		false	
+fa	project	p	پروژه	11	تخصیص منابع…		false	
+fa	project	p	پروژه	12	تخصیص پیش‌نیاز…		false	
+fa	project	p	پروژه	13	تخصیص پس‌نیاز…		false	
+fa	project	p	پروژه	14	تسطیح منابع…		true	تسطیح منابع هنوز در این محیط کار در دسترس نیست
+fa	project	p	پروژه	15	خطوط مبنا…		true	مدیریت خط مبنا هنوز در این محیط کار در دسترس نیست
+fa	project	p	پروژه	16	مقایسهٔ خطوط مبنا…		true	مقایسهٔ خط مبنا هنوز در این محیط کار در دسترس نیست
+fa	project	p	پروژه	17	به‌روزرسانی پیشرفت…		true	به‌روزرسانی پیشرفت هنوز در این محیط کار در دسترس نیست
+fa	organization	o	سازمان	0	منابع		false	
+fa	organization	o	سازمان	1	نقش‌ها		false	
+fa	organization	o	سازمان	2	تقویم‌ها		false	
+fa	organization	o	سازمان	3	فهرست‌ها…		true	به نقش مدیر پروژه نیاز دارد
+fa	organization	o	سازمان	4	OBS…		true	CUBI ساختار شکست پروژه را به‌صورت WBS ذخیره می‌کند؛ سلسله‌مراتب OBS جداگانه قرارداد سمت سر
+fa	tools	t	ابزارها	0	فرم‌ها و گردش‌کار…		false	
+fa	tools	t	ابزارها	1	جست‌وجوی فعالیت‌ها	Ctrl+F	false	
+fa	tools	t	ابزارها	2	ترجیحات کاربر…		false	
+fa	tools	t	ابزارها	3	گزارش‌ها		false	
+fa	tools	t	ابزارها	4	ورود / خروجی CSV پروژه…		false	
+fa	tools	t	ابزارها	5	پشتیبان‌گیری / بازیابی پروژه…		false	
+fa	tools	t	ابزارها	6	پیش‌نمایش چاپ		false	
+fa	tools	t	ابزارها	7	جادوگر گزارش…		true	ساخت گزارش هنوز در این محیط کار در دسترس نیست
+fa	tools	t	ابزارها	8	تغییر زبان		false	
+fa	tools	t	ابزارها	9	کلیدهای میانبر	F1	false	
+fa	help	h	راهنما	0	کلیدهای میانبر	F1	false	
+fa	help	h	راهنما	1	دربارهٔ محیط کار CUBI		false	

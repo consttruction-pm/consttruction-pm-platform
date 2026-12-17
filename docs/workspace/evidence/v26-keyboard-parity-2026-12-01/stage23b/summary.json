@@ -1,0 +1,19 @@
+{
+  "baseUrl": "http://127.0.0.1:61218",
+  "initial": {
+    "lang": "fa",
+    "dir": "rtl",
+    "focus": "BODY||پروژهٔ جدید…",
+    "dialogs": [],
+    "popups": [],
+    "visibleRows": 14,
+    "notice": "",
+    "dirty": ""
+  },
+  "ran": [
+    {
+      "phase": "en",
+      "status": "ok"
+    }
+  ]
+}

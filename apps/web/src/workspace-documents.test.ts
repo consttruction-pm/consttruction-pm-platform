@@ -9,6 +9,7 @@ import {
   buildDocumentPayload,
   createDocument,
   documentContentHash,
+  documentContextMenuItems,
   downloadDocumentContent,
   downloadFilename,
   formatBytes,
@@ -81,6 +82,7 @@ function input(overrides: Record<string, unknown> = {}) {
     storageRef: "object://documents/DOC-100/rev-2",
     contentHash: HASH,
     linkedEntityRefs: ["A100", "WBS-1"],
+    deliverable: false,
     ...overrides,
   };
 }
@@ -146,7 +148,7 @@ test("document list carries active filters into the request path", async () => {
   const result = await loadDocuments(
     transportWith({ ok: true, data: { contract_version: DOCUMENT_API_VERSION, documents: [DOCUMENT] } }, calls),
     CONTEXT,
-    { resourceType: "drawing", status: "submitted", search: "structural" },
+    { resourceType: "drawing", status: "submitted", search: "structural", deliverable: "" },
   );
   assert.equal(result.ok, true);
   assert.equal(
@@ -422,17 +424,23 @@ test("download verifies the server digest against the received bytes", async () 
   if (!missing.ok) assert.equal(missing.error.code, "DOCUMENT_CONTENT_HASH_MISSING");
 });
 
-function mountHost() {
+function mountHost(selectors: Record<string, string> = {}) {
   const listeners = new Map<string, (event: Event) => void>();
   const host = {
     dataset: {} as Record<string, string>,
     innerHTML: "",
     addEventListener: (type: string, listener: (event: Event) => void) => listeners.set(type, listener),
     querySelectorAll: () => [],
-    querySelector: () => null,
+    // A named control only answers when the test declares its value; every other
+    // lookup stays null so the unhandled paths keep their previous behaviour.
+    querySelector: (selector: string) => (selector in selectors ? { value: selectors[selector] } : null),
     contains: () => true,
   };
-  const fire = (type: string, target: Record<string, unknown>): void => {
+  const fire = (
+    type: string,
+    target: Record<string, unknown>,
+    eventInit: Record<string, unknown> = {},
+  ): void => {
     const dataset = (target.dataset ?? {}) as Record<string, string>;
     const wrapper = {
       ...target,
@@ -445,11 +453,19 @@ function mountHost() {
         return null;
       },
     };
-    listeners.get(type)?.({ target: wrapper } as unknown as Event);
+    listeners.get(type)?.({ target: wrapper, ...eventInit } as unknown as Event);
   };
   return {
     host: host as unknown as HTMLElement,
     click: (target: Record<string, unknown>) => fire("click", target),
+    change: (target: Record<string, unknown>) => fire("change", target),
+    // the submit handler prevents the default and only accepts the page's own form,
+    // which is what the real DOM guarantees; the stub says both here.
+    submit: () => fire(
+      "submit",
+      { matches: (selector: string) => selector === "[data-document-form]" },
+      { preventDefault: () => {} },
+    ),
   };
 }
 
@@ -501,3 +517,190 @@ test("the mounted register reads versions only when the Content tab is opened", 
   assert.match(host.innerHTML, /evidence\.pdf/);
   assert.match(host.innerHTML, /Upload as new version/);
 });
+
+test("the document shortcut menu mirrors the Help commands the service can run", () => {
+  const items = documentContextMenuItems("en", { hasSelection: true, canWrite: true });
+  assert.deepEqual(items.map((item) => item.command), ["document.add", "document.launch", "document.details"]);
+  assert.deepEqual(items.map((item) => item.label), ["Add", "Launch", "WP & Doc Details"]);
+  assert.equal(items[0].icon, "plus");
+  assert.equal(items[1].icon, "open");
+  assert.equal(items[2].icon, "details");
+  assert.equal(items[2].separatorBefore, true);
+  for (const item of items) {
+    assert.equal(item.disabled, false);
+    assert.equal(item.reason, undefined);
+  }
+  // Delete, cut, copy and paste from Help p.814 have no document delete,
+  // duplicate or move route, so they must not appear as inert commands.
+  for (const command of ["document.delete", "document.cut", "document.copy", "document.paste"]) {
+    assert.equal(items.some((item) => item.command === command), false);
+  }
+});
+
+test("the document shortcut menu disables selection commands without a record", () => {
+  const items = documentContextMenuItems("en", { hasSelection: false, canWrite: true });
+  assert.equal(items[0].disabled, false);
+  assert.equal(items[1].disabled, true);
+  assert.equal(items[2].disabled, true);
+  assert.match(items[1].reason ?? "", /not available for the selected record/);
+  assert.match(items[2].reason ?? "", /not available for the selected record/);
+});
+
+test("the document shortcut menu explains a read-only account and localizes to Persian", () => {
+  const readOnly = documentContextMenuItems("en", { hasSelection: true, canWrite: false });
+  assert.equal(readOnly[0].disabled, true);
+  assert.match(readOnly[0].reason ?? "", /permission to change/);
+  assert.equal(readOnly[1].disabled, false);
+
+  const fa = documentContextMenuItems("fa", { hasSelection: false, canWrite: false });
+  assert.deepEqual(fa.map((item) => item.label), ["افزودن", "اجرا", "جزئیات WP و سند"]);
+  assert.match(fa[0].reason ?? "", /اجازهٔ تغییر/);
+  assert.match(fa[1].reason ?? "", /در دسترس نیست/);
+});
+
+// DOC-002: Help's Deliverable checkbox is one boolean on the record; the register
+// shows it, the filter narrows on it, and the editor writes exactly what is ticked.
+test("the deliverable flag parses from the record and an absent key reads as unchecked", () => {
+  // The stored fixture predates the flag, which is the migration case: absence is off.
+  assert.equal(parseDocument(DOCUMENT).deliverable, false);
+  assert.equal(parseDocument({ ...DOCUMENT, deliverable: true }).deliverable, true);
+  assert.equal(parseDocument({ ...DOCUMENT, deliverable: false }).deliverable, false);
+  assert.throws(() => parseDocument({ ...DOCUMENT, deliverable: "yes" }), /INVALID_DOCUMENT_RECORD/);
+  assert.throws(() => parseDocument({ ...DOCUMENT, deliverable: 1 }), /INVALID_DOCUMENT_RECORD/);
+});
+
+test("the deliverable flag rides both write payloads and is never inferred from text", () => {
+  assert.equal(buildDocumentPayload(input(), "draft").deliverable, false);
+  assert.equal(buildDocumentPayload(input({ deliverable: true }), "draft").deliverable, true);
+  assert.equal(buildDocumentPayload(input({ deliverable: "yes" }), "draft").deliverable, false);
+  assert.equal(buildDocumentPayload(input({ deliverable: undefined }), "draft").deliverable, false);
+});
+
+test("the register sends the deliverable filter only when the operator picks one", async () => {
+  const path = async (filters: Record<string, string>) => {
+    const calls = emptyCalls();
+    await loadDocuments(
+      transportWith(
+        { ok: true, data: { contract_version: DOCUMENT_API_VERSION, documents: [] } },
+        calls,
+      ),
+      CONTEXT,
+      { resourceType: "", status: "", search: "", deliverable: "", ...filters },
+    );
+    return calls.gets[0];
+  };
+  assert.equal(await path({}), "/api/projects/project-1/documents");
+  assert.equal(await path({ deliverable: "true" }), "/api/projects/project-1/documents?deliverable=true");
+  assert.equal(await path({ deliverable: "false" }), "/api/projects/project-1/documents?deliverable=false");
+  assert.equal(
+    await path({ resourceType: "rfi", search: "structural", deliverable: "true" }),
+    "/api/projects/project-1/documents?resource_type=rfi&search=structural&deliverable=true",
+  );
+});
+
+test("the mounted register renders the deliverable column, filter and Persian label", async () => {
+  const transport = {
+    async get() {
+      return {
+        ok: true,
+        data: { contract_version: DOCUMENT_API_VERSION, documents: [DOCUMENT] },
+      } as ApiResult<unknown>;
+    },
+    async post() { throw new Error("unused"); },
+  } as unknown as ApiTransport;
+
+  const { host } = mountHost();
+  mountWorkspaceDocumentsPage(host, { transport, context: CONTEXT, locale: "en", canWrite: true, canApprove: true });
+  await tick();
+  assert.match(host.innerHTML, /<th>Deliverable<\/th>/);
+  assert.match(host.innerHTML, /class="cp-document-deliverable" data-deliverable="no">No</);
+  assert.match(host.innerHTML, /<select name="document-filter-deliverable">/);
+
+  const faHost = mountHost();
+  mountWorkspaceDocumentsPage(faHost.host, { transport, context: CONTEXT, locale: "fa", canWrite: true, canApprove: true });
+  await tick();
+  assert.ok(faHost.host.innerHTML.includes("قابل تحویل"), "Persian deliverable label is rendered");
+  assert.match(faHost.host.innerHTML, /data-deliverable="no">خیر</);
+});
+
+test("the apply-filters action reads the deliverable select into the next request", async () => {
+  const paths: string[] = [];
+  const transport = {
+    async get(path: string) {
+      paths.push(path);
+      return {
+        ok: true,
+        data: { contract_version: DOCUMENT_API_VERSION, documents: [DOCUMENT] },
+      } as ApiResult<unknown>;
+    },
+    async post() { throw new Error("unused"); },
+  } as unknown as ApiTransport;
+  const { host, click } = mountHost({ "[name=document-filter-deliverable]": "true" });
+  mountWorkspaceDocumentsPage(host, { transport, context: CONTEXT, locale: "en", canWrite: true, canApprove: true });
+  await tick();
+  paths.length = 0;
+  click({ dataset: { documentAction: "apply-filters" } });
+  await tick();
+  assert.ok(paths.some((path) => path.includes("deliverable=true")), paths.join(","));
+});
+
+test("the deliverable checkbox drives the saved record and resets from the stored flag", async () => {
+  const puts: Record<string, unknown>[] = [];
+  // stored is the database: the put writes it, every read comes back from it, so the
+  // register and the editor can only show the flag the store actually holds.
+  let stored: Record<string, unknown> = { ...DOCUMENT };
+  const transport = {
+    async get(path: string) {
+      if (path.endsWith("/history")) {
+        return { ok: true, data: { contract_version: DOCUMENT_API_VERSION, events: [] } } as ApiResult<unknown>;
+      }
+      return {
+        ok: true,
+        data: { contract_version: DOCUMENT_API_VERSION, documents: [stored] },
+      } as ApiResult<unknown>;
+    },
+    async post() { throw new Error("unused"); },
+    async put(_path: string, request: unknown) {
+      const payload = request as Record<string, unknown>;
+      stored = { ...stored, deliverable: payload.deliverable, revision: (stored.revision as number) + 1 };
+      puts.push(payload);
+      return { ok: true, data: stored } as ApiResult<unknown>;
+    },
+  } as unknown as ApiTransport;
+  const { host, click, change, submit } = mountHost();
+  mountWorkspaceDocumentsPage(host, { transport, context: CONTEXT, locale: "en", canWrite: true, canApprove: true });
+  await tick();
+
+  click({ dataset: { documentId: "DOC-100" } });
+  await tick();
+  click({ dataset: { documentAction: "edit" } });
+  await tick();
+  assert.match(host.innerHTML, /<input type="checkbox" name="document-deliverable"/);
+  // the stored record has no flag, so the editor opens unchecked rather than guessing
+  assert.equal(/name="document-deliverable" checked/.test(host.innerHTML), false);
+
+  change({ name: "document-deliverable", checked: true });
+  submit();
+  await tick();
+  await tick();
+  assert.equal(puts.length, 1);
+  assert.equal(puts[0].deliverable, true);
+  assert.equal(puts[0].expected_revision, 2);
+  assert.match(host.innerHTML, /class="cp-document-deliverable" data-deliverable="yes">Yes</);
+
+  // and a fresh edit starts from what the store says, not from the last request
+  click({ dataset: { documentAction: "edit" } });
+  await tick();
+  assert.match(host.innerHTML, /name="document-deliverable" checked/);
+
+  // unticking saves the record back as a non-deliverable rather than leaving it stuck
+  change({ name: "document-deliverable", checked: false });
+  submit();
+  await tick();
+  await tick();
+  assert.equal(puts.length, 2);
+  assert.equal(puts[1].deliverable, false);
+  assert.equal(puts[1].expected_revision, 3);
+  assert.match(host.innerHTML, /class="cp-document-deliverable" data-deliverable="no">No</);
+});
+

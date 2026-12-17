@@ -1,0 +1,17 @@
+CUBI documents V26 E2E — http://127.0.0.1:4782
+
+[01] a new document is created and its chosen file is uploaded as version 1
+  captured documents-binary-v26\01-document-created-version-1.png
+  PASS 01. a new document is created and its chosen file is uploaded as version 1
+
+[02] version 1 downloads with a matching SHA-256 and the original bytes
+  captured documents-binary-v26\02-verified-download.png
+  PASS 02. version 1 downloads with a matching SHA-256 and the original bytes
+
+[03] a second upload becomes version 2 while version 1 stays byte-identical
+  FAIL 03. a second upload becomes version 2 while version 1 stays byte-identical
+Error: ASSERTION_FAILED: version 2 digest sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+    at assert (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/documents-binary-v26.mjs:63:25)
+    at file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/documents-binary-v26.mjs:413:7
+    at async scenario (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/documents-binary-v26.mjs:74:22)
+    at async main (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/documents-binary-v26.mjs:388:5)

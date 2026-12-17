@@ -20,6 +20,7 @@ from __future__ import annotations
 import io
 import json
 import os
+import threading
 import uuid
 from pathlib import Path
 from urllib.parse import unquote
@@ -28,9 +29,11 @@ import pytest
 
 from construction_pm.deployment.migrations import (
     LEDGER_TABLE,
+    PRODUCTION_STEPS,
     MigrationError,
     apply_migrations,
 )
+from construction_pm.deployment.schema import initialize_production_schema
 from construction_pm.deployment.production_runtime import (
     ProductionRuntime,
     ProductionSettings,
@@ -296,25 +299,29 @@ def _details(runtime, cookie, project_id=None):
 def test_migration_ledger_is_versioned_idempotent_and_reports_drift():
     schema = _schema_name("cubi_mig")
     connection, first = _apply_drift_free_schema(schema)
+    top_version = PRODUCTION_STEPS[-1].version
+    step_count = len(PRODUCTION_STEPS)
     try:
-        assert first.ledger_version == 25
-        assert len(first.applied) == 25
+        assert first.ledger_version == top_version
+        assert len(first.applied) == step_count
         assert first.already_applied == ()
-        assert first.table_count == 114
+        # The registry is additive; every step may create tables, so the exact
+        # count follows the steps instead of being pinned to one revision.
+        assert first.table_count >= 114
         assert first.drift is None
 
         second = apply_migrations(connection)
         assert second.applied == ()
-        assert second.already_applied == tuple(range(1, 26))
+        assert second.already_applied == tuple(range(1, step_count + 1))
         assert second.drift is None
-        assert second.table_count == 114
+        assert second.table_count == first.table_count
 
         rows = connection.execute(
             f"SELECT version, name, checksum, step_revision, runtime_version "
             f"FROM {LEDGER_TABLE} ORDER BY version"
         ).fetchall()
-        assert [row[0] for row in rows] == list(range(1, 26))
-        assert all(row[2] and row[3] >= 1 and row[4] == 25 for row in rows)
+        assert [row[0] for row in rows] == list(range(1, step_count + 1))
+        assert all(row[2] and row[3] >= 1 and row[4] == top_version for row in rows)
 
         # An edited history is reported, never silently accepted.
         connection.execute(
@@ -336,6 +343,54 @@ def test_migration_ledger_is_versioned_idempotent_and_reports_drift():
     finally:
         connection.execute(f'DROP SCHEMA "{schema}" CASCADE')
         connection.close()
+
+
+def test_two_cold_starts_apply_every_step_exactly_once():
+    """Concurrent instances must serialize the bootstrap, not race it."""
+
+    import psycopg
+
+    schema = _schema_name("cubi_lock")
+    setup = psycopg.connect(os.environ["CONSTRUCTION_PM_POSTGRES_DSN"], autocommit=True)
+    try:
+        setup.execute(f'CREATE SCHEMA "{schema}"')
+    finally:
+        setup.close()
+
+    reports: list = []
+    failures: list[BaseException] = []
+
+    def boot() -> None:
+        connection = psycopg.connect(
+            os.environ["CONSTRUCTION_PM_POSTGRES_DSN"],
+            options=f"-c search_path={schema}",
+        )
+        try:
+            reports.append(initialize_production_schema(connection))
+            connection.commit()
+        except BaseException as error:  # noqa: BLE001 - reported as a test failure
+            failures.append(error)
+        finally:
+            connection.close()
+
+    threads = [threading.Thread(target=boot) for _ in range(2)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(timeout=180)
+
+    cleanup = psycopg.connect(os.environ["CONSTRUCTION_PM_POSTGRES_DSN"], autocommit=True)
+    try:
+        cleanup.execute(f'DROP SCHEMA "{schema}" CASCADE')
+    finally:
+        cleanup.close()
+
+    assert not failures, failures
+    assert len(reports) == 2
+    assert sum(len(report.applied) for report in reports) == len(PRODUCTION_STEPS)
+    assert all(
+        report.ledger_version == PRODUCTION_STEPS[-1].version for report in reports
+    )
 
 
 def test_structural_drift_can_fail_closed():
@@ -365,8 +420,8 @@ def test_runtime_readiness_uses_the_migrated_schema(runtime):
     assert status == 200
     readiness = json.loads(body)
     assert readiness["status"] == "ready"
-    assert readiness["schema"]["version"] == 25
-    assert readiness["schema"]["tables"] == 114
+    assert readiness["schema"]["version"] == PRODUCTION_STEPS[-1].version
+    assert readiness["schema"]["tables"] >= 114
 
 
 # ---------------------------------------------------------------------------

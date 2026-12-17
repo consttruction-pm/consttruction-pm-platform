@@ -1,0 +1,7 @@
+pass	locale	query	visible_count	row_ids
+en-c2	en	layout	3	shortcut.save-layout,shortcut.undo,shortcut.redo
+en-c2	en	چیدمان	3	shortcut.save-layout,shortcut.undo,shortcut.redo
+en-c2	en	print	1	shortcut.print
+en-c2	en	چاپ	1	shortcut.print
+en-c2	en	find	2	shortcut.find,shortcut.find-next
+en-c2	en	یافتن	2	shortcut.find,shortcut.find-next

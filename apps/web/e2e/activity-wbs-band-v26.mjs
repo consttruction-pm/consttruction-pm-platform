@@ -280,6 +280,12 @@ async function main() {
     await page.waitForSelector("#cp-activity-grid tbody tr[data-activity-id]", "activity rows");
     await sleep(1500);
 
+    /* Locale pin: the preview baseline renders Persian while this suite asserts the English catalog
+       strings, so the verdict depended on whichever locale a previous scenario left in the profile
+       (test-side:unpinned-locale). Scenarios below that need Persian call setLanguage(page, "fa")
+       themselves; no expected value is relaxed by this pin. */
+    await setLanguage(page, "en");
+
     await scenario("01", "WBS bands render with code, name and the table-independent defaults", async () => {
       const state = await bandState(page);
       assert(state.bands.length === 7, `expected 7 WBS bands, got ${state.bands.length}`);

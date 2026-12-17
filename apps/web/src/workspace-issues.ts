@@ -1,4 +1,8 @@
 import type { ApiResult, ApiTransport, ProjectContext } from "./client.js";
+import {
+  bindRegisterContextMenus,
+  type RegisterRowMenu,
+} from "./workspace-register-context-menu.js";
 
 /**
  * Project issue register client.
@@ -75,6 +79,52 @@ export type IssueFilters = {
 export type IssueActivityOption = { id: string; code: string; name: string };
 export type IssueWbsOption = { id: string; code: string; name: string };
 
+/**
+ * The record the Issue Navigator asked this register to show.
+ *
+ * Help's navigator buttons "display the selected issue's details in the Project Issues window",
+ * which is a jump to a record, not merely to a window. A project switch renders the destination
+ * register after the read resolves, so the request is parked here and the register picks it up as
+ * soon as a page for that project exists; a register that is already mounted takes it directly.
+ */
+let pendingIssueReveal: { projectId: string; issueId: string } | null = null;
+const mountedIssueRegisters = new Map<string, (issueId: string) => void>();
+
+/**
+ * Announce the Issues register that is live for a project, or pass null when it goes away. The
+ * newest mount owns the project id, so a tab that was closed and reopened cannot leave a jump
+ * pointing at the detached node it used to be.
+ */
+export function bindIssueRevealTarget(
+  projectId: string,
+  reveal: ((issueId: string) => void) | null,
+): void {
+  if (reveal) mountedIssueRegisters.set(projectId, reveal);
+  else mountedIssueRegisters.delete(projectId);
+}
+
+/** The issue id a live register took directly, so a caller can tell the two routes apart. */
+export function requestIssueReveal(projectId: string, issueId: string): "revealed" | "queued" {
+  const live = mountedIssueRegisters.get(projectId);
+  if (live) {
+    // The register for that project is on screen, so it acts now; parking the request as well
+    // would make its next reload repeat the same jump.
+    pendingIssueReveal = null;
+    live(issueId);
+    return "revealed";
+  }
+  pendingIssueReveal = { projectId, issueId };
+  return "queued";
+}
+
+/** Claim the queued jump for one project. Another project's register must not consume it. */
+export function takeIssueReveal(projectId: string): string | null {
+  if (!pendingIssueReveal || pendingIssueReveal.projectId !== projectId) return null;
+  const issueId = pendingIssueReveal.issueId;
+  pendingIssueReveal = null;
+  return issueId;
+}
+
 export type IssuePageOptions = {
   transport: ApiTransport;
   context: ProjectContext;
@@ -82,6 +132,30 @@ export type IssuePageOptions = {
   activities: readonly IssueActivityOption[];
   wbsNodes: readonly IssueWbsOption[];
 };
+
+/**
+ * Help v26 p.89/p.305: "Issue History" is a row command. It opens the History
+ * tab that this window already renders, so the menu activates real UI instead
+ * of duplicating the history reader. "Notify" (Help p.89) needs a notification
+ * transport the service does not expose, so no inert row is offered for it.
+ */
+export const ISSUE_REGISTER_MENUS: readonly RegisterRowMenu[] = [
+  {
+    kind: "issue",
+    label: { en: "Issue", fa: "مسئله" },
+    rowSelector: "[data-issue-row]",
+    rowIdAttribute: "data-issue-id",
+    commands: [
+      {
+        command: "issue.history",
+        label: { en: "Issue History", fa: "تاریخچهٔ مسئله" },
+        icon: "clock",
+        control: '[data-issue-tab="history"]',
+        scope: "host",
+      },
+    ],
+  },
+];
 
 function text(locale: string, en: string, fa: string): string {
   return locale.split("-")[0] === "fa" ? fa : en;
@@ -626,19 +700,34 @@ export function mountWorkspaceIssuesPage(host: HTMLElement, options: IssuePageOp
     state.status = "loading";
     render();
     const result = await loadIssues(transport, context, state.filters);
+    let landed = false;
     if (result.ok) {
       state.status = "loaded";
       state.errorCode = null;
       state.issues = result.data;
-      const kept = keepSelection && result.data.some((item) => item.issueId === keepSelection);
-      state.selectedIssueId = kept ? keepSelection : null;
-      if (kept) void refreshHistory(keepSelection as string);
+      // A parked navigator jump is claimed here, on the read that first sees the record, and only by
+      // the register that is live for its project. The shell repaints a window on every state change,
+      // and each paint mounts a fresh page over a fresh host, so a jump claimed at mount time could
+      // be wiped by the next repaint before the reader ever saw it; and a paint that a newer one
+      // replaced must not spend the request on rows nobody can see. When this read cannot find the
+      // record — deleted between the navigator's read and the jump — the request is spent rather than
+      // retried on every repaint.
+      const parked = keepSelection === null && mountedIssueRegisters.get(context.project_id) === reveal
+        ? takeIssueReveal(context.project_id)
+        : null;
+      const wanted = keepSelection ?? parked;
+      landed = Boolean(wanted) && result.data.some((item) => item.issueId === wanted);
+      state.selectedIssueId = landed ? (wanted as string) : null;
+      if (landed) void refreshHistory(wanted as string);
       else { state.history = []; state.historyStatus = "idle"; }
     } else {
       state.status = "error";
       state.errorCode = result.error.code;
     }
     render();
+    if (landed) {
+      host.querySelector<HTMLElement>("[data-issue-row].is-selected")?.scrollIntoView?.({ block: "nearest" });
+    }
   }
 
   function beginEdit(): void {
@@ -847,5 +936,21 @@ export function mountWorkspaceIssuesPage(host: HTMLElement, options: IssuePageOp
     await reload(null);
   }
 
+  bindRegisterContextMenus(host, {
+    locale,
+    canWrite: true,
+    menus: ISSUE_REGISTER_MENUS,
+  });
+  /**
+   * Land a navigator jump on the record: select it, read its history and bring its row into view.
+   * The parked request is claimed inside reload(), which is what lets a page that has been replaced
+   * by a newer paint hand it on instead of spending it on detached rows; reload() also drops the
+   * selection when the record is not in the list it just read, so an issue deleted between the
+   * navigator's read and the jump cannot leave a phantom selection.
+   */
+  const reveal = (issueId: string): void => {
+    void reload(issueId);
+  };
+  bindIssueRevealTarget(context.project_id, reveal);
   void reload(null);
 }

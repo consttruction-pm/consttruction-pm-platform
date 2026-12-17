@@ -1,0 +1,11 @@
+{
+  "at": "2026-12-01T23:47:46.942Z",
+  "seconds": 28,
+  "bundle": "2026-12-01T23:47:45.495Z",
+  "bytes": 3770776,
+  "markers": [
+    "edit.assign",
+    "tools.monitor-thresholds",
+    "project.thresholds"
+  ]
+}

@@ -1,0 +1,61 @@
+WS-009 PR #2459 CI — branch ws/ws-009-rtl — read 2026-12-14T17:37:58.329Z
+check-runs for cd93c49fb: total_count 9
+  Vercel Preview Comments            completed    success  details_url=https://vercel.com/github
+  test (3.12)                        completed    success  details_url=https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49345107319/job/151850683881
+  test (3.11)                        completed    success  details_url=https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49345107319/job/151850683820
+  web                                completed    success  details_url=https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49345107360/job/151850683196
+  typecheck (apps/client-sync)       completed    success  details_url=https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49345107101/job/151850682932
+  test (3.13)                        completed    success  details_url=https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49345107319/job/151850682878
+  typecheck (apps/mobile)            completed    success  details_url=https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49345107101/job/151850682694
+  typecheck (apps/desktop)           completed    success  details_url=https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49345107101/job/151850682656
+  typecheck (apps/web)               completed    success  details_url=https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49345107101/job/151850681944
+combined status state: failure  legacy statuses: 3
+  Vercel – consttruction-pm-platform-web -> failure :: Deployment failed.
+  Vercel – consttruction-pm-platform-public -> failure :: Deployment failed.
+  Vercel – cubi-web-preview -> success :: Deployment has completed
+actions runs on branch ws/ws-009-rtl: 3
+  run 49345107101 Client Typecheck | event pull_request | head cd93c49fb | completed / success | 2026-12-14T17:14:22Z
+  run 49345107360 ConstructionPM Web CI | event pull_request | head cd93c49fb | completed / success | 2026-12-14T17:14:22Z
+  run 49345107319 ConstructionPM CI | event pull_request | head cd93c49fb | completed / success | 2026-12-14T17:14:22Z
+
+--- Vercel attribution for the two red status contexts (read 2026-12-14T17:38Z) ---
+gh api repos/.../commits/cd93c49fb/status -> state "failure", 3 contexts:
+  Vercel - consttruction-pm-platform-web    failure  "Deployment failed."   targetUrl: (empty)
+  Vercel - consttruction-pm-platform-public failure  "Deployment failed."   targetUrl: (empty)
+  Vercel - cubi-web-preview                 success  "Deployment has completed"
+      https://vercel.com/hasan-28ad/cubi-web-preview/FCPKZ1MAvRs88gpVLHzMVxNbemNN
+vercel ls consttruction-pm-platform-web (account foroughichamshir-7811, CLI 68.7.0):
+  newest deployment in that project is 35 days old (3 Ready rows, all 35d).
+  => neither red context produced a deployment object for this head, so no build of this code ran and
+     failed there; the failure happened before a build existed. The repo's live preview project is
+     cubi-web-preview, which has Ready preview deployments inside this head's check window
+     (created 2026-12-14T17:13Z = 6 min before the read at 17:17Z, checks started 17:14:26Z).
+     vercel inspect of that deployment prints id/target/status/url but no commit OID on this CLI
+     version, so the binding to cd93c49fb is by time, not by OID.
+vercel inspect of the hasan-28ad URL from the GitHub status returns "Can't find the deployment ... under
+the context foroughichamshir-7811" and --scope hasan-28ad returns "The specified scope does not exist":
+this token's account cannot read that team path, so the deployment id in the status URL is not
+independently openable from here.
+No product or config file was changed for any Vercel row (precedent PR #2398, #2427).
+
+--- Reads on the two heads pushed after the witnessed head (18:00Z) ---
+check-runs for 8520b75a0 (comment fix in apps/web/src/workspace-presentation-css.test.ts, 1 file, 6+/4-):
+total_count 9, every row completed/success — Vercel Preview Comments, test (3.11), test (3.12),
+test (3.13), web, typecheck (apps/web), typecheck (apps/client-sync), typecheck (apps/desktop),
+typecheck (apps/mobile). Polled by gates/ws009-ci-wait-A.log: 8 incomplete at 17:44:51Z -> 0 at 17:58:47Z.
+GET /commits/8520b75a0/status -> state "success", 1 context:
+  Vercel - cubi-web-preview  success  "Deployment has completed"
+      https://vercel.com/hasan-28ad/cubi-web-preview/J9jjCmCUhdAFQdzsjojpzobkRPRk
+  The platform-web / platform-public contexts are absent on this head (both present and red on
+  cd93c49fb); recorded as printed. The deployment id differs from cd93c49fb's FCPKZ1MAvRs8..., so this
+  head got its own preview deployment object rather than a stale shared one.
+
+check-runs for bddab9c65 (fifth merge; 6 docs files from main, 0 under apps/web, src or tests):
+total_count 8, every row completed/success — test (3.11), test (3.12), test (3.13), web and the four
+typecheck (apps/*). Polled by gates/ws009-ci-wait-M5.log: 8 incomplete at 17:47:42Z -> 0 at 18:00:05Z.
+8 rows rather than 9 because Vercel Preview Comments is not attached to this commit.
+GET /commits/bddab9c65/status -> state "failure", 1 context:
+  Vercel - cubi-web-preview  failure
+      target_url https://vercel.com/foroughichamshir-7811?upgradeToPro=build-rate-limit
+  The target URL is Vercel's own build-rate-limit page: the account-level quota refusal named by the
+  provider itself, with no deployment object for this head. No code or config was changed for it.

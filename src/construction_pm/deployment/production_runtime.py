@@ -18,6 +18,7 @@ import json
 import os
 import re
 import sys
+import time
 import threading
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -27,15 +28,41 @@ from pathlib import Path
 from typing import Any, Iterator, Mapping
 from urllib.parse import parse_qs, quote, urlsplit, urlunsplit
 
-from ..activity_master_repository import PostgresActivityMasterRepository
+from ..activity_master_repository import (
+    PostgresActivityMasterRepository,
+    persisted_activity_count,
+)
 from ..activity_progress_history import PostgresActivityProgressHistoryRepository
 from ..ai_action_activity_tools import (
     AIActionExecutionIdempotencyStore,
-    build_activity_create_tool,
 )
+from ..ai_action_tool_registry import (
+    ActivityDeleteDependencies,
+    BaselineVarianceReadDependencies,
+    DataDateReadDependencies,
+    DataDateUpdateDependencies,
+    EarnedValueReadDependencies,
+    ResourceAssignmentDependencies,
+    ResourceCapacityReadDependencies,
+    ResourceLevelingReadDependencies,
+    WBSReadDependencies,
+    build_ai_action_tools,
+)
+from ..ai_action_data_date_tools import (
+    DataDateReadDependencies,
+    DataDateUpdateDependencies,
+)
+from ..ai_action_calendar_working_days_tools import (
+    CalendarReadDependencies,
+    CalendarWorkingDaysUpdateDependencies,
+)
+from ..ai_action_global_change_tools import (
+    GlobalChangeExecuteDependencies,
+    GlobalChangeReadDependencies,
+)
+from ..ai_action_management_report_tools import ManagementReportDependencies
 from ..ai_action_boundary import AIActionApprovalPolicy, AIActionProposal
 from ..ai_action_runtime import AIActionRuntime, PostgresAIActionRuntimeStore
-from ..ai_assistant_orchestration import OpenAICompatibleChatProvider
 from ..ai_workbench.http import AIWorkbenchHttpMiddleware
 from ..ai_workbench.studios import Capabilities as WorkbenchCapabilities
 from ..enterprise_task_application import EnterpriseTaskApplicationService
@@ -55,13 +82,54 @@ from ..calendar_master_repository import PostgresCalendarAssignmentRepository
 from ..calendar_master_repository import PostgresCalendarMasterRepository
 from ..calendar_snapshot_repository import PostgresCalendarSnapshotRepository
 from ..calendar_work_hours_repository import PostgresCalendarWorkHourRepository
+from ..leveling_log_api import LevelingLogService
+from ..leveling_log_postgres import PostgresLevelingLogStore
+from ..global_change_api import GlobalChangeService
+from ..global_change_postgres import PostgresGlobalChangeStore, PostgresActivityMasterProjectRevisionSource
 from ..p6_persisted_resource_leveling_resolver import (
     build_persisted_resource_leveling_input_resolver,
 )
 from ..form_builder_api import FormBuilderAPI
+from ..ai_action_form_tools import FormToolDependencies
+from ..ai_action_risk_tools import build_risk_dependencies
+from ..ai_action_coaching_tools import build_coaching_dependencies
+from ..ai_action_team_tools import build_team_dependencies
+from ..coaching_persistence import PostgresCoachingSessionStore
+from ..ai_action_report_intelligence_tools import ReportToolDependencies
+from ..ai_gateway import CapabilityRegistry, UniversalCapabilityGateway
+from ..ai_gateway_persistence import PostgresAIGatewayStore
+from ..gateway_engineering_authorization import EngineeringGatewayAuthorizer
+from ..qoder_capability_registration import (
+    register_qoder_agent_capabilities,
+    register_tools_as_capabilities,
+)
+from ..qoder_agent_bridge import QODER_AGENT_TOOL_NAMES, build_qoder_agent_tools
+from ..qoder_cloud_agents import client_from_environment
+from ..free_user_forms import SqlFreeUserFormStore
+from ..project_collaboration import (
+    IdentityAccountDirectory,
+    ProjectAccessService,
+    SqlProjectAccessStore,
+)
 from ..form_builder_repository import PostgresFormBuilderRepository
+from ..administration_api import AdministrationAPI
+from ..p6_id_lengths import policy_from_administration_store
+from ..p6_data_limits import (
+    policy_from_administration_store as data_limits_policy_from_store,
+)
+from ..p6_time_periods import (
+    policy_from_administration_store as time_periods_policy_from_store,
+)
+from ..administration_application import AdministrationApplicationService
+from ..administration_persistence import PostgresAdministrationStore
+from ..security_profiles import Actor, SecurityProfileService, SecurityProfileStore
+from ..user_directory import UserDirectoryService, UserDirectoryStore
 from ..cost_api import CostAPI
 from ..cost_application import CostApplicationService
+from ..exchange_api import ExchangeAPI
+from ..exchange_application import ExchangeService
+from ..exchange_persistence import PostgresExchangeStore
+from ..central_audit import CentralAuditAPI, CentralAuditRecorder, PostgresCentralAuditStore
 from ..cost_expense_store import P6ExpenseCostStore, sql_link_predicate
 from ..cost_postgres import PostgresCostAccountStore
 from ..p6_cash_flow_api import P6CashFlowAPI
@@ -74,17 +142,34 @@ from ..global_administration_http import GlobalAdministrationHttpMiddleware
 from ..knowledge.postgres_store import PostgresKnowledgeStore
 from ..knowledge.runtime import build_knowledge_runtime
 from ..p6_activity_master_api import P6ActivityMasterAPI
+from ..p6_wbs_master_api import P6WBSMasterAPI
 from ..p6_activity_operations import ActivityOperationStore, P6ActivityOperationAPI
+from ..p6_relationship_api import P6RelationshipAPI
+from ..p6_constraint_api import P6ConstraintAPI
 from ..p6_baseline_activity_api import P6BaselineActivityAPI
 from ..p6_baseline_activity_repository import PostgresP6BaselineActivityRepository
 from ..p6_baseline_api import P6BaselineAPI
-from ..p6_baseline_capture import P6BaselineCaptureService, PublishedScheduleCaptureSource
+from ..p6_baseline_assignment import (
+    P6BaselineAssignmentService,
+    PostgresP6BaselineRoleAssignmentRepository,
+)
+from ..p6_baseline_assignment_api import P6BaselineAssignmentAPI
+from ..p6_baseline_capture import (
+    CapturedStateBaselineCurrentSource,
+    P6BaselineCaptureService,
+    PublishedScheduleCaptureSource,
+)
 from ..p6_baseline_capture_api import P6BaselineCaptureAPI
+from ..p6_baseline_conversion import P6BaselineConversionService
+from ..p6_baseline_conversion_api import P6BaselineConversionAPI
 from ..p6_baseline_repository import (
     P6BaselineApplicationService,
     PostgresP6BaselineRepository,
 )
+from ..p6_baseline_update import P6BaselineUpdateService
+from ..p6_baseline_update_api import P6BaselineUpdateAPI
 from ..p6_calendar_api import P6CalendarAPI
+from ..p6_calendar_assignment_api import P6CalendarAssignmentAPI
 from ..p6_calendar_day_facts_api import P6CalendarDayFactsAPI
 from ..p6_calendar_read_api import P6CalendarReadAPI
 from ..p6_issue_api import P6IssueAPI
@@ -106,6 +191,8 @@ from ..backend_p0.models import BackendScope
 from ..backend_p0.workspace_read import WorkspaceControlRoomReadService
 from ..backend_p0.workspace_read_provider import PersistedWorkspaceReadProvider
 from ..http.production_composition import build_project_lifecycle_wsgi_app
+from ..oauth_authorization import OAuthAuthorizationService
+from ..oauth_store import PostgresOAuthStore
 from ..identity_session import (
     IdentityService,
     IdentitySessionRepository,
@@ -126,6 +213,27 @@ from ..p6_resource_capacity_repository import (
 )
 from ..p6_resource_capacity_write_api import P6ResourceCapacityWriteAPI
 from ..p6_resource_master_api import P6ResourceAPI
+from ..p6_code_api import P6CodeAPI, P6CodeAssignmentAPI
+from ..p6_code_repository import PostgresP6CodeRepository, P6CodeApplicationService
+from ..p6_code_assignment_repository import PostgresP6CodeAssignmentRepository, P6CodeAssignmentApplicationService
+from ..p6_role_api import P6RoleAPI
+from ..p6_role_details_api import P6RoleDetailsAPI
+from ..p6_role_dictionary_repository import PostgresP6RoleDictionaryRepository
+from ..p6_role_repository import PostgresP6RoleRepository
+from ..p6_calendar_usage_api import P6CalendarUsageAPI
+from ..p6_activity_step_api import P6ActivityStepReadAPI
+from ..p6_activity_step_repository import (
+    PostgresP6ActivityStepRepository,
+    P6ActivityStepApplicationService,
+)
+from ..p6_interchange_api import P6InterchangeAPI
+from ..p6_mapping_registry import (
+    P6MappingFormat,
+    P6MappingRegistryApplicationService,
+    PostgresP6MappingRegistryRepository,
+)
+from ..p6_primavera_xml_codec import P6PrimaveraXmlCodec
+from ..resource_security import resource_security_from_connection
 from ..p6_resource_master_repository import PostgresP6ResourceRepository
 from ..p6_resource_rate_read_api import P6ResourceRateReadAPI
 from ..p6_resource_rate_repository import (
@@ -160,14 +268,32 @@ from ..p6_expense_repository import (
     P6ExpenseApplicationService,
     PostgresP6ExpenseRepository,
 )
+from ..p6_activity_period_actual_api import P6ActivityPeriodActualAPI
 from ..p6_activity_period_actual_repository import (
+    P6ActivityPeriodActualApplicationService,
     PostgresP6ActivityPeriodActualRepository,
+)
+from ..p6_financial_period_api import P6FinancialPeriodAPI
+from ..p6_financial_period_calendar_api import P6FinancialPeriodCalendarAPI
+from ..p6_financial_period_calendar_repository import (
+    P6FinancialPeriodCalendarApplicationService,
+    PostgresP6FinancialPeriodCalendarRepository,
+)
+from ..p6_financial_period_repository import (
+    P6FinancialPeriodApplicationService,
+    PostgresP6FinancialPeriodRepository,
 )
 from ..p6_earned_value_read_model import (
     P6EarnedValueReadModelError,
     P6EarnedValueReadModelService,
 )
 from ..p6_earned_value_read_model_api import P6EarnedValueReadModelAPI
+from ..p6_earned_value_period_series import (
+    P6EarnedValuePeriodSeriesService,
+)
+from ..p6_earned_value_period_series_api import (
+    P6EarnedValuePeriodSeriesAPI,
+)
 from ..report_api import ReportAPI
 from ..project_closeout import (
     PostgresProjectCloseoutStore,
@@ -183,16 +309,43 @@ from ..report_schedules import (
     PostgresReportScheduleStore,
     ReportScheduleService,
 )
+from ..report_organizations import (
+    PostgresReportOrganizationStore,
+    ReportOrganizationService,
+)
 from ..p6_field_registry_api import P6FieldRegistryAPI
+from ..p6_workspace_presentation import ensure_project_presentation
 from ..p6_field_registry_repository import (
     P6FieldRegistryApplicationService,
     PostgresP6FieldRegistryRepository,
 )
+from ..p6_formula_authority_api import P6FormulaAuthorityAPI
+from ..p6_formula_column import P6FormulaColumnAPI, P6FormulaColumnService
+from ..p6_formula_definition_repository import (
+    P6FormulaDefinitionApplicationService,
+    PostgresP6FormulaDefinitionRepository,
+)
+from ..document_api import DocumentAPI
+from ..external_application_api import ExternalApplicationAPI, ExternalApplicationService
+from ..external_application_persistence import PostgresExternalApplicationStore
+from ..document_application import DocumentApplicationService
+from ..document_content_repository import PostgresDocumentContentRepository
+from ..document_object_storage import (
+    DocumentStorageConfigurationError,
+    build_document_storage_from_environment,
+)
+from ..document_persistence import (
+    PostgresDocumentStore,
+    RolePermissionDocumentLifecycleAuthorizer,
+)
 from ..p6_layout_definition_api import P6LayoutDefinitionAPI
 from ..p6_layout_definition_repository import PostgresP6LayoutRepository
 from ..p6_user_defined_field_values_repository import (
+    P6UserDefinedFieldValueApplicationService,
     PostgresP6UserDefinedFieldValueRepository,
+    P6UserDefinedFieldValueApplicationService,
 )
+from ..p6_udf_value_api import P6UserDefinedFieldValueAPI
 from ..p6_user_defined_fields_repository import (
     P6UserDefinedFieldApplicationService,
     PostgresP6UserDefinedFieldRepository,
@@ -379,8 +532,44 @@ class PostgresProjectCheckoutLease:
         return str(holder)
 
 
+# Marks which connection budget a pooled object was charged to: "pooled" counts
+# against ``max_size``, "overflow" is a burst connection released with its
+# request. Attribute-based so a fake connection works in tests.
+_POOL_SLOT_ATTRIBUTE = "_cubi_pool_slot"
+
+
 class PostgresConnectionPool:
-    """Small, bounded pool. Vercel reuses a warm instance across requests."""
+    """Small, bounded pool. Vercel reuses a warm instance across requests.
+
+    A warm serverless instance is frozen between requests. Its PostgreSQL
+    socket can be closed by the peer while frozen (Supabase/Supavisor idle
+    reaping, a network drop, a database restart), yet psycopg only reports a
+    closed connection after the next I/O. Handing such a socket to a request
+    makes its very first statement raise ``OperationalError`` and the request
+    boundary answers the generic ``503 SERVICE_UNAVAILABLE`` — the failure the
+    Administration window saw on ``GET .../administration/preferences``. The
+    pool therefore proves an idle connection is still usable before reuse and
+    replaces it otherwise; the next request after an idle gap then recovers
+    instead of taking a 503.
+    """
+
+    # One round trip on a reused connection is far cheaper than a 503, and a
+    # fresh connection pays it only once.
+    _VALIDATION_SQL = "SELECT 1"
+    # A Vercel instance receives the browser's parallel report fan-out as
+    # simultaneous requests. Without a budget, every request past ``max_size``
+    # opened its own server connection, so one warm instance could hold dozens
+    # and the fleet could push PostgreSQL past ``max_connections``. New
+    # connections are then refused (SQLSTATE 53300/08004) while already-open
+    # ones keep working — the signature of the 08:32-08:37Z production window,
+    # where 15 requests failed inside nine seconds on an instance that had
+    # served 210 successfully. The pool therefore waits briefly for a peer
+    # request to release a connection before it opens a counted overflow one.
+    _OVERFLOW_BUDGET_FACTOR = 1
+    # Long enough for a report query to finish, short enough that the damping
+    # never approaches the platform's request budget.
+    _SLOT_WAIT_SECONDS = 0.4
+    _SLOT_POLL_SECONDS = 0.01
 
     def __init__(
         self, dsn: str, *, max_size: int, connect_timeout: int, schema: str = ""
@@ -392,6 +581,23 @@ class PostgresConnectionPool:
         self._lock = threading.Lock()
         self._idle: list[Any] = []
         self._created = 0
+        # Every connection this process still holds, pooled or overflow.
+        # ``_created`` only counts the pooled budget; the overflow branch used
+        # to be untracked, so the pool could not state how many server
+        # connections it was responsible for.
+        self._live = 0
+        self._overflow_budget = max(1, max_size) * self._OVERFLOW_BUDGET_FACTOR
+
+    def stats(self) -> dict[str, int]:
+        """Connection counters for the failure log; never a credential."""
+
+        with self._lock:
+            return {
+                "max": self._max_size,
+                "pooled": self._created,
+                "live": self._live,
+                "idle": len(self._idle),
+            }
 
     def _connect(self) -> Any:
         import psycopg
@@ -411,42 +617,119 @@ class PostgresConnectionPool:
             prepare_threshold=None,
         )
 
-    def acquire(self) -> Any:
+    def _open(self, slot: str) -> Any:
+        """Create a connection and tag which budget it was charged to."""
+
+        connection = self._connect()
+        try:
+            setattr(connection, _POOL_SLOT_ATTRIBUTE, slot)
+        except Exception:  # pragma: no cover - exotic connection objects
+            pass
+        return connection
+
+    @staticmethod
+    def _slot(connection: Any) -> str:
+        # Untagged connections are the pool's own budget: an idle connection can
+        # only have come from a pooled slot.
+        return str(getattr(connection, _POOL_SLOT_ATTRIBUTE, "pooled"))
+
+    def _forget(self, connection: Any) -> None:
         with self._lock:
-            while self._idle:
-                connection = self._idle.pop()
+            self._live = max(0, self._live - 1)
+            if self._slot(connection) == "pooled":
+                self._created = max(0, self._created - 1)
+
+    @classmethod
+    def _is_usable(cls, connection: Any) -> bool:
+        """Prove the peer still answers; never raise from this check."""
+
+        try:
+            if getattr(connection, "closed", False) or getattr(
+                connection, "broken", False
+            ):
+                return False
+            connection.execute(cls._VALIDATION_SQL).fetchone()
+            connection.rollback()
+            return True
+        except Exception:  # noqa: BLE001 - a dead socket is a normal outcome
+            return False
+
+    @staticmethod
+    def _close_quietly(connection: Any) -> None:
+        try:
+            connection.close()
+        except Exception:  # pragma: no cover - best effort
+            pass
+
+    def acquire(self) -> Any:
+        # The liveness probe is network I/O, so it runs outside the pool lock:
+        # a hung peer must not serialize unrelated requests.
+        deadline = time.monotonic() + self._SLOT_WAIT_SECONDS
+        while True:
+            spawn = False
+            overflow = False
+            with self._lock:
+                connection = self._idle.pop() if self._idle else None
+                if connection is None and self._created < self._max_size:
+                    self._created += 1
+                    self._live += 1
+                    spawn = True
+                elif connection is None and self._live - self._created < self._overflow_budget:
+                    self._live += 1
+                    overflow = True
+            if connection is not None:
+                if self._is_usable(connection):
+                    return connection
+                # The peer closed this socket while it sat idle: drop it and
+                # free its slot so the request gets a live connection.
+                self._close_quietly(connection)
+                self._forget(connection)
+                continue
+            if spawn or overflow:
                 try:
-                    if not getattr(connection, "closed", False):
-                        return connection
-                except Exception:  # pragma: no cover - defensive
-                    pass
-            if self._created < self._max_size:
-                self._created += 1
-                try:
-                    return self._connect()
+                    return self._open("pooled" if spawn else "overflow")
                 except Exception:
-                    self._created -= 1
+                    with self._lock:
+                        self._live = max(0, self._live - 1)
+                        if spawn:
+                            self._created = max(0, self._created - 1)
                     raise
-        # The pool is bounded by the number of concurrent requests the platform
-        # sends to one instance; a cold fallback keeps the request from failing.
-        return self._connect()
+            # The pool and its overflow budget are checked out. Opening another
+            # server connection here would add to the very pressure that caused
+            # the outage, so wait briefly for a peer request to release one.
+            if time.monotonic() >= deadline:
+                # Past the wait, a cold connection still beats a 503: never
+                # fail a request purely because the budget is busy.
+                with self._lock:
+                    self._live += 1
+                try:
+                    return self._open("overflow")
+                except Exception:
+                    with self._lock:
+                        self._live = max(0, self._live - 1)
+                    raise
+            time.sleep(self._SLOT_POLL_SECONDS)
 
     def release(self, connection: Any, *, healthy: bool) -> None:
         try:
             if not healthy or getattr(connection, "closed", False):
                 connection.close()
-                with self._lock:
-                    self._created = max(0, self._created - 1)
+                self._forget(connection)
                 return
             if getattr(connection, "info", None) is not None and connection.info.transaction_status.name != "IDLE":
                 connection.rollback()
             with self._lock:
-                if len(self._idle) < self._max_size:
+                if (
+                    self._slot(connection) == "pooled"
+                    and len(self._idle) < self._max_size
+                ):
                     self._idle.append(connection)
                     return
+            # An overflow connection ends with the request that borrowed it:
+            # parking it would keep a server connection slot open that the
+            # pooled budget already counts.
             connection.close()
-            with self._lock:
-                self._created = max(0, self._created - 1)
+            self._forget(connection)
         except Exception:  # pragma: no cover - release must never raise
             try:
                 connection.close()
@@ -456,6 +739,8 @@ class PostgresConnectionPool:
     def close_all(self) -> None:
         with self._lock:
             idle, self._idle = self._idle, []
+            self._created = max(0, self._created - len(idle))
+            self._live = max(0, self._live - len(idle))
         for connection in idle:
             try:
                 connection.close()
@@ -508,8 +793,164 @@ class PostgresAIPermissionAdapter:
         return False
 
 
+# SQLSTATE families that mean "the connection failed", not "the request
+# failed": 08xxx connection exception, 53300 too_many_connections,
+# 57P01/57P02/57P03 server shutdown, crash or "cannot connect now", and
+# 58000/58030 operator-triggered system failure with an unknown outcome. Only
+# these are retried, so a constraint or authorization error never runs twice.
+_TRANSIENT_SQLSTATE_PREFIX = "08"
+_TRANSIENT_SQLSTATES = frozenset({"53300", "57P01", "57P02", "57P03", "58000", "58030"})
+_TRANSIENT_ERROR_NAMES = frozenset({"OperationalError", "InterfaceError"})
+_IDEMPOTENT_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
+_PSYCOPG_TRANSIENT_TYPES: tuple[type, ...] | None = None
+
+
+def _psycopg_transient_types() -> tuple[type, ...]:
+    """``psycopg.OperationalError``/``InterfaceError`` without importing psycopg early.
+
+    psycopg raises these for a connect timeout or a peer close with no SQLSTATE
+    at all, so the class is the only discriminator in that case.
+    """
+
+    global _PSYCOPG_TRANSIENT_TYPES
+    if _PSYCOPG_TRANSIENT_TYPES is None:
+        types: list[type] = []
+        try:
+            import psycopg
+
+            for name in ("OperationalError", "InterfaceError"):
+                candidate = getattr(psycopg, name, None)
+                if isinstance(candidate, type):
+                    types.append(candidate)
+        except Exception:  # pragma: no cover - psycopg is a deployment dependency
+            types = []
+        _PSYCOPG_TRANSIENT_TYPES = tuple(types)
+    return _PSYCOPG_TRANSIENT_TYPES
+
+
+def _error_chain(error: BaseException, *, depth: int = 4) -> list[BaseException]:
+    """``error`` plus its causes, bounded and cycle-safe."""
+
+    chain: list[BaseException] = []
+    seen: set[int] = set()
+    current: BaseException | None = error
+    while current is not None and len(chain) < depth and id(current) not in seen:
+        seen.add(id(current))
+        chain.append(current)
+        current = current.__cause__ or current.__context__
+    return chain
+
+
+def _sqlstate(error: BaseException) -> str:
+    for attribute in ("sqlstate", "pgcode"):
+        value = getattr(error, attribute, "")
+        if value:
+            return str(value)
+    return ""
+
+
+# A connection-time failure never carries a SQLSTATE object: libpq raises it from
+# ``PQerrorMessage`` with no PGresult behind it, which is precisely why the
+# 08:32Z production window could be counted but not attributed. These fixed
+# PostgreSQL/libpq phrases map such a message back onto its documented SQLSTATE
+# plus a short reason token. Only the constant is logged — never the message,
+# which embeds the database host, port and user.
+_CONNECT_MESSAGE_TOKENS: tuple[tuple[str, str], ...] = (
+    # Verbatim PostgreSQL 16 wording, reproduced against a local cluster with
+    # ``CREATE ROLE … CONNECTION LIMIT 2``: FATAL: too many connections for role.
+    ("too many connections for role", "53300:role-connection-limit"),
+    ("too many connections for database", "53300:database-connection-limit"),
+    ("sorry, too many clients already", "53300:server-connection-limit"),
+    ("remaining connection slots are reserved", "53300:connection-slots-reserved"),
+    ("the database system is starting up", "57P03:server-starting"),
+    ("the database system is in recovery mode", "57P03:server-recovering"),
+    ("the database system is shutting down", "57P01:server-shutting-down"),
+    (
+        "terminating connection due to administrator command",
+        "57P01:backend-terminated",
+    ),
+    (
+        "terminating connection due to idle-in-transaction timeout",
+        "57P01:idle-in-transaction-timeout",
+    ),
+    ("server closed the connection unexpectedly", "08006:peer-closed"),
+    ("could not receive data from server", "08006:read-interrupted"),
+    ("could not send data to server", "08006:write-interrupted"),
+    ("password authentication failed", "28P01:authentication-failed"),
+    ("connection refused", "08001:connect-refused"),
+    ("connection timed out", "08001:connect-timeout"),
+    ("timeout expired", "08001:connect-timeout"),
+    ("no route to host", "08001:no-route-to-host"),
+    ("network is unreachable", "08001:network-unreachable"),
+    ("could not translate host name", "08001:host-name-unresolved"),
+    ("could not create socket", "08001:socket-creation-failed"),
+)
+
+
+def _refusal_token(error: BaseException) -> str:
+    """Recover ``SQLSTATE:reason`` from a connection message, leaking nothing."""
+
+    try:
+        text = str(error).lower()[:400]
+    except Exception:  # pragma: no cover - a broken __str__ must not mask the error
+        return ""
+    if not text:
+        return ""
+    if "does not exist" in text:
+        if "database" in text:
+            return "3D000:database-unknown"
+        if "role" in text or "user" in text:
+            return "28000:role-unknown"
+    for needle, token in _CONNECT_MESSAGE_TOKENS:
+        if needle in text:
+            return token
+    return ""
+
+
+def _is_transient_connection_error(error: BaseException) -> bool:
+    for item in _error_chain(error):
+        code = (_sqlstate(item) or _refusal_token(item)).split(":", 1)[0]
+        if code:
+            # The first exception that states a SQLSTATE decides: a 23505 on top
+            # of an older socket error is a data failure and must not replay,
+            # while 08xxx/53300/57P0x is the connection itself. A recovered
+            # authentication or unknown-database code is configuration, so it is
+            # never replayed either.
+            return code.startswith(_TRANSIENT_SQLSTATE_PREFIX) or code in _TRANSIENT_SQLSTATES
+        if (
+            type(item).__name__ in _TRANSIENT_ERROR_NAMES
+            or isinstance(item, _psycopg_transient_types())
+        ):
+            # psycopg reports a connect timeout or a peer close without a
+            # SQLSTATE; the class is the safe discriminator then.
+            return True
+        # An unclassified wrapper carries no information; its cause might.
+    return False
+
+
+def _error_signature(error: BaseException) -> str:
+    """Class names and SQLSTATEs only — never the message.
+
+    A psycopg connection failure embeds the database host, port and user in its
+    message, so the message cannot reach a log line. The SQLSTATE alone already
+    attributes the outage: ``53300`` is a connection ceiling, ``08006`` a socket
+    closed mid-request, ``57P01`` a server restart. A connect-time failure states
+    no SQLSTATE at all, so its reason token is recovered from the fixed message
+    patterns above and the signature reads ``53300:role-connection-limit``.
+    """
+
+    parts = []
+    for item in _error_chain(error):
+        state = _sqlstate(item) or _refusal_token(item)
+        parts.append(f"{type(item).__name__}:{state}" if state else type(item).__name__)
+    return "|".join(parts)
+
+
 class ProductionRuntime:
     """Composed WSGI application plus its request-scoped connection boundary."""
+
+    # A request that lost its connection is retried once after this pause.
+    _RETRY_BACKOFF_SECONDS = 0.25
 
     def __init__(self, settings: ProductionSettings) -> None:
         self.settings = settings
@@ -539,6 +980,37 @@ class ProductionRuntime:
         calendar_exception_repository = PostgresCalendarExceptionRepository(connection)
         obs_node_repository = PostgresP6OBSRepository(connection)
         obs_node_service = P6OBSApplicationService(obs_node_repository)
+        # G57530-01 §4 p. 39: the Admin Preferences ID Lengths tab, read
+        # live over the same store the Administration window writes.
+        administration_store = PostgresAdministrationStore(connection)
+        id_lengths_policy = policy_from_administration_store(
+            administration_store
+        )
+        # G57530-01 §4 pp. 38-39: the Data Limits tab, read live over the same
+        # preferences row the Administration window writes.
+        data_limits_policy = data_limits_policy_from_store(
+            administration_store
+        )
+        # G57530-01 §4 p. 39: the Time Periods tab, read live over the same row,
+        # so a saved conversion factor reaches the next composed schedule and the
+        # next resource-leveling replay.
+        time_periods_policy = time_periods_policy_from_store(
+            administration_store
+        )
+        # No DDL here: the composition must stay connection-free at boot (PR #2300),
+        # and the grant columns are added by migration step 44. A database that has
+        # not migrated yet simply reports no recorded owner, so every account keeps
+        # the access it had before this change until the migration runs.
+        project_access_store = SqlProjectAccessStore.for_postgres(connection)
+        # The Free User form selection, read by the form surface and written by
+        # Admin > Users. free_user_form_access comes from migration step 44; until it
+        # runs the selection is empty, so a Free User reaches no form rather than
+        # every form in the project.
+        free_form_store = SqlFreeUserFormStore.for_postgres(connection)
+        project_access = ProjectAccessService(
+            project_access_store,
+            directory=IdentityAccountDirectory(PostgresIdentityStore(connection)),
+        )
         lifecycle_api = ProjectLifecycleAPI(
             ProjectLifecycleService(
                 IdentitySessionRepository(self.identity),
@@ -546,6 +1018,7 @@ class ProductionRuntime:
                 policy,
                 cost_accounts=cost_account_repository,
                 obs_nodes=obs_node_repository,
+                access=project_access,
             )
         )
         checkout_lease = PostgresProjectCheckoutLease(connection)
@@ -560,6 +1033,24 @@ class ProductionRuntime:
         field_repository = PostgresP6FieldRegistryRepository(connection)
         layout_repository = PostgresP6LayoutRepository(connection)
         udf_field_repository = PostgresP6UserDefinedFieldRepository(connection)
+        # The UDF value register stores typed activity-level facts validated
+        # against the stored definition. Without this kwarg the router answers
+        # ROUTE_NOT_FOUND for every /p6/udf-values route even though the
+        # Postgres repository, application service and API all exist.
+        udf_value_repository = PostgresP6UserDefinedFieldValueRepository(connection)
+        # The activity-code dictionary and code assignments are persisted
+        # product surfaces. Without these kwargs the router answers
+        # ROUTE_NOT_FOUND for every /p6/codes and /p6/code-assignments route.
+        code_repository = PostgresP6CodeRepository(connection)
+        code_assignment_repository = PostgresP6CodeAssignmentRepository(connection)
+        # Activity steps are read-only persisted facts (Help G57535-02 Ch. 6).
+        # Without this kwarg the router answers ROUTE_NOT_FOUND for the
+        # activity steps route even though the Postgres repository exists.
+        activity_step_repository = PostgresP6ActivityStepRepository(connection)
+        # Interchange import/export needs the mapping registry to translate
+        # between external formats (XML, XER, etc.) and canonical values.
+        # Help G57535-02 documents XER/XML/MPX import/export extensively.
+        mapping_registry_repository = PostgresP6MappingRegistryRepository(connection)
         constraint_repository = PostgresConstraintMasterRepository(connection)
         calendar_assignment_repository = PostgresCalendarAssignmentRepository(connection)
         resource_assignment_repository = PostgresP6ResourceAssignmentRepository(connection)
@@ -574,6 +1065,31 @@ class ProductionRuntime:
             connection
         )
         transaction_manager = _RequestTransactionManager(connection)
+        # The Documents window is a persisted production surface. Without this
+        # API the router answers ROUTE_NOT_FOUND for every /documents request
+        # even though the metadata tables and handlers exist. Bytes stay behind
+        # the configured object storage: when no bucket is configured the
+        # metadata surface stays usable and an upload fails with
+        # DOCUMENT_STORAGE_UNAVAILABLE instead of a missing route.
+        document_store = PostgresDocumentStore(connection)
+        document_content_repository = PostgresDocumentContentRepository(connection)
+        try:
+            document_storage = build_document_storage_from_environment(
+                local_root="/tmp/cubi-documents",
+                production=True,
+            )
+        except DocumentStorageConfigurationError:
+            document_storage = None
+        document_api = DocumentAPI(
+            DocumentApplicationService(
+                document_store,
+                policy,
+                RolePermissionDocumentLifecycleAuthorizer(),
+                transaction_manager,
+                storage=document_storage,
+                content_repository=document_content_repository,
+            )
+        )
         # The editable Cost surface is a production surface, not a preview
         # adapter: expenses are written to the same canonical ``p6_expense``
         # register Earned Value and baseline capture read, and accounts to the
@@ -615,6 +1131,26 @@ class ProductionRuntime:
         # from the product surface is the input of the next calculation; there
         # is no second resource store and no preview-only adapter here.
         resource_repository = PostgresP6ResourceRepository(connection)
+        # The Roles window (Help G57535-02 pp. 182-186) keeps four kinds of
+        # facts: the role definition, resource-proficiency assignments,
+        # effective-dated price/unit rates and effective-dated role limits.
+        # Without these kwargs the router answers ROUTE_NOT_FOUND for every
+        # /p6/roles route even though the repository, API and HTTP handler
+        # all exist and the preview runtime already mounts them.
+        role_repository = PostgresP6RoleRepository(connection)
+        role_dictionary_repository = PostgresP6RoleDictionaryRepository(connection)
+        p6_role_api = P6RoleAPI(
+            role_repository,
+            policy,
+            id_lengths=id_lengths_policy,
+            data_limits=data_limits_policy,
+        )
+        p6_role_details_api = P6RoleDetailsAPI(
+            role_repository,
+            resource_repository,
+            role_dictionary_repository,
+            policy,
+        )
         resource_capacity_repository = PostgresP6ResourceCapacityRepository(connection)
         resource_rate_repository = PostgresP6ResourceRateRepository(connection)
         resource_spread_repository = PostgresP6ResourceSpreadRepository(connection)
@@ -633,8 +1169,19 @@ class ProductionRuntime:
         resource_rate_service = P6ResourceRateApplicationService(
             resource_rate_repository, transaction_manager
         )
+        # G57530-01 §9 pp. 58/79: the Users dialog's resource grant. One object
+        # backs every surface that reports it, so the resource register and the
+        # Resource Explorer read cannot name different security modes.
+        resource_security = resource_security_from_connection(
+            connection, dialect="postgres"
+        )
         resource_api = P6ResourceAPI(
-            resource_repository, policy, calendar_master_repository
+            resource_repository,
+            policy,
+            calendar_master_repository,
+            id_lengths=id_lengths_policy,
+            data_limits=data_limits_policy,
+            resource_security=resource_security,
         )
         resource_read_api = P6ResourceReadAPI(
             resource_assignment_service,
@@ -651,10 +1198,68 @@ class ProductionRuntime:
         field_service = P6FieldRegistryApplicationService(
             repository=field_repository,
             transaction_manager=transaction_manager,
+            # A project created through this lifecycle (or imported before the
+            # field catalogue was versioned) has no registry rows, so the
+            # Activity Grid and CSV export render empty. Materialize the
+            # canonical catalogue and default layout on first read, exactly once
+            # per project scope.
+            presentation_initializer=lambda scope: ensure_project_presentation(
+                field_repository, layout_repository, scope
+            ),
+        )
+        # Formula columns are a persisted product surface: the saved list and
+        # validation endpoints answer ROUTE_NOT_FOUND unless the services are
+        # built here, and the workspace read needs them to project computed
+        # values from the same definitions the editor saves.
+        formula_definition_repository = PostgresP6FormulaDefinitionRepository(
+            connection
+        )
+        formula_definition_service = P6FormulaDefinitionApplicationService(
+            formula_definition_repository, transaction_manager
+        )
+        formula_column_service = P6FormulaColumnService(
+            field_service, formula_definition_service
         )
         udf_service = P6UserDefinedFieldApplicationService(
             repository=udf_field_repository,
             transaction_manager=transaction_manager,
+        )
+        udf_value_service = P6UserDefinedFieldValueApplicationService(
+            repository=udf_value_repository,
+            definition_repository=udf_field_repository,
+            transaction_manager=transaction_manager,
+        )
+        p6_udf_value_api = P6UserDefinedFieldValueAPI(udf_value_service, policy)
+        code_service = P6CodeApplicationService(code_repository, transaction_manager)
+        code_assignment_service = P6CodeAssignmentApplicationService(
+            code_assignment_repository, transaction_manager
+        )
+        p6_code_api = P6CodeAPI(code_service, policy, data_limits=data_limits_policy)
+        p6_code_assignment_api = P6CodeAssignmentAPI(code_assignment_service, policy)
+        activity_step_service = P6ActivityStepApplicationService(
+            activity_step_repository, transaction_manager
+        )
+        p6_activity_step_api = P6ActivityStepReadAPI(activity_step_service, policy)
+        # Calendar usage aggregates four reference kinds to report which
+        # activities, relationships, resources and resource assignments
+        # reference one exact calendar version.
+        p6_calendar_usage_api = P6CalendarUsageAPI(
+            calendar_master_repository,
+            calendar_assignment_repository,
+            resource_repository,
+            resource_assignment_repository,
+            policy,
+        )
+        # Interchange import/export (Help G57535-02 documents XER/XML/MPX).
+        # The codec map starts with PRIMAVERA_XML matching the preview;
+        # additional codecs can be added as production needs arise.
+        mapping_registry_service = P6MappingRegistryApplicationService(
+            mapping_registry_repository, transaction_manager
+        )
+        p6_interchange_api = P6InterchangeAPI(
+            mapping_service=mapping_registry_service,
+            authorization_policy=policy,
+            codecs={P6MappingFormat.PRIMAVERA_XML: P6PrimaveraXmlCodec()},
         )
         # One registry builder for the query and the publisher: the evaluator
         # and the workspace projection must read the same durable calendars.
@@ -672,12 +1277,25 @@ class ProductionRuntime:
             calendar_snapshot_repository=calendar_snapshot_repository,
             calendar_exception_repository=calendar_exception_repository,
             calendar_work_hours_repository=calendar_work_hours_repository,
+            time_periods_policy=time_periods_policy,
         )
         schedule_query_provider = AuthoritativeScheduleQueryProvider(
             snapshot_repository=snapshot_repository,
             calendar_registry_factory=calendar_registry_factory,
             calculation_context_repository=calculation_context_repository,
             leveling_input_resolver=resource_leveling_input_resolver,
+            # SCH-006's stored half, measured by COUNT over the same predicate the
+            # snapshot composer reads. One aggregate per answered query; the
+            # calculation itself still reads only the immutable snapshot.
+            stored_activity_counter=lambda scope: persisted_activity_count(
+                activity_repository, scope
+            ),
+        )
+        # One newest-snapshot projection shared by the workspace read, baseline
+        # capture and the assistant's read tools, so no consumer re-resolves the
+        # published snapshot on its own.
+        published_schedule_facts = PublishedScheduleFactsProvider(
+            snapshot_repository, schedule_query_provider
         )
         # Durable rescheduling jobs and their immutable results. The same
         # PostgreSQL rows back submit/status/result/cancel and the worker tick;
@@ -694,10 +1312,10 @@ class ProductionRuntime:
         # baseline capture rolls its activity-linked planned cost into the
         # immutable baseline window. It must be the same repository instance the
         # HTTP route writes, never a test-only table.
-        p6_expense_api = P6ExpenseAPI(
-            P6ExpenseApplicationService(expense_repository, transaction_manager),
-            policy,
+        expense_service = P6ExpenseApplicationService(
+            expense_repository, transaction_manager
         )
+        p6_expense_api = P6ExpenseAPI(expense_service, policy)
         # The budget register is the sanctioned plan side of cost: original
         # budget, approved changes and funding are stored facts. The same
         # PostgreSQL store is passed to the threshold reader so a budget
@@ -706,28 +1324,71 @@ class ProductionRuntime:
         budget_api = BudgetAPI(
             BudgetApplicationService(budget_store, policy, transaction_manager)
         )
-        baseline_capture_api = P6BaselineCaptureAPI(
-            P6BaselineCaptureService(
-                baseline_repository,
-                baseline_activity_repository,
-                activity_repository,
-                resource_assignment_repository,
-                expense_repository,
-                PublishedScheduleCaptureSource(
-                    PublishedScheduleFactsProvider(
-                        snapshot_repository, schedule_query_provider
-                    )
-                ),
-                transaction_manager,
-            ),
-            policy,
+        baseline_capture_service = P6BaselineCaptureService(
+            baseline_repository,
+            baseline_activity_repository,
+            activity_repository,
+            resource_assignment_repository,
+            expense_repository,
+            PublishedScheduleCaptureSource(published_schedule_facts),
+            transaction_manager,
         )
+        baseline_capture_api = P6BaselineCaptureAPI(baseline_capture_service, policy)
         p6_baseline_api = P6BaselineAPI(
             P6BaselineApplicationService(baseline_repository, transaction_manager),
             policy,
+            data_limits=data_limits_policy,
         )
         p6_baseline_activity_api = P6BaselineActivityAPI(
             baseline_activity_repository, baseline_repository, policy
+        )
+        # G57535-02 puts the stored baselines of a project in one dialog box
+        # (Maintain Baselines, printed pp. 266-269: add, delete, assign a baseline
+        # type, copy, restore) and the summary roles in another (Assign Baselines,
+        # printed p. 535: project, primary, secondary, tertiary). Both were wired
+        # only in the preview runtime, so the deployed app answered
+        # ROUTE_NOT_FOUND for /p6/baselines/summary, the assign/history routes, the
+        # copy/convert route and the update preview/compare/apply trio even for an
+        # account holding Add/Edit/Delete Project Baselines (p. 488), Maintain
+        # Baselines and Run Baseline Update (p. 490). The privilege layer was
+        # already correct; only the composition was missing.
+        baseline_role_assignment_repository = PostgresP6BaselineRoleAssignmentRepository(
+            connection
+        )
+        # The Baseline Update and Copy procedures of Ch.6 act on the project as it
+        # stands now, and Shared Core publishes that state through the same
+        # snapshot the capture reads. Reusing the capture service as the current
+        # source keeps one authority for "new project information": a second
+        # reader would disagree with the stored window it is being compared to.
+        baseline_current_source = CapturedStateBaselineCurrentSource(
+            baseline_capture_service
+        )
+        p6_baseline_assignment_api = P6BaselineAssignmentAPI(
+            P6BaselineAssignmentService(
+                repository=baseline_role_assignment_repository,
+                baseline_repository=baseline_repository,
+                baseline_activity_repository=baseline_activity_repository,
+                transaction_manager=transaction_manager,
+            ),
+            policy,
+        )
+        p6_baseline_conversion_api = P6BaselineConversionAPI(
+            P6BaselineConversionService(
+                baseline_repository=baseline_repository,
+                baseline_activity_repository=baseline_activity_repository,
+                current_source=baseline_current_source,
+                transaction_manager=transaction_manager,
+            ),
+            policy,
+        )
+        p6_baseline_update_api = P6BaselineUpdateAPI(
+            P6BaselineUpdateService(
+                repository=baseline_activity_repository,
+                transaction_manager=transaction_manager,
+                baseline_repository=baseline_repository,
+                current_source=baseline_current_source,
+            ),
+            policy,
         )
         # The workspace read projects the newest published snapshot through the
         # single Shared Core evaluator. Without this provider the grid renders
@@ -736,11 +1397,13 @@ class ProductionRuntime:
             activity_repository=activity_repository,
             field_service=field_service,
             layout_repository=layout_repository,
-            schedule_facts_provider=PublishedScheduleFactsProvider(
-                snapshot_repository, schedule_query_provider
-            ),
+            formula_column_service=formula_column_service,
+            schedule_facts_provider=published_schedule_facts,
             wbs_repository=wbs_repository,
             relationship_repository=relationship_repository,
+            # RES-006: resolves an activity's stored Primary Resource id to its register
+            # name for the workspace grid (see PersistedWorkspaceReadProvider).
+            resource_repository=resource_repository,
         )
         workspace_read_service = WorkspaceControlRoomReadService(
             workspace_provider, policy
@@ -756,6 +1419,7 @@ class ProductionRuntime:
                 resource_assignment_repository=resource_assignment_repository,
                 resource_period_repository=resource_period_repository,
                 project_schedule_settings_repository=schedule_settings_repository,
+                time_periods_policy=time_periods_policy,
                 wbs_repository=wbs_repository,
             ),
             snapshot_repository=snapshot_repository,
@@ -772,7 +1436,11 @@ class ProductionRuntime:
             checkout_lease=checkout_lease,
         )
         activity_api = P6ActivityMasterAPI(
-            activity_repository, policy, checkout_lease=checkout_lease
+            activity_repository,
+            policy,
+            checkout_lease=checkout_lease,
+            id_lengths=id_lengths_policy,
+            wbs_repository=wbs_repository,
         )
         # Cut/Copy/Paste/Delete is one transactional boundary over the same
         # activity and WBS repositories. The journal tables come from migration
@@ -784,67 +1452,6 @@ class ProductionRuntime:
             authorization_policy=policy,
             checkout_lease=checkout_lease,
             transaction_manager=transaction_manager,
-        )
-
-        # Workbench decision studio: the canonical proposal runtime over the
-        # durable store. Tables come from the migration registry, so the store
-        # is constructed without re-running DDL inside the request connection.
-        ai_action_store = PostgresAIActionRuntimeStore(connection, initialize=False)
-        ai_idempotency_store = AIActionExecutionIdempotencyStore(
-            connection, placeholder="%s", initialize=False
-        )
-        ai_permission_adapter = PostgresAIPermissionAdapter(
-            self.identity.store, PostgresProjectRepository(connection)
-        )
-        ai_action_runtime = AIActionRuntime(
-            store=ai_action_store,
-            permission_adapter=ai_permission_adapter,
-            audit_sink=ai_action_store,
-            tools=(
-                build_activity_create_tool(
-                    activity_api=activity_api,
-                    idempotency_store=ai_idempotency_store,
-                    transaction_manager=transaction_manager,
-                ),
-            ),
-            clock=lambda: datetime.now(timezone.utc),
-            transaction_manager=transaction_manager,
-            approval_policy=AIActionApprovalPolicy(
-                allow_self_approval=not _env_flag("CUBI_AI_REQUIRE_DISTINCT_APPROVER")
-            ),
-        )
-        # The proposal/approval surface is deterministic and needs no model.
-        # The conversational endpoint is composed only when an HTTPS chat
-        # provider is explicitly configured in the server environment; it fails
-        # closed (503) otherwise rather than inventing replies.
-        ai_assistant_provider = None
-        if _env_flag("CUBI_AI_ENABLED"):
-            ai_assistant_provider = OpenAICompatibleChatProvider.from_environment()
-        risk_store = PostgresRiskStore(connection)
-        risk_api = RiskAPI(
-            RiskApplicationService(risk_store, policy, transaction_manager)
-        )
-        # The report register, its immutable run snapshots and its schedules
-        # are durable rows. The dataset builder reads the same activity,
-        # resource and risk repositories the rest of the surface writes, so a
-        # report is a stored query over Shared Core facts, not a second engine.
-        report_store = PostgresReportStore(connection)
-        report_schedule_store = PostgresReportScheduleStore(connection)
-        report_api = ReportAPI(
-            ReportApplicationService(
-                report_store,
-                AuthoritativeReportDataset(
-                    activity_repository, resource_repository, risk_store
-                ),
-                policy,
-                transaction_manager,
-            ),
-            schedules=ReportScheduleService(
-                report_schedule_store,
-                report_store,
-                policy,
-                transaction_manager,
-            ),
         )
 
         def _evm_resolver(scope):
@@ -867,15 +1474,488 @@ class ProductionRuntime:
         # baseline window, current progress, period actuals, expenses and the
         # stored project calendar. Assignment decomposition stays disabled
         # because a baseline activity budget is not a priced assignment split.
+        activity_period_actuals = PostgresP6ActivityPeriodActualRepository(connection)
+        # Period actuals are a first-class stored fact the Activities/Progress
+        # entry path writes and Earned Value measures against. The handler,
+        # repository and table (reference-engineering step) existed, but the API
+        # never reached the router, so POST/GET /p6/activity-period-actuals
+        # answered ROUTE_NOT_FOUND. The same repository backs the API and EVM.
+        p6_activity_period_actual_api = P6ActivityPeriodActualAPI(
+            P6ActivityPeriodActualApplicationService(
+                activity_period_actuals, transaction_manager
+            ),
+            policy,
+        )
+        earned_value_service = P6EarnedValueReadModelService(
+            baseline_activities=baseline_activity_repository,
+            activities=activity_repository,
+            actuals=activity_period_actuals,
+            expenses=expense_repository,
+            resolver_provider=_evm_resolver,
+            wbs_repository=wbs_repository,
+            resource_assignments=None,
+        )
         earned_value_read_api = P6EarnedValueReadModelAPI(
-            P6EarnedValueReadModelService(
-                baseline_activities=baseline_activity_repository,
-                activities=activity_repository,
-                actuals=PostgresP6ActivityPeriodActualRepository(connection),
-                expenses=expense_repository,
-                resolver_provider=_evm_resolver,
+            earned_value_service,
+            policy,
+        )
+        wbs_api = P6WBSMasterAPI(
+            wbs_repository,
+            policy,
+            checkout_lease=checkout_lease,
+            id_lengths=id_lengths_policy,
+            data_limits=data_limits_policy,
+        )
+
+        # Workbench decision studio: the canonical proposal runtime over the
+        # durable store. Tables come from the migration registry, so the store
+        # is constructed without re-running DDL inside the request connection.
+        ai_action_store = PostgresAIActionRuntimeStore(connection, initialize=False)
+        ai_idempotency_store = AIActionExecutionIdempotencyStore(
+            connection, placeholder="%s", initialize=False
+        )
+        ai_permission_adapter = PostgresAIPermissionAdapter(
+            self.identity.store, PostgresProjectRepository(connection)
+        )
+        global_change_store = PostgresGlobalChangeStore(connection)
+        # No ``initialize()`` here: the registers belong to migration step 48
+        # ("global-change-registers"), and ``_build()`` runs while ``RequestConnection`` has no
+        # connection bound. The store's ``_transaction()`` asks ``hasattr(self.connection,
+        # "info")``, and ``RequestConnection.__getattr__`` raises ``RuntimeError`` rather than
+        # ``AttributeError``, which ``hasattr`` does not suppress. Calling it during composition
+        # therefore aborted ``ProductionRuntime`` construction, so the promoted build answered
+        # every ``/api/*`` route with 503 ``CONFIGURATION_REQUIRED``.
+        global_change_service = GlobalChangeService(
+            activities=activity_repository,
+            store=global_change_store,
+            revisions=PostgresActivityMasterProjectRevisionSource(connection),
+        )
+        # The form surface is composed before the AI tools because a form tool is
+        # the same FormBuilderAPI the window calls: no second form service, and no
+        # tool that reaches the store around the authorization policy.
+        form_repository = PostgresFormBuilderRepository(connection, initialize=False)
+        form_builder_api = FormBuilderAPI(
+            form_repository,
+            policy,
+            clock=lambda: datetime.now(timezone.utc),
+            free_form_store=free_form_store,
+        )
+
+        # The report register, its immutable run snapshots and its schedules
+        # are durable rows. The dataset builder reads the same activity,
+        # resource and risk repositories the rest of this graph writes, so a
+        # report is a stored query over Shared Core facts, not a second engine.
+        #
+        # ``connection`` is the request-scoped proxy, so no store may run DDL
+        # here: composition happens while ``get_runtime()`` builds the WSGI app,
+        # outside any request, where every statement raises
+        # ``REQUEST_CONNECTION_MISSING``. Report groups and batches get their
+        # tables from migration step 43 instead.
+        #
+        # This sits above the AI tools because ``report_intelligence`` wraps this
+        # same API: a second ReportAPI over the same stores would give the
+        # assistant and the Reports window two registers with one set of rows.
+        risk_store = PostgresRiskStore(connection)
+        report_store = PostgresReportStore(connection)
+        report_schedule_store = PostgresReportScheduleStore(connection)
+        report_organization_store = PostgresReportOrganizationStore(connection)
+        report_api = ReportAPI(
+            ReportApplicationService(
+                report_store,
+                AuthoritativeReportDataset(
+                    activity_repository, resource_repository, risk_store
+                ),
+                policy,
+                transaction_manager,
+            ),
+            schedules=ReportScheduleService(
+                report_schedule_store,
+                report_store,
+                policy,
+                transaction_manager,
+            ),
+            organizations=ReportOrganizationService(
+                report_organization_store,
+                report_store,
+                policy,
+                transaction_manager,
+            ),
+        )
+
+        # The reverse direction exists only when the deployment holds a Qoder
+        # credential in its secret store. With no credential there is no client,
+        # no tool, and no contract: the capability is absent rather than stubbed.
+        qoder_agent_client = client_from_environment(os.environ)
+        qoder_agent_tools = (
+            ()
+            if qoder_agent_client is None
+            else build_qoder_agent_tools(qoder_agent_client)
+        )
+
+        # The assistant reads the deployment's own risk register, so a risk answer cites the
+        # engineer's rows rather than a history that exists only beside the tool call.
+        #
+        # The compliance tools are deliberately NOT composed here. Their run register is
+        # ``SQLiteProjectCheckerRunStore``, whose constructor and ``initialize`` both issue
+        # SQLite statements: mounted on the request proxy it would raise
+        # ``REQUEST_CONNECTION_MISSING`` during ``get_runtime()``, which is the CB-15 failure
+        # shape -- every route down because one store ran DDL at build time. No Postgres
+        # checker store exists, and ``_build_project_checker_routes`` returns ``None`` on this
+        # backend for the same reason, so the dialog's history is not here to read. The
+        # capability is absent from this registry rather than stubbed, and ``risk.identify``
+        # reports its checker evidence as ``not_composed`` /
+        # ``RISK_CHECKER_SERVICE_NOT_COMPOSED`` instead of inventing a run.
+        ai_risk_dependencies = build_risk_dependencies(
+            risk_store=risk_store,
+            transaction_manager=transaction_manager,
+            authorization_policy=policy,
+            project_access=project_access,
+            checker=None,
+            budget_api=budget_api,
+            cost_api=cost_api,
+        )
+        # Coaching composes here because nothing about it runs at build time: the Postgres
+        # journal store issues no statement from its constructor, and the register itself arrives
+        # through migration step 54, which boot applies and startup health can then prove exists.
+        # The surface reads the approved reference bundle, so unlike the risk and compliance tools
+        # it needs no project register of this deployment.
+        ai_coaching_dependencies = build_coaching_dependencies(
+            session_store=PostgresCoachingSessionStore(connection),
+            authorization_policy=policy,
+            project_access=project_access,
+        )
+
+        # The Enterprise task register is the store this deployment can compose where the
+        # procurement and field-operation registers cannot: PostgresEnterpriseTaskRepository only
+        # holds the connection in __init__ and its schema arrives with the migration registry, so
+        # nothing here runs a statement while the request proxy is still unbuilt (CB-15). One
+        # repository object serves both the task HTTP boundary and the assistant's brief, so a
+        # window edit and a coordination answer cannot disagree about a status.
+        task_repository = PostgresEnterpriseTaskRepository(connection)
+        ai_team_dependencies = build_team_dependencies(
+            tasks=task_repository,
+            authorization_policy=policy,
+            project_access=project_access,
+        )
+
+        ai_action_runtime = AIActionRuntime(
+            store=ai_action_store,
+            permission_adapter=ai_permission_adapter,
+            audit_sink=ai_action_store,
+            tools=build_ai_action_tools(
+                # ``SQLiteChangeClaimRepository`` and ``SQLiteFieldOperationRepository`` each
+                # run ``CREATE TABLE`` inside ``__init__`` and bind their statements with
+                # SQLite ``?`` placeholders. On this runtime ``connection`` is the
+                # request-scoped proxy, so the DDL raised ``REQUEST_CONNECTION_MISSING``
+                # while ``get_runtime()`` was still building the WSGI app -- the CB-15 failure
+                # shape, where every route answers the configuration error because one store
+                # initialized itself at build time -- and even inside a request the ``?``
+                # placeholders cannot reach psycopg2. No Postgres repository exists for
+                # either register, so the capabilities are absent from the deployed registry
+                # rather than registered against a store that cannot serve them. Preview and
+                # the stdio connector own a real SQLite connection and still compose both.
+                change_claims=None,
+                field_operations=None,
+                idempotency_store=ai_idempotency_store,
+                transaction_manager=transaction_manager,
+                # Workstream A's twenty tools are operational here, not preview-only:
+                # the same ids, the same FormBuilderAPI and the same project
+                # membership the native assistant and the MCP connector read.
+                form_tools=FormToolDependencies(
+                    form_api=form_builder_api,
+                    authorization_policy=policy,
+                    project_access=project_access,
+                ),
+                report_intelligence=ReportToolDependencies(
+                    report_api=report_api,
+                    authorization_policy=policy,
+                    project_access=project_access,
+                ),
+                # Absent, not stubbed: see the checker-store note above the risk
+                # dependencies. ``build_ai_action_tools`` registers no compliance tool when
+                # this is ``None``, so the deployed registry simply lacks the capability.
+                compliance=None,
+                risks=ai_risk_dependencies,
+                coaching=ai_coaching_dependencies,
+                # Absent, not stubbed: the bid tools need the procurement register, and this
+                # backend has none. ``SQLiteBackendP0Repository`` is the only implementation of
+                # ``BackendP0Repository`` that persists, and its constructor runs
+                # ``executescript`` plus a commit -- mounted on the request proxy that is the
+                # CB-15 failure shape, and ``backend_p0_records`` has no migration step either.
+                # The currency side is ready here (``PostgresAdministrationStore``), so the
+                # missing piece is solely the Postgres procurement register; until one exists
+                # this registry simply lacks the three procurement capabilities rather than
+                # answering from an invented RFQ.
+                bids=None,
+                teams=ai_team_dependencies,
+                activity_api=activity_api,
+                activity_delete=ActivityDeleteDependencies(
+                    activity_repository=activity_repository,
+                    wbs_repository=wbs_repository,
+                    store=ActivityOperationStore(connection, placeholder="%s"),
+                    authorization_policy=policy,
+                    checkout_lease=checkout_lease,
+                ),
+                relationship_api=P6RelationshipAPI(
+                    relationship_repository,
+                    policy,
+                    activity_repository,
+                    checkout_lease=checkout_lease,
+                ),
+                baseline_capture_api=baseline_capture_api,
+                resource_assignment=ResourceAssignmentDependencies(
+                    activity_repository=activity_repository,
+                    assignment_repository=resource_assignment_repository,
+                    period_service=resource_period_service,
+                    resource_repository=resource_repository,
+                    authorization_policy=policy,
+                ),
+                calendar_assignment=P6CalendarAssignmentAPI(
+                    assignment_repository=calendar_assignment_repository,
+                    calendar_repository=calendar_master_repository,
+                    snapshot_repository=calendar_snapshot_repository,
+                    activity_repository=activity_repository,
+                    authorization_policy=policy,
+                    # The AI runtime owns the execution transaction; the
+                    # assignment repository commits only outside one.
+                    transaction_manager=None,
+                ),
+                earned_value_read=EarnedValueReadDependencies(
+                    earned_value_read_api=earned_value_read_api,
+                    baseline_repository=baseline_repository,
+                    baseline_activity_repository=baseline_activity_repository,
+                ),
+                schedule_facts=published_schedule_facts,
+                baseline_variance=BaselineVarianceReadDependencies(
+                    baseline_update_api=p6_baseline_update_api,
+                    baseline_repository=baseline_repository,
+                    baseline_activity_repository=baseline_activity_repository,
+                ),
+                wbs_read=WBSReadDependencies(wbs_api=wbs_api),
+                resource_capacity_read=ResourceCapacityReadDependencies(
+                    capacity_read_api=P6ResourceCapacityReadAPI(
+                        resource_capacity_service, policy
+                    ),
+                ),
+                resource_leveling_read=ResourceLevelingReadDependencies(
+                    leveling_log_service=LevelingLogService(
+                        store=PostgresLevelingLogStore(connection),
+                        clock=lambda: datetime.now(timezone.utc),
+                    ),
+                ),
+                data_date_read=DataDateReadDependencies(
+                    schedule_publication_api=schedule_snapshot_publication_api,
+                ),
+                data_date_update=DataDateUpdateDependencies(
+                    schedule_publication_api=schedule_snapshot_publication_api,
+                ),
+                calendar_read=CalendarReadDependencies(
+                    calendar_api=P6CalendarAPI(
+                        calendar_master_repository,
+                        calendar_snapshot_repository,
+                        calendar_exception_repository,
+                        policy,
+                        work_hours_repository=calendar_work_hours_repository,
+                        transaction_manager=transaction_manager,
+                    ),
+                ),
+                calendar_working_days_update=CalendarWorkingDaysUpdateDependencies(
+                    calendar_api=P6CalendarAPI(
+                        calendar_master_repository,
+                        calendar_snapshot_repository,
+                        calendar_exception_repository,
+                        policy,
+                        work_hours_repository=calendar_work_hours_repository,
+                        transaction_manager=transaction_manager,
+                    ),
+                ),
+                global_change_read=GlobalChangeReadDependencies(
+                    service=global_change_service,
+                ),
+                global_change_execute=GlobalChangeExecuteDependencies(
+                    service=global_change_service,
+                ),
+                management_report=ManagementReportDependencies(
+                    earned_value_read_api=earned_value_read_api,
+                    wbs_api=wbs_api,
+                    capacity_read_api=P6ResourceCapacityReadAPI(
+                        resource_capacity_service, policy
+                    ),
+                    leveling_log_service=LevelingLogService(
+                        store=PostgresLevelingLogStore(connection),
+                        clock=lambda: datetime.now(timezone.utc),
+                    ),
+                    baseline_repository=baseline_repository,
+                    baseline_activity_repository=baseline_activity_repository,
+                    baseline_update_api=p6_baseline_update_api,
+                ),
+            )
+            + qoder_agent_tools,
+            clock=lambda: datetime.now(timezone.utc),
+            transaction_manager=transaction_manager,
+            approval_policy=AIActionApprovalPolicy(
+                allow_self_approval=not _env_flag("CUBI_AI_REQUIRE_DISTINCT_APPROVER")
+            ),
+        )
+
+        # The MCP connector and the native assistant read one tool set through one
+        # Gateway: the contracts come from the same AIActionRuntime definitions, the
+        # permission decision is the Engineering authorizer over the same membership
+        # rows, and the audit trail is the ``ai_gateway_audit_event`` table that
+        # migration step 45 creates. A second registry, an allow-all authorizer or an
+        # in-memory sink would make the connector a parallel access path, which is
+        # exactly what the mission forbids.
+        capability_registry = CapabilityRegistry()
+        register_tools_as_capabilities(
+            capability_registry,
+            tuple(
+                tool
+                for tool in ai_action_runtime.tools.values()
+                if tool.tool_name not in QODER_AGENT_TOOL_NAMES
+            ),
+        )
+        # The reverse direction is registered separately so it stays internal-only:
+        # a Qoder connector must not be able to ask CUBI to drive a Qoder agent.
+        register_qoder_agent_capabilities(
+            capability_registry, client=qoder_agent_client
+        )
+        gateway_store = PostgresAIGatewayStore(connection)
+        mcp_gateway = UniversalCapabilityGateway(
+            capability_registry,
+            authorizer=EngineeringGatewayAuthorizer(
+                policy=policy, grants=project_access
+            ),
+            audit_sink=gateway_store,
+            # Side-effect contracts are refused without a durable journal, so a write
+            # tool would be discoverable and uninvokable. The journal is the same
+            # ``ai_gateway_*`` family step 45 creates, not a second store.
+            invocation_journal=gateway_store,
+        )
+        risk_api = RiskAPI(
+            RiskApplicationService(risk_store, policy, transaction_manager)
+        )
+        # Project exchange (dataset catalogue, CSV/xlsx export and validated
+        # import) is a persisted product surface, not a preview-only adapter.
+        # Its datasets are the same canonical registers the rest of this graph
+        # writes, so an export is a stored query and an import round-trips
+        # through the identical application services. Without this API the
+        # router answers ROUTE_NOT_FOUND for every /exchange route.
+        exchange_api = ExchangeAPI(
+            ExchangeService(
+                PostgresExchangeStore(connection),
+                activity_repository,
+                resource_repository,
+                resource_api,
+                risk_store,
+                policy,
                 wbs_repository=wbs_repository,
-                resource_assignments=None,
+                activity_api=activity_api,
+                wbs_api=wbs_api,
+                assignment_service=resource_assignment_service,
+                expense_service=expense_service,
+                transaction_manager=transaction_manager,
+                calendar_api=P6CalendarAPI(
+                    calendar_master_repository,
+                    calendar_snapshot_repository,
+                    calendar_exception_repository,
+                    policy,
+                    work_hours_repository=calendar_work_hours_repository,
+                    transaction_manager=transaction_manager,
+                ),
+                relationship_api=P6RelationshipAPI(
+                    relationship_repository,
+                    policy,
+                    activity_repository,
+                    checkout_lease=checkout_lease,
+                ),
+                constraint_api=P6ConstraintAPI(
+                    constraint_repository,
+                    policy,
+                    activity_repository,
+                    checkout_lease=checkout_lease,
+                ),
+                code_api=p6_code_api,
+                code_assignment_api=p6_code_assignment_api,
+                udf_definition_service=udf_service,
+                udf_value_service=udf_value_service,
+                baseline_api=p6_baseline_api,
+                baseline_activity_repository=baseline_activity_repository,
+                role_repository=role_repository,
+            )
+        )
+        # Project Administration (preferences, dictionary, audit and the
+        # permission matrix) is a product surface. Without this kwarg the admin
+        # branch stays disabled and every /administration route answers
+        # ROUTE_NOT_FOUND; the tables come from migration step 27.
+        # Security profiles ride the same API and the same connection; their
+        # tables come from migration step 31 and a tenant's starter profiles are
+        # seeded on first read (G57530-01 p. 58: profiles are application-wide).
+        administration_security = SecurityProfileService(
+            SecurityProfileStore(connection, dialect="postgres")
+        )
+        administration_api = AdministrationAPI(
+            AdministrationApplicationService(
+                administration_store, policy, transaction_manager
+            ),
+            security_profiles=administration_security,
+            # Admin > Users edits the same ``identity_users`` rows the login path
+            # authenticates against; its extra columns come from migration step 33.
+            user_directory=UserDirectoryService(
+                UserDirectoryStore(connection, dialect="postgres"),
+                administration_security,
+            ),
+            # Project Access rows live in ``project_lifecycle_memberships``, the
+            # same table the project list and project-open gate read, so an
+            # assignment made in the Users dialog takes effect immediately.
+            project_membership=PostgresProjectRepository(connection),
+            free_form_store=free_form_store,
+        )
+
+        # Central audit: one append-only register for project, activity and
+        # baseline mutations, written best-effort beside the durable change and
+        # read through GET /api/projects/{id}/audit (project scope) or
+        # GET /api/audit (tenant-wide, platform owner). The table is created by
+        # migration step 30.
+        central_audit_store = PostgresCentralAuditStore(connection)
+        central_audit_api = CentralAuditAPI(central_audit_store, policy)
+        central_audit_recorder = CentralAuditRecorder(central_audit_store)
+
+        # The financial-period register is a product surface in its own right:
+        # the Administration window lists and creates periods and the profile
+        # Earned Value series measures against them. One repository instance
+        # backs both so the register and the series read exactly the same rows.
+        # Without this API the router answers ROUTE_NOT_FOUND for the register.
+        financial_period_repository = PostgresP6FinancialPeriodRepository(
+            connection
+        )
+        p6_financial_period_api = P6FinancialPeriodAPI(
+            P6FinancialPeriodApplicationService(
+                financial_period_repository, transaction_manager
+            ),
+            policy,
+        )
+        # Admin, Financial Period Calendars (Help printed p.21) and the Ch.14
+        # Assign Financial Period Calendars dialog. Without this kwarg every
+        # /p6/financial-period-calendar* route answers ROUTE_NOT_FOUND in the
+        # deployed app even though the Administration window shows the tab, and
+        # printed p.24 gates the register by a named global privilege, so the
+        # security-profile service the Admin > Users window writes through has to
+        # answer that question here rather than the coarse role alone.
+        p6_financial_period_calendar_api = P6FinancialPeriodCalendarAPI(
+            P6FinancialPeriodCalendarApplicationService(
+                PostgresP6FinancialPeriodCalendarRepository(connection),
+                transaction_manager,
+            ),
+            policy,
+            lambda context, key: administration_api.security_write_allowed(
+                Actor(context.user_id, context.tenant_id, frozenset(context.roles)), key
+            ),
+        )
+        earned_value_period_api = P6EarnedValuePeriodSeriesAPI(
+            P6EarnedValuePeriodSeriesService(
+                earned_value=earned_value_service,
+                periods=financial_period_repository,
+                actuals=activity_period_actuals,
             ),
             policy,
         )
@@ -902,6 +1982,22 @@ class ProductionRuntime:
             issue_api.create(issue, auth_context=context, occurred_at=occurred_at)
             return issue.issue_id
 
+        def _threshold_issue_deleter(tenant_id, project_id, issue_id, *, context, occurred_at):
+            # Same cascade as the preview runtime: inside the threshold delete's
+            # PROJECT_WRITE check, resolve then delete at the record's revision.
+            scope = BackendScope(tenant_id, project_id, 0)
+            current = issue_repository.get(scope, issue_id)
+            if current is None:
+                return False
+            issue_repository.delete(
+                scope,
+                issue_id,
+                expected_revision=current.record_revision,
+                actor_id=context.user_id,
+                occurred_at=occurred_at,
+            )
+            return True
+
         threshold_api = ThresholdAPI(
             ThresholdApplicationService(
                 threshold_store,
@@ -913,6 +2009,7 @@ class ProductionRuntime:
                 # preview-only store.
                 ProjectMetricReader(issue_repository, cost_store, budget_store),
                 _threshold_issue_writer,
+                _threshold_issue_deleter,
             )
         )
         # Calendar masters, snapshots, work hours and exceptions are durable,
@@ -936,11 +2033,15 @@ class ProductionRuntime:
             calendar_work_hours_repository,
             policy,
         )
-        form_repository = PostgresFormBuilderRepository(connection, initialize=False)
-        form_builder_api = FormBuilderAPI(
-            form_repository,
-            policy,
-            clock=lambda: datetime.now(timezone.utc),
+        # §9: CUBI is the identity and authorization authority for the Qoder
+        # connection. The grant relations come from migration step 49, never from
+        # this composition (a DDL call here breaks boot on the request proxy). The
+        # issuer is the deployment's own public origin, which is why the metadata
+        # document has to be served at that origin's root rather than under /api.
+        oauth_service = OAuthAuthorizationService(
+            PostgresOAuthStore(connection),
+            self.identity,
+            issuer=self.settings.public_origin,
         )
         self.api_app = build_project_lifecycle_wsgi_app(
             lifecycle_api=lifecycle_api,
@@ -962,17 +2063,59 @@ class ProductionRuntime:
                 udf_service=udf_service,
                 authorization_policy=policy,
             ),
+            # UDF values are typed activity-level facts validated against the
+            # stored definition. Without this kwarg every /p6/udf-values route
+            # answers ROUTE_NOT_FOUND even though the Postgres repository,
+            # application service and API all exist.
+            p6_udf_value_api=p6_udf_value_api,
+            # Activity codes and code assignments are persisted product
+            # surfaces. Without these kwargs every /p6/codes and
+            # /p6/code-assignments route answers ROUTE_NOT_FOUND.
+            p6_code_api=p6_code_api,
+            p6_code_assignment_api=p6_code_assignment_api,
+            # Activity steps are read-only persisted facts (Help G57535-02
+            # Ch. 6). Without this kwarg the activity steps route answers
+            # ROUTE_NOT_FOUND even though the Postgres repository exists.
+            p6_activity_step_api=p6_activity_step_api,
+            # Calendar usage reports which activities, relationships,
+            # resources and resource assignments reference one calendar
+            # version. Without this kwarg the calendar uses route answers
+            # ROUTE_NOT_FOUND even though all Postgres repositories exist.
+            p6_calendar_usage_api=p6_calendar_usage_api,
+            # Interchange import/export (Help G57535-02 documents XER/XML/MPX
+            # formats). Without this kwarg the interchange routes answer
+            # ROUTE_NOT_FOUND even though the Postgres repository exists.
+            p6_interchange_api=p6_interchange_api,
+            # The formula editor validates against the shared authority and
+            # reads/writes persisted columns; both routers stay unreachable in
+            # production without these two kwargs.
+            p6_formula_authority_api=P6FormulaAuthorityAPI(
+                field_service, policy, formula_column_service
+            ),
+            p6_formula_column_api=P6FormulaColumnAPI(
+                formula_column_service, policy
+            ),
             p6_cost_account_api=P6CostAccountAPI(
                 P6CostAccountApplicationService(
                     cost_account_repository, transaction_manager
                 ),
                 policy,
                 checkout_lease=checkout_lease,
+                id_lengths=id_lengths_policy,
+                data_limits=data_limits_policy,
             ),
-            p6_obs_node_api=P6OBSNodeAPI(obs_node_service, policy),
+            p6_obs_node_api=P6OBSNodeAPI(
+                obs_node_service, policy, data_limits=data_limits_policy
+            ),
             p6_calendar_api=calendar_api,
             p6_calendar_read_api=calendar_read_api,
             p6_calendar_day_facts_api=calendar_day_facts_api,
+            # The Roles window (Help G57535-02 pp. 182-186) is a first-class
+            # production surface: without these kwargs every /p6/roles route
+            # answers ROUTE_NOT_FOUND even though the handler, repository and
+            # API exist and the preview runtime already mounts them.
+            p6_role_api=p6_role_api,
+            p6_role_details_api=p6_role_details_api,
             # Resources and Activity Resource Assignments are first-class
             # production surfaces: without these kwargs the router answers
             # ROUTE_NOT_FOUND and the workspace cannot persist or read work
@@ -980,6 +2123,21 @@ class ProductionRuntime:
             p6_resource_api=resource_api,
             resource_read_api=resource_read_api,
             resource_write_api=resource_write_api,
+            # The Resource Explorer pane (Help G57535-02 Ch. 8, printed pp. 12,
+            # 16 and 17 of 31) is composed by the builder itself from these
+            # stores (production_composition.py:970-989), so the deployment does
+            # not pass an explorer API. What it must pass is the tracking data:
+            # without them resource_explorer_api stays None, the router guard in
+            # project_lifecycle_routes.py:4400 skips the branch, and the deployed
+            # app answers ROUTE_NOT_FOUND for /p6/tracking/resource-explorer while
+            # the same build serves the tracking page. Same Postgres repositories
+            # the Resources and Roles windows already read.
+            tracking_resource_repository=resource_repository,
+            tracking_resource_assignment_repository=resource_assignment_repository,
+            tracking_resource_period_repository=resource_period_repository,
+            tracking_role_repository=role_repository,
+            tracking_role_dictionary_repository=role_dictionary_repository,
+            tracking_resource_security=resource_security,
             p6_resource_spread_api=P6ResourceSpreadAPI(
                 resource_spread_service, policy
             ),
@@ -1002,6 +2160,10 @@ class ProductionRuntime:
             resource_calendar_snapshot_repository=calendar_snapshot_repository,
             resource_calendar_exception_repository=calendar_exception_repository,
             resource_calendar_work_hours_repository=calendar_work_hours_repository,
+            # The Time Periods tab reaches the resolver this composition
+            # builds itself, so Schedule Query replays under the stored mode
+            # (G57530-01 §4 p. 39).
+            time_periods_policy=time_periods_policy,
             p6_layout_definition_api=P6LayoutDefinitionAPI(layout_repository, policy),
             risk_api=risk_api,
             threshold_api=threshold_api,
@@ -1009,6 +2171,25 @@ class ProductionRuntime:
             # control; the API is built above, so it must reach the router or
             # /p6/issues stays unreachable (ROUTE_NOT_FOUND) in production.
             p6_issue_api=issue_api,
+            document_api=document_api,
+            # TOOLS-003: Tools > Launching External Applications is a stored dictionary in
+            # a deployment too, not only in the preview. The relation comes from migration
+            # step 53, and the entitlement answer comes from the same profile service the
+            # Admin > Users window writes through, so the two Ch.14 boxes ("Administer
+            # Global External Applications", p.485, and "Administer Project External
+            # Applications", p.489) decide which half an account may edit.
+            external_application_api=ExternalApplicationAPI(
+                ExternalApplicationService(
+                    PostgresExternalApplicationStore(connection),
+                    policy,
+                    transaction_manager,
+                    privilege_granted=lambda context, key: (
+                        administration_api.security_write_allowed(
+                            Actor(context.user_id, context.tenant_id, frozenset(context.roles)), key
+                        )
+                    ),
+                )
+            ),
             form_builder_api=form_builder_api,
             # Baselines and Schedule Variance are product surfaces, not test
             # fixtures: capture writes immutable rows from published facts and
@@ -1016,6 +2197,13 @@ class ProductionRuntime:
             p6_baseline_api=p6_baseline_api,
             p6_baseline_activity_api=p6_baseline_activity_api,
             p6_baseline_capture_api=baseline_capture_api,
+            # Maintain Baselines (Assign dialog, summary roles and history) and
+            # the Baseline Update workbook are stored product surfaces; mounted
+            # in the preview runtime only, they answered ROUTE_NOT_FOUND in the
+            # deployed app for an account holding the named privileges.
+            p6_baseline_assignment_api=p6_baseline_assignment_api,
+            p6_baseline_conversion_api=p6_baseline_conversion_api,
+            p6_baseline_update_api=p6_baseline_update_api,
             p6_expense_api=p6_expense_api,
             budget_api=budget_api,
             # Stored reports and their schedules, plus the earned-value
@@ -1023,12 +2211,37 @@ class ProductionRuntime:
             # report branch is disabled and both routes answer ROUTE_NOT_FOUND.
             report_api=report_api,
             closeout_api=closeout_api,
+            administration_api=administration_api,
+            # Central audit reads and best-effort writes for project, activity
+            # and baseline mutations.
+            central_audit_api=central_audit_api,
+            central_audit_recorder=central_audit_recorder,
             p6_earned_value_read_api=earned_value_read_api,
+            p6_earned_value_period_api=earned_value_period_api,
+            # Period actuals written from the Activities/Progress surface are
+            # the same facts Earned Value measures; without this kwarg the
+            # /p6/activity-period-actuals routes answer ROUTE_NOT_FOUND.
+            p6_activity_period_actual_api=p6_activity_period_actual_api,
+            # PRO-002 supplies its stores here too. The register mounts only on a
+            # SQLite connection today (the write transaction is issued on it), so a
+            # Postgres deployment answers 404 for /p6/apply-actuals until that
+            # transaction path is taken through the deployment's transaction manager.
+            p6_activity_period_actual_repository=activity_period_actuals,
+            p6_financial_period_repository=financial_period_repository,
+            project_schedule_settings_repository=schedule_settings_repository,
+            # The Administration window's Periods tab and the profile Earned
+            # Value series share the persistent period register; the same
+            # repository backs both APIs above.
+            p6_financial_period_api=p6_financial_period_api,
+            # The calendar register of the same dialog box, including the project
+            # assignment Ch.14 writes.
+            p6_financial_period_calendar_api=p6_financial_period_calendar_api,
             # The editable Cost surface and the cash-flow projection read the
             # same canonical expense register as Earned Value. Without these
             # kwargs every /cost/* route answers ROUTE_NOT_FOUND in production.
             cost_api=cost_api,
             p6_cash_flow_api=cash_flow_api,
+            exchange_api=exchange_api,
             # Durable rescheduling: submit/status/result/cancel plus a
             # token-guarded worker that runs the one shared scheduling engine.
             scheduling_job_repository=scheduling_job_repository,
@@ -1040,7 +2253,16 @@ class ProductionRuntime:
             scheduling_execution_mode="inline",
             scheduling_worker_token=self.settings.scheduling_worker_token,
             ai_action_runtime=ai_action_runtime,
-            ai_assistant_provider=ai_assistant_provider,
+            # The authorization server family mounts additively beside the lifecycle
+            # router and answers only /api/oauth/* and the RFC 8414 metadata path.
+            identity_service=self.identity,
+            oauth_service=oauth_service,
+            # Qoder Cloud Agents can only sync a Streamable-HTTP connector authorized
+            # with the user's own account, so the hosted MCP surface belongs beside the
+            # OAuth families that authorize it - not beside the stdio connector, which
+            # the desktop plugin launches and Cloud cannot see.
+            mcp_gateway=mcp_gateway,
+            mcp_project_access=project_access,
             environment={},
             operational_endpoints=False,
         )
@@ -1064,7 +2286,8 @@ class ProductionRuntime:
         self.api_app = EnterpriseTaskHttpMiddleware(
             self.api_app,
             EnterpriseTaskApplicationService(
-                PostgresEnterpriseTaskRepository(connection),
+                # The object the coordination tools read, not a second adapter over the same table.
+                task_repository,
                 lifecycle_api,
             ),
         )
@@ -1091,6 +2314,7 @@ class ProductionRuntime:
             secure_cookies=self.settings.secure_cookies,
             ip_secret=self.settings.session_secret,
             readiness=self._readiness,
+            oauth_enabled=True,
         )
 
     def _initialize(self) -> None:
@@ -1122,7 +2346,9 @@ class ProductionRuntime:
             except Exception as error:
                 self.pool.release(connection, healthy=False)
                 print(
-                    f"cubi: database initialization failed ({type(error).__name__}:{getattr(error, 'code', '')})",
+                    "cubi: database initialization failed "
+                    f"({type(error).__name__}:"
+                    f"{getattr(error, 'code', '') or getattr(error, 'sqlstate', '')})",
                     file=sys.stderr,
                 )
                 raise
@@ -1137,6 +2363,23 @@ class ProductionRuntime:
                 )
             self._initialized = True
 
+    def _pool_counters(self) -> dict[str, int]:
+        """Connection-pool pressure, as four integers and nothing else.
+
+        During 08:32-08:37Z the only sign of a connection ceiling was a runtime log
+        line, and Vercel's hobby retention drops those within ~40 minutes, so the
+        window could be counted afterwards but never attributed. Readiness answers
+        while requests fail, and it is polled from outside, so ``live`` pinned at
+        ``max`` with ``idle=0`` becomes the ceiling signature - and a small
+        ``live`` with failures points at reaped sockets instead. No DSN, host, user
+        or query ever joins this payload.
+        """
+
+        try:
+            return self.pool.stats()
+        except Exception:  # pragma: no cover - diagnostics never mask readiness
+            return {}
+
     def _readiness(self) -> dict[str, object]:
         # A successful TCP/SELECT 1 probe is not sufficient readiness for this
         # application: its API repositories depend on the versioned production
@@ -1146,25 +2389,53 @@ class ProductionRuntime:
             self._initialize()
         except Exception as error:  # noqa: BLE001 - health boundary must fail closed
             print(
-                f"cubi: readiness initialization failed ({type(error).__name__})",
+                f"cubi: readiness initialization failed "
+                f"({type(error).__name__}) signature={_error_signature(error)}",
                 file=sys.stderr,
             )
             return {
                 "status": "not_ready",
                 "components": [{"name": "database", "healthy": False}],
                 "schema": {"version": None, "tables": None, "drift": None},
+                "pool": self._pool_counters(),
             }
         try:
             connection = self.pool.acquire()
-        except Exception:
-            return {"status": "not_ready", "components": [{"name": "database", "healthy": False}]}
+        except Exception as error:
+            # Silent not_ready made the 08:32-08:37Z window unattributable from
+            # the logs: readiness was failing for the same connection reason as
+            # the API, and nothing said so. The counters go out in the body as
+            # well, because retention drops the log line long after the outage.
+            counters = self._pool_counters()
+            print(
+                f"cubi: readiness acquire failed "
+                f"({type(error).__name__}) signature={_error_signature(error)} "
+                f"stats={counters}",
+                file=sys.stderr,
+            )
+            return {
+                "status": "not_ready",
+                "components": [{"name": "database", "healthy": False}],
+                "pool": counters,
+            }
         try:
             row = connection.execute("SELECT 1").fetchone()
             connection.rollback()
             healthy = bool(row and row[0] == 1)
-        except Exception:
+        except Exception as error:
+            counters = self._pool_counters()
+            print(
+                f"cubi: readiness probe failed "
+                f"({type(error).__name__}) signature={_error_signature(error)} "
+                f"stats={counters}",
+                file=sys.stderr,
+            )
             self.pool.release(connection, healthy=False)
-            return {"status": "not_ready", "components": [{"name": "database", "healthy": False}]}
+            return {
+                "status": "not_ready",
+                "components": [{"name": "database", "healthy": False}],
+                "pool": counters,
+            }
         self.pool.release(connection, healthy=True)
         report = getattr(self, "migration_report", None)
         return {
@@ -1175,6 +2446,7 @@ class ProductionRuntime:
                 "tables": None if report is None else report.table_count,
                 "drift": None if report is None else report.drift,
             },
+            "pool": self._pool_counters(),
         }
 
     @contextmanager
@@ -1200,30 +2472,86 @@ class ProductionRuntime:
             RequestConnection._current.reset(token)
             self.pool.release(connection, healthy=healthy)
 
+    def _log_request_failure(
+        self,
+        error: BaseException,
+        *,
+        method: str,
+        path: str,
+        attempt: int,
+        retried: bool,
+    ) -> None:
+        """One secret-free line that is enough to attribute the outage.
+
+        The boundary used to print only the exception class, so the 08:32-08:37Z
+        window could be described but not attributed: a connection ceiling and a
+        reaped socket both look like ``OperationalError``. The SQLSTATE and the
+        pool counters separate them, and the query string is deliberately absent
+        because it can carry a token.
+        """
+
+        try:
+            stats = self.pool.stats()
+            counters = (
+                f" live={stats['live']} pooled={stats['pooled']}"
+                f" idle={stats['idle']} max={stats['max']}"
+            )
+        except Exception:  # pragma: no cover - diagnostics never mask the error
+            counters = ""
+        print(
+            f"cubi: request failed ({type(error).__name__})"
+            f" signature={_error_signature(error)}"
+            f" method={method} path={path}"
+            f" attempt={attempt}{' retry=1' if retried else ' retry=0'}"
+            f"{counters}",
+            file=sys.stderr,
+        )
+
     def __call__(self, environ: dict[str, object], start_response: Any) -> Any:
         if _is_health_probe(environ):
             # Liveness is process-only and readiness performs its own probe; a
             # database outage must never turn either endpoint into a 500.
             return self.web_app(environ, start_response)
-        try:
-            with self._request():
-                return self.web_app(environ, start_response)
-        except Exception as error:  # noqa: BLE001 - boundary: never leak details
-            print(
-                f"cubi: request failed ({type(error).__name__})",
-                file=sys.stderr,
-            )
-            body = b'{"code":"SERVICE_UNAVAILABLE","status":"not_ready"}'
-            start_response(
-                "503 Service Unavailable",
-                [
-                    ("Content-Type", "application/json; charset=utf-8"),
-                    ("Content-Length", str(len(body))),
-                    ("Cache-Control", "no-store"),
-                    ("X-Content-Type-Options", "nosniff"),
-                ],
-            )
-            return [body]
+        method = str(environ.get("REQUEST_METHOD", "GET") or "GET").upper()
+        path = str(environ.get("PATH_INFO", "/") or "/")
+        attempts = 2 if method in _IDEMPOTENT_METHODS else 1
+        for attempt in range(1, attempts + 1):
+            started = {"response": False}
+
+            def tracked_start_response(
+                status: str, headers: Any, *args: Any, _real: Any = start_response
+            ) -> Any:
+                # Once headers are on the wire the request cannot be replayed.
+                started["response"] = True
+                return _real(status, headers, *args)
+
+            try:
+                with self._request():
+                    return self.web_app(environ, tracked_start_response)
+            except Exception as error:  # noqa: BLE001 - boundary: never leak details
+                retry = (
+                    attempt < attempts
+                    and not started["response"]
+                    and _is_transient_connection_error(error)
+                )
+                self._log_request_failure(
+                    error, method=method, path=path, attempt=attempt, retried=retry
+                )
+                if retry:
+                    time.sleep(self._RETRY_BACKOFF_SECONDS)
+                    continue
+                body = b'{"code":"SERVICE_UNAVAILABLE","status":"not_ready"}'
+                start_response(
+                    "503 Service Unavailable",
+                    [
+                        ("Content-Type", "application/json; charset=utf-8"),
+                        ("Content-Length", str(len(body))),
+                        ("Cache-Control", "no-store"),
+                        ("X-Content-Type-Options", "nosniff"),
+                    ],
+                )
+                return [body]
+        raise AssertionError("unreachable: the loop always returns or continues")
 
     def close(self) -> None:
         self.pool.close_all()

@@ -1,0 +1,46 @@
+{
+  "contract": "cubi-progress-history-v26.v2",
+  "baseUrl": "http://127.0.0.1:4514",
+  "gitHead": "e7840f4248ec3b5cd21dbd529eaf393eff33d690",
+  "testedCodeSha": "c7d356ee0a2d6d6ff6232a145c11da17a0a71d02",
+  "evidenceCommitSha": null,
+  "capturedAt": "2026-12-01T13:15:50.008Z",
+  "project": "preview-rps-01",
+  "activityId": "A140",
+  "predecessorId": "A130",
+  "cells": [],
+  "scenarios": [
+    {
+      "rows": 14,
+      "events": 0,
+      "id": "01",
+      "name": "the Progress register and an empty update history are read from the activity service",
+      "status": "pass",
+      "at": "2026-12-01T13:15:55.919Z"
+    },
+    {
+      "event": "A140@2",
+      "findings": [
+        "FS_PREDECESSOR_NOT_FINISHED (A130)"
+      ],
+      "id": "02",
+      "name": "a UI progress update is stored and recorded as an out-of-sequence event",
+      "status": "pass",
+      "at": "2026-12-01T13:15:56.262Z"
+    },
+    {
+      "error": "Error: ASSERTION_FAILED: select target not found: [data-progress-form] [name=\"status\"]\n    at assert (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/preview-e2e.mjs:62:25)\n    at Page.setSelect (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/preview-e2e.mjs:2266:5)\n    at async submitProgress (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/progress-history-v26.mjs:230:3)\n    at async file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/progress-history-v26.mjs:331:7\n    at async scenario (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/progress-history-v26.mjs:76:22)\n    at async main (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/progress-history-v26.mjs:330:5)",
+      "id": "03",
+      "name": "a second update appends an event and extends the persisted percent trend",
+      "status": "fail",
+      "at": "2026-12-01T13:15:56.351Z"
+    }
+  ],
+  "screenshots": [
+    "01-progress-empty-history.png",
+    "02-progress-first-update.png"
+  ],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": []
+}

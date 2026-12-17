@@ -246,6 +246,37 @@ class PostgresProjectRepository(ProjectRepository):
         ).fetchone()
         return None if row is None else _summary(row)
 
+    def get_for_platform_owner(
+        self, tenant_id: str, project_id: str
+    ) -> ProjectSummary | None:
+        """Resolve a project for the tenant's platform owner.
+
+        The owner holds the project administrator role in every project of its
+        tenant, so the membership row is not the authorization source here; the
+        tenant filter still is.
+        """
+        row = self._connection.execute(
+            self._SELECT + "WHERE p.tenant_id=%s AND p.project_id=%s",
+            (tenant_id, project_id),
+        ).fetchone()
+        return None if row is None else _summary(row)
+
+    def list_for_platform_owner(self, tenant_id: str) -> tuple[ProjectSummary, ...]:
+        """List the tenant's projects for the platform owner.
+
+        The shared DAM reference project keeps its own picker entry, mirroring
+        the membership-scoped list.
+        """
+        rows = self._connection.execute(
+            self._SELECT
+            + "WHERE p.tenant_id=%s AND NOT (p.project_id='CUBI-DAM-001' AND EXISTS ("
+            "SELECT 1 FROM cubi_reference_project r "
+            "WHERE r.tenant_id=p.tenant_id AND r.project_id=p.project_id)) "
+            "ORDER BY p.project_id",
+            (tenant_id,),
+        ).fetchall()
+        return tuple(_summary(r) for r in rows)
+
     def list_shared_reference_for_user(self, tenant_id: str) -> tuple[ProjectSummary, ...]:
         rows = self._connection.execute(
             self._SELECT
@@ -264,6 +295,60 @@ class PostgresProjectRepository(ProjectRepository):
             (tenant_id, project_id),
         ).fetchone()
         return row is not None
+
+    def project_exists(self, tenant_id: str, project_id: str) -> bool:
+        row = self._connection.execute(
+            "SELECT 1 FROM project_lifecycle_projects "
+            "WHERE tenant_id=%s AND project_id=%s",
+            (tenant_id, project_id),
+        ).fetchone()
+        return row is not None
+
+    def add_members(
+        self, tenant_id: str, project_id: str, user_ids: tuple[str, ...]
+    ) -> int:
+        """Grant Project Access rows, the way the tab's Assign button does.
+
+        ``ON CONFLICT DO NOTHING`` keeps a repeat Assign idempotent: the printed
+        procedure adds one row per element, and re-assigning the same account is
+        not an error and must not double the list (G57530-01 printed p. 77).
+        """
+
+        added = 0
+        for user_id in sorted(set(user_ids)):
+            if not user_id or not user_id.strip():
+                continue
+            cursor = self._connection.execute(
+                "INSERT INTO project_lifecycle_memberships "
+                "(tenant_id, project_id, user_id) VALUES (%s,%s,%s) "
+                "ON CONFLICT DO NOTHING",
+                (tenant_id, project_id, user_id),
+            )
+            added += max(0, int(getattr(cursor, "rowcount", 0) or 0))
+        return added
+
+    def remove_members(
+        self, tenant_id: str, project_id: str, user_ids: tuple[str, ...]
+    ) -> int:
+        removed = 0
+        for user_id in sorted(set(user_ids)):
+            if not user_id or not user_id.strip():
+                continue
+            cursor = self._connection.execute(
+                "DELETE FROM project_lifecycle_memberships "
+                "WHERE tenant_id=%s AND project_id=%s AND user_id=%s",
+                (tenant_id, project_id, user_id),
+            )
+            removed += max(0, int(getattr(cursor, "rowcount", 0) or 0))
+        return removed
+
+    def member_ids(self, tenant_id: str, project_id: str) -> tuple[str, ...]:
+        rows = self._connection.execute(
+            "SELECT user_id FROM project_lifecycle_memberships "
+            "WHERE tenant_id=%s AND project_id=%s ORDER BY user_id",
+            (tenant_id, project_id),
+        ).fetchall()
+        return tuple(str(row[0]) for row in rows)
 
     def create_for_user(
         self,
@@ -372,7 +457,17 @@ class PostgresProjectRepository(ProjectRepository):
         activity_id_suffix: str | None = None,
         activity_id_increment: int | None = None,
         increment_activity_id: bool | None = None,
+        platform_owner: bool = False,
     ) -> ProjectSummary | None:
+        membership_clause = (
+            "TRUE"
+            if platform_owner
+            else "EXISTS ("
+            "SELECT 1 FROM project_lifecycle_memberships m "
+            "WHERE m.tenant_id=project_lifecycle_projects.tenant_id "
+            "AND m.project_id=project_lifecycle_projects.project_id "
+            "AND m.user_id=%s)"
+        )
         row = self._connection.execute(
             "UPDATE project_lifecycle_projects SET name=%s, description=%s, "
             "start_date=%s, date_system=%s, primary_calendar_id=%s, "
@@ -389,11 +484,9 @@ class PostgresProjectRepository(ProjectRepository):
             "activity_id_increment=COALESCE(%s, activity_id_increment), "
             "increment_activity_id=COALESCE(%s, increment_activity_id), "
             "settings_revision=settings_revision+1 "
-            "WHERE tenant_id=%s AND project_id=%s AND settings_revision=%s AND EXISTS ("
-            "SELECT 1 FROM project_lifecycle_memberships m "
-            "WHERE m.tenant_id=project_lifecycle_projects.tenant_id "
-            "AND m.project_id=project_lifecycle_projects.project_id AND m.user_id=%s) "
-            "RETURNING project_id, tenant_id, name, revision, description, "
+            "WHERE tenant_id=%s AND project_id=%s AND settings_revision=%s AND "
+            + membership_clause
+            + " RETURNING project_id, tenant_id, name, revision, description, "
             "start_date, date_system, primary_calendar_id, settings_revision, status, "
             "business_domain, obs_responsible_manager, website_url, "
             "default_activity_type, default_percent_complete_type, "
@@ -421,8 +514,8 @@ class PostgresProjectRepository(ProjectRepository):
                 tenant_id,
                 project_id,
                 expected_revision,
-                user_id,
-            ),
+            )
+            + (() if platform_owner else (user_id,))
         ).fetchone()
         return None if row is None else _summary(row)
 
@@ -436,41 +529,62 @@ class PostgresProjectRepository(ProjectRepository):
         expected_revision: int,
         actor_user_id: str,
         recorded_at: datetime,
+        platform_owner: bool = False,
     ) -> ProjectSummary | None:
         """Change status and append its event; the caller owns the transaction."""
         if status not in PROJECT_STATUSES:
             raise ValueError("PROJECT_STATUS_INVALID")
-        current = self._connection.execute(
-            "SELECT p.status, p.settings_revision FROM project_lifecycle_projects p "
-            "WHERE p.tenant_id=%s AND p.project_id=%s AND EXISTS ("
+        membership_clause = (
+            "TRUE"
+            if platform_owner
+            else "EXISTS ("
             "SELECT 1 FROM project_lifecycle_memberships m "
             "WHERE m.tenant_id=p.tenant_id AND m.project_id=p.project_id "
-            "AND m.user_id=%s)",
-            (tenant_id, project_id, user_id),
+            "AND m.user_id=%s)"
+        )
+        current = self._connection.execute(
+            "SELECT p.status, p.settings_revision FROM project_lifecycle_projects p "
+            "WHERE p.tenant_id=%s AND p.project_id=%s AND " + membership_clause,
+            (tenant_id, project_id) + (() if platform_owner else (user_id,)),
         ).fetchone()
         if current is None:
             return None
         from_status = str(current[0] or "active")
         current_revision = int(current[1])
         if from_status == status:
+            if platform_owner:
+                return self.get_for_platform_owner(tenant_id, project_id)
             return self.get_for_user(tenant_id, project_id, user_id)
         if current_revision != expected_revision:
             return None
+        write_membership_clause = (
+            "TRUE"
+            if platform_owner
+            else "EXISTS ("
+            "SELECT 1 FROM project_lifecycle_memberships m "
+            "WHERE m.tenant_id=project_lifecycle_projects.tenant_id "
+            "AND m.project_id=project_lifecycle_projects.project_id "
+            "AND m.user_id=%s)"
+        )
         row = self._connection.execute(
             "UPDATE project_lifecycle_projects SET status=%s, "
             "settings_revision=settings_revision+1 "
-            "WHERE tenant_id=%s AND project_id=%s AND settings_revision=%s AND EXISTS ("
-            "SELECT 1 FROM project_lifecycle_memberships m "
-            "WHERE m.tenant_id=project_lifecycle_projects.tenant_id "
-            "AND m.project_id=project_lifecycle_projects.project_id AND m.user_id=%s) "
-            "RETURNING project_id, tenant_id, name, revision, description, "
+            "WHERE tenant_id=%s AND project_id=%s AND settings_revision=%s AND "
+            + write_membership_clause
+            + " RETURNING project_id, tenant_id, name, revision, description, "
             "start_date, date_system, primary_calendar_id, settings_revision, status, "
             "business_domain, obs_responsible_manager, website_url, "
             "default_activity_type, default_percent_complete_type, "
             "activity_id_prefix, activity_id_suffix, activity_id_increment, "
             "increment_activity_id, checkout_state, checked_out_by, checked_out_at, "
             "default_duration_type, default_cost_account_id, obs_id",
-            (status, tenant_id, project_id, expected_revision, user_id),
+            (
+                status,
+                tenant_id,
+                project_id,
+                expected_revision,
+            )
+            + (() if platform_owner else (user_id,)),
         ).fetchone()
         if row is None:
             return None
@@ -511,6 +625,7 @@ class PostgresProjectRepository(ProjectRepository):
         expected_revision: int,
         actor_user_id: str,
         changed_at: datetime,
+        platform_owner: bool = False,
     ) -> ProjectSummary | None:
         """Atomically acquire or release the exclusive checkout lease."""
         if checked_out:
@@ -521,15 +636,21 @@ class PostgresProjectRepository(ProjectRepository):
             next_state, next_owner, next_at = "checked_in", "", None
             lease_condition = "checkout_state='checked_out' AND checked_out_by=%s"
             lease_values = (actor_user_id,)
+        membership_clause = (
+            "TRUE"
+            if platform_owner
+            else "EXISTS ("
+            "SELECT 1 FROM project_lifecycle_memberships m "
+            "WHERE m.tenant_id=project_lifecycle_projects.tenant_id "
+            "AND m.project_id=project_lifecycle_projects.project_id "
+            "AND m.user_id=%s)"
+        )
         row = self._connection.execute(
             "UPDATE project_lifecycle_projects SET checkout_state=%s, "
             "checked_out_by=%s, checked_out_at=%s, "
             "settings_revision=settings_revision+1 "
             "WHERE tenant_id=%s AND project_id=%s AND settings_revision=%s "
-            "AND " + lease_condition + " AND EXISTS ("
-            "SELECT 1 FROM project_lifecycle_memberships m "
-            "WHERE m.tenant_id=project_lifecycle_projects.tenant_id "
-            "AND m.project_id=project_lifecycle_projects.project_id AND m.user_id=%s) "
+            "AND " + lease_condition + " AND " + membership_clause + " "
             "RETURNING project_id, tenant_id, name, revision, description, "
             "start_date, date_system, primary_calendar_id, settings_revision, status, "
             "business_domain, obs_responsible_manager, website_url, "
@@ -545,24 +666,40 @@ class PostgresProjectRepository(ProjectRepository):
                 project_id,
                 expected_revision,
                 *lease_values,
-                user_id,
-            ),
+            )
+            + (() if platform_owner else (user_id,)),
         ).fetchone()
         return None if row is None else _summary(row)
 
     def status_history_for_user(
-        self, tenant_id: str, project_id: str, user_id: str
+        self,
+        tenant_id: str,
+        project_id: str,
+        user_id: str,
+        *,
+        platform_owner: bool = False,
     ) -> tuple[ProjectStatusEvent, ...]:
-        rows = self._connection.execute(
-            "SELECT e.event_id, e.from_status, e.to_status, e.actor_user_id, "
-            "e.recorded_at, e.settings_revision "
-            "FROM project_lifecycle_status_event e "
-            "JOIN project_lifecycle_memberships m "
-            "ON m.tenant_id=e.tenant_id AND m.project_id=e.project_id "
-            "WHERE e.tenant_id=%s AND e.project_id=%s AND m.user_id=%s "
-            "ORDER BY e.settings_revision ASC, e.recorded_at ASC, e.event_id ASC",
-            (tenant_id, project_id, user_id),
-        ).fetchall()
+        if platform_owner:
+            sql = (
+                "SELECT e.event_id, e.from_status, e.to_status, e.actor_user_id, "
+                "e.recorded_at, e.settings_revision "
+                "FROM project_lifecycle_status_event e "
+                "WHERE e.tenant_id=%s AND e.project_id=%s "
+                "ORDER BY e.settings_revision ASC, e.recorded_at ASC, e.event_id ASC"
+            )
+            params: tuple[object, ...] = (tenant_id, project_id)
+        else:
+            sql = (
+                "SELECT e.event_id, e.from_status, e.to_status, e.actor_user_id, "
+                "e.recorded_at, e.settings_revision "
+                "FROM project_lifecycle_status_event e "
+                "JOIN project_lifecycle_memberships m "
+                "ON m.tenant_id=e.tenant_id AND m.project_id=e.project_id "
+                "WHERE e.tenant_id=%s AND e.project_id=%s AND m.user_id=%s "
+                "ORDER BY e.settings_revision ASC, e.recorded_at ASC, e.event_id ASC"
+            )
+            params = (tenant_id, project_id, user_id)
+        rows = self._connection.execute(sql, params).fetchall()
         return tuple(
             ProjectStatusEvent(
                 tenant_id=tenant_id,
@@ -638,19 +775,36 @@ class PostgresProjectRepository(ProjectRepository):
         )
 
     def defaults_history_for_user(
-        self, tenant_id: str, project_id: str, user_id: str
+        self,
+        tenant_id: str,
+        project_id: str,
+        user_id: str,
+        *,
+        platform_owner: bool = False,
     ) -> tuple[ProjectDefaultsApplicationEvent, ...]:
-        rows = self._connection.execute(
-            "SELECT e.event_id, e.activity_id, e.applied_activity_type, "
-            "e.applied_percent_complete_type, e.applied_duration_type, "
-            "e.applied_cost_account_id, e.actor_user_id, e.recorded_at "
-            "FROM project_lifecycle_defaults_event e "
-            "JOIN project_lifecycle_memberships m "
-            "ON m.tenant_id=e.tenant_id AND m.project_id=e.project_id "
-            "WHERE e.tenant_id=%s AND e.project_id=%s AND m.user_id=%s "
-            "ORDER BY e.recorded_at ASC, e.event_id ASC",
-            (tenant_id, project_id, user_id),
-        ).fetchall()
+        if platform_owner:
+            sql = (
+                "SELECT e.event_id, e.activity_id, e.applied_activity_type, "
+                "e.applied_percent_complete_type, e.applied_duration_type, "
+                "e.applied_cost_account_id, e.actor_user_id, e.recorded_at "
+                "FROM project_lifecycle_defaults_event e "
+                "WHERE e.tenant_id=%s AND e.project_id=%s "
+                "ORDER BY e.recorded_at ASC, e.event_id ASC"
+            )
+            params: tuple[object, ...] = (tenant_id, project_id)
+        else:
+            sql = (
+                "SELECT e.event_id, e.activity_id, e.applied_activity_type, "
+                "e.applied_percent_complete_type, e.applied_duration_type, "
+                "e.applied_cost_account_id, e.actor_user_id, e.recorded_at "
+                "FROM project_lifecycle_defaults_event e "
+                "JOIN project_lifecycle_memberships m "
+                "ON m.tenant_id=e.tenant_id AND m.project_id=e.project_id "
+                "WHERE e.tenant_id=%s AND e.project_id=%s AND m.user_id=%s "
+                "ORDER BY e.recorded_at ASC, e.event_id ASC"
+            )
+            params = (tenant_id, project_id, user_id)
+        rows = self._connection.execute(sql, params).fetchall()
         return tuple(
             ProjectDefaultsApplicationEvent(
                 tenant_id=tenant_id,

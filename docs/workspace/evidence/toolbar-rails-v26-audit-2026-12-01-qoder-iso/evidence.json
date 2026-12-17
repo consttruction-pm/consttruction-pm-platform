@@ -1,0 +1,18 @@
+{
+  "test": "toolbar-rails-v26",
+  "base_url": "http://127.0.0.1:4530",
+  "tested_code_sha": "c7d356ee0a2d6d6ff6232a145c11da17a0a71d02",
+  "evidence_date": "audit-2026-12-01-qoder-iso",
+  "started_at": "2026-12-01T09:30:58.341Z",
+  "checks": [],
+  "screenshots": [],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "finished_at": "2026-12-01T09:31:05.643Z",
+  "status": "failed",
+  "failure": {
+    "message": "ASSERTION_FAILED: right rail renders 17 families",
+    "stack": "Error: ASSERTION_FAILED: right rail renders 17 families\n    at assert (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/toolbar-rails-v26.mjs:48:25)\n    at main (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/toolbar-rails-v26.mjs:265:5)\n    at async file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/toolbar-rails-v26.mjs:648:3"
+  }
+}

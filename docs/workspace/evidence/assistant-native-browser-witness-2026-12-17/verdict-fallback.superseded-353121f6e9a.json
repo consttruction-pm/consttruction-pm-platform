@@ -1,0 +1,33 @@
+{
+  "verdict": "PASS",
+  "label": "fallback",
+  "contract": "cubi-assistant-native-browser-witness.v1",
+  "git_head": "353121f6e9aec6df3a9a59620f08e0406c055d6b",
+  "tested_code_sha": "353121f6e9aec6df3a9a59620f08e0406c055d6b",
+  "planted": null,
+  "planted_checks": [],
+  "planted_fired": [],
+  "planted_unreached": [],
+  "plant_coverage": "COMPLETE",
+  "scenarios_pass": 3,
+  "scenarios_fail": 0,
+  "red_rows": [],
+  "scenario_rows": 3,
+  "rows_publishing_returned_fields": 3,
+  "surfaces": {
+    "S5": "HONEST_FALLBACK",
+    "S6": "REFUSED_AS_EXPECTED"
+  },
+  "exceptions": 0,
+  "console_errors": 0,
+  "orphan_turns": 0,
+  "misfiled_turns": 0,
+  "unverifiable_turns": 0,
+  "placeholder_cells": 0,
+  "stand_in_messages": 0,
+  "commands_held_to_schema": 2,
+  "tools_in_source": 68,
+  "api_5xx": 2,
+  "api_5xx_other_than_turn_route": 0,
+  "failure": null
+}

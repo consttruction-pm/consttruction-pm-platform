@@ -1,0 +1,38 @@
+Selftest transcript of `patch-2480-body-2.py`, recorded 2026-12-16T23:29:02Z, bound to head 74aebc8c8 (the head this bundle pins).
+The file it judged has LF-normalised sha256 2538b43616951f35b280e6faff9c953d7b8d319ec25b5fd01f5ef9e39cfdfe70; the tool ships in this bundle as `scripts/patch-2480-body-2.py`.
+The Actions branch of the tool was rewritten after the carried head `74aebc8c8` came back with three failing checks: the old sentence printed `sit in fail x3` (a bucket count formatted onto itself) and named nothing. The new sentence names each failing check, and may call the red the runner's only when the attribution record states the verdict, the step-equality line and real marker rows, and the staging tool ships that record; otherwise it falls back to attributing by owner. Two of the eleven new planted states were convicted by the code before either was fixed: the mixed-bucket formatter crashed on a str/dict order, and a record with no marker row was still trusted because the parser harvested the word `True` from the equality line.
+Exit code of the recorded run: 0. Tally line: 28 states, 0 wrong. Verdict line: VERDICT: BODY RE-DERIVATION PROVEN.
+
+== transcript
+planted state                      verdict detail
+sentences rewritten, container kept OK    refusals=[] history=True bullet=True table=True
+clean body is a no-op              OK    second pass notes=carry paragraph: already current (the derived sentence reproduces the span); car
+planted wrong head                 OK    planted=1 convicted=True | ['the body states head = deadbeef1 but git reads b17947eb9']
+planted wrong main tip             OK    planted=1 convicted=True | ["the body's main tip is 72547d648, git reads e4fdeb522"]
+planted stale path set             OK    planted=1 convicted=True | ['the path-set row reads (29, 42, 3, 23, 29), the record says (29, 46, 0, 23, 29)']
+planted record with no file        OK    planted=1 convicted=True | ['the carry-proof sentence cites carry-patch-proof-3439d3208.txt while no such record
+audit accepts the clean body       OK    []
+lost-word guard fires and excuses correctly OK    missing=['beta'] excused=[]
+missing sentence refused           OK    refusals=2
+own sentence reads as current      OK    notes=carry paragraph: already current (the derived sentence reproduces the  refusals=1
+lag form states main's move compactly OK    problems=[] cited=4
+planted lag tip convicted          OK    ["the body's main tip is 72547d648, git reads e4fdeb522"]
+docs-only above allowed            OK    None
+product above convicted            OK    ['src/a.py']
+green rows still claim green       OK    all green
+3 fails name the checks and the record OK    named=3 | The Actions runs on `b17947eb9` are terminal but not green: 3 of 7 che
+no record falls back to owner      OK    The Actions runs on `b17947eb9` are terminal but not green: 3 of 7 che
+a failing sentence never prints the old count artefact OK    no ' xN' artefact
+mixed buckets count separately and add up OK    The Actions runs on `b17947eb9` are terminal but not green: 3 of 4 checks did no
+more than four failures are counted not listed OK    The Actions runs on `b17947eb9` are terminal but not green: 6 of 6 checks sit in
+pending refuses the sentence       OK    1 check(s) still pending
+good record parses to steps and markers OK    {'path': 'logs/x.txt', 'steps': ['Initialize containers'], 'markers': ['429 Too 
+planted record: verdict line removed OK    convicted
+planted record: equality claimed false OK    convicted
+planted record: no step row        OK    convicted
+planted record: no marker row      OK    convicted
+staged target read from the staging tool OK    logs/ci-red-attribution-b17947eb9.txt
+unstaged record yields no path     OK    None
+
+28 states, 0 wrong
+VERDICT: BODY RE-DERIVATION PROVEN

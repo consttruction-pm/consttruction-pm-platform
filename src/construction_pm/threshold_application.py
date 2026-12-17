@@ -45,6 +45,27 @@ class ThresholdIssueWriter(Protocol):
     ) -> str: ...
 
 
+class ThresholdIssueDeleter(Protocol):
+    """Remove one generated issue from the issue register.
+
+    Help (Adding and Assigning Thresholds > Disable or enable a threshold, corpus
+    16900-16903) makes the delete verb remove the threshold's historical issue
+    data, so the mirror of ``ThresholdIssueWriter`` is a deleter and the threshold
+    delete cascades to the issues its runs generated. The issue register matches
+    on tenant + project + issue id, so the cascade passes exactly that pair.
+    """
+
+    def __call__(
+        self,
+        tenant_id: str,
+        project_id: str,
+        issue_id: str,
+        *,
+        context: AuthorizationContext,
+        occurred_at: str,
+    ) -> bool: ...
+
+
 class ThresholdMetricSource(Protocol):
     def observe(
         self,
@@ -72,6 +93,7 @@ class ThresholdApplicationService:
     transaction_manager: object
     metric_source: ThresholdMetricSource
     issue_writer: ThresholdIssueWriter
+    issue_deleter: ThresholdIssueDeleter
 
     # -- reads ------------------------------------------------------------
     def list_thresholds(
@@ -181,6 +203,11 @@ class ThresholdApplicationService:
     ) -> None:
         self._authorize_write(tenant_id, project_id, context, actor_id)
         with self.transaction_manager.transaction():
+            # The runs carry the generated issue ids (Help corpus 16900-16903:
+            # deleting a threshold deletes its historical issue data), so they are
+            # read before the store removes them and each generated issue leaves
+            # the issue register in the same transaction as the threshold row.
+            historical = self.store.runs(tenant_id, project_id, threshold_id)
             self.store.delete_threshold(
                 tenant_id=tenant_id,
                 project_id=project_id,
@@ -190,6 +217,15 @@ class ThresholdApplicationService:
                 occurred_at=occurred_at,
                 reason=reason,
             )
+            for run in historical:
+                if run.generated_issue_id is not None:
+                    self.issue_deleter(
+                        tenant_id,
+                        project_id,
+                        run.generated_issue_id,
+                        context=context,
+                        occurred_at=occurred_at.isoformat(),
+                    )
 
     def monitor(
         self,
@@ -335,5 +371,6 @@ __all__ = [
     "ThresholdApplicationService",
     "ThresholdAuthorizationError",
     "ThresholdIssueWriter",
+    "ThresholdIssueDeleter",
     "ThresholdMetricSource",
 ]

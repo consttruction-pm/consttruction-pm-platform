@@ -40,6 +40,18 @@ const CREW = envelope({
   record_revision: 2,
 });
 
+// p. 79: "the administrator assigns each user to one or more resource nodes in the
+// resource hierarchy… the user has access to the root node and all of its children",
+// so the picker needs the parent link, not just the flat list.
+const MATERIAL = envelope({
+  resource_id: "R-MAT",
+  name: "Concrete",
+  resource_type: "material",
+  is_active: false,
+  record_revision: 1,
+  parent_resource_id: "R-CREW",
+});
+
 test("resource dictionary reads the project-scoped master list and keeps stored fields", async () => {
   const calls = { gets: [] as string[] };
   const result = await loadResourceDictionary(
@@ -47,7 +59,7 @@ test("resource dictionary reads the project-scoped master list and keeps stored 
       ok: true,
       data: {
         contract_version: RESOURCE_DICTIONARY_API_VERSION,
-        resources: [CREW, envelope({ resource_id: "R-MAT", name: "Concrete", resource_type: "material", is_active: false, record_revision: 1 })],
+        resources: [CREW, MATERIAL],
       },
     }, calls),
     CONTEXT,
@@ -55,8 +67,8 @@ test("resource dictionary reads the project-scoped master list and keeps stored 
   assert.equal(result.ok, true);
   if (!result.ok) return;
   assert.deepEqual(result.data, [
-    { resourceId: "R-CREW", name: "Civil Crew", resourceType: "labor", isActive: true },
-    { resourceId: "R-MAT", name: "Concrete", resourceType: "material", isActive: false },
+    { resourceId: "R-CREW", name: "Civil Crew", resourceType: "labor", parentResourceId: "", isActive: true },
+    { resourceId: "R-MAT", name: "Concrete", resourceType: "material", parentResourceId: "R-CREW", isActive: false },
   ]);
   assert.deepEqual(calls.gets, ["/api/projects/project-1/p6/resources"]);
 });
@@ -98,9 +110,9 @@ test("resource dictionary fails closed on a foreign contract or malformed master
 
 test("resource choices offer only active records but preserve the current reference", () => {
   const entries: ResourceDictionaryEntry[] = [
-    { resourceId: "R-CREW", name: "Civil Crew", resourceType: "labor", isActive: true },
-    { resourceId: "R-ELEC", name: "Electrical Crew", resourceType: "labor", isActive: true },
-    { resourceId: "R-MAT", name: "Concrete", resourceType: "material", isActive: false },
+    { resourceId: "R-CREW", name: "Civil Crew", resourceType: "labor", parentResourceId: "", isActive: true },
+    { resourceId: "R-ELEC", name: "Electrical Crew", resourceType: "labor", parentResourceId: "", isActive: true },
+    { resourceId: "R-MAT", name: "Concrete", resourceType: "material", parentResourceId: "R-CREW", isActive: false },
   ];
   // Inactive entries are hidden when they are not the current reference.
   assert.deepEqual(
@@ -118,5 +130,28 @@ test("resource choices offer only active records but preserve the current refere
   assert.deepEqual(
     buildResourceChoices(entries, "R-LEGACY").map((choice) => [choice.resourceId, choice.isActive]),
     [["R-CREW", true], ["R-ELEC", true], ["R-LEGACY", false]],
+  );
+});
+test("a missing or nullable parent reads as a root instead of a malformed record", async () => {
+  const result = await loadResourceDictionary(
+    transportWith({
+      ok: true,
+      data: {
+        contract_version: RESOURCE_DICTIONARY_API_VERSION,
+        resources: [
+          CREW,
+          // The server column is nullable, so an unlinked row is a root.
+          envelope({ resource_id: "R-ELEC", name: "Electrical Crew", resource_type: "labor", is_active: true, parent_resource_id: null }),
+          MATERIAL,
+        ],
+      },
+    }),
+    CONTEXT,
+  );
+  assert.equal(result.ok, true);
+  if (!result.ok) return;
+  assert.deepEqual(
+    result.data.map((entry) => [entry.resourceId, entry.parentResourceId]),
+    [["R-CREW", ""], ["R-ELEC", ""], ["R-MAT", "R-CREW"]],
   );
 });

@@ -1,0 +1,83 @@
+{
+ "document": "P6 Professional Licensing Information User Manual",
+ "edition": "V26",
+ "pdf": "p6-professional-licensing-information-user-manual.pdf",
+ "pages": 16,
+ "entries": [
+  {
+   "depth": 0,
+   "title": "Contents",
+   "page": 3
+  },
+  {
+   "depth": 0,
+   "title": "1 About This Guide",
+   "page": 4
+  },
+  {
+   "depth": 0,
+   "title": "2 Licensed Products, Restricted Use Licenses, and Prerequisite Products",
+   "page": 5
+  },
+  {
+   "depth": 1,
+   "title": "Primavera Virtual Desktop Cloud Service",
+   "page": 5
+  },
+  {
+   "depth": 1,
+   "title": "Primavera P6 Professional Project Management",
+   "page": 5
+  },
+  {
+   "depth": 0,
+   "title": "3 Third Party Notices and/or Licenses",
+   "page": 6
+  },
+  {
+   "depth": 1,
+   "title": "MailKit",
+   "page": 6
+  },
+  {
+   "depth": 1,
+   "title": "Microsoft.Web.WebView2",
+   "page": 9
+  },
+  {
+   "depth": 1,
+   "title": "NewtonSoft.Json",
+   "page": 10
+  },
+  {
+   "depth": 1,
+   "title": "NLog",
+   "page": 10
+  },
+  {
+   "depth": 1,
+   "title": "Open XML SDK",
+   "page": 11
+  },
+  {
+   "depth": 1,
+   "title": "Polly",
+   "page": 13
+  },
+  {
+   "depth": 1,
+   "title": "Prism for WPF",
+   "page": 14
+  },
+  {
+   "depth": 1,
+   "title": "Sentry Spelling Checker",
+   "page": 15
+  },
+  {
+   "depth": 1,
+   "title": "SQLite",
+   "page": 15
+  }
+ ]
+}

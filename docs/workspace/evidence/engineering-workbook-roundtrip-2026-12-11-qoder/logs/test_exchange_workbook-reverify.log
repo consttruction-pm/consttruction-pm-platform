@@ -1,0 +1,6 @@
+........                                                                 [100%]
+8 passed in 54.33s
+EXIT=0
+
+command: PYTHONPATH=$PWD/src py -3 -m pytest tests/test_exchange_workbook.py -q
+head: b26cc97fa with the same uncommitted increment

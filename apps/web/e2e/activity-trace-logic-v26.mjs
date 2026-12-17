@@ -299,6 +299,11 @@ async function main() {
     await page.click('[data-project-id="preview-rps-01"]');
     await page.waitForSelector("#cp-activity-grid tbody tr[data-activity-id]", "activity rows");
     await sleep(1800);
+    // Scenarios 01-07 read English labels off the pane ("SS+5d", "None within depth"), while 08 and
+    // 09 pin a locale themselves. Without this the default Persian render answers "SS+5ر" (unit
+    // translated, stage48/needs-review.json trace_rows_fa) and the assertion failed on a locale it
+    // never set. Pinning English is a precondition, not a changed expectation.
+    await setLanguage(page, "en");
 
     await scenario("01", "Show on Bottom: Trace Logic projects the persisted chain of the selected activity", async () => {
       await selectTableRow(page, "A130");

@@ -1,0 +1,26 @@
+{
+  "contract": "cubi-exchange-v26.v1",
+  "baseUrl": "http://127.0.0.1:4514",
+  "gitHead": "1a67c02a07eba29da3ad84a06e2296c7e7b287c4",
+  "testedCodeSha": "c7d356ee0a2d6d6ff6232a145c11da17a0a71d02",
+  "evidenceCommitSha": null,
+  "capturedAt": "2026-12-01T09:13:09.057Z",
+  "crewId": "E2E-XCH-CREW-MX4HBMK3",
+  "childId": "E2E-XCH-CHILD-MX4HBMK3",
+  "idempotencyKey": "e2e-exchange-MX4HBMK3",
+  "scenarios": [
+    {
+      "error": "Error: ASSERTION_FAILED: datasets activities,resources,risks,wbs,assignments,costs\n    at assert (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/exchange-v26.mjs:72:25)\n    at file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/exchange-v26.mjs:308:7\n    at async scenario (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/exchange-v26.mjs:83:22)\n    at async main (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/exchange-v26.mjs:304:5)",
+      "id": "01",
+      "name": "کاتالوگ مجموعه‌های داده و خروجی منابع از مخزن مرجع خوانده می‌شود",
+      "status": "fail",
+      "at": "2026-12-01T09:13:15.549Z"
+    }
+  ],
+  "screenshots": [],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "status": "fail",
+  "error": "Error: ASSERTION_FAILED: datasets activities,resources,risks,wbs,assignments,costs\n    at assert (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/exchange-v26.mjs:72:25)\n    at file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/exchange-v26.mjs:308:7\n    at async scenario (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/exchange-v26.mjs:83:22)\n    at async main (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/exchange-v26.mjs:304:5)"
+}

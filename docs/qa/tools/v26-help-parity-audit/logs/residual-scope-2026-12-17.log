@@ -1,0 +1,19 @@
+RESIDUAL repo=C:/Users/SAAM FF/Documents/cubi-cb44-drift disclosures_in_repair_instrument=22
+## help-topic-verdicts (docs/qa/tools/v26-help-parity-audit/help-topic-verdicts.tsv) coordinates=412 flagged=179 rows_involved=84
+   SUMMARY drift_coordinates=179 rescued_by_annotation=14 ok=90 near=8 historic=4 nocand=117 ok_share=0.22 strict=false
+   by_tag       ABSENT=92 STALE=82 AMBIGUOUS=5
+   by_kind      path=150 shorthand=17 list=12
+   annotation   ANN_NONE=78 ANN_ABSENT=64 ANN_ELSEWHERE=21 ANN_OK=10 ANN_NA=5 ANN_NEAR=1
+   code_files   project_lifecycle_routes.py=16 workspace-activity-details.ts=13 workspace-administration.ts=12 main.ts=11 workspace-codes.ts=10 administration_persistence.py=9 workspace-desktop-shell.ts=7 administration_api.py=5
+   needs_help_corpus_literal_search=2  zero_anchor_candidates=1  already_disclosed_by_repair=6
+   CONTROL grouping=179/179 ok
+## toolbar-verdicts (docs/qa/tools/v26-help-parity-audit/toolbar-verdicts.tsv) coordinates=151 flagged=78 rows_involved=19
+   SUMMARY drift_coordinates=78 rescued_by_annotation=3 ok=34 near=2 historic=3 nocand=31 ok_share=0.23 strict=false
+   by_tag       ABSENT=45 STALE=32 AMBIGUOUS=1
+   by_kind      path=48 shorthand=30
+   annotation   ANN_NONE=47 ANN_ABSENT=20 ANN_ELSEWHERE=6 ANN_OK=4 ANN_NA=1
+   code_files   workspace-desktop-shell.ts=7 workspace-toolbar-registry.ts=7 project_lifecycle_routes.py=4 main.ts=4 production_composition.py=2 workspace-find.ts=2 apply-actuals-api.ts=2 administration_api.py=1
+   needs_help_corpus_literal_search=39  zero_anchor_candidates=0  already_disclosed_by_repair=0
+   CONTROL grouping=78/78 ok
+CONTROL planted_grouping=ok flagged=4 (ANN_RESOLVED excluded) disclosed_by_row_and_literal=1 corpus=1 zero_cands=2
+RESIDUAL ok: every flagged coordinate is attributed to a tag, a cite kind, and a pass

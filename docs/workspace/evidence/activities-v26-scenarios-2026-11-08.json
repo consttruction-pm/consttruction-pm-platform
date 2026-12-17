@@ -1,14 +1,14 @@
 {
   "contract": "cubi-activities-v26-scenarios.v1",
-  "baseUrl": "http://127.0.0.1:4193",
-  "gitHead": "b638c98a7000ecd436efb5562794e6f9c8f78f4a",
-  "capturedAt": "2026-11-12T15:01:45.716Z",
+  "baseUrl": "http://127.0.0.1:4744",
+  "gitHead": "c6a2098d107c18c1104e3447007273f2fc31a9eb",
+  "capturedAt": "2026-12-02T15:57:19.156Z",
   "scenarios": [
     {
       "id": "01",
       "name": "بازکردن پنجره Activities",
       "status": "pass",
-      "at": "2026-11-12T15:01:50.254Z",
+      "at": "2026-12-02T15:57:25.773Z",
       "rowIds": [
         "A100",
         "A110",
@@ -51,7 +51,7 @@
       "id": "02",
       "name": "انتخاب فعالیت و بررسی هماهنگی جدول، Gantt و Details",
       "status": "pass",
-      "at": "2026-11-12T15:01:51.254Z",
+      "at": "2026-12-02T15:57:26.914Z",
       "selectedRow": "A130",
       "selectedGantt": "A130",
       "detailsText": "A130"
@@ -60,7 +60,7 @@
       "id": "03",
       "name": "باز و بسته کردن Activity Details",
       "status": "pass",
-      "at": "2026-11-12T15:01:53.920Z",
+      "at": "2026-12-02T15:57:30.117Z",
       "before": true,
       "closed": false,
       "reopened": true
@@ -69,23 +69,23 @@
       "id": "04",
       "name": "تغییر ارتفاع و عرض نواحی",
       "status": "pass",
-      "at": "2026-11-12T15:01:55.371Z",
+      "at": "2026-12-02T15:57:31.727Z",
       "before": {
         "table": "50.00%",
         "details": "70.00%"
       },
       "after": {
         "table": "60.23%",
-        "details": "75.23%"
+        "details": "75.56%"
       },
       "drag": {
         "table": {
           "x": 766,
-          "y": 315.71875
+          "y": 337.8125
         },
         "details": {
           "x": 644,
-          "y": 522.5
+          "y": 532.6875
         }
       }
     },
@@ -93,16 +93,16 @@
       "id": "05",
       "name": "Refresh و بررسی پایداری Layout",
       "status": "pass",
-      "at": "2026-11-12T15:01:57.221Z",
+      "at": "2026-12-02T15:57:35.009Z",
       "table": "60.23%",
-      "details": "75.23%",
+      "details": "75.56%",
       "selected": null
     },
     {
       "id": "06",
       "name": "تغییر عرض ستون‌ها و جابه‌جایی ستون‌ها",
       "status": "pass",
-      "at": "2026-11-12T15:02:02.038Z",
+      "at": "2026-12-02T15:57:41.341Z",
       "moved": {
         "id": "activity.name",
         "title": "Activity Name (Name)\n      Activity\n      ◌"
@@ -131,7 +131,7 @@
       "id": "07",
       "name": "اعمال فیلتر و ترکیب چند فیلتر",
       "status": "pass",
-      "at": "2026-11-12T15:02:06.118Z",
+      "at": "2026-12-02T15:57:47.216Z",
       "inProgress": [
         "A130"
       ],
@@ -160,7 +160,7 @@
       "id": "08",
       "name": "ایجاد و ویرایش فیلتر",
       "status": "pass",
-      "at": "2026-11-12T15:02:09.962Z",
+      "at": "2026-12-02T15:57:52.550Z",
       "created": [
         "A130",
         "A140",
@@ -178,7 +178,7 @@
       "id": "09",
       "name": "Group و Sort",
       "status": "pass",
-      "at": "2026-11-12T15:02:13.412Z",
+      "at": "2026-12-02T15:57:58.054Z",
       "group": "wbs",
       "statusField": "activity.name",
       "bands": 2,
@@ -188,7 +188,7 @@
       "id": "10",
       "name": "بازکردن تمام ۱۶ تب Activity Details",
       "status": "pass",
-      "at": "2026-11-12T15:02:19.853Z",
+      "at": "2026-12-02T15:58:05.495Z",
       "tabs": [
         "general",
         "status",
@@ -212,7 +212,7 @@
       "rendered": [
         {
           "id": "general",
-          "text": "Activity TypeTask Dependent Duration TypeNot available % Complete TypeNot available Activity CalendarNot available WBS1 — Project management Responsible ManagerNot available Primar"
+          "text": "Activity TypeTask Dependent Duration TypeFixed Duration & Units Cost AccountNot available % Complete TypeNot available Activity CalendarNot available WBS1 — Project management Resp"
         },
         {
           "id": "status",
@@ -276,7 +276,7 @@
         },
         {
           "id": "calendar",
-          "text": "Activity calendarNot available Project calendarGregorian display Data dateNot available Calendar is a CUBI addition. It follows the sixteen Version 26 activity-details tabs and doe"
+          "text": "Activity calendarNot available Project calendarGregorian display Data date2026-10-12 Calendar is a CUBI addition. It follows the sixteen Version 26 activity-details tabs and does n"
         }
       ]
     },
@@ -284,7 +284,7 @@
       "id": "11",
       "name": "راست‌کلیک در تمام نواحی",
       "status": "pass",
-      "at": "2026-11-12T15:02:26.984Z",
+      "at": "2026-12-02T15:58:13.206Z",
       "areas": [
         {
           "label": "activity row",
@@ -295,16 +295,16 @@
             "height": 474,
             "items": [
               "details",
-              "cut",
-              "copy",
-              "paste",
-              "fill-down",
+              "edit.cut",
+              "edit.copy",
+              "edit.paste",
+              "edit.fill-down",
               "add",
-              "delete",
-              "dissolve",
-              "renumber",
-              "export-excel",
-              "assign",
+              "edit.delete",
+              "edit.dissolve",
+              "edit.renumber",
+              "edit.export-excel",
+              "edit.assign",
               "link",
               "columns",
               "line-numbers",
@@ -324,11 +324,12 @@
           "menu": {
             "hidden": false,
             "width": 244,
-            "height": 283,
+            "height": 312,
             "items": [
               "details",
               "add",
               "link",
+              "edit.assign",
               "bars",
               "font-row",
               "filters",
@@ -368,7 +369,7 @@
             "height": 342,
             "items": [
               "add",
-              "paste",
+              "edit.paste",
               "columns",
               "line-numbers",
               "font-row",
@@ -410,36 +411,38 @@
       "id": "12",
       "name": "آزمون میانبرهای تأییدشده",
       "status": "pass",
-      "at": "2026-11-12T15:02:30.845Z",
+      "at": "2026-12-02T15:58:18.400Z",
       "focusInside": true,
       "shortcutsOpen": true,
       "shortcutRows": [
-        "New projectCtrl+N",
-        "Open projectCtrl+O",
-        "Close windowCtrl+W",
-        "PrintCtrl+P",
-        "Save layoutCtrl+S",
-        "Refresh project dataF5",
-        "Keyboard shortcutsF1",
-        "About CUBI WorkspaceShift+F12",
-        "ProjectsAlt+1",
-        "ActivitiesAlt+2",
-        "Undo layout changeCtrl+Z",
-        "Redo layout changeCtrl+Y Unavailable — No layout change to reapply",
-        "CutCtrl+X Unavailable — The activity clipboard is not connected to this workspace yet",
-        "CopyCtrl+C Unavailable — The activity clipboard is not connected to this workspace yet",
-        "PasteCtrl+V Unavailable — The activity clipboard is not connected to this workspace yet",
-        "Delete activityDel Unavailable — Deleting activities is not available in this workspace yet",
-        "Insert activityIns",
-        "Find activitiesCtrl+F",
-        "Select all visible activitiesCtrl+A",
-        "Find nextF3 Unavailable — Find Next needs a result set from the current filter",
-        "Schedule activitiesF9",
-        "Schedule optionsShift+F9",
-        "Level resourcesF7 Unavailable — Resource leveling is not available in this workspace yet",
-        "Commit changesF10 Unavailable — There is no staged edit to commit",
-        "Expand all WBS bandsCtrl+Num +",
-        "Collapse all WBS bandsCtrl+Num -"
+        "New projectCtrl+NChangeHelp",
+        "Open projectCtrl+OChangeHelp",
+        "Close windowCtrl+WChange",
+        "PrintCtrl+PChangeHelp",
+        "Save layoutCtrl+SChangeHelp",
+        "Refresh project dataF5Change",
+        "Keyboard shortcutsF1Change",
+        "About CUBI Workspace—Change",
+        "ProjectsAlt+1ChangeHelp",
+        "ActivitiesAlt+2ChangeHelp",
+        "Undo layout changeCtrl+ZChangeHelp",
+        "Redo layout changeCtrl+Y Unavailable — No layout change to reapplyChangeHelp",
+        "CutCtrl+XChange",
+        "CopyCtrl+CChange",
+        "PasteCtrl+V Unavailable — Copy or cut an activity first; the clipboard is emptyChange",
+        "Delete activityDelChange",
+        "Insert activityInsChangeHelp",
+        "Find activitiesCtrl+FChange",
+        "Select all visible activitiesCtrl+AChangeHelp",
+        "Find nextF3Change",
+        "Refresh project data (Ctrl+R)Ctrl+R Unavailable — Ctrl+R is reserved by the browser for reload; use F5 or the Refresh commandChange",
+        "Schedule activitiesF9ChangeHelp",
+        "Schedule optionsShift+F9ChangeHelp",
+        "Level resourcesF7 Unavailable — Resource leveling is not available in this workspace yetChange",
+        "Commit changesF10 Unavailable — There is no staged edit to commitChange",
+        "Expand all WBS bandsCtrl+Num +ChangeHelp",
+        "Collapse all WBS bandsCtrl+Num -ChangeHelp",
+        "Local Help (documentation)Ctrl+F1Change"
       ],
       "focusedFilter": true,
       "expandedBands": 7,
@@ -451,10 +454,10 @@
       "id": "13",
       "name": "نمایش و مخفی‌سازی Data Date Line و Progress Line",
       "status": "pass",
-      "at": "2026-11-12T15:02:33.712Z",
+      "at": "2026-12-02T15:58:25.976Z",
       "dataDate": {
-        "disabled": true,
-        "note": "This project's read model exposes no Data Date, so the line is not drawn. The saved line settings will apply as soon as an authoritative date exists. A thickness above 1 is painted as a solid line; dashed and dotted lines stay 1 pixel wide.",
+        "disabled": false,
+        "note": "The line marks the project Data Date (2026-10-12) on the chart. A thickness above 1 is painted as a solid line; dashed and dotted lines stay 1 pixel wide.",
         "checked": true
       },
       "shown": 1,
@@ -472,7 +475,7 @@
       "id": "14",
       "name": "بررسی هر چهار نوع رابطه FS/SS/FF/SF",
       "status": "pass",
-      "at": "2026-11-12T15:02:37.315Z",
+      "at": "2026-12-02T15:58:31.193Z",
       "before": {
         "FS": 14,
         "SS": 1
@@ -516,7 +519,7 @@
       "id": "15",
       "name": "Zoom و Scroll در Gantt",
       "status": "pass",
-      "at": "2026-11-12T15:02:40.507Z",
+      "at": "2026-12-02T15:58:34.682Z",
       "before": "month",
       "zoomedIn": "week",
       "zoomedOut": "month",
@@ -529,25 +532,25 @@
         "className": "cp-gantt-chart",
         "before": 0,
         "after": 240,
-        "max": 330
+        "max": 333
       }
     },
     {
       "id": "16",
       "name": "تغییر اندازه Splitterها در چند اندازه صفحه",
       "status": "pass",
-      "at": "2026-11-12T15:02:46.953Z",
+      "at": "2026-12-02T15:58:41.565Z",
       "results": [
         {
           "width": 1024,
           "height": 768,
           "before": {
             "table": "60.23%",
-            "details": "75.23%"
+            "details": "75.56%"
           },
           "after": {
             "table": "52.96%",
-            "details": "72.74%"
+            "details": "72.92%"
           },
           "overflow": {
             "tableRight": 544,
@@ -561,7 +564,7 @@
           "height": 720,
           "before": {
             "table": "52.96%",
-            "details": "72.74%"
+            "details": "72.92%"
           },
           "after": {
             "table": "47.26%",
@@ -583,7 +586,7 @@
           },
           "after": {
             "table": "42.23%",
-            "details": "68.00%"
+            "details": "67.90%"
           },
           "overflow": {
             "tableRight": 619,
@@ -597,11 +600,11 @@
           "height": 1080,
           "before": {
             "table": "42.23%",
-            "details": "68.00%"
+            "details": "67.90%"
           },
           "after": {
             "table": "38.52%",
-            "details": "66.36%"
+            "details": "66.20%"
           },
           "overflow": {
             "tableRight": 754,
@@ -616,7 +619,7 @@
       "id": "17",
       "name": "بررسی حالت RTL و LTR",
       "status": "pass",
-      "at": "2026-11-12T15:02:49.035Z",
+      "at": "2026-12-02T15:58:44.091Z",
       "rtl": {
         "dir": "rtl",
         "lang": "fa",
@@ -631,7 +634,7 @@
       "id": "18",
       "name": "بررسی عدم وجود خطای Console و Runtime",
       "status": "pass",
-      "at": "2026-11-12T15:02:51.585Z",
+      "at": "2026-12-02T15:58:46.740Z",
       "exceptions": 0,
       "consoleErrors": 0,
       "apiFailures": 0,
@@ -662,7 +665,7 @@
     "activities-v26/17-context-menu-table-en-1280.png",
     "activities-v26/18-context-menu-gantt-en-1280.png",
     "activities-v26/19-shortcuts-dialog-en-1280.png",
-    "activities-v26/20-data-date-disabled-en-1280.png",
+    "activities-v26/20-data-date-enabled-en-1280.png",
     "activities-v26/21-progress-line-shown-en-1280.png",
     "activities-v26/22-relationships-four-types-en-1280.png",
     "activities-v26/23-gantt-zoom-scroll-en-1280.png",
@@ -675,5 +678,5 @@
   "exceptions": [],
   "consoleErrors": [],
   "apiFailures": [],
-  "finishedAt": "2026-11-12T15:02:51.585Z"
+  "finishedAt": "2026-12-02T15:58:46.740Z"
 }

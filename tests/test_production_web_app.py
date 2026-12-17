@@ -37,6 +37,10 @@ PASSWORD = "correct horse battery staple"
 class StubApi:
     def __init__(self) -> None:
         self.calls: list[tuple[str, str]] = []
+        # The projects this session's own register answers with. The ``/app``
+        # gate reads it, so a test that wants an account with nothing to open
+        # empties it rather than inventing a second stub.
+        self.project_ids: tuple[str, ...] = ("p1",)
 
     def __call__(self, environ, start_response):
         self.calls.append((environ["REQUEST_METHOD"], environ["PATH_INFO"]))
@@ -50,7 +54,10 @@ class StubApi:
         )
         session_id = environ.get("HTTP_COOKIE", "")
         payload = (
-            {"projects": [{"project_id": "p1"}], "seen": "/api/projects"}
+            {
+                "projects": [{"project_id": pid} for pid in self.project_ids],
+                "seen": "/api/projects",
+            }
             if environ["PATH_INFO"] == "/api/projects"
             else {"ok": True, "seen": environ["PATH_INFO"]}
         )
@@ -252,15 +259,51 @@ def test_login_sets_hardened_cookies_and_never_returns_the_token(app):
 
 def test_engineering_shell_requires_a_server_authorized_project(app):
     cookie, _ = login(app)
+    # A project this session cannot reach stays a bounce, with or without a view.
+    for query in ("project=not-authorized&view=live", "project=not-authorized"):
+        status, headers, _ = call(app, "GET", "/app", cookie=cookie, query=query)
+        assert status == 303, query
+        assert headers["location"] == ["/workbench/"], query
+
+
+def test_engineering_shell_follows_the_session_project_register(app):
+    """G57530-01 pp. 59 and 78 key project entry to the Project Access rows.
+
+    Those rows are exactly what ``GET /api/projects`` answers with, and the
+    workspace shell lists the same register, so an account that can reach a
+    project through the API opens the same document - it does not need the
+    platform owner role, which D-59 makes unassignable in the product.
+    """
+
+    cookie, _ = login(app)
+    status, headers, body = call(app, "GET", "/app", cookie=cookie)
+    assert status == 200
+    assert b"CUBI Workspace" in body
+    assert headers["cache-control"] == ["no-store"]
+    # The register read is the authorization; nothing is served on the role.
+    assert app.api_app.calls.count(("GET", "/api/projects")) == 1
+
+
+def test_engineering_shell_bounces_an_account_with_no_project(app):
+    # No authorized project means nothing to open: the account stays on the AI
+    # Workbench, which is the page that explains its own empty state.
+    app.api_app.project_ids = ()
+    cookie, _ = login(app)
     status, headers, _ = call(app, "GET", "/app", cookie=cookie)
     assert status == 303
     assert headers["location"] == ["/workbench/"]
 
     status, headers, _ = call(
-        app, "GET", "/app", cookie=cookie, query="project=not-authorized&view=live"
+        app, "GET", "/app", cookie=cookie, query="project=p1&view=live"
     )
     assert status == 303
     assert headers["location"] == ["/workbench/"]
+
+    # The platform owner still opens the picker before the first project exists.
+    owner, _ = login(app, "owner@example.test")
+    status, _, body = call(app, "GET", "/app", cookie=owner)
+    assert status == 200
+    assert b"CUBI Workspace" in body
 
 
 def test_session_survives_across_requests_and_app_serves_shell(app):
@@ -586,11 +629,14 @@ def test_enterprise_public_entry_pages_render_without_a_session(app):
         assert b"CUBI Enterprise Workbench" in body
 
 
-def test_a_session_without_an_enterprise_entitlement_cannot_open_the_data_area(app):
+def test_an_engineering_session_opens_the_enterprise_data_area(app):
+    # CUBI-ARCH-ROLE-001: Enterprise is a reporting/view-only consumer of the
+    # Engineering role model, so a Planner session opens its shell without a
+    # separate enterprise_* grant. Record authorization stays server-side.
     cookie, _ = login(app)
     status, headers, body = call(app, "GET", "/cubi/enterprise/dashboard", cookie=cookie)
-    assert status == 303
-    assert headers["location"][0] == "/workbench/"
+    assert status == 200
+    assert b"CUBI Enterprise Workbench" in body
 
     # The session keeps working inside the Enterprise document itself: the
     # public entry page is a signed-in document, not Engineering.
@@ -684,10 +730,12 @@ def test_change_password_rehashes_revokes_old_sessions_and_keeps_the_caller(app)
     # The old token is gone: it can no longer reach the workspace.
     status, _, _ = call(app, "GET", "/app", cookie=session)
     assert status == 302
-    # The rotated token still works.
-    status, headers, _ = call(app, "GET", "/app", cookie=rotated_session)
-    assert status == 303
-    assert headers["location"] == ["/workbench/"]
+    # The rotated token still works: it reaches the workspace document, where the
+    # pre-rotation token does not even have a session to open.
+    status, headers, body = call(app, "GET", "/app", cookie=rotated_session)
+    assert status == 200, body
+    assert b"CUBI Workspace" in body
+    assert headers["cache-control"] == ["no-store"]
     # The old password no longer authenticates; the new one does.
     status, _, _ = call(
         app, "POST", "/api/session", body={"email": "engineer@example.test", "password": PASSWORD}
@@ -761,6 +809,72 @@ def test_signup_rejects_foreign_origin(app):
     )
     assert status == 403
     assert json.loads(body)["code"] == "ORIGIN_NOT_ALLOWED"
+
+
+# --- login identifier parsing ----------------------------------------------
+# Production witness 2026-12-09: the admin-created E2E account has ``username IS NULL``
+# in ``identity_users`` and is identified by email only. ``payload.get("username",
+# payload.get("email"))`` consulted the email only when the key was *absent*, so a JSON
+# client that serializes its empty username field as ``null`` got a 400 while a client
+# that omitted the field got a 200.
+
+
+def test_login_falls_back_to_email_when_username_is_explicit_null(app):
+    status, headers, body = call(
+        app, "POST", "/api/session",
+        body={"username": None, "email": "engineer@example.test", "password": PASSWORD},
+    )
+    assert status == 200, body
+    assert any(value.startswith("cp_session=") for value in headers["set-cookie"])
+
+
+def test_login_falls_back_to_email_when_username_is_empty(app):
+    status, _, body = call(
+        app, "POST", "/api/session",
+        body={"username": "", "email": "engineer@example.test", "password": PASSWORD},
+    )
+    assert status == 200, body
+
+
+def test_login_still_prefers_the_username_field(app):
+    status, _, body = call(
+        app, "POST", "/api/session",
+        body={"username": "engineer@example.test", "password": PASSWORD},
+    )
+    assert status == 200, body
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"username": None, "email": None, "password": PASSWORD},
+        {"email": "engineer@example.test", "password": None},
+        {"password": PASSWORD},
+        {"email": "engineer@example.test"},
+    ],
+)
+def test_login_without_any_usable_identifier_or_password_is_rejected(app, body):
+    status, _, payload = call(app, "POST", "/api/session", body=body)
+    assert status == 400
+    assert json.loads(payload)["code"] == "LOGIN_REQUEST_INVALID"
+
+
+def test_login_rejects_a_json_body_that_is_not_an_object(app):
+    status, _, payload = call(app, "POST", "/api/session", body=["engineer@example.test"])
+    assert status == 400
+    assert json.loads(payload)["code"] == "LOGIN_REQUEST_INVALID"
+
+
+def test_login_rejects_a_non_json_body(app):
+    status, _, payload = call(
+        app,
+        "POST",
+        "/api/session",
+        headers={"content-type": "application/json"},
+        body=None,
+    )
+    assert status == 400
+    assert json.loads(payload)["code"] == "LOGIN_REQUEST_INVALID"
 
 
 def test_personal_workbench_nested_document_is_session_gated_without_project_selection(app):

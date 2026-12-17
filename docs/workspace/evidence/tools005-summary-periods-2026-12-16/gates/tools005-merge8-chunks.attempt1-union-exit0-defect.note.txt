@@ -1,0 +1,5 @@
+Superseded union tail from the merge-8 chunks leg. It compared the 23-chunk tally against the bare node-id census
+(9714 vs 9674) instead of against the census plus its 40 module-level skips (expected_total=9714), and it exited 0
+while printing a refusal, so the leg recorded union_exit=0 / CHUNKS_EXIT=0 under a red verdict. Both defects are
+described in tools005-suite-carry-union.mjs, and the corrected tail is in tools005-merge8-chunks.txt. The pytest
+chunk results themselves are unaffected and were not re-run: the corrected transcript quotes the same logs.

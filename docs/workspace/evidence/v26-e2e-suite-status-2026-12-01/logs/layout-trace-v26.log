@@ -1,0 +1,46 @@
+
+[01] باز شدن Activities با چیدمان پیش‌فرض جدول + گانت و جزئیات
+  captured layout-trace-v26\01-default-table-gantt-details.png
+  PASS 01. باز شدن Activities با چیدمان پیش‌فرض جدول + گانت و جزئیات
+
+[02] منوی View شش فرمان Show on Top و Show on Bottom را با وضعیت واقعی نشان می‌دهد
+  captured layout-trace-v26\02-view-menu-layout-and-trace.png
+  PASS 02. منوی View شش فرمان Show on Top و Show on Bottom را با وضعیت واقعی نشان می‌دهد
+
+[03] Show on Top: Activity Table فقط جدول را نشان می‌دهد
+  captured layout-trace-v26\03-top-table-only.png
+  PASS 03. Show on Top: Activity Table فقط جدول را نشان می‌دهد
+
+[04] Show on Top: Activity Network شبکه واقعی فعالیت‌ها را از روابط ذخیره‌شده رسم می‌کند
+  captured layout-trace-v26\04-top-activity-network.png
+  PASS 04. Show on Top: Activity Network شبکه واقعی فعالیت‌ها را از روابط ذخیره‌شده رسم می‌کند
+
+[05] بازگشت به جدول + گانت و انتخاب فعالیت متصل A130
+  captured layout-trace-v26\05-activity-a130-selected.png
+  PASS 05. بازگشت به جدول + گانت و انتخاب فعالیت متصل A130
+
+[06] Show on Bottom: Trace Logic زنجیرهٔ واقعی پیش‌نیاز و پس‌نیاز A130 را نشان می‌دهد
+  captured layout-trace-v26\06-bottom-trace-logic-a130.png
+  PASS 06. Show on Bottom: Trace Logic زنجیرهٔ واقعی پیش‌نیاز و پس‌نیاز A130 را نشان می‌دهد
+
+[07] تغییر عمق ردیابی، زنجیره را به سطح ۱ محدود می‌کند
+  captured layout-trace-v26\07-trace-depth-1.png
+  PASS 07. تغییر عمق ردیابی، زنجیره را به سطح ۱ محدود می‌کند
+
+[08] پرش از ردیف ردیابی، فعالیت مقصد را در جدول انتخاب می‌کند
+  captured layout-trace-v26\08-trace-goto-a120.png
+  PASS 08. پرش از ردیف ردیابی، فعالیت مقصد را در جدول انتخاب می‌کند
+
+[09] Show on Bottom: None ناحیهٔ پایین را می‌بندد و انتخاب را حفظ می‌کند
+  captured layout-trace-v26\09-bottom-none.png
+  PASS 09. Show on Bottom: None ناحیهٔ پایین را می‌بندد و انتخاب را حفظ می‌کند
+
+[10] چیدمان انتخابی پس از Refresh پایدار می‌ماند
+  captured layout-trace-v26\10-layout-persisted-after-reload.png
+  PASS 10. چیدمان انتخابی پس از Refresh پایدار می‌ماند
+
+[11] بازگرداندن چیدمان پیش‌فرض و بررسی نهایی
+  captured layout-trace-v26\11-restored-default-layout.png
+  PASS 11. بازگرداندن چیدمان پیش‌فرض و بررسی نهایی
+
+Scenarios: 11 passed, 0 failed

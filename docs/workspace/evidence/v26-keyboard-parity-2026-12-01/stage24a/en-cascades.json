@@ -1,0 +1,3869 @@
+{
+  "menu_model": [
+    {
+      "id": "workspace",
+      "accesskey": "f",
+      "label": "File",
+      "disabled": false,
+      "title": "Alt+F"
+    },
+    {
+      "id": "edit",
+      "accesskey": "e",
+      "label": "Edit",
+      "disabled": false,
+      "title": "Alt+E"
+    },
+    {
+      "id": "view",
+      "accesskey": "v",
+      "label": "View",
+      "disabled": false,
+      "title": "Alt+V"
+    },
+    {
+      "id": "project",
+      "accesskey": "p",
+      "label": "Project",
+      "disabled": false,
+      "title": "Alt+P"
+    },
+    {
+      "id": "organization",
+      "accesskey": "o",
+      "label": "Organization",
+      "disabled": false,
+      "title": "Alt+O"
+    },
+    {
+      "id": "tools",
+      "accesskey": "t",
+      "label": "Tools",
+      "disabled": false,
+      "title": "Alt+T"
+    },
+    {
+      "id": "help",
+      "accesskey": "h",
+      "label": "Help",
+      "disabled": false,
+      "title": "Alt+H"
+    }
+  ],
+  "cascades": [
+    {
+      "sequence": "Alt-F, N",
+      "selection_precondition": {
+        "clicked": "A100",
+        "selected": 1,
+        "selectedId": "A100"
+      },
+      "menu_opened_by_first_key": true,
+      "menu_open_state": {
+        "popups": [
+          "workspace"
+        ],
+        "focus": "BUTTON||New project…"
+      },
+      "item_rows_for_second_key": [
+        {
+          "id": "file.new",
+          "access": "n",
+          "command": null,
+          "window": "project",
+          "submenu": null,
+          "disabled": false
+        }
+      ],
+      "second_key_order_A": {
+        "focus": "BODY||New project…",
+        "dialogs": [],
+        "active_window": "project",
+        "admin_tab": null,
+        "api_writes": [],
+        "keys": [
+          {
+            "key": "n",
+            "alt": false,
+            "prevented": true
+          }
+        ],
+        "activation": [
+          "active-window",
+          "window-strip"
+        ]
+      },
+      "second_key_order_B_alt_held": {
+        "focus": "BODY||New project…",
+        "dialogs": [],
+        "active_window": "project",
+        "admin_tab": null,
+        "keys": [
+          {
+            "key": "n",
+            "alt": true,
+            "prevented": true
+          }
+        ],
+        "activation": [
+          "active-window",
+          "window-strip"
+        ]
+      },
+      "second_key_consumed": true,
+      "command_executed": true,
+      "activation": [
+        "active-window",
+        "window-strip"
+      ],
+      "verdict": "EXECUTED_ACTIVEWINDOW",
+      "persona": "planner"
+    },
+    {
+      "sequence": "Alt-F, O",
+      "selection_precondition": {
+        "clicked": "A100",
+        "selected": 1,
+        "selectedId": "A100"
+      },
+      "menu_opened_by_first_key": true,
+      "menu_open_state": {
+        "popups": [
+          "workspace"
+        ],
+        "focus": "BUTTON||New project…"
+      },
+      "item_rows_for_second_key": [
+        {
+          "id": "file.open",
+          "access": "o",
+          "command": null,
+          "window": "project",
+          "submenu": null,
+          "disabled": false
+        }
+      ],
+      "second_key_order_A": {
+        "focus": "BODY||New project…",
+        "dialogs": [],
+        "active_window": "project",
+        "admin_tab": null,
+        "api_writes": [],
+        "keys": [
+          {
+            "key": "o",
+            "alt": false,
+            "prevented": true
+          }
+        ],
+        "activation": []
+      },
+      "second_key_order_B_alt_held": {
+        "focus": "BUTTON||Resources",
+        "dialogs": [],
+        "active_window": "project",
+        "admin_tab": null,
+        "keys": [
+          {
+            "key": "o",
+            "alt": true,
+            "prevented": true
+          }
+        ],
+        "activation": []
+      },
+      "second_key_consumed": true,
+      "command_executed": false,
+      "activation": [],
+      "verdict": "MENU_ONLY_NO_EXECUTION",
+      "persona": "planner"
+    },
+    {
+      "sequence": "Alt-F, C",
+      "selection_precondition": {
+        "clicked": "A100",
+        "selected": 1,
+        "selectedId": "A100"
+      },
+      "menu_opened_by_first_key": true,
+      "menu_open_state": {
+        "popups": [
+          "workspace"
+        ],
+        "focus": "BUTTON||New project…"
+      },
+      "item_rows_for_second_key": [
+        {
+          "id": "workspace.close",
+          "access": "c",
+          "command": "project.close",
+          "window": null,
+          "submenu": null,
+          "disabled": false
+        }
+      ],
+      "second_key_order_A": {
+        "focus": "BODY||New project…",
+        "dialogs": [],
+        "active_window": "schedule",
+        "admin_tab": null,
+        "api_writes": [],
+        "keys": [
+          {
+            "key": "c",
+            "alt": false,
+            "prevented": true
+          }
+        ],
+        "activation": [
+          "active-window",
+          "window-strip"
+        ]
+      },
+      "second_key_order_B_alt_held": {
+        "focus": "BUTTON||New project…",
+        "dialogs": [],
+        "active_window": "schedule",
+        "admin_tab": null,
+        "keys": [
+          {
+            "key": "c",
+            "alt": true,
+            "prevented": false
+          }
+        ],
+        "activation": [
+          "active-window",
+          "window-strip"
+        ]
+      },
+      "second_key_consumed": true,
+      "command_executed": true,
+      "activation": [
+        "active-window",
+        "window-strip"
+      ],
+      "verdict": "EXECUTED_ACTIVEWINDOW",
+      "persona": "planner"
+    },
+    {
+      "sequence": "Alt-F, U",
+      "selection_precondition": {
+        "clicked": "A100",
+        "selected": 1,
+        "selectedId": "A100"
+      },
+      "menu_opened_by_first_key": true,
+      "menu_open_state": {
+        "popups": [
+          "workspace"
+        ],
+        "focus": "BUTTON||New project…"
+      },
+      "item_rows_for_second_key": [],
+      "second_key_order_A": {
+        "focus": "BUTTON||New project…",
+        "dialogs": [],
+        "active_window": "schedule",
+        "admin_tab": null,
+        "api_writes": [],
+        "keys": [
+          {
+            "key": "u",
+            "alt": false,
+            "prevented": false
+          }
+        ],
+        "activation": []
+      },
+      "second_key_order_B_alt_held": {
+        "focus": "BUTTON||New project…",
+        "dialogs": [],
+        "active_window": "schedule",
+        "admin_tab": null,
+        "keys": [
+          {
+            "key": "u",
+            "alt": true,
+            "prevented": false
+          }
+        ],
+        "activation": []
+      },
+      "second_key_consumed": false,
+      "command_executed": false,
+      "activation": [],
+      "verdict": "MENU_ONLY_NO_EXECUTION",
+      "persona": "planner"
+    },
+    {
+      "sequence": "Alt-F, S",
+      "selection_precondition": {
+        "clicked": "A100",
+        "selected": 1,
+        "selectedId": "A100"
+      },
+      "menu_opened_by_first_key": true,
+      "menu_open_state": {
+        "popups": [
+          "workspace"
+        ],
+        "focus": "BUTTON||New project…"
+      },
+      "item_rows_for_second_key": [
+        {
+          "id": "file.save-layout",
+          "access": "s",
+          "command": "layout.save",
+          "window": null,
+          "submenu": null,
+          "disabled": false
+        }
+      ],
+      "second_key_order_A": {
+        "focus": "BODY||New project…",
+        "dialogs": [],
+        "active_window": "schedule",
+        "admin_tab": null,
+        "api_writes": [
+          "POST /api/projects/preview-rps-01/p6/layouts/project/activity",
+          "POST /api/projects/preview-rps-01/p6/layouts/project/activity"
+        ],
+        "keys": [
+          {
+            "key": "s",
+            "alt": false,
+            "prevented": true
+          }
+        ],
+        "activation": [
+          "api-write"
+        ]
+      },
+      "second_key_order_B_alt_held": {
+        "focus": "BODY||New project…",
+        "dialogs": [],
+        "active_window": "schedule",
+        "admin_tab": null,
+        "keys": [
+          {
+            "key": "s",
+            "alt": true,
+            "prevented": true
+          }
+        ],
+        "activation": [
+          "api-write"
+        ]
+      },
+      "second_key_consumed": true,
+      "command_executed": true,
+      "activation": [
+        "api-write"
+      ],
+      "verdict": "EXECUTED_APIWRITE",
+      "persona": "planner"
+    },
+    {
+      "sequence": "Alt-F, V",
+      "selection_precondition": {
+        "clicked": "A100",
+        "selected": 1,
+        "selectedId": "A100"
+      },
+      "menu_opened_by_first_key": true,
+      "menu_open_state": {
+        "popups": [
+          "workspace"
+        ],
+        "focus": "BUTTON||New project…"
+      },
+      "item_rows_for_second_key": [],
+      "second_key_order_A": {
+        "focus": "BUTTON||New project…",
+        "dialogs": [],
+        "active_window": "schedule",
+        "admin_tab": null,
+        "api_writes": [],
+        "keys": [
+          {
+            "key": "v",
+            "alt": false,
+            "prevented": false
+          }
+        ],
+        "activation": []
+      },
+      "second_key_order_B_alt_held": {
+        "focus": "BUTTON|view.fields|Columns…",
+        "dialogs": [],
+        "active_window": "schedule",
+        "admin_tab": null,
+        "keys": [
+          {
+            "key": "v",
+            "alt": true,
+            "prevented": true
+          }
+        ],
+        "activation": []
+      },
+      "second_key_consumed": true,
+      "command_executed": false,
+      "activation": [],
+      "verdict": "MENU_ONLY_NO_EXECUTION",
+      "persona": "planner"
+    },
+    {
+      "sequence": "Alt-F, P",
+      "selection_precondition": {
+        "clicked": "A100",
+        "selected": 1,
+        "selectedId": "A100"
+      },
+      "menu_opened_by_first_key": true,
+      "menu_open_state": {
+        "popups": [
+          "workspace"
+        ],
+        "focus": "BUTTON||New project…"
+      },
+      "item_rows_for_second_key": [
+        {
+          "id": "file.print",
+          "access": "p",
+          "command": "file.print",
+          "window": null,
+          "submenu": null,
+          "disabled": false
+        }
+      ],
+      "second_key_order_A": {
+        "focus": "BODY||New project…",
+        "dialogs": [],
+        "active_window": "schedule",
+        "admin_tab": null,
+        "api_writes": [],
+        "keys": [
+          {
+            "key": "p",
+            "alt": false,
+            "prevented": true
+          }
+        ],
+        "activation": []
+      },
+      "second_key_order_B_alt_held": {
+        "focus": "BUTTON||Activities",
+        "dialogs": [],
+        "active_window": "schedule",
+        "admin_tab": null,
+        "keys": [
+          {
+            "key": "p",
+            "alt": true,
+            "prevented": true
+          }
+        ],
+        "activation": []
+      },
+      "second_key_consumed": true,
+      "command_executed": false,
+      "activation": [],
+      "verdict": "MENU_ONLY_NO_EXECUTION",
+      "persona": "planner"
+    },
+    {
+      "sequence": "Alt-F, I",
+      "selection_precondition": {
+        "clicked": "A100",
+        "selected": 1,
+        "selectedId": "A100"
+      },
+      "menu_opened_by_first_key": true,
+      "menu_open_state": {
+        "popups": [
+          "workspace"
+        ],
+        "focus": "BUTTON||New project…"
+      },
+      "item_rows_for_second_key": [
+        {
+          "id": "file.interchange",
+          "access": "i",
+          "command": "project.interchange",
+          "window": null,
+          "submenu": null,
+          "disabled": false
+        }
+      ],
+      "second_key_order_A": {
+        "focus": "BODY||New project…",
+        "dialogs": [],
+        "active_window": "project",
+        "admin_tab": null,
+        "api_writes": [],
+        "keys": [
+          {
+            "key": "i",
+            "alt": false,
+            "prevented": true
+          }
+        ],
+        "activation": [
+          "active-window",
+          "window-strip"
+        ]
+      },
+      "second_key_order_B_alt_held": {
+        "focus": "BODY||New project…",
+        "dialogs": [],
+        "active_window": "project",
+        "admin_tab": null,
+        "keys": [
+          {
+            "key": "i",
+            "alt": true,
+            "prevented": true
+          }
+        ],
+        "activation": [
+          "active-window",
+          "window-strip"
+        ]
+      },
+      "second_key_consumed": true,
+      "command_executed": true,
+      "activation": [
+        "active-window",
+        "window-strip"
+      ],
+      "verdict": "EXECUTED_ACTIVEWINDOW",
+      "persona": "planner"
+    },
+    {
+      "sequence": "Alt-F, E",
+      "selection_precondition": {
+        "clicked": "A100",
+        "selected": 1,
+        "selectedId": "A100"
+      },
+      "menu_opened_by_first_key": true,
+      "menu_open_state": {
+        "popups": [
+          "workspace"
+        ],
+        "focus": "BUTTON||New project…"
+      },
+      "item_rows_for_second_key": [
+        {
+          "id": "file.settings",
+          "access": "e",
+          "command": "project.settings",
+          "window": null,
+          "submenu": null,
+          "disabled": false
+        }
+      ],
+      "second_key_order_A": {
+        "focus": "BODY||New project…",
+        "dialogs": [],
+        "active_window": "project",
+        "admin_tab": null,
+        "api_writes": [],
+        "keys": [
+          {
+            "key": "e",
+            "alt": false,
+            "prevented": true
+          }
+        ],
+        "activation": [
+          "dirty"
+        ]
+      },
+      "second_key_order_B_alt_held": {
+        "focus": "BUTTON|edit.undo|Undo layout change",
+        "dialogs": [],
+        "active_window": "project",
+        "admin_tab": null,
+        "keys": [
+          {
+            "key": "e",
+            "alt": true,
+            "prevented": true
+          }
+        ],
+        "activation": [
+          "dirty"
+        ]
+      },
+      "second_key_consumed": true,
+      "command_executed": true,
+      "activation": [
+        "dirty"
+      ],
+      "verdict": "EXECUTED_DIRTY",
+      "persona": "planner"
+    },
+    {
+      "sequence": "Alt-F, D",
+      "selection_precondition": {
+        "clicked": "A100",
+        "selected": 1,
+        "selectedId": "A100"
+      },
+      "menu_opened_by_first_key": true,
+      "menu_open_state": {
+        "popups": [
+          "workspace"
+        ],
+        "focus": "BUTTON||New project…"
+      },
+      "item_rows_for_second_key": [],
+      "second_key_order_A": {
+        "focus": "BUTTON||New project…",
+        "dialogs": [],
+        "active_window": "project",
+        "admin_tab": null,
+        "api_writes": [],
+        "keys": [
+          {
+            "key": "d",
+            "alt": false,
+            "prevented": false
+          }
+        ],
+        "activation": []
+      },
+      "second_key_order_B_alt_held": {
+        "focus": "BUTTON||New project…",
+        "dialogs": [],
+        "active_window": "project",
+        "admin_tab": null,
+        "keys": [
+          {
+            "key": "d",
+            "alt": true,
+            "prevented": false
+          }
+        ],
+        "activation": []
+      },
+      "second_key_consumed": false,
+      "command_executed": false,
+      "activation": [],
+      "verdict": "MENU_ONLY_NO_EXECUTION",
+      "persona": "planner"
+    },
+    {
+      "sequence": "Alt-F, H",
+      "selection_precondition": {
+        "clicked": "A100",
+        "selected": 1,
+        "selectedId": "A100"
+      },
+      "menu_opened_by_first_key": true,
+      "menu_open_state": {
+        "popups": [
+          "workspace"
+        ],
+        "focus": "BUTTON||New project…"
+      },
+      "item_rows_for_second_key": [],
+      "second_key_order_A": {
+        "focus": "BUTTON||New project…",
+        "dialogs": [],
+        "active_window": "project",
+        "admin_tab": null,
+        "api_writes": [],
+        "keys": [
+          {
+            "key": "h",
+            "alt": false,
+            "prevented": false
+          }
+        ],
+        "activation": []
+      },
+      "second_key_order_B_alt_held": {
+        "focus": "BUTTON|help.shortcuts|Keyboard shortcuts",
+        "dialogs": [],
+        "active_window": "project",
+        "admin_tab": null,
+        "keys": [
+          {
+            "key": "h",
+            "alt": true,
+            "prevented": true
+          }
+        ],
+        "activation": []
+      },
+      "second_key_consumed": true,
+      "command_executed": false,
+      "activation": [],
+      "verdict": "MENU_ONLY_NO_EXECUTION",
+      "persona": "planner"
+    },
+    {
+      "sequence": "Alt-F, K",
+      "selection_precondition": {
+        "clicked": "A100",
+        "selected": 1,
+        "selectedId": "A100"
+      },
+      "menu_opened_by_first_key": true,
+      "menu_open_state": {
+        "popups": [
+          "workspace"
+        ],
+        "focus": "BUTTON||New project…"
+      },
+      "item_rows_for_second_key": [],
+      "second_key_order_A": {
+        "focus": "BUTTON||New project…",
+        "dialogs": [],
+        "active_window": "project",
+        "admin_tab": null,
+        "api_writes": [],
+        "keys": [
+          {
+            "key": "k",
+            "alt": false,
+            "prevented": false
+          }
+        ],
+        "activation": []
+      },
+      "second_key_order_B_alt_held": {
+        "focus": "BUTTON||New project…",
+        "dialogs": [],
+        "active_window": "project",
+        "admin_tab": null,
+        "keys": [
+          {
+            "key": "k",
+            "alt": true,
+            "prevented": false
+          }
+        ],
+        "activation": []
+      },
+      "second_key_consumed": false,
+      "command_executed": false,
+      "activation": [],
+      "verdict": "MENU_ONLY_NO_EXECUTION",
+      "persona": "planner"
+    },
+    {
+      "sequence": "Alt-F, L",
+      "selection_precondition": {
+        "clicked": "A100",
+        "selected": 1,
+        "selectedId": "A100"
+      },
+      "menu_opened_by_first_key": true,
+      "menu_open_state": {
+        "popups": [
+          "workspace"
+        ],
+        "focus": "BUTTON||New project…"
+      },
+      "item_rows_for_second_key": [
+        {
+          "id": "file.open-layout",
+          "access": "l",
+          "command": "layout.open",
+          "window": null,
+          "submenu": null,
+          "disabled": false
+        }
+      ],
+      "second_key_order_A": {
+        "focus": "BODY||New project…",
+        "dialogs": [],
+        "active_window": "schedule",
+        "admin_tab": null,
+        "api_writes": [],
+        "keys": [
+          {
+            "key": "l",
+            "alt": false,
+            "prevented": true
+          }
+        ],
+        "activation": [
+          "active-window",
+          "window-strip",
+          "dirty"
+        ]
+      },
+      "second_key_order_B_alt_held": {
+        "focus": "BODY||New project…",
+        "dialogs": [],
+        "active_window": "schedule",
+        "admin_tab": null,
+        "keys": [
+          {
+            "key": "l",
+            "alt": true,
+            "prevented": true
+          }
+        ],
+        "activation": [
+          "active-window",
+          "window-strip",
+          "dirty"
+        ]
+      },
+      "second_key_consumed": true,
+      "command_executed": true,
+      "activation": [
+        "active-window",
+        "window-strip",
+        "dirty"
+      ],
+      "verdict": "EXECUTED_ACTIVEWINDOW",
+      "persona": "planner"
+    },
+    {
+      "sequence": "Alt-F, M",
+      "selection_precondition": {
+        "clicked": "A100",
+        "selected": 1,
+        "selectedId": "A100"
+      },
+      "menu_opened_by_first_key": true,
+      "menu_open_state": {
+        "popups": [
+          "workspace"
+        ],
+        "focus": "BUTTON||New project…"
+      },
+      "item_rows_for_second_key": [],
+      "second_key_order_A": {
+        "focus": "BUTTON||New project…",
+        "dialogs": [],
+        "active_window": "schedule",
+        "admin_tab": null,
+        "api_writes": [],
+        "keys": [
+          {
+            "key": "m",
+            "alt": false,
+            "prevented": false
+          }
+        ],
+        "activation": []
+      },
+      "second_key_order_B_alt_held": {
+        "focus": "BUTTON||New project…",
+        "dialogs": [],
+        "active_window": "schedule",
+        "admin_tab": null,
+        "keys": [
+          {
+            "key": "m",
+            "alt": true,
+            "prevented": false
+          }
+        ],
+        "activation": []
+      },
+      "second_key_consumed": false,
+      "command_executed": false,
+      "activation": [],
+      "verdict": "MENU_ONLY_NO_EXECUTION",
+      "persona": "planner"
+    },
+    {
+      "sequence": "Alt-F, R",
+      "selection_precondition": {
+        "clicked": "A100",
+        "selected": 1,
+        "selectedId": "A100"
+      },
+      "menu_opened_by_first_key": true,
+      "menu_open_state": {
+        "popups": [
+          "workspace"
+        ],
+        "focus": "BUTTON||New project…"
+      },
+      "item_rows_for_second_key": [
+        {
+          "id": "file.refresh",
+          "access": "r",
+          "command": "workspace.refresh",
+          "window": null,
+          "submenu": null,
+          "disabled": false
+        }
+      ],
+      "second_key_order_A": {
+        "focus": "BODY||New project…",
+        "dialogs": [],
+        "active_window": "schedule",
+        "admin_tab": null,
+        "api_writes": [
+          "POST /api/projects/preview-rps-01/open",
+          "POST /api/projects/preview-rps-01/open"
+        ],
+        "keys": [
+          {
+            "key": "r",
+            "alt": false,
+            "prevented": true
+          }
+        ],
+        "activation": [
+          "api-write",
+          "dirty"
+        ]
+      },
+      "second_key_order_B_alt_held": {
+        "focus": "BODY||New project…",
+        "dialogs": [],
+        "active_window": "schedule",
+        "admin_tab": null,
+        "keys": [
+          {
+            "key": "r",
+            "alt": true,
+            "prevented": true
+          }
+        ],
+        "activation": [
+          "api-write",
+          "dirty"
+        ]
+      },
+      "second_key_consumed": true,
+      "command_executed": true,
+      "activation": [
+        "api-write",
+        "dirty"
+      ],
+      "verdict": "EXECUTED_APIWRITE",
+      "persona": "planner"
+    },
+    {
+      "sequence": "Alt-F, J",
+      "selection_precondition": {
+        "clicked": "A100",
+        "selected": 1,
+        "selectedId": "A100"
+      },
+      "menu_opened_by_first_key": true,
+      "menu_open_state": {
+        "popups": [
+          "workspace"
+        ],
+        "focus": "BUTTON||New project…"
+      },
+      "item_rows_for_second_key": [],
+      "second_key_order_A": {
+        "focus": "BUTTON||New project…",
+        "dialogs": [],
+        "active_window": "schedule",
+        "admin_tab": null,
+        "api_writes": [],
+        "keys": [
+          {
+            "key": "j",
+            "alt": false,
+            "prevented": false
+          }
+        ],
+        "activation": []
+      },
+      "second_key_order_B_alt_held": {
+        "focus": "BUTTON||New project…",
+        "dialogs": [],
+        "active_window": "schedule",
+        "admin_tab": null,
+        "keys": [
+          {
+            "key": "j",
+            "alt": true,
+            "prevented": false
+          }
+        ],
+        "activation": []
+      },
+      "second_key_consumed": false,
+      "command_executed": false,
+      "activation": [],
+      "verdict": "MENU_ONLY_NO_EXECUTION",
+      "persona": "planner"
+    },
+    {
+      "sequence": "Alt-F, X",
+      "selection_precondition": {
+        "clicked": "A100",
+        "selected": 1,
+        "selectedId": "A100"
+      },
+      "menu_opened_by_first_key": true,
+      "menu_open_state": {
+        "popups": [
+          "workspace"
+        ],
+        "focus": "BUTTON||New project…"
+      },
+      "item_rows_for_second_key": [],
+      "second_key_order_A": {
+        "focus": "BUTTON||New project…",
+        "dialogs": [],
+        "active_window": "schedule",
+        "admin_tab": null,
+        "api_writes": [],
+        "keys": [
+          {
+            "key": "x",
+            "alt": false,
+            "prevented": false
+          }
+        ],
+        "activation": []
+      },
+      "second_key_order_B_alt_held": {
+        "focus": "BUTTON||New project…",
+        "dialogs": [],
+        "active_window": "schedule",
+        "admin_tab": null,
+        "keys": [
+          {
+            "key": "x",
+            "alt": true,
+            "prevented": false
+          }
+        ],
+        "activation": []
+      },
+      "second_key_consumed": false,
+      "command_executed": false,
+      "activation": [],
+      "verdict": "MENU_ONLY_NO_EXECUTION",
+      "persona": "planner"
+    },
+    {
+      "sequence": "Alt-E, T",
+      "selection_precondition": {
+        "clicked": "A100",
+        "selected": 1,
+        "selectedId": "A100"
+      },
+      "menu_opened_by_first_key": true,
+      "menu_open_state": {
+        "popups": [
+          "edit"
+        ],
+        "focus": "BUTTON|edit.undo|Undo layout change"
+      },
+      "item_rows_for_second_key": [
+        {
+          "id": "edit.cut",
+          "access": "t",
+          "command": "edit.cut",
+          "window": null,
+          "submenu": null,
+          "disabled": false
+        }
+      ],
+      "second_key_order_A": {
+        "focus": "BODY||New project…",
+        "dialogs": [],
+        "active_window": "schedule",
+        "admin_tab": null,
+        "api_writes": [],
+        "keys": [
+          {
+            "key": "t",
+            "alt": false,
+            "prevented": true
+          }
+        ],
+        "activation": []
+      },
+      "second_key_order_B_alt_held": {
+        "focus": "BUTTON|forms.open|Forms & Workflows…",
+        "dialogs": [],
+        "active_window": "schedule",
+        "admin_tab": null,
+        "keys": [
+          {
+            "key": "t",
+            "alt": true,
+            "prevented": true
+          }
+        ],
+        "activation": []
+      },
+      "second_key_consumed": true,
+      "command_executed": false,
+      "activation": [],
+      "verdict": "MENU_ONLY_NO_EXECUTION",
+      "persona": "planner"
+    },
+    {
+      "sequence": "Alt-E, C",
+      "selection_precondition": {
+        "clicked": "A100",
+        "selected": 1,
+        "selectedId": "A100"
+      },
+      "menu_opened_by_first_key": true,
+      "menu_open_state": {
+        "popups": [
+          "edit"
+        ],
+        "focus": "BUTTON|edit.undo|Undo layout change"
+      },
+      "item_rows_for_second_key": [
+        {
+          "id": "edit.copy",
+          "access": "c",
+          "command": "edit.copy",
+          "window": null,
+          "submenu": null,
+          "disabled": false
+        }
+      ],
+      "second_key_order_A": {
+        "focus": "BODY||New project…",
+        "dialogs": [],
+        "active_window": "schedule",
+        "admin_tab": null,
+        "api_writes": [],
+        "keys": [
+          {
+            "key": "c",
+            "alt": false,
+            "prevented": true
+          }
+        ],
+        "activation": []
+      },
+      "second_key_order_B_alt_held": {
+        "focus": "BODY||New project…",
+        "dialogs": [],
+        "active_window": "schedule",
+        "admin_tab": null,
+        "keys": [
+          {
+            "key": "c",
+            "alt": true,
+            "prevented": true
+          }
+        ],
+        "activation": []
+      },
+      "second_key_consumed": true,
+      "command_executed": false,
+      "activation": [],
+      "verdict": "MENU_ONLY_NO_EXECUTION",
+      "persona": "planner"
+    },
+    {
+      "sequence": "Alt-E, P",
+      "selection_precondition": {
+        "clicked": "A100",
+        "selected": 1,
+        "selectedId": "A100"
+      },
+      "menu_opened_by_first_key": true,
+      "menu_open_state": {
+        "popups": [
+          "edit"
+        ],
+        "focus": "BUTTON|edit.undo|Undo layout change"
+      },
+      "item_rows_for_second_key": [
+        {
+          "id": "edit.paste",
+          "access": "p",
+          "command": "edit.paste",
+          "window": null,
+          "submenu": null,
+          "disabled": false
+        }
+      ],
+      "second_key_order_A": {
+        "focus": "BODY||New project…",
+        "dialogs": [],
+        "active_window": "schedule",
+        "admin_tab": null,
+        "api_writes": [
+          "POST /api/projects/preview-rps-01/p6/activity-operations"
+        ],
+        "keys": [
+          {
+            "key": "p",
+            "alt": false,
+            "prevented": true
+          }
+        ],
+        "activation": [
+          "api-write",
+          "row-visibility"
+        ]
+      },
+      "second_key_order_B_alt_held": {
+        "focus": "BUTTON||Activities",
+        "dialogs": [],
+        "active_window": "schedule",
+        "admin_tab": null,
+        "keys": [
+          {
+            "key": "p",
+            "alt": true,
+            "prevented": true
+          }
+        ],
+        "activation": [
+          "api-write",
+          "row-visibility"
+        ]
+      },
+      "second_key_consumed": true,
+      "command_executed": true,
+      "activation": [
+        "api-write",
+        "row-visibility"
+      ],
+      "verdict": "EXECUTED_APIWRITE",
+      "persona": "planner"
+    },
+    {
+      "sequence": "Alt-E, A",
+      "selection_precondition": {
+        "clicked": "A100-COPY",
+        "selected": 1,
+        "selectedId": "A100-COPY"
+      },
+      "menu_opened_by_first_key": true,
+      "menu_open_state": {
+        "popups": [
+          "edit"
+        ],
+        "focus": "BUTTON|edit.undo|Undo layout change"
+      },
+      "item_rows_for_second_key": [],
+      "second_key_order_A": {
+        "focus": "BUTTON|edit.undo|Undo layout change",
+        "dialogs": [],
+        "active_window": "schedule",
+        "admin_tab": null,
+        "api_writes": [],
+        "keys": [
+          {
+            "key": "a",
+            "alt": false,
+            "prevented": false
+          }
+        ],
+        "activation": []
+      },
+      "second_key_order_B_alt_held": {
+        "focus": "BUTTON|edit.undo|Undo layout change",
+        "dialogs": [],
+        "active_window": "schedule",
+        "admin_tab": null,
+        "keys": [
+          {
+            "key": "a",
+            "alt": true,
+            "prevented": false
+          }
+        ],
+        "activation": []
+      },
+      "second_key_consumed": false,
+      "command_executed": false,
+      "activation": [],
+      "verdict": "MENU_ONLY_NO_EXECUTION",
+      "persona": "planner"
+    }
+  ],
+  "cascades_by_letter": [
+    {
+      "sequence": "Alt-F, N",
+      "selection_precondition": {
+        "clicked": "A100",
+        "selected": 1,
+        "selectedId": "A100"
+      },
+      "menu_opened_by_first_key": true,
+      "menu_open_state": {
+        "popups": [
+          "workspace"
+        ],
+        "focus": "BUTTON||New project…"
+      },
+      "item_rows_for_second_key": [
+        {
+          "id": "file.new",
+          "access": "n",
+          "command": null,
+          "window": "project",
+          "submenu": null,
+          "disabled": false
+        }
+      ],
+      "second_key_order_A": {
+        "focus": "BODY||New project…",
+        "dialogs": [],
+        "active_window": "project",
+        "admin_tab": null,
+        "api_writes": [],
+        "keys": [
+          {
+            "key": "n",
+            "alt": false,
+            "prevented": true
+          }
+        ],
+        "activation": [
+          "active-window",
+          "window-strip"
+        ]
+      },
+      "second_key_order_B_alt_held": {
+        "focus": "BODY||New project…",
+        "dialogs": [],
+        "active_window": "project",
+        "admin_tab": null,
+        "keys": [
+          {
+            "key": "n",
+            "alt": true,
+            "prevented": true
+          }
+        ],
+        "activation": [
+          "active-window",
+          "window-strip"
+        ]
+      },
+      "second_key_consumed": true,
+      "command_executed": true,
+      "activation": [
+        "active-window",
+        "window-strip"
+      ],
+      "verdict": "EXECUTED_ACTIVEWINDOW",
+      "persona": "planner",
+      "row": "K001",
+      "pdf_page": 42,
+      "printed_page": 13,
+      "menu": "File",
+      "help_command": "New",
+      "help_sequence": "Alt-F, N"
+    },
+    {
+      "sequence": "Alt-F, O",
+      "selection_precondition": {
+        "clicked": "A100",
+        "selected": 1,
+        "selectedId": "A100"
+      },
+      "menu_opened_by_first_key": true,
+      "menu_open_state": {
+        "popups": [
+          "workspace"
+        ],
+        "focus": "BUTTON||New project…"
+      },
+      "item_rows_for_second_key": [
+        {
+          "id": "file.open",
+          "access": "o",
+          "command": null,
+          "window": "project",
+          "submenu": null,
+          "disabled": false
+        }
+      ],
+      "second_key_order_A": {
+        "focus": "BODY||New project…",
+        "dialogs": [],
+        "active_window": "project",
+        "admin_tab": null,
+        "api_writes": [],
+        "keys": [
+          {
+            "key": "o",
+            "alt": false,
+            "prevented": true
+          }
+        ],
+        "activation": []
+      },
+      "second_key_order_B_alt_held": {
+        "focus": "BUTTON||Resources",
+        "dialogs": [],
+        "active_window": "project",
+        "admin_tab": null,
+        "keys": [
+          {
+            "key": "o",
+            "alt": true,
+            "prevented": true
+          }
+        ],
+        "activation": []
+      },
+      "second_key_consumed": true,
+      "command_executed": false,
+      "activation": [],
+      "verdict": "MENU_ONLY_NO_EXECUTION",
+      "persona": "planner",
+      "row": "K002",
+      "pdf_page": 42,
+      "printed_page": 13,
+      "menu": "File",
+      "help_command": "Open",
+      "help_sequence": "Alt-F, O"
+    },
+    {
+      "sequence": "Alt-F, C",
+      "selection_precondition": {
+        "clicked": "A100",
+        "selected": 1,
+        "selectedId": "A100"
+      },
+      "menu_opened_by_first_key": true,
+      "menu_open_state": {
+        "popups": [
+          "workspace"
+        ],
+        "focus": "BUTTON||New project…"
+      },
+      "item_rows_for_second_key": [
+        {
+          "id": "workspace.close",
+          "access": "c",
+          "command": "project.close",
+          "window": null,
+          "submenu": null,
+          "disabled": false
+        }
+      ],
+      "second_key_order_A": {
+        "focus": "BODY||New project…",
+        "dialogs": [],
+        "active_window": "schedule",
+        "admin_tab": null,
+        "api_writes": [],
+        "keys": [
+          {
+            "key": "c",
+            "alt": false,
+            "prevented": true
+          }
+        ],
+        "activation": [
+          "active-window",
+          "window-strip"
+        ]
+      },
+      "second_key_order_B_alt_held": {
+        "focus": "BUTTON||New project…",
+        "dialogs": [],
+        "active_window": "schedule",
+        "admin_tab": null,
+        "keys": [
+          {
+            "key": "c",
+            "alt": true,
+            "prevented": false
+          }
+        ],
+        "activation": [
+          "active-window",
+          "window-strip"
+        ]
+      },
+      "second_key_consumed": true,
+      "command_executed": true,
+      "activation": [
+        "active-window",
+        "window-strip"
+      ],
+      "verdict": "EXECUTED_ACTIVEWINDOW",
+      "persona": "planner",
+      "row": "K003",
+      "pdf_page": 42,
+      "printed_page": 13,
+      "menu": "File",
+      "help_command": "Close All",
+      "help_sequence": "Alt-F, C"
+    },
+    {
+      "sequence": "Alt-F, U",
+      "selection_precondition": {
+        "clicked": "A100",
+        "selected": 1,
+        "selectedId": "A100"
+      },
+      "menu_opened_by_first_key": true,
+      "menu_open_state": {
+        "popups": [
+          "workspace"
+        ],
+        "focus": "BUTTON||New project…"
+      },
+      "item_rows_for_second_key": [],
+      "second_key_order_A": {
+        "focus": "BUTTON||New project…",
+        "dialogs": [],
+        "active_window": "schedule",
+        "admin_tab": null,
+        "api_writes": [],
+        "keys": [
+          {
+            "key": "u",
+            "alt": false,
+            "prevented": false
+          }
+        ],
+        "activation": []
+      },
+      "second_key_order_B_alt_held": {
+        "focus": "BUTTON||New project…",
+        "dialogs": [],
+        "active_window": "schedule",
+        "admin_tab": null,
+        "keys": [
+          {
+            "key": "u",
+            "alt": true,
+            "prevented": false
+          }
+        ],
+        "activation": []
+      },
+      "second_key_consumed": false,
+      "command_executed": false,
+      "activation": [],
+      "verdict": "MENU_ONLY_NO_EXECUTION",
+      "persona": "planner",
+      "row": "K004",
+      "pdf_page": 42,
+      "printed_page": 13,
+      "menu": "File",
+      "help_command": "Page Setup",
+      "help_sequence": "Alt-F, U"
+    },
+    {
+      "sequence": "Alt-F, S",
+      "selection_precondition": {
+        "clicked": "A100",
+        "selected": 1,
+        "selectedId": "A100"
+      },
+      "menu_opened_by_first_key": true,
+      "menu_open_state": {
+        "popups": [
+          "workspace"
+        ],
+        "focus": "BUTTON||New project…"
+      },
+      "item_rows_for_second_key": [
+        {
+          "id": "file.save-layout",
+          "access": "s",
+          "command": "layout.save",
+          "window": null,
+          "submenu": null,
+          "disabled": false
+        }
+      ],
+      "second_key_order_A": {
+        "focus": "BODY||New project…",
+        "dialogs": [],
+        "active_window": "schedule",
+        "admin_tab": null,
+        "api_writes": [
+          "POST /api/projects/preview-rps-01/p6/layouts/project/activity",
+          "POST /api/projects/preview-rps-01/p6/layouts/project/activity"
+        ],
+        "keys": [
+          {
+            "key": "s",
+            "alt": false,
+            "prevented": true
+          }
+        ],
+        "activation": [
+          "api-write"
+        ]
+      },
+      "second_key_order_B_alt_held": {
+        "focus": "BODY||New project…",
+        "dialogs": [],
+        "active_window": "schedule",
+        "admin_tab": null,
+        "keys": [
+          {
+            "key": "s",
+            "alt": true,
+            "prevented": true
+          }
+        ],
+        "activation": [
+          "api-write"
+        ]
+      },
+      "second_key_consumed": true,
+      "command_executed": true,
+      "activation": [
+        "api-write"
+      ],
+      "verdict": "EXECUTED_APIWRITE",
+      "persona": "planner",
+      "row": "K005",
+      "pdf_page": 42,
+      "printed_page": 13,
+      "menu": "File",
+      "help_command": "Print Setup",
+      "help_sequence": "Alt-F, S"
+    },
+    {
+      "sequence": "Alt-F, V",
+      "selection_precondition": {
+        "clicked": "A100",
+        "selected": 1,
+        "selectedId": "A100"
+      },
+      "menu_opened_by_first_key": true,
+      "menu_open_state": {
+        "popups": [
+          "workspace"
+        ],
+        "focus": "BUTTON||New project…"
+      },
+      "item_rows_for_second_key": [],
+      "second_key_order_A": {
+        "focus": "BUTTON||New project…",
+        "dialogs": [],
+        "active_window": "schedule",
+        "admin_tab": null,
+        "api_writes": [],
+        "keys": [
+          {
+            "key": "v",
+            "alt": false,
+            "prevented": false
+          }
+        ],
+        "activation": []
+      },
+      "second_key_order_B_alt_held": {
+        "focus": "BUTTON|view.fields|Columns…",
+        "dialogs": [],
+        "active_window": "schedule",
+        "admin_tab": null,
+        "keys": [
+          {
+            "key": "v",
+            "alt": true,
+            "prevented": true
+          }
+        ],
+        "activation": []
+      },
+      "second_key_consumed": true,
+      "command_executed": false,
+      "activation": [],
+      "verdict": "MENU_ONLY_NO_EXECUTION",
+      "persona": "planner",
+      "row": "K006",
+      "pdf_page": 42,
+      "printed_page": 13,
+      "menu": "File",
+      "help_command": "Print Preview",
+      "help_sequence": "Alt-F, V"
+    },
+    {
+      "sequence": "Alt-F, P",
+      "selection_precondition": {
+        "clicked": "A100",
+        "selected": 1,
+        "selectedId": "A100"
+      },
+      "menu_opened_by_first_key": true,
+      "menu_open_state": {
+        "popups": [
+          "workspace"
+        ],
+        "focus": "BUTTON||New project…"
+      },
+      "item_rows_for_second_key": [
+        {
+          "id": "file.print",
+          "access": "p",
+          "command": "file.print",
+          "window": null,
+          "submenu": null,
+          "disabled": false
+        }
+      ],
+      "second_key_order_A": {
+        "focus": "BODY||New project…",
+        "dialogs": [],
+        "active_window": "schedule",
+        "admin_tab": null,
+        "api_writes": [],
+        "keys": [
+          {
+            "key": "p",
+            "alt": false,
+            "prevented": true
+          }
+        ],
+        "activation": []
+      },
+      "second_key_order_B_alt_held": {
+        "focus": "BUTTON||Activities",
+        "dialogs": [],
+        "active_window": "schedule",
+        "admin_tab": null,
+        "keys": [
+          {
+            "key": "p",
+            "alt": true,
+            "prevented": true
+          }
+        ],
+        "activation": []
+      },
+      "second_key_consumed": true,
+      "command_executed": false,
+      "activation": [],
+      "verdict": "MENU_ONLY_NO_EXECUTION",
+      "persona": "planner",
+      "row": "K007",
+      "pdf_page": 42,
+      "printed_page": 13,
+      "menu": "File",
+      "help_command": "Print",
+      "help_sequence": "Alt-F, P"
+    },
+    {
+      "sequence": "Alt-F, I",
+      "selection_precondition": {
+        "clicked": "A100",
+        "selected": 1,
+        "selectedId": "A100"
+      },
+      "menu_opened_by_first_key": true,
+      "menu_open_state": {
+        "popups": [
+          "workspace"
+        ],
+        "focus": "BUTTON||New project…"
+      },
+      "item_rows_for_second_key": [
+        {
+          "id": "file.interchange",
+          "access": "i",
+          "command": "project.interchange",
+          "window": null,
+          "submenu": null,
+          "disabled": false
+        }
+      ],
+      "second_key_order_A": {
+        "focus": "BODY||New project…",
+        "dialogs": [],
+        "active_window": "project",
+        "admin_tab": null,
+        "api_writes": [],
+        "keys": [
+          {
+            "key": "i",
+            "alt": false,
+            "prevented": true
+          }
+        ],
+        "activation": [
+          "active-window",
+          "window-strip"
+        ]
+      },
+      "second_key_order_B_alt_held": {
+        "focus": "BODY||New project…",
+        "dialogs": [],
+        "active_window": "project",
+        "admin_tab": null,
+        "keys": [
+          {
+            "key": "i",
+            "alt": true,
+            "prevented": true
+          }
+        ],
+        "activation": [
+          "active-window",
+          "window-strip"
+        ]
+      },
+      "second_key_consumed": true,
+      "command_executed": true,
+      "activation": [
+        "active-window",
+        "window-strip"
+      ],
+      "verdict": "EXECUTED_ACTIVEWINDOW",
+      "persona": "planner",
+      "row": "K008",
+      "pdf_page": 42,
+      "printed_page": 13,
+      "menu": "File",
+      "help_command": "Import",
+      "help_sequence": "Alt-F, I"
+    },
+    {
+      "sequence": "Alt-F, E",
+      "selection_precondition": {
+        "clicked": "A100",
+        "selected": 1,
+        "selectedId": "A100"
+      },
+      "menu_opened_by_first_key": true,
+      "menu_open_state": {
+        "popups": [
+          "workspace"
+        ],
+        "focus": "BUTTON||New project…"
+      },
+      "item_rows_for_second_key": [
+        {
+          "id": "file.settings",
+          "access": "e",
+          "command": "project.settings",
+          "window": null,
+          "submenu": null,
+          "disabled": false
+        }
+      ],
+      "second_key_order_A": {
+        "focus": "BODY||New project…",
+        "dialogs": [],
+        "active_window": "project",
+        "admin_tab": null,
+        "api_writes": [],
+        "keys": [
+          {
+            "key": "e",
+            "alt": false,
+            "prevented": true
+          }
+        ],
+        "activation": [
+          "dirty"
+        ]
+      },
+      "second_key_order_B_alt_held": {
+        "focus": "BUTTON|edit.undo|Undo layout change",
+        "dialogs": [],
+        "active_window": "project",
+        "admin_tab": null,
+        "keys": [
+          {
+            "key": "e",
+            "alt": true,
+            "prevented": true
+          }
+        ],
+        "activation": [
+          "dirty"
+        ]
+      },
+      "second_key_consumed": true,
+      "command_executed": true,
+      "activation": [
+        "dirty"
+      ],
+      "verdict": "EXECUTED_DIRTY",
+      "persona": "planner",
+      "row": "K009",
+      "pdf_page": 42,
+      "printed_page": 13,
+      "menu": "File",
+      "help_command": "Export",
+      "help_sequence": "Alt-F, E"
+    },
+    {
+      "sequence": "Alt-F, D",
+      "selection_precondition": {
+        "clicked": "A100",
+        "selected": 1,
+        "selectedId": "A100"
+      },
+      "menu_opened_by_first_key": true,
+      "menu_open_state": {
+        "popups": [
+          "workspace"
+        ],
+        "focus": "BUTTON||New project…"
+      },
+      "item_rows_for_second_key": [],
+      "second_key_order_A": {
+        "focus": "BUTTON||New project…",
+        "dialogs": [],
+        "active_window": "project",
+        "admin_tab": null,
+        "api_writes": [],
+        "keys": [
+          {
+            "key": "d",
+            "alt": false,
+            "prevented": false
+          }
+        ],
+        "activation": []
+      },
+      "second_key_order_B_alt_held": {
+        "focus": "BUTTON||New project…",
+        "dialogs": [],
+        "active_window": "project",
+        "admin_tab": null,
+        "keys": [
+          {
+            "key": "d",
+            "alt": true,
+            "prevented": false
+          }
+        ],
+        "activation": []
+      },
+      "second_key_consumed": false,
+      "command_executed": false,
+      "activation": [],
+      "verdict": "MENU_ONLY_NO_EXECUTION",
+      "persona": "planner",
+      "row": "K010",
+      "pdf_page": 42,
+      "printed_page": 13,
+      "menu": "File",
+      "help_command": "Send Project",
+      "help_sequence": "Alt-F, D"
+    },
+    {
+      "sequence": "Alt-F, H",
+      "selection_precondition": {
+        "clicked": "A100",
+        "selected": 1,
+        "selectedId": "A100"
+      },
+      "menu_opened_by_first_key": true,
+      "menu_open_state": {
+        "popups": [
+          "workspace"
+        ],
+        "focus": "BUTTON||New project…"
+      },
+      "item_rows_for_second_key": [],
+      "second_key_order_A": {
+        "focus": "BUTTON||New project…",
+        "dialogs": [],
+        "active_window": "project",
+        "admin_tab": null,
+        "api_writes": [],
+        "keys": [
+          {
+            "key": "h",
+            "alt": false,
+            "prevented": false
+          }
+        ],
+        "activation": []
+      },
+      "second_key_order_B_alt_held": {
+        "focus": "BUTTON|help.shortcuts|Keyboard shortcuts",
+        "dialogs": [],
+        "active_window": "project",
+        "admin_tab": null,
+        "keys": [
+          {
+            "key": "h",
+            "alt": true,
+            "prevented": true
+          }
+        ],
+        "activation": []
+      },
+      "second_key_consumed": true,
+      "command_executed": false,
+      "activation": [],
+      "verdict": "MENU_ONLY_NO_EXECUTION",
+      "persona": "planner",
+      "row": "K011",
+      "pdf_page": 42,
+      "printed_page": 13,
+      "menu": "File",
+      "help_command": "Check In",
+      "help_sequence": "Alt-F, H"
+    },
+    {
+      "sequence": "Alt-F, K",
+      "selection_precondition": {
+        "clicked": "A100",
+        "selected": 1,
+        "selectedId": "A100"
+      },
+      "menu_opened_by_first_key": true,
+      "menu_open_state": {
+        "popups": [
+          "workspace"
+        ],
+        "focus": "BUTTON||New project…"
+      },
+      "item_rows_for_second_key": [],
+      "second_key_order_A": {
+        "focus": "BUTTON||New project…",
+        "dialogs": [],
+        "active_window": "project",
+        "admin_tab": null,
+        "api_writes": [],
+        "keys": [
+          {
+            "key": "k",
+            "alt": false,
+            "prevented": false
+          }
+        ],
+        "activation": []
+      },
+      "second_key_order_B_alt_held": {
+        "focus": "BUTTON||New project…",
+        "dialogs": [],
+        "active_window": "project",
+        "admin_tab": null,
+        "keys": [
+          {
+            "key": "k",
+            "alt": true,
+            "prevented": false
+          }
+        ],
+        "activation": []
+      },
+      "second_key_consumed": false,
+      "command_executed": false,
+      "activation": [],
+      "verdict": "MENU_ONLY_NO_EXECUTION",
+      "persona": "planner",
+      "row": "K012",
+      "pdf_page": 43,
+      "printed_page": 14,
+      "menu": "File",
+      "help_command": "Check Out",
+      "help_sequence": "Alt-F, K"
+    },
+    {
+      "sequence": "Alt-F, L",
+      "selection_precondition": {
+        "clicked": "A100",
+        "selected": 1,
+        "selectedId": "A100"
+      },
+      "menu_opened_by_first_key": true,
+      "menu_open_state": {
+        "popups": [
+          "workspace"
+        ],
+        "focus": "BUTTON||New project…"
+      },
+      "item_rows_for_second_key": [
+        {
+          "id": "file.open-layout",
+          "access": "l",
+          "command": "layout.open",
+          "window": null,
+          "submenu": null,
+          "disabled": false
+        }
+      ],
+      "second_key_order_A": {
+        "focus": "BODY||New project…",
+        "dialogs": [],
+        "active_window": "schedule",
+        "admin_tab": null,
+        "api_writes": [],
+        "keys": [
+          {
+            "key": "l",
+            "alt": false,
+            "prevented": true
+          }
+        ],
+        "activation": [
+          "active-window",
+          "window-strip",
+          "dirty"
+        ]
+      },
+      "second_key_order_B_alt_held": {
+        "focus": "BODY||New project…",
+        "dialogs": [],
+        "active_window": "schedule",
+        "admin_tab": null,
+        "keys": [
+          {
+            "key": "l",
+            "alt": true,
+            "prevented": true
+          }
+        ],
+        "activation": [
+          "active-window",
+          "window-strip",
+          "dirty"
+        ]
+      },
+      "second_key_consumed": true,
+      "command_executed": true,
+      "activation": [
+        "active-window",
+        "window-strip",
+        "dirty"
+      ],
+      "verdict": "EXECUTED_ACTIVEWINDOW",
+      "persona": "planner",
+      "row": "K013",
+      "pdf_page": 43,
+      "printed_page": 14,
+      "menu": "File",
+      "help_command": "Select Project Portfolio",
+      "help_sequence": "Alt-F, L"
+    },
+    {
+      "sequence": "Alt-F, M",
+      "selection_precondition": {
+        "clicked": "A100",
+        "selected": 1,
+        "selectedId": "A100"
+      },
+      "menu_opened_by_first_key": true,
+      "menu_open_state": {
+        "popups": [
+          "workspace"
+        ],
+        "focus": "BUTTON||New project…"
+      },
+      "item_rows_for_second_key": [],
+      "second_key_order_A": {
+        "focus": "BUTTON||New project…",
+        "dialogs": [],
+        "active_window": "schedule",
+        "admin_tab": null,
+        "api_writes": [],
+        "keys": [
+          {
+            "key": "m",
+            "alt": false,
+            "prevented": false
+          }
+        ],
+        "activation": []
+      },
+      "second_key_order_B_alt_held": {
+        "focus": "BUTTON||New project…",
+        "dialogs": [],
+        "active_window": "schedule",
+        "admin_tab": null,
+        "keys": [
+          {
+            "key": "m",
+            "alt": true,
+            "prevented": false
+          }
+        ],
+        "activation": []
+      },
+      "second_key_consumed": false,
+      "command_executed": false,
+      "activation": [],
+      "verdict": "MENU_ONLY_NO_EXECUTION",
+      "persona": "planner",
+      "row": "K014",
+      "pdf_page": 43,
+      "printed_page": 14,
+      "menu": "File",
+      "help_command": "Commit Change",
+      "help_sequence": "Alt-F, M"
+    },
+    {
+      "sequence": "Alt-F, R",
+      "selection_precondition": {
+        "clicked": "A100",
+        "selected": 1,
+        "selectedId": "A100"
+      },
+      "menu_opened_by_first_key": true,
+      "menu_open_state": {
+        "popups": [
+          "workspace"
+        ],
+        "focus": "BUTTON||New project…"
+      },
+      "item_rows_for_second_key": [
+        {
+          "id": "file.refresh",
+          "access": "r",
+          "command": "workspace.refresh",
+          "window": null,
+          "submenu": null,
+          "disabled": false
+        }
+      ],
+      "second_key_order_A": {
+        "focus": "BODY||New project…",
+        "dialogs": [],
+        "active_window": "schedule",
+        "admin_tab": null,
+        "api_writes": [
+          "POST /api/projects/preview-rps-01/open",
+          "POST /api/projects/preview-rps-01/open"
+        ],
+        "keys": [
+          {
+            "key": "r",
+            "alt": false,
+            "prevented": true
+          }
+        ],
+        "activation": [
+          "api-write",
+          "dirty"
+        ]
+      },
+      "second_key_order_B_alt_held": {
+        "focus": "BODY||New project…",
+        "dialogs": [],
+        "active_window": "schedule",
+        "admin_tab": null,
+        "keys": [
+          {
+            "key": "r",
+            "alt": true,
+            "prevented": true
+          }
+        ],
+        "activation": [
+          "api-write",
+          "dirty"
+        ]
+      },
+      "second_key_consumed": true,
+      "command_executed": true,
+      "activation": [
+        "api-write",
+        "dirty"
+      ],
+      "verdict": "EXECUTED_APIWRITE",
+      "persona": "planner",
+      "row": "K015",
+      "pdf_page": 43,
+      "printed_page": 14,
+      "menu": "File",
+      "help_command": "Refresh Data",
+      "help_sequence": "Alt-F, R"
+    },
+    {
+      "sequence": "Alt-F, J",
+      "selection_precondition": {
+        "clicked": "A100",
+        "selected": 1,
+        "selectedId": "A100"
+      },
+      "menu_opened_by_first_key": true,
+      "menu_open_state": {
+        "popups": [
+          "workspace"
+        ],
+        "focus": "BUTTON||New project…"
+      },
+      "item_rows_for_second_key": [],
+      "second_key_order_A": {
+        "focus": "BUTTON||New project…",
+        "dialogs": [],
+        "active_window": "schedule",
+        "admin_tab": null,
+        "api_writes": [],
+        "keys": [
+          {
+            "key": "j",
+            "alt": false,
+            "prevented": false
+          }
+        ],
+        "activation": []
+      },
+      "second_key_order_B_alt_held": {
+        "focus": "BUTTON||New project…",
+        "dialogs": [],
+        "active_window": "schedule",
+        "admin_tab": null,
+        "keys": [
+          {
+            "key": "j",
+            "alt": true,
+            "prevented": false
+          }
+        ],
+        "activation": []
+      },
+      "second_key_consumed": false,
+      "command_executed": false,
+      "activation": [],
+      "verdict": "MENU_ONLY_NO_EXECUTION",
+      "persona": "planner",
+      "row": "K016",
+      "pdf_page": 43,
+      "printed_page": 14,
+      "menu": "File",
+      "help_command": "Lists the last four projects that were opened and opens",
+      "help_sequence": "Alt-F, J"
+    },
+    {
+      "sequence": "Alt-F, X",
+      "selection_precondition": {
+        "clicked": "A100",
+        "selected": 1,
+        "selectedId": "A100"
+      },
+      "menu_opened_by_first_key": true,
+      "menu_open_state": {
+        "popups": [
+          "workspace"
+        ],
+        "focus": "BUTTON||New project…"
+      },
+      "item_rows_for_second_key": [],
+      "second_key_order_A": {
+        "focus": "BUTTON||New project…",
+        "dialogs": [],
+        "active_window": "schedule",
+        "admin_tab": null,
+        "api_writes": [],
+        "keys": [
+          {
+            "key": "x",
+            "alt": false,
+            "prevented": false
+          }
+        ],
+        "activation": []
+      },
+      "second_key_order_B_alt_held": {
+        "focus": "BUTTON||New project…",
+        "dialogs": [],
+        "active_window": "schedule",
+        "admin_tab": null,
+        "keys": [
+          {
+            "key": "x",
+            "alt": true,
+            "prevented": false
+          }
+        ],
+        "activation": []
+      },
+      "second_key_consumed": false,
+      "command_executed": false,
+      "activation": [],
+      "verdict": "MENU_ONLY_NO_EXECUTION",
+      "persona": "planner",
+      "row": "K017",
+      "pdf_page": 43,
+      "printed_page": 14,
+      "menu": "File",
+      "help_command": "Exit",
+      "help_sequence": "Alt-F, X"
+    },
+    {
+      "sequence": "Alt-E, T",
+      "selection_precondition": {
+        "clicked": "A100",
+        "selected": 1,
+        "selectedId": "A100"
+      },
+      "menu_opened_by_first_key": true,
+      "menu_open_state": {
+        "popups": [
+          "edit"
+        ],
+        "focus": "BUTTON|edit.undo|Undo layout change"
+      },
+      "item_rows_for_second_key": [
+        {
+          "id": "edit.cut",
+          "access": "t",
+          "command": "edit.cut",
+          "window": null,
+          "submenu": null,
+          "disabled": false
+        }
+      ],
+      "second_key_order_A": {
+        "focus": "BODY||New project…",
+        "dialogs": [],
+        "active_window": "schedule",
+        "admin_tab": null,
+        "api_writes": [],
+        "keys": [
+          {
+            "key": "t",
+            "alt": false,
+            "prevented": true
+          }
+        ],
+        "activation": []
+      },
+      "second_key_order_B_alt_held": {
+        "focus": "BUTTON|forms.open|Forms & Workflows…",
+        "dialogs": [],
+        "active_window": "schedule",
+        "admin_tab": null,
+        "keys": [
+          {
+            "key": "t",
+            "alt": true,
+            "prevented": true
+          }
+        ],
+        "activation": []
+      },
+      "second_key_consumed": true,
+      "command_executed": false,
+      "activation": [],
+      "verdict": "MENU_ONLY_NO_EXECUTION",
+      "persona": "planner",
+      "row": "K018",
+      "pdf_page": 43,
+      "printed_page": 14,
+      "menu": "Edit",
+      "help_command": "Cut",
+      "help_sequence": "Alt-E, T"
+    },
+    {
+      "sequence": "Alt-E, C",
+      "selection_precondition": {
+        "clicked": "A100",
+        "selected": 1,
+        "selectedId": "A100"
+      },
+      "menu_opened_by_first_key": true,
+      "menu_open_state": {
+        "popups": [
+          "edit"
+        ],
+        "focus": "BUTTON|edit.undo|Undo layout change"
+      },
+      "item_rows_for_second_key": [
+        {
+          "id": "edit.copy",
+          "access": "c",
+          "command": "edit.copy",
+          "window": null,
+          "submenu": null,
+          "disabled": false
+        }
+      ],
+      "second_key_order_A": {
+        "focus": "BODY||New project…",
+        "dialogs": [],
+        "active_window": "schedule",
+        "admin_tab": null,
+        "api_writes": [],
+        "keys": [
+          {
+            "key": "c",
+            "alt": false,
+            "prevented": true
+          }
+        ],
+        "activation": []
+      },
+      "second_key_order_B_alt_held": {
+        "focus": "BODY||New project…",
+        "dialogs": [],
+        "active_window": "schedule",
+        "admin_tab": null,
+        "keys": [
+          {
+            "key": "c",
+            "alt": true,
+            "prevented": true
+          }
+        ],
+        "activation": []
+      },
+      "second_key_consumed": true,
+      "command_executed": false,
+      "activation": [],
+      "verdict": "MENU_ONLY_NO_EXECUTION",
+      "persona": "planner",
+      "row": "K019",
+      "pdf_page": 43,
+      "printed_page": 14,
+      "menu": "Edit",
+      "help_command": "Copy",
+      "help_sequence": "Alt-E, C"
+    },
+    {
+      "sequence": "Alt-E, P",
+      "selection_precondition": {
+        "clicked": "A100",
+        "selected": 1,
+        "selectedId": "A100"
+      },
+      "menu_opened_by_first_key": true,
+      "menu_open_state": {
+        "popups": [
+          "edit"
+        ],
+        "focus": "BUTTON|edit.undo|Undo layout change"
+      },
+      "item_rows_for_second_key": [
+        {
+          "id": "edit.paste",
+          "access": "p",
+          "command": "edit.paste",
+          "window": null,
+          "submenu": null,
+          "disabled": false
+        }
+      ],
+      "second_key_order_A": {
+        "focus": "BODY||New project…",
+        "dialogs": [],
+        "active_window": "schedule",
+        "admin_tab": null,
+        "api_writes": [
+          "POST /api/projects/preview-rps-01/p6/activity-operations"
+        ],
+        "keys": [
+          {
+            "key": "p",
+            "alt": false,
+            "prevented": true
+          }
+        ],
+        "activation": [
+          "api-write",
+          "row-visibility"
+        ]
+      },
+      "second_key_order_B_alt_held": {
+        "focus": "BUTTON||Activities",
+        "dialogs": [],
+        "active_window": "schedule",
+        "admin_tab": null,
+        "keys": [
+          {
+            "key": "p",
+            "alt": true,
+            "prevented": true
+          }
+        ],
+        "activation": [
+          "api-write",
+          "row-visibility"
+        ]
+      },
+      "second_key_consumed": true,
+      "command_executed": true,
+      "activation": [
+        "api-write",
+        "row-visibility"
+      ],
+      "verdict": "EXECUTED_APIWRITE",
+      "persona": "planner",
+      "row": "K020",
+      "pdf_page": 43,
+      "printed_page": 14,
+      "menu": "Edit",
+      "help_command": "Paste",
+      "help_sequence": "Alt-E, P"
+    },
+    {
+      "sequence": "Alt-E, A",
+      "selection_precondition": {
+        "clicked": "A100-COPY",
+        "selected": 1,
+        "selectedId": "A100-COPY"
+      },
+      "menu_opened_by_first_key": true,
+      "menu_open_state": {
+        "popups": [
+          "edit"
+        ],
+        "focus": "BUTTON|edit.undo|Undo layout change"
+      },
+      "item_rows_for_second_key": [],
+      "second_key_order_A": {
+        "focus": "BUTTON|edit.undo|Undo layout change",
+        "dialogs": [],
+        "active_window": "schedule",
+        "admin_tab": null,
+        "api_writes": [],
+        "keys": [
+          {
+            "key": "a",
+            "alt": false,
+            "prevented": false
+          }
+        ],
+        "activation": []
+      },
+      "second_key_order_B_alt_held": {
+        "focus": "BUTTON|edit.undo|Undo layout change",
+        "dialogs": [],
+        "active_window": "schedule",
+        "admin_tab": null,
+        "keys": [
+          {
+            "key": "a",
+            "alt": true,
+            "prevented": false
+          }
+        ],
+        "activation": []
+      },
+      "second_key_consumed": false,
+      "command_executed": false,
+      "activation": [],
+      "verdict": "MENU_ONLY_NO_EXECUTION",
+      "persona": "planner",
+      "row": "K021",
+      "pdf_page": 43,
+      "printed_page": 14,
+      "menu": "Edit",
+      "help_command": "Add",
+      "help_sequence": "Alt-E, A"
+    }
+  ],
+  "items": [
+    {
+      "menu": "workspace",
+      "accesskey": "f",
+      "persona": "planner",
+      "count": 10,
+      "items": [
+        {
+          "id": "file.new",
+          "label": "New project… Ctrl+N",
+          "access": "n",
+          "command": null,
+          "window": "project",
+          "disabled": false,
+          "reason": null,
+          "submenu": false
+        },
+        {
+          "id": "file.open",
+          "label": "Open project… Ctrl+O",
+          "access": "o",
+          "command": null,
+          "window": "project",
+          "disabled": false,
+          "reason": null,
+          "submenu": false
+        },
+        {
+          "id": "file.open-layout",
+          "label": "Open Layout…",
+          "access": "l",
+          "command": "layout.open",
+          "window": null,
+          "disabled": false,
+          "reason": null,
+          "submenu": false
+        },
+        {
+          "id": "file.save-layout",
+          "label": "Save Layout Ctrl+S",
+          "access": "s",
+          "command": "layout.save",
+          "window": null,
+          "disabled": false,
+          "reason": null,
+          "submenu": false
+        },
+        {
+          "id": "file.save-layout-as",
+          "label": "Save Layout As…",
+          "access": "a",
+          "command": "layout.save-as",
+          "window": null,
+          "disabled": false,
+          "reason": null,
+          "submenu": false
+        },
+        {
+          "id": "file.settings",
+          "label": "Project properties…",
+          "access": "e",
+          "command": "project.settings",
+          "window": null,
+          "disabled": false,
+          "reason": null,
+          "submenu": false
+        },
+        {
+          "id": "file.interchange",
+          "label": "Import / Export…",
+          "access": "i",
+          "command": "project.interchange",
+          "window": null,
+          "disabled": false,
+          "reason": null,
+          "submenu": false
+        },
+        {
+          "id": "file.print",
+          "label": "Print… Ctrl+P",
+          "access": "p",
+          "command": "file.print",
+          "window": null,
+          "disabled": false,
+          "reason": null,
+          "submenu": false
+        },
+        {
+          "id": "file.refresh",
+          "label": "Refresh data F5",
+          "access": "r",
+          "command": "workspace.refresh",
+          "window": null,
+          "disabled": false,
+          "reason": null,
+          "submenu": false
+        },
+        {
+          "id": "workspace.close",
+          "label": "Close window Ctrl+W",
+          "access": "c",
+          "command": "project.close",
+          "window": null,
+          "disabled": false,
+          "reason": null,
+          "submenu": false
+        }
+      ],
+      "submenus": []
+    },
+    {
+      "menu": "edit",
+      "accesskey": "e",
+      "persona": "planner",
+      "count": 14,
+      "items": [
+        {
+          "id": "edit.undo",
+          "label": "Undo layout change Ctrl+Z",
+          "access": "u",
+          "command": "edit.undo",
+          "window": null,
+          "disabled": false,
+          "reason": null,
+          "submenu": false
+        },
+        {
+          "id": "edit.redo",
+          "label": "Redo layout change No layout change to reapply",
+          "access": "r",
+          "command": "edit.redo",
+          "window": null,
+          "disabled": true,
+          "reason": "No layout change to reapply",
+          "submenu": false
+        },
+        {
+          "id": "edit.cut",
+          "label": "Cut Select an activity in the grid first",
+          "access": "t",
+          "command": "edit.cut",
+          "window": null,
+          "disabled": true,
+          "reason": "Select an activity in the grid first",
+          "submenu": false
+        },
+        {
+          "id": "edit.copy",
+          "label": "Copy Select an activity in the grid first",
+          "access": "c",
+          "command": "edit.copy",
+          "window": null,
+          "disabled": true,
+          "reason": "Select an activity in the grid first",
+          "submenu": false
+        },
+        {
+          "id": "edit.paste",
+          "label": "Paste Copy or cut an activity first; the clipboard is empty",
+          "access": "p",
+          "command": "edit.paste",
+          "window": null,
+          "disabled": true,
+          "reason": "Copy or cut an activity first; the clipboard is empty",
+          "submenu": false
+        },
+        {
+          "id": "edit.delete",
+          "label": "Delete Activity Select an activity in the grid first",
+          "access": "l",
+          "command": "edit.delete",
+          "window": null,
+          "disabled": true,
+          "reason": "Select an activity in the grid first",
+          "submenu": false
+        },
+        {
+          "id": "edit.find",
+          "label": "Find activities… Ctrl+F",
+          "access": "f",
+          "command": "edit.find",
+          "window": null,
+          "disabled": false,
+          "reason": null,
+          "submenu": false
+        },
+        {
+          "id": "edit.group-wbs",
+          "label": "✓ Group by WBS",
+          "access": "g",
+          "command": "edit.group-wbs",
+          "window": null,
+          "disabled": false,
+          "reason": null,
+          "submenu": false
+        },
+        {
+          "id": "edit.sort-toggle",
+          "label": "Reverse sort direction",
+          "access": "d",
+          "command": "edit.sort-toggle",
+          "window": null,
+          "disabled": false,
+          "reason": null,
+          "submenu": false
+        },
+        {
+          "id": "edit.select-all",
+          "label": "Select All Activities Ctrl+A",
+          "access": "s",
+          "command": "edit.select-all",
+          "window": null,
+          "disabled": false,
+          "reason": null,
+          "submenu": false
+        },
+        {
+          "id": "edit.link",
+          "label": "Link Activities… Select an activity in the grid first",
+          "access": "k",
+          "command": "edit.link",
+          "window": null,
+          "disabled": true,
+          "reason": "Select an activity in the grid first",
+          "submenu": false
+        },
+        {
+          "id": "edit.unlink",
+          "label": "Unlink Activities… Select at least two activities to unlink",
+          "access": "v",
+          "command": "edit.unlink",
+          "window": null,
+          "disabled": true,
+          "reason": "Select at least two activities to unlink",
+          "submenu": false
+        },
+        {
+          "id": "edit.fill-down",
+          "label": "Fill Down Fill Down needs editable table cells; CUBI edits e",
+          "access": "w",
+          "command": null,
+          "window": null,
+          "disabled": true,
+          "reason": "Fill Down needs editable table cells; CUBI edits each activity in Activity Details",
+          "submenu": false
+        },
+        {
+          "id": "edit.dissolve",
+          "label": "Dissolve Dissolving a WBS band while keeping its activities ",
+          "access": "o",
+          "command": null,
+          "window": null,
+          "disabled": true,
+          "reason": "Dissolving a WBS band while keeping its activities has no server contract; move its activi",
+          "submenu": false
+        }
+      ],
+      "submenus": []
+    },
+    {
+      "menu": "view",
+      "accesskey": "v",
+      "persona": "planner",
+      "count": 49,
+      "items": [
+        {
+          "id": "view.fields",
+          "label": "Columns…",
+          "access": "o",
+          "command": "view.fields",
+          "window": null,
+          "disabled": false,
+          "reason": null,
+          "submenu": false
+        },
+        {
+          "id": "view.filters",
+          "label": "Filters…",
+          "access": "f",
+          "command": "dialog.filters",
+          "window": null,
+          "disabled": false,
+          "reason": null,
+          "submenu": false
+        },
+        {
+          "id": "view.group-sort",
+          "label": "Group and Sort…",
+          "access": "g",
+          "command": "dialog.group-sort",
+          "window": null,
+          "disabled": false,
+          "reason": null,
+          "submenu": false
+        },
+        {
+          "id": "view.timescale",
+          "label": "Timescale…",
+          "access": "m",
+          "command": "dialog.timescale",
+          "window": null,
+          "disabled": false,
+          "reason": null,
+          "submenu": false
+        },
+        {
+          "id": "view.bars",
+          "label": "Bar Styles…",
+          "access": "b",
+          "command": "dialog.bars",
+          "window": null,
+          "disabled": false,
+          "reason": null,
+          "submenu": false
+        },
+        {
+          "id": "view.font-row",
+          "label": "Table Font and Row…",
+          "access": "n",
+          "command": "dialog.font-row",
+          "window": null,
+          "disabled": false,
+          "reason": null,
+          "submenu": false
+        },
+        {
+          "id": "view.preferences",
+          "label": "User Preferences…",
+          "access": "u",
+          "command": "dialog.user-preferences",
+          "window": null,
+          "disabled": false,
+          "reason": null,
+          "submenu": false
+        },
+        {
+          "id": "view.line-numbers",
+          "label": "Line Numbers",
+          "access": "l",
+          "command": "view.line-numbers",
+          "window": null,
+          "disabled": false,
+          "reason": null,
+          "submenu": false
+        },
+        {
+          "id": "view.title-bar",
+          "label": "✓ Title Bar",
+          "access": "t",
+          "command": "view.title-bar",
+          "window": null,
+          "disabled": false,
+          "reason": null,
+          "submenu": false
+        },
+        {
+          "id": "view.menu-bar",
+          "label": "✓ Menu Bar",
+          "access": "a",
+          "command": "view.menu-bar",
+          "window": null,
+          "disabled": false,
+          "reason": null,
+          "submenu": false
+        },
+        {
+          "id": "view.status-bar",
+          "label": "✓ Status Bar",
+          "access": "s",
+          "command": "view.status-bar",
+          "window": null,
+          "disabled": false,
+          "reason": null,
+          "submenu": false
+        },
+        {
+          "id": "view.tool-rails",
+          "label": "✓ Tool Rails",
+          "access": "r",
+          "command": "view.tool-rails",
+          "window": null,
+          "disabled": false,
+          "reason": null,
+          "submenu": false
+        },
+        {
+          "id": "view.expand-all",
+          "label": "Expand All Ctrl+Num +",
+          "access": "e",
+          "command": "view.expand-all",
+          "window": null,
+          "disabled": false,
+          "reason": null,
+          "submenu": false
+        },
+        {
+          "id": "view.collapse-all",
+          "label": "Collapse All Ctrl+Num -",
+          "access": "c",
+          "command": "view.collapse-all",
+          "window": null,
+          "disabled": false,
+          "reason": null,
+          "submenu": false
+        },
+        {
+          "id": "view.collapse-to",
+          "label": "Collapse To…",
+          "access": "p",
+          "command": "view.collapse-to",
+          "window": null,
+          "disabled": false,
+          "reason": null,
+          "submenu": false
+        },
+        {
+          "id": "view.zoom-in",
+          "label": "Zoom in",
+          "access": "z",
+          "command": "view.zoom-in",
+          "window": null,
+          "disabled": false,
+          "reason": null,
+          "submenu": false
+        },
+        {
+          "id": "view.zoom-out",
+          "label": "Zoom out",
+          "access": null,
+          "command": "view.zoom-out",
+          "window": null,
+          "disabled": false,
+          "reason": null,
+          "submenu": false
+        },
+        {
+          "id": "view.fit",
+          "label": "Fit to window",
+          "access": "d",
+          "command": "view.fit",
+          "window": null,
+          "disabled": false,
+          "reason": null,
+          "submenu": false
+        },
+        {
+          "id": "view.toggle-wbs",
+          "label": "Show project WBS",
+          "access": "j",
+          "command": "view.toggle-wbs",
+          "window": null,
+          "disabled": false,
+          "reason": null,
+          "submenu": false
+        },
+        {
+          "id": "view.toggle-gantt",
+          "label": "Show Gantt Chart",
+          "access": null,
+          "command": "view.toggle-gantt",
+          "window": null,
+          "disabled": false,
+          "reason": null,
+          "submenu": false
+        },
+        {
+          "id": "view.toggle-details",
+          "label": "✓ Hide Details",
+          "access": "i",
+          "command": "view.toggle-details",
+          "window": null,
+          "disabled": false,
+          "reason": null,
+          "submenu": false
+        },
+        {
+          "id": "view.top-table",
+          "label": "Show on Top: Activity Table",
+          "access": "w",
+          "command": "view.top-table",
+          "window": null,
+          "disabled": false,
+          "reason": null,
+          "submenu": false
+        },
+        {
+          "id": "view.top-table-gantt",
+          "label": "✓ Show on Top: Table + Gantt Chart",
+          "access": null,
+          "command": "view.top-table-gantt",
+          "window": null,
+          "disabled": false,
+          "reason": null,
+          "submenu": false
+        },
+        {
+          "id": "view.top-network",
+          "label": "Show on Top: Activity Network",
+          "access": "v",
+          "command": "view.top-network",
+          "window": null,
+          "disabled": false,
+          "reason": null,
+          "submenu": false
+        },
+        {
+          "id": "view.bottom-details",
+          "label": "✓ Show on Bottom: Activity Details",
+          "access": "h",
+          "command": "view.bottom-details",
+          "window": null,
+          "disabled": false,
+          "reason": null,
+          "submenu": false
+        },
+        {
+          "id": "view.bottom-trace",
+          "label": "Show on Bottom: Trace Logic Select an activity in the grid f",
+          "access": null,
+          "command": "view.bottom-trace",
+          "window": null,
+          "disabled": true,
+          "reason": "Select an activity in the grid first",
+          "submenu": false
+        },
+        {
+          "id": "view.bottom-usage-spreadsheet",
+          "label": "Show on Bottom: Activity Usage Spreadsheet This project stor",
+          "access": "y",
+          "command": "view.bottom-usage-spreadsheet",
+          "window": null,
+          "disabled": true,
+          "reason": "This project stores no assignment periods to show",
+          "submenu": false
+        },
+        {
+          "id": "view.bottom-usage-profile",
+          "label": "Show on Bottom: Activity Usage Profile This project stores n",
+          "access": null,
+          "command": "view.bottom-usage-profile",
+          "window": null,
+          "disabled": true,
+          "reason": "This project stores no assignment periods to show",
+          "submenu": false
+        },
+        {
+          "id": "view.bottom-none",
+          "label": "Show on Bottom: None",
+          "access": null,
+          "command": "view.bottom-none",
+          "window": null,
+          "disabled": false,
+          "reason": null,
+          "submenu": false
+        },
+        {
+          "id": "view.calendar",
+          "label": "Switch calendar display",
+          "access": null,
+          "command": "admin.calendar",
+          "window": null,
+          "disabled": false,
+          "reason": null,
+          "submenu": false
+        },
+        {
+          "id": "view.toolbar-workspace",
+          "label": "✓ Toolbar: Workspace",
+          "access": null,
+          "command": "view.toolbar-workspace",
+          "window": null,
+          "disabled": false,
+          "reason": null,
+          "submenu": false
+        },
+        {
+          "id": "view.toolbar-edit",
+          "label": "✓ Toolbar: Edit",
+          "access": null,
+          "command": "view.toolbar-edit",
+          "window": null,
+          "disabled": false,
+          "reason": null,
+          "submenu": false
+        },
+        {
+          "id": "view.toolbar-layout",
+          "label": "✓ Toolbar: Layout",
+          "access": null,
+          "command": "view.toolbar-layout",
+          "window": null,
+          "disabled": false,
+          "reason": null,
+          "submenu": false
+        },
+        {
+          "id": "view.toolbar-view",
+          "label": "✓ Toolbar: View",
+          "access": null,
+          "command": "view.toolbar-view",
+          "window": null,
+          "disabled": false,
+          "reason": null,
+          "submenu": false
+        },
+        {
+          "id": "view.toolbar-project",
+          "label": "✓ Toolbar: Project",
+          "access": null,
+          "command": "view.toolbar-project",
+          "window": null,
+          "disabled": false,
+          "reason": null,
+          "submenu": false
+        },
+        {
+          "id": "view.toolbar-activities",
+          "label": "✓ Toolbar: Activities",
+          "access": null,
+          "command": "view.toolbar-activities",
+          "window": null,
+          "disabled": false,
+          "reason": null,
+          "submenu": false
+        },
+        {
+          "id": "view.toolbar-wbs",
+          "label": "✓ Toolbar: WBS",
+          "access": null,
+          "command": "view.toolbar-wbs",
+          "window": null,
+          "disabled": false,
+          "reason": null,
+          "submenu": false
+        },
+        {
+          "id": "view.toolbar-gantt",
+          "label": "✓ Toolbar: Gantt / Charts",
+          "access": null,
+          "command": "view.toolbar-gantt",
+          "window": null,
+          "disabled": false,
+          "reason": null,
+          "submenu": false
+        },
+        {
+          "id": "view.toolbar-resources",
+          "label": "✓ Toolbar: Resources",
+          "access": null,
+          "command": "view.toolbar-resources",
+          "window": null,
+          "disabled": false,
+          "reason": null,
+          "submenu": false
+        },
+        {
+          "id": "view.toolbar-reports",
+          "label": "✓ Toolbar: Reports",
+          "access": null,
+          "command": "view.toolbar-reports",
+          "window": null,
+          "disabled": false,
+          "reason": null,
+          "submenu": false
+        },
+        {
+          "id": "view.toolbar-tools",
+          "label": "✓ Toolbar: Tools",
+          "access": null,
+          "command": "view.toolbar-tools",
+          "window": null,
+          "disabled": false,
+          "reason": null,
+          "submenu": false
+        },
+        {
+          "id": "view.theme-classic",
+          "label": "✓ CUBI Classic — Version 26 Reference",
+          "access": null,
+          "command": "view.theme-classic",
+          "window": null,
+          "disabled": false,
+          "reason": null,
+          "submenu": false
+        },
+        {
+          "id": "view.theme-modern",
+          "label": "CUBI Modern 3D",
+          "access": null,
+          "command": "view.theme-modern",
+          "window": null,
+          "disabled": false,
+          "reason": null,
+          "submenu": false
+        },
+        {
+          "id": "view.theme-graphite",
+          "label": "CUBI Graphite",
+          "access": null,
+          "command": "view.theme-graphite",
+          "window": null,
+          "disabled": false,
+          "reason": null,
+          "submenu": false
+        },
+        {
+          "id": "view.theme-arctic",
+          "label": "CUBI Arctic",
+          "access": null,
+          "command": "view.theme-arctic",
+          "window": null,
+          "disabled": false,
+          "reason": null,
+          "submenu": false
+        },
+        {
+          "id": "view.theme-copper",
+          "label": "CUBI Copper",
+          "access": null,
+          "command": "view.theme-copper",
+          "window": null,
+          "disabled": false,
+          "reason": null,
+          "submenu": false
+        },
+        {
+          "id": "view.theme-midnight",
+          "label": "CUBI Midnight",
+          "access": null,
+          "command": "view.theme-midnight",
+          "window": null,
+          "disabled": false,
+          "reason": null,
+          "submenu": false
+        },
+        {
+          "id": "view.windows",
+          "label": "Windows ›",
+          "access": null,
+          "command": null,
+          "window": null,
+          "disabled": false,
+          "reason": null,
+          "submenu": true
+        },
+        {
+          "id": "view.close-window",
+          "label": "Close current window",
+          "access": null,
+          "command": "project.close",
+          "window": null,
+          "disabled": false,
+          "reason": null,
+          "submenu": false
+        }
+      ],
+      "submenus": [
+        {
+          "parent": "view.windows",
+          "parentAccess": null,
+          "items": [
+            {
+              "id": "window.schedule",
+              "label": "✓ Activities Alt+1",
+              "access": "a",
+              "command": null,
+              "window": "schedule",
+              "disabled": false,
+              "reason": null
+            },
+            {
+              "id": "window.project",
+              "label": "Projects Alt+2",
+              "access": "p",
+              "command": null,
+              "window": "project",
+              "disabled": false,
+              "reason": null
+            },
+            {
+              "id": "window.wbs",
+              "label": "WBS",
+              "access": "w",
+              "command": null,
+              "window": "wbs",
+              "disabled": false,
+              "reason": null
+            },
+            {
+              "id": "window.resources",
+              "label": "Resources",
+              "access": "r",
+              "command": null,
+              "window": "resources",
+              "disabled": false,
+              "reason": null
+            },
+            {
+              "id": "window.assignments",
+              "label": "Resource Assignments",
+              "access": "e",
+              "command": null,
+              "window": "assignments",
+              "disabled": false,
+              "reason": null
+            },
+            {
+              "id": "window.reports",
+              "label": "Reports",
+              "access": "o",
+              "command": null,
+              "window": "reports",
+              "disabled": false,
+              "reason": null
+            },
+            {
+              "id": "window.tracking",
+              "label": "Tracking",
+              "access": "t",
+              "command": null,
+              "window": "tracking",
+              "disabled": false,
+              "reason": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "menu": "project",
+      "accesskey": "p",
+      "persona": "planner",
+      "count": 18,
+      "items": [
+        {
+          "id": "project.activities",
+          "label": "Activities Alt+1",
+          "access": "a",
+          "command": null,
+          "window": "schedule",
+          "disabled": false,
+          "reason": null,
+          "submenu": false
+        },
+        {
+          "id": "project.settings",
+          "label": "Project properties…",
+          "access": "p",
+          "command": "project.settings",
+          "window": null,
+          "disabled": false,
+          "reason": null,
+          "submenu": false
+        },
+        {
+          "id": "project.add-wbs",
+          "label": "Add WBS element",
+          "access": "d",
+          "command": "project.add-wbs",
+          "window": null,
+          "disabled": false,
+          "reason": null,
+          "submenu": false
+        },
+        {
+          "id": "project.add-activity",
+          "label": "Add activity Insert",
+          "access": "c",
+          "command": "project.add-activity",
+          "window": null,
+          "disabled": false,
+          "reason": null,
+          "submenu": false
+        },
+        {
+          "id": "project.edit-activity",
+          "label": "Edit selected activity Select an activity in the grid first",
+          "access": "e",
+          "command": "project.edit-activity",
+          "window": null,
+          "disabled": true,
+          "reason": "Select an activity in the grid first",
+          "submenu": false
+        },
+        {
+          "id": "project.relationships",
+          "label": "Relationships",
+          "access": "r",
+          "command": null,
+          "window": "schedule",
+          "disabled": false,
+          "reason": null,
+          "submenu": false
+        },
+        {
+          "id": "project.additional-activities",
+          "label": "Additional Activities View CUBI keeps one canonical Activiti",
+          "access": null,
+          "command": null,
+          "window": null,
+          "disabled": true,
+          "reason": "CUBI keeps one canonical Activities window per project; use the window tabs instead of a s",
+          "submenu": false
+        },
+        {
+          "id": "project.schedule",
+          "label": "Schedule activities F9",
+          "access": "h",
+          "command": "tools.run-schedule",
+          "window": null,
+          "disabled": false,
+          "reason": null,
+          "submenu": false
+        },
+        {
+          "id": "project.schedule-options",
+          "label": "Schedule options",
+          "access": "u",
+          "command": "project.schedule-options",
+          "window": null,
+          "disabled": false,
+          "reason": null,
+          "submenu": false
+        },
+        {
+          "id": "project.formula",
+          "label": "Formula editor",
+          "access": "f",
+          "command": "tools.formula",
+          "window": null,
+          "disabled": false,
+          "reason": null,
+          "submenu": false
+        },
+        {
+          "id": "project.reference",
+          "label": "Scheduling reference",
+          "access": "l",
+          "command": "tools.reference",
+          "window": null,
+          "disabled": false,
+          "reason": null,
+          "submenu": false
+        },
+        {
+          "id": "project.assign-resources",
+          "label": "Assign resources…",
+          "access": "s",
+          "command": "activity.assign-resources",
+          "window": null,
+          "disabled": false,
+          "reason": null,
+          "submenu": false
+        },
+        {
+          "id": "project.predecessors",
+          "label": "Assign predecessors…",
+          "access": "o",
+          "command": "activity.predecessors",
+          "window": null,
+          "disabled": false,
+          "reason": null,
+          "submenu": false
+        },
+        {
+          "id": "project.successors",
+          "label": "Assign successors…",
+          "access": "i",
+          "command": "activity.successors",
+          "window": null,
+          "disabled": false,
+          "reason": null,
+          "submenu": false
+        },
+        {
+          "id": "project.level",
+          "label": "Level resources… Resource leveling is not available in this ",
+          "access": null,
+          "command": null,
+          "window": null,
+          "disabled": true,
+          "reason": "Resource leveling is not available in this workspace yet",
+          "submenu": false
+        },
+        {
+          "id": "project.baseline",
+          "label": "Baselines… Baseline management is not available in this work",
+          "access": null,
+          "command": null,
+          "window": null,
+          "disabled": true,
+          "reason": "Baseline management is not available in this workspace yet",
+          "submenu": false
+        },
+        {
+          "id": "project.compare",
+          "label": "Compare baselines… Baseline comparison is not available in t",
+          "access": null,
+          "command": null,
+          "window": null,
+          "disabled": true,
+          "reason": "Baseline comparison is not available in this workspace yet",
+          "submenu": false
+        },
+        {
+          "id": "project.progress",
+          "label": "Update progress… Progress update is not available in this wo",
+          "access": null,
+          "command": null,
+          "window": null,
+          "disabled": true,
+          "reason": "Progress update is not available in this workspace yet",
+          "submenu": false
+        }
+      ],
+      "submenus": []
+    },
+    {
+      "menu": "organization",
+      "accesskey": "o",
+      "persona": "planner",
+      "count": 5,
+      "items": [
+        {
+          "id": "org.resources",
+          "label": "Resources",
+          "access": "r",
+          "command": null,
+          "window": "resources",
+          "disabled": false,
+          "reason": null,
+          "submenu": false
+        },
+        {
+          "id": "org.roles",
+          "label": "Roles",
+          "access": "o",
+          "command": null,
+          "window": "roles",
+          "disabled": false,
+          "reason": null,
+          "submenu": false
+        },
+        {
+          "id": "org.calendars",
+          "label": "Calendars",
+          "access": "c",
+          "command": null,
+          "window": "calendars",
+          "disabled": false,
+          "reason": null,
+          "submenu": false
+        },
+        {
+          "id": "org.dictionaries",
+          "label": "Dictionaries… Requires the project administrator role",
+          "access": "d",
+          "command": "admin.dictionaries",
+          "window": null,
+          "disabled": true,
+          "reason": "Requires the project administrator role",
+          "submenu": false
+        },
+        {
+          "id": "org.obs",
+          "label": "OBS… CUBI stores the project breakdown as WBS; a separate OB",
+          "access": null,
+          "command": null,
+          "window": null,
+          "disabled": true,
+          "reason": "CUBI stores the project breakdown as WBS; a separate OBS hierarchy has no server contract",
+          "submenu": false
+        }
+      ],
+      "submenus": []
+    },
+    {
+      "menu": "tools",
+      "accesskey": "t",
+      "persona": "planner",
+      "count": 10,
+      "items": [
+        {
+          "id": "tools.forms",
+          "label": "Forms & Workflows…",
+          "access": "f",
+          "command": "forms.open",
+          "window": null,
+          "disabled": false,
+          "reason": null,
+          "submenu": false
+        },
+        {
+          "id": "tools.search",
+          "label": "Search activities Ctrl+F",
+          "access": "s",
+          "command": "edit.find",
+          "window": null,
+          "disabled": false,
+          "reason": null,
+          "submenu": false
+        },
+        {
+          "id": "tools.preferences",
+          "label": "User Preferences…",
+          "access": "u",
+          "command": "dialog.user-preferences",
+          "window": null,
+          "disabled": false,
+          "reason": null,
+          "submenu": false
+        },
+        {
+          "id": "tools.reports",
+          "label": "Reports",
+          "access": "p",
+          "command": null,
+          "window": "reports",
+          "disabled": false,
+          "reason": null,
+          "submenu": false
+        },
+        {
+          "id": "tools.import-export",
+          "label": "Project CSV Import / Export…",
+          "access": "j",
+          "command": null,
+          "window": "exchange",
+          "disabled": false,
+          "reason": null,
+          "submenu": false
+        },
+        {
+          "id": "tools.backup",
+          "label": "Project Backup / Recovery…",
+          "access": "c",
+          "command": null,
+          "window": "backup",
+          "disabled": false,
+          "reason": null,
+          "submenu": false
+        },
+        {
+          "id": "tools.print-preview",
+          "label": "Print preview",
+          "access": "v",
+          "command": "file.print",
+          "window": null,
+          "disabled": false,
+          "reason": null,
+          "submenu": false
+        },
+        {
+          "id": "tools.generate-report",
+          "label": "Report wizard… Report generation is not available in this wo",
+          "access": "w",
+          "command": null,
+          "window": null,
+          "disabled": true,
+          "reason": "Report generation is not available in this workspace yet",
+          "submenu": false
+        },
+        {
+          "id": "tools.language",
+          "label": "Switch language",
+          "access": "l",
+          "command": "admin.language",
+          "window": null,
+          "disabled": false,
+          "reason": null,
+          "submenu": false
+        },
+        {
+          "id": "tools.help",
+          "label": "Keyboard shortcuts F1",
+          "access": "k",
+          "command": "help.shortcuts",
+          "window": null,
+          "disabled": false,
+          "reason": null,
+          "submenu": false
+        }
+      ],
+      "submenus": []
+    },
+    {
+      "menu": "help",
+      "accesskey": "h",
+      "persona": "planner",
+      "count": 2,
+      "items": [
+        {
+          "id": "help.shortcuts",
+          "label": "Keyboard shortcuts F1",
+          "access": "k",
+          "command": "help.shortcuts",
+          "window": null,
+          "disabled": false,
+          "reason": null,
+          "submenu": false
+        },
+        {
+          "id": "help.about",
+          "label": "About CUBI Workspace",
+          "access": "a",
+          "command": "help.about",
+          "window": null,
+          "disabled": false,
+          "reason": null,
+          "submenu": false
+        }
+      ],
+      "submenus": []
+    }
+  ],
+  "persona": "planner"
+}

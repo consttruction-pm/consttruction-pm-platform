@@ -25,12 +25,18 @@ from typing import Iterable, Mapping
 from urllib.parse import parse_qs, urlencode, urlsplit
 from wsgiref.simple_server import WSGIRequestHandler, WSGIServer, make_server
 
+from construction_pm.application.authorization import (
+    ENGINEERING_READ_ROLES,
+    PLATFORM_OWNER_ROLE,
+    unified_roles,
+)
 from construction_pm.application.project_lifecycle import AuthenticatedSession
 
 from .runtime import PreviewRuntime, PreviewRuntimeError, open_preview_runtime
 from .storage import (
     DEMO_USERS,
     DEMO_USERS_BY_ROLE,
+    PRIVATE_OWNER_USER,
     PREVIEW_SEED_VERSION,
     PREVIEW_SESSION_TTL,
 )
@@ -333,10 +339,17 @@ class PreviewApplication:
                 # session is revoked directly and the cookie is cleared.
                 status, headers, body = self._api_logout(session)
             elif path.startswith("/api/admin/"):
-                # The fixture-backed preview has no Global Administration
-                # identity or tenant-admin data. Return a definite denial so
-                # ordinary demo personas never see an unverified admin card.
-                status, headers, body = _json(403, {"code": "GLOBAL_ADMIN_REQUIRED"})
+                # The preview composition never mounts
+                # GlobalAdministrationHttpMiddleware (production_runtime.py
+                # does), so nothing here can evaluate an administration
+                # decision. Answering 403 GLOBAL_ADMIN_REQUIRED would state that
+                # the caller lacks the owner role — untrue for global_admin and
+                # forbidden by D-44/CUBI-ARCH-ROLE-001. This runtime reports the
+                # honest capability gap instead; the workbench renders it as an
+                # unverified environment, never as a denial.
+                status, headers, body = _json(
+                    503, {"code": "GLOBAL_ADMINISTRATION_NOT_MOUNTED"}
+                )
             elif path.startswith("/api/"):
                 status, headers, body = self._delegate(environ)
                 if status == 404 and body.strip() == b'{"code":"ROUTE_NOT_FOUND"}':
@@ -555,7 +568,12 @@ class PreviewApplication:
             return _html(403, self._private_login_page(error="Access token is invalid."))
         # The token is a staging owner gate, not a production identity system.
         # Public visitors still receive Viewer-only sessions on the ordinary login route.
-        session = self.runtime.sessions.create(DEMO_USERS_BY_ROLE["admin"])
+        # Staging reviewers may additionally witness the platform owner's authority
+        # (D-44 / CUBI-ARCH-ROLE-001); the owner role is never offered on the public
+        # demo login, only behind this token.
+        identity = str((values.get("identity") or [""])[0]).strip().lower()
+        user = PRIVATE_OWNER_USER if identity == "owner" else DEMO_USERS_BY_ROLE["admin"]
+        session = self.runtime.sessions.create(user)
         _, cookie = _cookie_header(session, secure=self._secure_request(environ))
         return 303, {
             "Content-Type": "text/html; charset=utf-8",
@@ -580,6 +598,12 @@ class PreviewApplication:
 <form method="post" action="{PRIVATE_LOGIN_PATH}">
 <label for="access_token">Private access token</label>
 <input id="access_token" name="access_token" type="password" required maxlength="256" autocomplete="current-password">
+<label for="identity">Session identity</label>
+<select id="identity" name="identity">
+<option value="admin" selected>Project administrator</option>
+<option value="owner">Platform owner (role-authority verification)</option>
+</select>
+<p class="meta">The owner identity exists only behind this token. The public demo login never offers it, and the role is not assignable through the product (D-59).</p>
 <button class="primary" type="submit">Open private workspace</button>
 </form>
 <p class="notice fa-note" lang="fa" dir="rtl">دسترسی خصوصی محیط آزمایشی؛ این ورود، حساب تولیدی نیست. اطلاعات محرمانه وارد نکنید.</p>
@@ -740,10 +764,9 @@ class PreviewApplication:
         if (
             session is not None
             and path.startswith("/cubi/enterprise")
-            and not frozenset(session.roles).intersection(
-                {"enterprise_admin", "enterprise_user", "enterprise_viewer"}
+            and not unified_roles(session.roles).intersection(
+                ENGINEERING_READ_ROLES | {PLATFORM_OWNER_ROLE}
             )
-            and not frozenset(session.roles).intersection({"global_admin"})
         ):
             return (
                 303,
@@ -836,8 +859,9 @@ class PreviewApplication:
                 "planner": "Read projects, edit activities, save layouts and publish schedule snapshots.",
                 "viewer": "Read-only project access. Writes are denied by the server.",
                 "admin": "Planner capabilities plus project creation.",
-                "enterprise": "Enterprise administrator. Opens the /cubi Enterprise Workbench with the enterprise_admin tier.",
+                "enterprise": "Enterprise reporting persona. Opens the /cubi Enterprise Workbench; its tier comes from the Engineering project_admin role, not from a separate Enterprise role.",
                 "newcomer": "A new account with no project yet. Use it to create and open the first project.",
+                "free": "A limited account. It has no Engineering entry and no project; it opens only the forms selected for it.",
             }[user.role]
             cards.append(
                 f"""<form method="post" action="{LOGIN_PATH}" class="persona">

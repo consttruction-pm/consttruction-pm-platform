@@ -1,0 +1,24 @@
+
+[01] the network projects every persisted activity and relationship into a deterministic layout
+  captured activity-network-v26\01-network-en-1366.png
+  PASS 01. the network projects every persisted activity and relationship into a deterministic layout
+
+[02] selecting a network node and a table row stay synchronised
+  captured activity-network-v26\02-selection-sync-en-1366.png
+  PASS 02. selecting a network node and a table row stay synchronised
+
+[03] a focused node activates with the keyboard
+  PASS 03. a focused node activates with the keyboard
+
+[04] double-clicking an edge opens its relationship editor with the stored revision
+  captured activity-network-v26\03-edge-editor-en-1366.png
+  PASS 04. double-clicking an edge opens its relationship editor with the stored revision
+
+[05] the edge context menu exposes its commands and navigates to the successor
+  FAIL 05. the edge context menu exposes its commands and navigates to the successor
+
+FAILED: Error: ASSERTION_FAILED: edge REL-RPS-100 has no visible point for the context menu: {"miss":"DETAILS:,DETAILS:,DETAILS:,DETAILS:,DETAILS:,DETAILS:,DETAILS:,DETAILS:,DETAILS:"}
+    at assert (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-network-v26.mjs:46:25)
+    at file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-network-v26.mjs:422:7
+    at async scenario (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-network-v26.mjs:57:22)
+    at async main (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/activity-network-v26.mjs:417:5)

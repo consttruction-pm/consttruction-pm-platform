@@ -219,7 +219,10 @@ def test_deployment_database_is_scoped_to_the_deployment():
     first = vercel_preview._deployment_database({"VERCEL_URL": "cubi-a.example.vercel.app"})
     second = vercel_preview._deployment_database({"VERCEL_URL": "cubi-b.example.vercel.app"})
     assert first != second
-    assert str(first).startswith("/tmp/cubi-preview-")
+    # The deployment path is a POSIX /tmp location by construction; as_posix()
+    # keeps that assertion readable on any host where Path renders the
+    # platform's native separators (WindowsPath("\\tmp\\...") on win32).
+    assert first.as_posix().startswith("/tmp/cubi-preview-")
     explicit = vercel_preview._deployment_database({"CUBI_PREVIEW_DATABASE": "/tmp/x.sqlite3"})
     assert explicit == Path("/tmp/x.sqlite3")
 
@@ -292,11 +295,13 @@ def test_unknown_cookie_is_replaced_not_appended():
     assert headers["set-cookie"].startswith("cp_session=token-1")
 
 
-def test_fixture_preview_denies_global_administration_for_demo_personas():
+def test_fixture_preview_reports_global_administration_as_not_mounted():
+    # The hosted fixture demo mounts no administration service. It answers with a
+    # capability gap, never with a role denial (CUBI-ARCH-ROLE-001, D-44).
     runtime = _Runtime()
     app = vercel_preview.VercelPreviewApplication(_echo, runtime, role="enterprise")
     status, headers, body = _call(app, "GET", "/api", "__path=admin/dashboard")
-    assert status == 403
-    assert json.loads(body) == {"code": "GLOBAL_ADMIN_REQUIRED"}
+    assert status == 503
+    assert json.loads(body) == {"code": "GLOBAL_ADMINISTRATION_NOT_MOUNTED"}
     assert headers["set-cookie"].startswith("cp_session=token-1")
     assert runtime.sessions.created == [DEMO_USERS_BY_ROLE["enterprise"]]

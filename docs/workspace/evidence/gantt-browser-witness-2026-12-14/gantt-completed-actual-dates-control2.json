@@ -1,0 +1,49 @@
+{
+  "contract": "cubi-gantt-browser-witness.v1",
+  "label": "control2",
+  "measuredAt": "2026-12-14T13:11:09.136Z",
+  "baseUrl": "http://127.0.0.1:4481",
+  "projectId": "CUBI-REF-003",
+  "revision": 1,
+  "gitHead": "36ccd4d7b54280933e14018437db0b38015f0982",
+  "testedCodeSha": "36ccd4d7b",
+  "expectedSource": "control: identical to the truth file except two recorded actuals shifted by three days, to prove the comparison is live rather than vacuous",
+  "completedInDatabase": 139,
+  "clientRequestBudgetMs": 45000,
+  "httpWarmReads": null,
+  "scenarios": [
+    {
+      "id": "01",
+      "name": "CUBI-REF-003 renders the workspace without INVALID_GANTT_DATA",
+      "status": "pass",
+      "at": "2026-12-14T13:13:35.661Z",
+      "errorCard": false,
+      "errorText": "",
+      "rows": 180,
+      "ganttRows": 180,
+      "bars": 180,
+      "ganttVisible": true,
+      "renderLatencyMs": 21658
+    },
+    {
+      "id": "02",
+      "name": "the browser's own authenticated read publishes the recorded actual dates",
+      "status": "fail",
+      "at": "2026-12-14T13:14:30.864Z",
+      "error": "Error: ASSERTION_FAILED: 2 completed activities disagree: [{\"id\":\"CUBI-REF-003-ACT-0056\",\"published\":[\"2025-10-19\",\"2025-10-19\"],\"recorded\":[\"2025-10-19\",\"2025-10-22\"]},{\"id\":\"CUBI-REF-003-ACT-0140\",\"published\":[\"2026-11-15\",\"2026-11-15\"],\"recorded\":[\"2026-11-15\",\"2026-11-10\"]}]\n    at assert (file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-migration-reconciliation/apps/web/e2e/gantt-completed-actual-dates.mjs:66:25)\n    at file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-migration-reconciliation/apps/web/e2e/gantt-completed-actual-dates.mjs:264:7\n    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at async scenario (file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-migration-reconciliation/apps/web/e2e/gantt-completed-actual-dates.mjs:77:22)\n    at async main (file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-migration-reconciliation/apps/web/e2e/gantt-completed-actual-dates.mjs:246:5)"
+    }
+  ],
+  "screenshots": [],
+  "exceptions": [
+    "TypeError: Cannot read properties of null (reading 'calendars')\n    at mountSettingsPanel (http://127.0.0.1:4481/dist/main.bundle.js:41966:70)\n    at async mountScheduleCyclePanels (http://127.0.0.1:4481/dist/main.bundle.js:41915:3)",
+    "TypeError: Cannot read properties of null (reading 'calendars')\n    at mountSettingsPanel (http://127.0.0.1:4481/dist/main.bundle.js:41966:70)\n    at async mountScheduleCyclePanels (http://127.0.0.1:4481/dist/main.bundle.js:41915:3)",
+    "TypeError: Cannot read properties of null (reading 'calendars')\n    at mountSettingsPanel (http://127.0.0.1:4481/dist/main.bundle.js:41966:70)\n    at async mountScheduleCyclePanels (http://127.0.0.1:4481/dist/main.bundle.js:41915:3)",
+    "TypeError: Cannot read properties of null (reading 'calendars')\n    at mountSettingsPanel (http://127.0.0.1:4481/dist/main.bundle.js:41966:70)\n    at async mountScheduleCyclePanels (http://127.0.0.1:4481/dist/main.bundle.js:41915:3)",
+    "TypeError: Cannot read properties of null (reading 'calendars')\n    at mountSettingsPanel (http://127.0.0.1:4481/dist/main.bundle.js:41966:70)\n    at async mountScheduleCyclePanels (http://127.0.0.1:4481/dist/main.bundle.js:41915:3)"
+  ],
+  "consoleErrors": [],
+  "renderLatencyMs": 21658,
+  "locale": "fa",
+  "passed": 1,
+  "failed": 1
+}

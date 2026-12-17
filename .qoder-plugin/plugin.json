@@ -1,0 +1,19 @@
+{
+  "name": "cubi-engineering-enterprise-assistant",
+  "version": "0.1.0",
+  "displayName": "CUBI Engineering & Enterprise Assistant",
+  "description": "Evidence-driven CUBI Engineering and Enterprise project-controls assistant for the CUBI platform repository. Uses canonical services and explicit capability status; does not invent live runtime access.",
+  "author": {
+    "name": "CUBI Platform"
+  },
+  "repository": "https://github.com/consttruction-pm/consttruction-pm-platform",
+  "keywords": [
+    "cubi",
+    "engineering",
+    "enterprise",
+    "project-controls",
+    "construction",
+    "scheduling",
+    "project-management"
+  ]
+}

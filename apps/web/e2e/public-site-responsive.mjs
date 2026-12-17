@@ -12,6 +12,7 @@
 import { spawn } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { setTimeout as sleep } from "node:timers/promises";
 
@@ -21,20 +22,50 @@ mkdirSync(artifacts, { recursive: true });
 
 const base = (process.argv[2] ?? "http://127.0.0.1:4179").replace(/\/+$/, "");
 const chrome = process.env.CHROME_PATH ?? "/usr/bin/chromium";
-const port = 9333;
+const port = Number(process.env.RESPONSIVE_CDP_PORT ?? 9333);
 const viewports = [
   { name: "mobile", width: 390, height: 844 },
   { name: "tablet", width: 768, height: 1024 },
   { name: "desktop", width: 1440, height: 900 },
 ];
-const pages = [
-  { path: "/", static: false },
-  { path: "/features/", static: true },
-  { path: "/de/features/", static: true },
-  { path: "/ar/", static: true },
-  { path: "/pricing/", static: true },
-  { path: "/fa/pricing/", static: true },
+
+// Every entry here is an observed browser proof for the traceability rows listed in `rows`.
+// tests/p6/test_public_page_proof_parity.py fails if a row claims this proof without being
+// audited below, if an audited English page stops existing on disk, or if the acceptance
+// report stops recording the run, so the set cannot silently drift.
+export const AUDITED_PAGES = [
+  { path: "/", static: false, rows: ["ENG-PUB-HOME"] },
+  { path: "/platform/", static: true, rows: ["ENG-PUB-PLATFORM"] },
+  { path: "/features/", static: true, rows: ["ENG-PUB-FEATURES"] },
+  { path: "/features/scheduling/", static: true, rows: ["ENG-PUB-FEATURES-SCHEDULING"] },
+  { path: "/features/project-controls/", static: true, rows: ["ENG-PUB-FEATURES-PROJECT-CONTROLS"] },
+  { path: "/features/resources/", static: true, rows: ["ENG-PUB-FEATURES-RESOURCES"] },
+  { path: "/features/cost/", static: true, rows: ["ENG-PUB-FEATURES-COST"] },
+  { path: "/features/documents/", static: true, rows: ["ENG-PUB-FEATURES-DOCUMENTS"] },
+  { path: "/features/risks/", static: true, rows: ["ENG-PUB-FEATURES-RISKS"] },
+  { path: "/features/reporting/", static: true, rows: ["ENG-PUB-FEATURES-REPORTING"] },
+  { path: "/features/ai-assistant/", static: true, rows: ["ENG-PUB-FEATURES-AI-ASSISTANT"] },
+  { path: "/integrations/", static: true, rows: ["ENG-PUB-INTEGRATIONS"] },
+  { path: "/security/", static: true, rows: ["ENG-PUB-SECURITY"] },
+  { path: "/solutions/", static: true, rows: ["ENG-PUB-SOLUTIONS"] },
+  { path: "/pricing/", static: true, rows: ["ENG-PUB-PRICING"] },
+  { path: "/resources/", static: true, rows: ["ENG-PUB-RESOURCES"] },
+  { path: "/documentation/", static: true, rows: ["ENG-PUB-DOCUMENTATION"] },
+  { path: "/help/", static: true, rows: ["ENG-PUB-HELP"] },
+  { path: "/faq/", static: true, rows: ["ENG-PUB-FAQ"] },
+  { path: "/about/", static: true, rows: ["ENG-PUB-ABOUT"] },
+  { path: "/contact/", static: true, rows: ["ENG-PUB-CONTACT"] },
+  { path: "/get-started/", static: true, rows: ["ENG-PUB-GET-STARTED"] },
+  { path: "/payments/", static: true, rows: ["ENG-PUB-PAYMENTS"] },
+  { path: "/privacy/", static: true, rows: ["ENG-PUB-PRIVACY"] },
+  { path: "/terms/", static: true, rows: ["ENG-PUB-TERMS"] },
+  // Locale coverage stays in the audit but promotes no row on its own.
+  { path: "/de/features/", static: true, rows: [] },
+  { path: "/ar/", static: true, rows: [] },
+  { path: "/fa/pricing/", static: true, rows: [] },
 ];
+
+const pages = AUDITED_PAGES.map(({ path, static: isStatic }) => ({ path, static: isStatic }));
 
 const chromium = spawn(
   chrome,
@@ -43,6 +74,9 @@ const chromium = spawn(
     "--no-sandbox",
     "--disable-gpu",
     "--hide-scrollbars",
+    // A dedicated profile keeps the CDP port hermetic: an already-running browser
+    // with the default profile otherwise swallows the launch and the port never binds.
+    `--user-data-dir=${join(tmpdir(), `cubi-responsive-${process.pid}`)}`,
     `--remote-debugging-port=${port}`,
     "about:blank",
   ],

@@ -197,7 +197,12 @@ export function readProjectWorkspaceWindows(
       parsed.filter((value): value is string => typeof value === "string").slice(0, MAX_OPEN_WINDOWS),
     );
     if (!stored.length) return fallbackWindows;
-    return normalizeOpenWindows(stored);
+    // The tab order is the user's arrangement of the window set, so a project that
+    // keeps its own set must honour it too. Without this, reordering a tab writes
+    // the order to the shared keys while the per-project snapshot keeps the old
+    // sequence, and the first reload silently puts the tabs back.
+    const savedOrder = readWorkspaceWindowOrder(storage);
+    return applyWorkspaceWindowOrder(normalizeOpenWindows(stored), savedOrder);
   } catch {
     return fallbackWindows;
   }

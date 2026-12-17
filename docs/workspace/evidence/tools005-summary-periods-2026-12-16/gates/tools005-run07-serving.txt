@@ -1,0 +1,33 @@
+head=b902e66d14c05b04d463719273254cbc3e528a83
+dist_bundle_bytes=5633735 dist_bundle_sha256=b1322c8b5c7031efb622c5b61d9f56a2e282fe80f6e934edea3276baf1e8ee3c
+merge3_build_leg_sha256=b1322c8b5c7031efb622c5b61d9f56a2e282fe80f6e934edea3276baf1e8ee3c
+starting preview on 4297 with C:\Users\SAAM FF\AppData\Local/Temp/cubi-tools005-witness/tools005-run7-20261216-123225.sqlite3
+bash_pid=46954
+health={"activity_count": 560, "assistant": {"actions_enabled": false, "available_tools": [], "enabled": false, "provider_configured": false, "provider_environment_complete": false}, "capacity_segment_count": 93, "database": "C:\\Users\\SAAM FF\\AppData\\Local\\Temp\\cubi-tools005-witness\\tools005-run7-20261216-123225.sqlite3", "demo_data": true, "demo_project_count": 5, "mode": "local-full-stack-preview", "private_owner_login_enabled": false, "production": false, "project_count": 5, "public_demo": false, "rate_fact_count": 123, "read_only": false, "resource_count": 122, "seed_version": "cubi-preview-seed.v4", "session_count": 0, "status": "ok", "tenant_id": "cubi-preview-tenant", "wbs_node_count": 413, "web_root": "C:\\Users\\SAAM FF\\Documents\\GitHub\\cubi-util002c\\apps\\web"}
+preview_windows_pid=16292
+served_bytes=5633735 served_sha256=b1322c8b5c7031efb622c5b61d9f56a2e282fe80f6e934edea3276baf1e8ee3c
+styles_disk_sha256=c488e6672196f17d607e4bb3bd9a3ab2ac87505d4903f66ce903059750b31dc0 styles_served_sha256=c488e6672196f17d607e4bb3bd9a3ab2ac87505d4903f66ce903059750b31dc0 match=yes
+WITNESS_EXIT=0
+report_archived=yes
+run07_pngs=9
+55a8834c490e76fb25b21cae9f5b200b *S8-persian-section-and-dialog.png
+png_run06=10 png_run07=9 identical=1 differing=8
+differing_names=*S2-options-saved-read-back.png, *S3-dialog-states-marks-and-rule.png, *S4-run-stored-spreads.png, *S5-register-spreads-printed.png, *S6-both-boxes-marked-warning.png, *S6-both-marked-run-rows.png, *S7-cleared-boxes-keep-old-spreads.png, *S8-persian-section-and-dialog.png
+identical_names=*S1-options-summarization-section.png
+preview_stopped=refused (pid 16292 left running, no /F escalation)
+run7_done
+RUNNER_EXIT=0
+
+=== attribution ===
+leg_window_utc=2026-12-16T09:02:24.568Z .. 2026-12-16T09:04:37.866Z
+leg_end_source=tools005-run07-serving.txt.done mtime (written by the runner at leg end)
+attribution_appended_utc=2026-12-16T09:10:02.843Z (this line only; it does not alter the leg)
+bound_head=b902e66d1
+bound_head_full=b902e66d14c05b04d463719273254cbc3e528a83
+bound_tree=37e1546e768109864976942d951e36d2ca8b25f4
+head_committed_at=2026-12-16T12:05:58+03:30
+head_reflog_newest_entry=b902e66d1 HEAD@{2026-12-16 12:05:58 +0330}: commit (merge): TOOLS-005: merge main (ADM-005 Exception Site List
+head_reflog_entries_after_this_commit=0
+tracked_files_differing_from_HEAD_at_bind=docs/workspace/evidence/tools005-summary-periods-2026-12-16/ci/actions-census.json, docs/workspace/evidence/tools005-summary-periods-2026-12-16/summary.md
+tracked_changes_inside_this_window=none
+window_delta=none; the leg ran on exactly the bound tree

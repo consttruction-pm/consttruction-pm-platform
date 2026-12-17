@@ -1,0 +1,19 @@
+ram_controls head=98a1efb56e90d6750abadb2429c9d511e66d8033 at=2026-12-17T19:30:21Z src=tools/assistant-ram-sensitivity.sh fixtures=C:/Users/SAAM FF/Documents/GitHub/cubi-migration-reconciliation/logs/ram-sensitivity.log
+control=assignment_form old_form_rc=127 old_form_var=UNSET old_form_output=docs/workspace/evidence/assistant-native-browser-witness-2026-12-17/tools/assistant-ram-controls.sh: line 44: RAM_SENS_ctl_SUMMARY=7 passed in 1.0s: command not found printf_v_var=SET
+control=assignment_form verdict=CONFIRMED the bug leaves the variable unset and the fix sets it
+block_extract lines=42 counts_guard=1 duration_guard=1 pass_line=1 out=logs/ram-sens-compare-block.sh
+fixtures high_tally=[78 passed, 188 skipped in 59.18s] high_duration=63s high_free=2.52 low_tally=[78 passed, 188 skipped in 54.86s] low_duration=58s low_free=1.78
+control=block_unset exit=68   replay: RAM_SENS_REFUSED counts_missing high=[unset] low=[unset]
+control=block_unset verdict=REFUSED_AS_EXPECTED (exit 68 counts_missing)
+control=block_no_duration exit=69   replay: RAM_SENS_REFUSED duration_missing high=[na] low=[58]
+control=block_no_duration verdict=REFUSED_AS_EXPECTED (exit 69 duration_missing)
+control=block_replay exit=0 pass_line=  replay: RAM_SENS_VERDICT=PASS identical counts (78 passed, 188 skipped, no failures) at free_gb=2.52 and free_gb=1.78; low pass inside the 1.45-1.95 window: yes; durations 63s vs 58s; the lowered threshold gates start time, not results
+control=block_replay verdict=NON_VACUOUS the PASS line carries the tallies it was handed
+control=block_differ exit=66 verdict=RAM_SENS_VERDICT=REFUSED
+control=block_differ verdict=REFUSED_AS_EXPECTED
+control=mutants built counts_mutant_lines=39 duration_mutant_lines=39 (block 42 lines)
+control=mutant_counts exit=0 line=RAM_SENS_VERDICT=PASS identical counts (0 passed, 0 skipped, no failures) at free_gb=2.52 and free_gb=1.78; low pass ins
+control=mutant_counts verdict=FALSIFIED_WITHOUT_GUARD tally-less state passes with fabricated zeros
+control=mutant_duration exit=0 line=RAM_SENS_VERDICT=PASS identical counts (78 passed, 188 skipped, no failures) at free_gb=2.52 and free_gb=1.78; low pass 
+control=mutant_duration verdict=FALSIFIED_WITHOUT_GUARD unassigned elapsed time passes with the counts guard intact
+RAM_CONTROL_VERDICT=PASS unset_refused=68 duration_refused=69 replay_green=0 differ_refused=66 counts_mutant=PASS duration_mutant=PASS

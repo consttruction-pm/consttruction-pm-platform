@@ -218,10 +218,31 @@ export class FetchApiTransport implements ApiTransport {
         ),
         signal: controller.signal,
       });
-      const payload = await response.json().catch(() => null);
+      // A 2xx body that will not parse is not a successful typed read: reporting
+      // `data: null` where the type says T makes the first field access crash.
+      // It is surfaced as a retryable client error instead.
+      let parsed: unknown = null;
+      let unparseable = false;
+      try {
+        parsed = await response.json();
+      } catch {
+        unparseable = response.status !== 204;
+      }
 
+      if (response.ok && !unparseable) {
+        return { ok: true, data: parsed as T };
+      }
+      const payload = (parsed ?? {}) as Record<string, unknown>;
       if (response.ok) {
-        return { ok: true, data: payload as T };
+        return {
+          ok: false,
+          error: {
+            code: "API_RESPONSE_UNPARSEABLE",
+            retryable: true,
+            message_key: "error.api",
+            available_actions: [],
+          },
+        };
       }
 
       return {

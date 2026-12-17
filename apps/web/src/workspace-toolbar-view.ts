@@ -257,6 +257,13 @@ function menuItem(
     disabled?: boolean;
     dataset?: Record<string, string>;
     hint?: string;
+    /**
+     * Why a row is greyed. The audit rule the workspace follows everywhere (the
+     * activity shortcut menu, the shell's menu bar, the rail's disabled buttons) is
+     * that a disabled command states its condition; a bare grey row is scored as an
+     * unexplained dead control. Rendered as the native tooltip, like the portal menu.
+     */
+    reason?: string;
     separatorBefore?: boolean;
   } = {},
 ): string {
@@ -264,8 +271,10 @@ function menuItem(
     .map(([key, value]) => ` data-${escapeHtml(key)}="${escapeHtml(value)}"`)
     .join("");
   const check = options.checked === undefined ? "" : `<span class="cp-tool-menu-check" aria-hidden="true">${options.checked ? "✓" : ""}</span>`;
-  return `${options.separatorBefore ? '<div class="cp-tool-menu-separator" role="separator"></div>' : ""}<button type="button" class="cp-tool-menu-item${options.checked ? " is-checked" : ""}" role="${options.checked === undefined ? "menuitem" : "menuitemcheckbox"}"${options.checked === undefined ? "" : ` aria-checked="${options.checked}"`} data-tool-menu-action="${escapeHtml(action)}"${options.key ? ` data-tool-focus-key="${escapeHtml(options.key)}"` : ""}${attrs}${options.disabled ? ' disabled aria-disabled="true"' : ""}>
-    ${check}<span class="cp-tool-menu-label">${escapeHtml(label)}</span>${options.hint ? `<span class="cp-tool-menu-hint">${escapeHtml(options.hint)}</span>` : ""}
+  const title = options.reason ?? options.hint ?? "";
+  const hint = options.reason && options.disabled ? options.reason : options.hint;
+  return `${options.separatorBefore ? '<div class="cp-tool-menu-separator" role="separator"></div>' : ""}<button type="button" class="cp-tool-menu-item${options.checked ? " is-checked" : ""}${options.disabled ? " is-disabled" : ""}" role="${options.checked === undefined ? "menuitem" : "menuitemcheckbox"}"${options.checked === undefined ? "" : ` aria-checked="${options.checked}"`} data-tool-menu-action="${escapeHtml(action)}"${options.key ? ` data-tool-focus-key="${escapeHtml(options.key)}"` : ""}${attrs}${title ? ` title="${escapeHtml(title)}"` : ""}${options.disabled ? ' disabled aria-disabled="true"' : ""}>
+    ${check}<span class="cp-tool-menu-label">${escapeHtml(label)}</span>${hint ? `<span class="cp-tool-menu-hint">${escapeHtml(hint)}</span>` : ""}
   </button>`;
 }
 
@@ -312,6 +321,7 @@ function addRemoveContent(session: ToolbarRailSession, family: ToolbarFamilyStat
           key: `cmd:${command.id}`,
           checked,
           disabled: blocked,
+          reason: blocked ? tr(session, "The administrator role is required for this button.", "این دکمه نقش مدیر می‌خواهد.") : undefined,
           dataset: { "tool-command": command.id, "tool-family": family.id },
         },
       ));
@@ -384,8 +394,8 @@ function buttonContent(
   const actions = command.actions ?? ["move", "hide", "rename", "style", "group", "reset"];
   const parts: string[] = [`${menuHeading(`${label} — ${familyName(family, session)}`)}`];
   if (actions.includes("move")) {
-    parts.push(menuItem(tr(session, "Move Up", "انتقال به بالا"), "move-button", { key: "move-up", disabled: index <= 0, dataset: { "tool-command": command.id, "tool-family": family.id, "tool-direction": "-1" } }));
-    parts.push(menuItem(tr(session, "Move Down", "انتقال به پایین"), "move-button", { key: "move-down", disabled: index < 0 || index >= family.buttons.length - 1, dataset: { "tool-command": command.id, "tool-family": family.id, "tool-direction": "1" } }));
+    parts.push(menuItem(tr(session, "Move Up", "انتقال به بالا"), "move-button", { key: "move-up", disabled: index <= 0, reason: index <= 0 ? tr(session, "This is the first button on the toolbar.", "این نخستین دکمهٔ نوار ابزار است.") : undefined, dataset: { "tool-command": command.id, "tool-family": family.id, "tool-direction": "-1" } }));
+    parts.push(menuItem(tr(session, "Move Down", "انتقال به پایین"), "move-button", { key: "move-down", disabled: index < 0 || index >= family.buttons.length - 1, reason: index >= family.buttons.length - 1 ? tr(session, "This is the last button on the toolbar.", "این آخرین دکمهٔ نوار ابزار است.") : undefined, dataset: { "tool-command": command.id, "tool-family": family.id, "tool-direction": "1" } }));
     parts.push(menuHeading(tr(session, "Move to toolbar", "انتقال به نوار ابزار")));
     for (const target of session.config.families) {
       if (target.id === family.id) continue;
@@ -396,6 +406,9 @@ function buttonContent(
         {
           key: `move:${target.id}`,
           disabled: !commandSupported,
+          // A button moves only to a toolbar that carries its command; the registry
+          // (workspace-toolbar-registry.ts, command.families) is the single source.
+          reason: commandSupported ? undefined : tr(session, "This button belongs to another toolbar's commands.", "این دکمه در فرمان‌های این نوار ابزار تعریف نشده است."),
           dataset: { "tool-command": command.id, "tool-family": family.id, "tool-target": target.id },
         },
       ));

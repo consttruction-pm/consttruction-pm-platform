@@ -1,0 +1,14 @@
+head=15431cb6aac0cfead1d32e66bf8f8a56b3e7df07
+dist_bundle_bytes=5633735 dist_bundle_sha256=370134c40a5bd20f2d562886b553e7ac5ae40873c9e1e298a4d90f6eb8e05ca9
+merge4_build_leg_sha256=370134c40a5bd20f2d562886b553e7ac5ae40873c9e1e298a4d90f6eb8e05ca9
+starting preview on 4301 with C:\Users\SAAM FF\AppData\Local/Temp/cubi-tools005-witness/tools005-run8b-20261216-184146.sqlite3
+bash_pid=16133
+health={"activity_count": 560, "assistant": {"actions_enabled": false, "available_tools": [], "enabled": false, "provider_configured": false, "provider_environment_complete": false}, "capacity_segment_count": 93, "database": "C:\\Users\\SAAM FF\\AppData\\Local\\Temp\\cubi-tools005-witness\\tools005-run8b-20261216-184146.sqlite3", "demo_data": true, "demo_project_count": 5, "mode": "local-full-stack-preview", "private_owner_login_enabled": false, "production": false, "project_count": 5, "public_demo": false, "rate_fact_count": 123, "read_only": false, "resource_count": 122, "seed_version": "cubi-preview-seed.v4", "session_count": 0, "status": "ok", "tenant_id": "cubi-preview-tenant", "wbs_node_count": 413, "web_root": "C:\\Users\\SAAM FF\\Documents\\GitHub\\cubi-util002c\\apps\\web"}
+HEALTH_DB_IS_NOT_THIS_ATTEMPT refusing to witness another attempts preview
+  this_attempt_db=C:\Users\SAAM FF\AppData\Local/Temp/cubi-tools005-witness/tools005-run8b-20261216-184146.sqlite3
+  health_says= "database": "C:\\Users\\SAAM FF\\AppData\\Local\\Temp\\cubi-tools005-witness\\tools005-run8b-20261216-184146.sqlite3"
+
+# kept as the record of an instrument bug, not a result: the refusal string is correct, the comparison that
+# produced it was wrong (JSON escapes backslashes, this_attempt_db does not), and the health_says line two lines
+# above shows the preview was in fact this attempts own database. Fixed in tools/tools005-run08.sh; the run that
+# used the fix is attempt C.

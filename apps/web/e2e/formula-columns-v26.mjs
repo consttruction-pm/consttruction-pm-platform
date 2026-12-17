@@ -23,7 +23,7 @@
 import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { Page, launchChrome, waitForHttp, artifactsDir, gitHead } from "./preview-e2e.mjs";
+import { Page, launchChrome, waitForHttp, artifactsDir, gitHead, pinWorkspaceLanguage } from "./preview-e2e.mjs";
 
 const baseUrl = process.env.CUBI_PREVIEW_URL || "http://127.0.0.1:4184";
 const evidenceDate = process.env.CUBI_EVIDENCE_DATE || "2026-11-13";
@@ -347,6 +347,12 @@ async function main() {
     await sleep(400);
     await openWorkspace(page, "Planner");
     await page.waitForSelector("#cp-formula-editor [data-formula-form]", "formula editor form");
+
+    /* Locale pin through the shared harness helper: the preview baseline renders Persian while this
+       suite asserts the English catalog strings (test-side:unpinned-locale), and the spec defines no
+       local setLanguage. pinWorkspaceLanguage drives select[data-workspace-language] and throws if
+       the product does not accept the locale, so a green run here is not a silent skip. */
+    await pinWorkspaceLanguage(page, "en");
 
     await scenario("01", "A planner sees the authoritative validation form and the save lifecycle", async () => {
       const state = await page.evaluate(panelState);

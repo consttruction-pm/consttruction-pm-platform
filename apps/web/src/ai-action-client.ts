@@ -48,7 +48,7 @@ export type AIAssistantHistoryMessage = Readonly<{
 
 export type AIAssistantTurn = Readonly<{
   contract_version: "ai-assistant-turn.v1";
-  kind: "message" | "clarification" | "action_proposal";
+  kind: "message" | "clarification" | "action_proposal" | "answer";
   message: string;
   proposal: AIActionProposal | null;
 }>;
@@ -189,7 +189,7 @@ export class AIActionClient {
     const value = result.data;
     if (!isRecord(value) || value.contract_version !== "ai-assistant-turn.v1" ||
         typeof value.kind !== "string" ||
-        !["message", "clarification", "action_proposal"].includes(value.kind) ||
+        !["message", "clarification", "action_proposal", "answer"].includes(value.kind) ||
         typeof value.message !== "string" ||
         !value.message.trim() ||
         value.message.length > 4000 ||
@@ -203,7 +203,10 @@ export class AIActionClient {
       if (!proposal) return invalidResponse<AIAssistantTurn>();
     }
     const kind = value.kind as AIAssistantTurn["kind"];
-    if ((kind === "action_proposal") !== (proposal !== null)) {
+    // A pending approval and an answered read both carry their record; a plain
+    // reply or clarification never does.
+    const carriesProposal = kind === "action_proposal" || kind === "answer";
+    if (carriesProposal !== (proposal !== null)) {
       return invalidResponse<AIAssistantTurn>();
     }
     return {

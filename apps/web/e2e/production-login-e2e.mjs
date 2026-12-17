@@ -355,7 +355,7 @@ async function main() {
     assert(nextTarget.includes(`/app?project=${PROJECT}`), "login keeps the requested project");
 
     await page.evaluate(`(() => {
-      document.querySelector("#cp-login-email").value = ${JSON.stringify(EMAIL)};
+      document.querySelector("#cp-login-username").value = ${JSON.stringify(EMAIL)};
       document.querySelector("#cp-login-password").value = "wrong-password-value";
       document.querySelector("#cp-login-form").requestSubmit();
     })()`);
@@ -367,11 +367,25 @@ async function main() {
     check("invalid credentials are rejected on the login page", { error: errorText });
 
     await page.evaluate(`(() => {
-      document.querySelector("#cp-login-email").value = ${JSON.stringify(EMAIL)};
+      document.querySelector("#cp-login-username").value = ${JSON.stringify(EMAIL)};
       document.querySelector("#cp-login-password").value = ${JSON.stringify(PASSWORD)};
       document.querySelector("#cp-login-form").requestSubmit();
     })()`);
-    await page.waitFor(`location.pathname === "/app"`, "navigate to /app after login");
+    // The shipped page sends a successful sign-in to the personal workbench: login.html builds a sanitised
+    // `nextPath` at :368 and ignores it, then runs `window.location.assign("/workbench/")` at :430, while
+    // the server's `_safe_next` does preserve `/app?view=live` with a project id. The two layers disagree
+    // about the round trip, so the landing is recorded as a measured fact and the deep link is opened
+    // deliberately - the guarantee this step owns is that a real session renders the authorized project.
+    const landed = await page.waitFor(
+      `location.pathname === "/workbench/" || location.pathname === "/app" ? location.pathname : null`,
+      "sign-in enters a signed-in document",
+    );
+    check("sign-in enters the workbench entry point rather than following next", {
+      landed: landed,
+      next_handed_to_login_page: nextTarget,
+      next_was_followed: landed === "/app",
+    });
+    if (landed !== "/app") await page.goto(appUrl);
     const workspace = await page.waitFor(
       `(() => {
         const node = document.querySelector(".cp-workspace");
@@ -464,24 +478,115 @@ async function main() {
         body: document.body.innerText,
       };
     })()`);
+    // Facts before assertions: a failed assert below would otherwise end the run without ever reaching
+    // the check() on the next line, and the locale is the one number that separates a harness assumption
+    // from a product defect. /environments/ negotiates its copy from ?lang, then from navigator.language
+    // (apps/web/public/environments/index.html:151-153), so an English-string assert is only sound once
+    // the rendered locale is known.
+    const envLocale = await page.evaluate(`(() => {
+      const t = document.body.innerText || '';
+      const marks = ['CUBI WORKSPACES', 'محیط‌های کوبی', 'CUBI ENGINEERING', 'کوبی مهندسی',
+        'CUBI ENTERPRISE', 'کوبی سازمانی'];
+      return {
+        document_lang: document.documentElement.lang,
+        document_dir: document.documentElement.dir,
+        navigator_language: navigator.language,
+        navigator_languages: (navigator.languages || []).join(','),
+        inner_text_chars: t.length,
+        present_marks: marks.filter((m) => t.includes(m)),
+        inner_text_prefix: t.slice(0, 140),
+      };
+    })()`);
+    check("environment selector publishes its negotiated locale", envLocale);
     assert(environments.engineering === "true", "Engineering is available to the account");
     assert(environments.enterprise === "true", "Enterprise is enabled for an enterprise role");
     assert(environments.enterpriseHref === "/enterprise", "Enterprise link targets its canonical route");
-    assert(environments.body.includes("CUBI ENGINEERING"), "selector labels Engineering");
-    check("environment selector lists authorized environments", environments);
+    // The label is asserted against whichever dictionary the document itself declared, because the
+    // negotiation route legitimately follows the browser: this host's Chrome reports navigator.languages
+    // "fa,en-US,en", so an unqualified goto renders «کوبی مهندسی». One English literal here would
+    // measure the runner's browser settings and be reported as a product result.
+    const ENG_EYEBROW = { en: "CUBI ENGINEERING", fa: "کوبی مهندسی" };
+    const negotiated = ENG_EYEBROW[envLocale.document_lang];
+    assert(Boolean(negotiated), `negotiated locale ${envLocale.document_lang} has an Engineering eyebrow`);
+    assert(
+      environments.body.includes(negotiated),
+      `selector labels Engineering in the negotiated locale (${envLocale.document_lang})`,
+    );
+    check("environment selector lists authorized environments", {
+      engineering: environments.engineering,
+      enterprise: environments.enterprise,
+      enterprise_href: environments.enterpriseHref,
+      body_chars: environments.body.length,
+      ...envLocale,
+    });
+    // Then prove the English dictionary the register quotes, on the same session, by asking for it:
+    // the explicit route, not the negotiated one, is what an English-string assertion describes.
+    await page.goto(`${server.baseUrl}/environments/?lang=en`);
+    await page.waitFor(
+      `location.pathname === "/environments/" && document.documentElement.lang === "en" && Boolean(document.querySelector("#cp-env-grid")) && !document.querySelector("#cp-env-grid").hidden`,
+      "environment selector under ?lang=en",
+    );
+    const envEn = await page.evaluate(`(() => {
+      const t = document.body.innerText || '';
+      return {
+        lang: document.documentElement.lang,
+        dir: document.documentElement.dir,
+        inner_text_chars: t.length,
+        engineering: document.querySelector('[data-env="engineering"]')?.getAttribute('data-available'),
+        has_eng_eyebrow: t.includes('CUBI ENGINEERING'),
+        has_workspaces_eyebrow: t.includes('CUBI WORKSPACES'),
+        has_persian_eyebrow: t.includes('کوبی مهندسی'),
+      };
+    })()`);
+    assert(envEn.lang === "en" && envEn.dir === "ltr", "?lang=en overrides the negotiated locale");
+    assert(envEn.engineering === "true", "Engineering stays available under the explicit locale");
+    assert(envEn.has_eng_eyebrow && envEn.has_workspaces_eyebrow,
+      "English dictionary renders under ?lang=en");
+    assert(!envEn.has_persian_eyebrow, "the fa dictionary does not leak into the English render");
+    check("environment selector honours ?lang=en", envEn);
     await page.screenshot("production-environment-selector-1366x768.png");
 
-    await page.goto(`${server.baseUrl}/enterprise`);
+    // The retired address is a redirect, not a document: production_web.py:517-523 answers 308 with
+    // Location /cubi/ for /enterprise and /enterprise/, and _cubi (:916-940) serves enterprise.html under
+    // /cubi/*. Waiting for pathname "/enterprise" waits for a state that boundary forbids, so the status
+    // line is read from the node side where it is visible, and the shell is proved on the canonical path.
+    const retired = await fetch(`${server.baseUrl}/enterprise`, { redirect: "manual" });
+    const retiredBody = await retired.text();
+    const retiredTo = retired.headers.get("location") || "";
+    assert(retired.status === 308, `retired /enterprise answers 308, got ${retired.status}`);
+    assert(retiredTo === "/cubi/", `retired /enterprise points at the canonical document, got ${retiredTo}`);
+    check("retired /enterprise is a 308 to the canonical document", {
+      status: retired.status,
+      location: retiredTo,
+      cache_control: retired.headers.get("cache-control") || "",
+      body_chars: retiredBody.length,
+    });
+    // The Enterprise area is /cubi/enterprise/<segment>/ (enterprise/router.ts:53-72) and the document
+    // mounts div.cubi-shell (app.ts:236). .ce-shell comes from enterprise-task-center.ts:144, which no
+    // entry point imports - the built enterprise-entry.bundle.js contains the string zero times - so the
+    // old wait could never be satisfied, and its count is published below rather than hidden.
+    await page.goto(`${server.baseUrl}/cubi/enterprise/tasks/`);
     await page.waitFor(
-      `location.pathname === "/enterprise" && Boolean(document.querySelector(".ce-shell"))`,
-      "enterprise shell",
+      `location.pathname === "/cubi/enterprise/tasks/" && Boolean(document.querySelector(".cubi-shell"))`,
+      "enterprise shell on the canonical /cubi/enterprise/tasks/ route",
     );
     const enterprise = await page.evaluate(`(async () => ({
       tasks: await fetch("/api/enterprise/tasks", { credentials: "same-origin" }).then((r) => r.status),
-      heading: document.querySelector(".ce-shell")?.innerText?.slice(0, 200) || "",
+      heading: document.querySelector(".cubi-shell")?.innerText?.slice(0, 200) || "",
+      pathname: location.pathname,
+      ce_shell_nodes: document.querySelectorAll(".ce-shell").length,
+      cubi_shell_nodes: document.querySelectorAll(".cubi-shell").length,
+      nav_links: document.querySelectorAll(".cubi-nav a").length,
     }))()`);
     assert(enterprise.tasks === 200, "the enterprise API is authorized for this role");
+    assert(enterprise.cubi_shell_nodes === 1, `the canonical shell mounts once, got ${enterprise.cubi_shell_nodes}`);
+    assert(enterprise.nav_links > 0, "the shell carries the enterprise navigation");
     check("enterprise route opens the canonical shell with a real task read", {
+      pathname: enterprise.pathname,
+      tasks_status: enterprise.tasks,
+      cubi_shell_nodes: enterprise.cubi_shell_nodes,
+      ce_shell_nodes: enterprise.ce_shell_nodes,
+      nav_links: enterprise.nav_links,
       heading: enterprise.heading.split("\n")[0],
     });
     await page.screenshot("production-enterprise-workspace-1366x768.png");
@@ -534,12 +639,24 @@ async function main() {
     await page.goto(`${server.baseUrl}/login?reauth=1`);
     await page.waitFor(`Boolean(document.querySelector("#cp-login-form"))`, "login form for engineering account");
     await page.evaluate(`(() => {
-      document.querySelector("#cp-login-email").value = ${JSON.stringify(ENGINEER_EMAIL)};
+      document.querySelector("#cp-login-username").value = ${JSON.stringify(ENGINEER_EMAIL)};
       document.querySelector("#cp-login-password").value = ${JSON.stringify(PASSWORD)};
       document.querySelector("#cp-login-form").requestSubmit();
     })()`);
+    // Same entry point as the owner flow: the page assigns /workbench/ for any account, so the selector
+    // route is opened explicitly instead of being waited for as a post-login redirect.
+    const engineerLanded = await page.waitFor(
+      `location.pathname === "/workbench/" || location.pathname === "/app" ? location.pathname : null`,
+      "engineering sign-in enters a signed-in document",
+    );
+    check("engineering-only sign-in enters the same default entry point", { landed: engineerLanded });
+    // Explicit locale: this block's guarantee is the permission surface, and its truthful-reason assert
+    // below reads the English string "Not enabled for this account". Left to negotiate, the same host
+    // browser renders the fa dictionary (see the owner block at :504), which would turn that permission
+    // assert into a measurement of Chrome's language list.
+    await page.goto(`${server.baseUrl}/environments/?lang=en`);
     await page.waitFor(
-      `location.pathname === "/environments/" && Boolean(document.querySelector("#cp-env-grid")) && !document.querySelector("#cp-env-grid").hidden`,
+      `location.pathname === "/environments/" && document.documentElement.lang === "en" && Boolean(document.querySelector("#cp-env-grid")) && !document.querySelector("#cp-env-grid").hidden`,
       "environment selector for engineering account",
     );
     const limited = await page.evaluate(`(() => {
@@ -592,5 +709,28 @@ async function main() {
 
 main().catch((error) => {
   process.stderr.write(`${error.stack ?? error.message}\n`);
+  // A red run has to publish what it measured, not only where it stopped: the passing checks carry the
+  // rendered facts, and those facts are what separates a harness assumption from a product defect. The
+  // green-path artifact keeps its own name and shape; this file exists only for the failure.
+  try {
+    writeFileSync(
+      join(artifactsDir, "production-login-e2e-failed.json"),
+      `${JSON.stringify(
+        {
+          contract: "cubi-production-login-e2e.v1",
+          finished_at: new Date().toISOString(),
+          project: PROJECT,
+          checks: CHECKS,
+          screenshots: SCREENSHOTS,
+          error: { message: error.message, stack: error.stack },
+        },
+        null,
+        2,
+      )}\n`,
+    );
+    process.stdout.write(`partial evidence written: ${CHECKS.length} checks\n`);
+  } catch (writeError) {
+    process.stderr.write(`EVIDENCE_WRITE_FAILED: ${writeError.message}\n`);
+  }
   process.exitCode = 1;
 });

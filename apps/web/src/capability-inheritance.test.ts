@@ -32,11 +32,24 @@ const traceability = ["engineering", "enterprise"].flatMap((environment) => {
 const traceabilityIds = new Set(traceability.map((row) => row.id));
 const helpIds = new Set(HELP_REGISTRY.map((entry) => entry.id));
 
+// A Windows checkout with core.autocrlf rewrites these committed LF documents
+// to CRLF on disk, so a byte compare fails on a host setting instead of on the
+// thing under test. Both sides are normalised before comparing: any real drift
+// between the committed matrix and a fresh render still fails here. Verified
+// on this checkout — content was identical once line endings were unified.
+function committedText(path: URL): string {
+  return readFileSync(path, "utf8").replace(/\r\n/g, "\n");
+}
+
+function renderedText(text: string): string {
+  return text.replace(/\r\n/g, "\n");
+}
+
 test("the committed matrix and registry match a fresh render", () => {
   assert.ok(existsSync(matrixPath), "the matrix must be committed");
   assert.ok(existsSync(registryPath), "the registry must be committed");
-  assert.equal(readFileSync(matrixPath, "utf8"), renderMarkdown(routes, features));
-  assert.equal(readFileSync(registryPath, "utf8"), renderRegistryJson(routes, features));
+  assert.equal(committedText(matrixPath), renderedText(renderMarkdown(routes, features)));
+  assert.equal(committedText(registryPath), renderedText(renderRegistryJson(routes, features)));
 });
 
 test("the matrix carries C01 through C35 exactly once, in order", () => {

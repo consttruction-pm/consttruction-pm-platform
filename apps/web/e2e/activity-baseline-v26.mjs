@@ -16,7 +16,7 @@
 import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { Page, launchChrome, waitForHttp, artifactsDir, gitHead } from "./preview-e2e.mjs";
+import { Page, launchChrome, waitForHttp, artifactsDir, gitHead, pinWorkspaceLanguage } from "./preview-e2e.mjs";
 
 const baseUrl = process.env.CUBI_PREVIEW_URL || "http://127.0.0.1:4198";
 const evidenceDate = process.env.CUBI_EVIDENCE_DATE || "2026-11-14";
@@ -27,6 +27,11 @@ mkdirSync(outDir, { recursive: true });
 mkdirSync(evidenceDir, { recursive: true });
 
 const PROJECT_ID = "preview-rps-01";
+
+/* The browser must be released on the failure path too: chrome.stop() used to sit at the end of main(),
+   so a WAIT_TIMEOUT left Chrome and the CDP socket open and the spec ran until the runner cap (exit 124
+   in docs/qa/tools/v26-help-parity-audit/logs/localewave7-activity-baseline-v26.log) instead of reporting. */
+const harness = { chrome: null, page: null };
 const BASELINE_ID = "BL-E2E-P6";
 const BASELINE_NAME = "E2E primary baseline";
 
@@ -66,21 +71,36 @@ async function openProject(page) {
   // The demo session cookie survives navigations. On a repeat visit the login
   // page shows the signed-in variant without role buttons, so only pick a role
   // when the persona cards are actually rendered.
-  await page.navigate(`${baseUrl}/preview/login`, null, "login");
-  const needsLogin = await page.evaluate(`Boolean(document.querySelector('button[name="role"][value="admin"]'))`);
-  if (needsLogin) {
-    step("choose admin role");
-    await page.click('button[name="role"][value="admin"]');
-  } else {
-    step("session exists, open workspace");
-    await page.navigate(`${baseUrl}/app?view=live`, null, "workspace");
+  //
+  // The role has to be an Engineering one: POST /preview/login with role=admin answers
+  // 303 → /workbench/, where no [data-project-id] card is ever painted, so the waits below could not be
+  // satisfied (localewave8: WAIT_TIMEOUT: project selection). Verified against the local preview with a
+  // cookie jar: role=admin → redirect_url http://127.0.0.1:4700/workbench/, role=planner → the /app shell
+  // with the project cards. planner is the write role the other Engineering specs use for baselines.
+  await page.navigate(`${baseUrl}/preview/login?next=%2Fapp%3Fproject%3D${PROJECT_ID}%26view%3Dlive`, null, "login");
+  const needsLogin = await page.evaluate(`Boolean(document.querySelector('button[name="role"][value="planner"]'))`);
+  if (!needsLogin) {
+    /* A live session goes straight to the workspace: /app?view=live re-opens the current project and
+       never paints the project cards, so the selector wait below could not be satisfied
+       (WAIT_TIMEOUT: project selection). The canonical engineering deep link carries the project,
+       which is exactly the state the rest of the spec needs. */
+    step("session exists, open project directly");
+    await page.navigate(`${baseUrl}/app?project=${PROJECT_ID}&view=live`, "#cp-activity-grid tbody tr[data-activity-id]", "workspace");
+    // The screenshots are named -en- and the Summary panel is asserted against the English row
+    // label "Baseline"; the preview defaults to Persian, so the locale has to be pinned here.
+    await pinWorkspaceLanguage(page, "en");
+    step("project ready");
+    return;
   }
+  step("choose planner role");
+  await page.click('button[name="role"][value="planner"]');
   step("wait project selection");
   await page.waitForSelector(`[data-project-id="${PROJECT_ID}"]`, "project selection");
   step("click project");
   await page.click(`[data-project-id="${PROJECT_ID}"]`);
   step("wait activity rows");
   await page.waitForSelector("#cp-activity-grid tbody tr[data-activity-id]", "activity rows");
+  await pinWorkspaceLanguage(page, "en");
   await sleep(1600);
   step("project ready");
 }
@@ -116,10 +136,37 @@ function geometry(page) {
   })()`);
 }
 
+/* The stored baseline reaches the chart asynchronously after the first paint:
+   main.ts:5039 fires loadActiveProjectBaseline on project open, which needs two
+   round trips (GET /p6/baselines, then GET /p6/baselines/{id}/activities) before
+   applyBaselineDateFacts (workspace-model.ts:1007) projects the stored windows into
+   the cells the Gantt draws (workspace-view.ts:5733). Reading the geometry once, on the
+   row-selector wait, measured an un-rendered chart: localewave11 reported "the Gantt did
+   not draw the stored baseline bars" with toggle.disabled=true, while the same baseline
+   paints all 13 bars when the load is allowed to finish (e2e/probe-baseline-bars.mjs).
+   The poll waits for the documented end state; the assertions below still check it
+   strictly, so a product regression still fails - only the race is removed. */
+async function settledGeometry(page, predicate, label, budgetMs = 15000) {
+  const deadline = Date.now() + budgetMs;
+  let state = await geometry(page);
+  let waited = 0;
+  while (Date.now() < deadline && !predicate(state)) {
+    await sleep(400);
+    waited += 400;
+    state = await geometry(page);
+  }
+  if (process.env.CUBI_E2E_TRACE === "1") {
+    console.error(`[settle] ${label}: ${waited}ms bars=${state.bars.length} disabled=${state.toggle?.disabled}`);
+  }
+  return { state, waited };
+}
+
 async function main() {
   await waitForHttp(`${baseUrl}/preview/health`, 20000);
   const chrome = await launchChrome();
   const page = new Page(chrome.cdp);
+  harness.chrome = chrome;
+  harness.page = page;
   await page.initialize();
   page.cdp.on("Runtime.exceptionThrown", (params) => {
     report.exceptions.push(params.exceptionDetails?.exception?.description ?? params.exceptionDetails?.text ?? "unknown exception");
@@ -191,7 +238,13 @@ async function main() {
 
   // Reopen the project so the Gantt loader reads the new baseline on open.
   await openProject(page);
-  report.afterReload = await geometry(page);
+  const reloaded = await settledGeometry(
+    page,
+    (state) => state.bars.length === compared.rows.length && state.toggle?.disabled === false,
+    "baseline bars after capture",
+  );
+  report.afterReload = reloaded.state;
+  report.baselineLoadWaitMs = reloaded.waited;
   assert(report.afterReload.bars.length > 0, "the Gantt did not draw the stored baseline bars");
   assert(report.afterReload.bars.length === compared.rows.length, `expected ${compared.rows.length} baseline bars, got ${report.afterReload.bars.length}`);
   assert(report.afterReload.status.includes(BASELINE_NAME), `status bar does not name the current baseline: ${report.afterReload.status}`);
@@ -246,9 +299,19 @@ async function main() {
 
   await openProject(page);
   step("project reopened after save");
-  const afterToggleReload = await geometry(page);
+  /* Wait until the stored baseline is loaded again (the toggle becomes available only
+     once the server windows reach the cells), then check the saved layout kept it hidden.
+     Asserting zero bars on an unloaded chart would pass for the wrong reason. */
+  const afterToggleReloadSettle = await settledGeometry(
+    page,
+    (state) => state.toggle?.disabled === false,
+    "baseline facts with bars hidden",
+  );
+  const afterToggleReload = afterToggleReloadSettle.state;
   step("geometry after toggle reload");
   report.toggle.afterReloadBars = afterToggleReload.bars.length;
+  report.toggle.afterReloadWaitMs = afterToggleReloadSettle.waited;
+  assert(afterToggleReload.toggle?.disabled === false, `the saved layout lost the stored baseline: ${JSON.stringify(afterToggleReload.toggle)}`);
   assert(afterToggleReload.bars.length === 0, "the saved layout did not keep baseline bars hidden after reload");
 
   // The toggle only exists inside the open dialog; reopen it to read the
@@ -272,7 +335,12 @@ async function main() {
   })()`);
   await page.evaluate(`(() => { document.querySelector("[data-layout-options-close]")?.click(); return true; })()`);
   await sleep(1200);
-  const restored = await geometry(page);
+  const restoredSettle = await settledGeometry(
+    page,
+    (state) => state.bars.length === report.afterReload.bars.length,
+    "baseline bars after restoring the toggle",
+  );
+  const restored = restoredSettle.state;
   assert(restored.bars.length === report.afterReload.bars.length, "restoring the toggle did not redraw the stored baseline bars");
   await captureState(page, "baseline-restored-en-1366");
 
@@ -303,6 +371,13 @@ async function main() {
 }
 
 main().catch(async (error) => {
+  try {
+    harness.page?.cdp?.close();
+    harness.chrome?.cdp?.close();
+    await harness.chrome?.stop?.();
+  } catch {
+    // The run is already failing; cleanup must not hide the real error.
+  }
   report.error = error instanceof Error ? error.message : String(error);
   try {
     writeFileSync(join(outDir, "report.json"), JSON.stringify(report, null, 2));

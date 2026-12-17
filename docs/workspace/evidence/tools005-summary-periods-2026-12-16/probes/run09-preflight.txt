@@ -1,0 +1,8 @@
+driver_scenarios=8
+client_sources=201 py_files=582
+attr_selectors=41 missing_in_client_source=0
+id_selectors=1 missing_in_client_source=0
+api_routes=1 missing_in_python=0
+bundle_disk_sha256=adc18fe21089f05aae7ca725… bundle_bytes=5635316
+gate_recorded_sha256=adc18fe21089f05aae7ca725… bundle_matches_gate_build=yes
+preflight_verdict=clear

@@ -1,0 +1,38 @@
+
+[01] پنجرهٔ Documents فهرست خالی، پالایه‌ها و جزئیات بدون انتخاب نشان می‌دهد
+  captured documents-v26\01-empty-register.png
+  PASS 01. پنجرهٔ Documents فهرست خالی، پالایه‌ها و جزئیات بدون انتخاب نشان می‌دهد
+
+[02] ایجاد سند از فرم واقعی به‌صورت پیش‌نویس با نسخهٔ ۱ و هش صریح
+  captured documents-v26\02-created.png
+  PASS 02. ایجاد سند از فرم واقعی به‌صورت پیش‌نویس با نسخهٔ ۱ و هش صریح
+
+[03] ویرایش فراداده با Revision: عنوان ذخیره می‌شود، نسخه ۲ و تاریخچهٔ created/updated ثبت می‌شود
+  captured documents-v26\03-edited-history.png
+  PASS 03. ویرایش فراداده با Revision: عنوان ذخیره می‌شود، نسخه ۲ و تاریخچهٔ created/updated ثبت می‌شود
+
+[04] نوشتن فراداده نمی‌تواند وضعیت را تغییر دهد: DOCUMENT_STATUS_REQUIRES_TRANSITION و رکورد پیش‌نویس می‌ماند
+  PASS 04. نوشتن فراداده نمی‌تواند وضعیت را تغییر دهد: DOCUMENT_STATUS_REQUIRES_TRANSITION و رکورد پیش‌نویس می‌ماند
+
+[05] نوشتن همزمان بیرونی: ارسال فرم کهنه 409 می‌دهد و رکورد معتبر حفظ می‌شود
+  captured documents-v26\05-revision-conflict.png
+  PASS 05. نوشتن همزمان بیرونی: ارسال فرم کهنه 409 می‌دهد و رکورد معتبر حفظ می‌شود
+
+[06] گذار وضعیت مجاز با دلیل ثبت می‌شود و تأیید برای Planner غیرفعال است
+  captured documents-v26\06-submitted-planner-gated.png
+  PASS 06. گذار وضعیت مجاز با دلیل ثبت می‌شود و تأیید برای Planner غیرفعال است
+
+[07] مدیر پروژه سند ارسالی را تأیید می‌کند و تصمیم در تاریخچه ثبت می‌شود
+  captured documents-v26\07-approved-admin.png
+  PASS 07. مدیر پروژه سند ارسالی را تأیید می‌کند و تصمیم در تاریخچه ثبت می‌شود
+
+[08] گذار نامعتبر در نمودار وضعیت با 400 رد می‌شود و رکورد تغییر نمی‌کند
+  PASS 08. گذار نامعتبر در نمودار وضعیت با 400 رد می‌شود و رکورد تغییر نمی‌کند
+
+[09] پالایه‌ها و جستجوی سمت سرور فقط رکورد مطابق را برمی‌گردانند
+  FAIL 09. پالایه‌ها و جستجوی سمت سرور فقط رکورد مطابق را برمی‌گردانند
+Error: WAIT_TIMEOUT: type filter result
+    at Page.waitFor (file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-line3-res007/apps/web/e2e/preview-e2e.mjs:2135:11)
+    at async file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-line3-res007/apps/web/e2e/documents-v26.mjs:596:7
+    at async scenario (file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-line3-res007/apps/web/e2e/documents-v26.mjs:83:22)
+    at async main (file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-line3-res007/apps/web/e2e/documents-v26.mjs:578:5)

@@ -1,3 +1,4 @@
+import json
 import os
 import uuid
 from datetime import datetime, timezone
@@ -269,3 +270,123 @@ def test_document_content_versions_live_append_isolation_and_idempotency() -> No
         assert repository.get(tenant, project, document_id, 9) is None
         assert repository.latest(tenant, project, "other-document") is None
         assert repository.latest("other-tenant", project, document_id) is None
+
+
+def test_document_deliverable_flag_live_round_trip_filter_and_legacy_row() -> None:
+    """DOC-002 measured on the real engine.
+
+    Three things SQLite cannot prove: the ``::boolean`` cast over the JSON text, the
+    tri-state filter, and that a row written before the flag existed reads back as
+    "not a deliverable" instead of erroring on the absent key.
+    """
+    suffix = uuid.uuid4().hex
+    tenant = "live-tenant"
+    project = f"live-document-project-deliverable-{suffix}"
+    occurred = datetime.now(timezone.utc)
+
+    def record(document_id: str, *, deliverable: bool) -> DocumentRecord:
+        return DocumentRecord(
+            document_id=document_id,
+            tenant_id=tenant,
+            project_id=project,
+            resource_type="contract",
+            title=f"Deliverable probe {document_id}",
+            status="draft",
+            storage_ref=f"object://documents/{document_id}",
+            content_hash="sha256:" + ("b" * 64),
+            linked_entity_refs=("wbs:1",),
+            deliverable=deliverable,
+        )
+
+    flagged = record(f"flagged-{suffix}", deliverable=True)
+    plain = record(f"plain-{suffix}", deliverable=False)
+    legacy_id = f"legacy-{suffix}"
+
+    with psycopg.connect(DSN) as connection:
+        store = PostgresDocumentStore(connection)
+        store.initialize()
+        connection.commit()
+
+        store.persist(
+            flagged,
+            idempotency_key=f"deliverable-flag-{suffix}",
+            actor_id="live-actor",
+            occurred_at=occurred,
+        )
+        store.persist(
+            plain,
+            idempotency_key=f"deliverable-plain-{suffix}",
+            actor_id="live-actor",
+            occurred_at=occurred,
+        )
+        # A record written by the pre-DOC-002 payload: no deliverable key at all.
+        legacy_payload = {
+            "document_id": legacy_id,
+            "tenant_id": tenant,
+            "project_id": project,
+            "resource_type": "drawing",
+            "title": "Legacy drawing",
+            "status": "draft",
+            "storage_ref": f"object://documents/{legacy_id}",
+            "content_hash": "sha256:" + ("d" * 64),
+            "linked_entity_refs": [],
+        }
+        connection.execute(
+            "INSERT INTO project_documents "
+            "(tenant_id, project_id, document_id, idempotency_key, fingerprint, revision, "
+            "document_json) VALUES (%s,%s,%s,%s,%s,%s,%s)",
+            (
+                tenant,
+                project,
+                legacy_id,
+                f"deliverable-legacy-{suffix}",
+                "0" * 64,
+                1,
+                json.dumps(legacy_payload, sort_keys=True),
+            ),
+        )
+        connection.commit()
+
+        assert store.get(tenant, project, flagged.document_id).document.deliverable is True
+        assert store.get(tenant, project, plain.document_id).document.deliverable is False
+        # the absent key deserializes to False rather than raising
+        assert store.get(tenant, project, legacy_id).document.deliverable is False
+
+        def ids(**filters: object) -> list[str]:
+            return sorted(
+                item.document.document_id
+                for item in store.list(tenant, project, limit=50, **filters)
+            )
+
+        assert ids() == sorted([flagged.document_id, plain.document_id, legacy_id])
+        assert ids(deliverable=True) == [flagged.document_id]
+        assert ids(deliverable=False) == sorted([plain.document_id, legacy_id])
+
+        # the flag rides the ordinary revision-guarded metadata edit, and the audit
+        # trail keeps it as an "updated" event rather than an approval decision
+        moved = store.update(
+            DocumentRecord(**{**plain.__dict__, "deliverable": True}),
+            expected_revision=1,
+            actor_id="live-actor",
+            occurred_at=occurred,
+        )
+        connection.commit()
+        assert moved.revision == 2
+        assert moved.document.deliverable is True
+        assert ids(deliverable=True) == sorted([flagged.document_id, plain.document_id])
+        assert ids(deliverable=False) == [legacy_id]
+        assert [
+            event.event_type
+            for event in store.history(tenant, project, plain.document_id)
+        ] == ["created", "updated"]
+
+        with pytest.raises(ValueError, match="INVALID_DOCUMENT_DELIVERABLE_FILTER"):
+            ids(deliverable="yes")
+        with pytest.raises(ValueError, match="INVALID_DOCUMENT_DELIVERABLE_FLAG"):
+            store.persist(
+                record(f"bad-{suffix}", deliverable="yes"),  # type: ignore[arg-type]
+                idempotency_key=f"deliverable-bad2-{suffix}",
+                actor_id="live-actor",
+                occurred_at=occurred,
+            )
+        connection.rollback()

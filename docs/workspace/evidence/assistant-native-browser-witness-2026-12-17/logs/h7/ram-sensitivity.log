@@ -1,0 +1,48 @@
+ram_sensitivity start 2026-12-17T19:31:29Z head=98a1efb56e90d6750abadb2429c9d511e66d8033 list=C:/Users/SAAM FF/Documents/GitHub/cubi-migration-reconciliation/docs/workspace/evidence/assistant-native-browser-witness-2026-12-17/suite/lists/chunk-01
+threshold_history predecessor_tools005=none(foreign_pytest_only) this_bundle_first=2.0 this_bundle_armed=1.5
+reason host=7.9GB owner_chrome=~25procs sibling_line_preview_servers=6; 2.0 stopped granting, chunks would not start
+armed_2.0_refusals=8 rounds 08:08:03Z..08:12:04Z at free_gb 1.39,1.78,1.81,1.78,1.80,1.85,1.82,1.54 all foreign_pytest=0; no chunk started (suite.log wait= lines)
+armed_1.5_grants=collect 1.72..2.09, chunks 1.54..2.13 (lowest chunk-08 at 1.54), all foreign_pytest=0 (suite.log grant= lines)
+threshold_edit_mtime=08:12:51Z, between the last armed-2.0 refusal (08:12:04Z) and the restart preamble (08:13:09Z)
+chunk_files=91 (identical list for both passes)
+  wait_high free_gb=1.46 foreign_pytest=0 round=1
+  wait_high free_gb=1.38 foreign_pytest=0 round=2
+  wait_high free_gb=1.44 foreign_pytest=0 round=3
+  wait_high free_gb=1.45 foreign_pytest=0 round=4
+  wait_high free_gb=1.62 foreign_pytest=0 round=5
+  wait_high free_gb=1.69 foreign_pytest=0 round=6
+  wait_high free_gb=1.99 foreign_pytest=0 round=7
+  wait_high free_gb=1.72 foreign_pytest=0 round=8
+  wait_high free_gb=1.77 foreign_pytest=0 round=9
+  wait_high free_gb=1.34 foreign_pytest=0 round=10
+  wait_high free_gb=1.50 foreign_pytest=0 round=11
+  wait_high free_gb=1.70 foreign_pytest=0 round=12
+  wait_high free_gb=1.79 foreign_pytest=0 round=13
+  wait_high free_gb=1.87 foreign_pytest=0 round=14
+  wait_high free_gb=1.54 foreign_pytest=0 round=15
+  wait_high free_gb=2.03 foreign_pytest=0 round=16
+  wait_high free_gb=1.97 foreign_pytest=0 round=17
+  wait_high free_gb=1.59 foreign_pytest=0 round=18
+  wait_high free_gb=1.53 foreign_pytest=0 round=19
+  wait_high free_gb=1.82 foreign_pytest=0 round=20
+  wait_high free_gb=1.68 foreign_pytest=0 round=21
+  wait_high free_gb=1.84 foreign_pytest=0 round=22
+  wait_high free_gb=2.24 foreign_pytest=0 round=23
+  wait_high free_gb=1.69 foreign_pytest=0 round=24
+  wait_high free_gb=2.26 foreign_pytest=0 round=25
+  wait_high free_gb=1.86 foreign_pytest=0 round=26
+  wait_high free_gb=1.77 foreign_pytest=0 round=27
+  wait_high free_gb=1.69 foreign_pytest=0 round=28
+  wait_high free_gb=1.63 foreign_pytest=0 round=29
+  wait_high free_gb=2.11 foreign_pytest=0 round=30
+  wait_high free_gb=2.08 foreign_pytest=0 round=31
+  wait_high free_gb=2.24 foreign_pytest=0 round=32
+  wait_high free_gb=2.26 foreign_pytest=0 round=33
+  wait_high free_gb=1.51 foreign_pytest=0 round=34
+  wait_high free_gb=1.77 foreign_pytest=0 round=35
+  wait_high free_gb=1.77 foreign_pytest=1 round=36
+  wait_high free_gb=1.87 foreign_pytest=0 round=37
+  wait_high free_gb=1.76 foreign_pytest=1 round=38
+  wait_high free_gb=1.86 foreign_pytest=1 round=39
+  wait_high free_gb=1.83 foreign_pytest=1 round=40
+RAM_SENS_REFUSED never_reached_high_window

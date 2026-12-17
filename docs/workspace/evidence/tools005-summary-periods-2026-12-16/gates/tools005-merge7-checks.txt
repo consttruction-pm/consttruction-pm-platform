@@ -1,0 +1,104 @@
+=== merge 7 legs, head b86751b0daf249642a3948f02159b7a287e783a9 tree ac65ba94381fa45b411dab79c663e55cba8e5bff ===
+started=2026-12-16T20:36:37Z
+merged_main=70f900421 feat(ai-assistant): compare_contractor_bids over the procurement register (#2500)
+previous_main=59a3d1a29 docs(deploy): bound the cold-boot fingerprint gap with four measured exclusions (#2497)
+skipped_main_commits=3 (70f900421 c74a969f4 274d1f50c )
+merge_base=59a3d1a29aa31fd8b15307f79aadab5bda14bfc1 (59a3d1a29 docs(deploy): bound the cold-boot fingerprint gap with four measured exclusions (#2497))
+merge7_commit=b86751b0d parents=d7adc47a5 70f900421 subject=Merge origin/main (70f900421) into tools/tools-005-summary-service: #2500 bid comparison, no registry slot claimed, zero conflicted paths
+pin_check=first parent d7adc47a5 (branch head before merge 7), second parent 70f900421 (main as merged)
+
+--- prediction versus what the merge produced ---
+predicted_tree=ac65ba94381fa45b411dab79c663e55cba8e5bff predicted_conflicted_paths=0 predicted_conflict_messages=0
+actual_tree=ac65ba94381fa45b411dab79c663e55cba8e5bff
+tree_equality=yes (the merge is the prediction: nothing was hand-resolved, so the objects cannot differ)
+
+--- what main brought ---
+main_paths=37
+  added=18031 deleted=6
+  paths_in_src=9
+  paths_in_tests=4
+  paths_in_apps=0
+  paths_in_docs=24
+main_paths_missing=0
+paths_this_unit_edited_after_main=1
+main_touched_migrations=0
+
+--- the code trees this unit's gates measure ---
+  src tree CHANGED: cd67ff25fce78ff4e91681da70587ffd80a38748 -> bfde02ff04f0a5d50286e755c26f04076f63566c
+  tests tree CHANGED: 5803535daac19a362c0a537f8338ec0aaa853be4 -> f3c3c52c4538bb9d1255a5ddb7a8d0b5b9cd17c1
+  apps tree IDENTICAL to d7adc47a5 (b53bd7510ea9a73cad158c97ed4b927e8fc4534e)
+  docs/qa tree IDENTICAL to d7adc47a5 (c903bacc4c8f6b1d961bdec1821487d54e632311)
+apps_paths_from_main=0 (zero means the witness's served bundle still describes the merged tree)
+diff_vs_pre_merge=37 files
+markers_in_tracked_files=0
+
+--- the registry, which #2500 left alone (proof, not assumption) ---
+steps=57 contiguous=True
+tail=53:external-application-dictionary, 54:ai-coaching-session-store, 55:summarize-store-registers, 56:project-administration-summarize-periods, 57:project-summary-register
+validate_registry_returns_all=True
+main_registry_end_at_merge_parent=[55]
+
+--- compile sweep on the merged python (main's 13 code paths plus this unit's) ---
+docs/workspace/evidence/sc28-pp-anchor-2026-12-14/verify-negative.py:11: SyntaxWarning: invalid escape sequence '\c'
+  %LOCALAPPDATA%\cubi-gates\sc28-build\planted-tree, built from the worktree, and the pristine side is rebuilt from
+compile_sweep files=1672 failures=0
+
+--- the built bundle the witness served ---
+disk_bundle_sha256=adc18fe21089f05aae7ca725231e39e0ad6284ce9b5152ee3dfdb21c81ea8e7f disk_bundle_bytes=5635316
+merge5_gate_build_sha256=adc18fe21089f05aae7ca725231e39e0ad6284ce9b5152ee3dfdb21c81ea8e7f same_as_disk=yes
+run09_served_sha256=adc18fe21089f05aae7ca725231e39e0ad6284ce9b5152ee3dfdb21c81ea8e7f same_as_disk=yes
+
+--- the migration families on the merged tree (no DSN, so the live half skips) ---
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+78 passed, 45 skipped, 9591 deselected, 5 warnings in 58.45s
+MIGRATIONS_LEG_EXIT=0
+
+--- main's own new families, run beside this unit's ---
+.                                                                        [100%]
+145 passed in 41.56s
+BID_LEG_EXIT=0
+
+--- carry: does the suite that ran on 372080f4f4061c56fdf6fbe5d2dbf041b3bb1123 speak for this tree? ---
+paths=372 blocking=0 code_same=false client_identical=false verdict=CARRY_REFUSED -> C:/Users/SAAM FF/Documents/GitHub/cubi-util002c/docs/workspace/evidence/tools005-summary-periods-2026-12-16/gates/tools005-merge7-carry.txt
+carry_exit=0
+paths_changed=372
+code_or_test_paths_changed=54
+classifier_scope=the read test matches path literals, so it is decisive for data files a leg would open by name; a python module reached by `import` is caught by code_or_test_paths_changed, not by the literal match, and a CARRY_ALLOWED verdict therefore rests on no code, test or client path having changed at all
+client_tree_before=d426290ce35f7c97625fd192d2d81a6e0894609a client_tree_after=add35abf7d78f3005e185293cb6b9d58ec9a92ba client_identical=false
+
+--- generated artifacts on the merged tree ---
+CHECK OK: 26 shortcut rows match DESKTOP_SHORTCUTS.
+SHORTCUT_CHECK_EXIT=0
+toolbar parity matches the register: 139 Help rows, 139 verdicts.
+TOOLBAR_CHECK_EXIT=0
+coverage ledger matches its inputs: 974 Help topics.
+MATRIX_CHECK_EXIT=0
+
+--- citations on the merged tree ---
+citations_checked=41 problems=0
+CITATIONS_EXIT=0
+
+--- step prose: does any live comment name a step that has since moved? ---
+selftest_registry_step_for_summary_register=57
+selftest_mutant_digit=55
+selftest_direct_caught=yes
+selftest_split_label_caught=yes (1 hit(s) from the wrapped form)
+selftest=pass
+PROSE_SELFTEST_EXIT=0
+step_prose_audit files=1569 labels=7 registry_steps=57 stale=0
+PROSE_AUDIT_EXIT=0
+
+finished=2026-12-16T20:44:15Z
+leg_exit=0
+tools005-merge7-checks.txt: bound to b86751b0d window=2026-12-16T20:36:36.915Z delta_in_window=0
+nd_source=tools005-merge7-checks.txt.done mtime (written by the runner at leg end)
+attribution_appended_utc=2026-12-16T20:44:20.668Z (this line only; it does not alter the leg)
+bound_head=b86751b0d
+bound_head_full=b86751b0daf249642a3948f02159b7a287e783a9
+bound_tree=ac65ba94381fa45b411dab79c663e55cba8e5bff
+head_committed_at=2026-12-17T00:05:08+03:30
+head_reflog_newest_entry=b86751b0d HEAD@{2026-12-17 00:05:08 +0330}: merge origin/main: Merge made by the 'ort' strategy.
+head_reflog_entries_after_this_commit=0
+tracked_files_differing_from_HEAD_at_bind=none
+tracked_changes_inside_this_window=none
+window_delta=none; the leg ran on exactly the bound tree

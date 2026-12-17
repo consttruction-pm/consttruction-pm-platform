@@ -86,6 +86,119 @@ function exactSum(values) {
   return `${negative ? "-" : ""}${whole}${fraction ? `.${fraction}` : ""}`;
 }
 
+/**
+ * The Currency form of a stored money decimal: grouped thousands, two decimals,
+ * and no symbol while the view currency is unset. Deriving the expected text from
+ * the API string keeps the assertion about the display form rather than a number
+ * the test invented.
+ */
+function displayCost(value) {
+  if (typeof value !== "string" || value.trim() === "") return "—";
+  const text = value.trim();
+  const negative = text.startsWith("-");
+  const [whole = "0", fraction = ""] = (negative ? text.slice(1) : text).split(".");
+  const digits = `${fraction}00`.slice(0, 2);
+  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  return `${negative ? "-" : ""}${grouped}.${digits}`;
+}
+
+const MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/**
+ * The day-first, abbreviated-month, slash-separated form that scenario 13 asks the
+ * Dates tab for. Deriving it from the stored ISO keeps the assertion about the rule
+ * the preference selects instead of a literal the test invented.
+ */
+function preferredDay(value) {
+  if (!value) return value;
+  const [year, month, day] = value.split("-");
+  return `${day}/${MONTH_NAMES[Number(month) - 1]}/${year}`;
+}
+
+const prefsDialog = "dialog[data-desktop-dialog=user-preferences]";
+
+async function openCommand(page, command) {
+  const clicked = await page.evaluate(`(() => {
+    const element = [...document.querySelectorAll('[data-desktop-command=${JSON.stringify(command)}]')]
+      .find((item) => item.getClientRects().length > 0 && !item.disabled);
+    if (!element) return false;
+    element.click();
+    return true;
+  })()`);
+  assert(clicked, `command ${command} is not reachable from the menu or toolbar`);
+}
+
+async function openPreferences(page) {
+  await openCommand(page, "dialog.user-preferences");
+  await page.waitForSelector(`${prefsDialog}[open]`, "user preferences dialog", 8000);
+  await sleep(250);
+}
+
+async function setControl(page, controlSelector, value, kind = "select") {
+  const changed = await page.evaluate(`(() => {
+    const dialog = document.querySelector(${JSON.stringify(prefsDialog)});
+    const control = dialog ? dialog.querySelector(${JSON.stringify(controlSelector)}) : null;
+    if (!control) return false;
+    ${kind === "check"
+      ? "control.checked = " + JSON.stringify(Boolean(value)) + ";"
+      : kind === "radio"
+        ? "if (control.value !== " + JSON.stringify(String(value)) + ") return false; control.checked = true;"
+        : "control.value = " + JSON.stringify(String(value)) + "; if (control.value !== " + JSON.stringify(String(value)) + ") return false;"}
+    control.dispatchEvent(new Event("change", { bubbles: true }));
+    control.dispatchEvent(new Event("input", { bubbles: true }));
+    return true;
+  })()`);
+  assert(changed, `${controlSelector} did not accept ${value}`);
+  await sleep(150);
+}
+
+async function submitPreferences(page) {
+  const clicked = await page.evaluate(`(() => {
+    const dialog = document.querySelector(${JSON.stringify(prefsDialog)});
+    const button = dialog ? dialog.querySelector("[data-dialog-ok]") : null;
+    if (!button || button.disabled) return false;
+    button.click();
+    return true;
+  })()`);
+  assert(clicked, "the preferences dialog has no enabled OK button");
+  await page.waitFor(`!document.querySelector(${JSON.stringify(prefsDialog)})?.open`, "preferences dialog closed", 8000);
+  await sleep(900);
+}
+
+/** Switches the record's panel the way a user would, without touching the row. */
+async function switchResourceTab(page, tab) {
+  await page.click(`[data-resource-tab="${tab}"]`);
+  await page.waitForSelector(`[data-resource-panel="${tab}"] tbody tr`, `${tab} rows`, 20000);
+  await sleep(250);
+  return page.evaluate(resourcesState);
+}
+
+/** Selects the crew's record and opens one panel. */
+async function openResourceTab(page, tab) {
+  await page.waitForSelector('[data-resource-row][data-resource-id="RPS-CIVIL-CREW"]', "resource rows", 20000);
+  await page.click('[data-resource-row][data-resource-id="RPS-CIVIL-CREW"]');
+  await sleep(250);
+  return switchResourceTab(page, tab);
+}
+
+/**
+ * Reads the panel straight after a preference apply, without clicking anything.
+ * Applying a preference is a repaint of the window that is already open, so the
+ * loaded rows, the selected crew and the open tab have to still be there. Choosing
+ * the row again here would hide a state loss instead of measuring it — the gap the
+ * earlier runs of this scenario had to work around (preferences-remount-window),
+ * closed by the presentation repaint that reattaches the mounted windows.
+ */
+async function readPreservedPanel(page, tab) {
+  await page.waitForSelector(`[data-resource-panel="${tab}"] tbody tr`, `${tab} rows after the apply`, 20000);
+  await sleep(250);
+  const state = await page.evaluate(resourcesState);
+  assert(state.rows.length > 0, `the preference apply emptied the register: ${JSON.stringify(state.rows.map((row) => row.id))}`);
+  assert(state.selectedId === "RPS-CIVIL-CREW", `the preference apply dropped the selection: ${JSON.stringify({ selectedId: state.selectedId, activeTab: state.activeTab })}`);
+  assert(state.activeTab === tab, `the preference apply moved the open tab: ${state.activeTab}`);
+  return state;
+}
+
 const resourcesState = `(() => {
   const page = document.querySelector("[data-resources-page]");
   const rows = [...document.querySelectorAll("[data-resource-row]")].map((row) => {
@@ -138,6 +251,7 @@ const resourcesState = `(() => {
     activeMenu: document.querySelector(".cp-workspace")?.dataset.activeMenu ?? null,
     heading: page?.querySelector(".cp-calendar-window-toolbar strong")?.textContent?.trim() ?? null,
     rows,
+    selectedId: rows.find((row) => row.selected)?.id ?? null,
     count: page?.querySelector(".cp-calendar-register .cp-calendar-section-head span")?.textContent?.trim() ?? null,
     detailsCaption: page?.querySelector(".cp-calendar-editor .cp-calendar-section-head span")?.textContent?.trim() ?? null,
     activeTab,
@@ -504,8 +618,14 @@ async function main() {
       const state = await page.evaluate(resourcesState);
       assert(state.activeTab === "rates", `active tab is ${state.activeTab}`);
       assert(state.panels.rates.length === 2, `rate rows ${state.panels.rates.length}`);
-      assert(JSON.stringify(state.panels.rates[0]) === JSON.stringify(["480", "per_day", "USD", "crew-day", "2026-09-21", "2026-10-14"]), `first rate is ${state.panels.rates[0]}`);
-      assert(JSON.stringify(state.panels.rates[1]) === JSON.stringify(["525", "per_day", "USD", "crew-day", "2026-10-15", "Open-ended"]), `second rate is ${state.panels.rates[1]}`);
+      // Prices are money, so the panel prints them in the Currency form while the
+      // basis, currency code and unit stay the stored enum and text (Help p.109 lists
+      // "resource prices" among the values a display format governs). Deriving every
+      // cell from the API record proves the number is the stored one.
+      const expectedRates = [...crewRates]
+        .sort((left, right) => left.effective_from.localeCompare(right.effective_from))
+        .map((item) => [displayCost(item.rate), item.basis, item.currency, item.unit, item.effective_from, item.effective_to ?? "Open-ended"]);
+      assert(JSON.stringify(state.panels.rates) === JSON.stringify(expectedRates), `rates ${JSON.stringify(state.panels.rates)} vs API ${JSON.stringify(expectedRates)}`);
       await capture(page, "04-resource-rates");
       return { rates: state.panels.rates };
     });
@@ -523,11 +643,11 @@ async function main() {
       await sleep(600);
       state = await page.evaluate(resourcesState);
       assert(JSON.stringify(state.panels.rates) === JSON.stringify([
-        ["480", "per_day", "USD", "crew-day", "2026-09-21", "2026-10-14"],
-        ["525", "per_day", "USD", "crew-day", "2026-10-15", "2026-10-31"],
-        ["610", "per_day", "USD", "crew-day", "2026-11-01", "Open-ended"],
+        ["480.00", "per_day", "USD", "crew-day", "2026-09-21", "2026-10-14"],
+        ["525.00", "per_day", "USD", "crew-day", "2026-10-15", "2026-10-31"],
+        ["610.00", "per_day", "USD", "crew-day", "2026-11-01", "Open-ended"],
       ]), `rates after change ${JSON.stringify(state.panels.rates)}`);
-      assert(/Rate 610 stored effective 2026-11-01/.test(state.notice?.text ?? ""), `notice ${state.notice?.text}`);
+      assert(/Rate 610\.00 stored effective 2026-11-01/.test(state.notice?.text ?? ""), `notice ${state.notice?.text}`);
       assert(/previous open-ended rate now ends 2026-10-31/.test(state.notice?.text ?? ""), `superseded notice ${state.notice?.text}`);
       let api = await readApi(page);
       const stored = api.rates.filter((item) => item.resource_id === "RPS-CIVIL-CREW").map((item) => [item.rate, item.effective_from, item.effective_to]);
@@ -648,9 +768,14 @@ async function main() {
       let state = await page.evaluate(resourcesState);
       assert(state.activeTab === "usage", `active tab is ${state.activeTab}`);
       assert(state.usageRows.length === 2, `usage rows ${state.usageRows.length}`);
-      assert(JSON.stringify(state.usageRows[0].cells) === JSON.stringify(["2026-09-30", "16", "1280", "2", "16", "day", "8", "8", "Overallocated"]), `first usage row ${JSON.stringify(state.usageRows[0].cells)}`);
+      // The row prints the same stored facts the seed above wrote (12+4 units per day
+      // over an 8-hour basis, 960+320 cost), in the forms the reference prescribes:
+      // Units/Time as hours per duration and cost grouped with two decimals and no
+      // symbol until a view currency is chosen. Demand units and capacity stay the
+      // stored decimals; they are not cost amounts.
+      assert(JSON.stringify(state.usageRows[0].cells) === JSON.stringify(["2026-09-30", "16", "1,280.00", "2", "16h/d", "day", "8", "8", "Overallocated"]), `first usage row ${JSON.stringify(state.usageRows[0].cells)}`);
       assert(state.usageRows[0].status === "overallocated", `first usage status ${state.usageRows[0].status}`);
-      assert(JSON.stringify(state.usageRows[1].cells) === JSON.stringify(["2026-10-16", "4", "320", "1", "4", "day", "12", "—", "Within capacity"]), `second usage row ${JSON.stringify(state.usageRows[1].cells)}`);
+      assert(JSON.stringify(state.usageRows[1].cells) === JSON.stringify(["2026-10-16", "4", "320.00", "1", "4h/d", "day", "12", "—", "Within capacity"]), `second usage row ${JSON.stringify(state.usageRows[1].cells)}`);
       assert(state.usageRows[1].status === "within", `second usage status ${state.usageRows[1].status}`);
       assert(state.usageSummary === "2 stored period(s) · 2 compared · 1 overallocated.", `usage summary ${state.usageSummary}`);
       assert(/no scheduler or leveling pass runs here/.test(state.usageHint ?? ""), `usage hint ${state.usageHint}`);
@@ -979,6 +1104,92 @@ async function main() {
       assert(ratesState.panels.rates.length === 3, `Persian rate rows ${ratesState.panels.rates.length}`);
       await capture(page, "14-resource-rates-fa");
       return { direction: state.direction, summary: state.usageSummary, rateRows: ratesState.panels.rates.length };
+    });
+
+    await scenario("13", "ترجیح Dates تاریخ‌های پنجره Resources را بازآرایی می‌کند در حالی که روز ذخیره‌شده و پنجرهٔ باز سر جای خود می‌مانند", async () => {
+      await setLanguage(page, "en");
+      await openMenu(page, "resources", "[data-resources-page] [data-resource-row]", "resource register");
+      const before = await openResourceTab(page, "capacity");
+      assert(before.panels.capacity.every((row) => /^\d{4}-\d{2}-\d{2}$/.test(row[4] ?? "")),
+        `capacity dates before the preference: ${JSON.stringify(before.panels.capacity)}`);
+
+      await openPreferences(page);
+      await setControl(page, 'input[name="formats.dateOrder"][value="day-first"]', "day-first", "radio");
+      await setControl(page, 'input[name="formats.monthName"]', true, "check");
+      await setControl(page, 'select[name="formats.separator"]', "/");
+      await submitPreferences(page);
+
+      const api = await readApi(page);
+      const crewCapacity = api.capacities
+        .filter((item) => item.capacity?.resource_id === "RPS-CIVIL-CREW")
+        .map((item) => item.capacity)
+        .sort((left, right) => left.effective_from.localeCompare(right.effective_from));
+      const crewRates = api.rates
+        .filter((item) => item.resource_id === "RPS-CIVIL-CREW")
+        .slice()
+        .sort((left, right) => left.effective_from.localeCompare(right.effective_from));
+      const expectedDays = (value) => [preferredDay(value.effective_from), value.effective_to ? preferredDay(value.effective_to) : "Open-ended"];
+
+      // No click between the apply and this read: the window must still hold its
+      // rows, its selection and its panel.
+      const capacity = await readPreservedPanel(page, "capacity");
+      assert(JSON.stringify(capacity.panels.capacity.map((row) => [row[row.length - 2], row[row.length - 1]]))
+        === JSON.stringify(crewCapacity.map(expectedDays)),
+        `capacity after the preference: ${JSON.stringify(capacity.panels.capacity)} vs ${JSON.stringify(crewCapacity.map(expectedDays))}`);
+      assert(!/\d{4}-\d{2}-\d{2}/.test(JSON.stringify(capacity.panels.capacity)), `capacity still prints ISO: ${JSON.stringify(capacity.panels.capacity)}`);
+
+      const rates = await switchResourceTab(page, "rates");
+      assert(JSON.stringify(rates.panels.rates.map((row) => [row[row.length - 2], row[row.length - 1]]))
+        === JSON.stringify(crewRates.map(expectedDays)),
+        `rates after the preference: ${JSON.stringify(rates.panels.rates)} vs ${JSON.stringify(crewRates.map(expectedDays))}`);
+      await capture(page, "15-resource-dates-preference-en");
+
+      const usage = await switchResourceTab(page, "usage");
+      assert(usage.usageRows.length === 2, `usage rows ${JSON.stringify(usage.usageRows.map((row) => row.period))}`);
+      for (const row of usage.usageRows) {
+        // The cell is display text and moves; the data attribute is the stored day and must not.
+        assert(/^\d{2}\/[A-Z][a-z]{2}\/\d{4}$/.test(row.cells[0]), `usage period cell ${row.cells[0]}`);
+        assert(/^\d{4}-\d{2}-\d{2}$/.test(row.period), `usage data-period-start moved: ${row.period}`);
+        assert(row.cells[0] === preferredDay(row.period), `usage cell ${row.cells[0]} is not ${preferredDay(row.period)}`);
+      }
+      const bar = usage.usageChart?.bars?.[0];
+      assert(bar && bar.label === preferredDay(bar.start) && /^\d{4}-\d{2}-\d{2}$/.test(bar.start),
+        `usage bar caption ${JSON.stringify(bar)}`);
+      await capture(page, "16-resource-dates-usage-en");
+
+      await openPreferences(page);
+      await setControl(page, 'input[name="formats.dateOrder"][value="year-first"]', "year-first", "radio");
+      await setControl(page, 'input[name="formats.monthName"]', false, "check");
+      await setControl(page, 'select[name="formats.separator"]', "-");
+      await submitPreferences(page);
+      // Usage was the panel on screen when the default came back, so it must still be
+      // on screen — with the cells returned to the stored ISO reading.
+      const restoredUsage = await readPreservedPanel(page, "usage");
+      assert(restoredUsage.usageRows.every((row) => /^\d{4}-\d{2}-\d{2}$/.test(row.cells[0])),
+        `usage cells after restoring the default: ${JSON.stringify(restoredUsage.usageRows.map((row) => row.cells[0]))}`);
+      const restored = await switchResourceTab(page, "rates");
+      assert(JSON.stringify(restored.panels.rates.map((row) => [row[row.length - 2], row[row.length - 1]]))
+        === JSON.stringify(crewRates.map((item) => [item.effective_from, item.effective_to ?? "Open-ended"])),
+        `rates after restoring the default: ${JSON.stringify(restored.panels.rates)}`);
+      const after = await readApi(page);
+      assert(JSON.stringify(after.rates.filter((item) => item.resource_id === "RPS-CIVIL-CREW").map((item) => [item.rate, item.effective_from, item.effective_to]))
+        === JSON.stringify(crewRates.map((item) => [item.rate, item.effective_from, item.effective_to])),
+        "the preference round trip changed a stored rate");
+      await capture(page, "17-resource-dates-restored-en");
+      return {
+        before: before.panels.capacity[0],
+        capacity: capacity.panels.capacity.map((row) => [row[row.length - 2], row[row.length - 1]]),
+        rates: rates.panels.rates.map((row) => [row[row.length - 2], row[row.length - 1]]),
+        usage: usage.usageRows.map((row) => [row.period, row.cells[0]]),
+        // Read without a single click between the apply and the read.
+        preserved: {
+          selectedId: capacity.selectedId,
+          activeTabAfterApply: capacity.activeTab,
+          activeTabAfterRestore: restoredUsage.activeTab,
+          registerRows: capacity.rows.length,
+        },
+        restored: restored.panels.rates.map((row) => [row[row.length - 2], row[row.length - 1]]),
+      };
     });
 
     assert(exceptions.length === 0, `uncaught page exceptions: ${JSON.stringify(exceptions.slice(0, 3))}`);

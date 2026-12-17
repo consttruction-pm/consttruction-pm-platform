@@ -1,0 +1,19 @@
+citations parsed=6
+  ok  src/construction_pm/http/project_lifecycle_routes.py:6183-6183 carries "monitor("
+  ok  src/construction_pm/threshold_application.py:230-230 carries "def monitor"
+  ok  docs/reference/help/engineering-v26/pages.txt:33364-33375 carries "Monitor Thresholds dialog box" + "Use new threshold monitor window" + "From Date" + "To Date"
+  ok  docs/reference/help/engineering-v26/pages.txt:16862-16880 carries "To monitor all thresholds at once" + "Choose Tools, Monitor Thresholds"
+  ok  src/construction_pm/threshold_application.py:246-247 carries "THRESHOLD_INACTIVE"
+  ok  apps/web/src/workspace-monitor-thresholds.ts:126-126 carries "refusedInactive"
+  ok  Page 103 of 187 found at pages.txt:33380 after the cited range
+  ok  Page 46 of 61 found at pages.txt:16872 after the cited range
+  ok  python tally 9,669 x3 legs quoted and agrees
+  ok  harness file count 128 quoted as measured
+  ok  dialog families = 9 matches the row's "nine"
+  ok  evidence bundle monitor-thresholds-v26-2026-12-16: 13 capture files + summary.md, as quoted
+  ok  gate readings cb39-gate-and-carry-2026-12-17 has 7 files as quoted
+  ok  3bc8f3ea0 is a real commit and an ancestor of d5717a9fd
+  ok  b96c379cb is a real commit and an ancestor of d5717a9fd
+  ok  19477d507 is a real commit and an ancestor of d5717a9fd
+planted_controls_caught=3/3
+ROW_CITES ok head=d5717a9fd checks=16 red=0

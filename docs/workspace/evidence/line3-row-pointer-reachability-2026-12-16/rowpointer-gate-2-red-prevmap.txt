@@ -1,0 +1,34 @@
+Section 2.4 round-2 merge gate, run against the follow-up head.
+head=338900ea559c716040c243189a029bfc3e71b030
+parent=c4d97fd1d809f28834f1414ecf22c3f0eb5b1220
+round1_base=fd23c489082c4ba500285dec23aa95b3966d6326 published=274d1f50cce5c046b4fe17d0269d818936b11e47 round1_parent=10936dc0b5c985fad59128731798f805bcfe99a4
+command: py -3 -u docs/workspace/evidence/line3-row-pointer-reachability-2026-12-16/ledger-rowpointer-gate.py --parent c4d97fd1d809f28834f1414ecf22c3f0eb5b1220
+note: two earlier round-2 attempts are not recorded here. The first measured the instruments before
+      the two leg defects described in rowpointer-audit.md were fixed; the second resolved origin/main
+      as 92ad02a0358 while main had already moved to c4d97fd1d80, so its parent line named a commit
+      this head does not land on. A third attempt at 17:47 was truncated when its background shell
+      hit the harness time limit; it wrote the header only and no leg verdicts, so it is not evidence.
+
+ref=HEAD parent=c4d97fd1d80 published=274d1f50cc round1_parent=10936dc0b round1_base=fd23c4890
+  c041e82a33e9a7c7  482428 B  docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md
+  e107171150752528    5659 B  e/ledger-rowpointer-census-landed.py
+  5223c00b90b3ecb6    6805 B  e/ledger-rowpointer-ci-transcript.py
+  fda2145fc414dd5b   19800 B  e/ledger-rowpointer-gate.py
+  85591cea0a00ef34   25492 B  e/ledger-rowpointer-landing-proof.py
+  6e278b20eb1f36f1   20084 B  e/ledger-rowpointer-scope.py
+  2bda6ae39b5155fb    8219 B  e/ledger-rowpointer-splice.py
+  63fe37e6d07afdbf   17226 B  e/rowpointer-audit.md
+  1303fc57be159225   24380 B  e/rowpointer-census-landed.txt
+  ab9d2f492cd78fba    3236 B  e/rowpointer-ci.txt
+  4505142f4c6a7219    3372 B  e/rowpointer-landing-proof-repair.txt
+  ebac40ac470e7d6b    1672 B  e/rowpointer-landing-proof.txt
+  f0bdafe8fcd61496    7259 B  e/section-24-prose.md
+compile      GREEN files=10 all_parse
+shape        GREEN exit=0 missing=none
+determinism  GREEN twice_identical=True matches_committed=True landed_transcript_stale=none landed_transcript_selfred=none sha256_16=9e309e8581b211fd
+splice       GREEN exit=0 idempotent=True insert_refused=True identical_to_head=True out=['VERDICT=REFUSED reason=section_2.4_already_present']
+prose        RED claims=16 paired=15 unverified=['prev_reading_at_10936dc0b=10.7_want=10/7', 'prev_reading_at_fd23c4890=10.7_want=10/7'] ref_invariant=True carryforward=274d1f50c:10/7 10936dc0b:10/7 fd23c4890:10/7 98d224a50:9/7 landed_pair=tokens_outside_the_two_tables:20->21; section_2.1_rows_at_ref:119->120 parent_drift=80
+scope        GREEN scope_exit=0 selftest_exit=0 planted=9 uncaught=0
+digest       GREEN files=13 out_of_scope=none
+GATE=RED legs=7 red=1
+runner_exit=1

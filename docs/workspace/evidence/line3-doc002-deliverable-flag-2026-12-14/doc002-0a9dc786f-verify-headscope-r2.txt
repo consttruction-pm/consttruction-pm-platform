@@ -1,0 +1,9 @@
+NEUTRAL_ARTIFACTS admitted to every scope: doc002-advance-scope-vs-origin-main.txt, doc002-attempt-timings.txt, doc002-ci-vercel-attribution.txt, doc002-css-hunk-gap-recheck.txt, doc002-fifth-tree-resolution-and-carry.txt, doc002-ninth-merge-prediction.txt, doc002-nonoverlap-vs-origin-main.txt, doc002-pr2446-mergeability.txt, doc002-restamp-seventh-output.txt, doc002-sixth-tree-merge-and-carry.txt, doc002-tenth-merge-identity.txt, doc002-tree-identity-green-vs-red.txt, doc002-vercel-contexts-survey.txt, doc002-waitdiag-proof.txt
+ANCESTRY_PROOF 3f73a6eeb is an ancestor of 0a9dc786f; its 161845 bytes of transcripts back only the figures this section attributes to it
+CARRY_PROOF doc002-0a9dc786f-tree-merge-and-carry.txt: 8195bc7d4 -> 0a9dc786f over 4 byte-identical areas
+    src ac8a1a187
+    tests a831dbc05
+    apps/web/e2e/preview-e2e.mjs 015b0f9e6
+    apps/web/src/workspace-desktop-shell.ts 194867969
+[audit section] head=0a9dc786f figures=13 unbacked_in_scope=0
+HEAD_SCOPE_OK head=0a9dc786f blocks=1 figures=13

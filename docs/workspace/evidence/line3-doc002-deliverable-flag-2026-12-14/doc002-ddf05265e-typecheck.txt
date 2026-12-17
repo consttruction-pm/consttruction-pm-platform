@@ -1,0 +1,7 @@
+DOC-002 npm run typecheck — head ddf05265e
+ran_utc=2026-12-14T06:48:13Z
+
+> @construction-pm/web@0.1.0 typecheck
+> tsc --noEmit
+
+TYPECHECK_EXIT=0

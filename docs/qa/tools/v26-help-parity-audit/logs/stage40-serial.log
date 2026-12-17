@@ -1,0 +1,61 @@
+=== 07:55:14 resetfam:family-menu-reset busy=0 ===
+Help register: 136 rows, 22 direct combos, 114 hot keys, Alt menu letters: f,e,v,p,n,t,a,h
+  SKIP_BUILD=1 -> measuring the existing bundle (not a fresh-product run)
+starting isolated preview runtime (fresh SQLite, own port) ...
+runtime http://127.0.0.1:58205
+  booted: locale=fa/rtl rows=14
+--- phase resetfam ---
+  reset-family toolbar-rail: open-menu=reordered -> hide-button=-navigation:nav.all -> reopen-menu=reordered -> open-family-menu=reordered -> reset-via-family-menu=+navigation:nav.all -> verify-restored=reordered -> reset-family=reordered -> reopen-after-reset=reordered -> control-reset-all=reordered
+  reset-family toolbar-rail-multi: open-menu=reordered -> hide-button=-administration:prefs.user -> reopen-menu=reordered -> open-family-menu=reordered -> reset-via-family-menu=+administration:prefs.user -> verify-restored=reordered -> reset-family=reordered -> reopen-after-reset=reordered -> control-reset-all=reordered
+done -> C:\Users\SAAM FF\Documents\Qoder\2026-12-01\23d99f44\repo\apps\web\e2e\artifacts\stage40
+    resetfam:family-menu-reset exit=0
+=== 07:56:28 en:redo-K032-repick busy=0 ===
+Help register: 136 rows, 22 direct combos, 114 hot keys, Alt menu letters: f,e,v,p,n,t,a,h
+  SKIP_BUILD=1 -> measuring the existing bundle (not a fresh-product run)
+starting isolated preview runtime (fresh SQLite, own port) ...
+runtime http://127.0.0.1:58495
+  booted: locale=fa/rtl rows=14
+--- phase en ---
+  locale pinned: en -> doc en/ltr
+  forced redo (K032) -> menu model and item dumps re-read
+  top-level menus: workspace(f) edit(e) view(v) project(p) organization(o) tools(t) help(h)
+  menu items read: 127 across 7 menus, 15 submenu rows
+PHASE_ERROR en: Error: PAGE_EVALUATION_FAILED: SyntaxError: Identifier 'shift' has already been declared
+done -> C:\Users\SAAM FF\Documents\Qoder\2026-12-01\23d99f44\repo\apps\web\e2e\artifacts\stage40
+    en:redo-K032-repick exit=0
+=== 07:57:15 ctxmenu:toolbar-surfaces-restyled busy=0 ===
+Help register: 136 rows, 22 direct combos, 114 hot keys, Alt menu letters: f,e,v,p,n,t,a,h
+  SKIP_BUILD=1 -> measuring the existing bundle (not a fresh-product run)
+starting isolated preview runtime (fresh SQLite, own port) ...
+runtime http://127.0.0.1:58685
+  booted: locale=fa/rtl rows=14
+--- phase ctxmenu ---
+  table-activity: carried from this stage (items=25 ran=20)
+  table-header: carried from this stage (items=9 ran=9)
+  table-wbs: carried from this stage (items=6 ran=5)
+  gantt-activity: carried from this stage (items=17 ran=17)
+  gantt-wbs: carried from this stage (items=6 ran=5)
+  gantt-link: carried from this stage (items=4 ran=3)
+  gantt-timescale: carried from this stage (items=7 ran=7)
+  gantt-chart: carried from this stage (items=13 ran=13)
+  activity-details: carried from this stage (items=1 ran=1)
+  toolbar-rail: menu kind=button items=32 disabled=23 ran=8/32
+  toolbar-rail-multi: menu kind=button items=32 disabled=20 ran=11/32
+  toolbar-family: carried from this stage (items=16 ran=16)
+  toolbar-dock: carried from this stage (items=16 ran=16)
+  risk-register: carried from this stage (items=0 ran=0)
+  threshold-register: carried from this stage (items=0 ran=0)
+  report-register: carried from this stage (items=0 ran=0)
+  expense-register: carried from this stage (items=0 ran=0)
+  cost-account-register: carried from this stage (items=0 ran=0)
+done -> C:\Users\SAAM FF\Documents\Qoder\2026-12-01\23d99f44\repo\apps\web\e2e\artifacts\stage40
+    ctxmenu:toolbar-surfaces-restyled exit=0
+=== 07:59:46 FINISHED ===
+assign-cascade.json
+boot-state.json
+context-menus.json
+en-cascades.json
+fatal-en.txt
+reset-family.json
+runtime.json
+summary.json

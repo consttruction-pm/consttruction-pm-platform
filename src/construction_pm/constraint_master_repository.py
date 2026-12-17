@@ -108,6 +108,10 @@ class SQLiteConstraintMasterRepository:
 
     def save(self, constraint: ConstraintMaster, expected_revision: int | None = None) -> ConstraintMaster:
         constraint.validate()
+        # A caller that already opened the transaction owns the commit. Committing
+        # here would end it, so the earlier records of a multi-record write — a
+        # whole-workbook import — would survive an outer rollback.
+        was_in_transaction = self.connection.in_transaction
         if expected_revision is not None and (
             isinstance(expected_revision, bool) or not isinstance(expected_revision, int) or expected_revision < 0
         ):
@@ -136,7 +140,8 @@ class SQLiteConstraintMasterRepository:
                     stored.constraint_date.isoformat(), stored.record_revision,
                 ),
             )
-            self.connection.commit()
+            if not was_in_transaction:
+                self.connection.commit()
             return stored
 
         if int(row[4]) != constraint.scope.project_revision:
@@ -169,9 +174,11 @@ class SQLiteConstraintMasterRepository:
             ),
         )
         if cursor.rowcount != 1:
-            self.connection.rollback()
+            if not was_in_transaction:
+                self.connection.rollback()
             raise ConstraintPersistenceError("REVISION_CONFLICT")
-        self.connection.commit()
+        if not was_in_transaction:
+            self.connection.commit()
         return stored
 
     def get(self, scope: BackendScope, constraint_id: str) -> ConstraintMaster | None:

@@ -1,0 +1,19 @@
+OK p.12 chunk=382 footer=12 :: You can click the Display Options bar in the Resource Explorer window to
+OK p.13 chunk=383 footer=13 :: To display data in the current layout for a resource element, click the 
+OK p.13 chunk=383 footer=13 :: Open a Resource Analysis layout.
+OK p.13 chunk=383 footer=13 :: Click the Display Options bar in the Resource Explorer window, then choo
+OK p.13 chunk=383 footer=13 :: By Resource: Displays resources by resource ID.
+OK p.13 chunk=383 footer=13 :: By Role: Displays all resources by role.
+OK p.13 chunk=383 footer=13 :: When resource security is enabled (you have limited or no resource acces
+OK p.16 chunk=386 footer=16 :: The Resource Explorer window displays to the left of the Bottom Layout w
+OK p.16 chunk=386 footer=16 :: You select resource elements in this window to control the data that you
+OK p.17 chunk=387 footer=17 :: choose Group and Sort By and choose Default to show resources by level, 
+OK p.17 chunk=387 footer=17 :: the resource profile displays a total for the code or role, as well as f
+OK p.17 chunk=387 footer=17 :: choose Filter By and one of the options listed below
+OK p.17 chunk=387 footer=17 :: All Active Resources
+OK p.17 chunk=387 footer=17 :: All Resources: Displays all resources defined for the enterprise.
+OK p.17 chunk=387 footer=17 :: Current Project's Resources
+OK p.17 chunk=387 footer=17 :: All Roles
+OK p.17 chunk=387 footer=17 :: Current Project's Roles
+ABSENT-OK :: is not one of
+QUOTES 18/18 TRK003-QUOTES-OK

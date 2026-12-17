@@ -1,0 +1,9 @@
+
+E2E FAILED: ASSERTION_FAILED: right rail renders 17 families
+Error: ASSERTION_FAILED: right rail renders 17 families
+    at assert (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/toolbar-rails-v26.mjs:48:25)
+    at main (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/toolbar-rails-v26.mjs:265:5)
+    at async file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/toolbar-rails-v26.mjs:648:3
+
+Evidence: C:\Users\SAAM FF\Documents\Qoder\2026-12-01\23d99f44\repo\docs\workspace\evidence\toolbar-rails-v26-audit-2026-12-01-qoder-iso\evidence.json
+Checks: 0; screenshots: 0

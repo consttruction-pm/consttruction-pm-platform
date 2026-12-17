@@ -55,6 +55,16 @@ export type GanttBarStyle = {
   labelPosition: GanttBarLabelPosition;
   /** Bar Settings > "Calendar nonwork time": neck the bar at nonwork weeks. */
   necking: boolean;
+  /**
+   * Bar Settings > "Show bar when collapsed": draw this bar on a collapsed
+   * WBS/grouping band using the band's derived start and finish.
+   */
+  showWhenCollapsed: boolean;
+  /**
+   * Bar Settings > "Show bar for grouping bands": draw this bar as a summary
+   * bar only, spanning the derived dates of a WBS/grouping band.
+   */
+  showForGroupingBands: boolean;
 };
 
 export type GanttSightLines = {
@@ -161,6 +171,72 @@ export type WbsBandLabels = {
   name: boolean;
 };
 
+/**
+ * The information types View > Chart Box Template offers for a WBS chart box
+ * (Help v26 p.129: "To change the displayed information, choose View, Chart Box
+ * Template, then an information type"). Every entry reads a field the WBS core
+ * already returns, so a template can never ask for data the product does not have.
+ */
+export const WBS_CHART_BOX_FIELDS = ["code", "name", "activities", "sequence", "revision"] as const;
+export type WbsChartBoxField = (typeof WBS_CHART_BOX_FIELDS)[number];
+
+/**
+ * Help v26, "Chart Box Template dialog box" (engineering-v26/pages.txt:29786-29795,
+ * PDF p.555 / printed p.34 of 187) gives every element in the box a Field Name, a
+ * Width and a Height, states that "Total Width: The total width of all data elements
+ * included in the box", and offers Add / Delete / Shift Up / Shift Down over the list.
+ * So the box is an ordered list of sized elements, not a set of ticks: the size a row
+ * carries is what the chart paints, and the order the rows are shifted into is what
+ * "Sample Box: Shows the data elements selected for the box, in the order in which
+ * they will appear in the box" promises the user.
+ */
+export type WbsChartBoxSize = { width: number; height: number };
+
+/** The dialog accepts a size in CSS pixels per element; these are the honest bounds. */
+export const CHART_BOX_WIDTH_LIMITS = { min: 40, max: 400 } as const;
+export const CHART_BOX_HEIGHT_LIMITS = { min: 10, max: 60 } as const;
+
+/**
+ * Starting sizes per element, taken from what the chart paints today: the code line is
+ * short, the name line is the widest, and the count/sequence/revision lines are small
+ * text at the band's own line height.
+ */
+export const DEFAULT_CHART_BOX_SIZES: Record<WbsChartBoxField, WbsChartBoxSize> = {
+  code: { width: 92, height: 14 },
+  name: { width: 184, height: 16 },
+  activities: { width: 104, height: 14 },
+  sequence: { width: 80, height: 14 },
+  revision: { width: 72, height: 14 },
+};
+
+export function cloneChartBoxSizes(sizes: Record<WbsChartBoxField, WbsChartBoxSize>): Record<WbsChartBoxField, WbsChartBoxSize> {
+  return Object.fromEntries(
+    WBS_CHART_BOX_FIELDS.map((field) => [field, { ...sizes[field] }]),
+  ) as Record<WbsChartBoxField, WbsChartBoxSize>;
+}
+
+/** Help's "Total Width" row: the sum of the Width column over the elements in the box. */
+export function chartBoxTotalWidth(
+  template: readonly WbsChartBoxField[],
+  sizes: Record<WbsChartBoxField, WbsChartBoxSize>,
+): number {
+  return template.reduce((total, field) => total + (sizes[field]?.width ?? 0), 0);
+}
+
+/**
+ * The width a painted box needs for its widest element. Help's Total Width is the sum of the
+ * Width column (pages.txt:29791) and is what the dialog reports, while CUBI stacks the elements
+ * one under another inside the box — so the box is as wide as its widest line, not as wide as
+ * their sum. Keeping the two numbers apart is what stops the preview from inventing a layout the
+ * chart never draws.
+ */
+export function chartBoxBoxWidth(
+  template: readonly WbsChartBoxField[],
+  sizes: Record<WbsChartBoxField, WbsChartBoxSize>,
+): number {
+  return template.reduce((widest, field) => Math.max(widest, sizes[field]?.width ?? 0), 0);
+}
+
 export type WbsPresentation = {
   /** One colour per WBS depth, level 1 first. The last entry applies to deeper levels. */
   levelColors: string[];
@@ -174,6 +250,14 @@ export type WbsPresentation = {
   /** Minimum band row height in CSS pixels. */
   rowHeight: number;
   labels: WbsBandLabels;
+  /** Chart View > Chart Font and Colors > Back Color: the chart surface behind the boxes. */
+  chartBackColor: string;
+  /** Chart View > Chart Font and Colors > Box Color: the fill of each WBS chart box. */
+  chartBoxColor: string;
+  /** Chart View > Chart Box Template: the information types drawn in a box, in order. */
+  chartBoxTemplate: WbsChartBoxField[];
+  /** Help's Width/Height column, one entry per information type. */
+  chartBoxSizes: Record<WbsChartBoxField, WbsChartBoxSize>;
 };
 
 export type ChromeVisibility = {
@@ -181,6 +265,89 @@ export type ChromeVisibility = {
   menuBar: boolean;
   statusBar: boolean;
   toolRails: boolean;
+};
+
+/**
+ * Time units the reference product offers in Edit > User Preferences >
+ * Time Units. The stored vocabulary is the one the scheduling core persists
+ * (`working-hour` / `working-day` in activity_master.duration_unit); week,
+ * month and year are display units that require calendar time-period factors.
+ */
+export const TIME_UNITS = ["hour", "day", "week", "month", "year"] as const;
+export type TimeUnit = (typeof TIME_UNITS)[number];
+
+/** One "Units Format" / "Durations Format" block of the Time Units tab. */
+export type TimeUnitFormat = {
+  unit: TimeUnit;
+  /** Show the remainder in the next smaller unit (1w 3d). */
+  subUnit: boolean;
+  /** Decimal digits for the value; the reference allows 0-4. */
+  decimals: number;
+  /** Print the unit abbreviation after the value. */
+  showLabel: boolean;
+};
+
+/** Date order for every displayed date (Dates tab > Date Format). */
+export const DATE_ORDERS = ["year-first", "day-first", "month-first"] as const;
+export type DateOrder = (typeof DATE_ORDERS)[number];
+
+/** Dates tab > Time: whether and how a time-of-day is printed. */
+export const TIME_DISPLAYS = ["none", "am-pm", "24h"] as const;
+export type TimeDisplay = (typeof TIME_DISPLAYS)[number];
+
+/** Dates tab > Options > Separator: the characters the reference offers. */
+export const DATE_SEPARATORS = ["-", "/", ".", ",", " "] as const;
+
+/**
+ * Time Units tab > Units/Time Format. The reference offers the two forms only;
+ * a value can be shown as a percentage when the data states the full-time base.
+ */
+export const UNITS_TIME_DISPLAYS = ["percent", "units-duration"] as const;
+export type UnitsTimeDisplay = (typeof UNITS_TIME_DISPLAYS)[number];
+
+/**
+ * Edit > User Preferences > Application: "Specify how to display code values".
+ * The reference offers the stored code value or its description, and applies the
+ * choice to every window that prints a user-defined code.
+ */
+export const CODE_DISPLAYS = ["value", "description"] as const;
+export type CodeDisplay = (typeof CODE_DISPLAYS)[number];
+
+/**
+ * Edit > User Preferences values that change how numbers and dates read on
+ * screen. They never convert stored data: a cost keeps its ledger currency and
+ * a duration keeps its stored unit unless the project's own calendar supplies
+ * the factors needed to restate it.
+ */
+export type DisplayFormats = {
+  /** Units Format: work, resource availability and unit-typed columns. */
+  units: TimeUnitFormat;
+  /** Durations Format: activity duration columns and bar duration labels. */
+  durations: TimeUnitFormat;
+  /** Units/Time Format: percentage or units per duration. */
+  unitsTime: UnitsTimeDisplay;
+  /** Dates tab > Date Format order. */
+  dateOrder: DateOrder;
+  /** Dates tab > Time. */
+  timeDisplay: TimeDisplay;
+  /** Dates tab > Options > Month name. */
+  monthName: boolean;
+  /** Dates tab > Options > 4-digit year. */
+  fourDigitYear: boolean;
+  /** Dates tab > Options > Leading zeroes. */
+  leadingZeroes: boolean;
+  /** Dates tab > Options > Separator between day, month and year. */
+  separator: string;
+  /** Dates tab > Options > Show minutes. */
+  showMinutes: boolean;
+  /** Currency tab: ISO-4217 code of the view currency, or "" for none. */
+  currency: string;
+  /** Application tab > Specify how to display code values. */
+  codeDisplay: CodeDisplay;
+  /** Currency tab > Show Currency Symbol. */
+  showCurrencySymbol: boolean;
+  /** Currency tab > Show Decimal Digits. */
+  showCurrencyDecimals: boolean;
 };
 
 export type WorkspacePresentation = {
@@ -191,6 +358,8 @@ export type WorkspacePresentation = {
   timescale: GanttTimescale;
   wbs: WbsPresentation;
   gantt: GanttChartSettings;
+  /** Edit > User Preferences: Time Units, Dates and Currency display settings. */
+  formats: DisplayFormats;
   /** Saved activity filters and the currently applied filter. */
   filters: ActivityFilterState;
 };
@@ -260,6 +429,12 @@ const DEFAULT_WBS: WbsPresentation = {
   textColor: "#000000",
   rowHeight: 22,
   labels: { title: false, code: true, name: true },
+  // Chart View defaults to what the surface already painted: a plain canvas, a
+  // white box, and the code, name and record facts the WBS core returns.
+  chartBackColor: "#ffffff",
+  chartBoxColor: "#ffffff",
+  chartBoxTemplate: [...WBS_CHART_BOX_FIELDS].filter((field) => field !== "activities"),
+  chartBoxSizes: cloneChartBoxSizes(DEFAULT_CHART_BOX_SIZES),
 };
 
 const DEFAULT_TIMESCALE: GanttTimescale = {
@@ -290,6 +465,8 @@ function bar(style: Partial<GanttBarStyle> & Pick<GanttBarStyle, "bodyColor">): 
     labelField: "none",
     labelPosition: "right",
     necking: true,
+    showWhenCollapsed: false,
+    showForGroupingBands: false,
     ...style,
   };
 }
@@ -305,12 +482,46 @@ const DEFAULT_GANTT: GanttChartSettings = {
   progressLine: { visible: false, color: "#7030a0", thickness: 1 },
 };
 
+/**
+ * Defaults that reproduce the values this runtime already printed: ISO
+ * year-first dates, no unit label, two decimal places with trailing zeros
+ * trimmed and no currency symbol. Changing a preference is what alters the
+ * grid, not the presence of the preference.
+ */
+export const DEFAULT_FORMATS: DisplayFormats = {
+  units: { unit: "day", subUnit: false, decimals: 2, showLabel: false },
+  durations: { unit: "day", subUnit: false, decimals: 2, showLabel: false },
+  unitsTime: "units-duration",
+  dateOrder: "year-first",
+  timeDisplay: "none",
+  monthName: false,
+  fourDigitYear: true,
+  leadingZeroes: true,
+  separator: "-",
+  showMinutes: true,
+  currency: "",
+  showCurrencySymbol: false,
+  showCurrencyDecimals: true,
+  codeDisplay: "value",
+};
+
 export const DEFAULT_PRESENTATION: WorkspacePresentation = {
   table: { ...DEFAULT_TABLE },
   chrome: { ...DEFAULT_CHROME },
   filters: EMPTY_ACTIVITY_FILTERS,
   timescale: { ...DEFAULT_TIMESCALE },
-  wbs: { ...DEFAULT_WBS, levelColors: [...DEFAULT_WBS_LEVEL_COLORS], labels: { ...DEFAULT_WBS.labels } },
+  wbs: {
+    ...DEFAULT_WBS,
+    levelColors: [...DEFAULT_WBS_LEVEL_COLORS],
+    labels: { ...DEFAULT_WBS.labels },
+    chartBoxTemplate: [...DEFAULT_WBS.chartBoxTemplate],
+    chartBoxSizes: cloneChartBoxSizes(DEFAULT_WBS.chartBoxSizes),
+  },
+  formats: {
+    ...DEFAULT_FORMATS,
+    units: { ...DEFAULT_FORMATS.units },
+    durations: { ...DEFAULT_FORMATS.durations },
+  },
   gantt: {
     ...DEFAULT_GANTT,
     sightLines: { ...DEFAULT_GANTT.sightLines },
@@ -326,7 +537,7 @@ export const DEFAULT_PRESENTATION: WorkspacePresentation = {
     // every bar, and draws the milestone as a black down triangle.
     task: bar({ bodyColor: "#0000ff", borderColor: "#000000", filter: "task", height: 9, labelField: "finish-id-name" }),
     critical: bar({ bodyColor: "#ff0000", borderColor: "#000000", filter: "critical", height: 9, labelField: "finish-id-name" }),
-    summary: bar({ bodyColor: "#000000", borderColor: "#000000", filter: "summary", height: 5, startShape: "triangle-down", finishShape: "triangle-down", labelField: "finish-id-name" }),
+    summary: bar({ bodyColor: "#000000", borderColor: "#000000", filter: "summary", height: 5, startShape: "triangle-down", finishShape: "triangle-down", labelField: "finish-id-name", showForGroupingBands: true }),
     milestone: bar({ bodyColor: "#000000", borderColor: "#000000", filter: "milestone", bodyShape: "triangle-down", height: 9, labelField: "finish-id-name" }),
     progress: bar({ bodyColor: "#17365d", borderColor: "#17365d", filter: "all", height: 4 }),
     actual: bar({ bodyColor: "#008000", borderColor: "#004d00", filter: "all", row: 2, height: 4 }),
@@ -382,6 +593,8 @@ export function normalizeBarStyle(value: unknown, fallback: GanttBarStyle): Gant
     labelField: oneOf(GANTT_LABEL_FIELDS, input.labelField, fallback.labelField),
     labelPosition: oneOf(GANTT_LABEL_POSITIONS, input.labelPosition, fallback.labelPosition),
     necking: boolean(input.necking, fallback.necking),
+    showWhenCollapsed: boolean(input.showWhenCollapsed, fallback.showWhenCollapsed),
+    showForGroupingBands: boolean(input.showForGroupingBands, fallback.showForGroupingBands),
   };
 }
 
@@ -462,7 +675,47 @@ export function normalizeWbs(value: unknown, fallback: WbsPresentation = DEFAULT
       code: boolean(labelsInput.code, fallback.labels.code),
       name: boolean(labelsInput.name, fallback.labels.name),
     },
+    chartBackColor: color(input.chartBackColor, fallback.chartBackColor),
+    chartBoxColor: color(input.chartBoxColor, fallback.chartBoxColor),
+    chartBoxTemplate: normalizeChartBoxTemplate(input.chartBoxTemplate, fallback.chartBoxTemplate),
+    chartBoxSizes: normalizeChartBoxSizes(input.chartBoxSizes, fallback.chartBoxSizes),
   };
+}
+
+/**
+ * Help's Chart Box Template dialog stores an ordered list: "Sample Box: Shows the data
+ * elements selected for the box, in the order in which they will appear in the box"
+ * (engineering-v26/pages.txt:29786) and Shift Up / Shift Down move a row inside that
+ * order (pages.txt:29794-29795). The saved order is therefore the rendering contract, so
+ * this keeps it as written and only drops unknown or repeated entries, keeping the first
+ * mention of a field. An empty selection still falls back to the default field list: a
+ * chart box with no content is never a valid layout.
+ */
+function normalizeChartBoxTemplate(value: unknown, fallback: readonly WbsChartBoxField[]): WbsChartBoxField[] {
+  const source = Array.isArray(value) ? value.filter((item): item is WbsChartBoxField =>
+    WBS_CHART_BOX_FIELDS.includes(item as WbsChartBoxField),
+  ) : [];
+  const seen = new Set<WbsChartBoxField>();
+  const ordered = source.filter((field) => (seen.has(field) ? false : (seen.add(field), true)));
+  if (ordered.length) return ordered;
+  return fallback.filter((field) => WBS_CHART_BOX_FIELDS.includes(field));
+}
+
+/** Width/Height per element, clamped to the range the dialog accepts. */
+function normalizeChartBoxSizes(
+  value: unknown,
+  fallback: Record<WbsChartBoxField, WbsChartBoxSize>,
+): Record<WbsChartBoxField, WbsChartBoxSize> {
+  const input = value && typeof value === "object" ? value as Record<string, unknown> : {};
+  return cloneChartBoxSizes(
+    Object.fromEntries(WBS_CHART_BOX_FIELDS.map((field) => {
+      const size = input[field] && typeof input[field] === "object" ? input[field] as Record<string, unknown> : {};
+      return [field, {
+        width: clampInteger(size.width, CHART_BOX_WIDTH_LIMITS.min, CHART_BOX_WIDTH_LIMITS.max, fallback[field].width),
+        height: clampInteger(size.height, CHART_BOX_HEIGHT_LIMITS.min, CHART_BOX_HEIGHT_LIMITS.max, fallback[field].height),
+      }];
+    })) as Record<WbsChartBoxField, WbsChartBoxSize>,
+  );
 }
 
 /** Colour for a zero-based WBS depth; deeper levels reuse the last colour. */
@@ -511,6 +764,46 @@ export function wbsBandInk(wbs: WbsPresentation, depth: number): string {
   return wbs.inkMode === "custom" ? wbs.textColor : wbsLevelInk(wbs, depth);
 }
 
+function timeFormat(value: unknown, fallback: TimeUnitFormat): TimeUnitFormat {
+  const input = value && typeof value === "object" ? value as Record<string, unknown> : {};
+  return {
+    unit: oneOf(TIME_UNITS, input.unit, fallback.unit),
+    subUnit: boolean(input.subUnit, fallback.subUnit),
+    decimals: clampInteger(input.decimals, 0, 4, fallback.decimals),
+    showLabel: boolean(input.showLabel, fallback.showLabel),
+  };
+}
+
+/**
+ * Edit > User Preferences display settings. A stored currency code is kept only
+ * when it is a three-letter ISO-4217 token, the same rule the administration
+ * preferences apply; anything else falls back rather than printing a stray
+ * symbol in front of a cost.
+ */
+export function normalizeFormats(value: unknown, fallback: DisplayFormats = DEFAULT_FORMATS): DisplayFormats {
+  const input = value && typeof value === "object" ? value as Record<string, unknown> : {};
+  const currency = typeof input.currency === "string" ? input.currency.trim().toUpperCase() : "";
+  // The reference offers a fixed separator list; an unknown stored character is
+  // ignored rather than rendering a date with a separator no preference chose.
+  const separator = typeof input.separator === "string" ? input.separator : "";
+  return {
+    units: timeFormat(input.units, fallback.units),
+    durations: timeFormat(input.durations, fallback.durations),
+    unitsTime: oneOf(UNITS_TIME_DISPLAYS, input.unitsTime, fallback.unitsTime),
+    codeDisplay: oneOf(CODE_DISPLAYS, input.codeDisplay, fallback.codeDisplay),
+    dateOrder: oneOf(DATE_ORDERS, input.dateOrder, fallback.dateOrder),
+    timeDisplay: oneOf(TIME_DISPLAYS, input.timeDisplay, fallback.timeDisplay),
+    monthName: boolean(input.monthName, fallback.monthName),
+    fourDigitYear: boolean(input.fourDigitYear, fallback.fourDigitYear),
+    leadingZeroes: boolean(input.leadingZeroes, fallback.leadingZeroes),
+    separator: (DATE_SEPARATORS as readonly string[]).includes(separator) ? separator : fallback.separator,
+    showMinutes: boolean(input.showMinutes, fallback.showMinutes),
+    currency: /^[A-Z]{3}$/.test(currency) ? currency : "",
+    showCurrencySymbol: boolean(input.showCurrencySymbol, fallback.showCurrencySymbol),
+    showCurrencyDecimals: boolean(input.showCurrencyDecimals, fallback.showCurrencyDecimals),
+  };
+}
+
 export function normalizePresentation(value: unknown): WorkspacePresentation {
   const input = value && typeof value === "object" ? value as Record<string, unknown> : {};
   const tableInput = input.table && typeof input.table === "object" ? input.table as Record<string, unknown> : {};
@@ -541,6 +834,7 @@ export function normalizePresentation(value: unknown): WorkspacePresentation {
     timescale: normalizeTimescale(input.timescale),
     wbs: normalizeWbs(input.wbs),
     gantt: normalizeGanttSettings(input.gantt),
+    formats: normalizeFormats(input.formats),
     filters: normalizeActivityFilterState(input.filters),
   };
 }
@@ -629,6 +923,12 @@ export function activityBarFacts(activity: WorkspaceActivityRow, bar: { critical
 export type GanttLabelFormat = {
   calendarMode?: WorkspaceCalendarMode;
   locale?: string;
+  /**
+   * Restate an activity duration with the Time Units preference. The view
+   * supplies it because the factors come from the project calendar; when it is
+   * absent, or refuses the value, the label keeps the stored text.
+   */
+  formatDuration?: (value: number, storedUnit: string | null) => string | null;
 };
 
 /**
@@ -678,7 +978,13 @@ export function barLabelText(
     case "finish-id-name": return ganttFinishIdName(activity?.gantt?.finish, bar.activityId, activity?.name ?? "", format);
     case "duration": {
       const value = activity?.cells?.duration;
-      return value === undefined || value === null ? "" : String(value);
+      if (value === undefined || value === null) return "";
+      const numeric = typeof value === "number" ? value : Number(value);
+      const unit = activity?.cells?.duration_unit;
+      const formatted = Number.isFinite(numeric) && format.formatDuration
+        ? format.formatDuration(numeric, typeof unit === "string" ? unit : null)
+        : null;
+      return formatted ?? String(value);
     }
     case "progress": return `${bar.progressPercent}%`;
     default: return "";

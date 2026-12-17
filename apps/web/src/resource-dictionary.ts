@@ -16,6 +16,8 @@ export type ResourceDictionaryEntry = {
   resourceId: string;
   name: string;
   resourceType: ResourceDictionaryType;
+  /** The parent node of the resource in the hierarchy; empty for a root. */
+  parentResourceId: string;
   isActive: boolean;
 };
 
@@ -57,6 +59,11 @@ function parseDictionaryEntry(value: unknown): ResourceDictionaryEntry {
     resourceId: requiredText(resource.resource_id, code),
     name: requiredText(resource.name, code),
     resourceType: resource_type as ResourceDictionaryType,
+    // pp. 79-83 describe the picker as a hierarchy ("the assigned resource nodes
+    // and the … children"), so the parent link is carried. A record without one
+    // is a root rather than a malformed row: the field is nullable on the server.
+    parentResourceId:
+      typeof resource.parent_resource_id === "string" ? resource.parent_resource_id : "",
     isActive: is_active,
   };
 }

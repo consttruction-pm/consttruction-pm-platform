@@ -1,0 +1,68 @@
+head=15431cb6aac0cfead1d32e66bf8f8a56b3e7df07
+tree=0a978fbe881c733df80e8af808792374dbdbbcf2
+main_tip=f30c00432
+=== pre-build bundle as it sits in dist (the run-07 witnessed bytes) ===
+b1322c8b5c7031efb622c5b61d9f56a2e282fe80f6e934edea3276baf1e8ee3c *dist/web/src/main.bundle.js
+prebuild_bytes=5633735
+=== leg 1 typecheck (tsc --noEmit) ===
+TYPECHECK_EXIT=0
+=== leg 2 tsconfig.test.json ===
+TESTTSC_EXIT=0
+=== leg 3 tsconfig.build.json ===
+BUILDTSC_EXIT=0
+=== leg 4 bundle ===
+
+  dist\web\src\main.bundle.js                         5.4mb
+  dist\web\src\global-assistant-launcher.bundle.js  580.8kb
+  dist\web\src\ai-workbench-entry.bundle.js         545.0kb
+  dist\web\src\landing-entry.bundle.js              502.9kb
+  dist\web\src\enterprise-entry.bundle.js           488.7kb
+
+Done in 12602ms
+ESBUILD_EXIT=0
+370134c40a5bd20f2d562886b553e7ac5ae40873c9e1e298a4d90f6eb8e05ca9 *dist/web/src/main.bundle.js
+5633735 bytes
+=== leg 5 preview-server tests ===
+✔ preview resolver serves the main HTML entry (10.2732ms)
+✔ preview resolver serves the application shell at /app (2.5559ms)
+✔ preview resolver strips query strings (4.6109ms)
+✔ preview resolver maps the checkout module into the built web output (1.1735ms)
+✔ preview resolver maps built web output under /dist (1.6568ms)
+✔ preview resolver maps built client-sync output explicitly (1.2016ms)
+✔ preview resolver rejects path traversal outside the preview roots (0.4983ms)
+✔ preview resolver serves public marketing pages with and without trailing slash (5.4799ms)
+✔ preview resolver serves the canonical assistant avatar from the public asset root (1.495ms)
+✔ preview resolver serves the Persian language routes as real documents (11.3705ms)
+✔ the language twins describe themselves and link to each other (41.4939ms)
+✔ every public page and the workspace shell load the shared floating assistant (35.5557ms)
+✔ preview resolver maps the floating assistant module to the compiled Web output (0.9978ms)
+✔ the Enterprise routes resolve to the Enterprise document, never the Engineering shell (4.1614ms)
+✔ the authenticated workspace shell loads the workspace bundle directly (2.4544ms)
+✔ the personal workbench resolves to the authenticated application shell (1.6045ms)
+ℹ tests 16
+ℹ suites 0
+ℹ pass 16
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1193.1262
+PREVIEWTEST_EXIT=0
+=== leg 6 harness selector tests ===
+✔ the login harness only selects ids the served tree defines (2.5429ms)
+✔ the renamed sign-in control is really gone from the tree (1.8913ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3785.9945
+HARNESS_EXIT=0
+=== bundle comparison against the recorded gate builds ===
+merge3_build_sha256=b1322c8b5c7031efb622c5b61d9f56a2e282fe80f6e934edea3276baf1e8ee3c merge3_build_bytes=5633735
+postmerge_build_sha256=7c6e8045ef26028f081c223f2bfdc2b7746d37124c8ae873f2c00eeb025e769a postmerge_build_bytes=5575974
+merge4_build_sha256=370134c40a5bd20f2d562886b553e7ac5ae40873c9e1e298a4d90f6eb8e05ca9 merge4_build_bytes=5633735
+bundle_same_as_merge3_build=no bundle_same_as_postmerge_build=no
+legs_done=0

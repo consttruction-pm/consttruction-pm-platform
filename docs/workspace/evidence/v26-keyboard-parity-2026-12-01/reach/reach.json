@@ -1,0 +1,249 @@
+{
+  "baseUrl": "http://127.0.0.1:57222",
+  "results": [
+    {
+      "row": "K115",
+      "sequence": "Ctrl+N",
+      "help_command": "New",
+      "page_saw_keydown": true,
+      "shell_prevented_default": true,
+      "effect": "FOCUS_MOVED",
+      "api_writes": [],
+      "events": 1,
+      "focus": "BUTTON|workspace -> BODY|"
+    },
+    {
+      "row": "K116",
+      "sequence": "Ctrl+O",
+      "help_command": "Open",
+      "page_saw_keydown": true,
+      "shell_prevented_default": true,
+      "effect": "FOCUS_MOVED",
+      "api_writes": [],
+      "events": 1,
+      "focus": "BUTTON|workspace -> BODY|"
+    },
+    {
+      "row": "K117",
+      "sequence": "Ctrl+W",
+      "help_command": "Close All",
+      "page_saw_keydown": true,
+      "shell_prevented_default": true,
+      "effect": "FOCUS_MOVED",
+      "api_writes": [],
+      "events": 1,
+      "focus": "BUTTON|workspace -> BODY|"
+    },
+    {
+      "row": "K118",
+      "sequence": "Ctrl+P",
+      "help_command": "Print",
+      "page_saw_keydown": true,
+      "shell_prevented_default": true,
+      "effect": "NO_VISIBLE_EFFECT",
+      "api_writes": [],
+      "events": 1,
+      "focus": "BUTTON|workspace -> BUTTON|workspace"
+    },
+    {
+      "row": "K119",
+      "sequence": "F10",
+      "help_command": "Commit Changes",
+      "page_saw_keydown": true,
+      "shell_prevented_default": false,
+      "effect": "NO_VISIBLE_EFFECT",
+      "api_writes": [],
+      "events": 1,
+      "focus": "BUTTON|workspace -> BUTTON|workspace"
+    },
+    {
+      "row": "K120",
+      "sequence": "F5",
+      "help_command": "Refresh Data",
+      "page_saw_keydown": true,
+      "shell_prevented_default": true,
+      "effect": "API_WRITE",
+      "api_writes": [
+        "POST /api/projects/preview-rps-01/open"
+      ],
+      "events": 1,
+      "focus": "BUTTON|workspace -> BODY|"
+    },
+    {
+      "row": "K121",
+      "sequence": "Ctrl+Z",
+      "help_command": "Undo",
+      "page_saw_keydown": true,
+      "shell_prevented_default": true,
+      "effect": "FOCUS_MOVED",
+      "api_writes": [],
+      "events": 1,
+      "focus": "BUTTON|workspace -> BODY|"
+    },
+    {
+      "row": "K122",
+      "sequence": "Ctrl+X",
+      "help_command": "Cut",
+      "page_saw_keydown": true,
+      "shell_prevented_default": false,
+      "effect": "NO_VISIBLE_EFFECT",
+      "api_writes": [],
+      "events": 1,
+      "focus": "BUTTON|workspace -> BUTTON|workspace"
+    },
+    {
+      "row": "K123",
+      "sequence": "Ctrl+C",
+      "help_command": "Copy",
+      "page_saw_keydown": true,
+      "shell_prevented_default": false,
+      "effect": "NO_VISIBLE_EFFECT",
+      "api_writes": [],
+      "events": 1,
+      "focus": "BUTTON|workspace -> BUTTON|workspace"
+    },
+    {
+      "row": "K124",
+      "sequence": "Ctrl+V",
+      "help_command": "Paste",
+      "page_saw_keydown": true,
+      "shell_prevented_default": false,
+      "effect": "NO_VISIBLE_EFFECT",
+      "api_writes": [],
+      "events": 1,
+      "focus": "BUTTON|workspace -> BUTTON|workspace"
+    },
+    {
+      "row": "K125",
+      "sequence": "Insert",
+      "help_command": "Add",
+      "page_saw_keydown": true,
+      "shell_prevented_default": true,
+      "effect": "FOCUS_MOVED",
+      "api_writes": [],
+      "events": 1,
+      "focus": "BUTTON|workspace -> INPUT|"
+    },
+    {
+      "row": "K126",
+      "sequence": "Delete",
+      "help_command": "Delete",
+      "page_saw_keydown": true,
+      "shell_prevented_default": false,
+      "effect": "NO_VISIBLE_EFFECT",
+      "api_writes": [],
+      "events": 1,
+      "focus": "BUTTON|workspace -> BUTTON|workspace"
+    },
+    {
+      "row": "K127",
+      "sequence": "Ctrl+F",
+      "help_command": "Find",
+      "page_saw_keydown": true,
+      "shell_prevented_default": true,
+      "effect": "FOCUS_MOVED",
+      "api_writes": [],
+      "events": 1,
+      "focus": "BUTTON|workspace -> INPUT|"
+    },
+    {
+      "row": "K128",
+      "sequence": "F3",
+      "help_command": "Find Next",
+      "page_saw_keydown": true,
+      "shell_prevented_default": false,
+      "effect": "NO_VISIBLE_EFFECT",
+      "api_writes": [],
+      "events": 1,
+      "focus": "BUTTON|workspace -> BUTTON|workspace"
+    },
+    {
+      "row": "K129",
+      "sequence": "Ctrl+R",
+      "help_command": "Replace",
+      "page_saw_keydown": true,
+      "shell_prevented_default": false,
+      "effect": "NO_VISIBLE_EFFECT",
+      "api_writes": [],
+      "events": 1,
+      "focus": "BUTTON|workspace -> BUTTON|workspace"
+    },
+    {
+      "row": "K130",
+      "sequence": "F7",
+      "help_command": "Spell Check",
+      "page_saw_keydown": true,
+      "shell_prevented_default": false,
+      "effect": "NO_VISIBLE_EFFECT",
+      "api_writes": [],
+      "events": 1,
+      "focus": "BUTTON|workspace -> BUTTON|workspace"
+    },
+    {
+      "row": "K131",
+      "sequence": "Alt+F1",
+      "help_command": "Hint Help",
+      "page_saw_keydown": true,
+      "shell_prevented_default": false,
+      "effect": "NO_VISIBLE_EFFECT",
+      "api_writes": [],
+      "events": 1,
+      "focus": "BUTTON|workspace -> BUTTON|workspace"
+    },
+    {
+      "row": "K132",
+      "sequence": "F9",
+      "help_command": "Schedule",
+      "page_saw_keydown": true,
+      "shell_prevented_default": true,
+      "effect": "FOCUS_MOVED",
+      "api_writes": [],
+      "events": 1,
+      "focus": "BUTTON|workspace -> BUTTON|"
+    },
+    {
+      "row": "K133",
+      "sequence": "Shift+F9",
+      "help_command": "Level Resources",
+      "page_saw_keydown": true,
+      "shell_prevented_default": true,
+      "effect": "FOCUS_MOVED",
+      "api_writes": [],
+      "events": 1,
+      "focus": "BUTTON|workspace -> BODY|"
+    },
+    {
+      "row": "K134",
+      "sequence": "Shift+F12",
+      "help_command": "Disable Auto-Reorganization",
+      "page_saw_keydown": true,
+      "shell_prevented_default": true,
+      "effect": "DIALOG_OPENED",
+      "api_writes": [],
+      "events": 1,
+      "focus": "BUTTON|workspace -> BUTTON|"
+    },
+    {
+      "row": "K135",
+      "sequence": "Ctrl+F1",
+      "help_command": "Local Help",
+      "page_saw_keydown": true,
+      "shell_prevented_default": false,
+      "effect": "NO_VISIBLE_EFFECT",
+      "api_writes": [],
+      "events": 1,
+      "focus": "BUTTON|workspace -> BUTTON|workspace"
+    },
+    {
+      "row": "K136",
+      "sequence": "Ctrl+Alt+F1",
+      "help_command": "Online Help",
+      "page_saw_keydown": true,
+      "shell_prevented_default": false,
+      "effect": "NO_VISIBLE_EFFECT",
+      "api_writes": [],
+      "events": 1,
+      "focus": "BUTTON|workspace -> BUTTON|workspace"
+    }
+  ]
+}

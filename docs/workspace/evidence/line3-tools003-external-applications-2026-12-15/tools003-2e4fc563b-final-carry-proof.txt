@@ -1,0 +1,56 @@
+TOOLS-003 carry proof — measured head c0674cb8b -> stamped head 2e4fc563b
+generated_utc=2026-12-15T18:40:15Z
+
+== code areas between the measured head and this head ==
+src differs 5a28cf796 -> 06e0d9200
+tests differs 24ddbbdf4 -> 1bc7ad489
+apps differs ae9be77f5 -> 128ee7c2e
+pyproject.toml identical blob 9137a06b3f78e9438c236c7320d377207eebdb65
+
+== files under src/tests/apps that differ (expect the 9 citation repairs only) ==
+apps/web/e2e/external-applications-v26.mjs
+apps/web/src/main.ts
+apps/web/src/workspace-desktop-shell.test.ts
+apps/web/src/workspace-desktop-shell.ts
+apps/web/src/workspace-external-applications.ts
+src/construction_pm/external_application_api.py
+src/construction_pm/external_application_persistence.py
+src/construction_pm/http/wsgi.py
+tests/test_external_application_api.py
+count=9
+
+== every changed code line, to show none is a statement ==
+- * corpus 26202-26204 and 26415-26416) gives the two boxes that decide who may write.
++ * corpus 26202-26204 and 26415-26417) gives the two boxes that decide who may write.
+- * row (23092) and an entry whose tags need an open project is disabled when none is (23048,
++ * row (23092-23093) and an entry whose tags need an open project is disabled when none is (23048-23049,
+-// display rules — VisibleInMenu hides a row (23092) and a token that needs an open project is disabled
+-// when none is (23048, 23089-23091) — arrive as the served row's enabled pair. The shell renders that
++// display rules — VisibleInMenu hides a row (23092-23093) and a token that needs an open project is disabled
++// when none is (23048-23049, 23089-23091) — arrive as the served row's enabled pair. The shell renders that
+-  // <VisibleInMenu>N</VisibleInMenu> row is absent (23092) and a row Help disables through 23048
++  // <VisibleInMenu>N</VisibleInMenu> row is absent (23092-23093) and a row Help disables through 23048-23049
+-/** Help's "Possible values are Y and N" (23044, 23092), plus the JSON boolean a client may send. */
++/** Help's "Possible values are Y and N" (23044-23045, 23093), plus the JSON boolean a client may send. */
+-Applications feature" (26416).
++Applications feature" (26416-26417).
+-        ``<VisibleInMenu>N</VisibleInMenu>`` are absent, exactly as 23092 makes them absent
+-        from P6's menu, and the rest carry the ``enabled`` answer Help's 23048 and 23089-23091
++        ``<VisibleInMenu>N</VisibleInMenu>`` are absent, exactly as 23092-23093 makes them absent
++        from P6's menu, and the rest carry the ``enabled`` answer Help's 23048-23049 and 23089-23091
+-    flags no third value (23044, 23092).
++    flags no third value (23044-23045, 23093).
+-``scope`` (the two privilege boxes of Ch.14, 26202-26204 and 26415-26416, are two lists, not
++``scope`` (the two privilege boxes of Ch.14, 26202-26204 and 26415-26417, are two lists, not
+-# Help's own value domain for the three flags: "Possible values are Y and N" (23044, 23092).
++# Help's own value domain for the three flags: "Possible values are Y and N" (23044-23045, 23093).
+-            # 23048, 23089-23091, 23092); the register list filters with ?visible and ?limit,
++            # 23048-23049, 23089-23091, 23092-23093); the register list filters with ?visible and ?limit,
+-26415-26416: a global "Administer Global External Applications" box over the tenant-wide entries
++26415-26417: a global "Administer Global External Applications" box over the tenant-wide entries
+
+== negative control: a real code change between earlier heads must show as differing ==
+src/construction_pm/ai_action_change_tools.py
+src/construction_pm/ai_action_field_tools.py
+src/construction_pm/ai_action_read_tools.py
+control_src_files_changed=16

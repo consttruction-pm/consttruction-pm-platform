@@ -1,10 +1,10 @@
 {
   "contract": "cubi-gantt-options-v26.v1",
-  "baseUrl": "http://127.0.0.1:4193",
-  "gitHead": "b20501f587a2673dd81271af6e1090b6284c091f",
-  "testedCodeSha": "b20501f587a2673dd81271af6e1090b6284c091f",
+  "baseUrl": "http://127.0.0.1:4519",
+  "gitHead": "e7840f4248ec3b5cd21dbd529eaf393eff33d690",
+  "testedCodeSha": "c7d356ee0a2d6d6ff6232a145c11da17a0a71d02",
   "evidenceCommitSha": null,
-  "capturedAt": "2026-11-12T08:33:08.511Z",
+  "capturedAt": "2026-12-01T09:17:08.679Z",
   "cells": [
     {
       "viewport": {
@@ -43,7 +43,7 @@
           "minorVertical": 0
         },
         "contentWidth": 800,
-        "chartClientWidth": 638,
+        "chartClientWidth": 635,
         "chartScrollLeft": 0,
         "trackWidth": 800
       },
@@ -63,7 +63,7 @@
       "legendBottom": {
         "position": "bottom",
         "items": 7,
-        "chartGap": 68.2
+        "chartGap": 154.6
       },
       "sight": {
         "majorHorizontal": 7,
@@ -122,7 +122,9 @@
       "zoom": {
         "out": "quarter",
         "in": "month",
-        "fitted": "month"
+        "fitted": "year",
+        "fitContentWidth": 520,
+        "fitPaneWidth": 635
       },
       "collapse": {
         "collapsedRows": 0,
@@ -159,7 +161,7 @@
           "minorVertical": 0
         },
         "contentWidth": 800,
-        "chartClientWidth": 638,
+        "chartClientWidth": 635,
         "chartScrollLeft": 0,
         "trackWidth": 800
       }
@@ -201,7 +203,7 @@
           "minorVertical": 0
         },
         "contentWidth": 800,
-        "chartClientWidth": 638,
+        "chartClientWidth": 635,
         "chartScrollLeft": 0,
         "trackWidth": 800
       },
@@ -221,7 +223,7 @@
       "legendBottom": {
         "position": "bottom",
         "items": 7,
-        "chartGap": 68.2
+        "chartGap": 154.6
       },
       "sight": {
         "majorHorizontal": 7,
@@ -280,7 +282,9 @@
       "zoom": {
         "out": "quarter",
         "in": "month",
-        "fitted": "month"
+        "fitted": "year",
+        "fitContentWidth": 520,
+        "fitPaneWidth": 635
       },
       "collapse": {
         "collapsedRows": 0,
@@ -317,7 +321,7 @@
           "minorVertical": 0
         },
         "contentWidth": 800,
-        "chartClientWidth": 638,
+        "chartClientWidth": 635,
         "chartScrollLeft": 0,
         "trackWidth": 800
       }
@@ -350,5 +354,5 @@
   "exceptions": [],
   "consoleErrors": [],
   "apiFailures": [],
-  "finishedAt": "2026-11-12T08:33:50.948Z"
+  "finishedAt": "2026-12-01T09:18:18.418Z"
 }

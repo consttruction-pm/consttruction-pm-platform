@@ -1,0 +1,11 @@
+Carriage-return normalisation of `gates-2480-carried2.log`, 2026-12-16T23:18:32Z.
+The staging tool refuses a CR-carrying source because a committed blob with CRLF is unreadable as evidence on another host. This lane's pytest progress lines were written with the platform separator, so 8 bytes of `\r\n` sat inside a log that ships as the record of the only 7/7-marker lane whose head was never declared.
+Guard: every CR had to be part of a CRLF pair (a lone CR is content and would have aborted the run), the split on `\n` had to yield the identical list of text lines, and the size delta had to equal the CR count exactly.
+- before: 203299 B, sha256 b4932f7686373229e11301b76ab0fce137140e5c236a69421327b08c63248d05
+- after:  203291 B, sha256 f06f7679dee347f381a6eb9ff5fa532780955e53ca0fa41b84a67a0190963857
+- CR byte offsets: [1373, 1454, 1535, 1567, 1677, 1696, 1809, 1830]
+- text lines before/after: 2524 / 2524, identical: True
+- re-read from disk matches the predicted bytes: True
+The log's claims are untouched by this: the `legX_exit=0` markers, the missing `head` line and the missing ISO stamps are the same rows before and after, which is why the lane still ships as a record and still cannot be used as the gate.
+
+VERDICT: LINE ENDINGS NORMALISED, TEXT UNCHANGED

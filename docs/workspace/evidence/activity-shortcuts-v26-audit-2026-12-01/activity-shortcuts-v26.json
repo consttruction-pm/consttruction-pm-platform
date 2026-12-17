@@ -1,0 +1,84 @@
+{
+  "contract": "cubi-activity-shortcuts-v26.v1",
+  "baseUrl": "http://127.0.0.1:4235",
+  "gitHead": "535a915abbf0e9eef6d212a921447ba13e8ceb11",
+  "testedCodeSha": "535a915abbf0e9eef6d212a921447ba13e8ceb11",
+  "evidenceCommitSha": null,
+  "capturedAt": "2026-12-01T06:21:10.840Z",
+  "helpTopics": [
+    "https://docs.oracle.com/cd/G48902_01/client_help/en_US/63783.htm"
+  ],
+  "scenarios": [
+    {
+      "rows": 27,
+      "unavailable": [
+        "shortcut.redo",
+        "shortcut.cut",
+        "shortcut.copy",
+        "shortcut.paste",
+        "shortcut.delete",
+        "shortcut.find-next",
+        "shortcut.refresh-ctrl-r",
+        "shortcut.leveling",
+        "shortcut.commit"
+      ],
+      "withHelp": 14,
+      "withHelpIds": [
+        "shortcut.new",
+        "shortcut.open",
+        "shortcut.print",
+        "shortcut.save-layout",
+        "shortcut.window.schedule",
+        "shortcut.window.project",
+        "shortcut.undo",
+        "shortcut.redo",
+        "shortcut.insert",
+        "shortcut.select-all",
+        "shortcut.schedule",
+        "shortcut.schedule-options",
+        "shortcut.expand-all",
+        "shortcut.collapse-all"
+      ],
+      "withoutHelpIds": [
+        "shortcut.close-window",
+        "shortcut.refresh",
+        "shortcut.help",
+        "shortcut.about",
+        "shortcut.cut",
+        "shortcut.copy",
+        "shortcut.paste",
+        "shortcut.delete",
+        "shortcut.find",
+        "shortcut.find-next",
+        "shortcut.refresh-ctrl-r",
+        "shortcut.leveling",
+        "shortcut.commit"
+      ],
+      "id": "01",
+      "name": "F1 lists the whole catalogue with a key for every row and a reason for every unavailable command",
+      "status": "pass",
+      "at": "2026-12-01T06:21:16.708Z"
+    },
+    {
+      "error": "ASSERTION_FAILED: search kept 0 of 27 rows",
+      "id": "02",
+      "name": "the dialog search narrows the catalogue and clearing it restores every row",
+      "status": "fail",
+      "at": "2026-12-01T06:21:17.019Z"
+    }
+  ],
+  "screenshots": [
+    "01-shortcuts-catalog-en-1440.png"
+  ],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "interactionWrites": [
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:4235/api/projects/preview-rps-01/open"
+    }
+  ],
+  "passed": 1,
+  "failed": 1
+}

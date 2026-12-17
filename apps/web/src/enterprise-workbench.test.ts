@@ -75,12 +75,17 @@ test("safeNextPath refuses anything outside the Enterprise application", () => {
   assert.equal(safeNextPath(null), "/workbench/");
 });
 
-test("enterprise tier is independent from project roles", () => {
-  assert.equal(enterpriseTier(["project_admin"]), null);
-  assert.equal(enterpriseTier(["planner", "enterprise_viewer"]), "viewer");
+test("the enterprise tier comes from the Engineering role model", () => {
+  // CUBI-ARCH-ROLE-001: Engineering roles are the authority; Enterprise adds no
+  // role of its own. The legacy enterprise_* names still read for old sessions.
+  assert.equal(enterpriseTier(["project_admin"]), "admin");
+  assert.equal(enterpriseTier(["planner"]), "user");
+  assert.equal(enterpriseTier(["viewer"]), "viewer");
+  assert.equal(enterpriseTier(["planner", "enterprise_viewer"]), "user");
   assert.equal(enterpriseTier(["enterprise_user", "enterprise_viewer"]), "user");
   assert.equal(enterpriseTier(["enterprise_admin"]), "admin");
   assert.equal(enterpriseTier(["global_admin"]), "admin");
+  assert.equal(enterpriseTier(["project_manager"]), null);
   assert.equal(isEnterpriseWriter(["global_admin"]), true);
   const owner = environmentAccess({
     user_id: "u-3", tenant_id: "t-1", roles: ["global_admin"],
@@ -89,10 +94,11 @@ test("enterprise tier is independent from project roles", () => {
   assert.equal(owner.enterprise.tier, "admin");
   assert.equal(isEnterpriseWriter(["enterprise_viewer"]), false);
   assert.equal(isEnterpriseWriter(["enterprise_user"]), true);
-  assert.equal(isEnterpriseWriter(["project_admin"]), false);
+  assert.equal(isEnterpriseWriter(["project_admin"]), true);
+  assert.equal(isEnterpriseWriter(["viewer"]), false);
 
   const denied = environmentAccess({
-    user_id: "u-1", tenant_id: "t-1", roles: ["project_admin"],
+    user_id: "u-1", tenant_id: "t-1", roles: ["project_manager"],
   } as never);
   assert.equal(denied.enterprise.allowed, false);
   assert.equal(denied.engineering.allowed, true);

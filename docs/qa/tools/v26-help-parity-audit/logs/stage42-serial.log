@@ -1,0 +1,19 @@
+=== 08:32:13 resetfam:verify-restored-fixed busy=0 ===
+Help register: 136 rows, 22 direct combos, 114 hot keys, Alt menu letters: f,e,v,p,n,t,a,h
+  SKIP_BUILD=1 -> measuring the existing bundle (not a fresh-product run)
+starting isolated preview runtime (fresh SQLite, own port) ...
+runtime http://127.0.0.1:57903
+  booted: locale=fa/rtl rows=14
+--- phase resetfam ---
+  reset-family toolbar-rail: open-menu=reordered -> hide-button=-navigation:nav.all -> reopen-menu=reordered -> open-family-menu=reordered -> reset-via-family-menu=+navigation:nav.all -> verify-restored=reordered -> reset-family=reordered -> reopen-after-reset=reordered -> control-reset-all=reordered
+  reset-family toolbar-rail-multi: open-menu=reordered -> hide-button=-administration:prefs.user -> reopen-menu=reordered -> open-family-menu=reordered -> reset-via-family-menu=+administration:prefs.user -> verify-restored=reordered -> reset-family=reordered -> reopen-after-reset=reordered -> control-reset-all=reordered
+done -> C:\Users\SAAM FF\Documents\Qoder\2026-12-01\23d99f44\repo\apps\web\e2e\artifacts\stage42
+    resetfam:verify-restored-fixed exit=0
+=== 08:33:01 FINISHED ===
+assign-cascade.json
+boot-state.json
+context-menus.json
+en-cascades.json
+reset-family.json
+runtime.json
+summary.json

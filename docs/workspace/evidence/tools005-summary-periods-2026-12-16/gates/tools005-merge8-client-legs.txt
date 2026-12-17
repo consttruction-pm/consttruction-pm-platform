@@ -1,0 +1,91 @@
+head=c11613fa8096e4e935179ec97dd84b2d79311fe6
+tree=d7520b5bd27a74958b5e28b30501333a2b7977e1
+main_tip=c8e4f76e0
+pre_merge_head=de9f81e53
+=== pre-build bundle as it sits in dist (the run-09 witnessed bytes) ===
+adc18fe21089f05aae7ca725231e39e0ad6284ce9b5152ee3dfdb21c81ea8e7f *dist/web/src/main.bundle.js
+prebuild_bytes=5635316
+
+=== leg 1 typecheck (tsc --noEmit) ===
+TYPECHECK_EXIT=0
+=== leg 2 tsconfig.test.json ===
+TESTTSC_EXIT=0
+=== leg 3 tsconfig.build.json ===
+BUILDTSC_EXIT=0
+=== leg 4 bundle ===
+
+  dist\web\src\main.bundle.js                         5.4mb
+  dist\web\src\global-assistant-launcher.bundle.js  580.8kb
+  dist\web\src\ai-workbench-entry.bundle.js         545.0kb
+  dist\web\src\landing-entry.bundle.js              502.9kb
+  dist\web\src\enterprise-entry.bundle.js           488.7kb
+
+Done in 3489ms
+ESBUILD_EXIT=0
+2d67edbaa5ed16a4ca95bb0b9adb9394c9689fcddb58681accdedc6fd495ff03 *dist/web/src/main.bundle.js
+5656653 bytes
+=== leg 5 preview-server tests ===
+✔ preview resolver serves the main HTML entry (3.152ms)
+✔ preview resolver serves the application shell at /app (2.4119ms)
+✔ preview resolver strips query strings (1.5573ms)
+✔ preview resolver maps the checkout module into the built web output (0.8213ms)
+✔ preview resolver maps built web output under /dist (0.9186ms)
+✔ preview resolver maps built client-sync output explicitly (0.6469ms)
+✔ preview resolver rejects path traversal outside the preview roots (0.3528ms)
+✔ preview resolver serves public marketing pages with and without trailing slash (4.4629ms)
+✔ preview resolver serves the canonical assistant avatar from the public asset root (1.1959ms)
+✔ preview resolver serves the Persian language routes as real documents (6.5678ms)
+✔ the language twins describe themselves and link to each other (21.617ms)
+✔ every public page and the workspace shell load the shared floating assistant (31.6458ms)
+✔ preview resolver maps the floating assistant module to the compiled Web output (0.7546ms)
+✔ the Enterprise routes resolve to the Enterprise document, never the Engineering shell (3.2822ms)
+✔ the authenticated workspace shell loads the workspace bundle directly (1.6214ms)
+✔ the personal workbench resolves to the authenticated application shell (1.0047ms)
+ℹ tests 16
+ℹ suites 0
+ℹ pass 16
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 322.663
+PREVIEWTEST_EXIT=0
+=== leg 6 harness selector tests ===
+✔ the login harness only selects ids the served tree defines (1.4375ms)
+✔ the renamed sign-in control is really gone from the tree (0.8452ms)
+✔ no harness concatenates a marker onto a selector without a combinator (300.6196ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1572.7465
+HARNESS_EXIT=0
+
+=== bundle comparison against every recorded gate build and witness ===
+merge3_build_sha256=b1322c8b5c7031efb622c5b61d9f56a2e282fe80f6e934edea3276baf1e8ee3c merge3_build_bytes=5633735
+merge4_build_sha256=370134c40a5bd20f2d562886b553e7ac5ae40873c9e1e298a4d90f6eb8e05ca9 merge4_build_bytes=5633735
+merge5_build_sha256=adc18fe21089f05aae7ca725231e39e0ad6284ce9b5152ee3dfdb21c81ea8e7f merge5_build_bytes=5635316
+run08_served_sha256=370134c40a5bd20f2d562886b553e7ac5ae40873c9e1e298a4d90f6eb8e05ca9
+run09_served_sha256=adc18fe21089f05aae7ca725231e39e0ad6284ce9b5152ee3dfdb21c81ea8e7f
+merge8_build_sha256=2d67edbaa5ed16a4ca95bb0b9adb9394c9689fcddb58681accdedc6fd495ff03 merge8_build_bytes=5656653
+same_as_merge5_build=no same_as_merge4_build=no same_as_merge3_build=no
+same_as_run09_served=no same_as_run08_served=no
+WITNESS_DECISION=run10_owed (the merged tree builds different bytes than run 09 served)
+
+=== why the client tree moved: main's apps paths, none of them this unit's ===
+  apps/web/e2e/harness-selectors.test.mjs
+  apps/web/e2e/monitor-thresholds-v26.mjs
+  apps/web/src/main.ts
+  apps/web/src/workspace-command-help.ts
+  apps/web/src/workspace-desktop-shell.test.ts
+  apps/web/src/workspace-desktop-shell.ts
+  apps/web/src/workspace-dialog-open-state.test.ts
+  apps/web/src/workspace-dialogs.ts
+  apps/web/src/workspace-monitor-thresholds.test.ts
+  apps/web/src/workspace-monitor-thresholds.ts
+  apps/web/src/workspace-toolbar-registry.ts
+  apps_files=11 added=2003 deleted=21
+legs_done=0

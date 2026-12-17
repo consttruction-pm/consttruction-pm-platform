@@ -1,0 +1,73 @@
+pass	locale	query	visible_rows	row_ids	evidence_stage
+default-c1	fa	save	1	shortcut.save-layout	stage34
+default-c1	fa	ذخیره	1	shortcut.save-layout	stage34
+default-c1	fa	ctrl+s	1	shortcut.save-layout	stage34
+default-c1	fa	Ctrl+S	1	shortcut.save-layout	stage34
+default-c1	fa	f9	2	shortcut.schedule shortcut.schedule-options	stage34
+default-c1	fa	schedule	3	shortcut.window.schedule shortcut.schedule shortcut.schedule-options	stage34
+default-c1	fa	زمان	2	shortcut.schedule shortcut.schedule-options	stage34
+default-c2	fa	layout	3	shortcut.save-layout shortcut.undo shortcut.redo	stage34
+default-c2	fa	چیدمان	3	shortcut.save-layout shortcut.undo shortcut.redo	stage34
+default-c2	fa	print	1	shortcut.print	stage34
+default-c2	fa	چاپ	1	shortcut.print	stage34
+default-c2	fa	find	2	shortcut.find shortcut.find-next	stage34
+default-c2	fa	یافتن	2	shortcut.find shortcut.find-next	stage34
+en-c1	en	save	1	shortcut.save-layout	stage34
+en-c1	en	ذخیره	1	shortcut.save-layout	stage34
+en-c1	en	ctrl+s	1	shortcut.save-layout	stage34
+en-c1	en	Ctrl+S	1	shortcut.save-layout	stage34
+en-c1	en	f9	2	shortcut.schedule shortcut.schedule-options	stage34
+en-c1	en	schedule	3	shortcut.window.schedule shortcut.schedule shortcut.schedule-options	stage34
+en-c1	en	زمان	2	shortcut.schedule shortcut.schedule-options	stage34
+en-c2	en	layout	3	shortcut.save-layout shortcut.undo shortcut.redo	stage34
+en-c2	en	چیدمان	3	shortcut.save-layout shortcut.undo shortcut.redo	stage34
+en-c2	en	print	1	shortcut.print	stage34
+en-c2	en	چاپ	1	shortcut.print	stage34
+en-c2	en	find	2	shortcut.find shortcut.find-next	stage34
+en-c2	en	یافتن	2	shortcut.find shortcut.find-next	stage34
+en-reload-c1	en	save	1	shortcut.save-layout	stage34
+en-reload-c1	en	ذخیره	1	shortcut.save-layout	stage34
+en-reload-c1	en	ctrl+s	1	shortcut.save-layout	stage34
+en-reload-c1	en	Ctrl+S	1	shortcut.save-layout	stage34
+en-reload-c1	en	f9	2	shortcut.schedule shortcut.schedule-options	stage34
+en-reload-c1	en	schedule	3	shortcut.window.schedule shortcut.schedule shortcut.schedule-options	stage34
+en-reload-c1	en	زمان	2	shortcut.schedule shortcut.schedule-options	stage34
+en-reload-c2	en	layout	3	shortcut.save-layout shortcut.undo shortcut.redo	stage34
+en-reload-c2	en	چیدمان	3	shortcut.save-layout shortcut.undo shortcut.redo	stage34
+en-reload-c2	en	print	1	shortcut.print	stage34
+en-reload-c2	en	چاپ	1	shortcut.print	stage34
+en-reload-c2	en	find	2	shortcut.find shortcut.find-next	stage34
+en-reload-c2	en	یافتن	2	shortcut.find shortcut.find-next	stage34
+fa-reload-c1	fa	save	1	shortcut.save-layout	stage34
+fa-reload-c1	fa	ذخیره	1	shortcut.save-layout	stage34
+fa-reload-c1	fa	ctrl+s	1	shortcut.save-layout	stage34
+fa-reload-c1	fa	Ctrl+S	1	shortcut.save-layout	stage34
+fa-reload-c1	fa	f9	2	shortcut.schedule shortcut.schedule-options	stage34
+fa-reload-c1	fa	schedule	3	shortcut.window.schedule shortcut.schedule shortcut.schedule-options	stage34
+fa-reload-c1	fa	زمان	2	shortcut.schedule shortcut.schedule-options	stage34
+fa-reload-c2	fa	layout	3	shortcut.save-layout shortcut.undo shortcut.redo	stage34
+fa-reload-c2	fa	چیدمان	3	shortcut.save-layout shortcut.undo shortcut.redo	stage34
+fa-reload-c2	fa	print	1	shortcut.print	stage34
+fa-reload-c2	fa	چاپ	1	shortcut.print	stage34
+fa-reload-c2	fa	find	2	shortcut.find shortcut.find-next	stage34
+fa-reload-c2	fa	یافتن	2	shortcut.find shortcut.find-next	stage34
+p1-default	fa	save	0		stage23b
+p1-default	fa	ذخیره	1	shortcut.save-layout	stage23b
+p1-default	fa	ctrl+s	1	shortcut.save-layout	stage23b
+p1-default	fa	Ctrl+S	1	shortcut.save-layout	stage23b
+p1-default	fa	f9	2	shortcut.schedule shortcut.schedule-options	stage23b
+p1-default	fa	schedule	0		stage23b
+p1-default	fa	زمان	2	shortcut.schedule shortcut.schedule-options	stage23b
+p1-default	fa	layout	0		stage23b
+p1-default	fa	چیدمان	3	shortcut.save-layout shortcut.undo shortcut.redo	stage23b
+p1-default	fa	print	0		stage23b
+p1-default	fa	چاپ	1	shortcut.print	stage23b
+p1-default	fa	find	0		stage23b
+p1-default	fa	یافتن	2	shortcut.find shortcut.find-next	stage23b
+p2-fa	fa	save	0		stage23b
+p2-fa	fa	ذخیره	1	shortcut.save-layout	stage23b
+p2-fa	fa	ctrl+s	1	shortcut.save-layout	stage23b
+p2-fa	fa	Ctrl+S	1	shortcut.save-layout	stage23b
+p2-fa	fa	f9	2	shortcut.schedule shortcut.schedule-options	stage23b
+p2-fa	fa	schedule	0		stage23b
+p2-fa	fa	زمان	2	shortcut.schedule shortcut.schedule-options	stage23b

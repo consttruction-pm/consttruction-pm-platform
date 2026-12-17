@@ -1,0 +1,162 @@
+rows with a page-exact, corpus-unique candidate: 40 of 268 blind
+
+src/construction_pm/http/scenario_routes.py:6  p.21-22  NO-QUOTE  ->  p.21 of 61, corpus 15466, overlap 7
+   site  : which opens the *Preview Changes to Project* dialog (printed p.21-22 of 61 and
+   quote : •    The Merge Reflection into Source Project context menu will only be available
+
+apps/web/e2e/projects-scenario-menu-state-e2e.mjs:5  p.25-25  NO-QUOTE  ->  p.25 of 61, corpus 15671, overlap 6
+   site  : * G57535-02 printed p.25 of 61 lists five reasons the *Merge Reflection into Source
+   quote : Q. Why don't I see the Merge Reflection into Source Project menu option when I right
+
+src/construction_pm/http/scenario_routes.py:4  p.19-20  NO-QUOTE  ->  p.19 of 61, corpus 15371, overlap 6
+   site  : in the Projects view context menu (printed p.19-20 of 61, with the Copy Baselines
+   quote : changes to keep when you merge the reflection back into the source project.
+
+src/construction_pm/http/scenario_routes.py:7  p.112-114  NO-QUOTE  ->  p.112 of 187, corpus 33837, overlap 6
+   site  : p.112-114 of 187). This module serves both under ``/api/projects/{id}/scenario*``:
+   quote : Use the Preview Changes to Project dialog box to choose which changes made to a reflection
+
+src/construction_pm/scenario_merge.py:137  p.25-25  NOT-IN-CORPUS  ->  p.25 of 61, corpus 15671, overlap 6
+   site  : # p.25's hide rules for the *Merge Reflection into Source Project* entry. They are menu
+   quote : Q. Why don't I see the Merge Reflection into Source Project menu option when I right
+
+src/construction_pm/scenario_merge.py:531  p.25-25  NO-QUOTE  ->  p.25 of 61, corpus 15682, overlap 6
+   site  : p.25 lists five reasons the *Merge Reflection into Source Project* entry is
+   quote : Q. Why is the Merge Reflection into Source Project disabled?
+
+apps/web/src/scenario-api.ts:6  p.112-114  NO-QUOTE  ->  p.112 of 187, corpus 33837, overlap 5
+   site  : * p.112-114 of 187). Every response is shape-checked before it reaches a caller,
+   quote : Use the Preview Changes to Project dialog box to choose which changes made to a reflection
+
+src/construction_pm/scenario_diff.py:7  p.113-113  NO-QUOTE  ->  p.113 of 187, corpus 33849, overlap 5
+   site  : *Preview Changes to Project dialog box* reference (printed p.113 of 187)
+   quote : Subject Area: Shows all changes made to the project by table (activity, codes, documents,
+
+tests/test_scenario_http_routes.py:4  p.21-22  NO-QUOTE  ->  p.21 of 61, corpus 15466, overlap 5
+   site  : Reflection into Source Project*, which opens the dialog (printed p.21-22 of 61 and
+   quote : •    The Merge Reflection into Source Project context menu will only be available
+
+tests/test_scenario_merge.py:7  p.112-114  NO-QUOTE  ->  p.112 of 187, corpus 33837, overlap 5
+   site  : printed p.112-114 of 187 (the Preview Changes to Project dialog reference) and printed
+   quote : Use the Preview Changes to Project dialog box to choose which changes made to a reflection
+
+tests/test_scenario_merge.py:1208  p.25-25  NO-QUOTE  ->  p.25 of 61, corpus 15671, overlap 5
+   site  : """p.25 hides *Merge Reflection into Source Project* for a project with no source
+   quote : Q. Why don't I see the Merge Reflection into Source Project menu option when I right
+
+apps/web/src/scenario-api.ts:5  p.21-22  NO-QUOTE  ->  p.21 of 61, corpus 15491, overlap 4
+   site  : * p.19-20 of 61) and the *Preview Changes to Project* dialog (p.21-22 of 61 and
+   quote : the changes can be viewed, or grouped, in the Preview Changes to Project dialog box: by
+
+apps/web/src/scenario-api.ts:68  p.112-113  NO-QUOTE  ->  p.112 of 187, corpus 33837, overlap 4
+   site  : /** One grid line of the *Preview Changes to Project* dialog (p.112-113). */
+   quote : Use the Preview Changes to Project dialog box to choose which changes made to a reflection
+
+apps/web/src/scenario-merge-dialog.ts:2  p.21-22  NO-QUOTE  ->  p.21 of 61, corpus 15491, overlap 4
+   site  : * The *Preview Changes to Project* dialog (Help G57535-02, printed p.21-22 of 61
+   quote : the changes can be viewed, or grouped, in the Preview Changes to Project dialog box: by
+
+apps/web/src/scenario-merge-dialog.ts:3  p.112-114  NO-QUOTE  ->  p.112 of 187, corpus 33837, overlap 4
+   site  : * and p.112-114 of 187) — Line 2 scenario wiring.
+   quote : Use the Preview Changes to Project dialog box to choose which changes made to a reflection
+
+src/construction_pm/scenario_diff.py:6  p.20-21  NO-QUOTE  ->  p.20 of 61, corpus 15432, overlap 4
+   site  : report* / *Preview changes to be merged* (printed p.20-21 of 61) and the
+   quote : The Preview Changes to Project dialog box provides a print function that allows you to print a
+
+src/construction_pm/scenario_merge.py:40  p.113-114  NO-QUOTE  ->  p.113 of 187, corpus 33888, overlap 4
+   site  : * **After merging** (pp.22-23, corpus 15540-15577; p.113-114). ``Keep reflection`` is the supported outcome.
+   quote : Keep reflection (x): Mark this radio button to keep the reflection in the database after merging
+
+src/construction_pm/scenario_merge.py:432  p.21-21  NOT-IN-CORPUS  ->  p.21 of 61, corpus 15491, overlap 4
+   site  : # p.21: "If there are any changes to merge, the system responds by
+   quote : the changes can be viewed, or grouped, in the Preview Changes to Project dialog box: by
+
+tests/test_scenario_diff.py:10  p.20-21  NO-QUOTE  ->  p.20 of 61, corpus 15432, overlap 4
+   site  : changes to be merged* (printed p.20-21 of 61), the *Preview Changes to Project
+   quote : The Preview Changes to Project dialog box provides a print function that allows you to print a
+
+tests/test_scenario_diff.py:914  p.20-20  NO-QUOTE  ->  p.20 of 61, corpus 15432, overlap 4
+   site  : Help p.20 puts the *Preview Changes to Project* dialog in the same workflow as
+   quote : The Preview Changes to Project dialog box provides a print function that allows you to print a
+
+tests/test_scenario_merge.py:6  p.21-22  NO-QUOTE  ->  p.21 of 61, corpus 15491, overlap 4
+   site  : anchored in Help G57535-02: printed p.21-22 of 61 (the procedure and its notes),
+   quote : the changes can be viewed, or grouped, in the Preview Changes to Project dialog box: by
+
+tests/test_scenario_service.py:571  p.20-20  NO-QUOTE  ->  p.20 of 61, corpus 15423, overlap 4
+   site  : """Help p.20 of 61: the Copy column of the Copy Baselines dialog decides.
+   quote : checkbox(s) in the Copy column of the Copy Baselines dialog box and click OK. The
+
+apps/web/e2e/projects-scenario-e2e.mjs:90  p.24-24  NO-QUOTE  ->  p.24 of 61, corpus 15633, overlap 3
+   site  : // that order has already moved once: SC-13's Source Project column (p.24 of 61) went
+   quote : Q. Can I view the link in the reflection to the source project?
+
+apps/web/e2e/projects-scenario-e2e.mjs:719  p.113-113  NOT-IN-CORPUS  ->  p.113 of 187, corpus 33859, overlap 3
+   site  : // Help p.113 renders the pair as "Display: Reflection Differences": the span
+   quote : Display: Reflection Differences: Displays a menu that permits you to perform the following
+
+apps/web/e2e/projects-scenario-menu-state-e2e.mjs:90  p.24-24  NO-QUOTE  ->  p.24 of 61, corpus 15633, overlap 3
+   site  : // that order has already moved once: SC-13's Source Project column (p.24 of 61) went
+   quote : Q. Can I view the link in the reflection to the source project?
+
+apps/web/src/scenario-api.test.ts:442  p.24-24  NO-QUOTE  ->  p.24 of 61, corpus 15639, overlap 3
+   site  : * One page of register rows as the service answers them (Help v26 p.24, SC-13): the
+   quote : to move the Source Project field into the Selected Options column.
+
+apps/web/src/scenario-api.ts:673  p.24-24  NO-QUOTE  ->  p.24 of 61, corpus 15639, overlap 3
+   site  : * p.24: the Source Project field for a page of register rows, in one read.
+   quote : to move the Source Project field into the Selected Options column.
+
+apps/web/src/scenario-difference-report.test.ts:157  p.113-113  NOT-IN-CORPUS  ->  p.113 of 187, corpus 33849, overlap 3
+   site  : test("p.113 Activity banding vs Subject Area banding both reach the report", () => {
+   quote : Subject Area: Shows all changes made to the project by table (activity, codes, documents,
+
+src/construction_pm/http/scenario_routes.py:11  p.24-24  NO-QUOTE  ->  p.24 of 61, corpus 15622, overlap 3
+   site  : (printed p.24 of 61) — sits under ``/api/scenario`` because a page of rows has no
+   quote : •     Review and merge changes from the Reflection project to the source project.
+
+src/construction_pm/http/scenario_routes.py:206  p.19-20  NOT-IN-CORPUS  ->  p.19 of 61, corpus 15356, overlap 3
+   site  : # p.19-20: the source-scoped half of the journey. The list feeds the
+   quote : 1.    Has the same name as the original source project with reflection appended to it.
+
+src/construction_pm/scenario_merge.py:2132  p.113-113  NO-QUOTE  ->  p.113 of 187, corpus 33862, overlap 3
+   site  : Three of the four statuses p.113 of 187 names describe a whole record rather than a
+   quote : •     Added: Indicates the field and its corresponding value is present in the reflection, but not
+
+tests/test_scenario_http_routes.py:5  p.112-114  NO-QUOTE  ->  p.112 of 187, corpus 33838, overlap 3
+   site  : p.112-114 of 187). Those are the routes under test here, served by
+   quote : should be merged into the source project.
+
+apps/web/e2e/projects-scenario-e2e.mjs:1213  p.113-113  NOT-IN-CORPUS  ->  p.113 of 187, corpus 33862, overlap 2
+   site  : // Help G57535-02 printed p.113 of 187 lists *Added* among the four statuses the Preview
+   quote : •     Added: Indicates the field and its corresponding value is present in the reflection, but not
+
+apps/web/src/scenario-api.ts:185  p.24-24  NOT-IN-CORPUS  ->  p.24 of 61, corpus 15616, overlap 2
+   site  : * One register row's Source Project answer (Help G57535-02 p.24).
+   quote : the source project, their changes will be incorporated into the active project without the
+
+src/construction_pm/scenario_diff.py:681  p.113-113  NO-QUOTE  ->  p.113 of 187, corpus 33866, overlap 2
+   site  : # Help p.113 gives two causes for a *Not in Reflection* row: deleted from
+   quote : •     Not in Reflection: Indicates the field is in the source project but is not in the reflection.
+
+src/construction_pm/scenario_merge.py:52  p.21-21  NOT-IN-CORPUS  ->  p.21 of 61, corpus 15473, overlap 2
+   site  : * **Identity changes** (p.21 note). A changed Activity ID yields a *new* record in the
+   quote : source project: Project ID, Activity ID, Resource ID, Role ID, Cost Account, and
+
+src/construction_pm/scenario_merge.py:1235  p.22-22  NO-QUOTE  ->  p.22 of 61, corpus 15532, overlap 2
+   site  : Returns ``(requested, name_override, currency_override)``. Help p.22 gives the box
+   quote : Determine actions the application should take prior to merging
+
+tests/test_scenario_http_routes.py:390  p.24-24  NO-QUOTE  ->  p.24 of 61, corpus 15651, overlap 2
+   site  : The FAQ allows several reflections per source (p.24), so the list names every
+   quote : Q. Why don't I see the Create Reflection menu option when I right click on a project?
+
+tests/test_scenario_merge.py:1103  p.113-113  NO-QUOTE  ->  p.113 of 187, corpus 33862, overlap 2
+   site  : """p.113: the Status column can say *Added*. An added activity carries no field
+   quote : •     Added: Indicates the field and its corresponding value is present in the reflection, but not
+
+src/construction_pm/scenario_diff.py:128  p.25-25  NO-QUOTE  ->  p.25 of 61, corpus 15712, overlap 1
+   site  : # Help p.25: scheduling-related date fields are recorded but not displayed.
+   quote : CPM uses activity durations and relationships between activities to calculate the project
+

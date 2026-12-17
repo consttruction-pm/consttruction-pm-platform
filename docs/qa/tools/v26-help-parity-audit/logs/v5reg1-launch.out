@@ -1,0 +1,5 @@
+SPEC_EXIT=0 cap=540s log=C:/Users/SAAM FF/Documents/Qoder/2026-12-01/23d99f44/repo/docs/qa/tools/v26-help-parity-audit/logs/v5reg1-layout-undo-redo-v26.log
+  captured layout-undo-redo-v26\12-history-en-1920.png
+  PASS 09. the history bar fits an en/LTR 1920×1080 cell
+
+Scenarios: 9 passed, 0 failed

@@ -1,0 +1,17 @@
+ℹ tests 1954
+ℹ pass 1954
+ℹ fail 0
+ℹ tests 16
+ℹ pass 16
+ℹ fail 0
+NPMTEST_EXIT=0
+BUILD_EXIT=0
+  PASS S1. Help's View > Layout > Open row and the Layout rail both reach the register
+  PASS S2. Create writes the layout through POST and the server lists it back
+  PASS S3. A column and the timescale persist, Open restores them, and Revisions records the writes
+  PASS S4. Apply availability calls POST /share across Help's three rows
+  PASS S5. Save As edits the copy, and Delete removes it with its revision guard
+  PASS S6. Export yields a cubi-tracking-layout.v1 document that Import turns into a layout
+  PASS S7. A read-only account opens the register, is told why, and can still read and export
+  PASS S8. The administrator deletes what the witness created and no register call failed
+NODE_EXIT=0

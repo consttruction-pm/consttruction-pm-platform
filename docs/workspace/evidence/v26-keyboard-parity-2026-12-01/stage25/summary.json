@@ -1,0 +1,58 @@
+{
+  "baseUrl": "http://127.0.0.1:57648",
+  "initial": {
+    "lang": "fa",
+    "dir": "rtl",
+    "focus": "BODY||پروژهٔ جدید…",
+    "dialogs": [],
+    "popups": [],
+    "activeWindow": "schedule",
+    "openWindows": [
+      "schedule*",
+      "project"
+    ],
+    "adminTab": null,
+    "surfaces": [],
+    "visibleRows": 14,
+    "opNotice": "|",
+    "selectedRows": 0,
+    "selectedId": null,
+    "notice": "",
+    "dirty": "",
+    "printCalls": 0,
+    "layout": {
+      "top": "",
+      "bottom": "",
+      "detailsHidden": false,
+      "detailsCollapsed": "false",
+      "timescale": "2,primary,quarter-month,calendar",
+      "ticks": 4,
+      "collapsedBranches": 0,
+      "ganttHidden": false,
+      "chrome": {
+        "cubiTheme": "classic",
+        "cubiColorScheme": "light",
+        "tableDensity": "compact",
+        "tableRowMode": "fixed",
+        "showIcons": "true",
+        "chromeTitle": "true",
+        "chromeMenu": "true",
+        "chromeStatus": "true",
+        "chromeRails": "true",
+        "lineNumbers": "false"
+      },
+      "lineNumbers": 0,
+      "elementCount": 12775
+    }
+  },
+  "ran": [
+    {
+      "phase": "keys",
+      "status": "ok"
+    },
+    {
+      "phase": "en",
+      "status": "ok"
+    }
+  ]
+}

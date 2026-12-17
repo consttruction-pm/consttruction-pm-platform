@@ -13,7 +13,7 @@
  *   CUBI_PREVIEW_URL=http://127.0.0.1:4193 node e2e/documents-binary-v26.mjs
  */
 
-import { copyFileSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -255,14 +255,27 @@ async function setInput(page, name, value) {
 
 async function waitForDownload(name, timeoutMs = 15000) {
   const deadline = Date.now() + timeoutMs;
+  let lastSize = -1;
   while (Date.now() < deadline) {
-    const entries = readdirSync(downloadDir).filter((entry) => !entry.endsWith(".crdownload"));
+    let entries = [];
+    try {
+      entries = readdirSync(downloadDir);
+    } catch {
+      entries = [];
+    }
+    /* Chrome creates the final path before it has written the bytes, so reading at first
+       existence returned an empty file in the 2026-12-02 re-runs and scenario 03 then hashed
+       the SHA-256 of nothing (e3b0c442… is the empty-input digest). The file is only returned
+       once it is present, non-empty and the same size on two consecutive polls; every byte
+       assertion below still compares the downloaded file with the bytes that were uploaded. */
     if (entries.includes(name)) {
-      return readFileSync(join(downloadDir, name));
+      const size = statSync(join(downloadDir, name)).size;
+      if (size > 0 && size === lastSize) return readFileSync(join(downloadDir, name));
+      lastSize = size;
     }
     await sleep(150);
   }
-  throw new Error(`download ${name} did not appear in ${downloadDir}`);
+  throw new Error(`download ${name} did not finish writing in ${downloadDir}`);
 }
 
 async function main() {

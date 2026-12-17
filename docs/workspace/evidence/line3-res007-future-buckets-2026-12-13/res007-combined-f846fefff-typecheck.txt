@@ -1,0 +1,8 @@
+RES-007 npm run typecheck — head f846fefff (fix-head re-stamp)
+CMD=npm run typecheck
+
+> @construction-pm/web@0.1.0 typecheck
+> tsc --noEmit
+
+TYPECHECK_EXIT=0 DURATION_MS=86911
+ended_utc=2026-12-14T00:34:19Z

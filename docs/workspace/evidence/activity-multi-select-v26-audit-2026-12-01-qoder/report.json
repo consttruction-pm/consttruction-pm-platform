@@ -1,0 +1,20 @@
+{
+  "contract": "cubi-activity-multi-select-v26.v1",
+  "baseUrl": "http://127.0.0.1:4235",
+  "gitHead": "535a915abbf0e9eef6d212a921447ba13e8ceb11",
+  "testedCodeSha": "535a915abbf0e9eef6d212a921447ba13e8ceb11",
+  "capturedAt": "2026-12-01T07:06:30.158Z",
+  "cells": [
+    {
+      "viewport": "1366x768",
+      "locale": "en",
+      "direction": "ltr",
+      "role": "planner"
+    }
+  ],
+  "scenarios": [],
+  "screenshots": [],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": []
+}

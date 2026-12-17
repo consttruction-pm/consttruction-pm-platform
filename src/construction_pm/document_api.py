@@ -75,6 +75,7 @@ class DocumentAPI:
         resource_type: str | None = None,
         status: str | None = None,
         search: str | None = None,
+        deliverable: bool | None = None,
         limit: int | None = None,
     ) -> dict[str, Any]:
         try:
@@ -88,6 +89,7 @@ class DocumentAPI:
                 resource_type=resource_type,
                 status=status,
                 search=search,
+                deliverable=deliverable,
                 **kwargs,
             )
             return {
@@ -157,6 +159,7 @@ class DocumentAPI:
         context: AuthorizationContext,
         actor_id: str,
         occurred_at: datetime,
+        invalid_extensions: frozenset[str] = frozenset(),
     ) -> dict[str, Any]:
         try:
             upload = self.service.upload_content(
@@ -171,6 +174,7 @@ class DocumentAPI:
                 context=context,
                 actor_id=actor_id,
                 occurred_at=occurred_at,
+                invalid_extensions=invalid_extensions,
             )
             return {
                 "contract_version": DOCUMENT_CONTENT_API_VERSION,

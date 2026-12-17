@@ -1,0 +1,57 @@
+
+[01] the dialog applies an ordered sort plan and the Gantt follows it
+  captured activity-group-sort-v26\01-group-sort-start-desc-name-asc-en-1366.png
+  PASS 01. the dialog applies an ordered sort plan and the Gantt follows it
+
+[02] the saved layout stores the plan and a reload restores it
+  captured activity-group-sort-v26\02-sorted-layout-after-reload-en-1366.png
+  PASS 02. the saved layout stores the plan and a reload restores it
+
+[03] WBS grouping orders activities inside each band and persists
+  captured activity-group-sort-v26\03-wbs-group-name-asc-after-reload-en-1366.png
+  PASS 03. WBS grouping orders activities inside each band and persists
+
+[04] the dialog and a sort plan render in a Persian RTL cell
+  captured activity-group-sort-v26\04-group-sort-fa-rtl-1280.png
+  PASS 04. the dialog and a sort plan render in a Persian RTL cell
+
+[05] the grouped layout fits a 1920x1080 cell
+  captured activity-group-sort-v26\05-group-sort-en-1920.png
+  PASS 05. the grouped layout fits a 1920x1080 cell
+
+[06] Activity Status forms ordered bands that collapse independently and persist
+  captured activity-group-sort-v26\06-activity-status-bands-after-reload-en-1366.png
+  PASS 06. Activity Status forms ordered bands that collapse independently and persist
+
+[07] WBS and Activity Status nest two levels with independent collapse
+  captured activity-group-sort-v26\07-wbs-status-nested-after-reload-en-1366.png
+  PASS 07. WBS and Activity Status nest two levels with independent collapse
+
+[08] a field-first plan puts WBS bands inside the first field band
+  captured activity-group-sort-v26\08-critical-then-wbs-en-1366.png
+  PASS 08. a field-first plan puts WBS bands inside the first field band
+
+[09] a nested plan stays readable in a Persian RTL cell at 1280
+  captured activity-group-sort-v26\09-wbs-status-fa-rtl-1280.png
+  PASS 09. a nested plan stays readable in a Persian RTL cell at 1280
+
+[10] three group levels nest WBS, status and criticality and restore
+  captured activity-group-sort-v26\10-dialog-three-levels-en-1440.png
+  captured activity-group-sort-v26\10b-three-level-after-reload-en-1440.png
+  PASS 10. three group levels nest WBS, status and criticality and restore
+
+[11] three sort levels order every band without re-grouping it
+  captured activity-group-sort-v26\11-three-level-sort-en-1280.png
+  PASS 11. three sort levels order every band without re-grouping it
+
+[12] WBS bands follow the persisted hierarchy across a refresh
+  captured activity-group-sort-v26\12-wbs-order-en-1920.png
+  captured activity-group-sort-v26\12b-wbs-order-after-refresh-en-1920.png
+  PASS 12. WBS bands follow the persisted hierarchy across a refresh
+
+[13] a three-level plan stays readable in a Persian RTL cell at 1440
+  captured activity-group-sort-v26\13-dialog-three-level-fa-1440.png
+  captured activity-group-sort-v26\13-three-level-fa-rtl-1440.png
+  PASS 13. a three-level plan stays readable in a Persian RTL cell at 1440
+
+All 13 group and sort scenarios passed

@@ -42,6 +42,11 @@ BASELINE_CAPTURE_BASELINE_TYPES = frozenset(
     {"PRIMARY", "SECONDARY", "TERTIARY", "USER_SELECTED"}
 )
 
+# The identity BAS-02 gives the project's current state when it is read as a
+# row set. It matches CURRENT_ACTIVITY_VALUE_ID in the current-value store so
+# both readings of "current" name the same pseudo-baseline.
+CURRENT_BASELINE_ROW_ID = "CURRENT"
+
 
 class P6BaselineCaptureError(ValueError):
     """Raised when the current schedule cannot be captured as a baseline."""
@@ -353,6 +358,144 @@ class P6BaselineCaptureService:
             "BASELINE_CAPTURE_CURRENCY_AMBIGUOUS:" + ",".join(detected)
         )
 
+    def _assemble_rows(
+        self,
+        scope: BackendScope,
+        schedule: P6BaselineScheduleSnapshot,
+        *,
+        baseline_id: str,
+        requested_currency: str | None,
+        earned_value_technique: str,
+    ) -> tuple[
+        tuple[P6BaselineActivity, ...], str, tuple[str, ...], "_BudgetRollup"
+    ]:
+        """Build the baseline rows the project's current state yields.
+
+        Read-only: nothing is stored here. ``capture`` calls this inside its
+        write transaction and stores the result; the baseline-update current
+        source calls it to compare a stored baseline against the same facts, so
+        both paths read one assembly instead of agreeing on two.
+        """
+
+        masters = {
+            activity.activity_id: activity
+            for activity in self.activity_repository.list(scope)
+        }
+        rollup = _rollup_budget(
+            tuple(self.assignment_repository.list(scope)),
+            tuple(self.expense_repository.list(scope)),
+        )
+        currency = self._resolve_currency(requested_currency, rollup.currencies)
+        rows: list[P6BaselineActivity] = []
+        excluded: list[str] = []
+        for fact in schedule.activities:
+            master = masters.get(fact.activity_id)
+            if master is None:
+                raise P6BaselineCaptureError(
+                    "BASELINE_CAPTURE_ACTIVITY_NOT_FOUND:" + fact.activity_id
+                )
+            if fact.planned_finish <= fact.planned_start:
+                # A one-day calculated window is a milestone for the EVM
+                # baseline contract; report it instead of storing a zero
+                # planned duration. Completed multi-day work still has a
+                # positive planned window and is captured normally.
+                excluded.append(fact.activity_id)
+                continue
+            row = P6BaselineActivity(
+                scope=scope,
+                baseline_id=baseline_id,
+                activity_id=fact.activity_id,
+                planned_start=fact.planned_start,
+                planned_finish=fact.planned_finish,
+                budgeted_cost=rollup.budget_by_activity.get(
+                    fact.activity_id, Decimal("0")
+                ),
+                currency=currency,
+                wbs_id=master.wbs_id,
+                earned_value_technique=earned_value_technique,
+            )
+            row.validate()
+            rows.append(row)
+        if not rows:
+            raise P6BaselineCaptureError(
+                "BASELINE_CAPTURE_NO_MEASURABLE_ACTIVITIES"
+            )
+        return (
+            tuple(sorted(rows, key=lambda item: item.activity_id)),
+            currency,
+            tuple(excluded),
+            rollup,
+        )
+
+    def current_baseline_rows(
+        self,
+        scope: BackendScope,
+        *,
+        baseline_id: str,
+        auth_context: object | None = None,
+    ) -> tuple[P6BaselineActivity, ...]:
+        """The current persisted project state expressed as baseline rows.
+
+        This is what Help means by "new project information" in the Run
+        Baseline Update privilege (G57535-02 p.490): the same durable facts a
+        capture would store - the newest published schedule window, the stored
+        WBS placement and the activity-linked budget rollup - read without
+        writing anything. A project with no published snapshot, no measurable
+        activity or no determinable currency yields no rows, which the update
+        and conversion services already report as
+        BASELINE_UPDATE_CURRENT_EMPTY / BASELINE_CONVERSION_SOURCE_EMPTY.
+        """
+
+        schedule = self.schedule_source.latest_schedule(
+            scope, auth_context=auth_context
+        )
+        if schedule is None:
+            return ()
+        schedule.validate()
+        try:
+            rows, _currency, _excluded, _rollup = self._assemble_rows(
+                scope,
+                schedule,
+                baseline_id=baseline_id,
+                requested_currency=None,
+                earned_value_technique=EVM_TECHNIQUE_ACTIVITY_PERCENT_COMPLETE,
+            )
+        except P6BaselineCaptureError as exc:
+            if not str(exc).startswith("BASELINE_CAPTURE_CURRENCY_"):
+                return ()
+            # The cost rollup may carry no currency at all (a project with
+            # dates but no priced assignments) or several of them. Help's Update
+            # Baselines copies the schedule window, not a re-pricing, so the
+            # currency the project's own stored baselines already carry is the
+            # one honest value; without it there is no current state to copy.
+            stored = self._stored_currency(scope)
+            if stored is None:
+                return ()
+            try:
+                rows, _currency, _excluded, _rollup = self._assemble_rows(
+                    scope,
+                    schedule,
+                    baseline_id=baseline_id,
+                    requested_currency=stored,
+                    earned_value_technique=(
+                        EVM_TECHNIQUE_ACTIVITY_PERCENT_COMPLETE
+                    ),
+                )
+            except P6BaselineCaptureError:
+                return ()
+        return rows
+
+    def _stored_currency(self, scope: BackendScope) -> str | None:
+        """The currency the project's own stored baselines already carry."""
+
+        for baseline in self.baseline_repository.list(scope):
+            for row in self.baseline_activity_repository.list(
+                scope, baseline.baseline_id
+            ):
+                if row.currency:
+                    return row.currency
+        return None
+
     def capture(
         self,
         scope: BackendScope,
@@ -375,54 +518,13 @@ class P6BaselineCaptureService:
             )
         schedule.validate()
         with self.transaction_manager.transaction():
-            masters = {
-                activity.activity_id: activity
-                for activity in self.activity_repository.list(scope)
-            }
-            rollup = _rollup_budget(
-                tuple(self.assignment_repository.list(scope)),
-                tuple(self.expense_repository.list(scope)),
+            stored_rows, currency, excluded, rollup = self._assemble_rows(
+                scope,
+                schedule,
+                baseline_id=request.baseline_id,
+                requested_currency=request.currency,
+                earned_value_technique=request.earned_value_technique,
             )
-            currency = self._resolve_currency(
-                request.currency, rollup.currencies
-            )
-
-            rows: list[P6BaselineActivity] = []
-            excluded: list[str] = []
-            for fact in schedule.activities:
-                master = masters.get(fact.activity_id)
-                if master is None:
-                    raise P6BaselineCaptureError(
-                        "BASELINE_CAPTURE_ACTIVITY_NOT_FOUND:"
-                        + fact.activity_id
-                    )
-                if fact.planned_finish <= fact.planned_start:
-                    # A one-day calculated window is a milestone for the EVM
-                    # baseline contract; report it instead of storing a zero
-                    # planned duration. Completed multi-day work still has a
-                    # positive planned window and is captured normally.
-                    excluded.append(fact.activity_id)
-                    continue
-                row = P6BaselineActivity(
-                    scope=scope,
-                    baseline_id=request.baseline_id,
-                    activity_id=fact.activity_id,
-                    planned_start=fact.planned_start,
-                    planned_finish=fact.planned_finish,
-                    budgeted_cost=rollup.budget_by_activity.get(
-                        fact.activity_id, Decimal("0")
-                    ),
-                    currency=currency,
-                    wbs_id=master.wbs_id,
-                    earned_value_technique=request.earned_value_technique,
-                )
-                row.validate()
-                rows.append(row)
-            if not rows:
-                raise P6BaselineCaptureError(
-                    "BASELINE_CAPTURE_NO_MEASURABLE_ACTIVITIES"
-                )
-            stored_rows = tuple(sorted(rows, key=lambda item: item.activity_id))
 
             metadata = P6Baseline(
                 scope=scope,
@@ -478,9 +580,37 @@ class P6BaselineCaptureService:
             )
 
 
+class CapturedStateBaselineCurrentSource:
+    """The capture service as BAS-02's authoritative current-value source.
+
+    ``BaselineCurrentActivitySource`` demands persistence-backed current values
+    that no request body can supply. In the deployed composition the durable
+    current state *is* what a capture would store: the newest published schedule
+    window, the stored WBS placement and the activity-linked budget rollup.
+    Wiring the capture service here keeps one authority for that reading, so
+    Update Baselines and Convert compare against the same facts the Add button
+    would store.
+    """
+
+    def __init__(self, capture_service: P6BaselineCaptureService) -> None:
+        self.capture_service = capture_service
+
+    def list_as_baseline(
+        self,
+        scope: BackendScope,
+        *,
+        baseline_id: str = CURRENT_BASELINE_ROW_ID,
+    ) -> tuple[P6BaselineActivity, ...]:
+        return self.capture_service.current_baseline_rows(
+            scope, baseline_id=baseline_id
+        )
+
+
 __all__ = [
     "BASELINE_CAPTURE_BASELINE_TYPES",
+    "CURRENT_BASELINE_ROW_ID",
     "BaselineCaptureScheduleSource",
+    "CapturedStateBaselineCurrentSource",
     "P6BaselineCaptureError",
     "P6BaselineCaptureRequest",
     "P6BaselineCaptureResult",

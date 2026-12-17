@@ -4,13 +4,17 @@ import test from "node:test";
 import type { ApiResult, ApiTransport, ProjectContext } from "./client.js";
 import {
   ISSUE_API_VERSION,
+  ISSUE_REGISTER_MENUS,
   addIssueComment,
+  bindIssueRevealTarget,
   buildIssuePayload,
   deleteIssue,
   loadIssueHistory,
   loadIssues,
   parseIssue,
+  requestIssueReveal,
   saveIssue,
+  takeIssueReveal,
   updateIssue,
 } from "./workspace-issues.js";
 
@@ -252,4 +256,67 @@ test("issue delete sends the revision and requires a truthful response", async (
   );
   assert.equal(bad.ok, false);
   assert.equal((bad as { ok: false; error: { code: string } }).error.code, "INVALID_ISSUE_DELETE_RESPONSE");
+});
+
+test("the issue row menu offers the Help p.89 Issue History command", () => {
+  const [menu] = ISSUE_REGISTER_MENUS;
+  assert.ok(menu);
+  assert.equal(menu.kind, "issue");
+  assert.equal(menu.rowSelector, "[data-issue-row]");
+  assert.equal(menu.rowIdAttribute, "data-issue-id");
+  assert.deepEqual(menu.commands.map((command) => command.command), ["issue.history"]);
+  const [history] = menu.commands;
+  assert.equal(history?.label.en, "Issue History");
+  assert.equal(history?.label.fa, "تاریخچهٔ مسئله");
+  // The command activates the History tab the details pane already renders.
+  assert.equal(history?.control, '[data-issue-tab="history"]');
+  assert.equal(history?.scope, "host");
+  assert.equal(history?.requiresWrite, undefined);
+  // Notify needs a notification transport, so no inert row is offered.
+  assert.equal(menu.commands.some((command) => command.command === "issue.notify"), false);
+});
+
+// ---------------------------------------------------------------- ISSUE-002: the navigator's jump
+
+test("a jump for an unmounted project waits for that project's register", () => {
+  bindIssueRevealTarget("nav-p1", null);
+  try {
+    assert.equal(requestIssueReveal("nav-p1", "P1-7"), "queued");
+    // Another project's register must not consume a request that is not addressed to it: its own
+    // reload would silently land the reader on an empty selection instead of the requested record.
+    assert.equal(takeIssueReveal("nav-other"), null);
+    assert.equal(takeIssueReveal("nav-p1"), "P1-7");
+    assert.equal(takeIssueReveal("nav-p1"), null, "the request is spent once claimed");
+  } finally {
+    bindIssueRevealTarget("nav-p1", null);
+  }
+});
+
+test("a register that is already on screen takes the jump and does not queue it twice", () => {
+  const seen: string[] = [];
+  bindIssueRevealTarget("nav-p2", (issueId) => { seen.push(issueId); });
+  try {
+    assert.equal(requestIssueReveal("nav-p2", "P2-3"), "revealed");
+    assert.deepEqual(seen, ["P2-3"]);
+    // Parking it as well would make the register repeat the same jump on its next reload.
+    assert.equal(takeIssueReveal("nav-p2"), null);
+  } finally {
+    bindIssueRevealTarget("nav-p2", null);
+  }
+});
+
+test("the newest register owns its project, so a reopened tab is not left behind", () => {
+  const first: string[] = [];
+  const second: string[] = [];
+  bindIssueRevealTarget("nav-p3", (issueId) => { first.push(issueId); });
+  bindIssueRevealTarget("nav-p3", (issueId) => { second.push(issueId); });
+  try {
+    requestIssueReveal("nav-p3", "P3-1");
+    assert.deepEqual([first, second], [[], ["P3-1"]]);
+  } finally {
+    bindIssueRevealTarget("nav-p3", null);
+    // With no register bound again, the request parks instead of being lost.
+    assert.equal(requestIssueReveal("nav-p3", "P3-2"), "queued");
+    assert.equal(takeIssueReveal("nav-p3"), "P3-2");
+  }
 });

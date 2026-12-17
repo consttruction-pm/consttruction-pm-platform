@@ -1,0 +1,225 @@
+{
+  "contract": "cubi-ws-005-register-context-menus.v1",
+  "testedCodeSha": "535a915abbf0e9eef6d212a921447ba13e8ceb11",
+  "gitHead": "535a915abbf0e9eef6d212a921447ba13e8ceb11",
+  "evidenceCommitSha": null,
+  "baseUrl": "http://127.0.0.1:4235",
+  "startedAt": "2026-12-01T07:37:57.679Z",
+  "fixtures": {
+    "risk": "E2E-WS5-RK-MX4DX6KK",
+    "threshold": "E2E-WS5-TH-MX4DX6KK",
+    "expense": "E2E-WS5-EX-MX4DX6KK",
+    "account": "E2E-WS5-CA-MX4DX6KK",
+    "report": "E2E-WS5-RP-MX4DX6KK"
+  },
+  "scenarios": [
+    {
+      "id": "01",
+      "name": "Register menus act on the record under the pointer and expose only real commands",
+      "status": "fail",
+      "at": "2026-12-01T07:38:22.949Z",
+      "durationMs": 11218,
+      "error": "Error: ASSERTION_FAILED: menu did not open for E2E-WS5-EX-MX4DX6KK\n    at assert (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/register-context-menus-v26.mjs:72:25)\n    at openRowMenu (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/register-context-menus-v26.mjs:321:3)\n    at async registerMenuScenarios (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/register-context-menus-v26.mjs:407:17)\n    at async file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/register-context-menus-v26.mjs:518:9\n    at async scenario (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/register-context-menus-v26.mjs:85:22)\n    at async main (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/register-context-menus-v26.mjs:508:5)"
+    }
+  ],
+  "checks": [
+    {
+      "id": "ws5-risk-register-opens",
+      "name": "risk-register: the menu opens at the record row (en-1440)",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "id": "ws5-risk-register-kind",
+      "name": "risk-register: the register owns the menu, not the Activities grid (en-1440)",
+      "ok": true,
+      "detail": {
+        "kind": "risk-register",
+        "commands": [
+          "risk-edit",
+          "risk-delete"
+        ]
+      }
+    },
+    {
+      "id": "ws5-risk-register-commands",
+      "name": "risk-register: the menu exposes exactly the real commands (en-1440)",
+      "ok": true,
+      "detail": {
+        "commands": [
+          "risk-edit",
+          "risk-delete"
+        ],
+        "expectedCommands": [
+          "risk-edit",
+          "risk-delete"
+        ]
+      }
+    },
+    {
+      "id": "ws5-risk-register-geometry",
+      "name": "risk-register: viewport portal stays inside the viewport (en-1440)",
+      "ok": true,
+      "detail": {
+        "parentIsBody": true,
+        "position": "fixed",
+        "rect": {
+          "left": 509,
+          "top": 397,
+          "right": 753,
+          "bottom": 454,
+          "width": 244,
+          "height": 57
+        },
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        }
+      }
+    },
+    {
+      "id": "ws5-risk-register-target",
+      "name": "risk-register: the row under the pointer is the target of the menu (en-1440)",
+      "ok": true,
+      "detail": {
+        "afterOpen": {
+          "selected": true,
+          "tabIndex": "0",
+          "visible": true
+        }
+      }
+    },
+    {
+      "id": "ws5-risk-register-aria",
+      "name": "risk-register: the menu is a labelled menu (en-1440)",
+      "ok": true,
+      "detail": {
+        "role": "menu",
+        "label": "Project Risk"
+      }
+    },
+    {
+      "id": "ws5-risk-register-pointer-escape",
+      "name": "risk-register: Escape from the pointer menu restores focus to the row (en-1440)",
+      "ok": true,
+      "detail": {
+        "focus": {
+          "riskId": "E2E-WS5-RK-MX4DX6KK",
+          "thresholdId": null,
+          "expenseId": null,
+          "accountId": null,
+          "reportId": null
+        },
+        "key": "riskId"
+      }
+    },
+    {
+      "id": "ws5-threshold-register-opens",
+      "name": "threshold-register: the menu opens at the record row (en-1440)",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "id": "ws5-threshold-register-kind",
+      "name": "threshold-register: the register owns the menu, not the Activities grid (en-1440)",
+      "ok": true,
+      "detail": {
+        "kind": "threshold-register",
+        "commands": [
+          "threshold-edit",
+          "threshold-monitor",
+          "threshold-delete"
+        ]
+      }
+    },
+    {
+      "id": "ws5-threshold-register-commands",
+      "name": "threshold-register: the menu exposes exactly the real commands (en-1440)",
+      "ok": true,
+      "detail": {
+        "commands": [
+          "threshold-edit",
+          "threshold-monitor",
+          "threshold-delete"
+        ],
+        "expectedCommands": [
+          "threshold-edit",
+          "threshold-monitor",
+          "threshold-delete"
+        ]
+      }
+    },
+    {
+      "id": "ws5-threshold-register-geometry",
+      "name": "threshold-register: viewport portal stays inside the viewport (en-1440)",
+      "ok": true,
+      "detail": {
+        "parentIsBody": true,
+        "position": "fixed",
+        "rect": {
+          "left": 726,
+          "top": 388,
+          "right": 970,
+          "bottom": 467,
+          "width": 244,
+          "height": 79
+        },
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        }
+      }
+    },
+    {
+      "id": "ws5-threshold-register-target",
+      "name": "threshold-register: the row under the pointer is the target of the menu (en-1440)",
+      "ok": true,
+      "detail": {
+        "afterOpen": {
+          "selected": true,
+          "tabIndex": "0",
+          "visible": true
+        }
+      }
+    },
+    {
+      "id": "ws5-threshold-register-aria",
+      "name": "threshold-register: the menu is a labelled menu (en-1440)",
+      "ok": true,
+      "detail": {
+        "role": "menu",
+        "label": "Project Threshold"
+      }
+    },
+    {
+      "id": "ws5-threshold-register-pointer-escape",
+      "name": "threshold-register: Escape from the pointer menu restores focus to the row (en-1440)",
+      "ok": true,
+      "detail": {
+        "focus": {
+          "riskId": null,
+          "thresholdId": "E2E-WS5-TH-MX4DX6KK",
+          "expenseId": null,
+          "accountId": null,
+          "reportId": null
+        },
+        "key": "thresholdId"
+      }
+    },
+    {
+      "id": "ws5-expense-register-opens",
+      "name": "expense-register: the menu opens at the record row (en-1440)",
+      "ok": false,
+      "detail": {}
+    }
+  ],
+  "screenshots": [
+    "01-risks-menu-en-1440.png",
+    "02-thresholds-menu-en-1440.png"
+  ],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "status": "error",
+  "error": "Error: ASSERTION_FAILED: menu did not open for E2E-WS5-EX-MX4DX6KK\n    at assert (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/register-context-menus-v26.mjs:72:25)\n    at openRowMenu (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/register-context-menus-v26.mjs:321:3)\n    at async registerMenuScenarios (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/register-context-menus-v26.mjs:407:17)\n    at async file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/register-context-menus-v26.mjs:518:9\n    at async scenario (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/register-context-menus-v26.mjs:85:22)\n    at async main (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/register-context-menus-v26.mjs:508:5)"
+}

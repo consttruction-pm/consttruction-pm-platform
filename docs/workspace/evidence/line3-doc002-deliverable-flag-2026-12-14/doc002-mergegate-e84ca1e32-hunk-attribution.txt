@@ -1,0 +1,55 @@
+DOC-002 sixth combined-tree merge gate — attribution
+ran_utc=2026-12-14T14:44:34Z
+HEAD=e84ca1e32 (combined)
+combined_head=e84ca1e327f6d5bf2c96c3e5f3160108e6a56962
+origin_main=645fdb482ecb99c2421488d3f84c2dcfe2641f6a
+merge_base=14f229382766657d8ea956feb959b744d9bf7edb
+parents=e84ca1e327f6d5bf2c96c3e5f3160108e6a56962 e072134bc9558d5a178d0bf963f5d49f89ab78b5 de97d2fff64da1355dbe495136f2a2757a585aa3
+merged_tree=9826612b5f193c8447aa41f22c8cc7442dc83822
+merge_tree_written=9826612b5f193c8447aa41f22c8cc7442dc83822
+merge_tree_exit=0
+predicted_tree_matches_commit_tree=YES
+
+This merge applied cleanly: the conflict list below is empty and merge-tree's oid equals the
+commit's tree, which is the strongest form the gate takes in this audit. The fifth round could not
+say this because main's advance moved the traceability matrix, which this unit also moves; here the
+two deltas share no path at all, so nothing had to be resolved by hand.
+conflict_list_from_merge_tree: []
+
+unit delta files (merge_base..HEAD^1): count=102
+incoming main delta files (merge_base..HEAD^2): count=10
+
+shared files between the two deltas: none 
+incoming files:
+  apps/web/e2e/gantt-completed-actual-dates.mjs
+  docs/workspace/evidence/gantt-browser-witness-2026-12-14/README.md
+  docs/workspace/evidence/gantt-browser-witness-2026-12-14/gantt-CUBI-REF-003-full.png
+  docs/workspace/evidence/gantt-browser-witness-2026-12-14/gantt-completed-actual-dates-control-final.json
+  docs/workspace/evidence/gantt-browser-witness-2026-12-14/gantt-completed-actual-dates-control2.json
+  docs/workspace/evidence/gantt-browser-witness-2026-12-14/gantt-completed-actual-dates-final.json
+  docs/workspace/evidence/gantt-browser-witness-2026-12-14/gantt-completed-actual-dates-witness.json
+  docs/workspace/evidence/gantt-browser-witness-2026-12-14/gantt-completed-actual-dates-witness2.json
+  src/construction_pm/scheduling/calendar_exception_overlay.py
+  tests/scheduling/test_calendar_exception_overlay_cache.py
+
+blob identity: this tree against both parents, per measured area
+src_HEAD=c1a9c48ac13da5706987d0b870d6484fd1741f85 src_unit=1dc1c6f3c50d81710d1d9e47b1f9cc5ea92041e7 src_main=6ea14af01ee956e9840cd8e1cb35f57db936cce2
+tests_HEAD=a831dbc05b7c302e5455d679e4c3c935b169111c tests_unit=95477b4552b3da2105e2652cc0d7414e5d689a63 tests_main=345293b9a0b17a0182554b9b84891072f1df7a3b
+apps_HEAD=5fa5dc79b5e3b1e4c11526a7abd6f55b86cc8ca0 apps_unit=cbbe62965072ddeabac191685e64350dc198389e apps_main=ed48bb037a1db9bd3c0b593b1fdbb3b10ee628a4
+client_src_HEAD=38344110d6e75f92dc8c3be0219b8a5a45f6f19c client_src_unit=38344110d6e75f92dc8c3be0219b8a5a45f6f19c client_src_main=6b37e64409c343feab5574d1bbf460d36e2e02cc
+e2e_HEAD=13a32ced703c5d9a69fe8dc5af821ec8c8f20a82 e2e_unit=a81619c408f5e810719255da0d28493f03af3262
+styles_HEAD=0208c060a0499fa08dc4b2274b192e726faadc06 styles_unit=0208c060a0499fa08dc4b2274b192e726faadc06
+matrix_HEAD=e4b7097d5b7c81451c1b7c3e15d792b1d52cc03e
+matrix_unit=e4b7097d5b7c81451c1b7c3e15d792b1d52cc03e
+matrix_main=2c2622bca369591cd638e1daad1cb25d208a4cc1
+
+markers in the merged matrix blob (this unit's own words, unchanged by the merge):
+deliverable_lines_in_HEAD=2
+deliverable_lines_in_HEAD^1=2
+deliverable_lines_in_HEAD^2=1
+unit_line_121_DOC002=1
+
+cumulative merge state against current main, for the landing sentence:
+branch_files_vs_main=102
+outside_docs=13
+main_tip=645fdb482

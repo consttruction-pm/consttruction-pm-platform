@@ -13,6 +13,13 @@ import {
 import type { LayoutDefinition } from "./p6-field-layout-foundation.js";
 import { openP6ColumnsDialog } from "./p6-columns-dialog.js";
 import { ProjectBootstrap, type ProjectBootstrapState } from "./project-bootstrap.js";
+import { ScenarioClient, type ScenarioMenuState, type ScenarioSourceLink } from "./scenario-api.js";
+import {
+  mountScenarioMergeDialog,
+  postMergeNotice,
+  refusalNotice,
+  statusWriteDeniedReason,
+} from "./scenario-merge-dialog.js";
 import { FetchSessionApi, type CostAccountOption, type OBSNode, type ProjectDefaultsApplicationEvent, type ProjectScheduleSettings, type ProjectStatus, type ProjectStatusEvent, type ProjectSummary } from "./session-api.js";
 import { WebSyncRuntime } from "./sync-runtime.js";
 import { WorkspaceReadClient } from "./workspace-read-api.js";
@@ -40,6 +47,7 @@ import {
   setCalendarMode,
   setGanttScale,
   setGanttRelationshipsVisible,
+  type WorkspaceActivityRow,
   type WorkspaceActivityGroupLevel,
   type WorkspaceActivitySortLevel,
   type WorkspaceLocale,
@@ -47,6 +55,8 @@ import {
   type WorkspaceState,
 } from "./workspace-model.js";
 import {
+  beginWorkspaceRepaint,
+  refreshProjectRegister,
   invalidateWorkspaceRender,
   isWorkspaceTopLayoutAvailable,
   isWorkspaceTraceLogicAvailable,
@@ -56,9 +66,11 @@ import {
   renderMainWorkspace,
   storeWorkspaceBottomLayout,
   storeWorkspaceTopLayout,
+  type ScenarioContextCommand,
 } from "./workspace-view.js";
-import { collapseAllWbsIds, getCollapsedWbsIds, setCollapsedWbsIds } from "./workspace-wbs-display.js";
+import { collapseAllWbsIds, getCollapsedWbsIds, setCollapsedWbsIds, wbsPathIds } from "./workspace-wbs-display.js";
 import { wbsClipboardLabels } from "./workspace-wbs-clipboard.js";
+import { wbsMovePlan } from "./workspace-wbs-hierarchy.js";
 import { filterAndSortActivities } from "./workspace-filter-sort.js";
 import {
   readCollapsedWbsMetadata,
@@ -70,12 +82,18 @@ import { applyActivityFilterState, createActivityFilterDateContext } from "./wor
 import { fitGanttScale } from "./workspace-gantt.js";
 import { renderWorkspaceStartup } from "./workspace-startup.js";
 import {
+  buildResourceChoices,
+  loadResourceDictionary,
+  type ResourceDictionaryEntry,
+} from "./resource-dictionary.js";
+import {
   getBootstrapLabels,
   getBootstrapErrorCopy,
   isSessionBootstrapError,
 } from "./bootstrap-labels.js";
 import { formatJalaliDateInput, isValidCanonicalIsoDate, parseJalaliDateInput } from "./workspace-jalali-entry.js";
 import {
+  readDefaultProject,
   readRequestedProjectId,
   readWorkspaceLocalePreference,
   readWorkspaceMenuPreference,
@@ -83,11 +101,120 @@ import {
   rememberWorkspaceLocale,
   rememberWorkspaceMenu,
   rememberWorkspaceProject,
+  writeDefaultProject,
 } from "./workspace-preferences.js";
 import {
   readShortcutOverrides,
   rememberShortcutOverrides,
 } from "./workspace-shortcut-preferences.js";
+import {
+  applyPageSetup,
+  applyPageSetupBands,
+  readPageSetup,
+  writePageSetup,
+  type PageSetup,
+  type PageSetupBandValues,
+  type PageSetupTab,
+} from "./workspace-page-setup.js";
+import {
+  defaultScheduleCheckSettings,
+  evaluateScheduleCheck,
+  readScheduleCheckSettings,
+  renderScheduleCheckCsv,
+  scheduleCheckDefaultFileName,
+  writeScheduleCheckSettings,
+  type ScheduleCheckAction,
+  type ScheduleCheckDialogState,
+  type ScheduleCheckReport,
+  type ScheduleCheckSettings,
+  type ScheduleCheckTab,
+} from "./workspace-schedule-check.js";
+import {
+  defaultReportWizardDraft,
+  editReportWizardColumns,
+  loadReportWizardModel,
+  reportWizardDefinitionLines,
+  reportWizardDraftFromEntry,
+  reportWizardRunParameters,
+  runReportWizard,
+  setReportWizardSubject,
+  storeReportWizard,
+  validateReportWizardDraft,
+  reportWizardReadResult,
+  type ReportWizardAction,
+  type ReportWizardDraft,
+  type ReportWizardPreview,
+  type ReportWizardState,
+  type ReportWizardStep,
+} from "./workspace-report-wizard.js";
+import {
+  createReportBatch,
+  createReportGroup,
+  deleteReportBatch,
+  deleteReportGroup,
+  defaultReportBatchesState,
+  defaultReportGroupsState,
+  loadReportBatchModel,
+  loadReportGroups,
+  runReportBatch,
+  planGroupMove,
+  updateReportBatch,
+  updateReportGroup,
+  reportBatchesReadResult,
+  reportGroupsReadResult,
+  REPORT_ORGANIZATION_DRAFT_FIELDS,
+  type ReportBatchesAction,
+  type ReportBatchesDialogState,
+  type ReportBatchesDraft,
+  type ReportGroupsAction,
+  type ReportGroupsDialogState,
+  type ReportGroupsDraft,
+} from "./workspace-report-organizations.js";
+import {
+  buildSettingsBody,
+  defaultLevelResourcesDraft,
+  defaultLevelResourcesState,
+  levelingDraftIssues,
+  loadLevelResourcesCatalogue,
+  loadStoredScheduleSettings,
+  parseLevelingLogDocument,
+  priorityRowAdd,
+  priorityRowMove,
+  priorityRowRemove,
+  levelResourcesReadResult,
+  type LevelResourcesAction,
+  type LevelResourcesActionPayload,
+  type LevelResourcesDialogState,
+} from "./workspace-level-resources.js";
+import {
+  defaultMonitorThresholdsState,
+  monitorAllThresholds,
+  monitorThresholdsReadResult,
+  type MonitorThresholdsAction,
+  type MonitorThresholdsActionPayload,
+  type MonitorThresholdsDialogState,
+} from "./workspace-monitor-thresholds.js";
+import {
+  ALL_PORTFOLIO_KEY,
+  loadPortfolioSelection,
+  storePortfolioSelection,
+  portfolioReadResult,
+  type PortfolioSelectionDialogState,
+} from "./workspace-portfolio.js";
+import {
+  buildSummarizeRunBody,
+  defaultSummarizeDraft,
+  defaultSummarizeState,
+  loadSummarizeCatalogue,
+  runSummarize,
+  summarizeDraftIssues,
+  summarizeScopeOfCommand,
+  summarizeReadResult,
+  type SummarizeAction,
+  type SummarizeActionPayload,
+  type SummarizeDialogState,
+  type SummarizeScope,
+} from "./workspace-summarize.js";
 import { getWorkspaceShellLabels } from "./shell-labels.js";
 import { moduleMenuFromPath } from "./workspace-module-routes.js";
 import { renderLandingPage } from "./landing.js";
@@ -95,14 +222,15 @@ import { getAvailableWorkspaceLocales, getWorkspaceLocaleDirection, getWorkspace
 import { createWorkspaceLanguageSelect } from "./workspace-language-switch.js";
 import { mountAIActionPanel } from "./ai-action-panel.js";
 import { mountAIAssistantChatPanel } from "./ai-assistant-chat.js";
-import { mountScheduleCyclePanels } from "./schedule-cycle.js";
+import { mountScheduleCyclePanels, extractScheduleCheck, runAuthoritativeSchedule } from "./schedule-cycle.js";
 import { mountWorkspaceCalendarPage } from "./workspace-calendars.js";
-import { loadAssignmentPeriods, mountWorkspaceAssignmentsPage, type AssignmentPeriod } from "./workspace-assignments.js";
-import { mountWorkspaceResourcesPage } from "./workspace-resources.js";
+import { loadAssignmentPeriods, updateWorkspaceAssignmentsPage, type AssignmentPeriod } from "./workspace-assignments.js";
+import { updateWorkspaceResourcesPage } from "./workspace-resources.js";
 import {
   LAYOUT_SELECTION_STORAGE_PREFIX,
   layoutDisplayName,
   layoutHasUnsavedChanges,
+  layoutScopeLabel,
   loadLayoutCatalog,
   mountWorkspaceLayoutSelector,
   parseLayoutDocument,
@@ -113,25 +241,104 @@ import {
   type LayoutSelection,
   type StoredLayoutScope,
 } from "./workspace-layout-selector.js";
+import {
+  layoutAvailabilityLabel,
+} from "./workspace-tracking-layouts.js";
+import {
+  TRACKING_LAYOUT_LIST_LIMIT_MAX,
+  listTrackingLayouts,
+  openTrackingLayout,
+} from "./tracking-layout-api.js";
+import {
+  activityPublishRows,
+  defaultPublishLayoutsDraft,
+  nextPublishLayoutSort,
+  offerPublishDownload,
+  publishFileName,
+  publishSnapshotByteSize,
+  publishSnapshotDocument,
+  trackingPublishRows,
+  trackingLayoutSections,
+  publishLayoutsReadResult,
+  type PublishLayoutColumn,
+  type PublishLayoutKind,
+  type PublishLayoutRow,
+  type PublishLayoutWritten,
+  type PublishLayoutsAction,
+  type PublishLayoutsDialogState,
+} from "./workspace-publish-layouts.js";
+import {
+  CODE_DICTIONARY_DIALOGS,
+  CODE_DICTIONARY_SCOPE_KIND,
+  defaultCodeDictionaryState,
+  defaultNewCodeDraft,
+  dictionaryReadResult,
+  validateNewCode,
+  type CodeDictionaryDialogName,
+  type CodeDictionaryDialogState,
+  type NewCodeDraft,
+} from "./workspace-code-dictionary.js";
+import { createCodeDefinition, loadCodeDictionary } from "./workspace-codes.js";
 import { mountWorkspaceExpensesPage } from "./workspace-expenses.js";
 import { mountWorkspaceRisksPage } from "./workspace-risks.js";
 import { mountWorkspaceReportsPage } from "./workspace-reports.js";
 import { mountWorkspaceTrackingPage } from "./workspace-tracking.js";
-import { mountWorkspaceAdministrationPage } from "./workspace-administration.js";
+import { loadPreferences, loadUsers, mountWorkspaceAdministrationPage } from "./workspace-administration.js";
 import { mountWorkspaceExchangePage } from "./workspace-exchange.js";
 import { downloadActivityWorkbook, saveWorkbookDownload } from "./workspace-activity-export.js";
 import { mountWorkspaceBackupPage } from "./workspace-backup.js";
-import { mountWorkspaceThresholdsPage } from "./workspace-thresholds.js";
-import { mountWorkspaceIssuesPage } from "./workspace-issues.js";
+import { mountWorkspaceComparisonsDialog } from "./workspace-comparisons.js";
+import { mountWorkspaceApplyActualsDialog } from "./workspace-apply-actuals.js";
+import { mountWorkspaceProjectCheckerDialog } from "./workspace-project-checker.js";
+import { mountWorkspaceUpdateProgressDialog } from "./workspace-update-progress.js";
+import { mountWorkspaceIssueNavigatorDialog } from "./workspace-issue-navigator.js";
+// TOOLS-003: Tools > Launching External Applications (Help v26 Ch.11, matrix row 113). The menu rows
+// are the administrator's dictionary read from /menu, and the window is the /resolve payload.
+import {
+  loadExternalApplicationMenu,
+  type ExternalApplicationMenuRow,
+} from "./workspace-external-applications.js";
+import {
+  externalApplicationLaunchSelection,
+  mountWorkspaceExternalApplicationLaunchDialog,
+} from "./workspace-external-application-launch.js";
+// ADM-005: the Launch and Copy gestures over a website shown from a record (ch. 12 printed p. 4).
+import { bindWebsiteGestures } from "./workspace-website-launch.js";
+import { mountWorkspaceGlobalChangesDialog } from "./workspace-global-changes.js";
+import { mountWorkspaceTrackingLayoutsDialog } from "./workspace-tracking-layouts.js";
+// UTIL-002c: File > Check Out / File > Check In (Help v26 pages.txt:2832 and :2849) open the Ch.13
+// wizard, which drives the served p6-remote-exchange.v1 contract.
+import { mountWorkspaceRemoteExchangeDialog } from "./workspace-remote-exchange.js";
+import type { RemoteExchangeProcedure } from "./remote-exchange-api.js";
+import { mountWorkspaceReplaceDialog } from "./workspace-replace.js";
+import {
+  activityFindHits,
+  clearWorkspaceFindSession,
+  elementFindHits,
+  findWindowRows,
+  mountWorkspaceFindDialog,
+  repeatWorkspaceFind,
+  wbsFindHits,
+  type FindCriteria,
+  type FindHit,
+} from "./workspace-find.js";
+import { loadThresholds, mountWorkspaceThresholdsPage } from "./workspace-thresholds.js";
+import { mountWorkspaceIssuesPage, requestIssueReveal } from "./workspace-issues.js";
 import { mountWorkspaceDocumentsPage } from "./workspace-documents.js";
 import { loadBaselineActivityDates, loadBaselines, loadScheduleDataDate, mountWorkspaceCostPage, type BaselineRecord } from "./workspace-cost.js";
+import { readProfileOptions } from "./workspace-profile-options.js";
+import {
+  DISABLED_EVM_PERIOD_SERIES,
+  loadEarnedValuePeriodSeries,
+  type EarnedValuePeriodSeriesSource,
+} from "./workspace-evm-period-series.js";
 import { mountWorkspaceProgressPage } from "./workspace-progress.js";
 import { mountWorkspaceRolesPage } from "./workspace-roles.js";
 import { mountFormulaEditorPanel } from "./p6-formula-panel.js";
 import { mountInterchangePanel } from "./p6-interchange-panel.js";
 import { mountCapacityPanel } from "./p6-capacity-panel.js";
 import { openDesktopDialog, renderDesktopShell, WINDOW_TITLES, type DesktopCommand } from "./workspace-desktop-shell.js";
-import { canAdministerProject, canWriteProject } from "./workspace-permissions.js";
+import { canAdministerProject, canWriteProject, isProjectAdmin } from "./workspace-permissions.js";
 import { renderStatusBar, type ChromeLayoutState } from "./workspace-chrome.js";
 import { enhanceActivityDetails } from "./workspace-activity-details.js";
 import { enhanceWorkspaceComments, openWorkspaceComments } from "./workspace-comments.js";
@@ -157,7 +364,9 @@ import {
 } from "./workspace-windows.js";
 import {
   readProjectTabs,
+  readRecentProjects,
   rememberProjectTabs,
+  rememberRecentProject,
 } from "./workspace-project-tabs.js";
 import {
   isWorkspaceToolbarGroup,
@@ -208,6 +417,84 @@ function getDetailsTransport(): FetchApiTransport {
 }
 let currentWorkspaceState: WorkspaceState | null = null;
 let currentBootstrap: ProjectBootstrap | null = null;
+/**
+ * The Projects register's scenario menu answers (Help v26 pp.24-25, SC-12).
+ *
+ * A context menu is built synchronously, so the answer cannot be awaited at the click;
+ * main.ts reads it when the register loads and again on every right-click, and the view
+ * renders only what is cached here. A row with no answer yet keeps the shape it always
+ * had, which is the one direction a stale read is allowed to be wrong in: the cache can
+ * take an entry away, and can never grant one the service would refuse (DEC-014).
+ */
+const scenarioMenuStates = new Map<string, ScenarioMenuState>();
+const scenarioMenuPending = new Set<string>();
+let scenarioMenuClient: ScenarioClient | null = null;
+
+async function prefetchScenarioMenuStates(only?: string): Promise<void> {
+  const bootstrap = currentBootstrap;
+  if (!bootstrap) return;
+  scenarioMenuClient ??= new ScenarioClient(new FetchApiTransport(window.location.origin));
+  const client = scenarioMenuClient;
+  const rows = bootstrap.openableProjects().filter((project) => !only || project.project_id === only);
+  await Promise.all(rows.slice(0, 24).map(async (project) => {
+    if (scenarioMenuPending.has(project.project_id)) return;
+    scenarioMenuPending.add(project.project_id);
+    try {
+      const result = await client.getMenuState(
+        { tenant_id: project.tenant_id, project_id: project.project_id, revision: project.revision },
+        project.project_id,
+      );
+      if (result.ok) scenarioMenuStates.set(project.project_id, result.data);
+    } finally {
+      scenarioMenuPending.delete(project.project_id);
+    }
+  }));
+}
+/**
+ * The Projects register's Source Project column (Help v26 p.24, SC-13).
+ *
+ * One batch read answers every row the session's list contains, because p.24 makes the
+ * link a field of the row rather than a dialog lookup. Like the menu cache above, it is
+ * only ever cleared and refilled from the service's own answer: a row whose link the
+ * server did not name shows an empty field, so a stale read can remove the value but can
+ * never invent one (DEC-014).
+ */
+const scenarioSourceLinks = new Map<string, ScenarioSourceLink>();
+let scenarioSourceLinksClient: ScenarioClient | null = null;
+let scenarioSourceLinksInflight: Promise<void> | null = null;
+
+function prefetchScenarioSourceLinks(host?: HTMLElement | null): Promise<void> {
+  if (scenarioSourceLinksInflight) return scenarioSourceLinksInflight;
+  const run = (async () => {
+    const bootstrap = currentBootstrap;
+    if (!bootstrap) return;
+    const rows = bootstrap.openableProjects();
+    if (!rows.length) {
+      scenarioSourceLinks.clear();
+      return;
+    }
+    scenarioSourceLinksClient ??= new ScenarioClient(new FetchApiTransport(window.location.origin));
+    const first = rows[0];
+    const result = await scenarioSourceLinksClient.getSourceLinks(
+      { tenant_id: first.tenant_id, project_id: first.project_id, revision: first.revision },
+      rows.map((row) => row.project_id),
+    );
+    if (!result.ok) return;
+    scenarioSourceLinks.clear();
+    for (const [projectId, link] of Object.entries(result.data.links)) {
+      scenarioSourceLinks.set(projectId, link);
+    }
+    // The register was painted before this answer existed, so the column is repainted
+    // here; a refusal leaves the cells that are already shown rather than guessing.
+    if (host) refreshProjectRegister(host);
+  })();
+  scenarioSourceLinksInflight = run;
+  run.finally(() => {
+    if (scenarioSourceLinksInflight === run) scenarioSourceLinksInflight = null;
+  });
+  return run;
+}
+
 /** Authoritative metadata of the open project, read from the session service. */
 let activeProjectSummary: ProjectSummary | null = null;
 let activeProjectSummaryProjectId: string | null = null;
@@ -215,10 +502,36 @@ let activeProjectSummaryProjectId: string | null = null;
 let activeCostAccounts: CostAccountOption[] = [];
 let activeCostAccountsProjectId: string | null = null;
 const activeCostAccountsInflight = new Set<string>();
+/**
+ * RES-006: the project's resource master, read once per project from the same
+ * register the assignment panel uses. Ch. 5 printed p. 25 offers "Choose a
+ * resource, then click Select.", so the activity editor presents stored
+ * resources rather than free text, and a failed read leaves the stored id
+ * visible instead of inventing alternatives.
+ */
+let activeResourceDictionary: readonly ResourceDictionaryEntry[] = [];
+let activeResourceDictionaryProjectId: string | null = null;
+let activeResourceDictionaryError: string | null = null;
+const activeResourceDictionaryInflight = new Set<string>();
+/**
+ * TOOLS-003: the Tools rows of the administrator's external-application dictionary, read from the
+ * served /menu endpoint rather than assembled here. Help's two display rules — VisibleInMenu hides a
+ * row (23092-23093) and an entry whose tags need an open project is disabled when none is (23048-23049,
+ * 23089-23091) — are the server's answer, carried in each row's enabled pair. The key includes the
+ * open tab set, because that set is one of the inputs those rules read.
+ */
+let activeExternalApplications: readonly ExternalApplicationMenuRow[] = [];
+let activeExternalApplicationsKey: string | null = null;
+let activeExternalApplicationsError: string | null = null;
+const activeExternalApplicationsInflight = new Set<string>();
 /** Data Date published by the open project's schedule settings, never guessed. */
 let activeProjectDataDate: string | null = null;
 let activeProjectDataDateProjectId: string | null = null;
 const activeProjectDataDateInflight = new Set<string>();
+/** Admin Preferences General tab default activity duration, read per project. */
+let activeActivityDurationDefault = "";
+let activeActivityDurationDefaultProjectId: string | null = null;
+const activeActivityDurationDefaultInflight = new Set<string>();
 /**
  * Baseline windows of the open project, read from the selected stored baseline
  * through the comparison endpoint. The browser projects these dates into the
@@ -238,6 +551,11 @@ let activeAssignmentPeriodsProjectId: string | null = null;
 let activeAssignmentPeriodsStatus: "loading" | "loaded" | "error" = "loaded";
 let activeAssignmentPeriodsError: string | null = null;
 const activeAssignmentPeriodsInflight = new Set<string>();
+/** Financial-period EVM series shown when the Activity Usage option is on. */
+let activeEarnedValuePeriodSeries: EarnedValuePeriodSeriesSource = DISABLED_EVM_PERIOD_SERIES;
+let activeEarnedValuePeriodSeriesKey: string | null = null;
+let activeEarnedValuePeriodSeriesProjectId: string | null = null;
+const activeEarnedValuePeriodSeriesInflight = new Set<string>();
 /** Open windows and deferred focus are browser-local shell state, not project data. */
 let openWindowKeys: WorkspaceMenuKey[] | null = null;
 /** Project whose per-project window set the shell currently reads. */
@@ -248,10 +566,186 @@ let activeWorkspaceUserId = "";
 let activeWorkspaceRoles: readonly string[] = [];
 /** Active presentation skin; token-only, never part of project state. */
 let activeWorkspaceTheme: WorkspaceTheme = readWorkspaceTheme();
+/**
+ * Help p.66 Page Setup: the printed page is a per-user, per-project browser
+ * preference. Reading it also writes the @page rules, because the browser's print
+ * pass is the only page contract a web app controls.
+ */
+function currentPageSetup(projectId: string) {
+  const setup = readPageSetup(activeWorkspaceUserId, projectId);
+  applyPageSetup(setup);
+  return setup;
+}
+function storePageSetup(projectId: string, setup: ReturnType<typeof currentPageSetup>) {
+  writePageSetup(activeWorkspaceUserId, projectId, setup);
+  applyPageSetup(setup);
+  printedBandSetup = setup;
+}
+/**
+ * CB-30: the values Help's Header/Footer bands print ("Define Header: Select the subject area for
+ * each header section", pages.txt:32473). They are resolved by the render pass, which is the only
+ * place that holds the project label, the layout name and the data date together, and an unresolved
+ * subject prints as an empty section rather than as a guess.
+ */
+let printedBandSetup: PageSetup | null = null;
+let printedBandValues: PageSetupBandValues = {};
+let printedBandFingerprint = "";
+
+function printedDateValue(): string {
+  const now = new Date();
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+
+/**
+ * Writes the two bands into the document body. They live outside the shell host on purpose:
+ * renderDesktopShell replaces host.innerHTML, which is the CB-29 defect class, and a band inside that
+ * host would disappear from the sheet mid-repaint. Re-applying is keyed on the contract and the
+ * resolved values, so a render that changes neither touches no node.
+ */
+function applyPrintedBands(setup: PageSetup, values: PageSetupBandValues): void {
+  printedBandSetup = setup;
+  printedBandValues = { ...printedBandValues, ...values };
+  const fingerprint = JSON.stringify([setup.header ?? null, setup.footer ?? null, printedBandValues]);
+  if (fingerprint === printedBandFingerprint) return;
+  printedBandFingerprint = fingerprint;
+  applyPageSetupBands(setup, typeof document === "undefined" ? null : document, printedBandValues);
+}
+
+/** File > Print refreshes only the print date: a session kept open past midnight prints the day the sheet came out. */
+function refreshPrintedBandDate(): void {
+  if (!printedBandSetup) return;
+  if (printedBandValues["printed-date"] === printedDateValue()) return;
+  applyPrintedBands(printedBandSetup, { "printed-date": printedDateValue() });
+}
+/**
+ * Which Page Setup tab is showing (Help p.111 gives the dialog a tab strip). Session-only like the
+ * Check Schedule tab: the paper is stored, but where the user was standing in the dialog is not a
+ * print contract.
+ */
+let pageSetupTab: PageSetupTab = "page";
+/**
+ * Tools > Check Schedule (Help p.34): the parameter sheet persists like Page
+ * Setup, but the produced report is a session artefact - it belongs to one
+ * calculation snapshot, so it is never stored or restored from browser storage.
+ */
+const scheduleCheckReports = new Map<string, ScheduleCheckReport>();
+const scheduleCheckFileNames = new Map<string, string>();
+/** File names this session already downloaded, so Help's "Overwrite existing" is honest. */
+const scheduleCheckSavedNames = new Map<string, Set<string>>();
+let scheduleCheckTab: ScheduleCheckTab = "relationships";
+let scheduleCheckRunning = false;
+let scheduleCheckError: string | null = null;
+function scheduleCheckKey(userId: string, projectId: string): string {
+  return `${userId || "anon"}:${projectId || "none"}`;
+}
+/**
+ * Tools > Report Wizard (Help p.16 Alt-T, W): the wizard is stateless on disk -
+ * every draft value lives in `p6-report-api.v1` once Finish runs, and the
+ * catalogue is read from the server rather than remembered here. The session
+ * keeps only the draft being edited, keyed by user and project so switching
+ * either cannot carry a half-built definition across the boundary the server
+ * authorises.
+ */
+let reportWizardState: ReportWizardState | null = null;
+let reportWizardKey = "";
+let reportWizardLoading = false;
+function currentReportWizardState(): ReportWizardState {
+  return reportWizardState ?? {
+    step: "subject",
+    draft: defaultReportWizardDraft(),
+    catalogue: null,
+    reports: [],
+    preview: null,
+    busy: false,
+    error: null,
+  };
+}
+/**
+ * Report Groups and Batch Reports (Help p.16 Tools > Reports flyout). Both
+ * dialogs render the stored organization contract; like the wizard, the session
+ * keeps only the draft being edited, keyed by user and project so switching
+ * either cannot carry a half-built row across the boundary the server authorises.
+ */
+let reportGroupsState: ReportGroupsDialogState | null = null;
+let reportGroupsKey = "";
+let reportGroupsLoading = false;
+let reportBatchesState: ReportBatchesDialogState | null = null;
+let reportBatchesKey = "";
+let reportBatchesLoading = false;
+let levelResourcesState: LevelResourcesDialogState | null = null;
+let levelResourcesKey = "";
+let levelResourcesLoading = false;
+// CB-39 layer 1: Tools > Monitor Thresholds (Help v26 printed p.103 of 187). Host state, not DOM
+// state: the dialog reports the register read and the batch result it was given, so a repaint cannot
+// leave it showing a window or a count the store does not hold.
+let monitorThresholdsState: MonitorThresholdsDialogState | null = null;
+let monitorThresholdsLoading = false;
+// File > Select Project Portfolio (Help v26 Alt-F, L): the session's portfolio contract, the
+// radio the user is on, and whether a read is already in flight. Host-owned like every other
+// dialog state, because the shell never fetches.
+let portfolioState: PortfolioSelectionDialogState | null = null;
+let portfolioLoading = false;
+let summarizeState: SummarizeDialogState | null = null;
+let summarizeKey = "";
+let summarizeLoading = false;
+/**
+ * Tools > Publish > Activity Layouts / Tracking Layouts (Help v26 printed pp.147 and 161 of
+ * 187): one register state per dialog, host-owned like every other dialog's, plus the scope
+ * key they were read for and a per-kind in-flight flag. The registers are read-only here:
+ * publishing writes a file, never a layout.
+ */
+let publishActivityLayoutsState: PublishLayoutsDialogState | null = null;
+let publishTrackingLayoutsState: PublishLayoutsDialogState | null = null;
+let publishLayoutsKey = "";
+const publishLayoutsLoading: Record<PublishLayoutKind, boolean> = { activity: false, tracking: false };
+function currentReportGroupsState(): ReportGroupsDialogState {
+  return reportGroupsState ?? defaultReportGroupsState();
+}
+function currentReportBatchesState(): ReportBatchesDialogState {
+  return reportBatchesState ?? defaultReportBatchesState();
+}
+/**
+ * Enterprise > Resource Codes / Project Codes (Help v26 Dictionaries toolbar,
+ * engineering-v26 pages.txt:3535-3543 and :3564-3575). Two windows, one stored
+ * dictionary: each keeps its own draft and its own "read" flag, and both are
+ * dropped when the user or project changes because the code table is scoped to a
+ * project revision. Host-owned like every other dialog state - the shell never
+ * fetches.
+ */
+const codeDictionaryStates: Partial<Record<CodeDictionaryDialogName, CodeDictionaryDialogState>> = {};
+let codeDictionaryKey = "";
+const codeDictionaryLoading: Record<CodeDictionaryDialogName, boolean> = {
+  "resource-codes": false,
+  "project-codes": false,
+};
+function currentCodeDictionaryState(name: CodeDictionaryDialogName): CodeDictionaryDialogState {
+  return codeDictionaryStates[name] ?? defaultCodeDictionaryState(name);
+}
+/** Help's "Save Report To" as a browser download; nothing but the report leaves the page. */
+function downloadScheduleCheckReport(fileName: string, report: ScheduleCheckReport): void {
+  const url = URL.createObjectURL(new Blob([renderScheduleCheckCsv(report)], { type: "text/csv" }));
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = fileName;
+  anchor.rel = "noopener";
+  anchor.click();
+  setTimeout(() => URL.revokeObjectURL(url), 0);
+}
 let pendingDesktopFocusSelector: string | null = null;
 let pendingDesktopAction: (() => void) | null = null;
 /** Administration window tab requested by an Organization command. */
-let pendingAdminTab: "preferences" | "dictionaries" | "matrix" | "periods" | null = null;
+let pendingAdminTab:
+  | "preferences"
+  | "dictionaries"
+  | "currencies"
+  | "udfs"
+  | "users"
+  | "security"
+  | "matrix"
+  | "periods"
+  | "audit"
+  | null = null;
 /**
  * Activity clipboard. It holds ids only, never project rows: Paste re-reads and
  * copies the authoritative records on the server under PROJECT_WRITE. It lives
@@ -259,6 +753,17 @@ let pendingAdminTab: "preferences" | "dictionaries" | "matrix" | "periods" | nul
  */
 type ActivityClipboard = { mode: "copy" | "cut"; projectId: string; activityIds: readonly string[] };
 let activityClipboard: ActivityClipboard | null = null;
+/**
+ * One reading of "the clipboard has rows for this project". The shell's
+ * `caps.hasClipboard` and the activity right-click's Paste row both call this, so the
+ * Edit menu, the toolbar, Ctrl+V and the context menu cannot disagree about whether
+ * Paste is serviceable.
+ */
+const hasActivityClipboard = (projectId: string): boolean => Boolean(
+  activityClipboard
+  && activityClipboard.projectId === projectId
+  && activityClipboard.activityIds.length > 0,
+);
 /**
  * The key of a paste/delete whose server outcome may still be unknown. A retry
  * of the same clipboard operation reuses it so a lost response cannot create a
@@ -489,6 +994,9 @@ function switchProjectWindows(projectId: string): void {
   if (activeWorkspaceProjectId === projectId) return;
   rememberProjectWorkspaceWindows(activeWorkspaceProjectId, getOpenWindows());
   activeWorkspaceProjectId = projectId;
+  // Find's remembered criteria belong to the project they were typed in: the next project starts
+  // with no Find to repeat, exactly as it starts with its own window set.
+  clearWorkspaceFindSession();
   // A project that has never been open starts from the default window set,
   // not from whatever the previous project happened to leave open.
   openWindowKeys = readProjectWorkspaceWindows(projectId, undefined, DEFAULT_OPEN_WINDOWS);
@@ -549,6 +1057,10 @@ function applyDocumentLocale(locale: WorkspaceLocale, title?: string): void {
  */
 function rememberOpenedProject(userId: string, projectId: string): void {
   rememberWorkspaceProject(userId, projectId);
+  // File > Recent Projects (Help v26 Alt+F, J) lists the last four projects the
+  // user opened. This is the one place the server has confirmed an open, so the
+  // register is written here rather than from a menu click that may still fail.
+  rememberRecentProject(userId, projectId);
   try {
     const href = liveWorkspaceProjectHref(window.location.href, projectId);
     const next = new URL(href);
@@ -811,6 +1323,11 @@ function openProjectSettings(
   websiteInput.autocomplete = "on";
   websiteInput.placeholder = "https://";
   websiteInput.dataset.projectWebsite = "true";
+  // Help v26 ch. 12 printed p. 4 lists "projects websites" among the three record surfaces a website
+  // is reached from (corpus 24735-24737), and puts Launch and Copy on the right-click of a text field
+  // in edit mode (24738-24739). The marker is what bindWebsiteGestures resolves; the verdict on
+  // whether this address is launchable stays on the server, in the Exception Site List rule.
+  websiteInput.dataset.websiteField = "true";
 
   const projectStatusSelect = document.createElement("select");
   projectStatusSelect.name = "project_status";
@@ -1619,6 +2136,37 @@ function captureWorkspaceDrafts(container: HTMLElement): WorkspaceDraft[] {
     // Capturing a value from an earlier render would restore it over the
     // authoritative presentation on the next render.
     if (field.matches("[data-workspace-language], [data-bootstrap-language], [data-layout-links], [data-layout-baseline], [data-layout-progress-line], [data-layout-data-date-line], [data-layout-timescale], [data-top-layout], [data-bottom-layout]")) return;
+    // Page Setup and Check Schedule mirror their own per-user, per-project
+    // registers, exactly like the controls above: restoring a captured draft
+    // over the register would reopen the dialog with stale values after Apply,
+    // Save or Default. The Report Wizard mirrors the report contract instead -
+    // subject select, field lists and parameter inputs come from the declared
+    // catalogue plus the current draft - so a captured value from an earlier
+    // render would revive a subject the user has already switched away from.
+    const owningDialog = field.closest<HTMLDialogElement>("dialog[data-desktop-dialog]")?.dataset.desktopDialog;
+    if (owningDialog === "page-setup" || owningDialog === "check-schedule" || owningDialog === "report-wizard") return;
+    // Summarize's scope pair mirrors the dialog's own draft, not a typed value: the fly-out command
+    // and Help's third letter (Alt-T, Z, O / A) move it, and a render that follows such a command
+    // would otherwise restore the choice the DOM still held over the one the key just made.
+    if (field.matches('dialog[data-desktop-dialog="summarize"] input[name="summarizeScope"]')) return;
+    // Enterprise > Resource Codes / Project Codes mirror the host-owned create
+    // draft: after a stored code the host clears it, and reviving the typed row from
+    // the previous render would leave the form holding a code the dictionary now
+    // refuses as a duplicate.
+    if (owningDialog === "resource-codes" || owningDialog === "project-codes") return;
+    // Monitor Thresholds owns its three controls through the stored draft instead: every submit
+    // folds the whole form into it (`readMonitorThresholdsForm`) and the register read replaces the
+    // records, so the DOM is never the authority for these names. Reviving the captured value is what
+    // let a stale pair survive a choice change - the CB-37 witness class, measured not theorised.
+    if (owningDialog === "monitor-thresholds") return;
+    // The two report outlines own these controls through their draft instead: every action folds the whole
+    // form back into it (`readReportGroupsForm` / `readReportBatchesForm`), and each family's read-result
+    // rule replaces that draft, so the DOM is never the authority for these names. Capturing them revives
+    // the rename a read just ended - Help p.127 words it as a double-click on a row of the register
+    // (`pages.txt:34621`) and p.27 the batch rename the same way (`:29452`) - which is exactly what witness
+    // run 4 measured: the reopened Report Groups window still held the half-typed name.
+    if ((owningDialog === "report-groups" || owningDialog === "report-batches") &&
+      REPORT_ORGANIZATION_DRAFT_FIELDS.includes(field.name)) return;
     if (field instanceof HTMLInputElement && ["hidden", "file", "submit", "button", "reset"].includes(field.type)) return;
     const key = workspaceDraftKey(field);
     if (!key.split("::")[1]) return;
@@ -1637,6 +2185,20 @@ function restoreWorkspaceDrafts(container: HTMLElement, drafts: readonly Workspa
     "input, select, textarea",
   ).forEach((field) => {
     if (field.matches("[data-workspace-language], [data-bootstrap-language], [data-layout-links], [data-layout-baseline], [data-layout-progress-line], [data-layout-data-date-line], [data-layout-timescale], [data-top-layout], [data-bottom-layout]")) return;
+    const owningDialog = field.closest<HTMLDialogElement>("dialog[data-desktop-dialog]")?.dataset.desktopDialog;
+    if (owningDialog === "page-setup" || owningDialog === "check-schedule" || owningDialog === "report-wizard") return;
+    if (field.matches('dialog[data-desktop-dialog="summarize"] input[name="summarizeScope"]')) return;
+    // See the capture above: the code-dictionary forms are host state, not DOM.
+    if (owningDialog === "resource-codes" || owningDialog === "project-codes") return;
+    // Monitor Thresholds owns its three controls through the stored draft instead: every submit
+    // folds the whole form into it (`readMonitorThresholdsForm`) and the register read replaces the
+    // records, so the DOM is never the authority for these names. Reviving the captured value is what
+    // let a stale pair survive a choice change - the CB-37 witness class, measured not theorised.
+    if (owningDialog === "monitor-thresholds") return;
+    // And the same reason for the two report outlines: a read that ends the inline rename must reach the
+    // element, instead of being overdrawn by the value the previous render still held.
+    if ((owningDialog === "report-groups" || owningDialog === "report-batches") &&
+      REPORT_ORGANIZATION_DRAFT_FIELDS.includes(field.name)) return;
     const draft = remaining.get(workspaceDraftKey(field));
     if (!draft) return;
     field.value = draft.value;
@@ -1707,6 +2269,27 @@ function renderAppPreservingDrafts(
   restoreWorkspaceDrafts(container, drafts);
 }
 
+// The repaint a layout revision refetch queues. It is tracked outside renderApp
+// because that render is re-entrant: a layout write has to wait for a repaint its
+// own nested render queued, and both live in different invocations.
+let pendingLayoutRevisionRepaint: Promise<unknown> | null = null;
+
+// Layout writes this page issues are serial, and each one reads its base revision only when it runs.
+// Without the queue, a second Apply clicked while the first write is still in flight bumps the same
+// base: the server refuses it with IMMUTABLE_LAYOUT_REVISION, the shell reloads the head and the
+// user's second edit is gone - a refused save for an edit this very page made moments earlier.
+// A genuinely external conflict is untouched: this queue only orders this page's own writes, so a
+// head moved by another session still arrives as a stale revision and still fails closed.
+let pendingLayoutPublish: Promise<unknown> = Promise.resolve();
+
+/** Runs a layout publish after every layout publish already queued, keeping its result and failure. */
+function queueLayoutPublish<T>(publish: () => Promise<T>): Promise<T> {
+  const settled = () => undefined;
+  const result = pendingLayoutPublish.then(publish, publish);
+  pendingLayoutPublish = result.then(settled, settled);
+  return result;
+}
+
 function renderApp(
   container: HTMLElement,
   state: WorkspaceState,
@@ -1734,6 +2317,17 @@ function renderApp(
   state = applyBaselineDateFacts(state, activeBaselineFactsFor(state.context));
   currentWorkspaceState = state;
   bindWindowDirtyIndicators(container);
+  // ADM-005 (ch. 12 printed p. 4, corpus 24735-24739): a website shown from a record answers a
+  // double-click with Launch, and a website inside a field in edit mode answers a right-click with
+  // Launch or Copy. One delegated bind over the app root covers every marked surface — the UDF value
+  // cells and notebook notes in the Details pane, the browser-local notes rail, and this project's
+  // website field — because the gesture must reach the record the user is pointing at, not the panel
+  // that happens to have been rendered last. The bind refuses to repeat itself on a re-render.
+  bindWebsiteGestures(container, {
+    transport: getDetailsTransport(),
+    context: () => currentWorkspaceState?.context ?? null,
+    locale: () => currentWorkspaceState?.locale ?? "en",
+  });
   // The skin is a token set on the document root; applying it before paint
   // avoids a flash of the other theme and keeps both themes on one DOM.
   applyWorkspaceTheme(activeWorkspaceTheme);
@@ -1931,6 +2525,155 @@ function renderApp(
   const activityOperationMessage = (en: string, fa: string): string =>
     translateWorkspaceUiText(state.locale, en, fa);
   /**
+   * Help v26 p.19-24: the Projects register's scenario journey, mounted from
+   * the row's context menu. Create Reflection copies the source through the
+   * server's 201 route and refreshes the register so the new what-if row
+   * appears; Preview Changes opens the merge dialog over the server's preview
+   * grid. The server stays the sole authority; every refusal is surfaced as
+   * its stable error code with an honest bilingual line.
+   */
+  let lastScenarioOperationNotice: { message: string; kind: "ok" | "error" } | null = null;
+  const mountScenarioOperationNotice = (): void => {
+    // Paints the remembered line into whichever Projects register is currently mounted. `renderApp` rebuilds
+    // the whole shell (main.ts:2151), so a notice painted before a refresh exists only until that refresh
+    // repaints; this function is what makes it survive the repaint it caused.
+    const held = lastScenarioOperationNotice;
+    if (!held) return;
+    const register = container.querySelector<HTMLElement>("[data-project-register]");
+    // The operator has left the register the command belonged to; a stale line in another window would be a
+    // worse answer than no line, so the notice is simply not re-mounted there.
+    if (!register) return;
+    let notice = container.querySelector<HTMLElement>("[data-scenario-operation-notice]");
+    if (!notice) {
+      notice = document.createElement("p");
+      notice.dataset.scenarioOperationNotice = "true";
+    }
+    notice.dataset.state = held.kind;
+    notice.setAttribute("role", held.kind === "error" ? "alert" : "status");
+    notice.textContent = held.message;
+    if (!notice.isConnected) register.prepend(notice);
+  };
+  const scenarioOperationNotice = (message: string, kind: "ok" | "error"): void => {
+    // The notice sits inside the Projects register, the window the command
+    // belongs to, mirroring the activity table's operation notice.
+    lastScenarioOperationNotice = { message, kind };
+    mountScenarioOperationNotice();
+  };
+  const runScenarioContextCommand = async (
+    command: ScenarioContextCommand,
+    projectId: string,
+  ): Promise<void> => {
+    if (!projectId) return;
+    // The row's own identity drives the context: a reflection and its source
+    // are different projects, and the request headers must name the row the
+    // user acted on, never the project that happens to be open.
+    const summary = (currentBootstrap?.openableProjects() ?? [])
+      .find((project) => project.project_id === projectId)
+      ?? (currentBootstrap?.sharedProjects() ?? [])
+        .find((project) => project.project_id === projectId);
+    const scenarioContext: ProjectContext = summary
+      ? { tenant_id: summary.tenant_id, project_id: summary.project_id, revision: summary.revision }
+      : state.context;
+    const client = new ScenarioClient(new FetchApiTransport(window.location.origin));
+    if (command === "scenario.compare-with-source") {
+      // CUBI-003: the window reads the same difference run the merge dialog is guarded
+      // against; the only thing it hands onward is that run id, never a recomputed grid.
+      mountWorkspaceComparisonsDialog({
+        transport: new FetchApiTransport(window.location.origin),
+        context: scenarioContext,
+        locale: state.locale,
+        canRecord: canWriteProject(activeWorkspaceRoles),
+        onPreviewChanges: () => {
+          void runScenarioContextCommand("scenario.preview-changes", projectId);
+        },
+      });
+      return;
+    }
+    if (command === "scenario.create-reflection") {
+      const created = await client.createReflection(scenarioContext, projectId);
+      if (!created.ok) {
+        if (created.error.code === "SCENARIO_SHARED_REFERENCE_READ_ONLY") {
+          // The register already disables this row's menu item; a caller that reaches
+          // the service directly gets the sentence the menu shows, because the
+          // refusal is about the data's nature and not a missing grant (DEC-013).
+          scenarioOperationNotice(translateWorkspaceUiText(state.locale,
+            "Shared reference projects are read-only and cannot be reflected.",
+            "پروژه‌های مرجع مشترک فقط‌خواندنی‌اند و بازتاب نمی‌پذیرند."), "error");
+          return;
+        }
+        if (created.error.code === "SCENARIO_STATUS_WRITE_DENIED") {
+          // p.88's Note (G57535-02 printed p.88 of 93, corpus 6541-6542) refused the what-if
+          // mark, so this is a grant problem and not a broken write. The generic line
+          // below can only name the code, and it stays silent about the reflection
+          // project that *was* created and left unlinked; the refusal's own sentence
+          // says both, in the interface language, from the same table the dialog uses.
+          scenarioOperationNotice(translateWorkspaceUiText(state.locale,
+            `Create Reflection failed: ${statusWriteDeniedReason("en")}`,
+            `ساختن بازتاب ناموفق بود: ${statusWriteDeniedReason("fa")}`), "error");
+          return;
+        }
+        scenarioOperationNotice(translateWorkspaceUiText(state.locale,
+          `Create Reflection failed (${created.error.code}); the source project is unchanged.`,
+          `ساختن بازتاب ناموفق بود (${created.error.code})؛ پروژهٔ مبدأ تغییری نکرده است.`), "error");
+        return;
+      }
+      // The register renders the session's own list: re-read it so the new
+      // what-if row is visible, then repaint without disturbing open dialogs.
+      await currentBootstrap?.refreshProjects();
+      // The new row has no menu answer yet, and its source's link did not change; ask for
+      // both so the first right-click on either row is the service's own answer (pp.24-25).
+      void prefetchScenarioMenuStates();
+      // The new row is a reflection the moment it exists, so its Source Project cell has to
+      // be re-read with the list rather than waiting for a page reload (p.24).
+      void prefetchScenarioSourceLinks(container);
+      const current = currentWorkspaceState;
+      if (current) renderAppPreservingDrafts(container, current, persistence);
+      scenarioOperationNotice(translateWorkspaceUiText(state.locale,
+        `Reflection created: ${created.data.reflection.name} (${created.data.reflection.project_id}).`,
+        `بازتاب ساخته شد: ${created.data.reflection.name} (${created.data.reflection.project_id}).`), "ok");
+      return;
+    }
+    const previewed = await client.previewMerge(scenarioContext, projectId, {});
+    if (!previewed.ok) {
+      scenarioOperationNotice(translateWorkspaceUiText(state.locale,
+        `Preview Changes failed: ${refusalNotice(state.locale, previewed.error)} Nothing was written.`,
+        `پیش‌نمایش تغییرات ناموفق بود: ${refusalNotice(state.locale, previewed.error)} چیزی نوشته نشد.`), "error");
+      return;
+    }
+    mountScenarioMergeDialog({
+      response: previewed.data,
+      locale: state.locale,
+      canWrite: canWriteProject(activeWorkspaceRoles),
+      client,
+      context: scenarioContext,
+      onMerged: (merged) => {
+        // p.23 of 61: "We suggest opening and scheduling the source project after
+        // merging changes into it." The dialog closes on success, so this notice is the
+        // only place that instruction reaches the operator — and it is the applied
+        // answer's own lines, localized from the ids the service sent (DEC-014).
+        scenarioOperationNotice(postMergeNotice(state.locale, merged), "ok");
+        // The source project's records changed. Re-read it only when it is the
+        // open project; a background source must not hijack the workspace.
+        const after = currentWorkspaceState;
+        if (after && after.context.project_id === previewed.data.source.project_id) {
+          // That re-read ends in `renderApp`, which rebuilds the shell (main.ts:2151) and unmounts the notice
+          // painted a line above. The witness of 05:48:20.890Z caught exactly this: the apply was real — source
+          // duration 8, an `applied` entry in the merge history — and p.23's instruction was gone from the
+          // register within the refresh, so no operator could read it. Re-mount it once the repaint lands.
+          void refreshWorkspaceAfterWbsMutation(null).then(mountScenarioOperationNotice, () => {
+            // The refresh reports its own refusal through the status line; the notice stays where it was.
+          });
+        }
+        // DEC-008: this reflection merges once, so its own row's merge entry has to go
+        // disabled on the register without the user reloading the page (p.25).
+        void prefetchScenarioMenuStates();
+        // The merge stamps the link rather than removing it, and the column shows the
+        // source either way; re-reading it keeps the cell the service's answer (p.24).
+        void prefetchScenarioSourceLinks(container);
+      },
+    });
+  };
+  /**
    * Read the current record revision of each selected activity from the
    * authoritative Activity Master before a write. The grid is a projection and
    * does not carry revisions, so the operation sends them explicitly and the
@@ -2124,10 +2867,14 @@ function renderApp(
       if (currentBootstrap !== bootstrap) return;
       if (next) {
         renderBootstrapState(container, next, bootstrap, state.locale);
+        // Help's disable rules read the projects that are open (23048, 23089-23091), so a closed tab
+        // changes the served Tools rows even when the open project stays the same.
+        void loadActiveExternalApplications(container, state.context);
         return;
       }
       // Closing an inactive tab only changes the strip; the open context stays.
       renderApp(container, state, persistence);
+      void loadActiveExternalApplications(container, state.context);
     });
   };
 
@@ -2143,11 +2890,32 @@ function renderApp(
     }));
   };
 
+  /**
+   * File > Recent Projects (Help v26 Alt+F, J). The register is a browser-local
+   * preference written when the server confirms an open; the names come from the
+   * live project list and the ids are re-checked against it, so a project the user
+   * can no longer open never appears. Choosing a row calls onProjectTabOpen, the
+   * same canonical switch the project tab strip performs.
+   */
+  const recentProjectsForShell = (): { id: string; name: string }[] => {
+    const bootstrap = currentBootstrap;
+    const userId = activeWorkspaceUserId;
+    if (!bootstrap || !userId) return [];
+    const projects = bootstrap.openableProjects();
+    return readRecentProjects(userId, projects.map((project) => project.project_id))
+      .map((id) => ({
+        id,
+        name: projects.find((project) => project.project_id === id)?.name || activeProjectLabel(id),
+      }));
+  };
+
   /** Tabs keep the user's order in memory and in the per-browser preference. */
   const reorderDesktopWindows = (open: readonly WorkspaceMenuKey[]): void => {
     const next = [...open];
-    openWindowKeys = next;
-    rememberWorkspaceWindows(next);
+    // rememberOpenWindows is the single write path for the window set: it keeps the
+    // shared preference and the per-project snapshot together, so the arrangement a
+    // drag or Ctrl+Shift+Arrow produced is the one the next load restores.
+    rememberOpenWindows(next);
     rememberWorkspaceWindowOrder(next);
     renderAppPreservingDrafts(container, state, persistence);
   };
@@ -2180,6 +2948,138 @@ function renderApp(
     }
   };
 
+  /**
+   * The activity ids in the order the table shows them, with the Activity
+   * Filter, quick search, sort and grouping applied. Select All and Find Next are
+   * scoped to this list rather than to the painted rows, so a collapsed branch
+   * never changes what a command considers reachable.
+   */
+  const visibleActivityIds = (): string[] => {
+    const filterApplication = applyActivityFilterState(
+      state.activities,
+      visualPreferences.presentation.filters,
+      state.wbsNodes,
+      createActivityFilterDateContext(state.activities, projectDataDate),
+    );
+    return filterAndSortActivities(
+      filterApplication.activities,
+      state.activityFilter,
+      state.activitySort,
+      state.activityGroupBy,
+      state.wbsNodes,
+      state.activitySortLevels,
+      state.activityGroupLevels,
+    ).map((activity) => activity.id);
+  };
+
+  /**
+   * The body of one window. `data-workspace-menu` carries every window a pane belongs to, so the
+   * pane that names a single key is the window itself while a multi-key pane (the Details rail, the
+   * WBS drawer) is shared chrome. Tie-breaks fall to document order, which is the outer section.
+   */
+  const findPaneForWindow = (menu: WorkspaceMenuKey): Element | null => {
+    const panes = [...container.querySelectorAll(`[data-workspace-menu~="${menu}"]`)];
+    const keys = (pane: Element): number => (pane.getAttribute("data-workspace-menu") ?? "").split(/\s+/).filter(Boolean).length;
+    return panes.sort((left, right) => keys(left) - keys(right))[0] ?? null;
+  };
+
+  /**
+   * Help v26 pages.txt:3011-3015: Find searches "a value you specify in the active window", and the
+   * Toolbars table gives that row the window column `All` — so the hit set is built from the window
+   * the user is standing in, not from a fixed table. Two row sources, measured on the local preview
+   * 2026-12-11 (`probe-find-dom.mjs`): the Activities grid paints 14 of the 560 demo rows, so a DOM
+   * scan there would silently miss rows and schedule/WBS hits come from the model the grid renders;
+   * a register window stamps its own rows with a marker, so there the search reads the text shown.
+   * Schedule hits follow the same filter/sort/group order the grid lays out, because Find searches
+   * what the window displays.
+   */
+  const collectFindHits = (menu: WorkspaceMenuKey, criteria: FindCriteria): FindHit[] => {
+    if (menu === "schedule") {
+      const order = new Map(visibleActivityIds().map((id, index) => [id, index]));
+      const rows = state.activities
+        .filter((activity) => order.has(activity.id))
+        .sort((left, right) => (order.get(left.id) ?? 0) - (order.get(right.id) ?? 0));
+      return activityFindHits(rows, state.columns, criteria, state.locale);
+    }
+    if (menu === "wbs") return wbsFindHits(state.wbsNodes, criteria);
+    const pane = findPaneForWindow(menu);
+    return pane ? elementFindHits(findWindowRows(pane, menu), criteria) : [];
+  };
+
+  /**
+   * The activity table paints only the rows whose WBS band is expanded — `workspace-view.ts:3410`
+   * reads the same collapse store the band toggles write — so a hit that lives in a collapsed branch
+   * would be selected and stay invisible. Help's Find Next walks *occurrences the user can step to*,
+   * so revealing one first opens the band it sits in and every band above it.
+   */
+  const expandBandsForActivity = (activityId: string): void => {
+    const collapsed = [...getCollapsedWbsIds(state.context.project_id)];
+    if (!collapsed.length) return;
+    const activity = state.activities.find((entry) => entry.id === activityId);
+    if (!activity) return;
+    // The node plus every ancestor, from the same helper "Collapse To…" uses, so the reveal cannot
+    // drift from the way the register itself decides a branch is open.
+    const chain = wbsPathIds(activity.wbsId, state.wbsNodes);
+    if (collapsed.every((id) => !chain.has(id))) return;
+    setCollapsedWbsIds(state.context.project_id, collapsed.filter((id) => !chain.has(id)));
+  };
+
+  /**
+   * Selects the row a hit names, through the same paths a click would take: the activity table is
+   * re-rendered with the row selected and refocused, the WBS register runs `selectWbs`, and a
+   * register row is re-resolved in the live DOM (rows can shift as data reloads) and clicked so the
+   * window's own selection handler runs.
+   */
+  const revealFindHit = (menu: WorkspaceMenuKey, hit: FindHit): void => {
+    // Each paint installs its own closures over the state it rendered, so the `state` this function
+    // captured is the state as of *that* paint. A jump from the Issue Navigator renders once to
+    // activate the destination window and then calls here; rebuilding from the captured state would
+    // paint the selection onto the previous window and undo the switch it just made. The last
+    // rendered state is the one that carries the active window, and the row ids a hit names come
+    // from the same model, so it is also the right source for the membership check below.
+    const base = currentWorkspaceState ?? state;
+    if (hit.key.startsWith("activity:")) {
+      const activityId = hit.key.slice("activity:".length);
+      // selectActivity throws on an id the model no longer has; a hit gathered moments ago can still be
+      // stale if the schedule reloaded, and a stale Find must do nothing rather than break the shell.
+      if (!base.activities.some((activity) => activity.id === activityId)) return;
+      pendingDesktopFocusSelector = `#cp-activity-grid tbody tr[data-activity-id="${activityId}"]`;
+      expandBandsForActivity(activityId);
+      renderApp(container, selectActivity(base, activityId), persistence);
+      focusActivityRow(container, activityId);
+      return;
+    }
+    if (hit.key.startsWith("wbs:")) {
+      const wbsId = hit.key.slice("wbs:".length);
+      pendingDesktopFocusSelector = `[data-wbs-id="${wbsId}"]`;
+      renderApp(container, selectWbs(base, wbsId), persistence);
+      return;
+    }
+    if (!hit.key.startsWith("row:")) return;
+    const index = Number(hit.key.slice("row:".length));
+    const pane = findPaneForWindow(menu);
+    const row = pane ? findWindowRows(pane, menu)[index] : undefined;
+    if (!(row instanceof HTMLElement)) return;
+    row.scrollIntoView({ block: "nearest", inline: "nearest" });
+    row.click();
+    row.focus?.({ preventScroll: true });
+  };
+
+  /** Help's Find dialog box, opened for whichever window is active (pages.txt:5056 Edit > Find). */
+  const openFindDialog = (): void => {
+    const menu = state.activeMenu;
+    mountWorkspaceFindDialog({
+      window: menu,
+      windowTitle: translateWorkspaceUiText(state.locale, WINDOW_TITLES[menu].en, WINDOW_TITLES[menu].fa),
+      locale: state.locale,
+      // The activity table already holds a search string; Help's Replace starts from the text the
+      // Find box has, so Find starts from the text the window has.
+      seedValue: menu === "schedule" ? state.activityFilter : "",
+      collectHits: (criteria) => collectFindHits(menu, criteria),
+      revealHit: (hit) => revealFindHit(menu, hit),
+    });
+  };
+
   const runDesktopCommand = (command: DesktopCommand): void => {
     // Toolbar family visibility: hiding a family never disables its commands,
     // so the same entries remain reachable from the menus and the shortcuts.
@@ -2190,6 +3090,28 @@ function renderApp(
         rememberHiddenToolbarGroups(activeWorkspaceUserId, toggleToolbarGroup(hidden, group));
         renderAppPreservingDrafts(container, state, persistence);
       }
+      return;
+    }
+    // Tools > Summarize's fly-out commands (Alt-T, Z, O and Alt-T, Z, A) name the project
+    // set the roll-up addresses, so they open that same dialog with the scope already
+    // chosen. The generic router below cannot see them: it would read the whole dotted
+    // command as a dialog name and open nothing.
+    const summarizeScope = summarizeScopeOfCommand(command);
+    if (summarizeScope) {
+      const shown = desktopHost.querySelector<HTMLElement>(
+        'dialog[data-desktop-dialog="summarize"][open]',
+      );
+      if (shown) {
+        // Alt-T, Z, O / A arrives while the dialog is already showing the register, and the
+        // letter changes only which projects the run addresses. Re-running openSummarize here
+        // would re-read the catalogue and, on the way, let the dialog's own dismissal handler
+        // write the values the closing DOM still held back over the choice the key just made -
+        // the scope stayed where it was. Move the live draft instead, through the same action
+        // the scope control fires, so the key path and the pointer path cannot drift.
+        void applySummarize("scope", { draft: { ...currentSummarizeState().draft, scope: summarizeScope } });
+        return;
+      }
+      void openSummarize(summarizeScope);
       return;
     }
     // The right tool rail lives outside the desktop host, so its dialog
@@ -2224,16 +3146,109 @@ function renderApp(
       case "project.settings":
         openProjectSettings(container, state, persistence);
         return;
+      case "project.set-default": {
+        // Help p.68 Project > Set Default Project. P6 keeps this in the user's own
+        // profile; the platform has no server field for a session default, so the
+        // choice is written to the browser-local, per-user register and bootstrap
+        // still re-validates it against the projects this session may open. Setting
+        // a project as default touches no project record and no other user's data.
+        if (!activeWorkspaceUserId) return;
+        writeDefaultProject(activeWorkspaceUserId, state.context.project_id);
+        renderAppPreservingDrafts(container, state, persistence);
+        return;
+      }
       case "project.close":
         closeDesktopWindow(state.activeMenu);
+        return;
+      case "project.close-all": {
+        // Help v26 File > Close All closes every open project and the windows
+        // that display project data. Confirm the pending edits once, then clear
+        // the browser-local tab register and return to the session-authorized
+        // project list; no project record or server session is changed.
+        if (workspaceHasPendingEdits(container)) {
+          const prompt = translateWorkspaceUiText(
+            state.locale,
+            "This workspace has unsaved changes. Close all projects and discard them?",
+            "این محیط کار تغییرات ذخیره‌نشده دارد. همهٔ پروژه‌ها بسته و تغییرات دور ریخته شوند؟",
+          );
+          if (!window.confirm(prompt)) return;
+        }
+        const bootstrap = currentBootstrap;
+        if (!bootstrap) return;
+        if (activeWorkspaceUserId) rememberWorkspaceProject(activeWorkspaceUserId, null);
+        try {
+          const url = new URL(window.location.href);
+          url.searchParams.delete("project");
+          const nextHref = url.pathname + url.search + url.hash;
+          const currentHref = window.location.pathname + window.location.search + window.location.hash;
+          if (nextHref !== currentHref) window.history.replaceState(null, "", nextHref);
+        } catch {
+          // History may be unavailable in a sandboxed frame; the picker state
+          // below still replaces the workspace.
+        }
+        void bootstrap.closeAllProjects().then((next) => {
+          if (currentBootstrap !== bootstrap) return;
+          renderBootstrapState(container, next, bootstrap, state.locale);
+        });
+        return;
+      }
+      case "file.exit":
+        // Help v26 (p.43, Using Hot Keys) binds Alt+F, X to File > Exit. A browser
+        // module cannot close the application, so Exit runs the one exit path this
+        // shell already has: goWorkspaceHome, which asks about unsaved edits, drops
+        // fullscreen and returns to the product home. Session and project data stay
+        // untouched, exactly like the Home control.
+        goWorkspaceHome();
         return;
       case "project.interchange":
         pendingDesktopFocusSelector = "#cp-interchange";
         activateWindow("project");
         openWorkspaceDrawer(container, "[data-tools-drawer]");
         return;
+      case "file.check-out":
+      case "file.check-in": {
+        // Help v26 File > Check Out "Starts the Check Out wizard. Use the Check Out wizard to check
+        // out any open project" (pages.txt:2849-2852) and File > Check In "…check in open projects
+        // you currently have checked out" (pages.txt:2832-2837). Both open the Ch.13 wizard on the
+        // procedure the menu row names, and the wizard reads its windows, its selectable projects and
+        // its Finish gate from the served p6-remote-exchange.v1 session rather than from this shell.
+        // The two inputs Finish needs come from the workspace's own state: the activities are the
+        // rows the interchange API exports (Ch.13's XML target is that same document), and the
+        // baseline names are the project's stored baselines, read before the dialog mounts because
+        // p.3 offers them as a selection rather than a free-text guess. A Finish writes the register's
+        // lease through ProjectLifecycleAPI, so the workspace is re-read on apply and on close, the
+        // same way the other write dialogs do it.
+        const procedure: RemoteExchangeProcedure =
+          command === "file.check-out" ? "check-out-xml" : "check-in-xml";
+        const transport = new FetchApiTransport(window.location.origin);
+        void (async () => {
+          const listed = await loadBaselines(transport, state.context);
+          mountWorkspaceRemoteExchangeDialog({
+            transport,
+            context: state.context,
+            locale: state.locale,
+            canRecord: canWriteProject(activeWorkspaceRoles),
+            projects: currentBootstrap?.openableProjects() ?? [],
+            activities: state.activities.map((activity) => ({ id: activity.id, name: activity.name })),
+            baselines: listed.ok ? listed.data.map((baseline) => baseline.name) : [],
+            initialProcedure: procedure,
+            onApplied: () => { void refreshWorkspaceAfterWbsMutation(state.selectedWbsId); },
+            onClosed: () => { void refreshWorkspaceAfterWbsMutation(state.selectedWbsId); },
+          });
+        })();
+        return;
+      }
       case "file.print":
+        // Help's Print Preview prints what the Page Setup dialog authored, including the bands, so
+        // the print-dated subject is resolved at the moment the sheet comes out.
+        refreshPrintedBandDate();
         window.print();
+        return;
+      case "help.documentation":
+        // Help v26 documents Help > Local Help. This build serves the product's own
+        // documentation for every interface language, so the row opens that page in
+        // a tab instead of unloading the workspace the user is working in.
+        window.open(documentationHref(state.locale), "_blank", "noopener,noreferrer");
         return;
       case "edit.undo":
         void undoLayout();
@@ -2241,16 +3256,99 @@ function renderApp(
       case "edit.redo":
         void redoLayout();
         return;
-      case "edit.find":
-        pendingDesktopFocusSelector = "[data-activity-filter]";
-        activateWindow("schedule");
+      case "edit.find-next": {
+        // Help v26 pages.txt:3026-3029 and 5070-5073: Find Next "Finds the next occurrence of the
+        // search criteria you previously entered in the Find dialog box", bound to F3 and Alt+E, N.
+        // The remembered criteria wrap through workspace-find.ts, so the step works with the dialog
+        // closed. When this window has no remembered Find — or its rows no longer match — Help's
+        // Find dialog box is the honest answer, and that is what the command opens.
+        if (repeatWorkspaceFind(state.activeMenu)) return;
+        openFindDialog();
         return;
+      }
+      case "edit.find":
+        // Help's window column for Find is `All` and the sentence says "the active window", so the
+        // dialog searches whichever window the user is standing in. The command no longer moves the
+        // operator to the Activities table to search there.
+        openFindDialog();
+        return;
+      case "edit.replace": {
+        // Help v26 pages.txt:3030-3032: Replace takes the text found in the search results and
+        // writes new text. The search box's current text is the starting point, and the writes go
+        // through the global-change engine's preview/apply pair so a replace is previewed,
+        // revision-checked and audited exactly like a statement the register drives.
+        mountWorkspaceReplaceDialog({
+          transport: new FetchApiTransport(window.location.origin),
+          context: state.context,
+          locale: state.locale,
+          findText: state.activityFilter,
+          canWrite: canWriteProject(activeWorkspaceRoles),
+          onClosed: () => { void refreshWorkspaceAfterWbsMutation(state.selectedWbsId); },
+        });
+        return;
+      }
+      case "tools.activity-codes": {
+        // Help's right-rail "Activity Codes" dictionary. CUBI reads the code
+        // dictionary through the project code service and shows it in the
+        // Details pane, so the command selects that tab and moves focus into it
+        // instead of standing on a placeholder target.
+        const tab = container.querySelector<HTMLElement>('[data-detail-tab="codes"]');
+        if (!tab) return;
+        tab.click();
+        tab.focus();
+        tab.scrollIntoView({ block: "nearest" });
+        return;
+      }
       case "admin.dictionaries":
         // Organization opens the project's dictionary tab directly instead of
         // dropping the user on an unrelated administration page.
         pendingAdminTab = "dictionaries";
         activateWindow("administration");
         return;
+      case "admin.udfs":
+        // Help's Enterprise > User Defined Fields surface. The Administration
+        // window owns the definition editor, so the command selects that tab.
+        pendingAdminTab = "udfs";
+        activateWindow("administration");
+        return;
+      case "admin.users":
+        // Help's Admin > Users window (G57530-01 pp. 73-76) is the account dialog,
+        // which CUBI ships as a tab of the Administration window.
+        pendingAdminTab = "users";
+        activateWindow("administration");
+        return;
+      case "admin.security":
+        // Help's Admin > Security Profiles window (G57530-01 pp. 76-78) is the
+        // profile dialog, which CUBI ships as a tab of the Administration window.
+        pendingAdminTab = "security";
+        activateWindow("administration");
+        return;
+      case "admin.preferences":
+      case "admin.permissions":
+      case "admin.categories":
+      case "admin.currencies":
+      case "admin.periods":
+      case "admin.audit": {
+        // Help's Admin menu names several surfaces. CUBI keeps one
+        // Administration page with one tab per surface, so each command selects
+        // its tab instead of opening the page on whatever tab the user left
+        // behind. The menu row, the toolbar icon and the hot key all dispatch
+        // this one command.
+        const tab = command === "admin.permissions"
+          ? "matrix"
+          : command === "admin.categories"
+            ? "dictionaries"
+            : command === "admin.currencies"
+              ? "currencies"
+              : command === "admin.periods"
+                ? "periods"
+                : command === "admin.audit"
+                  ? "audit"
+                  : "preferences";
+        pendingAdminTab = tab;
+        activateWindow("administration");
+        return;
+      }
       case "edit.export-excel": {
         // The workbook is rendered by the authoritative exchange service from
         // persisted activity facts and verified against the response digest
@@ -2293,22 +3391,7 @@ function renderApp(
         // is the whole allowed project when neither is active. Collapsed and
         // grouped rows are part of that scope even though they are not painted,
         // so collapsing a branch never silently narrows a selection.
-        const filterApplication = applyActivityFilterState(
-          state.activities,
-          visualPreferences.presentation.filters,
-          state.wbsNodes,
-          createActivityFilterDateContext(state.activities, projectDataDate),
-        );
-        const ordered = filterAndSortActivities(
-          filterApplication.activities,
-          state.activityFilter,
-          state.activitySort,
-          state.activityGroupBy,
-          state.wbsNodes,
-          state.activitySortLevels,
-          state.activityGroupLevels,
-        );
-        const visible = ordered.map((activity) => activity.id);
+        const visible = visibleActivityIds();
         if (!visible.length) return;
         const currentPrimary = state.selectedActivityId;
         const primary = currentPrimary && visible.includes(currentPrimary) ? currentPrimary : visible[0] ?? null;
@@ -2735,6 +3818,36 @@ function renderApp(
         if (name && name.trim()) void saveLayoutAs(name.trim());
         return;
       }
+      case "view.tracking-layouts": {
+        // Help v26 Ch.8, printed "Page 2 of 31": "Choose Enterprise, Tracking, then choose View,
+        // Layout, Open" (docs/reference/help/engineering-v26/pages.txt). This is the server's
+        // tracking-layout register — the documents under
+        // /p6/tracking-layouts — not the CUBI activity-layout chooser above, which saves a
+        // presentation snapshot in the layout document. The window's own /catalogue read decides
+        // which kinds and availability rows it offers, `canRecord` only disables writes the
+        // project's own privilege gate would refuse, and the "Another User" directory is passed as
+        // a loader because /administration/users is an admin route: a tracker reads the register
+        // without reading the directory, and the window then shares by id. Closing needs no
+        // workspace re-read: the register stores layout documents and touches no activity row.
+        mountWorkspaceTrackingLayoutsDialog({
+          transport: new FetchApiTransport(window.location.origin),
+          context: state.context,
+          locale: state.locale,
+          canRecord: canWriteProject(activeWorkspaceRoles),
+          // Help p.3 words the availability choice as "All Users, the Current User, or Another
+          // User"; the register stores the id, so the frame is told which account that is.
+          currentUserId: activeWorkspaceUserId,
+          fields: state.p6FieldRegistry?.fields ?? [],
+          users: async () => {
+            const view = await loadUsers(
+              new FetchApiTransport(window.location.origin),
+              state.context,
+            );
+            return view.ok ? view.data.users : [];
+          },
+        });
+        return;
+      }
       case "view.zoom-in":
       case "view.zoom-out": {
         const order: WorkspaceState["ganttScale"][] = ["year", "quarter", "month", "week", "day"];
@@ -2835,6 +3948,128 @@ function renderApp(
         activateWindow("schedule");
         openWorkspaceDrawer(container, "[data-tools-drawer]");
         return;
+      case "tools.period-performance": {
+        // Help v26 (p.45) gives Tools > Store Period Performance its own key
+        // (Alt+T, O). CUBI already implements that operation as the Stored Period
+        // Performance section of the Progress window (workspace-progress.ts over the
+        // existing p6-activity-period-actual-api.v1), so the command opens that
+        // canonical window and parks the caret in the period form instead of standing
+        // up a second period dialog.
+        pendingDesktopFocusSelector = "[data-progress-period-actuals] select, [data-progress-period-actuals] input, [data-progress-period-actuals] button";
+        activateWindow("progress");
+        return;
+      }
+      case "tools.apply-actuals": {
+        // Help v26 Ch.6 (printed "Page 16 of 61"): Tools > Apply Actuals is a dialog box that
+        // lists the session's projects with each one's current data date and planned start,
+        // then applies the periods between that date and the new one. So the window takes the
+        // session's own list rather than only the open project, and it reads the dates from
+        // /p6/apply-actuals instead of guessing them here. `canRecord` mirrors the Admin >
+        // Project "Apply Actuals" box (G57530-01, chunk 489) that gates both POSTs; the server
+        // stays the authority. A run rewrites activity rows and moves the data date, so the
+        // workspace is re-read as each project answers and again when the dialog closes.
+        mountWorkspaceApplyActualsDialog({
+          transport: new FetchApiTransport(window.location.origin),
+          context: state.context,
+          projects: currentBootstrap?.openableProjects() ?? [],
+          locale: state.locale,
+          canRecord: canWriteProject(activeWorkspaceRoles),
+          onApplied: () => { void refreshWorkspaceAfterWbsMutation(state.selectedWbsId); },
+          onClosed: () => { void refreshWorkspaceAfterWbsMutation(state.selectedWbsId); },
+        });
+        return;
+      }
+      case "tools.project-checker": {
+        // Help v26 Ch.11 step 1: "Choose Tools, Project Checker." The dialog's fields are Ch.14's
+        // printed "Page 116 of 187" — Available Projects / Add to list / Selected Projects, the three
+        // Options checkboxes and the Report checkboxes — and the window posts cubi-project-checker.v1
+        // for them rather than guessing: the projects come from GET /p6/project-checker, the option
+        // vocabulary from /catalogue, and the run's numbers from the register the same request writes.
+        // Nothing here recomputes a check: the report the window shows is the document the server
+        // stored, and the link opens that same document rendered server-side
+        // (tests/test_project_checker_routes.py pins both halves).
+        mountWorkspaceProjectCheckerDialog({
+          transport: new FetchApiTransport(window.location.origin),
+          context: state.context,
+          locale: state.locale,
+        });
+        return;
+      }
+      case "tools.update-progress": {
+        // Help v26 Ch.14 (printed "Page 181 of 187"): Update Progress is a dialog of its own on
+        // the open project — a New Data Date field, the three "Update Progress For" rules, and
+        // the recalculation switch — and its Apply "changes Current Data date to the New Data
+        // Date you specify" (printed "Page 182 of 187"). So the window takes this project's
+        // context and the layout's selection, and reads every date, label and count from
+        // /p6/update-progress rather than guessing them here. `canRecord` mirrors the Admin >
+        // Project "Apply Actuals" box (G57530-01, chunk 489) that both writes bind to; the server
+        // stays the authority. A run rewrites activity rows and moves the data date, so the
+        // workspace is re-read when the run is applied and again when the dialog closes.
+        mountWorkspaceUpdateProgressDialog({
+          transport: new FetchApiTransport(window.location.origin),
+          context: state.context,
+          locale: state.locale,
+          canRecord: canWriteProject(activeWorkspaceRoles),
+          selectedActivityIds: selectedActivityIdList(state),
+          projectName: activeProjectLabel(state.context.project_id),
+          onApplied: () => { void refreshWorkspaceAfterWbsMutation(state.selectedWbsId); },
+          onClosed: () => { void refreshWorkspaceAfterWbsMutation(state.selectedWbsId); },
+        });
+        return;
+      }
+      case "tools.issue-navigation": {
+        // Help v26 Ch.6 "Use the issue navigator" (pages.txt:16700-16701, footer Page 43 of 61) and the
+        // window reference (pages.txt:32776-32789, footer Page 92 of 187): one window lists the open
+        // issues of the projects the session can reach,
+        // the user selects a row, and the window's buttons "display the selected issue's details" in
+        // the window that owns them — in that issue's own project. So the read is
+        // /api/p6/issue-navigator, which decides per project what was scanned and what it could not
+        // read; nothing here re-derives which issues count as open. A row in another project runs the
+        // same canonical switch the project tab strip performs, and the destination register is told
+        // which record to land on, because Help's jump is to the issue and not to the window.
+        mountWorkspaceIssueNavigatorDialog({
+          transport: new FetchApiTransport(window.location.origin),
+          context: state.context,
+          locale: state.locale,
+          projects: currentBootstrap?.openableProjects() ?? [],
+          onJump: (target, row) => {
+            const menu: WorkspaceMenuKey = target === "issues"
+              ? "issues"
+              : target === "wbs" ? "wbs" : "schedule";
+            const sameProject = row.project_id === state.context.project_id;
+            if (target === "issues") requestIssueReveal(row.project_id, row.issue.issueId);
+            if (!sameProject) {
+              switchProjectTab(row.project_id, menu);
+              return;
+            }
+            activateWindow(menu);
+            if (target === "issues") return;
+            // Inside the open project the shell can resolve the row the issue points at, the same
+            // way Find does; across projects the destination window opens and the user selects it.
+            revealFindHit(menu, target === "wbs"
+              ? { key: `wbs:${row.issue.wbsId}`, label: row.issue.wbsId ?? "", detail: row.issue.issueId }
+              : { key: `activity:${row.issue.activityId}`, label: row.issue.activityId ?? "", detail: row.issue.issueId });
+          },
+        });
+        return;
+      }
+      case "tools.global-change": {
+        // Help v26 Ch.11: Tools > Global Change opens the specification register. The
+        // register's own /catalogue response decides which fields and operators the window
+        // offers, so nothing here pre-declares them; `canRecord` only disables the write
+        // controls a reader would be refused anyway, and the server's privilege gate
+        // (project.run_global_change / global.edit_global_change_definitions) stays the
+        // authority. The workspace is re-read when the window closes because a driven
+        // statement writes activity rows the table still shows at their old values.
+        mountWorkspaceGlobalChangesDialog({
+          transport: new FetchApiTransport(window.location.origin),
+          context: state.context,
+          locale: state.locale,
+          canRecord: canWriteProject(activeWorkspaceRoles),
+          onClosed: () => { void refreshWorkspaceAfterWbsMutation(state.selectedWbsId); },
+        });
+        return;
+      }
       case "admin.language": {
         const current = availableLocales.indexOf(state.locale);
         const next = availableLocales[(current + 1) % availableLocales.length] ?? "en";
@@ -2866,6 +4101,24 @@ function renderApp(
     layout: layoutDisplayName(state.p6Layout, state.locale),
     filter: state.activityFilter.trim() || t("All Activities", "همهٔ فعالیت‌ها"),
   };
+  // CB-30: the stored paper contract and the printed bands. The contract is what currentPageSetup
+  // reads and the dialog writes; the band nodes are written here because only this pass holds the
+  // values they print. A subject the session has not resolved is left empty, so the sheet says
+  // nothing rather than the placeholder the chrome shows.
+  const pageSetup = currentPageSetup(state.context.project_id);
+  const bandText = (value: string | null | undefined): string => {
+    const text = (value ?? "").trim();
+    return text === "—" ? "" : text;
+  };
+  applyPrintedBands(pageSetup, {
+    "project-name": bandText(chromeProject.name),
+    "project-id": bandText(state.context.project_id),
+    "layout-name": bandText(chromeProject.layout),
+    "data-date": bandText(projectDataDate),
+    "baseline-name": bandText(chromeProject.baseline),
+    "user-name": bandText(activeWorkspaceUserId),
+    "printed-date": printedDateValue(),
+  });
   const chromeLayout = {
     groupBy: state.activityGroupBy,
     ganttScale: state.ganttScale,
@@ -2945,21 +4198,34 @@ function renderApp(
     applyDesktopVisuals();
     if (presentationChanged) {
       // Show the change immediately, then publish it with the saved layout so a
-      // reload or another session reads the same table and bar presentation.
+      // reload or another session reads the same table and bar presentation. The
+      // two renders are one user action, so the sequence keeps the mounted
+      // register windows alive across the save round trip instead of reloading
+      // the window the user is looking at.
+      const endRepaint = beginWorkspaceRepaint(workspace);
       renderApp(container, next, persistence);
-      if (next.p6Layout && next.p6FieldRegistry) {
-        const base = next.p6Layout;
-        const bumped: LayoutDefinition = {
-          ...base,
-          revision: base.revision + 1,
-          metadata: {
-            ...(base.metadata ?? {}),
-            presentation: visualPreferences.presentation,
-            presentationUpdatedAt: visualPreferences.updatedAt,
-          },
-        };
-        void commitLayout(setP6Presentation(next, next.p6FieldRegistry, bumped));
-      }
+      const publishPreference = async (): Promise<void> => {
+        // Read the layout when the write actually runs, not when the Apply was clicked: by then an
+        // earlier Apply's revision has landed, so this one appends instead of clashing with it.
+        const current = currentWorkspaceState ?? next;
+        if (current.p6Layout && current.p6FieldRegistry) {
+          const base = current.p6Layout;
+          const bumped: LayoutDefinition = {
+            ...base,
+            revision: base.revision + 1,
+            metadata: {
+              ...(base.metadata ?? {}),
+              presentation: visualPreferences.presentation,
+              presentationUpdatedAt: visualPreferences.updatedAt,
+            },
+          };
+          await commitLayout(setP6Presentation(current, current.p6FieldRegistry, bumped));
+        }
+        // A render before or during the write can already have started the
+        // revision refetch; its repaint belongs to the same apply.
+        await pendingLayoutRevisionRepaint;
+      };
+      void queueLayoutPublish(publishPreference).finally(endRepaint);
       return;
     }
     if (next !== state) renderApp(container, next, persistence);
@@ -2982,6 +4248,1082 @@ function renderApp(
     window.location.assign(publicHomeHref());
   };
 
+  /**
+   * Report Wizard host half: the dialog markup is pure, so every value the user
+   * edits is folded into the draft here and the two server operations the wizard
+   * owns (store a definition, run a stored report) are the only requests it makes.
+   */
+  const reportWizardScopeKey = () => `${activeWorkspaceUserId || "anon"}:${state.context.project_id || "none"}`;
+  const reportWizardReopen = () => {
+    renderAppPreservingDrafts(container, state, persistence);
+    // notify: false keeps this a display move. Firing the open again would call
+    // openReportWizard, which reopens the dialog through this very function, and
+    // the page would recurse until it stops responding.
+    openDesktopDialog(desktopHost, "report-wizard", { notify: false });
+  };
+  const reportWizardDefinitionPreview = (draft: ReportWizardDraft, wizard: ReportWizardState): ReportWizardPreview | null =>
+    draft.subject && draft.columns.length
+      ? { kind: "definition", lines: reportWizardDefinitionLines(draft, wizard.catalogue, state.locale) }
+      : null;
+  const openReportWizard = async (): Promise<void> => {
+    const key = reportWizardScopeKey();
+    // A different user or project is a different authorisation boundary, so the
+    // half-built draft is dropped rather than re-validated against it.
+    if (reportWizardKey !== key) reportWizardState = null;
+    reportWizardKey = key;
+    if (reportWizardLoading) {
+      reportWizardReopen();
+      return;
+    }
+    // Every user-initiated open re-reads the catalogue and the stored definitions:
+    // the dialog promises "the list is the report catalogue the server declares",
+    // so a report deleted from the register cannot still look available here.
+    reportWizardLoading = true;
+    reportWizardState = { ...currentReportWizardState(), busy: true, error: null };
+    reportWizardReopen();
+    try {
+      const loaded = await loadReportWizardModel(aiTransport, state.context);
+      // The wizard's own read-result rule: a read starts at the subject step with an empty
+      // draft and no preview, and a failed read cannot leave a previous visit's preview up.
+      reportWizardState = reportWizardReadResult(currentReportWizardState(), loaded.ok
+        ? { ok: true, catalogue: loaded.catalogue, reports: loaded.reports, seed: state.context.project_id }
+        : { ok: false, error: loaded.error });
+    } finally {
+      reportWizardLoading = false;
+      reportWizardReopen();
+    }
+  };
+  const applyReportWizard = async (
+    action: ReportWizardAction,
+    payload: { draft: ReportWizardDraft; step?: ReportWizardStep; column?: string; targetReportId?: string },
+  ): Promise<void> => {
+    const wizard = currentReportWizardState();
+    const store = (patch: Partial<ReportWizardState>) => {
+      reportWizardState = { ...wizard, busy: false, error: null, ...patch };
+      reportWizardReopen();
+    };
+    if (action === "cancel") {
+      store({ draft: payload.draft });
+      return;
+    }
+    if (action === "column-add" || action === "column-remove" || action === "column-up" || action === "column-down" || action === "column-all" || action === "column-none") {
+      const kind = action.slice("column-".length) as "add" | "remove" | "up" | "down" | "all" | "none";
+      const edited = editReportWizardColumns(payload.draft, wizard.catalogue, kind === "all" || kind === "none" ? { kind } : { kind, key: payload.column ?? "" });
+      store({ draft: edited, preview: reportWizardDefinitionPreview(edited, wizard) });
+      return;
+    }
+    if (action === "step" || action === "subject" || action === "binding") {
+      const step = action === "step" ? payload.step ?? payload.draft.step : payload.draft.step;
+      const draft = { ...payload.draft, step };
+      store({ step, draft, preview: reportWizardDefinitionPreview(draft, wizard) });
+      return;
+    }
+    if (action === "modify") {
+      const target = payload.targetReportId ?? payload.draft.modifyReportId ?? "";
+      const entry = wizard.reports.find((item) => item.reportId === target);
+      if (!entry) {
+        store({ draft: payload.draft, error: target ? `REPORT_NOT_FOUND: ${target}` : "REPORT_NOT_SELECTED" });
+        return;
+      }
+      const draft = { ...reportWizardDraftFromEntry(entry), step: "fields" as ReportWizardStep };
+      store({ step: "fields", draft, preview: reportWizardDefinitionPreview(draft, wizard) });
+      return;
+    }
+    if (action === "run") {
+      const reportId = payload.draft.modifyReportId ?? payload.draft.reportId;
+      if (!wizard.reports.some((item) => item.reportId === reportId)) {
+        // The contract runs a stored definition, never an ad-hoc one, so Run has
+        // to say so instead of sending a definition the server would ignore.
+        store({ draft: payload.draft, error: "REPORT_NOT_STORED: save the report with Finish before running it" });
+        return;
+      }
+      store({ draft: payload.draft, busy: true });
+      const running = await runReportWizard(aiTransport, state.context, reportId, reportWizardRunParameters(payload.draft));
+      if (running.ok) {
+        reportWizardState = { ...currentReportWizardState(), draft: payload.draft, busy: false, error: null, preview: running.preview };
+      } else {
+        reportWizardState = { ...currentReportWizardState(), draft: payload.draft, busy: false, error: running.error };
+      }
+      reportWizardReopen();
+      return;
+    }
+    // Finish: validate against the same rules the server applies, store the
+    // definition, then re-read the list so the Reports window and the wizard's
+    // own Run button see the stored revision rather than a remembered one.
+    const codes = validateReportWizardDraft(payload.draft, wizard.catalogue);
+    if (codes.length) {
+      store({ draft: payload.draft, error: codes.join(", ") });
+      return;
+    }
+    store({ draft: payload.draft, busy: true });
+    const stored = await storeReportWizard(aiTransport, state.context, payload.draft, wizard.catalogue);
+    if (!stored.ok) {
+      reportWizardState = { ...currentReportWizardState(), draft: payload.draft, busy: false, error: stored.error };
+      reportWizardReopen();
+      return;
+    }
+    const loaded = await loadReportWizardModel(aiTransport, state.context);
+    const draft: ReportWizardDraft = {
+      ...payload.draft,
+      reportId: stored.reportId,
+      modifyReportId: stored.reportId,
+      modifyRevision: stored.revision,
+    };
+    reportWizardState = loaded.ok
+      ? { ...currentReportWizardState(), draft, catalogue: loaded.catalogue, reports: loaded.reports, busy: false, error: null, preview: reportWizardDefinitionPreview(draft, { ...wizard, catalogue: loaded.catalogue }) }
+      : { ...currentReportWizardState(), draft, busy: false, error: loaded.error, preview: reportWizardDefinitionPreview(draft, wizard) };
+    reportWizardReopen();
+  };
+
+  /**
+   * Tools > Publish > Activity Layouts / Tracking Layouts (Help v26 printed pp.147 and 161
+   * of 187; procedures pages.txt:22913-22918 and 22922-22927). The rows are the two stored
+   * layout registers, read when the dialog opens — `activityPublishRows` over
+   * /p6/layouts/{project,user}/activity, `trackingPublishRows` over the /p6/tracking-layouts
+   * list, whose own row shape carries the name and the kind Help calls Display Type.
+   *
+   * Select produces Help's published layout as far as this deployment can: one snapshot
+   * document per chosen layout, whose columns are the ones the stored layout defines and
+   * whose body is the project's activity rows read through them, offered through the
+   * browser's own download. Help's "specify a location and type a filename" step cannot
+   * exist in a page, which is the DOCUMENTED DIVERGENCE recorded against K104/K105 rather
+   * than a claim that a web site was written. Sorting the Display Type column reorders the
+   * display and issues no request at all.
+   */
+  const publishLayoutsDialogName = (kind: PublishLayoutKind): "publish-activity-layouts" | "publish-tracking-layouts" =>
+    kind === "activity" ? "publish-activity-layouts" : "publish-tracking-layouts";
+  const currentPublishLayouts = (kind: PublishLayoutKind): PublishLayoutsDialogState =>
+    (kind === "activity" ? publishActivityLayoutsState : publishTrackingLayoutsState)
+    ?? { kind, rows: [], draft: defaultPublishLayoutsDraft(), busy: false, error: null, written: [] };
+  const storePublishLayouts = (kind: PublishLayoutKind, next: PublishLayoutsDialogState): void => {
+    if (kind === "activity") publishActivityLayoutsState = next;
+    else publishTrackingLayoutsState = next;
+  };
+  const publishLayoutsReopen = (kind: PublishLayoutKind): void => {
+    renderAppPreservingDrafts(container, state, persistence);
+    openDesktopDialog(desktopHost, publishLayoutsDialogName(kind), { notify: false });
+  };
+  const publishLayoutsFailure = (kind: PublishLayoutKind, code: string): string =>
+    translateWorkspaceUiText(
+      state.locale,
+      `${kind === "activity" ? "Activity" : "Tracking"} layout register read failed (${code})`,
+      `خواندن رجیستر چیدمان‌های ${kind === "activity" ? "فعالیت" : "رهگیری"} شکست خورد (${code})`,
+    );
+  /** The rows Help publishes: the full read model, never the filtered or collapsed grid. */
+  const publishSnapshotActivities = (): readonly WorkspaceActivityRow[] =>
+    currentWorkspaceState?.activities ?? state.activities ?? [];
+  const readPublishLayoutRows = async (kind: PublishLayoutKind): Promise<{ rows: readonly PublishLayoutRow[]; error: string | null }> => {
+    if (kind === "activity") {
+      const catalog = await loadLayoutCatalog(aiTransport, state.context, "activity");
+      return { rows: activityPublishRows(catalog, state.locale), error: null };
+    }
+    const listed = await listTrackingLayouts(aiTransport, state.context, { limit: TRACKING_LAYOUT_LIST_LIMIT_MAX });
+    if (!listed.ok) return { rows: [], error: publishLayoutsFailure(kind, listed.error.code) };
+    return { rows: trackingPublishRows(listed.data.layouts, state.locale), error: null };
+  };
+  const openPublishLayouts = async (kind: PublishLayoutKind): Promise<void> => {
+    const key = `${activeWorkspaceUserId || "anon"}:${state.context.project_id || "none"}`;
+    if (publishLayoutsKey !== key) {
+      // A pick list belongs to the project whose registers it names; carrying it across
+      // the boundary would offer an id the new project's register does not hold.
+      publishLayoutsKey = key;
+      publishActivityLayoutsState = null;
+      publishTrackingLayoutsState = null;
+    }
+    const current = currentPublishLayouts(kind);
+    if (publishLayoutsLoading[kind]) {
+      publishLayoutsReopen(kind);
+      return;
+    }
+    publishLayoutsLoading[kind] = true;
+    storePublishLayouts(kind, { ...current, busy: true, error: null });
+    publishLayoutsReopen(kind);
+    try {
+      const read = await readPublishLayoutRows(kind);
+      storePublishLayouts(kind, publishLayoutsReadResult(currentPublishLayouts(kind), read));
+    } finally {
+      publishLayoutsLoading[kind] = false;
+      publishLayoutsReopen(kind);
+    }
+  };
+  /**
+   * One snapshot document per picked layout. The activity register already carries the
+   * columns; a tracking list row does not (the service returns `as_entry`), so its stored
+   * document is opened here and each visible pane becomes a section of the file.
+   */
+  const publishLayoutsSelect = async (kind: PublishLayoutKind, selected: readonly string[]): Promise<void> => {
+    const current = currentPublishLayouts(kind);
+    const picked = current.rows.filter((row) => selected.includes(row.id));
+    if (!picked.length) {
+      storePublishLayouts(kind, { ...current, draft: { ...current.draft, selected }, busy: false, error: null });
+      publishLayoutsReopen(kind);
+      return;
+    }
+    storePublishLayouts(kind, { ...current, draft: { ...current.draft, selected }, busy: true, error: null });
+    publishLayoutsReopen(kind);
+    const activities = publishSnapshotActivities();
+    const projectLabel = activeProjectLabel(state.context.project_id);
+    const written: PublishLayoutWritten[] = [];
+    let failure: string | null = null;
+    try {
+      for (const row of picked) {
+        let sections: { title: string; columns: readonly PublishLayoutColumn[] }[];
+        let scopeLabel: string | null = null;
+        if (kind === "activity") {
+          sections = [{ title: translateWorkspaceUiText(state.locale, "Activities", "فعالیت‌ها"), columns: row.columns }];
+          scopeLabel = layoutScopeLabel(row.id as StoredLayoutScope, state.locale);
+        } else {
+          const opened = await openTrackingLayout(aiTransport, state.context, row.id);
+          if (!opened.ok) {
+            failure = publishLayoutsFailure(kind, opened.error.code);
+            continue;
+          }
+          sections = trackingLayoutSections(opened.data.layout, state.locale);
+          scopeLabel = layoutAvailabilityLabel(opened.data.layout.available_to, state.locale);
+        }
+        if (!sections.some((section) => section.columns.length)) {
+          failure = translateWorkspaceUiText(
+            state.locale,
+            `The layout "${row.name}" defines no visible columns, so nothing was written for it.`,
+            `چیدمان «${row.name}» هیچ ستون آشکاری تعریف نمی‌کند، بنابراین برای آن چیزی نوشته نشد.`,
+          );
+          continue;
+        }
+        const text = publishSnapshotDocument({ kind, row, sections, activities, projectLabel, locale: state.locale, scopeLabel });
+        const fileName = publishFileName(row.name);
+        offerPublishDownload(fileName, text);
+        written.push({
+          layoutId: row.id,
+          layoutName: row.name,
+          fileName,
+          byteSize: publishSnapshotByteSize(text),
+          rowCount: activities.length,
+          columnCount: sections.reduce((total, section) => total + section.columns.length, 0),
+        });
+      }
+    } finally {
+      storePublishLayouts(kind, {
+        ...currentPublishLayouts(kind),
+        busy: false,
+        error: failure,
+        written: written.length
+          ? [...currentPublishLayouts(kind).written, ...written].slice(-10)
+          : currentPublishLayouts(kind).written,
+      });
+      publishLayoutsReopen(kind);
+    }
+  };
+  const applyPublishLayouts = async (
+    kind: PublishLayoutKind,
+    action: PublishLayoutsAction,
+    payload: { selected: readonly string[] },
+  ): Promise<void> => {
+    if (action === "reload") {
+      await openPublishLayouts(kind);
+      return;
+    }
+    if (action === "select") {
+      await publishLayoutsSelect(kind, payload.selected);
+      return;
+    }
+    if (action === "toggle") {
+      // Help's tick is a display-state change only: nothing is fetched and nothing is
+      // written, and the reopened dialog is what enables Select for the layouts picked.
+      const current = currentPublishLayouts(kind);
+      storePublishLayouts(kind, { ...current, draft: { ...current.draft, selected: payload.selected }, busy: false, error: null });
+      publishLayoutsReopen(kind);
+      return;
+    }
+    // Help p.161: "To sort the display, click the Display Type column label." That is a
+    // display order over the rows already read; the stored layout is untouched, and the
+    // witness proves it by re-reading the register after the click.
+    const current = currentPublishLayouts(kind);
+    storePublishLayouts(kind, {
+      ...current,
+      draft: { selected: payload.selected, sort: nextPublishLayoutSort(current.draft.sort) },
+      busy: false,
+      error: null,
+    });
+    publishLayoutsReopen(kind);
+  };
+
+  /**
+   * Enterprise > Resource Codes / Project Codes host half (CB-36). Help gives the
+   * Dictionaries toolbar two windows, and both addresses are the same stored
+   * table filtered by its free-text `subject_area` column (the field is
+   * `subject_area: str` at p6_code_repository.py:33, the column is NOT NULL at :78 and
+   * indexed at :83; the deployed POST forwards the area the client names,
+   * project_lifecycle_routes.py:9825). So each window re-reads
+   * the whole dictionary rather than one area: ids are unique across the project's
+   * codes, not per area (PRIMARY KEY tenant_id, project_id, code_id at
+   * p6_code_repository.py:80), and refusing
+   * a collision before sending it is what lets the form name the field at fault.
+   */
+  const codeDictionaryScopeKey = () => `${activeWorkspaceUserId || "anon"}:${state.context.project_id || "none"}`;
+  const codeDictionaryReopen = (name: CodeDictionaryDialogName): void => {
+    renderAppPreservingDrafts(container, state, persistence);
+    openDesktopDialog(desktopHost, name, { notify: false });
+  };
+  const storeCodeDictionary = (
+    name: CodeDictionaryDialogName,
+    patch: Partial<CodeDictionaryDialogState>,
+  ): void => {
+    codeDictionaryStates[name] = { ...currentCodeDictionaryState(name), ...patch };
+  };
+  const openCodeDictionary = async (name: CodeDictionaryDialogName): Promise<void> => {
+    const key = codeDictionaryScopeKey();
+    if (codeDictionaryKey !== key) {
+      for (const dialog of CODE_DICTIONARY_DIALOGS) {
+        codeDictionaryStates[dialog] = defaultCodeDictionaryState(dialog);
+      }
+    }
+    codeDictionaryKey = key;
+    if (codeDictionaryLoading[name]) {
+      codeDictionaryReopen(name);
+      return;
+    }
+    codeDictionaryLoading[name] = true;
+    storeCodeDictionary(name, { busy: true, error: null });
+    codeDictionaryReopen(name);
+    try {
+      const loaded = await loadCodeDictionary(aiTransport, state.context);
+      // A read replaces the previous outcome: `dictionaryReadResult` drops the stored
+      // notice, the refusal and the refused text, so a reopened window cannot confirm a
+      // code the operator stored in an earlier visit.
+      codeDictionaryStates[name] = dictionaryReadResult(
+        name,
+        currentCodeDictionaryState(name),
+        loaded.ok ? { ok: true, dictionary: loaded.data } : { ok: false, error: loaded.error.code },
+      );
+    } finally {
+      codeDictionaryLoading[name] = false;
+      codeDictionaryReopen(name);
+    }
+  };
+  const applyCodeDictionary = async (
+    name: CodeDictionaryDialogName,
+    action: "create" | "reload",
+    draft: NewCodeDraft,
+  ): Promise<void> => {
+    if (action === "reload") {
+      await openCodeDictionary(name);
+      return;
+    }
+    const current = currentCodeDictionaryState(name);
+    const verdict = validateNewCode(draft, current.dictionary, current.subjectArea);
+    if (!verdict.ok) {
+      // Field-level refusal: nothing is sent, so the dictionary cannot have moved
+      // and the rows on screen stay truthful.
+      storeCodeDictionary(name, {
+        draft,
+        refusal: { field: verdict.field, code: verdict.code },
+        storedCodeId: null,
+        busy: false,
+        error: null,
+      });
+      codeDictionaryReopen(name);
+      return;
+    }
+    storeCodeDictionary(name, { draft, refusal: null, busy: true, error: null });
+    codeDictionaryReopen(name);
+    const created = await createCodeDefinition(aiTransport, state.context, {
+      codeId: verdict.payload.codeId,
+      name: verdict.payload.name,
+      subjectArea: verdict.payload.subjectArea,
+      scopeKind: CODE_DICTIONARY_SCOPE_KIND,
+      // An enterprise dictionary row is named by the enterprise it belongs to. The
+      // deployed table still stores it under the opened project (BackendScope is
+      // built from the route's context), so this is the scope P6 records, not a
+      // claim that the row leaves the project's table.
+      scopeKey: state.context.tenant_id,
+      values: verdict.payload.values,
+    });
+    if (!created.ok) {
+      storeCodeDictionary(name, { busy: false, error: created.error.code, storedCodeId: null });
+      codeDictionaryReopen(name);
+      return;
+    }
+    // Help's window is a table of stored codes, so the new row is reported only
+    // once the dictionary read returns it - the same rule the activity pane follows.
+    const loaded = await loadCodeDictionary(aiTransport, state.context);
+    storeCodeDictionary(name, loaded.ok
+      ? {
+          dictionary: loaded.data,
+          draft: defaultNewCodeDraft(),
+          refusal: null,
+          busy: false,
+          error: null,
+          read: true,
+          storedCodeId: verdict.payload.codeId,
+        }
+      : { busy: false, error: loaded.error.code, storedCodeId: verdict.payload.codeId });
+    codeDictionaryReopen(name);
+  };
+
+  /**
+   * Report Groups host half: open reloads the stored outline, every other
+   * action writes through the group contract and re-reads it, so the dialog
+   * never shows a row the server does not hold.
+   */
+  const reportOrganizationsScopeKey = () => `${activeWorkspaceUserId || "anon"}:${state.context.project_id || "none"}`;
+  const reportGroupsReopen = () => {
+    renderAppPreservingDrafts(container, state, persistence);
+    openDesktopDialog(desktopHost, "report-groups", { notify: false });
+  };
+  const openReportGroups = async (): Promise<void> => {
+    const key = reportOrganizationsScopeKey();
+    if (reportGroupsKey !== key) reportGroupsState = null;
+    reportGroupsKey = key;
+    if (reportGroupsLoading) {
+      reportGroupsReopen();
+      return;
+    }
+    reportGroupsLoading = true;
+    reportGroupsState = { ...currentReportGroupsState(), busy: true, error: null };
+    reportGroupsReopen();
+    try {
+      const loaded = await loadReportGroups(aiTransport, state.context);
+      reportGroupsState = reportGroupsReadResult(currentReportGroupsState(), loaded);
+    } finally {
+      reportGroupsLoading = false;
+      reportGroupsReopen();
+    }
+  };
+  const applyReportGroups = async (action: ReportGroupsAction, draft: ReportGroupsDraft, groupId?: string): Promise<void> => {
+    const current = currentReportGroupsState();
+    const store = (patch: Partial<ReportGroupsDialogState>) => {
+      reportGroupsState = { ...current, busy: false, error: null, ...patch };
+      reportGroupsReopen();
+    };
+    if (action === "reload") {
+      await openReportGroups();
+      return;
+    }
+    if (action === "cancel-edit" || action === "rename") {
+      store({ draft });
+      return;
+    }
+    if (action === "create") {
+      if (!draft.groupId || !draft.name) {
+        store({ draft, error: "REPORT_GROUP_ID_AND_NAME_REQUIRED" });
+        return;
+      }
+      store({ draft, busy: true });
+      const created = await createReportGroup(aiTransport, state.context, draft);
+      if (!created.ok) {
+        reportGroupsState = { ...currentReportGroupsState(), draft, busy: false, error: created.error };
+        reportGroupsReopen();
+        return;
+      }
+      const loaded = await loadReportGroups(aiTransport, state.context);
+      reportGroupsState = loaded.ok
+        ? { groups: loaded.groups, draft: { groupId: "", name: "", parentId: draft.parentId, position: draft.position + 1, editing: "" }, busy: false, error: null, loaded: true }
+        : { ...currentReportGroupsState(), draft: { groupId: "", name: "", parentId: "", position: 0, editing: "" }, busy: false, error: loaded.error, loaded: false };
+      reportGroupsReopen();
+      return;
+    }
+    if (action === "update") {
+      const targetId = draft.editing || groupId || "";
+      const stored = current.groups.find((item) => item.groupId === targetId);
+      if (!stored) {
+        store({ draft, error: `REPORT_GROUP_NOT_FOUND: ${targetId}` });
+        return;
+      }
+      store({ draft, busy: true });
+      const updated = await updateReportGroup(aiTransport, state.context, { ...draft, groupId: targetId }, stored.revision);
+      if (!updated.ok) {
+        reportGroupsState = { ...currentReportGroupsState(), draft, busy: false, error: updated.error };
+        reportGroupsReopen();
+        return;
+      }
+      const loaded = await loadReportGroups(aiTransport, state.context);
+      reportGroupsState = loaded.ok
+        ? { groups: loaded.groups, draft: { ...draft, editing: "" }, busy: false, error: null, loaded: true }
+        : { ...currentReportGroupsState(), draft, busy: false, error: loaded.error, loaded: false };
+      reportGroupsReopen();
+      return;
+    }
+    if (action === "delete" && groupId) {
+      const stored = current.groups.find((item) => item.groupId === groupId);
+      if (!stored) {
+        store({ draft, error: `REPORT_GROUP_NOT_FOUND: ${groupId}` });
+        return;
+      }
+      store({ draft, busy: true });
+      const removed = await deleteReportGroup(aiTransport, state.context, groupId, stored.revision);
+      if (!removed.ok) {
+        reportGroupsState = { ...currentReportGroupsState(), draft, busy: false, error: removed.error };
+        reportGroupsReopen();
+        return;
+      }
+      const loaded = await loadReportGroups(aiTransport, state.context);
+      reportGroupsState = loaded.ok
+        ? { groups: loaded.groups, draft: draft.editing === groupId ? { ...draft, editing: "" } : draft, busy: false, error: null, loaded: true }
+        : { ...currentReportGroupsState(), draft, busy: false, error: loaded.error, loaded: false };
+      reportGroupsReopen();
+      return;
+    }
+    if ((action === "move-up" || action === "move-down") && groupId) {
+      const stored = current.groups.find((item) => item.groupId === groupId);
+      if (!stored) {
+        store({ draft, error: `REPORT_GROUP_NOT_FOUND: ${groupId}` });
+        return;
+      }
+      // The plan writes each stored row's own name and parent (never the
+      // editor draft), so an arrow can never rename or re-parent a group.
+      const plans = planGroupMove(current.groups, groupId, action);
+      if (!plans.length) return;
+      store({ draft, busy: true });
+      for (const plan of plans) {
+        const moved = await updateReportGroup(
+          aiTransport,
+          state.context,
+          { groupId: plan.row.groupId, name: plan.row.name, parentId: plan.row.parentId ?? "", position: plan.position, editing: "" },
+          plan.row.revision,
+        );
+        if (!moved.ok) {
+          reportGroupsState = { ...currentReportGroupsState(), draft, busy: false, error: moved.error };
+          reportGroupsReopen();
+          return;
+        }
+      }
+      const loaded = await loadReportGroups(aiTransport, state.context);
+      reportGroupsState = loaded.ok
+        ? { groups: loaded.groups, draft, busy: false, error: null, loaded: true }
+        : { ...currentReportGroupsState(), draft, busy: false, error: loaded.error, loaded: false };
+      reportGroupsReopen();
+      return;
+    }
+    store({ draft });
+  };
+  /**
+   * Level Resources host half: open reads the catalogue contract once per
+   * scope, the priority-* actions edit the draft locally, and Run writes the
+   * eight dialog controls through the settings CAS, executes the one
+   * authoritative leveled calculation, and reads the run's log document back —
+   * the dialog never shows a result the register does not hold.
+   */
+  const levelResourcesReopen = () => {
+    renderAppPreservingDrafts(container, state, persistence);
+    openDesktopDialog(desktopHost, "level-resources", { notify: false });
+  };
+  const currentLevelResourcesState = (): LevelResourcesDialogState =>
+    levelResourcesState ?? defaultLevelResourcesState();
+  const openLevelResources = async (): Promise<void> => {
+    const key = reportOrganizationsScopeKey();
+    if (levelResourcesKey !== key) levelResourcesState = null;
+    levelResourcesKey = key;
+    if (levelResourcesLoading) {
+      levelResourcesReopen();
+      return;
+    }
+    levelResourcesLoading = true;
+    levelResourcesState = { ...currentLevelResourcesState(), busy: true, error: null };
+    levelResourcesReopen();
+    try {
+      const catalogue = await loadLevelResourcesCatalogue(aiTransport, state.context);
+      levelResourcesState = levelResourcesReadResult(currentLevelResourcesState(), { ok: true, catalogue });
+    } catch (error) {
+      levelResourcesState = levelResourcesReadResult(currentLevelResourcesState(), {
+        ok: false,
+        error: error instanceof Error ? error.message : "LEVEL_RESOURCES_UNAVAILABLE",
+      });
+    } finally {
+      levelResourcesLoading = false;
+      levelResourcesReopen();
+    }
+  };
+  /**
+   * Monitor Thresholds host half (Help v26 printed p.103 of 187, procedure printed p.46 of 61).
+   * Opening reads the open project's threshold register; Monitor posts one immutable run per active
+   * threshold through the shipped contract and then re-reads, so the dialog's counts come from the
+   * store rather than from what the client hoped to write. A refusal keeps its code: the window
+   * names the threshold that did not run instead of showing a batch that silently missed it.
+   */
+  const monitorThresholdsReopen = () => {
+    renderAppPreservingDrafts(container, state, persistence);
+    openDesktopDialog(desktopHost, "monitor-thresholds", { notify: false });
+  };
+  const currentMonitorThresholdsState = (): MonitorThresholdsDialogState =>
+    monitorThresholdsState ?? defaultMonitorThresholdsState();
+  const openMonitorThresholds = async (): Promise<void> => {
+    if (monitorThresholdsLoading) {
+      monitorThresholdsReopen();
+      return;
+    }
+    await applyMonitorThresholds("reload", { draft: currentMonitorThresholdsState().draft });
+  };
+  const applyMonitorThresholds = async (
+    action: MonitorThresholdsAction,
+    payload: MonitorThresholdsActionPayload,
+  ): Promise<void> => {
+    const current = currentMonitorThresholdsState();
+    const draft = payload.draft ?? current.draft;
+    // One read or batch at a time: a second submit while the first is in flight is folded into the
+    // stored draft so the choice the user just made is the one the next repaint shows.
+    if (monitorThresholdsLoading || current.busy) {
+      monitorThresholdsState = { ...current, draft };
+      return;
+    }
+    if (action === "reload") {
+      monitorThresholdsLoading = true;
+      monitorThresholdsState = { ...current, draft, busy: true, error: null };
+      monitorThresholdsReopen();
+      const reloaded = await loadThresholds(aiTransport, state.context);
+      monitorThresholdsState = monitorThresholdsReadResult(current, reloaded.ok
+        ? { ok: true, records: reloaded.data, draft }
+        : { ok: false, error: reloaded.error.code, draft });
+      monitorThresholdsLoading = false;
+      monitorThresholdsReopen();
+      return;
+    }
+    if (current.records === null) {
+      // The register read has not landed yet. Running now would report a batch of zero thresholds as
+      // a pass, so the window says what is missing instead.
+      monitorThresholdsState = { ...current, draft, error: "THRESHOLDS_NOT_LOADED" };
+      monitorThresholdsReopen();
+      return;
+    }
+    monitorThresholdsState = { ...current, draft, busy: true, error: null, progress: null };
+    monitorThresholdsReopen();
+    const run = await monitorAllThresholds(
+      aiTransport,
+      state.context,
+      current.records,
+      draft,
+      (done, total) => {
+        monitorThresholdsState = {
+          ...(monitorThresholdsState ?? current),
+          progress: { done, total },
+        };
+        monitorThresholdsReopen();
+      },
+    );
+    if (!run.ok) {
+      // Nothing was written, so the previous run's outcome stays on screen: it still describes a
+      // batch that happened, and replacing it with an empty block would read as "monitored nothing".
+      monitorThresholdsState = {
+        ...current,
+        draft,
+        busy: false,
+        error: run.error.code,
+        progress: null,
+      };
+      monitorThresholdsReopen();
+      return;
+    }
+    // Re-read so the register the dialog counts is the register the server now holds: a monitored
+    // threshold can raise an issue, and a count read from the pre-run list would be stale on repaint.
+    const reread = await loadThresholds(aiTransport, state.context);
+    monitorThresholdsState = monitorThresholdsReadResult(current, reread.ok
+      ? { ok: true, records: reread.data, draft, result: run.data }
+      : { ok: false, error: reread.error.code, draft, result: run.data });
+    monitorThresholdsLoading = false;
+    monitorThresholdsReopen();
+  };
+  const applyLevelResources = async (action: LevelResourcesAction, payload: LevelResourcesActionPayload): Promise<void> => {
+    const current = currentLevelResourcesState();
+    const store = (patch: Partial<LevelResourcesDialogState>) => {
+      levelResourcesState = { ...current, ...patch };
+      levelResourcesReopen();
+    };
+    if (action === "reload") {
+      await openLevelResources();
+      return;
+    }
+    if (action === "priority-add" && payload.fieldName) {
+      store({
+        draft: {
+          ...current.draft,
+          priorityRows: priorityRowAdd(current.draft.priorityRows, payload.fieldName, payload.sortOrder ?? "ASCENDING"),
+        },
+        runError: null,
+      });
+      return;
+    }
+    if (action === "priority-remove" && typeof payload.index === "number") {
+      store({
+        draft: {
+          ...current.draft,
+          priorityRows: priorityRowRemove(current.draft.priorityRows, payload.index),
+        },
+        runError: null,
+      });
+      return;
+    }
+    if (action === "priority-move" && typeof payload.index === "number") {
+      store({
+        draft: {
+          ...current.draft,
+          priorityRows: priorityRowMove(current.draft.priorityRows, payload.index, payload.direction === "down" ? "down" : "up"),
+        },
+        runError: null,
+      });
+      return;
+    }
+    if (action === "run") {
+      const draft = payload.draft ?? current.draft;
+      store({ draft, busy: true, error: null, runError: null });
+      try {
+        const saved = await loadStoredScheduleSettings(aiTransport, state.context);
+        if (!saved) {
+          store({ busy: false, runError: "PROJECT_SCHEDULE_SETTINGS_NOT_FOUND" });
+          return;
+        }
+        const issues = levelingDraftIssues(draft, currentLevelResourcesState().catalogue);
+        if (issues.length > 0) {
+          store({ busy: false, runError: issues[0] });
+          return;
+        }
+        const savedResult = await aiTransport.post<Record<string, unknown>, Record<string, unknown>>(
+          `/api/projects/${encodeURIComponent(state.context.project_id)}/p6/schedule/settings`,
+          buildSettingsBody(saved, draft),
+          state.context,
+          crypto.randomUUID(),
+        );
+        if (!savedResult.ok) {
+          store({ busy: false, runError: savedResult.error.code });
+          return;
+        }
+        const run = await runAuthoritativeSchedule(aiTransport, state.context, state.locale);
+        const runIdentity = typeof run.data.calculation_run_identity === "string" ? run.data.calculation_run_identity : null;
+        if (!runIdentity) {
+          store({ busy: false, runError: "LEVELING_RUN_IDENTITY_MISSING", result: null });
+          return;
+        }
+        const logResult = await aiTransport.get<unknown>(
+          `/api/projects/${encodeURIComponent(state.context.project_id)}/p6/leveling-log/by-run/${encodeURIComponent(runIdentity)}`,
+          state.context,
+        );
+        if (!logResult.ok) {
+          store({ busy: false, runError: logResult.error.code, result: null });
+          return;
+        }
+        store({ busy: false, result: parseLevelingLogDocument(logResult.data) });
+      } catch (error) {
+        store({ busy: false, runError: error instanceof Error ? error.message : "LEVEL_RESOURCES_RUN_FAILED" });
+      }
+      return;
+    }
+  };
+  /**
+   * File > Select Project Portfolio host half (Help v26 Alt-F, L; the dialog sentence is
+   * pages.txt:2853-2862 and the procedure "Change the current portfolio" is pages.txt:6750-6759).
+   * Open reads the session's portfolio contract; OK stores the choice and then applies Help's own
+   * consequence in Help's order - the projects that are open close, and the Projects window
+   * re-renders from the register the server narrowed through that choice. The dialog never shows
+   * a portfolio the read did not return, and a stored preference is re-read from the server rather
+   * than echoed from what was clicked.
+   */
+  const portfolioReopen = (): void => {
+    renderAppPreservingDrafts(container, state, persistence);
+    openDesktopDialog(desktopHost, "select-portfolio", { notify: false });
+  };
+  const currentPortfolioState = (): PortfolioSelectionDialogState =>
+    portfolioState ?? {
+      selection: null,
+      draftKey: ALL_PORTFOLIO_KEY,
+      busy: false,
+      loaded: false,
+      error: null,
+    };
+  const openPortfolioPicker = async (): Promise<void> => {
+    if (portfolioLoading) {
+      portfolioReopen();
+      return;
+    }
+    portfolioLoading = true;
+    portfolioState = { ...currentPortfolioState(), busy: true, error: null };
+    portfolioReopen();
+    try {
+      const selection = await loadPortfolioSelection(aiTransport, state.context);
+      portfolioState = portfolioReadResult(currentPortfolioState(), { ok: true, selection });
+    } catch (error) {
+      portfolioState = portfolioReadResult(currentPortfolioState(), {
+        ok: false,
+        error: error instanceof Error ? error.message : "PORTFOLIO_SELECTION_UNAVAILABLE",
+      });
+    } finally {
+      portfolioLoading = false;
+      portfolioReopen();
+    }
+  };
+  const applyPortfolioSelection = async (
+    action: "select" | "reload",
+    payload: { portfolioKey: string },
+  ): Promise<void> => {
+    const current = currentPortfolioState();
+    if (action === "reload") {
+      await openPortfolioPicker();
+      return;
+    }
+    if (!current.selection) {
+      portfolioReopen();
+      return;
+    }
+    if (!current.selection.persisted) {
+      portfolioState = { ...current, busy: false, error: "PORTFOLIO_STORE_UNAVAILABLE" };
+      portfolioReopen();
+      return;
+    }
+    if (payload.portfolioKey === current.selection.current) {
+      // Help closes the open projects as a consequence of opening a portfolio. Choosing the
+      // portfolio that is already current has no such consequence, so nothing is written and no
+      // project is closed - the dialog just reports the state it read.
+      portfolioReopen();
+      return;
+    }
+    portfolioState = { ...current, draftKey: payload.portfolioKey, busy: true, error: null };
+    portfolioReopen();
+    try {
+      const selection = await storePortfolioSelection(
+        aiTransport,
+        state.context,
+        payload.portfolioKey,
+      );
+      portfolioState = {
+        selection,
+        draftKey: selection.current,
+        busy: false,
+        loaded: true,
+        error: null,
+      };
+      // The Projects window renders the bootstrap's cached register, so it has to be re-read
+      // before the close-all render or the narrowing would be invisible.
+      await currentBootstrap?.refreshProjects();
+      runDesktopCommand("project.close-all");
+    } catch (error) {
+      portfolioState = {
+        ...currentPortfolioState(),
+        busy: false,
+        error: error instanceof Error ? error.message : "PORTFOLIO_SELECTION_STORE_FAILED",
+      };
+      portfolioReopen();
+    }
+  };
+  /**
+   * Tools > Summarize host half. `summarize_catalogue` is read once per project when
+   * the dialog opens, the scope radio and the "Summarize to WBS Level" field edit the
+   * draft locally, and Run POSTs `summarize_run_result` over the same route with the
+   * compare-and-set revisions the read carried plus the tab set Help's Open Projects
+   * half names. The register owns every rolled value: a refused run keeps the server's
+   * stable code in `runError` instead of a result, and a successful one is followed by
+   * a fresh read so the table shows what the store now holds.
+   */
+  const summarizeReopen = () => {
+    renderAppPreservingDrafts(container, state, persistence);
+    openDesktopDialog(desktopHost, "summarize", { notify: false });
+  };
+  const currentSummarizeState = (): SummarizeDialogState => summarizeState ?? defaultSummarizeState();
+  const openSummarize = async (scope?: SummarizeScope): Promise<void> => {
+    const key = reportOrganizationsScopeKey();
+    if (summarizeKey !== key) summarizeState = null;
+    summarizeKey = key;
+    const previous = currentSummarizeState();
+    const requestedScope = scope ?? previous.draft.scope;
+    if (summarizeLoading) {
+      summarizeReopen();
+      return;
+    }
+    summarizeLoading = true;
+    summarizeState = { ...previous, draft: { ...previous.draft, scope: requestedScope }, busy: true, error: null };
+    summarizeReopen();
+    try {
+      const catalogue = await loadSummarizeCatalogue(aiTransport, state.context);
+      summarizeState = summarizeReadResult(currentSummarizeState(), requestedScope, { ok: true, catalogue });
+    } catch (error) {
+      summarizeState = summarizeReadResult(currentSummarizeState(), requestedScope, {
+        ok: false,
+        error: error instanceof Error ? error.message : "SUMMARIZE_CATALOGUE_UNAVAILABLE",
+      });
+    } finally {
+      summarizeLoading = false;
+      summarizeReopen();
+    }
+  };
+  const applySummarize = async (action: SummarizeAction, payload: SummarizeActionPayload): Promise<void> => {
+    const current = currentSummarizeState();
+    const store = (patch: Partial<SummarizeDialogState>) => {
+      summarizeState = { ...current, ...patch };
+      summarizeReopen();
+    };
+    const draft = payload.draft ?? current.draft;
+    if (action === "close") {
+      // The shell has already dismissed the dialog. Keep the draft so the next
+      // Alt-T, Z reopens on the choices the user left, then let the read refresh values.
+      summarizeState = { ...current, draft };
+      return;
+    }
+    if (action === "scope") {
+      store({ draft, runError: null });
+      return;
+    }
+    if (action === "reload") {
+      await openSummarize(draft.scope);
+      return;
+    }
+    if (action === "run") {
+      if (!current.catalogue) {
+        store({ draft, busy: false, runError: current.error ?? "SUMMARIZE_CATALOGUE_UNAVAILABLE" });
+        return;
+      }
+      store({ draft, busy: true, error: null, runError: null });
+      try {
+        const issues = summarizeDraftIssues(draft, current.catalogue);
+        if (issues.length > 0) {
+          store({ busy: false, runError: issues[0].message });
+          return;
+        }
+        const openProjectIds = projectTabsForShell().map((tab) => tab.id);
+        const result = await runSummarize(
+          aiTransport,
+          state.context,
+          buildSummarizeRunBody(draft, current.catalogue, openProjectIds),
+          crypto.randomUUID(),
+        );
+        // Re-read the register so the table the user sees is the stored answer,
+        // exactly as the catalogue read at open was. The run itself stays reported;
+        // a failed follow-up read is shown as a read error, not as a failed run.
+        let catalogueAfter = current.catalogue;
+        let readError: string | null = null;
+        try {
+          catalogueAfter = await loadSummarizeCatalogue(aiTransport, state.context);
+        } catch (error) {
+          readError = error instanceof Error ? error.message : "SUMMARIZE_CATALOGUE_UNAVAILABLE";
+        }
+        summarizeState = {
+          ...current,
+          draft,
+          catalogue: catalogueAfter,
+          busy: false,
+          error: readError,
+          loaded: true,
+          result,
+          runError: null,
+        };
+      } catch (error) {
+        // A rejected roll-up keeps the server's code (SUMMARIZE_REVISION_CONFLICT,
+        // SUMMARIZE_STORE_UNAVAILABLE, a privilege denial) and no result, so the dialog
+        // reports the failure instead of a run that did not happen.
+        store({ busy: false, result: null, runError: error instanceof Error ? error.message : "SUMMARIZE_RUN_FAILED" });
+      }
+      summarizeReopen();
+      return;
+    }
+  };
+  const reportBatchesReopen = () => {
+    renderAppPreservingDrafts(container, state, persistence);
+    openDesktopDialog(desktopHost, "report-batches", { notify: false });
+  };
+  const openReportBatches = async (): Promise<void> => {
+    const key = reportOrganizationsScopeKey();
+    if (reportBatchesKey !== key) reportBatchesState = null;
+    reportBatchesKey = key;
+    if (reportBatchesLoading) {
+      reportBatchesReopen();
+      return;
+    }
+    reportBatchesLoading = true;
+    reportBatchesState = { ...currentReportBatchesState(), busy: true, error: null };
+    reportBatchesReopen();
+    try {
+      const loaded = await loadReportBatchModel(aiTransport, state.context);
+      reportBatchesState = reportBatchesReadResult(currentReportBatchesState(), loaded);
+    } finally {
+      reportBatchesLoading = false;
+      reportBatchesReopen();
+    }
+  };
+  const applyReportBatches = async (action: ReportBatchesAction, draft: ReportBatchesDraft, batchId?: string): Promise<void> => {
+    const current = currentReportBatchesState();
+    const store = (patch: Partial<ReportBatchesDialogState>) => {
+      reportBatchesState = { ...current, busy: false, error: null, ...patch };
+      reportBatchesReopen();
+    };
+    if (action === "reload") {
+      await openReportBatches();
+      return;
+    }
+    if (action === "cancel-edit" || action === "rename" || action === "member-add" || action === "member-remove" || action === "member-up" || action === "member-down") {
+      store({ draft });
+      return;
+    }
+    if (action === "create") {
+      if (!draft.batchId || !draft.name || !draft.reportIds.length) {
+        store({ draft, error: "REPORT_BATCH_ID_NAME_AND_MEMBERS_REQUIRED" });
+        return;
+      }
+      store({ draft, busy: true });
+      const created = await createReportBatch(aiTransport, state.context, draft);
+      if (!created.ok) {
+        reportBatchesState = { ...currentReportBatchesState(), draft, busy: false, error: created.error };
+        reportBatchesReopen();
+        return;
+      }
+      const loaded = await loadReportBatchModel(aiTransport, state.context);
+      reportBatchesState = loaded.ok
+        ? { batches: loaded.batches, reports: loaded.reports, draft: { batchId: "", name: "", reportIds: [], editing: "" }, results: null, busy: false, error: null, loaded: true }
+        : { ...currentReportBatchesState(), draft: { batchId: "", name: "", reportIds: [], editing: "" }, busy: false, error: loaded.error, loaded: false };
+      reportBatchesReopen();
+      return;
+    }
+    if (action === "save") {
+      const targetId = draft.editing || batchId || "";
+      const stored = current.batches.find((item) => item.batchId === targetId);
+      if (!stored) {
+        store({ draft, error: `REPORT_BATCH_NOT_FOUND: ${targetId}` });
+        return;
+      }
+      store({ draft, busy: true });
+      const updated = await updateReportBatch(aiTransport, state.context, { ...draft, batchId: targetId }, stored.revision);
+      if (!updated.ok) {
+        reportBatchesState = { ...currentReportBatchesState(), draft, busy: false, error: updated.error };
+        reportBatchesReopen();
+        return;
+      }
+      const loaded = await loadReportBatchModel(aiTransport, state.context);
+      reportBatchesState = loaded.ok
+        ? { batches: loaded.batches, reports: loaded.reports, draft: { ...draft, editing: "" }, results: null, busy: false, error: null, loaded: true }
+        : { ...currentReportBatchesState(), draft, busy: false, error: loaded.error, loaded: false };
+      reportBatchesReopen();
+      return;
+    }
+    if (action === "delete" && batchId) {
+      const stored = current.batches.find((item) => item.batchId === batchId);
+      if (!stored) {
+        store({ draft, error: `REPORT_BATCH_NOT_FOUND: ${batchId}` });
+        return;
+      }
+      store({ draft, busy: true });
+      const removed = await deleteReportBatch(aiTransport, state.context, batchId, stored.revision);
+      if (!removed.ok) {
+        reportBatchesState = { ...currentReportBatchesState(), draft, busy: false, error: removed.error };
+        reportBatchesReopen();
+        return;
+      }
+      const loaded = await loadReportBatchModel(aiTransport, state.context);
+      reportBatchesState = loaded.ok
+        ? { batches: loaded.batches, reports: loaded.reports, draft: draft.editing === batchId ? { ...draft, editing: "" } : draft, results: null, busy: false, error: null, loaded: true }
+        : { ...currentReportBatchesState(), draft, busy: false, error: loaded.error, loaded: false };
+      reportBatchesReopen();
+      return;
+    }
+    if (action === "run" && batchId) {
+      if (!current.batches.some((item) => item.batchId === batchId)) {
+        store({ draft, error: `REPORT_BATCH_NOT_FOUND: ${batchId}` });
+        return;
+      }
+      store({ draft, busy: true });
+      const run = await runReportBatch(aiTransport, state.context, batchId);
+      reportBatchesState = run.ok
+        ? { ...currentReportBatchesState(), draft, busy: false, error: null, results: run.run }
+        : { ...currentReportBatchesState(), draft, busy: false, error: run.error };
+      reportBatchesReopen();
+      return;
+    }
+    store({ draft });
+  };
+
   renderDesktopShell(
     desktopHost,
     {
@@ -2989,6 +5331,13 @@ function renderApp(
       activeWindow: state.activeMenu,
       openWindows: getOpenWindows(),
       projectTabs: projectTabsForShell(),
+      recentProjects: recentProjectsForShell(),
+      // Tools > Launching External Applications: the rows are the administrator's dictionary as the
+      // server listed and ranked them, including the two Help disabled states.
+      externalApplications: activeExternalApplications,
+      // Project > Set Default Project shows whether the open project already is
+      // the one this browser opens next.
+      defaultProjectId: activeWorkspaceUserId ? readDefaultProject(activeWorkspaceUserId) : null,
       capabilities: {
         canUndoLayout: Boolean(historyView?.canUndo),
         canRedoLayout: Boolean(historyView?.canRedo),
@@ -3003,11 +5352,7 @@ function renderApp(
         hasLayout: Boolean(state.p6Layout),
         groupByWbs: state.activityGroupBy === "wbs",
         canWrite: canWriteProject(activeWorkspaceRoles),
-        hasClipboard: Boolean(
-          activityClipboard
-          && activityClipboard.projectId === state.context.project_id
-          && activityClipboard.activityIds.length > 0,
-        ),
+        hasClipboard: hasActivityClipboard(state.context.project_id),
         canAdminister: canAdministerProject(activeWorkspaceRoles),
       },
       hiddenToolbarGroups: activeWorkspaceUserId ? readHiddenToolbarGroups(activeWorkspaceUserId) : [],
@@ -3029,7 +5374,66 @@ function renderApp(
       dataDate: projectDataDate,
       activities: state.activities,
       wbsNodes: state.wbsNodes,
+      // Edit > User Preferences previews on the project's own calendar: its date
+      // system and the Hours per Time Period the snapshot declares.
+      calendarMode: state.calendarMode,
+      calendarFactors: state.projectCalendar?.factors ?? null,
       shortcutOverrides: activeWorkspaceUserId ? readShortcutOverrides(activeWorkspaceUserId) : {},
+      // Help p.66 Page Setup: the printed paper is a per-user, per-project choice.
+      // Reading it here also re-applies the rules, so a restored session prints the
+      // way the dialog last left it even when the user never opens it again.
+      pageSetup,
+      pageSetupTab,
+      // Tools > Check Schedule (Help p.34): the sheet is per user and project;
+      // the report is this session's, produced by the real schedule engine.
+      scheduleCheck: (() => {
+        const projectId = state.context.project_id;
+        const key = scheduleCheckKey(activeWorkspaceUserId, projectId);
+        return {
+          tab: scheduleCheckTab,
+          settings: readScheduleCheckSettings(activeWorkspaceUserId, projectId),
+          projects: projectTabsForShell().map((tab) => ({ id: tab.id, label: tab.name })),
+          copyFromProjectId: projectId,
+          reportFileName: scheduleCheckFileNames.get(key) ?? scheduleCheckDefaultFileName(projectId),
+          report: scheduleCheckReports.get(key) ?? null,
+          running: scheduleCheckRunning,
+          error: scheduleCheckError,
+        } satisfies ScheduleCheckDialogState;
+      })(),
+      // Tools > Report Wizard: the draft plus whatever the report catalogue and
+      // the stored report list returned when the dialog was opened.
+      reportWizard: currentReportWizardState(),
+      // Tools > Report Groups / Batch Reports: the stored outline and registry
+      // the organization contract served on open, plus the draft being edited.
+      reportGroups: currentReportGroupsState(),
+      reportBatches: currentReportBatchesState(),
+      // Tools > Level Resources: the catalogue contract and draft the host owns;
+      // without this pass the dialog would forever show its loading state.
+      levelResources: currentLevelResourcesState(),
+      // File > Select Project Portfolio: the session's portfolio rows and current choice,
+      // read by the host. Without this pass the dialog would forever show its loading state.
+      portfolio: currentPortfolioState(),
+      // Tools > Summarize: the p6-summarize.v1 catalogue, the scope the fly-out chose
+      // and the draft the host owns; without this pass the dialog would forever show
+      // its loading state.
+      summarize: currentSummarizeState(),
+      // Tools > Publish > Activity Layouts / Tracking Layouts: the two stored layout
+      // registers the host read, the picks and sort of the open display, and the snapshot
+      // files this session wrote. Without this pass the dialogs show their loading state.
+      publishActivityLayouts: currentPublishLayouts("activity"),
+      publishTrackingLayouts: currentPublishLayouts("tracking"),
+      // Tools > Monitor Thresholds: the register the host read on open, the stored draft and the
+      // last batch's result. Witness run 4 caught this pass missing - the host did read the register
+      // and did store the answer, but the renderer never received it, so the dialog kept painting
+      // "Loading the project's thresholds…" with Monitor disabled forever.
+      monitorThresholds: currentMonitorThresholdsState(),
+      // Enterprise > Resource Codes / Project Codes: the dictionary the host read
+      // and the create draft each window is holding. Without this pass the dialogs
+      // show their loading state forever.
+      codeDictionaries: {
+        "resource-codes": currentCodeDictionaryState("resource-codes"),
+        "project-codes": currentCodeDictionaryState("project-codes"),
+      },
     },
     {
       onWindowOpen: activateWindow,
@@ -3037,9 +5441,171 @@ function renderApp(
       onWindowReorder: reorderDesktopWindows,
       onProjectTabOpen: switchProjectTab,
       onProjectTabClose: closeProjectTab,
+      // Tools > Launching External Applications (Help v26 Ch.11, row 113). The shell hands over the
+      // dictionary identity of the pressed row only; the seven tags, the substituted tokens and the
+      // not-performed execution all come back from /resolve, so the window cannot display a command
+      // line this client assembled — and owner decision D1 means it never claims one ran.
+      onExternalApplicationLaunch: (entry) => {
+        mountWorkspaceExternalApplicationLaunchDialog({
+          transport: new FetchApiTransport(window.location.origin),
+          context: state.context,
+          locale: state.locale,
+          entry,
+          selection: externalApplicationLaunchSelection({
+            openProjectIds: openProjectIdsForShell(state.context),
+            selectedProjectId: state.context.project_id,
+            selectedBaselineId: activeBaselineFactsFor(state.context)?.baselineId,
+            projectCodes: (currentBootstrap?.openableProjects() ?? [])
+              .map((project) => project.project_id),
+            locale: state.locale,
+          }),
+        });
+      },
       onCommand: runDesktopCommand,
       onLayoutOptions: applyLayoutOptions,
+      // Page Setup is browser-local too: store the paper contract, write the @page
+      // rules the print pass reads, then re-render so the dialog reopens with the
+      // values the user just applied. Help p.111 "Apply: Click to see your selections
+      // without closing this dialog box" adds one more step: the rules are re-applied
+      // after this render, because a fit-to-pages number measured before the surface was
+      // rebuilt measures the page the user has just changed.
+      // The reopen belongs to Apply alone. The shell closes the dialog before it notifies for every
+      // other button, so reopening here undid OK: the press applied the contract and the dialog was
+      // on screen again in the same tick, which is why OK looked ineffective.
+      onPageSetup: (setup, tab, keepOpen) => {
+        pageSetupTab = tab ?? pageSetupTab;
+        storePageSetup(state.context.project_id, setup);
+        renderAppPreservingDrafts(container, state, persistence);
+        applyPageSetup(setup);
+        if (keepOpen) openDesktopDialog(desktopHost, "page-setup");
+      },
+      /**
+       * Tools > Check Schedule. "run" saves the sheet, runs the authoritative
+       * schedule query and renders the engine's own findings against the user's
+       * targets; "save" stores the sheet; "default" restores Help's shipped
+       * values; "copy" loads the source project's sheet; "report" downloads the
+       * produced report as CSV.
+       */
+      onScheduleCheck: (action, payload) => {
+        const projectId = state.context.project_id;
+        const key = scheduleCheckKey(activeWorkspaceUserId, projectId);
+        scheduleCheckTab = payload.tab;
+        scheduleCheckError = null;
+        if (payload.reportFileName.trim()) scheduleCheckFileNames.set(key, payload.reportFileName.trim());
+        const reopen = () => {
+          renderAppPreservingDrafts(container, state, persistence);
+          openDesktopDialog(desktopHost, "check-schedule");
+        };
+        if (action === "default") {
+          writeScheduleCheckSettings(activeWorkspaceUserId, projectId, defaultScheduleCheckSettings());
+          scheduleCheckReports.delete(key);
+          scheduleCheckFileNames.delete(key);
+          reopen();
+          return;
+        }
+        if (action === "copy") {
+          if (payload.copyFromProjectId && payload.copyFromProjectId !== projectId) {
+            const source = readScheduleCheckSettings(activeWorkspaceUserId, payload.copyFromProjectId);
+            writeScheduleCheckSettings(activeWorkspaceUserId, projectId, source);
+          }
+          reopen();
+          return;
+        }
+        if (action === "report") {
+          const report = scheduleCheckReports.get(key);
+          if (report) {
+            const requested = scheduleCheckFileNames.get(key) || scheduleCheckDefaultFileName(projectId);
+            const saved = scheduleCheckSavedNames.get(key) ?? new Set<string>();
+            // Help: without "Overwrite existing", a name already used gets a timestamp.
+            let fileName = requested;
+            if (!payload.overwrite && saved.has(requested)) {
+              const dot = requested.lastIndexOf(".");
+              const stamp = new Date().toISOString().slice(11, 19).replace(/:/g, "");
+              fileName = dot > 0
+                ? `${requested.slice(0, dot)}-${stamp}${requested.slice(dot)}`
+                : `${requested}-${stamp}`;
+            }
+            downloadScheduleCheckReport(fileName, report);
+            saved.add(fileName);
+            scheduleCheckSavedNames.set(key, saved);
+          }
+          return;
+        }
+        // Save and Check Schedule both persist the sheet, which is Help's own
+        // wording for the Check Schedule button.
+        writeScheduleCheckSettings(activeWorkspaceUserId, projectId, payload.settings);
+        if (action !== "run") {
+          reopen();
+          return;
+        }
+        scheduleCheckRunning = true;
+        reopen();
+        void (async () => {
+          try {
+            const run = await runAuthoritativeSchedule(aiTransport, state.context, state.locale);
+            const check = extractScheduleCheck(run.data);
+            if (!check) throw new Error("SCHEDULE_CHECK_MISSING");
+            scheduleCheckReports.set(key, evaluateScheduleCheck(check, payload.settings));
+          } catch (error) {
+            scheduleCheckError = error instanceof Error ? error.message : String(error);
+          } finally {
+            scheduleCheckRunning = false;
+            reopen();
+          }
+        })();
+      },
       onLocaleChange: (locale) => changeLocale(locale),
+      /**
+       * Tools > Report Wizard. The dialog renders nothing it has not been told,
+       * so opening it triggers the two catalogue reads the report contract
+       * serves; every later step is a local edit over that model.
+       */
+      onDialogOpen: (name) => {
+        if (name === "report-wizard") void openReportWizard();
+        if (name === "report-groups") void openReportGroups();
+        if (name === "report-batches") void openReportBatches();
+        if (name === "level-resources") void openLevelResources();
+        // Tools > Monitor Thresholds reads the register on open, so the dialog never counts a
+        // threshold the store does not hold.
+        if (name === "monitor-thresholds") void openMonitorThresholds();
+        if (name === "select-portfolio") void openPortfolioPicker();
+        if (name === "summarize") void openSummarize();
+        // Tools > Publish > Activity Layouts / Tracking Layouts read their own register on
+        // open, so the dialog never renders a layout the stored contract does not hold.
+        if (name === "publish-activity-layouts") void openPublishLayouts("activity");
+        if (name === "publish-tracking-layouts") void openPublishLayouts("tracking");
+        // Enterprise > Resource Codes / Project Codes both read the stored code
+        // dictionary on open, so neither window can list a code the table lacks.
+        if (name === "resource-codes" || name === "project-codes") void openCodeDictionary(name);
+        // publish-announcement is static: the announcement dialog has no fetch.
+      },
+      onCodeDictionary: (name, action, draft) => {
+        void applyCodeDictionary(name, action, draft);
+      },
+      onReportWizard: (action, payload) => {
+        void applyReportWizard(action, payload);
+      },
+      onReportGroups: (action, draft, groupId) => {
+        void applyReportGroups(action, draft, groupId);
+      },
+      onReportBatches: (action, draft, batchId) => {
+        void applyReportBatches(action, draft, batchId);
+      },
+      onLevelResources: (action, payload) => {
+        void applyLevelResources(action, payload);
+      },
+      onMonitorThresholds: (action, payload) => {
+        void applyMonitorThresholds(action, payload);
+      },
+      onPortfolio: (action, payload) => {
+        void applyPortfolioSelection(action, payload);
+      },
+      onSummarize: (action, payload) => {
+        void applySummarize(action, payload);
+      },
+      onPublishLayouts: (kind, action, payload) => {
+        void applyPublishLayouts(kind, action, payload);
+      },
       onHome: goWorkspaceHome,
       // Rebinding is a browser-local preference: persist it, then re-render so
       // the key handler and the catalogue use the same effective chords, and
@@ -3138,6 +5704,9 @@ function renderApp(
       savedHistory.noticeKey = null;
       invalidateLayoutRevisions(savedHistory);
       renderApp(container, setP6Presentation(next, next.p6FieldRegistry, saved), persistence);
+      // Wait for the revision repaint this render queued (or one it inherited),
+      // so callers treat the write as published only after the workspace settled.
+      await pendingLayoutRevisionRepaint;
       return saved;
     } catch (error) {
       await reportLayoutFailure(error);
@@ -3147,18 +5716,24 @@ function renderApp(
 
   const saveCurrentLayout = async (name?: string): Promise<void> => {
     if (!state.p6Layout || !state.p6FieldRegistry) return;
-    const base = state.p6Layout;
-    const bumped = withGroupSortMetadata({
-      ...base,
-      revision: base.revision + 1,
-      metadata: {
-        ...(base.metadata ?? {}),
-        ...(name ? { layoutName: name } : {}),
-        presentation: visualPreferences.presentation,
-        presentationUpdatedAt: visualPreferences.updatedAt,
-      },
-    }, state.activityGroupBy, state.activitySortLevels, Date.now(), state.activityGroupLevels);
-    const saved = await commitLayout(setP6Presentation(state, state.p6FieldRegistry, bumped));
+    const saved = await queueLayoutPublish(async () => {
+      // Same reason as the preference apply: the base has to be the revision this page holds when the
+      // write runs, so a Save pressed right after a dialog Apply appends rather than clashes.
+      const current = currentWorkspaceState ?? state;
+      if (!current.p6Layout || !current.p6FieldRegistry) return null;
+      const base = current.p6Layout;
+      const bumped = withGroupSortMetadata({
+        ...base,
+        revision: base.revision + 1,
+        metadata: {
+          ...(base.metadata ?? {}),
+          ...(name ? { layoutName: name } : {}),
+          presentation: visualPreferences.presentation,
+          presentationUpdatedAt: visualPreferences.updatedAt,
+        },
+      }, current.activityGroupBy, current.activitySortLevels, Date.now(), current.activityGroupLevels);
+      return commitLayout(setP6Presentation(current, current.p6FieldRegistry, bumped));
+    });
     if (saved) {
       layoutPreviewBase = null;
       layoutPreviewScope = null;
@@ -3400,11 +5975,16 @@ function renderApp(
   };
 
   const mutateLayout = (mutate: () => WorkspaceState): void => {
-    try {
-      void commitLayout(mutate());
-    } catch (error) {
-      void reportLayoutFailure(error);
-    }
+    void queueLayoutPublish(async () => {
+      try {
+        return await commitLayout(mutate());
+      } catch (error) {
+        // Queued work cannot reach the caller's try block, so the failure the caller used to report
+        // synchronously is reported here instead.
+        await reportLayoutFailure(error);
+        return null;
+      }
+    });
   };
 
   /**
@@ -3548,13 +6128,22 @@ function renderApp(
     openWindows: getOpenWindows(),
     presentation: visualPreferences.presentation,
     dataDate: projectDataDate,
+    // CB-31: the Options tab's print stamps come from the stored Page Setup.
+    pageSetup: currentPageSetup(state.context.project_id),
+    activityDurationDefault: activeActivityDurationDefaultFor(state.context.project_id),
     toolbarConfig: toolbarWorkspace,
     onToolbarConfigChange: saveToolbarConfig,
     canAdminister: canAdministerProject(activeWorkspaceRoles),
     // The contextual rail derives its Add commands from the same session roles
     // and dispatches the same desktop commands as the toolbar and menus.
     canWrite: canWriteProject(activeWorkspaceRoles),
+    // The right-click Paste row reads the same in-memory clipboard the chords do.
+    activityClipboard: hasActivityClipboard(state.context.project_id),
     onDesktopCommand: (command) => runDesktopCommand(command),
+    // Rail and toolbar icons that name a window live outside the desktop host,
+    // so the shell router cannot reach them; this is the identical activation
+    // the menu bar, the workspace menu and the tabs use.
+    onDesktopWindow: (menu) => activateWindow(menu),
     // The Projects window renders the session's own project list and the
     // authoritative metadata row; both come from the server, never from a guess.
     // Shared reference projects travel separately: they are openable but never
@@ -3567,6 +6156,10 @@ function renderApp(
     onActivityUsageRefresh: () => {
       void loadActiveAssignmentPeriods(container, state.context, true);
     },
+    earnedValuePeriodSeries: activeEarnedValuePeriodSeriesSource(state.context),
+    onEarnedValuePeriodsRefresh: () => {
+      void loadActiveEarnedValuePeriodSeries(container, state.context, true);
+    },
     onProjectOpen: (projectId) => {
       // Opening the project that is already current still lands on Activities,
       // so the Projects register is a real entry point to the activity grid.
@@ -3575,6 +6168,21 @@ function renderApp(
         return;
       }
       switchProjectTab(projectId, "schedule");
+    },
+    // The register's scenario journey (Help v26 p.19-24): main.ts owns the
+    // ScenarioClient, the merge dialog and the register refresh; the view only
+    // classifies the row and hands over its id.
+    onScenarioContextCommand: (command, projectId) => {
+      void runScenarioContextCommand(command, projectId);
+    },
+    // The pp.24-25 menu states: the view reads the cached answer for the row it is painting,
+    // and a right-click asks for a fresh one so the next menu is current (the merge that
+    // just landed, the checkout that just happened) without a page reload.
+    scenarioMenuState: (projectId) => scenarioMenuStates.get(projectId),
+    // p.24's Source Project field, painted from the batch this session's row list asked for.
+    scenarioSourceLink: (projectId) => scenarioSourceLinks.get(projectId),
+    onScenarioMenuProbe: (projectId) => {
+      void prefetchScenarioMenuStates(projectId);
     },
     // The interactive Details surface may only replace the pane while it is
     // actually showing Details; Trace Logic and a hidden pane are untouched.
@@ -3593,6 +6201,8 @@ function renderApp(
           transport: getDetailsTransport(),
           state: detailsState,
           canWrite: canWriteProject(activeWorkspaceRoles),
+          // The resources tab prints stored rates and costs in the preferred form.
+          formats: visualPreferences.presentation.formats,
         },
         (activityId) => renderApp(container, selectActivity(detailsState, activityId), persistence),
       );
@@ -3687,6 +6297,33 @@ function renderApp(
           ...(input.percentCompleteTechnique ? { percent_complete_technique: input.percentCompleteTechnique } : {}),
         }, state.context);
         if (!response.ok) throw new Error(response.error.code);
+        await refreshWorkspaceAfterWbsMutation(wbsId);
+      } catch (error) {
+        reportWbsMutationError(error);
+      }
+    },
+    onWbsMove: async (wbsId, direction) => {
+      try {
+        // Read the live state: the arrow may be pressed twice in a row, and each
+        // move re-reads the whole WBS.
+        const live = currentWorkspaceState ?? state;
+        const writes = wbsMovePlan(live.wbsNodes, wbsId, direction);
+        if (!writes?.length) throw new Error("WBS_MOVE_NOT_AVAILABLE");
+        if (!aiTransport.patch) throw new Error("PATCH_TRANSPORT_UNAVAILABLE");
+        for (const write of writes) {
+          const response = await aiTransport.patch<
+            { expected_revision: number; parent_kind: "project" | "wbs"; parent_wbs_id: string | null; code: string; name: string; sequence_number: number },
+            unknown
+          >(projectWbsPath(write.id), {
+            expected_revision: write.recordRevision,
+            parent_kind: write.parentKind,
+            parent_wbs_id: write.parentWbsId,
+            code: write.localCode,
+            name: write.name,
+            sequence_number: write.sequenceNumber,
+          }, live.context);
+          if (!response.ok) throw new Error(response.error.code);
+        }
         await refreshWorkspaceAfterWbsMutation(wbsId);
       } catch (error) {
         reportWbsMutationError(error);
@@ -3892,6 +6529,9 @@ function renderApp(
             wbs_id: string | null;
             duration_type?: string;
             cost_account_id?: string | null;
+            suspend_date?: string | null;
+            resume_date?: string | null;
+            primary_resource_id?: string | null;
             record_revision: number;
           };
         }>(`/api/projects/${encodeURIComponent(state.context.project_id)}/p6/activities/${encodeURIComponent(activityId)}`, state.context);
@@ -3994,6 +6634,64 @@ function renderApp(
         costAccountSelect.value = activity.cost_account_id ?? "";
         costAccountLabel.append(costAccountSelect);
         form.append(costAccountLabel);
+        // RES-006: Ch. 5 printed pages 25-26 of 68 (PDF 219-220) set the Primary Resource
+        // on the activity's own General tab, and Ch. 14 printed page 153 of 187 (PDF 674)
+        // lists "the ID of each resource in your
+        // organization", so the editor offers register entries and never free text. The
+        // stored id is kept selectable even when the register read failed or the resource
+        // is inactive, so opening the editor cannot silently drop the reference; the
+        // empty choice is the symmetric clear the route already implements.
+        const primaryResourceLabel = document.createElement("label");
+        primaryResourceLabel.append(document.createTextNode(t("Primary resource", "منبع اصلی") + " "));
+        const primaryResourceSelect = document.createElement("select");
+        primaryResourceSelect.name = "primary_resource_id";
+        const storedPrimaryResource = activity.primary_resource_id ?? "";
+        const noResourceOption = document.createElement("option");
+        noResourceOption.value = "";
+        noResourceOption.textContent = t("No primary resource", "بدون منبع اصلی");
+        primaryResourceSelect.append(noResourceOption);
+        const dictionaryChoices = activeResourceDictionaryProjectId === state.context.project_id
+          ? buildResourceChoices(activeResourceDictionary, storedPrimaryResource)
+          : (storedPrimaryResource ? [{ resourceId: storedPrimaryResource, label: storedPrimaryResource, isActive: false }] : []);
+        for (const choice of dictionaryChoices) {
+          const option = document.createElement("option");
+          option.value = choice.resourceId;
+          option.textContent = choice.isActive
+            ? choice.label
+            : `${choice.label} — ${t("unavailable", "در دسترس نیست")}`;
+          option.selected = choice.resourceId === storedPrimaryResource;
+          primaryResourceSelect.append(option);
+        }
+        primaryResourceSelect.value = storedPrimaryResource;
+        primaryResourceLabel.append(primaryResourceSelect);
+        form.append(primaryResourceLabel);
+        if (activeResourceDictionaryProjectId === state.context.project_id && activeResourceDictionaryError) {
+          const notice = document.createElement("p");
+          notice.dataset.activityResourceNotice = "true";
+          notice.setAttribute("role", "status");
+          notice.textContent = `${t("Stored resources could not be read", "خواندن منابع ذخیره‌شده ناموفق بود")} (${activeResourceDictionaryError})`;
+          form.append(notice);
+        }
+        // Help Ch. 6 *Updating Projects* > *Suspend or resume an activity's progress*,
+        // printed page 16 of 61 (PDF page 278): "In the Status tab, enter a Suspend
+        // date. When the activity resumes, enter a Resume date." The inputs are
+        // optional -- Help makes the pair a modifier on an activity that already has
+        // an actual start -- and an empty one is sent as an explicit null, because the
+        // route preserves an omitted key and clears a null one.
+        const addDateInput = (name: string, labelText: string, value: string | null | undefined) => {
+          const label = document.createElement("label");
+          label.append(document.createTextNode(labelText + " "));
+          const input = document.createElement("input");
+          input.name = name;
+          input.type = "date";
+          input.required = false;
+          input.value = value ? value.slice(0, 10) : "";
+          label.append(input);
+          form.append(label);
+          return input;
+        };
+        const suspendInput = addDateInput("suspend_date", t("Suspend date", "تاریخ توقف"), activity.suspend_date);
+        const resumeInput = addDateInput("resume_date", t("Resume date", "تاریخ ازسرگیری"), activity.resume_date);
         const save = document.createElement("button");
         save.type = "submit";
         save.textContent = t("Save changes", "ذخیره تغییرات");
@@ -4010,7 +6708,7 @@ function renderApp(
           try {
             if (!aiTransport.patch) throw new Error("PATCH_TRANSPORT_UNAVAILABLE");
             const updated = await aiTransport.patch<
-              { contract_version: string; expected_revision: number; name: string; duration_value: number; duration_unit: string; wbs_id: string; duration_type: string; cost_account_id: string | null },
+              { contract_version: string; expected_revision: number; name: string; duration_value: number; duration_unit: string; wbs_id: string; duration_type: string; cost_account_id: string | null; suspend_date: string | null; resume_date: string | null; primary_resource_id: string | null },
               { activity: { activity_id: string } }
             >(`/api/projects/${encodeURIComponent(state.context.project_id)}/p6/activities/${encodeURIComponent(activity.activity_id)}`, {
               contract_version: "p6-activity-master-api.v1",
@@ -4021,6 +6719,9 @@ function renderApp(
               wbs_id: wbsId,
               duration_type: durationTypeSelect.value,
               cost_account_id: costAccountSelect.value || null,
+              suspend_date: suspendInput.value || null,
+              resume_date: resumeInput.value || null,
+              primary_resource_id: primaryResourceSelect.value || null,
             }, state.context);
             if (!updated.ok) throw new Error(updated.error.code);
             // The edit is committed; the refreshed grid must not resurrect the
@@ -4240,7 +6941,10 @@ function renderApp(
     && !layoutHistory.revisionRequest
     && !layoutHistory.revisionLoadFailed
   ) {
-    void requestLayoutRevisions(state.p6Layout)
+    // Publishing a layout invalidates its revision list, so the write is only
+    // finished once the refetch has repainted. commitLayout waits on that repaint
+    // to keep a preference apply's repaint sequence open across it.
+    pendingLayoutRevisionRepaint = requestLayoutRevisions(state.p6Layout)
       .then(() => {
         renderAppPreservingDrafts(container, currentWorkspaceState ?? state, persistence, true);
       })
@@ -4384,7 +7088,7 @@ function renderApp(
 
   const assignmentsPage = workspace.querySelector<HTMLElement>("[data-assignments-page]");
   if (assignmentsPage) {
-    mountWorkspaceAssignmentsPage(assignmentsPage, {
+    updateWorkspaceAssignmentsPage(assignmentsPage, {
       transport: aiTransport,
       context: state.context,
       locale: state.locale,
@@ -4394,15 +7098,22 @@ function renderApp(
         code: activity.code,
         name: activity.name,
       })),
+      // Edit > User Preferences governs the Units/Time and cost display form.
+      presentation: visualPreferences.presentation,
+      // …and the Dates tab reads period dates in this project's calendar.
+      calendarMode: state.calendarMode,
     });
   }
 
   const resourcesPage = workspace.querySelector<HTMLElement>("[data-resources-page]");
   if (resourcesPage) {
-    mountWorkspaceResourcesPage(resourcesPage, {
+    updateWorkspaceResourcesPage(resourcesPage, {
       transport: aiTransport,
       context: state.context,
       locale: state.locale,
+      // The usage profile prints the stored rate in the preferred form.
+      presentation: visualPreferences.presentation,
+      calendarMode: state.calendarMode,
     });
   }
 
@@ -4473,6 +7184,13 @@ function renderApp(
       locale: state.locale,
       canAdmin: canAdministerProject(activeWorkspaceRoles),
       initialTab: pendingAdminTab ?? undefined,
+      // The General tab is the only place these defaults change, so the cached
+      // copy is dropped here and read back from the server (ch. 12 printed p. 5:
+      // the new duration "applies only to activities added after the change").
+      onPreferencesSaved: () => {
+        activeActivityDurationDefaultProjectId = null;
+        void loadActiveActivityDurationDefault(container, state.context);
+      },
     });
     pendingAdminTab = null;
   }
@@ -4496,7 +7214,7 @@ function renderApp(
       locale: state.locale,
       canWrite:
         canWriteProject(activeWorkspaceRoles),
-      canRestore: activeWorkspaceRoles.includes("project_admin"),
+      canRestore: isProjectAdmin(activeWorkspaceRoles),
     });
   }
 
@@ -4528,7 +7246,7 @@ function renderApp(
       // PROJECT_WRITE is granted to planner and project_admin by the default
       // policy, so the register mirrors that server gate exactly.
       canWrite: canWriteProject(activeWorkspaceRoles),
-      canApprove: activeWorkspaceRoles.includes("project_admin"),
+      canApprove: isProjectAdmin(activeWorkspaceRoles),
     });
   }
 
@@ -4540,7 +7258,7 @@ function renderApp(
       locale: state.locale,
       onNavigate: (menu) => activateWindow(menu),
       canWrite: canWriteProject(activeWorkspaceRoles),
-      canApprove: activeWorkspaceRoles.includes("project_admin"),
+      canApprove: isProjectAdmin(activeWorkspaceRoles),
     });
   }
 
@@ -4710,6 +7428,79 @@ async function loadActiveCostAccounts(
 }
 
 /**
+ * Reads the project's resource master once per opened project so the activity
+ * editor's Primary Resource choices come from the register. A failure is kept as
+ * an error code and the editor still shows the stored id: the read model's rule is
+ * that an unavailable field is reported, not estimated.
+ */
+async function loadActiveResourceDictionary(
+  container: HTMLElement,
+  context: ProjectContext,
+): Promise<void> {
+  const projectId = context.project_id;
+  if (activeResourceDictionaryProjectId === projectId || activeResourceDictionaryInflight.has(projectId)) return;
+  activeResourceDictionaryInflight.add(projectId);
+  try {
+    const result = await loadResourceDictionary(new FetchApiTransport(window.location.origin), context);
+    const current = currentWorkspaceState;
+    if (!current || current.context.project_id !== projectId) return;
+    activeResourceDictionary = result.ok ? result.data : [];
+    activeResourceDictionaryError = result.ok ? null : result.error.code;
+    activeResourceDictionaryProjectId = projectId;
+    renderAppPreservingDrafts(container, current);
+  } finally {
+    activeResourceDictionaryInflight.delete(projectId);
+  }
+}
+
+/**
+ * The tabs this browser has open, which is what Help's disable rules read: "$PROJECT_CODES or
+ * $PROJECT_IDS … are disabled on the Tools menu when you do not have any projects open" (23089-23091).
+ * An empty strip is reported as the URL's own project rather than as nothing, because the request
+ * proves that window exists; the server treats an explicit empty list as "nothing is open".
+ */
+function openProjectIdsForShell(context: ProjectContext): string[] {
+  const open = currentBootstrap?.projectTabs()?.open ?? [];
+  return open.length ? [...open] : [context.project_id];
+}
+
+/** Reads the Tools rows of the external-application dictionary for one open-project set. */
+async function loadActiveExternalApplications(
+  container: HTMLElement,
+  context: ProjectContext,
+): Promise<void> {
+  const key = `${context.project_id}|${openProjectIdsForShell(context).join(",")}`;
+  if (activeExternalApplicationsKey === key || activeExternalApplicationsInflight.has(key)) return;
+  activeExternalApplicationsInflight.add(key);
+  try {
+    const result = await loadExternalApplicationMenu(
+      new FetchApiTransport(window.location.origin),
+      context,
+      {
+        openProjects: openProjectIdsForShell(context),
+        selectedProject: context.project_id,
+        language: currentWorkspaceState?.locale ?? "en",
+      },
+    );
+    const current = currentWorkspaceState;
+    if (!current || current.context.project_id !== context.project_id) return;
+    if (result.ok) {
+      activeExternalApplications = result.data;
+      activeExternalApplicationsError = null;
+    } else {
+      // A refused read shows no rows rather than rows this client invented; the code is kept so the
+      // audit record can say whether it was 403 PRIVILEGE_DENIED or an unavailable dictionary.
+      activeExternalApplications = [];
+      activeExternalApplicationsError = result.error.code;
+    }
+    activeExternalApplicationsKey = key;
+    renderAppPreservingDrafts(container, current);
+  } finally {
+    activeExternalApplicationsInflight.delete(key);
+  }
+}
+
+/**
  * Reads the Data Date once per opened project from the schedule settings the
  * server owns. A missing or failed read leaves the Gantt without a Data Date
  * line instead of inventing a project reference date.
@@ -4727,6 +7518,7 @@ async function loadActiveProjectDataDate(container: HTMLElement, context: Projec
     activeProjectDataDate = result.data;
     activeProjectDataDateProjectId = projectId;
     renderAppPreservingDrafts(container, current);
+    void loadActiveEarnedValuePeriodSeries(container, context);
   } finally {
     activeProjectDataDateInflight.delete(projectId);
   }
@@ -4734,6 +7526,48 @@ async function loadActiveProjectDataDate(container: HTMLElement, context: Projec
 
 function activeProjectDataDateFor(projectId: string): string | null {
   return activeProjectDataDateProjectId === projectId ? activeProjectDataDate : null;
+}
+
+/**
+ * Reads the General tab default activity duration from the Admin Preferences row
+ * the server owns. ch. 12 printed p. 5 makes it "the default activity duration for
+ * new activities added in all projects", so the Add Activity form starts from it;
+ * a refused read or an unset field leaves the form's own starting value rather than
+ * inventing a duration (Decision Register D-603).
+ */
+async function loadActiveActivityDurationDefault(
+  container: HTMLElement,
+  context: ProjectContext,
+): Promise<void> {
+  const projectId = context.project_id;
+  if (activeActivityDurationDefaultInflight.has(projectId)) return;
+  activeActivityDurationDefaultInflight.add(projectId);
+  try {
+    const result = await loadPreferences(
+      new FetchApiTransport(window.location.origin),
+      context,
+    );
+    if (!result.ok) return;
+    const current = currentWorkspaceState;
+    if (!current || current.context.project_id !== projectId) return;
+    if (
+      activeActivityDurationDefaultProjectId === projectId &&
+      activeActivityDurationDefault === result.data.defaultActivityDuration
+    ) {
+      return;
+    }
+    activeActivityDurationDefault = result.data.defaultActivityDuration;
+    activeActivityDurationDefaultProjectId = projectId;
+    renderAppPreservingDrafts(container, current);
+  } finally {
+    activeActivityDurationDefaultInflight.delete(projectId);
+  }
+}
+
+function activeActivityDurationDefaultFor(projectId: string): string {
+  return activeActivityDurationDefaultProjectId === projectId
+    ? activeActivityDurationDefault
+    : "";
 }
 
 function baselineScopeKey(context: ProjectContext): string {
@@ -4809,6 +7643,7 @@ async function loadActiveProjectBaseline(container: HTMLElement, context: Projec
     renderAppPreservingDrafts(container, current);
   } finally {
     activeBaselineInflight.delete(scopeKey);
+    void loadActiveEarnedValuePeriodSeries(container, context);
   }
 }
 
@@ -4861,6 +7696,77 @@ async function loadActiveAssignmentPeriods(
   }
 }
 
+/** Identity of the financial-period series state: scope, baseline and Data Date. */
+function earnedValuePeriodSeriesKey(context: ProjectContext): string {
+  const baselineId = activeBaselineFactsFor(context)?.baselineId ?? "";
+  const dataDate = activeProjectDataDateFor(context.project_id) ?? "";
+  return `${baselineScopeKey(context)}:${baselineId}:${dataDate}`;
+}
+
+function activeEarnedValuePeriodSeriesSource(context: ProjectContext): EarnedValuePeriodSeriesSource {
+  return activeEarnedValuePeriodSeriesKey === earnedValuePeriodSeriesKey(context)
+    ? activeEarnedValuePeriodSeries
+    : DISABLED_EVM_PERIOD_SERIES;
+}
+
+/**
+ * Reads the financial-period Earned Value series for the Activity Usage Profile
+ * only while its Data tab option is on. The series always comes from the stored
+ * financial periods, period actuals and the shared EVM core; a missing baseline
+ * or a server error is surfaced instead of drawing a derived curve.
+ */
+async function loadActiveEarnedValuePeriodSeries(
+  container: HTMLElement,
+  context: ProjectContext,
+  force = false,
+): Promise<void> {
+  let enabled = false;
+  try {
+    enabled = readProfileOptions(window.localStorage, context, "activity-usage").financialPeriods;
+  } catch {
+    enabled = false;
+  }
+  if (!enabled) {
+    activeEarnedValuePeriodSeries = DISABLED_EVM_PERIOD_SERIES;
+    activeEarnedValuePeriodSeriesKey = null;
+    return;
+  }
+  const projectId = context.project_id;
+  const key = earnedValuePeriodSeriesKey(context);
+  if (activeEarnedValuePeriodSeriesInflight.has(key)) return;
+  if (!force && activeEarnedValuePeriodSeriesKey === key && activeEarnedValuePeriodSeries.status === "loaded") return;
+  activeEarnedValuePeriodSeriesInflight.add(key);
+  const baselineId = activeBaselineFactsFor(context)?.baselineId ?? null;
+  const current = currentWorkspaceState;
+  if (baselineId === null) {
+    activeEarnedValuePeriodSeries = { status: "error", errorCode: "BASELINE_REQUIRED", series: null };
+    activeEarnedValuePeriodSeriesKey = key;
+    activeEarnedValuePeriodSeriesProjectId = projectId;
+    activeEarnedValuePeriodSeriesInflight.delete(key);
+    if (current && current.context.project_id === projectId) renderAppPreservingDrafts(container, current);
+    return;
+  }
+  activeEarnedValuePeriodSeries = { status: "loading", errorCode: null, series: null };
+  activeEarnedValuePeriodSeriesKey = key;
+  activeEarnedValuePeriodSeriesProjectId = projectId;
+  if (current && current.context.project_id === projectId) renderAppPreservingDrafts(container, current);
+  try {
+    const result = await loadEarnedValuePeriodSeries(
+      new FetchApiTransport(window.location.origin),
+      context,
+      { baselineId, dataDate: activeProjectDataDateFor(projectId) },
+    );
+    const latest = currentWorkspaceState;
+    if (!latest || earnedValuePeriodSeriesKey(latest.context) !== key) return;
+    activeEarnedValuePeriodSeries = result.ok
+      ? { status: "loaded", errorCode: null, series: result.data }
+      : { status: "error", errorCode: result.error.code, series: null };
+    renderAppPreservingDrafts(container, latest);
+  } finally {
+    activeEarnedValuePeriodSeriesInflight.delete(key);
+  }
+}
+
 /** The name the server already gave us for this project, from record or session list. */
 function activeProjectLabel(projectId: string): string {
   if (activeProjectSummary && activeProjectSummaryProjectId === projectId && activeProjectSummary.name) {
@@ -4885,6 +7791,10 @@ function renderBootstrapState(
     // The server confirmed this context, so it is safe to remember it and to
     // reopen the same project and menu after a refresh.
     currentBootstrap = bootstrap;
+    // The Projects register can be right-clicked before anything else in the session
+    // happens, so pp.24-25's menu answers are read as soon as the server confirms the context.
+    void prefetchScenarioMenuStates();
+    void prefetchScenarioSourceLinks(container);
     activeWorkspaceUserId = state.userId;
     activeWorkspaceRoles = state.roles;
     if (!state.sharedReference) {
@@ -4895,6 +7805,11 @@ function renderBootstrapState(
     if (activeCostAccountsProjectId !== state.context.project_id) {
       activeCostAccounts = [];
       activeCostAccountsProjectId = null;
+    }
+    if (activeResourceDictionaryProjectId !== state.context.project_id) {
+      activeResourceDictionary = [];
+      activeResourceDictionaryProjectId = null;
+      activeResourceDictionaryError = null;
     }
     if (activeProjectDataDateProjectId !== state.context.project_id) {
       activeProjectDataDate = null;
@@ -4911,6 +7826,14 @@ function renderBootstrapState(
       activeAssignmentPeriodsStatus = "loaded";
       activeAssignmentPeriodsError = null;
     }
+    if (
+      activeEarnedValuePeriodSeriesProjectId !== null
+      && activeEarnedValuePeriodSeriesProjectId !== state.context.project_id
+    ) {
+      activeEarnedValuePeriodSeries = DISABLED_EVM_PERIOD_SERIES;
+      activeEarnedValuePeriodSeriesKey = null;
+      activeEarnedValuePeriodSeriesProjectId = null;
+    }
     // A project transition discards the previous project's unsaved overlay:
     // it is bound to the old context and must not be saved against the new one.
     container.querySelector<HTMLElement>("[data-project-settings-panel]")?.remove();
@@ -4920,7 +7843,10 @@ function renderBootstrapState(
     renderApp(container, applyRememberedMenu(state.workspace));
     void loadActiveProjectSummary(container, bootstrap, state.context.project_id);
     void loadActiveCostAccounts(container, bootstrap, state.context.project_id);
+    void loadActiveResourceDictionary(container, state.context);
+    void loadActiveExternalApplications(container, state.context);
     void loadActiveProjectDataDate(container, state.context);
+    void loadActiveActivityDurationDefault(container, state.context);
     void loadActiveProjectBaseline(container, state.context);
     void loadActiveAssignmentPeriods(container, state.context);
     return;
@@ -5365,6 +8291,15 @@ function publicHomeHref(): string {
   return path || "/";
 }
 
+/**
+ * Documentation page for one interface language. The public site publishes English
+ * at the site root and every other locale under its language prefix, so the
+ * workspace links the copy that actually exists instead of a missing path.
+ */
+function documentationHref(locale: string): string {
+  return locale && locale !== "en" ? `/${locale}/documentation/` : "/documentation/";
+}
+
 function createProjectId(): string {
   try {
     if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
@@ -5449,6 +8384,7 @@ async function boot(): Promise<void> {
     p6PresentationLoader: (state, context) =>
       loadP6Presentation(state, new FetchApiTransport(window.location.origin), context),
     preferredProjectIdForUser: (userId) => readWorkspaceProjectPreference(userId),
+    defaultProjectIdForUser: (userId) => readDefaultProject(userId),
     projectTabsForUser: (userId) => readProjectTabs(userId),
     rememberProjectTabsForUser: (userId, state) => rememberProjectTabs(userId, state),
   });

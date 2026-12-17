@@ -1,0 +1,181 @@
+=== 06:00:21 en:redo-K025-K030 busy=0 ===
+Help register: 136 rows, 22 direct combos, 114 hot keys, Alt menu letters: f,e,v,p,n,t,a,h
+  SKIP_BUILD=1 -> measuring the existing bundle (not a fresh-product run)
+starting isolated preview runtime (fresh SQLite, own port) ...
+runtime http://127.0.0.1:49219
+  booted: locale=fa/rtl rows=14
+--- phase en ---
+  locale pinned: en -> doc en/ltr
+  forced redo (K025,K026,K027,K028,K029,K030) -> menu model and item dumps re-read
+  top-level menus: workspace(f) edit(e) view(v) project(p) organization(o) tools(t) help(h)
+  menu items read: 127 across 7 menus, 15 submenu rows
+  K025 Alt-E, I, R (Resources) -> EXECUTED_SUBMENUOPENEDITASSIGN nested=NESTED_BOUND_DISABLED/EXECUTED_ACTIVE-WINDOW
+  K026 Alt-E, I, L (Resources by Role) -> EXECUTED_SUBMENUOPENEDITASSIGN nested=NESTED_LETTER_UNBOUND/EXECUTED_SUBMENU-OPEN:EDITASSIGN
+  K027 Alt-E, I, O (Roles) -> EXECUTED_SUBMENUOPENEDITASSIGN nested=NESTED_BOUND/EXECUTED_ACTIVE-WINDOW
+  K028 Alt-E, I, C (Activity Codes) -> EXECUTED_SUBMENUOPENEDITASSIGN nested=NESTED_BOUND/EXECUTED_ACTIVE-WINDOW
+  K029 Alt-E, I, P (Predecessors) -> EXECUTED_SUBMENUOPENEDITASSIGN nested=NESTED_BOUND_DISABLED/EXECUTED_DRAWER-OPEN:TOOLS
+  K030 Alt-E, I, S (Successors) -> EXECUTED_SUBMENUOPENEDITASSIGN nested=NESTED_BOUND_DISABLED/EXECUTED_DRAWER-OPEN:TOOLS
+  administrator locale re-pinned: en -> en/ltr
+  project administrator menus: workspace(f) edit(e) view(v) project(p) organization(o) tools(t) administration(a) help(h)
+  en phase: menus 15, sequences 114, rows 114/114
+done -> C:\Users\SAAM FF\Documents\Qoder\2026-12-01\23d99f44\repo\apps\web\e2e\artifacts\stage34
+    en:redo-K025-K030 exit=0
+=== 06:02:43 search:default:c1 busy=0 ===
+Help register: 136 rows, 22 direct combos, 114 hot keys, Alt menu letters: f,e,v,p,n,t,a,h
+  SKIP_BUILD=1 -> measuring the existing bundle (not a fresh-product run)
+starting isolated preview runtime (fresh SQLite, own port) ...
+runtime http://127.0.0.1:49275
+  booted: locale=fa/rtl rows=14
+--- phase search ---
+  pass default-c1: fresh=fa switch=- now=fa
+  [default-c1] "save" -> 1: save-layout
+  [default-c1] "ذخیره" -> 1: save-layout
+  [default-c1] "ctrl+s" -> 1: save-layout
+  [default-c1] "Ctrl+S" -> 1: save-layout
+  [default-c1] "f9" -> 2: schedule, schedule-options
+  [default-c1] "schedule" -> 3: window.schedule, schedule, schedule-options
+  [default-c1] "زمان" -> 2: schedule, schedule-options
+done -> C:\Users\SAAM FF\Documents\Qoder\2026-12-01\23d99f44\repo\apps\web\e2e\artifacts\stage34
+    search:default:c1 exit=0
+=== 06:03:16 search:default:c2 busy=0 ===
+Help register: 136 rows, 22 direct combos, 114 hot keys, Alt menu letters: f,e,v,p,n,t,a,h
+  SKIP_BUILD=1 -> measuring the existing bundle (not a fresh-product run)
+starting isolated preview runtime (fresh SQLite, own port) ...
+runtime http://127.0.0.1:49415
+  booted: locale=fa/rtl rows=14
+--- phase search ---
+  pass default-c2: fresh=fa switch=- now=fa
+  [default-c2] "layout" -> 3: save-layout, undo, redo
+  [default-c2] "چیدمان" -> 3: save-layout, undo, redo
+  [default-c2] "print" -> 1: print
+  [default-c2] "چاپ" -> 1: print
+  [default-c2] "find" -> 2: find, find-next
+  [default-c2] "یافتن" -> 2: find, find-next
+done -> C:\Users\SAAM FF\Documents\Qoder\2026-12-01\23d99f44\repo\apps\web\e2e\artifacts\stage34
+    search:default:c2 exit=0
+=== 06:03:48 search:en:c1 busy=0 ===
+Help register: 136 rows, 22 direct combos, 114 hot keys, Alt menu letters: f,e,v,p,n,t,a,h
+  SKIP_BUILD=1 -> measuring the existing bundle (not a fresh-product run)
+starting isolated preview runtime (fresh SQLite, own port) ...
+runtime http://127.0.0.1:49553
+  booted: locale=fa/rtl rows=14
+--- phase search ---
+  pass en-c1: fresh=fa switch=en now=en
+  [en-c1] "save" -> 1: save-layout
+  [en-c1] "ذخیره" -> 1: save-layout
+  [en-c1] "ctrl+s" -> 1: save-layout
+  [en-c1] "Ctrl+S" -> 1: save-layout
+  [en-c1] "f9" -> 2: schedule, schedule-options
+  [en-c1] "schedule" -> 3: window.schedule, schedule, schedule-options
+  [en-c1] "زمان" -> 2: schedule, schedule-options
+done -> C:\Users\SAAM FF\Documents\Qoder\2026-12-01\23d99f44\repo\apps\web\e2e\artifacts\stage34
+    search:en:c1 exit=0
+=== 06:04:26 search:en:c2 busy=0 ===
+Help register: 136 rows, 22 direct combos, 114 hot keys, Alt menu letters: f,e,v,p,n,t,a,h
+  SKIP_BUILD=1 -> measuring the existing bundle (not a fresh-product run)
+starting isolated preview runtime (fresh SQLite, own port) ...
+runtime http://127.0.0.1:49723
+  booted: locale=fa/rtl rows=14
+--- phase search ---
+  pass en-c2: fresh=fa switch=en now=en
+  [en-c2] "layout" -> 3: save-layout, undo, redo
+  [en-c2] "چیدمان" -> 3: save-layout, undo, redo
+  [en-c2] "print" -> 1: print
+  [en-c2] "چاپ" -> 1: print
+  [en-c2] "find" -> 2: find, find-next
+  [en-c2] "یافتن" -> 2: find, find-next
+done -> C:\Users\SAAM FF\Documents\Qoder\2026-12-01\23d99f44\repo\apps\web\e2e\artifacts\stage34
+    search:en:c2 exit=0
+=== 06:04:59 search:en-reload:c1 busy=0 ===
+Help register: 136 rows, 22 direct combos, 114 hot keys, Alt menu letters: f,e,v,p,n,t,a,h
+  SKIP_BUILD=1 -> measuring the existing bundle (not a fresh-product run)
+starting isolated preview runtime (fresh SQLite, own port) ...
+runtime http://127.0.0.1:49881
+  booted: locale=fa/rtl rows=14
+--- phase search ---
+  pass en-reload-c1: fresh=fa switch=en now=en
+  [en-reload-c1] "save" -> 1: save-layout
+  [en-reload-c1] "ذخیره" -> 1: save-layout
+  [en-reload-c1] "ctrl+s" -> 1: save-layout
+  [en-reload-c1] "Ctrl+S" -> 1: save-layout
+  [en-reload-c1] "f9" -> 2: schedule, schedule-options
+  [en-reload-c1] "schedule" -> 3: window.schedule, schedule, schedule-options
+  [en-reload-c1] "زمان" -> 2: schedule, schedule-options
+done -> C:\Users\SAAM FF\Documents\Qoder\2026-12-01\23d99f44\repo\apps\web\e2e\artifacts\stage34
+    search:en-reload:c1 exit=0
+=== 06:05:38 search:en-reload:c2 busy=0 ===
+Help register: 136 rows, 22 direct combos, 114 hot keys, Alt menu letters: f,e,v,p,n,t,a,h
+  SKIP_BUILD=1 -> measuring the existing bundle (not a fresh-product run)
+starting isolated preview runtime (fresh SQLite, own port) ...
+runtime http://127.0.0.1:50112
+  booted: locale=fa/rtl rows=14
+--- phase search ---
+  pass en-reload-c2: fresh=fa switch=en now=en
+  [en-reload-c2] "layout" -> 3: save-layout, undo, redo
+  [en-reload-c2] "چیدمان" -> 3: save-layout, undo, redo
+  [en-reload-c2] "print" -> 1: print
+  [en-reload-c2] "چاپ" -> 1: print
+  [en-reload-c2] "find" -> 2: find, find-next
+  [en-reload-c2] "یافتن" -> 2: find, find-next
+done -> C:\Users\SAAM FF\Documents\Qoder\2026-12-01\23d99f44\repo\apps\web\e2e\artifacts\stage34
+    search:en-reload:c2 exit=0
+=== 06:06:14 search:fa-reload:c1 busy=0 ===
+Help register: 136 rows, 22 direct combos, 114 hot keys, Alt menu letters: f,e,v,p,n,t,a,h
+  SKIP_BUILD=1 -> measuring the existing bundle (not a fresh-product run)
+starting isolated preview runtime (fresh SQLite, own port) ...
+runtime http://127.0.0.1:50318
+  booted: locale=fa/rtl rows=14
+--- phase search ---
+  pass fa-reload-c1: fresh=fa switch=fa now=fa
+  [fa-reload-c1] "save" -> 1: save-layout
+  [fa-reload-c1] "ذخیره" -> 1: save-layout
+  [fa-reload-c1] "ctrl+s" -> 1: save-layout
+  [fa-reload-c1] "Ctrl+S" -> 1: save-layout
+  [fa-reload-c1] "f9" -> 2: schedule, schedule-options
+  [fa-reload-c1] "schedule" -> 3: window.schedule, schedule, schedule-options
+  [fa-reload-c1] "زمان" -> 2: schedule, schedule-options
+done -> C:\Users\SAAM FF\Documents\Qoder\2026-12-01\23d99f44\repo\apps\web\e2e\artifacts\stage34
+    search:fa-reload:c1 exit=0
+=== 06:06:50 search:fa-reload:c2 busy=0 ===
+Help register: 136 rows, 22 direct combos, 114 hot keys, Alt menu letters: f,e,v,p,n,t,a,h
+  SKIP_BUILD=1 -> measuring the existing bundle (not a fresh-product run)
+starting isolated preview runtime (fresh SQLite, own port) ...
+runtime http://127.0.0.1:50525
+  booted: locale=fa/rtl rows=14
+--- phase search ---
+  pass fa-reload-c2: fresh=fa switch=fa now=fa
+  [fa-reload-c2] "layout" -> 3: save-layout, undo, redo
+  [fa-reload-c2] "چیدمان" -> 3: save-layout, undo, redo
+  [fa-reload-c2] "print" -> 1: print
+  [fa-reload-c2] "چاپ" -> 1: print
+  [fa-reload-c2] "find" -> 2: find, find-next
+  [fa-reload-c2] "یافتن" -> 2: find, find-next
+done -> C:\Users\SAAM FF\Documents\Qoder\2026-12-01\23d99f44\repo\apps\web\e2e\artifacts\stage34
+    search:fa-reload:c2 exit=0
+=== 06:07:37 spec:context-menus-v26 ===
+    spec:context-menus-v26 exit=1
+=== 06:08:46 spec:register-context-menus-v26 ===
+    spec:register-context-menus-v26 exit=0
+=== 06:09:54 FINISHED ===
+assign-cascade.json
+boot-state.json
+en-DONE.json
+en-cascades.json
+runtime.json
+search-default-c1.json
+search-default-c1.tsv
+search-default-c2.json
+search-default-c2.tsv
+search-en-c1.json
+search-en-c1.tsv
+search-en-c2.json
+search-en-c2.tsv
+search-en-reload-c1.json
+search-en-reload-c1.tsv
+search-en-reload-c2.json
+search-en-reload-c2.tsv
+search-fa-reload-c1.json
+search-fa-reload-c1.tsv
+search-fa-reload-c2.json
+search-fa-reload-c2.tsv
+summary.json

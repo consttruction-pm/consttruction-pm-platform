@@ -126,6 +126,7 @@ class DocumentRecord:
     storage_ref: str
     content_hash: str
     linked_entity_refs: tuple[str, ...] = ()
+    deliverable: bool = False
 
     def validate(self) -> None:
         for name, value in (
@@ -146,6 +147,8 @@ class DocumentRecord:
             raise ValueError("INVALID_DOCUMENT_LINKED_ENTITY_REFS")
         if not all(isinstance(ref, str) and ref.strip() for ref in self.linked_entity_refs):
             raise ValueError("INVALID_DOCUMENT_LINKED_ENTITY_REF")
+        if not isinstance(self.deliverable, bool):
+            raise ValueError("INVALID_DOCUMENT_DELIVERABLE_FLAG")
         if not self.content_hash.startswith("sha256:") or len(self.content_hash) != 71:
             raise ValueError("INVALID_DOCUMENT_CONTENT_HASH")
 
@@ -160,6 +163,7 @@ class DocumentRecord:
             "storage_ref": self.storage_ref,
             "content_hash": self.content_hash,
             "linked_entity_refs": list(self.linked_entity_refs),
+            "deliverable": self.deliverable,
         }
 
 
@@ -200,12 +204,17 @@ def _escape_like(value: str) -> str:
 
 
 def _validate_document_filters(
-    resource_type: str | None, status: str | None, search: str | None
+    resource_type: str | None,
+    status: str | None,
+    search: str | None,
+    deliverable: bool | None = None,
 ) -> None:
     if resource_type is not None and resource_type not in DOCUMENT_TYPES:
         raise ValueError("INVALID_DOCUMENT_RESOURCE_TYPE_FILTER")
     if status is not None and status not in DOCUMENT_STATUSES:
         raise ValueError("INVALID_DOCUMENT_STATUS_FILTER")
+    if deliverable is not None and not isinstance(deliverable, bool):
+        raise ValueError("INVALID_DOCUMENT_DELIVERABLE_FILTER")
     if search is not None and (not isinstance(search, str) or not search.strip()):
         raise ValueError("INVALID_DOCUMENT_SEARCH_FILTER")
     if search is not None and len(search) > MAX_DOCUMENT_SEARCH_LENGTH:
@@ -234,6 +243,7 @@ class DocumentStore(Protocol):
         resource_type: str | None = None,
         status: str | None = None,
         search: str | None = None,
+        deliverable: bool | None = None,
         limit: int = DEFAULT_DOCUMENT_PAGE_SIZE,
     ) -> tuple[StoredDocument, ...]: ...
 
@@ -360,9 +370,10 @@ class PostgresDocumentStore:
         resource_type: str | None = None,
         status: str | None = None,
         search: str | None = None,
+        deliverable: bool | None = None,
         limit: int = DEFAULT_DOCUMENT_PAGE_SIZE,
     ) -> tuple[StoredDocument, ...]:
-        _validate_document_filters(resource_type, status, search)
+        _validate_document_filters(resource_type, status, search, deliverable)
         _validate_page_limit(limit)
         query = (
             "SELECT document_json, revision FROM project_documents "
@@ -375,6 +386,13 @@ class PostgresDocumentStore:
         if status is not None:
             query += " AND document_json::json->>'status'=%s"
             params.append(status)
+        if deliverable is not None:
+            # Records written before the Deliverable flag carry no key at all; Help's
+            # checkbox is off by default, so an absent key reads as not a deliverable.
+            query += (
+                " AND COALESCE((document_json::json->>'deliverable')::boolean, FALSE)=%s"
+            )
+            params.append(deliverable)
         if search is not None:
             query += " AND (LOWER(document_id) LIKE %s ESCAPE '\\' OR LOWER(document_json::json->>'title') LIKE %s ESCAPE '\\')"
             needle = f"%{_escape_like(search.lower())}%"
@@ -536,6 +554,7 @@ class PostgresDocumentStore:
             storage_ref=data["storage_ref"],
             content_hash=data["content_hash"],
             linked_entity_refs=tuple(data.get("linked_entity_refs", ())),
+            deliverable=bool(data.get("deliverable", False)),
         )
 
 
@@ -645,9 +664,10 @@ class SQLiteDocumentStore:
         resource_type: str | None = None,
         status: str | None = None,
         search: str | None = None,
+        deliverable: bool | None = None,
         limit: int = DEFAULT_DOCUMENT_PAGE_SIZE,
     ) -> tuple[StoredDocument, ...]:
-        _validate_document_filters(resource_type, status, search)
+        _validate_document_filters(resource_type, status, search, deliverable)
         _validate_page_limit(limit)
         query = (
             "SELECT document_json, revision FROM project_documents "
@@ -660,6 +680,11 @@ class SQLiteDocumentStore:
         if status is not None:
             query += " AND json_extract(document_json, '$.status')=?"
             params.append(status)
+        if deliverable is not None:
+            # Same reading as the Postgres predicate: json_extract gives 1/0 for a
+            # stored boolean and NULL for a pre-flag record, which is not a deliverable.
+            query += " AND COALESCE(json_extract(document_json, '$.deliverable'), 0)=?"
+            params.append(1 if deliverable else 0)
         if search is not None:
             query += " AND (LOWER(document_id) LIKE ? ESCAPE '\\' OR LOWER(json_extract(document_json, '$.title')) LIKE ? ESCAPE '\\')"
             needle = f"%{_escape_like(search.lower())}%"
@@ -820,6 +845,7 @@ class SQLiteDocumentStore:
             storage_ref=data["storage_ref"],
             content_hash=data["content_hash"],
             linked_entity_refs=tuple(data.get("linked_entity_refs", ())),
+            deliverable=bool(data.get("deliverable", False)),
         )
 
 

@@ -1,0 +1,108 @@
+=== merge 5 legs, head 110585187d58e8b73d0196bb5811024a963ef759 tree 009dd54bea4a93a3ca9e5e5b07711e27a989febd ===
+started=2026-12-16T20:22:16Z
+merged_main=98d224a50 (docs(v26-ledger): name the 29 evidence bundles no requirement row pointed at (#2495))
+code_main=de89f2420 (feat(deployment): step 55 owns the two out-of-registry summarize registers (main claimed 53, then 54, while this PR waited) (#2481))
+merge_base=72547d6480980cf60ff8f769c14ca6933aef37f8
+merge_commit=0529ba6fc parents=39561ffd3 98d224a50 subject=Merge origin/main (98d224a50) into tools/tools-005-summary-service: #2481 keeps step 55, this unit moves to 56 and 57
+pin_check=first parent 39561ffd3 (branch head before merge 5), second parent 98d224a50 (main as merged)
+newest_merge_at_head=afae6502f subject=Merge origin/main (59a3d1a29) into tools/tools-005-summary-service: docs-only, no registry collision (merge 6, deliberately not this leg's subject)
+
+--- prediction versus what the merge produced ---
+predicted_tree=93ae3444cba7fb32c5ff03398b33b2785ab189bf predicted_conflicted_paths=12 predicted_conflict_messages=12
+actual_tree=1fa7007316d8a1bf3a55fed44d9d034150fee46c (differs by construction: the predicted tree still
+  carries conflict markers, this one carries the authored resolutions)
+conflict_hunks_in_the_merged_checkout=24 across 12 paths
+resolved_by_this_unit=12 python paths (src/construction_pm/deployment/migrations.py + 11 tests/test_migrations_*.py),
+  authored in tools/resolve-merge5.mjs: every block is guarded by a string that must appear in it, and the
+  script refuses rather than guessing. Its --sweep pass then reached the places git merged silently:
+  main's PRODUCTION_STEPS[-1].name claim in tests/test_migrations_ai_action_idempotency.py, that file's
+  _PENDING_NAMES list, and 10 files whose prose named steps 55/56.
+second_line_repair=tools/fix-store-registry-tests.mjs converts three tail claims in tests/test_migrations_summarize_store.py
+  (#2481's own file) into slot claims; the register at step 55, its DDL, its checksum and its revision are
+  byte-identical to main, and its header already states that the slot number is a shared ledger position.
+instrument_bug_found_and_fixed=the sweep's version anchor rebuilt _STEP_VERSION = 56 from its optional group
+  alone and wrote _VERSION = 57, which tests/test_migrations_summary_register.py hit as a NameError in two
+  tests; the constant is restored and the anchor echoes the whole line.
+matrix_and_deploy_docs=not conflicted this time; the acceptance matrix carries line 3's #2495 region and this
+  unit's TOOLS-005 row without either side being edited by this script
+
+--- main's side survived ---
+main_paths=105
+main_paths_missing=0
+byte_identical_to_main=17 of those paths differ from main's text
+lines_changed_against_main's_text:
+  added=525 deleted=79 files_with_deletions=13
+deletion_note=every deleted line is a tally or comment naming the old step numbers, the tail assertions in
+  tests/test_migrations_summarize_store.py that described a registry ending at 55, and one docstring word
+  ('the newest version' -> 'it holds its own version'); no summarize-store content main landed is removed
+
+--- the registry on the merged tree ---
+steps=57 contiguous=True
+tail=53:external-application-dictionary, 54:ai-coaching-session-store, 55:summarize-store-registers, 56:project-administration-summarize-periods, 57:project-summary-register
+  external-application-dictionary: count=1 at [53]
+  ai-coaching-session-store: count=1 at [54]
+  summarize-store-registers: count=1 at [55]
+  project-administration-summarize-periods: count=1 at [56]
+  project-summary-register: count=1 at [57]
+validate_registry_returns_all=True
+markers_in_tracked_files=0
+
+--- the migration families on the merged tree (no DSN, so the live half skips) ---
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+78 passed, 45 skipped, 9464 deselected, 5 warnings in 48.03s
+MIGRATIONS_LEG_EXIT=0
+
+--- carry: does the suite that ran on 372080f4f4061c56fdf6fbe5d2dbf041b3bb1123 speak for this tree? ---
+paths=335 blocking=0 code_same=false client_identical=false verdict=CARRY_REFUSED -> C:/Users/SAAM FF/Documents/GitHub/cubi-util002c/docs/workspace/evidence/tools005-summary-periods-2026-12-16/gates/tools005-merge5-carry.txt
+carry_exit=0
+code_or_test_paths_changed=47
+classifier_scope=the read test matches path literals, so it is decisive for data files a leg would open by name; a python module reached by `import` is caught by code_or_test_paths_changed, not by the literal match, and a CARRY_ALLOWED verdict therefore rests on no code, test or client path having changed at all
+client_tree_before=d426290ce35f7c97625fd192d2d81a6e0894609a client_tree_after=add35abf7d78f3005e185293cb6b9d58ec9a92ba client_identical=false
+
+--- client bytes: the witness chain ---
+apps_web_src_tree_run08_head=af838b5628c9f32a55dc533f5d1d7071e946ac60
+apps_web_src_tree_head=a1cedcfee5c35dddbeccbe7cb5f0281b624a14ff
+cb37_client_commit_landed_under_this_branch=eb71f9b38 CB-37: a reopened dialog answers the read it just triggered (#2484)
+dist_digest_merge4_build=370134c40a5bd20f2d562886b553e7ac5ae40873c9e1e298a4d90f6eb8e05ca9
+dist_digest_merge5_build=adc18fe21089f05aae7ca725231e39e0ad6284ce9b5152ee3dfdb21c81ea8e7f
+run08_witnessed_digest=370134c40a5bd20f2d562886b553e7ac5ae40873c9e1e298a4d90f6eb8e05ca9
+run09_served_bundle_sha256=adc18fe21089f05aae7ca725231e39e0ad6284ce9b5152ee3dfdb21c81ea8e7f
+run09_served_styles_sha256=c488e6672196f17d607e4bb3bd9a3ab2ac87505d4903f66ce903059750b31dc0 styles_disk_sha256=c488e6672196f17d607e4bb3bd9a3ab2ac87505d4903f66ce903059750b31dc0
+
+--- generated artifacts on the merged tree ---
+CHECK OK: 26 shortcut rows match DESKTOP_SHORTCUTS.
+SHORTCUT_CHECK_EXIT=0
+toolbar parity matches the register: 139 Help rows, 139 verdicts.
+TOOLBAR_CHECK_EXIT=0
+coverage ledger matches its inputs: 974 Help topics.
+MATRIX_CHECK_EXIT=0
+
+--- citations on the merged tree ---
+citations_checked=41 problems=0
+CITATIONS_EXIT=0
+
+--- step prose: does any live comment name a step that has since moved? ---
+selftest_registry_step_for_summary_register=57
+selftest_mutant_digit=55
+selftest_direct_caught=yes
+selftest_split_label_caught=yes (1 hit(s) from the wrapped form)
+selftest=pass
+PROSE_SELFTEST_EXIT=0
+step_prose_audit files=1563 labels=7 registry_steps=57 stale=0
+PROSE_AUDIT_EXIT=0
+
+finished=2026-12-16T20:26:24Z
+leg_exit=0
+tools005-merge5-checks.txt: bound to 110585187 window=2026-12-16T20:11:56.171Z delta_in_window=0
+nd_source=tools005-merge5-checks.txt.done mtime (written by the runner at leg end)
+attribution_appended_utc=2026-12-16T20:26:27.578Z (this line only; it does not alter the leg)
+bound_head=110585187
+bound_head_full=110585187d58e8b73d0196bb5811024a963ef759
+bound_tree=009dd54bea4a93a3ca9e5e5b07711e27a989febd
+head_committed_at=2026-12-16T23:51:58+03:30
+head_reflog_newest_entry=110585187 HEAD@{2026-12-16 23:51:58 +0330}: commit: TOOLS-005: fix the carry writer's doubled path and pin mer
+head_reflog_entries_after_this_commit=0
+tracked_files_differing_from_HEAD_at_bind=none
+tracked_changes_inside_this_window=none
+window_delta=none; the leg ran on exactly the bound tree

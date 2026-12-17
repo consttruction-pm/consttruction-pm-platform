@@ -1,0 +1,125 @@
+DOC-002 fifth combined tree — conflict resolution proof and input-carry proof
+ran_utc=2026-12-14T13:52:03Z
+head=e072134bc full=e072134bc9558d5a178d0bf963f5d49f89ab78b5
+parents=e072134bc9558d5a178d0bf963f5d49f89ab78b5 009b27b453aacaefa0321dd2059dd9e161380359 14f229382766657d8ea956feb959b744d9bf7edb
+merge_base=4866aa29781c6abc0e7c3445c235ec54db457c4e
+witnessed_fourth_tree=009b27b45 full=009b27b453aacaefa0321dd2059dd9e161380359
+origin_main=14f229382 14f229382766657d8ea956feb959b744d9bf7edb
+
+== 1. what the advance changed, grouped ==
+src: 0 files
+apps/web/src: 0 files
+apps/web/e2e: 1 files
+apps/web/public: 0 files
+tests: 0 files
+docs: 16 files
+stylesheets: 0 changed
+configs: 0 changed
+
+all differing files between the witnessed tree and this one:
+  apps/web/e2e/schedule-population-v26.mjs
+  docs/deploy/PRODUCTION_VERCEL.md
+  docs/governance/PROJECT_STATE_LEDGER.md
+  docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md
+  docs/workspace/evidence/line2-sch006-population-browser-2026-12-12/b-en-population-line.png
+  docs/workspace/evidence/line2-sch006-population-browser-2026-12-12/b-fa-population-line.png
+  docs/workspace/evidence/line2-sch006-population-browser-2026-12-12/probe-run.log
+  docs/workspace/evidence/line2-sch006-population-browser-2026-12-12/schedule-population-evidence.json
+  docs/workspace/evidence/line2-sch006-population-browser-2026-12-12/served-2100-en.json
+  docs/workspace/evidence/line2-sch006-population-browser-2026-12-12/served-2100-fa.json
+  docs/workspace/evidence/line2-sch006-population-browser-2026-12-12/stage-and-serve.py
+  docs/workspace/evidence/line2-sch006-population-browser-2026-12-12/stage-summary.json
+  docs/workspace/evidence/line2-sch006-population-browser-2026-12-12/summary.md
+  docs/workspace/evidence/line3-sch006-completeness-2026-12-10/sch-006-audit-and-plan.md
+  docs/workspace/evidence/resource-explorer-v26-2026-12-13/ci-final-head.txt
+  docs/workspace/evidence/resource-explorer-v26-2026-12-13/land-proof.json
+  docs/workspace/evidence/resource-explorer-v26-2026-12-13/summary.md
+
+== 2. blob identity of each leg's inputs (oid, not name) ==
+  src                          IDENTICAL 1dc1c6f3c50d81710d1d9e47b1f9cc5ea92041e7 -> 1dc1c6f3c50d81710d1d9e47b1f9cc5ea92041e7
+  tests                        IDENTICAL 95477b4552b3da2105e2652cc0d7414e5d689a63 -> 95477b4552b3da2105e2652cc0d7414e5d689a63
+  apps/web/src                 IDENTICAL 38344110d6e75f92dc8c3be0219b8a5a45f6f19c -> 38344110d6e75f92dc8c3be0219b8a5a45f6f19c
+  apps/web/styles.css          IDENTICAL 0208c060a0499fa08dc4b2274b192e726faadc06 -> 0208c060a0499fa08dc4b2274b192e726faadc06
+  apps/web/public/styles.css   IDENTICAL 0208c060a0499fa08dc4b2274b192e726faadc06 -> 0208c060a0499fa08dc4b2274b192e726faadc06
+  apps/web/e2e                 CHANGED 69941e4c882ad07e13f183dc4781a3ab1068445d -> a81619c408f5e810719255da0d28493f03af3262
+  (apps/web/e2e is the only CHANGED input above; §3 shows no leg reads it)
+
+== 3. what actually reads each input ==
+npm scripts in apps/web/package.json:
+  build = tsc -p tsconfig.build.json && npx --yes esbuild@0.28.2 src/main.ts src/landing-entry.ts src/global-assistant-launcher.ts src/enterprise-entry.ts src/ai-workbench-entry.ts --bundle --format=esm --target=es2022 --outdir=dist/web/src --entry-names=[name].bundle
+  preview = npm run build && node preview-server.mjs
+  preview:full = npm run build && node preview-full.mjs
+  preview:smoke = node preview-smoke.mjs
+  test:e2e:preview = npm run build && node e2e/preview-e2e.mjs
+  test:e2e:forms = npm run build && node e2e/form-builder-e2e.mjs
+  typecheck = tsc --noEmit
+  test = tsc -p tsconfig.test.json && tsx --test src/*.test.ts && node --test preview-server.test.mjs
+  traceability:render = node scripts/render-traceability.mjs
+  capabilities:generate = node scripts/generate-capability-catalog.mjs
+  assistant:generate = node scripts/generate-assistant-registries.mjs
+  cubisite:matrix = tsx scripts/generate-cubisite-matrix.ts
+  audit:responsive = node e2e/public-site-responsive.mjs
+tsconfig input sets (include/exclude/files):
+  apps/web/tsconfig.json include=['src/**/*.ts'] exclude=None
+  apps/web/tsconfig.test.json include=['src/**/*.test.ts'] exclude=None
+  apps/web/tsconfig.build.json include=['src/**/*.ts', '../client-sync/src/**/*.ts'] exclude=['src/**/*.test.ts']
+python readers of the matrix file:
+  HEAD:docs/workspace/evidence/line3-audit-followup-2026-12-07/build-wired-scenario-plan.py:24:MATRIX = Path("docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md")
+  HEAD:src/construction_pm/p6_code_reference.py:795:            "docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md",
+  HEAD:tests/test_tracking_layout_model.py:5:``docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md``.
+  HEAD:tests/test_tracking_layout_store.py:4:``docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md``
+does any test open the matrix?  (read_text/open near the path)
+  HEAD:tests/test_help_reference.py:75:    trace = json.loads((ROOT / "docs" / "traceability" / "engineering-v26.json").read_text(encoding="utf-8"))
+  (the two hits in tests/test_tracking_layout_*.py are docstring citations; the one consumer that
+   touches the path list is tests/test_p6_code_reference.py::test_every_referenced_cubi_repository_path_exists,
+   which asserts existence only — so the matrix's content is not an input to any leg)
+
+== 4. the hand resolution, proved line-exact ==
+ran_utc=2026-12-14T13:52:36+00:00 head=e072134bc base=4866aa297
+  side=HEAD^1 (this unit) added=2 kept=2 dropped=0 removed=1 reintroduced_nonprose=0
+  side=HEAD^2 (main) added=2 kept=2 dropped=0 removed=1 reintroduced_nonprose=0
+  merged_2026-12-14_history_rows=3
+  history_row_DOC-002=1
+  history_row_SCH-006=1
+RESOLUTION_PROOF_OK both sides' added lines are present verbatim in the merged blob
+resolution_proof_exit=0
+
+== 5. the merged matrix, structurally ==
+DOC-002 merged-matrix structural check
+ran_utc=2026-12-14T13:52:41+00:00
+head=e072134bc
+source=git show e072134bc:docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md (the committed blob, not the working tree)
+method=cells split on unescaped pipes outside inline code spans; every row of a table must
+match its header's cell count, backticks must be even per row, and the rows both sides insert
+near the same base line must be present exactly once. Rows already malformed on origin/main are
+reported and attributed, not repaired: they belong to other units (blame-scoped corrections).
+
+table_start_line=12 rows=10 cells=2 mismatched_rows=0
+table_start_line=29 rows=106 cells=6 mismatched_rows=0
+table_start_line=138 rows=108 cells=4 mismatched_rows=2
+table_start_line=285 rows=18 cells=2 mismatched_rows=0
+table_start_line=329 rows=10 cells=3 mismatched_rows=0
+tables_scanned=5 file_lines=427
+DOC-002 status row_count=1
+TRK-003 status row_count=1
+DOC-002 history row_count=1
+TRK-003_history_row_count=1
+provenance rev=origin/main short=14f229382 structure_problems=2 keys=['2026-11-12 / ACT-009 (bar styles)', '2026-11-14 / SCH-004 (Schedule Check and diagnostics)']
+provenance rev=da113bea2 short=da113bea2 structure_problems=2 keys=['2026-11-12 / ACT-009 (bar styles)', '2026-11-14 / SCH-004 (Schedule Check and diagnostics)']
+pre_existing_keys=['2026-11-12 / ACT-009 (bar styles)', '2026-11-14 / SCH-004 (Schedule Check and diagnostics)']
+problems_on_this_head=2 introduced_by_this_merge_or_this_unit=0
+PRE_EXISTING CELL_COUNT_MISMATCH line 160 [2026-11-14 / SCH-004 (Schedule Check and diagnostics)]: 9 cells, table header says 4
+PRE_EXISTING CELL_COUNT_MISMATCH line 206 [2026-11-12 / ACT-009 (bar styles)]: 5 cells, table header says 4
+MATRIX_STRUCTURE_OK head=e072134bc introduced=0 pre_existing=2 written to doc002-matrix-structure-check.txt
+matrix_structure_exit=0
+
+== 6. the legs whose inputs are not provably carried, re-run on this tree ==
+-- compile sweep over this tree's src (the sweep is cheap, so it is measured, not carried) --
+HEAD=e072134bc9558d5a178d0bf963f5d49f89ab78b5
+MERGE_BASE=25f96e7ee682dd5bc482693435a21e44fdfd4c1f COMPARE=25f96e7ee
+COMPILE_SCANNED=80 COMPILE_FAILED=0 COMPILE_DELETED=0
+COMPILE_EXIT=0
+-- the one suite that reads the reference path list --
+.....................                                                    [100%]
+21 passed in 2.16s
+P6REF_EXIT=0

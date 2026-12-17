@@ -1,0 +1,32 @@
+
+[01] پنجرهٔ Resources منابع ذخیره‌شده و ارجاع‌داده‌شده را با نام مستر، نوع و شمارندهٔ درست نشان می‌دهد
+  captured resources-v26\01-resource-register.png
+  PASS 01. پنجرهٔ Resources منابع ذخیره‌شده و ارجاع‌داده‌شده را با نام مستر، نوع و شمارندهٔ درست نشان می‌دهد
+
+[02] تب General فیلدهای مستر ذخیره‌شده و تجمیع حقایق را از هم جدا نشان می‌دهد
+  captured resources-v26\02-resource-general.png
+  PASS 02. تب General فیلدهای مستر ذخیره‌شده و تجمیع حقایق را از هم جدا نشان می‌دهد
+
+[03] تب Capacity هر دو بازه ظرفیت مؤثر-تاریخ‌دار ذخیره‌شده را نشان می‌دهد
+  captured resources-v26\03-resource-capacity.png
+  PASS 03. تب Capacity هر دو بازه ظرفیت مؤثر-تاریخ‌دار ذخیره‌شده را نشان می‌دهد
+
+[04] تب Rates هر دو نرخ مؤثر-تاریخ‌دار ذخیره‌شده را نشان می‌دهد
+  captured resources-v26\04-resource-rates.png
+  PASS 04. تب Rates هر دو نرخ مؤثر-تاریخ‌دار ذخیره‌شده را نشان می‌دهد
+
+[04b] فرم Rates یک تغییر نرخ مؤثر-تاریخ‌دار را ذخیره می‌کند، نرخ باز را می‌بندد و بازهٔ هم‌پوشان را رد می‌کند
+  captured resources-v26\04b-resource-rate-change.png
+  PASS 04b. فرم Rates یک تغییر نرخ مؤثر-تاریخ‌دار را ذخیره می‌کند، نرخ باز را می‌بندد و بازهٔ هم‌پوشان را رد می‌کند
+
+[05] تب Assignments همان تخصیص‌های ذخیره‌شده را نشان می‌دهد و Refresh ثبت را دوباره از سرور می‌خواند
+  captured resources-v26\05-resource-assignments-refreshed.png
+  PASS 05. تب Assignments همان تخصیص‌های ذخیره‌شده را نشان می‌دهد و Refresh ثبت را دوباره از سرور می‌خواند
+
+[05b] تب Usage تقاضای ذخیره‌شده را با ظرفیت حل‌شدهٔ سرویس برای هر تاریخ مقایسه می‌کند
+  FAIL 05b. تب Usage تقاضای ذخیره‌شده را با ظرفیت حل‌شدهٔ سرویس برای هر تاریخ مقایسه می‌کند
+Error: ASSERTION_FAILED: first usage row ["2026-09-30","16","1,280.00","2","16h/d","day","8","8","Overallocated"]
+    at assert (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/resources-v26.mjs:49:25)
+    at file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/resources-v26.mjs:651:7
+    at async scenario (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/resources-v26.mjs:60:22)
+    at async main (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/resources-v26.mjs:573:5)

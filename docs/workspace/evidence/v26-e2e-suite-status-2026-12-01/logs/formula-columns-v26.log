@@ -1,0 +1,14 @@
+
+[01] A planner sees the authoritative validation form and the save lifecycle
+  captured formula-columns-v26\01-planner-editor.png
+  PASS 01. A planner sees the authoritative validation form and the save lifecycle
+
+[02] Invalid expressions show the authoritative code and a plain-language reason
+  captured formula-columns-v26\02-invalid-expression.png
+  PASS 02. Invalid expressions show the authoritative code and a plain-language reason
+
+[03] A valid expression returns authoritative dependencies and result type
+  FAIL 03. A valid expression returns authoritative dependencies and result type
+Error: ASSERTION_FAILED: unexpected result: عبارت معتبر است activity.actual_finish
+    فیلدهای ارجاع‌شده activity.duration_percent_complete
+    نوع نتیجه double

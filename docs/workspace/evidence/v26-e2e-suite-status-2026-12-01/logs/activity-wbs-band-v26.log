@@ -1,0 +1,7 @@
+
+[01] WBS bands render with code, name and the table-independent defaults
+  captured activity-wbs-band-v26\01-wbs-band-defaults-en-1366.png
+  PASS 01. WBS bands render with code, name and the table-independent defaults
+
+[02] the dialog writes a band font, ink, height and label selection
+  FAIL 02. the dialog writes a band font, ink, height and label selection

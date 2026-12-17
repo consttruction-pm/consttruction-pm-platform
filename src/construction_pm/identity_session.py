@@ -25,6 +25,7 @@ from typing import Any, Mapping, Protocol
 from urllib.parse import quote
 
 from .application.project_lifecycle import AuthenticatedSession
+from .application.authorization import ACCOUNT_PRO_USER
 
 # scrypt parameters. n=2**14 uses 16 MiB and roughly 40 ms per verification on
 # the deployment CPU, which is enough to make offline guessing expensive while
@@ -220,6 +221,16 @@ class IdentityUser:
     must_change_password: bool = False
     last_login_at: datetime | None = None
     username: str = ""
+    # One of pro_user / global_admin / free_user. Empty means the row predates the
+    # column, in which case the type is derived from the stored role tokens until
+    # the migration rewrites it; a registered account is always a Pro User.
+    account_type: str = ""
+
+    @property
+    def effective_account_type(self) -> str:
+        from .application.authorization import account_type_for_roles
+
+        return self.account_type or account_type_for_roles(self.roles)
 
 
 @dataclass(frozen=True)
@@ -232,6 +243,10 @@ class StoredSession:
     last_seen_at: datetime
     expires_at: datetime
     revoked_at: datetime | None = None
+    # Carried from the user row so a project check does not need a second identity
+    # read per request. The account type is the identity of the *person*; the
+    # project grant is read from the membership row every time.
+    account_type: str = ""
 
 
 @dataclass(frozen=True)
@@ -243,6 +258,7 @@ class IssuedSession:
     roles: frozenset[str]
     created_at: datetime
     expires_at: datetime
+    account_type: str = ""
 
 
 class IdentityStore(Protocol):
@@ -368,6 +384,7 @@ class IdentityService:
             created_at=attempted_at,
             last_seen_at=attempted_at,
             expires_at=attempted_at + self._session_ttl,
+            account_type=user.effective_account_type,
         )
         self._store.save_session(session)
         # Opportunistic retention keeps the attempt table bounded without a
@@ -381,6 +398,7 @@ class IdentityService:
             roles=user.roles,
             created_at=attempted_at,
             expires_at=session.expires_at,
+            account_type=user.effective_account_type,
         )
 
     def register(self, username: str, password: str, *, display_name: str = "",
@@ -418,12 +436,14 @@ class IdentityService:
             token_hash=token_hash(token), user_id=user.user_id, tenant_id=user.tenant_id,
             roles=user.roles, created_at=now, last_seen_at=now,
             expires_at=now + self._session_ttl,
+            account_type=user.effective_account_type,
         )
         self._store.save_session(session)
         return IssuedSession(
             token=token, csrf_token=csrf_token(self._csrf_secret, token),
             user_id=user.user_id, tenant_id=user.tenant_id, roles=user.roles,
             created_at=now, expires_at=session.expires_at,
+            account_type=user.effective_account_type,
         )
 
     def change_password(
@@ -468,6 +488,7 @@ class IdentityService:
             created_at=now,
             last_seen_at=now,
             expires_at=now + self._session_ttl,
+            account_type=user.effective_account_type,
         )
         self._store.save_session(stored)
         return IssuedSession(
@@ -478,6 +499,7 @@ class IdentityService:
             roles=user.roles,
             created_at=now,
             expires_at=stored.expires_at,
+            account_type=user.effective_account_type,
         )
 
 
@@ -521,6 +543,7 @@ class IdentityService:
             tenant_id=stored.tenant_id,
             roles=stored.roles,
             expires_at=stored.expires_at,
+            account_type=stored.account_type,
         )
 
     def csrf_for(self, token: str) -> str:
@@ -571,7 +594,7 @@ class _SqlIdentityStore:
         row = self._one(
             "SELECT user_id, tenant_id, email, display_name, roles_json, "
             "password_hash, active, locked_at, expires_at, must_change_password, "
-            f"last_login_at, username FROM identity_users WHERE lower(email)={self.placeholder}",
+            f"last_login_at, username, account_type FROM identity_users WHERE lower(email)={self.placeholder}",
             (email.lower(),),
         )
         return self._user_from_row(row)
@@ -580,7 +603,7 @@ class _SqlIdentityStore:
         row = self._one(
             "SELECT user_id, tenant_id, email, display_name, roles_json, "
             "password_hash, active, locked_at, expires_at, must_change_password, "
-            f"last_login_at, username FROM identity_users WHERE lower(username)={self.placeholder}",
+            f"last_login_at, username, account_type FROM identity_users WHERE lower(username)={self.placeholder}",
             (username.casefold(),),
         )
         return self._user_from_row(row)
@@ -596,7 +619,7 @@ class _SqlIdentityStore:
         row = self._one(
             "SELECT user_id, tenant_id, email, display_name, roles_json, "
             "password_hash, active, locked_at, expires_at, must_change_password, "
-            f"last_login_at, username FROM identity_users WHERE user_id={self.placeholder}",
+            f"last_login_at, username, account_type FROM identity_users WHERE user_id={self.placeholder}",
             (user_id,),
         )
         return self._user_from_row(row)
@@ -621,6 +644,7 @@ class _SqlIdentityStore:
             must_change_password=bool(row[9]),
             last_login_at=_parse_time(row[10]) if row[10] is not None else None,
             username=str(row[11] or "") if len(row) > 11 else "",
+            account_type=str(row[12] or "") if len(row) > 12 else "",
         )
 
     def record_attempt(
@@ -660,9 +684,11 @@ class _SqlIdentityStore:
     def save_session(self, session: StoredSession) -> None:
         self.connection.execute(
             "INSERT INTO identity_sessions "
-            "(token_hash, user_id, tenant_id, roles_json, created_at, last_seen_at, expires_at) "
+            "(token_hash, user_id, tenant_id, roles_json, created_at, last_seen_at, "
+            "expires_at, account_type) "
             f"VALUES ({self.placeholder}, {self.placeholder}, {self.placeholder}, "
-            f"{self.placeholder}, {self.placeholder}, {self.placeholder}, {self.placeholder})",
+            f"{self.placeholder}, {self.placeholder}, {self.placeholder}, "
+            f"{self.placeholder}, {self.placeholder})",
             (
                 session.token_hash,
                 session.user_id,
@@ -671,13 +697,14 @@ class _SqlIdentityStore:
                 session.created_at.isoformat(),
                 session.last_seen_at.isoformat(),
                 session.expires_at.isoformat(),
+                session.account_type,
             ),
         )
 
     def load_session(self, hashed: str, *, now: datetime) -> StoredSession | None:
         row = self._one(
             "SELECT user_id, tenant_id, roles_json, created_at, last_seen_at, "
-            "expires_at, revoked_at FROM identity_sessions "
+            "expires_at, revoked_at, account_type FROM identity_sessions "
             f"WHERE token_hash={self.placeholder}",
             (hashed,),
         )
@@ -695,6 +722,7 @@ class _SqlIdentityStore:
             last_seen_at=_parse_time(row[4]),
             expires_at=_parse_time(row[5]),
             revoked_at=_parse_time(row[6]) if row[6] else None,
+            account_type=str(row[7] or "") if len(row) > 7 else "",
         )
 
     def touch_session(self, hashed: str, *, when: datetime) -> None:
@@ -781,7 +809,8 @@ class SQLiteIdentityStore(_SqlIdentityStore):
                 must_change_password INTEGER NOT NULL DEFAULT 0,
                 last_login_at TEXT,
                 created_at TEXT NOT NULL,
-                password_changed_at TEXT NOT NULL
+                password_changed_at TEXT NOT NULL,
+                account_type TEXT NOT NULL DEFAULT ''
             );
             CREATE UNIQUE INDEX IF NOT EXISTS identity_users_email_unique
                 ON identity_users (lower(email));
@@ -793,7 +822,8 @@ class SQLiteIdentityStore(_SqlIdentityStore):
                 created_at TEXT NOT NULL,
                 last_seen_at TEXT NOT NULL,
                 expires_at TEXT NOT NULL,
-                revoked_at TEXT
+                revoked_at TEXT,
+                account_type TEXT NOT NULL DEFAULT ''
             );
             CREATE INDEX IF NOT EXISTS identity_sessions_user
                 ON identity_sessions (user_id);
@@ -818,6 +848,14 @@ class SQLiteIdentityStore(_SqlIdentityStore):
                 "ALTER TABLE identity_users ADD COLUMN must_change_password INTEGER NOT NULL DEFAULT 0",
             ),
             ("last_login_at", "ALTER TABLE identity_users ADD COLUMN last_login_at TEXT"),
+            # The account type is stored once per person: pro_user, global_admin or
+            # free_user. Existing rows stay empty until the migration classifies
+            # them, and an empty column is derived from the role tokens.
+            (
+                "account_type",
+                "ALTER TABLE identity_users ADD COLUMN account_type "
+                "TEXT NOT NULL DEFAULT ''",
+            ),
         ):
             existing = {
                 info[1]
@@ -829,6 +867,17 @@ class SQLiteIdentityStore(_SqlIdentityStore):
             "CREATE UNIQUE INDEX IF NOT EXISTS identity_users_username_unique "
             "ON identity_users (lower(username)) WHERE username IS NOT NULL"
         )
+        session_columns = {
+            info[1]
+            for info in self.connection.execute(
+                "PRAGMA table_info(identity_sessions)"
+            ).fetchall()
+        }
+        if "account_type" not in session_columns:
+            self.connection.execute(
+                "ALTER TABLE identity_sessions ADD COLUMN account_type "
+                "TEXT NOT NULL DEFAULT ''"
+            )
         self.connection.commit()
 
     def create_registered_user(self, *, user_id: str, tenant_id: str, username: str,
@@ -836,10 +885,11 @@ class SQLiteIdentityStore(_SqlIdentityStore):
         email = f"{username}@accounts.cubi.invalid"
         try:
             self.connection.execute(
-                "INSERT INTO identity_users (user_id, tenant_id, email, display_name, roles_json, password_hash, username, active, created_at, password_changed_at) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?)",
+                "INSERT INTO identity_users (user_id, tenant_id, email, display_name, roles_json, password_hash, username, active, created_at, password_changed_at, account_type) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)",
                 (user_id, tenant_id, email, display_name, '["viewer"]', password_hash,
-                 username, created_at.isoformat(), created_at.isoformat()),
+                 username, created_at.isoformat(), created_at.isoformat(),
+                 ACCOUNT_PRO_USER),
             )
             self.connection.commit()
         except Exception as error:
@@ -847,19 +897,23 @@ class SQLiteIdentityStore(_SqlIdentityStore):
             if "unique" in str(error).lower():
                 raise IdentityError("USERNAME_TAKEN") from None
             raise
+        # A self-registered account is a Pro User: it owns its personal space and
+        # may create its own projects without any organizational membership.
         return IdentityUser(user_id, tenant_id, email, display_name, frozenset({"viewer"}),
-                            password_hash, username=username)
+                            password_hash, username=username,
+                            account_type=ACCOUNT_PRO_USER)
 
     def upsert_user(self, user: IdentityUser) -> None:
         self.connection.execute(
             "INSERT INTO identity_users "
             "(user_id, tenant_id, email, display_name, roles_json, password_hash, username, "
-            "active, created_at, password_changed_at) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), datetime('now')) "
+            "active, created_at, password_changed_at, account_type) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'), ?) "
             "ON CONFLICT(user_id) DO UPDATE SET tenant_id=excluded.tenant_id, "
             "email=excluded.email, display_name=excluded.display_name, "
             "roles_json=excluded.roles_json, password_hash=excluded.password_hash, "
-            "active=excluded.active, username=excluded.username, password_changed_at=datetime('now')",
+            "active=excluded.active, username=excluded.username, "
+            "account_type=excluded.account_type, password_changed_at=datetime('now')",
             (
                 user.user_id,
                 user.tenant_id,
@@ -869,6 +923,7 @@ class SQLiteIdentityStore(_SqlIdentityStore):
                 user.password_hash,
                 user.username or None,
                 1 if user.active else 0,
+                user.account_type,
             ),
         )
         self.connection.commit()
@@ -895,7 +950,8 @@ class PostgresIdentityStore(_SqlIdentityStore):
                 must_change_password BOOLEAN NOT NULL DEFAULT FALSE,
                 last_login_at TIMESTAMPTZ,
                 created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-                password_changed_at TIMESTAMPTZ NOT NULL DEFAULT now()
+                password_changed_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                account_type TEXT NOT NULL DEFAULT ''
             )
             """,
             "CREATE UNIQUE INDEX IF NOT EXISTS identity_users_email_unique "
@@ -909,6 +965,8 @@ class PostgresIdentityStore(_SqlIdentityStore):
             "ALTER TABLE identity_users ADD COLUMN IF NOT EXISTS must_change_password "
             "BOOLEAN NOT NULL DEFAULT FALSE",
             "ALTER TABLE identity_users ADD COLUMN IF NOT EXISTS last_login_at TIMESTAMPTZ",
+            "ALTER TABLE identity_users ADD COLUMN IF NOT EXISTS account_type "
+            "TEXT NOT NULL DEFAULT ''",
             """
             CREATE TABLE IF NOT EXISTS identity_sessions (
                 token_hash TEXT PRIMARY KEY,
@@ -918,9 +976,12 @@ class PostgresIdentityStore(_SqlIdentityStore):
                 created_at TIMESTAMPTZ NOT NULL,
                 last_seen_at TIMESTAMPTZ NOT NULL,
                 expires_at TIMESTAMPTZ NOT NULL,
-                revoked_at TIMESTAMPTZ
+                revoked_at TIMESTAMPTZ,
+                account_type TEXT NOT NULL DEFAULT ''
             )
             """,
+            "ALTER TABLE identity_sessions ADD COLUMN IF NOT EXISTS account_type "
+            "TEXT NOT NULL DEFAULT ''",
             "CREATE INDEX IF NOT EXISTS identity_sessions_user "
             "ON identity_sessions (user_id)",
             "CREATE INDEX IF NOT EXISTS identity_sessions_expiry "
@@ -948,10 +1009,10 @@ class PostgresIdentityStore(_SqlIdentityStore):
         self.connection.execute("SAVEPOINT identity_signup")
         try:
             self.connection.execute(
-                "INSERT INTO identity_users (user_id, tenant_id, email, display_name, roles_json, password_hash, username, active, created_at, password_changed_at) "
-                "VALUES (%s, %s, %s, %s, %s, %s, %s, TRUE, %s, %s)",
+                "INSERT INTO identity_users (user_id, tenant_id, email, display_name, roles_json, password_hash, username, active, created_at, password_changed_at, account_type) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s, TRUE, %s, %s, %s)",
                 (user_id, tenant_id, email, display_name, '["viewer"]', password_hash,
-                 username, created_at, created_at),
+                 username, created_at, created_at, ACCOUNT_PRO_USER),
             )
         except Exception as error:
             self.connection.execute("ROLLBACK TO SAVEPOINT identity_signup")
@@ -960,18 +1021,23 @@ class PostgresIdentityStore(_SqlIdentityStore):
                 raise IdentityError("USERNAME_TAKEN") from None
             raise
         self.connection.execute("RELEASE SAVEPOINT identity_signup")
+        # A self-registered account is a Pro User: it owns its personal space and
+        # may create its own projects without any organizational membership.
         return IdentityUser(user_id, tenant_id, email, display_name, frozenset({"viewer"}),
-                            password_hash, username=username)
+                            password_hash, username=username,
+                            account_type=ACCOUNT_PRO_USER)
 
     def upsert_user(self, user: IdentityUser) -> None:
         self.connection.execute(
             "INSERT INTO identity_users "
-            "(user_id, tenant_id, email, display_name, roles_json, password_hash, username, active) "
-            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s) "
+            "(user_id, tenant_id, email, display_name, roles_json, password_hash, username, "
+            "active, account_type) "
+            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s) "
             "ON CONFLICT(user_id) DO UPDATE SET tenant_id=excluded.tenant_id, "
             "email=excluded.email, display_name=excluded.display_name, "
             "roles_json=excluded.roles_json, password_hash=excluded.password_hash, "
-            "active=excluded.active, username=excluded.username, password_changed_at=now()",
+            "active=excluded.active, username=excluded.username, "
+            "account_type=excluded.account_type, password_changed_at=now()",
             (
                 user.user_id,
                 user.tenant_id,
@@ -981,6 +1047,7 @@ class PostgresIdentityStore(_SqlIdentityStore):
                 user.password_hash,
                 user.username or None,
                 user.active,
+                user.account_type,
             ),
         )
 

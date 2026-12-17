@@ -1,0 +1,104 @@
+{
+  "contract": "cubi-activity-grid-keyboard-v26.v1",
+  "baseUrl": "http://127.0.0.1:4235",
+  "gitHead": "535a915abbf0e9eef6d212a921447ba13e8ceb11",
+  "testedCodeSha": "535a915abbf0e9eef6d212a921447ba13e8ceb11",
+  "evidenceCommitSha": null,
+  "capturedAt": "2026-12-01T06:58:58.389Z",
+  "expected": {
+    "total": 15
+  },
+  "scenarios": [
+    {
+      "id": "01",
+      "name": "A click selects one row, focuses it and moves the single tab stop",
+      "status": "pass",
+      "at": "2026-12-01T06:59:04.525Z",
+      "anchor": "A100",
+      "second": "A100",
+      "tabStops": [
+        "A100"
+      ]
+    },
+    {
+      "id": "02",
+      "name": "ArrowDown and ArrowUp walk the displayed order and keep selection, focus and tab stop together",
+      "status": "pass",
+      "at": "2026-12-01T06:59:06.473Z",
+      "startIndex": 2,
+      "downIndex": 3,
+      "upIndex": 2,
+      "rows": 22
+    },
+    {
+      "id": "03",
+      "name": "Shift+Arrow extends from the anchor while Ctrl+Arrow only moves focus",
+      "status": "pass",
+      "at": "2026-12-01T06:59:07.972Z",
+      "shifted": 2,
+      "counter": 2,
+      "ctrlFocus": 4
+    },
+    {
+      "id": "04",
+      "name": "Home, End and PageDown land on the computed row and select only activity targets",
+      "status": "pass",
+      "at": "2026-12-01T06:59:10.933Z",
+      "end": 21,
+      "home": 0,
+      "pageDown": 12,
+      "pageUp": 2
+    },
+    {
+      "id": "05",
+      "name": "Collapsed branches leave the arrow sequence entirely",
+      "status": "pass",
+      "at": "2026-12-01T06:59:13.723Z",
+      "band": "WBS-RPS-PM",
+      "remainingRows": 11,
+      "remainingBands": 7,
+      "from": 3,
+      "to": 4
+    },
+    {
+      "id": "06",
+      "name": "Enter on the focused row selects it and the details pane follows",
+      "status": "pass",
+      "at": "2026-12-01T06:59:15.479Z",
+      "activity": "A110",
+      "details": true
+    },
+    {
+      "id": "07",
+      "name": "Persian RTL keeps the same vertical order",
+      "status": "pass",
+      "at": "2026-12-01T06:59:19.509Z",
+      "from": 2,
+      "down": 3,
+      "up": 2
+    },
+    {
+      "id": "08",
+      "name": "Grid navigation never touches schedule input",
+      "status": "pass",
+      "at": "2026-12-01T06:59:19.634Z",
+      "activities": 15,
+      "writes": 0
+    }
+  ],
+  "screenshots": [
+    "01-click-focus.png",
+    "02-arrow-walk.png",
+    "03-shift-range.png",
+    "04-home-end-page.png",
+    "05-collapsed-sequence.png",
+    "07-rtl-navigation.png"
+  ],
+  "scheduleMutations": [],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "finishedAt": "2026-12-01T06:59:19.634Z",
+  "passed": 8,
+  "failed": 0
+}

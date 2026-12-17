@@ -318,6 +318,11 @@ async function main() {
     await page.click('[data-project-id="preview-rps-01"]');
     await page.waitForSelector("#cp-activity-grid tbody tr[data-activity-id]", "activity rows");
     await sleep(1800);
+    // Scenarios 01-07 read English UI text off the network ("Relationship", "Network Activity"),
+    // while 08 pins fa and 09 pins en back. The workspace opens in Persian by default, so scenario 05
+    // answered "رابطه" for a menu it never asked to translate (stage50-activity-network-v26.log).
+    // Declaring the baseline locale is a precondition; the asserted labels stay exactly as written.
+    await setLanguage(page, "en");
 
     await scenario("01", "the network projects every persisted activity and relationship into a deterministic layout", async () => {
       await showNetwork(page);
@@ -411,6 +416,32 @@ async function main() {
       assert(editor.focusedInForm, "the editor did not take focus");
       assert(relationshipWrites.length === 0, `opening the editor wrote a relationship: ${JSON.stringify(relationshipWrites)}`);
       await capture(page, "03-edge-editor-en-1366");
+      // The editor is a <details class="cp-logic-edit"> (workspace-view.ts:6230) inside the tools
+      // drawer, and the drawer stays visible over the drawing until it is closed. Left open, the next
+      // scenario's elementFromPoint samples answer DETAILS:/LI: for an edge that is genuinely
+      // reachable: stage48/needs-review.json network_edge_hit shows path.cp-network-edge at all nine
+      // fractions of REL-RPS-100 in a clean view, and network_real_rightclick there opens the
+      // Relationship menu with its four commands. Both clicks below are the user's own controls
+      // (summary, [data-tools-close]), so a product that refused to close would fail here, not pass.
+      const summaryClosed = await page.evaluate(`(() => {
+        const box = document.querySelector('[data-relationship-edit-box=' + JSON.stringify(${JSON.stringify(edge.id)}) + ']');
+        const summary = box?.querySelector("summary");
+        if (!box || !box.open || !summary) return false;
+        summary.click();
+        return !box.open;
+      })()`);
+      assert(summaryClosed, "the relationship editor did not close from its own summary");
+      const drawerClosed = await page.evaluate(`(() => {
+        const drawer = document.querySelector("[data-tools-drawer]");
+        const close = document.querySelector("[data-tools-close]");
+        if (!drawer || !drawer.hidden) {
+          if (!close) return false;
+          close.click();
+        }
+        return drawer ? drawer.hidden : false;
+      })()`);
+      assert(drawerClosed, "the tools drawer stayed open over the network drawing");
+      await sleep(400);
       return { id: edge.id, revision: editor.formRevision, point };
     });
 

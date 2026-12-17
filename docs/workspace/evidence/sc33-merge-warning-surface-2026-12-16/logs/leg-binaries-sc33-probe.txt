@@ -1,0 +1,55 @@
+Leg-binary proof for run-gates-sc33.py, worktree-independent (no RAM window taken).
+Target: run-gates-sc33.py (35134 B, CR 0).
+Why: #2480's carried9 lost a live window to `FileNotFoundError: [WinError 2]` on a bare `npm`; CreateProcess does
+no PATHEXT search, so a leg must be handed the resolved program path and a leg that cannot resolve one must read
+as unfinished rather than as a product red.
+
+  ok        module defines resolve()                             the leg programs must be resolved, not trusted
+  ok        resolve is absolute-path aware                       
+  ok        leg resolves before running                          
+  ok        leg passes the resolved path                         the bare cmd[0] would reintroduce the WinError 2 shape
+  ok        unresolvable leg says NOBIN                          
+  ok        NOBIN branch emits NO exit marker                    the branch between the refusal line and its return carries: '%s is not resolvable on this PATH, so this leg never started" % (name,'
+  ok        NOBIN returns None rc                                
+  ok        start line names the resolved path                   a log that says `npm test` is not replayable on another PATH
+  ok        binary census exists in main                         
+  ok        census runs BEFORE the window                        census at 4681, wait_window at 5605
+  ok        census refusal returns rc 2                          
+  ok        refusal is before WINDOW_OPEN                        
+  ok        census is before the PREFLIGHT return                
+  ok        NOBIN verdict exists                                 
+  ok        NOBIN verdict precedes PASS/RED                      
+  ok        None rc is not counted as red                        
+  ok        floors skip legs that never ran                      
+  ok        NOBIN verdict returns its own rc                     
+  ok        classify docstring states the marker rule            
+  ok        source is LF-clean                                   
+  ok        source compiles                                      
+  ok        resolve finds npm on this host                       C:\Program Files\nodejs\npm.CMD
+  ok        resolve finds npx on this host                       C:\Program Files\nodejs\npx.CMD
+  ok        resolve says None for a stranger                     
+  ok        resolve says None for a missing absolute path        
+  ok        leg with no binary returns rc None                   rc=None
+  ok        NOBIN leg emits no exit marker                       markers seen: 0
+  ok        NOBIN leg emits the reason                           
+  ok        leg with a resolvable program runs                   rc=0
+  ok        resolvable leg writes its marker                     
+  ok        start line names the absolute program                --- leg Z C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\python.exe -c print('tests 3\nfail 0') start 2026
+  ok        plan leg A resolves                                  PY
+  ok        plan leg B resolves                                  PY
+  ok        plan leg C resolves                                  PY
+  ok        plan leg D resolves                                  PY
+  ok        plan leg E resolves                                  npm
+  ok        plan leg F resolves                                  npx
+  ok        plan leg G resolves                                  npm
+  ok        classify releases a seven-marker PASS                the prior lane reported a passing chain verdict with all seven legs
+  ok        classify refuses a NOBIN lane                        stopped because the RAM window collapsed (VERDICT: SC33 HEAVY GATES IN
+  ok        classify still refuses an environment stop           stopped because the RAM window collapsed (VERDICT: SC33 HEAVY GATES IN
+  ok        probe left no lane log behind                        
+  ok        mutant convicted: NOBIN dressed as a red             the refusal branch emits an exit marker, so a leg that never started reads as a number
+  ok        mutant convicted: census after the wait              census no longer precedes the window
+  ok        mutant convicted: None counted as red                a leg that never started is counted as red
+
+mutant controls: 3 planted, each required to be convicted by the same check set.
+problems: 0
+VERDICT: LEG BINARIES RESOLVE AND A NOBIN LEG READS UNFINISHED

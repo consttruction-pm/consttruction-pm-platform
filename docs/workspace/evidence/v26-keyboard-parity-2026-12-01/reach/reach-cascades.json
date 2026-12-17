@@ -1,0 +1,97 @@
+{
+  "baseUrl": "http://127.0.0.1:57222",
+  "cascades": [
+    {
+      "row": "K085",
+      "sequence": "Alt-T, S",
+      "help_command": "Schedule",
+      "alt_menu_seen_by_page": true,
+      "item_letter_seen_by_page": true,
+      "prevented_on_item_letter": true,
+      "state_after_cascade": {
+        "focus": "BUTTON|forms.open|فرم‌ها و گردش‌کار…",
+        "dialogs": [],
+        "popups": [
+          "tools"
+        ]
+      },
+      "api_writes": []
+    },
+    {
+      "row": "K086",
+      "sequence": "Alt-T, L",
+      "help_command": "Level Resources",
+      "alt_menu_seen_by_page": true,
+      "item_letter_seen_by_page": true,
+      "prevented_on_item_letter": true,
+      "state_after_cascade": {
+        "focus": "BUTTON|forms.open|فرم‌ها و گردش‌کار…",
+        "dialogs": [],
+        "popups": [
+          "tools"
+        ]
+      },
+      "api_writes": []
+    },
+    {
+      "row": "K001",
+      "sequence": "Alt-F, N",
+      "help_command": "New",
+      "alt_menu_seen_by_page": true,
+      "item_letter_seen_by_page": true,
+      "prevented_on_item_letter": true,
+      "state_after_cascade": {
+        "focus": "BUTTON||پروژهٔ جدید…\n    Ctrl+N",
+        "dialogs": [],
+        "popups": [
+          "workspace"
+        ]
+      },
+      "api_writes": []
+    },
+    {
+      "row": "K040",
+      "sequence": "Alt-V, O",
+      "help_command": "Layout",
+      "alt_menu_seen_by_page": true,
+      "item_letter_seen_by_page": true,
+      "prevented_on_item_letter": true,
+      "state_after_cascade": {
+        "focus": "BUTTON|view.fields|ستون‌ها…",
+        "dialogs": [],
+        "popups": [
+          "view"
+        ]
+      },
+      "api_writes": []
+    },
+    {
+      "row": "K068",
+      "sequence": "Alt-N, P",
+      "help_command": "Projects",
+      "alt_menu_seen_by_page": true,
+      "item_letter_seen_by_page": true,
+      "prevented_on_item_letter": false,
+      "state_after_cascade": {
+        "focus": "BUTTON|workspace|فایل",
+        "dialogs": [],
+        "popups": []
+      },
+      "api_writes": []
+    },
+    {
+      "row": "K106",
+      "sequence": "Alt-A, U",
+      "help_command": "Users",
+      "alt_menu_seen_by_page": true,
+      "item_letter_seen_by_page": true,
+      "prevented_on_item_letter": false,
+      "state_after_cascade": {
+        "focus": "BUTTON|workspace|فایل",
+        "dialogs": [],
+        "popups": []
+      },
+      "api_writes": []
+    }
+  ]
+}

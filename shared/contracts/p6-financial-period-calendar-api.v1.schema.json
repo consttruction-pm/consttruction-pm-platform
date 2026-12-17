@@ -1,0 +1,75 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://constructionpm.dev/contracts/v1/p6-financial-period-calendar-api.v1.schema.json",
+  "title": "P6 Financial Period Calendar API v1",
+  "description": "One financial period calendar of an organization's register, the register itself, the acknowledgement of a delete, or the calendar in force for a project. Help G57535-02 printed p.21 (Admin, Financial Period Calendars: Add, Financial Period Calendar Name, Default) and p.22 step 2 (select a calendar, Modify), and Chapter 14's Assign Financial Period Calendars dialog box, which shows each calendar's name with one Default column.",
+  "type": "object",
+  "required": ["contract_version", "kind", "tenant_id"],
+  "additionalProperties": false,
+  "properties": {
+    "contract_version": {"const": "p6-financial-period-calendar-api.v1"},
+    "kind": {
+      "enum": [
+        "p6_financial_period_calendar",
+        "p6_financial_period_calendar_list",
+        "p6_financial_period_calendar_delete",
+        "p6_financial_period_calendar_assignment",
+        "p6_financial_period_calendar_effective"
+      ]
+    },
+    "tenant_id": {"type": "string", "minLength": 1},
+    "project_id": {"type": "string", "minLength": 1},
+    "calendar_id": {"type": ["string", "null"], "minLength": 1},
+    "default_calendar_id": {"type": ["string", "null"], "minLength": 1},
+    "assigned": {"type": "boolean"},
+    "deleted": {"const": true},
+    "financial_period_calendar": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["calendar_id", "name", "is_default"],
+      "properties": {
+        "calendar_id": {"type": "string", "minLength": 1},
+        "name": {"type": "string", "minLength": 1},
+        "is_default": {"type": "boolean"}
+      }
+    },
+    "financial_period_calendars": {
+      "type": "array",
+      "minItems": 0,
+      "description": "The register as the dialog lists it. An organization that has not created a calendar yet answers with an empty list, so the window can say so instead of failing the read.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["contract_version", "kind", "tenant_id", "financial_period_calendar"],
+        "properties": {
+          "contract_version": {"const": "p6-financial-period-calendar-api.v1"},
+          "kind": {"const": "p6_financial_period_calendar"},
+          "tenant_id": {"type": "string"},
+          "financial_period_calendar": {"type": "object"}
+        }
+      }
+    }
+  },
+  "oneOf": [
+    {
+      "properties": {"kind": {"const": "p6_financial_period_calendar"}},
+      "required": ["financial_period_calendar"]
+    },
+    {
+      "properties": {"kind": {"const": "p6_financial_period_calendar_list"}},
+      "required": ["financial_period_calendars", "default_calendar_id"]
+    },
+    {
+      "properties": {"kind": {"const": "p6_financial_period_calendar_delete"}},
+      "required": ["calendar_id", "deleted"]
+    },
+    {
+      "properties": {"kind": {"const": "p6_financial_period_calendar_assignment"}},
+      "required": ["project_id", "calendar_id", "assigned"]
+    },
+    {
+      "properties": {"kind": {"const": "p6_financial_period_calendar_effective"}},
+      "required": ["project_id", "calendar_id", "assigned"]
+    }
+  ]
+}

@@ -59,10 +59,25 @@ class P6ScheduleSnapshotPublicationAPI:
         self,
         scope: BackendScope,
         auth_context: AuthorizationContext,
+        *,
+        minimum: Permission = Permission.PROJECT_SCHEDULE,
     ) -> None:
+        """Guard one schedule call at the permission its verb deserves.
+
+        Writing schedule authority (a setting, a snapshot) is the planner
+        privilege G57530-01 pp. 61-63 marks in the Permission Matrix, so it keeps
+        PROJECT_SCHEDULE. Reading the Schedule Settings window is a view of a
+        project this account is already authorized to open, and p. 74 gives the
+        Read Only profile exactly that: «فقط مشاهده» across the modules it can
+        reach. A member that can list the project's WBS and activities must not be
+        refused the settings row those windows describe.
+        """
+
         _require_scope(scope, auth_context)
-        if not self.authorization_policy.is_allowed(auth_context, Permission.PROJECT_SCHEDULE):
-            raise AuthorizationError("authorization denied for permission=project.schedule")
+        if not self.authorization_policy.is_allowed(auth_context, minimum):
+            raise AuthorizationError(
+                f"authorization denied for permission={minimum.value}"
+            )
 
     @staticmethod
     def _settings_dto(settings: ProjectScheduleSettings) -> dict[str, Any]:
@@ -145,7 +160,7 @@ class P6ScheduleSnapshotPublicationAPI:
         *,
         auth_context: AuthorizationContext,
     ) -> dict[str, Any] | None:
-        self._require_schedule_permission(scope, auth_context)
+        self._require_schedule_permission(scope, auth_context, minimum=Permission.PROJECT_READ)
         try:
             settings = self.project_schedule_settings_repository.get(scope)
         except ProjectScheduleSettingsPersistenceError:

@@ -1,4 +1,5 @@
 import type { ProjectContext } from "./client.js";
+import type { CalendarFactorSet } from "./workspace-calendars.js";
 import type { WorkspaceControlSummary } from "./workspace-control-intelligence.js";
 import type { WorkspaceSiteDailyLog } from "./workspace-site-log.js";
 import type { WorkspaceEquipmentStatus, WorkspaceTimecard } from "./workspace-field-ops.js";
@@ -59,6 +60,12 @@ export type WorkspaceProjectCalendar = {
    * non-working even though the snapshot calls them working days.
    */
   nonWorkingDates: readonly string[];
+  /**
+   * Hours per time period taken from the same version-bound calendar snapshot.
+   * The Time Units tab may only restate hours, days, weeks and months with
+   * these factors; a calendar that declares none converts nothing.
+   */
+  factors: CalendarFactorSet;
   errorCode: string | null;
   /**
    * Set when the exception projection could not be read. Base weekend/holiday
@@ -66,6 +73,15 @@ export type WorkspaceProjectCalendar = {
    */
   dayFactsErrorCode: string | null;
 };
+
+/** No declared hours per time period, so no time unit can be restated. */
+export const EMPTY_CALENDAR_FACTORS: CalendarFactorSet = Object.freeze({
+  hours_per_day: null,
+  hours_per_week: null,
+  hours_per_month: null,
+  hours_per_year: null,
+});
+
 export type WorkspacePanel = "project_wbs" | "activity_grid" | "gantt" | "details";
 export type WorkspaceMenuKey =
   | "project"
@@ -115,6 +131,12 @@ export type WorkspaceColumn = {
   id: string;
   label: string;
   dataType: WorkspaceColumnDataType;
+  /**
+   * Unit family from the field registry ("currency", "percent", "working-time",
+   * "units"). Edit > User Preferences only applies to columns whose own type
+   * says so, so a column without a hint is never reformatted on a guess.
+   */
+  unit?: string | null;
   editable: boolean;
   formula: string | null;
   width: number;
@@ -332,7 +354,7 @@ export function createWorkspaceState(
     direction: getWorkspaceLocaleDirection(locale),
     calendarMode,
     calendarCatalog: { status: "not-loaded", calendars: [], errorCode: null },
-    projectCalendar: { status: "not-loaded", calendarId: null, calendarVersion: null, workingWeekdays: [], holidays: [], workingDates: [], nonWorkingDates: [], errorCode: null, dayFactsErrorCode: null },
+    projectCalendar: { status: "not-loaded", calendarId: null, calendarVersion: null, workingWeekdays: [], holidays: [], workingDates: [], nonWorkingDates: [], factors: EMPTY_CALENDAR_FACTORS, errorCode: null, dayFactsErrorCode: null },
     ganttScale: "month",
     showGanttRelationships: true,
     activeMenu: "schedule",
@@ -753,6 +775,9 @@ export function setP6Presentation(
         id: field.field_id,
         label: column.label ?? field.display_name,
         dataType: toWorkspaceColumnDataType(field.data_type),
+        // The registry's unit hint is what lets the User Preferences formatters
+        // recognise a duration, cost or unit column by family rather than name.
+        unit: field.unit ?? null,
         editable: field.writable && !field.computed,
         // Computed formula columns carry the server-side expression; the grid
         // only displays the evaluated cell that the workspace read returns.
@@ -815,7 +840,8 @@ export function updateP6FieldPresentation(
   return setP6Presentation(state, state.p6FieldRegistry, updateFieldPresentation(state.p6Layout, fieldId, patch));
 }
 
-function toWorkspaceColumnDataType(dataType: string): WorkspaceColumnDataType {
+/** Maps a registry data type onto the column vocabulary the grid formats with. */
+export function toWorkspaceColumnDataType(dataType: string): WorkspaceColumnDataType {
   switch (dataType) {
     case "string":
       return "text";

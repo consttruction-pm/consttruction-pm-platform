@@ -1,0 +1,145 @@
+{
+  "contract": "cubi-documents-v26.v1",
+  "baseUrl": "http://127.0.0.1:4193",
+  "gitHead": "0a9dc786f5ab4f71764a19adb4b2e57985c153dc",
+  "testedCodeSha": "0a9dc786f",
+  "evidenceCommitSha": null,
+  "capturedAt": "2026-12-14T19:36:16.832Z",
+  "documentA": "E2E-DOC-MXNOAX41-A",
+  "documentB": "E2E-DOC-MXNOAX41-B",
+  "scenarios": [
+    {
+      "rows": 0,
+      "empty": "No project documents are stored for this project.",
+      "id": "01",
+      "name": "پنجرهٔ Documents فهرست خالی، پالایه‌ها و جزئیات بدون انتخاب نشان می‌دهد",
+      "status": "pass",
+      "at": "2026-12-14T19:36:38.498Z"
+    },
+    {
+      "row": {
+        "id": "E2E-DOC-MXNOAX41-A",
+        "title": "E2E foundation layout drawing",
+        "type": "drawing",
+        "status": "draft",
+        "deliverable": "No",
+        "deliverableMarker": "no",
+        "links": "2",
+        "revision": "1",
+        "selected": true
+      },
+      "stored": {
+        "document_id": "E2E-DOC-MXNOAX41-A",
+        "tenant_id": "cubi-preview-tenant",
+        "project_id": "preview-rps-01",
+        "resource_type": "drawing",
+        "title": "E2E foundation layout drawing",
+        "status": "draft",
+        "storage_ref": "s3://cubi-e2e/E2E-DOC-MXNOAX41-A.pdf",
+        "content_hash": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "linked_entity_refs": [
+          "WBS-1.1",
+          "ACT-101"
+        ],
+        "deliverable": false,
+        "contract_version": "1.0",
+        "revision": 1
+      },
+      "id": "02",
+      "name": "ایجاد سند از فرم واقعی به‌صورت پیش‌نویس با نسخهٔ ۱ و هش صریح",
+      "status": "pass",
+      "at": "2026-12-14T19:36:43.325Z"
+    },
+    {
+      "revision": 2,
+      "events": [
+        "created",
+        "updated"
+      ],
+      "id": "03",
+      "name": "ویرایش فراداده با Revision: عنوان ذخیره می‌شود، نسخه ۲ و تاریخچهٔ created/updated ثبت می‌شود",
+      "status": "pass",
+      "at": "2026-12-14T19:36:45.857Z"
+    },
+    {
+      "code": "DOCUMENT_STATUS_REQUIRES_TRANSITION",
+      "status": "pass",
+      "revision": 2,
+      "id": "04",
+      "name": "نوشتن فراداده نمی‌تواند وضعیت را تغییر دهد: DOCUMENT_STATUS_REQUIRES_TRANSITION و رکورد پیش‌نویس می‌ماند",
+      "at": "2026-12-14T19:36:46.851Z"
+    },
+    {
+      "conflict": "Document was not saved (DOCUMENT_REVISION_CONFLICT)",
+      "title": "E2E competing metadata edit",
+      "revision": "3",
+      "id": "05",
+      "name": "نوشتن همزمان بیرونی: ارسال فرم کهنه 409 می‌دهد و رکورد معتبر حفظ می‌شود",
+      "status": "pass",
+      "at": "2026-12-14T19:36:51.305Z"
+    },
+    {
+      "status": "pass",
+      "revision": 4,
+      "approvalDisabled": true,
+      "id": "06",
+      "name": "گذار وضعیت مجاز با دلیل ثبت می‌شود و تأیید برای Planner غیرفعال است",
+      "at": "2026-12-14T19:36:52.970Z"
+    },
+    {
+      "status": "pass",
+      "revision": 5,
+      "actor": "preview-admin",
+      "id": "07",
+      "name": "مدیر پروژه سند ارسالی را تأیید می‌کند و تصمیم در تاریخچه ثبت می‌شود",
+      "at": "2026-12-14T19:37:23.526Z"
+    },
+    {
+      "code": "DOCUMENT_INVALID_STATUS_TRANSITION",
+      "status": "pass",
+      "revision": 5,
+      "id": "08",
+      "name": "گذار نامعتبر در نمودار وضعیت با 400 رد می‌شود و رکورد تغییر نمی‌کند",
+      "at": "2026-12-14T19:37:26.586Z"
+    },
+    {
+      "typeRows": 1,
+      "statusRows": 1,
+      "searched": "E2E-DOC-MXNOAX41-B",
+      "serverFiltered": 1,
+      "id": "09",
+      "name": "پالایه‌ها و جستجوی سمت سرور فقط رکورد مطابق را برمی‌گردانند",
+      "status": "pass",
+      "at": "2026-12-14T19:37:36.548Z"
+    },
+    {
+      "status": "pass",
+      "revision": 6,
+      "editDisabled": true,
+      "id": "10",
+      "name": "سند تأییدشده جایگزین می‌شود، ویرایش غیرفعال و گذار بیشتری پیشنهاد نمی‌شود",
+      "at": "2026-12-14T19:37:39.157Z"
+    },
+    {
+      "error": "Error: WAIT_TIMEOUT: document register settled\n    at Page.waitFor (file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-line3-res007/apps/web/e2e/preview-e2e.mjs:2135:11)\n    at async openDocuments (file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-line3-res007/apps/web/e2e/documents-v26.mjs:214:3)\n    at async file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-line3-res007/apps/web/e2e/documents-v26.mjs:679:7\n    at async scenario (file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-line3-res007/apps/web/e2e/documents-v26.mjs:104:22)\n    at async main (file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-line3-res007/apps/web/e2e/documents-v26.mjs:676:5)",
+      "id": "11",
+      "name": "پس از بارگذاری کامل صفحه، رکوردها وضعیت سرور را حفظ می‌کنند",
+      "status": "fail",
+      "at": "2026-12-14T19:38:08.529Z"
+    }
+  ],
+  "screenshots": [
+    "01-empty-register.png",
+    "02-created.png",
+    "03-edited-history.png",
+    "05-revision-conflict.png",
+    "06-submitted-planner-gated.png",
+    "07-approved-admin.png",
+    "09-filters.png",
+    "10-superseded-final.png"
+  ],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "finishedAt": "2026-12-14T19:38:08.529Z"
+}

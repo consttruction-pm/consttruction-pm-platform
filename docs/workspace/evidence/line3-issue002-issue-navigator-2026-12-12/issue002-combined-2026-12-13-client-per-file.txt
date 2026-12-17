@@ -1,0 +1,6 @@
+HEAD=03d774b91 — the five client files this clause is credited to, run apart (a breakdown of the 2,170-block, not additions to it)
+workspace-issue-navigator exit=0 ℹ tests 28 ℹ pass 28 ℹ fail 0 
+workspace-issues exit=0 ℹ tests 13 ℹ pass 13 ℹ fail 0 
+workspace-modal-register-css exit=0 ℹ tests 8 ℹ pass 8 ℹ fail 0 
+workspace-desktop-shell exit=0 ℹ tests 73 ℹ pass 73 ℹ fail 0 
+workspace-shortcut-catalogue exit=0 ℹ tests 4 ℹ pass 4 ℹ fail 0 

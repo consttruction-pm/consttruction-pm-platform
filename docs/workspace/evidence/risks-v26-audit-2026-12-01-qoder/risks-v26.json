@@ -1,0 +1,23 @@
+{
+  "contract": "cubi-risks-v26.v1",
+  "baseUrl": "http://127.0.0.1:4235",
+  "gitHead": "535a915abbf0e9eef6d212a921447ba13e8ceb11",
+  "testedCodeSha": "535a915abbf0e9eef6d212a921447ba13e8ceb11",
+  "evidenceCommitSha": null,
+  "capturedAt": "2026-12-01T07:40:28.781Z",
+  "riskId": "E2E-RK-MX4E0DIG",
+  "scenarios": [
+    {
+      "error": "Error: ASSERTION_FAILED: register starts with 2 risks\n    at assert (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/risks-v26.mjs:60:25)\n    at file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/risks-v26.mjs:299:7\n    at async scenario (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/risks-v26.mjs:71:22)\n    at async main (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/risks-v26.mjs:294:5)",
+      "id": "01",
+      "name": "فهرست ریسک خالی است و کنترل ساخت برای Planner نمایش داده می‌شود",
+      "status": "fail",
+      "at": "2026-12-01T07:40:56.324Z"
+    }
+  ],
+  "screenshots": [],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "finishedAt": "2026-12-01T07:40:56.325Z"
+}

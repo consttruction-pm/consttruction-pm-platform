@@ -1,0 +1,31 @@
+# run-10 static preflight: does the driver still speak the merged client's language, and are the bytes on disk the merge-8 gate build?
+# command: node tools/tools005-run10-preflight.mjs
+# run_utc=2026-12-17T02:01:27Z head=c11613fa8
+driver_scenarios=8
+client_sources=202 py_files=585
+attr_selectors=41 missing_in_client_source=0
+id_selectors=1 missing_in_client_source=0
+api_routes=1 missing_in_python=0
+bundle_disk_sha256=2d67edbaa5ed16a4ca95bb0b… bundle_bytes=5656653
+gate_recorded_sha256=2d67edbaa5ed16a4ca95bb0b… bundle_matches_gate_build=yes
+run09_served_sha256=c488e6672196f17d607e4bb3… differs_from_disk=yes (run 10 is owed)
+preflight_verdict=clear
+preflight_exit=0
+
+--- instrument repair (before any browser run) ---
+The first preflight printed run09_served_sha256=c488e667…, which is apps/web/styles.css, not the bundle: its extractor
+took the LAST match of a substring that also ends the line's `styles_served_sha256=` field. The verdict it printed
+(differs_from_disk=yes) happened to be right but for the wrong comparison, so the instrument was anchored to
+`(?:^| )served_sha256=` and re-run below. The run-10 record script had the same shape and was fixed the same way.
+# command: node tools/tools005-run10-preflight.mjs
+# run_utc=2026-12-17T02:01:58Z
+driver_scenarios=8
+client_sources=202 py_files=585
+attr_selectors=41 missing_in_client_source=0
+id_selectors=1 missing_in_client_source=0
+api_routes=1 missing_in_python=0
+bundle_disk_sha256=2d67edbaa5ed16a4ca95bb0b… bundle_bytes=5656653
+gate_recorded_sha256=2d67edbaa5ed16a4ca95bb0b… bundle_matches_gate_build=yes
+run09_served_sha256=adc18fe21089f05aae7ca725… differs_from_disk=yes (run 10 is owed)
+preflight_verdict=clear
+preflight_rerun_exit=0

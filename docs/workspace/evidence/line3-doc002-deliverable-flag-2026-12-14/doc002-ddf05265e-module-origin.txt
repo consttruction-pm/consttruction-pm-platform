@@ -1,0 +1,10 @@
+DOC-002 module origin proof — head ddf05265e
+ran_utc=2026-12-14T06:43:58Z
+CWD=C:\Users\SAAM FF\Documents\GitHub\cubi-line3-res007
+PYTHONPATH=C:/Users/SAAM FF/Documents/GitHub/cubi-line3-res007/src
+MODULE_ORIGIN_construction_pm.document_persistence=C:\Users\SAAM FF\Documents\GitHub\cubi-line3-res007\src\construction_pm\document_persistence.py
+MODULE_ORIGIN_construction_pm.document_application=C:\Users\SAAM FF\Documents\GitHub\cubi-line3-res007\src\construction_pm\document_application.py
+MODULE_ORIGIN_construction_pm.document_api=C:\Users\SAAM FF\Documents\GitHub\cubi-line3-res007\src\construction_pm\document_api.py
+MODULE_ORIGIN_construction_pm.document_content_repository=C:\Users\SAAM FF\Documents\GitHub\cubi-line3-res007\src\construction_pm\document_content_repository.py
+MODULE_ORIGIN_construction_pm.http.project_lifecycle_routes=C:\Users\SAAM FF\Documents\GitHub\cubi-line3-res007\src\construction_pm\http\project_lifecycle_routes.py
+MODULE_ORIGIN_construction_pm.privilege_gates=C:\Users\SAAM FF\Documents\GitHub\cubi-line3-res007\src\construction_pm\privilege_gates.py

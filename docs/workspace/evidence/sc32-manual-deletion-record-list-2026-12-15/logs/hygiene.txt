@@ -1,0 +1,15 @@
+changed paths 12
+apps/web/e2e/projects-scenario-e2e.mjs                        lines  2138  crlf  2138  lf    0  nul 0  clean
+apps/web/src/scenario-api.test.ts                             lines   588  crlf   588  lf    0  nul 0  clean
+apps/web/src/scenario-api.ts                                  lines   796  crlf   796  lf    0  nul 0  clean
+apps/web/src/scenario-difference-report.test.ts               lines   474  crlf   474  lf    0  nul 0  clean
+apps/web/src/scenario-difference-report.ts                    lines   778  crlf   778  lf    0  nul 0  clean
+apps/web/src/scenario-merge-dialog.test.ts                    lines  1050  crlf  1050  lf    0  nul 0  clean
+apps/web/src/scenario-merge-dialog.ts                         lines  1391  crlf  1391  lf    0  nul 0  clean
+apps/web/src/scenario-reasons.test.ts                         lines   144  crlf   144  lf    0  nul 0  clean
+apps/web/src/scenario-reasons.ts                              lines   171  crlf   171  lf    0  nul 0  clean
+docs/audit/fix-log-scenario.md                                lines  2268  crlf  2268  lf    0  nul 0  clean
+docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/  skipped (not a file)
+tests/test_scenario_manual_deletion_records.py                lines   247  crlf   247  lf    0  nul 0  clean
+paths 12 needing repair 0
+VERDICT: HYGIENE CLEAN

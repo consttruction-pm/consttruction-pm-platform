@@ -1,0 +1,14 @@
+added lines by file: {'apps/web/e2e/projects-scenario-e2e.mjs': 171, 'apps/web/src/scenario-api.test.ts': 55, 'apps/web/src/scenario-api.ts': 7, 'apps/web/src/scenario-difference-report.test.ts': 1, 'apps/web/src/scenario-merge-dialog.test.ts': 169, 'apps/web/src/scenario-merge-dialog.ts': 100, 'src/construction_pm/scenario_merge.py': 60, 'tests/test_scenario_merge.py': 128}
+cites this unit added: 20 of 544 rows in the tree
+kinds: {'ANCHOR-AGREE': 11, 'NOT-IN-CORPUS': 9}
+
+--- NOT-IN-CORPUS (9)
+  src/construction_pm/scenario_merge.py:2022 cites p.113 | hint None |  | hits 
+  src/construction_pm/scenario_merge.py:2031 cites p.22 | hint None |  | hits 
+  apps/web/src/scenario-api.test.ts:383 cites p.22 | hint None |  | hits 
+  apps/web/src/scenario-merge-dialog.test.ts:960 cites p.113 | hint None |  | hits 
+  apps/web/src/scenario-merge-dialog.test.ts:962 cites p.22 | hint None |  | hits 
+  apps/web/src/scenario-merge-dialog.test.ts:964 cites p.25 | hint None |  | hits 
+  apps/web/src/scenario-merge-dialog.test.ts:972 cites p.113 | hint None |  | hits 
+  apps/web/src/scenario-merge-dialog.test.ts:974 cites p.22 | hint None |  | hits 
+  apps/web/src/scenario-merge-dialog.test.ts:976 cites p.25 | hint None |  | hits 

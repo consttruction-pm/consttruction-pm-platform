@@ -1,0 +1,44 @@
+PR #2514 state transcript, pulled over HTTPS because the gh client times out its TLS handshake
+PR=2514 state=closed merged=True mergeable=None/unknown
+head=03d53d86956b502bd559d91cf66f773f8f788a98 base=10936dc0b5c985fad59128731798f805bcfe99a4 commits=7 changed=16 +3454/-0
+merge_commit_sha=fd23c489082c4ba500285dec23aa95b3966d6326 squash_commit_id=-
+
+=== check rollup for the gated branch head at 03d53d86956b502bd559d91cf66f773f8f788a98 ===
+check_runs=8
+CHECK Vercel Preview Comments                      completed    success      annotations=0 ✅ No unresolved feedback
+CHECK test (3.11)                                  completed    success      annotations=0 
+CHECK test (3.12)                                  completed    success      annotations=0 
+CHECK test (3.13)                                  completed    success      annotations=0 
+CHECK typecheck (apps/client-sync)                 completed    success      annotations=0 
+CHECK typecheck (apps/desktop)                     completed    success      annotations=0 
+CHECK typecheck (apps/mobile)                      completed    success      annotations=0 
+CHECK typecheck (apps/web)                         completed    success      annotations=0 
+commit_status state=success contexts=1
+STATUS Vercel – cubi-web-preview                success    Deployment has completed
+
+=== check rollup for the landed squash at fd23c489082c4ba500285dec23aa95b3966d6326 ===
+check_runs=8
+CHECK postgres-sync                                completed    success      annotations=0 
+CHECK test (3.11)                                  completed    success      annotations=0 
+CHECK test (3.12)                                  completed    success      annotations=0 
+CHECK test (3.13)                                  completed    success      annotations=0 
+CHECK typecheck (apps/client-sync)                 completed    success      annotations=0 
+CHECK typecheck (apps/desktop)                     completed    success      annotations=0 
+CHECK typecheck (apps/mobile)                      completed    success      annotations=0 
+CHECK typecheck (apps/web)                         completed    success      annotations=0 
+commit_status state=success contexts=1
+STATUS Vercel – cubi-web-preview                success    Deployment has completed
+
+=== job-level detail for the pytest legs on the gated branch head ===
+LEG test (3.11) completed/success duration=850s title='' summary='' text=''
+LEG test (3.12) completed/success duration=914s title='' summary='' text=''
+LEG test (3.13) completed/success duration=980s title='' summary='' text=''
+
+=== job-level detail for the pytest legs on the landed squash ===
+LEG test (3.11) completed/success duration=953s title='' summary='' text=''
+LEG test (3.12) completed/success duration=865s title='' summary='' text=''
+LEG test (3.13) completed/success duration=971s title='' summary='' text=''
+
+pytest_legs_at_head: test (3.11)=completed/success annotations=0 test (3.12)=completed/success annotations=0 test (3.13)=completed/success annotations=0
+pytest_legs_at_landed: test (3.11)=completed/success annotations=0 test (3.12)=completed/success annotations=0 test (3.13)=completed/success annotations=0
+CI=GREEN failing_or_cancelled=none

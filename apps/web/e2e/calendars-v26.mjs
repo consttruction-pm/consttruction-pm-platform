@@ -299,6 +299,12 @@ async function main() {
 
     await openCalendars(page);
 
+    /* Locale pin: the preview baseline renders Persian while this suite asserts the English catalog
+       strings, so the verdict depended on whichever locale a previous scenario left in the profile
+       (test-side:unpinned-locale). Scenarios below that need Persian call setLanguage(page, "fa")
+       themselves; no expected value is relaxed by this pin. */
+    await setLanguage(page, "en");
+
     await scenario("01", "پنجرهٔ Calendars فهرست تقویم‌ها را از سرور می‌خواند و پنل Details مشترک را بازنمی‌گذارد", async () => {
       await page.waitFor(`[...document.querySelectorAll("[data-calendar-row]")].some((row) => row.dataset.calendarId === ${JSON.stringify(BASE_ID)})`, "seeded calendar row");
       let state = await page.evaluate(calendarState);
@@ -486,6 +492,27 @@ async function main() {
         const state = await readDays();
         return tuesdays.map((iso) => state.monthDays.find((item) => item.date === iso)?.state ?? null);
       };
+
+      /* The scenario inspects November 2026 because its day-cell assertions carry November ISO dates,
+         while the calendar view opens on the current month. Captured in November the two coincided, so
+         the suite silently measured "today" instead of the month its assertions describe; from December
+         it failed on a product that behaves the same as it did the day before. Navigate to the month
+         the assertions belong to - navigation is asserted at both ends, not assumed. */
+      const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+      const monthTitle = () => page.evaluate(`document.querySelector("[data-calendar-month-title]")?.textContent ?? ""`);
+      const monthIndex = async () => {
+        const match = (await monthTitle()).match(/([A-Za-z]+)\s+(\d{4})/);
+        return match ? Number(match[2]) * 12 + MONTH_NAMES.indexOf(match[1]) : -1;
+      };
+      const targetMonth = 2026 * 12 + MONTH_NAMES.indexOf("November");
+      for (let step = 0; step < 36; step += 1) {
+        const at = await monthIndex();
+        assert(at >= 0, `calendar month title is not parseable while navigating: ${await monthTitle()}`);
+        if (at === targetMonth) break;
+        await page.click(at > targetMonth ? '[data-calendar-month-nav="prev"]' : '[data-calendar-month-nav="next"]');
+        await sleep(320);
+      }
+      assert((await monthIndex()) === targetMonth, `the calendar never reached November 2026: ${await monthTitle()}`);
 
       let state = await readDays();
       assert(/November\s+2026/.test(state.monthTitle ?? ""), `month title ${state.monthTitle}`);

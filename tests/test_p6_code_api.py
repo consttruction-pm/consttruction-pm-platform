@@ -123,6 +123,41 @@ def test_versioned_typed_code_and_assignment_round_trip() -> None:
     )
 
 
+def test_assignment_delete_requires_write_and_reports_the_removed_key() -> None:
+    _code_api, assignment_api = apis()
+    assignment_api.create(assignment(), auth_context=auth())
+
+    # Removal is a write, so the read-only role that may list codes may not undo them.
+    with pytest.raises(AuthorizationError, match="authorization denied"):
+        assignment_api.delete(
+            scope(), "ACTIVITY_STATUS", "IN_PROGRESS", "ACTIVITY", "A1", auth_context=auth(role="viewer")
+        )
+
+    removal = assignment_api.delete(
+        scope(), "ACTIVITY_STATUS", "IN_PROGRESS", "ACTIVITY", "A1", auth_context=auth()
+    )
+    assert removal["kind"] == "p6_code_assignment_removal"
+    assert removal["removed"] is True
+    assert removal["assignment"] == {
+        "code_id": "ACTIVITY_STATUS",
+        "value_id": "IN_PROGRESS",
+        "owner_type": "ACTIVITY",
+        "owner_id": "A1",
+    }
+    assert assignment_api.list(scope(), auth_context=auth()) == ()
+
+    # A second removal reports the absence instead of pretending success.
+    second = assignment_api.delete(
+        scope(), "ACTIVITY_STATUS", "IN_PROGRESS", "ACTIVITY", "A1", auth_context=auth()
+    )
+    assert second["removed"] is False
+
+    with pytest.raises(AuthorizationError, match="CROSS_SCOPE_ACCESS"):
+        assignment_api.delete(
+            scope(), "ACTIVITY_STATUS", "IN_PROGRESS", "ACTIVITY", "A1", auth_context=auth(project_id="other")
+        )
+
+
 def test_code_and_assignment_apis_reject_cross_scope_and_read_without_permission() -> None:
     code_api, assignment_api = apis()
 

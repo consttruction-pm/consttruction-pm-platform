@@ -1,0 +1,18 @@
+DOC-002 — the fourth combined tree `009b27b45`: css hunk families, gap re-derived from the transcript
+source = doc002-mergegate-009b27b45-hunk-attribution.txt
+ran_utc=2026-12-14T16:14:19Z
+
+This exists because the audit quotes one figure that no transcript prints: the distance between the
+two hunk families. It is computed here from the @@ headers the round-4 attribution wrote, so the
+quotable number and its operands live in the same record.
+
+  apps/web/public/styles.css: unit hunk at 9597, main hunk at 10955
+  apps/web/public/styles.css: derived_hunk_gap=1,358 lines (main hunk 10955 minus unit hunk 9597)
+  apps/web/styles.css: unit hunk at 9597, main hunk at 10955
+  apps/web/styles.css: derived_hunk_gap=1,358 lines (main hunk 10955 minus unit hunk 9597)
+same_gap_on_both_stylesheets=YES (1,358 lines)
+
+on the sixth combined tree `e84ca1e32` the attribution reports shared files between the two
+deltas: none, so no stylesheet hunk pair exists to re-measure and the gap above stays a
+fourth-round record. Nothing here changes a number the row already carries; it gives the row's one
+derived figure a home in the bundle.

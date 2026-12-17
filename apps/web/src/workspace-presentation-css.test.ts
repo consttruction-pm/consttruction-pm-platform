@@ -5,6 +5,13 @@ import { readFileSync } from "node:fs";
 const sourceCss = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
 const publicCss = readFileSync(new URL("../public/styles.css", import.meta.url), "utf8");
 
+/** Body of the first rule matching `pattern`, so a missing rule fails loudly. */
+function ruleFor(pattern: RegExp): string {
+  const match = pattern.exec(sourceCss);
+  if (!match) throw new Error(`stylesheet has no rule matching ${pattern}`);
+  return match[1];
+}
+
 test("workspace CSS copies are identical for preview and published assets", () => {
   assert.equal(sourceCss, publicCss);
 });
@@ -53,6 +60,21 @@ test("WBS level colour fills the row band and the solid hierarchy spines", () =>
   assert.doesNotMatch(sourceCss, /tr\.cp-p6-wbs-band:hover > td\.cp-p6-wbs-cell-td/);
 });
 
+test("the WBS chart paints its back and box colours from the presentation", () => {
+  // Chart View reads the two Help v26 p.129 colour switches off custom
+  // properties, so the stored layout - not a stylesheet constant - decides.
+  assert.match(sourceCss, /\.cp-wbs-chart \{[^}]*background: var\(--cp-wbs-chart-back, #ffffff\);/);
+  assert.match(sourceCss, /\.cp-wbs-chart-node \{[^}]*background: var\(--cp-wbs-chart-box, #fff\);/);
+  assert.match(sourceCss, /\.cp-wbs-chart-node \{[^}]*font-family: var\(--cp-wbs-font-family, inherit\);/);
+  assert.match(sourceCss, /\.cp-wbs-chart-node \{[^}]*font-size: var\(--cp-wbs-font-size, 12px\);/);
+  // Selection still has to read on a custom box colour, so the state tints the
+  // stored box colour instead of replacing it with a fixed grey.
+  const selected = /\.cp-wbs-chart-node\.is-selected \{([^}]*)\}/.exec(sourceCss);
+  assert.ok(selected, "the selected chart box rule must exist");
+  assert.match(selected[1], /background: color-mix\(in srgb, var\(--cp-wbs-chart-box, #fff\)/);
+  assert.match(selected[1], /border-color: var\(--cp-blue\)/);
+});
+
 test("activity grid headers stay sticky while the rows scroll", () => {
   const headerRule = /\.cp-p6 #cp-activity-grid thead th \{([^}]*)\}/.exec(sourceCss);
   assert.ok(headerRule, "the activity grid header rule must exist");
@@ -61,4 +83,80 @@ test("activity grid headers stay sticky while the rows scroll", () => {
   // A later `position: relative` override would scroll every data column
   // header away with the rows while the sync keeps both panes moving.
   assert.doesNotMatch(sourceCss, /thead th\[data-column-id\] \{ position: relative; \}/);
+});
+
+test("the Keyboard Shortcuts dialog fits its own frame in both directions", () => {
+  // WS-009. Witness run 28, with this block parked, measured the "Editing" and "View and schedule"
+  // tables at 698px and 855px in ltr and 663px and 844px in rtl against a 518px table area inside a
+  // 558px content box, so the open dialog scrolled 337px sideways in en and 326px in fa and the
+  // Change/Help columns left the frame. Run 29 reads 518/518/518 with zero scroll on both sides, and
+  // the pair is re-taken on every merged head through runs 35 (fixed) and 36 (parked) on the landing
+  // head; the numbers, the screenshots and every red are in
+  // docs/workspace/evidence/localization-rtl-v26-2026-12-14.
+  const block = /\/\* WS-009 \(RTL\/LTR coverage\)[\s\S]*?\.cp-shortcut-actions \{ white-space: normal; \}/.exec(sourceCss);
+  assert.ok(block, "the shortcuts-dialog fit block must exist");
+  const rules = block[0].replace(/\/\*[\s\S]*?\*\//g, "");
+  assert.match(rules, /\[data-desktop-dialog="shortcuts"\] table \{ table-layout: fixed; \}/);
+  assert.match(rules, /\[data-desktop-dialog="shortcuts"\] td \{ white-space: normal; overflow-wrap: anywhere; \}/);
+  assert.match(rules, /\[data-desktop-dialog="shortcuts"\] \.cp-shortcut-actions \{ white-space: normal; \}/);
+  // The four proportional columns are what keeps the fixed layout honest; if one is retuned without
+  // the others the table stops filling the frame, so the sum is the thing under test.
+  const widths = [...rules.matchAll(/td:nth-child\((\d)\) \{ width: (\d+)%; \}/g)];
+  assert.equal(widths.length, 4, "one width per shortcut column");
+  assert.deepEqual(widths.map((w) => Number(w[1])), [1, 2, 3, 4]);
+  assert.equal(widths.reduce((sum, w) => sum + Number(w[2]), 0), 100);
+  // Direction-neutral by construction: nothing here may name a physical edge, and nothing may widen
+  // past the shortcuts dialog into the other desktop dialogs.
+  assert.doesNotMatch(rules, /(margin|padding)-(left|right)\s*:/);
+  assert.doesNotMatch(rules, /(^|[;{])\s*(left|right)\s*:/m);
+  assert.doesNotMatch(rules, /inset-inline|border-(start|end)-/);
+  assert.doesNotMatch(rules, /\.cp-desktop-dialog(?!\[data-desktop-dialog="shortcuts"\])/);
+});
+
+test("the Resource Explorer keeps its own pane, depth indent and selected row", () => {
+  const layout = ruleFor(/\.cp-p6 \.cp-resource-layout \{([^}]*)\}/);
+  // Help v26 Ch.8 puts the window beside the analysis rows, so the grid has two
+  // tracks and neither may collapse the table.
+  assert.match(layout, /grid-template-columns:[^;]*minmax\(260px[^;]*minmax\(0/);
+  assert.match(ruleFor(/\.cp-p6 \.cp-explorer-pane \{([^}]*)\}/), /border: 1px solid/);
+  const name = ruleFor(/\.cp-p6 \.cp-explorer-table td\.cp-explorer-name \{([^}]*)\}/);
+  assert.match(name, /padding-inline-start: calc\(6px \+ var\(--cp-explorer-depth, 0\) \* 12px\)/);
+  assert.match(
+    ruleFor(/\.cp-p6 \.cp-explorer-table tr\[aria-selected="true"\] td,\s*\.cp-p6 \.cp-explorer-table tr\[aria-selected="true"\] th \{([^}]*)\}/),
+    /background: #e6f0fa/,
+  );
+  // A logical property, because the pane reads right-to-left under the fa locale.
+  assert.match(ruleFor(/\.cp-p6 \.cp-explorer-warnings \{([^}]*)\}/), /background: #fdf8ec/);
+  assert.doesNotMatch(sourceCss, /\.cp-explorer[^{]*\{[^}]*padding-left/);
+});
+
+test("the Tools > Summarize dialog carries both register tables inside its own box", () => {
+  // TOOLS-005. The witness's S5 capture came out byte-identical across two databases whose
+  // summarized_at stamps differ, which is only possible if the stamped column never entered the
+  // painted box. The geometry probe measured the dialog at 518px of client width against a spread
+  // table needing 1124px, with the last cell starting at x = -176, so the run's own screenshot could
+  // not show the fact it was meant to prove. The fix widens this dialog on the precedent the bars and
+  // check-schedule rules already set and lets each register scroll inside its own fieldset; witness
+  // run 04 then reads the live DOM and asserts all nine spread columns and all eleven node columns
+  // sit inside the dialog with the stamp cell painted (docs/workspace/evidence/
+  // tools005-summary-periods-2026-12-16/).
+  const width = ruleFor(/\.cp-desktop-dialog\[data-desktop-dialog="summarize"\] \{([^}]*)\}/);
+  assert.match(width, /width: min\(1180px, calc\(100vw - 32px\)\)/);
+  assert.match(width, /width: min\(\d+px, calc\(100vw - \d+px\)\)/, "the width must stay capped by the viewport");
+  const spreadsRule = ruleFor(/fieldset\[data-summarize-spreads\] \{([^}]*)\}/);
+  assert.match(spreadsRule, /overflow-x: auto/);
+  // Both registers, not only the one the witness opened: the rollup fieldset shares the rule.
+  assert.match(
+    sourceCss,
+    /fieldset\[data-summarize-rollup\],\s*\.cp-desktop-dialog\[data-desktop-dialog="summarize"\] fieldset\[data-summarize-spreads\]/,
+    "the two fieldsets must be one rule so they cannot drift apart",
+  );
+  // Direction-neutral: a physical edge would put the scrollbar on the wrong side under fa.
+  assert.doesNotMatch(width + spreadsRule, /(margin|padding|border)-(left|right)\s*:/);
+  // The published copy carries the same block, because that is the file a deployed site serves.
+  assert.match(
+    publicCss,
+    /\.cp-desktop-dialog\[data-desktop-dialog="summarize"\] \{ width: min\(1180px, calc\(100vw - 32px\)\); \}/,
+  );
+  assert.match(publicCss, /fieldset\[data-summarize-spreads\] \{ overflow-x: auto; \}/);
 });

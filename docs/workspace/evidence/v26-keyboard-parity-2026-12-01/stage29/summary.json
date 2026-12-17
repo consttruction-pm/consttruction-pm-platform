@@ -1,0 +1,68 @@
+{
+  "baseUrl": "http://127.0.0.1:62924",
+  "initial": {
+    "lang": "fa",
+    "dir": "rtl",
+    "focus": "BODY||پروژهٔ جدید…",
+    "focusEditable": false,
+    "focusTarget": "BODY",
+    "dialogs": [],
+    "popups": [],
+    "activeWindow": "schedule",
+    "openWindows": [
+      "schedule*",
+      "project"
+    ],
+    "adminTab": null,
+    "surfaces": [],
+    "visibleRows": 14,
+    "drawers": [],
+    "opens": [],
+    "opNotice": "|",
+    "selectedRows": 0,
+    "selectedId": null,
+    "focusRowId": null,
+    "notice": "",
+    "dirty": "",
+    "printCalls": 0,
+    "layout": {
+      "top": "",
+      "bottom": "",
+      "detailsHidden": false,
+      "detailsCollapsed": "false",
+      "timescale": "2,primary,quarter-month,calendar",
+      "ticks": 4,
+      "collapsedBranches": 0,
+      "ganttHidden": false,
+      "chrome": {
+        "cubiTheme": "classic",
+        "cubiColorScheme": "light",
+        "tableDensity": "compact",
+        "tableRowMode": "fixed",
+        "showIcons": "true",
+        "chromeTitle": "true",
+        "chromeMenu": "true",
+        "chromeStatus": "true",
+        "chromeRails": "true",
+        "lineNumbers": "false"
+      },
+      "lineNumbers": 0,
+      "elementCount": 12938
+    }
+  },
+  "ran": [
+    {
+      "phase": "keys",
+      "status": "ok"
+    },
+    {
+      "phase": "en",
+      "status": "ok"
+    },
+    {
+      "phase": "catalogue",
+      "status": "ok"
+    }
+  ],
+  "baseline_resets": 0
+}

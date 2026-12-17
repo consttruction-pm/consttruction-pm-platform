@@ -30,22 +30,23 @@ export function renderRoles(ctx: PageContext, host: HTMLElement): void {
   testId(intro, "roles-access");
   host.append(intro);
 
-  const assigned = section("Granted roles on this session", "Sorted exactly as the server returned them.");
+  const assigned = section("Granted roles on this session", "Sorted exactly as the server returned them. Enterprise defines no role of its own.");
   const roleRows = el("div", { class: "cubi-chip-row" });
   for (const role of ctx.session.roles) {
-    const enterprise = ENTERPRISE_ROLES.includes(role as (typeof ENTERPRISE_ROLES)[number]);
-    roleRows.append(badge(role, enterprise ? "warning" : "info"));
+    const engineering = ENTERPRISE_ROLES.includes(role as (typeof ENTERPRISE_ROLES)[number]);
+    roleRows.append(badge(role, engineering ? "warning" : "info"));
   }
   const matrix = el("div", { class: "cubi-table-wrap" });
   const table = el("table", { class: "cubi-table" });
   table.append(
-    el("thead", {}, el("tr", {}, el("th", { text: "Enterprise role" }), el("th", { text: "State" }), el("th", { text: "What the server may allow" }))),
+    el("thead", {}, el("tr", {}, el("th", { text: "Engineering role" }), el("th", { text: "State" }), el("th", { text: "What the server may allow" }))),
   );
   const body = el("tbody");
   const meanings: Record<string, string> = {
-    enterprise_admin: "Manage organization, access, dashboards and approvals across the tenant.",
-    enterprise_user: "Contribute tasks, workflows, feedback and project participation.",
-    enterprise_viewer: "Read enterprise dashboards, portfolio and reports.",
+    global_admin: "Platform owner: full authority in Engineering and Enterprise; exempt from every role restriction.",
+    project_admin: "Engineering administrator: read and configure Enterprise reporting presentations.",
+    planner: "Engineering contributor: read reports and contribute to reporting surfaces the server allows.",
+    viewer: "Engineering reader: read dashboards, portfolio and reports.",
   };
   for (const role of ENTERPRISE_ROLES) {
     const granted = ctx.session.roles.includes(role);

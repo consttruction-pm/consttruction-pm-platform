@@ -1,0 +1,23 @@
+# Pre-merge landing prediction for PR #2486, written before the squash was performed.
+# Values re-measured in the clone at the time of this file; the landing pass must reproduce them from the
+# records, and any disagreement is a finding rather than a detail.
+predicted_at_utc=2026-12-17T06:57Z
+main_tip_before_merge=a361b145c7a1519160410c3e3d3433a7d711be0c
+landing_tip=4a55965b287f9ecdb43c33eb12d4cff17aeac6fe
+merge_base_main_and_tip=a361b145c7a1519160410c3e3d3433a7d711be0c
+main_is_ancestor_of_tip=yes
+predicted_squash_tree_from_git_merge_tree=22419fda45cff4e72c15bb56f24a96a2fb20b02d
+landing_tip_tree=22419fda45cff4e72c15bb56f24a96a2fb20b02d
+prediction_equals_tip_tree=yes
+diff_name_only_main_to_tip_count=736
+diff_name_only_main_to_tip_non_docs=38
+graded_ci_head=bb702fb6c
+delta_graded_head_to_tip_docs_only=23
+delta_graded_head_to_tip_non_docs=0
+checks_state_at_prediction=4 runs on 4a55965b2, all_completed=true, all_success=false; the one red is job web step
+  12 "Browser E2E for rendered assistant avatars" (WAIT_TIMEOUT: schedule flyout opens), rerun in progress as
+  attempt 2 on the same commit. apps tree 49dbeda15af96389b201185805420d3d98b89d47 and apps/web tree
+  9dbbd860f7dbc493947a25471c70a4a366ee0355 are identical to the head that ran the same step green
+  (bb702fb6c, 2026-12-17T06:05:18Z), so the rerun is a re-grade of identical code, not a chase.
+landing_method=squash from the GitHub side only, pinned to the merged head sha; no local merge, no push to
+  main, no force.

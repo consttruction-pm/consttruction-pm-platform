@@ -1,0 +1,195 @@
+{
+  "contract": "cubi-report-wizard-v26.v1",
+  "baseUrl": "http://127.0.0.1:4198",
+  "gitHead": "e56be851c796a8b22df1435b06e143c4bf154958",
+  "testedCodeSha": "e56be851c796a8b22df1435b06e143c4bf154958",
+  "evidenceCommitSha": null,
+  "capturedAt": "2026-12-07T23:58:30.636Z",
+  "project": "preview-rps-01",
+  "scenarios": [
+    {
+      "subjects": [
+        "activities",
+        "resources",
+        "risks"
+      ],
+      "tabs": [
+        "subject",
+        "fields",
+        "filter",
+        "finish"
+      ],
+      "tools": [
+        {
+          "id": "tools.reports.window",
+          "disabled": false,
+          "reason": ""
+        },
+        {
+          "id": "tools.reports.groups",
+          "disabled": true,
+          "reason": "Report groups have no stored contract: the report API defines no group field and serves no group route"
+        },
+        {
+          "id": "tools.reports.batch",
+          "disabled": true,
+          "reason": "Batch reports need a report schedule queue, which this deployment does not run"
+        },
+        {
+          "id": "tools.publish.site",
+          "disabled": true,
+          "reason": "Publishing writes to an external target; this deployment exposes no publishing endpoint"
+        },
+        {
+          "id": "tools.publish.activity-layouts",
+          "disabled": true,
+          "reason": "Publishing writes to an external target; this deployment exposes no publishing endpoint"
+        },
+        {
+          "id": "tools.publish.tracking-layouts",
+          "disabled": true,
+          "reason": "Publishing writes to an external target; this deployment exposes no publishing endpoint"
+        }
+      ],
+      "id": "01",
+      "name": "جادوگر از Tools با فرهنگ واقعی سرور باز می‌شود",
+      "status": "pass",
+      "at": "2026-12-07T23:58:36.335Z"
+    },
+    {
+      "declared": [
+        "activity_id",
+        "name",
+        "activity_type",
+        "status",
+        "actual_start",
+        "expected_finish",
+        "duration",
+        "percent_complete"
+      ],
+      "columns": [
+        "name",
+        "activity_id",
+        "status"
+      ],
+      "id": "02",
+      "name": "گام ستون‌ها دقیقاً فیلدهای اعلام‌شدهٔ همان موضوع را می‌دهد",
+      "status": "pass",
+      "at": "2026-12-07T23:58:40.500Z"
+    },
+    {
+      "error": "WIZARD_COLUMNS_REQUIRED",
+      "reports": 0,
+      "id": "03",
+      "name": "Finish بدون ستون هیچ درخواستی به سرور نمی‌فرستد",
+      "status": "pass",
+      "at": "2026-12-07T23:58:43.365Z"
+    },
+    {
+      "revision": 1,
+      "columns": [
+        "activity_id",
+        "name",
+        "status"
+      ],
+      "id": "04",
+      "name": "پایان، تعریف را با ستون‌های مرتب و بازنگری ۱ ذخیره می‌کند",
+      "status": "pass",
+      "at": "2026-12-07T23:58:51.496Z"
+    },
+    {
+      "total": 14,
+      "statuses": [
+        [
+          "Completed",
+          3
+        ],
+        [
+          "In Progress",
+          1
+        ],
+        [
+          "Not Started",
+          10
+        ]
+      ],
+      "chosenStatus": "Not Started",
+      "chosenCount": 10,
+      "filtered": 10,
+      "runId": "RUN-E2E-WIZ-MXDXLBI6-2",
+      "id": "05",
+      "name": "اجرای واقعی سطور را می‌خواند و پالایش بسته‌شده دقیقاً همان‌ها را نگه می‌دارد",
+      "status": "pass",
+      "at": "2026-12-07T23:58:58.118Z"
+    },
+    {
+      "revision": 3,
+      "name": "بارگذاری یک گزارش ذخیره‌شده عنوان را ویرایش و بازنگری را بالا می‌برد",
+      "binding": {
+        "key": "status",
+        "label": "Status",
+        "data_type": "enum",
+        "choices": [
+          "Not Started",
+          "In Progress",
+          "Completed"
+        ],
+        "required": false,
+        "default": "Not Started"
+      },
+      "id": "06",
+      "status": "pass",
+      "at": "2026-12-07T23:59:02.270Z"
+    },
+    {
+      "error": "REPORT_NOT_STORED: save the report with Finish before running it",
+      "reports": 1,
+      "id": "07",
+      "name": "اجرای تعریف ذخیره‌نشده رد می‌شود و چیزی نوشته نمی‌شود",
+      "status": "pass",
+      "at": "2026-12-07T23:59:08.061Z"
+    },
+    {
+      "error": "REPORT_PERMISSION_DENIED",
+      "rows": 1,
+      "id": "08",
+      "name": "نقش Viewer تعریف نمی‌سازد: پیام مجوز و فهرست بی‌تغییر",
+      "status": "pass",
+      "at": "2026-12-07T23:59:19.976Z"
+    },
+    {
+      "heading": "جادوگر گزارش",
+      "direction": "rtl",
+      "width": 820,
+      "id": "09",
+      "name": "جادوگر در 1280×720 فارسی راست‌به‌چپ و بدون سرریز باز می‌شود",
+      "status": "pass",
+      "at": "2026-12-07T23:59:26.153Z"
+    }
+  ],
+  "screenshots": [
+    "01-wizard-subject.png",
+    "02-wizard-fields.png",
+    "03-refused-empty-columns.png",
+    "04-stored-definition.png",
+    "05-run-and-filter.png",
+    "06-modified-revision.png",
+    "07-unstored-run-refused.png",
+    "08-viewer-write-denied.png",
+    "09-wizard-1280x720-fa.png"
+  ],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "cleanup": {
+    "removed": [
+      {
+        "id": "E2E-WIZ-MXDXLBI6",
+        "status": 200,
+        "code": null,
+        "revision": 3
+      }
+    ]
+  },
+  "finishedAt": "2026-12-07T23:59:26.269Z"
+}

@@ -81,8 +81,91 @@ export function buildWbsHierarchy(nodes: readonly WorkspaceWbsNode[]): WbsHierar
   return rows;
 }
 
-/** Activity counts per WBS node, keyed by the persisted WBS ID. */
-export function wbsActivityCounts(
+/**
+ * Siblings grouped exactly the way `buildWbsHierarchy` orders them, keyed by the
+ * effective parent (the project root is `null`, and a node whose parent is not
+ * loaded joins the root instead of disappearing).
+ */
+function siblingGroups(nodes: readonly WorkspaceWbsNode[]): Map<string | null, WorkspaceWbsNode[]> {
+  const byId = new Map<string, WorkspaceWbsNode>();
+  for (const node of nodes) {
+    if (!byId.has(node.id)) byId.set(node.id, node);
+  }
+  const groups = new Map<string | null, WorkspaceWbsNode[]>();
+  for (const node of byId.values()) {
+    const parentLoaded = node.parentKind === "wbs" && !!node.parentWbsId && node.parentWbsId !== node.id && byId.has(node.parentWbsId);
+    const key = parentLoaded ? (node.parentWbsId as string) : null;
+    const group = groups.get(key) ?? [];
+    group.push(node);
+    groups.set(key, group);
+  }
+  for (const group of groups.values()) group.sort(siblingOrder);
+  return groups;
+}
+
+/**
+ * Help v26 "Edit a work breakdown structure element" (printed p.128) moves an
+ * element between its siblings with the up/down arrow buttons. The product
+ * stores that position in `sequence_number`, so a move is one or two writes of
+ * the existing WBS update route and never touches the parent link.
+ *
+ * The plan swaps the two records' sequence numbers. When the siblings already
+ * share a sequence number the display order is decided by code, so a swap would
+ * be invisible; the moved element then takes the neighbour's number plus one
+ * step in the direction asked for, which always places it past that sibling.
+ */
+export function wbsMovePlan(
+  nodes: readonly WorkspaceWbsNode[],
+  wbsId: string,
+  direction: "up" | "down",
+): Array<Pick<WorkspaceWbsNode, "id" | "localCode" | "name" | "sequenceNumber" | "recordRevision" | "parentKind" | "parentWbsId">> | null {
+  const groups = siblingGroups(nodes);
+  const node = nodes.find((item) => item.id === wbsId);
+  if (!node) return null;
+  const parentLoaded = node.parentKind === "wbs" && !!node.parentWbsId && node.parentWbsId !== node.id && nodes.some((item) => item.id === node.parentWbsId);
+  const siblings = groups.get(parentLoaded ? (node.parentWbsId as string) : null) ?? [];
+  const index = siblings.findIndex((item) => item.id === wbsId);
+  const target = direction === "up" ? index - 1 : index + 1;
+  if (index < 0 || target < 0 || target >= siblings.length) return null;
+  const neighbour = siblings[target] as WorkspaceWbsNode;
+  // Equal sequence numbers are ordered by code, so a swap would not move
+  // anything; the moved element then steps one past the neighbour instead and
+  // only its own record is written.
+  const tie = neighbour.sequenceNumber === node.sequenceNumber;
+  const moved = {
+    ...node,
+    sequenceNumber: tie
+      ? neighbour.sequenceNumber + (direction === "up" ? -1 : 1)
+      : neighbour.sequenceNumber,
+  };
+  const writes = tie
+    ? [moved]
+    : [moved, { ...neighbour, sequenceNumber: node.sequenceNumber }];
+  return writes.map((item) => ({
+    id: item.id,
+    localCode: item.localCode,
+    name: item.name,
+    sequenceNumber: item.sequenceNumber,
+    recordRevision: item.recordRevision,
+    parentKind: item.parentKind,
+    parentWbsId: item.parentWbsId,
+  }));
+}
+
+/** Which directions a move is possible for, so a button can state why it is off. */
+export function wbsMoveAvailability(
+  nodes: readonly WorkspaceWbsNode[],
+): ReadonlyMap<string, { up: boolean; down: boolean }> {
+  const result = new Map<string, { up: boolean; down: boolean }>();
+  for (const siblings of siblingGroups(nodes).values()) {
+    siblings.forEach((node, index) => {
+      result.set(node.id, { up: index > 0, down: index < siblings.length - 1 });
+    });
+  }
+  return result;
+}
+
+/** Activity counts per WBS node, keyed by the persisted WBS ID. */export function wbsActivityCounts(
   activities: readonly { wbsId: string }[],
 ): ReadonlyMap<string, number> {
   const counts = new Map<string, number>();

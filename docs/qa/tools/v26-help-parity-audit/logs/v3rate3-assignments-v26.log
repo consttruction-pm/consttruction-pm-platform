@@ -1,0 +1,68 @@
+
+[01] پنجرهٔ تخصیص‌ها ثبت خالی، هشت ستون پیش‌فرض و گروه‌بندی «هیچ» را از API نشان می‌دهد
+  captured assignments-v26\01-empty-register.png
+  PASS 01. پنجرهٔ تخصیص‌ها ثبت خالی، هشت ستون پیش‌فرض و گروه‌بندی «هیچ» را از API نشان می‌دهد
+
+[02] ایجاد تخصیص از فرم واقعی، خواندن دوباره از API و انتخاب پایدار سطر
+  captured assignments-v26\02-created-assignment.png
+  PASS 02. ایجاد تخصیص از فرم واقعی، خواندن دوباره از API و انتخاب پایدار سطر
+
+[03] ایجاد دوبارهٔ همان شناسه با 409 رد می‌شود و سطر ذخیره‌شده را بازنویسی نمی‌کند
+  captured assignments-v26\03-duplicate-rejected.png
+  PASS 03. ایجاد دوبارهٔ همان شناسه با 409 رد می‌شود و سطر ذخیره‌شده را بازنویسی نمی‌کند
+
+[04] ایجاد دو تخصیص دیگر با فعالیت، منبع و نقش متفاوت برای گروه‌بندی واقعی
+  captured assignments-v26\04-three-assignments.png
+  PASS 04. ایجاد دو تخصیص دیگر با فعالیت، منبع و نقش متفاوت برای گروه‌بندی واقعی
+
+[05] گروه‌بندی بر اساس نقش، جمع دقیق واحد و هزینه، و بدون نقش را جدا می‌کند
+  captured assignments-v26\05-role-group-collapsed.png
+  PASS 05. گروه‌بندی بر اساس نقش، جمع دقیق واحد و هزینه، و بدون نقش را جدا می‌کند
+
+[06] گروه‌بندی بر اساس منبع یک گروه با جمع کل 14.5 واحد و 1900.75 هزینه می‌سازد
+  captured assignments-v26\06-resource-group.png
+  PASS 06. گروه‌بندی بر اساس منبع یک گروه با جمع کل 14.5 واحد و 1900.75 هزینه می‌سازد
+
+[07] مرتب‌سازی عددی ستون واحد صعودی و نزولی با نشانگر aria-sort واقعی کار می‌کند
+  captured assignments-v26\07-sorted-units-desc.png
+  PASS 07. مرتب‌سازی عددی ستون واحد صعودی و نزولی با نشانگر aria-sort واقعی کار می‌کند
+
+[08] جستجو و فیلتر منبع و فعالیت سطرها را واقعاً محدود و سپس بازمی‌گرداند
+  captured assignments-v26\08-search-filter.png
+  PASS 08. جستجو و فیلتر منبع و فعالیت سطرها را واقعاً محدود و سپس بازمی‌گرداند
+
+[09] انتخاب ستون‌ها هدر را پنهان می‌کند و پس از رفت‌وبرگشت پنجره پایدار می‌ماند
+  captured assignments-v26\09-column-hidden.png
+  PASS 09. انتخاب ستون‌ها هدر را پنهان می‌کند و پس از رفت‌وبرگشت پنجره پایدار می‌ماند
+
+[10] صفحه‌گسترده دو دورهٔ زمان‌محور را با POST واقعی ذخیره و جمع دقیق را نشان می‌دهد
+  captured assignments-v26\10-spreadsheet-periods.png
+  PASS 10. صفحه‌گسترده دو دورهٔ زمان‌محور را با POST واقعی ذخیره و جمع دقیق را نشان می‌دهد
+
+[11] دورهٔ تکراری با مقدار دیگر رد می‌شود و ردیف ذخیره‌شده را تغییر نمی‌دهد
+  captured assignments-v26\11-duplicate-period-rejected.png
+  PASS 11. دورهٔ تکراری با مقدار دیگر رد می‌شود و ردیف ذخیره‌شده را تغییر نمی‌دهد
+
+[12] تب Profile مجموع و اوج دوره‌های ذخیره‌شده را با میله‌های متناسب نشان می‌دهد
+  captured assignments-v26\12-profile.png
+  PASS 12. تب Profile مجموع و اوج دوره‌های ذخیره‌شده را با میله‌های متناسب نشان می‌دهد
+
+[13] بازنگری، تخصیص را با شناسهٔ جدید -R2 ذخیره می‌کند و رکورد اصلی را دست‌نخورده نگه می‌دارد
+  captured assignments-v26\13-revision-created.png
+  PASS 13. بازنگری، تخصیص را با شناسهٔ جدید -R2 ذخیره می‌کند و رکورد اصلی را دست‌نخورده نگه می‌دارد
+
+[14] Refresh و رفت‌وبرگشت پنجره، ثبت و دوره‌های ذخیره‌شده را از سرور بازمی‌خوانند
+  captured assignments-v26\14-reloaded-from-server.png
+  PASS 14. Refresh و رفت‌وبرگشت پنجره، ثبت و دوره‌های ذخیره‌شده را از سرور بازمی‌خوانند
+
+[15] پنجرهٔ تخصیص‌ها در 1280×720 بدون سرریز چیدمان رندر می‌شود
+  captured assignments-v26\15-1280x720.png
+  PASS 15. پنجرهٔ تخصیص‌ها در 1280×720 بدون سرریز چیدمان رندر می‌شود
+
+[16] واحد/زمان از فرم ذخیره می‌شود و Edit > User Preferences همان شبکه را بدون بارگذاری دوباره بازمی‌گرداند
+  FAIL 16. واحد/زمان از فرم ذخیره می‌شود و Edit > User Preferences همان شبکه را بدون بارگذاری دوباره بازمی‌گرداند
+Error: ASSERTION_FAILED: Units/Time after the percentage preference reads NO_TABLE
+    at assert (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/assignments-v26.mjs:54:25)
+    at file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/assignments-v26.mjs:906:7
+    at async scenario (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/assignments-v26.mjs:65:22)
+    at async main (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/assignments-v26.mjs:867:5)

@@ -5,7 +5,15 @@ from datetime import datetime, timezone
 from typing import Mapping
 from uuid import uuid4
 
-from .application.authorization import AuthorizationContext, Permission
+from .application.authorization import (
+    AuthorizationContext,
+    ENGINEERING_ADMIN_ROLES,
+    ENGINEERING_READ_ROLES,
+    ENGINEERING_WRITE_ROLES,
+    PLATFORM_OWNER_ROLE,
+    Permission,
+    unified_roles,
+)
 from .application.project_lifecycle import ProjectLifecycleError, SessionError
 from .enterprise_dashboard import (
     ENTERPRISE_ROLES,
@@ -1061,7 +1069,10 @@ class EnterpriseDashboardApplicationService:
     def set_dashboard_portlet_limit(self, session_id: str, max_dashboard_portlets: int) -> int:
         session = self._session(session_id)
         self._require_enterprise(session, write=True)
-        if "enterprise_admin" not in frozenset(getattr(session, "roles", ())):
+        # CUBI-ARCH-ROLE-001: the tenant reporting ceiling is an Engineering
+        # administrator act (project_admin, or the platform owner), never a
+        # separate enterprise_admin grant.
+        if not self._is_admin(session):
             raise EnterpriseDashboardAuthorizationError("ENTERPRISE_ADMIN_REQUIRED")
         if (
             isinstance(max_dashboard_portlets, bool)
@@ -1118,20 +1129,28 @@ class EnterpriseDashboardApplicationService:
     def _can_view(dashboard: EnterpriseDashboard, session: object) -> bool:
         if dashboard.tenant_id != session.tenant_id:
             return False
-        roles = frozenset(getattr(session, "roles", ()))
+        roles = unified_roles(getattr(session, "roles", ()))
+        # D-44: the platform owner's own tenant cannot hide a dashboard from it.
+        if PLATFORM_OWNER_ROLE in roles:
+            return True
         if dashboard.status == "archived":
-            return dashboard.owner_user_id == session.user_id or "enterprise_admin" in roles
+            return dashboard.owner_user_id == session.user_id or bool(
+                roles & ENGINEERING_ADMIN_ROLES
+            )
         return (
             dashboard.visibility == "global"
             or dashboard.owner_user_id == session.user_id
-            or "enterprise_admin" in roles
+            or bool(roles & ENGINEERING_ADMIN_ROLES)
             or session.user_id in dashboard.shared_user_ids
-            or bool(roles.intersection(dashboard.shared_role_ids))
+            or bool(
+                roles.intersection(unified_roles(dashboard.shared_role_ids))
+            )
         )
 
     @staticmethod
     def _is_admin(session: object) -> bool:
-        return "enterprise_admin" in frozenset(getattr(session, "roles", ()))
+        roles = unified_roles(getattr(session, "roles", ()))
+        return PLATFORM_OWNER_ROLE in roles or bool(roles & ENGINEERING_ADMIN_ROLES)
 
     @classmethod
     def _require_manage(cls, dashboard: EnterpriseDashboard, session: object) -> None:
@@ -1147,10 +1166,14 @@ class EnterpriseDashboardApplicationService:
 
     @staticmethod
     def _require_enterprise(session: object, *, write: bool) -> None:
-        roles = frozenset(getattr(session, "roles", ()))
-        if not roles.intersection(ENTERPRISE_ROLES):
+        roles = unified_roles(getattr(session, "roles", ()))
+        # D-44 and CUBI-ARCH-ROLE-001 section 2: the owner keeps the Engineering
+        # authority over its own tenant, so the Enterprise area cannot refuse it.
+        if PLATFORM_OWNER_ROLE in roles:
+            return
+        if not roles & ENGINEERING_READ_ROLES:
             raise EnterpriseDashboardAuthorizationError("ENTERPRISE_ACCESS_DENIED")
-        if write and not roles.intersection({"enterprise_user", "enterprise_admin"}):
+        if write and not roles & ENGINEERING_WRITE_ROLES:
             raise EnterpriseDashboardAuthorizationError("ENTERPRISE_WRITE_DENIED")
 
     def _session(self, session_id: str):

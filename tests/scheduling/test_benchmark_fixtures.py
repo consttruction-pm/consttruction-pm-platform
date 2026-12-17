@@ -17,6 +17,7 @@ from construction_pm.scheduling.benchmark_fixtures import (
     leveling_orchestration_payload,
     leveling_payload,
     measure,
+    peak_rss_kb,
     run_date_schedule,
     run_leveling,
     run_leveling_orchestration,
@@ -127,6 +128,42 @@ def test_measure_reports_real_samples_and_process_peak_rss():
     assert timing["wall"]["min_ms"] >= 0
     assert timing["peak_rss_kb"] > 0
     assert "result" in timing
+
+
+def test_peak_rss_kb_is_measured_without_the_posix_resource_module():
+    """Windows ships no POSIX `resource`, and the scheduling ledgers compare Peak RSS.
+
+    The fixture module therefore has to read the same process high-water mark from
+    PSAPI there; a zero would silently pass every memory ceiling the ledgers set.
+    """
+
+    before = peak_rss_kb()
+    assert before > 0, "peak RSS is a number on this platform, not a placeholder"
+
+    # 64 MiB written page by page, so a working-set reader has to notice the whole
+    # of it; a reader that only counts committed but untouched pages notices none.
+    size = 64 * 1024 * 1024
+    block = bytearray(size)
+    for offset in range(0, size, 4096):
+        block[offset] = 1
+    during = peak_rss_kb()
+
+    assert during >= before, (before, during)
+    assert during - before >= 8 * 1024, (before, during)
+    del block
+    # Peak RSS is a high-water mark: freeing the memory must not lower the answer,
+    # which is what separates a real reading from the current working set.
+    assert peak_rss_kb() >= during, "peak RSS went down when memory was released"
+
+    import sys
+
+    from construction_pm.scheduling import benchmark_fixtures
+
+    if sys.platform == "win32":
+        assert benchmark_fixtures.resource is None
+        assert benchmark_fixtures._win32_peak_working_set_kb() >= 8 * 1024
+    else:
+        assert benchmark_fixtures.resource is not None
 
 
 def test_environment_fingerprint_reports_capacity():

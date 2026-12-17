@@ -166,6 +166,7 @@ class DocumentApplicationService:
         resource_type: str | None = None,
         status: str | None = None,
         search: str | None = None,
+        deliverable: bool | None = None,
         limit: int = DEFAULT_DOCUMENT_PAGE_SIZE,
     ) -> tuple[StoredDocument, ...]:
         self._check_permission(context, tenant_id, project_id, Permission.PROJECT_READ)
@@ -175,6 +176,7 @@ class DocumentApplicationService:
             resource_type=resource_type,
             status=status,
             search=search,
+            deliverable=deliverable,
             limit=limit,
         )
 
@@ -290,6 +292,7 @@ class DocumentApplicationService:
         context: AuthorizationContext,
         actor_id: str,
         occurred_at: datetime,
+        invalid_extensions: frozenset[str] = frozenset(),
     ) -> DocumentContentUpload:
         """Store immutable bytes for a document and record the new version.
 
@@ -324,6 +327,10 @@ class DocumentApplicationService:
             declared_content_type=declared_content_type,
             filename=filename,
             max_bytes=self.max_content_bytes,
+            # The caller resolves the administrator's Options-tab list (ch. 12
+            # printed p. 3) because this service has no administration handle of
+            # its own; an empty set means nothing beyond the accept-list is blocked.
+            invalid_extensions=invalid_extensions,
         )
         if replay is not None:
             if (

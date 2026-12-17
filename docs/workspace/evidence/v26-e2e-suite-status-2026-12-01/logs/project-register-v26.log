@@ -1,0 +1,41 @@
+
+[01] The register shows exactly the session-authorized projects with their persisted Business Domain
+  PASS prj1-present the Projects window renders the register
+  PASS prj1-count the register reports every project in the session list
+  PASS prj1-exact-rows table rows are exactly the API projects
+  PASS prj1-tenant every listed project belongs to the session tenant
+  FAIL prj1-domain-cells each row shows its stored Business Domain {"rows":[{"id":"CUBI-REF-003","domain":"Industrial Manufacturing","cell":"Not classified"},{"id":"CUBI-REF-002","domain":"Water & Infrastructure","cell":"Not classified"},{"id":"preview-rps-01","domain":"infrastructure","cell":"Infrastructure"},{"id":"CUBI-REF-001","domain":"Oil, Gas & Petrochemical","cell":"Not classified"},{"id":"preview-nse-02","domain":"industrial","cell":"Industrial"}]}
+  PASS prj1-tree-groups the tree groups the persisted domains
+  PASS prj1-tree-projects the tree contains every project once
+  PASS prj1-current the open project is the only aria-current row
+  PASS prj1-selection-default the open project is selected before any click
+  captured project-register-v26\01-register-domain-tree.png
+  PASS 01
+
+[02] Search narrows the tree and the table to matching persisted rows
+  PASS prj1-search-rows only the matching project row remains
+  PASS prj1-search-count the count reports the filtered result
+  PASS prj1-search-tree the tree shows only the matching domain group
+  captured project-register-v26\02-search-narrows-register.png
+  PASS prj1-search-empty an unmatched search shows a no-match state, not fabricated rows
+  captured project-register-v26\03-search-no-matches.png
+  PASS prj1-search-reset Clear filters restores every authorized row
+  PASS 02
+
+[03] Business Domain filter and sort reorder only the visible view
+  PASS prj1-domain-filter the domain filter keeps only that domain
+  PASS prj1-sort-start Start date sorts the persisted rows ascending
+  captured project-register-v26\04-domain-filter-and-sort.png
+  PASS 03
+
+[04] Selecting a project previews its record without opening it
+  PASS prj1-select-nse the tree selection marks the chosen project, not the open one
+  PASS prj1-selection-record the selection card shows the persisted record
+  PASS prj1-no-open selection does not change the open project
+  captured project-register-v26\05-selection-preview.png
+  FAIL 04: Error: WAIT_TIMEOUT: register after switch
+Error: WAIT_TIMEOUT: register after switch
+    at Page.waitFor (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/preview-e2e.mjs:2060:11)
+    at async file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/project-register-v26.mjs:421:7
+    at async scenario (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/project-register-v26.mjs:78:22)
+    at async main (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/project-register-v26.mjs:399:5)

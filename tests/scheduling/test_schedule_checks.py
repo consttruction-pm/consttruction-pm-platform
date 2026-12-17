@@ -140,6 +140,7 @@ def test_payload_lists_zero_count_rules_and_consistent_counts():
     assert payload["contract_version"] == "p6-schedule-check.v1"
     assert payload["kind"] == "schedule_check"
     assert payload["scope"] == {"tenant_id": "T", "project_id": "P", "project_revision": 4}
+    assert payload["population"] == {"activities": 0, "relationships": 0}
     assert payload["counts"] == {"total": 2, "ERROR": 0, "WARNING": 2, "INFO": 0}
     assert [rule["rule_id"] for rule in payload["rules"]] == [
         rule.rule_id.value for rule in SCHEDULE_CHECK_RULES
@@ -165,3 +166,18 @@ def test_empty_input_is_stable():
     assert payload["counts"]["total"] == 0
     assert all(rule["count"] == 0 for rule in payload["rules"])
     assert payload["findings"] == []
+
+
+def test_payload_carries_the_input_populations():
+    """Help p.34 targets are percentages, so the report needs the denominators."""
+    source = _source(Activity("A", 1), Activity("B", 1), relationships=())
+    findings = evaluate_schedule_checks(source)
+    payload = build_schedule_check_payload(
+        findings,
+        scope={"tenant_id": "T", "project_id": "P", "project_revision": 2},
+        snapshot_id="S-2",
+        snapshot_hash="e" * 64,
+        calculation_run_identity="f" * 64,
+        population={"activities": 2, "relationships": 1},
+    )
+    assert payload["population"] == {"activities": 2, "relationships": 1}

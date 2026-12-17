@@ -279,6 +279,12 @@ async function main() {
     let totalRows = 0;
     let lookaheadMatches = 0;
 
+    /* The preview baseline renders Persian while this suite's early scenarios assert the English
+       catalog strings, so the verdict depended on whichever locale a previous scenario left in the
+       profile (the whole test-side:unpinned-locale class). Pin the locale the assertions are written
+       against; scenarios that need Persian still call setLanguage(page, "fa") themselves. */
+    await setLanguage(page, "en");
+
     await scenario("01", "the manager and editor expose the version 26 surfaces", async () => {
       const initial = await gridState(page);
       totalRows = initial.rows;

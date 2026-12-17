@@ -191,6 +191,12 @@ async function main() {
     await page.waitForSelector("#cp-activity-grid tbody tr[data-activity-id]", "activity rows");
     await sleep(1700);
 
+    /* Locale pin: the preview baseline renders Persian while this suite asserts the English catalog
+       strings, so the verdict depended on whichever locale a previous scenario left in the profile
+       (test-side:unpinned-locale). Scenarios below that need Persian call setLanguage(page, "fa")
+       themselves; no expected value is relaxed by this pin. */
+    await setLanguage(page, "en");
+
     await scenario("01", "the pane exposes seventeen tabs in the canonical order with one materialized panel", async () => {
       const state = await page.evaluate(paneStateExpression());
       assert(state.tabs.length === EXPECTED_TABS.length, `expected 17 tabs, got ${state.tabs.length}`);
@@ -524,7 +530,18 @@ async function main() {
       report.finishedAt = new Date().toISOString();
       writeFileSync(join(evidenceDir, "activity-details-behavior-v26.json"), JSON.stringify(report, null, 2));
     }
-    await chrome.close?.();
+    /* launchChrome returns { child, userDataDir, cdp, stop } and has no close method, so the line this
+       replaced ("await chrome.close?.()") was a silent no-op: the browser process and both CDP sockets
+       stayed open, the Node event loop never drained, and a run whose own report says every scenario
+       passed was killed by the runner's timeout and recorded exit 124. Release the handles the passing
+       suites already release (documents-binary-v26:562-564, workspace-responsive-v26). */
+    try {
+      page?.cdp?.close();
+      chrome?.cdp?.close();
+      await chrome?.stop?.();
+    } catch (cleanupError) {
+      log(`cleanup: ${cleanupError && cleanupError.message ? cleanupError.message : cleanupError}`);
+    }
   }
 }
 

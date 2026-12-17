@@ -1,0 +1,36 @@
+ADM-005 Help citation verify — head 2491fb788 (2491fb7883c7131bb0d8bd7d01f566e787b5c4ec)
+started_utc=2026-12-16T00:26:31Z  launched from the repository root with --repo .
+corpus=docs/reference/help/engineering-v26/pages.txt lines=43090 rule=split on newline only (815 control breaks)
+OK ch12 heading: cited=24734-24734 phrase='Define Clickable Websites'
+OK ch12 purpose: three record surfaces: cited=24735-24737 phrase='launch from user defined fields (UDFs), projects websites, and Notebook topics'
+OK ch12 right-click half: cited=24738-24739 phrase='right click on the website, then choose to either launch or copy the site'
+OK ch12 step: the tab's own name: cited=24743-24743 phrase='Click the Exception Site List tab'
+OK ch12 step: Add: cited=24744-24744 phrase='Click Add and enter the website'
+OK ch12 step: checkbox: cited=24745-24745 phrase='Mark the checkbox next to a website to make it clickable by users'
+OK ch12 rule: spaces and %20: cited=24747-24748 phrase='Website paths cannot contain spaces. You can include %20 in a path to represen'
+OK ch12 rule: wildcards: cited=24749-24750 phrase='Wildcards are allowed. For example, you can add https://* and http://* to allo'
+OK ch12 rule: the six schemes: cited=24752-24753 phrase='https:// http:// ftps:// ftp:// mailto: telnet://'
+OK ch12 example: allowed site: cited=24754-24757 phrase='Allowed site: https://www.magnacorp.com/document'
+OK ch12 example: scheme mismatch: cited=24758-24760 phrase='because the exception site begins with https://'
+OK ch12 example: path mismatch: cited=24761-24762 phrase='because the allowed site specifies /document after .com'
+OK ch12 example: wildcard host: cited=24763-24767 phrase='Allowed site: https://*.magnacorp.com'
+OK ch12 example: something between: cited=24768-24771 phrase='because the template requires there to be something between https:// and'
+OK ch12 rule: wildcard override: cited=24782-24783 phrase='A selected item with a wildcard in the site allow list overrides an unselected'
+OK ch12 override worked example: cited=24784-24787 phrase='Selected: https://*.magnacorp.com'
+OK ch12 footer: printed page: cited=24777-24777 phrase='Page 4 of 49'
+OK ch14 tab title: cited=31243-31244 phrase='Exception Site List tab - Admin Preferences dialog box'
+OK ch14 tab purpose: cited=31245-31247 phrase='The Exception Site List tab enables you to specify a list of websites that use'
+OK ch14 right-click half: cited=31248-31249 phrase='right click on the website, then choose to either launch or copy the site'
+OK ch14 field: checkbox: cited=31250-31250 phrase='Checkbox: Marked websites are launchable by users'
+OK ch14 field: sortable site list: cited=31251-31252 phrase='Site list: Displays a sortable list of sites you want to allow users to be abl'
+OK ch14 field: edit a row: cited=31251-31252 phrase='You can edit a website in this list by double clicking on it'
+OK ch14 field: Add: cited=31253-31253 phrase='Add: Select to add a website to the list'
+OK ch14 field: Delete: cited=31254-31254 phrase='Delete: Removes the selected website'
+OK ch14 footer: printed page: cited=31273-31273 phrase='Page 62 of 187'
+control:absent: expected_found=False found=False flagged=True range=24745-24745 phrase='Mark the checkbox next to a website to make it read-only for'
+control:misplaced: expected_found=False found=False flagged=True range=31250-31250 phrase='Mark the checkbox next to a website to make it clickable by '
+control:correct_range_still_found: expected_found=True found=True flagged=True range=24745-24745 phrase='Mark the checkbox next to a website to make it clickable by '
+control:ch12_line_holds_ch14_words: expected_found=True found=True flagged=True range=31245-31247 phrase='The Exception Site List tab enables you to specify a list of'
+CITATION_VERIFY quotes=26 problems=0 controls_fired=4/4 controls_ok=True
+verify_exit=0
+ended_utc=2026-12-16T00:26:32Z

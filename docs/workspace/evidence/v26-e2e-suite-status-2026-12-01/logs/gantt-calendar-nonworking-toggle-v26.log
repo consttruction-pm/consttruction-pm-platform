@@ -1,0 +1,8 @@
+
+[01] کنترل در دیالوگ Bars قرار دارد و برای چیدمان بدون کلید، پیش‌فرض روشن است
+  FAIL 01. کنترل در دیالوگ Bars قرار دارد و برای چیدمان بدون کلید، پیش‌فرض روشن است
+Error: ASSERTION_FAILED: unexpected label: نمایش زمان غیرکاری تقویم
+    at assert (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/gantt-calendar-nonworking-toggle-v26.mjs:71:25)
+    at file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/gantt-calendar-nonworking-toggle-v26.mjs:460:7
+    at async scenario (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/gantt-calendar-nonworking-toggle-v26.mjs:82:22)
+    at async main (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/gantt-calendar-nonworking-toggle-v26.mjs:447:5)

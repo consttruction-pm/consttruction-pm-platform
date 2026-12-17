@@ -40,7 +40,7 @@ def item_key(item):
         return item.baseline_id
     return item.formula_id
 
-def run(repo_cls, factory, error_cls, immutable, connection):
+def run(repo_cls, factory, error_cls, immutable, connection, change=None):
     repo=repo_cls(connection); repo.initialize(); s=scope(); item=factory(s)
     with connection.transaction():
         assert repo.upsert(item)==item; assert repo.upsert(item)==item
@@ -56,11 +56,21 @@ def run(repo_cls, factory, error_cls, immutable, connection):
         bad=BackendScope(s.tenant_id,s.project_id,s.project_revision+1)
         if hasattr(item,"version"): repo.get(bad,key,item.version)
         else: repo.get(bad,key)
-    changed=factory(s, "Changed" if not hasattr(item,"version") else "2 + 2")
+    changed=(change(item) if change else factory(s, "Changed" if not hasattr(item,"version") else "2 + 2"))
     with pytest.raises(error_cls,match=immutable): repo.upsert(changed)
 
+def period_dates(item):
+    """p.22 makes the period name editable, so only its dates stay immutable."""
+    return P6FinancialPeriod(item.scope,item.period_id,item.name,"2026-10-02","2026-10-30",item.status)
+
+def period_identity(item):
+    """Two writers that disagree about when the period runs."""
+    first=P6FinancialPeriod(item.scope,item.period_id,item.name,"2026-10-01","2026-10-31","OPEN")
+    second=P6FinancialPeriod(item.scope,item.period_id,item.name,"2026-10-01","2026-11-30","OPEN")
+    return first,second
+
 def test_postgres_financial_period_scoped_immutable(connection):
-    run(PostgresP6FinancialPeriodRepository,period,P6FinancialPeriodPersistenceError,"IMMUTABLE_FINANCIAL_PERIOD",connection)
+    run(PostgresP6FinancialPeriodRepository,period,P6FinancialPeriodPersistenceError,"IMMUTABLE_FINANCIAL_PERIOD",connection,change=period_dates)
 
 def test_postgres_baseline_scoped_immutable(connection):
     run(PostgresP6BaselineRepository,baseline,P6BaselinePersistenceError,"IMMUTABLE_BASELINE",connection)
@@ -81,13 +91,13 @@ def test_postgres_core_repository_rollback(connection,repo_cls,factory,error_cls
     got=repo.get(s,key,item.version) if hasattr(item,"version") else repo.get(s,key)
     assert got is None
 
-@pytest.mark.parametrize("repo_cls,factory,error_cls,immutable",[
-    (PostgresP6FinancialPeriodRepository,period,P6FinancialPeriodPersistenceError,"IMMUTABLE_FINANCIAL_PERIOD"),
-    (PostgresP6BaselineRepository,baseline,P6BaselinePersistenceError,"IMMUTABLE_BASELINE"),
-    (PostgresP6FormulaDefinitionRepository,formula,P6FormulaDefinitionPersistenceError,"IMMUTABLE_FORMULA_DEFINITION"),
+@pytest.mark.parametrize("repo_cls,conflict,error_cls,immutable",[
+    (PostgresP6FinancialPeriodRepository,lambda s:(period(s),period_dates(period(s))),P6FinancialPeriodPersistenceError,"IMMUTABLE_FINANCIAL_PERIOD"),
+    (PostgresP6BaselineRepository,lambda s:(baseline(s,"First"),baseline(s,"Second")),P6BaselinePersistenceError,"IMMUTABLE_BASELINE"),
+    (PostgresP6FormulaDefinitionRepository,lambda s:(formula(s,"1 + 1"),formula(s,"2 + 2")),P6FormulaDefinitionPersistenceError,"IMMUTABLE_FORMULA_DEFINITION"),
 ])
-def test_postgres_core_repository_concurrent_writers(postgres_dsn,repo_cls,factory,error_cls,immutable):
-    s=scope(); first=factory(s,"First" if repo_cls is not PostgresP6FormulaDefinitionRepository else "1 + 1"); second=factory(s,"Second" if repo_cls is not PostgresP6FormulaDefinitionRepository else "2 + 2")
+def test_postgres_core_repository_concurrent_writers(postgres_dsn,repo_cls,conflict,error_cls,immutable):
+    s=scope(); first,second=conflict(s)
     setup,conn1,conn2=[psycopg.connect(postgres_dsn) for _ in range(3)]
     try:
         repo_cls(setup).initialize(); setup.commit(); start=threading.Barrier(2); outcomes=[]; errors=[]; lock=threading.Lock()

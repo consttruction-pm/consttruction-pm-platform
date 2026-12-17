@@ -1,0 +1,333 @@
+"""MCP Streamable HTTP transport, so a hosted Qoder can reach the same Gateway.
+
+The stdio transport (``mcp_server_cli``) is what the Qoder desktop plugin launches,
+and it cannot be synced to Qoder Cloud Agents: the official connector documentation
+states that Cloud can only use Streamable HTTP connectors authorized with the user's
+own account, and that stdio and plugin-bundled servers are ineligible. This family is
+the transport that satisfies that contract - HTTPS, JSON-RPC over one endpoint, and
+the credential carried in the ``Authorization`` header the way §9 requires.
+
+Three rules are enforced here because they belong to the transport, not the server:
+
+- the header is the credential. A client-supplied ``_cubi_token`` in the body is
+  overwritten, never merged, so one connection cannot name another account's token,
+  and a session cookie is not a credential at all here;
+- ``auth/login`` is refused. The password goes to the secure CUBI page (§9 steps 3-4),
+  not into a chat, an MCP request, or this process's environment;
+- each ``Mcp-Session-Id`` gets its own server instance, so a pinned project belongs to
+  one connection instead of leaking to whoever initializes next.
+"""
+from __future__ import annotations
+
+import json
+import secrets
+from dataclasses import dataclass, field
+from typing import Any, Mapping
+from urllib.parse import urlsplit
+
+from ..mcp_authentication import MCPAuthenticationError, MCPAuthenticator
+from ..mcp_server import MCPServer, MCPServerConfig
+from ..oauth_authorization import ACCESS_TOKEN_PREFIX
+
+
+JSONRPC_INVALID_REQUEST = -32600
+
+MCP_ENDPOINT = "/api/mcp"
+SESSION_HEADER = "Mcp-Session-Id"
+PROTOCOL_VERSION_HEADER = "MCP-Protocol-Version"
+
+# A connector that opens sessions and never closes them must not grow the process
+# without bound; a refused session is retried by the client after it disconnects.
+MAX_SESSIONS = 128
+MAX_BODY_BYTES = 1 << 20
+
+_UNAUTHORISED = {
+    "error": "invalid_token",
+    "error_description": "A CUBI access token is required",
+}
+_CHALLENGE = {
+    "WWW-Authenticate": 'Bearer error="invalid_token", error_description='
+    '"Present the access token issued by the CUBI sign-in flow"'
+}
+
+_JSON_HEADERS = {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+}
+
+_REFUSAL = {
+    "MCP_AUTH_LOGIN_NOT_ALLOWED_ON_HTTP": (
+        "CUBI passwords are not accepted over MCP. Use the CUBI sign-in page, then "
+        "connect with the access token it issued."
+    ),
+    "MCP_SESSION_NOT_FOUND": (
+        "This connection was ended. Send initialize again to open a new session."
+    ),
+    "MCP_SESSION_LIMIT": (
+        "This deployment has too many open MCP sessions. Disconnect one and retry."
+    ),
+    "MCP_STREAM_NOT_SUPPORTED": (
+        "This server sends no server-initiated messages. POST a request instead."
+    ),
+}
+
+
+def _json(status: int, payload: Any, extra: Mapping[str, str] | None = None):
+    headers = dict(_JSON_HEADERS)
+    headers.update(extra or {})
+    return status, headers, json.dumps(
+        payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False,
+        default=str,
+    ).encode("utf-8")
+
+
+def _rpc_error(request_id: Any, code: int, message: str) -> dict[str, Any]:
+    return {"jsonrpc": "2.0", "id": request_id, "error": {"code": code, "message": message}}
+
+
+@dataclass
+class _Answer:
+    """One JSON-RPC reply, plus the session it belongs to."""
+
+    response: dict[str, Any] | None = None
+    session_id: str | None = None
+    opened: bool = False
+
+
+@dataclass
+class _Refusal:
+    """A transport-level rejection that ends the whole POST."""
+
+    status: int
+    payload: Any
+    extra: Mapping[str, str] = field(default_factory=dict)
+
+
+class MCPHttpRoutes:
+    """One MCP endpoint, dispatched through the same :class:`MCPServer` as stdio."""
+
+    def __init__(
+        self,
+        *,
+        gateway: object,
+        config: MCPServerConfig,
+        authenticator: MCPAuthenticator,
+        project_access: object | None = None,
+        path: str = MCP_ENDPOINT,
+    ) -> None:
+        if gateway is None or authenticator is None:
+            raise ValueError("MCP_HTTP_NEEDS_GATEWAY_AND_AUTHENTICATOR")
+        self._route = urlsplit(path).path
+        self._gateway = gateway
+        self._config = config
+        self._authenticator = authenticator
+        self._project_access = project_access
+        self._sessions: dict[str, MCPServer] = {}
+
+    # -- routing ----------------------------------------------------------
+    def owns(self, path: str) -> bool:
+        return urlsplit(path).path == self._route
+
+    def handle(
+        self,
+        method: str,
+        path: str,
+        *,
+        cookies: Mapping[str, str] | None = None,
+        body: bytes = b"",
+        headers: Mapping[str, str] | None = None,
+    ) -> tuple[int, dict[str, str], bytes] | None:
+        if urlsplit(path).path != self._route:
+            return None
+        verb = str(method or "").upper()
+        request_headers = {str(k).lower(): str(v) for k, v in (headers or {}).items()}
+        if verb == "GET":
+            # Honest, not an omission disguised as a success: no server->client stream.
+            return _json(
+                405,
+                {"error": "MCP_STREAM_NOT_SUPPORTED", "message": _REFUSAL["MCP_STREAM_NOT_SUPPORTED"]},
+                {"Allow": "POST, DELETE"},
+            )
+        if verb == "DELETE":
+            return self._terminate(request_headers)
+        if verb != "POST":
+            return _json(
+                405,
+                {"error": "invalid_request", "error_description": "Use POST"},
+                {"Allow": "POST, DELETE"},
+            )
+        return self._post(request_headers, body)
+
+    # -- one POST ---------------------------------------------------------
+    def _post(self, headers: Mapping[str, str], body: bytes) -> tuple[int, dict, bytes]:
+        if len(body) > MAX_BODY_BYTES:
+            return _json(413, {"error": "invalid_request", "error_description": "request too large"})
+        credential = _bearer(headers.get("authorization", ""))
+        if credential is None:
+            return _json(401, _UNAUTHORISED, _CHALLENGE)
+        try:
+            message = json.loads(body.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            return _json(400, _rpc_error(None, -32700, "Parse error"))
+        if isinstance(message, list):
+            return self._dispatch_many(message, credential, headers, batch=True)
+        if not isinstance(message, dict):
+            return _json(400, _rpc_error(None, JSONRPC_INVALID_REQUEST, "Invalid request"))
+        return self._dispatch_many([message], credential, headers, batch=False)
+
+    def _dispatch_many(
+        self, messages: list[Any], credential: str, headers: Mapping[str, str], *, batch: bool
+    ) -> tuple[int, dict, bytes]:
+        answers: list[dict[str, Any]] = []
+        opened: str | None = None
+        reused: str | None = None
+        for message in messages:
+            if not isinstance(message, dict):
+                return _json(400, _rpc_error(None, 400, "Invalid request"))
+            outcome = self._one(message, credential, headers)
+            if isinstance(outcome, _Refusal):
+                return _json(outcome.status, outcome.payload, outcome.extra)
+            if outcome.response is not None:
+                answers.append(outcome.response)
+            if outcome.opened:
+                opened = outcome.session_id
+            elif outcome.session_id:
+                reused = outcome.session_id
+        extra: dict[str, str] = dict(_JSON_HEADERS)
+        if opened:
+            extra[SESSION_HEADER] = opened
+        elif reused:
+            extra[SESSION_HEADER] = reused
+        if not answers:
+            # Every message was a notification: accepted, nothing to say back.
+            return 202, extra, b""
+        payload = answers if batch else answers[0]
+        return 200, extra, _json_body(payload)
+
+    def _one(
+        self, message: dict[str, Any], credential: str, headers: Mapping[str, str]
+    ) -> _Answer | _Refusal:
+        method = message.get("method")
+        request_id = message.get("id")
+        if message.get("jsonrpc") != "2.0" or not isinstance(method, str):
+            return _Refusal(400, _rpc_error(request_id, -32600, "Invalid request"))
+        session_id = headers.get(SESSION_HEADER.lower(), "").strip()
+        if method == "initialize":
+            # The handshake opens a server instance that outlives this request, so it
+            # is paid for with a credential the authorization server actually issued.
+            try:
+                self._authenticator.resolve(credential)
+            except MCPAuthenticationError:
+                return _Refusal(401, _UNAUTHORISED, _CHALLENGE)
+            if len(self._sessions) >= MAX_SESSIONS:
+                return _Refusal(
+                    503, {"error": "MCP_SESSION_LIMIT", "message": _REFUSAL["MCP_SESSION_LIMIT"]}
+                )
+            server = self._new_server()
+            response = server.handle_request(message)
+            issued = secrets.token_urlsafe(24)
+            self._sessions[issued] = server
+            return _Answer(response=response, session_id=issued, opened=True)
+        if method == "auth/login":
+            # Refused before any dispatch: this transport never carries a password,
+            # so a prompt cannot reach the stdio login handler over HTTP.
+            return _Refusal(
+                403,
+                {
+                    "error": "MCP_AUTH_LOGIN_NOT_ALLOWED_ON_HTTP",
+                    "message": _REFUSAL["MCP_AUTH_LOGIN_NOT_ALLOWED_ON_HTTP"],
+                },
+            )
+        server = self._sessions.get(session_id) if session_id else None
+        if server is None:
+            # Everything after the handshake belongs to a session, because that is
+            # the only way a pinned project can stay with the connection that chose it.
+            return _Refusal(
+                404, {"error": "MCP_SESSION_NOT_FOUND", "message": _REFUSAL["MCP_SESSION_NOT_FOUND"]}
+            )
+        raw = message.get("params")
+        params: Any = dict(raw) if isinstance(raw, Mapping) else (raw or {})
+        if isinstance(params, dict):
+            # The header is the credential. Whatever the client named in the body is
+            # replaced, so one connection cannot invoke with another token.
+            params["_cubi_token"] = credential
+        framed: dict[str, Any] = {"jsonrpc": "2.0", "method": method, "params": params}
+        if "id" in message:
+            framed["id"] = request_id
+        return _Answer(response=server.handle_request(framed), session_id=session_id)
+
+
+    def _terminate(self, headers: Mapping[str, str]) -> tuple[int, dict, bytes]:
+        session_id = headers.get(SESSION_HEADER.lower(), "").strip()
+        if not session_id or session_id not in self._sessions:
+            return _json(
+                404,
+                {"error": "MCP_SESSION_NOT_FOUND", "message": _REFUSAL["MCP_SESSION_NOT_FOUND"]},
+                {},
+            )
+        del self._sessions[session_id]
+        return 200, _JSON_HEADERS, b""
+
+    def _new_server(self) -> MCPServer:
+        return MCPServer(
+            gateway=self._gateway,  # type: ignore[arg-type]
+            config=MCPServerConfig(
+                project_id=self._config.project_id,
+                revision_id=self._config.revision_id,
+                credential=self._config.credential,
+            ),
+            authenticator=self._authenticator,
+            project_access=self._project_access,
+        )
+
+    @property
+    def open_sessions(self) -> int:
+        return len(self._sessions)
+
+
+def _bearer(value: str) -> str | None:
+    """Read the ``Authorization: Bearer`` credential, rejecting anything else."""
+
+    scheme, _, raw = value.partition(" ")
+    if scheme.strip().lower() != "bearer":
+        return None
+    token = raw.strip()
+    if not token.startswith(ACCESS_TOKEN_PREFIX):
+        return None
+    return token
+
+
+def _json_body(payload: Any) -> bytes:
+    return json.dumps(
+        payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False,
+        default=str,
+    ).encode("utf-8")
+
+
+def build_mcp_http_routes(
+    *,
+    gateway: object,
+    config: MCPServerConfig | None = None,
+    authenticator: MCPAuthenticator,
+    project_access: object | None = None,
+    path: str = MCP_ENDPOINT,
+) -> MCPHttpRoutes:
+    """Mount the MCP endpoint beside the existing families."""
+
+    return MCPHttpRoutes(
+        gateway=gateway,
+        config=config or MCPServerConfig(),
+        authenticator=authenticator,
+        project_access=project_access,
+        path=path,
+    )
+
+
+__all__ = [
+    "MCP_ENDPOINT",
+    "PROTOCOL_VERSION_HEADER",
+    "SESSION_HEADER",
+    "MCPHttpRoutes",
+    "build_mcp_http_routes",
+]

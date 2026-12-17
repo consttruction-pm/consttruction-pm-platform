@@ -1,0 +1,34 @@
+
+[01] the Progress register and an empty update history are read from the activity service
+  captured progress-history-v26\01-progress-empty-history.png
+  PASS 01. the Progress register and an empty update history are read from the activity service
+
+[02] a UI progress update is stored and recorded as an out-of-sequence event
+  captured progress-history-v26\02-progress-first-update.png
+  PASS 02. a UI progress update is stored and recorded as an out-of-sequence event
+
+[03] a second update appends an event and extends the persisted percent trend
+  captured progress-history-v26\03-progress-two-events.png
+  PASS 03. a second update appends an event and extends the persisted percent trend
+
+[04] the history API reports the same actor, changes and findings
+  PASS 04. the history API reports the same actor, changes and findings
+
+[04b] stored period performance is immutable and read back from the service
+  captured progress-history-v26\04b-progress-period-actual.png
+  PASS 04b. stored period performance is immutable and read back from the service
+
+[05] the stored history survives a reload and redraws at 1920x1080
+  captured progress-history-v26\05-progress-1920.png
+  PASS 05. the stored history survives a reload and redraws at 1920x1080
+
+[06] a viewer can read the history but the server rejects a progress write
+  captured progress-history-v26\06-progress-viewer-1366.png
+  PASS 06. a viewer can read the history but the server rejects a progress write
+
+[07] the history and out-of-sequence review fit the Persian 1280x720 layout
+  captured progress-history-v26\07-progress-fa-1280.png
+  PASS 07. the history and out-of-sequence review fit the Persian 1280x720 layout
+
+Progress history E2E: 8/8 scenarios passed
+Screenshots: 01-progress-empty-history.png, 02-progress-first-update.png, 03-progress-two-events.png, 04b-progress-period-actual.png, 05-progress-1920.png, 06-progress-viewer-1366.png, 07-progress-fa-1280.png

@@ -1,0 +1,102 @@
+{
+  "contract": "cubi-formula-columns-v26.v1",
+  "baseUrl": "http://127.0.0.1:4510",
+  "gitHead": "e7840f4248ec3b5cd21dbd529eaf393eff33d690",
+  "testedCodeSha": "c7d356ee0a2d6d6ff6232a145c11da17a0a71d02",
+  "evidenceCommitSha": null,
+  "capturedAt": "2026-12-01T13:12:34.730Z",
+  "formula": {
+    "id": "formula.e2e_progress_fraction",
+    "title": "Progress Fraction",
+    "expression": "[activity.duration_percent_complete] / 100",
+    "contextField": "activity.actual_finish"
+  },
+  "invalidExpressions": [
+    {
+      "id": "unknown-field",
+      "expression": "[activity.not_a_registered_field] + 1",
+      "expectCode": "FIELD_NOT_FOUND:activity.not_a_registered_field"
+    },
+    {
+      "id": "missing-operand",
+      "expression": "[activity.duration_percent_complete] +",
+      "expectCode": "EXPECTED_EXPRESSION_AT_"
+    },
+    {
+      "id": "type-mismatch",
+      "expression": "[activity.duration_percent_complete] + [activity.name]",
+      "expectCode": "NUMERIC_OPERANDS_REQUIRED"
+    },
+    {
+      "id": "unsupported-duration",
+      "expression": "[activity.planned_duration] * 2",
+      "expectCode": "UNSUPPORTED_P6_FORMULA_FIELD_TYPE:duration"
+    }
+  ],
+  "scenarios": [
+    {
+      "hasForm": true,
+      "hasSaveForm": true,
+      "readonlyText": null,
+      "status": "pass",
+      "resultText": "",
+      "resultCode": null,
+      "resultMessage": null,
+      "fieldValue": "activity.actual_finish",
+      "columns": [],
+      "id": "01",
+      "name": "A planner sees the authoritative validation form and the save lifecycle",
+      "at": "2026-12-01T13:12:39.123Z"
+    },
+    {
+      "0": {
+        "id": "unknown-field",
+        "expression": "[activity.not_a_registered_field] + 1",
+        "code": "FIELD_NOT_FOUND:activity.not_a_registered_field",
+        "message": "عبارت به فیلد «activity.not_a_registered_field» ارجاع می‌دهد که برای این نما ثبت نشده است.",
+        "statusText": "عبارت معتبر نیست"
+      },
+      "1": {
+        "id": "missing-operand",
+        "expression": "[activity.duration_percent_complete] +",
+        "code": "EXPECTED_EXPRESSION_AT_38",
+        "message": "عبارت کامل نیست؛ یک عملوند یا عملگر جا افتاده است.",
+        "statusText": "عبارت معتبر نیست"
+      },
+      "2": {
+        "id": "type-mismatch",
+        "expression": "[activity.duration_percent_complete] + [activity.name]",
+        "code": "NUMERIC_OPERANDS_REQUIRED",
+        "message": "این عملگر به عملوند عددی نیاز دارد؛ از فیلد متنی، تاریخ یا شمارشی در محاسبه استفاده شده است.",
+        "statusText": "عبارت معتبر نیست"
+      },
+      "3": {
+        "id": "unsupported-duration",
+        "expression": "[activity.planned_duration] * 2",
+        "code": "UNSUPPORTED_P6_FORMULA_FIELD_TYPE:duration",
+        "message": "فیلدهای از نوع «duration» در محاسبات عبارت پشتیبانی نمی‌شوند.",
+        "statusText": "عبارت معتبر نیست"
+      },
+      "id": "02",
+      "name": "Invalid expressions show the authoritative code and a plain-language reason",
+      "status": "pass",
+      "at": "2026-12-01T13:12:41.938Z"
+    },
+    {
+      "error": "Error: ASSERTION_FAILED: unexpected result: عبارت معتبر است activity.actual_finish\n    فیلدهای ارجاع‌شده activity.duration_percent_complete\n    نوع نتیجه double\n    at assert (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/formula-columns-v26.mjs:90:25)\n    at file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/formula-columns-v26.mjs:407:7\n    at async scenario (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/formula-columns-v26.mjs:101:22)\n    at async main (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/formula-columns-v26.mjs:404:5)",
+      "id": "03",
+      "name": "A valid expression returns authoritative dependencies and result type",
+      "status": "fail",
+      "at": "2026-12-01T13:12:42.327Z"
+    }
+  ],
+  "screenshots": [
+    "01-planner-editor.png",
+    "02-invalid-expression.png"
+  ],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "interactionWrites": [],
+  "failure": "Error: ASSERTION_FAILED: unexpected result: عبارت معتبر است activity.actual_finish\n    فیلدهای ارجاع‌شده activity.duration_percent_complete\n    نوع نتیجه double\n    at assert (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/formula-columns-v26.mjs:90:25)\n    at file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/formula-columns-v26.mjs:407:7\n    at async scenario (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/formula-columns-v26.mjs:101:22)\n    at async main (file:///C:/Users/SAAM%20FF/Documents/Qoder/2026-12-01/23d99f44/repo/apps/web/e2e/formula-columns-v26.mjs:404:5)"
+}

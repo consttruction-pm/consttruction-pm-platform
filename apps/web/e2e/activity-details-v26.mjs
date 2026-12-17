@@ -15,7 +15,7 @@
 import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { Page, launchChrome, waitForHttp, artifactsDir, gitHead } from "./preview-e2e.mjs";
+import { Page, launchChrome, waitForHttp, artifactsDir, gitHead, pinWorkspaceLanguage } from "./preview-e2e.mjs";
 
 const baseUrl = process.env.CUBI_PREVIEW_URL || "http://127.0.0.1:4193";
 const evidenceDate = process.env.CUBI_EVIDENCE_DATE || "2026-11-13";
@@ -137,6 +137,11 @@ async function main() {
   await page.click("#cp-activity-grid tbody tr[data-activity-id]");
   await page.waitForSelector('#cp-details [data-detail-tab="general"]', "details tabs");
   await sleep(1200);
+  /* Locale pin: every visible-copy assertion below is written against the English catalog, while the
+     preview baseline renders Persian, so the same run could pass or fail on whichever locale the
+     profile carried. pinWorkspaceLanguage drives the real control and throws if the product rejects
+     the locale, so this cannot turn a failure into a silent skip. */
+  await pinWorkspaceLanguage(page, "en");
 
   report.tabs = await page.evaluate(`(() => [...document.querySelectorAll('#cp-details [data-detail-tab]')].map((tab) => tab.dataset.detailTab))()`);
   assert(report.tabs.length === REQUIRED_TABS.length + 1, `expected ${REQUIRED_TABS.length + 1} tabs, got ${report.tabs.length}`);

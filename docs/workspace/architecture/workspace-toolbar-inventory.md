@@ -75,12 +75,12 @@ The reference product exposes 18 toolbars. CUBI does not need 18 visible strips 
 | Button | Command | Shortcut | Target | Status |
 | --- | --- | --- | --- | --- |
 | Schedule | `command:tools.schedule` | F9 | Schedule dialog | Implemented |
-| Level resources | `command:tools.level` | Shift+F9 | Level Resources dialog | Missing (backend adapter exists) |
+| Level resources | `command:tools.level-resources` | Shift+F9 | Level Resources dialog | Implemented (dialog CB-16, chord CB-18 / ENG-KEY-K133) |
 | Apply actuals | `command:tools.apply-actuals` | — | Apply Actuals dialog | Missing |
 | Update progress | `command:tools.update-progress` | — | Update Progress dialog | Missing |
 | Reports | `command:tools.reports` | — | Reports window | Preview |
 | Check schedule | `command:tools.check-schedule` | — | Check Schedule dialog | Missing |
-| Summarize | `command:tools.summarize` | — | Action | Missing |
+| Summarize | `command:tools.summarize` | Alt-T, Z (fly-out O / A) | Summarize dialog | Implemented (dialog + scope CB-17 / ENG-KEY-K089-K091) |
 
 ## Optional toolbars
 
@@ -90,7 +90,7 @@ The reference product exposes 18 toolbars. CUBI does not need 18 visible strips 
 | Dictionaries | Dictionaries toolbar | Activity codes, resource codes, role codes, project codes, UDFs, calendars, shifts, step templates, cost accounts, funding, curves | Missing |
 | Administration | Administrator toolbar | Users, security profiles, preferences, categories, currencies, financial periods | Missing |
 | Assign | Assign toolbar | Resources, resources by role, roles, codes, predecessors, successors, step templates | Missing |
-| Reports | Reports toolbar | Run report, run batch, modify, import, export, wizard, groups, batches | Missing |
+| Reports | Reports toolbar | Run report, run batch, modify, import, export, wizard, groups, batches | Partial - the wizard, the group outline, the batch registry and the Reports window hold stored data and were witnessed on `6d7f1d91a` (`docs/workspace/evidence/line5-reports-flyout-v26-2026-12-11/summary.md`, ENG-KEY-K098-K101). Absent: run report, run batch, modify, import and export - nothing renders a stored definition |
 | Find | Find toolbar | Find, find next, replace | Missing |
 | Move | Move toolbar | Move up/down/left/right in hierarchy | Missing (WBS needs it) |
 | Print | Print toolbar | Print, preview, page setup, print setup | Missing |

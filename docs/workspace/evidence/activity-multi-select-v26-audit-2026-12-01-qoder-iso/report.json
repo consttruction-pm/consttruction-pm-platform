@@ -1,0 +1,116 @@
+{
+  "contract": "cubi-activity-multi-select-v26.v1",
+  "baseUrl": "http://127.0.0.1:4510",
+  "gitHead": "535a915abbf0e9eef6d212a921447ba13e8ceb11",
+  "testedCodeSha": "c7d356ee0a2d6d6ff6232a145c11da17a0a71d02",
+  "capturedAt": "2026-12-01T08:03:10.889Z",
+  "cells": [
+    {
+      "viewport": "1366x768",
+      "locale": "en",
+      "direction": "ltr",
+      "role": "planner"
+    },
+    {
+      "viewport": "1280x720",
+      "locale": "fa",
+      "direction": "rtl",
+      "role": "planner"
+    }
+  ],
+  "scenarios": [
+    {
+      "selected": [
+        "A100"
+      ],
+      "id": "01",
+      "name": "a plain click selects exactly one row",
+      "status": "pass",
+      "at": "2026-12-01T08:03:19.855Z"
+    },
+    {
+      "selected": [
+        "A100",
+        "A210"
+      ],
+      "primary": "A210",
+      "id": "02",
+      "name": "Ctrl-click adds a row and focuses its details",
+      "status": "pass",
+      "at": "2026-12-01T08:03:20.642Z"
+    },
+    {
+      "selected": [
+        "A210",
+        "A120",
+        "A130"
+      ],
+      "anchor": "A210",
+      "id": "03",
+      "name": "Shift-click selects the inclusive range from the fixed anchor",
+      "status": "pass",
+      "at": "2026-12-01T08:03:21.485Z"
+    },
+    {
+      "remaining": [
+        "A210"
+      ],
+      "id": "04",
+      "name": "Ctrl-click removes only the clicked row",
+      "status": "pass",
+      "at": "2026-12-01T08:03:22.924Z"
+    },
+    {
+      "selected": [
+        "A110"
+      ],
+      "id": "05",
+      "name": "a plain click collapses back to one row",
+      "status": "pass",
+      "at": "2026-12-01T08:03:23.534Z"
+    },
+    {
+      "table": [
+        "A110",
+        "A210"
+      ],
+      "gantt": [
+        "A110",
+        "A210"
+      ],
+      "id": "06",
+      "name": "the Gantt shares the same multi-row selection",
+      "status": "pass",
+      "at": "2026-12-01T08:03:24.326Z"
+    },
+    {
+      "selected": [],
+      "id": "07",
+      "name": "a full reload clears the in-memory selection",
+      "status": "pass",
+      "at": "2026-12-01T08:03:27.765Z"
+    },
+    {
+      "locale": "fa",
+      "selected": [
+        "A100",
+        "A110",
+        "A210"
+      ],
+      "id": "08",
+      "name": "Shift-range selection works in the Persian RTL layout",
+      "status": "pass",
+      "at": "2026-12-01T08:03:31.668Z"
+    }
+  ],
+  "screenshots": [
+    "01-single-select.png",
+    "02-ctrl-select.png",
+    "03-shift-range.png",
+    "04-gantt-selection.png",
+    "05-fa-shift-range.png"
+  ],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": []
+}

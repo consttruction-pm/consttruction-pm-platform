@@ -1,0 +1,87 @@
+=== post-docs artifact leg, head fa9dfa12d9269cd584083d96489dcd0c9da5a0f6 tree a149f4ad3bebadf37912a2156d68026f5ab8e2a5 ===
+started=2026-12-16T09:30:16.852Z
+why=the merge3 checks/compile transcripts lost their 09:01Z binding to an accidental driver re-run
+     (see the superseded block in tools005-merge3-checks.txt); this leg measures the committed tree.
+
+--- generated artifacts (read the shell sources, and now the edited matrix rows) ---
+CHECK OK: 26 shortcut rows match DESKTOP_SHORTCUTS.
+SHORTCUT_CHECK_EXIT=0
+toolbar parity matches the register: 139 Help rows, 139 verdicts.
+TOOLBAR_CHECK_EXIT=0
+coverage ledger matches its inputs: 974 Help topics.
+MATRIX_CHECK_EXIT=0
+
+--- citations in this unit's docs re-read from the checked-out tree ---
+citations_checked=37 problems=0
+CITATIONS_EXIT=0
+
+--- the documentation delta changes no client or server byte, so run 07 still binds the landing head ---
+code_paths_changed_since_run07_head=0
+apps_web_tree_run07=af838b5628c9f32a55dc533f5d1d7071e946ac60
+apps_web_tree_head=af838b5628c9f32a55dc533f5d1d7071e946ac60
+styles_disk_sha256=c488e6672196f17d607e4bb3bd9a3ab2ac87505d4903f66ce903059750b31dc0
+styles_citation_run07=c488e6672196f17d607e4bb3bd9a3ab2ac87505d4903f66ce903059750b31dc0
+dist_bundle_exists_on_disk=absent
+Resolve-Path : Cannot find path 'C:\Users\SAAM FF\Documents\GitHub\cubi-util002c\dist\web\src\main.bundle.js' because 
+it does not exist.
+At 
+C:\Windows\system32\WindowsPowerShell\v1.0\Modules\Microsoft.PowerShell.Utility\Microsoft.PowerShell.Utility.psm1:110 
+char:36
++                 $pathsToProcess += Resolve-Path $Path | Foreach-Objec ...
++                                    ~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : ObjectNotFound: (C:\Users\SAAM F...\main.bundle.js:String) [Resolve-Path], ItemNotFoundE 
+   xception
+    + FullyQualifiedErrorId : PathNotFound,Microsoft.PowerShell.Commands.ResolvePathCommand
+ 
+You cannot call a method on a null-valued expression.
+At line:1 char:1
++ (Get-FileHash -Algorithm SHA256 'dist/web/src/main.bundle.js').Hash.T ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : InvokeMethodOnNull
+ 
+dist_bundle_sha256=
+dist_bundle_run07_served=b1322c8b5c7031efb622c5b61d9f56a2e282fe80f6e934edea3276baf1e8ee3c
+
+--- attribution ---
+warning: in the working copy of 'docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/tools005-merge3-bind.mjs', LF will be replaced by CRLF the next time Git touches it
+tracked_diff_files=1
+tracked_staged_files=0
+untracked_outside_e2e_tmp=2
+finished=2026-12-16T09:30:27.867Z
+leg_exit=0
+
+=== attribution ===
+leg_window_utc=2026-12-16T09:30:15.342Z .. 2026-12-16T09:30:27.905Z
+leg_end_source=tools005-postdocs-checks.txt.done mtime (written by the runner at leg end)
+attribution_appended_utc=2026-12-16T09:30:29.058Z (this line only; it does not alter the leg)
+bound_head=fa9dfa12d
+bound_head_full=fa9dfa12d9269cd584083d96489dcd0c9da5a0f6
+bound_tree=a149f4ad3bebadf37912a2156d68026f5ab8e2a5
+head_committed_at=2026-12-16T12:57:00+03:30
+head_reflog_newest_entry=fa9dfa12d HEAD@{2026-12-16 12:57:00 +0330}: commit: TOOLS-005: witness run 07 on the merge-3 head, its gates, 
+head_reflog_entries_after_this_commit=0
+tracked_files_differing_from_HEAD_at_bind=docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/tools005-merge3-bind.mjs
+tracked_changes_inside_this_window=none
+window_delta=none; the leg ran on exactly the bound tree
+
+=== post-leg note (appended by tools/tools005-postdocs-note.mjs, after the attribution block; the leg
+    window above is bounded by the .done marker mtime, so this append cannot move it) ===
+appended_utc=2026-12-16T12:14:21.177Z
+dist_bundle_exists_on_disk=absent, and the reason is measured not assumed: `ls dist` fails with No such
+  file or directory and `git check-ignore dist` names no rule, so the built tree was pruned from the
+  working copy after witness run 07 closed at 09:04:31Z by a writer outside this line. This leg does not
+  restate the bundle identity; it points at the transcript that measured it
+  (tools005-run07-serving.txt: dist on disk sha256 b1322c8b… == the merge-3 build leg's digest == the
+  bytes the preview served, 5,633,735 of them).
+what_this_leg_instead_proves_for_the_landing_head=code_paths_changed_since_run07_head=0 and
+  apps_web_tree_run07=apps_web_tree_head=af838b5628c9f32a55dc533f5d1d7071e946ac60, so the client sources
+  run 07 compiled and served are byte-for-byte the sources fa9dfa12d lands; the documentation commit
+  added no input to that build. Rebuilding dist here was deliberately not attempted: another line's
+  legs hold the RAM window (pytest 23380, prove_coaching_gate_coverage 18168), and a build started
+  against a contended host proves nothing about either line.
+untracked_outside_e2e_tmp=2, read exactly: that line runs inside the leg body, before the runner writes
+  the .done marker, so the two files it saw were this transcript and the archived copy of the leg script
+  (tools/tools005-postdocs-checks.sh, cp'd in before the leg started). Three exist now, the marker being
+  the third; none of them is an input to any leg, and all three are committed with the follow-up docs
+  commit. Verified after the fact: `git check-ignore -v` on the .sh returns rc=1, so no rule hid it.

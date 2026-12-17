@@ -1,0 +1,68 @@
+WITNESS13 START 17:22:19 head=e4c50305e11897afebb06dadb0af4c71b23a8168
+CUBI Resource Explorer V26 E2E - http://127.0.0.1:4299 (project preview-rps-01)
+
+[S0] the explorer's facts are seeded through the resource, assignment and period forms
+  PASS S0. the explorer's facts are seeded through the resource, assignment and period forms
+
+[S1] Resource Analysis opens the explorer beside the layout rows, from stored facts
+      waiting for explorer status "loaded" (currently loading, 0s)
+  captured resource-explorer-v26\s1-pane-beside-rows.png
+  PASS S1. Resource Analysis opens the explorer beside the layout rows, from stored facts
+
+[S2] Display Options > Select View switches By Resource to By Role on the wire
+      waiting for explorer status "loaded" (currently loading, 0s)
+  captured resource-explorer-v26\s2-by-role.png
+  PASS S2. Display Options > Select View switches By Resource to By Role on the wire
+
+[S3] clicking an element drives the current layout with that element's data
+      waiting for explorer status "loaded" (currently loading, 0s)
+  captured resource-explorer-v26\s3-clicked-element.png
+      waiting for explorer status "loaded" (currently loading, 0s)
+  PASS S3. clicking an element drives the current layout with that element's data
+
+[S4] Group and Sort By offers Help's four options and its Tip holds in the DOM
+      waiting for explorer status "loaded" (currently loading, 0s)
+  captured resource-explorer-v26\s4-primary-role.png
+      waiting for explorer status "loaded" (currently loading, 0s)
+  captured resource-explorer-v26\s4-flat-list.png
+      waiting for explorer status "loaded" (currently loading, 0s)
+  captured resource-explorer-v26\s4-customize.png
+  PASS S4. Group and Sort By offers Help's four options and its Tip holds in the DOM
+
+[S5] Filter By lists Help's options and Customize sends its conditions as JSON
+      waiting for explorer status "loaded" (currently loading, 0s)
+      waiting for explorer status "loaded" (currently loading, 0s)
+      waiting for explorer status "loaded" (currently loading, 0s)
+      waiting for explorer status "loaded" (currently loading, 0s)
+  captured resource-explorer-v26\s5-customize-conditions.png
+      waiting for explorer status "loaded" (currently loading, 0s)
+      waiting for explorer status "loaded" (currently loading, 0s)
+      waiting for explorer status "loaded" (currently loading, 0s)
+  PASS S5. Filter By lists Help's options and Customize sends its conditions as JSON
+
+[S6] resource security and refusals are reported, not hidden
+      waiting for explorer status "loaded" (currently loading, 0s)
+  captured resource-explorer-v26\s6-honest-empty.png
+      waiting for explorer status "loaded" (currently loading, 0s)
+  PASS S6. resource security and refusals are reported, not hidden
+
+[S7] the pane reads right-to-left in Persian and fits the tested widths
+      waiting for explorer status "loaded" (currently loading, 0s)
+  captured resource-explorer-v26\s7-persian-rtl.png
+  captured resource-explorer-v26\s7-1280x720.png
+  captured resource-explorer-v26\s7-1366x768.png
+  captured resource-explorer-v26\s7-1920x1080.png
+      waiting for explorer status "loaded" (currently loading, 0s)
+  PASS S7. the pane reads right-to-left in Persian and fits the tested widths
+
+[S8] no explorer request failed and the page stayed clean
+  FAIL S8. no explorer request failed and the page stayed clean
+
+FAILED Error: ASSERTION_FAILED: explorer requests failed: [{"kind":"response","status":400,"url":"/api/projects/preview-rps-01/tracking/resource-explorer?view=role&group=primary_role","at":1797182635102}]
+    at assert (file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-util002c/apps/web/e2e/resource-explorer-v26.mjs:98:25)
+    at file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-util002c/apps/web/e2e/resource-explorer-v26.mjs:1335:7
+    at scenario (file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-util002c/apps/web/e2e/resource-explorer-v26.mjs:109:28)
+    at main (file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-util002c/apps/web/e2e/resource-explorer-v26.mjs:1332:11)
+Artifacts: C:\Users\SAAM FF\Documents\GitHub\cubi-util002c\apps\web\e2e\artifacts\resource-explorer-v26
+  captured resource-explorer-v26\failure.png
+WITNESS13 rc=1 at 17:24:31

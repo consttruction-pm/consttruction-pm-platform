@@ -112,3 +112,76 @@ def test_wsgi_carries_tracking_layout_query_to_the_route_boundary():
     assert routes.paths==[
         "/api/projects/p1/tracking/read?scale=month&group_by=wbs&sort=total_float&direction=desc"
     ]
+
+def test_wsgi_carries_external_application_query_to_the_route_boundary():
+    # Help v26 Ch. 11 puts the Tools menu rules in the request: VisibleInMenu hides a row
+    # (corpus 23092), a token that needs an open project disables the row when none is open
+    # (23048, 23089-23091), and the guarded delete names the revision only as a query
+    # parameter. The in-process route tests call handle() with the query already on the path,
+    # so only this boundary test can catch the query being dropped before the route sees it.
+    routes=PathCaptureRoutes()
+    wsgi=ProjectLifecycleWsgiApp(routes)
+    query="open_projects=p1%2Cp2&selected_project=p1&selected_baseline=bl-9&project_codes=CUBI-1&language=fa"
+    environ={
+        "REQUEST_METHOD":"GET",
+        "PATH_INFO":"/api/projects/p1/external-applications/status-report/resolve",
+        "QUERY_STRING":query,
+        "HTTP_COOKIE":"cp_session=s1",
+        "CONTENT_LENGTH":"0",
+        "wsgi.input":io.BytesIO(b""),
+    }
+    seen={}
+    def start(status,headers): seen["status"]=status
+    body=b"".join(wsgi(environ,start))
+    assert seen["status"].startswith("200 ")
+    assert body==b"{}"
+    assert routes.paths==[
+        f"/api/projects/p1/external-applications/status-report/resolve?{query}"
+    ]
+
+def test_wsgi_carries_external_application_guard_query_to_the_route_boundary():
+    routes=PathCaptureRoutes()
+    wsgi=ProjectLifecycleWsgiApp(routes)
+    environ={
+        "REQUEST_METHOD":"DELETE",
+        "PATH_INFO":"/api/projects/p1/external-applications/project/status%20report",
+        "QUERY_STRING":"expected_revision=3&reason=retiring%20the%20entry",
+        "HTTP_COOKIE":"cp_session=s1",
+        "CONTENT_LENGTH":"0",
+        "wsgi.input":io.BytesIO(b""),
+    }
+    seen={}
+    def start(status,headers): seen["status"]=status
+    body=b"".join(wsgi(environ,start))
+    assert seen["status"].startswith("200 ")
+    assert body==b"{}"
+    assert routes.paths==[
+        "/api/projects/p1/external-applications/project/status%20report"
+        "?expected_revision=3&reason=retiring%20the%20entry"
+    ]
+
+def test_wsgi_carries_resource_explorer_query_to_the_route_boundary():
+    # Help v26 Ch. 8 puts the whole Resource Explorer under this one read: Select View
+    # (By Resource / By Role), Filter By, Group and Sort By and the clicked element all
+    # arrive as query parameters (printed pp. 13, 16 and 17 of 31). Dropping the query
+    # here would answer every pane control with the default resource view, which the
+    # live preview did until this test existed.
+    routes=PathCaptureRoutes()
+    wsgi=ProjectLifecycleWsgiApp(routes)
+    query="view=role&filter=customize&group=primary_role&scale=month&filter_rows=%5B%7B%22field%22%3A%22name%22%2C%22is%22%3A%22is+one+of%22%2C%22value%22%3A%22a%2Cb%22%7D%5D&selected=role%3AROLE-1"
+    environ={
+        "REQUEST_METHOD":"GET",
+        "PATH_INFO":"/api/projects/p1/tracking/resource-explorer",
+        "QUERY_STRING":query,
+        "HTTP_COOKIE":"cp_session=s1",
+        "CONTENT_LENGTH":"0",
+        "wsgi.input":io.BytesIO(b""),
+    }
+    seen={}
+    def start(status,headers): seen["status"]=status
+    body=b"".join(wsgi(environ,start))
+    assert seen["status"].startswith("200 ")
+    assert body==b"{}"
+    assert routes.paths==[
+        f"/api/projects/p1/tracking/resource-explorer?{query}"
+    ]
