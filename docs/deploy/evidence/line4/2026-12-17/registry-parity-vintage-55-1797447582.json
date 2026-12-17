@@ -1,0 +1,1208 @@
+{
+ "instrument": "registry-parity-vintage-55",
+ "utc": "2026-12-16T18:59:39Z",
+ "repo": "C:/Users/SAAM FF/Documents/cubi-l4-prod-witness",
+ "main_tip": "59a3d1a29",
+ "registry_blob": "6b7e4aef8667",
+ "cluster": "127.0.0.1:5432 PostgreSQL 16.9 (loopback trust)",
+ "database": "construction_pm_test",
+ "production": {
+  "source": "post-landing-witness-2497-1797440060.json",
+  "utc": "2026-12-16T16:54:20Z",
+  "commit": "59a3d1a29",
+  "deployment": "dpl_7aPZVRZfshFg4fqBN468o6QdRMU3",
+  "version": 55,
+  "tables": 159,
+  "prefix16": "cfaa1cdd051c245b",
+  "recorded16": "cfaa1cdd051c245b",
+  "structural_items": 0,
+  "revision_items": 1,
+  "revision_detail": [
+   {
+    "recorded_checksum": "fd930754ba53",
+    "recorded_name": "project-lifecycle",
+    "recorded_revision": 1,
+    "registry_checksum": "31e9fec9fa71",
+    "registry_name": "project-lifecycle",
+    "registry_revision": 2,
+    "version": 5
+   }
+  ]
+ },
+ "history": {
+  "commits_touching_the_registry": 44,
+  "eras": [
+   {
+    "i": 0,
+    "sha": "6c25964a4",
+    "utc": "2026-11-21",
+    "registry_steps": 12,
+    "applied": 12,
+    "applied_versions": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     12
+    ],
+    "already": 0,
+    "failed": [],
+    "prefix16": "59aaa24ed98b1eff",
+    "tables": 58,
+    "seconds": 7.66,
+    "api_gaps": [
+     "report.failed"
+    ],
+    "imported_from": "C:/Users/SAAM FF/cubi-probe-evidence/vintage-worktree/src/construction_pm/deployment/migrations.py"
+   },
+   {
+    "i": 1,
+    "sha": "d0c697c6f",
+    "utc": "2026-11-22",
+    "registry_steps": 13,
+    "applied": 1,
+    "applied_versions": [
+     13
+    ],
+    "already": 12,
+    "failed": [],
+    "prefix16": "b94741f3dcd383b9",
+    "tables": 59,
+    "seconds": 0.2,
+    "api_gaps": [
+     "report.failed"
+    ],
+    "imported_from": "C:/Users/SAAM FF/cubi-probe-evidence/vintage-worktree/src/construction_pm/deployment/migrations.py"
+   },
+   {
+    "i": 2,
+    "sha": "1fbc81625",
+    "utc": "2026-11-23",
+    "registry_steps": 15,
+    "applied": 2,
+    "applied_versions": [
+     14,
+     15
+    ],
+    "already": 13,
+    "failed": [],
+    "prefix16": "22949aa0fc1e717f",
+    "tables": 94,
+    "seconds": 9.13,
+    "api_gaps": [
+     "report.failed"
+    ],
+    "imported_from": "C:/Users/SAAM FF/cubi-probe-evidence/vintage-worktree/src/construction_pm/deployment/migrations.py"
+   },
+   {
+    "i": 3,
+    "sha": "e938c619c",
+    "utc": "2026-11-24",
+    "registry_steps": 16,
+    "applied": 1,
+    "applied_versions": [
+     16
+    ],
+    "already": 15,
+    "failed": [],
+    "prefix16": "e6db48c5241e2ab4",
+    "tables": 95,
+    "seconds": 5.92,
+    "api_gaps": [
+     "report.failed"
+    ],
+    "imported_from": "C:/Users/SAAM FF/cubi-probe-evidence/vintage-worktree/src/construction_pm/deployment/migrations.py"
+   },
+   {
+    "i": 4,
+    "sha": "aa7b1fdd3",
+    "utc": "2026-11-24",
+    "registry_steps": 17,
+    "applied": 1,
+    "applied_versions": [
+     17
+    ],
+    "already": 16,
+    "failed": [],
+    "prefix16": "21b66917375581e1",
+    "tables": 98,
+    "seconds": 0.63,
+    "api_gaps": [
+     "report.failed"
+    ],
+    "imported_from": "C:/Users/SAAM FF/cubi-probe-evidence/vintage-worktree/src/construction_pm/deployment/migrations.py"
+   },
+   {
+    "i": 5,
+    "sha": "3e789f64b",
+    "utc": "2026-11-24",
+    "registry_steps": 18,
+    "applied": 1,
+    "applied_versions": [
+     18
+    ],
+    "already": 17,
+    "failed": [],
+    "prefix16": "4b2567e13dc4efc5",
+    "tables": 99,
+    "seconds": 0.62,
+    "api_gaps": [
+     "report.failed"
+    ],
+    "imported_from": "C:/Users/SAAM FF/cubi-probe-evidence/vintage-worktree/src/construction_pm/deployment/migrations.py"
+   },
+   {
+    "i": 6,
+    "sha": "6ce2838a2",
+    "utc": "2026-11-25",
+    "registry_steps": 19,
+    "applied": 1,
+    "applied_versions": [
+     19
+    ],
+    "already": 18,
+    "failed": [],
+    "prefix16": "8ba5c7323ffe50d4",
+    "tables": 100,
+    "seconds": 9.7,
+    "api_gaps": [
+     "report.failed"
+    ],
+    "imported_from": "C:/Users/SAAM FF/cubi-probe-evidence/vintage-worktree/src/construction_pm/deployment/migrations.py"
+   },
+   {
+    "i": 7,
+    "sha": "c1236d05a",
+    "utc": "2026-11-25",
+    "registry_steps": 20,
+    "applied": 1,
+    "applied_versions": [
+     20
+    ],
+    "already": 19,
+    "failed": [],
+    "prefix16": "735d3b814886eaaf",
+    "tables": 102,
+    "seconds": 0.48,
+    "api_gaps": [
+     "report.failed"
+    ],
+    "imported_from": "C:/Users/SAAM FF/cubi-probe-evidence/vintage-worktree/src/construction_pm/deployment/migrations.py"
+   },
+   {
+    "i": 8,
+    "sha": "2d08f0d85",
+    "utc": "2026-11-25",
+    "registry_steps": 21,
+    "applied": 1,
+    "applied_versions": [
+     21
+    ],
+    "already": 20,
+    "failed": [],
+    "prefix16": "784685d8337026cd",
+    "tables": 107,
+    "seconds": 5.27,
+    "api_gaps": [
+     "report.failed"
+    ],
+    "imported_from": "C:/Users/SAAM FF/cubi-probe-evidence/vintage-worktree/src/construction_pm/deployment/migrations.py"
+   },
+   {
+    "i": 9,
+    "sha": "1593e6027",
+    "utc": "2026-11-25",
+    "registry_steps": 22,
+    "applied": 1,
+    "applied_versions": [
+     22
+    ],
+    "already": 21,
+    "failed": [],
+    "prefix16": "f6e2d5840d17254f",
+    "tables": 109,
+    "seconds": 0.59,
+    "api_gaps": [
+     "report.failed"
+    ],
+    "imported_from": "C:/Users/SAAM FF/cubi-probe-evidence/vintage-worktree/src/construction_pm/deployment/migrations.py"
+   },
+   {
+    "i": 10,
+    "sha": "ee90abf89",
+    "utc": "2026-11-28",
+    "registry_steps": 23,
+    "applied": 1,
+    "applied_versions": [
+     23
+    ],
+    "already": 22,
+    "failed": [],
+    "prefix16": "074eabb964ca6a15",
+    "tables": 111,
+    "seconds": 9.86,
+    "api_gaps": [
+     "report.failed"
+    ],
+    "imported_from": "C:/Users/SAAM FF/cubi-probe-evidence/vintage-worktree/src/construction_pm/deployment/migrations.py"
+   },
+   {
+    "i": 11,
+    "sha": "8290edefb",
+    "utc": "2026-11-30",
+    "registry_steps": 24,
+    "applied": 1,
+    "applied_versions": [
+     24
+    ],
+    "already": 23,
+    "failed": [],
+    "prefix16": "fc1eaa16e6f67294",
+    "tables": 114,
+    "seconds": 0.47,
+    "api_gaps": [
+     "report.failed"
+    ],
+    "imported_from": "C:/Users/SAAM FF/cubi-probe-evidence/vintage-worktree/src/construction_pm/deployment/migrations.py"
+   },
+   {
+    "i": 12,
+    "sha": "4cf839ab1",
+    "utc": "2026-12-01",
+    "registry_steps": 24,
+    "applied": 0,
+    "applied_versions": [],
+    "already": 24,
+    "failed": [],
+    "prefix16": "fc1eaa16e6f67294",
+    "tables": 114,
+    "seconds": 0.21,
+    "api_gaps": [
+     "report.failed"
+    ],
+    "imported_from": "C:/Users/SAAM FF/cubi-probe-evidence/vintage-worktree/src/construction_pm/deployment/migrations.py"
+   },
+   {
+    "i": 13,
+    "sha": "c7d356ee0",
+    "utc": "2026-12-01",
+    "registry_steps": 25,
+    "applied": 1,
+    "applied_versions": [
+     25
+    ],
+    "already": 24,
+    "failed": [],
+    "prefix16": "848751f16250478a",
+    "tables": 116,
+    "seconds": 0.65,
+    "api_gaps": [
+     "report.failed"
+    ],
+    "imported_from": "C:/Users/SAAM FF/cubi-probe-evidence/vintage-worktree/src/construction_pm/deployment/migrations.py"
+   },
+   {
+    "i": 14,
+    "sha": "659fc253e",
+    "utc": "2026-12-03",
+    "registry_steps": 26,
+    "applied": 1,
+    "applied_versions": [
+     26
+    ],
+    "already": 25,
+    "failed": [],
+    "prefix16": "bcb3ccb847c51a03",
+    "tables": 117,
+    "seconds": 0.68,
+    "api_gaps": [
+     "report.failed"
+    ],
+    "imported_from": "C:/Users/SAAM FF/cubi-probe-evidence/vintage-worktree/src/construction_pm/deployment/migrations.py"
+   },
+   {
+    "i": 15,
+    "sha": "74f5420de",
+    "utc": "2026-12-03",
+    "registry_steps": 27,
+    "applied": 1,
+    "applied_versions": [
+     27
+    ],
+    "already": 26,
+    "failed": [],
+    "prefix16": "64918d5ed8d2b782",
+    "tables": 121,
+    "seconds": 0.54,
+    "api_gaps": [
+     "report.failed"
+    ],
+    "imported_from": "C:/Users/SAAM FF/cubi-probe-evidence/vintage-worktree/src/construction_pm/deployment/migrations.py"
+   },
+   {
+    "i": 16,
+    "sha": "0d0e90417",
+    "utc": "2026-12-03",
+    "registry_steps": 28,
+    "applied": 1,
+    "applied_versions": [
+     28
+    ],
+    "already": 27,
+    "failed": [],
+    "prefix16": "b6508e5f6e7c5a7b",
+    "tables": 122,
+    "seconds": 1.08,
+    "api_gaps": [
+     "report.failed"
+    ],
+    "imported_from": "C:/Users/SAAM FF/cubi-probe-evidence/vintage-worktree/src/construction_pm/deployment/migrations.py"
+   },
+   {
+    "i": 17,
+    "sha": "d92cd1a7b",
+    "utc": "2026-12-03",
+    "registry_steps": 29,
+    "applied": 1,
+    "applied_versions": [
+     29
+    ],
+    "already": 28,
+    "failed": [],
+    "prefix16": "85494fa69fb358d0",
+    "tables": 124,
+    "seconds": 0.42,
+    "api_gaps": [
+     "report.failed"
+    ],
+    "imported_from": "C:/Users/SAAM FF/cubi-probe-evidence/vintage-worktree/src/construction_pm/deployment/migrations.py"
+   },
+   {
+    "i": 18,
+    "sha": "6c3416ad8",
+    "utc": "2026-12-03",
+    "registry_steps": 30,
+    "applied": 1,
+    "applied_versions": [
+     30
+    ],
+    "already": 29,
+    "failed": [],
+    "prefix16": "98e805fe357edb94",
+    "tables": 125,
+    "seconds": 0.61,
+    "api_gaps": [
+     "report.failed"
+    ],
+    "imported_from": "C:/Users/SAAM FF/cubi-probe-evidence/vintage-worktree/src/construction_pm/deployment/migrations.py"
+   },
+   {
+    "i": 19,
+    "sha": "304449405",
+    "utc": "2026-12-04",
+    "registry_steps": 31,
+    "applied": 1,
+    "applied_versions": [
+     31
+    ],
+    "already": 30,
+    "failed": [],
+    "prefix16": "f934324c4357d685",
+    "tables": 129,
+    "seconds": 0.5,
+    "api_gaps": [
+     "report.failed"
+    ],
+    "imported_from": "C:/Users/SAAM FF/cubi-probe-evidence/vintage-worktree/src/construction_pm/deployment/migrations.py"
+   },
+   {
+    "i": 20,
+    "sha": "0c52a0bfb",
+    "utc": "2026-12-04",
+    "registry_steps": 32,
+    "applied": 1,
+    "applied_versions": [
+     32
+    ],
+    "already": 31,
+    "failed": [],
+    "prefix16": "ea2e0517ccbb89b5",
+    "tables": 129,
+    "seconds": 0.31,
+    "api_gaps": [
+     "report.failed"
+    ],
+    "imported_from": "C:/Users/SAAM FF/cubi-probe-evidence/vintage-worktree/src/construction_pm/deployment/migrations.py"
+   },
+   {
+    "i": 21,
+    "sha": "03d2ccd31",
+    "utc": "2026-12-05",
+    "registry_steps": 33,
+    "applied": 1,
+    "applied_versions": [
+     33
+    ],
+    "already": 32,
+    "failed": [],
+    "prefix16": "aef3b6147106dfa8",
+    "tables": 130,
+    "seconds": 0.96,
+    "api_gaps": [
+     "report.failed"
+    ],
+    "imported_from": "C:/Users/SAAM FF/cubi-probe-evidence/vintage-worktree/src/construction_pm/deployment/migrations.py"
+   },
+   {
+    "i": 22,
+    "sha": "551f8a3d3",
+    "utc": "2026-12-05",
+    "registry_steps": 34,
+    "applied": 1,
+    "applied_versions": [
+     34
+    ],
+    "already": 33,
+    "failed": [],
+    "prefix16": "b980e8d4ea5d4e2a",
+    "tables": 131,
+    "seconds": 0.56,
+    "api_gaps": [
+     "report.failed"
+    ],
+    "imported_from": "C:/Users/SAAM FF/cubi-probe-evidence/vintage-worktree/src/construction_pm/deployment/migrations.py"
+   },
+   {
+    "i": 23,
+    "sha": "848a16be1",
+    "utc": "2026-12-07",
+    "registry_steps": 42,
+    "applied": 8,
+    "applied_versions": [
+     35,
+     36,
+     37,
+     38,
+     39,
+     40,
+     41,
+     42
+    ],
+    "already": 34,
+    "failed": [],
+    "prefix16": "a733d769cea575b0",
+    "tables": 135,
+    "seconds": 3.15,
+    "api_gaps": [
+     "report.failed"
+    ],
+    "imported_from": "C:/Users/SAAM FF/cubi-probe-evidence/vintage-worktree/src/construction_pm/deployment/migrations.py"
+   },
+   {
+    "i": 24,
+    "sha": "c499e8708",
+    "utc": "2026-12-08",
+    "registry_steps": 42,
+    "applied": 0,
+    "applied_versions": [],
+    "already": 42,
+    "failed": [],
+    "prefix16": "a733d769cea575b0",
+    "tables": 135,
+    "seconds": 0.33,
+    "api_gaps": [
+     "report.failed"
+    ],
+    "imported_from": "C:/Users/SAAM FF/cubi-probe-evidence/vintage-worktree/src/construction_pm/deployment/migrations.py"
+   },
+   {
+    "i": 25,
+    "sha": "0b3884ff8",
+    "utc": "2026-12-08",
+    "registry_steps": 43,
+    "applied": 1,
+    "applied_versions": [
+     43
+    ],
+    "already": 42,
+    "failed": [],
+    "prefix16": "91c94d97ce7ec2f6",
+    "tables": 137,
+    "seconds": 4.63,
+    "api_gaps": [
+     "report.failed"
+    ],
+    "imported_from": "C:/Users/SAAM FF/cubi-probe-evidence/vintage-worktree/src/construction_pm/deployment/migrations.py"
+   },
+   {
+    "i": 26,
+    "sha": "8c5267082",
+    "error": "Traceback (most recent call last):\r\n  File \"C:\\Users\\SAAM FF\\cubi-probe-evidence\\era-boot-child.py\", line 56, in <module>\r\n    r = M.apply_migrations(conn, steps=steps)\r\n  File \"C:\\Users\\SAAM FF\\cubi-"
+   },
+   {
+    "i": 27,
+    "sha": "4a0c04417",
+    "utc": "2026-12-08",
+    "registry_steps": 44,
+    "applied": 1,
+    "applied_versions": [
+     44
+    ],
+    "already": 43,
+    "failed": [],
+    "prefix16": "c76098bf63ff5a13",
+    "tables": 138,
+    "seconds": 0.32,
+    "api_gaps": [
+     "report.failed"
+    ],
+    "imported_from": "C:/Users/SAAM FF/cubi-probe-evidence/vintage-worktree/src/construction_pm/deployment/migrations.py"
+   },
+   {
+    "i": 28,
+    "sha": "cdfcc9d2f",
+    "error": "Traceback (most recent call last):\r\n  File \"C:\\Users\\SAAM FF\\cubi-probe-evidence\\era-boot-child.py\", line 56, in <module>\r\n    r = M.apply_migrations(conn, steps=steps)\r\n  File \"C:\\Users\\SAAM FF\\cubi-"
+   },
+   {
+    "i": 29,
+    "sha": "4006136e7",
+    "error": "Traceback (most recent call last):\r\n  File \"C:\\Users\\SAAM FF\\cubi-probe-evidence\\era-boot-child.py\", line 56, in <module>\r\n    r = M.apply_migrations(conn, steps=steps)\r\n  File \"C:\\Users\\SAAM FF\\cubi-"
+   },
+   {
+    "i": 30,
+    "sha": "355f99814",
+    "error": "Traceback (most recent call last):\r\n  File \"C:\\Users\\SAAM FF\\cubi-probe-evidence\\era-boot-child.py\", line 56, in <module>\r\n    r = M.apply_migrations(conn, steps=steps)\r\n  File \"C:\\Users\\SAAM FF\\cubi-"
+   },
+   {
+    "i": 31,
+    "sha": "f58b24346",
+    "error": "Traceback (most recent call last):\r\n  File \"C:\\Users\\SAAM FF\\cubi-probe-evidence\\era-boot-child.py\", line 56, in <module>\r\n    r = M.apply_migrations(conn, steps=steps)\r\n  File \"C:\\Users\\SAAM FF\\cubi-"
+   },
+   {
+    "i": 32,
+    "sha": "a09ce3481",
+    "error": "Traceback (most recent call last):\r\n  File \"C:\\Users\\SAAM FF\\cubi-probe-evidence\\era-boot-child.py\", line 56, in <module>\r\n    r = M.apply_migrations(conn, steps=steps)\r\n  File \"C:\\Users\\SAAM FF\\cubi-"
+   },
+   {
+    "i": 33,
+    "sha": "d9dc1cf1f",
+    "error": "Traceback (most recent call last):\r\n  File \"C:\\Users\\SAAM FF\\cubi-probe-evidence\\era-boot-child.py\", line 56, in <module>\r\n    r = M.apply_migrations(conn, steps=steps)\r\n  File \"C:\\Users\\SAAM FF\\cubi-"
+   },
+   {
+    "i": 34,
+    "sha": "0a8f1af12",
+    "error": "Traceback (most recent call last):\r\n  File \"C:\\Users\\SAAM FF\\cubi-probe-evidence\\era-boot-child.py\", line 56, in <module>\r\n    r = M.apply_migrations(conn, steps=steps)\r\n  File \"C:\\Users\\SAAM FF\\cubi-"
+   },
+   {
+    "i": 35,
+    "sha": "0968f8f0f",
+    "error": "Traceback (most recent call last):\r\n  File \"C:\\Users\\SAAM FF\\cubi-probe-evidence\\era-boot-child.py\", line 56, in <module>\r\n    r = M.apply_migrations(conn, steps=steps)\r\n  File \"C:\\Users\\SAAM FF\\cubi-"
+   },
+   {
+    "i": 36,
+    "sha": "7513b9aad",
+    "error": "Traceback (most recent call last):\r\n  File \"C:\\Users\\SAAM FF\\cubi-probe-evidence\\era-boot-child.py\", line 56, in <module>\r\n    r = M.apply_migrations(conn, steps=steps)\r\n  File \"C:\\Users\\SAAM FF\\cubi-"
+   },
+   {
+    "i": 37,
+    "sha": "2b557954b",
+    "error": "Traceback (most recent call last):\r\n  File \"C:\\Users\\SAAM FF\\cubi-probe-evidence\\era-boot-child.py\", line 56, in <module>\r\n    r = M.apply_migrations(conn, steps=steps)\r\n  File \"C:\\Users\\SAAM FF\\cubi-"
+   },
+   {
+    "i": 38,
+    "sha": "f453c98cf",
+    "error": "Traceback (most recent call last):\r\n  File \"C:\\Users\\SAAM FF\\cubi-probe-evidence\\era-boot-child.py\", line 56, in <module>\r\n    r = M.apply_migrations(conn, steps=steps)\r\n  File \"C:\\Users\\SAAM FF\\cubi-"
+   },
+   {
+    "i": 39,
+    "sha": "f7aa8d4d4",
+    "utc": "2026-12-14",
+    "registry_steps": 51,
+    "applied": 6,
+    "applied_versions": [
+     46,
+     47,
+     48,
+     49,
+     50,
+     51
+    ],
+    "already": 44,
+    "failed": [
+     {
+      "version": 45,
+      "signature": "UndefinedColumn:42703"
+     }
+    ],
+    "prefix16": "f85615597c16623e",
+    "tables": 153,
+    "seconds": 6.92,
+    "api_gaps": [],
+    "imported_from": "C:/Users/SAAM FF/cubi-probe-evidence/vintage-worktree/src/construction_pm/deployment/migrations.py"
+   },
+   {
+    "i": 40,
+    "sha": "c467eb919",
+    "utc": "2026-12-14",
+    "registry_steps": 52,
+    "applied": 1,
+    "applied_versions": [
+     52
+    ],
+    "already": 50,
+    "failed": [
+     {
+      "version": 45,
+      "signature": "UndefinedColumn:42703"
+     }
+    ],
+    "prefix16": "0f32e78044bda7b7",
+    "tables": 153,
+    "seconds": 0.36,
+    "api_gaps": [],
+    "imported_from": "C:/Users/SAAM FF/cubi-probe-evidence/vintage-worktree/src/construction_pm/deployment/migrations.py"
+   },
+   {
+    "i": 41,
+    "sha": "8029bf5d5",
+    "utc": "2026-12-16",
+    "registry_steps": 53,
+    "applied": 1,
+    "applied_versions": [
+     53
+    ],
+    "already": 51,
+    "failed": [
+     {
+      "version": 45,
+      "signature": "UndefinedColumn:42703"
+     }
+    ],
+    "prefix16": "88f0a87a11d04327",
+    "tables": 155,
+    "seconds": 0.62,
+    "api_gaps": [],
+    "imported_from": "C:/Users/SAAM FF/cubi-probe-evidence/vintage-worktree/src/construction_pm/deployment/migrations.py"
+   },
+   {
+    "i": 42,
+    "sha": "e4fdeb522",
+    "utc": "2026-12-16",
+    "registry_steps": 54,
+    "applied": 1,
+    "applied_versions": [
+     54
+    ],
+    "already": 52,
+    "failed": [
+     {
+      "version": 45,
+      "signature": "UndefinedColumn:42703"
+     }
+    ],
+    "prefix16": "88bc8c6f175439d9",
+    "tables": 156,
+    "seconds": 0.42,
+    "api_gaps": [],
+    "imported_from": "C:/Users/SAAM FF/cubi-probe-evidence/vintage-worktree/src/construction_pm/deployment/migrations.py"
+   },
+   {
+    "i": 43,
+    "sha": "de89f2420",
+    "utc": "2026-12-16",
+    "registry_steps": 55,
+    "applied": 1,
+    "applied_versions": [
+     55
+    ],
+    "already": 53,
+    "failed": [
+     {
+      "version": 45,
+      "signature": "UndefinedColumn:42703"
+     }
+    ],
+    "prefix16": "f4f83662af58e373",
+    "tables": 158,
+    "seconds": 0.39,
+    "api_gaps": [],
+    "imported_from": "C:/Users/SAAM FF/cubi-probe-evidence/vintage-worktree/src/construction_pm/deployment/migrations.py"
+   }
+  ],
+  "versions_published_differently": [
+   5,
+   24
+  ],
+  "detail": {
+   "5": {
+    "first_published_at": "1fbc81625",
+    "first_body": [
+     "project-lifecycle"
+    ],
+    "first_revision": [
+     "1"
+    ],
+    "current_body": [
+     "project-lifecycle"
+    ],
+    "current_revision": [
+     "2"
+    ],
+    "era_count_at_first": 15
+   },
+   "24": {
+    "first_published_at": "4cf839ab1",
+    "first_body": [
+     "universal-ai-gateway-registry"
+    ],
+    "first_revision": [
+     "1"
+    ],
+    "current_body": [
+     "cost-expense-register"
+    ],
+    "current_revision": [
+     "1"
+    ],
+    "era_count_at_first": 24
+   }
+  }
+ },
+ "phases": {
+  "NOW": {
+   "prefix16": "89f8241d1e74e1bb",
+   "tables": 159,
+   "column_count": 1611,
+   "applied": 55,
+   "failed": [],
+   "drift": null,
+   "seconds": 22.03,
+   "ledger_rows": 55,
+   "ledger_pin": [
+    {
+     "version": 5,
+     "name": "project-lifecycle",
+     "checksum": "31e9fec9fa71ad23",
+     "step_revision": "2",
+     "structure_hash": "None",
+     "body_hash": "9b2a3918115b5fb3"
+    },
+    {
+     "version": 24,
+     "name": "cost-expense-register",
+     "checksum": "2534e889fd31d840",
+     "step_revision": "1",
+     "structure_hash": "None",
+     "body_hash": "238547902fc1643d"
+    },
+    {
+     "version": 45,
+     "name": "universal-ai-gateway-registry",
+     "checksum": "86a907be0232ec10",
+     "step_revision": "1",
+     "structure_hash": "None",
+     "body_hash": "36ed32c382e2bb34"
+    },
+    {
+     "version": 49,
+     "name": "tracking-layout-register",
+     "checksum": "4722e40fce4dde2e",
+     "step_revision": "1",
+     "structure_hash": "None",
+     "body_hash": "3c808f99cbb85a43"
+    },
+    {
+     "version": 55,
+     "name": "summarize-store-registers",
+     "checksum": "4188d849c7b4f812",
+     "step_revision": "1",
+     "structure_hash": "89f8241d1e74e1bb",
+     "body_hash": "23c6646d780b9980"
+    }
+   ]
+  },
+  "ERA": {
+   "prefix16": "f4f83662af58e373",
+   "tables": 158,
+   "column_count": 1583,
+   "ledger": 54,
+   "ledger_columns": [
+    "version",
+    "name",
+    "checksum",
+    "step_revision",
+    "applied_at",
+    "duration_ms",
+    "runtime_version",
+    "structure_hash",
+    "body_hash"
+   ],
+   "ledger_pin": [
+    {
+     "version": 5,
+     "name": "project-lifecycle",
+     "checksum": "31e9fec9fa71ad23",
+     "step_revision": "2",
+     "structure_hash": "None",
+     "body_hash": "9b2a3918115b5fb3"
+    },
+    {
+     "version": 24,
+     "name": "universal-ai-gateway-registry",
+     "checksum": "916789e7da77a518",
+     "step_revision": "1",
+     "structure_hash": "fc1eaa16e6f67294",
+     "body_hash": "238547902fc1643d"
+    },
+    {
+     "version": 49,
+     "name": "tracking-layout-register",
+     "checksum": "4722e40fce4dde2e",
+     "step_revision": "1",
+     "structure_hash": "None",
+     "body_hash": "3c808f99cbb85a43"
+    },
+    {
+     "version": 55,
+     "name": "summarize-store-registers",
+     "checksum": "4188d849c7b4f812",
+     "step_revision": "1",
+     "structure_hash": "f4f83662af58e373",
+     "body_hash": "23c6646d780b9980"
+    }
+   ],
+   "applied_total": 54,
+   "eras_with_failures": [
+    "f7aa8d4d4",
+    "c467eb919",
+    "8029bf5d5",
+    "e4fdeb522",
+    "de89f2420"
+   ],
+   "eras_with_errors": [
+    "8c5267082",
+    "cdfcc9d2f",
+    "4006136e7",
+    "355f99814",
+    "f58b24346",
+    "a09ce3481",
+    "d9dc1cf1f",
+    "0a8f1af12",
+    "0968f8f0f",
+    "7513b9aad",
+    "2b557954b",
+    "f453c98cf"
+   ],
+   "eras_with_api_gaps": [
+    "6c25964a4",
+    "d0c697c6f",
+    "1fbc81625",
+    "e938c619c",
+    "aa7b1fdd3",
+    "3e789f64b",
+    "6ce2838a2",
+    "c1236d05a",
+    "2d08f0d85",
+    "1593e6027",
+    "ee90abf89",
+    "8290edefb",
+    "4cf839ab1",
+    "c7d356ee0",
+    "659fc253e",
+    "74f5420de",
+    "0d0e90417",
+    "d92cd1a7b",
+    "6c3416ad8",
+    "304449405",
+    "0c52a0bfb",
+    "03d2ccd31",
+    "551f8a3d3",
+    "848a16be1",
+    "c499e8708",
+    "0b3884ff8",
+    "4a0c04417"
+   ],
+   "versions_never_applied": [
+    45
+   ]
+  }
+ },
+ "comparison": {
+  "production_published": "cfaa1cdd051c245b",
+  "production_tables": 159,
+  "cold_boot_now": "89f8241d1e74e1bb",
+  "cold_boot_now_tables": 159,
+  "era_chain": "f4f83662af58e373",
+  "era_chain_tables": 158,
+  "era_chain_equals_production": false,
+  "cold_boot_equals_production": false,
+  "era_equals_cold_boot": false,
+  "relations_only_in_the_era_chain": [],
+  "relations_only_in_a_cold_boot": [
+   "p6_expense_audit"
+  ],
+  "columns_only_in_the_era_chain": [],
+  "columns_only_in_a_cold_boot": [
+   "ai_gateway_audit_event.object_id",
+   "ai_gateway_audit_event.organization_id",
+   "ai_gateway_audit_event.project_id",
+   "ai_gateway_audit_event.revision_id",
+   "ai_gateway_audit_event.workspace_id",
+   "ai_gateway_invocation_idempotency.object_id",
+   "ai_gateway_invocation_idempotency.organization_id",
+   "ai_gateway_invocation_idempotency.project_id",
+   "ai_gateway_invocation_idempotency.revision_id",
+   "ai_gateway_invocation_idempotency.scope_sha256",
+   "ai_gateway_invocation_idempotency.workspace_id",
+   "p6_expense.accrual_type",
+   "p6_expense.cost_account_id",
+   "p6_expense.fingerprint",
+   "p6_expense.idempotency_key",
+   "p6_expense.record_revision",
+   "p6_expense_audit.actor_id",
+   "p6_expense_audit.event_type",
+   "p6_expense_audit.expense_id",
+   "p6_expense_audit.occurred_at",
+   "p6_expense_audit.project_id",
+   "p6_expense_audit.reason",
+   "p6_expense_audit.revision",
+   "p6_expense_audit.tenant_id",
+   "p6_resource_assignment_period_value.origin",
+   "p6_resource_assignment_period_value.remaining_cost",
+   "p6_resource_assignment_period_value.remaining_units",
+   "user_security_profiles.obs_id"
+  ],
+  "column_counts": [
+   1583,
+   1611
+  ],
+  "relations_the_era_chain_added_over_a_cold_boot": 0,
+  "relations_the_era_chain_lost_to_a_cold_boot": 1,
+  "step_ledger_rows": {
+   "production_published_drift": [
+    {
+     "recorded_checksum": "fd930754ba53",
+     "recorded_name": "project-lifecycle",
+     "recorded_revision": 1,
+     "registry_checksum": "31e9fec9fa71",
+     "registry_name": "project-lifecycle",
+     "registry_revision": 2,
+     "version": 5
+    }
+   ],
+   "era_chain": [
+    {
+     "version": 5,
+     "name": "project-lifecycle",
+     "checksum": "31e9fec9fa71ad23",
+     "step_revision": "2",
+     "structure_hash": "None",
+     "body_hash": "9b2a3918115b5fb3"
+    },
+    {
+     "version": 24,
+     "name": "universal-ai-gateway-registry",
+     "checksum": "916789e7da77a518",
+     "step_revision": "1",
+     "structure_hash": "fc1eaa16e6f67294",
+     "body_hash": "238547902fc1643d"
+    },
+    {
+     "version": 49,
+     "name": "tracking-layout-register",
+     "checksum": "4722e40fce4dde2e",
+     "step_revision": "1",
+     "structure_hash": "None",
+     "body_hash": "3c808f99cbb85a43"
+    },
+    {
+     "version": 55,
+     "name": "summarize-store-registers",
+     "checksum": "4188d849c7b4f812",
+     "step_revision": "1",
+     "structure_hash": "f4f83662af58e373",
+     "body_hash": "23c6646d780b9980"
+    }
+   ],
+   "cold_boot_now": [
+    {
+     "version": 5,
+     "name": "project-lifecycle",
+     "checksum": "31e9fec9fa71ad23",
+     "step_revision": "2",
+     "structure_hash": "None",
+     "body_hash": "9b2a3918115b5fb3"
+    },
+    {
+     "version": 24,
+     "name": "cost-expense-register",
+     "checksum": "2534e889fd31d840",
+     "step_revision": "1",
+     "structure_hash": "None",
+     "body_hash": "238547902fc1643d"
+    },
+    {
+     "version": 45,
+     "name": "universal-ai-gateway-registry",
+     "checksum": "86a907be0232ec10",
+     "step_revision": "1",
+     "structure_hash": "None",
+     "body_hash": "36ed32c382e2bb34"
+    },
+    {
+     "version": 49,
+     "name": "tracking-layout-register",
+     "checksum": "4722e40fce4dde2e",
+     "step_revision": "1",
+     "structure_hash": "None",
+     "body_hash": "3c808f99cbb85a43"
+    },
+    {
+     "version": 55,
+     "name": "summarize-store-registers",
+     "checksum": "4188d849c7b4f812",
+     "step_revision": "1",
+     "structure_hash": "89f8241d1e74e1bb",
+     "body_hash": "23c6646d780b9980"
+    }
+   ]
+  }
+ },
+ "finding": {
+  "era_chain_equals_production": false,
+  "cold_boot_equals_production": false,
+  "era_chain_tables": 158,
+  "cold_boot_tables": 159,
+  "production_tables": 159,
+  "relations_only_in_the_era_chain": [],
+  "relations_only_in_a_cold_boot": [
+   "p6_expense_audit"
+  ],
+  "production_recorded_checksum_for_step_5": "fd930754ba53",
+  "production_registry_checksum_for_step_5": "31e9fec9fa71",
+  "era_chain_ledger_checksum_for_step_5": "31e9fec9fa71ad23",
+  "cold_boot_ledger_checksum_for_step_5": "31e9fec9fa71ad23",
+  "era_chain_reproduces_the_recorded_checksum": false,
+  "cold_boot_matches_the_registry_checksum": true,
+  "era_chain_step_revision_for_step_5": "2",
+  "cold_boot_step_revision_for_step_5": "2",
+  "versions_published_with_a_different_body": [
+   5,
+   24
+  ]
+ },
+ "controls": {
+  "child_reader_reports_a_bogus_tree": true,
+  "column_reader_notices_a_planted_column_and_its_removal": true,
+  "name_reader_notices_a_planted_relation": true,
+  "set_reader_notices_a_planted_column": true,
+  "hash_comparator_notices_one_hex": true,
+  "count_comparator_notices_one_table": true,
+  "history_reader_notices_a_planted_body": true,
+  "history_reader_ignores_a_pure_reformat": true,
+  "era_list_is_ordered_and_complete": true,
+  "registry_blob_pin_is_the_served_one": true,
+  "production_reader_uses_the_witness_hash": true,
+  "ledger_reader_counts_one_row_per_version": true,
+  "checksum_comparator_notices_a_planted_hex": true
+ },
+ "measurements": {
+  "eras_attempted": 44,
+  "registries_in_the_history": 44,
+  "versions_never_applied_in_the_chain": [
+   45
+  ],
+  "eras_whose_historical_code_raised": [
+   "8c5267082",
+   "cdfcc9d2f",
+   "4006136e7",
+   "355f99814",
+   "f58b24346",
+   "a09ce3481",
+   "d9dc1cf1f",
+   "0a8f1af12",
+   "0968f8f0f",
+   "7513b9aad",
+   "2b557954b",
+   "f453c98cf"
+  ],
+  "eras_that_reported_a_step_failure": [
+   "f7aa8d4d4",
+   "c467eb919",
+   "8029bf5d5",
+   "e4fdeb522",
+   "de89f2420"
+  ],
+  "step_failures": [
+   {
+    "era": "f7aa8d4d4",
+    "failed": [
+     {
+      "version": 45,
+      "signature": "UndefinedColumn:42703"
+     }
+    ]
+   },
+   {
+    "era": "c467eb919",
+    "failed": [
+     {
+      "version": 45,
+      "signature": "UndefinedColumn:42703"
+     }
+    ]
+   },
+   {
+    "era": "8029bf5d5",
+    "failed": [
+     {
+      "version": 45,
+      "signature": "UndefinedColumn:42703"
+     }
+    ]
+   },
+   {
+    "era": "e4fdeb522",
+    "failed": [
+     {
+      "version": 45,
+      "signature": "UndefinedColumn:42703"
+     }
+    ]
+   },
+   {
+    "era": "de89f2420",
+    "failed": [
+     {
+      "version": 45,
+      "signature": "UndefinedColumn:42703"
+     }
+    ]
+   }
+  ],
+  "eras_where_the_report_had_no_failed_attribute": 27,
+  "total_steps_applied_across_the_chain": 54
+ },
+ "verdict": {
+  "production_baseline_came_from_an_artifact": true,
+  "cold_boot_was_measured": true,
+  "era_chain_was_measured": true,
+  "every_registry_in_the_history_was_booted": true,
+  "the_chain_ended_with_a_measured_shape": true,
+  "each_era_booted_the_module_of_its_own_checkout": true,
+  "every_differently_published_version_is_named": true,
+  "both_shapes_were_compared_to_production": true,
+  "the_two_models_are_distinguishable": true,
+  "no_production_connection_used": true,
+  "all_controls_pass": true
+ },
+ "pass": true,
+ "failing": []
+}

@@ -6092,3 +6092,92 @@ All four HIT the same entry: one `last-modified` stamp (20:29:46Z), one 22,054 B
 present in order, the additions are 20 non-blank lines and they all sit in this one new row 58,
 and the committed blob measures 6,094 LF lines and 529,813 bytes over 58 `## ` rows
 (@`row58-serving-probe-1797455303.json`, @`post-landing-witness-2501-1797453495.json`, @`merge-2501-1797451781.json`, @`landing-proof-2501-1797452125.json`).
+## 2026-12-17 11:23Z -> 2026-12-17 15:46Z — the three documented hostnames serve three different applications, and no-store does not evict
+
+Main runs on the alias; the other two hostnames in this document run other applications.
+
+Row 58 settled the cache-key question for one hostname. This row reads all three documented hostnames inside
+one window (2026-12-17T14:14:43Z), right after a landing whose build it watched, and they are not three spellings of
+one
+application: `dpl_9F2AwKvF9Z6grrH2PSCHnjj6upsR` was created 2026-11-13T15:44:27Z and
+`dpl_GFu3TTQZ1CAVsTdaesVk5rJXsNRV` is a *preview* deployment created
+2026-11-22T05:19:08Z. Row #2452 (2026-12-14) put the stale 13/59 runtime on the naked project hostname; today the
+13/59 answer comes from the scope-suffixed hostname, and the naked one serves a production-targeted build
+with no API at all. `row59-host-census-probe-1797516883.json` holds those reads,
+`post-landing-witness-2515-1797516495.json` the alias side.
+
+1. **The landing is served, and quickly.** #2515 squashed to `c4d97fd1d` at 2026-12-17T11:29:54Z; production build
+`dpl_E9k77cf5BWTSn4ZyvMKkZPfwnjoV` was created 2026-12-17T11:30:00Z - **6.3 s** later - and at 2026-12-17T14:08:15Z
+the alias `cubi-web-preview-git-main-foroughichamshir-7811.vercel.app` resolved to
+that deployment, `READY`, with `vercel ls` reporting its commit as `c4d97fd1d` and
+`git rev-list c4d97fd1d..origin/main` returning 0. Row 58 measured 5 s and 6 s for two neighbouring
+landings; this is the third measurement of the same dispatch behaviour. Gate: 31 preconditions, 19
+controls, 7 GitHub Actions jobs, 66 steps executed of 66 declared, no payment annotation
+(`merge-2515-1797506621.json`); landing proof 20 verdicts / 16 controls PASS (`landing-proof-2515-1797516110.json`),
+tree `60655c73afbb` equal to
+the `merge-tree` prediction, one file, +32/-0.
+
+2. **The `/login` entry on the alias was filled 2.55 h after that build was created, by a request that was
+not this instrument's.** The first witness read, at 2026-12-17T14:08:15Z, saw `HIT age=325` with `last-modified:
+Thu, 17 Dec 2026 14:03:17 GMT`. Those are two independent statements about one moment: the response date minus the
+`age` lands on
+`last-modified` within 1 s, so the entry came into being at 2026-12-17T14:03:17Z - 2.55 h after the build
+and 325 s before this instrument ever asked for it. Row 58 said the entry is replaced by the first edge
+fetch after a build goes production; the time constant belongs in that sentence: the promotion does not
+seed the entry, a fetch does, and here the first fetch came 2.55 h after the build rather than 136 s
+after it as on 2026-12-16. The bytes still match what main commits: 22054 B `d9c226465e6e`, equal to
+`apps/web/login.html` at `c4d97fd1d` by `git cat-file blob`, and the second read 21 s later returned the same
+object (`post-landing-witness-2515-1797516495.json`).
+
+3. **The naked hostname has no runtime.** On `cubi-web-preview.vercel.app`, `GET /api/health/ready` and
+`GET /login` both answer **404** with 79-byte bodies (`b9ff1a93c1fa` / `c97098067264`), while `GET /` answers 200
+`HIT` with `age=600334` (6.95 days, filled Thu, 10 Dec 2026 15:29:34 GMT), 3847 bytes `60c7f262fb28`. A
+visitor who arrives through that hostname gets a page that cannot reach the API.
+
+4. **The scope-suffixed hostname is a live old application.** Its health answer came back on a cache `MISS`
+after 3.96 s - a cold start, so it is not a cached body - as `status=ready`, **version 13,
+tables 59, current_hash null**, against main's 57/160 and `d5b70e8416cb1233` on the alias. Its
+`/login` entry is `HIT age=570848` (6.61 days, filled Thu, 10 Dec 2026 23:41:14 GMT) and is 22076 bytes
+`0d9d265cecd6`: 22 bytes more than the page main commits, and a different body. So the stale host
+serves a different sign-in form from the current one. All three advertise `cache-control: no-store` on
+`/login`, and two of the three entries are 6.6 and 6.9 days old - `no-store` does not evict an edge entry.
+
+5. **What that costs the owner's open decision.** Row #2457 measured that production's `CONSTRUCTION_PM_PUBLIC_ORIGIN`
+is the `-git-main-` alias, which is the hostname this row found serving `c4d97fd1d`. Only the alias resolves to a
+deployment that
+follows main. The canonical-origin choice stays with the owner; what this row adds is the price of
+leaving it open, in numbers: a bookmark, an e-mail link or an OG tag carrying either other hostname lands a
+user on a 404-ing API or on a schema-13 runtime.
+
+6. **Four instrument defects in this cycle's tools, with what each changed.** (a) The row-58 merge gate's
+`append_only_reader_notices_a_deletion` control planted a *tail* truncation against a *prefix* test, which
+cannot fail: that census found 31/31 preconditions true and exactly one control red
+(`append_only_reader_notices_a_deletion`), and refused a green PR; the run is kept as
+`merge-2515-1797506072.superseded-vacuous-control.json`. After the plant became a cut inside
+main's own region plus a deleted main line, 31/31 preconditions and 19/19 controls passed and #2515
+merged (`merge-2515-1797506621.json`). (b) The post-landing witness first died on a `KeyError` and then read a null
+deployment for the alias, because `vercel inspect --json` writes its progress line *below* the payload and
+`json.loads` reports `Extra data: line 378 column 1 (char 11354)`; the reader is now `raw_decode`, and a
+literal payload-plus-progress-line string is planted against it. (c) That witness counted its
+unchanged-pointer comparisons inside `pass`, so a normal alias advance read red; the flag now covers
+18 gating verdicts and the 2 moved-pointer comparisons report separately as drift. (d) Reading
+`gh api` through `subprocess(text=True)` decodes UTF-8 as the console's cp1252, which made this cycle's PR
+body look mangled and two re-post attempts look ineffective; the byte read gives 4831 B `c39c7fb1339f`
+identical to the posted file, the cp1252 read 4880 B `67e93d04c056`, diverging at offset 70
+(`pr-body-bytecheck-2515-1797506726.json`).
+
+7. **Boundaries.** Read-only throughout: 9 host-path GETs in the probe across the 3 documented
+hostnames (`/api/health/ready`, `/login?cb=line4-row59`, `/`), and 3 in the witness; each host was preceded by a
+`vercel inspect` and matched
+against one `vercel ls` window listing 60 deployments, plus local git reads. No production
+setting was altered, no DDL was issued, no env file was opened, no secret appears in any artifact or in
+this text. No other line's unit, branch or file was touched; #2516 and #2517 opened on other lines' heads
+while this row was written. One measurement caveat: `vercel inspect` resolves the naked hostname to
+`dpl_9F2AwKvF9Z6grrH2PSCHnjj6upsR` yet reports that deployment's alias list as the `-git-main-` hostname, so
+hostname-to-deployment mapping is not trustworthy through that command; every identity claim above rests on the HTTP
+reads.
+
+Of the 4 cross-day window headings in main before this one, the newest is `2026-12-16 20:15Z` ending
+2026-12-17 10:47Z; this row opens 2026-12-17 11:23Z. main's 6,094 lines are all still present in order, the additions
+are 79 non-blank lines and they all sit in this one new row 59, and the committed blob measures 6,183
+LF lines and 537,098 bytes over 59 `## ` rows

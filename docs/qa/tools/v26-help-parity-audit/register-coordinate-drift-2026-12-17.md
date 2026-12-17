@@ -137,14 +137,24 @@ gates on a repair instrument that re-measures a written claim (`register-coordin
 on any single classifier's verdict. `ANN_ABSENT` is not a verdict either — an annotation can legitimately name a
 symbol that lives in the file the *next* clause cites — so every flagged coordinate still has to be read.
 
-The provenance of the matrix's citations was measured before any repair was planned, by a throwaway script kept as
-local evidence (`cb45-provenance.mjs`; it carries the same negative control as the census — a planted fake citation
-traces to zero sources, a real one traces to its register): **all 211 unique coordinates in
-`help-coverage-matrix.tsv` (326 written citations, 0 orphans) come verbatim from `help-topic-verdicts.tsv`**, and the
-census classifies both ledgers into identical buckets (326 coordinates, 39 shorthand, drift 189) even though one has
-150 rows and the other 974. That fixes where CB-45 must work: repairing the generated matrix would be overwritten by
-the next build, so the repair belongs in the topic register, followed by `build-help-coverage-matrix.mjs` and a
-re-census of both.
+The provenance of the matrix's citations was measured before any repair was planned, by a script that carries the same
+negative control as the census — a planted fake citation traces to zero sources, a real one traces to its register. On
+that pre-repair tree **all 211 unique coordinates in `help-coverage-matrix.tsv` (326 written citations, 0 orphans) came
+verbatim from `help-topic-verdicts.tsv`**, and the census classified both ledgers into identical buckets (326
+coordinates, 39 shorthand, drift 189) even though one has 150 rows and the other 974. That fixed where CB-45 had to
+work: repairing the generated matrix would be overwritten by the next build, so the repair belongs in the topic
+register, followed by `build-help-coverage-matrix.mjs` and a re-census of both.
+
+Those step-1 numbers describe a tree this unit then edited, so the instrument is committed (`register-provenance.mjs`)
+and the measurement was repeated on the merged tree: `logs/register-provenance-merged.log` reports
+`coordinates=249 orphan_not_in_any_committed_source=0`, `STATES line-exists=241 file-unresolved=8`, 327 written
+citations across 974 matrix rows, and `source topic-verdicts coords=249` — the provenance claim survives the repair
+exactly: every coordinate the generated matrix carries still spells out of the topic register, and nothing was authored
+in the generator. Compared against the pre-repair matrix at `92ad02a03` (237 unique, 327 written) the repair retained
+155 literals, replaced 82 and introduced 94; the written-citation count is unchanged because the repair re-anchored
+existing citations instead of adding any. The 8 `file-unresolved` coordinates are bare basenames — e.g.
+`pages.txt:5320-5325`, which several corpora share — and are recorded here rather than silently dropped, because a
+basename that resolves to more than one file cannot be judged by this instrument at all.
 
 ## Controls that fired
 
@@ -165,3 +175,205 @@ re-census of both.
 
 No browser witness ran or was required: this unit changes no shipped code, and the charter keeps the previous
 witness for docs-only units.
+
+## Second round: the 4 residuals, and what re-anchoring them proved about the census
+
+CB-44 landed with 4 coordinates its own `--check` still called drifted. They had been re-anchored to the *nearest* line
+carrying the anchor text, which is a different question from the one the register asks. Re-measured by **line identity** —
+take the exact text the old coordinate pointed at in the landing tree (`git show a361b145c:<file>`), then find that
+identical trimmed line in the current file:
+
+| register row | cite | now | proved by |
+|---|---|---|---|
+| 13 | `administration_application.py:909` | `:919` | `def currency_conversion(` occurs once, at 919 |
+| 28, 29 | `project_lifecycle_routes.py:10203` | `:10361` | `/p6/codes` occurs 6 times; the nearest hit to 10203 is the GET branch at 10329, and the sentence cites the POST branch |
+| 58 | `production_composition.py:1304-1307` | `:1315-1318` | `build_dissolve_routes` |
+| 58 | bare ` and :1315` | ` and :1377` | `dissolve_routes,` inside the routes tuple — the +11 neighbour (1326) is `_build_project_checker_routes`, which the sentence does not claim |
+
+Row 58's bare ` and :1315` predates this table entirely: CB-44 moved the `:1263` half of that pair and left its
+continuation behind. A shorthand continuation cite is invisible to a `path:line` regex, which is why the repair table
+carries it as its own decision with a literal (`" and :1315"`) instead of a coordinate.
+
+### The apply bug that this exposed
+
+Re-running `--apply` after the repair *corrupted the register*: 35 of 75 decisions were written a second time, and 30 of
+those produced double-prefixed paths, because a corpus-qualification decision has its `old` literal as a **suffix of its
+`new`** literal (`pages.txt:27271` → `docs/reference/help/engineering-v26/pages.txt:27271`). A checker that asks "does
+this cell still carry exactly one `old`?" cannot tell a drifted cell from a repaired one. `--apply` now tests the new
+literal first, counts a landed decision as history rather than a rewrite target, and still runs the anchor assertion on
+it — which is what detects new drift in a row whose repair landed. The file came back from `HEAD` (`git checkout`, which
+preserves the CRLF smudge) and a second `--apply` prints `REPAIR no-op`.
+
+### Census additions, each with a live plant
+
+* **`ANN_RESOLVED`**: a coordinate the pre-citation scan calls STALE/ABSENT is rescued when the row's own trailing
+  annotation names a credible identifier that is measurably on the cited span. On the merged head this rescued 14 topic
+  and 3 toolbar coordinates.
+* **Route-path specificity**: `anchorCandidates` now harvests quoted route paths (including the last-two-segments form),
+  and `specificAnchors` drops any form occurring 0 or more than `ANN_MAX_OCC` (30) times. Measured live:
+  `p6_codes:6` kept, `api_projects:239` dropped.
+* **Credibility of an annotation symbol**: directory names (`construction_pm` — the rule drops a token followed by `/`)
+  and mid-word chopped identifiers (`project_i` from `project_id`) are not symbols. Two false rescues were audited out
+  this way, each with its own plant: the chop guard is tested as a pair, mid-word cut → `ANN_NONE` and the same text
+  with a space after it → `ANN_OK(chopped)`.
+* **A red that locates itself**: a failed anchor assertion prints `anchor_now_at=[…]`, every line of the cited file
+  carrying that anchor. Without it the next reader re-derives the whole repair by hand, which is how a drifted cite
+  survives two rounds of attention.
+* Scope guard: if the annotation pass rescued *everything* the census had flagged, that would be a classifier that
+  believes itself; the census exits 1 when `rescued >= drifted_before`.
+
+## CB-45: the repair had to survive a merge
+
+Main's TOOLS-005 delivery moved **133 of the 152** coordinates `topic-coordinate-repair.mjs` had landed, without
+touching a single claim. The decisions cached a pair of numbers; numbers are the one thing a merge is allowed to
+invalidate. The instrument now treats the cached number as derived data:
+
+* `slideEntry` re-places every `to` against the entry's anchor texts on the current tree. Tolerance is bounded
+  (`SLIDE_TOL = 400`, `SPAN_GROW_LIMIT = 220`): an entry whose anchors place it in more than one span, or that would
+  grow past the limit, is reported as needing a read instead of being guessed.
+* Rows are keyed by the row's **Help address** (chapter, section, title, read at `BASE_REV = a361b145c`), and only
+  secondarily by a uniquely-spelled coordinate. A merge that inserts a register row invalidates every row index below
+  it; a coordinate can be reworded by the very merge that moved it, so the address must outrank the content match —
+  measured as `address_beats_carrier=ok shifted R55->addr R57 carrier R18 landed R57`.
+* `rebuildRuns` renumbers every coordinate run a comma-list tail carries, in the order the numbers appear, keeping
+  separators and prose tail byte for byte; a token whose runs cannot each be placed by their own anchor is refused.
+* `staleClauseOf` is the historical-mention guard: a coordinate inside a clause that declares itself stale (`"Old
+  anchors X and Y no longer describe the menu"`) belongs to the disclosure leg, because renumbering it would make the
+  row assert the opposite of the evidence. The two Admin-Menu rows keep their numbers and are disclosed instead. The
+  plant asks the *rewrite* leg to renumber a disclosed stale coordinate and requires a refusal with the historical
+  reason, while the disclosure leg reports no red for that same coordinate — the guard discriminates, it does not
+  reject everything mentioning drift.
+* `replaceHits` returns early on an empty needle. `String.indexOf("", i)` clamps to the end of the string, so the scan
+  advanced no further and never terminated; a disclosure entry has no `from` token, which is exactly the case that
+  reaches here empty.
+* Occurrence and trim scans are memoised. Un-memoised, a 152-entry table cost minutes, which is how a checker stops
+  being run before a merge.
+
+## One census version, one tree: the repair measured against main
+
+Comparing a dump made before the census was hardened with one made after it mixes two variables — what the register
+change did, and what the classifier started being able to see. A carry comparison across a docs-only merge (no source
+file moved) showed 5 apparent `resolved_to_drifted` regressions that were really `NOCAND -> STALE`: the census had begun
+judging cites it used to refuse to judge. So the delta classifies four outcomes, and the comparison re-runs main's own
+register bytes through the current census on the merged tree:
+
+| ledger | coordinates | drifted at `92ad02a03` | drifted at `dee8e8ca8` | drifted_to_resolved | resolved_to_drifted | same-class | partition |
+|---|---|---|---|---|---|---|---|
+| `help-topic-verdicts.tsv` | 412 | 228 | 179 | 49 | **0** | 1 (OK→NEAR) | 412/412 |
+| `toolbar-verdicts.tsv` | 151 | 81 | 78 | 3 | **0** | 0 | 151/151 |
+
+Both dumps are produced by the same `register-coordinate-drift.mjs` on the same tree; the register files are swapped and
+restored byte-identically (`RESTORE ok topic sha=2fcc87caa4`), so the only variable is the register text. The delta
+asserts its own partition: when `ANN_RESOLVED` was added to the census and not to the delta's good-set, 12 aligned
+positions fell through every branch and the script quietly reported a total 400 of 412. A join that cannot state
+`classified == aligned_slots` is decoration.
+
+That comparison is now the repo instrument `register-carry-delta.mjs` (defaults to `merge-base HEAD origin/main`,
+`--base=`/`--ledger=`/`--keep-dumps` for other rounds). Its own run on this head is kept in
+`logs/register-carry-delta-2026-12-17.log`, and it carries two controls beyond the four-bucket plant: the synthetic
+`resolved_to_drifted` must be *reported without* turning the process red — otherwise the instrument could never be used
+as a gate, since it would always fail its own self-test — and the same synthetic data under the real (non-plant) path
+must turn it red, so the first control is not just a silent classifier. Both print `ok`, and the earlier version of this
+script failed exactly that way: `CARRYDELTA RED exit=1` with every register leg green.
+
+## The merge with line 3
+
+`92ad02a03` edited the `evidence` cell of 4 rows of `help-topic-verdicts.tsv` while this unit re-anchored 67. Measured
+before resolving: identical row sets (153 rows), 82 rows untouched by either side, 0 rows where both sides changed the
+same column. The register is therefore a row-wise union, and line 3's pointer-reachability findings stay byte for byte
+(`git diff --numstat HEAD^1 HEAD -- help-topic-verdicts.tsv` → 4/4, exactly their rows). The union is written by
+`register-merge-union.mjs`, which reads the three merge stages by default and takes `--replay=<merge-ref>` to rebuild a
+past merge from its own parents. Replaying `dee8e8ca8` reproduces the landed register byte for byte (`differing=0` over
+154 lines, `logs/register-merge-union-replay-dee8e8ca8.log`). Its plants fire both ways: a cross-side edit of the same
+evidence cell — line 3 editing the cell this unit repaired — is refused rather than resolved by preference, and
+reverting one ours-only row to base, the damage a side-losing merge actually does, is detected. Keeping `cb45-provenance.mjs` session-side was the original call, on the reasoning that only the scripts
+gating every merge belong in the repo.
+That reasoning is retired here: the owner's line-management rule is that the evidence and the instrument that produced it
+both live on GitHub, and a journal that cites a file nobody else can open is a citation to nothing. The script is now
+`register-provenance.mjs` in this directory — it takes an optional repo root and otherwise self-locates like the other
+four — and the merged-tree measurement it produced is committed with it. The two derived tables were not merged by hand at all: both were regenerated from the merged
+registers, so `build-toolbar-parity.mjs --check` and `build-help-coverage-matrix.mjs --check` pass on the merge commit
+itself.
+
+## Gate numbers on `dee8e8ca8`
+
+* `topic-coordinate-repair.mjs . --check` → `REPAIR decisions=152 rows=67 occurrences=152 already_applied=152
+  pending=0 anchor_checks=442 red=0`, disclosures `measured_unchanged=22 rows=18 anchor_checks=57 red=0`,
+  `planted_falsifications_caught=5/5`
+* `register-coordinate-repair.mjs . --check` → `decisions=75 anchor_verified=54 corpus_line_verified=21`
+* `build-toolbar-parity.mjs --check` → 139 Help rows / 139 verdicts; `build-help-coverage-matrix.mjs --check` → 974 Help
+  topics (697 AREA_REVIEWED / 213 AUDITED_ROW / 64 OUT_OF_SCOPE)
+* `monitor-thresholds-row-cites.mjs` → 16 checks, red=0, planted controls 3/3. It was red twice on this head before the
+  last fix: `project_lifecycle_routes.py:6183` (the monitor call is at 6294 today, same line-identity method) and the
+  harness-file census in the CB-39 witness row (128 at `b96c379cb`, 129 on this head, re-measured 3 pass / 0 fail).
+* Delivery boundary, measured by `delivery-scope.mjs` (`logs/delivery-scope-2026-12-17.log`): 20 paths, all under
+  `docs/qa/`; zero `src/`, `apps/`, `docs/deploy/`, `docs/reference/` lines; each register changed only inside its
+  citation column (67 and 4 rows), verdict words unmoved, 153 and 140 CRLF breaks with zero bare LF. The bundle runs the
+  five generators/checkers above on the same tree and re-checks the hand-edited witness row against an authorised
+  literal list, which rejects a renumber planted inside the cell it just accepted (`9,669` → `9,670` refused).
+
+## Still open
+
+* 179 topic and 78 toolbar coordinates are still flagged. 92 and 45 read ABSENT — the sentence's claim is prose or a
+  Help-corpus line from which no symbol can be harvested — and 82 and 32 read STALE against an anchor the census matched
+  to a different line. `logs/residual-scope-2026-12-17.log`, regenerated on this head by `register-residual-scope.mjs`,
+  breaks that residue into the next unit's work list: 84 topic rows and 19 toolbar rows, by kind
+  `path=150 / shorthand=17 / list=12` and `path=48 / shorthand=30`, with 78 and 47 carrying no annotation at all and 39
+  of the toolbar cites pointing into the `pages.txt` corpus, which a symbol harvest cannot verify and needs a
+  literal-search pass instead. Every one needs a per-row read; that is the next unit's scope, not a mechanical pass.
+* Row 58's two `production_composition.py` cites stay census-STALE because that sentence names modules rather than line
+  symbols. Countervailing evidence: CB-44's explicit `build_dissolve_routes` and `dissolve_routes,` anchors both pass.
+* 22 disclosures stay unrenumbered by the historical-mention guard.
+* Carried boundary blocker from CB-43: Help's multi-project Store Now needs a derivation endpoint in
+  `src/construction_pm`, outside line 5's declared scope.
+
+## What moved to GitHub rather than staying on the drive
+
+The round closed with an owner rule: a unit is not finished where its result lives only in a local session directory. So
+the three instruments that made the claims above are committed next to the ledgers they gate — `register-carry-delta.mjs`,
+`register-merge-union.mjs`, `delivery-scope.mjs` — each self-locating, so they run from any checkout rather than from one
+machine's absolute path, and each with a plant that proves its guard can fire. A fourth joins them:
+`register-residual-scope.mjs`, which runs the census over both registers itself and prints the residue as a schedulable
+list (`logs/residual-scope-2026-12-17.log`), keyed by row *and* literal so a disclosed coordinate cannot excuse a
+different coordinate on the same row. Its plant caught two real porting bugs before commit: annotations were being
+counted into the file histogram, and the disclosure set was built from arrays of pairs instead of the joined key, so
+nothing matched. The run logs that back the numbers are committed under `logs/` beside the 387 the directory already
+carries. Two of the three gained something by the move: the carry delta needed the verdict-isolation controls described
+above, and the union needed `--replay`, because an instrument that can only run while a merge conflict is live can never
+be validated, and an unvalidated instrument is an assumption.
+
+The same rule moves the browser witnesses off the RAM queue: `.github/workflows/line5-browser-witness.yml` (committed on
+`line5/cb41-apply-actuals-parity-2026-12-16` as `d5d673751`) runs the unchanged `apps/web/e2e/*-v26.mjs` harness against
+the served full-stack preview on an Actions runner, deriving its matrix from the harness files the change touches, and
+posts the verdict, artifact bundle and evidence date on the job summary. It is not pushed yet: GitHub refuses any push
+that creates or updates a file under `.github/workflows/` unless the credential carries the `workflow` scope, and this
+machine's token has `gist, read:org, repo`. The witness therefore stays BLOCKED on one owner authorisation
+(`gh auth refresh --hostname github.com -s workflow`, or committing that one file from the GitHub web UI); the local
+2.50 GB sustained gate remains the alternative path and has not been lowered.
+
+No browser witness ran or was required in either round: these units change no shipped code, and the charter keeps the
+previous witness for docs-only units.
+
+## Third merge with main: the census reproduced on the combined tree
+
+Checks went green on `c49ae4009` (all three python legs, four typechecks, the preview), while `origin/main` had moved to
+`29d62a214` by 192 files — 9 of them under `apps/web` (`scenario-api.ts`, `scenario-merge-dialog.ts`,
+`scenario-reasons.ts`, `scenario-difference-report.ts` and their tests, plus one e2e harness). A register cites code by
+file and line, so the question before merging is whether that movement relocated anything the rows point at. It did not:
+the overlap between main's 192 changed paths and this unit's paths is zero, and neither register names a
+`scenario-*` file at all (grep of both TSVs: 0 hits).
+
+`origin/main` was therefore merged into the branch (`17af73cde`, no conflict), and the two measuring instruments were
+re-run on the combined tree rather than trusted to carry: `logs/residual-scope-17af73cde.log` reports the topic
+register at `coordinates=412 flagged=179 rows_involved=84` and the toolbar register at `151/78/19` — the same verdict
+counts as the pre-merge run — and `logs/delivery-scope-17af73cde.log` re-measures the boundary at `PATHS modified=22`
+(the unit's 20 plus those two logs), still every path under `docs/qa/`, with all five generator/checker legs ok on the
+new head, including `ROW_CITES ok head=17af73cde checks=16 red=0`, and the suite row still exactly one changed row in
+two listed cells.
+
+Moving `register-provenance.mjs` in with its run log made the final delivery boundary 25 paths, again all under
+`docs/qa/` (`logs/delivery-scope-2026-12-17-final.log`, which is one of the 25 it counts). CI then ran on
+`e05030d37` — the merged tree, not the pre-merge branch — and every check came back green: `test (3.11)`,
+`test (3.12)`, `test (3.13)`, the four `typecheck` legs and the preview, which is the merged-tree compile/typecheck
+claim for the 9 `apps/web` files folded in from main. The commit that lands these paragraphs adds only the paths listed
+above, and its checks are recorded on the pull request rather than here.

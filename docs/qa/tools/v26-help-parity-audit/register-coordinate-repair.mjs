@@ -40,6 +40,10 @@ const UGD = "docs/reference/help/user-guide-v26/pages.txt";
 // row, old (byte-exact literal inside that row's reason cell), new, file the new coordinate points at, and the text
 // that must sit on the cited line(s) of that file. anchor null = the change is a corpus/path qualification whose
 // content was verified by the size rule and by reading the cited window.
+// Re-anchored 2026-12-17 on the merged head: every target below was located by LINE IDENTITY - the exact text the old
+// coordinate pointed at in a361b145c, searched for in the current file - not by the anchor's nearest hit. The two
+// differences matter and are why an anchor-only repair is unsafe: /p6/codes occurs six times, and the nearest hit to
+// the stale cite is the GET branch at 10329 while the cited line is the POST branch, which is now 10361.
 const DECISIONS = [
   { row: 3, old: MN + ":2374", new: MN + ":3352", file: MN, anchor: 'case "edit.export-excel"' },
   { row: 6, old: SH + ":999", new: SH + ":1164", file: SH, anchor: 'id: "file.check-in"' },
@@ -51,14 +55,24 @@ const DECISIONS = [
   { row: 9, old: RG + ":287", new: RG + ":326", file: RG, anchor: 'cmd("enterprise.users"' },
   { row: 11, old: MN + ":2355", new: MN + ":3326", file: MN, anchor: 'case "admin.preferences"' },
   { row: 13, old: "src/construction_pm/administration_api.py:462-582", new: "src/construction_pm/administration_api.py:573-695", file: "src/construction_pm/administration_api.py", anchor: "def currencies" },
-  { row: 13, old: "src/construction_pm/administration_application.py:797", new: "src/construction_pm/administration_application.py:909", file: "src/construction_pm/administration_application.py", anchor: "def currency_conversion" },
+  // Re-anchored 2026-12-17 on the merged head: administration_application.py gained 10 lines above this def, so the
+  // landed :909 fell out of the +-3 window. Target proved by line identity, not by the anchor alone - the exact old
+  // line "def currency_conversion(" occurs once in the current file, at 919. Chain: 797 -> 909 (this table's first
+  // adjudication) -> 919 (source movement since).
+  { row: 13, old: "src/construction_pm/administration_application.py:909", new: "src/construction_pm/administration_application.py:919", file: "src/construction_pm/administration_application.py", anchor: "def currency_conversion" },
   { row: 13, old: "pages.txt:30247-30249", new: ENG + ":30247-30249", file: ENG, anchor: null },
   { row: 18, old: MN + ":2366", new: MN + ":3290", file: MN, anchor: 'case "tools.activity-codes"' },
-  { row: 28, old: "src/construction_pm/http/project_lifecycle_routes.py:9825", new: "src/construction_pm/http/project_lifecycle_routes.py:10203", file: "src/construction_pm/http/project_lifecycle_routes.py", anchor: "/p6/codes" },
-  { row: 29, old: "project_lifecycle_routes.py:9825", new: "project_lifecycle_routes.py:10203", file: "src/construction_pm/http/project_lifecycle_routes.py", anchor: "/p6/codes" },
+  { row: 28, old: "src/construction_pm/http/project_lifecycle_routes.py:10203", new: "src/construction_pm/http/project_lifecycle_routes.py:10361", file: "src/construction_pm/http/project_lifecycle_routes.py", anchor: "/p6/codes" },
+  { row: 29, old: "project_lifecycle_routes.py:10203", new: "project_lifecycle_routes.py:10361", file: "src/construction_pm/http/project_lifecycle_routes.py", anchor: "/p6/codes" },
   { row: 29, old: "user-guide-v26 pages.txt:3641-3668", new: UGD + ":3641-3668", file: UGD, anchor: "Create project codes" },
   { row: 51, old: MN + ":2269", new: MN + ":3251", file: MN, anchor: "documentationHref" },
-  { row: 58, old: "src/construction_pm/http/production_composition.py:1263", new: "src/construction_pm/http/production_composition.py:1304-1307", file: "src/construction_pm/http/production_composition.py", anchor: "build_dissolve_routes" },
+  { row: 58, old: "src/construction_pm/http/production_composition.py:1304-1307", new: "src/construction_pm/http/production_composition.py:1315-1318", file: "src/construction_pm/http/production_composition.py", anchor: "build_dissolve_routes" },
+  // The cell's second, bare cite "and :1315" predates this table (CB-44 moved the :1263 half and left it), and the
+  // whole block shifted +11 again. Read plainly - "mounted at ... and :N" - it names the mount registration, which is
+  // the line "dissolve_routes," inside the routes tuple; that line was 1366 at a361b145c and is 1377 now. Renumbering
+  // it to the +11 neighbour instead (1326) would land on _build_project_checker_routes, which the sentence does not
+  // claim. Verified by line identity: "dissolve_routes," occurs once at 1377 and nowhere near 1326.
+  { row: 58, old: " and :1315", new: " and :1377", file: "src/construction_pm/http/production_composition.py", anchor: "dissolve_routes," },
   { row: 58, old: "src/construction_pm/http/wsgi.py:163-171", new: "src/construction_pm/http/wsgi.py:156-172", file: "src/construction_pm/http/wsgi.py", anchor: "def _dispatch(" },
   { row: 58, old: "the command row at :288", new: "the command row at :295", file: RG, anchor: 'cmd("edit.dissolve"' },
   { row: 58, old: SH + ":698", new: SH + ":1343", file: SH, anchor: 'id: "edit.dissolve"' },
@@ -150,7 +164,7 @@ if (REASON < 0) { console.log("REPAIR-BROKEN: no reason column in " + REG); proc
 
 const failures = [];
 const planned = rows.map((r) => r.text);
-let applied = 0;
+let applied = 0, landed = 0;
 for (const d of DECISIONS) {
   if (d.skip) continue;
   const idx = d.row - 1;
@@ -160,10 +174,27 @@ for (const d of DECISIONS) {
   const cell = f[REASON] || "";
   if (mode === "apply") {
     const n = cell.split(d.old).length - 1;
-    if (n !== 1) { failures.push("row " + d.row + ' literal ' + JSON.stringify(d.old) + ' matched ' + n + ' times (needs exactly 1)'); continue; }
-    f[REASON] = cell.replace(d.old, d.new);
-    planned[idx] = f.join("\t");
-    applied++;
+    // Idempotence, tested against the NEW literal first rather than the old one. Many rows below qualify a corpus path
+    // ("pages.txt:27271" -> "docs/reference/help/engineering-v26/pages.txt:27271"), so the repaired cite ENDS with the
+    // drifted literal: once the row is landed, split(old) still counts one hit, and a naive "exactly one old literal,
+    // so replace it" pass rewrites the repaired cell again and yields the double prefix
+    // "engineering-v26/docs/reference/help/engineering-v26/pages.txt:27271". Measured live: a second --apply wrote 35
+    // of 75 decisions, 30 of them corrupted, and the file had to come back from HEAD. A cell that already carries
+    // d.new is history, never a rewrite target - and it still falls through to the anchor check below, which is what
+    // detects NEW drift in a row whose repair landed.
+    const rewritten = cell.includes(d.new);
+    if (rewritten) {
+      landed++;
+      applied++;
+      if (n && !d.new.includes(d.old)) failures.push("row " + d.row + " carries the repaired cite " + JSON.stringify(d.new) + " and " + n + " loose copy/copies of the drifted " + JSON.stringify(d.old));
+    } else if (n === 1) {
+      f[REASON] = cell.replace(d.old, d.new);
+      planned[idx] = f.join("\t");
+      applied++;
+    } else {
+      failures.push("row " + d.row + ' carries neither the drifted literal ' + JSON.stringify(d.old) + " (matched " + n + ") nor the repaired cite " + JSON.stringify(d.new));
+      continue;
+    }
   } else {
     if (!cell.includes(d.new)) { failures.push("row " + d.row + " does not carry the repaired cite " + JSON.stringify(d.new)); continue; }
     if (cell.includes(d.old) && !d.new.includes(d.old)) { failures.push("row " + d.row + " still carries the drifted cite " + JSON.stringify(d.old)); continue; }
@@ -177,7 +208,18 @@ for (const d of DECISIONS) {
   const lines = d.file ? linesOf(d.file) : null;
   const inRange = lines && (() => { const nums = String(coord).match(/\d+/g).map(Number); return Math.max(...nums) <= lines.length - 1; })();
   const written = !d.file ? "no-file" : d.anchor ? anchorOk(d.file, coord, d.anchor) : inRange ? "line-exists" : "beyond-end-of-file";
-  if (written !== "ok" && written !== "line-exists") failures.push("row " + d.row + " new cite " + d.new + " -> " + written + " in " + d.file);
+  if (written !== "ok" && written !== "line-exists") {
+    // A red that says only "anchor-missing" forces the next reader to re-derive the whole repair by hand, which is how
+    // a drifted cite survives two rounds of attention. Name the candidate lines here: every line of the cited file
+    // that carries the anchor, so the re-anchor is a choice made against evidence rather than a guess at a shift.
+    let where = "";
+    if (d.anchor && lines) {
+      const at = [];
+      for (let i = 0; i < lines.length; i++) if ((lines[i] || "").includes(d.anchor)) at.push(i + 1);
+      where = " anchor_now_at=" + (at.length ? JSON.stringify(at.slice(0, 8)) + (at.length > 8 ? "+" + (at.length - 8) : "") : "none");
+    }
+    failures.push("row " + d.row + " new cite " + d.new + " -> " + written + " in " + d.file + where);
+  }
 }
 if (failures.length) {
   for (const x of failures) console.log("REPAIR-RED: " + x);
@@ -188,7 +230,7 @@ if (mode === "apply") {
   const out = planned.map((t, i) => t + (rows[i].eol ?? "")).join("");
   if (out === raw) { console.log("REPAIR no-op: the register already carries every repaired coordinate"); process.exit(0); }
   writeFileSync(path.join(repoRoot, REG), out, "latin1");
-  console.log("REPAIR applied decisions=" + applied + " rows_touched=" + new Set(DECISIONS.filter((d) => !d.skip && d.row).map((d) => d.row)).size + " bytes=" + raw.length + "->" + out.length);
+  console.log("REPAIR applied decisions=" + applied + " newly_written=" + (applied - landed) + " already_landed=" + landed + " rows_touched=" + new Set(DECISIONS.filter((d) => !d.skip && d.row).map((d) => d.row)).size + " bytes=" + raw.length + "->" + out.length);
 } else {
   console.log("REPAIR_CHECK ok decisions=" + applied + " anchor_verified=" + DECISIONS.filter((d) => d.anchor).length +
     " corpus_line_verified=" + DECISIONS.filter((d) => !d.anchor).length + " (every new coordinate re-measured against the tree)");
