@@ -3,9 +3,13 @@
 A gate that has only ever printed "clean" is unproven — it might be printing that for any input, which is the failure mode
 this unit's other instruments were rewritten for. So each state below is a fresh copy of the real bundle with exactly one
 defect planted, and the mutant must fail both the exit code and a named reason. The clean control runs first, so a refusal
-that fires on everything (a broken temp copy, say) cannot be mistaken for twelve working guards.
+that fires on everything (a broken temp copy, say) cannot be mistaken for fourteen working guards.
 
 Usage: python gate-followup-selftest.py --gate <gate-followup.py> --wt <real worktree> --bundle <repo-relative bundle>
+
+The byte state plants a lone CR rather than CRLF because the gate measures the bytes a commit will carry: on this host
+`core.autocrlf=true` folds CRLF out of a text file on staging, so CRLF planted in a text record would be a state the
+commit cannot contain. A lone CR survives, and it is the shape a stray carriage return from a Windows tool actually has.
 """
 import argparse
 import os
@@ -19,7 +23,7 @@ PY = sys.executable
 STATES = [
     ("clean", [], "VERDICT: STAGED FILES CLEAN", 0),
     ("one product path joins the commit", [("++path", "src/construction_pm/scenario_merge.py")], "OUTSIDE ", 1),
-    ("a record carries CRLF", [("++crlf", "logs/watch-ci-ca5b6120f.txt", "\r\n")], "CR ", 1),
+    ("a record carries a stray CR that git will commit", [("++crlf", "logs/cherry-pick-e0a0cb5e6.txt", "\r")], "CR ", 1),
     ("a shipped .py does not compile", [("++py", "def broken(:")], "SYNTAX ERROR", 1),
     ("the write-up quotes a number its record no longer holds", [("~green", "9885", "9884")], "NOT IN RECORD", 1),
     ("the shipped arm text is not the digest the doc claims", [("~arm", "Write-Output", "write-output")], "DRIFT from the claimed", 1),
@@ -36,6 +40,12 @@ STATES = [
     ("the write-up names a job id its matrix record no longer holds", [("++mutate", "ci-green-ca5b6120f.txt",
                                                                        "154644325408", "154600000000")],
      "NOT IN RECORD", 1),
+    ("the landing record no longer holds the path count the write-up quotes",
+     [("++mutate", "logs/landing-proof-dd6cb8b50.txt", "landed 123", "landed 124")], "NOT IN RECORD", 1),
+    ("the state count the write-up gives disagrees with the shipped selftest",
+     [("~doc", "through fifteen planted states", "through eleven planted states")], "COUNT DRIFT", 1),
+    ("the write-up stops saying how many states the gate is driven through",
+     [("~doc", "through fifteen planted states", "through a handful of planted states")], "NO STATE COUNT", 1),
 ]
 
 

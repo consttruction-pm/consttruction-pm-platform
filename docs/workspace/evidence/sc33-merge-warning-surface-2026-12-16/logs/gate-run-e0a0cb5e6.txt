@@ -1,0 +1,56 @@
+SC-33: the pre-commit gate over the follow-up set that carries this round's records and tools.
+Head e0a0cb5e6 | worktree dirty lines 28 | 2026-12-17T22:57:36Z | Python 3.13.9 | checkout C:\Users\SAAM FF\AppData\Local\cubi-gates\sc33-ci-fix\wt.
+Ran: C:/Users/SAAM FF/Documents/cubi-ci-tools/Python313/python.exe -X utf8 gate-followup.py --wt C:/Users/SAAM FF/AppData/Local/cubi-gates/sc33-ci-fix/wt --bundle docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16 --staged
+Everything below this line is the instrument's own stdout, copied byte for byte; exit code 0.
+
+SC-33 follow-up gate, 2026-12-17T22:56:26Z
+== 1. scope
+  tracked files under review: 15 | inside the unit folder 15 | outside 0 | paths named but no longer on disk 0
+== 2/3. bytes and compile
+  docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/ci-repair-2026-12-17.md             32296 B | read from the text→LF | clean
+  docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/logs/cherry-pick-e0a0cb5e6.txt       4546 B | read from the text→LF | clean
+  docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/logs/dirty-scope-e0a0cb5e6.txt       4020 B | read from the text→LF | clean
+  docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/logs/gate-byte-route-mutant-control.txt  10453 B | read from the text→LF | clean
+  docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/logs/gate-run-e0a0cb5e6.txt          6353 B | read from the text→LF | clean
+  docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/logs/instrument-gate-selftest.txt    3609 B | read from the text→LF | clean
+  docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/logs/landing-proof-dd6cb8b50.txt     4432 B | read from the text→LF | clean
+  docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/logs/main-ci-dd6cb8b50.txt           3103 B | read from the text→LF | clean
+  docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/scripts/check-dirty-scope.py         6670 B | read from the text→LF | clean
+  docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/scripts/gate-followup-selftest.py   10735 B | read from the text→LF | clean
+  docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/scripts/gate-followup.py            24514 B | read from the text→LF | clean
+  docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/scripts/mutant-gate-byte-route.py    4917 B | read from the text→LF | clean
+  docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/scripts/prove-2487-landing.py        6510 B | read from the text→LF | clean
+  docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/scripts/prove-cherry-pick.py         6749 B | read from the text→LF | clean
+  docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/scripts/record-main-ci.py            6606 B | read from the text→LF | clean
+  core.autocrlf on this host is true, so a worktree read of a text file can show CR that never reaches a blob; byte counts above are of the bytes the commit will carry
+  conversion cross-checked against git's index on 15 clean path(s): 15 reproduced byte for byte
+== 4. provenance
+  docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/logs/cherry-pick-e0a0cb5e6.txt     header head e0a0cb5e6 | filename shas e0a0cb5e6
+  docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/logs/dirty-scope-e0a0cb5e6.txt     header head e0a0cb5e6 | filename shas e0a0cb5e6
+  docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/logs/gate-byte-route-mutant-control.txt header head e0a0cb5e6 | filename shas -
+  docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/logs/gate-run-e0a0cb5e6.txt        header head e0a0cb5e6 | filename shas e0a0cb5e6
+  docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/logs/instrument-gate-selftest.txt  header head e0a0cb5e6 | filename shas -
+  docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/logs/landing-proof-dd6cb8b50.txt   header head e0a0cb5e6 | filename shas dd6cb8b50
+  docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/logs/main-ci-dd6cb8b50.txt         header head e0a0cb5e6 | filename shas dd6cb8b50
+== 5. every number the write-up quotes must be in the record it cites
+  claims checked 64 | absent from their record 0
+  lane path (outside the repo, exists): sc33-witness-build/sc33-prebuild.log -> C:\Users\SAAM FF\AppData\Local\cubi-gates\sc33-witness-build/sc33-prebuild.log
+  files the write-up names: 50 | unresolvable: none
+== 6. the state count the write-up gives must be the count the shipped selftest declares
+  states declared by the source 15 | defects 14 | the write-up says the same
+== shipped-tool digests (the write-up names these digests, so the gate hashes the files it ships)
+  scripts/arm-sc33.ps1                       sha 61e863e605ba | as the write-up says
+  scripts/arm-sc33-prefix-d35871649.ps1      sha ea5df3a223ac | as the write-up says
+  scripts/watch-ci.py                        sha b4da11cec5e7 | as the write-up says
+  scripts/watch-ci-pinned-d35871649.py       sha 9ce9902dd173 | as the write-up says
+  scripts/prove-2487-landing.py              sha 8642f1037929 | as the write-up says
+  scripts/prove-cherry-pick.py               sha 8079d309ce31 | as the write-up says
+  scripts/record-main-ci.py                  sha 90efed7aeaaa | as the write-up says
+  scripts/check-dirty-scope.py               sha b98d804a9251 | as the write-up says
+  the artifact equals d35871649's committed arm-sc33.ps1: True
+files gated 15 | problems 0
+VERDICT: STAGED FILES CLEAN
+
+== stderr
+warning: in the working copy of 'docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/logs/instrument-gate-selftest.txt', LF will be replaced by CRLF the next time Git touches it
+

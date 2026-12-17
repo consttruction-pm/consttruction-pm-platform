@@ -1,23 +1,36 @@
-"""Gate the follow-up evidence set before it is committed: scope, bytes, compile, provenance, and quote-and-verify.
+"""Gate the follow-up evidence set before it is committed: scope, bytes, compile, provenance, quote-and-verify, self-consistency.
 
-Five checks, each of which has caught something real on this unit:
+Six checks, each of which has caught something real on this unit:
 
 1. Scope. Every path being committed must live inside the unit's evidence folder. A docs commit that quietly carries a
    product path makes the CI record describe a tree nobody gated.
-2. Bytes. No CR anywhere. Windows stdout translation under a shell redirect is exactly how the previous attempt at this
-   commit was rejected.
+2. Bytes. No CR in the bytes the commit will carry. Windows stdout translation under a shell redirect is exactly how the
+   previous attempt at this commit was rejected. On an autocrlf host `git checkout` rewrites every text file to CRLF, so
+   a raw worktree read reports CR in files whose committed blobs are LF. The gate therefore reproduces git's own clean
+   filter from `check-attr text`/`eol` and `core.autocrlf` — the same inputs git uses, which is the only route that
+   works before staging — and prints which route produced each count. Because a self-described filter that nobody
+   validated is the vacuous-tool failure this unit keeps hitting, the reproduction is then cross-checked against the real
+   index blob for every path that is already clean, and a disagreement is a problem.
 3. Compile. Every .py shipped here must compile with the builtin `compile()` — `ast.parse` accepts shapes a merged file
    cannot hold, and a splice that de-escapes a backslash produces a file that fails here rather than at run time.
 4. Provenance. Each parked record must name a head in its header, and if a sha appears in its filename it must also
    appear inside the record; a record cannot be pinned to a commit it never mentions.
 5. Quote-and-verify. Every number the write-up attributes to a record is searched for *in that record*, with arrows
-   normalised. This is the check that stops the prose from drifting a digit away from the transcript.
+   normalised. This is the check that stops the prose from drifting a digit away from the transcript. A claim about this
+   gate's *own* selftest transcript is deliberately excluded — that line is written by the run whose clean control has
+   to read the bundle, so pinning it would refuse a tree for not yet containing the answer to the question being asked.
+   Section 6 proves that count a different way.
+6. Self-consistency. The number of planted states the write-up claims equals the number the shipped selftest declares in
+   its `STATES` list, read with `ast` so a state tuple spanning lines counts once and a comment cannot inflate it, and
+   the defect count is exactly one fewer (the clean control).
 
 Usage: python gate-followup.py --wt <worktree> --bundle <evidence folder> [--staged] [--paths <file>]
 Exit 0 only when problems 0. The git plumbing comparison at the end is skipped, with a printed line saying so, when the
 checkout cannot read the commit named — the digest assertion above is what binds the artifact, so the skip costs nothing
 in the real run and lets the selftest drive a copied tree.
 """
+import argparse
+import ast
 import hashlib
 import os
 import re
@@ -25,6 +38,16 @@ import subprocess
 import sys
 
 ARROW = {"→": "->", "—": "-", "’": "'"}
+
+WORDS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9,
+         "ten": 10, "eleven": 11, "twelve": 12, "thirteen": 13, "fourteen": 14, "fifteen": 15, "sixteen": 16,
+         "seventeen": 17, "eighteen": 18, "nineteen": 19, "twenty": 20, "twenty-one": 21, "twenty-two": 22,
+         "twenty-three": 23, "twenty-four": 24, "twenty-five": 25}
+
+
+def word_num(s):
+    return int(s) if s.isdigit() else WORDS.get(s.lower())
+
 
 # (token the write-up asserts, record it must be found in)
 CLAIMS = [
@@ -64,10 +87,45 @@ CLAIMS = [
     ("VERDICT: WATCH TOOL IDENTITY HOLDS", "logs/watch-tool-identity.txt"),
     ("9ce9902dd173", "logs/watch-tool-identity.txt"),
     ("no upper-case character to flip", "logs/watch-tool-identity.txt"),
-    ("states 12 | misjudged 0", "logs/instrument-gate-selftest.txt"),
+    # Not the selftest's `states 13 | misjudged 0` totals: that line is produced by the run whose clean control reads
+    # this bundle, so pinning it would make the gate refuse the tree for not yet containing the answer to the question
+    # it is asking. The totals are proved against the shipped source instead, in section 6. Two state names are quoted
+    # here because every run of the transcript prints them, so a record from a stale selftest still fails this check.
+    ("a record carries a stray CR that git will commit", "logs/instrument-gate-selftest.txt"),
+    ("the shipped watcher is not the digest the write-up names", "logs/instrument-gate-selftest.txt"),
+    ("files gated 13 | problems 0", "logs/gate-byte-route-mutant-control.txt"),
+    ("inside the unit folder 15 | outside 0", "logs/gate-run-e0a0cb5e6.txt"),
+    ("CONVERSION MISMATCH", "logs/gate-byte-route-mutant-control.txt"),
+    ("VERDICT: CROSS-CHECK CONVICTS THE MUTANT", "logs/gate-byte-route-mutant-control.txt"),
     ("56 passed", "pytest-repair-1351298ea.txt"),
     ("PAIRS rows checked 39", "verify-ledger-1351298ea.txt"),
     ("VERDICT: LEDGER PINS HOLD", "verify-ledger-1351298ea.txt"),
+    ("paths the branch changed: 123 | inside the unit folder 114 | outside 9 | of those, product (non-test, non-tool) 7",
+     "logs/landing-proof-dd6cb8b50.txt"),
+    ("landed 123 | branch delta 123 | landed but not in the branch delta 0 | in the branch delta but not landed 0",
+     "logs/landing-proof-dd6cb8b50.txt"),
+    ("paths whose blob on main differs from the branch's blob: 0", "logs/landing-proof-dd6cb8b50.txt"),
+    ("VERDICT: 2487 LANDING PROOF PASS", "logs/landing-proof-dd6cb8b50.txt"),
+    ("control convicted, as it must be", "logs/landing-proof-dd6cb8b50.txt"),
+    ("VERDICT: 2487 LANDING PROOF REFUSES", "logs/landing-proof-dd6cb8b50.txt"),
+    ("of the last 8 runs of this workflow, 8 concluded failure", "logs/main-ci-dd6cb8b50.txt"),
+    ("attribution: this workflow was already failing on d7a09bf2c, so the red on dd6cb8b50 is pre-existing on main, not introduced by the merge",
+     "logs/main-ci-dd6cb8b50.txt"),
+    ("VERDICT: MAIN CI READ ON dd6cb8b50 WITH 1 NON-SUCCESS RUN(S): Deploy CUBI Web to GitHub Pages",
+     "logs/main-ci-dd6cb8b50.txt"),
+    ("flagged paths: 13 | inside the unit folder 0 | outside it 13", "logs/dirty-scope-e0a0cb5e6.txt"),
+    ("equal to blob 13 | differ 0 | absent 0", "logs/dirty-scope-e0a0cb5e6.txt"),
+    ("VERDICT: DIRTY SCOPE ACCOUNTED FOR", "logs/dirty-scope-e0a0cb5e6.txt"),
+    ("the comparison sees the planted change, so the identical verdicts above mean something",
+     "logs/dirty-scope-e0a0cb5e6.txt"),
+    ("candidate e0a0cb5e6 changes 15 path(s) over its parent dd6cb8b50", "logs/cherry-pick-e0a0cb5e6.txt"),
+    ("origin    5ceaced42 changes 15 path(s) over its parent ca5b6120f", "logs/cherry-pick-e0a0cb5e6.txt"),
+    ("parent of e0a0cb5e6 is dd6cb8b50 | main is dd6cb8b50 | yes, a descendant of the landing",
+     "logs/cherry-pick-e0a0cb5e6.txt"),
+    ("identical True | files on main 114", "logs/cherry-pick-e0a0cb5e6.txt"),
+    ("VERDICT: FOLLOW-UP CARRY PROVEN", "logs/cherry-pick-e0a0cb5e6.txt"),
+    ("control refused: the two commits do not change the same set of paths; 6 path(s) carry different bytes than the commit being reproduced",
+     "logs/cherry-pick-e0a0cb5e6.txt"),
 ]
 
 
@@ -77,8 +135,51 @@ def norm(t):
     return t
 
 
+def attr_of(root, rel, name):
+    p = subprocess.run(["git", "-C", root, "check-attr", name, "--", rel], capture_output=True, text=True)
+    if p.returncode != 0 or ":" not in (p.stdout or ""):
+        return "unknown"
+    return p.stdout.strip().split(": ")[-1].strip() or "unknown"
+
+
+def git_config(root, name):
+    p = subprocess.run(["git", "-C", root, "config", "--get", name], capture_output=True, text=True)
+    return (p.stdout or "").strip() if p.returncode == 0 else ""
+
+
+def stored_bytes(root, rel, full):
+    """The bytes git will store for this file, derived the way git derives them, and cross-checked against the index.
+
+    On an autocrlf host `git checkout` rewrites every text file to CRLF, so a raw read of the working copy reports CR in
+    files whose committed blobs are LF. Staging has not happened yet when this gate is asked to judge a pending commit,
+    and reading the index for a file nobody staged would measure the PREVIOUS content and pass a record that no longer
+    holds the number the write-up quotes. So the conversion is reproduced from the same two inputs git uses — the
+    `text` attribute and `core.autocrlf` — folding CRLF to LF only for a path git treats as text, and the answer is
+    checked against the index for every file that is clean in the worktree, which is where the real blob lives.
+    """
+    raw = open(full, "rb").read()
+    text = attr_of(root, rel, "text")
+    eol = attr_of(root, rel, "eol")
+    autocrlf = git_config(root, "core.autocrlf").lower()
+    # git's own order, not a guess: an explicit `text` attribute decides, `eol` implies text because it only means
+    # something for a text file, and only when neither is set does core.autocrlf get to decide. Reading this wrong is
+    # what made the first version of this route call a CRLF-smudged write-up "raw" and then disagree with the index.
+    if text in ("set", "auto"):
+        treated_as_text = True
+    elif text == "unset":
+        treated_as_text = False
+    elif eol in ("lf", "crlf", "native"):
+        treated_as_text = True
+    else:
+        treated_as_text = autocrlf in ("true", "input")
+    normalised = raw.replace(b"\r\n", b"\n") if treated_as_text else raw
+    route = "text→LF" if treated_as_text else "raw"
+    if eol != "unspecified":
+        route += ", eol=%s" % eol
+    return normalised, route
+
+
 def main():
-    import argparse
     ap = argparse.ArgumentParser()
     ap.add_argument("--wt", required=True)
     ap.add_argument("--bundle", required=True)
@@ -126,8 +227,10 @@ def main():
         print("  OUTSIDE %s" % p)
     problems += len(outside) + len(outside_deleted)
     print("== 2/3. bytes and compile")
+    routes = set()
     for p, full in inside:
-        raw = open(full, "rb").read()
+        raw, route = stored_bytes(a.wt, p, full)
+        routes.add(route)
         cr = raw.count(b"\r")
         note = ""
         if cr:
@@ -139,12 +242,40 @@ def main():
             except SyntaxError as e:
                 note += " | SYNTAX ERROR line %s: %s" % (e.lineno, e.msg)
                 problems += 1
-        print("  %-96s %6d B%s" % (p, len(raw), note or " | clean"))
+        print("  %-96s %6d B | read from the %s%s" % (p, len(raw), route, note or " | clean"))
+    print("  core.autocrlf on this host is %s, so a worktree read of a text file can show CR that never reaches a blob; "
+          "byte counts above are of the bytes the commit will carry"
+          % (subprocess.run(["git", "-C", a.wt, "config", "--get", "core.autocrlf"],
+                            capture_output=True, text=True).stdout.strip() or "unset"))
+    # A self-described conversion that nobody validated is the vacuous-tool failure this unit keeps hitting, so the
+    # reproduction above is checked against git's own answer wherever the worktree and the index already agree — the
+    # only paths where the index still holds the content under review.
+    agree = checked = 0
+    for p, full in inside:
+        if subprocess.run(["git", "-C", a.wt, "diff", "--quiet", "--", p], capture_output=True).returncode != 0:
+            continue
+        idx = subprocess.run(["git", "-C", a.wt, "show", ":%s" % p], capture_output=True)
+        if idx.returncode != 0:
+            continue
+        checked += 1
+        if stored_bytes(a.wt, p, full)[0] == idx.stdout:
+            agree += 1
+        else:
+            print("  CONVERSION MISMATCH %s | reproduced %d B | index %d B"
+                  % (p, len(stored_bytes(a.wt, p, full)[0]), len(idx.stdout)))
+    problems += checked - agree
+    print("  conversion cross-checked against git's index on %d clean path(s): %d reproduced byte for byte"
+          % (checked, agree))
+    if checked == 0:
+        # Disclosed, not hidden: the selftest drives a copied tree with no repository, so the only route that can
+        # validate the reproduction is absent there. In the real staged run this line is a count of files.
+        print("  NOTE no clean path in this checkout let the reproduction be compared, so section 2 is unvalidated in "
+              "this run — the staged run over the real worktree is the one that certifies the bytes")
     print("== 4. provenance")
     for p, full in inside:
         if not p.endswith(".txt"):
             continue
-        txt = norm(open(full, encoding="utf-8", errors="replace").read())
+        txt = norm(stored_bytes(a.wt, p, full)[0].decode("utf-8", "replace"))
         head = re.search(r"Head ([0-9a-f]{7,40})", txt)
         fname = re.findall(r"[0-9a-f]{9}", os.path.basename(p))
         if not head:
@@ -208,13 +339,49 @@ def main():
         print("  files the write-up names: %d | unresolvable: %s"
               % (len(set(named)), ", ".join(dangling) if dangling else "none"))
         problems += len(dangling)
+        # == 6. The write-up's count of planted states is proved against the shipped selftest's source, not against the
+        # transcript that run produces (see the note on CLAIMS). ast, not a regex over the text: a state tuple split
+        # across lines still counts once, and a comment mentioning "states" cannot inflate it.
+        print("== 6. the state count the write-up gives must be the count the shipped selftest declares")
+        st = os.path.join(a.wt, a.bundle, "scripts", "gate-followup-selftest.py")
+        declared = None
+        if not os.path.isfile(st):
+            print("  NO SELFTEST %s" % st)
+            problems += 1
+        else:
+            for node in ast.parse(open(st, encoding="utf-8").read()).body:
+                if isinstance(node, ast.Assign) and isinstance(node.value, ast.List) \
+                        and any(getattr(t, "id", None) == "STATES" for t in node.targets):
+                    declared = len(node.value.elts)
+            if declared is None:
+                print("  NO STATES LIST in scripts/gate-followup-selftest.py")
+                problems += 1
+            else:
+                m = re.search(r"through ([a-z]+|\d+) planted states - ([a-z]+|\d+) defects", dtxt)
+                said = word_num(m.group(1)) if m else None
+                said_defects = word_num(m.group(2)) if m else None
+                if not m:
+                    print("  NO STATE COUNT in the write-up (it must say how many states the gate is driven through)")
+                    problems += 1
+                elif said != declared or said_defects != declared - 1:
+                    print("  COUNT DRIFT the write-up says %s states and %s defects, the shipped selftest declares %d"
+                          % (m.group(1), m.group(2), declared))
+                    problems += 1
+                else:
+                    print("  states declared by the source %d | defects %d | the write-up says the same"
+                          % (declared, declared - 1))
     print("== shipped-tool digests (the write-up names these digests, so the gate hashes the files it ships)")
     for name, want in (("scripts/arm-sc33.ps1", "61e863e605ba"),
                        ("scripts/arm-sc33-prefix-d35871649.ps1", "ea5df3a223ac"),
                        ("scripts/watch-ci.py", "b4da11cec5e7"),
-                       ("scripts/watch-ci-pinned-d35871649.py", "9ce9902dd173")):
+                       ("scripts/watch-ci-pinned-d35871649.py", "9ce9902dd173"),
+                       ("scripts/prove-2487-landing.py", "8642f1037929"),
+                       ("scripts/prove-cherry-pick.py", "8079d309ce31"),
+                       ("scripts/record-main-ci.py", "90efed7aeaaa"),
+                       ("scripts/check-dirty-scope.py", "b98d804a9251")):
         full = os.path.join(a.wt, a.bundle, name)
-        d = hashlib.sha256(open(full, "rb").read().replace(b"\r\n", b"\n")).hexdigest()[:12]
+        d = hashlib.sha256(stored_bytes(a.wt, os.path.join(a.bundle, name).replace("\\", "/"), full)[0]
+                           .replace(b"\r\n", b"\n")).hexdigest()[:12]
         ok = d == want
         problems += 0 if ok else 1
         print("  %-42s sha %s | %s" % (name, d, "as the write-up says" if ok else "DRIFT from the claimed " + want))

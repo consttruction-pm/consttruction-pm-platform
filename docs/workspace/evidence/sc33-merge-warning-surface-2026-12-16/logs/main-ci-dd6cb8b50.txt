@@ -1,0 +1,37 @@
+SC-33: what GitHub ran on the merge commit itself, and the eight-run history that attributes the one red to main rather than to this unit.
+Head e0a0cb5e6 | worktree dirty lines 14 | 2026-12-17T21:38:34Z | Python 3.13.9 | checkout C:\Users\SAAM FF\AppData\Local\cubi-gates\sc33-ci-fix\wt.
+Ran: existing transcript main-ci-run.txt (the instrument mirrored its own lines there; nothing was re-run)
+Everything below this line is the transcript's own bytes, copied verbatim; no process was launched by this wrapper.
+
+SC-33: what GitHub ran on the merge commit, and whether the failing workflow predates the merge.
+Head dd6cb8b50 | read 2026-12-17T21:36:13Z | repo consttruction-pm/consttruction-pm-platform | Python 3.13.9
+Ran: C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\python.exe -X utf8 C:\Users\SAAM FF\AppData\Local\cubi-gates\sc33-ci-fix\record-main-ci.py --head dd6cb8b50485688977b227ec57f9b3a74119e841 --base d7a09bf2c18c24706be04563b1cb8f1b7acf15a7 --workflow 'Deploy CUBI Web to GitHub Pages' --limit 8
+
+== runs whose headSha is dd6cb8b50 (the merge commit)
+  Client Typecheck                           run 50153499586 2026-12-17T20:44:52Z event push         completed/success
+  ConstructionPM CI                          run 50153499717 2026-12-17T20:44:52Z event push         completed/success
+  ConstructionPM Web CI                      run 50153499500 2026-12-17T20:44:52Z event push         completed/success
+  Deploy CUBI Web to GitHub Pages            run 50153499709 2026-12-17T20:44:52Z event push         completed/failure
+  PostgreSQL Sync State Integration          run 50153499442 2026-12-17T20:44:52Z event push         completed/success
+
+== the same runs for d7a09bf2c (the commit the merge sat on top of)
+  Client Typecheck                           run 50151786193 completed/success
+  ConstructionPM CI                          run 50151786261 completed/success
+  ConstructionPM Web CI                      run 50151785849 completed/success
+  Deploy CUBI Web to GitHub Pages            run 50151785903 completed/failure
+  PostgreSQL Sync State Integration          run 50151785985 completed/success
+
+== recent history of Deploy CUBI Web to GitHub Pages on main
+  2026-12-17T20:44:52Z run 50153499709 push head dd6cb8b50 completed/failure
+  2026-12-17T20:35:55Z run 50151785903 push head d7a09bf2c completed/failure
+  2026-12-17T15:54:04Z run 50094251579 push head 508f075a0 completed/failure
+  2026-12-17T07:01:46Z run 49997000970 push head 10936dc0b completed/failure
+  2026-12-16T23:55:20Z run 49936271253 push head d5717a9fd completed/failure
+  2026-12-16T15:19:18Z run 49831046804 push head eb71f9b38 completed/failure
+  2026-12-16T02:54:41Z run 49705520676 push head 317c83c79 completed/failure
+  2026-12-16T00:10:20Z run 49680847669 push head 8029bf5d5 completed/failure
+  of the last 8 runs of this workflow, 8 concluded failure
+  attribution: this workflow was already failing on d7a09bf2c, so the red on dd6cb8b50 is pre-existing on main, not introduced by the merge
+
+VERDICT: MAIN CI READ ON dd6cb8b50 WITH 1 NON-SUCCESS RUN(S): Deploy CUBI Web to GitHub Pages
+
