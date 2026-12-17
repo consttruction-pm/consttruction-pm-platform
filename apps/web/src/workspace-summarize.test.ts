@@ -4,17 +4,23 @@ import { test } from "node:test";
 import type { ApiResult, ApiTransport, ProjectContext } from "./client.js";
 
 import {
+  SUMMARIZE_BASELINE_NOTE_TEXT,
   SUMMARIZE_CONTRACT,
   buildSummarizeRunBody,
   defaultSummarizeDraft,
   defaultSummarizeState,
   loadSummarizeCatalogue,
+  parseSummarizeBaselineField,
   parseSummarizeCatalogue,
   parseSummarizePeriodsView,
   parseSummarizeRunResult,
   readSummarizeAction,
   readSummarizeForm,
   runSummarize,
+  summarizeBaselineFieldText,
+  summarizeBaselineNotes,
+  summarizeBaselineOutcome,
+  summarizeBaselineSourceText,
   summarizeDraftIssues,
   summarizeLastRunOn,
   summarizeNodeRows,
@@ -122,6 +128,36 @@ const spreadAnswer = [
   },
 ];
 
+/**
+ * One `project_baseline_rollup` row, as `summarize_persistence.list_baseline_rows` answers it: the
+ * node's baseline window, the money the source held as text, and the two provenance columns
+ * `bind_baseline_rows` writes so a snapshot roll and a live-project roll stay distinguishable.
+ */
+const baselineStoredRow = {
+  wbs_id: "W-2",
+  level: 2,
+  baseline_activity_count: 2,
+  baseline_planned_start: "2026-09-01",
+  baseline_planned_finish: "2026-09-20",
+  baseline_budgeted_cost: "1200.50",
+  currency: "USD",
+  currency_mixed: false,
+  source_kind: "BASELINE",
+  source_id: "BL-2026-06",
+  summarized_at: "2026-10-01T08:00:00+00:00",
+};
+
+/**
+ * The same node rolled from the live project: `_publish_baseline` stamps it with the run's instant and
+ * the slot has no snapshot to name, so `source_id` stays null.
+ */
+const baselineRow = {
+  ...baselineStoredRow,
+  source_kind: "CURRENT_PROJECT",
+  source_id: null,
+  summarized_at: "2026-11-20T10:15:00+00:00",
+};
+
 const catalogueAnswer = {
   contract_version: SUMMARIZE_CONTRACT,
   kind: "summarize_catalogue",
@@ -154,6 +190,17 @@ const catalogueAnswer = {
   rollup: [storedRow, emptyStoredRow],
   spreads: spreadAnswer,
   spreads_truncated: false,
+  // `_baseline_field_block` (summarize.py) states the field as the register holds it, and
+  // `baseline_rollup` is one `project_baseline_rollup` row: the columns
+  // `summarize_persistence.list_baseline_rows` selects, with money and dates as stored text.
+  project_baseline: {
+    read: true,
+    kind: "BASELINE",
+    baseline_id: "BL-2026-06",
+    assigned_at: "2026-10-01T08:00:00+00:00",
+    sources: ["BASELINE", "CURRENT_PROJECT"],
+  },
+  baseline_rollup: [baselineStoredRow],
   projects: [
     { project_id: "P-1", name: "River Crossing" },
     { project_id: "P-2", name: "Depot Refit" },
@@ -190,12 +237,26 @@ const runAnswer = {
       period_modes_replaced: ["calendar"],
       period_notes: [],
       rollup: [storedRow],
+      // The same click's baseline half (summarize.py's per-project result). This project's field held
+      // the live-project choice, so the source id is null and the note list is empty.
+      baseline_read: true,
+      baseline_source_kind: "CURRENT_PROJECT",
+      baseline_source_id: null,
+      baseline_rows_written: 3,
+      baseline_notes: [],
+      baseline_rollup: [baselineRow],
     },
     { project_id: "P-2", name: "Depot Refit", error: "SUMMARIZE_REVISION_CONFLICT" },
   ],
   projects_run: 1,
   projects_failed: 1,
   rows_written: 3,
+  // `_handle_summarize`'s four baseline aggregates, beside the spread half's own totals: P-2's early
+  // return carries no baseline keys, so only P-1 contributes to each of them.
+  baseline_rows_written: 3,
+  baseline_read: true,
+  baseline_source_kinds: ["CURRENT_PROJECT"],
+  baseline_notes: [],
   errors: [{ project_id: "P-2", code: "SUMMARIZE_REVISION_CONFLICT" }],
 };
 
@@ -828,5 +889,327 @@ test("the dialog prints the stored spreads, the register's own cut, and the empt
   assert.match(faRows[1][2], /بر اساس دورهٔ مالی/);
   assert.match(faRows[1][2], /منبع — R-7/);
   assert.match(faRows[1][2], /دورهٔ فهرست/);
+});
+
+/**
+ * The Project Baseline half of the same click. Ch. 11 printed p. 11 of 31 gives the Project Baseline
+ * field two answers — a stored baseline or "select the current project" — and printed p. 10 keeps
+ * "what the baseline roll stored" a separate fact from the period spreads, so the client carries the
+ * source kind, the snapshot id and the note codes rather than flattening them into one row count.
+ */
+test("the catalogue parses the Project Baseline field and the stored baseline rows", () => {
+  const catalogue = parsedCatalogue();
+  assert.deepEqual(catalogue.projectBaseline, {
+    read: true,
+    kind: "BASELINE",
+    baselineId: "BL-2026-06",
+    assignedAt: "2026-10-01T08:00:00+00:00",
+    sources: ["BASELINE", "CURRENT_PROJECT"],
+  });
+  assert.deepEqual(catalogue.baselineRollup, [
+    {
+      wbsId: "W-2",
+      level: 2,
+      activityCount: 2,
+      plannedStart: "2026-09-01",
+      plannedFinish: "2026-09-20",
+      budgetedCost: "1200.50",
+      currency: "USD",
+      currencyMixed: false,
+      sourceKind: "BASELINE",
+      sourceId: "BL-2026-06",
+      summarizedAt: "2026-10-01T08:00:00+00:00",
+    },
+  ]);
+  // The baseline rows are their own list; the period half's rollup is untouched by them.
+  assert.equal(catalogue.rollup.length, 2);
+
+  // Absent block is null — a deployment that never read the field — not an empty slot.
+  const { project_baseline: _noBlock, baseline_rollup: _noRows, ...sectionless } = catalogueAnswer;
+  const bare = parseSummarizeCatalogue(sectionless);
+  assert.equal(bare.projectBaseline, null);
+  assert.deepEqual(bare.baselineRollup, []);
+  assert.equal(parseSummarizeBaselineField(undefined), null);
+  assert.equal(parseSummarizeBaselineField(null), null);
+
+  // The live-project choice has no snapshot, so the id stays null instead of a placeholder.
+  const live = parseSummarizeCatalogue({
+    ...catalogueAnswer,
+    project_baseline: {
+      read: true,
+      kind: "CURRENT_PROJECT",
+      baseline_id: null,
+      assigned_at: "2026-11-20T10:15:00+00:00",
+      sources: ["BASELINE", "CURRENT_PROJECT"],
+    },
+  });
+  assert.equal(live.projectBaseline?.kind, "CURRENT_PROJECT");
+  assert.equal(live.projectBaseline?.baselineId, null);
+
+  // An unread field is still an answered block, and a non-string in `sources` is no source.
+  assert.deepEqual(parseSummarizeBaselineField({ read: false }), {
+    read: false,
+    kind: null,
+    baselineId: null,
+    assignedAt: null,
+    sources: [],
+  });
+  assert.deepEqual(
+    parseSummarizeBaselineField({ read: true, kind: "BASELINE", sources: ["BASELINE", 7, null] })?.sources,
+    ["BASELINE"],
+  );
+});
+
+test("a run names the source its baseline numbers came from, and says the two notes in ch. 11's words", () => {
+  const result = parseSummarizeRunResult(runAnswer);
+  assert.equal(result.baselineRowsWritten, 3);
+  assert.equal(result.baselineRead, true);
+  assert.deepEqual(result.baselineSourceKinds, ["CURRENT_PROJECT"]);
+  assert.deepEqual(result.baselineNotes, []);
+
+  const rolled = result.projects[0];
+  assert.equal(rolled.baselineSourceKind, "CURRENT_PROJECT");
+  assert.equal(rolled.baselineSourceId, null);
+  assert.equal(rolled.baselineRowsWritten, 3);
+  assert.deepEqual(rolled.baselineRollup.map((row) => [row.sourceKind, row.sourceId, row.summarizedAt]), [
+    ["CURRENT_PROJECT", null, "2026-11-20T10:15:00+00:00"],
+  ]);
+  assert.deepEqual(summarizeBaselineOutcome(rolled), {
+    en: "Baseline rows stored: 3. Source: the current project.",
+    fa: "ردیف‌های مبنا ذخیره‌شده: 3. منبع: پروژهٔ فعلی.",
+  });
+
+  // P-2 is the server's early return: no run fields, so no baseline sentence is invented for it.
+  assert.equal(result.projects[1].baselineRead, null);
+  assert.equal(summarizeBaselineOutcome(result.projects[1]), null);
+
+  // A snapshot source names its id; an unknown one is printed rather than renamed.
+  assert.match(
+    summarizeBaselineOutcome({ ...rolled, baselineSourceKind: "BASELINE", baselineSourceId: "BL-2026-06" })!.en,
+    /^Baseline rows stored: 3\. Source: the assigned baseline \(BL-2026-06\)\.$/,
+  );
+  assert.equal(
+    summarizeBaselineOutcome({ ...rolled, baselineSourceKind: "SOMETHING_NEW", baselineSourceId: null })!.en,
+    "Baseline rows stored: 3. Source: SOMETHING_NEW.",
+  );
+  // An unassigned field is a different answer from an unread one, and both differ from a stored roll.
+  assert.match(
+    summarizeBaselineOutcome({ ...rolled, baselineSourceKind: null, baselineSourceId: null })!.en,
+    /^Baseline rows stored: 3\. No baseline is selected for the Project Baseline field, so this run rolled none\.$/,
+  );
+  assert.match(
+    summarizeBaselineOutcome({ ...rolled, baselineRead: false, baselineSourceKind: null, baselineRowsWritten: 0 })!.en,
+    /^Baseline rows stored: 0\. The Project Baseline field could not be read, so the values an earlier run stored were left standing\.$/
+  );
+  assert.equal(summarizeBaselineOutcome({ ...rolled, baselineRead: null }), null);
+
+  // The two note codes the run can report, plus a code from a later build passed through untouched.
+  assert.deepEqual(
+    summarizeBaselineNotes({
+      ...rolled,
+      baselineNotes: ["project-baseline-not-assigned", "assigned-baseline-has-no-activity-rows", "a-later-code"],
+    }),
+    [
+      SUMMARIZE_BASELINE_NOTE_TEXT["project-baseline-not-assigned"],
+      SUMMARIZE_BASELINE_NOTE_TEXT["assigned-baseline-has-no-activity-rows"],
+      { en: "a-later-code", fa: "a-later-code" },
+    ],
+  );
+  assert.match(
+    SUMMARIZE_BASELINE_NOTE_TEXT["project-baseline-not-assigned"].fa,
+    /در پنجرهٔ انتساب خطوط مبنا یک مبنا یا پروژهٔ فعلی را انتخاب کنید/
+  );
+
+  // The field's three pre-run answers are three different sentences, and no field is no sentence.
+  assert.equal(summarizeBaselineFieldText(null), null);
+  assert.deepEqual(summarizeBaselineFieldText({ read: true, kind: null, baselineId: null, assignedAt: null, sources: [] }), {
+    en: "Project Baseline: not assigned. Select a baseline or the current project on the Assign Baselines dialog.",
+    fa: "مبنای پروژه: انتساب نیافته. در پنجرهٔ انتساب خطوط مبنا یک مبنا یا پروژهٔ فعلی را انتخاب کنید.",
+  });
+  assert.equal(
+    summarizeBaselineFieldText({ read: false, kind: "BASELINE", baselineId: "BL-1", assignedAt: null, sources: [] })!.en,
+    "Project Baseline: this deployment could not read the baseline assignment."
+  );
+  assert.equal(
+    summarizeBaselineFieldText({ read: true, kind: "CURRENT_PROJECT", baselineId: null, assignedAt: "2026-11-20T10:15:00+00:00", sources: [] })!
+      .en,
+    "Project Baseline: the current project — 2026-11-20T10:15:00+00:00."
+  );
+  // An unknown kind is printed as the register stated it, and a missing stamp leaves no dangling dash.
+  assert.equal(
+    summarizeBaselineFieldText({ read: true, kind: "SOMETHING_NEW", baselineId: "X", assignedAt: null, sources: [] })!.en,
+    "Project Baseline: SOMETHING_NEW."
+  );
+  assert.deepEqual(summarizeBaselineSourceText("BASELINE"), { en: "the assigned baseline", fa: "مبنای انتساب‌یافته" });
+  assert.equal(summarizeBaselineSourceText(null), null);
+});
+
+test("the dialog states the field's choice, the stored baseline rows, and which source the run used", () => {
+  const opened = summarizeDialogMarkup(
+    dialogOptions({ summarize: { ...defaultSummarizeState(), catalogue: parsedCatalogue(), loaded: true } }),
+  );
+  assert.match(opened, /<fieldset class="cp-dialog-group" data-summarize-baseline>/);
+  assert.equal(
+    printed(opened, "data-summarize-baseline-state"),
+    "Project Baseline: the assigned baseline (BL-2026-06) — 2026-10-01T08:00:00+00:00."
+  );
+  const storedRows = [...opened.matchAll(/<tr data-summarize-baseline-row="(\d+)">([\s\S]*?)<\/tr>/g)];
+  assert.equal(storedRows.length, 1);
+  assert.match(storedRows[0][2], /<td>W-2<\/td>/);
+  assert.match(storedRows[0][2], /<td>2<\/td>/);
+  assert.match(storedRows[0][2], /2026-09-01 → 2026-09-20/);
+  assert.match(storedRows[0][2], /<td>1200\.50<\/td>/);
+  assert.match(storedRows[0][2], /<td>USD<\/td>/);
+  assert.match(storedRows[0][2], /<td>the assigned baseline — BL-2026-06<\/td>/);
+  assert.match(storedRows[0][2], /<td>2026-10-01T08:00:00\+00:00<\/td>/);
+
+  // A live-project slot is named without an id, because there is no snapshot to show.
+  const live = summarizeDialogMarkup(
+    dialogOptions({
+      summarize: {
+        ...defaultSummarizeState(),
+        catalogue: parseSummarizeCatalogue({
+          ...catalogueAnswer,
+          project_baseline: { read: true, kind: "CURRENT_PROJECT", baseline_id: null, assigned_at: "2026-11-20T10:15:00+00:00", sources: [] },
+          baseline_rollup: [baselineRow],
+        }),
+        loaded: true,
+      },
+    }),
+  );
+  assert.equal(printed(live, "data-summarize-baseline-state"), "Project Baseline: the current project — 2026-11-20T10:15:00+00:00.");
+  const liveRow = /<tr data-summarize-baseline-row="0">([\s\S]*?)<\/tr>/.exec(live)?.[1] ?? "";
+  assert.match(liveRow, /<td>the current project<\/td>/);
+  assert.match(liveRow, /<td>2026-11-20T10:15:00\+00:00<\/td>/);
+  assert.equal(liveRow.includes("null"), false);
+
+  // An assigned field with no stored rows says so in words, next to a field that is not assigned.
+  const empty = summarizeDialogMarkup(
+    dialogOptions({
+      summarize: {
+        ...defaultSummarizeState(),
+        catalogue: parseSummarizeCatalogue({ ...catalogueAnswer, baseline_rollup: [] }),
+        loaded: true,
+      },
+    }),
+  );
+  assert.match(printed(empty, "data-summarize-baseline-empty"), /holds no baseline values for this project/);
+  const unassigned = summarizeDialogMarkup(
+    dialogOptions({
+      summarize: {
+        ...defaultSummarizeState(),
+        catalogue: parseSummarizeCatalogue({
+          ...catalogueAnswer,
+          project_baseline: { read: true, kind: null, baseline_id: null, assigned_at: null, sources: [] },
+          baseline_rollup: [],
+        }),
+        loaded: true,
+      },
+    }),
+  );
+  assert.match(printed(unassigned, "data-summarize-baseline-state"), /^Project Baseline: not assigned\./);
+  assert.equal(
+    printed(unassigned, "data-summarize-baseline-state") === printed(empty, "data-summarize-baseline-state"),
+    false,
+  );
+
+  // No block at all is a deployment fact, worded apart from an unassigned slot and from a load.
+  const { project_baseline: _noBlock, baseline_rollup: _noRows, ...sectionless } = catalogueAnswer;
+  const bare = summarizeDialogMarkup(
+    dialogOptions({ summarize: { ...defaultSummarizeState(), catalogue: parseSummarizeCatalogue(sectionless), loaded: true } }),
+  );
+  assert.match(printed(bare, "data-summarize-baseline-state"), /answered no Project Baseline block/);
+  const loading = summarizeDialogMarkup(dialogOptions({ summarize: { ...defaultSummarizeState(), loaded: false } }));
+  assert.match(printed(loading, "data-summarize-baseline-state"), /Reading the Project Baseline field…/);
+  assert.match(printed(loading, "data-summarize-baseline-empty"), /holds no baseline values/);
+
+  // The run's own aggregate line, beside the rollup verdict that already says something else.
+  const ran = summarizeDialogMarkup(
+    dialogOptions({
+      summarize: { ...defaultSummarizeState(), catalogue: parsedCatalogue(), loaded: true, result: parseSummarizeRunResult(runAnswer) },
+    }),
+  );
+  assert.equal(printed(ran, "data-summarize-baseline-run"), "Baseline rows stored: 3. Sources used: the current project.");
+  assert.match(printed(ran, "data-summarize-result-verdict"), /3 rows stored/);
+  const cell = printed(ran, 'data-summarize-baseline-outcome="P-1"', "div");
+  assert.match(cell, /^Baseline rows stored: 3\. Source: the current project\./);
+  // The refused project carries no baseline claim, and the written cell keeps its own verdict.
+  assert.equal(ran.includes('data-summarize-baseline-outcome="P-2"'), false);
+  assert.equal(ran.includes("the run stated no baseline outcome"), false);
+
+  // An unread field says the earlier stored values stayed, and a note rides inside the same cell.
+  const noted = summarizeDialogMarkup(
+    dialogOptions({
+      summarize: {
+        ...defaultSummarizeState(),
+        catalogue: parsedCatalogue(),
+        loaded: true,
+        result: parseSummarizeRunResult({
+          ...runAnswer,
+          projects: [
+            {
+              ...runAnswer.projects[0],
+              baseline_source_kind: null,
+              baseline_source_id: null,
+              baseline_rows_written: 0,
+              baseline_notes: ["project-baseline-not-assigned", "assigned-baseline-has-no-activity-rows"],
+            },
+          ],
+          baseline_read: false,
+          baseline_source_kinds: [],
+          baseline_rows_written: 0,
+        }),
+      },
+    }),
+  );
+  assert.match(
+    printed(noted, "data-summarize-baseline-run"),
+    /^Baseline rows stored: 0\. The Project Baseline field could not be read, so the run rolled no source/
+  );
+  const notedCell = printed(noted, 'data-summarize-baseline-outcome="P-1"', "div");
+  assert.match(notedCell, /No baseline is selected for the Project Baseline field, so this run rolled none\./);
+  const noteSpans = [...notedCell.matchAll(/data-summarize-baseline-note="P-1-(\d+)">([^<]*)/g)];
+  assert.deepEqual(noteSpans.map(([, index]) => index), ["0", "1"]);
+  assert.match(noteSpans[0][2], /pick a baseline or the current project on the Assign Baselines dialog/);
+  assert.match(noteSpans[1][2], /holds no activity rows/);
+
+  // A row the run wrote with no baseline keys at all is stated honestly, not as "0 baseline rows".
+  const silent = summarizeDialogMarkup(
+    dialogOptions({
+      summarize: {
+        ...defaultSummarizeState(),
+        catalogue: parsedCatalogue(),
+        loaded: true,
+        result: parseSummarizeRunResult({
+          ...runAnswer,
+          projects: [
+            { project_id: "P-1", name: "River Crossing", error: null, rows_written: 3, summarized_at: "2026-11-20T10:15:00+00:00" },
+          ],
+          errors: [],
+          projects_failed: 0,
+        }),
+      },
+    }),
+  );
+  assert.equal(printed(silent, 'data-summarize-baseline-outcome="P-1"', "div"), "the run stated no baseline outcome");
+
+  // Persian names both sources and the field in the printed page's own terms.
+  const fa = summarizeDialogMarkup(
+    dialogOptions({
+      locale: "fa",
+      summarize: { ...defaultSummarizeState(), catalogue: parsedCatalogue(), loaded: true, result: parseSummarizeRunResult(runAnswer) },
+    }),
+  );
+  assert.equal(
+    printed(fa, "data-summarize-baseline-state"),
+    "مبنای پروژه: مبنای انتساب‌یافته (BL-2026-06) — 2026-10-01T08:00:00+00:00."
+  );
+  assert.equal(
+    printed(fa, "data-summarize-baseline-run"),
+    "ردیف‌های مبنا ذخیره‌شده: 3. منابع استفاده‌شده: پروژهٔ فعلی."
+  );
+  assert.match(printed(fa, 'data-summarize-baseline-outcome="P-1"', "div"), /^ردیف‌های مبنا ذخیره‌شده: 3\. منبع: پروژهٔ فعلی\./);
+  const faRow = /<tr data-summarize-baseline-row="0">([\s\S]*?)<\/tr>/.exec(fa)?.[1] ?? "";
+  assert.match(faRow, /<td>مبنای انتساب‌یافته — BL-2026-06<\/td>/);
 });
 

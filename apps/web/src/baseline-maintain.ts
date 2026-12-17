@@ -6,6 +6,11 @@
  * the project, primary, secondary and tertiary roles (Help p. 535); assign
  * binds a baseline to a role; history lists the assignment audit trail; update
  * preview/apply writes a new baseline window from the current project state.
+ *
+ * Ch. 11 printed p. 11 of 31 gives the Project Baseline field a second answer — "select the current
+ * project" — which arrives here as a slot of kind `CURRENT_PROJECT` carrying no baseline id, so every
+ * parse below reads the payload keys the register actually sends (`P6BaselineRoleAssignment`'s and
+ * `P6BaselineRoleSummaryEntry`'s `to_payload`) and leaves an unstated one null.
  */
 
 import type { ApiResult, ApiTransport, ProjectContext } from "./client.js";
@@ -22,11 +27,48 @@ export const BASELINE_ROLES: readonly BaselineRole[] = [
   "TERTIARY",
 ];
 
+/**
+ * The two answers ch. 11 printed p. 11 of 31 gives the Project Baseline field: pick a stored
+ * baseline, or "select the current project". The assignment register stores the same pair in
+ * `p6_baseline_role_assignment.source_kind` (`p6_baseline_assignment.BASELINE_SOURCE_*`), and a
+ * CURRENT_PROJECT slot has no snapshot to name — which is why the fields below are nullable instead
+ * of every slot claiming a baseline id.
+ */
+export type BaselineSourceKind = "BASELINE" | "CURRENT_PROJECT";
+
+export const BASELINE_SOURCE_KINDS: readonly BaselineSourceKind[] = [
+  "BASELINE",
+  "CURRENT_PROJECT",
+];
+
+/**
+ * Help offers the live-project answer for one slot only: the Project Baseline field. The server
+ * refuses it elsewhere (`BASELINE_CURRENT_SOURCE_ROLE_NOT_ALLOWED`, checked at the boundary in
+ * `P6BaselineRoleAssignment.validate`), so the dialog hides the choice rather than offering a
+ * selection the route would reject.
+ */
+export const BASELINE_CURRENT_SOURCE_ROLES: readonly BaselineRole[] = ["PROJECT"];
+
+/**
+ * The select's sentinel for the field's second choice. It is deliberately not a baseline id: the
+ * client maps it to the role-addressed route before anything reaches the network, so a request can
+ * never look like a snapshot called "CURRENT".
+ */
+export const BASELINE_CURRENT_PROJECT_VALUE = "__current_project__";
+
+export const BASELINE_SOURCE_LABELS: Record<BaselineSourceKind, { en: string; fa: string }> = {
+  BASELINE: { en: "Baseline", fa: "مبنای ذخیره‌شده" },
+  CURRENT_PROJECT: { en: "Current Project", fa: "پروژهٔ فعلی" },
+};
+
 export type BaselineRoleAssignment = {
   role: BaselineRole;
-  baselineId: string;
-  name: string;
-  baselineType: string;
+  /** Which of the field's two answers the slot holds (the payload's `source_kind`). */
+  sourceKind: BaselineSourceKind;
+  /** The snapshot named by the slot; null for the live project, or for a slot left dangling. */
+  baselineId: string | null;
+  name: string | null;
+  baselineType: string | null;
   assignedAt: string;
   assignedBy: string;
 };
@@ -43,11 +85,19 @@ export type BaselineSummary = {
 
 export type BaselineRoleHistoryEntry = {
   role: BaselineRole;
-  baselineId: string;
+  sourceKind: BaselineSourceKind;
+  baselineId: string | null;
   assignedAt: string;
   assignedBy: string;
   previousBaselineId: string | null;
-  action: string;
+  /** Null when the slot this row replaced had nothing before it. */
+  previousSourceKind: BaselineSourceKind | null;
+  /**
+   * The register stores a history row, not a verb: `P6BaselineRoleAssignment.to_payload` has no
+   * `action` key, so a real answer leaves this null and the dialog says what the row does state —
+   * whether the slot had something before it (`baseline-dialogs.ts`).
+   */
+  action: string | null;
 };
 
 export type BaselineRoleHistory = {
@@ -99,9 +149,15 @@ export type BaselineUpdateApplyResult = {
 
 export type BaselineAssignInput = {
   role: BaselineRole;
-  baselineId: string;
+  /**
+   * The snapshot to store, or null for the field's second choice. A `BASELINE` assign must name one:
+   * the server reads an empty id as `INVALID_BASELINE_ID` rather than guessing.
+   */
+  baselineId: string | null;
   expectedRevision: number;
   replace: boolean;
+  /** Omitted means the snapshot choice, which is every assign this dialog made before ch. 11 p. 11. */
+  sourceKind?: BaselineSourceKind;
 };
 
 export type BaselineUpdateSelection = {
@@ -126,6 +182,25 @@ export type BaselineUpdateApplyInput = {
   selection: BaselineUpdateSelection;
 };
 
+/**
+ * The slot's two table cells, said once so the summary table, the Assign dialog's replace warning and
+ * the History rows cannot drift apart. A live-project slot has no id to print, so its id cell is the
+ * register's own em dash; its name cell carries the choice's label rather than an invented baseline.
+ */
+export function baselineSlotSubject(assignment: BaselineRoleAssignment): { en: string; fa: string } {
+  if (assignment.sourceKind === "CURRENT_PROJECT") return { en: "—", fa: "—" };
+  if (assignment.baselineId) return { en: assignment.baselineId, fa: assignment.baselineId };
+  return { en: "Unresolved baseline", fa: "مبنای نامشخص" };
+}
+
+export function baselineSlotName(assignment: BaselineRoleAssignment): { en: string; fa: string } {
+  if (assignment.sourceKind === "CURRENT_PROJECT") return BASELINE_SOURCE_LABELS.CURRENT_PROJECT;
+  if (assignment.name) return { en: assignment.name, fa: assignment.name };
+  // A BASELINE slot with no name is one whose snapshot row is no longer in the dictionary: the
+  // summary still reports the assignment, so the dialog says what is missing instead of a blank.
+  return { en: "Baseline not in the dictionary", fa: "مبنا در فرهنگ مبناها نیست" };
+}
+
 function projectPath(context: ProjectContext, suffix: string): string {
   return `/api/projects/${encodeURIComponent(context.project_id)}${suffix}`;
 }
@@ -143,11 +218,22 @@ function parseSummary(value: unknown): BaselineSummary {
     if (entry === null || entry === undefined) {
       parsed[role] = null;
     } else if (isRecord(entry)) {
+      const sourceKind = sourceKindOf(entry.source_kind, "INVALID_ASSIGNMENT_SOURCE_KIND");
+      const baselineId = optionalText(entry.baseline_id, "INVALID_ASSIGNMENT_BASELINE_ID");
+      if (sourceKind === "CURRENT_PROJECT" && baselineId !== null) {
+        // The live-project slot has no snapshot to point at; a payload that says both is a register
+        // this client cannot describe honestly, and the service refuses writing one
+        // (`BASELINE_CURRENT_SOURCE_BASELINE_FORBIDDEN`).
+        throw new Error("INVALID_ASSIGNMENT_SOURCE_KIND");
+      }
       parsed[role] = {
         role,
-        baselineId: requiredText(entry.baseline_id, "INVALID_ASSIGNMENT_BASELINE_ID"),
-        name: requiredText(entry.name, "INVALID_ASSIGNMENT_NAME"),
-        baselineType: requiredText(entry.baseline_type, "INVALID_ASSIGNMENT_TYPE"),
+        sourceKind,
+        // `P6BaselineRoleSummaryEntry.to_payload` nulls the snapshot fields for a live-project slot
+        // and for a stored slot whose baseline row is gone, so both are read as optional here.
+        baselineId,
+        name: optionalText(entry.name, "INVALID_ASSIGNMENT_NAME"),
+        baselineType: optionalText(entry.baseline_type, "INVALID_ASSIGNMENT_TYPE"),
         assignedAt: requiredText(entry.assigned_at, "INVALID_ASSIGNMENT_TIME"),
         assignedBy: requiredText(entry.assigned_by, "INVALID_ASSIGNMENT_USER"),
       };
@@ -182,14 +268,18 @@ function parseHistory(value: unknown): BaselineRoleHistory {
     if (!isRecord(item)) throw new Error("INVALID_HISTORY_ENTRY");
     entries.push({
       role: role as BaselineRole,
-      baselineId: requiredText(item.baseline_id, "INVALID_HISTORY_BASELINE_ID"),
+      sourceKind: sourceKindOf(item.source_kind, "INVALID_HISTORY_SOURCE_KIND"),
+      // A history row for the live-project choice stores no snapshot id
+      // (`P6BaselineRoleAssignment.to_payload` sends `baseline_id: null`).
+      baselineId: optionalText(item.baseline_id, "INVALID_HISTORY_BASELINE_ID"),
       assignedAt: requiredText(item.assigned_at, "INVALID_HISTORY_TIME"),
       assignedBy: requiredText(item.assigned_by, "INVALID_HISTORY_USER"),
-      previousBaselineId:
-        item.previous_baseline_id === null || item.previous_baseline_id === undefined
-          ? null
-          : requiredText(item.previous_baseline_id, "INVALID_HISTORY_PREVIOUS_ID"),
-      action: requiredText(item.action, "INVALID_HISTORY_ACTION"),
+      previousBaselineId: optionalText(item.previous_baseline_id, "INVALID_HISTORY_PREVIOUS_ID"),
+      previousSourceKind: previousSourceKindOf(
+        item.previous_source_kind,
+        "INVALID_HISTORY_PREVIOUS_SOURCE_KIND"
+      ),
+      action: optionalText(item.action, "INVALID_HISTORY_ACTION"),
     });
   }
   return {
@@ -264,6 +354,32 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+function optionalText(value: unknown, error: string): string | null {
+  if (value === null || value === undefined) return null;
+  return requiredText(value, error);
+}
+
+/**
+ * The slot's kind as the register states it.
+ *
+ * A row written before the source columns existed carries no `source_kind`, and the server reads that
+ * absence as a snapshot (`p6_baseline_assignment._from_row` defaults it to `BASELINE`). The client
+ * defaults the same way so an old register still lists its slots; a value outside the two kinds is
+ * refused rather than renamed to the nearest known one.
+ */
+function sourceKindOf(value: unknown, error: string): BaselineSourceKind {
+  if (value === null || value === undefined) return "BASELINE";
+  if (typeof value !== "string" || !BASELINE_SOURCE_KINDS.includes(value as BaselineSourceKind)) {
+    throw new Error(error);
+  }
+  return value as BaselineSourceKind;
+}
+
+function previousSourceKindOf(value: unknown, error: string): BaselineSourceKind | null {
+  if (value === null || value === undefined) return null;
+  return sourceKindOf(value, error);
+}
+
 function requiredText(value: unknown, error: string): string {
   if (typeof value !== "string" || !value.trim()) throw new Error(error);
   return value;
@@ -314,19 +430,81 @@ export async function loadBaselineRoleHistory(
   }
 }
 
+/**
+ * The rule the boundary applies before it stores anything, stated here so the dialog cannot send a
+ * request the register would reject: only the Project Baseline field takes the live-project answer
+ * (`BASELINE_CURRENT_SOURCE_ROLE_NOT_ALLOWED`), and that answer carries no snapshot id
+ * (`BASELINE_CURRENT_SOURCE_BASELINE_FORBIDDEN`). Both codes are the server's own, so a refusal in
+ * the browser reads the same as one from the route.
+ */
+export function baselineAssignRefusal(
+  input: BaselineAssignInput
+): string | null {
+  const kind = input.sourceKind ?? "BASELINE";
+  if (kind === "CURRENT_PROJECT") {
+    if (!BASELINE_CURRENT_SOURCE_ROLES.includes(input.role)) {
+      return "BASELINE_CURRENT_SOURCE_ROLE_NOT_ALLOWED";
+    }
+    if (input.baselineId !== null && input.baselineId !== "") {
+      return "BASELINE_CURRENT_SOURCE_BASELINE_FORBIDDEN";
+    }
+    return null;
+  }
+  if (typeof input.baselineId !== "string" || !input.baselineId.trim()) {
+    return "INVALID_BASELINE_ID";
+  }
+  return null;
+}
+
+/**
+ * One select's value as an assign input. Help's field offers both answers from one control, so the
+ * live-project sentinel becomes a source kind here rather than travelling to the network as though a
+ * snapshot were called `__current_project__`.
+ */
+export function baselineAssignInput(
+  role: BaselineRole,
+  selected: string,
+  expectedRevision: number,
+  replace: boolean
+): BaselineAssignInput {
+  return selected === BASELINE_CURRENT_PROJECT_VALUE
+    ? { role, baselineId: null, expectedRevision, replace, sourceKind: "CURRENT_PROJECT" }
+    : { role, baselineId: selected, expectedRevision, replace };
+}
+
 export async function assignBaselineRole(
   transport: ApiTransport,
   context: ProjectContext,
   input: BaselineAssignInput
 ): Promise<ApiResult<BaselineRoleAssignment>> {
+  const refusal = baselineAssignRefusal(input);
+  if (refusal) {
+    return {
+      ok: false,
+      error: { code: refusal, retryable: false, message_key: "error.assignment.invalid", available_actions: [] },
+    };
+  }
+  const liveProject = (input.sourceKind ?? "BASELINE") === "CURRENT_PROJECT";
+  // A snapshot is addressed by its id; the live project is addressed by its slot, because there is
+  // no stored row to point at. The two grammars are the route's, not a client preference.
+  const path = liveProject
+    ? projectPath(context, `/p6/baselines/roles/${encodeURIComponent(input.role)}/assign`)
+    : projectPath(context, `/p6/baselines/${encodeURIComponent(String(input.baselineId))}/assign`);
   const result = await transport.post<
-    { contract_version: string; role: BaselineRole; expected_revision: number; replace: boolean },
+    {
+      contract_version: string;
+      role?: BaselineRole;
+      source_kind?: string;
+      expected_revision: number;
+      replace: boolean;
+    },
     unknown
   >(
-    projectPath(context, `/p6/baselines/${encodeURIComponent(input.baselineId)}/assign`),
+    path,
     {
       contract_version: BASELINE_ASSIGNMENT_API_VERSION,
-      role: input.role,
+      // The role-addressed path already names the slot; only the snapshot body carries it.
+      ...(liveProject ? { source_kind: "CURRENT_PROJECT" } : { role: input.role }),
       expected_revision: input.expectedRevision,
       replace: input.replace,
     },
@@ -342,13 +520,21 @@ export async function assignBaselineRole(
     return { ok: false, error: { code: "INVALID_ASSIGNMENT_ENTRY", retryable: false, message_key: "error.assignment.entry", available_actions: [] } };
   }
   try {
+    const sourceKind = sourceKindOf(assignment.source_kind, "INVALID_ASSIGNMENT_SOURCE_KIND");
+    const baselineId = optionalText(assignment.baseline_id, "INVALID_ASSIGNMENT_BASELINE_ID");
+    if (sourceKind === "CURRENT_PROJECT" && baselineId !== null) {
+      throw new Error("INVALID_ASSIGNMENT_SOURCE_KIND");
+    }
     return {
       ok: true,
       data: {
         role: input.role,
-        baselineId: requiredText(assignment.baseline_id, "INVALID_ASSIGNMENT_BASELINE_ID"),
-        name: requiredText(assignment.name, "INVALID_ASSIGNMENT_NAME"),
-        baselineType: requiredText(assignment.baseline_type, "INVALID_ASSIGNMENT_TYPE"),
+        sourceKind,
+        baselineId,
+        // The assignment payload is the stored row, not the resolved slot: `to_payload` has no name
+        // or type, so neither is invented here. The dialog re-reads the summary for those.
+        name: optionalText(assignment.name, "INVALID_ASSIGNMENT_NAME"),
+        baselineType: optionalText(assignment.baseline_type, "INVALID_ASSIGNMENT_TYPE"),
         assignedAt: requiredText(assignment.assigned_at, "INVALID_ASSIGNMENT_TIME"),
         assignedBy: requiredText(assignment.assigned_by, "INVALID_ASSIGNMENT_USER"),
       },
