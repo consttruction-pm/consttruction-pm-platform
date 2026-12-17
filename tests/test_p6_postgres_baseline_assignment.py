@@ -375,6 +375,8 @@ def test_postgres_register_from_migration_step_46_is_widened_in_place(connection
         transaction_manager=_ConnectionTx(connection),
         clock=lambda: "2026-11-03T08:00:00Z",
     )
+    # The PROJECT slot was empty in this step-46 register, so the current-project choice is created,
+    # not replaced: the second element of the pair means "a row was already here".
     with connection.transaction():
         moved, replaced = service.assign(
             scope,
@@ -383,7 +385,17 @@ def test_postgres_register_from_migration_step_46_is_widened_in_place(connection
             assigned_by="user-1",
             source_kind=BASELINE_SOURCE_CURRENT_PROJECT,
         )
-    assert replaced is True and moved.baseline_id is None
+    assert replaced is False and moved.baseline_id is None
+    assert moved.source_kind == BASELINE_SOURCE_CURRENT_PROJECT
+    # Re-pointing the same slot at the stored snapshot is the case that reports a replacement, and it
+    # records where the slot came from, so the audit trail survives the widening either direction.
+    with connection.transaction():
+        back, replaced_again = service.assign(
+            scope, BASELINE_ROLE_PROJECT, "baseline-old", assigned_by="user-2", replace=True
+        )
+    assert replaced_again is True and back.baseline_id == "baseline-old"
+    assert back.source_kind == BASELINE_SOURCE_BASELINE
+    assert back.previous_source_kind == BASELINE_SOURCE_CURRENT_PROJECT
     stored_rows = assignments.list(scope)
     assert [row.role for row in stored_rows] == [
         BASELINE_ROLE_PROJECT,

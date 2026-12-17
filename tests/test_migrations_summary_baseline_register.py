@@ -335,14 +335,13 @@ def test_a_deployment_without_the_baseline_register_starts_answering_a_baseline_
             "SELECT to_regclass(%s)", (f"{schema}.project_baseline_rollup",)
         ).fetchone()[0] is None
         store = PostgresProjectSummaryStore(connection)
-        assert [
-            row[0]
-            for row in store.list_baseline_rows(
-                tenant_id="tenant-step59", project_id="project-step59"
-            )
-        ] == []
 
-        # The exact failure the deployment served: the register the run writes to is not there.
+        # The exact failure the deployment served: with the register absent, both halves of the
+        # baseline answer fail on the missing relation. A tolerant read here would let the shipped
+        # dialog report "no baseline rows" for a database that never had the table, which is the
+        # silence step 59 exists to remove, so the assertion records the raise instead.
+        with pytest.raises(psycopg.errors.UndefinedTable):
+            store.list_baseline_rows(tenant_id="tenant-step59", project_id="project-step59")
         with pytest.raises(psycopg.errors.UndefinedTable):
             connection.execute(
                 "INSERT INTO project_baseline_rollup (tenant_id, project_id, wbs_id, level,"
@@ -356,6 +355,15 @@ def test_a_deployment_without_the_baseline_register_starts_answering_a_baseline_
         assert [step["name"] for step in report.applied] == [_STEP_NAME]
         assert not report.failed, [entry["signature"] for entry in report.failed]
         assert report.drift is None, report.drift
+
+        # The same read now answers: the relation exists, and an untouched register is empty rather
+        # than an error.
+        assert [
+            row[0]
+            for row in store.list_baseline_rows(
+                tenant_id="tenant-step59", project_id="project-step59"
+            )
+        ] == []
 
         columns = [
             row[0]
