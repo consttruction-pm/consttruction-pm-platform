@@ -576,3 +576,69 @@ nobody renders could not burn it. Its ledger line reads `pass, 8/8 scenarios, 0 
 between `c11613fa8` and the head this document is committed on (0 code paths between them), the tree
 this PR lands is the tree the browser painted, and the runs stay a chain rather than a stack of substitutes:
 runs 01-10, the first two archived as red and every green run tied to the build leg of its own merge.
+
+
+## Merge 9: main moves the python, and the client answers with the bytes it already served
+
+`d26ac06d3` took main's 17 paths (`added=3899 deleted=28`) over `5ab4d5891`, from `c8e4f76e0` — 3 commits main moved
+while this unit was writing evidence (903894718 docs(ai-assistant): the coordinate_team_tasks delivery record, and the priority pointer it closes (#2508)|a0a7e6445 feat(ai-assistant): coordinate_team_tasks over the Enterprise task register (#2507)|fb920a7ae docs(CB-43): the Store Period Performance row, rewritten from Help's own page (#2506)). It is exactly its own prediction
+(`predicted_tree=actual_tree=c756fee50…`, `predicted_conflicted_paths=0`), nothing was dropped
+(`main_paths_missing=0`, `markers_in_tracked_files=0`), it claims no registry slot
+(`main_touched_migrations=0`, `steps=57 contiguous=True` with this unit still holding
+`summarize-store-registers=[55]`, `project-administration-summarize-periods=[56]`,
+`project-summary-register=[57]`), and of the 17 paths 7 are `src`, 3 are `tests`,
+7 are `docs`, 0 are `apps` and 0 are `.ts`/`.tsx`.
+
+That distribution is merge 8 inverted, and it was measured in both directions rather than read as a licence. The client
+is the half that carries: `apps` hashes `49dbeda15` on both sides of the merge, the six legs on this tree all exit 0,
+and the rebuild produces 5,656,653 bytes of `2d67edbaa…` — not a carried claim but the same
+digest witness run 10 served (5,656,653 bytes), which is what the leg prints as
+`WITNESS_DECISION=run10_carries`. The comparison is held to be capable of saying no: the leg mutates one hex character of its
+own digest and reports `identity_control: mutated_digest_match=refused_as_expected`, and `same_as_run09_served=no` against `same_as_merge8_build=yes` keeps the
+chain honest about which window served which bytes. No run 11 is owed, and no run 11 was invented to look thorough.
+The client suite was recounted here anyway — 2426 tests / 2426 passed / 0 failed over 201 files (the same
+201 files as below the merge, since main added no `.test.ts`) — so the number in this record is stamped on the
+landing tree rather than inherited.
+
+Python is the half that cannot carry, and the refusal is measured. `src` moves `bfde02ff0… -> e3a387599…` and
+`tests` `f3c3c52c4… -> f711e1a75…`; main adds 5 paths, of which 2 are test files that
+are not in the 898-file partition at all (`partition_growth=from_898_to_900 delta=2 (main's two added test files)`, joining `tests/test_ai_action_team_tools.py` and `tests/test_team_coordination.py`). The mention-based scanner
+that justified merge 8's twenty carried chunks is run for the record and reports `17` carriers in
+`[chunk-00, chunk-10, chunk-11, chunk-12, chunk-13, chunk-14, chunk-20, chunk-21]` — which is precisely the number this merge must not trust, because that scanner reads test
+*text* and `construction_pm.team_coordination` reaches a test through an `import`, not through a string. Counting the
+imports instead gives `113` of the 900 test files touching a changed module directly, and the module-level split is in
+`gates/tools005-merge9-checks.txt` (importers_of_ai_action_tool_registry_in_tests=17, importers_of_team_coordination_in_tests=2, importers_of_ai_action_team_tools_in_tests=2 …). So the python half is re-run whole:
+`tools/tools005-carry-proof.mjs` over `c8e4f76e0` -> `d26ac06d3` reads `paths=78 blocking=0 code_same=false client_identical=true verdict=CARRY_REFUSED`, refused on 10 code/test paths out
+of 78.
+
+The live-DSN legs ran on this tree (`gates/tools005-merge9-python.txt`), 14 files: leg A `450 passed in 662.04s (0:11:02)` with
+`LEG_A_EXIT=0`, leg B — the same command with no DSN — `443 passed, 7 skipped in 701.63s (0:11:41)` with `LEG_B_EXIT=0`, which is the control that
+makes leg A's passes mean the rows were really executed. The port is host state, so it was probed rather than copied:
+the first attempt found nothing listening (`none` in `gates/tools005-merge9-python.attempt1-cluster-down.txt`) and the
+instrument refused at exit 64 instead of reporting a green it had not measured; the re-run started this line's own
+postmaster over `Documents/cubi-ci-tools/pgdata` and records `cluster_probe=5432 answers as the cubi_e2e_test role this line created` with `postgresql://cubi_e2e_test@127.0.0.1:5432/cubi_e2e_test`, never line 3's cluster on 5433.
+
+The suite is a fresh partition, not a reuse of the merge-8 one: 900 files in 23 chunks of 40
+(`partition_cmp=0`, `dupes=0`), and the node-id census proves the two collection paths still name the same set —
+`id_partition=2026-12-17T04:17:54Z ids_from_chunks=9798 ids_from_tree=9798 id_cmp=0 collect_bad_chunks=0 tree_collect_exit=0 merge8_collected_total=9674 id_delta=124`. Its ledger reads `SUITE_SUM_VERDICT=partition_ok collected=9798 module_skips=40 executed=9838` over 23 chunks: 9437 passed, 401 skipped, 0 failed,
+0 errors, 0 xfailed, 0 xpassed, 17 subtests, in `suite_end=2026-12-17T05:39:54Z total_elapsed=4920s failed=0`. The arithmetic
+that makes the sum usable is the one the instrument reconciles rather than the one a reader would guess: collected
+9798 node ids + 40 module-level-skip files = expected 9838 = executed
+9838 (`sum_exit=0`). The 401 skips are then
+closed by reason, the way merge 8's were: 40 module placeholders (39 dsn-gated, 1 importorskip:pmcontrols),
+305 item-level skips in the 17 chunks whose static fit reaches residual zero, and 56 named by a `-rs`
+re-run of 20 mechanism-carrying files in chunk-09 chunk-13 chunk-14 chunk-19 chunk-20 chunk-21 chunks
+(`gates/tools005-merge9-skip-attribution.txt`, `193 passed, 56 skipped, 7 warnings in 82.66s (0:01:22)`); `371 + 29 + 0 + 1 = 401`, and
+`tools/tools005-merge9-skip-close.py` refuses to write the block unless those three quantities add up.
+
+The documentation gates hold on the merged tree, which matters because merge 9 is the one that touched the generated
+parity artifacts: main regenerated `help-toolbar-parity.tsv` and edited `toolbar-verdicts.tsv`, and the three `--check`
+legs still agree with their sources (`26`, `toolbar parity matches the register: 139 Help rows, 139 verdicts`, `974`; shortcut_check_exit=0 toolbar_check_exit=0 matrix_check_exit=0). Citations needed no repair
+this time — `citations_checked=41 problems=0`, because nothing under `apps/` moved to shove the pinned lines — and neither did the step prose
+(`step_prose_audit files=1580 labels=7 registry_steps=57 stale=0`, `PROSE_SELFTEST_EXIT=0`, `0`).
+
+GitHub, measured rather than remembered: `5ab4d5891` — the pushed head that carries run 10 — closes at
+watcher end: WATCH_DONE all_completed=true head=5ab4d5891 with 4 runs, 9 jobs, 94 steps and
+`all_success=true` (`ci/actions-runs-5ab4d5891.json`), and its Vercel row is
+`success` deployment status success at 2026-12-17T02:39:35Z (`success`, Deployment has completed).
+
