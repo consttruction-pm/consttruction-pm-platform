@@ -308,6 +308,9 @@ jobs:
           fi
           echo "WITNESS_ACCEPTABLE"
 
+      # The evidence path is scoped to THIS run's directory, which the harness names from CUBI_EVIDENCE_DATE
+      # (set below to ci-<run id>). Run 50178433258 uploaded all of docs/workspace/evidence/ - 4 904 files, 487 MB -
+      # because an unscoped path silently drags every other unit's committed evidence into this run's artifact.
       - name: Upload witness evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -315,6 +318,6 @@ jobs:
           name: ${{ matrix.harness }}-witness-ci-${{ github.run_id }}
           path: |
             apps/web/e2e/artifacts/
-            docs/workspace/evidence/
+            docs/workspace/evidence/*-ci-${{ github.run_id }}/
           if-no-files-found: error
           retention-days: 30
