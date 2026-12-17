@@ -1461,6 +1461,31 @@ def _initialize_summary_register(connection: Any) -> None:
 
     PostgresProjectSummaryStore(connection).initialize()
 
+
+def _initialize_baseline_current_project_source(connection: Any) -> None:
+    """Widen the summary-role registers so the Project Baseline slot can name the live project.
+
+    Ch. 11, "Select a baseline for summarization" (printed p. 11 of 31, register p. 433):
+    "In the Project Baseline field, select the baseline you want to use to summarize baseline
+    project data. If you want to use the current project to summarize baseline project data,
+    select the current project." Help's second choice needs a register row with no snapshot to
+    point at, and the table step 46 created declared ``baseline_id TEXT NOT NULL`` with no source
+    column at all, so the only way to record the choice was to invent a baseline id.
+
+    A database already recorded through step 46 never re-runs that step, which is why the widening
+    arrives as a new version rather than as an edit to step 46's body -- rule 2 of the registry, and
+    it keeps step 46's own statement census (schema only, no ``DROP`` of any kind) intact. The
+    statements are the repository's own ``widen_current_project_source()``: ``ADD COLUMN IF NOT
+    EXISTS`` for ``source_kind`` (default ``'BASELINE'``, so every carried row still means a stored
+    snapshot) and ``previous_source_kind``, then ``ALTER COLUMN baseline_id DROP NOT NULL``. No row
+    is rewritten, no object is dropped, and no baseline id is invented for a slot that never had one.
+    """
+
+    from ..p6_baseline_assignment import PostgresP6BaselineRoleAssignmentRepository
+
+    PostgresP6BaselineRoleAssignmentRepository(connection).widen_current_project_source()
+
+
 def _initialize_coaching_session_store(connection: Any) -> None:
     """Give a Postgres-backed deployment the AI coaching session register (Roadmap P2).
 
@@ -1694,6 +1719,12 @@ PRODUCTION_STEPS: tuple[MigrationStep, ...] = (
         _initialize_summarize_periods,
     ),
     MigrationStep(57, "project-summary-register", 1, _initialize_summary_register),
+    MigrationStep(
+        58,
+        "baseline-current-project-source",
+        1,
+        _initialize_baseline_current_project_source,
+    ),
 )
 
 

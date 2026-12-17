@@ -16,6 +16,9 @@ from construction_pm.p6_baseline_activity_repository import (
 )
 from construction_pm.p6_baseline_assignment import (
     BASELINE_ROLE_PRIMARY,
+    BASELINE_ROLE_PROJECT,
+    BASELINE_SOURCE_BASELINE,
+    BASELINE_SOURCE_CURRENT_PROJECT,
     P6BaselineAssignmentError,
     P6BaselineAssignmentService,
     PostgresP6BaselineRoleAssignmentRepository,
@@ -226,3 +229,167 @@ def test_postgres_cross_project_baseline_conversion(connection):
             target_baseline_id="converted-1",
             target_name="Different Name",
         )
+
+
+def test_postgres_project_slot_can_name_the_current_project(connection):
+    """Help's second choice for the Project Baseline field: "select the current project"."""
+    baselines, activities, assignments = _repositories(connection)
+    scope = _scope()
+    service = P6BaselineAssignmentService(
+        repository=assignments,
+        baseline_repository=baselines,
+        baseline_activity_repository=activities,
+        transaction_manager=_ConnectionTx(connection),
+        clock=lambda: "2026-11-03T08:00:00Z",
+    )
+    with connection.transaction():
+        assignment, replaced = service.assign(
+            scope,
+            BASELINE_ROLE_PROJECT,
+            None,
+            assigned_by="user-1",
+            source_kind=BASELINE_SOURCE_CURRENT_PROJECT,
+        )
+    assert replaced is False
+    assert assignment.baseline_id is None
+    stored = service.read(scope, BASELINE_ROLE_PROJECT)
+    assert stored is not None and stored.source_kind == BASELINE_SOURCE_CURRENT_PROJECT
+    role = service.summary(scope).to_payload()["roles"][BASELINE_ROLE_PROJECT]
+    assert role["source_kind"] == BASELINE_SOURCE_CURRENT_PROJECT
+    assert role["name"] is None and role["activity_count"] is None
+    history = service.history(scope, BASELINE_ROLE_PROJECT)
+    assert [row.source_kind for row in history] == [BASELINE_SOURCE_CURRENT_PROJECT]
+
+    with connection.transaction():
+        moved, replaced = service.assign(
+            scope,
+            BASELINE_ROLE_PROJECT,
+            None,
+            assigned_by="user-2",
+            replace=True,
+            source_kind=BASELINE_SOURCE_CURRENT_PROJECT,
+        )
+    # Same choice, so the register is untouched: no second audit row and no new assigned_by.
+    assert replaced is False and moved.assigned_by == "user-1"
+    assert len(service.history(scope, BASELINE_ROLE_PROJECT)) == 1
+
+
+def test_postgres_current_source_is_refused_for_a_comparison_role(connection):
+    baselines, activities, assignments = _repositories(connection)
+    scope = _scope()
+    service = P6BaselineAssignmentService(
+        repository=assignments,
+        baseline_repository=baselines,
+        baseline_activity_repository=activities,
+        transaction_manager=_ConnectionTx(connection),
+        clock=lambda: "2026-11-03T08:00:00Z",
+    )
+    with pytest.raises(
+        P6BaselineAssignmentError, match="BASELINE_CURRENT_SOURCE_ROLE_NOT_ALLOWED"
+    ):
+        service.assign(
+            scope,
+            BASELINE_ROLE_PRIMARY,
+            None,
+            assigned_by="user-1",
+            source_kind=BASELINE_SOURCE_CURRENT_PROJECT,
+        )
+    assert service.read(scope, BASELINE_ROLE_PRIMARY) is None
+
+
+def test_postgres_register_from_migration_step_46_is_widened_in_place(connection):
+    """A deployed register keeps its snapshot rows, and gains the nullable-id headroom."""
+    baselines = PostgresP6BaselineRepository(connection)
+    baselines.initialize()
+    scope = _scope()
+    with connection.transaction():
+        baselines.upsert(_baseline(scope, "baseline-old"))
+        connection.execute("DROP TABLE IF EXISTS p6_baseline_role_assignment")
+        connection.execute(
+            "CREATE TABLE p6_baseline_role_assignment ("
+            "tenant_id TEXT NOT NULL, project_id TEXT NOT NULL, "
+            "project_revision BIGINT NOT NULL, role TEXT NOT NULL, "
+            "baseline_id TEXT NOT NULL, assigned_at TEXT NOT NULL, "
+            "assigned_by TEXT NOT NULL, previous_baseline_id TEXT, "
+            "PRIMARY KEY (tenant_id, project_id, role), "
+            "FOREIGN KEY (tenant_id, project_id, baseline_id) "
+            "REFERENCES p6_baseline (tenant_id, project_id, baseline_id))"
+        )
+        connection.execute("DROP TABLE IF EXISTS p6_baseline_role_assignment_history")
+        connection.execute(
+            "CREATE TABLE p6_baseline_role_assignment_history ("
+            "history_sequence BIGSERIAL PRIMARY KEY, tenant_id TEXT NOT NULL, "
+            "project_id TEXT NOT NULL, project_revision BIGINT NOT NULL, "
+            "role TEXT NOT NULL, baseline_id TEXT NOT NULL, "
+            "previous_baseline_id TEXT, assigned_at TEXT NOT NULL, "
+            "assigned_by TEXT NOT NULL, action TEXT NOT NULL)"
+        )
+        connection.execute(
+            "INSERT INTO p6_baseline_role_assignment_history "
+            "(tenant_id,project_id,project_revision,role,baseline_id,previous_baseline_id,"
+            "assigned_at,assigned_by,action) "
+            "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+            (
+                scope.tenant_id,
+                scope.project_id,
+                scope.project_revision,
+                BASELINE_ROLE_PRIMARY,
+                "baseline-old",
+                None,
+                "2026-10-02T09:00:00Z",
+                "user-0",
+                "ASSIGN",
+            ),
+        )
+        connection.execute(
+            "INSERT INTO p6_baseline_role_assignment VALUES (%s,%s,%s,%s,%s,%s,%s,%s)",
+            (
+                scope.tenant_id,
+                scope.project_id,
+                scope.project_revision,
+                BASELINE_ROLE_PRIMARY,
+                "baseline-old",
+                "2026-10-02T09:00:00Z",
+                "user-0",
+                None,
+            ),
+        )
+    assignments = PostgresP6BaselineRoleAssignmentRepository(connection)
+    # Migration step 58 runs exactly this call; doing it twice proves the widening is idempotent.
+    assignments.widen_current_project_source()
+    assignments.widen_current_project_source()
+    carried = assignments.get(scope, BASELINE_ROLE_PRIMARY)
+    assert carried is not None
+    assert carried.baseline_id == "baseline-old"
+    assert carried.source_kind == BASELINE_SOURCE_BASELINE
+    # The audit trail from before the widening reads as a snapshot source, not as a null source.
+    assert [
+        row.source_kind for row in assignments.history(scope, BASELINE_ROLE_PRIMARY)
+    ] == [BASELINE_SOURCE_BASELINE]
+    activities = PostgresP6BaselineActivityRepository(connection)
+    activities.initialize()
+    service = P6BaselineAssignmentService(
+        repository=assignments,
+        baseline_repository=baselines,
+        baseline_activity_repository=activities,
+        transaction_manager=_ConnectionTx(connection),
+        clock=lambda: "2026-11-03T08:00:00Z",
+    )
+    with connection.transaction():
+        moved, replaced = service.assign(
+            scope,
+            BASELINE_ROLE_PROJECT,
+            None,
+            assigned_by="user-1",
+            source_kind=BASELINE_SOURCE_CURRENT_PROJECT,
+        )
+    assert replaced is True and moved.baseline_id is None
+    stored_rows = assignments.list(scope)
+    assert [row.role for row in stored_rows] == [
+        BASELINE_ROLE_PROJECT,
+        BASELINE_ROLE_PRIMARY,
+    ]
+    assert [row.source_kind for row in stored_rows] == [
+        BASELINE_SOURCE_CURRENT_PROJECT,
+        BASELINE_SOURCE_BASELINE,
+    ]

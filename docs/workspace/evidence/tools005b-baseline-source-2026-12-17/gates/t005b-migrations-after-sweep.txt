@@ -1,0 +1,53 @@
+.......F.s.....................................s..............ss....F.s. [ 94%]
+....                                                                     [100%]
+================================== FAILURES ===================================
+_____ test_a_database_recorded_through_step_51_applies_the_steps_after_it _____
+
+    def test_a_database_recorded_through_step_51_applies_the_steps_after_it() -> None:
+        # This is the deployed ledger: fifty-one recorded steps. Steps 53 (the external-application
+        # dictionary), 54 (the AI coaching-session register), 55 (the summarize store registers), 56 (the Admin
+        # Preferences summarization-periods cell) and 57 (the summary register) were appended after this one, so
+        # a boot from the deployed state applies all six pending steps, in version order.
+        recorded = [
+            (entry.version, entry.name, entry.checksum, None, entry.revision)
+            for entry in PRODUCTION_STEPS
+            if entry.version < 52
+        ]
+        connection = _LedgerConnection(recorded)
+    
+        report = apply_migrations(connection)  # type: ignore[arg-type]
+    
+        # 53 is the external-application dictionary, 54 the AI coaching-session register, 55 the summarize
+        # store registers, 56 the summarization-periods cell and 57 the summary register; all five are pending
+        # here for the same reason 52 is.
+        assert [step["version"] for step in report.applied] == [52, 53, 54, 55, 56, 57, 58]
+>       assert [step["name"] for step in report.applied] == _PENDING_NAMES
+E       AssertionError: assert ['ai-action-i...egister', ...] == ['ai-action-i...ary-register']
+E         
+E         Left contains one more item: 'baseline-current-project-source'
+E         Use -v to get more diff
+
+tests\test_migrations_ai_action_idempotency.py:194: AssertionError
+___ test_a_database_recorded_through_the_periods_cell_applies_the_register ____
+
+    def test_a_database_recorded_through_the_periods_cell_applies_the_register() -> None:
+        recorded = [
+            (entry.version, entry.name, entry.checksum, None, entry.revision)
+            for entry in PRODUCTION_STEPS
+            if entry.version < _STEP_VERSION
+        ]
+        connection = _LedgerConnection(recorded)
+    
+        report = apply_migrations(connection)  # type: ignore[arg-type]
+    
+>       assert [step["version"] for step in report.applied] == [_STEP_VERSION]
+E       assert [57, 58] == [57]
+E         
+E         Left contains one more item: 58
+E         Use -v to get more diff
+
+tests\test_migrations_summary_register.py:192: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_migrations_ai_action_idempotency.py::test_a_database_recorded_through_step_51_applies_the_steps_after_it
+FAILED tests/test_migrations_summary_register.py::test_a_database_recorded_through_the_periods_cell_applies_the_register
+2 failed, 69 passed, 5 skipped in 37.53s
