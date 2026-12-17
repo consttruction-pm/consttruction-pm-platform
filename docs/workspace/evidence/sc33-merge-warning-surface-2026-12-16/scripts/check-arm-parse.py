@@ -8,6 +8,11 @@ it cannot touch the armed queue: it only calls `PSParser::Tokenize`, which repor
 Usage:
   python check-arm-parse.py --file <path> [--file <path> ...]
 Exits 0 when every named file parses; 1 when any of them has a parse error.
+
+The `B` column is the on-disk file size (ReadAllBytes) and the text is read explicitly as UTF-8. The first version used
+`Get-Content -Raw` and recounted the string as UTF-8, which reported a CRLF working copy as ~130 B larger than the LF
+blob it came from — a byte column that could not be read next to check-arm-identity.py's `raw B`. Reading UTF-8 also
+means the verdict no longer depends on the machine's ANSI codepage.
 """
 import argparse
 import json
@@ -21,14 +26,17 @@ $ErrorActionPreference = 'Stop'
 $out = @()
 foreach ($f in ($env:ARM_FILES -split ';')) {
     $err = $null
-    $text = Get-Content -Raw -LiteralPath $f
+    $text = [IO.File]::ReadAllText($f, [Text.Encoding]::UTF8)
     $t = [System.Management.Automation.PSParser]::Tokenize($text, [ref]$err)
     $msgs = @()
     foreach ($e in $err) { $msgs += ('line ' + $e.Token.StartLine + ': ' + $e.Message) }
-    $out += [pscustomobject]@{ file = $f; bytes = ([Text.Encoding]::UTF8.GetByteCount($text)); tokens = $t.Count; errors = $err.Count; messages = ($msgs -join ' | ') }
+    $out += [pscustomobject]@{ file = $f; bytes = ([IO.File]::ReadAllBytes($f)).Length; tokens = $t.Count; errors = $err.Count; messages = ($msgs -join ' | ') }
 }
 $out | ConvertTo-Json -Compress
 """
+
+
+sys.stdout.reconfigure(encoding='utf-8', newline=chr(10))
 
 
 def main():

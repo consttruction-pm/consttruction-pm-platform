@@ -1,32 +1,42 @@
-SC-33: proof that the arm script this branch carries is the text the live lane ran, plus the controls that show the comparison can see a
-difference and refuses to measure a file that is not there. Every line is check-arm-identity.py's own output; the tool reads
-the lane folder and never writes to it.
+SC-33: proof that the arm script this branch carries is the text the live lane ran, plus the controls that show
+the comparison can see a difference and refuses to measure a file that is not there. Every indented block below is
+check-arm-identity.py's own stdout from a real run, in the order the recorder drove them.
+Head 7b528db76 | worktree dirty lines 5 | 2026-12-17T19:55:11Z | Python 3.13.9 | checkout C:/Users/SAAM FF/AppData/Local/cubi-gates/sc33-ci-fix/wt
+Digests are over CRLF-normalised bytes; the tool reads the lane folder and never writes to it.
 
 == the shipped copy against the file the armed queue is running right now (this must read identical)
-SC-33: is the arm script on this branch the text the live lane runs?
+$ python check-arm-identity.py --bundle C:/Users/SAAM FF/AppData/Local/cubi-gates/sc33-ci-fix/wt/docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/scripts/arm-sc33.ps1 --lane C:/Users/SAAM FF/AppData/Local/cubi-gates/sc33-witness-build/arm-sc33.ps1 --drift-control
+SC-33: is the arm script on this branch the text the live lane runs? (bundle copy vs live lane copy)
 Digests are taken over CRLF-normalised bytes, because the repo stores LF and the lane folder is a Windows
 checkout; the raw sizes are printed too so the reader can see what normalisation cost.
   bundle copy             10538 raw B |  10538 LF B |    0 CRLF | sha256 61e863e605ba
   live lane copy          10538 raw B |  10538 LF B |    0 CRLF | sha256 61e863e605ba
+  paths: C:/Users/SAAM FF/AppData/Local/cubi-gates/sc33-ci-fix/wt/docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/scripts/arm-sc33.ps1
+         C:/Users/SAAM FF/AppData/Local/cubi-gates/sc33-witness-build/arm-sc33.ps1
   identical after newline normalisation, so the file this branch carries is the file that armed the lane
   drift control: first Write-Output lower-cased -> sha256 d9fe4d70e400 | convicted (differs from both sides above)
 VERDICT: ARM SCRIPT IDENTITY HOLDS
 rc=0
 
-== control 1: the same tool against the copy the bundle carried at d35871649, before the parse fix (must refuse)
-SC-33: is the arm script on this branch the text the live lane runs?
+== control 1: the same tool against the copy this bundle carried before the parse fix, exported from its commit (must refuse, so the run above is not a tool that calls anything identical)
+$ python check-arm-identity.py --bundle C:/Users/SAAM FF/AppData/Local/cubi-gates/sc33-ci-fix/wt/docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/scripts/arm-sc33.ps1 --lane C:/Users/SAAM FF/AppData/Local/cubi-gates/sc33-ci-fix/wt/docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/scripts/arm-sc33-prefix-d35871649.ps1 --lane-label pre-fix committed copy
+SC-33: is the arm script on this branch the text the live lane runs? (bundle copy vs pre-fix committed copy)
 Digests are taken over CRLF-normalised bytes, because the repo stores LF and the lane folder is a Windows
 checkout; the raw sizes are printed too so the reader can see what normalisation cost.
   bundle copy             10538 raw B |  10538 LF B |    0 CRLF | sha256 61e863e605ba
-  live lane copy          10524 raw B |  10524 LF B |    0 CRLF | sha256 ea5df3a223ac
-  DRIFT the lane's text and the shipped text differ: 61e863e605ba vs ea5df3a223ac
+  pre-fix committed copy  10524 raw B |  10524 LF B |    0 CRLF | sha256 ea5df3a223ac
+  paths: C:/Users/SAAM FF/AppData/Local/cubi-gates/sc33-ci-fix/wt/docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/scripts/arm-sc33.ps1
+         C:/Users/SAAM FF/AppData/Local/cubi-gates/sc33-ci-fix/wt/docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/scripts/arm-sc33-prefix-d35871649.ps1
+  DRIFT the two texts differ: 61e863e605ba vs ea5df3a223ac
 VERDICT: ARM SCRIPT IDENTITY DOES NOT HOLD
 rc=1
 
 == control 2: a path that names no file (must refuse before hashing anything)
+$ python check-arm-identity.py --bundle C:/Users/SAAM FF/AppData/Local/cubi-gates/sc33-ci-fix/wt/docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/scripts/arm-sc33.ps1 --lane ./definitely-not-here.ps1
 ABORT the lane path names no file: ./definitely-not-here.ps1 — an identity claim over a missing file is worse than no claim at all
 rc=1
 
 == control 3: an empty file, which would otherwise be a vacuous comparison
-ABORT the lane path is empty: C:/Users/SAAMFF~1/AppData/Local/Temp/empty.ps1 (a 0-byte read would happily 'match' another 0-byte read)
+$ python check-arm-identity.py --bundle C:/Users/SAAM FF/AppData/Local/cubi-gates/sc33-ci-fix/wt/docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/scripts/arm-sc33.ps1 --lane C:\Users\SAAMFF~1\AppData\Local\Temp\arm-identity-empty-control.ps1
+ABORT the lane path is empty: C:\Users\SAAMFF~1\AppData\Local\Temp\arm-identity-empty-control.ps1 (a 0-byte read would happily 'match' another 0-byte read)
 rc=1

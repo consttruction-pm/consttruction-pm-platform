@@ -1,10 +1,10 @@
-SC-33: which copy of the witness arm script does PowerShell 5.1 actually accept — the one the bundle carries, or the one the live lane runs?
-Head d35871649 | worktree dirty lines 0 | 2026-12-17T19:18:32Z | Python 3.13.9 | checkout C:\Users\SAAM FF\AppData\Local\cubi-gates\sc33-ci-fix\wt.
-Ran: C:/Users/SAAM FF/Documents/cubi-ci-tools/Python313/python.exe -X utf8 check-arm-parse.py --file C:/Users/SAAM FF/AppData/Local/cubi-gates/sc33-ci-fix/wt/docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/scripts/arm-sc33.ps1 --file C:/Users/SAAM FF/AppData/Local/cubi-gates/sc33-witness-build/arm-sc33.ps1
+SC-33: which copy of the witness arm script does PowerShell 5.1 accept - the text this bundle carried at d35871649, or the one the live lane runs?
+Head 7b528db76 | worktree dirty lines 5 | 2026-12-17T19:55:22Z | Python 3.13.9 | checkout C:\Users\SAAM FF\AppData\Local\cubi-gates\sc33-ci-fix\wt.
+Ran: C:/Users/SAAM FF/Documents/cubi-ci-tools/Python313/python.exe -X utf8 check-arm-parse.py --file C:/Users/SAAM FF/AppData/Local/cubi-gates/sc33-ci-fix/wt/docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/scripts/arm-sc33-prefix-d35871649.ps1 --file C:/Users/SAAM FF/AppData/Local/cubi-gates/sc33-witness-build/arm-sc33.ps1
 Everything below this line is the instrument's own stdout, copied byte for byte; exit code 1.
 
 PowerShell 5.1.17763.9623 syntax census (PSParser::Tokenize only — nothing was executed, so no lane was disturbed):
-  C:\Users\SAAM FF\AppData\Local\cubi-gates\sc33-ci-fix\wt\docs\workspace\evidence\sc33-merge-warning-surface-2026-12-16\scripts\arm-sc33.ps1  10690 B | 1065 tokens | 2 parse error(s) -> line 124: Missing closing ')' in expression. | line 126: Unexpected token ')' in expression or statement.
-  C:\Users\SAAM FF\AppData\Local\cubi-gates\sc33-witness-build\arm-sc33.ps1                             10576 B | 1066 tokens | 0 parse error(s)
+  C:\Users\SAAM FF\AppData\Local\cubi-gates\sc33-ci-fix\wt\docs\workspace\evidence\sc33-merge-warning-surface-2026-12-16\scripts\arm-sc33-prefix-d35871649.ps1  10524 B | 1065 tokens | 2 parse error(s) -> line 124: Missing closing ')' in expression. | line 126: Unexpected token ')' in expression or statement.
+  C:\Users\SAAM FF\AppData\Local\cubi-gates\sc33-witness-build\arm-sc33.ps1                             10538 B | 1066 tokens | 0 parse error(s)
 VERDICT: 1 COPY(IES) DO NOT PARSE
 

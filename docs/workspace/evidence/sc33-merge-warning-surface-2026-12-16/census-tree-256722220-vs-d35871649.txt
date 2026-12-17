@@ -1,9 +1,9 @@
-SC-33 CI repair: the whole-tree citation census on both sides of the repair
-Head d35871649 | worktree dirty lines 0 | 2026-12-17T19:20:54Z | Python 3.13.9 | checkout C:\Users\SAAM FF\AppData\Local\cubi-gates\sc33-ci-fix\wt.
-Ran: C:/Users/SAAM FF/Documents/cubi-ci-tools/Python313/python.exe -X utf8 census-two-trees.py --root C:/Users/SAAM FF/AppData/Local/cubi-gates/sc33-ci-fix/wt --before 256722220 --after HEAD
+SC-33 CI repair: the whole-tree citation census measured by the census-two-trees.py this bundle ships, pinned explicitly to the pre-repair head and to d35871649, the head the green matrix ran on
+Head 7b528db76 | worktree dirty lines 11 | 2026-12-17T20:04:09Z | Python 3.13.9 | checkout C:\Users\SAAM FF\AppData\Local\cubi-gates\sc33-ci-fix\wt.
+Ran: C:/Users/SAAM FF/Documents/cubi-ci-tools/Python313/python.exe -X utf8 census-two-trees.py --root C:/Users/SAAM FF/AppData/Local/cubi-gates/sc33-ci-fix/wt --before 256722220 --after d35871649
 Everything below this line is the instrument's own stdout, copied byte for byte; exit code 0.
 
-SC-33 CI repair: the whole-tree citation census on both sides of the repair, 2026-12-17T19:20:54Z.
+SC-33 CI repair: the whole-tree citation census on both sides of the repair, 2026-12-17T20:04:09Z.
 Both trees are `git archive` exports of exactly the scanned paths plus the corpus, measured by the committed
 census-on.py through the one pinned checker, so the two lines are the same measurement on two commits.
 

@@ -1,9 +1,9 @@
-SC-33 CI repair: negative control for census-two-trees.py — across a span where the unit really did add a file and an AGREE row, the tool must refuse the one-kind claim
-Head d35871649 | worktree dirty lines 0 | 2026-12-17T19:22:41Z | Python 3.13.9 | checkout C:\Users\SAAM FF\AppData\Local\cubi-gates\sc33-ci-fix\wt.
-Ran: C:/Users/SAAM FF/Documents/cubi-ci-tools/Python313/python.exe -X utf8 census-two-trees.py --root C:/Users/SAAM FF/AppData/Local/cubi-gates/sc33-ci-fix/wt --before a7fc0933d --after HEAD
+SC-33 CI repair: negative control for census-two-trees.py - across a span where the unit really did add a file and an AGREE row, the tool must refuse the one-kind claim
+Head 7b528db76 | worktree dirty lines 11 | 2026-12-17T20:04:43Z | Python 3.13.9 | checkout C:\Users\SAAM FF\AppData\Local\cubi-gates\sc33-ci-fix\wt.
+Ran: C:/Users/SAAM FF/Documents/cubi-ci-tools/Python313/python.exe -X utf8 census-two-trees.py --root C:/Users/SAAM FF/AppData/Local/cubi-gates/sc33-ci-fix/wt --before a7fc0933d --after d35871649
 Everything below this line is the instrument's own stdout, copied byte for byte; exit code 1.
 
-SC-33 CI repair: the whole-tree citation census on both sides of the repair, 2026-12-17T19:22:41Z.
+SC-33 CI repair: the whole-tree citation census on both sides of the repair, 2026-12-17T20:04:43Z.
 Both trees are `git archive` exports of exactly the scanned paths plus the corpus, measured by the committed
 census-on.py through the one pinned checker, so the two lines are the same measurement on two commits.
 

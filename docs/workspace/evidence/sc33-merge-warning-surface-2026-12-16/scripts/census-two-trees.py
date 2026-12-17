@@ -56,6 +56,9 @@ def census(root, sha, label):
         shutil.rmtree(tmp, ignore_errors=True)
 
 
+sys.stdout.reconfigure(encoding='utf-8', newline=chr(10))
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--root", required=True)

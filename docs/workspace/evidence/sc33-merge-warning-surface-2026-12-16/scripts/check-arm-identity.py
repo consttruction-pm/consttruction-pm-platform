@@ -23,10 +23,17 @@ def measure(path):
             "digest": hashlib.sha256(norm).hexdigest()}
 
 
+sys.stdout.reconfigure(encoding='utf-8', newline=chr(10))
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--bundle", required=True)
     ap.add_argument("--lane", required=True)
+    ap.add_argument("--bundle-label", default="bundle copy",
+                    help="what to call the first path; the controls compare copies that are not the live lane")
+    ap.add_argument("--lane-label", default="live lane copy",
+                    help="what to call the second path, so a control over an exported commit is not misread as the lane")
     ap.add_argument("--drift-control", action="store_true")
     a = ap.parse_args()
     for what, p in (("bundle", a.bundle), ("lane", a.lane)):
@@ -39,17 +46,21 @@ def main():
     b = measure(a.bundle)
     l = measure(a.lane)
     same = b["digest"] == l["digest"]
-    print("SC-33: is the arm script on this branch the text the live lane runs?")
+    print("SC-33: is the arm script on this branch the text the live lane runs? (%s vs %s)" % (a.bundle_label, a.lane_label))
     print("Digests are taken over CRLF-normalised bytes, because the repo stores LF and the lane folder is a Windows")
     print("checkout; the raw sizes are printed too so the reader can see what normalisation cost.")
-    print("  %-22s %6d raw B | %6d LF B | %4d CRLF | sha256 %s" % ("bundle copy", b["raw"], b["lf"], b["crlf"], b["digest"][:12]))
-    print("  %-22s %6d raw B | %6d LF B | %4d CRLF | sha256 %s" % ("live lane copy", l["raw"], l["lf"], l["crlf"], l["digest"][:12]))
+    print("  %-22s %6d raw B | %6d LF B | %4d CRLF | sha256 %s" % (a.bundle_label[:22], b["raw"], b["lf"], b["crlf"], b["digest"][:12]))
+    print("  %-22s %6d raw B | %6d LF B | %4d CRLF | sha256 %s" % (a.lane_label[:22], l["raw"], l["lf"], l["crlf"], l["digest"][:12]))
+    print("  paths: %s" % a.bundle)
+    print("         %s" % a.lane)
     bad = 0
     if not same:
         bad += 1
-        print("  DRIFT the lane's text and the shipped text differ: %s vs %s" % (b["digest"][:12], l["digest"][:12]))
-    else:
+        print("  DRIFT the two texts differ: %s vs %s" % (b["digest"][:12], l["digest"][:12]))
+    elif a.lane_label == "live lane copy":
         print("  identical after newline normalisation, so the file this branch carries is the file that armed the lane")
+    else:
+        print("  identical after newline normalisation (the two labels above name the paths, not a claim about the lane)")
     if a.drift_control:
         # The control: a one-character mutation of the shipped text must change the digest the tool compares.
         raw = open(a.bundle, "rb").read().replace(b"\r\n", b"\n")
