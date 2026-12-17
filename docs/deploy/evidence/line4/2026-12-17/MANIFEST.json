@@ -81,6 +81,30 @@
    "normalised": false
   },
   {
+   "name": "census-2481-fdd7f23a1-1797536753.json",
+   "bytes": 6519,
+   "sha256": "82e9be6b086ec3de132a47be8a5ea0516f909b0bb8c0361fef907668c10545eb",
+   "raw_bytes": 6519,
+   "raw_sha256": "82e9be6b086ec3de132a47be8a5ea0516f909b0bb8c0361fef907668c10545eb",
+   "normalised": false
+  },
+  {
+   "name": "census-2481-fdd7f23a1-1797538064.json",
+   "bytes": 6519,
+   "sha256": "e3efd41048e22c53f8a0bafc3eafef4271d9d7cb1474259bac3e64f28a7a5592",
+   "raw_bytes": 6519,
+   "raw_sha256": "e3efd41048e22c53f8a0bafc3eafef4271d9d7cb1474259bac3e64f28a7a5592",
+   "normalised": false
+  },
+  {
+   "name": "census-2481-fdd7f23a1-1797538571.json",
+   "bytes": 6519,
+   "sha256": "4a04eae0474b5ce4c4863fd36c3d42033eff9972bc3aa46f3191e428694c2b5f",
+   "raw_bytes": 6519,
+   "raw_sha256": "4a04eae0474b5ce4c4863fd36c3d42033eff9972bc3aa46f3191e428694c2b5f",
+   "normalised": false
+  },
+  {
    "name": "census-2481.py",
    "bytes": 7651,
    "sha256": "77ba4900fda8af9a2d53e924e5dd8c9fab8387a43fce343f22804d8bb95610c7",
@@ -110,6 +134,22 @@
    "sha256": "89636dfc21289ad7ccba551738f2816027d269085e883c3817428a999ba6fd19",
    "raw_bytes": 9119,
    "raw_sha256": "89636dfc21289ad7ccba551738f2816027d269085e883c3817428a999ba6fd19",
+   "normalised": false
+  },
+  {
+   "name": "fill-pr-body-row60.py",
+   "bytes": 16152,
+   "sha256": "b40bee3b14bc197a5432e35885febc977b9e5623a7d40593f709e142346071ec",
+   "raw_bytes": 16152,
+   "raw_sha256": "b40bee3b14bc197a5432e35885febc977b9e5623a7d40593f709e142346071ec",
+   "normalised": false
+  },
+  {
+   "name": "fill-row60.py",
+   "bytes": 24075,
+   "sha256": "b3eb8037c9963db57e4bd534added5948d12faffef45546af8da0814a2a48189",
+   "raw_bytes": 24075,
+   "raw_sha256": "b3eb8037c9963db57e4bd534added5948d12faffef45546af8da0814a2a48189",
    "normalised": false
   },
   {
@@ -182,6 +222,30 @@
    "sha256": "9f4a17635a6cda27cbafae220e4dde4ed103ea12947cd8c20fe17b6fe227883b",
    "raw_bytes": 21825,
    "raw_sha256": "9f4a17635a6cda27cbafae220e4dde4ed103ea12947cd8c20fe17b6fe227883b",
+   "normalised": false
+  },
+  {
+   "name": "landing-proof-row60-1797539228.superseded-benign-append-plant-wrong-separator.json",
+   "bytes": 8958,
+   "sha256": "645355128d162f8b26d76c92b44b238b737a3f0aa4e4631516bc1d9e8849d7ec",
+   "raw_bytes": 8958,
+   "raw_sha256": "645355128d162f8b26d76c92b44b238b737a3f0aa4e4631516bc1d9e8849d7ec",
+   "normalised": false
+  },
+  {
+   "name": "landing-proof-row60-1797539472.json",
+   "bytes": 8956,
+   "sha256": "d63d94d252ae287ad2620afcd74e5b7807694821e026f7a83bb4b7ae9b82540e",
+   "raw_bytes": 8956,
+   "raw_sha256": "d63d94d252ae287ad2620afcd74e5b7807694821e026f7a83bb4b7ae9b82540e",
+   "normalised": false
+  },
+  {
+   "name": "landing-proof-row60.py",
+   "bytes": 25359,
+   "sha256": "269d1a690f618330ac55c2d65cf1beee118772516148a6c9acb345bd77a7a4f3",
+   "raw_bytes": 25359,
+   "raw_sha256": "269d1a690f618330ac55c2d65cf1beee118772516148a6c9acb345bd77a7a4f3",
    "normalised": false
   },
   {
@@ -289,6 +353,46 @@
    "normalised": false
   },
   {
+   "name": "merge-row60-1797536136.superseded-scanner-and-comparator-defects.json",
+   "bytes": 10448,
+   "sha256": "8605a8e5072782da2b4d544318217ff62d5465cbb1b01b69d26b068fd46050f9",
+   "raw_bytes": 10448,
+   "raw_sha256": "8605a8e5072782da2b4d544318217ff62d5465cbb1b01b69d26b068fd46050f9",
+   "normalised": false
+  },
+  {
+   "name": "merge-row60-1797537566.superseded-two-comparator-defects.json",
+   "bytes": 10229,
+   "sha256": "91f6c6d439872bde8fabc4c7da8b08d69129b50d853a7bdd3346572c07e3c001",
+   "raw_bytes": 10229,
+   "raw_sha256": "91f6c6d439872bde8fabc4c7da8b08d69129b50d853a7bdd3346572c07e3c001",
+   "normalised": false
+  },
+  {
+   "name": "merge-row60-1797538291.json",
+   "bytes": 10292,
+   "sha256": "f49e03c58d99cf4f3563308d00a0d9147273751895065f0de49013ca837bb62a",
+   "raw_bytes": 10292,
+   "raw_sha256": "f49e03c58d99cf4f3563308d00a0d9147273751895065f0de49013ca837bb62a",
+   "normalised": false
+  },
+  {
+   "name": "merge-row60.py",
+   "bytes": 40108,
+   "sha256": "5b5ff0d383711309d8dfdf1840b1cabc4ccaa2011c39598a217794112ecd6de9",
+   "raw_bytes": 40108,
+   "raw_sha256": "5b5ff0d383711309d8dfdf1840b1cabc4ccaa2011c39598a217794112ecd6de9",
+   "normalised": false
+  },
+  {
+   "name": "patch-body-filler.py",
+   "bytes": 4117,
+   "sha256": "7955ada4b56211ea0f7f4657b8930ab8af342f4f75fcca6a568af0c1711becc3",
+   "raw_bytes": 4117,
+   "raw_sha256": "7955ada4b56211ea0f7f4657b8930ab8af342f4f75fcca6a568af0c1711becc3",
+   "normalised": false
+  },
+  {
    "name": "poll-ci-2501.py",
    "bytes": 4949,
    "sha256": "fafd27a3f1e6e2f74fa014424ef07451f74a4aa44964c48a3e3f0b68f8f65a85",
@@ -318,6 +422,14 @@
    "sha256": "edd46cfe7b0a0e31316714bccb7a1895dbe661a0eefc7dceceda14ee3cbf46e5",
    "raw_bytes": 4647,
    "raw_sha256": "edd46cfe7b0a0e31316714bccb7a1895dbe661a0eefc7dceceda14ee3cbf46e5",
+   "normalised": false
+  },
+  {
+   "name": "poll-ci-row60.py",
+   "bytes": 4632,
+   "sha256": "9bb1d96c3791f3d80e1728203c06576352bc156359668a18e17abc569e69d85b",
+   "raw_bytes": 4632,
+   "raw_sha256": "9bb1d96c3791f3d80e1728203c06576352bc156359668a18e17abc569e69d85b",
    "normalised": false
   },
   {
@@ -417,6 +529,22 @@
    "normalised": false
   },
   {
+   "name": "post-landing-witness-row60-1797539499.json",
+   "bytes": 12099,
+   "sha256": "259a105e47196295a58fd9e95c09d618b8378a08adc65907c711596736a7c676",
+   "raw_bytes": 12099,
+   "raw_sha256": "259a105e47196295a58fd9e95c09d618b8378a08adc65907c711596736a7c676",
+   "normalised": false
+  },
+  {
+   "name": "post-landing-witness-row60.py",
+   "bytes": 31306,
+   "sha256": "5c1081ebdb9fa07d25102445711525832d8458408abe10b6bccb838e39fb95b6",
+   "raw_bytes": 31306,
+   "raw_sha256": "5c1081ebdb9fa07d25102445711525832d8458408abe10b6bccb838e39fb95b6",
+   "normalised": false
+  },
+  {
    "name": "pr-body-bytecheck-2515-1797506726.json",
    "bytes": 934,
    "sha256": "14d26d2c3e9b3d08e507a1fe7566cfa23a55e52d0b23db45c5dabe32f4d9abd2",
@@ -449,11 +577,35 @@
    "normalised": false
   },
   {
+   "name": "pr-body-row60.md",
+   "bytes": 5917,
+   "sha256": "bbcfa479fb8c2cd6366d10e8b9cbce4ac5fad92f64f8ab583763b02f1fa21d4c",
+   "raw_bytes": 5917,
+   "raw_sha256": "bbcfa479fb8c2cd6366d10e8b9cbce4ac5fad92f64f8ab583763b02f1fa21d4c",
+   "normalised": false
+  },
+  {
+   "name": "pr-body-row60.tmpl.md",
+   "bytes": 758,
+   "sha256": "438c66721d693ff5719c77bd3484947bacafe2560873e011f912ff3289472e89",
+   "raw_bytes": 758,
+   "raw_sha256": "438c66721d693ff5719c77bd3484947bacafe2560873e011f912ff3289472e89",
+   "normalised": false
+  },
+  {
    "name": "registry-parity-vintage-55-1797447582.json",
    "bytes": 30200,
    "sha256": "21d8179af0472ba051d47d4b169adc8aa5e63c208aa65f9513da4a66b9257e94",
    "raw_bytes": 30200,
    "raw_sha256": "21d8179af0472ba051d47d4b169adc8aa5e63c208aa65f9513da4a66b9257e94",
+   "normalised": false
+  },
+  {
+   "name": "repair-regex-literals.py",
+   "bytes": 2927,
+   "sha256": "49d5799eedc8c9f8b6a68a55c79e1ed781a205b171829ac796c6315f1cebcca9",
+   "raw_bytes": 2927,
+   "raw_sha256": "49d5799eedc8c9f8b6a68a55c79e1ed781a205b171829ac796c6315f1cebcca9",
    "normalised": false
   },
   {
@@ -505,6 +657,22 @@
    "normalised": false
   },
   {
+   "name": "row60.tmpl.md",
+   "bytes": 112,
+   "sha256": "5ba772c6e7cd31a5afed61d7a5caa182083615649e26128d633ce6f6ab41b48b",
+   "raw_bytes": 112,
+   "raw_sha256": "5ba772c6e7cd31a5afed61d7a5caa182083615649e26128d633ce6f6ab41b48b",
+   "normalised": false
+  },
+  {
+   "name": "secret-probe-row60-1797539842.json",
+   "bytes": 1679,
+   "sha256": "d4f2a62a0e42991a774d29308b08e431ce8dc5f333099ed859dd18e6f91113bc",
+   "raw_bytes": 1679,
+   "raw_sha256": "d4f2a62a0e42991a774d29308b08e431ce8dc5f333099ed859dd18e6f91113bc",
+   "normalised": false
+  },
+  {
    "name": "stage-evidence-2519.py",
    "bytes": 7324,
    "sha256": "9743388576017063a7dd7d6f5486fa56b63ee6a0482037ae85ae7a91666d007d",
@@ -529,6 +697,14 @@
    "normalised": false
   },
   {
+   "name": "stage-evidence-row60.py",
+   "bytes": 10603,
+   "sha256": "190c228612d7bac33dc88a796802607cb35af169b7e2a7f66c49a2dbaa45262e",
+   "raw_bytes": 10603,
+   "raw_sha256": "190c228612d7bac33dc88a796802607cb35af169b7e2a7f66c49a2dbaa45262e",
+   "normalised": false
+  },
+  {
    "name": "wait-mergeable-2501.py",
    "bytes": 3227,
    "sha256": "07d9b8acbfc3d970fa15b830cf1965f29b739751ccfd4e420e60a6cc3ffe1f2a",
@@ -545,42 +721,52 @@
    "normalised": false
   }
  ],
- "staged_bytes": 715226,
- "note": "every artifact the two rows quote, plus the instruments that wrote them; digests let a reader bind a published number to a file; revision adds the #2519 cycle instruments and witnesses; pass 2 adds the #2521 carry cycle instruments and witnesses",
+ "staged_bytes": 963510,
+ "note": "every artifact the two rows quote, plus the instruments that wrote them; digests let a reader bind a published number to a file; revision adds the #2519 cycle instruments and witnesses; pass 2 adds the #2521 carry cycle instruments and witnesses; pass 3 adds the row 60 cycle instruments and witnesses",
  "revision": {
-  "pass": 2,
-  "utc": "2026-12-17T19:10:34Z",
-  "unit": "carry-2521",
+  "pass": 3,
+  "utc": "2026-12-17T21:09:55Z",
+  "unit": "row60",
   "added": [
-   "census-2481-0bccdb171-1797528811.json",
-   "census-2481-292994089-1797530814.json",
-   "census-2481-292994089-1797531649.json",
-   "fill-pr-body-carry.py",
-   "landing-proof-carry-2521-1797531908.json",
-   "landing-proof-carry-2521.py",
-   "merge-carry-2521-1797528340.superseded-pre-merge-head-and-unretried-body-read.json",
-   "merge-carry-2521-1797530334.superseded-git-fetch-flap.json",
-   "merge-carry-2521-1797531072.json",
-   "merge-carry-2521.py",
-   "poll-ci-carry-2521.py",
-   "post-landing-witness-carry-2521-1797531923.json",
-   "post-landing-witness-carry-2521.py",
-   "pr-body-carry-2519.md",
-   "pr-body-carry-2519.tmpl.md",
-   "stage-evidence-carry-2521.py"
+   "census-2481-fdd7f23a1-1797536753.json",
+   "census-2481-fdd7f23a1-1797538064.json",
+   "census-2481-fdd7f23a1-1797538571.json",
+   "fill-pr-body-row60.py",
+   "fill-row60.py",
+   "landing-proof-row60-1797539228.superseded-benign-append-plant-wrong-separator.json",
+   "landing-proof-row60-1797539472.json",
+   "landing-proof-row60.py",
+   "merge-row60-1797536136.superseded-scanner-and-comparator-defects.json",
+   "merge-row60-1797537566.superseded-two-comparator-defects.json",
+   "merge-row60-1797538291.json",
+   "merge-row60.py",
+   "patch-body-filler.py",
+   "poll-ci-row60.py",
+   "post-landing-witness-row60-1797539499.json",
+   "post-landing-witness-row60.py",
+   "pr-body-row60.md",
+   "pr-body-row60.tmpl.md",
+   "repair-regex-literals.py",
+   "row60.tmpl.md",
+   "secret-probe-row60-1797539842.json",
+   "stage-evidence-row60.py"
   ],
-  "added_bytes": 172264,
-  "document_blob_at_revision": "8d45709e284a6363e0946f80286d2fd7bb400023",
-  "why": "the owner's line-management rule records witnesses on GitHub at the end of each unit; this pass adds the #2521 carry cycle - its merge gate and the measurement run it replaced, the landing proof, the post-landing production witness, the Actions watcher, the PR-body filler, and the published body text with the template it was projected from, so a reader can re-derive the body rather than trust it",
-  "row60_citation_count": 7,
-  "row60_citations": [
-   "census-2481-292994089-1797531649.json",
-   "landing-proof-carry-2521-1797531908.json",
-   "merge-carry-2521-1797528340.superseded-pre-merge-head-and-unretried-body-read.json",
-   "merge-carry-2521-1797530334.superseded-git-fetch-flap.json",
-   "merge-carry-2521-1797531072.json",
-   "post-landing-witness-2519-1797526644.json",
-   "post-landing-witness-carry-2521-1797531923.json"
+  "added_bytes": 248284,
+  "document_blob_at_revision": "67505f984e7c3f96df96e58e08b8d71d82f141c7",
+  "why": "the owner's line-management rule records witnesses on GitHub at the end of each unit; this pass adds the row 60 cycle - the merge gate and its two superseded measurement runs, the landing proof and the run that crashed on its own plant, the post-landing production witness, the Actions watcher, the body filler with its template and published text, the regex repair script, the body patcher and the secret-reader probe, so a reader can re-derive row 60's figures from the tree",
+  "row61_citation_count": 11,
+  "row61_citations": [
+   "append-row59.py",
+   "census-2481-fdd7f23a1-1797538571.json",
+   "landing-proof-row60-1797539228.superseded-benign-append-plant-wrong-separator.json",
+   "landing-proof-row60-1797539472.json",
+   "merge-row60-1797536136.superseded-scanner-and-comparator-defects.json",
+   "merge-row60-1797537566.superseded-two-comparator-defects.json",
+   "merge-row60-1797538291.json",
+   "merge-row60.py",
+   "post-landing-witness-carry-2521-1797531923.json",
+   "post-landing-witness-row60-1797539499.json",
+   "secret-probe-row60-1797539842.json"
   ]
  },
  "revision_history": [
@@ -607,6 +793,43 @@
    "document_blob_at_revision": "2e8e48e5e0c9596b38c799affeef1b2c7793da02",
    "why": "the owner's line-management rule records witnesses on GitHub at the end of each unit; this pass adds the #2519 cycle instruments, its gate census, the landing proof and the post-landing production witness",
    "pass_number": 1
+  },
+  {
+   "pass": 2,
+   "utc": "2026-12-17T19:10:34Z",
+   "unit": "carry-2521",
+   "added": [
+    "census-2481-0bccdb171-1797528811.json",
+    "census-2481-292994089-1797530814.json",
+    "census-2481-292994089-1797531649.json",
+    "fill-pr-body-carry.py",
+    "landing-proof-carry-2521-1797531908.json",
+    "landing-proof-carry-2521.py",
+    "merge-carry-2521-1797528340.superseded-pre-merge-head-and-unretried-body-read.json",
+    "merge-carry-2521-1797530334.superseded-git-fetch-flap.json",
+    "merge-carry-2521-1797531072.json",
+    "merge-carry-2521.py",
+    "poll-ci-carry-2521.py",
+    "post-landing-witness-carry-2521-1797531923.json",
+    "post-landing-witness-carry-2521.py",
+    "pr-body-carry-2519.md",
+    "pr-body-carry-2519.tmpl.md",
+    "stage-evidence-carry-2521.py"
+   ],
+   "added_bytes": 172264,
+   "document_blob_at_revision": "8d45709e284a6363e0946f80286d2fd7bb400023",
+   "why": "the owner's line-management rule records witnesses on GitHub at the end of each unit; this pass adds the #2521 carry cycle - its merge gate and the measurement run it replaced, the landing proof, the post-landing production witness, the Actions watcher, the PR-body filler, and the published body text with the template it was projected from, so a reader can re-derive the body rather than trust it",
+   "row60_citation_count": 7,
+   "row60_citations": [
+    "census-2481-292994089-1797531649.json",
+    "landing-proof-carry-2521-1797531908.json",
+    "merge-carry-2521-1797528340.superseded-pre-merge-head-and-unretried-body-read.json",
+    "merge-carry-2521-1797530334.superseded-git-fetch-flap.json",
+    "merge-carry-2521-1797531072.json",
+    "post-landing-witness-2519-1797526644.json",
+    "post-landing-witness-carry-2521-1797531923.json"
+   ],
+   "pass_number": 2
   }
  ]
 }
