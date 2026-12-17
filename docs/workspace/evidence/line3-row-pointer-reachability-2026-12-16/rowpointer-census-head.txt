@@ -1,0 +1,108 @@
+ref=54cbc927d
+requirement_rows=104 vocabulary_tokens=8 used=7 unused=BLOCKED_EXTERNAL not_in_vocabulary=none
+status_histogram=NOT_AUDITED:9 MISSING:6 SHELL_ONLY:2 WIRED_READ:12 WIRED_WRITE:65 VERIFIED:7 NOT_APPLICABLE:3
+rows_with_pointer_in_status_cell=37 tokens=89 distinct_objects=70 prefix_merged_groups=66
+pointers_by_class=on main=40 branch commit off main=40 not a commit object=0 absent from this clone=9
+pointers_by_cue=commit=31 identifier=12 bare=46
+rows_fully_reachable_on_ref=18 rows_holding_any_unreachable=19 rows_with_no_pointer_on_main=10
+none_on_main_rows=WS-004,WS-005,WS-008,WS-009,ACT-017,ACT-020,ACT-021,PRJ-001,REL-001,ISSUE-002
+commit_cued_pointers=31 on main=16 branch commit off main=14 not a commit object=0 absent from this clone=1
+rows_naming_block_language=18 of_which_open=18 cue_histogram=block:11 owner decision:1 refus:5 pending:1
+block_language_status_histogram=WIRED_WRITE:18
+tokens_outside_the_two_tables=21 on main=5 branch commit off main=7 not a commit object=0 absent from this clone=9
+naive_verified_mentions_in_six_cell_rows=19 within_the_requirement_table=19 real_verified_tokens=7
+verified_mentions_outside_the_token=rows=12 mentions=15 behind_a_negation=15 all_negated=True
+VERIFIED_rows=7 VERIFIED_rows_with_a_pointer_in_their_cell=4 VERIFIED_rows_holding_an_unreachable_pointer=3
+closed_rows=10 open_rows=94
+unreachable_pointer_rows_by_status=VERIFIED:3 WIRED_READ:1 WIRED_WRITE:15
+distinct_cited_bundles=11 missing_on_ref=0
+section_2.1_rows_at_ref=119
+  WS-001     line=31   on main        `06aa8768`               cite=bare       -
+  WS-004     line=34   absent from this clone `0121d9d1`               cite=bare       -
+  WS-005     line=35   absent from this clone `24d694d0`               cite=bare       -
+  WS-006     line=36   on main        `7ae73ed3`               cite=bare       -
+  WS-006     line=36   branch commit off main `7c4b5a5b`               cite=bare       -
+  WS-007     line=37   on main        `58a951bf`               cite=bare       -
+  WS-008     line=38   branch commit off main `cb9e931f`               cite=bare       -
+  WS-009     line=39   branch commit off main `cd93c49fb`              cite=commit     -
+  ACT-017    line=58   branch commit off main `5d21ebb5`               cite=bare       -
+  ACT-020    line=61   branch commit off main `8d73a529`               cite=bare       -
+  ACT-021    line=62   branch commit off main `7c4b5a5b`               cite=bare       -
+  PRJ-001    line=66   absent from this clone `95dead66`               cite=bare       -
+  PRJ-001    line=66   absent from this clone `f5dcafef`               cite=commit     -
+  PRJ-002    line=67   on main        `9b25bdb5`               cite=bare       -
+  REL-001    line=69   absent from this clone `cdf27afb`               cite=bare       -
+  PRO-002    line=87   on main        `5ddc866c4`              cite=commit     #2330
+  PRO-002    line=87   on main        `72547d648`              cite=identifier #2330
+  PRO-002    line=87   branch commit off main `d2804ec1b`              cite=commit     #2330
+  REF-001    line=108  on main        `ad094dd84`              cite=bare       -
+  REF-002    line=109  on main        `ad094dd84`              cite=bare       -
+  REF-003    line=110  on main        `ad094dd84`              cite=bare       -
+  TOOLS-001  line=111  on main        `327de401c`              cite=commit     #2370
+  TOOLS-001  line=111  on main        `45438e72a`              cite=commit     #2370
+  TOOLS-001  line=111  on main        `72547d648`              cite=identifier #2370
+  TOOLS-002  line=112  on main        `327de401c`              cite=bare       -
+  TOOLS-003  line=113  branch commit off main `1f8ff7b6a`              cite=identifier #2472,#2478,#2482,#2483
+  TOOLS-003  line=113  branch commit off main `790e2a562`              cite=bare       #2472,#2478,#2482,#2483
+  TOOLS-003  line=113  branch commit off main `c3c7fee00`              cite=identifier #2472,#2478,#2482,#2483
+  TOOLS-003  line=113  branch commit off main `ddf481d7f`              cite=bare       #2472,#2478,#2482,#2483
+  TOOLS-003  line=113  branch commit off main `eff242356`              cite=bare       #2472,#2478,#2482,#2483
+  TOOLS-003  line=113  on main        `fa6d97304`              cite=commit     #2472,#2478,#2482,#2483
+  TOOLS-004  line=114  on main        `327de401c`              cite=bare       -
+  TOOLS-005  line=115  on main        `327de401c`              cite=bare       -
+  TOOLS-006  line=116  on main        `327de401c`              cite=bare       -
+  TOOLS-007  line=117  on main        `327de401c`              cite=bare       -
+  PRO-004    line=118  on main        `03668e184`              cite=commit     #2415
+  PRO-004    line=118  on main        `327de401c`              cite=bare       #2415
+  PRO-004    line=118  branch commit off main `578883fbc`              cite=commit     #2415
+  PRO-004    line=118  branch commit off main `59eaf38bb`              cite=bare       #2415
+  PRO-004    line=118  on main        `8a9a7a7f3`              cite=commit     #2415
+  PRO-004    line=118  branch commit off main `b5c1203cf`              cite=commit     #2415
+  PRO-004    line=118  branch commit off main `b6b01aec1`              cite=commit     #2415
+  PRO-004    line=118  on main        `de337f608`              cite=commit     #2415
+  PRO-004    line=118  absent from this clone `e829f700`               cite=identifier #2415
+  PRO-004    line=118  on main        `ef7b090ab`              cite=commit     #2415
+  ISSUE-002  line=119  branch commit off main `03d774b91`              cite=identifier #2425
+  ISSUE-002  line=119  branch commit off main `425f4f678`              cite=identifier #2425
+  ISSUE-002  line=119  absent from this clone `57bd77fb`               cite=identifier #2425
+  ISSUE-002  line=119  branch commit off main `9f72ad4da`              cite=bare       #2425
+  ISSUE-002  line=119  branch commit off main `9f72ad4da7b0fb`         cite=commit     #2425
+  ISSUE-002  line=119  absent from this clone `c1bc8734`               cite=identifier #2425
+  ISSUE-002  line=119  branch commit off main `e017a97d0`              cite=bare       #2425
+  ISSUE-002  line=119  branch commit off main `f643a3fd7`              cite=identifier #2425
+  THR-002    line=120  on main        `13dd9d032`              cite=commit     #2440
+  THR-002    line=120  branch commit off main `bd9610374`              cite=bare       #2440
+  THR-002    line=120  branch commit off main `bd96103741931165e697c0d398ed0c448af2b2c0` cite=commit     #2440
+  THR-002    line=120  branch commit off main `c6b0022b3`              cite=bare       #2440
+  THR-002    line=120  on main        `d691164c7`              cite=bare       #2440
+  DOC-002    line=121  branch commit off main `8195bc7d4`              cite=commit     -
+  DOC-002    line=121  branch commit off main `8195bc7d4aec08e43c94cb88903492a9359316b2` cite=commit     -
+  DOC-002    line=121  branch commit off main `b4995e116`              cite=bare       -
+  DOC-002    line=121  on main        `de97d2fff`              cite=bare       -
+  DOC-002    line=121  on main        `f4443d5b7`              cite=commit     -
+  RES-006    line=122  branch commit off main `339d51ad5`              cite=commit     #2406
+  RES-006    line=122  absent from this clone `663f34fd`               cite=identifier #2406
+  RES-006    line=122  on main        `74a3db721`              cite=commit     #2406
+  RES-006    line=122  branch commit off main `768b46e42`              cite=bare       #2406
+  RES-006    line=122  branch commit off main `7f0299147`              cite=bare       #2406
+  RES-006    line=122  branch commit off main `7f0299147a881a`         cite=commit     #2406
+  RES-006    line=122  branch commit off main `b4122a70a`              cite=bare       #2406
+  RES-007    line=123  on main        `13dd9d032`              cite=commit     #2432
+  RES-007    line=123  on main        `25f96e7ee`              cite=commit     #2432
+  RES-007    line=123  branch commit off main `575a36fe5`              cite=commit     #2432
+  RES-007    line=123  branch commit off main `e6ff9a057`              cite=commit     #2432
+  RES-007    line=123  branch commit off main `f846fefff`              cite=commit     #2432
+  TRK-003    line=125  on main        `327de401c`              cite=bare       -
+  WS-011     line=126  on main        `327de401c`              cite=bare       -
+  AUTH-001   line=127  on main        `327de401c`              cite=bare       -
+  AUTH-001   line=127  on main        `72547d648`              cite=identifier -
+  PUB-001    line=128  on main        `327de401c`              cite=bare       -
+  ADM-004    line=129  on main        `327de401c`              cite=bare       -
+  ADM-005    line=130  branch commit off main `1ff4023b1`              cite=bare       #2489
+  ADM-005    line=130  on main        `2491fb788`              cite=commit     #2489
+  ADM-005    line=130  branch commit off main `2aeeeb041`              cite=bare       #2489
+  ADM-005    line=130  on main        `317c83c79`              cite=commit     #2489
+  ADM-005    line=130  on main        `327de401c`              cite=commit     #2489
+  ADM-005    line=130  branch commit off main `6d1162042`              cite=bare       #2489
+  ADM-005    line=130  branch commit off main `79721acd8`              cite=bare       #2489
+  ADM-006    line=131  on main        `327de401c`              cite=bare       -

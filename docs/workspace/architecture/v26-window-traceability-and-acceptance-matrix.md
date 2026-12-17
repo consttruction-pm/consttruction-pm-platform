@@ -137,6 +137,7 @@ The source-page column identifies the section or chapter in the Version 26 HTML 
 
 | Date | ID | New status | Evidence |
 |---|---|---|---|
+| 2026-12-16 | requirement-row pointer reachability (no row closed by this entry) | no status change | Section 2.4 added: 37 of the 104 requirement rows carry 89 hex-shaped pointers in their own status cell, and only 18 of those 37 have every pointer on `main`; ten rows (WS-004, WS-005, WS-008, WS-009, ACT-017, ACT-020, ACT-021, PRJ-001, REL-001, ISSUE-002) carry no pointer a clone of `main` resolves, and three of those are stamped VERIFIED. Section 1's `BLOCKED_EXTERNAL` token is defined and used zero times while 18 status cells name a block, a refusal or a wait, all stamped WIRED_WRITE; measured by `docs/workspace/evidence/line3-row-pointer-reachability-2026-12-16/ledger-rowpointer-reach.py`, transcripts `rowpointer-census-main.txt` and `rowpointer-carryforward.txt` in that bundle. No status token, no requirement cell and no existing history row was edited, and no row was promoted or demoted. |
 | 2026-12-16 | witness-pointer reachability (no row closed by this entry) | no status change | Section 2.3 added: of the 9 commit citations in the section 2.1 rows behind the seven VERIFIED stamps, 2 name commits that `main` contains and 7 do not. Each of the 7 is a pull-request branch commit whose pull request merged and whose squash commit is named in that subsection and in its `witness-github-resolution.txt`; the 3 further hex-shaped tokens in those rows are run digests, not git objects, and are excluded from the count. Measured by `ledger-witness-reach.py` in `docs/workspace/evidence/line3-witness-reachability-2026-12-16/` against the `origin/main` commit recorded in that bundle's `witness-census-verified.txt`, with the server side of the claim in `witness-github-resolution.txt`. The aggregate over all 117 section 2.1 rows - 314 citations, 249 commit citations, 167 of them not ancestors of `main`, 82 rows affected - is in `witness-census-all.txt`. One repair was applied, to SCH-006's 2026-12-14 row, because that row is line 3's own: its tested-head pointer now also names the pull request and the landed squash commit, and the original sha is kept because it identifies the state that was tested. The six pointers owned by other delivery lines are named for their owners and were not edited. No status token moved, no witness was produced, and nothing in this entry promotes a row toward VERIFIED. |
 | 2026-12-16 | evidence-bundle traceability (no row closed by this entry) | no status change | Section 2.2 added: 29 evidence directories on main dated 2026-12-10 or later were named nowhere in this file, against 19 that were. `ledger-bundle-map.py` in `docs/workspace/evidence/line3-evidence-bundle-map-2026-12-16/` derives each bundle's landing commit, PR, source paths touched and the matrix row ids the bundle itself names, and emits that table; 28 of the 29 are attributed to a register or row from that evidence (command-bar 6, scenario line 10, line 5 7, governance ledger 1, matrix rows RES-007 and DOC-002, bundle ids only 2) and `workbook-roundtrip-2026-12-14` is left unattributed because nothing in its name, contents or commit says otherwise. No requirement row moved and no token changed: this is a pointer, not a verdict. Note for anyone re-running the earlier gate: `ledger-matrix-scope.py` in the reconcile bundle assumes its own five history rows are the only ones above the copied tail, so this entry makes that window misalign and the tool reports `VERDICT=CHECK` with `main_rows_touched=0`; that is the drift this row causes, recorded in `ledger-scope-drift.txt`, not a product red. |
 | 2026-12-16 | PRO-002 (Apply Actuals — the half of the row that still read MISSING on main) | MISSING (Apply Actuals) → WIRED_WRITE (both halves) | Reconciled by the audit line. PR #2330 squash-merged as `5ddc866c4` at 2026-12-09T14:06:14Z and touched no ledger file, so the row contradicted main for a week. Legs exactly as that unit's own register states them (`apply-actuals-register.md`, gated head `d2804ec1b`), never summed: python 358 passed / 0 failed across 14 suites, web 159 passed / 0 failed across 8 files, live witness exit 0 with a stored `content_sha256`, socket witness on port 4188 with register read-back and the 400 not-forward refusal, web witness 90 PASS / 0 FAIL, `npm test` 1887 pass / 0 fail then preview-server 16 / 16. Open and therefore not VERIFIED: the register's own scope line (Engineering module only, Enterprise roles declared not implemented) and the owner's click on a deployed Preview. |
@@ -397,6 +398,82 @@ reproduced at any ref with one command; re-running it against the same ref is by
 | SCH-006 | `a1648ad9` | identifier: equals the digest in `sch- | absent from this clone | 150 | #2412 | `line2-sch006-population-browser-2026-12-12` yes |
 | SCH-006 | `86d3218b0` | commit: was squash-merged into mai | on main | 162 | #2358 | `activity-scale-v26-2026-11-12` yes; `line3-sch006-completeness-2026-12-10` yes |
 | SCH-006 | `c117e491d` | commit: the tested head ` | branch commit off main | 150 | #2412 | `line2-sch006-population-browser-2026-12-12` yes |
+
+### 2.4 Requirement-row pointer reachability on `main`
+Section 2.3 measured the pointers that section 2.1's status-update rows carry. A requirement row's
+claim lives one table earlier, in that row's own status cell: "WIRED_WRITE (stamped on the merged tree
+`8195bc7d4`: ... landed on main as the squash `327de401c` ...)". `ledger-rowpointer-reach.py` in
+`docs/workspace/evidence/line3-row-pointer-reachability-2026-12-16/` measures those cells with the
+rules the earlier unit published: it imports the parser, the four reachability classes and the
+cue-word heuristic from the landed `ledger-witness-reach.py`, so both halves of the matrix are judged
+by one set of rules rather than two, and it reads the status vocabulary from section 1 of this same
+document instead of a hardcoded list. It also reads the matrix with `git show`, so it measures a ref.
+The figures below are its verbatim output at `274d1f50cc`, the commit this unit branched from
+(`rowpointer-census-main.txt`), where `on main` means "an ancestor of that ref".
+Of the 104 requirement rows, 37 status cells hold at least one hex-shaped token, 67 hold none. Those
+37 cells hold 89 tokens - 70 distinct strings, 66 after the short and long forms of one sha are merged,
+since THR-002 cites `bd9610374` and its 40-character form in the same cell. Forty tokens resolve to
+commits the ref contains, 40 are pull-request branch commits that `main` does not contain, 9 are
+objects this clone does not hold, and none is a git object that is not a commit: unlike section 2.1,
+no status cell cites a tree or blob digest. Eighteen of the 37 rows have every pointer on `main`.
+10 have no pointer the ref can resolve at all - WS-004, WS-005, WS-008, WS-009, ACT-017, ACT-020,
+ACT-021, PRJ-001, REL-001, ISSUE-002 - and three of those ten are stamped `VERIFIED`: WS-008, ACT-020
+and ACT-021. Of the 31 tokens whose nearest cue word marks them as commits, 16 are on `main`, 14 are
+branch commits `main` does not contain and 1 is an object this clone does not hold, so the same
+asymmetry section 2.3 found in the changelog holds inside the requirement table.
+That matters for the rule section 2.3 leaves open. A `VERIFIED` stamp resting on a `Code <sha>` cell is
+reproducible only while the pull-request ref that holds that sha survives on the server; the difference
+between the two halves is that in the requirement table the unreachable pointer is the row's evidence,
+not a line of history. WS-001, which is also `VERIFIED`, cites `06aa8768` and that commit `main`
+contains, so the exposure is per row rather than per stamp. The decision the owner still has to make -
+whether a future `VERIFIED` stamp may cite only a commit a clone of `main` resolves, or must also name
+the pull request and its landed squash - now has both costs measured: 7 unreachable commit citations in
+the section 2.1 rows behind the seven `VERIFIED` stamps, and 15 unreachable commit citations in
+requirement cells (14 branch commits and one absent object), where 49 of the 89 pointers in those cells
+fail to resolve once bare citations and absent objects are counted too.
+The census also reads this document's own vocabulary. Section 1 defines 8 status tokens, 7 of them
+appear in the requirement table, and `BLOCKED_EXTERNAL` appears zero times. Meanwhile 18 status cells
+describe being blocked, refused, or waiting - the cue counts are "block" 11, "refus" 5, "pending" 1 and
+"owner decision" 1 - and all 18 are stamped `WIRED_WRITE`. Read together, the matrix carries its blocked
+state in prose rather than in the token, so a query for blocked rows returns none while the rows that
+name a block are counted as ordinary open work. This subsection documents that divergence and changes
+no token: moving a row between `WIRED_WRITE` and `BLOCKED_EXTERNAL` is the owner's call, and since both
+tokens count as open, the open and closed totals are the same either way.
+Two counting facts belong to the instrument, not to the matrix, and both are measured rather than
+assumed. A plain grep for `VERIFIED` over six-cell rows matches 19 rows, not 7: twelve open rows name the
+word in their own status cell, and all 15 of those mentions sit behind "not" or "never", so the naive
+count over-states rather than under-states. The census therefore takes the status token as the cell's
+first word, which is also what the shape verifier in `line3-ledger-reconcile-2026-12-16` does. And the
+20 hex-shaped tokens the census finds in pipe-formatted lines outside these two tables at `274d1f50cc`
+are not stray citations: all of them sit in the section 2.3 table this document carries, which is a pointer
+inventory by design. The class
+`absent from this clone` is fetch-dependent in a way the ancestry class is not - it means this clone holds
+no such object, not that the object was fabricated; section 2.3 resolved its seven such pointers on the
+server and named their landed squashes, and this subsection inherits that resolution rather than
+repeating it.
+This unit is self-counting and edits nothing it measures. It adds section 2.4 and one section 2.1 entry,
+which is the 119th row and cites no hex token; it touches no requirement cell and no existing history
+row. Re-running the same command at the landed ref therefore reads the same 104 rows, the same 37 rows
+with pointers, the same 89 tokens and the same 40/40/0/9 classes - `ledger-rowpointer-scope.py` compares
+the census lines at the two refs and fails if any requirement-cell figure moves. Two lines do move by
+intent: the history-row count goes from 118 to 119, and the count of tokens in pipe-formatted lines outside
+the two tables goes from 20 to 21, the extra one being this subsection's own table header naming the ref it
+measured. Re-running section 2.3's instrument
+reads 9 commit citations with 7 unreachable at `98d224a50` and 10 with 7 at `274d1f50cc` and again at the
+landed head - the numbers that subsection published (`rowpointer-carryforward.txt`). The table is
+`--emit-summary` output, so it can be reproduced at any ref with one command; re-running it against the
+same ref is byte-identical.
+
+| Requirement rows grouped by status token | Rows | Rows with a pointer in the status cell | Pointers | On `274d1f50cc` | Off `274d1f50cc` | Not a commit | Absent | Any PR named | Cells naming a block or wait |
+|---|---|---|---|---|---|---|---|---|---|
+| `NOT_AUDITED` | 9 | 4 | 4 | 4 | 0 | 0 | 0 | 0 | 0 |
+| `MISSING` | 6 | 6 | 6 | 6 | 0 | 0 | 0 | 0 | 0 |
+| `SHELL_ONLY` | 2 | 2 | 2 | 2 | 0 | 0 | 0 | 0 | 0 |
+| `WIRED_READ` | 12 | 1 | 2 | 1 | 1 | 0 | 0 | 0 | 0 |
+| `WIRED_WRITE` | 65 | 20 | 71 | 26 | 36 | 0 | 9 | 9 | 18 |
+| `VERIFIED` | 7 | 4 | 4 | 1 | 3 | 0 | 0 | 1 | 0 |
+| `NOT_APPLICABLE` | 3 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| **all rows** | 104 | 37 | 89 | 40 | 40 | 0 | 9 | 10 | 18 |
 
 ## 3. Window completion checklist
 
