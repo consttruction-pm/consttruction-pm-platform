@@ -722,3 +722,15 @@ The Help reference blob is untouched by this unit.
 
 This section, and the records it names, are shipped by the landing-record commit on a docs branch: pushing to
 `main` directly is not permitted, so the bundle grows through its own PR.
+
+## Landing record ships as PR #2512
+
+The landing records above cannot ride on dba5b49e8's own PR because #2486 was already closed by the
+squash, so they ship as a docs-only PR of their own: 31 paths, +2310/-3, all under `docs/` (the classifier counts 0 non-docs paths in the same diff; GitHub's own file counter had not finished computing when this line was generated).
+
+Checks on dba5b49e8: `Client Typecheck` success (attempt 1), `ConstructionPM CI` success (attempt 1) — 7 jobs, 66 steps, `all_completed=true`, `all_success=true` (`ci/actions-runs-dba5b49e8-probe.json`).
+
+Two of this unit's four workflows opened no run for this head, and the reason is read off the workflow files rather than guessed (`ci/actions-check-scope-dba5b49e8.json`): `ConstructionPM Web CI` — pull_request declares 2 path patterns; 0 of this head's 31 changed paths match; `PostgreSQL Integration` — pull_request declares 102 path patterns; 0 of this head's 31 changed paths match.
+The same classifier predicts all four for the landing head `4a55965b2` and GitHub ran all four there (`ci/actions-check-scope-4a55965b2.json`), so the empty set above is not a vacuous pass.
+
+The two repo-wide Vercel contexts (`consttruction-pm-platform-web`, `consttruction-pm-platform-public`) do not appear on this head at all (its only commit status is `Vercel – cubi-web-preview`). Where they do appear they are red everywhere: 17 of 17 recent PR heads that carry them, green on 0, including docs-only branches, with 0 deployment objects behind the head the census queried (`ci/vercel-env-context-census.json`) — a refused build, not a verdict on any commit. `mergeable_state` here is `clean`, and no code was changed for those two rows.
