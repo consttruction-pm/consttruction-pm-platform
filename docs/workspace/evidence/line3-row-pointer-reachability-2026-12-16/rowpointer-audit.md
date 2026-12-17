@@ -18,10 +18,10 @@ contradicting it.
 | Path | Role |
 |---|---|
 | `ledger-rowpointer-reach.py` | the census: requirement status cells, section 1's vocabulary, the tokens outside the two tables |
-| `ledger-rowpointer-splice.py` | the additive insert of section 2.4 plus one section 2.1 row; refuses to run twice |
-| `ledger-rowpointer-scope.py` | reconstruction guard plus nine planted mutants (`--selftest`) |
-| `ledger-rowpointer-gate.py` | seven-leg merge gate |
-| `ledger-rowpointer-landing-proof.py` | `--predict` / `--prove` by tree equality, with four controls |
+| `ledger-rowpointer-splice.py` | the additive insert of section 2.4 plus one section 2.1 row; `--replace` swaps the existing block for the bundle's files instead; refuses to run twice |
+| `ledger-rowpointer-scope.py` | reconstruction guard plus nine planted mutants (`--selftest`); `--mode replace` with `--delta-rows 0 --delta-outside 0` measures a follow-up that swaps the block instead of adding one |
+| `ledger-rowpointer-gate.py` | seven-leg merge gate, pinned in round 2 to base `fd23c4890` with the published figures read at three refs |
+| `ledger-rowpointer-landing-proof.py` | `--predict` / `--prove` by tree equality, nine claims and four controls, each claim pinned to the landing parent rather than the merge-base |
 | `rowpointer-census-main.txt` | verbatim census stdout at `274d1f50cc` |
 | `rowpointer-census-head.txt` | verbatim census stdout at the unit's head, kept beside the base read |
 | `rowpointer-census-main.json` | same census as data, for the prose leg |
@@ -29,19 +29,34 @@ contradicting it.
 | `rowpointer-summary.md` | `--emit-summary` output: the table that section 2.4 carries |
 | `rowpointer-carryforward.txt` | section 2.3's instrument re-read at `98d224a50` and `274d1f50cc` |
 | `section-24-prose.md`, `history-row.md` | the exact blocks the splice writes into the matrix |
-| `rowpointer-gate.txt` | the gate's own stdout |
-| `rowpointer-ci.txt`, `rowpointer-landing-proof.txt` | server checks and the landing record, added as they run |
+| `rowpointer-census-landed.txt` | the census verbatim at the landing parent `10936dc0b` and at the landed squash `fd23c4890`, plus the field-by-field comparison of the two |
+| `ledger-rowpointer-census-landed.py` | the generator of that transcript; it runs the census at both refs and exits non-zero unless exactly the two intended movers differ |
+| `rowpointer-ci.txt` | round 1 server state: both check rollups, the commit-status contexts, and each pytest leg read as its own check-run with its duration |
+| `ledger-rowpointer-ci-transcript.py` | the generator of `rowpointer-ci.txt`; reads the check-rollup and commit-status surfaces over HTTPS with retries, then each pytest leg's own check-run object |
+| `rowpointer-gate.txt` | round 1 gate stdout, measured at the pre-merge head |
+| `rowpointer-gate-2.txt` | round 2 gate stdout, measured on `fd23c4890` as the base with the block replaced |
+| `rowpointer-landing-proof.txt` | round 1's landing record: `PROVE=RED`, the instrument defect round 2 fixes |
+| `rowpointer-landing-proof-repair.txt` | the repaired instrument re-run against the same landing: `--predict` over local refs, then `--prove fd23c4890`, ending `PROVE=GREEN` |
 
 ## How to reproduce
 
     py -3 docs/workspace/evidence/line3-row-pointer-reachability-2026-12-16/ledger-rowpointer-reach.py --ref 274d1f50cc
     py -3 docs/workspace/evidence/line3-row-pointer-reachability-2026-12-16/ledger-rowpointer-splice.py --check
+    py -3 docs/workspace/evidence/line3-row-pointer-reachability-2026-12-16/ledger-rowpointer-splice.py --replace
     py -3 docs/workspace/evidence/line3-row-pointer-reachability-2026-12-16/ledger-rowpointer-scope.py --ref HEAD --base 274d1f50cc --selftest
+    py -3 docs/workspace/evidence/line3-row-pointer-reachability-2026-12-16/ledger-rowpointer-scope.py --ref HEAD --base fd23c4890 --mode replace --delta-rows 0 --delta-outside 0 --selftest
+    py -3 docs/workspace/evidence/line3-row-pointer-reachability-2026-12-16/ledger-rowpointer-census-landed.py
     py -3 docs/workspace/evidence/line3-row-pointer-reachability-2026-12-16/ledger-rowpointer-gate.py
+    py -3 docs/workspace/evidence/line3-row-pointer-reachability-2026-12-16/ledger-rowpointer-landing-proof.py --predict --head <head> --main <main tip> --delta-rows 0 --delta-outside 0
+    py -3 docs/workspace/evidence/line3-row-pointer-reachability-2026-12-16/ledger-rowpointer-landing-proof.py --prove <squash> --delta-rows 0 --delta-outside 0
 
 Each is read-only apart from the files named on its own command line. The census runs `git show`,
 `git rev-parse`, `git cat-file` and `git merge-base` against the repository it is called from, so it
-measures a ref rather than a working tree, and it works from any checkout of this repository.
+measures a ref rather than a working tree, and it works from any checkout of this repository. The gate
+measures `HEAD` against the constants at the top of the file (`274d1f50cc` published, `10936dc0b` parent,
+`fd23c4890` base), so a later reader re-runs round 2 as it ran. The landing proof compares `--prove`
+against the pins `--predict` writes, so the claims are made before a merge and checked after it; round 1
+pinned those claims to the branch's merge-base, which is the defect round 2 repairs.
 
 ## What was measured at `274d1f50cc`
 
@@ -73,6 +88,56 @@ all 11 exist at the ref. 20 hex tokens sit outside the two tables, all of them i
   tokens outside the two tables, which rises because a subsection about pointers writes pointers down.
 * Carry-forward: section 2.3's instrument reads the same output at `274d1f50cc` and at this unit's head
   (`commit_citations=10`, 7 off `main`), and 9 at `98d224a50` - the numbers that subsection published.
+
+## Round 2: the landing proof repaired
+
+Round 1 merged as `fd23c4890` with all seven gate legs green, but the landing proof came back
+`PROVE=RED claims=8 failed=5 controls=[False, False, True, True]` (`rowpointer-landing-proof.txt`). That
+red belongs to this bundle, not to the matrix: the instrument pinned every claim to the branch's own
+merge-base `274d1f50cc`, while #2514 actually merged on top of `10936dc0b`, another line's squash that had
+already edited the same matrix. Its `content` leg compared requirement lines to the base instead of to the
+landing parent, its `blobs` leg asserted that the landed matrix equalled the branch head's blob when the
+merge product was inevitable, its `census` leg compared the 89 tokens published at `274d1f50cc` with the
+108 the landed ref reads, and the `superseded_blob` control asserted an identity that supersession had
+already broken. `PROVE=RED` therefore did not mean the unit was unproven - it meant the prover was wrong,
+and until it was repaired the landing was not closed from the proof side either.
+
+What the red evidence did establish, and what round 2 keeps: `main`'s delta against the merge-base is
+another unit's, not this one's. The census at the landing parent and the census at the landed squash
+(`rowpointer-census-landed.txt`) agree on every requirement-cell figure - 104 rows, 37 rows carrying a
+pointer, 108 tokens, classes 43/51/2/12, 17 rows fully reachable - and differ on exactly two lines, the
+section 2.1 row count 119 to 120 and the tokens outside the two tables 20 to 21, both of them this unit's
+own insert. Twelve fields move between the merge-base and the landing parent, which is the drift section
+2.4 exists to measure; none of that drift is this unit's doing.
+
+The repaired instrument (`ledger-rowpointer-landing-proof.py`) pins nine claims instead of eight: `parent`
+now records measured-main-as-observed at `--predict` and states whether that parent's matrix blob already
+differed from the base's; `blobs` compares the bundle paths to the head and the matrix to the blob
+`git merge-tree` predicted; `content` compares six-cell requirement lines to the landing parent; `census`
+compares parent against landed with `--delta-rows`/`--delta-outside` declaring the intended movers; a new
+`published` claim re-reads the ref section 2.4 prints its absolutes from, so no figure in the subsection
+is taken on trust from prose; and `carryforward` compares section 2.3's published figures rather than its
+whole stdout, folding the `commit_citations_not_on_<ref>` field name that can never match across two refs.
+`--predict --head <sha> --main <sha>` needs no open pull request, which is what let the fix be
+regression-tested against #2514 itself: `PREDICT=OK`, then
+`PROVE=GREEN claims=9 failed=0 controls=[True, True, True, True]`
+(`rowpointer-landing-proof-repair.txt`). Both must-trip controls still trip - forging a digest catches the
+blob leg, planting a status-token move catches the shape leg - and the `superseded_blob` control now
+reports `landed==merged=True landed==head=False` instead of demanding the impossible identity.
+
+The subsection itself was reworded through `--replace`, and its invariance sentence now names the
+ref-pinned figures rather than claiming the unit's insert left every number alone: block swap of 76 lines
+for 87, matrix +23/-12 lines, 137 six-cell requirement lines and 122 four-cell history lines byte
+identical to `fd23c4890`. The gate was re-pointed at the landed squash in replace mode with both intended
+movers set to zero, so the paired claims read the census at three refs and the carry-forward leg reads
+section 2.3's instrument at four.
+
+Server state for round 1 is recorded in `rowpointer-ci.txt`: at the gated head `03d53d86956` and again at
+the landed squash `fd23c489082`, all eight check runs are `completed/success` - including the three pytest
+legs `test (3.11)`, `test (3.12)` and `test (3.13)` - with the Vercel deployment status `success`. The
+legs were also read individually, because a rollup row can read green on this host while the job executed
+no steps; each took between 850 and 980 seconds on the head and between 865 and 971 seconds on the landed
+squash, so all six runs did work.
 
 ## Limits
 

@@ -57,13 +57,30 @@ def cells(line):
     return [c.strip() for c in CELL.split(line.strip().strip("|"))]
 
 
-def expected_text(base_text, prose, table, hist_row):
+def block_bounds(lines):
+    """(start, end) of the section 2.4 block: the heading line up to the next level-2 heading."""
+    at = [i for i, l in enumerate(lines) if l.startswith(HEADING)]
+    if len(at) != 1:
+        return None
+    end = next((i for i in range(at[0] + 1, len(lines)) if lines[i].startswith("## ")), None)
+    if end is None or lines[end - 1].strip():
+        return None
+    return at[0], end
+
+
+def expected_text(base_text, prose, table, hist_row, mode="insert"):
     lines = base_text.split("\n")
+    block = prose + [""] + table + [""]
+    if mode == "replace":
+        bb = block_bounds(lines)
+        if bb is None or len([i for i, l in enumerate(lines) if l.startswith(HIST_HDR)]) != 1:
+            return None
+        # a follow-up swaps the existing block and adds no history row, so the base's own row stays
+        return "\n".join(lines[:bb[0]] + block + lines[bb[1]:])
     at = [i for i, l in enumerate(lines) if l.strip() == ANCHOR]
     j = [i for i, l in enumerate(lines) if l.startswith(HIST_HDR)]
     if len(at) != 1 or len(j) != 1:
         return None
-    block = prose + [""] + table + [""]
     out = lines[:j[0] + 2] + hist_row + lines[j[0] + 2:]
     k = [i for i, l in enumerate(out) if l.strip() == ANCHOR][0]
     out = out[:k] + block + out[k:]
@@ -97,15 +114,20 @@ def reach_census(top, ref):
     return [l for l in (r.stdout or "").split("\n") if any(l.startswith(k) for k in keep)]
 
 
-def classify_diff(base_lines, head_lines, prose, table, hist_row):
+def classify_diff(base_lines, head_lines, prose, table, hist_row, mode="insert"):
     """Which category of line differs, for a head that is not the reconstruction."""
     reasons = []
-    ins = hist_row + prose + [""] + table + [""]
+    bb = block_bounds(base_lines) if mode == "replace" else None
+    old_block = base_lines[bb[0]:bb[1]] if bb else []
+    ins = (prose + [""] + table + [""]) if mode == "replace" \
+        else hist_row + prose + [""] + table + [""]
     removed = [l for l in base_lines if l not in head_lines]
     added = [l for l in head_lines if l not in base_lines]
     moved = [l for l in added if l not in ins]
     missing = [l for l in ins if l not in head_lines]
     for l in removed:
+        if mode == "replace" and l in old_block:
+            continue  # the follow-up swaps this block, so its old lines are meant to disappear
         if len(cells(l)) == 6 and l.startswith("|"):
             reasons.append("requirement_line_removed_or_edited:%d" % (base_lines.index(l) + 1))
         elif len(cells(l)) == 4 and l.startswith("|"):
@@ -119,7 +141,8 @@ def classify_diff(base_lines, head_lines, prose, table, hist_row):
     return reasons
 
 
-def evaluate(top, ref, base, prose, table, hist_row, changed_paths, path_scope_only=False):
+def evaluate(top, ref, base, prose, table, hist_row, changed_paths, path_scope_only=False,
+             mode="insert", drows=1, dout=1):
     reasons = []
     notes = []
     base_text = show(top, base, MATRIX_REL)
@@ -135,17 +158,17 @@ def evaluate(top, ref, base, prose, table, hist_row, changed_paths, path_scope_o
     if path_scope_only:
         return reasons, notes
 
-    exp = expected_text(base_text, prose, table, hist_row)
+    exp = expected_text(base_text, prose, table, hist_row, mode)
     if exp is None:
         return ["anchor_or_history_header_not_unique"], notes
     base_lines = base_text.split("\n")
     head_lines = head_text.split("\n")
     if head_text == exp:
-        notes.append("reconstruction=byte_identical lines=%d -> %d (+%d)" % (
-            len(base_lines), len(head_lines), len(head_lines) - len(base_lines)))
+        notes.append("reconstruction=byte_identical mode=%s lines=%d -> %d (%+d)" % (
+            mode, len(base_lines), len(head_lines), len(head_lines) - len(base_lines)))
     else:
         reasons.append("matrix_not_equal_to_reconstruction")
-        reasons.extend(classify_diff(base_lines, head_lines, prose, table, hist_row))
+        reasons.extend(classify_diff(base_lines, head_lines, prose, table, hist_row, mode))
 
     b_req = [l for l in base_lines if l.startswith("|") and len(cells(l)) == 6]
     h_req = [l for l in head_lines if l.startswith("|") and len(cells(l)) == 6]
@@ -154,7 +177,7 @@ def evaluate(top, ref, base, prose, table, hist_row, changed_paths, path_scope_o
     b_hist = [l for l in base_lines if l.startswith("|") and len(cells(l)) == 4]
     h_hist = [l for l in head_lines if l.startswith("|") and len(cells(l)) == 4]
     tmp = list(h_hist)
-    if hist_row[0] in tmp:
+    if hist_row[0] in tmp and mode != "replace":
         tmp.remove(hist_row[0])
     if tmp != b_hist:
         reasons.append("history_rows_changed_beyond_the_insertion")
@@ -190,12 +213,13 @@ def evaluate(top, ref, base, prose, table, hist_row, changed_paths, path_scope_o
     if len(sb) != len(sh):
         reasons.append("shape_report_lines_moved")
     for x, y in diff:
-        if not y.startswith("history_rows="):
+        mx = re.search(r"history_rows=(\d+)", x)
+        my = re.search(r"history_rows=(\d+)", y)
+        if not y.startswith("history_rows=") or not (mx and my):
             reasons.append("shape_census_moved:%s -> %s" % (x, y))
-        elif not re.search(r"history_rows=(\d+)", y) or int(
-                re.search(r"history_rows=(\d+)", x).group(1)) + 1 != int(
-                re.search(r"history_rows=(\d+)", y).group(1)):
-            reasons.append("history_rows_not_base_plus_one:%s" % y)
+        elif int(my.group(1)) - int(mx.group(1)) != drows:
+            reasons.append("history_rows_moved_by_%d_want_%d:%s" % (
+                int(my.group(1)) - int(mx.group(1)), drows, y))
     if any("VERDICT=RED" in l for l in sh):
         reasons.append("shape_verdict_red_at_ref")
 
@@ -210,14 +234,25 @@ def evaluate(top, ref, base, prose, table, hist_row, changed_paths, path_scope_o
     moved = [(x, y) for x, y in zip(cb, ch) if x != y]
     notes.append("census_base_lines=%d census_ref_lines=%d census_lines_moved=%d" % (
         len(cb), len(ch), len(moved)))
+    if len(cb) != len(ch):
+        reasons.append("census_report_lines_moved")
+
+    def delta_of(x, y):
+        mx = re.match(r"^\w+=(\d+)\b", x)
+        my = re.match(r"^\w+=(\d+)\b", y)
+        return (int(my.group(1)) - int(mx.group(1))) if (mx and my) else None
     for x, y in moved:
+        d = delta_of(x, y)
         if x.startswith("tokens_outside_the_two_tables="):
             notes.append("outside_tokens=%s -> %s" % (x.split("=", 1)[1], y.split("=", 1)[1]))
-        elif not x.startswith("section_2.1_rows_at_ref="):
+            if d != dout:
+                reasons.append("outside_tokens_moved_by_%s_want_%d" % (d, dout))
+        elif x.startswith("section_2.1_rows_at_ref="):
+            notes.append("census_history=%s -> %s" % (x.split("=", 1)[1], y.split("=", 1)[1]))
+            if d != drows:
+                reasons.append("history_rows_census_moved_by_%s_want_%d" % (d, drows))
+        else:
             reasons.append("requirement_census_moved:%s -> %s" % (x, y))
-    notes.append("census_history=%s" % "; ".join("%s -> %s" % (x.split("=")[1], y.split("=")[1])
-                                                for x, y in moved
-                                                if x.startswith("section_2.1_rows_at_ref=")))
     rb = reach_census(top, base)
     rr = reach_census(top, ref)
     notes.append("prev_unit_base=%s prev_unit_ref=%s" % ("|".join(rb), "|".join(rr)))
@@ -248,25 +283,26 @@ MUTANTS = {
 }
 
 
-def selftest(top, ref, base, prose, table, hist_row):
+def selftest(top, ref, base, prose, table, hist_row, mode="insert", drows=1, dout=1):
     base_text = show(top, base, MATRIX_REL)
-    exp = expected_text(base_text, prose, table, hist_row)
+    exp = expected_text(base_text, prose, table, hist_row, mode)
     head = show(top, ref, MATRIX_REL)
     if exp is None or head != exp:
-        print("SELFTEST=RED reason=head_is_not_the_expected_reconstruction")
+        print("SELFTEST=RED reason=head_is_not_the_expected_reconstruction mode=%s" % mode)
         return 1
     caught = {}
     for name, fn in sorted(MUTANTS.items()):
         if name == "own_row_cites_hex":
             mut_row = [hist_row[0] + " `deadbeefcafe`"]
-            mut_text = expected_text(base_text, prose, table, mut_row)
-            reasons, _ = evaluate_from_text(top, base, exp, mut_text, prose, table, mut_row)
+            mut_text = expected_text(base_text, prose, table, mut_row, mode)
+            reasons, _ = evaluate_from_text(top, base, exp, mut_text, prose, table, mut_row, mode)
         elif name == "path_out_of_scope":
             reasons, _ = evaluate(top, ref, base, prose, table, hist_row,
-                                  [MATRIX_REL, "src/cubi/planted.py"])
+                                  [MATRIX_REL, "src/cubi/planted.py"], False, mode, drows, dout)
         else:
             mut = fn(head.split("\n"))
-            reasons, _ = evaluate_from_text(top, base, exp, "\n".join(mut), prose, table, hist_row)
+            reasons, _ = evaluate_from_text(top, base, exp, "\n".join(mut), prose, table, hist_row,
+                                            mode)
         caught[name] = bool(reasons)
         print("  mutant %-24s guard_fired=%-5s %s" % (name, caught[name],
               sorted({r.split(":")[0] for r in reasons})[:3]))
@@ -277,14 +313,14 @@ def selftest(top, ref, base, prose, table, hist_row):
     return 0 if not uncaught else 1
 
 
-def evaluate_from_text(top, base, good_text, mut_text, prose, table, hist_row):
+def evaluate_from_text(top, base, good_text, mut_text, prose, table, hist_row, mode="insert"):
     """Run the guards against a candidate matrix text instead of a ref."""
     reasons = []
     base_lines = show(top, base, MATRIX_REL).split("\n")
     head_lines = mut_text.split("\n")
     if mut_text != good_text:
         reasons.append("matrix_not_equal_to_reconstruction")
-        reasons.extend(classify_diff(base_lines, head_lines, prose, table, hist_row))
+        reasons.extend(classify_diff(base_lines, head_lines, prose, table, hist_row, mode))
     b_req = [l for l in base_lines if l.startswith("|") and len(cells(l)) == 6]
     h_req = [l for l in head_lines if l.startswith("|") and len(cells(l)) == 6]
     if b_req != h_req:
@@ -292,7 +328,7 @@ def evaluate_from_text(top, base, good_text, mut_text, prose, table, hist_row):
     b_hist = [l for l in base_lines if l.startswith("|") and len(cells(l)) == 4]
     h_hist = [l for l in head_lines if l.startswith("|") and len(cells(l)) == 4]
     tmp = list(h_hist)
-    if hist_row[0] in tmp:
+    if hist_row[0] in tmp and mode != "replace":
         tmp.remove(hist_row[0])
     if tmp != b_hist:
         reasons.append("history_rows_changed_beyond_the_insertion")
@@ -320,8 +356,14 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--ref", default="HEAD")
     ap.add_argument("--base", default="274d1f50cc")
+    ap.add_argument("--mode", choices=("insert", "replace"), default="insert",
+                    help="replace = a follow-up that swaps the existing section 2.4 block")
+    ap.add_argument("--delta-rows", default="1", help="section 2.1 history rows the insert adds")
+    ap.add_argument("--delta-outside", default="1",
+                    help="hex tokens outside the two tables the insert adds")
     ap.add_argument("--selftest", action="store_true")
     args = ap.parse_args()
+    drows, dout = int(args.delta_rows), int(args.delta_outside)
     top = repo()
     prose = bundle_file("section-24-prose.md")
     table = bundle_file("rowpointer-summary.md")
@@ -332,9 +374,12 @@ def main():
     r = subprocess.run(["git", "diff", "--name-only", "%s..%s" % (args.base, args.ref)],
                        capture_output=True, text=True)
     changed = [l for l in (r.stdout or "").split("\n") if l.strip()]
+    print("mode=%s delta_rows=%d delta_outside=%d base=%s ref=%s" % (args.mode, drows, dout,
+                                                                    args.base[:11], args.ref))
     if args.selftest:
-        return selftest(top, args.ref, args.base, prose, table, hist_row)
-    reasons, notes = evaluate(top, args.ref, args.base, prose, table, hist_row, changed)
+        return selftest(top, args.ref, args.base, prose, table, hist_row, args.mode, drows, dout)
+    reasons, notes = evaluate(top, args.ref, args.base, prose, table, hist_row, changed, False,
+                              args.mode, drows, dout)
     for n in notes:
         print("  note %s" % n)
     for x in reasons:
