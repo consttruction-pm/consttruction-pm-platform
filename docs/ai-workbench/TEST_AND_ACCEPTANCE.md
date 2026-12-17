@@ -285,9 +285,14 @@ duration guard. The untouched block is also replayed against four states it must
 summary line, a differing pair, a non-zero leg exit) and one it must pass, with the `PASS` line required to quote
 the tallies and durations read back from the finished run's own log. That proof no longer depends on this host:
 `apps/web/e2e/ram-instrument.test.mjs` execs both instruments from `npm test`, so the web CI job on
-GitHub-hosted `ubuntu-latest` fails unless every assertion line is recorded as PASS, and a scoped workflow
-(`.github/workflows/assistant-ram-instrument.yml`) additionally runs the Windows read path on
-`windows-latest`. No hosted runner claims the local resource gate: the instruments print
+GitHub-hosted `ubuntu-latest` fails unless every assertion line is recorded as PASS. The same wrapper re-reads the
+bundle's threshold disclosure (`assistant-ram-threshold-disclosure.md`) and requires every quoted block to appear in
+an archived run log, with a planted tally change proved to break that check, so a hosted runner can catch a quote
+that was written rather than measured. A scoped workflow
+(`.github/workflows/assistant-ram-instrument.yml`) is authored to add the Windows read path on
+`windows-latest`; it is not delivered yet, because the token on this machine is an OAuth App token without the
+`workflow` scope and GitHub rejects any commit that adds a workflow file. No hosted runner claims the local resource
+gate: the instruments print
 `LOCAL_RESOURCE_GATE=not_proven_here`, because the free-RAM grant that funded this gate is a property of the
 instrumented machine.
 

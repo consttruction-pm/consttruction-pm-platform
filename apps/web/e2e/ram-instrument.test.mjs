@@ -9,9 +9,13 @@
 // The two Windows-only host-read assertions are recorded as SKIP off a Windows runner and are deliberately not
 // part of the required set; the free-RAM grant that funded the real gate is a property of the instrumented host,
 // which the instrument itself prints as LOCAL_RESOURCE_GATE=not_proven_here.
+//
+// A third test reads the bundle's threshold disclosure and requires every quoted block to appear in the archived
+// logs. That is the one check this file owns rather than delegates, and it is why a runner that never saw the host
+// can still catch a quote that was written rather than measured.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
@@ -90,4 +94,40 @@ test("the shell-side RAM controls run their replays and both single-guard mutant
     assert.ok(text.includes(marker), `controls did not record ${marker}`);
   }
   console.log(`RAM_CONTROLS platform=${process.platform} verdict=PASS log=${out}`);
+});
+
+const walkFiles = (dir) =>
+  readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
+    e.isDirectory() ? walkFiles(path.join(dir, e.name)) : [path.join(dir, e.name)]);
+
+// Every indented block in the disclosure is a line copied out of a run log, so it has to be findable there
+// byte-for-byte. The haystack is deliberately limited to logs/: the same strings also occur inside the scripts
+// that produce them, and matching those would certify a quote the instrument never printed.
+const fencedLines = (md) =>
+  [...md.matchAll(/```[^\n]*\n([\s\S]*?)```/g)]
+    .flatMap((m) => m[1].split("\n"))
+    .map((l) => l.replace(/\r$/, ""))
+    .filter((l) => l.trim().length > 0);
+
+test("the RAM disclosure quotes only lines its own archived logs contain", () => {
+  const mdPath = path.join(BUNDLE, "assistant-ram-threshold-disclosure.md");
+  assert.ok(existsSync(mdPath), "the disclosure document is missing from the bundle");
+  const logs = walkFiles(path.join(BUNDLE, "logs"));
+  assert.ok(logs.length > 0, "the bundle ships no logs, so a quote check here would be vacuous");
+  const hay = logs.map((f) => readFileSync(f, "utf8")).join("\n");
+  const md = readFileSync(mdPath, "utf8");
+  const quotes = fencedLines(md);
+  assert.ok(quotes.length >= 10, `only ${quotes.length} quoted lines extracted - the block scan is not working`);
+  const missing = quotes.filter((q) => !hay.includes(q));
+  assert.deepEqual(missing, [], `quoted lines absent from any archived log: ${missing.join(" | ").slice(0, 600)}`);
+
+  // Negative control: a tally edited in the prose must stop matching the log. Without this, an over-broad
+  // haystack or a broken block scan would pass a fabricated quote exactly as happily as a real one.
+  const mutated = md.replace("78 passed, 188 skipped", "79 passed, 188 skipped");
+  assert.notEqual(mutated, md, "the planted mismatch did not change the disclosure");
+  const planted = fencedLines(mutated).filter((q) => !hay.includes(q));
+  assert.ok(planted.length >= 1, "the planted tally mismatch slipped through the quote check");
+  console.log(
+    `DISCLOSURE_QUOTES quoted=${quotes.length} missing=0 control=planted_mismatch_detected(${planted.length}) logs=${logs.length}`,
+  );
 });
