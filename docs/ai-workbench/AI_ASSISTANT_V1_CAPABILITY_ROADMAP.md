@@ -385,7 +385,11 @@ of 14 in `apps/web/e2e/projects-scenario-e2e.mjs`). At the current main tip
 `9befc3418` the same file passes 7/7, so #2478 already repaired it; this slice
 touches none of its inputs.
 
-**Next capability by the approved priority:** P2 `coordinate_team_tasks` (read-only first slice over the canonical Enterprise task register). Its three predecessors in Stage 4 are recorded below, each with the head its gate measured.
+**Next capability by the approved priority:** none is left un-wired in the section 3 table —
+`coordinate_team_tasks` closes its last row, so the four Stage-4 records below each carry the head
+their own gate measured. What is open is no longer a capability id but the boundaries those records
+name: the write side of the section 3 read-only boundary, the browser/runtime evidence of
+section 6 item 8, and the deployment-side gaps recorded under Table E.
 
 ## Delivery record — `identify_project_risks` (2026-12-16)
 
@@ -483,3 +487,70 @@ files, none under `src/` or `tests/`.
   `c74a969f4` and on the tested head. Re-runs continue until the anonymous-pull quota clears; the verdict
   for the landed tree rests on the local whole-repo gate plus this PR's exact-head CI.
 - Status: `WIRED_READ`.
+
+
+## Delivery record — `coordinate_team_tasks` (2026-12-17)
+
+**PR:** #2507 (`feat/ai-assistant-coordinate-team-tasks`), branched from main `d5717a9fd`,
+gate measured on `0684a7d54`, rebased onto main `c8e4f76e0` as `67a24dbbf` (the upstream delta is
+docs-only; `git diff 0684a7d54 67a24dbbf -- src tests` is empty, so the gate surface is byte-identical
+and 167 focused/architecture tests were re-run green on the landed head), squash `a0a7e6445`,
+merged 2026-12-17T02:17:38Z.
+
+- Tools: `team.task_read`, `team.briefing_prepare`, `team.collaboration_roster` — all
+  `project.read`, all composed once through `build_ai_action_tools` and exposed on all three
+  surfaces: the preview runtime (49 tools measured), the stdio connector (47 registrations
+  measured, 44 discoverable by a `write`-level member) and the deployed Postgres runtime. This is
+  the first capability family to reach the deployed runtime since the risk surface, and the reason
+  is a measured property of the stores, not a choice: both Enterprise task repository constructors
+  only hold a connection, and the schema arrives with the migration registry, so neither hits the
+  CB-15 composition-time-DDL shape that keeps `compliance.*` and `procurement.*` absent there.
+- The derivation lives in `team_coordination.py`: pure functions over the canonical
+  `EnterpriseTask` vocabulary, no SQL, no writes, and every claim attributable to a published rule.
+  Ten derivation rules `TEAM-B1`…`TEAM-B10` and five follow-up rules `TEAM-P1`…`TEAM-P5` are
+  published under `rules_version = coordinate-team-tasks-rules-v1`; an answer cites the rule ids it
+  used, and the architecture contract asserts both surfaces carry the ids.
+- Acceptance boundary from §3 item 3 ("begin read-only"), enforced as refusals rather than prose: a
+  payload naming a write verb (`assign_to`, `notify`, `schedule_meeting`, `complete_task`) is refused
+  as `TEAM_TASK_WRITE_FIELD_UNSUPPORTED` before the register is read — proved by a store spy that
+  records zero calls — and every follow-up carries `execution: "not-executed"` plus the permission
+  and canonical gate it would need. `writes: "none"` is measurable: rows, revisions and audit events
+  are identical after all three tools run.
+- Three honesty instruments, each with a planted negative control so a passing verdict means
+  something: a page probe (`limit + 1`) turns a full page into `TASK_POPULATION_MAY_BE_TRUNCATED`
+  and removes the census claim; bounded dependency reads (cap 40, tenant-scoped) resolve a blocker
+  that fell outside the page and leave a cross-project dependency unresolved rather than half-quoted;
+  the roster is read from the single writer of project grants and reports three states
+  (`roster-read` / `roster-not-composed` / `roster-read-failed`), so an account outside the roster is
+  named only when a roster was actually read.
+- Two things the register does not have are named rather than invented: task rows carry no
+  `project_revision`, so provenance publishes `task_register_is_revision_scoped: false` and echoes
+  the caller's revision without filtering on it; and `EnterpriseTaskReferenceType` has no issue
+  member, so an "issue resolution" line is answered from each task's stored `completed_at` and the
+  missing link is reported.
+- Two defects in this unit's own code that its tests found and fixed while being written: a blocked
+  task whose dependency chain was never read was being reported as having *no visible cause*
+  (TEAM-B6 over-claiming — the claim now requires the chain to have been read, and a read chain with
+  no open dependency still reports it), and the team-assignment gap cited `TEAM-B9` (roster) instead
+  of `TEAM-B8` (ownership).
+- Tests: `tests/test_team_coordination.py` (64) and `tests/test_ai_action_team_tools.py` (59) —
+  refusals, windows, truncation honesty, dependency closure, roster integrity, scope and identity,
+  end-to-end against the real SQLite register and the real collaboration store, and read-back
+  digests with the planted drift on both sides. `tests/architecture/test_ai_action_tool_contracts.py`
+  gains the both-surfaces assertion for the three ids.
+- Evidence on `0684a7d54`: 10 disjoint chunks (9 x 55 + 23 files) over 518 scope files, every
+  `CHUNK_i_exit=0`, 6604 passed / 63 skipped / 0 failed / 0 errors / 17 subtests recomputed from the
+  markers (70.7 min wall), `GATE_VERDICT=GREEN`; `COVERAGE_PROOF=PASS` on
+  pytest node ids (6667 collected, zero overlap, zero missing, per-chunk collected == passed + skipped)
+  with a planted-withhold control reporting FAIL (366 ids missing); all 63 skips reconciled to
+  named DSN-absent reasons across 22 files; mutation control 6/6 with byte-identical restoration.
+- Landing proof on `a0a7e6445` (parent `fb920a7ae`, branch head `67a24dbbf`): all 14 files byte-identical
+  between main and the tested branch head, the landed file set is exactly those 14, main's tree equals
+  the `merge-tree` prediction, and the squash leaves the branch a non-ancestor. The same checks run
+  against the pre-merge tip fail on three of four, so the verdict is capable of failing.
+- Exact-head CI on `67a24dbbf`: `test (3.11)` 11m14s, `test (3.12)` 15m47s, `test (3.13)` 20m33s,
+  `postgres` and the four `typecheck (apps/*)` jobs all pass; the only red checks are the two Vercel
+  deployment contexts that were already failing on main before this unit.
+- Status: `WIRED_READ`. Not `LIVE_VERIFIED`: §6 item 8 (browser evidence for the assistant surface)
+  is still open for this and for every capability in Stage 4, and no DSN was pointed at the Postgres
+  instance another delivery line is using on port 5433.
