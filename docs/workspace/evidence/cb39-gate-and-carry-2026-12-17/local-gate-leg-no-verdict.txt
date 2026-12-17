@@ -1,0 +1,5 @@
+CB-39 local pytest leg: NO VERDICT (not a red, not a pass)
+head=ba7632f4cf90ce13f805c1d63fcceb220631c5ba
+log bytes=0
+marker exists=false
+see cb39-suite-launched-superseded-no-verdict.json

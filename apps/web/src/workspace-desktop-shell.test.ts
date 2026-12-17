@@ -1574,14 +1574,15 @@ test("Help's Edit flyouts and Tools/Project rows carry their documented letters 
   assert.equal(item("tools", "tools.schedule")?.accessKey, "s");
   assert.equal(item("tools", "tools.schedule")?.command, "tools.run-schedule");
   assert.equal(item("tools", "tools.search")?.accessKey, "e", "search no longer claims Help's Schedule letter");
-  for (const [id, letter, target] of [
-    ["tools.monitor-thresholds", "m", "thresholds"],
-  ] as const) {
-    const row = item("tools", id);
-    assert.equal(row?.accessKey, letter, `${id} answers Help's Alt+T, ${letter.toUpperCase()}`);
-    assert.equal(row?.window, target, `${id} opens the canonical ${target} window`);
-    assert.equal(row?.disabledReason, undefined);
-  }
+  // Help v26 printed p.103 of 187 gives Tools > Monitor Thresholds a dialog box of its own ("Use the
+  // Monitor Thresholds dialog box to monitor all of the open project's thresholds at once"), so this
+  // row stops being a window switch to the register: the register is a destination, the dialog runs
+  // the batch. Help's Alt+T, M letter is unchanged by that.
+  const monitorThresholdsRow = item("tools", "tools.monitor-thresholds");
+  assert.equal(monitorThresholdsRow?.accessKey, "m", "tools.monitor-thresholds answers Help's Alt+T, M");
+  assert.equal(monitorThresholdsRow?.command, "dialog.monitor-thresholds");
+  assert.equal(monitorThresholdsRow?.window, undefined, "the dialog is Help's own window, not the register");
+  assert.equal(monitorThresholdsRow?.disabledReason, undefined);
 
   // Help v26 Ch.6 names the Issue Navigator as a window of its own ("Choose Tools, Issue
   // Navigator", then "Select the issue you want to review"), and CUBI now ships it over

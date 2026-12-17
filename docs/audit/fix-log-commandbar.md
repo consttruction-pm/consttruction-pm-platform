@@ -2790,3 +2790,110 @@ with the same cause and owner named.
   bundle, no e2e harness, no evidence directory and no session artefact; the log on disk carries one pre-flight
   block and `chain_exit=0`, and the JSON report agrees with it on every count. Both artefacts postdate that
   read, so the green run stands on them and this entry does not claim to have explained the read itself.
+
+## CB-42 — the register still recited CB-19's absences, and the keyboard matrix turned out not to be regenerable (2026-12-17)
+
+The owner named this review next, and the box was still gated: free physical memory measured 1.8 GB against the 2 500 MB
+witness floor, with `cb39-suite-launcher.mjs` owning the queue, so the unit was built as the static half —
+re-measure CB-19's two print-letter rows, correct them from measurement, and leave no browser claim in the row that
+a merged witness does not already carry.
+
+**What CB-19 wrote and the tree outgrew.** `ENG-KEY-K004` (File > Page Setup, `Alt-F, U`) reads VERIFIED and its
+`divergence` field still recites, from the 2026-12-11 cascade on `edcd33637`, that *"18 control nodes contain no
+scaling, header, footer, Options tab or printer control (S3)"*. That sentence was honest on its own head. Since then
+CB-29 (`eaa91b13d`), CB-30 (`f03b9526e` / `e99cd6407`) and CB-31 (`b5d7692d8`) merged the scaling tab, both band tabs
+and the Options tab. The row therefore understated the shipped dialog while carrying a VERIFIED verdict — CB-33's
+drift class pointing the other way: not an overstated gap but an understated parity.
+
+**Measured, on `70f900421`, by an instrument rather than by reading.** `docs/qa/tools/v26-help-parity-audit/print-letters-drift-census.mjs`
+parses the sentence out of the committed row, re-reads the served sources and demands a merged browser witness per
+filled control. It reports `PAGE_SETUP_TABS = ["page","margins","header","footer","options"]`,
+`PAGE_SETUP_SCALING_MODES = ["percent","fit-pages","fit-timescale"]`,
+`PAGE_SETUP_INCLUDE_ON = ["all-pages","first-page","last-page"]`, **32 dialog hooks** (literal `data-page-setup-*`
+attributes *and* `.dataset.pageSetup*` assignments — CB-41's harness parity work is why both forms are collected) and
+**50 `pageSetup*` identifiers**, and it refuses to print anything when a vocabulary stops being a literal array, when
+fewer than 20 hooks or 40 identifiers turn up, or when a witness artifact carries no full 40-char `testedCodeSha`.
+Result: **DRIFT-COUNT 4/5; survivors: printer**. Each filled control is backed by a scenario whose *own title* names
+it, not by its unit's headline count — CB-29 `page-setup-v26-2026-12-13` sha=eaa91b13d, 9 scenarios, scaling=3;
+CB-30 `page-setup-v26-2026-12-14` sha=f03b9526e, 14 scenarios, header=4 footer=4 (the printed PDFs are beside the
+JSON); CB-31 `page-setup-v26-2026-12-14-options` sha=b5d7692d8, 19 scenarios, options=1. The instrument was checked in
+both directions: on a copy of the pre-fix register it prints `K004 recites the sentence: true` and exits 1 under
+`CB42_ASSERT_RESOLVED=1`, and on the corrected register it exits 0 with `CENSUS-GREEN`, so it survives this unit as a
+regression guard instead of being thrown away with the finding.
+
+**K005 was not a false claim, but its citations had rotted.** The row's verdict stays BLOCKED/`DOCUMENTED DIVERGENCE`:
+Help's Print Setup asks the user to "select a printer and define printer properties" (`pages.txt:2766-2770`) and CUBI
+delegates that sheet to the browser. CB-42 re-counted the delegation instead of inheriting it: `apps/web/src` names
+"printer" **10** times, four inside `*.test.ts` modules and the other six as prose (four comments, the tooltip at
+`workspace-toolbar-registry.ts:366`, the dialog note at `workspace-dialogs.ts:3529`), while `printerName` /
+`selectPrinter` score **0** and `src/construction_pm` scores **0** — there is still nothing a CUBI printer chooser
+could list. The stale anchors were replaced and each replacement was re-read against the file it names: shell.ts
+`735 → 814` for S, `1066-1077 → 1173-1184` for the row, `729 → 808` and `1058-1065 → 1164-1171` for U, `745 → 824`
+and `747 → 826` for the neighbouring rows, toolbar-registry `334-336 → 356-366`, command-help `142-144 → 144-148`, and
+the dialog/page-setup references `2549-2586 → 3431-3500` + `3578-3585`, `17-42 → 45-49` + `78` + `87` + `134-136` +
+`504` + `531`, `104-126 → 807-830`. Eighteen such claims were verified by reading the cited lines (each contains the
+thing the row says it contains — e.g. 504 is `export const PAGE_SETUP_TABS = [...]`, 87 is
+`PAGE_SETUP_MARGIN_LIMITS`, 3529 is the "CUBI prints through the browser" note), and the per-line reading is committed in
+`docs/workspace/evidence/cb42-print-letters-drift-2026-12-17/anchor-verify.txt`.
+
+**The defect this unit found about its own tooling.** The correction belongs in `build-key-matrix.mjs`, which holds the
+`ROW_DISPOSITIONS` prose the register is emitted from — so the generator was edited and run. The run rewrote all 136
+rows: the deliverable went 180 181 → 148 658 bytes (the `.md` 61 944 → 54 869) and 73 of them came out FAILED, 64 with
+`MENU_NOT_RENDERED`, where the committed register carries no FAILED row at all. The cause is `ARTIFACT_ROOT = apps/web/e2e/artifacts`, whose
+`stage*/en-cascades.json` probe outputs are untracked (`git ls-files apps/web/e2e/artifacts` = 0) while the committed
+header cites stage41, which no worktree on this box holds - so `stageCandidates()` silently falls back to whatever
+older stage the machine still has, and this tree had one: `stage23c`, 6 cascades over 107 menu items. Both files were restored with `git restore` before anything was committed, and
+the finding is recorded in the audit README's reproduce section: **the committed keyboard matrix cannot be
+regenerated from a checkout, and a blind re-run of the generator must not be used to "refresh" it.** The row fix was
+then applied twice by identical anchors — 10 into the generator's dispositions (so a tree that does hold the
+artifacts emits the corrected rows) and 10 into the emitted `.tsv` (so the register a reviewer reads today is
+correct) — each anchor required to hit exactly once, `hits=1/1/1/1/1/1/1/1/1/1` in both files with an identical
++1 898-byte delta, plus a +152-byte exactness pass on the printer sentence in both. `git diff` moves exactly two row
+lines, and the 136 rows still carry 15 tab-separated fields each.
+
+**What did not move, deliberately.** No status, no divergence code, no tally: the matrix header's `VERIFIED = 95,
+BLOCKED = 12, DOCUMENTED DIVERGENCE = 29` and the divergence-class counts are unchanged, because CB-42 corrects the
+*prose* of two rows that were already scored in the right direction — it does not re-verdict anything. The `.md`
+received one provenance line and no table change, for the measured reason above (it clips `cubi_impl` to 110
+characters and the divergence label to 30, so none of the corrected substrings is rendered; the superseded anchors
+grep to 0 there). The tally was re-measured after the edits rather than trusted: 136 rows, VERIFIED 95 / BLOCKED 12 /
+DOCUMENTED DIVERGENCE 29, identical to the committed header. Raw readings live in
+`docs/workspace/evidence/cb42-print-letters-drift-2026-12-17/`. No new browser witness is claimed: this unit's
+evidence basis is the three merged page-setup cascades cited above, which is what the charter allows a docs-only
+correction to rest on, and K004's own `edcd33637` probe citation stays intact so the original witness is still
+attributable.
+
+**The red CI on this PR is not this PR.** `ConstructionPM CI` failed `test (3.11)`, `test (3.12)` and `test (3.13)` in
+the *Initialize containers* step, before any pytest ran: `Docker pull failed with exit code 1`, from `429 Too Many
+Requests` on `https://auth.docker.io/token` while resolving `docker.io/library/postgres:16` in two runners and
+`authentication required - incorrect username or password` in the third. The same three jobs fail the same way on
+`main` at `70f900421` (run 49896809242, 2026-12-16T20:26Z) — this branch's own base — and the diff carries no `src/`,
+no `apps/` and no test path. Recorded rather than waved through, because a docs PR is exactly where an infrastructure
+red tends to get ignored.
+
+## CB-39 — Tools > Monitor Thresholds reads the live register and runs a real batch
+
+**Unit**: line 5 (command bar / toolbar parity), Help v26 authority: engineering-v26 printed p.103 of 187 (`pages.txt:33364-33375`) for the dialog box and its five controls, and "To monitor all thresholds at once" on printed pp.46-47 of 61 (`pages.txt:16862-16880`, footers at `:16872` and `:16927`). The earlier draft cite `17169-17198` was unrelated risk text and is gone; every coordinate here was resolved against the corpus at HEAD by `cb39-cite-resolver.mjs`.
+
+**Shipped**: `dialog.monitor-thresholds` reaches a real dialog box (`workspace-monitor-thresholds.ts` +282, its markup in `workspace-dialogs.ts` +123, wiring in `main.ts`/`workspace-desktop-shell.ts`/`workspace-toolbar-registry.ts`). The register is read on open, active and disabled rows are counted in both locales, the draft survives a reload, and Monitor fans out through the existing `POST /api/projects/{pid}/thresholds/{tid}/monitor` contract - one immutable run per active threshold, fail-isolated so one refusal cannot hide the rest.
+
+- **Witness (run 6, 2026-12-16T18:10:51Z, head b96c379cbff89cd302d9c6b022182c7625accca4)**: `apps/web/e2e/monitor-thresholds-v26.mjs` under the served preview shell - passed 15, failed 0, monitorPosts 7, writes 17, exceptions 0, console errors 0, 5xx 0, dirty 0, duplicateFrames 1; evidence `docs/workspace/evidence/monitor-thresholds-v26-2026-12-16/` (13 files, `monitor-thresholds-v26.json`).
+
+**What the five earlier attempts measured** (each fixed at the source, none by relaxing a bar): run 1 died on the harness concatenating a descendant selector without a space, so `document.querySelector` never matched inside the dialog - fixed in `0c29aebfc`, and `harness-selectors.test.mjs` now scans all 128 harnesses for that class with planted negative controls. Run 2 was refused by the RAM precondition at 2.11 GB free and never launched. Run 3 was red because the settle predicate accepted the un-landed first paint (`loading markup is shown` matches P6's own caption, and the renderer marks busy only on submit) - settle now requires a painted row count, bilingual so the fa render cannot be misread (`ac19df1c3`). Runs 4 and 5 timed out on two genuine product defects: `main.ts` never passed `monitorThresholds` into the dialog options literal (`3bc8f3ea0`), and `renderDesktopDialogs` never forwarded it through its hand-enumerated derivation (`b96c379cb`). 2,411 unit tests stayed green through both because they feed `optionsInput` by hand - which is why `workspace-dialog-open-state.test.ts` now asserts, per family, that state is both **passed** in `main.ts` and **forwarded** in the shell for all nine dialog families, with negative controls so the predicate cannot go vacuous.
+
+**Gate**: `origin/main` `59a3d1a29` merged into the branch as `ba7632f4c`, then `origin/main` `70f900421` as `19477d507`; neither merge touched a served file - `apps/web` is `049aa634abb705000f4d4d20a53775eeade8e738` on the witnessed head, on both merges and on the landed main `d5717a9fd`, which is why run 6 describes the shipped tree and no second browser session was paid for (`cb39-carry-proof.mjs`; its negative control is `3bc8f3ea0`, the parent commit, which it reports as `MOVED` with exit 1). The full-suite gate is the repository's own CI on the final tree: `test (3.11)` 9669 passed / 25 skipped / 0 failed in 822.95 s, `test (3.12)` the same in 721.51 s, `test (3.13)` the same in 632.86 s (run 49932219972) and `web` 2412 + 16 + 3 = 2431 tests / 2431 pass / 0 fail / 0 skipped (run 49932220093); GitHub ran those against merge ref `b78b0c6`, whose tree equals `19477d507` exactly, and `git merge-tree --write-tree` had predicted the same tree before the merge was made. The branch adds 12 files, **0 of them `.py`**, so the python legs cannot move with it; the 25 skips are main's DSN-dependent database tests, identical on all three legs. Two local attempts at the same leg through a detached watcher returned **no verdict** (0-byte log, no `.done` marker, pid gone - the `0xC0000409` detached-grandchild fault CB-37 documents), recorded as `no-verdict` in `docs/workspace/evidence/cb39-gate-and-carry-2026-12-17/local-gate-leg-no-verdict.txt` rather than counted as a pass. Every `file:line` and Help coordinate in the register row was re-read from the landed tree by `cb39-row-cites.mjs` (16 checks green, 3/3 planted falsifications caught), and the same run against `731b51630` goes red with `workspace-monitor-thresholds.ts` unreadable, 127 harness files instead of 128 and 8 dialog families instead of 9 - the unit's delta, counted.
+
+**Register row**: `monitor-thresholds-v26` is recorded as **PARTIAL** (inserted at body index 52 of `docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv`, 15 pass / 0 fail) - not because a scenario failed, but because Help's date window cannot reach the engine: the shipped monitor endpoint accepts no date arguments (`project_lifecycle_routes.py:6183` → `threshold_application.py:230`), so `windowCarriedToServer` is reported as false in the artifact instead of claimed, and the From/To fields are drawn with that reason visible. Layers 2-3 of `cb39-plan.md` are backend work outside line 5's declared scope.
+
+**DOCUMENTED DIVERGENCE**: Help says the batch monitors "all thresholds"; the engine raises `THRESHOLD_INACTIVE` for disabled rows (`threshold_application.py:246-247`), so the dialog counts them in `refusedInactive` and says so rather than dropping them silently (`workspace-monitor-thresholds.ts:126`).
+
+**Landed**: code PR #2499 squash-merged into main as `d5717a9fd7ff4624c0b827f486c822f9ce29eb65` (main was `731b51630`). Landing proof: the landed diff is exactly the branch's 12 files (`diff --name-only 731b51630 d5717a9fd` == the PR file set) and all 12 blobs are byte-identical between `19477d507` and `d5717a9fd`; the same comparison against `731b51630` reports them as changed, so the identity reading is not vacuous.
+
+**Ledger drift this merge caused, and repaired here**: `node docs/qa/tools/v26-help-parity-audit/build-toolbar-parity.mjs --check`
+went red on landed main with exactly one drifted row, and the cause was this unit rather than the instrument: row 76
+(`Tools > Monitor Thresholds`, corpus index 5927) had been curated while no command existed, so its implementation columns
+were empty, while the landed registry now emits `tools.monitor-thresholds` with label `Monitor Thresholds`, family `tools`,
+action `run:dialog.monitor-thresholds`, availability `always`. The generator's own output was committed for that one row
+(`help-toolbar-parity.tsv` numstat 1/1, every other line byte-identical); the verdict column stays `MATCH` from
+`toolbar-verdicts.tsv`, and this repair changes no status in the keyboard register or the coverage matrix, which still
+report 974 Help topics.

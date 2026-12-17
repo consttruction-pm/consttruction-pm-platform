@@ -79,6 +79,14 @@ import {
   defaultLevelResourcesDraft,
   type LevelResourcesDialogState,
 } from "./workspace-level-resources.js";
+
+import {
+  defaultMonitorThresholdsDraft,
+  splitMonitorTargets,
+  MONITOR_THRESHOLD_FORM_FIELDS,
+  type MonitorThresholdsDialogState,
+} from "./workspace-monitor-thresholds.js";
+
 import {
   defaultSummarizeDraft,
   summarizeLastRunOn,
@@ -319,6 +327,8 @@ export type DialogOptions = {
    * catalogue read, so the dialog renders engine defaults until it arrives.
    */
   levelResources?: LevelResourcesDialogState | null;
+  /** Tools > Monitor Thresholds (Help printed p.103 of 187); null means the register was never read. */
+  monitorThresholds?: MonitorThresholdsDialogState | null;
   /**
    * File > Select Project Portfolio state over the session's stored choice
    * (`cubi-portfolio-selection.v1`). Absent means the dialog has never been opened
@@ -3176,6 +3186,118 @@ const CHART_BOX_FIELD_LABELS: Record<WbsChartBoxField, [string, string]> = {
  * change the displayed information, choose View, Chart Box Template, then an information
  * type" — the palette is the data the product has, never a list of names it cannot draw.
  */
+/**
+ * Tools > Monitor Thresholds. Help v26 engineering-v26 printed p.103 of 187 (corpus
+ * pages.txt:33364-33375) names five controls and this window renders exactly those: the choice
+ * between the original monitor windows and a new one, the From Date / To Date pair that only the
+ * new choice owns, and Monitor. Nothing else is claimed. The one addition is Reload, because the
+ * readout counts the project's thresholds and a stale count would misstate what Monitor would run.
+ *
+ * The date pair is disabled, not hidden, under the original-windows choice: Help's sentence makes
+ * them the new window's fields, and a reader that keeps their values under the other choice is the
+ * CB-37 class of defect, so `readMonitorThresholdsForm` clears them and this markup reflects the
+ * cleared draft rather than whatever the browser remembers.
+ *
+ * The result block states the ceiling in the user's terms. The shipped monitor contract takes no
+ * date arguments, so a new window describes the batch this client ran instead of an argument the
+ * server received; `windowCarriedToServer` in the stored result is the machine-visible fact the
+ * register row quotes for PARTIAL.
+ */
+export function monitorThresholdsDialogMarkup(optionsInput: DialogOptions): string {
+  const { locale } = optionsInput;
+  const state = optionsInput.monitorThresholds ?? null;
+  const draft = state?.draft ?? defaultMonitorThresholdsDraft();
+  const records = state?.records ?? null;
+  const busy = state?.busy === true;
+  const loading = records === null;
+  const split = records ? splitMonitorTargets(records) : null;
+  const isNew = draft.windowChoice === "new";
+  const radio = (value: "original" | "new", label: { en: string; fa: string }, help: { en: string; fa: string }): string =>
+    `<label class="cp-dialog-row" data-mt-choice="${value}"><span><input type="radio" name="${MONITOR_THRESHOLD_FORM_FIELDS.windowChoice}" value="${value}"${draft.windowChoice === value ? " checked" : ""}${busy ? " disabled" : ""} /> ${esc(t(locale, label.en, label.fa))}</span><span class="cp-dialog-note">${esc(t(locale, help.en, help.fa))}</span></label>`;
+  const dateField = (
+    marker: string,
+    name: string,
+    label: { en: string; fa: string },
+  ): string =>
+    `<label class="cp-dialog-row" data-mt-${marker}><span>${esc(t(locale, label.en, label.fa))}</span><input type="date" name="${name}" value="${esc(isNew ? (marker === "from" ? draft.fromDate : draft.toDate) : "")}"${isNew ? "" : " disabled"}${busy ? " disabled" : ""} /></label>`;
+  const source = split
+    ? t(
+        locale,
+        `${split.active.length} active and ${split.inactive.length} disabled thresholds in the open project.`,
+        `${split.active.length} آستانهٔ فعال و ${split.inactive.length} غیرفعال در پروژهٔ باز وجود دارد.`,
+      )
+    : t(locale, "Loading the project's thresholds…", "در حال خواندن آستانه‌های پروژه…");
+  const result = state?.result ?? null;
+  const outcomeRows = (result?.outcomes ?? [])
+    .map(
+      (row) =>
+        `<tr data-mt-outcome="${esc(row.thresholdId)}"><td>${esc(row.name)}</td><td>${row.ok ? esc(t(locale, "Monitored", "پایش شد")) : esc(t(locale, `Refused: ${row.code ?? "unknown"}`, `رد شد: ${row.code ?? "ناشناخته"}`))}</td><td>${row.run ? esc(row.run.level) : "—"}</td><td>${row.run?.generatedIssueId ? esc(row.run.generatedIssueId) : "—"}</td></tr>`,
+    )
+    .join("");
+  const resultBody = !result
+    ? ""
+    : `<fieldset class="cp-dialog-group" data-mt-result>
+        <legend>${esc(t(locale, "Last monitor run", "آخرین اجرای پایش"))}</legend>
+        <p class="cp-dialog-note" data-mt-tally>${esc(t(locale, `${result.monitored} monitored, ${result.failed} refused, ${result.refusedInactive} disabled and not monitored.`, `${result.monitored} پایش شد، ${result.failed} رد شد، ${result.refusedInactive} غیرفعال بودند و پایش نشد.`))}</p>
+        <p class="cp-dialog-note" data-mt-window>${result.window
+          ? esc(t(locale, `Window run: ${result.window.from} to ${result.window.to}.`, `پنجرهٔ اجرا: از ${result.window.from} تا ${result.window.to}.`))
+          : esc(t(locale, "Original threshold monitor windows.", "پنجره‌های پایش اصلی آستانه‌ها."))}</p>
+        ${result.windowCarriedToServer === false
+          ? `<p class="cp-dialog-note" data-mt-window-ceiling>${esc(t(locale, "The stored monitor contract records a run per threshold and takes no window argument, so the dates above describe this batch rather than a server-side range.", "قرارداد پایش ذخیره‌شده برای هر آستانه یک اجرا ثبت می‌کند و آرگومان پنجره نمی‌گیرد؛ بنابراین تاریخ‌های بالا این دسته را توصیف می‌کنند، نه یک بازه در کار."))}</p>`
+          : ""}
+        <p class="cp-dialog-note" data-mt-levels>${esc(t(locale, `Levels: ${result.levels.normal} normal, ${result.levels.warning} warning, ${result.levels.issue} issue, ${result.levels.unknown} unknown.`, `سطح‌ها: ${result.levels.normal} عادی، ${result.levels.warning} هشدار، ${result.levels.issue} مشکل، ${result.levels.unknown} نامعلوم.`))}</p>
+        ${outcomeRows
+          ? `<table class="cp-dialog-table" data-mt-outcome-table><thead><tr><th>${esc(t(locale, "Threshold", "آستانه"))}</th><th>${esc(t(locale, "Result", "نتیجه"))}</th><th>${esc(t(locale, "Level", "سطح"))}</th><th>${esc(t(locale, "Issue", "مشکل"))}</th></tr></thead><tbody>${outcomeRows}</tbody></table>`
+          : `<p class="cp-dialog-note" data-mt-outcome-empty>${esc(t(locale, "Nothing was monitored. No active threshold was found in the register.", "هیچ آستانه‌ای پایش نشد؛ دفتر هیچ آستانهٔ فعالی ندارد."))}</p>`}
+      </fieldset>`;
+  return shell(
+    locale,
+    "monitor-thresholds",
+    t(locale, "Monitor Thresholds", "پایش آستانه‌ها"),
+    `<p class="cp-dialog-note" data-mt-source>${esc(source)}</p>
+      ${state?.error ? `<p class="cp-dialog-error" data-mt-error>${esc(state.error)}</p>` : ""}
+      <fieldset class="cp-dialog-group" data-mt-window-choice${loading || busy ? " disabled" : ""}>
+        <legend>${esc(t(locale, "Threshold monitor window", "پنجرهٔ پایش آستانه"))}</legend>
+        ${radio("original", { en: "Use original threshold monitor windows", fa: "از پنجره‌های پایش اصلی آستانه‌ها استفاده کن" }, { en: "Choose to monitor all thresholds with their original monitor time windows.", fa: "همهٔ آستانه‌ها با پنجره‌های زمانی پایش اصلی خودشان پایش می‌شوند." })}
+        ${radio("new", { en: "Use new threshold monitor window", fa: "از پنجرهٔ پایش جدید آستانه‌ها استفاده کن" }, { en: "Choose to specify a new time window to monitor all thresholds.", fa: "یک بازهٔ زمانی جدید برای پایش همهٔ آستانه‌ها مشخص می‌کنی." })}
+        ${dateField("from", MONITOR_THRESHOLD_FORM_FIELDS.fromDate, { en: "From Date", fa: "از تاریخ" })}
+        ${dateField("to", MONITOR_THRESHOLD_FORM_FIELDS.toDate, { en: "To Date", fa: "تا تاریخ" })}
+      </fieldset>
+      <div class="cp-dialog-buttons">
+        <button type="submit" class="cp-dialog-primary" name="monitorThresholdsAction" value="monitor"${busy || loading ? " disabled" : ""}>${esc(t(locale, "Monitor", "پایش"))}</button>
+        <button type="submit" name="monitorThresholdsAction" value="reload"${busy ? " disabled" : ""}>${esc(t(locale, "Reload thresholds", "بازخوانی آستانه‌ها"))}</button>
+      </div>
+      ${state?.progress ? `<p class="cp-dialog-note" data-mt-progress>${esc(t(locale, `Monitoring ${state.progress.done} of ${state.progress.total}…`, `پایش ${state.progress.done} از ${state.progress.total}…`))}</p>` : ""}
+      ${resultBody}
+      ${busy ? `<p class="cp-dialog-note" data-mt-busy>${esc(t(locale, "Working…", "در حال کار…"))}</p>` : ""}`,
+  );
+}
+/**
+ * Help's dialog box lists From Date and To Date under "Use new threshold monitor window:"
+ * (pages.txt:33364-33375), so the radio has to enable them where it is clicked; inputs that only
+ * wake up after a button press read as a dead control. The stored draft still folds on submit, as
+ * every dialog family does, and that is what decides what a batch runs - this paints only the
+ * enable state Help describes. Going back to "original" clears both fields here because
+ * readMonitorThresholdsForm drops them in the same situation, so what is painted and what is
+ * stored cannot disagree: the CB-37 class of defect is a remembered value the dialog still shows
+ * after the state has stopped holding it, and that is exactly what a one-sided clear would create.
+ * The radios are inside the fieldset the markup disables while a batch runs, so a change event
+ * cannot reach this mid-write and re-enable anything the render just disabled.
+ */
+export function syncMonitorThresholdsWindow(dialog: HTMLElement): void {
+  const choice = dialog.querySelector<HTMLInputElement>(
+    `input[name="${MONITOR_THRESHOLD_FORM_FIELDS.windowChoice}"]:checked`,
+  )?.value;
+  const isNew = choice === "new";
+  for (const name of [MONITOR_THRESHOLD_FORM_FIELDS.fromDate, MONITOR_THRESHOLD_FORM_FIELDS.toDate]) {
+    const input = dialog.querySelector<HTMLInputElement>(`input[name="${name}"]`);
+    if (!input) return;
+    input.disabled = !isNew;
+    input.setAttribute("aria-disabled", String(!isNew));
+    if (!isNew) input.value = "";
+  }
+}
+
 export function chartBoxTemplateDialogMarkup(optionsInput: DialogOptions): string {
   const { locale } = optionsInput;
   const wbs = optionsInput.presentation.wbs;
@@ -3767,6 +3889,7 @@ export function renderLayoutDialogs(optionsInput: DialogOptions): string {
     codeDictionaryDialogMarkup(optionsInput, "resource-codes"),
     codeDictionaryDialogMarkup(optionsInput, "project-codes"),
     levelResourcesDialogMarkup(optionsInput),
+    monitorThresholdsDialogMarkup(optionsInput),
     summarizeDialogMarkup(optionsInput),
     publishAnnouncementDialogMarkup(optionsInput),
     publishActivityLayoutsDialogMarkup(optionsInput),
