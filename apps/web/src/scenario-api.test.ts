@@ -441,7 +441,9 @@ test("warning ids parse beside their sentences, and a payload without them still
   // and is not a list is a shape the client will not guess past.
   const sentences = [
     "2 source relationship(s) would be removed by this merge (DEC-001).",
-    "No prior-to-merge baseline is marked, so this merge would have no rollback copy in the source project (G57535-02 p.22).",
+    // The address inside the payload is the service's own sentence, reproduced byte for byte because the test asserts
+    // the client passes it through unchanged. So the band that proves it is written beside the line, not in the string.
+    "No prior-to-merge baseline is marked, so this merge would have no rollback copy in the source project (G57535-02 p.22).", // printed page 22 of 61, corpus 15534-15536
   ];
   const withKeys = new FakeTransport();
   withKeys.responses.push(ok({
