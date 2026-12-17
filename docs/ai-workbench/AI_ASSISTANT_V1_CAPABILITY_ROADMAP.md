@@ -385,6 +385,101 @@ of 14 in `apps/web/e2e/projects-scenario-e2e.mjs`). At the current main tip
 `9befc3418` the same file passes 7/7, so #2478 already repaired it; this slice
 touches none of its inputs.
 
-**Next capability by the approved priority:** P1 `identify_project_risks`
-(canonical Risk API/register; observed facts kept separate from inferred
-candidates).
+**Next capability by the approved priority:** P2 `coordinate_team_tasks` (read-only first slice over the canonical Enterprise task register). Its three predecessors in Stage 4 are recorded below, each with the head its gate measured.
+
+## Delivery record — `identify_project_risks` (2026-12-16)
+
+**PR:** #2491 (`feat/ai-assistant-identify-project-risks`), squash `72547d648`,
+merged 2026-12-16 05:19:25Z. Tested head `b860e7258` (this unit + main `586d860c7`).
+
+- Tools: `risk.register_read` and `risk.identify`, both `project.read`, composed once
+  through `build_ai_action_tools` and exposed on the preview runtime and the stdio
+  connector `mcp_server_cli`. The deployed Postgres runtime passes
+  `compliance=None`, `change_claims=None`, `field_operations=None`, `checker=None` —
+  absent, not stubbed, because those stores are SQLite-only and their constructors run
+  DDL on the request-scoped proxy (§4 composition rule, CB-15).
+- Acceptance boundary from §3, enforced as refusals rather than prose: observed facts and
+  inferred candidates are two separate arrays; the nine declared rules `RISK-R1`…`RISK-R9`
+  are published under `rules_version = identify-project-risks-rules-v1`; candidates carry
+  `probability/impact/score/exposure_level = null` with `RISK_RATING_METHOD_REQUIRED`;
+  Monte Carlo refuses with `RISK_MONTE_CARLO_INPUTS_REQUIRED`,
+  `..._DISTRIBUTION_SET_UNAPPROVED`, `..._ENGINE_NOT_COMPOSED`. Exposure is cited from the
+  register's own derivation and pinned by a test that recomputes all 25 cells.
+- The checker is read, never run: the newest **stored** run is opened through `list_runs` →
+  `open_run` with a digest read-back, and degrades to a named absence instead of a stub.
+- Two blockers this gate found in code that is not this unit's, both proved pre-existing on
+  `main` and fixed here: a naive `datetime.now()` fallback in
+  `http/project_checker_routes.py` (which converts a signed-in administrator's session into
+  401 `SESSION_REQUIRED`), and composition-time DDL in the deployed runtime (which makes
+  `get_runtime()` raise for every route). See the PR body for the proof of each.
+- Evidence on `b860e7258`: ten disjoint chunks over 507 files, every `CHUNK_i_exit=0`,
+  **6147 passed / 61 skipped** recomputed from the markers (4177 s), `GATE_VERDICT=GREEN`;
+  `COVERAGE_PROOF=PASS` on node ids (6208 chunk items = 6208 full items, inventory digest
+  `6e59efe30549`); all 61 skips itemized as Postgres DSN guards. An earlier leg on
+  `42ee54d71` recorded 6127 / 61 with the same partition shape.
+- Status: `WIRED_READ`. Not `LIVE_VERIFIED`: §6 item 8 (browser evidence for the assistant
+  surface) is still open, and no DSN was pointed at the Postgres instance another delivery
+  line is using on port 5433.
+
+## Delivery record — `start_training_session` (2026-12-16)
+
+**PR:** #2493 (`feat/ai-assistant-start-training-session`), squash `e4fdeb522`,
+merged 2026-12-16 12:45:47Z.
+
+- Tools: the `coaching.*` surface over the versioned playbook (lessons per skill level) and
+  persisted coaching sessions, with migration step 54 owning the session store.
+- Pre-flight readiness is an internal service first, answering
+  `READY` / `READY_WITH_WARNINGS` / `BLOCKED` for each lesson and activity, and the reference
+  fixtures `CUBI-REF-001/002/003` stay immutable: the guard digests the bundle before and
+  after the answer and reports `bundle_digest_before` / `bundle_digest_after`, with the
+  positive case (stable register) and the negative case (a moved register must disagree)
+  both covered — `tests/test_ai_action_coaching_tools.py`.
+- Read-only against reference data; session progress is the only thing persisted, which is
+  what §3 item 4 asks for.
+- Evidence: the whole-repo chunked gate on the tested head recorded **6347 passed /
+  61 skipped / 0 failed** over 5848 s (97.5 min) with every chunk `exit=0` and
+  `GATE_VERDICT=GREEN`; see the PR body for the chunk table and the partition proof.
+- Status: `WIRED_READ`.
+
+## Delivery record — `compare_contractor_bids` (2026-12-16)
+
+**PR:** #2500 (`feat/ai-assistant-compare-contractor-bids`), tested head `357d4e4c9`
+(this unit + main `59a3d1a29`), squash `70f900421`, merged 2026-12-16 20:26:05Z. Landing proved
+by tree equality, not by a merge-status flag: every one of the unit's 13 files is the identical blob on
+`main`, `git diff --name-only c74a969f4 70f900421` is exactly those 13 files, and the `main` tree equals
+`git merge-tree --write-tree c74a969f4 357d4e4c9` (`75ed42fe3`); the same instrument run against
+`c74a969f4` as a fake landed tip reports FAIL. The first proof run was wrong (`files landed: 37`)
+because `--pre-main` was pinned to `59a3d1a29` while main had advanced to `c74a969f4` by 24 documentation
+files, none under `src/` or `tests/`.
+
+- Tools: `procurement.bid_read`, `procurement.bid_policy_read`, `procurement.bid_compare`,
+  all `project.read`, all composed on the preview runtime and the stdio connector; the
+  deployed Postgres runtime passes `bids=None` because `SQLiteBackendP0Repository` is the
+  only persisting P0 register and it runs DDL in its constructor.
+- Acceptance boundary from §3 item 6: criteria, weights and eligibility rules are the buyer's
+  approved tenant data on the RFQ, never invented; a missing FX row makes the bid
+  non-comparable instead of estimated at par; a lone bid is never ranked
+  (`BID_RANKING_WITHHELD_INSUFFICIENT`); an unmeasured criterion abstains rather than scoring
+  zero; unit mismatch refuses unless the policy declares an equivalence.
+- Two shared-code defects this gate found and fixed: a stored quote could not be read back at
+  all (`date.fromisoformat` on a value serialized from a `datetime` that
+  `isinstance(x, date)` admitted), and the eligibility rule compared an instant against the
+  comparison day. The reader now trims to the calendar day (`_day` in
+  `backend_p0/persistence.py`) and the engine reads `_valid_until_day(quote)`.
+- Evidence on `357d4e4c9`: ten disjoint chunks over 516 files, every `CHUNK_i_exit=0`,
+  **6480 passed / 63 skipped / 0 failed / 0 errors** recomputed independently
+  (6721 s = 112.0 min); `COVERAGE_PROOF=PASS` on pytest node ids (6543 chunk items = 6543
+  full items, 0 missing, 0 extra, inventory digest `6d34cdcba93e`) with a planted-withhold
+  control that reports FAIL; all 63 skips reconciled per chunk to three Postgres DSN guards;
+  mutation control **5/5** with byte-identical restoration.
+- CI: unlike the four capability units before it, this one lands with an exact-head GitHub
+  Actions witness — `ConstructionPM CI` on Python 3.11/3.12/3.13 runs `pytest -q` over the
+  whole `tests/` tree, including the subdirectory suites the local partition does not claim.
+- Post-merge CI on the landed tip is blocked by infrastructure, not by this code: `test (3.11/3.12/3.13)`,
+  `postgres` and `postgres-sync` all fail inside `Initialize containers` on
+  `docker pull postgres:16` → `https://auth.docker.io/token: 429 Too Many Requests`, with zero test steps
+  executed, on attempt 1 and attempt 2 alike (20:32Z). `Client Typecheck`, the one workflow that pulls no
+  image, is green on `70f900421`, and the same three workflows were green on the pre-merge main
+  `c74a969f4` and on the tested head. Re-runs continue until the anonymous-pull quota clears; the verdict
+  for the landed tree rests on the local whole-repo gate plus this PR's exact-head CI.
+- Status: `WIRED_READ`.
