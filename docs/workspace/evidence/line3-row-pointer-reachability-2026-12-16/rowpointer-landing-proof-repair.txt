@@ -1,0 +1,34 @@
+Regression of the repaired instrument against the same landing, with no new pull request.
+predict runs over local refs: --head 03d53d869 (the gated head of #2514) --main 10936dc0b (its landing parent).
+prove then measures the landed squash fd23c4890 against those pins. Verbatim transcript:
+
+=== PREDICT run3 (deltas 1/1) ===
+head=03d53d86956 base=274d1f50cce parent=10936dc0b5c paths=16
+predicted_tree=d7cdc113a9e0 predicted_matrix_blob=27d946d1e08a merge_tree_clean=True
+matrix_delta=+77/-0
+main_moved_past_base=True parent_matrix_differs_from_base=True
+base_matrix_blob=893cf20322cc parent_matrix_blob=5d8c6ec28623 head_matrix_blob=2ab2a93aeaef
+section_2.1_rows base=118 parent=119 expected_tokens_outside_parent=20
+out_of_scope=none
+declared_deltas section_2.1_rows=+1 tokens_outside=+1
+pins=C:\Users\SAAM FF\AppData\Local/cubi-gates/rowp-landing/pins-2514.json
+census_base_to_parent_drift=12 [('tokens', '89', '108'), ('distinct_objects', '70', '87'), ('prefix_merged_groups', '66', '83'), ('pointers_by_class', 'on main=40 branch commit off main=40 not a commit object=0 absent from this clone=9', 'on main=43 branch commit off main=51 not a commit object=2 absent from this clone=12'), ('pointers_by_cue', 'commit=31 identifier=12 bare=46', 'commit=40 identifier=15 bare=53'), ('rows_fully_reachable_on_ref', '18', '17'), ('rows_holding_any_unreachable', '19', '20'), ('commit_cued_pointers', '31', '40'), ('naive_verified_mentions_in_six_cell_rows', '19', '20'), ('verified_mentions_outside_the_token', 'rows=12', 'rows=13'), ('distinct_cited_bundles', '11', '12'), ('unreachable_pointer_rows_by_status', 'VERIFIED:3 WIRED_READ:1 WIRED_WRITE:15', 'VERIFIED:3 WIRED_READ:1 WIRED_WRITE:16')]
+prev_at_parent: commit_citations=10 unreachable=7 (branch commit off main=4, not a commit object=0, absent from this clone=3) history_rows=119
+PREDICT=OK
+PREDICT_EXIT=0
+=== PROVE #2514 run3 ===
+CLAIM tree        PASS landed=d7cdc113a9e0 predicted=d7cdc113a9e0
+CLAIM parent      PASS parent=10936dc0b5c measured_parent=10936dc0b5c merge_base=274d1f50cce parent_matrix_blob=5d8c6ec28623 base_matrix_blob=893cf20322cc main_moved=True
+CLAIM blobs       PASS bundle_paths=15 identical=True matrix_equals_merged_blob=True
+CLAIM delta       PASS matrix=+77/-0 expected=+77/-0 changed=16 out_of_scope=none
+CLAIM content     PASS heading=1 own_row=1 requirement_lines_identical_to_parent=True n=137
+CLAIM table       PASS matrix_header_equals_bundle=True n=1
+CLAIM census      PASS parent_exit=0 landed_exit=0 requirement_fields_moved=none rows=120 want=120 outside=21 want=21
+CLAIM published   PASS ref=274d1f50cc mismatch=none
+CLAIM carryforward PASS commit_citations=10 unreachable=7 (branch commit off main=4, not a commit object=0, absent from this clone=3) history_rows=120 want=120 fields_moved=['history_rows'] published=all_match
+CONTROL requirement_census  True parent=119 landed=120 requirement fields moved=0 (must be 0: no cell edited by this unit)
+CONTROL superseded_blob     True main_moved=True parent_blob_differs=True landed==merged=True landed==head=False
+CONTROL planted_digest      True forging docs/workspace/evidence/line3-row-pointer-reachability-2026-12-16/history-row.md must trip the blob leg
+CONTROL planted_status_move True moving a VERIFIED token must trip the VERIFIED:7 pin
+PROVE=GREEN claims=9 failed=0 controls=[True, True, True, True]
+PROVE_EXIT=0
