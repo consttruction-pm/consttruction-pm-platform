@@ -1,0 +1,22 @@
+phase=pre_fix purpose=digest_pins_vs_committed_blobs note=the_ledger_on_this_head_pinned_CRLF_working_copies
+note=this_file_is_not_pinned_by_code-digests.txt_because_an_instrument_cannot_certify_the_run_that_certifies_it
+generated_utc=2026-12-17T22:17:31Z
+subject_head=6a34170f479b4d08e72d6ad990816ad4f3e6f12d
+artifacts entries=270 pin_not_blob=64
+  MISMATCH assistant-readbacks-H6.md
+  MISMATCH logs/assistant-paint-control-console.log
+  MISMATCH logs/assistant-skip-itemize-console.log
+  MISMATCH logs/ram-sens-high.txt
+  MISMATCH logs/ram-sens-low.txt
+  MISMATCH logs/record-quote-scan.log
+  MISMATCH suite/logs/chunk-00-1.txt
+  MISMATCH suite/logs/chunk-00.txt
+tested_code_sha entries=12 pin_not_blob=6
+  MISMATCH apps/web/src/ai-assistant-chat.ts
+  MISMATCH apps/web/src/ai-action-panel.ts
+  MISMATCH apps/web/src/workbench/mount.ts
+  MISMATCH apps/web/src/ai-assistant-chat.test.ts
+  MISMATCH src/construction_pm/preview/runtime.py
+  MISMATCH src/construction_pm/ai_action_team_tools.py
+control_appended_line_rejected=True control_fabricated_pin_rejected=True control_subject=.gitattributes
+DIGEST_BLOB_VERIFY verdict=FAIL entries=282 pin_not_blob=70
