@@ -1,0 +1,409 @@
+{
+ "instrument": "post-landing-witness-2519",
+ "utc": "2026-12-17T16:54:22Z",
+ "host": "cubi-web-preview-git-main-foroughichamshir-7811.vercel.app",
+ "pr": "2519",
+ "landing_sha_arg": "41bdcd7c2aca",
+ "baseline_artifact": "post-landing-witness-2515-1797516495.json",
+ "expected_doc_pin": [
+  "2e8e48e5e0c9596b38c799affeef1b2c7793da02",
+  537098,
+  6183,
+  59
+ ],
+ "base_doc_pin": [
+  "81228b7ec3790d1abe0adf52acddf9adb38970d9",
+  529813,
+  6094,
+  58
+ ],
+ "alias_tries_allowed": 8,
+ "alias_wait_s": 45,
+ "writes_performed": [],
+ "fetch": {
+  "rc": 0,
+  "err": "From https://github.com/consttruction-pm/consttruction-pm-platform\n   29d62a214..48a0738c7  main       -> origin/main"
+ },
+ "git": {
+  "repo": "C:/Users/SAAM FF/AppData/Local/cubi-l4-row59",
+  "origin_main": "48a0738c7",
+  "landing_under_record": "41bdcd7c2",
+  "landing_is_main_tip": false,
+  "landing_reaches_main_tip": true,
+  "commits_after_the_landing": 2,
+  "pre_merge_parent": "508f075a0"
+ },
+ "doc_on_landing": {
+  "rc": 0,
+  "read_err": "",
+  "bytes": 537098,
+  "blob": "2e8e48e5e0c9596b38c799affeef1b2c7793da02",
+  "pinned_blob": "2e8e48e5e0c9596b38c799affeef1b2c7793da02",
+  "row_heading_occurrences": 1,
+  "h2_rows": 59,
+  "cr": 0,
+  "registry_blob": "bfab7e1ec493"
+ },
+ "doc_sha256_12": "a070c89a639f",
+ "login_source": {
+  "path": "apps/web/login.html",
+  "rc": 0,
+  "bytes": 22054,
+  "sha256_12": "d9c226465e6e",
+  "blob": "87aaf6b8494c"
+ },
+ "cli_trailing_text": {
+  "inspect": "Fetching deployment \"cubi-web-preview-git-main-foroughichamshir-7811.vercel.app\" in foroug",
+  "ls": ""
+ },
+ "alias_attempts": [
+  {
+   "try": 1,
+   "utc": "2026-12-17T16:55:22Z",
+   "deployment": "dpl_59Sph5s4CQdJ5jGcC8XE9hEAgC5P",
+   "target": "production",
+   "ready_state": "READY",
+   "created_utc": "2026-12-17T16:52:39Z",
+   "commit": "48a0738c7",
+   "ls_rows": 60,
+   "carries_the_landing": true,
+   "inspect_err": null,
+   "ls_err": null
+  }
+ ],
+ "inspect": {
+  "error": null,
+  "id": "dpl_59Sph5s4CQdJ5jGcC8XE9hEAgC5P",
+  "url": "cubi-web-preview-dfjwjg1os-foroughichamshir-7811.vercel.app",
+  "target": "production",
+  "ready_state": "READY",
+  "created_utc": "2026-12-17T16:52:39Z",
+  "aliases": [
+   "cubi-web-preview-git-main-foroughichamshir-7811.vercel.app"
+  ]
+ },
+ "ls": {
+  "error": null,
+  "rows": 60,
+  "matched": {
+   "id": "dpl_59Sph5s4CQdJ5jGcC8XE9hEAgC5P",
+   "state": "READY",
+   "target": "production",
+   "commit": "48a0738c7ee3ef4826607a32e188921535fe0a2c",
+   "ref": "main"
+  },
+  "newest_production_rows": [
+   {
+    "id": "dpl_59Sph5s4CQdJ5jGcC8XE9hEAgC5P",
+    "commit": "48a0738c7",
+    "state": "READY",
+    "created_utc": "2026-12-17T16:52:39Z"
+   },
+   {
+    "id": "dpl_GveXJFfbB3dErAq7Lyc3wFKetPyy",
+    "commit": "29d62a214",
+    "state": "READY",
+    "created_utc": "2026-12-17T16:40:37Z"
+   },
+   {
+    "id": "dpl_2YZYnEW1hp9pDBTTzkiQ7bNJ17Hj",
+    "commit": "41bdcd7c2",
+    "state": "READY",
+    "created_utc": "2026-12-17T16:40:08Z"
+   },
+   {
+    "id": "dpl_BQdjVTqD1qrVBpPzFoAdjToRhx8e",
+    "commit": "508f075a0",
+    "state": "READY",
+    "created_utc": "2026-12-17T15:54:05Z"
+   },
+   {
+    "id": "dpl_E9k77cf5BWTSn4ZyvMKkZPfwnjoV",
+    "commit": "c4d97fd1d",
+    "state": "READY",
+    "created_utc": "2026-12-17T11:30:00Z"
+   },
+   {
+    "id": "dpl_6xq9mr9ZgCUWaAEoT5pjvsD6twqQ",
+    "commit": "92ad02a03",
+    "state": "READY",
+    "created_utc": "2026-12-17T10:29:52Z"
+   }
+  ]
+ },
+ "landing_build": {
+  "found": 1,
+  "waited_attempts": 1,
+  "rows": [
+   {
+    "id": "dpl_2YZYnEW1hp9pDBTTzkiQ7bNJ17Hj",
+    "state": "READY",
+    "target": "production",
+    "created_utc": "2026-12-17T16:40:08Z"
+   }
+  ],
+  "ready_production": [
+   {
+    "id": "dpl_2YZYnEW1hp9pDBTTzkiQ7bNJ17Hj",
+    "url": "cubi-web-preview-4ujrkg56c-foroughichamshir-7811.vercel.app",
+    "name": "cubi-web-preview",
+    "state": "READY",
+    "target": "production",
+    "createdAt": 1797525608348,
+    "buildingAt": 1797525611920,
+    "ready": 1797525751132,
+    "creator": {
+     "uid": "L4EnxFTHURxoCI9lZe68SHib",
+     "username": "foroughichamshir-7811",
+     "type": "user"
+    },
+    "meta": {
+     "githubCommitAuthorName": "Javadforoughi",
+     "githubCommitAuthorEmail": "farmj22002@gmail.com",
+     "githubCommitMessage": "docs(deploy): audit row 59 - the three documented hostnames serve three different applications (#2519)\n\n* docs(deploy): audit row 59 - the three documented hostnames serve three different applications, and no-store does not evict\n\nLanding c4d97fd1d of #2515 is what the alias serves, 6.3 s after the squash commit; the naked project hostname answers 404 for /login and /api/health/ready, and the scope-suffixed hostname answers version 13 / tables 59 with a 6.61-day-old /login entry whose body differs from main's by 22 bytes. Every figure is loaded from the five cited artifacts, and the totals clause is solved to a fixed point against the file it describes.\n\n* test(deploy): commit the row 58-59 evidence set so every cited artifact is on GitHub\n\nThe two newest audit rows quote 25 artifacts by filename and none of them were ever in the\nrepository, so a reader of main could not check a published number. This stages all of\nthem plus the eight instruments that wrote them under docs/deploy/evidence/line4/\n2026-12-17, w",
+     "githubCommitOrg": "consttruction-pm",
+     "githubCommitRef": "main",
+     "githubCommitRepo": "consttruction-pm-platform",
+     "githubCommitSha": "41bdcd7c2aca47b0dcb9d2c5254b891ec377b190",
+     "githubDeployment": "1",
+     "githubOrg": "consttruction-pm",
+     "githubRepo": "consttruction-pm-platform",
+     "githubRepoOwnerType": "Organization",
+     "githubCommitRepoId": "1384468335",
+     "githubRepoId": "1384468335",
+     "githubRepoVisibility": "public",
+     "githubHost": "github.com",
+     "githubCommitAuthorLogin": "farmj22002-droid",
+     "githubCommitVerification": "verified",
+     "repoPushedAt": "1797525603000",
+     "branchAlias": "cubi-web-preview-git-main-foroughichamshir-7811.vercel.app",
+     "lambdaRuntimeStats": "{\"python\":2}"
+    }
+   }
+  ]
+ },
+ "landing_commit_utc": "2026-12-17T16:40:03Z",
+ "build_gap_s": 5.3480000495910645,
+ "ready": {
+  "status": 200,
+  "state": "ready",
+  "version": 57,
+  "tables": 160,
+  "current_hash": "d5b70e8416cb1233",
+  "recorded_hash": "d5b70e8416cb1233",
+  "drift_policy": "report",
+  "structural_items": 0,
+  "checksum_items": 0,
+  "revision_items": 1,
+  "revision_detail": [
+   {
+    "recorded_checksum": "fd930754ba53",
+    "recorded_name": "project-lifecycle",
+    "recorded_revision": 1,
+    "registry_checksum": "31e9fec9fa71",
+    "registry_name": "project-lifecycle",
+    "registry_revision": 2,
+    "version": 5
+   }
+  ],
+  "body_bytes": 501,
+  "error": null
+ },
+ "login_read": {
+  "status": 200,
+  "edge": "MISS",
+  "age": "0",
+  "cache_control": "no-store",
+  "last_modified": "Thu, 17 Dec 2026 16:55:27 GMT",
+  "secs_since_last_modified": 0,
+  "date": "Thu, 17 Dec 2026 16:55:27 GMT",
+  "bytes": 22054,
+  "secs_since_response_date": 0,
+  "body_sha256_12": "d9c226465e6e",
+  "vercel_id": "fra1::rnxhg-1797526527109-05f53ca2d388",
+  "raw_header_keys": [
+   "Accept-Ranges",
+   "Access-Control-Allow-Origin",
+   "Age",
+   "Cache-Control",
+   "Content-Disposition",
+   "Content-Length",
+   "Content-Type",
+   "Date",
+   "Etag",
+   "Last-Modified",
+   "Referrer-Policy",
+   "Server",
+   "Strict-Transport-Security",
+   "X-Content-Type-Options",
+   "X-Frame-Options",
+   "X-Robots-Tag",
+   "X-Vercel-Cache",
+   "X-Vercel-Id",
+   "Connection"
+  ],
+  "hops": 1
+ },
+ "login_repeat": {
+  "status": 200,
+  "edge": "HIT",
+  "age": "20",
+  "cache_control": "no-store",
+  "last_modified": "Thu, 17 Dec 2026 16:55:27 GMT",
+  "secs_since_last_modified": 20,
+  "date": "Thu, 17 Dec 2026 16:55:48 GMT",
+  "bytes": 22054,
+  "secs_since_response_date": 0,
+  "body_sha256_12": "d9c226465e6e",
+  "vercel_id": "fra1::5hrjw-1797526547900-f52b77933dcf",
+  "raw_header_keys": [
+   "Accept-Ranges",
+   "Access-Control-Allow-Origin",
+   "Age",
+   "Cache-Control",
+   "Content-Disposition",
+   "Content-Length",
+   "Content-Type",
+   "Date",
+   "Etag",
+   "Last-Modified",
+   "Referrer-Policy",
+   "Server",
+   "Strict-Transport-Security",
+   "X-Content-Type-Options",
+   "X-Frame-Options",
+   "X-Robots-Tag",
+   "X-Vercel-Cache",
+   "X-Vercel-Id",
+   "Connection"
+  ],
+  "hops": 1
+ },
+ "login_pair": {
+  "first_edge": "MISS",
+  "second_edge": "HIT",
+  "age_first": "0",
+  "age_second": "20",
+  "same_object": true,
+  "age_advances": true
+ },
+ "baseline": {
+  "commit": "c4d97fd1d",
+  "deployment": "dpl_E9k77cf5BWTSn4ZyvMKkZPfwnjoV",
+  "version": 57,
+  "tables": 160,
+  "current_hash": "d5b70e8416cb1233",
+  "recorded_hash": "d5b70e8416cb1233",
+  "revision_items": 1,
+  "structural_items": 0
+ },
+ "comparison": {
+  "baseline_vs_live": {
+   "version": [
+    57,
+    57
+   ],
+   "tables": [
+    160,
+    160
+   ],
+   "current_hash": [
+    "d5b70e8416cb1233",
+    "d5b70e8416cb1233"
+   ],
+   "recorded_hash": [
+    "d5b70e8416cb1233",
+    "d5b70e8416cb1233"
+   ],
+   "commit": [
+    "c4d97fd1d",
+    "48a0738c7"
+   ],
+   "deployment": [
+    "dpl_E9k77cf5BWTSn4ZyvMKkZPfwnjoV",
+    "dpl_59Sph5s4CQdJ5jGcC8XE9hEAgC5P"
+   ],
+   "revision_items": [
+    1,
+    1
+   ],
+   "structural_items": [
+    0,
+    0
+   ]
+  },
+  "shape_unchanged": true,
+  "alias_deployment_unchanged": false,
+  "served_commit_unchanged": false,
+  "main_has_passed_the_served_commit": true,
+  "commits_between_served_and_main": 0,
+  "login_hit_or_miss": "MISS",
+  "login_body_sha12_prev_witness_vs_now": [
+   "d9c226465e6e",
+   "d9c226465e6e"
+  ],
+  "login_body_equals_login_html_on_main": true,
+  "login_object_unchanged_since_the_row59_read": true
+ },
+ "controls": {
+  "hash_comparator_notices_a_planted_fingerprint": true,
+  "version_comparator_notices_a_planted_version": true,
+  "table_comparator_notices_one_table": true,
+  "deployment_comparator_notices_a_planted_id": true,
+  "row_reader_notices_a_renamed_heading": true,
+  "row_counter_notices_a_removed_row": true,
+  "byte_reader_separates_stripped_from_exact": true,
+  "cli_reader_reports_a_missing_payload": true,
+  "cli_parser_recovers_from_the_trailing_progress_line": true,
+  "ancestor_reader_notices_a_real_unreachable_commit": true,
+  "json_parser_rejects_a_planted_html_body": true,
+  "login_hash_reader_notices_a_planted_body": true,
+  "login_source_comparator_notices_a_different_page": true,
+  "header_comparator_notices_a_planted_value": true,
+  "build_reader_notices_a_planted_commit": true,
+  "alias_wait_reader_counts_every_attempt": true,
+  "coverage_reader_notices_an_older_build": true,
+  "baseline_loader_is_not_a_literal": true,
+  "a_flipped_gating_verdict_blocks_pass": true,
+  "a_flipped_drift_verdict_leaves_pass_alone": true,
+  "served_identity_verdict_can_fail": false
+ },
+ "verdict": {
+  "landing_is_an_ancestor_of_main_tip": true,
+  "alias_serves_a_build_covering_the_landing": true,
+  "alias_deployment_is_ready": true,
+  "row_present_once_on_main": true,
+  "doc_carries_expected_rows": true,
+  "doc_blob_is_the_pinned_one": true,
+  "doc_blob_bytes_are_the_pinned_count": true,
+  "document_is_lf_only": true,
+  "alias_answers_200": true,
+  "ready_reports_a_schema_shape": true,
+  "vercel_cli_reads_returned_without_error": true,
+  "login_read_returned_a_body": true,
+  "login_serves_the_page_main_commits": true,
+  "login_headers_were_actually_read": true,
+  "login_pair_is_the_same_object": true,
+  "no_write_issued": true,
+  "all_controls_pass": false,
+  "recorded_shape_still_holds": true,
+  "alias_still_serves_the_witnessed_deployment": false,
+  "served_commit_still_the_witnessed_one": false,
+  "alias_serves_exactly_the_landing_commit": false,
+  "landing_commit_had_its_own_ready_production_build": true,
+  "served_build_was_created_after_the_landing": true
+ },
+ "failing": [
+  "all_controls_pass",
+  "alias_still_serves_the_witnessed_deployment",
+  "served_commit_still_the_witnessed_one",
+  "alias_serves_exactly_the_landing_commit"
+ ],
+ "drift_verdicts": [
+  "alias_still_serves_the_witnessed_deployment",
+  "served_commit_still_the_witnessed_one",
+  "alias_serves_exactly_the_landing_commit"
+ ],
+ "gating_verdicts": 17,
+ "pass": false
+}

@@ -33,6 +33,46 @@
  ],
  "staged": [
   {
+   "name": "append-row59.py",
+   "bytes": 33389,
+   "sha256": "75fd86ea025a57dedd4c7f19a3085c24703192b2dd9e337814230c790940711a",
+   "raw_bytes": 33389,
+   "raw_sha256": "75fd86ea025a57dedd4c7f19a3085c24703192b2dd9e337814230c790940711a",
+   "normalised": false
+  },
+  {
+   "name": "census-2481-6f6081013-1797524657.json",
+   "bytes": 6514,
+   "sha256": "6be3ce117b988bfa5aa377f3212cab6a7cc2f3ac1cf974dad648549b796b00f2",
+   "raw_bytes": 6514,
+   "raw_sha256": "6be3ce117b988bfa5aa377f3212cab6a7cc2f3ac1cf974dad648549b796b00f2",
+   "normalised": false
+  },
+  {
+   "name": "census-2481-6f6081013-1797525491.json",
+   "bytes": 6518,
+   "sha256": "035c7b627274c0294ed7df85fa564043ae1b53dca833509704c4b4c7f31e4362",
+   "raw_bytes": 6518,
+   "raw_sha256": "035c7b627274c0294ed7df85fa564043ae1b53dca833509704c4b4c7f31e4362",
+   "normalised": false
+  },
+  {
+   "name": "census-2481.py",
+   "bytes": 7651,
+   "sha256": "77ba4900fda8af9a2d53e924e5dd8c9fab8387a43fce343f22804d8bb95610c7",
+   "raw_bytes": 7651,
+   "raw_sha256": "77ba4900fda8af9a2d53e924e5dd8c9fab8387a43fce343f22804d8bb95610c7",
+   "normalised": false
+  },
+  {
+   "name": "doc-row-exactness-build-59-1797522415.json",
+   "bytes": 5120,
+   "sha256": "4b79f8d64364829a8ad0cd9a4782c8eeb91b8a5ffb671fe3a4c06a713886234c",
+   "raw_bytes": 5120,
+   "raw_sha256": "4b79f8d64364829a8ad0cd9a4782c8eeb91b8a5ffb671fe3a4c06a713886234c",
+   "normalised": false
+  },
+  {
    "name": "doc-row-exactness-login.json",
    "bytes": 5682,
    "sha256": "4cf6ef59334c93752d9e78f9b49ce02a4fa5beb2d20f5d29a83c0210459ea56d",
@@ -62,6 +102,38 @@
    "sha256": "98b6f8d8d8489c2d4e95bf14183017828f3fc9188db8e0eaab6ae304c1d84137",
    "raw_bytes": 3982,
    "raw_sha256": "98b6f8d8d8489c2d4e95bf14183017828f3fc9188db8e0eaab6ae304c1d84137",
+   "normalised": false
+  },
+  {
+   "name": "landing-proof-2515.py",
+   "bytes": 16470,
+   "sha256": "49310e29fc5d00aaf26c393a150edbdab3de9e348b9a8f39550647dca5a2bb74",
+   "raw_bytes": 16470,
+   "raw_sha256": "49310e29fc5d00aaf26c393a150edbdab3de9e348b9a8f39550647dca5a2bb74",
+   "normalised": false
+  },
+  {
+   "name": "landing-proof-2519-1797525862.superseded-drift-in-pass.json",
+   "bytes": 9872,
+   "sha256": "6795398fafda9930a681668df107b69350e241a1c9f4a342ace697fb8c8dccaf",
+   "raw_bytes": 9872,
+   "raw_sha256": "6795398fafda9930a681668df107b69350e241a1c9f4a342ace697fb8c8dccaf",
+   "normalised": false
+  },
+  {
+   "name": "landing-proof-2519-1797526281.json",
+   "bytes": 10405,
+   "sha256": "752eb3a51443690ddc63de6f9b4c88545ac7456b1a152ead7ee401816be9a316",
+   "raw_bytes": 10405,
+   "raw_sha256": "752eb3a51443690ddc63de6f9b4c88545ac7456b1a152ead7ee401816be9a316",
+   "normalised": false
+  },
+  {
+   "name": "landing-proof-2519.py",
+   "bytes": 23179,
+   "sha256": "d481165468c85c648acbee930373b1f946a430f93ccb946dfe5ad1ceff3c0c59",
+   "raw_bytes": 23179,
+   "raw_sha256": "d481165468c85c648acbee930373b1f946a430f93ccb946dfe5ad1ceff3c0c59",
    "normalised": false
   },
   {
@@ -105,11 +177,59 @@
    "normalised": false
   },
   {
+   "name": "merge-2515.py",
+   "bytes": 26356,
+   "sha256": "41ef7cf7c03ade150b9331c37a437e2db52b88f0ca28c5ce710a720a2e53303b",
+   "raw_bytes": 26356,
+   "raw_sha256": "41ef7cf7c03ade150b9331c37a437e2db52b88f0ca28c5ce710a720a2e53303b",
+   "normalised": false
+  },
+  {
+   "name": "merge-2519-1797524459.json",
+   "bytes": 10118,
+   "sha256": "f5549f7b03611c39abc991072ca4915569a57ab80da7ed2e5c7e43f114f7b609",
+   "raw_bytes": 10118,
+   "raw_sha256": "f5549f7b03611c39abc991072ca4915569a57ab80da7ed2e5c7e43f114f7b609",
+   "normalised": false
+  },
+  {
+   "name": "merge-2519-1797524806.json",
+   "bytes": 10106,
+   "sha256": "250273a2fc7e188f67a2e316bd7d4e5a502963c0e39e45d375f73a78b89cd885",
+   "raw_bytes": 10106,
+   "raw_sha256": "250273a2fc7e188f67a2e316bd7d4e5a502963c0e39e45d375f73a78b89cd885",
+   "normalised": false
+  },
+  {
+   "name": "merge-2519.py",
+   "bytes": 36832,
+   "sha256": "e86fcbd1a664aa0455d02b7678fa39b0fca530ae8c476f52a82d07d7e79606b1",
+   "raw_bytes": 36832,
+   "raw_sha256": "e86fcbd1a664aa0455d02b7678fa39b0fca530ae8c476f52a82d07d7e79606b1",
+   "normalised": false
+  },
+  {
    "name": "poll-ci-2501.py",
    "bytes": 4949,
    "sha256": "fafd27a3f1e6e2f74fa014424ef07451f74a4aa44964c48a3e3f0b68f8f65a85",
    "raw_bytes": 4949,
    "raw_sha256": "fafd27a3f1e6e2f74fa014424ef07451f74a4aa44964c48a3e3f0b68f8f65a85",
+   "normalised": false
+  },
+  {
+   "name": "poll-ci-2515.py",
+   "bytes": 4634,
+   "sha256": "9fb3bf9789e2a2de0f6bb84047721d3174674de393698f0b33ba8e9e7d15f02e",
+   "raw_bytes": 4634,
+   "raw_sha256": "9fb3bf9789e2a2de0f6bb84047721d3174674de393698f0b33ba8e9e7d15f02e",
+   "normalised": false
+  },
+  {
+   "name": "poll-ci-2519.py",
+   "bytes": 4629,
+   "sha256": "dfba277fb48d8848c21dd073359e4a9dabcb5980e86cf26ad15776a7692345da",
+   "raw_bytes": 4629,
+   "raw_sha256": "dfba277fb48d8848c21dd073359e4a9dabcb5980e86cf26ad15776a7692345da",
    "normalised": false
   },
   {
@@ -161,11 +281,51 @@
    "normalised": false
   },
   {
+   "name": "post-landing-witness-2515.py",
+   "bytes": 25130,
+   "sha256": "de372f091405ab9d2606bbb4413cb23847b13297e34fad36b5bf8b949ca45e89",
+   "raw_bytes": 25130,
+   "raw_sha256": "de372f091405ab9d2606bbb4413cb23847b13297e34fad36b5bf8b949ca45e89",
+   "normalised": false
+  },
+  {
+   "name": "post-landing-witness-2519-1797526461.superseded-control-assumed-production-on-landing.json",
+   "bytes": 12109,
+   "sha256": "a9a6862913a439d6bdd65c7736ba5be86a8cd3fd993b794e7bdec1f3014e4149",
+   "raw_bytes": 12109,
+   "raw_sha256": "a9a6862913a439d6bdd65c7736ba5be86a8cd3fd993b794e7bdec1f3014e4149",
+   "normalised": false
+  },
+  {
+   "name": "post-landing-witness-2519-1797526644.json",
+   "bytes": 11971,
+   "sha256": "47ffb3d3648aee39418776f1de3b11f1e2fa948ba915daab088c47f39ca85bf1",
+   "raw_bytes": 11971,
+   "raw_sha256": "47ffb3d3648aee39418776f1de3b11f1e2fa948ba915daab088c47f39ca85bf1",
+   "normalised": false
+  },
+  {
+   "name": "post-landing-witness-2519.py",
+   "bytes": 29532,
+   "sha256": "29f09627e9724b668e00fba9104554d32c0f9ee1026827dd23283522b7ab8cdd",
+   "raw_bytes": 29532,
+   "raw_sha256": "29f09627e9724b668e00fba9104554d32c0f9ee1026827dd23283522b7ab8cdd",
+   "normalised": false
+  },
+  {
    "name": "pr-body-bytecheck-2515-1797506726.json",
    "bytes": 934,
    "sha256": "14d26d2c3e9b3d08e507a1fe7566cfa23a55e52d0b23db45c5dabe32f4d9abd2",
    "raw_bytes": 934,
    "raw_sha256": "14d26d2c3e9b3d08e507a1fe7566cfa23a55e52d0b23db45c5dabe32f4d9abd2",
+   "normalised": false
+  },
+  {
+   "name": "pr-body-bytecheck-2515.py",
+   "bytes": 3535,
+   "sha256": "2ab545f966309ea3764fd2b700f0b0ab6d22f448c110428b83d9745a39402943",
+   "raw_bytes": 3535,
+   "raw_sha256": "2ab545f966309ea3764fd2b700f0b0ab6d22f448c110428b83d9745a39402943",
    "normalised": false
   },
   {
@@ -217,6 +377,30 @@
    "normalised": false
   },
   {
+   "name": "row59-host-census-probe.py",
+   "bytes": 17197,
+   "sha256": "82854cc539efe0bdcad61971ad16365c7c198ca539a2a336eb24c7ac90345ef8",
+   "raw_bytes": 17197,
+   "raw_sha256": "82854cc539efe0bdcad61971ad16365c7c198ca539a2a336eb24c7ac90345ef8",
+   "normalised": false
+  },
+  {
+   "name": "stage-evidence-2519.py",
+   "bytes": 7324,
+   "sha256": "9743388576017063a7dd7d6f5486fa56b63ee6a0482037ae85ae7a91666d007d",
+   "raw_bytes": 7324,
+   "raw_sha256": "9743388576017063a7dd7d6f5486fa56b63ee6a0482037ae85ae7a91666d007d",
+   "normalised": false
+  },
+  {
+   "name": "stage-evidence-line4.py",
+   "bytes": 4533,
+   "sha256": "2e93f4673ecb64da0e993dd00698206adac6dbf1ef45a69c7a18e568bbf94307",
+   "raw_bytes": 4533,
+   "raw_sha256": "2e93f4673ecb64da0e993dd00698206adac6dbf1ef45a69c7a18e568bbf94307",
+   "normalised": false
+  },
+  {
    "name": "wait-mergeable-2501.py",
    "bytes": 3227,
    "sha256": "07d9b8acbfc3d970fa15b830cf1965f29b739751ccfd4e420e60a6cc3ffe1f2a",
@@ -231,72 +415,31 @@
    "raw_bytes": 1632,
    "raw_sha256": "da0730f07e2776b0392eaaa1d293fbe8c985bb38e816b6c50dd1faff19dcb9a7",
    "normalised": false
-  },
-  {
-   "name": "merge-2515.py",
-   "bytes": 26356,
-   "sha256": "41ef7cf7c03ade150b9331c37a437e2db52b88f0ca28c5ce710a720a2e53303b",
-   "raw_bytes": 26356,
-   "raw_sha256": "41ef7cf7c03ade150b9331c37a437e2db52b88f0ca28c5ce710a720a2e53303b",
-   "normalised": false
-  },
-  {
-   "name": "landing-proof-2515.py",
-   "bytes": 16470,
-   "sha256": "49310e29fc5d00aaf26c393a150edbdab3de9e348b9a8f39550647dca5a2bb74",
-   "raw_bytes": 16470,
-   "raw_sha256": "49310e29fc5d00aaf26c393a150edbdab3de9e348b9a8f39550647dca5a2bb74",
-   "normalised": false
-  },
-  {
-   "name": "post-landing-witness-2515.py",
-   "bytes": 25130,
-   "sha256": "de372f091405ab9d2606bbb4413cb23847b13297e34fad36b5bf8b949ca45e89",
-   "raw_bytes": 25130,
-   "raw_sha256": "de372f091405ab9d2606bbb4413cb23847b13297e34fad36b5bf8b949ca45e89",
-   "normalised": false
-  },
-  {
-   "name": "row59-host-census-probe.py",
-   "bytes": 17197,
-   "sha256": "82854cc539efe0bdcad61971ad16365c7c198ca539a2a336eb24c7ac90345ef8",
-   "raw_bytes": 17197,
-   "raw_sha256": "82854cc539efe0bdcad61971ad16365c7c198ca539a2a336eb24c7ac90345ef8",
-   "normalised": false
-  },
-  {
-   "name": "append-row59.py",
-   "bytes": 33389,
-   "sha256": "75fd86ea025a57dedd4c7f19a3085c24703192b2dd9e337814230c790940711a",
-   "raw_bytes": 33389,
-   "raw_sha256": "75fd86ea025a57dedd4c7f19a3085c24703192b2dd9e337814230c790940711a",
-   "normalised": false
-  },
-  {
-   "name": "pr-body-bytecheck-2515.py",
-   "bytes": 3535,
-   "sha256": "2ab545f966309ea3764fd2b700f0b0ab6d22f448c110428b83d9745a39402943",
-   "raw_bytes": 3535,
-   "raw_sha256": "2ab545f966309ea3764fd2b700f0b0ab6d22f448c110428b83d9745a39402943",
-   "normalised": false
-  },
-  {
-   "name": "poll-ci-2515.py",
-   "bytes": 4634,
-   "sha256": "9fb3bf9789e2a2de0f6bb84047721d3174674de393698f0b33ba8e9e7d15f02e",
-   "raw_bytes": 4634,
-   "raw_sha256": "9fb3bf9789e2a2de0f6bb84047721d3174674de393698f0b33ba8e9e7d15f02e",
-   "normalised": false
-  },
-  {
-   "name": "doc-row-exactness-build-59-1797522415.json",
-   "bytes": 5120,
-   "sha256": "4b79f8d64364829a8ad0cd9a4782c8eeb91b8a5ffb671fe3a4c06a713886234c",
-   "raw_bytes": 5120,
-   "raw_sha256": "4b79f8d64364829a8ad0cd9a4782c8eeb91b8a5ffb671fe3a4c06a713886234c",
-   "normalised": false
   }
  ],
- "staged_bytes": 351669,
- "note": "every artifact the two rows quote, plus the instruments that wrote them; digests let a reader bind a published number to a file"
+ "staged_bytes": 542962,
+ "note": "every artifact the two rows quote, plus the instruments that wrote them; digests let a reader bind a published number to a file; revision adds the #2519 cycle instruments and witnesses",
+ "revision": {
+  "utc": "2026-12-17T17:03:03Z",
+  "added": [
+   "census-2481-6f6081013-1797524657.json",
+   "census-2481-6f6081013-1797525491.json",
+   "census-2481.py",
+   "landing-proof-2519-1797525862.superseded-drift-in-pass.json",
+   "landing-proof-2519-1797526281.json",
+   "landing-proof-2519.py",
+   "merge-2519-1797524459.json",
+   "merge-2519-1797524806.json",
+   "merge-2519.py",
+   "poll-ci-2519.py",
+   "post-landing-witness-2519-1797526461.superseded-control-assumed-production-on-landing.json",
+   "post-landing-witness-2519-1797526644.json",
+   "post-landing-witness-2519.py",
+   "stage-evidence-2519.py",
+   "stage-evidence-line4.py"
+  ],
+  "added_bytes": 191293,
+  "document_blob_at_revision": "2e8e48e5e0c9596b38c799affeef1b2c7793da02",
+  "why": "the owner's line-management rule records witnesses on GitHub at the end of each unit; this pass adds the #2519 cycle instruments, its gate census, the landing proof and the post-landing production witness"
+ }
 }
