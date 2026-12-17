@@ -1,0 +1,86 @@
+{
+  "instrument": "tools/tools005-check-scope-gen.mjs",
+  "measured_utc": "2026-12-17T08:22:44Z",
+  "head": "4a55965b287f9ecdb43c33eb12d4cff17aeac6fe",
+  "base_ref": "a361b145c",
+  "merge_base": "a361b145c7a1519160410c3e3d3433a7d711be0c",
+  "changed_paths_total": 736,
+  "non_docs_paths": 38,
+  "workflows": [
+    {
+      "name": "ConstructionPM CI",
+      "file": "ci.yml",
+      "predicted_run": true,
+      "reason": "pull_request trigger declares no paths filter, so it fires for every PR to main",
+      "pr_declared_events": "push,pull_request",
+      "pr_path_patterns": 0,
+      "changed_paths_matched": 0,
+      "example_matches": []
+    },
+    {
+      "name": "ConstructionPM Web CI",
+      "file": "web.yml",
+      "predicted_run": true,
+      "reason": "10 of 736 changed paths match its pull_request paths filters",
+      "pr_declared_events": "pull_request,push",
+      "pr_path_patterns": 2,
+      "changed_paths_matched": 10,
+      "example_matches": [
+        "apps/web/e2e/tools005-summary-periods-v26.mjs",
+        "apps/web/public/styles.css",
+        "apps/web/src/workspace-administration.test.ts",
+        "apps/web/src/workspace-administration.ts"
+      ]
+    },
+    {
+      "name": "Client Typecheck",
+      "file": "client-typecheck.yml",
+      "predicted_run": true,
+      "reason": "pull_request trigger declares no paths filter, so it fires for every PR to main",
+      "pr_declared_events": "workflow_dispatch,push,pull_request",
+      "pr_path_patterns": 0,
+      "changed_paths_matched": 0,
+      "example_matches": []
+    },
+    {
+      "name": "PostgreSQL Integration",
+      "file": "postgres-integration.yml",
+      "predicted_run": true,
+      "reason": "2 of 736 changed paths match its pull_request paths filters",
+      "pr_declared_events": "workflow_dispatch,push,pull_request",
+      "pr_path_patterns": 102,
+      "changed_paths_matched": 2,
+      "example_matches": [
+        "src/construction_pm/deployment/migrations.py",
+        "src/construction_pm/http/production_composition.py"
+      ]
+    }
+  ],
+  "observed_runs": [
+    {
+      "name": "ConstructionPM Web CI",
+      "status": "completed",
+      "conclusion": "success",
+      "attempt": 2
+    },
+    {
+      "name": "ConstructionPM CI",
+      "status": "completed",
+      "conclusion": "success",
+      "attempt": 1
+    },
+    {
+      "name": "Client Typecheck",
+      "status": "completed",
+      "conclusion": "success",
+      "attempt": 1
+    },
+    {
+      "name": "PostgreSQL Integration",
+      "status": "completed",
+      "conclusion": "success",
+      "attempt": 1
+    }
+  ],
+  "reading": "Predicted 4 of 4 workflows to open a run for 4a55965b2 (ConstructionPM CI, ConstructionPM Web CI, Client Typecheck, PostgreSQL Integration); not predicted: none."
+}
