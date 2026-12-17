@@ -945,6 +945,9 @@ test("the catalogue parses the Project Baseline field and the stored baseline ro
   });
   assert.equal(live.projectBaseline?.kind, "CURRENT_PROJECT");
   assert.equal(live.projectBaseline?.baselineId, null);
+  // The stamp survives the parse for the live half too; only the id is withheld, because there is no
+  // snapshot to name. The producer side is tests/test_summarize.py::test_the_current_project_choice…
+  assert.equal(live.projectBaseline?.assignedAt, "2026-11-20T10:15:00+00:00");
 
   // An unread field is still an answered block, and a non-string in `sources` is no source.
   assert.deepEqual(parseSummarizeBaselineField({ read: false }), {

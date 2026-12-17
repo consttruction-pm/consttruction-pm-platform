@@ -937,7 +937,14 @@ def _baseline_source_report(baseline_source: Any) -> dict[str, Any]:
             raise ValueError("SUMMARIZE_BASELINE_SOURCE_INVALID")
         return {"source_kind": None, "baseline_id": None, "assigned_at": None}
     if kind == BASELINE_SOURCE_CURRENT_PROJECT and baseline_id is None:
-        return {"source_kind": kind, "baseline_id": None, "assigned_at": None}
+        # The live choice is still a dated row in the assignment register: the slot stores
+        # ``assigned_at`` for both kinds, and the dialog prints it for either, so withholding it here
+        # would show the operator a nameless "whenever" for the choice they just made.
+        return {
+            "source_kind": kind,
+            "baseline_id": None,
+            "assigned_at": baseline_source.get("assigned_at"),
+        }
     if kind == BASELINE_SOURCE_BASELINE and baseline_id is not None:
         return {
             "source_kind": kind,

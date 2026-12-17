@@ -1415,7 +1415,7 @@ def test_an_assigned_snapshot_is_rolled_and_stored_under_its_name():
         [("A-1", "1.1.1", "2026-09-01", "2026-09-20", "120.00", "USD"),
          ("A-2", "1.1.1", "2026-09-05", "2026-09-25", "80.00", "USD")],
     )
-    _assign_slot(fixture, BASELINE_SOURCE_BASELINE, "B-1")
+    snapshot_assignment = _assign_slot(fixture, BASELINE_SOURCE_BASELINE, "B-1")
     status, result = _call(fixture["app"], "POST", SUMMARIZE, body={})
     assert status == "200 OK", result
     item = result["projects"][0]
@@ -1426,11 +1426,13 @@ def test_an_assigned_snapshot_is_rolled_and_stored_under_its_name():
     assert item["baseline_rollup"]
 
     _, catalogue = _call(fixture["app"], "GET", SUMMARIZE)
+    # The stamp is read from the assignment register, not restated from the response: an assertion
+    # that compares the field to itself would pass whatever the block carried, including None.
     assert catalogue["project_baseline"] == {
         "read": True,
         "kind": BASELINE_SOURCE_BASELINE,
         "baseline_id": "B-1",
-        "assigned_at": catalogue["project_baseline"]["assigned_at"],
+        "assigned_at": snapshot_assignment.assigned_at,
         "sources": [BASELINE_SOURCE_BASELINE, BASELINE_SOURCE_CURRENT_PROJECT],
     }
     roll = _roll_of(catalogue)
@@ -1448,7 +1450,7 @@ def test_an_assigned_snapshot_is_rolled_and_stored_under_its_name():
 def test_the_current_project_choice_rolls_todays_values_and_stores_no_snapshot_id():
     fixture = _fixture(baseline=True)
     _seed_current(fixture, [("A-9", "1.1.1", "2026-10-02", "2026-10-15", "90.00", "EUR")])
-    _assign_slot(fixture, BASELINE_SOURCE_CURRENT_PROJECT)
+    live_assignment = _assign_slot(fixture, BASELINE_SOURCE_CURRENT_PROJECT)
     status, result = _call(fixture["app"], "POST", SUMMARIZE, body={})
     assert status == "200 OK", result
     item = result["projects"][0]
@@ -1466,6 +1468,11 @@ def test_the_current_project_choice_rolls_todays_values_and_stores_no_snapshot_i
     assert {row["source_id"] for row in roll.values()} == {None}
     assert catalogue["project_baseline"]["kind"] == BASELINE_SOURCE_CURRENT_PROJECT
     assert catalogue["project_baseline"]["baseline_id"] is None
+    # The live choice is a dated register row too. Before this assertion the report hard-coded
+    # assigned_at: None for this kind only, so Tools > Summarize named the source but never said when
+    # the operator chose it, while the same dialog printed a stamp for a snapshot.
+    assert catalogue["project_baseline"]["assigned_at"] == live_assignment.assigned_at
+    assert isinstance(catalogue["project_baseline"]["assigned_at"], str)
 
 
 def test_a_snapshot_and_the_live_project_roll_the_same_tree_the_spread_half_uses():
