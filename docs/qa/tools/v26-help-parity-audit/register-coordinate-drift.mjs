@@ -64,7 +64,9 @@ const REG_REL = (argv.find((a) => a.startsWith("--ledger=")) || "").split("=")[1
 const regPath = repoRoot + "/" + REG_REL;
 if (!existsSync(regPath)) { console.log("CENSUS-BROKEN: no register at " + regPath + " (derived root " + repoRoot + ")"); process.exit(1); }
 
-const COORD = /([A-Za-z0-9_./-]+\.(?:ts|tsx|js|mjs|py|txt|json)):(\d{1,6}(?:\s*[-–]\s*\d{1,6})?)/g;
+const COORD = /([A-Za-z0-9_./-]+\.(?:ts|tsx|js|mjs|py|txt|json)):(\d{1,6}(?:\s*[-–]\s*\d{1,6})?)((?:\s*,\s*\d{1,6}(?:\s*[-–]\s*\d{1,6})?)*)/g;
+// The individual numbers inside the comma-list tail of a coordinate.
+const LISTNUM = /(\d{1,6})(?:\s*[-–]\s*(\d{1,6}))?/g;
 // A shorthand continuation cite: a colon-led number that is not attached to a path. Attributed to the file the
 // sentence already named, which is what the register's own prose means by "rail row :1665".
 const SHORTHAND = /[\s(]:(\d{1,6})(?:\s*[-–]\s*(\d{1,6}))?(?![\d.:-])/g;
@@ -151,9 +153,11 @@ function classify(rec) {
   if (paths.length > 1) return { tag: "AMBIGUOUS", detail: paths.join(" | ") };
   const lines = linesOf(paths[0]);
   if (!lines) return { tag: "NOPATH", detail: paths[0] };
-  if (!rec.cands.length) return { tag: "NOCAND", detail: paths[0] };
   const last = Math.max(...rec.span);
+  // A line the file does not have is a fact no anchor set can soften, so it is decided before the instrument
+  // complains that it had nothing to harvest: an anchor-free cite past EOF was drifting either way.
   if (rec.cited > lines.length) return { tag: "STALE", detail: paths[0] + " cited line beyond end of file (" + lines.length + " lines)" };
+  if (!rec.cands.length) return { tag: "NOCAND", detail: paths[0] };
   const onSpan = (lo, hi) => rec.cands.filter((c) => { for (let i = lo; i <= hi; i++) if ((lines[i - 1] || "").includes(c)) return true; return false; });
   const hit = onSpan(rec.cited, Math.min(lines.length, last));
   if (hit.length) return { tag: "OK", detail: paths[0] + " hit=" + JSON.stringify(hit[0]).slice(0, 70) };
@@ -216,7 +220,20 @@ function citesOf(reason) {
   const toks = [];
   let m;
   COORD.lastIndex = 0;
-  while ((m = COORD.exec(reason))) toks.push({ at: m.index, end: m.index + m[0].length, kind: "path", rel: m[1], span: m[2].match(/\d+/g).map(Number) });
+  while ((m = COORD.exec(reason))) {
+    toks.push({ at: m.index, end: m.index + m[0].length, kind: "path", rel: m[1], span: m[2].match(/\d+/g).map(Number), token: m[0] });
+    // A comma list cites several lines of one file ("administration_api.py:58,548"). Scanning only the first number
+    // made every later number invisible, and they drift exactly the same way; each now gets its own verdict, while
+    // the written form stays the whole token - that is the string a repair has to replace, and replacing one number
+    // inside a list with a hit-test on the bare number is how a repair would corrupt its neighbour.
+    if (m[3]) {
+      const base = m.index + m[0].indexOf(m[3]);
+      let g; LISTNUM.lastIndex = 0;
+      while ((g = LISTNUM.exec(m[3]))) {
+        toks.push({ at: base + g.index, end: base + g.index + g[0].length, kind: "list", rel: m[1], span: g.slice(1).filter(Boolean).map(Number), token: m[0] });
+      }
+    }
+  }
   SHORTHAND.lastIndex = 0;
   while ((m = SHORTHAND.exec(reason))) toks.push({ at: m.index, end: m.index + m[0].length, kind: "bare", span: m.slice(1).filter(Boolean).map(Number) });
   toks.sort((a, b) => a.at - b.at);
@@ -249,8 +266,12 @@ function citesOf(reason) {
     const sent = far.search(/\.\s+[A-Z]/);
     if (sent > 0) far = far.slice(0, sent);
     t.afterFar = far;
-    t.cands = anchorCandidates(reason.slice(Math.max(0, t.at - 260), t.at));
-    t.written = reason.slice(t.at, t.end).trim();
+    // A comma-list number has no window of its own before it - the words before ",548" annotate 58 - so its anchors
+    // come only from what follows it. Borrowing the primary's anchors would let a drifted continuation read OK on
+    // the strength of a sentence written about another line.
+    t.cands = t.kind === "list" ? anchorCandidates(t.afterFar + " " + t.after) : anchorCandidates(reason.slice(Math.max(0, t.at - 260), t.at));
+    t.written = (t.token || reason.slice(t.at, t.end).trim()).trim();
+    t.numText = reason.slice(t.at, t.end).trim();
   }
   // A shorthand cite with no preceding path in the same row cannot be attributed, and guessing a file would invent a
   // verdict; drop it and let the row's own full coordinates carry the evidence.
@@ -280,8 +301,8 @@ function recordsFrom(rowsWithHeader) {
     for (const t of citesOf(reason)) {
       recs.push({
         regLine: i + 1, toolbar: at(col.toolbar, f), leaf: at(col.leaf, f), status: at(col.status, f), cubi: at(col.cubi, f),
-        rel: t.rel, cited: t.cited, span: t.span, pre: t.pre, after: t.after, afterFar: t.afterFar, cands: t.cands, written: t.written, reason, shorthand: t.kind === "bare",
-        id: "line" + (i + 1) + " " + at(col.toolbar, f) + " > " + at(col.leaf, f) + " [" + at(col.cubi, f) + "] " + t.written + (t.kind === "bare" ? " (shorthand of " + t.rel + ")" : ""),
+        rel: t.rel, cited: t.cited, span: t.span, pre: t.pre, after: t.after, afterFar: t.afterFar, cands: t.cands, written: t.written, numText: t.numText, reason, shorthand: t.kind === "bare", list: t.kind === "list",
+        id: "line" + (i + 1) + " " + at(col.toolbar, f) + " > " + at(col.leaf, f) + " [" + at(col.cubi, f) + "] " + t.written + (t.kind === "bare" ? " (shorthand of " + t.rel + ")" : "") + (t.kind === "list" ? " (list number " + t.numText + ")" : ""),
       });
     }
   }
@@ -366,6 +387,44 @@ function selftest() {
     console.log("SELFTEST-RED: a common prose noun was trusted as an anchor (" + ann.prose + ") - the distinctiveness rule is not holding"); return 1;
   }
   console.log("SELFTEST annotation controls: rare_identifier_on_line=" + ann.ok + " rare_identifier_on_cold_line=" + ann.cold + " over_common_identifier=" + ann.prose);
+  // A seventh mutant pair: the comma-list leg. The register cites several lines of one file as a single token
+  // ("administration_api.py:58,548"); a scanner that reads only the first number makes every later number invisible,
+  // which is precisely the drift this census exists to find. So: take a real list coordinate, rebuild the same row
+  // with one listed number moved beyond the end of its file, and require that the census (a) still sees that number
+  // as its own coordinate and (b) refuses it, while the untouched row does not refuse it. If the leg were vacuous -
+  // numbers never collected, or always collected and always OK - one of the two readings fails.
+  let listCtl = { seed: "no-list-coordinate" };
+  {
+    const hdr = rows[0].split("\t");
+    const rc = ["reason", "audit_evidence", "evidence"].map((n) => hdr.indexOf(n)).find((i) => i >= 0);
+    const seed = base.find((r) => r.list && rc >= 0 && resolveCoord(r).length === 1 && linesOf(resolveCoord(r)[0]));
+    if (seed) {
+      const f = resolveCoord(seed)[0];
+      const bad = (linesOf(f) || []).length + 4242;
+      const badTok = seed.written.slice(0, seed.written.lastIndexOf(seed.numText)) + bad;
+      const src = rows[seed.regLine - 1].split("\t");
+      if (src[rc] && src[rc].includes(seed.written)) {
+        const mk = (cell) => { const c = src.slice(); c[rc] = cell; return recordsFrom([hdr.join("\t"), c.join("\t")]).map((r) => ({ r, v: classify(r) })); };
+        const mutated = mk(src[rc].replace(seed.written, badTok));
+        const plain = mk(src[rc]);
+        const hit = mutated.find((x) => x.r.cited === bad);
+        const twin = plain.find((x) => x.r.written === seed.written && x.r.cited === seed.cited) || plain.find((x) => x.r.written === seed.written);
+        listCtl = {
+          seed: seed.written + " file=" + f,
+          mutant: hit ? hit.v.tag + "/" + (/beyond end of file/.test(hit.v.detail) ? "beyond-eof" : "other") : "number-not-scanned",
+          real: twin ? twin.v.tag + "/" + (/beyond end of file/.test(twin.v.detail) ? "beyond-eof" : "other") : "missing",
+        };
+      }
+    }
+  }
+  console.log("SELFTEST comma-list leg: " + JSON.stringify(listCtl));
+  if (listCtl.seed !== "no-list-coordinate") {
+    if (listCtl.mutant === "number-not-scanned") { console.log("SELFTEST-RED: a listed line number was not collected as a coordinate"); return 1; }
+    if (!/beyond-eof/.test(listCtl.mutant) || ["OK", "NEAR"].includes(listCtl.mutant.split("/")[0])) {
+      console.log("SELFTEST-RED: a line number beyond the end of its file read " + listCtl.mutant + ", so the list leg cannot refuse drift"); return 1;
+    }
+    if (/beyond-eof/.test(listCtl.real)) { console.log("SELFTEST-RED: the untouched row also read beyond-end, so the mutant proves nothing"); return 1; }
+  }
   console.log("SELFTEST mutants=" + tried + " discriminating=" + fired + " ghost_path=" + ghost.tag + " pinned=" + pinned.tag +
     " unpinned=" + unpinned.tag + " corpora=" + corpusHits.length + " size_rule=" + big.tag + " beyond_all=" + over.tag);
   if (tried < 3 || fired < 3) { console.log("SELFTEST-RED: fewer than 3 planted falsifications discriminated"); return 1; }
@@ -391,7 +450,7 @@ for (const r of recs) {
 }
 const TAGS = ["OK", "NEAR", "STALE", "ABSENT", "NOPATH", "AMBIGUOUS", "HISTORIC", "NOCAND"];
 console.log("CENSUS root=" + repoRoot + " register=" + REG_REL + " rows=" + (rows.filter((x) => x.trim()).length - 1) +
-  " coordinates=" + recs.length + " shorthand=" + recs.filter((r) => r.shorthand).length + " " +
+  " coordinates=" + recs.length + " shorthand=" + recs.filter((r) => r.shorthand).length + " list_numbers=" + recs.filter((r) => r.list).length + " " +
   TAGS.map((t) => t + "=" + (tally[t] || 0)).join(" ") + " files_read=" + fileCache.size + " index_names=" + fileIndex.size);
 for (const tag of ["STALE", "ABSENT", "NOPATH", "AMBIGUOUS", "NOCAND", "HISTORIC", "NEAR", "OK"]) {
   const list = buckets[tag] || [];
@@ -409,15 +468,46 @@ console.log("ANNOTATION " + ["ANN_OK", "ANN_NEAR", "ANN_ELSEWHERE", "ANN_ABSENT"
 // The path is resolved against the current directory, not the repo, so evidence stays out of the worktree. A repair
 // author reads this instead of re-grepping the tree; the decisions it produces are then re-measured by the repair
 // instrument - the dump proposes, it never decides.
+//
+// Which harvested tokens are code symbols rather than prose? The annotation pass is deliberately generous (kebab and
+// dotted forms count as "not prose") because that is right for spotting an anchor and wrong for declaring "this line
+// holds no such thing": "server-side" and "percent-complete" are English, and "p6_wbs_master_api" is a module the
+// sentence names, not a symbol it expects on a line. A repair round must never move a coordinate because a hyphenated
+// word is missing from a source file, so the dump carries the strict subset in its own column and the consumer decides
+// which one it is reasoning with.
+function credibleSymbols(list, prose, rel) {
+  const kept = [], dropped = [];
+  const parts = new Set(String(rel || "").split("/"));
+  for (const raw of list || []) {
+    const t = String(raw).trim();
+    if (!/^[A-Za-z_][A-Za-z0-9_]{4,}$/.test(t)) { dropped.push(t); continue; }
+    const shape = /_/.test(t) || /([a-z])([A-Z])/.test(t) || /^[A-Z][A-Z0-9_]+$/.test(t);
+    if (!shape) { dropped.push(t); continue; }
+    if (prose && (prose.includes(t + ".py") || prose.includes(t + ".ts") || prose.includes(t + ".tsx"))) { dropped.push(t); continue; }
+    if (parts.has(t)) { dropped.push(t); continue; }
+    kept.push(t);
+  }
+  return { kept, dropped };
+}
+{
+  // The filter has to discriminate: a real constant survives, while an English kebab word, a module the prose names,
+  // a path component and an ordinary noun are all dropped. Without this the column would silently be "everything".
+  const prose = "p6_wbs_master_api.py carries no depth guard, per-bucket and the record";
+  const cs = credibleSymbols(["MAX_CATEGORY_DEPTH", "server-side", "p6_wbs_master_api", "construction_pm", "dialog"], prose, "src/construction_pm/p6_obs_repository.py");
+  const csOk = cs.kept.join(",") === "MAX_CATEGORY_DEPTH" && cs.dropped.length === 4;
+  console.log("SELFTEST credible_symbols=" + (csOk ? "ok kept=" + cs.kept.join(",") : "RED kept=" + cs.kept.join(",") + " dropped=" + cs.dropped.join(",")));
+  if (!csOk) process.exit(1);
+}
 const dumpRel = (argv.find((a) => a.startsWith("--dump=")) || "").split("=")[1];
 if (dumpRel) {
-  const out = ["reg_line\twritten\tfile\tkind\ttag\tann\tann_token\tann_lines\tanchor_lines\tcands\tannotation_text"];
+  const out = ["reg_line\twritten\tnum\tfile\tkind\ttag\tann\tann_token\tann_lines\tanchor_lines\tcands\tannotation_text\tann_sym\tann_sym_lines"];
   for (const r of recs) {
     const p = resolveCoord(r); const f = p.length === 1 ? p[0] : "";
     const L = f ? linesOf(f) : null;
     const at = (toks) => { const s = new Set(); if (L) for (const c of toks) for (let j = 0; j < L.length; j++) if (L[j].includes(c)) s.add(j + 1); return [...s].slice(0, 12).join(","); };
     const annToks = (r.annList || []).slice(0, 6);
-    out.push([r.regLine, r.written || "", f, r.shorthand ? "shorthand" : "path", r.tag, r.ann, annToks.join(","), at(annToks), at(r.cands), r.cands.length, ((r.after || "") + (r.afterFar || "")).replace(/\t/g, " ").trim()].join("\t"));
+    const cred = credibleSymbols(r.annList || [], (r.after || "") + " " + (r.afterFar || ""), f);
+    out.push([r.regLine, r.written || "", r.numText || "", f, r.shorthand ? "shorthand" : r.list ? "list" : "path", r.tag, r.ann, annToks.join(","), at(annToks), at(r.cands), r.cands.length, ((r.after || "") + (r.afterFar || "")).replace(/\t/g, " ").trim(), cred.kept.slice(0, 6).join(","), at(cred.kept)].join("\t"));
   }
   writeFileSync(path.resolve(dumpRel), out.join("\n") + "\n", "latin1");
   console.log("DUMP wrote " + (out.length - 1) + " coordinate records to " + dumpRel);
