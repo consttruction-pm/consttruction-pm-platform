@@ -152,6 +152,13 @@ CANONICAL_CAPABILITY_PERMISSIONS = {
     "schedule.health_summary": "project.read",
     "resource.check_availability": "project.read",
     "scenario.simulate_impact": "project.write",
+    # The coordination tools read the Enterprise task register and the project's own grant rows
+    # and write nothing, so they carry PROJECT_READ - the permission the canonical task service
+    # applies to a project read (enterprise_task_application.py:66) - rather than a write that no
+    # assignment, notification or meeting action here performs.
+    "team.briefing_prepare": "project.read",
+    "team.collaboration_roster": "project.read",
+    "team.task_read": "project.read",
     "wbs.tree": "project.read",
 }
 
