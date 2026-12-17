@@ -254,6 +254,33 @@ def evaluate(top, ref, base, prose, table, hist_row, changed_paths, path_scope_o
                 reasons.append("history_rows_census_moved_by_%s_want_%d" % (d, drows))
         else:
             reasons.append("requirement_census_moved:%s -> %s" % (x, y))
+
+    # A declared mover has to be checked against the readings themselves. Both diff lists above are empty
+    # when the swap moves nothing, so a delta validated only inside them reads green for any declaration --
+    # which is exactly the shape of round for which this guard runs.
+    def nfc(lines, name):
+        for l in lines:
+            if l.startswith(name + "="):
+                m = re.match(r"^[\w.]+=(\d+)\b", l)
+                return int(m.group(1)) if m else None
+        return None
+
+    hs, hr = nfc(sb, "history_rows"), nfc(sh, "history_rows")
+    if hs is None or hr is None:
+        reasons.append("declared_delta_shape_field_missing:history_rows")
+    elif hr - hs != drows:
+        reasons.append("shape_history_moved_by_%d_want_%d:%d->%d" % (hr - hs, drows, hs, hr))
+    else:
+        notes.append("declared_delta shape history_rows=%d->%d want=%d" % (hs, hr, drows))
+    for name, want, tag in (("section_2.1_rows_at_ref", drows, "census_history"),
+                            ("tokens_outside_the_two_tables", dout, "outside_tokens")):
+        a, b = nfc(cb, name), nfc(ch, name)
+        if a is None or b is None:
+            reasons.append("declared_delta_census_field_missing:%s" % name)
+        elif b - a != want:
+            reasons.append("%s_moved_by_%d_want_%d:%d->%d" % (tag, b - a, want, a, b))
+        else:
+            notes.append("declared_delta %s=%d->%d want=%d" % (name, a, b, want))
     rb = reach_census(top, base)
     rr = reach_census(top, ref)
     notes.append("prev_unit_base=%s prev_unit_ref=%s" % ("|".join(rb), "|".join(rr)))

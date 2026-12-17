@@ -29,7 +29,8 @@ landing where `main` moved must be reported as superseded rather than asserted a
 
 Usage:
     py -3 ledger-rowpointer-landing-proof.py --predict --pr <n> [--pins <file>]
-    py -3 ledger-rowpointer-landing-proof.py --predict --head <sha> [--main <sha>] [--pins <file>]
+    py -3 ledger-rowpointer-landing-proof.py --predict --head <sha> [--main <sha>] [--mode insert|replace]
+        [--delta-rows N] [--delta-outside N] [--pins <file>]
     py -3 ledger-rowpointer-landing-proof.py --prove   <landed-sha> [--pins <file>]
 
 The second form needs no open pull request, which is what lets the fix be regression-tested against an
@@ -59,6 +60,7 @@ CENSUS_REL = BUNDLE_REL + "ledger-rowpointer-reach.py"
 PREV_BUNDLE_REL = "docs/workspace/evidence/line3-witness-reachability-2026-12-16/"
 REACH_REL = PREV_BUNDLE_REL + "ledger-witness-reach.py"
 SHAPE_REL = "docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-verify-matrix.py"
+SCOPE_REL = BUNDLE_REL + "ledger-rowpointer-scope.py"
 HEADING = "### 2.4 Requirement-row pointer reachability on `main`"
 OWN_ROW_MARK = "| 2026-12-16 | requirement-row pointer reachability (no row closed by this entry) |"
 TBL_HDR = "| Requirement rows grouped by status token"
@@ -194,7 +196,23 @@ def run_reach(ref):
                         "--scope", "VERIFIED"], cwd=REPO, capture_output=True, text=True,
                        encoding="utf-8", errors="replace",
                        env=dict(os.environ, PYTHONIOENCODING="utf8"))
-    return r.returncode, (r.stdout or "")
+    return r.returncode, (r.stdout or "").replace("\r\n", "\n")
+
+
+def run_scope(ref, base, drows, dout):
+    """Re-run the bundle's reconstruction guard between two refs.
+
+    This is the claim that replaces "the patch deletes nothing" for a round whose edit swaps the existing
+    section 2.4 block: the guard rebuilds the committed matrix from the base matrix plus this bundle's prose,
+    table and history row and compares byte for byte, so a passing run proves that the deletions are exactly
+    the block being replaced and that no requirement cell or existing history row moved.
+    """
+    r = subprocess.run([sys.executable, os.path.join(REPO, *SCOPE_REL.split("/")), "--ref", ref,
+                        "--base", base, "--mode", "replace", "--delta-rows", str(drows),
+                        "--delta-outside", str(dout)], cwd=REPO, capture_output=True, text=True,
+                       encoding="utf-8", errors="replace",
+                       env=dict(os.environ, PYTHONIOENCODING="utf8"))
+    return r.returncode, (r.stdout or "").replace("\r\n", "\n")
 
 
 def run_shape(text):
@@ -217,7 +235,7 @@ def numstat(a, b):
     return rows
 
 
-def predict(pr, pins_path, head_arg=None, main_arg=None, deltas=(1, 1)):
+def predict(pr, pins_path, head_arg=None, main_arg=None, deltas=(1, 1), mode="insert"):
     drows, dout = deltas
     if head_arg:
         head = git("rev-parse", "--verify", "%s^{commit}" % head_arg)[1].strip()
@@ -260,6 +278,7 @@ def predict(pr, pins_path, head_arg=None, main_arg=None, deltas=(1, 1)):
             "blobs": {p: blob(head, p) for p in paths if p != MATRIX_REL},
             "main_moved_past_base": main_tip != base,
             "parent_matrix_differs_from_base": blob(main_tip, MATRIX_REL) != blob(base, MATRIX_REL),
+            "mode": mode,
             "census_exit_at_base": rc_b, "census_exit_at_parent": rc_p, "reach_exit_at_parent": rc_r,
             "census_at_base": figures(out_b),
             "census_at_parent": figures(out_p),
@@ -289,6 +308,7 @@ def predict(pr, pins_path, head_arg=None, main_arg=None, deltas=(1, 1)):
     print("out_of_scope=%s" % (pins["out_of_scope"] or "none"))
     print("declared_deltas section_2.1_rows=+%d tokens_outside=+%d" % (drows, dout))
     print("pins=%s" % pins_path)
+    print("instrument_sha256_16=%s" % hashlib.sha256(io.open(__file__, "rb").read()).hexdigest()[:16])
     # The census at the merge-base and the census at the landing parent are expected to differ when
     # another unit landed between them: that drift is what section 2.4 exists to measure, so it is
     # reported here, not gated. What predict gates is that both readings are usable and that the
@@ -299,18 +319,41 @@ def predict(pr, pins_path, head_arg=None, main_arg=None, deltas=(1, 1)):
     drift = [(k, fb.get(k), fp.get(k)) for k in INVARIANT
              if fb.get(k, "?") not in ("?", "") and fp.get(k, "?") != fb.get(k, "?")]
     print("census_base_to_parent_drift=%d %s" % (len(drift), drift or "none"))
-    good = (mt_clean and mtree and md and not pins["out_of_scope"]
-            and pins["matrix_deleted"] == "0" and pins["predicted_matrix_blob"]
-            and not unreadable and rc_b == 0 and rc_p == 0 and rc_r == 0
-            and pins["prev_at_parent"].get("commit_citations") == EXPECT_PREV["commit_citations"])
+    cond = [("merge_tree_clean", mt_clean), ("merge_tree_wrote_a_tree", bool(mtree)),
+            ("matrix_in_the_delta", bool(md)), ("in_scope", not pins["out_of_scope"]),
+            ("merge_product_has_a_matrix_blob", bool(pins["predicted_matrix_blob"])),
+            ("census_fields_readable", not unreadable),
+            ("census_ran_at_base", rc_b == 0), ("census_ran_at_parent", rc_p == 0),
+            ("section_2_3_instrument_ran_at_parent", rc_r == 0),
+            ("carry_forward_matches_published",
+             pins["prev_at_parent"].get("commit_citations") == EXPECT_PREV["commit_citations"])]
+    # An additive round proves itself by deleting nothing. A replace round deletes the block it swaps, so its
+    # equivalent claim is the reconstruction: base matrix + this bundle's authored blocks == committed matrix.
+    if mode == "replace":
+        # The reconstruction is authored against the matrix at the merge-base. When main moved without
+        # touching that file the two blobs are the same object and the reading transfers to the landing
+        # parent; when they differ the guard has to run against the parent, and the head is then not a
+        # descendant of it, so its changed-path list carries other units' files and the run is not usable.
+        sbase = main_tip if pins["parent_matrix_differs_from_base"] else base
+        src, sout = run_scope(head, sbase, drows, dout)
+        cond.append(("block_swap_reconstructs_the_matrix", src == 0 and "SCOPE=GREEN" in sout))
+        print("scope_guard_parent_blob_matches_base=%s between=%s and %s: exit=%d %s" % (
+            not pins["parent_matrix_differs_from_base"], sbase[:11], head[:11], src,
+            " | ".join(x for x in sout.strip().split("\n")
+                       if x.startswith(("mode=", "reconstruction", "SCOPE", "  REJECT",
+                                        "delta", "history_rows")))[:260]))
+    else:
+        cond.append(("purely_additive", pins["matrix_deleted"] == "0"))
+    bad = [k for k, ok in cond if not ok]
     if unreadable:
         print("unreadable_census_fields=%s" % unreadable[:6])
     print("prev_at_parent: commit_citations=%s unreachable=%s history_rows=%s"
           % (pins["prev_at_parent"].get("commit_citations"),
              pins["prev_at_parent"].get("commit_citations_not_on_ref"),
              pins["prev_at_parent"].get("history_rows")))
-    print("PREDICT=%s" % ("OK" if good else "RED"))
-    return 0 if good else 1
+    print("mode=%s conditions=%d unmet=%s" % (mode, len(cond), bad or "none"))
+    print("PREDICT=%s" % ("OK" if not bad else "RED"))
+    return 0 if not bad else 1
 
 
 def prove(landed, pins_path):
@@ -443,6 +486,9 @@ def main():
     ap.add_argument("--delta-rows", default="1", help="section 2.1 history rows this unit's insert adds")
     ap.add_argument("--delta-outside", default="1",
                     help="hex tokens outside the two tables this unit's insert adds")
+    ap.add_argument("--mode", default="insert", choices=("insert", "replace"),
+                    help="insert: the patch may delete no matrix line; replace: the deletions must be exactly"
+                         " the section 2.4 block, proved by the scope guard's byte reconstruction")
     ap.add_argument("--pins", default=os.path.join(os.environ.get("LOCALAPPDATA", "."), "cubi-gates",
                                                    "rowpointer-landing-pins.json"))
     args = ap.parse_args()
@@ -451,7 +497,7 @@ def main():
             print("PREDICT=RED reason=--pr_or_--head_required")
             return 1
         return predict(args.pr, args.pins, args.head or None, args.main or None,
-                       (int(args.delta_rows), int(args.delta_outside)))
+                       (int(args.delta_rows), int(args.delta_outside)), args.mode)
     if args.prove:
         return prove(args.prove.strip(), args.pins)
     print("nothing to do")
