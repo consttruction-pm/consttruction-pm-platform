@@ -121,8 +121,9 @@ $python = @(Get-CimInstance Win32_Process | Where-Object { $_.Name -eq "python.e
 if ($python.Count -eq 0) { Write-Output "ABORT no prebuild python after 25 s - the arm died on start"; exit 1 }
 $ppid = $python[0].ParentProcessId
 $parent = (Get-CimInstance Win32_Process -Filter "ProcessId=$ppid" -ErrorAction SilentlyContinue).Name
-Write-Output ("prebuild python pid=" + $python[0].ProcessId + " parent=" + $parent + " (cmd.exe is expected now: the lane "
-              + "runs inside the WMI-spawned batch, and that batch's parent is wmiprvse, which is what keeps the queue "
-              + "alive after this shell closes)")
+Write-Output ("prebuild python pid=" + $python[0].ProcessId + " parent=" + $parent +
+              " (cmd.exe is expected now: the lane " +
+              "runs inside the WMI-spawned batch, and that batch's parent is wmiprvse, which is what keeps the queue " +
+              "alive after this shell closes)")
 Write-Output "--- prebuild log tail"
 if (Test-Path $preLog) { Get-Content $preLog -Tail 4 } else { Write-Output "ABORT no prebuild log after 25 s"; exit 1 }

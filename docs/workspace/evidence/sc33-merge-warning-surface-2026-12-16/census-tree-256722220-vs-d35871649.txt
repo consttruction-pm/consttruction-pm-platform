@@ -1,0 +1,21 @@
+SC-33 CI repair: the whole-tree citation census on both sides of the repair
+Head d35871649 | worktree dirty lines 0 | 2026-12-17T19:20:54Z | Python 3.13.9 | checkout C:\Users\SAAM FF\AppData\Local\cubi-gates\sc33-ci-fix\wt.
+Ran: C:/Users/SAAM FF/Documents/cubi-ci-tools/Python313/python.exe -X utf8 census-two-trees.py --root C:/Users/SAAM FF/AppData/Local/cubi-gates/sc33-ci-fix/wt --before 256722220 --after HEAD
+Everything below this line is the instrument's own stdout, copied byte for byte; exit code 0.
+
+SC-33 CI repair: the whole-tree citation census on both sides of the repair, 2026-12-17T19:20:54Z.
+Both trees are `git archive` exports of exactly the scanned paths plus the corpus, measured by the committed
+census-on.py through the one pinned checker, so the two lines are the same measurement on two commits.
+
+  pre-repair-256722220: rows 545 files 40 skipped 81 {'AGREE': 112, 'ANCHOR-AGREE': 95, 'GROUP': 24, 'NO-QUOTE': 172, 'NOT-IN-CORPUS': 142} blind 314
+  repaired-d35871649: rows 545 files 40 skipped 81 {'AGREE': 112, 'ANCHOR-AGREE': 96, 'GROUP': 24, 'NO-QUOTE': 172, 'NOT-IN-CORPUS': 141} blind 313
+
+  rows 545 -> 545 | files 40 -> 40 | skipped 81 -> 81 | blind 314 -> 313
+  kinds that moved: 2 -> ANCHOR-AGREE 95 -> 96; NOT-IN-CORPUS 142 -> 141
+  kinds unchanged: AGREE 112, GROUP 24, NO-QUOTE 172
+
+  The repair was supposed to change one row's kind and nothing else: a cite that had no sentence on its line
+  gained the corpus band that proves it, so one NOT-IN-CORPUS became one ANCHOR-AGREE. Rows, files, skipped
+  mentions and AGREE are the control here — if any of them moved, the repair reached past its claim.
+VERDICT: CENSUS MOVED EXACTLY ONE ROW'S KIND
+
