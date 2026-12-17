@@ -1,0 +1,4 @@
+redirect-probe transcript, written LF by prove-died-path-carried.py at 2026-12-16T16:10:53Z
+raw bytes of scratch-died-path.out: b'redirect probe\r\n' (1 CR, 1 LF)
+decoded and stripped: 'redirect probe'
+meaning: `> file 2>&1` written on a cmd.exe child line really produces the file, which is the half the launcher needed; the CRLF is the child's own newline, not a defect, and is recorded here rather than committed as raw bytes.

@@ -1,0 +1,30 @@
+Selftests of the two CI instruments, run 2026-12-16T21:02Z on the carried head 74aebc8c8. The census gained a
+step-aware red attribution because its old closing sentence claimed that any red in a job with steps is a verdict
+about the code; the attributor decides a red by failed step name and refuses to call it pre-existing unless main's
+own push of the same commit shows the same step and the same marker.
+
+== ci-census-sc33.py --selftest
+preparation only (containers)          pre 1 reach 0 (want 1/0) ok
+  suite itself failed                    pre 0 reach 1 (want 0/1) ok
+  containers then suite                  pre 0 reach 1 (want 0/1) ok
+  no failed step listed                  pre 0 reach 1 (want 0/1) ok
+  green jobs are not reds                pre 0 reach 0 (want 0/0) ok
+  checkout red                           pre 1 reach 0 (want 1/0) ok
+  dependency install names the suite     pre 1 reach 0 (want 1/0) ok
+  no steps at all                        pre 0 reach 1 (want 0/1) ok
+  mixed jobs                             pre 1 reach 1 (want 1/1) ok
+selftest states: 9, problems: 0
+VERDICT: RED CLASSIFIER JUDGES EVERY PLANTED STATE
+-- exit 0
+
+== blame-ci-red-carried15.py --selftest
+[('test (3.11)', ['Initialize containers'], 1) got environment        want environment        ok
+  [('test (3.12)', ['Run test suite'], 2)]       got code               want code               ok
+  [('test (3.13)', ['Install package and test de got environment        want environment        ok
+  [('a', ['Initialize containers'], 1), ('b', [' got code/environment   want code/environment   ok
+  [('c', [], 4)]                                 got unclassifiable     want unclassifiable     ok
+  []                                             got no reds            want no reds            ok
+selftest states: 6, problems: 0
+VERDICT: RED ATTRIBUTOR JUDGES EVERY PLANTED STATE
+-- exit 0
+

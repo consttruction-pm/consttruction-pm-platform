@@ -1,0 +1,226 @@
+web	Browser E2E for rendered assistant avatars	﻿2026-12-16T15:54:01.1408447Z ##[group]Run npm run test:e2e:preview
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:01.1408771Z ^[[36;1mnpm run test:e2e:preview^[[0m
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:01.1438705Z shell: /usr/bin/bash -e {0}
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:01.1438943Z env:
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:01.1439186Z   pythonLocation: /opt/hostedtoolcache/Python/3.12.16/x64
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:01.1439575Z   PKG_CONFIG_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:01.1439931Z   Python_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:01.1440251Z   Python2_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:01.1440573Z   Python3_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:01.1440897Z   LD_LIBRARY_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:01.1441190Z   CUBI_PYTHON: python
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:01.1441389Z ##[endgroup]
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:01.2234345Z 
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:01.2234859Z > @construction-pm/web@0.1.0 test:e2e:preview
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:01.2235739Z > npm run build && node e2e/preview-e2e.mjs
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:01.2236109Z 
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:01.2998650Z 
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:01.2999392Z > @construction-pm/web@0.1.0 build
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:01.3001231Z > tsc -p tsconfig.build.json && npx --yes esbuild@0.28.2 src/main.ts src/landing-entry.ts src/global-assistant-launcher.ts src/enterprise-entry.ts src/ai-workbench-entry.ts --bundle --format=esm --target=es2022 --outdir=dist/web/src --entry-names=[name].bundle
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:01.3002472Z 
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:10.9183048Z 
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:10.9184304Z   dist/web/src/main.bundle.js                         5.3mb ⚠️
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:10.9184983Z   dist/web/src/global-assistant-launcher.bundle.js  580.8kb
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:10.9185573Z   dist/web/src/ai-workbench-entry.bundle.js         545.0kb
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:10.9186118Z   dist/web/src/landing-entry.bundle.js              502.9kb
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:10.9186661Z   dist/web/src/enterprise-entry.bundle.js           488.7kb
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:10.9186956Z 
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:10.9187162Z ⚡ Done in 171ms
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:10.9832048Z Starting an isolated preview runtime (temporary SQLite, random port)
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:15.7955718Z Preview runtime: http://127.0.0.1:45321
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:15.7956370Z   ok runtime health identifies local demo composition
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:15.7989419Z   ok unauthenticated workspace and session APIs are guarded
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:15.8012983Z   ok landing page served by the same preview runtime
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:15.8064670Z   ok environments are separate documents with independent session gates
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:26.2481448Z   captured 01-homepage-assistant-avatar.png
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:26.2482058Z   ok homepage assistant avatar is rendered and loaded in dashboard, capability card and technology badge
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:26.2815984Z   ok assistant guide resolves the public homepage without inventing an action
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:26.2837235Z   ok homepage assistant launcher opens and closes its accessible workspace entry panel
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:26.3026784Z   ok homepage assistant stays visible while scrolling
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:26.4324200Z   ok floating assistant visible on /platform/
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:26.5580705Z   ok floating assistant visible on /solutions/
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:26.6815250Z   ok floating assistant visible on /resources/
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:26.8081564Z   ok floating assistant visible on /contact/
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:27.0050429Z   ok floating assistant visible on /fa/
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:27.0639493Z   ok floating assistant visible on /fa/platform/
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:27.1881238Z   ok floating assistant visible on /fa/solutions/
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:27.3148052Z   ok floating assistant visible on /fa/resources/
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:27.4451008Z   ok floating assistant visible on /fa/contact/
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:27.5676825Z   ok floating assistant mounts once with one panel and zero API requests
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:27.6191131Z   ok assistant panel closes on Escape anywhere and on outside pointer down
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:27.6379082Z   ok failed assistant artwork keeps a working labelled entry point
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:27.7695130Z   ok assistant entry mounts with a failing transport and issues zero transport calls
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:28.2309404Z   captured 02a-mobile-assistant-launcher.png
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:28.2309933Z   ok mobile 390px assistant entry is pinned and overlaps no control
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:28.9698448Z   captured 02a2-tablet-assistant-launcher.png
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:28.9698956Z   ok tablet 820px assistant entry is pinned and overlaps no control
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:29.2055275Z   captured 02a3-desktop-assistant-launcher.png
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:29.2056008Z   ok desktop 1440px assistant entry is pinned and overlaps no control
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:29.4266766Z   captured 02b-mobile-assistant-panel.png
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:29.4267304Z   ok assistant panel fits the mobile viewport with a reachable close control
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:29.8166668Z   captured 02c-persian-rtl-assistant.png
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:29.8167317Z   ok Persian RTL assistant entry mirrors, translates and stays operable
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:30.0026616Z   ok header language switch navigates from /fa/ to the English route
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:32.6803953Z   ok first-visit project deep link opens the canonical authenticated workspace
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:33.1038877Z   ok legacy visual URL is canonicalized without mounting another shell
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:35.7142891Z   ok authenticated workspace language preference persists across refresh
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:36.0998098Z   ok authenticated workspace sign out revokes the session and returns home
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:39.7310215Z   ok AI Workbench shell loads its project scope and server studio statuses
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:39.7440808Z   ok studio Help links are the recorded official references
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:39.8884006Z   ok risk write is read back from the authoritative service
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:40.0171645Z   ok risk update is applied with optimistic locking and read back
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:40.1231142Z   ok risk audit history is read from the authoritative service
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:40.2679402Z   ok risk survives a full reload (fresh read-back)
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:40.3807801Z   ok deterministic command endpoint returns a separated plan
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:40.3813280Z   ok assistant turn is attempted first and degrades to the command planner
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:40.3872333Z   ok scenario studio renders an explicit BLOCKED state with no controls
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:40.4995974Z   ok project analysis presents stored counts and declared PLANNED sections
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:40.5000375Z   ok analysis declares INSUFFICIENT_DATA when no baseline is stored
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:40.7361864Z   ok canonical earned-value read is called and its refusal surfaced
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:41.2418597Z   ok decision studio reads the canonical proposal store and records a rejection without a write
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:41.5712914Z   captured ai-workbench-fa.png
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:42.7227639Z   ok locale switch covers all ten product locales, keeps the five studios and flips direction
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:42.7887454Z   captured ai-workbench-en.png
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:46.3518293Z   ok Enterprise preview sign-in uses the declared demo endpoint, not a failing credential form
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:46.7319228Z   ok Personal Workbench offers both environments, keeps the unverified Admin card honest and starts no workspace itself
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:46.8642972Z   ok Enterprise dashboard is its own document with the full sidebar
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:46.9486401Z   captured enterprise-dashboard.png
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:47.0705498Z   ok ENT-07 register lists the three references and every seeded project from the server
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:47.3057439Z   ok ENT-07 selection survives in the URL and the Overview reads /api/projects/{id}
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:47.7852637Z   ok ENT-07 portal tabs read the selected project's official routes
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:48.0198933Z   ok ENT-07 never leaves the previous project's data on the new selection
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:48.1264383Z   ok ENT-07 refresh re-reads the server and updates the receipt time
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:48.4656887Z   captured enterprise-projects-register.png
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:48.6966722Z   captured enterprise-projects-portal.png
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:48.8264986Z   captured enterprise-projects-fa.png
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:49.2015005Z   captured enterprise-projects-mobile.png
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:49.2072203Z   ok ENT-07 keeps the register, portal and its tools on a phone viewport
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:49.3343791Z   ok Enterprise access reads the seeded tenant store and defines no role or grant register
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:49.7021297Z   ok Enterprise task write persists and is readable through the canonical API
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:49.8252002Z   ok Enterprise knowledge center states its real published state
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:50.0540976Z   ok Enterprise directory write is read back from the workbench store
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:50.1780340Z   ok Enterprise audit lists the recorded write
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:50.3476554Z   ok Enterprise locale switch serves all ten product locales in its own document
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:50.3995077Z   ok Enterprise returns to the shared Personal Workbench, not Engineering
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:54.2211320Z   ok Enterprise admission answers from the unified Engineering role model
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:54.2893878Z   ok dropping the Enterprise role model does not drop the Enterprise gate
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:57.6492274Z   captured 01-login.png
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:57.6493701Z   ok demo login exposes fixture-only personas including a real first-run account
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:58.0818422Z   captured 02-project-selection.png
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:58.0818984Z   ok planner session lists the two persisted fixture projects
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:58.1138210Z   ok workspace language switch keeps the first step and persists the choice
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:58.1142553Z   ok the workspace route keeps one assistant entry instead of mounting the public floating launcher
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:54:59.5418438Z   ok authenticated workspace renders loaded chat and action-panel assistant avatars
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:00.4288755Z   captured 03-workspace-assistant-panel.png
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:00.4289399Z   ok workspace assistant rail command toggles the single real chat panel
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:00.5641295Z   ok single desktop chrome sequence and promoted layout commands work
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:02.8075725Z   captured 04a-workspace-thresholds.png
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:02.8076483Z   ok threshold create, reload, guarded edit, stale rejection, monitoring and audit run end to end
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:04.4805387Z   ok threshold delete survives a full reload and leaves the register empty
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:04.7029250Z   captured 03-workspace-desktop.png
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:04.7029860Z   ok real workspace renders persisted rows, columns and Gantt facts
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:05.0206587Z   ok grid and Gantt share real activity selection
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:05.3706154Z   ok Jalali/Gregorian display toggles without changing stored schedule dates
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:05.8949078Z   ok menus and submenus expose their real implementation status
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:06.6886813Z   captured 08-capacity-effective-change.png
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:06.6887582Z   ok effective-dated capacity is edited, closed append-only and resolved by the server
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:09.6887520Z   ok Details and table/Gantt panes respond to mouse resizing and persist local layout preferences
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:09.7606863Z   captured 04f-resizable-pane-layout.png
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:10.5775413Z   captured 04-column-operations.png
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:10.5776155Z   ok column hide/remove/add/reorder/width/pin/freeze are persisted by the layout API
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:12.1001299Z   ok layout survives a full reload through the real API and SQLite
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:12.2945873Z   captured 05-workspace-1280x720.png
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:12.2946487Z   ok workspace and icon-directory geometry verified at 1280x720
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:12.4834524Z   captured 05-workspace-1366x768.png
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:12.4835163Z   ok workspace and icon-directory geometry verified at 1366x768
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:12.6287446Z   captured 05-workspace-1920x1080.png
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:12.6288065Z   ok workspace and icon-directory geometry verified at 1920x1080
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:13.7944784Z   captured 04b-layout-undo-redo.png
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:13.7945395Z   ok layout undo/redo appends revisions and preserves prior history
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:14.2950259Z   captured 04c-layout-restore.png
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:14.2950913Z   ok layout restore reapplies a selected older revision as a new revision
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:14.8704372Z   captured 04d-layout-conflict.png
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:14.8705080Z   ok stale layout write fails closed, reloads the head and keeps the competing revision
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:15.6113435Z   captured 04e-layout-conflict-gap.png
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:15.6114337Z   ok stale layout write behind a revision gap reloads the newest head and appends nothing
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:17.6475060Z   ok layout undo remains durable across a full reload
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:18.1647456Z   ok temporary visible column changes restored to the fixture baseline
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:19.2842417Z   captured 05-filter-sort.png
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:21.1229592Z   ok filter and numeric sort operate on persisted activity facts
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:21.5954712Z   captured 06-settings-calendar.png
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:21.8470795Z   ok typed Jalali date entry converts to the canonical stored date and fails closed
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:21.8475221Z   ok project settings and calendar persist through the real settings API
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:22.4457673Z   captured 06b-schedule-options.png
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:23.2798672Z   captured 07g-multiple-float-paths.png
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:23.2799250Z   ok multiple float paths are calculated and rendered per activity
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:23.3994464Z   ok typed schedule options persist and bind to the next snapshot hash
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:23.8795295Z   captured 07-schedule-results.png
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:23.8795840Z   ok snapshot publication and Shared Core schedule query return real results
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:24.2131585Z   captured 07b-formula-valid.png
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:24.3965335Z   captured 07c-formula-invalid.png
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:24.5103223Z   ok formula editor validates expressions through the Shared Core authority
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:24.5169746Z   ok provider XML interchange round-trip uses persisted mappings and the real codec
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:24.9368214Z   captured 07d-interchange-export.png
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:25.1208258Z   captured 07e-interchange-import.png
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:25.3044804Z   captured 07f-interchange-invalid.png
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:25.3058177Z   ok project panel exports and re-imports every activity through the server codec
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:25.4488937Z   ok typed resource Max Units/Time read resolves effective-dated registered ceilings
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:25.8784923Z   captured 08-persian-rtl.png
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:25.8785451Z   ok Persian/RTL surface renders persisted project data
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:26.1485537Z   captured 08b-german-ltr.png
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:26.1486136Z   ok German workspace switches without leaving the workspace
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:26.4397810Z   captured 08c-chinese-ltr.png
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:26.4398416Z   ok Chinese workspace switches without leaving the workspace
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:26.6370431Z   ok language switching preserves project, menu, activity selection and unsaved drafts
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:27.2173650Z   captured 09a-fullscreen-return-action.png
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:27.3626483Z   ok full-screen activates and returns to the identical normal view
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:27.5657876Z   captured 09b-assistant-overlay.png
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:27.5742779Z   ok assistant opens and closes as an overlay without resizing the workspace
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:27.7545030Z   captured 09c-tools-drawer.png
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:27.7676124Z   ok tools drawer floats over the table and Gantt without reflow
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:28.2310721Z   captured 09d-activity-details.png
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:28.2311393Z   ok activity details bind real selected facts without leaking between rows
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:28.9603097Z   captured 07h-constraint-editor.png
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:29.5439132Z   captured 07i-schedule-check.png
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:29.6132925Z   ok schedule check lists conditions, counts and drills through to an activity
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:29.6145543Z   ok activity constraints persist and move the authoritative schedule
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:30.2673269Z   ok Home asks about unsaved input and returns to the public Home page
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:33.0971485Z   captured 10-mobile-portrait-guidance.png
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:33.2586403Z   captured 10b-mobile-landscape.png
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:33.2587168Z   ok mobile portrait guidance and landscape workspace geometry verified
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:34.8819319Z   captured 09-compact-1024.png
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:34.8819922Z   ok compact 1024px desktop layout keeps navigation usable
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:36.8531906Z   captured 10a-capacity-persisted.png
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:36.8532544Z   ok effective-dated capacity survives a full reload and still resolves on the server
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:37.0527497Z   captured 10-reload-persisted.png
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:37.0528125Z   ok saved settings, calendar and layout survive a full reload
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:37.1896179Z   captured 10b-assistant-workspace-error.png
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:37.1896952Z   ok failed workspace keeps the real error reference and retry control without a duplicate assistant
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:38.5257566Z   ok session logout and /app guard work in the browser
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:40.8206171Z   captured 11a-viewer-interchange.png
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:41.3040604Z   captured 11b-viewer-capacity.png
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:41.3041322Z   ok viewer can read capacity but the effective change is explicitly denied
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:41.3053775Z   ok viewer can read interchange but the import write is explicitly denied
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:41.8443471Z   captured 11-viewer-permission.png
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:41.8444186Z   ok viewer role is read-only and sees an explicit failed-calculation error
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:43.1925427Z   captured 12-admin-project-created.png
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:43.1926139Z   ok authorized project creation initializes an empty persisted workspace
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:43.5478187Z   captured 12b-admin-wbs-activity-database.png
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:43.5479063Z   ok WBS parent/child writes, activity link, zero-activity node and fail-closed rules are persisted
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:44.5149327Z   captured 12c-admin-wbs-activity-reload.png
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:44.5149921Z   ok full browser reload renders the persisted WBS tree and linked activity from the v2 read
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:44.7355595Z   ok workspace activity edit persists and refreshes the activity grid
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:44.7995018Z   ok FS and SS logic with a working-day lag persist and invalid networks are rejected
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:46.0165633Z   ok browser logic panel and predecessors column match the persisted relationship model
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:47.1419708Z   ok authoritative CPM output drives the result table and Gantt for FS/SS logic
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:47.5859283Z   ok Gantt draws persisted FS/SS arrows, a dated axis and day/week/month scales
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:48.5660956Z   ok a persisted calendar holiday changes authoritative CPM dates and survives a panel remount
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:49.5615565Z   ok project settings edit is revision-guarded and refuses stale overwrites
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:50.8109568Z   captured 12c-admin-assistant-action.png
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:55:50.8110555Z   ok assistant proposes without writing, then approval and execution persist a WBS-bound activity
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:56:15.2878259Z 
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:56:15.2879122Z E2E FAILED: WAIT_TIMEOUT: schedule flyout opens
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:56:15.2886452Z 
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:56:15.2887056Z Evidence: /home/runner/work/consttruction-pm-platform/consttruction-pm-platform/apps/web/e2e/artifacts/evidence.json
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:56:15.2887541Z Screenshots: 60
+web	Browser E2E for rendered assistant avatars	2026-12-16T15:56:20.0623534Z ##[error]Process completed with exit code 1.

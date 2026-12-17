@@ -1,0 +1,13 @@
+# parked 2026-12-17T08:55:38Z by park-record.py, bound to head 4b20a2f0a
+# head source: git -C wt-2480 rev-parse HEAD -> 4b20a2f0a
+# tool sha256 (newline-normalised) 62ba869bb25cddcf95091c612aa8dc38479a1178f542f5a85939e9b73c241af3
+no lanes at all                    OK  not yet pushed at the time of writing (origin holds 000000000); no gate leg has run on 111111111 to completion.
+lane with seven markers            OK  origin carries 111111111 (pushed); a seven-marker gate lane has measured it: gates-2480-carried1.log.
+lane that died at four markers     OK  origin carries 111111111 (pushed); no gate leg has run on 111111111 to completion; lanes naming it: gates-2480-carried9.log with 4 markers.
+superseded lane with seven markers OK  origin carries 111111111 (pushed); no gate leg has run on 111111111 to completion; lanes naming it: gates-2480-carriedX.log with 7 markers superseded.
+lane naming a different head       OK  origin carries 111111111 (pushed); no gate leg has run on 111111111 to completion.
+two lanes, one dead one complete   OK  not yet pushed at the time of writing (origin holds 000000000); a seven-marker gate lane has measured it: gates-2480-carried10.log.
+only a head-at-fire line declares it OK  origin carries 111111111 (pushed); a seven-marker gate lane has measured it: gates-2480-carriedK.log.
+six markers is not seven           OK  origin carries 111111111 (pushed); no gate leg has run on 111111111 to completion; lanes naming it: gates-2480-carriedL.log with 6 markers.
+mutant control: with the carve-out removed the dead lane is credited: yes, so the shipped carve-out is the only thing refusing it -> origin carries 111111111 (pushed); a seven-marker gate lane has measured it: gates-2480-carriedX.log.
+VERDICT: CARRY RECORD SENTENCE JUDGES

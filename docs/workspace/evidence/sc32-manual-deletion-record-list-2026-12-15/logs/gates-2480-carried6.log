@@ -1,0 +1,15 @@
+start 2026-12-16T05:19:57Z tree=395c143124f5e41dd481f81c02c97e6c374bd6b8
+head 1a6317f02f3c0f5d751acd32add34b3e10b81112 dirty=no
+origin/main 586d860c7 inside this head: yes (main commits this head lacks: 0)
+2026-12-16T05:19:57Z WAIT free=2.49GB load=68% floor=2.66 streak=0
+2026-12-16T05:20:57Z WAIT free=2.02GB load=74% floor=2.66 streak=0
+2026-12-16T05:21:57Z WAIT free=2.66GB load=66% floor=2.66 streak=0
+2026-12-16T05:22:57Z WAIT free=2.65GB load=66% floor=2.66 streak=0
+2026-12-16T05:23:57Z WAIT free=2.59GB load=67% floor=2.66 streak=0
+2026-12-16T05:24:57Z WAIT free=2.51GB load=68% floor=2.66 streak=0
+2026-12-16T05:25:57Z WAIT free=2.57GB load=67% floor=2.66 streak=0
+2026-12-16T05:26:57Z WAIT free=2.60GB load=67% floor=2.66 streak=0
+2026-12-16T05:27:57Z WAIT free=2.33GB load=70% floor=2.66 streak=0
+2026-12-16T05:28:57Z WAIT free=2.40GB load=69% floor=2.66 streak=0
+2026-12-16T05:29:57Z WAIT free=2.58GB load=67% floor=2.66 streak=0
+NOTE 2026-12-16T05:32Z superseded before any leg started: origin/main moved to 72547d648 (#2491) after this lane read its provenance line, and the branch was carried again to 3439d3208. The queue was stopped so no leg would measure a head behind main. Relaunched as gates-2480-carried7.log.
