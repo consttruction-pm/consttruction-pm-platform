@@ -1,0 +1,110 @@
+{
+  "head": "19477d50789055178488e7b3cabb54d4bba79bd9",
+  "branch": "line5/cb39-monitor-thresholds-dialog-2026-12-16",
+  "pulledAt": "2026-12-16T23:52:56.877Z",
+  "runs": [
+    {
+      "name": "ConstructionPM CI",
+      "runId": 49932219972,
+      "conclusion": "success",
+      "jobs": [
+        {
+          "job": "test (3.11)",
+          "status": "completed",
+          "conclusion": "success",
+          "summaries": [
+            "9669 passed, 25 skipped, 5 warnings, 17 subtests passed in 822.95s (0:13:42)"
+          ],
+          "checkout": "b78b0c6 Merge 19477d50789055178488e7b3cabb54d4bba79bd9 into 70f9004216f24df916e6a6b37d6118ad93a95409"
+        },
+        {
+          "job": "test (3.13)",
+          "status": "completed",
+          "conclusion": "success",
+          "summaries": [
+            "9669 passed, 25 skipped, 31 warnings, 17 subtests passed in 632.86s (0:10:32)"
+          ],
+          "checkout": "b78b0c6 Merge 19477d50789055178488e7b3cabb54d4bba79bd9 into 70f9004216f24df916e6a6b37d6118ad93a95409"
+        },
+        {
+          "job": "test (3.12)",
+          "status": "completed",
+          "conclusion": "success",
+          "summaries": [
+            "9669 passed, 25 skipped, 31 warnings, 17 subtests passed in 721.51s (0:12:01)"
+          ],
+          "checkout": "b78b0c6 Merge 19477d50789055178488e7b3cabb54d4bba79bd9 into 70f9004216f24df916e6a6b37d6118ad93a95409"
+        }
+      ]
+    },
+    {
+      "name": "ConstructionPM Web CI",
+      "runId": 49932220093,
+      "conclusion": "success",
+      "jobs": [
+        {
+          "job": "web",
+          "status": "completed",
+          "conclusion": "success",
+          "summaries": [
+            "# tests 2412",
+            "# suites 11",
+            "# pass 2412",
+            "# fail 0",
+            "# skipped 0",
+            "# tests 16",
+            "# suites 0",
+            "# pass 16",
+            "# fail 0",
+            "# skipped 0",
+            "# tests 3",
+            "# suites 0",
+            "# pass 3",
+            "# fail 0",
+            "# skipped 0"
+          ],
+          "checkout": "b78b0c6 Merge 19477d50789055178488e7b3cabb54d4bba79bd9 into 70f9004216f24df916e6a6b37d6118ad93a95409"
+        }
+      ]
+    }
+  ],
+  "legs": {
+    "test (3.11)": {
+      "passed": "9669",
+      "skipped": "25",
+      "failed": "0",
+      "duration": "822.95",
+      "checkout": "b78b0c6 Merge 19477d50789055178488e7b3cabb54d4bba79bd9 into 70f9004216f24df916e6a6b37d6118ad93a95409",
+      "runId": 49932219972
+    },
+    "test (3.13)": {
+      "passed": "9669",
+      "skipped": "25",
+      "failed": "0",
+      "duration": "632.86",
+      "checkout": "b78b0c6 Merge 19477d50789055178488e7b3cabb54d4bba79bd9 into 70f9004216f24df916e6a6b37d6118ad93a95409",
+      "runId": 49932219972
+    },
+    "test (3.12)": {
+      "passed": "9669",
+      "skipped": "25",
+      "failed": "0",
+      "duration": "721.51",
+      "checkout": "b78b0c6 Merge 19477d50789055178488e7b3cabb54d4bba79bd9 into 70f9004216f24df916e6a6b37d6118ad93a95409",
+      "runId": 49932219972
+    },
+    "web": {
+      "legs": [
+        2412,
+        16,
+        3
+      ],
+      "total": 2431,
+      "pass": 2431,
+      "fail": 0,
+      "checkout": "b78b0c6 Merge 19477d50789055178488e7b3cabb54d4bba79bd9 into 70f9004216f24df916e6a6b37d6118ad93a95409",
+      "runId": 49932220093
+    }
+  },
+  "red": 0
+}
