@@ -1,0 +1,97 @@
+{
+  "instrument": "tools/tools005-vercel-env-census.mjs",
+  "measured_utc": "2026-12-17T08:13:22Z",
+  "head": "cac1dc89d63e01206da2a74dd32ecf608350313b",
+  "pr": 2512,
+  "contexts_tracked": [
+    "Vercel – consttruction-pm-platform-web",
+    "Vercel – consttruction-pm-platform-public"
+  ],
+  "prs_censused": 40,
+  "prs_carrying_these_contexts": 17,
+  "prs_where_all_carrying_contexts_are_red": 17,
+  "prs_where_any_carrying_context_is_green": 0,
+  "green_examples": [],
+  "other_prs_red_examples": [
+    "#2511 docs/tools005-landing-record",
+    "#2509 line5/cb43-period-dialog-2026-12-17",
+    "#2508 docs/coordinate-team-tasks-record",
+    "#2507 feat/ai-assistant-coordinate-team-tasks",
+    "#2506 line5/cb43-register-drift-2026-12-17",
+    "#2504 line5/cb39-docs-2026-12-17",
+    "#2500 feat/ai-assistant-compare-contractor-bids",
+    "#2501 line4/login-edge-cache-recheck-2026-12-16"
+  ],
+  "our_row": {
+    "pr": 2512,
+    "ref": "docs/tools005-landing-record-v2",
+    "merged": false,
+    "other_contexts": [
+      "Vercel – cubi-web-preview:success"
+    ],
+    "env_vercel": [
+      "consttruction-pm-platform-web:failure",
+      "consttruction-pm-platform-public:failure"
+    ],
+    "env_vercel_targets": []
+  },
+  "docs_only_precedents": [
+    "#2512 docs/tools005-landing-record-v2",
+    "#2511 docs/tools005-landing-record",
+    "#2508 docs/coordinate-team-tasks-record",
+    "#2496 docs/cb37-witness-eb71f9b38",
+    "#2488 docs/line3-tools003-landing"
+  ],
+  "deployments_for_this_head": [],
+  "check_runs_for_this_head": [
+    {
+      "conclusion": "success",
+      "name": "Vercel Preview Comments",
+      "status": "completed",
+      "url": "https://github.com/consttruction-pm/consttruction-pm-platform/runs/154147764666"
+    },
+    {
+      "conclusion": null,
+      "name": "test (3.12)",
+      "status": "in_progress",
+      "url": "https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/50007158529/job/154147383049"
+    },
+    {
+      "conclusion": null,
+      "name": "test (3.13)",
+      "status": "in_progress",
+      "url": "https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/50007158529/job/154147382963"
+    },
+    {
+      "conclusion": "success",
+      "name": "typecheck (apps/desktop)",
+      "status": "completed",
+      "url": "https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/50007158523/job/154147382704"
+    },
+    {
+      "conclusion": "success",
+      "name": "typecheck (apps/client-sync)",
+      "status": "completed",
+      "url": "https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/50007158523/job/154147382614"
+    },
+    {
+      "conclusion": "success",
+      "name": "typecheck (apps/mobile)",
+      "status": "completed",
+      "url": "https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/50007158523/job/154147382607"
+    },
+    {
+      "conclusion": null,
+      "name": "test (3.11)",
+      "status": "in_progress",
+      "url": "https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/50007158529/job/154147382388"
+    },
+    {
+      "conclusion": "success",
+      "name": "typecheck (apps/web)",
+      "status": "completed",
+      "url": "https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/50007158523/job/154147382285"
+    }
+  ],
+  "reading": "The two contexts named above are red on 17 of 17 heads that carry them, including docs-only branches that change no buildable path, and green on 0. They are therefore a repo-level Vercel configuration condition, not a verdict on this commit; the project this unit deploys from (cubi-web-preview) reports Vercel – cubi-web-preview:success."
+}
