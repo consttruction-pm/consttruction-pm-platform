@@ -1,0 +1,16 @@
+all ten touched paths exist                          ok  missing []
+e2e probe parses                                     ok  
+e2e probe reads the record list                      ok  
+python compile sweep                                 ok  
+controls over the pins                               ok  VERDICT: CONTROLS PASS
+static e2e checks                                    ok  VERDICT: STATIC PASS
+working-tree hygiene                                 ok  VERDICT: HYGIENE CLEAN
+   census line: working tree rows 527 files 40 {'AGREE': 112, 'ANCHOR-AGREE': 84, 'GROUP': 24, 'NO-QUOTE': 172, 'NOT-IN-CORPUS': 135} blind 307
+census rows and blind                                ok  rows 527 blind 307 (expected 527/307)
+census kind table                                    ok  {'AGREE': 112, 'ANCHOR-AGREE': 84, 'GROUP': 24, 'NO-QUOTE': 172, 'NOT-IN-CORPUS': 135}
+fix-log rows unchanged by the entry                  ok  {'rows': 152, 'blind': 84}
+removal scanner detects all three planted removals   ok  found 3
+   removed assertion-shaped lines: 0
+no touched test file lost assertion lines            ok  
+legs 12 failed 0
+VERDICT: FINAL GATES PASS

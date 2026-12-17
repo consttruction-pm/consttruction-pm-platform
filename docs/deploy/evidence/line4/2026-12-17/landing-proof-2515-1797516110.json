@@ -1,0 +1,133 @@
+{
+ "instrument": "landing-proof-2515",
+ "utc": "2026-12-17T14:00:18Z",
+ "head": "98075c061",
+ "pre_merge_ref": "92ad02a03",
+ "landing": "c4d97fd1d",
+ "receiving_ref": "origin/main",
+ "shape": {
+  "parent_count": 1,
+  "parents": [
+   "92ad02a03"
+  ],
+  "landing_parent_is_pre_merge_ref": true,
+  "receiving_tip_is_landing": true,
+  "landing_subject": "docs(deploy): audit row 58 - the #2501 landing was built 5 s later, and /login re-seeds on a build, not a token (#2515)"
+ },
+ "tree_prediction": {
+  "merge_tree_rc": 0,
+  "predicted": "60655c73afbb114690914b53bfd6b8a98eb651fd",
+  "landed_tree": "60655c73afbb114690914b53bfd6b8a98eb651fd",
+  "equal": true,
+  "stderr": ""
+ },
+ "file_set": {
+  "landing_files": [
+   "docs/deploy/PRODUCTION_VERCEL.md"
+  ],
+  "branch_files": [
+   "docs/deploy/PRODUCTION_VERCEL.md"
+  ],
+  "branch_base": "92ad02a03",
+  "main_gained_paths": 0,
+  "only_the_document": true,
+  "other_files_preserved": true
+ },
+ "document": {
+  "blob": "81228b7ec3790d1abe0adf52acddf9adb38970d9",
+  "land_pinned_blob": "81228b7ec3790d1abe0adf52acddf9adb38970d9",
+  "head_blob": "81228b7ec3790d1abe0adf52acddf9adb38970d9",
+  "base_blob": "2e657762b139750ed79e3b112eb7f0e9c3de112a",
+  "base_pinned_blob": "2e657762b139750ed79e3b112eb7f0e9c3de112a",
+  "bytes": 529813,
+  "lines": 6094,
+  "h2_rows": 58,
+  "cr": 0,
+  "single_trailing_newline": true,
+  "sha256_12": "6bb3ec5cc906",
+  "totals_published": [
+   "6,094",
+   "529,813",
+   "58"
+  ],
+  "totals_measured": [
+   "6,094",
+   "529,813",
+   "58"
+  ],
+  "totals_sentences": 4,
+  "oldest_sentence": [
+   "5,983",
+   "497,889",
+   "55"
+  ],
+  "totals_pattern_matches": true,
+  "strict_pattern_sentences": 3,
+  "row_heading_occurrences": 1,
+  "row_is_last_dated_row": true,
+  "previous_row_present": true,
+  "append_only": true,
+  "inserted_lines": 32,
+  "deleted_lines": 0,
+  "markers": 0
+ },
+ "registry": {
+  "landed_blob": "bfab7e1ec493",
+  "pre_merge_blob": "bfab7e1ec493",
+  "head_blob": "bfab7e1ec493",
+  "unchanged_by_this_pr": true,
+  "pre_merge_steps": 57,
+  "pre_merge_ends_at": "57 project-summary-register",
+  "landed_steps": 57,
+  "landed_ends_at": "57 project-summary-register"
+ },
+ "against_pre_merge": {
+  "main_lines": 5475,
+  "missing_count": 0,
+  "missing": [],
+  "additions_nonblank": 20,
+  "main_survives_in_order": true,
+  "first_addition_line": 6064
+ },
+ "controls": {
+  "tree_comparator_detects_plant": true,
+  "blob_comparator_detects_a_planted_pin": true,
+  "base_and_land_pins_are_different_blobs": true,
+  "byte_comparator_detects_one_byte": true,
+  "totals_reader_notices_a_stale_figure": true,
+  "totals_reader_targets_the_newest_sentence": true,
+  "strict_pattern_is_the_specimen_that_missed": true,
+  "line_counter_notices_appended_text": true,
+  "row_counter_notices_a_removed_heading": true,
+  "heading_reader_notices_a_renamed_row": true,
+  "duplicate_row_would_register": true,
+  "missing_line_reader_notices_a_dropped_line": true,
+  "append_only_reader_notices_a_truncation": true,
+  "cr_reader_notices_crlf": true,
+  "registry_comparator_notices_a_planted_step": true,
+  "file_set_reader_notices_an_extra_path": true
+ },
+ "verdict": {
+  "single_parent_squash": true,
+  "landing_parent_is_pre_merge_ref": true,
+  "receiving_tip_is_landing": true,
+  "tree_equals_merge_tree_prediction": true,
+  "only_the_document_changed": true,
+  "other_files_preserved": true,
+  "landed_document_blob_is_the_pinned_one": true,
+  "pre_merge_document_blob_is_the_base_pin": true,
+  "published_figures_hold_on_the_landed_blob": true,
+  "totals_pattern_reads_this_blob": true,
+  "row_publishes_the_measured_totals": true,
+  "the_landing_is_append_only": true,
+  "document_is_lf_only_one_trailing_newline": true,
+  "no_conflict_markers": true,
+  "row_present_once_and_last_dated": true,
+  "previous_row_still_present": true,
+  "every_pre_merge_line_survives": true,
+  "pre_merge_content_survives_in_order": true,
+  "registry_bytes_untouched": true,
+  "registry_step_count_is_mains": true
+ },
+ "pass": true
+}

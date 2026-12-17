@@ -6060,3 +6060,124 @@ The bust token differs by design: that row sent `cubibust=d15a3108`, this re-sen
 still present in order, the additions are 30 non-blank lines and they all sit in this one new
 row, and the committed blob measures 6,062 LF lines and 513,739 bytes over 57 `## ` rows
 (@`doc-row-exactness-login.json`).
+
+## 2026-12-16 20:15Z -> 2026-12-17 10:47Z — the c74a969f4 landing was built 5 s later and served by 20:15:38Z, and the `/login` entry re-seeds on a build, not on a query token
+
+**What this row adds.** Row 57 could only say that the alias had been replaced by a deployment it had not watched being created. This one watched a creation. The merge gate read a green census at 20:09:47Z (7 GitHub Actions rows out of 8 check rows, 66 steps executed against 66 declared, no red row, no payment annotation; jobs `test (3.12) 10/10 (580 s), test (3.13) 10/10 (583 s), test (3.11) 10/10 (740 s)`), GitHub still answered `mergeable: UNKNOWN` at 19:56:08Z so that run refused on `pr_mergeable` alone, and the squash landed at 20:11:36Z onto 274d1f50c (#2498, committed 19:59:13Z) rather than onto 59a3d1a29, the commit the branch was cut from. The production build `dpl_9yCrNFRYMDxB…` was created at 20:11:41Z - **5 seconds after the landing commit** - reached READY, and the alias that follows main was serving it when read at 20:15:38Z, 242 s after the commit. The same list shows the neighbouring landings built the same way: `dpl_CTcSuir4W8fY…` from 274d1f50c at 19:59:18Z (5 s after its commit) and `dpl_CDySwLiC7qJ6…` from 70f900421 at 20:26:11Z (6 s after its commit), so a five-second commit-to-build gap is the repository's behaviour and not this unit's luck.
+
+**The cache-key question, measured on a warm entry.** The document has said since line 2557 that the edge cache key ignores the query string, and since row 55 that only a new deployment replaces the `/login` entry. Those two claims had never been joined on one warm entry: if the key is path-only, a token nobody has ever sent must HIT. Four reads of the main alias at 21:08:04-21:08:08, three of them carrying a token that had never been sent before this session (`cb=line4-row58-70f90042`), one with no query at all, and one re-sending the exact token `cb=line4-witness-2501` that had produced the MISS at 20:29:46:
+
+| read | token state | edge | `age` | `last-modified` | body |
+|---|---|---|---|---|---|
+| `GET /login?cb=line4-row58-70f90042` | never sent before | HIT | 2297 | 20:29:46Z | 22,054 B `d9c226465e6e` |
+| `GET /login` | no query | HIT | 2298 | 20:29:46Z | 22,054 B `d9c226465e6e` |
+| `GET /login?cb=line4-witness-2501` | the token that missed at 20:29:46 | HIT | 2298 | 20:29:46Z | 22,054 B `d9c226465e6e` |
+| `GET /login?cb=line4-row58-70f90042` (repeat) | same new token | HIT | 2302 | 20:29:46Z | 22,054 B `d9c226465e6e` |
+
+All four HIT the same entry: one `last-modified` stamp (20:29:46Z), one 22,054 B body hashing to `d9c226465e6e`, which is the object row 57 published under the same digest, and four distinct `x-vercel-id` request ids in `fra1` with 2 hops, so these are four requests and not one replayed read. `cache-control: no-store` is present on every one. **The token did not create an entry; the build did.** The MISS at 20:29:46 (`MISS`, age 0) was the first request after `dpl_CDySwLiC7qJ6…` became production, and by 20:36:16 the same path was `HIT` at age 390, then `HIT` at age 613 (20:40:00) and age 634 (20:40:21). `age` and the wall-clock gap since `last-modified` differ by 0 s on these four reads, against the one-to-two second gap row 57 measured over a 45,613 s entry.
+
+**Where the re-seed sits in the build timeline.** The CLI read of `dpl_CDySwLiC7qJ6…` says created 20:26:11Z (which is the API's own `created_utc` for the same deployment), build 68 s, post-build 11 s - so ready about 20:27:30Z - and the edge filled at 20:29:46Z, 136 s after that moment. A control path behaved as row 57 left it: `GET /enterprise` at 21:08:08 is `MISS` age 0, 776 B `2241b54e21b3`, the same object and the same always-miss behaviour.
+
+**The deployed shape across the landing.** `/api/health/ready` on the build that served this landing reports version 55, 159 tables, `current_hash` `cfaa1cdd051c245b` and `recorded_hash` `cfaa1cdd051c245b`, drift policy `report` with 1 revision item, 0 structural and 0 checksum items - the same figures recorded at 16:54:20Z for commit 59a3d1a29 (version 55 / 159 tables / `cfaa1cdd051c245b`). That is what the row-57 era replay predicts for a landing that adds no migration step: the registry stayed at 55 steps ending `55 summarize-store-registers`, blob `6b7e4aef8667`.
+
+**The counterfactual, twelve hours later.** One observation says "a build replaced the entry"; the falsifiable form is the other direction. Main advanced 9 production builds since `dpl_CDySwLiC7qJ6…`, and the alias now serves `dpl_74a3EtR8zLHi…` from 10936dc0b, created 07:01:47Z. Read again at 17 Dec 09:06Z: the `/login` entry now carries `last-modified: 17 Dec 09:01:29Z` - a different entry - reached with age 291 on a token never sent before (`cb=line4-reseed-0906`), age 292 with no query, and age 292 re-sending `cb=line4-row58-70f90042`, the token that had HIT the December-16 entry at age 2302. All three HIT, one `last-modified` across all three, and the body is still 22,054 B hashing to `d9c226465e6e` - the same 22,054 B object row 57 recorded, and equal, byte for byte, to `apps/web/login.html` as committed on 92ad02a03, the base this row is written onto (`git cat-file blob` here, 22,054 B `d9c226465e6e`; row 57 could only compare against its own lane's HEAD, and the deployment that witness read was built from 9bab28370). **The file never changed; the entry changed twice.** So the prediction in rows 55 and 57 holds across a twelve-hour gap and a replaced deployment, and the cache-key finding from a few minutes earlier holds in the other direction too: the old token now reads the new entry, because the key is the path and not the token. The fill also came 7,182 s after that build was created, which refines the mechanism: an entry is not replaced at the moment a deployment becomes production, it is replaced by the first edge fetch after that, so "only a new deployment changes what a user sees" is right about the cause and silent about the lag. `/enterprise` was still `MISS` age 0 (776 B `2241b54e21b3`) on the new build, and the deployed schema had moved on its own account: version 57, 160 tables, fingerprint `d5b70e8416cb1233` against 55 / 159 / `cfaa1cdd051c245b` - two other lines' migrations, not this row's, which changed no code. That drift is still report-only: report policy, 0 structural, 0 checksum, 1 revision item (project-lifecycle recorded 1 / registry 2).
+
+**Fourteen instrument defects, each with the number it changed.** Every one was found by an instrument disagreeing with a fact already read elsewhere; all fourteen are harness fixes and none changed a product setting. (1) `poll-ci-2501.py` called a zero-row census "done": on `GET /commits/{sha}/check-runs` the `app` field is an object, so `x["app"] != "GitHub Actions"` is true for every row and the job list was always empty - `why-zero-rows.py` dumped the raw rows and showed it. Fixed by reading `app["name"]` and refusing to conclude until all seven expected job names are present. (2) `wait-mergeable-2501.py` waited its whole 420 s deadline on a PR it could have released, because `mergeStateStatus` is a GraphQL-only field and never appears in the REST `/pulls/2501` response; the value it needed was there on the first poll as `mergeable=True, mergeable_state=unstable`. (3) `landing-proof-2501.py` was first run against the ref I had pinned, 59a3d1a29, when the squash's real parent was 274d1f50c; that produced four false reds and one control that could not fail. Re-run against the landing's own first parent it is 18 verdicts and 13 controls green (20:14:10Z): landed tree `41b9406d86ca` equal to the `merge-tree` prediction `41b9406d86ca`, the only changed path the document, 23 unrelated main paths preserved. The superseded artifact is parked by name with that reason. (4) `post-landing-witness-2501.py` copied response headers with `dict(r.headers)`, which is case-sensitive, so a canonical-case `Age` / `X-Vercel-Cache` response read back as null for every edge field while the body hash was correct; it now keeps urllib's case-insensitive `Message`, and a read with null headers fails a verdict instead of passing one. (5) The same file computed seconds-since-`last-modified` with `time.mktime`, reading a GMT stamp as local time on this +03:30 host: it reported 12,598 s for a stamp equal to the response `date`, where the true figure is 0 s. With `calendar.timegm` the same reads give 0 s agreement with `age`. (6) `row58-serving-probe.py` parsed `vercel inspect` from stdout and recorded a deployment block of 0 bytes with return code 0 - the CLI prints its report to stderr. Reading the union of the two streams turned 68 s / 11 s / 20:26:11Z into real fields. (7) The same file then crashed *after* writing its artifact while printing `● Ready` to a cp1252 console, so the run looked dead and its JSON was fine; the summary print is now encoding-safe. That is the second time this week an instrument has been wrong at the reporting step rather than the measuring step, which is why the artifacts, not the console, are the evidence. (8) `row58-reseed-probe.py` assigned two values in one statement and raised `TypeError: 'NoneType' object is not subscriptable` on a line that looked like a git read. (9) The same file published `tables: null` because it asked for `schema.table_count`; the readiness JSON's field is `schema.tables`, and the real value was 160. (10) Two of its verdicts were written as chained comparisons of the form `x != y is True`, which Python evaluates as `(x != y) and (y is True)` - always false for a string, so the verdict could never go red and its control could never notice a stale entry; both are now explicit boolean comparisons. (11) The row-writing instrument itself was the worst of the fourteen: its fixed-point loop rewrites the *last* totals sentence in the file, and on its first run this row's planted sentence did not match the pattern, because the substitution table held the literal `"{:,}"` under the line-count key. "Last match" was then row 57's published sentence, and the loop overwrote it with this row's figures - a silent edit of a landing that had already been witnessed. Diffed afterwards it moved 6,014 to 6,062 lines in row 57's own text. The document was restored byte-for-byte from `git cat-file blob 2e657762b139` (513,739 bytes, and `git diff --numstat` empty against the committed blob, not the 519,801 B CRLF materialisation that `core.autocrlf` leaves in the worktree), the line-count key was taken out of the substitution table, the sentence pattern now captures the three figures it asserts on, and a fence refuses the run if planting a row does not add exactly one match or if that match is not inside the new row. A planted-mutation control reproduces the original defect and confirms the fence rejects it. (12) Fixing (11) exposed a second self-reference the first fix did not touch: the count of added lines is computed by asking which lines of the new text do not already appear in main, and the clause carrying that count is boilerplate shared with the rows above - one of the three earlier rows publishes exactly the figure this row measures, so on the pass where the sentence agreed with it that line stopped being an addition, the count fell by one, the loop printed the fallen value, and the next pass measured the original again: a two-cycle that burned the loop's whole 16-pass budget and ended in `NO FIXED POINT`. Naming the row inside the clause makes the line unique for any figure; the loop converged after two rewrites, and a control writes 99 and 1,234 into the sentence to show the count no longer follows it. (13) That fix then broke the pattern it was meant to satisfy: the rewritten sentence wraps one word earlier than row 57 does, and the tolerant pattern had `\s+` only where row 57 breaks, so it matched all three earlier sentences and none of its own output. The rewriter lost its target, fell back to the last *earlier* match, and rewrote rows 57, 56 and 55 to `main's 6,062 lines ... row 58 ...` before the run reported no sentence at all. `git hash-object` on the worktree not equaling main's `2e657762b139` is what showed it; the document was restored from that blob a second time; every separator is now a span; and three asserts run before the instrument is allowed near the file - its generated sentence round-trips the pattern, reads back its own three figures, and is a fixed point of its own rewriter - while the broken pattern is kept in the artifact as a specimen so the guard cannot go vacuous later. (14) The guard against decorative numbers caught a fourteenth: the cross-day heading reader I added to justify this row's date-bearing end leg compiled to 0 matches on main, because `finditer` was handed `^` without `re.M` and `^` only anchors at offset 0 of the whole string. The one-line specimen control passed while the reader found nothing, which is the failure mode in its purest form - a passing control and a wrong number. Fixed by `re.M`, and a second reader that matches line by line now has to agree with the first (3 rows) before the figure is printed; the unanchored pattern is kept as `NONMULTI` and a control shows it reads 1 where the fixed one reads 2 on the same two-heading specimen.
+
+**Recorded, not edited.** The gate ran three times and all three are quoted: 19:48:35Z measurement-only (no grant token in that invocation), 19:56:08Z refused on `pr_mergeable` with 7 actions rows already read complete at 66 steps, 20:09:41Z open with 24 preconditions and 15 controls satisfied. The witness's own `pass false` is the two replaced-entry verdicts listed above and is quoted as the finding, not as a failure. The closing stamp here is UTC at authoring time (2026-12-17 10:47Z); this machine's clock would have printed 14:17Z in the same place - defect (5) again, caught before it reached the page. Of 32 day-window headings in main, 3 cross a calendar day, the latest starting 2026-12-12; this row opens 2026-12-16 and its end leg carries the date, the first such row in 4 days. The file's 1 non-conforming leg, `1806Z` at line 5930 in the row that landed de89f2420, is left exactly as written rather than silently normalised by a row that has no business editing another unit's heading. Nothing under `apps/web/**` was touched, no production setting was changed, no DDL was issued, no env file was opened, and no secret appears in any artifact. Sources: `post-landing-witness-2501-1797453495.json`, `post-landing-witness-2501-1797452138.json`, `post-landing-witness-2501-1797452908.json`, `post-landing-witness-2501-1797453156.json`, `row58-serving-probe-1797455303.json`, `merge-2501-1797451781.json`, `merge-2501-1797450968.json`, `landing-proof-2501-1797452125.json`, `doc-row-exactness-login.json`, `login-edge-cache-witness-1797256324.json`, `registry-parity-vintage-55-1797447582.json`, `row58-reseed-probe-1797498397.json`.
+
+**Not claimed.** This row does not resolve the canonical-origin question, the absent Pages site, or the read-only deployed-database inventory, and it does not narrow the residual cold-boot-vs-production fingerprint gap that row 57 bounded from the historical side. It claims five things: that the landing was built 5 s after its commit and served by 20:15:38Z, that the `/login` edge entry is keyed on the path alone, that it re-seeded when `dpl_CDySwLiC7qJ6…` became production, that a different build 9 production deployments later re-seeded the same path again with the file unchanged, and that the schema shape stayed constant across the first three builds and then moved on its own account to version 57 / 160 tables.
+
+`docs/deploy/PRODUCTION_VERCEL.md` is the only file this row changes. main's 6,062 lines are all still
+present in order, the additions are 20 non-blank lines and they all sit in this one new row 58,
+and the committed blob measures 6,094 LF lines and 529,813 bytes over 58 `## ` rows
+(@`row58-serving-probe-1797455303.json`, @`post-landing-witness-2501-1797453495.json`, @`merge-2501-1797451781.json`, @`landing-proof-2501-1797452125.json`).
+## 2026-12-17 11:23Z -> 2026-12-17 15:46Z — the three documented hostnames serve three different applications, and no-store does not evict
+
+Main runs on the alias; the other two hostnames in this document run other applications.
+
+Row 58 settled the cache-key question for one hostname. This row reads all three documented hostnames inside
+one window (2026-12-17T14:14:43Z), right after a landing whose build it watched, and they are not three spellings of
+one
+application: `dpl_9F2AwKvF9Z6grrH2PSCHnjj6upsR` was created 2026-11-13T15:44:27Z and
+`dpl_GFu3TTQZ1CAVsTdaesVk5rJXsNRV` is a *preview* deployment created
+2026-11-22T05:19:08Z. Row #2452 (2026-12-14) put the stale 13/59 runtime on the naked project hostname; today the
+13/59 answer comes from the scope-suffixed hostname, and the naked one serves a production-targeted build
+with no API at all. `row59-host-census-probe-1797516883.json` holds those reads,
+`post-landing-witness-2515-1797516495.json` the alias side.
+
+1. **The landing is served, and quickly.** #2515 squashed to `c4d97fd1d` at 2026-12-17T11:29:54Z; production build
+`dpl_E9k77cf5BWTSn4ZyvMKkZPfwnjoV` was created 2026-12-17T11:30:00Z - **6.3 s** later - and at 2026-12-17T14:08:15Z
+the alias `cubi-web-preview-git-main-foroughichamshir-7811.vercel.app` resolved to
+that deployment, `READY`, with `vercel ls` reporting its commit as `c4d97fd1d` and
+`git rev-list c4d97fd1d..origin/main` returning 0. Row 58 measured 5 s and 6 s for two neighbouring
+landings; this is the third measurement of the same dispatch behaviour. Gate: 31 preconditions, 19
+controls, 7 GitHub Actions jobs, 66 steps executed of 66 declared, no payment annotation
+(`merge-2515-1797506621.json`); landing proof 20 verdicts / 16 controls PASS (`landing-proof-2515-1797516110.json`),
+tree `60655c73afbb` equal to
+the `merge-tree` prediction, one file, +32/-0.
+
+2. **The `/login` entry on the alias was filled 2.55 h after that build was created, by a request that was
+not this instrument's.** The first witness read, at 2026-12-17T14:08:15Z, saw `HIT age=325` with `last-modified:
+Thu, 17 Dec 2026 14:03:17 GMT`. Those are two independent statements about one moment: the response date minus the
+`age` lands on
+`last-modified` within 1 s, so the entry came into being at 2026-12-17T14:03:17Z - 2.55 h after the build
+and 325 s before this instrument ever asked for it. Row 58 said the entry is replaced by the first edge
+fetch after a build goes production; the time constant belongs in that sentence: the promotion does not
+seed the entry, a fetch does, and here the first fetch came 2.55 h after the build rather than 136 s
+after it as on 2026-12-16. The bytes still match what main commits: 22054 B `d9c226465e6e`, equal to
+`apps/web/login.html` at `c4d97fd1d` by `git cat-file blob`, and the second read 21 s later returned the same
+object (`post-landing-witness-2515-1797516495.json`).
+
+3. **The naked hostname has no runtime.** On `cubi-web-preview.vercel.app`, `GET /api/health/ready` and
+`GET /login` both answer **404** with 79-byte bodies (`b9ff1a93c1fa` / `c97098067264`), while `GET /` answers 200
+`HIT` with `age=600334` (6.95 days, filled Thu, 10 Dec 2026 15:29:34 GMT), 3847 bytes `60c7f262fb28`. A
+visitor who arrives through that hostname gets a page that cannot reach the API.
+
+4. **The scope-suffixed hostname is a live old application.** Its health answer came back on a cache `MISS`
+after 3.96 s - a cold start, so it is not a cached body - as `status=ready`, **version 13,
+tables 59, current_hash null**, against main's 57/160 and `d5b70e8416cb1233` on the alias. Its
+`/login` entry is `HIT age=570848` (6.61 days, filled Thu, 10 Dec 2026 23:41:14 GMT) and is 22076 bytes
+`0d9d265cecd6`: 22 bytes more than the page main commits, and a different body. So the stale host
+serves a different sign-in form from the current one. All three advertise `cache-control: no-store` on
+`/login`, and two of the three entries are 6.6 and 6.9 days old - `no-store` does not evict an edge entry.
+
+5. **What that costs the owner's open decision.** Row #2457 measured that production's `CONSTRUCTION_PM_PUBLIC_ORIGIN`
+is the `-git-main-` alias, which is the hostname this row found serving `c4d97fd1d`. Only the alias resolves to a
+deployment that
+follows main. The canonical-origin choice stays with the owner; what this row adds is the price of
+leaving it open, in numbers: a bookmark, an e-mail link or an OG tag carrying either other hostname lands a
+user on a 404-ing API or on a schema-13 runtime.
+
+6. **Four instrument defects in this cycle's tools, with what each changed.** (a) The row-58 merge gate's
+`append_only_reader_notices_a_deletion` control planted a *tail* truncation against a *prefix* test, which
+cannot fail: that census found 31/31 preconditions true and exactly one control red
+(`append_only_reader_notices_a_deletion`), and refused a green PR; the run is kept as
+`merge-2515-1797506072.superseded-vacuous-control.json`. After the plant became a cut inside
+main's own region plus a deleted main line, 31/31 preconditions and 19/19 controls passed and #2515
+merged (`merge-2515-1797506621.json`). (b) The post-landing witness first died on a `KeyError` and then read a null
+deployment for the alias, because `vercel inspect --json` writes its progress line *below* the payload and
+`json.loads` reports `Extra data: line 378 column 1 (char 11354)`; the reader is now `raw_decode`, and a
+literal payload-plus-progress-line string is planted against it. (c) That witness counted its
+unchanged-pointer comparisons inside `pass`, so a normal alias advance read red; the flag now covers
+18 gating verdicts and the 2 moved-pointer comparisons report separately as drift. (d) Reading
+`gh api` through `subprocess(text=True)` decodes UTF-8 as the console's cp1252, which made this cycle's PR
+body look mangled and two re-post attempts look ineffective; the byte read gives 4831 B `c39c7fb1339f`
+identical to the posted file, the cp1252 read 4880 B `67e93d04c056`, diverging at offset 70
+(`pr-body-bytecheck-2515-1797506726.json`).
+
+7. **Boundaries.** Read-only throughout: 9 host-path GETs in the probe across the 3 documented
+hostnames (`/api/health/ready`, `/login?cb=line4-row59`, `/`), and 3 in the witness; each host was preceded by a
+`vercel inspect` and matched
+against one `vercel ls` window listing 60 deployments, plus local git reads. No production
+setting was altered, no DDL was issued, no env file was opened, no secret appears in any artifact or in
+this text. No other line's unit, branch or file was touched; #2516 and #2517 opened on other lines' heads
+while this row was written. One measurement caveat: `vercel inspect` resolves the naked hostname to
+`dpl_9F2AwKvF9Z6grrH2PSCHnjj6upsR` yet reports that deployment's alias list as the `-git-main-` hostname, so
+hostname-to-deployment mapping is not trustworthy through that command; every identity claim above rests on the HTTP
+reads.
+
+Of the 4 cross-day window headings in main before this one, the newest is `2026-12-16 20:15Z` ending
+2026-12-17 10:47Z; this row opens 2026-12-17 11:23Z. main's 6,094 lines are all still present in order, the additions
+are 79 non-blank lines and they all sit in this one new row 59, and the committed blob measures 6,183
+LF lines and 537,098 bytes over 59 `## ` rows

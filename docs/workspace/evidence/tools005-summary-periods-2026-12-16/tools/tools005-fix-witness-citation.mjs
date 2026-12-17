@@ -84,6 +84,12 @@ const NEW =
   `${reds.length} aborted attempt-A run${reds.length === 1 ? "" : "s"} ${reds.map((r) => `(${r.file.replace("witness-report-", "").replace(".json", "")})`).join(" ")} stay archived as reds rather than deleted. ` +
   `Records in ${BUNDLE}/.`;
 
+// --count-only stops after the measurement. Once the replacement has been applied the anchors are gone by design, so
+// without this mode the series cannot be recounted from the committed tool — and a citation that can only be produced
+// once is a citation that cannot be audited later.
+const countLine = `green_reports=${green.length} runs=${runNumbers.join("/")} distinct_heads=${heads.length} distinct_dbs=${new Set(dbs).size} red_reports=${reds.length} unit_paths_identical=${same.length}/${UNIT_PATHS.length} unrelated_moved=${movedCode.length} last_head=${last.head.slice(0, 9)} last_run=${last.run}`;
+if (process.argv.slice(2).includes("--count-only")) { console.log(countLine); process.exit(0); }
+
 const ANCHORS = [
   "Witness: apps/web/e2e/tools005-summary-periods-v26.mjs, 8/8 scenarios green on head 84198e7c9, runs 2 and 4 against separate disposable SQLite databases, records in docs/workspace/evidence/tools005-summary-periods-2026-12-16/.",
   "Witness: apps/web/e2e/tools005-summary-periods-v26.mjs, 8/8 green on head 84198e7c9, docs/workspace/evidence/tools005-summary-periods-2026-12-16/.",
@@ -98,7 +104,7 @@ for (const a of ANCHORS) {
   text = text.split(a).join(NEW);
 }
 const staleLeft = (text.match(/84198e7c9/g) || []).length;
-console.log(`green_reports=${green.length} runs=${runNumbers.join("/")} distinct_heads=${heads.length} distinct_dbs=${new Set(dbs).size} red_reports=${reds.length} unit_paths_identical=${same.length}/${UNIT_PATHS.length} unrelated_moved=${movedCode.length} stale_head_mentions_left=${staleLeft} new_len=${NEW.length} apply=${apply}`);
+console.log(`${countLine} stale_head_mentions_left=${staleLeft} new_len=${NEW.length} apply=${apply}`);
 if (!apply) { console.log("dry run; pass --apply to write " + LEDGER); process.exit(0); }
 writeFileSync(p, text, "utf8");
 console.log(`wrote=${LEDGER}`);

@@ -1,0 +1,65 @@
+paths, unit's own delta: 29 | delta against current main: 46
+added by the repair commits on top of the carry: 17
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/browser/prebuild-log.txt
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/browser/probe-log.txt
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/browser/projects-scenario-evidence-green.json
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/browser/s12-not-in-reflection-in-the-grid.png
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/browser/s12-source-after-the-removals.png
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/browser/s13-all-nodes-collapsed.png
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/browser/s14-print-preview.png
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/browser/watch-log.txt
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/logs/carry-patch-proof.txt
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/logs/carry2-patch-proof.txt
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/logs/ci-head-6e9c762d0.txt
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/logs/final-gates-carried.txt
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/logs/gates-carried-harness.txt
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/logs/merge-blob-proof.txt
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/logs/s12-identity-carried.txt
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/logs/s12-identity-carried3.txt
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/scripts/prove-s12-identity.py
+lost across the carry: 0
+patch text identical for both deltas: 23 of 29
+   DIFFERS apps/web/e2e/projects-scenario-e2e.mjs cc7cce042bd2 -> b826759a61ed | patch-id dd9458008bd9 -> dd9458008bd9 = edit survived
+   DIFFERS docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/scripts/sc32-bytescan.py 10d40a1a2ca8 -> 621b3ac18135 | patch-id f9208968084e -> 03921801bd7d = EDIT CHANGED
+   DIFFERS docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/scripts/sc32-census-delta.py c378e849732a -> cdea98eb68c6 | patch-id acbdb5ef3e5c -> 63354eba3fbc = EDIT CHANGED
+   DIFFERS docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/scripts/sc32-controls.py 5d01e752a751 -> 534393054e90 | patch-id 07e5877fe08b -> c7eedb8c4182 = EDIT CHANGED
+   DIFFERS docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/scripts/sc32-e2e-static.cjs dac1e6699c5f -> 6694ccda1fe6 | patch-id 864ab122f43c -> 619d31919693 = EDIT CHANGED
+   DIFFERS docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/scripts/sc32-final-gates.py da1da3fb7a2d -> d0700e487565 | patch-id 14fe4904bf6c -> ee23f02cc169 = EDIT CHANGED
+control: planted line changes the patch-id: dd9458008bd9 -> 6fbecad557cc True
+control: the unit's own probe additions still present against main: 42 of 42
+   lines main brought into the probe at this head: 461
+   attribution apps/web/e2e/projects-scenario-e2e.mjs -> main arrived underneath the edit; the edit itself is unchanged
+   attribution docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/scripts/sc32-bytescan.py -> repaired by this unit after the carry: 1 file changed, 3 insertions(+), 1 deletion(-)
+   attribution docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/scripts/sc32-census-delta.py -> repaired by this unit after the carry: 1 file changed, 3 insertions(+), 1 deletion(-)
+   attribution docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/scripts/sc32-controls.py -> repaired by this unit after the carry: 1 file changed, 5 insertions(+), 1 deletion(-)
+   attribution docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/scripts/sc32-e2e-static.cjs -> repaired by this unit after the carry: 1 file changed, 3 insertions(+), 1 deletion(-)
+   attribution docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/scripts/sc32-final-gates.py -> repaired by this unit after the carry: 1 file changed, 19 insertions(+), 9 deletions(-)
+control: the comparison was not vacuous, and every difference is attributed: True
+files changed, ins, del (unit's own): 29 files changed, 4013 insertions(+), 18 deletions(-)
+files changed, ins, del (against main): 46 files changed, 7683 insertions(+), 18 deletions(-)
+measured carry: 6e9c762d0 (main 9befc3418 -> 70f900421) | branch tip compared: 74aebc8c8
+main's new content for this carry: 325 files changed, 79423 insertions(+), 267 deletions(-)
+commits main has beyond the previous carry's main: 20
+   main: 70f900421 feat(ai-assistant): compare_contractor_bids over the procurement register (#2500)
+   main: c74a969f4 docs(deploy): re-verify the /login edge-cache row across a replaced entry, and bound the cold-boot gap with a 
+   main: 274d1f50c docs(v26-ledger): record witness-pointer reachability on main (#2498)
+   main: 59a3d1a29 docs(deploy): bound the cold-boot fingerprint gap with four measured exclusions (#2497)
+   main: 98d224a50 docs(v26-ledger): name the 29 evidence bundles no requirement row pointed at (#2495)
+   main: 2ebd6b34b docs(CB-37): land the run-12 witness, its register row and the unit's fix-log section (#2496)
+   main: 3bd13bd2d docs(deploy): land the #2481 witness row for step 55 (#2494)
+   main: eb71f9b38 CB-37: a reopened dialog answers the read it just triggered (#2484)
+   main: de89f2420 feat(deployment): step 55 owns the two out-of-registry summarize registers (main claimed 53, then 54, while th
+   main: f30c00432 docs(v26-ledger): reconcile PRO-002, TOOLS-001, AUTH-001 with merged reality and repair the ledger's table sha
+   main: e4fdeb522 feat(ai-assistant): start_training_session over the coaching tools (#2493)
+   main: 6d743c1ac docs(register): close the /login no-store HIT with the static-path mechanism (#2473)
+   main: 72547d648 feat(ai-assistant): identify_project_risks over the canonical risk register (#2491)
+   main: 586d860c7 ADM-005: land the squash record for 317c83c79 (tree equality, controls, ledger cells) (#2490)
+   main: 317c83c79 ADM-005: Exception Site List served, the tab rendered, Launch and Copy wired (row 130 → WIRED_WRITE) (#2489)
+   main: 2491fb788 TOOLS-003: record the squash landing 8029bf5d5 in the matrix ledger, with the tree-equality proof beside it (#
+   main: 8029bf5d5 TOOLS-003: Tools > Launch Application (matrix row 113) (#2485)
+   main: fa6d97304 feat(ai-assistant): check_compliance over the Project Checker rule set (#2483)
+   main: d522c29ed register(schedule-check): row the witness that landed with no ledger entry (#2472)
+   main: fa4396d57 CB-36: the Dictionaries rail opens Help's two code dictionaries over the stored contract (#2482)
+this unit's own work after authoring (repairs + carries): 384 files changed, 92109 insertions(+), 339 deletions(-)
+commits on top of the second carry: 27
+VERDICT: CARRY PROVEN

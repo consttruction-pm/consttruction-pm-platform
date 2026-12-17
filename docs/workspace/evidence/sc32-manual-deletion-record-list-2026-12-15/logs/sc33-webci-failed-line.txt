@@ -1,0 +1,3 @@
+One line copied verbatim from fl-49803049344.log (1235642 B), the failed-step transcript of run 49803049344 on line2/sc33-merge-warning-surface-2026-12-16 at head 70c152184, read 2026-12-16T19:52:46Z. The full transcript is not staged: it is 1.2 MB of another branch's log, and this bundle only needs the reason that run stopped.
+
+E2E FAILED: Page.captureScreenshot: timeout after 30000ms
