@@ -1,0 +1,202 @@
+{
+ "instrument": "stage-evidence-line4",
+ "utc": "2026-12-17T15:48:55Z",
+ "row_window": "## 2026-12-16 20:15Z",
+ "document_blob_at_staging": "2e8e48e5e0c9596b38c799affeef1b2c7793da02",
+ "cited_in_rows_58_59": [
+  "doc-row-exactness-login.json",
+  "landing-proof-2501-1797452125.json",
+  "landing-proof-2501.py",
+  "landing-proof-2515-1797516110.json",
+  "login-edge-cache-witness-1797256324.json",
+  "merge-2501-1797450968.json",
+  "merge-2501-1797451781.json",
+  "merge-2515-1797506072.superseded-vacuous-control.json",
+  "merge-2515-1797506621.json",
+  "poll-ci-2501.py",
+  "post-landing-witness-2501-1797452138.json",
+  "post-landing-witness-2501-1797452908.json",
+  "post-landing-witness-2501-1797453156.json",
+  "post-landing-witness-2501-1797453495.json",
+  "post-landing-witness-2501.py",
+  "post-landing-witness-2515-1797516495.json",
+  "pr-body-bytecheck-2515-1797506726.json",
+  "registry-parity-vintage-55-1797447582.json",
+  "row58-reseed-probe-1797498397.json",
+  "row58-reseed-probe.py",
+  "row58-serving-probe-1797455303.json",
+  "row58-serving-probe.py",
+  "row59-host-census-probe-1797516883.json",
+  "wait-mergeable-2501.py",
+  "why-zero-rows.py"
+ ],
+ "staged": [
+  {
+   "name": "doc-row-exactness-login.json",
+   "bytes": 5682,
+   "sha256": "4cf6ef59334c93752d9e78f9b49ce02a4fa5beb2d20f5d29a83c0210459ea56d"
+  },
+  {
+   "name": "landing-proof-2501-1797452125.json",
+   "bytes": 3523,
+   "sha256": "3b1b9c32a00d3e642d85abee7e985bb8058af4b3ff7d3816ec88891381820718"
+  },
+  {
+   "name": "landing-proof-2501.py",
+   "bytes": 14591,
+   "sha256": "b99e40236b44b1c3cb4ecf62bbe2dc517073dab3eca25384b5df6c0c276ba509"
+  },
+  {
+   "name": "landing-proof-2515-1797516110.json",
+   "bytes": 3982,
+   "sha256": "98b6f8d8d8489c2d4e95bf14183017828f3fc9188db8e0eaab6ae304c1d84137"
+  },
+  {
+   "name": "login-edge-cache-witness-1797256324.json",
+   "bytes": 9301,
+   "sha256": "67b46eddcd04bc33b9005186c556e35ec9c89abd1b59f2fa117c882d7813e6a0"
+  },
+  {
+   "name": "merge-2501-1797450968.json",
+   "bytes": 4995,
+   "sha256": "66ccddc2d7610c7cc7cc3370820fb4e4e0e52227eb475d80973ee8e0f6746421"
+  },
+  {
+   "name": "merge-2501-1797451781.json",
+   "bytes": 5676,
+   "sha256": "4046339b3f268393664a4a654728f8ec692104e106aa2d48377863b2c362ae30"
+  },
+  {
+   "name": "merge-2515-1797506072.superseded-vacuous-control.json",
+   "bytes": 5885,
+   "sha256": "390c681e909a26591d618a4f484a0a07d33369d93f83ca02125ef4be20e4450c"
+  },
+  {
+   "name": "merge-2515-1797506621.json",
+   "bytes": 5938,
+   "sha256": "9371f575f9575c77a4aad69ea96c924e7c2911ee7115e12a8ce3102fb087fc26"
+  },
+  {
+   "name": "poll-ci-2501.py",
+   "bytes": 4949,
+   "sha256": "fafd27a3f1e6e2f74fa014424ef07451f74a4aa44964c48a3e3f0b68f8f65a85"
+  },
+  {
+   "name": "post-landing-witness-2501-1797452138.json",
+   "bytes": 5845,
+   "sha256": "b77e6bb25754a6227bd930358b6700572b017cc7a70d8eb35924ab8ea58d506e"
+  },
+  {
+   "name": "post-landing-witness-2501-1797452908.json",
+   "bytes": 7560,
+   "sha256": "771cbccce408f299f90d803248531dae1f3ae0b56cefe1a8538d6e599b9fad7b"
+  },
+  {
+   "name": "post-landing-witness-2501-1797453156.json",
+   "bytes": 10117,
+   "sha256": "bb04c5a8d6a02cea9dddb21b7ef968aed6664d46ce21622084ddb930400166c0"
+  },
+  {
+   "name": "post-landing-witness-2501-1797453495.json",
+   "bytes": 10044,
+   "sha256": "253333afc24fcf2622faa05217349ddc587923259c589653679b222d524f820b"
+  },
+  {
+   "name": "post-landing-witness-2501.py",
+   "bytes": 21775,
+   "sha256": "1b294ff0eea9b646b2f3c57d6e58ecfa8ed37faaa8583bbc2c82235c60b06ad2"
+  },
+  {
+   "name": "post-landing-witness-2515-1797516495.json",
+   "bytes": 10957,
+   "sha256": "d6000fee4518f02d6dbb02b61fd71ea00a882bcc9f67deea23c94197fed898f9"
+  },
+  {
+   "name": "pr-body-bytecheck-2515-1797506726.json",
+   "bytes": 934,
+   "sha256": "14d26d2c3e9b3d08e507a1fe7566cfa23a55e52d0b23db45c5dabe32f4d9abd2"
+  },
+  {
+   "name": "registry-parity-vintage-55-1797447582.json",
+   "bytes": 30200,
+   "sha256": "21d8179af0472ba051d47d4b169adc8aa5e63c208aa65f9513da4a66b9257e94"
+  },
+  {
+   "name": "row58-reseed-probe-1797498397.json",
+   "bytes": 7316,
+   "sha256": "53113ae8e21128e6822fb3b3850adc03cc2e7ab2885e2561c814a4622d33dd75"
+  },
+  {
+   "name": "row58-reseed-probe.py",
+   "bytes": 15281,
+   "sha256": "e475df86201d1a760b1d3b96ef46a59cc5495cd4da28fe7e91344251dee0460f"
+  },
+  {
+   "name": "row58-serving-probe-1797455303.json",
+   "bytes": 5617,
+   "sha256": "f8f3f4136ae0fd7f621f1f31ff5d56bba7b5e603cb392d99b3335f2c4742d787"
+  },
+  {
+   "name": "row58-serving-probe.py",
+   "bytes": 15773,
+   "sha256": "131198fda68c6ff660158555eeb0e8c9890532be99858dd64b8dd19eea36eede"
+  },
+  {
+   "name": "row59-host-census-probe-1797516883.json",
+   "bytes": 10553,
+   "sha256": "b5ec4499ee7ee119543f666df0a852e8d7f629b4f2e25c85ed231f597bb09c5f"
+  },
+  {
+   "name": "wait-mergeable-2501.py",
+   "bytes": 3227,
+   "sha256": "07d9b8acbfc3d970fa15b830cf1965f29b739751ccfd4e420e60a6cc3ffe1f2a"
+  },
+  {
+   "name": "why-zero-rows.py",
+   "bytes": 1632,
+   "sha256": "da0730f07e2776b0392eaaa1d293fbe8c985bb38e816b6c50dd1faff19dcb9a7"
+  },
+  {
+   "name": "merge-2515.py",
+   "bytes": 26356,
+   "sha256": "41ef7cf7c03ade150b9331c37a437e2db52b88f0ca28c5ce710a720a2e53303b"
+  },
+  {
+   "name": "landing-proof-2515.py",
+   "bytes": 16470,
+   "sha256": "49310e29fc5d00aaf26c393a150edbdab3de9e348b9a8f39550647dca5a2bb74"
+  },
+  {
+   "name": "post-landing-witness-2515.py",
+   "bytes": 25130,
+   "sha256": "de372f091405ab9d2606bbb4413cb23847b13297e34fad36b5bf8b949ca45e89"
+  },
+  {
+   "name": "row59-host-census-probe.py",
+   "bytes": 17197,
+   "sha256": "82854cc539efe0bdcad61971ad16365c7c198ca539a2a336eb24c7ac90345ef8"
+  },
+  {
+   "name": "append-row59.py",
+   "bytes": 33389,
+   "sha256": "75fd86ea025a57dedd4c7f19a3085c24703192b2dd9e337814230c790940711a"
+  },
+  {
+   "name": "pr-body-bytecheck-2515.py",
+   "bytes": 3535,
+   "sha256": "2ab545f966309ea3764fd2b700f0b0ab6d22f448c110428b83d9745a39402943"
+  },
+  {
+   "name": "poll-ci-2515.py",
+   "bytes": 4634,
+   "sha256": "9fb3bf9789e2a2de0f6bb84047721d3174674de393698f0b33ba8e9e7d15f02e"
+  },
+  {
+   "name": "doc-row-exactness-build-59-1797522415.json",
+   "bytes": 5120,
+   "sha256": "4b79f8d64364829a8ad0cd9a4782c8eeb91b8a5ffb671fe3a4c06a713886234c"
+  }
+ ],
+ "staged_bytes": 353184,
+ "note": "every artifact the two rows quote, plus the instruments that wrote them; digests let a reader bind a published number to a file"
+}

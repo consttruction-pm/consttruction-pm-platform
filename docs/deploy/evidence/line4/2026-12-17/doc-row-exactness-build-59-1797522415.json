@@ -1,0 +1,174 @@
+{
+ "instrument": "append-row59",
+ "utc": "2026-12-17T15:46:55Z",
+ "sources": {
+  "merge": "merge-2515-1797506621.json",
+  "landing_proof": "landing-proof-2515-1797516110.json",
+  "witness": "post-landing-witness-2515-1797516495.json",
+  "probe": "row59-host-census-probe-1797516883.json",
+  "bytecheck": "pr-body-bytecheck-2515-1797506726.json",
+  "refused_census": "merge-2515-1797506072.superseded-vacuous-control.json"
+ },
+ "landing": "c4d97fd1d",
+ "writes_performed": [
+  "local commit on line4/hostname-census-2026-12-17"
+ ],
+ "base": {
+  "blob": "81228b7ec3790d1abe0adf52acddf9adb38970d9",
+  "bytes": 529813,
+  "lines": 6094,
+  "rows": 58,
+  "origin_main": "c4d97fd1d",
+  "matches_the_pinned_landing_blob": true
+ },
+ "render": {
+  "fixed_point_iterations": 2,
+  "converged_on": [
+   6183,
+   537098,
+   59,
+   79
+  ],
+  "row_bytes": 7285,
+  "row_lines": 89,
+  "file_bytes": 537098,
+  "file_lines": 6183,
+  "h2_rows": 59,
+  "cr": 0,
+  "unfilled_placeholders": 0,
+  "markers": 0,
+  "one_trailing_newline": true,
+  "row_head_occurrences": 1,
+  "row_first_line_index": 6095,
+  "heading_is_last_dated": true,
+  "max_line_length": 138,
+  "git_blob_id": "2e8e48e5e0c9596b38c799affeef1b2c7793da02",
+  "heading_matches_window_format": true,
+  "window_opens_after_prev_close": true,
+  "main_window_headings": 4,
+  "main_headings_not_in_window_format": 54,
+  "nonascii_codepoints": {
+   "U+2014": 1
+  }
+ },
+ "totals_clause": {
+  "sentences_matching": 2,
+  "row_sentences_matching": 1,
+  "matches": true,
+  "groups": [
+   "6,094",
+   "79",
+   "59",
+   "6,183",
+   "537,098",
+   "59"
+  ],
+  "prior_clauses": [
+   [
+    "6,062",
+    "20",
+    "58",
+    "6,094",
+    "529,813",
+    "58"
+   ]
+  ],
+  "renumber_plant_recovers": "58",
+  "published": [
+   "6,183",
+   "537,098",
+   "59"
+  ],
+  "measured": [
+   "6,183",
+   "537,098",
+   "59"
+  ],
+  "main_lines_published": "6,094",
+  "row_number_published": "59",
+  "main_lines_measured": "6,094",
+  "clause_is_the_newest_in_the_document": true,
+  "stale_plant_recovers_a_different_figure": true
+ },
+ "cited_artifacts": {
+  "names": [
+   "landing-proof-2515-1797516110.json",
+   "merge-2515-1797506072.superseded-vacuous-control.json",
+   "merge-2515-1797506621.json",
+   "post-landing-witness-2515-1797516495.json",
+   "pr-body-bytecheck-2515-1797506726.json",
+   "row59-host-census-probe-1797516883.json"
+  ],
+  "all_exist": true,
+  "refused_census_cited": true
+ },
+ "worktree": {
+  "numstat": [
+   "89",
+   "0",
+   "docs/deploy/PRODUCTION_VERCEL.md"
+  ],
+  "hunks": 1,
+  "first_hunk": "@@ -6094,0 +6095,89 @@ and the committed blob measures 6,094 LF lines and 529,813 bytes over 58 `## ` r",
+  "hash_object": "2e8e48e5e0c9596b38c799affeef1b2c7793da02",
+  "matches_rendered_blob": true
+ },
+ "verdict": {
+  "main_document_is_the_pinned_landing_blob": true,
+  "base_row_count_is_58": true,
+  "the_write_is_append_only": true,
+  "one_hunk_and_no_deletions": true,
+  "insertions_equal_the_rendered_row_lines": true,
+  "additions_start_after_mains_last_line": true,
+  "file_gained_exactly_one_row": true,
+  "heading_present_once_and_last": true,
+  "document_is_lf_only": true,
+  "one_trailing_newline": true,
+  "no_conflict_markers": true,
+  "no_unfilled_placeholders": true,
+  "heading_uses_the_documents_window_format": true,
+  "window_opens_after_the_previous_one_closes": true,
+  "totals_clause_matches_its_own_pattern": true,
+  "totals_clause_publishes_the_measured_figures": true,
+  "totals_clause_names_mains_measured_line_count": true,
+  "newest_sentence_is_the_one_read": true,
+  "witnessed_landing_appears_in_the_row": true,
+  "every_artifact_cited_in_the_row_exists": true,
+  "worktree_file_is_the_rendered_blob": true
+ },
+ "controls": {
+  "base_pin_reader_notices_a_moved_document": true,
+  "append_reader_notices_a_front_edit": true,
+  "row_counter_notices_a_removed_heading": true,
+  "placeholder_reader_notices_an_unfilled_token": true,
+  "totals_reader_notices_a_stale_figure": true,
+  "window_format_reader_notices_a_malformed_heading": true,
+  "window_order_reader_notices_a_reversed_span": true,
+  "row_number_reader_notices_a_planted_row": true,
+  "oldest_clause_reader_disagrees_with_the_newest": true,
+  "byte_counter_notices_one_appended_byte": true,
+  "line_counter_notices_a_joined_line": true,
+  "cr_reader_notices_crlf": true,
+  "hunk_reader_notices_a_second_edit": true,
+  "numstat_reader_notices_a_deletion": true,
+  "artifact_name_reader_notices_a_missing_file": true,
+  "blob_id_reader_notices_a_rewritten_file": true,
+  "login_identity_reader_notices_a_stale_page": true,
+  "gmt_reader_notices_a_planted_timestamp": true,
+  "heading_position_reader_notices_a_moved_row": true,
+  "fill_time_reader_agrees_across_two_headers": true,
+  "cli_parser_recovers_from_trailing_progress_line": true
+ },
+ "pass": true,
+ "committed": {
+  "rc": 0,
+  "sha": "ffbdfb302",
+  "parents": "c4d97fd1d",
+  "tree": "04eb8684c0c9",
+  "files": [
+   "docs/deploy/PRODUCTION_VERCEL.md"
+  ],
+  "out": "[line4/hostname-census-2026-12-17 ffbdfb302] docs(deploy): audit row 59 - the three documented hostnames serve three different applications, and no-store does n",
+  "err": ""
+ }
+}

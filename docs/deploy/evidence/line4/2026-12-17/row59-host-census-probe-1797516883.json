@@ -1,0 +1,386 @@
+{
+ "instrument": "row59-host-census-probe",
+ "utc": "2026-12-17T14:14:43Z",
+ "pr": "row59-subject-selection",
+ "writes_performed": [],
+ "hosts": {
+  "alias-git-main": "cubi-web-preview-git-main-foroughichamshir-7811.vercel.app",
+  "naked-project": "cubi-web-preview.vercel.app",
+  "scope-suffixed": "cubi-web-preview-foroughichamshir-7811.vercel.app"
+ },
+ "tag": "line4-row59",
+ "refs": {
+  "origin_main": "c4d97fd1d",
+  "landing_under_record": "c4d97fd1d",
+  "landing_commit_utc": "2026-12-17T11:29:54Z",
+  "landing_is_main_tip": true,
+  "doc_blob_on_main": "81228b7ec3790d1abe0adf52acddf9adb38970d9",
+  "doc_lines_on_main": 6094
+ },
+ "ls": {
+  "error": null,
+  "rows": 60
+ },
+ "hosts_result": {
+  "alias-git-main": {
+   "host": "cubi-web-preview-git-main-foroughichamshir-7811.vercel.app",
+   "inspect_error": null,
+   "deployment": {
+    "id": "dpl_E9k77cf5BWTSn4ZyvMKkZPfwnjoV",
+    "target": "production",
+    "ready_state": "READY",
+    "created_utc": "2026-12-17T11:30:00Z",
+    "url": "cubi-web-preview-qm4imnmv0-foroughichamshir-7811.vercel.app",
+    "name": "cubi-web-preview",
+    "aliases": [
+     "cubi-web-preview-git-main-foroughichamshir-7811.vercel.app"
+    ]
+   },
+   "build": {
+    "state": "READY",
+    "commit": "c4d97fd1d",
+    "ref": "main",
+    "in_ls_window": true,
+    "created_utc": "2026-12-17T11:30:00Z",
+    "commit_exists_locally": true,
+    "is_ancestor_of_main": true,
+    "commits_behind_main": 0,
+    "is_the_landing": true
+   },
+   "/api/health/ready": {
+    "status": 200,
+    "ms": 1.0,
+    "error": null,
+    "bytes": 501,
+    "body_sha256_12": "67cd09fa6d46",
+    "edge": "MISS",
+    "age": "0",
+    "cache_control": "no-store",
+    "last_modified": null,
+    "secs_since_last_modified": null,
+    "location": null,
+    "server": "Vercel",
+    "vercel_id": "fra1::iad1::9hx74-1797516899901-522e68a29a13",
+    "set_cookie_present": false,
+    "payload": {
+     "status": "ready",
+     "version": 57,
+     "tables": 160,
+     "current_hash": "d5b70e8416cb1233",
+     "recorded_hash": "d5b70e8416cb1233",
+     "revision_items": 1,
+     "structural_items": 0
+    }
+   },
+   "/login?cb=line4-row59": {
+    "status": 200,
+    "ms": 0.54,
+    "error": null,
+    "bytes": 22054,
+    "body_sha256_12": "d9c226465e6e",
+    "edge": "HIT",
+    "age": "702",
+    "cache_control": "no-store",
+    "last_modified": "Thu, 17 Dec 2026 14:03:17 GMT",
+    "secs_since_last_modified": 702,
+    "location": null,
+    "server": "Vercel",
+    "vercel_id": "fra1::pjjm9-1797516900591-1ff6dff74b3b",
+    "set_cookie_present": false
+   },
+   "/": {
+    "status": 200,
+    "ms": 0.54,
+    "error": null,
+    "bytes": 5063,
+    "body_sha256_12": "fe41904b59be",
+    "edge": "HIT",
+    "age": "128",
+    "cache_control": "public, max-age=0, must-revalidate",
+    "last_modified": "Thu, 17 Dec 2026 14:12:52 GMT",
+    "secs_since_last_modified": 128,
+    "location": null,
+    "server": "Vercel",
+    "vercel_id": "fra1::2xjng-1797516901149-e9fe6ce52977",
+    "set_cookie_present": false
+   }
+  },
+  "naked-project": {
+   "host": "cubi-web-preview.vercel.app",
+   "inspect_error": null,
+   "deployment": {
+    "id": "dpl_9F2AwKvF9Z6grrH2PSCHnjj6upsR",
+    "target": "production",
+    "ready_state": "READY",
+    "created_utc": "2026-11-13T15:44:27Z",
+    "url": "cubi-web-preview-qkm0lkylp-foroughichamshir-7811.vercel.app",
+    "name": "cubi-web-preview",
+    "aliases": [
+     "cubi-web-preview-git-main-foroughichamshir-7811.vercel.app"
+    ]
+   },
+   "build": {
+    "state": null,
+    "commit": "",
+    "ref": null,
+    "in_ls_window": false,
+    "created_utc": null
+   },
+   "/api/health/ready": {
+    "status": 404,
+    "ms": 0.57,
+    "error": null,
+    "bytes": 79,
+    "body_sha256_12": "b9ff1a93c1fa",
+    "edge": null,
+    "age": null,
+    "cache_control": "public, max-age=0, must-revalidate",
+    "last_modified": null,
+    "secs_since_last_modified": null,
+    "location": null,
+    "server": "Vercel",
+    "vercel_id": "fra1::7s7r9-1797516907331-160fbd351057",
+    "set_cookie_present": false,
+    "payload": null,
+    "payload_parse": "JSONDecodeError('Expecting value: line 1 column 1 (char 0)')"
+   },
+   "/login?cb=line4-row59": {
+    "status": 404,
+    "ms": 0.39,
+    "error": null,
+    "bytes": 79,
+    "body_sha256_12": "c97098067264",
+    "edge": null,
+    "age": null,
+    "cache_control": "public, max-age=0, must-revalidate",
+    "last_modified": null,
+    "secs_since_last_modified": null,
+    "location": null,
+    "server": "Vercel",
+    "vercel_id": "fra1::pszwj-1797516907813-e11dbcd9045d",
+    "set_cookie_present": false
+   },
+   "/": {
+    "status": 200,
+    "ms": 0.42,
+    "error": null,
+    "bytes": 3847,
+    "body_sha256_12": "60c7f262fb28",
+    "edge": "HIT",
+    "age": "600334",
+    "cache_control": "public, max-age=0, must-revalidate",
+    "last_modified": "Thu, 10 Dec 2026 15:29:34 GMT",
+    "secs_since_last_modified": 600333,
+    "location": null,
+    "server": "Vercel",
+    "vercel_id": "fra1::552rr-1797516908201-fd821f503578",
+    "set_cookie_present": false
+   }
+  },
+  "scope-suffixed": {
+   "host": "cubi-web-preview-foroughichamshir-7811.vercel.app",
+   "inspect_error": null,
+   "deployment": {
+    "id": "dpl_GFu3TTQZ1CAVsTdaesVk5rJXsNRV",
+    "target": "preview",
+    "ready_state": "READY",
+    "created_utc": "2026-11-22T05:19:08Z",
+    "url": "cubi-web-preview-2y8d6xaco-foroughichamshir-7811.vercel.app",
+    "name": "cubi-web-preview",
+    "aliases": [
+     "cubi-web-preview-foroughichamshir-7811.vercel.app",
+     "cubi-web-preview-git-feat-p0-usern-1bda46-foroughichamshir-7811.vercel.app"
+    ]
+   },
+   "build": {
+    "state": null,
+    "commit": "",
+    "ref": null,
+    "in_ls_window": false,
+    "created_utc": null
+   },
+   "/api/health/ready": {
+    "status": 200,
+    "ms": 3.96,
+    "error": null,
+    "bytes": 117,
+    "body_sha256_12": "06defc8942de",
+    "edge": "MISS",
+    "age": "0",
+    "cache_control": "no-store",
+    "last_modified": null,
+    "secs_since_last_modified": null,
+    "location": null,
+    "server": "Vercel",
+    "vercel_id": "fra1::iad1::rmzjj-1797516919063-12df0520ea4b",
+    "set_cookie_present": false,
+    "payload": {
+     "status": "ready",
+     "version": 13,
+     "tables": 59,
+     "current_hash": null,
+     "recorded_hash": null,
+     "revision_items": 0,
+     "structural_items": 0
+    }
+   },
+   "/login?cb=line4-row59": {
+    "status": 200,
+    "ms": 0.55,
+    "error": null,
+    "bytes": 22076,
+    "body_sha256_12": "0d9d265cecd6",
+    "edge": "HIT",
+    "age": "570848",
+    "cache_control": "no-store",
+    "last_modified": "Thu, 10 Dec 2026 23:41:14 GMT",
+    "secs_since_last_modified": 570848,
+    "location": null,
+    "server": "Vercel",
+    "vercel_id": "fra1::r9z7p-1797516922950-351ab4978988",
+    "set_cookie_present": false
+   },
+   "/": {
+    "status": 200,
+    "ms": 3.83,
+    "error": null,
+    "bytes": 5197,
+    "body_sha256_12": "968ce45ce5f7",
+    "edge": "HIT",
+    "age": "596274",
+    "cache_control": "public, max-age=0, must-revalidate",
+    "last_modified": "Thu, 10 Dec 2026 16:37:32 GMT",
+    "secs_since_last_modified": 596274,
+    "location": null,
+    "server": "Vercel",
+    "vercel_id": "fra1::q92sw-1797516926632-45ed98965f95",
+    "set_cookie_present": false
+   }
+  }
+ },
+ "join": {
+  "deployment_ids": {
+   "alias-git-main": "dpl_E9k77cf5BWTSn4ZyvMKkZPfwnjoV",
+   "naked-project": "dpl_9F2AwKvF9Z6grrH2PSCHnjj6upsR",
+   "scope-suffixed": "dpl_GFu3TTQZ1CAVsTdaesVk5rJXsNRV"
+  },
+  "served_commits": {
+   "alias-git-main": "c4d97fd1d",
+   "naked-project": "",
+   "scope-suffixed": ""
+  },
+  "hosts_disagree_on_deployment": true,
+  "hosts_disagree_on_commit": true,
+  "login_digests": {
+   "alias-git-main": "d9c226465e6e",
+   "naked-project": "c97098067264",
+   "scope-suffixed": "0d9d265cecd6"
+  },
+  "hosts_disagree_on_login_body": true,
+  "login_bytes": {
+   "alias-git-main": 22054,
+   "naked-project": 79,
+   "scope-suffixed": 22076
+  },
+  "ready_payloads": {
+   "alias-git-main": {
+    "status": "ready",
+    "version": 57,
+    "tables": 160,
+    "current_hash": "d5b70e8416cb1233",
+    "recorded_hash": "d5b70e8416cb1233",
+    "revision_items": 1,
+    "structural_items": 0
+   },
+   "naked-project": {},
+   "scope-suffixed": {
+    "status": "ready",
+    "version": 13,
+    "tables": 59,
+    "current_hash": null,
+    "recorded_hash": null,
+    "revision_items": 0,
+    "structural_items": 0
+   }
+  },
+  "hosts_disagree_on_schema": true,
+  "edge_entries_are_per_host": true,
+  "statuses": {
+   "alias-git-main": {
+    "root": 200,
+    "login": 200,
+    "health": 200
+   },
+   "naked-project": {
+    "root": 200,
+    "login": 404,
+    "health": 404
+   },
+   "scope-suffixed": {
+    "root": 200,
+    "login": 200,
+    "health": 200
+   }
+  }
+ },
+ "per_host_doc_age": {
+  "alias-git-main": {
+   "commit": "c4d97fd1d",
+   "h2_rows": 58,
+   "dated_rows": 50,
+   "bytes": 529813,
+   "blob": "81228b7ec379"
+  },
+  "naked-project": {
+   "commit": null,
+   "h2_rows": null,
+   "dated_rows": null,
+   "bytes": null,
+   "blob": null
+  },
+  "scope-suffixed": {
+   "commit": null,
+   "h2_rows": null,
+   "dated_rows": null,
+   "bytes": null,
+   "blob": null
+  }
+ },
+ "alias_vs_landing": {
+  "served_commit": "c4d97fd1d",
+  "landing": "c4d97fd1d",
+  "alias_serves_the_landing": true,
+  "alias_commit_is_ancestor_of_main": true,
+  "alias_build_created_utc": "2026-12-17T11:30:00Z",
+  "landing_commit_utc": "2026-12-17T11:29:54Z"
+ },
+ "controls": {
+  "digest_reader_notices_a_planted_byte": true,
+  "host_reader_notices_an_absent_hostname": true,
+  "id_comparator_notices_a_planted_deployment": true,
+  "commit_comparator_notices_a_planted_sha": true,
+  "ancestor_reader_says_no_to_a_real_unreachable_commit": true,
+  "behind_counter_distinguishes_two_commits": true,
+  "cli_parser_recovers_from_trailing_text": true,
+  "cli_reader_reports_a_missing_deployment": true,
+  "utc_reader_measures_a_known_span": true,
+  "cache_field_reader_is_case_insensitive": true,
+  "disagreement_reader_separates_identical_from_divergent": true,
+  "schema_reader_notices_a_planted_uniformity": true,
+  "ls_window_reader_notices_a_planted_id": true
+ },
+ "verdict": {
+  "all_three_hosts_were_inspected": true,
+  "all_three_hosts_answered_without_a_transport_error": true,
+  "every_read_returned_a_status_and_a_body": true,
+  "the_three_hosts_serve_three_different_bodies": true,
+  "the_alias_serves_the_landing_build": true,
+  "alias_follows_main": true,
+  "landing_is_visible_in_the_ls_window": true,
+  "reads_are_read_only": true,
+  "all_controls_pass": true
+ },
+ "pass": true,
+ "failing": [],
+ "failing_controls": []
+}

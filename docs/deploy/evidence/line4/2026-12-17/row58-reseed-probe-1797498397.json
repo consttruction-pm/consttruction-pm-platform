@@ -1,0 +1,258 @@
+{
+ "instrument": "row58-reseed-probe",
+ "host": "cubi-web-preview-git-main-foroughichamshir-7811.vercel.app",
+ "utc": "2026-12-17T09:06:19Z",
+ "token": "line4-reseed-0906",
+ "previous": {
+  "fill_utc": "20:29:46Z",
+  "build": "dpl_CDySwLiC7qJ68DJYuihCKvRHy9ph",
+  "sha12": "d9c226465e6e",
+  "bytes": 22054
+ },
+ "reads": {
+  "reseed_new_token": {
+   "path": "/login?cb=line4-reseed-0906",
+   "status": 200,
+   "edge": "HIT",
+   "age": "291",
+   "cache_control": "no-store",
+   "etag": "\"df5323ca2a036da8d499657a6f81901b\"",
+   "last_modified": "Thu, 17 Dec 2026 09:01:29 GMT",
+   "date": "Thu, 17 Dec 2026 09:06:20 GMT",
+   "bytes": 22054,
+   "body_sha256_12": "d9c226465e6e",
+   "vercel_id": "fra1::glb2n-1797498380920-4ff9815d39ea",
+   "hops": 1,
+   "header_count": 19,
+   "last_modified_utc": "09:01:29Z",
+   "last_modified_epoch": 1797498089,
+   "secs_since_last_modified": 291,
+   "secs_since_response_date": 0
+  },
+  "reseed_plain_path": {
+   "path": "/login",
+   "status": 200,
+   "edge": "HIT",
+   "age": "292",
+   "cache_control": "no-store",
+   "etag": "\"df5323ca2a036da8d499657a6f81901b\"",
+   "last_modified": "Thu, 17 Dec 2026 09:01:29 GMT",
+   "date": "Thu, 17 Dec 2026 09:06:21 GMT",
+   "bytes": 22054,
+   "body_sha256_12": "d9c226465e6e",
+   "vercel_id": "fra1::9nvdf-1797498381370-f88b539a0a8d",
+   "hops": 1,
+   "header_count": 19,
+   "last_modified_utc": "09:01:29Z",
+   "last_modified_epoch": 1797498089,
+   "secs_since_last_modified": 292,
+   "secs_since_response_date": 0
+  },
+  "reseed_previous_token": {
+   "path": "/login?cb=line4-row58-70f90042",
+   "status": 200,
+   "edge": "HIT",
+   "age": "292",
+   "cache_control": "no-store",
+   "etag": "\"df5323ca2a036da8d499657a6f81901b\"",
+   "last_modified": "Thu, 17 Dec 2026 09:01:29 GMT",
+   "date": "Thu, 17 Dec 2026 09:06:21 GMT",
+   "bytes": 22054,
+   "body_sha256_12": "d9c226465e6e",
+   "vercel_id": "fra1::pgzhf-1797498381855-7a583152d892",
+   "hops": 1,
+   "header_count": 19,
+   "last_modified_utc": "09:01:29Z",
+   "last_modified_epoch": 1797498089,
+   "secs_since_last_modified": 292,
+   "secs_since_response_date": 0
+  },
+  "enterprise": {
+   "path": "/enterprise",
+   "status": 200,
+   "edge": "MISS",
+   "age": "0",
+   "cache_control": "no-store",
+   "etag": null,
+   "last_modified": null,
+   "date": "Thu, 17 Dec 2026 09:06:22 GMT",
+   "bytes": 776,
+   "body_sha256_12": "2241b54e21b3",
+   "vercel_id": "fra1::iad1::fptcc-1797498382881-d3275e661756",
+   "hops": 2,
+   "header_count": 16
+  }
+ },
+ "ready": {
+  "status": 200,
+  "version": 57,
+  "tables": 160,
+  "current_hash": "d5b70e8416cb1233",
+  "recorded_hash": "d5b70e8416cb1233",
+  "drift_policy": "report",
+  "revision_items": 1,
+  "structural_items": 0,
+  "checksum_items": 0,
+  "revision_detail": [
+   {
+    "recorded_name": "project-lifecycle",
+    "recorded_revision": 1,
+    "registry_name": "project-lifecycle",
+    "registry_revision": 2,
+    "version": 5
+   }
+  ],
+  "keys": [
+   "drift",
+   "tables",
+   "version"
+  ]
+ },
+ "inspect": {
+  "error": null,
+  "id": "dpl_74a3EtR8zLHiAdaRiWWHye49vMsX",
+  "state": "READY",
+  "target": "production",
+  "created_utc": "2026-12-17T07:01:47Z",
+  "created_epoch": 1797490907,
+  "aliases": [
+   "cubi-web-preview-git-main-foroughichamshir-7811.vercel.app"
+  ]
+ },
+ "ls": {
+  "error": null,
+  "rows": 60,
+  "matched": {
+   "id": "dpl_74a3EtR8zLHiAdaRiWWHye49vMsX",
+   "state": "READY",
+   "target": "production",
+   "commit": "10936dc0b5c985fad59128731798f805bcfe99a4",
+   "ref": "main"
+  },
+  "production_rows_since_the_previous_fill": [
+   {
+    "id": "dpl_74a3EtR8zLHiAdaRiWWHye49vMsX",
+    "commit": "10936dc0b",
+    "state": "READY",
+    "created_utc": "2026-12-17T07:01:47Z"
+   },
+   {
+    "id": "dpl_Dozttkm9QPGgFyvWbBPNg1gkLUjj",
+    "commit": "a361b145c",
+    "state": "READY",
+    "created_utc": "2026-12-17T04:55:12Z"
+   },
+   {
+    "id": "dpl_UMbBAtXQcQouQ8vnVVBhyduvj63D",
+    "commit": "903894718",
+    "state": "READY",
+    "created_utc": "2026-12-17T02:24:00Z"
+   },
+   {
+    "id": "dpl_7PxoydqZ3TNJr7UxE1rmHWcNa9Zs",
+    "commit": "a0a7e6445",
+    "state": "READY",
+    "created_utc": "2026-12-17T02:17:42Z"
+   },
+   {
+    "id": "dpl_DFQECM17q82iCaaFUUA97PhRjzrQ",
+    "commit": "fb920a7ae",
+    "state": "READY",
+    "created_utc": "2026-12-17T02:08:25Z"
+   },
+   {
+    "id": "dpl_94kKzctBDbpFQPwDMwjFvsmN9Hi6",
+    "commit": "c8e4f76e0",
+    "state": "READY",
+    "created_utc": "2026-12-17T00:41:02Z"
+   },
+   {
+    "id": "dpl_9ivchXpHwBZDEbmHqzQXgnn5YBXP",
+    "commit": "d5717a9fd",
+    "state": "READY",
+    "created_utc": "2026-12-16T23:55:21Z"
+   },
+   {
+    "id": "dpl_6RGTHsgj3ZJxfCGwsciiU3egTUVz",
+    "commit": "731b51630",
+    "state": "READY",
+    "created_utc": "2026-12-16T23:34:39Z"
+   },
+   {
+    "id": "dpl_CDySwLiC7qJ68DJYuihCKvRHy9ph",
+    "commit": "70f900421",
+    "state": "READY",
+    "created_utc": "2026-12-16T20:26:11Z"
+   }
+  ],
+  "newer_than_previous_build": 9
+ },
+ "git": {
+  "lane_head": "10936dc0b",
+  "origin_main": "10936dc0b",
+  "doc_blob_on_head": "2e657762b139",
+  "previous_build_commit": "70f900421"
+ },
+ "comparison": {
+  "now_fill": "09:01:29Z",
+  "previous_fill": "20:29:46Z",
+  "fill_moved": true,
+  "served_build": "dpl_74a3EtR8zLHiAdaRiWWHye49vMsX",
+  "served_build_changed": true,
+  "newer_production_builds": 9,
+  "age_now": "291",
+  "shape_now": [
+   57,
+   160,
+   "d5b70e8416cb1233"
+  ]
+ },
+ "verdict": {
+  "alias_serves_a_production_build": true,
+  "served_build_is_newer_than_the_dec16_one": true,
+  "more_production_builds_landed_since": true,
+  "the_entry_reseeded_too": true,
+  "reseed_follows_the_build_not_the_clock": true,
+  "new_fill_is_not_before_the_new_build": true,
+  "file_did_not_change_only_the_entry": true,
+  "query_states_are_three_distinct": true,
+  "every_read_hits_one_entry": true,
+  "the_old_token_hits_the_new_entry": true,
+  "age_is_young_again_after_the_reseed": true,
+  "age_tracks_the_utc_last_modified": true,
+  "every_read_still_carries_no_store": true,
+  "reads_are_separate_requests": true,
+  "served_commit_is_a_main_commit": true,
+  "document_blob_still_the_57_row_one": true,
+  "shape_is_still_reported": true,
+  "registry_advanced_since_the_dec16_witness": true,
+  "fingerprint_changed_with_the_advance": true,
+  "drift_is_still_report_only": true,
+  "the_one_revision_item_persists": true,
+  "enterprise_still_misses": true
+ },
+ "controls": {
+  "build_id_reader_notices_a_planted_deployment": true,
+  "fill_reader_notices_a_stale_stamp": true,
+  "reseed_pair_is_not_vacuous": true,
+  "pair_comparator_notices_a_stale_entry": true,
+  "hash_reader_notices_a_planted_body": true,
+  "entry_reader_notices_a_second_moment": true,
+  "age_comparator_uses_integers": true,
+  "utc_gap_reader_notices_a_local_parse": true,
+  "request_id_reader_notices_a_replay": true,
+  "shape_reader_notices_a_planted_version": true,
+  "table_reader_notices_a_planted_count": true,
+  "fingerprint_comparator_notices_the_old_value": true,
+  "revision_reader_notices_an_empty_list": true,
+  "build_list_reader_notices_an_empty_response": true,
+  "commit_reader_notices_a_short_sha": true,
+  "blob_reader_notices_a_rewritten_row": true,
+  "enterprise_reader_notices_a_hit": true,
+  "header_reader_would_notice_a_missing_field": true,
+  "fill_epoch_reader_notices_a_pre_build_fill": true
+ },
+ "failing": [],
+ "failing_controls": [],
+ "pass": true
+}
