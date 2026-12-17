@@ -3945,6 +3945,14 @@ a.cp-submenu-item:hover,a.cp-submenu-item:focus-visible{color:var(--cubi-enginee
 .cp-desktop-dialog[data-desktop-dialog="user-preferences"] { width: min(680px, calc(100vw - 32px)); }
 .cp-option-dialog form { display: block; }
 .cp-desktop-dialog[data-desktop-dialog="check-schedule"] { width: min(760px, calc(100vw - 32px)); }
+/* Tools > Summarize carries two register tables (11 WBS-node columns, 9 stored-spread columns).
+   At the option-dialog default of 520 px their last columns — Currency and Summarized At — sit
+   outside the dialog, so the dialog takes the bars/check-schedule precedent and widens, and each
+   register scrolls inside its own group instead of stretching the whole dialog on a narrow
+   viewport. */
+.cp-desktop-dialog[data-desktop-dialog="summarize"] { width: min(1180px, calc(100vw - 32px)); }
+.cp-desktop-dialog[data-desktop-dialog="summarize"] fieldset[data-summarize-rollup],
+.cp-desktop-dialog[data-desktop-dialog="summarize"] fieldset[data-summarize-spreads] { overflow-x: auto; }
 .cp-dialog-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--cp-ui-border); margin-bottom: 10px; }
 .cp-dialog-tab { min-height: 30px; padding: 5px 10px; border: 1px solid transparent; border-radius: 4px 4px 0 0; background: transparent; color: #46586d; font: inherit; font-size: 12px; cursor: pointer; }
 .cp-dialog-tab.is-active { border-color: var(--cp-ui-border); border-bottom-color: #fff; background: #fff; color: var(--cubi-engineering-blue, #1769aa); font-weight: 700; }
@@ -9600,6 +9608,18 @@ html[data-cubi-theme-surface="layered"] :focus-visible { outline-color:var(--ski
 .cp-modal-register .cp-issue-nav-table tbody tr[data-issue-nav-row]:hover { background: #f4f8fd; }
 .cp-modal-register .cp-issue-nav-table tbody tr[data-issue-nav-row].is-selected { background: #e8f0fa; box-shadow: inset 3px 0 0 #173d68; }
 .cp-modal-register .cp-issue-nav-summary { padding: 6px 2px; color: #52657a; font-size: 9px; }
+/* TOOLS-003 opens its window the same way as the navigator: a <dialog> on document.body, so
+   its rules hang off the shared scope rather than a new ancestor class. */
+.cp-modal-register .cp-external-application-facts { table-layout: fixed; }
+.cp-modal-register .cp-external-application-facts th { width: 32%; vertical-align: top; color: #52657a; font-weight: 600; }
+.cp-modal-register .cp-external-application-facts td { overflow-wrap: anywhere; }
+.cp-modal-register .cp-external-application-facts code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 10.5px; }
+/* The command line is the window's subject: it wraps instead of clipping, and a withheld credential
+   stays a name the operator can read rather than a value this build never received. */
+.cp-modal-register .cp-external-application-cmd { display: block; padding: 5px 7px; border: 1px solid #dbe3ec; border-radius: 2px; background: #f7f9fb; color: #26394d; white-space: pre-wrap; }
+.cp-modal-register .cp-external-application-notice { margin: 0; padding: 7px 9px; border: 1px solid #e1d4b8; background: #fffaf0; color: #785a2b; font-size: 11px; line-height: 1.55; overflow-wrap: anywhere; }
+.cp-modal-register .cp-external-application-notice[data-external-application-notice="resolved"] { border-color: #b7d8c2; background: #f2fbf5; color: #1d6b42; }
+.cp-modal-register .cp-external-application-notice[data-external-application-notice="failed"] { border-color: #e3bcbc; background: #fff5f5; color: #8c2626; }
 .cp-p6 .cp-document-status {
   display: inline-block;
   padding: 1px 6px;

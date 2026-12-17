@@ -1,0 +1,24 @@
+merge_base=c8e4f76e0 main_tip=903894718 changed_paths=17 by_top_dir=docs=7 src=7 tests=3
+chunk_files_total=898 unique=898 python=898
+mechanism_carriers=17
+  tests/architecture/test_ai_action_tool_contracts.py :: changed itself
+  tests/architecture/test_production_runtime_documents_wiring.py :: production_runtime.py, runtime.py
+  tests/architecture/test_production_runtime_route_wiring.py :: production_runtime.py, runtime.py
+  tests/architecture/test_qoder_reverse_registration_boundary.py :: production_runtime.py, mcp_server_cli.py, runtime.py
+  tests/test_ai_action_bid_tools.py :: production_runtime.py, runtime.py
+  tests/test_ai_action_coaching_tools.py :: docs/ai-workbench/AI_ASSISTANT_V1_CAPABILITY_ROADMAP.md
+  tests/test_bid_comparison.py :: docs/ai-workbench/AI_ASSISTANT_V1_CAPABILITY_ROADMAP.md
+  tests/test_bid_comparison_policy.py :: docs/ai-workbench/AI_ASSISTANT_V1_CAPABILITY_ROADMAP.md
+  tests/test_coaching_persistence.py :: docs/ai-workbench/AI_ASSISTANT_V1_CAPABILITY_ROADMAP.md
+  tests/test_coaching_playbook.py :: docs/ai-workbench/AI_ASSISTANT_V1_CAPABILITY_ROADMAP.md
+  tests/test_coaching_preflight.py :: docs/ai-workbench/AI_ASSISTANT_V1_CAPABILITY_ROADMAP.md
+  tests/test_global_change_postgres_composition.py :: production_runtime.py, runtime.py
+  tests/test_mcp_http_production_composition.py :: production_runtime.py, runtime.py
+  tests/test_migrations_coaching_sessions.py :: docs/ai-workbench/AI_ASSISTANT_V1_CAPABILITY_ROADMAP.md
+  tests/test_remote_exchange_production_composition.py :: runtime.py
+  tests/test_resource_explorer_production_composition.py :: src/construction_pm/preview/runtime.py, production_runtime.py, runtime.py
+  tests/test_schedule_completeness_preview_runtime.py :: src/construction_pm/preview/runtime.py, runtime.py
+conftest_carriers=0
+affected_chunks=8 [chunk-00, chunk-10, chunk-11, chunk-12, chunk-13, chunk-14, chunk-20, chunk-21]
+carried_chunks=15 [chunk-01, chunk-02, chunk-03, chunk-04, chunk-05, chunk-06, chunk-07, chunk-08, chunk-09, chunk-15, chunk-16, chunk-17, chunk-18, chunk-19, chunk-22]
+affected_chunk_files=320 carried_chunk_files=578

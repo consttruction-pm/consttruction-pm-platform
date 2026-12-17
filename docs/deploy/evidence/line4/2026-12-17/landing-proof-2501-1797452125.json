@@ -1,0 +1,123 @@
+{
+ "instrument": "landing-proof-2501",
+ "utc": "2026-12-16T20:14:10Z",
+ "head": "b0f26ce1a",
+ "pre_merge_ref": "274d1f50c",
+ "landing": "c74a969f4",
+ "receiving_ref": "origin/main",
+ "shape": {
+  "parent_count": 1,
+  "parents": [
+   "274d1f50c"
+  ],
+  "landing_parent_is_pre_merge_ref": true,
+  "receiving_tip_is_landing": true,
+  "landing_subject": "docs(deploy): re-verify the /login edge-cache row across a replaced entry, and bound the cold-boot gap with a 44-era reg"
+ },
+ "tree_prediction": {
+  "merge_tree_rc": 0,
+  "predicted": "41b9406d86ca4b3683c7b28623cc48b6b0db3249",
+  "landed_tree": "41b9406d86ca4b3683c7b28623cc48b6b0db3249",
+  "equal": true,
+  "stderr": ""
+ },
+ "file_set": {
+  "landing_files": [
+   "docs/deploy/PRODUCTION_VERCEL.md"
+  ],
+  "branch_files": [
+   "docs/deploy/PRODUCTION_VERCEL.md"
+  ],
+  "branch_base": "59a3d1a29",
+  "main_gained_paths": 23,
+  "only_the_document": true,
+  "other_files_preserved": true
+ },
+ "document": {
+  "blob": "2e657762b139750ed79e3b112eb7f0e9c3de112a",
+  "pinned_blob": "2e657762b139750ed79e3b112eb7f0e9c3de112a",
+  "head_blob": "2e657762b139750ed79e3b112eb7f0e9c3de112a",
+  "bytes": 513739,
+  "lines": 6062,
+  "h2_rows": 57,
+  "cr": 0,
+  "single_trailing_newline": true,
+  "sha256_12": "b47f78014d86",
+  "totals_published": [
+   "6,062",
+   "513,739",
+   "57"
+  ],
+  "totals_measured": [
+   "6,062",
+   "513,739",
+   "57"
+  ],
+  "totals_sentences": 3,
+  "oldest_sentence": [
+   "5,983",
+   "497,889",
+   "55"
+  ],
+  "totals_pattern_matches": true,
+  "row_heading_occurrences": 1,
+  "row_is_last_dated_row": true,
+  "previous_row_present": true,
+  "markers": 0
+ },
+ "registry": {
+  "landed_blob": "6b7e4aef8667",
+  "pre_merge_blob": "6b7e4aef8667",
+  "head_blob": "6b7e4aef8667",
+  "unchanged_by_this_pr": true,
+  "pre_merge_steps": 55,
+  "pre_merge_ends_at": "55 summarize-store-registers",
+  "landed_steps": 55,
+  "landed_ends_at": "55 summarize-store-registers",
+  "head_steps": 55
+ },
+ "against_pre_merge": {
+  "main_lines": 5443,
+  "missing_count": 0,
+  "missing": [],
+  "additions_nonblank": 30,
+  "main_survives_in_order": true,
+  "first_addition_line": 6016
+ },
+ "controls": {
+  "tree_comparator_detects_plant": true,
+  "blob_comparator_detects_a_planted_pin": true,
+  "byte_comparator_detects_one_byte": true,
+  "totals_reader_notices_a_stale_figure": true,
+  "totals_reader_targets_the_newest_sentence": true,
+  "line_counter_notices_appended_text": true,
+  "row_counter_notices_a_removed_heading": true,
+  "heading_reader_notices_a_renamed_row": true,
+  "duplicate_row_would_register": true,
+  "missing_line_reader_notices_a_dropped_line": true,
+  "cr_reader_notices_crlf": true,
+  "registry_comparator_notices_a_planted_step": true,
+  "file_set_reader_notices_an_extra_path": true
+ },
+ "verdict": {
+  "single_parent_squash": true,
+  "landing_parent_is_pre_merge_ref": true,
+  "receiving_tip_is_landing": true,
+  "tree_equals_merge_tree_prediction": true,
+  "only_the_document_changed": true,
+  "other_files_preserved": true,
+  "document_blob_is_the_pinned_one": true,
+  "published_figures_hold_on_the_landed_blob": true,
+  "totals_pattern_reads_this_blob": true,
+  "row_publishes_the_measured_totals": true,
+  "document_is_lf_only_one_trailing_newline": true,
+  "no_conflict_markers": true,
+  "row_present_once_and_last_dated": true,
+  "previous_row_still_present": true,
+  "every_pre_merge_line_survives": true,
+  "pre_merge_content_survives_in_order": true,
+  "registry_bytes_untouched": true,
+  "registry_step_count_is_mains": true
+ },
+ "pass": true
+}

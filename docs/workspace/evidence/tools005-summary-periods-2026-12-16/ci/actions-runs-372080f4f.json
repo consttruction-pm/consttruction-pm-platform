@@ -1,0 +1,135 @@
+{
+  "measured_utc": "2026-12-16T12:34:30.227Z",
+  "instrument": "tools/tools005-ci-record.mjs over gh api actions/runs?head_sha",
+  "head": "372080f4f4061c56fdf6fbe5d2dbf041b3bb1123",
+  "run_count": 4,
+  "all_completed": true,
+  "all_success": true,
+  "step_census_source": "jobs API for each run_id below (the zero-step refusal is measured, not remembered)",
+  "runs": [
+    {
+      "run_id": 49794261143,
+      "name": "Client Typecheck",
+      "status": "completed",
+      "conclusion": "success",
+      "attempt": 1,
+      "started": "2026-12-16T12:15:29Z",
+      "updated": "2026-12-16T12:16:43Z",
+      "path": ".github/workflows/client-typecheck.yml",
+      "url": "https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49794261143",
+      "jobs_url": "https://api.github.com/repos/consttruction-pm/consttruction-pm-platform/actions/runs/49794261143/jobs"
+    },
+    {
+      "run_id": 49794261023,
+      "name": "PostgreSQL Integration",
+      "status": "completed",
+      "conclusion": "success",
+      "attempt": 1,
+      "started": "2026-12-16T12:15:29Z",
+      "updated": "2026-12-16T12:17:19Z",
+      "path": ".github/workflows/postgres-integration.yml",
+      "url": "https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49794261023",
+      "jobs_url": "https://api.github.com/repos/consttruction-pm/consttruction-pm-platform/actions/runs/49794261023/jobs"
+    },
+    {
+      "run_id": 49794261105,
+      "name": "ConstructionPM Web CI",
+      "status": "completed",
+      "conclusion": "success",
+      "attempt": 1,
+      "started": "2026-12-16T12:15:29Z",
+      "updated": "2026-12-16T12:19:15Z",
+      "path": ".github/workflows/web.yml",
+      "url": "https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49794261105",
+      "jobs_url": "https://api.github.com/repos/consttruction-pm/consttruction-pm-platform/actions/runs/49794261105/jobs"
+    },
+    {
+      "run_id": 49794261121,
+      "name": "ConstructionPM CI",
+      "status": "completed",
+      "conclusion": "success",
+      "attempt": 1,
+      "started": "2026-12-16T12:15:29Z",
+      "updated": "2026-12-16T12:30:48Z",
+      "path": ".github/workflows/ci.yml",
+      "url": "https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49794261121",
+      "jobs_url": "https://api.github.com/repos/consttruction-pm/consttruction-pm-platform/actions/runs/49794261121/jobs"
+    }
+  ],
+  "jobs": [
+    {
+      "run_id": 49794261143,
+      "run": "Client Typecheck",
+      "job": "typecheck (apps/client-sync)",
+      "job_status": "completed",
+      "conclusion": "success",
+      "steps": 9
+    },
+    {
+      "run_id": 49794261143,
+      "run": "Client Typecheck",
+      "job": "typecheck (apps/mobile)",
+      "job_status": "completed",
+      "conclusion": "success",
+      "steps": 9
+    },
+    {
+      "run_id": 49794261143,
+      "run": "Client Typecheck",
+      "job": "typecheck (apps/desktop)",
+      "job_status": "completed",
+      "conclusion": "success",
+      "steps": 9
+    },
+    {
+      "run_id": 49794261143,
+      "run": "Client Typecheck",
+      "job": "typecheck (apps/web)",
+      "job_status": "completed",
+      "conclusion": "success",
+      "steps": 9
+    },
+    {
+      "run_id": 49794261023,
+      "run": "PostgreSQL Integration",
+      "job": "postgres",
+      "job_status": "completed",
+      "conclusion": "success",
+      "steps": 10
+    },
+    {
+      "run_id": 49794261105,
+      "run": "ConstructionPM Web CI",
+      "job": "web",
+      "job_status": "completed",
+      "conclusion": "success",
+      "steps": 18
+    },
+    {
+      "run_id": 49794261121,
+      "run": "ConstructionPM CI",
+      "job": "test (3.12)",
+      "job_status": "completed",
+      "conclusion": "success",
+      "steps": 10
+    },
+    {
+      "run_id": 49794261121,
+      "run": "ConstructionPM CI",
+      "job": "test (3.11)",
+      "job_status": "completed",
+      "conclusion": "success",
+      "steps": 10
+    },
+    {
+      "run_id": 49794261121,
+      "run": "ConstructionPM CI",
+      "job": "test (3.13)",
+      "job_status": "completed",
+      "conclusion": "success",
+      "steps": 10
+    }
+  ],
+  "all_jobs_have_steps": true,
+  "total_job_steps": 94
+}

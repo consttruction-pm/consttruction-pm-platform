@@ -1,0 +1,57 @@
+head=0529ba6fc73f4c26a311c1e08171f6e5e74b4b27
+tree=1fa7007316d8a1bf3a55fed44d9d034150fee46c
+main_tip=59a3d1a29
+files=tests/test_migrations_summary_register.py tests/test_migrations_summarize_store.py tests/test_summarize_postgres.py tests/test_postgres_administration_store.py tests/test_admin_general_options_v26.py tests/test_summarize_periods_v26.py
+=== cluster probe: which port answers, and whose cluster is it (2026-12-16T17:24:28Z) ===
+port=5433 alive=no OperationalError: connection failed: connection to server at "127.0.0.1", port 5433 fail
+port=5432 alive=yes as=cubi_e2e_test@cubi_e2e_test leftover_cubi_schemas=0
+chosen_dsn=postgresql://cubi_e2e_test@127.0.0.1:5432/cubi_e2e_test
+=== leg A: live DSN (2026-12-16T17:24:33Z) ===
+..............F......................................................... [ 42%]
+........................................................................ [ 85%]
+.........................                                                [100%]
+================================== FAILURES ===================================
+_____ test_the_step_converges_the_out_of_registry_shape_without_moving_it _____
+
+    @_live
+    def test_the_step_converges_the_out_of_registry_shape_without_moving_it() -> None:
+        """The deployment's own history, replayed: hand-applied DDL, then the new step.
+    
+        Steps 1..54 on an empty database do not create the two registers - that is the
+        deployed gap. Issuing the store's statements by hand reproduces exactly what the
+        2026-12-14 session did, and the next boot has to converge them onto a version
+        without changing one column of what the deployment already has. A further idle
+        boot must report no drift: the structural finding the DDL artifact predicted as
+        its known side effect is closed by the step, not by re-baselining a hash.
+        """
+    
+        schema = f"cubi_step55_conv_{uuid.uuid4().hex[:10]}"
+        admin, connection = _connect(schema)
+        try:
+            before = apply_migrations(connection, steps=PRODUCTION_STEPS[:_STEP_VERSION - 1])
+            assert before.failed == (), before.failed
+            assert [step["version"] for step in before.applied] == list(
+                range(1, _STEP_VERSION)
+            )
+            gap = _tables(connection)
+            assert not {"project_summary_rollup", "project_summarize_state"} & gap
+            assert "activity_master" in gap
+            pre_hash, pre_tables = schema_fingerprint(connection)
+    
+            for statement in _STORE_STATEMENTS:
+                connection.execute(statement)
+            hand_hash, hand_tables = schema_fingerprint(connection)
+            assert hand_hash != pre_hash
+            assert hand_tables == pre_tables + 2
+    
+            report = apply_migrations(connection)
+>           assert [step["version"] for step in report.applied] == [_STEP_VERSION]
+E           assert [55, 56, 57] == [55]
+E             
+E             Left contains 2 more items, first extra item: 56
+E             Use -v to get more diff
+
+tests\test_migrations_summarize_store.py:408: AssertionError
+1 failed, 168 passed in 938.89s (0:15:38)
+LEG_A_EXIT=1
+=== leg B: no DSN control (2026-12-16T17:40:17Z) ===

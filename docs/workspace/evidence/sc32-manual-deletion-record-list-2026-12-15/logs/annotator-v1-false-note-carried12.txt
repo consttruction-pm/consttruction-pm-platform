@@ -1,0 +1,6 @@
+Archived 2026-12-16: the NOTE that annotate-superseded.py v1 appended to gates-2480-carried12.log.
+It was removed because two clauses contradicted the log above it: the typed reason said "never met the floor"
+while 1 of 33 readings were at or above 2.66 GB, and the fixed prose asserted a stale tree while this lane
+declared origin/main inside its head. Kept so the old text can never be quoted as the lane record.
+
+NOTE 2026-12-16T19:13:07Z superseded: replaced at 16:24Z by carried13 on the same head 43a556b5a, relaunched so the queue runs the lag-tier runner; this lane spent 0 windows and never met the floor. This lane declared head 43a556b5a (origin/main inside: yes) and queued 31 min across 32 WAIT lines; it took 0 RAM windows and started 0 legs (0 NOBIN), so no marker was owed and none is claimed. Readings ranged 1.03-2.70 GB against the 2.66 GB floor, which was never lowered, and no sibling process was touched; the lane was stopped by its owner while it was still queueing because a queue on a stale tree costs nothing to replace while a window on one costs a window. Last line: '2026-12-16T16:23:22Z WAIT free=1.03GB load=87% floor=2.66 streak=0'

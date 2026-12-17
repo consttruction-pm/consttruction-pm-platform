@@ -22,7 +22,7 @@ import {
   type PageSetup,
   type PageSetupTab,
 } from "./workspace-page-setup.js";
-import { addFilterCriterion, defaultLayoutPatch, filterCriterionRows, filterValueControlMarkup, formatFilterPreview, loadFilterEditor, moveFilterCriterion, readLayoutPatch, removeFilterCriterion, renderLayoutDialogs, renumberFilterRows, resetFilterEditor, setFilterCriterionRows, setFilterListEnabled, sortFilterList, syncChartBoxInputs, syncFilterField, syncFilterOperator, syncPageSetupReadouts, syncPageSetupTab, syncPreferenceSamples, syncReportWizardStep, syncRowHeightInput, syncScheduleCheckTab, type DesktopLayoutPatch, type DesktopSortColumn } from "./workspace-dialogs.js";
+import { addFilterCriterion, defaultLayoutPatch, filterCriterionRows, filterValueControlMarkup, formatFilterPreview, loadFilterEditor, moveFilterCriterion, readLayoutPatch, removeFilterCriterion, renderLayoutDialogs, renumberFilterRows, resetFilterEditor, setFilterCriterionRows, setFilterListEnabled, sortFilterList, syncChartBoxInputs, syncFilterField, syncFilterOperator, syncPageSetupReadouts, syncPageSetupTab, syncPreferenceSamples, syncReportWizardStep, syncRowHeightInput, syncMonitorThresholdsWindow, syncScheduleCheckTab, type DesktopLayoutPatch, type DesktopSortColumn } from "./workspace-dialogs.js";
 import {
   defaultScheduleCheckSettings,
   isScheduleCheckTab,
@@ -59,11 +59,28 @@ import {
   type ReportGroupsDialogState,
 } from "./workspace-report-organizations.js";
 import {
+  isCodeDictionaryDialog,
+  readCodeDraft,
+  type CodeDictionaryDialogName,
+  type CodeDictionaryDialogState,
+  type NewCodeDraft,
+} from "./workspace-code-dictionary.js";
+import {
   readLevelResourcesForm,
   type LevelResourcesAction,
   type LevelResourcesActionPayload,
   type LevelResourcesDialogState,
 } from "./workspace-level-resources.js";
+// CB-39 layer 1: Tools > Monitor Thresholds. The shell owns only the reader and the state shape;
+// the fan-out itself lives in the client module so it is testable without a DOM.
+import {
+  readMonitorThresholdsForm,
+  defaultMonitorThresholdsDraft,
+  MONITOR_THRESHOLD_FORM_FIELDS,
+  type MonitorThresholdsAction,
+  type MonitorThresholdsActionPayload,
+  type MonitorThresholdsDialogState,
+} from "./workspace-monitor-thresholds.js";
 import {
   readPortfolioForm,
   type PortfolioSelectionDialogState,
@@ -104,6 +121,11 @@ import {
   type ShortcutOverrides,
 } from "./workspace-shortcut-preferences.js";
 import { commandHelp, windowHelp, type CommandHelp } from "./workspace-command-help.js";
+import {
+  DISABLED_REASON_LABELS,
+  type ExternalApplicationMenuRow,
+  type ExternalApplicationScope,
+} from "./workspace-external-applications.js";
 
 /**
  * Desktop chrome for the professional workspace: the application menu bar, the
@@ -222,6 +244,11 @@ export type DesktopCommand =
   // command instead of parking the user on the Tracking window that stood in for it while no
   // such surface existed.
   | "tools.apply-actuals"
+  // Help v26 Ch.11 step 1 (printed "Page 30 of 31"): "Choose Tools, Project Checker". CUBI ships
+  // that dialog over the cubi-project-checker.v1 family (workspace-project-checker.ts), so the row
+  // opens the window instead of being a menu label with nothing behind it. Help's shortcut-key page
+  // binds no chord to this row, so the row carries no accelerator either.
+  | "tools.project-checker"
   // Help v26 Ch.14 (printed "Page 181 of 187" and "Page 182 of 187") gives Update Progress its
   // own dialog: the New Data Date field, the "Update Progress For" rules, the recalculation
   // switch, and the Apply step that moves the data date. CUBI ships that dialog over
@@ -295,9 +322,15 @@ export type DesktopCommand =
   // stored group outline and batch registry contracts.
   | "dialog.report-groups"
   | "dialog.report-batches"
+  | "dialog.resource-codes"
+  | "dialog.project-codes"
   // Help v26 chapter 6: Tools > Level Resources reads the catalogue contract
   // and runs the authoritative leveled calculation through the settings CAS.
   | "dialog.level-resources"
+  // Help v26 printed p.103 of 187: Tools > Monitor Thresholds (Alt-T, M) opens a dialog that
+  // monitors all of the open project's thresholds at once. The row used to open the Thresholds
+  // register window, which is a different surface; the register keeps its own rail row.
+  | "dialog.monitor-thresholds"
   // Help v26 (pages.txt:2179-2181) binds Alt-T, Z to Tools > Summarize and gives
   // the fly-out two children, Alt-T, Z, O and Alt-T, Z, A. All three reach the
   // same dialog over `p6-summarize.v1`; the two children carry their scope in the
@@ -378,6 +411,13 @@ export type DesktopMenuItem = {
    * writing session or database state itself.
    */
   projectId?: string;
+  /**
+   * Set on a Tools row that came from the external-application dictionary. It is an identity,
+   * not a command: `command` is the closed DesktopCommand union, and an administrator can add
+   * or rename a Tools row at any moment without a release. The click handler hands this pair to
+   * the host, which asks the server to resolve it — the row itself launches nothing (D1).
+   */
+  externalApplication?: { entryName: string; scope: ExternalApplicationScope };
 };
 
 export type DesktopMenu = {
@@ -466,6 +506,13 @@ export type DesktopShellState = {
    */
   recentProjects?: readonly { id: string; name: string }[];
   /**
+   * Tools rows the administrator defined in the external-application dictionary (Help v26
+   * Ch.11: "You can add menu items for other applications to the Tools menu"). Read from the
+   * served `/menu` endpoint, which already applies Help's visibility and disabling rules;
+   * absent means the dictionary was never read for this window, not that it is empty.
+   */
+  externalApplications?: readonly ExternalApplicationMenuRow[];
+  /**
    * The project Help p.68's Set Default Project marked for this user on this
    * browser. The Project menu row checks itself against it so the command shows
    * its own result; `null` means no default was ever chosen.
@@ -500,7 +547,15 @@ export type DesktopShellState = {
    */
   reportGroups?: ReportGroupsDialogState | null;
   reportBatches?: ReportBatchesDialogState | null;
+  /**
+   * CB-36: one state per enterprise code dictionary window. The host owns the
+   * /p6/codes read and the create write; the shell only renders, as everywhere
+   * else in this module.
+   */
+  codeDictionaries?: Partial<Record<CodeDictionaryDialogName, CodeDictionaryDialogState | null>> | null;
   levelResources?: LevelResourcesDialogState | null;
+  /** Tools > Monitor Thresholds (Help printed p.103 of 187): the window's own host state. */
+  monitorThresholds?: MonitorThresholdsDialogState | null;
   /**
    * File > Select Project Portfolio: the session's portfolio list and current choice, read
    * and stored by the host. Absent means the dialog has not been opened this session.
@@ -526,6 +581,13 @@ export type DesktopShellHandlers = {
   onWindowClose: (window: WorkspaceMenuKey) => void;
   onWindowReorder?: (open: readonly WorkspaceMenuKey[]) => void;
   onProjectTabOpen?: (projectId: string) => void;
+  /**
+   * A Tools row the administrator defined (Help v26 Ch.11) was pressed. The shell reports the
+   * dictionary identity only; the host asks the server to resolve the entry and shows the
+   * command line. Nothing here starts a process — the server's own payload says
+   * `execution: "not_performed"` (owner decision D1).
+   */
+  onExternalApplicationLaunch?: (row: { entryName: string; scope: ExternalApplicationScope }) => void;
   onProjectTabClose?: (projectId: string) => void;
   onCommand: (command: DesktopCommand) => void;
   onLayoutOptions?: (patch: DesktopLayoutPatch) => void;
@@ -588,11 +650,20 @@ export type DesktopShellHandlers = {
    */
   onReportBatches?: (action: ReportBatchesAction, draft: ReportBatchesDraft, batchId?: string) => void;
   /**
+   * CB-36 dictionary submit for one of the two code windows. `action` is "create"
+   * (store `draft` as a code in this window's subject area) or "reload" (re-read
+   * the dictionary). The shell names neither a write nor a fetch as done; the host
+   * reports what the project service answered.
+   */
+  onCodeDictionary?: (name: CodeDictionaryDialogName, action: "create" | "reload", draft: NewCodeDraft) => void;
+  /**
    * Level Resources submit or editor action. "reload" re-reads the catalogue,
    * "run" writes the draft through the settings CAS then executes the leveled
    * calculation, and the priority-* actions edit the draft's row list.
    */
   onLevelResources?: (action: LevelResourcesAction, payload: LevelResourcesActionPayload) => void;
+  /** Monitor/Reload for Tools > Monitor Thresholds; the host does every write and read. */
+  onMonitorThresholds?: (action: MonitorThresholdsAction, payload: MonitorThresholdsActionPayload) => void;
   /**
    * File > Select Project Portfolio submit. "select" stores the session's current portfolio
    * and applies Help's consequence (close the open projects, then show that portfolio's
@@ -972,7 +1043,7 @@ function assignItemAccessKeys(items: DesktopMenuItem[]): void {
   }
   for (const item of items) {
     if (item.accessKey || item.separator || letterlessRow(item.id)) continue;
-    const actionable = Boolean(item.command) || Boolean(item.window) || Boolean(item.projectId) || Boolean(item.submenu?.length);
+    const actionable = Boolean(item.command) || Boolean(item.window) || Boolean(item.projectId) || Boolean(item.externalApplication) || Boolean(item.submenu?.length);
     if (!actionable) continue;
     for (const ch of pick(item.label, "en").toLowerCase()) {
       if (ch >= "a" && ch <= "z" && !used.has(ch)) {
@@ -1044,6 +1115,29 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
         label: { en: "Recent Projects", fa: "پروژه‌های اخیر" },
         disabledReason: unavailable(REASONS.noRecentProjects, locale),
       };
+  // Tools rows the administrator defined (Help v26 Ch.11: "You can add menu items for other
+  // applications to the Tools menu", and "<Menu_Name> Required. The text to be shown in the Tools
+  // menu"). They go straight onto the Tools menu in the served order — the tenant's entries first,
+  // then the open project's own — because the /menu read already applied Help's rules: a
+  // <VisibleInMenu>N</VisibleInMenu> row is absent (23092-23093) and a row Help disables through 23048-23049
+  // or 23089-23091 arrives with `enabled: false` plus the reason, which this shell states instead
+  // of re-deriving from its own guess about which projects are open.
+  const externalApplicationItems: DesktopMenuItem[] = (state.externalApplications ?? []).map(
+    (row) => ({
+      id: `tools.application.${row.scope}.${row.entryName}`,
+      label: { en: row.label, fa: row.label },
+      externalApplication: { entryName: row.entryName, scope: row.scope },
+      disabledReason: row.enabled
+        ? undefined
+        : unavailable(
+            DISABLED_REASON_LABELS[row.disabledReason] ?? {
+              en: row.disabledReason,
+              fa: row.disabledReason,
+            },
+            locale,
+          ),
+    }),
+  );
   // Edit commands need a server-issued write role first, then a row to act on.
   // The server re-checks PROJECT_WRITE; these reasons only explain the button.
   const writeReason = caps.canWrite ? undefined : unavailable(REASONS.noWrite, locale);
@@ -1556,6 +1650,13 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
         // activities. Enabled whenever the workspace has activities loaded, which
         // is the same state that makes the Activities window the active window.
         { id: "tools.check-schedule", label: { en: "Check Schedule…", fa: "بررسی زمان‌بندی…" }, command: "dialog.check-schedule", disabledReason: caps.hasActivities ? undefined : unavailable(REASONS.activities, locale) },
+        // Help v26 Ch.11 "Project Checker" (printed "Page 29 of 31" to "Page 31 of 31"), with the
+        // dialog's own field list in Ch.14 "Project Checker Dialog Box" (printed "Page 116 of 187").
+        // The window runs the 22 checks against the projects a reader adds to the list and reads the
+        // register back, so the row is offered whenever a project is open: the checker assesses
+        // project data, not a selection of activities, and Help's SQLite sentence gives every user
+        // access. The server's privilege box stays the authority.
+        { id: "tools.project-checker", label: { en: "Project Checker…", fa: "بررسی پروژه…" }, command: "tools.project-checker" },
         // Help v26 chapter 6 (Tools menu): Level Resources opens the leveling
         // dialog over the catalogue contract and runs the leveled calculation.
         // The chord is Help's own (Using Shortcut Keys, PDF p.46): <Shift>+<F9>.
@@ -1595,7 +1696,11 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
         // without project.run_global_change sees the writes disabled with that privilege
         // named, so this row opens for everyone the way chunk 482 describes.
         { id: "tools.global-change", label: { en: "Global Change…", fa: "تغییر سراسری…" }, command: "tools.global-change" },
-        { id: "tools.monitor-thresholds", label: { en: "Monitor Thresholds…", fa: "پایش آستانه‌ها…" }, window: "thresholds" },
+        // Help v26 printed p.103 of 187 names this row's own dialog: "Use the Monitor Thresholds
+        // dialog box to monitor all of the open project's thresholds at once" (pages.txt:33364-33366).
+        // Opening the Thresholds register instead was a stand-in: the register edits definitions, the
+        // dialog runs a monitor over them. The register keeps its own rail row (nav.thresholds, K103).
+        { id: "tools.monitor-thresholds", label: { en: "Monitor Thresholds…", fa: "پایش آستانه‌ها…" }, command: "dialog.monitor-thresholds" },
         // Help v26 calls this row Issue Navigation on the hot-key page (pages.txt:2186, Page 16 of 93,
         // Alt-T, I) and Issue Navigator in the task text (pages.txt:16700) and the dialog reference
         // (pages.txt:32776). It is one window over the issues of every project the session can reach,
@@ -1603,6 +1708,9 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
         // (workspace-issue-navigator.ts over p6-issue-navigator.v1) instead of switching to the current
         // project's register, which covered only one project.
         { id: "tools.issue-navigation", label: { en: "Issue Navigation…", fa: "پیمایش مسائل…" }, command: "tools.issue-navigation" },
+        // Help's dictionary rows follow the Tools commands it documents, so an administrator
+        // adding an entry never renumbers a hot key that already works.
+        ...(externalApplicationItems.length ? [separator("tools.sep-applications"), ...externalApplicationItems] : []),
         separator("tools.sep1"),
         { id: "tools.forms", label: { en: "Forms & Workflows…", fa: "فرم‌ها و گردش‌کار…" }, command: "forms.open" },
         // The Tools row runs the same command as Edit > Find, and Help's Find searches "a value you
@@ -1849,9 +1957,11 @@ function renderMenuItem(item: DesktopMenuItem, locale: string): string {
     ? ` data-desktop-window="${escapeHtml(item.window)}"`
     : item.projectId
       ? ` data-desktop-project="${escapeHtml(item.projectId)}"`
-      : item.command
-        ? ` data-desktop-command="${escapeHtml(item.command)}"`
-        : "";
+      : item.externalApplication
+        ? ` data-desktop-application="${escapeHtml(item.externalApplication.entryName)}" data-desktop-application-scope="${escapeHtml(item.externalApplication.scope)}"`
+        : item.command
+          ? ` data-desktop-command="${escapeHtml(item.command)}"`
+          : "";
   const icon = desktopMenuIcon(item.id);
   const access = item.accessKey ? ` data-desktop-item-access="${escapeHtml(item.accessKey)}"` : "";
   return `<button type="button" role="menuitem" class="cp-menubar-item${disabled ? " is-disabled" : ""}${item.checked ? " is-checked" : ""}" data-desktop-item="${escapeHtml(item.id)}"${target}${access}${disabled ? ' disabled aria-disabled="true"' : ""}${item.checked ? ' aria-checked="true"' : ""}${reason ? ` title="${escapeHtml(reason)}"` : ""}>
@@ -2157,10 +2267,48 @@ export function shortcutSearchText(shortcut: DesktopShortcut, locale: string): s
   ].filter(Boolean).join(" "));
 }
 
-function renderShortcutsDialog(state: DesktopShellState): string {
+/**
+ * The query typed into the shortcuts dialog's search field, per host. Typing filters the rows in the
+ * DOM (`bindHost`'s input listener) because a re-render per keystroke would rebuild the whole catalogue
+ * (28 rows with the Project and Activities windows open), so the value lived only in the input node -
+ * and any background repaint replaced that node with the empty markup this builder emits, losing both the
+ * query and the filter it produced. Recording it here lets the next render restore both, while the rows
+ * themselves stay fresh (which is why the dialog is not in DIALOGS_CARRIED_ACROSS_RENDERS: carrying the
+ * node would also freeze rows a state change has moved).
+ */
+const shortcutSearchByHost = new WeakMap<HTMLElement, string>();
+
+/**
+ * Records the query so the next render can restore it. The input listener is the only caller in the
+ * browser, and it is unreachable from the DOM-free suite (`instanceof HTMLInputElement` has no global
+ * to test against there), so the half that carries a state defect is exposed on its own.
+ */
+export function recordShortcutSearch(host: HTMLElement, value: string): void {
+  if (value) shortcutSearchByHost.set(host, value);
+  else shortcutSearchByHost.delete(host);
+}
+
+/**
+ * Ends the query outright: the recorded value goes and so does the state on the node that holds it.
+ * A dismissal never reaches renderDesktopShell (both form method="dialog" and Escape only hide the
+ * node), so without this the next showModal shows the old filter over the rows that node still keeps,
+ * while the same reopen after a background poll shows everything - one action with two outcomes.
+ */
+export function clearShortcutSearch(host: HTMLElement, dialog?: HTMLElement): void {
+  shortcutSearchByHost.delete(host);
+  const field = dialog?.querySelector<HTMLInputElement>("[data-shortcut-search]");
+  if (field) field.value = "";
+  dialog?.querySelectorAll<HTMLElement>("[data-shortcut-row]").forEach((row) => { row.hidden = false; });
+  const empty = dialog?.querySelector<HTMLElement>("[data-shortcut-empty]");
+  if (empty) empty.hidden = true;
+}
+
+function renderShortcutsDialog(state: DesktopShellState, host: HTMLElement): string {
   const locale = state.locale;
   const caps = state.capabilities;
   const overrides = state.shortcutOverrides ?? {};
+  const search = shortcutSearchByHost.get(host) ?? "";
+  const query = normalizeShortcutSearchText(search);
   const groups: Array<{ title: string; rows: DesktopShortcut[] }> = [
     { title: translateWorkspaceUiText(locale, "Workspace", "محیط کار"), rows: [] },
     { title: translateWorkspaceUiText(locale, "Editing", "ویرایش"), rows: [] },
@@ -2199,6 +2347,9 @@ function renderShortcutsDialog(state: DesktopShellState): string {
   const hasOverrides = Object.keys(overrides).length > 0;
   const shortcuts = getDesktopShortcuts(state.openWindows, overrides);
   const conflicts = shortcutConflicts(shortcuts);
+  // Counted while the rows are built so the restored markup decides the "no match" note the same way
+  // the live input listener does: a query that matches nothing shows the note, one that matches shows rows.
+  let matched = 0;
   const sections = groups
     .filter((group) => group.rows.length > 0)
     .map((group) => `<h3>${escapeHtml(group.title)}</h3>
@@ -2206,18 +2357,22 @@ function renderShortcutsDialog(state: DesktopShellState): string {
       <tbody>${group.rows.map((shortcut) => {
         const reason = shortcutUnavailableReason(shortcut, caps);
         const rowText = shortcutSearchText(shortcut, locale);
+        // Restored with the same rule the input listener uses live: the normalized query against the
+        // row's own search text, so a repaint cannot show a row the typed query had filtered out.
+        const shown = !query || rowText.includes(query);
+        if (shown) matched += 1;
         const overridden = Boolean(overrides[shortcut.id]);
         const help = shortcut.command ? commandHelp(shortcut.command) : shortcut.window ? windowHelp(shortcut.window) : null;
         const helpCell = help
           ? `<td class="cp-shortcut-help-cell"><a class="cp-shortcut-help" href="${escapeHtml(help.topic.url)}" target="_blank" rel="noopener noreferrer" aria-label="${escapeHtml(`${helpLabel}: ${help.topic.title}`)}" title="${escapeHtml(`${help.topic.source} — ${help.topic.title}`)}">${escapeHtml(helpLabel)}</a></td>`
           : `<td class="cp-shortcut-help-cell"></td>`;
-        return `<tr data-shortcut-row data-shortcut-text="${escapeHtml(rowText)}" data-shortcut-id="${escapeHtml(shortcut.id)}"${reason ? ' class="is-unavailable"' : ""}><td>${escapeHtml(pick(shortcut.label, locale))}</td><td><kbd>${escapeHtml(shortcut.keys)}</kbd>${reason ? ` <span class="cp-shortcut-reason">${escapeHtml(unavailableWord)} — ${escapeHtml(pick(reason, locale))}</span>` : ""}</td><td class="cp-shortcut-actions"><button type="button" data-shortcut-change="${escapeHtml(shortcut.id)}">${escapeHtml(changeLabel)}</button>${overridden ? `<button type="button" data-shortcut-reset="${escapeHtml(shortcut.id)}">${escapeHtml(resetLabel)}</button>` : ""}</td>${helpCell}</tr>`;
+        return `<tr data-shortcut-row${shown ? "" : " hidden"} data-shortcut-text="${escapeHtml(rowText)}" data-shortcut-id="${escapeHtml(shortcut.id)}"${reason ? ' class="is-unavailable"' : ""}><td>${escapeHtml(pick(shortcut.label, locale))}</td><td><kbd>${escapeHtml(shortcut.keys)}</kbd>${reason ? ` <span class="cp-shortcut-reason">${escapeHtml(unavailableWord)} — ${escapeHtml(pick(reason, locale))}</span>` : ""}</td><td class="cp-shortcut-actions"><button type="button" data-shortcut-change="${escapeHtml(shortcut.id)}">${escapeHtml(changeLabel)}</button>${overridden ? `<button type="button" data-shortcut-reset="${escapeHtml(shortcut.id)}">${escapeHtml(resetLabel)}</button>` : ""}</td>${helpCell}</tr>`;
       }).join("")}</tbody></table>`)
     .join("");
   return `<dialog class="cp-desktop-dialog" data-desktop-dialog="shortcuts" aria-labelledby="cp-shortcuts-heading">
     <h2 id="cp-shortcuts-heading">${escapeHtml(heading)}</h2>
     <label class="cp-shortcut-search"><span>${escapeHtml(searchLabel)}</span>
-      <input type="search" data-shortcut-search placeholder="${escapeHtml(searchLabel)}" aria-label="${escapeHtml(searchLabel)}">
+      <input type="search" data-shortcut-search placeholder="${escapeHtml(searchLabel)}" aria-label="${escapeHtml(searchLabel)}" value="${escapeHtml(search)}">
     </label>
     ${conflicts.length
       ? `<p class="cp-shortcut-conflicts" role="alert">${escapeHtml(conflictLabel)} ${conflicts.map((conflict) => escapeHtml(`${conflict.keys} (${conflict.ids.join(", ")})`)).join(", ")}</p>`
@@ -2225,7 +2380,7 @@ function renderShortcutsDialog(state: DesktopShellState): string {
     <p class="cp-shortcut-capture" data-shortcut-capture-status role="status" hidden></p>
     ${sections}
     <p class="cp-shortcut-capture-hint">${escapeHtml(captureHint)}</p>
-    <p class="cp-shortcut-empty" data-shortcut-empty hidden>${escapeHtml(emptyLabel)}</p>
+    <p class="cp-shortcut-empty" data-shortcut-empty${matched > 0 ? " hidden" : ""}>${escapeHtml(emptyLabel)}</p>
     <form method="dialog" class="cp-shortcut-footer">
       ${hasOverrides ? `<button type="button" data-shortcut-reset-all>${escapeHtml(resetAllLabel)}</button>` : ""}
       <button type="submit">${escapeHtml(close)}</button>
@@ -2282,6 +2437,18 @@ export function renderDesktopShell(
   // notifying the host (the same boundary that keeps the wizard's reopen from recursing).
   const openBeforeRender = host.querySelector<HTMLDialogElement>("dialog[data-desktop-dialog][open]");
   const openNameBeforeRender = openBeforeRender?.dataset.desktopDialog ?? null;
+  // The same hazard one level up: the write below replaces the whole menubar, and the fresh markup ships
+  // every trigger at aria-expanded="false" with its popup hidden. A render nobody caused - a layout
+  // refresh, an authoritative schedule read, the Tools dictionary refetch that follows a write - therefore
+  // closes a menu the person is looking at. The TOOLS-003 browser walk met this as a twenty-second wait
+  // for a Tools popup that had opened and been rebuilt shut, with no page error to explain it.
+  const openMenuBeforeRender = host.querySelector<HTMLElement>('[data-desktop-menu][aria-expanded="true"]')
+    ?.dataset.desktopMenu ?? null;
+  // A typed search belongs to the dialogue open now, so any render arriving with a different one open
+  // (or none) retires it. That covers the repaint paths; a dismissal that never renders is handled by the
+  // `close` listener instead. Either way reopening shows the whole catalogue rather than a filter over a
+  // box nobody can see any more.
+  if (openNameBeforeRender !== "shortcuts") shortcutSearchByHost.delete(host);
   // The node that is on screen right now, when this render is a background one. Written after the
   // new markup is in place, by swapping this node back over the copy the render just made.
   const carriedDialog = openBeforeRender
@@ -2303,6 +2470,20 @@ export function renderDesktopShell(
       end: typeof field.selectionEnd === "number" ? field.selectionEnd : null,
     };
   })();
+  // The caret is the other half of the loss this dialog suffers: it is rebuilt rather than carried, so
+  // restoring the value without the caret still leaves the person clicking back into the box to keep
+  // typing. Read here, before the write detaches the node this one is looking at.
+  const searchCaretBeforeRender = openNameBeforeRender === "shortcuts" && typeof document !== "undefined"
+    ? (() => {
+        const active = document.activeElement;
+        if (!(active instanceof HTMLElement) || !active.matches("[data-shortcut-search]")) return null;
+        const field = active as Partial<HTMLInputElement>;
+        return {
+          start: typeof field.selectionStart === "number" ? field.selectionStart : null,
+          end: typeof field.selectionEnd === "number" ? field.selectionEnd : null,
+        };
+      })()
+    : null;
   if (carriedDialog && pressesInCarriedDialog > 0) {
     // A finger is down inside the dialog this render would rebuild. Writing now would take the pressed
     // control out of the document, and Chrome then delivers the release without a click - the press
@@ -2364,16 +2545,30 @@ export function renderDesktopShell(
     scheduleCheck: state.scheduleCheck ?? null,
     reportWizard: state.reportWizard ?? null,
     reportGroups: state.reportGroups ?? null,
+    codeDictionaries: state.codeDictionaries ?? null,
     reportBatches: state.reportBatches ?? null,
     levelResources: state.levelResources ?? null,
     portfolio: state.portfolio ?? null,
     summarize: state.summarize ?? null,
     publishActivityLayouts: state.publishActivityLayouts ?? null,
     publishTrackingLayouts: state.publishTrackingLayouts ?? null,
+    // Tools > Monitor Thresholds: the second half of the same pass. main.ts holds the state and now hands
+    // it over, but this derivation is what the dialog markup actually receives, and CB-39 run 5 showed the
+    // window still painting "Loading the project's thresholds…" without it.
+    monitorThresholds: state.monitorThresholds ?? null,
   })}
-  ${renderShortcutsDialog(state)}
+  ${renderShortcutsDialog(state, host)}
   ${renderAboutDialog(state)}`;
   bindHost(host);
+  if (openMenuBeforeRender && userDrivenDispatches === 0) {
+    // Attribute-only, and no focus moves: openMenu with focusFirst left alone is exactly what the person
+    // already had. The gate on userDrivenDispatches is the carried dialog's own boundary - a render this
+    // click caused (choosing a row, pressing a dialog button) still closes the menu, which is the point.
+    // What is carried is the top-level popup: openMenu starts at closeMenus, so a submenu flyout the
+    // person had reached one level down does not survive the rebuild. Closing a level is a visible
+    // shrink; closing the menu the walk met was the whole popup disappearing mid-reach.
+    openMenu(host, openMenuBeforeRender);
+  }
   if (carriedDialog && openNameBeforeRender) {
     // The node that stays on screen is the one this render just built. A modal dialog lives in the
     // document's top layer, and an element taken out of the document does not go back into it, so
@@ -2405,6 +2600,15 @@ export function renderDesktopShell(
   if (openNameBeforeRender && openNameBeforeRender !== "filters") {
     const again = host.querySelector<HTMLDialogElement>(`dialog[data-desktop-dialog="${openNameBeforeRender}"]`);
     if (again && !again.open) openDialog(host, openNameBeforeRender as DesktopDialogName, { notify: false });
+    if (again && searchCaretBeforeRender) {
+      const field = again.querySelector<HTMLInputElement>("[data-shortcut-search]");
+      if (field) {
+        field.focus();
+        if (searchCaretBeforeRender.start !== null && searchCaretBeforeRender.end !== null) {
+          field.setSelectionRange(searchCaretBeforeRender.start, searchCaretBeforeRender.end);
+        }
+      }
+    }
   }
   if (passwordSnapshot) {
     const dialog = host.querySelector<HTMLDialogElement>('dialog[data-desktop-dialog="user-preferences"]');
@@ -2572,6 +2776,11 @@ export type DesktopDialogName = "shortcuts" | "about" | "filters" | "group-sort"
   // Help v26 Alt-F, L: File > Select Project Portfolio, a chooser over the projects this
   // session can read (pages.txt:2853-2862).
   | "select-portfolio"
+  // CB-36: the two enterprise code dictionaries Help's Dictionaries toolbar names
+  // (engineering-v26 pages.txt:3535-3543 Resource Codes, :3564-3575 Project Codes;
+  // user-guide-v26 pages.txt:3641-3668 and :3706-3720 for the procedures).
+  | "resource-codes"
+  | "project-codes"
   // Tools > Publish > Activity Layouts / Tracking Layouts (Help v26 printed pp.147 and
   // 161 of 187): the two Select-…-to-Publish registers, each over its own stored layout
   // list. Distinct from publish-announcement, which is the Project Web Site row (K103).
@@ -2581,6 +2790,12 @@ export type DesktopDialogName = "shortcuts" | "about" | "filters" | "group-sort"
   // list a chart box paints. Distinct from the User Preferences fieldset, which only ticks
   // which types appear and cannot set a width, a height or an order.
   | "chart-box-template"
+  // CB-39 layer 1: Tools > Monitor Thresholds. Help v26 engineering-v26 printed p.103 of 187
+  // (corpus pages.txt:33364-33375) gives this dialog five controls verbatim - the two window
+  // choices, From Date, To Date and Monitor - and printed p.46 of 61 gives the procedure. It is a
+  // dialog over the open project's thresholds, not the Thresholds register window (K103's rail row),
+  // so it has its own name instead of reusing that window target.
+  | "monitor-thresholds"
   | "publish-announcement";
 
 type FilterDialogSnapshot = {
@@ -2885,7 +3100,12 @@ function dialogNameForCommand(command: string): DesktopDialogName | null {
     case "dialog.report-wizard": return "report-wizard";
     case "dialog.report-groups": return "report-groups";
     case "dialog.report-batches": return "report-batches";
+    // CB-36: Help's two Dictionaries rows each open their own window over the same
+    // stored dictionary, addressed by subject area.
+    case "dialog.resource-codes": return "resource-codes";
+    case "dialog.project-codes": return "project-codes";
     case "dialog.level-resources": return "level-resources";
+    case "dialog.monitor-thresholds": return "monitor-thresholds";
     // Tools > Summarize's bare row (Alt-T, Z, and the toolbar icon) opens the
     // dialog. Help's two fly-out children deliberately fall through to
     // handlers.onCommand instead: they address the same dialog with a different
@@ -3598,6 +3818,18 @@ function bindHost(host: HTMLElement): void {
       runtime.handlers.onProjectTabOpen?.(recentProject.dataset.desktopProject);
       return;
     }
+    const applicationRow = target.closest<HTMLElement>("[data-desktop-application]");
+    if (applicationRow?.dataset.desktopApplication) {
+      if (applicationRow.hasAttribute("disabled")) return;
+      closeMenus(host);
+      // The host resolves the entry through the server and shows the command line; a Tools row
+      // from the dictionary launches nothing here, which is what the served payload states too.
+      runtime.handlers.onExternalApplicationLaunch?.({
+        entryName: applicationRow.dataset.desktopApplication,
+        scope: applicationRow.dataset.desktopApplicationScope === "project" ? "project" : "global",
+      });
+      return;
+    }
     const commandTarget = target.closest<HTMLElement>("[data-desktop-command], [data-desktop-window]");
     if (commandTarget) {
       runDesktopCommand(host, runtime, commandTarget);
@@ -3623,6 +3855,15 @@ function bindHost(host: HTMLElement): void {
     if (target instanceof HTMLInputElement && target.name === "rowHeightMode") {
       const optionDialog = target.closest<HTMLElement>("dialog[data-desktop-dialog]");
       if (optionDialog) syncRowHeightInput(optionDialog);
+      return;
+    }
+    // Tools > Monitor Thresholds (Help v26 printed p.103 of 187): From Date / To Date belong to
+    // the "Use new threshold monitor window" radio, so the enable state follows the click. What a
+    // batch actually runs is still decided by the submit fold below - this paints Help's control
+    // behaviour, it does not move the draft.
+    if (target.name === MONITOR_THRESHOLD_FORM_FIELDS.windowChoice) {
+      const monitorDialog = target.closest<HTMLElement>('dialog[data-desktop-dialog="monitor-thresholds"]');
+      if (monitorDialog) syncMonitorThresholdsWindow(monitorDialog);
       return;
     }
     // Time Units / Dates / Currency: the Example and Sample lines follow the
@@ -3728,6 +3969,10 @@ function bindHost(host: HTMLElement): void {
     if (!(target instanceof HTMLInputElement) || !target.matches("[data-shortcut-search]")) return;
     const dialog = target.closest<HTMLDialogElement>('[data-desktop-dialog="shortcuts"]');
     if (!dialog) return;
+    // Recorded as well as applied, because the rows this hides are not the only thing the query decided:
+    // a later render - a background repaint, or the one a Reset click causes - rebuilds the whole table,
+    // and without this it rebuilds an empty box over a field that still looks like a search.
+    recordShortcutSearch(host, target.value);
     const query = normalizeShortcutSearchText(target.value);
     let visible = 0;
     dialog.querySelectorAll<HTMLElement>("[data-shortcut-row]").forEach((row) => {
@@ -3738,6 +3983,16 @@ function bindHost(host: HTMLElement): void {
     const empty = dialog.querySelector<HTMLElement>("[data-shortcut-empty]");
     if (empty) empty.hidden = visible > 0;
   });
+
+  // Closing the catalogue is not a render: the form's method="dialog" button and Escape both just hide
+  // the node this shell wrote, so the typed query and the rows it hid would survive into the next open.
+  // The `close` event does not bubble, hence capture. The recorded value goes with the node's own state
+  // so a reopen is whole whether or not a background repaint happened in between.
+  host.addEventListener("close", (event) => {
+    const dialog = event.target;
+    if (!(dialog instanceof HTMLDialogElement) || !dialog.matches('[data-desktop-dialog="shortcuts"]')) return;
+    clearShortcutSearch(host, dialog);
+  }, true);
 
   host.addEventListener("submit", (event) => {
     const form = event.target;
@@ -3853,6 +4108,24 @@ function bindHost(host: HTMLElement): void {
       );
       return;
     }
+    // Tools > Monitor Thresholds (Help v26 printed p.103 of 187): the window's three controls are
+    // host state folded on every submit, exactly as the Level Resources form does, because the
+    // shell repaints the dialog and the browser hands the inputs back the last typed value. Monitor
+    // runs the batch through the shipped monitor contract; Reload re-reads the register. The shell
+    // fetches nothing and never claims a threshold was monitored - the host's result does.
+    if (dialogName === "monitor-thresholds") {
+      const previous = runtime?.state.monitorThresholds ?? null;
+      const draft = readMonitorThresholdsForm(
+        data,
+        previous?.draft ?? defaultMonitorThresholdsDraft(),
+      );
+      const action = String(data.get("monitorThresholdsAction") ?? "reload");
+      runtime?.handlers.onMonitorThresholds?.(
+        action === "monitor" ? "monitor" : "reload",
+        { draft },
+      );
+      return;
+    }
     if (dialogName === "select-portfolio") {
       // Help's OK (pages.txt:6750-6759): the radio decides the session's portfolio and the
       // host re-reads the contract, so nothing here is remembered only in the form.
@@ -3895,6 +4168,19 @@ function bindHost(host: HTMLElement): void {
       const pressed = data.get(kind === "activity" ? "publishActivityLayoutsAction" : "publishTrackingLayoutsAction");
       const action: PublishLayoutsAction = isPublishLayoutsAction(pressed) ? pressed : "reload";
       runtime?.handlers.onPublishLayouts?.(kind, action, { selected: draft.selected });
+      return;
+    }
+    // CB-36: the two code dictionary windows. Each keeps its own state, and the
+    // pressed button decides whether the host re-reads the dictionary or stores the
+    // draft it just read; nothing here writes or fetches.
+    if (isCodeDictionaryDialog(dialogName)) {
+      const previous = runtime?.state.codeDictionaries?.[dialogName] ?? null;
+      const pressed = data.get("codeDictionaryAction");
+      runtime?.handlers.onCodeDictionary?.(
+        dialogName,
+        pressed === "create" ? "create" : "reload",
+        readCodeDraft(data, previous?.draft),
+      );
       return;
     }
     if (dialogName === "report-groups") {

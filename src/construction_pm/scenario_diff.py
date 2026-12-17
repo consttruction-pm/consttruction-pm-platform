@@ -3,8 +3,11 @@
 Two authorities shape this module.
 
 * The product procedure. Help G57535-02 *Printing a reflection difference
-  report* / *Preview changes to be merged* (printed p.20-21 of 61) and the
-  *Preview Changes to Project dialog box* reference (printed p.113 of 187)
+  report* / *Preview changes to be merged* (printed p.20-21 of 61, “The Preview Changes to
+  Project dialog box provides a print function that allows you to print a report that lists
+  the differences between the reflection and the source project.”) and the *Preview Changes
+  to Project dialog box* reference (printed p.113 of 187, “Subject Area: Shows all changes
+  made to the project by table (activity, codes, documents, issues, etc).”)
   define the grid: **Group Changes By** Activity (default) or Subject Area, a
   **Merge** column of checkboxes that only appears in the Activity grouping,
   and rows carrying **Status**, **Field**, **Value before merging** (the source)
@@ -108,6 +111,11 @@ NOT_COMPARED_DOMAINS: dict[str, str] = {
     "resources": "resource assignments are owned by the resource surface",
     "costs": "costs and expenses are owned by the cost surface",
     "documents": "documents are owned by the documents surface",
+    # The sheet's subject-area list counts issues as one of the project tables a reflection
+    # groups changes by, and the manual-deletion sentence on the same page counts Project
+    # Issues among the kinds a merge never removes. Neither read is done here, so the
+    # exclusion is stated rather than left as a silent absence from this mapping.
+    "issues": "project issues are owned by the issue register surface",
     "risks": (
         # G57535-02 printed p.23, not p.22: the Keep/Delete check boxes are p.22 (corpus
         # 15542, 15544) while the risk sentence sits above the `Page 23 of 61` footer (15610)
@@ -125,7 +133,8 @@ GROUP_BY_SUBJECT_AREA = "subject_area"
 # the optimistic-concurrency counter of the row that holds them.
 _VOLUME_FIELDS = frozenset({"scope", "record_revision"})
 
-# Help p.25: scheduling-related date fields are recorded but not displayed.
+# Help p.25: “Scheduling related date fields are not shown in the preview but may be
+# updated upon merging changes.” — recorded, but not displayed.
 # Actual dates are progress data an Activity Owner enters, so they stay visible;
 # these are the values a reschedule produces.
 _SCHEDULING_DATE_FIELDS = frozenset(
@@ -678,8 +687,9 @@ class ScenarioDifferenceService:
         rows: list[EntityDifference] = []
         incomparable: list[dict[str, str]] = []
 
-        # Help p.113 gives two causes for a *Not in Reflection* row: deleted from
-        # the reflection, or added to the source after it was created. This build
+        # Help p.113 gives two causes for a *Not in Reflection* row: “The field has either
+        # been deleted from the reflection or the field has been added to the source project
+        # after the reflection was created.” This build
         # cannot tell them apart: schedule writes on either side leave
         # ``project_revision`` where it was (pinned in tests/test_scenario_service.py),
         # so the link's revision only says where the copy started. Stating both

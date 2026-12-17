@@ -1,0 +1,6 @@
+head=15431cb6aac0cfead1d32e66bf8f8a56b3e7df07
+=== compileall src tests ===
+
+# archived untouched: this is all the first compile-sweep attempt wrote before the harness killed the driver at 15:00Z (25-minute
+# limit). head= and the compileall banner survived, COMPILE_EXIT did not, so nothing here is a result — it is kept only to
+# show where the truncation fell. the re-run is tools005-merge4-compile-sweep.txt, produced by the same tools/tools005-merge4-python.sh leg C.

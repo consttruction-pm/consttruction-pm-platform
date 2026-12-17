@@ -27,6 +27,12 @@ from .administration_persistence import (
     base_currency_projection,
     consent_notice_projection,
 )
+from .exception_sites import (
+    ExceptionSite,
+    SiteDecision,
+    parse_exception_sites,
+    site_decision,
+)
 from .application.authorization import (
     AuthorizationContext,
     AuthorizationPolicy,
@@ -254,6 +260,112 @@ class AdministrationApplicationService:
                 actor_id=actor_id,
                 occurred_at=occurred_at,
             )
+
+    # ------------------------------------------------ the Exception Site List
+    #
+    # G57535-02 ch. 12 printed p. 4 ("Define Clickable Websites") and ch. 14 printed
+    # p. 62 ("Exception Site List tab - Admin Preferences dialog box"). The tab is the
+    # one place the list is edited, so the list has its own served surface here instead
+    # of every caller rebuilding the whole preferences body the way a General-tab save
+    # does. The stored field is still the preferences row's own column, so the write
+    # rides the same revision guard and the same printed template rules.
+
+    def exception_sites(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        context: AuthorizationContext,
+    ) -> tuple[ExceptionSite, ...]:
+        """The list as the administrator typed it: ordered rows, each with its checkbox.
+
+        Read on the same scope as the rest of Admin Preferences, because ch. 14 printed
+        p. 3 keeps viewing open to every user and reserves the edit for a privilege.
+        """
+
+        return parse_exception_sites(
+            self.preferences(
+                tenant_id=tenant_id, project_id=project_id, context=context
+            ).exception_sites
+        ) or ()
+
+    def set_exception_sites(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        sites: object,
+        expected_revision: int,
+        context: AuthorizationContext,
+        actor_id: str,
+        occurred_at: datetime,
+    ) -> AdministrationPreferences:
+        """Replace the Exception Site List and every other field exactly as stored.
+
+        The tab edits one list, so its save body carries one list. Rebuilding the row
+        from the stored preferences - as the WBS category rename at :meth:`rename_wbs_category`
+        already does - is what keeps a list edit from clearing the Online Help URL, the
+        General tab, or the document-type list beside it. A template that breaks a printed
+        rule is refused by ``AdministrationPreferences.validate`` on the way to the write,
+        so the whole submitted list is rejected rather than half stored.
+        """
+
+        current = self.preferences(
+            tenant_id=tenant_id, project_id=project_id, context=context
+        )
+        return self.update_preferences(
+            AdministrationPreferences(
+                tenant_id=tenant_id,
+                project_id=project_id,
+                currency=current.currency,
+                unit_of_measure=current.unit_of_measure,
+                date_display=current.date_display,
+                decimal_places=current.decimal_places,
+                fiscal_year_start_month=current.fiscal_year_start_month,
+                wbs_category_name=current.wbs_category_name,
+                view_currency=current.view_currency,
+                password_policy_enabled=current.password_policy_enabled,
+                code_separator=current.code_separator,
+                week_start_day=current.week_start_day,
+                default_activity_duration=current.default_activity_duration,
+                invalid_document_types=current.invalid_document_types,
+                # The one field this surface exists to write. It is passed as submitted
+                # so the printed refusal names the rule the row broke; every field above
+                # and below it is carried from the stored row untouched.
+                exception_sites=sites,
+                id_lengths=current.id_lengths,
+                data_limits=current.data_limits,
+                time_periods=current.time_periods,
+                online_help_url=current.online_help_url,
+                online_help_f1_enabled=current.online_help_f1_enabled,
+                industry_type=current.industry_type,
+            ),
+            expected_revision=expected_revision,
+            context=context,
+            actor_id=actor_id,
+            occurred_at=occurred_at,
+        )
+
+    def site_launchability(
+        self,
+        *,
+        tenant_id: str,
+        project_id: str,
+        urls: tuple[str, ...],
+        context: AuthorizationContext,
+    ) -> tuple[SiteDecision, ...]:
+        """Ask the printed rule about these urls, from the stored list.
+
+        This is the consumer the rule engine had none of until now: a record surface that
+        shows a website asks whether it may offer Launch, and the answer comes from the
+        same ``site_decision`` the tab's own list is judged by, so the client never holds
+        a second copy of the matching rule that could disagree with the server.
+        """
+
+        stored = self.exception_sites(
+            tenant_id=tenant_id, project_id=project_id, context=context
+        )
+        return tuple(site_decision(stored, url) for url in urls)
 
     def dictionary(
         self,
@@ -596,6 +708,11 @@ class AdministrationApplicationService:
                 # display-currency change, so it rides along unchanged too
                 # (G57535-02 ch. 12 printed p. 9, ch. 14 printed p. 91).
                 industry_type=current.industry_type,
+                # The "Select summarization periods" section rides along for the same
+                # reason: neither of these operations has a control for it, and dropping the
+                # four fields would reset the intervals to the printed default behind the
+                # administrator's back (ch. 11 printed p. 9 of 31, ch. 14 printed p. 108 of 187).
+                summarize_periods=current.summarize_periods,
             ),
             expected_revision=expected_revision,
             context=context,
@@ -787,6 +904,11 @@ class AdministrationApplicationService:
                 # project is administered for, so the choice is carried over
                 # (G57535-02 ch. 12 printed p. 9, ch. 14 printed p. 91).
                 industry_type=current.industry_type,
+                # The "Select summarization periods" section rides along for the same
+                # reason: neither of these operations has a control for it, and dropping the
+                # four fields would reset the intervals to the printed default behind the
+                # administrator's back (ch. 11 printed p. 9 of 31, ch. 14 printed p. 108 of 187).
+                summarize_periods=current.summarize_periods,
             ),
             expected_revision=expected_revision,
             context=context,

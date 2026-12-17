@@ -57,6 +57,8 @@ in `ci.yml`.
 | id | what blocks it | disposition |
 | --- | --- | --- |
 | SC-06 deployed-Preview walkthrough | the sign-in wall on the official Preview deployment (same finding the structure line logged); the managed local runtime is what this line exercises | queued — needs an owner-carried session; the probe script runs unchanged against `CUBI_PREVIEW_URL` |
+| SC-31/SC-32 page witness: the refused row, its sentence, and the record list | the browser window: the leg needs Chrome and the served workspace, and this host has read 1.52–2.21 GB free with 0.60–0.77 GB of commit available against the calibrated 2.66 GB floor | queued as one leg — SC-31's 23 DOM assertions and SC-32's 33 lines are written into the same S12 scenario, both selector-checked statically, and the unit entries record what is witnessed without them; the leg runs in the window the armed SC-18w queue is waiting for, and the row closes when its log is parked in SC-32's evidence folder |
+| Scenario suite beyond the touched files on the SC-31/SC-32 heads | the full backend suite is a one-hour leg this host cannot hold while the witness queue is armed, and the CI substitute is blocked by the repository's Actions billing state, not by the code | queued — the touched-file subset is the running substitute (9 new pins plus the eleven scenario/audit files), and the full suite is measured on the merged tree; no claim in either unit rests on it |
 
 ## Unit log
 
@@ -1950,3 +1952,333 @@ expectation and no committed checker: `tools/help_booklets.py`, one wiring chang
 `tools/help_pdf_lookup.py`, a test, and this row. It does not close the 268 blind citations, does not re-open SC-28's
 merged anchors, and does not extend any corpus extraction — the administration guide's footers stop at 25 and that stays
 line 3's business, not a defect this register hides.
+
+**Landing.** `origin/main` was merged into the branch first, then **#2466** squash-merged as `a58908a58bcda021` (parent
+`f5fbf244bbeb5040`, tree `f58cf27a784582b77653b41ef659b4d274e1b8dd`) at 2026-12-15T00:49:12Z. The seven repository legs
+were green on the gated head — `test (3.11)`, `test (3.12)`, `test (3.13)` and the four `typecheck` legs; the three
+Vercel preview legs stayed red on the account quota, which is an external blocker and not a reason to change code.
+Landing was proved by tree equality rather than by ancestry, which a squash destroys: all 14 blobs of the landed tree
+are byte-identical to the gated branch head, `git diff --name-only f5fbf244b a58908a58` returns exactly this unit's 14
+paths, and a planted byte in one of them was shown to break the comparator, so the verdict is not vacuous.
+
+### SC-30 — a cite of a printed page is given the sentence that page prints (citations, 2026-12-15)
+
+**The row SC-29 left open.** That unit measured that booklet scoping moves **zero** verdicts and that what the remaining
+blind citations lack is a quotation, not a booklet. On `a58908a58` the committed checker reports 509 citation rows over
+34 in-scope files, of which 268 are blind in code (`NO-QUOTE` 203 + `NOT-IN-CORPUS` 143 = 346 including the audit log
+files in scope). This unit's whole job is that class: put the sheet's own sentence beside a page cite, so a reviewer can
+check the claim without opening the PDF, and so the census can stop guessing.
+
+**How candidates were found, and how many survived being read.** `scripts/sc30-title-anchors.py` first buckets the 268
+blind code rows by whether the cited page prints a heading a cite could hang on: 28 have a title on the claimed page, 26
+have it on another page, 2 name a title the sheet never prints, 212 have none — which is why anchoring is not the route
+here. `scripts/sc30-quotation-shortlist.py` then enumerates, per blind row, the sentences the sheet prints *on the cited
+page* that are unique in the corpus: **48 of 268 rows** have at least one. `scripts/sc30-pick-quotes.py` narrows that to
+page-exact, corpus-unique candidates — **40 rows** — and prints the citing lines next to the candidate sentence. Every one
+of the 40 was then read in full (`windows.txt` dumps the ±3-line citing window, and the parked
+`scripts/sc30-dump-windows.py` regenerates it), because a candidate that scores well can belong to another procedure: the
+p.21-22 cite in `src/construction_pm/http/scenario_routes.py` scored highest against a sentence about the *context menu*,
+and `src/construction_pm/scenario_diff.py:128` was the single correct fit for its cite while scoring an overlap of 1.
+Thirty-two splices across thirteen files survived that reading; the rest were rejected as fragments, as another page's
+procedure, or as sentences that would have restated a cite already agreed.
+
+**Two mechanisms decided the shape of the work, and neither is visible in the diff.**
+
+*Mark parity.* The first pass quoted with straight `"` marks, and the repair stalled on rows whose sentence was plainly
+present in the file. Probing `quote_records` on the affected files showed why: it joins the whole file with comment markers blanked
+and takes *non-overlapping* matches, so a code string such as `MERGE_FAILURE_LOG_NAME = "prmReflectionMerge.log"` pairs
+its closing mark with the opening mark of a Help sentence 105 characters later, and the real sentence disappears from the
+checker's view. `scripts/sc30-parity-probe.py` sweeps the gap: at 0 and 10 characters the sentence is visible, from
+~20 to ~200 it is not, and past the 220-character cap of `QUOTE` it is visible again. Typographic marks are immune —
+`“` is an acceptable opener but is excluded from the content class and from the closer class, so a stray straight quote
+cannot stop on it — so the unit was reverted and re-applied with `“ … ”`, which is also the house convention the corpus
+itself uses.
+
+That dependence is measured on the committed tree rather than asserted from this log. `scripts/sc30-straight-replay.py`
+flips all 96 curly quotation marks in the thirteen quoted files to a straight `"`, re-runs the checker, and restores the
+files from HEAD: five cite ranges lose their only green row — the scenario-routes range at pages 112-114 falls
+`AGREE → GROUP`, `apps/web/src/scenario-api.ts` at pages 112-113 and `tests/test_scenario_diff.py` at page 20 fall to
+`NO-QUOTE`, `apps/web/src/scenario-api.test.ts` at page 24 and `tests/test_scenario_http_routes.py` at pages 19-20 fall
+to `NOT-IN-CORPUS` — so `AGREE` drops 101 → 87 and blind rows rise 307 → 320. After the restore the census reproduces the
+pinned table exactly, row for row and count for count (`mark-parity-tree-replay.txt`), which is both the proof that the
+marks carry the repair and the proof that the replay left the tree as it found it.
+
+Those ranges are written as "pages 112-114" rather than in the cite form the checker reads, and not for style: this log
+is itself inside the checker's scope, so spelling them as cites would add five blind rows of the log's own to the totals
+quoted below and make the entry measure its own prose. The same effect is what takes the audit file from 146 rows on the
+parent to 152 here.
+
+*One quotation, one cite.* `share_quotes` keys a group on the marks that produced it and lets one sentence testify for
+one cite, demoting the rest to `GROUP`. Three splices therefore sat where an *earlier* cite could reach them as a
+same-line-before candidate and were demoted instead of repairing their own row: the p.112-114 cite in
+`src/construction_pm/http/scenario_routes.py` took the p.21 sentence, `tests/test_scenario_merge.py` did the same one line
+later, and the p.22 cite in `apps/web/e2e/projects-scenario-e2e.mjs` had no sentence of its own at all.
+`scripts/sc30-new-groups.py` is the pass that finds exactly those rows by comparing class counts before and after. The
+repair was ordering and placement, not more text: each cite opens its own quotation on its own line after the cite, and
+the p.22 row was given the sheet's own p.22 sentence (`By default, if there are any activities with changes, all activity
+check boxes will be marked.`, corpus 15508).
+
+**What moved, measured row-class by row-class on the tree that will be committed.** `scripts/sc30-baseline-rows.py` froze
+the verdicts of the parent commit (`baseline-rows-a58908a58.json`, regenerable) and `scripts/sc30-gate-diff.py` compares
+the two dumps by `(file, cited range)` — not by line number, because an inserted quotation shifts every line below it —
+and aborts if any range loses a green row or gains a `DISAGREE`, `ANCHOR-DISAGREE`, `ANCHOR-OUTSIDE`, `AMBIGUOUS` or
+`OTHER-DOC`. It reports `REGRESSIONS: 0` with 39 repaired ranges, and the totals are quoted from the head this PR merges,
+read off `scripts/sc30-tree-census.py` on the tree exactly as the entry leaves it (`tree-census-at-fix-commit.txt`), not
+from the commit the work paused on: blind rows 346 → 307 (`NO-QUOTE` 203 → 172, `NOT-IN-CORPUS`
+143 → 135), `AGREE` 55 → 101, `ANCHOR-AGREE` flat at 84, `GROUP` flat at 24, total rows 509 → 516. `scripts/sc30-attribution.py`
+names every row the head adds over the parent so the two extra classes are attributed rather than absorbed: one new row
+is a cite this unit introduced while rewrapping a comment in `apps/web/src/scenario-difference-report.test.ts`, and it
+arrived green; six new rows are cites in this unit's own SC-30 log entry below, because audit prose names printed pages
+without quoting them (`docs/audit/fix-log-scenario.md` goes 146 → 152 rows, 78 → 84 blind). Forty-five rows left the
+blind class, and all forty-five are inside the thirteen quoted files, whose blind totals fall 220 → 175; the arithmetic
+closes exactly (45 repairs + 1 new green row = the 46-row rise in `AGREE`, and 346 − 45 + 6 = 307). No test declaration was added or removed anywhere in the
+diff — `git diff -U0 | grep -E '(test|it)\('` returns nothing on either side — so this unit changes no behaviour, no
+expectation, no corpus and no committed checker.
+
+**The gate.** `tests/test_help_quote_pairing.py` — 7 passed in 6.31 s (`pytest-help-quote-pairing.txt`) — re-runs the
+committed checker on the tree and pins, per repaired `(file, range)`, the exact blind and green row counts before and
+after this unit, with monotone assertions so a later unit cannot quietly re-blind a cited page; the 61 sentences the
+checker agreed, each with the corpus line, printed page and booklet size it resolved to, asserting again that each falls
+inside the range it is cited as; the per-file blind totals as a ceiling; the checker's own `sha256`
+(`7be5497b49ecc3a1…`) so these census numbers stay comparable to the log; and the two mechanisms above as executable
+facts, the parity trap reproduced directly against `quote_records` in both mark styles. That digest is taken over the
+newline-normalised bytes: this host checks text out with `core.autocrlf=true`, so the checker's working copy is 46142
+bytes of CRLF while its committed blob is 45381 bytes of LF, and a raw `read_bytes()` pin passes here and fails on a
+Linux runner. It did exactly that on this head's first `ConstructionPM CI` run — 9097 passed, 1 failed, and the single
+failure was that pin, with the six remaining tests of this file green on the LF checkout, which is the stronger
+statement: the pinned census reproduces on a runner, not only on this machine. The fix is in the hash, not in the number. `scripts/sc30-negative-control.py`
+proves the file can fail: a reworded quotation, an inflated green count, and a page moved outside its cited range each
+went red on exactly the assertion meant to catch them (`negative-control.txt`), and `scripts/sc30-final-gates.py` reports
+the `compile()` sweep over all eight Python files this unit touches with 0 failures and 0 dropped assertion lines
+(`final-gates.txt`). The test's basename is deliberately outside the checker's scope filter, so the instrument measuring
+the tree is not one of the files being measured.
+
+**Limits.** This does not empty the class. 307 blind rows remain on the head (175 of them in the thirteen files quoted here), and the
+rows that survive do so because the sheet prints no quotable sentence on the page the cite names — which is a claim about
+the citation, not a pass, and stays in the register as blind until someone either finds the sentence or corrects the page.
+Where the sheet's wording is a fragment rather than a sentence (`will also be displayed in their respective banding`) the
+unit quotes the fragment and the cited range rather than inventing prose, and the `SENTENCES` table is the list of what is
+therefore pinned at less than full-sentence strength.
+
+**Landing.** `origin/main` was merged into the branch first, then **#2469** squash-merged as
+`0b5f12e869927eeeb8bc2b09e0869bff7d77f62f` (parent `c4c69644c7c400e8a3b53907a6be27b71954c194`, tree
+`f6e73d00b9af13ef9adca90fa311701cc4b616e0`) at 2026-12-15T06:35:17Z. Eight repository legs were green on the gated head —
+`test (3.11)`, `test (3.12)`, `test (3.13)`, the three `typecheck` legs and `web` — after two fix-in-place commits: the
+checker's `sha256` pin moved from the working copy's raw bytes to the committed blob's digest, because this host checks
+text out as CRLF under `core.autocrlf=true` while a Linux runner reads LF, and the census column was re-measured on the
+head the PR merged rather than on the commit the work paused on. The only red was the `Vercel – cubi-web-preview` commit
+status, which answers with a link to the account's plan page; that is the same external quota blocker recorded for
+#2466, and no code changed for it.
+
+Landing was proved by tree equality rather than by ancestry, which a squash destroys: `git diff --name-only` between the
+pre-merge main and the landed commit returns exactly this unit's 54 paths, with none missing and none attributed that the
+unit did not touch; all 54 landed blobs are byte-identical to the gated branch head; and the landed tree equals the
+`merge-tree` prediction made from that head and that main. Two controls keep the verdict non-vacuous: no landed blob
+still equals the pre-merge main's blob for its path (0 of 54), and an off-by-one pairing of landed blobs against head
+blobs — a deliberately wrong answer — is flagged different for all 54 paths. The instrument is
+`scripts/sc30-prove-landing.py`, output `landing-proof-2469.txt` in this unit's evidence folder. The table quoted above is
+then re-read from `main` itself, outside this branch, by `scripts/sc30-landing-recheck.py`: on the landed commit it
+reports 516 rows and 307 blind again (`landing-recheck-main.txt`), and the same reading taken against the working tree of the branch that carries this record, by
+`scripts/sc30-tree-census.py` (`tree-census-on-sc31-base.txt`), still reports 516 rows and 307 blind, so neither the landing nor the two commits
+that followed it moved the census. That recheck prints the checker's archived byte count as 46142 and its digest as the
+CRLF form, which is the same autocrlf export this unit had to work around in the pin, and is why the recheck reads the
+committed checker by content rather than by hash.
+
+### SC-31 — the manual-deletion sentence reaches the operator, and every kind it names is answered in code (surface + pins, 2026-12-15)
+
+G57535-02 printed page 113 of 187 answers the question an operator asks when a record is missing from the reflection:
+“Note that merging will not necessarily remove items from the source project that have been deleted from the reflection.
+If major elements of a project have been deleted from the reflection, you will have to manually delete them from the
+source project if you do not want to keep the elements in the source project. Elements that are not deleted during a
+merge include Activities, Resource Assignments, WBS elements, Work Products and Documents, Project Expenses, and Project
+Issues.” The service already carried a version of that sentence, already shipped it in `not_applied_reason`, and the
+client model already parsed it into `notAppliedReason`. Then both surfaces threw it away: the dialog printed
+“Not in Reflection (not applied)” and the report printed the same marker, so the operator was told that work remained
+without ever being told what it was. Three separate defects sat inside that one clause, and each is closed on its own
+terms.
+
+*The sentence promised a list it never printed.* `MANUAL_DELETION_REASON` read “Activities, WBS elements and the other
+listed elements have to be deleted from the source by hand”. “The other listed elements” is a pointer at a list no
+screen, paper, or tooltip shows; the sheet’s own list is four more kinds long, so the literal now names all six and the
+marker phrase the client and the probe key on — “deleted from the source by hand” — is preserved rather than reworded.
+
+*Four of the six kinds had no answer at the level the sentence implies.* Activities and WBS elements are protected
+domains: `NON_DELETABLE_DOMAINS` refuses their deletion in the merge engine, and the row carries the sentence as the
+instruction that replaces it. Resource Assignments, Work Products and Documents, and Project Expenses are answered one
+level earlier — the difference model declares in `NOT_COMPARED_DOMAINS` that it does not read those tables, so a
+reflection cannot have deleted one of them, so there is nothing to delete by hand. Project Issues was in neither list:
+the sheet counts it among the kinds a merge never removes, an issue register is a real surface of this product, and no
+statement anywhere said which of the two answers applies. It now appears in `NOT_COMPARED_DOMAINS` as
+`"issues": "project issues are owned by the issue register surface"`, which is a claim about this difference model, not
+a restatement of the sheet.
+
+*The field was parsed and never read.* The report’s row model carried `notAppliedReason` and the dialog’s carried
+`not_applied_reason`; neither surface rendered either. The dialog now annotates its marker with
+`title="<the row’s own sentence>"` and says the instruction once below the grid as a `role="note"` paragraph; the
+difference report prints the sentence under the marker on the paper and carries it in the tab-delimited status cell, so
+the clipboard keeps what the page keeps.
+
+**Where the translation lives, and why it is keyed by the marker.** One new module, `apps/web/src/scenario-reasons.ts`
+(88 lines), is the single authority for turning a server sentence into interface text. It freezes three
+`{marker, en, fa}` records and exports `notAppliedReasonText`, `isManualDeletionReason`, and `manualDeletionNotice`; a
+reason the table does not name is returned untouched, because several reasons the service builds come from its own
+state — a cleared check box, a vanished activity — and have no Help sentence to translate, so silence would be the
+bug. The notice under the grid and the sentence in the row are the *same* string from the same record, which is what
+the fifth client test asserts. The cost of that design is a coupling between two languages: the table matches the
+server’s words by substring. That coupling is a gate rather than an assumption — `tests/test_scenario_manual_deletion_kinds.py`
+extracts the `marker:` strings from the TypeScript and fails if any of them stops occurring in a sentence the service
+writes, and the same file pins the six kinds against `NON_DELETABLE_DOMAINS` / `NOT_COMPARED_DOMAINS` with an
+`account_for` helper whose negative control removes an entry and blanks another to prove the reconciliation can fail.
+The two ways this unit deliberately diverges from the sheet are pinned as exact sets in the same file, not left to
+prose: milestones and the project row are protected beyond the sheet’s list (DEC-007), and relationships are removed by
+a merge although the sheet’s list omits them.
+
+**What moved.** Seven files changed with 200 insertions and 5 deletions, plus three new files of 360 lines: the two
+literals in `src/construction_pm/scenario_merge.py:206` and `src/construction_pm/scenario_diff.py:118`, the one module
+`apps/web/src/scenario-reasons.ts`, its colocated test (6 tests; 53 across the three client files together),
+the two read-sites in `scenario-merge-dialog.ts` (:715, :912) and `scenario-difference-report.ts` (:309, :646) with
+their four new tests each, and 23 lines of DOM assertions in the S12 leg of `apps/web/e2e/projects-scenario-e2e.mjs`.
+No behaviour of the merge itself changed: the plan, the operations, and the refusals are what SC-30 left them, and the
+only server-side additions are one dictionary entry and the words inside one string.
+
+**The gate.** `pytest tests/test_scenario_manual_deletion_kinds.py` — 6 passed in 55.51 s (`pytest-kinds.txt`) — and
+`pytest tests/test_help_quote_pairing.py` — 7 passed in 5.26 s (`pytest-pairing.txt`), which is the citation regime
+this unit had to leave untouched. The eleven scenario/audit files together: 208 passed, 0 failed, 0 skipped in 110.06 s
+(`pytest-scenario-subset.txt`). Client: `npm run typecheck` exit 0 with no diagnostics (`typecheck.txt`); the three
+touched client files under `tsx --test` — 53 tests, 53 pass, 0 fail (`client-unit-three-files.txt`); full `npm test`
+green in all three legs — 2285 passed, 16 passed, 2 passed, 0 failed in each (`npm-test.txt`).
+`scripts/sc31-final-gates.py` recomputes, in one pass on this tree, the compile sweep over the three Python files
+touched, `node --check` on the browser probe, the presence of all five client/server paths, the marker coupling, the
+six-kind sentence, the fix-log’s CRLF integrity, and the census, and reports `VERDICT: FINAL GATES PASS`
+(`final-gates.txt`). Its removal scanner is proved before it is trusted: three planted removal lines (an `assert`, a
+`def test_`, a `pytest.raises`) all three detected — the first draft of that pattern missed `def test_…` and the
+control caught it — and an added `assert` line is not reported, after which the real diff reports 0 removed assertion
+lines.
+
+**Witness, and its limit.** The display half is witnessed against a rendered DOM by the mount harness in
+`scenario-merge-dialog.test.ts`, which builds the dialog over a fake transport and reads back the marker’s `title`, the
+`role="note"` notice, the Persian variant, and the two controls (a clean plan renders no notice; an empty reason leaves
+the marker without a `title`). That is not the browser page. The S12 leg of the e2e probe now asserts the same things
+on the running application — that the refused row’s `title` names the kinds, that the notice appears exactly once, and
+that the count of sentence-carrying markers equals the count of payload rows the merge refused for that reason — but it
+has not been executed on this head: the leg needs the Chrome-and-server window and this host has read 1.52 GB and
+1.59 GB free against the calibrated 2.66 GB floor while the queue is armed. It is carried as its own row under “Open
+rows in this boundary”, and the pending SC-18w arm and this leg take the same window; the row closes when that leg’s
+log is parked in this unit’s evidence folder.
+
+**Census.** This entry is written in the form the checker does not read — “printed page 113”, not the cite form —
+because the audit file is inside the checker’s scope and a self-counting entry would move the very table it quotes.
+`scripts/sc31-final-gates.py` reads the tree after the entry: rows 516 and blind 307, `AGREE` 101, `ANCHOR-AGREE` 84,
+`GROUP` 24, `NO-QUOTE` 172, `NOT-IN-CORPUS` 135 — identical to landed `main` as re-measured above — and the fix-log
+itself stays at 152 rows / 84 blind. The scanned-file count does move, 36 → 39, and every added file is a row-free
+addition: `tests/test_scenario_manual_deletion_kinds.py`, `apps/web/src/scenario-reasons.ts` and its test are inside
+the checker’s scope filter and carry no cite of their own.
+
+### SC-32 — the records the merge leaves behind are listed, on the screen and on the paper (list + pins, 2026-12-15)
+
+The clause is the one SC-31 read: printed page 113 of 187 ends its *Not in Reflection* entry with “If
+major elements of a project have been deleted from the reflection, you will have to manually delete
+them from the source project if you do not want to keep the elements in the source project.” SC-31 put
+that sentence, with all six kinds it names, on the refused row and once below the grid. Half of the
+instruction was still missing, because “them” is a set of records. The plan has always known which
+ones — `MergePlan.manual_deletions`, shipped on the wire as `manual_deletion_required` — and the
+client’s merge model had no such field, so the list died in `parseMergeResponse` while the dialog’s own
+localized next action read “Delete the listed records from the source project by hand”. Neither the
+screen nor the paper had ever listed a record. This unit is one level below the display defect SC-31
+closed, and it is the difference between an instruction and a work order.
+
+**What moved.** *The boundary*: `apps/web/src/scenario-api.ts` gained the exported
+`ScenarioManualDeletionRecord` type, a `manual_deletion_required` field on `ScenarioMergeResponse`, and
+a parser that reads an absent list as an older payload and refuses a present-but-malformed one, which
+is the same additive shape `next_action_keys` had. *The words*: `apps/web/src/scenario-reasons.ts`
+(88 → 171 lines) stays the single authority and gained a frozen kind table for the four protected
+domains plus `manualDeletionRecordLabel`, `manualDeletionRecordKey`, `manualDeletionRecordLabels` and
+`manualDeletionHeading`. *The two surfaces*: the dialog’s `role="note"` block now carries the sentence,
+a heading that counts, and a `<ul>` of records, and it is rendered outside the table; the difference
+report prints a `<section>` after the bands with the same labels and counts the records in
+`report.counts.manualDeletions`. Nine files changed with 585 insertions and 17 deletions, plus one new
+test module of 247 lines. The merge itself did not move: no plan, operation or refusal changed, and the
+server side is untouched by this unit.
+
+**Why the grid could not have carried this, tested rather than argued.** The grid builds one line per
+*shown* detail and keys its reason map by `(domain, entity_id)`. A record whose details are all hidden
+produces no grid line at all, and one record refused under two bands shares a single reason slot, so a
+surface built on the grid can be complete and still withhold work. The Python pin `test_the_grid_cannot_carry_an_accounting_the_list_can`
+fixtures exactly that pair — hidden details yield `[]` from `ScenarioMergeService._grid` while the plan
+still lists the record, and two bands yield one grid key against two list entries — which is why the
+printout reads the list and not the rows it is printed beside.
+
+**One record, one line; one unknown domain, one fallback.** `manualDeletionRecordKey` folds the
+domain, the entity and — only when it differs — the band, so the same record refused twice is listed
+once, and the same title under two bands is listed twice. A domain the kind table has not met prints
+under its raw code name rather than vanishing: the sheet’s list is a list of kinds, and an unexpected
+domain is information about the engine, not a reason to say nothing. Persian labels keep the project’s
+own data (the title, the ids) and translate only the kind, in both directions of the rule.
+
+**The gate.** `pytest tests/test_scenario_manual_deletion_records.py` — 9 passed in 6.94 s
+(`pytest-sc32.txt`), the module being the cross-language contract itself: wire name in both directions,
+the record keys `_skip` writes against the keys the client declares required and optional, the kind
+table against `NON_DELETABLE_DOMAINS`, the action ids and both of their sentences against the ids the
+service emits, and the two read-sites. The scenario family as the glob collects it — ten
+`tests/test_scenario_*.py` files and the citation-pairing test, eleven files in all — 187 passed, 0
+failed, 0 skipped in 82.82 s (`pytest-scenario-subset.txt`). `python -m py_compile` over the Python this
+unit touches exits 0 (`compile-sweep.txt`). Client: `npm run typecheck` exit 0 with no diagnostics
+(`typecheck.txt`); the four touched client files under `tsx --test` — 81 tests, 81 passed, 0 failed
+(`client-unit-four-files.txt`), of which 17 are new; full `npm test` green in all three legs — 2302, 16
+and 2 passed, 0 failed, exit 0 (`npm-test.txt`), which is SC-31’s 2285 plus exactly the 17 tests this
+unit adds. The full backend suite is not run on this head and is recorded under “Open rows”. This
+worktree’s `apps/web` had no dependencies when the client legs were first attempted — `tsc` was simply
+not there — so the legs above were run after `npm install --prefer-offline` in `apps/web`, whose log is
+parked with the gate scripts rather than claimed as product evidence.
+
+**The instruments were proved to react before they were trusted.** `scripts/sc32-controls.py` runs 14
+negative controls against the fixtures and the pins in memory — rename the payload field on one side,
+drop a domain from the kind table, hide the details of a row, remove an action sentence — and reports
+`CONTROLS PASS` with 0 failures (`controls.txt`), so no pin in this unit is a substring search that
+would also pass on an empty file. The client pins failed twice on their own first run, and both failures
+were the test being wrong about the product rather than the product being wrong: the collapse test
+clicked `[data-scenario-action="collapse-all"]`, which the dialog does not render (the Display-menu item
+is `[data-scenario-display-item]`, the band node is `[data-scenario-action="toggle-band"]`), and the
+empty-plan report test asserted the absence of a class string the report’s own stylesheet contains. Both
+were rewritten against the real markup and made stricter, not looser: the collapse leg now asserts the
+node’s `aria-expanded="false"`, that its rows carry `hidden`, and that the record line survives both;
+the empty-plan leg probes the `<section>` element, the record attribute and the heading words.
+`scripts/sc32-final-gates.py` recomputes the whole set in one pass on this tree — path presence, `node
+--check` on the probe, the read-site probe in the new S12 lines, the compile sweep, the controls, the
+static e2e legs, working-tree hygiene, the census against the recorded base, the fix-log’s own rows, and
+a removed-assertion scanner — and reports `VERDICT: FINAL GATES PASS` over 12 legs (`final-gates.txt`).
+Its scanner is proved before it is trusted: three planted removal lines (an `assert`, a `def test_`, a
+`pytest.raises`) are all three reported, and an added `assert` line is not, after which the real diff
+against this unit’s base reports 0 removed assertion lines. The script’s own first run died in its census
+parser — the match groups were swapped, so it tried to read the word “rows” as a number — which is the
+kind of defect that turns a green matrix into a lie if it is reported instead of fixed; it was corrected
+and the leg now reads rows 517 / blind 307 / `AGREE` 102 and fix-log 152 / 84, matching the base record.
+
+**Witness, and its limit.** The display half is witnessed against a rendered DOM by the mount harness,
+which drives the real click on the real band node and reads back the list, the dedupe, the Persian
+variant, and an older payload that carries no list at all. The browser probe is not yet run on this head:
+the S12 leg of `apps/web/e2e/projects-scenario-e2e.mjs` gained 33 lines that tie the on-screen list to
+the same preview’s payload — one line per refused record, each carrying a reference, the deleted activity
+named by kind, by title and by activity id, and a heading whose number and grammar agree with the list —
+and those lines are checked statically by `scripts/sc32-e2e-static.cjs`: the module parses, each touched
+`page.evaluate` body parses on its own after its `${…}` holes are filled, all four rendered attributes
+exist in the client source, and five planted parse mutations all fail to parse, which is what stops the
+“body parses” leg from being vacuous (`e2e-static.txt`, 20 checks, `VERDICT: STATIC PASS`). Executing the
+leg needs the Chrome-and-server window; it rides the same window as SC-31’s row and the armed SC-18w
+queue, and is carried under “Open rows in this boundary”.
+
+**Census.** This entry is written in the form the checker does not read, and so is every comment this
+unit added to a scanned file. `scripts/sc32-census-delta.py` parks the base blob and the working copy of
+the whole 132-file scenario surface and diffs the enumerator’s rows on a key that excludes line and
+column numbers, because leaving them in makes a moved quote look like a new citation; the first draft of
+this unit’s text did add four rows, three of them blind, and each was rewritten cite-free. What remains
+is rows 516 → 517, blind 307 → 307, `AGREE` 101 → 102: the one new row is the collapse assertion’s own
+pair of the sheet’s expand-or-collapse sentence in the dialog’s test file, which the checker confirms
+against the corpus (`census-delta.txt`). The scanned-file count stays 40 and the fix-log itself stays at
+152 rows / 84 blind, measured after this entry was written (`census-final.txt`).
+
+**Base.** The branch is cut from SC-31’s head rather than from `main`, because the record labels live in
+the module SC-31 introduces; the pull request’s base is that branch and retargets to `main` once it
+lands.
+
+

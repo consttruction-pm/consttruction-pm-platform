@@ -1,0 +1,18 @@
+SUPERSEDED MEASUREMENT - kept, not deleted, so the repair is auditable.
+
+This is the first run of tools005-suite-carry-merge8.mjs. It reported
+changed_paths=0 and therefore SUITE_CARRY=ALL_CHUNKS, and that answer is vacuous:
+the instrument computed merge-base(HEAD, origin/main) *after* merge 8 landed, and
+once main is an ancestor of HEAD that base is main's own tip c8e4f76e0. Diffing a
+commit against itself cannot find a delta, so the scanner had an empty match set and
+every chunk "carried" for the wrong reason. The verdict line is therefore a false
+green, not evidence.
+
+Repair: the base is now the merge's first parent (de9f81e53, the branch head before
+merge 8) against origin/main, and the instrument refuses outright on an empty delta
+instead of reporting a clean carry. The corrected measurement is in
+tools005-merge8-suite-carry.txt; its planted-path control is in
+tools005-merge8-suite-carry-control.txt.
+
+The numbers this run printed for the partition are still true and are quoted in the
+ledger: chunk_files_total=898, unique=898, python=898, 23 chunks.

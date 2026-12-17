@@ -1,0 +1,14 @@
+CI census shape probe: six planted API responses through the shipped tool, read-only, no network.
+
+every job has steps (today's shape) rc=0(want 0) sentence: yes verdict-line: yes error-named: n/a no-false-rc0: yes  OK
+no job got a step (the old blocker) rc=0(want 0) sentence: yes verdict-line: yes error-named: n/a no-false-rc0: yes  OK
+mixed shapes on one head           rc=0(want 0) sentence: yes verdict-line: yes error-named: n/a no-false-rc0: yes  OK
+a job list that 404s               rc=1(want 1) sentence: yes verdict-line: yes error-named: yes no-false-rc0: yes  OK
+check-runs unreadable at all       rc=1(want 1) sentence: yes verdict-line: yes error-named: yes no-false-rc0: yes  OK
+runs present but zero job rows     rc=1(want 1) sentence: yes verdict-line: yes error-named: yes no-false-rc0: yes  OK
+output-path guard gho_ABCDEFGHIJKLMNOPQRSTUVWXYZ012345 refused=True want refused=True  OK
+output-path guard GITHUB_TOKEN.txt             refused=True want refused=True  OK
+output-path guard ci-head-deadbeef.txt         refused=False want refused=False  OK
+
+failures: 0 
+VERDICT: CENSUS WORDING AND EXIT CODE FOLLOW THE READS

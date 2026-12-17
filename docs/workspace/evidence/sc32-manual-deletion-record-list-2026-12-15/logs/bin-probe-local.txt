@@ -1,0 +1,24 @@
+mode=local pid=16916 ppid_probe=parent=n/a
+PATH entries=29 | nodejs in PATH: True
+which npm=C:\Program Files\nodejs\npm.CMD | which npx=C:\Program Files\nodejs\npx.CMD | which node=C:\Program Files\nodejs\node.EXE
+control bare-npm: bare name raised FileNotFoundError winerror=2
+leg E line: E C:\Program Files\nodejs\npm.CMD --version start 2026-12-16T14:15:38Z
+leg E rc=0 out='11.19.1'
+leg F rc=0 out='tsx v4.23.15\nnode v26.10.0'
+leg X rc=None (None means the leg reported it never started)
+check npm resolves to a file                        OK 
+check leg E exited 0                                OK 
+check leg E marker present                          OK 
+check leg E command line names an absolute path     OK 
+check leg F exited 0                                OK 
+check leg F marker present                          OK 
+check absent binary yields no exit marker           OK 
+check absent binary yields a NOBIN line             OK 
+check bare-name control still fails                 OK 
+census stage rc=2
+census log tail: origin/main f30c00432 inside this head: no (main commits this head lacks: 1) /// leg binaries: A=C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\python.exe | E=MISSING | F=MISSING | G=MISSING /// ABORT legs E,F,G name a program this PATH cannot resolve; no window was taken
+check census line was written                       OK 
+check census named the missing legs                 OK 
+check refused with rc 2 before queueing             OK 
+check no window was opened                          OK 
+VERDICT: LEG BINARIES RESOLVE DETACHED

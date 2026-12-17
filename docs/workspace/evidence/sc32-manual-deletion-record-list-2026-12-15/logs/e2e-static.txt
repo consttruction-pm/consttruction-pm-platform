@@ -1,0 +1,22 @@
+e2e module parses                                                                 ok  
+evaluate bodies extracted                                                         ok  count 54
+exactly one body carries the heading selector                                     ok  hits 1
+body parses: heading selector                                                     ok  
+parser leg reacts (doubled arrow): data-scenario-manual-deletion-coun             ok  the mutation still parsed
+parser leg reacts (truncated optional chain): data-scenario-manual-deletion-coun  ok  the mutation still parsed
+exactly one body carries the record selector                                      ok  hits 1
+body parses: record selector                                                      ok  
+parser leg reacts (doubled arrow): data-scenario-manual-deletion-list             ok  the mutation still parsed
+parser leg reacts (truncated optional chain): data-scenario-manual-deletion-list  ok  the mutation still parsed
+exactly one body carries the record reference in the preview pick                 ok  hits 1
+body parses: record reference in the preview pick                                 ok  
+parser leg reacts (doubled arrow): item.activity_id ?? ""                         ok  the mutation still parsed
+dialog renders data-scenario-manual-deletion                                      ok  
+dialog renders data-scenario-manual-deletion-count                                ok  
+dialog renders data-scenario-manual-deletion-list                                 ok  
+dialog renders data-scenario-manual-deletion-record                               ok  
+record lines are list items                                                       ok  
+the count element is a paragraph                                                  ok  
+every parse leg had a firing negative control                                     ok  controls 5/5 parse legs 3
+static 20 failed 0
+VERDICT: STATIC PASS

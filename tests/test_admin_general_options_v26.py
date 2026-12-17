@@ -530,9 +530,10 @@ def test_the_postgres_twin_selects_and_writes_the_general_columns() -> None:
     ]
     # The integrated row keeps the three Preferences tabs as JSON cells beside the
     # General columns (id_lengths, data_limits, time_periods); step 41 appends the
-    # Online Help pair after them and step 42 the Industry-tab choice after the pair,
-    # so the CAS parameter that closes the statement sits three places further along
-    # than it did before either line landed.
+    # Online Help pair after them, step 42 the Industry-tab choice after the pair, and
+    # step 56 the Options tab's summarization section after that, so the CAS parameter
+    # that closes the statement sits four places further along than it did before
+    # either line landed.
     assert json.loads(insert_params[15]) == json.loads(
         json.dumps(stored.id_lengths.as_dict())
     )
@@ -550,7 +551,16 @@ def test_the_postgres_twin_selects_and_writes_the_general_columns() -> None:
     # Utilities, so the write carries its key unchanged.
     assert insert_params[20] == "utilities_oil_gas"
     assert insert_params[21] == 1  # the revision this write produces
-    assert insert_params[24] == 0  # the CAS revision
+    # Step 56 appends the "Select summarization periods" section last (ch. 11 printed p. 9,
+    # ch. 14 printed p. 108); this entity never set it, so the cell holds the printed
+    # starting state rather than an empty object.
+    assert json.loads(insert_params[24]) == {
+        "by_calendar": True,
+        "by_financial_period": False,
+        "wbs_interval": "month",
+        "resource_interval": "month",
+    }
+    assert insert_params[25] == 0  # the CAS revision
     # The row carries one bound value per placeholder; a column added without its
     # placeholder (or the reverse) would fail only against a live Postgres server.
     assert insert_sql.count("%s") == len(insert_params)
@@ -581,6 +591,11 @@ def test_the_postgres_twin_selects_and_writes_the_general_columns() -> None:
                     7,
                     "2026-12-06T00:00:00+00:00",
                     "preview-admin",
+                    # Step 56's cell closes the SELECT list (ch. 11 printed p. 9). This row
+                    # records the opposite of the printed default for one box only, so the
+                    # read below proves the section comes from the cell and not from defaults.
+                    '{"by_calendar": false, "by_financial_period": true,'
+                    ' "wbs_interval": "week", "resource_interval": "day"}',
                 )
             ]
         )
@@ -592,6 +607,7 @@ def test_the_postgres_twin_selects_and_writes_the_general_columns() -> None:
     assert "exception_sites, id_lengths" in select_sql
     assert "online_help_url, online_help_f1_enabled, industry_type" in select_sql
     assert "revision, updated_at, updated_by" in select_sql
+    assert "updated_by, summarize_periods" in " ".join(select_sql.split())
     assert (row.code_separator, row.week_start_day, row.default_activity_duration) == (
         "/",
         "saturday",
@@ -612,6 +628,16 @@ def test_the_postgres_twin_selects_and_writes_the_general_columns() -> None:
     # The row read here stores 0, which is an administrator who cleared the box; the
     # marked default of p. 72 applies to an absent row, never to a stored decision.
     assert row.password_policy_enabled is False
+    # The summarization section reads from that last cell rather than from the shipped
+    # defaults: the stored row flips both boxes against their printed starting state and
+    # moves both intervals, so a reader that ignored the cell could not reproduce it.
+    assert row.summarize_periods.as_dict() == {
+        "by_calendar": False,
+        "by_financial_period": True,
+        "wbs_interval": "week",
+        "resource_interval": "day",
+    }
+    assert row.as_dict()["summarize_periods_modes"] == ["financial"]
 
 
 # -- the default duration reaches the activities it is meant for ----------

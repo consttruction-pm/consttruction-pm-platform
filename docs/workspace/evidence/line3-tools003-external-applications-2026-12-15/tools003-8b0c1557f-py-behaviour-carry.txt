@@ -1,0 +1,7 @@
+PY_CARRY base=c0674cb8b head=HEAD paths_in_input_set=4 python=4 non_python=[]
+  src/construction_pm/external_application_api.py                ast_identical=False behaviour_identical_docs_stripped=True
+  src/construction_pm/external_application_persistence.py        ast_identical=False behaviour_identical_docs_stripped=True
+  src/construction_pm/http/wsgi.py                               ast_identical=True behaviour_identical_docs_stripped=True
+  tests/test_external_application_api.py                         ast_identical=False behaviour_identical_docs_stripped=True
+controls planted_statement_caught=True comment_shift_ignored=True docstring_invisible_when_stripped_and_visible_when_kept=True
+PY_CARRY files=4 behaviour_identical=4 differs=0 controls_fired=3/3 controls_ok=True

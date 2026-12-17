@@ -1,0 +1,57 @@
+=== pre-flight 2026-12-16T08:13:34Z ===
+13968 | start=01:12:43 | ws_mb=15 | cpu_s=252 | "C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\python.exe" -m construction_pm.preview --web-root "C:/Users/SAAM FF/Documents/GitHub/cubi-util002c/apps/web" --host 12
+13400 | start=01:47:56 | ws_mb=15 | cpu_s=90 | "C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\python.exe" -m construction_pm.preview --web-root "C:/Users/SAAM FF/Documents/GitHub/cubi-util002c/apps/web" --host 12
+232 | start=01:55:34 | ws_mb=15 | cpu_s=125 | "C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\python.exe" -m construction_pm.preview --web-root apps/web --host 127.0.0.1 --port 4293 --database "C:/Users/SAAM FF/A
+5420 | start=02:06:05 | ws_mb=15 | cpu_s=106 | "C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\python.exe" -m construction_pm.preview --web-root apps/web --host 127.0.0.1 --port 4294 --database "C:/Users/SAAM FF/A
+19164 | start=03:17:54 | ws_mb=8 | cpu_s=110 | "C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\python.exe" -m construction_pm.preview --web-root apps/web --host 127.0.0.1 --port 4295 --database "C:\Users\SAAM FF\A
+24148 | start=09:01:37 | ws_mb=8 | cpu_s=1 | "C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\python.exe" -u "C:\Users\SAAM FF\AppData\Local\cubi-gates\merge-seq\run-gates-2480-carried3.py" "C:\Users\SAAM FF\AppD
+4388 | start=10:37:50 | ws_mb=8 | cpu_s=1 | "C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\python.exe" gate_coaching_head1.py
+23040 | start=11:37:16 | ws_mb=115 | cpu_s=1148 | "C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\python.exe" -m pytest tests/test_p6_resource_spread_repository.py tests/test_p6_resource_write_api.py tests/test_p6_ro
+node_count=1
+chrome_count=14
+free_mb=2223
+=== driver ===
+head=71def6ad2f668a8213a1d09eac9d820c9e28741d
+dist_bundle_bytes=5595687 dist_bundle_sha256=35517a1ced3ede9aeab98e8fd35c655270f4e07acbe9897c5894ce22ba6b0c78
+starting preview on 4296 with C:\Users\SAAM FF\AppData\Local/Temp/cubi-tools005-witness/tools005-run6-20261216-114342.sqlite3
+preview_pid=44819
+health={"activity_count": 560, "assistant": {"actions_enabled": false, "available_tools": [], "enabled": false, "provider_configured": false, "provider_environment_complete": false}, "capacity_segment_count": 93, "database": "C:\\Users\\SAAM FF\\AppData\\Local\\Temp\\cubi-tools005-witness\\tools005-run6-20261216-114342.sqlite3", "demo_data": true, "demo_project_count": 5, "mode": "local-full-stack-preview", "private_owner_login_enabled": false, "production": false, "project_count": 5, "public_demo": false, "rate_fact_count": 123, "read_only": false, "resource_count": 122, "seed_version": "cubi-preview-seed.v4", "session_count": 0, "status": "ok", "tenant_id": "cubi-preview-tenant", "wbs_node_count": 413, "web_root": "C:\\Users\\SAAM FF\\Documents\\GitHub\\cubi-util002c\\apps\\web"}
+served_bytes=5595687 served_sha256=35517a1ced3ede9aeab98e8fd35c655270f4e07acbe9897c5894ce22ba6b0c78
+styles_disk_sha256=c488e6672196f17d607e4bb3bd9a3ab2ac87505d4903f66ce903059750b31dc0 styles_served_sha256=c488e6672196f17d607e4bb3bd9a3ab2ac87505d4903f66ce903059750b31dc0 match=yes
+WITNESS_EXIT=0
+report_archived=yes
+run06_pngs=9
+55a8834c490e76fb25b21cae9f5b200b *S8-persian-section-and-dialog.png
+png_run05=9 png_run06=9 identical=3 differing=6
+differing_names=*S3-dialog-states-marks-and-rule.png, *S4-run-stored-spreads.png, *S5-register-spreads-printed.png, *S6-both-boxes-marked-warning.png, *S6-both-marked-run-rows.png, *S7-cleared-boxes-keep-old-spreads.png
+identical_names=*S1-options-summarization-section.png, *S2-options-saved-read-back.png, *S8-persian-section-and-dialog.png
+preview_stopped=refused (pid 44819 left running, no /F escalation)
+run6_done
+driver_exit=0
+=== post-flight 2026-12-16T08:15:17Z ===
+13968 | start=01:12:43 | ws_mb=15 | cpu_s=252 | "C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\python.exe" -m construction_pm.preview --web-root "C:/Users/SAAM FF/Documents/GitHub/cubi-util002c/apps/web" --host 12
+13400 | start=01:47:56 | ws_mb=15 | cpu_s=90 | "C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\python.exe" -m construction_pm.preview --web-root "C:/Users/SAAM FF/Documents/GitHub/cubi-util002c/apps/web" --host 12
+232 | start=01:55:34 | ws_mb=15 | cpu_s=125 | "C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\python.exe" -m construction_pm.preview --web-root apps/web --host 127.0.0.1 --port 4293 --database "C:/Users/SAAM FF/A
+5420 | start=02:06:05 | ws_mb=15 | cpu_s=106 | "C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\python.exe" -m construction_pm.preview --web-root apps/web --host 127.0.0.1 --port 4294 --database "C:/Users/SAAM FF/A
+19164 | start=03:17:54 | ws_mb=8 | cpu_s=110 | "C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\python.exe" -m construction_pm.preview --web-root apps/web --host 127.0.0.1 --port 4295 --database "C:\Users\SAAM FF\A
+24148 | start=09:01:37 | ws_mb=8 | cpu_s=1 | "C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\python.exe" -u "C:\Users\SAAM FF\AppData\Local\cubi-gates\merge-seq\run-gates-2480-carried3.py" "C:\Users\SAAM FF\AppD
+4388 | start=10:37:50 | ws_mb=8 | cpu_s=1 | "C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\python.exe" gate_coaching_head1.py
+23040 | start=11:37:16 | ws_mb=115 | cpu_s=1435 | "C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\python.exe" -m pytest tests/test_p6_resource_spread_repository.py tests/test_p6_resource_write_api.py tests/test_p6_ro
+18848 | start=11:43:49 | ws_mb=89 | cpu_s=90 | "C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\python.exe" -m construction_pm.preview --web-root apps/web --host 127.0.0.1 --port 4296 --database "C:\Users\SAAM FF\A
+node_count=1
+chrome_count=14
+free_mb=2343
+
+=== attribution ===
+leg_window_utc=2026-12-16T08:13:33.976Z .. 2026-12-16T08:15:19.706Z
+leg_end_source=tools005-run06-serving.txt.done mtime (written by the runner at leg end)
+attribution_appended_utc=2026-12-16T08:26:41.671Z (this line only; it does not alter the leg)
+bound_head=71def6ad2
+bound_head_full=71def6ad2f668a8213a1d09eac9d820c9e28741d
+bound_tree=c4e3236c00e2eb973a45b4bfbf01a0c51a560771
+head_committed_at=2026-12-16T04:02:22+03:30
+head_reflog_newest_entry=71def6ad2 HEAD@{2026-12-16 04:02:22 +0330}: commit (merge): TOOLS-005: merge main (TOOLS-003 Tools > Launch Ap
+head_reflog_entries_after_this_commit=0
+tracked_files_differing_from_HEAD_at_bind=docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md, docs/workspace/evidence/tools005-summary-periods-2026-12-16/summary.md
+tracked_changes_inside_this_window=none
+window_delta=none; the leg ran on exactly the bound tree

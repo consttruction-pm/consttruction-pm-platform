@@ -1,0 +1,24 @@
+# run 09 preflight — is a rebuild owed? (measured 2026-12-16T19:08Z, head c146e3cba)
+
+Run 08 could not carry to the merge-5 tree, so run 09 was written to refuse any bundle that is not the bundle the
+build leg recorded. That check is `tools005-run09.sh:35-38`, which greps the digest out of
+`gates/tools005-merge5-client-legs.txt` and compares it to `sha256sum apps/web/dist/web/src/main.bundle.js`. This
+note records running that comparison by hand, before the witness window, so the run is not the first place the
+question gets asked.
+
+    build leg head          0529ba6fc73f4c26a311c1e08171f6e5e74b4b27   (transcript line 1)
+    recorded bundle sha256  adc18fe21089f05aae7ca725231e39e0ad6284ce9b5152ee3dfdb21c81ea8e7f
+    on-disk bundle sha256   adc18fe21089f05aae7ca725231e39e0ad6284ce9b5152ee3dfdb21c81ea8e7f
+    on-disk bundle bytes    5635316
+    git diff --name-only 0529ba6fc c146e3cba -- src    (empty)
+    git diff --name-only 0529ba6fc c146e3cba -- apps    apps/web/src/workspace-dialog-open-state.test.ts
+
+The three repairs between merge 5 and this head are python tests plus this bundle's documents; the one client-side
+file is a `.test.ts`, which esbuild does not put in `main.bundle.js`. So the artifact on disk is the build of the
+current source, and run 09 can witness it without a rebuild. That is a decision made from the diff, not an
+assumption carried from the merge-4 transcript — and the driver still performs the same comparison itself, so a
+stale disk file would exit 67 rather than produce a witness.
+
+Port state at the same moment, from `netstat -ano -p tcp`: 127.0.0.1:4298 is held by the run-08 attempt-A preview
+pid 1620 (left running; killing it requires /F, which is off limits), 5432 answers as the throw-away cluster.
+4299, 4300, 4301 and 4302 are free, so run 09 keeps the port its script already defaults to.

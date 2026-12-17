@@ -1,0 +1,18 @@
+SC-33 CI repair: the pytest recorder's planted-state control — does its verdict come from the process AND its prose, in both lying directions?
+Head 1351298ea | worktree dirty lines 0 | 2026-12-17T18:58:43Z | Python 3.13.9 | checkout C:\Users\SAAM FF\AppData\Local\cubi-gates\sc33-ci-fix\wt.
+Ran: C:/Users/SAAM FF/Documents/cubi-ci-tools/Python313/python.exe -X utf8 record-pytest.py --selftest
+Everything below this line is the instrument's own stdout, copied byte for byte; exit code 0.
+
+record-pytest selftest: does the verdict come from the process AND its prose?
+  quiet run, all green               exit=0 summary='56 passed in 20.73s'                      green=True  expected=True  ok
+  verbose run, all green             exit=0 summary='56 passed in 20.73s'                      green=True  expected=True  ok
+  a real failure                     exit=1 summary='1 failed, 55 passed in 30.10s'            green=False expected=False ok
+  collected nothing                  exit=5 summary='no tests ran in 0.01s'                    green=False expected=False ok
+  skips must be visible, not hidden  exit=0 summary='54 passed, 2 skipped in 21.00s'           green=True  expected=True  ok
+  exit 0 lying about a red           exit=0 summary='1 failed, 55 passed in 30.10s'            green=False expected=False ok
+  exit 1 after a green prose         exit=1 summary='56 passed in 20.73s'                      green=False expected=False ok
+  no summary at all                  exit=1 summary=''                                         green=False expected=False ok
+  unexpected pass must convict       exit=0 summary='55 passed, 1 xpassed in 20.00s'           green=False expected=False ok
+selftest: 9 states, 0 misjudged
+VERDICT: PYTEST RECORDER SELFTEST PASS
+

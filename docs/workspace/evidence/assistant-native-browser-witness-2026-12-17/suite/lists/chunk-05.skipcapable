@@ -1,0 +1,3 @@
+tests/test_excel_fidelity.py
+tests/test_global_administration.py
+tests/test_global_administration_http.py

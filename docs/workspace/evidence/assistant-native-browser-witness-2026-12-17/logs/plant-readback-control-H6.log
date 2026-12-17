@@ -1,0 +1,27 @@
+# plant readback negative controls (round H6) started=2026-12-17T16:53:47Z
+# fixtures are copies of the H5 plant verdict; the committed ledgers are never mutated
+head=98a1efb56e90d6750abadb2429c9d511e66d8033 branch=feat/ai-assistant-native-browser-witness
+## control 1: the real H6 plant ledger, unmodified -> must pass
+expect=rc=0
+plant_proof=plant armed=S2-RACE,S1-UNKNOWN,S0-COMPOSED fired=S0-COMPOSED,S1-UNKNOWN,S2-RACE unreached=none rows_measured=3 per_row=[S0-COMPOSED:7green+0red,S1-UNKNOWN:3green+0red,S2-RACE:6green+0red] measurement=COMPLETE ledger_measurement=COMPLETE reds=S0-COMPOSED,S1-UNKNOWN,S2-RACE clean_reds=none attribution=CLEAN
+leg=plant-coverage exit=0 2026-12-17T16:53:50Z
+rc=0
+## control 2: S1-UNKNOWN stripped of every measurement -> PLANT_MEASUREMENT_REFUSED
+expect=rc=1
+plant_proof=plant armed=S2-RACE,S1-UNKNOWN,S0-COMPOSED fired=S0-COMPOSED,S1-UNKNOWN,S2-RACE unreached=none rows_measured=2 per_row=[S0-COMPOSED:7green+0red,S2-RACE:6green+0red] measurement=INCOMPLETE ledger_measurement=COMPLETE reds=S0-COMPOSED,S1-UNKNOWN,S2-RACE clean_reds=none attribution=CLEAN
+PLANT_MEASUREMENT_REFUSED plant: S1-UNKNOWN
+PLANT_READBACK_DISAGREEMENT plant: ledger=COMPLETE recomputed=INCOMPLETE
+leg=plant-coverage exit=1 2026-12-17T16:53:51Z
+rc=1
+## control 3: a fourth red no plant armed and the clean leg never had -> PLANT_ATTRIBUTION_REFUSED
+expect=rc=1
+plant_proof=plant armed=S2-RACE,S1-UNKNOWN,S0-COMPOSED fired=S0-COMPOSED,S1-UNKNOWN,S2-RACE unreached=none rows_measured=3 per_row=[S0-COMPOSED:7green+0red,S1-UNKNOWN:3green+0red,S2-RACE:6green+0red] measurement=COMPLETE ledger_measurement=COMPLETE reds=S0-COMPOSED,S1-UNKNOWN,S2-PROPOSALS,S2-RACE clean_reds=none attribution=CONTAMINATED unexplained=S2-PROPOSALS
+PLANT_ATTRIBUTION_REFUSED plant: S2-PROPOSALS
+leg=plant-coverage exit=1 2026-12-17T16:53:52Z
+rc=1
+## control 4: the same fourth red, already red in the clean leg -> product finding, must pass
+expect=rc=0
+plant_proof=plant armed=S2-RACE,S1-UNKNOWN,S0-COMPOSED fired=S0-COMPOSED,S1-UNKNOWN,S2-RACE unreached=none rows_measured=3 per_row=[S0-COMPOSED:7green+0red,S1-UNKNOWN:3green+0red,S2-RACE:6green+0red] measurement=COMPLETE ledger_measurement=COMPLETE reds=S0-COMPOSED,S1-UNKNOWN,S2-PROPOSALS,S2-RACE clean_reds=S2-PROPOSALS attribution=CLEAN
+leg=plant-coverage exit=0 2026-12-17T16:53:53Z
+rc=0
+ended=2026-12-17T16:53:53Z

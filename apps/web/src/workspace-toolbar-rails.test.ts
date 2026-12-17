@@ -504,9 +504,25 @@ test("rendering exposes both rails, every family and its Add or Remove control",
   // CB-34 moved this example off enterprise.currencies: the currency dictionary ships
   // (administration_api.py:462-582, project_lifecycle_routes.py:7372 GET and :7392 POST,
   // tests/test_admin_currencies_v26.py), so that row was a lie rather than an illustration.
-  // The resource-code dictionary is the honest case - no stored contract, so the row is greyed.
-  assert.match(markup.right, /<button[^>]*data-tool-command-id="dict\.resource-codes"[^>]*data-tool-disabled="true"[^>]*>/);
-  assert.doesNotMatch(markup.right, /<button[^>]*data-tool-command-id="dict\.resource-codes"[^>]*data-desktop-command=/);
+  // CB-36 moves it off the code dictionaries for the same reason. `p6_code_definition`
+  // stores a free-text subject_area (`subject_area: str` at p6_code_repository.py:33,
+  // NOT NULL at :78, indexed at :83) and the deployed POST forwards whatever area the
+  // client names
+  // (project_lifecycle_routes.py:9825), so Help's Resource Codes and Project Codes
+  // windows (engineering-v26 pages.txt:3535-3543, :3564-3575) address a contract that
+  // exists; both rows now carry their dialog command and neither is greyed.
+  for (const row of ["resource-codes", "project-codes"]) {
+    assert.match(
+      markup.right,
+      new RegExp(`<button[^>]*data-tool-command-id="dict\\.${row}"[^>]*data-desktop-command="dialog\\.${row}"[^>]*>`),
+      `Dictionaries > ${row} reaches Help's window`,
+    );
+    assert.doesNotMatch(
+      markup.right,
+      new RegExp(`<button[^>]*data-tool-command-id="dict\\.${row}"[^>]*data-tool-disabled="true"`),
+      `Dictionaries > ${row} is no longer denied`,
+    );
+  }
   // Help v26 documents one Currencies command - "choose Admin, Currencies"
   // (pages.txt:30247-30249, the Action Toolbar row at :4148, Alt-A, C at :2204) - and the rail
   // reaches it through the Administration window's currency tab, so the row is enabled, carries

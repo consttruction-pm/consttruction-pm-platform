@@ -1,8 +1,11 @@
 """HTTP surface for the *Preview Changes to Project* dialog (Line 2, P4).
 
 Help G57535-02 gives the merge one entry point: the Projects view command *Merge
-Reflection into Source Project*, which opens the dialog (printed p.21-22 of 61 and
-p.112-114 of 187). Those are the routes under test here, served by
+Reflection into Source Project*, which opens the dialog (printed p.21-22 of 61, “If there
+are any changes to merge, the system responds by displaying the Preview Changes to Project
+dialog box.”, and p.112-114 of 187, “Use the Preview Changes to Project dialog box to choose
+which changes made to a reflection should be merged into the source project.”). Those are the
+routes under test here, served by
 :class:`~construction_pm.http.scenario_routes.ScenarioHttpMiddleware` as it is mounted
 by the *deployed* preview composition (:func:`open_preview_runtime`), so a pass means
 the routes exist in the application the product actually runs, not only in a hand-built
@@ -385,10 +388,12 @@ def test_the_menu_state_route_agrees_with_what_the_routes_actually_do(runtime) -
 
 
 def test_the_create_route_copies_the_source_and_the_list_route_names_it(runtime) -> None:
-    """p.19-20: Create Reflection copies the schedule; the source lists its reflections.
+    """p.19-20: Create Reflection copies the schedule — “In the context menu, click
+    Create Reflection.” is step 2 of it — and the source lists its reflections.
 
-    The FAQ allows several reflections per source (p.24), so the list names every
-    reflection the source still has, and the create answer reports what the copy moved.
+    The FAQ allows several reflections per source (p.24, “Can I have multiple reflections
+    pointing to the same source project?”), so the list names every reflection the source
+    still has, and the create answer reports what the copy moved.
     """
 
     owner = _session(runtime, OWNER)

@@ -1,0 +1,47 @@
+Compile and newline census of the #2480 gate instruments, 2026-12-17T14:34:01Z, bound head 4b20a2f0a (the worktree head is what origin carries).
+The census runs `compile()` over every file `stage-2480-evidence.py` copies, because a syntax error found after a RAM
+window has been spent is the most expensive place to find one, and because the staging guard refuses a CR-carrying
+source: an autocrlf checkout writes evidence that no reader on another host can grep.
+
+== python: compile() + CR + NUL
+  run-gates-2480-carried3.py          15840 B  compile OK
+  stage-2480-evidence.py              35642 B  compile OK
+  prove-lag-guard-2480.py              5551 B  compile OK
+  prove-died-path-carried.py           6288 B  compile OK
+  carry-2480-main.py                  10325 B  compile OK
+  annotate-superseded.py              13440 B  compile OK
+  watch-carried.py                     2112 B  compile OK
+  render-2480-carry-comment.py        26017 B  compile OK
+  prove-2480-landing.py                4792 B  compile OK
+  prove-carry-patches.py               7262 B  compile OK
+  patch-2480-body-2.py                40765 B  compile OK
+  selftest-carry-record.py             5914 B  compile OK
+  test-launch-inconclusive.py          6022 B  compile OK
+  why-died-carried7.py                 4042 B  compile OK
+  check-instruments-carried.py         9184 B  compile OK
+  preflight-stage-files.py             4968 B  compile OK
+  prove-web-red-43a556b5a.py          10328 B  compile OK
+  record-annotate-selftest.py          7089 B  compile OK
+  control-annotate-record.py           5352 B  compile OK
+  record-annotate-control.py           3835 B  compile OK
+  park-record.py                       4457 B  compile OK
+  park-ci-selftests.py                 4309 B  compile OK
+  prove-stage-dirt-parse.py           10125 B  compile OK
+  record-body-selftest.py              5099 B  compile OK
+  prove-preflight-head.py              7682 B  compile OK
+  normalize-lane-log-cr.py             5512 B  compile OK
+  mutant-died-carried8.py             15092 B  compile OK
+  prove-leg-binaries-2480.py           6554 B  compile OK
+  smoke-carried-runner.py              2596 B  compile OK
+  probe-census-shapes-sc33.py          7101 B  compile OK
+  ci-census-sc33.py                   14589 B  compile OK
+  blame-ci-red-carried15.py           12951 B  compile OK
+
+== powershell: parse only, nothing executed
+  launch-carried.ps1                   7513 B  CR 0  PARSE OK
+
+== bundle drift: every staged .py must appear in this census
+  staging lists 32 python sources, this census compiles 32
+  no drift: every staged python source is compiled and LF-checked below or above
+failures: 0
+VERDICT: INSTRUMENTS COMPILE CLEAN AND ARE LF

@@ -1,0 +1,570 @@
+=== carry proof 372080f4f -> afae6502f measured 2026-12-16T20:28:30.655Z ===
+before_full=372080f4f4061c56fdf6fbe5d2dbf041b3bb1123
+after_full=afae6502f7ec5a03ced2aaeafa88f84cb463cc0a
+after_tree=9b4e0448e710dab758935f92bab8b8cf1cbe8528
+instrument=revision 3, corpus read once instead of once per changed path and an absolute output path honoured
+corpus_files=1485+7 corpus_load_seconds=9.6 scan_seconds=54.8
+paths_changed=279
+  changed apps/web/e2e/dialog-open-state-v26.mjs
+  changed apps/web/src/main.ts
+  changed apps/web/src/workspace-administration.test.ts
+  changed apps/web/src/workspace-administration.ts
+  changed apps/web/src/workspace-dialog-open-state.test.ts
+  changed apps/web/src/workspace-level-resources.ts
+  changed apps/web/src/workspace-portfolio.ts
+  changed apps/web/src/workspace-publish-layouts.ts
+  changed apps/web/src/workspace-report-organizations.ts
+  changed apps/web/src/workspace-report-wizard.ts
+  changed apps/web/src/workspace-summarize.ts
+  changed docs/audit/fix-log-commandbar.md
+  changed docs/deploy/PRODUCTION_VERCEL.md
+  changed docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv
+  changed docs/qa/tools/v26-help-parity-audit/dialog-open-state-v26-evidence-summary.mjs
+  changed docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md
+  changed docs/workspace/evidence/dialog-open-state-v26-2026-12-16/01-workspace-after-the-census.png
+  changed docs/workspace/evidence/dialog-open-state-v26-2026-12-16/02-wizard-definition-preview.png
+  changed docs/workspace/evidence/dialog-open-state-v26-2026-12-16/03-wizard-reopened.png
+  changed docs/workspace/evidence/dialog-open-state-v26-2026-12-16/04-groups-rename-in-progress.png
+  changed docs/workspace/evidence/dialog-open-state-v26-2026-12-16/05-groups-reopened.png
+  changed docs/workspace/evidence/dialog-open-state-v26-2026-12-16/06-batch-edit-in-progress.png
+  changed docs/workspace/evidence/dialog-open-state-v26-2026-12-16/07-batches-reopened.png
+  changed docs/workspace/evidence/dialog-open-state-v26-2026-12-16/08-level-run-result-visible.png
+  changed docs/workspace/evidence/dialog-open-state-v26-2026-12-16/09-level-reopened-without-the-log.png
+  changed docs/workspace/evidence/dialog-open-state-v26-2026-12-16/10-summarize-result-visible.png
+  changed docs/workspace/evidence/dialog-open-state-v26-2026-12-16/11-summarize-reopened-without-the-result.png
+  changed docs/workspace/evidence/dialog-open-state-v26-2026-12-16/12-publish-reload-keeps-picks.png
+  changed docs/workspace/evidence/dialog-open-state-v26-2026-12-16/13-portfolio-reload.png
+  changed docs/workspace/evidence/dialog-open-state-v26-2026-12-16/14-resource-codes-reopened.png
+  changed docs/workspace/evidence/dialog-open-state-v26-2026-12-16/dialog-open-state-v26.json
+  changed docs/workspace/evidence/dialog-open-state-v26-2026-12-16/summary.md
+  changed docs/workspace/evidence/line3-evidence-bundle-map-2026-12-16/bundle-appendix.md
+  changed docs/workspace/evidence/line3-evidence-bundle-map-2026-12-16/history-row.md
+  changed docs/workspace/evidence/line3-evidence-bundle-map-2026-12-16/ledger-appendix-splice.py
+  changed docs/workspace/evidence/line3-evidence-bundle-map-2026-12-16/ledger-bundle-map-audit.md
+  changed docs/workspace/evidence/line3-evidence-bundle-map-2026-12-16/ledger-bundle-map-main.txt
+  changed docs/workspace/evidence/line3-evidence-bundle-map-2026-12-16/ledger-bundle-map-reemit-control.txt
+  changed docs/workspace/evidence/line3-evidence-bundle-map-2026-12-16/ledger-bundle-map-worktree.txt
+  changed docs/workspace/evidence/line3-evidence-bundle-map-2026-12-16/ledger-bundle-map.py
+  changed docs/workspace/evidence/line3-evidence-bundle-map-2026-12-16/ledger-map-gate.py
+  changed docs/workspace/evidence/line3-evidence-bundle-map-2026-12-16/ledger-map-gate.txt
+  changed docs/workspace/evidence/line3-evidence-bundle-map-2026-12-16/ledger-map-landing-proof.py
+  changed docs/workspace/evidence/line3-evidence-bundle-map-2026-12-16/ledger-map-scope.py
+  changed docs/workspace/evidence/line3-evidence-bundle-map-2026-12-16/ledger-map-scope.txt
+  changed docs/workspace/evidence/line3-evidence-bundle-map-2026-12-16/ledger-map-shape.txt
+  changed docs/workspace/evidence/line3-evidence-bundle-map-2026-12-16/ledger-reconcile-scope-rerun.txt
+  changed docs/workspace/evidence/line3-evidence-bundle-map-2026-12-16/ledger-scope-drift.txt
+  changed docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/adm005-landing2-proof.py
+  changed docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/adm005-landing2-proof.txt
+  changed docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-agg-census.py
+  changed docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-ci-leg-settled.txt
+  changed docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-ci-leg.py
+  changed docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-ci-leg.txt
+  changed docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-compile-gate.py
+  changed docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-escape-history.py
+  changed docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-final-head.txt
+  changed docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-gate-final.txt
+  changed docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-gate-followup.txt
+  changed docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-gate-landing.py
+  changed docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-gate-landing.txt
+  changed docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-gate.txt
+  changed docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-glyph-delta.py
+  changed docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-glyph-scan.py
+  changed docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-glyph-scan.txt
+  changed docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-landing-prediction.txt
+  changed docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-landing-proof.py
+  changed docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-matrix-scope.py
+  changed docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-matrix-scope.txt
+  changed docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-name-census.py
+  changed docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-normalise-crlf.py
+  changed docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-reconcile-audit.md
+  changed docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-reconcile-lines.py
+  changed docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-replay-main.py
+  changed docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-replay-note.txt
+  changed docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-rerun-control.py
+  changed docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-shape-after.txt
+  changed docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-shape-before.txt
+  changed docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-splice-history.py
+  changed docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-verify-matrix.py
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/ci/actions-census-recheck.json
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/ci/actions-runs-372080f4f.json
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/ci/actions-runs-b902e66d1.json
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/ci/vercel-status.json
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/gates/tools005-merge4-carry.txt
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/gates/tools005-merge4-checks.attempt1-driver-died.txt
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/gates/tools005-merge4-checks.txt
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/gates/tools005-merge4-checks.txt.done
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/gates/tools005-merge4-client-legs.done
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/gates/tools005-merge4-client-legs.txt
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/gates/tools005-merge4-client-tests.done
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/gates/tools005-merge4-client-tests.txt
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/gates/tools005-merge4-compile-sweep.truncated-by-tool-timeout.txt
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/gates/tools005-merge4-compile-sweep.txt
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/gates/tools005-merge4-compile-sweep.txt.done
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/gates/tools005-merge4-main-paths.txt
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/gates/tools005-merge4-predict-raw.txt
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/gates/tools005-merge4-python.txt
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/gates/tools005-run08-record.txt
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/gates/tools005-run08-serving-attemptA-red.txt
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/gates/tools005-run08-serving-attemptB-instrument-refusal.txt
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/gates/tools005-run08-serving.txt
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/gates/tools005-run08-serving.txt.done
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/run08-attemptA-red/S1-options-summarization-section.png
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/run08-attemptA-red/failure.png
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/run08-png-md5-attemptA.txt
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/run08-png-md5.txt
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/run08/S1-options-summarization-section.png
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/run08/S2-options-saved-read-back.png
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/run08/S3-dialog-states-marks-and-rule.png
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/run08/S4-run-stored-spreads.png
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/run08/S5-register-spreads-printed.png
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/run08/S6-both-boxes-marked-warning.png
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/run08/S6-both-marked-run-rows.png
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/run08/S7-cleared-boxes-keep-old-spreads.png
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/run08/S8-persian-section-and-dialog.png
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/ABORTED-NOTE.txt
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/lists/all.txt
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/lists/chunk-00
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/lists/chunk-01
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/lists/chunk-02
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/lists/chunk-03
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/lists/chunk-04
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/lists/chunk-05
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/lists/chunk-06
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/lists/chunk-07
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/lists/chunk-08
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/lists/chunk-09
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/lists/chunk-10
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/lists/chunk-11
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/lists/chunk-12
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/lists/chunk-13
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/lists/chunk-14
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/lists/chunk-15
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/lists/chunk-16
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/lists/chunk-17
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/lists/chunk-18
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/lists/chunk-19
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/lists/chunk-20
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/lists/chunk-21
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/lists/chunk-22
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/lists/ids-from-chunks.txt
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/lists/ids-from-tree.txt
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/chunk-00.txt
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/chunk-01.txt
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/chunk-02.txt
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/chunk-03.txt
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/chunk-04.txt
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/chunk-05.txt
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/chunk-06.txt
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/chunk-07.txt
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/chunk-08.txt
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/chunk-09.txt
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/chunk-10.txt
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/chunk-11.txt
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/chunk-12.txt
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/chunk-13.txt
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/chunk-14.txt
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/chunk-15.txt
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/chunk-16.txt
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/collect-chunk-00.txt
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/collect-chunk-01.txt
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/collect-chunk-02.txt
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/collect-chunk-03.txt
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/collect-chunk-04.txt
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/collect-chunk-05.txt
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/collect-chunk-06.txt
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/collect-chunk-07.txt
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/collect-chunk-08.txt
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/collect-chunk-09.txt
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/collect-chunk-10.txt
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/collect-chunk-11.txt
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/collect-chunk-12.txt
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/collect-chunk-13.txt
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/collect-chunk-14.txt
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/collect-chunk-15.txt
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/collect-chunk-16.txt
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/collect-chunk-17.txt
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/collect-chunk-18.txt
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/collect-chunk-19.txt
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/collect-chunk-20.txt
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/collect-chunk-21.txt
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/collect-chunk-22.txt
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/collect-tree.txt
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/markers/chunk-00.done
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/markers/chunk-01.done
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/markers/chunk-02.done
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/markers/chunk-03.done
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/markers/chunk-04.done
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/markers/chunk-05.done
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/markers/chunk-06.done
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/markers/chunk-07.done
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/markers/chunk-08.done
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/markers/chunk-09.done
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/markers/chunk-10.done
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/markers/chunk-11.done
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/markers/chunk-12.done
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/markers/chunk-13.done
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/markers/chunk-14.done
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/markers/chunk-15.done
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/suite.log
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/lists/chunk-22
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/summary.md
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/append-suite-correction.mjs
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/append-summary-merge4.mjs
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/fix-cb37-catalogue-fixture.mjs
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/fix-coaching-registry-tests.mjs
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/fix-pr-body-closeout.mjs
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/fix-store-registry-tests.mjs
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/foreign-pytest-count.ps1
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/patch-tools005-docs-renumber-merge5.mjs
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/patch-tools005-docs-renumber.mjs
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/patch-tools005-matrix-closeout.mjs
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/resolve-matrix-conflict.mjs
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/resolve-merge4.mjs
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/resolve-merge5.mjs
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/tools005-carry-proof.mjs
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/tools005-census-recheck.mjs
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/tools005-ci-record.mjs
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/tools005-citations-verify.mjs
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/tools005-closeout-checks.sh
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/tools005-merge3-bind.mjs
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/tools005-merge4-checks.sh
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/tools005-merge4-client-legs.sh
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/tools005-merge4-client-tests.sh
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/tools005-merge4-compile-leg.sh
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/tools005-merge4-python.sh
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/tools005-merge5-checks.sh
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/tools005-merge5-client-legs.sh
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/tools005-merge5-client-tests.sh
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/tools005-merge5-python.sh
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/tools005-run08-imagecmp.mjs
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/tools005-run08-record.mjs
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/tools005-run08.sh
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/tools005-run09-imagecmp.mjs
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/tools005-run09-record.mjs
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/tools005-run09.sh
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/tools005-suite-chunks.sh
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/tools005-suite-sum.mjs
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/tools005-vercel-record.mjs
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/witness-report-run08-attemptA-red.json
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/witness-report-run08.json
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/witness-run08-attemptA-red.log
+  changed docs/workspace/evidence/tools005-summary-periods-2026-12-16/witness-run08-log.txt
+  changed src/construction_pm/ai_action_coaching_tools.py
+  changed src/construction_pm/ai_action_tool_registry.py
+  changed src/construction_pm/coaching_persistence.py
+  changed src/construction_pm/coaching_playbook.py
+  changed src/construction_pm/coaching_preflight.py
+  changed src/construction_pm/deployment/migrations.py
+  changed src/construction_pm/deployment/production_runtime.py
+  changed src/construction_pm/http/production_composition.py
+  changed src/construction_pm/mcp_server_cli.py
+  changed src/construction_pm/preview/runtime.py
+  changed src/construction_pm/qoder_capability_registration.py
+  changed src/construction_pm/summarize.py
+  changed src/construction_pm/summarize_postgres.py
+  changed tests/architecture/test_ai_action_tool_contracts.py
+  changed tests/test_admin_general_options_v26.py
+  changed tests/test_ai_action_coaching_tools.py
+  changed tests/test_coaching_persistence.py
+  changed tests/test_coaching_playbook.py
+  changed tests/test_coaching_preflight.py
+  changed tests/test_migrations_admin_categories.py
+  changed tests/test_migrations_ai_action_idempotency.py
+  changed tests/test_migrations_baseline_registers.py
+  changed tests/test_migrations_coaching_sessions.py
+  changed tests/test_migrations_consent_notices.py
+  changed tests/test_migrations_financial_periods.py
+  changed tests/test_migrations_global_change_registers.py
+  changed tests/test_migrations_identity_account_columns.py
+  changed tests/test_migrations_oauth_authorization.py
+  changed tests/test_migrations_report_organizations.py
+  changed tests/test_migrations_summarize_store.py
+  changed tests/test_migrations_summary_register.py
+  changed tests/test_migrations_tracking_registers.py
+  changed tests/test_postgres_administration_store.py
+  changed tests/test_summarize_periods_v26.py
+  changed tests/test_summarize_postgres.py
+  apps/web/e2e/dialog-open-state-v26.mjs: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  apps/web/src/main.ts: suite_reads=0 suite_mentions=1 client_reads=0 client_mentions=0
+  apps/web/src/workspace-administration.test.ts: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  apps/web/src/workspace-administration.ts: suite_reads=0 suite_mentions=5 client_reads=0 client_mentions=0
+  apps/web/src/workspace-dialog-open-state.test.ts: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  apps/web/src/workspace-level-resources.ts: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  apps/web/src/workspace-portfolio.ts: suite_reads=0 suite_mentions=1 client_reads=0 client_mentions=0
+  apps/web/src/workspace-publish-layouts.ts: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  apps/web/src/workspace-report-organizations.ts: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  apps/web/src/workspace-report-wizard.ts: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  apps/web/src/workspace-summarize.ts: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/audit/fix-log-commandbar.md: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/deploy/PRODUCTION_VERCEL.md: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/qa/CUBI_V26_E2E_SUITE_STATUS_2026-12-01.tsv: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/qa/tools/v26-help-parity-audit/dialog-open-state-v26-evidence-summary.mjs: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md: suite_reads=0 suite_mentions=3 client_reads=0 client_mentions=0
+  docs/workspace/evidence/dialog-open-state-v26-2026-12-16/01-workspace-after-the-census.png: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/dialog-open-state-v26-2026-12-16/02-wizard-definition-preview.png: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/dialog-open-state-v26-2026-12-16/03-wizard-reopened.png: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/dialog-open-state-v26-2026-12-16/04-groups-rename-in-progress.png: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/dialog-open-state-v26-2026-12-16/05-groups-reopened.png: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/dialog-open-state-v26-2026-12-16/06-batch-edit-in-progress.png: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/dialog-open-state-v26-2026-12-16/07-batches-reopened.png: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/dialog-open-state-v26-2026-12-16/08-level-run-result-visible.png: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/dialog-open-state-v26-2026-12-16/09-level-reopened-without-the-log.png: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/dialog-open-state-v26-2026-12-16/10-summarize-result-visible.png: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/dialog-open-state-v26-2026-12-16/11-summarize-reopened-without-the-result.png: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/dialog-open-state-v26-2026-12-16/12-publish-reload-keeps-picks.png: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/dialog-open-state-v26-2026-12-16/13-portfolio-reload.png: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/dialog-open-state-v26-2026-12-16/14-resource-codes-reopened.png: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/dialog-open-state-v26-2026-12-16/dialog-open-state-v26.json: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/dialog-open-state-v26-2026-12-16/summary.md: suite_reads=0 suite_mentions=1 client_reads=0 client_mentions=0
+  docs/workspace/evidence/line3-evidence-bundle-map-2026-12-16/bundle-appendix.md: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/line3-evidence-bundle-map-2026-12-16/history-row.md: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/line3-evidence-bundle-map-2026-12-16/ledger-appendix-splice.py: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/line3-evidence-bundle-map-2026-12-16/ledger-bundle-map-audit.md: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/line3-evidence-bundle-map-2026-12-16/ledger-bundle-map-main.txt: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/line3-evidence-bundle-map-2026-12-16/ledger-bundle-map-reemit-control.txt: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/line3-evidence-bundle-map-2026-12-16/ledger-bundle-map-worktree.txt: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/line3-evidence-bundle-map-2026-12-16/ledger-bundle-map.py: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/line3-evidence-bundle-map-2026-12-16/ledger-map-gate.py: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/line3-evidence-bundle-map-2026-12-16/ledger-map-gate.txt: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/line3-evidence-bundle-map-2026-12-16/ledger-map-landing-proof.py: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/line3-evidence-bundle-map-2026-12-16/ledger-map-scope.py: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/line3-evidence-bundle-map-2026-12-16/ledger-map-scope.txt: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/line3-evidence-bundle-map-2026-12-16/ledger-map-shape.txt: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/line3-evidence-bundle-map-2026-12-16/ledger-reconcile-scope-rerun.txt: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/line3-evidence-bundle-map-2026-12-16/ledger-scope-drift.txt: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/adm005-landing2-proof.py: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/adm005-landing2-proof.txt: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-agg-census.py: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-ci-leg-settled.txt: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-ci-leg.py: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-ci-leg.txt: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-compile-gate.py: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-escape-history.py: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-final-head.txt: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-gate-final.txt: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-gate-followup.txt: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-gate-landing.py: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-gate-landing.txt: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-gate.txt: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-glyph-delta.py: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-glyph-scan.py: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-glyph-scan.txt: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-landing-prediction.txt: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-landing-proof.py: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-matrix-scope.py: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-matrix-scope.txt: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-name-census.py: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-normalise-crlf.py: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-reconcile-audit.md: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-reconcile-lines.py: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-replay-main.py: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-replay-note.txt: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-rerun-control.py: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-shape-after.txt: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-shape-before.txt: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-splice-history.py: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-verify-matrix.py: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/ci/actions-census-recheck.json: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/ci/actions-runs-372080f4f.json: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/ci/actions-runs-b902e66d1.json: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/ci/vercel-status.json: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/gates/tools005-merge4-carry.txt: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/gates/tools005-merge4-checks.attempt1-driver-died.txt: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/gates/tools005-merge4-checks.txt: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/gates/tools005-merge4-checks.txt.done: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/gates/tools005-merge4-client-legs.done: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/gates/tools005-merge4-client-legs.txt: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/gates/tools005-merge4-client-tests.done: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/gates/tools005-merge4-client-tests.txt: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/gates/tools005-merge4-compile-sweep.truncated-by-tool-timeout.txt: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/gates/tools005-merge4-compile-sweep.txt: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/gates/tools005-merge4-compile-sweep.txt.done: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/gates/tools005-merge4-main-paths.txt: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/gates/tools005-merge4-predict-raw.txt: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/gates/tools005-merge4-python.txt: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/gates/tools005-run08-record.txt: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/gates/tools005-run08-serving-attemptA-red.txt: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/gates/tools005-run08-serving-attemptB-instrument-refusal.txt: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/gates/tools005-run08-serving.txt: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/gates/tools005-run08-serving.txt.done: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/run08-attemptA-red/S1-options-summarization-section.png: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/run08-attemptA-red/failure.png: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/run08-png-md5-attemptA.txt: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/run08-png-md5.txt: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/run08/S1-options-summarization-section.png: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/run08/S2-options-saved-read-back.png: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/run08/S3-dialog-states-marks-and-rule.png: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/run08/S4-run-stored-spreads.png: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/run08/S5-register-spreads-printed.png: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/run08/S6-both-boxes-marked-warning.png: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/run08/S6-both-marked-run-rows.png: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/run08/S7-cleared-boxes-keep-old-spreads.png: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/run08/S8-persian-section-and-dialog.png: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/ABORTED-NOTE.txt: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/lists/all.txt: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/lists/chunk-00: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/lists/chunk-01: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/lists/chunk-02: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/lists/chunk-03: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/lists/chunk-04: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/lists/chunk-05: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/lists/chunk-06: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/lists/chunk-07: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/lists/chunk-08: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/lists/chunk-09: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/lists/chunk-10: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/lists/chunk-11: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/lists/chunk-12: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/lists/chunk-13: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/lists/chunk-14: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/lists/chunk-15: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/lists/chunk-16: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/lists/chunk-17: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/lists/chunk-18: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/lists/chunk-19: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/lists/chunk-20: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/lists/chunk-21: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/lists/chunk-22: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/lists/ids-from-chunks.txt: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/lists/ids-from-tree.txt: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/chunk-00.txt: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/chunk-01.txt: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/chunk-02.txt: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/chunk-03.txt: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/chunk-04.txt: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/chunk-05.txt: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/chunk-06.txt: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/chunk-07.txt: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/chunk-08.txt: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/chunk-09.txt: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/chunk-10.txt: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/chunk-11.txt: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/chunk-12.txt: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/chunk-13.txt: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/chunk-14.txt: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/chunk-15.txt: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/chunk-16.txt: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/collect-chunk-00.txt: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/collect-chunk-01.txt: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/collect-chunk-02.txt: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/collect-chunk-03.txt: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/collect-chunk-04.txt: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/collect-chunk-05.txt: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/collect-chunk-06.txt: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/collect-chunk-07.txt: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/collect-chunk-08.txt: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/collect-chunk-09.txt: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/collect-chunk-10.txt: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/collect-chunk-11.txt: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/collect-chunk-12.txt: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/collect-chunk-13.txt: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/collect-chunk-14.txt: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/collect-chunk-15.txt: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/collect-chunk-16.txt: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/collect-chunk-17.txt: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/collect-chunk-18.txt: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/collect-chunk-19.txt: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/collect-chunk-20.txt: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/collect-chunk-21.txt: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/collect-chunk-22.txt: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/logs/collect-tree.txt: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/markers/chunk-00.done: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/markers/chunk-01.done: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/markers/chunk-02.done: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/markers/chunk-03.done: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/markers/chunk-04.done: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/markers/chunk-05.done: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/markers/chunk-06.done: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/markers/chunk-07.done: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/markers/chunk-08.done: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/markers/chunk-09.done: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/markers/chunk-10.done: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/markers/chunk-11.done: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/markers/chunk-12.done: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/markers/chunk-13.done: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/markers/chunk-14.done: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/markers/chunk-15.done: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/aborted-premerge4-17of23/suite.log: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/suite/lists/chunk-22: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/summary.md: suite_reads=0 suite_mentions=1 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/append-suite-correction.mjs: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/append-summary-merge4.mjs: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/fix-cb37-catalogue-fixture.mjs: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/fix-coaching-registry-tests.mjs: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/fix-pr-body-closeout.mjs: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/fix-store-registry-tests.mjs: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/foreign-pytest-count.ps1: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/patch-tools005-docs-renumber-merge5.mjs: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/patch-tools005-docs-renumber.mjs: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/patch-tools005-matrix-closeout.mjs: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/resolve-matrix-conflict.mjs: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/resolve-merge4.mjs: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/resolve-merge5.mjs: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/tools005-carry-proof.mjs: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/tools005-census-recheck.mjs: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/tools005-ci-record.mjs: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/tools005-citations-verify.mjs: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/tools005-closeout-checks.sh: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/tools005-merge3-bind.mjs: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/tools005-merge4-checks.sh: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/tools005-merge4-client-legs.sh: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/tools005-merge4-client-tests.sh: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/tools005-merge4-compile-leg.sh: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/tools005-merge4-python.sh: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/tools005-merge5-checks.sh: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/tools005-merge5-client-legs.sh: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/tools005-merge5-client-tests.sh: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/tools005-merge5-python.sh: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/tools005-run08-imagecmp.mjs: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/tools005-run08-record.mjs: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/tools005-run08.sh: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/tools005-run09-imagecmp.mjs: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/tools005-run09-record.mjs: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/tools005-run09.sh: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/tools005-suite-chunks.sh: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/tools005-suite-sum.mjs: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/tools005-vercel-record.mjs: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/witness-report-run08-attemptA-red.json: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/witness-report-run08.json: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/witness-run08-attemptA-red.log: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  docs/workspace/evidence/tools005-summary-periods-2026-12-16/witness-run08-log.txt: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  src/construction_pm/ai_action_coaching_tools.py: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  src/construction_pm/ai_action_tool_registry.py: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  src/construction_pm/coaching_persistence.py: suite_reads=0 suite_mentions=1 client_reads=0 client_mentions=0
+  src/construction_pm/coaching_playbook.py: suite_reads=0 suite_mentions=2 client_reads=0 client_mentions=0
+  src/construction_pm/coaching_preflight.py: suite_reads=0 suite_mentions=2 client_reads=0 client_mentions=0
+  src/construction_pm/deployment/migrations.py: suite_reads=0 suite_mentions=10 client_reads=0 client_mentions=0
+  src/construction_pm/deployment/production_runtime.py: suite_reads=0 suite_mentions=10 client_reads=0 client_mentions=0
+  src/construction_pm/http/production_composition.py: suite_reads=0 suite_mentions=20 client_reads=0 client_mentions=0
+  src/construction_pm/mcp_server_cli.py: suite_reads=0 suite_mentions=1 client_reads=0 client_mentions=0
+  src/construction_pm/preview/runtime.py: suite_reads=0 suite_mentions=15 client_reads=0 client_mentions=0
+  src/construction_pm/qoder_capability_registration.py: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  src/construction_pm/summarize.py: suite_reads=0 suite_mentions=4 client_reads=0 client_mentions=0
+  src/construction_pm/summarize_postgres.py: suite_reads=0 suite_mentions=1 client_reads=0 client_mentions=0
+  tests/architecture/test_ai_action_tool_contracts.py: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  tests/test_admin_general_options_v26.py: suite_reads=0 suite_mentions=1 client_reads=0 client_mentions=0
+  tests/test_ai_action_coaching_tools.py: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  tests/test_coaching_persistence.py: suite_reads=0 suite_mentions=1 client_reads=0 client_mentions=0
+  tests/test_coaching_playbook.py: suite_reads=0 suite_mentions=1 client_reads=0 client_mentions=0
+  tests/test_coaching_preflight.py: suite_reads=0 suite_mentions=2 client_reads=0 client_mentions=0
+  tests/test_migrations_admin_categories.py: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  tests/test_migrations_ai_action_idempotency.py: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  tests/test_migrations_baseline_registers.py: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  tests/test_migrations_coaching_sessions.py: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  tests/test_migrations_consent_notices.py: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  tests/test_migrations_financial_periods.py: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  tests/test_migrations_global_change_registers.py: suite_reads=0 suite_mentions=1 client_reads=0 client_mentions=0
+  tests/test_migrations_identity_account_columns.py: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  tests/test_migrations_oauth_authorization.py: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  tests/test_migrations_report_organizations.py: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  tests/test_migrations_summarize_store.py: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  tests/test_migrations_summary_register.py: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  tests/test_migrations_tracking_registers.py: suite_reads=0 suite_mentions=1 client_reads=0 client_mentions=0
+  tests/test_postgres_administration_store.py: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  tests/test_summarize_periods_v26.py: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+  tests/test_summarize_postgres.py: suite_reads=0 suite_mentions=0 client_reads=0 client_mentions=0
+code_or_test_paths_changed=46
+classifier_scope=the read test matches path literals, so it is decisive for data files a leg would open by name; a python module reached by `import` is caught by code_or_test_paths_changed, not by the literal match, and a CARRY_ALLOWED verdict therefore rests on no code, test or client path having changed at all
+client_tree_before=d426290ce35f7c97625fd192d2d81a6e0894609a client_tree_after=add35abf7d78f3005e185293cb6b9d58ec9a92ba client_identical=false
+verdict=CARRY_REFUSED
+why refused: at least one changed path is opened by a leg input, so the leg must be re-run

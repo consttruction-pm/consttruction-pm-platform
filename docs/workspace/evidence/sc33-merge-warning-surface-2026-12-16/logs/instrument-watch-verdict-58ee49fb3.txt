@@ -1,0 +1,15 @@
+2026-12-16T13:01:13Z recorded on the worktree at 58ee49fb3; the files it judged are the working copies awaiting this commit (md5 sc33-watch.py=3d0bee142 classify-sc33-e2e.py=5ec5ba216).
+It judges: six planted lane folders plus an empty one, each run through the real classify-sc33-e2e.py CLI with --live/--probe-rc/--exit-code, asserting the verdict line, the EXIT_CODE line, the process exit code and that reasons came with it — plus that the plain invocation still exits 0 on PASS and 1 on a red, so the callers that read only the verdict line are undisturbed.
+Command: py -X utf8 C:\Users\SAAM FF\AppData\Local\cubi-gates\sc33-probe\prove-watch-verdict-surface-sc33.py
+Exit code seen by a shell: 0 (the word in the output is not the verdict; this number is)
+
+planted state              verdict checks
+pass-clean                 OK    verdict line printed=y; verdict is PASS=y; EXIT_CODE line printed=y; EXIT_CODE is 0=y; process exits 0=y; reasons accompany it=y
+pass-but-probe-nonzero     OK    verdict line printed=y; verdict is PASS=y; EXIT_CODE line printed=y; EXIT_CODE is 7=y; process exits 7=y; reasons accompany it=y
+product-red-exited-zero    OK    verdict line printed=y; verdict is PRODUCT RED=y; EXIT_CODE line printed=y; EXIT_CODE is 1=y; process exits 1=y; reasons accompany it=y
+environment-stop           OK    verdict line printed=y; verdict is ENVIRONMENT STOP=y; EXIT_CODE line printed=y; EXIT_CODE is 10=y; process exits 10=y; reasons accompany it=y
+incomplete-mid-run         OK    verdict line printed=y; verdict is INCOMPLETE=y; EXIT_CODE line printed=y; EXIT_CODE is 10=y; process exits 10=y; reasons accompany it=y
+no-lane                    OK    verdict NOT RUN=y; exits 11=y
+plain-invocation           OK    pass exits 0=True, red exits 1=True
+
+VERDICT: WITNESS EXIT CODE IS THE CLASSIFIER'S

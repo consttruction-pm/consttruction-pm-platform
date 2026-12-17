@@ -91,6 +91,10 @@ from ..p6_persisted_resource_leveling_resolver import (
 )
 from ..form_builder_api import FormBuilderAPI
 from ..ai_action_form_tools import FormToolDependencies
+from ..ai_action_risk_tools import build_risk_dependencies
+from ..ai_action_coaching_tools import build_coaching_dependencies
+from ..ai_action_team_tools import build_team_dependencies
+from ..coaching_persistence import PostgresCoachingSessionStore
 from ..ai_action_report_intelligence_tools import ReportToolDependencies
 from ..ai_gateway import CapabilityRegistry, UniversalCapabilityGateway
 from ..ai_gateway_persistence import PostgresAIGatewayStore
@@ -322,6 +326,8 @@ from ..p6_formula_definition_repository import (
     PostgresP6FormulaDefinitionRepository,
 )
 from ..document_api import DocumentAPI
+from ..external_application_api import ExternalApplicationAPI, ExternalApplicationService
+from ..external_application_persistence import PostgresExternalApplicationStore
 from ..document_application import DocumentApplicationService
 from ..document_content_repository import PostgresDocumentContentRepository
 from ..document_object_storage import (
@@ -1586,11 +1592,70 @@ class ProductionRuntime:
             else build_qoder_agent_tools(qoder_agent_client)
         )
 
+        # The assistant reads the deployment's own risk register, so a risk answer cites the
+        # engineer's rows rather than a history that exists only beside the tool call.
+        #
+        # The compliance tools are deliberately NOT composed here. Their run register is
+        # ``SQLiteProjectCheckerRunStore``, whose constructor and ``initialize`` both issue
+        # SQLite statements: mounted on the request proxy it would raise
+        # ``REQUEST_CONNECTION_MISSING`` during ``get_runtime()``, which is the CB-15 failure
+        # shape -- every route down because one store ran DDL at build time. No Postgres
+        # checker store exists, and ``_build_project_checker_routes`` returns ``None`` on this
+        # backend for the same reason, so the dialog's history is not here to read. The
+        # capability is absent from this registry rather than stubbed, and ``risk.identify``
+        # reports its checker evidence as ``not_composed`` /
+        # ``RISK_CHECKER_SERVICE_NOT_COMPOSED`` instead of inventing a run.
+        ai_risk_dependencies = build_risk_dependencies(
+            risk_store=risk_store,
+            transaction_manager=transaction_manager,
+            authorization_policy=policy,
+            project_access=project_access,
+            checker=None,
+            budget_api=budget_api,
+            cost_api=cost_api,
+        )
+        # Coaching composes here because nothing about it runs at build time: the Postgres
+        # journal store issues no statement from its constructor, and the register itself arrives
+        # through migration step 54, which boot applies and startup health can then prove exists.
+        # The surface reads the approved reference bundle, so unlike the risk and compliance tools
+        # it needs no project register of this deployment.
+        ai_coaching_dependencies = build_coaching_dependencies(
+            session_store=PostgresCoachingSessionStore(connection),
+            authorization_policy=policy,
+            project_access=project_access,
+        )
+
+        # The Enterprise task register is the store this deployment can compose where the
+        # procurement and field-operation registers cannot: PostgresEnterpriseTaskRepository only
+        # holds the connection in __init__ and its schema arrives with the migration registry, so
+        # nothing here runs a statement while the request proxy is still unbuilt (CB-15). One
+        # repository object serves both the task HTTP boundary and the assistant's brief, so a
+        # window edit and a coordination answer cannot disagree about a status.
+        task_repository = PostgresEnterpriseTaskRepository(connection)
+        ai_team_dependencies = build_team_dependencies(
+            tasks=task_repository,
+            authorization_policy=policy,
+            project_access=project_access,
+        )
+
         ai_action_runtime = AIActionRuntime(
             store=ai_action_store,
             permission_adapter=ai_permission_adapter,
             audit_sink=ai_action_store,
             tools=build_ai_action_tools(
+                # ``SQLiteChangeClaimRepository`` and ``SQLiteFieldOperationRepository`` each
+                # run ``CREATE TABLE`` inside ``__init__`` and bind their statements with
+                # SQLite ``?`` placeholders. On this runtime ``connection`` is the
+                # request-scoped proxy, so the DDL raised ``REQUEST_CONNECTION_MISSING``
+                # while ``get_runtime()`` was still building the WSGI app -- the CB-15 failure
+                # shape, where every route answers the configuration error because one store
+                # initialized itself at build time -- and even inside a request the ``?``
+                # placeholders cannot reach psycopg2. No Postgres repository exists for
+                # either register, so the capabilities are absent from the deployed registry
+                # rather than registered against a store that cannot serve them. Preview and
+                # the stdio connector own a real SQLite connection and still compose both.
+                change_claims=None,
+                field_operations=None,
                 idempotency_store=ai_idempotency_store,
                 transaction_manager=transaction_manager,
                 # Workstream A's twenty tools are operational here, not preview-only:
@@ -1606,6 +1671,23 @@ class ProductionRuntime:
                     authorization_policy=policy,
                     project_access=project_access,
                 ),
+                # Absent, not stubbed: see the checker-store note above the risk
+                # dependencies. ``build_ai_action_tools`` registers no compliance tool when
+                # this is ``None``, so the deployed registry simply lacks the capability.
+                compliance=None,
+                risks=ai_risk_dependencies,
+                coaching=ai_coaching_dependencies,
+                # Absent, not stubbed: the bid tools need the procurement register, and this
+                # backend has none. ``SQLiteBackendP0Repository`` is the only implementation of
+                # ``BackendP0Repository`` that persists, and its constructor runs
+                # ``executescript`` plus a commit -- mounted on the request proxy that is the
+                # CB-15 failure shape, and ``backend_p0_records`` has no migration step either.
+                # The currency side is ready here (``PostgresAdministrationStore``), so the
+                # missing piece is solely the Postgres procurement register; until one exists
+                # this registry simply lacks the three procurement capabilities rather than
+                # answering from an invented RFQ.
+                bids=None,
+                teams=ai_team_dependencies,
                 activity_api=activity_api,
                 activity_delete=ActivityDeleteDependencies(
                     activity_repository=activity_repository,
@@ -2090,6 +2172,24 @@ class ProductionRuntime:
             # /p6/issues stays unreachable (ROUTE_NOT_FOUND) in production.
             p6_issue_api=issue_api,
             document_api=document_api,
+            # TOOLS-003: Tools > Launching External Applications is a stored dictionary in
+            # a deployment too, not only in the preview. The relation comes from migration
+            # step 53, and the entitlement answer comes from the same profile service the
+            # Admin > Users window writes through, so the two Ch.14 boxes ("Administer
+            # Global External Applications", p.485, and "Administer Project External
+            # Applications", p.489) decide which half an account may edit.
+            external_application_api=ExternalApplicationAPI(
+                ExternalApplicationService(
+                    PostgresExternalApplicationStore(connection),
+                    policy,
+                    transaction_manager,
+                    privilege_granted=lambda context, key: (
+                        administration_api.security_write_allowed(
+                            Actor(context.user_id, context.tenant_id, frozenset(context.roles)), key
+                        )
+                    ),
+                )
+            ),
             form_builder_api=form_builder_api,
             # Baselines and Schedule Variance are product surfaces, not test
             # fixtures: capture writes immutable rows from published facts and
@@ -2186,7 +2286,8 @@ class ProductionRuntime:
         self.api_app = EnterpriseTaskHttpMiddleware(
             self.api_app,
             EnterpriseTaskApplicationService(
-                PostgresEnterpriseTaskRepository(connection),
+                # The object the coordination tools read, not a second adapter over the same table.
+                task_repository,
                 lifecycle_api,
             ),
         )

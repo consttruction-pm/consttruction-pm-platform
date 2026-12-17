@@ -55,7 +55,10 @@ function gridRow(overrides: Partial<ScenarioMergeResponse["grid"][number]> = {})
   };
 }
 
-function response(grid: ScenarioMergeResponse["grid"]): ScenarioMergeResponse {
+function response(
+  grid: ScenarioMergeResponse["grid"],
+  manualDeletions: ScenarioMergeResponse["manual_deletion_required"] = [],
+): ScenarioMergeResponse {
   return {
     contract_version: "scenario-merge.v1",
     kind: "scenario_merge",
@@ -90,8 +93,10 @@ function response(grid: ScenarioMergeResponse["grid"]): ScenarioMergeResponse {
     },
     after_merging: { requested: "keep", applied: "keep" },
     warnings: [],
+    warning_keys: [],
     next_actions: [],
     next_action_keys: [],
+    manual_deletion_required: manualDeletions,
   };
 }
 
@@ -154,6 +159,9 @@ test("the Merge column marks one row per activity and never the whole-record row
   assert.equal(report.counts.markedActivities, 3);
 });
 
+// The two bandings p.113 of 187 offers: “Activity: Shows all changes made to an activity
+// under an activity band.” and “Subject Area: Shows all changes made to the project by
+// table (activity, codes, documents, issues, etc).” Both must reach the report.
 test("p.113 Activity banding vs Subject Area banding both reach the report", () => {
   const bySubject = buildDifferenceReport(sample, setGroupBy(draft, "subject_area"));
 
@@ -342,4 +350,126 @@ test("p.114 magnify/reduce stay inside a usable range", () => {
   for (let i = 0; i < 60; i += 1) scale = stepZoom(scale, "out");
   assert.equal(scale, 0.5);
   assert.equal(stepZoom(Number.NaN, "in"), 1.1, "a lost scale restarts at 100% before stepping");
+});
+
+// The service computes a sentence for every row it will not apply and ships it in
+// `not_applied_reason`; the model already parsed it, and the report threw it away. These tests are
+// the display half: the paper and the clipboard have to say why, not only that.
+const MANUAL_DELETION = [
+  "merging will not necessarily remove items from the source project that were deleted from the",
+  "reflection; Activities, Resource Assignments, WBS elements, Work Products and Documents,",
+  "Project Expenses and Project Issues have to be deleted from the source by hand",
+].join(" ");
+
+function refusedRow(
+  reason: string,
+  manualDeletions: ScenarioMergeResponse["manual_deletion_required"] = [],
+): ScenarioMergeResponse {
+  return response([
+    gridRow({ activity_id: "A-7", entity_id: "A-7", status: "Not in Reflection", will_apply: false, not_applied_reason: reason }),
+  ], manualDeletions);
+}
+
+// The plan's own record list, written as scenario_merge._skip writes it.
+type ManualRecord = ScenarioMergeResponse["manual_deletion_required"][number];
+
+function manualRecord(overrides: Partial<ManualRecord> = {}): ManualRecord {
+  return {
+    domain: "activities",
+    entity_id: "10021",
+    activity_id: "A-9",
+    status: "not_in_reflection",
+    help_status: "Not in Reflection",
+    title: "Pour foundation",
+    reason: MANUAL_DELETION,
+    ...overrides,
+  };
+}
+
+test("the paper lists the records a merge leaves behind, after the bands", () => {
+  const plan = refusedRow(MANUAL_DELETION, [manualRecord(), manualRecord({ domain: "wbs", entity_id: "20014", activity_id: "", title: "1.2 Substructure" })]);
+  const report = buildDifferenceReport(plan, createScenarioMergeDraft(plan));
+  const html = renderReportHtml(report, reportLabels("en"), DEFAULT_PAGE_SETUP, "en");
+  assert.ok(html.includes('class="cp-report-manual-deletion"'), "the printout carries the work order");
+  const items = html.match(/data-report-manual-deletion-record/g) ?? [];
+  assert.equal(items.length, 2, `one line per refused record: ${items.length}`);
+  assert.ok(html.includes("Activities — Pour foundation (A-9)"), html.slice(html.indexOf("data-report-manual-deletion>"), html.indexOf("data-report-manual-deletion>") + 320));
+  assert.ok(html.includes("WBS element — 1.2 Substructure (20014)"), "a record with no activity id is named by its entity id");
+  assert.equal(report.counts.manualDeletions, 2, "and the model counts them");
+});
+
+test("a collapsed band cannot take the work order off the paper", () => {
+  // The sheet's own Display menu collapses nodes before printing, and a collapsed node prints one
+  // italic line instead of its rows. The record an operator has to delete by hand cannot live and
+  // die with that node, so the list is built from the plan, not from the visible rows.
+  const plan = refusedRow(MANUAL_DELETION, [manualRecord()]);
+  const open = buildDifferenceReport(plan, createScenarioMergeDraft(plan));
+  const collapsed = new Set(bandKeys(open));
+  const report = buildDifferenceReport(plan, createScenarioMergeDraft(plan), collapsed);
+  assert.equal(report.counts.visibleDifferences, 0, "every node is closed on the sheet");
+  const html = renderReportHtml(report, reportLabels("en"), DEFAULT_PAGE_SETUP, "en");
+  assert.ok(html.includes('data-collapsed="true"'), "the band prints its collapsed line");
+  assert.ok(html.includes("Activities — Pour foundation (A-9)"), `while the record stays printed: ${html.slice(html.indexOf("<main>"), html.indexOf("</main>"))}`);
+});
+
+test("the tab-delimited copy stays the grid, without the list appended", () => {
+  // The grid's copy action pastes the difference table into another application. A footer block would
+  // arrive as stray rows in someone else's spreadsheet; the paper is where the work order belongs.
+  const plan = refusedRow(MANUAL_DELETION, [manualRecord()]);
+  const report = buildDifferenceReport(plan, createScenarioMergeDraft(plan));
+  const lines = differenceReportTsv(report, reportLabels("en")).split("\n");
+  assert.equal(lines.length, report.rows.filter((row) => row.visible).length + 1, "header plus one line per visible row");
+  assert.ok(!lines.some((line) => /by hand|delete/i.test(line) && !line.includes("not applied")), `no list leaks into the cells: ${lines.join(" | ")}`);
+});
+
+test("a plan that leaves nothing behind prints no list", () => {
+  const plan = refusedRow("the source calendar is kept");
+  const html = renderReportHtml(buildDifferenceReport(plan, createScenarioMergeDraft(plan)), reportLabels("en"), DEFAULT_PAGE_SETUP, "en");
+  // The class name also lives in the document's own stylesheet, so a substring test on it would pass
+  // however empty the body were; this probe reads the element and the words it would introduce.
+  assert.ok(!/<section[^>]*data-report-manual-deletion/.test(html), "no records, no section");
+  assert.ok(!html.includes("data-report-manual-deletion-record"), "and no record line");
+  assert.ok(!html.includes("The merge leaves"), "and no heading that promises a list");
+});
+
+test("a Persian report prints the record list in Persian", () => {
+  const plan = refusedRow(MANUAL_DELETION, [manualRecord()]);
+  const html = renderReportHtml(buildDifferenceReport(plan, createScenarioMergeDraft(plan)), reportLabels("fa"), DEFAULT_PAGE_SETUP, "fa");
+  assert.ok(html.includes("فعالیت‌ها — Pour foundation (A-9)"), `the kind is Persian where the name is data: ${html.slice(html.indexOf("data-report-manual-deletion>"), html.indexOf("data-report-manual-deletion>") + 320)}`);
+  assert.ok(html.includes("ادغام این رکورد را در پروژهٔ مبدأ باقی می‌گذارد"), "and the heading counts one record in Persian");
+  assert.ok(!html.includes("<h2>Activities"), "the English kind is not what the paper shows");
+});
+
+test("the print states why a row is not applied, beside the marker", () => {
+  const plan = refusedRow(MANUAL_DELETION);
+  const html = renderReportHtml(buildDifferenceReport(plan, createScenarioMergeDraft(plan)), reportLabels("en"), DEFAULT_PAGE_SETUP, "en");
+  assert.ok(html.includes('<span class="cp-report-not-applied">(not applied)</span>'), "the marker itself stays");
+  assert.ok(html.includes('class="cp-report-not-applied-reason"'), "the sentence is printed, not only parsed");
+  assert.ok(html.includes("Work Products and Documents"), "the printed sentence names the kinds the operator has to delete");
+  assert.ok(html.includes("by hand"), "and names the action");
+});
+
+test("a Persian report prints the sentence in Persian", () => {
+  const plan = refusedRow(MANUAL_DELETION);
+  const html = renderReportHtml(buildDifferenceReport(plan, createScenarioMergeDraft(plan)), reportLabels("fa"), DEFAULT_PAGE_SETUP, "fa");
+  assert.ok(html.includes("(اعمال نشد)"), "the marker is localized");
+  assert.ok(html.includes("مسائل پروژه"), `the sentence is Persian too: ${html.slice(html.indexOf("cp-report-not-applied"), html.indexOf("cp-report-not-applied") + 400)}`);
+  assert.ok(!html.includes("have to be deleted from the source by hand"), "the English sentence is not what a Persian reader is shown");
+});
+
+test("a server sentence the table does not name passes through, escaped", () => {
+  const hostile = refusedRow('the row needs "<img src=1 onerror=alert(1)>" work by hand');
+  const html = renderReportHtml(buildDifferenceReport(hostile, createScenarioMergeDraft(hostile)), reportLabels("en"), DEFAULT_PAGE_SETUP, "en");
+  assert.ok(html.includes("&lt;img src=1 onerror=alert(1)&gt;"), "the unknown sentence is shown as text");
+  assert.ok(!html.includes("<img"), "and cannot open a tag on the paper");
+});
+
+test("the clipboard carries the marker with the sentence, and an applied row stays bare", () => {
+  const lines = differenceReportTsv(buildDifferenceReport(sample, draft), ui).split("\n");
+  const refused = lines.find((line) => line.includes("Not in Reflection"));
+  assert.ok(refused, "the sample plan has one row the merge will not apply");
+  assert.ok(refused.includes("Not in Reflection (not applied: the source calendar is kept)"), refused);
+  const applied = lines.find((line) => line.includes("\tUpdated\tDuration\t"));
+  assert.ok(applied, "the sample plan has rows the merge does apply");
+  assert.ok(!applied.includes("not applied"), `an applied row gains no marker: ${applied}`);
 });

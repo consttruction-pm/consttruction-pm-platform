@@ -80,18 +80,39 @@ import {
   defaultLevelResourcesDraft,
   type LevelResourcesDialogState,
 } from "./workspace-level-resources.js";
+
+import {
+  defaultMonitorThresholdsDraft,
+  splitMonitorTargets,
+  MONITOR_THRESHOLD_FORM_FIELDS,
+  type MonitorThresholdsDialogState,
+} from "./workspace-monitor-thresholds.js";
+
 import {
   defaultSummarizeDraft,
   summarizeLastRunOn,
   summarizeNodeRows,
+  summarizePeriodNotes,
+  summarizePeriodOutcome,
+  SUMMARIZE_PERIOD_MODE_LABELS,
+  SUMMARIZE_SPREAD_METRIC_LABELS,
+  SUMMARIZE_SUBJECT_KIND_LABELS,
   type SummarizeDialogState,
   type SummarizeNodeRow,
+  type SummarizePeriodsView,
   type SummarizeScope,
 } from "./workspace-summarize.js";
 import {
   sortPublishRows,
   type PublishLayoutsDialogState,
 } from "./workspace-publish-layouts.js";
+import {
+  dictionaryRowsForRender,
+  describeCodeDictionaryError,
+  type CodeDictionaryDialogName,
+  type CodeDictionaryDialogState,
+} from "./workspace-code-dictionary.js";
+import { type P6CodeDefinitionRecord } from "./workspace-codes.js";
 import {
   SCHEDULE_CHECK_TABS,
   SCHEDULE_CHECK_TARGET_MAX_PERCENT,
@@ -296,11 +317,19 @@ export type DialogOptions = {
   reportGroups?: ReportGroupsDialogState | null;
   reportBatches?: ReportBatchesDialogState | null;
   /**
+   * CB-36: the two enterprise code dictionaries Help's Dictionaries toolbar
+   * opens. Absent means neither window has been opened this session, which
+   * renders an unread notice rather than claiming the dictionary is empty.
+   */
+  codeDictionaries?: Partial<Record<CodeDictionaryDialogName, CodeDictionaryDialogState | null>> | null;
+  /**
    * Tools > Level Resources state over the catalogue contract. Absent means
    * the dialog has never been opened this session; opening triggers the
    * catalogue read, so the dialog renders engine defaults until it arrives.
    */
   levelResources?: LevelResourcesDialogState | null;
+  /** Tools > Monitor Thresholds (Help printed p.103 of 187); null means the register was never read. */
+  monitorThresholds?: MonitorThresholdsDialogState | null;
   /**
    * File > Select Project Portfolio state over the session's stored choice
    * (`cubi-portfolio-selection.v1`). Absent means the dialog has never been opened
@@ -2464,6 +2493,87 @@ export function levelResourcesDialogMarkup(optionsInput: DialogOptions): string 
 }
 
 /**
+ * The Persian word for the interval keys ch. 14 printed p. 108 prints in the two selects. The
+ * server sends the storage key, so the dialog owns only the caption.
+ */
+const SUMMARIZE_INTERVAL_FA: Record<string, string> = {
+  day: "روز",
+  week: "هفته",
+  month: "ماه",
+  year: "سال",
+};
+
+/**
+ * One bilingual sentence naming what the stored section marks, in the page's own field captions
+ * (ch. 11 printed pp. 9-10 of 31, ch. 14 printed p. 108 of 187). Three states are distinguishable
+ * because they lead to three different runs: no section answered at all, a section the deployment
+ * could not read (the run then stores no spreads), and a section the administrator set.
+ */
+function summarizePeriodsStateText(
+  periods: SummarizePeriodsView | null,
+): { en: string; fa: string } {
+  if (!periods) {
+    return {
+      en: "This deployment answered no summarization-period section, so the dialog cannot state the widths; the run's own outcome below is what was stored.",
+      fa: "این استقرار هیچ بخش دورهٔ خلاصه‌سازی را پاسخ نداده است، پس دیالوگ نمی‌تواند پهناها را اعلام کند؛ آنچه ذخیره شده را نتیجهٔ اجرای پایین می‌گوید.",
+    };
+  }
+  if (!periods.read) {
+    return {
+      en: "The administrator's Options row could not be read, so the marks shown are the printed defaults and the run stores no resource spreads (ch. 11 p. 10).",
+      fa: "ردیف Options مدیر خوانده نشد، پس علامت‌های نمایش‌داده‌شده همان پیش‌فرض‌های چاپی‌اند و اجرای خلاصه‌سازی هیچ spread منابعی ذخیره نمی‌کند (باب ۱۱، ص ۱۰).",
+    };
+  }
+  const calendar = periods.labels.by_calendar ?? "By calendar";
+  const financial = periods.labels.by_financial_period ?? "By financial period";
+  const wbs = periods.labels.wbs_interval ?? "WBS Level";
+  const resource = periods.labels.resource_interval ?? "Resource/Role Assignment Level";
+  const marked = (value: boolean) => (value ? "marked" : "cleared");
+  const faMark = (value: boolean) => (value ? "علامت دارد" : "علامت ندارد");
+  return {
+    en:
+      `${calendar} is ${marked(periods.byCalendar)} (${wbs} ${periods.wbsInterval}, ${resource} ${periods.resourceInterval}); ` +
+      `${financial} is ${marked(periods.byFinancialPeriod)}.`,
+    fa:
+      `«${calendar}» ${faMark(periods.byCalendar)} (${wbs} ${SUMMARIZE_INTERVAL_FA[periods.wbsInterval] ?? periods.wbsInterval}، ` +
+      `${resource} ${SUMMARIZE_INTERVAL_FA[periods.resourceInterval] ?? periods.resourceInterval})؛ ` +
+      `«${financial}» ${faMark(periods.byFinancialPeriod)}.`,
+  };
+}
+
+/** The rule the same two boxes impose on this run, in the printed page's words (ch. 11 p. 10). */
+function summarizePeriodsRuleText(periods: SummarizePeriodsView | null): { en: string; fa: string } {
+  if (!periods || !periods.read) {
+    return {
+      en: "Nothing is marked that the dialog can see, so Run rolls up the summary values and changes no spread.",
+      fa: "چیزی که دیالوگ ببیند علامت ندارد، پس Run فقط مقادیر خلاصه را جمع می‌کند و هیچ spread را تغییر نمی‌دهد.",
+    };
+  }
+  if (periods.byCalendar && periods.byFinancialPeriod) {
+    return {
+      en: "Both boxes are marked, so one run stores the spreads twice over and the runtime of summarizer jobs increases (ch. 11 p. 10).",
+      fa: "هر دو گزینه علامت دارد، پس یک اجرا spreadها را دوباره ذخیره می‌کند و مدت اجرای کارهای خلاصه‌سازی افزایش می‌یابد (باب ۱۱، ص ۱۰).",
+    };
+  }
+  if (periods.byCalendar) {
+    return {
+      en: "By calendar stores the activity and resource spreads at the two widths above; spreads a marked run left behind are not removed when the box is later cleared (ch. 11 p. 10).",
+      fa: "گزینهٔ «بر اساس تقویم» spreadهای فعالیت و منبع را در دو پهنای بالا ذخیره می‌کند؛ spreadهایی که یک اجرای علامت‌دار پشت جا گذاشته با برداشتن بعدیِ این گزینه حذف نمی‌شوند (باب ۱۱، ص ۱۰).",
+    };
+  }
+  if (periods.byFinancialPeriod) {
+    return {
+      en: "By financial period stores the spreads in the periods of the Financial Periods dictionary; with no financial period calendars defined data is not summarized by financial period (ch. 11 p. 10, ch. 14 p. 108).",
+      fa: "گزینهٔ «بر اساس دورهٔ مالی» spreadها را در دوره‌های فهرست دوره‌های مالی ذخیره می‌کند؛ اگر هیچ تقویم دورهٔ مالی تعریف نشده باشد داده به تفکیک دورهٔ مالی خلاصه نمی‌شود (باب ۱۱، ص ۱۰، باب ۱۴، ص ۱۰۸).",
+    };
+  }
+  return {
+    en: "Neither box is marked, so a run saves the rollup and stores no resource spreads at all (ch. 11 p. 10).",
+    fa: "هیچ‌یک از دو گزینه علامت ندارد، پس یک اجرا جمع‌بندی را ذخیره می‌کند و هیچ spread منابعی نمی‌اندازد (باب ۱۱، ص ۱۰).",
+  };
+}
+
+/**
  * Tools > Summarize (Help v26 "Using Hot Keys" pages.txt:2179-2181; the service
  * semantics at :23396-23420; the Settings fields at :23411-23420).
  *
@@ -2585,10 +2695,82 @@ export function summarizeDialogMarkup(optionsInput: DialogOptions): string {
           ? esc(t(locale, `Failed: ${outcome.error}`, `ناموفق: ${outcome.error}`))
           : esc(t(locale, `Stored ${outcome.rowsWritten ?? 0} rows`, `${outcome.rowsWritten ?? 0} ردیف ذخیره شد`))
         : esc(t(locale, "not run in this session", "در این نشست اجرا نشده"));
-      return `<tr data-summarize-project="${esc(row.projectId)}"><td>${esc(row.projectId)}</td><td>${esc(row.name ?? t(locale, "(unnamed)", "(بی‌نام)"))}</td><td>${verdict}</td></tr>`;
+      // The period outcome rides inside the same verdict cell: ch. 11 printed p. 10 makes "what the
+      // run stored" a separate fact from "how many rollup rows it wrote". A project the run refused
+      // never reached the spreading step, so its failure code is the whole answer; a project the run
+      // rolled under an older contract is stated as having declared no period outcome.
+      const rolled = outcome && outcome.error === null ? outcome : null;
+      const outcomeText = rolled ? summarizePeriodOutcome(rolled) : null;
+      const noteTexts = rolled ? summarizePeriodNotes(rolled) : [];
+      const periodCell = rolled
+        ? `<div class="cp-dialog-note" data-summarize-period-outcome="${esc(row.projectId)}">${esc(
+            outcomeText
+              ? t(locale, outcomeText.en, outcomeText.fa)
+              : t(locale, "the run stated no summarization-period outcome", "اجرا نتیجهٔ دورهٔ خلاصه‌سازی را اعلام نکرد"),
+          )}${noteTexts
+            .map(
+              (note, index) =>
+                ` <span data-summarize-period-note="${esc(row.projectId)}-${index}">${esc(t(locale, note.en, note.fa))}</span>`,
+            )
+            .join("")}</div>`
+        : "";
+      return `<tr data-summarize-project="${esc(row.projectId)}"><td>${esc(row.projectId)}</td><td>${esc(row.name ?? t(locale, "(unnamed)", "(بی‌نام)"))}</td><td>${verdict}${periodCell}</td></tr>`;
     })
     .join("");
   const appliedFields = (catalogue?.fields ?? []).filter((field) => field.engineApplied);
+  /**
+   * The stored time-phased rows, in the register's own order (`mode, subject_kind, subject_id,
+   * period_start, period_key, metric`). Values are printed as the register holds them: a null value
+   * is a cell the run did not fill, not a zero, and an absent interval says the row is financial,
+   * whose width belongs to the Financial Periods dictionary rather than to this dialog.
+   */
+  const spreadList = catalogue?.spreads ?? [];
+  const sayMode = (mode: string) =>
+    t(locale, SUMMARIZE_PERIOD_MODE_LABELS[mode]?.en ?? mode, SUMMARIZE_PERIOD_MODE_LABELS[mode]?.fa ?? mode);
+  const sayKind = (kind: string) =>
+    t(locale, SUMMARIZE_SUBJECT_KIND_LABELS[kind]?.en ?? kind, SUMMARIZE_SUBJECT_KIND_LABELS[kind]?.fa ?? kind);
+  const sayMetric = (metric: string) =>
+    t(locale, SUMMARIZE_SPREAD_METRIC_LABELS[metric]?.en ?? metric, SUMMARIZE_SPREAD_METRIC_LABELS[metric]?.fa ?? metric);
+  const spreadRows = spreadList
+    .map(
+      (row, index) =>
+        `<tr data-summarize-spread="${index}">
+          <td>${esc(row.mode ? sayMode(row.mode) : t(locale, "(no mode stated)", "(بدون اعلام)"))}</td>
+          <td>${esc(row.subjectKind ? sayKind(row.subjectKind) : t(locale, "(no subject)", "(بدون موضوع)"))}${row.subjectId ? ` — ${esc(row.subjectId)}` : ""}</td>
+          <td>${esc(row.periodKey ?? t(locale, "(no key)", "(بدون کلید)"))}</td>
+          <td>${esc(row.interval ? t(locale, row.interval, SUMMARIZE_INTERVAL_FA[row.interval] ?? row.interval) : t(locale, "dictionary period", "دورهٔ فهرست"))}</td>
+          <td>${esc(row.periodStart ?? "")} → ${esc(row.periodEnd ?? "")}</td>
+          <td>${esc(row.metric ? sayMetric(row.metric) : t(locale, "(no metric)", "(بدون سنجه)"))}</td>
+          <td>${row.value === null ? esc(t(locale, "not stored", "ذخیره نشده")) : esc(row.value)}</td>
+          <td>${esc(row.currency ?? t(locale, "not stated", "اعلام نشده"))}</td>
+          <td>${esc(row.summarizedAt ?? t(locale, "no stamp", "بدون مهر زمانی"))}</td>
+        </tr>`,
+    )
+    .join("");
+  const spreadBody = spreadList.length
+    ? `${catalogue?.spreadsTruncated
+        ? `<p class="cp-dialog-note" data-summarize-spreads-truncated>${esc(t(locale, `The register cut this list at ${spreadList.length} rows, so it is the bounded view the server answered, not the whole spread.`, `دفترچه این فهرست را در ${spreadList.length} ردیف برید، پس این نمای محدود همان پاسخ سرور است نه کل spread.`))}</p>`
+        : ""
+      }<table class="cp-dialog-table" data-summarize-spread-table><thead><tr>
+        <th>${esc(t(locale, "Mode", "شیوه"))}</th><th>${esc(t(locale, "Subject", "موضوع"))}</th><th>${esc(t(locale, "Period", "دوره"))}</th>
+        <th>${esc(t(locale, "Interval", "فاصله"))}</th><th>${esc(t(locale, "Range", "بازه"))}</th><th>${esc(t(locale, "Metric", "سنجه"))}</th>
+        <th>${esc(t(locale, "Value", "مقدار"))}</th><th>${esc(t(locale, "Currency", "ارز"))}</th><th>${esc(t(locale, "Summarized At", "زمان خلاصه‌سازی"))}</th>
+      </tr></thead><tbody>${spreadRows}</tbody></table>`
+    : state?.loaded
+      ? `<p class="cp-dialog-note" data-summarize-spreads-empty>${esc(
+          t(
+            locale,
+            catalogue?.periods && catalogue.periods.read && !catalogue.periods.byCalendar && !catalogue.periods.byFinancialPeriod
+              ? "The register holds no spread rows, which is what a run with neither box marked leaves behind; the summary values above are still saved (ch. 11 p. 10)."
+              : "The register holds no spread rows for this project yet. Run with a marked box writes them, and clearing the box later leaves any rows already written standing (ch. 11 p. 10).",
+            catalogue?.periods && catalogue.periods.read && !catalogue.periods.byCalendar && !catalogue.periods.byFinancialPeriod
+              ? "دفترچه هیچ ردیف spread ندارد؛ این همان چیزی است که یک اجرا با هیچ‌کدام از دو گزینهٔ علامت‌دار باقی می‌گذارد، هرچند مقادیر خلاصهٔ بالا ذخیره شده‌اند (باب ۱۱، ص ۱۰)."
+              : "دفترچه هنوز هیچ ردیف spread برای این پروژه ندارد. Run با یک گزینهٔ علامت‌دار آن‌ها را می‌نویسد و با برداشتن بعدیِ گزینه، ردیف‌های نوشته‌شده سر جایشان می‌مانند (باب ۱۱، ص ۱۰).",
+          ),
+        )}</p>`
+      : `<p class="cp-dialog-note" data-summarize-spreads-loading>${esc(t(locale, "Reading the stored spreads…", "در حال خواندن spreadهای ذخیره‌شده…"))}</p>`;
+  const periodsState = summarizePeriodsStateText(catalogue?.periods ?? null);
+  const periodsRule = summarizePeriodsRuleText(catalogue?.periods ?? null);
   const unsupported = catalogue?.unsupported ?? [];
   const unsupportedRows = unsupported
     .map(
@@ -2639,9 +2821,18 @@ export function summarizeDialogMarkup(optionsInput: DialogOptions): string {
           </select></label>
         <p class="cp-dialog-note">${esc(t(locale, "Help's fields come from Enterprise, Projects, Project Details, Settings; a deeper node than the level above is left unsummarized, and the level Run sends is stored with the values.", "فیلدهای Help از Enterprise، Projects، Project Details، Settings می‌آیند؛ گرهٔ عمیق‌تر از سطح بالا خلاصه نمی‌شود و سطحی که Run می‌فرستد با مقادیر ذخیره می‌گردد."))}</p>
       </fieldset>
+      <fieldset class="cp-dialog-group" data-summarize-periods>
+        <legend>${esc(t(locale, "Summarization periods (Admin, Preferences, Options)", "دوره‌های خلاصه‌سازی (Admin، Preferences، Options)"))}</legend>
+        <p class="cp-dialog-note" data-summarize-periods-state>${esc(t(locale, periodsState.en, periodsState.fa))}</p>
+        <p class="cp-dialog-note" data-summarize-periods-rule>${esc(t(locale, periodsRule.en, periodsRule.fa))}</p>
+      </fieldset>
       <fieldset class="cp-dialog-group" data-summarize-rollup>
         <legend>${esc(t(locale, "Summary values stored for this project", "مقادیر خلاصهٔ ذخیره‌شدهٔ این پروژه"))}</legend>
         ${nodeBody}
+      </fieldset>
+      <fieldset class="cp-dialog-group" data-summarize-spreads>
+        <legend>${esc(t(locale, "Resource spreads stored by period", "spreadهای منابع ذخیره‌شده به تفکیک دوره"))}</legend>
+        ${spreadBody}
       </fieldset>
       <fieldset class="cp-dialog-group" data-summarize-fields>
         <legend>${esc(t(locale, "Help behaviours", "رفتارهای Help"))}</legend>
@@ -2751,6 +2942,108 @@ export function reportBatchesDialogMarkup(optionsInput: DialogOptions): string {
         </div>
       </fieldset>
       ${state?.busy ? `<p class="cp-dialog-note" data-report-batch-busy>${esc(t(locale, "Working…", "در حال کار…"))}</p>` : ""}`,
+  );
+}
+
+/**
+ * CB-36 — Enterprise > Resource Codes / Project Codes (Help v26
+ * engineering-v26 pages.txt:3535-3543 and :3564-3575, printed pp.38-39 of the
+ * toolbar chapter; user-guide-v26 pages.txt:3641-3668 "Create project codes" /
+ * "Create project code values" and the resource rows at :3706-3720).
+ *
+ * Both rows are the same stored dictionary addressed by its `subject_area`
+ * column, so one builder renders both and only the area, the title and the
+ * citation differ. Everything the dialog shows was read from GET /p6/codes and
+ * everything it writes goes through POST /p6/codes, which is why the form offers
+ * exactly the fields the contract persists: Help's Max Length, Shift Up/Down and
+ * Delete have no column or route behind them (p6_code_repository.py:79-83,
+ * :99-100), so the dialog names that limit instead of drawing controls that
+ * could not store anything.
+ */
+export function codeDictionaryDialogMarkup(optionsInput: DialogOptions, name: CodeDictionaryDialogName): string {
+  const { locale } = optionsInput;
+  const state = optionsInput.codeDictionaries?.[name] ?? null;
+  const subjectArea = state?.subjectArea ?? (name === "resource-codes" ? "RESOURCE" : "PROJECT");
+  const draft = state?.draft ?? { codeId: "", name: "", valueId: "", value: "", description: "" };
+  const rows = state ? dictionaryRowsForRender(state) : [];
+  const windowLabel = name === "resource-codes"
+    ? t(locale, "Resource Codes", "کدهای منابع")
+    : t(locale, "Project Codes", "کدهای پروژه");
+  const kindEn = name === "resource-codes" ? "resource" : "project";
+  const kindFa = name === "resource-codes" ? "منبع" : "پروژه";
+  const valueCell = (record: P6CodeDefinitionRecord): string => record.values.length
+    ? record.values
+      .map((value) => `<div class="cp-dialog-code-value" data-code-value="${esc(value.valueId)}">${esc(value.value)}${value.description ? ` <span class="cp-dialog-note">— ${esc(value.description)}</span>` : ""}</div>`)
+      .join("")
+    : `<span class="cp-dialog-note">${esc(t(locale, "no values stored", "هیچ مقداری ذخیره نشده است"))}</span>`;
+  const list = rows.length
+    ? `<table class="cp-dialog-table" data-code-dictionary-list><thead><tr>
+        <th>${esc(t(locale, "Code ID", "شناسهٔ کد"))}</th>
+        <th>${esc(t(locale, "Name", "نام"))}</th>
+        <th>${esc(t(locale, "Scope", "دامنه"))}</th>
+        <th>${esc(t(locale, "Values", "مقادیر"))}</th>
+      </tr></thead><tbody>${rows.map((record) => `<tr data-code-row="${esc(record.codeId)}">
+        <td>${esc(record.codeId)}</td>
+        <td>${esc(record.name)}</td>
+        <td>${esc(record.subjectArea || "—")} / ${esc(record.scopeKind || "—")}</td>
+        <td>${valueCell(record)}</td>
+      </tr>`).join("")}</tbody></table>`
+    : `<p class="cp-dialog-note" data-code-dictionary-empty>${esc(state?.read
+      ? t(
+        locale,
+        `No ${kindEn} codes are stored in this project's dictionary yet. Define the first one below; this window lists what the project service returns and never shows a sample row.`,
+        `هنوز هیچ کد ${kindFa}‌ای در فرهنگ واژگان این پروژه ذخیره نشده است. نخستین کد را در فرم پایین تعریف کنید؛ این پنجره فقط آنچه سرویس پروژه برمی‌گرداند را فهرست می‌کند، نه نمونهٔ آزمایشی.`,
+      )
+      : t(
+        locale,
+        "The dictionary has not been read from the project service yet. Reload reads it again.",
+        "فرهنگ واژگان هنوز از سرویس پروژه خوانده نشده است. بارگذاری دوباره آن را می‌خواند.",
+      ))}</p>`;
+  const [refusalEn, refusalFa] = state?.refusal ? describeCodeDictionaryError(state.refusal.code) : ["", ""];
+  const notice = state?.storedCodeId
+    ? t(
+      locale,
+      `Stored the ${kindEn} code ${state.storedCodeId}. The dictionary read returned it, so it is listed above.`,
+      `کد ${kindFa} «${state.storedCodeId}» ذخیره شد؛ خواندن فرهنگ واژگان آن را برگرداند، پس در فهرست بالا است.`,
+    )
+    : null;
+  return shell(
+    locale,
+    name,
+    windowLabel,
+    `<input type="hidden" name="codeDictionaryArea" value="${esc(subjectArea)}">
+      ${list}
+      ${notice ? `<p class="cp-dialog-note" data-code-dictionary-notice role="status">${esc(notice)}</p>` : ""}
+      ${state?.refusal ? `<p class="cp-dialog-error" data-code-dictionary-refusal role="alert">${esc(t(locale, refusalEn, refusalFa))}</p>` : ""}
+      ${state?.error ? `<p class="cp-dialog-error" data-code-dictionary-error role="alert">${esc(t(locale, ...describeCodeDictionaryError(state.error)))}</p>` : ""}
+      <fieldset class="cp-dialog-group" data-code-dictionary-editor>
+        <legend>${esc(t(locale, `Add ${kindEn} code`, `افزودن کد ${kindFa}`))}</legend>
+        <label class="cp-dialog-row"><span>${esc(t(locale, "Code ID", "شناسهٔ کد"))}</span>
+          <input type="text" name="codeId" value="${esc(draft.codeId)}" placeholder="DISCIPLINE" autocomplete="off">
+        </label>
+        <label class="cp-dialog-row"><span>${esc(t(locale, "Name", "نام"))}</span>
+          <input type="text" name="name" value="${esc(draft.name)}" placeholder="${esc(t(locale, "Discipline", "رشتهٔ کاری"))}" autocomplete="off">
+        </label>
+        <label class="cp-dialog-row"><span>${esc(t(locale, "First value ID", "شناسهٔ نخستین مقدار"))}</span>
+          <input type="text" name="valueId" value="${esc(draft.valueId)}" placeholder="CW" autocomplete="off">
+        </label>
+        <label class="cp-dialog-row"><span>${esc(t(locale, "First value", "نخستین مقدار"))}</span>
+          <input type="text" name="value" value="${esc(draft.value)}" placeholder="${esc(t(locale, "Civil works", "کارهای عمرانی"))}" autocomplete="off">
+        </label>
+        <label class="cp-dialog-row"><span>${esc(t(locale, "Value description (optional)", "توضیح مقدار (اختیاری)"))}</span>
+          <input type="text" name="description" value="${esc(draft.description)}" autocomplete="off">
+        </label>
+        <div class="cp-dialog-buttons" data-dialog-apply>
+          <button type="submit" class="cp-dialog-primary" name="codeDictionaryAction" value="create"${state?.busy ? " disabled" : ""}>${esc(t(locale, "Add", "افزودن"))}</button>
+          <button type="submit" name="codeDictionaryAction" value="reload"${state?.busy ? " disabled" : ""}>${esc(t(locale, "Reload", "بارگذاری دوباره"))}</button>
+        </div>
+      </fieldset>
+      <p class="cp-dialog-note" data-code-dictionary-limits>${esc(t(
+        locale,
+        "Help's Project Code Definitions and Resource Code Definitions dialogs also carry Max Length, Shift Up/Down and Delete. This deployment stores a code as id, name, subject area, scope and values, and refuses to change a stored definition or remove one, so those controls are not drawn here: a dictionary row is created through the canonical POST /p6/codes and is otherwise read-only.",
+        "گفتگوهای Project Code Definitions و Resource Code Definitions در Help فیلدهای Max Length و دکمه‌های Shift Up/Down و Delete را هم دارند. این استقرار کد را با شناسه، نام، حوزهٔ موضوعی، دامنه و مقادیر ذخیره می‌کند و تغییر یا حذف تعریف ذخیره‌شده را نمی‌پذیرد، بنابراین آن کنترل‌ها اینجا کشیده نشده‌اند: سطر فرهنگ واژگان از راه POST /p6/codes ساخته می‌شود و جز آن فقط خواندنی است.",
+      ))}</p>
+      ${state?.busy ? `<p class="cp-dialog-note" data-code-dictionary-busy>${esc(t(locale, "Working…", "در حال کار…"))}</p>` : ""}`,
   );
 }
 
@@ -2950,6 +3243,118 @@ const CHART_BOX_FIELD_LABELS: Record<WbsChartBoxField, [string, string]> = {
  * change the displayed information, choose View, Chart Box Template, then an information
  * type" — the palette is the data the product has, never a list of names it cannot draw.
  */
+/**
+ * Tools > Monitor Thresholds. Help v26 engineering-v26 printed p.103 of 187 (corpus
+ * pages.txt:33364-33375) names five controls and this window renders exactly those: the choice
+ * between the original monitor windows and a new one, the From Date / To Date pair that only the
+ * new choice owns, and Monitor. Nothing else is claimed. The one addition is Reload, because the
+ * readout counts the project's thresholds and a stale count would misstate what Monitor would run.
+ *
+ * The date pair is disabled, not hidden, under the original-windows choice: Help's sentence makes
+ * them the new window's fields, and a reader that keeps their values under the other choice is the
+ * CB-37 class of defect, so `readMonitorThresholdsForm` clears them and this markup reflects the
+ * cleared draft rather than whatever the browser remembers.
+ *
+ * The result block states the ceiling in the user's terms. The shipped monitor contract takes no
+ * date arguments, so a new window describes the batch this client ran instead of an argument the
+ * server received; `windowCarriedToServer` in the stored result is the machine-visible fact the
+ * register row quotes for PARTIAL.
+ */
+export function monitorThresholdsDialogMarkup(optionsInput: DialogOptions): string {
+  const { locale } = optionsInput;
+  const state = optionsInput.monitorThresholds ?? null;
+  const draft = state?.draft ?? defaultMonitorThresholdsDraft();
+  const records = state?.records ?? null;
+  const busy = state?.busy === true;
+  const loading = records === null;
+  const split = records ? splitMonitorTargets(records) : null;
+  const isNew = draft.windowChoice === "new";
+  const radio = (value: "original" | "new", label: { en: string; fa: string }, help: { en: string; fa: string }): string =>
+    `<label class="cp-dialog-row" data-mt-choice="${value}"><span><input type="radio" name="${MONITOR_THRESHOLD_FORM_FIELDS.windowChoice}" value="${value}"${draft.windowChoice === value ? " checked" : ""}${busy ? " disabled" : ""} /> ${esc(t(locale, label.en, label.fa))}</span><span class="cp-dialog-note">${esc(t(locale, help.en, help.fa))}</span></label>`;
+  const dateField = (
+    marker: string,
+    name: string,
+    label: { en: string; fa: string },
+  ): string =>
+    `<label class="cp-dialog-row" data-mt-${marker}><span>${esc(t(locale, label.en, label.fa))}</span><input type="date" name="${name}" value="${esc(isNew ? (marker === "from" ? draft.fromDate : draft.toDate) : "")}"${isNew ? "" : " disabled"}${busy ? " disabled" : ""} /></label>`;
+  const source = split
+    ? t(
+        locale,
+        `${split.active.length} active and ${split.inactive.length} disabled thresholds in the open project.`,
+        `${split.active.length} آستانهٔ فعال و ${split.inactive.length} غیرفعال در پروژهٔ باز وجود دارد.`,
+      )
+    : t(locale, "Loading the project's thresholds…", "در حال خواندن آستانه‌های پروژه…");
+  const result = state?.result ?? null;
+  const outcomeRows = (result?.outcomes ?? [])
+    .map(
+      (row) =>
+        `<tr data-mt-outcome="${esc(row.thresholdId)}"><td>${esc(row.name)}</td><td>${row.ok ? esc(t(locale, "Monitored", "پایش شد")) : esc(t(locale, `Refused: ${row.code ?? "unknown"}`, `رد شد: ${row.code ?? "ناشناخته"}`))}</td><td>${row.run ? esc(row.run.level) : "—"}</td><td>${row.run?.generatedIssueId ? esc(row.run.generatedIssueId) : "—"}</td></tr>`,
+    )
+    .join("");
+  const resultBody = !result
+    ? ""
+    : `<fieldset class="cp-dialog-group" data-mt-result>
+        <legend>${esc(t(locale, "Last monitor run", "آخرین اجرای پایش"))}</legend>
+        <p class="cp-dialog-note" data-mt-tally>${esc(t(locale, `${result.monitored} monitored, ${result.failed} refused, ${result.refusedInactive} disabled and not monitored.`, `${result.monitored} پایش شد، ${result.failed} رد شد، ${result.refusedInactive} غیرفعال بودند و پایش نشد.`))}</p>
+        <p class="cp-dialog-note" data-mt-window>${result.window
+          ? esc(t(locale, `Window run: ${result.window.from} to ${result.window.to}.`, `پنجرهٔ اجرا: از ${result.window.from} تا ${result.window.to}.`))
+          : esc(t(locale, "Original threshold monitor windows.", "پنجره‌های پایش اصلی آستانه‌ها."))}</p>
+        ${result.windowCarriedToServer === false
+          ? `<p class="cp-dialog-note" data-mt-window-ceiling>${esc(t(locale, "The stored monitor contract records a run per threshold and takes no window argument, so the dates above describe this batch rather than a server-side range.", "قرارداد پایش ذخیره‌شده برای هر آستانه یک اجرا ثبت می‌کند و آرگومان پنجره نمی‌گیرد؛ بنابراین تاریخ‌های بالا این دسته را توصیف می‌کنند، نه یک بازه در کار."))}</p>`
+          : ""}
+        <p class="cp-dialog-note" data-mt-levels>${esc(t(locale, `Levels: ${result.levels.normal} normal, ${result.levels.warning} warning, ${result.levels.issue} issue, ${result.levels.unknown} unknown.`, `سطح‌ها: ${result.levels.normal} عادی، ${result.levels.warning} هشدار، ${result.levels.issue} مشکل، ${result.levels.unknown} نامعلوم.`))}</p>
+        ${outcomeRows
+          ? `<table class="cp-dialog-table" data-mt-outcome-table><thead><tr><th>${esc(t(locale, "Threshold", "آستانه"))}</th><th>${esc(t(locale, "Result", "نتیجه"))}</th><th>${esc(t(locale, "Level", "سطح"))}</th><th>${esc(t(locale, "Issue", "مشکل"))}</th></tr></thead><tbody>${outcomeRows}</tbody></table>`
+          : `<p class="cp-dialog-note" data-mt-outcome-empty>${esc(t(locale, "Nothing was monitored. No active threshold was found in the register.", "هیچ آستانه‌ای پایش نشد؛ دفتر هیچ آستانهٔ فعالی ندارد."))}</p>`}
+      </fieldset>`;
+  return shell(
+    locale,
+    "monitor-thresholds",
+    t(locale, "Monitor Thresholds", "پایش آستانه‌ها"),
+    `<p class="cp-dialog-note" data-mt-source>${esc(source)}</p>
+      ${state?.error ? `<p class="cp-dialog-error" data-mt-error>${esc(state.error)}</p>` : ""}
+      <fieldset class="cp-dialog-group" data-mt-window-choice${loading || busy ? " disabled" : ""}>
+        <legend>${esc(t(locale, "Threshold monitor window", "پنجرهٔ پایش آستانه"))}</legend>
+        ${radio("original", { en: "Use original threshold monitor windows", fa: "از پنجره‌های پایش اصلی آستانه‌ها استفاده کن" }, { en: "Choose to monitor all thresholds with their original monitor time windows.", fa: "همهٔ آستانه‌ها با پنجره‌های زمانی پایش اصلی خودشان پایش می‌شوند." })}
+        ${radio("new", { en: "Use new threshold monitor window", fa: "از پنجرهٔ پایش جدید آستانه‌ها استفاده کن" }, { en: "Choose to specify a new time window to monitor all thresholds.", fa: "یک بازهٔ زمانی جدید برای پایش همهٔ آستانه‌ها مشخص می‌کنی." })}
+        ${dateField("from", MONITOR_THRESHOLD_FORM_FIELDS.fromDate, { en: "From Date", fa: "از تاریخ" })}
+        ${dateField("to", MONITOR_THRESHOLD_FORM_FIELDS.toDate, { en: "To Date", fa: "تا تاریخ" })}
+      </fieldset>
+      <div class="cp-dialog-buttons">
+        <button type="submit" class="cp-dialog-primary" name="monitorThresholdsAction" value="monitor"${busy || loading ? " disabled" : ""}>${esc(t(locale, "Monitor", "پایش"))}</button>
+        <button type="submit" name="monitorThresholdsAction" value="reload"${busy ? " disabled" : ""}>${esc(t(locale, "Reload thresholds", "بازخوانی آستانه‌ها"))}</button>
+      </div>
+      ${state?.progress ? `<p class="cp-dialog-note" data-mt-progress>${esc(t(locale, `Monitoring ${state.progress.done} of ${state.progress.total}…`, `پایش ${state.progress.done} از ${state.progress.total}…`))}</p>` : ""}
+      ${resultBody}
+      ${busy ? `<p class="cp-dialog-note" data-mt-busy>${esc(t(locale, "Working…", "در حال کار…"))}</p>` : ""}`,
+  );
+}
+/**
+ * Help's dialog box lists From Date and To Date under "Use new threshold monitor window:"
+ * (pages.txt:33364-33375), so the radio has to enable them where it is clicked; inputs that only
+ * wake up after a button press read as a dead control. The stored draft still folds on submit, as
+ * every dialog family does, and that is what decides what a batch runs - this paints only the
+ * enable state Help describes. Going back to "original" clears both fields here because
+ * readMonitorThresholdsForm drops them in the same situation, so what is painted and what is
+ * stored cannot disagree: the CB-37 class of defect is a remembered value the dialog still shows
+ * after the state has stopped holding it, and that is exactly what a one-sided clear would create.
+ * The radios are inside the fieldset the markup disables while a batch runs, so a change event
+ * cannot reach this mid-write and re-enable anything the render just disabled.
+ */
+export function syncMonitorThresholdsWindow(dialog: HTMLElement): void {
+  const choice = dialog.querySelector<HTMLInputElement>(
+    `input[name="${MONITOR_THRESHOLD_FORM_FIELDS.windowChoice}"]:checked`,
+  )?.value;
+  const isNew = choice === "new";
+  for (const name of [MONITOR_THRESHOLD_FORM_FIELDS.fromDate, MONITOR_THRESHOLD_FORM_FIELDS.toDate]) {
+    const input = dialog.querySelector<HTMLInputElement>(`input[name="${name}"]`);
+    if (!input) return;
+    input.disabled = !isNew;
+    input.setAttribute("aria-disabled", String(!isNew));
+    if (!isNew) input.value = "";
+  }
+}
+
 export function chartBoxTemplateDialogMarkup(optionsInput: DialogOptions): string {
   const { locale } = optionsInput;
   const wbs = optionsInput.presentation.wbs;
@@ -3538,7 +3943,10 @@ export function renderLayoutDialogs(optionsInput: DialogOptions): string {
     reportWizardDialogMarkup(optionsInput),
     reportGroupsDialogMarkup(optionsInput),
     reportBatchesDialogMarkup(optionsInput),
+    codeDictionaryDialogMarkup(optionsInput, "resource-codes"),
+    codeDictionaryDialogMarkup(optionsInput, "project-codes"),
     levelResourcesDialogMarkup(optionsInput),
+    monitorThresholdsDialogMarkup(optionsInput),
     summarizeDialogMarkup(optionsInput),
     publishAnnouncementDialogMarkup(optionsInput),
     publishActivityLayoutsDialogMarkup(optionsInput),

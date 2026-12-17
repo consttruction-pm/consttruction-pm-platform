@@ -150,8 +150,11 @@ def is_engineering_path(path: str) -> bool:
 _PROJECT_PREFIX = "/api/projects/"
 
 # Route families that carry mutations beside the /p6 namespace on the project
-# path; their privileges are still project-scope boxes of Chapter 8.
-_BESIDE_P6 = frozenset({"risks", "documents", "thresholds"})
+# path; their privileges are still project-scope boxes of Chapter 8. The external-
+# application dictionary is beside /p6 too, but its box is decided per path segment
+# (Ch.14 gives it a global and a project owner), so only the write methods of that
+# family are swept in here and the scope split happens in :func:`route_privilege`.
+_BESIDE_P6 = frozenset({"risks", "documents", "thresholds", "external-applications"})
 
 # The coarse grant an un-assigned account needs to keep working. Every guarded
 # route writes, so project.write is the honest equivalent of the pre-matrix
@@ -297,6 +300,16 @@ _V26_PAGES: dict[str, int] = {
     # Usage Spreadsheet using P6 Professional", read out of the same committed chunk
     # alongside "Add/Edit Activities Except Relationships" (footer "Page 38 of 49").
     "project.edit_future_periods": 492,
+    # Ch.12's definitions block carries the two boxes Ch.14's Tools windows are built
+    # from. p.485: "Administer Global External Applications option … enable users to
+    # create, modify, and remove entries in the list of global external applications in
+    # P6 Professional". p.489: "Administer Project External Applications option … enable
+    # users to modify entries in the External Applications feature in P6 Professional" --
+    # narrower wording than the global box, which the register documents as divergence
+    # D3 rather than answering by inventing a third box. Both labels are re-read from the
+    # committed text by the paired test.
+    "global.administer_global_external_applications": 485,
+    "project.administer_project_external_applications": 489,
 }
 
 WRITE_METHODS = ("POST", "PUT", "PATCH", "DELETE")
@@ -573,6 +586,19 @@ GATE_RULES: tuple[_Rule, ...] = (
         "project.apply_actuals",
         "POST|PUT|PATCH|DELETE /api/projects/<id>/p6/update-progress[/…]",
     ),
+    # TOOLS-003: Tools > Launching External Applications (Ch.11) is a dictionary with two
+    # owners (Ch.14), so one route family answers to two boxes. The declared key is the
+    # global one -- p.485 owns the tenant-wide list -- and :func:`route_privilege` falls to
+    # the project box, p.489, when the path's first segment is exactly "project". The menu
+    # and the resolve payload are reads, so they stay on the coarse policy: Ch.11 lets any
+    # user launch a tool the administrator defined for them.
+    _rule(
+        "external-applications",
+        WRITE_METHODS,
+        "global.administer_global_external_applications",
+        "POST|PUT|PATCH|DELETE /api/projects/<id>/external-applications[/…] "
+        "(/project/… falls to project.administer_project_external_applications)",
+    ),
 )
 
 
@@ -658,6 +684,13 @@ def route_privilege(
                     if _exchange_replaces(body)
                     else "project.add_edit_activities_except_relationships"
                 )
+        if namespace == "external-applications":
+            # Chapter 14 gives the dictionary two administrators, so the path decides which
+            # box a write spends. The segment has to *be* "project", not merely start with
+            # it: Ch.11 lets the administrator name a tool anything ("Each node must have a
+            # unique name"), so a global entry called project-sync still belongs to p.485.
+            if rest and rest[0] == "project":
+                key = "project.administer_project_external_applications"
         if namespace == "global-change-definitions":
             # A specification the caller keeps to themselves is exercised by the run
             # box (p.491) alone; one published to everybody is what the global box is

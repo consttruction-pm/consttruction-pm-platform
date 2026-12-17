@@ -36,6 +36,76 @@ export type SummarizeScope = "open_projects" | "all_projects";
 export const SUMMARIZE_SCOPES: readonly SummarizeScope[] = ["open_projects", "all_projects"];
 
 /**
+ * The two modes the 'Select summarization periods' section can mark (ch. 11 printed p. 9 of 31,
+ * ch. 14 printed p. 108 of 187). The server sends these keys in `summarize_periods.modes` and in
+ * the run answer's `period_modes_*` lists, so the dialog labels them here rather than naming a
+ * mode the page does not print.
+ */
+export const SUMMARIZE_PERIOD_MODE_LABELS: Record<string, { en: string; fa: string }> = {
+  calendar: { en: "By calendar", fa: "بر اساس تقویم" },
+  financial: { en: "By financial period", fa: "بر اساس دورهٔ مالی" },
+};
+
+/**
+ * The stable note codes `summarize.py` attaches to a run (`SUMMARIZE_NOTE_*`), each said in the
+ * printed page's own terms. Ch. 11 printed p. 10 gives the first, second and third bullets; the
+ * fourth is the engine's own statement that the project has no timephased assignment rows, which
+ * is why no spread exists to store.
+ */
+export const SUMMARIZE_PERIOD_NOTE_TEXT: Record<string, { en: string; fa: string }> = {
+  "both-summarization-period-options-cleared": {
+    en: "Neither 'By calendar' nor 'By financial period' is marked on the Options tab, so this run stored no resource spreads; the rollup itself is still saved.",
+    fa: "هیچ‌یک از دو گزینهٔ «بر اساس تقویم» و «بر اساس دورهٔ مالی» در تب Options علامت ندارد، پس این اجرا هیچ spread منابعی ذخیره نکرد؛ خودِ جمع‌بندی همچنان ذخیره شد.",
+  },
+  "financial-periods-not-defined": {
+    en: "'By financial period' is marked but no financial period calendars are defined, so data was not summarized by financial period (ch. 11 p. 10).",
+    fa: "گزینهٔ «بر اساس دورهٔ مالی» علامت دارد ولی هیچ تقویم دورهٔ مالی تعریف نشده است، پس داده به تفکیک دورهٔ مالی خلاصه نشد (باب ۱۱، ص ۱۰).",
+  },
+  "financial-periods-out-of-range": {
+    en: "Some summarized days fall outside the stored financial periods, so they were left out of the financial spreads; create periods that span the project's dates (ch. 11 p. 9).",
+    fa: "برخی روزهای خلاصه‌شده بیرون از دوره‌های مالی ذخیره‌شده می‌افتند، پس در spreadهای مالی نگنجیدند؛ دوره‌هایی بپوشانندهٔ تاریخ‌های پروژه بسازید (باب ۱۱، ص ۹).",
+  },
+  "no-timephased-assignment-rows": {
+    en: "The project has no timephased assignment rows, so there was nothing to spread over any period.",
+    fa: "پروژه هیچ ردیف زمان‌بندی‌شدهٔ انتساب منبع ندارد، پس چیزی برای پخش کردن روی هیچ دوره وجود نداشت.",
+  },
+};
+
+/**
+ * The stored section as the summarize contract publishes it. `labels` and `intervals` are the
+ * server's own field captions and interval vocabulary, so the dialog prints ch. 14's words instead
+ * of a client copy; `read` says whether the row could be read at all, which decides whether the
+ * four values below are the administrator's marks or the shipped defaults.
+ */
+/**
+ * The register's two subject kinds and four metrics (`PERIOD_SUBJECT_KINDS`, `SPREAD_METRICS`) in
+ * the words the dialog prints. Both lists are storage vocabularies, so the caption belongs here and
+ * an unlisted value passes through rather than being renamed to the nearest known one.
+ */
+export const SUMMARIZE_SUBJECT_KIND_LABELS: Record<string, { en: string; fa: string }> = {
+  wbs: { en: "WBS", fa: "WBS" },
+  resource: { en: "Resource", fa: "منبع" },
+};
+
+export const SUMMARIZE_SPREAD_METRIC_LABELS: Record<string, { en: string; fa: string }> = {
+  units: { en: "Units", fa: "واحدها" },
+  cost: { en: "Cost", fa: "هزینه" },
+  remaining_units: { en: "Remaining Units", fa: "واحدهای باقیمانده" },
+  remaining_cost: { en: "Remaining Cost", fa: "هزینهٔ باقیمانده" },
+};
+
+export type SummarizePeriodsView = {
+  byCalendar: boolean;
+  byFinancialPeriod: boolean;
+  wbsInterval: string;
+  resourceInterval: string;
+  modes: string[];
+  labels: Record<string, string>;
+  intervals: string[];
+  read: boolean;
+};
+
+/**
  * One stored rollup row, exactly as `summarize_persistence.list_rows` answers it
  * (`wbs_id, level, units, actual_units, remaining_units, planned_cost,
  * actual_cost, remaining_cost, currency, currency_mixed,
@@ -91,6 +161,17 @@ export type SummarizeProjectRow = {
   rowsWritten: number | null;
   error: string | null;
   rollup: SummarizeRollupRow[];
+  /**
+   * What the run did with the 'Select summarization periods' section. A catalogue row has no run
+   * behind it, so every field is null or empty there; `periodsRead` false is the server's own
+   * statement that it could not read the administrator's row and therefore stored no spreads.
+   */
+  spreadsWritten: number | null;
+  periodsRead: boolean | null;
+  modesSelected: string[];
+  modesApplied: string[];
+  modesReplaced: string[];
+  notes: string[];
 };
 
 /** One `SUMMARIZE_FIELDS` entry: a Help behaviour and whether this engine applies it. */
@@ -106,6 +187,25 @@ export type SummarizeUnsupportedField = {
   helpName: string;
   field: string;
   reason: string;
+};
+
+/**
+ * One stored spread bucket, exactly as `summarize_persistence.list_periods` answers it: the mode
+ * that wrote it (`calendar` or `financial`, ch. 11 printed p. 10), the subject it summarises, the
+ * period it covers, one metric of `SPREAD_METRICS`, and the stamp of the run that filed it.
+ */
+export type SummarizeSpreadRow = {
+  mode: string;
+  subjectKind: string | null;
+  subjectId: string | null;
+  periodKey: string | null;
+  interval: string | null;
+  periodStart: string | null;
+  periodEnd: string | null;
+  metric: string;
+  value: string | null;
+  currency: string | null;
+  summarizedAt: string | null;
 };
 
 export type SummarizeCatalogue = {
@@ -128,6 +228,18 @@ export type SummarizeCatalogue = {
   projects: SummarizeProjectRow[];
   fields: SummarizeCatalogueField[];
   unsupported: SummarizeUnsupportedField[];
+  /**
+   * The stored 'Select summarization periods' section the run obeys, or null when the deployment
+   * answered no section at all. Read-only here: the marks belong to Admin, Preferences, Options.
+   */
+  periods: SummarizePeriodsView | null;
+  /**
+   * The stored resource spreads the catalogue read bounded by `PERIOD_VIEW_LIMIT`, plus the
+   * register's own statement that it cut the list. These rows are the visible half of ch. 11
+   * printed p. 10: a marked run leaves buckets behind, a cleared one leaves them standing.
+   */
+  spreads: SummarizeSpreadRow[];
+  spreadsTruncated: boolean;
 };
 
 /** A stable code from the run answer's `errors` list. */
@@ -276,8 +388,94 @@ function projectRow(item: Record<string, unknown>): SummarizeProjectRow {
     recordRevision: asIntOrNull(item.record_revision),
     rowsWritten: asIntOrNull(item.rows_written),
     error: asStringOrNull(item.error),
+    // The period outcome of the run (summarize.py's per-project result). Absent keys stay null or
+    // empty so a catalogue row cannot be read as a run that stored nothing.
+    spreadsWritten: asIntOrNull(item.spreads_written),
+    periodsRead: typeof item.summarize_periods_read === "boolean" ? item.summarize_periods_read : null,
+    modesSelected: asStringList(item.period_modes_selected),
+    modesApplied: asStringList(item.period_modes_applied),
+    modesReplaced: asStringList(item.period_modes_replaced),
+    notes: asStringList(item.period_notes),
     rollup: rollupRaw.filter(isRecord).map(rollupRow),
   };
+}
+
+/** Strings only: a mode list the server did not send as strings is no list at all. */
+function asStringList(value: unknown): string[] {
+  return Array.isArray(value)
+    ? value.filter((item) => typeof item === "string").map((item) => String(item))
+    : [];
+}
+
+function asBooleanOrNull(value: unknown): boolean | null {
+  return typeof value === "boolean" ? value : null;
+}
+
+/**
+ * The catalogue's `summarize_periods` block. Absent is reported as null rather than as defaults:
+ * the dialog has to distinguish "this deployment stores no section" from "the administrator left
+ * the section at the printed marks", because ch. 11 printed p. 10 makes the marks the reason a run
+ * did or did not store spreads.
+ */
+export function parseSummarizePeriodsView(value: unknown): SummarizePeriodsView | null {
+  if (!isRecord(value)) return null;
+  const labels: Record<string, string> = {};
+  if (isRecord(value.labels)) {
+    for (const [key, label] of Object.entries(value.labels)) {
+      if (typeof label === "string") labels[key] = label;
+    }
+  }
+  return {
+    byCalendar: value.by_calendar === true,
+    byFinancialPeriod: value.by_financial_period === true,
+    wbsInterval: typeof value.wbs_interval === "string" ? value.wbs_interval : "",
+    resourceInterval:
+      typeof value.resource_interval === "string" ? value.resource_interval : "",
+    modes: asStringList(value.modes),
+    labels,
+    intervals: asStringList(value.intervals),
+    // A section published before the `read` flag existed was always readable.
+    read: value.read === undefined ? true : value.read === true,
+  };
+}
+
+/**
+ * One project's period outcome from a run answer, in the words the printed page uses. Returns null
+ * when the row carries no run behind it (a catalogue row) so the caller can leave the cell out
+ * rather than claim "0 spreads" for a project that was never summarized.
+ */
+export function summarizePeriodOutcome(
+  row: SummarizeProjectRow,
+): { en: string; fa: string } | null {
+  // A catalogue row has no run behind it; only the run answer fills these fields.
+  if (row.spreadsWritten === null && row.modesSelected.length === 0) return null;
+  const named = (modes: string[]) =>
+    modes.map((mode) => SUMMARIZE_PERIOD_MODE_LABELS[mode] ?? { en: mode, fa: mode });
+  const applied = named(row.modesApplied);
+  const replaced = named(row.modesReplaced);
+  const join = (items: Array<{ en: string; fa: string }>, sep: string) => ({
+    en: items.map((item) => item.en).join(sep),
+    fa: items.map((item) => item.fa).join(sep),
+  });
+  const none = { en: "nothing", fa: "هیچ" };
+  const appliedText = applied.length ? join(applied, ", ") : none;
+  const replacedText = replaced.length ? join(replaced, ", ") : none;
+  return {
+    en: `Periods stored for: ${appliedText.en}. Overwritten: ${replacedText.en}. Spread rows: ${row.spreadsWritten ?? 0}.`,
+    fa: `دوره‌های ذخیره‌شده: ${appliedText.fa}. بازنویسی‌شده: ${replacedText.fa}. ردیف‌های spread: ${row.spreadsWritten ?? 0}.`,
+  };
+}
+
+/**
+ * The run's own notes, said in the printed page's words. Unknown codes are passed through rather
+ * than dropped: a code the dialog has no sentence for is still a fact the register reported, and
+ * silently hiding it would leave the run looking cleaner than it was.
+ */
+export function summarizePeriodNotes(row: SummarizeProjectRow): Array<{ en: string; fa: string }> {
+  return row.notes.map((code) => ({
+    en: SUMMARIZE_PERIOD_NOTE_TEXT[code]?.en ?? code,
+    fa: SUMMARIZE_PERIOD_NOTE_TEXT[code]?.fa ?? code,
+  }));
 }
 
 function fieldRows(items: unknown): SummarizeCatalogueField[] {
@@ -360,6 +558,35 @@ export function parseSummarizeCatalogue(raw: unknown): SummarizeCatalogue {
     projects: projectsRaw.filter(isRecord).map(projectRow),
     fields,
     unsupported: unsupportedRows(raw.unsupported, fields),
+    periods: parseSummarizePeriodsView(raw.summarize_periods),
+    spreads: (Array.isArray(raw.spreads) ? raw.spreads : []).filter(isRecord).map(spreadRow),
+    spreadsTruncated: raw.spreads_truncated === true,
+  };
+}
+
+/**
+ * One `project_summary_periods` row. The register stores a bucket's value as text and its interval
+ * only for a calendar row — a financial row's width belongs to the Financial Periods dictionary —
+ * so an absent interval stays null rather than becoming the other mode's.
+ */
+function spreadRow(item: Record<string, unknown>): SummarizeSpreadRow {
+  return {
+    mode: typeof item.mode === "string" ? item.mode : "",
+    subjectKind: asStringOrNull(item.subject_kind),
+    subjectId: asStringOrNull(item.subject_id),
+    periodKey: asStringOrNull(item.period_key),
+    interval: asStringOrNull(item.interval),
+    periodStart: asStringOrNull(item.period_start),
+    periodEnd: asStringOrNull(item.period_end),
+    metric: typeof item.metric === "string" ? item.metric : "",
+    value:
+      typeof item.value === "string"
+        ? item.value
+        : typeof item.value === "number"
+          ? String(item.value)
+          : null,
+    currency: asStringOrNull(item.currency),
+    summarizedAt: asStringOrNull(item.summarized_at),
   };
 }
 
@@ -414,6 +641,34 @@ export function defaultSummarizeState(scope?: SummarizeScope | null): SummarizeD
     result: null,
     runError: null,
   };
+}
+
+/**
+ * The state a *read* of the summarize catalogue leaves behind.
+ *
+ * Same split as Level Resources: Help's Summarize row (pages.txt:3729) and its `Alt-T,Z`
+ * binding (:2179) document a dialog the operator configures and runs, so the draft's choices
+ * stay - the shell's own `close` handler keeps them for the next open on purpose - while
+ * `result` and `runError` are the outcome of one particular roll-up. Reopening the window after
+ * that run belongs to an earlier visit must not show its numbers as the current answer.
+ */
+export function summarizeReadResult(
+  previous: SummarizeDialogState,
+  requestedScope: SummarizeScope,
+  outcome: { ok: true; catalogue: SummarizeCatalogue | null } | { ok: false; error: string },
+): SummarizeDialogState {
+  const cleared = { ...previous, result: null, runError: null, busy: false };
+  return outcome.ok
+    ? {
+        ...cleared,
+        catalogue: outcome.catalogue,
+        // A first read prefills the ceiling from the register's own stored state; a reload keeps
+        // what the user typed.
+        draft: previous.loaded ? previous.draft : defaultSummarizeDraft(outcome.catalogue, requestedScope),
+        loaded: true,
+        error: null,
+      }
+    : { ...cleared, loaded: false, error: outcome.error };
 }
 
 /** Read the dialog's three controls over the previous draft. */

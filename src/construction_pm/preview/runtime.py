@@ -38,6 +38,19 @@ from construction_pm.ai_action_read_tools import (
     ResourceLevelingReadDependencies,
     WBSReadDependencies,
 )
+from construction_pm.ai_action_scenario_tools import (
+    ScenarioSimulationDependencies,
+)
+from construction_pm.field_operations import (
+    FieldOperationService,
+    SQLiteFieldOperationRepository,
+)
+from construction_pm.change_claim_api import ChangeClaimAPI
+from construction_pm.change_claims import (
+    ChangeClaimService,
+    SQLiteChangeClaimRepository,
+)
+from construction_pm.field_operations_api import FieldOperationAPI
 from construction_pm.ai_action_data_date_tools import (
     DataDateReadDependencies,
     DataDateUpdateDependencies,
@@ -51,6 +64,13 @@ from construction_pm.ai_action_global_change_tools import (
     GlobalChangeReadDependencies,
 )
 from construction_pm.ai_action_management_report_tools import ManagementReportDependencies
+from construction_pm.ai_action_compliance_tools import (
+    build_compliance_dependencies,
+)
+from construction_pm.ai_action_risk_tools import build_risk_dependencies
+from construction_pm.ai_action_coaching_tools import build_coaching_dependencies
+from construction_pm.ai_action_bid_tools import build_bid_dependencies
+from construction_pm.ai_action_team_tools import build_team_dependencies
 from construction_pm.ai_action_report_intelligence_tools import ReportToolDependencies
 from construction_pm.ai_action_project_plan_tools import build_project_plan_create_tool
 from construction_pm.ai_action_boundary import AIActionApprovalPolicy
@@ -210,6 +230,13 @@ from construction_pm.document_retention import (
     DocumentRetentionService,
     SQLiteDocumentRetentionStore,
 )
+from construction_pm.external_application_api import (
+    ExternalApplicationAPI,
+    ExternalApplicationService,
+)
+from construction_pm.external_application_persistence import (
+    SQLiteExternalApplicationStore,
+)
 from construction_pm.document_scan import ReferenceDocumentScanner
 from construction_pm.document_storage import LocalDocumentStorage
 from construction_pm.administration_api import AdministrationAPI
@@ -249,6 +276,7 @@ from construction_pm.cost_persistence import CostStore, SQLiteCostStore
 from construction_pm.risk_api import RiskAPI
 from construction_pm.risk_application import RiskApplicationService
 from construction_pm.risk_persistence import SQLiteRiskStore
+from construction_pm.coaching_persistence import SQLiteCoachingSessionStore
 from construction_pm.report_application import (
     AuthoritativeReportDataset,
     ReportApplicationService,
@@ -591,6 +619,8 @@ class PreviewRepositories:
     document_content: SQLiteDocumentContentRepository
     document_ocr: SQLiteDocumentOcrRepository
     document_retention: SQLiteDocumentRetentionStore
+    # Ch.11's Tools dictionary, stored per scope the way Ch.14 owns it in two boxes.
+    external_applications: SQLiteExternalApplicationStore
     budget: SQLiteBudgetStore
     cost: CostStore
     thresholds: SQLiteThresholdStore
@@ -710,6 +740,11 @@ class PreviewRepositories:
         document_ocr.initialize()
         document_retention = SQLiteDocumentRetentionStore(connection)
         document_retention.initialize()
+        # Help v26 Ch.11 turns Tools > Launching External Applications into a stored
+        # dictionary; the table is created here so the preview and the tests both exercise
+        # the same schema the deployed Postgres migration carries.
+        external_applications = SQLiteExternalApplicationStore(connection)
+        external_applications.initialize()
         budget = SQLiteBudgetStore(connection)
         budget.initialize()
         # One expense register. The editable Cost API, cash flow and Earned
@@ -834,6 +869,7 @@ class PreviewRepositories:
             document_content=document_content,
             document_ocr=document_ocr,
             document_retention=document_retention,
+            external_applications=external_applications,
             budget=budget,
             cost=cost,
             thresholds=thresholds,
@@ -1759,6 +1795,30 @@ class PreviewWorkspaceReadProvider:
         return provider.read(scope, auth_context=auth_context)
 
 
+def mounted_ai_assistant_orchestrator(app: object) -> object | None:
+    """Follows the transport wrappers down to the assistant surface the composition mounted.
+
+    The preview stack layers the WSGI app several times, so a flat attribute read reports an
+    unmounted surface for a composition that did mount it. Only wrapper links are followed and
+    each node is visited once, so a cycle cannot spin here.
+    """
+    pending: list[object] = [app]
+    seen: set[int] = set()
+    while pending and len(seen) < 64:
+        node = pending.pop(0)
+        if node is None or id(node) in seen:
+            continue
+        seen.add(id(node))
+        routes = getattr(node, "_routes", None)
+        if routes is not None and hasattr(routes, "_ai_assistant_orchestrator"):
+            return getattr(routes, "_ai_assistant_orchestrator")
+        for attr in ("_app", "app"):
+            inner = getattr(node, attr, None)
+            if inner is not None and inner is not node:
+                pending.append(inner)
+    return None
+
+
 class PreviewAIPermissionAdapter:
     """Default-deny preview grant adapter bound to an active server-side session."""
 
@@ -1779,6 +1839,13 @@ class PreviewAIPermissionAdapter:
         project = self.store.get_for_user(proposal.tenant_id, proposal.project_id, subject_id)
         if project is None or str(project.revision) != proposal.project_revision_id:
             return False
+        if proposal.action == "read" and not proposal.requires_human_approval:
+            # ``action`` and ``requires_human_approval`` are copied from the registered
+            # tool definition, never from the caller, so this branch can only admit a tool
+            # that declares itself a read. The read still runs through the same role-based
+            # authorization the panel's own REST reads use: the adapter decides whether the
+            # subject may ask, the application service decides what that subject may see.
+            return True
         if proposal.action != "create" or not proposal.requires_human_approval:
             return False
         if proposal.tool_name == "activity.create":
@@ -1803,6 +1870,10 @@ class PreviewRuntime:
     clock: PreviewClock
     ai_assistant_enabled: bool = False
     ai_actions_enabled: bool = False
+    # Whether the mounted routes actually hold an assistant turn orchestrator. Read back
+    # from the composition, because the environment flag alone cannot tell a refused
+    # mount from a successful one.
+    ai_assistant_turn_composed: bool = False
     ai_tool_names: tuple[str, ...] = ()
     # The definitions the composition actually handed the runtime, not a copy of
     # the factory list: a tool built but never registered is invisible here too.
@@ -1854,7 +1925,10 @@ class PreviewRuntime:
             "assistant": {
                 "enabled": self.ai_assistant_enabled,
                 "actions_enabled": self.ai_actions_enabled,
-                "provider_configured": self.ai_assistant_enabled,
+                "turn_surface_composed": self.ai_assistant_turn_composed,
+                # The native turn surface is provider-free, so it was never the same fact as
+                # a configured chat provider. Reporting the environment flag twice let the
+                # panel read "provider configured" while no provider client exists here.
                 "provider_environment_complete": all(
                     os.environ.get(key, "").strip()
                     for key in ("CUBI_AI_API_KEY", "CUBI_AI_BASE_URL", "CUBI_AI_MODEL")
@@ -2038,13 +2112,22 @@ def open_preview_runtime(
     workspace_v2_service = WorkspaceControlRoomReadService(
         canonical_workspace_provider, policy
     )
+    # Named because the bid tools read the identical register the P0 HTTP surface serves:
+    # an RFQ issued through that API is what the assistant compares, not a second copy.
+    backend_p0_repository = InMemoryBackendP0Repository()
     backend_api = BackendP0API(
         BackendP0ApplicationService(
-            repository=InMemoryBackendP0Repository(),
+            repository=backend_p0_repository,
             transaction_manager=repositories.transaction_manager,
             authorization_policy=policy,
         ),
         workspace_read_service=workspace_service,
+    )
+    # One administration service for both surfaces: the Admin, Currencies window and the
+    # bid tools must report the same base currency and the same rates, and the bid tools
+    # hand this service the grant the Gateway already checked.
+    administration_service = AdministrationApplicationService(
+        repositories.administration, policy, repositories.transaction_manager
     )
 
     publisher = AuthoritativeScheduleSnapshotPublisher(
@@ -2252,6 +2335,82 @@ def open_preview_runtime(
     ai_action_runtime = None
     ai_tool_names: tuple[str, ...] = ()
     ai_action_tools: tuple[AIActionToolDefinition, ...] = ()
+    # The same append-only central audit register production uses, on the
+    # preview's SQLite connection. Project, activity and baseline writes record
+    # here and the Administration "Audit History" tab reads it back. Built at
+    # function scope because the scenario services below and the AI action tools
+    # both record through it, and the scenario routes run whether or not the
+    # assistant is enabled.
+    central_audit_store = SQLiteCentralAuditStore(connection)
+    central_audit_api = CentralAuditAPI(central_audit_store, policy)
+    central_audit_recorder = CentralAuditRecorder(central_audit_store)
+    from construction_pm.scenario_api import ScenarioService
+    from construction_pm.scenario_diff import ScenarioDifferenceService
+    from construction_pm.scenario_merge import ScenarioMergeService
+    from construction_pm.scenario_repository import SQLiteScenarioRepository
+
+    scenario_store = SQLiteScenarioRepository(connection)
+    scenario_service = ScenarioService(
+        lifecycle=lifecycle_api,
+        scenarios=scenario_store,
+        wbs=repositories.wbs,
+        activities=repositories.activities,
+        relationships=repositories.relationships,
+        baselines=repositories.baselines,
+        baseline_activities=repositories.baseline_activities,
+        baseline_role_assignments=repositories.baseline_assignments,
+        clock=PreviewClock().now,
+        audit=central_audit_recorder,
+    )
+    scenario_differences = ScenarioDifferenceService(
+        scenarios=scenario_store,
+        lifecycle=lifecycle_api,
+        wbs=repositories.wbs,
+        activities=repositories.activities,
+        relationships=repositories.relationships,
+        clock=PreviewClock().now,
+        audit=central_audit_recorder,
+    )
+    change_claim_repository = SQLiteChangeClaimRepository(connection)
+    change_claim_api = ChangeClaimAPI(
+        service=ChangeClaimService(change_claim_repository),
+        repository=change_claim_repository,
+        authorization=policy,
+    )
+    field_operation_repository = SQLiteFieldOperationRepository(connection)
+    field_operations_api = FieldOperationAPI(
+        service=FieldOperationService(field_operation_repository),
+        repository=field_operation_repository,
+        authorization=policy,
+    )
+    calendar_assignment_api = P6CalendarAssignmentAPI(
+        assignment_repository=repositories.calendar_assignments,
+        calendar_repository=repositories.calendars,
+        snapshot_repository=repositories.calendar_snapshots,
+        activity_repository=repositories.activities,
+        authorization_policy=policy,
+        # The AI runtime owns the execution transaction; the
+        # assignment repository commits only on its own.
+        transaction_manager=None,
+    )
+    # Composed outside the assistant gate because the platform's own Finance windows use these
+    # services whether or not AI actions are switched on. The risk tools read the same summaries
+    # so a candidate about an overrun cites the figure the engineer sees, instead of a second
+    # computation over the tables.
+    budget_api = BudgetAPI(
+        BudgetApplicationService(
+            repositories.budget,
+            policy,
+            repositories.transaction_manager,
+        )
+    )
+    cost_api = CostAPI(
+        CostApplicationService(
+            repositories.cost,
+            policy,
+            repositories.transaction_manager,
+        )
+    )
     if ai_actions_enabled:
         action_store = SQLiteAIActionRuntimeStore(connection)
         idempotency_store = SQLiteAIActionExecutionIdempotencyStore(connection)
@@ -2296,6 +2455,53 @@ def open_preview_runtime(
             store=global_change_store,
             revisions=ActivityMasterProjectRevisionSource(connection),
         )
+        # One checker service and one risk store for both surfaces: the assistant's compliance
+        # run lands in the same register the Project Checker dialog writes, and the risk
+        # candidates cite that stored run instead of starting one of their own.
+        ai_compliance_dependencies = build_compliance_dependencies(
+            connection=connection,
+            authorization_policy=policy,
+            project_access=project_access,
+        )
+        ai_risk_dependencies = build_risk_dependencies(
+            risk_store=repositories.risks,
+            transaction_manager=repositories.transaction_manager,
+            authorization_policy=policy,
+            project_access=project_access,
+            checker=ai_compliance_dependencies.checker,
+            budget_api=budget_api,
+            cost_api=cost_api,
+        )
+        # Coaching runs its pre-flight over the immutable reference bundle and appends only the
+        # coach's own journal, on this connection, so the session the answer cites is the one a
+        # read-back finds.
+        ai_coaching_dependencies = build_coaching_dependencies(
+            session_store=SQLiteCoachingSessionStore(connection),
+            authorization_policy=policy,
+            project_access=project_access,
+        )
+        # Bids read the procurement records the P0 surface holds and the currency rows the
+        # Administration window saves, through the one policy this runtime authorizes with:
+        # the comparison is over the engineer's own figures or it reports what is missing.
+        ai_bid_dependencies = build_bid_dependencies(
+            repository=backend_p0_repository,
+            administration=administration_service,
+            authorization_policy=policy,
+            project_access=project_access,
+        )
+        # The task register the coordination tools read is the same connection and table the
+        # Enterprise Task HTTP boundary below serves, so a brief and a window edit cannot disagree
+        # about a status. The constructor holds the connection without running a statement and
+        # initialize() is idempotent, which is what lets this surface compose here where the
+        # SQLite-only registers could not.
+        task_repository = SQLiteEnterpriseTaskRepository(connection)
+        task_repository.initialize()
+        ai_team_dependencies = build_team_dependencies(
+            tasks=task_repository,
+            authorization_policy=policy,
+            project_access=project_access,
+            clock=PreviewClock().now,
+        )
         ai_action_runtime = AIActionRuntime(
             store=action_store,
             permission_adapter=permission_adapter,
@@ -2321,22 +2527,34 @@ def open_preview_runtime(
                         resource_repository=repositories.resources,
                         authorization_policy=policy,
                     ),
-                    calendar_assignment=P6CalendarAssignmentAPI(
-                        assignment_repository=repositories.calendar_assignments,
-                        calendar_repository=repositories.calendars,
-                        snapshot_repository=repositories.calendar_snapshots,
-                        activity_repository=repositories.activities,
-                        authorization_policy=policy,
-                        # The AI runtime owns the execution transaction; the
-                        # assignment repository commits only on its own.
-                        transaction_manager=None,
-                    ),
+                    calendar_assignment=calendar_assignment_api,
                     earned_value_read=EarnedValueReadDependencies(
                         earned_value_read_api=earned_value_read_api,
                         baseline_repository=repositories.baselines,
                         baseline_activity_repository=repositories.baseline_activities,
                     ),
                     schedule_facts=facts_provider,
+                    field_operations=field_operations_api,
+                    change_claims=change_claim_api,
+                    scenario_simulation=ScenarioSimulationDependencies(
+                        scenario_service=scenario_service,
+                        difference=scenario_differences,
+                        lifecycle=lifecycle_api,
+                        publication_api=snapshot_api,
+                        schedule_facts_provider=facts_provider,
+                        activity_api=activity_api,
+                        calendar_api=P6CalendarAPI(
+                            repositories.calendars,
+                            repositories.calendar_snapshots,
+                            repositories.calendar_exceptions,
+                            policy,
+                            work_hours_repository=repositories.calendar_work_hours,
+                            transaction_manager=repositories.transaction_manager,
+                        ),
+                        settings_repository=repositories.settings,
+                        relationship_api=relationship_api,
+                        calendar_assignment=calendar_assignment_api,
+                    ),
                     baseline_variance=BaselineVarianceReadDependencies(
                         baseline_update_api=baseline_update_api,
                         baseline_repository=repositories.baselines,
@@ -2403,6 +2621,19 @@ def open_preview_runtime(
                         authorization_policy=policy,
                         project_access=project_access,
                     ),
+                    # The Project Checker's rule set, composed over this same connection:
+                    # the assistant's compliance answer and the dialog's saved report come
+                    # from one service and one register.
+                    compliance=ai_compliance_dependencies,
+                    # The canonical risk register behind the Risks window, on the same
+                    # connection and transaction manager, so a read-back proves the answer.
+                    risks=ai_risk_dependencies,
+                    # Coaching over the reference bundle and the session journal on this same
+                    # connection: an assistant session is readable by the next call, and the
+                    # projects it measured stay exactly as imported.
+                    coaching=ai_coaching_dependencies,
+                    bids=ai_bid_dependencies,
+                    teams=ai_team_dependencies,
                 ),
                 project_plan_tool,
             ),
@@ -2459,9 +2690,7 @@ def open_preview_runtime(
     )
     preview_security_profiles = SecurityProfileService(repositories.security_profiles)
     administration_api = AdministrationAPI(
-        AdministrationApplicationService(
-            repositories.administration, policy, repositories.transaction_manager
-        ),
+        administration_service,
         security_profiles=preview_security_profiles,
         # The Users window writes through the same profile service the Security
         # Profiles dialog uses, so a profile assigned from either place is the one
@@ -2552,12 +2781,6 @@ def open_preview_runtime(
             role_repository=repositories.roles,
         )
     )
-    # The same append-only central audit register production uses, on the
-    # preview's SQLite connection. Project, activity and baseline writes record
-    # here and the Administration "Audit History" tab reads it back.
-    central_audit_store = SQLiteCentralAuditStore(connection)
-    central_audit_api = CentralAuditAPI(central_audit_store, policy)
-    central_audit_recorder = CentralAuditRecorder(central_audit_store)
     backup_api = BackupAPI(
         BackupService(
             repositories.backup,
@@ -2809,20 +3032,24 @@ def open_preview_runtime(
                 policy,
             ),
         ),
-        budget_api=BudgetAPI(
-            BudgetApplicationService(
-                repositories.budget,
+        # TOOLS-003: the Tools dictionary Ch.11 describes, gated by the two Ch.14 boxes. The
+        # same profile service the Security Profiles dialog writes through answers for the
+        # scope box, so a profile without "Administer Global External Applications" cannot
+        # add a row even where the coarse role would let it write.
+        external_application_api=ExternalApplicationAPI(
+            ExternalApplicationService(
+                repositories.external_applications,
                 policy,
                 repositories.transaction_manager,
+                privilege_granted=lambda context, key: (
+                    administration_api.security_write_allowed(
+                        Actor(context.user_id, context.tenant_id, frozenset(context.roles)), key
+                    )
+                ),
             )
         ),
-        cost_api=CostAPI(
-            CostApplicationService(
-                repositories.cost,
-                policy,
-                repositories.transaction_manager,
-            )
-        ),
+        budget_api=budget_api,
+        cost_api=cost_api,
         threshold_api=threshold_api,
         risk_api=risk_api,
         report_api=report_api,
@@ -2874,6 +3101,11 @@ def open_preview_runtime(
         knowledge_database=knowledge_database,
         knowledge_plan_port=knowledge_plan_port,
     )
+    # The health block reports what the composition mounted, not what the environment
+    # asked for: a flag that survived a refused mount would tell a browser journey the
+    # assistant answers while the route still refuses. The assistant turn surface is
+    # composed inside the production seam, so it is read back from the mounted routes.
+    ai_assistant_turn_composed = mounted_ai_assistant_orchestrator(app) is not None
     # Enterprise Task API v1: the same authenticated application service and
     # HTTP middleware used by the production runtime, backed here by a SQLite
     # adapter so the preview exercises real reads and writes instead of
@@ -2949,33 +3181,6 @@ def open_preview_runtime(
     # scenario services unimportable in that order, so the composition seam — the only
     # place they are used — takes them lazily, the way ``_date_based_mode`` does.
     from construction_pm.http.scenario_routes import ScenarioHttpMiddleware
-    from construction_pm.scenario_api import ScenarioService
-    from construction_pm.scenario_diff import ScenarioDifferenceService
-    from construction_pm.scenario_merge import ScenarioMergeService
-    from construction_pm.scenario_repository import SQLiteScenarioRepository
-
-    scenario_store = SQLiteScenarioRepository(connection)
-    scenario_service = ScenarioService(
-        lifecycle=lifecycle_api,
-        scenarios=scenario_store,
-        wbs=repositories.wbs,
-        activities=repositories.activities,
-        relationships=repositories.relationships,
-        baselines=repositories.baselines,
-        baseline_activities=repositories.baseline_activities,
-        baseline_role_assignments=repositories.baseline_assignments,
-        clock=PreviewClock().now,
-        audit=central_audit_recorder,
-    )
-    scenario_differences = ScenarioDifferenceService(
-        scenarios=scenario_store,
-        lifecycle=lifecycle_api,
-        wbs=repositories.wbs,
-        activities=repositories.activities,
-        relationships=repositories.relationships,
-        clock=PreviewClock().now,
-        audit=central_audit_recorder,
-    )
     scenario_merge = ScenarioMergeService(
         lifecycle=lifecycle_api,
         scenarios=scenario_store,
@@ -3010,6 +3215,7 @@ def open_preview_runtime(
         clock=PreviewClock(),
         ai_assistant_enabled=ai_assistant_enabled,
         ai_actions_enabled=ai_actions_enabled,
+        ai_assistant_turn_composed=ai_assistant_turn_composed,
         ai_tool_names=ai_tool_names,
         ai_action_tools=ai_action_tools,
         scenario_service=scenario_service,

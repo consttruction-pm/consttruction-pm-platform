@@ -178,6 +178,7 @@ from ..p6_formula_column import (
     P6FormulaColumnError,
 )
 from ..p6_financial_period_api import P6FinancialPeriodAPI, P6_FINANCIAL_PERIOD_API_VERSION
+from ..p6_general_settings import GeneralSettings, WEEK_START_DAYS
 from ..p6_data_limits import DataLimits, P6DataLimitError
 from ..p6_id_lengths import IdLengths, P6IdLengthError
 from ..p6_time_periods import P6TimePeriodError, TimePeriods
@@ -190,6 +191,14 @@ from ..p6_expense_api import P6ExpenseAPI, P6_EXPENSE_API_VERSION
 from ..p6_issue_api import P6IssueAPI, P6_ISSUE_API_VERSION
 from ..p6_activity_step_api import P6ActivityStepReadAPI
 from ..document_api import DocumentAPI
+from ..external_application_api import (
+    ExternalApplicationAPI,
+    ExternalApplicationLaunchContext,
+    error_payload as external_application_error_payload,
+    record_from_payload as external_application_record_from_payload,
+)
+from ..external_application_persistence import GLOBAL_SCOPE as EXTERNAL_APPLICATION_GLOBAL_SCOPE
+from ..external_application_persistence import PROJECT_SCOPE as EXTERNAL_APPLICATION_PROJECT_SCOPE
 from ..document_storage import content_disposition
 from ..tracking_read_model import (
     TrackingReadAPI,
@@ -227,6 +236,11 @@ from ..administration_persistence import (
 )
 from ..p6_data_limits import DataLimits, P6DataLimitError
 from ..p6_id_lengths import IdLengths, P6IdLengthError
+from ..p6_summarize_periods import (
+    P6SummarizePeriodError,
+    SUMMARIZE_PERIOD_LABELS,
+    SummarizePeriods,
+)
 from ..p6_time_periods import P6TimePeriodError, TimePeriods
 from ..threshold_api import ThresholdAPI
 from ..threshold_persistence import Threshold, parse_threshold_number
@@ -271,7 +285,7 @@ from ..authoritative_schedule_input_composer import (
     ScheduleInputCompositionError,
 )
 from ..level_resources import build_level_resources_catalogue
-from ..summarize_persistence import ProjectSummaryError
+from ..summarize_persistence import PERIOD_VIEW_LIMIT, ProjectSummaryError
 from ..summarize import (
     SUMMARIZE_CONTRACT,
     SUMMARIZE_FIELDS,
@@ -439,6 +453,26 @@ def _parse_audit_limit(raw: str | None) -> int:
     return max(1, min(500, value))
 
 
+def _raw_query_value(query: str, key: str) -> str | None:
+    """One query-string value, read without percent-decoding it.
+
+    ``parse_qs`` is the right reader for every other query in this file, and it is the
+    wrong one here: G57535-02 ch. 12 printed p. 4 makes ``%20`` a *stored* character of a
+    website path - "You can include %20 in a path to represent a space" - and the one
+    value this reader serves is such a path. Decoding it would hand the exception-site
+    engine a literal space, which is the character p. 4 says a path cannot hold, so the
+    site the administrator typed would be judged by a url nobody typed. A caller that
+    really means a space sends ``POST {"urls": [...]}``, where JSON carries the value
+    untouched.
+    """
+
+    wanted = f"{key}="
+    for chunk in query.split("&"):
+        if chunk.startswith(wanted):
+            return chunk[len(wanted) :]
+    return None
+
+
 class Clock(Protocol):
     def now(self) -> datetime: ...
 
@@ -491,6 +525,7 @@ class ProjectLifecycleHttpRoutes:
         p6_issue_api: P6IssueAPI | None = None,
         p6_activity_step_api: P6ActivityStepReadAPI | None = None,
         document_api: DocumentAPI | None = None,
+        external_application_api: ExternalApplicationAPI | None = None,
         tracking_read_api: TrackingReadAPI | None = None,
         resource_explorer_api: ResourceExplorerAPI | None = None,
         budget_api: BudgetAPI | None = None,
@@ -567,6 +602,7 @@ class ProjectLifecycleHttpRoutes:
         self._p6_issue_api = p6_issue_api
         self._p6_activity_step_api = p6_activity_step_api
         self._document_api = document_api
+        self._external_application_api = external_application_api
         self._tracking_read_api = tracking_read_api
         self._resource_explorer_api = resource_explorer_api
         self._budget_api = budget_api
@@ -879,6 +915,71 @@ class ProjectLifecycleHttpRoutes:
             )
         return wbs_rows, activity_rows, assignment_rows
 
+    def _summarize_preferences(
+        self, scope: BackendScope, auth: AuthorizationContext
+    ) -> tuple[SummarizePeriods | None, Callable[[date], date] | None]:
+        """The Admin, Preferences half of a run: the summarization section and the week's start day.
+
+        Both come from the one row the Admin, Preferences dialog writes, read through that dialog's
+        own API; ``preferences`` needs only PROJECT_READ, which the summarize caller already holds
+        (it just opened the project). Ch. 12 printed p. 5 makes the starting day of week global —
+        "This setting applies to all global, project, and resource calendars" — so the section's
+        week buckets use it rather than a second weekday table.
+
+        An unreadable row answers ``(None, None)``. That is not a fallback to the shipped defaults:
+        a run that could not read the section writes no spreads at all and says so, because writing
+        the defaults an administrator never confirmed would put rows in a register nobody asked for.
+        """
+
+        api = self._administration_api
+        if api is None:
+            return None, None
+        try:
+            dto = api.preferences(
+                tenant_id=scope.tenant_id, project_id=scope.project_id, context=auth
+            )
+        except (TypeError, KeyError):
+            return None, None
+        if not isinstance(dto, Mapping):
+            return None, None
+        raw = dto.get("summarize_periods")
+        periods: SummarizePeriods | None = None
+        if isinstance(raw, Mapping):
+            try:
+                periods = SummarizePeriods.from_payload(raw)
+            except P6SummarizePeriodError:
+                periods = None
+        week_bucket_start: Callable[[date], date] | None = None
+        week_start = str(dto.get("week_start_day") or "").strip().lower()
+        if week_start in WEEK_START_DAYS:
+            week_bucket_start = GeneralSettings(week_start_day=week_start).week_bucket_start
+        return periods, week_bucket_start
+
+    def _summarize_spread_inputs(
+        self, scope: BackendScope, auth: AuthorizationContext
+    ) -> tuple[list[dict[str, Any]], list[Any]]:
+        """The time-phased rows and the Financial Periods dictionary a spread run buckets.
+
+        ``P6ResourceReadAPI.list_assignment_periods`` and ``P6FinancialPeriodAPI.list`` are the same
+        boundaries the Resource Assignment and Admin, Financial Periods surfaces already answer
+        through, both at PROJECT_READ, so a run cannot see a spread the account may not read. An
+        absent read API contributes an empty list, which ``rollup_periods`` reports as the note
+        ``no-timephased-assignment-rows`` rather than as a zero: ch. 11 printed p. 10 says a marked
+        box with nothing to summarize stores nothing, and says nothing about inventing a bucket.
+        """
+
+        period_rows: list[dict[str, Any]] = []
+        if self._p6_resource_read_api is not None:
+            period_rows = list(
+                self._p6_resource_read_api.list_assignment_periods(scope, auth_context=auth)
+            )
+        financial_periods: list[Any] = []
+        if self._p6_financial_period_api is not None:
+            financial_periods = list(
+                self._p6_financial_period_api.list(scope, auth_context=auth)
+            )
+        return period_rows, financial_periods
+
     def _summarize_targets(
         self,
         session_id: str,
@@ -953,6 +1054,7 @@ class ProjectLifecycleHttpRoutes:
         store = self._project_summary_store
         state: dict[str, Any] | None = None
         stored_rows: list[dict[str, Any]] = []
+        stored_periods: list[dict[str, Any]] = []
         if store is not None:
             try:
                 state = store.get_state(
@@ -960,6 +1062,12 @@ class ProjectLifecycleHttpRoutes:
                 )
                 stored_rows = list(
                     store.list_rows(
+                        tenant_id=project_context.tenant_id,
+                        project_id=project_context.project_id,
+                    )
+                )
+                stored_periods = list(
+                    store.list_periods(
                         tenant_id=project_context.tenant_id,
                         project_id=project_context.project_id,
                     )
@@ -988,6 +1096,7 @@ class ProjectLifecycleHttpRoutes:
                 ]
             except (ProjectLifecycleError, SessionError):
                 listed_projects = []
+            periods, _ = self._summarize_preferences(scope, auth)
             catalogue = build_summarize_catalogue(
                 scope={
                     "tenant_id": project_context.tenant_id,
@@ -998,6 +1107,9 @@ class ProjectLifecycleHttpRoutes:
                 wbs_nodes=wbs_rows,
                 stored_rows=stored_rows,
                 projects=[item for item in listed_projects if item["project_id"]],
+                summarize_periods=periods,
+                spreads=stored_periods,
+                spreads_truncated=len(stored_periods) >= PERIOD_VIEW_LIMIT,
             )
             catalogue["store_available"] = store is not None
             return self._json(200, catalogue)
@@ -1072,6 +1184,12 @@ class ProjectLifecycleHttpRoutes:
                 continue
             except (TypeError, KeyError):
                 return self._error(500, "INTERNAL_ERROR", "error.internal")
+            target_periods, target_week_start = self._summarize_preferences(
+                target_scope, target_auth
+            )
+            target_spreads, target_financial = self._summarize_spread_inputs(
+                target_scope, target_auth
+            )
             results.append(
                 summarize_project(
                     tenant_id=target_context.tenant_id,
@@ -1089,6 +1207,10 @@ class ProjectLifecycleHttpRoutes:
                     ),
                     expected_revision=expected.get(target_context.project_id),
                     summarized_at=now,
+                    period_rows=target_spreads,
+                    summarize_periods=target_periods,
+                    financial_periods=target_financial,
+                    week_bucket_start=target_week_start,
                 )
             )
         failures = [item for item in results if item.get("error")]
@@ -1110,6 +1232,25 @@ class ProjectLifecycleHttpRoutes:
                 "projects_run": len(results) - len(failures),
                 "projects_failed": len(failures),
                 "rows_written": sum(int(item.get("rows_written") or 0) for item in results),
+                # The spread half reports its own totals: ch. 11 printed p. 10 makes the two modes
+                # separable, so a run that wrote 40 rollup rows and no spreads has to say so rather
+                # than leave the dialog guessing which register moved.
+                "spreads_written": sum(int(item.get("spreads_written") or 0) for item in results),
+                "period_modes_selected": sorted(
+                    {
+                        mode
+                        for item in results
+                        for mode in item.get("period_modes_selected") or ()
+                    }
+                ),
+                "period_notes": sorted(
+                    {note for item in results for note in item.get("period_notes") or ()}
+                ),
+                # False means no target's Admin, Preferences row could be read, so no spreads were
+                # written anywhere; the dialog states that instead of showing an empty spread list.
+                "summarize_periods_read": any(
+                    item.get("summarize_periods_read") for item in results
+                ),
                 "errors": [
                     {"project_id": item.get("project_id"), "code": item["error"]}
                     for item in failures
@@ -1237,6 +1378,281 @@ class ProjectLifecycleHttpRoutes:
         payload["skipped"] = [*skipped, *payload["skipped"]]
         return self._json(200, payload)
 
+    def _external_application_reply(self, result: dict[str, object]) -> tuple[int, dict[str, object], bytes]:
+        """Transport status for a dictionary error DTO.
+
+        The service already decided *what kind* of failure this is; the route only says which
+        HTTP code the workspace maps that kind to, so a new error code cannot silently arrive as
+        a 200 the way an unmapped branch would.
+        """
+
+        code = str(result.get("code") or "EXTERNAL_APPLICATION_REQUEST_INVALID")
+        if code == "EXTERNAL_APPLICATION_NOT_FOUND":
+            return self._error(404, code, "error.external_application.not_found")
+        if code in {
+            "EXTERNAL_APPLICATION_REVISION_CONFLICT",
+            "EXTERNAL_APPLICATION_NAME_NOT_UNIQUE",
+            "EXTERNAL_APPLICATION_IDEMPOTENCY_KEY_REUSE",
+        }:
+            return self._error(409, code, "error.external_application.conflict")
+        if str(result.get("category")) == "authorization":
+            return self._error(403, code, "error.external_application.denied")
+        if str(result.get("category")) == "persistence":
+            return self._error(503, code, "error.external_application.unavailable")
+        return self._error(400, code, "error.external_application.invalid")
+
+    def _external_application_revision(self, raw: object) -> int:
+        if isinstance(raw, bool) or raw in (None, ""):
+            raise ValueError("INVALID_EXPECTED_EXTERNAL_APPLICATION_REVISION")
+        return int(raw)
+
+    def _external_application_launch(
+        self, context, session, query: dict[str, str]
+    ) -> ExternalApplicationLaunchContext:
+        """The selection a Tools row resolves against, taken only from the request.
+
+        Help's disabling rules speak of projects the operator has open (23048, 23089-23091). The
+        server cannot see a workstation's tabs, so the shell declares them: the project in the URL
+        is the selected one, ``open_projects`` is the shell's own list, and an explicit empty
+        ``open_projects=`` is the honest "nothing is open" answer rather than a guess. Absent the
+        parameter, the window in the URL counts as open, which is what the request itself proves.
+        """
+
+        if "open_projects" in query:
+            opened = tuple(part.strip() for part in query["open_projects"].split(",") if part.strip())
+        else:
+            opened = (context.project_id,)
+        codes = tuple(
+            part.strip()
+            for part in (query.get("project_codes") or "").split(",")
+            if part.strip()
+        )
+        return ExternalApplicationLaunchContext(
+            user_id=session.user_id,
+            open_project_ids=opened,
+            selected_project_id=(query.get("selected_project") or "").strip()
+            or context.project_id,
+            selected_baseline_id=(query.get("selected_baseline") or "").strip(),
+            project_codes=codes,
+            language=(query.get("language") or "en").strip() or "en",
+            country=(query.get("country") or "US").strip() or "US",
+        )
+
+    def _handle_external_application_route(
+        self,
+        method: str,
+        path: str,
+        *,
+        session_id: str,
+        now,
+        body: bytes,
+        headers,
+    ):
+        """Tools > Launching External Applications (Help v26 Ch. 11) as a stored dictionary.
+
+        Two scopes share one path family, because Ch. 14 gives them two different privilege
+        boxes: ``/api/projects/<id>/external-applications`` is the tenant-wide list and
+        ``/api/projects/<id>/external-applications/project`` is the open project's own list.
+        ``/menu`` is the merged Tools rows for this selection and ``/<entry>/resolve`` is the
+        launch payload; both are reads, so a profile that may not administer the dictionary can
+        still use a tool the administrator defined for it.
+        """
+
+        api = self._external_application_api
+        if api is None:
+            return None
+        split = urlsplit(path)
+        if not split.path.startswith("/api/projects/"):
+            return None
+        project_part, marker, tail = split.path[len("/api/projects/") :].partition(
+            "/external-applications"
+        )
+        if not marker or not project_part or (tail and not tail.startswith("/")):
+            return None
+        try:
+            context = self._api.open_project(session_id, project_part, now=now).context
+        except ProjectLifecycleError as exc:
+            if str(exc) == "PROJECT_NOT_FOUND_OR_NOT_AUTHORIZED":
+                return self._error(
+                    403,
+                    _stable_error_code(exc, "AUTHORIZATION_DENIED"),
+                    "error.authorization.denied",
+                )
+            raise
+        session = self._api.get_session(session_id, now=now)
+        auth = context.authorization_context(session.roles)
+        query = {
+            key: values[-1] for key, values in parse_qs(split.query, keep_blank_values=True).items()
+        }
+        launch = self._external_application_launch(context, session, query)
+        parts = [part for part in tail.strip("/").split("/") if part]
+
+        if method == "GET" and parts == ["menu"]:
+            result = api.menu(
+                tenant_id=context.tenant_id,
+                project_id=context.project_id,
+                context=auth,
+                launch=launch,
+            )
+            return self._json(200, result) if "items" in result else self._external_application_reply(result)
+
+        scope = EXTERNAL_APPLICATION_GLOBAL_SCOPE
+        if parts and parts[0] == "project":
+            scope = EXTERNAL_APPLICATION_PROJECT_SCOPE
+            parts = parts[1:]
+        scoped_project_id = context.project_id if scope == EXTERNAL_APPLICATION_PROJECT_SCOPE else ""
+
+        try:
+            payload = json.loads(body.decode("utf-8") or "{}") if body else {}
+            if not isinstance(payload, dict):
+                raise ValueError("EXTERNAL_APPLICATION_REQUEST_INVALID")
+            if method in {"POST", "PUT", "PATCH"} and not parts:
+                entry_name = str(payload.get("entry_name") or "")
+                record = external_application_record_from_payload(
+                    payload,
+                    tenant_id=context.tenant_id,
+                    scope=scope,
+                    project_id=scoped_project_id,
+                    entry_name=entry_name,
+                )
+                result = api.create(
+                    record,
+                    context=auth,
+                    idempotency_key=(
+                        headers.get("Idempotency-Key") or payload.get("idempotency_key") or ""
+                    ),
+                    actor_id=session.user_id,
+                    occurred_at=now,
+                )
+                return self._json(200, result) if "entry_name" in result else self._external_application_reply(result)
+            if method == "GET" and not parts:
+                limit_raw = query.get("limit")
+                result = api.list(
+                    tenant_id=context.tenant_id,
+                    scope=scope,
+                    project_id=scoped_project_id,
+                    context=auth,
+                    visible_only=query.get("visible") in {"true", "1", "Y"},
+                    search=query.get("search"),
+                    limit=int(limit_raw) if limit_raw not in {None, ""} else None,
+                )
+                return (
+                    self._json(200, result)
+                    if "applications" in result
+                    else self._external_application_reply(result)
+                )
+            if len(parts) == 1:
+                entry_name = parts[0]
+                if method == "GET":
+                    result = api.read(
+                        tenant_id=context.tenant_id,
+                        scope=scope,
+                        project_id=scoped_project_id,
+                        entry_name=entry_name,
+                        context=auth,
+                    )
+                    return (
+                        self._json(200, result)
+                        if "entry_name" in result
+                        else self._external_application_reply(result)
+                    )
+                if method in {"PUT", "PATCH"}:
+                    current = api.read(
+                        tenant_id=context.tenant_id,
+                        scope=scope,
+                        project_id=scoped_project_id,
+                        entry_name=entry_name,
+                        context=auth,
+                    )
+                    if "entry_name" not in current:
+                        return self._external_application_reply(current)
+                    base = external_application_record_from_payload(
+                        current,
+                        tenant_id=context.tenant_id,
+                        scope=scope,
+                        project_id=scoped_project_id,
+                        entry_name=entry_name,
+                    )
+                    record = base.with_overrides(payload)
+                    result = api.update(
+                        record,
+                        expected_revision=self._external_application_revision(
+                            payload.get("expected_revision")
+                            or query.get("expected_revision")
+                            or headers.get("X-Expected-Revision")
+                        ),
+                        context=auth,
+                        actor_id=session.user_id,
+                        occurred_at=now,
+                        audit_reason=str(payload.get("reason") or ""),
+                    )
+                    return (
+                        self._json(200, result)
+                        if "entry_name" in result
+                        else self._external_application_reply(result)
+                    )
+                if method == "DELETE":
+                    result = api.delete(
+                        tenant_id=context.tenant_id,
+                        scope=scope,
+                        project_id=scoped_project_id,
+                        entry_name=entry_name,
+                        expected_revision=self._external_application_revision(
+                            query.get("expected_revision")
+                            or payload.get("expected_revision")
+                            or headers.get("X-Expected-Revision")
+                        ),
+                        context=auth,
+                        actor_id=session.user_id,
+                        occurred_at=now,
+                        audit_reason=str(payload.get("reason") or query.get("reason") or ""),
+                    )
+                    return (
+                        self._json(200, result)
+                        if result.get("deleted")
+                        else self._external_application_reply(result)
+                    )
+                return None
+            if len(parts) == 2 and method == "GET" and parts[1] == "resolve":
+                result = api.resolve(
+                    tenant_id=context.tenant_id,
+                    scope=scope,
+                    project_id=scoped_project_id,
+                    entry_name=parts[0],
+                    context=auth,
+                    launch=launch,
+                )
+                return (
+                    self._json(200, result)
+                    if "resolved_parameters" in result
+                    else self._external_application_reply(result)
+                )
+            if len(parts) == 2 and method == "GET" and parts[1] == "history":
+                result = api.history(
+                    tenant_id=context.tenant_id,
+                    scope=scope,
+                    project_id=scoped_project_id,
+                    entry_name=parts[0],
+                    context=auth,
+                )
+                return (
+                    self._json(200, result)
+                    if "events" in result
+                    else self._external_application_reply(result)
+                )
+            return None
+        except ProjectLifecycleError as exc:
+            return self._error(
+                403, _stable_error_code(exc, "AUTHORIZATION_DENIED"), "error.authorization.denied"
+            )
+        except (ValueError, TypeError) as exc:
+            code = str(exc) or "EXTERNAL_APPLICATION_REQUEST_INVALID"
+            if not code.startswith(("INVALID_", "EXTERNAL_APPLICATION_")):
+                code = "EXTERNAL_APPLICATION_REQUEST_INVALID"
+            return self._error(400, code, "error.external_application.invalid")
+        except (PermissionError, KeyError) as exc:
+            return self._external_application_reply(external_application_error_payload(exc))
+
     def handle(
         self,
         method: str,
@@ -1280,6 +1696,11 @@ class ProjectLifecycleHttpRoutes:
             )
             if collaboration_response is not None:
                 return collaboration_response
+            external_application_response = self._handle_external_application_route(
+                method, path, session_id=session_id, now=now, body=body, headers=request_headers
+            )
+            if external_application_response is not None:
+                return external_application_response
             if self._form_builder_routes is not None:
                 form_path = urlsplit(path).path
                 if form_path.startswith(ORGANIZATION_ROUTE) or (
@@ -7232,6 +7653,25 @@ class ProjectLifecycleHttpRoutes:
                                         return payload[key]
                                     return current.get(key, fallback)
 
+                                def _stored_summarize_periods() -> SummarizePeriods:
+                                    """The section the row holds, as the base a payload merges into.
+
+                                    Ch. 14 printed p. 108 puts the four controls in one section of
+                                    one tab, so a payload that names one of them is the dialog
+                                    having changed one control, and the other three belong to the
+                                    administrator's stored row. ``SummarizePeriods.merged`` takes
+                                    that row as its base; the shipped defaults would rewrite a
+                                    mark the dialog never touched.
+                                    """
+
+                                    raw = current.get("summarize_periods")
+                                    if not isinstance(raw, Mapping):
+                                        return SummarizePeriods.defaults()
+                                    try:
+                                        return SummarizePeriods.from_payload(raw)
+                                    except P6SummarizePeriodError:
+                                        return SummarizePeriods.defaults()
+
                                 preferences = AdministrationPreferences(
                                     tenant_id=context.tenant_id,
                                     project_id=context.project_id,
@@ -7300,6 +7740,17 @@ class ProjectLifecycleHttpRoutes:
                                     time_periods=TimePeriods.merged(
                                         TimePeriods.defaults(), _kept("time_periods", {})
                                     ),
+                                    # Options tab, "Select summarization periods" section (ch. 11
+                                    # printed p. 9 of 31, ch. 14 printed p. 108 of 187). A dialog
+                                    # that sends no such key keeps the stored section; a dialog
+                                    # that sends one field keeps the others, which is the rule the
+                                    # three tabs above it already follow. Both boxes cleared is a
+                                    # storable state, not a refusal: ch. 11 printed p. 10 describes
+                                    # arriving there by clearing a marked box.
+                                    summarize_periods=SummarizePeriods.merged(
+                                        _stored_summarize_periods(),
+                                        _kept("summarize_periods", {}),
+                                    ),
                                     # Options tab, Online Help section. ch. 14 printed p. 108
                                     # gives the URL a shipped value ("populated with the version
                                     # hosted by Oracle, http://docs.oracle.com/cd/E63417_01_01/
@@ -7338,6 +7789,93 @@ class ProjectLifecycleHttpRoutes:
                                         context=auth,
                                         actor_id=session.user_id,
                                         occurred_at=now,
+                                    )
+                                )
+                            # ------------------------------------------------ the Exception Site List
+                            # ch. 12 printed p. 4 ("Click the Exception Site List tab",
+                            # "Click Add and enter the website", "Mark the checkbox next to a
+                            # website to make it clickable by users") and ch. 14 printed p. 62
+                            # (the tab's four controls). The tab edits one list, so it gets the
+                            # route family that list needs: read the rows with the revision the
+                            # write is guarded on, replace the rows through the same
+                            # preferences write that already keeps ``exception_sites``, and
+                            # answer "may this site be launched" from the server's own
+                            # ``site_decision`` so no record surface re-implements the printed
+                            # matching rule in the browser.
+                            if (
+                                method == "GET"
+                                and parts == ["preferences", "exception-sites"]
+                            ):
+                                return _admin_reply(
+                                    self._administration_api.exception_sites(
+                                        tenant_id=context.tenant_id,
+                                        project_id=context.project_id,
+                                        context=auth,
+                                    )
+                                )
+                            if (
+                                method in {"PUT", "PATCH"}
+                                and parts == ["preferences", "exception-sites"]
+                            ):
+                                expected = payload.get("expected_revision")
+                                if isinstance(expected, bool) or not isinstance(
+                                    expected, int
+                                ):
+                                    raise ValueError("INVALID_ADMIN_REVISION")
+                                if "sites" not in payload or payload["sites"] is None:
+                                    # An absent list is not an empty one. The tab always
+                                    # sends its rows, so a body that names no list is a
+                                    # caller that has not read the tab; refusing it keeps the
+                                    # stored rows instead of wiping them, which is the same
+                                    # keep rule _kept applies to the whole-body write above.
+                                    raise ValueError("MISSING_SITE_LIST")
+                                return _admin_reply(
+                                    self._administration_api.set_exception_sites(
+                                        tenant_id=context.tenant_id,
+                                        project_id=context.project_id,
+                                        sites=payload["sites"],
+                                        expected_revision=expected,
+                                        context=auth,
+                                        actor_id=session.user_id,
+                                        occurred_at=now,
+                                    )
+                                )
+                            if (
+                                method in {"GET", "POST"}
+                                and parts
+                                == ["preferences", "exception-sites", "launchable"]
+                            ):
+                                # A record surface shows one website at a time (the
+                                # double-click) and a grid shows many (the Notebook topics),
+                                # so both shapes are answered here: ?url= for one, a
+                                # {"urls": [...]} document for a batch.
+                                wanted: list[str] = []
+                                if method == "GET":
+                                    # Read raw, not through ``query``: a stored template
+                                    # may legitimately hold ``%20`` (p. 4), and the percent
+                                    # form has to arrive as the administrator typed it.
+                                    single = _raw_query_value(split.query, "url")
+                                    if single is None:
+                                        raise ValueError("MISSING_SITE_URL")
+                                    wanted = [single]
+                                else:
+                                    raw = payload.get("urls")
+                                    if isinstance(raw, str):
+                                        raw = [raw]
+                                    if not isinstance(raw, (list, tuple)):
+                                        raise ValueError("INVALID_SITE_URL_LIST")
+                                    wanted = [str(item) for item in raw]
+                                if len(wanted) > 200:
+                                    # A grid never shows more than this at once; the cap is
+                                    # the request guard the rest of this dialog uses, not a
+                                    # rule the printed pages state.
+                                    raise ValueError("SITE_URL_LIST_TOO_LONG")
+                                return _admin_reply(
+                                    self._administration_api.site_launchability(
+                                        tenant_id=context.tenant_id,
+                                        project_id=context.project_id,
+                                        urls=tuple(wanted),
+                                        context=auth,
                                     )
                                 )
                             # G57530-01 §6 (printed pp. 52-53): Admin, Currencies
@@ -7745,6 +8283,23 @@ class ProjectLifecycleHttpRoutes:
                                 {
                                     "kind": exc.kind,
                                     "limit": exc.limit,
+                                    "value": exc.value,
+                                },
+                            )
+                        except P6SummarizePeriodError as exc:
+                            # The "Select summarization periods" section of the same dialog
+                            # names the control it refused, and the label is the one ch. 14
+                            # printed p. 108 prints for that field, so the dialog can mark the
+                            # box or the popup instead of reporting a malformed request.
+                            return self._error(
+                                400,
+                                exc.code,
+                                "error.request.invalid",
+                                {
+                                    "field": exc.field,
+                                    "label": SUMMARIZE_PERIOD_LABELS.get(
+                                        str(exc.field), ""
+                                    ),
                                     "value": exc.value,
                                 },
                             )
@@ -10021,6 +10576,7 @@ class ProjectLifecycleHttpRoutes:
                     project_id=context.project_id,
                     project_revision_id=str(context.revision),
                     roles=session.roles,
+                    session_id=session.session_id,
                 )
                 if expected_revision != context.revision:
                     self._ai_action_runtime.record_request_event(
@@ -10131,6 +10687,7 @@ class ProjectLifecycleHttpRoutes:
                         project_id=context.project_id,
                         project_revision_id=str(context.revision),
                         roles=session.roles,
+                        session_id=session.session_id,
                     )
                     if read_operation == "list":
                         records = self._ai_action_runtime.list_proposals(runtime_context)
@@ -10202,6 +10759,7 @@ class ProjectLifecycleHttpRoutes:
                     project_id=context.project_id,
                     project_revision_id=str(context.revision),
                     roles=session.roles,
+                    session_id=session.session_id,
                 )
                 if expected_revision != context.revision:
                     self._ai_action_runtime.record_request_event(

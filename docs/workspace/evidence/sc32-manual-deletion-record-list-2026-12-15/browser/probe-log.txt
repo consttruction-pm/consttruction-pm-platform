@@ -1,0 +1,77 @@
+Starting an isolated preview runtime (temporary SQLite, random port)
+Preview runtime: http://127.0.0.1:56840
+
+[S1] a normal project row's context menu offers Create Reflection
+  captured projects-scenario\s1-source-row-menu.png
+  PASS S1. a normal project row's context menu offers Create Reflection
+
+[S2] Create Reflection copies the source and the register shows the What-If row
+  captured projects-scenario\s2-reflection-in-register.png
+  PASS S2. Create Reflection copies the source and the register shows the What-If row
+
+[S2b] the reflection's activity is edited over the real PATCH route so it differs from the source
+  PASS S2b. the reflection's activity is edited over the real PATCH route so it differs from the source
+
+[S3] the What-If row's context menu offers Preview Changes to Project
+  captured projects-scenario\s3-reflection-row-menu.png
+  PASS S3. the What-If row's context menu offers Preview Changes to Project
+
+[S4] Preview Changes opens the merge dialog over the server grid
+  captured projects-scenario\s4-merge-dialog.png
+  PASS S4. Preview Changes opens the merge dialog over the server grid
+
+[S4b] the dialog's controls behave in the browser: Select/Clear All, the per-activity mark, the group-by switch
+  captured projects-scenario\s4b-dialog-controls.png
+  PASS S4b. the dialog's controls behave in the browser: Select/Clear All, the per-activity mark, the group-by switch
+
+[S5] Merge Changes applies the marked changes to the source project
+  captured projects-scenario\s5-merge-outcome.png
+  PASS S5. Merge Changes applies the marked changes to the source project
+
+[S8] the Prior-to-merging baseline box leaves a real baseline in the source project
+  captured projects-scenario\s8-baseline-box-ticked.png
+  PASS S8. the Prior-to-merging baseline box leaves a real baseline in the source project
+
+[S9] a merged reflection refuses a second merge, and the page says so in words
+  captured projects-scenario\s9-merged-entry-disabled.png
+  captured projects-scenario\s9-second-merge-refused.png
+  PASS S9. a merged reflection refuses a second merge, and the page says so in words
+
+[S10] Help's whole-record statuses reach the grid, and a duplicate is never applied
+  captured projects-scenario\s10-help-statuses-in-the-grid.png
+  PASS S10. Help's whole-record statuses reach the grid, and a duplicate is never applied
+
+[S11] an activity added on the reflection is shown as Added, offered a live check box, and lands in the source
+  captured projects-scenario\s11-added-activity-is-markable.png
+  captured projects-scenario\s11-added-activity-in-the-source.png
+  PASS S11. an activity added on the reflection is shown as Added, offered a live check box, and lands in the source
+
+[S12] a record deleted from the reflection shows as Not in Reflection: the relationship delete applies, the activity delete is refused in words
+  captured projects-scenario\s12-not-in-reflection-in-the-grid.png
+  captured projects-scenario\s12-source-after-the-removals.png
+  PASS S12. a record deleted from the reflection shows as Not in Reflection: the relationship delete applies, the activity delete is refused in words
+
+[S13] the Display menu over the real grid: node rows, collapse, copy and find
+  captured projects-scenario\s13-display-menu.png
+  captured projects-scenario\s13-all-nodes-collapsed.png
+  captured projects-scenario\s13-find-on-the-grid.png
+  captured projects-scenario\s13-copied-and-found.png
+  PASS S13. the Display menu over the real grid: node rows, collapse, copy and find
+
+[S14] print preview: the report document carries the paper, the collapsed node and the merge marks
+  captured projects-scenario\s14-one-node-collapsed.png
+  captured projects-scenario\s14-print-preview.png
+  PASS S14. print preview: the report document carries the paper, the collapsed node and the merge marks
+
+[S6] a reference-bundle row that stays personal still offers Create Reflection
+  captured projects-scenario\s6-second-owned-row-menu.png
+  PASS S6. a reference-bundle row that stays personal still offers Create Reflection
+
+[S7] a staged shared reference row is listed apart and refuses reflection read-only
+  captured projects-scenario\s7-shared-row-in-register.png
+  captured projects-scenario\s7-shared-row-menu-disabled.png
+  PASS S7. a staged shared reference row is listed apart and refuses reflection read-only
+
+Evidence: C:\Users\SAAM FF\Documents\GitHub\cubi-line2-sc32\docs\workspace\evidence\scenario-register-mount-2026-12-08
+
+ALL SCENARIOS PASSED

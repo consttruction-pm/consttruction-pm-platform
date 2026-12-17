@@ -1,0 +1,11 @@
+# merge-9 full python suite (fresh partition on the merged tree)
+head=7519970d24880d0600231339bd90253ca1048f1e
+tree=82eee53130855316aac2492d900a6f21e0a224d3
+pin=d26ac06d3 head_now=7519970d2
+pin_basis=src and tests trees, not the commit: this suite measures python, and the legs beside it stamped
+  src=e3a38759977e1deee45dc889ddde0cbf23e331aa tests=f711e1a758b319c6c9575c156ba6d90747f668aa on d26ac06d3. A docs-only commit above the merge keeps both, which is why the
+  transcript records src_identical=yes tests_identical=yes.
+started=2026-12-17T04:03:53Z
+suite_preamble=2026-12-17T04:03:57Z files=900 chunk=40 chunks=23 chunk_file_sum=900 partition_cmp=0 dupes=0
+
+NOTE (added after the fact): this attempt died at the partition_growth echo because bash read $OLD_to_ as one variable name under set -u. Nothing ran: the refusal is at line 65, before the first collect. The transcript above is kept because it carries the real pin check (src_identical=yes tests_identical=yes) and the partition census the regenerated script reproduces. The anchor collision is fixed (braced ${OLD}_to_${TOTAL}) and merge 8's collected total is now read from gates/tools005-merge8-chunks.txt instead of being typed into the script. The canonical run is suite.log.

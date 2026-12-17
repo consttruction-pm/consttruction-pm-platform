@@ -1,0 +1,31 @@
+case             want=PASS             got=PASS             OK | clean run
+       . 8 scenario rows, all passing, both S15 screenshots recorded
+case             want=PRODUCT RED      got=PRODUCT RED      OK | a scenario row failed
+       . scenario row(s) S15 failed on a rendered page
+       . 7 scenario rows passed before it
+case             want=ENVIRONMENT STOP got=ENVIRONMENT STOP OK | browser died under pressure
+       . the failure line is process-level: E2E FAILED: Target page, context or browser has been closed
+       . no scenario ever reported a failure
+       . queue log: 15/15 of its last fifteen reads were under the 2.66 GB floor
+case             want=PRODUCT RED      got=PRODUCT RED      OK | selector timeout is not an excuse
+       . the run failed on an assertion, not on the host: E2E FAILED: Timeout 30000ms exceeded waiting for selector [data-scenario-warning]
+       . 1 scenario rows passed and none failed before the message
+case             want=INCOMPLETE       got=INCOMPLETE       OK | stopped mid-run
+       . no chain verdict and no failure line: the run stopped mid-scenario
+case             want=INCOMPLETE       got=INCOMPLETE       OK | passed but no screenshot
+       . S15 passed without screenshot(s): s15-warnings-in-english,s15-warnings-in-persian
+case             want=INCOMPLETE       got=INCOMPLETE       OK | passed but no S15 record
+       . the log reached its end but the JSON carries no passing S15 record
+case             want=NOT RUN          got=NOT RUN          OK | preflight declares itself
+       . the file declares itself a preflight/guard reading, not a browser run
+case             want=NOT RUN          got=NOT RUN          OK | no lane at all
+       . no e2e log at all — the witness has not been armed
+case             want=INCOMPLETE       got=INCOMPLETE       OK | log passed, json unreadable
+       . the log says the scenarios passed but the evidence JSON cannot be read, so the run has no second view
+case             want=PRODUCT RED      got=PRODUCT RED      OK | assertion first, then the browser dies
+       . scenario row(s) S15 failed on a rendered page
+       . 0 scenario rows passed before it
+case             want=PRODUCT RED      got=PRODUCT RED      OK | the word closed inside a message
+       . scenario row(s) S9 failed on a rendered page
+       . 0 scenario rows passed before it
+CLASSIFY SELFTEST PASS (12 states, 0 wrong)

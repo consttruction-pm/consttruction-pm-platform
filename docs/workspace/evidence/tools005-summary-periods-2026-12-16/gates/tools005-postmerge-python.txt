@@ -1,0 +1,19 @@
+=== leg A: postgres register, live DSN (18 tests, zero skips = live rows executed) ===
+..................                                                       [100%]
+18 passed in 41.10s
+PG_EXIT=0
+=== leg B: summarize families on the combined tree (postgres file excluded, so A+B are disjoint) ===
+........................................................................ [ 39%]
+......................s................................................. [ 78%]
+.......................................                                  [100%]
+=========================== short test summary info ===========================
+SKIPPED [1] tests\test_migrations_summary_register.py:229: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+182 passed, 1 skipped in 733.27s (0:12:13)
+TARGETED_EXIT=0
+=== leg C: control - the same postgres file with no DSN must skip, not pass ===
+...............sss                                                       [100%]
+=========================== short test summary info ===========================
+SKIPPED [3] tests\test_summarize_postgres.py:520: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+15 passed, 3 skipped in 12.37s
+NODSN_EXIT=0
+python_done=0

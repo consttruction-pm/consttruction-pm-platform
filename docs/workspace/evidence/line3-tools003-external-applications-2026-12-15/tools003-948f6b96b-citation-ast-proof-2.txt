@@ -1,0 +1,12 @@
+TOOLS-003 citation sweep carry proof — compared against committed head 948f6b96b
+ran_utc=2026-12-15T06:19:29Z
+file_under_repair=src/construction_pm/external_application_persistence.py (comment at lines 92-95)
+help_verbatim=23065-23066 'You can pass any of the following parameters:' 23067 $USER 23068 $ENC_PASSWORD 23078 $AESPASSWORD
+
+controls: planted_literal_caught=True docstring_only_ignored=True planted_statement_caught=True comment_shift_ignored=True
+src/construction_pm/external_application_api.py: IDENTICAL (already committed)
+src/construction_pm/external_application_persistence.py: ast_equal=True code_equal=True lines_different=4 bytes=41172->41203
+apps/web/src/workspace-external-application-launch.ts: IDENTICAL (already committed)
+tests/test_external_application_persistence.py: IDENTICAL (already committed)
+CITATION_SWEEP files=4 behaviour_changes=0
+proof_exit=0

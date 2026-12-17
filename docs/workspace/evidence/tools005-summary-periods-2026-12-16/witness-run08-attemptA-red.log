@@ -1,0 +1,21 @@
+stored summarize_periods {"by_calendar":true,"by_financial_period":false,"wbs_interval":"month","resource_interval":"month"} revision=0
+
+[S1] Options tab paints Help's four summarization controls in the stored states
+  captured tools005-summary-periods-v26\S1-options-summarization-section.png
+  PASS S1. Options tab paints Help's four summarization controls in the stored states
+
+[S2] a changed mark saves through the administration route and reads back on Refresh
+  FAIL S2. a changed mark saves through the administration route and reads back on Refresh
+  captured tools005-summary-periods-v26\failure.png
+
+FAILED: Error: ASSERTION_FAILED: click target not found: [data-administration-page] [data-admin-action="reload"]
+    at assert (file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-util002c/apps/web/e2e/preview-e2e.mjs:65:25)
+    at Page.click (file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-util002c/apps/web/e2e/preview-e2e.mjs:2183:5)
+    at async reloadAdministration (file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-util002c/apps/web/e2e/tools005-summary-periods-v26.mjs:253:3)
+    at async file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-util002c/apps/web/e2e/tools005-summary-periods-v26.mjs:623:7
+    at async scenario (file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-util002c/apps/web/e2e/tools005-summary-periods-v26.mjs:96:22)
+    at async main (file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-util002c/apps/web/e2e/tools005-summary-periods-v26.mjs:609:5)
+
+wrote C:\Users\SAAM FF\Documents\GitHub\cubi-util002c\apps\web\e2e\artifacts\tools005-summary-periods-v26\witness-report.json
+scenarios=2 pass=1 exceptions=0 consoleErrors=0 apiFailures=0
+witness_exit=1

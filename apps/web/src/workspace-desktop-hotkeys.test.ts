@@ -258,6 +258,10 @@ function openMenuPopup(rows: RowSpec[]) {
     querySelector: (selector: string) => {
       if (selector.includes("dialog[open]")) return null;
       if (selector.includes("data-desktop-menu][aria-expanded")) return trigger;
+      // The rendered trigger is <button … data-desktop-menu="edit"> (shell.ts:1911), which is how
+      // triggerFor() finds it again. Left out of the fake, openMenu() closed the popup in closeMenus()
+      // and then returned at its trigger guard, so the menu the fixture claims is open went hidden.
+      if (selector.startsWith('[data-desktop-menu="')) return trigger;
       if (selector.startsWith("[data-desktop-popup=")) return popup;
       return null;
     },
@@ -445,6 +449,9 @@ function openSubmenuFixture() {
       if (selector.includes("data-desktop-menu][aria-expanded")) return menuTrigger;
       if (selector.includes('data-desktop-submenu-trigger="view.windows"')) return triggerRow;
       if (selector.includes('data-desktop-submenu-popup="view.windows"')) return flyout;
+      // Same trigger shape as the rendered menubar (shell.ts:1911); without it openMenu() bails at its
+      // guard after closeMenus() has already hidden the popup and the flyout.
+      if (selector.startsWith('[data-desktop-menu="')) return menuTrigger;
       if (selector.startsWith("[data-desktop-popup=")) return popup;
       return null;
     },

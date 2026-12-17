@@ -152,6 +152,7 @@ import {
   setReportWizardSubject,
   storeReportWizard,
   validateReportWizardDraft,
+  reportWizardReadResult,
   type ReportWizardAction,
   type ReportWizardDraft,
   type ReportWizardPreview,
@@ -171,6 +172,9 @@ import {
   planGroupMove,
   updateReportBatch,
   updateReportGroup,
+  reportBatchesReadResult,
+  reportGroupsReadResult,
+  REPORT_ORGANIZATION_DRAFT_FIELDS,
   type ReportBatchesAction,
   type ReportBatchesDialogState,
   type ReportBatchesDraft,
@@ -189,15 +193,24 @@ import {
   priorityRowAdd,
   priorityRowMove,
   priorityRowRemove,
+  levelResourcesReadResult,
   type LevelResourcesAction,
   type LevelResourcesActionPayload,
   type LevelResourcesDialogState,
 } from "./workspace-level-resources.js";
 import {
+  defaultMonitorThresholdsState,
+  monitorAllThresholds,
+  monitorThresholdsReadResult,
+  type MonitorThresholdsAction,
+  type MonitorThresholdsActionPayload,
+  type MonitorThresholdsDialogState,
+} from "./workspace-monitor-thresholds.js";
+import {
   ALL_PORTFOLIO_KEY,
   loadPortfolioSelection,
-  portfolioDraftKey,
   storePortfolioSelection,
+  portfolioReadResult,
   type PortfolioSelectionDialogState,
 } from "./workspace-portfolio.js";
 import {
@@ -208,6 +221,7 @@ import {
   runSummarize,
   summarizeDraftIssues,
   summarizeScopeOfCommand,
+  summarizeReadResult,
   type SummarizeAction,
   type SummarizeActionPayload,
   type SummarizeDialogState,
@@ -257,6 +271,7 @@ import {
   publishSnapshotDocument,
   trackingPublishRows,
   trackingLayoutSections,
+  publishLayoutsReadResult,
   type PublishLayoutColumn,
   type PublishLayoutKind,
   type PublishLayoutRow,
@@ -264,6 +279,18 @@ import {
   type PublishLayoutsAction,
   type PublishLayoutsDialogState,
 } from "./workspace-publish-layouts.js";
+import {
+  CODE_DICTIONARY_DIALOGS,
+  CODE_DICTIONARY_SCOPE_KIND,
+  defaultCodeDictionaryState,
+  defaultNewCodeDraft,
+  dictionaryReadResult,
+  validateNewCode,
+  type CodeDictionaryDialogName,
+  type CodeDictionaryDialogState,
+  type NewCodeDraft,
+} from "./workspace-code-dictionary.js";
+import { createCodeDefinition, loadCodeDictionary } from "./workspace-codes.js";
 import { mountWorkspaceExpensesPage } from "./workspace-expenses.js";
 import { mountWorkspaceRisksPage } from "./workspace-risks.js";
 import { mountWorkspaceReportsPage } from "./workspace-reports.js";
@@ -274,8 +301,21 @@ import { downloadActivityWorkbook, saveWorkbookDownload } from "./workspace-acti
 import { mountWorkspaceBackupPage } from "./workspace-backup.js";
 import { mountWorkspaceComparisonsDialog } from "./workspace-comparisons.js";
 import { mountWorkspaceApplyActualsDialog } from "./workspace-apply-actuals.js";
+import { mountWorkspaceProjectCheckerDialog } from "./workspace-project-checker.js";
 import { mountWorkspaceUpdateProgressDialog } from "./workspace-update-progress.js";
 import { mountWorkspaceIssueNavigatorDialog } from "./workspace-issue-navigator.js";
+// TOOLS-003: Tools > Launching External Applications (Help v26 Ch.11, matrix row 113). The menu rows
+// are the administrator's dictionary read from /menu, and the window is the /resolve payload.
+import {
+  loadExternalApplicationMenu,
+  type ExternalApplicationMenuRow,
+} from "./workspace-external-applications.js";
+import {
+  externalApplicationLaunchSelection,
+  mountWorkspaceExternalApplicationLaunchDialog,
+} from "./workspace-external-application-launch.js";
+// ADM-005: the Launch and Copy gestures over a website shown from a record (ch. 12 printed p. 4).
+import { bindWebsiteGestures } from "./workspace-website-launch.js";
 import { mountWorkspaceGlobalChangesDialog } from "./workspace-global-changes.js";
 import { mountWorkspaceTrackingLayoutsDialog } from "./workspace-tracking-layouts.js";
 // UTIL-002c: File > Check Out / File > Check In (Help v26 pages.txt:2832 and :2849) open the Ch.13
@@ -294,7 +334,7 @@ import {
   type FindCriteria,
   type FindHit,
 } from "./workspace-find.js";
-import { mountWorkspaceThresholdsPage } from "./workspace-thresholds.js";
+import { loadThresholds, mountWorkspaceThresholdsPage } from "./workspace-thresholds.js";
 import { mountWorkspaceIssuesPage, requestIssueReveal } from "./workspace-issues.js";
 import { mountWorkspaceDocumentsPage } from "./workspace-documents.js";
 import { loadBaselineActivityDates, loadBaselines, loadScheduleDataDate, mountWorkspaceCostPage, type BaselineRecord } from "./workspace-cost.js";
@@ -485,6 +525,17 @@ let activeResourceDictionary: readonly ResourceDictionaryEntry[] = [];
 let activeResourceDictionaryProjectId: string | null = null;
 let activeResourceDictionaryError: string | null = null;
 const activeResourceDictionaryInflight = new Set<string>();
+/**
+ * TOOLS-003: the Tools rows of the administrator's external-application dictionary, read from the
+ * served /menu endpoint rather than assembled here. Help's two display rules — VisibleInMenu hides a
+ * row (23092-23093) and an entry whose tags need an open project is disabled when none is (23048-23049,
+ * 23089-23091) — are the server's answer, carried in each row's enabled pair. The key includes the
+ * open tab set, because that set is one of the inputs those rules read.
+ */
+let activeExternalApplications: readonly ExternalApplicationMenuRow[] = [];
+let activeExternalApplicationsKey: string | null = null;
+let activeExternalApplicationsError: string | null = null;
+const activeExternalApplicationsInflight = new Set<string>();
 /** Data Date published by the open project's schedule settings, never guessed. */
 let activeProjectDataDate: string | null = null;
 let activeProjectDataDateProjectId: string | null = null;
@@ -637,6 +688,11 @@ let reportBatchesLoading = false;
 let levelResourcesState: LevelResourcesDialogState | null = null;
 let levelResourcesKey = "";
 let levelResourcesLoading = false;
+// CB-39 layer 1: Tools > Monitor Thresholds (Help v26 printed p.103 of 187). Host state, not DOM
+// state: the dialog reports the register read and the batch result it was given, so a repaint cannot
+// leave it showing a window or a count the store does not hold.
+let monitorThresholdsState: MonitorThresholdsDialogState | null = null;
+let monitorThresholdsLoading = false;
 // File > Select Project Portfolio (Help v26 Alt-F, L): the session's portfolio contract, the
 // radio the user is on, and whether a read is already in flight. Host-owned like every other
 // dialog state, because the shell never fetches.
@@ -660,6 +716,23 @@ function currentReportGroupsState(): ReportGroupsDialogState {
 }
 function currentReportBatchesState(): ReportBatchesDialogState {
   return reportBatchesState ?? defaultReportBatchesState();
+}
+/**
+ * Enterprise > Resource Codes / Project Codes (Help v26 Dictionaries toolbar,
+ * engineering-v26 pages.txt:3535-3543 and :3564-3575). Two windows, one stored
+ * dictionary: each keeps its own draft and its own "read" flag, and both are
+ * dropped when the user or project changes because the code table is scoped to a
+ * project revision. Host-owned like every other dialog state - the shell never
+ * fetches.
+ */
+const codeDictionaryStates: Partial<Record<CodeDictionaryDialogName, CodeDictionaryDialogState>> = {};
+let codeDictionaryKey = "";
+const codeDictionaryLoading: Record<CodeDictionaryDialogName, boolean> = {
+  "resource-codes": false,
+  "project-codes": false,
+};
+function currentCodeDictionaryState(name: CodeDictionaryDialogName): CodeDictionaryDialogState {
+  return codeDictionaryStates[name] ?? defaultCodeDictionaryState(name);
 }
 /** Help's "Save Report To" as a browser download; nothing but the report leaves the page. */
 function downloadScheduleCheckReport(fileName: string, report: ScheduleCheckReport): void {
@@ -1262,6 +1335,11 @@ function openProjectSettings(
   websiteInput.autocomplete = "on";
   websiteInput.placeholder = "https://";
   websiteInput.dataset.projectWebsite = "true";
+  // Help v26 ch. 12 printed p. 4 lists "projects websites" among the three record surfaces a website
+  // is reached from (corpus 24735-24737), and puts Launch and Copy on the right-click of a text field
+  // in edit mode (24738-24739). The marker is what bindWebsiteGestures resolves; the verdict on
+  // whether this address is launchable stays on the server, in the Exception Site List rule.
+  websiteInput.dataset.websiteField = "true";
 
   const projectStatusSelect = document.createElement("select");
   projectStatusSelect.name = "project_status";
@@ -2083,6 +2161,24 @@ function captureWorkspaceDrafts(container: HTMLElement): WorkspaceDraft[] {
     // and Help's third letter (Alt-T, Z, O / A) move it, and a render that follows such a command
     // would otherwise restore the choice the DOM still held over the one the key just made.
     if (field.matches('dialog[data-desktop-dialog="summarize"] input[name="summarizeScope"]')) return;
+    // Enterprise > Resource Codes / Project Codes mirror the host-owned create
+    // draft: after a stored code the host clears it, and reviving the typed row from
+    // the previous render would leave the form holding a code the dictionary now
+    // refuses as a duplicate.
+    if (owningDialog === "resource-codes" || owningDialog === "project-codes") return;
+    // Monitor Thresholds owns its three controls through the stored draft instead: every submit
+    // folds the whole form into it (`readMonitorThresholdsForm`) and the register read replaces the
+    // records, so the DOM is never the authority for these names. Reviving the captured value is what
+    // let a stale pair survive a choice change - the CB-37 witness class, measured not theorised.
+    if (owningDialog === "monitor-thresholds") return;
+    // The two report outlines own these controls through their draft instead: every action folds the whole
+    // form back into it (`readReportGroupsForm` / `readReportBatchesForm`), and each family's read-result
+    // rule replaces that draft, so the DOM is never the authority for these names. Capturing them revives
+    // the rename a read just ended - Help p.127 words it as a double-click on a row of the register
+    // (`pages.txt:34621`) and p.27 the batch rename the same way (`:29452`) - which is exactly what witness
+    // run 4 measured: the reopened Report Groups window still held the half-typed name.
+    if ((owningDialog === "report-groups" || owningDialog === "report-batches") &&
+      REPORT_ORGANIZATION_DRAFT_FIELDS.includes(field.name)) return;
     if (field instanceof HTMLInputElement && ["hidden", "file", "submit", "button", "reset"].includes(field.type)) return;
     const key = workspaceDraftKey(field);
     if (!key.split("::")[1]) return;
@@ -2104,6 +2200,17 @@ function restoreWorkspaceDrafts(container: HTMLElement, drafts: readonly Workspa
     const owningDialog = field.closest<HTMLDialogElement>("dialog[data-desktop-dialog]")?.dataset.desktopDialog;
     if (owningDialog === "page-setup" || owningDialog === "check-schedule" || owningDialog === "report-wizard") return;
     if (field.matches('dialog[data-desktop-dialog="summarize"] input[name="summarizeScope"]')) return;
+    // See the capture above: the code-dictionary forms are host state, not DOM.
+    if (owningDialog === "resource-codes" || owningDialog === "project-codes") return;
+    // Monitor Thresholds owns its three controls through the stored draft instead: every submit
+    // folds the whole form into it (`readMonitorThresholdsForm`) and the register read replaces the
+    // records, so the DOM is never the authority for these names. Reviving the captured value is what
+    // let a stale pair survive a choice change - the CB-37 witness class, measured not theorised.
+    if (owningDialog === "monitor-thresholds") return;
+    // And the same reason for the two report outlines: a read that ends the inline rename must reach the
+    // element, instead of being overdrawn by the value the previous render still held.
+    if ((owningDialog === "report-groups" || owningDialog === "report-batches") &&
+      REPORT_ORGANIZATION_DRAFT_FIELDS.includes(field.name)) return;
     const draft = remaining.get(workspaceDraftKey(field));
     if (!draft) return;
     field.value = draft.value;
@@ -2270,6 +2377,17 @@ function renderApp(
   state = applyBaselineDateFacts(state, activeBaselineFactsFor(state.context));
   currentWorkspaceState = state;
   bindWindowDirtyIndicators(container);
+  // ADM-005 (ch. 12 printed p. 4, corpus 24735-24739): a website shown from a record answers a
+  // double-click with Launch, and a website inside a field in edit mode answers a right-click with
+  // Launch or Copy. One delegated bind over the app root covers every marked surface — the UDF value
+  // cells and notebook notes in the Details pane, the browser-local notes rail, and this project's
+  // website field — because the gesture must reach the record the user is pointing at, not the panel
+  // that happens to have been rendered last. The bind refuses to repeat itself on a re-render.
+  bindWebsiteGestures(container, {
+    transport: getDetailsTransport(),
+    context: () => currentWorkspaceState?.context ?? null,
+    locale: () => currentWorkspaceState?.locale ?? "en",
+  });
   // The skin is a token set on the document root; applying it before paint
   // avoids a flash of the other theme and keeps both themes on one DOM.
   applyWorkspaceTheme(activeWorkspaceTheme);
@@ -2474,19 +2592,32 @@ function renderApp(
    * grid. The server stays the sole authority; every refusal is surfaced as
    * its stable error code with an honest bilingual line.
    */
-  const scenarioOperationNotice = (message: string, kind: "ok" | "error"): void => {
-    // The notice sits inside the Projects register, the window the command
-    // belongs to, mirroring the activity table's operation notice.
-    const host = container.querySelector<HTMLElement>("[data-project-register]") ?? container;
+  let lastScenarioOperationNotice: { message: string; kind: "ok" | "error" } | null = null;
+  const mountScenarioOperationNotice = (): void => {
+    // Paints the remembered line into whichever Projects register is currently mounted. `renderApp` rebuilds
+    // the whole shell (main.ts:2151), so a notice painted before a refresh exists only until that refresh
+    // repaints; this function is what makes it survive the repaint it caused.
+    const held = lastScenarioOperationNotice;
+    if (!held) return;
+    const register = container.querySelector<HTMLElement>("[data-project-register]");
+    // The operator has left the register the command belonged to; a stale line in another window would be a
+    // worse answer than no line, so the notice is simply not re-mounted there.
+    if (!register) return;
     let notice = container.querySelector<HTMLElement>("[data-scenario-operation-notice]");
     if (!notice) {
       notice = document.createElement("p");
       notice.dataset.scenarioOperationNotice = "true";
     }
-    notice.dataset.state = kind;
-    notice.setAttribute("role", kind === "error" ? "alert" : "status");
-    notice.textContent = message;
-    if (!notice.isConnected) host.prepend(notice);
+    notice.dataset.state = held.kind;
+    notice.setAttribute("role", held.kind === "error" ? "alert" : "status");
+    notice.textContent = held.message;
+    if (!notice.isConnected) register.prepend(notice);
+  };
+  const scenarioOperationNotice = (message: string, kind: "ok" | "error"): void => {
+    // The notice sits inside the Projects register, the window the command
+    // belongs to, mirroring the activity table's operation notice.
+    lastScenarioOperationNotice = { message, kind };
+    mountScenarioOperationNotice();
   };
   const runScenarioContextCommand = async (
     command: ScenarioContextCommand,
@@ -2585,7 +2716,13 @@ function renderApp(
         // open project; a background source must not hijack the workspace.
         const after = currentWorkspaceState;
         if (after && after.context.project_id === previewed.data.source.project_id) {
-          void refreshWorkspaceAfterWbsMutation(null);
+          // That re-read ends in `renderApp`, which rebuilds the shell (main.ts:2151) and unmounts the notice
+          // painted a line above. The witness of 05:48:20.890Z caught exactly this: the apply was real — source
+          // duration 8, an `applied` entry in the merge history — and p.23's instruction was gone from the
+          // register within the refresh, so no operator could read it. Re-mount it once the repaint lands.
+          void refreshWorkspaceAfterWbsMutation(null).then(mountScenarioOperationNotice, () => {
+            // The refresh reports its own refusal through the status line; the notice stays where it was.
+          });
         }
         // DEC-008: this reflection merges once, so its own row's merge entry has to go
         // disabled on the register without the user reloading the page (p.25).
@@ -2790,10 +2927,14 @@ function renderApp(
       if (currentBootstrap !== bootstrap) return;
       if (next) {
         renderBootstrapState(container, next, bootstrap, state.locale);
+        // Help's disable rules read the projects that are open (23048, 23089-23091), so a closed tab
+        // changes the served Tools rows even when the open project stays the same.
+        void loadActiveExternalApplications(container, state.context);
         return;
       }
       // Closing an inactive tab only changes the strip; the open context stays.
       renderApp(container, state, persistence);
+      void loadActiveExternalApplications(container, state.context);
     });
   };
 
@@ -3898,6 +4039,22 @@ function renderApp(
         });
         return;
       }
+      case "tools.project-checker": {
+        // Help v26 Ch.11 step 1: "Choose Tools, Project Checker." The dialog's fields are Ch.14's
+        // printed "Page 116 of 187" — Available Projects / Add to list / Selected Projects, the three
+        // Options checkboxes and the Report checkboxes — and the window posts cubi-project-checker.v1
+        // for them rather than guessing: the projects come from GET /p6/project-checker, the option
+        // vocabulary from /catalogue, and the run's numbers from the register the same request writes.
+        // Nothing here recomputes a check: the report the window shows is the document the server
+        // stored, and the link opens that same document rendered server-side
+        // (tests/test_project_checker_routes.py pins both halves).
+        mountWorkspaceProjectCheckerDialog({
+          transport: new FetchApiTransport(window.location.origin),
+          context: state.context,
+          locale: state.locale,
+        });
+        return;
+      }
       case "tools.update-progress": {
         // Help v26 Ch.14 (printed "Page 181 of 187"): Update Progress is a dialog of its own on
         // the open project — a New Data Date field, the three "Update Progress For" rules, and
@@ -4186,17 +4343,11 @@ function renderApp(
     reportWizardReopen();
     try {
       const loaded = await loadReportWizardModel(aiTransport, state.context);
-      reportWizardState = loaded.ok
-        ? {
-            step: "subject",
-            draft: defaultReportWizardDraft(state.context.project_id),
-            catalogue: loaded.catalogue,
-            reports: loaded.reports,
-            preview: null,
-            busy: false,
-            error: null,
-          }
-        : { ...currentReportWizardState(), catalogue: null, reports: [], busy: false, error: loaded.error };
+      // The wizard's own read-result rule: a read starts at the subject step with an empty
+      // draft and no preview, and a failed read cannot leave a previous visit's preview up.
+      reportWizardState = reportWizardReadResult(currentReportWizardState(), loaded.ok
+        ? { ok: true, catalogue: loaded.catalogue, reports: loaded.reports, seed: state.context.project_id }
+        : { ok: false, error: loaded.error });
     } finally {
       reportWizardLoading = false;
       reportWizardReopen();
@@ -4349,15 +4500,7 @@ function renderApp(
     publishLayoutsReopen(kind);
     try {
       const read = await readPublishLayoutRows(kind);
-      storePublishLayouts(kind, {
-        ...currentPublishLayouts(kind),
-        rows: read.rows,
-        // Rows the register no longer holds are dropped from the picks, so the Select
-        // button can never name a layout the server does not have.
-        draft: { ...currentPublishLayouts(kind).draft, selected: currentPublishLayouts(kind).draft.selected.filter((id) => read.rows.some((row) => row.id === id)) },
-        busy: false,
-        error: read.error,
-      });
+      storePublishLayouts(kind, publishLayoutsReadResult(currentPublishLayouts(kind), read));
     } finally {
       publishLayoutsLoading[kind] = false;
       publishLayoutsReopen(kind);
@@ -4465,6 +4608,119 @@ function renderApp(
   };
 
   /**
+   * Enterprise > Resource Codes / Project Codes host half (CB-36). Help gives the
+   * Dictionaries toolbar two windows, and both addresses are the same stored
+   * table filtered by its free-text `subject_area` column (the field is
+   * `subject_area: str` at p6_code_repository.py:33, the column is NOT NULL at :78 and
+   * indexed at :83; the deployed POST forwards the area the client names,
+   * project_lifecycle_routes.py:9825). So each window re-reads
+   * the whole dictionary rather than one area: ids are unique across the project's
+   * codes, not per area (PRIMARY KEY tenant_id, project_id, code_id at
+   * p6_code_repository.py:80), and refusing
+   * a collision before sending it is what lets the form name the field at fault.
+   */
+  const codeDictionaryScopeKey = () => `${activeWorkspaceUserId || "anon"}:${state.context.project_id || "none"}`;
+  const codeDictionaryReopen = (name: CodeDictionaryDialogName): void => {
+    renderAppPreservingDrafts(container, state, persistence);
+    openDesktopDialog(desktopHost, name, { notify: false });
+  };
+  const storeCodeDictionary = (
+    name: CodeDictionaryDialogName,
+    patch: Partial<CodeDictionaryDialogState>,
+  ): void => {
+    codeDictionaryStates[name] = { ...currentCodeDictionaryState(name), ...patch };
+  };
+  const openCodeDictionary = async (name: CodeDictionaryDialogName): Promise<void> => {
+    const key = codeDictionaryScopeKey();
+    if (codeDictionaryKey !== key) {
+      for (const dialog of CODE_DICTIONARY_DIALOGS) {
+        codeDictionaryStates[dialog] = defaultCodeDictionaryState(dialog);
+      }
+    }
+    codeDictionaryKey = key;
+    if (codeDictionaryLoading[name]) {
+      codeDictionaryReopen(name);
+      return;
+    }
+    codeDictionaryLoading[name] = true;
+    storeCodeDictionary(name, { busy: true, error: null });
+    codeDictionaryReopen(name);
+    try {
+      const loaded = await loadCodeDictionary(aiTransport, state.context);
+      // A read replaces the previous outcome: `dictionaryReadResult` drops the stored
+      // notice, the refusal and the refused text, so a reopened window cannot confirm a
+      // code the operator stored in an earlier visit.
+      codeDictionaryStates[name] = dictionaryReadResult(
+        name,
+        currentCodeDictionaryState(name),
+        loaded.ok ? { ok: true, dictionary: loaded.data } : { ok: false, error: loaded.error.code },
+      );
+    } finally {
+      codeDictionaryLoading[name] = false;
+      codeDictionaryReopen(name);
+    }
+  };
+  const applyCodeDictionary = async (
+    name: CodeDictionaryDialogName,
+    action: "create" | "reload",
+    draft: NewCodeDraft,
+  ): Promise<void> => {
+    if (action === "reload") {
+      await openCodeDictionary(name);
+      return;
+    }
+    const current = currentCodeDictionaryState(name);
+    const verdict = validateNewCode(draft, current.dictionary, current.subjectArea);
+    if (!verdict.ok) {
+      // Field-level refusal: nothing is sent, so the dictionary cannot have moved
+      // and the rows on screen stay truthful.
+      storeCodeDictionary(name, {
+        draft,
+        refusal: { field: verdict.field, code: verdict.code },
+        storedCodeId: null,
+        busy: false,
+        error: null,
+      });
+      codeDictionaryReopen(name);
+      return;
+    }
+    storeCodeDictionary(name, { draft, refusal: null, busy: true, error: null });
+    codeDictionaryReopen(name);
+    const created = await createCodeDefinition(aiTransport, state.context, {
+      codeId: verdict.payload.codeId,
+      name: verdict.payload.name,
+      subjectArea: verdict.payload.subjectArea,
+      scopeKind: CODE_DICTIONARY_SCOPE_KIND,
+      // An enterprise dictionary row is named by the enterprise it belongs to. The
+      // deployed table still stores it under the opened project (BackendScope is
+      // built from the route's context), so this is the scope P6 records, not a
+      // claim that the row leaves the project's table.
+      scopeKey: state.context.tenant_id,
+      values: verdict.payload.values,
+    });
+    if (!created.ok) {
+      storeCodeDictionary(name, { busy: false, error: created.error.code, storedCodeId: null });
+      codeDictionaryReopen(name);
+      return;
+    }
+    // Help's window is a table of stored codes, so the new row is reported only
+    // once the dictionary read returns it - the same rule the activity pane follows.
+    const loaded = await loadCodeDictionary(aiTransport, state.context);
+    storeCodeDictionary(name, loaded.ok
+      ? {
+          dictionary: loaded.data,
+          draft: defaultNewCodeDraft(),
+          refusal: null,
+          busy: false,
+          error: null,
+          read: true,
+          storedCodeId: verdict.payload.codeId,
+        }
+      : { busy: false, error: loaded.error.code, storedCodeId: verdict.payload.codeId });
+    codeDictionaryReopen(name);
+  };
+
+  /**
    * Report Groups host half: open reloads the stored outline, every other
    * action writes through the group contract and re-reads it, so the dialog
    * never shows a row the server does not hold.
@@ -4487,9 +4743,7 @@ function renderApp(
     reportGroupsReopen();
     try {
       const loaded = await loadReportGroups(aiTransport, state.context);
-      reportGroupsState = loaded.ok
-        ? { groups: loaded.groups, draft: currentReportGroupsState().draft, busy: false, error: null, loaded: true }
-        : { ...currentReportGroupsState(), busy: false, error: loaded.error, loaded: false };
+      reportGroupsState = reportGroupsReadResult(currentReportGroupsState(), loaded);
     } finally {
       reportGroupsLoading = false;
       reportGroupsReopen();
@@ -4628,27 +4882,104 @@ function renderApp(
     levelResourcesReopen();
     try {
       const catalogue = await loadLevelResourcesCatalogue(aiTransport, state.context);
-      const previous = currentLevelResourcesState();
-      levelResourcesState = {
-        catalogue,
-        draft: previous.loaded ? previous.draft : defaultLevelResourcesDraft(catalogue),
-        busy: false,
-        error: null,
-        loaded: true,
-        result: previous.result,
-        runError: previous.runError,
-      };
+      levelResourcesState = levelResourcesReadResult(currentLevelResourcesState(), { ok: true, catalogue });
     } catch (error) {
-      levelResourcesState = {
-        ...currentLevelResourcesState(),
-        busy: false,
+      levelResourcesState = levelResourcesReadResult(currentLevelResourcesState(), {
+        ok: false,
         error: error instanceof Error ? error.message : "LEVEL_RESOURCES_UNAVAILABLE",
-        loaded: false,
-      };
+      });
     } finally {
       levelResourcesLoading = false;
       levelResourcesReopen();
     }
+  };
+  /**
+   * Monitor Thresholds host half (Help v26 printed p.103 of 187, procedure printed p.46 of 61).
+   * Opening reads the open project's threshold register; Monitor posts one immutable run per active
+   * threshold through the shipped contract and then re-reads, so the dialog's counts come from the
+   * store rather than from what the client hoped to write. A refusal keeps its code: the window
+   * names the threshold that did not run instead of showing a batch that silently missed it.
+   */
+  const monitorThresholdsReopen = () => {
+    renderAppPreservingDrafts(container, state, persistence);
+    openDesktopDialog(desktopHost, "monitor-thresholds", { notify: false });
+  };
+  const currentMonitorThresholdsState = (): MonitorThresholdsDialogState =>
+    monitorThresholdsState ?? defaultMonitorThresholdsState();
+  const openMonitorThresholds = async (): Promise<void> => {
+    if (monitorThresholdsLoading) {
+      monitorThresholdsReopen();
+      return;
+    }
+    await applyMonitorThresholds("reload", { draft: currentMonitorThresholdsState().draft });
+  };
+  const applyMonitorThresholds = async (
+    action: MonitorThresholdsAction,
+    payload: MonitorThresholdsActionPayload,
+  ): Promise<void> => {
+    const current = currentMonitorThresholdsState();
+    const draft = payload.draft ?? current.draft;
+    // One read or batch at a time: a second submit while the first is in flight is folded into the
+    // stored draft so the choice the user just made is the one the next repaint shows.
+    if (monitorThresholdsLoading || current.busy) {
+      monitorThresholdsState = { ...current, draft };
+      return;
+    }
+    if (action === "reload") {
+      monitorThresholdsLoading = true;
+      monitorThresholdsState = { ...current, draft, busy: true, error: null };
+      monitorThresholdsReopen();
+      const reloaded = await loadThresholds(aiTransport, state.context);
+      monitorThresholdsState = monitorThresholdsReadResult(current, reloaded.ok
+        ? { ok: true, records: reloaded.data, draft }
+        : { ok: false, error: reloaded.error.code, draft });
+      monitorThresholdsLoading = false;
+      monitorThresholdsReopen();
+      return;
+    }
+    if (current.records === null) {
+      // The register read has not landed yet. Running now would report a batch of zero thresholds as
+      // a pass, so the window says what is missing instead.
+      monitorThresholdsState = { ...current, draft, error: "THRESHOLDS_NOT_LOADED" };
+      monitorThresholdsReopen();
+      return;
+    }
+    monitorThresholdsState = { ...current, draft, busy: true, error: null, progress: null };
+    monitorThresholdsReopen();
+    const run = await monitorAllThresholds(
+      aiTransport,
+      state.context,
+      current.records,
+      draft,
+      (done, total) => {
+        monitorThresholdsState = {
+          ...(monitorThresholdsState ?? current),
+          progress: { done, total },
+        };
+        monitorThresholdsReopen();
+      },
+    );
+    if (!run.ok) {
+      // Nothing was written, so the previous run's outcome stays on screen: it still describes a
+      // batch that happened, and replacing it with an empty block would read as "monitored nothing".
+      monitorThresholdsState = {
+        ...current,
+        draft,
+        busy: false,
+        error: run.error.code,
+        progress: null,
+      };
+      monitorThresholdsReopen();
+      return;
+    }
+    // Re-read so the register the dialog counts is the register the server now holds: a monitored
+    // threshold can raise an issue, and a count read from the pre-run list would be stale on repaint.
+    const reread = await loadThresholds(aiTransport, state.context);
+    monitorThresholdsState = monitorThresholdsReadResult(current, reread.ok
+      ? { ok: true, records: reread.data, draft, result: run.data }
+      : { ok: false, error: reread.error.code, draft, result: run.data });
+    monitorThresholdsLoading = false;
+    monitorThresholdsReopen();
   };
   const applyLevelResources = async (action: LevelResourcesAction, payload: LevelResourcesActionPayload): Promise<void> => {
     const current = currentLevelResourcesState();
@@ -4766,20 +5097,12 @@ function renderApp(
     portfolioReopen();
     try {
       const selection = await loadPortfolioSelection(aiTransport, state.context);
-      portfolioState = {
-        selection,
-        draftKey: portfolioDraftKey(selection, currentPortfolioState()),
-        busy: false,
-        loaded: true,
-        error: null,
-      };
+      portfolioState = portfolioReadResult(currentPortfolioState(), { ok: true, selection });
     } catch (error) {
-      portfolioState = {
-        ...currentPortfolioState(),
-        busy: false,
-        loaded: false,
+      portfolioState = portfolioReadResult(currentPortfolioState(), {
+        ok: false,
         error: error instanceof Error ? error.message : "PORTFOLIO_SELECTION_UNAVAILABLE",
-      };
+      });
     } finally {
       portfolioLoading = false;
       portfolioReopen();
@@ -4867,25 +5190,12 @@ function renderApp(
     summarizeReopen();
     try {
       const catalogue = await loadSummarizeCatalogue(aiTransport, state.context);
-      const loaded = currentSummarizeState();
-      summarizeState = {
-        catalogue,
-        // A first read prefills the ceiling from the register's own stored state; a
-        // reload keeps what the user typed.
-        draft: loaded.loaded ? loaded.draft : defaultSummarizeDraft(catalogue, requestedScope),
-        busy: false,
-        error: null,
-        loaded: true,
-        result: loaded.result,
-        runError: loaded.runError,
-      };
+      summarizeState = summarizeReadResult(currentSummarizeState(), requestedScope, { ok: true, catalogue });
     } catch (error) {
-      summarizeState = {
-        ...currentSummarizeState(),
-        busy: false,
+      summarizeState = summarizeReadResult(currentSummarizeState(), requestedScope, {
+        ok: false,
         error: error instanceof Error ? error.message : "SUMMARIZE_CATALOGUE_UNAVAILABLE",
-        loaded: false,
-      };
+      });
     } finally {
       summarizeLoading = false;
       summarizeReopen();
@@ -4978,9 +5288,7 @@ function renderApp(
     reportBatchesReopen();
     try {
       const loaded = await loadReportBatchModel(aiTransport, state.context);
-      reportBatchesState = loaded.ok
-        ? { batches: loaded.batches, reports: loaded.reports, draft: currentReportBatchesState().draft, results: currentReportBatchesState().results, busy: false, error: null, loaded: true }
-        : { ...currentReportBatchesState(), busy: false, error: loaded.error, loaded: false };
+      reportBatchesState = reportBatchesReadResult(currentReportBatchesState(), loaded);
     } finally {
       reportBatchesLoading = false;
       reportBatchesReopen();
@@ -5084,6 +5392,9 @@ function renderApp(
       openWindows: getOpenWindows(),
       projectTabs: projectTabsForShell(),
       recentProjects: recentProjectsForShell(),
+      // Tools > Launching External Applications: the rows are the administrator's dictionary as the
+      // server listed and ranked them, including the two Help disabled states.
+      externalApplications: activeExternalApplications,
       // Project > Set Default Project shows whether the open project already is
       // the one this browser opens next.
       defaultProjectId: activeWorkspaceUserId ? readDefaultProject(activeWorkspaceUserId) : null,
@@ -5171,6 +5482,18 @@ function renderApp(
       // files this session wrote. Without this pass the dialogs show their loading state.
       publishActivityLayouts: currentPublishLayouts("activity"),
       publishTrackingLayouts: currentPublishLayouts("tracking"),
+      // Tools > Monitor Thresholds: the register the host read on open, the stored draft and the
+      // last batch's result. Witness run 4 caught this pass missing - the host did read the register
+      // and did store the answer, but the renderer never received it, so the dialog kept painting
+      // "Loading the project's thresholds…" with Monitor disabled forever.
+      monitorThresholds: currentMonitorThresholdsState(),
+      // Enterprise > Resource Codes / Project Codes: the dictionary the host read
+      // and the create draft each window is holding. Without this pass the dialogs
+      // show their loading state forever.
+      codeDictionaries: {
+        "resource-codes": currentCodeDictionaryState("resource-codes"),
+        "project-codes": currentCodeDictionaryState("project-codes"),
+      },
     },
     {
       onWindowOpen: activateWindow,
@@ -5178,6 +5501,26 @@ function renderApp(
       onWindowReorder: reorderDesktopWindows,
       onProjectTabOpen: switchProjectTab,
       onProjectTabClose: closeProjectTab,
+      // Tools > Launching External Applications (Help v26 Ch.11, row 113). The shell hands over the
+      // dictionary identity of the pressed row only; the seven tags, the substituted tokens and the
+      // not-performed execution all come back from /resolve, so the window cannot display a command
+      // line this client assembled — and owner decision D1 means it never claims one ran.
+      onExternalApplicationLaunch: (entry) => {
+        mountWorkspaceExternalApplicationLaunchDialog({
+          transport: new FetchApiTransport(window.location.origin),
+          context: state.context,
+          locale: state.locale,
+          entry,
+          selection: externalApplicationLaunchSelection({
+            openProjectIds: openProjectIdsForShell(state.context),
+            selectedProjectId: state.context.project_id,
+            selectedBaselineId: activeBaselineFactsFor(state.context)?.baselineId,
+            projectCodes: (currentBootstrap?.openableProjects() ?? [])
+              .map((project) => project.project_id),
+            locale: state.locale,
+          }),
+        });
+      },
       onCommand: runDesktopCommand,
       onLayoutOptions: applyLayoutOptions,
       // Edit > User Preferences > Password tab (Help ch.2 printed pages 83-84).
@@ -5288,13 +5631,22 @@ function renderApp(
         if (name === "report-groups") void openReportGroups();
         if (name === "report-batches") void openReportBatches();
         if (name === "level-resources") void openLevelResources();
+        // Tools > Monitor Thresholds reads the register on open, so the dialog never counts a
+        // threshold the store does not hold.
+        if (name === "monitor-thresholds") void openMonitorThresholds();
         if (name === "select-portfolio") void openPortfolioPicker();
         if (name === "summarize") void openSummarize();
         // Tools > Publish > Activity Layouts / Tracking Layouts read their own register on
         // open, so the dialog never renders a layout the stored contract does not hold.
         if (name === "publish-activity-layouts") void openPublishLayouts("activity");
         if (name === "publish-tracking-layouts") void openPublishLayouts("tracking");
+        // Enterprise > Resource Codes / Project Codes both read the stored code
+        // dictionary on open, so neither window can list a code the table lacks.
+        if (name === "resource-codes" || name === "project-codes") void openCodeDictionary(name);
         // publish-announcement is static: the announcement dialog has no fetch.
+      },
+      onCodeDictionary: (name, action, draft) => {
+        void applyCodeDictionary(name, action, draft);
       },
       onReportWizard: (action, payload) => {
         void applyReportWizard(action, payload);
@@ -5307,6 +5659,9 @@ function renderApp(
       },
       onLevelResources: (action, payload) => {
         void applyLevelResources(action, payload);
+      },
+      onMonitorThresholds: (action, payload) => {
+        void applyMonitorThresholds(action, payload);
       },
       onPortfolio: (action, payload) => {
         void applyPortfolioSelection(action, payload);
@@ -7165,6 +7520,53 @@ async function loadActiveResourceDictionary(
 }
 
 /**
+ * The tabs this browser has open, which is what Help's disable rules read: "$PROJECT_CODES or
+ * $PROJECT_IDS … are disabled on the Tools menu when you do not have any projects open" (23089-23091).
+ * An empty strip is reported as the URL's own project rather than as nothing, because the request
+ * proves that window exists; the server treats an explicit empty list as "nothing is open".
+ */
+function openProjectIdsForShell(context: ProjectContext): string[] {
+  const open = currentBootstrap?.projectTabs()?.open ?? [];
+  return open.length ? [...open] : [context.project_id];
+}
+
+/** Reads the Tools rows of the external-application dictionary for one open-project set. */
+async function loadActiveExternalApplications(
+  container: HTMLElement,
+  context: ProjectContext,
+): Promise<void> {
+  const key = `${context.project_id}|${openProjectIdsForShell(context).join(",")}`;
+  if (activeExternalApplicationsKey === key || activeExternalApplicationsInflight.has(key)) return;
+  activeExternalApplicationsInflight.add(key);
+  try {
+    const result = await loadExternalApplicationMenu(
+      new FetchApiTransport(window.location.origin),
+      context,
+      {
+        openProjects: openProjectIdsForShell(context),
+        selectedProject: context.project_id,
+        language: currentWorkspaceState?.locale ?? "en",
+      },
+    );
+    const current = currentWorkspaceState;
+    if (!current || current.context.project_id !== context.project_id) return;
+    if (result.ok) {
+      activeExternalApplications = result.data;
+      activeExternalApplicationsError = null;
+    } else {
+      // A refused read shows no rows rather than rows this client invented; the code is kept so the
+      // audit record can say whether it was 403 PRIVILEGE_DENIED or an unavailable dictionary.
+      activeExternalApplications = [];
+      activeExternalApplicationsError = result.error.code;
+    }
+    activeExternalApplicationsKey = key;
+    renderAppPreservingDrafts(container, current);
+  } finally {
+    activeExternalApplicationsInflight.delete(key);
+  }
+}
+
+/**
  * Reads the Data Date once per opened project from the schedule settings the
  * server owns. A missing or failed read leaves the Gantt without a Data Date
  * line instead of inventing a project reference date.
@@ -7508,6 +7910,7 @@ function renderBootstrapState(
     void loadActiveProjectSummary(container, bootstrap, state.context.project_id);
     void loadActiveCostAccounts(container, bootstrap, state.context.project_id);
     void loadActiveResourceDictionary(container, state.context);
+    void loadActiveExternalApplications(container, state.context);
     void loadActiveProjectDataDate(container, state.context);
     void loadActiveActivityDurationDefault(container, state.context);
     void loadActiveProjectBaseline(container, state.context);

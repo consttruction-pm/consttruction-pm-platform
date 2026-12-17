@@ -1,0 +1,171 @@
+$ git rev-parse origin/main
+72547d648
+
+# verify-matrix.py on the untouched origin/main ledger
+main_rows=102 main_shape_problems=2
+  BAD_MAIN line=121 cells=7 id='DOC-002'
+  BAD_MAIN line=123 cells=9 id='RES-007'
+history_rows=94 history_shape_problems=16
+  BAD_HIST line=146 cells=5 id='2026-12-14'
+  BAD_HIST line=148 cells=7 id='2026-12-13'
+  BAD_HIST line=149 cells=7 id='2026-12-12'
+  BAD_HIST line=161 cells=5 id='2026-11-15'
+  BAD_HIST line=162 cells=5 id='2026-11-15'
+  BAD_HIST line=164 cells=9 id='2026-11-14'
+  BAD_HIST line=186 cells=10 id='2026-11-13'
+  BAD_HIST line=204 cells=6 id='2026-11-13'
+  BAD_HIST line=205 cells=6 id='2026-11-12'
+  BAD_HIST line=206 cells=10 id='2026-11-12'
+  BAD_HIST line=207 cells=5 id='2026-11-12'
+  BAD_HIST line=208 cells=7 id='2026-11-12'
+  BAD_HIST line=209 cells=5 id='2026-11-13'
+  BAD_HIST line=210 cells=8 id='2026-11-12'
+  BAD_HIST line=220 cells=5 id='2026-11-12'
+  BAD_HIST line=223 cells=7 id='2026-11-12'
+ROW PRO-002   token='WIRED_WRITE (stored period performance); MISSING (Apply Actu' head='Apply actuals and store period performance'
+ROW TOOLS-001 token='MISSING (source-inspected on `327de401c`; the only check sur' head='Tools > Project Checker runs a rule pass over'
+ROW AUTH-001  token='NOT_AUDITED (source-inspected on `327de401c`; `src/construct' head='A user changes their own password from the pr'
+ROW TRK-003   token='MISSING (source-inspected on `327de401c`; the matrix has no ' head='The Resource Explorer window shows resource-l'
+histogram=MISSING:7 NOT_APPLICABLE:3 NOT_AUDITED:10 SHELL_ONLY:2 VERIFIED:7 WIRED_READ:12 WIRED_WRITE:61
+TOTALS status_rows=102 open=92
+VERDICT=RED
+verify_exit=1
+
+# matrix-census2.py on the untouched origin/main ledger
+C:\Users\SAAM FF\AppData\Local/cubi-gates/matrix-census2.py:4: SyntaxWarning: invalid escape sequence '\|'
+  as \|), prints every row by status, the newest history rows, and which
+data_rows=102 shape_problems=2
+SHAPE line=121 cells=7 id='DOC-002'
+SHAPE line=123 cells=9 id='RES-007'
+histogram=MISSING:7, NOT_APPLICABLE:3, NOT_AUDITED:10, SHELL_ONLY:2, VERIFIED:7, WIRED_READ:12, WIRED_WRITE:61
+
+=== VERIFIED ===
+L31 WS-001     Single persistent authenticated workspace shell
+L38 WS-008     Full-screen and responsive workspace behavior
+L59 ACT-018    Large-project grid/Gantt with no hard-coded 180-row cap
+L60 ACT-019    Hidden/filtered/collapsed activities remain in complete schedule input
+L61 ACT-020    Full-project search, counts, selection and export scope
+L62 ACT-021    Activity table keyboard navigation and roving tab stop
+L83 SCH-006    All persisted schedule-eligible activities included
+
+=== SHELL_ONLY ===
+L112 TOOLS-002  Tools > Auto-Reorganization reorganizes the Activity Network view automatically and can be enabl
+L128 PUB-001    Publish the project to a project web site, and delete a published scheme
+
+=== WIRED_READ ===
+L33 WS-003     Toolbar families, icons, tooltips and shortcut mappings
+L36 WS-006     Multi-selection and keyboard selection behavior
+L49 ACT-008    Gantt timescale, pan, zoom and visible range
+L51 ACT-010    Gantt labels, filters, legend and background lines
+L56 ACT-015    Activity Usage Profile/Spreadsheet
+L57 ACT-016    Trace Logic view
+L63 WBS-001    Hierarchical WBS table and chart
+L73 RES-004    Resource Usage Profile/Spreadsheet
+L85 BASE-002   Primary/secondary/tertiary assignment and comparison
+L88 PRO-003    Earned Value and cost analysis
+L89 TRK-001    Tracking layout lifecycle and sharing
+L99 ADM-001    Users, security profiles and permission matrix
+
+=== MISSING ===
+L108 REF-001    The reflection's link to its source project is visible as a read-only **Source Project** field a
+L109 REF-002    Users with **Contributor module access** cannot add, delete or edit WBS elements and cannot add 
+L111 TOOLS-001  Tools > Project Checker runs a rule pass over the open project and produces its report
+L116 TOOLS-006  Tools > Top-Down Estimation performs an estimation from prior experience
+L117 TOOLS-007  Tools > Visualizer launches P6 Visualizer for the selected project
+L125 TRK-003    The Resource Explorer window shows resource-level tracking across the selection
+L126 WS-011     Tile windows horizontally or vertically, and restore the arrangement
+
+=== NOT_AUDITED ===
+L40 WS-010     CUBI theme and state-color semantics
+L82 SCH-005    Resource leveling and leveling log
+L105 CUBI-001   Form Builder and organization/project libraries
+L106 CUBI-002   Engineering Intelligence Assistant
+L107 CUBI-003   Project compare/difference
+L114 TOOLS-004  Admin > Job Services defines, configures and starts the server-side job services
+L115 TOOLS-005  Tools > Summary Service sets a project's summarization options and the baseline it summarizes ag
+L127 AUTH-001   A user changes their own password from the product
+L129 ADM-004    The Professional-only administrative preference set is stored and applied
+L131 ADM-006    The industry type is set for the enterprise and drives the defaults Help lists
+
+=== NOT_APPLICABLE ===
+L132 EPPM-001   Exchange and offline work with Oracle Primavera Cloud, including the Primavera Cache Service
+L133 EPPM-002   Link a project to Primavera Unifier through the Schedule, Summary and Activity Sheet integration
+L134 LEGAL-001  Consent notices, personal-information handling, responsibilities and the cookies policy
+
+=== newest history rows (first 26 in table order) ===
+history_count=110
+HIST 2026-12-16 | ADM-005 (Define Clickable  | MISSING → WIRED_WRITE              | evid=Code on branch `feat/line3-adm005-clickable-websites`, PR #2489,
+HIST 2026-12-16 | TOOLS-003 (Tools > Launch  | MISSING → WIRED_WRITE              | evid=Code on branch `feat/line3-tools003-external-applications`, PR #
+HIST 2026-12-14 | DOC-002 (identify a work p | MISSING → WIRED_WRITE              | evid=Code on branch `feat/line3-doc002-deliverable`, final witnessed 
+HIST 2026-12-14 | WS-009 (RTL/LTR across win | NOT_AUDITED → WIRED_WRITE          | evid=Code on branch `ws/ws-009-rtl`, PR [#2459](https://github.com/co
+HIST 2026-12-14 | SCH-006 (all persisted sch | WIRED_WRITE → VERIFIED             | evid=The click §12 of `sch-006-audit-and-plan.md` owed was made on th
+HIST 2026-12-14 | RES-007 (manual planning o | MISSING → WIRED_WRITE              | evid=Code on branch `feat/line3-res007-future-buckets`, final witness
+HIST 2026-12-14 | ISSUE-002 (The Issue Navig | WIRED_WRITE (`f643a3fd7`, the witn | evid=Code on branch `feat/line3-issue002-issue-navigator`, PR [#2425]
+HIST 2026-12-13 | TRK-003 (Resource Explorer | MISSING -> WIRED_WRITE             | evid=Code on branch `enterprise/trk-003-resource-explorer`, PR [#2427
+HIST 2026-12-13 | RES-006 (an activity carri | WIRED_WRITE (`768b46e42`) → WIRED_ | evid=Code on branch `feat/line3-res006-primary-resource`, PR [#2406](
+HIST 2026-12-12 | PRO-004 (line 1's suspend/ | WIRED_WRITE (own branch) → WIRED_W | evid=Code on branch `enterprise/pro-004-suspend-resume`, PR [#2418](h
+HIST 2026-12-12 | PRO-004 (suspend and resum | MISSING → WIRED_WRITE              | evid=Code on branch `feat/line3-pro004-suspend-resume`, PR [#2415](ht
+HIST 2026-12-11 | RES-006 (an activity carri | NOT_AUDITED → WIRED_WRITE          | evid=Code on branch `feat/line3-res006-primary-resource`, PR [#2406](
+HIST 2026-12-11 | UTIL-002d (Edit ▸ Find / E | the search half of the row mounted | evid=Code on branch `enterprise/util-002d-find-active-window`, eviden
+HIST 2026-12-11 | UTIL-002 (Chapter 13 remot | absent half of the row closed → WI | evid=Code on branch `enterprise/util-002c-remote-exchange`, PR [#2398
+HIST 2026-12-11 | SCH-007 (non-driving activ | NOT_AUDITED → WIRED_WRITE          | evid=Code on branch `feat/line3-sch007-non-driving-types`, PR [#2394]
+HIST 2026-12-10 | TRK-001 + TRK-002 (Trackin | BLOCKED_EXTERNAL / NOT_AUDITED → W | evid=Code on branch `enterprise/trk-002-postgres-tracking-registers` 
+HIST 2026-12-10 | SCH-006 (all persisted sch | NOT_AUDITED → WIRED_WRITE          | evid=Code on branch `feat/line3-sch006-schedule-completeness`, PR [#2
+HIST 2026-12-10 | 24 rows opened by the Help | no closure — initial statuses reco | evid=The matrix was re-counted against the committed Engineering V26 
+HIST 2026-12-10 | REF-001, REF-002, REF-003  | no closure — initial statuses reco | evid=Three Version 26 statements on one page had no matrix row at all
+HIST 2026-12-09 | UTIL-001 (Global Change on | MISSING → WIRED_WRITE              | evid=Code on branch `enterprise/util-001-global-change-postgres` (bas
+HIST 2026-11-15 | CAL-002 (month grid)       | WIRED_WRITE                        | evid=Code `244d7aed`, evidence bundle `docs/workspace/evidence/calend
+HIST 2026-11-15 | CAL-003 (base-calendar inh | WIRED_WRITE                        | evid=Code `fd3ff6e9`, evidence bundle `docs/workspace/evidence/calend
+HIST 2026-11-15 | WBS-003 (delete reassignme | WIRED_WRITE                        | evid=Code `e820a008`, evidence bundle `docs/workspace/evidence/wbs-00
+HIST 2026-11-15 | Activity window bundle (AC | WIRED_WRITE / WIRED_READ           | evid=Code `bbacdaa0`, evidence bundle `docs/workspace/evidence/activi
+HIST 2026-11-14 | SCH-004 (Schedule Check an | WIRED_WRITE                        | evid=Code `8948bff4`, evidence bundle `docs/workspace/evidence/sch-00
+HIST 2026-11-14 | SCH-002 (CPM, float, criti | WIRED_WRITE                        | evid=Code `5d923063`, evidence bundle `docs/workspace/evidence/sch-00
+
+=== evidence bundles dated 2026-12-10+, named in the ledger? ===
+ABSENT  activity-shortcuts-v26-2026-12-15
+NAMED   activity-suspend-resume-v26-2026-12-12
+ABSENT  admin-currencies-rail-v26-2026-12-15
+ABSENT  assignments-v26-2026-12-13
+ABSENT  dictionary-codes-v26-2026-12-15
+ABSENT  documents-v26-2026-12-14
+NAMED   edit-find-v26-2026-12-11
+ABSENT  gantt-browser-witness-2026-12-14
+NAMED   line2-sch006-population-browser-2026-12-12
+NAMED   line3-adm005-clickable-websites-2026-12-16
+NAMED   line3-doc002-deliverable-flag-2026-12-14
+NAMED   line3-issue002-issue-navigator-2026-12-12
+NAMED   line3-pro004-suspend-resume-2026-12-12
+NAMED   line3-res006-primary-resource-2026-12-11
+NAMED   line3-res007-future-buckets-2026-12-13
+NAMED   line3-sch006-completeness-2026-12-10
+NAMED   line3-sch007-non-driving-types-2026-12-10
+NAMED   line3-thr002-threshold-toggle-2026-12-14
+ABSENT  line3-tools001-project-checker-2026-12-10
+NAMED   line3-tools003-external-applications-2026-12-15
+ABSENT  line5-chart-box-v26-2026-12-12
+ABSENT  line5-milestone-row-names-v26-2026-12-13
+ABSENT  line5-portfolio-v26-2026-12-11
+ABSENT  line5-print-letters-v26-2026-12-11
+ABSENT  line5-publish-layouts-v26-2026-12-11
+ABSENT  line5-reports-flyout-v26-2026-12-10
+ABSENT  line5-reports-flyout-v26-2026-12-11
+NAMED   localization-rtl-v26-2026-12-14
+ABSENT  page-setup-v26-2026-12-13
+ABSENT  page-setup-v26-2026-12-14
+NAMED   resource-explorer-v26-2026-12-13
+ABSENT  sc22-citation-pairing-2026-12-13
+ABSENT  sc23-unclaimed-clauses-2026-12-14
+ABSENT  sc24-checker-read-normalization-2026-12-14
+ABSENT  sc25-citation-page-truth-2026-12-14
+ABSENT  sc26-blind-cite-anchoring-2026-12-14
+ABSENT  sc27-pprange-judge-rule-2026-12-14
+ABSENT  sc28-pp-anchor-2026-12-14
+ABSENT  sc29-booklet-identification-2026-12-15
+ABSENT  sc30-blind-cite-quotations-2026-12-15
+ABSENT  sc31-manual-deletion-surface-2026-12-15
+ABSENT  schedule-check-v26-2026-12-15
+NAMED   trk-002-tracking-layout-window-2026-12-10
+NAMED   util-002c-remote-exchange-2026-12-11
+ABSENT  wbs-002-status-milestones-2026-12-13
+ABSENT  workbook-browser-witness-2026-12-14
+ABSENT  workbook-roundtrip-2026-12-14

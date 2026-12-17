@@ -4,12 +4,12 @@ import { translateWorkspaceText } from "./workspace-localization.js";
 import { translateUiString } from "./workspace-ui-translations.js";
 import { cubiAssistantAvatarUrl } from "./cubi-brand-assets.js";
 
-type PanelLabels = {
+export type PanelLabels = {
   title: string; description: string; createTitle: string; activityId: string;
   activityName: string; duration: string; durationUnit: string; workingDay: string;
   workingHour: string; prepare: string; refresh: string; proposals: string;
   preparing: string; loading: string; proposalReady: string; rejected: string;
-  approved: string; executing: string; executed: string; noProposals: string;
+  approved: string; executing: string; executed: string; readExecuted: string; readUnconfirmed: string; noProposals: string;
   proposalCreated: string; proposalFailed: string; listFailed: string;
   executionFailed: string; stale: string; noRetry: string; approve: string;
   reject: string; execute: string; required: string; invalidResponse: string;
@@ -28,7 +28,14 @@ const labels: Record<"en" | "fa", PanelLabels> = {
     proposals: "Project proposals", preparing: "Preparing proposal…", loading: "Loading proposals…",
     proposalReady: "Proposal is ready for review.", rejected: "Proposal rejected.",
     approved: "Proposal approved.", executing: "Executing approved action…",
-    executed: "Activity created successfully.", noProposals: "There are no action proposals for this project.",
+    executed: "Activity created successfully.",
+    // A recorded read reaches the same "executed" status as a created activity, and the panel
+    // lists both, so the shared status word would report a measurement as a project change.
+    readExecuted: "Recorded as a read-only measurement. Nothing in the project changed.",
+    // An executed read that returned nothing cannot be cited as a measurement, even though
+    // the record itself carries the "executed" status.
+    readUnconfirmed: "The read finished without returning a citable result, so nothing is reported as measured.",
+    noProposals: "There are no action proposals for this project.",
     proposalCreated: "Proposal created. Review the details before approving.",
     proposalFailed: "Could not create the proposal.", listFailed: "Could not load proposals.",
     executionFailed: "The action did not complete.", stale: "Project revision changed. This proposal is stale and cannot be approved or executed.",
@@ -50,7 +57,10 @@ const labels: Record<"en" | "fa", PanelLabels> = {
     proposals: "پیشنهادهای پروژه", preparing: "در حال تهیه پیشنهاد…", loading: "در حال دریافت پیشنهادها…",
     proposalReady: "پیشنهاد برای بررسی آماده است.", rejected: "پیشنهاد رد شد.",
     approved: "پیشنهاد تأیید شد.", executing: "در حال اجرای اقدام تأییدشده…",
-    executed: "فعالیت با موفقیت ایجاد شد.", noProposals: "برای این پروژه پیشنهادی وجود ندارد.",
+    executed: "فعالیت با موفقیت ایجاد شد.",
+    readExecuted: "به‌عنوان اندازه‌گیری فقط‌خواندنی ثبت شد؛ هیچ بخشی از پروژه تغییر نکرد.",
+    readUnconfirmed: "خواندن پایان یافت اما نتیجه‌ای قابل استناد برنگرداند؛ بنابراین چیزی به‌عنوان اندازه‌گیری گزارش نمی‌شود.",
+    noProposals: "برای این پروژه پیشنهادی وجود ندارد.",
     proposalCreated: "پیشنهاد ایجاد شد؛ پیش از تأیید، جزئیات را بررسی کنید.",
     proposalFailed: "ایجاد پیشنهاد ناموفق بود.", listFailed: "دریافت پیشنهادها ناموفق بود.",
     executionFailed: "اقدام کامل نشد.", stale: "نسخه پروژه تغییر کرده است؛ این پیشنهاد منقضی شده و قابل تأیید یا اجرا نیست.",
@@ -64,7 +74,7 @@ const labels: Record<"en" | "fa", PanelLabels> = {
   },
 };
 
-function localeLabels(locale: string): PanelLabels {
+export function localeLabels(locale: string): PanelLabels {
   const baseline = labels[locale.toLowerCase().startsWith("fa") ? "fa" : "en"];
   return Object.fromEntries(
     Object.entries(baseline).map(([key, fallback]) => {
@@ -177,10 +187,26 @@ function statusText(status: string, t: PanelLabels): string {
   return known[status] ?? status;
 }
 
-function proposalLabel(proposal: AIActionProposal, t: PanelLabels): string {
-  const name = typeof proposal.payload.name === "string" ? proposal.payload.name : proposal.proposal_id;
+export function proposalLabel(proposal: AIActionProposal, t: PanelLabels): string {
+  // A read has no activity name; its tool is the only thing the user asked for, while a
+  // record with neither a name nor a tool still has to be identifiable by its id.
+  const name = typeof proposal.payload.name === "string"
+    ? proposal.payload.name
+    : proposal.action === "read"
+      ? proposal.tool_name
+      : proposal.proposal_id;
   const id = typeof proposal.payload.activity_id === "string" ? proposal.payload.activity_id : "";
   return id ? `${name} (${id})` : name;
+}
+
+/** The state line for one stored record; a read is not a project change that "succeeded". */
+export function recordStateText(proposal: AIActionProposal, t: PanelLabels): string {
+  if (proposal.action === "read" && proposal.status === "executed") {
+    // The server marks a read as executed as soon as it runs, so only the returned
+    // payload can say whether there is anything the user may cite.
+    return proposal.result === null ? t.readUnconfirmed : t.readExecuted;
+  }
+  return statusText(proposal.status, t);
 }
 
 /** Mounts the authenticated project's explicitly approval-gated AI action surface. */
@@ -328,7 +354,7 @@ export function mountAIActionPanel(
     for (const proposal of result.data.proposals) {
       const item = element("li", "cp-ai-action-proposal");
       const heading = element("h4", "", proposalLabel(proposal, t));
-      const state = element("p", "cp-ai-action-state", statusText(proposal.status, t));
+      const state = element("p", "cp-ai-action-state", recordStateText(proposal, t));
       const idLine = element("p", "cp-ai-action-metadata", `ID: ${proposal.proposal_id}`);
       const revisionLine = element("p", "cp-ai-action-metadata", `${t.projectRevision}: ${proposal.project_revision_id}`);
       item.append(heading, state, idLine, revisionLine);

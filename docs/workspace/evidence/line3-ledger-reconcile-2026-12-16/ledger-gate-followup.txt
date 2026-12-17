@@ -1,0 +1,45 @@
+# follow-up commit gate for the ledger reconcile PR (line 3, 2026-12-16)
+# this leg gates the SECOND commit of PR #2492: the CI-leg census of audit section 7.
+# scope claim under test: the matrix file is not touched by this commit.
+
+head_sha=2dfbfeda5606a69df480449506f58839e6446b87
+taken_at=2026-12-16T12:34:32Z
+level_with_origin_main=0 commits behind
+
+=== 1. the matrix blob is byte-identical to the one gated in ledger-gate.txt ===
+recorded_blob=9336b508a1fcec6b34a208b67c5f857ed92b7a34
+working_blob=9336b508a1fcec6b34a208b67c5f857ed92b7a34
+
+=== 2. compile sweep over the bundle instruments (now 14 files) ===
+COMPILE_SCANNED=14 COMPILE_FAILED=0
+negative_control_planted_syntax_error_detected=True
+VERDICT=GREEN
+exit=0
+
+=== 3. shape verifier on the matrix ===
+main_rows=104 main_shape_problems=0
+history_rows=115 history_shape_problems=0
+ROW PRO-002   token='WIRED_WRITE (both halves; stamped 2026-12-16 by the audit li' head='Apply actuals and store period performance'
+ROW TOOLS-001 token='WIRED_WRITE (stamped 2026-12-16 by the audit line on the mer' head='Tools > Project Checker runs a rule pass over'
+ROW AUTH-001  token="WIRED_WRITE (stamped 2026-12-16 by the audit line's evidence" head='A user changes their own password from the pr'
+ROW DOC-002   token='WIRED_WRITE (the flag is implemented and witnessed end to en' head='A work product or document can be identified '
+ROW RES-007   token='WIRED_WRITE (bucket enter/modify/delete over `POST\\|PUT\\|PAT' head='Manual planning of future-period assignments '
+ROW TRK-003   token='MISSING (source-inspected on `327de401c`; the matrix has no ' head='The Resource Explorer window shows resource-l'
+histogram=MISSING:6 NOT_APPLICABLE:3 NOT_AUDITED:9 SHELL_ONLY:2 VERIFIED:7 WIRED_READ:12 WIRED_WRITE:65
+TOTALS status_rows=104 open=94
+VERDICT=GREEN
+exit=0
+
+=== 4. glyph scan over the edited audit document ===
+== docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-reconcile-audit.md ==
+literal_backslash_u_escapes=0
+verdict=CLEAN
+exit=0
+
+=== 5. scope of the follow-up commit ===
+ M docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-reconcile-audit.md
+?? docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-ci-leg.py
+?? docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-ci-leg.txt
+?? docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-gate-followup.txt
+warning: in the working copy of 'docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-reconcile-audit.md', LF will be replaced by CRLF the next time Git touches it
+62	13	docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-reconcile-audit.md

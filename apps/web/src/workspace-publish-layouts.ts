@@ -102,6 +102,33 @@ export function defaultPublishLayoutsDraft(): PublishLayoutsDraft {
   return { selected: [], sort: "none" };
 }
 
+/**
+ * The state a *read* of one layout register leaves behind.
+ *
+ * This family is the case where "clear everything on open" would be wrong. `written` is the
+ * list of snapshot documents the dialog itself produced in this session (the type comment:
+ * "newest last") - it is the record Help's publish procedure ends with, so a re-read of the
+ * register does not erase it. The picks are not cleared either: they are the checkbox state the
+ * operator is working through, and rows the register no longer holds are dropped instead, so
+ * Select can never name a layout the server does not have. `error` is set from the read itself
+ * because one kind's register can answer while the other's does not.
+ */
+export function publishLayoutsReadResult(
+  previous: PublishLayoutsDialogState,
+  outcome: { rows: readonly PublishLayoutRow[]; error: string | null },
+): PublishLayoutsDialogState {
+  return {
+    ...previous,
+    rows: [...outcome.rows],
+    draft: {
+      ...previous.draft,
+      selected: previous.draft.selected.filter((id) => outcome.rows.some((row) => row.id === id)),
+    },
+    busy: false,
+    error: outcome.error,
+  };
+}
+
 export function isPublishLayoutKind(value: unknown): value is PublishLayoutKind {
   return value === "activity" || value === "tracking";
 }

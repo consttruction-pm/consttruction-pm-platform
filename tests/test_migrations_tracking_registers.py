@@ -197,15 +197,35 @@ def test_a_database_recorded_through_the_global_change_step_applies_both_registe
 
     report = apply_migrations(connection)  # type: ignore[arg-type]
 
-    # Steps 49 (the tracking-layout register), 50 (the leveling-log register) and
-    # 51 (the OAuth authorization server) and 52 (the proposals idempotency column)
-    # all follow the global change step, and the registry runs in version order.
-    assert [step["version"] for step in report.applied] == [49, 50, 51, 52]
+    # Steps 49 (the tracking-layout register), 50 (the leveling-log register),
+    # 51 (the OAuth authorization server), 52 (the proposals idempotency column), 53 (the
+    # external-application dictionary), 54 (the AI coaching-session register), 55 (the summarize store
+    # registers), 56 (the Admin Preferences summarization-periods cell) and 57 (the summary register) all
+    # follow the global change step, and the registry runs in version order.
+    assert [step["version"] for step in report.applied] == [
+        49,
+        50,
+        51,
+        52,
+        53,
+        54,
+        55,
+        56,
+        57,
+    ]
     assert [step["name"] for step in report.applied] == [
         "tracking-layout-register",
         "leveling-log-register",
         "oauth-authorization-server",
         "ai-action-idempotency-column",
+        # Steps 53 (the external-application dictionary), 54 (the AI coaching-session store),
+        # 55 (the summarize-store registers), 56 (the Admin Preferences summarization-periods
+        # cell) and 57 (the summary register) also follow.
+        "external-application-dictionary",
+        "ai-coaching-session-store",
+        "summarize-store-registers",
+        "project-administration-summarize-periods",
+        "project-summary-register",
     ]
     assert report.drift is None, report.drift
     assert sorted(report.already_applied) == list(range(1, 49))
