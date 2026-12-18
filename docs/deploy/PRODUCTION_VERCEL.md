@@ -7133,11 +7133,14 @@ between buckets: the entries are annotated in place, the list the policy branch 
 before this register existed, `report` still reports and `fail` still raises `SCHEMA_DRIFT_DETECTED` naming
 the first category in the same order (`:3066-3078`), and the readiness status rules are untouched.
 
-**What is measured on this tree.** The gate ran on this tree and is @`gate-row67-out.txt`. Six unit files:
-100 passed, 2 skipped, both skips the DSN guard. The recursive sweep over the 39 files whose prose or
-assertions name `apply_migrations`, `MigrationReport`, `initialize_production_schema` or `_readiness(`: 372
-passed, 51 skipped in 144.38s, every skip accounted for as a missing `CONSTRUCTION_PM_POSTGRES_DSN`. Pool
-and boundary: 23 passed. Web-facing: 77 passed. `compile()` over 1,880 Python files: 0 syntax failures. The
+**What is measured on this tree.** The gate ran on the merged tree - `e7d5876f0` under this row, whose step
+63 is why this step is 64 - and is @`gate-row67-out-merged.txt`; the two runs that measured this row before
+the merge (`gate-row67-out.txt`, `gate-row67-out-1.txt`) are kept beside it. Six unit files: 100 passed, 2
+skipped in 21.56s, both skips the DSN guard. The recursive sweep over the 41 files whose prose or assertions
+name `apply_migrations`, `MigrationReport`, `initialize_production_schema` or `_readiness(` - two more files
+than before the merge, because main's step-63 tests answer to the same needles: 378 passed, 54 skipped in
+121.67s, all 54 accounted for over 52 printed lines as a missing `CONSTRUCTION_PM_POSTGRES_DSN`. Pool and
+boundary: 23 passed. Web-facing: 77 passed. `compile()` over 1,885 Python files: 0 syntax failures. The
 registry, read by import rather than by counting source, reports 64 steps with contiguous head 64 and the
 tail `(62, procurement-register), (63, project-checker-register), (64, drift-settlement-register)`, which
 are the numbers the citations above name. The two live cases have no local witness - port 5432 is refused on
