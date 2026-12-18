@@ -14,6 +14,8 @@ Environment:
     CUBI_E2E_PROJECT             default cubi-e2e-project
     CUBI_E2E_PORT                default 0 (ephemeral)
     CUBI_WEB_ROOT                default <repo>/public
+    CUBI_E2E_SCHEMA              optional; run against a schema created here so a
+                                 witness cannot touch rows another line owns
 """
 
 from __future__ import annotations
@@ -121,6 +123,16 @@ def seed(runtime: ProductionRuntime) -> None:
 def main() -> None:
     dsn = os.environ["CONSTRUCTION_PM_POSTGRES_DSN"]
     port = int(os.environ.get("CUBI_E2E_PORT", "0") or 0)
+    schema = os.environ.get("CUBI_E2E_SCHEMA", "").strip()
+    if schema:
+        # The same isolation the live Postgres integration tests use: the schema is
+        # created before the runtime opens its pool, so every route the witness
+        # writes through lands inside it and no other line's rows are touched.
+        import psycopg
+
+        setup = psycopg.connect(dsn, autocommit=True)
+        setup.execute(f'CREATE SCHEMA IF NOT EXISTS "{schema}"')
+        setup.close()
     origin = os.environ.get("CUBI_E2E_ORIGIN", "").rstrip("/")
     if port == 0 and not origin:
         raise SystemExit("CUBI_E2E_ORIGIN is required with an ephemeral port")
@@ -131,6 +143,11 @@ def main() -> None:
         secure_cookies=False,
         static_root=Path(os.environ.get("CUBI_WEB_ROOT", str(REPO / "public"))),
         max_pool_size=2,
+        # A witness that writes through a product route - rotating a credential, for
+        # instance - runs in its own schema so no other line's rows are touched. The
+        # runtime creates the schema and its tables on initialize; empty keeps the
+        # database default, which is what every earlier run used.
+        schema=schema,
     )
     runtime = ProductionRuntime(settings)
     runtime._initialize()

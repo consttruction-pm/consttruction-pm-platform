@@ -1,0 +1,9 @@
+pre=52e920eb8 squash=d7a09bf2c head=2acdd67dc merge_base=10936dc0b
+my_delta=281 landed_delta=281 only_in_landed=0 only_in_mine=0
+blob_identity checked=281 mismatched=0
+merge_tree_prediction=40b755745 squash_tree=40b755745 equal=True pre_tree=d45a91308 mb_tree=22419fda4
+control_planted_path_detected=True
+control_wrong_head_blob_mismatches=3 (against 3d5cf05b9, i.e. the comparison can fail)
+LANDING_PROOF verdict=PASS pre=52e920eb8 squash=d7a09bf2c files=281
+gh_pr state=MERGED merged_at=2026-12-17T20:35:51Z squash=d7a09bf2c18c24706be04563b1cb8f1b7acf15a7 merged_by=farmj22002-droid
+method lines are produced by scripts/landing-proof-2513.py (same comparisons, planted path and wrong-head controls)

@@ -1,0 +1,2 @@
+mutant_exit=66 mutant_reported_the_planted_span=True restored_byte_identical=True
+MUTANT_CONTROL verdict=PASS

@@ -1,0 +1,19 @@
+purpose=every pin must reproduce from an export that behaves like a linux clone (core.autocrlf=false, core.eol=lf)
+note=this log is excluded from code-digests.txt for the same reason as digest-blob-verify.log
+generated_utc=2026-12-17T22:44:25Z
+subject_head=3cb5d8347fc11dd7d08cc8e2bb16aadb9e33fff7
+export=git_archive core.autocrlf=false core.eol=lf files=853
+export_dir=C:\Users\SAAM FF\AppData\Local\cubi-gates\park\unix-export-czujv25x
+entries_checked=283 pin_mismatches=0
+bundle_files_still_crlf=13 png_rows_pinned=13 (binary content is never eol-converted, and those pins reproduced too)
+UNIX_EXPORT_VERIFY verdict=PASS entries=283 pin_mismatches=0
+
+=== phase=record_head_after_the_export_tool
+generated_utc=2026-12-17T22:48:00Z
+subject_head=0e3fc1ce8433ac4deca22a7b892e645253e0a98a
+export=git_archive core.autocrlf=false core.eol=lf files=855
+export_dir=C:\Users\SAAM FF\AppData\Local\cubi-gates\park\unix-export-f5fhqduo
+entries_checked=284 pin_mismatches=0
+bundle_files_still_crlf=13 png_rows_pinned=13 (binary content is never eol-converted, and those pins reproduced too)
+UNIX_EXPORT_VERIFY verdict=PASS entries=284 pin_mismatches=0
+note=export_dir is a transient cache under LOCALAPPDATA/cubi-gates/park, reproducible with the header command; nothing in the checkout depends on it
