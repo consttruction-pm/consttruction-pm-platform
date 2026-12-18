@@ -718,6 +718,57 @@ async function main() {
     await setLanguage(page, "en");
     await capture(page, "final-rails-1366x768-en");
 
+    // CB-43 layer 1. Help's Ch.2 Tools toolbar table (engineering-v26 pages.txt:5916-5926, whose page footer sits at
+    // :5969 = printed p.77 of 93) lists a Store Period Performance button reading "Opens the Store Period Performance
+    // dialog box." The command, its Alt-T, O chord (pages.txt:2183, bound at workspace-desktop-shell.ts:952) and the
+    // Tools menu row (:1639) shipped before this unit; the rail button was the missing half. Clicking it has to run the
+    // dispatch the menu row runs (apps/web/src/main.ts:3951), which activates the Progress window and parks the caret
+    // in the Stored Period Performance section - the DOCUMENTED DIVERGENCE from Help's dialog box, asserted here as
+    // observed behaviour rather than described in a comment.
+    await scrollToElement(page, '[data-tool-family="tools"] [data-tool-command-id="tools.period-performance"]');
+    const periodButton = await page.evaluate(`(() => {
+      const button = document.querySelector('[data-tool-family="tools"] [data-tool-command-id="tools.period-performance"]');
+      if (!button) return null;
+      return {
+        command: button.dataset.desktopCommand ?? null,
+        disabled: button.getAttribute("data-tool-disabled") === "true",
+        title: button.getAttribute("title") ?? "",
+        label: button.getAttribute("aria-label") ?? "",
+      };
+    })()`);
+    assert(periodButton, "the Tools rail has no Store Period Performance button");
+    assert(periodButton.command === "tools.period-performance", `the rail button dispatches ${periodButton.command}, not the shipped command`);
+    assert(periodButton.disabled === false, "the Store Period Performance button is disabled while a project is open");
+    assert(periodButton.label === "Store Period Performance", `the button's accessible name is not Help's leaf: ${periodButton.label}`);
+    assert(/store period performance/i.test(periodButton.title), `the button carries no tooltip naming the command: ${periodButton.title}`);
+    await page.realClick('[data-tool-family="tools"] [data-tool-command-id="tools.period-performance"]');
+    await page.waitFor(
+      `document.querySelector(".cp-p6-workspace")?.dataset.activeMenu === "progress"`,
+      "the Store Period Performance button activates the Progress window",
+      12000,
+    );
+    const periodSection = await page.waitFor(`(() => {
+      const section = document.querySelector("[data-progress-period-actuals]");
+      if (!section) return null;
+      return { focusedInside: section.contains(document.activeElement), controls: section.querySelectorAll("select, input, button").length };
+    })()`, "the Progress window renders the Stored Period Performance section", 20000);
+    assert(periodSection.controls > 0, "the Stored Period Performance section mounted without any control to focus");
+    assert(periodSection.focusedInside, "the command activated the window but did not park the caret in the period form (main.ts:3958)");
+    await capture(page, "cb43-store-period-performance-button");
+    record("the Tools rail's Store Period Performance button activates the shipped period command", {
+      command: periodButton.command,
+      activeMenu: "progress",
+      ...periodSection,
+    });
+    // Leave the workspace on Activities, the window the sections around this one expect.
+    await scrollToElement(page, '[data-tool-family="navigation"] [data-tool-command-id="nav.activities"]');
+    await page.realClick('[data-tool-family="navigation"] [data-tool-command-id="nav.activities"]');
+    await page.waitFor(
+      `document.querySelector(".cp-p6-workspace")?.dataset.activeMenu === "schedule"`,
+      "returning to Activities after the Store Period Performance check",
+      12000,
+    );
+
     if (exceptions.length > 0) throw new Error(`UNCAUGHT_PAGE_EXCEPTIONS: ${JSON.stringify(exceptions.slice(0, 5))}`);
     if (apiFailures.length > 0) throw new Error(`API_5XX_RESPONSES: ${JSON.stringify(apiFailures.slice(0, 5))}`);
     record("no uncaught browser exceptions or API 5xx responses", { consoleErrorCount: consoleErrors.length });

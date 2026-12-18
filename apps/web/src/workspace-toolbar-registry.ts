@@ -489,6 +489,14 @@ export const TOOLBAR_COMMANDS: readonly ToolbarCommandDefinition[] = [
   // the server, not by a guess here.
   cmd("tools.apply-actuals", { en: "Apply Actuals", fa: "ثبت عملکرد" }, "tracking", ["tools", "schedule"], run("tools.apply-actuals"), { windows: scheduleOnly, tooltip: { en: "Apply actuals up to a new data date", fa: "ثبت عملکرد تا تاریخ دادهٔ جدید" }, disabledReason: whenWindow(scheduleOnly) }),
 
+  // CB-43 layer 1: Help v26 Ch.2's Tools toolbar table (engineering-v26 pages.txt:5916-5920, whose page footer sits
+  // at :5969 = printed p.77 of 93) documents a button that "Opens the Store Period Performance dialog box". The
+  // command, the Alt-T, O chord (pages.txt:2183) and the Tools menu row already shipped; only the toolbar button was
+  // missing, so the Help row had no registry entry to point at. It runs the same command the menu row runs
+  // (apps/web/src/main.ts:3951), and it carries no `windows` restriction because that command activates a window
+  // rather than acting on the one in view — the same shape as tools.monitor-thresholds at :468.
+  cmd("tools.period-performance", { en: "Store Period Performance", fa: "ذخیرهٔ عملکرد دوره" }, "progress", ["tools", "schedule"], run("tools.period-performance"), { tooltip: { en: "Store period performance for the open project's stored periods (Alt-T, O)", fa: "ذخیرهٔ عملکرد دوره برای دوره‌های ذخیره‌شدهٔ پروژهٔ باز (Alt-T, O)" } }),
+
   // Right rail — Activity.
   cmd("activity.edit", { en: "Edit Activity", fa: "ویرایش فعالیت" }, "edit", ["activity"], run("project.edit-activity"), { windows: scheduleOnly, disabledReason: whenWindow(scheduleOnly, (context) => (context.capabilities.hasSelectedActivity ? null : R.selection)) }),
   cmd("activity.predecessors", { en: "Predecessors", fa: "پیش‌نیازها" }, "link", ["activity"], run("activity.predecessors"), { windows: scheduleOnly, disabledReason: whenWindow(scheduleOnly, (context) => (context.capabilities.hasSelectedActivity ? null : R.selection)) }),
