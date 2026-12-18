@@ -1,0 +1,32 @@
+Head 9c9aea4f0ca7873bd76fccdf8a920e44915bcad8 (the pushed PR head this record measured; recorded by scripts/record-ci-green.py, which refuses a run whose own headSha differs).
+SC-33 CI matrix, read from GitHub at 2026-12-18T00:04:41Z.
+Run 50179194796 | workflow ConstructionPM CI | status completed | conclusion success | url https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/50179194796
+headSha 9c9aea4f0 == the pushed repaired head 9c9aea4f0 (checked by this tool before it printed anything else).
+started 2026-12-17T23:03:24Z | completed 2026-12-17T23:20:41Z
+
+== per-version verdicts, taken from each job's own pytest summary line
+  test (3.11)    job 154747302885 | success | steps 10/10 success | 9895 passed, 25 skipped, 5 warnings, 17 subtests passed in 726.55s | passed 9895 failed 0 errors 0 skipped 25 warnings 5 subtests 17 in 726.55s
+  test (3.12)    job 154747302339 | success | steps 10/10 success | 9895 passed, 25 skipped, 31 warnings, 17 subtests passed in 700.39s | passed 9895 failed 0 errors 0 skipped 25 warnings 31 subtests 17 in 700.39s
+  test (3.13)    job 154747302733 | success | steps 10/10 success | 9895 passed, 25 skipped, 31 warnings, 17 subtests passed in 896.28s | passed 9895 failed 0 errors 0 skipped 25 warnings 31 subtests 17 in 896.28s
+
+== the run's other jobs (same headSha)
+  none — this workflow holds only the three matrix jobs; the rest of the head's checks are other workflows and are listed in the table below.
+
+== every check on the PR head, read with gh pr checks --json (the full shape, not one workflow)
+  Vercel – consttruction-pm-platform-public fail      
+  Vercel – consttruction-pm-platform-web fail      
+  Vercel – cubi-web-preview          fail      https://vercel.com/foroughichamshir-7811?upgradeToPro=build-rate-limit
+  test (3.11)                        pass      https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/501
+  test (3.12)                        pass      https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/501
+  test (3.13)                        pass      https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/501
+  typecheck (apps/client-sync)       pass      https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/501
+  typecheck (apps/desktop)           pass      https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/501
+  typecheck (apps/mobile)            pass      https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/501
+  typecheck (apps/web)               pass      https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/501
+  bucket tally: fail=3, pass=7 | total 10
+  a failing or pending row exists, so this head is not fully green: Vercel – consttruction-pm-platform-public, Vercel – consttruction-pm-platform-web, Vercel – cubi-web-preview
+
+== infrastructure census for this head (the shape that made earlier records say `census, not code`)
+  jobs 3 | jobs_with_steps 3 | jobs_zero_steps 0
+
+VERDICT: CI MATRIX GREEN ON THE REPAIRED HEAD (3 test job(s), all success) | HEAD NOT FULLY GREEN because the PR check table has failing or pending rows: Vercel – consttruction-pm-platform-public, Vercel – consttruction-pm-platform-web, Vercel – cubi-web-preview

@@ -1,0 +1,18 @@
+Head 9c9aea4f0ca7873bd76fccdf8a920e44915bcad8
+Compare ca5b6120f (docs(sc33): ship the repaired CI-proof instrum) -> 9c9aea4f0 (SC-33: prove the landing, the carry and the by) | read 2026-12-18T00:14:10Z | git git version 2.55.0.windows.5
+
+commits between the two heads: 9 | paths changed: 366 | of those, test-shaped paths: 5
+
+== per-file `def test_` counts, both sides read from the tree rather than inferred from a diffstat
+  apps/web/src/ai-action-panel.test.ts                     ca5b6120f=0 9c9aea4f0=0 delta +0
+  apps/web/src/ai-assistant-chat.test.ts                   ca5b6120f=0 9c9aea4f0=0 delta +0
+  tests/test_ai_action_team_tools.py                       ca5b6120f=38 9c9aea4f0=39 delta +1
+  tests/test_ai_assistant_orchestration.py                 ca5b6120f=9 9c9aea4f0=11 delta +2
+  tests/test_preview_ai_assistant_turn.py                  ca5b6120f=0 9c9aea4f0=7 delta +7
+
+total def test_ delta: +10
+control 1: the empty range 9c9aea4f0..9c9aea4f0 -> 0 changed paths, delta +0 (a tool that invents a delta on nothing is not measuring)
+control 2: the same files read backwards (9c9aea4f0 -> ca5b6120f) -> delta -10 (must be the negation of +10)
+control 3: the same delta read from the patch text instead of the trees -> +10 added minus 0 removed = +10 (must equal +10)
+
+VERDICT: TEST DELTA MEASURED AND SELF-CONSISTENT

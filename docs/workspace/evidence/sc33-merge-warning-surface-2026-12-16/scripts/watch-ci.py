@@ -14,6 +14,13 @@ Three sources are tallied, because this host's GitHub reachability flaps between
   - the workflow runs discovered for the exact sha (REST `gh run list/view`) — the primary answer;
   - the commit statuses (REST `gh api .../commits/<head>/status`) — the only route that sees the Vercel rows;
   - `gh pr checks <pr>` (GraphQL) — quoted whole only when the PR's own headRefOid equals the watched head.
+The third route exits non-zero *because* a check failed, which is an answer and not a transport flap: `gh pr checks`
+returns 1 whenever the table has a failing row. The first shipped version sent that through the same retry helper as a
+network failure, so a head carrying the account-wide Vercel reds printed `prchecks unreadable or bound to another head`
+forever, never resolved, and died on its own deadline without a verdict — blind precisely where a report is needed. Now
+the table is read with the exit code kept beside the rows: rows with a non-zero code are parsed and the code is printed,
+and only a non-zero code with *no* rows counts as unreadable. The two cases are distinguished by what arrived, not by
+the code, because a retry of the same failing table would just reproduce the same 1.
 A source that cannot be read after the retries keeps the loop *outstanding* rather than being counted as green; the
 watcher completes only when every source it consulted answered. An answered non-success is counted as *bad*, not as
 outstanding, so a red head is reported at the moment it answers instead of after the deadline — otherwise a product
@@ -56,6 +63,43 @@ def gh(*args, tries=4):
             return True, (run.stdout or "").strip()
         time.sleep(6 + 4 * attempt)
     return False, ((run.stdout or "") + "\n" + (run.stderr or "")).strip()
+
+
+def read_pr_checks(repo, pr, tries=3):
+    """Return (rows, rc, note). Rows arrive even when the exit code says a check failed, so the code is kept, not obeyed."""
+    last = ""
+    rc = None
+    for attempt in range(tries):
+        run = subprocess.run(["gh", "pr", "checks", str(pr), "--repo", repo],
+                             capture_output=True, text=True, encoding="utf-8", errors="replace")
+        rc = run.returncode
+        rows = [l for l in (run.stdout or "").splitlines() if l.strip()]
+        if rc == 0 and rows:
+            return rows, rc, "rc=0"
+        if rows:
+            # A failing table is data. Retrying it would re-read the same failures and call that a fix.
+            return rows, rc, "rc=%d with rows (gh pr checks exits non-zero on a failing check)" % rc
+        last = (run.stderr or "").strip()
+        time.sleep(6 + 4 * attempt)
+    return [], rc, "no rows after %d reads: %s" % (tries, last[:160].replace("\n", " "))
+
+
+def tally_pr_checks(rows):
+    """Split a gh pr checks table into counts and red names. Tab-delimited fields only: a link that contains the word
+    `failure` must not be counted as a failing row, so the bucket is read from its own column rather than searched."""
+    pass_n = fail_n = pend_n = 0
+    reds = []
+    for l in rows:
+        cols = l.split("\t")
+        bucket = cols[1] if len(cols) > 1 else ""
+        if bucket == "pass":
+            pass_n += 1
+        elif bucket == "fail":
+            fail_n += 1
+            reds.append(cols[0])
+        elif bucket in ("pending", "running"):
+            pend_n += 1
+    return pass_n, fail_n, pend_n, reds
 
 
 def stamp():
@@ -209,24 +253,23 @@ def main():
                     outstanding += 1
                 elif stt not in ("success", "skipped"):
                     bad.append("commit status %s is %s" % (s.get("context"), s.get("state")))
-        if pr_head == a.head.lower():
-            okc, checks = gh("pr", "checks", a.pr, "--repo", a.repo)
-        else:
-            okc = False
         rows = []
+        okc = False
+        rcnote = "not read"
+        if pr_head == a.head.lower():
+            rows, prc, rcnote = read_pr_checks(a.repo, a.pr)
+            okc = bool(rows)
+            states.append("prchecks[%s] %s" % (rcnote, "rows=%d" % len(rows) if rows else "unreadable"))
         if okc:
-            rows = [l for l in checks.splitlines() if l.strip()]
-            pass_n = sum(1 for l in rows if "\tpass\t" in l or l.startswith("pass\t"))
-            fail_n = sum(1 for l in rows if "\tfail\t" in l)
-            pend_n = sum(1 for l in rows if "\tpending\t" in l or "\trunning\t" in l)
+            pass_n, fail_n, pend_n, reds = tally_pr_checks(rows)
             states.append("prchecks pass=%d fail=%d pending=%d total=%d" % (pass_n, fail_n, pend_n, len(rows)))
             outstanding += pend_n
-            for l in rows:
-                if "\tfail\t" in l:
-                    bad.append("pr check %s" % l.split("\t")[0])
+            for n in reds:
+                bad.append("pr check %s" % n)
         else:
             outstanding += 1
-            states.append("prchecks unreadable or bound to another head")
+            states.append("prchecks unreadable or bound to another head (%s)" % rcnote)
+        checks = "\n".join(rows)
         line = "%s +%-5d %s" % (stamp(), int(time.time() - started), " ".join(states))
         if line != last:
             emit(line)

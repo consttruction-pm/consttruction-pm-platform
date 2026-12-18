@@ -126,6 +126,39 @@ CLAIMS = [
     ("VERDICT: FOLLOW-UP CARRY PROVEN", "logs/cherry-pick-e0a0cb5e6.txt"),
     ("control refused: the two commits do not change the same set of paths; 6 path(s) carry different bytes than the commit being reproduced",
      "logs/cherry-pick-e0a0cb5e6.txt"),
+    # The head this branch actually pushes. Nothing above describes 9c9aea4f0, so every sentence the write-up says about
+    # it is pinned to a record read off GitHub after that commit existed.
+    ("headSha 9c9aea4f0 == the pushed repaired head 9c9aea4f0", "ci-head-9c9aea4f0.txt"),
+    ("passed 9895 failed 0 errors 0 skipped 25", "ci-head-9c9aea4f0.txt"),
+    ("bucket tally: fail=3, pass=7 | total 10", "ci-head-9c9aea4f0.txt"),
+    ("jobs 3 | jobs_with_steps 3 | jobs_zero_steps 0", "ci-head-9c9aea4f0.txt"),
+    ("VERDICT: CI MATRIX GREEN ON THE REPAIRED HEAD (3 test job(s), all success) | HEAD NOT FULLY GREEN because the PR check table has failing or pending rows",
+     "ci-head-9c9aea4f0.txt"),
+    ("prchecks pass=7 fail=3 pending=0 total=10", "logs/watch-close-9c9aea4f0.txt"),
+    ("VERDICT: CI WATCH COMPLETE ON 9c9aea4f0 WITH 6 NON-SUCCESS ANSWER(S)", "logs/watch-close-9c9aea4f0.txt"),
+    ("rc=1 with rows (gh pr checks exits non-zero on a failing check)", "logs/watch-close-9c9aea4f0.txt"),
+    ("reds 3 | attributed 3 | unattributed 0", "logs/vercel-attribution-9c9aea4f0.txt"),
+    ("VERDICT: REDS ATTRIBUTED TO THE PLATFORM, NOT THIS UNIT", "logs/vercel-attribution-9c9aea4f0.txt"),
+    ("cubi-web-preview                           Ready 19 of 40 rows (preview 14, production 5), newest age 16m, exit 0",
+     "logs/vercel-attribution-9c9aea4f0.txt"),
+    ("the same context is failure on 3 commit(s) this branch did not author", "logs/vercel-attribution-9c9aea4f0.txt"),
+    ("states 6 | misjudged 0", "logs/attribution-selftest.txt"),
+    ("VERDICT: ATTRIBUTER JUDGES EVERY PLANTED WORLD", "logs/attribution-selftest.txt"),
+    ("states 13 | misjudged 0", "logs/prchecks-route-probe.txt"),
+    ("VERDICT: PRCHECKS ROUTE JUDGES EVERY PLANTED STATE", "logs/prchecks-route-probe.txt"),
+    ("convicted: the old route turns a real 10-row table into no rows", "logs/prchecks-route-probe.txt"),
+    ("VERDICT: WATCH TOOL V1 IDENTITY HOLDS", "logs/watch-identity-v1-vs-v2.txt"),
+    ("32c78c59daf8", "logs/watch-identity-v1-vs-v2.txt"),
+    ("b4da11cec5e7", "logs/watch-identity-v1-vs-v2.txt"),
+    ("total def test_ delta: +10", "logs/test-delta-ca5b6120f-to-9c9aea4f0.txt"),
+    ("VERDICT: TEST DELTA MEASURED AND SELF-CONSISTENT", "logs/test-delta-ca5b6120f-to-9c9aea4f0.txt"),
+    ("control 3: the same delta read from the patch text instead of the trees", "logs/test-delta-ca5b6120f-to-9c9aea4f0.txt"),
+    ("VERDICT: INSTRUMENT INCONSISTENT", "logs/count-test-delta-v1-selfconviction.txt"),
+    ("states 12 | misjudged 0", "logs/body-assembler-selftest.txt"),
+    ("VERDICT: BODY ASSEMBLER JUDGES EVERY PLANTED WORLD", "logs/body-assembler-selftest.txt"),
+    ("no checkout was given", "logs/body-assembler-selftest.txt"),
+    ("states 15 | misjudged 0", "logs/instrument-gate-selftest-9c9aea4f0.txt"),
+    ("VERDICT: GATE JUDGES EVERY PLANTED STATE", "logs/instrument-gate-selftest-9c9aea4f0.txt"),
 ]
 
 
@@ -289,6 +322,7 @@ def main():
         print("  %-96s header head %s | filename shas %s" % (p, head.group(1)[:9], ",".join(fname) or "-"))
     print("== 5. every number the write-up quotes must be in the record it cites")
     doc = os.path.join(a.wt, a.bundle, "ci-repair-2026-12-17.md")
+    dtxt = ""
     if not os.path.isfile(doc):
         print("  NO DOC %s" % doc)
         problems += 1
@@ -370,14 +404,25 @@ def main():
                 else:
                     print("  states declared by the source %d | defects %d | the write-up says the same"
                           % (declared, declared - 1))
-    print("== shipped-tool digests (the write-up names these digests, so the gate hashes the files it ships)")
+    print("== shipped-tool digests (the pin is the digest the write-up names, so the gate hashes the file it ships)")
+    # Each pin below was read off the write-up's own sentence. What the gate measures is the file: a tool that no longer
+    # matches its pin has to be disclosed in the document before the set can be committed.
     for name, want in (("scripts/arm-sc33.ps1", "61e863e605ba"),
                        ("scripts/arm-sc33-prefix-d35871649.ps1", "ea5df3a223ac"),
-                       ("scripts/watch-ci.py", "b4da11cec5e7"),
+                       # Two watcher digests are pinned, because the bundle ships both texts on purpose: the fix moved
+                       # `watch-ci.py`, and the version that produced logs/watch-ci-ca5b6120f.txt had to stay readable to
+                       # keep that older claim re-runnable. Its bytes are the copy named below, proved byte-identical to
+                       # the original by logs/watch-identity-v1-vs-v2.txt.
+                       ("scripts/watch-ci.py", "32c78c59daf8"),
+                       ("scripts/watch-ci-v1-prchecks-blind.py", "b4da11cec5e7"),
                        ("scripts/watch-ci-pinned-d35871649.py", "9ce9902dd173"),
                        ("scripts/prove-2487-landing.py", "8642f1037929"),
                        ("scripts/prove-cherry-pick.py", "8079d309ce31"),
                        ("scripts/record-main-ci.py", "90efed7aeaaa"),
+                       ("scripts/count-test-delta.py", "d02886b37bd5"),
+                       ("scripts/record-vercel-attribution.py", "9dd85eb36c71"),
+                       ("scripts/probe-watch-prchecks-route.py", "10b5f00078ae"),
+                       ("scripts/patch-pr-body-checks.py", "02ea27e3a29f"),
                        ("scripts/check-dirty-scope.py", "b98d804a9251")):
         full = os.path.join(a.wt, a.bundle, name)
         d = hashlib.sha256(stored_bytes(a.wt, os.path.join(a.bundle, name).replace("\\", "/"), full)[0]
