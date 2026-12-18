@@ -1301,6 +1301,10 @@ async function main() {
 
 /** Opens a listed specification through Help's Modify action. */
 async function openDefinition(page, id, state = null) {
+  // The listed rows and Help's Find box are both painted on the definitions tab (apps/web/src/workspace-global-changes.ts:871),
+  // and a scenario can arrive here from the editor or the drive tab. Switch first: run 50212381698 lost scenario 8
+  // to a lookup that could never have seen the row, and to a fallback filter that is not on that tab either.
+  await switchTab(page, "definitions");
   const found = await page.evaluate(`(() => {
     const button = document.querySelector(${JSON.stringify(`${DIALOG} [data-gchange-action="open"][data-definition-id="${id}"]`)});
     if (button) { button.click(); return "row"; }
