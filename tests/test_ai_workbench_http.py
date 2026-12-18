@@ -198,6 +198,20 @@ def test_context_returns_project_roles_and_studio_registry():
     assert lifecycle.opened == ["alpha"]
 
 
+def test_scenario_studio_opens_only_with_a_mounted_scenario_service():
+    app, _ = _app(capabilities=Capabilities(scenario_service=True))
+    status, payload = _call(app, "GET", "/api/projects/alpha/workbench/context")
+    assert status == 200
+    studio = next(
+        entry for entry in payload["studios"] if entry["id"] == "schedule-scenario"
+    )
+    assert studio["status"] == "PARTIAL"
+    assert studio["can_open"] is True
+    assert studio["can_execute"] is False
+    assert studio["service"].startswith("Shared Scheduling Core")
+    assert "Preview Changes to Project" in studio["blocked_reason"]
+
+
 def test_data_date_provider_is_reported_not_invented():
     app, _ = _app(data_date_provider=lambda tenant, project, revision: date(2026, 11, 1))
     status, payload = _call(app, "GET", "/api/projects/alpha/workbench/context")

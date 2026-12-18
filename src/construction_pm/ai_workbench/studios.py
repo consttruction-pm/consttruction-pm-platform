@@ -92,11 +92,18 @@ def studios(capabilities: Capabilities | None = None) -> tuple[Studio, ...]:
         else "The canonical project exchange/import engine is not connected. "
         "Only register-level exchange preview/apply is available."
     )
+    # The flag tracks the scenario service the runtime actually composed, not the
+    # schedule core, so a deployment that mounts ScenarioHttpMiddleware cannot
+    # advertise a blocked studio and vice versa. It stops at PARTIAL rather than
+    # WIRED_WRITE because this studio registers no scenario control of its own:
+    # the reflection and merge-preview calls are served to the schedule view.
     scenario_status = (
-        StudioStatus.WIRED_WRITE if caps.scenario_service else StudioStatus.BLOCKED
+        StudioStatus.PARTIAL if caps.scenario_service else StudioStatus.BLOCKED
     )
     scenario_reason = (
-        None
+        "The scenario service is mounted and its routes answer, but this studio "
+        "registers no scenario control: reflections and the merge preview run from "
+        "the schedule view's Preview Changes to Project dialog."
         if caps.scenario_service
         else "No revision-bound scenario service is mounted. The schedule core is present, "
         "but scenario creation, runs and comparison have no persisted contract."
