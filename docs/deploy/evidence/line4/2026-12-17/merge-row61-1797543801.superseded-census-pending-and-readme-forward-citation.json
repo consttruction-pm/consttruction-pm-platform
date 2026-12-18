@@ -1,0 +1,362 @@
+{
+ "census": {
+  "actions_rows": 7,
+  "all_completed": false,
+  "in_progress": [
+   "test (3.13)",
+   "test (3.11)"
+  ],
+  "no_red": false,
+  "payment_rows": [],
+  "per_job": [
+   {
+    "conclusion": "success",
+    "name": "typecheck (apps/client-sync)",
+    "seconds": 48,
+    "steps": "9/9"
+   },
+   {
+    "conclusion": "success",
+    "name": "typecheck (apps/desktop)",
+    "seconds": 40,
+    "steps": "9/9"
+   },
+   {
+    "conclusion": "success",
+    "name": "typecheck (apps/mobile)",
+    "seconds": 43,
+    "steps": "9/9"
+   },
+   {
+    "conclusion": null,
+    "name": "test (3.13)",
+    "seconds": 922,
+    "steps": "10/10"
+   },
+   {
+    "conclusion": "success",
+    "name": "test (3.12)",
+    "seconds": 602,
+    "steps": "10/10"
+   },
+   {
+    "conclusion": "success",
+    "name": "typecheck (apps/web)",
+    "seconds": 74,
+    "steps": "9/9"
+   },
+   {
+    "conclusion": null,
+    "name": "test (3.11)",
+    "seconds": 862,
+    "steps": "10/10"
+   }
+  ],
+  "read_errors": [],
+  "read_utc": "2026-12-17T21:43:29Z",
+  "red_rows": [],
+  "steps_declared": 66,
+  "steps_executed": 66,
+  "total": 8
+ },
+ "census_artifact": "C:\\Users\\SAAM FF\\cubi-probe-evidence\\census-2481-8a36171e9-1797544369.json",
+ "census_rc": 1,
+ "codepage_plant": {
+  "chars": 5,
+  "mangled_text": "a â€” b",
+  "mangled_utf8_bytes": 12,
+  "utf8_bytes": 7
+ },
+ "controls": {
+  "ancestry_reader_notices_a_head_only_sha": true,
+  "append_reader_notices_an_inserted_row": true,
+  "blob_comparator_detects_a_planted_pin": true,
+  "body_reader_notices_an_edited_body": true,
+  "citation_reader_notices_an_unbound_citation": true,
+  "citation_reader_notices_an_uncited_artifact": false,
+  "compile_reader_notices_a_planted_syntax_error": true,
+  "completed_reader_rejects_a_pending_row": false,
+  "completeness_reader_notices_an_unlisted_file": true,
+  "console_codepage_reader_would_have_lost_a_dash": true,
+  "count_comparator_rejects_a_planted_total": true,
+  "cr_reader_notices_a_planted_crlf": true,
+  "digest_reader_notices_a_planted_mismatch": true,
+  "empty_census_cannot_pass_the_gate": true,
+  "every_verdict_is_a_measured_bool": true,
+  "figure_comparator_rejects_a_planted_size": true,
+  "file_set_reader_notices_a_dropped_manifest": true,
+  "file_set_reader_notices_a_foreign_path": true,
+  "history_reader_notices_a_rewritten_entry": true,
+  "line_delta_reader_notices_a_planted_count": true,
+  "pass_conjunction_can_go_red": true,
+  "pr_state_reader_notices_a_closed_pr": true,
+  "revision_reader_notices_a_mislabelled_addition": true,
+  "row_reader_notices_a_duplicated_heading": true,
+  "secret_reader_flags_a_planted_key": true,
+  "secret_reader_stays_silent_on_a_header_prefix": true,
+  "secret_reader_stays_silent_on_a_test_path": true,
+  "secret_reader_stays_silent_on_its_own_source": true,
+  "steps_comparator_rejects_a_short_run": true,
+  "totals_reader_notices_a_stale_figure": true,
+  "width_reader_notices_a_planted_long_line": true
+ },
+ "counts": {
+  "controls": 31,
+  "preconditions": 47
+ },
+ "document": {
+  "append_only": true,
+  "blob": "67505f984e7c3f96df96e58e08b8d71d82f141c7",
+  "bytes": 560217,
+  "cr": 0,
+  "h2_rows": 61,
+  "line_delta": 159,
+  "lines": 6458,
+  "main_blob": "8d45709e284a6363e0946f80286d2fd7bb400023",
+  "main_bytes": 546647,
+  "main_lines": 6299,
+  "main_pin": "8d45709e284a6363e0946f80286d2fd7bb400023",
+  "main_rows": 60,
+  "pinned": "67505f984e7c3f96df96e58e08b8d71d82f141c7",
+  "pinned_bytes": 560217,
+  "pinned_lines": 6458,
+  "pinned_rows": 61,
+  "prev_heading_occurrences": 1,
+  "row_bytes": 13569,
+  "row_heading_occurrences": 1,
+  "row_is_last_dated": true,
+  "row_nonblank_lines": 147,
+  "trailing_newlines": 1
+ },
+ "evidence": {
+  "base_entries_rewritten": [],
+  "base_entry_count": 64,
+  "digest_mismatches": [],
+  "dir_files_not_listed": [],
+  "expected_entries": 86,
+  "files_in_dir": 88,
+  "listed_but_absent": [],
+  "manifest_digest_sum": 963510,
+  "manifest_entries": 86,
+  "manifest_staged_bytes": 963510,
+  "original_staging_pin_preserved": true,
+  "revision_added": 22,
+  "revision_added_are_the_diff_additions": true,
+  "revision_added_bytes": 248284,
+  "revision_added_sum": 248284,
+  "revision_binds_the_head_document": true,
+  "revision_document_blob": "67505f984e7c3f96df96e58e08b8d71d82f141c7",
+  "revision_history_blocks": 2,
+  "staging_document_blob": "2e8e48e5e0c9596b38c799affeef1b2c7793da02"
+ },
+ "failing_controls": [
+  "citation_reader_notices_an_uncited_artifact",
+  "completed_reader_rejects_a_pending_row"
+ ],
+ "failing_preconditions": [
+  "census_all_completed",
+  "census_no_red",
+  "every_cited_artifact_is_committed",
+  "every_cited_artifact_resolves"
+ ],
+ "fetch": {
+  "rc": 0,
+  "stderr": "",
+  "tries": 1
+ },
+ "file_set": {
+  "added": [
+   "census-2481-fdd7f23a1-1797536753.json",
+   "census-2481-fdd7f23a1-1797538064.json",
+   "census-2481-fdd7f23a1-1797538571.json",
+   "fill-pr-body-row60.py",
+   "fill-row60.py",
+   "landing-proof-row60-1797539228.superseded-benign-append-plant-wrong-separator.json",
+   "landing-proof-row60-1797539472.json",
+   "landing-proof-row60.py",
+   "merge-row60-1797536136.superseded-scanner-and-comparator-defects.json",
+   "merge-row60-1797537566.superseded-two-comparator-defects.json",
+   "merge-row60-1797538291.json",
+   "merge-row60.py",
+   "patch-body-filler.py",
+   "poll-ci-row60.py",
+   "post-landing-witness-row60-1797539499.json",
+   "post-landing-witness-row60.py",
+   "pr-body-row60.md",
+   "pr-body-row60.tmpl.md",
+   "repair-regex-literals.py",
+   "row60.tmpl.md",
+   "secret-probe-row60-1797539842.json",
+   "stage-evidence-row60.py"
+  ],
+  "count": 25,
+  "exact": true,
+  "foreign": [],
+  "modified": [
+   "PRODUCTION_VERCEL.md",
+   "MANIFEST.json",
+   "README.md"
+  ],
+  "touches_the_document": true
+ },
+ "gate_open": false,
+ "head": "8a36171e9",
+ "instrument": "merge-row61",
+ "merge_tree": {
+  "conflicts": [],
+  "rc": 0,
+  "stderr": "",
+  "tree": "25f1b0461dc342e3a60ba67106e6e13f9504b333"
+ },
+ "merged": "skipped (gate closed)",
+ "pass": false,
+ "pr": {
+  "baseRefName": "main",
+  "baseRefOid": "dd6cb8b50",
+  "base_is_current_main_tip": true,
+  "changedFiles": 25,
+  "err": "",
+  "headRefOid": "8a36171e9",
+  "mergeStateStatus": "UNSTABLE",
+  "mergeable": "MERGEABLE",
+  "state": "OPEN",
+  "title": "docs(deploy): audit row 61 - the alias follows main rather than the landing"
+ },
+ "pr_body": {
+  "api_rc": 0,
+  "cp1252_read_bytes": 9764,
+  "identical_bytes": true,
+  "newline_only_difference": false,
+  "nonascii_bytes": 0,
+  "posted_bytes": 9764,
+  "posted_sha256": "a8df4f34374384046fb0727c971f6c2affeabd697bbcc2d968efe0b32ec9e13a",
+  "remote_bytes": 9764,
+  "remote_sha256": "a8df4f34374384046fb0727c971f6c2affeabd697bbcc2d968efe0b32ec9e13a"
+ },
+ "preconditions": {
+  "base_is_reachable_from_main_tip": true,
+  "census_all_completed": false,
+  "census_every_job_ran_every_step": true,
+  "census_no_payment_annotation": true,
+  "census_no_red": false,
+  "census_read_without_errors": true,
+  "census_rows_dispatched": true,
+  "census_steps_complete": true,
+  "census_steps_executed": true,
+  "diff_shape_matches_the_published_pass": true,
+  "document_gains_exactly_one_row": true,
+  "document_is_append_only_over_main": true,
+  "document_is_lf_only_with_one_trailing_newline": true,
+  "every_cited_artifact_is_committed": false,
+  "every_cited_artifact_resolves": false,
+  "every_file_in_the_directory_is_listed": true,
+  "evidence_instruments_compile": true,
+  "evidence_manifest_digests_reproduce_from_git_blobs": true,
+  "evidence_revision_binds_this_documents_blob": true,
+  "fetch_returned_without_error": true,
+  "head_carries_current_main": true,
+  "head_document_blob_is_the_verified_one": true,
+  "head_matches_the_pinned_sha": true,
+  "head_publishes_the_measured_figures": true,
+  "head_resolves_to_a_commit": true,
+  "login_page_is_untouched": true,
+  "main_document_blob_is_the_pinned_one": true,
+  "manifest_readme_and_document_are_the_modified_paths": true,
+  "manifest_total_equals_the_sum_of_its_entries": true,
+  "merge_tree_clean": true,
+  "migrations_registry_is_untouched": true,
+  "no_path_outside_this_lines_files": true,
+  "no_value_shaped_secret_in_the_evidence": true,
+  "paths_are_only_line4_document_and_evidence": true,
+  "pr_body_on_github_is_the_verified_file": true,
+  "pr_mergeable": true,
+  "pr_open": true,
+  "previous_row_still_present_once": true,
+  "row_61_appears_once_and_last_dated": true,
+  "row_publishes_the_measured_line_delta": true,
+  "row_publishes_the_measured_manifest_totals": true,
+  "stored_evidence_blobs_are_lf_only": true,
+  "the_audit_document_is_the_modified_row_source": true,
+  "the_carry_preserves_the_published_history": true,
+  "the_manifest_binds_this_rows_citations": true,
+  "the_new_row_respects_the_line_width_convention": true,
+  "the_revision_adds_exactly_what_the_diff_adds": true
+ },
+ "prose_and_scan": {
+  "cited": 42,
+  "cited_but_uncommitted": [
+   "fill-row61.py"
+  ],
+  "compile_clean": 36,
+  "compile_fails": [],
+  "cr_files": [],
+  "doc_headings_over_122": 45,
+  "doc_prose_lines_over_122": 87,
+  "line_width_over_122": [
+   1
+  ],
+  "py_instruments": 36,
+  "row_headings_over_122": 1,
+  "row_prose_max_line": 99,
+  "scanned_bytes": 1560159,
+  "scanned_files": 89,
+  "secret_hits": []
+ },
+ "refs": {
+  "head": "8a36171e9",
+  "head_parents": [
+   "dbce98000"
+  ],
+  "main_delta_files": 0,
+  "main_delta_on_this_line": [],
+  "main_moved_since_the_cut": false,
+  "merge_base": "dd6cb8b50",
+  "origin_main": "dd6cb8b50"
+ },
+ "row_citations": {
+  "absent": [],
+  "bound_in_manifest": [
+   "append-row59.py",
+   "census-2481-fdd7f23a1-1797538571.json",
+   "landing-proof-row60-1797539228.superseded-benign-append-plant-wrong-separator.json",
+   "landing-proof-row60-1797539472.json",
+   "merge-row60-1797536136.superseded-scanner-and-comparator-defects.json",
+   "merge-row60-1797537566.superseded-two-comparator-defects.json",
+   "merge-row60-1797538291.json",
+   "merge-row60.py",
+   "post-landing-witness-carry-2521-1797531923.json",
+   "post-landing-witness-row60-1797539499.json",
+   "secret-probe-row60-1797539842.json"
+  ],
+  "bound_matches_the_row": true,
+  "prose_cites": 42,
+  "row_bare_cites": [
+   "append-row59.py",
+   "census-2481-fdd7f23a1-1797538571.json",
+   "landing-proof-row60-1797539228.superseded-benign-append-plant-wrong-separator.json",
+   "landing-proof-row60-1797539472.json",
+   "merge-row60-1797536136.superseded-scanner-and-comparator-defects.json",
+   "merge-row60-1797537566.superseded-two-comparator-defects.json",
+   "merge-row60-1797538291.json",
+   "merge-row60.py",
+   "post-landing-witness-carry-2521-1797531923.json",
+   "post-landing-witness-row60-1797539499.json",
+   "secret-probe-row60-1797539842.json"
+  ]
+ },
+ "row_figures": {
+  "blob_quote": [
+   "6,458",
+   "560,217",
+   "61"
+  ],
+  "main_lines_quote": "6,299",
+  "manifest_quote": [
+   "86",
+   "963,510"
+  ],
+  "nonblank_quote": "147"
+ },
+ "superseded_reason": "head 8a36171e9: 3 test rows still in progress at the census read, and the evidence README cited fill-row61.py by bare name before pass 4 publishes it",
+ "utc": "2026-12-17T21:43:21Z"
+}
