@@ -524,6 +524,60 @@ def test_a_plan_is_answered_from_the_same_stores_and_leaves_every_one_of_them_al
         fixture["connection"].close()
 
 
+def test_a_row_that_carries_a_percent_complete_sends_it_as_text_on_the_wire():
+    """A JSON number is a refusal, not a format, and the dialog is the consumer here.
+
+    Every other plan test in this file seeds rows that never had a percentage, which is how
+    the defect survived three python legs and fifteen web legs: the preview's own RPS project
+    carries 100.0 and 37.5 (src/construction_pm/preview/fixtures.py:228-263), and witness run
+    50240939429 pressed Plan on exactly those rows and got INVALID_APPLY_ACTUALS_RESPONSE, so
+    Help's before/after table never opened. This puts a percentage on a row and reads the
+    bytes the route serialized.
+    """
+
+    fixture = _fixture()
+    fixture["activities"].save(
+        _activity(
+            "A4",
+            ActivityDurationType.FIXED_UNITS,
+            "6",
+            status=ActivityStatus.IN_PROGRESS,
+            actual_start=date(2026, 11, 2),
+            percent_complete=37.5,
+        )
+    )
+    fixture["activities"].save(
+        _activity(
+            "A5",
+            ActivityDurationType.FIXED_UNITS,
+            "4",
+            status=ActivityStatus.COMPLETED,
+            actual_start=date(2026, 11, 2),
+            actual_finish=date(2026, 11, 20),
+            percent_complete=100.0,
+        )
+    )
+    fixture["connection"].commit()
+    app, _audits = _app(fixture)
+    try:
+        status, plan = _plan(app, "2026-11-30")
+        assert status == "200 OK", plan
+        rows = {row["activity_id"]: row for row in plan["activities"]}
+        assert rows["A4"]["before"]["percent_complete"] == "37.5"
+        assert rows["A4"]["after"]["percent_complete"] == "37.5"
+        # 100.0 renders as "100", the same way duration_value renders a whole number.
+        assert rows["A5"]["after"]["percent_complete"] == "100"
+        for side in ("before", "after"):
+            value = rows["A4"][side]["percent_complete"]
+            assert isinstance(value, str), (
+                f"{side} percent_complete reached the client as {type(value).__name__}: {value!r}"
+            )
+        # A row that never had a percentage stays null, so the dialog shows a gap, not a zero.
+        assert rows["A1"]["after"]["percent_complete"] is None
+    finally:
+        fixture["connection"].close()
+
+
 def test_always_recalculate_moves_the_duration_driven_row_onto_the_units_branch():
     """The dialog's one switch, measured on the same rows."""
 

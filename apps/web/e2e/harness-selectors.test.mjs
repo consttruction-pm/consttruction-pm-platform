@@ -110,6 +110,100 @@ test("the renamed sign-in control is really gone from the tree", () => {
   }
 });
 
+// --- CB-41: the Apply Actuals harness (e2e/apply-actuals-v26.mjs) ------------------------------
+//
+// The same defect class, one window later. apply-actuals-v26.mjs is named by no npm script, so a hook
+// it selects that the module never paints would fail only inside a live Chrome, behind the RAM gate -
+// and a probe that silently returns null for every field still prints a green scenario unless something
+// checks the instrument. This section compares the harness's `data-apply-*` vocabulary against the
+// markup workspace-apply-actuals.ts actually writes, and keeps its own negative control.
+const applyHarnessPath = join(webRoot, "e2e", "apply-actuals-v26.mjs");
+const applyModulePath = join(webRoot, "src", "workspace-apply-actuals.ts");
+const applyHarness = readFileSync(applyHarnessPath, "utf8");
+const applyModule = readFileSync(applyModulePath, "utf8");
+
+/** Every data-* hook the harness selects, and every name=value pair the window can actually paint. */
+function applyHooks(source) {
+  const names = new Set();
+  const pairs = new Set();
+  for (const m of source.matchAll(/\b(data-[a-z][a-z0-9-]*)/g)) names.add(m[1]);
+  for (const m of source.matchAll(/attr\("(data-[a-z-]*)",\s*"([a-z-]+)"\)/g)) {
+    names.add(m[1]);
+    pairs.add(`${m[1]}=${m[2]}`);
+  }
+  for (const m of source.matchAll(/\b(data-[a-z-]*)="([a-z-]+)"/g)) {
+    names.add(m[1]);
+    pairs.add(`${m[1]}=${m[2]}`);
+  }
+  for (const m of source.matchAll(/press(?:At)?\(page,\s*"([a-z-]+)"/g)) pairs.add(`data-apply-action=${m[1]}`);
+  return { names: [...names], pairs: [...pairs] };
+}
+
+/** Attribute names the served tree can paint, from the same file set the id scan walks. */
+const liveAttrs = new Set();
+for (const file of files) {
+  for (const m of readFileSync(file, "utf8").matchAll(/\bdata-[a-z][a-z0-9-]*/g)) liveAttrs.add(m[0]);
+}
+
+test("the Apply Actuals harness only selects hooks the shipped window paints", () => {
+  const used = applyHooks(applyHarness);
+  const painted = new Set();
+  const paintedPairs = new Set();
+  // The module paints a hook two ways: a literal attribute inside its markup, or a dataset
+  // assignment - dialog.dataset.applyActualsHost is the attribute data-apply-actuals-host, and the
+  // first scan of this test could not see it, which is exactly the mistake this section exists to
+  // catch. Both forms count.
+  for (const m of applyModule.matchAll(/data-apply[a-z-]*/g)) painted.add(m[0]);
+  for (const m of applyModule.matchAll(/\.dataset\.(apply[A-Za-z]+)\s*=/g)) {
+    painted.add("data-" + m[1].replace(/[A-Z]/g, (ch) => "-" + ch.toLowerCase()));
+  }
+  for (const m of applyModule.matchAll(/data-apply-action="([a-z-]+)"/g)) paintedPairs.add(`data-apply-action=${m[1]}`);
+  // The tab strip is a union type, so its values live in the declaration rather than in an attribute.
+  const tabUnion = /export type ApplyActualsTab = ([^;]+);/.exec(applyModule);
+  if (tabUnion) for (const value of tabUnion[1].matchAll(/"([a-z_]+)"/g)) paintedPairs.add(`data-apply-tab=${value[1]}`);
+  // Vacuity controls, both sides: an instrument that extracted nothing would pass the comparison.
+  if (used.names.length < 20) throw new Error(`apply harness scan looks broken: ${used.names.length} hooks extracted`);
+  if (painted.size < 25) throw new Error(`module scan looks broken: ${painted.size} hooks painted`);
+  if (liveAttrs.size < 400) throw new Error(`tree-wide hook scan looks broken: ${liveAttrs.size} attributes collected`);
+  // Hooks outside the apply window's own namespace (login, grid, rail) still have to exist somewhere
+  // in the served tree; hooks inside it have to come from this module, which is the pair under test.
+  const dead = used.names.filter((name) => (name.startsWith("data-apply") ? !painted.has(name) : !liveAttrs.has(name)));
+  if (dead.length) {
+    throw new Error(
+      `${dead.length} hook(s) apply-actuals-v26.mjs selects are written by no shipped markup: ${dead.join(", ")}\n` +
+        `Those queries return null in the browser, and a probe built on them reports every field empty.`,
+    );
+  }
+  const deadPairs = used.pairs.filter((pair) => !paintedPairs.has(pair) && !applyModule.includes(pair.replace("=", '="') + '"'));
+  if (deadPairs.length) {
+    throw new Error(`the harness presses/paints values the module never emits: ${deadPairs.join(", ")}`);
+  }
+  const ids = selectors(applyHarness).filter((entry) => !liveIds.has(entry.id));
+  if (ids.length) throw new Error(`apply-actuals harness selects dead ids: ${ids.map((e) => `#${e.id}`).join(", ")}`);
+});
+
+test("the apply-actuals hook scan can fail, and the shipped vocabularies it depends on are the server's", () => {
+  // Negative control: a hook that exists nowhere must be reported by the same function.
+  const planted = 'const b = document.querySelector("[data-apply-action=\\"step-date\\"]"); const c = attr("data-apply-not-a-control", "x");';
+  const found = applyHooks(planted);
+  const paintedNames = new Set([...applyModule.matchAll(/data-apply[a-z-]*/g)].map((m) => m[0]));
+  if (!found.names.includes("data-apply-not-a-control")) throw new Error("the hook extractor no longer sees a planted hook: the parity test is vacuous");
+  if (paintedNames.has("data-apply-not-a-control") || liveAttrs.has("data-apply-not-a-control")) {
+    throw new Error("data-apply-not-a-control is painted after all; re-read the module before trusting the scan");
+  }
+  // The same filter the parity test runs must call the planted hook dead, and stay quiet on a real one.
+  const verdict = (name) => (name.startsWith("data-apply") ? !paintedNames.has(name) : !liveAttrs.has(name));
+  if (!verdict("data-apply-not-a-control")) throw new Error("the dead-hook filter cannot fail: it accepts an invented hook");
+  if (verdict("data-apply-action")) throw new Error("the dead-hook filter rejects a hook the module really paints");
+  // The two option vocabularies the harness asserts against the catalogue must be the shipped pair.
+  for (const value of ["by_duration_type", "always", "per_project", "shared"]) {
+    if (!applyModule.includes(`"${value}"`)) throw new Error(`the module stopped offering ${value}: the harness's catalogue comparison is stale`);
+  }
+  // And the five declared divergences the harness names must still be the module's own captions.
+  for (const caption of ["Use the following rules for recalculating progress", "Data date", "Planned Start"]) {
+    if (!applyModule.includes(`"${caption}`)) throw new Error(`the caption "${caption}" moved out of the module; D1-D5 must be re-measured`);
+  }
+});
 /**
  * The join class that CB-39's witness run 1 died on. `querySelector(prefix + "[data-x]")` asks one element to carry
  * both the dialog identity and the marker, so every marker read returns null and the harness reports a product
@@ -270,3 +364,97 @@ test("the command contract scan fires on the payload mistake it exists to catch"
   }
 });
 
+
+/**
+ * A template that opens an immediately-invoked arrow has to close it. `Runtime.evaluate` with
+ * `returnByValue: true` hands an un-invoked arrow back as a function object: it is truthy, it interpolates as
+ * "[object Object]", and the query the harness meant to ask never runs. Witness run 50348532749 found this in
+ * `apply-actuals-v26.mjs`'s `tickRow`, where every row read came back as `[object Object]` against `wanted
+ * false`, and the same census turned up one more in `publish-layouts-v26.mjs`. Both are fixed; this test is what
+ * keeps the class from coming back silently, because nothing else in CI ever parses these files.
+ *
+ * Only single-expression calls are judged: the scan walks the template literal with `${}` nesting, nested
+ * backticks and escapes honoured, and skips an expression it cannot read to the end. `waitFor` is left to its
+ * own unit - five sites there pass an un-invoked arrow today, which makes the wait vacuous rather than wrong,
+ * and they are listed in the CB-41 close-out instead of being edited from under their owners.
+ */
+function readTemplateLiteral(source, at) {
+  let out = "";
+  let depth = 0;
+  let i = at;
+  while (i < source.length) {
+    const c = source[i];
+    if (c === "\\") { out += source[i] + source[i + 1]; i += 2; continue; }
+    if (depth === 0 && c === "`") return { text: out, end: i };
+    if (c === "$" && source[i + 1] === "{") { depth += 1; out += c; i += 1; continue; }
+    if (depth > 0) {
+      if (c === "}") depth -= 1;
+      else if (c === "`") {
+        const inner = readTemplateLiteral(source, i + 1);
+        if (inner.text === null) return { text: null, end: i };
+        out += "`" + inner.text + "`";
+        i = inner.end + 1;
+        continue;
+      }
+    }
+    out += c;
+    i += 1;
+  }
+  return { text: null, end: i };
+}
+
+function uninvokedEvaluateIifes(source) {
+  const found = [];
+  for (const call of [".evaluate(`"]) {
+    let from = 0;
+    while (from < source.length) {
+      const at = source.indexOf(call, from);
+      if (at < 0) break;
+      from = at + call.length;
+      const read = readTemplateLiteral(source, at + call.length);
+      if (read.text === null) continue;
+      from = read.end + 1;
+      const expression = read.text.trim();
+      if (!expression.startsWith("(() =>") && !expression.startsWith("(()=>")) continue;
+      if (expression.endsWith(")()")) continue;
+      found.push({ line: source.slice(0, at + call.length).split("\n").length, expression });
+    }
+  }
+  return found;
+}
+
+test("no witness harness asks page.evaluate for an arrow it never calls", () => {
+  const e2e = join(webRoot, "e2e");
+  const offenders = [];
+  // *.test.mjs is skipped because this very file carries the bug shape inside string literals on purpose; the
+  // census is over the harnesses the witness runs, and no harness in this directory is a test file.
+  for (const entry of readdirSync(e2e).filter((name) => name.endsWith(".mjs") && !name.endsWith(".test.mjs")).sort()) {
+    offenders.push(...uninvokedEvaluateIifes(readFileSync(join(e2e, entry), "utf8").replace(/\r\n/g, "\n"))
+      .map((hit) => `${entry}:${hit.line}`));
+  }
+  if (offenders.length !== 0) {
+    throw new Error(`un-invoked IIFE passed to page.evaluate: ${offenders.join(", ")}`);
+  }
+});
+
+test("the un-invoked scan is not vacuous: it reads the bug it was written for", () => {
+  const broken = 'const after = await page.evaluate(`(() => document.querySelector(sel)?.checked ?? null)`);\n';
+  const fixed = 'const after = await page.evaluate(`(() => document.querySelector(sel)?.checked ?? null)()`);\n';
+  // Copied from edit-find-v26.mjs:305, the real nesting case: an interpolated backtick string sitting inside the
+  // ${} of the outer template. A scanner that treats the first backtick after querySelector( as the end of the
+  // call reads a truncated expression here and reports a bug that is not there.
+  const nested = 'await page.evaluate(`(() => { document.querySelector(${JSON.stringify(`${DIALOG} [data-find-action="close"]`)})?.click(); })()`);\n';
+  const nestedBroken = 'await page.evaluate(`(() => { document.querySelector(${JSON.stringify(`${TRACKING_DIALOG} [data-publish-sort-direction]`)})?.textContent.trim() ?? null)`);\n';
+  if (uninvokedEvaluateIifes(broken).length !== 1) {
+    throw new Error("the bug shape must be found by the scan");
+  }
+  if (uninvokedEvaluateIifes(fixed).length !== 0) {
+    throw new Error("the invoked shape must read clean");
+  }
+  if (uninvokedEvaluateIifes(nested).length !== 0) {
+    throw new Error("a nested template inside the call must not be mistaken for an un-invoked IIFE");
+  }
+  if (uninvokedEvaluateIifes(nestedBroken).length !== 1) {
+    throw new Error("nesting must not hide the bug either");
+  }
+});

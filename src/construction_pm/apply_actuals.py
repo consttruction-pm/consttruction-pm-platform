@@ -616,7 +616,13 @@ def _snapshot(activity: ActivityMaster) -> dict[str, Any]:
         "actual_finish": _iso(activity.actual_finish),
         "remaining_duration": activity.remaining_duration,
         "remaining_start": _iso(activity.remaining_start),
-        "percent_complete": activity.percent_complete,
+        # Percent complete travels as text, the same rule the duration_value line below uses.
+        # The dialog parses it with numericText and refuses a JSON number rather than
+        # stringifying one quietly (apps/web/src/apply-actuals-api.ts:382-388), so a raw
+        # float here made every plan for a project that has progress unrenderable - witness
+        # run 50240939429. _decimal also drops a non-finite value to null instead of writing
+        # NaN, which is not valid JSON either.
+        "percent_complete": _trimmed(_decimal(activity.percent_complete)),
         "percent_complete_type": activity.percent_complete_type.value,
         "status": activity.status.value,
         "status_code": activity.status_code.value,
@@ -685,7 +691,9 @@ def target_for_activity(
         "actual_finish": _iso(actual_finish),
         "remaining_duration": result.remaining_duration,
         "remaining_start": _iso(remaining_start),
-        "percent_complete": activity.percent_complete,
+        # Rendered exactly like _snapshot does, so the changed comparison underneath still
+        # compares the same two things - it just compares them in the form the contract says.
+        "percent_complete": _trimmed(_decimal(activity.percent_complete)),
         "percent_complete_type": activity.percent_complete_type.value,
         "status": status.value,
         "status_code": activity.status_code.value,
