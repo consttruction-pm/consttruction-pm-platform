@@ -376,6 +376,14 @@ async function tickRow(page, projectId, wanted) {
   assert(after === wanted, `${projectId} checkbox is ${after}, wanted ${wanted}`);
 }
 
+/** Put a project back in the active slot the way an operator does, by naming it in its own row. */
+async function focusRow(page, projectId) {
+  const now = await page.evaluate(`(() => document.querySelector(${JSON.stringify(sel("[data-apply-body]"))})?.dataset.applyActive ?? null)()`);
+  if (now === projectId) return;
+  await pressAt(page, sel(`${attr("data-apply-action", "focus-project")}${attr("data-project", projectId)}`), `focus ${projectId}`);
+  await settle(page, (state) => state.active === projectId);
+}
+
 async function setDate(page, value) {
   const typed = await page.evaluate(`(() => {
     const input = document.querySelector(${JSON.stringify(sel("[data-apply-date]"))});
@@ -437,9 +445,13 @@ async function capture(page, name) {
   screenshotDigests[name] = digest;
 }
 
-const planPosts = () => apiWrites.filter((entry) => entry.url === `${BASE}/plan`);
-const runPosts = () => apiWrites.filter((entry) => entry.url === `${BASE}/run`);
-const rowReads = () => apiReads.filter((entry) => entry.url.startsWith(BASE));
+const planPosts = () => apiWrites.filter((entry) => /\/p6\/apply-actuals\/plan$/.test(entry.url));
+// Not BASE-scoped: the dialog posts one run per selected project, and scenario 11 ticks two of them. Counting
+// only the active project's path made the second write invisible here, so the settle waited sixty seconds for a
+// count that could never arrive (witness run 50359466936) while the receipt line named both projects. The module's
+// own unit test reads project ids out of the path for exactly this reason.
+const runPosts = () => apiWrites.filter((entry) => /\/p6\/apply-actuals\/run$/.test(entry.url));
+const rowReads = () => apiReads.filter((entry) => entry.url.includes("/p6/apply-actuals"));
 
 /** The date the arrows may land on: the row's own period candidates, forward of its data date. */
 function candidatesOf(row) {
@@ -478,7 +490,9 @@ async function main() {
   page.cdp.on("Network.requestWillBeSent", (params) => {
     const method = params.request?.method ?? "";
     const url = (params.request.url ?? "").replace(baseUrl, "");
-    if (method === "GET" && url.startsWith(BASE)) apiReads.push({ method, url });
+    // Every project's apply-actuals path, not just the active one: the dialog reads and writes each selected
+    // project on its own path, and a capture filter pinned to BASE hides the siblings from the whole report.
+    if (method === "GET" && url.includes("/p6/apply-actuals")) apiReads.push({ method, url });
     if (!["POST", "PUT", "PATCH", "DELETE"].includes(method)) return;
     apiWrites.push({ method, url, postData: params.request.postData ?? null });
   });
@@ -928,6 +942,10 @@ async function main() {
       assert(targets.includes(PROJECT), `${PROJECT} must be one of the applied rows -> ${JSON.stringify(targets)}`);
       for (const id of rows.map((entry) => entry.id)) await tickRow(page, id, targets.includes(id));
       painted = await settle(page, (state) => state.projects.filter((entry) => entry.selected).length === targets.length);
+      // The module's change handler moves state.active to whichever checkbox was clicked last, and the sibling is
+      // clicked after PROJECT's row is already ticked. Everything below - the runs tab in scenario 13, the arrows -
+      // reads the active project, so it is named back the way an operator would name it.
+      await focusRow(page, PROJECT);
       const own = painted.projects.find((entry) => entry.id === PROJECT);
       appliedDate = own.rowDate ?? own.cells[5];
       assert(appliedDate !== null, `${PROJECT} carries no new data date to apply`);
