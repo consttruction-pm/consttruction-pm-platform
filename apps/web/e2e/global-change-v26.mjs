@@ -526,6 +526,7 @@ async function main() {
       { id: "json-not-pcf", reason: "pages.txt:32213 names a *.PCF file; CUBI's specification contract is JSON, so the export carries the register's own wire document (src/workspace-global-changes.ts header, DOCUMENTED DIVERGENCE)" },
       { id: "copy-is-one-action", reason: "pages.txt:32210-32211 reach a copied specification in two clicks; CUBI's Copy posts the duplicate and the list re-reads, delivering the same behaviour in one (same header block)" },
       { id: "no-if-to-else-paste", reason: "pages.txt:23906-23909 forbids pasting an If statement into Then/Else; this build has no Else branch, so the ban has no shape to guard" },
+      { id: "import-name-unique", reason: "pages.txt:24013-24016 adds the specification without a naming rule; CUBI's register keys specifications by name, so Import of a taken name is refused with GLOBAL_CHANGE_DEFINITION_NAME_TAKEN and the round-trip is witnessed against a free name" },
     ],
   };
   function writeReport() {
@@ -798,7 +799,33 @@ async function main() {
       return { file: name, source: file.source, bytes: readFileSync(exportFile).length, statements };
     });
 
-    await scenario("5", "the exported file imports back: a second definition, the file's name, the file's statements", async () => {
+    await scenario("5", "the exported file imports back as a second specification, and a taken name is refused", async () => {
+      // Ch.11 step 3 is "Click Open to add the specification to the project" (pages.txt:24013-24016), and
+      // it names no collision case. The register does: it keys specifications by name, so the create behind
+      // Import is refused while another row holds that name (src/construction_pm/global_change_definition_api.py:239
+      // raises GLOBAL_CHANGE_DEFINITION_NAME_TAKEN, apps/web/src/global-change-contract.ts:192 words it). Run
+      // 50201722800 showed exactly that: the import POST answered 409, the window kept the source open, and
+      // the wait for a second definition could not end. The register is right and the walk was asking it for
+      // a same-named twin, which the shipped contract also forbids in the list check at :820.
+      // So the file's name is freed first through Help's own Modify step - a name change only - and the
+      // round-trip is witnessed against a register where it is available. The collision is then asserted
+      // rather than assumed away: re-importing the same document adds nothing and says why.
+      await switchTab(page, "change");
+      const sourceName = `${NAME} source`;
+      await typeField(page, "name", sourceName);
+      const renameWrites = definitionWrites().length;
+      await press(page, "save");
+      // Wait on the register rather than on a notice that can still be the export's: the import below only
+      // has a chance of landing while the file's name is genuinely free in the store.
+      let storedName = null;
+      const nameDeadline = Date.now() + 25000;
+      while (Date.now() < nameDeadline) {
+        storedName = (await serverList(page)).find((row) => row.definition_id === composedId)?.name ?? null;
+        if (storedName === sourceName) break;
+        await sleep(250);
+      }
+      assert(storedName === sourceName, `the register still names the source ${JSON.stringify(storedName)} after the rename`);
+      assert(definitionWrites().slice(renameWrites).length === 1, "freeing the name issued more than one request");
       const before = await serverList(page);
       const writesBefore = definitionWrites().length;
       await setImportFile(page, exportFile);
@@ -817,9 +844,28 @@ async function main() {
       await closeWindow(page);
       await openWindow(page);
       const listed = await settle(page, (state) => state.list.some((row) => row.id === importedId));
-      assert(listed.list.filter((row) => row.name === NAME).length === 2, `the two same-named specifications are not both listed: ${JSON.stringify(listed.list.filter((row) => row.name === NAME))}`);
+      const importedRow = listed.list.find((row) => row.id === importedId);
+      assert(importedRow?.name === NAME, `the imported row is listed as ${JSON.stringify(importedRow?.name)} instead of the file's own name`);
+      const sourceRow = listed.list.find((row) => row.id === composedId);
+      assert(sourceRow?.name === sourceName, `the renamed source is listed as ${JSON.stringify(sourceRow?.name)}`);
+      // A second import of the same document lands on the taken name. The window has to reach the register
+      // to learn that, so the write is expected; what must not happen is a row appearing.
+      const again = join(outDir, "reimport-same-name.json");
+      copyFileSync(exportFile, again);
+      const takenWrites = definitionWrites().length;
+      await setImportFile(page, again);
+      painted = await settle(page, (state) => /Import failed/.test(state.notice.text ?? ""), 15000);
+      assert(/already has that name/.test(painted.notice.text ?? ""), `re-importing a taken name reads ${JSON.stringify(painted.notice.text)}`);
+      assert(definitionWrites().slice(takenWrites).filter((entry) => entry.method === "POST").length === 1,
+        "the refused re-import never reached the register, so the refusal was not the register's answer");
+      const still = await serverList(page);
+      assert(still.length === after.length, `the refused re-import added ${still.length - after.length} rows anyway`);
       await capture(page, "05-imported-round-trip");
-      return { importedId, posts: posts.map((entry) => `${entry.method} ${entry.url}`), rebuilt, rows: listed.list.length };
+      return {
+        importedId, sourceName, rows: listed.list.length,
+        posts: posts.map((entry) => `${entry.method} ${entry.url}`),
+        rebuilt, takenNotice: painted.notice.text,
+      };
     });
 
     await scenario("6", "a foreign file is refused in the browser and costs no request", async () => {
