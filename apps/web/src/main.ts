@@ -84,6 +84,7 @@ import { collapseAllWbsIds, getCollapsedWbsIds, setCollapsedWbsIds, wbsPathIds }
 import { wbsClipboardLabels } from "./workspace-wbs-clipboard.js";
 import { wbsMovePlan } from "./workspace-wbs-hierarchy.js";
 import { filterAndSortActivities } from "./workspace-filter-sort.js";
+import { applyAutoReorg, AutoReorgController, isAutoReorgWindow } from "./workspace-auto-reorg.js";
 import {
   readCollapsedWbsMetadata,
   readGroupSortMetadata,
@@ -429,6 +430,12 @@ function getDetailsTransport(): FetchApiTransport {
 }
 let currentWorkspaceState: WorkspaceState | null = null;
 let currentBootstrap: ProjectBootstrap | null = null;
+/**
+ * Tools > Disable Auto-Reorganization (Help v26 Ch.11 printed page 26 of 31). Deliberately memory-only:
+ * Help switches the feature back on when the project closes or the user logs out, and a layout or
+ * localStorage copy of the switch would survive exactly those two events.
+ */
+const autoReorg = new AutoReorgController();
 /**
  * The Projects register's scenario menu answers (Help v26 pp.24-25, SC-12).
  *
@@ -914,6 +921,28 @@ function hydrateGroupSortFromLayout(state: WorkspaceState): WorkspaceState {
   next = setActivityGroupLevels(next, saved ? saved.groupLevels : DEFAULT_GROUP_SORT_LEVELS);
   next = setActivitySortLevels(next, saved ? saved.sortLevels : DEFAULT_GROUP_SORT_SORT_LEVELS);
   return next;
+}
+
+/**
+ * A data refresh is not a view change.
+ *
+ * `WorkspaceReadClient` returns a state built from the server payload, so its group plan, sort plan and
+ * filter are whatever the freshly loaded layout carries rather than what the operator has on screen.
+ * Carrying the live criteria over the re-read is what makes Help's Disable Auto-Reorganization meaningful:
+ * the switch holds the order against "the group and sort criteria specified for the window" (engineering
+ * pages.txt:24287-24291), and the window must still be showing those criteria after an activity write
+ * re-reads the project. The layout's own plan still wins once per layout revision through
+ * `hydrateGroupSortFromLayout`, so Save Layout, Open Layout, Undo and Redo keep restoring the saved table.
+ */
+function carryActivityViewCriteria(next: WorkspaceState, current: WorkspaceState): WorkspaceState {
+  return {
+    ...next,
+    activityFilter: current.activityFilter,
+    activityGroupBy: current.activityGroupBy,
+    activityGroupLevels: current.activityGroupLevels,
+    activitySort: current.activitySort,
+    activitySortLevels: current.activitySortLevels,
+  };
 }
 
 /**
@@ -2560,9 +2589,10 @@ function renderApp(
     if (!refreshed.ok) throw new Error(refreshed.error.code);
     let nextState = await loadP6Presentation(refreshed.data, aiTransport, state.context);
     // The re-read is a data refresh, not a navigation: keep the window the
-    // user is working in open instead of falling back to the default menu.
+    // user is working in open instead of falling back to the default menu, and
+    // keep the group, sort and filter the operator chose for it.
     const current = currentWorkspaceState ?? state;
-    nextState = { ...nextState, activeMenu: current.activeMenu, locale: current.locale };
+    nextState = carryActivityViewCriteria({ ...nextState, activeMenu: current.activeMenu, locale: current.locale }, current);
     if (selectedWbsId && nextState.wbsNodes.some((node) => node.id === selectedWbsId)) {
       nextState = selectWbs(nextState, selectedWbsId);
     }
@@ -2926,6 +2956,9 @@ function renderApp(
     void bootstrap.closeProject(projectId, state.locale).then((next) => {
       if (currentBootstrap !== bootstrap) return;
       if (next) {
+        // The project being worked on closed, so Auto-Reorganization is switched back on. Closing an
+        // inactive tab below leaves the switch alone, because the working project is still open.
+        autoReorg.resetAll();
         renderBootstrapState(container, next, bootstrap, state.locale);
         // Help's disable rules read the projects that are open (23048, 23089-23091), so a closed tab
         // changes the served Tools rows even when the open project stays the same.
@@ -3021,14 +3054,19 @@ function renderApp(
       state.wbsNodes,
       createActivityFilterDateContext(state.activities, projectDataDate),
     );
-    return filterAndSortActivities(
-      filterApplication.activities,
-      state.activityFilter,
-      state.activitySort,
-      state.activityGroupBy,
-      state.wbsNodes,
-      state.activitySortLevels,
-      state.activityGroupLevels,
+    return applyAutoReorg(
+      autoReorg,
+      "schedule",
+      filterAndSortActivities(
+        filterApplication.activities,
+        state.activityFilter,
+        state.activitySort,
+        state.activityGroupBy,
+        state.wbsNodes,
+        state.activitySortLevels,
+        state.activityGroupLevels,
+      ),
+      (activity) => activity.id,
     ).map((activity) => activity.id);
   };
 
@@ -3185,6 +3223,9 @@ function renderApp(
       case "workspace.refresh":
         // Re-read the authoritative project from the server instead of
         // re-rendering whatever is already in memory.
+        // Help's second Note: refreshing reorganizes the data whether or not
+        // Disable Auto-Reorganization is on (engineering pages.txt:24299-24301).
+        autoReorg.reorganize();
         void (async () => {
           if (!currentBootstrap) return;
           const next = await currentBootstrap.start(state.context.project_id, state.locale);
@@ -3218,6 +3259,9 @@ function renderApp(
         return;
       }
       case "project.close":
+        // "If you close the project you are working on … Auto-Reorganization will automatically be
+        // switched on again" (engineering pages.txt:24292-24293).
+        autoReorg.resetAll();
         closeDesktopWindow(state.activeMenu);
         return;
       case "project.close-all": {
@@ -3233,6 +3277,8 @@ function renderApp(
           );
           if (!window.confirm(prompt)) return;
         }
+        // Close All closes the project being worked on, so the switch returns to Help's default.
+        autoReorg.resetAll();
         const bootstrap = currentBootstrap;
         if (!bootstrap) return;
         if (activeWorkspaceUserId) rememberWorkspaceProject(activeWorkspaceUserId, null);
@@ -3477,6 +3523,9 @@ function renderApp(
         // different selection.
         activityOperationJournal.cancel();
         activityClipboard = { mode, projectId: state.context.project_id, activityIds: [...ids] };
+        // Help's second Note: cutting and copying reorganize the window even while
+        // Disable Auto-Reorganization is on (engineering pages.txt:24299-24301).
+        autoReorg.reorganize(state.activeMenu);
         renderApp(container, state, persistence);
         const count = ids.length;
         activityOperationNotice(
@@ -3519,6 +3568,10 @@ function renderApp(
             }
             const result = response.data;
             if (clip.mode === "cut") activityClipboard = null;
+            // Help's second Note: pasting reorganizes the window even while Disable
+            // Auto-Reorganization is on (engineering pages.txt:24299-24301). Only a paste that the server accepted
+            // gets that far, so the release sits after the response check.
+            autoReorg.reorganize(state.activeMenu);
             await refreshWorkspaceAfterWbsMutation(targetWbsId ?? null);
             const affected = clip.mode === "copy"
               ? (result.created ?? []).map((item) => item.activity_id)
@@ -3831,6 +3884,16 @@ function renderApp(
         activateWindow("schedule");
         openColumnsDialog();
         return;
+      case "tools.auto-reorg": {
+        // Help's Tools row and its <Shift>+<F12> chord act on the active window only
+        // (engineering pages.txt:24302-24303, :24338-24339). Windows whose rows CUBI does not organize have
+        // no switch to flip; the menu row says so instead of pretending to hold an order.
+        const window = state.activeMenu;
+        if (!isAutoReorgWindow(window)) return;
+        autoReorg.toggle(window);
+        renderApp(container, state, persistence);
+        return;
+      }
       case "view.line-numbers": {
         const table = visualPreferences.presentation.table;
         rememberVisualPreferences({
@@ -3949,6 +4012,9 @@ function renderApp(
         const layout = command === "view.top-table" ? "table-only" : command === "view.top-network" ? "activity-network" : "table-gantt";
         if (state.activeMenu !== "schedule" || !isWorkspaceTopLayoutAvailable(layout, state)) return;
         storeWorkspaceTopLayout(state, layout);
+        // Help's second Note: changing views reorganizes the data even while Disable Auto-Reorganization
+        // is on (engineering pages.txt:24299-24301), so the held order is released before the repaint.
+        autoReorg.reorganize(state.activeMenu);
         renderApp(container, state, persistence);
         return;
       }
@@ -4217,11 +4283,30 @@ function renderApp(
     } else if (patch.sortDirection && next.activitySort) {
       next = setActivitySort(next, next.activitySort.columnId, patch.sortDirection);
     }
+    if (
+      patch.groupLevels
+      || patch.groupBy
+      || patch.sortLevels
+      || patch.sortColumnId !== undefined
+      || patch.sortDirection
+    ) {
+      // The window follows the new group and sort criteria at once, whichever way the switch stands
+      // (engineering pages.txt:24288-24290 and the Note at :24299-24301).
+      autoReorg.reorganize(state.activeMenu);
+    }
     if (patch.ganttScale) next = setGanttScale(next, patch.ganttScale);
     if (patch.showRelationships !== undefined) next = setGanttRelationshipsVisible(next, patch.showRelationships);
 
     let presentationChanged = false;
     if (patch.presentation) {
+      if (
+        JSON.stringify(patch.presentation.filters ?? null)
+        !== JSON.stringify(visualPreferences.presentation.filters ?? null)
+      ) {
+        // Applying a saved Activity Filter is one of Help's always-reorganize actions
+        // (engineering pages.txt:24299-24301), unlike the colour and font rows of the same dialog.
+        autoReorg.reorganize(state.activeMenu);
+      }
       rememberVisualPreferences({
         density: patch.density ?? visualPreferences.density,
         presentation: normalizePresentation(patch.presentation),
@@ -5417,6 +5502,7 @@ function renderApp(
       },
       hiddenToolbarGroups: activeWorkspaceUserId ? readHiddenToolbarGroups(activeWorkspaceUserId) : [],
       ganttVisible: state.visiblePanels.gantt,
+      autoReorgDisabled: autoReorg.disabledWindows(),
       dirtyWindows: workspaceHasPendingEdits(container) ? [state.activeMenu] : [],
       project: chromeProject,
       layout: chromeLayout,
@@ -6193,6 +6279,7 @@ function renderApp(
   renderMainWorkspace(workspace, state, {
     openWindows: getOpenWindows(),
     presentation: visualPreferences.presentation,
+    autoReorg,
     dataDate: projectDataDate,
     // CB-31: the Options tab's print stamps come from the stored Page Setup.
     pageSetup: currentPageSetup(state.context.project_id),
@@ -6857,27 +6944,37 @@ function renderApp(
       openProjectSettings(container, state, persistence);
     },
     onActivityFilterChange: (filterText) => {
+      // Applying a filter reorganizes the window whatever the Auto-Reorganization switch says
+      // (engineering pages.txt:24299-24301).
+      autoReorg.reorganize(state.activeMenu);
       renderApp(container, setActivityFilter(state, filterText), persistence);
     },
     // The toolbar button and the Edit menu / Ctrl+A shortcut share this one
     // scope transition, so no surface can select a different population.
     onSelectAll: () => runDesktopCommand("edit.select-all"),
     onActivityGroupByChange: (groupBy) => {
+      // Changing the group or sort criteria is Help's "change views" action: the window follows the new
+      // criteria whatever the switch says, then holds that new order (engineering pages.txt:24299-24301).
+      autoReorg.reorganize(state.activeMenu);
       renderApp(container, setActivityGroupBy(state, groupBy), persistence);
     },
     onActivityGroupLevelsChange: (levels) => {
+      autoReorg.reorganize(state.activeMenu);
       renderApp(container, setActivityGroupLevels(state, levels), persistence);
     },
     onActivitySortChange: (columnId) => {
       const direction = state.activitySort?.columnId === columnId
         ? state.activitySort.direction
         : "asc";
+      autoReorg.reorganize(state.activeMenu);
       renderApp(container, setActivitySort(state, columnId, direction), persistence);
     },
     onActivitySortSet: (columnId, direction) => {
+      autoReorg.reorganize(state.activeMenu);
       renderApp(container, setActivitySort(state, columnId, direction), persistence);
     },
     onActivitySortDirectionToggle: () => {
+      autoReorg.reorganize(state.activeMenu);
       renderApp(container, toggleActivitySortDirection(state), persistence);
     },
     onP6FieldAdd: (fieldId) => mutateLayout(() => addP6Field(state, fieldId)),
@@ -7347,7 +7444,14 @@ function renderApp(
         });
         if (!refreshed.ok) return;
         const nextState = await loadP6Presentation(refreshed.data, aiTransport, state.context);
-        renderApp(container, { ...nextState, activeMenu: "progress" }, persistence);
+        // Progress writes refresh the data; the Activities criteria the operator set stay put, exactly as
+        // in `refreshWorkspaceAfterWbsMutation` (engineering pages.txt:24287-24291).
+        const live = currentWorkspaceState ?? state;
+        renderApp(
+          container,
+          carryActivityViewCriteria({ ...nextState, activeMenu: "progress", locale: live.locale }, live),
+          persistence,
+        );
       },
     });
   }

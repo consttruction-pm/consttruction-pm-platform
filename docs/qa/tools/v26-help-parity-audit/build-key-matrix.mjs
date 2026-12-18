@@ -616,12 +616,12 @@ const ROW_DISPOSITIONS = new Map([
     basis: "PROBED (this chord, apps/web/e2e/level-resources-v26.mjs scenario S5; the chord ships in 0186e7a25)",
   }],
   ["K134", {
-    status: "BLOCKED",
-    code: "BLOCKED_MISSING_SURFACE",
-    cite: `Help v26 pages.txt:2263 (<Shift> + <F12> Disable Auto-Reorganization), 24291-24295 ("You can disable this feature temporarily per view (Tools, Disable Auto-Reorganization)"; switching it off is per view, and it returns when the project is closed/reopened) + ${DISPOSITIONS.reasons} entry autoReorg + the Shift+F12 reservation asserted in apps/web/src/workspace-desktop-shell.test.ts`,
-    why: "Help's chord switches off an automatic WBS reorganisation that runs after group/sort changes. No auto-reorganisation exists in CUBI - there is no reorganize/renumber pass in src/construction_pm - so there is nothing for the switch to turn off, and a bound key would only fake a state change. The shell test keeps Shift+F12 free precisely so the chord is not faked, and apps/web/e2e/k130-k134-read-only-probe.mjs measures that pressing it opens no dialog, issues no write and changes nothing visible.",
-    ask: "None for the register text. The row closes only when auto-reorganisation itself ships (backend work, not line 5); until then Shift+F12 stays reserved and unbound.",
-    basis: "PROBED (read-only probes above; k130-k134-read-only-probe.mjs re-run pending in the RAM-gated witness sitting)",
+    status: "VERIFIED",
+    code: "RESOLVED_BY_TOOLS002",
+    cite: `Help v26 engineering pages.txt:2263 (<Shift> + <F12> Disable Auto-Reorganization), :24321 (the Tools menu row), :24323 and :5823-5841 (the Tools toolbar button), :24291-24295 (the switch is per view and returns when the project closes) + apps/web/src/workspace-desktop-shell.ts entry shortcut.auto-reorg + apps/web/src/workspace-auto-reorg.ts`,
+    why: "The row stayed BLOCKED while there was no automatic reorganization to disable. TOOLS-002 shipped it: the renderer orders rows through applyAutoReorg at the three organize sites (apps/web/src/workspace-view.ts schedule and Projects-register sites and main.ts visibleActivityIds), tools.auto-reorg flips the active window only, and Help's always-reorganize actions release the held order. The chord is now bound to that command instead of being reserved empty.",
+    ask: "None for the chord: it is measured in the shipped shell harness, in renderMainWorkspace's painted table, and against a live full-stack preview where the key is pressed over CDP and the painted row index is read back. Remaining owner-side item: the same probe against the deployed app still needs the test account.",
+    basis: "PROBED (live preview chord press: apps/web/e2e/auto-reorg-v26.mjs run 9 on 06a059e97, 7 scenarios / 7 pass, 0 console errors, 0 exceptions, 0 API failures, 2 activity POSTs, the created row held at painted 15 of 16 where the Activity Name criteria put it at 1 and reorganized back to 0 and 1 by a filter; plus apps/web/src/workspace-auto-reorg-shell.test.ts and workspace-auto-reorg.test.ts)",
   }],
   ["K136", {
     status: "DOCUMENTED DIVERGENCE",
