@@ -47,7 +47,18 @@ const selfPath = fileURLToPath(import.meta.url);
 console.log("instrument " + basename(selfPath) + " root=" + dirname(dirname(dirname(dirname(dirname(selfPath))))) + " files=" + files.length);
 
 let red = 0;
+let reports = 0;
+const skipped = [];
 const rows = [];
+// A witness directory holds the harness's own inputs too: apps/web/e2e/artifacts/global-change-v26 carries
+// foreign.json (scenario 6's decoy) and reimport-same-name.json (scenario 5's export), and run 50321104344
+// showed what happens when those are judged as reports -- the browser leg finished 14 scenarios green with
+// gitHead == testedCodeSha, and the gate still refused the run "red=2 of 3 artifacts". Refusing is right when
+// a report is missing or broken, wrong when a file never claimed to be one, so a file is judged only if it
+// carries a witness-report key, and every file that is passed over is named in the output.
+const looksLikeReport = (r) => Boolean(r) && typeof r === "object" && !Array.isArray(r)
+  && (Array.isArray(r.scenarios) || typeof r.gitHead === "string"
+    || typeof r.testedCodeSha === "string" || typeof r.status === "string" || typeof r.contract === "string");
 for (const f of files) {
   const problems = [];
   let r = null;
@@ -58,6 +69,11 @@ for (const f of files) {
     red++;
     continue;
   }
+  if (!looksLikeReport(r)) {
+    skipped.push({ f, keys: Object.keys(r === null || typeof r !== "object" ? { value: typeof r } : r).slice(0, 6).join(",") });
+    continue;
+  }
+  reports++;
   const scenarios = Array.isArray(r.scenarios) ? r.scenarios : null;
   if (!scenarios) problems.push("scenarios_missing_or_not_array");
   const computedPass = scenarios ? scenarios.filter((s) => s && s.status === "pass").length : -1;
@@ -116,7 +132,16 @@ for (const row of rows) {
     (row.problems.length ? " problems=[" + row.problems.join("; ") + "]" : "")
   );
 }
+for (const s of skipped) {
+  console.log("NOT_A_REPORT " + basename(dirname(s.f)) + "/" + basename(s.f) + " keys=" + s.keys);
+}
+if (reports === 0) {
+  console.log("VERDICT refused reason=no_witness_report json_files=" + files.length
+    + " skipped=" + skipped.length + " -- a harness fixture is not a witness");
+  process.exit(1);
+}
 console.log(red === 0
-  ? "VERDICT ok artifacts=" + rows.length + " red=0 expect=" + (expectArg ? expectArg.slice(0, 9) : "(not given)")
-  : "VERDICT refused red=" + red + " of " + rows.length + " artifacts");
+  ? "VERDICT ok artifacts=" + reports + " red=0 fixtures_skipped=" + skipped.length
+    + " expect=" + (expectArg ? expectArg.slice(0, 9) : "(not given)")
+  : "VERDICT refused red=" + red + " of " + reports + " reports (fixtures_skipped=" + skipped.length + ")");
 process.exit(red === 0 ? 0 : 1);

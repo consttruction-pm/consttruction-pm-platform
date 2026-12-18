@@ -39,6 +39,9 @@ export type AdminDictionaryCode = (typeof ADMIN_DICTIONARY_CODES)[number];
 export type AdminTab =
   | "preferences"
   | "industry"
+  | "id-lengths"
+  | "data-limits"
+  | "time-periods"
   | "exception-sites"
   | "categories"
   | "dictionaries"
@@ -240,6 +243,106 @@ export function industryField(value: string): IndustryTypeField | null {
   );
 }
 
+/**
+ * One numeric ceiling of the three Admin Preferences tabs ch. 12 printed pp. 6-7 documents.
+ *
+ * ``api`` is the storage key the preferences route reads and writes, so a tab sends the group in
+ * the shape ``IdLengths.merged``/``DataLimits.merged``/``TimePeriods.merged`` expect. ``min`` and
+ * ``max`` are the bounds Help prints in that field's own sentence — ch. 14 printed pp. 44-45 for
+ * Data Limits, p. 86 for the four conversion factors, p. 87 for the six ID lengths. A null ``max``
+ * is the one field p. 45 leaves unbounded: "There is no limit to the number of baselines per
+ * project, so you can enter any number in this field."
+ */
+type AdminLimitField = {
+  key: string;
+  api: string;
+  en: string;
+  fa: string;
+  min: number;
+  max: number | null;
+};
+
+/**
+ * ch. 14 printed p. 87: "The ID Lengths tab enables you to specify the maximum number of
+ * characters for codes, from 1 to 40", then the six fields in the order the tab lists them.
+ */
+export const ADMIN_ID_LENGTH_FIELDS: readonly AdminLimitField[] = [
+  { key: "projectId", api: "project_id", en: "Project ID maximum characters", fa: "حداکثر نویسهٔ شناسهٔ پروژه", min: 1, max: 40 },
+  { key: "wbsCode", api: "wbs_code", en: "WBS Code maximum characters", fa: "حداکثر نویسهٔ کد WBS", min: 1, max: 40 },
+  { key: "resourceId", api: "resource_id", en: "Resource ID maximum characters", fa: "حداکثر نویسهٔ شناسهٔ منبع", min: 1, max: 40 },
+  { key: "activityId", api: "activity_id", en: "Activity ID maximum characters", fa: "حداکثر نویسهٔ شناسهٔ فعالیت", min: 1, max: 40 },
+  { key: "costAccountId", api: "cost_account_id", en: "Cost Account ID maximum characters", fa: "حداکثر نویسهٔ شناسهٔ حساب هزینه", min: 1, max: 40 },
+  { key: "roleId", api: "role_id", en: "Role ID maximum characters", fa: "حداکثر نویسهٔ شناسهٔ نقش", min: 1, max: 40 },
+];
+
+/**
+ * ch. 14 printed pp. 44-45: the ten hierarchy fields, then the two counts and the copy ceiling.
+ *
+ * The order is the printed order, and the ranges are the ones each field's own sentence prints —
+ * 1-50 for EPS/WBS and 1-25 for the nine other trees, 0-500 for activity codes per project, no
+ * upper bound for baselines per project, 1-50 for the baselines copied with a project.
+ */
+export const ADMIN_DATA_LIMIT_FIELDS: readonly AdminLimitField[] = [
+  { key: "epsWbsLevels", api: "eps_wbs_levels", en: "EPS/WBS tree maximum levels", fa: "حداکثر سطوح درخت EPS/WBS", min: 1, max: 50 },
+  { key: "obsLevels", api: "obs_levels", en: "OBS tree maximum levels", fa: "حداکثر سطوح درخت OBS", min: 1, max: 25 },
+  { key: "resourceLevels", api: "resource_levels", en: "Resources tree maximum levels", fa: "حداکثر سطوح درخت منابع", min: 1, max: 25 },
+  { key: "roleLevels", api: "role_levels", en: "Role tree maximum levels", fa: "حداکثر سطوح درخت نقش‌ها", min: 1, max: 25 },
+  { key: "costAccountLevels", api: "cost_account_levels", en: "Cost Account tree maximum levels", fa: "حداکثر سطوح درخت حساب هزینه", min: 1, max: 25 },
+  { key: "activityCodeLevels", api: "activity_code_levels", en: "Activity Code tree maximum levels", fa: "حداکثر سطوح درخت کد فعالیت", min: 1, max: 25 },
+  { key: "resourceCodeLevels", api: "resource_code_levels", en: "Resource Code tree maximum levels", fa: "حداکثر سطوح درخت کد منبع", min: 1, max: 25 },
+  { key: "projectCodeLevels", api: "project_code_levels", en: "Project Code tree maximum levels", fa: "حداکثر سطوح درخت کد پروژه", min: 1, max: 25 },
+  { key: "assignmentCodeLevels", api: "assignment_code_levels", en: "Assignment Code tree maximum levels", fa: "حداکثر سطوح درخت کد انتساب", min: 1, max: 25 },
+  { key: "roleCodeLevels", api: "role_code_levels", en: "Role Code tree maximum levels", fa: "حداکثر سطوح درخت کد نقش", min: 1, max: 25 },
+  { key: "activityCodesPerProject", api: "activity_codes_per_project", en: "Maximum activity codes per project", fa: "حداکثر کدهای فعالیت هر پروژه", min: 0, max: 500 },
+  { key: "baselinesPerProject", api: "baselines_per_project", en: "Maximum baselines per project", fa: "حداکثر خط پایه‌های هر پروژه", min: 0, max: null },
+  { key: "baselinesCopiedWithProject", api: "baselines_copied_with_project", en: "Maximum baselines copied with project", fa: "حداکثر خط پایهٔ کپی‌شده با پروژه", min: 1, max: 50 },
+];
+
+/** ch. 14 printed p. 86: the four factors of the Hours per Time Period block and their ranges. */
+export const ADMIN_TIME_PERIOD_FIELDS: readonly AdminLimitField[] = [
+  { key: "hoursPerDay", api: "hours_per_day", en: "Hours/Day", fa: "ساعت/روز", min: 1, max: 24 },
+  { key: "hoursPerWeek", api: "hours_per_week", en: "Hours/Week", fa: "ساعت/هفته", min: 1, max: 168 },
+  { key: "hoursPerMonth", api: "hours_per_month", en: "Hours/Month", fa: "ساعت/ماه", min: 1, max: 744 },
+  { key: "hoursPerYear", api: "hours_per_year", en: "Hours/Year", fa: "ساعت/سال", min: 1, max: 8784 },
+];
+
+/**
+ * ch. 14 printed p. 173: "For each time period increment, specify the abbreviation you want to use
+ * when displaying time unit values", for the five increments that page lists ("hours, days, weeks,
+ * months, or years"). The bound is CUBI's own storage guard (TIME_PERIOD_ABBREVIATION_MAX), not a
+ * printed one, and is stated as such in the tab's note.
+ */
+export const ADMIN_TIME_PERIOD_ABBREVIATIONS: readonly { key: string; api: string; en: string; fa: string }[] = [
+  { key: "abbreviationHour", api: "abbreviation_hour", en: "Hour", fa: "ساعت" },
+  { key: "abbreviationDay", api: "abbreviation_day", en: "Day", fa: "روز" },
+  { key: "abbreviationWeek", api: "abbreviation_week", en: "Week", fa: "هفته" },
+  { key: "abbreviationMonth", api: "abbreviation_month", en: "Month", fa: "ماه" },
+  { key: "abbreviationYear", api: "abbreviation_year", en: "Year", fa: "سال" },
+];
+
+/** The printed default URL of the Options tab, copied from ch. 14 printed p. 108 verbatim. */
+export const ONLINE_HELP_DEFAULT_URL = "http://docs.oracle.com/cd/E63417_01_01/client_help/";
+
+/**
+ * CUBI's storage guard on the five abbreviations of ch. 14 printed p. 173 — the same bound
+ * ``p6_time_periods.TIME_PERIOD_ABBREVIATION_MAX`` refuses above, and the tab's note says the number
+ * is CUBI's own because the printed page states none.
+ */
+export const ADMIN_TIME_PERIOD_ABBREVIATION_MAX = 12;
+
+/** The six fields of the ID Lengths tab, as the route stores them. */
+export type AdminIdLengths = Record<string, number | null>;
+
+/** The thirteen ceilings of the Data Limits tab; null is p. 45's "no limit" state. */
+export type AdminDataLimits = Record<string, number | null>;
+
+/** The Time Periods tab: four factors, the mode checkbox, five abbreviations. */
+export type AdminTimePeriods = {
+  hours: Record<string, number | null>;
+  useAssignedCalendarHours: boolean;
+  abbreviations: Record<string, string>;
+};
+
 export type AdminPreferences = {
   currency: string;
   unitOfMeasure: string;
@@ -260,6 +363,23 @@ export type AdminPreferences = {
   invalidDocumentTypes: string;
   /** ch.11 p.9 / ch.14 p.108: the Options-tab summarization section the next run obeys. */
   summarizePeriods: SummarizePeriodsSection;
+  /**
+   * ch.12 pp.6-7 / ch.14 pp.44-45, 86, 87, 173: the three Professional-only tabs of the same
+   * dialog. Null means the read carried no group at all, which is the state a runtime whose
+   * preferences bootstrap never ran is in; it is not the same as a group of zeroes.
+   */
+  idLengths: AdminIdLengths | null;
+  dataLimits: AdminDataLimits | null;
+  timePeriods: AdminTimePeriods | null;
+  /**
+   * ch.12 p.8 / ch.14 p.108: the Options-tab Online Help pair. ``onlineHelpEnabled`` is derived by
+   * the server from the URL alone ("If the P6 Professional Online Help URL field is blank, the
+   * Online Help option on the Help menu is disabled for all users"), so a client reads it rather
+   * than re-deriving the rule from a string.
+   */
+  onlineHelpUrl: string | null;
+  onlineHelpF1Enabled: boolean | null;
+  onlineHelpEnabled: boolean | null;
   /** ch.12 p.9 / ch.14 p.91: the stored Industry-tab choice, "" until an admin picks one. */
   industryType: string;
   /** Derived by the server from the same printed table; null while no industry is set. */
@@ -289,6 +409,18 @@ export type AdminPreferencesInput = {
   summarizePeriods?: SummarizePeriodsSection;
   /** Omitted means "unchanged"; an empty string clears the choice back to the unset state. */
   industryType?: string;
+  /**
+   * Omitted means "unchanged" for the same reason as the section above. A group that is sent must
+   * be sent whole: the route merges each group over the module defaults, so a payload naming one
+   * field resets the fields the tab did not print.
+   */
+  idLengths?: AdminIdLengths | null;
+  dataLimits?: AdminDataLimits | null;
+  timePeriods?: AdminTimePeriods | null;
+  /** Blank is a value here, not a gap: ch. 12 printed p. 8 makes removing the URL the way to
+   * disable the Help menu option for all users. Null means the runtime stores no pair. */
+  onlineHelpUrl?: string | null;
+  onlineHelpF1Enabled?: boolean | null;
 };
 
 /**
@@ -562,6 +694,74 @@ export function parseSummarizePeriods(value: unknown): SummarizePeriodsSection {
   };
 }
 
+function numberOrNull(value: unknown): number | null {
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+/**
+ * One numeric group of the dialog, read field by field without inventing a value for any of them.
+ *
+ * Null for the whole group means the runtime answered with no such key, which is the state before
+ * the preferences bootstrap ran; a null *inside* a group means that one field carries no number.
+ * A number outside the printed range is kept rather than dropped: the row was accepted by the
+ * server's own validate(), so a client that quietly rewrote it would be editing the tab behind the
+ * administrator's back. The tab marks the out-of-range field instead.
+ */
+function parseLimitGroup(
+  value: unknown,
+  fields: readonly AdminLimitField[],
+): Record<string, number | null> | null {
+  if (!isRecord(value)) return null;
+  const group: Record<string, number | null> = {};
+  for (const field of fields) group[field.key] = numberOrNull(value[field.api]);
+  return group;
+}
+
+/** The Time Periods tab: p. 86's four factors, p. 173's checkbox and its five abbreviations. */
+function parseTimePeriods(value: unknown): AdminTimePeriods | null {
+  if (!isRecord(value)) return null;
+  const hours: Record<string, number | null> = {};
+  for (const field of ADMIN_TIME_PERIOD_FIELDS) hours[field.key] = numberOrNull(value[field.api]);
+  const abbreviations: Record<string, string> = {};
+  for (const field of ADMIN_TIME_PERIOD_ABBREVIATIONS) {
+    abbreviations[field.key] =
+      typeof value[field.api] === "string" ? (value[field.api] as string) : "";
+  }
+  return {
+    hours,
+    abbreviations,
+    // p. 173 prints both modes and the server stores a real boolean, so only an unread key falls
+    // back — and it falls back to the marked state the same page recommends.
+    useAssignedCalendarHours:
+      typeof value.use_assigned_calendar_hours === "boolean"
+        ? value.use_assigned_calendar_hours
+        : true,
+  };
+}
+
+/** The group back in the storage shape, every field present because the route merges over defaults. */
+function limitGroupPayload(
+  group: Record<string, number | null>,
+  fields: readonly AdminLimitField[],
+): Record<string, number | null> {
+  const payload: Record<string, number | null> = {};
+  for (const field of fields) payload[field.api] = group[field.key] ?? null;
+  return payload;
+}
+
+function timePeriodsPayload(section: AdminTimePeriods): Record<string, unknown> {
+  const payload: Record<string, unknown> = {
+    use_assigned_calendar_hours: section.useAssignedCalendarHours,
+  };
+  for (const field of ADMIN_TIME_PERIOD_FIELDS) {
+    payload[field.api] = section.hours[field.key] ?? null;
+  }
+  for (const field of ADMIN_TIME_PERIOD_ABBREVIATIONS) {
+    payload[field.api] = section.abbreviations[field.key] ?? "";
+  }
+  return payload;
+}
+
 export function parsePreferences(value: unknown): AdminPreferences {
   if (!isRecord(value) || value.contract_version !== ADMIN_API_VERSION) {
     throw new Error("INVALID_ADMIN_PREFERENCES");
@@ -628,6 +828,23 @@ export function parsePreferences(value: unknown): AdminPreferences {
     // A runtime without migration step 56 has no section cell, and ch. 14 printed p. 108 prints the
     // starting marks, so absence reads as the printed state rather than as an unreadable dialog.
     summarizePeriods: parseSummarizePeriods(value.summarize_periods),
+    // The three Professional-only tabs of ch. 12 pp. 6-7 ride on the same row. Absence reads as "no
+    // group stored", never as zeroes: the printed pages give no starting number for any of the
+    // thirteen Data Limits fields, so inventing one would put an undocumented ceiling into a
+    // structure the write paths then enforce.
+    idLengths: parseLimitGroup(value.id_lengths, ADMIN_ID_LENGTH_FIELDS),
+    dataLimits: parseLimitGroup(value.data_limits, ADMIN_DATA_LIMIT_FIELDS),
+    timePeriods: parseTimePeriods(value.time_periods),
+    // ch. 14 printed p. 108 gives the URL a printed default and the checkbox no mark, but both
+    // keys are still absent on a runtime before deployment step 41 — so absence stays "not stored"
+    // rather than silently writing Oracle's URL into a row that never had one.
+    onlineHelpUrl: typeof value.online_help_url === "string" ? value.online_help_url : null,
+    onlineHelpF1Enabled:
+      typeof value.online_help_f1_enabled === "boolean"
+        ? value.online_help_f1_enabled
+        : null,
+    onlineHelpEnabled:
+      typeof value.online_help_enabled === "boolean" ? value.online_help_enabled : null,
     // A runtime without migration step 42 has no industry column, and ch. 12 printed p. 9 prints no
     // starting industry, so absence reads as unset rather than as an unreadable dialog. The two effect
     // columns are the server's own derivation of that page's table, so the client carries them without
@@ -871,6 +1088,25 @@ export async function savePreferences(
       ...(input.industryType === undefined
         ? {}
         : { industry_type: input.industryType }),
+      // ch. 12 printed pp. 6-7 puts the three tabs on the same dialog as the fields above, so the
+      // body carries each group whole. Whole, not partial: the route merges a group over its module
+      // defaults (IdLengths.merged(IdLengths.defaults(), ...)), so a payload naming one field resets
+      // the other fields of that tab.
+      ...(input.idLengths
+        ? { id_lengths: limitGroupPayload(input.idLengths, ADMIN_ID_LENGTH_FIELDS) }
+        : {}),
+      ...(input.dataLimits
+        ? { data_limits: limitGroupPayload(input.dataLimits, ADMIN_DATA_LIMIT_FIELDS) }
+        : {}),
+      ...(input.timePeriods ? { time_periods: timePeriodsPayload(input.timePeriods) } : {}),
+      // ch. 12 printed p. 8 / ch. 14 printed p. 108: the pair is sent as two keys, and validate()
+      // refuses the one combination the printed dialog cannot show — the F1 mark with a blank URL.
+      ...(input.onlineHelpUrl === undefined || input.onlineHelpUrl === null
+        ? {}
+        : { online_help_url: input.onlineHelpUrl }),
+      ...(input.onlineHelpF1Enabled === undefined || input.onlineHelpF1Enabled === null
+        ? {}
+        : { online_help_f1_enabled: input.onlineHelpF1Enabled }),
       expected_revision: expectedRevision,
     },
     context,
@@ -4328,6 +4564,29 @@ function inputFrom(preferences: AdminPreferences): AdminPreferencesInput {
     // Same rule as the General tab: the Industry choice rides on every write of this row so a
     // currency change cannot clear an administrator's industry.
     industryType: preferences.industryType,
+    // The three groups ride whole, for the same reason and with one more force: the route merges
+    // each group over its module defaults, so a write that sent a partial group would reset the
+    // ceilings this dialog never shows. A group the read did not carry stays absent instead of
+    // being sent as zeroes, which the route then reads as "unchanged".
+    ...(preferences.idLengths ? { idLengths: { ...preferences.idLengths } } : {}),
+    ...(preferences.dataLimits ? { dataLimits: { ...preferences.dataLimits } } : {}),
+    ...(preferences.timePeriods
+      ? {
+          timePeriods: {
+            hours: { ...preferences.timePeriods.hours },
+            abbreviations: { ...preferences.timePeriods.abbreviations },
+            useAssignedCalendarHours: preferences.timePeriods.useAssignedCalendarHours,
+          },
+        }
+      : {}),
+    // The Online Help pair too: an empty URL is p. 8's decision to disable the Help menu option, so
+    // a write of another part of the row must resend it as it was read rather than drop it.
+    ...(preferences.onlineHelpUrl === null
+      ? {}
+      : { onlineHelpUrl: preferences.onlineHelpUrl }),
+    ...(preferences.onlineHelpF1Enabled === null
+      ? {}
+      : { onlineHelpF1Enabled: preferences.onlineHelpF1Enabled }),
   };
 }
 
@@ -4339,6 +4598,37 @@ export function mountWorkspaceAdministrationPage(
   host.dataset.administrationMounted = "true";
   const { transport, context, locale, canAdmin, onPreferencesSaved } = options;
   const say = (en: string, fa: string): string => text(locale, en, fa);
+  /**
+   * The field a group refusal names, in the tab's own words.
+   *
+   * The preferences route answers a ceiling refusal with `details.kind` — the storage key of the
+   * field it refused — so the dialog can mark that box instead of reporting a form-level failure the
+   * administrator has to decode. A refusal that carries no key keeps the bare code.
+   */
+  const refusedFieldLabel = (details: unknown): string => {
+    if (!isRecord(details) || typeof details.kind !== "string" || details.kind === "") return "";
+    const field = [...ADMIN_ID_LENGTH_FIELDS, ...ADMIN_DATA_LIMIT_FIELDS, ...ADMIN_TIME_PERIOD_FIELDS].find(
+      (entry) => entry.api === details.kind,
+    );
+    return field ? ` · ${say(field.en, field.fa)}` : ` · ${details.kind}`;
+  };
+  /**
+   * The Time Periods tab is one stored section, so each of its nine controls edits the same draft
+   * object rather than replacing it. The section the read carried is the base; an empty base only
+   * happens on a runtime that stores no group at all, and that state renders a notice instead of
+   * fields, so no control can reach it.
+   */
+  const timePeriodsDraft = (
+    mutate: (base: AdminTimePeriods) => AdminTimePeriods,
+  ): AdminTimePeriods =>
+    mutate(
+      preferenceDraft.timePeriods ??
+        state.preferences?.timePeriods ?? {
+          hours: {},
+          abbreviations: {},
+          useAssignedCalendarHours: true,
+        },
+    );
   const state: PageState = {
     tab: options.initialTab ?? "preferences",
     status: "loading",
@@ -5152,6 +5442,11 @@ export function mountWorkspaceAdministrationPage(
     const tabs: Array<[AdminTab, string, string]> = [
       ["preferences", "Preferences", "ترجیحات"],
       ["industry", "Industry", "حوزهٔ فعالیت"],
+      // ch. 12 printed pp. 6-7 documents these three tabs of the same Admin Preferences dialog, and
+      // ch. 14 printed pp. 44-45, 87 and 173 defines their fields; one tab per printed tab.
+      ["data-limits", "Data Limits", "محدودیت داده"],
+      ["id-lengths", "ID Lengths", "طول شناسه‌ها"],
+      ["time-periods", "Time Periods", "دوره‌های زمانی"],
       ["exception-sites", "Exception Site List", "فهرست استثنای وب‌گاه"],
       ["categories", "Admin Categories", "دسته‌های مدیریتی"],
       ["dictionaries", "Dictionaries", "فهرست‌ها"],
@@ -5301,6 +5596,197 @@ export function mountWorkspaceAdministrationPage(
     )}</p>`;
   }
 
+  /**
+   * One numeric ceiling field, shared by the Data Limits and ID Lengths tabs.
+   *
+   * The field types digits only (the route refuses anything else with the field's own code), carries
+   * the printed range as its placeholder, and is marked when the stored number sits outside that
+   * range — a row the server accepted is shown as it is stored rather than rewritten by the client.
+   */
+  function limitFieldHtml(
+    group: string,
+    field: AdminLimitField,
+    value: number | null,
+  ): string {
+    const bound = field.max === null
+      ? say("no limit", "بدون سقف")
+      : `${field.min}-${field.max}`;
+    const outside =
+      value !== null && (value < field.min || (field.max !== null && value > field.max));
+    const width = field.max === null || field.max > 999 ? 6 : 4;
+    return `<label class="cp-report-field"><span>${escapeHtml(say(field.en, field.fa))}</span><input name="admin-${group}-${field.key}" data-admin-limit="${group}" data-admin-limit-key="${field.key}" type="text" inputmode="numeric" maxlength="6" size="${width}" value="${value === null ? "" : String(value)}" placeholder="${escapeHtml(bound)}" ${outside ? 'data-admin-limit-outside="true" ' : ""}${canAdmin ? "" : "disabled"}></label>`;
+  }
+
+  /** The shared tail of the three tab forms: the same row, the same guard, the same revision. */
+  function limitFormTail(): string {
+    const prefs = state.preferences;
+    return `<div class="cp-calendar-panel-actions">${canAdmin ? `<button type="submit" ${state.busy ? "disabled" : ""}>${escapeHtml(say("Save preferences", "ذخیره ترجیحات"))}</button>` : ""}<span data-admin-preferences-meta>${escapeHtml(say("Revision", "نسخه"))} ${prefs ? prefs.revision : 0}</span></div>`;
+  }
+
+  /**
+   * The ID Lengths tab (ch. 12 printed p. 6 "Define the maximum ID length", ch. 14 printed p. 87).
+   *
+   * The tab writes the same preferences row the Preferences tab does, so it carries the same
+   * `data-admin-preferences-form` marker and revision guard.
+   */
+  function renderIdLengths(): string {
+    const prefs = state.preferences;
+    if (!prefs) {
+      return `<p class="cp-register-notice" role="alert">${escapeHtml(say("Administration preferences are not available.", "ترجیحات مدیریت در دسترس نیست."))}</p>`;
+    }
+    const group = preferenceDraft.idLengths ?? prefs.idLengths;
+    if (!group) {
+      return limitUnavailable(say("ID Lengths", "طول شناسه‌ها"));
+    }
+    return `<form data-admin-preferences-form class="cp-expense-fields">
+      ${ADMIN_ID_LENGTH_FIELDS.map((field) => limitFieldHtml("id-lengths", field, group[field.key] ?? null)).join("")}
+      ${limitFormTail()}
+    </form>
+    <p class="cp-register-notice" data-admin-id-lengths-hint>${escapeHtml(
+      say(
+        "p. 87 bounds every field of this tab from 1 to 40, and p. 6 gives the same range in the procedure. CUBI enforces the stored maximum in the activity, WBS, resource, role, cost-account and OBS write paths, which answer a longer code with ADMIN_ID_LENGTH_OUT_OF_RANGE naming the field; the platform-owner account is exempt, so an over-long code there is a documented exception rather than a hole.",
+        "ص ۸۷ هر خانهٔ این تب را از ۱ تا ۴۰ محدود می‌کند و ص ۶ همان بازه را در دستور کار می‌نویسد. کیوبی سقف ذخیره‌شده را در مسیرهای نوشتن فعالیت، WBS، منبع، نقش، حساب هزینه و OBS اعمال می‌کند و به کد بلندتر از آن با ADMIN_ID_LENGTH_OUT_OF_RANGE و نام همان خانه پاسخ می‌دهد؛ حساب مالک پلتفرم از این قاعده مستثناست، پس کد بلندتر در آنجا استثنای ثبت‌شده است نه شکاف.",
+      ),
+    )}</p>
+    <p class="cp-register-notice">${escapeHtml(
+      say(
+        "p. 6 notes the maxima apply only when you add new elements or edit existing ones, so shortening a field here does not touch the codes already stored.",
+        "یادداشت ص ۶ می‌گوید سقف‌ها تنها هنگام افزودن عنصر تازه یا ویرایش عنصر موجود اعمال می‌شوند؛ پس کوتاه‌کردن خانه‌ای در اینجا کدهای ذخیره‌شده را تغییر نمی‌دهد.",
+      ),
+    )}</p>`;
+  }
+
+  /** The Data Limits tab (ch. 12 printed p. 6, ch. 14 printed pp. 44-45). */
+  function renderDataLimits(): string {
+    const prefs = state.preferences;
+    if (!prefs) {
+      return `<p class="cp-register-notice" role="alert">${escapeHtml(say("Administration preferences are not available.", "ترجیحات مدیریت در دسترس نیست."))}</p>`;
+    }
+    const group = preferenceDraft.dataLimits ?? prefs.dataLimits;
+    if (!group) {
+      return limitUnavailable(say("Data Limits", "محدودیت داده"));
+    }
+    return `<form data-admin-preferences-form class="cp-expense-fields">
+      ${ADMIN_DATA_LIMIT_FIELDS.map((field) => limitFieldHtml("data-limits", field, group[field.key] ?? null)).join("")}
+      ${limitFormTail()}
+    </form>
+    <p class="cp-register-notice" data-admin-data-limits-hint>${escapeHtml(
+      say(
+        "pp. 44-45 print each ceiling in the field's own sentence: 1-50 for EPS/WBS, 1-25 for the nine other trees, 0-500 for activity codes per project, 1-50 for the baselines copied with a project, and no upper bound for baselines per project - so an empty ceiling there means the printed \"no limit\". CUBI refuses a level or total that passes the stored ceiling, naming the field, in the WBS, OBS, cost-account, resource, role, code and baseline APIs.",
+        "صص ۴۴-۴۵ هر سقف را در جملهٔ همان خانه می‌نویسند: ۱-۵۰ برای EPS/WBS، ۱-۲۵ برای نه درخت دیگر، ۰-۵۰۰ برای کدهای فعالیت هر پروژه، ۱-۵۰ برای خط پایه‌های کپی‌شده با پروژه، و هیچ سقفی برای خط پایه‌های هر پروژه — پس خانهٔ خالی همان «بدون سقف» چاپی است. کیوبی سطح یا تعدادی را که از سقف ذخیره‌شده بگذرد رد می‌کند و نام خانه را می‌گوید؛ در مسیرهای WBS، OBS، حساب هزینه، منبع، نقش، کد و خط پایه.",
+      ),
+    )}</p>
+    <p class="cp-register-notice" data-admin-data-limits-gap>${escapeHtml(
+      say(
+        "Two of the thirteen are stored and audited but not yet obeyed: \"Maximum baselines copied with project\" has no copy-with-project operation in this build, and the hierarchy ceilings take effect only when new elements are added or existing ones edited (p. 6 Note).",
+        "دو مورد از سیزده خانه ذخیره و ممیزی می‌شوند ولی هنوز اعمال نمی‌شوند: «حداکثر خط پایهٔ کپی‌شده با پروژه» عملیات کپی‌با-پروژه در این نسخه ندارد، و سقف‌های سلسله‌مراتب تنها هنگام افزودن یا ویرایش عنصر اثر می‌کنند (یادداشت ص ۶).",
+      ),
+    )}</p>`;
+  }
+
+  /** The Time Periods tab (ch. 12 printed pp. 6-7, ch. 14 printed pp. 86 and 173). */
+  function renderTimePeriods(): string {
+    const prefs = state.preferences;
+    if (!prefs) {
+      return `<p class="cp-register-notice" role="alert">${escapeHtml(say("Administration preferences are not available.", "ترجیحات مدیریت در دسترس نیست."))}</p>`;
+    }
+    const section = preferenceDraft.timePeriods ?? prefs.timePeriods;
+    if (!section) {
+      return limitUnavailable(say("Time Periods", "دوره‌های زمانی"));
+    }
+    const marked = section.useAssignedCalendarHours;
+    return `<form data-admin-preferences-form class="cp-expense-fields">
+      <label class="cp-report-field"><input type="checkbox" name="admin-use-assigned-calendar" data-admin-use-assigned-calendar ${marked ? "checked" : ""} ${canAdmin ? "" : "disabled"}> ${escapeHtml(
+        say(
+          "Use assigned calendar to specify the number of work hours for each time period",
+          "از تقویم انتساب‌شده برای تعیین ساعت کاری هر دورهٔ زمانی استفاده کن",
+        ),
+      )}</label>
+      ${ADMIN_TIME_PERIOD_FIELDS.map((field) =>
+        limitFieldHtml("time-periods", field, section.hours[field.key] ?? null),
+      ).join("")}
+      ${ADMIN_TIME_PERIOD_ABBREVIATIONS.map(
+        (field) =>
+          `<label class="cp-report-field"><span>${escapeHtml(say(field.en, field.fa))}</span><input name="admin-abbreviation-${field.key}" data-admin-abbreviation="${field.key}" type="text" maxlength="12" size="6" value="${escapeHtml(section.abbreviations[field.key] ?? "")}" ${canAdmin ? "" : "disabled"}></label>`,
+      ).join("")}
+      ${limitFormTail()}
+    </form>
+    <p class="cp-register-notice" data-admin-time-periods-hint>${escapeHtml(
+      say(
+        marked
+          ? "p. 173 prints both modes: with the box marked, the Hours per Time Period settings of each activity's or resource's assigned calendar convert and store units and durations, and the four factors below are ignored. p. 86 gives them their ranges - 1-24, 1-168, 1-744 and 1-8784. CUBI reads the answer from this row in the schedule input composer, the persisted resource leveling resolver, the assignment, capacity and resource write paths."
+          : "p. 173 prints both modes: with the box clear, the four factors typed here always convert and store units and durations. p. 86 gives them their ranges - 1-24, 1-168, 1-744 and 1-8784. CUBI reads the answer from this row in the schedule input composer, the persisted resource leveling resolver, the assignment, capacity and resource write paths.",
+        marked
+          ? "ص ۱۷۳ هر دو حالت را چاپ می‌کند: با جعبهٔ علامت‌زده، تبدیل و ذخیرهٔ واحدها و مدت‌ها با ساعت‌های تقویم انتساب‌شدهٔ هر فعالیت یا منبع انجام می‌شود و چهار عدد پایین نادیده می‌مانند. ص ۸۶ بازهٔ هر خانه را می‌دهد: ۱-۲۴، ۱-۱۶۸، ۱-۷۴۴ و ۱-۸۷۸۴. کیوبی همین پاسخ را از این ردیف در سازندهٔ ورودی زمان‌بندی، حل‌کنندهٔ سطح‌بندی منبع، و مسیرهای نوشتن انتساب، ظرفیت و منبع می‌خواند."
+          : "ص ۱۷۳ هر دو حالت را چاپ می‌کند: با جعبهٔ خالی، چهار عدد اینجا همیشه واحدها و مدت‌ها را تبدیل و ذخیره می‌کنند. ص ۸۶ بازهٔ هر خانه را می‌دهد: ۱-۲۴، ۱-۱۶۸، ۱-۷۴۴ و ۱-۸۷۸۴. کیوبی همین پاسخ را از این ردیف در سازندهٔ ورودی زمان‌بندی، حل‌کنندهٔ سطح‌بندی منبع، و مسیرهای نوشتن انتساب، ظرفیت و منبع می‌خواند.",
+      ),
+    )}</p>
+    <p class="cp-register-notice" data-admin-abbreviation-hint>${escapeHtml(
+      say(
+        "p. 173 asks for one abbreviation per increment «For each time period increment, specify the abbreviation you want to use when displaying time unit values»; the twelve-character guard on these five fields is CUBI's own storage limit, not a printed one. In this build the abbreviations are stored, validated and audited, but no display surface reads them yet, so a change here is not visible in a duration cell.",
+        "ص ۱۷۳ برای هر دوره یک مخفف می‌خواهد: «برای هر دورهٔ زمانی مخففی را که می‌خواهید نمایش داده شود مشخص کنید». محدودیت دوازده‌نویسه‌ای روی این پنج خانه، نگهبان ذخیره‌سازی خودِ کیوبی است نه چاپ‌شده. در این نسخه مخفف‌ها ذخیره، اعتبارسنجی و ممیزی می‌شوند ولی هنوز هیچ سطح نمایشی آن‌ها را نمی‌خواند، پس تغییر اینجا در خانهٔ مدت دیده نمی‌شود.",
+      ),
+    )}</p>`;
+  }
+
+  /** A tab whose group the runtime never stored: the row is not written, and the reason is said. */
+  function limitUnavailable(label: string): string {
+    return `<p class="cp-register-notice" role="alert">${escapeHtml(
+      say(
+        `${label} are not stored by this runtime, so the tab writes nothing.`,
+        `${label} در این نسخه ذخیره نمی‌شود، بنابراین این تب چیزی نمی‌نویسد.`,
+      ),
+    )}</p>`;
+  }
+
+  /**
+   * The Options-tab Online Help pair (ch. 12 printed p. 8, ch. 14 printed p. 108).
+   *
+   * p. 108 makes the checkbox unreachable while the URL is blank — "If the P6 Professional Online
+   * Help URL field is blank, this option is disabled and local help will always launch" — so the
+   * dialog marks it disabled rather than letting an administrator type a combination the route then
+   * refuses with INVALID_ADMIN_ONLINE_HELP. The printed default URL arrives as the placeholder, not
+   * as a value typed into an empty field: a blank URL is p. 8's decision, not an oversight.
+   */
+  function onlineHelpFieldsHtml(
+    prefs: AdminPreferences,
+    disabled: string,
+  ): string {
+    const stored = preferenceDraft.onlineHelpUrl ?? prefs.onlineHelpUrl ?? "";
+    const f1 = preferenceDraft.onlineHelpF1Enabled ?? prefs.onlineHelpF1Enabled ?? false;
+    const unreachable = stored.trim() === "";
+    return `<label class="cp-report-field"><span>${escapeHtml(
+      say("P6 Professional Online Help URL", "نشانی راهنمای آنلاین"),
+    )}</span><input name="admin-online-help-url" data-admin-online-help-url type="text" size="34" maxlength="300" placeholder="${escapeHtml(
+      ONLINE_HELP_DEFAULT_URL,
+    )}" value="${escapeHtml(stored)}" ${disabled}></label>
+      <label class="cp-report-field"><input type="checkbox" name="admin-online-help-f1" data-admin-online-help-f1 ${f1 && !unreachable ? "checked" : ""} ${disabled}${unreachable ? " disabled" : ""}> ${escapeHtml(
+        say(
+          "Always launch Online Help for the F1 shortcut key and context-sensitive help option",
+          "همیشه راهنمای آنلاین را برای کلید F1 و گزینهٔ راهنمای زمینه‌ای باز کن",
+        ),
+      )}</label>`;
+  }
+
+  /** What the pair does in this build, said in the dialog rather than left to a status cell. */
+  function onlineHelpNotice(prefs: AdminPreferences): string {
+    const stored = preferenceDraft.onlineHelpUrl ?? prefs.onlineHelpUrl ?? "";
+    const enabled = prefs.onlineHelpEnabled;
+    const stateLine = stored.trim() === ""
+      ? say(
+          "The URL is blank, which p. 8 makes the way to \"disable the Online Help option from the Help menu for all users\", and the server returns online_help_enabled false for exactly that reason.",
+          "نشانی خالی است و ص ۸ همین را راه «خاموش‌کردن گزینهٔ راهنمای آنلاین از منوی Help برای همهٔ کاربران» می‌داند؛ سرور هم به همان دلیل online_help_enabled را false برمی‌گرداند.",
+        )
+      : say(
+          `The stored URL is ${stored}; p. 108 says the Help menu's Online Help option launches it, and the server returns online_help_enabled ${enabled}.`,
+          `نشانی ذخیره‌شده ${stored} است؛ ص ۱۰۸ می‌گوید گزینهٔ راهنمای آنلاین منوی Help همان را باز می‌کند و سرور online_help_enabled را ${enabled} برمی‌گرداند.`,
+        );
+    return say(
+      `${stateLine} In this build the pair is stored, derived and audited, but no menu reads it: the Help menu's Online Help row opens the in-product context help instead, which is a documented choice of this workspace rather than an obeyed preference.`,
+      `${stateLine} در این نسخه این جفت ذخیره، مشتق و ممیزی می‌شوند ولی هیچ منویی آن‌ها را نمی‌خواند: ردیف راهنمای آنلاین منوی Help به‌جای آن، راهنمای زمینه‌ای درون‌محیط را باز می‌کند — انتخابی ثبت‌شدهٔ همین محیط است، نه اعمال این ترجیح.`,
+    );
+  }
+
   function renderPreferences(): string {
     const prefs = state.preferences;
     if (!prefs) {
@@ -5364,6 +5850,10 @@ export function mountWorkspaceAdministrationPage(
         <label class="cp-report-field"><span>${escapeHtml(say("Resource/Role Assignment Level", "سطح انتساب منبع/نقش"))}</span><select name="admin-summarize-resource-interval" data-admin-summarize-resource-interval ${disabled}>${intervalOptions(resourceIntervals, section.resourceInterval)}</select></label>
         <label class="cp-report-field"><input type="checkbox" name="admin-summarize-by-financial" data-admin-summarize-by-financial ${section.byFinancialPeriod ? "checked" : ""} ${disabled}> ${escapeHtml(say("By financial period", "بر اساس دورهٔ مالی"))}</label>
       </fieldset>
+      <fieldset class="cp-report-field" data-admin-online-help-section>
+        <legend>${escapeHtml(say("Online Help", "راهنمای آنلاین"))}</legend>
+        ${onlineHelpFieldsHtml(prefs, disabled)}
+      </fieldset>
       <div class="cp-calendar-panel-actions">${canAdmin ? `<button type="submit" ${state.busy ? "disabled" : ""}>${escapeHtml(say("Save preferences", "ذخیره ترجیحات"))}</button>` : ""}<span data-admin-preferences-meta>${escapeHtml(say("Revision", "نسخه"))} ${prefs.revision}${prefs.updatedBy ? ` · ${escapeHtml(prefs.updatedBy)}` : ""}</span></div>
     </form>
     <p class="cp-register-notice">${escapeHtml(say("Preferences are project facts used by financial and calendar presentation. Only a project administrator can change them.", "ترجیحات، واقعیت‌های پروژه برای نمایش مالی و تقویمی هستند و فقط مدیر پروژه می‌تواند آن‌ها را تغییر دهد."))}</p>
@@ -5389,6 +5879,9 @@ export function mountWorkspaceAdministrationPage(
             "With the policy off, a password is 1-20 characters and case-sensitive (p. 59, p. 75).",
             "با سیاست خاموش، رمز ۱ تا ۲۰ نویسه و حساس به حروف بزرگ/کوچک است (ص ۵۹، ۷۵).",
           ),
+    )}</p>
+    <p class="cp-register-notice" data-admin-online-help-hint>${escapeHtml(
+      onlineHelpNotice(prefs),
     )}</p>`;
   }
 
@@ -6351,7 +6844,13 @@ export function mountWorkspaceAdministrationPage(
         ? renderPreferences()
         : state.tab === "industry"
           ? renderIndustry()
-          : state.tab === "exception-sites"
+          : state.tab === "data-limits"
+            ? renderDataLimits()
+            : state.tab === "id-lengths"
+              ? renderIdLengths()
+              : state.tab === "time-periods"
+                ? renderTimePeriods()
+                : state.tab === "exception-sites"
           ? renderExceptionSites()
           : state.tab === "categories"
           ? renderCategories()
@@ -7400,6 +7899,67 @@ export function mountWorkspaceAdministrationPage(
 
   host.addEventListener("input", (event) => {
     const target = event.target as HTMLInputElement;
+    // The three tabs ch. 12 printed pp. 6-7 documents are groups of numeric fields, so one
+    // data-driven branch covers all twenty-three of them: the markup names its group and its own
+    // key, the draft keeps the digits, and the note under the tab is rewritten in place. A full
+    // render here would drop the caret out of the number still being typed, which is the same reason
+    // the document list below updates its hint by hand.
+    const limitGroup = target.dataset.adminLimit;
+    const limitKey = target.dataset.adminLimitKey;
+    if (limitGroup && limitKey) {
+      const digits = target.value.replace(/\D/g, "").slice(0, 6);
+      const number = digits === "" ? null : Number(digits);
+      if (limitGroup === "id-lengths") {
+        preferenceDraft.idLengths = {
+          ...(preferenceDraft.idLengths ?? state.preferences?.idLengths ?? {}),
+          [limitKey]: number,
+        };
+      } else if (limitGroup === "data-limits") {
+        preferenceDraft.dataLimits = {
+          ...(preferenceDraft.dataLimits ?? state.preferences?.dataLimits ?? {}),
+          [limitKey]: number,
+        };
+      } else if (limitGroup === "time-periods") {
+        preferenceDraft.timePeriods = timePeriodsDraft((current) => ({
+          ...current,
+          hours: { ...current.hours, [limitKey]: number },
+        }));
+      }
+      return;
+    }
+    const abbreviationKey = target.dataset.adminAbbreviation;
+    if (abbreviationKey) {
+      // p. 173 asks for an abbreviation per increment and states no length, so the only bound applied
+      // here is CUBI's own storage guard; the tab says so rather than hiding it.
+      preferenceDraft.timePeriods = timePeriodsDraft((current) => ({
+        ...current,
+        abbreviations: {
+          ...current.abbreviations,
+          [abbreviationKey]: target.value.slice(0, ADMIN_TIME_PERIOD_ABBREVIATION_MAX),
+        },
+      }));
+      return;
+    }
+    if (target.name === "admin-online-help-url") {
+      // ch. 12 printed p. 8 makes a removed URL a decision ("Remove the URL to disable the Online
+      // Help option from the Help menu for all users"), so the blank is kept as the blank rather than
+      // falling back to the printed default.
+      preferenceDraft.onlineHelpUrl = target.value;
+      const f1 = host.querySelector<HTMLInputElement>("[data-admin-online-help-f1]");
+      if (f1) {
+        const unreachable = target.value.trim() === "";
+        if (unreachable) {
+          f1.checked = false;
+          preferenceDraft.onlineHelpF1Enabled = false;
+        }
+        f1.disabled = unreachable || !canAdmin;
+      }
+      const hint = host.querySelector<HTMLElement>("[data-admin-online-help-hint]");
+      if (hint && state.preferences) {
+        hint.textContent = onlineHelpNotice(state.preferences);
+      }
+      return;
+    }
     switch (target.name) {
       case "admin-currency": preferenceDraft.currency = target.value.toUpperCase(); break;
       case "admin-unit": preferenceDraft.unitOfMeasure = target.value; break;
@@ -7725,6 +8285,27 @@ export function mountWorkspaceAdministrationPage(
           render();
         })();
         break;
+      case "admin-use-assigned-calendar": {
+        // ch. 14 printed p. 173 describes both states, and the state decides which of the four
+        // factors the schedule paths obey, so the note under the tab is rewritten at once. Nothing is
+        // written until Save preferences posts the row.
+        const box = target as HTMLInputElement;
+        preferenceDraft.timePeriods = timePeriodsDraft((base) => ({
+          ...base,
+          useAssignedCalendarHours: box.checked,
+        }));
+        render();
+        break;
+      }
+      case "admin-online-help-f1": {
+        // p. 108 prints the mark as unreachable while the URL is blank, and validate() refuses that
+        // combination, so the dialog keeps the two controls in the only states the printed page allows.
+        const box = target as HTMLInputElement;
+        const url = (preferenceDraft.onlineHelpUrl ?? "").trim();
+        preferenceDraft.onlineHelpF1Enabled = box.checked && url !== "";
+        render();
+        break;
+      }
       case "admin-industry-type":
         // ch. 12 printed p. 9 makes the select the whole tab, so the draft carries it and the note
         // under the tab restates the two printed effects at once. Nothing is written until Save
@@ -8004,7 +8585,7 @@ export function mountWorkspaceAdministrationPage(
               preferenceDraft = inputFrom(reloaded.data);
             }
           }
-          notice("error", `${say("Preferences were not saved", "ترجیحات ذخیره نشد")} (${result.error.code})`);
+          notice("error", `${say("Preferences were not saved", "ترجیحات ذخیره نشد")} (${result.error.code}${refusedFieldLabel(result.error.details)})`);
           render();
           return;
         }
