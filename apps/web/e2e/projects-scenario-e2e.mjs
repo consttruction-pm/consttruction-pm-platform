@@ -36,9 +36,14 @@
  * Usage:
  *   node e2e/projects-scenario-e2e.mjs            # starts its own runtime
  *   CUBI_PREVIEW_URL=http://127.0.0.1:4174 node e2e/projects-scenario-e2e.mjs
+ *
+ * The bundle is written for `docs/qa/tools/v26-help-parity-audit/ci-witness-verdict.mjs`, the repo's own
+ * witness gate, so a run in `.github/workflows/scenario-browser-witness.yml` is judged on its artifact
+ * rather than on its exit code: `status`, `passed`, `failed`, `gitHead` and `testedCodeSha` are derived
+ * from the records at write time, and a leg that had no surface to witness stays a non-pass.
  */
 
-import { spawnSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -46,9 +51,43 @@ import { fileURLToPath } from "node:url";
 import { Page, launchChrome, waitForHttp, artifactsDir, gitHead, startManagedRuntime, pinWorkspaceLanguage } from "./preview-e2e.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
+const repoRoot = join(here, "..", "..", "..");
+
+// Same convention as the other browser witnesses: the commit whose code was served, from the environment
+// when a runner knows it and from git otherwise. Kept apart from `gitHead` so a run that checked a merge
+// ref out can still say which tree painted the answer.
+const testedCodeSha = process.env.CUBI_TESTED_CODE_SHA || gitHead();
+
+/**
+ * `apps/web` as git saw it when the browser started. The bundle is built from that tree, so a dirty worktree
+ * means no commit can be credited with what the page showed; read before this probe writes its own evidence.
+ *
+ * One path is separated rather than ignored: a runner that installs with `npm install` can rewrite the tracked
+ * apps/web/package-lock.json before the browser starts, and that churn says nothing about the tested code. It
+ * is reported under its own key (`appsWebLockfileChurn`) so the bundle shows what was set aside; any other
+ * dirty path still counts against the witness.
+ */
+function appsWebWorktreeStatus() {
+  let lines;
+  try {
+    lines = execFileSync("git", ["status", "--porcelain", "--", "apps/web"], { cwd: repoRoot })
+      .toString()
+      .split(/\r?\n/)
+      .filter(Boolean);
+  } catch {
+    return { product: ["GIT_STATUS_FAILED"], lockfile: [] };
+  }
+  const isLockfile = (line) => line.slice(3).trim() === "apps/web/package-lock.json";
+  return { product: lines.filter((line) => !isLockfile(line)), lockfile: lines.filter(isLockfile) };
+}
+let appsWebStatusAtCapture = [];
+let appsWebLockfileChurn = [];
+// Set once a bundle exists on disk, so the failure path below does not overwrite a real run's artifact
+// with a harness-error shell.
+let bundleWritten = false;
 
 const baseUrl = process.env.CUBI_PREVIEW_URL || null;
-const outDir = join(artifactsDir, "projects-scenario");
+const outDir = join(artifactsDir, "projects-scenario-e2e");
 const evidenceDir = join(artifactsDir, "..", "..", "..", "..", "docs", "workspace", "evidence", "scenario-register-mount-2026-12-08");
 mkdirSync(outDir, { recursive: true });
 mkdirSync(evidenceDir, { recursive: true });
@@ -136,7 +175,7 @@ const menuState = `(() => {
 })()`;
 
 async function capture(page, name, dir = evidenceDir) {
-  const file = `projects-scenario/${name}.png`;
+  const file = `projects-scenario-e2e/${name}.png`;
   await page.screenshot(file);
   mkdirSync(dir, { recursive: true });
   copyFileSync(join(artifactsDir, file), join(dir, `${name}.png`));
@@ -764,6 +803,9 @@ async function main() {
   let threw = null;
   let report = null;
   try {
+    const worktree = appsWebWorktreeStatus();
+    appsWebStatusAtCapture = worktree.product;
+    appsWebLockfileChurn = worktree.lockfile;
     if (url) {
       await waitForHttp(`${url}/preview/health`, 30000);
     } else {
@@ -796,6 +838,9 @@ async function main() {
       contract: "cubi-scenario-register-mount.v7",
       baseUrl: url,
       gitHead: gitHead(),
+      testedCodeSha,
+      appsWebStatusAtCapture,
+      appsWebLockfileChurn,
       capturedAt: new Date().toISOString(),
       // v2 adds S7's staged shared reference fixture: the project row and its
       // cubi_reference_project registry row are written into this runtime's own
@@ -2753,25 +2798,81 @@ async function main() {
     throw error;
   } finally {
     if (report) {
-      writeFileSync(join(outDir, "projects-scenario-evidence.json"), JSON.stringify(report, null, 2));
+      // The verdict fields are computed from the records at write time. A summary typed beside the
+      // scenario list is the one number in a bundle that can be wrong while every row in it is right,
+      // and `failed` counts every non-pass record on purpose: a leg that found no surface to witness
+      // is a skip, and a skip must not read as green to the gate.
+      const expected = apiFailures.filter((entry) => entry.expected);
+      const unexpected = apiFailures.filter((entry) => !entry.expected);
+      report.passed = scenarios.filter((entry) => entry.status === "pass").length;
+      report.failed = scenarios.filter((entry) => entry.status !== "pass").length;
+      report.skipped = scenarios.filter((entry) => entry.status === "skipped").length;
+      // The journey asserts deliberate refusals (S7's 403, S9's 409), and those rows stay in the
+      // bundle under their own key rather than being dropped: splitting them from a real regression is
+      // what lets an empty `apiFailures` mean "nothing unexpected answered 4xx/5xx".
+      report.expectedApiFailures = expected;
+      report.apiFailures = unexpected;
+      const clean = appsWebStatusAtCapture.length === 0 && exceptions.length === 0 && consoleErrors.length === 0;
+      report.status = !threw && clean && unexpected.length === 0 && scenarios.length > 0 && report.failed === 0
+        ? "passed"
+        : "failed";
+      const json = JSON.stringify(report, null, 2);
+      writeFileSync(join(outDir, "projects-scenario-evidence.json"), json);
       copyFileSync(join(outDir, "projects-scenario-evidence.json"), join(evidenceDir, "projects-scenario-evidence.json"));
       log(`\nEvidence: ${evidenceDir}`);
+      log(`status ${report.status} pass ${report.passed} nonpass ${report.failed} skipped ${report.skipped} `
+        + `exceptions ${exceptions.length} consoleErrors ${consoleErrors.length} `
+        + `apiFailures ${unexpected.length} expected ${expected.length} dirty ${appsWebStatusAtCapture.length}`);
+      bundleWritten = true;
     }
     if (managed) managed.stop();
   }
   if (threw) throw threw;
+  // Resolving is not the same as being green: a run can finish every leg and still carry a page
+  // exception or a skip, and those are recorded in the bundle's summary. Exit on the summary.
+  return report?.status ?? "harness-error";
 }
 
 main().then(
-  () => {
-    log("\nALL SCENARIOS PASSED");
-    process.exit(0);
+  (status) => {
+    if (status === "passed") {
+      log("\nALL SCENARIOS PASSED");
+      process.exit(0);
+    }
+    log(`\nWITNESS NOT GREEN: the bundle's own summary says status=${status}`);
+    process.exit(1);
   },
   (error) => {
     log(`\nE2E FAILED: ${error?.message ?? error}`);
     log(`exceptions: ${JSON.stringify(exceptions, null, 2)}`);
     log(`apiFailures: ${JSON.stringify(apiFailures, null, 2)}`);
     log(`consoleErrors: ${JSON.stringify(consoleErrors, null, 2)}`);
+    // A death before the report object is built leaves the artifact directory empty, and an empty
+    // directory reads as "the harness never ran" rather than as this run's actual failure. Record the
+    // shape the gate understands, with a status that can never be mistaken for a witness.
+    if (!bundleWritten) {
+      const json = JSON.stringify({
+        contract: "cubi-scenario-register-mount.v7",
+        status: "harness-error",
+        error: String(error?.message ?? error),
+        gitHead: gitHead(),
+        testedCodeSha,
+        appsWebStatusAtCapture,
+        appsWebLockfileChurn,
+        scenarios,
+        exceptions,
+        consoleErrors,
+        apiFailures: apiFailures.filter((entry) => !entry.expected),
+        expectedApiFailures: apiFailures.filter((entry) => entry.expected),
+        passed: scenarios.filter((entry) => entry.status === "pass").length,
+        failed: scenarios.filter((entry) => entry.status !== "pass").length,
+        skipped: scenarios.filter((entry) => entry.status === "skipped").length,
+        capturedAt: new Date().toISOString(),
+      }, null, 2);
+      writeFileSync(join(outDir, "projects-scenario-evidence.json"), json);
+      copyFileSync(join(outDir, "projects-scenario-evidence.json"), join(evidenceDir, "projects-scenario-evidence.json"));
+      log(`harness-error bundle written: ${join(evidenceDir, "projects-scenario-evidence.json")}`);
+    }
     process.exit(1);
   },
 );
