@@ -104,6 +104,79 @@ def test_the_composition_refuses_a_checker_on_another_connection() -> None:
     assert str(refused.value) == "AI_ACTION_COMPLIANCE_TOOL_TRANSACTION_CONNECTION_MISMATCH"
 
 
+def test_the_deployed_connection_is_composed_without_a_single_statement() -> None:
+    """The CB-15 seam, measured where the deployment actually crosses it.
+
+    ``production_runtime`` passes this builder the request-scoped proxy, which answers any
+    statement with ``REQUEST_CONNECTION_MISSING`` while the WSGI app is still being assembled. So
+    the claim is not that the Postgres store exists, it is that composing the tools over it runs
+    nothing: no ``PRAGMA``, no DDL, no commit -- the relation arrives from migration step 63.
+    """
+
+    from construction_pm.project_checker_persistence import (
+        PostgresProjectCheckerRunStore,
+        SQLiteProjectCheckerRunStore,
+    )
+    from construction_pm.project_checker_sql import POSTGRES, SQLITE
+
+    class _Proxy:
+        def execute(self, sql, params=()):  # noqa: ANN001
+            raise AssertionError(f"composition touched the request proxy: {sql}")
+
+        def commit(self) -> None:
+            raise AssertionError("composition committed")
+
+    dependencies = build_compliance_dependencies(
+        connection=_Proxy(), authorization_policy=default_project_policy()
+    )
+    assert isinstance(dependencies.checker.store, PostgresProjectCheckerRunStore)
+    assert dependencies.checker.dialect == POSTGRES
+
+    # Negative control on the other engine: there the register is created during composition,
+    # because the assistant can be the first thing in a process to touch the table.
+    conn = sqlite3.connect(":memory:")
+    preview = build_compliance_dependencies(
+        connection=conn, authorization_policy=default_project_policy()
+    )
+    assert isinstance(preview.checker.store, SQLiteProjectCheckerRunStore)
+    assert preview.checker.dialect == SQLITE
+    assert (
+        conn.execute("SELECT count(*) FROM sqlite_master WHERE name = 'project_checker_runs'")
+        .fetchone()[0]
+        == 1
+    )
+    conn.close()
+
+
+def test_the_deployed_builder_still_refuses_a_checker_on_another_engine() -> None:
+    # The single-connection rule is about the object identity, not the engine: a Postgres store
+    # handed to a SQLite transaction manager must fail the same way, or a deployed run would cite a
+    # report written outside the transaction that commits it.
+    class _Proxy:
+        def execute(self, sql, params=()):  # noqa: ANN001
+            return _Silent()
+
+    class _Silent:
+        def fetchall(self):
+            return []
+
+        def fetchone(self):
+            return None
+
+    conn = sqlite3.connect(":memory:")
+    dependencies = build_compliance_dependencies(
+        connection=_Proxy(), authorization_policy=default_project_policy()
+    )
+    with pytest.raises(AIActionRuntimeError) as refused:
+        build_compliance_tools(
+            dependencies=dependencies,
+            idempotency_store=SQLiteAIActionExecutionIdempotencyStore(conn),
+            transaction_manager=SQLiteTransactionManager(conn),
+        )
+    assert str(refused.value) == "AI_ACTION_COMPLIANCE_TOOL_TRANSACTION_CONNECTION_MISMATCH"
+    conn.close()
+
+
 def test_an_unmapped_standard_is_refused_and_never_substituted() -> None:
     conn = sqlite3.connect(":memory:")
     by_name, _ = _tools(conn)

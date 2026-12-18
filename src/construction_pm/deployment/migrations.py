@@ -1796,6 +1796,31 @@ def _initialize_procurement_register(connection: Any) -> None:
     _harden_tables(connection, ("backend_p0_schema_version", "backend_p0_records"))
 
 
+def _initialize_project_checker_register(connection: Any) -> None:
+    """Give a deployed database the Project Checker register the compliance tools write.
+
+    ``compliance.rule_set`` and ``compliance.run_checks`` are built over ``ProjectCheckerService``, whose
+    register had one implementation: ``SQLiteProjectCheckerRunStore`` runs a ``PRAGMA`` from its
+    constructor and DDL plus a commit from ``initialize`` -- on the request-scoped proxy that is the
+    CB-15 failure shape -- so ``production_runtime`` passed ``compliance=None`` and the deployed
+    registry simply lacked the capability while preview and the stdio connector answered it. The
+    store is dialect-neutral now; what a deployed database was missing is this relation, so the
+    schema arrives here rather than from a constructor.
+
+    ``initialize()`` is the store's own schema, shared with SQLite so a run written by either engine
+    reads back through the other. A row carries every finding of one report -- orphaned activities,
+    mis-typed codes, the counts a project's data produced -- so both relations receive the step-16
+    direct-API lock.
+    """
+
+    from ..project_checker_persistence import PostgresProjectCheckerRunStore
+
+    PostgresProjectCheckerRunStore(connection).initialize()
+    _harden_tables(
+        connection, ("project_checker_runs", "project_checker_run_projects")
+    )
+
+
 def _initialize_drift_settlement_register(connection: Any) -> None:
     """Give a deployed database somewhere to record that a drift finding has been looked at.
 
@@ -2030,6 +2055,12 @@ PRODUCTION_STEPS: tuple[MigrationStep, ...] = (
     ),
     MigrationStep(
         63,
+        "project-checker-register",
+        1,
+        _initialize_project_checker_register,
+    ),
+    MigrationStep(
+        64,
         "drift-settlement-register",
         1,
         _initialize_drift_settlement_register,
@@ -2605,7 +2636,7 @@ def _settlement_stamp(value: Any) -> str:
 def _drift_settlements(connection: Any) -> dict[tuple[int, str], dict[str, object]]:
     """Every acknowledgement the register holds, keyed by ``(version, kind)``.
 
-    A database that has not run step 63 raises on this read, and the caller treats that as "nothing has been
+    A database that has not run step 64 raises on this read, and the caller treats that as "nothing has been
     acknowledged anywhere" rather than as a fault: the register arrives under a version, so on the boot that
     applies it there is genuinely no history to show.
     """
@@ -2988,7 +3019,7 @@ def apply_migrations(
     settlement_facts: Mapping[tuple[int, str], Mapping[str, object]] | None = None
     if revision_drift:
         # Read only when there is a revision finding to annotate, for the same reason the manifests are: a
-        # healthy boot pays nothing for an explanation nobody needs. A database that has not reached step 63
+        # healthy boot pays nothing for an explanation nobody needs. A database that has not reached step 64
         # raises here, and the annotation reads that as "nothing anywhere has been acknowledged" while the
         # flag says the absence came from the read. No entry moves between buckets, so the policy decision
         # below still reads the list it read before this unit existed.

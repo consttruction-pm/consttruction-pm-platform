@@ -762,6 +762,12 @@ let pendingDesktopAction: (() => void) | null = null;
 const ADMIN_TAB_KEYS = new Set<string>([
   "preferences",
   "industry",
+  // The three tabs ch. 12 printed pp. 6-7 documents. They ride here because the preferences write
+  // invalidates the cached default-duration read, which rebuilds the window: a key outside this set
+  // would drop the administrator back to Preferences mid-edit.
+  "data-limits",
+  "id-lengths",
+  "time-periods",
   "exception-sites",
   "categories",
   "dictionaries",
@@ -4210,6 +4216,17 @@ function renderApp(
           context: state.context,
           locale: state.locale,
           canRecord: canWriteProject(activeWorkspaceRoles),
+          // Help's `User:` cell (pages.txt:32204) names an account, and the directory behind it is
+          // an administration route: a project session reads the register but not necessarily the
+          // names, so an empty read makes the window fall back to a typed id with the reason on
+          // screen. Same split the tracking-layouts dialog documents at :3795-3805.
+          users: async () => {
+            const view = await loadUsers(
+              new FetchApiTransport(window.location.origin),
+              state.context,
+            );
+            return view.ok ? view.data.users : [];
+          },
           onClosed: () => { void refreshWorkspaceAfterWbsMutation(state.selectedWbsId); },
         });
         return;

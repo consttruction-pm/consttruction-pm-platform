@@ -6,8 +6,9 @@ Three things happen here and none of them is a write to the project:
   is the deployment's own project registry, so a project the tenant does not have cannot be
   checked by naming it, and the anchored project is always in the answer.
 * **The run.** :func:`construction_pm.project_checker.build_report` executes the selected checks
-  over the same SQLite connection the Activity Master uses, and this module stamps the document
-  with an identity before it is stored.
+  over the connection the deployment composed this service with -- SQLite in preview and the
+  connector, PostgreSQL behind the request-scoped proxy -- and this module stamps the document with
+  an identity before it is stored.
 * **The register.** Every finished run is stored once and read back without re-running anything,
   because the whole point of a health report is that it outlives the data it found.
 
@@ -39,6 +40,7 @@ from .project_checker_persistence import (
     ProjectCheckerPersistenceError,
 )
 from .project_checker_report import render_report_html
+from .project_checker_sql import dialect_of, list_tables, render_statement
 
 RUN_ID_PREFIX = "pc-"
 PROJECT_REGISTRY_TABLE = "project_lifecycle_projects"
@@ -207,11 +209,15 @@ class ProjectCheckerService:
         store: Any,
         clock: Callable[[], datetime] | None = None,
         project_names: Callable[[str, Sequence[str]], Mapping[str, str]] | None = None,
+        dialect: str | None = None,
     ) -> None:
         self.connection = connection
         self.store = store
         self.clock = clock
         self._project_names = project_names
+        # One engine decision per service, taken from the connection the caller handed over, so the
+        # project list, the checks and the register all speak the same dialect.
+        self.dialect = dialect if dialect is not None else dialect_of(connection)
 
     # -- vocabularies -----------------------------------------------------
     def catalogue(self) -> dict[str, Any]:
@@ -252,12 +258,15 @@ class ProjectCheckerService:
         return tuple(rows)
 
     def _registry_rows(self, tenant_id: str) -> list[dict[str, Any]]:
-        tables = _table_names(self.connection)
+        tables = _table_names(self.connection, dialect=self.dialect)
         if PROJECT_REGISTRY_TABLE in tables:
             cursor = self.connection.execute(
-                "SELECT project_id, name FROM " + PROJECT_REGISTRY_TABLE
-                + " WHERE tenant_id = ? ORDER BY project_id",
-                (tenant_id,),
+                render_statement(
+                    "SELECT project_id, name FROM " + PROJECT_REGISTRY_TABLE
+                    + " WHERE tenant_id = :tenant ORDER BY project_id",
+                    dialect=self.dialect,
+                ),
+                {"tenant": tenant_id},
             )
             rows = [
                 {"project_id": str(row[0]), "name": str(row[1] or row[0])}
@@ -267,9 +276,12 @@ class ProjectCheckerService:
                 return rows
         if ACTIVITY_TABLE in tables:
             cursor = self.connection.execute(
-                "SELECT DISTINCT project_id FROM " + ACTIVITY_TABLE
-                + " WHERE tenant_id = ? ORDER BY project_id",
-                (tenant_id,),
+                render_statement(
+                    "SELECT DISTINCT project_id FROM " + ACTIVITY_TABLE
+                    + " WHERE tenant_id = :tenant ORDER BY project_id",
+                    dialect=self.dialect,
+                ),
+                {"tenant": tenant_id},
             )
             return [
                 {"project_id": str(row[0]), "name": str(row[0])}
@@ -316,6 +328,7 @@ class ProjectCheckerService:
             errors_only=request.errors_only,
             overwrite_existing=request.overwrite_existing,
             generated_at=stamp,
+            dialect=self.dialect,
         )
         document["run_id"] = run_id_for(
             tenant_id=scope.tenant_id, generated_at=stamp, digest=document["digest"]
@@ -426,14 +439,11 @@ def _flag(payload: Mapping[str, Any], key: str, default: bool) -> bool:
     return bool(value)
 
 
-def _table_names(connection: Any) -> set[str]:
+def _table_names(connection: Any, *, dialect: str | None = None) -> set[str]:
     try:
-        cursor = connection.execute(
-            "SELECT name FROM sqlite_master WHERE type IN ('table','view')"
-        )
+        return list_tables(connection, dialect=dialect)
     except Exception:  # noqa: BLE001 - a store we cannot probe simply has nothing to report
         return set()
-    return {str(row[0]) for row in cursor.fetchall()}
 
 
 __all__ = [

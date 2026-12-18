@@ -153,7 +153,7 @@ def _refused(fn, code: str, detail: str | None = None):
 
 # --------------------------------------------------------------------------------------- the registry step
 def test_the_register_is_the_new_head_and_the_registry_stays_contiguous() -> None:
-    assert PRODUCTION_STEPS[-1].version == 63
+    assert PRODUCTION_STEPS[-1].version == 64
     assert PRODUCTION_STEPS[-1].name == "drift-settlement-register"
     assert [step.version for step in PRODUCTION_STEPS] == list(range(1, len(PRODUCTION_STEPS) + 1))
     assert PRODUCTION_STEPS[-1].revision == 1
@@ -442,7 +442,7 @@ def _opened(schema: str):
 
 @_live
 def test_a_real_boot_creates_the_register_the_writer_binds_to() -> None:
-    """Step 63's DDL runs on the server, and the shape it produces is the shape the code reads."""
+    """Step 64's DDL runs on the server, and the shape it produces is the shape the code reads."""
 
     schema, admin, connection = _disposable_schema()
     try:

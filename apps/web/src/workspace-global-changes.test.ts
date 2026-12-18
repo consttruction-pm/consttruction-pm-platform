@@ -25,6 +25,7 @@ import type { ApiResult, ApiTransport, ProjectContext } from "./client.js";
 import {
   buildDefinitionInput,
   clampDefinitionLimit,
+  cloneStatementDraft,
   driveStepApply,
   driveStepBody,
   enumValuesForField,
@@ -33,11 +34,16 @@ import {
   mountWorkspaceGlobalChangesPage,
   operatorsForField,
   parseEditorValue,
+  parseSpecificationFile,
+  pasteStatementDraft,
+  safeSpecFileName,
+  specificationFile,
   suggestCopyName,
   validateDefinitionInput,
   assignableFields,
 } from "./workspace-global-changes.js";
 import type { GlobalChangeCatalogue, GlobalChangePlannedStep } from "./global-change-api.js";
+import { definitionDocument as wireDocument, parseDefinition } from "./global-change-api.js";
 
 const context: ProjectContext = { tenant_id: "T-1", project_id: "preview-rps-01", revision: 7 };
 const REGISTER = "/api/projects/preview-rps-01/p6/global-change-definitions";
@@ -389,6 +395,7 @@ function registerServer(extra: Handlers = {}) {
 const DATASET_KEYS = [
   "gchangeTab", "gchangeAction", "definitionId", "index", "position", "runId",
   "gchangeStatement", "gchangeCell", "gchangeField", "gchangeLimit", "gchangeQuery",
+  "gchangeImportFile",
 ];
 
 /** `gchangeAction` → `data-gchange-action`, `definitionId` → `data-definition-id`. */
@@ -415,7 +422,7 @@ function selectorHits(selector: string, dataset: Record<string, string>): boolea
 function mountHost(): {
   host: HTMLElement;
   click: (dataset: Record<string, string>) => void;
-  change: (dataset: Record<string, string>, value: string) => void;
+  change: (dataset: Record<string, string>, value: string, extra?: Record<string, unknown>) => void;
   input: (dataset: Record<string, string>, value: string) => void;
   focusin: (dataset: Record<string, string>) => void;
   dispatched: string[];
@@ -451,7 +458,7 @@ function mountHost(): {
     host: host as unknown as HTMLElement,
     dispatched,
     click: (dataset) => fire("click", dataset),
-    change: (dataset, value) => fire("change", dataset, { value }),
+    change: (dataset, value, extra = {}) => fire("change", dataset, { value, ...extra }),
     input: (dataset, value) => fire("input", dataset, { value }),
     focusin: (dataset) => fire("focusin", dataset),
   };
@@ -463,7 +470,11 @@ const settle = async (): Promise<void> => {
   await new Promise((resolve) => setTimeout(resolve, 0));
 };
 
-async function open(opts: { canRecord?: boolean; extra?: Handlers } = {}) {
+async function open(opts: {
+  canRecord?: boolean;
+  extra?: Handlers;
+  users?: () => Promise<readonly { userId: string; loginName: string; personalName?: string }[]>;
+} = {}) {
   const stub = registerServer(opts.extra);
   const { host, click, change, input, focusin, dispatched } = mountHost();
   mountWorkspaceGlobalChangesPage(host, {
@@ -471,13 +482,14 @@ async function open(opts: { canRecord?: boolean; extra?: Handlers } = {}) {
     context,
     locale: "en",
     canRecord: opts.canRecord ?? true,
+    users: opts.users,
   });
   await settle();
   return { host, stub, click, change, input, focusin, dispatched, html: () => host.innerHTML };
 }
 
 /** The served register opened, which is the only way `state.editing` gets a definition id. */
-async function openDefinition(opts: { canRecord?: boolean; extra?: Handlers } = {}) {
+async function openDefinition(opts: Parameters<typeof open>[0] = {}) {
   const view = await open(opts);
   view.click({ gchangeAction: "open", definitionId: DEFINITION_ID });
   await settle();
@@ -841,4 +853,409 @@ test("filterDefinitions matches on the served names only", () => {
   assert.deepEqual(filterDefinitions(list, "witness").map((row) => row.definition_id), [DEFINITION_ID]);
   assert.deepEqual(filterDefinitions(list, "  "), [definitionRow]);
   assert.deepEqual(filterDefinitions(list, "absent"), []);
+});
+
+/* ------------------------------------------------------------------ *
+ * CB-40 — Help's dialog-box controls (pages.txt:32196-32213, :33181-33231)
+ * and Ch.11's procedures (:23890-23909, :23988-24016). Each test is the
+ * behaviour Help names, not the presence of a button.
+ * ------------------------------------------------------------------ */
+
+type PastedStatement = ReturnType<typeof cloneStatementDraft>;
+
+/** The served document, parsed the way the read side parses it. */
+const storedDefinition = (() => {
+  const parsed = parseDefinition(definitionDocument);
+  assert.ok(parsed, "the fixture must be a definition the read side accepts");
+  return parsed;
+})();
+
+test("CB-40 an exported specification round-trips into the same wire document", () => {
+  const file = specificationFile(storedDefinition!, "2026-12-16T00:00:00.000Z");
+  assert.equal(file.kind, "cubi_global_change_specification");
+  assert.equal(file.exported_at, "2026-12-16T00:00:00.000Z");
+  assert.equal((file.source as { definition_id: string }).definition_id, DEFINITION_ID);
+  const read = parseSpecificationFile(JSON.stringify(file));
+  assert.ok(read.ok, `round trip refused: ${read.ok ? "" : read.code}`);
+  const rebuilt = wireDocument(read.ok ? read.input : (null as never));
+  assert.deepEqual(rebuilt, file.specification, "re-emitting the read input must reproduce the file's own document");
+  assert.equal(read.ok ? read.statement_count : 0, 2);
+});
+
+/** The refusal code of a file the importer rejected, or "" when it accepted it. */
+function refusalCode(text: string): string {
+  const read = parseSpecificationFile(text);
+  return read.ok ? "" : read.code;
+}
+
+test("CB-40 import refuses a foreign contract, a foreign kind and a torn row by name", () => {
+  const text = JSON.stringify(specificationFile(storedDefinition!));
+  assert.equal(refusalCode("{ not json"), "GLOBAL_CHANGE_SPEC_UNPARSABLE");
+  assert.equal(refusalCode(JSON.stringify({ kind: "something_else" })), "GLOBAL_CHANGE_SPEC_KIND");
+  const foreign = JSON.parse(text) as { specification: { contract_version: string } };
+  foreign.specification.contract_version = "p6-global-change-definitions.v0";
+  const refused = parseSpecificationFile(JSON.stringify(foreign));
+  assert.equal(refused.ok, false);
+  assert.equal(refused.ok ? "" : refused.code, "GLOBAL_CHANGE_SPEC_CONTRACT");
+  // The refusal names both halves, so the version this register reads is on screen too.
+  assert.match(refused.ok ? "" : String(refused.detail), /v0/);
+  assert.match(refused.ok ? "" : String(refused.detail), /p6-global-change-definitions\.v1/);
+  const torn = JSON.parse(text) as { specification: { statements: Record<string, unknown>[] } };
+  torn.specification.statements = [
+    { filter: { match: "all", conditions: [{ field: "activity_id", operator: "equals", value: "A140" }] } },
+  ];
+  assert.equal(refusalCode(JSON.stringify(torn)), "GLOBAL_CHANGE_SPEC_STATEMENTS");
+});
+
+test("CB-40 an export file name stays recognisable and portable", () => {
+  assert.equal(safeSpecFileName("Witness drive"), "Witness drive.cubi-gchange.json");
+  assert.equal(safeSpecFileName("   "), "global-change.cubi-gchange.json");
+  for (const nasty of ['low/probe "x"', "a:b*c?d|e<f>g", "trailing..."]) {
+    const name = safeSpecFileName(nasty);
+    assert.doesNotMatch(name, /[\\/:*?"<>|]/, `${name} still carries a character a download folder rejects`);
+    assert.match(name, /\.cubi-gchange\.json$/);
+  }
+});
+
+test("CB-40 paste appends at the bottom of the list and stops at the register's bound", () => {
+  const first: PastedStatement = {
+    match: "all",
+    conditions: [{ field: "a", operator: "equals", value: "1", values: [] }],
+    assignments: [{ field: "b", operator: "set", value: "2" }],
+  };
+  const clip = cloneStatementDraft(first);
+  clip.conditions[0].value = "mutated";
+  // Copy holds a clone: mutating the clipboard afterwards must not reach the source (:33229).
+  assert.equal(first.conditions[0].value, "1");
+  const pasted = pasteStatementDraft([first], clip, 20);
+  assert.equal(pasted.refused, "");
+  assert.equal(pasted.position, 1, "Help places the pasted statement at the bottom (:23903)");
+  assert.equal(pasted.statements.length, 2);
+  const full = pasteStatementDraft([first, clip], clip, 2);
+  assert.equal(full.refused, "limit");
+  assert.equal(full.statements.length, 2, "a refused paste leaves the list untouched");
+  assert.equal(pasteStatementDraft([first], null, 20).refused, "empty");
+});
+
+test("CB-40 the toolbar names Help's box captions and Modify keeps the harness selector", async () => {
+  // The row action lives on the specifications tab, which `openDefinition` leaves behind.
+  const listed = await open();
+  // pages.txt:32209 calls the row action Modify; the action id stays `open`.
+  assert.match(listed.html(), /data-gchange-action="open"[^>]*>Modify</);
+  assert.doesNotMatch(listed.html(), /data-gchange-action="open"[^>]*>Open</);
+  const view = await openDefinition();
+  for (const caption of ["Apply Change", "Import", "Export", "New", "Refresh"]) {
+    assert.ok(view.html().includes(`>${caption}</button>`), `the box is missing Help's caption ${caption}`);
+  }
+  // The Modify dialog's own captions (:33189, :33183) replace the window's earlier words.
+  assert.match(view.html(), />Global Change Name</);
+  assert.match(view.html(), />Select Subject Area</);
+});
+
+test("CB-40 Export is offered to a viewer and issues no request", async () => {
+  const view = await openDefinition({ canRecord: false });
+  assert.doesNotMatch(buttonTag(view.html(), "export"), /disabled/, "exporting a file is not a write");
+  assert.match(buttonTag(view.html(), "apply-change"), /disabled/);
+  assert.match(buttonTag(view.html(), "import"), /disabled/);
+  view.click({ gchangeAction: "export" });
+  await settle();
+  assert.deepEqual(
+    view.stub.calls.filter((call) => call.method !== "GET").map((call) => `${call.method} ${call.path}`),
+    [],
+    "the export path must not reach the register",
+  );
+  // Nothing left the browser, so no save branch is claimed either.
+  assert.match(view.html(), /data-gchange-export-mode=""/);
+});
+
+test("CB-40 Export is refused before a specification is opened", async () => {
+  const { html, click } = await open();
+  assert.match(buttonTag(html(), "export"), /disabled/);
+  click({ gchangeAction: "export" });
+  await settle();
+  assert.match(html(), /Export writes the specification this window has open/);
+});
+
+test("CB-40 Apply Change plans the saved specification and previews before applying", async () => {
+  const view = await openDefinition();
+  view.click({ gchangeAction: "apply-change" });
+  await settle();
+  assert.deepEqual(
+    view.stub.calls.filter((call) => call.method === "POST").map((call) => call.path),
+    [`${REGISTER}/${DEFINITION_ID}/run-plan`, `${ENGINE}/preview`],
+  );
+  assert.match(view.html(), /data-gchange-active-tab="drive"/);
+  // Help's report comes first: the first statement's preview is on screen, and no apply yet.
+  assert.match(view.html(), /data-gchange-preview-row/);
+  assert.equal(view.stub.calls.filter((call) => call.path === ENGINE).length, 0, "Apply Change must not apply");
+});
+
+test("CB-40 Apply Change names the privilege to a reader instead of leaving the browser", async () => {
+  const view = await openDefinition({ canRecord: false });
+  view.click({ gchangeAction: "apply-change" });
+  await settle();
+  assert.match(view.html(), /but applying a change writes/);
+  assert.deepEqual(view.stub.calls.filter((call) => call.method !== "GET"), []);
+});
+
+test("CB-40 a cut statement survives a repaint and pastes at the bottom of the saved order", async () => {
+  const view = await openDefinition();
+  view.click({ gchangeAction: "cut-statement", index: "0" });
+  await settle();
+  assert.match(view.html(), /data-gchange-clipboard="set"/);
+  assert.match(view.html(), /Statement 1 cut — Paste adds it at the bottom of the list/);
+  assert.equal((view.html().match(/data-gchange-statement="/g) ?? []).length, 1);
+  // The defect class CB-35 and CB-37 were about: state kept in the markup is lost on repaint.
+  view.click({ gchangeTab: "drive" });
+  await settle();
+  view.click({ gchangeTab: "change" });
+  await settle();
+  assert.match(view.html(), /data-gchange-clipboard="set"/, "the clipboard must not be repaint-scoped");
+  view.click({ gchangeAction: "paste-statement" });
+  await settle();
+  assert.equal((view.html().match(/data-gchange-statement="/g) ?? []).length, 2);
+  view.click({ gchangeAction: "save" });
+  await settle();
+  const saved = view.stub.calls.find((call) => call.method === "PUT");
+  const statements = (saved?.body as { statements: { action: { assignments: { field: string }[] } }[] }).statements;
+  // Statement 2 (percent_complete) was the survivor; the cut statement (duration_value) lands last.
+  assert.deepEqual(statements.map((row) => row.action.assignments[0].field), ["percent_complete", "duration_value"]);
+});
+
+test("CB-40 the last statement cannot be cut, and a reader's cut changes nothing", async () => {
+  const view = await openDefinition();
+  view.click({ gchangeAction: "cut-statement", index: "0" });
+  await settle();
+  view.click({ gchangeAction: "cut-statement", index: "0" });
+  await settle();
+  assert.match(view.html(), /A specification needs at least one statement, so the last one cannot be cut/);
+  assert.equal((view.html().match(/data-gchange-statement="/g) ?? []).length, 1);
+  const reader = await openDefinition({ canRecord: false });
+  reader.click({ gchangeAction: "cut-statement", index: "0" });
+  await settle();
+  assert.match(reader.html(), /but cutting a statement writes/);
+  assert.equal((reader.html().match(/data-gchange-statement="/g) ?? []).length, 2);
+});
+
+test("CB-40 the If +/- hides rows without renumbering, and the choice survives a repaint", async () => {
+  const view = await openDefinition();
+  assert.match(view.html(), /data-gchange-collapsed="false"/);
+  view.click({ gchangeAction: "collapse-statement", index: "0" });
+  await settle();
+  assert.match(view.html(), /data-gchange-statement="0" data-gchange-collapsed="true"/);
+  assert.match(view.html(), /Rows hidden\. The statement keeps its position/);
+  assert.doesNotMatch(view.html(), /data-gchange-condition-row data-index="0"/);
+  // The legend and the other statement stay visible: hiding rows is not hiding the statement.
+  assert.match(view.html(), /data-gchange-statement="1" data-gchange-collapsed="false"/);
+  view.click({ gchangeTab: "runs" });
+  await settle();
+  view.click({ gchangeTab: "change" });
+  await settle();
+  assert.match(view.html(), /data-gchange-statement="0" data-gchange-collapsed="true"/, "collapse is state, not markup");
+});
+
+test("CB-40 the User cell reads the directory when it can and says why when it cannot", async () => {
+  const asked: string[] = [];
+  const withNames = await openDefinition({
+    users: async () => {
+      asked.push("directory");
+      return [{ userId: "u-77", loginName: "preview-admin", personalName: "Preview Admin" }];
+    },
+  });
+  withNames.change({ gchangeField: "available_to" }, "another-user");
+  await settle();
+  assert.equal(asked.length, 1, "the directory is read once, not on every repaint");
+  assert.match(withNames.html(), /<option value="u-77"[^>]*>preview-admin · Preview Admin</);
+  withNames.change({ gchangeField: "shared_with" }, "u-77");
+  await settle();
+  withNames.click({ gchangeAction: "save" });
+  await settle();
+  const body = withNames.stub.calls.find((call) => call.method === "PUT")?.body as {
+    available_to: string;
+    shared_with: string | null;
+  };
+  assert.equal(body.available_to, "another-user");
+  assert.equal(body.shared_with, "u-77");
+  // A directory this session may not read still leaves the typed id, with the reason on screen.
+  const refused = await openDefinition({ users: async () => [] });
+  refused.change({ gchangeField: "available_to" }, "another-user");
+  await settle();
+  assert.match(refused.html(), /<label>User<input type="text" data-gchange-field="shared_with"/);
+  assert.match(refused.html(), /data-gchange-user-reason/);
+  assert.match(refused.html(), /administration route this session may not read/);
+  assert.doesNotMatch(refused.html(), /data-gchange-user-count/, "an empty directory must not paint a picker");
+});
+
+test("CB-40 restoring the audience to Only me saves without the hidden name", async () => {
+  // The register answers a name beside any other audience with 400
+  // GLOBAL_CHANGE_DEFINITION_SHARED_WITH_UNEXPECTED (src/construction_pm/global_change_definition.py:357-358),
+  // and witness run 50214608477 lost Help's scenario to exactly that: sharing a specification, then setting
+  // Available To back to "Only me" and pressing Save, left the window unable to save at all, because the name
+  // cell is painted only for another-user (:985 of the view) so there was nothing left on screen to clear.
+  const directory = async () => [{ userId: "u-77", loginName: "preview-admin", personalName: "Preview Admin" }];
+  // The register answers with the row it stored, so the window adopts what it actually sent.
+  const echo: Handlers = {
+    [`PUT ${REGISTER}/${DEFINITION_ID}`]: (call) => {
+      const sent = call.body as { available_to: string; shared_with?: string | null };
+      // A self-only Save omits the key (global-change-contract.ts:340), which is what the register
+      // stores as no name; the double has to answer the same way rather than echo `undefined`.
+      return {
+        ok: true,
+        data: {
+          ...definitionDocument,
+          available_to: sent.available_to,
+          shared_with: sent.shared_with ?? null,
+        },
+      };
+    },
+  };
+  const view = await openDefinition({ users: directory, extra: echo });
+  view.change({ gchangeField: "available_to" }, "another-user");
+  await settle();
+  view.change({ gchangeField: "shared_with" }, "u-77");
+  await settle();
+  view.click({ gchangeAction: "save" });
+  await settle();
+  const sends = () =>
+    view.stub.calls
+      .filter((call) => call.method === "PUT")
+      .map((call) => call.body as { available_to: string; shared_with: string | null });
+  assert.equal(sends().length, 1, "the Share is one Save");
+  assert.equal(sends()[0].available_to, "another-user");
+  assert.equal(sends()[0].shared_with, "u-77", "the audience that owns a name must still send it");
+  view.change({ gchangeField: "available_to" }, "current-user");
+  await settle();
+  assert.doesNotMatch(view.html(), /data-gchange-field="shared_with"/, "the name cell is not painted for this audience");
+  view.click({ gchangeAction: "save" });
+  await settle();
+  await settle(); // the Save adopts the register's row and refreshes the list before it renders the notice
+  assert.equal(sends().length, 2, "the restore has to be a real Save, not a silent refusal");
+  assert.equal(sends()[1].available_to, "current-user");
+  // The contract already knows the register's rule and drops the key for a self-only audience
+  // (src/global-change-contract.ts:340, asserted for a hand-built input at global-change-api.test.ts:283-284);
+  // the editor was the caller that defeated it by forwarding the draft's leftover name.
+  assert.equal("shared_with" in sends()[1], false, "a name no audience can carry must not reach the register");
+  assert.match(view.html(), /Saved at revision/, "the window reports the save it was granted");
+  assert.doesNotMatch(view.html(), /Save failed/, "the restore must not be refused by the register");
+});
+
+test("CB-40 toggling the audience keeps the typed name and costs no request", async () => {
+  // Clearing the wire copy is not the same as clearing the reader's input: the value stays in the draft so a
+  // second thought does not mean retyping, and a select alone never round-trips to the register.
+  const view = await openDefinition({
+    users: async () => [{ userId: "u-77", loginName: "preview-admin", personalName: "Preview Admin" }],
+  });
+  view.change({ gchangeField: "available_to" }, "another-user");
+  await settle();
+  view.change({ gchangeField: "shared_with" }, "u-77");
+  await settle();
+  view.change({ gchangeField: "available_to" }, "current-user");
+  await settle();
+  view.change({ gchangeField: "available_to" }, "another-user");
+  await settle();
+  assert.match(view.html(), /<option value="u-77"[^>]*selected/, "the hidden name survives a toggle");
+  assert.deepEqual(
+    view.stub.calls.filter((call) => call.method !== "GET").map((call) => `${call.method} ${call.path}`),
+    [],
+    "choosing an audience writes nothing until Save",
+  );
+});
+
+test("CB-40 Import posts the file's specification on the picker's Open; a bad file costs no request", async () => {
+  const text = JSON.stringify(specificationFile(storedDefinition!));
+  const view = await open({ extra: { [`POST ${REGISTER}`]: () => ({ ok: true, data: definitionDocument }) } });
+  view.change({ gchangeImportFile: "" }, "", { files: [{ text: async () => text }] });
+  await settle();
+  const created = view.stub.calls.find((call) => call.method === "POST" && call.path === REGISTER);
+  assert.ok(created, "Help's step 3 is the picker's Open itself: the specification is added, not staged");
+  const body = created?.body as { name: string; statements: unknown[] };
+  assert.equal(body.name, "Witness drive");
+  assert.equal(body.statements.length, 2);
+  assert.match(view.html(), /Imported specification Witness drive · 2 statements/);
+  const bad = await open({ extra: { [`POST ${REGISTER}`]: () => ({ ok: true, data: definitionDocument }) } });
+  bad.change({ gchangeImportFile: "" }, "", { files: [{ text: async () => '{"kind":"other"}' }] });
+  await settle();
+  assert.equal(bad.stub.calls.filter((call) => call.method === "POST").length, 0, "a foreign file is refused in the browser");
+  assert.match(bad.html(), /Import refused: not a Global Change specification file/);
+});
+
+test("CB-40 a reader's import is refused in the handler, not only by the disabled attribute", async () => {
+  const view = await open({
+    canRecord: false,
+    extra: { [`POST ${REGISTER}`]: () => ({ ok: true, data: definitionDocument }) },
+  });
+  view.click({ gchangeAction: "import" });
+  await settle();
+  assert.match(view.html(), /but importing a specification writes/);
+  view.change({ gchangeImportFile: "" }, "", {
+    files: [{ text: async () => JSON.stringify(specificationFile(storedDefinition!)) }],
+  });
+  await settle();
+  assert.deepEqual(view.stub.calls.filter((call) => call.method !== "GET"), []);
+});
+test("CB-40 New composes the subject the register accepts and posts what its select paints", async () => {
+  const view = await open({ extra: { [`POST ${REGISTER}`]: () => ({ ok: true, data: definitionDocument }) } });
+  view.click({ gchangeAction: "new" });
+  await settle();
+  // Help's cell is "Select Subject Area" (:33183) and the served catalogue offers exactly one subject, so
+  // a draft that New starts has to hold a subject that select can paint. It read default_available_to
+  // instead, which paints no selected option at all and leaves the user looking at "activities".
+  assert.match(
+    view.html(),
+    /<select data-gchange-field="subject"><option value="activities" selected>activities<\/option>/,
+    "the subject select painted no selected option, so the draft holds a subject the cell cannot show",
+  );
+  view.input({ gchangeField: "name" }, "From New");
+  view.change({ gchangeCell: "condition-field", index: "0", position: "0" }, "activity_id");
+  await settle();
+  view.input({ gchangeCell: "condition-value", index: "0", position: "0" }, "A140");
+  view.change({ gchangeCell: "assignment-field", index: "0", position: "0" }, "duration_value");
+  await settle();
+  view.input({ gchangeCell: "assignment-value", index: "0", position: "0" }, "2");
+  await settle();
+  view.click({ gchangeAction: "save" });
+  await settle();
+  const posted = view.stub.calls.find((call) => call.method === "POST" && call.path === REGISTER);
+  assert.ok(
+    posted,
+    `Save after New issued no POST; the window called ${JSON.stringify(view.stub.calls.map((call) => `${call.method} ${call.path}`))}`,
+  );
+  const body = posted?.body as { name: string; subject: string; statements: unknown[] };
+  assert.equal(
+    body.subject,
+    "activities",
+    `the window posted subject ${JSON.stringify(body.subject)}; global_change_definition.py:347 refuses every other one with 400 GLOBAL_CHANGE_SUBJECT_UNSUPPORTED`,
+  );
+  assert.equal(body.name, "From New");
+  assert.equal(body.statements.length, 1);
+});
+
+test("CB-40 the operator chosen in a Modify cell is the operator the specification stores", async () => {
+  const view = await openDefinition();
+  // duration_value sorts "equals" first among its filter operators, so a window that ignores the operator
+  // select still looks right on screen. Picking a different one is what separates the two behaviours.
+  view.change({ gchangeCell: "condition-field", index: "0", position: "0" }, "duration_value");
+  await settle();
+  assert.match(
+    view.html(),
+    /<select data-gchange-cell="condition-operator" data-index="0" data-position="0"><option value="equals" selected>/,
+    "changing the field did not seed the operator cell either",
+  );
+  view.change({ gchangeCell: "condition-operator", index: "0", position: "0" }, "not_equals");
+  await settle();
+  view.input({ gchangeCell: "condition-value", index: "0", position: "0" }, "5");
+  await settle();
+  view.click({ gchangeAction: "save" });
+  await settle();
+  const saved = view.stub.calls.filter((call) => call.method === "PUT").pop();
+  assert.ok(saved, "Save issued no PUT call");
+  const conditions = (saved?.body as {
+    statements: { filter: { conditions: { field: string; operator: string }[] } }[];
+  }).statements[0].filter.conditions;
+  assert.equal(conditions[0].field, "duration_value");
+  assert.equal(
+    conditions[0].operator,
+    "not_equals",
+    `the operator cell was set to "not_equals" but the saved statement carries ${JSON.stringify(conditions[0].operator)}`,
+  );
 });
