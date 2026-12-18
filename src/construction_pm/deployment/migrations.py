@@ -1590,6 +1590,34 @@ def _initialize_summarize_store_registers(connection: Any) -> None:
     connection.execute(CREATE_PROJECT_SUMMARY_ROLLUP_PROJECT_INDEX)
 
 
+def _initialize_field_operation_register(connection: Any) -> None:
+    """Give a deployed database the field-operation register ``log_field_event`` writes to.
+
+    The roadmap capability is "prepare and record a field event" (daily log, issue,
+    observation, inspection, quality, safety, punch, photo) and the tool that serves it is
+    built over ``FieldOperationAPI`` (docs/ai-workbench/AI_ASSISTANT_V1_CAPABILITY_ROADMAP.md).
+    Only ``InMemoryFieldOperationRepository`` and ``SQLiteFieldOperationRepository`` implement
+    the repository protocol that service needs, so ``production_runtime`` passed
+    ``field_operations=None`` and the deployed registry simply lacked the capability while
+    preview and the stdio connector answered it. ``PostgresFieldOperationRepository`` now
+    serves the same protocol on the same two relations, and this step puts that shape under a
+    version: the repository issues nothing from its constructor, because on this runtime the
+    connection is the request-scoped proxy and build-time DDL is the CB-15 failure shape.
+
+    The body delegates to the store's own statements instead of restating column types, the
+    way step 54 delegates the coaching journal. Both tables name a tenant, a project and an
+    actor and carry what happened on site, so they receive the step-16 direct-API lock every
+    later table gets; the ``UNIQUE (tenant_id, project_id, idempotency_key)`` constraint is
+    created by the store as well, and it is what makes a replayed execution land on the same
+    record rather than a second one.
+    """
+
+    from ..field_operations import PostgresFieldOperationRepository
+
+    PostgresFieldOperationRepository(connection).initialize()
+    _harden_tables(connection, ("field_operation", "field_operation_audit"))
+
+
 PRODUCTION_STEPS: tuple[MigrationStep, ...] = (
     MigrationStep(1, "identity", 1, _initialize_identity),
     MigrationStep(2, "global-administration", 1, _initialize_global_administration),
@@ -1759,6 +1787,12 @@ PRODUCTION_STEPS: tuple[MigrationStep, ...] = (
         "summary-baseline-register",
         1,
         _initialize_summary_baseline_register,
+    ),
+    MigrationStep(
+        60,
+        "field-operation-register",
+        1,
+        _initialize_field_operation_register,
     ),
 )
 
