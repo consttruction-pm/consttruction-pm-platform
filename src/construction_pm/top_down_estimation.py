@@ -1,5 +1,7 @@
 """Top-Down Estimation (TOOLS-006): the rules behind Tools > Top Down Estimation.
 
+Pure arithmetic for a top-down estimate: no repository, no clock, no HTTP.
+
 Help G57535-02 Ch.11 "Performing Top-down Estimation (P6 Professional Only)" and the
 Ch.14 dialog references give every rule this module needs. The sentences, in the order
 they bind here:
@@ -101,8 +103,6 @@ Deviations from the reference product, stated rather than hidden:
 """
 
 from __future__ import annotations
-
-"""Pure arithmetic for a top-down estimate: no repository, no clock, no HTTP."""
 
 from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal
@@ -550,6 +550,11 @@ class EstimationTarget:
     wbs_weight: Decimal | None
     planned_cost: Decimal | None
     remaining_cost: Decimal | None
+    # How the application layer obtained ``remaining_units``: "stored" is the assignment's own
+    # Remaining Units column, and the other values are its documented inferences. Stated on
+    # the written row so a reader can see which figure Help's zero-remaining rule was decided
+    # against.
+    remaining_units_source: str = "stored"
 
     def as_row(self, allocated: Decimal, split_basis: str) -> dict[str, Any]:
         return {
@@ -562,6 +567,7 @@ class EstimationTarget:
             "unit": self.unit,
             "remaining_units_before": str(self.remaining_units),
             "remaining_units_after": str(allocated),
+            "remaining_units_source": self.remaining_units_source,
             "estimated_weight": None if self.activity_weight is None else str(self.activity_weight),
             "wbs_estimated_weight": None if self.wbs_weight is None else str(self.wbs_weight),
             "assignment_split_basis": split_basis,
