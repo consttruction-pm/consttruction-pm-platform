@@ -284,6 +284,73 @@ function fixtureServer(options: { planRefusal?: boolean } = {}): { transport: Ap
           name: "Top-down estimate",
         });
       }
+      /** Ch.11's History row: the estimate the register stored, without its plan. */
+      const stored = (id: string, name: string, applyCount: number) => ({
+        adjusted_units: "100.00",
+        adjustment: null,
+        applied_at: applyCount > 0 ? "2026-12-18T09:30:00+00:00" : null,
+        apply_count: applyCount,
+        assumptions: applyCount > 0 ? "" : "Soil report only",
+        cost_written: false,
+        date: "2026-12-18T09:00:00+00:00",
+        details: {},
+        estimation_id: id,
+        method: "prior_experience",
+        method_label: "Prior Experience",
+        name,
+        notes: "",
+        resource_class: "labor",
+        resource_id: null,
+        total_activities: 2,
+        units: "100",
+        wbs_id: "W1",
+      });
+      const savedId = "td-ad10a5b7d6a4fd580139b8df";
+      const appliedId = "td-70bec7a589f1e210b7418df7";
+
+      if (method === "GET" && head === "/history") {
+        return ok({
+          contract_version: CONTRACT,
+          estimates: [stored(savedId, "Foundation estimate", 0), stored(appliedId, "Second", 1)],
+          limit: 50,
+          max_limit: 200,
+        });
+      }
+      if (method === "GET" && /^\/td-[0-9a-f]+$/.test(head)) {
+        return ok({
+          ...stored(head.slice(1), head.slice(1) === appliedId ? "Second" : "Foundation estimate",
+            head.slice(1) === appliedId ? 1 : 0),
+          plan: distribution("100.00", false),
+        });
+      }
+      if (method === "POST" && /^\/history\/td-[0-9a-f]+\/apply$/.test(head)) {
+        const replayed = {
+          adjusted_units: "100.00",
+          adjustment_percent: null,
+          apply_adjustment: false,
+          function_points: null,
+          method: "prior_experience",
+          resource_class: "labor",
+          resource_id: null,
+          units: "100",
+          wbs_id: "W1",
+        };
+        return ok({
+          ...distribution("100.00", true),
+          activities_updated: SHARES.length,
+          applied: true,
+          applied_at: "2026-12-18T10:00:00+00:00",
+          apply_count: 1,
+          assignments_updated: SHARES.length,
+          contract_version: CONTRACT,
+          cost_help: COST_HELP,
+          cost_written: false,
+          estimate: replayed,
+          estimation_id: head.split("/")[2],
+          from_history: true,
+          name: "Foundation estimate",
+        });
+      }
       return refusal("METHOD_NOT_ALLOWED", { method });
     };
 
@@ -305,16 +372,134 @@ type TargetSpec = {
   value?: string;
 };
 
-function mountHost(): { host: HTMLElement; click: (spec: TargetSpec) => void; change: (spec: TargetSpec) => void } {
+/**
+ * The Estimation History dialog is a `<dialog>` the module creates itself, so the string-only page
+ * host cannot reach it. This is the same minimal DOM the Tracking Layouts register drives: an
+ * element stores its own attributes, keeps what was appended to it, and dispatches to its own
+ * listeners.
+ */
+type FakeNode = {
+  tagName: string;
+  className: string;
+  dataset: Record<string, string>;
+  attrs: Record<string, string>;
+  innerHTML: string;
+  children: FakeNode[];
+  parent: FakeNode | null;
+  open: boolean;
+  append: (...kids: FakeNode[]) => void;
+  remove: () => void;
+  addEventListener: (type: string, fn: (event: { target: unknown }) => void) => void;
+  dispatch: (type: string, target: unknown) => void;
+  querySelectorAll: (selector: string) => FakeNode[];
+  querySelector: (selector: string) => FakeNode | null;
+  showModal: () => void;
+  close: () => void;
+  setAttribute: (name: string, value: string) => void;
+  getAttribute: (name: string) => string | null;
+};
+
+const camel = (attribute: string): string =>
+  attribute.replace(/-([a-z0-9])/g, (_all, letter: string) => letter.toUpperCase());
+
+const selectorKey = (selector: string): string => {
+  // A selector names the attribute, a dataset names it without the data- prefix.
+  const match = /\[(data-)?([\w-]+)(?:=.*?)?\]/.exec(selector);
+  return match ? camel(match[2]) : "";
+};
+
+function fakeElement(tagName: string): FakeNode {
+  const listeners = new Map<string, Array<(event: { target: unknown }) => void>>();
+  const el: FakeNode = {
+    tagName,
+    className: "",
+    dataset: {},
+    attrs: {},
+    innerHTML: "",
+    children: [],
+    parent: null,
+    open: false,
+    append: (...kids: FakeNode[]) => kids.forEach((kid) => {
+      kid.parent = el;
+      el.children.push(kid);
+    }),
+    remove: () => {
+      const index = el.parent ? el.parent.children.indexOf(el) : -1;
+      if (index >= 0 && el.parent) el.parent.children.splice(index, 1);
+    },
+    addEventListener: (type, fn) => {
+      const list = listeners.get(type) ?? [];
+      list.push(fn);
+      listeners.set(type, list);
+    },
+    dispatch: (type, target) => listeners.get(type)?.forEach((fn) => fn({ target })),
+    querySelectorAll: (selector) => {
+      const key = selectorKey(selector);
+      const found: FakeNode[] = [];
+      const walk = (node: FakeNode): void => {
+        node.children.forEach((child) => {
+          if (key !== "" && child.dataset[key] !== undefined) found.push(child);
+          walk(child);
+        });
+      };
+      walk(el);
+      return found;
+    },
+    querySelector: (selector) => el.querySelectorAll(selector)[0] ?? null,
+    showModal: () => {
+      el.open = true;
+    },
+    close: () => {
+      el.open = false;
+    },
+    setAttribute: (name, value) => {
+      el.attrs[name] = value;
+    },
+    getAttribute: (name) => el.attrs[name] ?? null,
+  };
+  return el;
+}
+
+/** A click target: `closest` answers the dataset the dialog reads, the way a real subtree would. */
+function fakeTarget(dataset: Record<string, string>): unknown {
+  const node: Record<string, unknown> = {
+    checked: false,
+    dataset,
+    value: "",
+    closest: (selector: string) => (dataset[selectorKey(selector)] !== undefined ? node : null),
+    matches: (selector: string) => dataset[selectorKey(selector)] !== undefined,
+  };
+  return node;
+}
+
+function mountHost(): {
+  host: HTMLElement;
+  click: (spec: TargetSpec) => void;
+  change: (spec: TargetSpec) => void;
+  dialogs: () => FakeNode[];
+} {
   const listeners = new Map<string, (event: Event) => void>();
   const host = {
     dataset: {} as Record<string, string>,
     innerHTML: "",
+    children: [] as FakeNode[],
     addEventListener: (type: string, listener: (event: Event) => void) => listeners.set(type, listener),
-    querySelectorAll: () => [],
-    querySelector: () => null,
+    querySelectorAll: (selector: string) => {
+      const key = selectorKey(selector);
+      return host.children.filter((child) => child.dataset[key] !== undefined);
+    },
+    querySelector: (selector: string) => host.querySelectorAll(selector)[0] ?? null,
     contains: () => true,
+    append: (...kids: FakeNode[]) => kids.forEach((kid) => {
+      kid.parent = host as unknown as FakeNode;
+      host.children.push(kid);
+    }),
     appendChild: () => undefined,
+    remove: () => undefined,
+  };
+  (globalThis as { document?: unknown }).document = {
+    createElement: (tag: string) => fakeElement(tag),
+    body: fakeElement("body"),
   };
   const fire = (type: string, spec: TargetSpec): void => {
     const dataset = spec.dataset ?? {};
@@ -330,7 +515,12 @@ function mountHost(): { host: HTMLElement; click: (spec: TargetSpec) => void; ch
     };
     listeners.get(type)?.({ target: element } as unknown as Event);
   };
-  return { host: host as unknown as HTMLElement, click: (spec) => fire("click", spec), change: (spec) => fire("change", spec) };
+  return {
+    host: host as unknown as HTMLElement,
+    click: (spec) => fire("click", spec),
+    change: (spec) => fire("change", spec),
+    dialogs: () => host.children.filter((child) => child.dataset.tdHistoryDialog !== undefined),
+  };
 }
 
 const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
@@ -340,7 +530,17 @@ async function open(options: {
   planRefusal?: boolean;
   projectName?: string;
   onApplied?: () => void;
-} = {}): Promise<{ html: () => string; calls: Call[]; click: (spec: TargetSpec) => void; change: (spec: TargetSpec) => void }> {
+} = {}): Promise<{
+  html: () => string;
+  calls: Call[];
+  click: (spec: TargetSpec) => void;
+  change: (spec: TargetSpec) => void;
+  history: {
+    shown: () => boolean;
+    paint: () => string;
+    tap: (dataset: Record<string, string>) => Promise<void>;
+  };
+}> {
   const { transport, calls } = fixtureServer({ planRefusal: options.planRefusal });
   const mounted = mountHost();
   mountWorkspaceTopDownEstimationPage(mounted.host, {
@@ -352,10 +552,27 @@ async function open(options: {
     transport,
   });
   await settle();
+  const dialog = (): FakeNode => {
+    const found = mounted.dialogs()[0];
+    assert.ok(found, "no Estimation History dialog was appended");
+    return found;
+  };
   return {
     calls,
     change: mounted.change,
     click: mounted.click,
+    history: {
+      paint: () => {
+        const body = dialog().children[0];
+        assert.ok(body, "the History dialog has no body");
+        return body.innerHTML;
+      },
+      shown: () => mounted.dialogs().length > 0,
+      tap: async (dataset) => {
+        dialog().dispatch("click", fakeTarget(dataset));
+        await settle();
+      },
+    },
     html: () => (mounted.host as unknown as { innerHTML: string }).innerHTML,
   };
 }
@@ -637,4 +854,119 @@ test("choosing a resource follows its class and re-reads the row scoped to it", 
   );
   assert.match(html, /data-td-material-note>/);
   assert.match(html, /<input[^>]*data-td-resource[^>]*value="Concrete"/);
+});
+
+// ---------------------------------------------------------------- Ch.11 ▸ Applying Saved Top-Down Estimations
+//
+// Help's fourth top-down procedure is three steps: "Choose Tools, Top Down Estimation",
+// "Click History", "In the Estimation History dialog box, select the estimate you want to apply,
+// then click Apply" (printed "Page 29 of 31"), with the same
+// "Add/Edit Activities Except Relationships" privilege note. These legs drive that flow through the
+// dialog the window mounts for it, so the entrance, the list, the selection and the two-click Apply
+// are measured in the client rather than only in the loader and the route layers.
+
+const SAVED = "td-ad10a5b7d6a4fd580139b8df";
+const REPLAYED = "td-70bec7a589f1e210b7418df7";
+
+const historyReads = (calls: Call[]): string[] =>
+  calls.filter((call) => call.method === "GET" && /\/history(\?|\/)/.test(call.path))
+    .map((call) => call.path.replace(BASE, ""));
+
+test("History opens from the window and lists the stored estimates, newest selected", async () => {
+  const view = await open();
+  view.click({ dataset: { tdAction: "history" } });
+  await settle();
+  assert.equal(view.history.shown(), true, "Tools > Top Down Estimation does not reach History");
+  const painted = view.history.paint();
+  assert.match(painted, /data-td-history-heading>Estimation History</);
+  assert.match(painted, /data-td-history-count>2 \/ 50</);
+  assert.deepEqual(
+    [...painted.matchAll(/<tr data-td-history-row="([^"]+)" data-td-selected="(true|false)"/g)]
+      .map((match) => `${match[1]} ${match[2]}`),
+    [`${SAVED} true`, `${REPLAYED} false`],
+  );
+  assert.deepEqual(historyReads(view.calls), ["/history?limit=50&wbs_id=W1"]);
+  assert.deepEqual(
+    view.calls.filter((call) => call.method !== "GET").map((call) => `${call.method} ${call.path}`),
+    [],
+    "opening the history list writes nothing",
+  );
+  assert.match(painted, /<dt>Total Activities<\/dt><dd>2</);
+});
+
+test("selecting an estimate in History re-reads that estimate and answers its own tabs", async () => {
+  const view = await open();
+  view.click({ dataset: { tdAction: "history" } });
+  await settle();
+  await view.history.tap({ tdHistoryAction: "open", tdEstimationId: REPLAYED });
+  const painted = view.history.paint();
+  assert.deepEqual(
+    view.calls.filter((call) => call.path.includes(REPLAYED)).map((call) => `${call.method} ${call.path.replace(BASE, "")}`),
+    [`GET /${REPLAYED}`],
+  );
+  assert.deepEqual(
+    [...painted.matchAll(/<tr data-td-history-row="([^"]+)" data-td-selected="(true|false)"/g)]
+      .map((match) => `${match[1]} ${match[2]}`),
+    [`${SAVED} false`, `${REPLAYED} true`],
+    "the row the user picked is the row Apply will replay",
+  );
+  assert.match(painted, /data-td-history-general>[\s\S]*?<dt>Applied<\/dt><dd>1× · 2026-12-18T09:30:00\+00:00<\/dd>/);
+  await view.history.tap({ tdHistoryTab: "detail" });
+  assert.match(
+    view.history.paint(),
+    /data-td-history-detail>[\s\S]*?<dt>Adjusted Units<\/dt><dd>100\.00<\/dd>[\s\S]*?<\/dl>[\s\S]*data-td-history-fp-empty/,
+    "a Prior Experience estimate says the function-point section is blank for it",
+  );
+});
+
+test("History Apply asks once, then replays the stored estimate and tells the workspace", async () => {
+  let applied = 0;
+  const view = await open({ onApplied: () => { applied += 1; } });
+  view.click({ dataset: { tdAction: "history" } });
+  await settle();
+  await view.history.tap({ tdHistoryAction: "apply" });
+  let painted = view.history.paint();
+  assert.match(painted, /data-td-history-confirm>Apply rewrites the remaining units/);
+  assert.match(painted, /data-td-history-apply[^>]*>Apply — confirm Yes</);
+  assert.deepEqual(
+    view.calls.filter((call) => call.method === "POST").map((call) => call.path),
+    [],
+    "the first click names the write instead of performing it",
+  );
+  await view.history.tap({ tdHistoryAction: "apply" });
+  await settle();
+  painted = view.history.paint();
+  assert.deepEqual(
+    view.calls.filter((call) => call.method === "POST").map((call) => `${call.path} ${JSON.stringify(call.body)}`),
+    [`${BASE}/history/${SAVED}/apply {"confirm":"yes"}`],
+  );
+  assert.match(painted, /data-td-history-receipt">Assignments updated: 2 · Total Units: 100\.00</);
+  assert.match(painted, /data-td-history-notice data-state="ok">Applied: 2</);
+  assert.equal(applied, 1, "the workspace is told about the write exactly once");
+  // The window answers the write by clearing itself: the receipt it painted belongs to the dialog,
+  // so the pane must not keep a plan alive that could be applied a second time by accident.
+  const page = view.html();
+  assert.equal(page.includes("data-td-receipt="), false, "the window kept a stale receipt after History wrote");
+  assert.match(page, /<button type="button" data-td-action="apply"[^>]*disabled/);
+  assert.deepEqual(
+    view.calls.filter((call) => call.path.includes("/history"))
+      .map((call) => `${call.method} ${call.path.replace(BASE, "")}`),
+    ["GET /history?limit=50&wbs_id=W1", `POST /history/${SAVED}/apply`, "GET /history?limit=50&wbs_id=W1"],
+    "the list is re-read after the write, so the Applied column is the server's count",
+  );
+});
+
+test("a reader opens History but is offered no Apply", async () => {
+  const view = await open({ canRecord: false });
+  view.click({ dataset: { tdAction: "history" } });
+  await settle();
+  const painted = view.history.paint();
+  assert.match(painted, /data-td-history-list/);
+  const tag = /<button type="button" data-td-history-action="apply"[^>]*>/.exec(painted);
+  assert.ok(tag, "no Apply rendered in the History dialog");
+  assert.match(tag[0], /disabled/);
+  assert.deepEqual(
+    view.calls.filter((call) => call.method !== "GET").map((call) => call.path),
+    [],
+  );
 });
