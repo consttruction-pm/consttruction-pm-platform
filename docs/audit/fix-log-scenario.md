@@ -2321,10 +2321,20 @@ every job 10 of 10 steps, so the “one-hour leg this host cannot hold” senten
 That tally is main’s own tally: `test (3.11)`, `(3.12)` and `(3.13)` on `8e070fb38` and on `91d5dd651` each read
 `9979 passed, 25 skipped, 17 subtests` too (`main-ci-skipcount.txt`), so this unit neither adds nor loses a
 backend test. None of the skips could belong to it anyway: its diff is two files under `apps/web/e2e`, one
-script line in `apps/web/package.json`, and this file, with no pytest file in it.
-The only red on the head is the commit status `Vercel – cubi-web-preview` = `Deployment rate limited — retry
-in 24 hours.`, which is failure on main `8e070fb38` and on the base `2188ba077` and success on `91d5dd651`,
-so it is the account’s build allowance rather than anything this change does.
+script line in `apps/web/package.json`, and this file, with no pytest file in it. The count of passed tests
+belongs to main, not to this unit: when main stood at `8e070fb38`/`91d5dd651` the legs read `9979 passed,
+25 skipped`, and once the branch’s CI run merged current main `7b0321ebc` in, both main’s own legs and this
+head’s legs read `9991 passed, 25 skipped, 17 subtests` (`main-7b0321ebc-tally.txt`, `ci-36ff7a651-tallies.txt`)
+— twelve tests arrived from other lines, and the skip count never moved.
+
+The one red the witnessed head carried was not an Actions check but the commit status
+`Vercel – cubi-web-preview` = `Deployment rate limited — retry in 24 hours.`, which was failure on main
+`8e070fb38` and on the base `2188ba077` and success on `91d5dd651`, so it was the account’s build allowance
+rather than anything this change does. It cleared without any action here: on `36ff7a651` — the last commit
+above the witnessed tree that changes anything a check can read — `gh pr checks` reads ten of ten `pass`:
+`web`, the four `typecheck (apps/*)` legs, `test (3.11)`, `(3.12)`, `(3.13)`, `Vercel – cubi-web-preview` and
+`Vercel Preview Comments`, with the pull request `MERGEABLE` and `CLEAN` (`watch-2534-final.out`). The only
+commits above it rewrite this paragraph, so the same ten results describe the tree the merge takes.
 
 **Verification of the judge itself.** Before trusting a green CI leg, the gate was driven over planted
 bundles: `prove-sc34-verdict-surface.py` builds one exactly the way the probe builds it, runs the committed
