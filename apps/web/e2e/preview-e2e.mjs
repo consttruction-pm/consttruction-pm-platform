@@ -8704,19 +8704,9 @@ async function main() {
 
     // A brand-new project has no activities. The workspace assistant must open
     // in Persian without inventing transcript content or a guide action.
-    const openWorkspaceMenu = async (menu) => {
-      await page.evaluate(`(() => {
-        const flyout = document.querySelector("[data-nav-flyout]");
-        if (flyout?.hidden) document.querySelector("[data-nav-flyout-toggle]")?.click();
-        return true;
-      })()`);
-      await page.waitFor(`document.querySelector("[data-nav-flyout]")?.hidden === false`, `${menu} flyout opens`);
-      await page.evaluate(`document.querySelector('[data-nav-flyout] button[data-menu="${menu}"]').click()`);
-      await page.waitFor(
-        `document.querySelector('[data-nav-flyout] button[data-menu="${menu}"]')?.getAttribute("aria-current") === "page"`,
-        `${menu} surface on the empty project`,
-      );
-    };
+    // SC-35: the open sequence lives in the exported driver at the foot of this file, so the CI test
+    // (`e2e/nav-flyout.test.mjs`) drives the same code the leg runs instead of a copy of it.
+    const flyoutTelemetry = {};
     const toggleWorkspaceAssistant = async (open) => {
       const state = await page.evaluate(`(() => {
         const button = document.querySelector('[data-tool-rail="right"] [data-tool-command-id="action.assistant"]');
@@ -8737,7 +8727,7 @@ async function main() {
       return state;
     };
 
-    await openWorkspaceMenu("schedule");
+    flyoutTelemetry.schedule = await openWorkspaceMenu(page, "schedule");
     const emptyProjectAssistant = await page.evaluate(`(() => ({
       lang: document.documentElement.lang,
       activityRows: document.querySelectorAll("#cp-activity-grid tbody tr[data-activity-id]").length,
@@ -8757,9 +8747,13 @@ async function main() {
     );
     await toggleWorkspaceAssistant(false);
     await page.screenshot("12a-newcomer-empty-project-assistant.png");
-    record("new project assistant opens in Persian with no fabricated activity content", { ...emptyProjectAssistant, ...emptyPanel });
+    record("new project assistant opens in Persian with no fabricated activity content", {
+      ...emptyProjectAssistant,
+      ...emptyPanel,
+      flyoutDispatches: flyoutTelemetry.schedule.dispatches,
+    });
 
-    await openWorkspaceMenu("control");
+    flyoutTelemetry.control = await openWorkspaceMenu(page, "control");
     // Cost/control guidance is only allowed to offer a summary action when a
     // generated summary actually exists. This project has none, so no action is
     // fabricated and the transcript stays empty.
@@ -8778,7 +8772,11 @@ async function main() {
         JSON.stringify({ ...controlPanel, ...controlGuideWithoutSummary }),
     );
     await toggleWorkspaceAssistant(false);
-    record("control surface opens the assistant without a fabricated summary action", { ...controlPanel, ...controlGuideWithoutSummary });
+    record("control surface opens the assistant without a fabricated summary action", {
+      ...controlPanel,
+      ...controlGuideWithoutSummary,
+      flyoutDispatches: flyoutTelemetry.control.dispatches,
+    });
 
     const urlBeforeReload = firstProject.url;
     await page.reload(".cp-workspace", "first-run project reload");
@@ -9174,7 +9172,63 @@ async function pinWorkspaceLanguage(page, locale) {
   throw new Error(`pinWorkspaceLanguage(${locale}): the document never settled on the locale: ${JSON.stringify(state)}`);
 }
 
+/* Flyout open shared by the first-run journeys (SC-35).
+   [data-nav-flyout-toggle] is re-painted by the same render that follows project creation, so a click issued
+   just before that render is lost with the node it landed on and the flyout stays hidden. The one-shot
+   version of this step ended the CI "web" leg in WAIT_TIMEOUT: schedule flyout opens three times on PR #2534's
+   heads, twice on an apps tree the very same leg had already passed (the occurrences and their job ids are in
+   the SC-34 entry of docs/audit/fix-log-scenario.md and in the lane's web-red-attribution record). A leg that
+   has to be rerun is a leg nobody can trust, and re-running it is not a repair.
+   This driver re-dispatches the click a user makes, at most maxDispatches times, and records what each
+   dispatch saw. It is a precondition on the harness, never a relaxed expectation: the authoritative wait
+   after the loop keeps the shipped label and the shipped 20 s budget, so a flyout the product never renders
+   still fails the leg with exactly the message it fails with today, and the aria-current assertion below is
+   byte-identical to the one it replaces. The file already uses this shape for the locale pin above. */
+async function openWorkspaceMenu(page, menu, { maxDispatches = 3, probeBudgetMs = 2000 } = {}) {
+  const controlSelector = `[data-nav-flyout] button[data-menu="${menu}"]`;
+  const flyoutVisible = `document.querySelector("[data-nav-flyout]")?.hidden === false`;
+  const dispatches = [];
+  let openedAtAttempt = null;
+  for (let attempt = 1; attempt <= maxDispatches && openedAtAttempt === null; attempt += 1) {
+    const seen = await page.evaluate(`(() => {
+      const flyout = document.querySelector("[data-nav-flyout]");
+      const toggle = document.querySelector("[data-nav-flyout-toggle]");
+      if (!flyout) return { attempt: ${attempt}, flyoutPresent: false, togglePresent: Boolean(toggle), clicked: false };
+      if (flyout.hidden === false) return { attempt: ${attempt}, flyoutPresent: true, alreadyOpen: true, clicked: false };
+      if (!toggle) return { attempt: ${attempt}, flyoutPresent: true, togglePresent: false, clicked: false };
+      toggle.click();
+      return { attempt: ${attempt}, flyoutPresent: true, togglePresent: true, clicked: true };
+    })()`);
+    dispatches.push(seen);
+    const opened = await page
+      .waitFor(flyoutVisible, `${menu} flyout opens`, probeBudgetMs)
+      .then(() => true)
+      .catch(() => false);
+    if (opened) openedAtAttempt = attempt;
+  }
+  if (openedAtAttempt === null) {
+    // Every dispatch a user could make was swallowed. Name that in the log, then fail with the shipped
+    // message on the shipped budget: the leg goes red the way it goes red today, never green by patience.
+    log(`  flyout ${menu} stayed hidden across ${dispatches.length} dispatched toggle clicks: ${JSON.stringify(dispatches)}`);
+    await page.waitFor(flyoutVisible, `${menu} flyout opens`);
+  }
+  await page
+    .waitForSelector(controlSelector, `${menu} control painted`, probeBudgetMs)
+    .catch(() => false);
+  await page.evaluate(`(() => {
+    const control = document.querySelector('${controlSelector}');
+    if (!control) throw new Error("FLYOUT_CONTROL_MISSING: ${menu}");
+    control.click();
+    return true;
+  })()`);
+  await page.waitFor(
+    `document.querySelector('${controlSelector}')?.getAttribute("aria-current") === "page"`,
+    `${menu} surface on the empty project`,
+  );
+  return { dispatches, openedAtAttempt, controlSelector };
+}
 export {
+  openWorkspaceMenu,
   Cdp,
   Page,
   launchChrome,
