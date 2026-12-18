@@ -762,6 +762,12 @@ let pendingDesktopAction: (() => void) | null = null;
 const ADMIN_TAB_KEYS = new Set<string>([
   "preferences",
   "industry",
+  // The three tabs ch. 12 printed pp. 6-7 documents. They ride here because the preferences write
+  // invalidates the cached default-duration read, which rebuilds the window: a key outside this set
+  // would drop the administrator back to Preferences mid-edit.
+  "data-limits",
+  "id-lengths",
+  "time-periods",
   "exception-sites",
   "categories",
   "dictionaries",
