@@ -1,0 +1,68 @@
+Provenance: generated on branch head af9f0444c. The instrument is validated here against a landing that already happened, PR 2534 squash a98cbdb67 over parent f30d7f8b7 with branch tip 68016d76e, so its PASS is measured on real objects rather than asserted; the three planted controls are unreachable synthetic commits built through a temporary index, and each had to be convicted by the named check.
+
+SC-35 squash-landing proof, read from the repository at C:\Users\SAAM FF\Documents\GitHub\cubi-line2-sc35
+Ran: C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\python.exe -X utf8 -B C:\Users\SAAM FF\Documents\GitHub\cubi-line2-sc35\docs\workspace\evidence\sc35-flyout-retry-2026-12-18\scripts\prove-sc35-squash-landing.py --root C:\Users\SAAM FF\Documents\GitHub\cubi-line2-sc35 --squash a98cbdb67 --parent f30d7f8b7 --branch 68016d76e --control-mismatch --control-rewritten --control-dropped
+== real: squash a98cbdb67 over parent f30d7f8b7, branch 68016d76e, merge base 341cc0896
+  1. merge-tree prediction 7b6a07c85cbc vs squash tree 7b6a07c85cbc -> equal True
+  2. landed 3 paths vs branch delta 3 -> landed-not-branch 0, branch-not-landed 0
+  3. paths whose blob on main differs from the branch's blob: 0
+  2b. paths present on one side only, though the name is in both deltas: 0
+  landed paths outside the unit folder: 3 (all 3 are the unit's own)
+     outside apps/web/e2e/projects-scenario-e2e.mjs
+     outside apps/web/package.json
+     outside docs/audit/fix-log-scenario.md
+VERDICT: SC35 LANDING PROOF PASS (real)
+
+== control A (check 1): an earlier first-parent tip 96c3d72982f5f911e31bd37fa1db973ba2d76b25 cannot predict this squash tree
+== mismatch: squash a98cbdb67 over parent f30d7f8b7, branch 96c3d7298, merge base 341cc0896
+  1. merge-tree prediction cfe2c360ad16 vs squash tree 7b6a07c85cbc -> equal False
+  2. landed 3 paths vs branch delta 3 -> landed-not-branch 0, branch-not-landed 0
+  3. paths whose blob on main differs from the branch's blob: 1 -> docs/audit/fix-log-scenario.md
+  2b. paths present on one side only, though the name is in both deltas: 0
+  landed paths outside the unit folder: 3 (all 3 are the unit's own)
+     outside apps/web/e2e/projects-scenario-e2e.mjs
+     outside apps/web/package.json
+     outside docs/audit/fix-log-scenario.md
+VERDICT: SC35 LANDING PROOF REFUSES (mismatch)
+  because the squash tree is not what merging f30d7f8b7 and 96c3d7298 predicts
+  because 1 path(s) landed with different bytes than the gated branch carried
+control A convicted by check 1: the squash tree is not what merging f30d7f8b7 and 96c3d7298 predicts; 1 path(s) landed with different bytes than the gated branch carried
+
+== control B (check 3): the gated tip with one unit file's bytes changed, unreachable commit
+  planted in apps/web/package.json -> a53b4e456 (commit 20df80790, tree 4639d6b29)
+== rewritten: squash a98cbdb67 over parent f30d7f8b7, branch 20df80790, merge base 341cc0896
+  1. merge-tree prediction 809f1c3f383a vs squash tree 7b6a07c85cbc -> equal False
+  2. landed 3 paths vs branch delta 3 -> landed-not-branch 0, branch-not-landed 0
+  3. paths whose blob on main differs from the branch's blob: 1 -> apps/web/package.json
+  2b. paths present on one side only, though the name is in both deltas: 0
+  landed paths outside the unit folder: 3 (all 3 are the unit's own)
+     outside apps/web/e2e/projects-scenario-e2e.mjs
+     outside apps/web/package.json
+     outside docs/audit/fix-log-scenario.md
+VERDICT: SC35 LANDING PROOF REFUSES (rewritten)
+  because the squash tree is not what merging f30d7f8b7 and 20df80790 predicts
+  because 1 path(s) landed with different bytes than the gated branch carried
+control B convicted by check 3: the squash tree is not what merging f30d7f8b7 and 20df80790 predicts; 1 path(s) landed with different bytes than the gated branch carried
+
+== control C (check 2): the gated tip with one landed unit path removed, unreachable commit
+  dropped apps/web/e2e/projects-scenario-e2e.mjs from 68016d76e (commit abead7c34, tree 3426f2d0f)
+== dropped: squash a98cbdb67 over parent f30d7f8b7, branch abead7c34, merge base 341cc0896
+  1. merge-tree prediction befcb27fcce0 vs squash tree 7b6a07c85cbc -> equal False
+  2. landed 3 paths vs branch delta 3 -> landed-not-branch 0, branch-not-landed 0
+  3. paths whose blob on main differs from the branch's blob: 1 -> apps/web/e2e/projects-scenario-e2e.mjs
+  2b. paths present on one side only, though the name is in both deltas: 1 -> apps/web/e2e/projects-scenario-e2e.mjs
+  landed paths outside the unit folder: 3 (all 3 are the unit's own)
+     outside apps/web/e2e/projects-scenario-e2e.mjs
+     outside apps/web/package.json
+     outside docs/audit/fix-log-scenario.md
+VERDICT: SC35 LANDING PROOF REFUSES (dropped)
+  because the squash tree is not what merging f30d7f8b7 and abead7c34 predicts
+  because 1 path(s) landed with different bytes than the gated branch carried
+  because 1 path(s) differ in presence between main and the branch tip, so the landing kept or lost a file this branch does not have
+control C convicted by check 2: the squash tree is not what merging f30d7f8b7 and abead7c34 predicts; 1 path(s) landed with different bytes than the gated branch carried; 1 path(s) differ in presence between main and the branch tip, so the landing kept or lost a file this branch does not have
+
+== controls
+VERDICT: CONTROLS HOLD (each planted state was convicted by the check that should catch it)
+
+HEAD before af9f0444c == after af9f0444c: True (the proof moves no refs and checks nothing out)
+worktree after the run: 0 tracked modification(s), 2 untracked line(s)

@@ -1,0 +1,57 @@
+SC-35 — carry of main into the flyout-retry branch, proved from git rather than asserted from a diffstat
+run 2026-12-18T18:41:11Z  head 93f293ccd903d6a886debdd9747e5aaac78adaf5
+merged pair: 0b9c6cd8f (pre-carry branch head) x e7d5876f085397bcf463379d4c9669828a262c4d (origin/main at the merge)
+instrument: carry-sc35-main.py — both runs below were executed from the bundle's committed copy at
+docs/workspace/evidence/sc35-flyout-retry-2026-12-18/scripts/carry-sc35-main.py, which is byte-identical (after CR normalisation) to the working
+text; sha256 of that normalised text is a053c1439542 for both copies.
+
+--- the real run ---
+head 93f293ccd  parents 0b9c6cd8f e7d5876f0  merging e7d5876f0 onto 0b9c6cd8f
+the carry is a real merge with both sides as parents           OK parents=0b9c6cd8f e7d5876f0
+merged tree equals the pre-merge merge-tree prediction         OK tree=696263231 predicted=696263231
+control: a planted wrong tree sha must differ                  OK planted=000000000 convicted
+every path the merge skipped is proven identical on both sides OK introduced=36 main=36 skipped=[]
+carry rewrote none of the unit's own paths                     OK rewritten=[]
+main brought no change to the shared harness since the old merge base OK main=21cf5fb60 merge-base 18903fc8d=21cf5fb60
+and this branch does differ from main there, by the retry alone OK head=bba86f7d6 main=21cf5fb60
+control: that sha is not a placeholder that matches anything   OK bba86f7d6
+over apps/ this branch differs from main only by its own three product paths OK diff=['apps/web/e2e/nav-flyout.test.mjs', 'apps/web/e2e/preview-e2e.mjs', 'apps/web/package.json']
+control: an absent path reads as a difference                  OK apps/web/e2e/nav-flyout.test.mjs
+main's delta by top dir: docs=5, src=8, tests=23
+apps paths arriving from main: 0
+docs paths arriving from main: 5
+main paths this head still lacks: 0 (origin/main inside HEAD)
+VERDICT: CARRY PROVEN
+
+--- negative control: the same instrument at a main sha this head did not merge (998e71470, Line 5's own witness head) ---
+head 93f293ccd  parents 0b9c6cd8f e7d5876f0  merging 998e71470 onto 0b9c6cd8f
+merged tree equals the pre-merge merge-tree prediction         FAIL tree=696263231 predicted=57797714e
+every path the merge skipped is proven identical on both sides FAIL introduced=36 main=4 skipped=['apps/web/e2e/global-change-v26.mjs', 'apps/web/src/ …(truncated; the full list is `git diff --name-only`)
+      MISMATCH docs/ai-workbench/AI_ASSISTANT_V1_CAPABILITY_ROADMAP.md
+      MISMATCH docs/qa/tools/v26-help-parity-audit/help-coverage-matrix.tsv
+      MISMATCH docs/qa/tools/v26-help-parity-audit/help-toolbar-parity.tsv
+      MISMATCH docs/qa/tools/v26-help-parity-audit/help-topic-verdicts.tsv
+      MISMATCH docs/qa/tools/v26-help-parity-audit/toolbar-verdicts.tsv
+      MISMATCH src/construction_pm/ai_action_compliance_tools.py
+      MISMATCH src/construction_pm/deployment/migrations.py
+      MISMATCH src/construction_pm/deployment/production_runtime.py
+over apps/ this branch differs from main only by its own three product paths FAIL diff=['apps/web/e2e/account-password-v26.mjs', 'apps/web/e2e/adm006- …(truncated; the full list is `git diff --name-only`)
+main's delta by top dir: apps=4
+apps paths arriving from main: 4
+VERDICT: CARRY RED (3)
+
+How to read it. The PASS rests on four independent facts, each printed by the instrument: the merge commit
+has both sides as parents, its tree equals the `merge-tree` prediction made before the merge, the 36 paths it
+introduced are main's own 36-path delta with nothing skipped, and none of the unit's own paths changed blob
+across the merge. The control matters as much: the same code aimed at a sha this head never merged prints
+CARRY RED, so the pass is not a shape every input produces.
+
+Consequence for the parked records. `suite-run.txt` and `mutant-control.txt` were measured at 67c2d3edc and
+name that head. They stay attached to the shipped tree because the carry left the unit's three product files
+byte-for-byte as this unit committed them, which is what the `carry rewrote none of the unit's own paths`
+line above asserts. The digests, read from this head by `git rev-parse HEAD:<path>`:
+  bba86f7d6  apps/web/e2e/preview-e2e.mjs
+  c82ea1606  apps/web/e2e/nav-flyout.test.mjs
+  bdd965bf2  apps/web/package.json
+
+VERDICT: CARRY PROVEN, CONTROL CONVICTED

@@ -1,0 +1,45 @@
+SC-35 — carry #3: origin/main 30f3c07f4 merged onto 722161044, proved from git by the instrument it carries
+run 2026-12-18T21:33:08Z  merge head 4a4acf8884e0e5fc43eafffa2a40b44db290322f
+instrument scripts/carry-sc35-main-2.py sha256 9ca9cfd8b129
+
+Why this prover takes its refs from HEAD. An earlier one had its two refs written into it, so pointed at a new merge it would have certified the previous one. This version reads both sides off HEAD's own parents, which is also what lets it convict a main sha the branch never merged.
+
+What main brought. 6 paths over the merge base, by top dir: apps=3, docs=3. The record's own `main_delta=6` line is what that count came from, and `[]` paths were skipped as identical on both sides.
+How they meet this unit's suite. `toolbar-rails-v26.mjs` (`toolbar-rails-v26.mjs` = `6e440ba55`) is neither a `--test` target, nor in that tsconfig include, nor imported by a file the chain runs, so it arrives unchanged and inert for this unit's legs; `workspace-toolbar-rails.test.ts` (`workspace-toolbar-rails.test.ts` = `3070cd8ca`) matches the chain's `--test *.test.ts` glob, so Actions executes it; it is inside the leading `tsc -p tsconfig.test.json` include; `workspace-toolbar-registry.ts` (`workspace-toolbar-registry.ts` = `780f68f34`) is reached through `workspace-tracking-layouts.test.ts`, which the chain runs.
+Each arriving path is checked to sit in the merged tree at main's exact blob, so no hand-resolved copy of another line's test could read green here and red on main.
+
+What stayed this unit's. The merge rewrote none of the unit's own paths (`rewritten=[]`), the product blobs the green Actions run executed are still the ones the tree ships, over apps/ the branch differs from main only by 3 paths (`nav-flyout.test.mjs`, `preview-e2e.mjs`, `package.json`), and the shared harness differs from main's by the retry alone.
+
+--- prover output ---
+merge head 4a4acf888  parent1 (branch) 722161044  parent2 (main) 30f3c07f4  origin/main 30f3c07f4
+the second parent is the origin/main this carry claims             OK parent2=30f3c07f4 origin/main=30f3c07f4
+merged tree equals the pre-merge merge-tree prediction             OK tree=5485eeaf7 predicted=5485eeaf7
+control: a planted wrong tree sha must differ from the real one    OK planted=000000000 convicted
+every skipped path is proven byte-identical on both sides          OK introduced=6 main_delta=6 skipped=[]
+each apps/ path main brought in sits at main's own blob            OK arrived=3 rewritten=[]
+      CAME IN apps/web/e2e/toolbar-rails-v26.mjs = 6e440ba55
+      CAME IN apps/web/src/workspace-toolbar-rails.test.ts = 3070cd8ca
+      CAME IN apps/web/src/workspace-toolbar-registry.ts = 780f68f34
+carry rewrote none of the unit's own paths                         OK rewritten=[]
+over apps/ the branch differs from main only by its three product paths OK diff=['apps/web/e2e/nav-flyout.test.mjs', 'apps/web/e2e/preview-e2e.mjs', 'apps/web/package.json']
+the merged package.json still ends npm test with the flyout suite  OK lines=1
+merged tree ships the blob the green run executed: nav-flyout.test.mjs OK =c82ea1606 want c82ea1606
+merged tree ships the blob the green run executed: preview-e2e.mjs OK =bba86f7d6 want bba86f7d6
+merged tree ships the blob the green run executed: package.json    OK =bdd965bf2 want bdd965bf2
+control: a planted product digest must not match                   OK planted=deadbee convicted
+control: an absent path reads as a difference                      OK apps/web/e2e/preview-e2e.mjs
+main left the shared harness alone since this merge base           OK main=21cf5fb60 merge-base=21cf5fb60
+and the branch differs from main there, by the retry alone         OK head=bba86f7d6 main=21cf5fb60
+this head carries all of origin/main                               OK 
+main's delta by top dir: apps=3, docs=3
+VERDICT: CARRY PROVEN
+
+--- control: the same instrument aimed at a main sha this head never merged (18903fc8d) ---
+merged tree equals the pre-merge merge-tree prediction             FAIL tree=5485eeaf7 predicted=9aa470d78
+over apps/ the branch differs from main only by its three product paths FAIL diff=['apps/web/e2e/apply-actuals-v26.mjs', 'apps/web/e2e/harness-selectors.test.mjs', 'apps/web/e2e/nav-flyout.test.mjs', 'apps/web/e2e/preview-e2e.mjs', 'apps/web/e2e/publish-layouts-v26.mjs', 'apps/web/e2e/toolbar-rails-v26.mjs', 'apps/web/package.json', 'apps/web/src/apply-actuals-api.test.ts', 'apps/web/src/workspace-apply-actuals.test.ts', 'apps/web/src/workspace-toolbar-rails.test.ts', 'apps/web/src/workspace-toolbar-registry.ts']
+control: a main sha this head never merged is not an ancestor      FAIL 18903fc8d outside 4a4acf888
+VERDICT: CARRY RED (3)
+
+The control exists so the PASS means something: with an unmerged sha the instrument reads CARRY RED (3).
+
+VERDICT: CARRY PROVEN ON 4a4acf888, CONTROL CONVICTED

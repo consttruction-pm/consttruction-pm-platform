@@ -1,0 +1,77 @@
+SC-35 — static gates, recomputed on this tree in one pass (the half that needs no browser and no RAM window)
+run 2026-12-18T19:48:37Z  head 69f0eceb5f799a6bf89e8456221893a28ca9c035
+instrument docs/workspace/evidence/sc35-flyout-retry-2026-12-18/scripts/sc35-final-gates.py  sha256 8273011531ed  against merge base 9f9416433 over 25 footprint paths
+tally: 51 legs, 51 OK, 0 FAIL, of which 6 are planted controls that must read OK for a green verdict to mean anything
+the two figures the PR body quotes: the suite leg reads `# tests 14` against the declared count, and the ledger leg ends `sha 945aef20eec6` with bare LF 0, lone CR 0, `\r\r\n` 0.
+
+Why this gate exists beside SC-33's. SC-33's ledger rule compares the CRLF count to the LF count, which a
+double conversion satisfies — every line still ends CRLF while a lone CR hides inside it. That is how the
+splice tool put 109 lone CRs into a blob that passed. This gate counts lone CR on every footprint path and
+fails on one, and it runs that counting rule against a planted mixed file and a planted `\r\r\n` file first,
+so the green reading cannot be vacuous.
+
+One footprint path is deliberately not clean: the superseded pre-fix splice transcript, which is evidence of
+damage. It is exempted by name and bounded by the repair record — its bytes, CRLF, bare LF, lone CR, doubled
+CR and sha256 prefix must equal the figures `splice-repair-sc35.txt` prints for it, which is what the
+`superseded transcript matches the repair record` leg asserts.
+
+What is not re-run here, and why. The citation census instrument is not: this unit's appended region introduces
+no printed-page Help citation at all (a leg proves that count is 0, against a planted `p.113` control), so the
+census cannot move, and the checker's own folder plus `docs/reference` are outside this cone-sparse checkout.
+The heavy legs — the browser witness and the full client suite — run on Actions, which is where SC-34's
+flyout label was proven to clear.
+
+--- transcript ---
+control: the line-ending rule sees a bare LF               OK bare LF 1, lone CR 1 on a planted mixed file
+control: census() convicts a doubled CR that `crlf == lf` frees OK bytes 8, CRLF 2, LF total 2, bare LF 0 — SC-33's rule reads those as equal — while lone CR reads 2
+control: census() clears a genuinely single-converted file OK bytes 6, CRLF 2, lone CR 0: the rule is not simply always-red
+footprint is non-empty and split docs/product              OK 25 paths over merge base 9f9416433
+line endings apps/web/e2e/nav-flyout.test.mjs              OK bytes 15921, CRLF 329, bare LF 0, lone CR 0, NUL 0
+line endings apps/web/e2e/preview-e2e.mjs                  OK bytes 453982, CRLF 9243, bare LF 0, lone CR 0, NUL 0
+line endings apps/web/package.json                         OK bytes 1767, CRLF 29, bare LF 0, lone CR 0, NUL 0
+line endings docs/audit/fix-log-scenario.md                OK bytes 257435, CRLF 2639, bare LF 0, lone CR 0, NUL 0
+line endings docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/fixlog-sc33-entry.md OK bytes 11440, CRLF 108, bare LF 0, lone CR 0, NUL 0
+line endings docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/logs/fill-selftest.txt OK bytes 6281, CRLF 64, bare LF 0, lone CR 0, NUL 0
+line endings docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/logs/splice-repair-sc35.txt OK bytes 4712, CRLF 61, bare LF 0, lone CR 0, NUL 0
+superseded transcript matches the repair record splice-selftest-sc35.txt OK record 809/10/0/4/4/1b6348e155be / file 809/10/0/4/4/1b6348e155be
+line endings docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/scripts/fill-sc33-row.py OK bytes 38024, CRLF 647, bare LF 0, lone CR 0, NUL 0
+line endings docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/scripts/sc33-fixlog-splice.py OK bytes 12443, CRLF 232, bare LF 0, lone CR 0, NUL 0
+line endings docs/workspace/evidence/sc35-flyout-retry-2026-12-18/logs/carry-e7d5876f0.txt OK bytes 4440, CRLF 57, bare LF 0, lone CR 0, NUL 0
+line endings docs/workspace/evidence/sc35-flyout-retry-2026-12-18/logs/ci-web-50366488797.txt OK bytes 6674, CRLF 66, bare LF 0, lone CR 0, NUL 0
+line endings docs/workspace/evidence/sc35-flyout-retry-2026-12-18/logs/refresh-controls-sc35.txt OK bytes 3675, CRLF 44, bare LF 0, lone CR 0, NUL 0
+line endings docs/workspace/evidence/sc35-flyout-retry-2026-12-18/logs/static-gates-0d0e9ae51.txt OK bytes 6858, CRLF 66, bare LF 0, lone CR 0, NUL 0
+line endings docs/workspace/evidence/sc35-flyout-retry-2026-12-18/logs/static-gates-16e1c9d16.txt OK bytes 7806, CRLF 73, bare LF 0, lone CR 0, NUL 0
+line endings docs/workspace/evidence/sc35-flyout-retry-2026-12-18/logs/static-gates-fe774f012.txt OK bytes 7158, CRLF 68, bare LF 0, lone CR 0, NUL 0
+line endings docs/workspace/evidence/sc35-flyout-retry-2026-12-18/mutant-control.txt OK bytes 4117, CRLF 64, bare LF 0, lone CR 0, NUL 0
+line endings docs/workspace/evidence/sc35-flyout-retry-2026-12-18/node26-verdict-drop.txt OK bytes 4688, CRLF 66, bare LF 0, lone CR 0, NUL 0
+line endings docs/workspace/evidence/sc35-flyout-retry-2026-12-18/scripts/build-sc35-records.py OK bytes 16260, CRLF 263, bare LF 0, lone CR 0, NUL 0
+line endings docs/workspace/evidence/sc35-flyout-retry-2026-12-18/scripts/carry-sc35-main.py OK bytes 7451, CRLF 135, bare LF 0, lone CR 0, NUL 0
+line endings docs/workspace/evidence/sc35-flyout-retry-2026-12-18/scripts/control-refresh-sc35.py OK bytes 3200, CRLF 53, bare LF 0, lone CR 0, NUL 0
+line endings docs/workspace/evidence/sc35-flyout-retry-2026-12-18/scripts/park-ci-web.py OK bytes 6008, CRLF 115, bare LF 0, lone CR 0, NUL 0
+line endings docs/workspace/evidence/sc35-flyout-retry-2026-12-18/scripts/refresh-sc35-ledger-figures.py OK bytes 9573, CRLF 164, bare LF 0, lone CR 0, NUL 0
+line endings docs/workspace/evidence/sc35-flyout-retry-2026-12-18/scripts/sc35-final-gates.py OK bytes 13039, CRLF 213, bare LF 0, lone CR 0, NUL 0
+line endings docs/workspace/evidence/sc35-flyout-retry-2026-12-18/suite-run.txt OK bytes 2431, CRLF 36, bare LF 0, lone CR 0, NUL 0
+node --check apps/web/e2e/preview-e2e.mjs                  OK clean
+node --check apps/web/e2e/nav-flyout.test.mjs              OK clean
+suite green and reported count equals declared             OK rc 0, # tests 14, # fail 0, declared 14
+ledger is CRLF-only                                        OK bytes 257435, CRLF 2639, bare LF 0, lone CR 0, `\r\r\n` 0, sha 945aef20eec6
+SC-35 header appears once                                  OK 1
+SC-34 landing sentence appears once, naming the real squash OK squash a98cbdb67 -> 1
+SC-33 row is in the ledger                                 OK header found
+the retired one-step text is not what the branch ships     OK the retry anchor is present
+control: the TODO rule convicts a planted placeholder      OK planted placeholder -> refused
+control: the TODO rule frees the sentence that names the defect OK the quoted defect -> accepted
+no placeholder TODO survives in the ledger                 OK 1 TODO token(s), 0 outside the defect sentence
+control: the cite rule sees a planted printed-page cite    OK planted p.113 -> counted
+the appended region introduces no printed-page citation    OK 0 cites in the 9677 chars after the SC-34 landing marker; SC-33 row starts at char 219632
+record in the tree, head inside HEAD: suite-run.txt        OK in tree True, names head 67c2d3edc ancestor of HEAD
+record in the tree, head inside HEAD: mutant-control.txt   OK in tree True, names head 67c2d3edc ancestor of HEAD
+record in the tree, head inside HEAD: node26-verdict-drop.txt OK in tree True, names head 67c2d3edc ancestor of HEAD
+record in the tree, head inside HEAD: carry-e7d5876f0.txt  OK in tree True, names head 93f293ccd ancestor of HEAD
+record in the tree, head inside HEAD: ci-web-50366488797.txt OK in tree True, names head e941a889a ancestor of HEAD
+record in the tree, head inside HEAD: carry-sc35-main.py   OK in tree True, names head -
+record in the tree, head inside HEAD: park-ci-web.py       OK in tree True, names head -
+record in the tree, head inside HEAD: splice-repair-sc35.txt OK in tree True, names head 67c2d3edc ancestor of HEAD
+record in the tree, head inside HEAD: fill-selftest.txt    OK in tree True, names head 5651069b3 ancestor of HEAD
+VERDICT: STATIC GATES PASS
+HEAD 69f0eceb5  merge-base 9f9416433  paths 25
