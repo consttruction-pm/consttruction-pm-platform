@@ -67,7 +67,10 @@ function assert(condition, message) {
 }
 
 function record(id, name, status, details = {}) {
-  scenarios.push({ id, name, status, at: new Date().toISOString(), ...details });
+  // The verdict is the recorder's own field, spread last: S6 returns the HTTP status it read,
+  // and `{ ...details }` in front of `status` used to let that 400 overwrite the pass, which
+  // made the report tally 5 of 7 while the console printed six PASSes.
+  scenarios.push({ id, name, at: new Date().toISOString(), ...details, status });
   log(`  ${status.toUpperCase()} ${id}. ${name}`);
 }
 
@@ -96,18 +99,34 @@ async function capture(page, name) {
 }
 
 async function openAdministration(page) {
-  const clicked = await page.evaluate(`(() => {
-    const buttons = [...document.querySelectorAll('[data-menu="administration"]')];
-    const button = buttons.find((entry) => entry.getClientRects().length > 0) ?? buttons[0];
-    if (!button) return false;
-    button.click();
-    return true;
+  // The workspace restores its open windows across a document reload, so after S5's reload the
+  // Administration window is already on screen and its first read is still in flight. Clicking
+  // the rail again while a mounted window is loading leaves the shell's fresh
+  // "Reading project administration…" placeholder painted and nothing to replace it
+  // (adm006-diag-mount-1.txt: htmlLen 152, mounted=true, tabs [] at +1 s, +3 s and +7 s;
+  // adm006-diag-reads-1.txt: the same window without the extra click paints fully by +8 s).
+  // So the window is raised only when nothing is mounted, which is the convention
+  // apps/web/e2e/tools005-summary-periods-v26.mjs:179 already documents, and the wait covers a
+  // cold read: 17 administration reads had returned 2 s after the reload and the last ones at
+  // ~2.3 s, so 60 s is headroom, not a lowered expectation.
+  const mounted = await page.evaluate(`(() => {
+    const host = document.querySelector("[data-administration-page]");
+    return Boolean(host && (host.querySelector("[data-admin-tab]") || host.querySelector("[data-admin-body]")));
   })()`);
-  assert(clicked, "the Administration menu button is missing from the served workspace");
+  if (!mounted) {
+    const clicked = await page.evaluate(`(() => {
+      const buttons = [...document.querySelectorAll('[data-menu="administration"]')];
+      const button = buttons.find((entry) => entry.getClientRects().length > 0) ?? buttons[0];
+      if (!button) return false;
+      button.click();
+      return true;
+    })()`);
+    assert(clicked, "the Administration menu button is missing from the served workspace");
+  }
   await page.waitFor(
     `Boolean(document.querySelector('[data-administration-page] [data-admin-tab="industry"]'))`,
     "administration Industry tab",
-    30000,
+    60000,
   );
   await sleep(400);
 }
@@ -171,7 +190,32 @@ async function chooseIndustry(page, value) {
   await sleep(300);
 }
 
+/**
+ * Submit the Industry tab's form and collect the notices the client painted.
+ *
+ * The notice is painted for a moment and then the host's own reload re-renders the
+ * workspace, so polling the DOM after the submit races the repaint and can miss it. The
+ * observer is installed before the submit and records every text the notice node ever
+ * held, which is what "the client reported the outcome" means in a served browser.
+ */
 async function saveIndustry(page) {
+  const armed = await page.evaluate(`(() => {
+    const root = document.querySelector("[data-administration-page]");
+    if (!root) return false;
+    window.__adm006Notices = [];
+    const record = () => {
+      const node = root.querySelector("[data-admin-notice]");
+      const text = (node?.textContent ?? "").replace(/\\s+/g, " ").trim();
+      if (text && window.__adm006Notices[window.__adm006Notices.length - 1] !== text) {
+        window.__adm006Notices.push(text);
+      }
+    };
+    record();
+    window.__adm006Observer = new MutationObserver(record);
+    window.__adm006Observer.observe(document.body, { childList: true, subtree: true });
+    return true;
+  })()`);
+  assert(armed, "the Administration window is missing");
   const submitted = await page.evaluate(`(() => {
     const form = document.querySelector('[data-administration-page] [data-admin-preferences-form]');
     if (!form) return false;
@@ -182,9 +226,17 @@ async function saveIndustry(page) {
   await page.waitFor(
     `(() => { const n = document.querySelector('[data-administration-page] [data-admin-notice]'); return Boolean(n) && /saved|not saved/i.test(n.textContent || ""); })()`,
     "preferences save notice",
-    30000,
+    15000,
   );
-  await sleep(400);
+  await page.waitFor(`(() => {
+    const body = document.querySelector('[data-administration-page] [data-admin-body]');
+    return Boolean(body) && Boolean(body.querySelector('[data-admin-preferences-form]'));
+  })()`, "repainted preferences form", 30000);
+  await sleep(500);
+  return page.evaluate(`(() => {
+    window.__adm006Observer?.disconnect();
+    return window.__adm006Notices ?? [];
+  })()`);
 }
 
 /** The stored row as the server answers it, read on the page's own session. */
@@ -380,9 +432,11 @@ async function main() {
       const state = await page.evaluate(industryState);
       assert(state.meta.includes(`Revision ${revisionBefore}`), `revision line: ${state.meta}`);
       const writesBefore = preferencesWrites.filter((call) => call.method === "PUT").length;
-      await saveIndustry(page);
-      const savedState = await page.evaluate(industryState);
-      assert(/Preferences saved\./.test(savedState.notice), `notice: ${savedState.notice}`);
+      const notices = await saveIndustry(page);
+      assert(
+        notices.some((text) => /Preferences saved\./.test(text)),
+        `notices painted after the write: ${JSON.stringify(notices)}`,
+      );
       assert(
         preferencesWrites.filter((call) => call.method === "PUT").length === writesBefore + 1,
         `write count: ${JSON.stringify(preferencesWrites)}`,
@@ -393,7 +447,19 @@ async function main() {
       assert(row.body.industry_terminology === "budgeted", `derived terminology: ${row.body.industry_terminology}`);
       assert(row.body.industry_startup_window === "projects", `derived window: ${row.body.industry_startup_window}`);
       assert(Number(row.body.revision) === revisionBefore + 1, `revision: ${row.body.revision}`);
+      // The host drops its cached default-duration read on any preferences write, which
+      // re-renders the workspace and remounts this window: the administrator has to land
+      // back on the tab they were on, because ch. 12 printed p. 9 keeps them in the dialog.
+      await sleep(1500);
       const shown = await page.evaluate(industryState);
+      assert(
+        shown.activeTab === "industry",
+        `the save moved the dialog off the Industry tab: ${JSON.stringify({
+          activeTab: shown.activeTab,
+          tabs: shown.tabs.map((tab) => tab.key),
+          meta: shown.meta,
+        })}`,
+      );
       assert(
         /Stored industry: utilities_oil_gas . terminology budgeted . startup window projects/.test(shown.current),
         `stored line after save: ${shown.current}`,
@@ -404,6 +470,8 @@ async function main() {
         revisionBefore,
         revisionAfter: Number(row.body.revision),
         stored: row.body,
+        noticesPainted: notices,
+        activeTabAfterSave: shown.activeTab,
         currentLine: shown.current,
       };
     });
@@ -433,7 +501,7 @@ async function main() {
     });
 
     await scenario("S6", "the server refuses a choice outside the printed four and keeps the row", async () => {
-      const refused = await page.evaluate(`(async () => {
+      const refusedRecord = await page.evaluate(`(async () => {
         const base = ${JSON.stringify(`/api/projects/${PROJECT}/administration/preferences`)};
         const row = await fetch(base).then((response) => response.json());
         const response = await fetch(base, {
@@ -453,9 +521,12 @@ async function main() {
         });
         const body = await response.json();
         const after = await fetch(base).then((entry) => entry.json());
-        return { status: response.status, code: body?.error?.code ?? null, kept: after.industry_type, revision: after.revision };
+        // The refusal envelope carries the code at the top level, the same shape
+        // tests/test_admin_general_options_v26.py:1577 asserts on.
+        return { refusal: { httpStatus: response.status, code: body?.code ?? body?.error?.code ?? null, kept: after.industry_type, revision: after.revision } };
       })()`, { awaitPromise: true });
-      assert(refused.status >= 400, `a bogus industry was accepted: ${JSON.stringify(refused)}`);
+      const refused = refusedRecord.refusal;
+      assert(refused.httpStatus >= 400, `a bogus industry was accepted: ${JSON.stringify(refused)}`);
       assert(refused.code === "INVALID_ADMIN_INDUSTRY_TYPE", `refusal code: ${JSON.stringify(refused)}`);
       assert(refused.kept === "utilities_oil_gas", `the refusal changed the row: ${JSON.stringify(refused)}`);
       // An unknown key still reads back into the tab as the stored value rather than as a blank,
