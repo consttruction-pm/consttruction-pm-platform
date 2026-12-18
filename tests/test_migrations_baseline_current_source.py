@@ -132,7 +132,8 @@ def test_the_step_holds_its_slot_in_a_contiguous_registry() -> None:
         "summary-baseline-register",
         "field-operation-register",
         "change-claim-register",
-        "procurement-register"
+        "procurement-register",
+        "project-checker-register",
     ]
     # Step 46 creates the registers this step widens, so the order is load-bearing: an ALTER
     # against a relation no earlier step made would fail the whole converge on a fresh database.
@@ -213,10 +214,18 @@ def test_a_database_recorded_through_the_summary_register_applies_the_widening_a
     report = apply_migrations(connection)  # type: ignore[arg-type]
 
     # 58 is this unit's widening, 59 the summary baseline register, 60 the field-operation register and 61 the
-    # change-claim register and 62 the procurement register; all five are pending on a boot
+    # change-claim register, 62 the procurement register and 63 the Project Checker register; all six
+    # are pending on a boot
     # recorded through step 57, and the order is the point — step 59's table needs nothing from 58,
     # but a boot that skipped either would leave the summarize command half-mounted.
-    assert [step["version"] for step in report.applied] == [_STEP_VERSION, 59, 60, 61, 62]
+    assert [step["version"] for step in report.applied] == [
+        _STEP_VERSION,
+        59,
+        60,
+        61,
+        62,
+        63,
+    ]
     assert not report.failed, [entry["signature"] for entry in report.failed]
     assert report.drift is None, report.drift
     sql = connection.statements()
@@ -235,7 +244,7 @@ def test_an_applied_step_is_never_re_run() -> None:
 
 
 def test_the_steps_after_the_summary_register_are_named() -> None:
-    """Names, not counts: the five entries after step 57 are this widening, the baseline register, the field-operation register, the change-claim register and the procurement register."""
+    """Names, not counts: the six entries after step 57 are this widening, the baseline register, the field-operation register, the change-claim register, the procurement register and the Project Checker register."""
     tail = [entry.name for entry in PRODUCTION_STEPS if entry.version > 57]
     assert tail == [
         _STEP_NAME,
@@ -243,6 +252,7 @@ def test_the_steps_after_the_summary_register_are_named() -> None:
         "field-operation-register",
         "change-claim-register",
         "procurement-register",
+        "project-checker-register",
     ]
 
 

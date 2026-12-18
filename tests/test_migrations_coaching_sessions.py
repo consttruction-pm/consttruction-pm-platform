@@ -190,9 +190,20 @@ def test_a_database_recorded_through_step_53_applies_the_coaching_step_and_what_
     report = apply_migrations(connection)  # type: ignore[arg-type]
 
     # Steps 55 (#2481's summarize store registers), 56 and 57 (this unit's periods cell and summary
-    # register), and 58 (the baseline current-project source), and 59 (the summary baseline register), 60 (the field-operation register) and 61 (the change-claim register) and 62 (the procurement register) are pending on the same boot, so the claim here is that the coaching register arrives first
+    # register), and 58 (the baseline current-project source), and 59 (the summary baseline register), 60 (the field-operation register) and 61 (the change-claim register) and 62 (the procurement register) and 63 (the Project Checker register) are pending on the same boot, so the claim here is that the coaching register arrives first
     # and arrives once.
-    assert [step["version"] for step in report.applied] == [54, 55, 56, 57, 58, 59, 60, 61, 62]
+    assert [step["version"] for step in report.applied] == [
+        54,
+        55,
+        56,
+        57,
+        58,
+        59,
+        60,
+        61,
+        62,
+        63,
+    ]
     assert [step["name"] for step in report.applied] == [
         _STEP_NAME,
         "summarize-store-registers",
@@ -203,6 +214,7 @@ def test_a_database_recorded_through_step_53_applies_the_coaching_step_and_what_
         "field-operation-register",
         "change-claim-register",
         "procurement-register",
+        "project-checker-register",
     ]
     assert not report.failed
     assert report.drift is None, report.drift
