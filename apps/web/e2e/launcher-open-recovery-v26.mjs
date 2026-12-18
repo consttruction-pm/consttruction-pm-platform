@@ -142,9 +142,15 @@ function poisonSource(projectId) {
     window.__cb46Poisoned = true;
     const path = ${JSON.stringify(`/api/projects/${projectId}/open`)};
     window.__cb46Refusals = window.__cb46Refusals || [];
+    window.__cb46Seen = window.__cb46Seen || [];
     const original = window.fetch.bind(window);
     window.fetch = (input, init) => {
-      const requested = typeof input === "string" ? input : ((input && input.url) || "");
+      // session-api.ts calls fetch(new URL(path, baseUrl), …). A URL object exposes .href and a Request
+      // exposes .url; reading only .url silently matches nothing, which is what made the first hosted
+      // runs of this witness inject no fault at all.
+      const requested = typeof input === "string"
+        ? input
+        : ((input && (input.href || input.url)) || String(input ?? ""));
       if (requested.includes(path)) {
         window.__cb46Refusals.push({ url: requested, method: (init && init.method) || "GET" });
         return Promise.resolve(new Response(JSON.stringify({
@@ -153,6 +159,10 @@ function poisonSource(projectId) {
           message_key: "error.project.not_available",
           available_actions: ["retry"],
         }), { status: 503, headers: { "content-type": "application/json" } }));
+      }
+      if (requested.includes("/api/")) {
+        window.__cb46Seen.push(((init && init.method) || "GET") + " " + requested);
+        if (window.__cb46Seen.length > 40) window.__cb46Seen.shift();
       }
       return original(input, init);
     };
@@ -220,7 +230,8 @@ async function main() {
     const refusedAtClick = await page.evaluate('window.__cb46Refusals ? window.__cb46Refusals.length : 0');
     assert(
       refusedAtClick > 0,
-      `no open request for ${target} was refused, so the failure under test never happened (url ${afterFailure.url}, mounted ${afterFailure.mounted})`,
+      `no open request for ${target} was refused, so the failure under test never happened `
+      + `(url ${afterFailure.url}, mounted ${afterFailure.mounted}, api calls seen ${JSON.stringify(await page.evaluate('window.__cb46Seen || []')).slice(0, 400)})`,
     );
     assert(afterFailure.errorPage && !afterFailure.mounted, `the refused project reported no error page (url ${afterFailure.url}, mounted ${afterFailure.mounted})`);
     assert(afterFailure.actions.length >= 1, "the error page offers no way forward");
