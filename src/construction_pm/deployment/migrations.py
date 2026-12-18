@@ -60,6 +60,14 @@ from dataclasses import dataclass, field
 from typing import Any, Callable, Iterable, Iterator, Mapping
 
 LEDGER_TABLE = "cubi_schema_migration"
+# Where an operator's acknowledgement of a proven-benign drift finding is kept. The ledger itself is never
+# edited: `step_revision` records what a database actually applied, and rewriting it to quiet a report
+# would destroy the only evidence of what happened. This table adds a second, appendable statement beside it.
+SETTLEMENT_TABLE = "cubi_drift_settlement"
+# Only the kinds a boot can prove benign without an owner's judgement are settleable. `checksum` and `body`
+# mean the recorded identity or the source moved under a row that says it applied: that is an investigation,
+# not an acknowledgement, and it stays in its bucket whatever an operator thinks of it.
+SETTLEABLE_KINDS = frozenset({"revision"})
 DRIFT_POLICY_ENV = "CUBI_SCHEMA_DRIFT_POLICY"
 DRIFT_POLICIES = frozenset({"report", "fail"})
 # How many per-step entries a summary may name before it switches to a count alone. A cold
@@ -1813,6 +1821,50 @@ def _initialize_project_checker_register(connection: Any) -> None:
     )
 
 
+def _initialize_drift_settlement_register(connection: Any) -> None:
+    """Give a deployed database somewhere to record that a drift finding has been looked at.
+
+    Production has been answering the same entry for days. Step 5 `project-lifecycle` sits in
+    ``drift.revision`` with ``recorded_revision`` 1 against ``registry_revision`` 2 and ``recorded_checksum``
+    ``fd930754ba53`` matching ``_step_checksum_at(step, 1)``, which is the benign shape: the step was not
+    renamed or rewritten, an additive change rode onto it. The boot proves that and then reports the finding
+    on every single start, because ``step_revision`` is written only in the INSERT and nothing anywhere
+    updates it -- so the entry is permanent by construction, and four separate readiness reads today say so
+    (07:20:15Z, 14:04:15Z, 14:48:22Z, 16:20:30Z). Row 66 made that permanent entry name its objects, and the
+    live answer came back ``manifest_unrecorded`` with ``manifest_rows`` 2: correct, and now the reader has
+    two unanswerable questions beside it. Is this finding the old one everybody gave up on, or a step that
+    was bumped yesterday? And has anybody looked at it? Nothing in the served body can say, because there is
+    nowhere to say it.
+
+    This step puts that nowhere somewhere: one row per (version, kind) an operator has examined, bound to the
+    exact registry revision and checksum the acknowledgement was made against. Binding is what keeps the
+    mechanism honest -- a registry that moves again stops matching the stored row, and the finding reappears
+    unaccompanied rather than being silenced forever. Nothing here edits the ledger, and nothing here decides
+    a status: the buckets keep every entry they hold today, so ``CUBI_SCHEMA_DRIFT_POLICY=fail`` still fails
+    on a settled finding exactly as it did before. A settlement is an annotation a witness can read, not a
+    way to make a finding disappear.
+
+    The table names who acknowledged and when, so it receives the step-16 direct-API lock every later table
+    gets, and ``settled_by`` is validated on the way in and gated on the way out: the readiness route that
+    echoes these rows is unauthenticated, and a free-text column would otherwise be a channel onto it.
+    """
+
+    connection.execute(
+        f"""CREATE TABLE IF NOT EXISTS {SETTLEMENT_TABLE} (
+            version INTEGER NOT NULL,
+            kind TEXT NOT NULL,
+            recorded_revision INTEGER,
+            registry_revision INTEGER,
+            registry_checksum TEXT,
+            settled_by TEXT NOT NULL,
+            settled_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+            note TEXT,
+            PRIMARY KEY (version, kind)
+        )"""
+    )
+    _harden_tables(connection, (SETTLEMENT_TABLE,))
+
+
 PRODUCTION_STEPS: tuple[MigrationStep, ...] = (
     MigrationStep(1, "identity", 1, _initialize_identity),
     MigrationStep(2, "global-administration", 1, _initialize_global_administration),
@@ -2006,6 +2058,12 @@ PRODUCTION_STEPS: tuple[MigrationStep, ...] = (
         "project-checker-register",
         1,
         _initialize_project_checker_register,
+    ),
+    MigrationStep(
+        64,
+        "drift-settlement-register",
+        1,
+        _initialize_drift_settlement_register,
     ),
 )
 
@@ -2422,6 +2480,22 @@ def _failure_facts(connection: Any, exc: BaseException, *, cap: int = FAILURE_OB
     }
 
 
+def _manifest_span(manifests: Mapping[int, Mapping[str, str]]) -> dict[str, int | None]:
+    """How far back attribution can reach: the oldest and newest ledger row that carries a map.
+
+    ``manifest_rows`` alone invites the wrong reading. Production answers ``manifest_rows: 2`` for the step 5
+    finding, which sounds like two relations were examined; what it means is that two of sixty-two rows carry
+    a ``structure_manifest`` at all, so every step below the oldest of them is unnameable by construction and
+    always will be. Beside ``manifest_first`` that number says the thing the reader actually needs: this
+    finding sits outside the recorded history, and ``manifest_unrecorded`` is the correct answer rather than
+    a shortfall. Both come out of the maps already in memory, so this costs no read.
+    """
+
+    if not manifests:
+        return {"manifest_first": None, "manifest_last": None}
+    return {"manifest_first": min(manifests), "manifest_last": max(manifests)}
+
+
 def _drift_object_facts(
     manifests: Mapping[int, Mapping[str, str]],
     live: Mapping[str, str],
@@ -2453,7 +2527,11 @@ def _drift_object_facts(
 
     own = manifests.get(version)
     if not own:
-        return {"objects_status": "manifest_unrecorded", "manifest_rows": len(manifests)}
+        return {
+            "objects_status": "manifest_unrecorded",
+            "manifest_rows": len(manifests),
+            **_manifest_span(manifests),
+        }
     if not live:
         # Comparing a recorded map against an empty live shape would report every recorded relation as
         # lost, which is a verdict about the read rather than about the schema. The digests come from the
@@ -2463,6 +2541,7 @@ def _drift_object_facts(
             "objects_status": "schema_unreadable",
             "manifest_rows": len(manifests),
             "manifest_tables": len(own),
+            **_manifest_span(manifests),
         }
     below = [other for lower, other in manifests.items() if lower < version]
     owned = sorted(table for table in own if all(table not in other for other in below))
@@ -2490,6 +2569,7 @@ def _drift_object_facts(
         "objects_status": "named",
         "manifest_rows": len(manifests),
         "manifest_tables": len(own),
+        **_manifest_span(manifests),
         "owned": owned_kept,
         "owned_more": owned_more,
         "lost": lost_kept,
@@ -2531,6 +2611,157 @@ def _attribute_drift_steps(
             record.update(_drift_object_facts(manifests, live, int(record["version"]), cap=cap))
             stamped += 1
     return stamped
+
+
+_SETTLED_BY = re.compile(r"\A[A-Za-z0-9][A-Za-z0-9._@+-]{0,63}\Z")
+_TIMESTAMP_HEAD = re.compile(r"\A\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\Z")
+
+
+def _settlement_stamp(value: Any) -> str:
+    """``settled_at`` as a timestamp an unauthenticated body may carry, or ``"unknown"``.
+
+    The column is filled by the server, so what comes back depends on the driver: a datetime in production,
+    whatever a fixture chose to store. Anything that does not look like a timestamp is reported as unknown
+    rather than echoed, because the alternative is letting a free-text column set the shape of a readiness
+    field. The offset is dropped deliberately: the body needs to say when an ack was made, not to be a clock.
+    """
+
+    iso = value.isoformat() if hasattr(value, "isoformat") else str(value or "")
+    head = iso.replace("T", " ")[:19]
+    if _TIMESTAMP_HEAD.match(head):
+        return head.replace(" ", "T") + "Z"
+    return "unknown"
+
+
+def _drift_settlements(connection: Any) -> dict[tuple[int, str], dict[str, object]]:
+    """Every acknowledgement the register holds, keyed by ``(version, kind)``.
+
+    A database that has not run step 64 raises on this read, and the caller treats that as "nothing has been
+    acknowledged anywhere" rather than as a fault: the register arrives under a version, so on the boot that
+    applies it there is genuinely no history to show.
+    """
+
+    rows = connection.execute(
+        f"SELECT version, kind, recorded_revision, registry_revision, registry_checksum, "
+        f"settled_by, settled_at FROM {SETTLEMENT_TABLE}"
+    ).fetchall()
+    found: dict[tuple[int, str], dict[str, object]] = {}
+    for row in rows:
+        try:
+            key = (int(row[0]), str(row[1]))
+        except (TypeError, ValueError):
+            continue
+        found[key] = {
+            "recorded_revision": None if row[2] is None else int(row[2]),
+            "registry_revision": None if row[3] is None else int(row[3]),
+            "registry_checksum": "" if row[4] is None else str(row[4])[:12],
+            "settled_by": str(row[5] or ""),
+            "settled_at": _settlement_stamp(row[6]),
+        }
+    return found
+
+
+def _annotate_drift_settlements(
+    entries: list[dict[str, object]],
+    settlements: Mapping[tuple[int, str], Mapping[str, object]] | None,
+) -> int:
+    """Say, for each revision finding, whether an operator has looked at it; return how many have not.
+
+    Nothing is moved, dropped or renamed here: ``drift.revision`` keeps every entry the boot built, so the
+    policy decision at the end of :func:`apply_migrations` reads exactly the list it reads today. What arrives
+    beside an entry is the annotation, and it is worth three precision points.
+
+    A settlement binds to the registry state it was made against, so a step whose revision or checksum moved
+    again reports ``settled: false`` with ``settled_stale: true`` -- the acknowledgement stays visible as
+    history while refusing to cover the new finding. ``settled_at`` is a timestamp or ``"unknown"``, never a
+    stored string. And ``settled_by`` passes the actor gate on the way out as well as on the way in, because
+    the column is writable by raw SQL and this body is served without authentication; a name the gate refuses
+    leaves the fact of the acknowledgement and withholds only the name.
+    """
+
+    open_findings = 0
+    for record in entries:
+        try:
+            version = int(record["version"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        fact = (settlements or {}).get((version, "revision"))
+        if fact is None:
+            record["settled"] = False
+            open_findings += 1
+            continue
+        if fact.get("registry_revision") != record.get("registry_revision") or str(
+            fact.get("registry_checksum") or ""
+        ) != str(record.get("registry_checksum") or ""):
+            record["settled"] = False
+            record["settled_stale"] = True
+            open_findings += 1
+            continue
+        record["settled"] = True
+        record["settled_at"] = str(fact.get("settled_at") or "unknown")
+        who = str(fact.get("settled_by") or "")
+        if _SETTLED_BY.match(who):
+            record["settled_by"] = who
+        else:
+            record["settlement_name_withheld"] = True
+    return open_findings
+
+
+def record_drift_settlement(
+    connection: Any,
+    *,
+    version: int,
+    kind: str,
+    settled_by: str,
+    note: str | None = None,
+    steps: Iterable[MigrationStep] | None = None,
+) -> dict[str, object]:
+    """Write one operator's acknowledgement of a proven-benign drift finding, or refuse and say why.
+
+    The refusal cases are the point of the function. It recomputes the finding from the ledger and the
+    registry in front of it rather than trusting the caller's reading, and applies the same benign rule the
+    boot uses: same name, a recorded revision strictly older than the registry's, and a recorded checksum
+    equal to what this step's identity would carry at that revision. A renamed step, a step whose body moved,
+    or a database recorded at a later revision than the code all fall outside that rule, and none of them is
+    allowed to acquire a row that makes it look examined -- an acknowledgement is a witness statement, not a
+    mute button. A kind outside ``SETTLEABLE_KINDS`` is refused before anything is read.
+    """
+
+    if kind not in SETTLEABLE_KINDS:
+        raise MigrationError("DRIFT_KIND_NOT_SETTLEABLE", detail=str(kind)[:40])
+    who = str(settled_by or "").strip()
+    if not _SETTLED_BY.match(who):
+        raise MigrationError("SETTLEMENT_ACTOR_INVALID")
+    step = next((s for s in tuple(steps if steps is not None else PRODUCTION_STEPS)
+                 if s.version == version), None)
+    if step is None:
+        raise MigrationError("DRIFT_NOT_SETTLEABLE", detail="step-unknown")
+    row = next((r for r in _ledger_rows(connection) if r.version == version), None)
+    if row is None:
+        raise MigrationError("DRIFT_NOT_SETTLEABLE", detail="row-unrecorded")
+    if row.name != step.name:
+        raise MigrationError("DRIFT_NOT_SETTLEABLE", detail="step-renamed")
+    if row.revision is None or step.revision <= row.revision:
+        raise MigrationError("DRIFT_NOT_SETTLEABLE", detail="revision-not-older")
+    if row.checksum != _step_checksum_at(step, row.revision):
+        raise MigrationError("DRIFT_NOT_SETTLEABLE", detail="identity-changed")
+    text = str(note).strip()[:140] if note is not None else None
+    connection.execute(
+        f"INSERT INTO {SETTLEMENT_TABLE} (version, kind, recorded_revision, registry_revision, "
+        f"registry_checksum, settled_by, note) VALUES (%s, %s, %s, %s, %s, %s, %s) "
+        f"ON CONFLICT (version, kind) DO UPDATE SET recorded_revision=EXCLUDED.recorded_revision, "
+        f"registry_revision=EXCLUDED.registry_revision, registry_checksum=EXCLUDED.registry_checksum, "
+        f"settled_by=EXCLUDED.settled_by, settled_at=now(), note=EXCLUDED.note",
+        (version, kind, row.revision, step.revision, step.checksum, who, text),
+    )
+    return {
+        "version": version,
+        "kind": kind,
+        "recorded_revision": row.revision,
+        "registry_revision": step.revision,
+        "registry_checksum": step.checksum[:12],
+        "settled_by": who,
+    }
 
 
 def _drift_policy() -> str:
@@ -2784,6 +3015,20 @@ def apply_migrations(
             drift_manifests, (checksum_drift, revision_drift, body_drift), table_digests
         )
 
+    revision_open = 0
+    settlement_facts: Mapping[tuple[int, str], Mapping[str, object]] | None = None
+    if revision_drift:
+        # Read only when there is a revision finding to annotate, for the same reason the manifests are: a
+        # healthy boot pays nothing for an explanation nobody needs. A database that has not reached step 64
+        # raises here, and the annotation reads that as "nothing anywhere has been acknowledged" while the
+        # flag says the absence came from the read. No entry moves between buckets, so the policy decision
+        # below still reads the list it read before this unit existed.
+        try:
+            settlement_facts = _drift_settlements(connection)
+        except Exception:
+            settlement_facts = None
+        revision_open = _annotate_drift_settlements(revision_drift, settlement_facts)
+
     policy = (drift_policy or _drift_policy()).strip().lower()
     if policy not in DRIFT_POLICIES:
         policy = "report"
@@ -2795,6 +3040,8 @@ def apply_migrations(
             "revision": revision_drift,
             "body": body_drift,
             "structural": structural_drift,
+            "revision_open": revision_open,
+            "settlements_unreadable": bool(revision_drift) and settlement_facts is None,
             "recorded_hash": (previous_hash or "")[:16],
             "current_hash": schema_hash[:16],
         }

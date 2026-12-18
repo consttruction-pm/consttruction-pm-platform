@@ -437,10 +437,17 @@ def test_the_pure_reader_takes_no_connection_and_holds_its_own_truths() -> None:
     assert "objects" not in facts  # the failure-side key is not reused or mimicked here
     assert facts["owned"] == ["cubi_leave"]
     assert _drift_object_facts({}, _LIVE, 3) == {"objects_status": "manifest_unrecorded",
-                                                "manifest_rows": 0}
+                                                 "manifest_rows": 0, "manifest_first": None,
+                                                 "manifest_last": None}
     assert _drift_object_facts(manifests, {}, 3)["objects_status"] == "schema_unreadable"
     # A version with no recorded map at all behaves like a row that predates the column.
-    assert _drift_object_facts(manifests, _LIVE, 9)["objects_status"] == "manifest_unrecorded"
+    unrecorded = _drift_object_facts(manifests, _LIVE, 9)
+    assert unrecorded["objects_status"] == "manifest_unrecorded"
+    # The span is what makes `manifest_unrecorded` readable: production answers two mapped rows out of
+    # sixty-two, and without the oldest one the reader cannot tell "nothing was examined" from "this step
+    # predates every map there is". Same memory, no extra read.
+    assert unrecorded["manifest_first"] == min(_MAPS) and unrecorded["manifest_last"] == max(_MAPS)
+    assert unrecorded["manifest_first"] <= 9 <= unrecorded["manifest_last"] or 9 not in manifests
 
 
 def test_the_attribution_survives_a_body_that_json_cannot_read() -> None:
