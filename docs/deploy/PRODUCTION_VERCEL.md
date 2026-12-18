@@ -106,8 +106,9 @@ without ever faking a session or serving workspace HTML.
 The runtime owns a versioned migration registry in
 `src/construction_pm/deployment/migrations.py`, recorded in the
 `cubi_schema_migration` ledger (version, name, per-step checksum, step revision,
-`applied_at`, duration, runtime version, structural fingerprint and - since
-`f7aa8d4d4` - the step body hash). On the first request
+`applied_at`, duration, runtime version, structural fingerprint, - since
+`f7aa8d4d4` - the step body hash, and - since the 2026-12-18 unit below - a per-table structure
+manifest). On the first request
 `initialize_production_schema` applies every pending step and the caller commits
 (`production_runtime.py:605` acquires the pooled connection with
 `autocommit=False`; `_initialize` commits after the report returns). Each step is
@@ -152,9 +153,14 @@ so a probe of `/api/health/ready` migrates too.
   Unknown future ledger versions fail closed with `MIGRATION_HISTORY_UNKNOWN`.
 - Checksum, revision, body or structural drift is reported; readiness exposes
   `schema.version`, `schema.tables` and `schema.drift`, whose `body` list is the
-  body-hash category (:1838-1847). The default policy is `report`; `fail` stops
+  body-hash category (:2024-2031). A structural divergence now also carries
+  `structural_diff` (:2122) with the `added`, `removed` and `changed` table names computed by
+  `_structure_difference` (:1795) against the per-table digests recorded in the ledger's
+  `structure_manifest` column, or `status: manifest_unrecorded` when that row has no readable map.
+  The whole-schema hash remains the sole authority for whether there is drift: a map can explain a
+  divergence, never manufacture one. The default policy is `report`; `fail` stops
   readiness once a mismatch is confirmed, naming the first category in the order
-  checksum, revision, body, structure (:1862-1874).
+  checksum, revision, body, structure (:2139-2150).
 - On a fresh empty schema the result is 52 steps and 154 tables, with the ledger
   holding one row per step and a body hash on every row, and a second boot applying
   zero steps with every `applied_at` and `duration_ms` unchanged
@@ -6639,3 +6645,44 @@ Of the 4 cross-day window headings in main before this one, the newest is `2026-
 ending 2026-12-17 10:47Z; this row opens 21:43Z. main's 6,458 lines are all still present in order,
 the additions are 171 non-blank lines and they all sit in this one new row 62, and the committed
 blob measures 6,641 LF lines and 575,670 bytes over 62 `## ` rows
+
+## 2026-12-18 — a structural finding gains object names: the ledger records a per-table digest map
+
+**The defect this closes.** Row 59's boundary still reads true: `apply_migrations` compared the live
+fingerprint against the newest `structure_hash` and reported a divergence as `drift.structural =
+["structure"]` with `recorded_hash` and `current_hash` and nothing else. That is why the standing
+cold-boot gap - production's `421eb7f3d904642b` against `0bf5edcddbf59896` from a full registry boot at
+the same 156-table count - could not be closed from a read. The body never said which object moved, and
+the one instrument that could answer was a database console, which the safety rule forbids.
+
+**The change.** `schema_structure` (migrations.py:1711) now returns the hash, the table count and a
+per-table digest from the same single `information_schema.columns` read, and `schema_fingerprint` keeps
+the two-value form every existing caller unpacks. The ledger gains a nullable `structure_manifest`
+column, present in the `CREATE` and issued as a fourth idempotent `ADD COLUMN IF NOT EXISTS` widening at
+:1844, holding a compact sorted JSON map. An applied step stamps hash and map in one `UPDATE` (:2093);
+a boot that finds nothing changed and no map on its baseline row writes the map once (:2103) and then
+stops; a confirmed divergence additionally carries `drift.structural_diff` (:2122) with a `status` and
+the sorted `added`, `removed` and `changed` table names, or `status: manifest_unrecorded` when the
+recorded map is absent, NULL, empty or unreadable. The hash stays the sole authority for whether there
+is drift - the map explains a divergence, it never manufactures one, and a stale map beside an agreeing
+hash is left alone. No caller needed a change beyond the `schema.drift` mapping that readiness already
+forwards verbatim at `production_runtime.py:2456`.
+
+**Tests.** `tests/test_migrations_structural_diff.py` carries 11 cases and
+`tests/test_production_runtime_readiness_counters.py` gained the wiring case
+`test_a_structural_explanation_reaches_the_readiness_body_unchanged`: the two files run 19 passed. Eight
+planted defects - diff never attached, backfill disabled, a per-table digest that ignores its columns,
+the combined stamp without the map, an unrecorded map reported as an empty named diff, drift judged from
+the map instead of the hash, the widening renamed away, and a readiness body filtering the new key - each
+turned that run red, and both sources were byte-identical after every plant. Across the 18 unit files
+that read the ledger or the fingerprint: 106 passed, 8 skipped, every skip the same
+`CONSTRUCTION_PM_POSTGRES_DSN is not configured` gate (`test_migrations_ai_action_idempotency.py:261`,
+`test_migrations_identity_account_columns.py:272`, `test_migrations_summarize_store.py:342` and :376,
+`test_migrations_summary_register.py:229`, `test_summarize_postgres.py:520` three times) because this
+host runs no Postgres; the live integration shape is CI's to measure.
+
+**What this does not yet prove.** Production holds no manifest until this ships and one boot records it,
+so its first structural reading after the landing still says `manifest_unrecorded` if it diverges. From
+the boot after that, the divergence arrives named. That is the earliest point at which this register's
+oldest open item can be closed from a read with no console, and it needs no new instrument - only the
+next `/api/health/ready` on a build that contains this unit.
