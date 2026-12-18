@@ -368,14 +368,15 @@ def test_a_deployment_without_the_baseline_register_starts_answering_a_baseline_
 
         report = apply_migrations(connection)
 
-        # Steps 60 and 61 follow this register, so a boot rolled back to this version replays all
-        # three; the claim stays specific about which step emitted which relation.
-        assert [step["version"] for step in report.applied] == [_STEP_VERSION, 60, 61, 62]
+        # Steps 60 to 63 follow this register, so a boot rolled back to this version replays all
+        # four; the claim stays specific about which step emitted which relation.
+        assert [step["version"] for step in report.applied] == [_STEP_VERSION, 60, 61, 62, 63]
         assert [step["name"] for step in report.applied] == [
             _STEP_NAME,
             "field-operation-register",
             "change-claim-register",
             "procurement-register",
+            "project-checker-register",
         ]
         assert not report.failed, [entry["signature"] for entry in report.failed]
         assert report.drift is None, report.drift

@@ -351,7 +351,7 @@ def test_a_production_shaped_database_starts_answering_proposal_writes() -> None
 
         report = apply_migrations(connection)
 
-        assert [step["version"] for step in report.applied] == [52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62]
+        assert [step["version"] for step in report.applied] == [52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63]
         assert [step["name"] for step in report.applied] == _PENDING_NAMES
         assert not report.failed
         # Nothing about the recorded steps changed, so the boot that repairs the gap

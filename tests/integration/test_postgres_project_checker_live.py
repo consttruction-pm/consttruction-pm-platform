@@ -130,7 +130,8 @@ def test_the_deployment_converges_the_register() -> None:
             row[0]
             for row in connection.execute(
                 "SELECT column_name FROM information_schema.columns"
-                " WHERE table_name = 'project_checker_runs' ORDER BY ordinal_position"
+                " WHERE table_schema = current_schema()"
+                " AND table_name = 'project_checker_runs' ORDER BY ordinal_position"
             ).fetchall()
         ]
         # The run key leads, and the payload plus its digest travel together: the register verifies a
@@ -142,7 +143,8 @@ def test_the_deployment_converges_the_register() -> None:
             row[0]
             for row in connection.execute(
                 "SELECT column_name FROM information_schema.columns"
-                " WHERE table_name = 'project_checker_run_projects' ORDER BY ordinal_position"
+                " WHERE table_schema = current_schema()"
+                " AND table_name = 'project_checker_run_projects' ORDER BY ordinal_position"
             ).fetchall()
         ]
         assert child == ["tenant_id", "run_id", "project_id"], child
@@ -227,10 +229,6 @@ def test_a_deployed_run_answers_like_the_preview_engine_and_stays_readable() -> 
         _seed(connection)
 
         sqlite_connection.executescript(_SQLITE_FIXTURE)
-        sqlite_connection.execute(
-            "CREATE TABLE project_lifecycle_projects ("
-            " tenant_id TEXT NOT NULL, project_id TEXT NOT NULL, name TEXT NOT NULL)"
-        )
         _seed(sqlite_connection)
 
         # Same data, both engines, same findings. The one exception is BR-01's detail: it is an

@@ -307,9 +307,17 @@ def test_a_deployment_without_the_register_starts_answering_a_summarize_run() ->
 
         report = apply_migrations(connection)
 
-        # Steps 58 to 62 follow this register, so a boot rolled back to the periods cell replays all
-        # six; the claim stays specific about which step emitted which relation.
-        assert [step["version"] for step in report.applied] == [_STEP_VERSION, 58, 59, 60, 61, 62]
+        # Steps 58 to 63 follow this register, so a boot rolled back to the periods cell replays all
+        # seven; the claim stays specific about which step emitted which relation.
+        assert [step["version"] for step in report.applied] == [
+            _STEP_VERSION,
+            58,
+            59,
+            60,
+            61,
+            62,
+            63,
+        ]
         assert [step["name"] for step in report.applied] == [
             _STEP_NAME,
             "baseline-current-project-source",
@@ -317,6 +325,7 @@ def test_a_deployment_without_the_register_starts_answering_a_summarize_run() ->
             "field-operation-register",
             "change-claim-register",
             "procurement-register",
+            "project-checker-register",
         ]
         assert not report.failed, [entry["signature"] for entry in report.failed]
         assert report.drift is None, report.drift
