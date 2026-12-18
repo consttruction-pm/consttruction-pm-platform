@@ -18,10 +18,11 @@ from __future__ import annotations
 
 import re
 import sqlite3
+from datetime import datetime
 
 import pytest
 
-from construction_pm.project_checker import CHECKS
+from construction_pm.project_checker import CHECKS, build_report
 from construction_pm.project_checker_sql import (
     POSTGRES,
     SQLITE,
@@ -283,3 +284,74 @@ class _Rows:
 
     def fetchone(self):
         return self._rows[0] if self._rows else None
+
+
+def test_the_scanned_activity_count_asks_in_the_deployed_engine_binds() -> None:
+    """The 22 rules are rendered per engine; the one hand-built statement has to follow suit.
+
+    ``?`` is invisible to psycopg, which counts its own ``%s`` markers and refuses a query it sees as
+    carrying no placeholders, so the scanned-activity count -- written inline rather than as a
+    ``Check.sql`` -- was the last SQLite-only statement in a deployed run. This is the defect
+    ``tests/integration/test_postgres_project_checker_live.py`` measured on a real server on
+    2026-12-18; pinned here so it cannot return without a server to notice.
+    """
+
+    asked: list[tuple[str, tuple]] = []
+
+    class _Connection:
+        def execute(self, sql, params=()):  # noqa: ANN001
+            statement = " ".join(sql.split())
+            asked.append((statement, tuple(params)))
+            if "information_schema.tables" in statement:
+                return _Rows([("activity_master",)])
+            if "COUNT(*) FROM activity_master" in statement:
+                return _Rows([("3",)])
+            return _Rows([])
+
+    document = build_report(
+        _Connection(),
+        tenant_id="t-live",
+        project_ids=["p-1", "p-2"],
+        # No foreign-key rule reads ``activity_master`` alone, so the only statement this run is asked
+        # to answer about activities is the count -- the claim under test, not a rule's rendering.
+        groups=["foreign_key"],
+        generated_at=datetime(2026, 12, 18, 9, 0, 0),
+        dialect=POSTGRES,
+    )
+    assert document["totals"]["activities_scanned"] == 3, document["totals"]
+    assert [entry for entry in asked if "COUNT(*) FROM activity_master" in entry[0]] == [
+        (
+            "SELECT COUNT(*) FROM activity_master WHERE tenant_id = %s AND project_id IN (%s,%s)",
+            ("t-live", "p-1", "p-2"),
+        )
+    ], asked
+    for statement, _ in asked:
+        assert "?" not in statement, statement
+        assert not _BIND.search(statement), statement
+
+    # And the preview engine is still counted the way SQLite parses it.
+    connection = sqlite3.connect(":memory:")
+    try:
+        connection.execute(
+            "CREATE TABLE activity_master (tenant_id TEXT, project_id TEXT, activity_id TEXT)"
+        )
+        connection.executemany(
+            "INSERT INTO activity_master VALUES (?, ?, ?)",
+            [
+                ("t", "p-1", "a-1"),
+                ("t", "p-1", "a-2"),
+                ("t", "p-2", "a-3"),
+                ("t", "p-3", "a-4"),
+            ],
+        )
+        preview = build_report(
+            connection,
+            tenant_id="t",
+            project_ids=["p-1", "p-2"],
+            groups=["foreign_key"],
+            generated_at=datetime(2026, 12, 18, 9, 0, 0),
+            dialect=SQLITE,
+        )
+        assert preview["totals"]["activities_scanned"] == 3, preview["totals"]
+    finally:
+        connection.close()

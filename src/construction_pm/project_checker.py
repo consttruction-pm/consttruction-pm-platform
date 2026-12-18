@@ -61,7 +61,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Mapping, Sequence
 
-from .project_checker_sql import dialect_of, list_tables, render_statement
+from .project_checker_sql import SQLITE, dialect_of, list_tables, render_statement
 
 CONTRACT_VERSION = "cubi-project-checker.v1"
 
@@ -824,19 +824,25 @@ def build_report(
             "checks_not_run": sum(1 for result in results if result.status == "table_absent"),
             "checks_skipped": len(skipped),
             "violations": sum(result.violation_count for result in body),
-            "activities_scanned": _activity_count(conn, tenant_id, project_ids, tables),
+            "activities_scanned": _activity_count(conn, tenant_id, project_ids, tables, engine),
         },
     }
     document["digest"] = _digest(document)
     return document
 
 
-def _activity_count(conn: Any, tenant_id: str, project_ids: Sequence[str], tables: set[str]) -> int:
+def _activity_count(
+    conn: Any, tenant_id: str, project_ids: Sequence[str], tables: set[str], dialect: str
+) -> int:
     if "activity_master" not in tables:
         return 0
-    placeholders = ",".join("?" for _ in project_ids)
+    # ``?`` is invisible to psycopg, which counts its own ``%s`` markers and refuses the statement as
+    # having no placeholders at all, so the marker follows the engine the rest of the run speaks.
+    marker = "?" if dialect == SQLITE else "%s"
+    placeholders = ",".join(marker for _ in project_ids)
     row = conn.execute(
-        "SELECT COUNT(*) FROM activity_master WHERE tenant_id = ? AND project_id IN (" + placeholders + ")",
+        "SELECT COUNT(*) FROM activity_master WHERE tenant_id = " + marker
+        + " AND project_id IN (" + placeholders + ")",
         (tenant_id, *project_ids),
     ).fetchone()
     return int(row[0]) if row else 0

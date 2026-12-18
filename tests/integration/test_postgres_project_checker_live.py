@@ -286,6 +286,9 @@ def test_a_deployed_run_answers_like_the_preview_engine_and_stays_readable() -> 
         )
         assert answer["stored"] is True
         assert answer["totals"]["violations"] >= 3, answer["totals"]
+        # The scanned-activity count is the run's one hand-built statement, and it was the one that
+        # refused to plan: psycopg counts ``%s`` markers, so a ``?`` made it a zero-placeholder query.
+        assert answer["totals"]["activities_scanned"] == 1, answer["totals"]
         assert answer["totals"]["checks_not_run"] == len(_ABSENT_RULES), answer["totals"]
         assert answer["totals"]["checks_run"] == len(CHECKS) - len(_ABSENT_RULES)
         assert answer["register"]["actor_user_id"] == "u-live"
