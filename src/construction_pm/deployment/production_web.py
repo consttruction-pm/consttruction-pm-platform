@@ -32,6 +32,10 @@ from ..application.authorization import (
 from ..identity_session import (
     CSRF_COOKIE_NAME,
     CSRF_HEADER_NAME,
+    POLICY_OFF_PASSWORD_MAX_LENGTH,
+    POLICY_OFF_PASSWORD_MIN_LENGTH,
+    POLICY_ON_PASSWORD_MAX_LENGTH,
+    POLICY_ON_PASSWORD_MIN_LENGTH,
     SESSION_COOKIE_NAME,
     IdentityError,
     IdentityService,
@@ -389,6 +393,7 @@ class ProductionWebApp:
         readiness: Callable[[], Mapping[str, object]],
         ip_secret: str | None = None,
         oauth_enabled: bool = False,
+        password_policy: Callable[[str], bool] | None = None,
     ) -> None:
         if not _origin_is_acceptable(public_origin):
             raise ValueError("PUBLIC_ORIGIN_MUST_BE_HTTPS")
@@ -403,6 +408,12 @@ class ProductionWebApp:
         # no OAuth service keeps the flag off and gets a named refusal instead of
         # opening that branch.
         self.oauth_enabled = oauth_enabled
+        # Admin Preferences > Password Policy, read per tenant over the same
+        # preferences row the Administration window writes. Help makes the
+        # self-service rule depend on that checkbox (G57535-02 ch.2 printed page
+        # 84 of 93), so the account's own change judges the new password by it;
+        # a deployment that wires no store falls back to Help's marked default.
+        self.password_policy = password_policy
         # Use the identity secret the service actually verifies with; the
         # environment fallback only exists for callers that construct the
         # service directly.
@@ -499,6 +510,8 @@ class ProductionWebApp:
             return self._signup(environ)
         if path == "/api/session" and method == "DELETE":
             return self._logout(environ)
+        if path == "/api/account/password" and method == "GET":
+            return self._password_policy(environ)
         if path == "/api/account/password" and method == "POST":
             return self._change_password(environ)
         if path == OAUTH_METADATA_PATH or path.startswith(OAUTH_API_PREFIX):
@@ -669,6 +682,61 @@ class ProductionWebApp:
         return 204, headers, b""
 
     # -- API delegation ----------------------------------------------------
+    def _effective_password_policy(self, token: str) -> tuple[bool, str]:
+        """Help's checkbox, read for the tenant the live cookie proves.
+
+        Returns the flag and the name of the reading it came from. An unwired
+        store or an unreadable row falls back to the marked default Help prints
+        ("The Enable password policy checkbox is marked by default", ch.14
+        printed page 72), which is also the fail-closed reading
+        ``AdministrationAPI._password_policy_enabled`` already documents.
+        """
+        tenant_id = self.identity.tenant_of(token)
+        if self.password_policy is None or tenant_id is None:
+            return True, "help_default_marked"
+        try:
+            return bool(self.password_policy(tenant_id)), "admin_preferences"
+        except Exception:
+            return True, "help_default_marked"
+
+    def _password_policy(
+        self, environ: Mapping[str, Any]
+    ) -> tuple[int, list[tuple[str, str]], bytes]:
+        """The rule the account's own change will be judged by, for the Password tab.
+
+        Help puts the rules on a tip that depends on the database and its settings
+        (ch.2 printed page 84 of 93), so the dialog must show the rule that will
+        actually be applied rather than a guess typed into the client. A safe read:
+        it needs a live session and no CSRF token, and it returns no credential
+        material.
+        """
+        token = _cookie_values(environ).get(SESSION_COOKIE_NAME, "")
+        if not token or self.identity.tenant_of(token) is None:
+            return _json(401, {"code": "SESSION_REQUIRED"}, cache="no-store")
+        enabled, source = self._effective_password_policy(token)
+        return _json(
+            200,
+            {
+                "policy_enabled": enabled,
+                "source": source,
+                "case_sensitive": True,
+                "confirm_required": True,
+                "limits": {
+                    "min_length": (
+                        POLICY_ON_PASSWORD_MIN_LENGTH if enabled
+                        else POLICY_OFF_PASSWORD_MIN_LENGTH
+                    ),
+                    "max_length": (
+                        POLICY_ON_PASSWORD_MAX_LENGTH if enabled
+                        else POLICY_OFF_PASSWORD_MAX_LENGTH
+                    ),
+                    "requires_letter": enabled,
+                    "requires_digit": enabled,
+                },
+            },
+            cache="no-store",
+        )
+
     def _change_password(
         self, environ: Mapping[str, Any]
     ) -> tuple[int, list[tuple[str, str]], bytes]:
@@ -698,19 +766,28 @@ class ProductionWebApp:
             return _json(400, {"code": "PASSWORD_REQUEST_INVALID"}, cache="no-store")
         current = payload.get("current_password")
         new = payload.get("new_password")
+        confirm = payload.get("password_confirm")
+        if confirm is not None and not isinstance(confirm, str):
+            return _json(400, {"code": "PASSWORD_REQUEST_INVALID"}, cache="no-store")
         if not isinstance(current, str) or not isinstance(new, str):
             return _json(400, {"code": "PASSWORD_REQUEST_INVALID"}, cache="no-store")
+        policy_enabled, _ = self._effective_password_policy(token)
         ip_hash = hash_client_ip(self._ip_secret, _client_ip(environ))
         try:
             issued = self.identity.change_password(
-                token, current, new, ip_hash=ip_hash
+                token,
+                current,
+                new,
+                ip_hash=ip_hash,
+                policy_enabled=policy_enabled,
+                password_confirm=confirm,
             )
         except IdentityError as error:
             if error.code == "SESSION_REQUIRED":
                 return _json(401, {"code": error.code}, cache="no-store")
             if error.code == "CURRENT_PASSWORD_INVALID":
                 return _json(403, {"code": error.code}, cache="no-store")
-            if error.code in {"PASSWORD_UNCHANGED"}:
+            if error.code in {"PASSWORD_UNCHANGED", "PASSWORD_CONFIRM_MISMATCH"}:
                 return _json(400, {"code": error.code}, cache="no-store")
             return _json(400, {"code": error.code}, cache="no-store")
         max_age = max(1, int((issued.expires_at - issued.created_at).total_seconds()))
@@ -730,7 +807,9 @@ class ProductionWebApp:
         ]
         return _json(
             200,
-            {"changed": True, "user_id": issued.user_id, "expires_at": issued.expires_at.isoformat()},
+            {"changed": True, "user_id": issued.user_id,
+             "policy_enabled": policy_enabled,
+             "expires_at": issued.expires_at.isoformat()},
             cache="no-store",
             extra=headers,
         )

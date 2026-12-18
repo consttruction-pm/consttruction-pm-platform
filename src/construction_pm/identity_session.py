@@ -26,6 +26,13 @@ from urllib.parse import quote
 
 from .application.project_lifecycle import AuthenticatedSession
 from .application.authorization import ACCOUNT_PRO_USER
+from .security_privileges import (
+    POLICY_OFF_PASSWORD_MIN_LENGTH,
+    POLICY_OFF_PASSWORD_MAX_LENGTH,
+    POLICY_ON_PASSWORD_MIN_LENGTH,
+    POLICY_ON_PASSWORD_MAX_LENGTH,
+    password_policy_error as administration_password_policy_error,
+)
 
 # scrypt parameters. n=2**14 uses 16 MiB and roughly 40 ms per verification on
 # the deployment CPU, which is enough to make offline guessing expensive while
@@ -453,6 +460,8 @@ class IdentityService:
         new_password: str,
         *,
         ip_hash: str = "",
+        policy_enabled: bool | None = None,
+        password_confirm: str | None = None,
     ) -> IssuedSession:
         """Change the password of the signed-in account.
 
@@ -460,6 +469,23 @@ class IdentityService:
         one must satisfy the password policy, only the new hash is stored, every
         other session of the account is revoked and a fresh session is issued so
         the caller stays signed in with the new credential.
+
+        ``policy_enabled`` is the Admin Preferences checkbox Help's tip points at
+        ("If Enable password policy is enabled in the Password Policy field of the
+        Admin Preferences dialog box, you must enter a password that is between 8
+        and 20 alphanumeric characters and contains at least one number and one
+        letter", G57535-02 ch.2 printed page 84 of 93). Passing it makes the
+        self-service change use the same rule ``user_directory._password_code``
+        applies to the Add and Password dialogs, so one policy governs both paths;
+        leaving it ``None`` keeps the deployment-wide identity floor for callers
+        that cannot reach an administration preferences row. A password set before
+        the policy was tightened stays usable, which is the same sentence's other
+        clause.
+
+        ``password_confirm`` is Help's second entry ("Type the password again to
+        verify it", printed page 83 of 93). A caller that names no confirmation
+        keeps working, exactly as ``UserDirectoryService._assert_password_confirmed``
+        does, so the rule lives where the dialog has two fields and nowhere else.
         """
         session = self.resolve(token)
         if session is None:
@@ -469,7 +495,14 @@ class IdentityService:
             raise IdentityError("AUTHENTICATION_FAILED")
         if not verify_password(current_password, user.password_hash):
             raise IdentityError("CURRENT_PASSWORD_INVALID")
-        problem = password_policy_error(new_password)
+        if password_confirm is not None and password_confirm != new_password:
+            raise IdentityError("PASSWORD_CONFIRM_MISMATCH")
+        if policy_enabled is None:
+            problem = password_policy_error(new_password)
+        else:
+            problem = administration_password_policy_error(
+                new_password, policy_enabled=policy_enabled
+            )
         if problem is not None:
             raise IdentityError(problem)
         if verify_password(new_password, user.password_hash):
@@ -548,6 +581,16 @@ class IdentityService:
 
     def csrf_for(self, token: str) -> str:
         return csrf_token(self._csrf_secret, token)
+
+    def tenant_of(self, token: str) -> str | None:
+        """The tenant a live session belongs to, or ``None`` when it is not live.
+
+        The self-service password change needs the tenant to read its Admin
+        Preferences row, and it must read it for the account the cookie proves -
+        never for a tenant named by the request body.
+        """
+        session = self.resolve(token)
+        return None if session is None else session.tenant_id
 
     def verify_csrf(self, token: str, candidate: str | None) -> bool:
         if not isinstance(candidate, str) or not candidate:
