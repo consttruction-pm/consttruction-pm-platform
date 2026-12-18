@@ -519,17 +519,56 @@ async function awaitDownload(page, previous, timeoutMs = 20000, label = "?") {
         const r = a.getBoundingClientRect();
         return JSON.stringify({ live: Boolean(a.isConnected && r.width > 0), href: String(a.getAttribute("href") ?? "").slice(0, 20) });
       })()`));
-      const picker = await safe(() => page.evaluate("() => typeof globalThis.showSaveFilePicker"));
+      // An arrow function evaluates to a function object, which the CDP layer cannot return by value; the
+      // IIFE form is what the rest of this harness uses for exactly that reason.
+      const picker = await safe(() => page.evaluate("(() => typeof globalThis.showSaveFilePicker)()"));
+      const ptrace = await safe(() => readPickerTrace(page));
       const recent = downloadEvents.slice(-6).map((e) => `${e.method}:${e.suggestedFilename || e.state || ""}`).join(",") || "none";
       const writes = apiWrites.slice(-3).map((e) => `${e.method} ${e.url.split("/").slice(3).join("/")}`).join(" | ") || "none";
       throw new Error(`SETTLE_TIMEOUT: no downloaded specification after ${timeoutMs}ms (found ${now.files.join(", ") || "none"}`
         + ` count ${now.count}, newest mtime ${now.newest ? new Date(now.newest).toISOString() : "none"})`
-        + ` [${label} events=${now.events} recent=${recent} last_guid=${now.lastGuid}`
+        + ` [${label} events=${now.events} new_events=${now.events - (typeof previous.events === "number" ? previous.events : 0)} recent=${recent} last_guid=${now.lastGuid}`
         + ` painted=${typeof painted === "string" ? painted : JSON.stringify({ tab: painted?.tab ?? "?", canWrite: painted?.canWrite ?? "?", exportMode: painted?.exportMode ?? "?", notice: String(painted?.notice?.text ?? "").replace(/\s+/g, " ").slice(0, 60) })}`
-        + ` export_link=${link} picker_type=${picker} recent_writes=${writes}]`);
+        + ` export_link=${link} picker_type=${picker} picker_trace=${JSON.stringify(ptrace).slice(0, 260)} recent_writes=${writes}]`);
     }
     await sleep(200);
   }
+}
+
+/**
+ * A page-side observer for showSaveFilePicker. The product prefers the File System Access picker and only
+ * falls through to an anchor download when the rejection is NOT an AbortError
+ * (workspace-global-changes.ts:1863-1882), so which branch a session takes is a property of the browser at
+ * that instant: run 50261220183 showed the planner's Export landing through the anchor and the reader's
+ * Export taking the cancel branch ("Export cancelled; nothing was written.", exportMode still empty).
+ * The wrapper re-throws unchanged, so it records the rejection name instead of choosing the branch.
+ */
+async function tracePicker(page) {
+  return page.evaluate(`(() => {
+    if (typeof globalThis.showSaveFilePicker !== "function") return "absent";
+    if (globalThis.__pickerTraceWrapped === "v14") return "already";
+    globalThis.__pickerTrace = globalThis.__pickerTrace ?? [];
+    globalThis.__pickerTraceWrapped = "v14";
+    const original = globalThis.showSaveFilePicker;
+    globalThis.showSaveFilePicker = function (options) {
+      const suggestedName = (options && options.suggestedName) || "";
+      return original.apply(this, arguments).then(
+        (handle) => { globalThis.__pickerTrace.push({ at: Date.now(), outcome: "resolved", suggestedName }); return handle; },
+        (error) => {
+          globalThis.__pickerTrace.push({ at: Date.now(), outcome: "rejected", suggestedName,
+            name: String((error && error.name) || "?"), message: String((error && error.message) || "").replace(/\\s+/g, " ").slice(0, 70) });
+          throw error;
+        });
+    };
+    return "wrapped";
+  })()`);
+}
+
+/** The last picker outcomes this document recorded, or an unparsed marker rather than a silence. */
+async function readPickerTrace(page) {
+  const raw = await page.evaluate("(() => JSON.stringify((globalThis.__pickerTrace ?? []).slice(-4)))()");
+  try { return JSON.parse(raw); }
+  catch { return [{ unparsed: String(raw).replace(/\s+/g, " ").slice(0, 120) }]; }
 }
 
 /** Hands a file to the window's own Import input, which is the control Help's step 3 names. */
@@ -883,9 +922,11 @@ async function main() {
     await scenario("4", "Export lands a real file carrying the register's own specification document", async () => {
       // The baseline is taken before the press for the reason run 50240819506 just paid for: the export
       // lands while the press is still awaiting, so a later baseline cannot see the event it waits on.
+      const pickerWrap4 = await tracePicker(page);
       const beforeExport = downloadState();
       await press(page, "export");
       const landed = await awaitDownload(page, beforeExport, 20000, "s4-export");
+      const pickerTrace4 = await readPickerTrace(page);
       // The first export of a run has nothing to overwrite, so this is the count-only case it used to be.
       assert(landed.overwrote === false, `the first download of the run replaced an existing file: ${JSON.stringify(landed)}`);
       assert(landed.bytes > 0, `the exported specification is an empty file: ${JSON.stringify(landed)}`);
@@ -908,7 +949,7 @@ async function main() {
       assert(statements[0].action.assignments[0].field === FIRST_ASSIGN, `the action block is ${JSON.stringify(statements[0].action)}`);
       copyFileSync(exportFile, join(evidenceDir, "exported.cubi-gchange.json"));
       await capture(page, "04-exported-file");
-      return { file: name, source: file.source, bytes: readFileSync(exportFile).length, statements };
+      return { file: name, source: file.source, bytes: readFileSync(exportFile).length, statements, pickerWrap: pickerWrap4, pickerTrace: pickerTrace4 };
     });
 
     await scenario("5", "the exported file imports back as a second specification, and a taken name is refused", async () => {
@@ -1375,12 +1416,14 @@ async function main() {
         assert(exportLive === false, `Export stays disabled for a reader on an open specification: ${exportLive}`);
         // Both are read before the press because the failure to be explained is "no download at all": if
         // this page exposes a save-file picker, doExport takes that branch and never announces a download.
-        const pickerExposed = await page.evaluate("() => typeof globalThis.showSaveFilePicker === 'function'");
+        const pickerWrap14 = await tracePicker(page);
+        const pickerExposed = await page.evaluate("(() => typeof globalThis.showSaveFilePicker === 'function')()");
         const preExport = await probe(page);
         const beforeExport = downloadState();
         const writesBeforeExport = apiWrites.length;
         await press(page, "export");
         const landed = await awaitDownload(page, beforeExport, 20000, "s14-reader-export");
+        const pickerTrace14 = await readPickerTrace(page);
         readerExport = {
           witnessed: true,
           name: landed.name,
@@ -1388,6 +1431,8 @@ async function main() {
           // mechanism proved the download keeps the reader's Export witnessed on its own terms.
           proved_by: landed.overwrote ? "same-name overwrite" : "new file",
           export_picker_exposed: pickerExposed,
+          picker_wrap: pickerWrap14,
+          picker_trace: pickerTrace14,
           export_mode_before: preExport.exportMode ?? null,
           notice_before: String(preExport.notice?.text ?? "").replace(/\s+/g, " ").slice(0, 80),
           download_events_at_landing: landed.events,
