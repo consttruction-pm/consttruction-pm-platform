@@ -85,6 +85,7 @@ _BAD_REQUEST = frozenset(
         "MATERIAL_RESOURCE_REQUIRED",
         "SYSTEM_CHARACTERISTICS_INCOMPLETE",
         "TOP_DOWN_BODY_INVALID",
+        "TOP_DOWN_FIELD_UNKNOWN",
         "TOP_DOWN_LIMIT_INVALID",
         "TOP_DOWN_WEIGHT_ROW_INVALID",
         "TOP_DOWN_WEIGHT_SCOPE_KIND_INVALID",
@@ -580,7 +581,12 @@ def _estimation_id_from_tail(tail: list[str]) -> str:
 
 
 def _estimate_payload(payload: Mapping[str, Any]) -> dict[str, Any]:
-    """The dialog's envelope, without the fields that belong to the button, not the estimate."""
+    """The dialog's envelope, without the fields that belong to the button, not the estimate.
+
+    What is left has to be the estimate itself: ``estimate_from_payload`` refuses a name it does
+    not read (``INVALID_ESTIMATE_FIELD``) instead of planning around it, so a body that carries a
+    near-miss like ``adjustment`` answers a refusal rather than silently unadjusted units.
+    """
 
     return {
         key: value

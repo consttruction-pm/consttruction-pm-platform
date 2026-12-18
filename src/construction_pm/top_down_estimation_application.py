@@ -92,6 +92,14 @@ from .wbs_master_repository import WBSMasterRepository
 DEFAULT_LIST_LIMIT = 50
 MAX_LIST_LIMIT = 200
 
+# What the Function Point Estimation dialog's two Calculate buttons send: one half calculated from
+# the table or the fourteen characteristics, the other half carried in from the field. A fourth
+# name is refused (``TOP_DOWN_FIELD_UNKNOWN``) rather than ignored, because Ch.11 steps 6-7 make the
+# two sources distinct — silently dropping one would compute UFP or TDI from something else.
+FUNCTION_POINT_BODY_FIELDS = frozenset(
+    {"counts", "ufp", "characteristics", "tdi", "average_productivity"}
+)
+
 # The two method names as Ch.14's dialog reference spells them (printed "Page 176 of 187":
 # "Prior Experience: Choose this option …" / "Function Point: Choose this option …"), used
 # when an Apply needs a history row named and the caller never typed one.
@@ -528,6 +536,18 @@ class TopDownEstimationService:
 
         if not isinstance(payload, Mapping):
             raise TopDownEstimationServiceError("TOP_DOWN_BODY_INVALID")
+        # The same discipline as the estimate body: a field this dialog does not read is refused
+        # out loud, because silently ignoring it would calculate the number from other inputs than
+        # the ones the user typed.
+        unknown = sorted(
+            key for key in payload
+            if not isinstance(key, str) or key not in FUNCTION_POINT_BODY_FIELDS
+        )
+        if unknown:
+            raise TopDownEstimationServiceError(
+                "TOP_DOWN_FIELD_UNKNOWN",
+                {"fields": unknown, "accepted": sorted(FUNCTION_POINT_BODY_FIELDS)},
+            )
         with _refusals():
             counts = payload.get("counts")
             table: DataAndTransactions | None = None
@@ -741,6 +761,9 @@ class TopDownEstimationService:
             "apply_count": record.apply_count,
             "cost_written": False,
             "cost_help": HELP_EXPENSE_SENTENCE,
+            # Stated on every receipt, not only on History ▸ Apply, so a client can tell which
+            # procedure wrote without inferring it from a field that happens to be absent.
+            "from_history": False,
         }
 
     def _elements(self, scope: BackendScope) -> tuple[Any, ...]:

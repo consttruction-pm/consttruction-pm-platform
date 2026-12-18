@@ -893,9 +893,38 @@ class EstimateRecord:
         return payload
 
 
+# The fields the dialog sends for one estimate. A name outside this set is refused rather than
+# dropped: Ch.11's worked example is arithmetic ("Type the adjustment percentage", printed "Page 28
+# of 31"), so a body that says "adjustment" instead of "adjustment_percent" must not silently plan
+# the unadjusted figure — the caller has to hear that the field it named does not exist here.
+ESTIMATE_PAYLOAD_FIELDS = frozenset(
+    {
+        "method",
+        "resource_class",
+        "wbs_id",
+        "resource_id",
+        "adjustment_percent",
+        "function_points",
+        "units",
+    }
+)
+FUNCTION_POINT_PAYLOAD_FIELDS = frozenset({"ufp", "tdi", "average_productivity"})
+
+
+def _unknown_fields(payload: Mapping[Any, Any], accepted: frozenset[str], *, code: str) -> None:
+    unknown = sorted(key for key in payload if not isinstance(key, str) or key not in accepted)
+    if unknown:
+        raise TopDownEstimationError(
+            code, {"fields": unknown, "accepted": sorted(accepted)}
+        )
+
+
 def estimate_from_payload(payload: Mapping[str, Any]) -> TopDownEstimate:
     """Read the dialog's own envelope, with Help's defaults for what it omits."""
 
+    if not isinstance(payload, Mapping):
+        raise TopDownEstimationError("INVALID_PAYLOAD")
+    _unknown_fields(payload, ESTIMATE_PAYLOAD_FIELDS, code="INVALID_ESTIMATE_FIELD")
     method = str(payload.get("method") or METHOD_PRIOR_EXPERIENCE)
     if method not in ESTIMATION_METHODS:
         raise TopDownEstimationError("INVALID_METHOD")
@@ -916,6 +945,9 @@ def estimate_from_payload(payload: Mapping[str, Any]) -> TopDownEstimate:
     points = None
     raw_points = payload.get("function_points")
     if isinstance(raw_points, Mapping):
+        _unknown_fields(
+            raw_points, FUNCTION_POINT_PAYLOAD_FIELDS, code="INVALID_FUNCTION_POINT_FIELD"
+        )
         points = FunctionPointEstimation(
             ufp=raw_points.get("ufp"),  # type: ignore[arg-type]
             tdi=raw_points.get("tdi"),  # type: ignore[arg-type]
