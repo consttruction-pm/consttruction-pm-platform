@@ -2524,4 +2524,116 @@ is still rejected by the gate, because the exemption lives in the probe, which r
 under `appsWebLockfileChurn` — a runner rewriting a lockfile before the browser starts would otherwise
 manufacture a red, while any other dirty path still counts against the witness.
 
+**Landing.** Squash `a98cbdb67` (PR #2534) merged onto pre-merge main `f30d7f8b7` at 09:18:56Z, taking the branch head
+`68016d76e` with it. The new main's tree is `7b6a07c85`, which is what `merge-tree` predicted for that pair, so the
+tree that landed is the
+tree that was gated. It gained 3 paths, all of them the unit's own: the prover counts extra 0, absent 0 and
+shared-but-introduced 0. Each landed as the blob the branch carried —
+`projects-scenario-e2e.mjs` `d214ab7b0`, `package.json` `6db5dc0a7`, `fix-log-scenario.md` `9fd38bb8a`.
+`apps/web/e2e/preview-e2e.mjs` is deliberately absent from that list: the prover's third line reads it `21cf5fb60`
+with `head == main ==
+pre-merge main`, and `git rev-parse` repeats that digest at all three refs, so Line 1's text and this branch's became
+one blob in the repository instead of two fixes landing side by side. The prover convicted both of its controls
+(control planted tree convicted; control planted mismatch apps/web/e2e/adm006-industry-tab-v26.mjs convicted) and
+reads `VERDICT: LANDING PROVED`.
+Its records — `landed-proof-2534-a98cbdb67.txt`, `main-post-landing-read2.txt`, `pages-red-preexisting.txt`,
+`witness-red-50265979718-attribution.txt` and their siblings — are parked with the lane's scripts under
+`%LOCALAPPDATA%\cubi-gates\sc34-build\` rather than committed; this unit's records, by contrast, are all under
+`docs/workspace/evidence/sc35-flyout-retry-2026-12-18` and are in the tree.
+
+**Main after it, read rather than assumed.** Of the 6 checks the post-landing read lists, 4 were green and the 2 reds
+are not this unit. `Deploy CUBI Web to GitHub Pages` run `50264973077` failed on the landed squash itself;
+the same check had already failed on the 2 main heads the record lists before it (`50255338275` on `2f4af6819` at
+08:16:59Z, `50248659833` on `341cc0896` at 07:30:29Z), and each of those heads is an ancestor of pre-merge main, so
+the red is a pattern on main rather than a consequence of this merge. The red `Line 5 browser witness (full-stack
+preview)` run `50265979718` did not test this tree at all: its own pin step
+prints `PIN_SHA: 998e71470d80048f372d6ded3b0bcc76928412b8`, a Line 5 commit that `gh api .../compare` reports as
+`status=diverged ahead_by=24 behind_by=43` against the landed squash, and the failing harness is
+`global-change-v26.mjs`, not this unit's `projects-scenario-e2e.mjs`. The witness SC-34 does owe itself is on the
+record: the page witness on the landed tip is run 50257842780 (`harness=projects-scenario-e2e.mjs`, `sha=68016d76e`,
+19/19 pass, `WITNESS_ACCEPTABLE` — so the page half of that unit closed on a commit whose tree
+equals main's.
+
+**Forward reference.** The two `web` timeouts its row wrote down are the defect SC-35 cures below, in the harness
+rather than by a rerun, and that retry landed as part of this unit.
+
+### SC-35 — the workspace flyout open becomes a bounded, CI-tested driver (apps/web, 2026-12-18)
+
+**What moved.** 14 files over the merge base `e7d5876f0`, 1870 insertions and 79 deletions, of which 3 are product or
+test paths and 11 are this file and the two evidence bundles:
+`apps/web/e2e/nav-flyout.test.mjs`, `apps/web/e2e/preview-e2e.mjs`, `apps/web/package.json`.
+
+**Why, and where the red came from.** SC-34's row above writes down two `web` timeouts instead of smoothing them:
+`WAIT_TIMEOUT: schedule flyout opens` on the docs-only head `b0178a431`, where rerunning the identical commit went
+green, and the same label on the carry `9269ecbea` — both on the `apps` tree
+`a8d969a3e1f6ae03c8452362df52d6342ff42507`, over which that leg had
+already gone green at 8 other commits. Reading the harness at those lines gave the mechanism instead of a label: the
+retired `openWorkspaceMenu` clicked `[data-nav-flyout-toggle]` once, only while the flyout was
+hidden, and then `waitFor` gave `<menu> flyout opens` its default 20,000 ms. A click that the render following project
+creation swallows leaves nothing to re-dispatch it, so the leg dies on a timer. Rerunning is not a repair, and the
+harness is shared with other legs, so the fix had to be visible to CI.
+
+**The step now.** `openWorkspaceMenu(page, menu, { maxDispatches = 3, probeBudgetMs = 2000 } = {})` is exported from
+`apps/web/e2e/preview-e2e.mjs` and the scenario calls it for
+both flyouts (2 call sites, `schedule` and `control`). Each attempt returns a record (`attempt`, `flyoutPresent`,
+`alreadyOpen`, `clicked`), the flyout is re-clicked only while it is still hidden, and the two
+existing telemetry entries carry those dispatches. The authoritative give-up wait and its label are untouched, so a
+lane that greps for `WAIT_TIMEOUT: <menu> flyout opens` keeps reading the same text; a page that needs no click still
+dispatches none; and a control that is never painted raises the named `FLYOUT_CONTROL_MISSING: <menu>` rather than a
+`TypeError` on null.
+
+**What did not move.** No assertion was relaxed to reach green: the retry is a precondition the scanner proves, the
+harness's `record(` call count is 125 before the retry and 125 after it, so the leg's recorded-check total is
+not a number this unit touched, and the footprint above keeps every product path inside `apps/web/e2e` and
+`apps/web/package.json`.
+
+**Tests.** `apps/web/e2e/nav-flyout.test.mjs` declares 14 tests and is the last step of `npm test` in
+`apps/web/package.json`, which is the step the `web` job of `.github/workflows/web.yml` runs. Of those, 11
+exercise the shipped routine against a fake document that executes the harness's own in-page expressions rather than
+matching them as text, and reproduces `Page.evaluate`'s and `Page.waitFor`'s contracts, including the exact
+`WAIT_TIMEOUT: <label>` text and the `Error: ` prefix a CDP exception description carries. The planted pages cover
+already open, opens on the first/second/third click, the single-dispatch page that must go red, never opens, no
+flyout, no toggle, control never painted, surface never current, and an unmapped selector, which the fake refuses as
+`FAKE_HOST_MISSING_SELECTOR` so a driver that starts reaching for a new control cannot pass by being ignored. The
+remaining 3 cases read the shipped source with the scanner.
+
+**Controls.** `mutant-control.txt` plants the single anchor `{ maxDispatches = 3, probeBudgetMs = 2000 }` in the
+shipped harness (blob `bba86f7d6` rewritten to `1e0e3822e`, count asserted 1), runs the suite, and convicts it: 5 red
+tests with `# fail 5`. It then restores the
+file byte-identically (restore `bba86f7d6`, claimed `True`) and runs the suite green at `# pass 14`. The record's
+provenance block also notes that the suite's own `MUTANT:` case is *not* among those reds, because it passes
+`maxDispatches: 1` explicitly and expects the timeout — the conviction comes from behaviour, not from prose. The
+scanner is run over the retired one-step text as well and must convict it, and a final wait handed a borrowed 60 s
+budget or a single-dispatch default is likewise read as a regression (`NEGATIVE CONTROL` cases
+13 and 14).
+
+**A method note that cost a silent verdict.** This file does not patch `process.stdout.write` to read the harness's
+log line, because in this suite's shape Node v26.10.0's reporter dropped the verdict of the test
+declared immediately before the intercepting one. `node26-verdict-drop.txt` measures it: 4 bisected variants each
+declare 13 or 12 tests, plan one fewer, and still print `# fail 0` — the drop is silent. The same file with the
+assignment removed (v5) reports 13 of 13, and a 3-test file that intercepts without importing the harness (intercept)
+loses nothing, so
+interception alone is not the trigger and no mechanism is claimed here — only that the silent shape exists, and that
+an instrument which can eat a neighbour is worse than the red it explains in a harness shared with other legs. The
+dispatch count is therefore asserted on the value the driver returns, and the log wording is asserted against the
+harness source by the scanner. The neighbour rule was recomputed by the builder from each variant's own source and
+report, and holds for 4 of 4 (rows v0 v1 v2 v3).
+
+**Carried with it.** SC-33's capability landed but its fix-log row never did: the entry shipped with TODO placeholders
+and the splice tool refused to place them. It is filled here from the records that already ran (`fill-sc33-row.py`,
+whose selftest judges 36 planted states and reads 36 correct), and running that splice is
+what exposed a real defect in it — the entry block was built in CRLF and the finished text was converted to CRLF
+again, so every line landed as a doubled carriage return and 109 lone CRs would have entered the ledger's blob. A
+bare-LF guard cannot see that, so the rule was fixed in the instrument, `check_ledger` now counts lone CR,
+the selftest grew a planted case for it, and
+`docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/logs/splice-repair-sc35.txt` runs the committed pre-fix
+tool and the fixed one against the same HEAD-state ledger: the first writes bytes 247736 with lone CR 109, the second
+writes bytes 247627 with lone CR 0, and they are equal after exactly one substitution. The file this unit ships is
+the second one's output, which is why that record reads `VERDICT: SPLICE DEFECT FIXED IN THE INSTRUMENT AND LEDGER
+RE-DERIVED`.
+
+**Boundary.** No backend, API, migration or UI behaviour changed, and no new Help capability is claimed: this unit
+makes an existing claimed journey's `web` leg deterministic, which is what SC-34's row recorded as owed rather than
+cured. The branch is 6 commits over the merge base with main, and those commits are listed in the
+pull request body, which is regenerated from git rather than retyped.
 
