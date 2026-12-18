@@ -41,6 +41,10 @@ from datetime import date, datetime, timezone
 from decimal import Decimal
 from typing import Any, Callable, Iterable, Mapping, Sequence
 
+from construction_pm.p6_baseline_assignment import (
+    BASELINE_SOURCE_BASELINE,
+    BASELINE_SOURCE_CURRENT_PROJECT,
+)
 from construction_pm.p6_summarize_periods import (
     SUMMARIZE_PERIOD_INCREMENTS,
     SUMMARIZE_PERIOD_LABELS,
@@ -93,6 +97,16 @@ SUMMARIZE_NOTE_BOTH_MODES_CLEARED = "both-summarization-period-options-cleared"
 SUMMARIZE_NOTE_FINANCIAL_PERIODS_EMPTY = "financial-periods-not-defined"
 SUMMARIZE_NOTE_FINANCIAL_PERIODS_UNCOVERED = "financial-periods-out-of-range"
 SUMMARIZE_NOTE_NO_TIMEPHASED_ROWS = "no-timephased-assignment-rows"
+# The baseline half of the same procedure (ch. 11 printed p. 11 of 31, register p. 434). A run whose
+# project has no Project Baseline assigned has no baseline side to report, and a run whose assigned
+# baseline holds no activity rows would otherwise read as a zero budget rather than an empty register.
+SUMMARIZE_NOTE_PROJECT_BASELINE_UNASSIGNED = "project-baseline-not-assigned"
+SUMMARIZE_NOTE_BASELINE_HAS_NO_ACTIVITY_ROWS = "assigned-baseline-has-no-activity-rows"
+
+# ``summarize_project`` distinguishes a caller that read the Project Baseline field and found it
+# empty from a caller that never read it, so the register the second kind writes cannot silently
+# drop the baseline rows the first kind stored. Defaults to this sentinel rather than ``None``.
+_BASELINE_SOURCE_UNREAD: Any = object()
 
 # The metrics a spread row can hold, in the order the Resource Usage Spreadsheet prints them.
 SPREAD_METRICS = ("units", "cost", "remaining_units", "remaining_cost")
@@ -194,6 +208,29 @@ def _children_map(index: Mapping[str, Mapping[str, Any]]) -> dict[str, list[str]
     return children
 
 
+def _rollup_roots(
+    index: Mapping[str, Mapping[str, Any]], starting_wbs_id: str | None
+) -> list[str]:
+    """The nodes a run starts from, shared so both halves of a run walk the same tree.
+
+    A node is a root when nothing above it is in this tree: the project itself, or a node whose
+    parent is an EPS element the read did not return. A tree with neither has no top, which only a
+    malformed parent chain explains.
+    """
+    if starting_wbs_id is not None:
+        if starting_wbs_id not in index:
+            raise ValueError("SUMMARIZE_STARTING_WBS_NOT_FOUND")
+        return [starting_wbs_id]
+    roots = [
+        node
+        for node, record in index.items()
+        if record["parent_wbs_id"] is None or record["parent_wbs_id"] not in index
+    ]
+    if not roots:
+        raise ValueError("SUMMARIZE_WBS_CYCLE")
+    return roots
+
+
 def rollup_project(
     *,
     wbs_rows: Sequence[Mapping[str, Any]],
@@ -215,23 +252,7 @@ def rollup_project(
     if not index:
         return []
     children = _children_map(index)
-
-    roots: list[str]
-    if starting_wbs_id is not None:
-        if starting_wbs_id not in index:
-            raise ValueError("SUMMARIZE_STARTING_WBS_NOT_FOUND")
-        roots = [starting_wbs_id]
-    else:
-        # A node is a roll-up root when nothing above it is in this tree: the project itself
-        # (``parent_kind == project``) or a node whose parent is an EPS element the read did not
-        # return. A tree with neither has no top, which only a malformed parent chain explains.
-        roots = [
-            node
-            for node, record in index.items()
-            if record["parent_wbs_id"] is None or record["parent_wbs_id"] not in index
-        ]
-        if not roots:
-            raise ValueError("SUMMARIZE_WBS_CYCLE")
+    roots = _rollup_roots(index, starting_wbs_id)
 
     activities_by_wbs: dict[str, list[str]] = {}
     for activity in activity_rows:
@@ -295,6 +316,135 @@ def rollup_project(
                     "currency": sorted(currencies)[0] if len(currencies) == 1 else None,
                     "currency_mixed": len(currencies) > 1,
                     **{field: totals[field] for field in _SUM_FIELDS},
+                }
+            )
+    return rows
+
+
+def _date(value: Any) -> date | None:
+    """A stored calendar date as ``date``, or ``None`` when the row states none.
+
+    ``P6BaselineActivity.planned_start`` is a ``date`` on the way out of either repository, while a
+    read that came through JSON carries ISO text. A row whose dates cannot be parsed is rolled with
+    an absent date rather than a guessed one; the min/max walk below skips absent values, so a mixed
+    register reports the range it can prove.
+    """
+    if value is None or isinstance(value, bool):
+        return None
+    if isinstance(value, datetime):
+        return value.date()
+    if isinstance(value, date):
+        return value
+    text = str(value).strip()
+    if not text:
+        return None
+    try:
+        return date.fromisoformat(text[:10])
+    except ValueError:
+        return None
+
+
+def _record_of(row: Any, wrapper: str | None = None) -> Mapping[str, Any]:
+    """The field bag inside a row, whether the caller passed the record or a service wrapper.
+
+    The activity and assignment reads nest their payload (``{"activity": {...}}``), and a baseline
+    read hands over a ``P6BaselineActivity`` dataclass. A dataclass is flattened to its fields so one
+    reader below works for a snapshot row and for the live project's ``as_baseline_row()`` output.
+    """
+    if isinstance(row, Mapping):
+        nested = row.get(wrapper) if wrapper else None
+        return nested if isinstance(nested, Mapping) else row
+    fields = getattr(row, "__dataclass_fields__", None)
+    if fields:
+        return {name: getattr(row, name) for name in fields}
+    raise TypeError("SUMMARIZE_ROW_SHAPE_UNSUPPORTED")
+
+
+def rollup_baseline(
+    *,
+    wbs_rows: Sequence[Mapping[str, Any]],
+    baseline_rows: Sequence[Mapping[str, Any]],
+    summarize_to_wbs_level: int | None = None,
+    starting_wbs_id: str | None = None,
+) -> list[dict[str, Any]]:
+    """One baseline row per WBS node, rolled from the same subtree ``rollup_project`` uses.
+
+    Ch. 11 printed p. 11 of 31 (register p. 434) makes the Project Baseline field an input to this
+    command: "In the Project Baseline field, select the baseline you want to use to summarize
+    baseline project data. If you want to use the current project to summarize baseline project
+    data, select the current project." So the baseline half is rolled by the same tree walk as the
+    current half — same ceiling, same starting node — which is what lets the two be read side by
+    side. The field names follow the baseline activity register (``p6_baseline_activity``): planned
+    start and finish, budgeted cost and currency.
+
+    The source of ``baseline_rows`` is the caller's business, not this function's: a snapshot read
+    and the live project's ``as_baseline_row()`` output are the same shape by construction, which is
+    why a current-project source needs no second rollup and cannot quietly disagree with the
+    snapshot one about what a node's budget is.
+    """
+    index = _node_index(wbs_rows)
+    if not index:
+        return []
+    children = _children_map(index)
+    roots = _rollup_roots(index, starting_wbs_id)
+
+    activities_by_wbs: dict[str, list[Mapping[str, Any]]] = {}
+    for raw in baseline_rows:
+        record = _record_of(raw, "baseline_activity")
+        wbs_id = _text(record.get("wbs_id"))
+        activity_id = _text(record.get("activity_id"))
+        if wbs_id is None or activity_id is None:
+            continue
+        activities_by_wbs.setdefault(wbs_id, []).append(record)
+
+    ceiling: int | None = None
+    if summarize_to_wbs_level is not None:
+        ceiling = int(summarize_to_wbs_level)
+        if ceiling < 1:
+            raise ValueError("SUMMARIZE_WBS_LEVEL_INVALID")
+
+    rows: list[dict[str, Any]] = []
+    written: set[str] = set()
+    for root in roots:
+        for node in sorted(_subtree(root, children)):
+            if node in written:
+                continue
+            written.add(node)
+            level = _level_of(node, index)
+            if ceiling is not None and level > ceiling:
+                continue
+            planned_start: date | None = None
+            planned_finish: date | None = None
+            budgeted_cost: Decimal | None = None
+            currencies: set[str] = set()
+            activity_count = 0
+            for member in sorted(_subtree(node, children)):
+                for record in activities_by_wbs.get(member, ()):
+                    activity_count += 1
+                    start = _date(record.get("planned_start"))
+                    if start is not None and (planned_start is None or start < planned_start):
+                        planned_start = start
+                    finish = _date(record.get("planned_finish"))
+                    if finish is not None and (planned_finish is None or finish > planned_finish):
+                        planned_finish = finish
+                    cost = _decimal(record.get("budgeted_cost"))
+                    if cost is not None:
+                        budgeted_cost = cost if budgeted_cost is None else budgeted_cost + cost
+                    currency = _text(record.get("currency"))
+                    if currency:
+                        currencies.add(currency)
+            rows.append(
+                {
+                    "wbs_id": node,
+                    "code": index[node]["code"],
+                    "name": index[node]["name"],
+                    "level": level,
+                    "baseline_activity_count": activity_count,
+                    "baseline_planned_start": planned_start,
+                    "baseline_planned_finish": planned_finish,
+                    "baseline_budgeted_cost": budgeted_cost,
+                    "currency": sorted(currencies)[0] if len(currencies) == 1 else None,
+                    "currency_mixed": len(currencies) > 1,
                 }
             )
     return rows
@@ -624,6 +774,8 @@ def summarize_project(
     summarize_periods: SummarizePeriods | None = None,
     financial_periods: Sequence[Any] = (),
     week_bucket_start: Callable[[date], date] | None = None,
+    baseline_source: Any = _BASELINE_SOURCE_UNREAD,
+    baseline_rows: Sequence[Mapping[str, Any]] = (),
 ) -> dict[str, Any]:
     """Roll one project and save it, returning the row the dialog shows.
 
@@ -648,6 +800,16 @@ def summarize_project(
     calendars are defined, you can select the 'By financial period' option but data will not be
     summarized by financial period". A mode that stores nothing therefore stores nothing; it does
     not delete, because the printed page hands removal to the operator rather than to the run.
+
+    ``baseline_source``/``baseline_rows`` are the same click's baseline half — the Project Baseline
+    field of Tools > Summarize (ch. 11 printed p. 11 of 31, register p. 434). The caller reads the
+    slot through ``P6BaselineAssignmentService.project_baseline_source`` and the rows from the
+    repository that slot names, then hands both here, because this module opens no connection. Left
+    at its default the run writes no baseline rows and leaves the stored ones standing: that is the
+    shape of a caller wired before this half existed, and an unrelated rollup must not erase a
+    register it never read. When the slot is read and empty the run reports
+    ``project-baseline-not-assigned`` and still writes nothing baseline-side — rolling some other
+    snapshot, or the current data, under a baseline label would store a value no field selected.
     """
     if store is None:
         return {"project_id": project_id, "name": project_name, "error": "SUMMARIZE_STORE_UNAVAILABLE"}
@@ -675,6 +837,30 @@ def summarize_project(
         )
         write_kwargs["period_modes"] = list(report["modes_applied"])
         write_kwargs["period_rows"] = spreads
+    baseline_notes: list[str] = []
+    baseline_rollup: list[dict[str, Any]] = []
+    baseline_report: dict[str, Any] = {"source_kind": None, "baseline_id": None}
+    if baseline_source is not _BASELINE_SOURCE_UNREAD:
+        baseline_report = _baseline_source_report(baseline_source)
+        source_kind = baseline_report["source_kind"]
+        if source_kind is None:
+            baseline_notes.append(SUMMARIZE_NOTE_PROJECT_BASELINE_UNASSIGNED)
+        elif not baseline_rows:
+            baseline_notes.append(SUMMARIZE_NOTE_BASELINE_HAS_NO_ACTIVITY_ROWS)
+        else:
+            baseline_rollup = rollup_baseline(
+                wbs_rows=wbs_rows,
+                baseline_rows=baseline_rows,
+                summarize_to_wbs_level=summarize_to_wbs_level,
+                starting_wbs_id=starting_wbs_id,
+            )
+            if baseline_rollup:
+                # An empty rollup writes nothing rather than a tree of zeroes: the register keeps
+                # the baseline rows a run with a real source stored, which is the same rule the
+                # spread half follows above.
+                write_kwargs["baseline_rows"] = baseline_rollup
+                write_kwargs["baseline_source_kind"] = source_kind
+                write_kwargs["baseline_source_id"] = baseline_report["baseline_id"]
     try:
         saved = store.replace_rows(
             tenant_id=tenant_id,
@@ -704,6 +890,12 @@ def summarize_project(
         "period_modes_replaced": list(saved.get("period_modes_replaced", [])),
         "period_notes": list(report.get("notes", [])),
         "rollup": _publish(rows, saved["summarized_at"]),
+        "baseline_read": baseline_source is not _BASELINE_SOURCE_UNREAD,
+        "baseline_source_kind": baseline_report["source_kind"],
+        "baseline_source_id": baseline_report["baseline_id"],
+        "baseline_rows_written": saved.get("baseline_rows_written", 0),
+        "baseline_notes": list(baseline_notes),
+        "baseline_rollup": _publish_baseline(baseline_rollup, saved["summarized_at"]),
     }
 
 
@@ -717,6 +909,67 @@ def _publish(rows: Sequence[Mapping[str, Any]], summarized_at: str) -> list[dict
             "planned_cost": None if row.get("planned_cost") is None else str(row["planned_cost"]),
             "actual_cost": None if row.get("actual_cost") is None else str(row["actual_cost"]),
             "remaining_cost": None if row.get("remaining_cost") is None else str(row["remaining_cost"]),
+            "summarized_at": summarized_at,
+        }
+        for row in rows
+    ]
+
+
+def _baseline_source_report(baseline_source: Any) -> dict[str, Any]:
+    """The Project Baseline slot in the shape a run reports, refusing a half-named source.
+
+    ``project_baseline_source()`` answers ``None`` when nothing is assigned, so ``None`` here means
+    "read and empty" rather than "not read". A BASELINE source without an id, or a current-project
+    source that also names a snapshot, is refused instead of normalized: either one is a caller that
+    misread the slot, and quietly picking one half would store baseline rows under a label the
+    register does not hold. A slot that names a snapshot but no source kind is the same mistake on the
+    other half of the pair, so it is refused as well; only a slot that names neither is empty.
+    """
+    if baseline_source is None:
+        return {"source_kind": None, "baseline_id": None, "assigned_at": None}
+    if not isinstance(baseline_source, Mapping):
+        raise ValueError("SUMMARIZE_BASELINE_SOURCE_INVALID")
+    kind = _text(baseline_source.get("kind")) or _text(baseline_source.get("source_kind"))
+    baseline_id = _text(baseline_source.get("baseline_id"))
+    if kind is None:
+        if baseline_id is not None:
+            # A snapshot id that names no source misreads the other half of the same slot.
+            raise ValueError("SUMMARIZE_BASELINE_SOURCE_INVALID")
+        return {"source_kind": None, "baseline_id": None, "assigned_at": None}
+    if kind == BASELINE_SOURCE_CURRENT_PROJECT and baseline_id is None:
+        # The live choice is still a dated row in the assignment register: the slot stores
+        # ``assigned_at`` for both kinds, and the dialog prints it for either, so withholding it here
+        # would show the operator a nameless "whenever" for the choice they just made.
+        return {
+            "source_kind": kind,
+            "baseline_id": None,
+            "assigned_at": baseline_source.get("assigned_at"),
+        }
+    if kind == BASELINE_SOURCE_BASELINE and baseline_id is not None:
+        return {
+            "source_kind": kind,
+            "baseline_id": baseline_id,
+            "assigned_at": baseline_source.get("assigned_at"),
+        }
+    raise ValueError("SUMMARIZE_BASELINE_SOURCE_INVALID")
+
+
+def _publish_baseline(
+    rows: Sequence[Mapping[str, Any]], summarized_at: str
+) -> list[dict[str, Any]]:
+    """Baseline rollup rows for the response, with dates and money as the text the register stores."""
+    return [
+        {
+            **row,
+            "baseline_planned_start": None
+            if row.get("baseline_planned_start") is None
+            else row["baseline_planned_start"].isoformat(),
+            "baseline_planned_finish": None
+            if row.get("baseline_planned_finish") is None
+            else row["baseline_planned_finish"].isoformat(),
+            "baseline_budgeted_cost": None
+            if row.get("baseline_budgeted_cost") is None
+            else str(row["baseline_budgeted_cost"]),
             "summarized_at": summarized_at,
         }
         for row in rows
@@ -770,6 +1023,32 @@ def summarize_request_from_payload(payload: Mapping[str, Any]) -> dict[str, Any]
     }
 
 
+def _baseline_field_block(
+    baseline_read: bool, baseline_source: Mapping[str, Any] | None
+) -> dict[str, Any]:
+    """The Project Baseline field as the dialog opens it, with the same reading rule as the run.
+
+    Ch. 11 printed p. 11 of 31 (register p. 434) gives the field two kinds of answer — a stored
+    baseline, or the current project — so the block names which one the deployment holds and says
+    whether it could read it at all. ``read: false`` is not "nothing is assigned": a deployment
+    without the assignment register, or an account that could not read it, must not have the dialog
+    show an empty choice as though the operator had selected none.
+    """
+
+    if baseline_read:
+        report = _baseline_source_report(baseline_source)
+    else:
+        report = {"source_kind": None, "baseline_id": None, "assigned_at": None}
+    return {
+        "read": bool(baseline_read),
+        "kind": report["source_kind"],
+        "baseline_id": report["baseline_id"],
+        "assigned_at": report.get("assigned_at"),
+        # The two choices the printed page offers, in the vocabulary the assignment register stores.
+        "sources": [BASELINE_SOURCE_BASELINE, BASELINE_SOURCE_CURRENT_PROJECT],
+    }
+
+
 def build_summarize_catalogue(
     *,
     scope: Mapping[str, Any],
@@ -780,6 +1059,9 @@ def build_summarize_catalogue(
     summarize_periods: SummarizePeriods | None = None,
     spreads: Sequence[Mapping[str, Any]] = (),
     spreads_truncated: bool = False,
+    baseline_read: bool = False,
+    baseline_source: Mapping[str, Any] | None = None,
+    stored_baseline_rows: Sequence[Mapping[str, Any]] = (),
 ) -> dict[str, Any]:
     """What the dialog opens with: the project's settings, its WBS tree, the last roll, the scope list.
 
@@ -788,6 +1070,9 @@ def build_summarize_catalogue(
     never touched it (ch. 14 printed p. 108: "This option is selected by default" for By calendar).
     The section's printed labels and its interval vocabulary travel with it so the dialog renders
     ch. 14's words rather than a client-side copy that can drift from the page.
+    ``baseline_read``/``baseline_source`` are the Project Baseline field of ch. 11 printed p. 11, and
+    ``stored_baseline_rows`` is the baseline half of the last roll; a catalogue built without them says
+    the field was not read rather than showing an unassigned slot.
     """
     index = _node_index(wbs_nodes)
     nodes = []
@@ -825,6 +1110,8 @@ def build_summarize_catalogue(
         "rollup": [dict(row) for row in stored_rows],
         "spreads": [dict(row) for row in spreads],
         "spreads_truncated": bool(spreads_truncated),
+        "project_baseline": _baseline_field_block(baseline_read, baseline_source),
+        "baseline_rollup": [dict(row) for row in stored_baseline_rows],
         "projects": [dict(project) for project in projects],
         "unsupported": [
             {"help_name": item["help_name"], "field": item["field"], "reason": item.get("reason", "")}
@@ -839,13 +1126,16 @@ __all__ = [
     "SUMMARIZE_CATALOGUE_KIND",
     "SUMMARIZE_CONTRACT",
     "SUMMARIZE_FIELDS",
+    "SUMMARIZE_NOTE_BASELINE_HAS_NO_ACTIVITY_ROWS",
     "SUMMARIZE_NOTE_BOTH_MODES_CLEARED",
     "SUMMARIZE_NOTE_FINANCIAL_PERIODS_EMPTY",
     "SUMMARIZE_NOTE_FINANCIAL_PERIODS_UNCOVERED",
     "SUMMARIZE_NOTE_NO_TIMEPHASED_ROWS",
+    "SUMMARIZE_NOTE_PROJECT_BASELINE_UNASSIGNED",
     "SUMMARIZE_RESULT_KIND",
     "SUMMARIZE_SCOPES",
     "build_summarize_catalogue",
+    "rollup_baseline",
     "rollup_periods",
     "rollup_project",
     "summarize_project",

@@ -1,0 +1,9 @@
+........................................................sss.........s... [ 85%]
+...s......ss                                                             [100%]
+=========================== short test summary info ===========================
+SKIPPED [3] tests\test_summarize_postgres.py:520: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\test_migrations_summary_baseline_register.py:301: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\test_migrations_summary_register.py:238: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\test_migrations_summarize_store.py:344: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\test_migrations_summarize_store.py:378: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+77 passed, 7 skipped in 15.45s

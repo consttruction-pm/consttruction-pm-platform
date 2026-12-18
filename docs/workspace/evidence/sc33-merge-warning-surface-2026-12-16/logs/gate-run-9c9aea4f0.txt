@@ -1,0 +1,66 @@
+SC-33: the pre-commit gate over the follow-up set that carries this round's records and tools.
+Head 9c9aea4f0 | worktree dirty lines 33 | 2026-12-18T01:26:25Z | Python 3.13.9 | checkout C:\Users\SAAM FF\AppData\Local\cubi-gates\sc33-ci-fix\wt.
+Ran: C:/Users/SAAM FF/Documents/cubi-ci-tools/Python313/python.exe -X utf8 gate-followup.py --wt C:/Users/SAAM FF/AppData/Local/cubi-gates/sc33-ci-fix/wt --bundle docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16 --staged
+Everything below this line is the instrument's own stdout, copied byte for byte; exit code 0.
+
+SC-33 follow-up gate, 2026-12-18T01:24:52Z
+== 1. scope
+  tracked files under review: 20 | inside the unit folder 20 | outside 0 | paths named but no longer on disk 0
+== 2/3. bytes and compile
+  docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/ci-head-9c9aea4f0.txt                3338 B | read from the text→LF | clean
+  docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/ci-repair-2026-12-17.md             45738 B | read from the text→LF | clean
+  docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/logs/attribution-selftest.txt        1485 B | read from the text→LF | clean
+  docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/logs/body-assembler-selftest.txt     2239 B | read from the text→LF | clean
+  docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/logs/count-test-delta-v1-selfconviction.txt   1192 B | read from the text→LF | clean
+  docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/logs/gate-run-9c9aea4f0.txt          7165 B | read from the text→LF | clean
+  docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/logs/prchecks-route-probe.txt        2569 B | read from the text→LF | clean
+  docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/logs/test-delta-ca5b6120f-to-9c9aea4f0.txt   1335 B | read from the text→LF | clean
+  docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/logs/vercel-attribution-9c9aea4f0.txt   3930 B | read from the text→LF | clean
+  docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/logs/watch-close-9c9aea4f0.txt       3689 B | read from the text→LF | clean
+  docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/logs/watch-identity-v1-vs-v2.txt     6965 B | read from the text→LF | clean
+  docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/scripts/count-test-delta.py          6156 B | read from the text→LF | clean
+  docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/scripts/gate-followup-selftest.py   13280 B | read from the text→LF | clean
+  docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/scripts/gate-followup.py            28324 B | read from the text→LF | clean
+  docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/scripts/patch-pr-body-checks.py     19525 B | read from the text→LF | clean
+  docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/scripts/probe-watch-prchecks-route.py   9101 B | read from the text→LF | clean
+  docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/scripts/record-ci-green.py           8975 B | read from the text→LF | clean
+  docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/scripts/record-vercel-attribution.py  15509 B | read from the text→LF | clean
+  docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/scripts/watch-ci-v1-prchecks-blind.py  13159 B | read from the text→LF | clean
+  docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/scripts/watch-ci.py                 15475 B | read from the text→LF | clean
+  core.autocrlf on this host is true, so a worktree read of a text file can show CR that never reaches a blob; byte counts above are of the bytes the commit will carry
+  conversion cross-checked against git's index on 20 clean path(s): 20 reproduced byte for byte
+== 4. provenance
+  docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/ci-head-9c9aea4f0.txt              header head 9c9aea4f0 | filename shas 9c9aea4f0
+  docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/logs/attribution-selftest.txt      header head 9c9aea4f0 | filename shas -
+  docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/logs/body-assembler-selftest.txt   header head 9c9aea4f0 | filename shas -
+  docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/logs/count-test-delta-v1-selfconviction.txt header head 9c9aea4f0 | filename shas -
+  docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/logs/gate-run-9c9aea4f0.txt        header head 9c9aea4f0 | filename shas 9c9aea4f0
+  docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/logs/prchecks-route-probe.txt      header head 9c9aea4f0 | filename shas -
+  docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/logs/test-delta-ca5b6120f-to-9c9aea4f0.txt header head 9c9aea4f0 | filename shas ca5b6120f,9c9aea4f0
+  docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/logs/vercel-attribution-9c9aea4f0.txt header head 9c9aea4f0 | filename shas 9c9aea4f0
+  docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/logs/watch-close-9c9aea4f0.txt     header head 9c9aea4f0 | filename shas 9c9aea4f0
+  docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/logs/watch-identity-v1-vs-v2.txt   header head 9c9aea4f0 | filename shas -
+== 5. every number the write-up quotes must be in the record it cites
+  claims checked 91 | absent from their record 0
+  lane path (outside the repo, exists): sc33-witness-build/sc33-prebuild.log -> C:\Users\SAAM FF\AppData\Local\cubi-gates\sc33-witness-build/sc33-prebuild.log
+  files the write-up names: 71 | unresolvable: none
+== 6. the state count the write-up gives must be the count the shipped selftest declares
+  states declared by the source 15 | defects 14 | the write-up says the same
+== shipped-tool digests (the pin is the digest the write-up names, so the gate hashes the file it ships)
+  scripts/arm-sc33.ps1                       sha 61e863e605ba | as the write-up says
+  scripts/arm-sc33-prefix-d35871649.ps1      sha ea5df3a223ac | as the write-up says
+  scripts/watch-ci.py                        sha 32c78c59daf8 | as the write-up says
+  scripts/watch-ci-v1-prchecks-blind.py      sha b4da11cec5e7 | as the write-up says
+  scripts/watch-ci-pinned-d35871649.py       sha 9ce9902dd173 | as the write-up says
+  scripts/prove-2487-landing.py              sha 8642f1037929 | as the write-up says
+  scripts/prove-cherry-pick.py               sha 8079d309ce31 | as the write-up says
+  scripts/record-main-ci.py                  sha 90efed7aeaaa | as the write-up says
+  scripts/count-test-delta.py                sha d02886b37bd5 | as the write-up says
+  scripts/record-vercel-attribution.py       sha 9dd85eb36c71 | as the write-up says
+  scripts/probe-watch-prchecks-route.py      sha 10b5f00078ae | as the write-up says
+  scripts/patch-pr-body-checks.py            sha 02ea27e3a29f | as the write-up says
+  scripts/check-dirty-scope.py               sha b98d804a9251 | as the write-up says
+  the artifact equals d35871649's committed arm-sc33.ps1: True
+files gated 20 | problems 0
+VERDICT: STAGED FILES CLEAN
+

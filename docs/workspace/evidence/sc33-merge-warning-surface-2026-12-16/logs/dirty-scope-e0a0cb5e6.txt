@@ -1,0 +1,34 @@
+SC-33: every path this worktree reports as modified that this commit does not carry, measured byte-for-byte against its blob, with a planted one-byte control.
+Head e0a0cb5e6 | worktree dirty lines 15 | 2026-12-17T21:38:34Z | Python 3.13.9 | checkout C:\Users\SAAM FF\AppData\Local\cubi-gates\sc33-ci-fix\wt.
+Ran: existing transcript dirty-scope-run.txt (the instrument mirrored its own lines there; nothing was re-run)
+Everything below this line is the transcript's own bytes, copied verbatim; no process was launched by this wrapper.
+
+SC-33: what the worktree reports as modified, and whether any of it is a real edit.
+Head e0a0cb5e6 | read below | Python 3.13.9 | checkout C:\Users\SAAM FF\AppData\Local\cubi-gates\sc33-ci-fix\wt
+Ran: C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\python.exe -X utf8 C:\Users\SAAM FF\AppData\Local\cubi-gates\sc33-ci-fix\check-dirty-scope.py --root C:\Users\SAAM FF\AppData\Local\cubi-gates\sc33-ci-fix\wt --unit docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16 --selftest
+
+== flagged paths: 13 | inside the unit folder 0 | outside it 13
+== outside the unit, measured against their blobs
+  docs/workspace/evidence/assistant-native-browser-witness-2026-12-17/s1-workbench-pending-proposal.png  175140 B | blob  175140 B | CR 617 | identical to the committed blob
+  docs/workspace/evidence/assistant-native-browser-witness-2026-12-17/s1-workbench-risk-answer.png  167156 B | blob  167156 B | CR 585 | identical to the committed blob
+  docs/workspace/evidence/assistant-native-browser-witness-2026-12-17/s1f-workbench-fa-read.png  133095 B | blob  133095 B | CR 381 | identical to the committed blob
+  docs/workspace/evidence/assistant-native-browser-witness-2026-12-17/s1g-workbench-fa-brief-refused.png  138324 B | blob  138324 B | CR 394 | identical to the committed blob
+  docs/workspace/evidence/assistant-native-browser-witness-2026-12-17/s1h-workbench-empty-register-read.png  168891 B | blob  168891 B | CR 552 | identical to the committed blob
+  docs/workspace/evidence/assistant-native-browser-witness-2026-12-17/s2-workspace-action-panel-records.png  205792 B | blob  205792 B | CR 759 | identical to the committed blob
+  docs/workspace/evidence/assistant-native-browser-witness-2026-12-17/s2-workspace-assistant-answer.png  213286 B | blob  213286 B | CR 794 | identical to the committed blob
+  docs/workspace/evidence/assistant-native-browser-witness-2026-12-17/s2b-workspace-empty-register.png  213982 B | blob  213982 B | CR 818 | identical to the committed blob
+  docs/workspace/evidence/assistant-native-browser-witness-2026-12-17/s2c-workspace-answer-across-repaint.png  213585 B | blob  213585 B | CR 807 | identical to the committed blob
+  docs/workspace/evidence/assistant-native-browser-witness-2026-12-17/s3-enterprise-no-assistant-affordance.png    4891 B | blob    4891 B | CR   2 | identical to the committed blob
+  docs/workspace/evidence/assistant-native-browser-witness-2026-12-17/s4-public-launcher.png  346143 B | blob  346143 B | CR 979 | identical to the committed blob
+  docs/workspace/evidence/assistant-native-browser-witness-2026-12-17/s5-fallback-disclosure.png  160238 B | blob  160238 B | CR 569 | identical to the committed blob
+  docs/workspace/evidence/assistant-native-browser-witness-2026-12-17/s6-workspace-unavailable.png  182534 B | blob  182534 B | CR 684 | identical to the committed blob
+  equal to blob 13 | differ 0 | absent 0
+  none of them was edited: git flags them because autocrlf=true would strip CRLF from a binary file on staging, so `git add -A` here would rewrite bytes nobody changed
+
+== control: the same comparison against a copy with one byte flipped (must report a difference)
+  planted one flipped final byte in a temp copy of docs/workspace/evidence/assistant-native-browser-witness-2026-12-17/s1-workbench-pending-proposal.png
+  copy 175140 B | blob 175140 B | equal False
+  the comparison sees the planted change, so the identical verdicts above mean something
+
+VERDICT: DIRTY SCOPE ACCOUNTED FOR
+

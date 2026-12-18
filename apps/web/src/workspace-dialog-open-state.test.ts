@@ -284,6 +284,11 @@ const SUMMARIZE_CATALOGUE: SummarizeCatalogue = {
   periods: null,
   spreads: [],
   spreadsTruncated: false,
+  // TOOLS-005b did the same for the Project Baseline half (ch. 11 printed p. 11 of 31): an absent
+  // block is a deployment that publishes no field, which the parser reports as null rather than as an
+  // unassigned slot, and no stored rows means an empty list rather than a zeroed table.
+  projectBaseline: null,
+  baselineRollup: [],
 };
 const SUMMARIZE_RESULT: SummarizeRunResult = {
   contractVersion: "p6-summarize.v1",
@@ -295,6 +300,12 @@ const SUMMARIZE_RESULT: SummarizeRunResult = {
   projectsRun: 3,
   projectsFailed: 0,
   rowsWritten: 18,
+  // The run's baseline aggregates (TOOLS-005b), here as an answered-but-unselected field reports
+  // them: the slot was read, no source was rolled, so nothing was written and no note was raised.
+  baselineRowsWritten: 0,
+  baselineRead: true,
+  baselineSourceKinds: [],
+  baselineNotes: [],
   errors: [],
 };
 

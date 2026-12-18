@@ -222,7 +222,7 @@ def test_a_database_recorded_through_the_baseline_step_applies_the_columns() -> 
 
     report = apply_migrations(connection)  # type: ignore[arg-type]
 
-    # Steps 48 to 57 (the global change, tracking-layout, leveling-log, OAuth
+    # Steps 48 to 59 (the global change, tracking-layout, leveling-log, OAuth
     # authorization server and proposals-idempotency registers, the external-application dictionary, the
     # AI coaching-session register, the summarize store registers, the summarization-periods cell and the
     # summary register) are pending on the same boot, and the registry runs in version order.
@@ -238,6 +238,8 @@ def test_a_database_recorded_through_the_baseline_step_applies_the_columns() -> 
         55,
         56,
         57,
+        58,
+        59,
     ]
     assert report.drift is None, report.drift
     assert sorted(report.already_applied) == list(range(1, 47))
@@ -335,6 +337,8 @@ def test_a_production_shaped_database_starts_answering_session_reads() -> None:
             55,
             56,
             57,
+            58,
+            59,
         ]
         assert [step["name"] for step in report.applied] == [
             _STEP_NAME,
@@ -345,12 +349,14 @@ def test_a_production_shaped_database_starts_answering_session_reads() -> None:
             "ai-action-idempotency-column",
             # Steps 53 (the external-application dictionary), 54 (the AI coaching-session
             # store), 55 (the summarize-store registers), 56 (the summarization-periods cell)
-            # and 57 (the summary register) also follow.
+            # then 57 (the summary register), 58 (the baseline current-project source) and 59 (the summary baseline register) also follow.
             "external-application-dictionary",
             "ai-coaching-session-store",
             "summarize-store-registers",
             "project-administration-summarize-periods",
             "project-summary-register",
+            "baseline-current-project-source",
+            "summary-baseline-register",
         ]
         assert report.drift is None, report.drift
         columns = {

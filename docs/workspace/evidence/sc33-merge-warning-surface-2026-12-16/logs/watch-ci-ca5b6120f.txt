@@ -1,0 +1,34 @@
+SC-33: every check on the pushed follow-up head ca5b6120f, waited for until each one answered, with the head pinned by run discovery.
+Head ca5b6120f | worktree dirty lines 5 | 2026-12-17T20:59:23Z | Python 3.13.9 | checkout C:\Users\SAAM FF\AppData\Local\cubi-gates\sc33-ci-fix\wt.
+Ran: existing transcript watch-ci-ca5b6120f.txt (the instrument mirrored its own lines there; nothing was re-run)
+Everything below this line is the transcript's own bytes, copied verbatim; no process was launched by this wrapper.
+
+watch-ci 2026-12-17T20:45:06Z repo consttruction-pm/consttruction-pm-platform pr #2487 head ca5b6120f, polling every 60s for at most 2700s.
+Ran: C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\python.exe -X utf8 C:\Users\SAAM FF\AppData\Local\cubi-gates\sc33-ci-fix\watch-ci.py --head ca5b6120fb52c4f97a4a51dff64328317eb31fb2 --pr 2487 --limit 2700 --poll 60 --out C:\Users\SAAM FF\AppData\Local\cubi-gates\sc33-ci-fix\watch-ci-ca5b6120f.txt
+== runs discovered for this sha: Client Typecheck=50149862365, ConstructionPM Web CI=50149862395, ConstructionPM CI=50149862286
+== pr #2487 head sha ca5b6120f via graphql pr view | matches the watched head
+2026-12-17T20:45:20Z +14    ConstructionPM CI=completed/success Client Typecheck=completed/success ConstructionPM Web CI=completed/success statuses[1]=Vercel – cubi-web-preview=success prchecks pass=10 fail=0 pending=0 total=10
+== per-job conclusions, read from the runs whose headSha is ca5b6120f
+    job test (3.11)                      success
+    job test (3.12)                      success
+    job test (3.13)                      success
+    job typecheck (apps/client-sync)     success
+    job typecheck (apps/desktop)         success
+    job typecheck (apps/mobile)          success
+    job typecheck (apps/web)             success
+    job web                              success
+== commit statuses for ca5b6120f (the route that carries the Vercel rows)
+    Vercel – cubi-web-preview          success
+== gh pr checks 2487 (headRefOid == the watched head): 10 rows
+Vercel Preview Comments	pass	0	https://vercel.com/github	
+Vercel – cubi-web-preview	pass	0	https://vercel.com/hasan-28ad/cubi-web-preview/BjHiSbyUgMqFGA63ZArjbkxmRmtN	Deployment has completed
+test (3.11)	pass	12m45s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/50149862286/job/154644325408	
+test (3.12)	pass	9m33s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/50149862286/job/154644325910	
+test (3.13)	pass	16m1s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/50149862286/job/154644325860	
+typecheck (apps/client-sync)	pass	47s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/50149862365/job/154644326222	
+typecheck (apps/desktop)	pass	42s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/50149862365/job/154644326142	
+typecheck (apps/mobile)	pass	1m7s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/50149862365/job/154644326218	
+typecheck (apps/web)	pass	1m7s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/50149862365/job/154644326302	
+web	pass	4m24s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/50149862395/job/154644325051
+VERDICT: CI WATCH COMPLETE ON ca5b6120f — every discovered run, commit status and pr check answered success
+
