@@ -392,6 +392,30 @@ test("a row from another contract version is refused before it is rendered", asy
   assert.equal(result.error.code, "INVALID_APPLY_ACTUALS_RESPONSE");
 });
 
+test("a percent-complete the server sends as text reaches the parsed plan as the same text", async () => {
+  // The refusal below is only half of the contract: this parser decides whether Help's
+  // before/after table opens at all, so the text form the server owes is pinned here too.
+  // Witness run 50240939429 pressed Plan on rows carrying 37.5 and 100.0 and got a refusal,
+  // and no test on either side could see it because the fixtures had no percentage.
+  const stub = transport(() => ok({
+    ...planDocument,
+    activities: [{
+      ...planActivity,
+      before: { ...fieldsBefore, percent_complete: "37.5" },
+      after: { ...fieldsAfter, percent_complete: "37.5" },
+    }],
+  }));
+  const result = await planApplyActuals(stub.transport, context, applyActualsRequestBody(
+    { settings_revision: 1 },
+    "2026-11-30",
+    "by_duration_type",
+    "per_project",
+  ));
+  assert.ok(result.ok);
+  assert.equal(result.data.activities[0]?.after.percent_complete, "37.5");
+  assert.equal(result.data.activities[0]?.before.percent_complete, "37.5");
+});
+
 test("a percent-complete the server sent as a number is not quietly stringified", async () => {
   const stub = transport(() => ok({
     ...planDocument,

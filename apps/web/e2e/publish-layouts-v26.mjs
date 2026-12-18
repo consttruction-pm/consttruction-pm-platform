@@ -1316,7 +1316,9 @@ async function main() {
           order: after.rows,
           displayTypes: after.rows.map((id) => after.displayTypes[after.rows.indexOf(id)] ?? null),
           seededOrder: after.rows.filter((id) => seededIds.includes(id)),
-          arrow: await page.evaluate(`(() => document.querySelector(${JSON.stringify(TRACKING_DIALOG)} + " [data-publish-sort-direction]")?.textContent.trim() ?? null)`),
+          // The arrow is a descriptive field, and it only reads as one when the call is invoked: an un-invoked
+          // arrow comes back from Runtime.evaluate as a function object, which stringifies as [object Object].
+          arrow: await page.evaluate(`(() => document.querySelector(${JSON.stringify(TRACKING_DIALOG)} + " [data-publish-sort-direction]")?.textContent.trim() ?? null)()`),
         });
       }
       const asc = clicks[0];
