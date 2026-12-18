@@ -3176,7 +3176,12 @@ def open_preview_runtime(
         data_date_provider=_workbench_data_date,
         # The preview composition mounts the canonical AI action runtime, so
         # proposal review, decision and execution are backed by a real service.
-        capabilities=WorkbenchCapabilities(proposal_execution=True),
+        # The scenario flag is set from the same ``scenario_service`` object this
+        # function builds and wraps in ``ScenarioHttpMiddleware`` below: leaving it
+        # false advertised a live capability as blocked.
+        capabilities=WorkbenchCapabilities(
+            proposal_execution=True, scenario_service=True
+        ),
     )
     # Scenario Merge: the *Preview Changes to Project* dialog (G57535-02 p.21-22,
     # p.112-114) is served by a middleware in front of the same authenticated
