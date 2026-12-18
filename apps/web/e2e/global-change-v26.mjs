@@ -983,6 +983,10 @@ async function main() {
       assert(painted.statements.map((row) => row.index).join(",") === "0,1", "the statements were renumbered");
       assert(painted.statements[0].collapsed === "false", "collapsing one statement collapsed another");
       assert(painted.statements[0].conditions.length === 1, "the visible statement lost its rows");
+      // Capture while the rows are actually hidden. Run 50227432177 took this frame after the re-expand, so
+      // 08-collapsed-rows.png was byte-identical to 07-paste-at-the-bottom.png: the duplicate the artifact
+      // reported was real, and the screenshot did not show the thing its scenario is named for.
+      await capture(page, "08-collapsed-rows");
       await switchTab(page, "drive");
       await switchTab(page, "change");
       const after = await probe(page);
@@ -991,7 +995,6 @@ async function main() {
       await press(page, "collapse-statement", 1);
       const restored = await settle(page, (state) => state.statements[1]?.collapsed === "false");
       assert(restored.statements[1].conditions.length === 1, "expanding again did not bring the rows back");
-      await capture(page, "08-collapsed-rows");
       return { indices: painted.statements.map((row) => row.index), hidden: painted.statements[1].rowsHidden };
     });
 
@@ -1225,6 +1228,30 @@ async function main() {
     });
 
     await scenario("14", "a reader's window paints Help's box with no write path, and agrees with its own HTTP read", async () => {
+      // Help's reader claim is about the privilege, so the reader has to reach a state where a specification is
+      // open: this fixture is saved "Only me", and the register shows a row to another session only under
+      // "All Users" or by name (src/construction_pm/global_change_definition.py:386-395). Witness run 50227432177
+      // therefore handed the viewer an empty list, nothing was open, and the forced press stopped at the guard
+      // that names the missing specification (apps/web/src/workspace-global-changes.ts:1957-1967) instead of the
+      // privilege sentence at :1968-1970. Publishing the fixture here is what an admin does; it also puts a third
+      // audience value through the same Save path that scenario 9 repaired.
+      await openWindow(page);
+      await openDefinition(page, composedId);
+      await settle(page, (state) => state.definitionId === composedId);
+      await typeField(page, "available_to", "all-users");
+      const audienceBefore = await probe(page);
+      assert(audienceBefore.editorHead.availableValue === "all-users",
+        `the audience select reads ${JSON.stringify(audienceBefore.editorHead.availableValue)} before the save`);
+      assert(audienceBefore.editorHead.userType === null, "the user name cell painted for an audience that cannot carry it");
+      const publishWrites = apiWrites.length;
+      await press(page, "save");
+      const published = await settle(page, (state) => /Saved at revision/.test(state.notice.text ?? ""), 25000);
+      assert(published.definitionId === composedId, `the Save moved the editor onto ${JSON.stringify(published.definitionId)}`);
+      assert(apiWrites.slice(publishWrites).some((entry) => entry.method === "PUT"),
+        `the audience change reached the register without a write: ${JSON.stringify(apiWrites.slice(publishWrites))}`);
+      const stored = await api(page, "GET", REGISTER + "/" + encodeURIComponent(composedId));
+      assert(stored.status === 200 && stored.body?.available_to === "all-users",
+        `the register did not publish the fixture to all users -> ${JSON.stringify(stored).slice(0, 200)}`);
       await page.evaluate('fetch("/preview/logout", { method: "POST", redirect: "manual" }).then((response) => response.status)', { awaitPromise: true });
       await page.navigate(`${baseUrl}/preview/login?next=%2Fapp%3Fview%3Dlive`, ".persona", "persona cards after sign out");
       const viewerClicked = await page.evaluate(`(() => {
@@ -1392,6 +1419,11 @@ main()
       consoleErrors,
       apiFailures,
       apiWrites,
+      // A red run used to lose the frame evidence a green run carries. The digests are how a stale or
+      // duplicated screenshot is caught at all, and the failure path is where someone needs them.
+      screenshots,
+      screenshotDigests,
+      duplicateFrames: screenshots.length - new Set(Object.values(screenshotDigests)).size,
     }, null, 2);
     writeFileSync(join(outDir, "global-change-v26.json"), json);
     writeFileSync(join(evidenceDir, "global-change-v26.json"), json);
