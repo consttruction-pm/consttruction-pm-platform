@@ -57,8 +57,9 @@ in `ci.yml`.
 | id | what blocks it | disposition |
 | --- | --- | --- |
 | SC-06 deployed-Preview walkthrough | the sign-in wall on the official Preview deployment (same finding the structure line logged); the managed local runtime is what this line exercises | queued — needs an owner-carried session; the probe script runs unchanged against `CUBI_PREVIEW_URL` |
-| SC-31/SC-32 page witness: the refused row, its sentence, and the record list | the browser window: the leg needs Chrome and the served workspace, and this host has read 1.52–2.21 GB free with 0.60–0.77 GB of commit available against the calibrated 2.66 GB floor | queued as one leg — SC-31's 23 DOM assertions and SC-32's 33 lines are written into the same S12 scenario, both selector-checked statically, and the unit entries record what is witnessed without them; the leg runs in the window the armed SC-18w queue is waiting for, and the row closes when its log is parked in SC-32's evidence folder |
-| Scenario suite beyond the touched files on the SC-31/SC-32 heads | the full backend suite is a one-hour leg this host cannot hold while the witness queue is armed, and the CI substitute is blocked by the repository's Actions billing state, not by the code | queued — the touched-file subset is the running substitute (9 new pins plus the eleven scenario/audit files), and the full suite is measured on the merged tree; no claim in either unit rests on it |
+
+Two rows that sat here — the SC-31/SC-32 page witness and the scenario suite beyond the touched files — were
+closed by SC-34 on 2026-12-18; the numbers are in that unit’s entry at the end of this file.
 
 ## Unit log
 
@@ -2280,5 +2281,138 @@ against the corpus (`census-delta.txt`). The scanned-file count stays 40 and the
 **Base.** The branch is cut from SC-31’s head rather than from `main`, because the record labels live in
 the module SC-31 introduces; the pull request’s base is that branch and retargets to `main` once it
 lands.
+
+### SC-34 — the owed page witness runs where memory is not the constraint (CI, 2026-12-18)
+
+**What moved.** *The boundary*: no product file. The unit changes how the existing journey is judged, so that
+a witness can be taken on a runner instead of only inside the local window.
+`apps/web/e2e/projects-scenario-e2e.mjs` writes `testedCodeSha` and `appsWebStatusAtCapture` into its bundle,
+derives `passed`, `failed` and `skipped` from its own scenario records rather than from whether a leg threw,
+keeps the two deliberate refusals under `expectedApiFailures` instead of deleting them, and still writes a
+bundle when it fails early. Its artifact folder follows the convention every other harness and the runner’s
+gate step use: `apps/web/e2e/artifacts/projects-scenario-e2e`. `npm run test:e2e:scenario` invokes it the way
+the forms and preview legs are invoked. *Carried with it*: PR #2533 lifted the workbench scenario studio to
+PARTIAL when the preview composes the scenario service, and pinned that in
+`tests/test_ai_workbench_http.py`, but left `apps/web/e2e/preview-e2e.mjs` demanding a BLOCKED tab and a
+`[data-blocked-studio]` panel. That stale expectation went red exactly where #2533 landed: main’s `8e070fb38`
+carries `bc2fed8cc` and still holds three `data-blocked-studio` markers in its own `preview-e2e.mjs`, while the
+main head before it, `2188ba077`, carries neither #2533 nor the PARTIAL product and was green
+(`web-history-main-2541.txt`). Every pull request opened over `8e070fb38` inherited the failure, this branch’s
+first head `05a29009e` among them, and the harness now asserts the five things the
+product actually prints: the tab’s localized status, the `[data-partial-studio="schedule-scenario"]` panel,
+its PARTIAL status line, the canonical service it names, and the server’s own reason, with the control count
+still required to be zero because a partial studio must not advertise a scenario write it does not serve.
+
+**The witness.** Run 50219357687 of `line5-browser-witness.yml`, dispatched with
+`harness=projects-scenario-e2e.mjs` and `sha=85a8e3f339f10d04d4f371968b880c8a1ee6428c`: `/usr/bin/chromium`
+driving the full-stack preview, `status passed pass 19 nonpass 0 skipped 0 exceptions 0 consoleErrors 0
+apiFailures 0 expected 2 dirty 0`, `ALL SCENARIOS PASSED`, `harness_exit=0`, then the repo’s own gate
+answering `VERDICT ok artifacts=1 red=0 expect=85a8e3f33` and `WITNESS_ACCEPTABLE`. The downloaded artifact
+holds 27 screenshots and `projects-scenario-evidence.json`, whose `gitHead` and `testedCodeSha` are both that
+commit. The two legs the open rows waited on are inside it: S12, which is where SC-31’s DOM assertions and
+SC-32’s listed records live, and S15 with both of its screenshots, `s15-warnings-in-english.png` and
+`s15-warnings-in-persian.png`. The same journey was also witnessed green on the pre-carry head `05a29009e`
+(run 50214659750) before #2533’s product change was merged in; that record is kept, and `85a8e3f33` is the
+tree the browser drove. Above it sit this file and four carries of main: `23f25c64a` (#2537),
+`23e6417a3` (#2540), `3d0a3e3f7` (#2539) and `341cc0896` (#2541). The first three introduced 25, 6 and
+24 paths here and none of them fell under `apps/` (3/3/19, 1/2/3 and 1/3/20 over `docs/`, `src/` and
+`tests/`), so the client tree the browser drove stayed
+`a8d969a3e1f6ae03c8452362df52d6342ff42507` from `85a8e3f33` through `9269ecbea`
+(`carry-23f25c64a-proof.txt`, `carry-3d0a3e3f7-proof.txt`). The fourth carry is different in kind and is
+written up as it measured rather than as a formality: main `341cc0896` is Line 1’s TOOLS-002 work, its own
+delta is 12 paths under `apps/` and 9 under `docs/`, and it introduced 20 paths because one of those 21 this
+branch already held byte-identically. That skipped path is the duplication question answered with a blob:
+`apps/web/e2e/preview-e2e.mjs` is `21cf5fb6018476b4f6b3ca6397dc3586a9958361` on main, on this branch and at
+the witnessed head, because Line 1’s branch commit `d2d339ce4` — “TOOLS-002: align the scenario-studio witness
+expectations with PR #2534”, on `origin/tools/tools-002-auto-reorg`, not an ancestor of main, whose squash
+`341cc0896` is — took this branch’s text into main. The stale `BLOCKED` expectation is therefore repaired once
+in the repository and not twice here. After the carry the branch differs from main under `apps/` by exactly
+its own two harness files, and its whole footprint over the merge base is three paths
+(`carry-341cc0896-proof.txt`; the same instrument aimed at a main sha this head did not merge reads
+`CARRY RED (5)`, which is what keeps the pass from being vacuous). Because the client tree under the browser
+did move — `apps` is `88770c34bd4b74479e693bda99bfc60076da964a` at `96c3d7298` against main’s
+`c2725a7dd5908030146979f4f72c68a7a309a8a6`, the difference being those two harness files — the page witness was
+re-taken on the landing tree instead of inherited: run 50251669698, dispatched with
+`harness=projects-scenario-e2e.mjs` and `sha=96c3d7298…`, its pin step printing
+`PIN_SHA: 96c3d72982f5f911e31bd37fa1db973ba2d76b25` before the detached checkout, `/usr/bin/chromium`
+resolved as the harness default path, `status passed pass 19 nonpass 0 skipped 0 exceptions 0 consoleErrors 0
+apiFailures 0 expected 2 dirty 0`, `ALL SCENARIOS PASSED`, `harness_exit=0`, and main’s own gate answering
+`FILE … verdict=GREEN status=passed scenarios=19 pass=19 fail=0`, `VERDICT ok artifacts=1 red=0
+expect=96c3d7298`, `WITNESS_ACCEPTABLE`. The downloaded bundle credits `96c3d7298` in both `gitHead` and
+`testedCodeSha`; `prove-witness-parity.py` reads it against the `f7f901120` bundle — 15 checks, same 19
+scenario ids, same 27 screenshot names including `s15-warnings-in-persian.png`, counters agreeing with the
+records — and four planted bundles (a record flipped to `fail`, a `passed` count one short of the records, a
+bundle crediting another sha, the Persian screenshot deleted) are each refused with the reason named, 0
+misjudged (`witness-parity-96c3d7298.txt`). The two witness jobs took 116 s and 114 s
+(`witness-job-wallclock.txt`), so the second bundle is the same journey re-run rather than a shorter one.
+
+**Why the two rows close.** The local 2.66 GB floor was never lowered and no queued leg of the armed witness
+lane was stopped; the leg only moved to a host where free memory is not scarce, which is what the instruction
+that opened this unit asked for. The suite beyond the touched files is the `ConstructionPM CI` matrix, and it is
+read on two trees because the landing tree is not the witnessed one. On the witnessed head the three legs read
+`9979 passed, 25 skipped, 17 subtests` (887.77s, 499.85s, 928.64s), every job 10 of 10 steps, so the “one-hour
+leg this host cannot hold” sentence no longer describes the state (`main-ci-skipcount.txt`,
+`ci-36ff7a651-tallies.txt`). On the landing head `96c3d7298` each of `test (3.11)`, `(3.12)` and `(3.13)` reads
+`10048 passed, 25 skipped, 17 subtests` (883.23s, 848.86s, 906.48s), and main’s own tip `341cc0896` reads the
+same `10048 passed, 25 skipped, 17 subtests` on its `test (3.11)` in 878.79s
+(`final-census-96c3d7298.txt`, `matrix-warnings-attribution.txt`) — sixty-nine tests arrived with the carries of
+main, the skip count never moved off 25, and the one job log read line by line holds exactly one summary line,
+so the figure is not a shard’s subtotal. The warning count is not a branch property either: on one and the same
+tree it reads 5 on 3.11 and 31 on 3.12 and 3.13, and 5 again on main’s 3.11. None of the skips could belong to
+this unit anyway: over the merge base with main its footprint is one harness file under `apps/web/e2e`, one
+script line in `apps/web/package.json`, and this file, with no pytest file among them — and the second harness
+file it had to edit, the one that held the stale expectation, is main’s own text now.
+
+The witnessed head carried one red, and it was not an Actions check but the commit status
+`Vercel – cubi-web-preview` = `Deployment rate limited — retry in 24 hours.`, which was failure on main
+`8e070fb38` and on the base `2188ba077` and success on `91d5dd651`, so it was the account’s build allowance
+rather than anything this change does. It cleared without any action here: on `36ff7a651` — the last commit
+above the witnessed tree that changes anything a check can read — `gh pr checks` read ten of ten `pass`, and
+the landing head `96c3d7298` reads the same ten: `web`, the four `typecheck (apps/*)` legs, `test (3.11)`,
+`(3.12)`, `(3.13)`, `Vercel – cubi-web-preview` and `Vercel Preview Comments`, with the pull request
+`MERGEABLE` and `CLEAN` and that Vercel status `success` on this head as well as on main’s own tip
+(`final-census-96c3d7298.txt`, `watch-2534-carried4-96c3d7298.out`).
+
+Two `web` timeouts fell between those censuses, and both are written down rather than smoothed over. On the
+docs-only head `b0178a431`, the first attempt timed out at `WAIT_TIMEOUT: schedule flyout opens`, a label
+composed at `apps/web/e2e/preview-e2e.mjs:8713` inside `openWorkspaceMenu`; the `apps` blob on that head is
+identical to the head where the leg was green, so the action was a rerun of the same commit and not an edit.
+Attempt 2 (job `154931837415`, 05:43:43Z to 05:47:36Z, 18 steps, 0 failed) printed `CUBI full-stack preview
+E2E passed (136 recorded checks).` and `Form Builder E2E passed with 14 evidence checks.`
+(`web-red-attribution-b0178a431.txt`, `web-attempt2-b0178a431.txt`). The label then recurred on the third carry
+`9269ecbea` (run `50245411331`, job `154967733343`, step 12 failed at 07:11:05Z, `Screenshots: 60`), again on
+the `apps` tree `a8d969a3e1f6ae03c8452362df52d6342ff42507` — the tree on which this leg had already gone green
+at `85a8e3f33`, `5096ef3d8`, `48293de2a`, `36ff7a651`, `b0178a431`, `f7f901120`, `36db27a42` and `c1475ed43`.
+Whether a recurring red is a flake or a stale assertion is answered by history rather than by a label, so main’s
+own `web.yml` runs were read (`web-history-main-2541.py`, parked as `web-history-main-2541.txt`): `341cc0896`
+success, and `8e070fb38` failure with `E2E FAILED: ASSERTION_FAILED: the scenario studio must be declared
+BLOCKED by the server` — which is the expectation this unit repairs — while `2188ba077`, `495577479`,
+`e8ea91a9d`, `dd6cb8b50`, `d7a09bf2c`, `508f075a0`, `10936dc0b`, `d5717a9fd` and `eb71f9b38` are success. The
+timeout label appears in none of the main runs whose logs could be read; `317c83c79` stayed unreadable after
+eight tries and is not counted either way. Reading the harness at 8706-8716 gives the mechanism:
+`openWorkspaceMenu` clicks `[data-nav-flyout-toggle]` once, and only while the flyout is hidden, then waits for
+`hidden === false` with no second attempt, so a toggle click that a re-render after project creation swallows
+ends the leg in a timeout instead of a retry. That is a timing weakness in a shared harness file, and since the
+file is now one blob between main and this branch it is recorded here rather than patched in this unit, so that
+the repair lands once. No rerun was spent on `9269ecbea` either: the head had already moved to the carried
+tree, where the same leg reads `CUBI full-stack preview E2E passed (217 recorded checks).` and `Form Builder
+E2E passed with 21 evidence checks.`, and a leg graded on the tree that lands is worth more than a second
+attempt on a superseded commit. The carried head’s leg reads exactly what the cured attempt on `b0178a431`
+read — `CUBI full-stack preview E2E passed (136 recorded checks).`, `Form Builder E2E passed with 14 evidence
+checks.`, `Screenshots: 63`, and inside it `ok scenario studio reports the mounted service as PARTIAL with no
+unbacked control`, with no `E2E FAILED` line anywhere in the 1 199 032-byte log
+(`web-landing-leg-lines.txt`) — so the client work that arrived from main neither grew nor shrank the leg that
+judges this unit.
+
+**Verification of the judge itself.** Before trusting a green CI leg, the gate was driven over planted
+bundles: `prove-sc34-verdict-surface.py` builds one exactly the way the probe builds it, runs the committed
+`ci-witness-verdict.mjs` over it and over eight mutants, and checks the probe’s own text in ten places — 20
+judged states, 0 misjudged. The honest bundle is accepted; a skip recorded as pass, an honestly recorded
+non-pass, a bundle crediting another commit, a missing `testedCodeSha`, product dirt at capture, an untagged
+4xx, a counter that disagrees with the records, and an empty artifact directory are each refused with the
+reason named. One refusal is the intended kind: a bundle whose only dirty path is `apps/web/package-lock.json`
+is still rejected by the gate, because the exemption lives in the probe, which reports that churn separately
+under `appsWebLockfileChurn` — a runner rewriting a lockfile before the browser starts would otherwise
+manufacture a red, while any other dirty path still counts against the witness.
 
 

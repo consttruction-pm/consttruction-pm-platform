@@ -193,7 +193,32 @@ def test_a_failing_step_is_named_with_its_signature_and_the_boot_continues() -> 
     summary = report.outcomes()
     assert summary["failed"] == 1
     assert summary["failed_steps"] == [
-        {"version": 2, "name": "step2", "signature": "_StepError:42703"}
+        {
+            "version": 2,
+            "name": "step2",
+            "signature": "_StepError:42703",
+            # The one object the message names: ``of relation`` belongs to the column entry rather
+            # than becoming a second finding, and an empty catalog read says it is not there.
+            "objects": [
+                {
+                    "kind": "column",
+                    "name": "idempotency_key",
+                    "relation": "cubi_task_queue",
+                    "present": False,
+                    "recorded_by": None,
+                },
+                {
+                    "kind": "relation",
+                    "name": "cubi_task_queue",
+                    "relation": "cubi_task_queue",
+                    "present": False,
+                    "recorded_by": None,
+                },
+            ],
+            "objects_more": False,
+            "objects_status": "named",
+            "manifest_rows": 0,
+        }
     ]
     # Fail-isolation is the registry's rule and the summary must not quietly rewrite it: the
     # steps after the failure still run and the report is still "ok" under the report policy.
@@ -224,9 +249,14 @@ def test_the_summary_carries_no_exception_text_however_loud_the_failure() -> Non
     report = apply_migrations(connection, steps=registry, drift_policy="report")
 
     body = json.dumps(report.outcomes(), sort_keys=True)
-    for secret in ("sekret", "supabase", "db.internal", "idempotency_key", "5432"):
+    for secret in ("sekret", "supabase", "db.internal", "postgres://", "5432"):
         assert secret not in body
     assert "_StepError:42703" in body
+    # The object names crossed from "text that must not leak" to "the finding itself" with the
+    # attribution unit: they arrive through the identifier gate, and the DSN glued to the same
+    # sentence still has no way out. This is the line that used to assert idempotency_key absent.
+    assert "idempotency_key" in body
+    assert "cubi_task_queue" in body
 
 
 def test_a_hand_built_report_cannot_smuggle_an_extra_field_into_the_summary() -> None:
@@ -237,8 +267,28 @@ def test_a_hand_built_report_cannot_smuggle_an_extra_field_into_the_summary() ->
     )
 
     steps = report.outcomes()["failed_steps"]
-    assert steps == [{"version": 7, "name": "x", "signature": "E:1"}]
-    assert set(steps[0]) == {"version", "name", "signature"}
+    assert steps == [
+        {
+            "version": 7,
+            "name": "x",
+            "signature": "E:1",
+            # An entry that never passed through the boot says so: the fact keys fall back to
+            # "not_recorded" instead of imitating a measurement that was made.
+            "objects": [],
+            "objects_more": False,
+            "objects_status": "not_recorded",
+            "manifest_rows": 0,
+        }
+    ]
+    assert set(steps[0]) == {
+        "version",
+        "name",
+        "signature",
+        "objects",
+        "objects_more",
+        "objects_status",
+        "manifest_rows",
+    }
 
 
 def test_long_boots_cap_the_lists_but_never_the_counts() -> None:

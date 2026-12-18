@@ -101,6 +101,8 @@ from ..p6_persisted_resource_leveling_resolver import (
 )
 from ..form_builder_api import FormBuilderAPI
 from ..ai_action_form_tools import FormToolDependencies
+from ..ai_action_bid_tools import build_bid_dependencies
+from ..backend_p0.persistence import PostgresBackendP0Repository
 from ..ai_action_risk_tools import build_risk_dependencies
 from ..ai_action_coaching_tools import build_coaching_dependencies
 from ..ai_action_team_tools import build_team_dependencies
@@ -1675,6 +1677,18 @@ class ProductionRuntime:
             authorization=policy,
         )
 
+        ai_bid_dependencies = build_bid_dependencies(
+            # Holds the connection without touching it: the schema arrives from migration step 62.
+            repository=PostgresBackendP0Repository(connection),
+            # The same application service the /administration routes use, so a rate the assistant
+            # quotes is the rate the client's procurement projection sees.
+            administration=AdministrationApplicationService(
+                administration_store, policy, transaction_manager
+            ),
+            authorization_policy=policy,
+            project_access=project_access,
+        )
+
         ai_action_runtime = AIActionRuntime(
             store=ai_action_store,
             permission_adapter=ai_permission_adapter,
@@ -1711,16 +1725,15 @@ class ProductionRuntime:
                 compliance=None,
                 risks=ai_risk_dependencies,
                 coaching=ai_coaching_dependencies,
-                # Absent, not stubbed: the bid tools need the procurement register, and this
-                # backend has none. ``SQLiteBackendP0Repository`` is the only implementation of
-                # ``BackendP0Repository`` that persists, and its constructor runs
-                # ``executescript`` plus a commit -- mounted on the request proxy that is the
-                # CB-15 failure shape, and ``backend_p0_records`` has no migration step either.
-                # The currency side is ready here (``PostgresAdministrationStore``), so the
-                # missing piece is solely the Postgres procurement register; until one exists
-                # this registry simply lacks the three procurement capabilities rather than
-                # answering from an invented RFQ.
-                bids=None,
+                # Wired, not stubbed: the three procurement capabilities read the canonical P0
+                # record register, which used to have only a SQLite implementation whose
+                # constructor runs ``executescript`` plus a commit -- the CB-15 failure shape on the
+                # request proxy -- and whose ``backend_p0_records`` relation had no migration step.
+                # ``PostgresBackendP0Repository`` over migration step 62 closes both, and the
+                # currency side was already composed here through ``PostgresAdministrationStore``,
+                # so ``procurement.bid_read`` now answers on the deployment from the same rows the
+                # P0 boundary serves rather than from an invented RFQ.
+                bids=ai_bid_dependencies,
                 teams=ai_team_dependencies,
                 activity_api=activity_api,
                 activity_delete=ActivityDeleteDependencies(
@@ -2436,8 +2449,9 @@ class ProductionRuntime:
         from a broken one, and it is exactly the read that has to survive both.
 
         ``migration`` is the registry's own outcome summary: which steps this build applied,
-        which failed and with which SQLSTATE signature, and whether the recorded ledger head
-        still reaches the registry it carries. Fail-isolation keeps a single failing step
+        which failed and with which SQLSTATE signature, which objects each failing step named and
+        whether they are in the schema now, and whether the recorded ledger head still reaches the
+        registry it carries. Fail-isolation keeps a single failing step
         from taking readiness down, so without these numbers a boot that could not create a
         relation served traffic and looked healthy - the shape of the #2439 regression, whose
         only trace was a log line that Vercel retention drops in ~40 minutes.
