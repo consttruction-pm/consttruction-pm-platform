@@ -1,0 +1,61 @@
+SC-33 ledger splice — the double-CR defect SC-35 found in the tool, and the ledger re-derived
+run 2026-12-18T18:07:53Z  head 67c2d3edc32038502c17d85f1d45e956f3f68079
+instrument docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/scripts/sc33-fixlog-splice.py  sha256 33354db6b2a2  blob 0557203e1
+entry draft docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/fixlog-sc33-entry.md  sha256 2ebbbd4c38ff
+
+What was wrong. splice() normalised the ledger to LF, then built the entry block with `.replace('\r\n', '\n').replace('\n', '\r\n')`, and main() converted the finished text to CRLF a second time on write.
+The block therefore arrived as `\r\r\n` per line. check_ledger() counted only bare LF, which stayed 0, so the tool's own guard released the write. The consequence for the commit was 109 lone CR characters
+inside the ledger's blob — one per entry line — under core.autocrlf.
+
+The fix, in the instrument rather than in the output: splice() now works entirely in LF (the block joins
+the ledger as LF, main() converts once), check_ledger() also counts lone CR, main() refuses a ledger that
+already carries one, and the selftest grew a planted `lonecr` case whose ledger must be refused and left
+untouched on disk.
+
+--- selftest of the fixed tool (real CLI, six cases) ---
+case clean  -> placed between SC-32 and SC-30 (before the header '### SC-30 another one')
+case todo    -> refused as required: TODO token still in the draft
+case missing  -> refused as required: the ledger has 0 `### SC-32 ` headers; the entry has one known predecessor
+case twice    -> refused as required: an `### SC-33 ` entry is already in the ledger
+case cli      -> placed once and reruns refused (dry rc 0, write rc 0, rerun rc 2, CRLF 12, bare LF 0, lone CR 0, header 1)
+case lonecr   -> refused as required (rc 2, planted file untouched)
+SELFTEST PASS
+
+--- the committed (pre-fix) tool run against the same scratch ledger ---
+rc 0
+ledger 236185 B, CRLF 2418, bare LF 0 | draft 11386 B with 108 CR of its own
+placement: before the header '### SC-34 — the owed page witness runs where memory is not t'
+result 247736 B, CRLF 2527, bare LF 0, entry present once
+WROTE C:\Users\SAAM FF\AppData\Local\cubi-gates\sc35-plan\splice-repair-root\pre\docs\audit\fix-log-scenario.md
+it wrote       : bytes 247736  CRLF 2527  bare LF 0  lone CR 109  `\r\r\n` 109  sha d7de0c165a5f
+
+--- the fixed tool run against the same scratch ledger ---
+ledger 236185 B, CRLF 2418, bare LF 0, lone CR 0 | draft 11386 B with 108 CR of its own
+placement: before the header '### SC-34 — the owed page witness runs where memory is not t'
+result 247627 B, CRLF 2527, bare LF 0, lone CR 0, entry present once
+WROTE C:\Users\SAAM FF\AppData\Local\cubi-gates\sc35-plan\splice-repair-root\post\docs\audit\fix-log-scenario.md
+
+it wrote       : bytes 247627  CRLF 2527  bare LF 0  lone CR 0  `\r\r\n` 0  sha 2b89cd5716d1
+
+scratch roots C:\Users\SAAM FF\AppData\Local\cubi-gates\sc35-plan\splice-repair-root\pre and C:\Users\SAAM FF\AppData\Local\cubi-gates\sc35-plan\splice-repair-root\post (each ledger there is
+`git cat-file blob HEAD:docs/audit/fix-log-scenario.md` re-encoded CRLF; the script asserts that
+HEAD's blob holds no CR before writing, so both roots start from exactly HEAD's state).
+
+--- equality of the derived file with the repaired working copy ---
+working copy at run time     : bytes 247627  CRLF 2527  bare LF 0  lone CR 0  `\r\r\n` 0  sha 2b89cd5716d1
+the pre-fix output with `\r\r\n` -> `\r\n` : bytes 247627, equal to the fixed output: True
+working copy with `\r\r\n` -> `\r\n`      : bytes 247627, equal to the fixed output: True
+ledger after install         : bytes 247627  CRLF 2527  bare LF 0  lone CR 0  `\r\r\n` 0  sha 2b89cd5716d1
+HEAD blob before this run    : bytes 233767  CRLF 0  bare LF 2418  lone CR 0  `\r\r\n` 0  sha 19b98f32dfba
+
+Three facts carry the claim: the committed tool reproduces the double conversion on HEAD's ledger, the
+fixed tool's output equals the old output after exactly the one substitution `\r\r\n` -> `\r\n`, and the
+working copy that this unit ships is the fixed tool's bytes, installed only when both equalities hold.
+
+About `logs/splice-selftest-sc35.txt`. That earlier record is left exactly as it was parked, including the
+four `\r\r\n` pairs its own capture inherited from the same double conversion. It is the transcript of the
+pre-fix tool and stays as evidence of that run; this file supersedes it as the record of the tool's
+current behaviour.
+  that file now : bytes 809  CRLF 10  bare LF 0  lone CR 4  `\r\r\n` 4  sha 1b6348e155be
+
+VERDICT: SPLICE DEFECT FIXED IN THE INSTRUMENT AND LEDGER RE-DERIVED

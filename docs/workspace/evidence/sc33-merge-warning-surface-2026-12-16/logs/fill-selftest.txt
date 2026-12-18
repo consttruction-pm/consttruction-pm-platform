@@ -1,0 +1,64 @@
+SC-33 row filler — selftest, fill, determinism and re-run records (run by SC-35, the unit that lands the row)
+head 5651069b3ea3ffde0972ae4e97799465f9903b2f  instrument blob aee6af1e846f5a7db1b485e374f9317a3f8a191d  run from its committed path docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/scripts/fill-sc33-row.py
+entry sha256 2ebbbd4c38ff  re-derived byte-identically by the committed copy: True
+sc33-fixlog-fill.py, SC-33's own filler, refuses on this tree with 'an artifact is missing: None': its inputs
+are the local RAM-lane logs gates-sc33-*.log and e2e-sc33-*.log, which the CI route replaced. This successor reads
+the records that exist on the landed tree (ci-green-ca5b6120f.txt, the census records, and SC-34's witness bundle).
+Block 3 is the guard firing after the fill: a second run exits non-zero rather than filling a finished draft twice.
+
+=== 1. selftest over planted artifacts ===
+SC-33 row filler — selftest over planted artifact states
+  ci: clean record                             passed           
+  ci: 9 of 10 tally                            refused          ABORT: the record's own tally is not green: 9/10
+  ci: verdict deleted                          refused          ABORT: docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/c
+  ci: head not re-read                         refused          ABORT: docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/c
+  ci: one job disagrees                        refused          ABORT: docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/c
+  ci: a matrix line dropped                    refused          ABORT: docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/c
+  ci: matrix line says failures                refused          ABORT: a matrix job did not finish every step green: 'steps 9/10 succe
+  ci: summary counts a failure                 refused          ABORT: a matrix line's summary reports failures or errors: passed 9885
+  ci: summary contradicts its own count        refused          ABORT: docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/c
+  ci: summary column deleted                   refused          ABORT: docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/c
+  witness: the real bundle                     passed           
+  witness: heads disagree                      refused          ABORT: the bundle's gitHead and testedCodeSha differ
+  witness: a scenario failed                   refused          ABORT: the witness bundle did not end with zero failures and skips
+  witness: console error present               refused          ABORT: the witness bundle reports exceptions, console errors or api fa
+  witness: S15 ids drift                       refused          ABORT: the served ids and the rendered Persian ids drift apart
+  witness: Persian line is English             refused          ABORT: S15's warning line carries 0 Persian letters, not a Persian sen
+  witness: Persian label over an English sentence refused          ABORT: the Persian line is English prose wearing a Persian label (105 
+  witness: shipped loanword line still passes  passed           
+  witness: no Persian screenshot               refused          ABORT: witness bundle has no s15-warnings-in-persian.png
+  witness: an ancestor that predates the landing refused          ABORT: dd6cb8b50 is not an ancestor of the witnessed d7a09bf2c — the w
+  paths: a scripts/ reference with no landed file refused          ABORT: the draft names scripts/definitely-not-a-real-tool.py, which is
+  paths: a landed scripts/ reference           passed           
+  landed: a merge that is not SC-33's          refused          ABORT: HEAD touched 14 non-evidence files, not the 9 the row lists
+  reflow: wraps an over-wide paragraph         passed           
+  reflow: idempotent on a second pass          passed           
+  reflow: refuses a heading block              refused          ABORT: a heading paragraph was marked for reflow: ### SC-35 word word 
+  reflow: refuses a preformatted block         refused          ABORT: a preformatted block was marked for reflow: '    word word word
+  reflow: refuses a vanished marker            refused          ABORT: reflow found none of its markers in the entry
+  reflow: keeps a guarded phrase whole at a narrow width passed           
+  tokenize: punctuation stays glued to its code span passed           
+  reflow: never separates a code span from its punctuation passed           
+  control: the old span split does weld a space before the comma passed           
+  reflow control: bare wrapping does break the phrase passed           
+  entry: no TODO left                          passed           
+  entry: every figure traceable                passed           
+  entry: a planted figure that no record carries passed           
+judged 36 states, 36 correct
+VERDICT: SELFTEST PASS
+
+=== 2. the fill itself ===
+facts read:
+  ci       {"ci_run": "50149862286", "ci_head": "ca5b6120f", "ci_record": "ci-green-ca5b6120f.txt", "py_passed": 9885, "py_skipped": 25, "py_warnings": 5, "py_subtests": 17, "py_failed": 0, "checks_pass": 10, "checks_total": 10}
+  census   {"base_rows": 526, "base_blind": 307, "base_anchor": 84, "head_rows": 544, "head_blind": 314, "head_anchor": 95, "agree": 111, "group": 24, "no_quote": 172, "fixlog_rows": 152, "fixlog_blind": 84, "rows_delta": 18, "blind_delta": 7, "anchor_delta": 11, "cite_added": 20, "cite_anchor": 11, "cite_blin
+  witness  {"witness_run": "50257842780", "witness_sha": "68016d76ea36ab6511348effdd575f3048f5a8fe", "landing": "dd6cb8b50", "scen": 19, "passed": 19, "failed": 0, "skipped": 0, "shots": 27, "served": "[\"no_prior_merge_baseline\"]", "rendered": "[\"no_prior_merge_baseline\"]", "english_lines": 1, "label": "هش
+  landed   {"ins": 741, "dele": 19, "merge": "dd6cb8b50", "prod_files": 9}
+entry bytes 11440 CRLF 108 bare LF 0
+TODO left: 0  scripts/ refs: 0
+wrote docs\workspace\evidence\sc33-merge-warning-surface-2026-12-16\fixlog-sc33-entry.md
+VERDICT: FILLED FROM RECORDS
+
+=== 3. selftest re-run against the finished draft (stdout+stderr, rc=1) ===
+ABORT: the draft's instruction header is not exactly one HTML comment
+
+VERDICT: FILLER RECORDS PASS

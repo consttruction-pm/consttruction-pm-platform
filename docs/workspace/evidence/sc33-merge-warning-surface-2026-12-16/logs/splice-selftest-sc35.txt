@@ -1,0 +1,10 @@
+SC-33 ledger splice — selftest record, re-run by SC-35 before the splice
+head 5651069b3ea3ffde0972ae4e97799465f9903b2f  instrument sha256 e0a984fce930a22d4395a2d9e121ffc2990c3d0b
+command: python -X utf8 -B sc33-fixlog-splice.py --selftest  (SC-35 added the twice-splice and shipped-CLI cases to SC-33's three)
+
+case clean  -> placed between SC-32 and SC-30 (before the header '### SC-30 another one')
+case todo    -> refused as required: TODO token still in the draft
+case missing  -> refused as required: the ledger has 0 `### SC-32 ` headers; the entry has one known predecessor
+case twice    -> refused as required: an `### SC-33 ` entry is already in the ledger
+case cli      -> placed once and reruns refused (dry rc 0, write rc 0, rerun rc 2, CRLF 12, bare LF 0, header 1)
+SELFTEST PASS
