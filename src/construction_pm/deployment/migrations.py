@@ -1675,6 +1675,33 @@ def _initialize_field_operation_register(connection: Any) -> None:
     _harden_tables(connection, ("field_operation", "field_operation_audit"))
 
 
+def _initialize_change_claim_register(connection: Any) -> None:
+    """Give a deployed database the change-claim register ``draft_change_request`` writes to.
+
+    The roadmap capability drafts a typed claim -- change, variation, notice or claim -- with
+    its reason, impact assumptions and source revision (docs/ai-workbench/AI_ASSISTANT_V1_CAPABILITY_ROADMAP.md),
+    and the tool is built over ``ChangeClaimAPI``. Only ``InMemoryChangeClaimRepository`` and
+    ``SQLiteChangeClaimRepository`` implement the repository protocol that service needs, and
+    the SQLite one creates its tables inside ``__init__`` with ``?`` placeholders, so
+    ``production_runtime`` passed ``change_claims=None`` and the deployed registry simply lacked
+    the capability while preview and the stdio connector answered it. The step body delegates to
+    ``PostgresChangeClaimRepository.initialize()`` the way step 60 delegates the field register
+    and step 54 the coaching journal: on this runtime the connection is the request-scoped proxy,
+    so build-time DDL is the CB-15 failure shape and the schema has to arrive under a version.
+
+    A drafted claim names a tenant, a project and the actor who raised it and carries the
+    evidence references behind a commercial position, so both relations receive the step-16
+    direct-API lock. The audit table's ``UNIQUE (tenant_id, project_id, idempotency_key)`` is
+    created by the store as well, and it is what makes a replayed execution land on the same
+    draft instead of a second one.
+    """
+
+    from ..change_claims import PostgresChangeClaimRepository
+
+    PostgresChangeClaimRepository(connection).initialize()
+    _harden_tables(connection, ("change_claim", "change_claim_audit"))
+
+
 PRODUCTION_STEPS: tuple[MigrationStep, ...] = (
     MigrationStep(1, "identity", 1, _initialize_identity),
     MigrationStep(2, "global-administration", 1, _initialize_global_administration),
@@ -1850,6 +1877,12 @@ PRODUCTION_STEPS: tuple[MigrationStep, ...] = (
         "field-operation-register",
         1,
         _initialize_field_operation_register,
+    ),
+    MigrationStep(
+        61,
+        "change-claim-register",
+        1,
+        _initialize_change_claim_register,
     ),
 )
 
