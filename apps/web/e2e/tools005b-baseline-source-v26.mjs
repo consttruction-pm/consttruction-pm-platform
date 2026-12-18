@@ -821,8 +821,30 @@ async function main() {
       const slot = after.roles?.PROJECT ?? null;
       assert(slot?.source_kind === "BASELINE", `slot source_kind after the snapshot assign is ${slot?.source_kind}`);
       assert(slot?.baseline_id === CAPTURED, `slot baseline_id is ${JSON.stringify(slot?.baseline_id)}`);
-      assert(slot?.previous_source_kind === "CURRENT_PROJECT", `previous_source_kind is ${JSON.stringify(slot?.previous_source_kind)}`);
+      // previous_* is not part of the summary slot payload: p6_baseline_assignment.py:704-718 lists
+      // role/source_kind/baseline_id/name/baseline_type/source_revision/created_at/activity_count/
+      // assigned_at/assigned_by and nothing else. The assignment row publishes it (same file,
+      // to_payload at :129-138), and the history route serializes that payload
+      // (p6_baseline_assignment_api.py:196), so "what did this write replace" is read from history,
+      // where the rows come back ordered by history_sequence and the newest is last.
+      const trail = await api(page, "GET", `/api/projects/${PROJECT}/p6/baselines/roles/PROJECT/history`);
+      assert(trail.status === 200, `history read answered ${trail.status}`);
+      const writes = trail.body?.history ?? [];
+      const second = writes[writes.length - 1];
+      assert(
+        second?.source_kind === "BASELINE" && second?.baseline_id === CAPTURED,
+        `the newest history row is not the snapshot write: ${JSON.stringify(second)}`,
+      );
+      assert(
+        second?.previous_source_kind === "CURRENT_PROJECT",
+        `the snapshot write recorded previous_source_kind ${JSON.stringify(second?.previous_source_kind)}`,
+      );
+      assert(
+        second?.previous_baseline_id === null,
+        `the live slot it replaced was recorded with a baseline id: ${JSON.stringify(second?.previous_baseline_id)}`,
+      );
       report.snapshotAssignment = slot;
+      report.snapshotWriteTrail = second;
       const rows = await costRolesRows(page);
       const projectRow = rows.find((row) => row.role === "Project Baseline");
       report.capturedDictionaryRow = captured.dictionary_row;
@@ -832,6 +854,7 @@ async function main() {
         warningBox,
         options: occupied.options,
         slot,
+        snapshot_write: second,
         printed: projectRow?.cells.join(" | ") ?? null,
       };
     });
