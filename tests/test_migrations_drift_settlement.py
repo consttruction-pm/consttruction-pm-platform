@@ -519,7 +519,10 @@ def test_an_acknowledgement_written_here_is_what_the_next_boot_reads() -> None:
         assert entry["recorded_checksum"] == old_checksum[:12]
         assert first.drift["revision_open"] == 1
         assert first.drift["settlements_unreadable"] is False
-        assert "settled" not in entry, entry
+        # The register is readable and empty here, so the entry says so as a value rather than by omission:
+        # `settled: false` with no stamp, which is the shape the offline cases pin at :175 and :257.
+        assert entry["settled"] is False, entry
+        assert "settled_at" not in entry and "settled_by" not in entry, sorted(entry)
         # Row 66's object facts ride the same entry, so this fixture is comparable to the served read.
         assert "objects_status" in entry and "manifest_rows" in entry, sorted(entry)
 

@@ -7107,18 +7107,20 @@ same `_harden_tables` revoke every other register gets, so a direct-API client r
 operator's name. `SETTLEABLE_KINDS` is `frozenset({"revision"})` (`:70`): the checksum, body and structural
 buckets have no settlement path, because those say the deployed shape disagrees with the code, which an
 acknowledgement cannot retire. A boot reads the register only when a revision finding exists (`:3020-3030`)
-and answers each entry with `settled`, `settled_at` and `settled_by` (`_annotate_drift_settlements`,
-`:2664-2707`), or with `settled_stale` when the stored row names a revision the registry no longer claims.
-The mapping gains `revision_open` (`:3018`, `:3043`) and `settlements_unreadable` (`:3044`) so that a
-register which cannot be read - a database that has not reached step 64 yet - reports unreadable instead of
-pretending nothing was acknowledged. `_manifest_span` (`:2483-2496`) adds `manifest_first` and
-`manifest_last` to the same object, which is what turns row 66's `manifest_rows: 2` from a shortfall into a
-statement about reach. The step is 64, not the 63 this row was written against: main landed
-`project-checker-register` at 63 in `feeb37d8f` while this row sat uncommitted, and rule 2 of the registry
-appends the later change behind the one already recorded. Every position and count above was then measured
-on the merged tree by `repin-merge-64.py`, which moved 55 citations and left none unresolved; the control
-that catches a citation a moved anchor would hide is `verify-pinned-row67.py`, whose 42 unique anchors all
-read back on the cited region.
+and answers every revision entry with `settled` (`_annotate_drift_settlements`, `:2664-2707`) - the key is
+always present once the register reads, and true only when a stored row binds to the registry revision and
+checksum the entry itself reports, so an empty register says `settled: false` rather than staying silent;
+`settled_at` and `settled_by` ride only on the true ones, and a row whose registry state moved again keeps
+`settled: false` with `settled_stale`. The mapping gains `revision_open` (`:3018`, `:3043`) and
+`settlements_unreadable` (`:3044`) so that a register which cannot be read - a database that has not reached
+step 64 yet - reports unreadable instead of pretending nothing was acknowledged. `_manifest_span`
+(`:2483-2496`) adds `manifest_first` and `manifest_last` to the same object, which is what turns row 66's
+`manifest_rows: 2` from a shortfall into a statement about reach. The step is 64, not the 63 this row was
+written against: main landed `project-checker-register` at 63 in `feeb37d8f` while this row sat uncommitted,
+and rule 2 of the registry appends the later change behind the one already recorded. Every position and
+count above was then measured on the merged tree by `repin-merge-64.py`, which moved 55 citations and left
+none unresolved; the control that catches a citation a moved anchor would hide is `verify-pinned-row67.py`,
+whose 42 unique anchors all read back on the cited region.
 
 **What the writer may not do.** `record_drift_settlement` (`:2710-2764`) is the only path that writes, and
 it recomputes the finding rather than trusting the caller: same name, a recorded revision strictly older
