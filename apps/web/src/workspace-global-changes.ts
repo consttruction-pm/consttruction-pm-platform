@@ -231,7 +231,13 @@ export function buildDefinitionInput(input: {
     name: input.name,
     subject: input.subject,
     available_to: input.available_to,
-    shared_with: input.shared_with ?? null,
+    // The register forbids a name beside any audience but "another-user": it answers
+    // GLOBAL_CHANGE_DEFINITION_SHARED_WITH_UNEXPECTED (400) at
+    // src/construction_pm/global_change_definition.py:357-358. The name cell is painted only while that audience is
+    // chosen (:985 below), so a reader who shares a specification and then restores "Only me" has no control left to
+    // clear the value, and Save re-sent it (witness run 50214608477, scenario 9). The draft keeps its text for a
+    // toggle back; only the wire copy follows the audience — the same rule Set availability applies in doAvailability.
+    shared_with: input.available_to === "another-user" ? input.shared_with ?? null : null,
     statements: input.statements.map((statement) => ({
       match: statement.match,
       conditions: statement.conditions.map(conditionFromDraft),

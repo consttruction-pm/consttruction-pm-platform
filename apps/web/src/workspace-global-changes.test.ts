@@ -1086,6 +1086,81 @@ test("CB-40 the User cell reads the directory when it can and says why when it c
   assert.doesNotMatch(refused.html(), /data-gchange-user-count/, "an empty directory must not paint a picker");
 });
 
+test("CB-40 restoring the audience to Only me saves without the hidden name", async () => {
+  // The register answers a name beside any other audience with 400
+  // GLOBAL_CHANGE_DEFINITION_SHARED_WITH_UNEXPECTED (src/construction_pm/global_change_definition.py:357-358),
+  // and witness run 50214608477 lost Help's scenario to exactly that: sharing a specification, then setting
+  // Available To back to "Only me" and pressing Save, left the window unable to save at all, because the name
+  // cell is painted only for another-user (:985 of the view) so there was nothing left on screen to clear.
+  const directory = async () => [{ userId: "u-77", loginName: "preview-admin", personalName: "Preview Admin" }];
+  // The register answers with the row it stored, so the window adopts what it actually sent.
+  const echo: Handlers = {
+    [`PUT ${REGISTER}/${DEFINITION_ID}`]: (call) => {
+      const sent = call.body as { available_to: string; shared_with?: string | null };
+      // A self-only Save omits the key (global-change-contract.ts:340), which is what the register
+      // stores as no name; the double has to answer the same way rather than echo `undefined`.
+      return {
+        ok: true,
+        data: {
+          ...definitionDocument,
+          available_to: sent.available_to,
+          shared_with: sent.shared_with ?? null,
+        },
+      };
+    },
+  };
+  const view = await openDefinition({ users: directory, extra: echo });
+  view.change({ gchangeField: "available_to" }, "another-user");
+  await settle();
+  view.change({ gchangeField: "shared_with" }, "u-77");
+  await settle();
+  view.click({ gchangeAction: "save" });
+  await settle();
+  const sends = () =>
+    view.stub.calls
+      .filter((call) => call.method === "PUT")
+      .map((call) => call.body as { available_to: string; shared_with: string | null });
+  assert.equal(sends().length, 1, "the Share is one Save");
+  assert.equal(sends()[0].available_to, "another-user");
+  assert.equal(sends()[0].shared_with, "u-77", "the audience that owns a name must still send it");
+  view.change({ gchangeField: "available_to" }, "current-user");
+  await settle();
+  assert.doesNotMatch(view.html(), /data-gchange-field="shared_with"/, "the name cell is not painted for this audience");
+  view.click({ gchangeAction: "save" });
+  await settle();
+  await settle(); // the Save adopts the register's row and refreshes the list before it renders the notice
+  assert.equal(sends().length, 2, "the restore has to be a real Save, not a silent refusal");
+  assert.equal(sends()[1].available_to, "current-user");
+  // The contract already knows the register's rule and drops the key for a self-only audience
+  // (src/global-change-contract.ts:340, asserted for a hand-built input at global-change-api.test.ts:283-284);
+  // the editor was the caller that defeated it by forwarding the draft's leftover name.
+  assert.equal("shared_with" in sends()[1], false, "a name no audience can carry must not reach the register");
+  assert.match(view.html(), /Saved at revision/, "the window reports the save it was granted");
+  assert.doesNotMatch(view.html(), /Save failed/, "the restore must not be refused by the register");
+});
+
+test("CB-40 toggling the audience keeps the typed name and costs no request", async () => {
+  // Clearing the wire copy is not the same as clearing the reader's input: the value stays in the draft so a
+  // second thought does not mean retyping, and a select alone never round-trips to the register.
+  const view = await openDefinition({
+    users: async () => [{ userId: "u-77", loginName: "preview-admin", personalName: "Preview Admin" }],
+  });
+  view.change({ gchangeField: "available_to" }, "another-user");
+  await settle();
+  view.change({ gchangeField: "shared_with" }, "u-77");
+  await settle();
+  view.change({ gchangeField: "available_to" }, "current-user");
+  await settle();
+  view.change({ gchangeField: "available_to" }, "another-user");
+  await settle();
+  assert.match(view.html(), /<option value="u-77"[^>]*selected/, "the hidden name survives a toggle");
+  assert.deepEqual(
+    view.stub.calls.filter((call) => call.method !== "GET").map((call) => `${call.method} ${call.path}`),
+    [],
+    "choosing an audience writes nothing until Save",
+  );
+});
+
 test("CB-40 Import posts the file's specification on the picker's Open; a bad file costs no request", async () => {
   const text = JSON.stringify(specificationFile(storedDefinition!));
   const view = await open({ extra: { [`POST ${REGISTER}`]: () => ({ ok: true, data: definitionDocument }) } });
