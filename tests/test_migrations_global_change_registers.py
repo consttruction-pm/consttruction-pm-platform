@@ -139,7 +139,7 @@ def test_a_database_recorded_through_the_identity_step_applies_the_registers() -
     # Steps 49 (the tracking-layout register), 50 (the leveling-log register),
     # 51 (the OAuth authorization server), 52 (the proposals idempotency column), 53 (the
     # external-application dictionary), 54 (the AI coaching-session register), 55 (the summarize store
-    # registers), 56 (the Admin Preferences summarization-periods cell) then 57 (the summary register), 58 (the baseline current-project source) and 59 (the summary baseline register) land on
+    # registers), 56 (the Admin Preferences summarization-periods cell) then 57 (the summary register), 58 (the baseline current-project source) and 59 (the summary baseline register), 60 (the field-operation register) land on
     # the same boot, in version order.
     assert [step["version"] for step in report.applied] == [
         48,
@@ -154,6 +154,7 @@ def test_a_database_recorded_through_the_identity_step_applies_the_registers() -
         57,
         58,
         59,
+        60,
     ]
     assert report.drift is None, report.drift
     assert sorted(report.already_applied) == list(range(1, 48))
