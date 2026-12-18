@@ -2393,6 +2393,36 @@ class ProductionRuntime:
         except Exception:  # pragma: no cover - diagnostics never mask readiness
             return {}
 
+    def _schema_facts(self) -> dict[str, object]:
+        """What the last boot recorded, or four nulls when there was no boot to record.
+
+        Every readiness path answers this mapping, including the three that fail before a
+        probe can run. A witness that has to guess whether an absent ``schema`` key means
+        "no information yet" or "this branch never emits one" cannot tell a cold instance
+        from a broken one, and it is exactly the read that has to survive both.
+
+        ``migration`` is the registry's own outcome summary: which steps this build applied,
+        which failed and with which SQLSTATE signature, and whether the recorded ledger head
+        still reaches the registry it carries. Fail-isolation keeps a single failing step
+        from taking readiness down, so without these numbers a boot that could not create a
+        relation served traffic and looked healthy - the shape of the #2439 regression, whose
+        only trace was a log line that Vercel retention drops in ~40 minutes.
+        """
+
+        report = getattr(self, "migration_report", None)
+        if report is None:
+            return {"version": None, "tables": None, "drift": None, "migration": None}
+        try:
+            migration = report.outcomes()
+        except Exception:  # pragma: no cover - a summary never masks readiness
+            migration = None
+        return {
+            "version": report.ledger_version,
+            "tables": report.table_count,
+            "drift": report.drift,
+            "migration": migration,
+        }
+
     def _readiness(self) -> dict[str, object]:
         # A successful TCP/SELECT 1 probe is not sufficient readiness for this
         # application: its API repositories depend on the versioned production
@@ -2409,7 +2439,7 @@ class ProductionRuntime:
             return {
                 "status": "not_ready",
                 "components": [{"name": "database", "healthy": False}],
-                "schema": {"version": None, "tables": None, "drift": None},
+                "schema": self._schema_facts(),
                 "pool": self._pool_counters(),
             }
         try:
@@ -2429,6 +2459,7 @@ class ProductionRuntime:
             return {
                 "status": "not_ready",
                 "components": [{"name": "database", "healthy": False}],
+                "schema": self._schema_facts(),
                 "pool": counters,
             }
         try:
@@ -2447,6 +2478,7 @@ class ProductionRuntime:
             return {
                 "status": "not_ready",
                 "components": [{"name": "database", "healthy": False}],
+                "schema": self._schema_facts(),
                 "pool": counters,
             }
         self.pool.release(connection, healthy=True)
@@ -2454,11 +2486,7 @@ class ProductionRuntime:
         return {
             "status": "ready" if healthy and report is not None and report.ok else "not_ready",
             "components": [{"name": "database", "healthy": healthy}],
-            "schema": {
-                "version": None if report is None else report.ledger_version,
-                "tables": None if report is None else report.table_count,
-                "drift": None if report is None else report.drift,
-            },
+            "schema": self._schema_facts(),
             "pool": self._pool_counters(),
         }
 

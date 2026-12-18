@@ -30,7 +30,7 @@ preview personas and demo data are never used by the production composition.
 | `/api/projects/{id}/ai/assistant/turn` | `api/index.py` | deterministic assistant turn with knowledge grounding |
 | `/api/knowledge/…`, `/api/projects/{id}/knowledge` | `api/index.py` | knowledge locales, coverage, search, cards, project knowledge |
 | `/api/projects/{id}/ai-workbench/…` | `api/index.py` | AI Workbench context and command |
-| `/api/health/live`, `/api/health/ready` | `api/index.py` | liveness vs. database readiness, plus migration ledger version/table count/drift |
+| `/api/health/live`, `/api/health/ready` | `api/index.py` | liveness vs. database readiness, plus migration ledger version/table count/drift/boot outcomes |
 
 Everything else returns 404. Unsafe methods require both a same-origin
 `Origin`/`Referer` and `X-CSRF-Token` derived from the caller's own session.
@@ -112,7 +112,7 @@ manifest). On the first request
 `initialize_production_schema` applies every pending step and the caller commits
 (`production_runtime.py:605` acquires the pooled connection with
 `autocommit=False`; `_initialize` commits after the report returns). Each step is
-fail-isolated in its own scope (`_step_scope`, :1640-1679): a savepoint inside the
+fail-isolated in its own scope (`_step_scope`, :2022-2061): a savepoint inside the
 caller's transaction on a transaction-owning connection, a per-step transaction on
 an autocommit one. A step whose body raises is rolled back, logged and reported in
 `MigrationReport.failed` with a `Type:SQLSTATE` signature, and the remaining steps
@@ -121,18 +121,19 @@ connection `apply_migrations` itself never commits: the advisory lock (`schema.p
 key `SCHEMA_BOOTSTRAP_LOCK_KEY`) and the `connection.commit()` at
 `production_runtime.py:2166` belong to the caller, while an autocommit caller has each
 applied step committed with its ledger row by that step's own scope. `_initialize()`
-runs from `_request()` (`production_runtime.py:2290`) *and* from `_readiness()` (:2225),
+runs from `_request()` (`production_runtime.py:2494`) *and* from `_readiness()` (:2426),
 so a probe of `/api/health/ready` migrates too.
 
-- Fifty-two steps (`PRODUCTION_STEPS`, :1394): the twelve original domains
+- Fifty-nine steps (`PRODUCTION_STEPS`, :1650): the twelve original domains
   (identity, global administration, enterprise tasks, organization access, project
   lifecycle, engineering masters, presentation, scheduling state, risk register,
-  forms library, knowledge/assistant, the AI action runtime) plus forty later
+  forms library, knowledge/assistant, the AI action runtime) plus forty-seven later
   registers and hardening steps - thresholds, resource spread buckets, cost and
   expense registers, the project-administration family, the central audit register,
   tracking and leveling registers, the universal AI gateway, the OAuth
-  authorization server and the proposals idempotency column. The registry tuple is
-  the authority for the enumeration.
+  authorization server, the proposals idempotency column and the summarize/baseline
+  registers. The registry tuple
+  is the authority for the enumeration.
 - Steps are additive in the aggregate - 108 `CREATE TABLE IF NOT EXISTS`, 57
   `ADD COLUMN IF NOT EXISTS` and 53 `CREATE INDEX IF NOT EXISTS` lines over the 52
   resolved step corpora (40 of 52 step bodies resolve to reachable SQL, and
@@ -146,21 +147,32 @@ so a probe of `/api/health/ready` migrates too.
   statement-by-statement by the 2026-12-11 03:21Z row, @`mig-ddl-reach2-0339.json`).
   Rule 3 of the module still reads "Never add destructive statements." (migrations.py:37).
 - Re-running applies zero steps: only a version the ledger does not already hold
-  executes (:1776-1778). A recorded step whose deployed body no longer matches its
+  executes (:2158-2159). A recorded step whose deployed body no longer matches its
   recorded `body_hash` is reported as body drift and still not executed
-  (:2074-2095); a row written before body tracking exists is stamped with the
-  current hash as a baseline, which writes one column and runs no DDL (:2078-2086).
+  (:2144-2152); a row written before body tracking exists is stamped with the
+  current hash as a baseline, which writes one column and runs no DDL (:2134-2143).
   Unknown future ledger versions fail closed with `MIGRATION_HISTORY_UNKNOWN`.
 - Checksum, revision, body or structural drift is reported; readiness exposes
-  `schema.version`, `schema.tables` and `schema.drift`, whose `body` list is the
-  body-hash category (:2088-2095). A structural divergence now also carries
-  `structural_diff` (:2186) with the `added`, `removed` and `changed` table names computed by
-  `_structure_difference` (:1859) against the per-table digests recorded in the ledger's
+  `schema.version`, `schema.tables`, `schema.drift`, whose `body` list is the
+  body-hash category (:2144-2152), and `schema.migration` - the boot's own outcome summary.
+  A structural divergence also carries
+  `structural_diff` (:2243) with the `added`, `removed` and `changed` table names computed by
+  `_structure_difference` (:1916) against the per-table digests recorded in the ledger's
   `structure_manifest` column, or `status: manifest_unrecorded` when that row has no readable map.
   The whole-schema hash remains the sole authority for whether there is drift: a map can explain a
   divergence, never manufacture one. The default policy is `report`; `fail` stops
   readiness once a mismatch is confirmed, naming the first category in the order
-  checksum, revision, body, structure (:2202-2214).
+  checksum, revision, body, structure (:2260-2272).
+- `schema.migration` is what a boot did, and it exists because the invariant above hid it:
+  `MigrationReport.outcomes()` (:149-188) reports `applied`/`failed`/`baseline` counts, the applied
+  versions, each failed step's `version`/`name`/`Type:SQLSTATE` `signature`, the registry head the
+  build carries (`runtime_version`, stamped at :2258) and whether the recorded head reaches it
+  (`head_reached` at :187). Lists are capped at `OUTCOME_STEP_CAP` (:66) and counts never are, and
+  the failed entries are whitelist-built, so no exception text can ride out on an unauthenticated
+  route. `_schema_facts()` (`production_runtime.py:2396-2424`) answers that mapping on every
+  readiness path - :2442, :2462, :2481, :2489 - so the key shape no longer depends on which path
+  failed. The status rule is untouched: a step failure still does not take readiness down
+  (:2076), it is now simply legible while it does so.
 - On a fresh empty schema the result is 52 steps and 154 tables, with the ledger
   holding one row per step and a body hash on every row, and a second boot applying
   zero steps with every `applied_at` and `duration_ms` unchanged
@@ -6694,3 +6706,76 @@ so its first structural reading after the landing still says `manifest_unrecorde
 the boot after that, the divergence arrives named. That is the earliest point at which this register's
 oldest open item can be closed from a read with no console, and it needs no new instrument - only the
 next `/api/health/ready` on a build that contains this unit.
+
+## 2026-12-18 — a boot says what it did: the readiness body carries the registry's step outcomes
+
+**The defect this closes.** Fail-isolation is the registry's own rule: a step whose body raises is
+rolled back, logged and reported, and the remaining steps still apply, so "one failing step can
+never take readiness down" (`migrations.py:2076`). Surviving is not the same as being visible. When
+PR #2439's body-hash re-run took production's `idempotency_key` column with it - landed `2b557954b`,
+taken out by `f453c98cf` - the instance kept answering `ready` and the readiness body carried only
+`schema.version`, `schema.tables` and `schema.drift`, none of which moves when a step fails on a
+database that already holds the head version. The applied list, the failed list and each
+`Type:SQLSTATE` signature existed on `MigrationReport` inside the process and nowhere a read could
+reach them; the only trace was a `cubi: migration step failed` runtime line, and Vercel's hobby
+retention drops that within about 40 minutes. That is the same attribution failure the 2026-12-09
+connection-pressure window had, which is why those pool counters live in the body: a fact that only
+exists in a log line cannot certify an outage afterwards, let alone prevent one.
+
+**The change.** `MigrationReport` gains `runtime_version`, set to the registry head the build
+carries (`apply_migrations` already computed that value for the ledger row; it is passed at
+:2258), and an `outcomes(step_cap=OUTCOME_STEP_CAP)` method (:149-188) returning the boot as ten
+secret-free fields: `applied`/`applied_versions`/`applied_more`, `failed`/`failed_steps`/
+`failed_more`, `baseline`, `ledger_version`, `runtime_version` and `head_reached` (:187). Counts are
+never capped and the lists always are (`OUTCOME_STEP_CAP` = 12 at :66), because a cold boot records
+every step in the registry; `_step_versions` (:191) ignores anything that is not a plain integer
+version. `failed_steps` is whitelist-built from `version`, `name` and `signature` alone, so a field
+added to `failed` later for logging cannot reach an unauthenticated route.
+`production_runtime.py` adds `_schema_facts()` (:2396-2424) and answers that mapping on all four
+readiness paths (:2442, :2462, :2481, :2489), where previously the acquire and probe paths emitted no
+`schema` key at all and the initialization path emitted three; a witness no longer has to tell "no
+information" apart from "this branch does not emit the key". `_readiness()` (:2426) forwards the
+summary verbatim at `schema.migration`, and a report with no `outcomes`, or one whose summary raises,
+degrades to `migration: null` instead of masking the verdict. **No status rule changed**: a failed
+step still does not take readiness down, because that is the documented invariant, and the new tests
+pin it in both directions.
+
+**Tests.** `tests/test_migrations_boot_outcomes.py` (11 cases) drives the real `apply_migrations`
+against a ledger double that keeps what its own `INSERT` writes: an idle boot whose summary is
+exactly ten fields with `head_reached` true; a cold boot naming `[1, 2, 3]` with `baseline` 0, since
+baselining only ever concerns an already-recorded row; a middle failure whose later step still
+applies and whose report is still `ok`; a last-step failure that leaves the ledger at 2 against
+runtime 3 with `head_reached` false; the `baseline` count for a row predating body tracking; the
+cap keeping its counts; a caller-supplied cap; junk entries ignored; and the two secret controls - a
+failure whose message carries a host, a port, a role and a column name, none of which appears in the
+JSON, and a hand-built report whose extra `detail` field the whitelist refuses to forward.
+`tests/test_production_runtime_boot_outcomes.py` (6 cases) pins the wiring: the summary reaches the
+ready body verbatim; a boot that lost a step is still `ready` and still reads `failed: 1` with
+`UndefinedColumn:42703`; all four paths answer the same four `schema` keys; a failure before the
+first boot answers nulls; and a legacy report or a raising summary yields `migration: null` with
+nothing on stderr. The three files together, with `tests/test_production_runtime_readiness_counters.py`
+whose initialization-failure assertion now names the uniform mapping: **25 passed**. Nine planted
+defects - the failed list renamed away, the whitelist dropped to a bare copy, `runtime_version` never
+stamped, `head_reached` compared with `>`, the cap applied to the count, junk accepted as a version,
+readiness not forwarding, one path back to omitting `schema`, and a failing summary escaping its
+guard - each turned that run red (3, 2, 3, 4, 1, 1, 6, 2 and 10 failures), and both sources were
+byte-identical after every plant. Across the files that read the report, drive `apply_migrations` or
+call `_readiness`: **261 passed, 44 skipped**; every skip is the same
+`CONSTRUCTION_PM_POSTGRES_DSN is not configured` gate (`test_migrations_ai_action_idempotency.py:263`,
+`test_migrations_identity_account_columns.py:274`, `test_migrations_summarize_store.py:344` and :378,
+`test_migrations_summary_baseline_register.py:301`, `test_migrations_summary_register.py:238`,
+`test_summarize_postgres.py:520` three times, and the two live integration files standing in for the
+rest) because this host runs no Postgres; the live shape is CI's to measure. The web-facing set
+(`test_production_web_app.py`, `test_staging_smoke.py`, `test_production_runtime_construction.py`,
+`test_schema_bootstrap.py`): **77 passed**. Positions above are the lines this unit occupies on the
+tree it lands into; the living section's registry citations were re-pinned against the same tree,
+which is also why they had moved by 58 lines from row 63's.
+
+**What this does not yet prove.** The build production serves predates this landing, so
+`schema.migration` is not yet in the response an outside witness reads; the first read that carries
+it is also the first read of a build containing this unit. `head_reached` is deliberately weaker than
+it looks - fail-isolation continues past a failure, so a step lost in the middle of a registry still
+records the head version and leaves the flag true. It detects a boot that stopped short;
+`failed` and `failed_steps` remain the authority for everything else. And a failed step names the
+step, not the objects it left uncreated: closing that needs row 63's manifest comparison applied to a
+failed step rather than to a whole-schema hash, which is the next candidate.

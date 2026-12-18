@@ -147,7 +147,12 @@ def test_initialization_failure_still_reports_pressure() -> None:
 
     assert payload["status"] == "not_ready"
     assert payload["pool"] == COUNTERS
-    assert payload["schema"] == {"version": None, "tables": None, "drift": None}
+    # Every path answers the same mapping. What the last successful boot recorded stays true
+    # after a later boot fails - the failure is carried by ``status`` and the counters, not by
+    # blanking fields a witness has already learned to read.
+    assert set(payload["schema"]) == {"version", "tables", "drift", "migration"}
+    assert payload["schema"]["version"] == 47
+    assert payload["schema"]["tables"] == 141
 
 
 def test_counters_never_break_readiness() -> None:
