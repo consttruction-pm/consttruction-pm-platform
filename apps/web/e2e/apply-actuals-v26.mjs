@@ -271,8 +271,11 @@ async function settle(page, check = () => true, timeoutMs = 20000) {
   // Witness run 50223346688 timed out on a date wait whose newDateValue this truncation had already cut away,
   // so the artifact could say the dialog was open but not what the arrows had painted. The values the predicate
   // reads lead now; the text is a footnote at a fixed budget.
-  const { wholeText: stallText, ...stallState } = last ?? {};
-  throw new Error(`SETTLE_TIMEOUT: ${JSON.stringify(stallState).slice(0, 900)} | text ${String(stallText ?? "").replace(/\s+/g, " ").slice(0, 240)}`);
+  // The notice leads now: run 50240939429 stalled on a refusal whose whole diagnosis sat in
+  // notice.text, and the 900-char budget cut it away exactly as the comment above predicts for
+  // wholeText. No assertion changed - the failure message is what got readable.
+  const { wholeText: stallText, notice: stallNotice, ...stallState } = last ?? {};
+  throw new Error(`SETTLE_TIMEOUT: notice=${JSON.stringify(stallNotice ?? null)} state=${JSON.stringify(stallState).slice(0, 900)} | text ${String(stallText ?? "").replace(/\s+/g, " ").slice(0, 240)}`);
 }
 
 /** Opens the window the way a click on its Tools entry does. */
