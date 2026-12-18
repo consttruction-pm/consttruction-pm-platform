@@ -1,6 +1,6 @@
 SC-35 — the ledger refresher is proved specific before it is allowed to edit the ledger
-run 2026-12-18T19:54:06Z  head 8fb8cfe31be65db6d1a45427571b003f6ca6c573  merge base 9f9416433c8d8a91b9936c5db21daf6440788501
-instruments: refresh-sc35-ledger-figures.py sha 86ff04b9dd0b, control-refresh-sc35.py sha c9348eeb10e2
+run 2026-12-18T20:41:31Z  head f9eddc2b2c5bff7ab3005807d2a01cc3a86ea5d3  merge base 3b70f2e735f14c9fe529b725339959492d2d58d2
+instruments: refresh-sc35-ledger-figures.py sha 86ff04b9dd0b, control-refresh-sc35.py sha a0f7a708b0f1
 
 Why the refresher exists. The fix-log row counts its own branch: paths over the merge base, and a commit count.
 Both were true at the commit that wrote them and false by the time the evidence transcripts landed, so the row
@@ -15,16 +15,18 @@ row therefore keeps only the counts this unit's result cannot change — the thr
 evidence bundles, and the merge base the footprint was measured against — and defers the rest to the pull
 request body, which is regenerated from git at publish time.
 
---- control output (19 checks, 19 OK, 0 FAIL) ---
+--- control output (21 checks, 21 OK, 0 FAIL) ---
 row 1 is present in exactly one shape                            OK  got 1, want 1
+row 1 yields a damage needle from the live row                   OK  got True, want True
 row 1 damages a phrase the row contains                          OK  got True, want True
-row 1 refuses damaged '9f9416433'                                OK  got 0, want 0
+row 1 refuses damaged '3b70f2e73'                                OK  got 0, want 0
 row 1 damages a phrase the row contains                          OK  got True, want True
 row 1 refuses damaged '3 product or test path'                   OK  got 0, want 0
 row 1 substitutes into the ship shape once                       OK  got 1, want 1
 row 1 leaves no finder behind                                    OK  got 0, want 0
 row 1 re-substitution is a no-op                                 OK  got True, want True
 row 2 is present in exactly one shape                            OK  got 1, want 1
+row 2 yields a damage needle from the live row                   OK  got True, want True
 row 2 damages a phrase the row contains                          OK  got True, want True
 row 2 refuses damaged 'over the merge base,'                     OK  got 0, want 0
 row 2 substitutes into the ship shape once                       OK  got 1, want 1
@@ -38,8 +40,8 @@ the live ledger is CRLF-only before any write                    OK  got [0, 0],
 VERDICT: CONTROLS HOLD
 
 --- refresher --check output (writes nothing) ---
-measured: paths 26, +3113/-79, product 3, docs 23, bundles 2, commits 15, merge base 9f9416433
-sentence 1: **What moved.** 3 product or test paths over the merge base `9f9416433`; everything else in the footprint is this file / and the two evidence bundles:
+measured: paths 30, +3554/-79, product 3, docs 27, bundles 2, commits 19, merge base 3b70f2e73
+sentence 1: **What moved.** 3 product or test paths over the merge base `3b70f2e73`; everything else in the footprint is this file / and the two evidence bundles:
 sentence 2: The branch's commits over the merge base, and the paths each one touched, are listed in the pull request body, which / is regenerated from git rather than retyp
 VERDICT: CHECK ONLY, LEDGER UNTOUCHED
 
@@ -60,4 +62,4 @@ that already ends in a newline, so three consecutive runs over the same ledger m
 refuses, and the shipped tool's third run on this head reads `VERDICT: LEDGER ALREADY STATES THE MEASURED
 FIGURES` with the file at 2,639 CRLF, bare LF 0, lone CR 0, doubled CR 0.
 
-VERDICT: CONTROLS HOLD AND THE MEASURED FIGURES ARE paths 26, +3113/-79, product 3, docs 23, bundles 2, commits 15, merge base 9f9416433
+VERDICT: CONTROLS HOLD AND THE MEASURED FIGURES ARE paths 30, +3554/-79, product 3, docs 27, bundles 2, commits 19, merge base 3b70f2e73

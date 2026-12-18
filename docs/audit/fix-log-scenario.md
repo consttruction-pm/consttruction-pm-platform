@@ -2559,7 +2559,7 @@ rather than by a rerun, and that retry landed as part of this unit.
 
 ### SC-35 — the workspace flyout open becomes a bounded, CI-tested driver (apps/web, 2026-12-18)
 
-**What moved.** 3 product or test paths over the merge base `9f9416433`; everything else in the footprint is this file
+**What moved.** 3 product or test paths over the merge base `3b70f2e73`; everything else in the footprint is this file
 and the two evidence bundles:
 `apps/web/e2e/nav-flyout.test.mjs`, `apps/web/e2e/preview-e2e.mjs`, `apps/web/package.json`.
 

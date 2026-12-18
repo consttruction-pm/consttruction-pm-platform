@@ -23,8 +23,20 @@ text = open(os.path.join(ROOT, rf.LEDGER), "rb").read().decode("utf-8").replace(
 PAIRS = [(rf.pattern(rf.S1, kinds), rf.pattern(rf.S1_SHIP, kinds), rf.S1_SHIP),
          (rf.pattern(rf.S2, kinds), rf.pattern(rf.S2_SHIP, kinds), rf.S2_SHIP)]
 FILLS = dict(paths="99", mb="012345678", ins="1", dele="2", prod="3", docs="4", bundles="two", commits="5")
-# Per-row damage: a phrase only that row's own sentence contains, replaced by text the pattern must reject.
-DAMAGE = [["9f9416433", "3 product or test paths"], ["over the merge base,"]]
+# Per-row damage: a phrase only that row's own sentence contains, replaced by text the pattern must reject. The merge
+# base is read out of the row rather than named here, because carrying main moves that figure and a remembered needle
+# would make this control refuse for the wrong reason.
+STATIC = [["3 product or test paths"], ["over the merge base,"]]
+
+
+def row_needles(live, t, idx):
+    m = live.search(t)
+    if not m:
+        return []
+    sha = re.search(r"[0-9a-f]{9}(?![0-9a-f])", m.group(0))
+    return ([sha.group(0)] if sha else []) + STATIC[idx]
+
+
 fails = []
 
 
@@ -46,7 +58,9 @@ for idx, (pf, ps, ship) in enumerate(PAIRS, 1):
     old, fresh = hits(pf, text), hits(ps, text)
     check("row %d is present in exactly one shape" % idx, old + fresh, 1)
     live = pf if old else ps
-    for needle in DAMAGE[idx - 1]:
+    needles = row_needles(live, text, idx - 1)
+    check("row %d yields a damage needle from the live row" % idx, bool(needles), True)
+    for needle in needles:
         # A damage that is not present would make the refusal vacuous, so its presence is itself a check.
         check("row %d damages a phrase the row contains" % idx, needle in text, True)
         check("row %d refuses damaged %r" % (idx, needle[:22]), hits(live, text.replace(needle, "elsewhere")), 0)
