@@ -10,18 +10,14 @@ that, and this step puts its two relations under a version so a boot converges t
 of a store creating it while the WSGI app is still being built.
 
 These tests pin what the deployed ledger does from each recorded state, that the body is
-schema-only, that the direct-API lock belongs to the step rather than to the store, and -- on a
-real PostgreSQL -- that a drafted claim survives its process there and replays to one record. A
-row here names a tenant, a project, the actor who raised the claim and the revision it was
-drafted against.
+schema-only, and that the direct-API lock belongs to the step rather than to the store. The live
+half -- that a drafted claim survives its process on a real PostgreSQL and replays to one record --
+is `tests/integration/test_postgres_change_claim_register_live.py`, because that is the path the
+``PostgreSQL Integration`` job selects. A row here names a tenant, a project, the actor who raised
+the claim and the revision it was drafted against.
 """
 
 from __future__ import annotations
-
-import os
-import uuid
-
-import pytest
 
 from construction_pm.deployment.migrations import (
     LEDGER_TABLE,
@@ -209,121 +205,3 @@ def _step_by_name(name: str):
     matches = [entry for entry in PRODUCTION_STEPS if entry.name == name]
     assert len(matches) == 1, [entry.name for entry in matches]
     return matches[0]
-
-
-if not os.getenv("CONSTRUCTION_PM_POSTGRES_DSN") and os.getenv("P6_TEST_POSTGRES_DSN"):
-    os.environ["CONSTRUCTION_PM_POSTGRES_DSN"] = os.environ["P6_TEST_POSTGRES_DSN"]
-
-_live = pytest.mark.skipif(
-    not os.getenv("CONSTRUCTION_PM_POSTGRES_DSN"),
-    reason="CONSTRUCTION_PM_POSTGRES_DSN is not configured",
-)
-
-
-@_live
-def test_a_deployed_database_answers_a_draft_and_replays_it() -> None:
-    """The deployed gap, retired on the engine the deployment actually runs.
-
-    The capability is a draft that survives its process: written through the service the tool
-    calls, replayed by the same idempotency key to the same record, visible to another connection
-    in the same tenant, invisible to a second tenant, and untouched by an idle boot.
-    """
-
-    import psycopg
-
-    from construction_pm.change_claims import (
-        ChangeClaim,
-        ChangeClaimConflict,
-        ChangeClaimService,
-        ChangeClaimStatus,
-        ChangeClaimType,
-        PostgresChangeClaimRepository,
-    )
-
-    def draft(**overrides) -> ChangeClaim:
-        values = {
-            "tenant_id": "tenant-step61",
-            "project_id": "project-step61",
-            "resource_id": "cc-variation-live",
-            "revision": 0,
-            "resource_type": ChangeClaimType.VARIATION,
-            "status": ChangeClaimStatus.DRAFT,
-            "actor_id": "u-contract-manager",
-            "occurred_at": "2026-12-18T09:15:00+03:30",
-            "payload": {
-                "reason": "groundwater encountered at level B1",
-                "impact_assumption": "14 day extension",
-                "estimated_value": "182000 USD",
-            },
-            "evidence_refs": ("photo-2291", "rfi-77"),
-        }
-        values.update(overrides)
-        return ChangeClaim(**values)
-
-    schema = f"cubi_step61_{uuid.uuid4().hex[:12]}"
-    dsn = os.environ["CONSTRUCTION_PM_POSTGRES_DSN"]
-    connection = psycopg.connect(dsn, autocommit=True, options=f"-c search_path={schema}")
-    admin = psycopg.connect(dsn, autocommit=True)
-    try:
-        admin.execute(f'CREATE SCHEMA "{schema}"')
-        boot = apply_migrations(connection)
-        assert not boot.failed, [entry["signature"] for entry in boot.failed]
-        assert _STEP_VERSION in [step["version"] for step in boot.applied]
-        for relation in ("change_claim", "change_claim_audit"):
-            assert (
-                connection.execute(
-                    "SELECT to_regclass(%s)::text", (relation,)
-                ).fetchone()[0]
-                == relation
-            )
-
-        repository = PostgresChangeClaimRepository(connection)
-        service = ChangeClaimService(repository)
-        written = service.upsert(draft(), expected_revision=0, idempotency_key="exec-live-61")
-        assert written.status is ChangeClaimStatus.DRAFT
-
-        # The same execution replayed returns the same draft and journals it once, which is the
-        # guarantee the tool's contract rests on and the reason ``persist`` stays off this class.
-        replay = service.upsert(draft(), expected_revision=0, idempotency_key="exec-live-61")
-        assert replay == written
-        assert connection.execute(
-            "SELECT count(*) FROM change_claim_audit WHERE idempotency_key=%s",
-            ("exec-live-61",),
-        ).fetchone()[0] == 1
-
-        with pytest.raises(ChangeClaimConflict):
-            service.upsert(
-                draft(payload={"reason": "different cause"}),
-                expected_revision=0,
-                idempotency_key="exec-live-61",
-            )
-        with pytest.raises(ChangeClaimConflict):
-            service.upsert(
-                draft(resource_id="cc-notice-live"), expected_revision=7, idempotency_key="exec-live-62"
-            )
-
-        # A second connection reads the same row: the draft really is in the database.
-        reader = psycopg.connect(dsn, autocommit=True, options=f"-c search_path={schema}")
-        try:
-            read_back = PostgresChangeClaimRepository(reader).get(
-                "tenant-step61", "project-step61", "cc-variation-live"
-            )
-            assert read_back == written
-            assert read_back.occurred_at == "2026-12-18T09:15:00+03:30"
-            assert read_back.evidence_refs == ("photo-2291", "rfi-77")
-            assert (
-                PostgresChangeClaimRepository(reader).get(
-                    "tenant-step61-other", "project-step61", "cc-variation-live"
-                )
-                is None
-            )
-        finally:
-            reader.close()
-
-        # The register holds data now, so an idle boot must not touch it again.
-        assert apply_migrations(connection).applied == ()
-        assert connection.execute("SELECT count(*) FROM change_claim").fetchone()[0] == 1
-    finally:
-        admin.execute(f'DROP SCHEMA IF EXISTS "{schema}" CASCADE')
-        connection.close()
-        admin.close()

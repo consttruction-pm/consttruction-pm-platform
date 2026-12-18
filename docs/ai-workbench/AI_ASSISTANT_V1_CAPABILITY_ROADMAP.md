@@ -336,22 +336,26 @@ reads.
   (`change-claim-register`), which also applies the step-16 direct-API lock to
   both tables; `production_runtime` composes the API from it.
   `tests/test_change_claims_postgres_repository.py` (**14 passed**) and
-  `tests/test_migrations_change_claim_register.py` (**5 passed**, 1 DSN guard)
-  pin the protocol surface, the replay of an idempotency key, the refusal of a
-  stale revision, the tenant scoping, the registry membership of
-  `change.draft_request`, the composition, and that the lock is attributed to
-  the step rather than only the store. The migration-tail pins in the sibling
+  `tests/test_migrations_change_claim_register.py` (**5 passed**) pin the protocol surface, the
+  replay of an idempotency key, the refusal of a stale revision, the tenant scoping, the registry
+  membership of `change.draft_request`, the composition, and that the lock is attributed to
+  the step rather than only the store; the functional half runs on a real server in
+  `tests/integration/test_postgres_change_claim_register_live.py`, because that path is what the
+  `PostgreSQL Integration` job selects — a DSN-gated leg anywhere else is skipped by every runner
+  that has no DSN and never reached by the one that has one. The same file was added for step 60,
+  whose register had no live coverage at all. The migration-tail pins in the sibling
   `tests/test_migrations_*.py` files moved with the new version — **118 passed,
-  7 skipped** over that set, every skip a `CONSTRUCTION_PM_POSTGRES_DSN` guard,
-  and **146 passed, 7 skipped** with the two PostgreSQL repository files
-  included. Related registry, production-composition and field suites recorded
-  **98 passed**; the whole AI line plus the two new files recorded **546 passed,
-  1 skipped**. On Python 3.11 (the CI matrix floor) the three PostgreSQL
+  6 skipped** over that set, every skip a `CONSTRUCTION_PM_POSTGRES_DSN` guard,
+  and **146 passed, 8 skipped** with the two PostgreSQL repository files and the two integration
+  live legs included. Related registry, production-composition and field suites recorded
+  **98 passed**; `tests/test_ai_action_*.py` together with the change-claim repository,
+  migration and integration legs recorded **546 passed, 2 skipped**. On Python 3.11 (the CI matrix floor) the three PostgreSQL
   repository files recorded **33 passed, 1 skipped** and the change-claim family
   **29 passed, 1 skipped**, the protocol member set read off the class body
   because `Protocol.__protocol_attrs__` is 3.12+. Disclosure: this host runs no
-  PostgreSQL, so step 61's live leg — the deployed gap reproduced and retired on
-  a real server — executes for the first time in CI, not locally.
+  PostgreSQL, so both integration live legs — the deployed gap reproduced and retired on
+  a real server — execute for the first time in CI, and the step-61 leg's server-side
+  round trip is claimed only once that job reports.
 - Remaining gap: the domain's submit/approve/reject transitions stay behind the
   change/claim workflow API and are deliberately not exposed as tools; a
   status-transition capability would be a separate future slice.
