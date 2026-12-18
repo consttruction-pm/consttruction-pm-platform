@@ -152,12 +152,25 @@ async function realDrag(page, selector, targetSelector, options = {}) {
   // rectangle outside the viewport, the pointer then lands on whatever is visible at that coordinate, and the
   // product resolves the drop onto that family instead of the intended one.
   if (await page.evaluate(`Boolean(document.querySelector(${JSON.stringify(targetSelector)}))`)) {
-    await scrollToElement(page, targetSelector);
+    // Scroll the drop point in by the least amount that makes it visible, so the grab point stays where it was.
+    await page.evaluate(`(() => {
+      document.querySelector(${JSON.stringify(targetSelector)})?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    })()`);
+    await sleep(200);
   }
   const start = await centerOf(page, selector);
   assert(start, `drag source not found: ${selector}`);
   const target = await centerOf(page, targetSelector);
   assert(target, `drag target not found: ${targetSelector}`);
+  const grab = await page.evaluate(`(() => {
+    const hit = document.elementFromPoint(${start.x}, ${start.y});
+    return {
+      family: hit?.closest("[data-tool-family]")?.dataset.toolFamily ?? null,
+      command: hit?.closest("[data-tool-rail-button]")?.dataset.toolCommandId ?? null,
+      handle: Boolean(hit?.closest("[data-tool-family-handle]")),
+      tag: hit?.tagName?.toLowerCase() ?? null,
+    };
+  })()`);
   await page.cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: start.x, y: start.y, button: "none", buttons: 0 });
   await page.cdp.send("Input.dispatchMouseEvent", { type: "mousePressed", x: start.x, y: start.y, button: "left", buttons: 1, clickCount: 1 });
   await sleep(60);
@@ -171,10 +184,11 @@ async function realDrag(page, selector, targetSelector, options = {}) {
     const hit = document.elementFromPoint(${target.x}, ${target.y});
     return hit?.closest("[data-tool-family]")?.dataset.toolFamily ?? null;
   })()`);
+  const ghost = await page.evaluate(`document.querySelector(".cp-tool-drag-ghost")?.textContent?.trim() ?? null`);
   if (options.capture) await capture(page, options.capture);
   await page.cdp.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: target.x, y: target.y, button: "left", buttons: 0, clickCount: 1 });
   await sleep(600);
-  return { hitFamily };
+  return { hitFamily, ghost, grab, start, target };
 }
 
 async function dragToPoint(page, selector, point, options = {}) {
@@ -233,6 +247,33 @@ async function clickMenuItem(page, action, dataset = {}) {
 
 async function familyVisible(page, familyId) {
   return page.evaluate(`Boolean(document.querySelector('[data-tool-rail] [data-tool-family="${familyId}"], [data-toolbar-dock] [data-tool-family="${familyId}"]'))`);
+}
+
+// The right rail's family order, so a drop that rearranged toolbars instead of buttons is visible in the log.
+async function railOrder(page) {
+  return page.evaluate(`[...document.querySelectorAll('[data-tool-rail="right"] [data-tool-family]')].map((family) => family.dataset.toolFamily)`);
+}
+
+// What the rail actually paints for two families, plus the checked state of a command in the destination's
+// own Add or Remove checklist. The checklist is the product's view of membership; the rendered buttons are the
+// user's view of visibility, and a move that lands as hidden is a different defect from a move that never ran.
+async function railSnapshot(page, familyId) {
+  const buttons = await page.evaluate(`(() => {
+    const family = document.querySelector('[data-tool-rail="right"] [data-tool-family="${familyId}"]');
+    return family ? [...family.querySelectorAll("[data-tool-rail-button]")].map((button) => button.dataset.toolCommandId) : null;
+  })()`);
+  return { familyId, buttons };
+}
+
+async function checklistChecked(page, familyId, commandId) {
+  await openFamilyMenu(page, familyId);
+  const checked = await page.evaluate(`(() => {
+    const item = [...document.querySelectorAll('.cp-tool-menu [data-tool-menu-action="toggle-button"]')]
+      .find((candidate) => candidate.dataset.toolFamily === "${familyId}" && candidate.dataset.toolCommand === "${commandId}");
+    return item ? { found: true, checked: item.getAttribute("aria-checked") } : { found: false };
+  })()`);
+  await closeMenus(page);
+  return checked;
 }
 
 async function buttonVisible(page, familyId, commandId) {
@@ -435,17 +476,38 @@ async function main() {
     await closeMenus(page);
     assert(!(await buttonVisible(page, "critical-check", "tools.schedule")), "the destination command was still visible before the drag");
     assert(await buttonVisible(page, "tools", "tools.schedule"), "the source command is missing before the drag");
+    const toolsBefore = await railSnapshot(page, "tools");
+    const criticalBefore = await railSnapshot(page, "critical-check");
+    const orderBefore = await railOrder(page);
     const moved = await realDrag(
       page,
       '[data-tool-rail="right"] [data-tool-family="tools"] [data-tool-command-id="tools.schedule"]',
       '[data-tool-rail="right"] [data-tool-family="critical-check"] [data-tool-rail-button]'
     );
+    const toolsAfter = await railSnapshot(page, "tools");
+    const criticalAfter = await railSnapshot(page, "critical-check");
+    const orderAfter = await railOrder(page);
+    const describe = () => JSON.stringify({
+      ghost: moved?.ghost ?? null,
+      grab: moved?.grab ?? null,
+      hitFamily: moved?.hitFamily ?? null,
+      orderBefore, orderAfter,
+      toolsBefore: toolsBefore.buttons, toolsAfter: toolsAfter.buttons,
+      criticalBefore: criticalBefore.buttons, criticalAfter: criticalAfter.buttons,
+    });
+    assert(moved?.grab?.command === "tools.schedule", `the press was not on the Tools schedule button on ${describe()}`);
     assert(moved?.hitFamily === "critical-check", `the drag was released over ${JSON.stringify(moved?.hitFamily)}, not Critical Check`);
     const movedTargetCount = await page.evaluate(`document.querySelectorAll('[data-tool-rail="right"] [data-tool-family="critical-check"] [data-tool-command-id="tools.schedule"]').length`);
-    assert(movedTargetCount === 1, `the command appears ${movedTargetCount} times in Critical Check`);
-    assert(!(await buttonVisible(page, "tools", "tools.schedule")), "the command was duplicated in its source family");
+    // The checklist is only worth opening when the rail disagrees with it, so a green run leaves no menu behind.
+    const checked = movedTargetCount === 1 ? { notNeeded: true } : await checklistChecked(page, "critical-check", "tools.schedule");
+    assert(movedTargetCount === 1, `the command appears ${movedTargetCount} times in Critical Check; the checklist reports ${JSON.stringify(checked)} on ${describe()}`);
+    assert(!(await buttonVisible(page, "tools", "tools.schedule")), `the command was duplicated in its source family on ${describe()}`);
     await capture(page, "moved-between-families-1366x768-en");
-    record("pointer drag moves a button between two toolbar families without duplication", { hitFamily: moved?.hitFamily, targetCount: movedTargetCount });
+    record("pointer drag moves a button between two toolbar families without duplication", {
+      ghost: moved?.ghost ?? null, hitFamily: moved?.hitFamily ?? null, grab: moved?.grab ?? null,
+      toolsBefore: toolsBefore.buttons.length, toolsAfter: toolsAfter.buttons.length,
+      criticalBefore: criticalBefore.buttons.length, criticalAfter: criticalAfter.buttons.length,
+    });
 
     // Move a command between the left and right rails, against the same hidden-in-the-destination premise.
     await scrollToElement(page, '[data-tool-family="planning"]');
@@ -464,7 +526,8 @@ async function main() {
       `[data-tool-rail="${railsBefore.to}"] [data-tool-family="activity"] [data-tool-rail-button]`
     );
     assert(crossed?.hitFamily === "activity", `the drag was released over ${JSON.stringify(crossed?.hitFamily)}, not Activity`);
-    assert(await buttonVisible(page, "activity", "planning.add-activity"), "the command did not cross to the right rail");
+    const crossedInto = await page.evaluate(`document.querySelectorAll('[data-tool-rail="${railsBefore.to}"] [data-tool-family="activity"] [data-tool-command-id="planning.add-activity"]').length`);
+    assert(crossedInto === 1, `the command appears ${crossedInto} times in Activity (ghost ${JSON.stringify(crossed?.ghost ?? null)}, released over ${JSON.stringify(crossed?.hitFamily ?? null)})`);
     assert(!(await buttonVisible(page, "planning", "planning.add-activity")), "the command stayed on the left rail");
     record("pointer drag moves a command between the left and right rails", {
       from: railsBefore.from, to: railsBefore.to, hitFamily: crossed?.hitFamily,
