@@ -1,0 +1,45 @@
+SC-33: proof that the follow-up commit on the new branch is the unpublished commit, path set and blob for blob, sitting on top of the landed main, with the wrong-origin control convicted.
+Head e0a0cb5e6 | worktree dirty lines 20 | 2026-12-17T21:40:59Z | Python 3.13.9 | checkout C:\Users\SAAM FF\AppData\Local\cubi-gates\sc33-ci-fix\wt.
+Ran: existing transcript cherry-pick-run.txt (the instrument mirrored its own lines there; nothing was re-run)
+Everything below this line is the transcript's own bytes, copied verbatim; no process was launched by this wrapper.
+
+SC-33: proof that the follow-up commit is the unpublished commit byte for byte, on top of the landed main.
+Ran: C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\python.exe -X utf8 C:\Users\SAAM FF\AppData\Local\cubi-gates\sc33-ci-fix\prove-cherry-pick.py --root C:\Users\SAAM FF\AppData\Local\cubi-gates\sc33-ci-fix\wt --pick e0a0cb5e6 --origin 5ceaced42 --main dd6cb8b50 --merged-tip ca5b6120f
+
+== 1. the new commit reproduces the original
+  candidate e0a0cb5e6 changes 15 path(s) over its parent dd6cb8b50
+  origin    5ceaced42 changes 15 path(s) over its parent ca5b6120f
+  paths carried: 15
+== 2. the new commit sits on top of the landed main
+  parent of e0a0cb5e6 is dd6cb8b50 | main is dd6cb8b50 | yes, a descendant of the landing
+== 3. what the squash put in the unit folder
+  bundle tree on dd6cb8b50 is bc88c51174 | on the merged tip ca5b6120f it is bc88c51174 | identical True | files on main 114
+== control: the same comparison against the WRONG origin ca5b6120f (must refuse)
+  candidate e0a0cb5e6 changes 15 path(s) over its parent dd6cb8b50
+  origin    ca5b6120f changes 14 path(s) over its parent 7b528db76
+    ONLY IN THE NEW COMMIT docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/ci-green-ca5b6120f.txt
+    ONLY IN THE NEW COMMIT docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/logs/gate-run-ca5b6120f.txt
+    ONLY IN THE NEW COMMIT docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/logs/instrument-park-selftest.txt
+    ONLY IN THE NEW COMMIT docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/logs/watch-ci-ca5b6120f.txt
+    ONLY IN THE NEW COMMIT docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/logs/watch-tool-identity.txt
+    ONLY IN THE NEW COMMIT docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/scripts/park-instrument-selftest.py
+    ONLY IN THE NEW COMMIT docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/scripts/park-instrument.py
+    ONLY IN THE NEW COMMIT docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/scripts/watch-ci-pinned-d35871649.py
+    NEVER ARRIVED docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/census-tree-256722220-vs-d35871649.txt
+    NEVER ARRIVED docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/census-two-trees-control-a7fc0933d.txt
+    NEVER ARRIVED docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/logs/arm-parse-after-carry.txt
+    NEVER ARRIVED docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/logs/arm-parse-census.txt
+    NEVER ARRIVED docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/logs/arm-parse-newline-control.txt
+    NEVER ARRIVED docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/logs/arm-script-identity.txt
+    NEVER ARRIVED docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/scripts/census-two-trees.py
+    NEVER ARRIVED docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/scripts/check-arm-parse.py
+    REWRITTEN docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/ci-repair-2026-12-17.md | new 2d198a5cfd | old b84e5e3c88
+    REWRITTEN docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/logs/instrument-gate-selftest.txt | new 1abbe2d00b | old 4cf8837e99
+    REWRITTEN docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/scripts/check-arm-identity.py | new fb1b99c222 | old 6259626ef7
+    REWRITTEN docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/scripts/gate-followup-selftest.py | new 2a1f0989db | old 9f4dbdc46b
+    REWRITTEN docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/scripts/gate-followup.py | new 1549c13eb4 | old 9669699c26
+    REWRITTEN docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/scripts/record-arm-identity.py | new 5c51b4e771 | old 736cea9339
+  control refused: the two commits do not change the same set of paths; 6 path(s) carry different bytes than the commit being reproduced
+
+VERDICT: FOLLOW-UP CARRY PROVEN
+

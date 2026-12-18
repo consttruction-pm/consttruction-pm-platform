@@ -16,6 +16,7 @@ Usage:
 import argparse
 import datetime
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -54,6 +55,19 @@ def main():
     ap.add_argument("--lane", required=True)
     ap.add_argument("--wt", required=True)
     ap.add_argument("--out", required=True)
+    ap.add_argument("--subject", default="arm script", help="passed through to the tool, so the same recorder can bind "
+                                                            "another shipped file; the default keeps the arm record's bytes")
+    ap.add_argument("--control-token", default=None,
+                    help="passed through to the tool; when given, two token controls are appended")
+    ap.add_argument("--headline", default=None, help="first line of the record; defaults to the arm-script wording")
+    ap.add_argument("--section1", default="the shipped copy against the file the armed queue is running right now "
+                                         "(this must read identical)")
+    ap.add_argument("--lane1-label", default="live lane copy",
+                    help="the tool prints its lane claim only under this exact label, so another subject must rename it")
+    ap.add_argument("--prefix-label", default="pre-fix committed copy")
+    ap.add_argument("--c1title", default="control 1: the same tool against the copy this bundle carried before the parse "
+                                         "fix, exported from its commit (must refuse, so the run above is not a tool "
+                                         "that calls anything identical)")
     a = ap.parse_args()
     for p, w in ((a.tool, "tool"), (a.bundle, "bundle"), (a.prefix, "prefix"), (a.lane, "lane")):
         if not os.path.isfile(p):
@@ -65,7 +79,14 @@ def main():
     empty = os.path.join(tempfile.gettempdir(), "arm-identity-empty-control.ps1")
     open(empty, "wb").close()
 
+    subj_up = a.subject.upper()
+    tokargs = () if not a.control_token else ("--control-token", a.control_token)
+    # Labels are appended last in each section's argv, because argparse takes the final occurrence: putting them in the
+    # shared block used to overwrite a section's own `--lane-label`, so control 1 printed "file that ran" for a copy
+    # exported from an older commit.
+    subjargs = () if a.subject == "arm script" else ("--subject", a.subject,)
     lines = [
+        a.headline or
         "SC-33: proof that the arm script this branch carries is the text the live lane ran, plus the controls that show",
         "the comparison can see a difference and refuses to measure a file that is not there. Every indented block below is",
         "check-arm-identity.py's own stdout from a real run, in the order the recorder drove them.",
@@ -75,20 +96,42 @@ def main():
         "Digests are over CRLF-normalised bytes; the tool reads the lane folder and never writes to it.",
         "",
     ]
-    expect(lines, a.tool, ("--bundle", a.bundle, "--lane", a.lane, "--drift-control"),
-           "the shipped copy against the file the armed queue is running right now (this must read identical)",
-           0, ["ARM SCRIPT IDENTITY HOLDS", "convicted (differs from both sides above)"])
+    # The default label is what the tool prints anyway, so it is only added to the argv when the caller changes it —
+    # otherwise the echoed command line in section 1 would differ from the one the parked record shows for no reason.
+    lane1args = () if a.lane1_label == "live lane copy" else ("--lane-label", a.lane1_label)
     expect(lines, a.tool,
-           ("--bundle", a.bundle, "--lane", a.prefix, "--lane-label", "pre-fix committed copy"),
-           "control 1: the same tool against the copy this bundle carried before the parse fix, exported from its commit "
-           "(must refuse, so the run above is not a tool that calls anything identical)",
-           1, ["ARM SCRIPT IDENTITY DOES NOT HOLD", "DRIFT"])
-    expect(lines, a.tool, ("--bundle", a.bundle, "--lane", "./definitely-not-here.ps1"),
+           ("--bundle", a.bundle, "--lane", a.lane, "--drift-control") + subjargs
+           + lane1args + tokargs,
+           a.section1, 0, ["%s IDENTITY HOLDS" % subj_up, "convicted (differs from both sides above)"])
+    expect(lines, a.tool,
+           ("--bundle", a.bundle, "--lane", a.prefix) + subjargs + ("--lane-label", a.prefix_label,),
+           a.c1title, 1, ["%s IDENTITY DOES NOT HOLD" % subj_up, "DRIFT"])
+    expect(lines, a.tool, ("--bundle", a.bundle, "--lane", "./definitely-not-here.ps1") + subjargs,
            "control 2: a path that names no file (must refuse before hashing anything)",
            1, ["ABORT the lane path names no file"])
-    expect(lines, a.tool, ("--bundle", a.bundle, "--lane", empty),
+    expect(lines, a.tool, ("--bundle", a.bundle, "--lane", empty) + subjargs,
            "control 3: an empty file, which would otherwise be a vacuous comparison",
            1, ["ABORT the lane path is empty"])
+    if a.control_token:
+        # The two ways this recorder's own control can go vacuous were both hit for real: a token that is not in the
+        # file replaces nothing, and an all-lowercase token "lower-cases" itself. Both must abort, not print "convicted".
+        expect(lines, a.tool,
+               ("--bundle", a.bundle, "--lane", a.lane, "--drift-control", "--control-token", "zzz-not-in-any-file")
+               + subjargs + lane1args,
+               "control 4: a drift-control token that occurs nowhere in the compared text (must abort rather than "
+               "report a mutation it did not make)",
+               1, ["ABORT the drift control token"])
+        lowtok = next((m.group(0) for m in re.finditer(r"[a-z_]{5,}",
+                                                       open(a.bundle, "rb").read().decode("utf-8", "replace"))), None)
+        if not lowtok:
+            raise SystemExit("ABORT no all-lowercase token of five letters was found in %s, so control 5 would be "
+                             "quoting a state the file cannot produce" % a.bundle)
+        expect(lines, a.tool,
+               ("--bundle", a.bundle, "--lane", a.lane, "--drift-control", "--control-token", lowtok)
+               + subjargs + lane1args,
+               "control 5: the all-lowercase token %r, whose case flip would be a no-op (must abort for the same reason "
+               "as control 4 — this is the state the first watcher run landed in)" % lowtok,
+               1, ["no upper-case character to flip"])
     text = "\n".join(lines).rstrip("\n") + "\n"
     with open(a.out, "w", encoding="utf-8", newline="\n") as fh:
         fh.write(text)

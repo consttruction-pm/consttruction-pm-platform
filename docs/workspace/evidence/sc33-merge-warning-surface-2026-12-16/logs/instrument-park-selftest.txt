@@ -1,0 +1,20 @@
+SC-33: park-instrument.py driven through eleven planted states - six refusals and five filings, including the transcript mode.
+Head ca5b6120f | worktree dirty lines 7 | 2026-12-17T20:59:52Z | Python 3.13.9 | checkout C:\Users\SAAM FF\AppData\Local\cubi-gates\sc33-ci-fix\wt.
+Ran: C:/Users/SAAM FF/Documents/cubi-ci-tools/Python313/python.exe -X utf8 park-instrument-selftest.py --wrapper park-instrument.py --root C:/Users/SAAM FF/AppData/Local/cubi-gates/sc33-ci-fix/wt --transcript C:/Users/SAAM FF/AppData/Local/cubi-gates/sc33-ci-fix/watch-ci-ca5b6120f.txt
+Everything below this line is the instrument's own stdout, copied byte for byte; exit code 0.
+
+real green transcript files                          rc=0 expected 0 | wrote=True | WROTE rec-good.txt (3314 B, CR 0, from 2894 B of transcript) | judged correctly
+body below the header is byte-identical to the instrument's bytes: True | judged correctly
+empty transcript                                     rc=1 expected 1 | wrote=False | ABORT refusing to park an empty transcript: C:\Users\SAAMFF~1\AppData\ | judged correctly
+transcript with a CR byte                            rc=1 expected 1 | wrote=False | ABORT the transcript carries 1 CR byte(s); park the LF form so the bun | judged correctly
+transcript naming no command                         rc=1 expected 1 | wrote=False | ABORT the transcript names no command, so the record could not say wha | judged correctly
+transcript with no verdict                           rc=1 expected 1 | wrote=False | ABORT the instrument printed no verdict, so there is nothing to park: | judged correctly
+transcript path does not exist                       rc=1 expected 1 | wrote=False | ABORT refusing to park a transcript that does not exist: C:\Users\SAAM | judged correctly
+nothing to run and no transcript                     rc=1 expected 1 | wrote=False | ABORT nothing to run — pass the instrument after --, or use --transcri | judged correctly
+launched instrument prints no verdict                rc=1 expected 1 | wrote=False | ABORT the instrument printed no verdict, so there is nothing to park: | judged correctly
+launched instrument with a verdict files             rc=0 expected 0 | wrote=True | WROTE rec-loud.txt (406 B, CR 0, instrument exit 0) | judged correctly
+an option value ending .py is not treated as an instrument rc=0 expected 0 | wrote=True | WROTE rec-label.txt (440 B, CR 0, instrument exit 0) | judged correctly
+a positional script that does not exist              rc=1 expected 1 | wrote=False | ABORT refusing to park a record for an instrument I cannot find: C:\Us | judged correctly
+states 11 | misjudged 0
+VERDICT: PARK JUDGES EVERY PLANTED STATE
+
