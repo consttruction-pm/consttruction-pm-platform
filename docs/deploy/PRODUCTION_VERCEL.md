@@ -6850,9 +6850,9 @@ in its relation's set, and a relation that no longer exists needs no second quer
 absent. Provenance reuses what row 63 already stamps: `_ledger_manifests()` (:2252-2269) reads the
 ledger's `structure_manifest` column and `recorded_by` is the lowest version whose map holds the
 relation (:2329-2336), with `manifest_rows` beside it so that `recorded_by: null` beside three mapped
-ledger rows reads differently from `recorded_by: null` beside zero (:2253-2259). `_object_present()` (:2272-2290)
-returns `null` for a constraint, a type, or a column whose relation the server never named, because
-`information_schema.columns` cannot adjudicate those and an invented verdict would be
+ledger rows reads differently from `recorded_by: null` beside zero (:2253-2259). `_object_present()`
+(:2272-2290) returns `null` for a constraint, a type, or a column whose relation the server never named,
+because `information_schema.columns` cannot adjudicate those and an invented verdict would be
 indistinguishable from a measured one. `objects_status` is `named`, `unqualified` when the error named
 nothing, `unreadable` when the catalog read itself failed, and `not_recorded` for an entry that never
 went through `apply_migrations`. Every name passes `_plain_identifier()` (:239-251), which accepts only
