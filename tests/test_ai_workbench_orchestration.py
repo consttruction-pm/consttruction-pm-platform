@@ -134,9 +134,12 @@ def test_capability_override_can_wire_the_scenario_studio_without_changing_code(
         envelope(source_revision=None, locale="fa"),
         Capabilities(scenario_service=True),
     )
-    assert plan.status == StudioStatus.WIRED_WRITE
+    # A mounted scenario service lifts the studio out of BLOCKED, but stops at
+    # PARTIAL: the reflection and merge writes are served to the schedule view's
+    # dialog, so this studio has no control of its own to execute.
+    assert plan.status == StudioStatus.PARTIAL
     assert plan.can_open is True
-    assert plan.can_execute is False  # source revision still missing
+    assert plan.can_execute is False
     assert "source_revision" in plan.missing_inputs
     assert any(question.id == "source_revision" for question in plan.questions)
     assert plan.calculated == ()
