@@ -2559,8 +2559,8 @@ rather than by a rerun, and that retry landed as part of this unit.
 
 ### SC-35 — the workspace flyout open becomes a bounded, CI-tested driver (apps/web, 2026-12-18)
 
-**What moved.** 14 files over the merge base `e7d5876f0`, 1870 insertions and 79 deletions, of which 3 are product or
-test paths and 11 are this file and the two evidence bundles:
+**What moved.** 3 product or test paths over the merge base `9f9416433`; everything else in the footprint is this file
+and the two evidence bundles:
 `apps/web/e2e/nav-flyout.test.mjs`, `apps/web/e2e/preview-e2e.mjs`, `apps/web/package.json`.
 
 **Why, and where the red came from.** SC-34's row above writes down two `web` timeouts instead of smoothing them:
@@ -2634,6 +2634,6 @@ RE-DERIVED`.
 
 **Boundary.** No backend, API, migration or UI behaviour changed, and no new Help capability is claimed: this unit
 makes an existing claimed journey's `web` leg deterministic, which is what SC-34's row recorded as owed rather than
-cured. The branch is 6 commits over the merge base with main, and those commits are listed in the
-pull request body, which is regenerated from git rather than retyped.
+cured. The branch's commits over the merge base, and the paths each one touched, are listed in the pull request body, which
+is regenerated from git rather than retyped.
 

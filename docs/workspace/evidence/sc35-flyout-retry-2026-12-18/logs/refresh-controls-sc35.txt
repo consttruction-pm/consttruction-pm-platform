@@ -1,6 +1,6 @@
 SC-35 — the ledger refresher is proved specific before it is allowed to edit the ledger
-run 2026-12-18T19:47:45Z  head 461902a7bf50644375bda2ce353d1b3bd7a2be79  merge base 9f9416433c8d8a91b9936c5db21daf6440788501
-instruments: refresh-sc35-ledger-figures.py sha 19b5151e2e1a, control-refresh-sc35.py sha dca9e73e729e
+run 2026-12-18T19:54:06Z  head 8fb8cfe31be65db6d1a45427571b003f6ca6c573  merge base 9f9416433c8d8a91b9936c5db21daf6440788501
+instruments: refresh-sc35-ledger-figures.py sha 86ff04b9dd0b, control-refresh-sc35.py sha c9348eeb10e2
 
 Why the refresher exists. The fix-log row counts its own branch: paths over the merge base, and a commit count.
 Both were true at the commit that wrote them and false by the time the evidence transcripts landed, so the row
@@ -15,30 +15,49 @@ row therefore keeps only the counts this unit's result cannot change — the thr
 evidence bundles, and the merge base the footprint was measured against — and defers the rest to the pull
 request body, which is regenerated from git at publish time.
 
---- control output (13 checks, 12 OK, 0 FAIL) ---
-finder 1 matches the shipped row once                            OK  got 1, want 1
-finder 2 matches the shipped row once                            OK  got 1, want 1
-ship 1 does not yet match (the old shape is still there)         OK  got 0, want 0
-ship 2 does not yet match                                        OK  got 0, want 0
-finder 1 refuses a row with a non-numeric path count             OK  got 0, want 0
-finder 1 refuses a row with no merge base                        OK  got 0, want 0
-finder 2 refuses a row whose commit count is a word              OK  got 0, want 0
-finder 1 refuses a row that dropped its closing colon            OK  got 0, want 0
-after substitution, ship 1 matches once                          OK  got 1, want 1
-after substitution, ship 2 matches once                          OK  got 1, want 1
-after substitution, finder 1 matches nothing                     OK  got 0, want 0
-a second substitution is a no-op (idempotent)                    OK  got True, want True
+--- control output (19 checks, 19 OK, 0 FAIL) ---
+row 1 is present in exactly one shape                            OK  got 1, want 1
+row 1 damages a phrase the row contains                          OK  got True, want True
+row 1 refuses damaged '9f9416433'                                OK  got 0, want 0
+row 1 damages a phrase the row contains                          OK  got True, want True
+row 1 refuses damaged '3 product or test path'                   OK  got 0, want 0
+row 1 substitutes into the ship shape once                       OK  got 1, want 1
+row 1 leaves no finder behind                                    OK  got 0, want 0
+row 1 re-substitution is a no-op                                 OK  got True, want True
+row 2 is present in exactly one shape                            OK  got 1, want 1
+row 2 damages a phrase the row contains                          OK  got True, want True
+row 2 refuses damaged 'over the merge base,'                     OK  got 0, want 0
+row 2 substitutes into the ship shape once                       OK  got 1, want 1
+row 2 leaves no finder behind                                    OK  got 0, want 0
+row 2 re-substitution is a no-op                                 OK  got True, want True
+rebuild keeps a single trailing newline                          OK  got b'a\r\nb\r\n', want b'a\r\nb\r\n'
+rebuild keeps two trailing newlines (the ledger's shape)         OK  got b'a\r\nb\r\n\r\n', want b'a\r\nb\r\n\r\n'
+rebuild keeps a file with no final newline                       OK  got b'a\r\nb', want b'a\r\nb'
+rebuild refuses a rewrite that adds a trailing newline           OK  got True, want True
+the live ledger is CRLF-only before any write                    OK  got [0, 0], want [0, 0]
 VERDICT: CONTROLS HOLD
 
 --- refresher --check output (writes nothing) ---
-measured: paths 23, +2918/-79, product 3, docs 20, bundles 2, commits 13, merge base 9f9416433
+measured: paths 26, +3113/-79, product 3, docs 23, bundles 2, commits 15, merge base 9f9416433
 sentence 1: **What moved.** 3 product or test paths over the merge base `9f9416433`; everything else in the footprint is this file / and the two evidence bundles:
 sentence 2: The branch's commits over the merge base, and the paths each one touched, are listed in the pull request body, which / is regenerated from git rather than retyp
 VERDICT: CHECK ONLY, LEDGER UNTOUCHED
 
-The control's planted states: a path count written as prose, a merge base replaced by a word, a commit count
-written as a word, and the row's closing colon removed — each must make the finder match zero times, so a
-green refresher cannot be the result of a pattern that matches anything. The last two rows prove the ship
-shape is found by its own pattern after substitution and that a second run is a byte-for-byte no-op.
+The control's planted states, judged against whichever shape the row currently holds so the tool stays checkable
+after it has run once: each row must be present in exactly one shape; a merge base replaced by a word and a
+path count written as prose must each make the live shape match zero times; a substitution must land the ship
+shape exactly once and leave no finder behind; and a second substitution must return the same text. The four
+rebuild checks then plant the byte shapes, including the rewrite that would add a trailing newline and must
+refuse, and the last line reads the live ledger's endings before anything is written.
 
-VERDICT: CONTROLS HOLD AND THE MEASURED FIGURES ARE paths 23, +2918/-79, product 3, docs 20, bundles 2, commits 13, merge base 9f9416433
+What running the instrument found, which reading it did not. Two defects were live in the first version. Its
+patterns were built by escaping the template and splitting on a space, but re.escape renders a space as an
+escaped space, so every word kept a stray backslash and both finders matched nothing; and the porcelain read
+sliced status lines at a fixed byte offset, which is one character too far once the helper strips its output.
+The third was in the byte rebuild: joining text.split('\n') and appending one CRLF adds a blank line to a file
+that already ends in a newline, so three consecutive runs over the same ledger moved it from 2,639 lines to
+2,642 without changing a sentence. The four rebuild checks above plant that shape, including the case that now
+refuses, and the shipped tool's third run on this head reads `VERDICT: LEDGER ALREADY STATES THE MEASURED
+FIGURES` with the file at 2,639 CRLF, bare LF 0, lone CR 0, doubled CR 0.
+
+VERDICT: CONTROLS HOLD AND THE MEASURED FIGURES ARE paths 26, +3113/-79, product 3, docs 23, bundles 2, commits 15, merge base 9f9416433

@@ -99,6 +99,22 @@ def measure():
                 bundles=len(bundles), commits=int(sh("rev-list", "--count", "%s..HEAD" % mb)))
 
 
+def rebuild(text, raw):
+    """The finished bytes for the given LF text, keeping the file's original trailing newline shape.
+
+    Rebuilding with `join(text.split("\\n")) + "\\r\\n"` appends one CRLF on every run, because a file that already
+    ends in a newline gains an empty final element from split. That was measured on this very ledger: three runs
+    turned a 2,639-line file into a 2,642-line one with the sentences unchanged.
+    """
+    tail = len(text) - len(text.rstrip("\n"))
+    body = text[:len(text) - tail] if tail else text
+    out = ("\r\n".join(body.split("\n") + [""] * tail)).encode("utf-8")
+    if len(out) - len(out.rstrip(b"\r\n")) != len(raw) - len(raw.rstrip(b"\r\n")):
+        die("the rewrite changed the file's trailing line shape (%d -> %d bytes of newline)"
+            % (len(raw) - len(raw.rstrip(b"\r\n")), len(out) - len(out.rstrip(b"\r\n"))))
+    return out
+
+
 def main():
     if not os.path.isfile(os.path.join(ROOT, LEDGER)):
         die("run this from the repository root; %s is not here" % LEDGER)
@@ -136,7 +152,7 @@ def main():
         new = (pf if old else ps).sub(lambda _x, b=body: b, new, count=1)
         if len(pattern(ship, kinds).findall(new)) != 1:
             die("the substituted text no longer matches the ship template, so the next run would not find it")
-    out = ("\r\n".join(new.split("\n")) + "\r\n").encode("utf-8")
+    out = rebuild(new, raw)
     lone, bare, dbl = len(re.findall(rb"\r(?!\n)", out)), len(re.findall(rb"(?<!\r)\n", out)), out.count(b"\r\r\n")
     if lone or bare or dbl:
         die("the rewritten ledger would carry lone CR %d, bare LF %d, doubled CR %d" % (lone, bare, dbl))
