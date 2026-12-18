@@ -206,9 +206,14 @@ function statementTriples(definition) {
     .slice()
     .sort((left, right) => (left.position ?? 0) - (right.position ?? 0))
     .map((statement) => ({
-      match: statement.match,
-      conditions: (statement.conditions ?? []).map((row) => `${row.field} ${row.operator} ${row.value ?? ""}`),
-      assignments: (statement.assignments ?? []).map((row) => `${row.field} ${row.operator} ${row.value ?? ""}`),
+      // A GET /{id} document and an exported specification both carry the wire shape - filter.match,
+      // filter.conditions and action.assignments - which is what scenario 4 reads at :789-790; the flat
+      // keys belong to the editor draft. Run 50199247395 flattened the wire document with the draft keys
+      // and so reported the register as storing nothing, while the digest it printed was the digest of the
+      // statement the window had posted. Both shapes are read here so the helper works on either source.
+      match: statement.filter?.match ?? statement.match,
+      conditions: (statement.filter?.conditions ?? statement.conditions ?? []).map((row) => `${row.field} ${row.operator} ${row.value ?? ""}`),
+      assignments: (statement.action?.assignments ?? statement.assignments ?? []).map((row) => `${row.field} ${row.operator} ${row.value ?? ""}`),
       digest: statement.digest ?? null,
     }));
 }
