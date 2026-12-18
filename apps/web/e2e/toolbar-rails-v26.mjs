@@ -148,6 +148,12 @@ async function centerOf(page, selector) {
 
 async function realDrag(page, selector, targetSelector, options = {}) {
   await scrollToElement(page, selector);
+  // The drop point has to be on screen as well as the grab point. A family further down a tall rail reports a
+  // rectangle outside the viewport, the pointer then lands on whatever is visible at that coordinate, and the
+  // product resolves the drop onto that family instead of the intended one.
+  if (await page.evaluate(`Boolean(document.querySelector(${JSON.stringify(targetSelector)}))`)) {
+    await scrollToElement(page, targetSelector);
+  }
   const start = await centerOf(page, selector);
   assert(start, `drag source not found: ${selector}`);
   const target = await centerOf(page, targetSelector);
@@ -159,9 +165,16 @@ async function realDrag(page, selector, targetSelector, options = {}) {
   await sleep(80);
   await page.cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: target.x, y: target.y, button: "left", buttons: 1 });
   await sleep(140);
+  // Read back the hit test updateDropTarget itself performs (elementFromPoint, then closest family) so a move
+  // that does not land says which family the product was about to drop into.
+  const hitFamily = await page.evaluate(`(() => {
+    const hit = document.elementFromPoint(${target.x}, ${target.y});
+    return hit?.closest("[data-tool-family]")?.dataset.toolFamily ?? null;
+  })()`);
   if (options.capture) await capture(page, options.capture);
   await page.cdp.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: target.x, y: target.y, button: "left", buttons: 0, clickCount: 1 });
   await sleep(600);
+  return { hitFamily };
 }
 
 async function dragToPoint(page, selector, point, options = {}) {
@@ -409,20 +422,53 @@ async function main() {
     record("pointer drag reorders icons inside a family", { before: beforeOrder.slice(0, 3), after: afterOrder.slice(0, 3) });
 
     // Move a command between two right-rail families.
+    //
+    // Every family that is a legal drop target for a command already shows that command, because defaultFamilyState
+    // seeds each registry pair visible (workspace-toolbar-config.ts:80, and the same membership rule moveButton
+    // guards at :382). A cross-family drag therefore has to be witnessed against a destination that had it hidden:
+    // the destination checklist turns it off, and the drag must bring it back while the source loses its visible
+    // copy. That is the rule at workspace-toolbar-config.ts:371 - the destination entry is replaced with a visible
+    // copy and the source keeps a hidden one so Add or Remove still lists it.
     await scrollToElement(page, '[data-tool-family="tools"]');
-    await realDrag(page, '[data-tool-family="tools"] [data-tool-command-id="tools.schedule"]', '[data-tool-family="critical-check"]');
-    const movedTargetCount = await page.evaluate(`document.querySelectorAll('[data-tool-family="critical-check"] [data-tool-command-id="tools.schedule"]').length`);
+    await openFamilyMenu(page, "critical-check");
+    await clickMenuItem(page, "toggle-button", { toolCommand: "tools.schedule", toolFamily: "critical-check" });
+    await closeMenus(page);
+    assert(!(await buttonVisible(page, "critical-check", "tools.schedule")), "the destination command was still visible before the drag");
+    assert(await buttonVisible(page, "tools", "tools.schedule"), "the source command is missing before the drag");
+    const moved = await realDrag(
+      page,
+      '[data-tool-rail="right"] [data-tool-family="tools"] [data-tool-command-id="tools.schedule"]',
+      '[data-tool-rail="right"] [data-tool-family="critical-check"] [data-tool-rail-button]'
+    );
+    assert(moved?.hitFamily === "critical-check", `the drag was released over ${JSON.stringify(moved?.hitFamily)}, not Critical Check`);
+    const movedTargetCount = await page.evaluate(`document.querySelectorAll('[data-tool-rail="right"] [data-tool-family="critical-check"] [data-tool-command-id="tools.schedule"]').length`);
     assert(movedTargetCount === 1, `the command appears ${movedTargetCount} times in Critical Check`);
     assert(!(await buttonVisible(page, "tools", "tools.schedule")), "the command was duplicated in its source family");
     await capture(page, "moved-between-families-1366x768-en");
-    record("pointer drag moves a button between two toolbar families without duplication");
+    record("pointer drag moves a button between two toolbar families without duplication", { hitFamily: moved?.hitFamily, targetCount: movedTargetCount });
 
-    // Move a command between the left and right rails.
-    await scrollToElement(page, '[data-tool-family="activity"]');
-    await realDrag(page, '[data-tool-family="planning"] [data-tool-command-id="planning.add-activity"]', '[data-tool-family="activity"]');
+    // Move a command between the left and right rails, against the same hidden-in-the-destination premise.
+    await scrollToElement(page, '[data-tool-family="planning"]');
+    const railsBefore = await page.evaluate(`({
+      from: document.querySelector('[data-tool-family="planning"]')?.closest("[data-tool-rail]")?.dataset.toolRail ?? null,
+      to: document.querySelector('[data-tool-family="activity"]')?.closest("[data-tool-rail]")?.dataset.toolRail ?? null,
+    })`);
+    assert(railsBefore.from && railsBefore.to && railsBefore.from !== railsBefore.to, `the pair is not a cross-rail move: ${JSON.stringify(railsBefore)}`);
+    await openFamilyMenu(page, "activity");
+    await clickMenuItem(page, "toggle-button", { toolCommand: "planning.add-activity", toolFamily: "activity" });
+    await closeMenus(page);
+    assert(!(await buttonVisible(page, "activity", "planning.add-activity")), "the destination command was still visible before the drag");
+    const crossed = await realDrag(
+      page,
+      `[data-tool-rail="${railsBefore.from}"] [data-tool-family="planning"] [data-tool-command-id="planning.add-activity"]`,
+      `[data-tool-rail="${railsBefore.to}"] [data-tool-family="activity"] [data-tool-rail-button]`
+    );
+    assert(crossed?.hitFamily === "activity", `the drag was released over ${JSON.stringify(crossed?.hitFamily)}, not Activity`);
     assert(await buttonVisible(page, "activity", "planning.add-activity"), "the command did not cross to the right rail");
     assert(!(await buttonVisible(page, "planning", "planning.add-activity")), "the command stayed on the left rail");
-    record("pointer drag moves a command between the left and right rails");
+    record("pointer drag moves a command between the left and right rails", {
+      from: railsBefore.from, to: railsBefore.to, hitFamily: crossed?.hitFamily,
+    });
 
     // Drag a whole family out of the rail and dock it above the workspace.
     const dockPoint = await page.evaluate(`(() => {
