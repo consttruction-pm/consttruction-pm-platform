@@ -447,13 +447,33 @@ async function main() {
       assert(row.body.industry_terminology === "budgeted", `derived terminology: ${row.body.industry_terminology}`);
       assert(row.body.industry_startup_window === "projects", `derived window: ${row.body.industry_startup_window}`);
       assert(Number(row.body.revision) === revisionBefore + 1, `revision: ${row.body.revision}`);
-      // The host drops its cached default-duration read on any preferences write, which
-      // re-renders the workspace and remounts this window: the administrator has to land
-      // back on the tab they were on, because ch. 12 printed p. 9 keeps them in the dialog.
-      await sleep(1500);
+      // The host drops its cached default-duration read on any preferences write, which re-renders
+      // the workspace and remounts this window: the administrator has to land back on the tab they
+      // were on, because ch. 12 printed p. 9 keeps them in the dialog. The remount re-runs the
+      // window's own 13 reads, which measured 180 ms to 2.3 s each on this very runtime
+      // (adm006-diag-reads-1.txt), so the wait is bounded on the repaint rather than on a fixed
+      // sleep — walk 6 lost that race at 1500 ms and printed activeTab null while the reads were
+      // still in flight.
+      let repainted = true;
+      try {
+        await page.waitFor(
+          `(() => {
+            const body = document.querySelector("[data-administration-page] [data-admin-body]");
+            return Boolean(
+              body
+              && body.dataset.adminActiveTab === "industry"
+              && /Stored industry: utilities_oil_gas/.test(body.textContent || "")
+            );
+          })()`,
+          "the Industry tab after the save remounts the window",
+          30000,
+        );
+      } catch {
+        repainted = false;
+      }
       const shown = await page.evaluate(industryState);
       assert(
-        shown.activeTab === "industry",
+        repainted && shown.activeTab === "industry",
         `the save moved the dialog off the Industry tab: ${JSON.stringify({
           activeTab: shown.activeTab,
           tabs: shown.tabs.map((tab) => tab.key),
