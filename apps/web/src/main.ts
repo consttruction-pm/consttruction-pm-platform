@@ -4216,6 +4216,17 @@ function renderApp(
           context: state.context,
           locale: state.locale,
           canRecord: canWriteProject(activeWorkspaceRoles),
+          // Help's `User:` cell (pages.txt:32204) names an account, and the directory behind it is
+          // an administration route: a project session reads the register but not necessarily the
+          // names, so an empty read makes the window fall back to a typed id with the reason on
+          // screen. Same split the tracking-layouts dialog documents at :3795-3805.
+          users: async () => {
+            const view = await loadUsers(
+              new FetchApiTransport(window.location.origin),
+              state.context,
+            );
+            return view.ok ? view.data.users : [];
+          },
           onClosed: () => { void refreshWorkspaceAfterWbsMutation(state.selectedWbsId); },
         });
         return;
