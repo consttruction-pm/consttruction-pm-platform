@@ -60,6 +60,10 @@ from typing import Any, Callable, Iterable, Iterator, Mapping
 LEDGER_TABLE = "cubi_schema_migration"
 DRIFT_POLICY_ENV = "CUBI_SCHEMA_DRIFT_POLICY"
 DRIFT_POLICIES = frozenset({"report", "fail"})
+# How many per-step entries a summary may name before it switches to a count alone. A cold
+# boot records every step in the registry, and the readiness body has to stay small enough to
+# be polled from outside; the counts below are never capped, only the lists beside them.
+OUTCOME_STEP_CAP = 12
 
 
 class MigrationError(RuntimeError):
@@ -136,10 +140,63 @@ class MigrationReport:
     schema_hash: str = ""
     table_count: int = 0
     ledger_version: int = 0
+    runtime_version: int = 0
 
     @property
     def ok(self) -> bool:
         return self.drift is None or self.drift.get("policy") == "report"
+
+    def outcomes(self, *, step_cap: int = OUTCOME_STEP_CAP) -> dict[str, object]:
+        """This boot's step outcomes, shaped for a body that gets polled from outside.
+
+        The counts already existed on the report for logs and evidence scripts, but no
+        read could see them: when PR #2439's re-run took production's ``idempotency_key``
+        column with it, a step failed during the boot, the instance kept answering
+        ``ready``, and the only trace was a ``cubi: migration step failed`` line that
+        Vercel's hobby retention drops within ~40 minutes. Fail-isolation is the registry's
+        own rule - a failing step must not abort the bootstrap or take readiness down - so
+        this does not change the reported status; it makes the outcome readable instead of
+        merely survivable.
+
+        The summary is whitelist-only by construction: each failed entry carries the step
+        version, its name and the ``Type:SQLSTATE`` signature, and never the exception
+        text, so a field added to ``failed`` later for logging cannot reach an
+        unauthenticated read. Counts are always exact; only the lists beside them are
+        capped, because a cold boot records every step in the registry.
+        """
+
+        applied_versions = _step_versions(self.applied)
+        failed_versions = _step_versions(self.failed)
+        return {
+            "applied": len(applied_versions),
+            "applied_versions": applied_versions[:step_cap],
+            "applied_more": len(applied_versions) > step_cap,
+            "failed": len(self.failed),
+            "failed_steps": [
+                {key: entry.get(key) for key in ("version", "name", "signature")}
+                for entry in list(self.failed)[:step_cap]
+            ],
+            "failed_more": len(self.failed) > step_cap,
+            "baseline": len(self.body_baseline),
+            "ledger_version": self.ledger_version,
+            "runtime_version": self.runtime_version,
+            # The recorded head reaching the registry head. Fail-isolation continues past a
+            # failing step, so a failure in the middle of a cold boot still records the last
+            # version and leaves this true; what it does catch is a boot that stopped short,
+            # which ``failed`` alone cannot distinguish from a boot that never ran.
+            "head_reached": self.ledger_version >= self.runtime_version,
+        }
+
+
+def _step_versions(entries: Iterable[Any]) -> list[int]:
+    """The distinct integer versions among step entries, lowest first, ignoring junk."""
+
+    versions: set[int] = set()
+    for entry in entries or ():
+        value = entry.get("version") if isinstance(entry, dict) else entry
+        if isinstance(value, int) and not isinstance(value, bool):
+            versions.add(value)
+    return sorted(versions)
 
 
 @dataclass
@@ -1618,6 +1675,33 @@ def _initialize_field_operation_register(connection: Any) -> None:
     _harden_tables(connection, ("field_operation", "field_operation_audit"))
 
 
+def _initialize_change_claim_register(connection: Any) -> None:
+    """Give a deployed database the change-claim register ``draft_change_request`` writes to.
+
+    The roadmap capability drafts a typed claim -- change, variation, notice or claim -- with
+    its reason, impact assumptions and source revision (docs/ai-workbench/AI_ASSISTANT_V1_CAPABILITY_ROADMAP.md),
+    and the tool is built over ``ChangeClaimAPI``. Only ``InMemoryChangeClaimRepository`` and
+    ``SQLiteChangeClaimRepository`` implement the repository protocol that service needs, and
+    the SQLite one creates its tables inside ``__init__`` with ``?`` placeholders, so
+    ``production_runtime`` passed ``change_claims=None`` and the deployed registry simply lacked
+    the capability while preview and the stdio connector answered it. The step body delegates to
+    ``PostgresChangeClaimRepository.initialize()`` the way step 60 delegates the field register
+    and step 54 the coaching journal: on this runtime the connection is the request-scoped proxy,
+    so build-time DDL is the CB-15 failure shape and the schema has to arrive under a version.
+
+    A drafted claim names a tenant, a project and the actor who raised it and carries the
+    evidence references behind a commercial position, so both relations receive the step-16
+    direct-API lock. The audit table's ``UNIQUE (tenant_id, project_id, idempotency_key)`` is
+    created by the store as well, and it is what makes a replayed execution land on the same
+    draft instead of a second one.
+    """
+
+    from ..change_claims import PostgresChangeClaimRepository
+
+    PostgresChangeClaimRepository(connection).initialize()
+    _harden_tables(connection, ("change_claim", "change_claim_audit"))
+
+
 PRODUCTION_STEPS: tuple[MigrationStep, ...] = (
     MigrationStep(1, "identity", 1, _initialize_identity),
     MigrationStep(2, "global-administration", 1, _initialize_global_administration),
@@ -1793,6 +1877,12 @@ PRODUCTION_STEPS: tuple[MigrationStep, ...] = (
         "field-operation-register",
         1,
         _initialize_field_operation_register,
+    ),
+    MigrationStep(
+        61,
+        "change-claim-register",
+        1,
+        _initialize_change_claim_register,
     ),
 )
 
@@ -2232,6 +2322,7 @@ def apply_migrations(
         schema_hash=schema_hash,
         table_count=table_count,
         ledger_version=max((row.version for row in final_rows), default=0),
+        runtime_version=runtime_version,
     )
     if drift is not None and policy == "fail":
         raise MigrationError(

@@ -305,8 +305,10 @@ reads.
   idempotency/audit trail); code paths
   `src/construction_pm/ai_action_change_tools.py`,
   `src/construction_pm/change_claims.py`, `src/construction_pm/change_claim_api.py`.
-- Status: `WIRED_WRITE` in both the preview and production compositions. The
-  tool drafts a typed claim — `change`, `variation`, `notice` or `claim` —
+- Status: `WIRED_WRITE` in the preview and stdio compositions; the deployed
+  composition reached the same state on 2026-12-18 (see the deployment-gap
+  bullet below). The tool drafts a typed claim — `change`, `variation`,
+  `notice` or `claim` —
   carrying its reason, its impact assumptions and the source revision it was
   estimated against, with optional evidence references; any other claim type is
   refused with the supported list, and a non-draft status is refused because
@@ -322,6 +324,38 @@ reads.
   full assistant journey propose → approval → execution → read-back with a
   fresh-connection durability check). Focused regression (architecture
   contracts + tool registry + orchestrator + field tools) **63 passed**.
+- Deployment gap closed 2026-12-18: production passed `change_claims=None`
+  because the durable repository was SQLite-only, and an already-deployed
+  PostgreSQL database had no `change_claim` relation to write to — the same
+  CB-15 shape the field operations hit: a repository that issues
+  `CREATE TABLE` in its constructor cannot be built over the request-scoped
+  proxy. `PostgresChangeClaimRepository` now serves the six-method
+  `ChangeClaimRepository` protocol over the canonical `change_claim` /
+  `change_claim_audit` relations with `%s` binds, holds the connection without
+  touching it, and gets its schema from migration step 61
+  (`change-claim-register`), which also applies the step-16 direct-API lock to
+  both tables; `production_runtime` composes the API from it.
+  `tests/test_change_claims_postgres_repository.py` (**14 passed**) and
+  `tests/test_migrations_change_claim_register.py` (**5 passed**) pin the protocol surface, the
+  replay of an idempotency key, the refusal of a stale revision, the tenant scoping, the registry
+  membership of `change.draft_request`, the composition, and that the lock is attributed to
+  the step rather than only the store; the functional half runs on a real server in
+  `tests/integration/test_postgres_change_claim_register_live.py`, because that path is what the
+  `PostgreSQL Integration` job selects — a DSN-gated leg anywhere else is skipped by every runner
+  that has no DSN and never reached by the one that has one. The same file was added for step 60,
+  whose register had no live coverage at all. The migration-tail pins in the sibling
+  `tests/test_migrations_*.py` files moved with the new version — **118 passed,
+  6 skipped** over that set, every skip a `CONSTRUCTION_PM_POSTGRES_DSN` guard,
+  and **146 passed, 8 skipped** with the two PostgreSQL repository files and the two integration
+  live legs included. Related registry, production-composition and field suites recorded
+  **98 passed**; `tests/test_ai_action_*.py` together with the change-claim repository,
+  migration and integration legs recorded **546 passed, 2 skipped**. On Python 3.11 (the CI matrix floor) the three PostgreSQL
+  repository files recorded **33 passed, 1 skipped** and the change-claim family
+  **29 passed, 1 skipped**, the protocol member set read off the class body
+  because `Protocol.__protocol_attrs__` is 3.12+. Disclosure: this host runs no
+  PostgreSQL, so both integration live legs — the deployed gap reproduced and retired on
+  a real server — execute for the first time in CI, and the step-61 leg's server-side
+  round trip is claimed only once that job reports.
 - Remaining gap: the domain's submit/approve/reject transitions stay behind the
   change/claim workflow API and are deliberately not exposed as tools; a
   status-transition capability would be a separate future slice.
