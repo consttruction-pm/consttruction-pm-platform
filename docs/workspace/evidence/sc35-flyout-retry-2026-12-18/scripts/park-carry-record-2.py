@@ -47,12 +47,36 @@ def grab(text, pattern, what):
     return m
 
 
-head = git("rev-parse", "HEAD")
-parents = git("rev-list", "--parents", "-n1", head).split()[1:]
-if not parents:
-    die("HEAD %s is not a merge commit, so there is no carry to park" % head[:9])
-out, rc1 = run([SRC])
-ctl, rc2 = run([SRC, "--control-main", CONTROL_MAIN])
+replay = sys.argv[sys.argv.index("--replay") + 1] if "--replay" in sys.argv else None
+if replay:
+    # Re-check an already-parked record from the transcripts it embeds, so the guard stays testable after HEAD
+    # moves past the merge. The record supplies the merge sha and both parents; the git objects the guard
+    # re-reads still exist, so nothing here trusts the prose.
+    rec = open(replay, encoding="utf-8", errors="replace").read().replace(chr(13) + chr(10), chr(10))
+    hh = re.search(r"^run \S+  merge head ([0-9a-f]{40})$", rec, re.M)
+    hp = re.search(r"^merge head \S+  parent1 \(branch\) ([0-9a-f]{9})  parent2 \(main\) ([0-9a-f]{9})", rec, re.M)
+    ho = re.search(r"^SC-35 . carry #(\d+):", rec, re.M)
+    if not (hh and hp and ho):
+        die("the record names no merge head, parents and ordinal, so it cannot be replayed")
+    head = hh.group(1)
+    parents = git("rev-list", "--parents", "-n1", head).split()[1:]
+    if [x[:9] for x in parents] != [hp.group(1), hp.group(2)]:
+        die("the record claims parents %s but %s has %s"
+            % ([hp.group(1), hp.group(2)], head[:9], [x[:9] for x in parents]))
+    if "--selftest" not in sys.argv:
+        die("--replay only re-checks; pass --selftest with it, or omit it to park a fresh record")
+    out = rec.split("--- prover output ---", 1)[1].split("--- control:", 1)[0]
+    ctl = rec.split("--- control:", 1)[1]
+    rc1 = 0 if "VERDICT: CARRY PROVEN" in out else 1
+    rc2 = 1 if "VERDICT: CARRY RED" in ctl else 0
+    ordinal = int(ho.group(1))
+else:
+    head = git("rev-parse", "HEAD")
+    parents = git("rev-list", "--parents", "-n1", head).split()[1:]
+    if not parents:
+        die("HEAD %s is not a merge commit, so there is no carry to park" % head[:9])
+    out, rc1 = run([SRC])
+    ctl, rc2 = run([SRC, "--control-main", CONTROL_MAIN])
 oks = [l for l in out.splitlines() if l.rstrip().endswith("OK") or " OK " in l]
 if rc1 != 0 or "VERDICT: CARRY PROVEN" not in out:
     die("the carry prover did not pass (rc %d)" % rc1)
@@ -60,9 +84,11 @@ if rc2 == 0 or "VERDICT: CARRY RED" not in ctl:
     die("the control main sha was not convicted (rc %d)" % rc2)
 
 # Ordinal: this record is number N because N-1 carry records are already parked.
-prior = [f for f in os.listdir(os.path.join(B, "logs"))
-         if re.match(r"^carry-[0-9a-f]{9}\.txt$", f) and f != "carry-%s.txt" % parents[1][:9]]
-ordinal = len(prior) + 1
+if not replay:
+    prior = [f for f in os.listdir(os.path.join(B, "logs"))
+             if re.match(r"^carry-[0-9a-f]{9}\.txt$", f)
+             and f != "carry-%s.txt" % parents[1][:9]]
+    ordinal = len(prior) + 1
 
 # The census comes out of the transcript, never out of a sentence typed when the last merge looked different.
 arith = grab(out, r"introduced=(\d+) main_delta=(\d+) skipped=(\[\][^\n]*)", "path arithmetic")
@@ -220,6 +246,9 @@ def guard(text):
             die("the record no longer states %s in the shape the guard reads" % key)
         if m.group(1).strip() != str(T[key]):
             die("the record states %s = %r while the transcript says %r" % (key, m.group(1), T[key]))
+    if "How they meet this unit's suite." not in text:
+        die("the record stopped classifying the arriving paths against the chain, so a reader cannot tell"
+            " which of main's tests the legs execute")
     for path, blob in came:
         base = path.rsplit("/", 1)[-1]
         got = re.search(r"`%s` \(`%s` = `([0-9a-f]{9})`\)" % (re.escape(base), re.escape(base)), text)
@@ -243,7 +272,9 @@ if "--selftest" in sys.argv:
         ("planted introduced count", lambda t: t.replace("%d paths over the merge base" % n,
                                                          "%d paths over the merge base" % (n + 1), 1)),
         ("planted main_delta", lambda t: t.replace("`main_delta=%s`" % T["main_delta"], "`main_delta=99`", 1)),
-        ("planted arriving blob", lambda t: t.replace(b0, "deadbee11", 1)),
+        ("planted arriving blob", lambda t: t.replace("`%s`)" % b0, "`deadbee11`)", 1)),
+        ("dropped the suite classification", lambda t: t.replace("How they meet this unit's suite."
+                                                                  + "", "Notes on the suite.", 1)),
         ("planted top-dir census", lambda t: t.replace("by top dir: %s." % T["bydir"], "by top dir: apps=9.", 1)),
         ("dropped arriving path", lambda t: t.replace("`%s` (`%s` = `%s`)"
                                                      % (came[0][0].rsplit("/", 1)[-1],
