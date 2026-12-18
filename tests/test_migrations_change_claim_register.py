@@ -161,9 +161,12 @@ def test_the_step_holds_the_tail_of_a_contiguous_registry() -> None:
     assert step.version == _STEP_VERSION
     assert step.run is _initialize_change_claim_register
     assert step.revision == 1
-    assert PRODUCTION_STEPS[-1].version == _STEP_VERSION
-    assert PRODUCTION_STEPS[-1].name == _STEP_NAME
     assert PRODUCTION_STEPS[_STEP_VERSION - 1].name == _STEP_NAME
+    # Step 62 (the top-down estimation register) was appended behind this one under the same
+    # rule 2 this test describes, so the claim here is this step's own slot, not that the
+    # registry stops at it.
+    assert PRODUCTION_STEPS[-1].version == _STEP_VERSION + 1
+    assert PRODUCTION_STEPS[-1].name == "top-down-estimation-register"
     # The registers it follows, appended under rule 2 rather than as a revision bump on a
     # recorded step: the field register owns step 60 and the baseline summary register 59.
     assert _step_by_name("field-operation-register").version == _STEP_VERSION - 1
@@ -179,8 +182,10 @@ def test_a_database_recorded_through_step_60_applies_the_register_once() -> None
 
     report = apply_migrations(connection)  # type: ignore[arg-type]
 
-    assert [step["version"] for step in report.applied] == [_STEP_VERSION]
-    assert [step["name"] for step in report.applied] == [_STEP_NAME]
+    # A database recorded through 60 now owes two registers: this step and the top-down
+    # estimation register appended behind it.
+    assert [step["version"] for step in report.applied] == [_STEP_VERSION, _STEP_VERSION + 1]
+    assert [step["name"] for step in report.applied] == [_STEP_NAME, "top-down-estimation-register"]
     assert not report.failed, [entry["signature"] for entry in report.failed]
     assert report.drift is None, report.drift
     assert report.ledger_version == len(PRODUCTION_STEPS)

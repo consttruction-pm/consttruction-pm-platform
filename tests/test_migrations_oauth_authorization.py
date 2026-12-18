@@ -163,6 +163,7 @@ def test_a_database_recorded_through_the_global_change_step_applies_the_grants()
         59,
         60,
         61,
+        62,
     ]
     assert report.drift is None, report.drift
     assert sorted(report.already_applied) == list(range(1, 49))

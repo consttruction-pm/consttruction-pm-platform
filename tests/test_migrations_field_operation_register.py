@@ -157,8 +157,8 @@ def test_the_step_holds_its_slot_behind_the_change_claim_register() -> None:
     assert step.revision == 1
     # Step 61 (the change-claim register) was appended behind this one under rule 2, so the
     # claim here is this step's own slot, not that the registry stops at it.
-    assert PRODUCTION_STEPS[-1].name == "change-claim-register"
-    assert PRODUCTION_STEPS[-1].version == _STEP_VERSION + 1
+    assert PRODUCTION_STEPS[-1].name == "top-down-estimation-register"
+    assert PRODUCTION_STEPS[-1].version == _STEP_VERSION + 2  # 61 the claims, 62 top-down-estimation-register
     assert PRODUCTION_STEPS[_STEP_VERSION - 1].name == _STEP_NAME
     # The register it follows: step 59's summary baseline register and step 54's coaching
     # journal are unrelated tables, so nothing here depends on their order beyond rule 2 --
@@ -177,8 +177,12 @@ def test_a_database_recorded_through_step_59_applies_the_register_once() -> None
 
     # The change-claim register follows on the same boot; the claim is that this one arrives
     # exactly once, ahead of it.
-    assert [step["version"] for step in report.applied] == [_STEP_VERSION, 61]
-    assert [step["name"] for step in report.applied] == [_STEP_NAME, "change-claim-register"]
+    assert [step["version"] for step in report.applied] == [_STEP_VERSION, 61, 62]
+    assert [step["name"] for step in report.applied] == [
+        _STEP_NAME,
+        "change-claim-register",
+        "top-down-estimation-register",
+    ]
     assert not report.failed, [entry["signature"] for entry in report.failed]
     assert report.drift is None, report.drift
     assert report.ledger_version == len(PRODUCTION_STEPS)

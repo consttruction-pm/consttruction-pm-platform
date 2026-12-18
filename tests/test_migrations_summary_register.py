@@ -178,6 +178,7 @@ def test_the_step_is_registered_at_the_tail_of_a_contiguous_registry() -> None:
         "summary-baseline-register",
         "field-operation-register",
         "change-claim-register",
+        "top-down-estimation-register",
     ]
     assert [entry.version for entry in PRODUCTION_STEPS] == list(
         range(1, len(PRODUCTION_STEPS) + 1)
@@ -198,7 +199,7 @@ def test_a_database_recorded_through_the_periods_cell_applies_the_register() -> 
     # register) and 61 (the change-claim register) now follow this register, so a boot recorded through the
     # periods cell applies all five; the claim here stays
     # specific about which is which.
-    assert [step["version"] for step in report.applied] == [_STEP_VERSION, 58, 59, 60, 61]
+    assert [step["version"] for step in report.applied] == [_STEP_VERSION, 58, 59, 60, 61, 62]
     # A red step lands in ``failed`` and not in ``applied``, so the version claim alone can pass
     # while the boot is broken; the body claim proves the register was actually emitted.
     assert not report.failed, [entry["signature"] for entry in report.failed]
@@ -208,6 +209,7 @@ def test_a_database_recorded_through_the_periods_cell_applies_the_register() -> 
         "summary-baseline-register",
         "field-operation-register",
         "change-claim-register",
+        "top-down-estimation-register",
     ]
     assert report.drift is None, report.drift
     assert sorted(report.already_applied) == list(range(1, _STEP_VERSION))
@@ -297,13 +299,14 @@ def test_a_deployment_without_the_register_starts_answering_a_summarize_run() ->
 
         # Steps 58 to 61 follow this register, so a boot rolled back to the periods cell replays all
         # five; the claim stays specific about which step emitted which relation.
-        assert [step["version"] for step in report.applied] == [_STEP_VERSION, 58, 59, 60, 61]
+        assert [step["version"] for step in report.applied] == [_STEP_VERSION, 58, 59, 60, 61, 62]
         assert [step["name"] for step in report.applied] == [
             _STEP_NAME,
             "baseline-current-project-source",
             "summary-baseline-register",
             "field-operation-register",
             "change-claim-register",
+            "top-down-estimation-register",
         ]
         assert not report.failed, [entry["signature"] for entry in report.failed]
         assert report.drift is None, report.drift

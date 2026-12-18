@@ -256,7 +256,8 @@ def test_the_step_holds_the_tail_of_a_contiguous_registry() -> None:
     assert _step_by_name("baseline-current-project-source").version < step.version
     assert [entry.name for entry in PRODUCTION_STEPS[step.version:]] == [
         "field-operation-register",
-        "change-claim-register"
+        "change-claim-register",
+        "top-down-estimation-register"
     ]
     assert [entry.version for entry in PRODUCTION_STEPS] == list(
         range(1, len(PRODUCTION_STEPS) + 1)
@@ -269,11 +270,12 @@ def test_a_database_recorded_through_the_widening_applies_only_this_register() -
 
     report = apply_migrations(connection)  # type: ignore[arg-type]
 
-    assert [step["version"] for step in report.applied] == [_STEP_VERSION, 60, 61]
+    assert [step["version"] for step in report.applied] == [_STEP_VERSION, 60, 61, 62]
     assert [step["name"] for step in report.applied] == [
         _STEP_NAME,
         "field-operation-register",
         "change-claim-register",
+        "top-down-estimation-register",
     ]
     assert not report.failed, [entry["signature"] for entry in report.failed]
     assert report.drift is None, report.drift
@@ -360,11 +362,12 @@ def test_a_deployment_without_the_baseline_register_starts_answering_a_baseline_
 
         # Steps 60 and 61 follow this register, so a boot rolled back to this version replays all
         # three; the claim stays specific about which step emitted which relation.
-        assert [step["version"] for step in report.applied] == [_STEP_VERSION, 60, 61]
+        assert [step["version"] for step in report.applied] == [_STEP_VERSION, 60, 61, 62]
         assert [step["name"] for step in report.applied] == [
             _STEP_NAME,
             "field-operation-register",
             "change-claim-register",
+            "top-down-estimation-register",
         ]
         assert not report.failed, [entry["signature"] for entry in report.failed]
         assert report.drift is None, report.drift

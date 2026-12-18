@@ -246,7 +246,7 @@ def test_a_database_recorded_through_the_previous_step_applies_the_store_registe
 
     report = apply_migrations(connection)  # type: ignore[arg-type]
 
-    assert [step["version"] for step in report.applied] == [_STEP_VERSION, 56, 57, 58, 59, 60, 61]
+    assert [step["version"] for step in report.applied] == [_STEP_VERSION, 56, 57, 58, 59, 60, 61, 62]
     assert [step["name"] for step in report.applied] == [
         _STEP_NAME,
         "project-administration-summarize-periods",
@@ -255,6 +255,7 @@ def test_a_database_recorded_through_the_previous_step_applies_the_store_registe
         "summary-baseline-register",
         "field-operation-register",
         "change-claim-register",
+        "top-down-estimation-register",
     ]
     assert report.failed == ()
     assert report.drift is None, report.drift
