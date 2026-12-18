@@ -239,14 +239,14 @@ def test_a_planted_breakage_trips_every_comparator_above() -> None:
 
 def test_a_database_recorded_through_the_previous_step_applies_the_store_registers_first() -> None:
     # This is the deployed ledger: every step through 54 recorded. Steps 56 (the summarization-
-    # periods cell) then 57 (the summary register), 58 (the baseline current-project source) and 59 (the summary baseline register), 60 (the field-operation register) were appended behind this one, so a boot from
+    # periods cell) then 57 (the summary register), 58 (the baseline current-project source) and 59 (the summary baseline register), 60 (the field-operation register) and 61 (the change-claim register) were appended behind this one, so a boot from
     # that state applies the store registers first and the two steps that follow, in version
     # order. Renamed from ..._applies_exactly_55.
     connection = _LedgerConnection(_recorded(_STEP_VERSION - 1))
 
     report = apply_migrations(connection)  # type: ignore[arg-type]
 
-    assert [step["version"] for step in report.applied] == [_STEP_VERSION, 56, 57, 58, 59, 60]
+    assert [step["version"] for step in report.applied] == [_STEP_VERSION, 56, 57, 58, 59, 60, 61]
     assert [step["name"] for step in report.applied] == [
         _STEP_NAME,
         "project-administration-summarize-periods",
@@ -254,6 +254,7 @@ def test_a_database_recorded_through_the_previous_step_applies_the_store_registe
         "baseline-current-project-source",
         "summary-baseline-register",
         "field-operation-register",
+        "change-claim-register",
     ]
     assert report.failed == ()
     assert report.drift is None, report.drift
