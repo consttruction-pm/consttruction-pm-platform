@@ -9,6 +9,11 @@ reads the lane folder and never writes to it.
 Usage: python check-arm-identity.py --bundle <path> --lane <path> [--drift-control]
 `--drift-control` re-measures a deliberately mutated in-memory copy and must report a different digest, so a tool that
 would print "identical" for any two files is caught here rather than trusted.
+
+The mechanism is a general two-file digest comparison, so `--subject`, `--headline` and `--control-token` let the same
+proof run over another shipped file — this bundle also uses it to show that the watcher which produced a long
+transcript is the copy the branch carries. Their defaults reproduce the arm-script wording byte for byte, because
+`logs/arm-script-identity.txt` is a parked record a reviewer must be able to regenerate with the shipped tool.
 """
 import argparse
 import hashlib
@@ -34,6 +39,11 @@ def main():
                     help="what to call the first path; the controls compare copies that are not the live lane")
     ap.add_argument("--lane-label", default="live lane copy",
                     help="what to call the second path, so a control over an exported commit is not misread as the lane")
+    ap.add_argument("--subject", default="arm script", help="what the two files are; capitalised into the verdict line")
+    ap.add_argument("--headline", default=None,
+                    help="first printed line; defaults to the arm-script wording so the parked record regenerates exactly")
+    ap.add_argument("--control-token", default="Write-Output",
+                    help="text the drift control mutates; it must occur in the first file or the control proves nothing")
     ap.add_argument("--drift-control", action="store_true")
     a = ap.parse_args()
     for what, p in (("bundle", a.bundle), ("lane", a.lane)):
@@ -46,7 +56,8 @@ def main():
     b = measure(a.bundle)
     l = measure(a.lane)
     same = b["digest"] == l["digest"]
-    print("SC-33: is the arm script on this branch the text the live lane runs? (%s vs %s)" % (a.bundle_label, a.lane_label))
+    print(a.headline or "SC-33: is the arm script on this branch the text the live lane runs? (%s vs %s)"
+          % (a.bundle_label, a.lane_label))
     print("Digests are taken over CRLF-normalised bytes, because the repo stores LF and the lane folder is a Windows")
     print("checkout; the raw sizes are printed too so the reader can see what normalisation cost.")
     print("  %-22s %6d raw B | %6d LF B | %4d CRLF | sha256 %s" % (a.bundle_label[:22], b["raw"], b["lf"], b["crlf"], b["digest"][:12]))
@@ -64,13 +75,25 @@ def main():
     if a.drift_control:
         # The control: a one-character mutation of the shipped text must change the digest the tool compares.
         raw = open(a.bundle, "rb").read().replace(b"\r\n", b"\n")
-        mutated = hashlib.sha256(raw.replace(b"Write-Output", b"write-output", 1)).hexdigest()
-        print("  drift control: first Write-Output lower-cased -> sha256 %s | %s"
-              % (mutated[:12], "convicted (differs from both sides above)" if mutated not in (b["digest"], l["digest"])
-                 else "WRONG, the tool would not see a mutation"))
+        tok = a.control_token.encode("utf-8")
+        if raw.count(tok) == 0:
+            # An absent token would mutate nothing, and the tool would print "convicted" for a control that never
+            # changed a byte. Refuse by name instead of showing a green control that measured nothing.
+            raise SystemExit("ABORT the drift control token %r does not occur in %s, so mutating it would prove nothing"
+                             % (a.control_token, a.bundle))
+        if tok == tok.lower():
+            # The mutation is a case flip, so an all-lowercase token would replace itself with itself. That is the same
+            # vacuous control as an absent one; it was hit for real when this tool was reused on a Python watcher.
+            raise SystemExit("ABORT the drift control token %r has no upper-case character to flip, so the control "
+                             "would compare a file against itself" % a.control_token)
+        mutated = hashlib.sha256(raw.replace(tok, tok.lower(), 1)).hexdigest()
+        print("  drift control: first %s lower-cased -> sha256 %s | %s"
+              % (a.control_token, mutated[:12], "convicted (differs from both sides above)"
+                 if mutated not in (b["digest"], l["digest"]) else "WRONG, the tool would not see a mutation"))
         if mutated in (b["digest"], l["digest"]):
             bad += 1
-    print("VERDICT: %s" % ("ARM SCRIPT IDENTITY HOLDS" if bad == 0 else "ARM SCRIPT IDENTITY DOES NOT HOLD"))
+    up = a.subject.upper()
+    print("VERDICT: %s" % ("%s IDENTITY HOLDS" % up if bad == 0 else "%s IDENTITY DOES NOT HOLD" % up))
     return 1 if bad else 0
 
 

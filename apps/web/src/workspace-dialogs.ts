@@ -94,7 +94,12 @@ import {
   summarizeNodeRows,
   summarizePeriodNotes,
   summarizePeriodOutcome,
+  summarizeBaselineFieldText,
+  summarizeBaselineNotes,
+  summarizeBaselineOutcome,
+  summarizeBaselineSourceText,
   SUMMARIZE_PERIOD_MODE_LABELS,
+  SUMMARIZE_BASELINE_NOTE_TEXT,
   SUMMARIZE_SPREAD_METRIC_LABELS,
   SUMMARIZE_SUBJECT_KIND_LABELS,
   type SummarizeDialogState,
@@ -2714,7 +2719,24 @@ export function summarizeDialogMarkup(optionsInput: DialogOptions): string {
             )
             .join("")}</div>`
         : "";
-      return `<tr data-summarize-project="${esc(row.projectId)}"><td>${esc(row.projectId)}</td><td>${esc(row.name ?? t(locale, "(unnamed)", "(بی‌نام)"))}</td><td>${verdict}${periodCell}</td></tr>`;
+      // The same click's baseline half, said in the project's own cell: ch. 11 printed p. 11 makes the
+      // Project Baseline field an input to this command, so the row has to name which source its
+      // numbers came from rather than leave a baseline roll indistinguishable from a live-project one.
+      const baselineText = rolled ? summarizeBaselineOutcome(rolled) : null;
+      const baselineNoteTexts = rolled ? summarizeBaselineNotes(rolled) : [];
+      const baselineCell = rolled
+        ? `<div class="cp-dialog-note" data-summarize-baseline-outcome="${esc(row.projectId)}">${esc(
+            baselineText
+              ? t(locale, baselineText.en, baselineText.fa)
+              : t(locale, "the run stated no baseline outcome", "اجرا نتیجهٔ خط مبنا را اعلام نکرد"),
+          )}${baselineNoteTexts
+            .map(
+              (note, index) =>
+                ` <span data-summarize-baseline-note="${esc(row.projectId)}-${index}">${esc(t(locale, note.en, note.fa))}</span>`,
+            )
+            .join("")}</div>`
+        : "";
+      return `<tr data-summarize-project="${esc(row.projectId)}"><td>${esc(row.projectId)}</td><td>${esc(row.name ?? t(locale, "(unnamed)", "(بی‌نام)"))}</td><td>${verdict}${periodCell}${baselineCell}</td></tr>`;
     })
     .join("");
   const appliedFields = (catalogue?.fields ?? []).filter((field) => field.engineApplied);
@@ -2771,6 +2793,52 @@ export function summarizeDialogMarkup(optionsInput: DialogOptions): string {
       : `<p class="cp-dialog-note" data-summarize-spreads-loading>${esc(t(locale, "Reading the stored spreads…", "در حال خواندن spreadهای ذخیره‌شده…"))}</p>`;
   const periodsState = summarizePeriodsStateText(catalogue?.periods ?? null);
   const periodsRule = summarizePeriodsRuleText(catalogue?.periods ?? null);
+  /**
+   * The Project Baseline field (ch. 11 printed p. 11 of 31, register p. 434) and the baseline half of
+   * the last roll. The field's two answers are stated in the register's own vocabulary, and a node the
+   * baseline source never covered is printed as holding nothing rather than as a zero.
+   */
+  const baselineField = catalogue?.projectBaseline ?? null;
+  const baselineFieldText = summarizeBaselineFieldText(baselineField);
+  const baselineStored = catalogue?.baselineRollup ?? [];
+  const sayBaselineSource = (kind: string | null): string => {
+    const label = summarizeBaselineSourceText(kind);
+    return label ? t(locale, label.en, label.fa) : t(locale, "(no source stated)", "(منبع اعلام‌نشده)");
+  };
+  const baselineStoredRows = baselineStored
+    .map(
+      (row, index) =>
+        `<tr data-summarize-baseline-row="${index}">
+          <td>${esc(row.wbsId)}</td>
+          <td>${esc(row.level === null ? t(locale, "(no level)", "(بدون سطح)") : String(row.level))}</td>
+          <td>${esc(row.activityCount === null ? t(locale, "not stored", "ذخیره نشده") : String(row.activityCount))}</td>
+          <td>${esc(row.plannedStart ?? "")} → ${esc(row.plannedFinish ?? "")}</td>
+          <td>${row.budgetedCost === null ? esc(t(locale, "not stored", "ذخیره نشده")) : esc(row.budgetedCost)}</td>
+          <td>${esc(row.currency ?? t(locale, "not stated", "اعلام نشده"))}</td>
+          <td>${esc(sayBaselineSource(row.sourceKind))}${row.sourceId ? ` — ${esc(row.sourceId)}` : ""}</td>
+          <td>${esc(row.summarizedAt ?? t(locale, "no stamp", "بدون مهر زمانی"))}</td>
+        </tr>`,
+    )
+    .join("");
+  const baselineBody = `${
+    baselineFieldText
+      ? `<p class="cp-dialog-note" data-summarize-baseline-state>${esc(t(locale, baselineFieldText.en, baselineFieldText.fa))}</p>`
+      : state?.loaded
+        ? `<p class="cp-dialog-note" data-summarize-baseline-state>${esc(t(locale, "The catalogue answered no Project Baseline block, so this deployment does not publish the field.", "دفترچه هیچ بلوکی برای «مبنای پروژه» پاسخ نداد، پس این استقرار فیلد را منتشر نمی‌کند."))}</p>`
+        : `<p class="cp-dialog-note" data-summarize-baseline-state>${esc(t(locale, "Reading the Project Baseline field…", "در حال خواندن فیلد مبنای پروژه…"))}</p>`
+  }${
+    baselineStored.length
+      ? `<table class="cp-dialog-table" data-summarize-baseline-table><thead><tr>
+          <th>${esc(t(locale, "WBS", "WBS"))}</th><th>${esc(t(locale, "Level", "سطح"))}</th>
+          <th>${esc(t(locale, "Baseline activities", "فعالیت‌های مبنا"))}</th>
+          <th>${esc(t(locale, "Planned window", "بازهٔ زمانی‌شده"))}</th>
+          <th>${esc(t(locale, "Budgeted cost", "هزینهٔ بودجه‌شده"))}</th>
+          <th>${esc(t(locale, "Currency", "ارز"))}</th>
+          <th>${esc(t(locale, "Source", "منبع"))}</th>
+          <th>${esc(t(locale, "Summarized At", "زمان خلاصه‌سازی"))}</th>
+        </tr></thead><tbody>${baselineStoredRows}</tbody></table>`
+      : `<p class="cp-dialog-note" data-summarize-baseline-empty>${esc(t(locale, "The register holds no baseline values for this project. Run with the field assigned writes them, and a run that rolls nothing leaves the stored ones standing (ch. 11 p. 10).", "دفترچه هیچ مقدار مبنایی برای این پروژه ندارد. اجرای Run با فیلد انتساب‌یافته آن‌ها را می‌نویسد، و اجرایى که چیزی جمع نکند مقادیر ذخیره‌شده را سر جایشان می‌گذارد (باب ۱۱، ص ۱۰)."))}</p>`
+  }`;
   const unsupported = catalogue?.unsupported ?? [];
   const unsupportedRows = unsupported
     .map(
@@ -2779,6 +2847,38 @@ export function summarizeDialogMarkup(optionsInput: DialogOptions): string {
     )
     .join("");
   const result = state?.result ?? null;
+  const sayBaselineNote = (code: string): string => {
+    const note = SUMMARIZE_BASELINE_NOTE_TEXT[code];
+    return t(locale, note?.en ?? code, note?.fa ?? code);
+  };
+  // The run's own statement of its baseline half, across every project it addressed. Ch. 11 printed
+  // p. 10 separates the two registers a click can move, so the dialog says which one the number
+  // belongs to instead of leaving "0 rows" ambiguous between an unread field and an empty baseline.
+  const baselineRunLine = !result
+    ? ""
+    : (() => {
+        const stored = result.baselineRowsWritten ?? 0;
+        const kinds = result.baselineSourceKinds
+          .map((kind) => {
+            const label = summarizeBaselineSourceText(kind);
+            return t(locale, label?.en ?? kind, label?.fa ?? kind);
+          })
+          .join(", ");
+        const notes = result.baselineNotes.map(sayBaselineNote).join(" ");
+        const en =
+          result.baselineRead === false
+            ? `Baseline rows stored: ${stored}. The Project Baseline field could not be read, so the run rolled no source and the values an earlier run stored stay as they were.`
+            : kinds === ""
+              ? `Baseline rows stored: ${stored}. No baseline was selected for the Project Baseline field, so this run wrote nothing baseline-side.${notes ? ` ${notes}` : ""}`
+              : `Baseline rows stored: ${stored}. Sources used: ${kinds}.${notes ? ` ${notes}` : ""}`;
+        const fa =
+          result.baselineRead === false
+            ? `ردیف‌های مبنا ذخیره‌شده: ${stored}. فیلد «مبنای پروژه» خوانده نشد، پس این اجرا هیچ منبعی را جمع نکرد و مقادیر ذخیره‌شدهٔ اجرای پیشین سر جایشان می‌مانند.`
+            : kinds === ""
+              ? `ردیف‌های مبنا ذخیره‌شده: ${stored}. برای فیلد «مبنای پروژه» مبنایی انتخاب نشده بود، پس این اجرا چیزی از سمت مبنا ننوشت.${notes ? ` ${notes}` : ""}`
+              : `ردیف‌های مبنا ذخیره‌شده: ${stored}. منابع استفاده‌شده: ${kinds}.${notes ? ` ${notes}` : ""}`;
+        return `<p class="cp-dialog-note" data-summarize-baseline-run>${esc(t(locale, en, fa))}</p>`;
+      })();
   const resultErrors = (result?.errors ?? [])
     .map((issue) => `<tr data-summarize-error="${esc(issue.projectId ?? "")}"><td>${esc(issue.projectId ?? t(locale, "(unknown project)", "(پروژهٔ نامعلوم)"))}</td><td>${esc(issue.code)}</td></tr>`)
     .join("");
@@ -2786,6 +2886,7 @@ export function summarizeDialogMarkup(optionsInput: DialogOptions): string {
     ? `<fieldset class="cp-dialog-group" data-summarize-result>
         <legend>${esc(t(locale, "Last run", "آخرین اجرا"))}</legend>
         <p class="cp-dialog-note" data-summarize-result-verdict>${esc(t(locale, `Scope ${result.scope ?? "not stated"}: ${result.projectsRun ?? 0} project(s) written, ${result.projectsFailed ?? 0} failed, ${result.rowsWritten ?? 0} rows stored.`, `دامنه «${result.scope ?? "بدون اعلام"}»: ${result.projectsRun ?? 0} پروژه نوشته شد، ${result.projectsFailed ?? 0} ناموفق، ${result.rowsWritten ?? 0} ردیف ذخیره شد.`))}</p>
+        ${baselineRunLine}
         ${resultErrors ? `<table class="cp-dialog-table" data-summarize-error-table><thead><tr><th>${esc(t(locale, "Project", "پروژه"))}</th><th>${esc(t(locale, "Code", "کد"))}</th></tr></thead><tbody>${resultErrors}</tbody></table>` : ""}
         ${projectRows ? `<table class="cp-dialog-table" data-summarize-project-table><thead><tr><th>${esc(t(locale, "Project ID", "شناسهٔ پروژه"))}</th><th>${esc(t(locale, "Name", "نام"))}</th><th>${esc(t(locale, "Outcome", "نتیجه"))}</th></tr></thead><tbody>${projectRows}</tbody></table>` : ""}
       </fieldset>`
@@ -2825,6 +2926,10 @@ export function summarizeDialogMarkup(optionsInput: DialogOptions): string {
         <legend>${esc(t(locale, "Summarization periods (Admin, Preferences, Options)", "دوره‌های خلاصه‌سازی (Admin، Preferences، Options)"))}</legend>
         <p class="cp-dialog-note" data-summarize-periods-state>${esc(t(locale, periodsState.en, periodsState.fa))}</p>
         <p class="cp-dialog-note" data-summarize-periods-rule>${esc(t(locale, periodsRule.en, periodsRule.fa))}</p>
+      </fieldset>
+      <fieldset class="cp-dialog-group" data-summarize-baseline>
+        <legend>${esc(t(locale, "Project Baseline (Assign Baselines)", "مبنای پروژه (انتساب خطوط مبنا)"))}</legend>
+        ${baselineBody}
       </fieldset>
       <fieldset class="cp-dialog-group" data-summarize-rollup>
         <legend>${esc(t(locale, "Summary values stored for this project", "مقادیر خلاصهٔ ذخیره‌شدهٔ این پروژه"))}</legend>

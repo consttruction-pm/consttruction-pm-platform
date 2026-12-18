@@ -31,11 +31,14 @@ from .summarize_persistence import (
     PROJECT_SUMMARY_SCHEMA_VERSION,
     ProjectSummaryError,
     ProjectSummaryStore,
+    _baseline_view,
     _int_or_none,
     _require_scope,
     _stamp,
     _text,
+    bind_baseline_rows,
     bind_period_rows,
+    write_baseline_rows,
     write_period_rows,
 )
 
@@ -109,6 +112,34 @@ _PG_SCHEMA: tuple[str, ...] = (
 # to converge without reading the store's source.
 SUMMARIZE_REGISTER = "project_summary_register"
 
+# Step 59's objects, kept out of ``_PG_SCHEMA`` for the same reason the baseline role widening stayed
+# out of step 46's body: a database already recorded through step 57 never re-runs it, so anything
+# added to that tuple would be a statement the deployment stops emitting. The DDL is the SQLite
+# store's own ``CREATE_PROJECT_BASELINE_ROLLUP`` in PostgreSQL spelling.
+_PG_BASELINE_SCHEMA: tuple[str, ...] = (
+    """
+    CREATE TABLE IF NOT EXISTS project_baseline_rollup (
+        tenant_id TEXT NOT NULL,
+        project_id TEXT NOT NULL,
+        wbs_id TEXT NOT NULL,
+        level INTEGER NOT NULL,
+        baseline_activity_count INTEGER NOT NULL DEFAULT 0,
+        baseline_planned_start TEXT,
+        baseline_planned_finish TEXT,
+        baseline_budgeted_cost TEXT,
+        currency TEXT,
+        currency_mixed INTEGER NOT NULL DEFAULT 0,
+        source_kind TEXT NOT NULL,
+        source_id TEXT,
+        summarized_at TEXT NOT NULL,
+        schema_version TEXT NOT NULL DEFAULT '1',
+        PRIMARY KEY (tenant_id, project_id, wbs_id)
+    )
+    """,
+    "CREATE INDEX IF NOT EXISTS idx_project_baseline_rollup_project"
+    " ON project_baseline_rollup (tenant_id, project_id, level)",
+)
+
 
 class PostgresProjectSummaryStore(ProjectSummaryStore):
     """The summary rollup, the project's settings, and the stored spreads on PostgreSQL."""
@@ -127,6 +158,19 @@ class PostgresProjectSummaryStore(ProjectSummaryStore):
         """
 
         for statement in _PG_SCHEMA:
+            self.connection.execute(statement)
+
+    def initialize_baseline_register(self) -> None:
+        """Give a converged deployment the baseline half of the same command (step 59).
+
+        Ch. 11 printed p. 11 of 31 makes the Project Baseline field an input to Summarize, so a
+        deployment that can store a rollup but not the baseline rollup it summarizes against is only
+        half mounted. Separate from ``initialize()`` because that method is step 57's recorded body:
+        a database already through it never re-runs it, and adding statements there would silently
+        skip the new relation on every deployed database. Idempotent and schema-only, like the rest.
+        """
+
+        for statement in _PG_BASELINE_SCHEMA:
             self.connection.execute(statement)
 
     # -- reads ------------------------------------------------------------
@@ -171,6 +215,19 @@ class PostgresProjectSummaryStore(ProjectSummaryStore):
             }
             for row in rows
         )
+
+    def list_baseline_rows(self, *, tenant_id: str, project_id: str) -> tuple[dict[str, Any], ...]:
+        """The stored baseline half, in the SQLite store's own row shape."""
+
+        _require_scope(tenant_id=tenant_id, project_id=project_id)
+        rows = self.connection.execute(
+            "SELECT wbs_id, level, baseline_activity_count, baseline_planned_start,"
+            " baseline_planned_finish, baseline_budgeted_cost, currency, currency_mixed,"
+            " source_kind, source_id, summarized_at FROM project_baseline_rollup"
+            " WHERE tenant_id = %s AND project_id = %s ORDER BY level, wbs_id",
+            (tenant_id, project_id),
+        ).fetchall()
+        return _baseline_view(rows)
 
     def list_periods(
         self,
@@ -272,8 +329,17 @@ class PostgresProjectSummaryStore(ProjectSummaryStore):
         summarize_to_wbs_level: int | None = None,
         period_modes: Iterable[str] | None = None,
         period_rows: Iterable[Mapping[str, Any]] | None = None,
+        baseline_rows: Iterable[Mapping[str, Any]] | None = None,
+        baseline_source_kind: str | None = None,
+        baseline_source_id: str | None = None,
     ) -> dict[str, Any]:
-        """Replace one project's rollup, and its spreads when the caller names the modes."""
+        """Replace one project's rollup, and its spreads when the caller names the modes.
+
+        The baseline half follows the same one-click-one-revision rule as on SQLite, so it is written
+        here rather than through a separate call, and it is bound before the transaction opens for the
+        same reason the spread rows are: a malformed source must not leave the register half-replaced
+        inside a transaction this store does not own.
+        """
 
         _require_scope(tenant_id=tenant_id, project_id=project_id)
         moment = _stamp(summarized_at)
@@ -305,6 +371,13 @@ class PostgresProjectSummaryStore(ProjectSummaryStore):
             raise ProjectSummaryError("DUPLICATE_WBS_ROW")
         # Spread rows are bound before the transaction opens, so a malformed bucket cannot
         # leave the rollup half-replaced inside a transaction the caller owns.
+        bound_baseline: list[tuple] | None = None
+        if baseline_rows is not None:
+            bound_baseline = bind_baseline_rows(
+                baseline_rows,
+                source_kind=baseline_source_kind,
+                source_id=baseline_source_id,
+            )
         prepared: tuple[list[str], list[tuple]] | None = None
         if period_modes is not None:
             prepared = bind_period_rows(
@@ -356,6 +429,16 @@ class PostgresProjectSummaryStore(ProjectSummaryStore):
                     (moment, ceiling, tenant_id, project_id),
                 )
                 revision += 1
+            baseline: dict[str, Any] | None = None
+            if bound_baseline is not None:
+                baseline = write_baseline_rows(
+                    self.connection.execute,
+                    placeholder="%s",
+                    tenant_id=tenant_id,
+                    project_id=project_id,
+                    bindings=bound_baseline,
+                    moment=moment,
+                )
             spreads: dict[str, Any] | None = None
             if prepared is not None:
                 spreads = self._apply_periods(
@@ -372,6 +455,7 @@ class PostgresProjectSummaryStore(ProjectSummaryStore):
             "summarize_to_wbs_level": ceiling,
             "spreads_written": 0 if spreads is None else spreads["rows_written"],
             "period_modes_replaced": [] if spreads is None else spreads["modes_replaced"],
+            "baseline_rows_written": 0 if baseline is None else baseline["rows_written"],
         }
 
     def replace_periods(

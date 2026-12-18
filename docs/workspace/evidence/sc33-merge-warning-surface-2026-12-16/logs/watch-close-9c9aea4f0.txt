@@ -1,0 +1,37 @@
+Head 9c9aea4f0ca7873bd76fccdf8a920e44915bcad8 (both passes in this transcript polled this sha; the first pass hit its 300 s deadline on a gh run-view flap, the second closed).
+watch-ci 2026-12-17T23:48:48Z repo consttruction-pm/consttruction-pm-platform pr #2529 head 9c9aea4f0, polling every 45s for at most 900s.
+Ran: C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\python.exe -X utf8 C:\Users\SAAM FF\AppData\Local\cubi-gates\sc33-ci-fix\wt\docs\workspace\evidence\sc33-merge-warning-surface-2026-12-16\scripts\watch-ci.py --head 9c9aea4f0ca7873bd76fccdf8a920e44915bcad8 --pr 2529 --limit 900 --poll 45 --out C:\Users\SAAM FF\AppData\Local\cubi-gates\sc33-ci-fix\run\watch-close-9c9aea4f0.txt
+== runs discovered for this sha: Client Typecheck=50179194902, ConstructionPM CI=50179194796
+== pr #2529 head sha 9c9aea4f0 via graphql pr view | matches the watched head
+2026-12-17T23:51:03Z +135   ConstructionPM CI=completed/success Client Typecheck=completed/success statuses[3]=Vercel – cubi-web-preview=failure,Vercel – consttruction-pm-platform-web=failure,Vercel – consttruction-pm-platform-public=failure prchecks[rc=1 with rows (gh pr checks exits non-zero on a failing check)] rows=10 prchecks pass=7 fail=3 pending=0 total=10
+== per-job conclusions, read from the runs whose headSha is 9c9aea4f0
+    job test (3.11)                      success
+    job test (3.12)                      success
+    job test (3.13)                      success
+    job typecheck (apps/client-sync)     success
+    job typecheck (apps/desktop)         success
+    job typecheck (apps/mobile)          success
+    job typecheck (apps/web)             success
+== commit statuses for 9c9aea4f0 (the route that carries the Vercel rows)
+    Vercel – cubi-web-preview          failure
+    Vercel – consttruction-pm-platform-web failure
+    Vercel – consttruction-pm-platform-public failure
+== gh pr checks 2529 (headRefOid == the watched head): 10 rows
+Vercel – consttruction-pm-platform-public	fail	0		Deployment failed.
+Vercel – consttruction-pm-platform-web	fail	0		Deployment failed.
+Vercel – cubi-web-preview	fail	0	https://vercel.com/foroughichamshir-7811?upgradeToPro=build-rate-limit	Deployment rate limited — retry in 24 hours.
+test (3.11)	pass	12m56s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/50179194796/job/154747302885	
+test (3.12)	pass	12m43s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/50179194796/job/154747302339	
+test (3.13)	pass	16m4s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/50179194796/job/154747302733	
+typecheck (apps/client-sync)	pass	1m14s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/50179194902/job/154747302688	
+typecheck (apps/desktop)	pass	19s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/50179194902/job/154747302876	
+typecheck (apps/mobile)	pass	50s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/50179194902/job/154747302264	
+typecheck (apps/web)	pass	1m32s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/50179194902/job/154747302749	
+== non-success answers on 9c9aea4f0
+    RED commit status Vercel – consttruction-pm-platform-public is failure
+    RED commit status Vercel – consttruction-pm-platform-web is failure
+    RED commit status Vercel – cubi-web-preview is failure
+    RED pr check Vercel – consttruction-pm-platform-public
+    RED pr check Vercel – consttruction-pm-platform-web
+    RED pr check Vercel – cubi-web-preview
+VERDICT: CI WATCH COMPLETE ON 9c9aea4f0 WITH 6 NON-SUCCESS ANSWER(S) — not a green head

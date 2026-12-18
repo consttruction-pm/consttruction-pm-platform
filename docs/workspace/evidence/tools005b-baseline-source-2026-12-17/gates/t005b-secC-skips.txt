@@ -1,0 +1,9 @@
+# -rs pass over the same selection: all 4 skips are CONSTRUCTION_PM_POSTGRES_DSN unset (ports closed on this host), graded by the postgres CI job.
+
+......ss......s.........s                                                [100%]
+=========================== short test summary info ===========================
+SKIPPED [1] tests\test_migrations_summarize_store.py:344: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\test_migrations_summarize_store.py:378: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\test_migrations_summary_register.py:238: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\test_migrations_summary_baseline_register.py:301: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+21 passed, 4 skipped in 9.92s

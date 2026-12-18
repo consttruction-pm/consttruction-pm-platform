@@ -1,0 +1,14 @@
+sssssssssss                                                              [100%]
+=========================== short test summary info ===========================
+SKIPPED [1] tests\test_p6_postgres_baseline_assignment.py:111: PostgreSQL DSN is not configured
+SKIPPED [1] tests\test_p6_postgres_baseline_assignment.py:163: PostgreSQL DSN is not configured
+SKIPPED [1] tests\test_p6_postgres_baseline_assignment.py:234: PostgreSQL DSN is not configured
+SKIPPED [1] tests\test_p6_postgres_baseline_assignment.py:277: PostgreSQL DSN is not configured
+SKIPPED [1] tests\test_p6_postgres_baseline_assignment.py:300: PostgreSQL DSN is not configured
+SKIPPED [1] tests\test_p6_postgres_baseline_activity.py:113: PostgreSQL DSN is not configured
+SKIPPED [1] tests\test_p6_postgres_baseline_activity.py:131: PostgreSQL DSN is not configured
+SKIPPED [1] tests\test_p6_postgres_baseline_activity.py:147: PostgreSQL DSN is not configured
+SKIPPED [1] tests\test_p6_postgres_baseline_activity.py:158: PostgreSQL DSN is not configured
+SKIPPED [1] tests\test_p6_postgres_baseline_activity.py:217: PostgreSQL DSN is not configured
+SKIPPED [1] tests\test_p6_postgres_baseline_activity.py:257: PostgreSQL DSN is not configured
+11 skipped in 12.89s

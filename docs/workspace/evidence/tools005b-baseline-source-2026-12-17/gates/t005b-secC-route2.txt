@@ -1,0 +1,91 @@
+# SUPERSEDED by t005b-secC-route3.txt. 1 red: the shared-connection fixture re-saved the WBS tree and the repository answered REVISION_CONFLICT, which is the CAS guard working. Harness-only fix (seed only the database the fixture created); product untouched.
+
+...............................................F.                        [100%]
+================================== FAILURES ===================================
+_ test_a_field_the_account_cannot_read_is_unread_and_leaves_the_stored_roll_alone _
+
+    def test_a_field_the_account_cannot_read_is_unread_and_leaves_the_stored_roll_alone():
+        fixture = _fixture(baseline=True)
+        _seed_snapshot(fixture, "B-1", [("A-1", "1.1.1", "2026-09-01", "2026-09-10", "40.00", "USD")])
+        _assign_slot(fixture, BASELINE_SOURCE_BASELINE, "B-1")
+        _, run = _call(fixture["app"], "POST", SUMMARIZE, body={})
+        assert run["baseline_rows_written"] == 3
+        stored = _roll_of(_call(fixture["app"], "GET", SUMMARIZE)[1])
+    
+        # The same database behind an app whose assignment read is refused: the denial comes from the API's
+        # own PROJECT_READ guard, so this is the route's unread branch under a real refusal.
+>       blind = _fixture(
+            baseline=True, assignment_read=False, connection=fixture["connection"]
+        )
+
+tests\test_summarize.py:1521: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+tests\test_summarize.py:566: in _fixture
+    wbs_repo.save(WBSMaster(scope, "1", WBSParentKind.PROJECT, None, "1", "Project Root", 0))
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <construction_pm.wbs_master_repository.SQLiteWBSMasterRepository object at 0x00000257DF9AF250>
+wbs = WBSMaster(scope=BackendScope(tenant_id='t1', project_id='p1', project_revision=2), wbs_id='1', parent_kind=<WBSParentK... status=<WBSStatus.PLANNED: 'planned'>, percent_complete_technique=<PercentCompleteTechnique.ACTIVITIES: 'activities'>)
+expected_revision = None
+
+    def save(self, wbs: WBSMaster, expected_revision: int | None = None) -> WBSMaster:
+        wbs.validate()
+        if expected_revision is not None and (
+            isinstance(expected_revision, bool)
+            or not isinstance(expected_revision, int)
+            or expected_revision < 0
+        ):
+            raise WBSPersistenceError("INVALID_EXPECTED_REVISION")
+    
+        was_in_transaction = self.connection.in_transaction
+        try:
+            row = self._row(wbs.scope, wbs.wbs_id)
+            if row is None:
+                if expected_revision not in (None, 0):
+                    raise WBSPersistenceError("REVISION_CONFLICT")
+                self._validate_parent(wbs)
+                self._validate_sibling_code(wbs)
+                stored = WBSMaster(
+                    scope=wbs.scope,
+                    wbs_id=wbs.wbs_id,
+                    parent_kind=wbs.parent_kind,
+                    parent_wbs_id=wbs.parent_wbs_id,
+                    code=wbs.code,
+                    name=wbs.name,
+                    sequence_number=wbs.sequence_number,
+                    record_revision=1,
+                    status=wbs.status,
+                    percent_complete_technique=wbs.percent_complete_technique,
+                )
+                self.connection.execute(
+                    "INSERT INTO wbs_master "
+                    "(tenant_id,project_id,project_revision,wbs_id,parent_kind,parent_wbs_id,"
+                    "code,name,sequence_number,record_revision,status,percent_complete_technique) "
+                    "VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                    (
+                        stored.scope.tenant_id,
+                        stored.scope.project_id,
+                        stored.scope.project_revision,
+                        stored.wbs_id,
+                        stored.parent_kind.value,
+                        stored.parent_wbs_id,
+                        stored.code,
+                        stored.name,
+                        stored.sequence_number,
+                        stored.record_revision,
+                        stored.status.value,
+                        stored.percent_complete_technique.value,
+                    ),
+                )
+            else:
+                if int(row[9]) != wbs.scope.project_revision:
+                    raise WBSPersistenceError("REVISION_CONFLICT")
+                current = _decode_row(wbs.scope, row[:9])
+                if expected_revision is None or expected_revision != current.record_revision:
+>                   raise WBSPersistenceError("REVISION_CONFLICT")
+E                   construction_pm.wbs_master_repository.WBSPersistenceError: REVISION_CONFLICT
+
+src\construction_pm\wbs_master_repository.py:485: WBSPersistenceError
+=========================== short test summary info ===========================
+FAILED tests/test_summarize.py::test_a_field_the_account_cannot_read_is_unread_and_leaves_the_stored_roll_alone
+1 failed, 48 passed in 9.20s

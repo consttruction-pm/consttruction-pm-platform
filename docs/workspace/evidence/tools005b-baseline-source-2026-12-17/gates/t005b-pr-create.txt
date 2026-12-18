@@ -1,0 +1,3 @@
+# Section A: PR #2523 creation, registered with this unit's Section C commit.
+
+https://github.com/consttruction-pm/consttruction-pm-platform/pull/2523

@@ -1,0 +1,13 @@
+Head 9c9aea4f0ca7873bd76fccdf8a920e44915bcad8 (the selftest reads no head: its worlds are planted, and the synthetic all-a sha inside them is a fixture, not a claim about a commit).
+Head aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+Read at 2026-12-17T23:58:16Z by scripts/record-vercel-attribution.py.
+
+== selftest: planted worlds through the shipped classifier
+  red context also failing on a commit this branch did not author want PRE-EXISTING OR STALE, NOT THIS UNIT   got PRE-EXISTING OR STALE, NOT THIS UNIT   unattributed=0 -> ok
+  context green everywhere else, but this project deployed minutes ago want PRE-EXISTING OR STALE, NOT THIS UNIT   got PRE-EXISTING OR STALE, NOT THIS UNIT   unattributed=0 -> ok
+  no deployment read ran and no compare carries the context      want UNATTRIBUTED                           got UNATTRIBUTED                           unattributed=1 -> ok
+  deployment read covers another project only                    want UNATTRIBUTED                           got UNATTRIBUTED                           unattributed=1 -> ok
+  nothing red on the head                                        want no reds                                got no reds                                unattributed=0 -> ok
+  rate-limit wording alone, with neither a shared red nor a Ready deployment want UNATTRIBUTED                           got UNATTRIBUTED                           unattributed=1 -> ok
+states 6 | misjudged 0
+VERDICT: ATTRIBUTER JUDGES EVERY PLANTED WORLD

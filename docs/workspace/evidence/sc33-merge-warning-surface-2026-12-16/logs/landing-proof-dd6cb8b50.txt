@@ -1,0 +1,58 @@
+SC-33: proof that the squash of #2487 landed main with the bytes this branch gated, plus the control that shows the proof can refuse.
+Head e0a0cb5e6 | worktree dirty lines 13 | 2026-12-17T21:38:25Z | Python 3.13.9 | checkout C:\Users\SAAM FF\AppData\Local\cubi-gates\sc33-ci-fix\wt.
+Ran: existing transcript landing-proof-run.txt (the instrument mirrored its own lines there; nothing was re-run)
+Everything below this line is the transcript's own bytes, copied verbatim; no process was launched by this wrapper.
+
+SC-33 squash-landing proof, read from the repository at C:\Users\SAAM FF\AppData\Local\cubi-gates\sc33-ci-fix\wt
+Ran: C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\python.exe -X utf8 C:\Users\SAAM FF\AppData\Local\cubi-gates\sc33-ci-fix\prove-2487-landing.py --root C:\Users\SAAM FF\AppData\Local\cubi-gates\sc33-ci-fix\wt --squash dd6cb8b50485688977b227ec57f9b3a74119e841 --parent d7a09bf2c18c24706be04563b1cb8f1b7acf15a7 --branch ca5b6120fb52c4f97a4a51dff64328317eb31fb2 --control 2de121c44
+== inputs
+  squash dd6cb8b50 | its parent d7a09bf2c | branch tip ca5b6120f | their merge base 4f632c80d
+== 1. the squash tree against what an ordinary merge would have produced
+  merge-tree prediction 2462be080ca4 | squash tree 2462be080ca4 | equal True
+== 2. the branch delta
+  paths the branch changed: 123 | inside the unit folder 114 | outside 9 | of those, product (non-test, non-tool) 7
+    product apps/web/e2e/projects-scenario-e2e.mjs
+    product apps/web/src/scenario-api.test.ts
+    product apps/web/src/scenario-api.ts
+    product apps/web/src/scenario-difference-report.test.ts
+    product apps/web/src/scenario-merge-dialog.test.ts
+    product apps/web/src/scenario-merge-dialog.ts
+    product src/construction_pm/scenario_merge.py
+== 3. path sets
+  landed 123 | branch delta 123 | landed but not in the branch delta 0 | in the branch delta but not landed 0
+  paths whose blob on main differs from the branch's blob: 0
+VERDICT: 2487 LANDING PROOF PASS
+
+== control: the same three checks against 2de121c44, which main cannot match
+== inputs
+  squash dd6cb8b50 | its parent d7a09bf2c | branch tip 2de121c44 | their merge base 508f075a0
+== 1. the squash tree against what an ordinary merge would have produced
+  merge-tree prediction 6fe0b1834c1c | squash tree 2462be080ca4 | equal False
+== 2. the branch delta
+  paths the branch changed: 86 | inside the unit folder 78 | outside 8 | of those, product (non-test, non-tool) 7
+    product apps/web/e2e/projects-scenario-e2e.mjs
+    product apps/web/src/scenario-api.test.ts
+    product apps/web/src/scenario-api.ts
+    product apps/web/src/scenario-difference-report.test.ts
+    product apps/web/src/scenario-merge-dialog.test.ts
+    product apps/web/src/scenario-merge-dialog.ts
+    product src/construction_pm/scenario_merge.py
+== 3. path sets
+  landed 123 | branch delta 86 | landed but not in the branch delta 37 | in the branch delta but not landed 0
+    EXTRA docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/census-ci-reds-1351298ea.txt
+    EXTRA docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/census-scope-vs-main.txt
+    EXTRA docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/census-tree-256722220-vs-d35871649.txt
+    EXTRA docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/census-two-trees-control-a7fc0933d.txt
+    EXTRA docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/ci-green-d35871649.txt
+    EXTRA docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/ci-head-256722220.txt
+    EXTRA docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/ci-red-256722220-excerpt.txt
+    EXTRA docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/ci-repair-2026-12-17.md
+    EXTRA docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/logs/arm-parse-after-carry.txt
+    EXTRA docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/logs/arm-parse-census.txt
+  paths whose blob on main differs from the branch's blob: 3 -> apps/web/src/scenario-api.test.ts, docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/scripts/arm-sc33.ps1, tests/test_scenario_merge.py
+VERDICT: 2487 LANDING PROOF REFUSES
+  because the squash tree is not what merging these two trees predicts
+  because 37 path(s) arrived on main that this branch never touched
+  because 3 path(s) landed with different bytes than the gated branch carried
+control convicted, as it must be
+

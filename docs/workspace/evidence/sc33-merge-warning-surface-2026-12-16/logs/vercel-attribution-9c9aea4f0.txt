@@ -1,0 +1,41 @@
+Head 9c9aea4f0ca7873bd76fccdf8a920e44915bcad8
+Read at 2026-12-17T23:58:16Z by scripts/record-vercel-attribution.py.
+
+== the head's own commit statuses (3 read, 3 not success)
+    Vercel – cubi-web-preview                      failure  Deployment rate limited — retry in 24 hours.
+    Vercel – consttruction-pm-platform-web         failure  Deployment failed.
+    Vercel – consttruction-pm-platform-public      failure  Deployment failed.
+== gh pr checks 2529: rc=1, rows=10, fail=3 pass=7
+    Vercel – consttruction-pm-platform fail    0        Deployment failed.
+    Vercel – consttruction-pm-platform fail    0        Deployment failed.
+    Vercel – cubi-web-preview          fail    0        Deployment rate limited — retry in 24 hours.
+    test (3.11)                        pass    12m56s   
+    test (3.12)                        pass    12m43s   
+    test (3.13)                        pass    16m4s    
+    typecheck (apps/client-sync)       pass    1m14s    
+    typecheck (apps/desktop)           pass    19s      
+    typecheck (apps/mobile)            pass    50s      
+    typecheck (apps/web)               pass    1m32s    
+== deployment reads, one per project named by a failing context
+    consttruction-pm-platform-public           Ready 7 of 14 rows (preview 4, production 3), newest age 38d, exit 0
+      first Ready row: 38d foroughichamshir-7811/consttruction-pm-platform-public https://consttruction-pm-platform-public-a7bipipm4.vercel.app ● Ready Production 4s forough
+    consttruction-pm-platform-web              Ready 7 of 14 rows (preview 4, production 3), newest age 38d, exit 0
+      first Ready row: 38d foroughichamshir-7811/consttruction-pm-platform-web https://consttruction-pm-platform-if7gc7vl9-foroughichamshir-7811.vercel.app ● Ready Productio
+    cubi-web-preview                           Ready 19 of 40 rows (preview 14, production 5), newest age 16m, exit 0
+      first Ready row: 16m foroughichamshir-7811/cubi-web-preview https://cubi-web-preview-5xhsxr3c8-foroughichamshir-7811.vercel.app ● Ready Preview 1m foroughichamshir-781
+== the same context on commits this branch did not author
+    d6e57734c              state=failure  Vercel – cubi-web-preview=failure
+    bedbbeafd              state=failure  Vercel – cubi-web-preview=failure
+    3cbc94f79              state=success  Vercel – cubi-web-preview=success
+    ca5b6120f              state=success  Vercel – cubi-web-preview=success
+    2b0b2033c              state=failure  Vercel – cubi-web-preview=failure, Vercel – consttruction-pm-platform-web=failure, Vercel – consttruction-pm-platform-public=failure
+    fdd7f23a1              state=failure  Vercel – cubi-web-preview=success, Vercel – consttruction-pm-platform-web=failure, Vercel – consttruction-pm-platform-public=failure
+== attribution
+    Vercel – cubi-web-preview -> PRE-EXISTING OR STALE, NOT THIS UNIT
+      because the same context is failure on 3 commit(s) this branch did not author: d6e57734c (d6e57734c), bedbbeafd (bedbbeafd), 2b0b2033c (2b0b2033c); that project shows 19 Ready deployment(s) (14 preview, 5 production), newest 16m old; description says rate limited: Deployment rate limited — retry in 24 hours.
+    Vercel – consttruction-pm-platform-web -> PRE-EXISTING OR STALE, NOT THIS UNIT
+      because the same context is failure on 2 commit(s) this branch did not author: 2b0b2033c (2b0b2033c), fdd7f23a1 (fdd7f23a1); that project shows 7 Ready deployment(s) (4 preview, 3 production), newest 38d old
+    Vercel – consttruction-pm-platform-public -> PRE-EXISTING OR STALE, NOT THIS UNIT
+      because the same context is failure on 2 commit(s) this branch did not author: 2b0b2033c (2b0b2033c), fdd7f23a1 (fdd7f23a1); that project shows 7 Ready deployment(s) (4 preview, 3 production), newest 38d old
+reds 3 | attributed 3 | unattributed 0
+VERDICT: REDS ATTRIBUTED TO THE PLATFORM, NOT THIS UNIT

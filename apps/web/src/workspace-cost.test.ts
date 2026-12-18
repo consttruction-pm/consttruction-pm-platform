@@ -15,6 +15,7 @@ import {
   loadFinancialPeriods,
   loadScheduleDataDate,
   measureEarnedValue,
+  mountWorkspaceCostPage,
   parseBaselineActivities,
   parseBaseline,
   parseCashFlow,
@@ -22,6 +23,7 @@ import {
   parseFinancialPeriod,
   parseScheduleDataDate,
 } from "./workspace-cost.js";
+import { BASELINE_CURRENT_PROJECT_VALUE } from "./baseline-maintain.js";
 
 const CONTEXT: ProjectContext = { tenant_id: "t1", project_id: "project-1", revision: 7 };
 
@@ -714,4 +716,165 @@ test("loadCashFlow reads the cost endpoint and preserves an error result", async
   );
   assert.equal(denied.ok, false);
   assert.equal(denied.ok ? "" : denied.error.code, "AUTHORIZATION_DENIED");
+});
+
+// ---------------------------------------------------------------- assign dialog click routing
+//
+// The Assign dialog's footer buttons and an optional row-level control share [data-baseline-assign-action].
+// The router read that attribute first and bailed out unless the click had a [data-role] ancestor with
+// a matching [data-baseline-assign-role="<role>"] select. Neither condition can hold for a dialog click:
+// no view in this window renders that select attribute, and the dialog is mounted at the panel root
+// (workspace-cost.ts:1106), outside every [data-role] cell (workspace-cost.ts:953). So a click on
+// Assign returned out of the whole handler before the dialog branch below it could run, and the request
+// never left the page — Cancel still worked because the guard only matched action "assign". The browser
+// witness apps/web/e2e/tools005b-baseline-source-v26.mjs caught the dead Assign as WAIT_TIMEOUT at
+// scenario S2; these cases pin both buttons where CI can see the route without Chrome.
+
+const settle = async (rounds = 8): Promise<void> => {
+  for (let round = 0; round < rounds; round += 1) await new Promise((resolve) => setTimeout(resolve, 0));
+};
+
+/** A click target that answers the product's own closest(selector) probes from its dataset alone. */
+function dataNode(dataset: Record<string, string>, extra: Record<string, unknown> = {}): Record<string, unknown> {
+  const camel = (attribute: string): string =>
+    attribute.replace(/-([a-z])/g, (_match, letter: string) => letter.toUpperCase());
+  const node: Record<string, unknown> = {
+    dataset,
+    ...extra,
+    closest: (selector: string) => {
+      const attribute = selector.replace(/^\[|\]$/g, "");
+      if (!attribute.startsWith("data-")) return null;
+      return dataset[camel(attribute.slice(5))] === undefined ? null : node;
+    },
+    matches: (selector: string) => (extra.probeMatches as string | undefined) === selector,
+  };
+  return node;
+}
+
+function costHostWith(select: { value: string }): {
+  host: HTMLElement;
+  click: (node: Record<string, unknown>) => void;
+  change: (node: Record<string, unknown>) => void;
+} {
+  const listeners = new Map<string, (event: Event) => void>();
+  const host = {
+    dataset: {} as Record<string, string>,
+    innerHTML: "",
+    addEventListener: (type: string, listener: (event: Event) => void) => listeners.set(type, listener),
+    // The row-level select the router looks for is deliberately absent: that is the markup state the
+    // Cost window is actually in, and the reason the dialog click used to vanish.
+    querySelector: (selector: string) => (selector === "[data-baseline-assign-select]" ? select : null),
+    querySelectorAll: () => [],
+    contains: () => true,
+    appendChild: () => undefined,
+  };
+  const fire = (type: string, node: Record<string, unknown>): void => {
+    listeners.get(type)?.({ target: node } as unknown as Event);
+  };
+  return {
+    host: host as unknown as HTMLElement,
+    click: (node) => fire("click", node),
+    change: (node) => fire("change", node),
+  };
+}
+
+function summaryEnvelope() {
+  return {
+    contract_version: "p6-baseline-summary-api.v1",
+    kind: "p6_baseline_summary",
+    scope: { tenant_id: "t1", project_id: "project-1", project_revision: 7 },
+    roles: { PROJECT: null, PRIMARY: null, SECONDARY: null, TERTIARY: null, USER_SELECTED: null },
+    assigned_roles: [],
+    unassigned_roles: ["PROJECT", "PRIMARY", "SECONDARY", "TERTIARY", "USER_SELECTED"],
+  };
+}
+
+function dialogTransport(posts: { path: string; request: unknown }[]): ApiTransport {
+  const notSeeded: ApiResult<never> = {
+    ok: false,
+    error: { code: "STUB_NOT_SEEDED", retryable: false, message_key: "error.stub.not_seeded", available_actions: [] },
+  };
+  return {
+    async get(path) {
+      if (path.endsWith("/p6/baselines/summary")) return { ok: true, data: summaryEnvelope() } as ApiResult<never>;
+      return notSeeded;
+    },
+    async post(path, request) {
+      posts.push({ path, request });
+      if (path.endsWith("/assign")) {
+        return {
+          ok: true,
+          data: {
+            contract_version: "p6-baseline-assignment-api.v1",
+            assignment: {
+              role: "PROJECT",
+              source_kind: "CURRENT_PROJECT",
+              baseline_id: null,
+              name: null,
+              baseline_type: null,
+              assigned_at: "2026-12-18T01:00:00+00:00",
+              assigned_by: "preview-user",
+            },
+          },
+        } as ApiResult<never>;
+      }
+      return notSeeded;
+    },
+  };
+}
+
+test("the assign dialog's Assign button posts the source the select carries", async () => {
+  const posts: { path: string; request: unknown }[] = [];
+  const select = { value: BASELINE_CURRENT_PROJECT_VALUE };
+  const { host, click } = costHostWith(select);
+  mountWorkspaceCostPage(host, {
+    transport: dialogTransport(posts),
+    context: CONTEXT,
+    locale: "en",
+    canWrite: true,
+    canApprove: false,
+  });
+  await settle();
+  click(dataNode({ baselineDialogAction: "open-assign", role: "PROJECT" }));
+  await settle();
+  assert.match(host.innerHTML, /data-baseline-dialog="assign"/);
+
+  click(dataNode({ baselineAssignAction: "assign" }));
+  await settle();
+
+  assert.equal(posts.length, 1, `the dialog click reached the network ${posts.length} times`);
+  assert.deepEqual(posts[0], {
+    path: "/api/projects/project-1/p6/baselines/roles/PROJECT/assign",
+    request: {
+      contract_version: "p6-baseline-assignment-api.v1",
+      source_kind: "CURRENT_PROJECT",
+      expected_revision: 7,
+      replace: false,
+    },
+  });
+  assert.match(host.innerHTML, /class="cp-baseline-success"/);
+  assert.match(host.innerHTML, /Baseline assigned successfully\./);
+  assert.doesNotMatch(host.innerHTML, /class="cp-baseline-error"/);
+});
+
+test("the assign dialog's Cancel closes the dialog and posts nothing", async () => {
+  const posts: { path: string; request: unknown }[] = [];
+  const { host, click } = costHostWith({ value: BASELINE_CURRENT_PROJECT_VALUE });
+  mountWorkspaceCostPage(host, {
+    transport: dialogTransport(posts),
+    context: CONTEXT,
+    locale: "en",
+    canWrite: true,
+    canApprove: false,
+  });
+  await settle();
+  click(dataNode({ baselineDialogAction: "open-assign", role: "PROJECT" }));
+  await settle();
+  assert.match(host.innerHTML, /data-baseline-dialog="assign"/);
+
+  click(dataNode({ baselineAssignAction: "cancel" }));
+  await settle();
+
+  assert.deepEqual(posts, []);
+  assert.doesNotMatch(host.innerHTML, /data-baseline-dialog="assign"/);
 });

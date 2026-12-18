@@ -1,0 +1,622 @@
+..F...FF.s..F.F....FFF.....F...F...F...F.....F.s..F..FF.....F.ss...FF.s. [ 94%]
+..F.                                                                     [100%]
+================================== FAILURES ===================================
+______ test_a_database_recorded_up_to_step_31_applies_the_pending_steps _______
+
+    def test_a_database_recorded_up_to_step_31_applies_the_pending_steps() -> None:
+        recorded = [
+            (entry.version, entry.name, entry.checksum, None, entry.revision)
+            for entry in PRODUCTION_STEPS
+            if entry.version < 32
+        ]
+        connection = _LedgerConnection(recorded)
+    
+        report = apply_migrations(connection)  # type: ignore[arg-type]
+    
+        # Steps 33 (the Admin > Users directory), 34 (the Admin Currencies store), 35
+        # (the financial period and calendar registers), 36 (the consent notice
+        # register), 37 (the General tab columns), 38 (the Options-tab document
+        # security column), 39 (the Options-tab Exception Site List), 40 (the printed
+        # Password Policy default), 41 (the Options-tab Online Help pair), 42 (the
+        # Industry-tab choice), 43 (the report group and batch registers), 44 (the
+        # account types and the collaboration grant columns), 45 (the universal AI
+        # gateway registry), 46 (the stored-baseline registers), 47 (the identity
+        # account-type columns), 48 (the global change registers), 49 (the tracking-layout
+        # register), 50 (the leveling-log register), 51 (the OAuth authorization server), 52
+        # (the proposals idempotency column), 53 (the external-application dictionary), 54 (the AI
+        # coaching-session register), 55 (the summarize store registers), 56 (the Admin Preferences
+        # summarization-periods cell) then 57 (the summary register) and 58 (the baseline current-project source) are pending too, and the registry runs the
+        # steps in version order, so a boot past step 31 converges on all twenty-seven.
+>       assert [step["version"] for step in report.applied] == [
+            32,
+            33,
+            34,
+            35,
+            36,
+            37,
+            38,
+            39,
+            40,
+            41,
+            42,
+            43,
+            44,
+            45,
+            46,
+            47,
+            48,
+            49,
+            50,
+            51,
+            52,
+            53,
+            54,
+            55,
+            56,
+            57,
+            58,
+        ]
+E       assert [32, 33, 34, 35, 36, 37, ...] == [32, 33, 34, 35, 36, 37, ...]
+E         
+E         Left contains one more item: 59
+E         Use -v to get more diff
+
+tests\test_migrations_admin_categories.py:142: AssertionError
+______ test_the_step_is_registered_at_the_tail_of_a_contiguous_registry _______
+
+    def test_the_step_is_registered_at_the_tail_of_a_contiguous_registry() -> None:
+        step = _step_by_name(_STEP_NAME)
+        assert step.version == 52
+        assert step.run is _initialize_ai_action_idempotency_column
+        assert step.revision == 1
+        # Steps 53 (the external-application dictionary, TOOLS-003), 54 (the AI coaching-session
+        # register, #2493), 55 (the summarize store registers, #2481), 56 (the Admin Preferences
+        # summarization-periods cell) then 57 (the summary register) and 58 (the baseline current-project source) were appended after this one, so the claim
+        # here is that this register holds its own slot, not that it is the last entry.
+        # Rule 2 says a later change arrives as a new version, which is exactly why this step keeps
+        # version 52 rather than being renumbered or re-run.
+        assert PRODUCTION_STEPS[51].version == step.version
+        assert PRODUCTION_STEPS[-1].version > step.version
+>       assert PRODUCTION_STEPS[-1].name == "baseline-current-project-source"
+E       AssertionError: assert 'summary-baseline-register' == 'baseline-cur...roject-source'
+E         
+E         - baseline-current-project-source
+E         + summary-baseline-register
+
+tests\test_migrations_ai_action_idempotency.py:171: AssertionError
+_____ test_a_database_recorded_through_step_51_applies_the_steps_after_it _____
+
+    def test_a_database_recorded_through_step_51_applies_the_steps_after_it() -> None:
+        # This is the deployed ledger: fifty-one recorded steps. Steps 53 (the external-application
+        # dictionary), 54 (the AI coaching-session register), 55 (the summarize store registers), 56 (the Admin
+        # Preferences summarization-periods cell) then 57 (the summary register) and 58 (the baseline current-project source) were appended after this one, so
+        # a boot from the deployed state applies all seven pending steps, in version order.
+        recorded = [
+            (entry.version, entry.name, entry.checksum, None, entry.revision)
+            for entry in PRODUCTION_STEPS
+            if entry.version < 52
+        ]
+        connection = _LedgerConnection(recorded)
+    
+        report = apply_migrations(connection)  # type: ignore[arg-type]
+    
+        # 53 is the external-application dictionary, 54 the AI coaching-session register, 55 the summarize
+        # store registers, 56 the summarization-periods cell then 57 the summary register and 58 the baseline current-project source; all six are pending
+        # here for the same reason 52 is.
+>       assert [step["version"] for step in report.applied] == [52, 53, 54, 55, 56, 57, 58]
+E       assert [52, 53, 54, 55, 56, 57, ...] == [52, 53, 54, 55, 56, 57, ...]
+E         
+E         Left contains one more item: 59
+E         Use -v to get more diff
+
+tests\test_migrations_ai_action_idempotency.py:194: AssertionError
+___ test_a_database_recorded_through_the_gateway_step_applies_the_registers ___
+
+    def test_a_database_recorded_through_the_gateway_step_applies_the_registers() -> None:
+        recorded = [
+            (entry.version, entry.name, entry.checksum, None, entry.revision)
+            for entry in PRODUCTION_STEPS
+            if entry.version < 46
+        ]
+        connection = _LedgerConnection(recorded)
+    
+        report = apply_migrations(connection)  # type: ignore[arg-type]
+    
+        # Step 46 was the tail of the registry until step 47 (the identity
+        # account-type columns) and step 48 (the global change registers), so a boot
+        # recorded through the AI gateway step applies the baseline registers and the
+        # steps that followed it.
+        # Steps 49 (the tracking-layout register), 50 (the leveling-log register),
+        # 51 (the OAuth authorization server), 52 (the proposals idempotency column), 53 (the
+        # external-application dictionary), 54 (the AI coaching-session register), 55 (the summarize store
+        # registers), 56 (the Admin Preferences summarization-periods cell) then 57 (the summary register) and 58 (the baseline current-project source) were
+        # appended after the global change registers, and the registry runs in version order, so a boot recorded
+        # through the gateway step applies all of the steps that followed it.
+>       assert [step["version"] for step in report.applied] == [
+            46,
+            47,
+            48,
+            49,
+            50,
+            51,
+            52,
+            53,
+            54,
+            55,
+            56,
+            57,
+            58,
+        ]
+E       assert [46, 47, 48, 49, 50, 51, ...] == [46, 47, 48, 49, 50, 51, ...]
+E         
+E         Left contains one more item: 59
+E         Use -v to get more diff
+
+tests\test_migrations_baseline_registers.py:131: AssertionError
+___________ test_the_step_is_the_new_tail_of_a_contiguous_registry ____________
+
+    def test_the_step_is_the_new_tail_of_a_contiguous_registry() -> None:
+        step = _step_by_name(_STEP_NAME)
+        assert step.version == _STEP_VERSION
+        assert step.run is _initialize_baseline_current_project_source
+        assert step.revision == 1
+>       assert PRODUCTION_STEPS[-1].version == _STEP_VERSION
+E       AssertionError: assert 59 == 58
+E        +  where 59 = MigrationStep(version=59, name='summary-baseline-register', revision=1, run=<function _initialize_summary_baseline_register at 0x0000025140D993A0>).version
+
+tests\test_migrations_baseline_current_source.py:127: AssertionError
+_ test_a_database_recorded_through_the_summary_register_applies_only_the_widening _
+
+    def test_a_database_recorded_through_the_summary_register_applies_only_the_widening() -> None:
+        connection = _LedgerConnection(_recorded_through(_STEP_VERSION - 1))
+    
+        report = apply_migrations(connection)  # type: ignore[arg-type]
+    
+>       assert [step["version"] for step in report.applied] == [_STEP_VERSION]
+E       assert [58, 59] == [58]
+E         
+E         Left contains one more item: 59
+E         Use -v to get more diff
+
+tests\test_migrations_baseline_current_source.py:207: AssertionError
+____________________ test_an_applied_step_is_never_re_run _____________________
+
+    def test_an_applied_step_is_never_re_run() -> None:
+        connection = _LedgerConnection(_recorded_through(_STEP_VERSION))
+    
+        report = apply_migrations(connection)  # type: ignore[arg-type]
+    
+>       assert report.applied == ()
+E       AssertionError: assert ({'version': ...tion_ms': 0},) == ()
+E         
+E         Left contains one more item: {'version': 59, 'name': 'summary-baseline-register', 'duration_ms': 0}
+E         Use -v to get more diff
+
+tests\test_migrations_baseline_current_source.py:219: AssertionError
+________ test_the_widening_is_the_only_step_after_the_summary_register ________
+
+    def test_the_widening_is_the_only_step_after_the_summary_register() -> None:
+        """Names, not counts: the successor of step 57 is this step and nothing else."""
+        tail = [entry.name for entry in PRODUCTION_STEPS if entry.version > 57]
+>       assert tail == [_STEP_NAME]
+E       AssertionError: assert ['baseline-cu...ine-register'] == ['baseline-cu...oject-source']
+E         
+E         Left contains one more item: 'summary-baseline-register'
+E         Use -v to get more diff
+
+tests\test_migrations_baseline_current_source.py:226: AssertionError
+_ test_a_database_recorded_through_step_53_applies_the_coaching_step_and_what_follows _
+
+    def test_a_database_recorded_through_step_53_applies_the_coaching_step_and_what_follows() -> None:
+        # This is the deployed ledger: every step up to the external-application dictionary recorded.
+        # Steps 55 to 58 were appended behind this register, so a boot from that state applies the coaching
+        # register and the four steps that follow it, in version order.
+        recorded = [
+            (entry.version, entry.name, entry.checksum, None, entry.revision)
+            for entry in PRODUCTION_STEPS
+            if entry.version < 54
+        ]
+        connection = _LedgerConnection(recorded)
+    
+        report = apply_migrations(connection)  # type: ignore[arg-type]
+    
+        # Steps 55 (#2481's summarize store registers), 56 and 57 (this unit's periods cell and summary
+        # register), and 58 (the baseline current-project source) are pending on the same boot, so the claim here is that the coaching register arrives first
+        # and arrives once.
+>       assert [step["version"] for step in report.applied] == [54, 55, 56, 57, 58]
+E       assert [54, 55, 56, 57, 58, 59] == [54, 55, 56, 57, 58]
+E         
+E         Left contains one more item: 59
+E         Use -v to get more diff
+
+tests\test_migrations_coaching_sessions.py:195: AssertionError
+_ test_a_database_recorded_through_the_financial_period_step_applies_consent __
+
+    def test_a_database_recorded_through_the_financial_period_step_applies_consent() -> None:
+        recorded = [
+            (entry.version, entry.name, entry.checksum, None, entry.revision)
+            for entry in PRODUCTION_STEPS
+            if entry.version < 36
+        ]
+        connection = _LedgerConnection(recorded)
+    
+        report = apply_migrations(connection)  # type: ignore[arg-type]
+    
+        # Steps 37 (the General tab columns), 38 (the Options-tab document security
+        # column), 39 (the Options-tab Exception Site List), 40 (the printed Password
+        # Policy default), 41 (the Options-tab Online Help pair), 42 (the Industry-tab
+        # choice), 43 (the report group and batch registers), 44 (the account types
+        # and the collaboration grant columns), 45 (the universal AI gateway
+        # registry), 46 (the stored-baseline registers), 47 (the identity
+        # account-type columns), 48 (the global change registers), 49 (the tracking-layout
+        # register), 50 (the leveling-log register), 51 (the OAuth authorization server), 52
+        # (the proposals idempotency column), 53 (the external-application dictionary), 54 (the AI
+        # coaching-session register), 55 (the summarize store registers), 56 (the Admin Preferences
+        # summarization-periods cell) then 57 (the summary register) and 58 (the baseline current-project source) follow the consent register, so a database
+        # recorded through step 35 now applies all twenty-two of them.
+>       assert [step["version"] for step in report.applied] == [
+            36,
+            37,
+            38,
+            39,
+            40,
+            41,
+            42,
+            43,
+            44,
+            45,
+            46,
+            47,
+            48,
+            49,
+            50,
+            51,
+            52,
+            53,
+            54,
+            55,
+            56,
+            57,
+            58,
+        ]
+E       assert [36, 37, 38, 39, 40, 41, ...] == [36, 37, 38, 39, 40, 41, ...]
+E         
+E         Left contains one more item: 59
+E         Use -v to get more diff
+
+tests\test_migrations_consent_notices.py:85: AssertionError
+_ test_a_database_recorded_through_the_currencies_step_applies_the_registers __
+
+    def test_a_database_recorded_through_the_currencies_step_applies_the_registers() -> None:
+        recorded = [
+            (entry.version, entry.name, entry.checksum, None, entry.revision)
+            for entry in PRODUCTION_STEPS
+            if entry.version < 35
+        ]
+        connection = _LedgerConnection(recorded)
+    
+        report = apply_migrations(connection)  # type: ignore[arg-type]
+    
+        # The registers are followed by step 37 (the General tab columns), step 38 (the
+        # Options-tab document security column), step 39 (the Options-tab Exception Site
+        # List), step 40 (the printed Password Policy default), step 41 (the Options-tab
+        # Online Help pair), step 42 (the Industry-tab choice), step 43 (the report
+        # group and batch registers), step 44 (the account types and the
+        # collaboration grant columns), step 45 (the universal AI gateway
+        # registry), step 46 (the stored-baseline registers), step 47 (the identity
+        # account-type columns), step 48 (the global change registers), step 49 (the
+        # tracking-layout register), step 50 (the leveling-log register), step 51 (the
+        # OAuth authorization server), step 52 (the proposals idempotency column), step 53 (the
+        # external-application dictionary), step 54 (the AI coaching-session register), step 55 (the
+        # summarize store registers), step 56 (the Admin Preferences summarization-periods cell) and step 57 (the
+        # summary register) and step 58 (the baseline current-project source), so a boot recorded
+        # through the currency step converges on the whole tail.
+>       assert [step["version"] for step in report.applied] == [
+            35,
+            36,
+            37,
+            38,
+            39,
+            40,
+            41,
+            42,
+            43,
+            44,
+            45,
+            46,
+            47,
+            48,
+            49,
+            50,
+            51,
+            52,
+            53,
+            54,
+            55,
+            56,
+            57,
+            58,
+        ]
+E       assert [35, 36, 37, 38, 39, 40, ...] == [35, 36, 37, 38, 39, 40, ...]
+E         
+E         Left contains one more item: 59
+E         Use -v to get more diff
+
+tests\test_migrations_financial_periods.py:125: AssertionError
+__ test_a_database_recorded_through_the_identity_step_applies_the_registers ___
+
+    def test_a_database_recorded_through_the_identity_step_applies_the_registers() -> None:
+        recorded = [
+            (entry.version, entry.name, entry.checksum, None, entry.revision)
+            for entry in PRODUCTION_STEPS
+            if entry.version < 48
+        ]
+        connection = _LedgerConnection(recorded)
+    
+        report = apply_migrations(connection)  # type: ignore[arg-type]
+    
+        # Steps 49 (the tracking-layout register), 50 (the leveling-log register),
+        # 51 (the OAuth authorization server), 52 (the proposals idempotency column), 53 (the
+        # external-application dictionary), 54 (the AI coaching-session register), 55 (the summarize store
+        # registers), 56 (the Admin Preferences summarization-periods cell) then 57 (the summary register) and 58 (the baseline current-project source) land on
+        # the same boot, in version order.
+>       assert [step["version"] for step in report.applied] == [
+            48,
+            49,
+            50,
+            51,
+            52,
+            53,
+            54,
+            55,
+            56,
+            57,
+            58,
+        ]
+E       assert [48, 49, 50, 51, 52, 53, ...] == [48, 49, 50, 51, 52, 53, ...]
+E         
+E         Left contains one more item: 59
+E         Use -v to get more diff
+
+tests\test_migrations_global_change_registers.py:144: AssertionError
+___ test_a_database_recorded_through_the_baseline_step_applies_the_columns ____
+
+    def test_a_database_recorded_through_the_baseline_step_applies_the_columns() -> None:
+        recorded = [
+            (entry.version, entry.name, entry.checksum, None, entry.revision)
+            for entry in PRODUCTION_STEPS
+            if entry.version < 47
+        ]
+        connection = _ledger_connection(recorded)
+    
+        report = apply_migrations(connection)  # type: ignore[arg-type]
+    
+        # Steps 48 to 58 (the global change, tracking-layout, leveling-log, OAuth
+        # authorization server and proposals-idempotency registers, the external-application dictionary, the
+        # AI coaching-session register, the summarize store registers, the summarization-periods cell and the
+        # summary register) are pending on the same boot, and the registry runs in version order.
+>       assert [step["version"] for step in report.applied] == [
+            47,
+            48,
+            49,
+            50,
+            51,
+            52,
+            53,
+            54,
+            55,
+            56,
+            57,
+            58,
+        ]
+E       assert [47, 48, 49, 50, 51, 52, ...] == [47, 48, 49, 50, 51, 52, ...]
+E         
+E         Left contains one more item: 59
+E         Use -v to get more diff
+
+tests\test_migrations_identity_account_columns.py:229: AssertionError
+_ test_a_database_recorded_through_the_global_change_step_applies_the_grants __
+
+    def test_a_database_recorded_through_the_global_change_step_applies_the_grants() -> None:
+        recorded = [
+            (entry.version, entry.name, entry.checksum, None, entry.revision)
+            for entry in PRODUCTION_STEPS
+            if entry.version < 49
+        ]
+        connection = _LedgerConnection(recorded)
+    
+        report = apply_migrations(connection)  # type: ignore[arg-type]
+    
+        # Steps 49 (the tracking-layout register), 50 (the leveling-log register),
+        # 51 (the OAuth authorization server), 52 (the proposals idempotency column) and 53
+        # (the external-application dictionary), 54 (the AI coaching-session register), 55 (the summarize store
+        # registers), 56 (the Admin Preferences summarization-periods cell) then 57 (the summary register) and 58 (the baseline current-project source) all
+        # follow the global change step, and the registry runs in version order.
+>       assert [step["version"] for step in report.applied] == [
+            49,
+            50,
+            51,
+            52,
+            53,
+            54,
+            55,
+            56,
+            57,
+            58,
+        ]
+E       assert [49, 50, 51, 52, 53, 54, ...] == [49, 50, 51, 52, 53, 54, ...]
+E         
+E         Left contains one more item: 59
+E         Use -v to get more diff
+
+tests\test_migrations_oauth_authorization.py:152: AssertionError
+___________ test_the_step_is_registered_once_as_the_current_version ___________
+
+    def test_the_step_is_registered_once_as_the_current_version() -> None:
+        matches = [entry for entry in PRODUCTION_STEPS if entry.name == _STEP_NAME]
+        assert len(matches) == 1
+        step = matches[0]
+        assert step.version == 43
+        # Steps 48 to 58 (the global change, tracking-layout, leveling-log, OAuth
+        # authorization server, proposals-idempotency and external-application registers, the AI
+        # coaching-session register, the summarize store registers, the summarization-periods cell and the
+        # summary register) now close the registry.
+>       assert len(PRODUCTION_STEPS) == 58
+E       AssertionError: assert 59 == 58
+E        +  where 59 = len((MigrationStep(version=1, name='identity', revision=1, run=<function _initialize_identity at 0x0000025140D5EDE0>), Mig...=6, name='engineering-masters', revision=1, run=<function _initialize_engineering_masters at 0x0000025140D5F240>), ...))
+
+tests\test_migrations_report_organizations.py:60: AssertionError
+_____ test_a_database_recorded_through_step_42_applies_the_new_registers ______
+
+    def test_a_database_recorded_through_step_42_applies_the_new_registers() -> None:
+        # This is the deployed-database case: every recorded step, including step 21
+        # with the report tables missing from it, followed by the one new version.
+        recorded = [
+            (entry.version, entry.name, entry.checksum, None, entry.revision)
+            for entry in PRODUCTION_STEPS
+            if entry.version < 43
+        ]
+        connection = _LedgerConnection(recorded)
+    
+        report = apply_migrations(connection)  # type: ignore[arg-type]
+    
+>       assert [step["version"] for step in report.applied] == [
+            43,
+            44,
+            45,
+            46,
+            47,
+            48,
+            49,
+            50,
+            51,
+            52,
+            53,
+            54,
+            55,
+            56,
+            57,
+            58,
+        ]
+E       assert [43, 44, 45, 46, 47, 48, ...] == [43, 44, 45, 46, 47, 48, ...]
+E         
+E         Left contains one more item: 59
+E         Use -v to get more diff
+
+tests\test_migrations_report_organizations.py:80: AssertionError
+_ test_a_database_recorded_through_the_previous_step_applies_the_store_registers_first _
+
+    def test_a_database_recorded_through_the_previous_step_applies_the_store_registers_first() -> None:
+        # This is the deployed ledger: every step through 54 recorded. Steps 56 (the summarization-
+        # periods cell) then 57 (the summary register) and 58 (the baseline current-project source) were appended behind this one, so a boot from
+        # that state applies the store registers first and the two steps that follow, in version
+        # order. Renamed from ..._applies_exactly_55.
+        connection = _LedgerConnection(_recorded(_STEP_VERSION - 1))
+    
+        report = apply_migrations(connection)  # type: ignore[arg-type]
+    
+>       assert [step["version"] for step in report.applied] == [_STEP_VERSION, 56, 57, 58]
+E       assert [55, 56, 57, 58, 59] == [55, 56, 57, 58]
+E         
+E         Left contains one more item: 59
+E         Use -v to get more diff
+
+tests\test_migrations_summarize_store.py:249: AssertionError
+______ test_the_step_is_registered_at_the_tail_of_a_contiguous_registry _______
+
+    def test_the_step_is_registered_at_the_tail_of_a_contiguous_registry() -> None:
+        step = _step_by_name(_STEP_NAME)
+    
+        assert step.version == _STEP_VERSION
+        assert step.run is _initialize_summary_register
+        assert step.revision == 1
+        # Step 58 (the baseline current-project source) is the only entry after this register,
+        # so a further step still breaks this assertion instead of sliding past it.
+        assert PRODUCTION_STEPS[_STEP_VERSION - 1].version == _STEP_VERSION
+>       assert [entry.name for entry in PRODUCTION_STEPS[_STEP_VERSION:]] == ["baseline-current-project-source"]
+E       AssertionError: assert ['baseline-cu...ine-register'] == ['baseline-cu...oject-source']
+E         
+E         Left contains one more item: 'summary-baseline-register'
+E         Use -v to get more diff
+
+tests\test_migrations_summary_register.py:176: AssertionError
+___ test_a_database_recorded_through_the_periods_cell_applies_the_register ____
+
+    def test_a_database_recorded_through_the_periods_cell_applies_the_register() -> None:
+        recorded = [
+            (entry.version, entry.name, entry.checksum, None, entry.revision)
+            for entry in PRODUCTION_STEPS
+            if entry.version < _STEP_VERSION
+        ]
+        connection = _LedgerConnection(recorded)
+    
+        report = apply_migrations(connection)  # type: ignore[arg-type]
+    
+        # Step 58 (the baseline current-project source) now follows this register, so a boot recorded
+        # through the periods cell applies both; the claim here stays specific about which is which.
+>       assert [step["version"] for step in report.applied] == [_STEP_VERSION, 58]
+E       assert [57, 58, 59] == [57, 58]
+E         
+E         Left contains one more item: 59
+E         Use -v to get more diff
+
+tests\test_migrations_summary_register.py:194: AssertionError
+_ test_a_database_recorded_through_the_global_change_step_applies_both_registers _
+
+    def test_a_database_recorded_through_the_global_change_step_applies_both_registers() -> None:
+        recorded = [
+            # The fourth slot is ``structure_hash`` (the reader tolerates None) and the fifth is the
+            # recorded ``step_revision``, which the ledger reader now selects.
+            (entry.version, entry.name, entry.checksum, None, entry.revision, entry.body_hash)
+            for entry in PRODUCTION_STEPS
+            if entry.version < 49
+        ]
+        connection = _LedgerConnection(recorded)
+    
+        report = apply_migrations(connection)  # type: ignore[arg-type]
+    
+        # Steps 49 (the tracking-layout register), 50 (the leveling-log register),
+        # 51 (the OAuth authorization server), 52 (the proposals idempotency column), 53 (the
+        # external-application dictionary), 54 (the AI coaching-session register), 55 (the summarize store
+        # registers), 56 (the Admin Preferences summarization-periods cell) then 57 (the summary register) and 58 (the baseline current-project source) all
+        # follow the global change step, and the registry runs in version order.
+>       assert [step["version"] for step in report.applied] == [
+            49,
+            50,
+            51,
+            52,
+            53,
+            54,
+            55,
+            56,
+            57,
+            58,
+        ]
+E       assert [49, 50, 51, 52, 53, 54, ...] == [49, 50, 51, 52, 53, 54, ...]
+E         
+E         Left contains one more item: 59
+E         Use -v to get more diff
+
+tests\test_migrations_tracking_registers.py:205: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_migrations_admin_categories.py::test_a_database_recorded_up_to_step_31_applies_the_pending_steps
+FAILED tests/test_migrations_ai_action_idempotency.py::test_the_step_is_registered_at_the_tail_of_a_contiguous_registry
+FAILED tests/test_migrations_ai_action_idempotency.py::test_a_database_recorded_through_step_51_applies_the_steps_after_it
+FAILED tests/test_migrations_baseline_registers.py::test_a_database_recorded_through_the_gateway_step_applies_the_registers
+FAILED tests/test_migrations_baseline_current_source.py::test_the_step_is_the_new_tail_of_a_contiguous_registry
+FAILED tests/test_migrations_baseline_current_source.py::test_a_database_recorded_through_the_summary_register_applies_only_the_widening
+FAILED tests/test_migrations_baseline_current_source.py::test_an_applied_step_is_never_re_run
+FAILED tests/test_migrations_baseline_current_source.py::test_the_widening_is_the_only_step_after_the_summary_register
+FAILED tests/test_migrations_coaching_sessions.py::test_a_database_recorded_through_step_53_applies_the_coaching_step_and_what_follows
+FAILED tests/test_migrations_consent_notices.py::test_a_database_recorded_through_the_financial_period_step_applies_consent
+FAILED tests/test_migrations_financial_periods.py::test_a_database_recorded_through_the_currencies_step_applies_the_registers
+FAILED tests/test_migrations_global_change_registers.py::test_a_database_recorded_through_the_identity_step_applies_the_registers
+FAILED tests/test_migrations_identity_account_columns.py::test_a_database_recorded_through_the_baseline_step_applies_the_columns
+FAILED tests/test_migrations_oauth_authorization.py::test_a_database_recorded_through_the_global_change_step_applies_the_grants
+FAILED tests/test_migrations_report_organizations.py::test_the_step_is_registered_once_as_the_current_version
+FAILED tests/test_migrations_report_organizations.py::test_a_database_recorded_through_step_42_applies_the_new_registers
+FAILED tests/test_migrations_summarize_store.py::test_a_database_recorded_through_the_previous_step_applies_the_store_registers_first
+FAILED tests/test_migrations_summary_register.py::test_the_step_is_registered_at_the_tail_of_a_contiguous_registry
+FAILED tests/test_migrations_summary_register.py::test_a_database_recorded_through_the_periods_cell_applies_the_register
+FAILED tests/test_migrations_tracking_registers.py::test_a_database_recorded_through_the_global_change_step_applies_both_registers
+20 failed, 51 passed, 5 skipped in 49.09s

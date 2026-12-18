@@ -72,11 +72,34 @@ export const SUMMARIZE_PERIOD_NOTE_TEXT: Record<string, { en: string; fa: string
 };
 
 /**
- * The stored section as the summarize contract publishes it. `labels` and `intervals` are the
- * server's own field captions and interval vocabulary, so the dialog prints ch. 14's words instead
- * of a client copy; `read` says whether the row could be read at all, which decides whether the
- * four values below are the administrator's marks or the shipped defaults.
+ * The Project Baseline field's two answers, in the register's own vocabulary
+ * (`p6_baseline_assignment.BASELINE_SOURCE_*`), said the way ch. 11 printed p. 11 of 31 names them:
+ * "select the baseline you want to use to summarize baseline project data" or "select the current
+ * project". An unlisted kind passes through in `summarizeBaselineSourceText` rather than being
+ * renamed, because the dialog has no sentence for a choice the printed page does not offer.
  */
+export const SUMMARIZE_BASELINE_SOURCE_LABELS: Record<string, { en: string; fa: string }> = {
+  BASELINE: { en: "the assigned baseline", fa: "مبنای انتساب‌یافته" },
+  CURRENT_PROJECT: { en: "the current project", fa: "پروژهٔ فعلی" },
+};
+
+/**
+ * The two baseline notes the run can report (`summarize.SUMMARIZE_NOTE_*`), each said in the printed
+ * page's terms. Ch. 11 printed p. 11 makes the field an input to the command, so an unassigned field
+ * still runs the roll; p. 10 gives the rule that a run producing nothing deletes nothing, which is
+ * why the second note says the stored values stayed rather than being cleared.
+ */
+export const SUMMARIZE_BASELINE_NOTE_TEXT: Record<string, { en: string; fa: string }> = {
+  "project-baseline-not-assigned": {
+    en: "No baseline is selected for the Project Baseline field, so this run stored no baseline values; pick a baseline or the current project on the Assign Baselines dialog (ch. 11 p. 11).",
+    fa: "برای فیلد «مبنای پروژه» مبنایی انتخاب نشده است، پس این اجرا هیچ مقدار مبنایی ذخیره نکرد؛ در پنجرهٔ انتساب خطوط مبنا یک مبنا یا پروژهٔ فعلی را انتخاب کنید (باب ۱۱، ص ۱۱).",
+  },
+  "assigned-baseline-has-no-activity-rows": {
+    en: "The selected baseline holds no activity rows, so there was nothing to roll up; the baseline values stored by an earlier run were left as they were (ch. 11 p. 10).",
+    fa: "مبنای انتخاب‌شده هیچ ردیف فعالیتی ندارد، پس چیزی برای جمع‌بندی وجود نداشت؛ مقادیر مبنایی که یک اجرای پیشین ذخیره کرده بود دست‌نخورده ماند (باب ۱۱، ص ۱۰).",
+  },
+};
+
 /**
  * The register's two subject kinds and four metrics (`PERIOD_SUBJECT_KINDS`, `SPREAD_METRICS`) in
  * the words the dialog prints. Both lists are storage vocabularies, so the caption belongs here and
@@ -94,6 +117,12 @@ export const SUMMARIZE_SPREAD_METRIC_LABELS: Record<string, { en: string; fa: st
   remaining_cost: { en: "Remaining Cost", fa: "هزینهٔ باقیمانده" },
 };
 
+/**
+ * The stored section as the summarize contract publishes it. `labels` and `intervals` are the
+ * server's own field captions and interval vocabulary, so the dialog prints ch. 14's words instead
+ * of a client copy; `read` says whether the row could be read at all, which decides whether the
+ * four values below are the administrator's marks or the shipped defaults.
+ */
 export type SummarizePeriodsView = {
   byCalendar: boolean;
   byFinancialPeriod: boolean;
@@ -103,6 +132,40 @@ export type SummarizePeriodsView = {
   labels: Record<string, string>;
   intervals: string[];
   read: boolean;
+};
+
+/**
+ * The Project Baseline field as the catalogue opens it (`summarize.py`'s `_baseline_field_block`).
+ * `read` is the load-bearing one: false means the deployment could not read the assignment register at
+ * all — nothing mounted, or no PROJECT_READ for this account — which is not the same answer as an
+ * empty slot, and only the second may carry the unassigned note.
+ */
+export type SummarizeBaselineField = {
+  read: boolean;
+  kind: string | null;
+  baselineId: string | null;
+  assignedAt: string | null;
+  /** The choices the printed page offers, in the register's vocabulary. */
+  sources: string[];
+};
+
+/**
+ * One stored `project_baseline_rollup` row: the same WBS node the spread half rolls, with the
+ * baseline window the selected source held. `sourceKind`/`sourceId` name which choice produced the
+ * row, so a snapshot roll and a live-project roll are distinguishable without re-reading the field.
+ */
+export type SummarizeBaselineRow = {
+  wbsId: string;
+  level: number | null;
+  activityCount: number | null;
+  plannedStart: string | null;
+  plannedFinish: string | null;
+  budgetedCost: string | null;
+  currency: string | null;
+  currencyMixed: boolean;
+  sourceKind: string | null;
+  sourceId: string | null;
+  summarizedAt: string | null;
 };
 
 /**
@@ -172,6 +235,18 @@ export type SummarizeProjectRow = {
   modesApplied: string[];
   modesReplaced: string[];
   notes: string[];
+  /**
+   * What the run did with ch. 11's Project Baseline field. A catalogue row has no run behind it, so
+   * `baselineRead` is null there; on a run answer false is the route's own statement that it could not
+   * read the assignment register, which is why no baseline rows were stored. A live-project choice
+   * reports `baselineSourceId` null because there is no snapshot to name.
+   */
+  baselineRead: boolean | null;
+  baselineSourceKind: string | null;
+  baselineSourceId: string | null;
+  baselineRowsWritten: number | null;
+  baselineNotes: string[];
+  baselineRollup: SummarizeBaselineRow[];
 };
 
 /** One `SUMMARIZE_FIELDS` entry: a Help behaviour and whether this engine applies it. */
@@ -240,6 +315,13 @@ export type SummarizeCatalogue = {
    */
   spreads: SummarizeSpreadRow[];
   spreadsTruncated: boolean;
+  /**
+   * The Project Baseline field as the register holds it (ch. 11 printed p. 11 of 31), and the
+   * baseline half of the last roll. Null means the answer carried no block at all — a deployment
+   * whose route predates the field — which the dialog reports as unread rather than unassigned.
+   */
+  projectBaseline: SummarizeBaselineField | null;
+  baselineRollup: SummarizeBaselineRow[];
 };
 
 /** A stable code from the run answer's `errors` list. */
@@ -256,6 +338,16 @@ export type SummarizeRunResult = {
   projectsRun: number | null;
   projectsFailed: number | null;
   rowsWritten: number | null;
+  /**
+   * The same four aggregates the route states across the projects one run addressed
+   * (`_handle_summarize`). Ch. 11 printed p. 10 makes the two halves of the command separable, so a
+   * dialog that saw only `rowsWritten` could not tell which register moved; `baselineSourceKinds`
+   * lists every choice the run used, which is more than one when the projects disagree.
+   */
+  baselineRowsWritten: number | null;
+  baselineRead: boolean | null;
+  baselineSourceKinds: string[];
+  baselineNotes: string[];
   errors: SummarizeRunError[];
 };
 
@@ -354,6 +446,43 @@ function rollupRow(item: Record<string, unknown>): SummarizeRollupRow {
   };
 }
 
+/**
+ * One `project_baseline_rollup` row. Money and dates are the register's own text (`_publish_baseline`
+ * str()s a Decimal and isoformat()s a date, and leaves an absent one absent), so nothing here adds a
+ * zero or a rounding step.
+ */
+function baselineRow(item: Record<string, unknown>): SummarizeBaselineRow {
+  return {
+    wbsId: typeof item.wbs_id === "string" ? item.wbs_id : "",
+    level: asIntOrNull(item.level),
+    activityCount: asIntOrNull(item.baseline_activity_count),
+    plannedStart: asStringOrNull(item.baseline_planned_start),
+    plannedFinish: asStringOrNull(item.baseline_planned_finish),
+    budgetedCost: asStringOrNull(item.baseline_budgeted_cost),
+    currency: asStringOrNull(item.currency),
+    currencyMixed: asBoolean(item.currency_mixed),
+    sourceKind: asStringOrNull(item.source_kind),
+    sourceId: asStringOrNull(item.source_id),
+    summarizedAt: asStringOrNull(item.summarized_at),
+  };
+}
+
+/**
+ * The catalogue's `project_baseline` block. Absent is null, not "unassigned": a deployment whose
+ * answer has no block never read the field, and the dialog must not tell the operator to select
+ * something on a surface that has none.
+ */
+export function parseSummarizeBaselineField(value: unknown): SummarizeBaselineField | null {
+  if (!isRecord(value)) return null;
+  return {
+    read: value.read === true,
+    kind: asStringOrNull(value.kind),
+    baselineId: asStringOrNull(value.baseline_id),
+    assignedAt: asStringOrNull(value.assigned_at),
+    sources: asStringList(value.sources),
+  };
+}
+
 const SUM_FIELDS: readonly (keyof SummarizeRollupRow)[] = [
   "units",
   "actualUnits",
@@ -377,6 +506,7 @@ function rollupIsEmpty(row: SummarizeRollupRow): boolean {
 function projectRow(item: Record<string, unknown>): SummarizeProjectRow {
   const projectId = typeof item.project_id === "string" ? item.project_id : typeof item.id === "string" ? item.id : "";
   const rollupRaw = Array.isArray(item.rollup) ? item.rollup : [];
+  const baselineRollupRaw = Array.isArray(item.baseline_rollup) ? item.baseline_rollup : [];
   return {
     projectId,
     name: asStringOrNull(item.name),
@@ -397,6 +527,14 @@ function projectRow(item: Record<string, unknown>): SummarizeProjectRow {
     modesReplaced: asStringList(item.period_modes_replaced),
     notes: asStringList(item.period_notes),
     rollup: rollupRaw.filter(isRecord).map(rollupRow),
+    // The baseline half of the same run (summarize.py's per-project result). Absent keys stay null so
+    // a catalogue row cannot be read as a run that rolled nothing.
+    baselineRead: asBooleanOrNull(item.baseline_read),
+    baselineSourceKind: asStringOrNull(item.baseline_source_kind),
+    baselineSourceId: asStringOrNull(item.baseline_source_id),
+    baselineRowsWritten: asIntOrNull(item.baseline_rows_written),
+    baselineNotes: asStringList(item.baseline_notes),
+    baselineRollup: baselineRollupRaw.filter(isRecord).map(baselineRow),
   };
 }
 
@@ -476,6 +614,89 @@ export function summarizePeriodNotes(row: SummarizeProjectRow): Array<{ en: stri
     en: SUMMARIZE_PERIOD_NOTE_TEXT[code]?.en ?? code,
     fa: SUMMARIZE_PERIOD_NOTE_TEXT[code]?.fa ?? code,
   }));
+}
+
+/** The chosen source in the dialog's own words; an unlisted kind passes through untranslated. */
+export function summarizeBaselineSourceText(kind: string | null): { en: string; fa: string } | null {
+  if (kind === null || kind === undefined) return null;
+  const known = SUMMARIZE_BASELINE_SOURCE_LABELS[kind];
+  return known ? { ...known } : { en: kind, fa: kind };
+}
+
+/** The run's baseline notes, said in the printed page's words; an unknown code passes through. */
+export function summarizeBaselineNotes(row: SummarizeProjectRow): Array<{ en: string; fa: string }> {
+  return row.baselineNotes.map((code) => ({
+    en: SUMMARIZE_BASELINE_NOTE_TEXT[code]?.en ?? code,
+    fa: SUMMARIZE_BASELINE_NOTE_TEXT[code]?.fa ?? code,
+  }));
+}
+
+/**
+ * What the field holds, as the dialog reads it before a run. The three answers are distinct on
+ * purpose: unread is a deployment fact, unassigned is an operator choice, and a named source is the
+ * one ch. 11 printed p. 11 of 31 says the command summarizes against.
+ */
+export function summarizeBaselineFieldText(
+  field: SummarizeBaselineField | null
+): { en: string; fa: string } | null {
+  if (!field) return null;
+  if (!field.read) {
+    return {
+      en: "Project Baseline: this deployment could not read the baseline assignment.",
+      fa: "مبنای پروژه: این استقرار نتوانست انتساب خط مبنا را بخواند.",
+    };
+  }
+  if (field.kind === null) {
+    return {
+      en: "Project Baseline: not assigned. Select a baseline or the current project on the Assign Baselines dialog.",
+      fa: "مبنای پروژه: انتساب نیافته. در پنجرهٔ انتساب خطوط مبنا یک مبنا یا پروژهٔ فعلی را انتخاب کنید.",
+    };
+  }
+  const source = summarizeBaselineSourceText(field.kind);
+  const named = field.kind === "BASELINE" && field.baselineId ? `${source?.en} (${field.baselineId})` : source?.en;
+  const namedFa = field.kind === "BASELINE" && field.baselineId ? `${source?.fa} (${field.baselineId})` : source?.fa;
+  const stamp = field.assignedAt ? ` — ${field.assignedAt}` : "";
+  return {
+    en: `Project Baseline: ${named}${stamp}.`,
+    fa: `مبنای پروژه: ${namedFa}${stamp}.`,
+  };
+}
+
+/**
+ * One project's baseline outcome from a run answer, in the printed page's words. Null when the row
+ * carries no run behind it (a catalogue row) so the caller leaves the line out rather than reporting
+ * "0 baseline rows" for a project that was never summarized.
+ */
+export function summarizeBaselineOutcome(
+  row: SummarizeProjectRow
+): { en: string; fa: string } | null {
+  if (row.baselineRead === null) return null;
+  const stored = row.baselineRowsWritten ?? 0;
+  if (!row.baselineRead) {
+    return {
+      en: `Baseline rows stored: ${stored}. The Project Baseline field could not be read, so the values an earlier run stored were left standing.`,
+      fa: `ردیف‌های مبنا ذخیره‌شده: ${stored}. فیلد «مبنای پروژه» خوانده نشد، پس مقادیر ذخیره‌شدهٔ یک اجرای پیشین دست‌نخورده ماند.`,
+    };
+  }
+  const source = summarizeBaselineSourceText(row.baselineSourceKind);
+  if (!source) {
+    return {
+      en: `Baseline rows stored: ${stored}. No baseline is selected for the Project Baseline field, so this run rolled none.`,
+      fa: `ردیف‌های مبنا ذخیره‌شده: ${stored}. برای فیلد «مبنای پروژه» مبنایی انتخاب نشده است، پس این اجرا چیزی از مبنا جمع نکرد.`,
+    };
+  }
+  const named =
+    row.baselineSourceKind === "BASELINE" && row.baselineSourceId
+      ? `${source.en} (${row.baselineSourceId})`
+      : source.en;
+  const namedFa =
+    row.baselineSourceKind === "BASELINE" && row.baselineSourceId
+      ? `${source.fa} (${row.baselineSourceId})`
+      : source.fa;
+  return {
+    en: `Baseline rows stored: ${stored}. Source: ${named}.`,
+    fa: `ردیف‌های مبنا ذخیره‌شده: ${stored}. منبع: ${namedFa}.`,
+  };
 }
 
 function fieldRows(items: unknown): SummarizeCatalogueField[] {
@@ -561,6 +782,10 @@ export function parseSummarizeCatalogue(raw: unknown): SummarizeCatalogue {
     periods: parseSummarizePeriodsView(raw.summarize_periods),
     spreads: (Array.isArray(raw.spreads) ? raw.spreads : []).filter(isRecord).map(spreadRow),
     spreadsTruncated: raw.spreads_truncated === true,
+    projectBaseline: parseSummarizeBaselineField(raw.project_baseline),
+    baselineRollup: (Array.isArray(raw.baseline_rollup) ? raw.baseline_rollup : [])
+      .filter(isRecord)
+      .map(baselineRow),
   };
 }
 
@@ -803,6 +1028,10 @@ export function parseSummarizeRunResult(raw: unknown): SummarizeRunResult {
     projectsRun: asIntOrNull(raw.projects_run),
     projectsFailed: asIntOrNull(raw.projects_failed),
     rowsWritten: asIntOrNull(raw.rows_written),
+    baselineRowsWritten: asIntOrNull(raw.baseline_rows_written),
+    baselineRead: asBooleanOrNull(raw.baseline_read),
+    baselineSourceKinds: asStringList(raw.baseline_source_kinds),
+    baselineNotes: asStringList(raw.baseline_notes),
     errors: errorsRaw
       .filter(isRecord)
       .map((item) => ({ projectId: asStringOrNull(item.project_id), code: asStringOrNull(item.code) ?? "" })),
