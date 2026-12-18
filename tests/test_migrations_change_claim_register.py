@@ -162,10 +162,11 @@ def test_the_step_holds_the_tail_of_a_contiguous_registry() -> None:
     assert step.run is _initialize_change_claim_register
     assert step.revision == 1
     assert PRODUCTION_STEPS[_STEP_VERSION - 1].name == _STEP_NAME
-    # Step 62 (the procurement register) was appended behind this one under rule 2, so what is
-    # pinned here is the slot and the neighbour rather than the tail of the registry.
-    assert PRODUCTION_STEPS[-1].version == _STEP_VERSION + 1
-    assert PRODUCTION_STEPS[-1].name == "procurement-register"
+    # Steps 62 (the procurement register) and 63 (the Project Checker register) were appended behind
+    # this one under rule 2, so what is pinned here is the slot and the neighbour rather than the tail
+    # of the registry.
+    assert PRODUCTION_STEPS[-1].version == _STEP_VERSION + 2
+    assert PRODUCTION_STEPS[-1].name == "project-checker-register"
     # The registers it follows, appended under rule 2 rather than as a revision bump on a
     # recorded step: the field register owns step 60 and the baseline summary register 59.
     assert _step_by_name("field-operation-register").version == _STEP_VERSION - 1
@@ -181,11 +182,17 @@ def test_a_database_recorded_through_step_60_applies_the_register_once() -> None
 
     report = apply_migrations(connection)  # type: ignore[arg-type]
 
-    # Step 62 (the procurement register) rides the same boot, so the ledger records both.
-    assert [step["version"] for step in report.applied] == [_STEP_VERSION, _STEP_VERSION + 1]
+    # Steps 62 (the procurement register) and 63 (the Project Checker register) ride the same boot, so
+    # the ledger records all three.
+    assert [step["version"] for step in report.applied] == [
+        _STEP_VERSION,
+        _STEP_VERSION + 1,
+        _STEP_VERSION + 2,
+    ]
     assert [step["name"] for step in report.applied] == [
         _STEP_NAME,
         "procurement-register",
+        "project-checker-register",
     ]
     assert not report.failed, [entry["signature"] for entry in report.failed]
     assert report.drift is None, report.drift

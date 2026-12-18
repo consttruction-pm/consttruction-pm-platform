@@ -391,13 +391,67 @@ before the unit could land.
   `ProjectCheckReport.html` use; code path
   `src/construction_pm/ai_action_compliance_tools.py`.
 - Status: `WIRED_READ` for `compliance.rule_set` and `compliance.run_checks`,
-  both `project.read`, both composed in the three real compositions — the preview
-  runtime, the production runtime and the stdio connector `mcp_server_cli` that
-  the Qoder plugin launches. Server-side scope comes from the session and the
-  permission from the policy on every invocation; a checker bound to a different
+  both `project.read`, both composed on the preview runtime and the stdio connector
+  `mcp_server_cli` that the Qoder plugin launches. On 2026-12-16 the deployed runtime did not
+  carry them: `production_runtime` passed `compliance=None`, and this record's claim to "the three
+  real compositions" was written against the SQLite path alone. Server-side scope comes from the
+  session and the permission from the policy on every invocation; a checker bound to a different
   connection than the transaction manager refuses at boot
   (`AI_ACTION_COMPLIANCE_TOOL_TRANSACTION_CONNECTION_MISMATCH`) rather than
   storing a report nobody can open.
+- Deployment gap closed 2026-12-18 (migration step 63, `project-checker-register`):
+  `PostgresProjectCheckerRunStore` serves the same store protocol with `%s` binds over the
+  canonical `project_checker_runs` / `project_checker_run_projects` relations, never commits (the
+  run belongs to the execution transaction), and takes its schema from the appended step rather
+  than a constructor, so it survives the request-scoped proxy (CB-15). A `project_checker_sql`
+  dialect layer renders the 22 rules — authored once, in SQLite, and shown to the client as such —
+  into what Postgres can plan: text casts on every concatenation operand, `string_agg` for
+  `group_concat`, `%(name)s` binds, `information_schema` for the catalog. Step 63 also applies the
+  step-16 direct-API lock to both relations. The two stores read one schema, so a report written
+  on either engine reads back through the other.
+- Honest limit of that landing, pinned by name: **20 of the 22 rules run on the converged
+  deployment**. `FK-05` and `UK-04` stay `table_absent` because `p6_code_assignment`,
+  `p6_code_definition` and `resources` have no DDL anywhere in the ledger. The dialog HTTP
+  namespace `/p6/project-checker` is likewise still preview-only —
+  `_build_project_checker_routes` requires a real SQLite connection — so a Postgres deployment now
+  cites stored reports from the assistant while its browser dialog 404s.
+- Tests measured on the 2026-12-18 tree, this unit's related legs only: **595 passed, 10 skipped**.
+  New offline files `tests/test_migrations_project_checker_register.py` (6),
+  `tests/test_project_checker_postgres_store.py` (13) and `tests/test_project_checker_dialect.py`
+  (17), plus two composition cases in `tests/test_ai_action_compliance_tools.py` (**15 passed** now:
+  the deployed builder is asserted to compose a `PostgresProjectCheckerRunStore` while touching a
+  request proxy that raises on any statement, and to still refuse a checker bound elsewhere).
+  Re-running the same tree: Project Checker family **108 passed**; assistant families (compliance,
+  risk, coaching, bid) + production-runtime wiring architecture contracts **177 passed, 3 skipped**;
+  every `tests/test_migrations_*.py` **160 passed, 6 skipped** — the 18 sibling files whose pinned
+  registry tail this step moved were repaired, not relaxed; boot DDL / readiness / schema bootstrap
+  **21 passed**; tool registry + tool contracts + gateway-postgres **28 passed, 1 skipped**;
+  stdio connector + MCP composition + plugin package + preview runtime **101 passed**. Every local skip
+  is a Postgres DSN guard (`CONSTRUCTION_PM_POSTGRES_DSN` ×9, `P6_TEST_POSTGRES_DSN` ×1), which is exactly
+  why that count could not be the last word. The first CI boot of this head (`0858645c7`) measured
+  **5 failed on `test (3.13)`** and **2 failed on `postgres`**, and all five were claims this unit moved:
+  `tests/test_migrations_ai_action_idempotency.py`, `tests/test_migrations_summary_register.py` and
+  `tests/test_migrations_summary_baseline_register.py` each carry their own DSN-gated live half, which
+  skips locally and so kept pinning the pre-63 registry tail, and the new live leg read
+  `information_schema.columns` without `table_schema = current_schema()` on a server that sibling live
+  legs also write to, while creating its SQLite registry table twice. `f45be1476` extends each tail to
+  name step 63 and scopes/repairs the live leg — no assertion was widened, inverted or removed, and each
+  repaired tail now asserts one more step than it did. Measured again on that tree: **32 passed,
+  7 skipped** across the five files (every skip the same DSN guard) and **45 passed** for the checker
+  composition, dialect and store files.
+  `tests/integration/test_postgres_project_checker_live.py` (3 legs) is selected by path in the
+  `PostgreSQL Integration` job, where a real server answers it. Two defects came out of writing this
+  half, one in the translation and one in the shipped code. `SELECT (…) || '…'` cast the leading keyword
+  instead of the parenthesised subquery. Then, on the second CI boot (`f45be1476`, where the register
+  converged and all 20 runnable rules planned), leg 3 reached `build_report` and died in
+  `_activity_count`: the scanned-activity count is the one statement the run builds inline rather than as
+  a mapped rule, and it kept SQLite's `?` markers, which psycopg reads as a query with *no* placeholders —
+  `psycopg.ProgrammingError: the query has 0 placeholders but 3 parameters were passed`. That is the
+  deployed 500 on every `compliance.run_checks` call, with the register present and correct, and nothing
+  short of a real server could have shown it: the statement is valid SQLite and the fake-engine tests
+  translate binds rather than parsing them. `264419efe` threads the run's own engine decision into that
+  statement and pins it twice — offline in `tests/test_project_checker_dialect.py`, on the server in
+  leg 3 (`activities_scanned == 1` over the seeded pair).
 - Acceptance boundary, enforced rather than narrated: only the mapped rule set
   (`cubi-project-checker.v1`, 22 checks over the business-rule, foreign-key and
   unique-key groups) runs. A request naming DCMA 14-point, PMBOK or ISO-19650 /
@@ -457,9 +511,16 @@ merged 2026-12-16 05:19:25Z. Tested head `b860e7258` (this unit + main `586d860c
   connector `mcp_server_cli`. The deployed Postgres runtime passed
   `compliance=None`, `change_claims=None`, `field_operations=None`, `checker=None` —
   absent, not stubbed, because those stores are SQLite-only and their constructors run
-  DDL on the request-scoped proxy (§4 composition rule, CB-15). Two of those four have
-  since closed on the deployed runtime: `field_operations` through migration step 60 and
-  `change_claims` through step 61 (2026-12-18), each recorded in its own section above.
+  DDL on the request-scoped proxy (§4 composition rule, CB-15). All four have since closed
+  on the deployed runtime: `field_operations` through migration step 60 and `change_claims`
+  through step 61 (2026-12-18), then `compliance` and the `checker` the risk tools read
+  through step 63 (2026-12-18, recorded under `check_compliance` above) — one
+  `ProjectCheckerService` object, composed over the deployment's own connection, is handed to
+  `build_risk_dependencies` (`src/construction_pm/deployment/production_runtime.py:1632`), so
+  `risk.identify` no longer takes the `RISK_CHECKER_SERVICE_NOT_COMPOSED` branch on that backend.
+  The proof is the composition seam itself — `tests/test_ai_action_compliance_tools.py` builds the
+  dependencies over a proxy that raises on any statement; no live test yet reads a deployed
+  register row back through the risk surface.
 - Acceptance boundary from §3, enforced as refusals rather than prose: observed facts and
   inferred candidates are two separate arrays; the nine declared rules `RISK-R1`…`RISK-R9`
   are published under `rules_version = identify-project-risks-rules-v1`; candidates carry
@@ -570,7 +631,8 @@ merged 2026-12-17T02:17:38Z.
   the first capability family to reach the deployed runtime since the risk surface, and the reason
   is a measured property of the stores, not a choice: both Enterprise task repository constructors
   only hold a connection, and the schema arrives with the migration registry, so neither hits the
-  CB-15 composition-time-DDL shape that keeps `compliance.*` and `procurement.*` absent there.
+  CB-15 composition-time-DDL shape that kept `compliance.*` and `procurement.*` absent there until
+  migration steps 62 and 63 (2026-12-18) gave both registers a PostgreSQL implementation.
 - The derivation lives in `team_coordination.py`: pure functions over the canonical
   `EnterpriseTask` vocabulary, no SQL, no writes, and every claim attributable to a published rule.
   Ten derivation rules `TEAM-B1`…`TEAM-B10` and five follow-up rules `TEAM-P1`…`TEAM-P5` are

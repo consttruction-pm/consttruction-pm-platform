@@ -53,9 +53,11 @@ from .project_checker_api import (
     RunRequest,
 )
 from .project_checker_persistence import (
+    PostgresProjectCheckerRunStore,
     ProjectCheckerPersistenceError,
     SQLiteProjectCheckerRunStore,
 )
+from .project_checker_sql import POSTGRES, dialect_of
 
 #: The one rule set this build can answer rule-by-rule, with its version.
 RULE_SETS: dict[str, dict[str, Any]] = {
@@ -519,13 +521,21 @@ def build_compliance_dependencies(
 ) -> ComplianceToolDependencies:
     """Compose the checker service the tools read, over the deployment's own connection.
 
-    The register table is created here because on the assistant path the tool can be the
-    first thing in a process to touch it; ``initialize`` is idempotent, so a deployment that
-    also mounted the dialog's routes simply finds the table already there.
+    The register is chosen by the engine that connection speaks. On SQLite the table is created here
+    because on the assistant path the tool can be the first thing in a process to touch it;
+    ``initialize`` is idempotent, so a deployment that also mounted the dialog's routes simply finds
+    the table already there. On PostgreSQL nothing may run at all: the constructor's ``PRAGMA`` and
+    the DDL would each raise ``REQUEST_CONNECTION_MISSING`` against the request-scoped proxy while the
+    WSGI app is still being built -- the CB-15 failure shape -- so ``PostgresProjectCheckerRunStore``
+    only holds the connection and its schema arrives from migration step 63.
     """
 
-    store = SQLiteProjectCheckerRunStore(connection)
-    store.initialize()
+    if dialect_of(connection) == POSTGRES:
+        store: Any = PostgresProjectCheckerRunStore(connection)
+    else:
+        sqlite_store = SQLiteProjectCheckerRunStore(connection)
+        sqlite_store.initialize()
+        store = sqlite_store
     return ComplianceToolDependencies(
         checker=ProjectCheckerService(
             connection=connection,

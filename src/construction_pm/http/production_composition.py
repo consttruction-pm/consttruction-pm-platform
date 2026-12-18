@@ -745,6 +745,11 @@ def _build_project_checker_routes(
     Postgres deployment the builder returns ``None``, the namespace 404s through the lifecycle
     router, and the Admin-Superuser branch Help describes for Oracle, MS SQL and Cloud Connect is
     the half that has no code yet; that is stated in the unit audit rather than faked here.
+
+    What is not gated here is the assistant capability: from migration step 63 the deployed
+    runtime answers ``compliance.rule_set`` and ``compliance.run_checks`` through
+    ``PostgresProjectCheckerRunStore``, so a Postgres deployment can cite a stored report from the
+    assistant while this dialog namespace stays preview-only.
     """
 
     if activities is None:

@@ -16,11 +16,16 @@ per run, a content digest over the findings, and no update or delete anywhere in
     "Select at least one project from the list of available projects"), so the projects are a
     child table rather than a column, and "which runs touched P1" is an indexed join.
 
-The register is SQLite-only. That matches both the family (the tracking-layout, leveling-log and
-Apply Actuals registers all bind to the deployment's SQLite connection and are simply not mounted
-on Postgres) and Help's own split at index 453, which treats SQLite as the case where any user can
-run the checker and Oracle/MS SQL/Cloud Connect as the Admin-Superuser-gated case. The gate
-divergence is recorded in the unit audit; this module is the half that exists.
+The register has two stores, one per engine the deployment can run on. ``SQLiteProjectCheckerRunStore``
+owns the table in preview and the MCP connector, where the same connection also holds the project;
+``PostgresProjectCheckerRunStore`` serves the deployed runtime, where the relation arrives from
+migration step 63 instead of a constructor that would run DDL on a request-scoped proxy. Neither one
+is a summary of the other: the columns, the digest verification and the returned summaries are shared
+so a report written by either store reads back identically through the other.
+
+Help index 453's gate divergence -- SQLite as the backend where any user may run the checker,
+Oracle/MS SQL/Cloud Connect as the Admin-Superuser case -- is about the *dialog's* permission model and
+is recorded in the unit audit; it is not a reason for the register to exist on one engine only.
 """
 
 from __future__ import annotations
@@ -49,7 +54,7 @@ def canonical_json(payload: Any) -> str:
 
 
 class ProjectCheckerRunStore(Protocol):
-    """What :mod:`construction_pm.project_checker_api` needs; one implementation today."""
+    """What :mod:`construction_pm.project_checker_api` needs; one implementation per engine."""
 
     def insert(self, document: Mapping[str, Any], *, actor_user_id: str = "") -> dict[str, Any]: ...
 
@@ -165,6 +170,97 @@ def _summary(row: Mapping[str, Any]) -> dict[str, Any]:
     }
 
 
+#: The columns a report occupies, in bind order. Both registers build their INSERT from this tuple so
+#: the two statements cannot drift a column, which is what lets a run written by either engine be
+#: read back by the other.
+_RUN_COLUMNS = (
+    "tenant_id",
+    "run_id",
+    "actor_user_id",
+    "requested_at",
+    "contract_version",
+    "groups",
+    "group_by_options",
+    "priority_only",
+    "errors_only",
+    "overwrite_existing",
+    "report_file_name",
+    "checks_selected",
+    "checks_run",
+    "checks_not_run",
+    "checks_skipped",
+    "violations",
+    "activities_scanned",
+    "digest",
+    "payload",
+)
+
+
+def _run_identity(document: Mapping[str, Any]) -> tuple[str, str, str]:
+    """The tenant, run id and re-verified digest one insert is keyed by.
+
+    A stored report is a citation the assistant repeats, so a document that does not add up to its own
+    digest is refused by both registers rather than written and read back later as fact.
+    """
+
+    tenant_id = str(document.get("tenant_id") or "")
+    run_id = str(document.get("run_id") or "")
+    if not tenant_id:
+        raise ProjectCheckerPersistenceError("PROJECT_CHECKER_TENANT_REQUIRED")
+    if not run_id.strip():
+        raise ProjectCheckerPersistenceError("PROJECT_CHECKER_RUN_ID_REQUIRED")
+    if str(document.get("contract") or "") != CONTRACT_VERSION:
+        raise ProjectCheckerPersistenceError(
+            "PROJECT_CHECKER_CONTRACT_MISMATCH", {"contract": document.get("contract")}
+        )
+    expected = str(document.get("digest") or "")
+    if not expected:
+        raise ProjectCheckerPersistenceError("PROJECT_CHECKER_DIGEST_REQUIRED")
+    if digest_of(document) != expected:
+        raise ProjectCheckerPersistenceError(
+            "PROJECT_CHECKER_DIGEST_MISMATCH", {"run_id": run_id}
+        )
+    return tenant_id, run_id, expected
+
+
+def _run_row(document: Mapping[str, Any], actor_user_id: str, expected: str) -> tuple[Any, ...]:
+    """The bind values for :data:`_RUN_COLUMNS`, in that order."""
+
+    options = document["options"]
+    totals = document["totals"]
+    return (
+        str(document["tenant_id"]),
+        str(document["run_id"]),
+        actor_user_id,
+        str(document["generated_at"]),
+        CONTRACT_VERSION,
+        ",".join(options["groups"]),
+        int(bool(options["group_by_options"])),
+        int(bool(options["priority_only"])),
+        int(bool(options["errors_only"])),
+        int(bool(document["overwrite_existing"])),
+        str(document["report_file_name"]),
+        int(totals["checks_selected"]),
+        int(totals["checks_run"]),
+        int(totals["checks_not_run"]),
+        int(totals["checks_skipped"]),
+        int(totals["violations"]),
+        int(totals["activities_scanned"]),
+        expected,
+        canonical_json(document),
+    )
+
+
+def _insert_sql(placeholder: str) -> str:
+    return (
+        "INSERT INTO project_checker_runs ("
+        + ", ".join(_RUN_COLUMNS)
+        + ") VALUES ("
+        + ", ".join([placeholder] * len(_RUN_COLUMNS))
+        + ")"
+    )
+
+
 class SQLiteProjectCheckerRunStore:
     """The register on the deployment's own SQLite connection."""
 
@@ -190,28 +286,8 @@ class SQLiteProjectCheckerRunStore:
         because the two reports would be indistinguishable from the list.
         """
 
-        tenant_id = str(document.get("tenant_id") or "")
-        run_id = str(document.get("run_id") or "")
-        if not tenant_id:
-            raise ProjectCheckerPersistenceError("PROJECT_CHECKER_TENANT_REQUIRED")
-        if not run_id.strip():
-            raise ProjectCheckerPersistenceError("PROJECT_CHECKER_RUN_ID_REQUIRED")
-        if str(document.get("contract") or "") != CONTRACT_VERSION:
-            raise ProjectCheckerPersistenceError(
-                "PROJECT_CHECKER_CONTRACT_MISMATCH", {"contract": document.get("contract")}
-            )
-        expected = str(document.get("digest") or "")
-        if not expected:
-            raise ProjectCheckerPersistenceError("PROJECT_CHECKER_DIGEST_REQUIRED")
-        if digest_of(document) != expected:
-            raise ProjectCheckerPersistenceError(
-                "PROJECT_CHECKER_DIGEST_MISMATCH", {"run_id": run_id}
-            )
-
-        options = document["options"]
-        totals = document["totals"]
+        tenant_id, run_id, expected = _run_identity(document)
         projects = [str(project) for project in document["projects"]]
-        payload = canonical_json(document)
         existing = _rows(
             self.connection.execute(
                 "SELECT digest FROM project_checker_runs WHERE tenant_id=? AND run_id=?",
@@ -226,32 +302,7 @@ class SQLiteProjectCheckerRunStore:
             )
         try:
             self.connection.execute(
-                "INSERT INTO project_checker_runs (tenant_id, run_id, actor_user_id, requested_at,"
-                " contract_version, groups, group_by_options, priority_only, errors_only,"
-                " overwrite_existing, report_file_name, checks_selected, checks_run, checks_not_run,"
-                " checks_skipped, violations, activities_scanned, digest, payload) "
-                "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-                (
-                    tenant_id,
-                    run_id,
-                    actor_user_id,
-                    str(document["generated_at"]),
-                    CONTRACT_VERSION,
-                    ",".join(options["groups"]),
-                    int(bool(options["group_by_options"])),
-                    int(bool(options["priority_only"])),
-                    int(bool(options["errors_only"])),
-                    int(bool(document["overwrite_existing"])),
-                    str(document["report_file_name"]),
-                    int(totals["checks_selected"]),
-                    int(totals["checks_run"]),
-                    int(totals["checks_not_run"]),
-                    int(totals["checks_skipped"]),
-                    int(totals["violations"]),
-                    int(totals["activities_scanned"]),
-                    expected,
-                    payload,
-                ),
+                _insert_sql("?"), _run_row(document, actor_user_id, expected)
             )
             for project_id in projects:
                 self.connection.execute(
@@ -377,6 +428,173 @@ class SQLiteProjectCheckerRunStore:
                 "SELECT " + ", ".join(_SUMMARY_COLUMNS) + " FROM project_checker_runs"
                 " WHERE tenant_id=? AND digest=? ORDER BY requested_at DESC, run_id DESC LIMIT 1",
                 (tenant_id, digest),
+            )
+        )
+        return None if not found else self.summary(tenant_id, str(found[0]["run_id"]))
+
+
+class PostgresProjectCheckerRunStore:
+    """The register on the deployed PostgreSQL connection.
+
+    ``initialize()`` is available to migration step 63 and to the offline tests and is deliberately
+    not called from ``__init__``: a store that built its own table while the WSGI app was being
+    assembled is the CB-15 failure shape -- the whole deployment fails to boot because one register
+    ran DDL against a connection that is only resolved per request. It issues no ``commit`` either.
+    ``build_compliance_tools`` refuses a checker whose connection differs from the execution
+    transaction's precisely so a cited report and its register row land together, so the write
+    belongs to that transaction and not to this store.
+    """
+
+    def __init__(self, connection: Any) -> None:
+        self.connection = connection
+
+    def initialize(self) -> None:
+        # The four statements are portable SQL, not a Postgres dialect of them: one schema definition
+        # is what makes a row written here readable by ``SQLiteProjectCheckerRunStore`` and back.
+        for statement in (
+            _CREATE_RUNS,
+            _CREATE_PROJECTS,
+            _CREATE_INDEX,
+            _CREATE_PROJECT_INDEX,
+        ):
+            self.connection.execute(statement)
+
+    def insert(self, document: Mapping[str, Any], *, actor_user_id: str = "") -> dict[str, Any]:
+        tenant_id, run_id, expected = _run_identity(document)
+        projects = [str(project) for project in document["projects"]]
+        existing = _rows(
+            self.connection.execute(
+                "SELECT digest FROM project_checker_runs WHERE tenant_id = %s AND run_id = %s",
+                (tenant_id, run_id),
+            )
+        )
+        if existing:
+            if str(existing[0]["digest"]) == expected:
+                return self.summary(tenant_id, run_id) or _summary_row(run_id, document)
+            raise ProjectCheckerPersistenceError(
+                "PROJECT_CHECKER_RUN_ID_CONFLICT", {"run_id": run_id}
+            )
+        try:
+            self.connection.execute(
+                _insert_sql("%s"), _run_row(document, actor_user_id, expected)
+            )
+            for project_id in projects:
+                self.connection.execute(
+                    "INSERT INTO project_checker_run_projects (tenant_id, run_id, project_id)"
+                    " VALUES (%s, %s, %s)",
+                    (tenant_id, run_id, project_id),
+                )
+        except Exception as exc:  # noqa: BLE001 - only the unique violation is a conflict
+            # A concurrent retry of the same run reaches here instead of the digest read above.
+            if str(getattr(exc, "sqlstate", "")) != "23505":
+                raise
+            raise ProjectCheckerPersistenceError(
+                "PROJECT_CHECKER_RUN_ID_CONFLICT", {"detail": str(exc)}
+            ) from exc
+        stored = self.summary(tenant_id, run_id)
+        if stored is None:  # pragma: no cover - the row is written inside this transaction
+            raise ProjectCheckerPersistenceError("PROJECT_CHECKER_RUN_UNREADABLE", {"run_id": run_id})
+        return stored
+
+    def summary(self, tenant_id: str, run_id: str) -> dict[str, Any] | None:
+        found = _rows(
+            self.connection.execute(
+                "SELECT " + ", ".join(_SUMMARY_COLUMNS) + " FROM project_checker_runs"
+                " WHERE tenant_id = %s AND run_id = %s",
+                (tenant_id, run_id),
+            )
+        )
+        if not found:
+            return None
+        result = _summary(found[0])
+        result["projects"] = tuple(self._projects_for(tenant_id, run_id))
+        return result
+
+    def _projects_for(self, tenant_id: str, run_id: str) -> Sequence[str]:
+        rows = _rows(
+            self.connection.execute(
+                "SELECT project_id FROM project_checker_run_projects"
+                " WHERE tenant_id = %s AND run_id = %s ORDER BY project_id",
+                (tenant_id, run_id),
+            )
+        )
+        return [str(row["project_id"]) for row in rows]
+
+    def get(self, tenant_id: str, run_id: str) -> dict[str, Any] | None:
+        """The stored document, verified against the digest stored beside it."""
+
+        if not str(run_id or "").strip():
+            raise ProjectCheckerPersistenceError("PROJECT_CHECKER_RUN_ID_REQUIRED")
+        found = _rows(
+            self.connection.execute(
+                "SELECT payload, digest FROM project_checker_runs"
+                " WHERE tenant_id = %s AND run_id = %s",
+                (tenant_id, str(run_id)),
+            )
+        )
+        if not found:
+            return None
+        row = found[0]
+        try:
+            document = json.loads(str(row["payload"]))
+        except json.JSONDecodeError as exc:
+            raise ProjectCheckerPersistenceError(
+                "PROJECT_CHECKER_RUN_UNREADABLE", {"run_id": str(run_id)}
+            ) from exc
+        if not isinstance(document, dict):
+            raise ProjectCheckerPersistenceError(
+                "PROJECT_CHECKER_RUN_UNREADABLE", {"run_id": str(run_id)}
+            )
+        if digest_of(document) != str(row["digest"]):
+            raise ProjectCheckerPersistenceError(
+                "PROJECT_CHECKER_DIGEST_MISMATCH", {"run_id": str(run_id)}
+            )
+        return document
+
+    def list(
+        self,
+        tenant_id: str,
+        *,
+        project_id: str | None = None,
+        limit: int = DEFAULT_LIST_LIMIT,
+    ) -> tuple[dict[str, Any], ...]:
+        if limit < 1 or limit > MAX_LIST_LIMIT:
+            raise ProjectCheckerPersistenceError(
+                "PROJECT_CHECKER_LIMIT_OUT_OF_RANGE", {"limit": limit, "max": MAX_LIST_LIMIT}
+            )
+        columns = ", ".join(_SUMMARY_COLUMNS)
+        if project_id is None:
+            rows = _rows(
+                self.connection.execute(
+                    "SELECT " + columns + " FROM project_checker_runs WHERE tenant_id = %s"
+                    " ORDER BY requested_at DESC, run_id DESC LIMIT %s",
+                    (tenant_id, limit),
+                )
+            )
+        else:
+            rows = _rows(
+                self.connection.execute(
+                    "SELECT " + columns + " FROM project_checker_runs WHERE tenant_id = %s"
+                    " AND run_id IN (SELECT run_id FROM project_checker_run_projects"
+                    " WHERE tenant_id = %s AND project_id = %s)"
+                    " ORDER BY requested_at DESC, run_id DESC LIMIT %s",
+                    (tenant_id, tenant_id, project_id, limit),
+                )
+            )
+        out: list[dict[str, Any]] = []
+        for row in rows:
+            summary = _summary(row)
+            summary["projects"] = tuple(self._projects_for(tenant_id, str(row["run_id"])))
+            out.append(summary)
+        return tuple(out)
+
+    def find(self, tenant_id: str, digest: str) -> dict[str, Any] | None:
+        found = _rows(
+            self.connection.execute(
+                "SELECT " + ", ".join(_SUMMARY_COLUMNS) + " FROM project_checker_runs"
+                " WHERE tenant_id = %s AND digest = %s ORDER BY requested_at DESC, run_id DESC"
+                " LIMIT %s",
+                (tenant_id, digest, 1),
             )
         )
         return None if not found else self.summary(tenant_id, str(found[0]["run_id"]))
