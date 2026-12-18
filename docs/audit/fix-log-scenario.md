@@ -57,8 +57,9 @@ in `ci.yml`.
 | id | what blocks it | disposition |
 | --- | --- | --- |
 | SC-06 deployed-Preview walkthrough | the sign-in wall on the official Preview deployment (same finding the structure line logged); the managed local runtime is what this line exercises | queued — needs an owner-carried session; the probe script runs unchanged against `CUBI_PREVIEW_URL` |
-| SC-31/SC-32 page witness: the refused row, its sentence, and the record list | the browser window: the leg needs Chrome and the served workspace, and this host has read 1.52–2.21 GB free with 0.60–0.77 GB of commit available against the calibrated 2.66 GB floor | queued as one leg — SC-31's 23 DOM assertions and SC-32's 33 lines are written into the same S12 scenario, both selector-checked statically, and the unit entries record what is witnessed without them; the leg runs in the window the armed SC-18w queue is waiting for, and the row closes when its log is parked in SC-32's evidence folder |
-| Scenario suite beyond the touched files on the SC-31/SC-32 heads | the full backend suite is a one-hour leg this host cannot hold while the witness queue is armed, and the CI substitute is blocked by the repository's Actions billing state, not by the code | queued — the touched-file subset is the running substitute (9 new pins plus the eleven scenario/audit files), and the full suite is measured on the merged tree; no claim in either unit rests on it |
+
+Two rows that sat here — the SC-31/SC-32 page witness and the scenario suite beyond the touched files — were
+closed by SC-34 on 2026-12-18; the numbers are in that unit’s entry at the end of this file.
 
 ## Unit log
 
@@ -2280,5 +2281,57 @@ against the corpus (`census-delta.txt`). The scanned-file count stays 40 and the
 **Base.** The branch is cut from SC-31’s head rather than from `main`, because the record labels live in
 the module SC-31 introduces; the pull request’s base is that branch and retargets to `main` once it
 lands.
+
+### SC-34 — the owed page witness runs where memory is not the constraint (CI, 2026-12-18)
+
+**What moved.** *The boundary*: no product file. The unit changes how the existing journey is judged, so that
+a witness can be taken on a runner instead of only inside the local window.
+`apps/web/e2e/projects-scenario-e2e.mjs` writes `testedCodeSha` and `appsWebStatusAtCapture` into its bundle,
+derives `passed`, `failed` and `skipped` from its own scenario records rather than from whether a leg threw,
+keeps the two deliberate refusals under `expectedApiFailures` instead of deleting them, and still writes a
+bundle when it fails early. Its artifact folder follows the convention every other harness and the runner’s
+gate step use: `apps/web/e2e/artifacts/projects-scenario-e2e`. `npm run test:e2e:scenario` invokes it the way
+the forms and preview legs are invoked. *Carried with it*: PR #2533 lifted the workbench scenario studio to
+PARTIAL when the preview composes the scenario service, and pinned that in
+`tests/test_ai_workbench_http.py`, but left `apps/web/e2e/preview-e2e.mjs` demanding a BLOCKED tab and a
+`[data-blocked-studio]` panel. That stale expectation was red on main `8e070fb38` and on this branch’s base
+`2188ba077` — every pull request inherited the failure — and the harness now asserts the five things the
+product actually prints: the tab’s localized status, the `[data-partial-studio="schedule-scenario"]` panel,
+its PARTIAL status line, the canonical service it names, and the server’s own reason, with the control count
+still required to be zero because a partial studio must not advertise a scenario write it does not serve.
+
+**The witness.** Run 50219357687 of `line5-browser-witness.yml`, dispatched with
+`harness=projects-scenario-e2e.mjs` and `sha=85a8e3f339f10d04d4f371968b880c8a1ee6428c`: `/usr/bin/chromium`
+driving the full-stack preview, `status passed pass 19 nonpass 0 skipped 0 exceptions 0 consoleErrors 0
+apiFailures 0 expected 2 dirty 0`, `ALL SCENARIOS PASSED`, `harness_exit=0`, then the repo’s own gate
+answering `VERDICT ok artifacts=1 red=0 expect=85a8e3f33` and `WITNESS_ACCEPTABLE`. The downloaded artifact
+holds 27 screenshots and `projects-scenario-evidence.json`, whose `gitHead` and `testedCodeSha` are both that
+commit. The two legs the open rows waited on are inside it: S12, which is where SC-31’s DOM assertions and
+SC-32’s listed records live, and S15 with both of its screenshots, `s15-warnings-in-english.png` and
+`s15-warnings-in-persian.png`. The same journey was also witnessed green on the pre-carry head `05a29009e`
+(run 50214659750) before #2533’s product change was merged in; that record is kept, and the head above is the
+one the merge lands.
+
+**Why the two rows close.** The local 2.66 GB floor was never lowered and the armed witness queue was never
+stopped; the leg only moved to a host where free memory is not scarce, which is what the instruction that
+opened this unit asked for. The suite beyond the touched files is now the `ConstructionPM CI` matrix on the
+same head: `9979 passed, 25 skipped, 17 subtests` on each of 3.11 (887.77s), 3.12 (499.85s) and 3.13 (928.64s),
+every job 10 of 10 steps, so the “one-hour leg this host cannot hold” sentence no longer describes the state.
+Those 25 skips are the same count main’s own legs report, and none of them can belong to this unit: its diff
+is two files under `apps/web/e2e` and one script line in `apps/web/package.json`, with no pytest file in it.
+The only red on the head is the commit status `Vercel – cubi-web-preview` = `Deployment rate limited — retry
+in 24 hours.`, which is failure on main `8e070fb38` and on the base `2188ba077` and success on `91d5dd651`,
+so it is the account’s build allowance rather than anything this change does.
+
+**Verification of the judge itself.** Before trusting a green CI leg, the gate was driven over planted
+bundles: `prove-sc34-verdict-surface.py` builds one exactly the way the probe builds it, runs the committed
+`ci-witness-verdict.mjs` over it and over eight mutants, and checks the probe’s own text in ten places — 20
+judged states, 0 misjudged. The honest bundle is accepted; a skip recorded as pass, an honestly recorded
+non-pass, a bundle crediting another commit, a missing `testedCodeSha`, product dirt at capture, an untagged
+4xx, a counter that disagrees with the records, and an empty artifact directory are each refused with the
+reason named. One refusal is the intended kind: a bundle whose only dirty path is `apps/web/package-lock.json`
+is still rejected by the gate, because the exemption lives in the probe, which reports that churn separately
+under `appsWebLockfileChurn` — a runner rewriting a lockfile before the browser starts would otherwise
+manufacture a red, while any other dirty path still counts against the witness.
 
 
