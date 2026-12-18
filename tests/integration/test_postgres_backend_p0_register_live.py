@@ -198,12 +198,18 @@ def test_a_deployed_database_holds_the_register_the_bid_tools_read() -> None:
             listed = PostgresBackendP0Repository(reader).list_records(
                 _TENANT, _PROJECT, ("procurement_rfq", "procurement_quote")
             )
+            # The server orders by the row key, not by the types the caller passed, so the quote
+            # precedes its RFQ: "procurement_quote" sorts before "procurement_rfq". The bid tools
+            # query one type per read, which is why this never surfaced in their output.
             assert [type(item.record).__name__ for item in listed] == [
-                "ProcurementRFQ",
                 "ProcurementQuote",
+                "ProcurementRFQ",
             ]
-            quoted = listed[1].record
+            assert [item.record_revision for item in listed] == [1, 2]
+            quoted, rfq = listed[0].record, listed[1].record
             assert isinstance(quoted, ProcurementQuote)
+            assert isinstance(rfq, ProcurementRFQ)
+            assert rfq.status == "awarded"
             assert quoted.valid_until.isoformat() == "2027-01-15"
             assert str(quoted.items[0].unit_price) == "61500000"
             assert quoted.evidence_refs[0].source_id == "doc-2291"

@@ -234,10 +234,14 @@ class _FakePostgres:
             row["payload"] = json.loads(params[7])
             return _Result(rowcount=1)
         if statement.startswith(_SELECT_PAYLOAD):
+            # Each candidate carries the columns the statement orders by, so the sequence a caller
+            # sees follows ``ORDER BY record_type, record_id`` off the row key rather than off any
+            # payload field. A payload-derived sort key happened to agree for these two models and
+            # hid the real contract from every offline run.
             if " IN (" in statement:
                 types = params[2:]
                 found = [
-                    (row["payload_json"], row["record_revision"])
+                    (key[2], key[3], row["payload_json"], row["record_revision"])
                     for key, row in self.rows.items()
                     if key[0] == params[0]
                     and key[1] == params[1]
@@ -245,32 +249,22 @@ class _FakePostgres:
                 ]
             elif len(params) == 2:
                 found = [
-                    (row["payload_json"], row["record_revision"])
+                    (key[2], key[3], row["payload_json"], row["record_revision"])
                     for key, row in self.rows.items()
                     if key[0] == params[0] and key[1] == params[1]
                 ]
             else:
                 row = self.rows.get(tuple(params[:4]))
-                found = [] if row is None else [(row["payload_json"], row["record_revision"])]
-            found.sort(key=lambda item: (_rtype(item[0]), _rid(item[0])))
-            return _Result(found)
+                found = (
+                    []
+                    if row is None
+                    else [
+                        (params[2], params[3], row["payload_json"], row["record_revision"])
+                    ]
+                )
+            found.sort(key=lambda item: (item[0], item[1]))
+            return _Result([(payload, revision) for _, _, payload, revision in found])
         raise AssertionError(f"unhandled statement: {statement[:120]}")
-
-
-def _payload(row_json: str) -> dict:
-    return json.loads(row_json)
-
-
-def _rtype(row_json: str) -> str:
-    return str(_payload(row_json)["contract_version"])
-
-
-def _rid(row_json: str) -> str:
-    payload = _payload(row_json)
-    for field in ("rfq_id", "quote_id", "po_id", "delivery_id", "comparison_id"):
-        if field in payload:
-            return str(payload[field])
-    return ""
 
 
 def _repository() -> tuple[PostgresBackendP0Repository, _FakePostgres]:
@@ -436,13 +430,40 @@ def test_a_bid_read_filters_by_record_type_and_stays_scoped() -> None:
         TENANT, PROJECT, ("procurement_rfq", "procurement_quote")
     )
 
-    assert {type(item.record).__name__ for item in stored} == {
-        "ProcurementRFQ",
+    assert [type(item.record).__name__ for item in stored] == [
         "ProcurementQuote",
-    }
+        "ProcurementRFQ",
+    ]
     assert connection.last_params == (TENANT, PROJECT, "procurement_rfq", "procurement_quote")
     assert connection.last_sql.count("%s") == 4
     assert "ORDER BY record_type, record_id" in connection.last_sql
+
+
+def test_the_listing_order_is_the_sql_contract_not_the_callers_order() -> None:
+    # The sequence is lexical over the row key, so a quote precedes its RFQ whichever way the caller
+    # lists the types. The bid tools query one type per read (ai_action_bid_tools.py:244), which is
+    # why nothing in their behaviour ever exposed this -- and why the deployed live leg, the first
+    # run against a real server, was the one that contradicted the assumption.
+    postgres, _ = _repository()
+    sqlite = SQLiteBackendP0Repository(sqlite3.connect(":memory:", check_same_thread=False))
+    for store in (postgres, sqlite):
+        store.save(_rfq())
+        store.save(_quote())
+    ordered = ["ProcurementQuote", "ProcurementRFQ"]
+
+    assert [
+        type(item.record).__name__
+        for item in postgres.list_records(TENANT, PROJECT, ("procurement_rfq", "procurement_quote"))
+    ] == ordered
+    assert [
+        type(item.record).__name__
+        for item in postgres.list_records(TENANT, PROJECT, ("procurement_quote", "procurement_rfq"))
+    ] == ordered
+    assert [
+        type(item.record).__name__
+        for item in sqlite.list_records(TENANT, PROJECT, ("procurement_rfq", "procurement_quote"))
+    ] == ordered
+    assert [type(item.record).__name__ for item in postgres.list_records(TENANT, PROJECT)] == ordered
 
 
 def test_an_unfiltered_list_is_still_scoped_to_one_project() -> None:
