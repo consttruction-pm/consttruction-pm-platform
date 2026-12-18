@@ -110,29 +110,29 @@ The runtime owns a versioned migration registry in
 `f7aa8d4d4` - the step body hash, and - since the 2026-12-18 structural-manifest unit below - a per-table structure
 manifest). On the first request
 `initialize_production_schema` applies every pending step and the caller commits
-(`production_runtime.py:620-622` acquires the pooled connection with
+(`production_runtime.py:622-624` acquires the pooled connection with
 `autocommit=False`; `_initialize` commits after the report returns). Each step is
-fail-isolated in its own scope (`_step_scope`, migrations.py:2376-2414): a savepoint inside the
+fail-isolated in its own scope (`_step_scope`, migrations.py:2527-2565): a savepoint inside the
 caller's transaction on a transaction-owning connection, a per-step transaction on
 an autocommit one. A step whose body raises is rolled back, logged and reported in
 `MigrationReport.failed` with a `Type:SQLSTATE` signature, and the remaining steps
 still apply - one failing step cannot take readiness down. On the production
 connection `apply_migrations` itself never commits: the advisory lock (`schema.py:40-49`,
 key `SCHEMA_BOOTSTRAP_LOCK_KEY`) and the `connection.commit()` at
-`production_runtime.py:2377` belong to the caller, while an autocommit caller has each
+`production_runtime.py:2390` belong to the caller, while an autocommit caller has each
 applied step committed with its ledger row by that step's own scope. `_initialize()`
-runs from `_request()` (`production_runtime.py:2529`) *and* from `_readiness()` (:2461),
+runs from `_request()` (`production_runtime.py:2542`) *and* from `_readiness()` (:2474),
 so a probe of `/api/health/ready` migrates too.
 
-- Sixty-one steps (`PRODUCTION_STEPS`, migrations.py:1757): the twelve original domains
+- Sixty-two steps (`PRODUCTION_STEPS`, migrations.py:1791): the twelve original domains
   (identity, global administration, enterprise tasks, organization access, project
   lifecycle, engineering masters, presentation, scheduling state, risk register,
-  forms library, knowledge/assistant, the AI action runtime) plus forty-nine later
+  forms library, knowledge/assistant, the AI action runtime) plus fifty later
   registers and hardening steps - thresholds, resource spread buckets, cost and
   expense registers, the project-administration family, the central audit register,
   tracking and leveling registers, the universal AI gateway, the OAuth
-  authorization server, the proposals idempotency column and the summarize/baseline
-  registers. The registry tuple
+  authorization server, the proposals idempotency column, the summarize/baseline
+  registers and the procurement register. The registry tuple
   is the authority for the enumeration.
 - Steps are additive in the aggregate - 108 `CREATE TABLE IF NOT EXISTS`, 57
   `ADD COLUMN IF NOT EXISTS` and 53 `CREATE INDEX IF NOT EXISTS` lines over the 52
@@ -147,42 +147,42 @@ so a probe of `/api/health/ready` migrates too.
   statement-by-statement by the 2026-12-11 03:21Z row, @`mig-ddl-reach2-0339.json`).
   Rule 3 of the module still reads "Never add destructive statements." (migrations.py:39).
 - Re-running applies zero steps: only a version the ledger does not already hold
-  executes (:2512-2513). A recorded step whose deployed body no longer matches its
+  executes (:2663-2664). A recorded step whose deployed body no longer matches its
   recorded `body_hash` is reported as body drift and still not executed
-  (:2499-2506); a row written before body tracking exists is stamped with the
-  current hash as a baseline, which writes one column and runs no DDL (:2489-2497).
+  (:2650-2657); a row written before body tracking exists is stamped with the
+  current hash as a baseline, which writes one column and runs no DDL (:2640-2648).
   Unknown future ledger versions fail closed with `MIGRATION_HISTORY_UNKNOWN`.
 - Checksum, revision, body or structural drift is reported; readiness exposes
   `schema.version`, `schema.tables`, `schema.drift`, whose `body` list is the
-  body-hash category (:2499-2506), and `schema.migration` - the boot's own outcome summary.
+  body-hash category (:2650-2657), and `schema.migration` - the boot's own outcome summary.
   A structural divergence also carries
-  `structural_diff` (:2609) with the `added`, `removed` and `changed` table names computed by
-  `_structure_difference` (:2035) against the per-table digests recorded in the ledger's
+  `structural_diff` (:2771) with the `added`, `removed` and `changed` table names computed by
+  `_structure_difference` (:2075) against the per-table digests recorded in the ledger's
   `structure_manifest` column, or `status: manifest_unrecorded` when that row has no readable map.
   The whole-schema hash remains the sole authority for whether there is drift: a map can explain a
   divergence, never manufacture one. The default policy is `report`; `fail` stops
   readiness once a mismatch is confirmed, naming the first category in the order
-  checksum, revision, body, structure (:2626-2638).
+  checksum, revision, body, structure (:2788-2800).
 - `schema.migration` is what a boot did, and it exists because the invariant above hid it:
-  `MigrationReport.outcomes()` (:159-197) reports `applied`/`failed`/`baseline` counts, the applied
+  `MigrationReport.outcomes()` (:167-205) reports `applied`/`failed`/`baseline` counts, the applied
   versions, each failed step's `version`/`name`/`Type:SQLSTATE` `signature` and the objects that step
-  named, the registry head the build carries (`runtime_version`, stamped at :2624) and whether the
+  named, the registry head the build carries (`runtime_version`, stamped at :2786) and whether the
   recorded head reaches it (`head_reached` at :196). Lists are capped at `OUTCOME_STEP_CAP` (:68) and
-  counts never are, and a failed entry leaves this module only through `_failed_step_view` (:219-236),
+  counts never are, and a failed entry leaves this module only through `_failed_step_view` (:227-244),
   so no exception text can ride out on an unauthenticated route. The object facts come from
-  `_failure_facts()` (:2293-2351): names from psycopg's structured diagnostic fields (:2122-2127) or
-  from the same four phrases in the message when the server sent no fields (:2132-2135), each with
+  `_failure_facts()` (:2333-2391): names from psycopg's structured diagnostic fields (:2162-2167) or
+  from the same four phrases in the message when the server sent no fields (:2172-2175), each with
   whether the object is in the schema now - one `information_schema.columns` read bound to the
-  relations actually named (:2137-2141, :2237-2249) - and the lowest ledger version whose recorded
-  per-table map holds its relation (:2252-2269). A column whose table the server also named is
-  followed by that table as its own finding (:2202-2234), a name that is not a plain folded identifier
-  is dropped rather than reported (:239-251), and `objects_status` says whether the verdict is
+  relations actually named (:2137-2141, :2277-2289) - and the lowest ledger version whose recorded
+  per-table map holds its relation (:2292-2309). A column whose table the server also named is
+  followed by that table as its own finding (:2242-2274), a name that is not a plain folded identifier
+  is dropped rather than reported (:247-259), and `objects_status` says whether the verdict is
   measured (`named`), unavailable (`unreadable`) or that the error named nothing (`unqualified`), while
-  an entry that never went through `apply_migrations` answers `not_recorded` (:211-216).
-  `_schema_facts()` (`production_runtime.py:2430-2459`) answers that mapping on every readiness path -
-  :2477, :2497, :2516, :2524 - so the key shape no longer depends on which path failed. The status rule
-  is untouched: a step failure still does not take readiness down (migrations.py:2430), it is now simply legible
-  while it does so.
+  an entry that never went through `apply_migrations` answers `not_recorded` (:219-224).
+  `_schema_facts()` (`production_runtime.py:2443-2472`) answers that mapping on every readiness path -
+  :2490, :2510, :2529, :2537 - so the key shape no longer depends on which path failed. The status rule
+  is untouched: a step failure still does not take readiness down (migrations.py:2581), it is now
+  simply legible while it does so.
 - On a fresh empty schema the 52-step registry measured 52 steps and 154 tables, with the ledger
   holding one row per step and a body hash on every row, and a second boot applying
   zero steps with every `applied_at` and `duration_ms` unchanged
@@ -191,27 +191,43 @@ so a probe of `/api/health/ready` migrates too.
   @`boot-witness-redesign-1797226846.json` `scenario_A.boot1` /
   `ledger_after_boot1` for the savepoint shape and
   @`boot-witness-autocommit-1797226757.json` `C_boot1` / `C_ledger` for the
-  autocommit shape). Production answers `{"version": 61, "tables": 165}` with
-  `schema.migration` present at the 2026-12-18 07:20:15Z readiness read on
-  `dpl_7K2cZamv4oCcSkDXW2ZUy9UL6Tzd` (@`ready-probe-row65-1797578415.json`); the same route
-  answered `{"version": 52, "tables": 156}` at the 2026-12-14 15:09:24Z read on
+  autocommit shape). Production answers `{"version": 62, "tables": 167}` with
+  `schema.migration` present at the 2026-12-18 14:04:15Z readiness read on
+  `dpl_6pWUVRyCGopnDHwiX2L9JXqRnCSY` (@`ready-probe-row65-1797602655.json`), the first served build
+  containing row 65's landing `f30d7f8b7` - how that build was identified, and what the identification
+  does not reach, is in the row cited below; that boot applied one step (`applied: 1`,
+  `applied_versions: [62]`, `head_reached: true`), and the two tables it carries over the
+  07:20:15Z read below are exactly the pair step 62's body creates through
+  `PostgresBackendP0Repository.initialize()` (migrations.py:1765-1787, whose SQL is
+  `backend_p0/persistence.py:16` and :20). The same route answered `{"version": 61, "tables": 165}`
+  at the 2026-12-18 07:20:15Z read on `dpl_7K2cZamv4oCcSkDXW2ZUy9UL6Tzd`
+  (@`ready-probe-row65-1797578415.json`) - a boot that applied nothing, `applied: 0` - and
+  `{"version": 52, "tables": 156}` at the 2026-12-14 15:09:24Z read on
   `dpl_CZyNsjEcQcjUBw7qvDuDHfDjY82X` (@`serve-witness-2455-1797260936.json`), step 52 having
   landed that morning in `c467eb919` (#2447), and the two extra tables over a fresh registry's
   154 are the out-of-registry summarize tables of the 2026-12-14 02:25Z authorized DDL
   (@`production-ledger-state-pre-step52-1797236486.json`, @`health-post-landing-2441.json`).
-  Both payloads report one entry under
+  All three payloads report one entry under
   `schema.drift.revision` - step 5 `project-lifecycle`, `recorded_revision` 1 against
   `registry_revision` 2, checksums `fd930754ba53` and `31e9fec9fa71` - and that entry is
-  permanent: a version the ledger holds never re-runs (migrations.py:2512-2513), and :2464-2479 sorts
+  permanent: a version the ledger holds never re-runs (migrations.py:2663-2664), and :2615-2630 sorts
   exactly this shape into `revision` rather than `checksum`. It does not mean the bump's
   additive object is missing. `1fbc81625` added steps 14 and 15 beside the bump, and step
-  14's body creates `cubi_reference_project` (migrations.py:1280-1285, then
+  14's body creates `cubi_reference_project` (migrations.py:1288-1293, then
   `reference_postgres.py:277-280` and `postgres_project_lifecycle.py:121`), so a database
   recorded through step 13 receives the table on its next boot while the entry stays open
   (@`revdrift-witness-1797260751.json`, scenario B). The genuinely-missing shape is
-  distinguishable from outside, because production reports an empty `structural` bucket and
-  `recorded_hash` equal to `current_hash`, and both differ once an object has actually
-  vanished (same artifact, scenario C). See the 2026-12-14 14:21Z -> 15:10Z row.
+  distinguishable from outside by the `structural` bucket, which is empty on every read above and
+  gains `structure` exactly when a fingerprint moved on a boot that applied nothing
+  (migrations.py:2725-2735; same artifact, scenario C). See the 2026-12-14 14:21Z -> 15:10Z row. The
+  `recorded_hash`/`current_hash` pair sitting beside the buckets is not a step claim and must not be read
+  as one: it was equal on the two no-op boots (`e509da68c4f0dd7a` on both sides at 07:20:15Z) and differs on
+  the boot that applied step 62 (`recorded_hash e509da68c4f0dd7a` against
+  `current_hash d3eeeadf5585ed5d`), because a boot that applies DDL stamps its own new fingerprint instead
+  of reporting the change (:2725-2733). The recorded side moves on its own schedule too - it was
+  `421eb7f3d904642b` at the 2026-12-14 read - so an unequal pair says the schema grew at some point, not
+  that an object disappeared. What none of the three reads names is which relations the drifted step is
+  unhappy about; the 2026-12-18 row below is that unit.
 
 Run it explicitly with `python scripts/provision_workspace.py init`. The exact
 Supabase/Vercel procedure, including DSN shape, backup and count checks, is in
@@ -6944,3 +6960,108 @@ candidate is the same object facts for the
 drift side rather than the failure side: `drift.body` entries name a step and two hashes today, while
 row 63's `structural_diff` already names tables, so a body-drift witness still has to guess which
 object a widened step is unhappy about.
+
+## 2026-12-18 — a drifting step names the objects it is unhappy about
+
+**The gap this closes.** Row 65 put object names on the failure side of the ledger and left the drift side
+answering exactly as it always had. The readiness body served at 2026-12-18 14:04:15Z on
+`dpl_6pWUVRyCGopnDHwiX2L9JXqRnCSY` (@`ready-probe-row65-1797602655.json`) carries one
+`schema.drift.revision` entry - step 5 `project-lifecycle`, `recorded_revision` 1 against
+`registry_revision` 2, `recorded_checksum` `fd930754ba53` against `registry_checksum`
+`31e9fec9fa71` - beside the whole-schema pair
+`recorded_hash e509da68c4f0dd7a` / `current_hash d3eeeadf5585ed5d`, with `checksum`, `body` and `structural`
+empty. Five strings, and no relation named: nothing in that entry says which objects step 5's own ledger row
+holds, nor whether any of them survived. The build containing row 65's landing was found by
+`wait-build-row65c.py`: the alias moved from `dpl_FV8uqQCSonURPuURz1x6rn1` (created 08:17:00Z, before the
+landing) to `dpl_6pWUVRyCGopnDHwiX2L9JXqRnCSY` (created 14:02:34Z, 18,178 s after the squash), READY on the
+second poll of that instrument (@`build-row65c-READY.json`, `polls: 2`, `read_failures: 0`), with
+`landing_is_ancestor_of_main_tip: true` and no `origin/main` commit newer than the build's creation
+(`commits: 0`, tip `a8ffb45f3`). Attribution runs as far as that: this unit touches no `apps/web` file, so
+the `/login` compare in the same witness (@`ready-probe-row65-1797602655.json` `login`, 200, 22,054 bytes,
+`identical_to_ref: true` against `f30d7f8b7:apps/web/login.html`) shows the served bytes come from this
+repository's main, not which commit. One date is worth naming: the commit message of this unit calls the
+read 14:04:07Z, which is the watcher's `watched_utc` for the alias census, eight seconds before the body
+artifact above was written; both describe the same boot.
+
+**The change.** `_drift_object_facts()` (migrations.py:2394-2469) answers the question out of records the
+boot already holds. Its inputs are the drifting row's `structure_manifest` - the per-table digest map row 63
+began stamping - the maps of every ledger row below it, and the live per-table digests this boot computed
+anyway at :2712, so the function issues no query and touches no connection. Three capped lists come out of
+that comparison: `owned` is the relations that appear for the first time in this row's map (:2436-2437),
+which is as close as a ledger of whole-schema snapshots gets to responsibility; `lost` is what the recorded
+map holds and the live schema does not (:2438); `changed` is what both sides hold at different digests
+(:2439-2441). `_attribute_drift_steps()` (:2472-2502) stamps those facts onto the first
+`DRIFT_ATTRIBUTION_CAP` = 8 entries of each bucket (:80) and the wiring (:2745-2754) sits after the buckets
+are built (:2615-2630 for checksum/revision, :2640-2657 for body) and before the policy is read (:2756), so
+no status rule moved and no bucket count changed: the maps arrive through one `_ledger_manifests()` read
+(:2292-2309) taken only when at least one bucket is non-empty (:2745-2751).
+
+**The limits are the point of the shape.** A row recorded before the manifest column exists answers
+`manifest_unrecorded` with `manifest_rows` beside it (:2423-2425) rather than three empty lists that would
+read as agreement; a boot whose catalog read produced no columns answers `schema_unreadable` with
+`manifest_tables` (:2426-2435) rather than reporting every recorded relation lost, because that verdict
+would be about the read and not about the schema; a provenance read that raises stamps `unreadable` on
+each entry (:2495-2499) and leaves the boot and its status rule alone; entries past the budget are stamped
+`budget` while keeping their counts (:2491-2494), so a bounded report is distinguishable from an
+attributed one.
+Names stop at `DRIFT_OBJECT_CAP` = 4 per list (:76) with their own `owned_more` / `lost_more` /
+`changed_more` flags, `manifest_tables` (:2461) says how large the recorded map was, and every candidate
+passes the same `_PLAIN_IDENTIFIER` gate that qualifies the failure side (:2448-2453): a name the gate
+refuses is counted in `objects_withheld` (:2468) - once per distinct name even when it fell into two of the
+three lists - instead of being echoed onto an unauthenticated route or vanishing silently.
+
+**Measured, on the tree this lands into.** `tests/test_migrations_drift_object_facts.py` is 451 lines and
+**22 cases**, all passing in 0.96 s; the fixture models `cubi_project` untouched, `cubi_activity` widened,
+`cubi_timesheet` gone and `cubi_leave` introduced (:137-152), and the two parity cases replay production's
+own shapes - a `revision` entry whose step is not the newest row, and a `checksum` entry - so the drift side
+is not merely the failure side renamed. The unit leg (`test_migrations_drift_object_facts.py`,
+`test_migrations_failed_step_objects.py`, `test_migrations_boot_outcomes.py`,
+`test_migrations_structural_diff.py`, `test_production_runtime_boot_outcomes.py`): **72 passed** =
+`22 + 20 + 11 + 11 + 8` (@`gate-row66-out.txt`). The recursive sweep over the documented grep selection
+(`apply_migrations`, `MigrationReport`, `initialize_production_schema`, `_readiness(`) selects **38
+files** - one more than row 65's 35, `test_postgres_backend_p0_register_live.py` arriving with #2543 -
+and reports **344 passed, 49 skipped**; every skip is the same `CONSTRUCTION_PM_POSTGRES_DSN is not
+configured` gate and the 49 account over 47 printed lines: operationalization 26,
+`test_p6_activity_operations_postgres_live.py` 9, `test_summarize_postgres.py:520` x3,
+`test_migrations_summarize_store.py` :347 and :381, and one each at
+`test_postgres_backend_p0_register_live.py:130`, `test_postgres_change_claim_register_live.py:65`,
+`test_postgres_field_operation_register_live.py:52`, `test_global_administration.py:172`,
+`test_global_administration_http.py:125`, `test_migrations_ai_action_idempotency.py:268`,
+`test_migrations_identity_account_columns.py:277`, `test_migrations_summary_baseline_register.py:310`,
+`test_migrations_summary_register.py:248` - the line numbers having moved by one where #2543 edited those
+files. The pool and construction-boundary set: **23 passed** in 22.73 s. The web-facing set: **77
+passed** in 64.06 s. A `compile()` sweep over **1,879** Python files reports **0 syntax failures**
+(@`gate-row66-out.txt`); the one warning it prints is a `SyntaxWarning: invalid escape sequence '\c'`
+inside another line's evidence script (`docs/workspace/sc28-pp-anchor-2026-12-14/verify-negative.py:11`),
+which compiles and is untouched here. The registry was read by importing it, not by counting source:
+`steps 62 head 62 contiguous True`, last three `[(60, 'field-operation-register', 1),
+(61, 'change-claim-register', 1), (62, 'procurement-register', 1)]`. The unit is +130 lines on
+`src/construction_pm/deployment/migrations.py`, +451 on its test file and +58 on
+`tests/test_production_runtime_boot_outcomes.py`, 639 insertions over 3 files with no deletions, and
+`tests/test_production_runtime_boot_outcomes.py` grew the forwarding case that drives an attributed drift
+block through `_schema_facts()` and `_readiness()` so `payload["schema"]["drift"]` is the same object the
+migration report built - the names survive the wiring rather than only the unit - and keeps that body under
+4,096 bytes. The row's own block is 104 lines, its widest line is 108 columns, and the budget is measured
+region-relative because `wide_count_whole_file` reports 237 over-108 lines across the file, mostly in older
+rows; the scoped reader is falsified in the run cited - a long line planted at region-relative index 4 comes
+back as exactly `[4]` (@`width-leg-row66d-out.txt`, taken on the text being merged; the leg's first run
+measured a 97-line block and was cited for 102 lines until that disagreement was caught). The leg had to be
+rewritten once: `gate-row66.py` searched for the heading with a hyphen where the register uses an em dash,
+so its width leg reported "heading not found" and measured nothing while still exiting 0, a gate that cannot
+fail.
+
+**What this does not yet prove.** Production has not run this code: the entry quoted above was served by
+`dpl_6pWUVRyCGopnDHwiX2L9JXqRnCSY`, whose build predates this landing, so the named-object form of a live
+drift entry is still un-witnessed, and `wait-build-row65c.py` is the instrument that will catch the build
+that ends that. Second, and by construction: the attribution is only as deep as the ledger's recorded maps.
+Step 5 was applied long before row 63 began stamping `structure_manifest`, so production's answer for
+exactly the entry above may honestly be `manifest_unrecorded` with `manifest_rows` counting the rows that do
+carry maps - which is the difference between this unit and a claim: the report says what the boot knows
+instead of guessing at what it does not. Third, `owned` means first appearance in the recorded maps, not
+authorship: two steps whose rows were stamped in the same shape as an earlier row both report the table as
+not theirs, and a step recorded before the map exists reports nothing. Fourth, the live digests come from
+`schema_structure`'s per-table map, a column digest over the current schema: a relation outside
+`current_schema()`, or one whose columns are identical but whose constraints differ, is not in the
+comparison at all, so `lost` and `changed` bound the catalog this boot can see and no more. Detection is
+unchanged from row 65 in every respect: no status rule moved, no DDL was added, and the drift buckets
+stay uncapped.

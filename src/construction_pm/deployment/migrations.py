@@ -70,6 +70,14 @@ OUTCOME_STEP_CAP = 12
 # kind, so six covers a name plus its relation and constraint with room to spare, and keeps the
 # unauthenticated readiness body bounded however many steps a cold boot loses.
 FAILURE_OBJECT_CAP = 6
+# How many relations a drifting step may name in each of its three lists. A failing step complains about
+# one object, so six covers it with room; a step's own ledger record can span the whole schema, so the
+# lists here are shorter and every one carries its own overflow flag beside the complete comparison.
+DRIFT_OBJECT_CAP = 4
+# How many entries of each drift bucket get object facts. The bucket counts themselves are deliberately
+# not capped - a boot that lost thirty steps to drift has to stay visible - so naming spends this budget
+# and the entries beyond it say so instead of silently carrying no names.
+DRIFT_ATTRIBUTION_CAP = 8
 # A relation, column, constraint or type as Postgres folds it: lowercase, no punctuation, at most
 # NAMEDATALEN-1 characters. Anything else (a quoted odd name, or a field carrying free text) is
 # dropped rather than reported, which is what lets these names ride an unauthenticated route.
@@ -2383,6 +2391,117 @@ def _failure_facts(connection: Any, exc: BaseException, *, cap: int = FAILURE_OB
     }
 
 
+def _drift_object_facts(
+    manifests: Mapping[int, Mapping[str, str]],
+    live: Mapping[str, str],
+    version: int,
+    *,
+    cap: int = DRIFT_OBJECT_CAP,
+) -> dict[str, object]:
+    """What a drifting step's own ledger record says about the objects around it.
+
+    A body-drift entry names a step and two hashes, which leaves the question an operator actually has
+    unanswered: the step's source changed, but did the shape it owns change with it? Everything needed is
+    already in memory - that row's ``structure_manifest`` (the schema as recorded when the step applied),
+    the maps of the rows below it, and the live per-table digests this boot just took - so this issues no
+    query and reads no connection. Three capped lists come out of the comparison:
+
+      ``owned``    relations that appear for the first time in this row's map, which is as close as a
+                   ledger of whole-schema snapshots gets to "the objects this step is responsible for";
+      ``lost``     relations this row's map holds that the live schema no longer holds;
+      ``changed``  relations present on both sides whose per-table digest moved.
+
+    An empty list is a measurement rather than a shrug: it says the recorded map and the live shape agree
+    on that set. When the row carries no map - recorded before the column existed, or a step that failed
+    before it was stamped - nothing is invented: the status is ``manifest_unrecorded`` and no name list is
+    attached beside it.
+
+    Every name passes the plain-identifier gate that qualifies the rest of what this route echoes, and a
+    name the gate refuses is counted in ``objects_withheld`` rather than vanishing from the list.
+    """
+
+    own = manifests.get(version)
+    if not own:
+        return {"objects_status": "manifest_unrecorded", "manifest_rows": len(manifests)}
+    if not live:
+        # Comparing a recorded map against an empty live shape would report every recorded relation as
+        # lost, which is a verdict about the read rather than about the schema. The digests come from the
+        # same ``schema_structure`` call that decides the structural bucket, so an empty map here means
+        # the boot saw no columns: the names stay unspoken.
+        return {
+            "objects_status": "schema_unreadable",
+            "manifest_rows": len(manifests),
+            "manifest_tables": len(own),
+        }
+    below = [other for lower, other in manifests.items() if lower < version]
+    owned = sorted(table for table in own if all(table not in other for other in below))
+    lost = sorted(table for table in own if table not in live)
+    changed = sorted(
+        table for table, digest in own.items() if table in live and live[table] != digest
+    )
+
+    # The manifest keys came out of ``information_schema`` in a previous boot, so they are names the
+    # database holds rather than names this code chose. The same plain-identifier gate that qualifies a
+    # server-supplied failure name qualifies them here, and the refused names are counted - once each, even
+    # when the same name fell into two of the three buckets - so an empty list beside a non-zero count reads
+    # as a refusal rather than as agreement between the recorded map and the live schema.
+    withheld: set[str] = set()
+
+    def keep(names: list[str]) -> tuple[list[str], bool]:
+        plain = [name for name in names if _PLAIN_IDENTIFIER.match(name)]
+        withheld.update(name for name in names if name not in plain)
+        return plain[:cap], len(plain) > cap
+
+    owned_kept, owned_more = keep(owned)
+    lost_kept, lost_more = keep(lost)
+    changed_kept, changed_more = keep(changed)
+    return {
+        "objects_status": "named",
+        "manifest_rows": len(manifests),
+        "manifest_tables": len(own),
+        "owned": owned_kept,
+        "owned_more": owned_more,
+        "lost": lost_kept,
+        "lost_more": lost_more,
+        "changed": changed_kept,
+        "changed_more": changed_more,
+        "objects_withheld": len(withheld),
+    }
+
+
+def _attribute_drift_steps(
+    manifests: Mapping[int, Mapping[str, str]] | None,
+    buckets: Iterable[list[dict[str, object]]],
+    live: Mapping[str, str],
+    *,
+    cap: int = DRIFT_OBJECT_CAP,
+    budget: int = DRIFT_ATTRIBUTION_CAP,
+) -> int:
+    """Stamp object facts onto the first ``budget`` entries of each drift bucket, and count what was stamped.
+
+    ``manifests`` being ``None`` means the provenance read itself failed. That is reported per entry as
+    ``unreadable`` rather than as a boot with no drift - the same rule the failure attribution of row 65
+    follows - and an entry past the budget says ``budget`` so a reader can tell a bounded report apart
+    from an attributed one.
+    """
+
+    stamped = 0
+    for entries in buckets:
+        for index, record in enumerate(entries):
+            if index >= budget:
+                record["objects_status"] = "budget"
+                record["manifest_rows"] = len(manifests) if manifests is not None else 0
+                continue
+            if manifests is None:
+                record["objects_status"] = "unreadable"
+                record["manifest_rows"] = 0
+                stamped += 1
+                continue
+            record.update(_drift_object_facts(manifests, live, int(record["version"]), cap=cap))
+            stamped += 1
+    return stamped
+
+
 def _drift_policy() -> str:
     value = (os.environ.get(DRIFT_POLICY_ENV, "") or "report").strip().lower()
     return value if value in DRIFT_POLICIES else "report"
@@ -2621,6 +2740,17 @@ def apply_migrations(
         connection.execute(
             f"UPDATE {LEDGER_TABLE} SET structure_manifest=%s WHERE version=%s",
             (_manifest_text(table_digests), previous_version),
+        )
+
+    if checksum_drift or revision_drift or body_drift:
+        # A boot that found no drift never pays for this read: the recorded maps are only useful for
+        # naming what a drift entry concerns, and an empty bucket has nothing to name.
+        try:
+            drift_manifests: Mapping[int, Mapping[str, str]] | None = _ledger_manifests(connection)
+        except Exception:
+            drift_manifests = None
+        _attribute_drift_steps(
+            drift_manifests, (checksum_drift, revision_drift, body_drift), table_digests
         )
 
     policy = (drift_policy or _drift_policy()).strip().lower()
