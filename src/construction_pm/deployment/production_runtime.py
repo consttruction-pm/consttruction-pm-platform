@@ -2449,8 +2449,9 @@ class ProductionRuntime:
         from a broken one, and it is exactly the read that has to survive both.
 
         ``migration`` is the registry's own outcome summary: which steps this build applied,
-        which failed and with which SQLSTATE signature, and whether the recorded ledger head
-        still reaches the registry it carries. Fail-isolation keeps a single failing step
+        which failed and with which SQLSTATE signature, which objects each failing step named and
+        whether they are in the schema now, and whether the recorded ledger head still reaches the
+        registry it carries. Fail-isolation keeps a single failing step
         from taking readiness down, so without these numbers a boot that could not create a
         relation served traffic and looked healthy - the shape of the #2439 regression, whose
         only trace was a log line that Vercel retention drops in ~40 minutes.
