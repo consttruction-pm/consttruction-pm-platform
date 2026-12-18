@@ -812,7 +812,10 @@ def test_percent_complete_is_left_as_entered_and_said_aloud() -> None:
         new_data_date=DATA_DATE,
     )
 
-    assert target.after["percent_complete"] == 10.0
+    # Left as entered, and as text: the plan payload carries every decimal in this contract as
+    # a string, and the dialog refuses a number, so "10" is the same value the row holds.
+    assert target.after["percent_complete"] == "10"
+    assert target.before["percent_complete"] == "10"
     assert LIMITATION_PERCENT_COMPLETE_LEFT in target.result.limitations
 
 
