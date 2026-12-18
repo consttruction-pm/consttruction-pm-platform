@@ -332,14 +332,42 @@ export function mountWorkspaceTopDownEstimationPage(
     state.notice = { kind, message };
   };
 
-  /** Every refusal the router answers carries a code and, sometimes, named details. */
+  /**
+   * Every refusal the router answers carries a code and, sometimes, named details.
+   *
+   * The details are the actionable half of the answer, so they are printed rather than dropped.
+   * ESTIMATION_WEIGHT_MISSING exists to name the scopes that were never weighted (top_down_
+   * estimation.py:669-682), and TOP_DOWN_UNKNOWN_WEIGHT_TARGET names the targets it refused; an
+   * operator shown only the code has nothing to type into the Weights tab, and Help's quoted
+   * sentence is the reason the refusal is worth reading at all.
+   */
   const describeError = (error: RouterError): string => {
     const detail = error.details ?? {};
-    const missing = Array.isArray(detail.missing) ? (detail.missing as unknown[]).map(String) : [];
+    const names = (key: string): string[] =>
+      Array.isArray(detail[key]) ? (detail[key] as unknown[]).map(String) : [];
     const parts = [error.code];
+    const missing = names("missing");
     if (missing.length > 0) parts.push(`${say("missing", "وارد نشده")}: ${missing.join(", ")}`);
     if (typeof detail.field === "string") parts.push(`${say("field", "فیلد")}: ${detail.field}`);
+    const fields = names("fields");
+    if (fields.length > 0) parts.push(`${say("unknown field", "فیلد ناشناخته")}: ${fields.join(", ")}`);
+    const ids = names("ids");
+    if (ids.length > 0) parts.push(`${say("unweighted", "بدون وزن")}: ${ids.join(", ")}`);
+    const targets = Array.isArray(detail.targets) ? (detail.targets as unknown[]) : [];
+    if (targets.length > 0) {
+      parts.push(
+        `${say("unknown target", "هدف ناشناخته")}: ${targets
+          .map((target) => {
+            const row = (target ?? {}) as Record<string, unknown>;
+            return `${String(row.scope_kind ?? "")} ${String(row.scope_id ?? "")}`.trim();
+          })
+          .filter((text) => text.length > 0)
+          .join(", ")}`,
+      );
+    }
+    if (typeof detail.level === "string") parts.push(detail.level);
     if (typeof detail.estimation_id === "string") parts.push(detail.estimation_id);
+    if (typeof detail.help === "string") parts.push(detail.help);
     if (error.retryable) parts.push(say("retry", "تلاش دوباره"));
     return parts.join(" · ");
   };

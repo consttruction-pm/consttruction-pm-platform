@@ -74,8 +74,13 @@ export type TopDownEstimationErrorCode =
   | "NO_ACTIVITIES_IN_SCOPE"
   | "SYSTEM_CHARACTERISTICS_INCOMPLETE"
   | "WEIGHT_TOTAL_ZERO"
+  // The engine's field validators raise ``INVALID_<FIELD>`` for whatever they were handed, so that
+  // family is a shape rather than a list: INVALID_WEIGHT for an empty Estimated Weight row,
+  // INVALID_ESTIMATE_FIELD for a name the estimate does not have, INVALID_TDI for a non-number.
+  | `INVALID_${string}`
   // the boundary's own refusals
   | "TOP_DOWN_BODY_INVALID"
+  | "TOP_DOWN_FIELD_UNKNOWN"
   | "TOP_DOWN_LIMIT_INVALID"
   | "TOP_DOWN_WEIGHT_ROW_INVALID"
   | "TOP_DOWN_WEIGHT_SCOPE_KIND_INVALID"
@@ -1182,6 +1187,11 @@ export function topDownWeightScopeKind(value: unknown): TopDownWeightScopeKind |
  * method, which is what stops the server answering FUNCTION_POINT_NOT_USED_BY_METHOD on a
  * Prior Experience estimate. `adjustment_percent` is omitted unless the checkbox is marked, which
  * is how the reference product's Adjusted Units field equals Estimated Units.
+ *
+ * Each number is trimmed on the way out because the router parses `Decimal(text.strip())` and
+ * echoes the stripped value back, while ``topDownPlanIsCurrent`` compares the dialog's body with
+ * that echo. A body carrying " 50 " would therefore be judged stale against its own plan, and
+ * Apply would stay blocked until the figure was retyped.
  */
 export function topDownEstimateBody(state: {
   method: TopDownMethod;
@@ -1201,16 +1211,16 @@ export function topDownEstimateBody(state: {
   if (state.resourceId !== null && state.resourceId.length > 0) {
     body.resource_id = state.resourceId;
   }
-  if (state.method === "prior_experience") body.units = state.units;
+  if (state.method === "prior_experience") body.units = state.units.trim();
   if (state.applyAdjustment && state.adjustmentPercent.trim().length > 0) {
-    body.adjustment_percent = state.adjustmentPercent;
+    body.adjustment_percent = state.adjustmentPercent.trim();
   }
   const points = state.functionPoints;
   if (state.method === "function_point" && points !== null) {
     body.function_points = {
-      ufp: points.ufp,
-      tdi: points.tdi,
-      average_productivity: points.averageProductivity,
+      ufp: points.ufp.trim(),
+      tdi: points.tdi.trim(),
+      average_productivity: points.averageProductivity.trim(),
     };
   }
   return Object.freeze(body as TopDownEstimateBody);
