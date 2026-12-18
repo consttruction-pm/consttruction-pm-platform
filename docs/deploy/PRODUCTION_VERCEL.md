@@ -264,11 +264,14 @@ so a probe of `/api/health/ready` migrates too.
   inferred from it. The next read, 89 seconds later on an idle boot (`applied: 0`, `applied_versions: []`),
   answers the same pair equal at `c3879a6ceaa0a4fc` with `manifest_rows` unchanged
   (@`ready-probe-row67-1797620612.json`): the unequal pair was the applying boot's own stamp, not a lost
-  object. Neither read carries `settled`, `revision_open` or `settlements_unreadable`, because step 64 is
-  not in the served build; `vercel inspect --json` on that deployment names no commit
-  (@`alias-inspect-row67.json`), so the identification rests on `runtime_version` 63 plus `/login`
-  byte-identical to `12a655c89`'s copy at 22,054 bytes - the same attribution limit row 66's row states, and
-  the reason the landing proof below is done by blob rather than by ancestry.
+  object. A third read 8 minutes later, on another idle boot, answers the same tuple - `runtime_version` 63,
+  `applied: 0`, `manifest_rows` 3 and the pair equal again at `c3879a6ceaa0a4fc`
+  (@`ready-probe-row67-1797621121.json`) - so the state this row inherits is a stable answer rather than two
+  boots that happened to agree. None of the three reads carries `settled`, `revision_open` or
+  `settlements_unreadable`, because step 64 is not in the served build; `vercel inspect --json` on that
+  deployment names no commit (@`alias-inspect-row67.json`), so the identification rests on `runtime_version`
+  63 plus `/login` byte-identical to `12a655c89`'s copy at 22,054 bytes - the same attribution limit row
+  66's row states, and the reason the landing proof below is done by blob rather than by ancestry.
 
 Run it explicitly with `python scripts/provision_workspace.py init`. The exact
 Supabase/Vercel procedure, including DSN shape, backup and count checks, is in
@@ -7167,7 +7170,18 @@ tail `(62, procurement-register), (63, project-checker-register), (64, drift-set
 are the numbers the citations above name. The two live cases have no local witness - port 5432 is refused on
 this host - and run in CI, where `.github/workflows/ci.yml:49` exports `P6_TEST_POSTGRES_DSN` and `:50` runs
 `python -m pytest -q` on three Python versions; the register round-trip and the real `CREATE TABLE` are
-therefore CI's to prove, not this machine's.
+therefore CI's to prove, and CI has now run them four times on this PR's four heads. The first two
+(`50361809972` on `3a102836c`, `50363201540` on `6bad92b25`) came back `1 failed, 10187 passed, 25 skipped`
+on 3.11, 3.12 and 3.13, and the one failure was this row's own premise rather than the code it tests: the
+live leg asserted `"settled" not in entry` for a register whose table exists and holds no rows, where
+`_annotate_drift_settlements` and `tests/test_migrations_drift_settlement.py:175` and :257 both answer
+`settled: false` (@`ci-fail-row67.log`, where the two assertions above it - `revision_open == 1` and
+`settlements_unreadable is False` - are the same live database answering correctly). `64ae59e9d` corrects
+the assertion to the shape the implementation reports; the two heads after that fix are green: `50366637998`
+on `64ae59e9d` (@`ci-testlegs-row67c-fix.txt`) and `50368129495` on `dfe38ef04`, the head this row merges as
+(@`ci-testlegs-row67c.txt`), each answering `10188 passed, 25 skipped` on 3.11, 3.12 and 3.13 with
+`postgres` and the four typechecks beside them, and the count one higher than the red runs because the
+corrected assertion is a case that now passes rather than one that was removed.
 
 **The witness this row inherits.** Row 66's first open clause - that production had not run its code - is
 closed by the same read quoted above. `dpl_AhT54hapCkzYggYWRsYy5hgAPzK7` was built from landing `12a655c89`
@@ -7181,8 +7195,10 @@ moved. `/login` is byte-identical to `12a655c89`'s copy on both sides at 22,054 
 that entry is `manifest_unrecorded`, which is precisely what row 66's own text said production may say; the
 guessing it replaced was the reading that would have called two mapped rows two examined relations.
 
-**What this does not yet prove.** Production has not run step 64: the served build reports `runtime_version:
-62` and its drift mapping carries no `revision_open` key (@`ready-probe-row66-1797610830.json`), so the
+**What this does not yet prove.** Production has not run step 64. The build the alias serves now reports
+`runtime_version: 63` on `dpl_Cwwtmbpic6DTBtRYGGfTod3y32Dx` (@`ready-probe-row67-1797620523.json`, and
+twice more on idle boots at @`ready-probe-row67-1797620612.json` and @`ready-probe-row67-1797621121.json`),
+and none of the three carries `revision_open` or a `settled` key, so the
 settlement columns, the annotation and the unreadable-register path are proven offline and un-witnessed live
 until a build of this landing is served - which `wait-build-row67.py` is the instrument for, and the keys to
 look for are named in it. Second, and by design of this row's scope: the acknowledgement has no in-repo
@@ -7197,6 +7213,16 @@ string bounded to a plain identifier (`:2616`) and withheld when it does not mat
 (`settlement_name_withheld`); it identifies a person to the tenant's own staff and carries no verification
 beyond that, so it is a signature on a note, not an authenticated claim.
 
+
+**The deployment-side condition, measured rather than assumed.** Every head of this row carries a red
+`Vercel – cubi-web-preview` check reading "Deployment rate limited - retry in 24 hours" (`3a102836c`,
+`64ae59e9d`, `dfe38ef04` at @`vercel-ratelimit-row67.txt`, taken 19:11:28Z), and the merge's other two
+Vercel checks read `Deployment failed`. The limit is not new to this document - the same text is recorded
+against landings in rows well above this one - and these are deployment statuses rather than check-runs,
+which return exactly the eight CI legs, so they can neither turn this row's CI red nor be reported as a code
+failure. What the limit can do is keep a landing build from being served. If the alias still serves the
+step-63 build when the window closes, the open clause above stays open with its reason recorded: the probe
+waits for a build rather than a claim being made about one.
 The next candidate is the surface rather than the schema: `settled_by` is written today by whoever holds a
 DSN session, while the platform already knows how to authenticate an operator through the session boundary.
 An acknowledgement that binds the actor to the authenticated identity - one POST, the same refusal rules,
