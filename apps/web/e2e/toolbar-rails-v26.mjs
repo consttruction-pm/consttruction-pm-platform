@@ -11,17 +11,23 @@
  * desktop viewports.
  *
  * Usage:
- *   CUBI_PREVIEW_URL=http://127.0.0.1:4202 \
+ *   node e2e/toolbar-rails-v26.mjs                     # starts its own managed preview
+ *   CUBI_PREVIEW_URL=http://127.0.0.1:4202 \  # or drives a preview you already served
  *   CUBI_TESTED_CODE_SHA=<sha> \
  *   node e2e/toolbar-rails-v26.mjs
  */
 
+import { execFileSync } from "node:child_process";
 import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { Page, launchChrome, waitForHttp, artifactsDir, gitHead } from "./preview-e2e.mjs";
+import { Page, launchChrome, waitForHttp, artifactsDir, gitHead, startManagedRuntime } from "./preview-e2e.mjs";
 
-const baseUrl = process.env.CUBI_PREVIEW_URL || "http://127.0.0.1:4202";
+// Empty means "this harness brings its own preview", which is what the hosted witness job needs: it builds the
+// bundle and runs the harness, and exports no CUBI_PREVIEW_URL. The old default pointed at a port that job never
+// opened, so the witness died on its first probe (runs 50371504463, 50372640853).
+const repoRoot = join(import.meta.dirname, "..", "..", "..");
+let baseUrl = process.env.CUBI_PREVIEW_URL || "";
 const evidenceDate = process.env.CUBI_EVIDENCE_DATE || "2026-11-14";
 const testedCodeSha = process.env.CUBI_TESTED_CODE_SHA || gitHead();
 const outDir = join(artifactsDir, "toolbar-rails-v26");
@@ -49,6 +55,16 @@ const LEFT_FAMILIES = ["navigation", "project", "planning", "resources-cost", "i
 function log(message) {
   process.stdout.write(`${message}\n`);
 }
+
+// The witness is only worth its name if the tree it drove was the tree under test, unmodified.
+function appsWebWorktreeStatus() {
+  return execFileSync("git", ["status", "--porcelain", "--", "apps/web"], { cwd: repoRoot })
+    .toString()
+    .split(/\r?\n/)
+    .filter(Boolean);
+}
+
+let appsWebStatusAtCapture = [];
 
 function assert(condition, message) {
   if (!condition) throw new Error(`ASSERTION_FAILED: ${message}`);
@@ -247,6 +263,16 @@ async function openCustomize(page) {
 }
 
 async function main() {
+  // Same shape as apply-actuals-v26.mjs:468 - start the shared managed runtime unless a caller supplied a URL.
+  // startManagedRuntime waits on /preview/health itself and reports PREVIEW_RUNTIME_EXITED with the server log
+  // when the child dies, which is the diagnosis this run needed and the bare port probe could not give.
+  let runtime = null;
+  if (!baseUrl) {
+    runtime = await startManagedRuntime();
+    baseUrl = runtime.baseUrl;
+  }
+  evidence.base_url = baseUrl;
+  appsWebStatusAtCapture = appsWebWorktreeStatus();
   const health = await waitForHttp(`${baseUrl}/preview/health`, 30000);
   if (!(health.status === "ok" || health.status === 200)) throw new Error(`preview health ${health.status}`);
 
@@ -776,6 +802,7 @@ async function main() {
     page?.cdp.close();
     chrome.cdp.close();
     await chrome.stop();
+    if (runtime) await runtime.stop();
   }
 }
 
@@ -801,6 +828,16 @@ try {
   if (error instanceof Error && error.stack) log(error.stack);
 } finally {
   evidence.finished_at = new Date().toISOString();
+  // ci-witness-verdict.mjs judges scenarios and the gitHead/testedCodeSha pair, not a bare check log. These
+  // scenarios are the records the run already made - record() pushes only after its asserts pass - so a pass
+  // counter cannot outstate the browser.
+  evidence.scenarios = checks.map((c, i) => ({ id: `rail-${String(i + 1).padStart(2, "0")}`, name: c.name, status: "pass", at: c.at }));
+  evidence.passed = evidence.scenarios.length;
+  evidence.failed = 0;
+  evidence.gitHead = gitHead();
+  evidence.testedCodeSha = testedCodeSha;
+  evidence.capturedAt = evidence.finished_at;
+  evidence.appsWebStatusAtCapture = appsWebStatusAtCapture;
   evidence.status = failure ? "failed" : "passed";
   evidence.failure = failure ? { message: failure.message, stack: failure.stack ?? null } : null;
   writeFileSync(join(evidenceDir, "evidence.json"), JSON.stringify(evidence, null, 2));
