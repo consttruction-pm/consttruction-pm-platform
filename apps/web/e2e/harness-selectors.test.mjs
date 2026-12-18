@@ -364,3 +364,97 @@ test("the command contract scan fires on the payload mistake it exists to catch"
   }
 });
 
+
+/**
+ * A template that opens an immediately-invoked arrow has to close it. `Runtime.evaluate` with
+ * `returnByValue: true` hands an un-invoked arrow back as a function object: it is truthy, it interpolates as
+ * "[object Object]", and the query the harness meant to ask never runs. Witness run 50348532749 found this in
+ * `apply-actuals-v26.mjs`'s `tickRow`, where every row read came back as `[object Object]` against `wanted
+ * false`, and the same census turned up one more in `publish-layouts-v26.mjs`. Both are fixed; this test is what
+ * keeps the class from coming back silently, because nothing else in CI ever parses these files.
+ *
+ * Only single-expression calls are judged: the scan walks the template literal with `${}` nesting, nested
+ * backticks and escapes honoured, and skips an expression it cannot read to the end. `waitFor` is left to its
+ * own unit - five sites there pass an un-invoked arrow today, which makes the wait vacuous rather than wrong,
+ * and they are listed in the CB-41 close-out instead of being edited from under their owners.
+ */
+function readTemplateLiteral(source, at) {
+  let out = "";
+  let depth = 0;
+  let i = at;
+  while (i < source.length) {
+    const c = source[i];
+    if (c === "\\") { out += source[i] + source[i + 1]; i += 2; continue; }
+    if (depth === 0 && c === "`") return { text: out, end: i };
+    if (c === "$" && source[i + 1] === "{") { depth += 1; out += c; i += 1; continue; }
+    if (depth > 0) {
+      if (c === "}") depth -= 1;
+      else if (c === "`") {
+        const inner = readTemplateLiteral(source, i + 1);
+        if (inner.text === null) return { text: null, end: i };
+        out += "`" + inner.text + "`";
+        i = inner.end + 1;
+        continue;
+      }
+    }
+    out += c;
+    i += 1;
+  }
+  return { text: null, end: i };
+}
+
+function uninvokedEvaluateIifes(source) {
+  const found = [];
+  for (const call of [".evaluate(`"]) {
+    let from = 0;
+    while (from < source.length) {
+      const at = source.indexOf(call, from);
+      if (at < 0) break;
+      from = at + call.length;
+      const read = readTemplateLiteral(source, at + call.length);
+      if (read.text === null) continue;
+      from = read.end + 1;
+      const expression = read.text.trim();
+      if (!expression.startsWith("(() =>") && !expression.startsWith("(()=>")) continue;
+      if (expression.endsWith(")()")) continue;
+      found.push({ line: source.slice(0, at + call.length).split("\n").length, expression });
+    }
+  }
+  return found;
+}
+
+test("no witness harness asks page.evaluate for an arrow it never calls", () => {
+  const e2e = join(webRoot, "e2e");
+  const offenders = [];
+  // *.test.mjs is skipped because this very file carries the bug shape inside string literals on purpose; the
+  // census is over the harnesses the witness runs, and no harness in this directory is a test file.
+  for (const entry of readdirSync(e2e).filter((name) => name.endsWith(".mjs") && !name.endsWith(".test.mjs")).sort()) {
+    offenders.push(...uninvokedEvaluateIifes(readFileSync(join(e2e, entry), "utf8").replace(/\r\n/g, "\n"))
+      .map((hit) => `${entry}:${hit.line}`));
+  }
+  if (offenders.length !== 0) {
+    throw new Error(`un-invoked IIFE passed to page.evaluate: ${offenders.join(", ")}`);
+  }
+});
+
+test("the un-invoked scan is not vacuous: it reads the bug it was written for", () => {
+  const broken = 'const after = await page.evaluate(`(() => document.querySelector(sel)?.checked ?? null)`);\n';
+  const fixed = 'const after = await page.evaluate(`(() => document.querySelector(sel)?.checked ?? null)()`);\n';
+  // Copied from edit-find-v26.mjs:305, the real nesting case: an interpolated backtick string sitting inside the
+  // ${} of the outer template. A scanner that treats the first backtick after querySelector( as the end of the
+  // call reads a truncated expression here and reports a bug that is not there.
+  const nested = 'await page.evaluate(`(() => { document.querySelector(${JSON.stringify(`${DIALOG} [data-find-action="close"]`)})?.click(); })()`);\n';
+  const nestedBroken = 'await page.evaluate(`(() => { document.querySelector(${JSON.stringify(`${TRACKING_DIALOG} [data-publish-sort-direction]`)})?.textContent.trim() ?? null)`);\n';
+  if (uninvokedEvaluateIifes(broken).length !== 1) {
+    throw new Error("the bug shape must be found by the scan");
+  }
+  if (uninvokedEvaluateIifes(fixed).length !== 0) {
+    throw new Error("the invoked shape must read clean");
+  }
+  if (uninvokedEvaluateIifes(nested).length !== 0) {
+    throw new Error("a nested template inside the call must not be mistaken for an un-invoked IIFE");
+  }
+  if (uninvokedEvaluateIifes(nestedBroken).length !== 1) {
+    throw new Error("nesting must not hide the bug either");
+  }
+});

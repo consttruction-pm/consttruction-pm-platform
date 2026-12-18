@@ -341,7 +341,9 @@ async function tickRow(page, projectId, wanted) {
     await sleep(300);
   }
   assert(before !== "missing", `no checkbox row for ${projectId}`);
-  const after = await page.evaluate(`(() => document.querySelector(${JSON.stringify(target)})?.checked ?? null)`);
+  // The call has to be invoked: Runtime.evaluate hands an un-invoked arrow back as a function object, which is
+  // truthy, stringifies as "[object Object]" and made this check fail for every project the loop touched.
+  const after = await page.evaluate(`(() => document.querySelector(${JSON.stringify(target)})?.checked ?? null)()`);
   assert(after === wanted, `${projectId} checkbox is ${after}, wanted ${wanted}`);
 }
 
@@ -997,7 +999,7 @@ async function main() {
 
     await scenario("15", "closing the window leaves no second instance, and reopening re-reads from the server", async () => {
       await closeWindow(page);
-      const gone = await page.evaluate(`(() => document.querySelectorAll("dialog[data-apply-actuals-dialog]").length)`);
+      const gone = await page.evaluate(`(() => document.querySelectorAll("dialog[data-apply-actuals-dialog]").length)()`);
       assert(gone === 0, `a closed window must be removed from the DOM, found ${gone}`);
       const route = await openWindow(page);
       const fresh = await settle(page, (state) => state.projects.length > 0);
