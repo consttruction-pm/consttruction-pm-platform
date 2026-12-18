@@ -12,6 +12,7 @@ import {
   type AccountPasswordEntry,
   type AccountPasswordPanelSnapshot,
 } from "./account-password.js";
+import { isAutoReorgWindow } from "./workspace-auto-reorg.js";
 import type { CalendarFactorSet } from "./workspace-calendars.js";
 import type { WorkspaceTheme } from "./workspace-theme.js";
 import { renderTitleBar, type ChromeLayoutState, type ChromeProjectContext } from "./workspace-chrome.js";
@@ -273,6 +274,11 @@ export type DesktopCommand =
   // command moves that pane to its Codes tab instead of staying permanently
   // greyed over a placeholder target.
   | "tools.activity-codes"
+  // Help v26 Ch.11 "Reorganizing window data automatically" (engineering pages.txt:24287-24303, printed
+  // page 26 of 31) with its <Shift>+<F12> chord (:2263) and its Tools toolbar button (:24323, button row
+  // :5823-5841). One command carries both directions of the switch; Help keeps the row's own name in both
+  // states and shows the state as a square outline around the icon (:24329-24330).
+  | "tools.auto-reorg"
   | "admin.language"
   | "admin.calendar"
   | "admin.dictionaries"
@@ -491,6 +497,12 @@ export type DesktopShellState = {
   hiddenToolbarGroups?: readonly WorkspaceToolbarGroup[];
   /** Gantt pane visibility, used for the toolbar's pressed state. */
   ganttVisible?: boolean;
+  /**
+   * Windows whose Auto-Reorganization the operator switched off (engineering pages.txt:24291-24295). The
+   * list is memory-only by design: Help switches the feature back on when the project closes or the user
+   * logs out, so nothing here may survive a reload.
+   */
+  autoReorgDisabled?: readonly string[];
   /** Windows carrying unsaved edits, used for the tab indicator and close guard. */
   dirtyWindows?: readonly WorkspaceMenuKey[];
   /** Persisted activity rows and WBS nodes, used by the live filter preview. */
@@ -782,7 +794,10 @@ const REASONS = {
   // surface may still claim leveling is unavailable. The entry stays only because the seven
   // translation catalogs carry its strings; nothing in the shell renders it.
   leveling: { en: "Resource leveling is not available in this workspace yet", fa: "تسطیح منابع هنوز در این محیط کار در دسترس نیست" },
-  autoReorg: { en: "Automatic WBS reorganization is not available in this workspace yet", fa: "بازآرایی خودکار ساختار شکست هنوز در این محیط کار در دسترس نیست" },
+  // TOOLS-002 shipped the switch, so the retired "no automatic reorganization exists" reason is gone.
+  // What remains is the honest scope sentence: the command holds the order of a window whose rows CUBI
+  // reorganizes, and Help names the Activities and Projects windows as its example (:24288-24289).
+  autoReorgWindow: { en: "CUBI organizes the Activities and Projects windows; this window has no automatic reorganization to disable", fa: "CUBI ردیف‌های پنجره‌های فعالیت‌ها و پروژه‌ها را بازآرایی می‌کند؛ این پنجره بازآرایی خودکاری برای غیرفعال‌کردن ندارد" },
   fillDown: { en: "Fill Down needs editable table cells; CUBI edits each activity in Activity Details", fa: "پرکردن به پایین به سلول‌های ویرایش‌پذیر نیاز دارد؛ CUBI هر فعالیت را در جزئیات فعالیت ویرایش می‌کند" },
   // CB-32: this row used to describe dissolving a WBS band, which is not Help's command
   // (Help's Dissolve deletes an activity and rejoins its links, pages.txt:2920-2926). The
@@ -987,6 +1002,10 @@ const ITEM_ACCESS_KEYS: Record<string, string> = {
   // Help's hot-key page binds Alt-T, G to Tools > Global Change; the letter sits under the
   // Tools parent, so it does not clash with the Reports flyout's own 'g' child.
   "tools.global-change": "g", // Help: Alt+T, G
+  // Help's hot-key page gives Tools > Disable Auto-Reorganization a chord (<Shift>+<F12>,
+  // engineering pages.txt:2263) but no Alt letter, and the toolbar table names Shift+F2 for the same row
+  // (:5823), so the letter is CUBI's own. 'd' is the row's first letter and unused at this popup level.
+  "tools.auto-reorg": "d", // CUBI: Help leaves the Tools letter free for this row
   "tools.check-schedule": "h", // CUBI: Help's hot-key table lists no Tools letter for Check Schedule; 'c' belongs to Backup, and CUBI's Help row sits on 'k'
   "tools.forms": "f", // CUBI
   "tools.search": "e", // CUBI: Help reserves 's' for Schedule
@@ -1068,6 +1087,13 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
   // Show on Top / Show on Bottom only address the Activities window layout.
   const layoutScopeOk = state.activeWindow === "schedule";
   const layoutScopeReason = layoutScopeOk ? undefined : unavailable(REASONS.activitiesWindow, locale);
+  // Tools > Disable Auto-Reorganization holds the painted order of the active window still, and CUBI
+  // organizes rows in the two windows Help names as its example (engineering pages.txt:24288-24289):
+  // Activities and Projects. Elsewhere the row states that there is no automatic reorganization to disable,
+  // because Help scopes the setting to main windows whose data it reorganizes (:24302-24303).
+  const autoReorgInScope = isAutoReorgWindow(state.activeWindow);
+  const autoReorgOff = autoReorgInScope && (state.autoReorgDisabled ?? []).includes(state.activeWindow);
+  const autoReorgReason = autoReorgInScope ? undefined : unavailable(REASONS.autoReorgWindow, locale);
   const windowShortcut = (key: WorkspaceMenuKey): string | undefined => {
     const index = state.openWindows.indexOf(key);
     return index >= 0 && index < 9 ? `Alt+${index + 1}` : undefined;
@@ -1696,6 +1722,21 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
         // without project.run_global_change sees the writes disabled with that privilege
         // named, so this row opens for everyone the way chunk 482 describes.
         { id: "tools.global-change", label: { en: "Global Change…", fa: "تغییر سراسری…" }, command: "tools.global-change" },
+        // Help v26 Ch.11: "You can disable this feature temporarily per view (Tools, Disable
+        // Auto-Reorganization)" (engineering pages.txt:24291) and "With any window active, choose Tools,
+        // Disable Auto-Reorganization" (:24321). The label stays Help's wording in both states: "By default,
+        // Disable Auto-Reorganization is turned off" and "A square outline surrounding the icon on the menu
+        // or in the toolbar indicates that Auto-Reorganization is currently disabled" (:24327-24330), so the
+        // row is a checked switch rather than a renamed action, and it carries no ellipsis because it opens
+        // no dialog.
+        {
+          id: "tools.auto-reorg",
+          label: { en: "Disable Auto-Reorganization", fa: "غیرفعال‌کردن بازآرایی خودکار" },
+          command: "tools.auto-reorg",
+          shortcut: "Shift+F12",
+          checked: autoReorgOff,
+          disabledReason: autoReorgReason,
+        },
         // Help v26 printed p.103 of 187 names this row's own dialog: "Use the Monitor Thresholds
         // dialog box to monitor all of the open project's thresholds at once" (pages.txt:33364-33366).
         // Opening the Thresholds register instead was a stand-in: the register edits definitions, the
@@ -1829,6 +1870,10 @@ export function getDesktopToolbar(state: DesktopShellState): DesktopToolbarItem[
     ?? (caps.hasSelectedActivity ? undefined : why(REASONS.noSelection));
   const pasteReason = writeReason
     ?? (caps.hasClipboard ? undefined : why(REASONS.clipboard));
+  // The Tools toolbar's auto-reorganization button mirrors the Tools menu row: pressed while the active
+  // window is switched off, and absent from the rail in the windows CUBI does not reorganize.
+  const autoReorgInScope = isAutoReorgWindow(state.activeWindow);
+  const autoReorgOff = autoReorgInScope && (state.autoReorgDisabled ?? []).includes(state.activeWindow);
   const items: DesktopToolbarItem[] = [
     // Standard: file and session commands that apply to the whole workspace.
     { id: "toolbar.new", label: { en: "New", fa: "جدید" }, title: { en: "New project", fa: "پروژهٔ جدید" }, window: "project", shortcut: "Ctrl+N", icon: "plus", group: "workspace" },
@@ -1915,6 +1960,23 @@ export function getDesktopToolbar(state: DesktopShellState): DesktopToolbarItem[
     { id: "toolbar.print-preview", label: { en: "Print Preview", fa: "پیش‌نمایش چاپ" }, title: { en: "Print the current view", fa: "چاپ نمای جاری" }, command: "file.print", icon: "print", group: "reports", windows: ["reports", "documents", "tracking"] },
 
     { id: "toolbar.language", label: { en: "Language", fa: "زبان" }, title: { en: "Switch language", fa: "تغییر زبان" }, command: "admin.language", icon: "language", group: "tools" },
+    // Help v26 Ch.11 gives the same switch as a Tools toolbar button ("Click [icon] on the Tools
+    // toolbar", engineering pages.txt:24323, and the button row in the Tools toolbar table at :5817-5830).
+    // The pressed state is Help's square outline: "A square outline surrounding the icon on the menu or in
+    // the toolbar indicates that Auto-Reorganization is currently disabled" (:24329-24330).
+    {
+      id: "toolbar.auto-reorg",
+      label: { en: "Auto-Reorganization", fa: "بازآرایی خودکار" },
+      title: autoReorgOff
+        ? { en: "Auto-Reorganization is currently disabled; click to reorganize this window again", fa: "بازآرایی خودکار اکنون غیرفعال است؛ برای بازآرایی دوبارهٔ این پنجره کلیک کنید" }
+        : { en: "Disable automatic reorganization of rows in this window", fa: "غیرفعال‌کردن بازآرایی خودکار ردیف‌ها در این پنجره" },
+      command: "tools.auto-reorg",
+      shortcut: "Shift+F12",
+      active: autoReorgOff,
+      icon: "holdOrder",
+      group: "tools",
+      windows: ["schedule", "project"],
+    },
   ];
   return items.filter((item) => !item.windows || item.windows.includes(state.activeWindow));
 }
@@ -2140,6 +2202,12 @@ const DESKTOP_SHORTCUTS: readonly DesktopShortcut[] = [
   // chord Help documents, and since CB-16 shipped the dialog that chord has a real target
   // (the earlier "leveling is not available yet" reason is gone with the row).
   { id: "shortcut.leveling", label: { en: "Level Resources", fa: "ترازبندی منابع" }, keys: "Shift+F9", chord: { key: "F9", shift: true }, command: "dialog.level-resources", requires: { test: (caps) => caps.hasActivities, reason: REASONS.noActivities } },
+  // Help's Tools menu key table binds <Shift>+<F12> to Disable Auto-Reorganization (engineering
+  // pages.txt:2263), which is the chord ENG-KEY-K134 measures. The Tools toolbar table names Shift+F2 for
+  // the same command at :5826, and Shift+F2 appears nowhere else in the corpus; the keyboard table is the
+  // shortcut register CUBI audits, so F12 carries the chord and the toolbar table's F2 stays unbound as a
+  // documented divergence in help-toolbar-parity.tsv rather than binding one command to two keys.
+  { id: "shortcut.auto-reorg", label: { en: "Disable Auto-Reorganization", fa: "غیرفعال‌کردن بازآرایی خودکار" }, keys: "Shift+F12", chord: { key: "F12", shift: true }, command: "tools.auto-reorg" },
   { id: "shortcut.commit", label: { en: "Commit changes", fa: "ثبت تغییرات" }, keys: "F10", chord: { key: "F10" }, unavailable: REASONS.commit },
   { id: "shortcut.expand-all", label: { en: "Expand all WBS bands", fa: "بازکردن همهٔ باندهای WBS" }, keys: "Ctrl+Num +", chord: { code: "NumpadAdd", ctrlOrMeta: true }, command: "view.expand-all", requires: { test: (caps) => caps.hasWbs && caps.groupByWbs, reason: REASONS.noWbsGroup } },
   { id: "shortcut.collapse-all", label: { en: "Collapse all WBS bands", fa: "بستن همهٔ باندهای WBS" }, keys: "Ctrl+Num -", chord: { code: "NumpadSubtract", ctrlOrMeta: true }, command: "view.collapse-all", requires: { test: (caps) => caps.hasWbs && caps.groupByWbs, reason: REASONS.noWbsGroup } },

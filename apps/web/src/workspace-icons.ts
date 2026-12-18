@@ -58,6 +58,8 @@ export const WORKSPACE_ICON_NAMES = [
   "group",
   "help",
   "home",
+  // Tools > Disable Auto-Reorganization: the held-row glyph the switch shows.
+  "holdOrder",
   "import",
   "issues",
   "language",
@@ -170,6 +172,8 @@ const PATHS: Record<WorkspaceIconName, string> = {
   group: "M2 3h4v4H2z M8 3h6 M8 5.5h5 M2 9h4v4H2z M8 9h6 M8 11.5h4",
   help: "M8 2a6 6 0 1 0 0 12A6 6 0 0 0 8 2z M6.3 6a1.8 1.8 0 1 1 2.2 2.4c-.4.2-.5.6-.5 1.1 M8 11.6v.2",
   home: "M2 7l6-5 6 5 M4 6v7h8V6 M6.5 13V9h3v4",
+  // A box of rows with a rail down the left: the order the switch holds still.
+  holdOrder: "M2 2h12v12H2z M5 5h6 M5 8h6 M5 11h6 M3.5 3.5v9",
   import: "M8 10V2 M5 7l3 3 3-3 M3 10v3h10v-3",
   // Issue: a circular alert, never the risk triangle or the generic warning.
   issues: "M8 2a6 6 0 1 0 0 12A6 6 0 0 0 8 2z M8 4.6v3.9 M8 11.2v.2",
