@@ -440,9 +440,18 @@ before the unit could land.
   7 skipped** across the five files (every skip the same DSN guard) and **45 passed** for the checker
   composition, dialect and store files.
   `tests/integration/test_postgres_project_checker_live.py` (3 legs) is selected by path in the
-  `PostgreSQL Integration` job, where a real server answers it. One translator defect found and fixed
-  while writing these: `SELECT (…) || '…'` cast the leading keyword instead of the parenthesised
-  subquery.
+  `PostgreSQL Integration` job, where a real server answers it. Two defects came out of writing this
+  half, one in the translation and one in the shipped code. `SELECT (…) || '…'` cast the leading keyword
+  instead of the parenthesised subquery. Then, on the second CI boot (`f45be1476`, where the register
+  converged and all 20 runnable rules planned), leg 3 reached `build_report` and died in
+  `_activity_count`: the scanned-activity count is the one statement the run builds inline rather than as
+  a mapped rule, and it kept SQLite's `?` markers, which psycopg reads as a query with *no* placeholders —
+  `psycopg.ProgrammingError: the query has 0 placeholders but 3 parameters were passed`. That is the
+  deployed 500 on every `compliance.run_checks` call, with the register present and correct, and nothing
+  short of a real server could have shown it: the statement is valid SQLite and the fake-engine tests
+  translate binds rather than parsing them. `264419efe` threads the run's own engine decision into that
+  statement and pins it twice — offline in `tests/test_project_checker_dialect.py`, on the server in
+  leg 3 (`activities_scanned == 1` over the seeded pair).
 - Acceptance boundary, enforced rather than narrated: only the mapped rule set
   (`cubi-project-checker.v1`, 22 checks over the business-rule, foreign-key and
   unique-key groups) runs. A request naming DCMA 14-point, PMBOK or ISO-19650 /
