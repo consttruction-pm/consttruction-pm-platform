@@ -1,0 +1,64 @@
+MUTATION CONTROL — the flyout retry removed from the shipped harness
+run 2026-12-18T17:52:59Z on node v26.10.0
+head 67c2d3edc32038502c17d85f1d45e956f3f68079
+harness blob bba86f7d695e2ab945463f13e9f02e9eb76e75d4
+plant: the single anchor `{ maxDispatches = 3, probeBudgetMs = 2000 }` rewritten to `= 1` (count asserted == 1)
+blob clean bba86f7d6 -> mutated 1e0e3822e -> restored bba86f7d6 (byte-identical restore: True)
+
+--- the mutated run (TAP lines) ---
+ok 1 - an already-open flyout needs no dispatched click, and records that
+ok 2 - the first click opens it: one dispatch, one click
+not ok 3 - a click swallowed by the post-create render is re-dispatched (the CI red this unit cures)
+not ok 4 - two swallowed clicks still land inside three dispatches
+ok 5 - MUTANT: with the old single dispatch the same page goes red, so the retry is the cure
+not ok 6 - a flyout that never opens goes red on the shipped label, after three real dispatches
+ok 7 - no flyout element at all: the step goes red rather than waiting forever
+ok 8 - no toggle control: nothing is clicked, and the step still goes red
+ok 9 - flyout opens but the menu control is never painted: a named miss, not a TypeError on null
+ok 10 - control clicked but the surface never becomes current: the shipped surface label fires
+ok 11 - the fake host covers every selector the driver asks the document for
+not ok 12 - the shipped harness carries the retry, the export, and the telemetry in both records
+ok 13 - NEGATIVE CONTROL: the same scanner convicts the retired step it replaced
+not ok 14 - NEGATIVE CONTROL: patience and a single dispatch are both read as regressions
+# tests 14
+# pass 9
+# fail 5
+# skipped 0
+
+--- the restored run (TAP lines) ---
+ok 1 - an already-open flyout needs no dispatched click, and records that
+ok 2 - the first click opens it: one dispatch, one click
+ok 3 - a click swallowed by the post-create render is re-dispatched (the CI red this unit cures)
+ok 4 - two swallowed clicks still land inside three dispatches
+ok 5 - MUTANT: with the old single dispatch the same page goes red, so the retry is the cure
+ok 6 - a flyout that never opens goes red on the shipped label, after three real dispatches
+ok 7 - no flyout element at all: the step goes red rather than waiting forever
+ok 8 - no toggle control: nothing is clicked, and the step still goes red
+ok 9 - flyout opens but the menu control is never painted: a named miss, not a TypeError on null
+ok 10 - control clicked but the surface never becomes current: the shipped surface label fires
+ok 11 - the fake host covers every selector the driver asks the document for
+ok 12 - the shipped harness carries the retry, the export, and the telemetry in both records
+ok 13 - NEGATIVE CONTROL: the same scanner convicts the retired step it replaced
+ok 14 - NEGATIVE CONTROL: patience and a single dispatch are both read as regressions
+# tests 14
+# pass 14
+# fail 0
+# skipped 0
+
+red tests with the retry removed: 5
+
+provenance added by build-sc35-records.py, from the tree rather than from the author:
+  the plant rewrote harness blob bba86f7d6, which is the blob this head ships (HEAD blob bba86f7d6 matches)
+  the suite it drove is blob c82ea1606 (`git hash-object`, the blob the commit stores).
+  restore claimed byte-identical: True; red tests: 5.
+  the reds are the retry-dependent cases, named in the mutated run above. The file's own MUTANT
+  case is not among them: it passes `maxDispatches: 1` explicitly and expects the timeout, so it
+  stays green when the default is one. The conviction therefore comes from behaviour, not prose.
+  red test titles as measured (truncated to 70 characters each):
+    a click swallowed by the post-create render is re-dispatched (the CI r;
+    two swallowed clicks still land inside three dispatches;
+    a flyout that never opens goes red on the shipped label, after three r;
+    the shipped harness carries the retry, the export, and the telemetry i;
+    NEGATIVE CONTROL: patience and a single dispatch are both read as regr;
+
+VERDICT: MUTANT CONVICTED AND TREE RESTORED

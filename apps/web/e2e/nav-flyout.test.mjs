@@ -24,13 +24,17 @@
  * the retired one-step text as well, which it must convict — a scan that finds nothing anywhere is vacuous.
  *
  * One method note, because it cost a silent verdict: this file does not patch `process.stdout.write` to read the
- * harness's diagnostic line. Measured on Node v26.10.0, a test that replaces the stream writer and restores the
- * reference it captured makes `node --test` drop the *preceding* top-level test from the report — 13 tests
- * declared, `1..12` planned, all green, and nothing says a verdict went missing (a copy using `mock.method` fails
- * at the file level instead). The retry is a harness file shared with other legs, so an instrument that can eat a
- * neighbour is worse than the red it explains. The swallowed-click count is therefore asserted on the returned
- * `dispatches` record — the same value the log line interpolates — and the wording of the line is asserted
- * against the shipped source by the scanner below.
+ * harness's diagnostic line. In this file's shape, on Node v26.10.0, a test that replaces the stream writer and
+ * restores the reference it captured made `node --test` drop the *preceding* top-level test from the report — 13
+ * tests declared, `1..12` planned, all green, and nothing says a verdict went missing; a copy using `mock.method`
+ * fails at the file level instead. Four variants of this file each lost one verdict while staying green, and the
+ * same file with the interception removed reported all thirteen (`docs/workspace/evidence/sc35-flyout-retry-2026-12-18/
+ * node26-verdict-drop.txt` records the measured table). A three-test file that intercepts the writer *without*
+ * importing the harness does not reproduce it, so the mechanism is not isolated here and no claim is made about
+ * when it happens — only that it happened, and that an instrument which can eat a neighbour is worse than the red
+ * it explains, in a harness file shared with other legs. The swallowed-click count is therefore asserted on the
+ * returned `dispatches` record — the same value the log line interpolates — and the wording of the line is
+ * asserted against the shipped source by the scanner below.
  */
 import { readFileSync } from "node:fs";
 import { join, dirname } from "node:path";
