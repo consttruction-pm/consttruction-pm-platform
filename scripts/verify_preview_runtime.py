@@ -13,9 +13,12 @@ without depending on a browser.
 Examples::
 
     python scripts/verify_preview_runtime.py \
-        --base-url https://cubi-web-preview.vercel.app \
+        --base-url https://cubi-web-preview-git-main-foroughichamshir-7811.vercel.app \
         --email you@example.com --password-stdin \
         --project-id your-project --out preview-evidence.json
+
+The ``--base-url`` above is the one official CUBI Preview entry recorded in
+``docs/standards/CUBI_PAGE_BY_PAGE_DESIGN_AND_ACCEPTANCE.md`` section 1.
 
 Exit code 0 means every required check passed. A ``BLOCKED`` check (missing
 configuration, provider not enabled) is recorded and does not fail the run, but
