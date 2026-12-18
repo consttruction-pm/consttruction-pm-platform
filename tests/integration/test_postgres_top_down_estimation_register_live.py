@@ -1,4 +1,4 @@
-"""Migration step 64's top-down register on a live PostgreSQL server (TOOLS-006).
+"""Migration step 65's top-down register on a live PostgreSQL server (TOOLS-006).
 
 ``tests/test_top_down_estimation_persistence.py`` pins the register's decisions offline (which step
 emits which relation, that the columns match the writer, that a weight refuses a non-positive share)
@@ -11,7 +11,7 @@ boot.
 
 That matters here more than in a read-only window: Ch.11's procedure ("you must first assign
 estimation weights to WBS elements and activities", printed "Page 27 of 31") stores numbers that a
-later Apply reads back. If step 64 had created no relation on the deployment, the window would still
+later Apply reads back. If step 65 had created no relation on the deployment, the window would still
 list the WBS -- ``row()`` reads the master repositories -- and then answer every Apply with an
 empty weight set, which is a wrong estimate rather than a refusal.
 

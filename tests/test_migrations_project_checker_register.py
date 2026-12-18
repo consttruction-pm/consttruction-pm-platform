@@ -183,12 +183,14 @@ def test_the_hardening_is_the_step_not_only_the_store() -> None:
     assert "cubi_block_direct_api_clients" in "\n".join(statements)
 
 
-def test_the_step_holds_the_tail_of_a_contiguous_registry() -> None:
+def test_the_step_holds_its_slot_behind_the_drift_settlement_register() -> None:
     step = _step_by_name(_STEP_NAME)
     assert step.version == _STEP_VERSION
     assert step.run is _initialize_project_checker_register
     assert step.revision == 1
-    assert PRODUCTION_STEPS[-1].version == _STEP_VERSION + 1
+    # Step 64 (the drift-settlement register) was appended behind this one under rule 2, so the tail
+    # claim moves to that step while this one keeps its own slot.
+    assert PRODUCTION_STEPS[-1].version == _STEP_VERSION + 2
     assert PRODUCTION_STEPS[-1].name == "top-down-estimation-register"
     assert PRODUCTION_STEPS[_STEP_VERSION - 1].name == _STEP_NAME
     # The registers it follows, each appended under rule 2 rather than as a revision bump on a recorded
@@ -208,8 +210,18 @@ def test_a_database_recorded_through_step_62_applies_the_register_once() -> None
 
     report = apply_migrations(connection)  # type: ignore[arg-type]
 
-    assert [step["version"] for step in report.applied] == [_STEP_VERSION, _STEP_VERSION + 1]
-    assert [step["name"] for step in report.applied] == [_STEP_NAME, "top-down-estimation-register"]
+    # The drift-settlement register arrives on the same boot, so the ledger records both; the claim
+    # this test carries is that the checker register appears once, ahead of it.
+    assert [step["version"] for step in report.applied] == [
+        _STEP_VERSION,
+        _STEP_VERSION + 1,
+        _STEP_VERSION + 2,
+    ]
+    assert [step["name"] for step in report.applied] == [
+        _STEP_NAME,
+        "drift-settlement-register",
+        "top-down-estimation-register",
+    ]
     assert not report.failed, [entry["signature"] for entry in report.failed]
     assert report.drift is None, report.drift
     assert report.ledger_version == len(PRODUCTION_STEPS)

@@ -164,9 +164,10 @@ def test_the_step_holds_the_tail_of_a_contiguous_registry() -> None:
     assert step.version == _STEP_VERSION
     assert step.run is _initialize_procurement_register
     assert step.revision == 1
-    # Step 63 (the Project Checker register) and 64 (the top-down estimation register) was appended behind this one under rule 2, so the tail
-    # claim moves to the new step while this one keeps its own slot.
-    assert PRODUCTION_STEPS[-1].version == _STEP_VERSION + 2
+    # Steps 63 (the Project Checker register) and 64 (the drift-settlement register) and 65 (the top-down estimation register) were appended
+    # behind this one under rule 2, so the tail claim moves to the new step while this one keeps its
+    # own slot.
+    assert PRODUCTION_STEPS[-1].version == _STEP_VERSION + 3
     assert PRODUCTION_STEPS[-1].name == "top-down-estimation-register"
     assert PRODUCTION_STEPS[_STEP_VERSION - 1].name == _STEP_NAME
     # The registers it follows, appended under rule 2 rather than as a revision bump on a recorded
@@ -185,11 +186,18 @@ def test_a_database_recorded_through_step_61_applies_the_register_once() -> None
 
     report = apply_migrations(connection)  # type: ignore[arg-type]
 
-    # The Project Checker register and the top-down estimation register arrive on the same boot, so the ledger records all three.
-    assert [step["version"] for step in report.applied] == [_STEP_VERSION, _STEP_VERSION + 1, _STEP_VERSION + 2]
+    # The Project Checker and drift-settlement registers arrive on the same boot, so the ledger records all
+    # three.
+    assert [step["version"] for step in report.applied] == [
+        _STEP_VERSION,
+        _STEP_VERSION + 1,
+        _STEP_VERSION + 2,
+        _STEP_VERSION + 3,
+    ]
     assert [step["name"] for step in report.applied] == [
         _STEP_NAME,
         "project-checker-register",
+        "drift-settlement-register",
         "top-down-estimation-register",
     ]
     assert not report.failed, [entry["signature"] for entry in report.failed]

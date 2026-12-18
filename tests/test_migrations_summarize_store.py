@@ -239,7 +239,7 @@ def test_a_planted_breakage_trips_every_comparator_above() -> None:
 
 def test_a_database_recorded_through_the_previous_step_applies_the_store_registers_first() -> None:
     # This is the deployed ledger: every step through 54 recorded. Steps 56 (the summarization-
-    # periods cell) then 57 (the summary register), 58 (the baseline current-project source) and 59 (the summary baseline register), 60 (the field-operation register) and 61 (the change-claim register) and 62 (the procurement register) and 63 (the Project Checker register) and 64 (the top-down estimation register) were appended behind this one, so a boot from
+    # periods cell) then 57 (the summary register), 58 (the baseline current-project source) and 59 (the summary baseline register), 60 (the field-operation register) and 61 (the change-claim register) and 62 (the procurement register) and 63 (the Project Checker register) and 64 (the drift-settlement register) and 65 (the top-down estimation register) were appended behind this one, so a boot from
     # that state applies the store registers first and the two steps that follow, in version
     # order. Renamed from ..._applies_exactly_55.
     connection = _LedgerConnection(_recorded(_STEP_VERSION - 1))
@@ -257,6 +257,7 @@ def test_a_database_recorded_through_the_previous_step_applies_the_store_registe
         62,
         63,
         64,
+        65,
     ]
     assert [step["name"] for step in report.applied] == [
         _STEP_NAME,
@@ -268,6 +269,7 @@ def test_a_database_recorded_through_the_previous_step_applies_the_store_registe
         "change-claim-register",
         "procurement-register",
         "project-checker-register",
+        "drift-settlement-register",
         "top-down-estimation-register",
     ]
     assert report.failed == ()

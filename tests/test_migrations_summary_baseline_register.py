@@ -259,6 +259,7 @@ def test_the_step_holds_the_tail_of_a_contiguous_registry() -> None:
         "change-claim-register",
         "procurement-register",
         "project-checker-register",
+        "drift-settlement-register",
         "top-down-estimation-register",
     ]
     assert [entry.version for entry in PRODUCTION_STEPS] == list(
@@ -279,6 +280,7 @@ def test_a_database_recorded_through_the_widening_applies_only_this_register() -
         62,
         63,
         64,
+        65,
     ]
     assert [step["name"] for step in report.applied] == [
         _STEP_NAME,
@@ -286,6 +288,7 @@ def test_a_database_recorded_through_the_widening_applies_only_this_register() -
         "change-claim-register",
         "procurement-register",
         "project-checker-register",
+        "drift-settlement-register",
         "top-down-estimation-register",
     ]
     assert not report.failed, [entry["signature"] for entry in report.failed]
@@ -371,15 +374,24 @@ def test_a_deployment_without_the_baseline_register_starts_answering_a_baseline_
 
         report = apply_migrations(connection)
 
-        # Steps 60 to 63 follow this register, so a boot rolled back to this version replays all
-        # four; the claim stays specific about which step emitted which relation.
-        assert [step["version"] for step in report.applied] == [_STEP_VERSION, 60, 61, 62, 63, 64]
+        # Steps 60 to 65 follow this register, so a boot rolled back to this version replays all
+        # five; the claim stays specific about which step emitted which relation.
+        assert [step["version"] for step in report.applied] == [
+            _STEP_VERSION,
+            60,
+            61,
+            62,
+            63,
+            64,
+            65,
+        ]
         assert [step["name"] for step in report.applied] == [
             _STEP_NAME,
             "field-operation-register",
             "change-claim-register",
             "procurement-register",
             "project-checker-register",
+            "drift-settlement-register",
             "top-down-estimation-register",
         ]
         assert not report.failed, [entry["signature"] for entry in report.failed]

@@ -125,7 +125,7 @@ def test_a_database_recorded_through_the_gateway_step_applies_the_registers() ->
     # Steps 49 (the tracking-layout register), 50 (the leveling-log register),
     # 51 (the OAuth authorization server), 52 (the proposals idempotency column), 53 (the
     # external-application dictionary), 54 (the AI coaching-session register), 55 (the summarize store
-    # registers), 56 (the Admin Preferences summarization-periods cell) then 57 (the summary register), 58 (the baseline current-project source) and 59 (the summary baseline register), 60 (the field-operation register) and 61 (the change-claim register) and 62 (the procurement register) and 63 (the Project Checker register) and 64 (the top-down estimation register) were
+    # registers), 56 (the Admin Preferences summarization-periods cell) then 57 (the summary register), 58 (the baseline current-project source) and 59 (the summary baseline register), 60 (the field-operation register) and 61 (the change-claim register) and 62 (the procurement register) and 63 (the Project Checker register) and 64 (the drift-settlement register) and 65 (the top-down estimation register) were
     # appended after the global change registers, and the registry runs in version order, so a boot recorded
     # through the gateway step applies all of the steps that followed it.
     assert [step["version"] for step in report.applied] == [
@@ -148,6 +148,7 @@ def test_a_database_recorded_through_the_gateway_step_applies_the_registers() ->
         62,
         63,
         64,
+        65,
     ]
     assert report.drift is None, report.drift
     assert sorted(report.already_applied) == list(range(1, 46))

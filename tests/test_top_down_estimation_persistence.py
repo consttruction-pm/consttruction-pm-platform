@@ -9,7 +9,7 @@ click Save", printed "Page 28 of 31"; "History: Click to view detailed informati
 apply a previously saved top-down estimate.", printed "Page 177 of 187").
 
 The register is exercised against the DDL the shipped classes declare — never a hand-copied
-schema — and the deployed half is pinned to migration step 64, because a Vercel/Neon deployment
+schema — and the deployed half is pinned to migration step 65, because a Vercel/Neon deployment
 runs no boot DDL: without that step the window reads an empty register and every Apply answers
 unavailable.
 """
@@ -367,7 +367,7 @@ def test_the_memory_backend_refuses_the_same_rows_the_database_does() -> None:
     assert store.records("other", "project") == []
 
 
-# -- migration step 64 ------------------------------------------------------
+# -- migration step 65 ------------------------------------------------------
 
 
 class _Result:

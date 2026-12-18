@@ -618,7 +618,7 @@ class PostgresTopDownEstimationRegister:
     ``__init__`` deliberately holds only the connection: on the production runtime that
     object is the request-scoped proxy, so a statement issued while ``get_runtime()`` is
     still composing the WSGI app raises ``REQUEST_CONNECTION_MISSING`` and takes every route
-    down. Migration step 64 calls :meth:`initialize`, the way steps 54, 60 and 61 call their
+    down. Migration step 65 calls :meth:`initialize`, the way steps 54, 60 and 61 call their
     registers'. The DDL text is shared with SQLite, which both engines accept (TEXT and
     BIGINT are valid in both), so the deployed table and the preview table have the same
     columns rather than two dialects that drift.
