@@ -14,7 +14,7 @@ So this file pins four composition decisions and one live path:
   leveling-log registers follow;
 * a repository this composition cannot trust leaves the namespace unmounted, which is the deployed
   ``ROUTE_NOT_FOUND``, rather than a window that previews an estimate it cannot apply;
-* boot creates no table on PostgreSQL -- migration step 62 owns ``top_down_estimation_weight`` and
+* boot creates no table on PostgreSQL -- migration step 64 owns ``top_down_estimation_weight`` and
   ``top_down_estimation_record`` -- while the SQLite branch still builds its own schema;
 * the clock arrives in the two shapes the two halves ask for: the router keeps the object (it needs
   ``.now()`` for session expiry) and the service gets the callable (one timestamp per Apply).
@@ -199,7 +199,7 @@ def test_the_sqlite_activity_store_carries_the_family_on_its_own_connection() ->
 
 def test_the_sqlite_branch_creates_its_two_relations_at_composition() -> None:
     """The preview runtime has no migration runner, so its register builds its own schema --
-    the same two names step 62 creates on the deployment, which is what keeps the dialects from
+    the same two names step 64 creates on the deployment, which is what keeps the dialects from
     drifting apart."""
 
     conn = sqlite3.connect(":memory:")

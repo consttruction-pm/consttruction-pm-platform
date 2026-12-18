@@ -9,7 +9,7 @@ click Save", printed "Page 28 of 31"; "History: Click to view detailed informati
 apply a previously saved top-down estimate.", printed "Page 177 of 187").
 
 The register is exercised against the DDL the shipped classes declare — never a hand-copied
-schema — and the deployed half is pinned to migration step 62, because a Vercel/Neon deployment
+schema — and the deployed half is pinned to migration step 64, because a Vercel/Neon deployment
 runs no boot DDL: without that step the window reads an empty register and every Apply answers
 unavailable.
 """
@@ -367,7 +367,7 @@ def test_the_memory_backend_refuses_the_same_rows_the_database_does() -> None:
     assert store.records("other", "project") == []
 
 
-# -- migration step 62 ------------------------------------------------------
+# -- migration step 64 ------------------------------------------------------
 
 
 class _Result:
@@ -404,7 +404,7 @@ class _RecordingConnection:
         return "\n".join(self.statements)
 
 
-def test_step_62_creates_the_register_and_nothing_else() -> None:
+def test_step_64_creates_the_register_and_nothing_else() -> None:
     connection = _RecordingConnection()
 
     _initialize_top_down_estimation_register(connection)  # type: ignore[arg-type]
@@ -425,7 +425,7 @@ def test_step_62_creates_the_register_and_nothing_else() -> None:
     assert "plan_json TEXT NOT NULL" in sql
 
 
-def test_step_62_leaves_the_transaction_to_the_migration() -> None:
+def test_step_64_leaves_the_transaction_to_the_migration() -> None:
     connection = _RecordingConnection()
 
     _initialize_top_down_estimation_register(connection)  # type: ignore[arg-type]
@@ -433,7 +433,7 @@ def test_step_62_leaves_the_transaction_to_the_migration() -> None:
     assert "commit" not in connection.events and "begin" not in connection.events
 
 
-def test_step_62_is_portable_to_psycopg() -> None:
+def test_step_64_is_portable_to_psycopg() -> None:
     # No ``?`` binds and no ``executescript``: one deployed statement per ``execute`` call.
     connection = _RecordingConnection()
 
@@ -445,14 +445,14 @@ def test_step_62_is_portable_to_psycopg() -> None:
         assert "?" not in statement, statement
 
 
-def test_step_62_is_the_tail_of_a_contiguous_registry() -> None:
+def test_step_64_is_the_tail_of_a_contiguous_registry() -> None:
     matches = [entry for entry in PRODUCTION_STEPS if entry.name == "top-down-estimation-register"]
     assert len(matches) == 1
     step = matches[0]
-    assert step.version == 62
+    assert step.version == 64
     assert step.revision == 1
     assert step.run is _initialize_top_down_estimation_register
-    assert PRODUCTION_STEPS[-1].version == 62
+    assert PRODUCTION_STEPS[-1].version == 64
     assert [entry.version for entry in PRODUCTION_STEPS] == list(
         range(1, len(PRODUCTION_STEPS) + 1)
     )

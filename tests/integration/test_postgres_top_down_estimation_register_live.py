@@ -1,4 +1,4 @@
-"""Migration step 62's top-down register on a live PostgreSQL server (TOOLS-006).
+"""Migration step 64's top-down register on a live PostgreSQL server (TOOLS-006).
 
 ``tests/test_top_down_estimation_persistence.py`` pins the register's decisions offline (which step
 emits which relation, that the columns match the writer, that a weight refuses a non-positive share)
@@ -11,7 +11,7 @@ boot.
 
 That matters here more than in a read-only window: Ch.11's procedure ("you must first assign
 estimation weights to WBS elements and activities", printed "Page 27 of 31") stores numbers that a
-later Apply reads back. If step 62 had created no relation on the deployment, the window would still
+later Apply reads back. If step 64 had created no relation on the deployment, the window would still
 list the WBS -- ``row()`` reads the master repositories -- and then answer every Apply with an
 empty weight set, which is a wrong estimate rather than a refusal.
 
@@ -46,10 +46,10 @@ pytestmark = pytest.mark.skipif(
     reason="CONSTRUCTION_PM_POSTGRES_DSN is not configured",
 )
 
-_STEP_VERSION = 62
-_TENANT = "tenant-live-62"
-_OTHER_TENANT = "tenant-live-62-other"
-_PROJECT = "project-live-62"
+_STEP_VERSION = 64
+_TENANT = "tenant-live-64"
+_OTHER_TENANT = "tenant-live-64-other"
+_PROJECT = "project-live-64"
 _SCOPE = BackendScope(_TENANT, _PROJECT, 9)
 
 
@@ -95,7 +95,7 @@ def deployed():
     import psycopg
 
     dsn = os.environ["CONSTRUCTION_PM_POSTGRES_DSN"]
-    schema = f"cubi_step62_{uuid.uuid4().hex[:12]}"
+    schema = f"cubi_step64_{uuid.uuid4().hex[:12]}"
     admin = psycopg.connect(dsn, autocommit=True)
     admin.execute(f'CREATE SCHEMA "{schema}"')
     connection = psycopg.connect(dsn, autocommit=True, options=f"-c search_path={schema}")
