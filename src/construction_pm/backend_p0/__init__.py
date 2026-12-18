@@ -30,7 +30,7 @@ from .models import (
     ProcurementRFQ,
     ProcurementRFQItem,
 )
-from .persistence import SQLiteBackendP0Repository
+from .persistence import PostgresBackendP0Repository, SQLiteBackendP0Repository
 from .transactions import SQLiteTransactionManager
 from .resource_envelope import resource_family_for_record, resource_type_for_record, to_resource_envelope
 from ..field_assurance_templates_repository import (
@@ -78,6 +78,7 @@ __all__ = [
     "ProcurementDelivery",
     "ProcurementRFQ",
     "ProcurementRFQItem",
+    "PostgresBackendP0Repository",
     "SQLiteBackendP0Repository",
     "SQLiteTransactionManager",
     "resource_family_for_record",

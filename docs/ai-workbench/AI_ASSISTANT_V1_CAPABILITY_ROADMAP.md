@@ -154,8 +154,9 @@ its canonical services, its status and remaining gap.
 
 **PR:** #2468 (`feat/ai-assistant-schedule-health`), commits `06a46e82f`
 (`schedule.health_summary`), `c8fdd5976` (`scenario.simulate_impact`),
-`4d0ff59f6` (`resource.check_availability`). Not merged: merge waits for a
-separate authorization.
+`4d0ff59f6` (`resource.check_availability`). Merged 2026-12-15 07:05:24Z as squash
+`1ab097a32`, which `git merge-base --is-ancestor` confirms is on `main`; the separate
+authorization this record was written waiting for arrived the same day.
 
 ### `schedule_health` — `schedule.health_summary`
 
@@ -363,13 +364,15 @@ reads.
 **Blockers and next dependency:** conversational turns need the provider key
 (`CUBI_AI_ENABLED`) — the deterministic command path runs every tool without
 it. Production/MCP wiring of the scenario service is #1989's integration.
-Next capability by the approved priority: P1 `check_compliance` (dependent on
-Project Checker #2370, which has not landed on main).
+Next capability by the approved priority: P1 `check_compliance`, whose dependency
+Project Checker #2370 landed on main 2026-12-15 19:51:57Z as squash `45438e72a`; the
+record below is the slice that followed it the same day.
 
 ## Delivery record — `check_compliance` (2026-12-16)
 
 **PR:** #2483 (`feat/ai-assistant-check-compliance`), tested SHA `43af247a8`,
-branched from `45438e72a`. Not merged: merge waits for a separate authorization.
+branched from the Project Checker squash `45438e72a`. Merged 2026-12-15 21:28:49Z as
+squash `fa6d97304`, on `main` by the same ancestry check.
 
 **Tool #2370 first, for the record.** `TOOLS-001` (Project Checker) was already
 complete and pushed before this slice; its only residual state was that it had
@@ -451,10 +454,12 @@ merged 2026-12-16 05:19:25Z. Tested head `b860e7258` (this unit + main `586d860c
 
 - Tools: `risk.register_read` and `risk.identify`, both `project.read`, composed once
   through `build_ai_action_tools` and exposed on the preview runtime and the stdio
-  connector `mcp_server_cli`. The deployed Postgres runtime passes
+  connector `mcp_server_cli`. The deployed Postgres runtime passed
   `compliance=None`, `change_claims=None`, `field_operations=None`, `checker=None` —
   absent, not stubbed, because those stores are SQLite-only and their constructors run
-  DDL on the request-scoped proxy (§4 composition rule, CB-15).
+  DDL on the request-scoped proxy (§4 composition rule, CB-15). Two of those four have
+  since closed on the deployed runtime: `field_operations` through migration step 60 and
+  `change_claims` through step 61 (2026-12-18), each recorded in its own section above.
 - Acceptance boundary from §3, enforced as refusals rather than prose: observed facts and
   inferred candidates are two separate arrays; the nine declared rules `RISK-R1`…`RISK-R9`
   are published under `rules_version = identify-project-risks-rules-v1`; candidates carry
@@ -511,8 +516,15 @@ files, none under `src/` or `tests/`.
 
 - Tools: `procurement.bid_read`, `procurement.bid_policy_read`, `procurement.bid_compare`,
   all `project.read`, all composed on the preview runtime and the stdio connector; the
-  deployed Postgres runtime passes `bids=None` because `SQLiteBackendP0Repository` is the
-  only persisting P0 register and it runs DDL in its constructor.
+  deployed Postgres runtime passed `bids=None` until 2026-12-18 because
+  `SQLiteBackendP0Repository` was the only persisting P0 register and it runs DDL in its
+  constructor, which is the CB-15 shape on the request-scoped proxy.
+- Deployment gap closed 2026-12-18: `PostgresBackendP0Repository` now serves the same
+  three-method `BackendP0Repository` protocol (`save`, `get`, `list_records`) with `%s`
+  binds over the canonical `backend_p0_records` relation, holds the connection without
+  touching it, and gets its schema from migration step 62 (`procurement-register`), which
+  also applies the step-16 direct-API lock to both relations. `compare_contractor_bids`
+  therefore composes on the deployed runtime, not only on preview and the connector.
 - Acceptance boundary from §3 item 6: criteria, weights and eligibility rules are the buyer's
   approved tenant data on the RFQ, never invented; a missing FX row makes the bid
   non-comparable instead of estimated at par; a lone bid is never ranked
@@ -539,7 +551,8 @@ files, none under `src/` or `tests/`.
   image, is green on `70f900421`, and the same three workflows were green on the pre-merge main
   `c74a969f4` and on the tested head. Re-runs continue until the anonymous-pull quota clears; the verdict
   for the landed tree rests on the local whole-repo gate plus this PR's exact-head CI.
-- Status: `WIRED_READ`.
+- Status: `WIRED_READ`, composed on the preview runtime, the stdio connector and — from
+  migration step 62 onward — the deployed Postgres runtime.
 
 
 ## Delivery record — `coordinate_team_tasks` (2026-12-17)
