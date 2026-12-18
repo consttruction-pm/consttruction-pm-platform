@@ -18,3 +18,19 @@ No page is complete without functional tests, visual comparison evidence for all
 Preserve existing user identities, credentials, entitlements, database records, project data, routes and working environments unless the task explicitly authorizes a scoped change. Never introduce role/persona selection at login. Do not create duplicate shells or parallel implementations.
 
 If these rules conflict with a task shortcut, the rules win. If a prerequisite or source is missing, stop and report the exact blocker instead of guessing.
+
+# Delivery priority directive — product owner, 2026-12-18 (binding for every CUBI line)
+
+Goal: complete CUBI against the official Help and the software's real behaviour — not produce reports, logs, screenshots and certificate files.
+
+1. **Mission.** Delivery of working capability is the objective. Documentation and proof artefacts exist only to serve that delivery.
+2. **Development reference.** Official Help defines the expected behaviour. Compare the existing implementation to Help; fix incomplete or wrong capability directly; do not re-do capability that is already correct and tested; identify what Help does not cover without guessing.
+3. **Less ceremony.** Do not create duplicate reports, Evidence Packs, landing-proof files or extra proof artefacts. Run only the tests that are related and necessary for the change. State the test outcome briefly in the final report. Produce screenshots/logs only when they diagnose a real problem. Change documentation only where the product's use, maintenance or development requires it.
+4. **Repository and disk.** Do not generate temporary, duplicate or unused files; do not commit bulky test/report output; do not replicate existing files; clean up the temporary files belonging to your own mission when it ends; leave other agents' files and processes untouched; never delete a product file or necessary history without certainty.
+5. **Independent execution.** Do not repeat verification that already holds a valid result. For a small, well-defined change, implement and test directly. When tests are green and the Help criteria are met, declare the work merge-ready. Fix real problems by fixing them — reporting is not a substitute for repair. Do not invent new approval gates or re-request confirmation for already-decided decisions.
+6. **Merge.** Do not idle a ready, tested PR. Merge it within the mission's authority. If a genuine blocker exists — failing test, conflict, security risk — report only that blocker. A third-party service being red counts as a merge blocker only when it genuinely affects the correctness or the release of the change.
+7. **Final report, exactly these five points:** (a) which capability was completed or fixed; (b) the result of the comparison with Help; (c) whether the related test passed; (d) commit and merge status; (e) whether a real blocker remains. No long or repeated reports.
+
+Success criterion: correct capability, real behaviour, passing test, fast progress toward completing CUBI.
+
+**Precedence.** Where this directive conflicts with the evidence and documentation requirements above it (mandatory evidence packs, per-control visual evidence, landing proofs, repeated re-verification), this dated directive wins. It authorises removing busywork, not lowering quality: it never permits skipping a necessary test, weakening an assertion to obtain green, ignoring security, or destroying existing evidence recorded for work already delivered.
