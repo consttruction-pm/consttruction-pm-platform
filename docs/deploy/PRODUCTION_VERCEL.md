@@ -6919,7 +6919,8 @@ sweep over the merged tree's Python files - 1,875 of them, excluding `.git`, vir
 Main advanced twice while this row was being written - `341cc0896` (#2541) and `2f4af6819` (#2538) - and
 those two landings together are 24 files with no `.py` among them, so this unit's six paths and every leg
 above describe the bytes the landing tree serves: the blobs are identical across both merges and the four
-unit files re-run green on the final head `7f99cb076` (@`row65-main-carry.txt`, @`merged-65b-out.txt`).
+unit files re-run green on `7f99cb076` (@`row65-main-carry.txt`, @`merged-65b-out.txt`); the two commits
+after it change only this file, which no test reads (`git grep -l PRODUCTION_VERCEL -- tests` is empty).
 Positions above are this unit's lines on the tree it lands into: the branch merges `origin/main` at
 `3d0a3e3f7` (#2539, which added step 61 `change-claim-register`) on top of `23e6417a3` (#2540) and then
 merges `2f4af6819`; against that base the unit puts +311/-12 lines on `migrations.py` and +3/-2 on
