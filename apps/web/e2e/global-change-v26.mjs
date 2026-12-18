@@ -571,6 +571,77 @@ async function readPickerTrace(page) {
   catch { return [{ unparsed: String(raw).replace(/\s+/g, " ").slice(0, 120) }]; }
 }
 
+/**
+ * What this document's realm actually offers for saving a file. Run 50265979718 proved the two sessions
+ * differ inside one Chrome: scenario 4's planner page reported typeof showSaveFilePicker as "undefined" and
+ * landed through the anchor, while scenario 14's reader page after the login redirect reported "function"
+ * and took the product's AbortError cancel branch (workspace-global-changes.ts:1862-1882). The branch a
+ * session may take is a property of the realm, so the realm is recorded rather than assumed.
+ */
+async function pickerEnv(page) {
+  const raw = await page.evaluate(`(() => JSON.stringify({
+    url: String(location.href).slice(-46),
+    secure: Boolean(window.isSecureContext),
+    type: typeof globalThis.showSaveFilePicker,
+  }))()`);
+  try { return JSON.parse(raw); }
+  catch { return { unparsed: String(raw).replace(/\s+/g, " ").slice(0, 120) }; }
+}
+
+/**
+ * Supplies the browser side of the File System Access branch: a handle whose createWritable() records every
+ * character the product writes. Headless Chrome cannot render a Save dialog and rejects the real picker with
+ * AbortError, which the product correctly reports as a declined save; without a stand-in handle the picker
+ * branch of doExport is unwitnessable at all. Only the dialog is substituted, so the captured bytes measure
+ * CUBI's export path (write + close + the stamped mode), not Chrome's UI.
+ */
+async function scriptPicker(page) {
+  return page.evaluate(`(() => {
+    globalThis.__pickerTrace = globalThis.__pickerTrace ?? [];
+    globalThis.__pickerCapture = null;
+    globalThis.showSaveFilePicker = function (options) {
+      const suggestedName = (options && options.suggestedName) || "";
+      const chunks = [];
+      globalThis.__pickerCapture = { name: suggestedName, bytes: 0, writes: 0, chunks };
+      globalThis.__pickerTrace.push({ at: Date.now(), outcome: "scripted", suggestedName });
+      return Promise.resolve({
+        createWritable: async () => ({
+          write: async (data) => {
+            const text = typeof data === "string" ? data
+              : (data && typeof data.text === "function") ? await data.text() : String(data);
+            chunks.push(text);
+            globalThis.__pickerCapture.bytes += text.length;
+            globalThis.__pickerCapture.writes += 1;
+          },
+          close: async () => { globalThis.__pickerCapture.closed = true; },
+        }),
+      });
+    };
+    return "armed";
+  })()`);
+}
+
+/** The document the scripted handle received, or an explicit marker instead of a silence. */
+async function readPickerCapture(page) {
+  const raw = await page.evaluate("(() => { const c = globalThis.__pickerCapture; return c ? JSON.stringify({ name: c.name, bytes: c.bytes, writes: c.writes, closed: Boolean(c.closed), text: c.chunks.join(\"\") }) : \"none\"; })()");
+  if (raw === "none" || raw === null) return null;
+  try { return JSON.parse(raw); }
+  catch { return { unparsed: String(raw).replace(/\s+/g, " ").slice(0, 120) }; }
+}
+
+/**
+ * Takes the picker away from this realm, which is the state the product documents the anchor branch for.
+ * Assignment to undefined is used rather than delete because showSaveFilePicker is a prototype method, so
+ * delete leaves typeof unchanged and the product would keep taking the picker branch.
+ */
+async function dropPicker(page) {
+  return page.evaluate(`(() => {
+    const had = typeof globalThis.showSaveFilePicker;
+    globalThis.showSaveFilePicker = undefined;
+    return "was_" + had + "_now_" + (typeof globalThis.showSaveFilePicker);
+  })()`);
+}
+
 /** Hands a file to the window's own Import input, which is the control Help's step 3 names. */
 async function setImportFile(page, file) {
   const { root } = await page.cdp.send("DOM.getDocument", { depth: 1 });
@@ -922,6 +993,7 @@ async function main() {
     await scenario("4", "Export lands a real file carrying the register's own specification document", async () => {
       // The baseline is taken before the press for the reason run 50240819506 just paid for: the export
       // lands while the press is still awaiting, so a later baseline cannot see the event it waits on.
+      const env4 = await pickerEnv(page);
       const pickerWrap4 = await tracePicker(page);
       const beforeExport = downloadState();
       await press(page, "export");
@@ -947,9 +1019,34 @@ async function main() {
       assert(statements.length === 1, `the file carries ${statements.length} statements`);
       assert(statements[0].filter.conditions[0].field === TARGET_FIELD, `the filter block is ${JSON.stringify(statements[0].filter)}`);
       assert(statements[0].action.assignments[0].field === FIRST_ASSIGN, `the action block is ${JSON.stringify(statements[0].action)}`);
+      // The picker branch of doExport had never been witnessed at all: this realm exposed no picker during
+      // the planner's press (picker_env below), so only the anchor path ran. A stand-in handle supplies the
+      // dialog the browser cannot render, which puts the product's own write/close path under test, and the
+      // realm is then returned to the picker-less state that scenarios 5 to 13 press through.
+      const scriptWrites = apiWrites.length;
+      const scripted4 = await scriptPicker(page);
+      await press(page, "export");
+      const picked4 = await settle(page, (state) => state.exportMode === "picker", 12000);
+      const capture4 = await readPickerCapture(page);
+      assert(scripted4 === "armed", `the planner's realm refused the stand-in handle: ${scripted4}`);
+      assert(capture4 && !capture4.unparsed && capture4.bytes > 0 && capture4.closed,
+        `the picker branch received nothing: ${JSON.stringify(capture4).slice(0, 140)}`);
+      const pickerDoc = JSON.parse(capture4.text);
+      assert(pickerDoc.source?.definition_id === composedId,
+        `the picker branch exported ${JSON.stringify(pickerDoc.source)} instead of ${composedId}`);
+      assert((pickerDoc.specification?.statements ?? []).length === statements.length,
+        `the picker branch carried ${(pickerDoc.specification?.statements ?? []).length} statements of ${statements.length}`);
+      assert(apiWrites.length === scriptWrites,
+        `the picker branch wrote to the register: ${JSON.stringify(apiWrites.slice(scriptWrites).map((entry) => entry.url))}`);
+      const restored4 = await dropPicker(page);
       copyFileSync(exportFile, join(evidenceDir, "exported.cubi-gchange.json"));
       await capture(page, "04-exported-file");
-      return { file: name, source: file.source, bytes: readFileSync(exportFile).length, statements, pickerWrap: pickerWrap4, pickerTrace: pickerTrace4 };
+      return {
+        file: name, source: file.source, bytes: readFileSync(exportFile).length, statements,
+        pickerWrap: pickerWrap4, pickerTrace: pickerTrace4, pickerEnv: env4,
+        picker_scripted: scripted4, picker_restored: restored4,
+        picker_capture: { name: capture4.name, bytes: capture4.bytes, writes: capture4.writes, closed: capture4.closed },
+      };
     });
 
     await scenario("5", "the exported file imports back as a second specification, and a taken name is refused", async () => {
@@ -1414,16 +1511,53 @@ async function main() {
         assert(opened.canWrite === "false", "the reader session became writable by opening a row");
         const exportLive = await page.evaluate(`(() => Boolean(document.querySelector(${JSON.stringify(`${DIALOG} [data-gchange-action="export"]`)}).disabled))()`);
         assert(exportLive === false, `Export stays disabled for a reader on an open specification: ${exportLive}`);
-        // Both are read before the press because the failure to be explained is "no download at all": if
-        // this page exposes a save-file picker, doExport takes that branch and never announces a download.
+        // Run 50265979718 settled why the reader's Export landed nothing: this realm does expose
+        // showSaveFilePicker, and headless Chrome rejects it with AbortError, which the product reports as a
+        // declined save (workspace-global-changes.ts:1879-1882). That answer is now asserted instead of waited
+        // on for 20s, and the two branches a headed browser can reach are witnessed beside it: the picker
+        // handle's bytes through a stand-in handle, then a real file once the realm holds no picker at all.
+        // A browser affordance is not a CUBI capability, so substituting it changes no acceptance rule.
+        const env14 = await pickerEnv(page);
         const pickerWrap14 = await tracePicker(page);
         const pickerExposed = await page.evaluate("(() => typeof globalThis.showSaveFilePicker === 'function')()");
         const preExport = await probe(page);
-        const beforeExport = downloadState();
         const writesBeforeExport = apiWrites.length;
+        const cancelBaseline = downloadState();
+        await press(page, "export");
+        await sleep(1600);
+        const cancelState = await probe(page);
+        const pickerTrace14 = await readPickerTrace(page);
+        const traceRejected = pickerTrace14.some((entry) => entry.outcome === "rejected");
+        const cancelBranch = {
+          env: env14, wrap: pickerWrap14, exposed: pickerExposed, rejected: traceRejected,
+          export_mode: cancelState.exportMode ?? null,
+          notice: String(cancelState.notice?.text ?? "").replace(/\s+/g, " ").slice(0, 90),
+          new_events: downloadState().events - cancelBaseline.events,
+        };
+        assert(pickerTrace14.length > 0 || cancelBranch.wrap === "absent",
+          `the reader's Export reached no save branch at all: ${JSON.stringify(cancelBranch).slice(0, 220)}`);
+        assert(!(traceRejected && cancelBranch.export_mode === "picker"),
+          `a rejected picker still stamped the toolbar as a written export: ${JSON.stringify(cancelBranch).slice(0, 220)}`);
+        const scripted14 = await scriptPicker(page);
+        await press(page, "export");
+        const picked14 = await settle(page, (state) => state.exportMode === "picker", 12000);
+        const capture14 = await readPickerCapture(page);
+        assert(scripted14 === "armed", `the reader's realm refused the stand-in handle: ${scripted14}`);
+        assert(capture14 && !capture14.unparsed && capture14.bytes > 0 && capture14.closed,
+          `the reader's picker export carried nothing: ${JSON.stringify(capture14).slice(0, 140)}`);
+        assert(/Exported/.test(picked14.notice.text ?? ""),
+          `the picker branch painted ${JSON.stringify(picked14.notice.text)} instead of naming the file`);
+        const readerDoc = JSON.parse(capture14.text);
+        assert(readerDoc.source?.definition_id === readerRow.id,
+          `the reader exported ${JSON.stringify(readerDoc.source)} for ${readerRow.id}`);
+        assert((readerDoc.specification?.statements ?? []).length === opened.statements.length,
+          `the reader's export carried ${(readerDoc.specification?.statements ?? []).length} statements of ${opened.statements.length}`);
+        assert(apiWrites.length === writesBeforeExport,
+          `the reader's picker export reached the register: ${JSON.stringify(apiWrites.slice(writesBeforeExport).map((entry) => entry.url))}`);
+        const dropped14 = await dropPicker(page);
+        const beforeExport = downloadState();
         await press(page, "export");
         const landed = await awaitDownload(page, beforeExport, 20000, "s14-reader-export");
-        const pickerTrace14 = await readPickerTrace(page);
         readerExport = {
           witnessed: true,
           name: landed.name,
@@ -1432,6 +1566,11 @@ async function main() {
           proved_by: landed.overwrote ? "same-name overwrite" : "new file",
           export_picker_exposed: pickerExposed,
           picker_wrap: pickerWrap14,
+          picker_env: env14,
+          cancel_branch: cancelBranch,
+          picker_scripted: scripted14,
+          picker_capture: { name: capture14.name, bytes: capture14.bytes, writes: capture14.writes, closed: capture14.closed },
+          picker_dropped: dropped14,
           picker_trace: pickerTrace14,
           export_mode_before: preExport.exportMode ?? null,
           notice_before: String(preExport.notice?.text ?? "").replace(/\s+/g, " ").slice(0, 80),
@@ -1566,6 +1705,18 @@ main()
       screenshots,
       screenshotDigests,
       duplicateFrames: screenshots.length - new Set(Object.values(screenshotDigests)).size,
+      // The same clobbering hid the download trail: this fallback overwrote the fuller report that
+      // writeReport() had already produced, so run 50265979718's artefact carried no downloadEvents, no
+      // passed/failed tally, and no register-write census — the fields that decide whether a red scenario
+      // is a product failure or an unwitnessed environment. A red run must be at least as readable as a
+      // green one, so the fallback now carries every field writeReport() sets.
+      downloadEvents: downloadEvents.slice(-60),
+      definitionWrites: definitionWrites().map((entry) => `${entry.method} ${entry.url}`),
+      enginePosts: enginePosts().map((entry) => `${entry.method} ${entry.url}`),
+      userReads: userReads().map((entry) => entry.url),
+      passed: scenarios.filter((entry) => entry.status === "pass").length,
+      failed: scenarios.filter((entry) => entry.status === "fail").length,
+      finishedAt: new Date().toISOString(),
     }, null, 2);
     writeFileSync(join(outDir, "global-change-v26.json"), json);
     writeFileSync(join(evidenceDir, "global-change-v26.json"), json);
