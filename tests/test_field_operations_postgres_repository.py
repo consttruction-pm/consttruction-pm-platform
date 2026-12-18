@@ -186,11 +186,20 @@ def test_constructing_the_repository_sends_no_statement() -> None:
     assert connection.statements == []
 
 
+def protocol_members(protocol: type) -> set[str]:
+    # ``Protocol.__protocol_attrs__`` is 3.12+ and the CI matrix still runs 3.11, so the member set
+    # is read off the class body instead. Every protocol member is a method, so a public callable is
+    # exactly the protocol surface.
+    return {
+        name for name, value in vars(protocol).items() if not name.startswith("_") and callable(value)
+    }
+
+
 def test_the_service_can_be_built_over_the_postgres_repository() -> None:
     repo, _ = repository()
     # The protocol is not @runtime_checkable, so conformance is shown member by member: every
     # name the service calls must exist on this repository, and the set must not drift.
-    members = FieldOperationRepository.__protocol_attrs__
+    members = protocol_members(FieldOperationRepository)
     assert members == {
         "get",
         "put",
