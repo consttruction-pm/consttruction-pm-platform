@@ -374,6 +374,15 @@ record below is the slice that followed it the same day.
 branched from the Project Checker squash `45438e72a`. Merged 2026-12-15 21:28:49Z as
 squash `fa6d97304`, on `main` by the same ancestry check.
 
+**Deployment-gap PR:** #2547 (`line2/compliance-postgres-checker`), branched from main `18903fc8d`,
+tested head `a12732437` (five commits: `0858645c7`, `f45be1476`, `9fb97e88f`, `264419efe`,
+`a12732437`). Merged 2026-12-18 17:37:22Z as squash `feeb37d8f`; `git fetch origin main` reported
+`18903fc8d..feeb37d8f` and `git branch -r --contains feeb37d8f` returned `origin/main`, so the landed
+tip is the number this record cites. That PR is the landing of the step-63 register, the
+`project_checker_sql` dialect layer, the deployed `compliance.*` composition and both defects found by
+running the live legs on a real server — described in the two bullets below and, until now, recorded
+here without a PR or a SHA.
+
 **Tool #2370 first, for the record.** `TOOLS-001` (Project Checker) was already
 complete and pushed before this slice; its only residual state was that it had
 not been merged. It is now **completed → merged** as `45438e72a` (merged 2026-12-15
@@ -451,7 +460,12 @@ before the unit could land.
   short of a real server could have shown it: the statement is valid SQLite and the fake-engine tests
   translate binds rather than parsing them. `264419efe` threads the run's own engine decision into that
   statement and pins it twice — offline in `tests/test_project_checker_dialect.py`, on the server in
-  leg 3 (`activities_scanned == 1` over the seeded pair).
+  leg 3 (`activities_scanned == 1` over the seeded pair). The gate on the exact head `a12732437`: the
+  `PostgreSQL Integration` job measured **269 passed in 42.67s** (the red head measured 1 failed +
+  268 passed — the same 269, so the three live legs ran on the server rather than being collected and
+  skipped), and `test (3.11)`, `test (3.12)` and `test (3.13)` each measured **10158 passed,
+  25 skipped, 17 subtests passed** (the red head: 5 failed / 10129 passed). All nine checks on that
+  head completed successfully, with no third-party red; the merge followed the owner's explicit yes.
 - Acceptance boundary, enforced rather than narrated: only the mapped rule set
   (`cubi-project-checker.v1`, 22 checks over the business-rule, foreign-key and
   unique-key groups) runs. A request naming DCMA 14-point, PMBOK or ISO-19650 /
@@ -478,8 +492,10 @@ before the unit could land.
 - Runtime/database environment: Python 3.13 on Windows, `PYTHONPATH=src`,
   `py -3 -m pytest … -q -p no:cacheprovider`; SQLite in the temp preview file
   `open_preview_runtime` creates per test (plus `:memory:` for the unit-level
-  cases). GitHub Actions remains billing-blocked for this organization (every job
-  reports 0 steps), so the local run above is the gate.
+  cases). When the SQLite slice landed, GitHub Actions was billing-blocked for this organization
+  (every job reported 0 steps), so the local run above was the gate; by 2026-12-18 the jobs ran real
+  steps again, and the follow-up's gate is the Actions measurement quoted there — the local run and
+  the CI run are two legs of one gate, not replacements for each other.
 - Remaining gap: no browser evidence yet for the assistant surface, which is why
   the status is `WIRED_READ` and not `LIVE_VERIFIED` (§6 item 8); the rule set
   covers stored-data integrity, and the standards named in the acceptance boundary
@@ -496,10 +512,15 @@ touches none of its inputs.
 **Next capability by the approved priority:** none is left un-wired in the section 3 table —
 `coordinate_team_tasks` closes its last row, so the four Stage-4 records below each carry the head
 their own gate measured. What is open is no longer a capability id but the boundaries those records
-name: the write side of the section 3 read-only boundary, the deployment-side gaps recorded under
-Table E, and the Postgres-DSN boundary each record repeats. The browser/runtime evidence of
-section 6 item 8 is no longer one of them — the native-browser assistant witness (2026-12-17, last
-record) measured the assistant surface and closed it.
+name: the write side of the section 3 read-only boundary and the Postgres-DSN boundary each record
+repeats. Two boundaries those records left open have since closed, and each is recorded where it was
+found rather than here: the browser/runtime evidence of section 6 item 8, which the native-browser
+assistant witness (2026-12-17, last record) measured and closed, and the deployment-side absences
+listed under Table E of
+`docs/integrations/qoder-plugin/ASSISTANT_TOOL_REGISTRY.md` — all thirteen family ids compose on the
+deployed Postgres runtime now, `field_operations` through migration step 60 and `change_claims`
+through 61 (2026-12-18), `procurement.*` through 62 and `compliance.*` through 63 (2026-12-18, PR
+#2547).
 
 ## Delivery record — `identify_project_risks` (2026-12-16)
 
