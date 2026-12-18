@@ -915,7 +915,9 @@ async function main() {
       const rows = await costRolesRows(page);
       const primaryRow = rows.find((row) => row.role === "Primary Baseline");
       await capture(page, "S7-comparison-role-refused");
-      return { status: answer.status, code, primary_row: primaryRow?.cells.join(" | ") ?? null };
+      // `record` spreads the returned details over its own fields (line 101), so a key named `status`
+      // would replace the scenario verdict: run 7 printed PASS S7 while the report stored status 400.
+      return { refusal_status: answer.status, code, primary_row: primaryRow?.cells.join(" | ") ?? null };
     });
 
     await scenario("S8", "History lists both writes and derives the verb from previous_*", async () => {
@@ -963,8 +965,35 @@ async function main() {
         `Persian field label is "${view.fieldLabel}"`,
       );
       const warningBox = assertPainted(await painted(page, `${assignDialog} .cp-baseline-warning`), "Persian replace warning");
-      assert(/پروژهٔ فعلی/.test(view.warning ?? ""), `the Persian warning does not name the live slot: "${view.warning}"`);
-      await capture(page, "S9-persian-assign-dialog");
+      // The warning names the slot's current occupant, not the pending choice (apps/web/src/
+      // baseline-dialogs.ts:142-148 builds the sentence from `assignment`), and by this point the
+      // PROJECT slot holds the captured snapshot, so the Persian sentence must state that id.
+      assert(
+        /این جایگزین/.test(view.warning ?? "") && (view.warning ?? "").includes(CAPTURED),
+        `the Persian warning does not name the snapshot the slot holds: "${view.warning}"`,
+      );
+      await capture(page, "S9-persian-warning-names-the-snapshot");
+      await chooseAndAssign(page, CURRENT_VALUE);
+
+      const liveSlot = (await summaryRecord(page)).roles?.PROJECT ?? null;
+      assert(
+        liveSlot?.source_kind === "CURRENT_PROJECT" && liveSlot?.baseline_id === null,
+        `the Persian re-assign left the slot at ${JSON.stringify(liveSlot)}`,
+      );
+      await openAssignDialog(page, "PROJECT");
+      const liveView = await assignDialogView(page);
+      const liveWarningBox = assertPainted(
+        await painted(page, `${assignDialog} .cp-baseline-warning`),
+        "Persian live-slot replace warning",
+      );
+      // With the live choice in the slot, the same sentence ends in the register's own Persian name
+      // for it (BASELINE_SOURCE_LABELS.CURRENT_PROJECT, baseline-dialogs.ts:144), pinned unit-side at
+      // baseline-dialogs.test.ts:511.
+      assert(
+        (liveView.warning ?? "").endsWith("پروژهٔ فعلی"),
+        `the Persian warning for a live slot is "${liveView.warning}"`,
+      );
+      await capture(page, "S9-persian-warning-names-the-live-slot");
       await closeAssignDialog(page);
 
       const faHistory = await openHistoryDialog(page, "PROJECT");
@@ -976,13 +1005,23 @@ async function main() {
       await page.waitFor(`!document.querySelector(${JSON.stringify(historyDialog)})?.open`, "Persian history dialog closed");
 
       const dialog = await openSummarize(page);
-      const expected = `مبنای پروژه: مبنای انتساب‌یافته (${CAPTURED}) — ${report.snapshotAssignment.assigned_at}.`;
+      // workspace-summarize.ts:655-661: a CURRENT_PROJECT field prints the label with no id in
+      // parentheses, so the live slot's sentence is shorter than the snapshot one S6 checked.
+      const expected = `مبنای پروژه: پروژهٔ فعلی — ${liveSlot.assigned_at}.`;
       assert(dialog.baselineState === expected, `Persian field sentence is "${dialog.baselineState}", expected "${expected}"`);
       const faBoxes = assertPainted(await painted(page, `${summarizeDialog} [data-summarize-baseline-state]`), "Persian baseline sentence");
       await capture(page, "S9-persian-summarize-baseline-field");
       await closeSummarize(page);
       await setLanguage(page, "en");
-      return { warning: view.warning, warningBox, fa_history_rows: faHistory.rows, field: dialog.baselineState, faBoxes };
+      return {
+        warning: view.warning,
+        warningBox,
+        live_warning: liveView.warning,
+        liveWarningBox,
+        fa_history_rows: faHistory.rows,
+        field: dialog.baselineState,
+        faBoxes,
+      };
     });
 
     report.finalSummary = (await summaryRecord(page)).roles;
