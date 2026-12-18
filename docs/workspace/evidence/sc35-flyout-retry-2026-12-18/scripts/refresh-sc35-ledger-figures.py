@@ -29,7 +29,16 @@ WIDTH = 118
 
 S1 = ("**What moved.** {paths} files over the merge base `{mb}`, {ins} insertions and {dele} deletions, of which "
       "{prod} are product or test paths and {docs} are this file and the {bundles} evidence bundles:")
-S2 = "The branch is {commits} commits over the merge base with main"
+# What the row keeps afterwards. Every figure that counts the footprint ages: this tool edits the very file whose
+# line count it reports, and each later evidence record adds a path. So the shipped row keeps only the counts this
+# unit's result cannot change — the product/test paths, the number of evidence bundles, and the merge base the
+# footprint was measured against — and defers the rest to the pull request body.
+S1_SHIP = ("**What moved.** {prod} product or test paths over the merge base `{mb}`; everything else in the footprint "
+           "is this file and the {bundles} evidence bundles:")
+S2 = ("The branch is {commits} commits over the merge base with main, and those commits are listed in the pull "
+      "request body, which is regenerated from git rather than retyped")
+S2_SHIP = ("The branch's commits over the merge base, and the paths each one touched, are listed in the pull request "
+           "body, which is regenerated from git rather than retyped")
 NAMED = ["apps/web/e2e/nav-flyout.test.mjs", "apps/web/e2e/preview-e2e.mjs", "apps/web/package.json"]
 WORDS = {1: "one", 2: "two", 3: "three", 4: "four", 5: "five", 6: "six", 7: "seven", 8: "eight", 9: "nine",
          10: "ten", 11: "eleven", 12: "twelve", 13: "thirteen", 14: "fourteen", 15: "fifteen", 16: "sixteen",
@@ -49,14 +58,21 @@ def sh(*args):
 
 
 def pattern(template, kinds):
-    """One template, two uses: every `{token}` becomes a match of its kind, every space survives a rewrap."""
-    out, i = [], 0
-    for m in re.finditer(r"\{(\w+)\}", template):
-        out.append(re.escape(template[i:m.start()]))
-        out.append(kinds.get(m.group(1), r"\d+"))
-        i = m.end()
-    out.append(re.escape(template[i:]))
-    return re.compile(r"\s+".join(r"\s+".join(part.split(" ")) for part in "".join(out).split("\n")))
+    r"""One template, two uses: every `{token}` becomes a match of its kind, every space survives a rewrap.
+
+    The template is split into words before escaping, because `re.escape` escapes a space as `\\ `, which would
+    leave a stray backslash glued to the word when the text is later split on a plain space.
+    """
+    out = []
+    for idx, chunk in enumerate(re.split(r"\{(\w+)\}", template)):
+        if idx % 2:
+            out.append(kinds.get(chunk, r"\d+"))
+        else:
+            # Whitespace runs are kept as `\s+` rather than dropped by split(): the text needs a space where the
+            # template has one ("`. 1870 insertions") and none where it has none ("base `e7d5876f0`").
+            out.append("".join(r"\s+" if not w.strip() else re.escape(w)
+                               for w in re.split(r"(\s+)", chunk) if w))
+    return re.compile("".join(out))
 
 
 def wrap(text):
@@ -86,7 +102,10 @@ def measure():
 def main():
     if not os.path.isfile(os.path.join(ROOT, LEDGER)):
         die("run this from the repository root; %s is not here" % LEDGER)
-    dirty = [l[3:] for l in sh("status", "--porcelain").splitlines() if l.strip()]
+    # `sh` strips its output, which eats the leading space of a porcelain line, so the path is taken by splitting
+    # rather than at a fixed byte offset; a rename reports the new path.
+    dirty = [(l.split(maxsplit=1)[1] if " " in l.strip() else l).split(" -> ")[-1]
+             for l in sh("status", "--porcelain").splitlines() if l.strip()]
     # This instrument is itself untracked until the commit that carries it, so the unit's own folder is allowed;
     # anything outside it, or a modified tracked file other than the ledger, means the count would be a guess.
     stray = [d for d in dirty if d != LEDGER and not d.startswith("docs/workspace/evidence/sc35-flyout-retry-")]
@@ -106,23 +125,25 @@ def main():
         die("the ledger is not CRLF-only before the edit, so this is the wrong instrument for it")
     text = raw.decode("utf-8").replace("\r\n", "\n")
     new = text
-    for tpl in (S1, S2):
-        pat = pattern(tpl, kinds)
-        hit = pat.findall(new)
-        if len(hit) != 1:
-            die("the template %r matched %d times in the ledger, expected exactly one" % (tpl[:40], len(hit)))
-        body = wrap(tpl.format(**fills))
-        new = pat.sub(lambda _x, b=body: b.replace("\\", "\\\\"), new, count=1)
-        if len(pat.findall(new)) != 1:
-            die("the substituted text no longer matches its own pattern, so the next run would refuse")
+    for find, ship in ((S1, S1_SHIP), (S2, S2_SHIP)):
+        pf, ps = pattern(find, kinds), pattern(ship, kinds)
+        old, fresh = len(pf.findall(new)), len(ps.findall(new))
+        if old + fresh != 1:
+            die("the row's sentence matched %d shipped form(s) and %d refreshed form(s), expected exactly one"
+                % (old, fresh))
+        body = wrap(ship.format(**fills))
+        # Either shape converges on the same text, which is what makes a second run a no-op instead of a refusal.
+        new = (pf if old else ps).sub(lambda _x, b=body: b, new, count=1)
+        if len(pattern(ship, kinds).findall(new)) != 1:
+            die("the substituted text no longer matches the ship template, so the next run would not find it")
     out = ("\r\n".join(new.split("\n")) + "\r\n").encode("utf-8")
     lone, bare, dbl = len(re.findall(rb"\r(?!\n)", out)), len(re.findall(rb"(?<!\r)\n", out)), out.count(b"\r\r\n")
     if lone or bare or dbl:
         die("the rewritten ledger would carry lone CR %d, bare LF %d, doubled CR %d" % (lone, bare, dbl))
     print("measured: paths %d, +%d/-%d, product %d, docs %d, bundles %d, commits %d, merge base %s"
           % (m["paths"], m["ins"], m["dele"], len(m["product"]), m["docs"], m["bundles"], m["commits"], m["mb"][:9]))
-    print("sentence 1:", wrap(S1.format(**fills)).replace("\n", " / ")[:150])
-    print("sentence 2:", S2.format(**fills))
+    print("sentence 1:", wrap(S1_SHIP.format(**fills)).replace("\n", " / ")[:160])
+    print("sentence 2:", wrap(S2_SHIP.format(**fills)).replace("\n", " / ")[:160])
     if CHECK:
         print("VERDICT: CHECK ONLY, LEDGER UNTOUCHED")
         return 0
