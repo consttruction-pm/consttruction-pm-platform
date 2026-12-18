@@ -212,8 +212,8 @@ so a probe of `/api/health/ready` migrates too.
   `applied_versions: [62]`, `head_reached: true`), and the two tables it carries over the
   07:20:15Z read below are exactly the pair step 62's body creates through
   `PostgresBackendP0Repository.initialize()` (migrations.py:1773-1795, whose SQL is
-  `backend_p0/persistence.py:16` and :20). Row 66's landing `12a655c89` is what the canonical alias serves
-  now: the 2026-12-18 16:20:30Z read on `dpl_AhT54hapCkzYggYWRsYy5hgAPzK7` answers the same
+  `backend_p0/persistence.py:16` and :20). Row 66's landing `12a655c89` is what the alias served at its own
+  landing: the 2026-12-18 16:20:30Z read on `dpl_AhT54hapCkzYggYWRsYy5hgAPzK7` answers the same
   `{"version": 62, "tables": 167}` on an idle boot (`applied: 0`, `ledger_version` and `runtime_version` 62,
   `head_reached: true`) and adds, on the step 5 entry alone, the two keys that build introduced -
   `objects_status: "manifest_unrecorded"` and `manifest_rows: 2` (@`ready-probe-row66-1797610830.json`). The
@@ -250,6 +250,25 @@ so a probe of `/api/health/ready` migrates too.
   `421eb7f3d904642b` at the 2026-12-14 read - so an unequal pair says the schema grew at some point, not
   that an object disappeared. What none of the three reads names is which relations the drifted step is
   unhappy about; the 2026-12-18 row below is that unit.
+  Production has moved since that read, and the move is the one this row merged behind. The alias now serves
+  `dpl_Cwwtmbpic6DTBtRYGGfTod3y32Dx` (READY, created 1797617086230), whose 2026-12-18 19:02:03Z read answers
+  `{"version": 63, "tables": 169}` with `applied: 1`, `applied_versions: [63]`, `head_reached: true` and
+  `ledger_version`/`runtime_version` 63 (@`ready-probe-row67-1797620523.json`). The two tables over the
+  16:20:30Z read are exactly the pair step 63's body creates, `project_checker_runs` and
+  `project_checker_run_projects` (tests/test_migrations_project_checker_register.py:41-42), so the served
+  tree carries main's `feeb37d8f` - the landing that pushed this row's register step from 63 to 64. The step
+  5 entry keeps row 66's two keys and reports `manifest_rows: 3`, one manifest-bearing ledger row more than
+  the 16:20:30Z read, which is that same boot's own row. The applying boot also answers the fingerprint pair
+  unequal - `recorded_hash` `d3eeeadf5585ed5d` against `current_hash` `c3879a6ceaa0a4fc` - while `checksum`,
+  `body` and `structural` stay empty, which is the :2987-2995 stamping rule seen on production instead of
+  inferred from it. The next read, 89 seconds later on an idle boot (`applied: 0`, `applied_versions: []`),
+  answers the same pair equal at `c3879a6ceaa0a4fc` with `manifest_rows` unchanged
+  (@`ready-probe-row67-1797620612.json`): the unequal pair was the applying boot's own stamp, not a lost
+  object. Neither read carries `settled`, `revision_open` or `settlements_unreadable`, because step 64 is
+  not in the served build; `vercel inspect --json` on that deployment names no commit
+  (@`alias-inspect-row67.json`), so the identification rests on `runtime_version` 63 plus `/login`
+  byte-identical to `12a655c89`'s copy at 22,054 bytes - the same attribution limit row 66's row states, and
+  the reason the landing proof below is done by blob rather than by ancestry.
 
 Run it explicitly with `python scripts/provision_workspace.py init`. The exact
 Supabase/Vercel procedure, including DSN shape, backup and count checks, is in
