@@ -1236,7 +1236,13 @@ async function main() {
       // privilege sentence at :1968-1970. Publishing the fixture here is what an admin does; it also puts a third
       // audience value through the same Save path that scenario 9 repaired.
       await openWindow(page);
-      await openDefinition(page, composedId);
+      // openWindow resolves on the dialog's own [open] attribute, which the shell sets before the
+      // register has painted. Run 50234849588 proved the difference: switchTab found no tab strip at all because
+      // repair #9 asked for the definitions tab in the same tick the window opened. Wait for the row this claim
+      // needs, which is also the precondition the reader's register will be compared against.
+      const published0 = await settle(page, (state) => state.list.some((row) => row.id === composedId), 20000);
+      assert(published0.tab === "definitions", `the admin register is painted on the ${published0.tab} tab, where no row can be opened`);
+      await openDefinition(page, composedId, published0);
       await settle(page, (state) => state.definitionId === composedId);
       await typeField(page, "available_to", "all-users");
       const audienceBefore = await probe(page);
