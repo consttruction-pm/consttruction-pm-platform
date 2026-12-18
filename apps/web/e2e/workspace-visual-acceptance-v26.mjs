@@ -332,7 +332,7 @@ async function main() {
           assert(box.left >= -1 && box.top >= -1 && box.right <= box.viewport.width + 1 && box.bottom <= box.viewport.height + 1, `${label}: columns dialog is clipped ${JSON.stringify(box)}`);
           await capture(page, `columns-dialog-${label}`);
           await page.evaluate(`(() => { document.querySelector("[data-columns-cancel]")?.click(); return true; })()`);
-          await page.waitFor(`(() => !document.querySelector("[data-p6-columns-dialog][open]"))`, `${label} columns dialog closed`, 5000);
+          await page.waitFor(`!document.querySelector("[data-p6-columns-dialog][open]")`, `${label} columns dialog closed`, 5000);
           await sleep(400);
           return box;
         })();

@@ -144,7 +144,7 @@ async function closeColumns(page, how = "cancel") {
   await page.evaluate(`(() => { const button = document.querySelector('${selector}'); if (button) button.click(); return true; })()`);
   if (how !== "apply") {
     await page.waitFor(
-      `(() => !document.querySelector("[data-p6-columns-dialog][open]"))`,
+      `!document.querySelector("[data-p6-columns-dialog][open]")`,
       "Columns dialog closed",
       5000,
     );
@@ -636,7 +636,7 @@ async function main() {
       const sources = await page.evaluate(`(() => [...document.querySelectorAll("[data-p6-copy-columns-dialog] input[name=\\"source\\"]")].length)()`);
       assert(sources === 1, `Copy From listed ${sources} sources, expected the user layout only`);
       await page.evaluate(`(() => { document.querySelector("[data-p6-copy-columns-dialog] form")?.requestSubmit(); return true; })()`);
-      await page.waitFor(`(() => !document.querySelector("[data-p6-copy-columns-dialog][open]"))`, "Copy From picker closed", 5000);
+      await page.waitFor(`!document.querySelector("[data-p6-copy-columns-dialog][open]")`, "Copy From picker closed", 5000);
       await sleep(500);
       const copied = await page.evaluate(dialogState);
       assert(copied.notice && /copied/i.test(copied.notice), `Copy done notice is missing: ${copied.notice}`);

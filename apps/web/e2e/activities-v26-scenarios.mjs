@@ -423,7 +423,7 @@ async function main() {
       })()`);
       await sleep(500);
       await page.evaluate(`(() => { document.querySelector("[data-columns-ok]")?.click(); return true; })()`);
-      await page.waitFor(`(() => !document.querySelector("[data-p6-columns-dialog][open]"))`, "columns dialog closed", 5000);
+      await page.waitFor(`!document.querySelector("[data-p6-columns-dialog][open]")`, "columns dialog closed", 5000);
       await sleep(1200);
       const after = await page.evaluate(workspaceState);
       assert(after.header[0] === before.header[1], `column order did not change: ${before.header.slice(0, 3)} -> ${after.header.slice(0, 3)}`);
@@ -565,7 +565,7 @@ async function main() {
       await setSelect(page, '[data-desktop-dialog="group-sort"] select[name="sort.field.0"]', status.value);
       await setSelect(page, '[data-desktop-dialog="group-sort"] select[name="sort.direction.0"]', "desc");
       await page.evaluate(`(() => { document.querySelector('[data-desktop-dialog="group-sort"] [data-dialog-ok]')?.click(); return true; })()`);
-      await page.waitFor(`(() => !document.querySelector('[data-desktop-dialog="group-sort"][open]'))`, "group sort closed", 5000);
+      await page.waitFor(`!document.querySelector('[data-desktop-dialog="group-sort"][open]')`, "group sort closed", 5000);
       await sleep(1200);
       const state = await page.evaluate(workspaceState);
       const sequence = await page.evaluate(`(() => {
