@@ -256,6 +256,172 @@ class SQLiteChangeClaimRepository:
         return None
 
 
+class PostgresChangeClaimRepository:
+    """The canonical change-claim register on a Postgres deployment.
+
+    ``ChangeClaimService`` talks to the six-method ``ChangeClaimRepository`` protocol
+    and only the in-memory and SQLite repositories implement it, so a deployed runtime
+    could not compose the service and ``change.draft_request`` stayed out of its
+    registry while preview and the stdio connector answered it. This class serves the
+    same service over the same two relations the SQLite register uses, with the same
+    keys, so a drafted claim survives the process on the deployment too.
+
+    ``__init__`` deliberately holds only the connection. On the production runtime that
+    object is the request-scoped proxy, so a statement issued while ``get_runtime()`` is
+    still building the WSGI app raises ``REQUEST_CONNECTION_MISSING`` and takes every
+    route down; the schema is created by ``initialize()``, which migration step 61 calls,
+    exactly as the field-operation and coaching registers do.
+
+    Deliberately absent: ``persist``. The service prefers a repository that owns an
+    atomic project-revision counter, which is ``PostgresChangeClaimStore``'s older P0
+    contract -- it keys its rows on a project revision the service never supplies, and
+    its tables have no migration owner. Implementing it here would route a deployed
+    draft around the append-only audit trail the tool's idempotency guarantee rests on,
+    so this register takes the ``get``/``put``/``append_audit`` path instead and the
+    store above stays untouched by it.
+    """
+
+    _SCHEMA_LOCK = "cubi-change-claim-schema-v1"
+
+    def __init__(self, connection: ChangeClaimConnection) -> None:
+        self.connection = connection
+
+    def initialize(self) -> None:
+        # Two instances booting against an empty schema can both reach
+        # ``CREATE TABLE IF NOT EXISTS`` and one receives a duplicate-object error, so
+        # the cold-start setup is serialized the way the field register serializes its own.
+        self.connection.execute(
+            "SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))",
+            (self._SCHEMA_LOCK,),
+        )
+        self.connection.execute(
+            """CREATE TABLE IF NOT EXISTS change_claim (
+                tenant_id TEXT NOT NULL,
+                project_id TEXT NOT NULL,
+                resource_id TEXT NOT NULL,
+                revision BIGINT NOT NULL,
+                resource_type TEXT NOT NULL,
+                status TEXT NOT NULL,
+                actor_id TEXT NOT NULL,
+                occurred_at TEXT NOT NULL,
+                payload_json TEXT NOT NULL,
+                evidence_refs_json TEXT NOT NULL,
+                contract_version TEXT NOT NULL,
+                PRIMARY KEY (tenant_id, project_id, resource_id)
+            )"""
+        )
+        self.connection.execute(
+            """CREATE TABLE IF NOT EXISTS change_claim_audit (
+                tenant_id TEXT NOT NULL,
+                project_id TEXT NOT NULL,
+                resource_id TEXT NOT NULL,
+                revision BIGINT NOT NULL,
+                actor_id TEXT NOT NULL,
+                status TEXT NOT NULL,
+                idempotency_key TEXT NOT NULL,
+                fingerprint TEXT NOT NULL,
+                recorded_at TIMESTAMPTZ NOT NULL,
+                UNIQUE (tenant_id, project_id, idempotency_key)
+            )"""
+        )
+
+    def get(
+        self, tenant_id: str, project_id: str, resource_id: str
+    ) -> ChangeClaim | None:
+        row = self.connection.execute(
+            "SELECT revision, resource_type, status, actor_id, occurred_at, payload_json, "
+            "evidence_refs_json, contract_version FROM change_claim "
+            "WHERE tenant_id=%s AND project_id=%s AND resource_id=%s",
+            (tenant_id, project_id, resource_id),
+        ).fetchone()
+        if row is None:
+            return None
+        return ChangeClaim(
+            tenant_id=tenant_id,
+            project_id=project_id,
+            resource_id=resource_id,
+            revision=int(row[0]),
+            resource_type=ChangeClaimType(str(row[1])),
+            status=ChangeClaimStatus(str(row[2])),
+            actor_id=str(row[3]),
+            occurred_at=str(row[4]),
+            payload=json.loads(str(row[5])),
+            evidence_refs=tuple(json.loads(str(row[6]))),
+            contract_version=str(row[7]),
+        )
+
+    def put(self, resource: ChangeClaim) -> None:
+        resource.validate()
+        self.connection.execute(
+            "INSERT INTO change_claim "
+            "(tenant_id, project_id, resource_id, revision, resource_type, status, "
+            " actor_id, occurred_at, payload_json, evidence_refs_json, contract_version) "
+            "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) "
+            "ON CONFLICT(tenant_id, project_id, resource_id) DO UPDATE SET "
+            "revision=excluded.revision, resource_type=excluded.resource_type, "
+            "status=excluded.status, actor_id=excluded.actor_id, "
+            "occurred_at=excluded.occurred_at, payload_json=excluded.payload_json, "
+            "evidence_refs_json=excluded.evidence_refs_json, "
+            "contract_version=excluded.contract_version",
+            (
+                resource.tenant_id,
+                resource.project_id,
+                resource.resource_id,
+                resource.revision,
+                resource.resource_type.value,
+                resource.status.value,
+                resource.actor_id,
+                resource.occurred_at,
+                json.dumps(dict(resource.payload), sort_keys=True, separators=(",", ":")),
+                json.dumps(list(resource.evidence_refs), separators=(",", ":")),
+                resource.contract_version,
+            ),
+        )
+
+    def append_audit(self, audit: ChangeClaimAudit) -> None:
+        self.connection.execute(
+            "INSERT INTO change_claim_audit "
+            "(tenant_id, project_id, resource_id, revision, actor_id, status, "
+            " idempotency_key, fingerprint, recorded_at) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,now())",
+            (
+                audit.tenant_id,
+                audit.project_id,
+                audit.resource_id,
+                audit.revision,
+                audit.actor_id,
+                audit.status.value,
+                audit.idempotency_key,
+                audit.fingerprint,
+            ),
+        )
+
+    def get_idempotency(
+        self, tenant_id: str, project_id: str, key: str
+    ) -> ChangeClaimAudit | None:
+        row = self.connection.execute(
+            "SELECT resource_id, revision, actor_id, status, idempotency_key, fingerprint "
+            "FROM change_claim_audit WHERE tenant_id=%s AND project_id=%s AND idempotency_key=%s",
+            (tenant_id, project_id, key),
+        ).fetchone()
+        if row is None:
+            return None
+        return ChangeClaimAudit(
+            tenant_id,
+            project_id,
+            str(row[0]),
+            int(row[1]),
+            str(row[2]),
+            ChangeClaimStatus(str(row[3])),
+            str(row[4]),
+            str(row[5]),
+        )
+
+    def put_idempotency(self, audit: ChangeClaimAudit) -> None:
+        # append_audit already stores the row the unique key guards; a second insert
+        # would violate it, so this stays the SQLite repository's no-op.
+        return None
+
+
 class ChangeClaimService:
     def __init__(self, repository: ChangeClaimRepository) -> None:
         self.repository = repository
