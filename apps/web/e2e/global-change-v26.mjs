@@ -68,7 +68,7 @@
  *   CUBI_TESTED_CODE_SHA=<sha> CUBI_EVIDENCE_DATE=cb40 node e2e/global-change-v26.mjs
  *   (set CUBI_PREVIEW_URL to attach to an already-running preview instead)
  */
-import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
@@ -457,14 +457,41 @@ function downloadFiles() {
   return readdirSync(downloadDir).filter((name) => name.endsWith(".cubi-gchange.json"));
 }
 
-async function awaitDownload(page, previous = 0, timeoutMs = 20000) {
+/**
+ * A download is a file-system event, and the register names its file after the specification
+ * ("<name>.cubi-gchange.json"), so exporting the same specification twice rewrites the same path. Counting
+ * files cannot see that; witness run 50237548087 timed out on a download that had landed, with the file
+ * named in its own error line. Count and newest mtime together see a new file and an overwrite.
+ */
+function downloadState() {
+  const files = downloadFiles();
+  let newest = 0;
+  let bytes = 0;
+  for (const name of files) {
+    try {
+      const st = statSync(join(downloadDir, name));
+      if (st.mtimeMs > newest) { newest = st.mtimeMs; bytes = st.size; }
+    } catch {
+      // A file that vanished between readdir and stat is a download in flight, not a landed one.
+    }
+  }
+  return { count: files.length, newest, bytes, files };
+}
+
+async function awaitDownload(page, previous = downloadState(), timeoutMs = 20000) {
   const deadline = Date.now() + timeoutMs;
-  while (Date.now() < deadline) {
-    const files = downloadFiles();
-    if (files.length > previous) return files[files.length - 1];
+  for (;;) {
+    const now = downloadState();
+    if (now.count > previous.count) return { name: now.files[now.files.length - 1], overwrote: false, bytes: now.bytes, mtime: now.newest };
+    if (now.count === previous.count && now.newest > previous.newest) {
+      return { name: now.files[now.files.length - 1], overwrote: true, bytes: now.bytes, mtime: now.newest };
+    }
+    if (Date.now() >= deadline) {
+      throw new Error(`SETTLE_TIMEOUT: no downloaded specification after ${timeoutMs}ms (found ${now.files.join(", ") || "none"}`
+        + ` count ${now.count}, newest mtime ${now.newest ? new Date(now.newest).toISOString() : "none"})`);
+    }
     await sleep(200);
   }
-  throw new Error(`SETTLE_TIMEOUT: no downloaded specification after ${timeoutMs}ms (found ${downloadFiles().join(", ") || "none"})`);
 }
 
 /** Hands a file to the window's own Import input, which is the control Help's step 3 names. */
@@ -811,7 +838,11 @@ async function main() {
 
     await scenario("4", "Export lands a real file carrying the register's own specification document", async () => {
       await press(page, "export");
-      const name = await awaitDownload(page);
+      const landed = await awaitDownload(page);
+      // The first export of a run has nothing to overwrite, so this is the count-only case it used to be.
+      assert(landed.overwrote === false, `the first download of the run replaced an existing file: ${JSON.stringify(landed)}`);
+      assert(landed.bytes > 0, `the exported specification is an empty file: ${JSON.stringify(landed)}`);
+      const name = landed.name;
       exportFile = join(downloadDir, name);
       const state = await probe(page);
       assert(state.exportMode === "anchor", `the toolbar stamps the save branch as ${JSON.stringify(state.exportMode)}`);
@@ -1295,13 +1326,18 @@ async function main() {
         assert(opened.canWrite === "false", "the reader session became writable by opening a row");
         const exportLive = await page.evaluate(`(() => Boolean(document.querySelector(${JSON.stringify(`${DIALOG} [data-gchange-action="export"]`)}).disabled))()`);
         assert(exportLive === false, `Export stays disabled for a reader on an open specification: ${exportLive}`);
-        const filesBefore = downloadFiles().length;
+        const beforeExport = downloadState();
         const writesBeforeExport = apiWrites.length;
         await press(page, "export");
-        const landed = await awaitDownload(page, filesBefore);
+        const landed = await awaitDownload(page, beforeExport);
         readerExport = {
           witnessed: true,
-          name: landed,
+          name: landed.name,
+          // Run 50237548087 lost this claim to a count that could not see an overwrite. Recording which
+          // mechanism proved the download keeps the reader's Export witnessed on its own terms.
+          proved_by: landed.overwrote ? "same-name overwrite" : "new file",
+          bytes: landed.bytes,
+          mtime: new Date(landed.mtime).toISOString(),
           rows: opened.statements.length,
           writes: apiWrites.slice(writesBeforeExport).map((entry) => `${entry.method} ${entry.url}`),
         };
