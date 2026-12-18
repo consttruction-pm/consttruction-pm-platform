@@ -232,6 +232,7 @@ async function openTab(page, tab) {
 
 async function main() {
   let managed = null;
+  let chrome = null;
   let url = baseUrl?.replace(/\/$/, "") ?? null;
   let threw = null;
   let report = null;
@@ -250,7 +251,7 @@ async function main() {
     const health = await waitForHttp(`${url}/preview/health`, 15000);
     assert(health.status === "ok", "preview health status");
 
-    const chrome = await launchChrome();
+    chrome = await launchChrome();
     const page = new Page(chrome.cdp);
     await page.initialize();
     page.cdp.on("Runtime.exceptionThrown", (params) => {
@@ -611,12 +612,18 @@ async function main() {
       writeFileSync(join(reportDir, name), JSON.stringify(report, null, 2) + "\n");
       log(`report: ${join(reportDir, name)}`);
     }
+    if (chrome?.stop) {
+      await chrome.stop();
+    }
     if (managed?.stop) managed.stop();
   }
   if (threw) {
     log(`FAILED: ${threw}`);
-    process.exitCode = 1;
+    // The CDP socket and the spawned server outlive the walk unless this process ends it, so the
+    // probe exits the way its siblings in this directory do (see projects-scenario-e2e.mjs:2768).
+    process.exit(1);
   }
+  process.exit(0);
 }
 
 await main();
