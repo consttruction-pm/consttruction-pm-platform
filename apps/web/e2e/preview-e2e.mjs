@@ -9175,9 +9175,11 @@ async function pinWorkspaceLanguage(page, locale) {
 /* Flyout open shared by the first-run journeys (SC-35).
    [data-nav-flyout-toggle] is re-painted by the same render that follows project creation, so a click issued
    just before that render is lost with the node it landed on and the flyout stays hidden. The one-shot
-   version of this step ended the CI "web" leg in WAIT_TIMEOUT: schedule flyout opens three times on PR #2534's
-   heads, twice on an apps tree the very same leg had already passed (the occurrences and their job ids are in
-   the SC-34 entry of docs/audit/fix-log-scenario.md and in the lane's web-red-attribution record). A leg that
+   version of this step ended the CI "web" leg in WAIT_TIMEOUT: schedule flyout opens twice on PR #2534's
+   heads — on `b0178a431`, where a rerun of the identical commit went green, and on `9269ecbea` — both times on
+   the apps tree `a8d969a3e1f6ae03c8452362df52d6342ff42507`, over which that same leg had already gone green at
+   eight other commits (the occurrences, their job ids and that list are in the SC-34 entry of
+   docs/audit/fix-log-scenario.md and in web-red-attribution-b0178a431.txt). A leg that
    has to be rerun is a leg nobody can trust, and re-running it is not a repair.
    This driver re-dispatches the click a user makes, at most maxDispatches times, and records what each
    dispatch saw. It is a precondition on the harness, never a relaxed expectation: the authoritative wait

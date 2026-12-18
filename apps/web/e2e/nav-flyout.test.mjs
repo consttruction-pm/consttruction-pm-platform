@@ -5,8 +5,10 @@
  * `preview-e2e.mjs` used to click `[data-nav-flyout-toggle]` once — and only while the flyout was hidden —
  * then wait 20 s for `hidden === false`. When the render that follows project creation replaced the node the
  * click had landed on, nothing re-dispatched it, and the `web` leg died with `WAIT_TIMEOUT: schedule flyout
- * opens` on a tree the same leg had already passed twice. Three occurrences were attributed on PR #2534 and
- * cured each time by rerunning the job, which proves nothing about the step.
+ * opens`. Two occurrences are recorded in the SC-34 entry of `docs/audit/fix-log-scenario.md`: on `b0178a431`,
+ * where rerunning the identical commit went green, and on `9269ecbea` — both on an `apps` tree that same leg
+ * had passed at eight other commits. Reading a recurring red out of job history rather than a label is what
+ * found it, and rerunning is not a repair.
  *
  * So this file drives the shipped `openWorkspaceMenu` itself, against a fake document that runs the harness's
  * own in-page expressions (they are parsed and executed, not pattern-matched) and reproduces `Page.evaluate`'s
