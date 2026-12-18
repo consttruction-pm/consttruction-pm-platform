@@ -1118,3 +1118,69 @@ test("CB-40 a reader's import is refused in the handler, not only by the disable
   await settle();
   assert.deepEqual(view.stub.calls.filter((call) => call.method !== "GET"), []);
 });
+test("CB-40 New composes the subject the register accepts and posts what its select paints", async () => {
+  const view = await open({ extra: { [`POST ${REGISTER}`]: () => ({ ok: true, data: definitionDocument }) } });
+  view.click({ gchangeAction: "new" });
+  await settle();
+  // Help's cell is "Select Subject Area" (:33183) and the served catalogue offers exactly one subject, so
+  // a draft that New starts has to hold a subject that select can paint. It read default_available_to
+  // instead, which paints no selected option at all and leaves the user looking at "activities".
+  assert.match(
+    view.html(),
+    /<select data-gchange-field="subject"><option value="activities" selected>activities<\/option>/,
+    "the subject select painted no selected option, so the draft holds a subject the cell cannot show",
+  );
+  view.input({ gchangeField: "name" }, "From New");
+  view.change({ gchangeCell: "condition-field", index: "0", position: "0" }, "activity_id");
+  await settle();
+  view.input({ gchangeCell: "condition-value", index: "0", position: "0" }, "A140");
+  view.change({ gchangeCell: "assignment-field", index: "0", position: "0" }, "duration_value");
+  await settle();
+  view.input({ gchangeCell: "assignment-value", index: "0", position: "0" }, "2");
+  await settle();
+  view.click({ gchangeAction: "save" });
+  await settle();
+  const posted = view.stub.calls.find((call) => call.method === "POST" && call.path === REGISTER);
+  assert.ok(
+    posted,
+    `Save after New issued no POST; the window called ${JSON.stringify(view.stub.calls.map((call) => `${call.method} ${call.path}`))}`,
+  );
+  const body = posted?.body as { name: string; subject: string; statements: unknown[] };
+  assert.equal(
+    body.subject,
+    "activities",
+    `the window posted subject ${JSON.stringify(body.subject)}; global_change_definition.py:347 refuses every other one with 400 GLOBAL_CHANGE_SUBJECT_UNSUPPORTED`,
+  );
+  assert.equal(body.name, "From New");
+  assert.equal(body.statements.length, 1);
+});
+
+test("CB-40 the operator chosen in a Modify cell is the operator the specification stores", async () => {
+  const view = await openDefinition();
+  // duration_value sorts "equals" first among its filter operators, so a window that ignores the operator
+  // select still looks right on screen. Picking a different one is what separates the two behaviours.
+  view.change({ gchangeCell: "condition-field", index: "0", position: "0" }, "duration_value");
+  await settle();
+  assert.match(
+    view.html(),
+    /<select data-gchange-cell="condition-operator" data-index="0" data-position="0"><option value="equals" selected>/,
+    "changing the field did not seed the operator cell either",
+  );
+  view.change({ gchangeCell: "condition-operator", index: "0", position: "0" }, "not_equals");
+  await settle();
+  view.input({ gchangeCell: "condition-value", index: "0", position: "0" }, "5");
+  await settle();
+  view.click({ gchangeAction: "save" });
+  await settle();
+  const saved = view.stub.calls.filter((call) => call.method === "PUT").pop();
+  assert.ok(saved, "Save issued no PUT call");
+  const conditions = (saved?.body as {
+    statements: { filter: { conditions: { field: string; operator: string }[] } }[];
+  }).statements[0].filter.conditions;
+  assert.equal(conditions[0].field, "duration_value");
+  assert.equal(
+    conditions[0].operator,
+    "not_equals",
+    `the operator cell was set to "not_equals" but the saved statement carries ${JSON.stringify(conditions[0].operator)}`,
+  );
+});

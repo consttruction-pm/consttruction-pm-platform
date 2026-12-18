@@ -403,7 +403,7 @@ function newEditing(definition: GlobalChangeDefinition | null, catalogue: Global
     definition_id: definition?.definition_id ?? null,
     revision: definition?.revision ?? null,
     name: definition?.name ?? "",
-    subject: definition?.subject ?? catalogue?.default_available_to ?? GLOBAL_CHANGE_SUPPORTED_SUBJECT,
+    subject: definition?.subject ?? GLOBAL_CHANGE_SUPPORTED_SUBJECT, // not default_available_to: that is the audience, so New composed a subject the subject-area select cannot paint and the register rejects with 400 GLOBAL_CHANGE_SUBJECT_UNSUPPORTED (run 50193039275)
     available_to: (definition?.available_to ?? catalogue?.default_available_to ?? "current-user") as GlobalChangeAudience,
     shared_with: definition?.shared_with ?? "",
     statements: definition ? draftsFromDefinition(statementsToDraftsSafe(definition)) : [],
@@ -2281,6 +2281,40 @@ export function mountWorkspaceGlobalChangesPage(
       assignment.field = element.value;
       const operators = operatorsForField(state.catalogue, element.value, "action");
       assignment.operator = operators[0] ?? "";
+      render();
+      return;
+    }
+    // Help's Modify cell is Field / Operator / Value, and the operator is a chooser (:1103, :1126).
+    // Nothing read those two selects: the only writes to .operator in this module are the derived
+    // operators[0] on a field change (:2272, :2283), so every condition silently used the first operator
+    // the catalogue sorts for its field - the run 50193039275 body filtered activity_id with "contains"
+    // after the walk had picked "equals". A value the served catalogue does not offer for the field is
+    // refused rather than stored, so the window still cannot compose a statement the register rejects.
+    if (cell === "condition-operator" && statement) {
+      const condition = statement.conditions[position];
+      if (!condition) return;
+      const filterOperators = operatorsForField(state.catalogue, condition.field, "filter");
+      if (!filterOperators.includes(element.value)) {
+        render();
+        return;
+      }
+      condition.operator = element.value;
+      if (NO_VALUE_OPERATORS.includes(element.value)) {
+        condition.value = "";
+        condition.values = [];
+      }
+      render();
+      return;
+    }
+    if (cell === "assignment-operator" && statement) {
+      const assignment = statement.assignments[position];
+      if (!assignment) return;
+      const actionOperators = operatorsForField(state.catalogue, assignment.field, "action");
+      if (!actionOperators.includes(element.value)) {
+        render();
+        return;
+      }
+      assignment.operator = element.value;
       render();
       return;
     }
