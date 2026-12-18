@@ -2309,8 +2309,9 @@ holds 27 screenshots and `projects-scenario-evidence.json`, whose `gitHead` and 
 commit. The two legs the open rows waited on are inside it: S12, which is where SC-31’s DOM assertions and
 SC-32’s listed records live, and S15 with both of its screenshots, `s15-warnings-in-english.png` and
 `s15-warnings-in-persian.png`. The same journey was also witnessed green on the pre-carry head `05a29009e`
-(run 50214659750) before #2533’s product change was merged in; that record is kept, and the head above is the
-one the merge lands.
+(run 50214659750) before #2533’s product change was merged in; that record is kept, and `85a8e3f33` is the
+tree the browser drove. What sits above that tree is this file alone — `git diff --name-only 85a8e3f33..HEAD`
+reads `docs/audit/fix-log-scenario.md`, with no product or test path differing from the witnessed tree.
 
 **Why the two rows close.** The local 2.66 GB floor was never lowered and the armed witness queue was never
 stopped; the leg only moved to a host where free memory is not scarce, which is what the instruction that
