@@ -46,10 +46,10 @@ pytestmark = pytest.mark.skipif(
     reason="CONSTRUCTION_PM_POSTGRES_DSN is not configured",
 )
 
-_STEP_VERSION = 64
-_TENANT = "tenant-live-64"
-_OTHER_TENANT = "tenant-live-64-other"
-_PROJECT = "project-live-64"
+_STEP_VERSION = 65
+_TENANT = "tenant-live-65"
+_OTHER_TENANT = "tenant-live-65-other"
+_PROJECT = "project-live-65"
 _SCOPE = BackendScope(_TENANT, _PROJECT, 9)
 
 
@@ -95,7 +95,7 @@ def deployed():
     import psycopg
 
     dsn = os.environ["CONSTRUCTION_PM_POSTGRES_DSN"]
-    schema = f"cubi_step64_{uuid.uuid4().hex[:12]}"
+    schema = f"cubi_step65_{uuid.uuid4().hex[:12]}"
     admin = psycopg.connect(dsn, autocommit=True)
     admin.execute(f'CREATE SCHEMA "{schema}"')
     connection = psycopg.connect(dsn, autocommit=True, options=f"-c search_path={schema}")
