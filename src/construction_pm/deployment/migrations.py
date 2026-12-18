@@ -1780,6 +1780,31 @@ def _initialize_procurement_register(connection: Any) -> None:
     _harden_tables(connection, ("backend_p0_schema_version", "backend_p0_records"))
 
 
+def _initialize_project_checker_register(connection: Any) -> None:
+    """Give a deployed database the Project Checker register the compliance tools write.
+
+    ``compliance.rule_set`` and ``compliance.run_checks`` are built over ``ProjectCheckerService``, whose
+    register had one implementation: ``SQLiteProjectCheckerRunStore`` runs a ``PRAGMA`` from its
+    constructor and DDL plus a commit from ``initialize`` -- on the request-scoped proxy that is the
+    CB-15 failure shape -- so ``production_runtime`` passed ``compliance=None`` and the deployed
+    registry simply lacked the capability while preview and the stdio connector answered it. The
+    store is dialect-neutral now; what a deployed database was missing is this relation, so the
+    schema arrives here rather than from a constructor.
+
+    ``initialize()`` is the store's own schema, shared with SQLite so a run written by either engine
+    reads back through the other. A row carries every finding of one report -- orphaned activities,
+    mis-typed codes, the counts a project's data produced -- so both relations receive the step-16
+    direct-API lock.
+    """
+
+    from ..project_checker_persistence import PostgresProjectCheckerRunStore
+
+    PostgresProjectCheckerRunStore(connection).initialize()
+    _harden_tables(
+        connection, ("project_checker_runs", "project_checker_run_projects")
+    )
+
+
 PRODUCTION_STEPS: tuple[MigrationStep, ...] = (
     MigrationStep(1, "identity", 1, _initialize_identity),
     MigrationStep(2, "global-administration", 1, _initialize_global_administration),
@@ -1967,6 +1992,12 @@ PRODUCTION_STEPS: tuple[MigrationStep, ...] = (
         "procurement-register",
         1,
         _initialize_procurement_register,
+    ),
+    MigrationStep(
+        63,
+        "project-checker-register",
+        1,
+        _initialize_project_checker_register,
     ),
 )
 

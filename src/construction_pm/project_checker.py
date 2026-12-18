@@ -61,6 +61,8 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Mapping, Sequence
 
+from .project_checker_sql import dialect_of, list_tables, render_statement
+
 CONTRACT_VERSION = "cubi-project-checker.v1"
 
 #: Help's three option checkboxes, in the order the dialog lists them (index 453).
@@ -607,11 +609,10 @@ CHECKS: tuple[Check, ...] = BUSINESS_RULE_CHECKS + FOREIGN_KEY_CHECKS + UNIQUE_K
 CHECK_INDEX: dict[str, Check] = {check.check_id: check for check in CHECKS}
 
 
-def available_tables(conn: Any) -> set[str]:
+def available_tables(conn: Any, *, dialect: str | None = None) -> set[str]:
     """The tables this connection can actually answer a statement about."""
 
-    rows = conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'").fetchall()
-    return {str(row[0]) for row in rows}
+    return list_tables(conn, dialect=dialect)
 
 
 def run_check(
@@ -621,11 +622,13 @@ def run_check(
     tenant_id: str,
     project_ids: Sequence[str],
     known_tables: set[str] | None = None,
+    dialect: str | None = None,
 ) -> CheckResult:
     """Execute one criterion over each selected project and keep the rows."""
 
     result = CheckResult(check=check)
-    tables = available_tables(conn) if known_tables is None else known_tables
+    engine = dialect if dialect is not None else dialect_of(conn)
+    tables = available_tables(conn, dialect=engine) if known_tables is None else known_tables
     missing = [name for name in check.requires if name not in tables]
     if missing:
         result.status = "table_absent"
@@ -637,9 +640,10 @@ def run_check(
             )
         ]
         return result
+    statement = render_statement(check.sql, dialect=engine)
     for project_id in project_ids:
         cursor = conn.execute(
-            check.sql, {"tenant": tenant_id, "project": project_id}
+            statement, {"tenant": tenant_id, "project": project_id}
         )
         rows = cursor.fetchall()
         result.per_project[project_id] = len(rows)
@@ -677,6 +681,7 @@ def build_report(
     overwrite_existing: bool = True,
     generated_at: datetime | None = None,
     run_id: str = "",
+    dialect: str | None = None,
 ) -> dict[str, Any]:
     """Run the selected checks and shape the document Help describes."""
 
@@ -704,7 +709,8 @@ def build_report(
         seen.append(project_id)
 
     stamp = generated_at or datetime.now()
-    tables = available_tables(conn)
+    engine = dialect if dialect is not None else dialect_of(conn)
+    tables = available_tables(conn, dialect=engine)
     results: list[CheckResult] = []
     skipped: list[dict[str, str]] = []
     for check in CHECKS:
@@ -714,7 +720,16 @@ def build_report(
         if priority_only and check.severity >= 3:
             skipped.append({"check_id": check.check_id, "reason": "priority"})
             continue
-        results.append(run_check(conn, check, tenant_id=tenant_id, project_ids=project_ids, known_tables=tables))
+        results.append(
+            run_check(
+                conn,
+                check,
+                tenant_id=tenant_id,
+                project_ids=project_ids,
+                known_tables=tables,
+                dialect=engine,
+            )
+        )
 
     body: list[CheckResult] = []
     for result in results:

@@ -164,8 +164,10 @@ def test_the_step_holds_the_tail_of_a_contiguous_registry() -> None:
     assert step.version == _STEP_VERSION
     assert step.run is _initialize_procurement_register
     assert step.revision == 1
-    assert PRODUCTION_STEPS[-1].version == _STEP_VERSION
-    assert PRODUCTION_STEPS[-1].name == _STEP_NAME
+    # Step 63 (the Project Checker register) was appended behind this one under rule 2, so the tail
+    # claim moves to the new step while this one keeps its own slot.
+    assert PRODUCTION_STEPS[-1].version == _STEP_VERSION + 1
+    assert PRODUCTION_STEPS[-1].name == "project-checker-register"
     assert PRODUCTION_STEPS[_STEP_VERSION - 1].name == _STEP_NAME
     # The registers it follows, appended under rule 2 rather than as a revision bump on a recorded
     # step: the change-claim register owns step 61 and the field register 60.
@@ -183,8 +185,12 @@ def test_a_database_recorded_through_step_61_applies_the_register_once() -> None
 
     report = apply_migrations(connection)  # type: ignore[arg-type]
 
-    assert [step["version"] for step in report.applied] == [_STEP_VERSION]
-    assert [step["name"] for step in report.applied] == [_STEP_NAME]
+    # The Project Checker register arrives on the same boot, so the ledger records both.
+    assert [step["version"] for step in report.applied] == [_STEP_VERSION, _STEP_VERSION + 1]
+    assert [step["name"] for step in report.applied] == [
+        _STEP_NAME,
+        "project-checker-register",
+    ]
     assert not report.failed, [entry["signature"] for entry in report.failed]
     assert report.drift is None, report.drift
     assert report.ledger_version == len(PRODUCTION_STEPS)
