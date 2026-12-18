@@ -2313,13 +2313,15 @@ SC-32’s listed records live, and S15 with both of its screenshots, `s15-warnin
 tree the browser drove. What sits above that tree is this file alone — `git diff --name-only 85a8e3f33..HEAD`
 reads `docs/audit/fix-log-scenario.md`, with no product or test path differing from the witnessed tree.
 
-**Why the two rows close.** The local 2.66 GB floor was never lowered and the armed witness queue was never
-stopped; the leg only moved to a host where free memory is not scarce, which is what the instruction that
-opened this unit asked for. The suite beyond the touched files is now the `ConstructionPM CI` matrix on the
-same head: `9979 passed, 25 skipped, 17 subtests` on each of 3.11 (887.77s), 3.12 (499.85s) and 3.13 (928.64s),
+**Why the two rows close.** The local 2.66 GB floor was never lowered and no queued leg of the armed witness
+lane was stopped; the leg only moved to a host where free memory is not scarce, which is what the instruction
+that opened this unit asked for. The suite beyond the touched files is now the `ConstructionPM CI` matrix on
+the same head: `9979 passed, 25 skipped, 17 subtests` on each of 3.11 (887.77s), 3.12 (499.85s) and 3.13 (928.64s),
 every job 10 of 10 steps, so the “one-hour leg this host cannot hold” sentence no longer describes the state.
-Those 25 skips are the same count main’s own legs report, and none of them can belong to this unit: its diff
-is two files under `apps/web/e2e` and one script line in `apps/web/package.json`, with no pytest file in it.
+That tally is main’s own tally: `test (3.11)`, `(3.12)` and `(3.13)` on `8e070fb38` and on `91d5dd651` each read
+`9979 passed, 25 skipped, 17 subtests` too (`main-ci-skipcount.txt`), so this unit neither adds nor loses a
+backend test. None of the skips could belong to it anyway: its diff is two files under `apps/web/e2e`, one
+script line in `apps/web/package.json`, and this file, with no pytest file in it.
 The only red on the head is the commit status `Vercel – cubi-web-preview` = `Deployment rate limited — retry
 in 24 hours.`, which is failure on main `8e070fb38` and on the base `2188ba077` and success on `91d5dd651`,
 so it is the account’s build allowance rather than anything this change does.
