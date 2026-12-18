@@ -38,6 +38,7 @@ export type AdminDictionaryCode = (typeof ADMIN_DICTIONARY_CODES)[number];
 
 export type AdminTab =
   | "preferences"
+  | "industry"
   | "exception-sites"
   | "categories"
   | "dictionaries"
@@ -179,6 +180,66 @@ export const SUMMARIZE_PERIODS_DEFAULT: SummarizePeriodsSection = {
   resourceInterval: "month",
 };
 
+/**
+ * The four choices of the Industry tab, in the printed order of ch. 12 printed p. 9.
+ *
+ * The labels are the dialog's own field definitions, ch. 14 printed p. 91: "Engineering and
+ * Construction", "Government, Aerospace and Defense", "High-Technology, Manufacturing and
+ * Others", "Utilities, Oil and Gas". The ch. 12 tables print two of the same four with a serial
+ * comma ("Government, Aerospace, and Defense", "Utilities, Oil, and Gas") and p. 9 shortens the
+ * third to "High-Technology, Manufacturing"; the variant is recorded in the Decision Register
+ * (D-612) rather than smoothed over, and the stored keys stay the server's either way.
+ *
+ * Those keys are the ones `administration_persistence.INDUSTRY_TYPES` validates, and the two
+ * effect columns are copied from the same printed table: "Engineering and Construction - Budgeted
+ * Units Budgeted Cost Original Duration - Activities window", "Government, Aerospace, and Defense
+ * - Planned Units Planned Cost Planned Duration - Projects window", "High-Technology, Manufacturing
+ * - Planned Units Planned Cost Planned Duration - Projects window", "Utilities, Oil, and Gas -
+ * Budgeted Units Budgeted Cost Original Duration - Projects window". Nothing else is derived,
+ * because p. 9 prints nothing else and the same page's Note limits the change to new logins.
+ */
+export const INDUSTRY_TYPE_FIELDS = [
+  {
+    value: "engineering_construction",
+    en: "Engineering and Construction",
+    fa: "مهندسی و ساخت",
+    terminology: "budgeted",
+    startupWindow: "activities",
+  },
+  {
+    value: "government_aerospace_defense",
+    en: "Government, Aerospace and Defense",
+    fa: "دولتی، هوافضا و پدافند",
+    terminology: "planned",
+    startupWindow: "projects",
+  },
+  {
+    value: "high_technology_manufacturing_others",
+    en: "High-Technology, Manufacturing and Others",
+    fa: "فناوری بالا، تولیدی و سایر",
+    terminology: "planned",
+    startupWindow: "projects",
+  },
+  {
+    value: "utilities_oil_gas",
+    en: "Utilities, Oil and Gas",
+    fa: "خدمات عمومی، نفت و گاز",
+    terminology: "budgeted",
+    startupWindow: "projects",
+  },
+] as const;
+
+export type IndustryTypeField = (typeof INDUSTRY_TYPE_FIELDS)[number];
+
+/** The stored fallback: "neither page prints a starting industry" (migration step 42, D-612). */
+export const INDUSTRY_TYPE_DEFAULT = "";
+
+export function industryField(value: string): IndustryTypeField | null {
+  return (
+    INDUSTRY_TYPE_FIELDS.find((field) => field.value === value) ?? null
+  );
+}
+
 export type AdminPreferences = {
   currency: string;
   unitOfMeasure: string;
@@ -199,6 +260,11 @@ export type AdminPreferences = {
   invalidDocumentTypes: string;
   /** ch.11 p.9 / ch.14 p.108: the Options-tab summarization section the next run obeys. */
   summarizePeriods: SummarizePeriodsSection;
+  /** ch.12 p.9 / ch.14 p.91: the stored Industry-tab choice, "" until an admin picks one. */
+  industryType: string;
+  /** Derived by the server from the same printed table; null while no industry is set. */
+  industryTerminology: string | null;
+  industryStartupWindow: string | null;
   revision: number;
   updatedAt: string | null;
   updatedBy: string | null;
@@ -221,6 +287,8 @@ export type AdminPreferencesInput = {
   invalidDocumentTypes?: string;
   /** Omitted means "unchanged": ch. 11's section belongs to the same row, not to this dialog. */
   summarizePeriods?: SummarizePeriodsSection;
+  /** Omitted means "unchanged"; an empty string clears the choice back to the unset state. */
+  industryType?: string;
 };
 
 /**
@@ -560,6 +628,20 @@ export function parsePreferences(value: unknown): AdminPreferences {
     // A runtime without migration step 56 has no section cell, and ch. 14 printed p. 108 prints the
     // starting marks, so absence reads as the printed state rather than as an unreadable dialog.
     summarizePeriods: parseSummarizePeriods(value.summarize_periods),
+    // A runtime without migration step 42 has no industry column, and ch. 12 printed p. 9 prints no
+    // starting industry, so absence reads as unset rather than as an unreadable dialog. The two effect
+    // columns are the server's own derivation of that page's table, so the client carries them without
+    // re-deriving the rule.
+    industryType:
+      typeof value.industry_type === "string" ? value.industry_type.trim() : "",
+    industryTerminology:
+      typeof value.industry_terminology === "string"
+        ? value.industry_terminology
+        : null,
+    industryStartupWindow:
+      typeof value.industry_startup_window === "string"
+        ? value.industry_startup_window
+        : null,
     revision: integer(value.revision, "INVALID_ADMIN_PREFERENCES"),
     updatedAt: typeof value.updated_at === "string" ? value.updated_at : null,
     updatedBy: typeof value.updated_by === "string" ? value.updated_by : null,
@@ -783,6 +865,12 @@ export async function savePreferences(
               resource_interval: input.summarizePeriods.resourceInterval,
             },
           }),
+      // ch. 12 printed p. 9 makes the Industry tab a control of this same row, so the dialog that shows
+      // it sends the choice; a caller with no Industry control leaves the key out, which the route reads
+      // as "unchanged" (the preferences route keeps the stored value).
+      ...(input.industryType === undefined
+        ? {}
+        : { industry_type: input.industryType }),
       expected_revision: expectedRevision,
     },
     context,
@@ -4237,6 +4325,9 @@ function inputFrom(preferences: AdminPreferences): AdminPreferencesInput {
     // Every caller that rewrites the row sends the section back as it was read, so a currency or
     // General-tab change cannot clear an administrator's summarization marks.
     summarizePeriods: { ...preferences.summarizePeriods },
+    // Same rule as the General tab: the Industry choice rides on every write of this row so a
+    // currency change cannot clear an administrator's industry.
+    industryType: preferences.industryType,
   };
 }
 
@@ -5060,6 +5151,7 @@ export function mountWorkspaceAdministrationPage(
   function renderTabs(): string {
     const tabs: Array<[AdminTab, string, string]> = [
       ["preferences", "Preferences", "ترجیحات"],
+      ["industry", "Industry", "حوزهٔ فعالیت"],
       ["exception-sites", "Exception Site List", "فهرست استثنای وب‌گاه"],
       ["categories", "Admin Categories", "دسته‌های مدیریتی"],
       ["dictionaries", "Dictionaries", "فهرست‌ها"],
@@ -5133,6 +5225,80 @@ export function mountWorkspaceAdministrationPage(
       "By financial period stores the spreads in the periods of the Financial Periods dictionary (ch. 14 p. 108). If no financial period calendars are defined the box stays selectable but data is not summarized by financial period (ch. 11 p. 10); the run removes no spread it did not store, which the same page states for the calendar box and this build applies to both boxes.",
       "گزینهٔ «بر اساس دورهٔ مالی» spreadها را در دوره‌های همان دورهٔ منتشرشدهٔ مالی ذخیره می‌کند (باب ۱۴، ص ۱۰۸). اگر هیچ تقویم دورهٔ مالی تعریف نشده باشد این گزینه قابل انتخاب می‌ماند ولی داده به تفکیک دورهٔ مالی خلاصه نمی‌شود (باب ۱۱، ص ۱۰)؛ اجرای خلاصه‌سازی هیچ spread ذخیره‌نشده را حذف نمی‌کند — همان صفحه این را برای گزینهٔ تقویم می‌گوید و این نسخه آن را به هر دو گزینه اعمال می‌کند.",
     );
+  }
+
+  /**
+   * The note under the Industry select. It restates the two columns of ch. 12 printed p. 9 for the
+   * choice on screen, and carries the printed Note of the same page: "If you set the industry type and
+   * later change it, the new industry setting is immediately effective for new users. However, the change
+   * will not take effect for users who have logged in since it was last set." What the product really
+   * does is stated rather than widened: the choice is stored on the preferences row and the server
+   * answers with the two derived values, and no other CUBI surface reads them yet.
+   */
+  function industryNotice(choice: string, prefs: AdminPreferences): string {
+    if (!choice) {
+      return say(
+        "No industry is set, so the server derives no terminology and no startup window (ch. 12 p. 9; D-612). Neither printed page gives a starting industry, so this is a decision, not a gap.",
+        "هیچ حوزه‌ای انتخاب نشده، پس هیچ اصطلاحی و هیچ پنجرهٔ آغازینی مشتق نمی‌شود (باب ۱۲، ص ۹؛ D-612). هیچ‌یک از دو صفحهٔ چاپی حوزهٔ پیش‌فرض نمی‌دهد، پس این یک تصمیم است نه کاستی.",
+      );
+    }
+    const printed = industryField(choice);
+    const terminology = printed?.terminology ?? prefs.industryTerminology ?? choice;
+    const startup = printed?.startupWindow ?? prefs.industryStartupWindow ?? choice;
+    const terminologyLabel =
+      terminology === "budgeted"
+        ? say("Budgeted Units, Budgeted Cost, Original Duration", "واحدهای بودجه‌بندی‌شده، هزینهٔ بودجه‌بندی‌شده، مدت اصلی")
+        : terminology === "planned"
+          ? say("Planned Units, Planned Cost, Planned Duration", "واحدهای برنامه‌ریزی‌شده، هزینهٔ برنامه‌ریزی‌شده، مدت برنامه‌ریزی‌شده")
+          : terminology;
+    const startupLabel =
+      startup === "activities"
+        ? say("Activities window", "پنجرهٔ فعالیت‌ها")
+        : startup === "projects"
+          ? say("Projects window", "پنجرهٔ پروژه‌ها")
+          : startup;
+    return say(
+      `p. 9 ties this choice to exactly two effects: terminology ${terminologyLabel}, default startup window ${startupLabel}. Changing it later is "immediately effective for new users" but not for users already logged in (p. 9 Note), and in this build the choice is stored on the preferences row and returned as the two derived values — no other surface reads them yet.`,
+      `ص ۹ این انتخاب را تنها به دو اثر می‌بندد: اصطلاحات ${terminologyLabel} و پنجرهٔ پیش‌فرض آغازین ${startupLabel}. تغییر بعدی آن «برای کاربران تازه بی‌درنگ اثر می‌کند» ولی برای کسانی که پیش‌تر وارد شده‌اند نه (یادداشت ص ۹)؛ در این نسخه انتخاب در ردیف ترجیحات ذخیره می‌شود و به همان دو مقدار مشتق بازگردانده می‌شود — هنوز هیچ سطح دیگری آن را نمی‌خواند.`,
+    );
+  }
+
+  /**
+   * The Industry tab (ch. 12 printed p. 9 step 3 "Click the Industry tab", ch. 14 printed p. 91). The
+   * dialog writes the same preferences row the Preferences tab does, so this form carries the same
+   * `data-admin-preferences-form` marker and the same revision guard.
+   */
+  function renderIndustry(): string {
+    const prefs = state.preferences;
+    if (!prefs) {
+      return `<p class="cp-register-notice" role="alert">${escapeHtml(say("Administration preferences are not available.", "ترجیحات مدیریت در دسترس نیست."))}</p>`;
+    }
+    const disabled = canAdmin ? "" : "disabled";
+    const stored = preferenceDraft.industryType ?? prefs.industryType ?? "";
+    // A stored value the printed four do not carry stays selectable, exactly as the starting day of week
+    // does on the General tab: the tab must not silently rewrite what the store holds.
+    const choices =
+      stored === "" || industryField(stored)
+        ? INDUSTRY_TYPE_FIELDS.map((field) => [field.value, field.en, field.fa] as const)
+        : [...INDUSTRY_TYPE_FIELDS.map((field) => [field.value, field.en, field.fa] as const), [stored, stored, stored] as const];
+    return `<form data-admin-preferences-form class="cp-expense-fields">
+      <label class="cp-report-field"><span>${escapeHtml(say("Industry Type", "حوزهٔ فعالیت"))}</span><select name="admin-industry-type" data-admin-industry-type ${disabled}><option value="">${escapeHtml(say("Not set", "تنظیم نشده"))}</option>${choices
+        .map(
+          ([value, en, fa]) =>
+            `<option value="${escapeHtml(value)}" ${stored === value ? "selected" : ""}>${escapeHtml(say(en, fa))}</option>`,
+        )
+        .join("")}</select></label>
+      <div class="cp-calendar-panel-actions">${canAdmin ? `<button type="submit" ${state.busy ? "disabled" : ""}>${escapeHtml(say("Save preferences", "ذخیره ترجیحات"))}</button>` : ""}<span data-admin-preferences-meta>${escapeHtml(say("Revision", "نسخه"))} ${prefs.revision}${prefs.updatedBy ? ` · ${escapeHtml(prefs.updatedBy)}` : ""}</span></div>
+    </form>
+    <p class="cp-register-notice" data-admin-industry-current>${escapeHtml(
+      say(
+        `Stored industry: ${prefs.industryType || say("not set", "تنظیم نشده")} · terminology ${prefs.industryTerminology ?? say("none derived", "هیچ")} · startup window ${prefs.industryStartupWindow ?? say("none derived", "هیچ")}`,
+        `حوزهٔ ذخیره‌شده: ${prefs.industryType || say("تنظیم نشده", "تنظیم نشده")} · اصطلاحات ${prefs.industryTerminology ?? say("هیچ", "هیچ")} · پنجرهٔ آغازین ${prefs.industryStartupWindow ?? say("هیچ", "هیچ")}`,
+      ),
+    )}</p>
+    <p class="cp-register-notice" data-admin-industry-hint>${escapeHtml(
+      industryNotice(stored, prefs),
+    )}</p>`;
   }
 
   function renderPreferences(): string {
@@ -6183,7 +6349,9 @@ export function mountWorkspaceAdministrationPage(
     const body =
       state.tab === "preferences"
         ? renderPreferences()
-        : state.tab === "exception-sites"
+        : state.tab === "industry"
+          ? renderIndustry()
+          : state.tab === "exception-sites"
           ? renderExceptionSites()
           : state.tab === "categories"
           ? renderCategories()
@@ -7556,6 +7724,13 @@ export function mountWorkspaceAdministrationPage(
           await refreshConversion();
           render();
         })();
+        break;
+      case "admin-industry-type":
+        // ch. 12 printed p. 9 makes the select the whole tab, so the draft carries it and the note
+        // under the tab restates the two printed effects at once. Nothing is written until Save
+        // preferences posts the row.
+        preferenceDraft.industryType = target.value;
+        render();
         break;
       case "admin-password-policy":
         // p. 59: the checkbox is what the Users password rules follow, so the
