@@ -296,7 +296,12 @@ import { mountWorkspaceExpensesPage } from "./workspace-expenses.js";
 import { mountWorkspaceRisksPage } from "./workspace-risks.js";
 import { mountWorkspaceReportsPage } from "./workspace-reports.js";
 import { mountWorkspaceTrackingPage } from "./workspace-tracking.js";
-import { loadPreferences, loadUsers, mountWorkspaceAdministrationPage } from "./workspace-administration.js";
+import {
+  loadPreferences,
+  loadUsers,
+  mountWorkspaceAdministrationPage,
+  type AdminTab,
+} from "./workspace-administration.js";
 import { mountWorkspaceExchangePage } from "./workspace-exchange.js";
 import { downloadActivityWorkbook, saveWorkbookDownload } from "./workspace-activity-export.js";
 import { mountWorkspaceBackupPage } from "./workspace-backup.js";
@@ -754,18 +759,37 @@ function downloadScheduleCheckReport(fileName: string, report: ScheduleCheckRepo
 }
 let pendingDesktopFocusSelector: string | null = null;
 let pendingDesktopAction: (() => void) | null = null;
-/** Administration window tab requested by an Organization command. */
-let pendingAdminTab:
-  | "preferences"
-  | "dictionaries"
-  | "currencies"
-  | "udfs"
-  | "users"
-  | "security"
-  | "matrix"
-  | "periods"
-  | "audit"
-  | null = null;
+/** The tab keys `mountWorkspaceAdministrationPage` paints, used to carry one across a render. */
+const ADMIN_TAB_KEYS = new Set<string>([
+  "preferences",
+  "industry",
+  // The three tabs ch. 12 printed pp. 6-7 documents. They ride here because the preferences write
+  // invalidates the cached default-duration read, which rebuilds the window: a key outside this set
+  // would drop the administrator back to Preferences mid-edit.
+  "data-limits",
+  "id-lengths",
+  "time-periods",
+  "exception-sites",
+  "categories",
+  "dictionaries",
+  "currencies",
+  "udfs",
+  "users",
+  "security",
+  "matrix",
+  "calendars",
+  "periods",
+  "consent",
+  "consent-status",
+  "audit",
+]);
+/**
+ * Administration window tab the next mount must open: the one an Organization command
+ * asked for, or the one the administrator is standing on when a workspace re-render
+ * rebuilds the window (ch. 12 printed p. 9 leaves the dialog open on its own tab after
+ * Save). Typed as the dialog's own tab union so a new tab cannot be silently dropped.
+ */
+let pendingAdminTab: AdminTab | null = null;
 /**
  * Activity clipboard. It holds ids only, never project rows: Paste re-reads and
  * copies the authoritative records on the server under PROJECT_WRITE. It lives
@@ -4215,6 +4239,17 @@ function renderApp(
           context: state.context,
           locale: state.locale,
           canRecord: canWriteProject(activeWorkspaceRoles),
+          // Help's `User:` cell (pages.txt:32204) names an account, and the directory behind it is
+          // an administration route: a project session reads the register but not necessarily the
+          // names, so an empty read makes the window fall back to a typed id with the reason on
+          // screen. Same split the tracking-layouts dialog documents at :3795-3805.
+          users: async () => {
+            const view = await loadUsers(
+              new FetchApiTransport(window.location.origin),
+              state.context,
+            );
+            return view.ok ? view.data.users : [];
+          },
           onClosed: () => { void refreshWorkspaceAfterWbsMutation(state.selectedWbsId); },
         });
         return;
@@ -7374,6 +7409,16 @@ function renderApp(
       // copy is dropped here and read back from the server (ch. 12 printed p. 5:
       // the new duration "applies only to activities added after the change").
       onPreferencesSaved: () => {
+        // The reload below re-renders the workspace and remounts this window, so the tab
+        // the administrator is on is captured first and handed back as initialTab. Without
+        // it a save on the Industry tab (ch. 12 printed p. 9) or the Exception Site List
+        // lands the dialog on General and its confirmation line with it.
+        const openedTab = workspace
+          .querySelector<HTMLElement>("[data-administration-page] [data-admin-body]")
+          ?.dataset?.adminActiveTab;
+        if (openedTab && ADMIN_TAB_KEYS.has(openedTab)) {
+          pendingAdminTab = openedTab as AdminTab;
+        }
         activeActivityDurationDefaultProjectId = null;
         void loadActiveActivityDurationDefault(container, state.context);
       },

@@ -155,10 +155,11 @@ def test_the_step_holds_its_slot_behind_the_change_claim_register() -> None:
     assert step.version == _STEP_VERSION
     assert step.run is _initialize_field_operation_register
     assert step.revision == 1
-    # Step 61 (the change-claim register) was appended behind this one under rule 2, so the
+    # Steps 61 (the change-claim register), 62 (the procurement register) and 63 (the Project Checker
+    # register) were appended behind this one, so the
     # claim here is this step's own slot, not that the registry stops at it.
     assert PRODUCTION_STEPS[-1].name == "top-down-estimation-register"
-    assert PRODUCTION_STEPS[-1].version == _STEP_VERSION + 2  # 61 the claims, 62 top-down-estimation-register
+    assert PRODUCTION_STEPS[-1].version == _STEP_VERSION + 4
     assert PRODUCTION_STEPS[_STEP_VERSION - 1].name == _STEP_NAME
     # The register it follows: step 59's summary baseline register and step 54's coaching
     # journal are unrelated tables, so nothing here depends on their order beyond rule 2 --
@@ -175,12 +176,14 @@ def test_a_database_recorded_through_step_59_applies_the_register_once() -> None
 
     report = apply_migrations(connection)  # type: ignore[arg-type]
 
-    # The change-claim register follows on the same boot; the claim is that this one arrives
-    # exactly once, ahead of it.
-    assert [step["version"] for step in report.applied] == [_STEP_VERSION, 61, 62]
+    # The change-claim, procurement, Project Checker and top-down estimation registers follow on the same boot; the claim is
+    # that this one arrives exactly once, ahead of them.
+    assert [step["version"] for step in report.applied] == [_STEP_VERSION, 61, 62, 63, 64]
     assert [step["name"] for step in report.applied] == [
         _STEP_NAME,
         "change-claim-register",
+        "procurement-register",
+        "project-checker-register",
         "top-down-estimation-register",
     ]
     assert not report.failed, [entry["signature"] for entry in report.failed]

@@ -101,6 +101,9 @@ from ..p6_persisted_resource_leveling_resolver import (
 )
 from ..form_builder_api import FormBuilderAPI
 from ..ai_action_form_tools import FormToolDependencies
+from ..ai_action_bid_tools import build_bid_dependencies
+from ..ai_action_compliance_tools import build_compliance_dependencies
+from ..backend_p0.persistence import PostgresBackendP0Repository
 from ..ai_action_risk_tools import build_risk_dependencies
 from ..ai_action_coaching_tools import build_coaching_dependencies
 from ..ai_action_team_tools import build_team_dependencies
@@ -1605,22 +1608,28 @@ class ProductionRuntime:
         # The assistant reads the deployment's own risk register, so a risk answer cites the
         # engineer's rows rather than a history that exists only beside the tool call.
         #
-        # The compliance tools are deliberately NOT composed here. Their run register is
-        # ``SQLiteProjectCheckerRunStore``, whose constructor and ``initialize`` both issue
-        # SQLite statements: mounted on the request proxy it would raise
-        # ``REQUEST_CONNECTION_MISSING`` during ``get_runtime()``, which is the CB-15 failure
-        # shape -- every route down because one store ran DDL at build time. No Postgres
-        # checker store exists, and ``_build_project_checker_routes`` returns ``None`` on this
-        # backend for the same reason, so the dialog's history is not here to read. The
-        # capability is absent from this registry rather than stubbed, and ``risk.identify``
-        # reports its checker evidence as ``not_composed`` /
-        # ``RISK_CHECKER_SERVICE_NOT_COMPOSED`` instead of inventing a run.
+        # The compliance tools compose here now that the register they write has a PostgreSQL
+        # implementation. ``SQLiteProjectCheckerRunStore`` could not be mounted on this backend: its
+        # constructor runs a ``PRAGMA`` and ``initialize`` runs DDL plus a commit, which on the
+        # request-scoped proxy is the CB-15 failure shape -- every route down because one register
+        # built itself while the WSGI app was still being assembled.
+        # ``PostgresProjectCheckerRunStore`` holds the connection without touching it and takes its
+        # schema from migration step 63, and ``ProjectCheckerService`` renders the 22 checker
+        # statements for the engine it runs on, so ``compliance.run_checks`` answers on the deployment from
+        # the same rules the dialog applies to the same tables. The one service object also serves the
+        # risk tools, so ``risk.identify`` reads this deployment's register instead of taking the
+        # ``RISK_CHECKER_SERVICE_NOT_COMPOSED`` branch.
+        ai_compliance_dependencies = build_compliance_dependencies(
+            connection=connection,
+            authorization_policy=policy,
+            project_access=project_access,
+        )
         ai_risk_dependencies = build_risk_dependencies(
             risk_store=risk_store,
             transaction_manager=transaction_manager,
             authorization_policy=policy,
             project_access=project_access,
-            checker=None,
+            checker=ai_compliance_dependencies.checker,
             budget_api=budget_api,
             cost_api=cost_api,
         )
@@ -1675,19 +1684,30 @@ class ProductionRuntime:
             authorization=policy,
         )
 
+        ai_bid_dependencies = build_bid_dependencies(
+            # Holds the connection without touching it: the schema arrives from migration step 62.
+            repository=PostgresBackendP0Repository(connection),
+            # The same application service the /administration routes use, so a rate the assistant
+            # quotes is the rate the client's procurement projection sees.
+            administration=AdministrationApplicationService(
+                administration_store, policy, transaction_manager
+            ),
+            authorization_policy=policy,
+            project_access=project_access,
+        )
+
         ai_action_runtime = AIActionRuntime(
             store=ai_action_store,
             permission_adapter=ai_permission_adapter,
             audit_sink=ai_action_store,
             tools=build_ai_action_tools(
-                # Neither register is in the absent group any more. Both were SQLite-only
-                # stores whose constructors ran ``CREATE TABLE`` on what is the request-scoped
-                # proxy here and whose statements bound ``?`` placeholders psycopg2 cannot
-                # reach; the two Postgres repositories above hold the connection without
-                # touching it and take their schema from migration steps 60 and 61, which is
-                # what makes ``log_field_event`` and ``draft_change_request`` answer on the
-                # deployment as they do in preview. ``compliance`` and ``bids`` stay absent for
-                # the reason they still have no Postgres register, not because they are stubbed.
+                # No register in this call is ``None``. Each of them was at some point a
+                # SQLite-only store whose constructor ran ``CREATE TABLE`` (or a ``PRAGMA``) on what
+                # is the request-scoped proxy here, and whose statements bound ``?`` placeholders
+                # psycopg2 cannot reach; the Postgres stores above hold the connection without
+                # touching it and take their schema from migration steps 60, 61, 62 and 63, which is
+                # what makes ``log_field_event``, ``draft_change_request``, ``procurement.bid_read``
+                # and ``compliance.run_checks`` answer on the deployment as they do in preview.
                 change_claims=change_claims_api,
                 field_operations=field_operations_api,
                 idempotency_store=ai_idempotency_store,
@@ -1705,22 +1725,24 @@ class ProductionRuntime:
                     authorization_policy=policy,
                     project_access=project_access,
                 ),
-                # Absent, not stubbed: see the checker-store note above the risk
-                # dependencies. ``build_ai_action_tools`` registers no compliance tool when
-                # this is ``None``, so the deployed registry simply lacks the capability.
-                compliance=None,
+                # Wired, not stubbed: the register this capability writes had only a SQLite
+                # implementation, whose constructor ran a ``PRAGMA`` and whose ``initialize`` ran DDL
+                # plus a commit -- the CB-15 failure shape on the request proxy -- so the deployed
+                # registry lacked ``compliance.rule_set`` and ``compliance.run_checks`` while preview
+                # answered them. ``PostgresProjectCheckerRunStore`` over migration step 63 and the
+                # dialect-rendered checker statements close both halves here.
+                compliance=ai_compliance_dependencies,
                 risks=ai_risk_dependencies,
                 coaching=ai_coaching_dependencies,
-                # Absent, not stubbed: the bid tools need the procurement register, and this
-                # backend has none. ``SQLiteBackendP0Repository`` is the only implementation of
-                # ``BackendP0Repository`` that persists, and its constructor runs
-                # ``executescript`` plus a commit -- mounted on the request proxy that is the
-                # CB-15 failure shape, and ``backend_p0_records`` has no migration step either.
-                # The currency side is ready here (``PostgresAdministrationStore``), so the
-                # missing piece is solely the Postgres procurement register; until one exists
-                # this registry simply lacks the three procurement capabilities rather than
-                # answering from an invented RFQ.
-                bids=None,
+                # Wired, not stubbed: the three procurement capabilities read the canonical P0
+                # record register, which used to have only a SQLite implementation whose
+                # constructor runs ``executescript`` plus a commit -- the CB-15 failure shape on the
+                # request proxy -- and whose ``backend_p0_records`` relation had no migration step.
+                # ``PostgresBackendP0Repository`` over migration step 62 closes both, and the
+                # currency side was already composed here through ``PostgresAdministrationStore``,
+                # so ``procurement.bid_read`` now answers on the deployment from the same rows the
+                # P0 boundary serves rather than from an invented RFQ.
+                bids=ai_bid_dependencies,
                 teams=ai_team_dependencies,
                 activity_api=activity_api,
                 activity_delete=ActivityDeleteDependencies(
@@ -2436,8 +2458,9 @@ class ProductionRuntime:
         from a broken one, and it is exactly the read that has to survive both.
 
         ``migration`` is the registry's own outcome summary: which steps this build applied,
-        which failed and with which SQLSTATE signature, and whether the recorded ledger head
-        still reaches the registry it carries. Fail-isolation keeps a single failing step
+        which failed and with which SQLSTATE signature, which objects each failing step named and
+        whether they are in the schema now, and whether the recorded ledger head still reaches the
+        registry it carries. Fail-isolation keeps a single failing step
         from taking readiness down, so without these numbers a boot that could not create a
         relation served traffic and looked healthy - the shape of the #2439 regression, whose
         only trace was a log line that Vercel retention drops in ~40 minutes.

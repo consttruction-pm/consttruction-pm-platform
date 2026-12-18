@@ -14,6 +14,7 @@ degrades to a null instead of masking readiness.
 
 from __future__ import annotations
 
+import json
 from typing import Any
 
 import pytest
@@ -21,6 +22,12 @@ import pytest
 from construction_pm.deployment.production_runtime import ProductionRuntime
 
 SCHEMA_KEYS = {"version", "tables", "drift", "migration"}
+# What a step failure's message really looked like in the #2439 window: the missing column, the
+# table above it, and a DSN glued on the end. The first two are now reported; the last never is.
+_LEAKY = (
+    'column "idempotency_key" of relation "cubi_task_queue" does not exist '
+    "while connecting to postgres://cubi:sekret@db.internal.supabase.co:5432/construction_pm"
+)
 SUMMARY = {
     "applied": 2,
     "applied_versions": [58, 59],
@@ -191,3 +198,118 @@ def test_a_summary_that_raises_is_reported_as_absent(capsys: pytest.CaptureFixtu
     assert payload["status"] == "ready"
     assert payload["schema"]["migration"] is None
     assert capsys.readouterr().err == ""
+
+
+def test_the_object_verdicts_of_a_real_report_survive_the_readiness_path() -> None:
+    """A hand-built summary proves the mapping; a real report proves nothing was filtered away.
+
+    The readiness body is built from ``MigrationReport`` through ``outcomes()`` and
+    ``_schema_facts()`` in this module, so the whitelist lives in the registry and the four schema
+    keys live here. The object facts have to cross both.
+    """
+
+    from construction_pm.deployment.migrations import MigrationReport
+
+    report = MigrationReport(
+        ledger_version=59,
+        runtime_version=60,
+        table_count=161,
+        failed=(
+            {
+                "version": 12,
+                "name": "task-queue-idempotency",
+                "duration_ms": 7,
+                "signature": "UndefinedColumn:42703",
+                "message": _LEAKY,
+                "objects": [
+                    {
+                        "kind": "column",
+                        "name": "idempotency_key",
+                        "relation": "cubi_task_queue",
+                        "present": False,
+                        "recorded_by": 12,
+                    },
+                    {
+                        "kind": "relation",
+                        "name": "cubi_task_queue",
+                        "relation": "cubi_task_queue",
+                        "present": True,
+                        "recorded_by": 8,
+                    },
+                ],
+                "objects_more": False,
+                "objects_status": "named",
+                "manifest_rows": 41,
+            },
+        ),
+    )
+
+    payload = _runtime(report=report)._readiness()
+    body = json.dumps(payload, sort_keys=True)
+    step = payload["schema"]["migration"]["failed_steps"][0]
+
+    assert step["objects_status"] == "named"
+    assert [entry["present"] for entry in step["objects"]] == [False, True]
+    assert [entry["recorded_by"] for entry in step["objects"]] == [12, 8]
+    assert step["manifest_rows"] == 41
+    # The step's own number and the message the report still carries for the log never cross.
+    assert "duration_ms" not in step
+    assert "sekret" not in body and "db.internal" not in body
+
+
+def test_a_drift_block_with_object_names_crosses_the_readiness_path_untouched() -> None:
+    """The runtime must not invent a second whitelist for the drift buckets.
+
+    ``schema.migration`` is assembled field by field, so the failure-side keys had to be added there.
+    ``schema.drift`` is handed over whole, which is the right shape for row 66: a step named by the
+    registry arrives with the object names the ledger's own maps produced, and the only gate on those
+    names is the one inside ``migrations.py``.
+    """
+
+    from construction_pm.deployment.migrations import MigrationReport
+
+    entry = {
+        "version": 5,
+        "name": "project-lifecycle",
+        "recorded_name": "project-lifecycle",
+        "registry_name": "project-lifecycle",
+        "recorded_checksum": "fd930754ba53",
+        "registry_checksum": "31e9fec9fa71",
+        "recorded_revision": 1,
+        "registry_revision": 2,
+        "objects_status": "named",
+        "manifest_rows": 41,
+        "manifest_tables": 166,
+        "owned": ["cubi_change_claim"],
+        "owned_more": False,
+        "lost": ["cubi_task_queue"],
+        "lost_more": True,
+        "changed": ["cubi_activity"],
+        "changed_more": False,
+        "objects_withheld": 0,
+    }
+    drift = {
+        "policy": "report",
+        "checksum": [],
+        "revision": [entry],
+        "body": [],
+        "structural": [],
+        "recorded_hash": "e509da68c4f0dd7a",
+        "current_hash": "d3eeeadf5585ed5d",
+    }
+    report = MigrationReport(
+        ledger_version=62, runtime_version=62, table_count=167, drift=drift
+    )
+
+    payload = _runtime(report=report)._readiness()
+    body = json.dumps(payload, sort_keys=True)
+
+    assert payload["schema"]["drift"] is drift, "the readiness path rebuilt or filtered the drift block"
+    served = payload["schema"]["drift"]["revision"][0]
+    assert served["owned"] == ["cubi_change_claim"]
+    assert served["lost"] == ["cubi_task_queue"] and served["lost_more"] is True
+    assert served["objects_withheld"] == 0
+    assert served["manifest_rows"] == 41
+    # The two hashes that were the whole of the evidence before row 66 still answer.
+    assert served["recorded_checksum"] != served["registry_checksum"]
+    assert len(body) < 4096, len(body)
