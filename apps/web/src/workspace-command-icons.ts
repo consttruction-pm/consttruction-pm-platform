@@ -214,6 +214,9 @@ const MENU_ITEM_ICONS: Readonly<Record<string, WorkspaceIconName>> = {
   // bulk-edit glyph, so the row carries the Tools glyph the tool rails already use instead
   // of inventing a near-duplicate path.
   "tools.global-change": "tools",
+  // Tools > Disable Auto-Reorganization holds the painted row order still, so it carries the held-rows
+  // glyph rather than a generic settings wheel.
+  "tools.auto-reorg": "holdOrder",
   "tools.monitor-thresholds": "thresholds",
   "tools.issue-navigation": "issues",
   "tools.forms": "forms",
