@@ -222,6 +222,31 @@ def test_a_lost_column_and_a_lost_relation_do_not_read_the_same() -> None:
     assert relation["objects"][0]["present"] is False
 
 
+def test_the_statement_that_took_production_down_names_the_column_and_no_relation() -> None:
+    # The verbatim 2026-12-14 outage statement: ``psycopg.errors.UndefinedColumn: column
+    # "idempotency_key" does not exist``, SQLSTATE 42703, from the index build inside step 12's
+    # ``_initialize_ai_actions`` (the register's #2439 row, @``bootstrap-failure-record-2439.json``).
+    # For that statement shape Postgres sends the column and no relation, so the honest reading is a
+    # name with a null verdict and no catalog query - not a guessed table.
+    steps = _steps(2, _DriverError('column "idempotency_key" does not exist', sqlstate="42703"))
+    connection = _Database(catalog={"ai_action_proposals": ["tenant_id", "project_id"]})
+
+    entry = _failed(_boot(steps, connection))
+
+    assert entry["signature"] == "_DriverError:42703"
+    assert entry["objects"] == [
+        {
+            "kind": "column",
+            "name": "idempotency_key",
+            "relation": None,
+            "present": None,
+            "recorded_by": None,
+        }
+    ]
+    assert entry["objects_status"] == "named"
+    assert connection.objects_reads() == []
+
+
 def test_the_structured_fields_win_and_the_message_contributes_nothing_else() -> None:
     steps = _steps(
         (
