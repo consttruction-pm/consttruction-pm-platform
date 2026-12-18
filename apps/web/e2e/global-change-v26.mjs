@@ -363,6 +363,40 @@ async function press(page, action, index = null) {
   await sleep(260);
 }
 
+/**
+ * Scrolls a control into the view of the dialog that owns it, proves the browser would hit that control at
+ * the point it clicks, and only then sends the native pointer events. realClick alone is not enough on the
+ * Run Plan tab: witness run 50222351904 found the Apply button live in the DOM but painted outside the
+ * dialog's visible box (the plan table scrolls both ways), so the click landed on whatever was drawn there,
+ * the register never saw a request, and the scenario died as a bare SETTLE_TIMEOUT with no write to explain
+ * it. Returning the measurement puts that evidence in the artifact instead of in a guess.
+ */
+async function clickVisible(page, selector) {
+  const proof = await page.evaluate(`(() => {
+    const el = document.querySelector(${JSON.stringify(selector)});
+    if (!el) return { hit: "missing", rect: null, viewport: [window.innerWidth, window.innerHeight] };
+    el.scrollIntoView({ block: "center", inline: "center" });
+    const rect = el.getBoundingClientRect();
+    const x = rect.left + rect.width / 2;
+    const y = rect.top + rect.height / 2;
+    const top = document.elementFromPoint(x, y);
+    const named = top && top.getAttribute
+      ? (top.getAttribute("data-gchange-action") || top.getAttribute("class") || top.tagName)
+      : (top ? top.tagName : "none");
+    return {
+      hit: top === el || el.contains(top) ? "self" : String(named).slice(0, 60),
+      rect: [Math.round(rect.left), Math.round(rect.top), Math.round(rect.width), Math.round(rect.height)],
+      viewport: [window.innerWidth, window.innerHeight],
+      disabled: Boolean(el.disabled),
+    };
+  })()`);
+  assert(proof.hit === "self",
+    `the click point over ${JSON.stringify(selector)} resolves to ${JSON.stringify(proof.hit)} at ${JSON.stringify(proof.rect)} of viewport ${JSON.stringify(proof.viewport)}`);
+  await page.realClick(selector);
+  await sleep(260);
+  return proof;
+}
+
 async function switchTab(page, tab) {
   await page.evaluate(`(() => { document.querySelector(${JSON.stringify(`${DIALOG} [data-gchange-tab="${tab}"]`)}).click(); return true; })()`);
   await sleep(260);
@@ -1095,8 +1129,10 @@ async function main() {
       const acceptSelector = `${DIALOG} [data-gchange-step="${live[0].position}"] [data-gchange-action="apply-step"]`;
       const stillLive = await page.evaluate(`(() => { const b = document.querySelector(${JSON.stringify(acceptSelector)}); return b ? (b.disabled ? "disabled" : "live") : "missing"; })()`);
       assert(stillLive === "live", `the accept control went ${stillLive} between the read and the click`);
-      await page.realClick(acceptSelector);
-      await sleep(260);
+      // The plan table scrolls both ways inside the dialog, so the accept control is clicked through the
+      // helper that proves the pointer lands on it. Run 50222351904 pressed it while it was live in the DOM
+      // but painted outside the dialog's box: no request went out, and the wait reported only a timeout.
+      const acceptProof = await clickVisible(page, acceptSelector);
       painted = await settle(page, (state) => state.planSteps.some((step) => step.state === "applied"), 30000);
       const applied = painted.planSteps.filter((step) => step.state === "applied");
       assert(applied.length === 1, `${applied.length} steps report applied after one click: ${JSON.stringify(painted.planSteps.map((step) => [step.position, step.state]))}`);
@@ -1113,7 +1149,7 @@ async function main() {
       await capture(page, "10b-accept-commits-the-previewed-statement");
       return {
         calls, steps: painted.planSteps.length, previewRows: painted.previewRows.length, caption: painted.previewCaption,
-        fields: beforeFields, applyCalls, committed: committedFields,
+        fields: beforeFields, applyCalls, committed: committedFields, accept: acceptProof,
       };
     });
 
