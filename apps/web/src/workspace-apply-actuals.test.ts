@@ -661,6 +661,39 @@ test("an apply with no date anywhere is refused before it reaches the wire", asy
 });
 
 /**
+ * Witness run 50340718720 could not reach this shape: scenario 9 clears the selected project's own New Data Date
+ * cell, which is Help's per-project column (G57535-02 Ch.14 "New Data Date", printed "Page 12 of 187"), and then
+ * presses Apply. The test above refuses with nothing selected at all; the case the browser exercises is a project
+ * that *is* selected and has deliberately lost its date. The module must still answer in words rather than arm the
+ * confirmation, because an armed confirmation would post a date the operator erased.
+ */
+test("a selected project whose own date cell is cleared is refused in words, not armed", async () => {
+  const stub = fixtureTransport();
+  const { host, click, change } = mountHost();
+  mountWorkspaceApplyActualsPage(host, {
+    transport: stub.transport, context, projects, locale: "en", canRecord: true,
+  });
+  await settle();
+  assert.match(host.innerHTML, /data-apply-row-date="P-1" value="2026-11-30"/, "the row starts with its own date");
+
+  change({ dataset: { applyRowDate: "P-1" }, value: "" });
+  await settle();
+  assert.match(host.innerHTML, /data-apply-row-date="P-1" value=""/, "the cleared cell stays cleared, not repainted");
+  assert.match(host.innerHTML, /data-confirming="false"/);
+
+  click({ dataset: { applyAction: "apply" } });
+  await settle();
+  assert.match(host.innerHTML, /data-apply-notice[^>]*data-state="error"/);
+  assert.match(host.innerHTML, /Nothing is selected with a new data date/);
+  assert.match(host.innerHTML, /data-confirming="false"/, "a dateless selection must not arm the confirmation");
+  assert.deepEqual(
+    stub.calls.filter((call) => call.method === "POST"),
+    [],
+    "no write is attempted for a project whose date the operator cleared",
+  );
+});
+
+/**
  * This unit's audit declares five places where CUBI's control is not Help's control, each cited to G57535-02
  * Ch.14 (printed "Page 12 of 187"). A declaration that only lives in a tsv row can drift away in silence, so the
  * same five ids are asserted here against real rendered markup, in both directions: every token a divergence says

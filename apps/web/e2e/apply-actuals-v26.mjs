@@ -840,6 +840,10 @@ async function main() {
 
     await scenario("9", "no silent write: Apply is inert with nothing selected, and names the problem when a selection has no date", async () => {
       await switchTab(page, "projects");
+      // A tab switch repaints the whole body: the probe held from scenario 8 was taken on the plan tab, where no
+      // [data-apply-row] exists, so the un-tick loop below iterated an empty list and the settle then waited
+      // twenty seconds for a selection nobody had cleared. Rows are read from a fresh projects-tab probe now.
+      painted = await settle(page, (state) => state.activeTab === "projects" && state.projects.length > 0);
       for (const entry of painted.projects.filter((row) => row.unreadable === null)) {
         await tickRow(page, entry.id, false);
       }
@@ -959,6 +963,10 @@ async function main() {
 
     await scenario("14", "a period is applied once: the repeat attempt is refused by name, on a row that stays listed", async () => {
       await switchTab(page, "projects");
+      // Same stale-probe rule as scenario 9: the last painted state was the receipt on the runs tab, which carries
+      // no project rows, so the single-target selection below would have been left to whatever the previous
+      // scenario happened to leave ticked.
+      painted = await settle(page, (state) => state.activeTab === "projects" && state.projects.length > 0);
       // One target only, so the answer under test is the repeat and not a mixed batch.
       for (const entry of painted.projects.filter((row) => row.unreadable === null)) {
         await tickRow(page, entry.id, entry.id === PROJECT);
