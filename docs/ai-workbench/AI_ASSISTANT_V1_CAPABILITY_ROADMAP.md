@@ -426,11 +426,23 @@ before the unit could land.
   every `tests/test_migrations_*.py` **160 passed, 6 skipped** — the 18 sibling files whose pinned
   registry tail this step moved were repaired, not relaxed; boot DDL / readiness / schema bootstrap
   **21 passed**; tool registry + tool contracts + gateway-postgres **28 passed, 1 skipped**;
-  stdio connector + MCP composition + plugin package + preview runtime **101 passed**. Every skip is
-  a Postgres DSN guard (`CONSTRUCTION_PM_POSTGRES_DSN` ×9, `P6_TEST_POSTGRES_DSN` ×1); the live half
+  stdio connector + MCP composition + plugin package + preview runtime **101 passed**. Every local skip
+  is a Postgres DSN guard (`CONSTRUCTION_PM_POSTGRES_DSN` ×9, `P6_TEST_POSTGRES_DSN` ×1), which is exactly
+  why that count could not be the last word. The first CI boot of this head (`0858645c7`) measured
+  **5 failed on `test (3.13)`** and **2 failed on `postgres`**, and all five were claims this unit moved:
+  `tests/test_migrations_ai_action_idempotency.py`, `tests/test_migrations_summary_register.py` and
+  `tests/test_migrations_summary_baseline_register.py` each carry their own DSN-gated live half, which
+  skips locally and so kept pinning the pre-63 registry tail, and the new live leg read
+  `information_schema.columns` without `table_schema = current_schema()` on a server that sibling live
+  legs also write to, while creating its SQLite registry table twice. `f45be1476` extends each tail to
+  name step 63 and scopes/repairs the live leg — no assertion was widened, inverted or removed, and each
+  repaired tail now asserts one more step than it did. Measured again on that tree: **32 passed,
+  7 skipped** across the five files (every skip the same DSN guard) and **45 passed** for the checker
+  composition, dialect and store files.
   `tests/integration/test_postgres_project_checker_live.py` (3 legs) is selected by path in the
-  `PostgreSQL Integration` job and runs there. One translator defect found and fixed while writing
-  these: `SELECT (…) || '…'` cast the leading keyword instead of the parenthesised subquery.
+  `PostgreSQL Integration` job, where a real server answers it. One translator defect found and fixed
+  while writing these: `SELECT (…) || '…'` cast the leading keyword instead of the parenthesised
+  subquery.
 - Acceptance boundary, enforced rather than narrated: only the mapped rule set
   (`cubi-project-checker.v1`, 22 checks over the business-rule, foreign-key and
   unique-key groups) runs. A request naming DCMA 14-point, PMBOK or ISO-19650 /
