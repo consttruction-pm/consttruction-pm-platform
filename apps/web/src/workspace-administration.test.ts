@@ -9,10 +9,16 @@ import {
 import {
   ACTIVITY_DURATION_UNITS,
   ADMIN_API_VERSION,
+  ADMIN_DATA_LIMIT_FIELDS,
+  ADMIN_ID_LENGTH_FIELDS,
+  ADMIN_TIME_PERIOD_ABBREVIATION_MAX,
+  ADMIN_TIME_PERIOD_ABBREVIATIONS,
+  ADMIN_TIME_PERIOD_FIELDS,
   CENTRAL_AUDIT_API_VERSION,
   CONSENT_STATUS_NOT_RESPONDED,
   CONSENT_TYPE_LABELS,
   CONSENT_TYPES,
+  ONLINE_HELP_DEFAULT_URL,
   PERIOD_API_VERSION,
   PERIOD_CALENDAR_API_VERSION,
   RECOMMENDED_INVALID_DOCUMENT_TYPES,
@@ -8089,6 +8095,567 @@ test("a viewer reads the stored industry without a control that could change it"
     /data-admin-industry-current>Stored industry: government_aerospace_defense · terminology planned · startup window projects</,
   );
   // Reading is not writing: the visit leaves the preferences row untouched.
+  assert.equal(mounted.calls.some((call) => call.method === "PUT"), false);
+  assert.equal(mounted.revision(), 1);
+});
+
+/**
+ * The three Professional-only groups of ch. 12 printed pp. 6-7, in the shape `as_dict()` answers:
+ * six ID lengths (p. 87), thirteen ceilings (pp. 44-45), and the Time Periods section (pp. 86, 173),
+ * plus the Options-tab Online Help pair (p. 108). `baselines_per_project` is null because p. 45
+ * leaves that one field unbounded.
+ */
+function preferenceGroups(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    id_lengths: {
+      project_id: 30,
+      wbs_code: 20,
+      resource_id: 15,
+      activity_id: 10,
+      cost_account_id: 12,
+      role_id: 8,
+    },
+    data_limits: {
+      eps_wbs_levels: 8,
+      obs_levels: 5,
+      resource_levels: 4,
+      role_levels: 3,
+      cost_account_levels: 6,
+      activity_code_levels: 2,
+      resource_code_levels: 2,
+      project_code_levels: 3,
+      assignment_code_levels: 1,
+      role_code_levels: 1,
+      activity_codes_per_project: 100,
+      baselines_per_project: null,
+      baselines_copied_with_project: 5,
+    },
+    time_periods: {
+      hours_per_day: 8,
+      hours_per_week: 40,
+      hours_per_month: 160,
+      hours_per_year: 2080,
+      use_assigned_calendar_hours: true,
+      abbreviation_hour: "h",
+      abbreviation_day: "d",
+      abbreviation_week: "",
+      abbreviation_month: "",
+      abbreviation_year: "",
+    },
+    online_help_url: ONLINE_HELP_DEFAULT_URL,
+    online_help_f1_enabled: false,
+    online_help_enabled: true,
+    ...overrides,
+  };
+}
+
+/**
+ * The Admin Preferences dialog over a row that stores the groups, with the route's own rules in the
+ * fake: a whole group replaces the stored one, an unmentioned key keeps it, and `validate()` refuses
+ * a number outside the printed range naming its field, or the F1 mark with a blank URL.
+ */
+function limitsMount(
+  options: {
+    groups?: Record<string, unknown> | null;
+    initialTab?: string;
+    canAdmin?: boolean;
+    write?: ApiResult<unknown> | null;
+  } = {},
+): {
+  host: HTMLElement;
+  calls: Call[];
+  click: (tab: string) => void;
+  fire: (type: string, target: Record<string, unknown>) => void;
+  element: (selectors: string[], props?: Record<string, unknown>) => Record<string, unknown>;
+  submit: (selector: string) => void;
+  /** The row the fake store holds, so a refusal can be shown not to have written. */
+  row: () => Record<string, unknown>;
+  revision: () => number;
+} {
+  let stored: Record<string, unknown> = options.groups === null ? {} : preferenceGroups(options.groups ?? {});
+  let revision = 1;
+  /** The bounds ch. 14 prints, applied by the fake the way validate() applies them. */
+  const outOfRange = (
+    group: Record<string, unknown>,
+    fields: readonly { api: string; min: number; max: number | null }[],
+  ): ApiResult<unknown> | null => {
+    for (const field of fields) {
+      const value = group[field.api];
+      if (value === null && field.max === null) continue;
+      if (typeof value !== "number") {
+        return {
+          ok: false,
+          error: {
+            code: "INVALID_ADMIN_LIMIT",
+            retryable: false,
+            message_key: "error.request.invalid",
+            available_actions: [],
+            details: { kind: field.api },
+          },
+        };
+      }
+      if (value < field.min || (field.max !== null && value > field.max)) {
+        return {
+          ok: false,
+          error: {
+            code: "ADMIN_LIMIT_OUT_OF_RANGE",
+            retryable: false,
+            message_key: "error.request.invalid",
+            available_actions: [],
+            details: { kind: field.api, limit: field.max, value },
+          },
+        };
+      }
+    }
+    return null;
+  };
+  const stub = transport((call) => {
+    if (call.path.endsWith("/preferences")) {
+      const row = (): Record<string, unknown> =>
+        preferences({
+          ...stored,
+          revision,
+          online_help_enabled: String(stored.online_help_url ?? "").trim() !== "",
+        });
+      if (call.method !== "PUT") return { ok: true, data: row() };
+      if (options.write) return options.write;
+      const sent = (call.body ?? {}) as Record<string, unknown>;
+      if (Number(sent.expected_revision) !== revision) {
+        return httpError("ADMIN_PREFERENCES_REVISION_CONFLICT");
+      }
+      // The route merges a group it was not sent over the stored one, and merges a group it *was*
+      // sent over the module defaults - so a payload naming one field would reset the others, which
+      // is exactly the hazard the tabs send whole groups to avoid.
+      const next: Record<string, unknown> = { ...stored };
+      for (const key of ["id_lengths", "data_limits", "time_periods"]) {
+        if (sent[key] !== undefined) next[key] = sent[key];
+      }
+      for (const key of ["online_help_url", "online_help_f1_enabled"]) {
+        if (sent[key] !== undefined) next[key] = sent[key];
+      }
+      for (const key of ["code_separator", "week_start_day", "default_activity_duration"]) {
+        if (typeof sent[key] === "string") next[key] = sent[key];
+      }
+      const refused =
+        outOfRange((next.id_lengths ?? {}) as Record<string, unknown>, ADMIN_ID_LENGTH_FIELDS) ??
+        outOfRange((next.data_limits ?? {}) as Record<string, unknown>, ADMIN_DATA_LIMIT_FIELDS) ??
+        outOfRange((next.time_periods ?? {}) as Record<string, unknown>, ADMIN_TIME_PERIOD_FIELDS);
+      if (refused) return refused;
+      if (next.online_help_f1_enabled === true && String(next.online_help_url ?? "").trim() === "") {
+        return httpError("INVALID_ADMIN_ONLINE_HELP");
+      }
+      stored = next;
+      revision += 1;
+      return { ok: true, data: row() };
+    }
+    if (call.path.endsWith("/permission-matrix")) return { ok: true, data: matrix };
+    if (call.path.includes("/privileges")) return { ok: true, data: cataloguePayload };
+    if (call.path.includes("/security-profiles")) {
+      return { ok: true, data: securityViewPayload({}) };
+    }
+    if (call.path.includes("/categories")) return { ok: true, data: categoryTabsFixture };
+    if (call.path.includes("/dictionaries")) return { ok: true, data: dictionaryList };
+    if (call.path.endsWith("/currencies")) {
+      return { ok: true, data: currencyList([currencyBase(), currencyRow()]) };
+    }
+    if (call.path.includes("/audit")) return { ok: true, data: auditList };
+    if (call.path.includes("/p6/udfs/")) return { ok: true, data: udfList };
+    if (call.path.includes("/consent")) return { ok: true, data: consentNoticesDto() };
+    return { ok: true, data: periodList };
+  });
+  const { host, click, fire, element, submit } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: options.canAdmin ?? true,
+    initialTab: (options.initialTab ?? "preferences") as Parameters<
+      typeof mountWorkspaceAdministrationPage
+    >[1]["initialTab"],
+  });
+  return {
+    host,
+    calls: stub.calls,
+    click,
+    fire,
+    element,
+    submit,
+    row: () => stored,
+    revision: () => revision,
+  };
+}
+
+/** The `name` attributes of the inputs a rendered group tab prints, in document order. */
+function limitFieldNames(html: string, group: string): string[] {
+  return [...html.matchAll(/<input name="(admin-[a-z-]+-[a-zA-Z]+)"[^>]*data-admin-limit="([^"]+)"/g)]
+    .filter((match) => match[2] === group)
+    .map((match) => match[1]);
+}
+
+/** The placeholder of the field whose name is `name`, which is where the printed range surfaces. */
+function limitPlaceholder(html: string, name: string): string {
+  const field = new RegExp(`<input name="${name}"[^>]*>`).exec(html);
+  return field ? (/placeholder="([^"]*)"/.exec(field[0]) ?? ["", ""])[1] : "";
+}
+
+function sentBody(mounted: { calls: Call[] }): Record<string, unknown> {
+  const call = [...mounted.calls].reverse().find((entry) => entry.method === "PUT");
+  return (call?.body ?? {}) as Record<string, unknown>;
+}
+
+test("the dialog carries the three tabs ch. 12 printed pp. 6-7 documents", async () => {
+  const mounted = limitsMount();
+  await settled();
+
+  // One tab per printed tab, beside the Preferences tab they share the dialog with.
+  for (const tab of ["data-limits", "id-lengths", "time-periods"]) {
+    assert.match(mounted.host.innerHTML, new RegExp(`data-admin-tab="${tab}"`));
+  }
+  mounted.click("data-limits");
+  await tick();
+  assert.match(mounted.host.innerHTML, /data-admin-active-tab="data-limits"/);
+  // pp. 44-45 print thirteen fields, in the order the tab lists them.
+  assert.equal(ADMIN_DATA_LIMIT_FIELDS.length, 13);
+  assert.deepEqual(
+    limitFieldNames(mounted.host.innerHTML, "data-limits").length,
+    13,
+  );
+  // Each ceiling carries the range its own printed sentence gives it, and p. 45's unbounded field
+  // says "no limit" rather than borrowing a number from its neighbour.
+  assert.equal(limitPlaceholder(mounted.host.innerHTML, "admin-data-limits-epsWbsLevels"), "1-50");
+  assert.equal(limitPlaceholder(mounted.host.innerHTML, "admin-data-limits-obsLevels"), "1-25");
+  assert.equal(
+    limitPlaceholder(mounted.host.innerHTML, "admin-data-limits-activityCodesPerProject"),
+    "0-500",
+  );
+  assert.equal(
+    limitPlaceholder(mounted.host.innerHTML, "admin-data-limits-baselinesPerProject"),
+    "no limit",
+  );
+  // The stored values arrive as stored, not as the defaults of the module.
+  assert.match(
+    mounted.host.innerHTML,
+    /<input name="admin-data-limits-epsWbsLevels"[^>]*value="8"/,
+  );
+  assert.match(
+    mounted.host.innerHTML,
+    /<input name="admin-data-limits-baselinesPerProject"[^>]*value=""/,
+  );
+  // p. 45's "no limit" is a state the tab states, not a blank a save would turn into a number.
+  assert.match(mounted.host.innerHTML, /an empty ceiling there means the printed &quot;no limit&quot;/);
+});
+
+test("ID Lengths prints the six fields p. 87 lists, each bounded 1-40", async () => {
+  const mounted = limitsMount();
+  await settled();
+  mounted.click("id-lengths");
+  await tick();
+
+  const names = limitFieldNames(mounted.host.innerHTML, "id-lengths");
+  assert.deepEqual(
+    names,
+    ADMIN_ID_LENGTH_FIELDS.map((field) => `admin-id-lengths-${field.key}`),
+  );
+  // "The ID Lengths tab enables you to specify the maximum number of characters for codes, from 1 to 40."
+  for (const name of names) {
+    assert.equal(limitPlaceholder(mounted.host.innerHTML, name), "1-40");
+  }
+  assert.match(
+    mounted.host.innerHTML,
+    /<input name="admin-id-lengths-activityId"[^>]*value="10"/,
+  );
+  // p. 6's Note is the limit of the rule, and the tab says so instead of implying more.
+  assert.match(
+    mounted.host.innerHTML,
+    /the maxima apply only when you add new elements or edit existing ones/,
+  );
+});
+
+test("a stored ceiling outside the printed range is shown rather than rewritten", async () => {
+  const mounted = limitsMount({
+    groups: { data_limits: { ...(preferenceGroups().data_limits as Record<string, unknown>), eps_wbs_levels: 99 } },
+    initialTab: "data-limits",
+  });
+  await settled();
+
+  // The row was accepted by the server's own validate(), so the client marks the number instead of
+  // editing the tab behind the administrator's back.
+  assert.match(
+    mounted.host.innerHTML,
+    /<input name="admin-data-limits-epsWbsLevels"[^>]*value="99"[^>]*data-admin-limit-outside="true"/,
+  );
+  assert.doesNotMatch(
+    mounted.host.innerHTML,
+    /<input name="admin-data-limits-obsLevels"[^>]*data-admin-limit-outside/,
+  );
+});
+
+test("one typed ceiling is sent with its whole group, because the route merges over defaults", async () => {
+  const mounted = limitsMount({ initialTab: "data-limits" });
+  await settled();
+
+  mounted.fire(
+    "input",
+    mounted.element([], {
+      name: "admin-data-limits-obsLevels",
+      dataset: { adminLimit: "data-limits", adminLimitKey: "obsLevels" },
+      value: "12",
+    }),
+  );
+  mounted.submit("[data-admin-preferences-form]");
+  await settled();
+
+  const body = sentBody(mounted);
+  // IdLengths.merged(IdLengths.defaults(), ...) is what the route does with the key it is sent, so a
+  // payload naming one field would reset the other twelve. The tab sends all thirteen.
+  assert.deepEqual(body.data_limits, {
+    eps_wbs_levels: 8,
+    obs_levels: 12,
+    resource_levels: 4,
+    role_levels: 3,
+    cost_account_levels: 6,
+    activity_code_levels: 2,
+    resource_code_levels: 2,
+    project_code_levels: 3,
+    assignment_code_levels: 1,
+    role_code_levels: 1,
+    activity_codes_per_project: 100,
+    baselines_per_project: null,
+    baselines_copied_with_project: 5,
+  });
+  // The other two tabs of the same row ride along untouched (ch. 12 printed p. 5's dialog is one row).
+  assert.deepEqual(body.id_lengths, preferenceGroups().id_lengths);
+  assert.deepEqual(body.time_periods, preferenceGroups().time_periods);
+  assert.equal(body.online_help_url, ONLINE_HELP_DEFAULT_URL);
+  assert.equal(body.online_help_f1_enabled, false);
+  assert.equal(mounted.revision(), 2);
+  await tick();
+  assert.match(
+    mounted.host.innerHTML,
+    /<input name="admin-data-limits-obsLevels"[^>]*value="12"/,
+  );
+  assert.match(mounted.host.innerHTML, /Preferences saved\./);
+});
+
+test("Time Periods prints the checkbox in p. 173's words and p. 86's four ranges", async () => {
+  const mounted = limitsMount({ initialTab: "time-periods" });
+  await settled();
+
+  // The label is the page's own, verbatim, not a paraphrase of it.
+  assert.match(
+    mounted.host.innerHTML,
+    /<input type="checkbox" name="admin-use-assigned-calendar" data-admin-use-assigned-calendar checked > Use assigned calendar to specify the number of work hours for each time period</,
+  );
+  assert.match(
+    mounted.host.innerHTML,
+    /<input type="checkbox" name="admin-use-assigned-calendar" data-admin-use-assigned-calendar checked/,
+  );
+  assert.deepEqual(
+    limitFieldNames(mounted.host.innerHTML, "time-periods"),
+    ADMIN_TIME_PERIOD_FIELDS.map((field) => `admin-time-periods-${field.key}`),
+  );
+  assert.equal(limitPlaceholder(mounted.host.innerHTML, "admin-time-periods-hoursPerDay"), "1-24");
+  assert.equal(limitPlaceholder(mounted.host.innerHTML, "admin-time-periods-hoursPerWeek"), "1-168");
+  assert.equal(
+    limitPlaceholder(mounted.host.innerHTML, "admin-time-periods-hoursPerMonth"),
+    "1-744",
+  );
+  assert.equal(limitPlaceholder(mounted.host.innerHTML, "admin-time-periods-hoursPerYear"), "1-8784");
+  // Marked is p. 173's recommended state, so the note says the calendar answers, not this tab.
+  assert.match(mounted.host.innerHTML, /with the box marked, the Hours per Time Period settings of each/);
+  assert.match(
+    mounted.host.innerHTML,
+    /the schedule input composer, the persisted resource leveling resolver/,
+  );
+
+  // Clearing the box is a statement about the next conversion, so the note follows without a write.
+  mounted.fire(
+    "change",
+    mounted.element([], {
+      name: "admin-use-assigned-calendar",
+      type: "checkbox",
+      checked: false,
+    }),
+  );
+  await tick();
+  assert.match(mounted.host.innerHTML, /with the box clear, the four factors typed here always convert/);
+  assert.equal(mounted.revision(), 1);
+});
+
+test("an abbreviation is capped at CUBI's own guard and the tab says it is CUBI's", async () => {
+  const mounted = limitsMount({ initialTab: "time-periods" });
+  await settled();
+
+  assert.equal(ADMIN_TIME_PERIOD_ABBREVIATIONS.length, 5);
+  assert.match(
+    mounted.host.innerHTML,
+    /the twelve-character guard on these five fields is CUBI&#39;s own storage limit/,
+  );
+  mounted.fire(
+    "input",
+    mounted.element([], {
+      name: "admin-abbreviation-abbreviationDay",
+      dataset: { adminAbbreviation: "abbreviationDay" },
+      value: "daysdaysdaysd",
+    }),
+  );
+  mounted.submit("[data-admin-preferences-form]");
+  await settled();
+
+  const sent = sentBody(mounted).time_periods as Record<string, unknown>;
+  assert.equal((sent.abbreviation_day as string).length, ADMIN_TIME_PERIOD_ABBREVIATION_MAX);
+  assert.equal(sent.abbreviation_day, "daysdaysdaysd".slice(0, 12));
+  // p. 173 asks for the abbreviations but no surface displays them yet; the tab states the gap.
+  assert.match(mounted.host.innerHTML, /no display surface reads them yet/);
+});
+
+test("the F1 mark is unreachable while the Online Help URL is blank", async () => {
+  const mounted = limitsMount({
+    groups: { online_help_url: "", online_help_f1_enabled: false },
+  });
+  await settled();
+
+  // ch. 14 printed p. 108: "If the P6 Professional Online Help URL field is blank, this option is
+  // disabled and local help will always launch."
+  assert.match(
+    mounted.host.innerHTML,
+    /<input type="checkbox" name="admin-online-help-f1" data-admin-online-help-f1\s+disabled\s*>/,
+  );
+  assert.match(mounted.host.innerHTML, /The URL is blank, which p\. 8 makes the way to/);
+
+  // The fake hands the handler a checked box even though the rendered one is disabled, so the
+  // protection has to live in the model rather than only in the markup: an F1 mark arriving while
+  // the URL is blank is dropped, and the write never gives the route a reason to refuse.
+  mounted.fire(
+    "change",
+    mounted.element([], { name: "admin-online-help-f1", type: "checkbox", checked: true }),
+  );
+  await tick();
+  mounted.submit("[data-admin-preferences-form]");
+  await settled();
+  assert.equal(sentBody(mounted).online_help_f1_enabled, false);
+  assert.equal(mounted.row().online_help_f1_enabled, false);
+  assert.doesNotMatch(mounted.host.innerHTML, /Preferences were not saved/);
+  assert.match(mounted.host.innerHTML, /Preferences saved/);
+  // Still disabled, because nothing was stored to enable it.
+  assert.match(
+    mounted.host.innerHTML,
+    /name="admin-online-help-f1"[^>]*\sdisabled\s*>/,
+  );
+
+  // With a URL stored, the mark is reachable and rides on the write as the pair the row holds.
+  mounted.fire(
+    "input",
+    mounted.element([], {
+      name: "admin-online-help-url",
+      dataset: { adminOnlineHelpUrl: "true" },
+      value: "https://help.example.test/v26/",
+    }),
+  );
+  await tick();
+  mounted.fire(
+    "change",
+    mounted.element([], { name: "admin-online-help-f1", type: "checkbox", checked: true }),
+  );
+  await tick();
+  mounted.submit("[data-admin-preferences-form]");
+  await settled();
+
+  const body = sentBody(mounted);
+  assert.equal(body.online_help_url, "https://help.example.test/v26/");
+  assert.equal(body.online_help_f1_enabled, true);
+  assert.equal(mounted.row().online_help_f1_enabled, true);
+  assert.match(mounted.host.innerHTML, /the server returns online_help_enabled true/);
+});
+
+test("a ceiling refusal that names its field is shown with that field's label", async () => {
+  const mounted = limitsMount({
+    initialTab: "time-periods",
+    write: {
+      ok: false,
+      error: {
+        code: "ADMIN_TIME_PERIOD_HOURS_OUT_OF_RANGE",
+        retryable: false,
+        message_key: "error.request.invalid",
+        available_actions: [],
+        details: { kind: "hours_per_day", limit: 24, value: 99 },
+      },
+    },
+  });
+  await settled();
+
+  mounted.fire(
+    "input",
+    mounted.element([], {
+      name: "admin-time-periods-hoursPerDay",
+      dataset: { adminLimit: "time-periods", adminLimitKey: "hoursPerDay" },
+      value: "99",
+    }),
+  );
+  mounted.submit("[data-admin-preferences-form]");
+  await settled();
+
+  // The route carries the refused field in details.kind, so the dialog marks a box rather than a form.
+  assert.match(
+    mounted.host.innerHTML,
+    /Preferences were not saved \(ADMIN_TIME_PERIOD_HOURS_OUT_OF_RANGE · Hours\/Day\)/,
+  );
+  // A refusal is not a success dressed up: the stored row and the revision guard stay where the
+  // read left them, and the refused number remains visible with its out-of-range mark, which is how
+  // the tab says "this ceiling was refused" instead of silently rewriting what was typed.
+  assert.equal(mounted.revision(), 1);
+  assert.equal((mounted.row().time_periods as Record<string, unknown>).hours_per_day, 8);
+  assert.match(
+    mounted.host.innerHTML,
+    /<input name="admin-time-periods-hoursPerDay"[^>]*data-admin-limit-outside="true"/,
+  );
+});
+
+test("a runtime that stores no group says so instead of writing zeroes", async () => {
+  const mounted = limitsMount({ groups: null });
+  await settled();
+  mounted.click("id-lengths");
+  await tick();
+
+  assert.match(
+    mounted.host.innerHTML,
+    /ID Lengths are not stored by this runtime, so the tab writes nothing\./,
+  );
+  assert.doesNotMatch(mounted.host.innerHTML, /data-admin-limit="id-lengths"/);
+  assert.equal(mounted.calls.some((call) => call.method === "PUT"), false);
+
+  // An unrelated write of the same row leaves the absent keys out, which the route reads as
+  // "unchanged", rather than inventing a ceiling p. 44 never printed.
+  mounted.click("preferences");
+  await tick();
+  mounted.submit("[data-admin-preferences-form]");
+  await settled();
+  const body = sentBody(mounted);
+  assert.equal(body.id_lengths, undefined);
+  assert.equal(body.data_limits, undefined);
+  assert.equal(body.time_periods, undefined);
+  assert.equal(body.online_help_url, undefined);
+});
+
+test("a viewer reads the three tabs without a control that could change them", async () => {
+  const mounted = limitsMount({ canAdmin: false });
+  await settled();
+
+  // One field each tab is defined by, so the loop proves each panel renders its own group read-only.
+  for (const [tab, field] of [
+    ["id-lengths", "admin-id-lengths-projectId"],
+    ["data-limits", "admin-data-limits-epsWbsLevels"],
+    ["time-periods", "admin-time-periods-hoursPerDay"],
+  ]) {
+    mounted.click(tab);
+    await tick();
+    assert.match(mounted.host.innerHTML, new RegExp(`data-admin-active-tab="${tab}"`));
+    assert.match(
+      mounted.host.innerHTML,
+      new RegExp(`<input name="${field}"[^>]*disabled`),
+    );
+    assert.doesNotMatch(mounted.host.innerHTML, /<button type="submit"/);
+  }
   assert.equal(mounted.calls.some((call) => call.method === "PUT"), false);
   assert.equal(mounted.revision(), 1);
 });
