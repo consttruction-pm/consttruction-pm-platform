@@ -1722,10 +1722,14 @@ test("File's Print Preview and Help's Local Help answer the letters Help documen
     f1.map((entry) => [entry.keys, entry.command]),
     [["F1", "help.context"], ["Ctrl+F1", "help.documentation"], ["Ctrl+Alt+F1", "help.context"]],
   );
-  assert.equal(
-    getDesktopShortcuts(["schedule"]).some((entry) => /f12/i.test(entry.chord.key ?? "") || /f12/i.test(entry.keys)),
-    false,
-    "Shift+F12 stays free for Help's Tools menu",
+  // Help's Tools menu key table binds <Shift>+<F12> to Disable Auto-Reorganization (engineering
+  // pages.txt:2263). The row sat unused while no reorganization existed; TOOLS-002 ships the switch, so the
+  // chord now answers Help's command and nothing else may take the key.
+  const f12 = getDesktopShortcuts(["schedule"]).filter((entry) => /f12/i.test(entry.chord.key ?? ""));
+  assert.deepEqual(
+    f12.map((entry) => [entry.keys, entry.command]),
+    [["Shift+F12", "tools.auto-reorg"]],
+    "Shift+F12 runs Help's Tools row, reserved for no other surface",
   );
 });
 
