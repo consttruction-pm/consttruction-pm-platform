@@ -2310,8 +2310,11 @@ commit. The two legs the open rows waited on are inside it: S12, which is where 
 SC-32’s listed records live, and S15 with both of its screenshots, `s15-warnings-in-english.png` and
 `s15-warnings-in-persian.png`. The same journey was also witnessed green on the pre-carry head `05a29009e`
 (run 50214659750) before #2533’s product change was merged in; that record is kept, and `85a8e3f33` is the
-tree the browser drove. What sits above that tree is this file alone — `git diff --name-only 85a8e3f33..HEAD`
-reads `docs/audit/fix-log-scenario.md`, with no product or test path differing from the witnessed tree.
+tree the browser drove. Above it sit this file and main, carried in — and the client tree that witness
+executed is unchanged by either: `apps` is `a8d969a3e1f6ae03c8452362df52d6342ff42507` at `85a8e3f33`, at the
+docs-only head `b0178a431`, and at the carried head, while the carry’s own 26 paths split 4 under `docs/`,
+3 under `src/`, 19 under `tests/` and none under `apps/` (`carry-2534-main.py`, parked as
+`carry-23f25c64a-proof.txt`).
 
 **Why the two rows close.** The local 2.66 GB floor was never lowered and no queued leg of the armed witness
 lane was stopped; the leg only moved to a host where free memory is not scarce, which is what the instruction
@@ -2333,8 +2336,18 @@ The one red the witnessed head carried was not an Actions check but the commit s
 rather than anything this change does. It cleared without any action here: on `36ff7a651` — the last commit
 above the witnessed tree that changes anything a check can read — `gh pr checks` reads ten of ten `pass`:
 `web`, the four `typecheck (apps/*)` legs, `test (3.11)`, `(3.12)`, `(3.13)`, `Vercel – cubi-web-preview` and
-`Vercel Preview Comments`, with the pull request `MERGEABLE` and `CLEAN` (`watch-2534-final.out`). The only
-commits above it rewrite this paragraph, so the same ten results describe the tree the merge takes.
+`Vercel Preview Comments`, with the pull request `MERGEABLE` and `CLEAN` (`watch-2534-final.out`). Two things
+came after that census, and both are written down rather than smoothed over. On the docs-only head
+`b0178a431`, the first attempt of the `web` leg timed out at `WAIT_TIMEOUT: schedule flyout opens`, a label
+composed at `apps/web/e2e/preview-e2e.mjs:8713` inside `openWorkspaceMenu` and attributed to this same leg
+three times before in this repository; the `apps` blob on that head is identical to the head where the leg was
+green, so the action was a rerun of the same commit and not an edit. Attempt 2 (job `154931837415`,
+05:43:43Z to 05:47:36Z, 18 steps, 0 failed) printed `CUBI full-stack preview E2E passed (136 recorded
+checks).` and `Form Builder E2E passed with 14 evidence checks.` (`web-red-attribution-b0178a431.txt`,
+`web-attempt2-b0178a431.txt`). And main moved to `23f25c64a`, which this branch then carried: the
+`Vercel – cubi-web-preview` status reads `failure` with that same rate-limit description on main’s own tip as
+well, so the one non-pass row is the account’s deployment allowance rather than a judgement on these four
+paths.
 
 **Verification of the judge itself.** Before trusting a green CI leg, the gate was driven over planted
 bundles: `prove-sc34-verdict-surface.py` builds one exactly the way the probe builds it, runs the committed
