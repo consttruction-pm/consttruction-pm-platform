@@ -48,8 +48,9 @@
  * Two things this file deliberately does not pretend to prove, both stated in the window itself and
  * asserted here rather than commented: the engine has no evaluator in v1, there is no Else branch,
  * no functions, and apply is all-or-nothing. Scenario 3 reads them off the DOM - three from the paragraph
- * `renderNotSupported()` paints and one from the Select Subject Area option - because a register that
- * claims parity without them is a drift the owner has to be able to see.
+ * `renderNotSupported()` paints and the subject ceiling from the subject-gap paragraph, whose two Help
+ * names come from the served catalogue - because a register that claims parity without them is a drift
+ * the owner has to be able to see.
  *
  * The export save branch is witnessed on the anchor path. Chrome's File System Access picker has no
  * CDP interception, so if `showSaveFilePicker` exists it is neutralised before the click and the
@@ -104,13 +105,17 @@ const P6 = `/api/projects/${encodeURIComponent(PROJECT)}/p6`;
 // enforces the same strings against the module's say() calls; this file enforces them against what the
 // browser actually painted. The Modify dialog's own words are asserted where the editor is open.
 const BOX_CAPTIONS = ["New", "Apply Change", "Import", "Export", "Refresh"];
-// Two different elements carry the four v1 ceilings. renderNotSupported() paints the paragraph with three of
-// them (workspace-global-changes.ts:1023-1039); the fourth is painted inside the Select Subject Area option
-// (workspace-global-changes.ts:970). Splitting them keeps every claim asserted and puts each against the node
-// that actually holds it, which is what CI run 50178433258 proved was wrong.
+// The four v1 ceilings sit on two nodes. renderNotSupported() paints the paragraph with three of them
+// (workspace-global-changes.ts:1023-1039). The subject-area ceiling is the paragraph at :981-988, which
+// names the Help-only subject areas and states that the v1 engine evaluates activities only. The phrase
+// "no evaluator in v1" at :970 is a label an OPTION would carry if the register ever offered a subject
+// the engine cannot evaluate; the served catalogue offers activities only (global_change_definition_api.py:
+// 163-164, SUPPORTED_SUBJECTS), so that branch cannot paint today - CI run 50188082455 proved it, and
+// asserting it as the ceiling would have been a claim about dead markup rather than the window.
 const CEILING_NOTE_MARKERS = ["no Else branch", "no functions", "apply is all-or-nothing"];
 const CEILING_OPTION_MARKER = "no evaluator in v1";
-const CEILING_MARKERS = [CEILING_OPTION_MARKER, ...CEILING_NOTE_MARKERS];
+const CEILING_SUBJECT_MARKER = "evaluates activities only";
+const CEILING_MARKERS = [CEILING_SUBJECT_MARKER, ...CEILING_NOTE_MARKERS];
 // The Persian half of each ceiling sentence, verbatim from workspace-global-changes.ts:1032/:1034/:1036.
 const FA_CEILING_MARKERS = ["بدون شاخهٔ Else", "بدون تابع", "اعمال همه‌یاهیچ است"];
 // The statement the fixture composes: activity_id is Help's own filter example, and duration_value /
@@ -244,6 +249,7 @@ async function probe(page) {
       labels: list("label").map((l) => ((l.firstChild?.textContent ?? l.textContent) || "").replace(/\\s+/g, " ").trim()),
       ceilings: text(pick("[data-gchange-not-supported]")),
       subjectOptions: list('[data-gchange-field=\"subject\"] option').map((option) => text(option)),
+      subjectGap: text(pick("[data-gchange-subject-gap]")),
       notice: { text: text(notice), state: notice?.dataset.state ?? null },
       pageSize: text(pick("[data-gchange-page-size]")),
       headers: list("[data-gchange-list] thead th").map((th) => text(th)),
@@ -657,8 +663,27 @@ async function main() {
         assert((painted.ceilings ?? "").includes(marker),
           `the ceiling ${JSON.stringify(marker)} is not stated on the Modify tab: ${JSON.stringify(painted.ceilings)}`);
       }
-      assert((painted.subjectOptions ?? []).some((option) => (option ?? "").includes(CEILING_OPTION_MARKER)),
-        `no subject option states ${JSON.stringify(CEILING_OPTION_MARKER)}: ${JSON.stringify(painted.subjectOptions)}`);
+      // The subject ceiling is its own paragraph, and the two names in it come from the catalogue rather
+      // than from a literal the driver could get wrong: subjects_named_in_help minus subjects
+      // (workspace-global-changes.ts:958-960).
+      const accepted = (catalogue.subjects ?? []).slice();
+      const helpOnly = (catalogue.subjects_named_in_help ?? []).filter((subject) => !accepted.includes(subject));
+      assert(painted.subjectGap !== null, "the editor states no subject-area ceiling, so the window reads as full parity");
+      assert(helpOnly.length > 0 && /v1 engine|evaluates/.test(painted.subjectGap ?? ""),
+        `the subject-gap note does not read as a ceiling: ${JSON.stringify(painted.subjectGap)}`);
+      for (const subject of helpOnly) {
+        assert((painted.subjectGap ?? "").includes(subject),
+          `the subject-area ceiling does not name ${JSON.stringify(subject)}: ${JSON.stringify(painted.subjectGap)}`);
+      }
+      assert((painted.subjectGap ?? "").includes(CEILING_SUBJECT_MARKER),
+        `the subject-area ceiling does not state ${JSON.stringify(CEILING_SUBJECT_MARKER)}: ${JSON.stringify(painted.subjectGap)}`);
+      // And the option list stays honest in the direction that can fail: every offered subject is either
+      // one the engine evaluates, or says so in its own label (:970).
+      assert((painted.subjectOptions ?? []).length > 0, "the Select Subject Area cell offers nothing at all");
+      for (const option of painted.subjectOptions ?? []) {
+        assert(accepted.includes(option) || (option ?? "").includes(CEILING_OPTION_MARKER),
+          `a subject option is neither accepted by the register nor labelled with its ceiling: ${JSON.stringify(option)}`);
+      }
       assert(painted.statements.length === 0 && painted.clipboard === "empty",
         `a new draft is not empty: ${JSON.stringify({ statements: painted.statements.length, clipboard: painted.clipboard })}`);
       // A draft carries no statement until Help's procedure adds one, so the field lists are the
