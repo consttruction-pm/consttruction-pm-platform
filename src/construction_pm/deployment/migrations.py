@@ -1762,6 +1762,32 @@ def _initialize_change_claim_register(connection: Any) -> None:
     _harden_tables(connection, ("change_claim", "change_claim_audit"))
 
 
+def _initialize_procurement_register(connection: Any) -> None:
+    """Give a deployed database the procurement register the bid tools read.
+
+    ``procurement.bid_read``, ``procurement.bid_compare`` and ``procurement.bid_policy_read`` are
+    built over ``BidToolDependencies.repository``, the canonical ``BackendP0Repository`` the P0 HTTP
+    boundary serves too (docs/ai-workbench/AI_ASSISTANT_V1_CAPABILITY_ROADMAP.md). Only
+    ``InMemoryBackendP0Repository`` and ``SQLiteBackendP0Repository`` implemented that protocol, and
+    the SQLite one runs ``executescript`` plus a commit inside ``__init__`` -- mounted on the
+    request-scoped proxy that is the CB-15 failure shape -- so ``production_runtime`` passed
+    ``bids=None`` and the deployed registry simply lacked the three capabilities while preview and
+    the stdio connector answered them.
+
+    The body delegates to ``PostgresBackendP0Repository.initialize()`` the way step 61 delegates the
+    change-claim register and step 54 the coaching journal, so ``backend_p0_records`` arrives under a
+    version instead of having no owner at all. A row names a tenant, a project and a supplier's quote
+    and carries the commercial figures behind a purchase decision, so both relations receive the
+    step-16 direct-API lock. The four-part primary key and the project prefix index come from the
+    store as well; that index is what stops a bid read from scanning every tenant's procurement rows.
+    """
+
+    from ..backend_p0.persistence import PostgresBackendP0Repository
+
+    PostgresBackendP0Repository(connection).initialize()
+    _harden_tables(connection, ("backend_p0_schema_version", "backend_p0_records"))
+
+
 PRODUCTION_STEPS: tuple[MigrationStep, ...] = (
     MigrationStep(1, "identity", 1, _initialize_identity),
     MigrationStep(2, "global-administration", 1, _initialize_global_administration),
@@ -1943,6 +1969,12 @@ PRODUCTION_STEPS: tuple[MigrationStep, ...] = (
         "change-claim-register",
         1,
         _initialize_change_claim_register,
+    ),
+    MigrationStep(
+        62,
+        "procurement-register",
+        1,
+        _initialize_procurement_register,
     ),
 )
 
