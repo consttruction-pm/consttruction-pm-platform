@@ -386,6 +386,22 @@ export class ProjectBootstrap {
   }
 
   /**
+   * Drop a project whose open attempt failed from the remembered tabs. The register
+   * is a browser-local preference and start() honours its active tab before the
+   * picker, so leaving a project that just failed in that slot means the next boot
+   * retries it on its own and lands on the same error page: the user cannot reach
+   * the picker again without hand-editing storage. Only the pointer is removed.
+   * The project stays in the session's own list, so the picker still offers it and a
+   * deliberate retry is the user's decision, not the browser's.
+   */
+  private forgetFailedTab(projectId: string): void {
+    if (this.tabs.active !== projectId && !this.tabs.open.includes(projectId)) return;
+    const open = this.tabs.open.filter((id) => id !== projectId);
+    const active = this.tabs.active === projectId ? open[0] ?? "" : this.tabs.active;
+    this.setTabs({ open, active });
+  }
+
+  /**
    * Close one project tab. The last tab stays open and the current context is
    * unchanged; closing the active tab opens and authorizes its neighbour.
    */
@@ -451,9 +467,15 @@ export class ProjectBootstrap {
       if (!this.isCurrent(generation)) return null;
       if (listed.ok) {
         this.projects = listed.data.projects;
+        // The refreshed list can drop a project the session no longer owns, so the list is
+        // applied to the tabs the user already has. The clicked project is deliberately NOT
+        // written here: it becomes a tab in hydrateProject, once the server confirmed its
+        // context. Pre-activating an unopened project is what turns one refused or timed-out
+        // read into the project every later boot retries, because start() honours the stored
+        // active tab before it offers the picker.
         this.setTabs(normalizeProjectTabs(
           this.tabs.open,
-          projectId,
+          this.tabs.active,
           this.authorizedProjectIds(),
         ));
       }
@@ -480,7 +502,10 @@ export class ProjectBootstrap {
 
     const result = await this.dependencies.sessionApi.openProject(projectId);
     if (!this.isCurrent(generation)) return null;
-    if (!result.ok) return { status: "error", error: result.error };
+    if (!result.ok) {
+      this.forgetFailedTab(projectId);
+      return { status: "error", error: result.error };
+    }
 
     return this.hydrateProject(result.data.context, generation, locale);
   }
@@ -513,13 +538,17 @@ export class ProjectBootstrap {
       primaryCalendarId: summary?.primary_calendar_id ?? null,
     });
     if (!this.isCurrent(generation)) return null;
-    if (!workspace.ok) return { status: "error", error: workspace.error };
+    if (!workspace.ok) {
+      this.forgetFailedTab(projectContext.project_id);
+      return { status: "error", error: workspace.error };
+    }
 
     let hydratedWorkspace = workspace.data;
     if (this.dependencies.p6PresentationLoader) {
       try {
         hydratedWorkspace = await this.dependencies.p6PresentationLoader(workspace.data, context);
       } catch (error) {
+        this.forgetFailedTab(projectContext.project_id);
         return { status: "error", error: loaderError(error) };
       }
     }
