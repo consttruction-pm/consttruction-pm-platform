@@ -7041,7 +7041,12 @@ which compiles and is untouched here. The registry was read by importing it, not
 `tests/test_production_runtime_boot_outcomes.py` grew the forwarding case that drives an attributed drift
 block through `_schema_facts()` and `_readiness()` so `payload["schema"]["drift"]` is the same object the
 migration report built - the names survive the wiring rather than only the unit - and keeps that body under
-4,096 bytes.
+4,096 bytes. The row's own block is 102 lines, its widest line is 108 columns, and the budget is measured
+region-relative because `wide_count_whole_file` reports 237 over-108 lines across the file, mostly in older
+rows; the scoped reader is falsified in the same run - a long line planted at region-relative index 4 comes
+back as exactly `[4]` (@`width-leg-row66-out.txt`). That leg had to be rewritten once: `gate-row66.py`
+searched for the heading with a hyphen where the register uses an em dash, so its width leg reported
+"heading not found" and measured nothing while still exiting 0, which is a gate that cannot fail.
 
 **What this does not yet prove.** Production has not run this code: the entry quoted above was served by
 `dpl_6pWUVRyCGopnDHwiX2L9JXqRnCSY`, whose build predates this landing, so the named-object form of a live
