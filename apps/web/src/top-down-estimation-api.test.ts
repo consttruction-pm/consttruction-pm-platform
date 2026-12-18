@@ -1714,6 +1714,31 @@ test("function points come back as the server's three blocks", async () => {
   assert.deepEqual(calls[0].body, payload);
 });
 
+test("Calculate answers before Ch.11 step 11 types the productivity", async () => {
+  // Steps 5-10 fill UFP and TDI while the Average Productivity field is still empty, so the route
+  // states the two figures that need the multiplier as null. The dialog paints them as blank
+  // rather than inventing an Estimated Units the user never asked for.
+  const early = structuredClone(functionPointsDocument) as Record<string, unknown>;
+  const figures = early.function_points as Record<string, unknown>;
+  figures.average_productivity = null;
+  figures.estimated_units = null;
+  const { api } = transport(() => ok(early));
+  const data = value(await calculateTopDownFunctionPoints(api, context, { counts: {}, tdi: 40 }));
+  assert.equal(data.function_points.ufp, "202");
+  assert.equal(data.function_points.tdi, 40);
+  assert.equal(data.function_points.final_adjusted_function_points, "212.10");
+  assert.equal(data.function_points.average_productivity, null);
+  assert.equal(data.function_points.estimated_units, null);
+  // A figure that is neither numeric nor null is still a document the router never answers with.
+  const broken = structuredClone(functionPointsDocument) as Record<string, unknown>;
+  (broken.function_points as Record<string, unknown>).estimated_units = {};
+  const brokenApi = transport(() => ok(broken)).api;
+  assert.equal(
+    failure(await calculateTopDownFunctionPoints(brokenApi, context, { counts: {} })).code,
+    "INVALID_TOP_DOWN_ESTIMATION_RESPONSE",
+  );
+});
+
 test("an incomplete characteristic set stays the server's refusal", async () => {
   const { api } = transport(() => refusal("SYSTEM_CHARACTERISTICS_INCOMPLETE", false, {
     missing: ["Transaction rate", "Performance"],
@@ -1803,6 +1828,33 @@ test("a plan parses the distribution and the exclusions it is answered with", as
   assert.match(planned.plan.excluded[0].help, /Completed activities/);
   assert.equal(planned.plan.excluded[0].remaining_units, "0");
   assert.equal(calls[0].path, `${BASE}/plan`);
+});
+
+test("an assignment with no cost still parses, and a cost of a wrong type still does not", async () => {
+  // The preview witness's own route: assignments created through POST /p6/resource-assignments
+  // carry units only, so the router answers both cost columns as null. Reading that as a broken
+  // document is what left the distribution unpainted.
+  const free = planDocument.plan.rows.map((row: Record<string, unknown>) => ({
+    ...row, planned_cost: null, remaining_cost: null,
+  }));
+  const { api } = transport(() => ok({ ...planDocument, plan: { ...planDocument.plan, rows: free } }));
+  const parsed = value(await planTopDownEstimate(api, context, topDownEstimateBody(laborState)));
+  assert.deepEqual(parsed.plan.rows.map((row) => [row.planned_cost, row.remaining_cost]), [
+    [null, null], [null, null],
+  ]);
+  assert.deepEqual(parsed.plan.rows.map((row) => row.remaining_units_after), ["90.00", "60.00"]);
+  // nullable is not untyped: a cost the router would never answer with stays a refusal
+  const junk = planDocument.plan.rows.map((row: Record<string, unknown>) => ({
+    ...row, planned_cost: {},
+  }));
+  assert.equal(
+    failure(await planTopDownEstimate(
+      transport(() => ok({ ...planDocument, plan: { ...planDocument.plan, rows: junk } })).api,
+      context,
+      topDownEstimateBody(laborState),
+    )).code,
+    "INVALID_TOP_DOWN_ESTIMATION_RESPONSE",
+  );
 });
 
 test("a plan document the router did not send is refused before it is painted", async () => {
@@ -2045,7 +2097,8 @@ test("the vocabularies and the path follow the server", () => {
   assert.equal(topDownWeightScopeKind("wbs"), "wbs");
   assert.equal(topDownWeightScopeKind("project"), null);
   assert.deepEqual(topDownExclusionReasons(), [
-    "completed", "zero_remaining_units", "out_of_scope", "resource_not_assigned",
+    "completed", "status_not_in_scope", "no_assignments", "no_assignments_in_class",
+    "zero_remaining_units",
   ]);
   assert.deepEqual(topDownWeightsBody([]), { weights: [] });
 });

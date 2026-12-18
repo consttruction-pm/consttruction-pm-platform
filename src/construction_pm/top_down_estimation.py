@@ -405,11 +405,16 @@ class FunctionPointEstimation:
     month)" (Ch.11 step 11, printed "Page 29 of 31"), called "Average Productivity" in the
     dialog reference. It is a multiplier, not a divisor: "Estimated Units is the product of
     the Final Adjusted Function Point Count and the Average Productivity value."
+
+    Ch.11's procedure fills UFP in steps 5-7 and TDI in steps 8-10, and only step 11 types the
+    productivity, so the field is legitimately empty while the two Calculate buttons are
+    already answering: an absent productivity means "not entered yet" and Estimated Units is
+    then None, while a productivity that IS entered keeps Help's floor of 1.
     """
 
     ufp: Decimal
     tdi: int
-    average_productivity: Decimal
+    average_productivity: Decimal | None = None
 
     def __post_init__(self) -> None:
         self.validate()
@@ -421,11 +426,12 @@ class FunctionPointEstimation:
             # Fourteen characteristics at a maximum of 5 each is the whole scale.
             raise TopDownEstimationError("INVALID_TDI")
         object.__setattr__(self, "tdi", tdi)
-        object.__setattr__(
-            self,
-            "average_productivity",
-            _decimal("AVERAGE_PRODUCTIVITY", self.average_productivity, minimum=_ONE),
-        )
+        if self.average_productivity is not None:
+            object.__setattr__(
+                self,
+                "average_productivity",
+                _decimal("AVERAGE_PRODUCTIVITY", self.average_productivity, minimum=_ONE),
+            )
 
     @property
     def value_adjustment_factor(self) -> Decimal:
@@ -437,19 +443,26 @@ class FunctionPointEstimation:
         self.validate()
         return quantize_units(self.ufp * self.value_adjustment_factor)
 
-    def estimated_units(self) -> Decimal:
+    def estimated_units(self) -> Decimal | None:
+        """Help's product — None while the productivity field is still empty."""
+
         self.validate()
+        if self.average_productivity is None:
+            return None
         return quantize_units(self.final_adjusted_function_points() * self.average_productivity)
 
     def as_row(self) -> dict[str, Any]:
         self.validate()
+        units = self.estimated_units()
         return {
             "ufp": str(self.ufp),
             "tdi": self.tdi,
             "value_adjustment_factor": str(quantize_units(self.value_adjustment_factor)),
             "final_adjusted_function_points": str(self.final_adjusted_function_points()),
-            "average_productivity": str(self.average_productivity),
-            "estimated_units": str(self.estimated_units()),
+            "average_productivity": None
+            if self.average_productivity is None
+            else str(self.average_productivity),
+            "estimated_units": None if units is None else str(units),
         }
 
 
@@ -515,7 +528,13 @@ class TopDownEstimate:
         self.validate()
         if self.method == METHOD_FUNCTION_POINT:
             assert self.function_points is not None
-            return self.function_points.estimated_units()
+            units = self.function_points.estimated_units()
+            if units is None:
+                # Ch.11 step 11 is what turns the function points into units; without the
+                # productivity there is nothing to distribute, so the refusal is named rather
+                # than guessed at with a default multiplier.
+                raise TopDownEstimationError("AVERAGE_PRODUCTIVITY_REQUIRED")
+            return units
         return self.units
 
     @property
@@ -859,7 +878,9 @@ class EstimateRecord:
             "final_adjusted_function_points": str(points.final_adjusted_function_points()),
             "tdi": points.tdi,
             "value_adjustment_factor": str(quantize_units(points.value_adjustment_factor)),
-            "average_productivity": str(points.average_productivity),
+            "average_productivity": None
+            if points.average_productivity is None
+            else str(points.average_productivity),
         }
 
     def as_row(self) -> dict[str, Any]:

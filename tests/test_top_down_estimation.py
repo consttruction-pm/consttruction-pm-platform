@@ -247,6 +247,38 @@ def test_a_zero_tdi_still_produces_units() -> None:
     assert points.estimated_units() == Decimal("5200.00")
 
 
+def test_the_calculate_buttons_answer_before_the_productivity_is_typed() -> None:
+    """Ch.11 fills UFP in steps 5-7 and TDI in steps 8-10; step 11 types the productivity.
+
+    So Calculate has to answer while the field is still empty, and the two figures that need the
+    multiplier are stated as null rather than invented from a default.
+    """
+
+    points = FunctionPointEstimation(ufp=Decimal("202"), tdi=40)
+    assert points.value_adjustment_factor == Decimal("1.05")
+    assert points.final_adjusted_function_points() == Decimal("212.10")
+    assert points.estimated_units() is None
+    assert points.as_row() == {
+        "ufp": "202",
+        "tdi": 40,
+        "value_adjustment_factor": "1.05",
+        "final_adjusted_function_points": "212.10",
+        "average_productivity": None,
+        "estimated_units": None,
+    }
+
+
+def test_an_estimate_without_a_productivity_refuses_instead_of_guessing_one() -> None:
+    # The saved estimate and the distribution both read Estimated Units, so the refusal is named:
+    # Ch.11's multiplier is what turns function points into the units the window distributes.
+    with pytest.raises(TopDownEstimationError) as declared:
+        _ = estimate(
+            method="function_point",
+            points=FunctionPointEstimation(ufp=Decimal("202"), tdi=40),
+        ).declared_units
+    assert declared.value.code == "AVERAGE_PRODUCTIVITY_REQUIRED"
+
+
 @pytest.mark.parametrize(
     ("kwargs", "code"),
     [

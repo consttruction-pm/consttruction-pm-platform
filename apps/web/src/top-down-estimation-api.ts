@@ -113,8 +113,11 @@ export type TopDownPlanRow = Readonly<{
   cost_written: boolean;
   cost_columns_unchanged: boolean | null;
   estimated_weight: string | null;
-  planned_cost: string;
-  remaining_cost: string;
+  // The router states a cost column as null when the assignment carries no cost, which is the
+  // normal state of an assignment created without expenses. Ch.11's holding is that top-down
+  // estimation leaves both columns where they were, so the client has to be able to read "none".
+  planned_cost: string | null;
+  remaining_cost: string | null;
   remaining_units_after: string;
   remaining_units_before: string;
   remaining_units_source: string;
@@ -171,8 +174,10 @@ export type TopDownEstimateEcho = Readonly<{
 
 /** The six figures the Function Point Estimation dialog box displays. */
 export type TopDownFunctionPointRow = Readonly<{
-  average_productivity: string;
-  estimated_units: string;
+  // Ch.11 types the productivity at step 11, after the two Calculate buttons have answered, so
+  // both figures the product needs it for are stated as null until it is entered.
+  average_productivity: string | null;
+  estimated_units: string | null;
   final_adjusted_function_points: string;
   tdi: number;
   ufp: string;
@@ -608,8 +613,12 @@ function parsePlanRow(value: unknown): TopDownPlanRow | null {
   const wbsId = requiredText(value.wbs_id);
   const before = numericText(value.remaining_units_before);
   const after = numericText(value.remaining_units_after);
+  // A cost column the assignment does not carry arrives as null, which is a value the service
+  // states rather than a field it forgot; a cost of any other non-numeric shape is still a
+  // document the router would never answer with, so the row is refused rather than flattened.
   const plannedCost = numericText(value.planned_cost);
   const remainingCost = numericText(value.remaining_cost);
+  const costUnset = (field: unknown) => field === null || field === undefined;
   if (
     activityId === null
     || assignmentId === null
@@ -617,8 +626,8 @@ function parsePlanRow(value: unknown): TopDownPlanRow | null {
     || wbsId === null
     || before === null
     || after === null
-    || plannedCost === null
-    || remainingCost === null
+    || (!costUnset(value.planned_cost) && plannedCost === null)
+    || (!costUnset(value.remaining_cost) && remainingCost === null)
     || requiredText(value.resource_class) === null
     || requiredText(value.status) === null
     || requiredText(value.remaining_units_source) === null
@@ -669,11 +678,15 @@ function parseActivityTotal(value: unknown): TopDownActivityTotal | null {
   });
 }
 
+// The reasons the service states in plan.excluded, in the order its scan decides them: Ch.11's
+// "not started or in progress" screen, then the assignment screen, then Help's zero-remaining
+// exclusion. A list a client can switch on has to name what the router can actually answer.
 const TOP_DOWN_EXCLUSION_REASONS = [
   "completed",
+  "status_not_in_scope",
+  "no_assignments",
+  "no_assignments_in_class",
   "zero_remaining_units",
-  "out_of_scope",
-  "resource_not_assigned",
 ] as const;
 
 function exclusionReason(value: unknown): string | null {
@@ -735,8 +748,12 @@ function parseFunctionPointRow(value: unknown): TopDownFunctionPointRow | null {
   const final = numericText(value.final_adjusted_function_points);
   const productivity = numericText(value.average_productivity);
   const units = numericText(value.estimated_units);
+  // A stated null is the dialog before Ch.11 step 11; a value that is neither numeric nor null is
+  // a document the router would never answer with, so the row is refused rather than flattened.
+  const figureUnset = (field: unknown) => field === null || field === undefined;
   if (ufp === null || tdi === null || vaf === null || final === null
-    || productivity === null || units === null) {
+    || (!figureUnset(value.average_productivity) && productivity === null)
+    || (!figureUnset(value.estimated_units) && units === null)) {
     return null;
   }
   const counted = value.characteristics_counted === undefined

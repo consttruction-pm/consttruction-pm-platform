@@ -782,6 +782,62 @@ def test_function_points_answer_the_way_help_tables_them(harness: Harness) -> No
     }
 
 
+def test_calculate_answers_ufp_before_any_productivity_exists(harness: Harness) -> None:
+    """Ch.11 types the productivity at step 11, after steps 5-7 read UFP off the table.
+
+    So the dialog's first Calculate must answer with no multiplier in hand at all: the figures
+    that do not need it stay the server's arithmetic, and the two that do are stated as null
+    instead of invented from a default the user never entered.
+    """
+
+    _, _, answer = harness.call(
+        "POST",
+        "/function-points",
+        body={
+            "counts": {
+                "ILF": {"low": 4, "average": 3, "high": 0},
+                "EIF": {"low": 1, "average": 2, "high": 0},
+                "EI": {"low": 4, "average": 6, "high": 2},
+                "EO": {"low": 1, "average": 3, "high": 1},
+                "EQ": {"low": 3, "average": 4, "high": 2},
+            },
+            "tdi": 40,
+        },
+    )
+    points = answer["function_points"]
+    assert points["ufp"] == "202"
+    assert points["tdi"] == 40
+    assert points["value_adjustment_factor"] == "1.05"
+    assert points["final_adjusted_function_points"] == "212.10"
+    assert points["average_productivity"] is None
+    assert points["estimated_units"] is None
+    assert (points["ufp_source"], points["tdi_source"]) == ("calculated", "entered")
+
+
+def test_step_11_derives_the_units_from_the_figures_the_dialog_lists(harness: Harness) -> None:
+    """Ch.11 step 11 types the productivity into the same dialog, with no counts in hand.
+
+    The dialog therefore asks for the derivation alone, sending the UFP and the TDI it already
+    shows; both are named as entered values and Estimated Units is the server's product of the
+    final adjusted count and that multiplier.
+    """
+
+    _, _, answer = harness.call(
+        "POST",
+        "/function-points",
+        body={"average_productivity": "12", "tdi": 40, "ufp": "202"},
+    )
+    points = answer["function_points"]
+    assert points["ufp"] == "202"
+    assert points["value_adjustment_factor"] == "1.05"
+    assert points["final_adjusted_function_points"] == "212.10"
+    assert points["average_productivity"] == "12"
+    assert points["estimated_units"] == "2545.20"
+    assert (points["ufp_source"], points["tdi_source"]) == ("entered", "entered")
+    assert answer["data_and_transactions"] == []
+    assert answer["system_characteristics"] == []
+
+
 def test_a_field_the_dialog_does_not_have_is_refused_not_ignored(harness: Harness) -> None:
     """A near-miss name must not quietly change the arithmetic the user typed.
 

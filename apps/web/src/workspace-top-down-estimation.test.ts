@@ -351,6 +351,87 @@ function fixtureServer(options: { planRefusal?: boolean } = {}): { transport: Ap
           name: "Foundation estimate",
         });
       }
+      /**
+       * Ch.11's arithmetic in the document the routes measure. A figure the dialog typed comes back
+       * as "entered", one it derived from the tables as "calculated", and Estimated Units stays null
+       * until step 11 states the productivity — the same answer tests/test_top_down_estimation_routes.py
+       * pins from the server.
+       */
+      if (method === "POST" && head === "/function-points") {
+        const request = (body ?? {}) as Record<string, unknown>;
+        const weights = new Map(ELEMENT_TYPES.map(([key, , levels]) => [key, levels]));
+        const given = request.counts as Record<string, Record<string, number>> | undefined;
+        const table: unknown[] = [];
+        let ufp: number;
+        let ufpSource: string;
+        if (given === undefined) {
+          ufp = Number(request.ufp ?? 0);
+          ufpSource = "entered";
+        } else {
+          ufp = 0;
+          for (const [element, byLevel] of Object.entries(given)) {
+            const levels = weights.get(element);
+            if (levels === undefined) continue;
+            const counts = {
+              average: Number(byLevel.average ?? 0),
+              high: Number(byLevel.high ?? 0),
+              low: Number(byLevel.low ?? 0),
+            };
+            const points = counts.low * Number(levels.low) + counts.average * Number(levels.average)
+              + counts.high * Number(levels.high);
+            ufp += points;
+            table.push({
+              counts,
+              element_type: element,
+              label: element,
+              points,
+              weights: { average: levels.average, high: levels.high, low: levels.low },
+            });
+          }
+          ufpSource = "calculated";
+        }
+        const scored = request.characteristics as Record<string, number> | undefined;
+        const characteristicRows: unknown[] = [];
+        let tdi: number;
+        let tdiSource: string;
+        if (scored === undefined) {
+          tdi = Number(request.tdi ?? 0);
+          tdiSource = "entered";
+        } else {
+          tdi = 0;
+          for (const name of CHARACTERISTICS) {
+            const value = Number(scored[name] ?? 0);
+            tdi += value;
+            characteristicRows.push({
+              characteristic: name,
+              value,
+              value_description: `Level ${value}.`,
+            });
+          }
+          tdiSource = "calculated";
+        }
+        const valueAdjustment = quantize(0.65 + 0.01 * tdi);
+        const adjusted = quantize(ufp * Number(valueAdjustment));
+        const stated = request.average_productivity;
+        const productivity = stated === undefined || stated === null || String(stated).trim().length === 0
+          ? null
+          : quantize(Number(stated));
+        return ok({
+          contract_version: CONTRACT,
+          data_and_transactions: table,
+          function_points: {
+            average_productivity: productivity,
+            characteristics_counted: CHARACTERISTICS.length,
+            estimated_units: productivity === null ? null : quantize(Number(adjusted) * Number(productivity)),
+            final_adjusted_function_points: adjusted,
+            tdi,
+            tdi_source: tdiSource,
+            ufp: String(ufp),
+            value_adjustment_factor: valueAdjustment,
+          },
+          system_characteristics: characteristicRows,
+        });
+      }
       return refusal("METHOD_NOT_ALLOWED", { method });
     };
 
@@ -408,6 +489,22 @@ const selectorKey = (selector: string): string => {
   return match ? camel(match[2]) : "";
 };
 
+/**
+ * A real element drops every child when its innerHTML is written. The fake has to do the same, or a
+ * pane that paints over its own host silently keeps the dialogs it should have destroyed — which is
+ * exactly how the live witness caught History being erased by the window behind it.
+ */
+function painted(node: { children: FakeNode[] }): { get: () => string; set: (value: string) => void } {
+  let html = "";
+  return {
+    get: () => html,
+    set: (value: string) => {
+      html = value;
+      node.children.length = 0;
+    },
+  };
+}
+
 function fakeElement(tagName: string): FakeNode {
   const listeners = new Map<string, Array<(event: { target: unknown }) => void>>();
   const el: FakeNode = {
@@ -457,15 +554,17 @@ function fakeElement(tagName: string): FakeNode {
     },
     getAttribute: (name) => el.attrs[name] ?? null,
   };
+  const paint = painted(el);
+  Object.defineProperty(el, "innerHTML", { configurable: true, get: paint.get, set: paint.set });
   return el;
 }
 
 /** A click target: `closest` answers the dataset the dialog reads, the way a real subtree would. */
-function fakeTarget(dataset: Record<string, string>): unknown {
+function fakeTarget(dataset: Record<string, string>, value = ""): unknown {
   const node: Record<string, unknown> = {
     checked: false,
     dataset,
-    value: "",
+    value,
     closest: (selector: string) => (dataset[selectorKey(selector)] !== undefined ? node : null),
     matches: (selector: string) => dataset[selectorKey(selector)] !== undefined,
   };
@@ -477,6 +576,7 @@ function mountHost(): {
   click: (spec: TargetSpec) => void;
   change: (spec: TargetSpec) => void;
   dialogs: () => FakeNode[];
+  panes: (key: string) => FakeNode[];
 } {
   const listeners = new Map<string, (event: Event) => void>();
   const host = {
@@ -497,6 +597,12 @@ function mountHost(): {
     appendChild: () => undefined,
     remove: () => undefined,
   };
+  const paintHost = painted(host);
+  Object.defineProperty(host, "innerHTML", {
+    configurable: true,
+    get: paintHost.get,
+    set: paintHost.set,
+  });
   (globalThis as { document?: unknown }).document = {
     createElement: (tag: string) => fakeElement(tag),
     body: fakeElement("body"),
@@ -509,7 +615,7 @@ function mountHost(): {
       value: spec.value ?? "",
       matches: (selector: string) => (spec.matches ?? []).includes(selector),
       closest: (selector: string) => {
-        const key = selector === "[data-td-tab]" ? "tdTab" : selector === "[data-td-action]" ? "tdAction" : "";
+        const key = selectorKey(selector);
         return key !== "" && dataset[key] !== undefined ? element : null;
       },
     };
@@ -520,6 +626,18 @@ function mountHost(): {
     click: (spec) => fire("click", spec),
     change: (spec) => fire("change", spec),
     dialogs: () => host.children.filter((child) => child.dataset.tdHistoryDialog !== undefined),
+    panes: (key) => {
+      // Sub-dialogs mount inside their parent dialog, so the search has to walk the whole subtree.
+      const found: FakeNode[] = [];
+      const walk = (node: FakeNode): void => {
+        node.children.forEach((child) => {
+          if (child.dataset[key] !== undefined) found.push(child);
+          walk(child);
+        });
+      };
+      walk(host as unknown as FakeNode);
+      return found;
+    },
   };
 }
 
@@ -533,13 +651,18 @@ async function open(options: {
 } = {}): Promise<{
   html: () => string;
   calls: Call[];
-  click: (spec: TargetSpec) => void;
   change: (spec: TargetSpec) => void;
+  changePane: (key: string, dataset: Record<string, string>, value: string) => void;
+  click: (spec: TargetSpec) => void;
   history: {
     shown: () => boolean;
     paint: () => string;
     tap: (dataset: Record<string, string>) => Promise<void>;
   };
+  pane: (key: string) => string;
+  panes: (key: string) => number;
+  tapPane: (key: string, dataset: Record<string, string>) => Promise<void>;
+  typePane: (key: string, dataset: Record<string, string>, value: string) => Promise<void>;
 }> {
   const { transport, calls } = fixtureServer({ planRefusal: options.planRefusal });
   const mounted = mountHost();
@@ -557,9 +680,28 @@ async function open(options: {
     assert.ok(found, "no Estimation History dialog was appended");
     return found;
   };
+  const paneBody = (key: string): FakeNode => {
+    const found = mounted.panes(key)[0];
+    assert.ok(found, `no ${key} element was mounted`);
+    const body = found.children[0];
+    assert.ok(body, `the ${key} element has no body`);
+    return body;
+  };
+  // A real click reaches a dialog's own listener and its body's listener on the way; the fake has no
+  // bubbling, so an event the sub-dialogs handle is sent to both nodes with one shared target.
+  const through = (key: string, type: "click" | "change", dataset: Record<string, string>, value?: string): void => {
+    const found = mounted.panes(key)[0];
+    assert.ok(found, `no ${key} element was mounted`);
+    const target = fakeTarget(dataset, value);
+    const body = found.children[0];
+    assert.ok(body, `the ${key} element has no body`);
+    found.dispatch(type, target);
+    body.dispatch(type, target);
+  };
   return {
     calls,
     change: mounted.change,
+    changePane: (key, dataset, value) => through(key, "change", dataset, value),
     click: mounted.click,
     history: {
       paint: () => {
@@ -573,7 +715,21 @@ async function open(options: {
         await settle();
       },
     },
-    html: () => (mounted.host as unknown as { innerHTML: string }).innerHTML,
+    html: () => {
+      const painted = mounted.panes("topDownSurface")[0];
+      return (painted ?? (mounted.host as unknown as { innerHTML: string })).innerHTML;
+    },
+    pane: (key) => paneBody(key).innerHTML,
+    panes: (key) => mounted.panes(key).length,
+    tapPane: async (key, dataset) => {
+      through(key, "click", dataset);
+      await settle();
+    },
+    typePane: async (key, dataset, value) => {
+      through(key, "change", dataset, value);
+      await settle();
+      await settle();
+    },
   };
 }
 
@@ -885,7 +1041,11 @@ test("History opens from the window and lists the stored estimates, newest selec
       .map((match) => `${match[1]} ${match[2]}`),
     [`${SAVED} true`, `${REPLAYED} false`],
   );
-  assert.deepEqual(historyReads(view.calls), ["/history?limit=50&wbs_id=W1"]);
+  // Ch. 11 opens History as step 2, before this window has browsed for a WBS, and Ch. 14 lists each
+  // row's own WBS, so the register is read for the project: the window's current WBS field (W1 here)
+  // must not narrow the list, which is how the live witness found the dialog showing nothing.
+  assert.match(view.html(), /data-td-wbs value="1\.1 Foundation"/, "the fake window holds no WBS selection");
+  assert.deepEqual(historyReads(view.calls), ["/history?limit=50"]);
   assert.deepEqual(
     view.calls.filter((call) => call.method !== "GET").map((call) => `${call.method} ${call.path}`),
     [],
@@ -940,7 +1100,7 @@ test("History Apply asks once, then replays the stored estimate and tells the wo
     view.calls.filter((call) => call.method === "POST").map((call) => `${call.path} ${JSON.stringify(call.body)}`),
     [`${BASE}/history/${SAVED}/apply {"confirm":"yes"}`],
   );
-  assert.match(painted, /data-td-history-receipt">Assignments updated: 2 · Total Units: 100\.00</);
+  assert.match(painted, /data-td-history-receipt>Assignments updated: 2 · Total Units: 100\.00</);
   assert.match(painted, /data-td-history-notice data-state="ok">Applied: 2</);
   assert.equal(applied, 1, "the workspace is told about the write exactly once");
   // The window answers the write by clearing itself: the receipt it painted belongs to the dialog,
@@ -951,7 +1111,7 @@ test("History Apply asks once, then replays the stored estimate and tells the wo
   assert.deepEqual(
     view.calls.filter((call) => call.path.includes("/history"))
       .map((call) => `${call.method} ${call.path.replace(BASE, "")}`),
-    ["GET /history?limit=50&wbs_id=W1", `POST /history/${SAVED}/apply`, "GET /history?limit=50&wbs_id=W1"],
+    ["GET /history?limit=50", `POST /history/${SAVED}/apply`, "GET /history?limit=50"],
     "the list is re-read after the write, so the Applied column is the server's count",
   );
 });
@@ -969,4 +1129,114 @@ test("a reader opens History but is offered no Apply", async () => {
     view.calls.filter((call) => call.method !== "GET").map((call) => call.path),
     [],
   );
+});
+
+test("Function Points mounts each dialog with the attributes the witness reads", async () => {
+  const view = await open();
+  view.click({ dataset: { tdAction: "function-points" } });
+  await settle();
+  const fp = view.pane("tdFpDialog");
+  assert.match(fp, /<strong data-td-fp-heading>Function Point Estimation<\/strong>/);
+  assert.match(fp, /data-td-fp-ufp/);
+  await view.tapPane("tdFpDialog", { tdFpAction: "characteristics" });
+  const sc = view.pane("tdScDialog");
+  assert.match(sc, /<strong data-td-sc-heading>Function Point Estimation - System Characteristics<\/strong>/);
+  assert.equal((sc.match(/data-td-sc-row=/g) ?? []).length, CHARACTERISTICS.length);
+  await view.tapPane("tdFpDialog", { tdFpAction: "calculate" });
+  const dt = view.pane("tdDtDialog");
+  assert.match(dt, /<strong data-td-dt-heading>Function Point Estimation - Data and Transactions<\/strong>/);
+  assert.equal((dt.match(/data-td-dt-row=/g) ?? []).length, ELEMENT_TYPES.length);
+  // A stray quote before a tag close turns the attribute into data-td-fp-heading" and the browser
+  // never matches [data-td-fp-heading], which is how the live witness caught this markup.
+  assert.equal(/data-td-[a-z-]+">/.test(fp + sc + dt), false, "a dialog attribute swallows its tag close");
+});
+
+const functionPointPosts = (calls: Call[]): Record<string, unknown>[] =>
+  calls.filter((call) => call.path === `${BASE}/function-points`)
+    .map((call) => call.body ?? {}) as Record<string, unknown>[];
+
+const fpNotice = (html: string): { message: string; state: string } => {
+  const match = /data-td-fp-notice data-state="([a-z]+)"[^>]*>([\s\S]*?)<\/p>/.exec(html);
+  assert.ok(match, "the function-point dialog painted no notice");
+  return { state: match[1], message: match[2].replace(/<[^>]*>/g, "") };
+};
+
+const fpFigure = (html: string, attribute: string, label: string): string => {
+  const match = new RegExp(`<p data-td-fp-${attribute}>[\\s\\S]*?<strong>([^<]*)</strong>`).exec(html);
+  assert.ok(match, `the function-point dialog painted no ${label}`);
+  return match[1];
+};
+
+/** Ch.11's fourth procedure applies from inside History, so the window behind it may not erase it. */
+test("the window's repaint leaves an open sub-dialog mounted with its own receipt", async () => {
+  const view = await open();
+  view.click({ dataset: { tdAction: "history" } });
+  await settle();
+  assert.equal(view.panes("tdHistoryDialog"), 1, "History never mounted beside the window");
+  await view.tapPane("tdHistoryDialog", { tdHistoryAction: "open", tdEstimationId: "td-ad10a5b7d6a4fd580139b8df" });
+  await view.tapPane("tdHistoryDialog", { tdHistoryAction: "apply" });
+  assert.match(view.pane("tdHistoryDialog"), /data-td-history-confirm/, "History asked for no confirmation");
+  await view.tapPane("tdHistoryDialog", { tdHistoryAction: "apply" });
+  // Applying re-reads the row and repaints the window; the dialog the operator stands in survives.
+  assert.equal(
+    view.panes("tdHistoryDialog"),
+    1,
+    "the window's repaint destroyed the dialog that had just applied",
+  );
+  assert.match(view.html(), /data-td-body/, "the window stopped painting its own pane behind the dialog");
+  const receipt = /data-td-history-receipt[^>]*>([\s\S]*?)<\/p>/.exec(view.pane("tdHistoryDialog"));
+  assert.ok(receipt, "History painted no receipt of its own");
+  assert.match(receipt[1], /Assignments updated: 2 · Total Units: 100\.00/);
+  assert.match(view.pane("tdHistoryDialog"), /data-td-history-notice[^>]*>Applied: 2</);
+});
+
+/** Ch.11 step 11: the productivity the dialog is given is the only multiplier it may use. */
+test("typing the average productivity answers Estimated Units from the server", async () => {
+  const view = await open();
+  view.click({ dataset: { tdAction: "function-points" } });
+  await settle();
+  await view.typePane("tdFpDialog", { tdFpUfp: "" }, "202");
+  await view.typePane("tdFpDialog", { tdFpTdi: "" }, "40");
+  assert.deepEqual(
+    functionPointPosts(view.calls),
+    [],
+    "a field the operator typed recalculated before the productivity arrived",
+  );
+  view.changePane("tdFpDialog", { tdFpProductivity: "" }, "12");
+  // The step-11 derivation is not a submission: the controls stay usable so Calculate can follow.
+  assert.doesNotMatch(
+    view.pane("tdFpDialog"),
+    /data-td-fp-action="calculate"[^>]*disabled/,
+    "typing the productivity locked the dialog while its answer was in flight",
+  );
+  await settle();
+  const last = functionPointPosts(view.calls).pop();
+  assert.deepEqual(last, { average_productivity: "12", tdi: "40", ufp: "202" });
+  const painted = view.pane("tdFpDialog");
+  assert.equal(fpFigure(painted, "units", "Estimated Units"), "2545.20");
+  assert.equal(fpFigure(painted, "final", "final adjusted count"), "212.10");
+  assert.match(painted, /VAF 1\.05/);
+  assert.equal(fpNotice(painted).state, "ok");
+  assert.match(fpNotice(painted).message, /Estimated Units 2545\.20/);
+  // The witness types nothing else, so closing Data and Transactions must not undo step 11.
+  await view.tapPane("tdFpDialog", { tdFpAction: "calculate" });
+  await view.tapPane("tdDtDialog", { tdDtAction: "close" });
+  assert.equal(
+    fpFigure(view.pane("tdFpDialog"), "units", "Estimated Units"),
+    "2545.20",
+    "a round trip through Data and Transactions lost the estimated units",
+  );
+});
+
+/** Ch.11 derives the totals from a UFP and a TDI the dialog already lists; before that it shows none. */
+test("the dialog states no Estimated Units before Ch.11 has figures to derive them from", async () => {
+  const view = await open();
+  view.click({ dataset: { tdAction: "function-points" } });
+  await settle();
+  await view.typePane("tdFpDialog", { tdFpProductivity: "" }, "12");
+  assert.deepEqual(functionPointPosts(view.calls), [], "the dialog calculated from values it never had");
+  const empty = view.pane("tdFpDialog");
+  assert.doesNotMatch(empty, /data-td-fp-notice data-state="error"/);
+  assert.equal(fpFigure(empty, "units", "Estimated Units"), "—");
+  assert.equal(fpFigure(empty, "final", "final adjusted count"), "—");
 });

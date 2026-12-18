@@ -263,7 +263,12 @@ def _record_from_row(row: Sequence[Any]) -> EstimateRecord:
 
     raw_adjustment = _optional_decimal(row, 9)
     function_points = None
-    if str(row[4]) == METHOD_FUNCTION_POINT and row[12] is not None and row[13] is not None:
+    if (
+        str(row[4]) == METHOD_FUNCTION_POINT
+        and row[12] is not None
+        and row[13] is not None
+        and row[14] is not None
+    ):
         function_points = FunctionPointEstimation(
             ufp=Decimal(str(row[12])),
             tdi=int(row[13]),

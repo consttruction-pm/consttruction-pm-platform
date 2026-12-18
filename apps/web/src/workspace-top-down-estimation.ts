@@ -259,6 +259,12 @@ export function mountWorkspaceTopDownEstimationPage(
 ): void {
   const locale = options.locale;
   const hostRoot = host;
+  // The window paints into its own layer while the sub-dialogs mount beside it. Writing straight
+  // into the host erased any open dialog on the next render, so Ch.11's History Apply destroyed the
+  // very dialog whose receipt it had just written.
+  const surface = document.createElement("div");
+  surface.dataset.topDownSurface = "";
+  hostRoot.append(surface);
   const say = (english: string, persian: string): string =>
     translateWorkspaceUiText(locale as never, english, persian);
   const serverLabel = (english: string, persian: string): string =>
@@ -289,7 +295,7 @@ export function mountWorkspaceTopDownEstimationPage(
     notice: null,
   };
 
-  host.innerHTML = `<div class="cp-calendar-empty" role="status">${esc(
+  surface.innerHTML = `<div class="cp-calendar-empty" role="status">${esc(
     say("Reading the project's WBS, resources and weights…", "در حال خواندن WBS، منابع و وزن‌های پروژه…"),
   )}</div>`;
 
@@ -605,7 +611,6 @@ export function mountWorkspaceTopDownEstimationPage(
       transport: options.transport,
       context: options.context,
       canRecord: options.canRecord,
-      wbsFilter: state.wbsId,
       writeHint: writeHint(),
       say,
       onApplied: () => {
@@ -1039,7 +1044,7 @@ export function mountWorkspaceTopDownEstimationPage(
 
   function render(): void {
     if (state.status === "error") {
-      host.innerHTML = `${renderToolbar()}<div class="cp-calendar-empty" role="alert">${esc(
+      surface.innerHTML = `${renderToolbar()}<div class="cp-calendar-empty" role="alert">${esc(
         say("Top Down Estimation could not be read", "خواندن تخمین بالا به پایین ناموفق بود"),
       )} (${esc(state.errorCode ?? "unknown")})</div>
         <div class="cp-dialog-buttons"><button type="button" data-td-action="reload">${esc(
@@ -1055,7 +1060,7 @@ export function mountWorkspaceTopDownEstimationPage(
         say("Reading the project's WBS, resources and weights…", "در حال خواندن WBS، منابع و وزن‌های پروژه…"),
       )}</div>`
       : state.tab === "estimate" ? renderEstimate() : renderWeights();
-    host.innerHTML = `${renderToolbar()}
+    surface.innerHTML = `${renderToolbar()}
       ${renderTabs()}
       <div class="cp-admin-body" data-td-body data-td-active-tab="${state.tab}" data-can-write="${options.canRecord}" data-confirming="${state.confirming}" data-method="${state.method}" data-class="${state.resourceClass}" data-wbs="${esc(
         state.wbsId,
@@ -1251,6 +1256,8 @@ function mountTopDownFunctionPointsDialog(
     productivity: options.initial?.averageProductivity ?? "",
     answer: null as TopDownFunctionPoints | null,
     busy: false,
+    // Only one answer owns the row: a derivation the operator overtyped must not land afterwards.
+    sequence: 0,
     notice: null as Notice | null,
   };
 
@@ -1272,10 +1279,15 @@ function mountTopDownFunctionPointsDialog(
     return out;
   }
 
-  function request(leg: "ufp" | "tdi"): Record<string, unknown> {
+  /** "productivity" is Ch.11 step 11: both counts are already listed, so only the derived row moves. */
+  type CalculationLeg = "ufp" | "tdi" | "productivity";
+
+  function request(leg: CalculationLeg): Record<string, unknown> {
     const payload: Record<string, unknown> = leg === "ufp"
       ? { counts: filledCounts(), tdi: counterpart(state.tdi) }
-      : { characteristics: { ...scores }, ufp: counterpart(state.ufp) };
+      : leg === "tdi"
+        ? { characteristics: { ...scores }, ufp: counterpart(state.ufp) }
+        : { ufp: counterpart(state.ufp), tdi: counterpart(state.tdi) };
     if (state.productivity.trim().length > 0) payload.average_productivity = state.productivity.trim();
     return payload;
   }
@@ -1283,7 +1295,7 @@ function mountTopDownFunctionPointsDialog(
   function render(): void {
     const answer = state.answer;
     const points = answer?.function_points ?? null;
-    body.innerHTML = `<div class="cp-register-toolbar"><strong data-td-fp-heading">${escapeHtml(
+    body.innerHTML = `<div class="cp-register-toolbar"><strong data-td-fp-heading>${escapeHtml(
       say("Function Point Estimation", "تخمین نقطهٔ عملکرد"),
     )}</strong><span data-td-fp-sources>${answer === null
       ? ""
@@ -1340,12 +1352,18 @@ function mountTopDownFunctionPointsDialog(
       </div>`;
   }
 
-  async function calculate(leg: "ufp" | "tdi"): Promise<void> {
-    state.busy = true;
+  async function calculate(leg: CalculationLeg): Promise<void> {
+    const token = ++state.sequence;
+    // The counts and the characteristics come from a sub-dialog, so the fields lock while that
+    // answer is in flight. Step 11 only re-derives a row from figures the dialog already lists,
+    // so it leaves the controls usable: the operator may press Calculate right after typing.
+    const modal = leg !== "productivity";
+    if (modal) state.busy = true;
     state.notice = null;
     render();
     const result = await calculateTopDownFunctionPoints(options.transport, options.context, request(leg));
-    state.busy = false;
+    if (modal) state.busy = false;
+    if (token !== state.sequence) return;
     if (!result.ok) {
       state.notice = { kind: "error", message: options.describe(result.error as RouterError) };
       render();
@@ -1354,12 +1372,18 @@ function mountTopDownFunctionPointsDialog(
     state.answer = result.data;
     const points = result.data.function_points;
     if (leg === "ufp") state.ufp = points.ufp;
-    else state.tdi = String(points.tdi);
-    state.notice = {
-      kind: "ok",
-      message: `${leg === "ufp" ? `UFP ${points.ufp}` : `TDI ${points.tdi}`}`
-        + ` · ${showValue(points.ufp_source ?? "—")}/${showValue(points.tdi_source ?? "—")}`,
-    };
+    else if (leg === "tdi") state.tdi = String(points.tdi);
+    state.notice = leg === "productivity"
+      ? {
+        kind: "ok",
+        message: `Estimated Units ${showValue(points.estimated_units)}`
+          + ` · ${showValue(points.ufp_source ?? "—")}/${showValue(points.tdi_source ?? "—")}`,
+      }
+      : {
+        kind: "ok",
+        message: `${leg === "ufp" ? `UFP ${points.ufp}` : `TDI ${points.tdi}`}`
+          + ` · ${showValue(points.ufp_source ?? "—")}/${showValue(points.tdi_source ?? "—")}`,
+      };
     render();
   }
 
@@ -1410,6 +1434,13 @@ function mountTopDownFunctionPointsDialog(
     else if (target.matches("[data-td-fp-tdi]")) state.tdi = (target as HTMLInputElement).value;
     else if (target.matches("[data-td-fp-productivity]")) {
       state.productivity = (target as HTMLInputElement).value;
+      // Ch.11 step 11 types the productivity last and the dialog answers Estimated Units from it;
+      // asking the engine keeps the arithmetic off the client. Without UFP and TDI listed there is
+      // nothing to multiply, so the row stays blank instead of the dialog inventing zeroes.
+      if (
+        state.productivity.trim().length > 0 && state.ufp.trim().length > 0
+        && state.tdi.trim().length > 0
+      ) void calculate("productivity");
     } else return;
     render();
   });
@@ -1575,7 +1606,7 @@ function mountTopDownSystemCharacteristicsDialog(
     // The running total is Help's own arithmetic, so it is shown as a count of picked values only;
     // the authoritative TDI arrives from the endpoint when Close's caller posts them.
     const picked = entries.filter((entry) => values[entry.characteristic] !== undefined).length;
-    body.innerHTML = `<div class="cp-register-toolbar"><strong data-td-sc-heading">${esc(
+    body.innerHTML = `<div class="cp-register-toolbar"><strong data-td-sc-heading>${esc(
       say("Function Point Estimation - System Characteristics", "تخمین نقطهٔ عملکرد - ویژگی‌های سیستم"),
     )}</strong><span data-td-sc-counted>${picked} / ${entries.length}</span></div>
       <table class="cp-admin-table" data-td-sc-table><thead><tr><th>${esc(
@@ -1746,7 +1777,6 @@ function mountTopDownHistoryDialog(
     transport: ApiTransport;
     context: ProjectContext;
     canRecord: boolean;
-    wbsFilter: string;
     writeHint: string;
     say: (english: string, persian: string) => string;
     onApplied: (receipt: TopDownReceipt) => void;
@@ -1775,9 +1805,11 @@ function mountTopDownHistoryDialog(
   async function load(): Promise<void> {
     state.busy = true;
     render();
-    const result = await listTopDownHistory(options.transport, options.context, {
-      wbsId: options.wbsFilter.length > 0 ? options.wbsFilter : null,
-    });
+    // Ch. 11 reaches History as step 2 of "Applying Saved Top-Down Estimations To a Project", before
+    // any WBS has been picked in this window, and Ch. 14 lists each row's own WBS ("the WBS element on
+    // which the selected estimate was performed"). So the register is the project's, not the current
+    // field's: filtering it by the window's transient selection hid every saved estimate.
+    const result = await listTopDownHistory(options.transport, options.context, {});
     state.busy = false;
     if (!result.ok) {
       state.notice = { kind: "error", message: result.error.code };
@@ -1941,7 +1973,7 @@ function mountTopDownHistoryDialog(
         : ""}
       ${state.receipt === null
         ? ""
-        : `<p class="cp-register-notice" data-td-history-receipt">${esc(
+        : `<p class="cp-register-notice" data-td-history-receipt>${esc(
           say("Assignments updated", "تخصیص‌های به‌روز‌شده"),
         )}: ${state.receipt.assignments_updated} · ${esc(say("Total Units", "جمع واحدها"))}: ${esc(
           state.receipt.total_units,
