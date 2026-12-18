@@ -6,6 +6,7 @@
  * decorative option without an effect.
  */
 import type { ChromeLayoutState } from "./workspace-chrome.js";
+import { accountPasswordCopy } from "./account-password.js";
 import {
   DEFAULT_PAGE_SETUP,
   DEFAULT_PAGE_SETUP_SCALING,
@@ -1207,6 +1208,62 @@ function formatsEditor(optionsInput: DialogOptions): string {
       ))}</p>
     </fieldset>
   </div>`;
+}
+
+/**
+ * Edit > User Preferences > Password tab (Help v26 ch.2, printed page 83 of 93:
+ * "1. Choose Edit, User Preferences. 2. Click the Password tab. 3. Click
+ * Password. 4. Type a new password. … 6. Type the password again to verify it.
+ * 7. Click OK.").
+ *
+ * The entries are rendered disabled and the panel hidden, because step 3 is a
+ * click on "Password" before anything can be typed. The rule line is filled from
+ * GET /api/account/password rather than from a table typed here, since printed
+ * page 84 makes the length and character mix a property of Admin Preferences.
+ * Submitting this panel rotates the account credential; it is deliberately not
+ * part of the layout patch, and it does not enter .cp-formats-editor, so the
+ * preference sample sync never sees these names.
+ */
+function accountPasswordEditor(locale: string): string {
+  const copy = accountPasswordCopy((en, fa) => t(locale, en, fa));
+  return `<fieldset class="cp-dialog-group" data-preference-tab="password">
+      <legend>${esc(t(locale, "Password", "رمز عبور"))}</legend>
+      <p class="cp-dialog-note">${esc(t(
+        locale,
+        "Changing your password stores a new one under the Admin Preferences password policy and signs out every other session of this account. Your current password is verified before anything is written.",
+        "تغییر رمز عبور، رمز جدید را بر اساس سیاست رمز عبورِ تنظیمات مدیریتی ذخیره می‌کند و همهٔ نشست‌های دیگر این حساب را از سیستم خارج می‌سازد. پیش از هر نوشتن، رمز فعلی شما راستی‌آزمایی می‌شود.",
+      ))}</p>
+      <button type="button" class="cp-dialog-action" data-account-password-reveal aria-expanded="false" aria-controls="cp-account-password-fields">${esc(t(locale, "Password", "رمز عبور"))}</button>
+      <div
+        class="cp-dialog-subgroup"
+        id="cp-account-password-fields"
+        data-account-password-fields
+        data-account-password-copy="${esc(JSON.stringify(copy))}"
+        hidden
+      >
+        <label class="cp-dialog-row"><span>${esc(t(locale, "Current password", "رمز عبور فعلی"))}</span>
+          <input type="password" name="accountPassword.current" autocomplete="current-password" disabled>
+        </label>
+        <label class="cp-dialog-row"><span>${esc(t(locale, "New password", "رمز عبور جدید"))}</span>
+          <input type="password" name="accountPassword.new" autocomplete="new-password" disabled>
+        </label>
+        <label class="cp-dialog-row"><span>${esc(t(locale, "Confirm password", "تأیید رمز عبور"))}</span>
+          <input type="password" name="accountPassword.confirm" autocomplete="new-password" disabled>
+        </label>
+        <p class="cp-dialog-row cp-dialog-readout"><span>${esc(t(locale, "Password policy", "سیاست رمز عبور"))}</span>
+          <output data-account-password-rule>${esc(copy["text.rule_loading"] ?? "")}</output>
+        </p>
+        <p class="cp-dialog-row cp-dialog-readout"><span>${esc(t(locale, "Result", "نتیجه"))}</span>
+          <output role="status" data-account-password-message data-state=""></output>
+        </p>
+        <button type="submit" name="accountPasswordAction" value="change" data-account-password-submit disabled>${esc(t(locale, "OK", "تأیید"))}</button>
+        <p class="cp-dialog-note">${esc(t(
+          locale,
+          "The reference hides this tab when the product runs in LDAP authentication mode or through Cloud Connect. CUBI authenticates against its own identity store, so the tab is always offered; passwords are case-sensitive and a password set under another policy stays valid until it is changed.",
+          "مرجع این تب را وقتی محصول با احراز هویت LDAP یا از راه Cloud Connect کار می‌کند پنهان می‌کند. کابی با مخزن هویت خود احراز هویت می‌کند، پس این تب همیشه ارائه می‌شود؛ رمزها به حروف بزرگ و کوچک حساس‌اند و رمزی که با سیاست دیگر تنظیم شده تا تغییر نکردن معتبر می‌ماند.",
+        ))}</p>
+      </div>
+    </fieldset>`;
 }
 
 /**
@@ -3710,7 +3767,7 @@ export function renderLayoutDialogs(optionsInput: DialogOptions): string {
     <fieldset class="cp-dialog-group">
       <legend>${esc(t(locale, "Display", "نمایش"))}</legend>
       <p class="cp-dialog-note">${esc(t(locale, "Preferences are stored with the saved layout for this project. They do not change schedule data.", "تنظیمات به‌همراه چیدمان ذخیره‌شدهٔ این پروژه نگهداری می‌شود و داده‌های زمان‌بندی را تغییر نمی‌دهد."))}</p>
-    </fieldset>`;
+    </fieldset>${accountPasswordEditor(locale)}`;
   // Help v26 p.111 "Page Setup dialog box" (:33747-33756) gives the dialog tabs - "Page tab",
   // "Margins tab", "Header tab", "Footer tab", "Options tab" - plus "Default: Click to use the
   // default values" and "Apply: Click to see your selections without closing this dialog box".

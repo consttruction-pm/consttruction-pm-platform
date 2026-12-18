@@ -2315,6 +2315,15 @@ class ProductionRuntime:
             ip_secret=self.settings.session_secret,
             readiness=self._readiness,
             oauth_enabled=True,
+            # Help ch.2 printed page 84 ties the self-service rule to Admin
+            # Preferences > Password Policy, so the account's own change is judged
+            # by the same checkbox the Administration window writes, live over the
+            # preferences row that window reads. An account-level change has no
+            # project in scope, so the tenant's own row is consulted; a missing row
+            # is Help's marked default, which the web layer also falls back to.
+            password_policy=lambda tenant_id: bool(
+                administration_store.read_preferences(tenant_id, "").password_policy_enabled
+            ),
         )
 
     def _initialize(self) -> None:

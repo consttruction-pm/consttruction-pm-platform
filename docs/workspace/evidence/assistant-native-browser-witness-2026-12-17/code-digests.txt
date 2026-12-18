@@ -1,5 +1,7 @@
-generated_utc=2026-12-17T20:10:19Z
-working_head=3d5cf05b91e9f00d8f2540b34c24474a21019bb5
+generated_utc=2026-12-17T22:58:00Z
+working_head=b6b56cd4c81eb8cfd9e98b76f351bef661dfbcec
+stored_object_digests=true gitattributes_eol=lf text_files_folded=65
+self_excluded=['code-digests.txt', 'digest-blob-verify.log', 'digest-unix-export.log']
 artifacts:
   d8d22cf3ccf2d32f31c07209a95466215d27eb8baceaacb9cf3fec7ba70d8e3a  497  .gitattributes
   1d38973f6a2b2a1defc2425d3484719de3363097a305c87a1e65175a0a0f789d  69357  assistant-native-enabled-premerge-a1c97cbd8.json
@@ -55,22 +57,28 @@ artifacts:
   c35215b55e6293704d52563b3a2a546f9893291fc489bc4b976f7f724b50b0b5  67952  assistant-native-race3-before.json
   b68eaa2dcf6742b8e9fca7343136d618464f52c3eefbf56cfd1d92412c3cf1b2  5476  assistant-native-race3-before.md
   776f742117fe65b75831d816fba8fcc605b47a519f5b4d6350b4f2aed2b26bb2  10731  assistant-ram-threshold-disclosure.md
-  108701ba329368f1f8ccb2c1609b125ace41ed99a3412c8c56cc0e565ec3c24f  2848  assistant-readbacks-H6.md
-  c561a0f795ff64f30c5fbcaebc1de4eea891bca396df6c826980c274e5351a71  632  logs/assistant-paint-control-console.log
+  1f04e6e7eaba297ea3fe5f375861337560b89708790c1dab7ce5cd7df94330ad  2832  assistant-readbacks-H6.md
+  19e37d6a6ccba87e359c2de09d93721f93294e5c0840184ac715f289458e1f73  631  logs/assistant-paint-control-console.log
   83a013dd911d092c0d7403aa87f8ed9eca8eb0a8dce0cbd1b09151303e951003  2413  logs/assistant-ram-controls-console.log
   2ebb7953418b0074c7fbb99490136920a24c1801d6d40a26c12cb5246fab1202  3666  logs/assistant-ram-sensitivity-console.log
-  214a90c7e2e56df83c9383238d461058d05d3470da17e2ff8600b557d662f472  2079  logs/assistant-skip-itemize-console.log
+  5eaf61614d1d9ec083dcd37e724595bdf497116f7a38a166880bfd0158e9fdc6  2069  logs/assistant-skip-itemize-console.log
   d679b132120f00ded48624f9ee79346406155f10106c6660b0b217a32011c37e  2109  logs/assistant-trio-H6-console.log
+  5a24d47f2ee2b5d147db8af689df6195ab415b4cd6b775131b73c32fc95bdc0b  1696  logs/ci-checks-2acdd67dc.txt
+  16695334c4918ae1c4ae31db62736214431b2a788eed1ee59d19d323589ec609  1640  logs/ci-checks-8c29d068d.txt
   634bd95a5c39761ace53a8e7c7ce3584eec228cc1ce4c8814f3c761f69d49e59  3002  logs/h7/ram-sensitivity.log
+  e17125a303ab5c13b4321515f02946fab910810fc8b5fe4c4e74c1ece3a30251  701  logs/landing-proof-d7a09bf2c.txt
   7862b4c4efb00805c4d54b19a4743a42b59ffa99733102c7c3568235bee9d2f9  75  logs/partition-control-H2.log
   eca547d07ade5007e0c4239a0cdf3d1bcd8bff640413c1b1830865480198dda8  2179  logs/plant-readback-control-H5.log
   98231609971a276e9c1485c719045a5b8fc235eb76bbea65d5f4239fa8852218  2364  logs/plant-readback-control-H6.log
   83a013dd911d092c0d7403aa87f8ed9eca8eb0a8dce0cbd1b09151303e951003  2413  logs/ram-control-H6.log
+  1925a241c788dfbed20465a2b608ee22b78023d80ae20e9aa57bfc3a3564c731  3381  logs/ram-instrument-ci-ubuntu.log
   a20a5645cef9d96f3b937cf484e16fe044ab6d95e6ce63c6a0b528c3bdf95692  4613  logs/ram-instrument-ci-win32-console.log
   bbfa6d0db392a68dd7ac2303fb8f3c78c72f5e09ea90dcd5218549fa19477434  5413  logs/ram-instrument-ci-win32.jsonl
-  39e4a537ac7d78fa28cdd6f86bf7d7d94fe7f5acfd62e4a5cbf747ef7272a67b  358  logs/ram-sens-high.txt
-  45af65adf077d3710f32123165d3e44dacd31f5d31611a07fed61cfe6c0e67c4  358  logs/ram-sens-low.txt
+  baad6b8322cb289b886502a883c9ffb9c0136906cd90fed9bf4e0ee3e3f4ba21  353  logs/ram-sens-high.txt
+  45121c0d7bd2ea2729f6b064be675625144c755bf7151687a0b98fcf0bb58c23  353  logs/ram-sens-low.txt
   6e95c516ad1c9f77f1a497d9cd8363a207d763015a3a8e9107d564b58e076fd8  3648  logs/ram-sensitivity.log
+  855f95151c9804f6c94b5bc2a94317061df7b00f20689bd9ec05550f876f70c2  110  logs/record-quote-mutant-control.log
+  1b155980645f25a2b4f90f51b122455f9b9a8afbc6ebfc4334a3efc3dcb64958  334  logs/record-quote-scan.log
   4bbfb082fdf8e184d96c4655b123b5e01694791d8d128f90574f2927b0c5e5e4  452  logs/skip-itemize-control-H6.log
   8383c2e88b1d4929eb1782c99afd35d680ff688b9656c34c92b6ca6e0b6332be  2764  logs/suite-sum-H2.log
   a25fdb57b98c343da48d72cd72c8be74b0f4a0ca5983b92c7914acab3da4c14c  206579  logs/webtest-H6.log
@@ -122,50 +130,50 @@ artifacts:
   1c4acf63f5274ed70f2eac8a84f6e6fa22bef3bf123bceec9eff8749f708aa02  121182  suite/lists/collect-09.ids
   5cbdc259bbf763df4bbe0c9a950f7113ab229dd365e07b3c54ee09455b64ff38  1027424  suite/lists/ids-from-chunks.txt
   5cbdc259bbf763df4bbe0c9a950f7113ab229dd365e07b3c54ee09455b64ff38  1027424  suite/lists/ids-from-tree.txt
-  01a04c973245fe74c9be0e5fd808f406f3ee4206b445a21c8181f2ad7974f3bb  693  suite/logs/chunk-00-1.txt
-  01a04c973245fe74c9be0e5fd808f406f3ee4206b445a21c8181f2ad7974f3bb  693  suite/logs/chunk-00.txt
-  f61fcdf75ce9834991370099e1ef08b364857e11f9b2aacfa654c7cd779cd330  358  suite/logs/chunk-01-1.txt
-  f61fcdf75ce9834991370099e1ef08b364857e11f9b2aacfa654c7cd779cd330  358  suite/logs/chunk-01.txt
-  9e4629b7eb47351e21fe03499065d39958eb8ad643b440b94613c366cd8174a1  692  suite/logs/chunk-02-1.txt
-  9e4629b7eb47351e21fe03499065d39958eb8ad643b440b94613c366cd8174a1  692  suite/logs/chunk-02.txt
-  b3060ba715f7a382a821e74c280dadf12d0caffdcf16e612953d27316644d025  2224  suite/logs/chunk-03-1.txt
-  b3060ba715f7a382a821e74c280dadf12d0caffdcf16e612953d27316644d025  2224  suite/logs/chunk-03.txt
-  b88f0f6aacfc66025d45e1687f05565fce1c29d3b01cc678ba051de04725ca78  2629  suite/logs/chunk-04-1.txt
-  b88f0f6aacfc66025d45e1687f05565fce1c29d3b01cc678ba051de04725ca78  2629  suite/logs/chunk-04.txt
-  3c052b0aa09d17ae35e974ff02a0662d8ac391e80328884d0f6605a9e6d0478f  2196  suite/logs/chunk-05-1.txt
-  3c052b0aa09d17ae35e974ff02a0662d8ac391e80328884d0f6605a9e6d0478f  2196  suite/logs/chunk-05.txt
-  8f7adbbf91ac406b9a91d88956ce252990a7e39d9f6941a386f80b522df7f6a4  3436  suite/logs/chunk-06-1.txt
-  8f7adbbf91ac406b9a91d88956ce252990a7e39d9f6941a386f80b522df7f6a4  3436  suite/logs/chunk-06.txt
-  d831a41e20109227c4f31586e6b1b39ea078d6d8a356bf499d9c11c5fb301ff2  1582  suite/logs/chunk-07-1.txt
-  d831a41e20109227c4f31586e6b1b39ea078d6d8a356bf499d9c11c5fb301ff2  1582  suite/logs/chunk-07.txt
-  ec957268cd3d3ef3e7c977fd570be33e15cc3e5228a2d7bd5054d351dd683eb9  1423  suite/logs/chunk-08-1.txt
-  ec957268cd3d3ef3e7c977fd570be33e15cc3e5228a2d7bd5054d351dd683eb9  1423  suite/logs/chunk-08.txt
-  22407787e7160e8a6b213bbf6f40d9a9886161dcb7f5d3831bc4b53707296528  13668  suite/logs/chunk-09-1.txt
-  22407787e7160e8a6b213bbf6f40d9a9886161dcb7f5d3831bc4b53707296528  13668  suite/logs/chunk-09.txt
-  62f22d1dc5ede41c25771750544a46ca1900936bba9f9ee16686f6093a0945aa  58327  suite/logs/collect-chunk-00.txt
-  41e02af8d4b339d73707fcf69238dda699d8a1c8ea4d9a88b46d287dbf8fb96b  27299  suite/logs/collect-chunk-01.txt
-  41bec9d1877c87ca72624bc445e4cdffb68e29157b58187ac982749874ee9d48  61195  suite/logs/collect-chunk-02.txt
-  c9040c419ce5a91c744189ad1c5060bd66c5c48e52cf8482e70eaa46d50b1f54  162497  suite/logs/collect-chunk-03.txt
-  5ef7cff1c9419054cbdab4f1872f6b4909373948d55916d6c16f229b4c3d3788  152625  suite/logs/collect-chunk-04.txt
-  b6d43c094aae81510d406d506757ef024c2865c7d5f9c87028cf3ac5515186d3  131507  suite/logs/collect-chunk-05.txt
-  0c532ea968446d55897078406f9bfe25794521fd85e796e5a209d9b5a39a1619  119958  suite/logs/collect-chunk-06.txt
-  9ac677ab63cf2b9640790081118a0ff546ec7a2afa826ff99ce3bc9e480967e9  85163  suite/logs/collect-chunk-07.txt
-  21fd43e72cd64f8d963f68b598b9fd0d742237dac2d11ad7ca8614d3379f9902  118715  suite/logs/collect-chunk-08.txt
-  4980379b1f5310a904e468531e0b34de21fdd94d5e63caeedfb994d9deef534f  122938  suite/logs/collect-chunk-09.txt
-  640e52d66c6bbe60abd54a6d6cc44c1983e32636b98292e04fcc97f4c403dbb0  1039400  suite/logs/collect-tree.txt
-  95d7737bfad7c875101f810d7e8e510bf4e6f67f3df4e087bf8fd991a0df9b2a  1986  suite/logs/control-clean.txt
-  23350e83c4dc6b76009b1e4770b9fa148de350797078fe4289d7ffb443868a29  2012  suite/logs/control-drop.txt
-  a6375158760526dee9fbc00b623e8baa26cfbb419444e4cedf2d868fca7c0c38  1969  suite/logs/control-mutant.txt
-  c6d1f4bbfae170e7f2ca7c87f0233e90bd35818f5339d5769234aebd48365df2  6437  suite/logs/rs-chunk-00.txt
-  c0bdc3cf14d2ef4abad5b9533ff75c716508d974298f00f1d4e60410bf8cf018  23834  suite/logs/rs-chunk-01.txt
-  c387e209dc9966967af407811416091ef74cc8e3127c63fd903006a2594e3e18  7889  suite/logs/rs-chunk-02.txt
-  46112f2dc2b6613a2675a1f5e0fa20447e20c8b91e87ba1e7c312af989fcb60d  2350  suite/logs/rs-chunk-03.txt
-  f63f4bfc659612417b31d709c2a4102fe09d4b6ac919e522d2802725e4aaebd6  2327  suite/logs/rs-chunk-04.txt
-  044f88303cbd300586a0a1e1f8afc97de18b8c808f999fc77dfe16dc031f84ce  401  suite/logs/rs-chunk-05.txt
-  6c0eefb62d059a8d42929ff6fb254914ac0f0d08b2b8c0edc854a4764ded28f2  1899  suite/logs/rs-chunk-06.txt
-  8eff4d709a899d947445498bb7c96df0aac42530526dd5eaf7d46a7c8307e785  3650  suite/logs/rs-chunk-07.txt
-  931c76e8d1ca1998836e0d8bb0fccf3effa108be76dafea63ee3b21442d6ab4d  302  suite/logs/rs-chunk-08.txt
-  e0fc9bd2956920caa0d6e6909b10c8cc766be6ce3eba11c932891ff82840da79  12978  suite/logs/rs-chunk-09.txt
+  19bfd2e3206ba50c1d5f796ed12eda417a6694283138d9d6f2c2a83db4469eef  684  suite/logs/chunk-00-1.txt
+  19bfd2e3206ba50c1d5f796ed12eda417a6694283138d9d6f2c2a83db4469eef  684  suite/logs/chunk-00.txt
+  bd548971e8ad3d2d078eb74b7e4b570c84c517016bdb8ec81074efb6bd2c1b56  353  suite/logs/chunk-01-1.txt
+  bd548971e8ad3d2d078eb74b7e4b570c84c517016bdb8ec81074efb6bd2c1b56  353  suite/logs/chunk-01.txt
+  0d82fb6d47fa60ca5c2a21ae4620ce190dc9129f77845619bc29fc92d1a22571  683  suite/logs/chunk-02-1.txt
+  0d82fb6d47fa60ca5c2a21ae4620ce190dc9129f77845619bc29fc92d1a22571  683  suite/logs/chunk-02.txt
+  5d9e1a9068075237b4cd3e5c5fa88186b7592c6f5dd3e0f66b66ed783801fc13  2197  suite/logs/chunk-03-1.txt
+  5d9e1a9068075237b4cd3e5c5fa88186b7592c6f5dd3e0f66b66ed783801fc13  2197  suite/logs/chunk-03.txt
+  7b0f7ade7f73a83bb6bc69c129667f1801aed5499cbc034ece5d1cb53ca97d53  2599  suite/logs/chunk-04-1.txt
+  7b0f7ade7f73a83bb6bc69c129667f1801aed5499cbc034ece5d1cb53ca97d53  2599  suite/logs/chunk-04.txt
+  721df09bdb94edef904d8a4c7df4731987d3bd214174d55d33d5c59c094a9657  2171  suite/logs/chunk-05-1.txt
+  721df09bdb94edef904d8a4c7df4731987d3bd214174d55d33d5c59c094a9657  2171  suite/logs/chunk-05.txt
+  eb17458665b8686a49a3a5ac1658dacd91a51cab798f5ad27103ecc85cf198ee  3399  suite/logs/chunk-06-1.txt
+  eb17458665b8686a49a3a5ac1658dacd91a51cab798f5ad27103ecc85cf198ee  3399  suite/logs/chunk-06.txt
+  106aa1cf915d090cd575aec2d613382ca38037e34bf12d49e6d67ceccd8741b0  1563  suite/logs/chunk-07-1.txt
+  106aa1cf915d090cd575aec2d613382ca38037e34bf12d49e6d67ceccd8741b0  1563  suite/logs/chunk-07.txt
+  02768634433bd23462e311777f9c0814463900745c096d241d2508d5dc92b74e  1405  suite/logs/chunk-08-1.txt
+  02768634433bd23462e311777f9c0814463900745c096d241d2508d5dc92b74e  1405  suite/logs/chunk-08.txt
+  58b8e045b629d4a22234878232ca40f0aa30d26e68e15d360bda6b68e5d37ac8  13478  suite/logs/chunk-09-1.txt
+  58b8e045b629d4a22234878232ca40f0aa30d26e68e15d360bda6b68e5d37ac8  13478  suite/logs/chunk-09.txt
+  9abde753783d217ba3585523b5ab01c118ecf4e841f4d15c5c22b0cfb26bd1ef  57811  suite/logs/collect-chunk-00.txt
+  9405ed3312a8cbb77f1b4ce021fcf0b815b0db001b811e5e7b4bc2c8b38f338a  27062  suite/logs/collect-chunk-01.txt
+  1089aa52f37a3798d91894749b459882e8bf502b03abfc269215fc66df5eca80  60663  suite/logs/collect-chunk-02.txt
+  e028ef22ba38a04cbb91e639a10f47d4258bad6dac78837f550662bd3397a5c5  161072  suite/logs/collect-chunk-03.txt
+  bea00a3d0c639cb3179eff7d2e356e924c59af7673299ac9b46b34729abf09ed  151179  suite/logs/collect-chunk-04.txt
+  79c0c645a867e8f9f575c6631d246d6be47a9046436250cc41a9882c0541cd17  130215  suite/logs/collect-chunk-05.txt
+  0dde088c15eb2569f676df35c7b0b456dc7714fae9dfce27b93ef3a9ca6d0e41  118789  suite/logs/collect-chunk-06.txt
+  a8087c9efe95276dd87c488952ea828f656ef4beadfa983347523adbb4df310a  84323  suite/logs/collect-chunk-07.txt
+  163abefce45cd9199a9ee31fb7caabea438952eaf7c7220d18e45d19f901272d  117540  suite/logs/collect-chunk-08.txt
+  0598f6a610be272393407874c81952781a8c77b4aa784ab5db479c47ef4c3611  121714  suite/logs/collect-chunk-09.txt
+  719b9dc231a1150af00ce8bff4d7fc3f1aa227b616fde6b98060345c5e910807  1029568  suite/logs/collect-tree.txt
+  5940368a2c9777d6c796878d2a000b42ace5bb3fafcc19a5508827e5346eb84f  1963  suite/logs/control-clean.txt
+  f130e6fe489cbeb20a35d6cc703ffae6d053fa7f4030f10083a3899ffd1e1ff6  1987  suite/logs/control-drop.txt
+  a5c271e29d4cc1aa80aa4c7182a0a920855b05b5dde36a06bdd5e591d2efdb0a  1946  suite/logs/control-mutant.txt
+  09c6a42f3d2cc481a5f5dcad202e0f13d12f9e38916ed372548047a134752edf  6386  suite/logs/rs-chunk-00.txt
+  d9e5c26f8959a1a8714a6fcfba43b3f32bde5a0e7b0db3a7c6fb57dea01a891e  23642  suite/logs/rs-chunk-01.txt
+  7cc134b927037424236e672c4fa977395e1142c1ad3d73454614f142896efea0  7820  suite/logs/rs-chunk-02.txt
+  c5bbc994a58ee63af6439d749d8e2f96f68a7b2147acb89c64e12e50b893631a  2329  suite/logs/rs-chunk-03.txt
+  23277dab80f007f5be543d013d2bfd6c26dd73c8de7a475fbfe045f0e59fd82c  2305  suite/logs/rs-chunk-04.txt
+  54efe106af45bfbb747674c337a0092edcf56f7f294bc5f1ae6a8dce2d43d2ab  396  suite/logs/rs-chunk-05.txt
+  9c52982419e070b92539e258dce17c6f1f4e47d3bc1fe1147cd51d183b50e30b  1879  suite/logs/rs-chunk-06.txt
+  22097af8aeaaa3c09df8a1e49662e081819eeb073e5a97435597a667e2c68afa  3611  suite/logs/rs-chunk-07.txt
+  977453f96cc9e694a5863132664c57792a202180bc88232fbb04a0db03d6b43e  298  suite/logs/rs-chunk-08.txt
+  82611d449d9d4b93bafe3766f9d9e28c4f549a2d6f0e5657e3f6ea748258e91f  12796  suite/logs/rs-chunk-09.txt
   d117fa006ba9208500b2930ce69cbde436c647afa917cb7396a9bc9111a46dd2  5  suite/markers/chunk-00.done
   d117fa006ba9208500b2930ce69cbde436c647afa917cb7396a9bc9111a46dd2  5  suite/markers/chunk-01.done
   d117fa006ba9208500b2930ce69cbde436c647afa917cb7396a9bc9111a46dd2  5  suite/markers/chunk-02.done
@@ -176,7 +184,7 @@ artifacts:
   d117fa006ba9208500b2930ce69cbde436c647afa917cb7396a9bc9111a46dd2  5  suite/markers/chunk-07.done
   d117fa006ba9208500b2930ce69cbde436c647afa917cb7396a9bc9111a46dd2  5  suite/markers/chunk-08.done
   d117fa006ba9208500b2930ce69cbde436c647afa917cb7396a9bc9111a46dd2  5  suite/markers/chunk-09.done
-  95d7737bfad7c875101f810d7e8e510bf4e6f67f3df4e087bf8fd991a0df9b2a  1986  suite/skip-itemization.txt
+  5940368a2c9777d6c796878d2a000b42ace5bb3fafcc19a5508827e5346eb84f  1963  suite/skip-itemization.txt
   d117fa006ba9208500b2930ce69cbde436c647afa917cb7396a9bc9111a46dd2  5  suite/suite.done
   414a30b0c6825345766ef73bb5043d40320ec9c13ab699b3f262256890e26e8a  5769  suite/suite.log
   a147656c46f41f70e10717aa79894c6fe584ee1cdcd80a10779fe6b29dfcc166  39694  suite-control/lists/all.txt
@@ -203,20 +211,22 @@ artifacts:
   6d0af124fab1bcd584dd30a2f7aded590647e7763367ce780827509f8d7cc6fe  120803  suite-control/lists/collect-09.ids
   00e3d00684a01bfd7047871ce429384dbd4aa1a8079fc143f6623d2d31aaee5a  1025233  suite-control/lists/ids-from-chunks.txt
   5cbdc259bbf763df4bbe0c9a950f7113ab229dd365e07b3c54ee09455b64ff38  1027424  suite-control/lists/ids-from-tree.txt
-  d3d2e973a52b1474217274676e85685081824537d85e4c41e1534a185ed01486  58327  suite-control/logs/collect-chunk-00.txt
-  0d84f900136aa9e91bbe79bd166863b508f3f428dc0f3d9a8bc180de09959019  27309  suite-control/logs/collect-chunk-01.txt
-  46276e4491cee5631b43fe8720b0e2a72ed9cbae416c95b48468495d482cbe11  61195  suite-control/logs/collect-chunk-02.txt
-  dba9172227a1b8d7342ae80cd98980481b7cc2417dd7db207699571d7d51a313  162497  suite-control/logs/collect-chunk-03.txt
-  141d632aa9c3132a79dfd2aebf661421b252a9dbb0ce18862014b951aaedd484  150519  suite-control/logs/collect-chunk-04.txt
-  f645fb43120437d7e0376efe63d53c77ee19282d3eed0dc675d765daaaaedc52  133427  suite-control/logs/collect-chunk-05.txt
-  943a2894c8c9eb52414ba3d68703ba50feb9ca176d05f14cbc6720c6b42367c4  118415  suite-control/logs/collect-chunk-06.txt
-  5f3350ff725b4575b788ef6d1bdcdf1dcd4d5a54d894c847632585806ecf4d8b  85867  suite-control/logs/collect-chunk-07.txt
-  2edb70b20dcf32ce246effb25b4b4132e1c8776943c99199576f9a3e342b7f44  117906  suite-control/logs/collect-chunk-08.txt
-  dcef1c2a794e0a8059aabb244c22d131334c7cfc82cf020d0b947de5b606b814  122554  suite-control/logs/collect-chunk-09.txt
-  bccba298882b217d6f9286d3121e9a33026fd5d7adc390f7d4797d97c891a769  1039400  suite-control/logs/collect-tree.txt
+  b4d499457886bea3961fd6b54ce9db48240399c95fe150fdf9da2330ddf1b8a4  57811  suite-control/logs/collect-chunk-00.txt
+  47421c4a012079f44bf447659f66012199001a87a8ed7a3ab926dbb427a74c8e  27072  suite-control/logs/collect-chunk-01.txt
+  48acee72c11609a4bc4829bf800f8aa598a6e3bbf203ae2dece024ac9061c013  60663  suite-control/logs/collect-chunk-02.txt
+  a8d0e87630e7a1b385e00ae1125d01357dff3c64804305d2a5543a9854b354bc  161072  suite-control/logs/collect-chunk-03.txt
+  238aa7ab62fbe3fbcd6fe914e686cfb562f1010ddc8ef9f18d4f002dfbe2ce6c  149101  suite-control/logs/collect-chunk-04.txt
+  f4413cb032d2be6f70808bf15a86ffbb21feb5ce5fecabd950831cc70d716042  132116  suite-control/logs/collect-chunk-05.txt
+  1e7320121461854bbdca22588cfd24b550ae2b11a87655c658da7adf788a2247  117261  suite-control/logs/collect-chunk-06.txt
+  2c63012139c9e29eca8ccfb9fd58441eb4ada1ed78e3ef61feb7d056f6a04a14  85023  suite-control/logs/collect-chunk-07.txt
+  59f7f3195698be42da24c167f804c317d1ef9730259ab710c5f43d16e8187411  116735  suite-control/logs/collect-chunk-08.txt
+  02a66ec57acca4ff15da79c2bc491eb17e39887f10d3ca1ee33f9230009293fc  121335  suite-control/logs/collect-chunk-09.txt
+  1d2971f1462638b5efc60816ac373a61c2fac48f941ecd401760ed278bc042aa  1029568  suite-control/logs/collect-tree.txt
   e38603325b7a8c6dac5f5474c02c0080021be4c476efadd8ce60073a45ea0013  1924  suite-control/suite.log
   003958e605541befeb98eb1e371e124849724741d8887e13e49629df1c8194a7  3534  tools/assistant-ci-watch.py
-  0583f555f6981f9470e08bc7329ad8eff9de95919cb991bb8ea34f034c547688  3336  tools/assistant-digests.py
+  cfd1ccfd4c6d9a9235cf24b98615ed95789a44cf049532b3ecce3739d0dcf8d9  3211  tools/assistant-digest-unixexport.py
+  078e465e809c81ce2883608997f302a76d614794156e89efa268c170411b6ddb  3741  tools/assistant-digest-verify.py
+  d16fad07d9174cbb56a7f8ed904071e3a2f752681d121d89b5a4e7b7b13e145d  5194  tools/assistant-digests.py
   10835369d5e9ecabd93ae4ab5b28be8c7334b74d6a246491dee34cf5e1fc8a8b  4768  tools/assistant-land-proof.mjs
   8adb72f359ef515c37834b9ff2b4b472ae03c620749840825ecd10ee15941652  11771  tools/assistant-legs-trio.sh
   949370d10bbbf525e157096cac5100818ea0894e9fb6183744f0865b3eda04e1  2362  tools/assistant-log-archive.sh
@@ -224,14 +234,17 @@ artifacts:
   427754f2451c9724b0aadd41637940e441f94bfbd45cb77e9b5674e62dd9222f  3162  tools/assistant-postgate-1.sh
   994133aeb7688b6420f5c329a4d808eb24afe60acb3f2c95bcb86106e0314e83  11014  tools/assistant-ram-controls.sh
   fad36caf025f0627c27f54b28bea7be1da39711995b2d806bb019a8d5866060e  10522  tools/assistant-ram-sensitivity.sh
-  0ddcc072889b836080c29e2ce09fcd4e581f52a8e6bf5a1aa96dbbfd53f43574  2399  tools/assistant-readback-controls.sh
+  d6ccf2d149766d1b50932d97e0663f55ad1fafff79ed9e3264bc2c81cba2dc94  2348  tools/assistant-readback-controls.sh
   cd551e0a4edfeb9e9b065017117c58c7124cd421b52ca1cf98e78df86ab53271  1084  tools/assistant-readback-fixtures.py
   9245acd756e1ab0ec40acadfc05ee96f3615623b36d6d1c085fe5bd517ae5ed5  6919  tools/assistant-readbacks.py
+  53665942b99f9aff07ba6ebf90a148b2ddf850f1579edb29deefa3be973319de  3918  tools/assistant-record-quotes.py
   67b89058dbcb411311f8d994147ab607d95a1293570677a150ec3a3e14256e41  3222  tools/assistant-skip-controls.sh
   d97f6373546a94f85fdc19aa238313254461498cdf740d6808590ff7514f9a2a  5085  tools/assistant-skip-itemize.sh
   fab54f3802499c985be2b32f5a4a0d7059d9e719b02d1cb945afab42726b634c  9457  tools/assistant-suite-chunks.sh
   eb9e16f9a19c0e7f3c13a082adab0b357b3800f3a533b1f51bda91387e843444  7265  tools/assistant-suite-sum.mjs
-  1714de1440b6770ce83ea861ed8569fbb4e70b2440ee47bca3c510140a1dd53c  118  tools/foreign-pytest-count.ps1
+  90cfcc4d76d81f82dc9de711b12e626f95ffeb298fbc31d6ed89639ec42e780c  117  tools/foreign-pytest-count.ps1
+  1f622b7378d93bb90e878612f330458d6a4bf25c5bfa304895b35d014f579892  2957  tools/landing-proof-2513.py
+  18703c4f1d34b2815702590d442a6d9c0d42a0a5eb661d03ddeb0101ec31b93d  1698  tools/mutant-record-quotes.py
   9c99d4dce5eb144f6252ed14846b9db3c3edd39b256fd9edb560b6125d0368c2  3147  tools/ram-host-readout.ps1
   4e9fb9abc9f25085ca0a9e0d4c1100c48b7ea87ace66e7c1fd9dc76befef0338  17779  tools/ram-instrument.test.mjs
   ba1f598a0a3e6a0bd54cf05845e6a28661ee87238c4c12b4f029cbe23e211907  1383  tools/skip-chunk-selector.py
@@ -263,16 +276,17 @@ artifacts:
   d6ad85b049bb5bf515e81619c582facee3b864130aa53a002e0c76343ccfcc6c  710  verdict-race2-before.json
   16263b5980bffde0afe6338ce5370b92a5fb50ed69fe2fd1246bc8dbe963e765  710  verdict-race3-before.json
 tested_code_sha:
-  de9ac750f0fdc90184115aa07e3625ab540d1702d93788b41bbafa98cc3e8de8  apps/web/src/ai-assistant-chat.ts
-  b886e5f2cc9aec9f3973516bdbfe57d66536db082f5adbe4a866d65ae4084ed7  apps/web/src/ai-action-panel.ts
-  e81eff1cce17ca00ab1d2bee73eec09de783ac2366b5739ab2bc5bad9371d4b9  apps/web/src/workbench/mount.ts
+  8f1c29b5b5834a7be0706ae30e55c225dc3d37642758bc1d4049398a3981a769  apps/web/src/ai-assistant-chat.ts
+  67bba561f24a17c791e7b72044ec6c77df3a4fce64fe248028ea807220f8b4ee  apps/web/src/ai-action-panel.ts
+  1ca28ea080e74b7f943e466c7916084b8be2c373de2b852daeff54e4f5922e5b  apps/web/src/workbench/mount.ts
   ab6e70d07730c57eb0b7462f5d7a372bf38015439d8cf79b6f27869b1f490ea8  apps/web/e2e/assistant-native-witness.mjs
   0c591b96851acd6763627ddda63afd9e91b8c482ba7e09b9cb5ce3f48498a2f7  apps/web/e2e/assistant-contract.mjs
   e940ca0ec5bf2f6dfb137668a9e9ee6e02be6767de2aaa4c29c06b822ac7c877  apps/web/e2e/witness-control.mjs
   196b37b80884e84accc054059f69d6626f6fbc0eeb85d3ee49469bb3e113869e  apps/web/e2e/witness-scan.mjs
   8008ecc9c8b25843baec767c7e0689f7fa2b1c41c14b15d7bfb22058392b64eb  apps/web/e2e/witness-control.test.mjs
   e0a3019a39c11688d0a904cbe3c72f7abe21114182cc1f22d72a50fc6d28c431  apps/web/e2e/ram-instrument.test.mjs
-  6ccc96aa13f46351e57e59e34d5821f0d4a67fdcd462ad781b03304117cbc5ba  apps/web/src/ai-assistant-chat.test.ts
-  fbe6cb5899683e38e66b903080d795b1a93cfc67eba93fcc4759b0781504c066  src/construction_pm/preview/runtime.py
-  bcb2160f883165a67df25927bf2aeaf9a3454e5bc2fce1539e118fc2d626e0a6  src/construction_pm/ai_action_team_tools.py
-planted_mismatch_control=PASS (digest of one flipped verdict word differs)
+  7a304ae14d2ebcd446dcbac13c4ac400b09a52544fe5e0358f1fbfba53108f9c  apps/web/src/ai-assistant-chat.test.ts
+  b701b43a148ae6b4642dded1da83b2291ae994a3c6aa13bb6fd430484238414d  src/construction_pm/preview/runtime.py
+  59584a3d5c282eddfd1ca7817efe50d00c49ecb17387fe36b21949db07bdffca  src/construction_pm/ai_action_team_tools.py
+planted_mismatch_control=PASS+appended (one flipped verdict word and one appended line both move the digest)
+newline_fold_control=PASS (the same text with CRLF hashes to the stored-object digest)

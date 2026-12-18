@@ -1,0 +1,13 @@
+exact-head CI check runs for PR #2525 at branch head 8c29d068d77b41d8d06999bfccbe5a4ad56f3731
+fetched_utc=2026-12-17T21:59:32Z via gh api repos/consttruction-pm/consttruction-pm-platform/commits/<sha>/check-runs
+this head is docs-only, so the web job is absent: the path filter in .github/workflows/web.yml matches apps/web/** and no such file changed here
+the python matrix legs and the four typechecks are the PR-event checks for this exact head; columns are name, status, conclusion, url, tab-separated
+Vercel Preview Comments	completed	success	https://github.com/consttruction-pm/consttruction-pm-platform/runs/154683511936
+test (3.11)	completed	success	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/50160753334/job/154682721736
+test (3.12)	completed	success	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/50160753334/job/154682721868
+test (3.13)	completed	success	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/50160753334/job/154682721391
+typecheck (apps/client-sync)	completed	success	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/50160753531/job/154682724253
+typecheck (apps/desktop)	completed	success	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/50160753531/job/154682724411
+typecheck (apps/mobile)	completed	success	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/50160753531/job/154682725013
+typecheck (apps/web)	completed	success	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/50160753531/job/154682723915
+checks=8 non_success=0
