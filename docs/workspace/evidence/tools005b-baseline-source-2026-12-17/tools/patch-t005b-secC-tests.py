@@ -24,7 +24,7 @@ text = text.replace(DATE_IMPORT_OLD, DATE_IMPORT_NEW)
 
 BLOCK = '''
 
-# --- the route's Project Baseline field (ch. 11 printed p. 11 of 31, register p. 433) ----------------
+# --- the route's Project Baseline field (ch. 11 printed p. 11 of 31, register p. 434) ----------------
 #
 # The two sentences this section pins are the field's own: "select the baseline you want to use to
 # summarize baseline project data" and "If you want to use the current project to summarize baseline

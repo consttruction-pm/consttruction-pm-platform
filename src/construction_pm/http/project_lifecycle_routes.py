@@ -1026,7 +1026,7 @@ class ProjectLifecycleHttpRoutes:
     ) -> tuple[bool, dict[str, Any] | None, list[Any]]:
         """The Project Baseline field's value for this project and the activity rows it names.
 
-        Ch. 11 printed p. 11 of 31 (register p. 433) makes the field an input to the same command:
+        Ch. 11 printed p. 11 of 31 (register p. 434) makes the field an input to the same command:
         "select the baseline you want to use to summarize baseline project data. If you want to use
         the current project to summarize baseline project data, select the current project." So the
         slot is read from the assignment register — PROJECT_READ, the privilege the caller already

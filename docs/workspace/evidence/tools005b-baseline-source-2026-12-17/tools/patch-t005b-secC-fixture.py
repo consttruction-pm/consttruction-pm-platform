@@ -95,7 +95,7 @@ BASELINE_COMPOSITION = """    assignment_service = None
     baseline_activity_store = None
     current_store = None
     if baseline:
-        # Ch. 11 printed p. 11 of 31 (register p. 433) makes the Project Baseline field an input to this
+        # Ch. 11 printed p. 11 of 31 (register p. 434) makes the Project Baseline field an input to this
         # same command, so the route test mounts the three reads the deployed composition gives it — the
         # role-assignment register, the snapshot activity read, and the current-project source — each over
         # the same SQLite connection that already holds the WBS. Nothing below is a stand-in that only

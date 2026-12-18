@@ -1,7 +1,7 @@
 """Tools > Summarize's baseline half: the roll, the source it names, and the register it writes.
 
-Ch. 11, "Select a baseline for summarization" (printed page 11 of 31, register page 433,
-``docs/reference/help/engineering-v26/pages.txt:23525-23532``): "In the Project Baseline field, select
+Ch. 11, "Select a baseline for summarization" (printed page 11 of 31, register page 434,
+``docs/reference/help/engineering-v26/pages.txt:23527-23532``): "In the Project Baseline field, select
 the baseline you want to use to summarize baseline project data. If you want to use the current project
 to summarize baseline project data, select the current project." That sentence makes the field an input
 to the same click that rolls current data, so this file pins three things the command has to get right

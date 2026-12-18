@@ -2737,7 +2737,7 @@ export function summarizeDialogMarkup(optionsInput: DialogOptions): string {
   const periodsState = summarizePeriodsStateText(catalogue?.periods ?? null);
   const periodsRule = summarizePeriodsRuleText(catalogue?.periods ?? null);
   /**
-   * The Project Baseline field (ch. 11 printed p. 11 of 31, register p. 433) and the baseline half of
+   * The Project Baseline field (ch. 11 printed p. 11 of 31, register p. 434) and the baseline half of
    * the last roll. The field's two answers are stated in the register's own vocabulary, and a node the
    * baseline source never covered is printed as holding nothing rather than as a zero.
    */

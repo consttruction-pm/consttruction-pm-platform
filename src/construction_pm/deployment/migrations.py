@@ -1465,7 +1465,7 @@ def _initialize_summary_register(connection: Any) -> None:
 def _initialize_baseline_current_project_source(connection: Any) -> None:
     """Widen the summary-role registers so the Project Baseline slot can name the live project.
 
-    Ch. 11, "Select a baseline for summarization" (printed p. 11 of 31, register p. 433):
+    Ch. 11, "Select a baseline for summarization" (printed p. 11 of 31, register p. 434):
     "In the Project Baseline field, select the baseline you want to use to summarize baseline
     project data. If you want to use the current project to summarize baseline project data,
     select the current project." Help's second choice needs a register row with no snapshot to
@@ -1489,8 +1489,8 @@ def _initialize_baseline_current_project_source(connection: Any) -> None:
 def _initialize_summary_baseline_register(connection: Any) -> None:
     """Give a Postgres-backed deployment the register the baseline half of Summarize writes to.
 
-    Ch. 11, "Select a baseline for summarization" (printed p. 11 of 31, register p. 433;
-    ``docs/reference/help/engineering-v26/pages.txt:23525-23532``): "In the Project Baseline field,
+    Ch. 11, "Select a baseline for summarization" (printed p. 11 of 31, register p. 434;
+    ``docs/reference/help/engineering-v26/pages.txt:23527-23532``): "In the Project Baseline field,
     select the baseline you want to use to summarize baseline project data. If you want to use the
     current project to summarize baseline project data, select the current project." Step 57 mounted
     the current-data register, so a deployment could roll and save activity and resource totals but

@@ -1,7 +1,7 @@
 """TOOLS-005b half A — the Project Baseline field can name the current project.
 
-Help, "Select a baseline for summarization" (ch. 11 register p. 433, printed p. 11 of 31,
-``docs/reference/help/engineering-v26/pages.txt:23525-23532``):
+Help, "Select a baseline for summarization" (ch. 11 register p. 434, printed p. 11 of 31,
+``docs/reference/help/engineering-v26/pages.txt:23527-23532``):
 
     1. Choose Project, Assign Baselines.
     2. In the Project field, select the project to which you want to assign a project baseline.

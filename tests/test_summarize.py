@@ -606,7 +606,7 @@ def _fixture(
     baseline_activity_store = None
     current_store = None
     if baseline:
-        # Ch. 11 printed p. 11 of 31 (register p. 433) makes the Project Baseline field an input to this
+        # Ch. 11 printed p. 11 of 31 (register p. 434) makes the Project Baseline field an input to this
         # same command, so the route test mounts the three reads the deployed composition gives it — the
         # role-assignment register, the snapshot activity read, and the current-project source — each over
         # the same SQLite connection that already holds the WBS. Nothing below is a stand-in that only
@@ -1290,7 +1290,7 @@ def test_an_emptied_dictionary_stores_nothing_and_removes_nothing():
     assert again["rows_written"] == 3
 
 
-# --- the route's Project Baseline field (ch. 11 printed p. 11 of 31, register p. 433) ----------------
+# --- the route's Project Baseline field (ch. 11 printed p. 11 of 31, register p. 434) ----------------
 #
 # The two sentences this section pins are the field's own: "select the baseline you want to use to
 # summarize baseline project data" and "If you want to use the current project to summarize baseline

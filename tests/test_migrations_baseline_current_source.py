@@ -1,6 +1,6 @@
 """Step 58 widens the summary-role registers so a slot can name the live project.
 
-Ch. 11, "Select a baseline for summarization" (printed page 11 of 31, register page 433), gives the
+Ch. 11, "Select a baseline for summarization" (printed page 11 of 31, register page 434), gives the
 Project Baseline field two choices: "select the baseline you want to use to summarize baseline
 project data. If you want to use the current project to summarize baseline project data, select the
 current project." The second choice has no snapshot to point at, and the table migration step 46

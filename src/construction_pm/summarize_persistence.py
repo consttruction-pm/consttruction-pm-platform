@@ -146,7 +146,7 @@ CREATE_PROJECT_SUMMARY_PERIODS_PROJECT_INDEX = (
     "ON project_summary_periods(tenant_id, project_id, mode, subject_kind, period_key)"
 )
 
-# The baseline half of the same command (ch. 11 printed p. 11 of 31, register p. 433). Help makes the
+# The baseline half of the same command (ch. 11 printed p. 11 of 31, register p. 434). Help makes the
 # Project Baseline field an input to Summarize — "select the baseline you want to use to summarize
 # baseline project data. If you want to use the current project to summarize baseline project data,
 # select the current project" — so the rolled baseline values need a register of their own beside the

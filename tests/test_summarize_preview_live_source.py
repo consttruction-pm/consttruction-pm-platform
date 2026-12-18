@@ -1,7 +1,7 @@
 """The preview's Tools > Summarize rolls real rows for its "current project" choice.
 
-Ch. 11, "Select a baseline for summarization" (printed page 11 of 31, register page 433,
-``docs/reference/help/engineering-v26/pages.txt:23525-23532``): "In the Project Baseline field, select
+Ch. 11, "Select a baseline for summarization" (printed page 11 of 31, register page 434,
+``docs/reference/help/engineering-v26/pages.txt:23527-23532``): "In the Project Baseline field, select
 the baseline you want to use to summarize baseline project data. If you want to use the current project
 to summarize baseline project data, select the current project." Help offers the live choice as an
 answer that produces baseline numbers, so a run that names it has to store rows.

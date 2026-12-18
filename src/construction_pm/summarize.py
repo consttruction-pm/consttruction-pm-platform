@@ -97,7 +97,7 @@ SUMMARIZE_NOTE_BOTH_MODES_CLEARED = "both-summarization-period-options-cleared"
 SUMMARIZE_NOTE_FINANCIAL_PERIODS_EMPTY = "financial-periods-not-defined"
 SUMMARIZE_NOTE_FINANCIAL_PERIODS_UNCOVERED = "financial-periods-out-of-range"
 SUMMARIZE_NOTE_NO_TIMEPHASED_ROWS = "no-timephased-assignment-rows"
-# The baseline half of the same procedure (ch. 11 printed p. 11 of 31, register p. 433). A run whose
+# The baseline half of the same procedure (ch. 11 printed p. 11 of 31, register p. 434). A run whose
 # project has no Project Baseline assigned has no baseline side to report, and a run whose assigned
 # baseline holds no activity rows would otherwise read as a zero budget rather than an empty register.
 SUMMARIZE_NOTE_PROJECT_BASELINE_UNASSIGNED = "project-baseline-not-assigned"
@@ -369,7 +369,7 @@ def rollup_baseline(
 ) -> list[dict[str, Any]]:
     """One baseline row per WBS node, rolled from the same subtree ``rollup_project`` uses.
 
-    Ch. 11 printed p. 11 of 31 (register p. 433) makes the Project Baseline field an input to this
+    Ch. 11 printed p. 11 of 31 (register p. 434) makes the Project Baseline field an input to this
     command: "In the Project Baseline field, select the baseline you want to use to summarize
     baseline project data. If you want to use the current project to summarize baseline project
     data, select the current project." So the baseline half is rolled by the same tree walk as the
@@ -802,7 +802,7 @@ def summarize_project(
     not delete, because the printed page hands removal to the operator rather than to the run.
 
     ``baseline_source``/``baseline_rows`` are the same click's baseline half — the Project Baseline
-    field of Tools > Summarize (ch. 11 printed p. 11 of 31, register p. 433). The caller reads the
+    field of Tools > Summarize (ch. 11 printed p. 11 of 31, register p. 434). The caller reads the
     slot through ``P6BaselineAssignmentService.project_baseline_source`` and the rows from the
     repository that slot names, then hands both here, because this module opens no connection. Left
     at its default the run writes no baseline rows and leaves the stored ones standing: that is the
@@ -1028,7 +1028,7 @@ def _baseline_field_block(
 ) -> dict[str, Any]:
     """The Project Baseline field as the dialog opens it, with the same reading rule as the run.
 
-    Ch. 11 printed p. 11 of 31 (register p. 433) gives the field two kinds of answer — a stored
+    Ch. 11 printed p. 11 of 31 (register p. 434) gives the field two kinds of answer — a stored
     baseline, or the current project — so the block names which one the deployment holds and says
     whether it could read it at all. ``read: false`` is not "nothing is assigned": a deployment
     without the assignment register, or an account that could not read it, must not have the dialog

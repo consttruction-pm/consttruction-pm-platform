@@ -41,8 +41,8 @@ BASELINE_ROLES = (
 BASELINE_ASSIGNMENT_ACTION_ASSIGN = "ASSIGN"
 BASELINE_ASSIGNMENT_ACTION_REASSIGN = "REASSIGN"
 
-# Help, "Select a baseline for summarization" (ch. 11 register p. 433, printed p. 11 of 31;
-# ``docs/reference/help/engineering-v26/pages.txt:23525-23532``) offers the Project Baseline field
+# Help, "Select a baseline for summarization" (ch. 11 register p. 434, printed p. 11 of 31;
+# ``docs/reference/help/engineering-v26/pages.txt:23527-23532``) offers the Project Baseline field
 # two kinds of value: a stored baseline, or the live project — "If you want to use the current
 # project to summarize baseline project data, select the current project." The second kind is
 # what the slot stores when the operator picks it; the run then rolls current data instead of a

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * TOOLS-005b witness — the Project Baseline field's second answer and the baseline half of the run
- * it feeds (Help v26 ch. 11 printed p. 11 of 31, corpus register p. 433; the stored-values rule is
+ * it feeds (Help v26 ch. 11 printed p. 11 of 31, corpus register p. 434; the stored-values rule is
  * ch. 11 printed p. 10).
  *
  * What is claimed here is behaviour, not markup:
