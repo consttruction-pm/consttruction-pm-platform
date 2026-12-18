@@ -241,6 +241,7 @@ def test_a_database_recorded_through_the_baseline_step_applies_the_columns() -> 
         58,
         59,
         60,
+        61,
     ]
     assert report.drift is None, report.drift
     assert sorted(report.already_applied) == list(range(1, 47))
@@ -341,6 +342,7 @@ def test_a_production_shaped_database_starts_answering_session_reads() -> None:
             58,
             59,
             60,
+            61,
         ]
         assert [step["name"] for step in report.applied] == [
             _STEP_NAME,
@@ -351,7 +353,7 @@ def test_a_production_shaped_database_starts_answering_session_reads() -> None:
             "ai-action-idempotency-column",
             # Steps 53 (the external-application dictionary), 54 (the AI coaching-session
             # store), 55 (the summarize-store registers), 56 (the summarization-periods cell)
-            # then 57 (the summary register), 58 (the baseline current-project source) and 59 (the summary baseline register), 60 (the field-operation register) also follow.
+            # then 57 (the summary register), 58 (the baseline current-project source) and 59 (the summary baseline register), 60 (the field-operation register) and 61 (the change-claim register) also follow.
             "external-application-dictionary",
             "ai-coaching-session-store",
             "summarize-store-registers",
@@ -360,6 +362,7 @@ def test_a_production_shaped_database_starts_answering_session_reads() -> None:
             "baseline-current-project-source",
             "summary-baseline-register",
             "field-operation-register",
+            "change-claim-register",
         ]
         assert report.drift is None, report.drift
         columns = {
