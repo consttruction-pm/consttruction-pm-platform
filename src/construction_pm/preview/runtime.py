@@ -1796,6 +1796,30 @@ class PreviewWorkspaceReadProvider:
         return provider.read(scope, auth_context=auth_context)
 
 
+def mounted_ai_assistant_orchestrator(app: object) -> object | None:
+    """Follows the transport wrappers down to the assistant surface the composition mounted.
+
+    The preview stack layers the WSGI app several times, so a flat attribute read reports an
+    unmounted surface for a composition that did mount it. Only wrapper links are followed and
+    each node is visited once, so a cycle cannot spin here.
+    """
+    pending: list[object] = [app]
+    seen: set[int] = set()
+    while pending and len(seen) < 64:
+        node = pending.pop(0)
+        if node is None or id(node) in seen:
+            continue
+        seen.add(id(node))
+        routes = getattr(node, "_routes", None)
+        if routes is not None and hasattr(routes, "_ai_assistant_orchestrator"):
+            return getattr(routes, "_ai_assistant_orchestrator")
+        for attr in ("_app", "app"):
+            inner = getattr(node, attr, None)
+            if inner is not None and inner is not node:
+                pending.append(inner)
+    return None
+
+
 class PreviewAIPermissionAdapter:
     """Default-deny preview grant adapter bound to an active server-side session."""
 
@@ -1816,6 +1840,13 @@ class PreviewAIPermissionAdapter:
         project = self.store.get_for_user(proposal.tenant_id, proposal.project_id, subject_id)
         if project is None or str(project.revision) != proposal.project_revision_id:
             return False
+        if proposal.action == "read" and not proposal.requires_human_approval:
+            # ``action`` and ``requires_human_approval`` are copied from the registered
+            # tool definition, never from the caller, so this branch can only admit a tool
+            # that declares itself a read. The read still runs through the same role-based
+            # authorization the panel's own REST reads use: the adapter decides whether the
+            # subject may ask, the application service decides what that subject may see.
+            return True
         if proposal.action != "create" or not proposal.requires_human_approval:
             return False
         if proposal.tool_name == "activity.create":
@@ -1840,6 +1871,10 @@ class PreviewRuntime:
     clock: PreviewClock
     ai_assistant_enabled: bool = False
     ai_actions_enabled: bool = False
+    # Whether the mounted routes actually hold an assistant turn orchestrator. Read back
+    # from the composition, because the environment flag alone cannot tell a refused
+    # mount from a successful one.
+    ai_assistant_turn_composed: bool = False
     ai_tool_names: tuple[str, ...] = ()
     # The definitions the composition actually handed the runtime, not a copy of
     # the factory list: a tool built but never registered is invisible here too.
@@ -1891,7 +1926,10 @@ class PreviewRuntime:
             "assistant": {
                 "enabled": self.ai_assistant_enabled,
                 "actions_enabled": self.ai_actions_enabled,
-                "provider_configured": self.ai_assistant_enabled,
+                "turn_surface_composed": self.ai_assistant_turn_composed,
+                # The native turn surface is provider-free, so it was never the same fact as
+                # a configured chat provider. Reporting the environment flag twice let the
+                # panel read "provider configured" while no provider client exists here.
                 "provider_environment_complete": all(
                     os.environ.get(key, "").strip()
                     for key in ("CUBI_AI_API_KEY", "CUBI_AI_BASE_URL", "CUBI_AI_MODEL")
@@ -3073,6 +3111,11 @@ def open_preview_runtime(
         knowledge_database=knowledge_database,
         knowledge_plan_port=knowledge_plan_port,
     )
+    # The health block reports what the composition mounted, not what the environment
+    # asked for: a flag that survived a refused mount would tell a browser journey the
+    # assistant answers while the route still refuses. The assistant turn surface is
+    # composed inside the production seam, so it is read back from the mounted routes.
+    ai_assistant_turn_composed = mounted_ai_assistant_orchestrator(app) is not None
     # Enterprise Task API v1: the same authenticated application service and
     # HTTP middleware used by the production runtime, backed here by a SQLite
     # adapter so the preview exercises real reads and writes instead of
@@ -3182,6 +3225,7 @@ def open_preview_runtime(
         clock=PreviewClock(),
         ai_assistant_enabled=ai_assistant_enabled,
         ai_actions_enabled=ai_actions_enabled,
+        ai_assistant_turn_composed=ai_assistant_turn_composed,
         ai_tool_names=ai_tool_names,
         ai_action_tools=ai_action_tools,
         scenario_service=scenario_service,

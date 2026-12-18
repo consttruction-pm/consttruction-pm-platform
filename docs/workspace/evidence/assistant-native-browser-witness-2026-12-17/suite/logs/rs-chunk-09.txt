@@ -1,0 +1,182 @@
+........s..........................ssss......sssssssss...............sss [ 97%]
+ss                                                                       [100%]
+============================== warnings summary ===============================
+tests\test_scheduling_job_postgres.py:25
+  C:\Users\SAAM FF\Documents\GitHub\cubi-migration-reconciliation\tests\test_scheduling_job_postgres.py:25: PytestUnknownMarkWarning: Unknown pytest.mark.postgres - is this a typo?  You can register custom marks to avoid this warning - for details, see https://docs.pytest.org/en/stable/how-to/mark.html
+    pytestmark = pytest.mark.postgres
+
+tests/test_scheduling_job_postgres.py::test_postgres_concurrent_submissions_create_one_active_job
+  C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\Lib\site-packages\_pytest\threadexception.py:54: PytestUnhandledThreadExceptionWarning: Exception in thread Thread-18 (worker)
+  
+  Traceback (most recent call last):
+    File "C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\Lib\threading.py", line 1043, in _bootstrap_inner
+      self.run()
+      ~~~~~~~~^^
+    File "C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\Lib\threading.py", line 994, in run
+      self._target(*self._args, **self._kwargs)
+      ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "C:\Users\SAAM FF\Documents\GitHub\cubi-migration-reconciliation\tests\test_scheduling_job_postgres.py", line 263, in worker
+      with _connection() as connection:
+           ~~~~~~~~~~~^^
+    File "C:\Users\SAAM FF\Documents\GitHub\cubi-migration-reconciliation\tests\test_scheduling_job_postgres.py", line 39, in _connection
+      return psycopg.connect(_dsn(), autocommit=True)
+                             ~~~~^^
+    File "C:\Users\SAAM FF\Documents\GitHub\cubi-migration-reconciliation\tests\test_scheduling_job_postgres.py", line 33, in _dsn
+      pytest.skip("P6_TEST_POSTGRES_DSN is not configured")
+      ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\Lib\site-packages\_pytest\outcomes.py", line 138, in __call__
+      raise Skipped(msg=reason, allow_module_level=allow_module_level)
+  Skipped: P6_TEST_POSTGRES_DSN is not configured
+  
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+    warnings.warn(pytest.PytestUnhandledThreadExceptionWarning(msg))
+
+tests/test_scheduling_job_postgres.py::test_postgres_concurrent_submissions_create_one_active_job
+  C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\Lib\site-packages\_pytest\threadexception.py:54: PytestUnhandledThreadExceptionWarning: Exception in thread Thread-17 (worker)
+  
+  Traceback (most recent call last):
+    File "C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\Lib\threading.py", line 1043, in _bootstrap_inner
+      self.run()
+      ~~~~~~~~^^
+    File "C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\Lib\threading.py", line 994, in run
+      self._target(*self._args, **self._kwargs)
+      ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "C:\Users\SAAM FF\Documents\GitHub\cubi-migration-reconciliation\tests\test_scheduling_job_postgres.py", line 263, in worker
+      with _connection() as connection:
+           ~~~~~~~~~~~^^
+    File "C:\Users\SAAM FF\Documents\GitHub\cubi-migration-reconciliation\tests\test_scheduling_job_postgres.py", line 39, in _connection
+      return psycopg.connect(_dsn(), autocommit=True)
+                             ~~~~^^
+    File "C:\Users\SAAM FF\Documents\GitHub\cubi-migration-reconciliation\tests\test_scheduling_job_postgres.py", line 33, in _dsn
+      pytest.skip("P6_TEST_POSTGRES_DSN is not configured")
+      ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\Lib\site-packages\_pytest\outcomes.py", line 138, in __call__
+      raise Skipped(msg=reason, allow_module_level=allow_module_level)
+  Skipped: P6_TEST_POSTGRES_DSN is not configured
+  
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+    warnings.warn(pytest.PytestUnhandledThreadExceptionWarning(msg))
+
+tests/test_scheduling_job_postgres.py::test_postgres_concurrent_submissions_create_one_active_job
+  C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\Lib\site-packages\_pytest\threadexception.py:54: PytestUnhandledThreadExceptionWarning: Exception in thread Thread-16 (worker)
+  
+  Traceback (most recent call last):
+    File "C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\Lib\threading.py", line 1043, in _bootstrap_inner
+      self.run()
+      ~~~~~~~~^^
+    File "C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\Lib\threading.py", line 994, in run
+      self._target(*self._args, **self._kwargs)
+      ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "C:\Users\SAAM FF\Documents\GitHub\cubi-migration-reconciliation\tests\test_scheduling_job_postgres.py", line 263, in worker
+      with _connection() as connection:
+           ~~~~~~~~~~~^^
+    File "C:\Users\SAAM FF\Documents\GitHub\cubi-migration-reconciliation\tests\test_scheduling_job_postgres.py", line 39, in _connection
+      return psycopg.connect(_dsn(), autocommit=True)
+                             ~~~~^^
+    File "C:\Users\SAAM FF\Documents\GitHub\cubi-migration-reconciliation\tests\test_scheduling_job_postgres.py", line 33, in _dsn
+      pytest.skip("P6_TEST_POSTGRES_DSN is not configured")
+      ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\Lib\site-packages\_pytest\outcomes.py", line 138, in __call__
+      raise Skipped(msg=reason, allow_module_level=allow_module_level)
+  Skipped: P6_TEST_POSTGRES_DSN is not configured
+  
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+    warnings.warn(pytest.PytestUnhandledThreadExceptionWarning(msg))
+
+tests/test_scheduling_job_postgres.py::test_postgres_concurrent_submissions_create_one_active_job
+  C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\Lib\site-packages\_pytest\threadexception.py:54: PytestUnhandledThreadExceptionWarning: Exception in thread Thread-14 (worker)
+  
+  Traceback (most recent call last):
+    File "C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\Lib\threading.py", line 1043, in _bootstrap_inner
+      self.run()
+      ~~~~~~~~^^
+    File "C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\Lib\threading.py", line 994, in run
+      self._target(*self._args, **self._kwargs)
+      ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "C:\Users\SAAM FF\Documents\GitHub\cubi-migration-reconciliation\tests\test_scheduling_job_postgres.py", line 263, in worker
+      with _connection() as connection:
+           ~~~~~~~~~~~^^
+    File "C:\Users\SAAM FF\Documents\GitHub\cubi-migration-reconciliation\tests\test_scheduling_job_postgres.py", line 39, in _connection
+      return psycopg.connect(_dsn(), autocommit=True)
+                             ~~~~^^
+    File "C:\Users\SAAM FF\Documents\GitHub\cubi-migration-reconciliation\tests\test_scheduling_job_postgres.py", line 33, in _dsn
+      pytest.skip("P6_TEST_POSTGRES_DSN is not configured")
+      ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\Lib\site-packages\_pytest\outcomes.py", line 138, in __call__
+      raise Skipped(msg=reason, allow_module_level=allow_module_level)
+  Skipped: P6_TEST_POSTGRES_DSN is not configured
+  
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+    warnings.warn(pytest.PytestUnhandledThreadExceptionWarning(msg))
+
+tests/test_scheduling_job_postgres.py::test_postgres_concurrent_submissions_create_one_active_job
+  C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\Lib\site-packages\_pytest\threadexception.py:54: PytestUnhandledThreadExceptionWarning: Exception in thread Thread-15 (worker)
+  
+  Traceback (most recent call last):
+    File "C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\Lib\threading.py", line 1043, in _bootstrap_inner
+      self.run()
+      ~~~~~~~~^^
+    File "C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\Lib\threading.py", line 994, in run
+      self._target(*self._args, **self._kwargs)
+      ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "C:\Users\SAAM FF\Documents\GitHub\cubi-migration-reconciliation\tests\test_scheduling_job_postgres.py", line 263, in worker
+      with _connection() as connection:
+           ~~~~~~~~~~~^^
+    File "C:\Users\SAAM FF\Documents\GitHub\cubi-migration-reconciliation\tests\test_scheduling_job_postgres.py", line 39, in _connection
+      return psycopg.connect(_dsn(), autocommit=True)
+                             ~~~~^^
+    File "C:\Users\SAAM FF\Documents\GitHub\cubi-migration-reconciliation\tests\test_scheduling_job_postgres.py", line 33, in _dsn
+      pytest.skip("P6_TEST_POSTGRES_DSN is not configured")
+      ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\Lib\site-packages\_pytest\outcomes.py", line 138, in __call__
+      raise Skipped(msg=reason, allow_module_level=allow_module_level)
+  Skipped: P6_TEST_POSTGRES_DSN is not configured
+  
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+    warnings.warn(pytest.PytestUnhandledThreadExceptionWarning(msg))
+
+tests/test_scheduling_job_postgres.py::test_postgres_concurrent_submissions_create_one_active_job
+  C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\Lib\site-packages\_pytest\threadexception.py:54: PytestUnhandledThreadExceptionWarning: Exception in thread Thread-13 (worker)
+  
+  Traceback (most recent call last):
+    File "C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\Lib\threading.py", line 1043, in _bootstrap_inner
+      self.run()
+      ~~~~~~~~^^
+    File "C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\Lib\threading.py", line 994, in run
+      self._target(*self._args, **self._kwargs)
+      ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "C:\Users\SAAM FF\Documents\GitHub\cubi-migration-reconciliation\tests\test_scheduling_job_postgres.py", line 263, in worker
+      with _connection() as connection:
+           ~~~~~~~~~~~^^
+    File "C:\Users\SAAM FF\Documents\GitHub\cubi-migration-reconciliation\tests\test_scheduling_job_postgres.py", line 39, in _connection
+      return psycopg.connect(_dsn(), autocommit=True)
+                             ~~~~^^
+    File "C:\Users\SAAM FF\Documents\GitHub\cubi-migration-reconciliation\tests\test_scheduling_job_postgres.py", line 33, in _dsn
+      pytest.skip("P6_TEST_POSTGRES_DSN is not configured")
+      ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\Lib\site-packages\_pytest\outcomes.py", line 138, in __call__
+      raise Skipped(msg=reason, allow_module_level=allow_module_level)
+  Skipped: P6_TEST_POSTGRES_DSN is not configured
+  
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+    warnings.warn(pytest.PytestUnhandledThreadExceptionWarning(msg))
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+SKIPPED [1] tests\validation\test_pmcontrols_oracle.py:11: could not import 'pmcontrols': No module named 'pmcontrols'
+SKIPPED [1] tests\test_schedule_calculation_context_repository.py:145: P6_TEST_POSTGRES_DSN is not configured
+SKIPPED [1] tests\test_schedule_input_snapshot_repository.py:318: P6_TEST_POSTGRES_DSN is not configured
+SKIPPED [1] tests\test_schedule_input_snapshot_repository.py:335: P6_TEST_POSTGRES_DSN is not configured
+SKIPPED [1] tests\test_schedule_input_snapshot_repository.py:358: P6_TEST_POSTGRES_DSN is not configured
+SKIPPED [1] tests\test_schedule_input_snapshot_repository.py:372: P6_TEST_POSTGRES_DSN is not configured
+SKIPPED [9] tests\test_scheduling_job_postgres.py:33: P6_TEST_POSTGRES_DSN is not configured
+SKIPPED [3] tests\test_summarize_postgres.py:520: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\test_threshold_postgres_store.py:72: P6_TEST_POSTGRES_DSN is not configured
+SKIPPED [1] tests\test_threshold_postgres_store.py:182: P6_TEST_POSTGRES_DSN is not configured
+55 passed, 20 skipped, 7 warnings in 70.09s (0:01:10)

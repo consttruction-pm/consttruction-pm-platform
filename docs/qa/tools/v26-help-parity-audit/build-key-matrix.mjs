@@ -412,11 +412,11 @@ const ROW_DISPOSITIONS = new Map([
     ask: "Approve the bulk-write contract, then lift the gate in REASONS.fillDown.",
   }],
   ["K037", {
-    status: "BLOCKED",
-    code: "BLOCKED_MISSING_SURFACE",
-    cite: `${DISPOSITIONS.inventory} row 34 "Find / Replace" - Missing + ${DISPOSITIONS.reasons} entry replace`,
-    why: "Replace has no surface: the inventory records the dialog as Missing and the shipped row states 'Replace is not available in this workspace yet'. A bulk write over activities also needs the write contract §9 protects.",
-    ask: "Approve the find/replace slice with a scoped, preview-then-confirm write.",
+    status: "VERIFIED",
+    code: "VERIFIED_HTTP_PROOF",
+    cite: "PR #2351 (18f32bd14): Edit > Replace over the global-change engine; 8/8 web tests + 42 passed Python tests",
+    why: "Replace now routes through the global-change engine with preview→apply: POST /p6/global-changes/preview for preview, same endpoint with apply=true for Replace All. Field scope is the writable text set (name, short_name, wbs_id). Two DOCUMENTED DIVERGENCE: (1) Ctrl+R stays Refresh (Replace uses Alt+E,R), (2) field scope is narrower than browser Find.",
+    ask: "None for this row.",
   }],
   ["K051", {
     status: "VERIFIED",

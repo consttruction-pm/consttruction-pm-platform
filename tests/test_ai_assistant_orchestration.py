@@ -229,3 +229,86 @@ def test_orchestrator_returns_clarification_for_natural_language():
         assert "structured command" in result.message.lower()
     finally:
         connection.close()
+
+
+def build_read_runtime(*, empty_result: bool):
+    """One registered read, granted for reading only, whose executor returns data or nothing.
+
+    The grant carries no write operation, so the read path is exercised without any
+    mutation authority in the process.
+    """
+    connection = sqlite3.connect(":memory:")
+    store = SQLiteAIActionRuntimeStore(connection)
+    grant = AIActionPermissionGrant(
+        subject_id="user-1",
+        tenant_id="tenant-1",
+        project_id="project-1",
+        project_revision_id="12",
+        resource_domain="risks",
+        operation="read",
+        tool_name="risk.register_read",
+    )
+
+    def execute(payload, proposal, idempotency_key, context):
+        return None if empty_result else {"risks": [], "revision": proposal.project_revision_id}
+
+    tool = AIActionToolDefinition(
+        tool_name="risk.register_read",
+        action="read",
+        resource_domain="risks",
+        requires_human_approval=False,
+        validate_payload=lambda payload: dict(payload),
+        execute=execute,
+        description="Read the canonical risk register.",
+        input_schema={"type": "object", "additionalProperties": False, "properties": {}},
+    )
+    runtime = AIActionRuntime(
+        store=store,
+        permission_adapter=UserConfiguredAIActionPermissionAdapter(lambda: [grant]),
+        audit_sink=store,
+        tools=(tool,),
+        clock=lambda: datetime(2025, 1, 1, tzinfo=timezone.utc),
+    )
+    return runtime, connection
+
+
+def test_read_command_answers_from_the_registered_tool_without_write_authority():
+    runtime, connection = build_read_runtime(empty_result=False)
+    try:
+        orchestrator = AIAssistantTurnOrchestrator(action_runtime=runtime)
+        result = orchestrator.turn(
+            context(),
+            user_message="/risk.register_read {}",
+            language="en",
+            allow_mutations=False,
+        )
+        assert result.kind == "answer"
+        assert result.proposal is not None
+        assert result.proposal.status == "executed"
+        assert result.proposal.proposal.requires_human_approval is False
+        assert result.proposal.result == {"risks": [], "revision": "12"}
+        # The reply is the tool payload rendered, not a sentence about it.
+        assert result.message == 'risk.register_read: {"revision":"12","risks":[]}'
+    finally:
+        connection.close()
+
+
+def test_read_without_a_result_never_reaches_the_executed_state():
+    """An "executed" read always carries a citable payload, so no surface can report a
+    measurement that the tool did not actually return."""
+    runtime, connection = build_read_runtime(empty_result=True)
+    try:
+        orchestrator = AIAssistantTurnOrchestrator(action_runtime=runtime)
+        with pytest.raises(AIActionRuntimeError) as exc:
+            orchestrator.turn(
+                context(),
+                user_message="/risk.register_read {}",
+                language="en",
+                allow_mutations=False,
+            )
+        assert str(exc.value) == "AI_ACTION_EXECUTION_OUTCOME_UNCERTAIN"
+        rows = connection.execute("SELECT status, result_json FROM ai_action_proposals").fetchall()
+        assert [row[0] for row in rows] == ["uncertain"]
+        assert rows[0][1] is None
+    finally:
+        connection.close()

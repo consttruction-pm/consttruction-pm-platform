@@ -21,6 +21,11 @@
  * reflection it guards. The service half is pinned in tests/test_scenario_merge.py;
  * this is the transport and the read model agreeing with it.
  *
+ * S15 witnesses the warning surface of the same dialog (SC-33): the answer the page's own preview
+ * call receives carries (sentence, id) pairs, and the block under the grid has to show every one of
+ * them — as served in English, and localized from the id in Persian, with the count, the tense and
+ * the field list the service alone knows still inside the line.
+ *
  * S7 needs a row the register classifies as Shared, and the preview seeds no such
  * build (its reference bundle projects stay personal), so the probe stages one
  * into its own temporary database through e2e/stage-shared-reference.py — the
@@ -305,6 +310,68 @@ async function mergeCaptureState(page) {
     length: Array.isArray(window.__sch18Merge) ? window.__sch18Merge.length : -1,
     patched: String(window.fetch).includes("__sch18Merge"),
   }))()`);
+}
+
+/**
+ * Captures the dialog's own merge-preview answer (SC-33).
+ *
+ * Separate from `__sch18Merge` on purpose: S5 and S16 select the apply answer from that array, and a
+ * preview row pushed into it would sit one click away of their `.pop()`. The wrapper is cumulative
+ * and the URL is kept, so a leg can select its own reflection's newest preview.
+ */
+async function installPreviewCapture(page) {
+  const installed = await page.evaluate(`(() => {
+    if (window.__sch33Preview) return String(window.fetch).includes("__sch33Preview");
+    const native = window.fetch;
+    window.__sch33Preview = [];
+    window.fetch = async (...args) => {
+      const response = await native.apply(window, args);
+      const first = args[0];
+      const url = typeof first === "string" ? first : ((first && (first.url || first.href)) || "");
+      const method = ((args[1] && args[1].method) || (first && first.method) || "GET").toUpperCase();
+      if (method === "POST" && /\\/scenario\\/merge\\/preview$/.test(url)) {
+        let body = null;
+        try { body = await response.clone().json(); } catch { body = null; }
+        window.__sch33Preview.push({ at: new Date().toISOString(), url, status: response.status, body });
+      }
+      return response;
+    };
+    return String(window.fetch).includes("__sch33Preview");
+  })()`);
+  assert(installed, "the preview capture is not the fetch the page now calls");
+}
+
+/** How many preview answers the page has received for this reflection so far. */
+async function previewRowCount(page, projectId) {
+  const rows = await page.evaluate(`(() => (window.__sch33Preview || []).slice())()`);
+  return rows.filter((row) => decodeURIComponent(String(row.url ?? "")).includes(projectId)).length;
+}
+
+/**
+ * The newest preview answer the page itself received, with the capture state on failure.
+ *
+ * `atLeast` is what makes this a wait rather than a snapshot: the dialog reports itself open before the
+ * preview round-trip lands, and a leg that read the array immediately would either find nothing or, worse,
+ * find the *previous* opening's answer and call it the current one. A caller therefore notes the count
+ * before it opens the dialog and asks for one more row than it saw.
+ */
+async function lastPreviewAnswer(page, projectId, atLeast = 1) {
+  let mine = [];
+  for (let attempt = 0; attempt < 40; attempt += 1) {
+    const rows = await page.evaluate(`(() => (window.__sch33Preview || []).slice())()`);
+    mine = rows.filter((row) => decodeURIComponent(String(row.url ?? "")).includes(projectId));
+    if (mine.length >= atLeast) break;
+    await sleep(250);
+  }
+  const last = mine[mine.length - 1] ?? null;
+  if (!last) {
+    const patched = await page.evaluate(`(() => String(window.fetch).includes("__sch33Preview"))()`);
+    assert(false, `no captured preview answer for ${projectId} after ${atLeast} row(s): ${JSON.stringify({
+      total: mine.length, urls: mine.map((row) => row.url), patched,
+    })}`);
+  }
+  assert(last.status === 200 && last.body, `the captured preview for ${projectId} answered ${last.status}: ${JSON.stringify(last.body)?.slice(0, 300)}`);
+  return last.body;
 }
 
 /**
@@ -602,6 +669,17 @@ const dialogState = `(() => {
       text: form.querySelector("[data-scenario-merge]")?.textContent?.trim() ?? null,
     },
     notice: (form.querySelector("[data-scenario-notice]")?.textContent || "").trim(),
+    // SC-33: the warning block has to be counted against the served answer, so the probe reads the
+    // rendered lines *and* the id each item carries. An item without an id is a line the interface
+    // could not have localized, which is exactly the distinction the witness is about.
+    warnings: {
+      present: Boolean(dialog.querySelector("[data-scenario-warnings]")),
+      label: dialog.querySelector("[data-scenario-warnings]")?.getAttribute("aria-label") ?? null,
+      lines: [...(dialog.querySelectorAll("[data-scenario-warnings] [data-scenario-warning]") ?? [])].map((item) => ({
+        id: item.dataset.scenarioWarning ?? null,
+        text: (item.textContent || "").trim(),
+      })),
+    },
   };
 })()`;
 
@@ -2308,6 +2386,99 @@ async function main() {
         reportContract: surface.contract,
       };
     });
+    // SC-33: the notes the merge service decides it owes must reach the operator, one line each, in
+    // the language of the screen. The served pairing is read off the wire from the dialog's own
+    // preview call, so every claim below compares the rendered block with the answer that produced
+    // it — not with a copy of the wording kept inside this probe.
+    const WARNING_FA_MARKERS = {
+      relationship_removal_needs_baseline: ["رابطه از پروژهٔ مبدأ", "DEC-001"],
+      manual_deletion_required: ["G57535-02 ص ۱۱۳", "حذف نمی‌کند"],
+      no_prior_merge_baseline: ["G57535-02 ص ۲۲", "علامت نخورده"],
+      scheduling_fields_updated: ["G57535-02 ص ۲۵"],
+    };
+    await scenario("S15", "the merge dialog shows the served warnings, one line each, in the language of the screen", async () => {
+      const reflectionId = s13?.reflectionId ?? null;
+      assert(reflectionId, "S13 must leave a reflection for the warning surface to be witnessed on");
+      await installPreviewCapture(page);
+
+      // English half: the block is the served sentences, in the served order, and nothing of the
+      // pairing is invented by the interface.
+      const seenEnglish = await previewRowCount(page, reflectionId);
+      const english = await openMergeDialog(page, reflectionId);
+      const enAnswer = await lastPreviewAnswer(page, reflectionId, seenEnglish + 1);
+      const enWarnings = Array.isArray(enAnswer.warnings) ? enAnswer.warnings : null;
+      const enKeys = Array.isArray(enAnswer.warning_keys) ? enAnswer.warning_keys : null;
+      assert(enWarnings && enKeys, `the served preview carries no warning pairing: ${JSON.stringify({ warnings: enAnswer?.warnings, warning_keys: enAnswer?.warning_keys })}`);
+      assert(enKeys.length === enWarnings.length, `the service sent ${enWarnings.length} sentences with ${enKeys.length} ids: ${JSON.stringify(enKeys)}`);
+      // The dialog's preview request is the register's empty one, so the prior-to-merging box is
+      // untouched and the rollback note is owed: "Mark the Create a copy of the source project as a
+      // baseline if you would like to create a baseline in the source project" (corpus 15534-15536,
+      // sheet footer `Page 22 of 61` at 15554). A leg that compared two empty lists would pass
+      // without ever showing a warning, so the run has to carry at least one.
+      assert(enWarnings.length >= 1, `the default preview answered with no warning at all: ${JSON.stringify(enAnswer.baseline)}`);
+      assert(english.warnings.present === true, "the dialog renders no warning block although the answer carries warnings");
+      assert(english.warnings.label === "Warnings", `the block's accessible name is ${JSON.stringify(english.warnings.label)}`);
+      assert(JSON.stringify(english.warnings.lines.map((line) => line.text)) === JSON.stringify(enWarnings),
+        `the rendered English lines are not the served sentences:\n  served:  ${JSON.stringify(enWarnings)}\n  painted: ${JSON.stringify(english.warnings.lines.map((line) => line.text))}`);
+      assert(JSON.stringify(english.warnings.lines.map((line) => line.id)) === JSON.stringify(enKeys),
+        `the items do not carry the ids the answer paired with them: served ${JSON.stringify(enKeys)}, painted ${JSON.stringify(english.warnings.lines.map((line) => line.id))}`);
+      await capture(page, "s15-warnings-in-english");
+      await page.evaluate(`(() => { document.querySelector('[data-scenario-merge-dialog] [data-scenario-cancel]')?.click(); return true; })()`);
+      await sleep(400);
+
+      // Persian half: the same ids on the same answer, localized from the id (DEC-008) rather than
+      // pasted from the journalled English, with the dynamic parts the sentence alone knows.
+      const pinned = await pinWorkspaceLanguage(page, "fa");
+      assert(pinned.lang === "fa", `the workspace did not settle on fa: ${JSON.stringify(pinned)}`);
+      // The patch lives on the page's own window, and a locale switch is a re-render rather than a
+      // navigation — but the capture is installed defensively, because a leg that silently lost its
+      // wrapper would read the *English* row again and report it as the Persian one.
+      await installPreviewCapture(page);
+      const seenPersian = await previewRowCount(page, reflectionId);
+      const persian = await openMergeDialog(page, reflectionId);
+      const faAnswer = await lastPreviewAnswer(page, reflectionId, seenPersian + 1);
+      assert(Array.isArray(faAnswer.warning_keys) && faAnswer.warning_keys.length === faAnswer.warnings.length,
+        `the fa preview answer lost the pairing: ${JSON.stringify({ warnings: faAnswer?.warnings, warning_keys: faAnswer?.warning_keys })}`);
+      assert(faAnswer.warnings.length >= 1, "the fa preview answered with no warning at all");
+      assert(persian.warnings.lines.length === faAnswer.warnings.length,
+        `the Persian screen shows ${persian.warnings.lines.length} of ${faAnswer.warnings.length} served warnings`);
+      assert(JSON.stringify(persian.warnings.lines.map((line) => line.id)) === JSON.stringify(faAnswer.warning_keys),
+        `the fa items carry different ids than the answer paired: served ${JSON.stringify(faAnswer.warning_keys)}, painted ${JSON.stringify(persian.warnings.lines.map((line) => line.id))}`);
+      assert(persian.warnings.label === "هشدارها", `the fa block's accessible name is ${JSON.stringify(persian.warnings.label)}`);
+      persian.warnings.lines.forEach((line, index) => {
+        const served = faAnswer.warnings[index];
+        const markers = WARNING_FA_MARKERS[line.id];
+        if (!markers) {
+          // An id this probe has not caught up with must still be readable, so the served sentence
+          // is what the item has to carry — the same fallback the dialog documents.
+          assert(line.text === served, `an unknown warning id was neither kept nor labelled: ${JSON.stringify(line)}`);
+          return;
+        }
+        assert(/[؀-ۿ]/.test(line.text), `the ${line.id} item is not rendered in Persian: ${line.text}`);
+        assert(markers.every((marker) => line.text.includes(marker)),
+          `the fa sentence for ${line.id} drops ${JSON.stringify(markers)}: ${line.text}`);
+        assert(line.text !== served,
+          `the fa screen pasted the served English sentence for ${line.id} instead of localizing the id: ${line.text}`);
+        // Whatever the sentence interpolates stays: a count, a field list, a project-shaped string.
+        const count = /^(\d+)/.exec(served)?.[1];
+        if (count) assert(line.text.startsWith(count), `the fa sentence lost the count ${count}: ${line.text}`);
+        const fields = /\): (.+)$/.exec(served)?.[1];
+        if (fields) assert(line.text.includes(fields), `the fa sentence lost the field list ${fields}: ${line.text}`);
+      });
+      await capture(page, "s15-warnings-in-persian");
+      await page.evaluate(`(() => { document.querySelector('[data-scenario-merge-dialog] [data-scenario-cancel]')?.click(); return true; })()`);
+      await pinWorkspaceLanguage(page, "en");
+
+      return {
+        reflectionId,
+        englishIds: enKeys,
+        englishLines: enWarnings.length,
+        persianIds: faAnswer.warning_keys,
+        persianLines: persian.warnings.lines.map((line) => line.text),
+        persianLabel: persian.warnings.label,
+      };
+    });
+
     await scenario("S6", "a reference-bundle row that stays personal still offers Create Reflection", async () => {
       await page.evaluate(`(() => {
         const dialog = document.querySelector("[data-scenario-merge-dialog]");

@@ -1,0 +1,23 @@
+{
+  "verdict": "FAIL",
+  "label": "guard-control",
+  "contract": "cubi-assistant-native-browser-witness.v1",
+  "git_head": "4a7c4652badc7622b21e9f2bb1e2b3584b6c566d",
+  "tested_code_sha": "4a7c4652badc7622b21e9f2bb1e2b3584b6c566d",
+  "planted": null,
+  "scenarios_pass": 0,
+  "scenarios_fail": 1,
+  "surfaces": {
+    "S0": "UNVERDICTED"
+  },
+  "exceptions": 0,
+  "console_errors": 0,
+  "orphan_turns": 0,
+  "misfiled_turns": 0,
+  "unverifiable_turns": 0,
+  "placeholder_cells": 0,
+  "stand_in_messages": 0,
+  "commands_held_to_schema": 0,
+  "tools_in_source": 68,
+  "failure": "DRIVER_FIELD_COLLISION S0-COMPOSED: status"
+}

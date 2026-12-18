@@ -1,0 +1,10 @@
+tests/test_p6_earned_value_period_series_postgres.py
+tests/test_p6_layout_definition_postgres.py
+tests/test_p6_postgres_baseline_activity.py
+tests/test_p6_postgres_baseline_assignment.py
+tests/test_p6_postgres_core_repositories.py
+tests/test_p6_postgres_persistence.py
+tests/test_p6_postgres_resource_assignment.py
+tests/test_p6_postgres_resource_capacity.py
+tests/test_p6_postgres_resource_rate.py
+tests/test_p6_postgres_resource_spread.py

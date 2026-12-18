@@ -1,0 +1,32 @@
+suite_preamble=2026-12-17T10:31:24Z head=76763203f20abad3fd30f34e0f7629ec564965fc files=900 chunk=91 chunks=10
+chunk_file_sum=900 partition_cmp=0 dupes=0 withheld=tests/test_ai_workbench_http.py
+PYTHONPATH=C:/Users/SAAM FF/Documents/GitHub/cubi-migration-reconciliation/src code_dirty=5
+host=FREE_GB=2.35
+  grant=collect-00 FREE_GB=2.25 foreign_pytest=0 2026-12-17T10:31:56Z
+collect_chunk=00 exit=0 ids=514
+  grant=collect-01 FREE_GB=1.58 foreign_pytest=0 2026-12-17T10:32:56Z
+collect_chunk=01 exit=0 ids=235
+  grant=collect-02 FREE_GB=1.58 foreign_pytest=0 2026-12-17T10:34:20Z
+collect_chunk=02 exit=0 ids=530
+  grant=collect-03 FREE_GB=2.34 foreign_pytest=0 2026-12-17T10:35:22Z
+collect_chunk=03 exit=0 ids=1417
+  grant=collect-04 FREE_GB=2.31 foreign_pytest=0 2026-12-17T10:36:01Z
+collect_chunk=04 exit=0 ids=1416
+  grant=collect-05 FREE_GB=2.20 foreign_pytest=0 2026-12-17T10:37:28Z
+collect_chunk=05 exit=0 ids=1309
+  grant=collect-06 FREE_GB=2.21 foreign_pytest=0 2026-12-17T10:39:12Z
+collect_chunk=06 exit=0 ids=1142
+  grant=collect-07 FREE_GB=2.06 foreign_pytest=0 2026-12-17T10:40:52Z
+collect_chunk=07 exit=0 ids=836
+  grant=collect-08 FREE_GB=2.06 foreign_pytest=0 2026-12-17T10:42:51Z
+collect_chunk=08 exit=0 ids=1169
+  grant=collect-09 FREE_GB=2.41 foreign_pytest=0 2026-12-17T10:45:12Z
+collect_chunk=09 exit=0 ids=1211
+  grant=collect-tree FREE_GB=2.62 foreign_pytest=0 2026-12-17T10:46:53Z
+id_partition=2026-12-17T10:47:23Z ids_from_chunks=9779 ids_from_tree=9808 id_cmp=1 collect_bad=0 tree_collect_exit=0
+ID_PARTITION_REFUSED only_in_chunks=0 only_in_tree=29
+	tests/test_ai_workbench_http.py::test_command_body_cannot_override_server_scope
+	tests/test_ai_workbench_http.py::test_command_rejects_get
+	tests/test_ai_workbench_http.py::test_command_requires_text
+	tests/test_ai_workbench_http.py::test_context_rejects_post
+	tests/test_ai_workbench_http.py::test_context_returns_project_roles_and_studio_registry

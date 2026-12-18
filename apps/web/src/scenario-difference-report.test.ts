@@ -93,6 +93,7 @@ function response(
     },
     after_merging: { requested: "keep", applied: "keep" },
     warnings: [],
+    warning_keys: [],
     next_actions: [],
     next_action_keys: [],
     manual_deletion_required: manualDeletions,

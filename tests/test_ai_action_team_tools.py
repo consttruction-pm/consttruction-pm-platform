@@ -586,6 +586,23 @@ def test_the_brief_refuses_when_the_filter_leaves_nothing_to_report(harness: _Ha
     )
 
 
+def test_an_empty_scope_refuses_the_brief_before_anything_is_reserved(
+    harness: _Harness,
+) -> None:
+    # The tool declares writes:"none", so a refusal it could have foreseen must not arrive as the
+    # runtime's post-handler uncertainty code. The page read here is the page the executor reads, and
+    # the unfiltered scope below still passes, which is what stops this check from being a blanket
+    # refusal that only looks pre-emptive.
+    tool = harness.tools["team.briefing_prepare"]
+    empty = dict(tool.validate_payload({"mode": "standup", "status": ["cancelled"]}))
+    with pytest.raises(AIActionRuntimeError) as refused:
+        tool.validate_scope(empty, _context())
+    assert str(refused.value) == "TEAM_BRIEF_NOTHING_TO_REPORT"
+    filled = dict(tool.validate_payload({"mode": "standup"}))
+    assert tool.validate_scope(filled, _context()) is None
+    assert harness.answer("team.briefing_prepare", {"mode": "standup"})["writes"] == "none"
+
+
 # --------------------------------------------------------------------------- dependency closure
 
 

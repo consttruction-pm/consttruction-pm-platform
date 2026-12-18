@@ -1,0 +1,28 @@
+2026-12-16T07:55:17Z recorded on the worktree at eeec38596, whose committed sc33-prebuild.py is blob b1b1e2c06 and stage-sc33-evidence.py is blob e3cf9cbf0.
+It judges: the staging tool run against nine planted build logs, each judged on its exact refusal set
+Command: -X utf8 C:\Users\SAAM FF\AppData\Local\cubi-gates\sc33-probe\probe-stage-prebuild-guard.py
+Exit code seen by a shell: 0 (the word in the output is not the verdict; this number is)
+absent log                   -> 2 prebuild refusal(s) OK
+      . ! no prebuild log at C:\Users\SAAM FF\AppData\Local\cubi-gates\sc33-witness-build\sc33-prebuild.log — the build half of the witness lane is unrecorded
+      . ! missing sources: ['C:\\Users\\SAAM FF\\AppData\\Local\\cubi-gates\\sc33-witness-build\\sc33-probe.log', 'C:\\Users\\SAAM FF\\AppData\\Local\\cubi-ga
+environment stop mid-build   -> 1 prebuild refusal(s) OK
+      . ! the build lane recorded 'VERDICT: SC33 PREBUILD INCOMPLETE', so the client the witness served is not this head's build
+product red in tsc           -> 1 prebuild refusal(s) OK
+      . ! the build lane recorded 'VERDICT: SC33 PREBUILD RED', so the client the witness served is not this head's build
+never got a window           -> 5 prebuild refusal(s) OK
+      . ! the build lane recorded 'CEILING after', so the client the witness served is not this head's build
+      . ! no BUILD_OK line: the build never produced landing-entry.js and main.bundle.js together
+      . ! no HANDOFF_CONFIRMED: the watcher was spawned but never logged, so the run has no owner
+      . ! no WINDOW line in the prebuild log; the RAM state the build ran in is unrecorded
+      . ! no ARM head line: the build lane never recorded which tree it armed on
+window under the floor       -> 1 prebuild refusal(s) OK
+      . ! WINDOW reports 2.10 GB, under the calibrated floor — this log did not come from this guard
+armed on a different head    -> 1 prebuild refusal(s) OK
+      . ! the build lane armed on deadbeef but the worktree is eeec385; the witness would describe another tree
+raised instead of logging    -> 1 prebuild refusal(s) OK
+      . ! the build lane recorded 'Traceback', so the client the witness served is not this head's build
+reading failed at the window -> 0 prebuild refusal(s) OK
+healthy lane                 -> 0 prebuild refusal(s) OK
+live prebuild log restored to its prior state: True
+STAGE-PREBUILD GUARD PASS — 9 states, 0 wrong
+

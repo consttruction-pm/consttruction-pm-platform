@@ -1,0 +1,47 @@
+control: scanner sees each removal             OK ['- assert removed == False', '-def test_gone():', '-    pytest.raises(ValueError)']
+control: scanner ignores an addition and a header OK '+ assert kept == True' '--- a/tests/test_scenario_merge.py'
+no assertion removed in the diff               OK 0 lines
+compile scenario_merge.py                      OK 
+compile test_scenario_merge.py                 OK 
+node --check e2e probe                         OK 
+every injected evaluate body parses            OK clean=77 parseBad=0 literalBad=0
+control: body parser convicts a dropped backslash OK clean=77 parseBad=0 literalBad=0 | control output: BAD 5: Unexpected identifier 'body' :: `(() => { if (window.__sch33Preview) return String(wind
+module read from this checkout                 OK C:\Users\SAAM FF\Documents\GitHub\cubi-line2-sc33\src\construction_pm\scenario_merge.py
+client table has four ids                      OK ['relationship_removal_needs_baseline', 'manual_deletion_required', 'no_prior_merge_baseline', 'scheduling_fields_updated']
+client ids are exactly the server's            OK server ['relationship_removal_needs_baseline', 'manual_deletion_required', 'no_prior_merge_baseline', 'scheduling_fields_updated'] / client ['relationship_removal_needs_baseline', 'manual_deletion_required', 'no_prior_merge_baseline', 'scheduling_fields_updated']
+preview: one key per served sentence           OK ['relationship_removal_needs_baseline', 'manual_deletion_required', 'no_prior_merge_baseline', 'scheduling_fields_updated']
+preview: keys follow the server's own order    OK ['relationship_removal_needs_baseline', 'manual_deletion_required', 'no_prior_merge_baseline', 'scheduling_fields_updated']
+applied: one key per served sentence           OK ['relationship_removal_needs_baseline', 'manual_deletion_required', 'no_prior_merge_baseline', 'scheduling_fields_updated']
+applied: keys follow the server's own order    OK ['relationship_removal_needs_baseline', 'manual_deletion_required', 'no_prior_merge_baseline', 'scheduling_fields_updated']
+live sentences survive the dialog's parse      OK 
+the client would not fall back on any id       OK 
+control: a reworded tense marker convicts      OK no_prior_merge_baseline/preview tense flag False
+control: a tense-blind apply sentence convicts OK no_prior_merge_baseline/applied tense flag True
+control: a citation past the split convicts    OK scheduling_fields_updated/preview runs on past its clause; scheduling_fields_updated/preview field list ''
+control: a served count off the plan convicts  OK relationship_removal_needs_baseline/preview count '3' != plan 2
+control: renaming the field in the sentence convicts OK manual_deletion_required/preview no longer names the response field
+_warning_pairs appends each id exactly once    OK {'RELATIONSHIP_REMOVAL_WARNING': 1, 'MANUAL_DELETION_WARNING': 1, 'NO_PRIOR_BASELINE_WARNING': 1, 'SCHEDULING_FIELDS_WARNING': 1}
+the sentences-only view reads from the pairs   OK no second list
+every id has its own branch                    OK ['manual_deletion_required', 'no_prior_merge_baseline', 'relationship_removal_needs_baseline', 'scheduling_fields_updated']
+every branch writes Persian                    OK {'relationship_removal_needs_baseline': 176, 'manual_deletion_required': 76, 'no_prior_merge_baseline': 83, 'scheduling_fields_updated': 102}
+the tokens the operator reads back survive     OK 
+dialog renders one item per warning            OK 
+api parses the ids additively                  OK 
+line endings scenario_merge.py                 OK crlf 2382 lf 2382 nul 0
+line endings test_scenario_merge.py            OK crlf 1561 lf 1561 nul 0
+line endings scenario-merge-dialog.ts          OK crlf 1453 lf 1453 nul 0
+line endings scenario-api.ts                   OK crlf 750 lf 750 nul 0
+line endings scenario-merge-dialog.test.ts     OK crlf 1097 lf 1097 nul 0
+line endings scenario-api.test.ts              OK crlf 582 lf 582 nul 0
+line endings scenario-difference-report.test.ts OK crlf 398 lf 398 nul 0
+line endings projects-scenario-e2e.mjs         OK crlf 2737 lf 2737 nul 0
+fix-log stays CRLF                             OK crlf 2175 lf 2175
+--- census of the tree as it stands ---
+working tree rows 544 files 39 {'AGREE': 111, 'ANCHOR-AGREE': 95, 'GROUP': 24, 'NO-QUOTE': 172, 'NOT-IN-CORPUS': 142} blind 314
+fix-log rows 152 blind 84 {'AGREE': 18, 'ANCHOR-AGREE': 40, 'GROUP': 10, 'NO-QUOTE': 64, 'NOT-IN-CORPUS': 20}
+thirteen quoted files blind 176
+census readable                                OK 0
+checker bytes 46142 sha256 55fe37cf8594
+note: the checker's committed blob is LF; this working copy is the autocrlf export, so the digest printed here is the CRLF form and is not the pinned value.
+
+VERDICT: SC33 STATIC GATES PASS

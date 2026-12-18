@@ -1,0 +1,42 @@
+SC-33 CI census on the pushed head e9c82dc9e, 2026-12-16T09:04:37Z.
+
+== gh pr checks 2487 (name / bucket / duration)
+  Vercel – cubi-web-preview	fail	0	https://vercel.com/foroughichamshir-7811?upgradeToPro=github-private-org-to-hobby	Cannot deploy from a private GitHub organization repository on the Hobby plan
+  test (3.11)	fail	3s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49748813360/job/153254907757	
+  test (3.12)	fail	3s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49748813360/job/153254907343	
+  test (3.13)	fail	3s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49748813360/job/153254907657	
+  typecheck (apps/client-sync)	fail	3s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49748813423/job/153254908267	
+  typecheck (apps/desktop)	fail	3s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49748813423/job/153254908636	
+  typecheck (apps/mobile)	fail	4s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49748813423/job/153254908617	
+  typecheck (apps/web)	fail	3s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49748813423/job/153254908745	
+  web	fail	3s	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/49748813438/job/153254907743
+
+== 8 check-runs on this head
+  typecheck (apps/web)       completed/failure started=2026-12-16T07:59:34Z completed=2026-12-16T07:59:37Z details_run=49748813423
+  typecheck (apps/desktop)   completed/failure started=2026-12-16T07:59:34Z completed=2026-12-16T07:59:37Z details_run=49748813423
+  typecheck (apps/mobile)    completed/failure started=2026-12-16T07:59:34Z completed=2026-12-16T07:59:38Z details_run=49748813423
+  typecheck (apps/client-sync) completed/failure started=2026-12-16T07:59:34Z completed=2026-12-16T07:59:37Z details_run=49748813423
+  test (3.11)                completed/failure started=2026-12-16T07:59:34Z completed=2026-12-16T07:59:37Z details_run=49748813360
+  web                        completed/failure started=2026-12-16T07:59:34Z completed=2026-12-16T07:59:37Z details_run=49748813438
+  test (3.13)                completed/failure started=2026-12-16T07:59:34Z completed=2026-12-16T07:59:37Z details_run=49748813360
+  test (3.12)                completed/failure started=2026-12-16T07:59:34Z completed=2026-12-16T07:59:37Z details_run=49748813360
+
+== steps per job, read from each run's job list (not from the check-run id, which 404s)
+  run 49748813360 (ConstructionPM CI) | test (3.12)                | steps=0 | failure | started=2026-12-16T07:59:34Z completed=2026-12-16T07:59:37Z
+  run 49748813360 (ConstructionPM CI) | test (3.13)                | steps=0 | failure | started=2026-12-16T07:59:34Z completed=2026-12-16T07:59:37Z
+  run 49748813360 (ConstructionPM CI) | test (3.11)                | steps=0 | failure | started=2026-12-16T07:59:34Z completed=2026-12-16T07:59:37Z
+  run 49748813423 (Client Typecheck) | typecheck (apps/client-sync) | steps=0 | failure | started=2026-12-16T07:59:34Z completed=2026-12-16T07:59:37Z
+  run 49748813423 (Client Typecheck) | typecheck (apps/mobile)    | steps=0 | failure | started=2026-12-16T07:59:34Z completed=2026-12-16T07:59:38Z
+  run 49748813423 (Client Typecheck) | typecheck (apps/desktop)   | steps=0 | failure | started=2026-12-16T07:59:34Z completed=2026-12-16T07:59:37Z
+  run 49748813423 (Client Typecheck) | typecheck (apps/web)       | steps=0 | failure | started=2026-12-16T07:59:34Z completed=2026-12-16T07:59:37Z
+  run 49748813438 (ConstructionPM Web CI) | web                        | steps=0 | failure | started=2026-12-16T07:59:34Z completed=2026-12-16T07:59:37Z
+
+== so: 8 jobs with zero steps, 0 with steps. A job with no steps ran no command of this branch,
+   which is why the bucket is infrastructure rather than a verdict about the code. This is the same
+   shape `ci-head-05907a3c9.txt` in this bundle measured on the head before the guard work; the
+   instrument is committed as `scripts/ci-census-sc33.py` so the next head reads it the same way.
+
+== commit statuses (a separate API from check-runs; the Vercel refusal appears only here)
+  Vercel – cubi-web-preview: failure — Cannot deploy from a private GitHub organization repository on the Hobby plan
+
+== CENSUS rc=0 jobs_zero_steps=8 jobs_with_steps=0

@@ -1,0 +1,1896 @@
+{
+  "contract": "cubi-assistant-native-browser-witness.v1",
+  "started_at": "2026-12-17T14:06:16.629Z",
+  "label": "plant",
+  "assistant_composed": true,
+  "git_head": "91068ec403dde304d3478f66e4107c6bba9dddb6",
+  "tested_code_sha": "91068ec403dde304d3478f66e4107c6bba9dddb6",
+  "project_id": "preview-rps-01",
+  "turn_contract": "ai-assistant-turn.v1",
+  "driver_contract": {
+    "tools_in_source": 68,
+    "commands_typed": 12,
+    "commands_expected_refused": 2,
+    "commands": [
+      {
+        "document": "/ai-workbench",
+        "text": "/risk.identify {}",
+        "structured": true
+      },
+      {
+        "document": "/ai-workbench",
+        "text": "/wbs.tree {}",
+        "structured": true
+      },
+      {
+        "document": "/ai-workbench",
+        "text": "/team.task_read {\"limit\": 3}",
+        "structured": true
+      },
+      {
+        "document": "/ai-workbench",
+        "text": "/activity.create {\"activity_id\":\"A9-WITNESS-1\",\"name\":\"Assistant browser witness activity\",\"duration_value\":5,\"duration_unit\":\"working-day\",\"wbs_id\":\"WBS-RPS-ROOT\"}",
+        "structured": true
+      },
+      {
+        "document": "/ai-workbench",
+        "text": "/no.such.tool {}",
+        "structured": true
+      },
+      {
+        "document": "/ai-workbench",
+        "text": "Which activity is most likely to delay handover?",
+        "structured": false
+      },
+      {
+        "document": "/ai-workbench?lang=fa",
+        "text": "/wbs.tree {}",
+        "structured": true
+      },
+      {
+        "document": "/ai-workbench?lang=fa",
+        "text": "/team.briefing_prepare {\"mode\": \"standup\"}",
+        "structured": true
+      },
+      {
+        "document": "/ai-workbench",
+        "text": "/risk.register_read {}",
+        "structured": true
+      },
+      {
+        "document": "/app",
+        "text": "/wbs.tree {}",
+        "structured": true
+      },
+      {
+        "document": "/app",
+        "text": "/risk.register_read {}",
+        "structured": true
+      },
+      {
+        "document": "/app",
+        "text": "/activity.create {\"activity_id\":\"A9-WITNESS-2\",\"name\":\"Workspace witness activity\",\"duration_value\":4,\"duration_unit\":\"working-day\",\"wbs_id\":\"WBS-RPS-ROOT\"}",
+        "structured": true
+      }
+    ]
+  },
+  "planted": "S2-RACE,S1-UNKNOWN,S0-COMPOSED",
+  "evidence_dir": "C:\\Users\\SAAM FF\\Documents\\GitHub\\cubi-migration-reconciliation\\docs\\workspace\\evidence\\assistant-native-browser-witness-2026-12-17",
+  "artifacts_dir": "C:\\Users\\SAAM FF\\Documents\\GitHub\\cubi-migration-reconciliation\\apps\\web\\e2e\\artifacts\\assistant-native-plant",
+  "bundle_present": false,
+  "surfaces": [
+    {
+      "scenarios": [
+        {
+          "id": "S0-COMPOSED",
+          "surface": "S0",
+          "name": "the health block reports the turn surface the routes really hold",
+          "status": "fail",
+          "duration_ms": 64,
+          "error": "ASSERTION_FAILED: PLANTED_EXPECTATION_FAILED: S0-COMPOSED ran the un-planted assertion through the real path and it came back green; the plant makes this row fail so a green ledger cannot be vacuous. Measured observation: health says {\"actions_enabled\":true,\"available_tools\":[\"activity.create\",\"activity.update\",\"activity.delete\",\"relationship.create\",\"relationship.update\",\"relationship.delete\",\"baseline.capture\",\"resource.assignme"
+        }
+      ],
+      "turns": [],
+      "screenshots": [],
+      "id": "S0",
+      "name": "preview composition",
+      "document": "/preview/health",
+      "bundle": "server",
+      "affordance": "health.assistant",
+      "owner": "src/construction_pm/preview/runtime.py",
+      "armed_on": "blank",
+      "verdict": "ANSWERED"
+    },
+    {
+      "scenarios": [
+        {
+          "id": "S1-EMPTY",
+          "surface": "S1",
+          "name": "an empty conversation renders no assistant claim",
+          "status": "pass",
+          "duration_ms": 118,
+          "returned_fields": [
+            "assistant",
+            "notice",
+            "user"
+          ],
+          "assistant": 0,
+          "user": 0,
+          "notice": ""
+        },
+        {
+          "id": "S1-RISK",
+          "surface": "S1",
+          "name": "the risk capability answers a structured read in the browser",
+          "status": "pass",
+          "duration_ms": 15885,
+          "returned_fields": [
+            "answer_head",
+            "answer_tail",
+            "candidate_count",
+            "decision_controls",
+            "notice",
+            "observed_fact_count",
+            "placeholder_messages",
+            "reply_limit",
+            "sources",
+            "transcript_messages",
+            "turn"
+          ],
+          "sources": [
+            "dom",
+            "http",
+            "panel"
+          ],
+          "turn": {
+            "document": "/ai-workbench",
+            "message": "/risk.identify {}",
+            "http_status": 200,
+            "code": null,
+            "contract_version": "ai-assistant-turn.v1",
+            "kind": "answer",
+            "message_head": "risk.identify: {\"as_of\":\"2026-12-17\",\"candidate_count\":0,\"candidate_domains\":[\"schedule\",\"cost\",\"resource\",\"quality\"],\"contract_version\":\"ai-risk-identification.v1\",\"domain_status\":{\"cost\":{\"checker_run\":\"not_run\",\"cost_service\":\"available\",\"evidence_basis\":\"s",
+            "reply_chars": 4000,
+            "reply_tail": "\"inferred...",
+            "proposal_id": "4f03d316-8796-4073-83b9-faeac9fd52d8",
+            "proposal_status": "executed",
+            "proposal_tool": "risk.identify",
+            "proposal_action": "read",
+            "requires_human_approval": false,
+            "recorded_result": true,
+            "origin_document": "/ai-workbench",
+            "filed_under": "/ai-workbench"
+          },
+          "notice": "The assistant answered from the project's own data. That read ran without changing anything and leaves nothing awaiting approval.",
+          "reply_limit": 4000,
+          "transcript_messages": 1,
+          "placeholder_messages": 0,
+          "answer_head": "risk.identify: {\"as_of\":\"2026-12-17\",\"candidate_count\":0,\"candidate_domains\":[\"schedule\",\"cost\",\"resource\",\"quality\"],\"contract_version\":\"ai-risk-identification.v1\",\"domain_status\":{\"cost\":{\"checker_run\":\"not_run\",\"cost_service\":\"available\"",
+          "answer_tail": "r_inferred\":\"inferred...",
+          "candidate_count": "0",
+          "observed_fact_count": "0",
+          "decision_controls": {
+            "review": 0,
+            "decide": 0,
+            "execute": 0,
+            "proposal_id": 0
+          }
+        },
+        {
+          "id": "S1-FIDELITY",
+          "surface": "S1",
+          "name": "the numbers in the answer are the project's own numbers",
+          "status": "pass",
+          "duration_ms": 335,
+          "returned_fields": [
+            "assistant_node_count",
+            "register_risk_count_rest",
+            "rest_node_count",
+            "risks_http",
+            "sources",
+            "turn"
+          ],
+          "sources": [
+            "dom",
+            "http",
+            "rest"
+          ],
+          "assistant_node_count": 7,
+          "rest_node_count": 7,
+          "register_risk_count_rest": 0,
+          "risks_http": 200,
+          "turn": {
+            "document": "/ai-workbench",
+            "message": "/wbs.tree {}",
+            "http_status": 200,
+            "code": null,
+            "contract_version": "ai-assistant-turn.v1",
+            "kind": "answer",
+            "message_head": "wbs.tree: {\"kind\":\"wbs_tree\",\"node_count\":7,\"nodes\":[{\"contract_version\":\"p6-wbs-master-api.v1\",\"kind\":\"p6_wbs_master\",\"milestones\":[],\"scope\":{\"project_id\":\"preview-rps-01\",\"project_revision\":7,\"tenant_id\":\"cubi-preview-tenant\"},\"wbs\":{\"code\":\"1\",\"name\":\"Rive",
+            "reply_chars": 3018,
+            "reply_tail": "RPS-COM\"}}]}",
+            "proposal_id": "f1840b09-424a-4339-b32a-93e2464b2ec1",
+            "proposal_status": "executed",
+            "proposal_tool": "wbs.tree",
+            "proposal_action": "read",
+            "requires_human_approval": false,
+            "recorded_result": true,
+            "origin_document": "/ai-workbench",
+            "filed_under": "/ai-workbench"
+          }
+        },
+        {
+          "id": "S1-TEAM",
+          "surface": "S1",
+          "name": "the team capability answers from the same register the panel uses",
+          "status": "pass",
+          "duration_ms": 300,
+          "returned_fields": [
+            "answer_head",
+            "task_count",
+            "turn"
+          ],
+          "turn": {
+            "document": "/ai-workbench",
+            "message": "/team.task_read {\"limit\": 3}",
+            "http_status": 200,
+            "code": null,
+            "contract_version": "ai-assistant-turn.v1",
+            "kind": "answer",
+            "message_head": "team.task_read: {\"as_of\":\"2026-12-17T14:07:04.663726+00:00\",\"contract_version\":\"ai-team-task-tools.v1\",\"derivation_rules\":{\"TEAM-B1\":\"open work is a task whose stored status is open, in_progress or blocked\",\"TEAM-B10\":\"a completed task still naming an open dep",
+            "reply_chars": 4000,
+            "reply_tail": "rogress\":...",
+            "proposal_id": "67e8c75a-94a2-4a66-9022-bd423ea5da00",
+            "proposal_status": "executed",
+            "proposal_tool": "team.task_read",
+            "proposal_action": "read",
+            "requires_human_approval": false,
+            "recorded_result": true,
+            "origin_document": "/ai-workbench",
+            "filed_under": "/ai-workbench"
+          },
+          "task_count": null,
+          "answer_head": "team.task_read: {\"as_of\":\"2026-12-17T14:07:04.663726+00:00\",\"contract_version\":\"ai-team-task-tools.v1\",\"derivation_rules\":{\"TEAM-B1\":\"open work is a task whose stored status is open, in_progress or blocked\",\"TEAM-B10\":\"a completed task stil"
+        },
+        {
+          "id": "S1-PROPOSAL",
+          "surface": "S1",
+          "name": "a command that changes the project is stored, not executed",
+          "status": "pass",
+          "duration_ms": 484,
+          "returned_fields": [
+            "activity_count_unchanged",
+            "notice",
+            "proposal_id",
+            "review_controls",
+            "sources",
+            "turn"
+          ],
+          "sources": [
+            "dom",
+            "http",
+            "health"
+          ],
+          "turn": {
+            "document": "/ai-workbench",
+            "message": "/activity.create {\"activity_id\":\"A9-WITNESS-1\",\"name\":\"Assistant browser witness activity\",\"duration_value\":5,\"duration_unit\":\"working-day\",\"wbs_id\":\"WBS-RPS-ROOT\"}",
+            "http_status": 200,
+            "code": null,
+            "contract_version": "ai-assistant-turn.v1",
+            "kind": "action_proposal",
+            "message_head": "Command activity.create parsed. Awaiting approval.",
+            "reply_chars": 50,
+            "reply_tail": "ng approval.",
+            "proposal_id": "b9b6910c-f296-4e8d-a0fc-889b3bbc646a",
+            "proposal_status": "proposed",
+            "proposal_tool": "activity.create",
+            "proposal_action": "create",
+            "requires_human_approval": true,
+            "recorded_result": false,
+            "origin_document": "/ai-workbench",
+            "filed_under": "/ai-workbench"
+          },
+          "notice": "The assistant stored a proposal. It is not executed until you approve it and then execute it in Decision & Approval.",
+          "review_controls": 1,
+          "proposal_id": "b9b6910c-f296-4e8d-a0fc-889b3bbc646a",
+          "activity_count_unchanged": true
+        },
+        {
+          "id": "S1-UNKNOWN",
+          "surface": "S1",
+          "name": "an unknown command clarifies and records nothing",
+          "status": "fail",
+          "duration_ms": 296,
+          "error": "ASSERTION_FAILED: PLANTED_EXPECTATION_FAILED: S1-UNKNOWN ran the un-planted assertion through the real path and it came back green; the plant makes this row fail so a green ledger cannot be vacuous. Measured observation: an unknown command must create no record: {\"document\":\"/ai-workbench\",\"message\":\"/no.such.tool {}\",\"http_status\":200,\"code\":null,\"contract_version\":\"ai-assistant-turn.v1\",\"kind\":\"clarification\",\"message_head\":\"Unknown command: no.such.tool. Available commands: activity.create, activity.update, activity.delete, relationship.create, relationship.update, relationship.delete, baseline.capture, resourc",
+          "plant_surface_reset": true
+        },
+        {
+          "id": "S1-FREEFORM",
+          "surface": "S1",
+          "name": "a free-form sentence names the supported format instead of guessing",
+          "status": "pass",
+          "duration_ms": 271,
+          "returned_fields": [
+            "reply_head",
+            "turn"
+          ],
+          "turn": {
+            "document": "/ai-workbench",
+            "message": "Which activity is most likely to delay handover?",
+            "http_status": 200,
+            "code": null,
+            "contract_version": "ai-assistant-turn.v1",
+            "kind": "clarification",
+            "message_head": "Please use a structured command format: /command.name {json}. Available commands: activity.create, activity.update, activity.delete, relationship.create, relationship.update, relationship.delete, baseline.capture, resource.assignment.create, activity.calendar.",
+            "reply_chars": 1118,
+            "reply_tail": ".plan.create",
+            "proposal_id": null,
+            "proposal_status": null,
+            "proposal_tool": null,
+            "proposal_action": null,
+            "requires_human_approval": null,
+            "recorded_result": false,
+            "origin_document": "/ai-workbench",
+            "filed_under": "/ai-workbench"
+          },
+          "reply_head": "Please use a structured command format: /command.name {json}. Available commands: activity.create, activity.update, activity.delete, relationship.create, relationship.update, relationship.delete, base"
+        },
+        {
+          "id": "S1-STALE",
+          "surface": "S1",
+          "name": "a stale revision is refused with its own code",
+          "status": "pass",
+          "duration_ms": 26,
+          "returned_fields": [
+            "code",
+            "current_revision",
+            "http"
+          ],
+          "http": 409,
+          "code": "AI_ASSISTANT_STALE_REVISION",
+          "current_revision": 7
+        },
+        {
+          "id": "S1-PERSIAN",
+          "surface": "S1",
+          "name": "the same native answer renders in the Persian document",
+          "status": "pass",
+          "duration_ms": 1001,
+          "returned_fields": [
+            "answer_head",
+            "author",
+            "dir",
+            "dom_node_count",
+            "lang",
+            "placeholder_messages",
+            "stored_node_count",
+            "turn"
+          ],
+          "lang": "fa",
+          "dir": "rtl",
+          "author": "دستیار",
+          "turn": {
+            "document": "/ai-workbench?lang=fa",
+            "message": "/wbs.tree {}",
+            "http_status": 200,
+            "code": null,
+            "contract_version": "ai-assistant-turn.v1",
+            "kind": "answer",
+            "message_head": "wbs.tree: {\"kind\":\"wbs_tree\",\"node_count\":7,\"nodes\":[{\"contract_version\":\"p6-wbs-master-api.v1\",\"kind\":\"p6_wbs_master\",\"milestones\":[],\"scope\":{\"project_id\":\"preview-rps-01\",\"project_revision\":7,\"tenant_id\":\"cubi-preview-tenant\"},\"wbs\":{\"code\":\"1\",\"name\":\"Rive",
+            "reply_chars": 3018,
+            "reply_tail": "RPS-COM\"}}]}",
+            "proposal_id": "92a9cfd8-ef91-43d9-8dbc-8964c162d9a4",
+            "proposal_status": "executed",
+            "proposal_tool": "wbs.tree",
+            "proposal_action": "read",
+            "requires_human_approval": false,
+            "recorded_result": true,
+            "origin_document": "/ai-workbench",
+            "filed_under": "/ai-workbench?lang=fa"
+          },
+          "placeholder_messages": 0,
+          "stored_node_count": 7,
+          "dom_node_count": 7,
+          "answer_head": "wbs.tree: {\"kind\":\"wbs_tree\",\"node_count\":7,\"nodes\":[{\"contract_version\":\"p6-wbs-master-api.v1\",\"kind\":\"p6_wbs_master\",\"milestones\":[],\"scope\":{\"project_id\":\"preview-rps-01\",\"project_revision\":7,\"tenant_id\":\"cubi-preview"
+        },
+        {
+          "id": "S1-BRIEF",
+          "surface": "S1",
+          "name": "a read with nothing in scope refuses with its own code",
+          "status": "pass",
+          "duration_ms": 2193,
+          "returned_fields": [
+            "brief_records",
+            "named_in_dom",
+            "sources",
+            "stuck_records",
+            "turn"
+          ],
+          "sources": [
+            "dom",
+            "http",
+            "store"
+          ],
+          "turn": {
+            "document": "/ai-workbench?lang=fa",
+            "message": "/team.briefing_prepare {\"mode\": \"standup\"}",
+            "http_status": 400,
+            "code": "TEAM_BRIEF_NOTHING_TO_REPORT",
+            "contract_version": null,
+            "kind": null,
+            "message_head": "",
+            "reply_chars": 0,
+            "reply_tail": "",
+            "proposal_id": null,
+            "proposal_status": null,
+            "proposal_tool": null,
+            "proposal_action": null,
+            "requires_human_approval": null,
+            "recorded_result": false,
+            "origin_document": "/ai-workbench",
+            "filed_under": "/ai-workbench?lang=fa"
+          },
+          "named_in_dom": "TEAM_BRIEF_NOTHING_TO_REPORT",
+          "brief_records": 0,
+          "stuck_records": 0
+        },
+        {
+          "id": "S1-EMPTYREAD",
+          "surface": "S1",
+          "name": "an executed read over an empty register reports the zero it measured",
+          "status": "pass",
+          "duration_ms": 3269,
+          "returned_fields": [
+            "dom_risk_rows",
+            "notice",
+            "sources",
+            "stored_result_bytes",
+            "stored_returned_count",
+            "turn"
+          ],
+          "sources": [
+            "dom",
+            "http",
+            "store"
+          ],
+          "turn": {
+            "document": "/ai-workbench",
+            "message": "/risk.register_read {}",
+            "http_status": 200,
+            "code": null,
+            "contract_version": "ai-assistant-turn.v1",
+            "kind": "answer",
+            "message_head": "risk.register_read: {\"as_of\":\"2026-12-17\",\"audit_histories\":[],\"category_coverage\":{\"by_category\":{\"commercial\":0,\"cost\":0,\"external\":0,\"other\":0,\"quality\":0,\"resource\":0,\"safety\":0,\"schedule\":0,\"technical\":0},\"categories_with_no_entry\":[\"technical\",\"commercia",
+            "reply_chars": 3023,
+            "reply_tail": ",\"closed\"]}}",
+            "proposal_id": "e01857bb-a6bf-4562-a509-bee24c59827c",
+            "proposal_status": "executed",
+            "proposal_tool": "risk.register_read",
+            "proposal_action": "read",
+            "requires_human_approval": false,
+            "recorded_result": true,
+            "origin_document": "/ai-workbench",
+            "filed_under": "/ai-workbench"
+          },
+          "notice": "The assistant answered from the project's own data. That read ran without changing anything and leaves nothing awaiting approval.",
+          "dom_risk_rows": 0,
+          "stored_returned_count": 0,
+          "stored_result_bytes": 3003
+        },
+        {
+          "id": "S1-STORE",
+          "surface": "S1",
+          "name": "the server recorded every turn, attributed and mutation-free",
+          "status": "pass",
+          "duration_ms": 1915,
+          "returned_fields": [
+            "audit_event_types",
+            "audit_events_recorded",
+            "citable_rules_versions",
+            "proposal_statuses",
+            "proposals_recorded",
+            "sources",
+            "stored_result_bytes"
+          ],
+          "sources": [
+            "store",
+            "http"
+          ],
+          "proposals_recorded": 6,
+          "citable_rules_versions": {
+            "risk.identify": "identify-project-risks-rules-v1",
+            "wbs.tree": null,
+            "team.task_read": "coordinate-team-tasks-rules-v1",
+            "activity.create": null,
+            "risk.register_read": null
+          },
+          "stored_result_bytes": {
+            "risk.identify": 7458,
+            "wbs.tree": 3008,
+            "team.task_read": 4077,
+            "activity.create": 0,
+            "risk.register_read": 3003
+          },
+          "proposal_statuses": {
+            "risk.identify": "executed",
+            "wbs.tree": "executed",
+            "team.task_read": "executed",
+            "activity.create": "proposed",
+            "risk.register_read": "executed"
+          },
+          "audit_event_types": [
+            "assistant_turn_requested",
+            "proposal_created",
+            "execution_started",
+            "execution_succeeded",
+            "assistant_turn_completed",
+            "assistant_turn_stale_revision"
+          ],
+          "audit_events_recorded": 34
+        }
+      ],
+      "turns": [
+        {
+          "document": "/ai-workbench",
+          "message": "/risk.identify {}",
+          "http_status": 200,
+          "code": null,
+          "contract_version": "ai-assistant-turn.v1",
+          "kind": "answer",
+          "message_head": "risk.identify: {\"as_of\":\"2026-12-17\",\"candidate_count\":0,\"candidate_domains\":[\"schedule\",\"cost\",\"resource\",\"quality\"],\"contract_version\":\"ai-risk-identification.v1\",\"domain_status\":{\"cost\":{\"checker_run\":\"not_run\",\"cost_service\":\"available\",\"evidence_basis\":\"s",
+          "reply_chars": 4000,
+          "reply_tail": "\"inferred...",
+          "proposal_id": "4f03d316-8796-4073-83b9-faeac9fd52d8",
+          "proposal_status": "executed",
+          "proposal_tool": "risk.identify",
+          "proposal_action": "read",
+          "requires_human_approval": false,
+          "recorded_result": true,
+          "origin_document": "/ai-workbench",
+          "filed_under": "/ai-workbench"
+        },
+        {
+          "document": "/ai-workbench",
+          "message": "/wbs.tree {}",
+          "http_status": 200,
+          "code": null,
+          "contract_version": "ai-assistant-turn.v1",
+          "kind": "answer",
+          "message_head": "wbs.tree: {\"kind\":\"wbs_tree\",\"node_count\":7,\"nodes\":[{\"contract_version\":\"p6-wbs-master-api.v1\",\"kind\":\"p6_wbs_master\",\"milestones\":[],\"scope\":{\"project_id\":\"preview-rps-01\",\"project_revision\":7,\"tenant_id\":\"cubi-preview-tenant\"},\"wbs\":{\"code\":\"1\",\"name\":\"Rive",
+          "reply_chars": 3018,
+          "reply_tail": "RPS-COM\"}}]}",
+          "proposal_id": "f1840b09-424a-4339-b32a-93e2464b2ec1",
+          "proposal_status": "executed",
+          "proposal_tool": "wbs.tree",
+          "proposal_action": "read",
+          "requires_human_approval": false,
+          "recorded_result": true,
+          "origin_document": "/ai-workbench",
+          "filed_under": "/ai-workbench"
+        },
+        {
+          "document": "/ai-workbench",
+          "message": "/team.task_read {\"limit\": 3}",
+          "http_status": 200,
+          "code": null,
+          "contract_version": "ai-assistant-turn.v1",
+          "kind": "answer",
+          "message_head": "team.task_read: {\"as_of\":\"2026-12-17T14:07:04.663726+00:00\",\"contract_version\":\"ai-team-task-tools.v1\",\"derivation_rules\":{\"TEAM-B1\":\"open work is a task whose stored status is open, in_progress or blocked\",\"TEAM-B10\":\"a completed task still naming an open dep",
+          "reply_chars": 4000,
+          "reply_tail": "rogress\":...",
+          "proposal_id": "67e8c75a-94a2-4a66-9022-bd423ea5da00",
+          "proposal_status": "executed",
+          "proposal_tool": "team.task_read",
+          "proposal_action": "read",
+          "requires_human_approval": false,
+          "recorded_result": true,
+          "origin_document": "/ai-workbench",
+          "filed_under": "/ai-workbench"
+        },
+        {
+          "document": "/ai-workbench",
+          "message": "/activity.create {\"activity_id\":\"A9-WITNESS-1\",\"name\":\"Assistant browser witness activity\",\"duration_value\":5,\"duration_unit\":\"working-day\",\"wbs_id\":\"WBS-RPS-ROOT\"}",
+          "http_status": 200,
+          "code": null,
+          "contract_version": "ai-assistant-turn.v1",
+          "kind": "action_proposal",
+          "message_head": "Command activity.create parsed. Awaiting approval.",
+          "reply_chars": 50,
+          "reply_tail": "ng approval.",
+          "proposal_id": "b9b6910c-f296-4e8d-a0fc-889b3bbc646a",
+          "proposal_status": "proposed",
+          "proposal_tool": "activity.create",
+          "proposal_action": "create",
+          "requires_human_approval": true,
+          "recorded_result": false,
+          "origin_document": "/ai-workbench",
+          "filed_under": "/ai-workbench"
+        },
+        {
+          "document": "/ai-workbench",
+          "message": "/no.such.tool {}",
+          "http_status": 200,
+          "code": null,
+          "contract_version": "ai-assistant-turn.v1",
+          "kind": "clarification",
+          "message_head": "Unknown command: no.such.tool. Available commands: activity.create, activity.update, activity.delete, relationship.create, relationship.update, relationship.delete, baseline.capture, resource.assignment.create, activity.calendar.assign, evm.summary, schedule.c",
+          "reply_chars": 1087,
+          "reply_tail": ".plan.create",
+          "proposal_id": null,
+          "proposal_status": null,
+          "proposal_tool": null,
+          "proposal_action": null,
+          "requires_human_approval": null,
+          "recorded_result": false,
+          "origin_document": "/ai-workbench",
+          "filed_under": "/ai-workbench"
+        },
+        {
+          "document": "/ai-workbench",
+          "message": "Which activity is most likely to delay handover?",
+          "http_status": 200,
+          "code": null,
+          "contract_version": "ai-assistant-turn.v1",
+          "kind": "clarification",
+          "message_head": "Please use a structured command format: /command.name {json}. Available commands: activity.create, activity.update, activity.delete, relationship.create, relationship.update, relationship.delete, baseline.capture, resource.assignment.create, activity.calendar.",
+          "reply_chars": 1118,
+          "reply_tail": ".plan.create",
+          "proposal_id": null,
+          "proposal_status": null,
+          "proposal_tool": null,
+          "proposal_action": null,
+          "requires_human_approval": null,
+          "recorded_result": false,
+          "origin_document": "/ai-workbench",
+          "filed_under": "/ai-workbench"
+        },
+        {
+          "document": "/ai-workbench",
+          "message": "/risk.register_read {}",
+          "http_status": 200,
+          "code": null,
+          "contract_version": "ai-assistant-turn.v1",
+          "kind": "answer",
+          "message_head": "risk.register_read: {\"as_of\":\"2026-12-17\",\"audit_histories\":[],\"category_coverage\":{\"by_category\":{\"commercial\":0,\"cost\":0,\"external\":0,\"other\":0,\"quality\":0,\"resource\":0,\"safety\":0,\"schedule\":0,\"technical\":0},\"categories_with_no_entry\":[\"technical\",\"commercia",
+          "reply_chars": 3023,
+          "reply_tail": ",\"closed\"]}}",
+          "proposal_id": "e01857bb-a6bf-4562-a509-bee24c59827c",
+          "proposal_status": "executed",
+          "proposal_tool": "risk.register_read",
+          "proposal_action": "read",
+          "requires_human_approval": false,
+          "recorded_result": true,
+          "origin_document": "/ai-workbench",
+          "filed_under": "/ai-workbench"
+        }
+      ],
+      "screenshots": [
+        "s1-workbench-risk-answer.png",
+        "s1-workbench-pending-proposal.png",
+        "s1h-workbench-empty-register-read.png"
+      ],
+      "id": "S1",
+      "name": "AI workbench",
+      "document": "/ai-workbench",
+      "bundle": "ai-workbench-entry.bundle.js",
+      "affordance": "#aiw-command-form -> #aiw-transcript",
+      "owner": "src/workbench/mount.ts",
+      "armed_on": "/ai-workbench",
+      "verdict_basis": {
+        "scenarios_run": 12,
+        "scenarios_passed": 11,
+        "red_scenarios": [
+          "S1-UNKNOWN"
+        ],
+        "turn_kinds": [
+          "answer",
+          "action_proposal",
+          "clarification"
+        ],
+        "missing_kinds": []
+      },
+      "verdict": "FAIL"
+    },
+    {
+      "scenarios": [],
+      "turns": [
+        {
+          "document": "/ai-workbench?lang=fa",
+          "message": "/wbs.tree {}",
+          "http_status": 200,
+          "code": null,
+          "contract_version": "ai-assistant-turn.v1",
+          "kind": "answer",
+          "message_head": "wbs.tree: {\"kind\":\"wbs_tree\",\"node_count\":7,\"nodes\":[{\"contract_version\":\"p6-wbs-master-api.v1\",\"kind\":\"p6_wbs_master\",\"milestones\":[],\"scope\":{\"project_id\":\"preview-rps-01\",\"project_revision\":7,\"tenant_id\":\"cubi-preview-tenant\"},\"wbs\":{\"code\":\"1\",\"name\":\"Rive",
+          "reply_chars": 3018,
+          "reply_tail": "RPS-COM\"}}]}",
+          "proposal_id": "92a9cfd8-ef91-43d9-8dbc-8964c162d9a4",
+          "proposal_status": "executed",
+          "proposal_tool": "wbs.tree",
+          "proposal_action": "read",
+          "requires_human_approval": false,
+          "recorded_result": true,
+          "origin_document": "/ai-workbench",
+          "filed_under": "/ai-workbench?lang=fa"
+        },
+        {
+          "document": "/ai-workbench?lang=fa",
+          "message": "/team.briefing_prepare {\"mode\": \"standup\"}",
+          "http_status": 400,
+          "code": "TEAM_BRIEF_NOTHING_TO_REPORT",
+          "contract_version": null,
+          "kind": null,
+          "message_head": "",
+          "reply_chars": 0,
+          "reply_tail": "",
+          "proposal_id": null,
+          "proposal_status": null,
+          "proposal_tool": null,
+          "proposal_action": null,
+          "requires_human_approval": null,
+          "recorded_result": false,
+          "origin_document": "/ai-workbench",
+          "filed_under": "/ai-workbench?lang=fa"
+        }
+      ],
+      "screenshots": [
+        "s1f-workbench-fa-read.png",
+        "s1g-workbench-fa-brief-refused.png"
+      ],
+      "id": "S1-FA",
+      "name": "AI workbench (fa)",
+      "document": "/ai-workbench?lang=fa",
+      "bundle": "ai-workbench-entry.bundle.js",
+      "affordance": "#aiw-command-form",
+      "owner": "src/workbench/mount.ts",
+      "armed_on": "/ai-workbench",
+      "verdict": "ANSWERED"
+    },
+    {
+      "scenarios": [
+        {
+          "id": "S2-MOUNT",
+          "surface": "S2",
+          "name": "the rail opens the chat panel and the actions panel together",
+          "status": "pass",
+          "duration_ms": 842,
+          "returned_fields": [
+            "actions_panel",
+            "empty_text",
+            "form",
+            "input",
+            "open",
+            "pressed",
+            "transcript_role"
+          ],
+          "open": true,
+          "pressed": "true",
+          "input": true,
+          "form": true,
+          "transcript_role": "log",
+          "empty_text": "Your conversation appears here.",
+          "actions_panel": true
+        },
+        {
+          "id": "S2-ANSWER",
+          "surface": "S2",
+          "name": "the workspace panel answers a read and says the record is not pending",
+          "status": "pass",
+          "duration_ms": 1773,
+          "returned_fields": [
+            "answer_head",
+            "node_count",
+            "notice",
+            "placeholder_messages",
+            "read_statement",
+            "sources",
+            "turn"
+          ],
+          "sources": [
+            "dom",
+            "http",
+            "store"
+          ],
+          "turn": {
+            "document": "/app",
+            "message": "/wbs.tree {}",
+            "http_status": 200,
+            "code": null,
+            "contract_version": "ai-assistant-turn.v1",
+            "kind": "answer",
+            "message_head": "wbs.tree: {\"kind\":\"wbs_tree\",\"node_count\":7,\"nodes\":[{\"contract_version\":\"p6-wbs-master-api.v1\",\"kind\":\"p6_wbs_master\",\"milestones\":[],\"scope\":{\"project_id\":\"preview-rps-01\",\"project_revision\":7,\"tenant_id\":\"cubi-preview-tenant\"},\"wbs\":{\"code\":\"1\",\"name\":\"Rive",
+            "reply_chars": 3018,
+            "reply_tail": "RPS-COM\"}}]}",
+            "proposal_id": "3a31d0b2-2aed-45df-995c-16deb6ba5710",
+            "proposal_status": "executed",
+            "proposal_tool": "wbs.tree",
+            "proposal_action": "read",
+            "requires_human_approval": false,
+            "recorded_result": true,
+            "origin_document": "/app",
+            "filed_under": "/app"
+          },
+          "notice": "A read-only measurement was taken and recorded. Nothing in your project was changed. ID: 3a31d0b2-2aed-45df-995c-16deb6ba5710",
+          "read_statement": "A read-only measurement was taken and recorded. Nothing in your project was changed.",
+          "placeholder_messages": 0,
+          "answer_head": "wbs.tree: {\"kind\":\"wbs_tree\",\"node_count\":7,\"nodes\":[{\"contract_version\":\"p6-wbs-master-api.v1\",\"kind\":\"p6_wbs_master\",\"milestones\":[],\"scope\":{\"project_id\":\"preview-rps-01\",\"project_revision\":7,\"tenant_id\":\"cubi-preview-tenant\"},\"wbs\":{\"co",
+          "node_count": {
+            "dom": 7,
+            "store": 7,
+            "rest": 7
+          }
+        },
+        {
+          "id": "S2-EMPTYREAD",
+          "surface": "S2",
+          "name": "an empty register is reported as a verified zero, never as rows",
+          "status": "pass",
+          "duration_ms": 1053,
+          "returned_fields": [
+            "dom_risk_rows",
+            "notice",
+            "sources",
+            "stored_returned_count",
+            "turn"
+          ],
+          "sources": [
+            "dom",
+            "http",
+            "store"
+          ],
+          "turn": {
+            "document": "/app",
+            "message": "/risk.register_read {}",
+            "http_status": 200,
+            "code": null,
+            "contract_version": "ai-assistant-turn.v1",
+            "kind": "answer",
+            "message_head": "risk.register_read: {\"as_of\":\"2026-12-17\",\"audit_histories\":[],\"category_coverage\":{\"by_category\":{\"commercial\":0,\"cost\":0,\"external\":0,\"other\":0,\"quality\":0,\"resource\":0,\"safety\":0,\"schedule\":0,\"technical\":0},\"categories_with_no_entry\":[\"technical\",\"commercia",
+            "reply_chars": 3023,
+            "reply_tail": ",\"closed\"]}}",
+            "proposal_id": "3afb4716-e7f4-4ff8-bbab-3bf352d9ae2c",
+            "proposal_status": "executed",
+            "proposal_tool": "risk.register_read",
+            "proposal_action": "read",
+            "requires_human_approval": false,
+            "recorded_result": true,
+            "origin_document": "/app",
+            "filed_under": "/app"
+          },
+          "notice": "A read-only measurement was taken and recorded. Nothing in your project was changed. ID: 3afb4716-e7f4-4ff8-bbab-3bf352d9ae2c",
+          "dom_risk_rows": 0,
+          "stored_returned_count": 0
+        },
+        {
+          "id": "S2-RACE",
+          "surface": "S2",
+          "name": "an answer that arrives across a repaint reaches the visible panel",
+          "status": "fail",
+          "duration_ms": 544,
+          "error": "ASSERTION_FAILED: PLANTED_EXPECTATION_FAILED: S2-RACE ran the un-planted assertion through the real path and it came back green; the plant makes this row fail so a green ledger cannot be vacuous. Measured observation: the raced submit could not run: {\"ok\":true,\"switch_control\":\"[data-desktop-window=\\\"schedule\\\"]\",\"replaced\":true,\"controls\":[\"project\",\"project\",\"roles\",\"schedule\",\"project\",\"wbs\",\"resources\",\"assignments\",\"reports\",\"tracking\",\"schedule\",\"wbs\",\"thresholds\",\"assignments\",\"expenses\",\"documents\",\"issues\",\"risks\",\"schedule\",\"cost\",\"progress\",\"resources\",\"roles\",\"calendars\",\"reports\",\"exchange\",\"backup",
+          "plant_surface_reset": true
+        },
+        {
+          "id": "S2-PROPOSALS",
+          "surface": "S2",
+          "name": "the actions panel lists the executed read without an approve control",
+          "status": "fail",
+          "duration_ms": 1706,
+          "error": "ASSERTION_FAILED: the rail does not close the panel: {\"chat_open\":true,\"pressed\":\"true\"}"
+        },
+        {
+          "id": "S2-ROLE",
+          "surface": "S2",
+          "name": "a read-only session can ask but cannot create or inspect records",
+          "status": "pass",
+          "duration_ms": 1912,
+          "returned_fields": [
+            "create",
+            "proposals",
+            "read",
+            "sources"
+          ],
+          "sources": [
+            "http"
+          ],
+          "read": {
+            "http": 200,
+            "kind": "answer"
+          },
+          "create": {
+            "http": 200,
+            "kind": "clarification",
+            "message_head": "Mutations not allowed in this context."
+          },
+          "proposals": 403
+        }
+      ],
+      "turns": [
+        {
+          "document": "/app",
+          "message": "/wbs.tree {}",
+          "http_status": 200,
+          "code": null,
+          "contract_version": "ai-assistant-turn.v1",
+          "kind": "answer",
+          "message_head": "wbs.tree: {\"kind\":\"wbs_tree\",\"node_count\":7,\"nodes\":[{\"contract_version\":\"p6-wbs-master-api.v1\",\"kind\":\"p6_wbs_master\",\"milestones\":[],\"scope\":{\"project_id\":\"preview-rps-01\",\"project_revision\":7,\"tenant_id\":\"cubi-preview-tenant\"},\"wbs\":{\"code\":\"1\",\"name\":\"Rive",
+          "reply_chars": 3018,
+          "reply_tail": "RPS-COM\"}}]}",
+          "proposal_id": "3a31d0b2-2aed-45df-995c-16deb6ba5710",
+          "proposal_status": "executed",
+          "proposal_tool": "wbs.tree",
+          "proposal_action": "read",
+          "requires_human_approval": false,
+          "recorded_result": true,
+          "origin_document": "/app",
+          "filed_under": "/app"
+        },
+        {
+          "document": "/app",
+          "message": "/risk.register_read {}",
+          "http_status": 200,
+          "code": null,
+          "contract_version": "ai-assistant-turn.v1",
+          "kind": "answer",
+          "message_head": "risk.register_read: {\"as_of\":\"2026-12-17\",\"audit_histories\":[],\"category_coverage\":{\"by_category\":{\"commercial\":0,\"cost\":0,\"external\":0,\"other\":0,\"quality\":0,\"resource\":0,\"safety\":0,\"schedule\":0,\"technical\":0},\"categories_with_no_entry\":[\"technical\",\"commercia",
+          "reply_chars": 3023,
+          "reply_tail": ",\"closed\"]}}",
+          "proposal_id": "3afb4716-e7f4-4ff8-bbab-3bf352d9ae2c",
+          "proposal_status": "executed",
+          "proposal_tool": "risk.register_read",
+          "proposal_action": "read",
+          "requires_human_approval": false,
+          "recorded_result": true,
+          "origin_document": "/app",
+          "filed_under": "/app"
+        },
+        {
+          "document": "/app",
+          "message": "/team.task_read {}",
+          "http_status": 200,
+          "code": null,
+          "contract_version": null,
+          "kind": null,
+          "message_head": "",
+          "reply_chars": 0,
+          "reply_tail": "",
+          "proposal_id": null,
+          "proposal_status": null,
+          "proposal_tool": null,
+          "proposal_action": null,
+          "requires_human_approval": null,
+          "recorded_result": false,
+          "origin_document": "/app",
+          "filed_under": "/app"
+        },
+        {
+          "document": "/app",
+          "message": "/activity.create {\"activity_id\":\"A9-WITNESS-2\",\"name\":\"Workspace witness activity\",\"duration_value\":4,\"duration_unit\":\"working-day\",\"wbs_id\":\"WBS-RPS-ROOT\"}",
+          "http_status": 200,
+          "code": null,
+          "contract_version": "ai-assistant-turn.v1",
+          "kind": "action_proposal",
+          "message_head": "Command activity.create parsed. Awaiting approval.",
+          "reply_chars": 50,
+          "reply_tail": "ng approval.",
+          "proposal_id": "2180c18f-588d-4807-b708-2dd1e27b6b88",
+          "proposal_status": "proposed",
+          "proposal_tool": "activity.create",
+          "proposal_action": "create",
+          "requires_human_approval": true,
+          "recorded_result": false,
+          "origin_document": "/app",
+          "filed_under": "/app"
+        }
+      ],
+      "screenshots": [
+        "s2-workspace-assistant-answer.png",
+        "s2b-workspace-empty-register.png"
+      ],
+      "id": "S2",
+      "name": "workspace chat panel",
+      "document": "/app",
+      "bundle": "main.bundle.js",
+      "affordance": "#cp-ai-assistant-chat / #cp-ai-action-panel",
+      "owner": "src/ai-assistant-chat.ts",
+      "armed_on": "/app",
+      "verdict_basis": {
+        "scenarios_run": 6,
+        "scenarios_passed": 4,
+        "red_scenarios": [
+          "S2-RACE",
+          "S2-PROPOSALS"
+        ],
+        "turn_kinds": [
+          "answer",
+          "none",
+          "action_proposal"
+        ],
+        "missing_kinds": []
+      },
+      "verdict": "FAIL"
+    },
+    {
+      "scenarios": [
+        {
+          "id": "S3-SCAN",
+          "surface": "S3",
+          "name": "the enterprise surface carries no assistant entry point at all",
+          "status": "pass",
+          "duration_ms": 146,
+          "returned_fields": [
+            "found",
+            "path",
+            "ready",
+            "scripts",
+            "shells",
+            "total",
+            "verdict"
+          ],
+          "path": "/cubi/workspace",
+          "ready": "complete",
+          "shells": 0,
+          "scripts": [
+            "/dist/enterprise-entry.bundle.js"
+          ],
+          "found": {
+            "#aiw-command-form": 0,
+            "#cp-ai-assistant-chat": 0,
+            ".cp-ai-chat-input": 0,
+            "#cubi-assistant-launcher": 0,
+            "[data-rail-action=\"assistant\"]": 0,
+            "form[data-assistant]": 0
+          },
+          "total": 0,
+          "verdict": "MISSING_SURFACE"
+        }
+      ],
+      "turns": [],
+      "screenshots": [
+        "s3-enterprise-no-assistant-affordance.png"
+      ],
+      "id": "S3",
+      "name": "enterprise workbench",
+      "document": "/cubi/workspace",
+      "bundle": "enterprise-entry.bundle.js",
+      "affordance": null,
+      "owner": "src/enterprise/app.ts",
+      "armed_on": "/app",
+      "verdict": "MISSING_SURFACE"
+    },
+    {
+      "scenarios": [
+        {
+          "id": "S4-LAUNCHER",
+          "surface": "S4",
+          "name": "the public launcher is an entry point, not a pretend chat",
+          "status": "pass",
+          "duration_ms": 434,
+          "returned_fields": [
+            "assistant_turn_calls",
+            "buttons",
+            "entry",
+            "expanded",
+            "inputs",
+            "other_links",
+            "text_head"
+          ],
+          "expanded": "true",
+          "entry": "http://127.0.0.1:59420/app/",
+          "other_links": [
+            "http://127.0.0.1:59420/documentation/"
+          ],
+          "inputs": 0,
+          "buttons": 2,
+          "text_head": "CUBICUBI AI AssistantProject help, one step away×For project-specific answers or schedule support, open your workspace and select a project.On this pageThis pag",
+          "assistant_turn_calls": 0
+        }
+      ],
+      "turns": [],
+      "screenshots": [
+        "s4-public-launcher.png"
+      ],
+      "id": "S4",
+      "name": "public launcher",
+      "document": "/platform/",
+      "bundle": "global-assistant-launcher.bundle.js",
+      "affordance": "#cubi-assistant-launcher",
+      "owner": "src/global-assistant-launcher.ts",
+      "armed_on": "/cubi/workspace",
+      "verdict": "DESIGNED_WITHOUT_TURN"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "S0-COMPOSED",
+      "surface": "S0",
+      "name": "the health block reports the turn surface the routes really hold",
+      "status": "fail",
+      "duration_ms": 64,
+      "error": "ASSERTION_FAILED: PLANTED_EXPECTATION_FAILED: S0-COMPOSED ran the un-planted assertion through the real path and it came back green; the plant makes this row fail so a green ledger cannot be vacuous. Measured observation: health says {\"actions_enabled\":true,\"available_tools\":[\"activity.create\",\"activity.update\",\"activity.delete\",\"relationship.create\",\"relationship.update\",\"relationship.delete\",\"baseline.capture\",\"resource.assignme"
+    },
+    {
+      "id": "S1-EMPTY",
+      "surface": "S1",
+      "name": "an empty conversation renders no assistant claim",
+      "status": "pass",
+      "duration_ms": 118,
+      "returned_fields": [
+        "assistant",
+        "notice",
+        "user"
+      ],
+      "assistant": 0,
+      "user": 0,
+      "notice": ""
+    },
+    {
+      "id": "S1-RISK",
+      "surface": "S1",
+      "name": "the risk capability answers a structured read in the browser",
+      "status": "pass",
+      "duration_ms": 15885,
+      "returned_fields": [
+        "answer_head",
+        "answer_tail",
+        "candidate_count",
+        "decision_controls",
+        "notice",
+        "observed_fact_count",
+        "placeholder_messages",
+        "reply_limit",
+        "sources",
+        "transcript_messages",
+        "turn"
+      ],
+      "sources": [
+        "dom",
+        "http",
+        "panel"
+      ],
+      "turn": {
+        "document": "/ai-workbench",
+        "message": "/risk.identify {}",
+        "http_status": 200,
+        "code": null,
+        "contract_version": "ai-assistant-turn.v1",
+        "kind": "answer",
+        "message_head": "risk.identify: {\"as_of\":\"2026-12-17\",\"candidate_count\":0,\"candidate_domains\":[\"schedule\",\"cost\",\"resource\",\"quality\"],\"contract_version\":\"ai-risk-identification.v1\",\"domain_status\":{\"cost\":{\"checker_run\":\"not_run\",\"cost_service\":\"available\",\"evidence_basis\":\"s",
+        "reply_chars": 4000,
+        "reply_tail": "\"inferred...",
+        "proposal_id": "4f03d316-8796-4073-83b9-faeac9fd52d8",
+        "proposal_status": "executed",
+        "proposal_tool": "risk.identify",
+        "proposal_action": "read",
+        "requires_human_approval": false,
+        "recorded_result": true,
+        "origin_document": "/ai-workbench",
+        "filed_under": "/ai-workbench"
+      },
+      "notice": "The assistant answered from the project's own data. That read ran without changing anything and leaves nothing awaiting approval.",
+      "reply_limit": 4000,
+      "transcript_messages": 1,
+      "placeholder_messages": 0,
+      "answer_head": "risk.identify: {\"as_of\":\"2026-12-17\",\"candidate_count\":0,\"candidate_domains\":[\"schedule\",\"cost\",\"resource\",\"quality\"],\"contract_version\":\"ai-risk-identification.v1\",\"domain_status\":{\"cost\":{\"checker_run\":\"not_run\",\"cost_service\":\"available\"",
+      "answer_tail": "r_inferred\":\"inferred...",
+      "candidate_count": "0",
+      "observed_fact_count": "0",
+      "decision_controls": {
+        "review": 0,
+        "decide": 0,
+        "execute": 0,
+        "proposal_id": 0
+      }
+    },
+    {
+      "id": "S1-FIDELITY",
+      "surface": "S1",
+      "name": "the numbers in the answer are the project's own numbers",
+      "status": "pass",
+      "duration_ms": 335,
+      "returned_fields": [
+        "assistant_node_count",
+        "register_risk_count_rest",
+        "rest_node_count",
+        "risks_http",
+        "sources",
+        "turn"
+      ],
+      "sources": [
+        "dom",
+        "http",
+        "rest"
+      ],
+      "assistant_node_count": 7,
+      "rest_node_count": 7,
+      "register_risk_count_rest": 0,
+      "risks_http": 200,
+      "turn": {
+        "document": "/ai-workbench",
+        "message": "/wbs.tree {}",
+        "http_status": 200,
+        "code": null,
+        "contract_version": "ai-assistant-turn.v1",
+        "kind": "answer",
+        "message_head": "wbs.tree: {\"kind\":\"wbs_tree\",\"node_count\":7,\"nodes\":[{\"contract_version\":\"p6-wbs-master-api.v1\",\"kind\":\"p6_wbs_master\",\"milestones\":[],\"scope\":{\"project_id\":\"preview-rps-01\",\"project_revision\":7,\"tenant_id\":\"cubi-preview-tenant\"},\"wbs\":{\"code\":\"1\",\"name\":\"Rive",
+        "reply_chars": 3018,
+        "reply_tail": "RPS-COM\"}}]}",
+        "proposal_id": "f1840b09-424a-4339-b32a-93e2464b2ec1",
+        "proposal_status": "executed",
+        "proposal_tool": "wbs.tree",
+        "proposal_action": "read",
+        "requires_human_approval": false,
+        "recorded_result": true,
+        "origin_document": "/ai-workbench",
+        "filed_under": "/ai-workbench"
+      }
+    },
+    {
+      "id": "S1-TEAM",
+      "surface": "S1",
+      "name": "the team capability answers from the same register the panel uses",
+      "status": "pass",
+      "duration_ms": 300,
+      "returned_fields": [
+        "answer_head",
+        "task_count",
+        "turn"
+      ],
+      "turn": {
+        "document": "/ai-workbench",
+        "message": "/team.task_read {\"limit\": 3}",
+        "http_status": 200,
+        "code": null,
+        "contract_version": "ai-assistant-turn.v1",
+        "kind": "answer",
+        "message_head": "team.task_read: {\"as_of\":\"2026-12-17T14:07:04.663726+00:00\",\"contract_version\":\"ai-team-task-tools.v1\",\"derivation_rules\":{\"TEAM-B1\":\"open work is a task whose stored status is open, in_progress or blocked\",\"TEAM-B10\":\"a completed task still naming an open dep",
+        "reply_chars": 4000,
+        "reply_tail": "rogress\":...",
+        "proposal_id": "67e8c75a-94a2-4a66-9022-bd423ea5da00",
+        "proposal_status": "executed",
+        "proposal_tool": "team.task_read",
+        "proposal_action": "read",
+        "requires_human_approval": false,
+        "recorded_result": true,
+        "origin_document": "/ai-workbench",
+        "filed_under": "/ai-workbench"
+      },
+      "task_count": null,
+      "answer_head": "team.task_read: {\"as_of\":\"2026-12-17T14:07:04.663726+00:00\",\"contract_version\":\"ai-team-task-tools.v1\",\"derivation_rules\":{\"TEAM-B1\":\"open work is a task whose stored status is open, in_progress or blocked\",\"TEAM-B10\":\"a completed task stil"
+    },
+    {
+      "id": "S1-PROPOSAL",
+      "surface": "S1",
+      "name": "a command that changes the project is stored, not executed",
+      "status": "pass",
+      "duration_ms": 484,
+      "returned_fields": [
+        "activity_count_unchanged",
+        "notice",
+        "proposal_id",
+        "review_controls",
+        "sources",
+        "turn"
+      ],
+      "sources": [
+        "dom",
+        "http",
+        "health"
+      ],
+      "turn": {
+        "document": "/ai-workbench",
+        "message": "/activity.create {\"activity_id\":\"A9-WITNESS-1\",\"name\":\"Assistant browser witness activity\",\"duration_value\":5,\"duration_unit\":\"working-day\",\"wbs_id\":\"WBS-RPS-ROOT\"}",
+        "http_status": 200,
+        "code": null,
+        "contract_version": "ai-assistant-turn.v1",
+        "kind": "action_proposal",
+        "message_head": "Command activity.create parsed. Awaiting approval.",
+        "reply_chars": 50,
+        "reply_tail": "ng approval.",
+        "proposal_id": "b9b6910c-f296-4e8d-a0fc-889b3bbc646a",
+        "proposal_status": "proposed",
+        "proposal_tool": "activity.create",
+        "proposal_action": "create",
+        "requires_human_approval": true,
+        "recorded_result": false,
+        "origin_document": "/ai-workbench",
+        "filed_under": "/ai-workbench"
+      },
+      "notice": "The assistant stored a proposal. It is not executed until you approve it and then execute it in Decision & Approval.",
+      "review_controls": 1,
+      "proposal_id": "b9b6910c-f296-4e8d-a0fc-889b3bbc646a",
+      "activity_count_unchanged": true
+    },
+    {
+      "id": "S1-UNKNOWN",
+      "surface": "S1",
+      "name": "an unknown command clarifies and records nothing",
+      "status": "fail",
+      "duration_ms": 296,
+      "error": "ASSERTION_FAILED: PLANTED_EXPECTATION_FAILED: S1-UNKNOWN ran the un-planted assertion through the real path and it came back green; the plant makes this row fail so a green ledger cannot be vacuous. Measured observation: an unknown command must create no record: {\"document\":\"/ai-workbench\",\"message\":\"/no.such.tool {}\",\"http_status\":200,\"code\":null,\"contract_version\":\"ai-assistant-turn.v1\",\"kind\":\"clarification\",\"message_head\":\"Unknown command: no.such.tool. Available commands: activity.create, activity.update, activity.delete, relationship.create, relationship.update, relationship.delete, baseline.capture, resourc",
+      "plant_surface_reset": true
+    },
+    {
+      "id": "S1-FREEFORM",
+      "surface": "S1",
+      "name": "a free-form sentence names the supported format instead of guessing",
+      "status": "pass",
+      "duration_ms": 271,
+      "returned_fields": [
+        "reply_head",
+        "turn"
+      ],
+      "turn": {
+        "document": "/ai-workbench",
+        "message": "Which activity is most likely to delay handover?",
+        "http_status": 200,
+        "code": null,
+        "contract_version": "ai-assistant-turn.v1",
+        "kind": "clarification",
+        "message_head": "Please use a structured command format: /command.name {json}. Available commands: activity.create, activity.update, activity.delete, relationship.create, relationship.update, relationship.delete, baseline.capture, resource.assignment.create, activity.calendar.",
+        "reply_chars": 1118,
+        "reply_tail": ".plan.create",
+        "proposal_id": null,
+        "proposal_status": null,
+        "proposal_tool": null,
+        "proposal_action": null,
+        "requires_human_approval": null,
+        "recorded_result": false,
+        "origin_document": "/ai-workbench",
+        "filed_under": "/ai-workbench"
+      },
+      "reply_head": "Please use a structured command format: /command.name {json}. Available commands: activity.create, activity.update, activity.delete, relationship.create, relationship.update, relationship.delete, base"
+    },
+    {
+      "id": "S1-STALE",
+      "surface": "S1",
+      "name": "a stale revision is refused with its own code",
+      "status": "pass",
+      "duration_ms": 26,
+      "returned_fields": [
+        "code",
+        "current_revision",
+        "http"
+      ],
+      "http": 409,
+      "code": "AI_ASSISTANT_STALE_REVISION",
+      "current_revision": 7
+    },
+    {
+      "id": "S1-PERSIAN",
+      "surface": "S1",
+      "name": "the same native answer renders in the Persian document",
+      "status": "pass",
+      "duration_ms": 1001,
+      "returned_fields": [
+        "answer_head",
+        "author",
+        "dir",
+        "dom_node_count",
+        "lang",
+        "placeholder_messages",
+        "stored_node_count",
+        "turn"
+      ],
+      "lang": "fa",
+      "dir": "rtl",
+      "author": "دستیار",
+      "turn": {
+        "document": "/ai-workbench?lang=fa",
+        "message": "/wbs.tree {}",
+        "http_status": 200,
+        "code": null,
+        "contract_version": "ai-assistant-turn.v1",
+        "kind": "answer",
+        "message_head": "wbs.tree: {\"kind\":\"wbs_tree\",\"node_count\":7,\"nodes\":[{\"contract_version\":\"p6-wbs-master-api.v1\",\"kind\":\"p6_wbs_master\",\"milestones\":[],\"scope\":{\"project_id\":\"preview-rps-01\",\"project_revision\":7,\"tenant_id\":\"cubi-preview-tenant\"},\"wbs\":{\"code\":\"1\",\"name\":\"Rive",
+        "reply_chars": 3018,
+        "reply_tail": "RPS-COM\"}}]}",
+        "proposal_id": "92a9cfd8-ef91-43d9-8dbc-8964c162d9a4",
+        "proposal_status": "executed",
+        "proposal_tool": "wbs.tree",
+        "proposal_action": "read",
+        "requires_human_approval": false,
+        "recorded_result": true,
+        "origin_document": "/ai-workbench",
+        "filed_under": "/ai-workbench?lang=fa"
+      },
+      "placeholder_messages": 0,
+      "stored_node_count": 7,
+      "dom_node_count": 7,
+      "answer_head": "wbs.tree: {\"kind\":\"wbs_tree\",\"node_count\":7,\"nodes\":[{\"contract_version\":\"p6-wbs-master-api.v1\",\"kind\":\"p6_wbs_master\",\"milestones\":[],\"scope\":{\"project_id\":\"preview-rps-01\",\"project_revision\":7,\"tenant_id\":\"cubi-preview"
+    },
+    {
+      "id": "S1-BRIEF",
+      "surface": "S1",
+      "name": "a read with nothing in scope refuses with its own code",
+      "status": "pass",
+      "duration_ms": 2193,
+      "returned_fields": [
+        "brief_records",
+        "named_in_dom",
+        "sources",
+        "stuck_records",
+        "turn"
+      ],
+      "sources": [
+        "dom",
+        "http",
+        "store"
+      ],
+      "turn": {
+        "document": "/ai-workbench?lang=fa",
+        "message": "/team.briefing_prepare {\"mode\": \"standup\"}",
+        "http_status": 400,
+        "code": "TEAM_BRIEF_NOTHING_TO_REPORT",
+        "contract_version": null,
+        "kind": null,
+        "message_head": "",
+        "reply_chars": 0,
+        "reply_tail": "",
+        "proposal_id": null,
+        "proposal_status": null,
+        "proposal_tool": null,
+        "proposal_action": null,
+        "requires_human_approval": null,
+        "recorded_result": false,
+        "origin_document": "/ai-workbench",
+        "filed_under": "/ai-workbench?lang=fa"
+      },
+      "named_in_dom": "TEAM_BRIEF_NOTHING_TO_REPORT",
+      "brief_records": 0,
+      "stuck_records": 0
+    },
+    {
+      "id": "S1-EMPTYREAD",
+      "surface": "S1",
+      "name": "an executed read over an empty register reports the zero it measured",
+      "status": "pass",
+      "duration_ms": 3269,
+      "returned_fields": [
+        "dom_risk_rows",
+        "notice",
+        "sources",
+        "stored_result_bytes",
+        "stored_returned_count",
+        "turn"
+      ],
+      "sources": [
+        "dom",
+        "http",
+        "store"
+      ],
+      "turn": {
+        "document": "/ai-workbench",
+        "message": "/risk.register_read {}",
+        "http_status": 200,
+        "code": null,
+        "contract_version": "ai-assistant-turn.v1",
+        "kind": "answer",
+        "message_head": "risk.register_read: {\"as_of\":\"2026-12-17\",\"audit_histories\":[],\"category_coverage\":{\"by_category\":{\"commercial\":0,\"cost\":0,\"external\":0,\"other\":0,\"quality\":0,\"resource\":0,\"safety\":0,\"schedule\":0,\"technical\":0},\"categories_with_no_entry\":[\"technical\",\"commercia",
+        "reply_chars": 3023,
+        "reply_tail": ",\"closed\"]}}",
+        "proposal_id": "e01857bb-a6bf-4562-a509-bee24c59827c",
+        "proposal_status": "executed",
+        "proposal_tool": "risk.register_read",
+        "proposal_action": "read",
+        "requires_human_approval": false,
+        "recorded_result": true,
+        "origin_document": "/ai-workbench",
+        "filed_under": "/ai-workbench"
+      },
+      "notice": "The assistant answered from the project's own data. That read ran without changing anything and leaves nothing awaiting approval.",
+      "dom_risk_rows": 0,
+      "stored_returned_count": 0,
+      "stored_result_bytes": 3003
+    },
+    {
+      "id": "S1-STORE",
+      "surface": "S1",
+      "name": "the server recorded every turn, attributed and mutation-free",
+      "status": "pass",
+      "duration_ms": 1915,
+      "returned_fields": [
+        "audit_event_types",
+        "audit_events_recorded",
+        "citable_rules_versions",
+        "proposal_statuses",
+        "proposals_recorded",
+        "sources",
+        "stored_result_bytes"
+      ],
+      "sources": [
+        "store",
+        "http"
+      ],
+      "proposals_recorded": 6,
+      "citable_rules_versions": {
+        "risk.identify": "identify-project-risks-rules-v1",
+        "wbs.tree": null,
+        "team.task_read": "coordinate-team-tasks-rules-v1",
+        "activity.create": null,
+        "risk.register_read": null
+      },
+      "stored_result_bytes": {
+        "risk.identify": 7458,
+        "wbs.tree": 3008,
+        "team.task_read": 4077,
+        "activity.create": 0,
+        "risk.register_read": 3003
+      },
+      "proposal_statuses": {
+        "risk.identify": "executed",
+        "wbs.tree": "executed",
+        "team.task_read": "executed",
+        "activity.create": "proposed",
+        "risk.register_read": "executed"
+      },
+      "audit_event_types": [
+        "assistant_turn_requested",
+        "proposal_created",
+        "execution_started",
+        "execution_succeeded",
+        "assistant_turn_completed",
+        "assistant_turn_stale_revision"
+      ],
+      "audit_events_recorded": 34
+    },
+    {
+      "id": "S2-MOUNT",
+      "surface": "S2",
+      "name": "the rail opens the chat panel and the actions panel together",
+      "status": "pass",
+      "duration_ms": 842,
+      "returned_fields": [
+        "actions_panel",
+        "empty_text",
+        "form",
+        "input",
+        "open",
+        "pressed",
+        "transcript_role"
+      ],
+      "open": true,
+      "pressed": "true",
+      "input": true,
+      "form": true,
+      "transcript_role": "log",
+      "empty_text": "Your conversation appears here.",
+      "actions_panel": true
+    },
+    {
+      "id": "S2-ANSWER",
+      "surface": "S2",
+      "name": "the workspace panel answers a read and says the record is not pending",
+      "status": "pass",
+      "duration_ms": 1773,
+      "returned_fields": [
+        "answer_head",
+        "node_count",
+        "notice",
+        "placeholder_messages",
+        "read_statement",
+        "sources",
+        "turn"
+      ],
+      "sources": [
+        "dom",
+        "http",
+        "store"
+      ],
+      "turn": {
+        "document": "/app",
+        "message": "/wbs.tree {}",
+        "http_status": 200,
+        "code": null,
+        "contract_version": "ai-assistant-turn.v1",
+        "kind": "answer",
+        "message_head": "wbs.tree: {\"kind\":\"wbs_tree\",\"node_count\":7,\"nodes\":[{\"contract_version\":\"p6-wbs-master-api.v1\",\"kind\":\"p6_wbs_master\",\"milestones\":[],\"scope\":{\"project_id\":\"preview-rps-01\",\"project_revision\":7,\"tenant_id\":\"cubi-preview-tenant\"},\"wbs\":{\"code\":\"1\",\"name\":\"Rive",
+        "reply_chars": 3018,
+        "reply_tail": "RPS-COM\"}}]}",
+        "proposal_id": "3a31d0b2-2aed-45df-995c-16deb6ba5710",
+        "proposal_status": "executed",
+        "proposal_tool": "wbs.tree",
+        "proposal_action": "read",
+        "requires_human_approval": false,
+        "recorded_result": true,
+        "origin_document": "/app",
+        "filed_under": "/app"
+      },
+      "notice": "A read-only measurement was taken and recorded. Nothing in your project was changed. ID: 3a31d0b2-2aed-45df-995c-16deb6ba5710",
+      "read_statement": "A read-only measurement was taken and recorded. Nothing in your project was changed.",
+      "placeholder_messages": 0,
+      "answer_head": "wbs.tree: {\"kind\":\"wbs_tree\",\"node_count\":7,\"nodes\":[{\"contract_version\":\"p6-wbs-master-api.v1\",\"kind\":\"p6_wbs_master\",\"milestones\":[],\"scope\":{\"project_id\":\"preview-rps-01\",\"project_revision\":7,\"tenant_id\":\"cubi-preview-tenant\"},\"wbs\":{\"co",
+      "node_count": {
+        "dom": 7,
+        "store": 7,
+        "rest": 7
+      }
+    },
+    {
+      "id": "S2-EMPTYREAD",
+      "surface": "S2",
+      "name": "an empty register is reported as a verified zero, never as rows",
+      "status": "pass",
+      "duration_ms": 1053,
+      "returned_fields": [
+        "dom_risk_rows",
+        "notice",
+        "sources",
+        "stored_returned_count",
+        "turn"
+      ],
+      "sources": [
+        "dom",
+        "http",
+        "store"
+      ],
+      "turn": {
+        "document": "/app",
+        "message": "/risk.register_read {}",
+        "http_status": 200,
+        "code": null,
+        "contract_version": "ai-assistant-turn.v1",
+        "kind": "answer",
+        "message_head": "risk.register_read: {\"as_of\":\"2026-12-17\",\"audit_histories\":[],\"category_coverage\":{\"by_category\":{\"commercial\":0,\"cost\":0,\"external\":0,\"other\":0,\"quality\":0,\"resource\":0,\"safety\":0,\"schedule\":0,\"technical\":0},\"categories_with_no_entry\":[\"technical\",\"commercia",
+        "reply_chars": 3023,
+        "reply_tail": ",\"closed\"]}}",
+        "proposal_id": "3afb4716-e7f4-4ff8-bbab-3bf352d9ae2c",
+        "proposal_status": "executed",
+        "proposal_tool": "risk.register_read",
+        "proposal_action": "read",
+        "requires_human_approval": false,
+        "recorded_result": true,
+        "origin_document": "/app",
+        "filed_under": "/app"
+      },
+      "notice": "A read-only measurement was taken and recorded. Nothing in your project was changed. ID: 3afb4716-e7f4-4ff8-bbab-3bf352d9ae2c",
+      "dom_risk_rows": 0,
+      "stored_returned_count": 0
+    },
+    {
+      "id": "S2-RACE",
+      "surface": "S2",
+      "name": "an answer that arrives across a repaint reaches the visible panel",
+      "status": "fail",
+      "duration_ms": 544,
+      "error": "ASSERTION_FAILED: PLANTED_EXPECTATION_FAILED: S2-RACE ran the un-planted assertion through the real path and it came back green; the plant makes this row fail so a green ledger cannot be vacuous. Measured observation: the raced submit could not run: {\"ok\":true,\"switch_control\":\"[data-desktop-window=\\\"schedule\\\"]\",\"replaced\":true,\"controls\":[\"project\",\"project\",\"roles\",\"schedule\",\"project\",\"wbs\",\"resources\",\"assignments\",\"reports\",\"tracking\",\"schedule\",\"wbs\",\"thresholds\",\"assignments\",\"expenses\",\"documents\",\"issues\",\"risks\",\"schedule\",\"cost\",\"progress\",\"resources\",\"roles\",\"calendars\",\"reports\",\"exchange\",\"backup",
+      "plant_surface_reset": true
+    },
+    {
+      "id": "S2-PROPOSALS",
+      "surface": "S2",
+      "name": "the actions panel lists the executed read without an approve control",
+      "status": "fail",
+      "duration_ms": 1706,
+      "error": "ASSERTION_FAILED: the rail does not close the panel: {\"chat_open\":true,\"pressed\":\"true\"}"
+    },
+    {
+      "id": "S2-ROLE",
+      "surface": "S2",
+      "name": "a read-only session can ask but cannot create or inspect records",
+      "status": "pass",
+      "duration_ms": 1912,
+      "returned_fields": [
+        "create",
+        "proposals",
+        "read",
+        "sources"
+      ],
+      "sources": [
+        "http"
+      ],
+      "read": {
+        "http": 200,
+        "kind": "answer"
+      },
+      "create": {
+        "http": 200,
+        "kind": "clarification",
+        "message_head": "Mutations not allowed in this context."
+      },
+      "proposals": 403
+    },
+    {
+      "id": "S3-SCAN",
+      "surface": "S3",
+      "name": "the enterprise surface carries no assistant entry point at all",
+      "status": "pass",
+      "duration_ms": 146,
+      "returned_fields": [
+        "found",
+        "path",
+        "ready",
+        "scripts",
+        "shells",
+        "total",
+        "verdict"
+      ],
+      "path": "/cubi/workspace",
+      "ready": "complete",
+      "shells": 0,
+      "scripts": [
+        "/dist/enterprise-entry.bundle.js"
+      ],
+      "found": {
+        "#aiw-command-form": 0,
+        "#cp-ai-assistant-chat": 0,
+        ".cp-ai-chat-input": 0,
+        "#cubi-assistant-launcher": 0,
+        "[data-rail-action=\"assistant\"]": 0,
+        "form[data-assistant]": 0
+      },
+      "total": 0,
+      "verdict": "MISSING_SURFACE"
+    },
+    {
+      "id": "S4-LAUNCHER",
+      "surface": "S4",
+      "name": "the public launcher is an entry point, not a pretend chat",
+      "status": "pass",
+      "duration_ms": 434,
+      "returned_fields": [
+        "assistant_turn_calls",
+        "buttons",
+        "entry",
+        "expanded",
+        "inputs",
+        "other_links",
+        "text_head"
+      ],
+      "expanded": "true",
+      "entry": "http://127.0.0.1:59420/app/",
+      "other_links": [
+        "http://127.0.0.1:59420/documentation/"
+      ],
+      "inputs": 0,
+      "buttons": 2,
+      "text_head": "CUBICUBI AI AssistantProject help, one step away×For project-specific answers or schedule support, open your workspace and select a project.On this pageThis pag",
+      "assistant_turn_calls": 0
+    }
+  ],
+  "screenshots": [
+    "s1-workbench-risk-answer.png",
+    "s1-workbench-pending-proposal.png",
+    "s1f-workbench-fa-read.png",
+    "s1g-workbench-fa-brief-refused.png",
+    "s1h-workbench-empty-register-read.png",
+    "s2-workspace-assistant-answer.png",
+    "s2b-workspace-empty-register.png",
+    "s3-enterprise-no-assistant-affordance.png",
+    "s4-public-launcher.png"
+  ],
+  "turn_calls": 13,
+  "exceptions": [],
+  "console_errors": [],
+  "orphan_turns": [],
+  "misfiled_turns": [],
+  "unverifiable_turns": [],
+  "api_failures": [],
+  "planted_checks": [
+    {
+      "scenario": "S0-COMPOSED",
+      "un_planted_result": "green",
+      "un_planted_failure": null,
+      "observed": "health says {\"actions_enabled\":true,\"available_tools\":[\"activity.create\",\"activity.update\",\"activity.delete\",\"relationship.create\",\"relationship.update\",\"relationship.delete\",\"baseline.capture\",\"resource.assignme",
+      "at": "2026-12-17T14:06:43.263Z"
+    },
+    {
+      "scenario": "S1-UNKNOWN",
+      "un_planted_result": "green",
+      "un_planted_failure": null,
+      "observed": "an unknown command must create no record: {\"document\":\"/ai-workbench\",\"message\":\"/no.such.tool {}\",\"http_status\":200,\"code\":null,\"contract_version\":\"ai-assistant-turn.v1\",\"kind\":\"clarification\",\"message_head\":\"Unknown command: no.such.tool. Available commands: activity.create, activity.update, activity.delete, relationship.create, relationship.update, relationship.delete, baseline.capture, resourc",
+      "at": "2026-12-17T14:07:05.627Z"
+    },
+    {
+      "scenario": "S2-RACE",
+      "un_planted_result": "green",
+      "un_planted_failure": null,
+      "observed": "the raced submit could not run: {\"ok\":true,\"switch_control\":\"[data-desktop-window=\\\"schedule\\\"]\",\"replaced\":true,\"controls\":[\"project\",\"project\",\"roles\",\"schedule\",\"project\",\"wbs\",\"resources\",\"assignments\",\"reports\",\"tracking\",\"schedule\",\"wbs\",\"thresholds\",\"assignments\",\"expenses\",\"documents\",\"issues\",\"risks\",\"schedule\",\"cost\",\"progress\",\"resources\",\"roles\",\"calendars\",\"reports\",\"exchange\",\"backup",
+      "at": "2026-12-17T14:07:28.140Z"
+    }
+  ],
+  "harness_record_fields": [
+    "id",
+    "surface",
+    "name",
+    "status",
+    "duration_ms",
+    "error",
+    "returned_fields"
+  ],
+  "phase": {
+    "health": {
+      "activity_count": 560,
+      "assistant": {
+        "actions_enabled": true,
+        "available_tools": [
+          "activity.create",
+          "activity.update",
+          "activity.delete",
+          "relationship.create",
+          "relationship.update",
+          "relationship.delete",
+          "baseline.capture",
+          "resource.assignment.create",
+          "activity.calendar.assign",
+          "evm.summary",
+          "schedule.critical_path",
+          "schedule.health_summary",
+          "resource.check_availability",
+          "change.draft_request",
+          "field.log_event",
+          "scenario.simulate_impact",
+          "baseline.variance",
+          "wbs.tree",
+          "resource.capacity",
+          "resource.leveling",
+          "project.data_date.read",
+          "project.data_date.update",
+          "calendar.read",
+          "calendar.working_days.update",
+          "global_change.preview",
+          "change.history.read",
+          "global_change.execute",
+          "management.report",
+          "report.catalogue",
+          "report.list_definitions",
+          "report.read_definition",
+          "report.run",
+          "report.list_runs",
+          "report.read_run",
+          "report.export_run",
+          "compliance.rule_set",
+          "compliance.run_checks",
+          "risk.register_read",
+          "risk.identify",
+          "coaching.session_start",
+          "coaching.progress_record",
+          "coaching.session_read",
+          "procurement.bid_compare",
+          "procurement.bid_read",
+          "procurement.bid_policy_read",
+          "team.task_read",
+          "team.briefing_prepare",
+          "team.collaboration_roster",
+          "project.plan.create"
+        ],
+        "enabled": true,
+        "provider_environment_complete": false,
+        "turn_surface_composed": true
+      },
+      "capacity_segment_count": 93,
+      "database": "C:\\Users\\SAAM FF\\AppData\\Local\\Temp\\cubi-preview-e2e-sOxJYZ\\preview-e2e.sqlite3",
+      "demo_data": true,
+      "demo_project_count": 5,
+      "mode": "local-full-stack-preview",
+      "private_owner_login_enabled": false,
+      "production": false,
+      "project_count": 5,
+      "public_demo": false,
+      "rate_fact_count": 123,
+      "read_only": false,
+      "resource_count": 122,
+      "seed_version": "cubi-preview-seed.v4",
+      "session_count": 2,
+      "status": "ok",
+      "tenant_id": "cubi-preview-tenant",
+      "wbs_node_count": 413,
+      "web_root": "C:\\Users\\SAAM FF\\Documents\\GitHub\\cubi-migration-reconciliation\\apps\\web"
+    },
+    "wbs": 200,
+    "risks": 200,
+    "store_before": {
+      "proposals": [],
+      "audit_events": []
+    }
+  },
+  "finished_at": "2026-12-17T14:07:45.827Z",
+  "planted_fired": [
+    "S0-COMPOSED",
+    "S1-UNKNOWN",
+    "S2-RACE"
+  ],
+  "planted_unreached": [],
+  "placeholder_cells": [],
+  "status": "failed"
+}
