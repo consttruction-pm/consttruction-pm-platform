@@ -250,6 +250,7 @@ async function probe(page) {
       ceilings: text(pick("[data-gchange-not-supported]")),
       subjectOptions: list('[data-gchange-field=\"subject\"] option').map((option) => text(option)),
       subjectGap: text(pick("[data-gchange-subject-gap]")),
+      emptyNote: text(pick("[data-gchange-no-statements]")),
       notice: { text: text(notice), state: notice?.dataset.state ?? null },
       pageSize: text(pick("[data-gchange-page-size]")),
       headers: list("[data-gchange-list] thead th").map((th) => text(th)),
@@ -684,12 +685,34 @@ async function main() {
         assert(accepted.includes(option) || (option ?? "").includes(CEILING_OPTION_MARKER),
           `a subject option is neither accepted by the register nor labelled with its ceiling: ${JSON.stringify(option)}`);
       }
-      assert(painted.statements.length === 0 && painted.clipboard === "empty",
-        `a new draft is not empty: ${JSON.stringify({ statements: painted.statements.length, clipboard: painted.clipboard })}`);
-      // A draft carries no statement until Help's procedure adds one, so the field lists are the
-      // first evidence that the editor reads the catalogue rather than a hardcoded pair.
+      // New starts clean, and "clean" is about content. The handler seeds one editable block so the user
+      // can type straight away (state.editing.statements = [emptyStatement()],
+      // workspace-global-changes.ts:2083 - shipped since 36cb5372b, the commit that landed this register),
+      // so the honest claim is that the block is blank and nothing was carried into it. run
+      // 50189574338 proved the row count was the driver's guess, not the window's behaviour.
+      assert(painted.clipboard === "empty", `New kept a statement clipboard: ${JSON.stringify(painted.clipboard)}`);
+      assert(painted.statements.length === 1, `New does not open on exactly one editable statement: ${JSON.stringify(painted.statements.length)}`);
+      assert(painted.emptyNote === null, "New paints the empty-list note instead of the statement block the handler seeds");
+      assert(painted.editorHead.nameValue === "", `New prefills a name: ${JSON.stringify(painted.editorHead.nameValue)}`);
+      const seed = painted.statements[0];
+      assert(seed.conditions.length === 1 && seed.conditions[0].field === "" && (seed.conditions[0].value ?? "") === "",
+        `the seeded statement carries a condition that is not blank: ${JSON.stringify(seed.conditions)}`);
+      assert(seed.assignments.length === 1 && seed.assignments[0].field === "" && (seed.assignments[0].value ?? "") === "",
+        `the seeded statement carries an assignment that is not blank: ${JSON.stringify(seed.assignments)}`);
+      // Help's "Add statement" button (:997) is worth a click, and the count has to be read after it: a
+      // predicate of length 1 here would be satisfied by the frame before the click and certify nothing.
+      // Remove statement (:1072) then takes the list back to the single specification the rest of the
+      // scenario composes, exports and reopens - a control no earlier scenario pressed.
       await press(page, "add-statement");
-      let draft = await settle(page, (state) => state.statements.length === 1);
+      let draft = await settle(page, (state) => state.statements.length === 2);
+      assert(draft.statements[1].conditions.length === 1 && draft.statements[1].conditions[0].field === ""
+        && draft.statements[1].assignments[0].field === "",
+        `Add statement did not append a blank block: ${JSON.stringify(draft.statements[1])}`);
+      await press(page, "remove-statement", 1);
+      draft = await settle(page, (state) => state.statements.length === 1
+        && state.statements[0].conditions[0].field === "" && state.statements[0].assignments[0].field === "");
+      // The field lists below are the first evidence that the editor reads the catalogue rather than a
+      // hardcoded pair.
       assert(draft.statements[0].parameter === "all", `Help's Parameter chooser defaults to ${JSON.stringify(draft.statements[0].parameter)}`);
       for (const caption of ["Cut", "Copy", "Add condition", "Add assignment"]) {
         assert(draft.captions.includes(caption), `the statement block does not paint ${JSON.stringify(caption)}`);
