@@ -81,6 +81,8 @@ const CEILING_MARKERS = ["Engineering scope only", "one project run", "applied o
 
 const STAMP = new Date().toISOString().replace(/[-:TZ.]/g, "").slice(0, 12).toUpperCase();
 const PERIOD_ID = `E2E-AA-${STAMP}`;
+/** Every period this run creates. The cleanup has to remove all of them, not only the last. */
+const seededIds = [];
 // Five Help controls, five declared divergences, and the write path: fifteen scenarios is the census
 // this witness owes. A short run is a failed run, not a cheaper one.
 const EXPECTED_SCENARIOS = 15;
@@ -265,7 +267,12 @@ async function settle(page, check = () => true, timeoutMs = 20000) {
     if (last.open && check(last)) return last;
     await sleep(120);
   }
-  throw new Error(`SETTLE_TIMEOUT: ${JSON.stringify(last).slice(0, 700)}`);
+  // After a stall the state's scalars are the whole diagnosis, and wholeText is the longest field in it.
+  // Witness run 50223346688 timed out on a date wait whose newDateValue this truncation had already cut away,
+  // so the artifact could say the dialog was open but not what the arrows had painted. The values the predicate
+  // reads lead now; the text is a footnote at a fixed budget.
+  const { wholeText: stallText, ...stallState } = last ?? {};
+  throw new Error(`SETTLE_TIMEOUT: ${JSON.stringify(stallState).slice(0, 900)} | text ${String(stallText ?? "").replace(/\s+/g, " ").slice(0, 240)}`);
 }
 
 /** Opens the window the way a click on its Tools entry does. */
@@ -365,9 +372,10 @@ async function setRowDate(page, projectId, value) {
 }
 
 /** Creates one financial period through the shipped Admin > Financial Periods contract. */
-async function seedPeriod(page, period) {
+async function seedPeriod(page, period, periodId = PERIOD_ID) {
+  if (!seededIds.includes(periodId)) seededIds.push(periodId);
   const result = await api(page, "POST", PERIODS, {
-    period_id: PERIOD_ID,
+    period_id: periodId,
     name: `E2E Apply Actuals ${STAMP}`,
     start_date: period.start_date,
     end_date: period.end_date,
@@ -375,8 +383,8 @@ async function seedPeriod(page, period) {
   });
   return result;
 }
-async function deletePeriod(page) {
-  return api(page, "DELETE", `${PERIODS}/${encodeURIComponent(PERIOD_ID)}`);
+async function deletePeriod(page, periodId = PERIOD_ID) {
+  return api(page, "DELETE", `${PERIODS}/${encodeURIComponent(periodId)}`);
 }
 
 async function capture(page, name) {
@@ -612,13 +620,20 @@ async function main() {
       const periods = Array.isArray(existing.body?.financial_periods) ? existing.body.financial_periods : [];
       const ends = periods.map((entry) => entry?.end_date).filter((value) => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value));
       const lastEnd = ends.concat([from]).sort().slice(-1)[0];
+      // Two ends, not one. With a single offered date the back arrow sits on its own boundary and the shipped
+      // step holds that value rather than inventing an earlier one (apps/web/src/workspace-apply-actuals.ts:120-121
+      // and the sort at src/construction_pm/apply_actuals.py:880-891), which is what witness run 50223346688 read as
+      // a dead control. Non-overlapping on purpose: G57530-01 p.56 refuses an overlap.
       const start = nextIsoDate(lastEnd, 1);
+      const midEnd = nextIsoDate(lastEnd, 8);
       const end = nextIsoDate(lastEnd, 15);
       seedEnd = end;
-      const result = await seedPeriod(page, { start_date: start, end_date: end });
-      seedDetail = { status: result.status, period_id: PERIOD_ID, start_date: start, end_date: end, existing_periods: periods.length, body: result.body };
+      const firstPeriodId = `${PERIOD_ID}-A`;
+      const first = await seedPeriod(page, { start_date: start, end_date: midEnd }, firstPeriodId);
+      const result = await seedPeriod(page, { start_date: nextIsoDate(midEnd, 1), end_date: end });
+      seedDetail = { status: result.status, first_status: first.status, period_id: PERIOD_ID, first_period_id: firstPeriodId, start_date: start, mid_end: midEnd, end_date: end, existing_periods: periods.length, body: result.body };
       report.periodSeed = seedDetail;
-      assert(result.status === 200, `seeding a period end over the shipped contract -> ${JSON.stringify(result).slice(0, 240)}`);
+      assert(first.status === 200 && result.status === 200, `seeding two period ends over the shipped contract -> ${JSON.stringify([first, result]).slice(0, 240)}`);
       seeded = true;
       await press(page, "reload");
       painted = await settle(page, (state) => Number(state.projects.find((entry) => entry.id === PROJECT)?.candidates ?? "0") >= 1);
@@ -636,10 +651,38 @@ async function main() {
       }
       assert(painted.newDateValue === end, `stepping forward landed on ${painted.newDateValue}, expected the last offered end ${end}`);
       assert(offered.includes(painted.newDateValue), `the arrows painted a date the server never offered: ${painted.newDateValue}`);
-      await pressAt(page, sel('[data-apply-action="step-date"][data-step="-1"]'), "Previous period end");
-      painted = await settle(page, (state) => state.newDateValue !== end);
-      const steppedBack = painted.newDateValue;
-      assert(steppedBack !== end, `Previous did not move off the last end (${steppedBack})`);
+      // The ends the arrows may land on, in the order the server sorts them. apply_actuals.py:880-891 returns
+      // sorted(set(...)) filtered to ends after the data date, so the row's own list is already chronological and
+      // every press has one right neighbour to land on. Asserting the order keeps a server-side change visible.
+      const forward = offered.filter((value) => value > from);
+      assert(JSON.stringify(forward) === JSON.stringify([...forward].sort()),
+        `the row offers its period ends out of the date order apply_actuals.py:880-891 sorts: ${JSON.stringify(offered)}`);
+      assert(forward.length >= 2, `two seeded ends leave only ${JSON.stringify(forward)} forward of the data date ${from}, so a retreat has nowhere to land`);
+      assert(forward[forward.length - 1] === end && forward[forward.length - 2] === midEnd,
+        `the last two offered ends are ${JSON.stringify(forward.slice(-2))}, expected ${JSON.stringify([midEnd, end])}`);
+      // Walk back to the first offered end one press at a time, each press naming the neighbour it must reach.
+      const steppedBack = forward[forward.length - 2];
+      let cursor = forward.length - 1;
+      while (cursor > 0) {
+        const expect = forward[cursor - 1];
+        const held = painted.newDateValue;
+        await pressAt(page, sel('[data-apply-action="step-date"][data-step="-1"]'), `Previous period end toward ${expect}`);
+        painted = await settle(page, (state) => state.newDateValue === expect);
+        assert(painted.newDateValue === expect,
+          `Previous from ${held} painted ${painted.newDateValue}, expected the offered ${expect} -> ${JSON.stringify(forward)}`);
+        cursor -= 1;
+      }
+      // At the first offered end the arrow holds that date instead of inventing an earlier one, and the hold must
+      // not cost a request: the arrows move the window's own state, the write belongs to Apply.
+      const writesBefore = apiWrites.length;
+      await pressAt(page, sel('[data-apply-action="step-date"][data-step="-1"]'), "Previous period end at the boundary");
+      await sleep(420);
+      const boundary = await probe(page);
+      assert(boundary.newDateValue === forward[0],
+        `a press below the first offered end moved to ${boundary.newDateValue} instead of holding ${forward[0]}`);
+      assert(offered.includes(boundary.newDateValue), `the boundary hold left offered ground: ${boundary.newDateValue}`);
+      assert(apiWrites.length === writesBefore,
+        `walking the arrows issued ${apiWrites.length - writesBefore} write(s): ${JSON.stringify(apiWrites.slice(writesBefore).map((entry) => [entry.method, entry.url]))}`);
       // A hand-typed date that is not a period end must be declared, in the group and on the row.
       const invented = nextIsoDate(end, 11);
       await setDate(page, invented);
@@ -657,6 +700,9 @@ async function main() {
         seeded_period: { start_date: start, end_date: end },
         offered,
         stepped_back: steppedBack,
+        forward_offered: forward,
+        boundary_held: boundary.newDateValue,
+        arrow_writes: apiWrites.length - writesBefore,
         invented_declared: invented,
         back_on_offered_ground: painted.newDateValue,
         browse_dialog: false,
@@ -898,8 +944,12 @@ async function main() {
     // Best-effort cleanup outside the scenario list: the seeded period goes back unless the
     // register refuses, which is Help's own p.24 rule and is recorded rather than hidden.
     if (seeded) {
-      const gone = await deletePeriod(page).catch((error) => ({ status: -1, body: String(error) }));
-      report.periodCleanup = { status: gone.status, body: gone.body };
+      const gone = [];
+      for (const periodId of seededIds) {
+        const result = await deletePeriod(page, periodId).catch((error) => ({ status: -1, body: String(error) }));
+        gone.push({ period_id: periodId, status: result.status, body: result.body });
+      }
+      report.periodCleanup = gone;
     }
     report.finishedAt = new Date().toISOString();
     report.outcome = { appliedDate, appliedRunId, refusalCode, seedEnd, seeded, seed: seedDetail };
