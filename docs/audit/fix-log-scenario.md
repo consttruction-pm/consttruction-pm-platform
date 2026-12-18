@@ -57,7 +57,9 @@ in `ci.yml`.
 | id | what blocks it | disposition |
 | --- | --- | --- |
 | SC-06 deployed-Preview walkthrough | the sign-in wall on the official Preview deployment (same finding the structure line logged); the managed local runtime is what this line exercises | queued — needs an owner-carried session; the probe script runs unchanged against `CUBI_PREVIEW_URL` |
-| SC-31 page witness on the refused row | the browser window: the leg needs Chrome and the served workspace, and this host has read 1.52–1.59 GB free against the calibrated 2.66 GB floor | queued — the assertions are written and selector-checked against the dialog markup, and the unit's own entry records what is witnessed without them; the leg runs in the same window the armed SC-18w queue is waiting for |
+
+Two rows that sat here — the SC-31/SC-32 page witness and the scenario suite beyond the touched files — were
+closed by SC-34 on 2026-12-18; the numbers are in that unit’s entry at the end of this file.
 
 ## Unit log
 
@@ -2172,4 +2174,245 @@ because the audit file is inside the checker’s scope and a self-counting entry
 itself stays at 152 rows / 84 blind. The scanned-file count does move, 36 → 39, and every added file is a row-free
 addition: `tests/test_scenario_manual_deletion_kinds.py`, `apps/web/src/scenario-reasons.ts` and its test are inside
 the checker’s scope filter and carry no cite of their own.
+
+### SC-32 — the records the merge leaves behind are listed, on the screen and on the paper (list + pins, 2026-12-15)
+
+The clause is the one SC-31 read: printed page 113 of 187 ends its *Not in Reflection* entry with “If
+major elements of a project have been deleted from the reflection, you will have to manually delete
+them from the source project if you do not want to keep the elements in the source project.” SC-31 put
+that sentence, with all six kinds it names, on the refused row and once below the grid. Half of the
+instruction was still missing, because “them” is a set of records. The plan has always known which
+ones — `MergePlan.manual_deletions`, shipped on the wire as `manual_deletion_required` — and the
+client’s merge model had no such field, so the list died in `parseMergeResponse` while the dialog’s own
+localized next action read “Delete the listed records from the source project by hand”. Neither the
+screen nor the paper had ever listed a record. This unit is one level below the display defect SC-31
+closed, and it is the difference between an instruction and a work order.
+
+**What moved.** *The boundary*: `apps/web/src/scenario-api.ts` gained the exported
+`ScenarioManualDeletionRecord` type, a `manual_deletion_required` field on `ScenarioMergeResponse`, and
+a parser that reads an absent list as an older payload and refuses a present-but-malformed one, which
+is the same additive shape `next_action_keys` had. *The words*: `apps/web/src/scenario-reasons.ts`
+(88 → 171 lines) stays the single authority and gained a frozen kind table for the four protected
+domains plus `manualDeletionRecordLabel`, `manualDeletionRecordKey`, `manualDeletionRecordLabels` and
+`manualDeletionHeading`. *The two surfaces*: the dialog’s `role="note"` block now carries the sentence,
+a heading that counts, and a `<ul>` of records, and it is rendered outside the table; the difference
+report prints a `<section>` after the bands with the same labels and counts the records in
+`report.counts.manualDeletions`. Nine files changed with 585 insertions and 17 deletions, plus one new
+test module of 247 lines. The merge itself did not move: no plan, operation or refusal changed, and the
+server side is untouched by this unit.
+
+**Why the grid could not have carried this, tested rather than argued.** The grid builds one line per
+*shown* detail and keys its reason map by `(domain, entity_id)`. A record whose details are all hidden
+produces no grid line at all, and one record refused under two bands shares a single reason slot, so a
+surface built on the grid can be complete and still withhold work. The Python pin `test_the_grid_cannot_carry_an_accounting_the_list_can`
+fixtures exactly that pair — hidden details yield `[]` from `ScenarioMergeService._grid` while the plan
+still lists the record, and two bands yield one grid key against two list entries — which is why the
+printout reads the list and not the rows it is printed beside.
+
+**One record, one line; one unknown domain, one fallback.** `manualDeletionRecordKey` folds the
+domain, the entity and — only when it differs — the band, so the same record refused twice is listed
+once, and the same title under two bands is listed twice. A domain the kind table has not met prints
+under its raw code name rather than vanishing: the sheet’s list is a list of kinds, and an unexpected
+domain is information about the engine, not a reason to say nothing. Persian labels keep the project’s
+own data (the title, the ids) and translate only the kind, in both directions of the rule.
+
+**The gate.** `pytest tests/test_scenario_manual_deletion_records.py` — 9 passed in 6.94 s
+(`pytest-sc32.txt`), the module being the cross-language contract itself: wire name in both directions,
+the record keys `_skip` writes against the keys the client declares required and optional, the kind
+table against `NON_DELETABLE_DOMAINS`, the action ids and both of their sentences against the ids the
+service emits, and the two read-sites. The scenario family as the glob collects it — ten
+`tests/test_scenario_*.py` files and the citation-pairing test, eleven files in all — 187 passed, 0
+failed, 0 skipped in 82.82 s (`pytest-scenario-subset.txt`). `python -m py_compile` over the Python this
+unit touches exits 0 (`compile-sweep.txt`). Client: `npm run typecheck` exit 0 with no diagnostics
+(`typecheck.txt`); the four touched client files under `tsx --test` — 81 tests, 81 passed, 0 failed
+(`client-unit-four-files.txt`), of which 17 are new; full `npm test` green in all three legs — 2302, 16
+and 2 passed, 0 failed, exit 0 (`npm-test.txt`), which is SC-31’s 2285 plus exactly the 17 tests this
+unit adds. The full backend suite is not run on this head and is recorded under “Open rows”. This
+worktree’s `apps/web` had no dependencies when the client legs were first attempted — `tsc` was simply
+not there — so the legs above were run after `npm install --prefer-offline` in `apps/web`, whose log is
+parked with the gate scripts rather than claimed as product evidence.
+
+**The instruments were proved to react before they were trusted.** `scripts/sc32-controls.py` runs 14
+negative controls against the fixtures and the pins in memory — rename the payload field on one side,
+drop a domain from the kind table, hide the details of a row, remove an action sentence — and reports
+`CONTROLS PASS` with 0 failures (`controls.txt`), so no pin in this unit is a substring search that
+would also pass on an empty file. The client pins failed twice on their own first run, and both failures
+were the test being wrong about the product rather than the product being wrong: the collapse test
+clicked `[data-scenario-action="collapse-all"]`, which the dialog does not render (the Display-menu item
+is `[data-scenario-display-item]`, the band node is `[data-scenario-action="toggle-band"]`), and the
+empty-plan report test asserted the absence of a class string the report’s own stylesheet contains. Both
+were rewritten against the real markup and made stricter, not looser: the collapse leg now asserts the
+node’s `aria-expanded="false"`, that its rows carry `hidden`, and that the record line survives both;
+the empty-plan leg probes the `<section>` element, the record attribute and the heading words.
+`scripts/sc32-final-gates.py` recomputes the whole set in one pass on this tree — path presence, `node
+--check` on the probe, the read-site probe in the new S12 lines, the compile sweep, the controls, the
+static e2e legs, working-tree hygiene, the census against the recorded base, the fix-log’s own rows, and
+a removed-assertion scanner — and reports `VERDICT: FINAL GATES PASS` over 12 legs (`final-gates.txt`).
+Its scanner is proved before it is trusted: three planted removal lines (an `assert`, a `def test_`, a
+`pytest.raises`) are all three reported, and an added `assert` line is not, after which the real diff
+against this unit’s base reports 0 removed assertion lines. The script’s own first run died in its census
+parser — the match groups were swapped, so it tried to read the word “rows” as a number — which is the
+kind of defect that turns a green matrix into a lie if it is reported instead of fixed; it was corrected
+and the leg now reads rows 517 / blind 307 / `AGREE` 102 and fix-log 152 / 84, matching the base record.
+
+**Witness, and its limit.** The display half is witnessed against a rendered DOM by the mount harness,
+which drives the real click on the real band node and reads back the list, the dedupe, the Persian
+variant, and an older payload that carries no list at all. The browser probe is not yet run on this head:
+the S12 leg of `apps/web/e2e/projects-scenario-e2e.mjs` gained 33 lines that tie the on-screen list to
+the same preview’s payload — one line per refused record, each carrying a reference, the deleted activity
+named by kind, by title and by activity id, and a heading whose number and grammar agree with the list —
+and those lines are checked statically by `scripts/sc32-e2e-static.cjs`: the module parses, each touched
+`page.evaluate` body parses on its own after its `${…}` holes are filled, all four rendered attributes
+exist in the client source, and five planted parse mutations all fail to parse, which is what stops the
+“body parses” leg from being vacuous (`e2e-static.txt`, 20 checks, `VERDICT: STATIC PASS`). Executing the
+leg needs the Chrome-and-server window; it rides the same window as SC-31’s row and the armed SC-18w
+queue, and is carried under “Open rows in this boundary”.
+
+**Census.** This entry is written in the form the checker does not read, and so is every comment this
+unit added to a scanned file. `scripts/sc32-census-delta.py` parks the base blob and the working copy of
+the whole 132-file scenario surface and diffs the enumerator’s rows on a key that excludes line and
+column numbers, because leaving them in makes a moved quote look like a new citation; the first draft of
+this unit’s text did add four rows, three of them blind, and each was rewritten cite-free. What remains
+is rows 516 → 517, blind 307 → 307, `AGREE` 101 → 102: the one new row is the collapse assertion’s own
+pair of the sheet’s expand-or-collapse sentence in the dialog’s test file, which the checker confirms
+against the corpus (`census-delta.txt`). The scanned-file count stays 40 and the fix-log itself stays at
+152 rows / 84 blind, measured after this entry was written (`census-final.txt`).
+
+**Base.** The branch is cut from SC-31’s head rather than from `main`, because the record labels live in
+the module SC-31 introduces; the pull request’s base is that branch and retargets to `main` once it
+lands.
+
+### SC-34 — the owed page witness runs where memory is not the constraint (CI, 2026-12-18)
+
+**What moved.** *The boundary*: no product file. The unit changes how the existing journey is judged, so that
+a witness can be taken on a runner instead of only inside the local window.
+`apps/web/e2e/projects-scenario-e2e.mjs` writes `testedCodeSha` and `appsWebStatusAtCapture` into its bundle,
+derives `passed`, `failed` and `skipped` from its own scenario records rather than from whether a leg threw,
+keeps the two deliberate refusals under `expectedApiFailures` instead of deleting them, and still writes a
+bundle when it fails early. Its artifact folder follows the convention every other harness and the runner’s
+gate step use: `apps/web/e2e/artifacts/projects-scenario-e2e`. `npm run test:e2e:scenario` invokes it the way
+the forms and preview legs are invoked. *Carried with it*: PR #2533 lifted the workbench scenario studio to
+PARTIAL when the preview composes the scenario service, and pinned that in
+`tests/test_ai_workbench_http.py`, but left `apps/web/e2e/preview-e2e.mjs` demanding a BLOCKED tab and a
+`[data-blocked-studio]` panel. That stale expectation went red exactly where #2533 landed: main’s `8e070fb38`
+carries `bc2fed8cc` and still holds three `data-blocked-studio` markers in its own `preview-e2e.mjs`, while the
+main head before it, `2188ba077`, carries neither #2533 nor the PARTIAL product and was green
+(`web-history-main-2541.txt`). Every pull request opened over `8e070fb38` inherited the failure, this branch’s
+first head `05a29009e` among them, and the harness now asserts the five things the
+product actually prints: the tab’s localized status, the `[data-partial-studio="schedule-scenario"]` panel,
+its PARTIAL status line, the canonical service it names, and the server’s own reason, with the control count
+still required to be zero because a partial studio must not advertise a scenario write it does not serve.
+
+**The witness.** Run 50219357687 of `line5-browser-witness.yml`, dispatched with
+`harness=projects-scenario-e2e.mjs` and `sha=85a8e3f339f10d04d4f371968b880c8a1ee6428c`: `/usr/bin/chromium`
+driving the full-stack preview, `status passed pass 19 nonpass 0 skipped 0 exceptions 0 consoleErrors 0
+apiFailures 0 expected 2 dirty 0`, `ALL SCENARIOS PASSED`, `harness_exit=0`, then the repo’s own gate
+answering `VERDICT ok artifacts=1 red=0 expect=85a8e3f33` and `WITNESS_ACCEPTABLE`. The downloaded artifact
+holds 27 screenshots and `projects-scenario-evidence.json`, whose `gitHead` and `testedCodeSha` are both that
+commit. The two legs the open rows waited on are inside it: S12, which is where SC-31’s DOM assertions and
+SC-32’s listed records live, and S15 with both of its screenshots, `s15-warnings-in-english.png` and
+`s15-warnings-in-persian.png`. The same journey was also witnessed green on the pre-carry head `05a29009e`
+(run 50214659750) before #2533’s product change was merged in; that record is kept, and `85a8e3f33` is the
+tree the browser drove. Above it sit this file and four carries of main: `23f25c64a` (#2537),
+`23e6417a3` (#2540), `3d0a3e3f7` (#2539) and `341cc0896` (#2541). The first three introduced 25, 6 and
+24 paths here and none of them fell under `apps/` (3/3/19, 1/2/3 and 1/3/20 over `docs/`, `src/` and
+`tests/`), so the client tree the browser drove stayed
+`a8d969a3e1f6ae03c8452362df52d6342ff42507` from `85a8e3f33` through `9269ecbea`
+(`carry-23f25c64a-proof.txt`, `carry-3d0a3e3f7-proof.txt`). The fourth carry is different in kind and is
+written up as it measured rather than as a formality: main `341cc0896` is Line 1’s TOOLS-002 work, its own
+delta is 12 paths under `apps/` and 9 under `docs/`, and it introduced 20 paths because one of those 21 this
+branch already held byte-identically. That skipped path is the duplication question answered with a blob:
+`apps/web/e2e/preview-e2e.mjs` is `21cf5fb6018476b4f6b3ca6397dc3586a9958361` on main, on this branch and at
+the witnessed head, because Line 1’s branch commit `d2d339ce4` — “TOOLS-002: align the scenario-studio witness
+expectations with PR #2534”, on `origin/tools/tools-002-auto-reorg`, not an ancestor of main, whose squash
+`341cc0896` is — took this branch’s text into main. The stale `BLOCKED` expectation is therefore repaired once
+in the repository and not twice here. After the carry the branch differs from main under `apps/` by exactly
+its own two harness files, and its whole footprint over the merge base is three paths
+(`carry-341cc0896-proof.txt`; the same instrument aimed at a main sha this head did not merge reads
+`CARRY RED (5)`, which is what keeps the pass from being vacuous). Because the client tree under the browser
+did move — `apps` is `88770c34bd4b74479e693bda99bfc60076da964a` at `96c3d7298` against main’s
+`c2725a7dd5908030146979f4f72c68a7a309a8a6`, the difference being those two harness files — the page witness was
+re-taken on the landing tree instead of inherited: run 50251669698, dispatched with
+`harness=projects-scenario-e2e.mjs` and `sha=96c3d7298…`, its pin step printing
+`PIN_SHA: 96c3d72982f5f911e31bd37fa1db973ba2d76b25` before the detached checkout, `/usr/bin/chromium`
+resolved as the harness default path, `status passed pass 19 nonpass 0 skipped 0 exceptions 0 consoleErrors 0
+apiFailures 0 expected 2 dirty 0`, `ALL SCENARIOS PASSED`, `harness_exit=0`, and main’s own gate answering
+`FILE … verdict=GREEN status=passed scenarios=19 pass=19 fail=0`, `VERDICT ok artifacts=1 red=0
+expect=96c3d7298`, `WITNESS_ACCEPTABLE`. The downloaded bundle credits `96c3d7298` in both `gitHead` and
+`testedCodeSha`; `prove-witness-parity.py` reads it against the `f7f901120` bundle — 15 checks, same 19
+scenario ids, same 27 screenshot names including `s15-warnings-in-persian.png`, counters agreeing with the
+records — and four planted bundles (a record flipped to `fail`, a `passed` count one short of the records, a
+bundle crediting another sha, the Persian screenshot deleted) are each refused with the reason named, 0
+misjudged (`witness-parity-96c3d7298.txt`). The two witness jobs took 116 s and 114 s
+(`witness-job-wallclock.txt`), so the second bundle is the same journey re-run rather than a shorter one.
+
+**Why the two rows close.** The local 2.66 GB floor was never lowered and no queued leg of the armed witness
+lane was stopped; the leg only moved to a host where free memory is not scarce, which is what the instruction
+that opened this unit asked for. The suite beyond the touched files is the `ConstructionPM CI` matrix, and it is
+read on two trees because the landing tree is not the witnessed one. On the witnessed head the three legs read
+`9979 passed, 25 skipped, 17 subtests` (887.77s, 499.85s, 928.64s), every job 10 of 10 steps, so the “one-hour
+leg this host cannot hold” sentence no longer describes the state (`main-ci-skipcount.txt`,
+`ci-36ff7a651-tallies.txt`). On the landing head `96c3d7298` each of `test (3.11)`, `(3.12)` and `(3.13)` reads
+`10048 passed, 25 skipped, 17 subtests` (883.23s, 848.86s, 906.48s), and main’s own tip `341cc0896` reads the
+same `10048 passed, 25 skipped, 17 subtests` on its `test (3.11)` in 878.79s
+(`final-census-96c3d7298.txt`, `matrix-warnings-attribution.txt`) — sixty-nine tests arrived with the carries of
+main, the skip count never moved off 25, and the one job log read line by line holds exactly one summary line,
+so the figure is not a shard’s subtotal. The warning count is not a branch property either: on one and the same
+tree it reads 5 on 3.11 and 31 on 3.12 and 3.13, and 5 again on main’s 3.11. None of the skips could belong to
+this unit anyway: over the merge base with main its footprint is one harness file under `apps/web/e2e`, one
+script line in `apps/web/package.json`, and this file, with no pytest file among them — and the second harness
+file it had to edit, the one that held the stale expectation, is main’s own text now.
+
+The witnessed head carried one red, and it was not an Actions check but the commit status
+`Vercel – cubi-web-preview` = `Deployment rate limited — retry in 24 hours.`, which was failure on main
+`8e070fb38` and on the base `2188ba077` and success on `91d5dd651`, so it was the account’s build allowance
+rather than anything this change does. It cleared without any action here: on `36ff7a651` — the last commit
+above the witnessed tree that changes anything a check can read — `gh pr checks` read ten of ten `pass`, and
+the landing head `96c3d7298` reads the same ten: `web`, the four `typecheck (apps/*)` legs, `test (3.11)`,
+`(3.12)`, `(3.13)`, `Vercel – cubi-web-preview` and `Vercel Preview Comments`, with the pull request
+`MERGEABLE` and `CLEAN` and that Vercel status `success` on this head as well as on main’s own tip
+(`final-census-96c3d7298.txt`, `watch-2534-carried4-96c3d7298.out`).
+
+Two `web` timeouts fell between those censuses, and both are written down rather than smoothed over. On the
+docs-only head `b0178a431`, the first attempt timed out at `WAIT_TIMEOUT: schedule flyout opens`, a label
+composed at `apps/web/e2e/preview-e2e.mjs:8713` inside `openWorkspaceMenu`; the `apps` blob on that head is
+identical to the head where the leg was green, so the action was a rerun of the same commit and not an edit.
+Attempt 2 (job `154931837415`, 05:43:43Z to 05:47:36Z, 18 steps, 0 failed) printed `CUBI full-stack preview
+E2E passed (136 recorded checks).` and `Form Builder E2E passed with 14 evidence checks.`
+(`web-red-attribution-b0178a431.txt`, `web-attempt2-b0178a431.txt`). The label then recurred on the third carry
+`9269ecbea` (run `50245411331`, job `154967733343`, step 12 failed at 07:11:05Z, `Screenshots: 60`), again on
+the `apps` tree `a8d969a3e1f6ae03c8452362df52d6342ff42507` — the tree on which this leg had already gone green
+at `85a8e3f33`, `5096ef3d8`, `48293de2a`, `36ff7a651`, `b0178a431`, `f7f901120`, `36db27a42` and `c1475ed43`.
+Whether a recurring red is a flake or a stale assertion is answered by history rather than by a label, so main’s
+own `web.yml` runs were read (`web-history-main-2541.py`, parked as `web-history-main-2541.txt`): `341cc0896`
+success, and `8e070fb38` failure with `E2E FAILED: ASSERTION_FAILED: the scenario studio must be declared
+BLOCKED by the server` — which is the expectation this unit repairs — while `2188ba077`, `495577479`,
+`e8ea91a9d`, `dd6cb8b50`, `d7a09bf2c`, `508f075a0`, `10936dc0b`, `d5717a9fd` and `eb71f9b38` are success. The
+timeout label appears in none of the main runs whose logs could be read; `317c83c79` stayed unreadable after
+eight tries and is not counted either way. Reading the harness at 8706-8716 gives the mechanism:
+`openWorkspaceMenu` clicks `[data-nav-flyout-toggle]` once, and only while the flyout is hidden, then waits for
+`hidden === false` with no second attempt, so a toggle click that a re-render after project creation swallows
+ends the leg in a timeout instead of a retry. That is a timing weakness in a shared harness file, and since the
+file is now one blob between main and this branch it is recorded here rather than patched in this unit, so that
+the repair lands once. No rerun was spent on `9269ecbea` either: the head had already moved to the carried
+tree, where the same leg reads `CUBI full-stack preview E2E passed (217 recorded checks).` and `Form Builder
+E2E passed with 21 evidence checks.`, and a leg graded on the tree that lands is worth more than a second
+attempt on a superseded commit. The carried head’s leg reads exactly what the cured attempt on `b0178a431`
+read — `CUBI full-stack preview E2E passed (136 recorded checks).`, `Form Builder E2E passed with 14 evidence
+checks.`, `Screenshots: 63`, and inside it `ok scenario studio reports the mounted service as PARTIAL with no
+unbacked control`, with no `E2E FAILED` line anywhere in the 1 199 032-byte log
+(`web-landing-leg-lines.txt`) — so the client work that arrived from main neither grew nor shrank the leg that
+judges this unit.
+
+**Verification of the judge itself.** Before trusting a green CI leg, the gate was driven over planted
+bundles: `prove-sc34-verdict-surface.py` builds one exactly the way the probe builds it, runs the committed
+`ci-witness-verdict.mjs` over it and over eight mutants, and checks the probe’s own text in ten places — 20
+judged states, 0 misjudged. The honest bundle is accepted; a skip recorded as pass, an honestly recorded
+non-pass, a bundle crediting another commit, a missing `testedCodeSha`, product dirt at capture, an untagged
+4xx, a counter that disagrees with the records, and an empty artifact directory are each refused with the
+reason named. One refusal is the intended kind: a bundle whose only dirty path is `apps/web/package-lock.json`
+is still rejected by the gate, because the exemption lives in the probe, which reports that churn separately
+under `appsWebLockfileChurn` — a runner rewriting a lockfile before the browser starts would otherwise
+manufacture a red, while any other dirty path still counts against the witness.
+
 

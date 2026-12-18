@@ -1,0 +1,18 @@
+Head 9c9aea4f0ca7873bd76fccdf8a920e44915bcad8
+SC-33 follow-up: planted worlds driven through scripts/patch-pr-body-checks.py --selftest, read 2026-12-18T00:38:43Z.
+Ran: C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\python.exe -X utf8 scripts/patch-pr-body-checks.py --bundle <bundle> --wt <checkout> --selftest
+The states mutate copies of the three records under a temp folder; the published PR body is read for the heading states only, and nothing here writes to the branch, the PR, or a lane.
+  real records against the real head                         want release  got release   -> ok
+  matrix record bound to another sha                         want refuse   got refuse   ABORT ci-head-9c9aea4f0.txt measured bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb -> ok
+  matrix verdict line deleted                                want refuse   got refuse   ABORT ci-head-9c9aea4f0.txt has no line starting 'VERDICT:' — the matr -> ok
+  close transcript with no Head line                         want refuse   got refuse   ABORT logs/watch-close-9c9aea4f0.txt carries no `Head <sha>` line, so  -> ok
+  the same inputs assemble identically                       want yes      | the assembler is byte-identical across runs: True
+  body whose heading is absent                               want refuse   got refuse   ABORT the published body has 0 occurrences of '## Checks on this head' -> ok
+  body with the heading twice                                want refuse   got refuse   ABORT the published body has 2 occurrences of '## Checks on this head' -> ok
+  section carrying the previous head's 9885                  want refuse   got refuse   ABORT the generated section carries numbers no record mentions: 9885 — -> ok
+  the same section unmodified                                want release  got release   -> ok
+  parent read as inside the tip                              want True     got True     -> ok
+  tip read as inside its own parent                          want False    got False    -> ok
+  no checkout to ask                                         want refuse   got refuse   ABORT no checkout was given, so nothing can decide whether e0a0cb5e6 i -> ok
+states 12 | misjudged 0
+VERDICT: BODY ASSEMBLER JUDGES EVERY PLANTED WORLD

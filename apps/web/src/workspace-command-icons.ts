@@ -94,6 +94,9 @@ const MENU_ITEM_ICONS: Readonly<Record<string, WorkspaceIconName>> = {
   "edit.unlink": "unlink",
   "edit.fill-down": "fill",
   "edit.dissolve": "dissolve",
+  // Help v26 "Change my password" (printed page 83 of 93) starts from Edit > User Preferences, so the
+  // row runs the same command as view.preferences and carries the same settings glyph.
+  "edit.preferences": "settings",
   // View
   "view.fields": "columns",
   "view.filters": "filter",
@@ -211,6 +214,9 @@ const MENU_ITEM_ICONS: Readonly<Record<string, WorkspaceIconName>> = {
   // bulk-edit glyph, so the row carries the Tools glyph the tool rails already use instead
   // of inventing a near-duplicate path.
   "tools.global-change": "tools",
+  // Tools > Disable Auto-Reorganization holds the painted row order still, so it carries the held-rows
+  // glyph rather than a generic settings wheel.
+  "tools.auto-reorg": "holdOrder",
   "tools.monitor-thresholds": "thresholds",
   "tools.issue-navigation": "issues",
   "tools.forms": "forms",

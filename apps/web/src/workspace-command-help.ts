@@ -236,6 +236,12 @@ export const NO_OFFICIAL_TOPIC: Readonly<Record<string, string>> = Object.freeze
   // the served endpoints, the catalogue bounds and the drive — is recorded in
   // docs/workspace/evidence/line3-audit-followup-2026-12-07/global-change-definition-register.md.
   "tools.global-change": "Help Ch.11 names Tools > Global Change but the traceability set records no command topic for it; the register is evidenced in the line 3 global-change witness",
+  // Help v26 Ch.11 writes both entrances of the switch ("With any window active, choose Tools, Disable
+  // Auto-Reorganization", engineering pages.txt:24321, and the Tools toolbar button at :24323) and the
+  // hot-key table binds <Shift>+<F12> (:2263), yet the traceability set carries no topic row for the
+  // command, so the shortcuts dialog links no page for it. The shipped behaviour is
+  // apps/web/src/workspace-auto-reorg.ts, measured by workspace-auto-reorg.test.ts.
+  "tools.auto-reorg": "Help Ch.11 names Tools > Disable Auto-Reorganization and its toolbar button but the traceability set records no command topic for it; the switch itself ships in workspace-auto-reorg.ts",
   // Help v26 gives Tools > Monitor Thresholds a dialog page of its own ("Monitor Thresholds dialog
   // box", engineering-v26 pages.txt:33364-33375, printed p.103 of 187) and a procedure
   // ("To monitor all thresholds at once", :16862-16880, printed pp.46-47 of 61), and the shell

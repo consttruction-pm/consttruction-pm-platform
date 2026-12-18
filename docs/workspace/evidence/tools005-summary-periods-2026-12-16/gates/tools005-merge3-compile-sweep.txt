@@ -1,0 +1,23 @@
+=== python files swept: 44 ===
+swept=44 failures=0
+COMPILE_SWEEP_EXIT=0
+
+
+=== superseded / re-measured ===
+These legs were re-run at 2026-12-16T09:19:57Z by an accidental second invocation of the merge-3 driver
+(the command line was meant to list the check scripts, not to start them). The driver truncates its own
+transcripts, so the attribution block that tools/tools005-merge3-bind.mjs appended at 09:01Z was lost with
+the first copy. Nothing was fabricated: the numbers above are a fresh measurement of the same tree, and the
+earlier leg results are unchanged in substance.
+state_at_remeasurement=HEAD b902e66d14c05b04d463719273254cbc3e528a83 (tree 37e1546e768109864976942d951e36d2ca8b25f4)
+  with an uncommitted documentation delta: this unit's evidence bundle, the citation repair, and the two
+  TOOLS-005 rows of v26-window-traceability-and-acceptance-matrix.md
+why_that_is_useful_rather_than_harmful=the coverage-matrix check reads the matrix file itself, so this pass
+  proves the edited TOOLS-005 rows still reconcile (26 shortcut rows, 139 toolbar rows against 139 verdicts,
+  974 Help topics, checks_exit=0) and the compile sweep (44 python files, 0 failures) is unaffected by docs
+stopped=the driver was killed in its RAM-wait loop at ~09:20Z, before any client or python leg re-ran;
+  foreign_pytest=1 was visible in that loop, so no heavy leg was started against another line's run
+authoritative_copies=the 09:01Z bindings for the client and python legs are still in their own transcripts
+  (tools005-merge3-client-legs.txt, tools005-merge3-client-tests.txt, tools005-merge3-python.txt), each with
+  bound_head/bound_tree and tracked_changes_inside_this_window; a post-commit artifact leg is recorded
+  separately as gates/tools005-postdocs-checks.txt

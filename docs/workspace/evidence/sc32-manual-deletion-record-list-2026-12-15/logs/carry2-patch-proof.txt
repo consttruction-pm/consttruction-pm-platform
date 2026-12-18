@@ -1,0 +1,44 @@
+paths, unit's own delta: 29 | delta against current main: 42
+added by the repair commits on top of the carry: 13
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/browser/prebuild-log.txt
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/browser/probe-log.txt
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/browser/projects-scenario-evidence-green.json
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/browser/s12-not-in-reflection-in-the-grid.png
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/browser/s12-source-after-the-removals.png
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/browser/s13-all-nodes-collapsed.png
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/browser/s14-print-preview.png
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/browser/watch-log.txt
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/logs/carry-patch-proof.txt
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/logs/final-gates-carried.txt
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/logs/gates-carried-harness.txt
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/logs/s12-identity-carried.txt
+   + docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/scripts/prove-s12-identity.py
+lost across the carry: 0
+patch text identical for both deltas: 23 of 29
+   DIFFERS apps/web/e2e/projects-scenario-e2e.mjs cc7cce042bd2 -> b826759a61ed | patch-id dd9458008bd9 -> dd9458008bd9 = edit survived
+   DIFFERS docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/scripts/sc32-bytescan.py 10d40a1a2ca8 -> 621b3ac18135 | patch-id f9208968084e -> 03921801bd7d = EDIT CHANGED
+   DIFFERS docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/scripts/sc32-census-delta.py c378e849732a -> cdea98eb68c6 | patch-id acbdb5ef3e5c -> 63354eba3fbc = EDIT CHANGED
+   DIFFERS docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/scripts/sc32-controls.py 5d01e752a751 -> 534393054e90 | patch-id 07e5877fe08b -> c7eedb8c4182 = EDIT CHANGED
+   DIFFERS docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/scripts/sc32-e2e-static.cjs dac1e6699c5f -> 6694ccda1fe6 | patch-id 864ab122f43c -> 619d31919693 = EDIT CHANGED
+   DIFFERS docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/scripts/sc32-final-gates.py da1da3fb7a2d -> d0700e487565 | patch-id 14fe4904bf6c -> ee23f02cc169 = EDIT CHANGED
+control: planted line changes the patch-id: dd9458008bd9 -> 6fbecad557cc True
+control: the unit's own probe additions still present against main: 42 of 42
+   lines main brought into the probe at this head: 461
+   attribution apps/web/e2e/projects-scenario-e2e.mjs -> main arrived underneath the edit; the edit itself is unchanged
+   attribution docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/scripts/sc32-bytescan.py -> repaired by this unit after the carry: 1 file changed, 3 insertions(+), 1 deletion(-)
+   attribution docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/scripts/sc32-census-delta.py -> repaired by this unit after the carry: 1 file changed, 3 insertions(+), 1 deletion(-)
+   attribution docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/scripts/sc32-controls.py -> repaired by this unit after the carry: 1 file changed, 5 insertions(+), 1 deletion(-)
+   attribution docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/scripts/sc32-e2e-static.cjs -> repaired by this unit after the carry: 1 file changed, 3 insertions(+), 1 deletion(-)
+   attribution docs/workspace/evidence/sc32-manual-deletion-record-list-2026-12-15/scripts/sc32-final-gates.py -> repaired by this unit after the carry: 1 file changed, 19 insertions(+), 9 deletions(-)
+control: the comparison was not vacuous, and every difference is attributed: True
+files changed, ins, del (unit's own): 29 files changed, 4013 insertions(+), 18 deletions(-)
+files changed, ins, del (against main): 42 files changed, 7490 insertions(+), 18 deletions(-)
+measured carry: 6e9c762d0 (main 9befc3418 -> fa6d97304) | branch tip compared: 6e9c762d0
+main's new content for this carry: 43 files changed, 3914 insertions(+), 72 deletions(-)
+commits main has beyond the previous carry's main: 3
+   main: fa6d97304 feat(ai-assistant): check_compliance over the Project Checker rule set (#2483)
+   main: d522c29ed register(schedule-check): row the witness that landed with no ledger entry (#2472)
+   main: fa4396d57 CB-36: the Dictionaries rail opens Help's two code dictionaries over the stored contract (#2482)
+this unit's own work after authoring (repairs + carries): 101 files changed, 16426 insertions(+), 163 deletions(-)
+commits on top of the second carry: 0
+VERDICT: CARRY PROVEN

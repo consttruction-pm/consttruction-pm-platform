@@ -446,6 +446,153 @@ class PostgresFieldOperationStore:
         return None if row is None else (row[0], row[1], row[2])
 
 
+class PostgresFieldOperationRepository:
+    """The canonical field-operation register on a Postgres deployment.
+
+    ``FieldOperationService`` talks to a five-method repository protocol and only
+    ``InMemoryFieldOperationRepository`` and ``SQLiteFieldOperationRepository``
+    implement it, so a deployed runtime could not compose the service at all and
+    ``field.log_event`` stayed out of its registry while preview and the stdio
+    connector answered it. This class serves the same service over the same two
+    relations the SQLite register uses, with the same keys, so a logged event
+    survives the process in the deployment as well.
+
+    ``__init__`` deliberately holds only the connection. On the production
+    runtime that object is the request-scoped proxy, so a statement issued while
+    ``get_runtime()`` is still building the WSGI app raises
+    ``REQUEST_CONNECTION_MISSING`` and takes every route down; the schema is
+    created by ``initialize()``, which migration step 60 calls, exactly as the
+    coaching and enterprise-task registers do.
+
+    ``PostgresFieldOperationStore`` above is the older P0 persistence path: it
+    mints its own project-revision counter and requires the idempotency key at
+    insert time, which the service's ``put``/``append_audit`` split cannot supply.
+    It is not this register and stays untouched by it.
+    """
+
+    _SCHEMA_LOCK = "cubi-field-operation-schema-v1"
+
+    def __init__(self, connection: FieldOperationConnection) -> None:
+        self.connection = connection
+
+    def initialize(self) -> None:
+        # Two instances booting against an empty schema can both reach
+        # ``CREATE TABLE IF NOT EXISTS`` and one receives a duplicate-object
+        # error, so the cold-start setup is serialized the way the enterprise-task
+        # register serializes its own.
+        self.connection.execute(
+            "SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))",
+            (self._SCHEMA_LOCK,),
+        )
+        self.connection.execute(
+            """CREATE TABLE IF NOT EXISTS field_operation (
+                tenant_id TEXT NOT NULL,
+                project_id TEXT NOT NULL,
+                operation_id TEXT NOT NULL,
+                revision BIGINT NOT NULL,
+                operation_type TEXT NOT NULL,
+                occurred_at TEXT NOT NULL,
+                actor_id TEXT NOT NULL,
+                payload_json TEXT NOT NULL,
+                location_ref TEXT,
+                PRIMARY KEY (tenant_id, project_id, operation_id)
+            )"""
+        )
+        self.connection.execute(
+            """CREATE TABLE IF NOT EXISTS field_operation_audit (
+                tenant_id TEXT NOT NULL,
+                project_id TEXT NOT NULL,
+                operation_id TEXT NOT NULL,
+                revision BIGINT NOT NULL,
+                actor_id TEXT NOT NULL,
+                idempotency_key TEXT NOT NULL,
+                fingerprint TEXT NOT NULL,
+                recorded_at TIMESTAMPTZ NOT NULL,
+                UNIQUE (tenant_id, project_id, idempotency_key)
+            )"""
+        )
+
+    def get(
+        self, tenant_id: str, project_id: str, operation_id: str
+    ) -> FieldOperation | None:
+        row = self.connection.execute(
+            "SELECT revision, operation_type, occurred_at, actor_id, payload_json, location_ref "
+            "FROM field_operation WHERE tenant_id=%s AND project_id=%s AND operation_id=%s",
+            (tenant_id, project_id, operation_id),
+        ).fetchone()
+        if row is None:
+            return None
+        return FieldOperation(
+            tenant_id=tenant_id,
+            project_id=project_id,
+            operation_id=operation_id,
+            revision=int(row[0]),
+            operation_type=FieldOperationType(str(row[1])),
+            occurred_at=str(row[2]),
+            actor_id=str(row[3]),
+            payload=json.loads(str(row[4])),
+            location_ref=row[5],
+        )
+
+    def put(self, operation: FieldOperation) -> None:
+        operation.validate()
+        self.connection.execute(
+            "INSERT INTO field_operation "
+            "(tenant_id, project_id, operation_id, revision, operation_type, occurred_at, "
+            " actor_id, payload_json, location_ref) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s) "
+            "ON CONFLICT(tenant_id, project_id, operation_id) DO UPDATE SET "
+            "revision=excluded.revision, operation_type=excluded.operation_type, "
+            "occurred_at=excluded.occurred_at, actor_id=excluded.actor_id, "
+            "payload_json=excluded.payload_json, location_ref=excluded.location_ref",
+            (
+                operation.tenant_id,
+                operation.project_id,
+                operation.operation_id,
+                operation.revision,
+                operation.operation_type.value,
+                operation.occurred_at,
+                operation.actor_id,
+                json.dumps(dict(operation.payload), sort_keys=True, separators=(",", ":")),
+                operation.location_ref,
+            ),
+        )
+
+    def append_audit(self, audit: FieldOperationAudit) -> None:
+        self.connection.execute(
+            "INSERT INTO field_operation_audit "
+            "(tenant_id, project_id, operation_id, revision, actor_id, idempotency_key, "
+            " fingerprint, recorded_at) VALUES (%s,%s,%s,%s,%s,%s,%s,now())",
+            (
+                audit.tenant_id,
+                audit.project_id,
+                audit.operation_id,
+                audit.revision,
+                audit.actor_id,
+                audit.idempotency_key,
+                audit.fingerprint,
+            ),
+        )
+
+    def get_idempotency(
+        self, tenant_id: str, project_id: str, key: str
+    ) -> FieldOperationAudit | None:
+        row = self.connection.execute(
+            "SELECT operation_id, revision, actor_id, idempotency_key, fingerprint "
+            "FROM field_operation_audit WHERE tenant_id=%s AND project_id=%s AND idempotency_key=%s",
+            (tenant_id, project_id, key),
+        ).fetchone()
+        if row is None:
+            return None
+        return FieldOperationAudit(
+            tenant_id, project_id, str(row[0]), int(row[1]), str(row[2]), str(row[3]), str(row[4])
+        )
+
+    def put_idempotency(self, audit: FieldOperationAudit) -> None:
+        # append_audit already stores the row the unique key guards; a second
+        # insert would violate it, so this stays the SQLite repository's no-op.
+        return None
+
+
 def _from_json(payload: str) -> FieldOperation:
     data = json.loads(payload)
     return FieldOperation(

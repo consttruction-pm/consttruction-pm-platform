@@ -1,0 +1,31 @@
+SC-33 CI census on the pushed head 6ef9645827e675165089e5fe36b35ce1dce14cd7, 2026-12-16T02:48:49Z.
+
+== 8 check-runs on this head
+  typecheck (apps/client-sync) completed/failure started=2026-12-16T02:48:07Z completed=2026-12-16T02:48:10Z details_run=49704615178
+  typecheck (apps/web)       completed/failure started=2026-12-16T02:48:07Z completed=2026-12-16T02:48:09Z details_run=49704615178
+  typecheck (apps/desktop)   completed/failure started=2026-12-16T02:48:07Z completed=2026-12-16T02:48:10Z details_run=49704615178
+  test (3.12)                completed/failure started=2026-12-16T02:48:07Z completed=2026-12-16T02:48:10Z details_run=49704615037
+  typecheck (apps/mobile)    completed/failure started=2026-12-16T02:48:07Z completed=2026-12-16T02:48:09Z details_run=49704615178
+  test (3.11)                completed/failure started=2026-12-16T02:48:07Z completed=2026-12-16T02:48:10Z details_run=49704615037
+  web                        completed/failure started=2026-12-16T02:48:07Z completed=2026-12-16T02:48:09Z details_run=49704615062
+  test (3.13)                completed/failure started=2026-12-16T02:48:07Z completed=2026-12-16T02:48:10Z details_run=49704615037
+
+== steps per job, read from each run's job list (not from the check-run id, which 404s)
+  run 49704615037 (ConstructionPM CI) | test (3.13)                | steps=0 | failure | started=2026-12-16T02:48:07Z completed=2026-12-16T02:48:10Z
+  run 49704615037 (ConstructionPM CI) | test (3.11)                | steps=0 | failure | started=2026-12-16T02:48:07Z completed=2026-12-16T02:48:10Z
+  run 49704615037 (ConstructionPM CI) | test (3.12)                | steps=0 | failure | started=2026-12-16T02:48:07Z completed=2026-12-16T02:48:10Z
+  run 49704615062 (ConstructionPM Web CI) | web                        | steps=0 | failure | started=2026-12-16T02:48:07Z completed=2026-12-16T02:48:09Z
+  run 49704615178 (Client Typecheck) | typecheck (apps/mobile)    | steps=0 | failure | started=2026-12-16T02:48:07Z completed=2026-12-16T02:48:09Z
+  run 49704615178 (Client Typecheck) | typecheck (apps/desktop)   | steps=0 | failure | started=2026-12-16T02:48:07Z completed=2026-12-16T02:48:10Z
+  run 49704615178 (Client Typecheck) | typecheck (apps/web)       | steps=0 | failure | started=2026-12-16T02:48:07Z completed=2026-12-16T02:48:09Z
+  run 49704615178 (Client Typecheck) | typecheck (apps/client-sync) | steps=0 | failure | started=2026-12-16T02:48:07Z completed=2026-12-16T02:48:10Z
+
+== so: 8 jobs with zero steps, 0 with steps. A job with no steps ran no command of this branch,
+   which is why the bucket is infrastructure rather than a verdict about the code. This is the same
+   shape `ci-head-05907a3c9.txt` in this bundle measured on the head before the guard work; the
+   instrument is committed as `scripts/ci-census-sc33.py` so the next head reads it the same way.
+
+== commit statuses (a separate API from check-runs; the Vercel refusal appears only here)
+  Vercel – cubi-web-preview: failure — Cannot deploy from a private GitHub organization repository on the Hobby plan
+
+== CENSUS rc=0 jobs_zero_steps=8 jobs_with_steps=0

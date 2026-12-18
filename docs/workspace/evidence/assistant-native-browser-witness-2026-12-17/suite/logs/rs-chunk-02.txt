@@ -1,0 +1,69 @@
+ssssssssssssssssssssssssssssssssssssss......................ssssssssssss [ 85%]
+ssssssssssss                                                             [100%]
+=========================== short test summary info ===========================
+SKIPPED [1] tests\integration\test_report_postgres_live.py:24: CONSTRUCTION_PM_POSTGRES_DSN or P6_TEST_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_storage_reconciliation_postgres_live.py:15: CONSTRUCTION_PM_POSTGRES_DSN or P6_TEST_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_tracking_postgres_live.py:12: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_production_exchange_postgres_live.py:166: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_production_exchange_postgres_live.py:183: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_production_field_registry_seed_postgres_live.py:175: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_production_field_registry_seed_postgres_live.py:192: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_production_financial_periods_postgres_live.py:164: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_production_financial_periods_postgres_live.py:210: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_production_financial_periods_postgres_live.py:279: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_production_financial_periods_postgres_live.py:354: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_production_financial_periods_postgres_live.py:456: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_production_login_postgres_live.py:203: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_production_login_postgres_live.py:213: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_production_login_postgres_live.py:223: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_production_login_postgres_live.py:233: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_production_login_postgres_live.py:322: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_production_login_postgres_live.py:362: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_production_login_postgres_live.py:392: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_production_login_postgres_live.py:410: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_production_login_postgres_live.py:453: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_production_login_postgres_live.py:471: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_production_login_postgres_live.py:484: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_production_login_postgres_live.py:505: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_production_login_postgres_live.py:594: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_production_p6_mutation_routes_postgres_live.py:171: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_production_p6_mutation_routes_postgres_live.py:187: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_production_p6_mutation_routes_postgres_live.py:205: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_project_status_postgres_live.py:45: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_project_status_postgres_live.py:106: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_project_status_postgres_live.py:170: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_project_status_postgres_live.py:223: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_project_status_postgres_live.py:287: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_project_status_postgres_live.py:319: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_scenario_merge_postgres_live.py:113: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_scenario_merge_postgres_live.py:169: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_scenario_merge_postgres_live.py:247: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_wbs_master_postgres_live.py:27: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_wbs_master_postgres_live.py:88: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_wbs_master_postgres_live.py:183: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\integration\test_wbs_master_postgres_live.py:253: CONSTRUCTION_PM_POSTGRES_DSN is not configured
+SKIPPED [1] tests\knowledge\test_postgres_parity.py:112: KNOWLEDGE_TEST_POSTGRES_DSN is not configured
+SKIPPED [1] tests\knowledge\test_postgres_parity.py:146: KNOWLEDGE_TEST_POSTGRES_DSN is not configured
+SKIPPED [1] tests\knowledge\test_postgres_parity.py:168: KNOWLEDGE_TEST_POSTGRES_DSN is not configured
+SKIPPED [1] tests\knowledge\test_postgres_store.py:127: KNOWLEDGE_TEST_POSTGRES_DSN is not configured
+SKIPPED [1] tests\knowledge\test_postgres_store.py:155: KNOWLEDGE_TEST_POSTGRES_DSN is not configured
+SKIPPED [1] tests\knowledge\test_postgres_store.py:192: KNOWLEDGE_TEST_POSTGRES_DSN is not configured
+SKIPPED [1] tests\knowledge\test_postgres_store.py:225: KNOWLEDGE_TEST_POSTGRES_DSN is not configured
+SKIPPED [1] tests\knowledge\test_postgres_store.py:263: KNOWLEDGE_TEST_POSTGRES_DSN is not configured
+SKIPPED [1] tests\knowledge\test_postgres_store.py:291: KNOWLEDGE_TEST_POSTGRES_DSN is not configured
+SKIPPED [1] tests\knowledge\test_postgres_store.py:327: KNOWLEDGE_TEST_POSTGRES_DSN is not configured
+SKIPPED [1] tests\knowledge\test_postgres_store.py:336: KNOWLEDGE_TEST_POSTGRES_DSN is not configured
+SKIPPED [1] tests\knowledge\test_postgres_store.py:359: KNOWLEDGE_TEST_POSTGRES_DSN is not configured
+SKIPPED [1] tests\knowledge\test_postgres_store.py:367: KNOWLEDGE_TEST_POSTGRES_DSN is not configured
+SKIPPED [1] tests\knowledge\test_postgres_store.py:390: KNOWLEDGE_TEST_POSTGRES_DSN is not configured
+SKIPPED [1] tests\knowledge\test_postgres_store.py:418: KNOWLEDGE_TEST_POSTGRES_DSN is not configured
+SKIPPED [1] tests\knowledge\test_postgres_store.py:464: KNOWLEDGE_TEST_POSTGRES_DSN is not configured
+SKIPPED [1] tests\knowledge\test_postgres_store.py:487: KNOWLEDGE_TEST_POSTGRES_DSN is not configured
+SKIPPED [1] tests\knowledge\test_postgres_store.py:514: KNOWLEDGE_TEST_POSTGRES_DSN is not configured
+SKIPPED [1] tests\knowledge\test_postgres_store.py:564: KNOWLEDGE_TEST_POSTGRES_DSN is not configured
+SKIPPED [1] tests\knowledge\test_postgres_store.py:597: KNOWLEDGE_TEST_POSTGRES_DSN is not configured
+SKIPPED [1] tests\knowledge\test_postgres_store.py:623: KNOWLEDGE_TEST_POSTGRES_DSN is not configured
+SKIPPED [1] tests\knowledge\test_postgres_store.py:660: KNOWLEDGE_TEST_POSTGRES_DSN is not configured
+SKIPPED [1] tests\knowledge\test_postgres_store.py:675: KNOWLEDGE_TEST_POSTGRES_DSN is not configured
+SKIPPED [1] tests\knowledge\test_translation_lifecycle_postgres.py:85: KNOWLEDGE_TEST_POSTGRES_DSN is not configured
+22 passed, 65 skipped in 47.03s

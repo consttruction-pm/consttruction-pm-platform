@@ -12,6 +12,14 @@ import {
   renderBaselineUpdateDialog,
   renderBaselineHistoryDialog,
 } from "./baseline-dialogs.js";
+import {
+  assignBaselineRole,
+  BASELINE_ASSIGNMENT_API_VERSION,
+  BASELINE_CURRENT_PROJECT_VALUE,
+  BASELINE_CURRENT_SOURCE_ROLES,
+  baselineAssignInput,
+  baselineAssignRefusal,
+} from "./baseline-maintain.js";
 import type { BaselineSummary, BaselineRoleHistory } from "./baseline-maintain.js";
 import type { BaselineRecord } from "./workspace-cost.js";
 
@@ -24,6 +32,7 @@ const SUMMARY: BaselineSummary = {
     PROJECT: null,
     PRIMARY: {
       role: "PRIMARY",
+      sourceKind: "BASELINE",
       baselineId: "BL-1",
       name: "Primary baseline",
       baselineType: "PRIMARY",
@@ -323,18 +332,22 @@ test("history dialog renders history entries", () => {
     history: [
       {
         role: "PRIMARY",
+        sourceKind: "BASELINE",
         baselineId: "BL-1",
         assignedAt: "2026-10-01T00:00:00Z",
         assignedBy: "user-1",
         previousBaselineId: null,
+        previousSourceKind: null,
         action: "ASSIGN",
       },
       {
         role: "PRIMARY",
+        sourceKind: "BASELINE",
         baselineId: "BL-2",
         assignedAt: "2026-10-02T00:00:00Z",
         assignedBy: "user-2",
         previousBaselineId: "BL-1",
+        previousSourceKind: "BASELINE",
         action: "REASSIGN",
       },
     ],
@@ -386,4 +399,252 @@ test("history load handles API error", async () => {
   const result = await handleBaselineHistoryLoad(transport, CONTEXT, state, "PRIMARY");
   assert.equal(result.error, "ROLE_NOT_FOUND");
   assert.equal(result.history, null);
+});
+
+/**
+ * Ch. 11 printed p. 11 of 31 gives the Project Baseline field a second answer — "select the current
+ * project" — and the register enforces both halves of it: only the PROJECT slot takes that answer
+ * (`BASELINE_CURRENT_SOURCE_ROLE_NOT_ALLOWED`) and it carries no snapshot id
+ * (`BASELINE_CURRENT_SOURCE_BASELINE_FORBIDDEN`). The fixtures below are verbatim
+ * `P6BaselineRoleAssignment.to_payload()`, which has no name, no baseline_type and no action column.
+ */
+const PROJECT_LIVE: BaselineSummary = {
+  ...SUMMARY,
+  roles: {
+    ...SUMMARY.roles,
+    PROJECT: {
+      role: "PROJECT",
+      sourceKind: "CURRENT_PROJECT",
+      baselineId: null,
+      name: null,
+      baselineType: null,
+      assignedAt: "2026-11-20T10:15:00Z",
+      assignedBy: "user-2",
+    },
+  },
+};
+
+/** A stored slot whose baseline row left the dictionary: the summary still reports the assignment. */
+const PROJECT_STALE: BaselineSummary = {
+  ...SUMMARY,
+  roles: {
+    ...SUMMARY.roles,
+    PROJECT: {
+      role: "PROJECT",
+      sourceKind: "BASELINE",
+      baselineId: "BL-9",
+      name: null,
+      baselineType: null,
+      assignedAt: "2026-11-01T08:00:00Z",
+      assignedBy: "user-1",
+    },
+  },
+};
+
+test("the current project is offered on the Project Baseline slot and on no comparison role", () => {
+  assert.deepEqual([...BASELINE_CURRENT_SOURCE_ROLES], ["PROJECT"]);
+  const project = renderBaselineAssignDialog(
+    "en",
+    { ...createBaselineAssignDialogState(), open: true, role: "PROJECT" },
+    SUMMARY,
+    BASELINES
+  );
+  assert.match(project, /value="__current_project__"[^>]*>Current Project</);
+  assert.match(project, /<span>Select baseline, or the current project<\/span>/);
+  for (const role of ["PRIMARY", "SECONDARY", "TERTIARY"] as const) {
+    const html = renderBaselineAssignDialog(
+      "en",
+      { ...createBaselineAssignDialogState(), open: true, role },
+      SUMMARY,
+      BASELINES
+    );
+    assert.equal(html.includes(BASELINE_CURRENT_PROJECT_VALUE), false);
+    assert.match(html, /<span>Select baseline<\/span>/);
+  }
+  // The sentinel round-trips through the select's selected state like any snapshot id.
+  const picked = renderBaselineAssignDialog(
+    "en",
+    { ...createBaselineAssignDialogState(), open: true, role: "PROJECT", selectedBaselineId: BASELINE_CURRENT_PROJECT_VALUE },
+    SUMMARY,
+    BASELINES
+  );
+  assert.match(picked, /value="__current_project__" selected>Current Project</);
+  const fa = renderBaselineAssignDialog(
+    "fa",
+    { ...createBaselineAssignDialogState(), open: true, role: "PROJECT" },
+    SUMMARY,
+    BASELINES
+  );
+  assert.match(fa, /value="__current_project__"[^>]*>پروژهٔ فعلی</);
+  assert.match(fa, /مبنا را انتخاب کنید، یا پروژهٔ فعلی را/);
+});
+
+test("the replace warning names the slot instead of printing the nulls the register sends", () => {
+  const live = renderBaselineAssignDialog(
+    "en",
+    { ...createBaselineAssignDialogState(), open: true, role: "PROJECT", selectedBaselineId: "BL-1" },
+    PROJECT_LIVE,
+    BASELINES
+  );
+  assert.match(live, /This will replace the current Project Baseline: Current Project</);
+  assert.equal(live.includes("null"), false);
+  const stale = renderBaselineAssignDialog(
+    "en",
+    { ...createBaselineAssignDialogState(), open: true, role: "PROJECT", selectedBaselineId: "BL-1" },
+    PROJECT_STALE,
+    BASELINES
+  );
+  assert.match(stale, /This will replace the current Project Baseline: BL-9 — Baseline not in the dictionary</);
+  const snapshot = renderBaselineAssignDialog(
+    "en",
+    { ...createBaselineAssignDialogState(), open: true, role: "PRIMARY", selectedBaselineId: "BL-2" },
+    SUMMARY,
+    BASELINES
+  );
+  assert.match(snapshot, /This will replace the current Primary Baseline: BL-1 — Primary baseline</);
+  const faLive = renderBaselineAssignDialog(
+    "fa",
+    { ...createBaselineAssignDialogState(), open: true, role: "PROJECT", selectedBaselineId: "BL-1" },
+    PROJECT_LIVE,
+    BASELINES
+  );
+  assert.match(faLive, /این جایگزین مبنای پروژه فعلی خواهد شد: پروژهٔ فعلی</);
+});
+
+test("one select value becomes the input the route expects", () => {
+  assert.deepEqual(baselineAssignInput("PROJECT", BASELINE_CURRENT_PROJECT_VALUE, 7, true), {
+    role: "PROJECT",
+    baselineId: null,
+    expectedRevision: 7,
+    replace: true,
+    sourceKind: "CURRENT_PROJECT",
+  });
+  assert.deepEqual(baselineAssignInput("PROJECT", "BL-1", 7, false), {
+    role: "PROJECT",
+    baselineId: "BL-1",
+    expectedRevision: 7,
+    replace: false,
+  });
+  assert.equal(baselineAssignRefusal(baselineAssignInput("PROJECT", BASELINE_CURRENT_PROJECT_VALUE, 7, false)), null);
+  assert.equal(baselineAssignRefusal({ role: "SECONDARY", baselineId: null, expectedRevision: 7, replace: false, sourceKind: "CURRENT_PROJECT" }), "BASELINE_CURRENT_SOURCE_ROLE_NOT_ALLOWED");
+  assert.equal(baselineAssignRefusal({ role: "PROJECT", baselineId: "BL-1", expectedRevision: 7, replace: false, sourceKind: "CURRENT_PROJECT" }), "BASELINE_CURRENT_SOURCE_BASELINE_FORBIDDEN");
+  assert.equal(baselineAssignRefusal({ role: "PRIMARY", baselineId: "   ", expectedRevision: 7, replace: false }), "INVALID_BASELINE_ID");
+});
+
+test("the live-project choice posts to the role-addressed route with no snapshot", async () => {
+  const transport = new FakeTransport();
+  transport.responses.push({
+    ok: true,
+    data: {
+      // `to_payload()` verbatim: the stored row, with neither a name nor a baseline_type key.
+      assignment: {
+        role: "PROJECT",
+        source_kind: "CURRENT_PROJECT",
+        baseline_id: null,
+        assigned_at: "2026-11-20T10:15:00Z",
+        assigned_by: "user-2",
+        previous_baseline_id: "BL-1",
+        previous_source_kind: "BASELINE",
+      },
+    },
+  });
+  const state = { ...createBaselineAssignDialogState(), open: true, role: "PROJECT" as const, selectedBaselineId: BASELINE_CURRENT_PROJECT_VALUE };
+  const result = await handleBaselineAssignAction(transport, CONTEXT, state, SUMMARY, "assign", BASELINE_CURRENT_PROJECT_VALUE);
+  assert.equal(result.success, true);
+  assert.equal(result.busy, false);
+  assert.equal(transport.calls.length, 1);
+  assert.equal(transport.calls[0]?.path, "/api/projects/project-1/p6/baselines/roles/PROJECT/assign");
+  assert.deepEqual(transport.calls[0]?.request, {
+    contract_version: BASELINE_ASSIGNMENT_API_VERSION,
+    source_kind: "CURRENT_PROJECT",
+    expected_revision: 7,
+    replace: false,
+  });
+});
+
+test("the boundary refuses an impossible assign before it reaches the network", async () => {
+  const transport = new FakeTransport();
+  const state = { ...createBaselineAssignDialogState(), open: true, role: "SECONDARY" as const, selectedBaselineId: BASELINE_CURRENT_PROJECT_VALUE };
+  const result = await handleBaselineAssignAction(transport, CONTEXT, state, SUMMARY, "assign", BASELINE_CURRENT_PROJECT_VALUE);
+  assert.equal(result.success, false);
+  assert.equal(result.error, "BASELINE_CURRENT_SOURCE_ROLE_NOT_ALLOWED");
+  assert.equal(transport.calls.length, 0);
+
+  const blank = await assignBaselineRole(transport, CONTEXT, { role: "PRIMARY", baselineId: "", expectedRevision: 7, replace: false });
+  assert.equal(blank.ok, false);
+  assert.equal(transport.calls.length, 0);
+
+  const both = await assignBaselineRole(transport, CONTEXT, {
+    role: "PROJECT",
+    baselineId: "BL-1",
+    expectedRevision: 7,
+    replace: true,
+    sourceKind: "CURRENT_PROJECT",
+  });
+  assert.equal(both.ok, false);
+  assert.equal(transport.calls.length, 0);
+});
+
+test("history rows read the register's own columns, including a slot with no verb and no id", async () => {
+  const transport = new FakeTransport();
+  transport.responses.push({
+    ok: true,
+    data: {
+      kind: "p6_baseline_role_history",
+      scope: { tenant_id: "t1", project_id: "project-1", project_revision: 7 },
+      role: "PROJECT",
+      history: [
+        {
+          role: "PROJECT",
+          source_kind: "CURRENT_PROJECT",
+          baseline_id: null,
+          assigned_at: "2026-11-20T10:15:00Z",
+          assigned_by: "user-2",
+          previous_baseline_id: "BL-1",
+          previous_source_kind: "BASELINE",
+        },
+        {
+          role: "PROJECT",
+          source_kind: "BASELINE",
+          baseline_id: "BL-1",
+          assigned_at: "2026-10-01T00:00:00Z",
+          assigned_by: "user-1",
+          previous_baseline_id: null,
+          previous_source_kind: null,
+        },
+      ],
+    },
+  });
+  const result = await handleBaselineHistoryLoad(transport, CONTEXT, createBaselineHistoryDialogState(), "PROJECT");
+  assert.equal(result.history?.history.length, 2);
+  assert.deepEqual(result.history?.history[0], {
+    role: "PROJECT",
+    sourceKind: "CURRENT_PROJECT",
+    baselineId: null,
+    assignedAt: "2026-11-20T10:15:00Z",
+    assignedBy: "user-2",
+    previousBaselineId: "BL-1",
+    previousSourceKind: "BASELINE",
+    action: null,
+  });
+  assert.equal(result.history?.history[1].action, null);
+
+  const history = result.history!;
+  const html = renderBaselineHistoryDialog(
+    "en",
+    { ...createBaselineHistoryDialogState(), open: true, role: "PROJECT", history }
+  );
+  assert.match(html, /<td>Current Project<\/td>/);
+  assert.match(html, /<td>Reassigned<\/td>/);
+  assert.match(html, /<td>Assigned<\/td>/);
+  assert.match(html, /<td>BL-1<\/td>/);
+  assert.equal(html.includes("null"), false);
+
+  const fa = renderBaselineHistoryDialog(
+    "fa",
+    { ...createBaselineHistoryDialogState(), open: true, role: "PROJECT", history }
+  );
+  assert.match(fa, /<td>پروژهٔ فعلی<\/td>/);
+  assert.match(fa, /<td>جایگزینی مبنا<\/td>/);
+  assert.match(fa, /<td>انتساب<\/td>/);
 });

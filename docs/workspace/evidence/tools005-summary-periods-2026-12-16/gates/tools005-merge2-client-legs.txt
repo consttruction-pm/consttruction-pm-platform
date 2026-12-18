@@ -1,0 +1,71 @@
+=== leg 1 typecheck (tsc --noEmit) ===
+TYPECHECK_EXIT=0
+=== leg 2 tsconfig.test.json ===
+TESTTSC_EXIT=0
+=== leg 3 tsconfig.build.json ===
+BUILDTSC_EXIT=0
+=== leg 4 bundle ===
+
+  dist\web\src\main.bundle.js                         5.3mb
+  dist\web\src\global-assistant-launcher.bundle.js  580.8kb
+  dist\web\src\ai-workbench-entry.bundle.js         545.0kb
+  dist\web\src\landing-entry.bundle.js              502.9kb
+  dist\web\src\enterprise-entry.bundle.js           488.7kb
+
+Done in 12967ms
+ESBUILD_EXIT=0
+35517a1ced3ede9aeab98e8fd35c655270f4e07acbe9897c5894ce22ba6b0c78 *dist/web/src/main.bundle.js
+5595687 bytes
+=== leg 5 preview-server tests ===
+✔ preview resolver serves the main HTML entry (5.5431ms)
+✔ preview resolver serves the application shell at /app (3.589ms)
+✔ preview resolver strips query strings (3.2803ms)
+✔ preview resolver maps the checkout module into the built web output (1.2572ms)
+✔ preview resolver maps built web output under /dist (1.2094ms)
+✔ preview resolver maps built client-sync output explicitly (1.1342ms)
+✔ preview resolver rejects path traversal outside the preview roots (0.528ms)
+✔ preview resolver serves public marketing pages with and without trailing slash (7.9224ms)
+✔ preview resolver serves the canonical assistant avatar from the public asset root (1.7539ms)
+✔ preview resolver serves the Persian language routes as real documents (12.5222ms)
+✔ the language twins describe themselves and link to each other (30.8345ms)
+✔ every public page and the workspace shell load the shared floating assistant (33.4318ms)
+✔ preview resolver maps the floating assistant module to the compiled Web output (0.9268ms)
+✔ the Enterprise routes resolve to the Enterprise document, never the Engineering shell (4.5313ms)
+✔ the authenticated workspace shell loads the workspace bundle directly (2.1726ms)
+✔ the personal workbench resolves to the authenticated application shell (1.7ms)
+ℹ tests 16
+ℹ suites 0
+ℹ pass 16
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1695.987
+PREVIEWTEST_EXIT=0
+=== leg 6 harness selector tests ===
+✔ the login harness only selects ids the served tree defines (2.7692ms)
+✔ the renamed sign-in control is really gone from the tree (1.54ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3923.5274
+HARNESS_EXIT=0
+legs_done=0
+
+=== attribution ===
+leg_window_utc=2026-12-16T00:36:15.410Z .. 2026-12-16T00:41:00.000Z
+leg_end_source=tools005-merge2-client-legs.txt.done mtime (written by the runner at leg end)
+attribution_appended_utc=2026-12-16T07:42:01.805Z (this line only; it does not alter the leg)
+bound_head=71def6ad2
+bound_head_full=71def6ad2f668a8213a1d09eac9d820c9e28741d
+bound_tree=c4e3236c00e2eb973a45b4bfbf01a0c51a560771
+head_committed_at=2026-12-16T04:02:22+03:30
+head_reflog_newest_entry=71def6ad2 HEAD@{2026-12-16 04:02:22 +0330}: commit (merge): TOOLS-005: merge main (TOOLS-003 Tools > Launch Ap
+head_reflog_entries_after_this_commit=0
+tracked_files_differing_from_HEAD_at_bind=docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md, docs/workspace/evidence/tools005-summary-periods-2026-12-16/summary.md
+tracked_changes_inside_this_window=none
+window_delta=none; the leg ran on exactly the bound tree

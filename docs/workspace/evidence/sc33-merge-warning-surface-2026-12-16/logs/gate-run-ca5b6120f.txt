@@ -1,0 +1,42 @@
+SC-33: the pre-commit gate over the staged follow-up set that carries this round's records and tools.
+Head ca5b6120f | worktree dirty lines 14 | 2026-12-17T21:16:20Z | Python 3.13.9 | checkout C:\Users\SAAM FF\AppData\Local\cubi-gates\sc33-ci-fix\wt.
+Ran: C:/Users/SAAM FF/Documents/cubi-ci-tools/Python313/python.exe -X utf8 gate-followup.py --wt C:/Users/SAAM FF/AppData/Local/cubi-gates/sc33-ci-fix/wt --bundle docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16 --staged
+Everything below this line is the instrument's own stdout, copied byte for byte; exit code 0.
+
+SC-33 follow-up gate, 2026-12-17T21:16:17Z
+== 1. scope
+  tracked files under review: 14 | inside the unit folder 14 | outside 0 | paths named but no longer on disk 0
+== 2/3. bytes and compile
+  docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/ci-green-ca5b6120f.txt               3625 B | clean
+  docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/ci-repair-2026-12-17.md             22520 B | clean
+  docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/logs/instrument-gate-selftest.txt    2994 B | clean
+  docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/logs/instrument-park-selftest.txt    2694 B | clean
+  docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/logs/watch-ci-ca5b6120f.txt          3408 B | clean
+  docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/logs/watch-tool-identity.txt         7560 B | clean
+  docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/scripts/check-arm-identity.py        6217 B | clean
+  docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/scripts/gate-followup-selftest.py    9792 B | clean
+  docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/scripts/gate-followup.py            12955 B | clean
+  docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/scripts/park-instrument-selftest.py   6615 B | clean
+  docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/scripts/park-instrument.py           7407 B | clean
+  docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/scripts/record-arm-identity.py       8847 B | clean
+  docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/scripts/watch-ci-pinned-d35871649.py   4087 B | clean
+  docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/scripts/watch-ci.py                 13159 B | clean
+== 4. provenance
+  docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/ci-green-ca5b6120f.txt             header head ca5b6120f | filename shas ca5b6120f
+  docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/logs/instrument-gate-selftest.txt  header head ca5b6120f | filename shas -
+  docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/logs/instrument-park-selftest.txt  header head ca5b6120f | filename shas -
+  docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/logs/watch-ci-ca5b6120f.txt        header head ca5b6120f | filename shas ca5b6120f
+  docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/logs/watch-tool-identity.txt       header head ca5b6120f | filename shas -
+== 5. every number the write-up quotes must be in the record it cites
+  claims checked 40 | absent from their record 0
+  lane path (outside the repo, exists): sc33-witness-build/sc33-prebuild.log -> C:\Users\SAAM FF\AppData\Local\cubi-gates\sc33-witness-build/sc33-prebuild.log
+  files the write-up names: 39 | unresolvable: none
+== shipped-tool digests (the write-up names these digests, so the gate hashes the files it ships)
+  scripts/arm-sc33.ps1                       sha 61e863e605ba | as the write-up says
+  scripts/arm-sc33-prefix-d35871649.ps1      sha ea5df3a223ac | as the write-up says
+  scripts/watch-ci.py                        sha b4da11cec5e7 | as the write-up says
+  scripts/watch-ci-pinned-d35871649.py       sha 9ce9902dd173 | as the write-up says
+  the artifact equals d35871649's committed arm-sc33.ps1: True
+files gated 14 | problems 0
+VERDICT: STAGED FILES CLEAN
+

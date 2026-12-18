@@ -4,22 +4,33 @@ import { test } from "node:test";
 import type { ApiResult, ApiTransport, ProjectContext } from "./client.js";
 
 import {
+  SUMMARIZE_BASELINE_NOTE_TEXT,
   SUMMARIZE_CONTRACT,
   buildSummarizeRunBody,
   defaultSummarizeDraft,
   defaultSummarizeState,
   loadSummarizeCatalogue,
+  parseSummarizeBaselineField,
   parseSummarizeCatalogue,
+  parseSummarizePeriodsView,
   parseSummarizeRunResult,
   readSummarizeAction,
   readSummarizeForm,
   runSummarize,
+  summarizeBaselineFieldText,
+  summarizeBaselineNotes,
+  summarizeBaselineOutcome,
+  summarizeBaselineSourceText,
   summarizeDraftIssues,
   summarizeLastRunOn,
   summarizeNodeRows,
+  summarizePeriodNotes,
+  summarizePeriodOutcome,
   summarizeScopeOfCommand,
   type SummarizeCatalogue,
 } from "./workspace-summarize.js";
+import { summarizeDialogMarkup, type DialogOptions } from "./workspace-dialogs.js";
+import { DEFAULT_PRESENTATION } from "./workspace-presentation.js";
 
 /**
  * Fixtures are the two `p6-summarize.v1` answers verbatim:
@@ -61,6 +72,92 @@ const emptyStoredRow = {
   summarized_at: "2026-10-01T08:00:00+00:00",
 };
 
+/**
+ * The section `build_summarize_catalogue` publishes (summarize.py:814-823): the stored marks from
+ * `SummarizePeriods.as_dict()`, the modes those marks imply, and the two server-side constants
+ * `SUMMARIZE_PERIOD_LABELS` and `SUMMARIZE_PERIOD_INCREMENTS` (p6_summarize_periods.py:94-103) that
+ * let the dialog print ch. 14 printed p. 108's own words instead of a client copy.
+ */
+const periodsSection = {
+  by_calendar: true,
+  by_financial_period: false,
+  wbs_interval: "month",
+  resource_interval: "week",
+  modes: ["calendar"],
+  labels: {
+    by_calendar: "By calendar",
+    wbs_interval: "WBS Level",
+    resource_interval: "Resource/Role Assignment Level",
+    by_financial_period: "By financial period",
+  },
+  intervals: ["day", "week", "month", "year"],
+  read: true,
+};
+
+/**
+ * Two `project_summary_periods` rows as `list_periods` answers them (summarize_persistence.py:710-732):
+ * a calendar row keyed by the ISO date its bucket starts on, and a financial row whose width belongs
+ * to the Financial Periods dictionary, so its `interval` is null and its key is a period id.
+ */
+const spreadAnswer = [
+  {
+    mode: "calendar",
+    subject_kind: "wbs",
+    subject_id: "W-2",
+    period_key: "2026-10-01",
+    interval: "month",
+    period_start: "2026-10-01",
+    period_end: "2026-10-31",
+    metric: "units",
+    value: "16",
+    currency: "USD",
+    summarized_at: "2026-11-20T10:15:00+00:00",
+  },
+  {
+    mode: "financial",
+    subject_kind: "resource",
+    subject_id: "R-7",
+    period_key: "FP-2026-11",
+    interval: null,
+    period_start: "2026-11-01",
+    period_end: "2026-11-30",
+    metric: "cost",
+    value: null,
+    currency: null,
+    summarized_at: "2026-11-20T10:15:00+00:00",
+  },
+];
+
+/**
+ * One `project_baseline_rollup` row, as `summarize_persistence.list_baseline_rows` answers it: the
+ * node's baseline window, the money the source held as text, and the two provenance columns
+ * `bind_baseline_rows` writes so a snapshot roll and a live-project roll stay distinguishable.
+ */
+const baselineStoredRow = {
+  wbs_id: "W-2",
+  level: 2,
+  baseline_activity_count: 2,
+  baseline_planned_start: "2026-09-01",
+  baseline_planned_finish: "2026-09-20",
+  baseline_budgeted_cost: "1200.50",
+  currency: "USD",
+  currency_mixed: false,
+  source_kind: "BASELINE",
+  source_id: "BL-2026-06",
+  summarized_at: "2026-10-01T08:00:00+00:00",
+};
+
+/**
+ * The same node rolled from the live project: `_publish_baseline` stamps it with the run's instant and
+ * the slot has no snapshot to name, so `source_id` stays null.
+ */
+const baselineRow = {
+  ...baselineStoredRow,
+  source_kind: "CURRENT_PROJECT",
+  source_id: null,
+  summarized_at: "2026-11-20T10:15:00+00:00",
+};
+
 const catalogueAnswer = {
   contract_version: SUMMARIZE_CONTRACT,
   kind: "summarize_catalogue",
@@ -77,6 +174,7 @@ const catalogueAnswer = {
     },
   ],
   store_available: true,
+  summarize_periods: periodsSection,
   project: {
     project_id: "P-1",
     summarize_to_wbs_level: 3,
@@ -90,6 +188,19 @@ const catalogueAnswer = {
     { wbs_id: "W-4", code: "1.3", name: "Backfill", level: 3 },
   ],
   rollup: [storedRow, emptyStoredRow],
+  spreads: spreadAnswer,
+  spreads_truncated: false,
+  // `_baseline_field_block` (summarize.py) states the field as the register holds it, and
+  // `baseline_rollup` is one `project_baseline_rollup` row: the columns
+  // `summarize_persistence.list_baseline_rows` selects, with money and dates as stored text.
+  project_baseline: {
+    read: true,
+    kind: "BASELINE",
+    baseline_id: "BL-2026-06",
+    assigned_at: "2026-10-01T08:00:00+00:00",
+    sources: ["BASELINE", "CURRENT_PROJECT"],
+  },
+  baseline_rollup: [baselineStoredRow],
   projects: [
     { project_id: "P-1", name: "River Crossing" },
     { project_id: "P-2", name: "Depot Refit" },
@@ -115,13 +226,37 @@ const runAnswer = {
       summarized_at: "2026-11-20T10:15:00+00:00",
       record_revision: 8,
       summarize_to_wbs_level: 3,
+      // summarize.py:700-705 publishes these six beside the rollup for every project it rolled.
+      // The marks above are calendar-only and the register already held a calendar spread, so the
+      // honest note list is empty; the failure row below is the server's early return, which
+      // carries only project_id, name and error.
+      spreads_written: 6,
+      summarize_periods_read: true,
+      period_modes_selected: ["calendar"],
+      period_modes_applied: ["calendar"],
+      period_modes_replaced: ["calendar"],
+      period_notes: [],
       rollup: [storedRow],
+      // The same click's baseline half (summarize.py's per-project result). This project's field held
+      // the live-project choice, so the source id is null and the note list is empty.
+      baseline_read: true,
+      baseline_source_kind: "CURRENT_PROJECT",
+      baseline_source_id: null,
+      baseline_rows_written: 3,
+      baseline_notes: [],
+      baseline_rollup: [baselineRow],
     },
     { project_id: "P-2", name: "Depot Refit", error: "SUMMARIZE_REVISION_CONFLICT" },
   ],
   projects_run: 1,
   projects_failed: 1,
   rows_written: 3,
+  // `_handle_summarize`'s four baseline aggregates, beside the spread half's own totals: P-2's early
+  // return carries no baseline keys, so only P-1 contributes to each of them.
+  baseline_rows_written: 3,
+  baseline_read: true,
+  baseline_source_kinds: ["CURRENT_PROJECT"],
+  baseline_notes: [],
   errors: [{ project_id: "P-2", code: "SUMMARIZE_REVISION_CONFLICT" }],
 };
 
@@ -369,3 +504,715 @@ test("the catalogue and the run share one route and surface the server's codes",
   const conflicted = fakeTransport([{ ok: false, error: { code: "SUMMARIZE_REVISION_CONFLICT", retryable: false, message_key: "error.request.invalid", available_actions: [] } }]);
   await assert.rejects(() => runSummarize(conflicted.transport, context, body, "key-2"), /SUMMARIZE_REVISION_CONFLICT/);
 });
+
+/**
+ * The 'Select summarization periods' section, seen from Tools > Summarize. Ch. 11 printed pp. 9-10
+ * of 31 make the two marks the cause of what a run stores, and ch. 14 printed p. 108 of 187 defines
+ * the four fields, so the dialog has to distinguish marks the administrator set from a row the
+ * deployment could not read from a deployment with no section at all - each is a different run.
+ */
+function periodsWith(patch: Record<string, unknown>) {
+  return { ...periodsSection, ...patch };
+}
+
+function catalogueWith(periods: unknown): SummarizeCatalogue {
+  return parseSummarizeCatalogue({ ...catalogueAnswer, summarize_periods: periods });
+}
+
+function dialogOptions(patch: Partial<DialogOptions> = {}): DialogOptions {
+  return {
+    locale: "en",
+    layout: { groupBy: "wbs", ganttScale: "day", showRelationships: true, density: "compact" },
+    sortColumns: [{ id: "name", label: "Activity Name" }],
+    sortColumnId: "name",
+    sortDirection: "asc",
+    sortLevels: [{ columnId: "name", direction: "asc" }],
+    rowHeight: 26,
+    fontSize: 12,
+    barHeight: 16,
+    barTone: "crimson",
+    presentation: DEFAULT_PRESENTATION,
+    dataAvailability: { actual: true, baseline: false },
+    summarize: defaultSummarizeState(),
+    ...patch,
+  };
+}
+
+/** Undo `esc` so an assertion can quote the printed sentence rather than its entities. */
+function printed(html: string, marker: string, closer: "p" | "div" = "p"): string {
+  const raw = new RegExp(`${marker}>([\\s\\S]*?)</${closer}>`).exec(html)?.[1] ?? "";
+  return raw
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&amp;/g, "&");
+}
+
+test("the summarization section parses with the server's labels, and a missing one stays missing", () => {
+  const periods = catalogueWith(periodsSection).periods;
+  assert.ok(periods);
+  assert.equal(periods.byCalendar, true);
+  assert.equal(periods.byFinancialPeriod, false);
+  assert.equal(periods.wbsInterval, "month");
+  assert.equal(periods.resourceInterval, "week");
+  assert.deepEqual(periods.modes, ["calendar"]);
+  assert.deepEqual(periods.intervals, ["day", "week", "month", "year"]);
+  assert.equal(periods.labels.resource_interval, "Resource/Role Assignment Level");
+  assert.equal(periods.read, true);
+
+  // Absent is reported as absent: the dialog must not present the printed defaults as a choice.
+  assert.equal(catalogueWith(undefined).periods, null);
+  assert.equal(parseSummarizePeriodsView(null), null);
+  assert.equal(parseSummarizePeriodsView("month"), null);
+  // A payload from before the block published `read` is still a section the store answered for.
+  const { read: _dropped, ...beforeRead } = periodsSection;
+  assert.equal(parseSummarizePeriodsView(beforeRead)?.read, true);
+  // A mark that is not a boolean is a mark that was never made, and a width the server did not
+  // state as text is no width; neither becomes a truthy accident or an invented default.
+  const sloppy = parseSummarizePeriodsView(periodsWith({ by_calendar: "yes", wbs_interval: 7, modes: "calendar" }));
+  assert.equal(sloppy?.byCalendar, false);
+  assert.equal(sloppy?.wbsInterval, "");
+  assert.deepEqual(sloppy?.modes, []);
+});
+
+test("a run states the periods it stored, the ones it overwrote and the rows it left", () => {
+  const result = parseSummarizeRunResult(runAnswer);
+  const rolled = result.projects[0];
+  assert.equal(rolled.spreadsWritten, 6);
+  assert.equal(rolled.periodsRead, true);
+  assert.deepEqual(rolled.modesSelected, ["calendar"]);
+  assert.deepEqual(rolled.modesReplaced, ["calendar"]);
+  assert.equal(
+    summarizePeriodOutcome(rolled)?.en,
+    "Periods stored for: By calendar. Overwritten: By calendar. Spread rows: 6.",
+  );
+  assert.match(summarizePeriodOutcome(rolled)?.fa ?? "", /^دوره‌های ذخیره‌شده: بر اساس تقویم\. بازنویسی‌شده: بر اساس تقویم\. ردیف‌های spread: 6\.$/);
+  assert.deepEqual(summarizePeriodNotes(rolled), []);
+  // A catalogue row is not a run, so it has no outcome to print.
+  assert.equal(summarizePeriodOutcome(catalogueWith(periodsSection).projects[0]), null);
+  // The server's early return for a failed project carries only id, name and error; the parser
+  // invents no zero spreads for it.
+  assert.equal(result.projects[1].spreadsWritten, null);
+  assert.equal(summarizePeriodOutcome(result.projects[1]), null);
+  assert.deepEqual(summarizePeriodNotes(result.projects[1]), []);
+
+  // Both boxes cleared (ch. 11 printed p. 10 first bullet): the rollup is saved, nothing is spread.
+  const cleared = parseSummarizeRunResult({
+    ...runAnswer,
+    projects: [
+      {
+        ...runAnswer.projects[0],
+        spreads_written: 0,
+        period_modes_selected: [],
+        period_modes_applied: [],
+        period_modes_replaced: [],
+        period_notes: ["both-summarization-period-options-cleared"],
+      },
+    ],
+  });
+  assert.equal(
+    summarizePeriodOutcome(cleared.projects[0])?.en,
+    "Periods stored for: nothing. Overwritten: nothing. Spread rows: 0.",
+  );
+  assert.deepEqual(summarizePeriodNotes(cleared.projects[0]).map((note) => note.en), [
+    "Neither 'By calendar' nor 'By financial period' is marked on the Options tab, so this run stored no resource spreads; the rollup itself is still saved.",
+  ]);
+
+  // 'By financial period' marked with no financial period calendars (p. 10 second bullet): the
+  // calendar half still runs, so applied names one mode while selected names two.
+  const noDictionary = parseSummarizeRunResult({
+    ...runAnswer,
+    projects: [
+      {
+        ...runAnswer.projects[0],
+        spreads_written: 6,
+        period_modes_selected: ["calendar", "financial"],
+        period_modes_applied: ["calendar"],
+        period_modes_replaced: [],
+        period_notes: ["financial-periods-not-defined"],
+      },
+    ],
+  });
+  assert.equal(
+    summarizePeriodOutcome(noDictionary.projects[0])?.en,
+    "Periods stored for: By calendar. Overwritten: nothing. Spread rows: 6.",
+  );
+  assert.match(summarizePeriodNotes(noDictionary.projects[0])[0].fa, /هیچ تقویم دورهٔ مالی تعریف نشده است/);
+
+  // A note code this build does not know is passed through, never dropped and never reworded.
+  const future = parseSummarizeRunResult({
+    ...runAnswer,
+    projects: [{ ...runAnswer.projects[0], period_notes: ["a-note-from-a-later-build"] }],
+  });
+  assert.deepEqual(summarizePeriodNotes(future.projects[0]), [
+    { en: "a-note-from-a-later-build", fa: "a-note-from-a-later-build" },
+  ]);
+});
+
+test("the dialog prints the administrator's marks and the rule that follows from them", () => {
+  const html = summarizeDialogMarkup(dialogOptions({ summarize: { ...defaultSummarizeState(), catalogue: catalogueWith(periodsSection), loaded: true } }));
+  assert.match(html, /<fieldset class="cp-dialog-group" data-summarize-periods>/);
+  assert.equal(
+    printed(html, "data-summarize-periods-state"),
+    "By calendar is marked (WBS Level month, Resource/Role Assignment Level week); By financial period is cleared.",
+  );
+  assert.equal(
+    printed(html, "data-summarize-periods-rule"),
+    "By calendar stores the activity and resource spreads at the two widths above; spreads a marked run left behind are not removed when the box is later cleared (ch. 11 p. 10).",
+  );
+
+  // Both marked: the page's own warning about the summarizer jobs, in the page's words.
+  const both = summarizeDialogMarkup(
+    dialogOptions({
+      summarize: { ...defaultSummarizeState(), catalogue: catalogueWith(periodsWith({ by_financial_period: true, modes: ["calendar", "financial"] })), loaded: true },
+    }),
+  );
+  assert.equal(
+    printed(both, "data-summarize-periods-state"),
+    "By calendar is marked (WBS Level month, Resource/Role Assignment Level week); By financial period is marked.",
+  );
+  assert.match(printed(both, "data-summarize-periods-rule"), /the runtime of summarizer jobs increases \(ch\. 11 p\. 10\)/);
+
+  // Financial only: the rule points at the Financial Periods dictionary, which is ch. 14's own
+  // dependency for that box (printed p. 108).
+  const financial = summarizeDialogMarkup(
+    dialogOptions({
+      summarize: {
+        ...defaultSummarizeState(),
+        catalogue: catalogueWith(periodsWith({ by_calendar: false, by_financial_period: true, modes: ["financial"] })),
+        loaded: true,
+      },
+    }),
+  );
+  assert.match(printed(financial, "data-summarize-periods-state"), /By calendar is cleared .*By financial period is marked\.$/);
+  assert.match(printed(financial, "data-summarize-periods-rule"), /Financial Periods dictionary/);
+
+  // Neither marked: the run saves the rollup and stores no spreads at all.
+  const neither = summarizeDialogMarkup(
+    dialogOptions({
+      summarize: { ...defaultSummarizeState(), catalogue: catalogueWith(periodsWith({ by_calendar: false, modes: [] })), loaded: true },
+    }),
+  );
+  assert.match(printed(neither, "data-summarize-periods-rule"), /^Neither box is marked, so a run saves the rollup and stores no resource spreads at all/);
+
+  // The row could not be read: the marks shown are the printed defaults and the run stores nothing.
+  const unreadable = summarizeDialogMarkup(
+    dialogOptions({
+      summarize: { ...defaultSummarizeState(), catalogue: catalogueWith(periodsWith({ read: false })), loaded: true },
+    }),
+  );
+  assert.match(printed(unreadable, "data-summarize-periods-state"), /could not be read.*printed defaults/);
+  assert.match(printed(unreadable, "data-summarize-periods-rule"), /^Nothing is marked that the dialog can see/);
+
+  // No section at all is a third state, worded differently from an unreadable row.
+  const sectionless = summarizeDialogMarkup(dialogOptions());
+  assert.match(printed(sectionless, "data-summarize-periods-state"), /answered no summarization-period section/);
+  assert.equal(
+    printed(sectionless, "data-summarize-periods-state") === printed(unreadable, "data-summarize-periods-state"),
+    false,
+  );
+
+  // Persian keeps the server's field names and translates the marks and the widths.
+  const fa = summarizeDialogMarkup(
+    dialogOptions({
+      locale: "fa",
+      summarize: { ...defaultSummarizeState(), catalogue: catalogueWith(periodsSection), loaded: true },
+    }),
+  );
+  assert.match(printed(fa, "data-summarize-periods-state"), /«By calendar» علامت دارد \(WBS Level ماه/);
+  assert.match(printed(fa, "data-summarize-periods-state"), /«By financial period» علامت ندارد/);
+  assert.match(printed(fa, "data-summarize-periods-rule"), /گزینهٔ «بر اساس تقویم»/);
+});
+
+test("each project row says what its own run stored, and an unrun project says nothing", () => {
+  const html = summarizeDialogMarkup(
+    dialogOptions({
+      summarize: {
+        ...defaultSummarizeState(),
+        catalogue: catalogueWith(periodsSection),
+        loaded: true,
+        result: parseSummarizeRunResult({
+          ...runAnswer,
+          projects: [
+            { ...runAnswer.projects[0], period_notes: ["financial-periods-out-of-range", "no-timephased-assignment-rows"] },
+            runAnswer.projects[1],
+          ],
+        }),
+      },
+    }),
+  );
+  const outcome = printed(html, 'data-summarize-period-outcome="P-1"', "div");
+  assert.match(outcome, /^Periods stored for: By calendar\. Overwritten: By calendar\. Spread rows: 6\./);
+  const notes = [...outcome.matchAll(/data-summarize-period-note="P-1-(\d+)">([^<]*)/g)];
+  assert.deepEqual(notes.map(([, index]) => index), ["0", "1"]);
+  assert.match(notes[0][2], /Some summarized days fall outside the stored financial periods/);
+  assert.match(notes[1][2], /The project has no timephased assignment rows/);
+  // P-2 failed before the spreading step, so its verdict cell carries no period facts at all, and
+  // it is not described with the wording reserved for a run that rolled without stating periods.
+  assert.equal(html.includes('data-summarize-period-outcome="P-2"'), false);
+  assert.equal(html.includes("the run stated no summarization-period outcome"), false);
+  assert.match(html, /Failed: SUMMARIZE_REVISION_CONFLICT/);
+
+  // A project the run wrote with no period fields is said honestly, not as "0 spreads".
+  const silent = summarizeDialogMarkup(
+    dialogOptions({
+      summarize: {
+        ...defaultSummarizeState(),
+        catalogue: catalogueWith(periodsSection),
+        loaded: true,
+        result: parseSummarizeRunResult({
+          ...runAnswer,
+          projects: [
+            {
+              project_id: "P-1",
+              name: "River Crossing",
+              error: null,
+              rows_written: 3,
+              summarized_at: "2026-11-20T10:15:00+00:00",
+            },
+          ],
+          errors: [],
+          projects_failed: 0,
+        }),
+      },
+    }),
+  );
+  assert.equal(
+    printed(silent, 'data-summarize-period-outcome="P-1"', "div"),
+    "the run stated no summarization-period outcome",
+  );
+});
+
+test("the stored spreads parse as the register answers them, with no invented value or width", () => {
+  const catalogue = catalogueWith(periodsSection);
+  assert.equal(catalogue.spreads.length, 2);
+  assert.equal(catalogue.spreadsTruncated, false);
+  const calendar = catalogue.spreads[0];
+  assert.deepEqual(
+    [calendar.mode, calendar.subjectKind, calendar.subjectId, calendar.periodKey, calendar.interval],
+    ["calendar", "wbs", "W-2", "2026-10-01", "month"],
+  );
+  assert.deepEqual(
+    [calendar.periodStart, calendar.periodEnd, calendar.metric, calendar.value, calendar.currency],
+    ["2026-10-01", "2026-10-31", "units", "16", "USD"],
+  );
+  // A financial row's width belongs to the Financial Periods dictionary, so the register's null
+  // stays null instead of borrowing the calendar row's month, and an absent value stays absent.
+  const financial = catalogue.spreads[1];
+  assert.equal(financial.interval, null);
+  assert.equal(financial.value, null);
+  assert.equal(financial.currency, null);
+  assert.deepEqual(
+    parseSummarizeCatalogue({ ...catalogueAnswer, spreads: undefined }).spreads,
+    [],
+  );
+  // A number is printed as the text the client shows, and a list that is not a list is no list.
+  assert.equal(
+    parseSummarizeCatalogue({ ...catalogueAnswer, spreads: [{ ...spreadAnswer[0], value: 12.5 }] }).spreads[0]
+      .value,
+    "12.5",
+  );
+  assert.equal(parseSummarizeCatalogue({ ...catalogueAnswer, spreads: "none", spreads_truncated: 1 }).spreads.length, 0);
+  assert.equal(parseSummarizeCatalogue({ ...catalogueAnswer, spreads: "none", spreads_truncated: 1 }).spreadsTruncated, false);
+});
+
+test("the dialog prints the stored spreads, the register's own cut, and the empty case in words", () => {
+  const html = summarizeDialogMarkup(
+    dialogOptions({ summarize: { ...defaultSummarizeState(), catalogue: catalogueWith(periodsSection), loaded: true } }),
+  );
+  assert.match(html, /<fieldset class="cp-dialog-group" data-summarize-spreads>/);
+  const rows = [...html.matchAll(/<tr data-summarize-spread="(\d+)">([\s\S]*?)<\/tr>/g)];
+  assert.deepEqual(rows.map(([, index]) => index), ["0", "1"]);
+  assert.match(rows[0][2], /By calendar/);
+  assert.match(rows[0][2], /WBS — W-2/);
+  assert.match(rows[0][2], /<td>month<\/td>/);
+  assert.match(rows[0][2], /<td>2026-10-01 → 2026-10-31<\/td>/);
+  assert.match(rows[0][2], /<td>Units<\/td>/);
+  assert.match(rows[0][2], /<td>16<\/td>/);
+  assert.match(rows[1][2], /By financial period/);
+  assert.match(rows[1][2], /Resource — R-7/);
+  assert.match(rows[1][2], /dictionary period/);
+  assert.match(rows[1][2], /not stored/);
+  assert.equal(html.includes("data-summarize-spreads-truncated"), false);
+  assert.equal(html.includes("data-summarize-spreads-empty"), false);
+
+  // The register's cut is repeated as the server states it, not presented as the whole spread.
+  const cut = summarizeDialogMarkup(
+    dialogOptions({
+      summarize: { ...defaultSummarizeState(), catalogue: parseSummarizeCatalogue({ ...catalogueAnswer, spreads_truncated: true }), loaded: true },
+    }),
+  );
+  assert.match(printed(cut, "data-summarize-spreads-truncated"), /cut this list at 2 rows/);
+
+  // Empty with a marked section: the run has written none yet, and clearing a box leaves rows standing.
+  const markedEmpty = summarizeDialogMarkup(
+    dialogOptions({
+      summarize: { ...defaultSummarizeState(), catalogue: parseSummarizeCatalogue({ ...catalogueAnswer, spreads: [] }), loaded: true },
+    }),
+  );
+  assert.match(printed(markedEmpty, "data-summarize-spreads-empty"), /no spread rows for this project yet/);
+
+  // Empty with neither box marked is the expected outcome of that run, which is a different sentence.
+  const clearedEmpty = summarizeDialogMarkup(
+    dialogOptions({
+      summarize: {
+        ...defaultSummarizeState(),
+        catalogue: parseSummarizeCatalogue({
+          ...catalogueAnswer,
+          spreads: [],
+          summarize_periods: periodsWith({ by_calendar: false, modes: [] }),
+        }),
+        loaded: true,
+      },
+    }),
+  );
+  assert.match(printed(clearedEmpty, "data-summarize-spreads-empty"), /a run with neither box marked/);
+  assert.equal(
+    printed(clearedEmpty, "data-summarize-spreads-empty") === printed(markedEmpty, "data-summarize-spreads-empty"),
+    false,
+  );
+
+  // An unread catalogue is not an empty register.
+  const loading = summarizeDialogMarkup(dialogOptions({ summarize: { ...defaultSummarizeState(), loaded: false } }));
+  assert.match(loading, /data-summarize-spreads-loading/);
+
+  // Persian names the mode, the subject and the metric in the page's own words, and keeps the value.
+  const fa = summarizeDialogMarkup(
+    dialogOptions({ locale: "fa", summarize: { ...defaultSummarizeState(), catalogue: catalogueWith(periodsSection), loaded: true } }),
+  );
+  const faRows = [...fa.matchAll(/<tr data-summarize-spread="(\d+)">([\s\S]*?)<\/tr>/g)];
+  assert.match(faRows[0][2], /بر اساس تقویم/);
+  assert.match(faRows[0][2], /<td>ماه<\/td>/);
+  assert.match(faRows[0][2], /<td>واحدها<\/td>/);
+  assert.match(faRows[0][2], /<td>16<\/td>/);
+  assert.match(faRows[1][2], /بر اساس دورهٔ مالی/);
+  assert.match(faRows[1][2], /منبع — R-7/);
+  assert.match(faRows[1][2], /دورهٔ فهرست/);
+});
+
+/**
+ * The Project Baseline half of the same click. Ch. 11 printed p. 11 of 31 gives the Project Baseline
+ * field two answers — a stored baseline or "select the current project" — and printed p. 10 keeps
+ * "what the baseline roll stored" a separate fact from the period spreads, so the client carries the
+ * source kind, the snapshot id and the note codes rather than flattening them into one row count.
+ */
+test("the catalogue parses the Project Baseline field and the stored baseline rows", () => {
+  const catalogue = parsedCatalogue();
+  assert.deepEqual(catalogue.projectBaseline, {
+    read: true,
+    kind: "BASELINE",
+    baselineId: "BL-2026-06",
+    assignedAt: "2026-10-01T08:00:00+00:00",
+    sources: ["BASELINE", "CURRENT_PROJECT"],
+  });
+  assert.deepEqual(catalogue.baselineRollup, [
+    {
+      wbsId: "W-2",
+      level: 2,
+      activityCount: 2,
+      plannedStart: "2026-09-01",
+      plannedFinish: "2026-09-20",
+      budgetedCost: "1200.50",
+      currency: "USD",
+      currencyMixed: false,
+      sourceKind: "BASELINE",
+      sourceId: "BL-2026-06",
+      summarizedAt: "2026-10-01T08:00:00+00:00",
+    },
+  ]);
+  // The baseline rows are their own list; the period half's rollup is untouched by them.
+  assert.equal(catalogue.rollup.length, 2);
+
+  // Absent block is null — a deployment that never read the field — not an empty slot.
+  const { project_baseline: _noBlock, baseline_rollup: _noRows, ...sectionless } = catalogueAnswer;
+  const bare = parseSummarizeCatalogue(sectionless);
+  assert.equal(bare.projectBaseline, null);
+  assert.deepEqual(bare.baselineRollup, []);
+  assert.equal(parseSummarizeBaselineField(undefined), null);
+  assert.equal(parseSummarizeBaselineField(null), null);
+
+  // The live-project choice has no snapshot, so the id stays null instead of a placeholder.
+  const live = parseSummarizeCatalogue({
+    ...catalogueAnswer,
+    project_baseline: {
+      read: true,
+      kind: "CURRENT_PROJECT",
+      baseline_id: null,
+      assigned_at: "2026-11-20T10:15:00+00:00",
+      sources: ["BASELINE", "CURRENT_PROJECT"],
+    },
+  });
+  assert.equal(live.projectBaseline?.kind, "CURRENT_PROJECT");
+  assert.equal(live.projectBaseline?.baselineId, null);
+  // The stamp survives the parse for the live half too; only the id is withheld, because there is no
+  // snapshot to name. The producer side is tests/test_summarize.py::test_the_current_project_choice…
+  assert.equal(live.projectBaseline?.assignedAt, "2026-11-20T10:15:00+00:00");
+
+  // An unread field is still an answered block, and a non-string in `sources` is no source.
+  assert.deepEqual(parseSummarizeBaselineField({ read: false }), {
+    read: false,
+    kind: null,
+    baselineId: null,
+    assignedAt: null,
+    sources: [],
+  });
+  assert.deepEqual(
+    parseSummarizeBaselineField({ read: true, kind: "BASELINE", sources: ["BASELINE", 7, null] })?.sources,
+    ["BASELINE"],
+  );
+});
+
+test("a run names the source its baseline numbers came from, and says the two notes in ch. 11's words", () => {
+  const result = parseSummarizeRunResult(runAnswer);
+  assert.equal(result.baselineRowsWritten, 3);
+  assert.equal(result.baselineRead, true);
+  assert.deepEqual(result.baselineSourceKinds, ["CURRENT_PROJECT"]);
+  assert.deepEqual(result.baselineNotes, []);
+
+  const rolled = result.projects[0];
+  assert.equal(rolled.baselineSourceKind, "CURRENT_PROJECT");
+  assert.equal(rolled.baselineSourceId, null);
+  assert.equal(rolled.baselineRowsWritten, 3);
+  assert.deepEqual(rolled.baselineRollup.map((row) => [row.sourceKind, row.sourceId, row.summarizedAt]), [
+    ["CURRENT_PROJECT", null, "2026-11-20T10:15:00+00:00"],
+  ]);
+  assert.deepEqual(summarizeBaselineOutcome(rolled), {
+    en: "Baseline rows stored: 3. Source: the current project.",
+    fa: "ردیف‌های مبنا ذخیره‌شده: 3. منبع: پروژهٔ فعلی.",
+  });
+
+  // P-2 is the server's early return: no run fields, so no baseline sentence is invented for it.
+  assert.equal(result.projects[1].baselineRead, null);
+  assert.equal(summarizeBaselineOutcome(result.projects[1]), null);
+
+  // A snapshot source names its id; an unknown one is printed rather than renamed.
+  assert.match(
+    summarizeBaselineOutcome({ ...rolled, baselineSourceKind: "BASELINE", baselineSourceId: "BL-2026-06" })!.en,
+    /^Baseline rows stored: 3\. Source: the assigned baseline \(BL-2026-06\)\.$/,
+  );
+  assert.equal(
+    summarizeBaselineOutcome({ ...rolled, baselineSourceKind: "SOMETHING_NEW", baselineSourceId: null })!.en,
+    "Baseline rows stored: 3. Source: SOMETHING_NEW.",
+  );
+  // An unassigned field is a different answer from an unread one, and both differ from a stored roll.
+  assert.match(
+    summarizeBaselineOutcome({ ...rolled, baselineSourceKind: null, baselineSourceId: null })!.en,
+    /^Baseline rows stored: 3\. No baseline is selected for the Project Baseline field, so this run rolled none\.$/,
+  );
+  assert.match(
+    summarizeBaselineOutcome({ ...rolled, baselineRead: false, baselineSourceKind: null, baselineRowsWritten: 0 })!.en,
+    /^Baseline rows stored: 0\. The Project Baseline field could not be read, so the values an earlier run stored were left standing\.$/
+  );
+  assert.equal(summarizeBaselineOutcome({ ...rolled, baselineRead: null }), null);
+
+  // The two note codes the run can report, plus a code from a later build passed through untouched.
+  assert.deepEqual(
+    summarizeBaselineNotes({
+      ...rolled,
+      baselineNotes: ["project-baseline-not-assigned", "assigned-baseline-has-no-activity-rows", "a-later-code"],
+    }),
+    [
+      SUMMARIZE_BASELINE_NOTE_TEXT["project-baseline-not-assigned"],
+      SUMMARIZE_BASELINE_NOTE_TEXT["assigned-baseline-has-no-activity-rows"],
+      { en: "a-later-code", fa: "a-later-code" },
+    ],
+  );
+  assert.match(
+    SUMMARIZE_BASELINE_NOTE_TEXT["project-baseline-not-assigned"].fa,
+    /در پنجرهٔ انتساب خطوط مبنا یک مبنا یا پروژهٔ فعلی را انتخاب کنید/
+  );
+
+  // The field's three pre-run answers are three different sentences, and no field is no sentence.
+  assert.equal(summarizeBaselineFieldText(null), null);
+  assert.deepEqual(summarizeBaselineFieldText({ read: true, kind: null, baselineId: null, assignedAt: null, sources: [] }), {
+    en: "Project Baseline: not assigned. Select a baseline or the current project on the Assign Baselines dialog.",
+    fa: "مبنای پروژه: انتساب نیافته. در پنجرهٔ انتساب خطوط مبنا یک مبنا یا پروژهٔ فعلی را انتخاب کنید.",
+  });
+  assert.equal(
+    summarizeBaselineFieldText({ read: false, kind: "BASELINE", baselineId: "BL-1", assignedAt: null, sources: [] })!.en,
+    "Project Baseline: this deployment could not read the baseline assignment."
+  );
+  assert.equal(
+    summarizeBaselineFieldText({ read: true, kind: "CURRENT_PROJECT", baselineId: null, assignedAt: "2026-11-20T10:15:00+00:00", sources: [] })!
+      .en,
+    "Project Baseline: the current project — 2026-11-20T10:15:00+00:00."
+  );
+  // An unknown kind is printed as the register stated it, and a missing stamp leaves no dangling dash.
+  assert.equal(
+    summarizeBaselineFieldText({ read: true, kind: "SOMETHING_NEW", baselineId: "X", assignedAt: null, sources: [] })!.en,
+    "Project Baseline: SOMETHING_NEW."
+  );
+  assert.deepEqual(summarizeBaselineSourceText("BASELINE"), { en: "the assigned baseline", fa: "مبنای انتساب‌یافته" });
+  assert.equal(summarizeBaselineSourceText(null), null);
+});
+
+test("the dialog states the field's choice, the stored baseline rows, and which source the run used", () => {
+  const opened = summarizeDialogMarkup(
+    dialogOptions({ summarize: { ...defaultSummarizeState(), catalogue: parsedCatalogue(), loaded: true } }),
+  );
+  assert.match(opened, /<fieldset class="cp-dialog-group" data-summarize-baseline>/);
+  assert.equal(
+    printed(opened, "data-summarize-baseline-state"),
+    "Project Baseline: the assigned baseline (BL-2026-06) — 2026-10-01T08:00:00+00:00."
+  );
+  const storedRows = [...opened.matchAll(/<tr data-summarize-baseline-row="(\d+)">([\s\S]*?)<\/tr>/g)];
+  assert.equal(storedRows.length, 1);
+  assert.match(storedRows[0][2], /<td>W-2<\/td>/);
+  assert.match(storedRows[0][2], /<td>2<\/td>/);
+  assert.match(storedRows[0][2], /2026-09-01 → 2026-09-20/);
+  assert.match(storedRows[0][2], /<td>1200\.50<\/td>/);
+  assert.match(storedRows[0][2], /<td>USD<\/td>/);
+  assert.match(storedRows[0][2], /<td>the assigned baseline — BL-2026-06<\/td>/);
+  assert.match(storedRows[0][2], /<td>2026-10-01T08:00:00\+00:00<\/td>/);
+
+  // A live-project slot is named without an id, because there is no snapshot to show.
+  const live = summarizeDialogMarkup(
+    dialogOptions({
+      summarize: {
+        ...defaultSummarizeState(),
+        catalogue: parseSummarizeCatalogue({
+          ...catalogueAnswer,
+          project_baseline: { read: true, kind: "CURRENT_PROJECT", baseline_id: null, assigned_at: "2026-11-20T10:15:00+00:00", sources: [] },
+          baseline_rollup: [baselineRow],
+        }),
+        loaded: true,
+      },
+    }),
+  );
+  assert.equal(printed(live, "data-summarize-baseline-state"), "Project Baseline: the current project — 2026-11-20T10:15:00+00:00.");
+  const liveRow = /<tr data-summarize-baseline-row="0">([\s\S]*?)<\/tr>/.exec(live)?.[1] ?? "";
+  assert.match(liveRow, /<td>the current project<\/td>/);
+  assert.match(liveRow, /<td>2026-11-20T10:15:00\+00:00<\/td>/);
+  assert.equal(liveRow.includes("null"), false);
+
+  // An assigned field with no stored rows says so in words, next to a field that is not assigned.
+  const empty = summarizeDialogMarkup(
+    dialogOptions({
+      summarize: {
+        ...defaultSummarizeState(),
+        catalogue: parseSummarizeCatalogue({ ...catalogueAnswer, baseline_rollup: [] }),
+        loaded: true,
+      },
+    }),
+  );
+  assert.match(printed(empty, "data-summarize-baseline-empty"), /holds no baseline values for this project/);
+  const unassigned = summarizeDialogMarkup(
+    dialogOptions({
+      summarize: {
+        ...defaultSummarizeState(),
+        catalogue: parseSummarizeCatalogue({
+          ...catalogueAnswer,
+          project_baseline: { read: true, kind: null, baseline_id: null, assigned_at: null, sources: [] },
+          baseline_rollup: [],
+        }),
+        loaded: true,
+      },
+    }),
+  );
+  assert.match(printed(unassigned, "data-summarize-baseline-state"), /^Project Baseline: not assigned\./);
+  assert.equal(
+    printed(unassigned, "data-summarize-baseline-state") === printed(empty, "data-summarize-baseline-state"),
+    false,
+  );
+
+  // No block at all is a deployment fact, worded apart from an unassigned slot and from a load.
+  const { project_baseline: _noBlock, baseline_rollup: _noRows, ...sectionless } = catalogueAnswer;
+  const bare = summarizeDialogMarkup(
+    dialogOptions({ summarize: { ...defaultSummarizeState(), catalogue: parseSummarizeCatalogue(sectionless), loaded: true } }),
+  );
+  assert.match(printed(bare, "data-summarize-baseline-state"), /answered no Project Baseline block/);
+  const loading = summarizeDialogMarkup(dialogOptions({ summarize: { ...defaultSummarizeState(), loaded: false } }));
+  assert.match(printed(loading, "data-summarize-baseline-state"), /Reading the Project Baseline field…/);
+  assert.match(printed(loading, "data-summarize-baseline-empty"), /holds no baseline values/);
+
+  // The run's own aggregate line, beside the rollup verdict that already says something else.
+  const ran = summarizeDialogMarkup(
+    dialogOptions({
+      summarize: { ...defaultSummarizeState(), catalogue: parsedCatalogue(), loaded: true, result: parseSummarizeRunResult(runAnswer) },
+    }),
+  );
+  assert.equal(printed(ran, "data-summarize-baseline-run"), "Baseline rows stored: 3. Sources used: the current project.");
+  assert.match(printed(ran, "data-summarize-result-verdict"), /3 rows stored/);
+  const cell = printed(ran, 'data-summarize-baseline-outcome="P-1"', "div");
+  assert.match(cell, /^Baseline rows stored: 3\. Source: the current project\./);
+  // The refused project carries no baseline claim, and the written cell keeps its own verdict.
+  assert.equal(ran.includes('data-summarize-baseline-outcome="P-2"'), false);
+  assert.equal(ran.includes("the run stated no baseline outcome"), false);
+
+  // An unread field says the earlier stored values stayed, and a note rides inside the same cell.
+  const noted = summarizeDialogMarkup(
+    dialogOptions({
+      summarize: {
+        ...defaultSummarizeState(),
+        catalogue: parsedCatalogue(),
+        loaded: true,
+        result: parseSummarizeRunResult({
+          ...runAnswer,
+          projects: [
+            {
+              ...runAnswer.projects[0],
+              baseline_source_kind: null,
+              baseline_source_id: null,
+              baseline_rows_written: 0,
+              baseline_notes: ["project-baseline-not-assigned", "assigned-baseline-has-no-activity-rows"],
+            },
+          ],
+          baseline_read: false,
+          baseline_source_kinds: [],
+          baseline_rows_written: 0,
+        }),
+      },
+    }),
+  );
+  assert.match(
+    printed(noted, "data-summarize-baseline-run"),
+    /^Baseline rows stored: 0\. The Project Baseline field could not be read, so the run rolled no source/
+  );
+  const notedCell = printed(noted, 'data-summarize-baseline-outcome="P-1"', "div");
+  assert.match(notedCell, /No baseline is selected for the Project Baseline field, so this run rolled none\./);
+  const noteSpans = [...notedCell.matchAll(/data-summarize-baseline-note="P-1-(\d+)">([^<]*)/g)];
+  assert.deepEqual(noteSpans.map(([, index]) => index), ["0", "1"]);
+  assert.match(noteSpans[0][2], /pick a baseline or the current project on the Assign Baselines dialog/);
+  assert.match(noteSpans[1][2], /holds no activity rows/);
+
+  // A row the run wrote with no baseline keys at all is stated honestly, not as "0 baseline rows".
+  const silent = summarizeDialogMarkup(
+    dialogOptions({
+      summarize: {
+        ...defaultSummarizeState(),
+        catalogue: parsedCatalogue(),
+        loaded: true,
+        result: parseSummarizeRunResult({
+          ...runAnswer,
+          projects: [
+            { project_id: "P-1", name: "River Crossing", error: null, rows_written: 3, summarized_at: "2026-11-20T10:15:00+00:00" },
+          ],
+          errors: [],
+          projects_failed: 0,
+        }),
+      },
+    }),
+  );
+  assert.equal(printed(silent, 'data-summarize-baseline-outcome="P-1"', "div"), "the run stated no baseline outcome");
+
+  // Persian names both sources and the field in the printed page's own terms.
+  const fa = summarizeDialogMarkup(
+    dialogOptions({
+      locale: "fa",
+      summarize: { ...defaultSummarizeState(), catalogue: parsedCatalogue(), loaded: true, result: parseSummarizeRunResult(runAnswer) },
+    }),
+  );
+  assert.equal(
+    printed(fa, "data-summarize-baseline-state"),
+    "مبنای پروژه: مبنای انتساب‌یافته (BL-2026-06) — 2026-10-01T08:00:00+00:00."
+  );
+  assert.equal(
+    printed(fa, "data-summarize-baseline-run"),
+    "ردیف‌های مبنا ذخیره‌شده: 3. منابع استفاده‌شده: پروژهٔ فعلی."
+  );
+  assert.match(printed(fa, 'data-summarize-baseline-outcome="P-1"', "div"), /^ردیف‌های مبنا ذخیره‌شده: 3\. منبع: پروژهٔ فعلی\./);
+  const faRow = /<tr data-summarize-baseline-row="0">([\s\S]*?)<\/tr>/.exec(fa)?.[1] ?? "";
+  assert.match(faRow, /<td>مبنای انتساب‌یافته — BL-2026-06<\/td>/);
+});
+

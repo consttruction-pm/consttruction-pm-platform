@@ -1,0 +1,13 @@
+exact-head CI check runs for PR #2513 at branch head 2acdd67dcdfe063947c16c328cb160538189e1cd
+fetched_utc=2026-12-17T21:02:47Z via gh api repos/consttruction-pm/consttruction-pm-platform/commits/<sha>/check-runs
+the pull_request jobs check out the synthetic merge ref, so the web job ran at 52b7c6437 (see ram-instrument-ci-ubuntu.log); names below are the check contexts GitHub reported for this head
+columns are name, status, conclusion, url, tab-separated
+Vercel Preview Comments	completed	success	https://github.com/consttruction-pm/consttruction-pm-platform/runs/154634751855
+typecheck (apps/desktop)	completed	success	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/50146926654/job/154633955207
+typecheck (apps/web)	completed	success	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/50146926654/job/154633955145
+typecheck (apps/client-sync)	completed	success	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/50146926654/job/154633954997
+test (3.12)	completed	success	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/50146926597/job/154633954604
+typecheck (apps/mobile)	completed	success	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/50146926654/job/154633954483
+test (3.11)	completed	success	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/50146926597/job/154633954453
+web	completed	success	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/50146926507/job/154633954262
+test (3.13)	completed	success	https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/50146926597/job/154633954092

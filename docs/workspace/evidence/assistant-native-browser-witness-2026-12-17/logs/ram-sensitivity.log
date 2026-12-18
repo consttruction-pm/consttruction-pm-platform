@@ -1,0 +1,58 @@
+ram_sensitivity start 2026-12-17T17:53:19Z head=98a1efb56e90d6750abadb2429c9d511e66d8033 list=C:/Users/SAAM FF/Documents/GitHub/cubi-migration-reconciliation/docs/workspace/evidence/assistant-native-browser-witness-2026-12-17/suite/lists/chunk-01
+threshold_history predecessor_tools005=none(foreign_pytest_only) this_bundle_first=2.0 this_bundle_armed=1.5
+reason host=7.9GB owner_chrome=~25procs sibling_line_preview_servers=6; 2.0 stopped granting, chunks would not start
+armed_2.0_refusals=8 rounds 08:08:03Z..08:12:04Z at free_gb 1.39,1.78,1.81,1.78,1.80,1.85,1.82,1.54 all foreign_pytest=0; no chunk started (suite.log wait= lines)
+armed_1.5_grants=collect 1.72..2.09, chunks 1.54..2.13 (lowest chunk-08 at 1.54), all foreign_pytest=0 (suite.log grant= lines)
+threshold_edit_mtime=08:12:51Z, between the last armed-2.0 refusal (08:12:04Z) and the restart preamble (08:13:09Z)
+chunk_files=91 (identical list for both passes)
+  wait_high free_gb=1.72 foreign_pytest=0 round=1
+  wait_high free_gb=1.72 foreign_pytest=0 round=2
+  wait_high free_gb=2.36 foreign_pytest=0 round=3
+  wait_high free_gb=1.84 foreign_pytest=1 round=4
+  wait_high free_gb=1.82 foreign_pytest=0 round=5
+  wait_high free_gb=2.25 foreign_pytest=0 round=6
+  wait_high free_gb=1.91 foreign_pytest=0 round=7
+  wait_high free_gb=1.90 foreign_pytest=1 round=8
+  wait_high free_gb=2.25 foreign_pytest=0 round=9
+  wait_high free_gb=2.07 foreign_pytest=0 round=10
+  wait_high free_gb=1.79 foreign_pytest=0 round=11
+  wait_high free_gb=2.32 foreign_pytest=0 round=12
+  wait_high free_gb=2.06 foreign_pytest=0 round=13
+  wait_high free_gb=2.20 foreign_pytest=1 round=14
+  wait_high free_gb=1.72 foreign_pytest=0 round=15
+  wait_high free_gb=1.65 foreign_pytest=0 round=16
+  wait_high free_gb=1.75 foreign_pytest=0 round=17
+  wait_high free_gb=2.25 foreign_pytest=1 round=18
+  wait_high free_gb=2.31 foreign_pytest=0 round=19
+  wait_high free_gb=1.69 foreign_pytest=0 round=20
+  wait_high free_gb=1.79 foreign_pytest=0 round=21
+  wait_high free_gb=2.14 foreign_pytest=0 round=22
+  wait_high free_gb=1.84 foreign_pytest=0 round=23
+  wait_high free_gb=1.79 foreign_pytest=0 round=24
+  wait_high free_gb=1.92 foreign_pytest=0 round=25
+  wait_high free_gb=2.11 foreign_pytest=0 round=26
+  wait_high free_gb=2.21 foreign_pytest=0 round=27
+  wait_high free_gb=1.75 foreign_pytest=1 round=28
+  wait_high free_gb=1.84 foreign_pytest=1 round=29
+grant=high 2.50 at=2026-12-17T18:10:30Z
+pass=high free_gb=2.52 foreign_pytest=0 at=2026-12-17T18:10:48Z
+pass=high exit=0 duration=63s free_after=2.33 tally: 78 passed, 188 skipped in 59.18s
+hog_start alloc_mb=900 free_before=2.32 at=2026-12-17T18:11:59Z
+  wait_hog free_gb=1.43 round=1
+  wait_hog free_gb=1.34 round=2
+  wait_hog free_gb=1.34 round=3
+  wait_hog free_gb=1.17 round=4
+  wait_hog free_gb=0.80 round=5
+  wait_hog free_gb=1.08 round=6
+  wait_hog free_gb=1.00 round=7
+  wait_hog free_gb=1.02 round=8
+hog_settled free_gb=1.56 pid=13113
+pass=low free_gb=1.78 foreign_pytest=0 at=2026-12-17T18:14:18Z
+pass=low exit=0 duration=58s free_after=1.30 tally: 78 passed, 188 skipped in 54.86s
+hog_exit pid=13113
+hog_stopped free_gb=1.99 at=2026-12-17T18:15:26Z
+--- comparison ---
+high: 78 passed, 188 skipped in 59.18s duration=63s free_before=2.52
+low : 78 passed, 188 skipped in 54.86s duration=58s free_before=1.78
+counts high(passed=78 passed skipped=188 skipped red=0) low(passed=78 passed skipped=188 skipped red=0)
+RAM_SENS_VERDICT=PASS identical counts (78 passed, 188 skipped, no failures) at free_gb=2.52 and free_gb=1.78; low pass inside the 1.45-1.95 window: yes; durations 63s vs 58s; the lowered threshold gates start time, not results

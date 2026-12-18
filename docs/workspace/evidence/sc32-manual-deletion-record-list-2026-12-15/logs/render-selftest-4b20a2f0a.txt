@@ -1,0 +1,24 @@
+# parked 2026-12-17T08:56:05Z by park-record.py, bound to head 4b20a2f0a
+# head source: git -C wt-2480 rev-parse HEAD -> 4b20a2f0a
+# tool sha256 (newline-normalised) 406cc63283a3b00637d94a3f7014cf6a600200686092bb7929dbd015399cbc88
+clean pass log                     refused=False (want False)
+head disagrees with origin         refused=True (want True)
+main not carried in                refused=True (want True)
+a leg exits non-zero               refused=True (want True)
+six legs, G silent                 refused=True (want True)
+inner pass, chain unfinished       refused=True (want True)
+a rollup line deleted              refused=True (want True)
+dirty tree                         refused=True (want True)
+legs ran behind main               refused=True (want True)
+no provenance line                 refused=True (want True)
+a leg reports failures             refused=True (want True)
+newest log is a ceiling            refused=True (want True)
+docs-only commits above the head   refused=False (want False)
+a product path above the head      refused=True (want True)
+the carried head diverged          refused=True (want True)
+fire-time head agrees              refused=False (want False)
+worktree moved at fire             refused=True (want True)
+worktree dirty at fire             refused=True (want True)
+tally sums: B=180 F=94 G=2289 (want 180/94/2289, so the client rollups are added, not copied)
+render output: 2651 B, 33 lines, headings 0
+VERDICT: RENDER SELFTEST PASS

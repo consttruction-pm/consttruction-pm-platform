@@ -1,0 +1,15 @@
+# merge-8 chunk re-run (chunk-04, chunk-05, chunk-13) + carry union
+head=c11613fa8096e4e935179ec97dd84b2d79311fe6
+tree=d7520b5bd27a74958b5e28b30501333a2b7977e1
+pin=c11613fa8
+PIN_REFUSED head= expected=c11613fa8 — the tree moved since the carrier scan measured it; re-run tools005-suite-carry-merge8.mjs first
+
+--- archive note (appended after the leg stopped, the leg itself is above) ---
+The pin guard refused because of the instrument, not the tree: `git rev-parse --short=9` needs its
+revision argument explicitly, so it printed "fatal: Needed a single revision" on stderr, HEADNOW came out
+empty, and the comparison against PIN=c11613fa8 failed. Nothing ran — no pytest process started, no chunk
+log was written, and the guard did its job of refusing to run a re-run against an unpinned tree. Reproduced:
+  $ git rev-parse --short=9
+  fatal: Needed a single revision
+Fixed to `git rev-parse --short=9 HEAD` in tools005-merge8-chunks.sh; the real measurement follows in
+gates/tools005-merge8-chunks.txt.

@@ -1,0 +1,45 @@
+6d2352103787c4cfe4f08e497c45bb70 *S1-options-summarization-section.png
+a145e0f3aeb32d970c47a604122bf777 *S2-options-saved-read-back.png
+6e8d5fa3228da8ada0238f4e0c9367b1 *S3-dialog-states-marks-and-rule.png
+04f5108287aac9e60e013c4816faf4d4 *S4-run-stored-spreads.png
+489566fa3027afc85ff2e237d9ab7ba2 *S5-register-spreads-printed.png
+238afe7a1998446d3f09eb4b1ced0d9d *S6-both-boxes-marked-warning.png
+84a5bf7c6fe0f73e6cd39f0a930a88fd *S6-both-marked-run-rows.png
+c472e5d02049e37e68f373cbc8646bda *S7-cleared-boxes-keep-old-spreads.png
+55a8834c490e76fb25b21cae9f5b200b *S8-persian-section-and-dialog.png
+png_run06=10 png_run07=9 identical=1 differing=8
+differing_names=*S2-options-saved-read-back.png, *S3-dialog-states-marks-and-rule.png, *S4-run-stored-spreads.png, *S5-register-spreads-printed.png, *S6-both-boxes-marked-warning.png, *S6-both-marked-run-rows.png, *S7-cleared-boxes-keep-old-spreads.png, *S8-persian-section-and-dialog.png
+identical_names=*S1-options-summarization-section.png
+
+corrected_by=e2e-tmp/tools005-run07-imagecmp.mjs (archived in tools/) at 2026-12-16T09:10Z
+correction_reason=the appended comparison read every line of run06-png-md5.txt into its name->digest map,
+  including its own summary lines; a differing_names= line reversed into an entry keyed by its last png name,
+  so that name was compared against text instead of a hash. png_run06=10 counted that stray entry.
+corrected=run06_images=9 run07_images=9 identical=2 differing=7
+identical_names=S1-options-summarization-section.png, S8-persian-section-and-dialog.png
+differing_names=S2-options-saved-read-back.png, S3-dialog-states-marks-and-rule.png, S4-run-stored-spreads.png,
+  S5-register-spreads-printed.png, S6-both-boxes-marked-warning.png, S6-both-marked-run-rows.png,
+  S7-cleared-boxes-keep-old-spreads.png
+instrument_control=the same script against run05-vs-run06 reproduces the recorded 3 identical / 6 differing,
+  so the filter is proven not to invent the difference
+why_the_seven_differ=every one of them paints the Last Summarized On cell, and that cell is this run's
+  wall-clock stamp: witness-report-run06.json lastCellText=2026-12-16T08:14:36.033981Z against
+  witness-report-run07.json lastCellText=2026-12-16T09:03:35.790847Z. Revision counters did NOT move
+  between the runs (revision_before=0, revision_after=1 in both reports), so the timestamp is the change.
+why_the_two_matching_images_matter=S1 and S8 show the Options-tab section and the Persian section with no
+  per-run value in frame, and they are byte-identical across a merge that added main's ADM-005 client
+  surfaces: the paint is stable, and the capture really renders the state rather than a blank frame.
+
+pixel_region_split=e2e-tmp/tools005-run07-pixdiff.py (PIL difference, threshold 8, control green):
+regions=dialog=(100, 55, 1290, 780); title_menu=(0, 0, 1405, 40); toolbar=(0, 40, 1405, 62); right_rail=(1355, 62, 1405, 780); left_panel=(0, 62, 100, 780); status_bar=(0, 780, 1405, 815)
+S1-options-summarization-section.png: identical to the threshold (no pixel differs by more than 8)
+S2-options-saved-read-back.png: bbox=(58, 236, 1390, 628) bbox_wh=1332x392 in_dialog=86695 outside_dialog=8376 regions=dialog=86695, left_panel=4215, right_rail=1453
+S3-dialog-states-marks-and-rule.png: bbox=(58, 191, 1390, 630) bbox_wh=1332x439 in_dialog=2668 outside_dialog=9503 regions=left_panel=4062, right_rail=2680, dialog=2668
+S4-run-stored-spreads.png: bbox=(58, 191, 1390, 761) bbox_wh=1332x570 in_dialog=5369 outside_dialog=10387 regions=dialog=5369, left_panel=4062, right_rail=2680
+S5-register-spreads-printed.png: bbox=(58, 64, 1390, 630) bbox_wh=1332x566 in_dialog=11080 outside_dialog=12282 regions=dialog=11080, left_panel=4400, right_rail=3700
+S6-both-boxes-marked-warning.png: bbox=(1168, 323, 1309, 761) bbox_wh=141x438 in_dialog=2701 outside_dialog=884 regions=dialog=2701
+S6-both-marked-run-rows.png: bbox=(58, 236, 1390, 626) bbox_wh=1332x390 in_dialog=2658 outside_dialog=6941 regions=left_panel=3690, dialog=2658, right_rail=1453
+S7-cleared-boxes-keep-old-spreads.png: bbox=(58, 191, 1390, 630) bbox_wh=1332x439 in_dialog=2668 outside_dialog=9503 regions=left_panel=4062, right_rail=2680, dialog=2668
+S8-persian-section-and-dialog.png: identical to the threshold (no pixel differs by more than 8)
+control S1-vs-S2-same-run bbox=(48, 143, 1428, 658)
+control: GREEN (sees a real difference, sees an identical pair as identical)

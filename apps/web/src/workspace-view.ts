@@ -8,6 +8,7 @@ import type { ScenarioMenuState, ScenarioSourceLink } from "./scenario-api.js";
 import { menuEntryReason } from "./scenario-merge-dialog.js";
 import { GANTT_CONTENT_WIDTH, createGanttAxisTicks, createGanttBarGeometry, createGanttLinkGeometry, createGanttNonWorkingBands, createGanttPeriodGroups, createGanttScale, ganttDisplayMetrics, ganttRowPitch, isoWeekNumber, ordinalNumberAt, progressPointRelation, relationshipTypeFromEdges, resolveGanttLabelPosition, timescaleMajorUnit, type GanttBarGeometry, type GanttLinkEdge, type GanttPeriodGroup, type GanttRowMetric, type GanttScale } from "./workspace-gantt.js";
 import { filterAndSortActivities } from "./workspace-filter-sort.js";
+import { applyAutoReorg, type AutoReorgController } from "./workspace-auto-reorg.js";
 import {
   ACTIVITY_EXPORT_SCOPES,
   activitiesForExport,
@@ -3171,6 +3172,11 @@ export type WorkspaceRendererOptions = {
   onMenuSelect?: (menu: WorkspaceState["activeMenu"]) => void;
   openWindows?: readonly WorkspaceState["activeMenu"][];
   onWindowClose?: (menu: WorkspaceState["activeMenu"]) => void;
+  /**
+   * Tools > Disable Auto-Reorganization state for the main windows (Help v26 Ch.11 printed page 26 of
+   * 31). Absent means the default: every repaint follows the group and sort criteria.
+   */
+  autoReorg?: AutoReorgController;
   onWbsSelect?: (wbsId: string) => void;
   onWbsCreate?: (input: { code: string; name: string; sequenceNumber: number; parentWbsId: string | null }) => void | Promise<void>;
   onWbsUpdate?: (wbsId: string, input: { code: string; name: string; sequenceNumber: number; status?: "planned" | "active" | "inactive" | "what_if"; percentCompleteTechnique?: "activities" | "milestones"; parentKind?: "project" | "wbs"; parentWbsId?: string | null }) => void | Promise<void>;
@@ -3433,14 +3439,19 @@ export function renderMainWorkspace(container: HTMLElement, state: WorkspaceStat
     state.wbsNodes,
     createActivityFilterDateContext(state.activities, options.dataDate ?? null),
   );
-  const filteredActivities = filterAndSortActivities(
-    filterApplication.activities,
-    state.activityFilter,
-    state.activitySort,
-    state.activityGroupBy,
-    state.wbsNodes,
-    state.activitySortLevels,
-    state.activityGroupLevels,
+  const filteredActivities = applyAutoReorg(
+    options.autoReorg,
+    "schedule",
+    filterAndSortActivities(
+      filterApplication.activities,
+      state.activityFilter,
+      state.activitySort,
+      state.activityGroupBy,
+      state.wbsNodes,
+      state.activitySortLevels,
+      state.activityGroupLevels,
+    ),
+    (activity) => activity.id,
   );
   // An active filter always reveals matching descendants; collapse is a view
   // preference for browsing the unfiltered schedule, never a way to hide hits.
@@ -4035,7 +4046,12 @@ function renderProjectRegister(container: HTMLElement, state: WorkspaceState, op
       .toLocaleLowerCase(locale);
     return haystack.includes(query);
   };
-  const visibleRows = sortProjectRows(rows.filter(matches), register.sort, locale);
+  const visibleRows = applyAutoReorg(
+    options.autoReorg,
+    "project",
+    sortProjectRows(rows.filter(matches), register.sort, locale),
+    (row) => row.project_id,
+  );
   const selected = rows.find((row) => row.project_id === register.selectedId)
     ?? rows.find((row) => row.project_id === currentId)
     ?? null;
@@ -5148,14 +5164,19 @@ function activityScopeForState(
     state.wbsNodes,
     createActivityFilterDateContext(state.activities, options.dataDate ?? null),
   );
-  const filtered = filterAndSortActivities(
-    filterApplication.activities,
-    state.activityFilter,
-    state.activitySort,
-    state.activityGroupBy,
-    state.wbsNodes,
-    state.activitySortLevels,
-    state.activityGroupLevels,
+  const filtered = applyAutoReorg(
+    options.autoReorg,
+    "schedule",
+    filterAndSortActivities(
+      filterApplication.activities,
+      state.activityFilter,
+      state.activitySort,
+      state.activityGroupBy,
+      state.wbsNodes,
+      state.activitySortLevels,
+      state.activityGroupLevels,
+    ),
+    (activity) => activity.id,
   );
   return { filterApplication, filtered };
 }

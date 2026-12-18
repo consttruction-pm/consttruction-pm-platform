@@ -70,6 +70,7 @@ from construction_pm.ai_action_compliance_tools import (
 from construction_pm.ai_action_risk_tools import build_risk_dependencies
 from construction_pm.ai_action_coaching_tools import build_coaching_dependencies
 from construction_pm.ai_action_bid_tools import build_bid_dependencies
+from construction_pm.ai_action_team_tools import build_team_dependencies
 from construction_pm.ai_action_report_intelligence_tools import ReportToolDependencies
 from construction_pm.ai_action_project_plan_tools import build_project_plan_create_tool
 from construction_pm.ai_action_boundary import AIActionApprovalPolicy
@@ -338,6 +339,7 @@ from construction_pm.p6_baseline_assignment import (
 )
 from construction_pm.p6_baseline_assignment_api import P6BaselineAssignmentAPI
 from construction_pm.p6_baseline_capture import (
+    CapturedStateBaselineCurrentSource,
     P6BaselineCaptureService,
     PublishedScheduleCaptureSource,
 )
@@ -1794,6 +1796,30 @@ class PreviewWorkspaceReadProvider:
         return provider.read(scope, auth_context=auth_context)
 
 
+def mounted_ai_assistant_orchestrator(app: object) -> object | None:
+    """Follows the transport wrappers down to the assistant surface the composition mounted.
+
+    The preview stack layers the WSGI app several times, so a flat attribute read reports an
+    unmounted surface for a composition that did mount it. Only wrapper links are followed and
+    each node is visited once, so a cycle cannot spin here.
+    """
+    pending: list[object] = [app]
+    seen: set[int] = set()
+    while pending and len(seen) < 64:
+        node = pending.pop(0)
+        if node is None or id(node) in seen:
+            continue
+        seen.add(id(node))
+        routes = getattr(node, "_routes", None)
+        if routes is not None and hasattr(routes, "_ai_assistant_orchestrator"):
+            return getattr(routes, "_ai_assistant_orchestrator")
+        for attr in ("_app", "app"):
+            inner = getattr(node, attr, None)
+            if inner is not None and inner is not node:
+                pending.append(inner)
+    return None
+
+
 class PreviewAIPermissionAdapter:
     """Default-deny preview grant adapter bound to an active server-side session."""
 
@@ -1814,6 +1840,13 @@ class PreviewAIPermissionAdapter:
         project = self.store.get_for_user(proposal.tenant_id, proposal.project_id, subject_id)
         if project is None or str(project.revision) != proposal.project_revision_id:
             return False
+        if proposal.action == "read" and not proposal.requires_human_approval:
+            # ``action`` and ``requires_human_approval`` are copied from the registered
+            # tool definition, never from the caller, so this branch can only admit a tool
+            # that declares itself a read. The read still runs through the same role-based
+            # authorization the panel's own REST reads use: the adapter decides whether the
+            # subject may ask, the application service decides what that subject may see.
+            return True
         if proposal.action != "create" or not proposal.requires_human_approval:
             return False
         if proposal.tool_name == "activity.create":
@@ -1838,6 +1871,10 @@ class PreviewRuntime:
     clock: PreviewClock
     ai_assistant_enabled: bool = False
     ai_actions_enabled: bool = False
+    # Whether the mounted routes actually hold an assistant turn orchestrator. Read back
+    # from the composition, because the environment flag alone cannot tell a refused
+    # mount from a successful one.
+    ai_assistant_turn_composed: bool = False
     ai_tool_names: tuple[str, ...] = ()
     # The definitions the composition actually handed the runtime, not a copy of
     # the factory list: a tool built but never registered is invisible here too.
@@ -1889,7 +1926,10 @@ class PreviewRuntime:
             "assistant": {
                 "enabled": self.ai_assistant_enabled,
                 "actions_enabled": self.ai_actions_enabled,
-                "provider_configured": self.ai_assistant_enabled,
+                "turn_surface_composed": self.ai_assistant_turn_composed,
+                # The native turn surface is provider-free, so it was never the same fact as
+                # a configured chat provider. Reporting the environment flag twice let the
+                # panel read "provider configured" while no provider client exists here.
                 "provider_environment_complete": all(
                     os.environ.get(key, "").strip()
                     for key in ("CUBI_AI_API_KEY", "CUBI_AI_BASE_URL", "CUBI_AI_MODEL")
@@ -2164,16 +2204,17 @@ def open_preview_runtime(
         ),
         policy,
     )
+    baseline_capture_service = P6BaselineCaptureService(
+        baseline_repository=repositories.baselines,
+        baseline_activity_repository=repositories.baseline_activities,
+        activity_repository=repositories.activities,
+        assignment_repository=repositories.resource_assignments,
+        expense_repository=repositories.expenses,
+        schedule_source=PublishedScheduleCaptureSource(facts_provider),
+        transaction_manager=repositories.transaction_manager,
+    )
     baseline_capture_api = P6BaselineCaptureAPI(
-        P6BaselineCaptureService(
-            baseline_repository=repositories.baselines,
-            baseline_activity_repository=repositories.baseline_activities,
-            activity_repository=repositories.activities,
-            assignment_repository=repositories.resource_assignments,
-            expense_repository=repositories.expenses,
-            schedule_source=PublishedScheduleCaptureSource(facts_provider),
-            transaction_manager=repositories.transaction_manager,
-        ),
+        baseline_capture_service,
         policy,
     )
 
@@ -2450,6 +2491,19 @@ def open_preview_runtime(
             authorization_policy=policy,
             project_access=project_access,
         )
+        # The task register the coordination tools read is the same connection and table the
+        # Enterprise Task HTTP boundary below serves, so a brief and a window edit cannot disagree
+        # about a status. The constructor holds the connection without running a statement and
+        # initialize() is idempotent, which is what lets this surface compose here where the
+        # SQLite-only registers could not.
+        task_repository = SQLiteEnterpriseTaskRepository(connection)
+        task_repository.initialize()
+        ai_team_dependencies = build_team_dependencies(
+            tasks=task_repository,
+            authorization_policy=policy,
+            project_access=project_access,
+            clock=PreviewClock().now,
+        )
         ai_action_runtime = AIActionRuntime(
             store=action_store,
             permission_adapter=permission_adapter,
@@ -2581,6 +2635,7 @@ def open_preview_runtime(
                     # projects it measured stay exactly as imported.
                     coaching=ai_coaching_dependencies,
                     bids=ai_bid_dependencies,
+                    teams=ai_team_dependencies,
                 ),
                 project_plan_tool,
             ),
@@ -2881,6 +2936,14 @@ def open_preview_runtime(
         p6_baseline_assignment_api=baseline_assignment_api,
         p6_baseline_conversion_api=baseline_conversion_api,
         p6_baseline_capture_api=baseline_capture_api,
+        # Help's "current project" answer in Tools > Summarize (ch. 11 printed p. 11 of 31, register
+        # p. 433) has to roll the project as it durably stands, which is what the capture service reads
+        # as "new project information" — so the preview wires the same reader production wires
+        # (production_runtime.py:1363). The previous value, repositories.current_activity_service,
+        # reads the p6_current_activity_value register, and no preview route, fixture or seed writes
+        # that table; the live choice could therefore only ever answer "the selected baseline holds no
+        # activity rows" here while the deployed app stored rows.
+        p6_baseline_current_source=CapturedStateBaselineCurrentSource(baseline_capture_service),
         p6_earned_value_read_api=earned_value_read_api,
         p6_earned_value_period_api=earned_value_period_api,
         p6_cash_flow_api=cash_flow_api,
@@ -3048,6 +3111,11 @@ def open_preview_runtime(
         knowledge_database=knowledge_database,
         knowledge_plan_port=knowledge_plan_port,
     )
+    # The health block reports what the composition mounted, not what the environment
+    # asked for: a flag that survived a refused mount would tell a browser journey the
+    # assistant answers while the route still refuses. The assistant turn surface is
+    # composed inside the production seam, so it is read back from the mounted routes.
+    ai_assistant_turn_composed = mounted_ai_assistant_orchestrator(app) is not None
     # Enterprise Task API v1: the same authenticated application service and
     # HTTP middleware used by the production runtime, backed here by a SQLite
     # adapter so the preview exercises real reads and writes instead of
@@ -3108,7 +3176,12 @@ def open_preview_runtime(
         data_date_provider=_workbench_data_date,
         # The preview composition mounts the canonical AI action runtime, so
         # proposal review, decision and execution are backed by a real service.
-        capabilities=WorkbenchCapabilities(proposal_execution=True),
+        # The scenario flag is set from the same ``scenario_service`` object this
+        # function builds and wraps in ``ScenarioHttpMiddleware`` below: leaving it
+        # false advertised a live capability as blocked.
+        capabilities=WorkbenchCapabilities(
+            proposal_execution=True, scenario_service=True
+        ),
     )
     # Scenario Merge: the *Preview Changes to Project* dialog (G57535-02 p.21-22,
     # p.112-114) is served by a middleware in front of the same authenticated
@@ -3157,6 +3230,7 @@ def open_preview_runtime(
         clock=PreviewClock(),
         ai_assistant_enabled=ai_assistant_enabled,
         ai_actions_enabled=ai_actions_enabled,
+        ai_assistant_turn_composed=ai_assistant_turn_composed,
         ai_tool_names=ai_tool_names,
         ai_action_tools=ai_action_tools,
         scenario_service=scenario_service,

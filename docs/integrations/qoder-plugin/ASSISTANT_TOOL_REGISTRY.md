@@ -173,7 +173,7 @@ and audited by
 
 The seven `report.*` rows are the §5 Report Intelligence surface: thin contracts over the one
 `ReportAPI` instance each deployment already serves, composed into the preview assistant (24 → 31 tools),
-the stdio connector (27 → 34 registered) and the production runtime, each in exactly one place.
+the stdio connector (27 → 34 → 47 registered, see Table E) and the production runtime, each in exactly one place.
 
 `Verb` is the action word the tool itself carries; `Side effect` is what the Gateway records for it.
 They differ on purpose — `create`/`update`/`delete` are mutations, and treating the verb as the class
@@ -228,7 +228,7 @@ row is passed to a tool.
 
 | Observation | Measured value |
 |---|---|
-| `tools/list` for a `write`-level member | 31 names of the 34 registered; `form_publish`, `form_update`, `form_workflow` are withheld by the authorizer |
+| `tools/list` for a `write`-level member | 31 names of the 34 registered at that commit; `form_publish`, `form_update`, `form_workflow` are withheld by the authorizer. Re-measured at this commit through the same authorizer and host filter: 44 of the 47 registrations are discoverable, and the withheld set is still exactly those three design-time form ids |
 | internal-only contracts | no `qoder.agent.*` name is discovered |
 | `tools/list`, `tools/call` with no credential | `MCP_AUTHENTICATION_REQUIRED` |
 | `cubi/project_select` on a project with no grant row | `MCP_PROJECT_NOT_AUTHORIZED` |
@@ -245,6 +245,43 @@ process over pipes (newline JSON in, `Content-Length` framing out): 31 discovere
 csv whose first line is `Activity ID,Activity Name,Status,Duration,Percent Complete`. That child-process
 run is reported here rather than committed as a test, because interpreter boot per call costs minutes on
 this host; the in-process transport test is what the gates run.
+
+## Table E — the capability families added after the report surface
+
+These thirteen ids are what the Native Assistant roadmap delivered after §5: the Project Checker
+read, the canonical risk register, the coaching surface, the procurement comparison and the team
+coordination slice. Every cell is derived from the objects the stdio connector registers — permission
+from `CANONICAL_CAPABILITY_PERMISSIONS`, verb from the tool definition, side effect and approval mode
+from the `CapabilityContract` — not from a hand-kept list, which is what made the previous sweep
+stale. Rows are `WIRED_READ`: the contracts are composed and executed in-process against real stores,
+and none has browser or deployed-runtime evidence.
+
+`coaching.*` is the one family that persists: it appends the coach's own journal rows, which its
+delivery record names, while its contract reports no side effect because the capability writes no
+project state.
+
+| Tool ID | Permission | Verb → side effect | Approval | Source module | Status |
+|---|---|---|---|---|---|
+| `compliance.rule_set` | `project.read` | `read` → `none` | none | [ai_action_compliance_tools.py:330](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_compliance_tools.py#L330) | WIRED_READ |
+| `compliance.run_checks` | `project.read` | `read` → `none` | none | [:482](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_compliance_tools.py#L482) | WIRED_READ |
+| `risk.register_read` | `project.read` | `read` → `none` | none | [ai_action_risk_tools.py:903](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_risk_tools.py#L903) | WIRED_READ |
+| `risk.identify` | `project.read` | `read` → `none` | none | [:1524](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_risk_tools.py#L1524) | WIRED_READ |
+| `coaching.session_start` | `project.read` | `read` → `none` | none | [ai_action_coaching_tools.py:619](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_coaching_tools.py#L619) | WIRED_READ |
+| `coaching.progress_record` | `project.read` | `read` → `none` | none | [:853](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_coaching_tools.py#L853) | WIRED_READ |
+| `coaching.session_read` | `project.read` | `read` → `none` | none | [:1035](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_coaching_tools.py#L1035) | WIRED_READ |
+| `procurement.bid_read` | `project.read` | `read` → `none` | none | [ai_action_bid_tools.py:795](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_bid_tools.py#L795) | WIRED_READ |
+| `procurement.bid_policy_read` | `project.read` | `read` → `none` | none | [:887](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_bid_tools.py#L887) | WIRED_READ |
+| `procurement.bid_compare` | `project.read` | `read` → `none` | none | [:681](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_bid_tools.py#L681) | WIRED_READ |
+| `team.task_read` | `project.read` | `read` → `none` | none | [ai_action_team_tools.py:623](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_team_tools.py#L623) | WIRED_READ |
+| `team.briefing_prepare` | `project.read` | `read` → `none` | none | [:768](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_team_tools.py#L768) | WIRED_READ |
+| `team.collaboration_roster` | `project.read` | `read` → `none` | none | [:884](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/ai_action_team_tools.py#L884) | WIRED_READ |
+
+`team.collaboration_roster` is listed with the other two because the roadmap row it implements
+(`coordinate_team_tasks`) asks for the roster as part of the summary; it reads the project's own
+membership rows through the single writer of that register and writes nothing. The coordination
+slice publishes `writes: "none"` and marks every follow-up `not-executed` — assignment, notification
+and meeting actions are not capabilities of this deployment, and a payload naming one is refused as
+`TEAM_TASK_WRITE_FIELD_UNSUPPORTED` before the register is read.
 
 ## Cross-cutting invariants (proven once, apply to all Tables A and A′ contracts)
 
@@ -280,19 +317,25 @@ this host; the in-process transport test is what the gates run.
 5. **The hosted transport is the stdio connector's twin, not the plugin's own registration.** The
    repository `.mcp.json` ships `stdio` with an empty `env`, which cannot carry a bearer and is
    ineligible for Qoder Cloud sync. See [QODER-CONNECTION.md](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/docs/integrations/qoder-plugin/QODER-CONNECTION.md).
-6. **The three compositions register different tool sets.** Measured at this commit: the preview app
-   composes 31 tools (the 24 schedule/calendar/change tools plus the 7 `report.*`) and no `form_*`
-   tool; the stdio connector registers 34 (the 26 `form_*` tools, `project.comparison`, the 7
-   `report.*`) and none of the schedule surface;
-   [production_runtime.py:1535](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/deployment/production_runtime.py#L1535)
-   composes the schedule surface minus `project.plan.create`, plus the 26 `form_*` tools and the 7
-   `report.*` — 56 by that arithmetic, not re-executed locally, because its repositories are
-   Postgres-only and no
-   `P6_TEST_POSTGRES_DSN` exists on this host. So a Form Builder tool is reachable from Qoder but not
+6. **The three compositions register different tool sets.** Re-measured at this commit: the preview app
+   composes 49 tools (the 24 schedule/calendar/change tools, the 7 `report.*`, and the 18 capability-
+   family tools of Table E) and still no `form_*` tool; the stdio connector registers 47 (the 26
+   `form_*` tools, `project.comparison`, the 7 `report.*`, and the 13 Table E ids) and none of the
+   schedule surface;
+   [production_runtime.py:1645](file:///C:/Users/SAAM%20FF/Documents/GitHub/consttruction-pm-platform/src/construction_pm/deployment/production_runtime.py#L1645)
+   composes the schedule surface minus `project.plan.create`, plus the 26 `form_*` tools, the 7
+   `report.*` and the 8 deployed Table E ids (`risk.*`, `coaching.*`, `team.*`) — 64 by that
+   arithmetic, not re-executed locally, because its repositories are Postgres-only and no
+   `P6_TEST_POSTGRES_DSN` exists on this host. `compliance.*` and `procurement.*` are absent from that
+   composition rather than stubbed: their only persisting stores run DDL inside their constructors,
+   which is the CB-15 failure shape on a request-scoped connection. The coordination family is the
+   exception the task register makes possible — both of its repositories take a connection without
+   executing a statement, and its schema arrives with the migration registry — so `team.*` is
+   registered on all three surfaces. So a Form Builder tool is reachable from Qoder but not
    from the CUBI chatroom preview, and a schedule tool is the other way round. This is reported, not
    fixed: which surface each composition should carry is an owner decision, and wiring the two
    together changes what the assistant may do on a project. A fourth asymmetry is visible in the same
-   measurement: a `write`-level member discovers 31 of the connector's 34 registrations, so the three
+   measurement: a `write`-level member discovers 44 of the connector's 47 registrations, so the three
    design-time form capabilities are withheld from that account rather than merely unlisted.
 7. **Table D rows are Unit-and-registration evidence only.** The schedule tools execute through the
    runtime calling convention in their own test modules; none has been invoked through a connector or
@@ -337,6 +380,17 @@ PYTHONPATH=src py -3 -c "from construction_pm.ai_action_form_tools import FORM_T
 # The report ids, and the connector's registration count and per-account discovery count.
 PYTHONPATH=src py -3 -c "from construction_pm.ai_action_report_intelligence_tools import REPORT_TOOL_NAMES as n; print(len(n)); print(sorted(n))"
 PYTHONPATH=src py -3 -m pytest tests/test_mcp_server_composition.py -q
+
+# Table E: the five capability families, straight from the modules that build them.
+PYTHONPATH=src py -3 -c "from construction_pm.ai_action_compliance_tools import COMPLIANCE_TOOL_NAMES as a; from construction_pm.ai_action_risk_tools import RISK_TOOL_NAMES as r; from construction_pm.ai_action_coaching_tools import COACHING_TOOL_NAMES as c; from construction_pm.ai_action_bid_tools import BID_TOOL_NAMES as b; from construction_pm.ai_action_team_tools import TEAM_TOOL_NAMES as t; ids=sorted([*a,*r,*c,*b,*t]); print(len(ids)); print(ids)"
+
+# The connector's registration total and the per-account discovery split, from the gateway the
+# connector itself builds: 47 registered, 44 discoverable by a write-level member, 40 by a read-level
+# one, with form_publish / form_update / form_workflow withheld.
+PYTHONPATH=src py -3 -c "import os, sqlite3, tempfile; from pathlib import Path; os.environ['CUBI_MCP_DB']=str(Path(tempfile.mkdtemp())/'c.db'); import construction_pm.mcp_server_cli as cli; seen={}; cli.run_mcp_server=lambda g,cfg,**kw: seen.update(tools=tuple(g.registry.snapshot())); cli.main(); ids=sorted({c.capability_id for c in seen['tools']}); print(len(ids)); print(ids)"
+
+# Coordination derivations and the three coordination tools, including the planted-drift control.
+PYTHONPATH=src py -3 -m pytest tests/test_team_coordination.py tests/test_ai_action_team_tools.py -q
 
 # Contract quality for both surfaces (permission, schema, description, executor shape, side effect).
 PYTHONPATH=src py -3 -m pytest tests/architecture/test_ai_action_tool_contracts.py -q

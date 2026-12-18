@@ -1,0 +1,333 @@
+name: Line 5 browser witness (full-stack preview)
+
+# Why this exists: the CB-37/39/40/41/43 witnesses need ~2.5 GB of free RAM to run a real Chromium against the
+# served full-stack preview, and this workstation cannot hold that window while the rest of the line works. The
+# owner's instruction is not to wait for it: run the same harness on the same head in Actions, where the preview
+# runtime and Chromium are already provisioned by web.yml's recipe. Nothing here weakens the witness — it is the
+# unchanged e2e/*-v26.mjs harness driving a real browser and writing its own evidence JSON, with the local RAM gate
+# replaced by a runner that has memory to spare. No threshold, no shared step and no other workflow is modified.
+#
+# The matrix is not a hand-kept list. The plan job asks git which witness harnesses THIS change adds or edits, so a
+# branch carrying apply-actuals-v26.mjs witnesses Apply Actuals, a branch carrying global-change-v26.mjs witnesses
+# Global Change, and a docs-only branch runs nothing. A harness list maintained by hand is a list that quietly stops
+# matching the branches it is supposed to cover.
+#
+# Review notes, stated rather than hidden:
+#   1. Dispatch-only by design. GitHub requires it: "To trigger the workflow_dispatch event, your workflow must be
+#      in the default branch" (docs/actions/how-tos/manage-workflow-runs/manually-run-a-workflow), so this file has
+#      to land on main before any witness can be run from it — pushing it onto a feature branch is not enough.
+#      Because it therefore lives on main, it deliberately declares NO pull_request push trigger: adding this file
+#      must not change what runs for anyone else's pull request. Widening it to PR events is a separate owner
+#      decision; the stanza would be
+#          pull_request:
+#            branches: ["main"]
+#            paths: ["apps/web/**", ".github/workflows/line5-browser-witness.yml"]
+#   2. `workflow_dispatch` needs the `harness` input when the tested head is a merge commit, because the
+#      changed-file detection falls back to a merge-base diff there and a merge's first-parent diff describes
+#      main's files, not the branch's. Pass `harness` explicitly and the detection becomes a convenience, not a
+#      dependency.
+#   2b. Detection resolves the `sha` input FIRST and tests existence in that commit's tree. Run 50175668950 (the
+#      first dispatch, on main `d6e57734c`, asking for global-change-v26.mjs at PR #2505's head) finished GREEN in
+#      3m23s having done nothing: the existence filter ran against main, where that harness is not present, so
+#      count=0 made the witness job skip. That silent-success path is now closed — a requested harness missing
+#      from the target is `HARNESS_NOT_ON_TARGET` (exit 1), and a plan that genuinely requests nothing prints
+#      `NO_HARNESS_REQUESTED` instead of passing quietly.
+#   3. The `sha` input decouples where this file lives from what gets tested: a witness for PR #2505 runs on the
+#      exact PR head while the workflow itself comes from main, so no CI file is pushed onto the product branch and
+#      the artifact's gitHead is that head rather than a commit that only exists to hold the workflow.
+#   4. The judging instrument is copied out of the dispatched ref before the pin, so a head that predates
+#      ci-witness-verdict.mjs can still be witnessed, and never by a copy of the tool that rode along in the code
+#      being measured.
+
+permissions:
+  contents: read
+
+on:
+  workflow_dispatch:
+    inputs:
+      harness:
+        description: "Harness file name under apps/web/e2e (overrides the changed-file detection; use it on merge heads)"
+        required: false
+        default: ""
+      sha:
+        description: "Exact commit to test (detached). Lets the witness run on a PR head without adding this file to that branch"
+        required: false
+        default: ""
+      ref_hint:
+        description: "Branch that contains the sha, used only if fetching the sha directly is refused (e.g. line5/cb40-global-change-parity-2026-12-16)"
+        required: false
+        default: ""
+
+concurrency:
+  group: line5-browser-witness-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      harnesses: ${{ steps.detect.outputs.harnesses }}
+      count: ${{ steps.detect.outputs.count }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Detect the witness harnesses on the commit that will be tested
+        id: detect
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          DISPATCH_HARNESS: ${{ github.event.inputs.harness }}
+          PIN_SHA: ${{ github.event.inputs.sha }}
+          REF_HINT: ${{ github.event.inputs.ref_hint }}
+        run: |
+          set -uo pipefail
+          # Resolve the commit the witness will really run on BEFORE filtering by existence. The first dispatch
+          # of this file (run 50175668950) showed the trap: detection looked for apps/web/e2e/<harness> on the
+          # DISPATCHED ref, which is main, while the harness exists only on the PR head. The filter returned
+          # count=0, the witness job's `if` was false, and the whole run finished GREEN in three minutes with no
+          # browser started and no artifact uploaded. A green run that measured nothing is worse than a red one,
+          # so the target is resolved here, existence is tested against that target's tree, and an explicitly
+          # requested harness that is not on it is a hard refusal rather than a skip.
+          TARGET="$(git rev-parse HEAD)"
+          if [ -n "${PIN_SHA:-}" ]; then
+            case "$PIN_SHA" in
+              *[!0-9a-fA-F]*) echo "BAD_SHA_INPUT (expected hex only)"; exit 1 ;;
+            esac
+            if [ "${#PIN_SHA}" -lt 7 ]; then echo "BAD_SHA_INPUT (too short to be a commit)"; exit 1; fi
+            git cat-file -e "${PIN_SHA}^{commit}" 2>/dev/null \
+              || git fetch --no-tags --depth=1 origin "+${PIN_SHA}:refs/ci-witness-pin" 2>/dev/null \
+              || true
+            if ! git cat-file -e "${PIN_SHA}^{commit}" 2>/dev/null && [ -n "${REF_HINT:-}" ]; then
+              case "$REF_HINT" in
+                *[!A-Za-z0-9._/-]*|*..*) echo "BAD_REF_HINT (branch name contains an unsafe character)"; exit 1 ;;
+              esac
+              echo "sha fetch refused; trying the ref_hint branch $REF_HINT"
+              git fetch --no-tags origin "+refs/heads/${REF_HINT}:refs/ci-witness-hint" 2>/dev/null || true
+            fi
+            git cat-file -e "${PIN_SHA}^{commit}" || { echo "SHA_NOT_REACHABLE_ON_RUNNER: $PIN_SHA"; exit 1; }
+            TARGET="$(git rev-parse "${PIN_SHA}^{commit}")"
+          fi
+          echo "target_commit=$TARGET"
+          if [ -z "${BASE_SHA:-}" ]; then
+            BASE_SHA="$(git merge-base "$TARGET" "$(git rev-parse origin/main 2>/dev/null || echo "HEAD^")" 2>/dev/null \
+              || git rev-parse "$TARGET^" 2>/dev/null || git rev-parse "$TARGET")"
+            HEAD_SHA="$TARGET"
+            echo "dispatch mode: comparing $BASE_SHA..$HEAD_SHA (pass the harness input on a merge head)"
+          fi
+          names=()
+          while IFS= read -r f; do
+            if [ -n "$f" ]; then names+=("$(basename "$f")"); fi
+          done < <(git diff --name-only "$BASE_SHA" "$HEAD_SHA" -- 'apps/web/e2e/*-v26.mjs')
+          if [ -n "${DISPATCH_HARNESS:-}" ]; then
+            names=("$DISPATCH_HARNESS")
+          fi
+          # Only harnesses that exist on the TARGET commit can run. The name is interpolated into step names and
+          # shell words below, so it is also restricted to a safe character set here.
+          real=()
+          for n in ${names+"${names[@]}"}; do
+            case "$n" in
+              *[!A-Za-z0-9._-]*) echo "REFUSE $n (unsafe characters in a harness name)"; exit 1 ;;
+            esac
+            if git cat-file -e "${TARGET}:apps/web/e2e/${n}" 2>/dev/null; then
+              real+=("$n")
+            elif [ -n "${DISPATCH_HARNESS:-}" ]; then
+              echo "HARNESS_NOT_ON_TARGET: $n is not apps/web/e2e/$n on $TARGET — this run cannot witness it"
+              exit 1
+            else
+              echo "SKIP $n (not on the target commit)"
+            fi
+          done
+          json="$(printf '%s\n' ${real+"${real[@]}"} | jq -R . | jq -sc .)"
+          if [ "${#real[@]}" -eq 0 ]; then json="[]"; fi
+          echo "harnesses=$json" >> "$GITHUB_OUTPUT"
+          echo "count=${#real[@]}" >> "$GITHUB_OUTPUT"
+          echo "detected=$json"
+
+      - name: Say out loud when a plan witnesses nothing
+        if: always()
+        shell: bash
+        env:
+          COUNT: ${{ steps.detect.outputs.count }}
+        run: |
+          if [ "${COUNT:-}" = "0" ]; then
+            echo "NO_HARNESS_REQUESTED — the witness job will be skipped and this run produces no browser evidence"
+          else
+            echo "WITNESS_QUEUED count=$COUNT"
+          fi
+
+  witness:
+    needs: plan
+    if: needs.plan.outputs.count != '0'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: apps/web
+    strategy:
+      fail-fast: false
+      matrix:
+        harness: ${{ fromJson(needs.plan.outputs.harnesses) }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Pin the tested commit
+        shell: bash
+        env:
+          PIN_SHA: ${{ github.event.inputs.sha }}
+          REF_HINT: ${{ github.event.inputs.ref_hint }}
+        run: |
+          set -uo pipefail
+          # Take the judging instrument out of THIS ref before the tree is replaced by the tested commit: the
+          # branch under test may not contain the verdict script at all, and a witness must never be judged by a
+          # copy of the tool that happened to ride along in the code being measured.
+          mkdir -p "$RUNNER_TEMP"
+          # This job's default working-directory is apps/web, so a relative path here looked in
+          # apps/web/docs/... and found nothing: run 50184740051 printed NO_INSTRUMENT_ON_DISPATCHED_REF and the
+          # gate step then died on "Cannot find module .../ci-witness-verdict.mjs" instead of rendering a verdict.
+          cd "$GITHUB_WORKSPACE"
+          cp docs/qa/tools/v26-help-parity-audit/ci-witness-verdict.mjs "$RUNNER_TEMP/ci-witness-verdict.mjs" 2>/dev/null \
+            || echo "NO_INSTRUMENT_ON_DISPATCHED_REF (the gate step will refuse rather than guess)"
+          echo "verdict_instrument=$RUNNER_TEMP/ci-witness-verdict.mjs (from ${{ github.ref_name }})"
+          if [ -z "${PIN_SHA:-}" ]; then
+            echo "no sha input: testing the dispatched ref at $(git rev-parse HEAD)"
+            exit 0
+          fi
+          case "$PIN_SHA" in
+            *[!0-9a-fA-F]*) echo "BAD_SHA_INPUT (expected hex only)"; exit 1 ;;
+          esac
+          if [ "${#PIN_SHA}" -lt 7 ]; then echo "BAD_SHA_INPUT (too short to be a commit)"; exit 1; fi
+          # Fetch the tested commit the same way actions/checkout does: by explicit refspec, and only if the
+          # dispatched ref does not already contain it. A runner that cannot reach the sha must refuse rather than
+          # silently test the dispatched ref and label the artifact with the head.
+          git cat-file -e "${PIN_SHA}^{commit}" 2>/dev/null \
+            || git fetch --no-tags --depth=1 origin "+${PIN_SHA}:refs/ci-witness-pin" 2>/dev/null \
+            || true
+          if ! git cat-file -e "${PIN_SHA}^{commit}" 2>/dev/null && [ -n "${REF_HINT:-}" ]; then
+            case "$REF_HINT" in
+              *[!A-Za-z0-9._/-]*|*..*) echo "BAD_REF_HINT (branch name contains an unsafe character)"; exit 1 ;;
+            esac
+            echo "sha fetch refused; trying the ref_hint branch $REF_HINT"
+            git fetch --no-tags origin "+refs/heads/${REF_HINT}:refs/ci-witness-hint" 2>/dev/null || true
+          fi
+          git cat-file -e "${PIN_SHA}^{commit}" || { echo "SHA_NOT_REACHABLE_ON_RUNNER: $PIN_SHA"; exit 1; }
+          git checkout --detach "$PIN_SHA"
+          echo "pinned_to=$(git rev-parse HEAD)"
+
+      - name: Record what this run actually tested
+        shell: bash
+        run: |
+          echo "checkout_head=$(git rev-parse HEAD)"
+          echo "event=${{ github.event_name }} trigger_sha=${{ github.sha }}"
+          echo "pr_head=${{ github.event.pull_request.head.sha || 'n/a (dispatched)' }}"
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/web/package.json
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Build the bundle the preview serves
+        run: npm run build
+
+      - name: Set up Python for the full-stack preview
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      - name: Install preview runtime dependencies
+        run: python -m pip install --upgrade pip && python -m pip install -e ../..
+
+      - name: Resolve a browser for the harness
+        shell: bash
+        run: |
+          set -uo pipefail
+          for c in /usr/bin/chromium /usr/bin/chromium-browser; do
+            if [ -x "$c" ]; then echo "browser=$c (harness default path)"; exit 0; fi
+          done
+          for b in google-chrome google-chrome-stable chromium chromium-browser; do
+            p="$(command -v "$b" || true)"
+            if [ -n "$p" ]; then echo "CHROME_PATH=$p" >> "$GITHUB_ENV"; echo "browser=$p (exported as CHROME_PATH)"; exit 0; fi
+          done
+          echo "NO_BROWSER_FOUND on this runner image"
+          exit 1
+
+      - name: Run ${{ matrix.harness }} against the served preview
+        shell: bash
+        env:
+          CUBI_PYTHON: python
+          CUBI_CHROME_NO_SANDBOX: "1"
+          CUBI_EVIDENCE_DATE: ci-${{ github.run_id }}
+        run: |
+          set -uo pipefail
+          # The artifact must name the commit this runner checked out, so gitHead and testedCodeSha can be
+          # compared for real instead of both falling back to the same default.
+          export CUBI_TESTED_CODE_SHA="$(git rev-parse HEAD)"
+          echo "CUBI_TESTED_CODE_SHA=$CUBI_TESTED_CODE_SHA"
+          code=0
+          node "e2e/${{ matrix.harness }}" 2>&1 | tee "$RUNNER_TEMP/${{ matrix.harness }}.log" || code="${PIPESTATUS[0]}"
+          echo "harness_exit=$code"
+          cp "$RUNNER_TEMP/${{ matrix.harness }}.log" "e2e/artifacts/${{ matrix.harness }}.log" 2>/dev/null || true
+          exit "$code"
+
+      - name: Gate the artifact on the tested commit
+        if: always()
+        shell: bash
+        run: |
+          set -uo pipefail
+          cd "$GITHUB_WORKSPACE"
+          base="${{ matrix.harness }}"
+          base="${base%.mjs}"
+          # Judge with the instrument taken from THIS ref before the pin, so a branch that predates the verdict
+          # script can still be witnessed honestly instead of dying on a missing file after a green browser run.
+          ver="$RUNNER_TEMP/ci-witness-verdict.mjs"
+          if [ ! -f "$ver" ]; then
+            ver="docs/qa/tools/v26-help-parity-audit/ci-witness-verdict.mjs"
+          fi
+          if [ ! -f "$ver" ]; then
+            echo "NO_VERDICT_INSTRUMENT: neither the dispatched ref nor the tested commit carries the gate script, so this run cannot certify its own artifact"
+            exit 1
+          fi
+          echo "judging_with=$ver"
+          node "$ver" \
+            "apps/web/e2e/artifacts/$base" --expect="$(git -C "$GITHUB_WORKSPACE" rev-parse HEAD)" \
+            | tee "$RUNNER_TEMP/verdict-$base.txt"
+          code="${PIPESTATUS[0]}"
+          {
+            echo "### ${{ matrix.harness }} verdict"
+            echo ""
+            echo '```'
+            cat "$RUNNER_TEMP/verdict-$base.txt"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$code" -ne 0 ]; then
+            echo "WITNESS_NOT_ACCEPTABLE: the artifact does not prove a green witness on the checked-out commit"
+            exit 1
+          fi
+          echo "WITNESS_ACCEPTABLE"
+
+      # The evidence path is scoped to THIS run's directory, which the harness names from CUBI_EVIDENCE_DATE
+      # (set below to ci-<run id>). Run 50178433258 uploaded all of docs/workspace/evidence/ - 4 904 files, 487 MB -
+      # because an unscoped path silently drags every other unit's committed evidence into this run's artifact.
+      - name: Upload witness evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.harness }}-witness-ci-${{ github.run_id }}
+          path: |
+            apps/web/e2e/artifacts/
+            docs/workspace/evidence/*-ci-${{ github.run_id }}/
+          if-no-files-found: error
+          retention-days: 30

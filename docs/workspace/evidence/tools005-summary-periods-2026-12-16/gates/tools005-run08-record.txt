@@ -1,0 +1,30 @@
+Run 08 — the same witness on the fourth merged tree
+-------------------------------------------------------------
+  branch head   15431cb6a (merge 4 = b8d1060cd, origin/main f30c00432 into 2ae8526cf; twelve
+                conflicted paths, eleven resolved by tools/resolve-merge4.mjs and the acceptance matrix by
+                tools/resolve-matrix-conflict.mjs, plus the registry assertion main's coaching test needed)
+  preview       http://127.0.0.1:4302, windows pid 10052, health
+                production=false read_only=false demo_data=true
+                seed=cubi-preview-seed.v4 projects=5 activities=560
+                the health endpoint names this attempt's own database file, so the witness cannot be talking to
+                the preview attempt A left behind on 4298
+  served bundle apps/web/dist/web/src/main.bundle.js 5633735 bytes sha256 370134c40a5bd20f2d562886b553e7ac5ae40873c9e1e298a4d90f6eb8e05ca9
+                (the digest the merge-4 build leg recorded; run 07 witnessed b1322c8b… at the same
+                5633735 bytes — same length, different bytes, which is why the browser ran again)
+                GET from the preview returned the same digest and size, so the witnessed bytes are the built bytes
+  styles_disk_sha256=c488e6672196f17d607e4bb3bd9a3ab2ac87505d4903f66ce903059750b31dc0 styles_served_sha256=c488e6672196f17d607e4bb3bd9a3ab2ac87505d4903f66ce903059750b31dc0 match=yes
+  result        pass, 8/8 scenarios, 0 exceptions,
+                0 console errors, 0 API failures
+                captured 2026-12-16T15:15:47.093Z finished 2026-12-16T15:18:08.164Z
+                gitHead=15431cb6aac0cfead1d32e66bf8f8a56b3e7df07 testedCodeSha=15431cb6aac0cfead1d32e66bf8f8a56b3e7df07
+                isolation production=false database=C:\Users\SAAM FF\AppData\Local\Temp\cubi-tools005-witness\tools005-run8c-20261216-184410.sqlite3
+  images        run08/: 9 png, digests in run08-png-md5.txt
+                corrected_run07_run08=png_run07=9 png_run08=9 identical=5 differing=4 only_in_run08=0 only_in_run07=0
+  attempts      A red in scenario 2 (WITNESS_EXIT=1, gates/tools005-run08-serving-attemptA-red.txt): the shared
+                harness settles the Reload click for 2.5 s while the page re-read nine registers after its own
+                save. Not a tree change — `git diff -U0 b902e66d1 HEAD -- apps/web/src` has no non-comment line.
+                B refused by the driver's own health-database proof, which compared an unescaped path against
+                the JSON's doubled backslashes (tools005-run08-serving-attemptB-instrument-refusal.txt).
+                C is this record, on port 4302 with its own disposable SQLite file.
+  attribution   window 2026-12-16T15:14:09.482Z .. 2026-12-16T15:18:14.997Z
+

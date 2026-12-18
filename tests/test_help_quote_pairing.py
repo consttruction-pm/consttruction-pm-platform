@@ -80,9 +80,9 @@ PAIRS = [
     ("tests/test_scenario_http_routes.py", 24, 24, 2, 1, 1, 2),
     ("tests/test_scenario_http_routes.py", 112, 114, 1, 0, 0, 1),
     ("tests/test_scenario_merge.py", 21, 22, 3, 2, 0, 1),
-    ("tests/test_scenario_merge.py", 25, 25, 7, 5, 4, 6),
+    ("tests/test_scenario_merge.py", 25, 25, 7, 5, 4, 7),  # SC-33: see the second note below the table
     ("tests/test_scenario_merge.py", 112, 114, 1, 0, 0, 1),
-    ("tests/test_scenario_merge.py", 113, 113, 8, 7, 0, 1),
+    ("tests/test_scenario_merge.py", 113, 113, 8, 7, 0, 2),  # SC-33: see the second note below the table
     ("tests/test_scenario_service.py", 20, 20, 1, 0, 0, 1),
 ]
 
@@ -94,6 +94,21 @@ PAIRS = [
 # ceiling, the monotonic asserts, and every other row of this table are untouched. This note deliberately spells
 # "printed page 22" rather than in the cite form: this file is inside the checker's scope, so a short form here would
 # add two blind rows of its own to the census it is describing.
+#
+# Two more numbers are amended, and both by a rise in green rows only. SC-33's warning-surface test in the merge suite
+# opens with a docstring that writes each Help address beside the corpus band that proves it — lines 977 and 982 of
+# that file carry the printed-page-113 band 33852-33854 and the printed-page-25 band 15698-15699 on their own lines —
+# and the committed checker reads those two addresses as ANCHOR-AGREE rows on ranges SC-30 measured before that
+# docstring existed. The pairing is what this ledger exists to encourage, so the rows are recorded rather than removed:
+# the blind counts on both ranges stayed at their pinned 5 and 7, the green counts rose by exactly one row each, and
+# the before-columns and the monotonic asserts still hold them. Both amended numbers came from re-running the pinned
+# checker over the merged tree (census-rows.py, in this unit's evidence folder, which prints every row and its source
+# line; its per-file totals were cross-checked against ck.scan over the whole repo, which reads the same 6+1 green and
+# 5 blind on printed page 25 and 1+1 green and 7 blind on printed page 113). The same file gained a third green row on
+# the printed-page-22 range, which no row of this table pins, so nothing was amended for it. Nothing else in this file
+# moved: the ceiling of apps/web/src/scenario-api.test.ts stayed at 2 because SC-33's extra blind row there was
+# repaired rather than recorded — the file's payload has to reproduce the service's own sentence byte for byte, and the
+# band that proves it now sits at the end of that same line instead of in the string.
 #
 # Remaining blind cites per touched file after SC-30. Citing a page without a sentence is still allowed, so this is a
 # ceiling rather than a target: new blind cites in these files must be repaired or recorded, not shipped silently.

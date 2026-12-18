@@ -1,0 +1,6 @@
+  ok        control: unmodified recorder                   rc=0 want 0, reason matched: True
+  ok        planted wrong success phrase                   rc=1 want 1, reason matched: True
+  ok        planted tool that cannot run                   rc=1 want 1, reason matched: True
+planted scratch record removed: True
+controls: 3, problems: 0
+VERDICT: RECORDER CONVICTS A LYING VERDICT AND AN UNRUNNABLE TOOL

@@ -1,0 +1,6 @@
+watch_head=4a55965b2 remote_confirmed=2026-12-17T06:52:58Z
+poll=1 2026-12-17T06:53:22Z head=4a55965b2 runs=4 all_completed=false all_success=false names=ConstructionPM CI/ConstructionPM Web CI/Client Typecheck/PostgreSQL Integration absent=none jobs=9 all_jobs_have_steps=true total_steps=92 -> ci/actions-runs-4a55965b2-probe.json
+poll=2 2026-12-17T06:55:14Z head=4a55965b2 runs=4 all_completed=false all_success=false names=ConstructionPM CI/ConstructionPM Web CI/Client Typecheck/PostgreSQL Integration absent=none jobs=9 all_jobs_have_steps=true total_steps=93 -> ci/actions-runs-4a55965b2-probe.json
+poll=3 2026-12-17T06:58:16Z head=4a55965b2 runs=4 all_completed=false all_success=false names=ConstructionPM CI/ConstructionPM Web CI/Client Typecheck/PostgreSQL Integration absent=none jobs=9 all_jobs_have_steps=true total_steps=93 -> ci/actions-runs-4a55965b2-probe.json
+poll=4 2026-12-17T07:00:09Z head=4a55965b2 runs=4 all_completed=true all_success=true names=ConstructionPM CI/ConstructionPM Web CI/Client Typecheck/PostgreSQL Integration absent=none jobs=9 all_jobs_have_steps=true total_steps=94 -> ci/actions-runs-4a55965b2-probe.json
+WATCH_DONE all_completed=true all_success=true head=4a55965b2

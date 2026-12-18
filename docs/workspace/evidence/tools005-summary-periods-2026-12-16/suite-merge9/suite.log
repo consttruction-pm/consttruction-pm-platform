@@ -1,0 +1,117 @@
+# merge-9 full python suite (fresh partition on the merged tree)
+head=7519970d24880d0600231339bd90253ca1048f1e
+tree=82eee53130855316aac2492d900a6f21e0a224d3
+pin=d26ac06d3 head_now=7519970d2
+pin_basis=src and tests trees, not the commit: this suite measures python, and the legs beside it stamped
+  src=e3a38759977e1deee45dc889ddde0cbf23e331aa tests=f711e1a758b319c6c9575c156ba6d90747f668aa on d26ac06d3. A docs-only commit above the merge keeps both, which is why the
+  transcript records src_identical=yes tests_identical=yes.
+started=2026-12-17T04:05:27Z
+suite_preamble=2026-12-17T04:05:32Z files=900 chunk=40 chunks=23 chunk_file_sum=900 partition_cmp=0 dupes=0
+partition_growth=from_898_to_900 delta=2 (main's two added test files)
+  new_in_partition tests/test_ai_action_team_tools.py
+  new_in_partition tests/test_team_coordination.py
+collect_chunk=00 exit=0 ids=250
+collect_chunk=01 exit=0 ids=155
+collect_chunk=02 exit=0 ids=204
+collect_chunk=03 exit=0 ids=84
+collect_chunk=04 exit=0 ids=123
+collect_chunk=05 exit=0 ids=338
+collect_chunk=06 exit=0 ids=145
+collect_chunk=07 exit=0 ids=449
+collect_chunk=08 exit=0 ids=912
+collect_chunk=09 exit=0 ids=606
+collect_chunk=10 exit=0 ids=636
+collect_chunk=11 exit=0 ids=548
+collect_chunk=12 exit=0 ids=582
+collect_chunk=13 exit=0 ids=683
+collect_chunk=14 exit=0 ids=565
+collect_chunk=15 exit=0 ids=325
+collect_chunk=16 exit=0 ids=438
+collect_chunk=17 exit=0 ids=310
+collect_chunk=18 exit=0 ids=269
+collect_chunk=19 exit=0 ids=670
+collect_chunk=20 exit=0 ids=635
+collect_chunk=21 exit=0 ids=587
+collect_chunk=22 exit=0 ids=284
+id_partition=2026-12-17T04:17:54Z ids_from_chunks=9798 ids_from_tree=9798 id_cmp=0 collect_bad_chunks=0 tree_collect_exit=0 merge8_collected_total=9674 id_delta=124
+chunk=00/23 files=40 pct=4% elapsed=2s eta=44s -> 2026-12-17T04:17:57Z
+chunk=00_exit=0
+250 passed in 109.35s (0:01:49)
+chunk=01/23 files=40 pct=8% elapsed=129s eta=1354s -> 2026-12-17T04:20:03Z
+chunk=01_exit=0
+138 passed, 19 skipped in 24.91s
+chunk=02/23 files=40 pct=13% elapsed=164s eta=1093s -> 2026-12-17T04:20:38Z
+chunk=02_exit=0
+129 passed, 84 skipped in 29.64s
+chunk=03/23 files=40 pct=17% elapsed=201s eta=954s -> 2026-12-17T04:21:15Z
+chunk=03_exit=0
+25 passed, 76 skipped in 18.51s
+chunk=04/23 files=40 pct=21% elapsed=226s eta=813s -> 2026-12-17T04:21:40Z
+chunk=04_exit=0
+40 passed, 93 skipped in 20.32s
+chunk=05/23 files=40 pct=26% elapsed=252s eta=714s -> 2026-12-17T04:22:06Z
+chunk=05_exit=0
+310 passed, 29 skipped in 49.64s
+chunk=06/23 files=40 pct=30% elapsed=306s eta=699s -> 2026-12-17T04:23:00Z
+chunk=06_exit=0
+145 passed in 9.10s
+chunk=07/23 files=40 pct=34% elapsed=320s eta=600s -> 2026-12-17T04:23:14Z
+chunk=07_exit=0
+449 passed in 12.40s
+chunk=08/23 files=40 pct=39% elapsed=337s eta=524s -> 2026-12-17T04:23:31Z
+chunk=08_exit=0
+909 passed, 3 skipped, 1 warning in 18.05s
+chunk=09/23 files=40 pct=43% elapsed=359s eta=466s -> 2026-12-17T04:23:53Z
+chunk=09_exit=0
+577 passed, 29 skipped in 457.86s (0:07:37)
+chunk=10/23 files=40 pct=47% elapsed=822s eta=896s -> 2026-12-17T04:31:36Z
+chunk=10_exit=0
+636 passed, 3 warnings in 889.57s (0:14:49)
+chunk=11/23 files=40 pct=52% elapsed=1715s eta=1572s -> 2026-12-17T04:46:29Z
+chunk=11_exit=0
+548 passed in 112.38s (0:01:52)
+chunk=12/23 files=40 pct=56% elapsed=1830s eta=1407s -> 2026-12-17T04:48:25Z
+chunk=12_exit=0
+582 passed in 75.93s (0:01:15)
+chunk=13/23 files=40 pct=60% elapsed=1910s eta=1227s -> 2026-12-17T04:49:44Z
+chunk=13_exit=0
+681 passed, 2 skipped, 18 warnings, 17 subtests passed in 583.79s (0:09:43)
+chunk=14/23 files=40 pct=65% elapsed=2499s eta=1332s -> 2026-12-17T04:59:33Z
+chunk=14_exit=0
+560 passed, 5 skipped in 162.09s (0:02:42)
+chunk=15/23 files=40 pct=69% elapsed=2667s eta=1166s -> 2026-12-17T05:02:22Z
+chunk=15_exit=0
+319 passed, 6 skipped, 2 warnings in 160.40s (0:02:40)
+wait=chunk-16 foreign_pytest=1 2026-12-17T05:05:11Z
+chunk=16/23 files=40 pct=73% elapsed=2899s eta=1023s -> 2026-12-17T05:06:13Z
+chunk=16_exit=0
+437 passed, 1 skipped in 251.84s (0:04:11)
+chunk=17/23 files=40 pct=78% elapsed=3160s eta=877s -> 2026-12-17T05:10:34Z
+chunk=17_exit=0
+277 passed, 33 skipped, 1 warning in 40.20s
+chunk=18/23 files=40 pct=82% elapsed=3204s eta=674s -> 2026-12-17T05:11:18Z
+chunk=18_exit=0
+269 passed in 414.49s (0:06:54)
+chunk=19/23 files=40 pct=86% elapsed=3622s eta=543s -> 2026-12-17T05:18:16Z
+chunk=19_exit=0
+669 passed, 1 skipped in 691.41s (0:11:31)
+chunk=20/23 files=40 pct=91% elapsed=4317s eta=411s -> 2026-12-17T05:29:51Z
+chunk=20_exit=0
+634 passed, 1 skipped in 238.19s (0:03:58)
+chunk=21/23 files=40 pct=95% elapsed=4558s eta=207s -> 2026-12-17T05:33:52Z
+chunk=21_exit=0
+569 passed, 18 skipped, 7 warnings in 183.51s (0:03:03)
+chunk=22/23 files=20 pct=100% elapsed=4745s eta=0s -> 2026-12-17T05:36:59Z
+chunk=22_exit=0
+284 passed, 1 skipped, 1 warning in 170.75s (0:02:50)
+suite_end=2026-12-17T05:39:54Z total_elapsed=4920s failed=0
+sum_exit=0
+}
+SUITE_SUM_VERDICT=partition_ok collected=9798 module_skips=40 executed=9838
+
+SKIP ATTRIBUTION, appended 2026-12-17T05:42:38Z
+401 skips close as 40 + 305 + 56.
+  40 module-level collection placeholders: files handed to pytest that yield no :: node id, each worth exactly one skipped item. Classified from this tree's sources by tools/tools005-merge9-skip-fit.py: 39 dsn-gated, 1 importorskip:pmcontrols.
+  305 item-level skips across the 17 chunks whose static fit closes at residual zero (chunk-00, chunk-01, chunk-02, chunk-03, chunk-04, chunk-05, chunk-06, chunk-07, chunk-08, chunk-10, chunk-11, chunk-12, chunk-15, chunk-16, chunk-17, chunk-18, chunk-22): for each, module placeholders + collected items in files that read a POSTGRES_DSN literal equals the chunk's reported skip count exactly, file list by file list.
+  56 skips in the 6 chunks the static fit could not explain (chunk-09=29, chunk-13=2, chunk-14=5, chunk-19=1, chunk-20=1, chunk-21=18). Only the 20 mechanism-carrying files of those chunks were re-run with -rs (transcript gates/tools005-merge9-skip-attribution.txt): `193 passed, 56 skipped, 7 warnings in 82.66s (0:01:22)`, SKIP_ATTRIBUTION_EXIT=0, and the grouped SKIPPED lines sum to 56 — the same quantity the chunks reported. Named reasons: 17 x P6_TEST_POSTGRES_DSN is not configured; 11 x fork is not a safe start method here; 10 x CONSTRUCTION_PM_POSTGRES_DSN is not configured; 9 x child processes inherit the in-memory fixtures through fork; 7 x requires fork to inherit the test fixture; 2 x the child must inherit the file database handle opened above.
+family totals over the whole 401: 371 are DSN-shaped (39 module placeholders + 305 statically fitted items + 27 named in the re-run), 29 are fork-start-method gates that only pass on a POSIX host, 0 carry another named reason, and 1 are module placeholders that are not DSN gates: 371 + 29 + 0 + 1 = 401. No skip is left unattributed, and no skip is treated as a pass.

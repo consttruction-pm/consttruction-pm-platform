@@ -1,0 +1,15 @@
+2026-12-16T07:55:17Z recorded on the worktree at eeec38596, whose committed sc33-prebuild.py is blob b1b1e2c06 and stage-sc33-evidence.py is blob e3cf9cbf0.
+It judges: planted mutants of the same file: a wrong expectation, an inverted exit line, a loosened regex
+Command: -X utf8 C:\Users\SAAM FF\AppData\Local\cubi-gates\sc33-probe\mutant-sc33-prebuild-selftest.py
+Exit code seen by a shell: 0 (the word in the output is not the verdict; this number is)
+as-is selftest exits 0                                     OK rc=0
+as-is prints PASS                                          OK 
+mutant expectation exits non-zero                          OK rc=1
+mutant expectation names the WRONG case                    OK 
+mutant expectation prints FAIL                             OK 
+inverted-return mutant exits non-zero                      OK rc=1
+inverted-return mutant still prints PASS                   OK the point: the word was green, only the number can be trusted
+bare-word `killed` mutant exits non-zero                   OK rc=1 | loosening the phrase to a word must convict the path control
+parked: C:\Users\SAAMFF~1\AppData\Local\Temp\sc33-prebuild-mutant-wvo_r5a_
+VERDICT: PREBUILD MUTANT CONTROL PASS (8 checks, 0 wrong)
+

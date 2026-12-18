@@ -24,8 +24,8 @@ registers that no recorded version owned - the condition whose code/shape disagr
 took the deployment down the same day - and every cold boot of the registry alone
 produced a schema the deployment does not have.
 
-These tests pin the step to the shape that remedy has to keep: it is the newest version
-of a contiguous registry, its body is the store's own three statements executed
+These tests pin the step to the shape that remedy has to keep: it holds its own version in
+a contiguous registry, its body is the store's own three statements executed
 unchanged and in dependency order, every one of them additive, applied exactly once on a
 database recorded through the step before it, never re-run once recorded, and - against a real
 PostgreSQL - converging the registers *without* changing the structural fingerprint the
@@ -148,10 +148,16 @@ def _step_by_name(name: str) -> MigrationStep:
 # ---------------------------------------------------------------------------
 
 
-def test_the_registry_gains_exactly_one_new_newest_version() -> None:
+def test_the_registry_gains_exactly_one_new_version_at_its_own_slot() -> None:
     step = _step_by_name(_STEP_NAME)
-    assert step.version == _STEP_VERSION == len(PRODUCTION_STEPS)
-    assert step.version == PRODUCTION_STEPS[-1].version
+    # TOOLS-005's summarization-periods cell (56) and summary register (57) were appended behind
+    # this step when #2481 took slot 55, so the claim here is that the register holds its own slot
+    # in a contiguous registry, not that the registry stops at it. Renamed from
+    # test_the_registry_gains_exactly_one_new_newest_version, which is what this asserted while 55
+    # was the tail.
+    assert step.version == _STEP_VERSION
+    assert step.version < PRODUCTION_STEPS[-1].version
+    assert PRODUCTION_STEPS[_STEP_VERSION - 1].name == _STEP_NAME
     assert step.revision == 1
     assert step.run is _initialize_summarize_store_registers
     # Rule 2 is only honoured if the change arrives as a fresh version: the version
@@ -231,13 +237,26 @@ def test_a_planted_breakage_trips_every_comparator_above() -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_a_database_recorded_through_the_previous_step_applies_exactly_55() -> None:
+def test_a_database_recorded_through_the_previous_step_applies_the_store_registers_first() -> None:
+    # This is the deployed ledger: every step through 54 recorded. Steps 56 (the summarization-
+    # periods cell) then 57 (the summary register), 58 (the baseline current-project source) and 59 (the summary baseline register), 60 (the field-operation register) and 61 (the change-claim register) and 62 (the procurement register) were appended behind this one, so a boot from
+    # that state applies the store registers first and the two steps that follow, in version
+    # order. Renamed from ..._applies_exactly_55.
     connection = _LedgerConnection(_recorded(_STEP_VERSION - 1))
 
     report = apply_migrations(connection)  # type: ignore[arg-type]
 
-    assert [step["version"] for step in report.applied] == [_STEP_VERSION]
-    assert [step["name"] for step in report.applied] == [_STEP_NAME]
+    assert [step["version"] for step in report.applied] == [_STEP_VERSION, 56, 57, 58, 59, 60, 61, 62]
+    assert [step["name"] for step in report.applied] == [
+        _STEP_NAME,
+        "project-administration-summarize-periods",
+        "project-summary-register",
+        "baseline-current-project-source",
+        "summary-baseline-register",
+        "field-operation-register",
+        "change-claim-register",
+        "procurement-register",
+    ]
     assert report.failed == ()
     assert report.drift is None, report.drift
     assert sorted(report.already_applied) == list(range(1, _STEP_VERSION))
@@ -250,14 +269,18 @@ def test_a_database_recorded_through_the_previous_step_applies_exactly_55() -> N
 
 
 def test_a_recorded_step_55_is_never_re_run() -> None:
-    connection = _LedgerConnection(_recorded(_STEP_VERSION))
+    # The idle state is a ledger with nothing pending on it. Two steps were appended behind this
+    # one, so recording through 55 alone now leaves work on the boot; the ledger is recorded
+    # through the newest step, and the claim stays exactly what it was: 55 is never re-run and an
+    # idle boot emits no summarize statement.
+    connection = _LedgerConnection(_recorded(len(PRODUCTION_STEPS)))
 
     report = apply_migrations(connection)  # type: ignore[arg-type]
 
     assert report.applied == ()
     assert report.failed == ()
     assert _STEP_VERSION in report.already_applied
-    assert report.ledger_version == _STEP_VERSION
+    assert report.ledger_version == len(PRODUCTION_STEPS)
     # An idle boot emits no summarize statement at all, which is the property whose
     # violation took the deployment down on 2026-12-14.
     assert "project_summary_rollup" not in connection.statements()
@@ -386,7 +409,11 @@ def test_the_step_converges_the_out_of_registry_shape_without_moving_it() -> Non
         assert hand_hash != pre_hash
         assert hand_tables == pre_tables + 2
 
-        report = apply_migrations(connection)
+        # Merge 5 put two steps behind this one. An unbounded boot no longer answers with [55], it
+        # answers with [55, 56, 57] and re-cuts the fingerprint this test exists to preserve, so the
+        # convergence boot is bounded to this step's own slot. Bounded, every assertion below is the
+        # assertion main wrote, for the reason main wrote it.
+        report = apply_migrations(connection, steps=PRODUCTION_STEPS[:_STEP_VERSION])
         assert [step["version"] for step in report.applied] == [_STEP_VERSION]
         assert report.failed == (), report.failed
         assert report.drift is None, report.drift
@@ -395,7 +422,9 @@ def test_the_step_converges_the_out_of_registry_shape_without_moving_it() -> Non
         assert report.schema_hash == hand_hash
         assert report.table_count == hand_tables
 
-        idle = apply_migrations(connection)
+        # "Idle" now has two meanings — nothing left at this slot, nothing left in the ledger — and
+        # merge 5 made them different statements. This one is about the slot.
+        idle = apply_migrations(connection, steps=PRODUCTION_STEPS[:_STEP_VERSION])
         assert idle.applied == ()
         assert idle.drift is None, idle.drift
         rows = connection.execute(
@@ -410,6 +439,21 @@ def test_the_step_converges_the_out_of_registry_shape_without_moving_it() -> Non
             " WHERE structure_hash IS NOT NULL ORDER BY version DESC LIMIT 1"
         ).fetchone()
         assert int(last[0]) == _STEP_VERSION
+
+        # What this branch's own steps do to the shape above, since they now exist behind it: a full
+        # boot finds nothing to undo here and leaves both registers standing. Asserted rather than
+        # assumed — before merge 5 there was nothing after 55 to test.
+        rest = apply_migrations(connection)
+        assert [step["version"] for step in rest.applied] == list(
+            range(_STEP_VERSION + 1, len(PRODUCTION_STEPS) + 1)
+        ), rest.applied
+        assert rest.failed == (), rest.failed
+        after = _tables(connection)
+        assert {"project_summary_rollup", "project_summarize_state"} <= after, sorted(after)
+        kept = connection.execute(
+            f"SELECT name FROM cubi_schema_migration WHERE version = {_STEP_VERSION}"
+        ).fetchone()
+        assert kept[0] == _STEP_NAME, kept
     finally:
         connection.close()
         admin.execute(f'DROP SCHEMA IF EXISTS "{schema}" CASCADE')

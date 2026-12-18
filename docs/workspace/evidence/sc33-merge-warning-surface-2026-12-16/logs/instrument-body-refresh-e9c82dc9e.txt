@@ -1,0 +1,22 @@
+2026-12-16T09:19:39Z recorded on the worktree at e9c82dc9e. It executed the committed copies of patch-pr-body-21.py (blob 3ff7edc6c) and refresh-2487-body.py (blob 7f894bc3f) from scripts/, against the branch as it stood at that head.
+Command: C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\python.exe -X utf8 scripts/refresh-2487-body.py (run with the parked pr-body-live.md as its target)
+Exit code seen by a shell: 0 (the word in the output is not the verdict; this number is)
+Body sha after the run: 82daf1d05adc1473; the parked run before this commit reported 0d62c82ee989f52e, so the same inputs regenerated the same text and only the head this record names moved.
+floors: B 170/9 files, C 7, D 49, F 69, G 2356 (src 2338 + preview-server 16 + selectors 2)
+census: 8 check-runs, 8 jobs with steps=0, window 07:59:34Z-07:59:38Z, 4 earlier records, parked ci-head-e9c82dc9e.txt, measured on the pushed tip `e9c82dc9e`
+spliced 18429 -> 18429 B, now running patch-pr-body-21.py
+ran C:\Users\SAAM FF\Documents\GitHub\cubi-line2-sc33\docs\workspace\evidence\sc33-merge-warning-surface-2026-12-16\scripts\patch-pr-body-21.py
+8`, `ab3901fb8`, `e4ae2a137`, `50e06944b`, `ae97e0908`, `62742cf76`, `adb462818`,
+`1d1c8e127`, `249ba61d5`, `881c51682`, `1fb32a111`, `747de16b4`, `280a719a6`, `b06f2087a`, `b0b72e97f`, `25d56f0e4`,
+`adaadc061`, `6ef964582`, `8d809bcff`, `44e0924bb`, `2ddde8614`, `847e93a1f`, `e3ce76417`, `40d481d96`, `3a33999e7`,
+`6cd296504`, `518088e21`, `d3705905a`, `86f9054b4`, `fb9d5d589`, `6da3835a1`, `fc762857f`, `a6237ae2e`, `4610f4ae3`,
+`05907a3c9` — move nothing but evidence once main's 2 arrivals are counted for what they are: `git diff --name-only
+7326d33dd..HEAD` reports 225 paths, of which 178 paths are main's own files arriving through `b0b72e97f` (main's
+`586d860c7`, 170 paths) and `50e06944b` (main's `72547d648`, 10 paths) (2 files land in more than one merge, so main's
+share is the union of 178 paths rather than the sum of the two merge counts, 180), and the remaining 47 paths all sit
+under `docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16`. This unit's 8 paths outside `docs/` are the
+commit `7326d33dd` itself, so no product path above it belongs to this branch. That is the form this record has to
+take, since a log that documents a run can only be committed after it.
+
+VERDICT: BODY REFRESHED | 18429 B | CR 0 | headings 7 | sha256 82daf1d05adc1473 | tip e9c82dc9e | run 09:19Z
+

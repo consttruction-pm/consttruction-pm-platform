@@ -107,6 +107,7 @@ from ..p6_baseline_activity_api import (
 )
 from ..p6_baseline_update import (
     BASELINE_UPDATE_FIELDS,
+    BaselineCurrentActivitySource,
     P6BaselineUpdateError,
     P6BaselineUpdateSelection,
 )
@@ -117,7 +118,11 @@ from ..p6_baseline_update_api import (
 from ..p6_baseline_repository import P6Baseline
 from ..p6_baseline_activity_repository import P6BaselineActivityPersistenceError
 from ..p6_baseline_repository import P6BaselinePersistenceError
-from ..p6_baseline_assignment import P6BaselineAssignmentError
+from ..p6_baseline_assignment import (
+    BASELINE_SOURCE_BASELINE,
+    BASELINE_SOURCE_CURRENT_PROJECT,
+    P6BaselineAssignmentError,
+)
 from ..p6_baseline_assignment_api import (
     P6_BASELINE_ASSIGNMENT_API_VERSION,
     P6BaselineAssignmentAPI,
@@ -178,6 +183,7 @@ from ..p6_formula_column import (
     P6FormulaColumnError,
 )
 from ..p6_financial_period_api import P6FinancialPeriodAPI, P6_FINANCIAL_PERIOD_API_VERSION
+from ..p6_general_settings import GeneralSettings, WEEK_START_DAYS
 from ..p6_data_limits import DataLimits, P6DataLimitError
 from ..p6_id_lengths import IdLengths, P6IdLengthError
 from ..p6_time_periods import P6TimePeriodError, TimePeriods
@@ -235,6 +241,11 @@ from ..administration_persistence import (
 )
 from ..p6_data_limits import DataLimits, P6DataLimitError
 from ..p6_id_lengths import IdLengths, P6IdLengthError
+from ..p6_summarize_periods import (
+    P6SummarizePeriodError,
+    SUMMARIZE_PERIOD_LABELS,
+    SummarizePeriods,
+)
 from ..p6_time_periods import P6TimePeriodError, TimePeriods
 from ..threshold_api import ThresholdAPI
 from ..threshold_persistence import Threshold, parse_threshold_number
@@ -279,7 +290,7 @@ from ..authoritative_schedule_input_composer import (
     ScheduleInputCompositionError,
 )
 from ..level_resources import build_level_resources_catalogue
-from ..summarize_persistence import ProjectSummaryError
+from ..summarize_persistence import PERIOD_VIEW_LIMIT, ProjectSummaryError
 from ..summarize import (
     SUMMARIZE_CONTRACT,
     SUMMARIZE_FIELDS,
@@ -507,6 +518,7 @@ class ProjectLifecycleHttpRoutes:
         p6_baseline_assignment_api: P6BaselineAssignmentAPI | None = None,
         p6_baseline_conversion_api: P6BaselineConversionAPI | None = None,
         p6_baseline_capture_api: P6BaselineCaptureAPI | None = None,
+        p6_baseline_current_source: BaselineCurrentActivitySource | None = None,
         p6_earned_value_read_api: P6EarnedValueReadModelAPI | None = None,
         p6_earned_value_period_api: P6EarnedValuePeriodSeriesAPI | None = None,
         p6_cash_flow_api: P6CashFlowAPI | None = None,
@@ -584,6 +596,10 @@ class ProjectLifecycleHttpRoutes:
         self._p6_baseline_assignment_api = p6_baseline_assignment_api
         self._p6_baseline_conversion_api = p6_baseline_conversion_api
         self._p6_baseline_capture_api = p6_baseline_capture_api
+        # Tools > Summarize's Project Baseline field can name the live project (ch. 11 printed p. 11 of
+        # 31), and the capture's own current source is the only authority for "the project as it stands
+        # now" in this codebase — a second reader would disagree with the window Update Baselines compares.
+        self._p6_baseline_current_source = p6_baseline_current_source
         self._p6_earned_value_read_api = p6_earned_value_read_api
         self._p6_earned_value_period_api = p6_earned_value_period_api
         self._p6_cash_flow_api = p6_cash_flow_api
@@ -909,6 +925,71 @@ class ProjectLifecycleHttpRoutes:
             )
         return wbs_rows, activity_rows, assignment_rows
 
+    def _summarize_preferences(
+        self, scope: BackendScope, auth: AuthorizationContext
+    ) -> tuple[SummarizePeriods | None, Callable[[date], date] | None]:
+        """The Admin, Preferences half of a run: the summarization section and the week's start day.
+
+        Both come from the one row the Admin, Preferences dialog writes, read through that dialog's
+        own API; ``preferences`` needs only PROJECT_READ, which the summarize caller already holds
+        (it just opened the project). Ch. 12 printed p. 5 makes the starting day of week global —
+        "This setting applies to all global, project, and resource calendars" — so the section's
+        week buckets use it rather than a second weekday table.
+
+        An unreadable row answers ``(None, None)``. That is not a fallback to the shipped defaults:
+        a run that could not read the section writes no spreads at all and says so, because writing
+        the defaults an administrator never confirmed would put rows in a register nobody asked for.
+        """
+
+        api = self._administration_api
+        if api is None:
+            return None, None
+        try:
+            dto = api.preferences(
+                tenant_id=scope.tenant_id, project_id=scope.project_id, context=auth
+            )
+        except (TypeError, KeyError):
+            return None, None
+        if not isinstance(dto, Mapping):
+            return None, None
+        raw = dto.get("summarize_periods")
+        periods: SummarizePeriods | None = None
+        if isinstance(raw, Mapping):
+            try:
+                periods = SummarizePeriods.from_payload(raw)
+            except P6SummarizePeriodError:
+                periods = None
+        week_bucket_start: Callable[[date], date] | None = None
+        week_start = str(dto.get("week_start_day") or "").strip().lower()
+        if week_start in WEEK_START_DAYS:
+            week_bucket_start = GeneralSettings(week_start_day=week_start).week_bucket_start
+        return periods, week_bucket_start
+
+    def _summarize_spread_inputs(
+        self, scope: BackendScope, auth: AuthorizationContext
+    ) -> tuple[list[dict[str, Any]], list[Any]]:
+        """The time-phased rows and the Financial Periods dictionary a spread run buckets.
+
+        ``P6ResourceReadAPI.list_assignment_periods`` and ``P6FinancialPeriodAPI.list`` are the same
+        boundaries the Resource Assignment and Admin, Financial Periods surfaces already answer
+        through, both at PROJECT_READ, so a run cannot see a spread the account may not read. An
+        absent read API contributes an empty list, which ``rollup_periods`` reports as the note
+        ``no-timephased-assignment-rows`` rather than as a zero: ch. 11 printed p. 10 says a marked
+        box with nothing to summarize stores nothing, and says nothing about inventing a bucket.
+        """
+
+        period_rows: list[dict[str, Any]] = []
+        if self._p6_resource_read_api is not None:
+            period_rows = list(
+                self._p6_resource_read_api.list_assignment_periods(scope, auth_context=auth)
+            )
+        financial_periods: list[Any] = []
+        if self._p6_financial_period_api is not None:
+            financial_periods = list(
+                self._p6_financial_period_api.list(scope, auth_context=auth)
+            )
+        return period_rows, financial_periods
+
     def _summarize_targets(
         self,
         session_id: str,
@@ -939,6 +1020,75 @@ class ProjectLifecycleHttpRoutes:
                 + [str(item).strip() for item in open_project_ids if str(item).strip()]
             )
         )
+
+    def _summarize_baseline_inputs(
+        self, scope: BackendScope, auth: AuthorizationContext
+    ) -> tuple[bool, dict[str, Any] | None, list[Any]]:
+        """The Project Baseline field's value for this project and the activity rows it names.
+
+        Ch. 11 printed p. 11 of 31 (register p. 434) makes the field an input to the same command:
+        "select the baseline you want to use to summarize baseline project data. If you want to use
+        the current project to summarize baseline project data, select the current project." So the
+        slot is read from the assignment register — PROJECT_READ, the privilege the caller already
+        holds — and the rows come from whichever source that slot names: the snapshot read for a
+        stored baseline, the capture's own current source for the live project. Reusing that source
+        keeps one authority for "the project as it stands now" across Summarize, Update Baselines and
+        Convert rather than letting three readers disagree about today's budget.
+
+        The triple is ``(read, source, rows)``, and ``read`` is the part a dialog must not guess:
+        ``(False, None, [])`` means this deployment has no assignment register, or the account could
+        not read it, so the run leaves ``project_baseline_rollup`` standing and says
+        ``baseline_read: false``. ``(True, None, [])`` is different — the operator really has assigned
+        nothing, which the run reports as ``project-baseline-not-assigned``. An assigned snapshot that
+        no longer resolves yields rows for a slot that was read, so the run notes
+        ``assigned-baseline-has-no-activity-rows`` instead of inventing a window.
+        """
+
+        api = self._p6_baseline_assignment_api
+        if api is None:
+            return False, None, []
+        try:
+            source = api.project_baseline_source(scope, auth_context=auth)
+        except (P6BaselineAssignmentError, AuthorizationError, TypeError, KeyError):
+            return False, None, []
+        if not isinstance(source, Mapping):
+            return True, None, []
+        kind = str(source.get("kind") or source.get("source_kind") or "").strip()
+        if kind == BASELINE_SOURCE_CURRENT_PROJECT:
+            current = self._p6_baseline_current_source
+            if current is None:
+                # The slot names the live project but this composition cannot read it; that is the
+                # unread case, and the register keeps what the last real run stored.
+                return False, None, []
+            try:
+                return True, dict(source), list(current.list_as_baseline(scope))
+            except (
+                P6CurrentActivityPersistenceError,
+                P6BaselineActivityPersistenceError,
+                TypeError,
+                KeyError,
+            ):
+                return True, dict(source), []
+        if kind != BASELINE_SOURCE_BASELINE:
+            # A kind outside the assignment register's vocabulary is not a choice this command can
+            # honour, so it is reported as unread rather than rolled under a label nobody selected.
+            return False, None, []
+        baseline_id = str(source.get("baseline_id") or "").strip()
+        activity_api = self._p6_baseline_activity_api
+        if baseline_id == "" or activity_api is None:
+            return True, dict(source), []
+        try:
+            payload = activity_api.list(scope, baseline_id, auth_context=auth)
+        except (
+            P6BaselineActivityReadError,
+            P6BaselineActivityPersistenceError,
+            AuthorizationError,
+            TypeError,
+            KeyError,
+        ):
+            return True, dict(source), []
+        rows = [row for row in (payload.get("activities") or ()) if isinstance(row, Mapping)]
+        return True, dict(source), rows
 
     def _handle_summarize(
         self,
@@ -983,6 +1133,8 @@ class ProjectLifecycleHttpRoutes:
         store = self._project_summary_store
         state: dict[str, Any] | None = None
         stored_rows: list[dict[str, Any]] = []
+        stored_periods: list[dict[str, Any]] = []
+        stored_baseline_rows: list[dict[str, Any]] = []
         if store is not None:
             try:
                 state = store.get_state(
@@ -994,6 +1146,28 @@ class ProjectLifecycleHttpRoutes:
                         project_id=project_context.project_id,
                     )
                 )
+                stored_periods = list(
+                    store.list_periods(
+                        tenant_id=project_context.tenant_id,
+                        project_id=project_context.project_id,
+                    )
+                )
+            except (TypeError, KeyError):
+                return self._error(500, "INTERNAL_ERROR", "error.internal")
+            except ProjectSummaryError as exc:
+                return self._error(400, exc.code, "error.request.invalid")
+        if store is not None:
+            try:
+                stored_baseline_rows = list(
+                    store.list_baseline_rows(
+                        tenant_id=project_context.tenant_id,
+                        project_id=project_context.project_id,
+                    )
+                )
+            except AttributeError:
+                # A register built before migration step 59 has no baseline half to show, which the
+                # catalogue reports as an empty list beside a field it could still read.
+                stored_baseline_rows = []
             except (TypeError, KeyError):
                 return self._error(500, "INTERNAL_ERROR", "error.internal")
             except ProjectSummaryError as exc:
@@ -1018,6 +1192,8 @@ class ProjectLifecycleHttpRoutes:
                 ]
             except (ProjectLifecycleError, SessionError):
                 listed_projects = []
+            periods, _ = self._summarize_preferences(scope, auth)
+            baseline_read, baseline_source, _ = self._summarize_baseline_inputs(scope, auth)
             catalogue = build_summarize_catalogue(
                 scope={
                     "tenant_id": project_context.tenant_id,
@@ -1028,6 +1204,12 @@ class ProjectLifecycleHttpRoutes:
                 wbs_nodes=wbs_rows,
                 stored_rows=stored_rows,
                 projects=[item for item in listed_projects if item["project_id"]],
+                summarize_periods=periods,
+                spreads=stored_periods,
+                spreads_truncated=len(stored_periods) >= PERIOD_VIEW_LIMIT,
+                baseline_read=baseline_read,
+                baseline_source=baseline_source,
+                stored_baseline_rows=stored_baseline_rows,
             )
             catalogue["store_available"] = store is not None
             return self._json(200, catalogue)
@@ -1102,6 +1284,17 @@ class ProjectLifecycleHttpRoutes:
                 continue
             except (TypeError, KeyError):
                 return self._error(500, "INTERNAL_ERROR", "error.internal")
+            target_periods, target_week_start = self._summarize_preferences(
+                target_scope, target_auth
+            )
+            # The Project Baseline field is read per target: a run over All Projects rolls each
+            # project against the baseline that project selected, not against the dialog's own.
+            target_baseline_read, target_baseline_source, target_baseline_rows = (
+                self._summarize_baseline_inputs(target_scope, target_auth)
+            )
+            target_spreads, target_financial = self._summarize_spread_inputs(
+                target_scope, target_auth
+            )
             results.append(
                 summarize_project(
                     tenant_id=target_context.tenant_id,
@@ -1119,6 +1312,21 @@ class ProjectLifecycleHttpRoutes:
                     ),
                     expected_revision=expected.get(target_context.project_id),
                     summarized_at=now,
+                    period_rows=target_spreads,
+                    summarize_periods=target_periods,
+                    financial_periods=target_financial,
+                    week_bucket_start=target_week_start,
+                    **(
+                        # An unread slot is not sent at all: ``summarize_project`` distinguishes "the
+                        # register was not read" from "the register is empty", and only the second may
+                        # report a note.
+                        {
+                            "baseline_source": target_baseline_source,
+                            "baseline_rows": target_baseline_rows,
+                        }
+                        if target_baseline_read
+                        else {}
+                    ),
                 )
             )
         failures = [item for item in results if item.get("error")]
@@ -1140,6 +1348,43 @@ class ProjectLifecycleHttpRoutes:
                 "projects_run": len(results) - len(failures),
                 "projects_failed": len(failures),
                 "rows_written": sum(int(item.get("rows_written") or 0) for item in results),
+                # The spread half reports its own totals: ch. 11 printed p. 10 makes the two modes
+                # separable, so a run that wrote 40 rollup rows and no spreads has to say so rather
+                # than leave the dialog guessing which register moved.
+                "spreads_written": sum(int(item.get("spreads_written") or 0) for item in results),
+                # The baseline half reports its own totals for the same reason the spread half does:
+                # ch. 11's Project Baseline field can be left unassigned while the roll still runs, and
+                # a dialog that saw only ``rows_written`` could not tell those two apart.
+                "baseline_rows_written": sum(
+                    int(item.get("baseline_rows_written") or 0) for item in results
+                ),
+                "baseline_read": any(item.get("baseline_read") for item in results),
+                "baseline_source_kinds": sorted(
+                    {
+                        kind
+                        for item in results
+                        for kind in [item.get("baseline_source_kind")]
+                        if kind
+                    }
+                ),
+                "baseline_notes": sorted(
+                    {note for item in results for note in item.get("baseline_notes") or ()}
+                ),
+                "period_modes_selected": sorted(
+                    {
+                        mode
+                        for item in results
+                        for mode in item.get("period_modes_selected") or ()
+                    }
+                ),
+                "period_notes": sorted(
+                    {note for item in results for note in item.get("period_notes") or ()}
+                ),
+                # False means no target's Admin, Preferences row could be read, so no spreads were
+                # written anywhere; the dialog states that instead of showing an empty spread list.
+                "summarize_periods_read": any(
+                    item.get("summarize_periods_read") for item in results
+                ),
                 "errors": [
                     {"project_id": item.get("project_id"), "code": item["error"]}
                     for item in failures
@@ -7542,6 +7787,25 @@ class ProjectLifecycleHttpRoutes:
                                         return payload[key]
                                     return current.get(key, fallback)
 
+                                def _stored_summarize_periods() -> SummarizePeriods:
+                                    """The section the row holds, as the base a payload merges into.
+
+                                    Ch. 14 printed p. 108 puts the four controls in one section of
+                                    one tab, so a payload that names one of them is the dialog
+                                    having changed one control, and the other three belong to the
+                                    administrator's stored row. ``SummarizePeriods.merged`` takes
+                                    that row as its base; the shipped defaults would rewrite a
+                                    mark the dialog never touched.
+                                    """
+
+                                    raw = current.get("summarize_periods")
+                                    if not isinstance(raw, Mapping):
+                                        return SummarizePeriods.defaults()
+                                    try:
+                                        return SummarizePeriods.from_payload(raw)
+                                    except P6SummarizePeriodError:
+                                        return SummarizePeriods.defaults()
+
                                 preferences = AdministrationPreferences(
                                     tenant_id=context.tenant_id,
                                     project_id=context.project_id,
@@ -7609,6 +7873,17 @@ class ProjectLifecycleHttpRoutes:
                                     ),
                                     time_periods=TimePeriods.merged(
                                         TimePeriods.defaults(), _kept("time_periods", {})
+                                    ),
+                                    # Options tab, "Select summarization periods" section (ch. 11
+                                    # printed p. 9 of 31, ch. 14 printed p. 108 of 187). A dialog
+                                    # that sends no such key keeps the stored section; a dialog
+                                    # that sends one field keeps the others, which is the rule the
+                                    # three tabs above it already follow. Both boxes cleared is a
+                                    # storable state, not a refusal: ch. 11 printed p. 10 describes
+                                    # arriving there by clearing a marked box.
+                                    summarize_periods=SummarizePeriods.merged(
+                                        _stored_summarize_periods(),
+                                        _kept("summarize_periods", {}),
                                     ),
                                     # Options tab, Online Help section. ch. 14 printed p. 108
                                     # gives the URL a shipped value ("populated with the version
@@ -8142,6 +8417,23 @@ class ProjectLifecycleHttpRoutes:
                                 {
                                     "kind": exc.kind,
                                     "limit": exc.limit,
+                                    "value": exc.value,
+                                },
+                            )
+                        except P6SummarizePeriodError as exc:
+                            # The "Select summarization periods" section of the same dialog
+                            # names the control it refused, and the label is the one ch. 14
+                            # printed p. 108 prints for that field, so the dialog can mark the
+                            # box or the popup instead of reporting a malformed request.
+                            return self._error(
+                                400,
+                                exc.code,
+                                "error.request.invalid",
+                                {
+                                    "field": exc.field,
+                                    "label": SUMMARIZE_PERIOD_LABELS.get(
+                                        str(exc.field), ""
+                                    ),
                                     "value": exc.value,
                                 },
                             )
@@ -12207,9 +12499,24 @@ class ProjectLifecycleHttpRoutes:
             operation = "summary"
         elif method == "POST" and remainder == "convert":
             operation = "convert"
-        elif method == "POST" and remainder.endswith("/assign"):
+        elif (
+            method == "POST"
+            and remainder.endswith("/assign")
+            and not remainder.startswith("roles/")
+        ):
+            # ``roles/`` is the role-addressed grammar below; reading it as a snapshot id would hit
+            # the slash guard and refuse a legal request.
             baseline_id = remainder[: -len("/assign")]
             operation = "assign"
+        elif (
+            method == "POST"
+            and remainder.startswith("roles/")
+            and remainder.endswith("/assign")
+        ):
+            # The live-project choice has no snapshot id to put in the path, so the field is
+            # addressed by role instead — the same grammar the history route already uses.
+            role = remainder[len("roles/"):-len("/assign")]
+            operation = "assign-source"
         elif (
             method == "GET"
             and remainder.startswith("roles/")
@@ -12278,6 +12585,32 @@ class ProjectLifecycleHttpRoutes:
             )
 
         try:
+            if operation == "assign-source":
+                # Ch. 11 printed p. 11 of 31 offers the field two kinds of answer, and only one of
+                # them is an addressable snapshot. A stored baseline still arrives on its own id path,
+                # so this path refuses one rather than accepting two spellings of the same choice.
+                kind = payload.get(
+                    "source_kind", BASELINE_SOURCE_CURRENT_PROJECT
+                )
+                if kind != BASELINE_SOURCE_CURRENT_PROJECT:
+                    raise P6BaselineAssignmentError(
+                        "BASELINE_SOURCE_PATH_MISMATCH"
+                    )
+                result = self._p6_baseline_assignment_api.assign(
+                    scope,
+                    role,
+                    None,
+                    expected_revision=payload.get("expected_revision"),
+                    replace=payload.get("replace", False),
+                    auth_context=auth,
+                    source_kind=BASELINE_SOURCE_CURRENT_PROJECT,
+                    contract_version=payload.get(
+                        "contract_version",
+                        P6_BASELINE_ASSIGNMENT_API_VERSION,
+                    ),
+                )
+                return self._json(200, result)
+
             if operation == "assign":
                 if not baseline_id:
                     raise P6BaselineAssignmentError(

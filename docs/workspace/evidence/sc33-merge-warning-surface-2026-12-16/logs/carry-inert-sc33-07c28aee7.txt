@@ -1,0 +1,10 @@
+2026-12-17T17:39:38Z recorded by carry-sc33-inert.py in cubi-line2-sc33: the SC-33 branch carried origin/main 4f632c80d (docs(line5/CB-45): repair register coordinate drift across both ledgers (#2516)) into 07c28aee7.
+merge base 508f075a0; main added 101 path(s) (0 outside docs/), the unit added 86, both-sides overlap 0.
+introduced subset of main's paths      OK  (101 of 101)
+introduced equals main's paths         OK  (unit paths inside the merge: 0)
+tree equals the merge-tree prediction  OK  (24e5f2b74 vs 24e5f2b74)
+second parent is the main tip          OK  (4f632c80d)
+lacks main                             OK  (0)
+worktree clean after the merge         OK  (dirty rows 0)
+origin carries 2de121c44; this merge is unpushed; no gate leg has run on 07c28aee7 to completion.
+VERDICT: SC33 INERT CARRY PROVEN

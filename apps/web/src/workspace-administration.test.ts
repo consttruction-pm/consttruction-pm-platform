@@ -16,6 +16,7 @@ import {
   PERIOD_API_VERSION,
   PERIOD_CALENDAR_API_VERSION,
   RECOMMENDED_INVALID_DOCUMENT_TYPES,
+  SUMMARIZE_PERIODS_DEFAULT,
   WEEK_START_DAYS,
   activityDurationDefault,
   assignFinancialPeriodCalendar,
@@ -85,6 +86,7 @@ import {
   parseSecurityProfile,
   parseSecurityProfilesView,
   parseSiteDecisions,
+  parseSummarizePeriods,
   parseUdfDefinitionList,
   parseUsersView,
   projectAccessPath,
@@ -1828,6 +1830,19 @@ test("category writes move values, confirm an in-use delete and rename the WBS t
       week_start_day: "",
       default_activity_duration: "",
       invalid_document_types: "",
+      // The summarization section travels by the same rule (ch. 11 printed p. 9): a write
+      // that touches another part of the row resends the four controls as they were read,
+      // so a WBS rename cannot clear the marks the administrator made.
+      summarize_periods: {
+        by_calendar: true,
+        by_financial_period: false,
+        wbs_interval: "month",
+        resource_interval: "month",
+      },
+      // The Industry choice (ch. 12 printed p. 9, D-612) follows the same whole-row rule:
+      // a rename resends the stored key as it was read, so touching the WBS tab cannot
+      // clear it. The fixture row has none, so it goes out unset.
+      industry_type: "",
       expected_revision: 1,
     });
     return { ok: true, data: preferences({ wbs_category_name: "Discipline", revision: 2 }) };
@@ -6103,6 +6118,302 @@ test("typing a type into the list does not write the row", async () => {
   assert.equal((put?.body as Record<string, unknown>).invalid_document_types, ".csv, .bak");
 });
 
+test("the summarization section reads the marks on the row, else the printed default", () => {
+  // ch. 14 printed p. 108 prints the starting state of the four controls, so a row that
+  // predates migration step 56 reads as that state rather than as an unreadable dialog.
+  assert.deepEqual(parseSummarizePeriods(undefined), {
+    byCalendar: true,
+    byFinancialPeriod: false,
+    wbsInterval: "month",
+    resourceInterval: "month",
+  });
+  assert.deepEqual(parseSummarizePeriods({}), SUMMARIZE_PERIODS_DEFAULT);
+  assert.equal(
+    parsePreferences(preferences()).summarizePeriods.byCalendar,
+    SUMMARIZE_PERIODS_DEFAULT.byCalendar,
+  );
+  // Stored values arrive in the server's own keys and casing.
+  assert.deepEqual(
+    parseSummarizePeriods({
+      by_calendar: false,
+      by_financial_period: true,
+      wbs_interval: " Week ",
+      resource_interval: "DAY",
+    }),
+    {
+      byCalendar: false,
+      byFinancialPeriod: true,
+      wbsInterval: "week",
+      resourceInterval: "day",
+    },
+  );
+  // A mark that is not a mark, and a width that is not a width, fall back: the two boxes
+  // are checkboxes and the printed four intervals are the only widths the page names.
+  assert.deepEqual(
+    parseSummarizePeriods({
+      by_calendar: "false",
+      by_financial_period: 1,
+      wbs_interval: "  ",
+      resource_interval: null,
+    }),
+    SUMMARIZE_PERIODS_DEFAULT,
+  );
+  // A deployment that stored something else keeps it rather than silently rewriting it.
+  assert.equal(parseSummarizePeriods({ wbs_interval: "fortnight" }).wbsInterval, "fortnight");
+});
+
+test("the save sends the section it was given and no section it was not", async () => {
+  // The route merges field by field, so an input that never opened the Options tab must
+  // not send the key at all; sending it is what makes the four controls a write.
+  const untouched = transport((call) => {
+    assert.deepEqual(call.body, {
+      currency: "EUR",
+      unit_of_measure: "hour",
+      date_display: "jalali",
+      decimal_places: 3,
+      fiscal_year_start_month: 4,
+      wbs_category_name: "Project Phase",
+      password_policy_enabled: false,
+      expected_revision: 4,
+    });
+    return { ok: true, data: preferences({ currency: "EUR", revision: 5 }) };
+  });
+  const plain = await savePreferences(
+    untouched.transport,
+    context,
+    {
+      currency: "EUR",
+      unitOfMeasure: "hour",
+      dateDisplay: "jalali",
+      decimalPlaces: 3,
+      fiscalYearStartMonth: 4,
+      wbsCategoryName: "Project Phase",
+      passwordPolicyEnabled: false,
+    },
+    4,
+  );
+  assert.equal(plain.ok, true);
+
+  const stated = transport((call) => {
+    assert.deepEqual((call.body as Record<string, unknown>).summarize_periods, {
+      by_calendar: false,
+      by_financial_period: true,
+      wbs_interval: "week",
+      resource_interval: "day",
+    });
+    return {
+      ok: true,
+      data: preferences({
+        currency: "EUR",
+        revision: 5,
+        summarize_periods: {
+          by_calendar: false,
+          by_financial_period: true,
+          wbs_interval: "week",
+          resource_interval: "day",
+        },
+      }),
+    };
+  });
+  const withSection = await savePreferences(
+    stated.transport,
+    context,
+    {
+      currency: "EUR",
+      unitOfMeasure: "hour",
+      dateDisplay: "jalali",
+      decimalPlaces: 3,
+      fiscalYearStartMonth: 4,
+      wbsCategoryName: "Project Phase",
+      passwordPolicyEnabled: false,
+      summarizePeriods: {
+        byCalendar: false,
+        byFinancialPeriod: true,
+        wbsInterval: "week",
+        resourceInterval: "day",
+      },
+    },
+    4,
+  );
+  assert.equal(withSection.ok, true);
+  assert.equal(stated.calls.length, 1);
+});
+
+test("the Options tab paints the stored marks and the run they describe", async () => {
+  // ch. 11 printed p. 9 names the two interval fields; the note under the tab has to say
+  // which widths the next Tools, Summarize run will store, from the row, not from defaults.
+  const mounted = generalMount({
+    summarize_periods: {
+      by_calendar: true,
+      by_financial_period: false,
+      wbs_interval: "week",
+      resource_interval: "day",
+    },
+  });
+  await settled();
+
+  assert.match(mounted.host.innerHTML, /data-admin-summarize-section/);
+  assert.match(
+    mounted.host.innerHTML,
+    /<input type="checkbox" name="admin-summarize-by-calendar" data-admin-summarize-by-calendar checked/,
+  );
+  assert.ok(
+    !/<input type="checkbox" name="admin-summarize-by-financial"[^>]*checked/.test(
+      mounted.host.innerHTML,
+    ),
+    mounted.host.innerHTML,
+  );
+  assert.match(
+    mounted.host.innerHTML,
+    /name="admin-summarize-wbs-interval"[^>]*>[\s\S]*?<option value="week" selected>/,
+  );
+  assert.match(
+    mounted.host.innerHTML,
+    /name="admin-summarize-resource-interval"[^>]*>[\s\S]*?<option value="day" selected>/,
+  );
+  assert.match(
+    mounted.host.innerHTML,
+    /two widths — WBS Level week, Resource\/Role Assignment Level day \(ch\. 11 p\. 9\)/,
+  );
+  // ch. 11 printed p. 10: the spreads survive a cleared box, so the tab says so here
+  // rather than implying the next run tidies them up.
+  assert.match(mounted.host.innerHTML, /leaves these spreads standing; they must be removed manually/);
+});
+
+test("the two marked boxes print the printed warning about the job", async () => {
+  const mounted = generalMount({
+    summarize_periods: {
+      by_calendar: true,
+      by_financial_period: true,
+      wbs_interval: "month",
+      resource_interval: "month",
+    },
+  });
+  await settled();
+  assert.match(
+    mounted.host.innerHTML,
+    /&quot;the runtime of summarizer jobs will increase&quot;/,
+  );
+
+  // With only the financial box marked the page's third note applies: the option stays
+  // selectable and the dictionary decides, so the tab says that instead (p. 10, p. 108).
+  const onlyFinancial = generalMount({
+    summarize_periods: {
+      by_calendar: false,
+      by_financial_period: true,
+      wbs_interval: "month",
+      resource_interval: "month",
+    },
+  });
+  await settled();
+  assert.match(
+    onlyFinancial.host.innerHTML,
+    /data is not summarized by financial period \(ch\. 11 p\. 10\)/,
+  );
+  assert.match(
+    onlyFinancial.host.innerHTML,
+    /the periods of the Financial Periods dictionary \(ch\. 14 p\. 108\)/,
+  );
+});
+
+test("clearing a box restates the run at once and writes nothing until Save", async () => {
+  const mounted = generalMount({});
+  await settled();
+  assert.match(mounted.host.innerHTML, /By calendar stores summarized activity data/);
+
+  mounted.fire(
+    "change",
+    mounted.element([], {
+      name: "admin-summarize-by-calendar",
+      type: "checkbox",
+      checked: false,
+    }),
+  );
+  await settled();
+  assert.match(
+    mounted.host.innerHTML,
+    /Neither box is marked, so a summarize run stores no resource spreads at all/,
+  );
+  assert.equal(mounted.calls.filter((call) => call.method === "PUT").length, 0);
+
+  mounted.submit("[data-admin-preferences-form]");
+  await settled();
+  const put = mounted.calls.find((call) => call.method === "PUT");
+  assert.deepEqual((put?.body as Record<string, unknown>).summarize_periods, {
+    by_calendar: false,
+    by_financial_period: false,
+    wbs_interval: "month",
+    resource_interval: "month",
+  });
+});
+
+test("choosing both widths on the tab reaches the summarizer's own row", async () => {
+  const mounted = generalMount({});
+  await settled();
+
+  mounted.fire(
+    "change",
+    mounted.element([], {
+      name: "admin-summarize-resource-interval",
+      type: "select-one",
+      value: "week",
+    }),
+  );
+  await settled();
+  mounted.fire(
+    "change",
+    mounted.element([], {
+      name: "admin-summarize-by-financial",
+      type: "checkbox",
+      checked: true,
+    }),
+  );
+  await settled();
+  assert.match(
+    mounted.host.innerHTML,
+    /Resource\/Role Assignment Level week/,
+  );
+  assert.match(mounted.host.innerHTML, /one run stores the spreads twice over/);
+
+  mounted.submit("[data-admin-preferences-form]");
+  await settled();
+  const put = mounted.calls.find((call) => call.method === "PUT");
+  assert.deepEqual((put?.body as Record<string, unknown>).summarize_periods, {
+    by_calendar: true,
+    by_financial_period: true,
+    wbs_interval: "month",
+    resource_interval: "week",
+  });
+});
+
+test("a width outside the printed four is offered and left standing", async () => {
+  // Same rule the General tab's starting day of week follows: the dialog shows what the
+  // row holds, so saving this tab cannot quietly rename a stored value.
+  const mounted = generalMount({
+    summarize_periods: {
+      by_calendar: true,
+      by_financial_period: false,
+      wbs_interval: "fortnight",
+      resource_interval: "month",
+    },
+  });
+  await settled();
+  assert.match(
+    mounted.host.innerHTML,
+    /name="admin-summarize-wbs-interval"[^>]*>[\s\S]*?<option value="fortnight" selected>/,
+  );
+  assert.match(mounted.host.innerHTML, /WBS Level fortnight/);
+
+  mounted.submit("[data-admin-preferences-form]");
+  await settled();
+  const put = mounted.calls.find((call) => call.method === "PUT");
+  assert.equal(
+    ((put?.body as Record<string, unknown>).summarize_periods as Record<string, unknown>)
+      .wbs_interval,
+    "fortnight",
+  );
+});
+
 test("the field splits the list the way the server stores it", () => {
   assert.deepEqual(splitInvalidDocumentTypes(".EXE, .js"), [".exe", ".js"]);
   assert.deepEqual(splitInvalidDocumentTypes(" , ,, "), []);
@@ -7463,4 +7774,321 @@ test("the site refusals repeat the printed rules", () => {
   );
   assert.match(siteFailure(say, "ADMIN_REQUEST_INVALID"), /named no site list/);
   assert.match(siteFailure(say, "SOMETHING_NEW"), /\(SOMETHING_NEW\)/);
+});
+
+/**
+ * The two effect columns of ch. 12 printed p. 9, keyed by the tuple
+ * `administration_persistence.INDUSTRY_TYPES` validates. The fake below answers with them the
+ * way `AdministrationPreferences.as_dict()` does - derived, never stored - so the Industry tab
+ * is tested against the server's rule rather than against a copy of the client's own guess.
+ */
+const INDUSTRY_PRINTED_EFFECTS: Record<string, [string, string]> = {
+  engineering_construction: ["budgeted", "activities"],
+  government_aerospace_defense: ["planned", "projects"],
+  high_technology_manufacturing_others: ["planned", "projects"],
+  utilities_oil_gas: ["budgeted", "projects"],
+};
+
+function industryMount(
+  options: {
+    /** The key the preferences row holds when the dialog opens; "" is the unset state. */
+    stored?: string;
+    /** A canned answer for the write, used to prove a refusal is shown. */
+    write?: ApiResult<unknown> | null;
+    canAdmin?: boolean;
+  } = {},
+): {
+  host: HTMLElement;
+  calls: Call[];
+  click: (tab: string) => void;
+  fire: (type: string, target: Record<string, unknown>) => void;
+  element: (selectors: string[], props?: Record<string, unknown>) => Record<string, unknown>;
+  submit: (selector: string) => void;
+  /** The key the fake store kept after the last write. */
+  stored: () => string;
+  /** The revision the fake guards on, which is the same row the other tabs write. */
+  revision: () => number;
+} {
+  let stored = options.stored ?? "";
+  let revision = 1;
+  const stub = transport((call) => {
+    if (call.path.endsWith("/preferences")) {
+      // The pair is derived inside the reader, so a write that changes the key changes the
+      // effects the same answer reports - the way as_dict() reads the row it was given.
+      const row = (): Record<string, unknown> => {
+        const effects = INDUSTRY_PRINTED_EFFECTS[stored] ?? null;
+        return preferences({
+          industry_type: stored,
+          industry_terminology: effects ? effects[0] : null,
+          industry_startup_window: effects ? effects[1] : null,
+          revision,
+        });
+      };
+      if (call.method !== "PUT") return { ok: true, data: row() };
+      if (options.write) return options.write;
+      const sent = (call.body ?? {}) as Record<string, unknown>;
+      if (Number(sent.expected_revision) !== revision) {
+        return httpError("ADMIN_PREFERENCES_REVISION_CONFLICT");
+      }
+      // The server validates the key against its own tuple before it stores anything, so a
+      // value outside the printed four leaves the row exactly as it was read.
+      const next = typeof sent.industry_type === "string" ? sent.industry_type.trim() : stored;
+      if (next !== "" && INDUSTRY_PRINTED_EFFECTS[next] === undefined) {
+        return httpError("INVALID_ADMIN_INDUSTRY_TYPE");
+      }
+      stored = next;
+      revision += 1;
+      return { ok: true, data: row() };
+    }
+    if (call.path.endsWith("/permission-matrix")) return { ok: true, data: matrix };
+    if (call.path.includes("/privileges")) return { ok: true, data: cataloguePayload };
+    if (call.path.includes("/security-profiles")) {
+      return { ok: true, data: securityViewPayload({}) };
+    }
+    if (call.path.includes("/categories")) return { ok: true, data: categoryTabsFixture };
+    if (call.path.includes("/dictionaries")) return { ok: true, data: dictionaryList };
+    if (call.path.endsWith("/currencies")) {
+      return { ok: true, data: currencyList([currencyBase(), currencyRow()]) };
+    }
+    if (call.path.includes("/audit")) return { ok: true, data: auditList };
+    if (call.path.includes("/p6/udfs/")) return { ok: true, data: udfList };
+    if (call.path.includes("/consent")) return { ok: true, data: consentNoticesDto() };
+    return { ok: true, data: periodList };
+  });
+  const { host, click, fire, element, submit } = mountHost();
+  mountWorkspaceAdministrationPage(host, {
+    transport: stub.transport,
+    context,
+    locale: "en",
+    canAdmin: options.canAdmin ?? true,
+    initialTab: "industry",
+  });
+  return {
+    host,
+    calls: stub.calls,
+    click,
+    fire,
+    element,
+    submit,
+    stored: () => stored,
+    revision: () => revision,
+  };
+}
+
+/** The values the Industry select offers, in the order it prints them. */
+function industryOptionValues(html: string): string[] {
+  const select = /<select name="admin-industry-type"[^>]*>([\s\S]*?)<\/select>/.exec(html);
+  return select
+    ? [...select[1].matchAll(/<option value="([^"]*)"/g)].map((match) => match[1])
+    : [];
+}
+
+test("the Industry tab shows the four printed choices beside Preferences", async () => {
+  const mounted = generalMount();
+  await settled();
+
+  // ch. 12 printed p. 9 step 3 opens the tab from the dialog Preferences already is, so the
+  // window still starts on Preferences and the new tab is one more tab of it.
+  assert.match(mounted.host.innerHTML, /data-admin-tab="preferences"/);
+  assert.match(mounted.host.innerHTML, /data-admin-tab="industry"/);
+  assert.match(mounted.host.innerHTML, /data-admin-preferences-form/);
+  assert.match(mounted.host.innerHTML, /data-admin-active-tab="preferences"/);
+  // Opening it is a read of the row the dialog already has: no extra request.
+  mounted.click("industry");
+  await tick();
+  assert.match(mounted.host.innerHTML, /data-admin-active-tab="industry"/);
+
+  // The one field the printed tab has, and the four choices of ch. 14 printed p. 91 in the
+  // order ch. 12 printed p. 9 prints them.
+  assert.match(mounted.host.innerHTML, /<label[^>]*><span>Industry Type<\/span><select/);
+  assert.match(
+    mounted.host.innerHTML,
+    /<select name="admin-industry-type" data-admin-industry-type >/,
+  );
+  assert.deepEqual(industryOptionValues(mounted.host.innerHTML), [
+    "",
+    "engineering_construction",
+    "government_aerospace_defense",
+    "high_technology_manufacturing_others",
+    "utilities_oil_gas",
+  ]);
+  assert.match(mounted.host.innerHTML, /<option value="">Not set<\/option>/);
+  assert.match(
+    mounted.host.innerHTML,
+    /<option value="engineering_construction" >Engineering and Construction<\/option>/,
+  );
+  assert.match(
+    mounted.host.innerHTML,
+    /<option value="government_aerospace_defense" >Government, Aerospace and Defense<\/option>/,
+  );
+  assert.match(
+    mounted.host.innerHTML,
+    /<option value="high_technology_manufacturing_others" >High-Technology, Manufacturing and Others<\/option>/,
+  );
+  assert.match(
+    mounted.host.innerHTML,
+    /<option value="utilities_oil_gas" >Utilities, Oil and Gas<\/option>/,
+  );
+  // An unset row is the state neither printed page gives a starting value for (D-612), and the
+  // tab says so instead of showing an empty box that reads as a bug.
+  assert.match(
+    mounted.host.innerHTML,
+    /data-admin-industry-current>Stored industry: not set · terminology none derived · startup window none derived</,
+  );
+  assert.match(mounted.host.innerHTML, /No industry is set, so the server derives no terminology/);
+  assert.match(mounted.host.innerHTML, /data-admin-preferences-meta>Revision 1 · preview-admin</);
+  // Nothing invented: the printed tab names one select and no add, delete or search control.
+  assert.doesNotMatch(mounted.host.innerHTML, /name="admin-industry-terminology"/);
+  assert.doesNotMatch(mounted.host.innerHTML, /name="admin-industry-startup-window"/);
+  assert.doesNotMatch(mounted.host.innerHTML, /data-admin-action="add-industry"/);
+});
+
+test("each printed choice restates its own two effects and nothing else", async () => {
+  const mounted = industryMount();
+  await settled();
+
+  const choose = (value: string): void => {
+    mounted.fire("change", mounted.element([], { name: "admin-industry-type", value }));
+  };
+
+  choose("engineering_construction");
+  assert.match(
+    mounted.host.innerHTML,
+    /terminology Budgeted Units, Budgeted Cost, Original Duration, default startup window Activities window\./,
+  );
+  choose("government_aerospace_defense");
+  assert.match(
+    mounted.host.innerHTML,
+    /terminology Planned Units, Planned Cost, Planned Duration, default startup window Projects window\./,
+  );
+  choose("utilities_oil_gas");
+  assert.match(
+    mounted.host.innerHTML,
+    /terminology Budgeted Units, Budgeted Cost, Original Duration, default startup window Projects window\./,
+  );
+  // The Note of the same printed page is carried with the choice, not left for a release note.
+  assert.match(
+    mounted.host.innerHTML,
+    /Changing it later is &quot;immediately effective for new users&quot; but not for users already logged in/,
+  );
+  // A third effect is not implied: the notice says out loud that p. 9 prints exactly two.
+  assert.match(
+    mounted.host.innerHTML,
+    /data-admin-industry-hint>p\. 9 ties this choice to exactly two effects: terminology /,
+  );
+  // Selecting is not saving: the draft stays on screen until the administrator writes it.
+  assert.equal(mounted.calls.some((call) => call.method === "PUT"), false);
+  assert.equal(mounted.stored(), "");
+});
+
+test("saving the Industry tab writes industry_type once under the read revision", async () => {
+  const mounted = industryMount();
+  await settled();
+
+  mounted.fire(
+    "change",
+    mounted.element([], { name: "admin-industry-type", value: "utilities_oil_gas" }),
+  );
+  mounted.submit("[data-admin-preferences-form]");
+  await settled();
+
+  const puts = mounted.calls.filter(
+    (call) => call.method === "PUT" && call.path === `${BASE}/preferences`,
+  );
+  assert.equal(puts.length, 1);
+  const body = puts[0]?.body as Record<string, unknown>;
+  assert.equal(body.industry_type, "utilities_oil_gas");
+  assert.equal(body.expected_revision, 1);
+  // The whole-row write carries the General fields back as they were read, so choosing an
+  // industry cannot clear the separator, the week start or the summarization marks.
+  assert.deepEqual(body.summarize_periods, {
+    by_calendar: true,
+    by_financial_period: false,
+    wbs_interval: "month",
+    resource_interval: "month",
+  });
+  assert.equal(mounted.stored(), "utilities_oil_gas");
+  assert.match(mounted.host.innerHTML, /Preferences saved\./);
+  // What the dialog shows afterwards is the server's answer: the stored key selected, the
+  // derived pair from `as_dict()`, and the moved guard.
+  assert.match(
+    mounted.host.innerHTML,
+    /<option value="utilities_oil_gas" selected>Utilities, Oil and Gas<\/option>/,
+  );
+  assert.match(
+    mounted.host.innerHTML,
+    /data-admin-industry-current>Stored industry: utilities_oil_gas · terminology budgeted · startup window projects</,
+  );
+  assert.match(mounted.host.innerHTML, /data-admin-preferences-meta>Revision 2 · preview-admin</);
+});
+
+test("an industry outside the printed four stays selectable rather than being rewritten", async () => {
+  // A row written by a build whose keys differ from the printed four, or by an integration that
+  // stored its own value: the tab must show it instead of silently saving over it.
+  const mounted = industryMount({ stored: "mining_and_metals" });
+  await settled();
+
+  assert.deepEqual(industryOptionValues(mounted.host.innerHTML), [
+    "",
+    "engineering_construction",
+    "government_aerospace_defense",
+    "high_technology_manufacturing_others",
+    "utilities_oil_gas",
+    "mining_and_metals",
+  ]);
+  assert.match(mounted.host.innerHTML, /<option value="mining_and_metals" selected>/);
+  assert.match(
+    mounted.host.innerHTML,
+    /data-admin-industry-current>Stored industry: mining_and_metals · terminology none derived · startup window none derived</,
+  );
+});
+
+test("a refused industry write keeps the stored choice and names the rule", async () => {
+  const mounted = industryMount({
+    stored: "engineering_construction",
+    write: httpError("INVALID_ADMIN_INDUSTRY_TYPE"),
+  });
+  await settled();
+
+  mounted.fire(
+    "change",
+    mounted.element([], { name: "admin-industry-type", value: "government_aerospace_defense" }),
+  );
+  mounted.submit("[data-admin-preferences-form]");
+  await settled();
+
+  assert.match(
+    mounted.host.innerHTML,
+    /Preferences were not saved \(INVALID_ADMIN_INDUSTRY_TYPE\)/,
+  );
+  // The refusal is not a success dressed up: the row, its derived pair and its guard all stay
+  // where the read left them.
+  assert.equal(mounted.stored(), "engineering_construction");
+  assert.match(
+    mounted.host.innerHTML,
+    /data-admin-industry-current>Stored industry: engineering_construction · terminology budgeted · startup window activities</,
+  );
+  assert.match(mounted.host.innerHTML, /data-admin-preferences-meta>Revision 1 · preview-admin</);
+});
+
+test("a viewer reads the stored industry without a control that could change it", async () => {
+  const mounted = industryMount({ stored: "government_aerospace_defense", canAdmin: false });
+  await settled();
+
+  assert.match(
+    mounted.host.innerHTML,
+    /<select name="admin-industry-type" data-admin-industry-type disabled>/,
+  );
+  assert.match(
+    mounted.host.innerHTML,
+    /<option value="government_aerospace_defense" selected>Government, Aerospace and Defense<\/option>/,
+  );
+  assert.doesNotMatch(mounted.host.innerHTML, /<button type="submit"/);
+  assert.match(
+    mounted.host.innerHTML,
+    /data-admin-industry-current>Stored industry: government_aerospace_defense · terminology planned · startup window projects</,
+  );
+  // Reading is not writing: the visit leaves the preferences row untouched.
+  assert.equal(mounted.calls.some((call) => call.method === "PUT"), false);
+  assert.equal(mounted.revision(), 1);
 });

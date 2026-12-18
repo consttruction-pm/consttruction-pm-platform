@@ -1,0 +1,14 @@
+Selftest of the sentence `carry-2480-main.py` writes about push and gate state, run 2026-12-16T21:04Z on the
+carried head 74aebc8c8. It judges planted lanes, including the six-marker control that must not be credited as
+seven and the mutant that shows the carve-out is what refuses it.
+no lanes at all                    OK  not yet pushed at the time of writing (origin holds 000000000); no gate leg has run on 111111111 to completion.
+lane with seven markers            OK  origin carries 111111111 (pushed); a seven-marker gate lane has measured it: gates-2480-carried1.log.
+lane that died at four markers     OK  origin carries 111111111 (pushed); no gate leg has run on 111111111 to completion; lanes naming it: gates-2480-carried9.log with 4 markers.
+superseded lane with seven markers OK  origin carries 111111111 (pushed); no gate leg has run on 111111111 to completion; lanes naming it: gates-2480-carriedX.log with 7 markers superseded.
+lane naming a different head       OK  origin carries 111111111 (pushed); no gate leg has run on 111111111 to completion.
+two lanes, one dead one complete   OK  not yet pushed at the time of writing (origin holds 000000000); a seven-marker gate lane has measured it: gates-2480-carried10.log.
+only a head-at-fire line declares it OK  origin carries 111111111 (pushed); a seven-marker gate lane has measured it: gates-2480-carriedK.log.
+six markers is not seven           OK  origin carries 111111111 (pushed); no gate leg has run on 111111111 to completion; lanes naming it: gates-2480-carriedL.log with 6 markers.
+mutant control: with the carve-out removed the dead lane is credited: yes, so the shipped carve-out is the only thing refusing it -> origin carries 111111111 (pushed); a seven-marker gate lane has measured it: gates-2480-carriedX.log.
+VERDICT: CARRY RECORD SENTENCE JUDGES
+-- exit 0

@@ -1,0 +1,24 @@
+Head 9c9aea4f0ca7873bd76fccdf8a920e44915bcad8 (the probe drives shipped functions over planted tables; the live head it was written for is named here so the record is not free-floating).
+== A. tally_pr_checks over planted tables
+  live head table: 7 pass, 3 fail                      want pass/fail/pend=(7, 3, 0) reds=3 | got (7, 3, 0) reds=3 -> ok
+  every row passes                                     want pass/fail/pend=(10, 0, 0) reds=0 | got (10, 0, 0) reds=0 -> ok
+  all pending                                          want pass/fail/pend=(0, 0, 10) reds=0 | got (0, 0, 10) reds=0 -> ok
+  empty table                                          want pass/fail/pend=(0, 0, 0) reds=0 | got (0, 0, 0) reds=0 -> ok
+  word fail only inside a link and a description       want pass/fail/pend=(1, 0, 0) reds=0 | got (1, 0, 0) reds=0 -> ok
+  row with no bucket column at all                     want pass/fail/pend=(0, 0, 0) reds=0 | got (0, 0, 0) reds=0 -> ok
+  unknown bucket is neither pass nor fail nor pending  want pass/fail/pend=(0, 0, 0) reds=0 | got (0, 0, 0) reds=0 -> ok
+== B. read_pr_checks over planted exit codes
+  rc=1 with a failing table (the live case)            want rows=10 note contains 'rc=1 with rows' | got rows=10 note='rc=1 with rows (gh pr checks exits non-zero on a failing check)' -> ok
+      gh was called 1 time(s): a failing table is not retried, because a retry re-reads the same failures
+  rc=0 with a clean table                              want rows=10 note contains 'rc=0' | got rows=10 note='rc=0' -> ok
+  rc=1 with no rows and a graphql error                want rows=0 note contains 'no rows after' | got rows=0 note='no rows after 2 reads: GraphQL: Could not resolve' -> ok
+  first read empty, second read answers                want rows=10 note contains 'rc=0' | got rows=10 note='rc=0' -> ok
+  every read empty                                     want rows=0 note contains 'no rows after' | got rows=0 note='no rows after 4 reads: ' -> ok
+      retried 4 time(s), so a genuine transport failure still gets its chances
+== C. the reverted route against the live head table
+  the retry helper returns ok=False for a table whose rows are present but whose exit code is 1
+  pre-fix route would then have parsed 0 row(s) out of a 10-row table
+  convicted: the old route turns a real 10-row table into no rows, which is what printed `unreadable`
+  shipped read on the same answer: rows=10 note='rc=1 with rows (gh pr checks exits non-zero on a failing che'
+states 13 | misjudged 0
+VERDICT: PRCHECKS ROUTE JUDGES EVERY PLANTED STATE

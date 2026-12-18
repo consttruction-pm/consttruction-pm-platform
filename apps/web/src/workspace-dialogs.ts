@@ -6,6 +6,7 @@
  * decorative option without an effect.
  */
 import type { ChromeLayoutState } from "./workspace-chrome.js";
+import { accountPasswordCopy } from "./account-password.js";
 import {
   DEFAULT_PAGE_SETUP,
   DEFAULT_PAGE_SETUP_SCALING,
@@ -91,8 +92,19 @@ import {
   defaultSummarizeDraft,
   summarizeLastRunOn,
   summarizeNodeRows,
+  summarizePeriodNotes,
+  summarizePeriodOutcome,
+  summarizeBaselineFieldText,
+  summarizeBaselineNotes,
+  summarizeBaselineOutcome,
+  summarizeBaselineSourceText,
+  SUMMARIZE_PERIOD_MODE_LABELS,
+  SUMMARIZE_BASELINE_NOTE_TEXT,
+  SUMMARIZE_SPREAD_METRIC_LABELS,
+  SUMMARIZE_SUBJECT_KIND_LABELS,
   type SummarizeDialogState,
   type SummarizeNodeRow,
+  type SummarizePeriodsView,
   type SummarizeScope,
 } from "./workspace-summarize.js";
 import {
@@ -1201,6 +1213,62 @@ function formatsEditor(optionsInput: DialogOptions): string {
       ))}</p>
     </fieldset>
   </div>`;
+}
+
+/**
+ * Edit > User Preferences > Password tab (Help v26 ch.2, printed page 83 of 93:
+ * "1. Choose Edit, User Preferences. 2. Click the Password tab. 3. Click
+ * Password. 4. Type a new password. … 6. Type the password again to verify it.
+ * 7. Click OK.").
+ *
+ * The entries are rendered disabled and the panel hidden, because step 3 is a
+ * click on "Password" before anything can be typed. The rule line is filled from
+ * GET /api/account/password rather than from a table typed here, since printed
+ * page 84 makes the length and character mix a property of Admin Preferences.
+ * Submitting this panel rotates the account credential; it is deliberately not
+ * part of the layout patch, and it does not enter .cp-formats-editor, so the
+ * preference sample sync never sees these names.
+ */
+function accountPasswordEditor(locale: string): string {
+  const copy = accountPasswordCopy((en, fa) => t(locale, en, fa));
+  return `<fieldset class="cp-dialog-group" data-preference-tab="password">
+      <legend>${esc(t(locale, "Password", "رمز عبور"))}</legend>
+      <p class="cp-dialog-note">${esc(t(
+        locale,
+        "Changing your password stores a new one under the Admin Preferences password policy and signs out every other session of this account. Your current password is verified before anything is written.",
+        "تغییر رمز عبور، رمز جدید را بر اساس سیاست رمز عبورِ تنظیمات مدیریتی ذخیره می‌کند و همهٔ نشست‌های دیگر این حساب را از سیستم خارج می‌سازد. پیش از هر نوشتن، رمز فعلی شما راستی‌آزمایی می‌شود.",
+      ))}</p>
+      <button type="button" class="cp-dialog-action" data-account-password-reveal aria-expanded="false" aria-controls="cp-account-password-fields">${esc(t(locale, "Password", "رمز عبور"))}</button>
+      <div
+        class="cp-dialog-subgroup"
+        id="cp-account-password-fields"
+        data-account-password-fields
+        data-account-password-copy="${esc(JSON.stringify(copy))}"
+        hidden
+      >
+        <label class="cp-dialog-row"><span>${esc(t(locale, "Current password", "رمز عبور فعلی"))}</span>
+          <input type="password" name="accountPassword.current" autocomplete="current-password" disabled>
+        </label>
+        <label class="cp-dialog-row"><span>${esc(t(locale, "New password", "رمز عبور جدید"))}</span>
+          <input type="password" name="accountPassword.new" autocomplete="new-password" disabled>
+        </label>
+        <label class="cp-dialog-row"><span>${esc(t(locale, "Confirm password", "تأیید رمز عبور"))}</span>
+          <input type="password" name="accountPassword.confirm" autocomplete="new-password" disabled>
+        </label>
+        <p class="cp-dialog-row cp-dialog-readout"><span>${esc(t(locale, "Password policy", "سیاست رمز عبور"))}</span>
+          <output data-account-password-rule>${esc(copy["text.rule_loading"] ?? "")}</output>
+        </p>
+        <p class="cp-dialog-row cp-dialog-readout"><span>${esc(t(locale, "Result", "نتیجه"))}</span>
+          <output role="status" data-account-password-message data-state=""></output>
+        </p>
+        <button type="submit" name="accountPasswordAction" value="change" data-account-password-submit disabled>${esc(t(locale, "OK", "تأیید"))}</button>
+        <p class="cp-dialog-note">${esc(t(
+          locale,
+          "The reference hides this tab when the product runs in LDAP authentication mode or through Cloud Connect. CUBI authenticates against its own identity store, so the tab is always offered; passwords are case-sensitive and a password set under another policy stays valid until it is changed.",
+          "مرجع این تب را وقتی محصول با احراز هویت LDAP یا از راه Cloud Connect کار می‌کند پنهان می‌کند. کابی با مخزن هویت خود احراز هویت می‌کند، پس این تب همیشه ارائه می‌شود؛ رمزها به حروف بزرگ و کوچک حساس‌اند و رمزی که با سیاست دیگر تنظیم شده تا تغییر نکردن معتبر می‌ماند.",
+        ))}</p>
+      </div>
+    </fieldset>`;
 }
 
 /**
@@ -2430,6 +2498,87 @@ export function levelResourcesDialogMarkup(optionsInput: DialogOptions): string 
 }
 
 /**
+ * The Persian word for the interval keys ch. 14 printed p. 108 prints in the two selects. The
+ * server sends the storage key, so the dialog owns only the caption.
+ */
+const SUMMARIZE_INTERVAL_FA: Record<string, string> = {
+  day: "روز",
+  week: "هفته",
+  month: "ماه",
+  year: "سال",
+};
+
+/**
+ * One bilingual sentence naming what the stored section marks, in the page's own field captions
+ * (ch. 11 printed pp. 9-10 of 31, ch. 14 printed p. 108 of 187). Three states are distinguishable
+ * because they lead to three different runs: no section answered at all, a section the deployment
+ * could not read (the run then stores no spreads), and a section the administrator set.
+ */
+function summarizePeriodsStateText(
+  periods: SummarizePeriodsView | null,
+): { en: string; fa: string } {
+  if (!periods) {
+    return {
+      en: "This deployment answered no summarization-period section, so the dialog cannot state the widths; the run's own outcome below is what was stored.",
+      fa: "این استقرار هیچ بخش دورهٔ خلاصه‌سازی را پاسخ نداده است، پس دیالوگ نمی‌تواند پهناها را اعلام کند؛ آنچه ذخیره شده را نتیجهٔ اجرای پایین می‌گوید.",
+    };
+  }
+  if (!periods.read) {
+    return {
+      en: "The administrator's Options row could not be read, so the marks shown are the printed defaults and the run stores no resource spreads (ch. 11 p. 10).",
+      fa: "ردیف Options مدیر خوانده نشد، پس علامت‌های نمایش‌داده‌شده همان پیش‌فرض‌های چاپی‌اند و اجرای خلاصه‌سازی هیچ spread منابعی ذخیره نمی‌کند (باب ۱۱، ص ۱۰).",
+    };
+  }
+  const calendar = periods.labels.by_calendar ?? "By calendar";
+  const financial = periods.labels.by_financial_period ?? "By financial period";
+  const wbs = periods.labels.wbs_interval ?? "WBS Level";
+  const resource = periods.labels.resource_interval ?? "Resource/Role Assignment Level";
+  const marked = (value: boolean) => (value ? "marked" : "cleared");
+  const faMark = (value: boolean) => (value ? "علامت دارد" : "علامت ندارد");
+  return {
+    en:
+      `${calendar} is ${marked(periods.byCalendar)} (${wbs} ${periods.wbsInterval}, ${resource} ${periods.resourceInterval}); ` +
+      `${financial} is ${marked(periods.byFinancialPeriod)}.`,
+    fa:
+      `«${calendar}» ${faMark(periods.byCalendar)} (${wbs} ${SUMMARIZE_INTERVAL_FA[periods.wbsInterval] ?? periods.wbsInterval}، ` +
+      `${resource} ${SUMMARIZE_INTERVAL_FA[periods.resourceInterval] ?? periods.resourceInterval})؛ ` +
+      `«${financial}» ${faMark(periods.byFinancialPeriod)}.`,
+  };
+}
+
+/** The rule the same two boxes impose on this run, in the printed page's words (ch. 11 p. 10). */
+function summarizePeriodsRuleText(periods: SummarizePeriodsView | null): { en: string; fa: string } {
+  if (!periods || !periods.read) {
+    return {
+      en: "Nothing is marked that the dialog can see, so Run rolls up the summary values and changes no spread.",
+      fa: "چیزی که دیالوگ ببیند علامت ندارد، پس Run فقط مقادیر خلاصه را جمع می‌کند و هیچ spread را تغییر نمی‌دهد.",
+    };
+  }
+  if (periods.byCalendar && periods.byFinancialPeriod) {
+    return {
+      en: "Both boxes are marked, so one run stores the spreads twice over and the runtime of summarizer jobs increases (ch. 11 p. 10).",
+      fa: "هر دو گزینه علامت دارد، پس یک اجرا spreadها را دوباره ذخیره می‌کند و مدت اجرای کارهای خلاصه‌سازی افزایش می‌یابد (باب ۱۱، ص ۱۰).",
+    };
+  }
+  if (periods.byCalendar) {
+    return {
+      en: "By calendar stores the activity and resource spreads at the two widths above; spreads a marked run left behind are not removed when the box is later cleared (ch. 11 p. 10).",
+      fa: "گزینهٔ «بر اساس تقویم» spreadهای فعالیت و منبع را در دو پهنای بالا ذخیره می‌کند؛ spreadهایی که یک اجرای علامت‌دار پشت جا گذاشته با برداشتن بعدیِ این گزینه حذف نمی‌شوند (باب ۱۱، ص ۱۰).",
+    };
+  }
+  if (periods.byFinancialPeriod) {
+    return {
+      en: "By financial period stores the spreads in the periods of the Financial Periods dictionary; with no financial period calendars defined data is not summarized by financial period (ch. 11 p. 10, ch. 14 p. 108).",
+      fa: "گزینهٔ «بر اساس دورهٔ مالی» spreadها را در دوره‌های فهرست دوره‌های مالی ذخیره می‌کند؛ اگر هیچ تقویم دورهٔ مالی تعریف نشده باشد داده به تفکیک دورهٔ مالی خلاصه نمی‌شود (باب ۱۱، ص ۱۰، باب ۱۴، ص ۱۰۸).",
+    };
+  }
+  return {
+    en: "Neither box is marked, so a run saves the rollup and stores no resource spreads at all (ch. 11 p. 10).",
+    fa: "هیچ‌یک از دو گزینه علامت ندارد، پس یک اجرا جمع‌بندی را ذخیره می‌کند و هیچ spread منابعی نمی‌اندازد (باب ۱۱، ص ۱۰).",
+  };
+}
+
+/**
  * Tools > Summarize (Help v26 "Using Hot Keys" pages.txt:2179-2181; the service
  * semantics at :23396-23420; the Settings fields at :23411-23420).
  *
@@ -2551,10 +2700,145 @@ export function summarizeDialogMarkup(optionsInput: DialogOptions): string {
           ? esc(t(locale, `Failed: ${outcome.error}`, `ناموفق: ${outcome.error}`))
           : esc(t(locale, `Stored ${outcome.rowsWritten ?? 0} rows`, `${outcome.rowsWritten ?? 0} ردیف ذخیره شد`))
         : esc(t(locale, "not run in this session", "در این نشست اجرا نشده"));
-      return `<tr data-summarize-project="${esc(row.projectId)}"><td>${esc(row.projectId)}</td><td>${esc(row.name ?? t(locale, "(unnamed)", "(بی‌نام)"))}</td><td>${verdict}</td></tr>`;
+      // The period outcome rides inside the same verdict cell: ch. 11 printed p. 10 makes "what the
+      // run stored" a separate fact from "how many rollup rows it wrote". A project the run refused
+      // never reached the spreading step, so its failure code is the whole answer; a project the run
+      // rolled under an older contract is stated as having declared no period outcome.
+      const rolled = outcome && outcome.error === null ? outcome : null;
+      const outcomeText = rolled ? summarizePeriodOutcome(rolled) : null;
+      const noteTexts = rolled ? summarizePeriodNotes(rolled) : [];
+      const periodCell = rolled
+        ? `<div class="cp-dialog-note" data-summarize-period-outcome="${esc(row.projectId)}">${esc(
+            outcomeText
+              ? t(locale, outcomeText.en, outcomeText.fa)
+              : t(locale, "the run stated no summarization-period outcome", "اجرا نتیجهٔ دورهٔ خلاصه‌سازی را اعلام نکرد"),
+          )}${noteTexts
+            .map(
+              (note, index) =>
+                ` <span data-summarize-period-note="${esc(row.projectId)}-${index}">${esc(t(locale, note.en, note.fa))}</span>`,
+            )
+            .join("")}</div>`
+        : "";
+      // The same click's baseline half, said in the project's own cell: ch. 11 printed p. 11 makes the
+      // Project Baseline field an input to this command, so the row has to name which source its
+      // numbers came from rather than leave a baseline roll indistinguishable from a live-project one.
+      const baselineText = rolled ? summarizeBaselineOutcome(rolled) : null;
+      const baselineNoteTexts = rolled ? summarizeBaselineNotes(rolled) : [];
+      const baselineCell = rolled
+        ? `<div class="cp-dialog-note" data-summarize-baseline-outcome="${esc(row.projectId)}">${esc(
+            baselineText
+              ? t(locale, baselineText.en, baselineText.fa)
+              : t(locale, "the run stated no baseline outcome", "اجرا نتیجهٔ خط مبنا را اعلام نکرد"),
+          )}${baselineNoteTexts
+            .map(
+              (note, index) =>
+                ` <span data-summarize-baseline-note="${esc(row.projectId)}-${index}">${esc(t(locale, note.en, note.fa))}</span>`,
+            )
+            .join("")}</div>`
+        : "";
+      return `<tr data-summarize-project="${esc(row.projectId)}"><td>${esc(row.projectId)}</td><td>${esc(row.name ?? t(locale, "(unnamed)", "(بی‌نام)"))}</td><td>${verdict}${periodCell}${baselineCell}</td></tr>`;
     })
     .join("");
   const appliedFields = (catalogue?.fields ?? []).filter((field) => field.engineApplied);
+  /**
+   * The stored time-phased rows, in the register's own order (`mode, subject_kind, subject_id,
+   * period_start, period_key, metric`). Values are printed as the register holds them: a null value
+   * is a cell the run did not fill, not a zero, and an absent interval says the row is financial,
+   * whose width belongs to the Financial Periods dictionary rather than to this dialog.
+   */
+  const spreadList = catalogue?.spreads ?? [];
+  const sayMode = (mode: string) =>
+    t(locale, SUMMARIZE_PERIOD_MODE_LABELS[mode]?.en ?? mode, SUMMARIZE_PERIOD_MODE_LABELS[mode]?.fa ?? mode);
+  const sayKind = (kind: string) =>
+    t(locale, SUMMARIZE_SUBJECT_KIND_LABELS[kind]?.en ?? kind, SUMMARIZE_SUBJECT_KIND_LABELS[kind]?.fa ?? kind);
+  const sayMetric = (metric: string) =>
+    t(locale, SUMMARIZE_SPREAD_METRIC_LABELS[metric]?.en ?? metric, SUMMARIZE_SPREAD_METRIC_LABELS[metric]?.fa ?? metric);
+  const spreadRows = spreadList
+    .map(
+      (row, index) =>
+        `<tr data-summarize-spread="${index}">
+          <td>${esc(row.mode ? sayMode(row.mode) : t(locale, "(no mode stated)", "(بدون اعلام)"))}</td>
+          <td>${esc(row.subjectKind ? sayKind(row.subjectKind) : t(locale, "(no subject)", "(بدون موضوع)"))}${row.subjectId ? ` — ${esc(row.subjectId)}` : ""}</td>
+          <td>${esc(row.periodKey ?? t(locale, "(no key)", "(بدون کلید)"))}</td>
+          <td>${esc(row.interval ? t(locale, row.interval, SUMMARIZE_INTERVAL_FA[row.interval] ?? row.interval) : t(locale, "dictionary period", "دورهٔ فهرست"))}</td>
+          <td>${esc(row.periodStart ?? "")} → ${esc(row.periodEnd ?? "")}</td>
+          <td>${esc(row.metric ? sayMetric(row.metric) : t(locale, "(no metric)", "(بدون سنجه)"))}</td>
+          <td>${row.value === null ? esc(t(locale, "not stored", "ذخیره نشده")) : esc(row.value)}</td>
+          <td>${esc(row.currency ?? t(locale, "not stated", "اعلام نشده"))}</td>
+          <td>${esc(row.summarizedAt ?? t(locale, "no stamp", "بدون مهر زمانی"))}</td>
+        </tr>`,
+    )
+    .join("");
+  const spreadBody = spreadList.length
+    ? `${catalogue?.spreadsTruncated
+        ? `<p class="cp-dialog-note" data-summarize-spreads-truncated>${esc(t(locale, `The register cut this list at ${spreadList.length} rows, so it is the bounded view the server answered, not the whole spread.`, `دفترچه این فهرست را در ${spreadList.length} ردیف برید، پس این نمای محدود همان پاسخ سرور است نه کل spread.`))}</p>`
+        : ""
+      }<table class="cp-dialog-table" data-summarize-spread-table><thead><tr>
+        <th>${esc(t(locale, "Mode", "شیوه"))}</th><th>${esc(t(locale, "Subject", "موضوع"))}</th><th>${esc(t(locale, "Period", "دوره"))}</th>
+        <th>${esc(t(locale, "Interval", "فاصله"))}</th><th>${esc(t(locale, "Range", "بازه"))}</th><th>${esc(t(locale, "Metric", "سنجه"))}</th>
+        <th>${esc(t(locale, "Value", "مقدار"))}</th><th>${esc(t(locale, "Currency", "ارز"))}</th><th>${esc(t(locale, "Summarized At", "زمان خلاصه‌سازی"))}</th>
+      </tr></thead><tbody>${spreadRows}</tbody></table>`
+    : state?.loaded
+      ? `<p class="cp-dialog-note" data-summarize-spreads-empty>${esc(
+          t(
+            locale,
+            catalogue?.periods && catalogue.periods.read && !catalogue.periods.byCalendar && !catalogue.periods.byFinancialPeriod
+              ? "The register holds no spread rows, which is what a run with neither box marked leaves behind; the summary values above are still saved (ch. 11 p. 10)."
+              : "The register holds no spread rows for this project yet. Run with a marked box writes them, and clearing the box later leaves any rows already written standing (ch. 11 p. 10).",
+            catalogue?.periods && catalogue.periods.read && !catalogue.periods.byCalendar && !catalogue.periods.byFinancialPeriod
+              ? "دفترچه هیچ ردیف spread ندارد؛ این همان چیزی است که یک اجرا با هیچ‌کدام از دو گزینهٔ علامت‌دار باقی می‌گذارد، هرچند مقادیر خلاصهٔ بالا ذخیره شده‌اند (باب ۱۱، ص ۱۰)."
+              : "دفترچه هنوز هیچ ردیف spread برای این پروژه ندارد. Run با یک گزینهٔ علامت‌دار آن‌ها را می‌نویسد و با برداشتن بعدیِ گزینه، ردیف‌های نوشته‌شده سر جایشان می‌مانند (باب ۱۱، ص ۱۰).",
+          ),
+        )}</p>`
+      : `<p class="cp-dialog-note" data-summarize-spreads-loading>${esc(t(locale, "Reading the stored spreads…", "در حال خواندن spreadهای ذخیره‌شده…"))}</p>`;
+  const periodsState = summarizePeriodsStateText(catalogue?.periods ?? null);
+  const periodsRule = summarizePeriodsRuleText(catalogue?.periods ?? null);
+  /**
+   * The Project Baseline field (ch. 11 printed p. 11 of 31, register p. 434) and the baseline half of
+   * the last roll. The field's two answers are stated in the register's own vocabulary, and a node the
+   * baseline source never covered is printed as holding nothing rather than as a zero.
+   */
+  const baselineField = catalogue?.projectBaseline ?? null;
+  const baselineFieldText = summarizeBaselineFieldText(baselineField);
+  const baselineStored = catalogue?.baselineRollup ?? [];
+  const sayBaselineSource = (kind: string | null): string => {
+    const label = summarizeBaselineSourceText(kind);
+    return label ? t(locale, label.en, label.fa) : t(locale, "(no source stated)", "(منبع اعلام‌نشده)");
+  };
+  const baselineStoredRows = baselineStored
+    .map(
+      (row, index) =>
+        `<tr data-summarize-baseline-row="${index}">
+          <td>${esc(row.wbsId)}</td>
+          <td>${esc(row.level === null ? t(locale, "(no level)", "(بدون سطح)") : String(row.level))}</td>
+          <td>${esc(row.activityCount === null ? t(locale, "not stored", "ذخیره نشده") : String(row.activityCount))}</td>
+          <td>${esc(row.plannedStart ?? "")} → ${esc(row.plannedFinish ?? "")}</td>
+          <td>${row.budgetedCost === null ? esc(t(locale, "not stored", "ذخیره نشده")) : esc(row.budgetedCost)}</td>
+          <td>${esc(row.currency ?? t(locale, "not stated", "اعلام نشده"))}</td>
+          <td>${esc(sayBaselineSource(row.sourceKind))}${row.sourceId ? ` — ${esc(row.sourceId)}` : ""}</td>
+          <td>${esc(row.summarizedAt ?? t(locale, "no stamp", "بدون مهر زمانی"))}</td>
+        </tr>`,
+    )
+    .join("");
+  const baselineBody = `${
+    baselineFieldText
+      ? `<p class="cp-dialog-note" data-summarize-baseline-state>${esc(t(locale, baselineFieldText.en, baselineFieldText.fa))}</p>`
+      : state?.loaded
+        ? `<p class="cp-dialog-note" data-summarize-baseline-state>${esc(t(locale, "The catalogue answered no Project Baseline block, so this deployment does not publish the field.", "دفترچه هیچ بلوکی برای «مبنای پروژه» پاسخ نداد، پس این استقرار فیلد را منتشر نمی‌کند."))}</p>`
+        : `<p class="cp-dialog-note" data-summarize-baseline-state>${esc(t(locale, "Reading the Project Baseline field…", "در حال خواندن فیلد مبنای پروژه…"))}</p>`
+  }${
+    baselineStored.length
+      ? `<table class="cp-dialog-table" data-summarize-baseline-table><thead><tr>
+          <th>${esc(t(locale, "WBS", "WBS"))}</th><th>${esc(t(locale, "Level", "سطح"))}</th>
+          <th>${esc(t(locale, "Baseline activities", "فعالیت‌های مبنا"))}</th>
+          <th>${esc(t(locale, "Planned window", "بازهٔ زمانی‌شده"))}</th>
+          <th>${esc(t(locale, "Budgeted cost", "هزینهٔ بودجه‌شده"))}</th>
+          <th>${esc(t(locale, "Currency", "ارز"))}</th>
+          <th>${esc(t(locale, "Source", "منبع"))}</th>
+          <th>${esc(t(locale, "Summarized At", "زمان خلاصه‌سازی"))}</th>
+        </tr></thead><tbody>${baselineStoredRows}</tbody></table>`
+      : `<p class="cp-dialog-note" data-summarize-baseline-empty>${esc(t(locale, "The register holds no baseline values for this project. Run with the field assigned writes them, and a run that rolls nothing leaves the stored ones standing (ch. 11 p. 10).", "دفترچه هیچ مقدار مبنایی برای این پروژه ندارد. اجرای Run با فیلد انتساب‌یافته آن‌ها را می‌نویسد، و اجرایى که چیزی جمع نکند مقادیر ذخیره‌شده را سر جایشان می‌گذارد (باب ۱۱، ص ۱۰)."))}</p>`
+  }`;
   const unsupported = catalogue?.unsupported ?? [];
   const unsupportedRows = unsupported
     .map(
@@ -2563,6 +2847,38 @@ export function summarizeDialogMarkup(optionsInput: DialogOptions): string {
     )
     .join("");
   const result = state?.result ?? null;
+  const sayBaselineNote = (code: string): string => {
+    const note = SUMMARIZE_BASELINE_NOTE_TEXT[code];
+    return t(locale, note?.en ?? code, note?.fa ?? code);
+  };
+  // The run's own statement of its baseline half, across every project it addressed. Ch. 11 printed
+  // p. 10 separates the two registers a click can move, so the dialog says which one the number
+  // belongs to instead of leaving "0 rows" ambiguous between an unread field and an empty baseline.
+  const baselineRunLine = !result
+    ? ""
+    : (() => {
+        const stored = result.baselineRowsWritten ?? 0;
+        const kinds = result.baselineSourceKinds
+          .map((kind) => {
+            const label = summarizeBaselineSourceText(kind);
+            return t(locale, label?.en ?? kind, label?.fa ?? kind);
+          })
+          .join(", ");
+        const notes = result.baselineNotes.map(sayBaselineNote).join(" ");
+        const en =
+          result.baselineRead === false
+            ? `Baseline rows stored: ${stored}. The Project Baseline field could not be read, so the run rolled no source and the values an earlier run stored stay as they were.`
+            : kinds === ""
+              ? `Baseline rows stored: ${stored}. No baseline was selected for the Project Baseline field, so this run wrote nothing baseline-side.${notes ? ` ${notes}` : ""}`
+              : `Baseline rows stored: ${stored}. Sources used: ${kinds}.${notes ? ` ${notes}` : ""}`;
+        const fa =
+          result.baselineRead === false
+            ? `ردیف‌های مبنا ذخیره‌شده: ${stored}. فیلد «مبنای پروژه» خوانده نشد، پس این اجرا هیچ منبعی را جمع نکرد و مقادیر ذخیره‌شدهٔ اجرای پیشین سر جایشان می‌مانند.`
+            : kinds === ""
+              ? `ردیف‌های مبنا ذخیره‌شده: ${stored}. برای فیلد «مبنای پروژه» مبنایی انتخاب نشده بود، پس این اجرا چیزی از سمت مبنا ننوشت.${notes ? ` ${notes}` : ""}`
+              : `ردیف‌های مبنا ذخیره‌شده: ${stored}. منابع استفاده‌شده: ${kinds}.${notes ? ` ${notes}` : ""}`;
+        return `<p class="cp-dialog-note" data-summarize-baseline-run>${esc(t(locale, en, fa))}</p>`;
+      })();
   const resultErrors = (result?.errors ?? [])
     .map((issue) => `<tr data-summarize-error="${esc(issue.projectId ?? "")}"><td>${esc(issue.projectId ?? t(locale, "(unknown project)", "(پروژهٔ نامعلوم)"))}</td><td>${esc(issue.code)}</td></tr>`)
     .join("");
@@ -2570,6 +2886,7 @@ export function summarizeDialogMarkup(optionsInput: DialogOptions): string {
     ? `<fieldset class="cp-dialog-group" data-summarize-result>
         <legend>${esc(t(locale, "Last run", "آخرین اجرا"))}</legend>
         <p class="cp-dialog-note" data-summarize-result-verdict>${esc(t(locale, `Scope ${result.scope ?? "not stated"}: ${result.projectsRun ?? 0} project(s) written, ${result.projectsFailed ?? 0} failed, ${result.rowsWritten ?? 0} rows stored.`, `دامنه «${result.scope ?? "بدون اعلام"}»: ${result.projectsRun ?? 0} پروژه نوشته شد، ${result.projectsFailed ?? 0} ناموفق، ${result.rowsWritten ?? 0} ردیف ذخیره شد.`))}</p>
+        ${baselineRunLine}
         ${resultErrors ? `<table class="cp-dialog-table" data-summarize-error-table><thead><tr><th>${esc(t(locale, "Project", "پروژه"))}</th><th>${esc(t(locale, "Code", "کد"))}</th></tr></thead><tbody>${resultErrors}</tbody></table>` : ""}
         ${projectRows ? `<table class="cp-dialog-table" data-summarize-project-table><thead><tr><th>${esc(t(locale, "Project ID", "شناسهٔ پروژه"))}</th><th>${esc(t(locale, "Name", "نام"))}</th><th>${esc(t(locale, "Outcome", "نتیجه"))}</th></tr></thead><tbody>${projectRows}</tbody></table>` : ""}
       </fieldset>`
@@ -2605,9 +2922,22 @@ export function summarizeDialogMarkup(optionsInput: DialogOptions): string {
           </select></label>
         <p class="cp-dialog-note">${esc(t(locale, "Help's fields come from Enterprise, Projects, Project Details, Settings; a deeper node than the level above is left unsummarized, and the level Run sends is stored with the values.", "فیلدهای Help از Enterprise، Projects، Project Details، Settings می‌آیند؛ گرهٔ عمیق‌تر از سطح بالا خلاصه نمی‌شود و سطحی که Run می‌فرستد با مقادیر ذخیره می‌گردد."))}</p>
       </fieldset>
+      <fieldset class="cp-dialog-group" data-summarize-periods>
+        <legend>${esc(t(locale, "Summarization periods (Admin, Preferences, Options)", "دوره‌های خلاصه‌سازی (Admin، Preferences، Options)"))}</legend>
+        <p class="cp-dialog-note" data-summarize-periods-state>${esc(t(locale, periodsState.en, periodsState.fa))}</p>
+        <p class="cp-dialog-note" data-summarize-periods-rule>${esc(t(locale, periodsRule.en, periodsRule.fa))}</p>
+      </fieldset>
+      <fieldset class="cp-dialog-group" data-summarize-baseline>
+        <legend>${esc(t(locale, "Project Baseline (Assign Baselines)", "مبنای پروژه (انتساب خطوط مبنا)"))}</legend>
+        ${baselineBody}
+      </fieldset>
       <fieldset class="cp-dialog-group" data-summarize-rollup>
         <legend>${esc(t(locale, "Summary values stored for this project", "مقادیر خلاصهٔ ذخیره‌شدهٔ این پروژه"))}</legend>
         ${nodeBody}
+      </fieldset>
+      <fieldset class="cp-dialog-group" data-summarize-spreads>
+        <legend>${esc(t(locale, "Resource spreads stored by period", "spreadهای منابع ذخیره‌شده به تفکیک دوره"))}</legend>
+        ${spreadBody}
       </fieldset>
       <fieldset class="cp-dialog-group" data-summarize-fields>
         <legend>${esc(t(locale, "Help behaviours", "رفتارهای Help"))}</legend>
@@ -3542,7 +3872,7 @@ export function renderLayoutDialogs(optionsInput: DialogOptions): string {
     <fieldset class="cp-dialog-group">
       <legend>${esc(t(locale, "Display", "نمایش"))}</legend>
       <p class="cp-dialog-note">${esc(t(locale, "Preferences are stored with the saved layout for this project. They do not change schedule data.", "تنظیمات به‌همراه چیدمان ذخیره‌شدهٔ این پروژه نگهداری می‌شود و داده‌های زمان‌بندی را تغییر نمی‌دهد."))}</p>
-    </fieldset>`;
+    </fieldset>${accountPasswordEditor(locale)}`;
   // Help v26 p.111 "Page Setup dialog box" (:33747-33756) gives the dialog tabs - "Page tab",
   // "Margins tab", "Header tab", "Footer tab", "Options tab" - plus "Default: Click to use the
   // default values" and "Apply: Click to see your selections without closing this dialog box".

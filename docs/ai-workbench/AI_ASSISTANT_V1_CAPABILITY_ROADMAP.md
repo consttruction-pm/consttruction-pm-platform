@@ -154,8 +154,9 @@ its canonical services, its status and remaining gap.
 
 **PR:** #2468 (`feat/ai-assistant-schedule-health`), commits `06a46e82f`
 (`schedule.health_summary`), `c8fdd5976` (`scenario.simulate_impact`),
-`4d0ff59f6` (`resource.check_availability`). Not merged: merge waits for a
-separate authorization.
+`4d0ff59f6` (`resource.check_availability`). Merged 2026-12-15 07:05:24Z as squash
+`1ab097a32`, which `git merge-base --is-ancestor` confirms is on `main`; the separate
+authorization this record was written waiting for arrived the same day.
 
 ### `schedule_health` — `schedule.health_summary`
 
@@ -276,6 +277,23 @@ reads.
   propose → approval → execution → read-back with a fresh-connection durability
   check). Focused AI-line regression **359 passed, 44 skipped, 0 failed**;
   adjacent registry/contracts/field-service suites **37 passed**.
+- Deployment gap closed 2026-12-18: production passed `field_operations=None` because both
+  field-operation repositories ran `CREATE TABLE` inside `__init__` and bound SQLite `?`
+  placeholders, which is the CB-15 failure shape on the request-scoped proxy.
+  `PostgresFieldOperationRepository` now serves the same five-method protocol over the
+  canonical `field_operation` / `field_operation_audit` relations, holds the connection
+  without touching it, and gets its schema from migration step 60
+  (`field-operation-register`), which also applies the step-16 direct-API lock to both
+  tables. `tests/test_field_operations_postgres_repository.py` (**14 passed**) and
+  `tests/test_migrations_field_operation_register.py` (**5 passed**) pin the protocol, the
+  replay, the refusal of a stale revision, the tenant scoping, the registry membership of
+  `field.log_event` and the composition itself; the migration-tail pins in the sibling
+  `tests/test_migrations_*.py` files moved with the new version — **116 passed, 6 skipped**
+  over that whole set, all six skips `CONSTRUCTION_PM_POSTGRES_DSN` guards; the related
+  production-composition and registry contracts (`tests/test_ai_action_field_tools.py`,
+  the three `test_production_runtime_*.py` files, `tests/test_mcp_http_production_composition.py`,
+  `tests/test_ai_action_tool_registry.py`, `tests/architecture/test_ai_action_tool_contracts.py`)
+  recorded **59 passed**.
 - Remaining gap: the field-assurance workflow layer (templates, inspection
   execution) is not exposed as tools yet; the event payload is free-form
   evidence and per-type schemas are a future refinement, not a refusal today.
@@ -288,8 +306,10 @@ reads.
   idempotency/audit trail); code paths
   `src/construction_pm/ai_action_change_tools.py`,
   `src/construction_pm/change_claims.py`, `src/construction_pm/change_claim_api.py`.
-- Status: `WIRED_WRITE` in both the preview and production compositions. The
-  tool drafts a typed claim — `change`, `variation`, `notice` or `claim` —
+- Status: `WIRED_WRITE` in the preview and stdio compositions; the deployed
+  composition reached the same state on 2026-12-18 (see the deployment-gap
+  bullet below). The tool drafts a typed claim — `change`, `variation`,
+  `notice` or `claim` —
   carrying its reason, its impact assumptions and the source revision it was
   estimated against, with optional evidence references; any other claim type is
   refused with the supported list, and a non-draft status is refused because
@@ -305,6 +325,38 @@ reads.
   full assistant journey propose → approval → execution → read-back with a
   fresh-connection durability check). Focused regression (architecture
   contracts + tool registry + orchestrator + field tools) **63 passed**.
+- Deployment gap closed 2026-12-18: production passed `change_claims=None`
+  because the durable repository was SQLite-only, and an already-deployed
+  PostgreSQL database had no `change_claim` relation to write to — the same
+  CB-15 shape the field operations hit: a repository that issues
+  `CREATE TABLE` in its constructor cannot be built over the request-scoped
+  proxy. `PostgresChangeClaimRepository` now serves the six-method
+  `ChangeClaimRepository` protocol over the canonical `change_claim` /
+  `change_claim_audit` relations with `%s` binds, holds the connection without
+  touching it, and gets its schema from migration step 61
+  (`change-claim-register`), which also applies the step-16 direct-API lock to
+  both tables; `production_runtime` composes the API from it.
+  `tests/test_change_claims_postgres_repository.py` (**14 passed**) and
+  `tests/test_migrations_change_claim_register.py` (**5 passed**) pin the protocol surface, the
+  replay of an idempotency key, the refusal of a stale revision, the tenant scoping, the registry
+  membership of `change.draft_request`, the composition, and that the lock is attributed to
+  the step rather than only the store; the functional half runs on a real server in
+  `tests/integration/test_postgres_change_claim_register_live.py`, because that path is what the
+  `PostgreSQL Integration` job selects — a DSN-gated leg anywhere else is skipped by every runner
+  that has no DSN and never reached by the one that has one. The same file was added for step 60,
+  whose register had no live coverage at all. The migration-tail pins in the sibling
+  `tests/test_migrations_*.py` files moved with the new version — **118 passed,
+  6 skipped** over that set, every skip a `CONSTRUCTION_PM_POSTGRES_DSN` guard,
+  and **146 passed, 8 skipped** with the two PostgreSQL repository files and the two integration
+  live legs included. Related registry, production-composition and field suites recorded
+  **98 passed**; `tests/test_ai_action_*.py` together with the change-claim repository,
+  migration and integration legs recorded **546 passed, 2 skipped**. On Python 3.11 (the CI matrix floor) the three PostgreSQL
+  repository files recorded **33 passed, 1 skipped** and the change-claim family
+  **29 passed, 1 skipped**, the protocol member set read off the class body
+  because `Protocol.__protocol_attrs__` is 3.12+. Disclosure: this host runs no
+  PostgreSQL, so both integration live legs — the deployed gap reproduced and retired on
+  a real server — execute for the first time in CI, and the step-61 leg's server-side
+  round trip is claimed only once that job reports.
 - Remaining gap: the domain's submit/approve/reject transitions stay behind the
   change/claim workflow API and are deliberately not exposed as tools; a
   status-transition capability would be a separate future slice.
@@ -312,13 +364,15 @@ reads.
 **Blockers and next dependency:** conversational turns need the provider key
 (`CUBI_AI_ENABLED`) — the deterministic command path runs every tool without
 it. Production/MCP wiring of the scenario service is #1989's integration.
-Next capability by the approved priority: P1 `check_compliance` (dependent on
-Project Checker #2370, which has not landed on main).
+Next capability by the approved priority: P1 `check_compliance`, whose dependency
+Project Checker #2370 landed on main 2026-12-15 19:51:57Z as squash `45438e72a`; the
+record below is the slice that followed it the same day.
 
 ## Delivery record — `check_compliance` (2026-12-16)
 
 **PR:** #2483 (`feat/ai-assistant-check-compliance`), tested SHA `43af247a8`,
-branched from `45438e72a`. Not merged: merge waits for a separate authorization.
+branched from the Project Checker squash `45438e72a`. Merged 2026-12-15 21:28:49Z as
+squash `fa6d97304`, on `main` by the same ancestry check.
 
 **Tool #2370 first, for the record.** `TOOLS-001` (Project Checker) was already
 complete and pushed before this slice; its only residual state was that it had
@@ -385,6 +439,300 @@ of 14 in `apps/web/e2e/projects-scenario-e2e.mjs`). At the current main tip
 `9befc3418` the same file passes 7/7, so #2478 already repaired it; this slice
 touches none of its inputs.
 
-**Next capability by the approved priority:** P1 `identify_project_risks`
-(canonical Risk API/register; observed facts kept separate from inferred
-candidates).
+**Next capability by the approved priority:** none is left un-wired in the section 3 table —
+`coordinate_team_tasks` closes its last row, so the four Stage-4 records below each carry the head
+their own gate measured. What is open is no longer a capability id but the boundaries those records
+name: the write side of the section 3 read-only boundary, the deployment-side gaps recorded under
+Table E, and the Postgres-DSN boundary each record repeats. The browser/runtime evidence of
+section 6 item 8 is no longer one of them — the native-browser assistant witness (2026-12-17, last
+record) measured the assistant surface and closed it.
+
+## Delivery record — `identify_project_risks` (2026-12-16)
+
+**PR:** #2491 (`feat/ai-assistant-identify-project-risks`), squash `72547d648`,
+merged 2026-12-16 05:19:25Z. Tested head `b860e7258` (this unit + main `586d860c7`).
+
+- Tools: `risk.register_read` and `risk.identify`, both `project.read`, composed once
+  through `build_ai_action_tools` and exposed on the preview runtime and the stdio
+  connector `mcp_server_cli`. The deployed Postgres runtime passed
+  `compliance=None`, `change_claims=None`, `field_operations=None`, `checker=None` —
+  absent, not stubbed, because those stores are SQLite-only and their constructors run
+  DDL on the request-scoped proxy (§4 composition rule, CB-15). Two of those four have
+  since closed on the deployed runtime: `field_operations` through migration step 60 and
+  `change_claims` through step 61 (2026-12-18), each recorded in its own section above.
+- Acceptance boundary from §3, enforced as refusals rather than prose: observed facts and
+  inferred candidates are two separate arrays; the nine declared rules `RISK-R1`…`RISK-R9`
+  are published under `rules_version = identify-project-risks-rules-v1`; candidates carry
+  `probability/impact/score/exposure_level = null` with `RISK_RATING_METHOD_REQUIRED`;
+  Monte Carlo refuses with `RISK_MONTE_CARLO_INPUTS_REQUIRED`,
+  `..._DISTRIBUTION_SET_UNAPPROVED`, `..._ENGINE_NOT_COMPOSED`. Exposure is cited from the
+  register's own derivation and pinned by a test that recomputes all 25 cells.
+- The checker is read, never run: the newest **stored** run is opened through `list_runs` →
+  `open_run` with a digest read-back, and degrades to a named absence instead of a stub.
+- Two blockers this gate found in code that is not this unit's, both proved pre-existing on
+  `main` and fixed here: a naive `datetime.now()` fallback in
+  `http/project_checker_routes.py` (which converts a signed-in administrator's session into
+  401 `SESSION_REQUIRED`), and composition-time DDL in the deployed runtime (which makes
+  `get_runtime()` raise for every route). See the PR body for the proof of each.
+- Evidence on `b860e7258`: ten disjoint chunks over 507 files, every `CHUNK_i_exit=0`,
+  **6147 passed / 61 skipped** recomputed from the markers (4177 s), `GATE_VERDICT=GREEN`;
+  `COVERAGE_PROOF=PASS` on node ids (6208 chunk items = 6208 full items, inventory digest
+  `6e59efe30549`); all 61 skips itemized as Postgres DSN guards. An earlier leg on
+  `42ee54d71` recorded 6127 / 61 with the same partition shape.
+- Status: `WIRED_READ`. Not `LIVE_VERIFIED`: §6 item 8 (browser evidence for the assistant
+  surface) is still open, and no DSN was pointed at the Postgres instance another delivery
+  line is using on port 5433.
+
+## Delivery record — `start_training_session` (2026-12-16)
+
+**PR:** #2493 (`feat/ai-assistant-start-training-session`), squash `e4fdeb522`,
+merged 2026-12-16 12:45:47Z.
+
+- Tools: the `coaching.*` surface over the versioned playbook (lessons per skill level) and
+  persisted coaching sessions, with migration step 54 owning the session store.
+- Pre-flight readiness is an internal service first, answering
+  `READY` / `READY_WITH_WARNINGS` / `BLOCKED` for each lesson and activity, and the reference
+  fixtures `CUBI-REF-001/002/003` stay immutable: the guard digests the bundle before and
+  after the answer and reports `bundle_digest_before` / `bundle_digest_after`, with the
+  positive case (stable register) and the negative case (a moved register must disagree)
+  both covered — `tests/test_ai_action_coaching_tools.py`.
+- Read-only against reference data; session progress is the only thing persisted, which is
+  what §3 item 4 asks for.
+- Evidence: the whole-repo chunked gate on the tested head recorded **6347 passed /
+  61 skipped / 0 failed** over 5848 s (97.5 min) with every chunk `exit=0` and
+  `GATE_VERDICT=GREEN`; see the PR body for the chunk table and the partition proof.
+- Status: `WIRED_READ`.
+
+## Delivery record — `compare_contractor_bids` (2026-12-16)
+
+**PR:** #2500 (`feat/ai-assistant-compare-contractor-bids`), tested head `357d4e4c9`
+(this unit + main `59a3d1a29`), squash `70f900421`, merged 2026-12-16 20:26:05Z. Landing proved
+by tree equality, not by a merge-status flag: every one of the unit's 13 files is the identical blob on
+`main`, `git diff --name-only c74a969f4 70f900421` is exactly those 13 files, and the `main` tree equals
+`git merge-tree --write-tree c74a969f4 357d4e4c9` (`75ed42fe3`); the same instrument run against
+`c74a969f4` as a fake landed tip reports FAIL. The first proof run was wrong (`files landed: 37`)
+because `--pre-main` was pinned to `59a3d1a29` while main had advanced to `c74a969f4` by 24 documentation
+files, none under `src/` or `tests/`.
+
+- Tools: `procurement.bid_read`, `procurement.bid_policy_read`, `procurement.bid_compare`,
+  all `project.read`, all composed on the preview runtime and the stdio connector; the
+  deployed Postgres runtime passed `bids=None` until 2026-12-18 because
+  `SQLiteBackendP0Repository` was the only persisting P0 register and it runs DDL in its
+  constructor, which is the CB-15 shape on the request-scoped proxy.
+- Deployment gap closed 2026-12-18: `PostgresBackendP0Repository` now serves the same
+  three-method `BackendP0Repository` protocol (`save`, `get`, `list_records`) with `%s`
+  binds over the canonical `backend_p0_records` relation, holds the connection without
+  touching it, and gets its schema from migration step 62 (`procurement-register`), which
+  also applies the step-16 direct-API lock to both relations. `compare_contractor_bids`
+  therefore composes on the deployed runtime, not only on preview and the connector.
+- Acceptance boundary from §3 item 6: criteria, weights and eligibility rules are the buyer's
+  approved tenant data on the RFQ, never invented; a missing FX row makes the bid
+  non-comparable instead of estimated at par; a lone bid is never ranked
+  (`BID_RANKING_WITHHELD_INSUFFICIENT`); an unmeasured criterion abstains rather than scoring
+  zero; unit mismatch refuses unless the policy declares an equivalence.
+- Two shared-code defects this gate found and fixed: a stored quote could not be read back at
+  all (`date.fromisoformat` on a value serialized from a `datetime` that
+  `isinstance(x, date)` admitted), and the eligibility rule compared an instant against the
+  comparison day. The reader now trims to the calendar day (`_day` in
+  `backend_p0/persistence.py`) and the engine reads `_valid_until_day(quote)`.
+- Evidence on `357d4e4c9`: ten disjoint chunks over 516 files, every `CHUNK_i_exit=0`,
+  **6480 passed / 63 skipped / 0 failed / 0 errors** recomputed independently
+  (6721 s = 112.0 min); `COVERAGE_PROOF=PASS` on pytest node ids (6543 chunk items = 6543
+  full items, 0 missing, 0 extra, inventory digest `6d34cdcba93e`) with a planted-withhold
+  control that reports FAIL; all 63 skips reconciled per chunk to three Postgres DSN guards;
+  mutation control **5/5** with byte-identical restoration.
+- CI: unlike the four capability units before it, this one lands with an exact-head GitHub
+  Actions witness — `ConstructionPM CI` on Python 3.11/3.12/3.13 runs `pytest -q` over the
+  whole `tests/` tree, including the subdirectory suites the local partition does not claim.
+- Post-merge CI on the landed tip is blocked by infrastructure, not by this code: `test (3.11/3.12/3.13)`,
+  `postgres` and `postgres-sync` all fail inside `Initialize containers` on
+  `docker pull postgres:16` → `https://auth.docker.io/token: 429 Too Many Requests`, with zero test steps
+  executed, on attempt 1 and attempt 2 alike (20:32Z). `Client Typecheck`, the one workflow that pulls no
+  image, is green on `70f900421`, and the same three workflows were green on the pre-merge main
+  `c74a969f4` and on the tested head. Re-runs continue until the anonymous-pull quota clears; the verdict
+  for the landed tree rests on the local whole-repo gate plus this PR's exact-head CI.
+- Status: `WIRED_READ`, composed on the preview runtime, the stdio connector and — from
+  migration step 62 onward — the deployed Postgres runtime.
+
+
+## Delivery record — `coordinate_team_tasks` (2026-12-17)
+
+**PR:** #2507 (`feat/ai-assistant-coordinate-team-tasks`), branched from main `d5717a9fd`,
+gate measured on `0684a7d54`, rebased onto main `c8e4f76e0` as `67a24dbbf` (the upstream delta is
+docs-only; `git diff 0684a7d54 67a24dbbf -- src tests` is empty, so the gate surface is byte-identical
+and 167 focused/architecture tests were re-run green on the landed head), squash `a0a7e6445`,
+merged 2026-12-17T02:17:38Z.
+
+- Tools: `team.task_read`, `team.briefing_prepare`, `team.collaboration_roster` — all
+  `project.read`, all composed once through `build_ai_action_tools` and exposed on all three
+  surfaces: the preview runtime (49 tools measured), the stdio connector (47 registrations
+  measured, 44 discoverable by a `write`-level member) and the deployed Postgres runtime. This is
+  the first capability family to reach the deployed runtime since the risk surface, and the reason
+  is a measured property of the stores, not a choice: both Enterprise task repository constructors
+  only hold a connection, and the schema arrives with the migration registry, so neither hits the
+  CB-15 composition-time-DDL shape that keeps `compliance.*` and `procurement.*` absent there.
+- The derivation lives in `team_coordination.py`: pure functions over the canonical
+  `EnterpriseTask` vocabulary, no SQL, no writes, and every claim attributable to a published rule.
+  Ten derivation rules `TEAM-B1`…`TEAM-B10` and five follow-up rules `TEAM-P1`…`TEAM-P5` are
+  published under `rules_version = coordinate-team-tasks-rules-v1`; an answer cites the rule ids it
+  used, and the architecture contract asserts both surfaces carry the ids.
+- Acceptance boundary from §3 item 3 ("begin read-only"), enforced as refusals rather than prose: a
+  payload naming a write verb (`assign_to`, `notify`, `schedule_meeting`, `complete_task`) is refused
+  as `TEAM_TASK_WRITE_FIELD_UNSUPPORTED` before the register is read — proved by a store spy that
+  records zero calls — and every follow-up carries `execution: "not-executed"` plus the permission
+  and canonical gate it would need. `writes: "none"` is measurable: rows, revisions and audit events
+  are identical after all three tools run.
+- Three honesty instruments, each with a planted negative control so a passing verdict means
+  something: a page probe (`limit + 1`) turns a full page into `TASK_POPULATION_MAY_BE_TRUNCATED`
+  and removes the census claim; bounded dependency reads (cap 40, tenant-scoped) resolve a blocker
+  that fell outside the page and leave a cross-project dependency unresolved rather than half-quoted;
+  the roster is read from the single writer of project grants and reports three states
+  (`roster-read` / `roster-not-composed` / `roster-read-failed`), so an account outside the roster is
+  named only when a roster was actually read.
+- Two things the register does not have are named rather than invented: task rows carry no
+  `project_revision`, so provenance publishes `task_register_is_revision_scoped: false` and echoes
+  the caller's revision without filtering on it; and `EnterpriseTaskReferenceType` has no issue
+  member, so an "issue resolution" line is answered from each task's stored `completed_at` and the
+  missing link is reported.
+- Two defects in this unit's own code that its tests found and fixed while being written: a blocked
+  task whose dependency chain was never read was being reported as having *no visible cause*
+  (TEAM-B6 over-claiming — the claim now requires the chain to have been read, and a read chain with
+  no open dependency still reports it), and the team-assignment gap cited `TEAM-B9` (roster) instead
+  of `TEAM-B8` (ownership).
+- Tests: `tests/test_team_coordination.py` (64) and `tests/test_ai_action_team_tools.py` (59) —
+  refusals, windows, truncation honesty, dependency closure, roster integrity, scope and identity,
+  end-to-end against the real SQLite register and the real collaboration store, and read-back
+  digests with the planted drift on both sides. `tests/architecture/test_ai_action_tool_contracts.py`
+  gains the both-surfaces assertion for the three ids.
+- Evidence on `0684a7d54`: 10 disjoint chunks (9 x 55 + 23 files) over 518 scope files, every
+  `CHUNK_i_exit=0`, 6604 passed / 63 skipped / 0 failed / 0 errors / 17 subtests recomputed from the
+  markers (70.7 min wall), `GATE_VERDICT=GREEN`; `COVERAGE_PROOF=PASS` on
+  pytest node ids (6667 collected, zero overlap, zero missing, per-chunk collected == passed + skipped)
+  with a planted-withhold control reporting FAIL (366 ids missing); all 63 skips reconciled to
+  named DSN-absent reasons across 22 files; mutation control 6/6 with byte-identical restoration.
+- Landing proof on `a0a7e6445` (parent `fb920a7ae`, branch head `67a24dbbf`): all 14 files byte-identical
+  between main and the tested branch head, the landed file set is exactly those 14, main's tree equals
+  the `merge-tree` prediction, and the squash leaves the branch a non-ancestor. The same checks run
+  against the pre-merge tip fail on three of four, so the verdict is capable of failing.
+- Exact-head CI on `67a24dbbf`: `test (3.11)` 11m14s, `test (3.12)` 15m47s, `test (3.13)` 20m33s,
+  `postgres` and the four `typecheck (apps/*)` jobs all pass; the only red checks are the two Vercel
+  deployment contexts that were already failing on main before this unit.
+- Status: `WIRED_READ`, written against `67a24dbbf`, when §6 item 8 had no browser evidence at all. That
+  reason is closed by the native-browser assistant witness below — `S1-TEAM PASS - the team capability
+  answers from the same register the panel uses` measures this capability's tools in the shipped page —
+  and the status does not move to `LIVE_VERIFIED` on it, because the second boundary named here stands:
+  no DSN was pointed at the Postgres instance another delivery line is using on port 5433.
+
+## Delivery record — native-browser assistant witness, §6 item 8 (2026-12-17)
+
+**PR:** #2513 (`feat/ai-assistant-native-browser-witness`), branched from main `52e920eb8`, landed as
+`d7a09bf2c18c24706be04563b1cb8f1b7acf15a7` at 2026-12-17T20:35:51Z — merged by the repository owner, not
+by the agent that produced the evidence. Last tested branch head `2acdd67dcdfe063947c16c328cb160538189e1cd`.
+Evidence: `docs/workspace/evidence/assistant-native-browser-witness-2026-12-17/` — 13 screenshots, the
+ledger pairs for each leg plus the runs they superseded, the witness/contract/control tools, and
+`code-digests.txt` over every shipped artifact except the two files that certify that ledger, which cannot
+pin themselves.
+
+- The instrument is a browser driver (`apps/web/e2e/assistant-native-witness.mjs`) that opens real pages
+  on the preview runtime, types real `/command` lines into the shipped panel, and files every assistant
+  turn against the document that issued it. Six surfaces are mapped in the ledger header — `S0 /preview/health`,
+  `S1 /ai-workbench`, `S1-FA /ai-workbench?lang=fa`, `S2 /app`, `S3 /cubi/workspace`, `S4 /platform/` — and
+  21 scenario rows ran on the grant-carrying leg. The enabled leg prints `WITNESS_VERDICT=PASS  2026-12-17T16:42:22Z`
+  and the four-leg rollup is `TRIO_VERDICT=PASS`.
+- **Read grant** is measured, not asserted: the same `/risk.identify` line that answers with a structured
+  read on the granted surface is answered `503` with the code `AI_ASSISTANT_NOT_CONFIGURED` on the unmounted
+  one, and the fallback leg's ledger records that turn with its status code rather than a friendly sentence
+  (`S5-FALLBACK PASS - the unmounted surface refuses, and the panel says so out loud`,
+  `S6-REFUSED PASS - the workspace panel reports unavailability instead of answering`). The refusal is the
+  success condition, so the leg that fabricates a green answer would be red.
+- **Health honesty** is read from the routes: `S0-COMPOSED PASS - the health block reports the turn surface
+  the routes really hold`, and `S5-HEALTH PASS - the health block does not claim a surface the routes do
+  not hold`. Model prose cannot set that verdict; the health payload is fetched and compared.
+- **Executed-read wording** is bounded by counted zeros in the enabled ledger: `evidence cells claiming a
+  read with no measurement behind them: 0`, `assistant messages carrying stand-in text: 0`,
+  `assistant turns filed against no surface: 0`, `assistant turns with no verifiable issuing document: 0`,
+  `5xx api responses: 0 (turn route 0, other api 0)` — and `S1-EMPTYREAD PASS - an executed read over an
+  empty register reports the zero it measured`, which is the case a fabricated "read executed" claim cannot pass.
+- The repaint defect this unit found in the product is fixed and proved with a before/after pair:
+  `S2-RACE PASS - an answer that arrives across a repaint reaches the visible panel`, archived as
+  `assistant-native-race-before.json` / `assistant-native-race-after.json` and covered by a CI-side test.
+- Every verdict can fail, and each control that fires is recorded: the planted legs print
+  `WITNESS_VERDICT=FAIL plant armed=S2-RACE,S1-UNKNOWN,S0-COMPOSED fired=S0-COMPOSED,S1-UNKNOWN,S2-RACE plant_coverage=COMPLETE`
+  and `WITNESS_VERDICT=FAIL plant armed=S5-HEALTH fired=S5-HEALTH plant_coverage=COMPLETE`, each with
+  `plant_measurement=COMPLETE` — the forced reds are attributed per row, not counted as noise; a driver
+  field collision is refused outright (`DRIVER_FIELD_COLLISION S0-COMPOSED: status`); the digest list
+  carries `planted_mismatch_control=PASS`.
+- Backend gate for the unit: ten disjoint chunks, `SUITE_FINISHED failed=0 head=76763203f20abad3fd30f34e0f7629ec564965fc`
+  with `SUITE_SUM_VERDICT=partition_ok collected=9808 module_skips=40 executed=9848` and node-id partition
+  `id_partition=2026-12-17T10:12:36Z ids_from_chunks=9808 ids_from_tree=9808 id_cmp=0 collect_bad=0 tree_collect_exit=0`;
+  skips itemized as `SKIP_ITEMIZATION=COMPLETE` with
+  `reason_groups=14 itemized=401 counted=401`, whose own control prints
+  `SKIP_ITEMIZATION=RED_AS_PLANTED itemized=383 counted=401`, and the partition instrument refuses a
+  withheld chunk with `ID_PARTITION_REFUSED only_in_chunks=0 only_in_tree=29`. No file under `src/` or
+  `tests/` differs between that gate head and the landed head; the exact-head CI ran nine checks
+  green at `2acdd67dcdfe063947c16c328cb160538189e1cd`, archived in `logs/ci-checks-2acdd67dc.txt`
+  (contexts `test (3.11)`, `test (3.12)`, `test (3.13)`, four `typecheck (apps/*)`, `web` and
+  `Vercel Preview Comments`).
+  The head this record was filed at, `8c29d068d`, is archived the same way at logs/ci-checks-8c29d068d.txt:
+  eight checks, every one
+  completed and success, with no web context, because that head changes only docs/ and the path filter of the
+  web workflow matches apps/web/** — the condition this record disclosed rather than discovered afterwards.
+  Commits added to the same branch afterwards run the same docs-only set, and this record does not claim their
+  result before the API readback for that exact sha is in hand.
+- The RAM-threshold question is answered in `assistant-ram-threshold-disclosure.md`: the only lowered gate
+  in this bundle is 2.0 GB → 1.5 GB for the *chunked* legs, and the sensitivity comparison holds the result
+  constant across the threshold — `RAM_SENS_VERDICT=PASS identical counts (78 passed, 188 skipped, no
+  failures) at free_gb=2.52 and free_gb=1.78; low pass inside the 1.45-1.95 window: yes; durations 63s vs 58s`.
+  A second attempt that never reached the armed window is filed as a refusal (`RAM_SENS_REFUSED
+  never_reached_high_window`), not as a pass.
+- Three verdicts stay separate, per the mission's rule that a hosted green cannot stand in for a local
+  resource grant: `RAM_INSTRUMENT_PASS` on the instrumented Windows host
+  (`RAM_CI head=98a1efb56e90d6750abadb2429c9d511e66d8033 platform=win32 node=v26.10.0 runner=local image=n/a assertions=17 pass=17 fail=0 skip=0 missing=none`,
+  `RAM_CI_VERDICT=PASS assertions=17 host_read=executed`); `REMOTE_CI_PASS` on the hosted Linux runner
+  (`RAM_WRAPPER platform=linux RAM_CI head=52b7c64370b4103e050ee33ef5bc3ca07e36da44 platform=linux node=v22.23.5 runner=GitHub Actions 1000092504 image=ubuntu26 assertions=17 pass=15 fail=0 skip=2 missing=none`,
+  `RAM_CONTROLS platform=linux verdict=PASS`, `DISCLOSURE_QUOTES quoted=18 missing=0 control=planted_mismatch_detected(1)`,
+  and the web rollups with `# tests 2452`, `# tests 16`, `# tests 8`, `# tests 18`, `# tests 3` each
+  followed by `# fail 0`); and `LOCAL_RESOURCE_GATE_PASS`, which rests on the host's own
+  `GlobalMemoryStatusEx` reads above and on nothing the runners printed — off the instrumented host the
+  instrument prints `LOCAL_RESOURCE_GATE=not_proven_here` instead.
+  `RAM_CONTROL_VERDICT=PASS unset_refused=68 duration_refused=69 replay_green=0 differ_refused=66 counts_mutant=PASS duration_mutant=PASS`
+  covers the two guards independently: each single-guard mutant condemns exactly one guard and no unrelated
+  one, and `counts_mutant=PASS` here means the mutant was caught by its own guard, not that it passed.
+- The scoped workflow that would run those hosted legs on every push
+  (`.github/workflows/assistant-ram-instrument.yml`) is authored but not delivered: the token on the
+  instrumented machine is an OAuth App token without the `workflow` scope, so the file cannot be pushed.
+  The hosted readback above is the extract of the `web` job at `2acdd67dc`
+  (`logs/ram-instrument-ci-ubuntu.log`, run `50146926507`), whose checked-out sha is the pull-request
+  merge ref `52b7c6437`, not the raw tip — recorded there rather than glossed.
+- Landing proof on `d7a09bf2c` (parent `52e920eb8`, tested head `2acdd67dc`): `my_delta=281 landed_delta=281
+  only_in_landed=0 only_in_mine=0`, `blob_identity checked=281 mismatched=0`, and the squash tree equals the
+  `merge-tree` prediction (`40b755745`). The proof refuses a planted path that was never shipped
+  (`control_planted_path_detected=True`) and fails against the near-miss parent head
+  (`control_wrong_head_blob_mismatches=3`), so `LANDING_PROOF verdict=PASS pre=52e920eb8 squash=d7a09bf2c
+  files=281` is a verdict that could have been red.
+- The digest ledger carried a defect of its own, and the repair is measured with the repaired instrument. The
+  pins were taken from the working copy, but this bundle ships `* text eol=lf`, so git stores every text blob
+  with LF and a reader on another platform cannot reproduce them. The new verifier compares each pin against
+  the object git stores: on main it reports
+  `DIGEST_BLOB_VERIFY verdict=FAIL entries=273 pin_not_blob=69` (63 artifact rows and 6 tested-code rows), on
+  the head before this fix `DIGEST_BLOB_VERIFY verdict=FAIL entries=282 pin_not_blob=70`, and after re-pinning
+  `DIGEST_BLOB_VERIFY verdict=PASS entries=283 pin_not_blob=0` with `artifacts entries=271 pin_not_blob=0` and
+  `tested_code_sha entries=12 pin_not_blob=0`. The re-pinned ledger prints
+  `stored_object_digests=true gitattributes_eol=lf` above its rows, reports `newline_fold_control=PASS`, and
+  the two planted mismatches still trip it: `control_appended_line_rejected=True control_fabricated_pin_rejected=True`. All three runs, both reds and the green, are archived in
+  logs/digest-blob-verify.log, one of the two measurement files that code-digests.txt refuses to pin, because a
+  verification of a checksum list cannot be certified by that list. A second instrument exports the tree with
+  autocrlf and eol conversion switched off — the bytes a Linux clone receives — and re-hashes the whole ledger
+  rather than a sample: `UNIX_EXPORT_VERIFY verdict=PASS` at `pin_mismatches=0`, including the thirteen PNG rows
+  whose binary content is never eol-converted (`bundle_files_still_crlf=13 png_rows_pinned=13`). That run is in
+  logs/digest-unix-export.log, excluded from pinning for the same reason.
+- Status: this closes §6 item 8 for the assistant surface — it does not move any Stage-4 capability row to
+  `LIVE_VERIFIED`. The write side of the §3 read-only boundary, the Postgres-DSN boundary named above, and
+  the undelivered scoped workflow remain open, and the per-capability records keep the heads their own gates
+  measured.
+- The quotes on this page are checked by the bundle's own instrument, `tools/assistant-record-quotes.py`,
+  whose run is archived as logs/record-quote-scan.log. The scan reads the archive's measurements only - never
+  this section, and never the tool sources, which are allowed to contain lines that were invented to be
+  refused. tools/mutant-record-quotes.py (logs/record-quote-mutant-control.log) proves that scanner can fail:
+  it plants a nonce quote into this page, requires the scan to exit 66 naming it, and restores the page
+  byte-for-byte.

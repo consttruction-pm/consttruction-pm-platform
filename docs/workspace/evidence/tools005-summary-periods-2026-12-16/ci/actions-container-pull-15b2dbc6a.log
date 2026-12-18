@@ -1,0 +1,27 @@
+# census taken 2026-12-16T21:13:24Z on head 15b2dbc6a (PR #2486)
+## ConstructionPM CI run 49901061149 (test 3.11/3.12/3.13) — failing step 'Initialize containers'
+test (3.13)	Initialize containers	2026-12-16T20:47:20.4560474Z ##[command]/usr/bin/docker pull postgres:16
+test (3.13)	Initialize containers	2026-12-16T20:47:20.7999044Z Error response from daemon: error from registry: failed to resolve reference "docker.io/library/postgres:16": failed to authorize: failed to fetch oauth token: unexpected status from POST request to https://auth.docker.io/token: 429 Too Many Requests
+test (3.13)	Initialize containers	2026-12-16T20:47:20.8018718Z ##[warning]Docker pull failed with exit code 1, back off 6.274 seconds before retry.
+test (3.13)	Initialize containers	2026-12-16T20:47:27.0768836Z ##[command]/usr/bin/docker pull postgres:16
+test (3.13)	Initialize containers	2026-12-16T20:47:27.3597665Z Error response from daemon: error from registry: failed to resolve reference "docker.io/library/postgres:16": failed to authorize: failed to fetch oauth token: unexpected status from POST request to https://auth.docker.io/token: 429 Too Many Requests
+test (3.13)	Initialize containers	2026-12-16T20:47:27.3612340Z ##[warning]Docker pull failed with exit code 1, back off 4.197 seconds before retry.
+test (3.13)	Initialize containers	2026-12-16T20:47:31.5592020Z ##[command]/usr/bin/docker pull postgres:16
+test (3.13)	Initialize containers	2026-12-16T20:47:32.0735509Z Error response from daemon: error from registry: failed to resolve reference "docker.io/library/postgres:16": failed to authorize: failed to fetch oauth token: unexpected status from POST request to https://auth.docker.io/token: 429 Too Many Requests
+test (3.13)	Initialize containers	2026-12-16T20:47:32.0822922Z ##[error]Docker pull failed with exit code 1
+test (3.12)	Initialize containers	2026-12-16T20:47:20.0539463Z ##[command]/usr/bin/docker pull postgres:16
+test (3.12)	Initialize containers	2026-12-16T20:47:20.5565582Z Error response from daemon: authentication required - incorrect username or password
+test (3.12)	Initialize containers	2026-12-16T20:47:20.5590833Z ##[warning]Docker pull failed with exit code 1, back off 3.949 seconds before retry.
+test (3.12)	Initialize containers	2026-12-16T20:47:24.5088025Z ##[command]/usr/bin/docker pull postgres:16
+test (3.12)	Initialize containers	2026-12-16T20:47:25.2613705Z Error response from daemon: authentication required - incorrect username or password
+
+## PostgreSQL Integration run 49901061140
+postgres	Initialize containers	2026-12-16T20:47:20.0205386Z ##[command]/usr/bin/docker pull postgres:16
+postgres	Initialize containers	2026-12-16T20:47:20.3070448Z Error response from daemon: authentication required - incorrect username or password
+postgres	Initialize containers	2026-12-16T20:47:20.3109078Z ##[warning]Docker pull failed with exit code 1, back off 5.429 seconds before retry.
+postgres	Initialize containers	2026-12-16T20:47:25.7403676Z ##[command]/usr/bin/docker pull postgres:16
+postgres	Initialize containers	2026-12-16T20:47:25.8997726Z Error response from daemon: error from registry: failed to resolve reference "docker.io/library/postgres:16": failed to authorize: failed to fetch oauth token: unexpected status from POST request to https://auth.docker.io/token: 429 Too Many Requests
+postgres	Initialize containers	2026-12-16T20:47:25.9015111Z ##[warning]Docker pull failed with exit code 1, back off 1.568 seconds before retry.
+postgres	Initialize containers	2026-12-16T20:47:27.4698865Z ##[command]/usr/bin/docker pull postgres:16
+postgres	Initialize containers	2026-12-16T20:47:27.6467057Z Error response from daemon: error from registry: failed to resolve reference "docker.io/library/postgres:16": failed to authorize: failed to fetch oauth token: unexpected status from POST request to https://auth.docker.io/token: 429 Too Many Requests
+postgres	Initialize containers	2026-12-16T20:47:27.6578087Z ##[error]Docker pull failed with exit code 1

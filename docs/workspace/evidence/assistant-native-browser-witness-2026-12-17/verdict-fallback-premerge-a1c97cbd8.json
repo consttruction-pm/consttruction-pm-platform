@@ -1,0 +1,24 @@
+{
+  "verdict": "FAIL",
+  "label": "fallback",
+  "contract": "cubi-assistant-native-browser-witness.v1",
+  "git_head": "a1c97cbd8784c92e75f717166937a0a484c5d85a",
+  "tested_code_sha": "a1c97cbd8784c92e75f717166937a0a484c5d85a",
+  "planted": null,
+  "scenarios_pass": 2,
+  "scenarios_fail": 1,
+  "surfaces": {
+    "S5": "HONEST_FALLBACK",
+    "S6": "REFUSED_AS_EXPECTED"
+  },
+  "exceptions": 0,
+  "console_errors": 0,
+  "orphan_turns": 0,
+  "misfiled_turns": 0,
+  "unverifiable_turns": 0,
+  "placeholder_cells": 0,
+  "stand_in_messages": 0,
+  "commands_held_to_schema": 2,
+  "tools_in_source": 68,
+  "failure": "DRIVER_FIELD_COLLISION S6-REFUSED: status"
+}

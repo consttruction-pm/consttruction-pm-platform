@@ -129,3 +129,34 @@ test("the Resource Explorer keeps its own pane, depth indent and selected row", 
   assert.match(ruleFor(/\.cp-p6 \.cp-explorer-warnings \{([^}]*)\}/), /background: #fdf8ec/);
   assert.doesNotMatch(sourceCss, /\.cp-explorer[^{]*\{[^}]*padding-left/);
 });
+
+test("the Tools > Summarize dialog carries both register tables inside its own box", () => {
+  // TOOLS-005. The witness's S5 capture came out byte-identical across two databases whose
+  // summarized_at stamps differ, which is only possible if the stamped column never entered the
+  // painted box. The geometry probe measured the dialog at 518px of client width against a spread
+  // table needing 1124px, with the last cell starting at x = -176, so the run's own screenshot could
+  // not show the fact it was meant to prove. The fix widens this dialog on the precedent the bars and
+  // check-schedule rules already set and lets each register scroll inside its own fieldset; witness
+  // run 04 then reads the live DOM and asserts all nine spread columns and all eleven node columns
+  // sit inside the dialog with the stamp cell painted (docs/workspace/evidence/
+  // tools005-summary-periods-2026-12-16/).
+  const width = ruleFor(/\.cp-desktop-dialog\[data-desktop-dialog="summarize"\] \{([^}]*)\}/);
+  assert.match(width, /width: min\(1180px, calc\(100vw - 32px\)\)/);
+  assert.match(width, /width: min\(\d+px, calc\(100vw - \d+px\)\)/, "the width must stay capped by the viewport");
+  const spreadsRule = ruleFor(/fieldset\[data-summarize-spreads\] \{([^}]*)\}/);
+  assert.match(spreadsRule, /overflow-x: auto/);
+  // Both registers, not only the one the witness opened: the rollup fieldset shares the rule.
+  assert.match(
+    sourceCss,
+    /fieldset\[data-summarize-rollup\],\s*\.cp-desktop-dialog\[data-desktop-dialog="summarize"\] fieldset\[data-summarize-spreads\]/,
+    "the two fieldsets must be one rule so they cannot drift apart",
+  );
+  // Direction-neutral: a physical edge would put the scrollbar on the wrong side under fa.
+  assert.doesNotMatch(width + spreadsRule, /(margin|padding|border)-(left|right)\s*:/);
+  // The published copy carries the same block, because that is the file a deployed site serves.
+  assert.match(
+    publicCss,
+    /\.cp-desktop-dialog\[data-desktop-dialog="summarize"\] \{ width: min\(1180px, calc\(100vw - 32px\)\); \}/,
+  );
+  assert.match(publicCss, /fieldset\[data-summarize-spreads\] \{ overflow-x: auto; \}/);
+});

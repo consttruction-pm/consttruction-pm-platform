@@ -1,0 +1,34 @@
+SC-33 main-delta census — run at 2026-12-16T03:18:16Z
+checker root: the branch's own checkout; every tree read through an export, never a shared worktree
+main tip 586d860c7 | fa6d97304 base | previous measured tip 2491fb788
+
+== file overlap
+  main-side files since base: 170 (non-docs 46)
+  SC-33 unit files: 39 total, 8 non-docs | overlap with main delta: 0
+  SC-32 branch non-docs: 10 | overlap with main delta: 0
+
+== merge cleanliness against the tip that will be carried
+  origin/line2/sc32-manual-deletion-record-list-2026-12-15   conflicted paths: 0 []
+  origin/line2/sc33-merge-warning-surface-2026-12-16         conflicted paths: 0 []
+
+== census of each tree (the same checker, the same reader)
+  main fa6d97304 (the branches' own base)
+  export path count 40 (checker files + the corpus page list)
+  main fa6d97304 (the branches' own base): rows 526 files 39 skipped 81 {'AGREE': 111, 'ANCHOR-AGREE': 84, 'GROUP': 24, 'NO-QUOTE': 172, 'NOT-IN-CORPUS': 135} blind 307
+  main fa6d97304 (the branches' own base) fix-log: rows 152 blind 84 {'AGREE': 18, 'ANCHOR-AGREE': 40, 'GROUP': 10, 'NO-QUOTE': 64, 'NOT-IN-CORPUS': 20}
+  main fa6d97304 (the branches' own base) blind by file (top 12): docs/audit/fix-log-scenario.md=84, src/construction_pm/scenario_merge.py=44, tests/test_scenario_merge.py=26, tests/test_scenario_http_routes.py=18, apps/web/src/scenario-merge-dialog.ts=17, apps/web/src/scenario-difference-report.ts=15, apps/web/src/scenario-merge-dialog.test.ts=14, apps/web/e2e/projects-scenario-e2e.mjs=14, tests/test_scenario_diff.py=13, src/construction_pm/scenario_diff.py=11, src/construction_pm/http/scenario_routes.py=9, apps/web/src/scenario-api.ts=9
+  main 2491fb788 (main when the sentence was written)
+  export path count 40 (checker files + the corpus page list)
+  main 2491fb788 (main when the sentence was written): rows 526 files 39 skipped 81 {'AGREE': 111, 'ANCHOR-AGREE': 84, 'GROUP': 24, 'NO-QUOTE': 172, 'NOT-IN-CORPUS': 135} blind 307
+  main 2491fb788 (main when the sentence was written) fix-log: rows 152 blind 84 {'AGREE': 18, 'ANCHOR-AGREE': 40, 'GROUP': 10, 'NO-QUOTE': 64, 'NOT-IN-CORPUS': 20}
+  main 2491fb788 (main when the sentence was written) blind by file (top 12): docs/audit/fix-log-scenario.md=84, src/construction_pm/scenario_merge.py=44, tests/test_scenario_merge.py=26, tests/test_scenario_http_routes.py=18, apps/web/src/scenario-merge-dialog.ts=17, apps/web/src/scenario-difference-report.ts=15, apps/web/src/scenario-merge-dialog.test.ts=14, apps/web/e2e/projects-scenario-e2e.mjs=14, tests/test_scenario_diff.py=13, src/construction_pm/scenario_diff.py=11, src/construction_pm/http/scenario_routes.py=9, apps/web/src/scenario-api.ts=9
+  main 586d860c7 (main now)
+  export path count 40 (checker files + the corpus page list)
+  main 586d860c7 (main now): rows 526 files 39 skipped 81 {'AGREE': 111, 'ANCHOR-AGREE': 84, 'GROUP': 24, 'NO-QUOTE': 172, 'NOT-IN-CORPUS': 135} blind 307
+  main 586d860c7 (main now) fix-log: rows 152 blind 84 {'AGREE': 18, 'ANCHOR-AGREE': 40, 'GROUP': 10, 'NO-QUOTE': 64, 'NOT-IN-CORPUS': 20}
+  main 586d860c7 (main now) blind by file (top 12): docs/audit/fix-log-scenario.md=84, src/construction_pm/scenario_merge.py=44, tests/test_scenario_merge.py=26, tests/test_scenario_http_routes.py=18, apps/web/src/scenario-merge-dialog.ts=17, apps/web/src/scenario-difference-report.ts=15, apps/web/src/scenario-merge-dialog.test.ts=14, apps/web/e2e/projects-scenario-e2e.mjs=14, tests/test_scenario_diff.py=13, src/construction_pm/scenario_diff.py=11, src/construction_pm/http/scenario_routes.py=9, apps/web/src/scenario-api.ts=9
+
+  control: base export reproduces the parked rows 526 / blind 307 / ANCHOR-AGREE 84 over 39 files
+
+verdict failures: 0 
+VERDICT: MAIN DELTA CENSUS PASS

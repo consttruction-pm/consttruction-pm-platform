@@ -1,0 +1,60 @@
+=== merge 6 legs, head 110585187d58e8b73d0196bb5811024a963ef759 tree 009dd54bea4a93a3ca9e5e5b07711e27a989febd ===
+started=2026-12-16T20:26:31Z
+merged_main=59a3d1a29 docs(deploy): bound the cold-boot fingerprint gap with four measured exclusions (#2497)
+previous_main=98d224a50 docs(v26-ledger): name the 29 evidence bundles no requirement row pointed at (#2495)
+merge_base=98d224a500c8494564c8bc2b11bba0614c9f758e (98d224a50 docs(v26-ledger): name the 29 evidence bundles no requirement row pointed at (#2495))
+merge6_commit=afae6502f parents=429a8dcd6 59a3d1a29 subject=Merge origin/main (59a3d1a29) into tools/tools-005-summary-service: docs-only, no registry collision
+
+--- prediction versus what the merge produced ---
+predicted_tree=9b4e0448e710dab758935f92bab8b8cf1cbe8528 predicted_conflicted_paths=0
+actual_tree=9b4e0448e710dab758935f92bab8b8cf1cbe8528
+tree_equality=yes (the merge is the prediction: nothing was hand-resolved, so the objects cannot differ)
+
+--- what main actually brought ---
+main_paths=1
+  added=31 deleted=0
+  (the file is line 3's / deploy's own document; this unit's merge took it as git produced it and edited no
+  line of it — git diff 98d224a50 59a3d1a29 -- docs/deploy/PRODUCTION_VERCEL.md is main's work, not this branch's)
+code_paths_touched=0
+
+--- the code trees this unit's gates measure ---
+  src tree IDENTICAL to 429a8dcd6 (cd67ff25fce78ff4e91681da70587ffd80a38748)
+  tests tree IDENTICAL to 429a8dcd6 (cd58f9e2721e6125bde36f98eff16478d68c188b)
+  apps tree IDENTICAL to 429a8dcd6 (736f144945bb366214b951017435e1846166e7f6)
+  docs/qa tree IDENTICAL to 429a8dcd6 (c903bacc4c8f6b1d961bdec1821487d54e632311)
+diff_vs_pre_merge=docs/deploy/PRODUCTION_VERCEL.md 
+markers_in_tracked_files=0
+
+--- the registry, unchanged by a docs merge (proof, not assumption) ---
+steps=57 contiguous=True
+tail=55:summarize-store-registers, 56:project-administration-summarize-periods, 57:project-summary-register
+
+--- the built bundle the witness has to serve ---
+disk_bundle_sha256=adc18fe21089f05aae7ca725231e39e0ad6284ce9b5152ee3dfdb21c81ea8e7f disk_bundle_bytes=5635316
+merge5_gate_build_sha256=adc18fe21089f05aae7ca725231e39e0ad6284ce9b5152ee3dfdb21c81ea8e7f same_as_disk=yes
+
+--- carry: do merge 5's measurements speak for this tree? ---
+paths=279 blocking=0 code_same=false client_identical=false verdict=CARRY_REFUSED -> C:/Users/SAAM FF/Documents/GitHub/cubi-util002c/docs/workspace/evidence/tools005-summary-periods-2026-12-16/gates/tools005-merge6-carry.txt
+carry_exit=0
+carry_target_note=the verdict is suite head -> the merge commit, not -> HEAD: the live-leg repairs land above
+  merge 6 and are re-measured deliberately, so carrying them into a verdict would misstate what this leg proves.
+head_over_merge6=apps/web/e2e/tools005-summary-periods-v26.mjs docs/workspace/evidence/tools005-summary-periods-2026-12-16/ci/actions-attribution-merge5-6.md docs/workspace/evidence/tools005-summary-periods-2026-12-16/ci/actions-logs-merge5-6.txt docs/workspace/evidence/tools005-summary-periods-2026-12-16/gates/tools005-merge5-checks-attempt1-crash.txt docs/workspace/evidence/tools005-summary-periods-2026-12-16/gates/tools005-merge5-checks-attempt1-crash.txt.done docs/workspace/evidence/tools005-summary-periods-2026-12-16/gates/tools005-merge5-checks-attempt1-rootcause.md docs/workspace/evidence/tools005-summary-periods-2026-12-16/gates/tools005-merge5-client-legs.attempt1-cb37-fixture-red.txt docs/workspace/evidence/tools005-summary-periods-2026-12-16/gates/tools005-merge5-client-legs.done docs/workspace/evidence/tools005-summary-periods-2026-12-16/gates/tools005-merge5-client-legs.txt docs/workspace/evidence/tools005-summary-periods-2026-12-16/gates/tools005-merge5-client-tests.done docs/workspace/evidence/tools005-summary-periods-2026-12-16/gates/tools005-merge5-client-tests.txt docs/workspace/evidence/tools005-summary-periods-2026-12-16/gates/tools005-merge5-compile-sweep.done docs/workspace/evidence/tools005-summary-periods-2026-12-16/gates/tools005-merge5-compile-sweep.txt docs/workspace/evidence/tools005-summary-periods-2026-12-16/gates/tools005-merge5-hunkcounts.txt docs/workspace/evidence/tools005-summary-periods-2026-12-16/gates/tools005-merge5-python.attempt1-live-red.txt docs/workspace/evidence/tools005-summary-periods-2026-12-16/gates/tools005-merge5-python.attempt2-stopped-before-commit.txt docs/workspace/evidence/tools005-summary-periods-2026-12-16/gates/tools005-merge5-python.attempt3-leg-a-shape-red.txt docs/workspace/evidence/tools005-summary-periods-2026-12-16/gates/tools005-merge5-python.attempt4-green-on-c146e3cba.txt docs/workspace/evidence/tools005-summary-periods-2026-12-16/gates/tools005-merge5-python.attempt4-renaming-incident.txt docs/workspace/evidence/tools005-summary-periods-2026-12-16/gates/tools005-merge5-python.attempt5-stopped-redundant.txt docs/workspace/evidence/tools005-summary-periods-2026-12-16/gates/tools005-merge5-python.done docs/workspace/evidence/tools005-summary-periods-2026-12-16/gates/tools005-merge5-python.txt docs/workspace/evidence/tools005-summary-periods-2026-12-16/gates/tools005-run09-attemptA-rootcause.md docs/workspace/evidence/tools005-summary-periods-2026-12-16/gates/tools005-run09-record.txt docs/workspace/evidence/tools005-summary-periods-2026-12-16/gates/tools005-run09-serving-attemptA-red.txt docs/workspace/evidence/tools005-summary-periods-2026-12-16/gates/tools005-run09-serving.txt docs/workspace/evidence/tools005-summary-periods-2026-12-16/gates/tools005-run09-serving.txt.done docs/workspace/evidence/tools005-summary-periods-2026-12-16/probes/preview-run9-attemptA.log docs/workspace/evidence/tools005-summary-periods-2026-12-16/probes/run09-bundle-identity.txt docs/workspace/evidence/tools005-summary-periods-2026-12-16/probes/run09-preflight.txt docs/workspace/evidence/tools005-summary-periods-2026-12-16/run09-attemptA-red/S1-options-summarization-section.png docs/workspace/evidence/tools005-summary-periods-2026-12-16/run09-attemptA-red/failure.png docs/workspace/evidence/tools005-summary-periods-2026-12-16/run09-png-md5-attemptA.txt docs/workspace/evidence/tools005-summary-periods-2026-12-16/run09-png-md5.txt docs/workspace/evidence/tools005-summary-periods-2026-12-16/run09/S1-options-summarization-section.png docs/workspace/evidence/tools005-summary-periods-2026-12-16/run09/S2-options-saved-read-back.png docs/workspace/evidence/tools005-summary-periods-2026-12-16/run09/S3-dialog-states-marks-and-rule.png docs/workspace/evidence/tools005-summary-periods-2026-12-16/run09/S4-run-stored-spreads.png docs/workspace/evidence/tools005-summary-periods-2026-12-16/run09/S5-register-spreads-printed.png docs/workspace/evidence/tools005-summary-periods-2026-12-16/run09/S6-both-boxes-marked-warning.png docs/workspace/evidence/tools005-summary-periods-2026-12-16/run09/S6-both-marked-run-rows.png docs/workspace/evidence/tools005-summary-periods-2026-12-16/run09/S7-cleared-boxes-keep-old-spreads.png docs/workspace/evidence/tools005-summary-periods-2026-12-16/run09/S8-persian-section-and-dialog.png docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/append-summary-merge5.mjs docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/append-summary-merge6.mjs docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/fix-stale-step-prose-merge5.mjs docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/fix-store-registry-tests-live-leg.mjs docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/tools005-attempt4-relabel.mjs docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/tools005-carry-proof.mjs docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/tools005-citations-verify.mjs docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/tools005-merge5-checks.sh docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/tools005-merge5-python.sh docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/tools005-merge6-checks.sh docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/tools005-run09-attemptA-archive.mjs docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/tools005-run09-preflight.mjs docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/tools005-run09-record.mjs docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/tools005-run09.sh docs/workspace/evidence/tools005-summary-periods-2026-12-16/tools/tools005-step-prose-audit.mjs docs/workspace/evidence/tools005-summary-periods-2026-12-16/witness-report-run09-attemptA-red.json docs/workspace/evidence/tools005-summary-periods-2026-12-16/witness-report-run09.json docs/workspace/evidence/tools005-summary-periods-2026-12-16/witness-run09-attemptA-red.log docs/workspace/evidence/tools005-summary-periods-2026-12-16/witness-run09-log.txt tests/test_migrations_identity_account_columns.py tests/test_migrations_summarize_store.py tests/test_migrations_tracking_registers.py 
+code_or_test_paths_changed=46
+classifier_scope=the read test matches path literals, so it is decisive for data files a leg would open by name; a python module reached by `import` is caught by code_or_test_paths_changed, not by the literal match, and a CARRY_ALLOWED verdict therefore rests on no code, test or client path having changed at all
+client_tree_before=d426290ce35f7c97625fd192d2d81a6e0894609a client_tree_after=add35abf7d78f3005e185293cb6b9d58ec9a92ba client_identical=false
+verdict=CARRY_REFUSED
+
+finished=2026-12-16T20:28:33Z
+leg_exit=0
+tools005-merge6-checks.txt: bound to 110585187 window=2026-12-16T20:26:29.297Z delta_in_window=0
+nd_source=tools005-merge6-checks.txt.done mtime (written by the runner at leg end)
+attribution_appended_utc=2026-12-16T20:28:34.802Z (this line only; it does not alter the leg)
+bound_head=110585187
+bound_head_full=110585187d58e8b73d0196bb5811024a963ef759
+bound_tree=009dd54bea4a93a3ca9e5e5b07711e27a989febd
+head_committed_at=2026-12-16T23:51:58+03:30
+head_reflog_newest_entry=110585187 HEAD@{2026-12-16 23:51:58 +0330}: commit: TOOLS-005: fix the carry writer's doubled path and pin mer
+head_reflog_entries_after_this_commit=0
+tracked_files_differing_from_HEAD_at_bind=none
+tracked_changes_inside_this_window=none
+window_delta=none; the leg ran on exactly the bound tree

@@ -1,0 +1,315 @@
+########## docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md
+140: <<<<<<< HEAD
+141: | 2026-12-16 | TOOLS-005 (Tools > Summarize honours the stored summarization periods) | NOT_AUDITED -> WIRED_WRITE | Code on branch `tools/tools-005-summary-service`, unit commit `3dcb90a7d` over pre-merge head `84198e7c9`, main `fa6d97304` merged as `07d98536c` (merged tree `17fd022e302f55adbd27493f96cfdc3813be5437` equals the pre-merge `git merge-tree` prediction; of 90 unit files and 99 main files the two deltas share 3 paths and every other blob is byte-identical to its side). Witness run 05: 8/8 scenarios, `pass`, 0 exceptions / 0 console errors / 0 API failures, bound to `07d98536c` against `http://127.0.0.1:4295` (disposable database `C:\Users\SAAM FF\AppData\Local\Temp\cubi-tools005-witness\tools005-run5-20261216-031753.sqlite3`, `production: false`, `read_only: false`), captured 2026-12-15T23:48:53.569Z and finished 2026-12-15T23:51:22.480Z; the merged build's geometry probe reads a dialog 1180px wide in which the spreads register shows 9/9 columns and the rollup 11/11 inside the box, with the stamped last cell `2026-12-15T23:49:41.224238Z` painted (runs 01-04 are the iteration record in the same bundle). Gates on the combined tree: tests 2333, pass 2333, fail 0, skipped 0, todo 0 from `tsx --test src/*.test.ts`, six client legs green (typecheck x3, esbuild bundle 5575974 bytes `sha256 7c6e8045ef26028f…`, preview-server, harness selectors), 28 python files compiled with 0 failures, targeted python green with 18 passed / 0 skipped live Postgres and 182 passed / 1 skipped over 12:13 of the summarize families, plus the step-54 live migration leg (7 passed) that the families leg skips without a DSN, and a no-DSN control proving that skip is real; generated artifacts match their inputs (26 shortcut rows, 139 toolbar rows against 139 verdicts, 974 Help topics). **Not VERIFIED:** the baseline half of Help's procedure has no summarizer path (unit TOOLS-005b), the roll-up stays synchronous because no job service type calls it (unit TOOLS-004), and clearing By calendar does not leave the old spreads as G57530-01 p. 41 describes. Evidence bundle `docs/workspace/evidence/tools005-summary-periods-2026-12-16/`. |
+142: =======
+143: | 2026-12-16 | TOOLS-003 (Tools > Launch Application, administrator-defined external application) | MISSING → WIRED_WRITE | Code on branch `feat/line3-tools003-external-applications`, PR #2485, stamped head `c12f43853` (documentation descendants `5d619e91f` and the merged head `0333c2e85`; the census was taken on `5d619e91f` and the CI shape repeats on `0333c2e85`), measured tree `1f8ff7b6a`; main moved twice more while this unit was gated — to `45438e72a` (TOOLS-001 #2370, SC-18 #2416) and then to `fa6d97304` (SC-31 #2478, CB-36 #2482, register #2472, check_compliance #2483) — and both were merged in, the second as `1f8ff7b6a` with one conflict: the generated shortcut catalogue, resolved by running the generator rather than by hand (it then reports `CHECK OK: 26 shortcut rows match DESKTOP_SHORTCUTS`, and with its volatile physical-line column dropped the file is identical to both parents), while main's changes to the four files this unit also touches (`apps/web/src/main.ts`, `workspace-desktop-shell.ts`, `deployment/production_runtime.py`, `preview/runtime.py`) are purely additive and auto-merged. Because src, tests and apps/web moved across it, every leg below is measured on the merged tree: Help Ch. 11 corpus 22970-23101 and Ch. 14 corpus 26202-26204 / 26415-26417, every cite read out of the committed text by `tools003-help-citations-verify.py` (`quotes=20 problems=0 controls_fired=3/3`); served witness 36/36, compile sweep files=1462 failures=0, `npm test` EXIT=0 (2342/16/2); Chromium walk BLOCKED on the final head (environment, not product): the retry wrapper logged 95 gate rounds reading FREE_GB 0.61-1.91 against the leg's own 2.6 GB floor and both attempts ended `GATE_NOT_MET`, so `npm run build` never ran and no scenario has a verdict on this tree — `tools003-c3c7fee00-walk-block.txt` carries the readings, the transcripts and the harness defect that ended the loop early. The green walk `11 passed, 0 failed` was measured on `790e2a562` (`tools003-790e2a562-external-applications-v26-r9.json`, `testedCodeSha 790e2a562`) and is cited only there, because the fifth merge moved `workspace-desktop-shell.ts`, the module this leg observes; whole-tree backend suite BLOCKED (hosted CI runs `python -m pytest -q` on every push, but 100 of the last 100 repo-wide runs ended with zero steps; `tools003-c3c7fee00-ci.txt`; this 2C/4T host never funded a window: 45 gate rounds on `ddf481d7f`, FREE_GB 0.47-2.66, `full_suite_final_exit=not_measured`, and the chunked runner launched at 23:36:06Z was stopped at its collect-only control with `legs_completed=none`); measured on `eff242356` instead is this unit backend surface: `225 passed, 28 skipped in 41.58s`, `targeted_exit=0` (`tools003-eff242356-targeted-backend.txt`), the three `test_external_application_*.py` files plus every file referencing `external_application` and all 13 files pinning `PRODUCTION_STEPS` (the step-53 sweep), the 28 skips being the Postgres-live cases; the walk exposed a shell defect — any background render closed an open top-level menu — fixed and mutation-controlled in the same PR; five owner decisions D1-D5 recorded in §5 of `tools-003-external-applications-audit.md`. Squash-merged into main as `8029bf5d5` at 2026-12-16T00:10:17Z (38 commits); `tools003-0333c2e85-landing-proof.txt` proves the landing without ancestry: landed tree `1f3a28ffde8f159272c11f5a9a90a4eb9584e490` equals the merge-tree prediction recorded before merging (`TREE_EQUALS_PREDICTION=YES`, planted-mismatch control firing), 36/36 code blobs identical to the witnessed tree `1f8ff7b6a` and 28/28 docs blobs to the merged head `0333c2e85`, `src` and `apps` subtrees identical whole, 36/36 files differing from pre-unit main `bb9cb6863` so the comparator can see a difference, `pyproject.toml` untouched on both sides, and the behaviour markers live on main: 3 external-application route strings, migration step `external-application-dictionary`, 3 `openMenuBeforeRender` occurrences in the landed shell, plus 1 project-checker and 1 external-application clause in `http/wsgi.py` so neither unit lost the other |
+144: >>>>>>> 2491fb788
+   ----
+########## src/construction_pm/deployment/migrations.py
+1419: <<<<<<< HEAD
+1420: def _initialize_summary_register(connection: Any) -> None:
+1421:     """Give a Postgres-backed deployment the three relations Tools > Summarize writes to.
+1422: 
+1423:     Ch. 11's sentence for the command is that it "roll[s] up and save[s] resource quantity,
+1424:     cost, and/or custom user field information" and "saves the new summary values to the project
+1425:     database, overwriting any previously calculated summary values" (printed p. 7 of 31), and
+1426:     Project Details, Settings carries the two stored fields the same procedure names
+1427:     ("Summarize to WBS Level", "Last Summarized On"). ``summarize_persistence.SQLiteProjectSummaryStore``
+1428:     had all three relations since the register landed and ``_build_project_summary_store`` called
+1429:     ``initialize()`` -- but only on the SQLite branch, so on the deployment the composition mounted
+1430:     no store and every click answered ``503 SUMMARIZE_STORE_UNAVAILABLE``.
+1431: 
+1432:     The rollup relation is what "overwriting" applies to, the state relation carries the two
+1433:     Settings fields and the one-revision-per-click counter, and the periods relation stores the
+1434:     spreads the Admin, Preferences 'Select summarization periods' section marks (ch. 11 printed
+1435:     p. 9 of 31, ch. 14 printed p. 108 of 187). Money and units stay TEXT because P6 stores an
+1436:     assignment's cost as a string (``p6_resource_assignment_repository.py:231-232``) and the rollup
+1437:     adds it as ``Decimal``; a numeric column would round the values the register exists to keep
+1438:     exact. The DDL is the store's own ``_PG_SCHEMA``, so the two cannot drift.
+1439:     """
+1440: 
+1441:     from ..summarize_postgres import PostgresProjectSummaryStore
+1442: 
+1443:     PostgresProjectSummaryStore(connection).initialize()
+1444: =======
+1445: def _initialize_external_application_dictionary(connection: Any) -> None:
+1446:     """Give a Postgres-backed deployment the Tools dictionary (TOOLS-003).
+1447: 
+1448:     Help v26 Ch.11 turns Tools > Launching External Applications into a named dictionary
+1449:     ("Each node must have a unique name", corpus 22999) that Ch.14 splits across two
+1450:     administrators, and Ch.14's windows read and write rows rather than a workstation XML
+1451:     file. Without this relation the routes answer ROUTE_NOT_FOUND in a deployment while the
+1452:     preview runtime — which gets the table from the store's own ``initialize()`` — works, so
+1453:     the surface would be testable only locally.
+1454: 
+1455:     Two relations: the dictionary and its append-only trail. The store owns the DDL for both,
+1456:     including the scope index the menu query needs, so this step delegates instead of restating
+1457:     column types here; a deployed schema and the preview schema therefore cannot drift.
+1458:     """
+1459: 
+1460:     from ..external_application_persistence import PostgresExternalApplicationStore
+1461: 
+1462:     PostgresExternalApplicationStore(connection).initialize()
+1463: >>>>>>> 2491fb788
+   ----
+1601: <<<<<<< HEAD
+1602:         "project-administration-summarize-periods",
+1603:         1,
+1604:         _initialize_summarize_periods,
+1605:     ),
+1606:     MigrationStep(54, "project-summary-register", 1, _initialize_summary_register),
+1607: =======
+1608:         "external-application-dictionary",
+1609:         1,
+1610:         _initialize_external_application_dictionary,
+1611:     ),
+1612: >>>>>>> 2491fb788
+   ----
+########## tests/test_migrations_admin_categories.py
+138: <<<<<<< HEAD
+139:     # (the proposals idempotency column), 53 (the Admin Preferences summarization-periods cell)
+140:     # and 54 (the summary register) are pending too, and the registry runs the steps
+141:     # in version order, so a boot past step 31 converges on all twenty-two.
+142: =======
+143:     # (the proposals idempotency column) and 53 (the external-application-dictionary) are
+144:     # pending too, and the registry runs the steps in version order, so a boot past step
+145:     # 31 converges on all twenty-two.
+146: >>>>>>> 2491fb788
+   ----
+170: <<<<<<< HEAD
+171:         54,
+172: =======
+173: >>>>>>> 2491fb788
+   ----
+########## tests/test_migrations_ai_action_idempotency.py
+159: <<<<<<< HEAD
+160:     # Step 53 (the summarize-periods column) follows it, so the claim is a floor.
+161:     assert PRODUCTION_STEPS[-1].version >= step.version
+162: =======
+163:     # Step 53 (the external-application dictionary) was appended after this one, so the
+164:     # claim here is that this register holds its own slot, not that it is the last entry.
+165:     assert PRODUCTION_STEPS[-1].version > step.version
+166: >>>>>>> 2491fb788
+   ----
+172: <<<<<<< HEAD
+173: def test_a_database_recorded_through_step_51_applies_the_pending_steps() -> None:
+174:     # This is the deployed ledger: fifty-one recorded steps. Steps 53 (the Admin Preferences
+175:     # summarization-periods cell) and 54 (the summary register) were appended after this one, so a
+176:     # boot from the deployed state applies all three pending steps, in version order.
+177: =======
+178: def test_a_database_recorded_through_step_51_applies_the_steps_after_it() -> None:
+179:     # This is the deployed ledger: fifty-one recorded steps, so both the proposals
+180:     # idempotency column and the external-application dictionary are still pending.
+181: >>>>>>> 2491fb788
+   ----
+191: <<<<<<< HEAD
+192:     assert [step["version"] for step in report.applied] == [52, 53, 54]
+193:     assert [step["name"] for step in report.applied] == _PENDING_NAMES
+194: =======
+195:     assert [step["version"] for step in report.applied] == [52, 53]
+196:     assert [step["name"] for step in report.applied] == [
+197:         _STEP_NAME,
+198:         "external-application-dictionary",
+199:     ]
+200: >>>>>>> 2491fb788
+   ----
+338: <<<<<<< HEAD
+339:         assert [step["version"] for step in report.applied] == [52, 53, 54]
+340:         assert [step["name"] for step in report.applied] == _PENDING_NAMES
+341: =======
+342:         assert [step["version"] for step in report.applied] == [52, 53]
+343:         assert [step["name"] for step in report.applied] == [
+344:             _STEP_NAME,
+345:             "external-application-dictionary",
+346:         ]
+347: >>>>>>> 2491fb788
+   ----
+########## tests/test_migrations_baseline_registers.py
+125: <<<<<<< HEAD
+126:     # Steps 49 (the tracking-layout register), 50 (the leveling-log register) and
+127:     # 51 (the OAuth authorization server), 52 (the proposals idempotency column), 53 (the Admin
+128:     # Preferences summarization-periods cell) and 54 (the summary register) were
+129:     # appended after the global change registers,
+130:     # and the registry runs in version order.
+131:     assert [step["version"] for step in report.applied] == [
+132:         46,
+133:         47,
+134:         48,
+135:         49,
+136:         50,
+137:         51,
+138:         52,
+139:         53,
+140:         54,
+141: =======
+142:     # Steps 49 (the tracking-layout register), 50 (the leveling-log register),
+143:     # 51 (the OAuth authorization server), 52 (the proposals idempotency column) and 53
+144:     # (the external-application-dictionary) were appended after the global change registers, and the
+145:     # registry runs in version order.
+146:     assert [step["version"] for step in report.applied] == [
+147:         46, 47, 48, 49, 50, 51, 52, 53
+148: >>>>>>> 2491fb788
+   ----
+########## tests/test_migrations_consent_notices.py
+81: <<<<<<< HEAD
+82:     # (the proposals idempotency column), 53 (the Admin Preferences summarization-periods cell)
+83:     # and 54 (the summary register) follow the consent register, so a database
+84:     # recorded through step 35 now applies all eighteen of them.
+85: =======
+86:     # (the proposals idempotency column) and 53 (the external-application-dictionary) follow the consent
+87:     # register, so a database recorded through step 35 now applies all eighteen of them.
+88: >>>>>>> 2491fb788
+   ----
+108: <<<<<<< HEAD
+109:         54,
+110: =======
+111: >>>>>>> 2491fb788
+   ----
+########## tests/test_migrations_financial_periods.py
+120: <<<<<<< HEAD
+121:     # OAuth authorization server), step 52 (the proposals idempotency column), step 53 (the
+122:     # Admin Preferences summarization-periods cell) and step 54 (the summary register), so a
+123:     # boot recorded through the currency step converges on the whole tail.
+124: =======
+125:     # OAuth authorization server), step 52 (the proposals idempotency column) and step 53
+126:     # (the external-application-dictionary), so a boot recorded through the currency step converges on
+127:     # the whole tail.
+128: >>>>>>> 2491fb788
+   ----
+149: <<<<<<< HEAD
+150:         54,
+151: =======
+152: >>>>>>> 2491fb788
+   ----
+########## tests/test_migrations_global_change_registers.py
+140: <<<<<<< HEAD
+141:     # 51 (the OAuth authorization server), 52 (the proposals idempotency column), 53 (the Admin
+142:     # Preferences summarization-periods cell) and 54 (the summary register) land
+143:     # on the same boot, in version order.
+144:     assert [step["version"] for step in report.applied] == [
+145:         48,
+146:         49,
+147:         50,
+148:         51,
+149:         52,
+150:         53,
+151:         54,
+152:     ]
+153: =======
+154:     # 51 (the OAuth authorization server), 52 (the proposals idempotency column) and 53
+155:     # (the external-application-dictionary) land on the same boot, in version order.
+156:     assert [step["version"] for step in report.applied] == [48, 49, 50, 51, 52, 53]
+157: >>>>>>> 2491fb788
+   ----
+########## tests/test_migrations_identity_account_columns.py
+225: <<<<<<< HEAD
+226:     # Steps 48 to 54 (the global change, tracking-layout, leveling-log, OAuth
+227:     # authorization server and proposals-idempotency registers, the summarization-periods cell and
+228:     # the summary register) are pending on the same
+229:     # boot, and the registry runs in version order.
+230:     assert [step["version"] for step in report.applied] == [
+231:         47,
+232:         48,
+233:         49,
+234:         50,
+235:         51,
+236:         52,
+237:         53,
+238:         54,
+239:     ]
+240: =======
+241:     # Steps 48 to 53 (the global change, tracking-layout, leveling-log, OAuth
+242:     # authorization server, proposals-idempotency and external-application registers) are
+243:     # pending on the same boot, and the registry runs in version order.
+244:     assert [step["version"] for step in report.applied] == [47, 48, 49, 50, 51, 52, 53]
+245: >>>>>>> 2491fb788
+   ----
+331: <<<<<<< HEAD
+332:             47,
+333:             48,
+334:             49,
+335:             50,
+336:             51,
+337:             52,
+338:             53,
+339:             54,
+340: =======
+341:             47, 48, 49, 50, 51, 52, 53
+342: >>>>>>> 2491fb788
+   ----
+351: <<<<<<< HEAD
+352:             # Steps 53 (the Admin Preferences summarization-periods cell) and 54 (the summary
+353:             # register) also follow.
+354:             "project-administration-summarize-periods",
+355:             "project-summary-register",
+356: =======
+357:             "external-application-dictionary",
+358: >>>>>>> 2491fb788
+   ----
+########## tests/test_migrations_oauth_authorization.py
+148: <<<<<<< HEAD
+149:     # 51 (the OAuth authorization server), 52 (the proposals idempotency column), 53 (the Admin
+150:     # Preferences summarization-periods cell) and 54 (the summary register)
+151:     # all follow the global change step, and the registry runs in version order.
+152:     assert [step["version"] for step in report.applied] == [
+153:         49,
+154:         50,
+155:         51,
+156:         52,
+157:         53,
+158:         54,
+159:     ]
+160: =======
+161:     # 51 (the OAuth authorization server), 52 (the proposals idempotency column) and 53
+162:     # (the external-application-dictionary) all follow the global change step, and the registry runs in
+163:     # version order.
+164:     assert [step["version"] for step in report.applied] == [49, 50, 51, 52, 53]
+165: >>>>>>> 2491fb788
+   ----
+########## tests/test_migrations_report_organizations.py
+56: <<<<<<< HEAD
+57:     # Steps 48 to 54 (the global change, tracking-layout, leveling-log, OAuth
+58:     # authorization server, proposals-idempotency, summarization-periods and summary-register
+59:     # steps) now close the registry.
+60:     assert len(PRODUCTION_STEPS) == 54
+61: =======
+62:     # Steps 48 to 53 (the global change, tracking-layout, leveling-log, OAuth
+63:     # authorization server, proposals-idempotency and external-application registers)
+64:     # now close the registry.
+65:     assert len(PRODUCTION_STEPS) == 53
+66: >>>>>>> 2491fb788
+   ----
+98: <<<<<<< HEAD
+99:         54,
+100: =======
+101: >>>>>>> 2491fb788
+   ----
+########## tests/test_migrations_tracking_registers.py
+201: <<<<<<< HEAD
+202:     # 51 (the OAuth authorization server), 52 (the proposals idempotency column), 53 (the Admin
+203:     # Preferences summarization-periods cell) and 54 (the summary register)
+204:     # all follow the global change step, and the registry runs in version order.
+205:     assert [step["version"] for step in report.applied] == [
+206:         49,
+207:         50,
+208:         51,
+209:         52,
+210:         53,
+211:         54,
+212:     ]
+213: =======
+214:     # 51 (the OAuth authorization server), 52 (the proposals idempotency column) and 53
+215:     # (the external-application-dictionary) all follow the global change step, and the registry runs in
+216:     # version order.
+217:     assert [step["version"] for step in report.applied] == [49, 50, 51, 52, 53]
+218: >>>>>>> 2491fb788
+   ----
+224: <<<<<<< HEAD
+225:         # Steps 53 (the Admin Preferences summarization-periods cell) and 54 (the summary
+226:         # register) also follow.
+227:         "project-administration-summarize-periods",
+228:         "project-summary-register",
+229: =======
+230:         "external-application-dictionary",
+231: >>>>>>> 2491fb788
+   ----

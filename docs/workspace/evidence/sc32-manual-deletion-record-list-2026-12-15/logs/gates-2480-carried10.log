@@ -1,0 +1,38 @@
+start 2026-12-16T14:25:24Z tree=32e2e3b9ded675e9c8dc6056416a5ac9ef52ceac
+head 028f2b373f998fd3c56dc01bda825490ae3076b3 dirty=no
+origin/main f30c00432 inside this head: yes (main commits this head lacks: 0)
+leg binaries: A=C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\python.exe | E=C:\Program Files\nodejs\npm.CMD | F=C:\Program Files\nodejs\npx.CMD | G=C:\Program Files\nodejs\npm.CMD
+2026-12-16T14:25:27Z WAIT free=2.29GB load=71% floor=2.66 streak=0
+2026-12-16T14:26:28Z WAIT free=2.13GB load=73% floor=2.66 streak=0
+2026-12-16T14:27:28Z WAIT free=2.15GB load=72% floor=2.66 streak=0
+2026-12-16T14:28:28Z WAIT free=1.89GB load=76% floor=2.66 streak=0
+2026-12-16T14:29:28Z WAIT free=1.76GB load=77% floor=2.66 streak=0
+2026-12-16T14:30:28Z WAIT free=2.07GB load=73% floor=2.66 streak=0
+2026-12-16T14:31:28Z WAIT free=2.57GB load=67% floor=2.66 streak=0
+2026-12-16T14:32:28Z WAIT free=1.71GB load=78% floor=2.66 streak=0
+2026-12-16T14:33:28Z WAIT free=1.96GB load=75% floor=2.66 streak=0
+2026-12-16T14:34:28Z WAIT free=1.79GB load=77% floor=2.66 streak=0
+2026-12-16T14:35:28Z WAIT free=1.80GB load=77% floor=2.66 streak=0
+2026-12-16T14:36:28Z WAIT free=1.81GB load=77% floor=2.66 streak=0
+2026-12-16T14:37:28Z WAIT free=2.41GB load=69% floor=2.66 streak=0
+2026-12-16T14:38:28Z WAIT free=1.95GB load=75% floor=2.66 streak=0
+2026-12-16T14:39:28Z WAIT free=1.94GB load=75% floor=2.66 streak=0
+2026-12-16T14:40:28Z WAIT free=1.82GB load=76% floor=2.66 streak=0
+2026-12-16T14:41:29Z WAIT free=1.93GB load=75% floor=2.66 streak=0
+2026-12-16T14:42:29Z WAIT free=2.00GB load=74% floor=2.66 streak=0
+2026-12-16T14:43:29Z WAIT free=1.73GB load=78% floor=2.66 streak=0
+2026-12-16T14:44:29Z WAIT free=2.04GB load=74% floor=2.66 streak=0
+2026-12-16T14:45:29Z WAIT free=1.95GB load=75% floor=2.66 streak=0
+2026-12-16T14:46:29Z WAIT free=1.95GB load=75% floor=2.66 streak=0
+2026-12-16T14:47:29Z WAIT free=2.56GB load=67% floor=2.66 streak=0
+2026-12-16T14:48:29Z WAIT free=2.05GB load=74% floor=2.66 streak=0
+2026-12-16T14:49:29Z WAIT free=1.85GB load=76% floor=2.66 streak=0
+2026-12-16T14:50:29Z WAIT free=1.95GB load=75% floor=2.66 streak=0
+2026-12-16T14:51:29Z WAIT free=1.69GB load=78% floor=2.66 streak=0
+2026-12-16T14:52:29Z WAIT free=2.41GB load=69% floor=2.66 streak=0
+2026-12-16T14:53:30Z WAIT free=1.85GB load=76% floor=2.66 streak=0
+2026-12-16T14:54:30Z WAIT free=2.28GB load=71% floor=2.66 streak=0
+2026-12-16T14:55:30Z WAIT free=2.18GB load=72% floor=2.66 streak=0
+2026-12-16T14:56:30Z WAIT free=2.53GB load=67% floor=2.66 streak=0
+2026-12-16T14:57:30Z WAIT free=2.05GB load=74% floor=2.66 streak=0
+NOTE 2026-12-16T14:58Z superseded: this lane queued on head 028f2b373 for 32 minutes (last read 2.05 GB against the 2.66 floor) and opened no window; main moved to de89f2420 while it waited, and that commit brings product paths (apps/... deployment step 55, #2481), so a gate measured on 028f2b373 would not be a gate on the landing tree. carry-2480-main.py --verify on this head reads lacks-main 1 with the same conclusion, which is why the queue was stopped by its owner rather than allowed to spend a window on a stale tree. 0 leg markers; the chain continues as carried11 on the re-carried head. The leg-binary pre-flight line in this log (E/F/G resolved to npm.CMD / npx.CMD) is the proof that the carried9 defect is fixed on this head.

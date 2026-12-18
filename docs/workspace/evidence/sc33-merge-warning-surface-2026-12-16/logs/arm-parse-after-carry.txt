@@ -1,0 +1,10 @@
+SC-33: the same parse census after the bundle copy was replaced by the text the live lane runs - the release side of the pair in arm-parse-census.txt
+Head 7b528db76 | worktree dirty lines 7 | 2026-12-17T19:55:32Z | Python 3.13.9 | checkout C:\Users\SAAM FF\AppData\Local\cubi-gates\sc33-ci-fix\wt.
+Ran: C:/Users/SAAM FF/Documents/cubi-ci-tools/Python313/python.exe -X utf8 check-arm-parse.py --file C:/Users/SAAM FF/AppData/Local/cubi-gates/sc33-ci-fix/wt/docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/scripts/arm-sc33.ps1 --file C:/Users/SAAM FF/AppData/Local/cubi-gates/sc33-witness-build/arm-sc33.ps1
+Everything below this line is the instrument's own stdout, copied byte for byte; exit code 0.
+
+PowerShell 5.1.17763.9623 syntax census (PSParser::Tokenize only — nothing was executed, so no lane was disturbed):
+  C:\Users\SAAM FF\AppData\Local\cubi-gates\sc33-ci-fix\wt\docs\workspace\evidence\sc33-merge-warning-surface-2026-12-16\scripts\arm-sc33.ps1  10538 B | 1066 tokens | 0 parse error(s)
+  C:\Users\SAAM FF\AppData\Local\cubi-gates\sc33-witness-build\arm-sc33.ps1                             10538 B | 1066 tokens | 0 parse error(s)
+VERDICT: ALL NAMED COPIES PARSE
+

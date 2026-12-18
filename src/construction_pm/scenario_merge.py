@@ -127,6 +127,14 @@ MERGE_SERVICE_VERSION = "scenario-merge.v1"
 OPEN_AND_SCHEDULE_SOURCE_ACTION = "open_and_schedule_source"
 DELETE_LISTED_RECORDS_ACTION = "delete_listed_records_manually"
 
+# The ids behind the merge warnings, under the same rule as the instructions above: the
+# sentence is what the journal stores, the id is what the dialog translates. A warning
+# without an id is a warning the operator can only be handed in English (DEC-008, DEC-014).
+RELATIONSHIP_REMOVAL_WARNING = "relationship_removal_needs_baseline"
+MANUAL_DELETION_WARNING = "manual_deletion_required"
+NO_PRIOR_BASELINE_WARNING = "no_prior_merge_baseline"
+SCHEDULING_FIELDS_WARNING = "scheduling_fields_updated"
+
 # The menu-state read (G57535-02 printed pp.24-25 of 61, corpus 15651-15687). Its own
 # contract version keeps a register that understands one shape from a server that answers
 # another.
@@ -468,10 +476,12 @@ class ScenarioMergeService:
                 options=options, source=source, source_scope=source_scope,
                 reflection=reflection,
             )
+            warning_pairs = self._warning_pairs(plan, baseline=baseline, dry_run=True)
             return self._response(
                 record=record, source=source, reflection=reflection, plan=plan,
                 operations=[], baseline=baseline, after_merging=after_merging,
-                warnings=self._warnings(plan, baseline=baseline, dry_run=True),
+                warnings=[text for _key, text in warning_pairs],
+                warning_keys=[key for key, _text in warning_pairs],
                 difference=difference, applied_run_id=applied_run_id,
                 marked_run_id=marked_run_id, rows=rows, dry_run=True,
             )
@@ -481,7 +491,8 @@ class ScenarioMergeService:
             source_auth=source_auth, reflection=reflection,
         )
 
-        warnings = self._warnings(plan, baseline=baseline)
+        warning_pairs = self._warning_pairs(plan, baseline=baseline)
+        warnings = [text for _key, text in warning_pairs]
         records = self._apply(
             plan,
             session_id=session_id,
@@ -495,6 +506,7 @@ class ScenarioMergeService:
             baseline=baseline,
             after_merging=after_merging,
             warnings=warnings,
+            warning_keys=[key for key, _text in warning_pairs],
             moment=moment,
         )
         return self._response(
@@ -502,6 +514,7 @@ class ScenarioMergeService:
             operations=records, baseline=baseline, after_merging=after_merging,
             warnings=warnings, difference=difference, applied_run_id=applied_run_id,
             marked_run_id=marked_run_id, rows=rows,
+            warning_keys=[key for key, _text in warning_pairs],
         )
 
     def merge_history(
@@ -1438,6 +1451,7 @@ class ScenarioMergeService:
         after_merging: str,
         warnings: list[str],
         moment: datetime,
+        warning_keys: Sequence[str] = (),
     ) -> list[dict[str, Any]]:
         """One transaction for every write, including the link status."""
 
@@ -1525,6 +1539,7 @@ class ScenarioMergeService:
                     plan, results, baseline=baseline, after_merging=after_merging,
                     applied_run_id=applied_run_id, marked_run_id=marked_run_id,
                     difference=difference, warnings=warnings,
+                    warning_keys=warning_keys,
                 )
             ),
         )
@@ -1611,6 +1626,7 @@ class ScenarioMergeService:
         marked_run_id: str,
         difference: dict[str, Any],
         warnings: list[str],
+        warning_keys: Sequence[str] = (),
     ) -> dict[str, Any]:
         return {
             "contract_version": MERGE_SERVICE_VERSION,
@@ -1648,6 +1664,7 @@ class ScenarioMergeService:
             },
             "coverage": dict(difference["result"].get("coverage") or {}),
             "warnings": list(warnings),
+            "warning_keys": list(warning_keys),
             "next_actions": self._next_actions(plan),
             "next_action_keys": self._next_action_keys(plan),
             "atomic": True,
@@ -1967,14 +1984,20 @@ class ScenarioMergeService:
             return "SCENARIO_MERGE_WRITE_DENIED"
         return "SCENARIO_MERGE_APPLY_FAILED"
 
-    def _warnings(
+    def _warning_pairs(
         self,
         plan: MergePlan,
         *,
         baseline: Mapping[str, Any],
         dry_run: bool = False,
-    ) -> list[str]:
-        notes: list[str] = []
+    ) -> list[tuple[str, str]]:
+        """(id, sentence) for every note this merge owes, in the order it says them.
+
+        One list for both halves on purpose: keys derived from a second pass over the
+        conditions could fall out of step with the sentences they label, and the pairing
+        is the only thing the dialog's fallback relies on.
+        """
+        notes: list[tuple[str, str]] = []
         # A preview that names the baseline it would capture already carries the
         # rollback the warning asks for; only an unmarked box is a real gap.
         covered = bool(baseline.get("created") or baseline.get("would_create"))
@@ -1985,33 +2008,51 @@ class ScenarioMergeService:
             # to the source afterwards", and a relationship removal is not on Help p.113's
             # protected list, so the removal is applied — the baseline is what makes it
             # reversible, and saying so is the least this service can do.
-            notes.append(
+            notes.append((
+                RELATIONSHIP_REMOVAL_WARNING,
                 f"{len(deleted)} source relationship(s) {removed} removed by this merge. "
                 "The engine cannot distinguish a reflection deletion from a source "
                 "addition made after the reflection was created (DEC-001); mark the Prior "
-                "to merging baseline to make the removal reversible."
-            )
+                "to merging baseline to make the removal reversible.",
+            ))
         if plan.manual_deletions:
-            notes.append(
+            notes.append((
+                MANUAL_DELETION_WARNING,
                 "Records listed under manual_deletion_required still exist in the source "
-                "project: a merge does not delete them (G57535-02 p.113)."
-            )
+                "project: a merge does not delete them (G57535-02 p.113).",
+            ))
         if not covered:
-            notes.append(
+            notes.append((
+                NO_PRIOR_BASELINE_WARNING,
                 "No prior-to-merge baseline is marked, so this merge would have no "
                 "rollback copy in the source project (G57535-02 p.22)."
                 if dry_run
                 else "No prior-to-merge baseline was created, so this merge has no "
-                "rollback copy in the source project (G57535-02 p.22)."
-            )
+                "rollback copy in the source project (G57535-02 p.22).",
+            ))
         if plan.scheduling_fields:
-            notes.append(
+            notes.append((
+                SCHEDULING_FIELDS_WARNING,
                 "Scheduling related date fields are not shown in the preview but "
                 + ("would be" if dry_run else "were")
                 + " updated by the merge (G57535-02 p.25): "
-                + ", ".join(plan.scheduling_fields)
-            )
+                + ", ".join(plan.scheduling_fields),
+            ))
         return notes
+
+    def _warnings(
+        self,
+        plan: MergePlan,
+        *,
+        baseline: Mapping[str, Any],
+        dry_run: bool = False,
+    ) -> list[str]:
+        """The sentences alone — what the journal stores and what an old client prints.
+
+        Kept as the public shape of the answer so a reader of the run record sees the same
+        English text the operator's own language would carry (DEC-008).
+        """
+        return [text for _key, text in self._warning_pairs(plan, baseline=baseline, dry_run=dry_run)]
 
     @staticmethod
     def _next_actions(plan: MergePlan) -> list[str]:
@@ -2062,6 +2103,7 @@ class ScenarioMergeService:
         marked_run_id: str,
         rows: Sequence[Mapping[str, Any]] = (),
         dry_run: bool = False,
+        warning_keys: Sequence[str] = (),
     ) -> dict[str, Any]:
         stored = self._scenarios.get(record.tenant_id, record.project_id)
         merge_id = operations[0]["merge_id"] if operations else ""
@@ -2121,6 +2163,7 @@ class ScenarioMergeService:
             },
             "coverage": dict(difference["result"].get("coverage") or {}),
             "warnings": warnings,
+            "warning_keys": list(warning_keys),
             "next_actions": self._next_actions(plan),
             "next_action_keys": self._next_action_keys(plan),
             # "atomic" describes the apply this response reports: a preview states what

@@ -67,6 +67,10 @@ from .ai_action_risk_tools import (
     RiskToolDependencies,
     build_risk_tools,
 )
+from .ai_action_team_tools import (
+    TeamToolDependencies,
+    build_team_tools,
+)
 from .ai_action_scenario_tools import (
     ScenarioSimulationDependencies,
     build_simulate_schedule_impact_tool,
@@ -283,6 +287,7 @@ def build_ai_action_tools(
     risks: RiskToolDependencies | None = None,
     coaching: CoachingToolDependencies | None = None,
     bids: BidToolDependencies | None = None,
+    teams: TeamToolDependencies | None = None,
 ) -> tuple[AIActionToolDefinition, ...]:
     """Build every tool whose authoritative boundary this deployment supplies.
 
@@ -624,6 +629,18 @@ def build_ai_action_tools(
         tools.extend(
             build_bid_tools(
                 dependencies=bids,
+                idempotency_store=idempotency_store,
+                transaction_manager=transaction_manager,
+            )
+        )
+    if teams is not None:
+        # The coordination tools read the Enterprise task register the project window already
+        # serves, so an assistant brief and a window edit cannot disagree about a status. Both
+        # task repositories take a connection without running a statement, which is why this
+        # surface composes on the deployed runtime where the SQLite-only registers cannot.
+        tools.extend(
+            build_team_tools(
+                dependencies=teams,
                 idempotency_store=idempotency_store,
                 transaction_manager=transaction_manager,
             )

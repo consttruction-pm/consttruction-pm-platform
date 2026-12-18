@@ -1,0 +1,12 @@
+4 tests/test_migrations_ai_action_idempotency.py
+3 tests/test_migrations_identity_account_columns.py
+3 tests/test_migrations_coaching_sessions.py
+2 tests/test_migrations_tracking_registers.py
+2 tests/test_migrations_report_organizations.py
+2 tests/test_migrations_financial_periods.py
+2 tests/test_migrations_consent_notices.py
+2 tests/test_migrations_admin_categories.py
+1 tests/test_migrations_oauth_authorization.py
+1 tests/test_migrations_global_change_registers.py
+1 tests/test_migrations_baseline_registers.py
+1 src/construction_pm/deployment/migrations.py

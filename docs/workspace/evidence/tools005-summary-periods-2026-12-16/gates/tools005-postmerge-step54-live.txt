@@ -1,0 +1,5 @@
+=== step-54 live: migrations + register against the throw-away cluster ===
+.......                                                                  [100%]
+7 passed in 24.35s
+STEP54_EXIT=0
+step54_done=0

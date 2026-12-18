@@ -1,0 +1,26 @@
+✔ the harness owns its verdict columns and says so (10.599ms)
+✔ an un-planted expectation runs the real assertion path (3.1267ms)
+✔ a plant records the condition it measured and waits for the body to finish (1.8235ms)
+✔ a plant armed without a pending slot is refused (1.5845ms)
+✔ a plant measures a red condition instead of claiming one (1.4376ms)
+✔ a plant list contradicts every named row and leaves the others alone (0.9376ms)
+✔ every scenario body in the driver is scanned, and none owns a harness field (516.9813ms)
+✔ the scan catches the defect the witness actually hit (340.328ms)
+✔ a harness field smuggled through a spread is caught too (95.7225ms)
+✔ a harness field returned bare is caught too (142.3139ms)
+✔ the driver parses, so the scan cannot silently register fewer bodies (54.6596ms)
+✔ published ledger rows are checked against the harness columns (1.7331ms)
+✔ a planted name that never fires is reported instead of counted (1.1638ms)
+✔ the harness's forced red stays distinguishable from a product red (0.6145ms)
+✔ the driver defers every forced red to the end of its own row (1.5925ms)
+✔ a plant-leg red is only a finding when the clean leg cannot explain it (0.9628ms)
+✔ coverage of a deferred plant counts rows, not measurement records (1.4973ms)
+✔ the leg readback shares these rules instead of restating them (1.9281ms)
+ℹ tests 18
+ℹ suites 0
+ℹ pass 18
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3665.3818

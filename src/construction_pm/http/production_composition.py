@@ -40,6 +40,7 @@ from construction_pm.p6_baseline_update_api import P6BaselineUpdateAPI
 from construction_pm.p6_baseline_assignment_api import P6BaselineAssignmentAPI
 from construction_pm.p6_baseline_conversion_api import P6BaselineConversionAPI
 from construction_pm.p6_baseline_capture_api import P6BaselineCaptureAPI
+from construction_pm.p6_baseline_update import BaselineCurrentActivitySource
 from construction_pm.p6_earned_value_read_model_api import P6EarnedValueReadModelAPI
 from construction_pm.p6_earned_value_period_series_api import (
     P6EarnedValuePeriodSeriesAPI,
@@ -178,6 +179,7 @@ from construction_pm.portfolio_selection_persistence import (
     SQLitePortfolioSelectionStore,
 )
 from construction_pm.summarize_persistence import SQLiteProjectSummaryStore
+from construction_pm.summarize_postgres import PostgresProjectSummaryStore
 from construction_pm.http.leveling_log_routes import LevelingLogHttpRoutes
 from construction_pm.apply_actuals_api import ApplyActualsService
 from construction_pm.apply_actuals_persistence import SQLiteApplyActualsRunStore
@@ -475,24 +477,34 @@ def _build_project_summary_store(
     *,
     activities: ActivityMasterRepository | None,
     wbs: WBSMasterRepository | None,
-) -> SQLiteProjectSummaryStore | None:
-    """Tools > Summarize's register, or ``None`` when this deployment has no SQLite.
+) -> SQLiteProjectSummaryStore | PostgresProjectSummaryStore | None:
+    """Tools > Summarize's register on either engine, or ``None`` when neither is wired.
 
     The summary rollup is stored data, so it joins the transactional connection the masters already
     use — the activity master's, because that is the one the leveling register documents, with the
     WBS master's as the fallback for a composition that wires the tree without the activity
-    repository. ``None`` is a real answer, stated the way ``_build_leveling_log_service`` states it:
-    the route then refuses a run with ``SUMMARIZE_STORE_UNAVAILABLE`` instead of showing values
-    nothing saved.
+    repository. ``None`` is a real answer for an unrecognised repository: the route then refuses a
+    run with ``SUMMARIZE_STORE_UNAVAILABLE`` instead of showing values nothing saved.
+
+    The PostgreSQL half is what retires the 503. Help's whole sentence for the command is that it
+    "saves the new summary values to the project database", and the deployment runs on PostgreSQL,
+    so the register needs a PostgreSQL twin (``summarize_postgres``); its tables arrive through
+    migration step 57 rather than through composition, exactly as the tracking-layout and
+    leveling-log registers' did, which is why only the SQLite store is ``initialize()``d here.
     """
 
-    for repository in (activities, wbs):
-        connection = getattr(repository, "connection", None)
-        if isinstance(connection, sqlite3.Connection):
-            store = SQLiteProjectSummaryStore(connection)
-            store.initialize()
-            return store
-    return None
+    backend = _register_backend(activities) or _register_backend(wbs)
+    if backend is None:
+        return None
+    engine, connection = backend
+    if engine == "sqlite":
+        store: SQLiteProjectSummaryStore | PostgresProjectSummaryStore = (
+            SQLiteProjectSummaryStore(connection)  # type: ignore[arg-type]
+        )
+        store.initialize()
+    else:
+        store = PostgresProjectSummaryStore(connection)
+    return store
 
 
 def _build_leveling_log_routes(
@@ -790,6 +802,10 @@ def build_project_lifecycle_wsgi_app(
     p6_baseline_assignment_api: P6BaselineAssignmentAPI | None = None,
     p6_baseline_conversion_api: P6BaselineConversionAPI | None = None,
     p6_baseline_capture_api: P6BaselineCaptureAPI | None = None,
+    # Summarize's Project Baseline field (ch. 11 printed p. 11) can name the live project, and the
+    # handler reads that choice through the same source Update Baselines uses. Absent composition
+    # reports baseline_read: false rather than silently rolling nothing.
+    p6_baseline_current_source: BaselineCurrentActivitySource | None = None,
     p6_earned_value_read_api: P6EarnedValueReadModelAPI | None = None,
     p6_earned_value_period_api: P6EarnedValuePeriodSeriesAPI | None = None,
     p6_cash_flow_api: P6CashFlowAPI | None = None,
@@ -1249,6 +1265,7 @@ def build_project_lifecycle_wsgi_app(
         p6_baseline_assignment_api=p6_baseline_assignment_api,
         p6_baseline_conversion_api=p6_baseline_conversion_api,
         p6_baseline_capture_api=p6_baseline_capture_api,
+        p6_baseline_current_source=p6_baseline_current_source,
         p6_earned_value_read_api=p6_earned_value_read_api,
         p6_earned_value_period_api=p6_earned_value_period_api,
         p6_cash_flow_api=p6_cash_flow_api,

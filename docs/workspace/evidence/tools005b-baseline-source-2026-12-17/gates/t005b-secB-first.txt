@@ -1,0 +1,97 @@
+.......F.....F.F.........                                                [100%]
+================================== FAILURES ===================================
+__________ test_a_run_stores_the_baseline_half_and_names_its_source ___________
+
+    def test_a_run_stores_the_baseline_half_and_names_its_source() -> None:
+        connection, store = _store()
+        try:
+            result = _run(
+                store,
+                baseline_source={"kind": BASELINE_SOURCE_BASELINE, "baseline_id": "BL-1"},
+                baseline_rows=_snapshot_rows(
+                    [
+                        ("A-DEEP", "1.1.1", "2026-01-05", "2026-01-09", "150.25", "USD"),
+                        ("A-SIB", "1.2", "2026-02-01", "2026-02-03", "49.75", "USD"),
+                    ]
+                ),
+            )
+            assert result["error"] is None
+            assert result["baseline_read"] is True
+            assert result["baseline_source_kind"] == BASELINE_SOURCE_BASELINE
+            assert result["baseline_source_id"] == "BL-1"
+            assert result["baseline_notes"] == []
+            assert result["baseline_rows_written"] == 4
+            assert [row["summarized_at"] for row in result["baseline_rollup"]] == [STAMP] * 4
+    
+            stored = store.list_baseline_rows(tenant_id=TENANT, project_id=PROJECT)
+            assert [row["wbs_id"] for row in stored] == ["1", "1.1", "1.2", "1.1.1"]
+            assert {row["source_kind"] for row in stored} == {BASELINE_SOURCE_BASELINE}
+            assert {row["source_id"] for row in stored} == {"BL-1"}
+            assert {row["summarized_at"] for row in stored} == {STAMP}
+            # Dates and money land as the canonical text the register's columns declare.
+            assert stored[0]["baseline_planned_start"] == "2026-01-05"
+            assert stored[0]["baseline_planned_finish"] == "2026-02-03"
+            assert stored[0]["baseline_budgeted_cost"] == "200.00"
+            assert stored[0]["baseline_activity_count"] == 2
+            assert stored[0]["level"] == 1
+            # The two halves of one click share one stamp, so "Last Summarized On" describes both.
+>           assert store.get_state(tenant_id=TENANT, project_id=PROJECT)["last_summarized_at"] == STAMP
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           KeyError: 'last_summarized_at'
+
+tests\test_summarize_baseline_source.py:288: KeyError
+_______________ test_a_second_run_overwrites_the_baseline_rows ________________
+
+    def test_a_second_run_overwrites_the_baseline_rows() -> None:
+        connection, store = _store()
+        try:
+            first = _run(
+                store,
+                baseline_source={"kind": BASELINE_SOURCE_BASELINE, "baseline_id": "BL-1"},
+                baseline_rows=_snapshot_rows([("A-1", "1.1", "2026-01-05", "2026-01-09", "150", "USD")]),
+            )
+            assert first["record_revision"] == 1
+            second = _run(
+                store,
+                expected_revision=first["record_revision"],
+                baseline_source={"kind": BASELINE_SOURCE_CURRENT_PROJECT},
+                baseline_rows=_snapshot_rows([("A-2", "1.1.1", "2026-03-01", "2026-03-02", "60", "USD")]),
+            )
+            stored = store.list_baseline_rows(tenant_id=TENANT, project_id=PROJECT)
+            # "Overwriting any previously calculated summary values": one revision per node, and the newer
+            # source's numbers, never the two sources side by side.
+            assert len(stored) == 4
+            assert {row["source_kind"] for row in stored} == {BASELINE_SOURCE_CURRENT_PROJECT}
+            assert {row["source_id"] for row in stored} == {None}
+>           assert [row["wbs_id"] for row in stored if row["baseline_activity_count"] == 1] == ["1", "1.1.1"]
+E           AssertionError: assert ['1', '1.1', '1.1.1'] == ['1', '1.1.1']
+E             
+E             At index 1 diff: '1.1' != '1.1.1'
+E             Left contains one more item: '1.1.1'
+E             Use -v to get more diff
+
+tests\test_summarize_baseline_source.py:436: AssertionError
+__________ test_a_source_that_does_not_name_one_real_slot_is_refused __________
+
+    def test_a_source_that_does_not_name_one_real_slot_is_refused() -> None:
+        """A half-named source is a caller that misread the slot, so nothing is rolled or stored."""
+    
+        connection, store = _store()
+        try:
+            for source in (
+                {"kind": BASELINE_SOURCE_BASELINE},
+                {"kind": BASELINE_SOURCE_CURRENT_PROJECT, "baseline_id": "BL-1"},
+                {"kind": "SNAPSHOT", "baseline_id": "BL-1"},
+                {"baseline_id": "BL-1"},
+                "BL-1",
+            ):
+>               with pytest.raises(ValueError, match="SUMMARIZE_BASELINE_SOURCE_INVALID"):
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E               Failed: DID NOT RAISE ValueError
+
+tests\test_summarize_baseline_source.py:484: Failed
+=========================== short test summary info ===========================
+FAILED tests/test_summarize_baseline_source.py::test_a_run_stores_the_baseline_half_and_names_its_source
+FAILED tests/test_summarize_baseline_source.py::test_a_second_run_overwrites_the_baseline_rows
+FAILED tests/test_summarize_baseline_source.py::test_a_source_that_does_not_name_one_real_slot_is_refused
+3 failed, 22 passed in 8.06s

@@ -10,14 +10,21 @@
 import type { ApiTransport, ProjectContext } from "./client.js";
 import {
   assignBaselineRole,
+  baselineAssignInput,
   loadBaselineRoleHistory,
   loadBaselineSummary,
   previewBaselineUpdate,
   applyBaselineUpdate,
+  BASELINE_CURRENT_PROJECT_VALUE,
+  BASELINE_CURRENT_SOURCE_ROLES,
   BASELINE_ROLES,
+  BASELINE_SOURCE_LABELS,
+  baselineSlotName,
+  baselineSlotSubject,
   type BaselineRole,
   type BaselineSummary,
   type BaselineRoleHistory,
+  type BaselineRoleHistoryEntry,
   type BaselineUpdatePreview,
   type BaselineUpdateApplyResult,
   type BaselineRoleAssignment,
@@ -128,8 +135,23 @@ export function renderBaselineAssignDialog(
     return t(locale, pair[0], pair[1]);
   };
   const assignment = summary?.roles[role] ?? null;
+  const say = (pair: { en: string; fa: string }): string => t(locale, pair.en, pair.fa);
+  // The live-project slot has no snapshot id to print, so the warning names the choice once instead of
+  // stacking the register's em dash in front of it; a snapshot is named id first, exactly as the
+  // summary table names it.
+  const slotPhrase = assignment
+    ? assignment.sourceKind === "CURRENT_PROJECT"
+      ? say(BASELINE_SOURCE_LABELS.CURRENT_PROJECT)
+      : `${say(baselineSlotSubject(assignment))} — ${say(baselineSlotName(assignment))}`
+    : "";
   const replaceWarning = assignment
-    ? `<p class="cp-baseline-warning" role="alert">${esc(t(locale, `This will replace the current ${roleLabel(role)}: ${assignment.baselineId} — ${assignment.name}`, `این جایگزین ${roleLabel(role)} فعلی خواهد شد: ${assignment.baselineId} — ${assignment.name}`))}</p>`
+    ? `<p class="cp-baseline-warning" role="alert">${esc(t(locale, `This will replace the current ${roleLabel(role)}: ${slotPhrase}`, `این جایگزین ${roleLabel(role)} فعلی خواهد شد: ${slotPhrase}`))}</p>`
+    : "";
+  // Ch. 11 printed p. 11 of 31 offers the Project Baseline field two answers; the comparison roles
+  // only ever take a stored baseline, so the second choice appears on the slot that documents it.
+  const offersCurrentProject = BASELINE_CURRENT_SOURCE_ROLES.includes(role);
+  const currentProjectOption = offersCurrentProject
+    ? `<option value="${esc(BASELINE_CURRENT_PROJECT_VALUE)}" ${BASELINE_CURRENT_PROJECT_VALUE === state.selectedBaselineId ? "selected" : ""}>${esc(say(BASELINE_SOURCE_LABELS.CURRENT_PROJECT))}</option>`
     : "";
   const baselineOptions = baselines
     .map((b) => `<option value="${esc(b.baselineId)}" ${b.baselineId === state.selectedBaselineId ? "selected" : ""}>${esc(`${b.baselineId} — ${b.name}`)}</option>`)
@@ -141,7 +163,9 @@ export function renderBaselineAssignDialog(
     ? `<p class="cp-baseline-success" role="status">${esc(t(locale, "Baseline assigned successfully.", "مبنا با موفقیت انتساب یافت."))}</p>`
     : "";
   const title = t(locale, `Assign ${roleLabel(role)}`, `انتساب ${roleLabel(role)}`);
-  const selectLabel = t(locale, "Select baseline", "انتخاب مبنا");
+  const selectLabel = offersCurrentProject
+    ? t(locale, "Select baseline, or the current project", "مبنا را انتخاب کنید، یا پروژهٔ فعلی را")
+    : t(locale, "Select baseline", "انتخاب مبنا");
   const assignLabel = t(locale, "Assign", "انتساب");
   const cancelLabel = t(locale, "Cancel", "انصراف");
   const closeLabel = t(locale, "Close", "بستن");
@@ -153,6 +177,7 @@ export function renderBaselineAssignDialog(
       <select data-baseline-assign-select ${state.busy ? "disabled" : ""}>
         <option value="">${esc(t(locale, "Select baseline…", "انتخاب مبنا…"))}</option>
         ${baselineOptions}
+        ${currentProjectOption}
       </select>
     </label>
     ${errorBlock}
@@ -282,11 +307,28 @@ export function renderBaselineHistoryDialog(
     if (state.history.history.length === 0) {
       historyContent = `<p class="cp-baseline-empty">${esc(t(locale, "No assignment history for this role.", "هیچ تاریخچه انتسابی برای این نقش وجود ندارد."))}</p>`;
     } else {
+      const say = (pair: { en: string; fa: string }): string => t(locale, pair.en, pair.fa);
+      // The history row states the slot it wrote, and the register stores no verb
+      // (`P6BaselineRoleAssignment.to_payload`): what the answer can say is whether anything was
+      // there before, which is the difference Help draws between assigning and replacing.
+      const subjectOf = (entry: BaselineRoleHistoryEntry): string =>
+        entry.sourceKind === "CURRENT_PROJECT"
+          ? say(BASELINE_SOURCE_LABELS.CURRENT_PROJECT)
+          : entry.baselineId ?? "—";
+      const previousOf = (entry: BaselineRoleHistoryEntry): string =>
+        entry.previousSourceKind === "CURRENT_PROJECT"
+          ? say(BASELINE_SOURCE_LABELS.CURRENT_PROJECT)
+          : entry.previousBaselineId ?? "—";
+      const actionOf = (entry: BaselineRoleHistoryEntry): string =>
+        entry.action ??
+        (entry.previousBaselineId === null && entry.previousSourceKind === null
+          ? t(locale, "Assigned", "انتساب")
+          : t(locale, "Reassigned", "جایگزینی مبنا"));
       const rows = state.history.history
         .map((entry) => `<tr>
-          <td>${esc(entry.baselineId)}</td>
-          <td>${esc(entry.action)}</td>
-          <td>${esc(entry.previousBaselineId ?? "—")}</td>
+          <td>${esc(subjectOf(entry))}</td>
+          <td>${esc(actionOf(entry))}</td>
+          <td>${esc(previousOf(entry))}</td>
           <td>${esc(entry.assignedBy)}</td>
           <td>${esc(entry.assignedAt)}</td>
         </tr>`)
@@ -332,12 +374,13 @@ export async function handleBaselineAssignAction(
     const existing = summary.roles[state.role];
     const replace = existing !== null;
     const next: BaselineAssignDialogState = { ...state, busy: true, error: null, success: false };
-    const result = await assignBaselineRole(transport, context, {
-      role: state.role,
-      baselineId,
-      expectedRevision,
-      replace,
-    });
+    // The sentinel is the field's second answer, so it becomes a source kind here instead of a
+    // baseline id; every other value is the snapshot the operator named.
+    const result = await assignBaselineRole(
+      transport,
+      context,
+      baselineAssignInput(state.role, baselineId, expectedRevision, replace)
+    );
     if (!result.ok) {
       return { ...next, busy: false, error: result.error.code };
     }

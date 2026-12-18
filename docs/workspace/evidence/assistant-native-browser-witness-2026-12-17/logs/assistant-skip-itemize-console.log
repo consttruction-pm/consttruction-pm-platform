@@ -1,0 +1,39 @@
+rs_chunks=00 01 02 03 04 05 06 07 08 09 at=2026-12-17T17:04:21Z
+skip_capable=14 of 91
+  grant=rs-00 FREE_GB=2.37 foreign_pytest=0 2026-12-17T17:04:25Z
+rs_chunk=00_subset_exit=0 subset_skips=48 gate_skips=48 files=14
+skip_capable=71 of 91
+  grant=rs-01 FREE_GB=2.05 foreign_pytest=0 2026-12-17T17:04:51Z
+rs_chunk=01_subset_exit=0 subset_skips=188 gate_skips=188 files=71
+skip_capable=16 of 91
+  grant=rs-02 FREE_GB=1.59 foreign_pytest=0 2026-12-17T17:06:57Z
+rs_chunk=02_subset_exit=0 subset_skips=65 gate_skips=65 files=16
+skip_capable=2 of 91
+  grant=rs-03 FREE_GB=2.21 foreign_pytest=0 2026-12-17T17:08:36Z
+rs_chunk=03_subset_exit=0 subset_skips=12 gate_skips=12 files=2
+skip_capable=3 of 91
+  grant=rs-04 FREE_GB=1.78 foreign_pytest=0 2026-12-17T17:09:22Z
+rs_chunk=04_subset_exit=0 subset_skips=20 gate_skips=20 files=3
+skip_capable=3 of 91
+  wait=rs-05 FREE_GB=1.46 foreign_pytest=0 round=1 2026-12-17T17:10:06Z
+  grant=rs-05 FREE_GB=1.64 foreign_pytest=0 2026-12-17T17:10:53Z
+rs_chunk=05_subset_exit=0 subset_skips=2 gate_skips=2 files=3
+skip_capable=7 of 91
+  grant=rs-06 FREE_GB=2.24 foreign_pytest=0 2026-12-17T17:11:39Z
+rs_chunk=06_subset_exit=0 subset_skips=11 gate_skips=11 files=7
+skip_capable=10 of 91
+  grant=rs-07 FREE_GB=1.93 foreign_pytest=0 2026-12-17T17:13:29Z
+rs_chunk=07_subset_exit=0 subset_skips=34 gate_skips=34 files=10
+skip_capable=2 of 91
+  wait=rs-08 FREE_GB=1.45 foreign_pytest=0 round=1 2026-12-17T17:15:06Z
+  grant=rs-08 FREE_GB=2.08 foreign_pytest=0 2026-12-17T17:16:02Z
+rs_chunk=08_subset_exit=0 subset_skips=1 gate_skips=1 files=2
+skip_capable=7 of 82
+  wait=rs-09 FREE_GB=1.21 foreign_pytest=0 round=1 2026-12-17T17:17:34Z
+  wait=rs-09 FREE_GB=1.38 foreign_pytest=0 round=2 2026-12-17T17:18:28Z
+  wait=rs-09 FREE_GB=1.18 foreign_pytest=0 round=3 2026-12-17T17:19:17Z
+  wait=rs-09 FREE_GB=1.46 foreign_pytest=0 round=4 2026-12-17T17:20:14Z
+  grant=rs-09 FREE_GB=1.63 foreign_pytest=0 2026-12-17T17:21:13Z
+rs_chunk=09_subset_exit=0 subset_skips=20 gate_skips=20 files=7
+ITEMIZE_exit=66 out=suite/skip-itemization.txt
+SKIP_SCRIPT_exit=66

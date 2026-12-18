@@ -21,6 +21,11 @@
  * reflection it guards. The service half is pinned in tests/test_scenario_merge.py;
  * this is the transport and the read model agreeing with it.
  *
+ * S15 witnesses the warning surface of the same dialog (SC-33): the answer the page's own preview
+ * call receives carries (sentence, id) pairs, and the block under the grid has to show every one of
+ * them — as served in English, and localized from the id in Persian, with the count, the tense and
+ * the field list the service alone knows still inside the line.
+ *
  * S7 needs a row the register classifies as Shared, and the preview seeds no such
  * build (its reference bundle projects stay personal), so the probe stages one
  * into its own temporary database through e2e/stage-shared-reference.py — the
@@ -31,9 +36,14 @@
  * Usage:
  *   node e2e/projects-scenario-e2e.mjs            # starts its own runtime
  *   CUBI_PREVIEW_URL=http://127.0.0.1:4174 node e2e/projects-scenario-e2e.mjs
+ *
+ * The bundle is written for `docs/qa/tools/v26-help-parity-audit/ci-witness-verdict.mjs`, the repo's own
+ * witness gate, so a run in `.github/workflows/scenario-browser-witness.yml` is judged on its artifact
+ * rather than on its exit code: `status`, `passed`, `failed`, `gitHead` and `testedCodeSha` are derived
+ * from the records at write time, and a leg that had no surface to witness stays a non-pass.
  */
 
-import { spawnSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -41,9 +51,43 @@ import { fileURLToPath } from "node:url";
 import { Page, launchChrome, waitForHttp, artifactsDir, gitHead, startManagedRuntime, pinWorkspaceLanguage } from "./preview-e2e.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
+const repoRoot = join(here, "..", "..", "..");
+
+// Same convention as the other browser witnesses: the commit whose code was served, from the environment
+// when a runner knows it and from git otherwise. Kept apart from `gitHead` so a run that checked a merge
+// ref out can still say which tree painted the answer.
+const testedCodeSha = process.env.CUBI_TESTED_CODE_SHA || gitHead();
+
+/**
+ * `apps/web` as git saw it when the browser started. The bundle is built from that tree, so a dirty worktree
+ * means no commit can be credited with what the page showed; read before this probe writes its own evidence.
+ *
+ * One path is separated rather than ignored: a runner that installs with `npm install` can rewrite the tracked
+ * apps/web/package-lock.json before the browser starts, and that churn says nothing about the tested code. It
+ * is reported under its own key (`appsWebLockfileChurn`) so the bundle shows what was set aside; any other
+ * dirty path still counts against the witness.
+ */
+function appsWebWorktreeStatus() {
+  let lines;
+  try {
+    lines = execFileSync("git", ["status", "--porcelain", "--", "apps/web"], { cwd: repoRoot })
+      .toString()
+      .split(/\r?\n/)
+      .filter(Boolean);
+  } catch {
+    return { product: ["GIT_STATUS_FAILED"], lockfile: [] };
+  }
+  const isLockfile = (line) => line.slice(3).trim() === "apps/web/package-lock.json";
+  return { product: lines.filter((line) => !isLockfile(line)), lockfile: lines.filter(isLockfile) };
+}
+let appsWebStatusAtCapture = [];
+let appsWebLockfileChurn = [];
+// Set once a bundle exists on disk, so the failure path below does not overwrite a real run's artifact
+// with a harness-error shell.
+let bundleWritten = false;
 
 const baseUrl = process.env.CUBI_PREVIEW_URL || null;
-const outDir = join(artifactsDir, "projects-scenario");
+const outDir = join(artifactsDir, "projects-scenario-e2e");
 const evidenceDir = join(artifactsDir, "..", "..", "..", "..", "docs", "workspace", "evidence", "scenario-register-mount-2026-12-08");
 mkdirSync(outDir, { recursive: true });
 mkdirSync(evidenceDir, { recursive: true });
@@ -131,7 +175,7 @@ const menuState = `(() => {
 })()`;
 
 async function capture(page, name, dir = evidenceDir) {
-  const file = `projects-scenario/${name}.png`;
+  const file = `projects-scenario-e2e/${name}.png`;
   await page.screenshot(file);
   mkdirSync(dir, { recursive: true });
   copyFileSync(join(artifactsDir, file), join(dir, `${name}.png`));
@@ -305,6 +349,68 @@ async function mergeCaptureState(page) {
     length: Array.isArray(window.__sch18Merge) ? window.__sch18Merge.length : -1,
     patched: String(window.fetch).includes("__sch18Merge"),
   }))()`);
+}
+
+/**
+ * Captures the dialog's own merge-preview answer (SC-33).
+ *
+ * Separate from `__sch18Merge` on purpose: S5 and S16 select the apply answer from that array, and a
+ * preview row pushed into it would sit one click away of their `.pop()`. The wrapper is cumulative
+ * and the URL is kept, so a leg can select its own reflection's newest preview.
+ */
+async function installPreviewCapture(page) {
+  const installed = await page.evaluate(`(() => {
+    if (window.__sch33Preview) return String(window.fetch).includes("__sch33Preview");
+    const native = window.fetch;
+    window.__sch33Preview = [];
+    window.fetch = async (...args) => {
+      const response = await native.apply(window, args);
+      const first = args[0];
+      const url = typeof first === "string" ? first : ((first && (first.url || first.href)) || "");
+      const method = ((args[1] && args[1].method) || (first && first.method) || "GET").toUpperCase();
+      if (method === "POST" && /\\/scenario\\/merge\\/preview$/.test(url)) {
+        let body = null;
+        try { body = await response.clone().json(); } catch { body = null; }
+        window.__sch33Preview.push({ at: new Date().toISOString(), url, status: response.status, body });
+      }
+      return response;
+    };
+    return String(window.fetch).includes("__sch33Preview");
+  })()`);
+  assert(installed, "the preview capture is not the fetch the page now calls");
+}
+
+/** How many preview answers the page has received for this reflection so far. */
+async function previewRowCount(page, projectId) {
+  const rows = await page.evaluate(`(() => (window.__sch33Preview || []).slice())()`);
+  return rows.filter((row) => decodeURIComponent(String(row.url ?? "")).includes(projectId)).length;
+}
+
+/**
+ * The newest preview answer the page itself received, with the capture state on failure.
+ *
+ * `atLeast` is what makes this a wait rather than a snapshot: the dialog reports itself open before the
+ * preview round-trip lands, and a leg that read the array immediately would either find nothing or, worse,
+ * find the *previous* opening's answer and call it the current one. A caller therefore notes the count
+ * before it opens the dialog and asks for one more row than it saw.
+ */
+async function lastPreviewAnswer(page, projectId, atLeast = 1) {
+  let mine = [];
+  for (let attempt = 0; attempt < 40; attempt += 1) {
+    const rows = await page.evaluate(`(() => (window.__sch33Preview || []).slice())()`);
+    mine = rows.filter((row) => decodeURIComponent(String(row.url ?? "")).includes(projectId));
+    if (mine.length >= atLeast) break;
+    await sleep(250);
+  }
+  const last = mine[mine.length - 1] ?? null;
+  if (!last) {
+    const patched = await page.evaluate(`(() => String(window.fetch).includes("__sch33Preview"))()`);
+    assert(false, `no captured preview answer for ${projectId} after ${atLeast} row(s): ${JSON.stringify({
+      total: mine.length, urls: mine.map((row) => row.url), patched,
+    })}`);
+  }
+  assert(last.status === 200 && last.body, `the captured preview for ${projectId} answered ${last.status}: ${JSON.stringify(last.body)?.slice(0, 300)}`);
+  return last.body;
 }
 
 /**
@@ -602,6 +708,17 @@ const dialogState = `(() => {
       text: form.querySelector("[data-scenario-merge]")?.textContent?.trim() ?? null,
     },
     notice: (form.querySelector("[data-scenario-notice]")?.textContent || "").trim(),
+    // SC-33: the warning block has to be counted against the served answer, so the probe reads the
+    // rendered lines *and* the id each item carries. An item without an id is a line the interface
+    // could not have localized, which is exactly the distinction the witness is about.
+    warnings: {
+      present: Boolean(dialog.querySelector("[data-scenario-warnings]")),
+      label: dialog.querySelector("[data-scenario-warnings]")?.getAttribute("aria-label") ?? null,
+      lines: [...(dialog.querySelectorAll("[data-scenario-warnings] [data-scenario-warning]") ?? [])].map((item) => ({
+        id: item.dataset.scenarioWarning ?? null,
+        text: (item.textContent || "").trim(),
+      })),
+    },
   };
 })()`;
 
@@ -686,6 +803,9 @@ async function main() {
   let threw = null;
   let report = null;
   try {
+    const worktree = appsWebWorktreeStatus();
+    appsWebStatusAtCapture = worktree.product;
+    appsWebLockfileChurn = worktree.lockfile;
     if (url) {
       await waitForHttp(`${url}/preview/health`, 30000);
     } else {
@@ -718,6 +838,9 @@ async function main() {
       contract: "cubi-scenario-register-mount.v7",
       baseUrl: url,
       gitHead: gitHead(),
+      testedCodeSha,
+      appsWebStatusAtCapture,
+      appsWebLockfileChurn,
       capturedAt: new Date().toISOString(),
       // v2 adds S7's staged shared reference fixture: the project row and its
       // cubi_reference_project registry row are written into this runtime's own
@@ -1765,7 +1888,10 @@ async function main() {
         return {
           status: response.status,
           rows: (payload.grid ?? []).map(pick),
-          manual: (payload.manual_deletion_required ?? []).map((item) => ({ entity_id: item.entity_id, reason: item.reason ?? "" })),
+          manual: (payload.manual_deletion_required ?? []).map((item) => ({
+            entity_id: item.entity_id, domain: item.domain ?? "", title: item.title ?? "",
+            activity_id: item.activity_id ?? "", reason: item.reason ?? "",
+          })),
           planned: (payload.planned_operations ?? []).map((op) => op.kind + ":" + (op.entity_id ?? "")),
         };
       })()`, { awaitPromise: true });
@@ -1828,7 +1954,9 @@ async function main() {
           title: node.getAttribute("title") ?? "",
         }));
         const notes = [...dialog.querySelectorAll("[data-scenario-manual-deletion]")].map((node) => node.textContent.trim());
-        return { marks, notes };
+        const heading = dialog.querySelector("[data-scenario-manual-deletion-count]")?.textContent?.trim() ?? "";
+        const records = [...dialog.querySelectorAll("[data-scenario-manual-deletion-list] li[data-scenario-manual-deletion-record]")].map((node) => node.textContent.trim());
+        return { marks, notes, heading, records };
       })()`);
       const refusedMark = surfaced.marks.find((mark) => /Project Issues/.test(mark.title));
       assert(refusedMark, `the refused row must carry the sheet's list of kinds as its own explanation: ${JSON.stringify(surfaced.marks)}`);
@@ -1837,6 +1965,39 @@ async function main() {
       for (const kind of ["Activities", "Resource Assignments", "WBS elements", "Work Products and Documents", "Project Expenses", "Project Issues"]) {
         assert(surfaced.notes[0].includes(kind), `the notice loses the listed kind ${kind}: ${surfaced.notes[0]}`);
       }
+      // The sentence promises "the listed records". Everything under here checks the promise against
+      // the same preview's own payload: that a list exists on screen, that it holds exactly the
+      // records the plan refused, and that each one is findable by the reference an operator has to
+      // type into P6. This is the half no payload assertion can prove, because the defect was a
+      // parsed field no surface read.
+      assert(surfaced.records.length === preview.manual.length,
+        `the dialog lists exactly the records the plan refused: ${JSON.stringify({ list: surfaced.records, plan: preview.manual })}`);
+      const refs = surfaced.records.map((text) => text.match(/\(([^()]+)\)\s*$/)?.[1] ?? "");
+      const wanted = preview.manual.map((item) => (item.activity_id && item.activity_id !== item.entity_id ? item.activity_id : item.entity_id));
+      assert(refs.every((ref) => ref !== ""), `every record line carries a reference: ${JSON.stringify(surfaced.records)}`);
+      assert(new Set(refs).size === refs.length, `one record is listed once: ${JSON.stringify(refs)}`);
+      assert(wanted.every((ref) => refs.includes(ref)) && refs.every((ref) => wanted.includes(ref)),
+        `the on-screen references are the refused records, neither more nor fewer: ${JSON.stringify({ refs, wanted })}`);
+      const activityLine = surfaced.records[refs.indexOf(removed.activityId)];
+      assert(activityLine, `the deleted activity has to be listed by its activity id: ${JSON.stringify(surfaced.records)}`);
+      assert(/^Activities\b/.test(activityLine), `the record is named by its kind, not only by its id: ${activityLine}`);
+      if (removed.activityName) {
+        assert(activityLine.includes(removed.activityName), `the record keeps the name the source shows: ${activityLine}`);
+      }
+      // The heading counts its list the way the authority spells it: one record is named by the singular
+      // demonstrative and carries no digit, more than one is named by the numeral itself. Demanding a digit in
+      // the one-record case is what this leg got wrong on its first page run — the product said "this record"
+      // and was right — so both shapes are pinned here, digit-forbidden in one direction and required in the other.
+      const headingDigits = surfaced.heading.match(/\d+/);
+      if (surfaced.records.length === 1) {
+        assert(/this record\b/.test(surfaced.heading) && !headingDigits && !/\brecords\b/.test(surfaced.heading),
+          `one refused record is named in the singular, with no digit and no plural: ${JSON.stringify({ heading: surfaced.heading, records: surfaced.records })}`);
+      } else {
+        assert(headingDigits && Number(headingDigits[0]) === surfaced.records.length && /\brecords\b/.test(surfaced.heading),
+          `the heading's numeral is the length of the list it introduces: ${JSON.stringify({ heading: surfaced.heading, records: surfaced.records })}`);
+      }
+      assert(surfaced.records.length === 1 ? /\brecord\b(?!s)/.test(surfaced.heading) : /\brecords\b/.test(surfaced.heading),
+        `the heading agrees with the list in number: ${JSON.stringify(surfaced.heading)}`);
       assert(surfaced.marks.filter((mark) => /by hand/i.test(mark.title)).length
         === preview.rows.filter((row) => !row.will_apply && /deleted from the source by hand/i.test(row.not_applied_reason)).length,
         `every refused row's sentence has to reach the screen once: ${JSON.stringify({ marks: surfaced.marks, rows: preview.rows.filter((row) => !row.will_apply) })}`);
@@ -1880,6 +2041,8 @@ async function main() {
         activityRow: missingActivity,
         relationshipRow: missingRelationship,
         manualDeletionRequired: preview.manual,
+        manualDeletionHeading: surfaced.heading,
+        manualDeletionList: surfaced.records,
         source: witness,
       };
     });
@@ -2268,6 +2431,99 @@ async function main() {
         reportContract: surface.contract,
       };
     });
+    // SC-33: the notes the merge service decides it owes must reach the operator, one line each, in
+    // the language of the screen. The served pairing is read off the wire from the dialog's own
+    // preview call, so every claim below compares the rendered block with the answer that produced
+    // it — not with a copy of the wording kept inside this probe.
+    const WARNING_FA_MARKERS = {
+      relationship_removal_needs_baseline: ["رابطه از پروژهٔ مبدأ", "DEC-001"],
+      manual_deletion_required: ["G57535-02 ص ۱۱۳", "حذف نمی‌کند"],
+      no_prior_merge_baseline: ["G57535-02 ص ۲۲", "علامت نخورده"],
+      scheduling_fields_updated: ["G57535-02 ص ۲۵"],
+    };
+    await scenario("S15", "the merge dialog shows the served warnings, one line each, in the language of the screen", async () => {
+      const reflectionId = s13?.reflectionId ?? null;
+      assert(reflectionId, "S13 must leave a reflection for the warning surface to be witnessed on");
+      await installPreviewCapture(page);
+
+      // English half: the block is the served sentences, in the served order, and nothing of the
+      // pairing is invented by the interface.
+      const seenEnglish = await previewRowCount(page, reflectionId);
+      const english = await openMergeDialog(page, reflectionId);
+      const enAnswer = await lastPreviewAnswer(page, reflectionId, seenEnglish + 1);
+      const enWarnings = Array.isArray(enAnswer.warnings) ? enAnswer.warnings : null;
+      const enKeys = Array.isArray(enAnswer.warning_keys) ? enAnswer.warning_keys : null;
+      assert(enWarnings && enKeys, `the served preview carries no warning pairing: ${JSON.stringify({ warnings: enAnswer?.warnings, warning_keys: enAnswer?.warning_keys })}`);
+      assert(enKeys.length === enWarnings.length, `the service sent ${enWarnings.length} sentences with ${enKeys.length} ids: ${JSON.stringify(enKeys)}`);
+      // The dialog's preview request is the register's empty one, so the prior-to-merging box is
+      // untouched and the rollback note is owed: "Mark the Create a copy of the source project as a
+      // baseline if you would like to create a baseline in the source project" (corpus 15534-15536,
+      // sheet footer `Page 22 of 61` at 15554). A leg that compared two empty lists would pass
+      // without ever showing a warning, so the run has to carry at least one.
+      assert(enWarnings.length >= 1, `the default preview answered with no warning at all: ${JSON.stringify(enAnswer.baseline)}`);
+      assert(english.warnings.present === true, "the dialog renders no warning block although the answer carries warnings");
+      assert(english.warnings.label === "Warnings", `the block's accessible name is ${JSON.stringify(english.warnings.label)}`);
+      assert(JSON.stringify(english.warnings.lines.map((line) => line.text)) === JSON.stringify(enWarnings),
+        `the rendered English lines are not the served sentences:\n  served:  ${JSON.stringify(enWarnings)}\n  painted: ${JSON.stringify(english.warnings.lines.map((line) => line.text))}`);
+      assert(JSON.stringify(english.warnings.lines.map((line) => line.id)) === JSON.stringify(enKeys),
+        `the items do not carry the ids the answer paired with them: served ${JSON.stringify(enKeys)}, painted ${JSON.stringify(english.warnings.lines.map((line) => line.id))}`);
+      await capture(page, "s15-warnings-in-english");
+      await page.evaluate(`(() => { document.querySelector('[data-scenario-merge-dialog] [data-scenario-cancel]')?.click(); return true; })()`);
+      await sleep(400);
+
+      // Persian half: the same ids on the same answer, localized from the id (DEC-008) rather than
+      // pasted from the journalled English, with the dynamic parts the sentence alone knows.
+      const pinned = await pinWorkspaceLanguage(page, "fa");
+      assert(pinned.lang === "fa", `the workspace did not settle on fa: ${JSON.stringify(pinned)}`);
+      // The patch lives on the page's own window, and a locale switch is a re-render rather than a
+      // navigation — but the capture is installed defensively, because a leg that silently lost its
+      // wrapper would read the *English* row again and report it as the Persian one.
+      await installPreviewCapture(page);
+      const seenPersian = await previewRowCount(page, reflectionId);
+      const persian = await openMergeDialog(page, reflectionId);
+      const faAnswer = await lastPreviewAnswer(page, reflectionId, seenPersian + 1);
+      assert(Array.isArray(faAnswer.warning_keys) && faAnswer.warning_keys.length === faAnswer.warnings.length,
+        `the fa preview answer lost the pairing: ${JSON.stringify({ warnings: faAnswer?.warnings, warning_keys: faAnswer?.warning_keys })}`);
+      assert(faAnswer.warnings.length >= 1, "the fa preview answered with no warning at all");
+      assert(persian.warnings.lines.length === faAnswer.warnings.length,
+        `the Persian screen shows ${persian.warnings.lines.length} of ${faAnswer.warnings.length} served warnings`);
+      assert(JSON.stringify(persian.warnings.lines.map((line) => line.id)) === JSON.stringify(faAnswer.warning_keys),
+        `the fa items carry different ids than the answer paired: served ${JSON.stringify(faAnswer.warning_keys)}, painted ${JSON.stringify(persian.warnings.lines.map((line) => line.id))}`);
+      assert(persian.warnings.label === "هشدارها", `the fa block's accessible name is ${JSON.stringify(persian.warnings.label)}`);
+      persian.warnings.lines.forEach((line, index) => {
+        const served = faAnswer.warnings[index];
+        const markers = WARNING_FA_MARKERS[line.id];
+        if (!markers) {
+          // An id this probe has not caught up with must still be readable, so the served sentence
+          // is what the item has to carry — the same fallback the dialog documents.
+          assert(line.text === served, `an unknown warning id was neither kept nor labelled: ${JSON.stringify(line)}`);
+          return;
+        }
+        assert(/[؀-ۿ]/.test(line.text), `the ${line.id} item is not rendered in Persian: ${line.text}`);
+        assert(markers.every((marker) => line.text.includes(marker)),
+          `the fa sentence for ${line.id} drops ${JSON.stringify(markers)}: ${line.text}`);
+        assert(line.text !== served,
+          `the fa screen pasted the served English sentence for ${line.id} instead of localizing the id: ${line.text}`);
+        // Whatever the sentence interpolates stays: a count, a field list, a project-shaped string.
+        const count = /^(\d+)/.exec(served)?.[1];
+        if (count) assert(line.text.startsWith(count), `the fa sentence lost the count ${count}: ${line.text}`);
+        const fields = /\): (.+)$/.exec(served)?.[1];
+        if (fields) assert(line.text.includes(fields), `the fa sentence lost the field list ${fields}: ${line.text}`);
+      });
+      await capture(page, "s15-warnings-in-persian");
+      await page.evaluate(`(() => { document.querySelector('[data-scenario-merge-dialog] [data-scenario-cancel]')?.click(); return true; })()`);
+      await pinWorkspaceLanguage(page, "en");
+
+      return {
+        reflectionId,
+        englishIds: enKeys,
+        englishLines: enWarnings.length,
+        persianIds: faAnswer.warning_keys,
+        persianLines: persian.warnings.lines.map((line) => line.text),
+        persianLabel: persian.warnings.label,
+      };
+    });
+
     await scenario("S6", "a reference-bundle row that stays personal still offers Create Reflection", async () => {
       await page.evaluate(`(() => {
         const dialog = document.querySelector("[data-scenario-merge-dialog]");
@@ -2542,25 +2798,81 @@ async function main() {
     throw error;
   } finally {
     if (report) {
-      writeFileSync(join(outDir, "projects-scenario-evidence.json"), JSON.stringify(report, null, 2));
+      // The verdict fields are computed from the records at write time. A summary typed beside the
+      // scenario list is the one number in a bundle that can be wrong while every row in it is right,
+      // and `failed` counts every non-pass record on purpose: a leg that found no surface to witness
+      // is a skip, and a skip must not read as green to the gate.
+      const expected = apiFailures.filter((entry) => entry.expected);
+      const unexpected = apiFailures.filter((entry) => !entry.expected);
+      report.passed = scenarios.filter((entry) => entry.status === "pass").length;
+      report.failed = scenarios.filter((entry) => entry.status !== "pass").length;
+      report.skipped = scenarios.filter((entry) => entry.status === "skipped").length;
+      // The journey asserts deliberate refusals (S7's 403, S9's 409), and those rows stay in the
+      // bundle under their own key rather than being dropped: splitting them from a real regression is
+      // what lets an empty `apiFailures` mean "nothing unexpected answered 4xx/5xx".
+      report.expectedApiFailures = expected;
+      report.apiFailures = unexpected;
+      const clean = appsWebStatusAtCapture.length === 0 && exceptions.length === 0 && consoleErrors.length === 0;
+      report.status = !threw && clean && unexpected.length === 0 && scenarios.length > 0 && report.failed === 0
+        ? "passed"
+        : "failed";
+      const json = JSON.stringify(report, null, 2);
+      writeFileSync(join(outDir, "projects-scenario-evidence.json"), json);
       copyFileSync(join(outDir, "projects-scenario-evidence.json"), join(evidenceDir, "projects-scenario-evidence.json"));
       log(`\nEvidence: ${evidenceDir}`);
+      log(`status ${report.status} pass ${report.passed} nonpass ${report.failed} skipped ${report.skipped} `
+        + `exceptions ${exceptions.length} consoleErrors ${consoleErrors.length} `
+        + `apiFailures ${unexpected.length} expected ${expected.length} dirty ${appsWebStatusAtCapture.length}`);
+      bundleWritten = true;
     }
     if (managed) managed.stop();
   }
   if (threw) throw threw;
+  // Resolving is not the same as being green: a run can finish every leg and still carry a page
+  // exception or a skip, and those are recorded in the bundle's summary. Exit on the summary.
+  return report?.status ?? "harness-error";
 }
 
 main().then(
-  () => {
-    log("\nALL SCENARIOS PASSED");
-    process.exit(0);
+  (status) => {
+    if (status === "passed") {
+      log("\nALL SCENARIOS PASSED");
+      process.exit(0);
+    }
+    log(`\nWITNESS NOT GREEN: the bundle's own summary says status=${status}`);
+    process.exit(1);
   },
   (error) => {
     log(`\nE2E FAILED: ${error?.message ?? error}`);
     log(`exceptions: ${JSON.stringify(exceptions, null, 2)}`);
     log(`apiFailures: ${JSON.stringify(apiFailures, null, 2)}`);
     log(`consoleErrors: ${JSON.stringify(consoleErrors, null, 2)}`);
+    // A death before the report object is built leaves the artifact directory empty, and an empty
+    // directory reads as "the harness never ran" rather than as this run's actual failure. Record the
+    // shape the gate understands, with a status that can never be mistaken for a witness.
+    if (!bundleWritten) {
+      const json = JSON.stringify({
+        contract: "cubi-scenario-register-mount.v7",
+        status: "harness-error",
+        error: String(error?.message ?? error),
+        gitHead: gitHead(),
+        testedCodeSha,
+        appsWebStatusAtCapture,
+        appsWebLockfileChurn,
+        scenarios,
+        exceptions,
+        consoleErrors,
+        apiFailures: apiFailures.filter((entry) => !entry.expected),
+        expectedApiFailures: apiFailures.filter((entry) => entry.expected),
+        passed: scenarios.filter((entry) => entry.status === "pass").length,
+        failed: scenarios.filter((entry) => entry.status !== "pass").length,
+        skipped: scenarios.filter((entry) => entry.status === "skipped").length,
+        capturedAt: new Date().toISOString(),
+      }, null, 2);
+      writeFileSync(join(outDir, "projects-scenario-evidence.json"), json);
+      copyFileSync(join(outDir, "projects-scenario-evidence.json"), join(evidenceDir, "projects-scenario-evidence.json"));
+      log(`harness-error bundle written: ${join(evidenceDir, "projects-scenario-evidence.json")}`);
+    }
     process.exit(1);
   },
 );

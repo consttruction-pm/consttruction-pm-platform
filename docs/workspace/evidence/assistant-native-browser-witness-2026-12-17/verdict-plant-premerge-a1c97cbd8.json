@@ -1,0 +1,26 @@
+{
+  "verdict": "FAIL",
+  "label": "plant",
+  "contract": "cubi-assistant-native-browser-witness.v1",
+  "git_head": "a1c97cbd8784c92e75f717166937a0a484c5d85a",
+  "tested_code_sha": "a1c97cbd8784c92e75f717166937a0a484c5d85a",
+  "planted": "S2-RACE",
+  "scenarios_pass": 16,
+  "scenarios_fail": 1,
+  "surfaces": {
+    "S0": "ANSWERED",
+    "S1": "ANSWERED",
+    "S1-FA": "ANSWERED",
+    "S2": "UNVERDICTED"
+  },
+  "exceptions": 0,
+  "console_errors": 0,
+  "orphan_turns": 0,
+  "misfiled_turns": 0,
+  "unverifiable_turns": 1,
+  "placeholder_cells": 0,
+  "stand_in_messages": 0,
+  "commands_held_to_schema": 9,
+  "tools_in_source": 68,
+  "failure": "PLANTED_EXPECTATION_FAILED: S2-RACE would have passed without the plant; the real observation was: the raced submit could not run: {\"ok\":true,\"switch_control\":\"[data-desktop-window=\\\"schedule\\\"]\",\"replaced\":true,\"controls\":[\"project\",\"project\",\"roles\",\"schedule\",\"project\",\"wbs\",\"resources\",\"assignments\",\"reports\",\"tracking\",\"schedule\",\"wbs\",\"thresholds\",\"assignments\",\"expenses\",\"documents\",\"issues\",\"risks\",\"schedule\",\"cost\",\"progress\",\"resources\",\"roles\",\"calendars\",\"reports\",\"exchange\",\"backup\",\"project\",\"project\",\"schedule\",\"wbs\",\"assignments\",\"documents\",\"expenses\",\"thresholds\",\"issues\",\"risks\",\"cost\",\"project\",\"project\",\"schedule\",\"wbs\",\"assignments\",\"documents\",\"expenses\",\"thresholds\",\"issues\",\"risks\",\"cost\",\"navigation\",\"project\",\"wbs\",\"schedule\",\"progress\",\"resources\",\"assignments\",\"calendars\",\"roles\",\"cost\",\"expenses\",\"documents\",\"reports\",\"tracking\",\"risks\",\"issues\",\"thresholds\",\"control\",\"settings\",\"administration\",\"exchange\",\"backup\",\"cost\",\"wbs\",\"cost\",\"comments\",\"notebook\",\"details\",\"proposals\",\"assistant\",\"help\"],\"visible_messages\":2}"
+}

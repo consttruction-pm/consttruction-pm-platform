@@ -68,6 +68,16 @@ from ..ai_workbench.studios import Capabilities as WorkbenchCapabilities
 from ..enterprise_task_application import EnterpriseTaskApplicationService
 from ..enterprise_task_http import EnterpriseTaskHttpMiddleware
 from ..enterprise_task_repository import PostgresEnterpriseTaskRepository
+from ..field_operations import (
+    FieldOperationService,
+    PostgresFieldOperationRepository,
+)
+from ..field_operations_api import FieldOperationAPI
+from ..change_claims import (
+    ChangeClaimService,
+    PostgresChangeClaimRepository,
+)
+from ..change_claim_api import ChangeClaimAPI
 from ..authoritative_schedule_input_composer import (
     AuthoritativeScheduleInputComposer,
 )
@@ -91,8 +101,11 @@ from ..p6_persisted_resource_leveling_resolver import (
 )
 from ..form_builder_api import FormBuilderAPI
 from ..ai_action_form_tools import FormToolDependencies
+from ..ai_action_bid_tools import build_bid_dependencies
+from ..backend_p0.persistence import PostgresBackendP0Repository
 from ..ai_action_risk_tools import build_risk_dependencies
 from ..ai_action_coaching_tools import build_coaching_dependencies
+from ..ai_action_team_tools import build_team_dependencies
 from ..coaching_persistence import PostgresCoachingSessionStore
 from ..ai_action_report_intelligence_tools import ReportToolDependencies
 from ..ai_gateway import CapabilityRegistry, UniversalCapabilityGateway
@@ -1624,24 +1637,73 @@ class ProductionRuntime:
             project_access=project_access,
         )
 
+        # The Enterprise task register is the store this deployment can compose where the
+        # procurement and field-operation registers cannot: PostgresEnterpriseTaskRepository only
+        # holds the connection in __init__ and its schema arrives with the migration registry, so
+        # nothing here runs a statement while the request proxy is still unbuilt (CB-15). One
+        # repository object serves both the task HTTP boundary and the assistant's brief, so a
+        # window edit and a coordination answer cannot disagree about a status.
+        task_repository = PostgresEnterpriseTaskRepository(connection)
+        ai_team_dependencies = build_team_dependencies(
+            tasks=task_repository,
+            authorization_policy=policy,
+            project_access=project_access,
+        )
+
+        # Field events need a register this backend can compose, and
+        # ``SQLiteFieldOperationRepository`` cannot be it: its constructor runs
+        # ``CREATE TABLE`` on a connection that here is the request-scoped proxy, which is the
+        # CB-15 failure shape, and its statements bind SQLite ``?`` placeholders that psycopg2
+        # cannot reach. ``PostgresFieldOperationRepository`` holds the connection without
+        # touching it and its schema arrives with migration step 60, so nothing runs a
+        # statement while the WSGI app is still being built (CB-15). The same object serves the
+        # service and the read path, so a logged event and its read-back cannot disagree.
+        field_operation_repository = PostgresFieldOperationRepository(connection)
+        field_operations_api = FieldOperationAPI(
+            service=FieldOperationService(field_operation_repository),
+            repository=field_operation_repository,
+            authorization=policy,
+        )
+
+        # A drafted claim is the same problem in a different table: the SQLite register builds
+        # itself in ``__init__`` and binds ``?``, so composing it here is the CB-15 failure shape.
+        # ``PostgresChangeClaimRepository`` holds the connection, takes its schema from migration
+        # step 61, and omits ``persist`` so the service keeps using the append-only audit trail
+        # that the tool's idempotency guarantee rests on.
+        change_claim_repository = PostgresChangeClaimRepository(connection)
+        change_claims_api = ChangeClaimAPI(
+            service=ChangeClaimService(change_claim_repository),
+            repository=change_claim_repository,
+            authorization=policy,
+        )
+
+        ai_bid_dependencies = build_bid_dependencies(
+            # Holds the connection without touching it: the schema arrives from migration step 62.
+            repository=PostgresBackendP0Repository(connection),
+            # The same application service the /administration routes use, so a rate the assistant
+            # quotes is the rate the client's procurement projection sees.
+            administration=AdministrationApplicationService(
+                administration_store, policy, transaction_manager
+            ),
+            authorization_policy=policy,
+            project_access=project_access,
+        )
+
         ai_action_runtime = AIActionRuntime(
             store=ai_action_store,
             permission_adapter=ai_permission_adapter,
             audit_sink=ai_action_store,
             tools=build_ai_action_tools(
-                # ``SQLiteChangeClaimRepository`` and ``SQLiteFieldOperationRepository`` each
-                # run ``CREATE TABLE`` inside ``__init__`` and bind their statements with
-                # SQLite ``?`` placeholders. On this runtime ``connection`` is the
-                # request-scoped proxy, so the DDL raised ``REQUEST_CONNECTION_MISSING``
-                # while ``get_runtime()`` was still building the WSGI app -- the CB-15 failure
-                # shape, where every route answers the configuration error because one store
-                # initialized itself at build time -- and even inside a request the ``?``
-                # placeholders cannot reach psycopg2. No Postgres repository exists for
-                # either register, so the capabilities are absent from the deployed registry
-                # rather than registered against a store that cannot serve them. Preview and
-                # the stdio connector own a real SQLite connection and still compose both.
-                change_claims=None,
-                field_operations=None,
+                # Neither register is in the absent group any more. Both were SQLite-only
+                # stores whose constructors ran ``CREATE TABLE`` on what is the request-scoped
+                # proxy here and whose statements bound ``?`` placeholders psycopg2 cannot
+                # reach; the two Postgres repositories above hold the connection without
+                # touching it and take their schema from migration steps 60 and 61, which is
+                # what makes ``log_field_event`` and ``draft_change_request`` answer on the
+                # deployment as they do in preview. ``compliance`` and ``bids`` stay absent for
+                # the reason they still have no Postgres register, not because they are stubbed.
+                change_claims=change_claims_api,
+                field_operations=field_operations_api,
                 idempotency_store=ai_idempotency_store,
                 transaction_manager=transaction_manager,
                 # Workstream A's twenty tools are operational here, not preview-only:
@@ -1663,16 +1725,16 @@ class ProductionRuntime:
                 compliance=None,
                 risks=ai_risk_dependencies,
                 coaching=ai_coaching_dependencies,
-                # Absent, not stubbed: the bid tools need the procurement register, and this
-                # backend has none. ``SQLiteBackendP0Repository`` is the only implementation of
-                # ``BackendP0Repository`` that persists, and its constructor runs
-                # ``executescript`` plus a commit -- mounted on the request proxy that is the
-                # CB-15 failure shape, and ``backend_p0_records`` has no migration step either.
-                # The currency side is ready here (``PostgresAdministrationStore``), so the
-                # missing piece is solely the Postgres procurement register; until one exists
-                # this registry simply lacks the three procurement capabilities rather than
-                # answering from an invented RFQ.
-                bids=None,
+                # Wired, not stubbed: the three procurement capabilities read the canonical P0
+                # record register, which used to have only a SQLite implementation whose
+                # constructor runs ``executescript`` plus a commit -- the CB-15 failure shape on the
+                # request proxy -- and whose ``backend_p0_records`` relation had no migration step.
+                # ``PostgresBackendP0Repository`` over migration step 62 closes both, and the
+                # currency side was already composed here through ``PostgresAdministrationStore``,
+                # so ``procurement.bid_read`` now answers on the deployment from the same rows the
+                # P0 boundary serves rather than from an invented RFQ.
+                bids=ai_bid_dependencies,
+                teams=ai_team_dependencies,
                 activity_api=activity_api,
                 activity_delete=ActivityDeleteDependencies(
                     activity_repository=activity_repository,
@@ -2182,6 +2244,10 @@ class ProductionRuntime:
             p6_baseline_api=p6_baseline_api,
             p6_baseline_activity_api=p6_baseline_activity_api,
             p6_baseline_capture_api=baseline_capture_api,
+            # Summarize's Project Baseline field can name the current project, and that option has to
+            # resolve through the same capture-backed authority as Convert, so a deployed account sees
+            # today's budget in both dialogs rather than two readers that can disagree.
+            p6_baseline_current_source=baseline_current_source,
             # Maintain Baselines (Assign dialog, summary roles and history) and
             # the Baseline Update workbook are stored product surfaces; mounted
             # in the preview runtime only, they answered ROUTE_NOT_FOUND in the
@@ -2271,7 +2337,8 @@ class ProductionRuntime:
         self.api_app = EnterpriseTaskHttpMiddleware(
             self.api_app,
             EnterpriseTaskApplicationService(
-                PostgresEnterpriseTaskRepository(connection),
+                # The object the coordination tools read, not a second adapter over the same table.
+                task_repository,
                 lifecycle_api,
             ),
         )
@@ -2299,6 +2366,15 @@ class ProductionRuntime:
             ip_secret=self.settings.session_secret,
             readiness=self._readiness,
             oauth_enabled=True,
+            # Help ch.2 printed page 84 ties the self-service rule to Admin
+            # Preferences > Password Policy, so the account's own change is judged
+            # by the same checkbox the Administration window writes, live over the
+            # preferences row that window reads. An account-level change has no
+            # project in scope, so the tenant's own row is consulted; a missing row
+            # is Help's marked default, which the web layer also falls back to.
+            password_policy=lambda tenant_id: bool(
+                administration_store.read_preferences(tenant_id, "").password_policy_enabled
+            ),
         )
 
     def _initialize(self) -> None:
@@ -2364,6 +2440,37 @@ class ProductionRuntime:
         except Exception:  # pragma: no cover - diagnostics never mask readiness
             return {}
 
+    def _schema_facts(self) -> dict[str, object]:
+        """What the last boot recorded, or four nulls when there was no boot to record.
+
+        Every readiness path answers this mapping, including the three that fail before a
+        probe can run. A witness that has to guess whether an absent ``schema`` key means
+        "no information yet" or "this branch never emits one" cannot tell a cold instance
+        from a broken one, and it is exactly the read that has to survive both.
+
+        ``migration`` is the registry's own outcome summary: which steps this build applied,
+        which failed and with which SQLSTATE signature, which objects each failing step named and
+        whether they are in the schema now, and whether the recorded ledger head still reaches the
+        registry it carries. Fail-isolation keeps a single failing step
+        from taking readiness down, so without these numbers a boot that could not create a
+        relation served traffic and looked healthy - the shape of the #2439 regression, whose
+        only trace was a log line that Vercel retention drops in ~40 minutes.
+        """
+
+        report = getattr(self, "migration_report", None)
+        if report is None:
+            return {"version": None, "tables": None, "drift": None, "migration": None}
+        try:
+            migration = report.outcomes()
+        except Exception:  # pragma: no cover - a summary never masks readiness
+            migration = None
+        return {
+            "version": report.ledger_version,
+            "tables": report.table_count,
+            "drift": report.drift,
+            "migration": migration,
+        }
+
     def _readiness(self) -> dict[str, object]:
         # A successful TCP/SELECT 1 probe is not sufficient readiness for this
         # application: its API repositories depend on the versioned production
@@ -2380,7 +2487,7 @@ class ProductionRuntime:
             return {
                 "status": "not_ready",
                 "components": [{"name": "database", "healthy": False}],
-                "schema": {"version": None, "tables": None, "drift": None},
+                "schema": self._schema_facts(),
                 "pool": self._pool_counters(),
             }
         try:
@@ -2400,6 +2507,7 @@ class ProductionRuntime:
             return {
                 "status": "not_ready",
                 "components": [{"name": "database", "healthy": False}],
+                "schema": self._schema_facts(),
                 "pool": counters,
             }
         try:
@@ -2418,6 +2526,7 @@ class ProductionRuntime:
             return {
                 "status": "not_ready",
                 "components": [{"name": "database", "healthy": False}],
+                "schema": self._schema_facts(),
                 "pool": counters,
             }
         self.pool.release(connection, healthy=True)
@@ -2425,11 +2534,7 @@ class ProductionRuntime:
         return {
             "status": "ready" if healthy and report is not None and report.ok else "not_ready",
             "components": [{"name": "database", "healthy": healthy}],
-            "schema": {
-                "version": None if report is None else report.ledger_version,
-                "tables": None if report is None else report.table_count,
-                "drift": None if report is None else report.drift,
-            },
+            "schema": self._schema_facts(),
             "pool": self._pool_counters(),
         }
 

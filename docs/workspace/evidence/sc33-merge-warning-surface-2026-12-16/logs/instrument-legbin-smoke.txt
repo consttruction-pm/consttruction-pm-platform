@@ -1,0 +1,357 @@
+driving C:\Users\SAAM FF\AppData\Local\cubi-gates\sc33-probe\run-gates-sc33.py
+prior lane overridden by --ignore-order: 
+start 2026-12-16T18:00:00Z tree=d2498b77692c03f6653965a2b991b633d8dfb870
+head 70c15218412049b5324c76ac34250009c76b453d dirty=no
+origin/main 59a3d1a29 inside this head: yes (main commits this head lacks: 0)
+manifest apps/web/package.json blob 41e9d32ee42d6b847c26ca44c1c51d0a0db9f697
+manifest apps/web/package-lock.json blob 1788d5b14bbc7646ab14534c5d95644c12decbf8
+deps: .bin,.package-lock.json,@esbuild,@types,esbuild,tsx,typescript,undici-types
+deps resolved: leg E tsc=typescript, leg E tsc.cmd=tsc.cmd, leg F tsx=tsx, leg F tsx.cmd=tsx.cmd, leg G node=node.EXE, leg G npm=npm.CMD
+leg binaries: A=C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\python.exe | E=C:\Program Files\nodejs\npm.CMD | F=C:\Program Files\nodejs\npx.CMD | G=C:\Program Files\nodejs\npm.CMD
+2026-12-16T18:00:00Z WINDOW_OPEN free=2.70GB
+head-at-fire 70c15218412049b5324c76ac34250009c76b453d tree=d2498b77692c03f6653965a2b991b633d8dfb870 dirty=no
+leg B file set (9): tests\test_scenario_diff.py tests\test_scenario_http_routes.py tests\test_scenario_identity_fields.py tests\test_scenario_manual_deletion_kinds.py tests\test_scenario_merge.py tests\test_scenario_merge_concurrency.py tests\test_scenario_postgres_runs.py tests\test_scenario_service.py tests\test_scenario_source_links.py
+rambefore A free=3.00GB load=60% streak=1 ok=yes
+--- leg A C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\python.ex start 2026-12-16T18:00:01Z
+VERDICT: SC33 STATIC GATES PASS
+legA_exit=0
+ramafter A free=3.00GB load=60%
+rambefore B free=3.00GB load=60% streak=1 ok=waiting
+rambefore B free=3.00GB load=60% streak=2 ok=yes
+--- leg B C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\python.ex start 2026-12-16T18:00:01Z
+172 passed, 3 skipped
+legB_exit=0
+ramafter B free=3.00GB load=60%
+rambefore C free=3.00GB load=60% streak=1 ok=waiting
+rambefore C free=3.00GB load=60% streak=2 ok=yes
+--- leg C C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\python.ex start 2026-12-16T18:00:01Z
+7 passed
+legC_exit=0
+ramafter C free=3.00GB load=60%
+rambefore D free=3.00GB load=60% streak=1 ok=waiting
+rambefore D free=3.00GB load=60% streak=2 ok=yes
+--- leg D C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\python.ex start 2026-12-16T18:00:01Z
+51 passed
+legD_exit=0
+ramafter D free=3.00GB load=60%
+rambefore E free=3.00GB load=60% streak=1 ok=waiting
+rambefore E free=3.00GB load=60% streak=2 ok=yes
+--- leg E npm run typecheck start 2026-12-16T18:00:01Z
+tsc ok
+legE_exit=0
+ramafter E free=3.00GB load=60%
+rambefore F free=3.00GB load=60% streak=1 ok=waiting
+rambefore F free=3.00GB load=60% streak=2 ok=yes
+--- leg F npx tsx --test src/scenario-api.test.ts src/scenario-reasons start 2026-12-16T18:00:01Z
+ℹ tests 69
+ℹ fail 0
+legF_exit=0
+ramafter F free=3.00GB load=60%
+rambefore G free=3.00GB load=60% streak=1 ok=waiting
+rambefore G free=3.00GB load=60% streak=2 ok=yes
+--- leg G npm test start 2026-12-16T18:00:01Z
+ℹ tests 2289
+ℹ fail 0
+legG_exit=0
+ramafter G free=3.00GB load=60%
+legG end 2026-12-16T18:00:01Z
+rollup B: passed 172 failed - skipped 3
+rollup C: passed 7 failed - skipped -
+rollup D: passed 51 failed - skipped -
+rollup F: tests 69 fail 0
+rollup G: tests 2289 fail 0
+floor B: passed 172 floor 170 -> OK
+floor C: passed 7 floor 7 -> OK
+floor D: passed 51 floor 49 -> OK
+floor F: tests 69 floor 69 -> OK
+floor G: tests 2289 floor 2289 -> OK
+VERDICT: SC33 HEAVY GATES PASS
+prior lane overridden by --ignore-order: 
+start 2026-12-16T18:00:02Z tree=d2498b77692c03f6653965a2b991b633d8dfb870
+head 70c15218412049b5324c76ac34250009c76b453d dirty=no
+origin/main 59a3d1a29 inside this head: yes (main commits this head lacks: 0)
+manifest apps/web/package.json blob 41e9d32ee42d6b847c26ca44c1c51d0a0db9f697
+manifest apps/web/package-lock.json blob 1788d5b14bbc7646ab14534c5d95644c12decbf8
+deps: .bin,.package-lock.json,@esbuild,@types,esbuild,tsx,typescript,undici-types
+deps resolved: leg E tsc=typescript, leg E tsc.cmd=tsc.cmd, leg F tsx=tsx, leg F tsx.cmd=tsx.cmd, leg G node=node.EXE, leg G npm=npm.CMD
+leg binaries: A=C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\python.exe | E=C:\Program Files\nodejs\npm.CMD | F=C:\Program Files\nodejs\npx.CMD | G=C:\Program Files\nodejs\npm.CMD
+2026-12-16T18:00:02Z WINDOW_OPEN free=2.70GB
+head-at-fire 70c15218412049b5324c76ac34250009c76b453d tree=d2498b77692c03f6653965a2b991b633d8dfb870 dirty=no
+leg B file set (9): tests\test_scenario_diff.py tests\test_scenario_http_routes.py tests\test_scenario_identity_fields.py tests\test_scenario_manual_deletion_kinds.py tests\test_scenario_merge.py tests\test_scenario_merge_concurrency.py tests\test_scenario_postgres_runs.py tests\test_scenario_service.py tests\test_scenario_source_links.py
+rambefore A free=3.00GB load=60% streak=1 ok=yes
+--- leg A C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\python.ex start 2026-12-16T18:00:03Z
+VERDICT: SC33 STATIC GATES PASS
+legA_exit=0
+ramafter A free=3.00GB load=60%
+rambefore B free=3.00GB load=60% streak=1 ok=waiting
+rambefore B free=3.00GB load=60% streak=2 ok=yes
+--- leg B C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\python.ex start 2026-12-16T18:00:03Z
+172 passed, 3 skipped
+legB_exit=0
+ramafter B free=3.00GB load=60%
+rambefore C free=3.00GB load=60% streak=1 ok=waiting
+rambefore C free=3.00GB load=60% streak=2 ok=yes
+--- leg C C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\python.ex start 2026-12-16T18:00:03Z
+7 passed
+legC_exit=0
+ramafter C free=3.00GB load=60%
+rambefore D free=3.00GB load=60% streak=1 ok=waiting
+rambefore D free=3.00GB load=60% streak=2 ok=yes
+--- leg D C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\python.ex start 2026-12-16T18:00:03Z
+51 passed
+legD_exit=0
+ramafter D free=3.00GB load=60%
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+rambefore E free=0.90GB load=60% streak=0 ok=no
+ENV_WINDOW_LOST before E: free=0.90GB under the floor of 2.66 for 2s; legs ABCD ran, E never started, so nothing here may be read as a product red
+VERDICT: SC33 HEAVY GATES INCOMPLETE: the RAM window was lost before leg E
+prior lane overridden by --ignore-order: 
+start 2026-12-16T18:00:05Z tree=d2498b77692c03f6653965a2b991b633d8dfb870
+head 70c15218412049b5324c76ac34250009c76b453d dirty=no
+origin/main 59a3d1a29 inside this head: yes (main commits this head lacks: 0)
+manifest apps/web/package.json blob 41e9d32ee42d6b847c26ca44c1c51d0a0db9f697
+manifest apps/web/package-lock.json blob 1788d5b14bbc7646ab14534c5d95644c12decbf8
+deps: .bin,.package-lock.json,@esbuild,@types,esbuild,tsx,typescript,undici-types
+deps resolved: leg E tsc=typescript, leg E tsc.cmd=tsc.cmd, leg F tsx=tsx, leg F tsx.cmd=tsx.cmd, leg G node=node.EXE, leg G npm=npm.CMD
+leg binaries: A=C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\python.exe | E=MISSING | F=MISSING | G=MISSING
+ABORT legs E,F,G name a program this PATH cannot resolve; no window was taken
+prior lane overridden by --ignore-order: 
+ABORT lock held: C:\Users\SAAMFF~1\AppData\Local\Temp\smoke2-lost.lock (planted by the smoke harness
+)
+hold: 68 lines, rambefore 13, ramafter 7, heads ['head 70c15218412049b5324c76ac34250009c76']
+lost: 268 lines, rambefore 237, ENV lines 1
+  . hold: rc=0 legs=ABCDEFG markers=ABCDEFG lock held=True released=True
+  . stubbed ancestry: {'ancestor': 1, 'count': 1, 'real': 9}
+  . lost: rc=5 legs=ABCD markers=ABCD verdict='VERDICT: SC33 HEAVY GATES INCOMPLETE: the RA' classify=stopped because the RAM window collapsed (VERDICT: SC33 HEAV
+  . control: a finished chain with a red leg -> finished=False (reported RED, so that lane is still being wo)
+  . nobin census: rc=2 legs started= window opened=False
+  . held lock: rc=2 legs started=0
+SMOKE2 PASS — both window states produce the log the ledger needs

@@ -1,0 +1,7 @@
+VERIFY pr=2516 merged_at=2026-12-17T17:31:51Z squash=4f632c80d prepared_main=48a0738c7 prepared_head=1721b3219 prepared_at=2026-12-17T17:39:53.530Z
+BLOB_IDENTITY 25/25 ok
+FILESET main_moved=25 pr_paths=25 equal=yes
+MERGE_TREE predicted=afc906eccd13 landed=afc906eccd13 equal=yes
+CONTROL planted_blob_mismatch_caught=yes
+CONTROL parent_head_tree_differs=yes (142996f8baf5 vs afc906eccd13)
+LAND PROOF ok: #2516 content is on main byte-for-byte and main moved by nothing else

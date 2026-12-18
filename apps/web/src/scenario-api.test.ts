@@ -113,6 +113,7 @@ const mergeResponse = {
   },
   after_merging: { requested: "keep", applied: "keep" },
   warnings: [],
+  warning_keys: [],
   next_actions: ["Open and schedule the source project after merging changes."],
   next_action_keys: ["open_and_schedule_source"],
 };
@@ -363,6 +364,123 @@ test("post-merge instruction ids parse, and a payload without them still parses"
     ...mergeResponse,
     contract_version: SCENARIO_MERGE_CONTRACT_VERSION,
     next_action_keys: "open_and_schedule_source",
+  }));
+
+  const refused = await new ScenarioClient(malformed).previewMerge(context, "preview-rps-01-R1");
+
+  assert.equal(refused.ok, false);
+  if (refused.ok) return;
+  assert.equal(refused.error.code, "INVALID_SCENARIO_RESPONSE");
+});
+
+test("the record list the hand-work instruction points at survives into the model", async () => {
+  const transport = new FakeTransport();
+  transport.responses.push(ok({
+    ...mergeResponse,
+    contract_version: SCENARIO_MERGE_CONTRACT_VERSION,
+    manual_deletion_required: [
+      {
+        domain: "activities", entity_id: "10021", activity_id: "A-9", status: "not_in_reflection",
+        help_status: "Not in Reflection", title: "Pour foundation", reason: "deleted from the source by hand",
+      },
+      {
+        domain: "wbs", entity_id: "20014", status: "not_in_reflection",
+        help_status: "Not in Reflection", reason: "deleted from the source by hand",
+      },
+    ],
+  }));
+
+  const result = await new ScenarioClient(transport).previewMerge(context, "preview-rps-01-R1");
+
+  assert.equal(result.ok, true);
+  if (!result.ok) return;
+  const records = result.data.manual_deletion_required;
+  assert.equal(records.length, 2, "one entry per record the plan refused");
+  assert.equal(records[0].title, "Pour foundation", "the name an operator searches the source project by");
+  assert.equal(records[1].activity_id, "", "a record the answer gives no activity for is no activity, not a broken answer");
+  assert.equal(Object.isFrozen(records), true, "the list is frozen like the rest of the parsed answer");
+});
+
+test("an answer without the record list is older, and a list that is not one is refused", async () => {
+  const legacy = { ...mergeResponse, contract_version: SCENARIO_MERGE_CONTRACT_VERSION } as Record<string, unknown>;
+  delete legacy.manual_deletion_required;
+  const old = new FakeTransport();
+  old.responses.push(ok(legacy));
+
+  const legacyResult = await new ScenarioClient(old).previewMerge(context, "preview-rps-01-R1");
+
+  assert.equal(legacyResult.ok, true);
+  if (!legacyResult.ok) return;
+  assert.deepEqual(legacyResult.data.manual_deletion_required, [], "no list in the answer, none in the model");
+
+  // The negative control for the line above: absence is tolerated, a half-record is not. A parser
+  // that quietly kept an entry with no domain would drop a record off the work order in silence.
+  const notAList = new FakeTransport();
+  notAList.responses.push(ok({ ...mergeResponse, contract_version: SCENARIO_MERGE_CONTRACT_VERSION, manual_deletion_required: "10021" }));
+  const refusedShape = await new ScenarioClient(notAList).previewMerge(context, "preview-rps-01-R1");
+  assert.equal(refusedShape.ok, false);
+  if (refusedShape.ok) return;
+  assert.equal(refusedShape.error.code, "INVALID_SCENARIO_RESPONSE");
+
+  const halfRecord = new FakeTransport();
+  halfRecord.responses.push(ok({
+    ...mergeResponse,
+    contract_version: SCENARIO_MERGE_CONTRACT_VERSION,
+    manual_deletion_required: [{ entity_id: "10021", status: "not_in_reflection", reason: "deleted from the source by hand" }],
+  }));
+  const refusedRecord = await new ScenarioClient(halfRecord).previewMerge(context, "preview-rps-01-R1");
+  assert.equal(refusedRecord.ok, false);
+  if (refusedRecord.ok) return;
+  assert.equal(refusedRecord.error.code, "INVALID_SCENARIO_RESPONSE");
+});
+
+test("warning ids parse beside their sentences, and a payload without them still parses", async () => {
+  // SC-33 adds `warning_keys` to the same v1 answer. Like `next_action_keys` it is additive, and
+  // for the same reason: an old server or an old client has to keep working, so an absent list
+  // reads as "no ids yet" and the dialog prints the service's sentences. A value that is present
+  // and is not a list is a shape the client will not guess past.
+  const sentences = [
+    "2 source relationship(s) would be removed by this merge (DEC-001).",
+    // The address inside the payload is the service's own sentence, reproduced byte for byte because the test asserts
+    // the client passes it through unchanged. So the band that proves it is written beside the line, not in the string.
+    "No prior-to-merge baseline is marked, so this merge would have no rollback copy in the source project (G57535-02 p.22).", // printed page 22 of 61, corpus 15534-15536
+  ];
+  const withKeys = new FakeTransport();
+  withKeys.responses.push(ok({
+    ...mergeResponse,
+    contract_version: SCENARIO_MERGE_CONTRACT_VERSION,
+    warnings: sentences,
+    warning_keys: ["relationship_removal_needs_baseline", "no_prior_merge_baseline"],
+  }));
+
+  const parsed = await new ScenarioClient(withKeys).previewMerge(context, "preview-rps-01-R1");
+
+  assert.equal(parsed.ok, true);
+  if (!parsed.ok) return;
+  assert.deepEqual(parsed.data.warnings, sentences);
+  assert.deepEqual(parsed.data.warning_keys, ["relationship_removal_needs_baseline", "no_prior_merge_baseline"]);
+  // The pairing is positional, so the two lists have to arrive the same length and the same order.
+  assert.equal(parsed.data.warning_keys.length, parsed.data.warnings.length);
+
+  const before = { ...mergeResponse, contract_version: SCENARIO_MERGE_CONTRACT_VERSION } as {
+    warning_keys?: unknown;
+  };
+  delete before.warning_keys;
+  const legacy = new FakeTransport();
+  legacy.responses.push(ok({ ...before, warnings: sentences }));
+
+  const legacyResult = await new ScenarioClient(legacy).previewMerge(context, "preview-rps-01-R1");
+
+  assert.equal(legacyResult.ok, true);
+  if (!legacyResult.ok) return;
+  assert.deepEqual(legacyResult.data.warning_keys, []);
+  assert.deepEqual(legacyResult.data.warnings, sentences, "the sentences an old server sends are not discarded with the ids");
+
+  const malformed = new FakeTransport();
+  malformed.responses.push(ok({
+    ...mergeResponse,
+    contract_version: SCENARIO_MERGE_CONTRACT_VERSION,
+    warning_keys: "no_prior_merge_baseline",
   }));
 
   const refused = await new ScenarioClient(malformed).previewMerge(context, "preview-rps-01-R1");

@@ -1,0 +1,132 @@
+# SUPERSEDED by t005b-secC-route2.txt. 6 red: the new tests assigned the summary slot under role PRIMARY, and P6BaselineRoleAssignment.validate refuses CURRENT_PROJECT there with BASELINE_CURRENT_SOURCE_ROLE_NOT_ALLOWED. That is the product correct — Tools > Summarize reads the PROJECT slot (p6_baseline_assignment.py:54) — so the tests were fixed, not the claim.
+
+...........................................FFFFFF                        [100%]
+================================== FAILURES ===================================
+________ test_an_assigned_snapshot_is_rolled_and_stored_under_its_name ________
+
+    def test_an_assigned_snapshot_is_rolled_and_stored_under_its_name():
+        fixture = _fixture(baseline=True)
+        _seed_snapshot(
+            fixture,
+            "B-1",
+            [("A-1", "1.1.1", "2026-09-01", "2026-09-20", "120.00", "USD"),
+             ("A-2", "1.1.1", "2026-09-05", "2026-09-25", "80.00", "USD")],
+        )
+        _assign_slot(fixture, BASELINE_SOURCE_BASELINE, "B-1")
+        status, result = _call(fixture["app"], "POST", SUMMARIZE, body={})
+        assert status == "200 OK", result
+        item = result["projects"][0]
+>       assert item["baseline_source_id"] == "B-1"
+E       AssertionError: assert None == 'B-1'
+
+tests\test_summarize.py:1418: AssertionError
+_ test_the_current_project_choice_rolls_todays_values_and_stores_no_snapshot_id _
+
+    def test_the_current_project_choice_rolls_todays_values_and_stores_no_snapshot_id():
+        fixture = _fixture(baseline=True)
+        _seed_current(fixture, [("A-9", "1.1.1", "2026-10-02", "2026-10-15", "90.00", "EUR")])
+>       _assign_slot(fixture, BASELINE_SOURCE_CURRENT_PROJECT)
+
+tests\test_summarize.py:1447: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+tests\test_summarize.py:1357: in _assign_slot
+    assignment, _ = fixture["assignment"].assign(
+src\construction_pm\p6_baseline_assignment.py:815: in assign
+    return self.repository.assign(assignment, replace=replace)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src\construction_pm\p6_baseline_assignment.py:369: in assign
+    assignment.validate()
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = P6BaselineRoleAssignment(scope=BackendScope(tenant_id='t1', project_id='p1', project_revision=2), role='PRIMARY', base...0-22T12:00:00Z', assigned_by='u1', previous_baseline_id=None, source_kind='CURRENT_PROJECT', previous_source_kind=None)
+
+    def validate(self) -> None:
+        self.scope.validate()
+        if not 0 <= self.scope.project_revision <= MAX_SAFE_REVISION:
+            raise P6BaselineAssignmentError("INVALID_PROJECT_REVISION")
+        require_baseline_role(self.role)
+        require_baseline_source(self.source_kind)
+        if self.source_kind == BASELINE_SOURCE_CURRENT_PROJECT:
+            if self.role not in BASELINE_CURRENT_SOURCE_ROLES:
+>               raise P6BaselineAssignmentError("BASELINE_CURRENT_SOURCE_ROLE_NOT_ALLOWED")
+E               construction_pm.p6_baseline_assignment.P6BaselineAssignmentError: BASELINE_CURRENT_SOURCE_ROLE_NOT_ALLOWED
+
+src\construction_pm\p6_baseline_assignment.py:106: P6BaselineAssignmentError
+_ test_a_snapshot_and_the_live_project_roll_the_same_tree_the_spread_half_uses _
+
+    def test_a_snapshot_and_the_live_project_roll_the_same_tree_the_spread_half_uses():
+        # Both choices walk the same WBS with the same ceiling, so the two halves of one dialog cannot
+        # disagree about which nodes exist; only the numbers under them differ.
+        fixture = _fixture(baseline=True)
+        _seed_snapshot(fixture, "B-1", [("A-1", "1.1.1", "2026-09-01", "2026-09-10", "40.00", "USD")])
+        _seed_current(fixture, [("A-1", "1.1.1", "2026-10-01", "2026-10-10", "55.00", "USD")])
+        _assign_slot(fixture, BASELINE_SOURCE_BASELINE, "B-1")
+        _, snapshot_run = _call(fixture["app"], "POST", SUMMARIZE, body={})
+>       assert snapshot_run["baseline_rows_written"] == 3
+E       assert 0 == 3
+
+tests\test_summarize.py:1475: AssertionError
+_ test_an_assigned_snapshot_with_no_activity_rows_notes_it_and_keeps_the_stored_roll _
+
+    def test_an_assigned_snapshot_with_no_activity_rows_notes_it_and_keeps_the_stored_roll():
+        fixture = _fixture(baseline=True)
+        _seed_snapshot(fixture, "B-1", [("A-1", "1.1.1", "2026-09-01", "2026-09-10", "40.00", "USD")])
+        _assign_slot(fixture, BASELINE_SOURCE_BASELINE, "B-1")
+        _, first = _call(fixture["app"], "POST", SUMMARIZE, body={})
+>       assert first["baseline_rows_written"] == 3
+E       assert 0 == 3
+
+tests\test_summarize.py:1492: AssertionError
+_ test_a_field_the_account_cannot_read_is_unread_and_leaves_the_stored_roll_alone _
+
+    def test_a_field_the_account_cannot_read_is_unread_and_leaves_the_stored_roll_alone():
+        fixture = _fixture(baseline=True)
+        _seed_snapshot(fixture, "B-1", [("A-1", "1.1.1", "2026-09-01", "2026-09-10", "40.00", "USD")])
+        _assign_slot(fixture, BASELINE_SOURCE_BASELINE, "B-1")
+        _, run = _call(fixture["app"], "POST", SUMMARIZE, body={})
+>       assert run["baseline_rows_written"] == 3
+E       assert 0 == 3
+
+tests\test_summarize.py:1516: AssertionError
+___ test_each_project_in_a_run_rolls_against_the_slot_that_project_selected ___
+
+    def test_each_project_in_a_run_rolls_against_the_slot_that_project_selected():
+        fixture = _fixture(baseline=True)
+        _seed_snapshot(fixture, "B-1", [("A-1", "1.1.1", "2026-09-01", "2026-09-10", "40.00", "USD")])
+        _seed_current(fixture, [("A-5", "1.1.1", "2026-10-01", "2026-10-10", "70.00", "USD")], project_id=OTHER)
+        _assign_slot(fixture, BASELINE_SOURCE_BASELINE, "B-1")
+>       _assign_slot(fixture, BASELINE_SOURCE_CURRENT_PROJECT, project_id=OTHER)
+
+tests\test_summarize.py:1540: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+tests\test_summarize.py:1357: in _assign_slot
+    assignment, _ = fixture["assignment"].assign(
+src\construction_pm\p6_baseline_assignment.py:815: in assign
+    return self.repository.assign(assignment, replace=replace)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src\construction_pm\p6_baseline_assignment.py:369: in assign
+    assignment.validate()
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = P6BaselineRoleAssignment(scope=BackendScope(tenant_id='t1', project_id='p2', project_revision=2), role='PRIMARY', base...0-22T12:00:00Z', assigned_by='u1', previous_baseline_id=None, source_kind='CURRENT_PROJECT', previous_source_kind=None)
+
+    def validate(self) -> None:
+        self.scope.validate()
+        if not 0 <= self.scope.project_revision <= MAX_SAFE_REVISION:
+            raise P6BaselineAssignmentError("INVALID_PROJECT_REVISION")
+        require_baseline_role(self.role)
+        require_baseline_source(self.source_kind)
+        if self.source_kind == BASELINE_SOURCE_CURRENT_PROJECT:
+            if self.role not in BASELINE_CURRENT_SOURCE_ROLES:
+>               raise P6BaselineAssignmentError("BASELINE_CURRENT_SOURCE_ROLE_NOT_ALLOWED")
+E               construction_pm.p6_baseline_assignment.P6BaselineAssignmentError: BASELINE_CURRENT_SOURCE_ROLE_NOT_ALLOWED
+
+src\construction_pm\p6_baseline_assignment.py:106: P6BaselineAssignmentError
+=========================== short test summary info ===========================
+FAILED tests/test_summarize.py::test_an_assigned_snapshot_is_rolled_and_stored_under_its_name
+FAILED tests/test_summarize.py::test_the_current_project_choice_rolls_todays_values_and_stores_no_snapshot_id
+FAILED tests/test_summarize.py::test_a_snapshot_and_the_live_project_roll_the_same_tree_the_spread_half_uses
+FAILED tests/test_summarize.py::test_an_assigned_snapshot_with_no_activity_rows_notes_it_and_keeps_the_stored_roll
+FAILED tests/test_summarize.py::test_a_field_the_account_cannot_read_is_unread_and_leaves_the_stored_roll_alone
+FAILED tests/test_summarize.py::test_each_project_in_a_run_rolls_against_the_slot_that_project_selected
+6 failed, 43 passed in 11.43s

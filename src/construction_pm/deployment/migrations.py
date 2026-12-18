@@ -22,9 +22,11 @@ This module keeps the same idempotent DDL (no ``DROP``/``TRUNCATE``, only
   savepoint under a transaction-owning connection, a per-step transaction under
   an autocommit one - and a step whose body raises is rolled back, logged and
   reported instead of aborting the bootstrap - one failing step can never take
-  readiness down;
+  readiness down; the failing step also names the objects its own error reports
+  and says whether they are really there, so a lost relation is attributable;
 * a structural fingerprint over ``information_schema`` so columns added or
-  removed outside the registry are reported as schema drift.
+  removed outside the registry are reported as schema drift, with a per-table
+  digest map recorded beside it so a finding names its objects.
 
 Rules for changing a step:
 
@@ -49,7 +51,9 @@ from __future__ import annotations
 
 import hashlib
 import inspect
+import json
 import os
+import re
 import time
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -58,6 +62,18 @@ from typing import Any, Callable, Iterable, Iterator, Mapping
 LEDGER_TABLE = "cubi_schema_migration"
 DRIFT_POLICY_ENV = "CUBI_SCHEMA_DRIFT_POLICY"
 DRIFT_POLICIES = frozenset({"report", "fail"})
+# How many per-step entries a summary may name before it switches to a count alone. A cold
+# boot records every step in the registry, and the readiness body has to stay small enough to
+# be polled from outside; the counts below are never capped, only the lists beside them.
+OUTCOME_STEP_CAP = 12
+# How many objects one failing step may name. Postgres fills a single diagnostic field per error
+# kind, so six covers a name plus its relation and constraint with room to spare, and keeps the
+# unauthenticated readiness body bounded however many steps a cold boot loses.
+FAILURE_OBJECT_CAP = 6
+# A relation, column, constraint or type as Postgres folds it: lowercase, no punctuation, at most
+# NAMEDATALEN-1 characters. Anything else (a quoted odd name, or a field carrying free text) is
+# dropped rather than reported, which is what lets these names ride an unauthenticated route.
+_PLAIN_IDENTIFIER = re.compile(r"\A[a-z_][a-z0-9_]{0,62}\Z")
 
 
 class MigrationError(RuntimeError):
@@ -134,10 +150,105 @@ class MigrationReport:
     schema_hash: str = ""
     table_count: int = 0
     ledger_version: int = 0
+    runtime_version: int = 0
 
     @property
     def ok(self) -> bool:
         return self.drift is None or self.drift.get("policy") == "report"
+
+    def outcomes(self, *, step_cap: int = OUTCOME_STEP_CAP) -> dict[str, object]:
+        """This boot's step outcomes, shaped for a body that gets polled from outside.
+
+        The counts already existed on the report for logs and evidence scripts, but no
+        read could see them: when PR #2439's re-run took production's ``idempotency_key``
+        column with it, a step failed during the boot, the instance kept answering
+        ``ready``, and the only trace was a ``cubi: migration step failed`` line that
+        Vercel's hobby retention drops within ~40 minutes. Fail-isolation is the registry's
+        own rule - a failing step must not abort the bootstrap or take readiness down - so
+        this does not change the reported status; it makes the outcome readable instead of
+        merely survivable.
+
+        The summary is whitelist-only by construction: ``_failed_step_view`` names the keys a
+        failed entry may contribute, and nothing else - not the exception text, not a field added
+        to ``failed`` later for logging - can reach an unauthenticated read. The object names a
+        failing step reports are admitted because they arrive as validated identifiers from
+        Postgres' own error fields, never as message text that could carry a host or a role.
+        Counts are always exact; only the lists beside them are capped, because a cold boot
+        records every step in the registry.
+        """
+
+        applied_versions = _step_versions(self.applied)
+        failed_versions = _step_versions(self.failed)
+        return {
+            "applied": len(applied_versions),
+            "applied_versions": applied_versions[:step_cap],
+            "applied_more": len(applied_versions) > step_cap,
+            "failed": len(self.failed),
+            "failed_steps": [_failed_step_view(entry) for entry in list(self.failed)[:step_cap]],
+            "failed_more": len(self.failed) > step_cap,
+            "baseline": len(self.body_baseline),
+            "ledger_version": self.ledger_version,
+            "runtime_version": self.runtime_version,
+            # The recorded head reaching the registry head. Fail-isolation continues past a
+            # failing step, so a failure in the middle of a cold boot still records the last
+            # version and leaves this true; what it does catch is a boot that stopped short,
+            # which ``failed`` alone cannot distinguish from a boot that never ran.
+            "head_reached": self.ledger_version >= self.runtime_version,
+        }
+
+
+def _step_versions(entries: Iterable[Any]) -> list[int]:
+    """The distinct integer versions among step entries, lowest first, ignoring junk."""
+
+    versions: set[int] = set()
+    for entry in entries or ():
+        value = entry.get("version") if isinstance(entry, dict) else entry
+        if isinstance(value, int) and not isinstance(value, bool):
+            versions.add(value)
+    return sorted(versions)
+
+
+_FAILED_STEP_FACTS: tuple[tuple[str, Any], ...] = (
+    ("objects", []),
+    ("objects_more", False),
+    ("objects_status", "not_recorded"),
+    ("manifest_rows", 0),
+)
+
+
+def _failed_step_view(entry: Any) -> dict[str, object]:
+    """The one form a failed step is allowed to take outside this module.
+
+    Three identity fields plus the four object facts ``_failure_facts`` builds, and nothing else:
+    ``duration_ms`` rides the log line, and a message, a query or a DSN attached to ``failed`` by a
+    future change stays here. An entry that never went through ``apply_migrations`` - a hand-built
+    report, as the readiness tests use - answers ``not_recorded`` rather than pretending the boot
+    looked and found nothing.
+    """
+
+    if not isinstance(entry, Mapping):
+        version = entry if isinstance(entry, int) and not isinstance(entry, bool) else None
+        entry = {"version": version}
+    view: dict[str, object] = {key: entry.get(key) for key in ("version", "name", "signature")}
+    for key, fallback in _FAILED_STEP_FACTS:
+        value = entry.get(key, fallback)
+        view[key] = fallback if value is None else value
+    return view
+
+
+def _plain_identifier(value: Any) -> str:
+    """A Postgres-reported object name, or ``""`` when it is not a plain identifier.
+
+    The diagnostic fields are server-supplied, and a relation created with a quoted name can hold
+    spaces, capitals or punctuation. Those names are worth nothing on a readiness route and are the
+    only way free text could slip in through an "identifier", so they are dropped rather than
+    normalised.
+    """
+
+    if not isinstance(value, str):
+        return ""
+    name = value.strip()
+    return name if _PLAIN_IDENTIFIER.match(name) else ""
 
 
 @dataclass
@@ -1105,6 +1216,31 @@ def _initialize_industry_type(connection: Any) -> None:
             raise
 
 
+def _initialize_summarize_periods(connection: Any) -> None:
+    """Give a deployed preferences row the Options tab's summarization section.
+
+    G57535-02 ch. 11 printed p. 9 of 31 and ch. 14 printed p. 108 of 187 document the
+    'Select summarization periods' section - the By calendar / By financial period checkboxes
+    and the WBS Level / Resource/Role Assignment Level interval fields - and
+    summarize.py's own catalogue stated that the section "is not stored by this build". No
+    recorded step up to 52 creates a column for it, and a recorded step is never replayed, so
+    a deployed database would answer ``/administration/preferences`` with a missing-column
+    error. Same shape as steps 39-42: additive, idempotent, no data loss. The cell arrives
+    empty because ``SummarizePeriods.from_json`` reads an empty cell as the printed starting
+    state (By calendar marked, both intervals at month, By financial period cleared) rather
+    than the step inventing a row.
+    """
+
+    try:
+        connection.execute(
+            "ALTER TABLE project_administration_preferences"
+            " ADD COLUMN IF NOT EXISTS summarize_periods TEXT NOT NULL DEFAULT '{}'"
+        )
+    except Exception as error:
+        if "already exists" not in str(error).lower():
+            raise
+
+
 def _initialize_knowledge(connection: Any) -> None:
     from ..knowledge.postgres_store import PostgresKnowledgeStore
 
@@ -1411,6 +1547,83 @@ def _initialize_external_application_dictionary(connection: Any) -> None:
     PostgresExternalApplicationStore(connection).initialize()
 
 
+def _initialize_summary_register(connection: Any) -> None:
+    """Give a Postgres-backed deployment the three relations Tools > Summarize writes to.
+
+    Ch. 11's sentence for the command is that it "roll[s] up and save[s] resource quantity,
+    cost, and/or custom user field information" and "saves the new summary values to the project
+    database, overwriting any previously calculated summary values" (printed p. 7 of 31), and
+    Project Details, Settings carries the two stored fields the same procedure names
+    ("Summarize to WBS Level", "Last Summarized On"). ``summarize_persistence.SQLiteProjectSummaryStore``
+    had all three relations since the register landed and ``_build_project_summary_store`` called
+    ``initialize()`` -- but only on the SQLite branch, so on the deployment the composition mounted
+    no store and every click answered ``503 SUMMARIZE_STORE_UNAVAILABLE``.
+
+    The rollup relation is what "overwriting" applies to, the state relation carries the two
+    Settings fields and the one-revision-per-click counter, and the periods relation stores the
+    spreads the Admin, Preferences 'Select summarization periods' section marks (ch. 11 printed
+    p. 9 of 31, ch. 14 printed p. 108 of 187). Money and units stay TEXT because P6 stores an
+    assignment's cost as a string (``p6_resource_assignment_repository.py:231-232``) and the rollup
+    adds it as ``Decimal``; a numeric column would round the values the register exists to keep
+    exact. The DDL is the store's own ``_PG_SCHEMA``, so the two cannot drift.
+    """
+
+    from ..summarize_postgres import PostgresProjectSummaryStore
+
+    PostgresProjectSummaryStore(connection).initialize()
+
+
+def _initialize_baseline_current_project_source(connection: Any) -> None:
+    """Widen the summary-role registers so the Project Baseline slot can name the live project.
+
+    Ch. 11, "Select a baseline for summarization" (printed p. 11 of 31, register p. 434):
+    "In the Project Baseline field, select the baseline you want to use to summarize baseline
+    project data. If you want to use the current project to summarize baseline project data,
+    select the current project." Help's second choice needs a register row with no snapshot to
+    point at, and the table step 46 created declared ``baseline_id TEXT NOT NULL`` with no source
+    column at all, so the only way to record the choice was to invent a baseline id.
+
+    A database already recorded through step 46 never re-runs that step, which is why the widening
+    arrives as a new version rather than as an edit to step 46's body -- rule 2 of the registry, and
+    it keeps step 46's own statement census (schema only, no ``DROP`` of any kind) intact. The
+    statements are the repository's own ``widen_current_project_source()``: ``ADD COLUMN IF NOT
+    EXISTS`` for ``source_kind`` (default ``'BASELINE'``, so every carried row still means a stored
+    snapshot) and ``previous_source_kind``, then ``ALTER COLUMN baseline_id DROP NOT NULL``. No row
+    is rewritten, no object is dropped, and no baseline id is invented for a slot that never had one.
+    """
+
+    from ..p6_baseline_assignment import PostgresP6BaselineRoleAssignmentRepository
+
+    PostgresP6BaselineRoleAssignmentRepository(connection).widen_current_project_source()
+
+
+def _initialize_summary_baseline_register(connection: Any) -> None:
+    """Give a Postgres-backed deployment the register the baseline half of Summarize writes to.
+
+    Ch. 11, "Select a baseline for summarization" (printed p. 11 of 31, register p. 434;
+    ``docs/reference/help/engineering-v26/pages.txt:23527-23532``): "In the Project Baseline field,
+    select the baseline you want to use to summarize baseline project data. If you want to use the
+    current project to summarize baseline project data, select the current project." Step 57 mounted
+    the current-data register, so a deployment could roll and save activity and resource totals but
+    had nowhere to save the baseline totals the same command computes — the dialog could show a
+    baseline column that no database held, which is the same gap step 57 closed for the rollup.
+
+    ``project_baseline_rollup`` carries ``source_kind``/``source_id`` on every row because the field
+    accepts two different sources: a stored baseline snapshot, or the live project. A rolled budget is
+    a different fact depending on which one produced it, and a register that stored only the number
+    would leave a reader unable to tell a 2024 snapshot's cost from today's.
+
+    A new version rather than an edit to step 57 (registry rule 2): a database recorded through step 57
+    never re-runs it, so widening its body would leave every deployed database without this relation
+    while the tests still went green. Schema-only and idempotent, and the DDL is the store's own
+    ``_PG_BASELINE_SCHEMA``, so the step and the code that writes the table cannot drift.
+    """
+
+    from ..summarize_postgres import PostgresProjectSummaryStore
+
+    PostgresProjectSummaryStore(connection).initialize_baseline_register()
+
+
 def _initialize_coaching_session_store(connection: Any) -> None:
     """Give a Postgres-backed deployment the AI coaching session register (Roadmap P2).
 
@@ -1484,6 +1697,87 @@ def _initialize_summarize_store_registers(connection: Any) -> None:
     connection.execute(CREATE_PROJECT_SUMMARY_ROLLUP)
     connection.execute(CREATE_PROJECT_SUMMARIZE_STATE)
     connection.execute(CREATE_PROJECT_SUMMARY_ROLLUP_PROJECT_INDEX)
+
+
+def _initialize_field_operation_register(connection: Any) -> None:
+    """Give a deployed database the field-operation register ``log_field_event`` writes to.
+
+    The roadmap capability is "prepare and record a field event" (daily log, issue,
+    observation, inspection, quality, safety, punch, photo) and the tool that serves it is
+    built over ``FieldOperationAPI`` (docs/ai-workbench/AI_ASSISTANT_V1_CAPABILITY_ROADMAP.md).
+    Only ``InMemoryFieldOperationRepository`` and ``SQLiteFieldOperationRepository`` implement
+    the repository protocol that service needs, so ``production_runtime`` passed
+    ``field_operations=None`` and the deployed registry simply lacked the capability while
+    preview and the stdio connector answered it. ``PostgresFieldOperationRepository`` now
+    serves the same protocol on the same two relations, and this step puts that shape under a
+    version: the repository issues nothing from its constructor, because on this runtime the
+    connection is the request-scoped proxy and build-time DDL is the CB-15 failure shape.
+
+    The body delegates to the store's own statements instead of restating column types, the
+    way step 54 delegates the coaching journal. Both tables name a tenant, a project and an
+    actor and carry what happened on site, so they receive the step-16 direct-API lock every
+    later table gets; the ``UNIQUE (tenant_id, project_id, idempotency_key)`` constraint is
+    created by the store as well, and it is what makes a replayed execution land on the same
+    record rather than a second one.
+    """
+
+    from ..field_operations import PostgresFieldOperationRepository
+
+    PostgresFieldOperationRepository(connection).initialize()
+    _harden_tables(connection, ("field_operation", "field_operation_audit"))
+
+
+def _initialize_change_claim_register(connection: Any) -> None:
+    """Give a deployed database the change-claim register ``draft_change_request`` writes to.
+
+    The roadmap capability drafts a typed claim -- change, variation, notice or claim -- with
+    its reason, impact assumptions and source revision (docs/ai-workbench/AI_ASSISTANT_V1_CAPABILITY_ROADMAP.md),
+    and the tool is built over ``ChangeClaimAPI``. Only ``InMemoryChangeClaimRepository`` and
+    ``SQLiteChangeClaimRepository`` implement the repository protocol that service needs, and
+    the SQLite one creates its tables inside ``__init__`` with ``?`` placeholders, so
+    ``production_runtime`` passed ``change_claims=None`` and the deployed registry simply lacked
+    the capability while preview and the stdio connector answered it. The step body delegates to
+    ``PostgresChangeClaimRepository.initialize()`` the way step 60 delegates the field register
+    and step 54 the coaching journal: on this runtime the connection is the request-scoped proxy,
+    so build-time DDL is the CB-15 failure shape and the schema has to arrive under a version.
+
+    A drafted claim names a tenant, a project and the actor who raised it and carries the
+    evidence references behind a commercial position, so both relations receive the step-16
+    direct-API lock. The audit table's ``UNIQUE (tenant_id, project_id, idempotency_key)`` is
+    created by the store as well, and it is what makes a replayed execution land on the same
+    draft instead of a second one.
+    """
+
+    from ..change_claims import PostgresChangeClaimRepository
+
+    PostgresChangeClaimRepository(connection).initialize()
+    _harden_tables(connection, ("change_claim", "change_claim_audit"))
+
+
+def _initialize_procurement_register(connection: Any) -> None:
+    """Give a deployed database the procurement register the bid tools read.
+
+    ``procurement.bid_read``, ``procurement.bid_compare`` and ``procurement.bid_policy_read`` are
+    built over ``BidToolDependencies.repository``, the canonical ``BackendP0Repository`` the P0 HTTP
+    boundary serves too (docs/ai-workbench/AI_ASSISTANT_V1_CAPABILITY_ROADMAP.md). Only
+    ``InMemoryBackendP0Repository`` and ``SQLiteBackendP0Repository`` implemented that protocol, and
+    the SQLite one runs ``executescript`` plus a commit inside ``__init__`` -- mounted on the
+    request-scoped proxy that is the CB-15 failure shape -- so ``production_runtime`` passed
+    ``bids=None`` and the deployed registry simply lacked the three capabilities while preview and
+    the stdio connector answered them.
+
+    The body delegates to ``PostgresBackendP0Repository.initialize()`` the way step 61 delegates the
+    change-claim register and step 54 the coaching journal, so ``backend_p0_records`` arrives under a
+    version instead of having no owner at all. A row names a tenant, a project and a supplier's quote
+    and carries the commercial figures behind a purchase decision, so both relations receive the
+    step-16 direct-API lock. The four-part primary key and the project prefix index come from the
+    store as well; that index is what stops a bid read from scanning every tenant's procurement rows.
+    """
+
+    from ..backend_p0.persistence import PostgresBackendP0Repository
+
+    PostgresBackendP0Repository(connection).initialize()
+    _harden_tables(connection, ("backend_p0_schema_version", "backend_p0_records"))
 
 
 PRODUCTION_STEPS: tuple[MigrationStep, ...] = (
@@ -1637,6 +1931,43 @@ PRODUCTION_STEPS: tuple[MigrationStep, ...] = (
         1,
         _initialize_summarize_store_registers,
     ),
+    MigrationStep(
+        56,
+        "project-administration-summarize-periods",
+        1,
+        _initialize_summarize_periods,
+    ),
+    MigrationStep(57, "project-summary-register", 1, _initialize_summary_register),
+    MigrationStep(
+        58,
+        "baseline-current-project-source",
+        1,
+        _initialize_baseline_current_project_source,
+    ),
+    MigrationStep(
+        59,
+        "summary-baseline-register",
+        1,
+        _initialize_summary_baseline_register,
+    ),
+    MigrationStep(
+        60,
+        "field-operation-register",
+        1,
+        _initialize_field_operation_register,
+    ),
+    MigrationStep(
+        61,
+        "change-claim-register",
+        1,
+        _initialize_change_claim_register,
+    ),
+    MigrationStep(
+        62,
+        "procurement-register",
+        1,
+        _initialize_procurement_register,
+    ),
 )
 
 
@@ -1649,22 +1980,103 @@ _FINGERPRINT_QUERY = (
 )
 
 
-def schema_fingerprint(connection: Any) -> tuple[str, int]:
-    """Return ``(sha256, column_count)`` for the public schema.
+def schema_structure(connection: Any) -> tuple[str, int, dict[str, str]]:
+    """Return ``(sha256, table_count, per_table_digest)`` for the current schema.
 
-    Only the CUBI application owns the ``public`` schema of the reference
-    database; Supabase system schemas live elsewhere. The fingerprint therefore
-    covers every table the runtime can read or write.
+    One read of ``information_schema.columns`` produces all three: the whole-schema hash the
+    ledger stamps, and - new here - a digest per table. The per-table map exists because the hash
+    alone cannot answer the only question an operator asks when ``drift.structural`` is non-empty,
+    which is *which objects* moved. A row of the fingerprint is ``table.column:data_type:
+    nullable:default``, so a table's digest changes if and only if one of its columns' shape
+    changes, and a table appearing or disappearing changes the key set.
+
+    Only the CUBI application owns the ``public`` schema of the reference database; Supabase
+    system schemas live elsewhere, so the fingerprint covers every table the runtime can read or
+    write.
     """
 
     rows = connection.execute(_FINGERPRINT_QUERY).fetchall()
     digest = hashlib.sha256()
-    tables: set[str] = set()
+    tables: dict[str, list[str]] = {}
     for row in rows:
         table, column, data_type, nullable, default = row[0], row[1], row[2], row[3], row[4]
-        tables.add(str(table))
+        table = str(table)
+        tables.setdefault(table, []).append(f"{column}:{data_type}:{nullable}:{default}")
         digest.update(f"{table}.{column}:{data_type}:{nullable}:{default}\n".encode("utf-8"))
-    return digest.hexdigest(), len(tables)
+    per_table = {
+        table: hashlib.sha256("\n".join(columns).encode("utf-8")).hexdigest()[:16]
+        for table, columns in tables.items()
+    }
+    return digest.hexdigest(), len(tables), per_table
+
+
+def schema_fingerprint(connection: Any) -> tuple[str, int]:
+    """The public two-value form of :func:`schema_structure`.
+
+    Kept as its own function because every existing caller unpacks exactly this pair - the
+    readiness body and the migration harnesses - and the per-table map is only needed where a
+    divergence has to be explained.
+    """
+
+    schema_hash, table_count, _ = schema_structure(connection)
+    return schema_hash, table_count
+
+
+def _manifest_text(digests: Mapping[str, str]) -> str:
+    """The ledger's storage form of a per-table digest map: sorted, compact, decode-tolerant."""
+
+    return json.dumps(digests, sort_keys=True, separators=(",", ":"))
+
+
+def _manifest_rows(raw: Any) -> dict[str, str] | None:
+    """Decode a stored manifest, treating anything unreadable as simply not recorded.
+
+    A ledger row written before the column existed holds NULL, and a truncated value from a
+    half-applied manual edit must not turn a boot into an exception; both mean the same thing to
+    the caller - the divergence will be reported without object names.
+    """
+
+    if not raw:
+        return None
+    try:
+        data = json.loads(raw)
+    except (TypeError, ValueError):
+        return None
+    if not isinstance(data, dict) or not data:
+        return None
+    return {str(table): str(digest) for table, digest in data.items()}
+
+
+def _ledger_structure_manifest(connection: Any, version: int | None) -> dict[str, str] | None:
+    """The per-table map recorded against one ledger row, or ``None``.
+
+    Its own read, in the shape ``_ledger_body_hashes`` established: the five-column identity read
+    that every harness and caller answers has to stay exactly that shape.
+    """
+
+    if version is None:
+        return None
+    row = connection.execute(
+        f"SELECT structure_manifest FROM {LEDGER_TABLE} WHERE version=%s", (version,)
+    ).fetchone()
+    if row is None or len(row) < 1:
+        return None
+    return _manifest_rows(row[0])
+
+
+def _structure_difference(
+    previous: Mapping[str, str] | None, current: Mapping[str, str]
+) -> dict[str, object]:
+    """Name the objects that moved between a recorded manifest and the live schema."""
+
+    if not previous:
+        return {"status": "manifest_unrecorded", "added": [], "removed": [], "changed": []}
+    added = sorted(table for table in current if table not in previous)
+    removed = sorted(table for table in previous if table not in current)
+    changed = sorted(
+        table for table, digest in current.items() if table in previous and previous[table] != digest
+    )
+    return {"status": "named", "added": added, "removed": removed, "changed": changed}
 
 
 def _ensure_ledger(connection: Any) -> None:
@@ -1678,7 +2090,8 @@ def _ensure_ledger(connection: Any) -> None:
             duration_ms INTEGER NOT NULL DEFAULT 0,
             runtime_version INTEGER NOT NULL,
             structure_hash TEXT,
-            body_hash TEXT
+            body_hash TEXT,
+            structure_manifest TEXT
         )"""
     )
     # A database whose ledger predates the revision column cannot be widened by the
@@ -1695,6 +2108,12 @@ def _ensure_ledger(connection: Any) -> None:
     )
     connection.execute(
         f"ALTER TABLE {LEDGER_TABLE} ADD COLUMN IF NOT EXISTS body_hash TEXT"
+    )
+    # The per-table digests that explain a structural finding. NULLable and added idempotently
+    # for the same reason as the three above: a ledger that predates the column must still boot,
+    # and a row written before it existed legitimately has no manifest to offer.
+    connection.execute(
+        f"ALTER TABLE {LEDGER_TABLE} ADD COLUMN IF NOT EXISTS structure_manifest TEXT"
     )
 
 
@@ -1727,6 +2146,241 @@ def _ledger_body_hashes(connection: Any) -> dict[int, str | None]:
         f"SELECT version, body_hash FROM {LEDGER_TABLE} ORDER BY version"
     ).fetchall()
     return {int(row[0]): (None if row[1] is None else str(row[1])) for row in rows}
+
+
+# The four diagnostic fields that name an object rather than describe a problem. ``context``,
+# ``message_detail``, ``internal_query`` and ``statement_position`` are deliberately absent: they
+# carry query text and server paths, which belong in a runtime log and not on an open route.
+_FAILURE_DIAGNOSTIC_FIELDS: tuple[tuple[str, str], ...] = (
+    ("column", "column_name"),
+    ("relation", "table_name"),
+    ("constraint", "constraint_name"),
+    ("type", "datatype_name"),
+)
+
+# Postgres names an absent table, view or index under the generic word ``relation``, and older
+# servers fill no diagnostic field at all for 42P01, so the message is scanned for the same four
+# phrases. Only the quoted identifier is kept, and only if it is a plain folded name.
+_FAILURE_MESSAGE_FIELDS = re.compile(
+    r'\b(?P<kind>column|relation|constraint|type)\s+"(?P<name>[a-z_][a-z0-9_]{0,62})"'
+    r'(?:\s+(?:of|on|for)\s+relation\s+"(?P<relation>[a-z_][a-z0-9_]{0,62})")?'
+)
+
+_FAILURE_COLUMNS_QUERY = (
+    "SELECT table_name, column_name FROM information_schema.columns "
+    "WHERE table_schema = current_schema() AND table_name = ANY(%s) "
+    "ORDER BY table_name, ordinal_position"
+)
+
+
+def _diag_objects(exc: BaseException) -> list[dict[str, object]]:
+    """The objects a psycopg error names in its structured fields.
+
+    ``diag`` is a psycopg property that reads the server's error report, so it is absent on every
+    other exception shape and can fail on a half-built one; both mean the same thing here - the
+    error told us nothing it was willing to name.
+    """
+
+    try:
+        diag = exc.diag
+    except Exception:
+        return []
+    if diag is None:
+        return []
+    relation = ""
+    try:
+        relation = _plain_identifier(getattr(diag, "table_name", None))
+    except Exception:
+        relation = ""
+    entries: list[dict[str, object]] = []
+    for kind, attribute in _FAILURE_DIAGNOSTIC_FIELDS:
+        try:
+            name = _plain_identifier(getattr(diag, attribute, None))
+        except Exception:
+            continue
+        if not name:
+            continue
+        entries.append(
+            {
+                "kind": kind,
+                "name": name,
+                "relation": name if kind == "relation" else relation,
+            }
+        )
+    return entries
+
+
+def _message_objects(text: str) -> list[dict[str, object]]:
+    """The same four kinds, recovered from the message when the server sent no fields.
+
+    A phrase match is the only way in: the surrounding word has to say ``column``, ``relation``,
+    ``constraint`` or ``type`` immediately before a plain quoted name, so a host, a port or a role
+    in the sentence around it has no way to be read as an object.
+    """
+
+    entries: list[dict[str, object]] = []
+    for match in _FAILURE_MESSAGE_FIELDS.finditer(text):
+        kind = match.group("kind")
+        name = match.group("name")
+        if kind == "relation":
+            entries.append({"kind": "relation", "name": name, "relation": name})
+        else:
+            entries.append(
+                {"kind": kind, "name": name, "relation": match.group("relation") or ""}
+            )
+    return entries
+
+
+def _failure_objects(
+    exc: BaseException, *, cap: int = FAILURE_OBJECT_CAP
+) -> tuple[list[dict[str, object]], bool]:
+    """What the failing statement complained about, fields before message, capped and deduped.
+
+    A column or constraint that arrived with a relation is followed by that relation as its own
+    finding: ``present: false`` on a column does not say whether the table above it survived, and
+    the two readings lead an operator to different repairs.
+    """
+
+    entries = _diag_objects(exc)
+    if not entries:
+        try:
+            text = str(exc)
+        except Exception:
+            text = ""
+        entries = _message_objects(text)
+    seen: set[tuple[str, str, str]] = set()
+    ordered: list[dict[str, object]] = []
+
+    def keep(entry: dict[str, object]) -> None:
+        key = (str(entry["kind"]), str(entry["name"]), str(entry["relation"]))
+        if key in seen:
+            return
+        seen.add(key)
+        ordered.append(entry)
+
+    for entry in entries:
+        keep(entry)
+        relation = str(entry["relation"])
+        if relation and entry["kind"] != "relation":
+            keep({"kind": "relation", "name": relation, "relation": relation})
+    return ordered[:cap], len(ordered) > cap
+
+
+def _live_relations(connection: Any, relations: Iterable[str]) -> dict[str, set[str]]:
+    """The columns that exist right now for exactly the named relations.
+
+    A relation appears in the result if and only if the catalog holds it, which is the presence
+    answer for a relation name; its column names are the presence answer for a column name. A
+    relation that does not exist contributes no rows, so one read covers both cases.
+    """
+
+    rows = connection.execute(_FAILURE_COLUMNS_QUERY, (sorted(relations),)).fetchall()
+    found: dict[str, set[str]] = {}
+    for row in rows:
+        found.setdefault(str(row[0]), set()).add(str(row[1]))
+    return found
+
+
+def _ledger_manifests(connection: Any) -> dict[int, dict[str, str]]:
+    """Every recorded per-table map, by version - the only provenance the ledger can offer.
+
+    Rows written before the column existed, and rows whose step failed before the map was stamped,
+    simply do not appear. That is the difference between ``recorded_by: null`` meaning "no step
+    ever recorded this relation" and meaning "nothing has been recorded yet", and the caller reads
+    it off ``manifest_rows`` beside the names.
+    """
+
+    rows = connection.execute(
+        f"SELECT version, structure_manifest FROM {LEDGER_TABLE} ORDER BY version"
+    ).fetchall()
+    found: dict[int, dict[str, str]] = {}
+    for row in rows:
+        manifest = _manifest_rows(row[1])
+        if manifest:
+            found[int(row[0])] = manifest
+    return found
+
+
+def _object_present(entry: Mapping[str, object], live: Mapping[str, set[str]]) -> bool | None:
+    """Whether the named object is in the schema now, or ``None`` when no read can say.
+
+    Constraints and types have no inventory here: ``information_schema.columns`` answers tables,
+    views and their columns, and guessing from anything else would report a verdict the reader
+    cannot tell apart from a measurement.
+    """
+
+    kind = str(entry["kind"])
+    relation = str(entry["relation"])
+    if kind == "relation":
+        return relation in live
+    if kind == "column":
+        if not relation:
+            return None
+        if relation not in live:
+            return False
+        return str(entry["name"]) in live[relation]
+    return None
+
+
+def _failure_facts(connection: Any, exc: BaseException, *, cap: int = FAILURE_OBJECT_CAP) -> dict[str, object]:
+    """Turn one caught step exception into the object facts a witness can act on.
+
+    A signature says a step died with ``UndefinedColumn:42703``. It does not say which column, that
+    the table above it is there, or which recorded step was supposed to have widened it - and those
+    three answers are the difference between "re-run the migration" and "step 12's column is gone
+    although the ledger says 12 applied", which is what PR #2439 needed and nobody had.
+
+    Everything here is read after :func:`_step_scope` has rolled the step back, so ``present``
+    describes the state the surviving boot actually serves, and it is read only when the error named
+    something: a step body that raises an ordinary Python error costs no queries at all.
+    """
+
+    entries, more = _failure_objects(exc, cap=cap)
+    if not entries:
+        return {
+            "objects": [],
+            "objects_more": False,
+            "objects_status": "unqualified",
+            "manifest_rows": 0,
+        }
+    relations = {str(entry["relation"]) for entry in entries if entry["relation"]}
+    live: dict[str, set[str]] | None = {} if not relations else None
+    if relations:
+        try:
+            live = _live_relations(connection, relations)
+        except Exception:
+            live = None
+    manifests: dict[int, dict[str, str]] = {}
+    try:
+        manifests = _ledger_manifests(connection)
+    except Exception:
+        manifests = {}
+    objects: list[dict[str, object]] = []
+    for entry in entries:
+        relation = str(entry["relation"])
+        recorded_by = next(
+            (
+                version
+                for version in sorted(manifests)
+                if relation and relation in manifests[version]
+            ),
+            None,
+        )
+        objects.append(
+            {
+                "kind": str(entry["kind"]),
+                "name": str(entry["name"]),
+                "relation": relation or None,
+                "present": None if live is None else _object_present(entry, live),
+                "recorded_by": recorded_by,
+            }
+        )
+    return {
+        "objects": objects,
+        "objects_more": more,
+        "objects_status": "unreadable" if live is None else "named",
+        "manifest_rows": len(manifests),
+    }
 
 
 def _drift_policy() -> str:
@@ -1907,49 +2561,74 @@ def apply_migrations(
                 type(exc).__name__,
                 str(getattr(exc, "sqlstate", "") or getattr(exc, "pgcode", "") or "-"),
             )
+            # Taken after the duration so the attribution reads below cannot inflate the step's own
+            # number, and after ``_step_scope`` rolled back so the live schema is what survives.
+            facts = _failure_facts(connection, exc)
             failed.append(
                 {
                     "version": step.version,
                     "name": step.name,
                     "duration_ms": duration_ms,
                     "signature": signature,
+                    **facts,
                 }
             )
             print(
-                "cubi: migration step failed version=%d name=%s signature=%s"
-                % (step.version, step.name, signature)
+                "cubi: migration step failed version=%d name=%s signature=%s objects=%s"
+                % (
+                    step.version,
+                    step.name,
+                    signature,
+                    ",".join(
+                        "%s:%s" % (obj["kind"], obj["name"]) for obj in facts["objects"]
+                    )
+                    or "-",
+                )
             )
             continue
         applied.append(
             {"version": step.version, "name": step.name, "duration_ms": duration_ms}
         )
 
-    schema_hash, table_count = schema_fingerprint(connection)
+    schema_hash, table_count, table_digests = schema_structure(connection)
 
     previous_hash: str | None = None
+    previous_version: int | None = None
     ledger = _ledger_rows(connection)
     for row in reversed(ledger):
         if row.structure_hash:
             previous_hash = row.structure_hash
+            previous_version = row.version
             break
+    previous_manifest = _ledger_structure_manifest(connection, previous_version)
 
     structural_drift: list[str] = []
     if applied:
         # The fingerprint change is explained by this run; record it so the next
-        # cold start compares against the migrated shape, not the old one.
+        # cold start compares against the migrated shape, not the old one. The
+        # per-table map is stamped in the same statement because it is the record
+        # of exactly the shape this hash describes.
         connection.execute(
-            f"UPDATE {LEDGER_TABLE} SET structure_hash=%s WHERE version=%s",
-            (schema_hash, applied[-1]["version"]),
+            f"UPDATE {LEDGER_TABLE} SET structure_hash=%s, structure_manifest=%s WHERE version=%s",
+            (schema_hash, _manifest_text(table_digests), applied[-1]["version"]),
         )
     elif previous_hash is not None and previous_hash != schema_hash:
         structural_drift.append("structure")
+    elif previous_version is not None and previous_manifest is None:
+        # Nothing moved and the baseline row carries no map yet, so today's shape IS the recorded
+        # one and can be stored without claiming anything was migrated. This is the step that turns
+        # the next divergence from two hashes into a list of objects.
+        connection.execute(
+            f"UPDATE {LEDGER_TABLE} SET structure_manifest=%s WHERE version=%s",
+            (_manifest_text(table_digests), previous_version),
+        )
 
     policy = (drift_policy or _drift_policy()).strip().lower()
     if policy not in DRIFT_POLICIES:
         policy = "report"
     drift: Mapping[str, object] | None = None
     if checksum_drift or revision_drift or body_drift or structural_drift:
-        drift = {
+        finding: dict[str, object] = {
             "policy": policy,
             "checksum": checksum_drift,
             "revision": revision_drift,
@@ -1958,6 +2637,9 @@ def apply_migrations(
             "recorded_hash": (previous_hash or "")[:16],
             "current_hash": schema_hash[:16],
         }
+        if structural_drift:
+            finding["structural_diff"] = _structure_difference(previous_manifest, table_digests)
+        drift = finding
 
     final_rows = _ledger_rows(connection)
     report = MigrationReport(
@@ -1971,6 +2653,7 @@ def apply_migrations(
         schema_hash=schema_hash,
         table_count=table_count,
         ledger_version=max((row.version for row in final_rows), default=0),
+        runtime_version=runtime_version,
     )
     if drift is not None and policy == "fail":
         raise MigrationError(
@@ -2036,4 +2719,5 @@ __all__ = [
     "apply_migrations",
     "current_state",
     "schema_fingerprint",
+    "schema_structure",
 ]
