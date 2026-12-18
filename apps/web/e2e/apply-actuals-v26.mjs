@@ -717,19 +717,77 @@ async function main() {
       await setDate(page, target);
       painted = await settle(page, (state) => state.newDateValue === target);
       assert(painted.dateModeValue === "per_project", `the dialog opens on each project's own date, painted ${painted.dateModeValue}`);
+      // Which project the header field drives is state, not a constant: the row date slots are keyed by it
+      // (apps/web/src/workspace-apply-actuals.ts:215-217), so the repair-back claim below names it from the paint.
+      const activeAtStart = painted.active;
+      assert(activeAtStart !== null, "the register does not name the row its header field is driving");
       const perRow = painted.projects.filter((entry) => entry.unreadable === null).map((entry) => entry.hasRowDate);
       assert(perRow.length > 0 && perRow.every((value) => value === true), `per-project mode must paint a date input per readable row -> ${JSON.stringify(perRow)}`);
       await page.setSelect(sel("[data-apply-date-mode]"), "shared");
       await sleep(320);
       painted = await settle(page, (state) => state.dateModeValue === "shared");
-      const sharedCells = painted.projects.filter((entry) => entry.unreadable === null).map((entry) => entry.hasRowDate);
-      assert(sharedCells.every((value) => value === false), `shared mode must retire the per-row inputs -> ${JSON.stringify(sharedCells)}`);
-      const shownCells = painted.projects.filter((entry) => entry.unreadable === null).map((entry) => entry.cells[5]);
-      assert(shownCells.every((value) => value === target), `each row must show the shared date, painted ${JSON.stringify(shownCells)}`);
+      const retired = painted.projects.filter((entry) => entry.unreadable === null).map((entry) => entry.hasRowDate);
+      assert(retired.every((value) => value === false), `shared mode must retire the per-row inputs -> ${JSON.stringify(retired)}`);
+      // Witness run 50229704668 stopped here on two claims the shipped code does not make. Flipping the mode
+      // does not carry the per-project date across: the shared slot is its own state, seeded once when it is
+      // empty (apps/web/src/workspace-apply-actuals.ts:758-761), and while the mode is shared the header field
+      // writes that slot rather than a project's (:765-770). And a row whose own cycle lacks the shared date
+      // declares it: the cell paints the date and then the shipped "not a period end" note (:516-517, :531),
+      // so demanding the bare date asked the product to hide a per-project truth it is built to announce.
+      // The rows did agree on one date, which is Help's claim; the assertion now goes to the value the control
+      // that owns it holds, and each row is answered from its own route.
+      const sharedSeed = painted.newDateValue;
+      assert(sharedSeed !== null, "shared mode paints no date, so there is nothing for the rows to agree on");
+      const seededCells = painted.projects.filter((entry) => entry.unreadable === null).map((entry) => entry.cells[5]);
+      assert(seededCells.every((value) => value.startsWith(sharedSeed)),
+        `the flip to shared leaves a row off the one shared date ${sharedSeed} -> ${JSON.stringify(seededCells)}`);
+      await setDate(page, target);
+      painted = await settle(page, (state) => state.newDateValue === target);
+      const readable = painted.projects.filter((entry) => entry.unreadable === null);
+      assert(readable.length > 1, `the register paints ${readable.length} readable row(s), so a shared date has nothing to be shared across`);
+      // The shared date is now the header's own value in shared mode, and every row is held to the read of its
+      // own record: the candidate count it paints, the text of its date cell, and whether it carries the note.
+      const own = new Map();
+      for (const entry of readable) {
+        const fresh = candidatesOf(await serverRow(page, entry.id));
+        own.set(entry.id, fresh);
+        assert(Number(entry.candidates) === fresh.length,
+          `row ${entry.id} paints ${entry.candidates} candidates, its own read offers ${JSON.stringify(fresh)}`);
+      }
+      assert((own.get(PROJECT) ?? []).includes(target),
+        `${target} came from ${PROJECT}'s read, which no longer offers it -> ${JSON.stringify(own.get(PROJECT))}`);
+      const annotated = readable.filter((entry) => entry.unofferedMark !== null).map((entry) => entry.id);
+      const expectedNotes = readable.filter((entry) => !(own.get(entry.id) ?? []).includes(target)).map((entry) => entry.id);
+      assert(JSON.stringify(annotated) === JSON.stringify(expectedNotes),
+        `the shared date is flagged on ${JSON.stringify(annotated)}; the rows whose own read lacks ${target} are ${JSON.stringify(expectedNotes)}`);
+      assert(annotated.length < readable.length,
+        `every row is annotated for ${target} although ${PROJECT} offers it -> ${JSON.stringify(annotated)}`);
+      for (const entry of readable) {
+        const wanted = (own.get(entry.id) ?? []).includes(target) ? target : `${target} not a period end`;
+        assert(entry.cells[5] === wanted,
+          `row ${entry.id} carries ${JSON.stringify(entry.cells[5])}, expected ${JSON.stringify(wanted)} on its own read ${JSON.stringify(own.get(entry.id))}`);
+      }
       await page.setSelect(sel("[data-apply-date-mode]"), "per_project");
       await sleep(320);
       painted = await settle(page, (state) => state.dateModeValue === "per_project" && state.projects.every((entry) => entry.unreadable !== null || entry.hasRowDate));
-      return { per_row_inputs: perRow.filter(Boolean).length, shared_shown: target };
+      // Coming back has to hand each row its own slot, not the shared date it was displaying. The project the
+      // header was driven on keeps that date; the others return to the first end their own route offers, which
+      // is what the register seeds them with at apps/web/src/workspace-apply-actuals.ts:260.
+      const back = painted.projects.filter((entry) => entry.unreadable === null);
+      assert(back.length === readable.length, `returning to per-project mode lost rows: ${back.length} of ${readable.length}`);
+      for (const entry of back) {
+        const wanted = entry.id === activeAtStart ? target : ((own.get(entry.id) ?? [])[0] ?? "");
+        assert(entry.rowDate === wanted,
+          `row ${entry.id} came back on ${JSON.stringify(entry.rowDate)} instead of its own ${JSON.stringify(wanted)} -> ${JSON.stringify(own.get(entry.id))}`);
+      }
+      return {
+        per_row_inputs: perRow.filter(Boolean).length,
+        shared_slot_on_flip: sharedSeed,
+        shared_shown: target,
+        rows: readable.length,
+        annotated_rows: annotated,
+        active_at_start: activeAtStart,
+      };
     });
 
     await scenario("7", "D5: both of Help's recalculate rules are offered and the choice reaches the request body", async () => {
