@@ -876,7 +876,7 @@ export function mountWorkspaceProgressPage(host: HTMLElement, options: ProgressP
   }
 
   function render(): void {
-    host.innerHTML = `<div class="cp-register-toolbar"><strong>${escapeHtml(say("Activity Progress", "پیشرفت فعالیت‌ها"))}</strong><div><button type="button" data-progress-action="refresh" ${state.busy ? "disabled" : ""}>${escapeHtml(say("Refresh", "به‌روزرسانی"))}</button><button type="button" data-rail-action="activities">${escapeHtml(say("Open Schedule", "بازکردن زمان‌بندی"))}</button></div></div>
+    const parkedFocus = captureFocusedControl(); host.innerHTML = `<div class="cp-register-toolbar"><strong>${escapeHtml(say("Activity Progress", "پیشرفت فعالیت‌ها"))}</strong><div><button type="button" data-progress-action="refresh" ${state.busy ? "disabled" : ""}>${escapeHtml(say("Refresh", "به‌روزرسانی"))}</button><button type="button" data-rail-action="activities">${escapeHtml(say("Open Schedule", "بازکردن زمان‌بندی"))}</button></div></div>
       ${renderRegister()}
       <div class="cp-progress-details-grid">
         <section class="cp-register-details"><header><strong>${escapeHtml(say("Progress Details", "جزئیات پیشرفت"))}</strong><span>${escapeHtml(state.selectedActivityId ?? say("No selection", "بدون انتخاب"))}</span></header><div class="cp-register-detail-content">${renderEditor()}</div></section>
@@ -890,6 +890,74 @@ export function mountWorkspaceProgressPage(host: HTMLElement, options: ProgressP
     const activeRow = host.querySelector<HTMLElement>("[data-progress-row].is-selected");
     if (activeRow && typeof activeRow.scrollIntoView === "function") {
       activeRow.scrollIntoView({ block: "nearest" });
+    }
+    restoreFocusedControl(parkedFocus);
+  }
+
+  type ParkedFocus = {
+    name: string | null;
+    tag: string;
+    path: number[];
+    start: number | null;
+    end: number | null;
+  };
+
+  /**
+   * Every repaint of this panel replaces host.innerHTML, which detaches whatever held the
+   * caret and leaves document.activeElement on <body>. So the commands that park the caret
+   * here - Tools > Store Period Performance (main.ts:4108), its Alt+T, O chord, the rail
+   * button - lose it again to the first read that returns, and a user mid-entry loses the
+   * caret position too. Capture where the caret was before the swap and put it back after:
+   * by name when the control has one, otherwise by its child path from host, accepted only
+   * when the tag matches so a changed row count cannot move the caret into another control.
+   * The Progress unit tests mount this page over a stub host with no document at all, hence
+   * the guard rather than a bare activeElement read.
+   */
+  function captureFocusedControl(): ParkedFocus | null {
+    if (typeof document === "undefined") return null;
+    const active = document.activeElement;
+    if (!active || active.nodeType !== 1 || !host.contains(active)) return null;
+    const path: number[] = [];
+    let walk: HTMLElement | null = active as HTMLElement;
+    while (walk && walk !== host) {
+      const parent: HTMLElement | null = walk.parentElement;
+      if (!parent) return null;
+      path.push(Array.from(parent.children).indexOf(walk));
+      walk = parent;
+    }
+    const field = active as HTMLInputElement;
+    const isField = typeof field.setSelectionRange === "function";
+    return {
+      name: active.getAttribute("name"),
+      tag: active.tagName,
+      path,
+      start: isField && typeof field.selectionStart === "number" ? field.selectionStart : null,
+      end: isField && typeof field.selectionEnd === "number" ? field.selectionEnd : null,
+    };
+  }
+
+  function restoreFocusedControl(parked: ParkedFocus | null): void {
+    if (!parked) return;
+    let target: HTMLElement | null =
+      parked.name && !parked.name.includes('"') ? host.querySelector<HTMLElement>(`[name="${parked.name}"]`) : null;
+    if (!target) {
+      let node: HTMLElement = host;
+      for (let depth = parked.path.length - 1; depth >= 0; depth -= 1) {
+        const next = Array.from(node.children)[parked.path[depth]] as HTMLElement | undefined;
+        if (!next) return;
+        node = next;
+      }
+      if (node.tagName === parked.tag) target = node;
+    }
+    if (!target) return;
+    target.focus({ preventScroll: true });
+    const field = target as HTMLInputElement;
+    if (typeof field.setSelectionRange === "function" && parked.start !== null && parked.end !== null) {
+      try {
+        field.setSelectionRange(parked.start, parked.end);
+      } catch {
+        // the restored control rejects the range; the caret keeps its default position
+      }
     }
   }
 

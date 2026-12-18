@@ -855,8 +855,8 @@ async function main() {
 
     // CB-43 layer 1. Help's Ch.2 Tools toolbar table (engineering-v26 pages.txt:5916-5926, whose page footer sits at
     // :5969 = printed p.77 of 93) lists a Store Period Performance button reading "Opens the Store Period Performance
-    // dialog box." The command, its Alt-T, O chord (pages.txt:2183, bound at workspace-desktop-shell.ts:952) and the
-    // Tools menu row (:1639) shipped before this unit; the rail button was the missing half. Clicking it has to run the
+    // dialog box." The command, its Alt-T, O chord (pages.txt:2183, bound at workspace-desktop-shell.ts:990) and the
+    // Tools menu row (:1702) shipped before this unit; the rail button was the missing half. Clicking it has to run the
     // dispatch the menu row runs (apps/web/src/main.ts:4101), which activates the Progress window and parks the caret
     // in the Stored Period Performance section - the DOCUMENTED DIVERGENCE from Help's dialog box, asserted here as
     // observed behaviour rather than described in a comment.
@@ -876,6 +876,21 @@ async function main() {
     assert(periodButton.disabled === false, "the Store Period Performance button is disabled while a project is open");
     assert(periodButton.label === "Store Period Performance", `the button's accessible name is not Help's leaf: ${periodButton.label}`);
     assert(/store period performance/i.test(periodButton.title), `the button carries no tooltip naming the command: ${periodButton.title}`);
+    await page.evaluate(`(() => {
+      window.__cb43FocusLog = [];
+      const note = (type) => {
+        const active = document.activeElement;
+        window.__cb43FocusLog.push({
+          type,
+          at: Math.round(performance.now()),
+          tag: active?.tagName?.toLowerCase() ?? null,
+          name: active?.getAttribute?.("name") ?? null,
+          inPeriod: Boolean(active?.closest?.("[data-progress-period-actuals]")),
+        });
+      };
+      document.addEventListener("focusin", () => note("focusin"), true);
+      document.addEventListener("focusout", () => note("focusout"), true);
+    })()`);
     await page.realClick('[data-tool-family="tools"] [data-tool-command-id="tools.period-performance"]');
     await page.waitFor(
       `document.querySelector(".cp-p6-workspace")?.dataset.activeMenu === "progress"`,
@@ -888,9 +903,9 @@ async function main() {
       return { controls: section.querySelectorAll("select, input, button").length };
     })()`, "the Progress window renders the Stored Period Performance section", 20000);
     assert(periodSection.controls > 0, "the Stored Period Performance section mounted without any control to focus");
-    // focusWhenReady (main.ts:1093) waits 25ms per attempt for up to 20 attempts after the render that consumed the
-    // pending selector, so the caret legitimately arrives after the section does. Wait for it, then wait again so a
-    // repaint that drops it cannot pass as a park.
+    // focusWhenReady (main.ts:1093) retries every 25ms after the render that consumed the pending selector, so the
+    // caret legitimately arrives after the section does. Wait for it, then wait again so a repaint that drops it
+    // cannot pass as a park. The focusin/focusout log distinguishes "never reached" from "reached, then lost".
     const focusSample = () => page.evaluate(`(() => {
       const section = document.querySelector("[data-progress-period-actuals]");
       const describe = (node) => node && node.tagName ? {
@@ -914,10 +929,12 @@ async function main() {
       if (focusArrived.focusedInside) break;
       await sleep(200);
     }
-    assert(focusArrived.focusedInside, `the command activated the window but never parked the caret in the period form (main.ts:4108): ${JSON.stringify(focusArrived)}`);
+    const focusLog = await page.evaluate(`window.__cb43FocusLog ?? []`);
+    assert(focusArrived.focusedInside, `the command activated the window but never parked the caret in the period form (main.ts:4108): ${JSON.stringify({ sample: focusArrived, events: focusLog.slice(-12) })}`);
     await sleep(1500);
     const focusSettled = await focusSample();
-    assert(focusSettled.focusedInside, `the caret reached the period form and the window repaint dropped it: ${JSON.stringify(focusSettled)}`);
+    const focusLogSettled = await page.evaluate(`window.__cb43FocusLog ?? []`);
+    assert(focusSettled.focusedInside, `the caret reached the period form and the window repaint dropped it: ${JSON.stringify({ sample: focusSettled, events: focusLogSettled.slice(-12) })}`);
     await capture(page, "cb43-store-period-performance-button");
     record("the Tools rail's Store Period Performance button activates the shipped period command", {
       command: periodButton.command,
@@ -926,6 +943,7 @@ async function main() {
       focusedInside: focusSettled.focusedInside,
       focusedOn: focusSettled.active,
       firstControl: focusSettled.firstControl,
+      focusEvents: focusLogSettled.map((event) => `${event.type} ${event.at}ms ${event.tag ?? "-"}${event.name ? `[${event.name}]` : ""}${event.inPeriod ? " in-period" : ""}`).slice(-12),
     });
     // Leave the workspace on Activities, the window the sections around this one expect.
     await scrollToElement(page, '[data-tool-family="navigation"] [data-tool-command-id="nav.activities"]');

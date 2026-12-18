@@ -1086,11 +1086,11 @@ function focusActivityRow(container: HTMLElement, activityId: string): void {
 }
 
 /**
- * Panels mount asynchronously (schedule options, formula editor), so a command
- * that targets a control inside them may run before that control exists. Retry
- * briefly instead of failing without feedback.
+ * Panels mount asynchronously (schedule options, formula editor, the Progress register
+ * once its reads return), so a command that targets a control inside them can run before it
+ * exists; the budget has to outlast a server round trip, not a frame, or the park is lost.
  */
-function focusWhenReady(selector: string, attempts = 20): void {
+function focusWhenReady(selector: string, attempts = 120): void {
   window.setTimeout(() => {
     const element = document.querySelector<HTMLElement>(selector);
     if (!element) {
