@@ -158,6 +158,34 @@ def test_counters_never_break_readiness() -> None:
     assert payload["pool"] == {}
 
 
+def test_a_structural_explanation_reaches_the_readiness_body_unchanged() -> None:
+    class _Drift(_Report):
+        drift: dict[str, Any] = {
+            "policy": "report",
+            "structural": ["structure"],
+            "recorded_hash": "421eb7f3d904642b",
+            "current_hash": "0bf5edcddbf59896",
+            "structural_diff": {
+                "status": "named",
+                "added": ["cubi_timesheet"],
+                "removed": [],
+                "changed": ["cubi_activity"],
+            },
+        }
+
+    runtime = _runtime()
+    runtime.migration_report = _Drift()  # type: ignore[attr-defined]
+
+    payload = runtime._readiness()
+
+    # Readiness forwards the report's mapping verbatim, so the operator who reads
+    # /api/health/ready sees which objects moved instead of two hashes with no names,
+    # and an explained divergence under the report policy stays ready.
+    assert payload["status"] == "ready"
+    assert payload["schema"]["drift"] == _Drift.drift
+    assert payload["schema"]["drift"]["structural_diff"]["added"] == ["cubi_timesheet"]
+
+
 def test_counters_carry_only_the_four_integers() -> None:
     payload = _runtime()._readiness()
 
