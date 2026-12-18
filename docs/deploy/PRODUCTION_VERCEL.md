@@ -6456,3 +6456,186 @@ Of the 4 cross-day window headings in main before this one, the newest is `2026-
 ending 2026-12-17 10:47Z; this row opens 19:35Z. main's 6,299 lines are all still present in order,
 the additions are 147 non-blank lines and they all sit in this one new row 61, and the committed
 blob measures 6,458 LF lines and 560,217 bytes over 61 `## ` rows
+
+## 2026-12-17 21:43Z -> 2026-12-17 23:53Z — six documented hostnames split two live and four gone, and only the canonical entry serves main's bytes
+
+Row 61 ended by saying the alias follows main, which made the next question obvious: which of the
+names this repository tells people to type actually reach the application that main builds. This
+row answers it with one instrument over the six hostnames the committed documents name, and the
+answer is narrower than the document implies - two of the six answer at all, and of those two only
+the canonical one serves the page main commits. The rest of the row is the #2526 cycle behind it: a
+gate that went red three times for three reasons outside the branch, a landing proved by tree
+equality, and a cache entry this line itself created and then found, twenty-three minutes later,
+still being served.
+
+1. **One survey, derived identity, six names.** The instrument is `alias-map-row62-1797551591.json`
+(23:53:11Z), and it starts by refusing to be a typed list: the hostname, the project and the scope
+are parsed out of `post-landing-witness-row61.py`, the deployment id out of the newest witness
+artifact `post-landing-witness-row61-1797550141.json`, and the canonical URL out of `AGENTS.md` on
+main, so a changed decision shows up as a changed read - `witness_host_is_not_retyped`,
+`witness_deployment_id_is_a_real_read` and `agents_parser_names_this_lines_witness_host` are three
+of its 25 controls. It extracted 6 distinct `*.vercel.app` hostnames from 5 committed documents,
+sent 6 tagged GETs (`cb=line4-audit-row62`), inspected 2 aliases, and located every served page by
+digest inside `apps/web/login.html`'s own history. Its verdict maps carry 16 gating clauses, all
+true, plus 7 observations, and it issued no write: `writes_performed` is the empty list.
+`alias-map-row62-1797551210.superseded-locator-and-verdicts-added.json` (23:46:50Z) is the same
+survey six minutes earlier, before the locator existed: 14 gating clauses and 22 controls, and it
+*passed*, so it is published as superseded for what the instrument lacked rather than for what the
+hosts said. The two runs agree on status and byte count for all 6 names and on digest for the two
+that answer 200; the four error bodies hash differently between them because Vercel writes the edge
+request id into the page, which is why a digest identifies a served document and not a served 404.
+
+2. **Four of the six are gone, in three different ways.** Two of the six answer and four do not,
+and the four do not fail alike.
+`cubi-web-preview-git-feat-eng-activity-operations-hasan-28ad.vercel.app` returns **410** carrying
+`The deployment has been removed` in 78 bytes.
+`cubi-web-preview-git-feat-producti-c31a74-foroughichamshir-7811.vercel.app` and
+`cubi-web-preview-git-feat-vercel-p-8eb184-foroughichamshir-7811.vercel.app` each return **404**
+`DEPLOYMENT_NOT_FOUND` in 107 bytes - the deployment behind the name is gone, not the path.
+`cubi-web-preview.vercel.app` returns **404** `NOT_FOUND` in 79 bytes, which is the application
+answering, and is the same 79-byte shape this document recorded for the short domain when it
+resolved to `dpl_9F2AwKvF9Z6grrH2PSCHnjj6upsR`. Three of the four names below appear in this
+repository's documents and have never appeared in this document:
+`cubi-web-preview-git-feat-eng-activity-operations-hasan-28ad.vercel.app`,
+`cubi-web-preview-git-feat-producti-c31a74-foroughichamshir-7811.vercel.app`,
+`cubi-web-preview-git-feat-vercel-p-8eb184-foroughichamshir-7811.vercel.app`. Every response came
+from `fra1` in 0.51 to 0.68 s, so none of this is a timeout.
+
+3. **Only one of the two live names serves main's page.** Only the canonical hostname serves what
+main commits. `GET /login` on `cubi-web-preview-git-main-foroughichamshir-7811.vercel.app` returned
+200 over 22,054 bytes hashing `d9c226465e6e`, which is `apps/web/login.html` on main byte for byte
+(22,054 bytes, blob `87aaf6b849`, read through `git cat-file`). `GET /login` on
+`cubi-web-preview-foroughichamshir-7811.vercel.app` also returned 200, but over 22,076 bytes
+hashing `0d9d265cecd6` - an object this document has named 5 times before this row, most recently
+in the row `2026-12-13 09:52Z -> 10:02Z`, and the locator independently places it at commits
+`d0c697c6f` (2026-11-22) and `3fd5f1c7e` (2026-11-21) of the 16 that have touched that file, over
+12 distinct digests. `only_the_canonical_host_serves_the_page_main_commits` and
+`every_live_host_serves_an_object_this_repository_committed` are both gating, so the stale object
+counts as a real committed page rather than as garbage: it is an old build of this repository, and
+that is exactly why a visitor cannot tell the difference from the address bar.
+
+4. **The stale entry is seven days old and this line seeded it.** The two ages are the interesting
+numbers. On `cubi-web-preview-foroughichamshir-7811.vercel.app` the survey read `X-Vercel-Cache:
+HIT` with `age: 605,522`: 605,522 seconds, 7.0 days. The largest age this document had recorded for
+that hostname before now is `age: 21,336`, in the row `2026-12-14 17:19Z -> 19:36Z`, so the entry
+standing here is 28.4 times older than anything measured on this line before. Converting the age
+against that response's own `Date` puts the seeding at 2026-12-10T23:41:12Z, which falls inside the
+published window `2026-12-10 23:39Z -> 2026-12-11 00:12Z` - the seven-day-old entry on the hostname
+nobody is supposed to use was created by this line's own reading that minute. On the canonical
+hostname the entry is young and still being served: `age: 1379` at 23:53:17 converts to 23:30:18,
+and `post-landing-witness-row61-1797550141.json` records its `GET /login` as MISS with `age: 0` on
+a `Date` of 23:30:19 and a `Last-Modified` of 23:30:19 - 349 s after the landing commit at
+23:24:26Z. The two runs convert to the same instants: the stale entry's age advanced 383 s across
+383 s of wall clock and the canonical entry's 384 s across 384 s, so neither figure is a single
+response's artifact. What that adds to rows 58 and 59 is a duration: a fetch seeds the entry,
+`cache-control: no-store` does not evict it, and twenty-three minutes of nobody asking is ordinary.
+`age_advances` in the witness pair and the one-second agreement between the two artifacts are both
+checked before this sentence is written.
+
+5. **Two aliases for one stale deployment, one for the current one.** The two live names are not
+two spellings of one deployment. `cubi-web-preview-foroughichamshir-7811.vercel.app` resolves to
+`dpl_GFu3TTQZ1CAVsTdaesVk5rJXsNRV`, `target=preview`, READY, created 2026-11-22T05:19:08Z, whose
+own alias list is *two* hostnames: itself and
+`cubi-web-preview-git-feat-p0-usern-1bda46-foroughichamshir-7811.vercel.app`.
+`cubi-web-preview-git-main-foroughichamshir-7811.vercel.app` resolves to
+`dpl_2JdJNw3wxnH5ujaTp2ALecHgosWZ`, `target=production`, READY, created 2026-12-17T23:24:30Z, whose
+commit is `fdd9b5bd6` - the landing of #2526 - which is an ancestor of main's tip, and whose alias
+list is exactly one hostname. The naked project host is in neither list (`naked_in_aliases` false).
+The survey also records why row 59 refused to trust this command: the deployment behind
+`cubi-web-preview-foroughichamshir-7811.vercel.app` came back with an empty commit field and no
+matching row in `vercel ls`, while everything identity-bearing above rests on the HTTP reads. The
+survey's `vercel ls --limit 40`, recorded in `alias-map-row62-1797551591.json`, returns 40 rows of
+which 9 are READY production, the three newest being `dpl_2JdJNw3wxnH5ujaTp2ALecHgosWZ`
+(`fdd9b5bd6`, created 23:24:30Z), `dpl_FaitE1qpwKk9TggijfJP93eDWjJt` (`3cbc94f79`, 22:18:08Z) and
+`dpl_4m3jFn9874AmCrPFmmJqs2RKJPgy` (`dd6cb8b50`, 20:44:53Z) - the second and third are the tips
+main carried when the gate's third and first discarded runs read it, `3cbc94f79` at 22:23:41Z and
+`dd6cb8b50` at 21:43:21Z.
+
+6. **The documents mostly already point at the right host.** The documents agree with the reads, in
+three of five cases naming one host. `AGENTS.md` (blob `92fffd5709`, 2,813 bytes) names exactly one
+`*.vercel.app` host and it is this line's witness host;
+`docs/standards/CUBI_PAGE_BY_PAGE_DESIGN_AND_ACCEPTANCE.md` (blob `c8c235c8ae`, 19,628 bytes)
+carries one canonical URL line and names the superseded host
+`cubi-web-preview-git-feat-vercel-p-8eb184-foroughichamshir-7811.vercel.app` beside it; the state
+ledger (blob `907244808b`, 711,351 bytes) is the loose one, naming all 6 hosts; the verifier script
+(blob `a57b514f3a`, 15,858 bytes) names one; and this document (blob `67505f984e`, 560,217 bytes)
+names 3 and mentions the canonical one 15 times. The wording the survey required is the shipped
+wording, read with shape parsing rather than substring hope: an identity gate that rejects a
+foreign `Origin`, and the clause that a superseded name must never be presented as the canonical
+link - which is why `no_second_entry_clause` is a gating verdict here and not an observation.
+`canonical_entry_named_by_all_three_governing_reads` is the conjunction of AGENTS.md, the standard
+and the verifier.
+
+7. **Four gate runs, three discarded, none of them the branch.** Four runs of `merge-row61.py`
+exist as artifacts and three are published with their reasons in their names.
+`merge-row61-1797543801.superseded-census-pending-and-readme-forward-citation.json` (21:43:21Z,
+head `8a36171e9`) had 4 preconditions and 2 controls red: the census it read was not finished -
+`test (3.13)` and `test (3.11)` were still queued, each already showing 10/10 steps - and the
+bundle's README cited `fill-row61.py`, which is authored on the branch and only staged by the pass
+this row ships, so `cited_but_uncommitted` named it out of 42 cited names.
+`merge-row61-1797545695.superseded-mergeability-field-not-yet-computed.json` (22:14:55Z) had a
+green census and one red precondition, `pr_mergeable`, because GitHub reports `mergeable: UNKNOWN`
+until it has computed the field; run
+`merge-row61-1797546221.superseded-main-advanced-by-pr-2372.json` (22:23:41Z), 8 minutes later on
+the same head `b34846d85`, read `MERGEABLE` and `mergeStateStatus: CLEAN` from that laziness
+resolved, and went red instead on `head_carries_current_main`, because main had moved to
+`3cbc94f79` under the branch with 1 file - PR #2372 - and the same run found
+`ancestry_reader_notices_a_head_only_sha` false, so the comparator itself was repaired before the
+accepted run. `merge-row61-1797549428.json` (23:17:08Z, head `cf89b5ab9`, whose parents are
+`bcf37f49f` and main's `d6e57734c`) then reported all 47 preconditions and 31 controls true: 7
+check rows, 7 of them GitHub Actions, 66 of 66 steps executed, none in progress, none red, none
+carrying a payment annotation, read at 2026-12-17T23:17:21Z.
+
+8. **Landing, build and witness for #2526.** The merge reply named the squash `fdd9b5bd6` with
+`merged: true` at 23:17:08Z, and `landing-proof-row61-1797550105.json` (23:25:17Z) proved the
+landing: one parent (`d6e57734c`), tree `bcfed11877` equal to the `merge-tree` prediction, 25
+landed paths of which 24 sit under `docs/deploy/evidence/line4/2026-12-17/` and one is this
+document, every head blob surviving the squash, main's 5,678 non-blank lines present in order
+beneath 146 new ones, the migration registry unchanged (blob `bfab7e1ec493`) at 57 steps, and the
+86-entry manifest recomputing to 0 digest mismatches with a planted digest on `append-row59.py`
+correctly flagged - 28 gating verdicts, 24 controls, 0 drift items.
+`post-landing-witness-row61-1797550141.json` (23:29:01Z) then read the served state: the landing
+commit is 23:24:26Z and `vercel ls` shows build `dpl_2JdJNw3wxnH5ujaTp2ALecHgosWZ` created
+23:24:30Z, 4.977 s later, READY at 23:25:45Z after 72.2 s of build work and 75.0 s from creation to
+ready. That is the sixth dispatch measurement in this document under row 61's counting - after 5 s,
+6 s, 6.3 s, 5.348 s, 5.920 s and the 4.714 s of #2524 - and 4.977 s is the second smallest of them,
+for a diff of 25 files with no application code in it. The alias resolved on the first of 8
+attempts at 23:30:15Z to `dpl_2JdJNw3wxnH5ujaTp2ALecHgosWZ`, whose commit is `fdd9b5bd6` and which
+carries the landing with 0 commits between it and main's tip; `GET /api/health/ready` answered 200
+`status=ready`, **version 57, tables 160, `current_hash d5b70e8416cb1233`**, field for field the
+same as the baseline in `post-landing-witness-row60-1797539499.json` on deployment
+`dpl_6PgJaAsQUehNTn9nHrPJSeNZXFxq`, while this read was served by
+`dpl_2JdJNw3wxnH5ujaTp2ALecHgosWZ`: an alias move and a build with no schema consequence,
+`revision_items` 1 and `structural_items` 0. Two gating verdicts were allowed to go false and are
+named as drift rather than red: the alias still serving the witnessed deployment, and that
+deployment's commit still being the witnessed one, because in a window where main moves the honest
+answer is a measurement, not a pin.
+
+9. **Boundaries.** This PR carries the fourth staging block: 31 files - `merge-row61.py` beside its
+accepted run and its 3 superseded runs, the 4 census reads those runs opened,
+`landing-proof-row61.py` and `post-landing-witness-row61.py` each with its artifact and
+`secret-probe-row61-1797543784.json` beside them (5 files), `poll-ci-row61.py` with its 3 logs (4
+files), `fill-row61.py` with `row61.tmpl.md`, `fill-pr-body-row61.py` with `pr-body-row61.tmpl.md`
+and `pr-body-row61.md`, and the two patch scripts that cloned the proof and the witness (7 files),
+this row's composer `fill-row62.py` with `row62.tmpl.md` and the stager that publishes them (3
+files), and the survey `alias-map-row62.py` with both its runs: `alias-map-row62-1797551591.json`
+accepted and `alias-map-row62-1797551210.superseded-locator-and-verdicts-added.json` superseded.
+The manifest then lists 117 entries over 1,368,689 bytes; the third pass's record is preserved as
+history and the fourth binds the document blob this row produces. Read-only throughout, and the
+reads are enumerable: 6 host-path GETs across 6 hostnames, 2 `vercel inspect` calls, one `vercel ls
+--limit 40`, the five committed documents and the login history through `git cat-file` and `git log
+--all`. No env file was opened, no DDL was issued, and no production setting was changed to obtain
+a figure above: `writes_performed` is empty in both `post-landing-witness-row61-1797550141.json`
+and `alias-map-row62-1797551591.json`. Nothing here is secret-shaped - the accepted gate run
+scanned 89 files over 1,560,450 bytes with 0 hits and compiled 36 of 36 instruments clean, and
+`secret-probe-row61-1797543784.json` is the 11-case probe behind that scanner (7 plants, 4
+negatives, `own_source_hit_count` 0). Two caveats. `vercel inspect` still cannot be trusted to map
+a hostname to a deployment, as section 5 shows with a live alias whose commit field is empty, so
+every identity claim above is an HTTP read or a git read. And the naked project host was probed but
+not inspected this time, so its deployment id is carried from the earlier rows rather than re-read:
+2 aliases were inspected, not 6.
+
+Of the 4 cross-day window headings in main before this one, the newest is `2026-12-16 20:15Z`
+ending 2026-12-17 10:47Z; this row opens 21:43Z. main's 6,458 lines are all still present in order,
+the additions are 171 non-blank lines and they all sit in this one new row 62, and the committed
+blob measures 6,641 LF lines and 575,670 bytes over 62 `## ` rows

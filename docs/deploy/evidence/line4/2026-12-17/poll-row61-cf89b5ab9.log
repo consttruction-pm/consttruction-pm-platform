@@ -1,0 +1,27 @@
+row61 poll 1 actions 7 open 7 red 0 partial 0 pay 0 :: typecheck (apps/ queued None/None, typecheck (apps/ queued None/None, typecheck (apps/ queued None/None, test (3.11) queued None/None, test (3.13) queued None/None, typecheck (apps/ in_progre None/None, test (3.12) queued None/None
+row61 poll 2 gh-flap ected party did not properly respond after a period of time, or established connection failed because connected host has failed to respond.
+
+row61 poll 3 actions 7 open 6 red 0 partial 0 pay 0 :: typecheck (apps/ in_progre None/None, typecheck (apps/ queued None/None, typecheck (apps/ in_progre None/None, test (3.11) in_progre None/None, test (3.13) in_progre None/None, typecheck (apps/ success None/None, test (3.12) in_progre None/None
+row61 poll 4 actions 7 open 4 red 0 partial 0 pay 0 :: typecheck (apps/ success None/None, typecheck (apps/ in_progre None/None, typecheck (apps/ success None/None, test (3.11) in_progre None/None, test (3.13) in_progre None/None, typecheck (apps/ success None/None, test (3.12) in_progre None/None
+row61 poll 5 actions 7 open 3 red 0 partial 0 pay 0 :: typecheck (apps/ success None/None, typecheck (apps/ success None/None, typecheck (apps/ success None/None, test (3.11) in_progre None/None, test (3.13) in_progre None/None, typecheck (apps/ success None/None, test (3.12) in_progre None/None
+row61 poll 6 gh-flap ected party did not properly respond after a period of time, or established connection failed because connected host has failed to respond.
+
+row61 poll 7 gh-flap ected party did not properly respond after a period of time, or established connection failed because connected host has failed to respond.
+
+row61 poll 8 actions 7 open 3 red 0 partial 0 pay 0 :: typecheck (apps/ success None/None, typecheck (apps/ success None/None, typecheck (apps/ success None/None, test (3.11) in_progre None/None, test (3.13) in_progre None/None, typecheck (apps/ success None/None, test (3.12) in_progre None/None
+row61 poll 9 actions 7 open 3 red 0 partial 0 pay 0 :: typecheck (apps/ success None/None, typecheck (apps/ success None/None, typecheck (apps/ success None/None, test (3.11) in_progre None/None, test (3.13) in_progre None/None, typecheck (apps/ success None/None, test (3.12) in_progre None/None
+row61 poll 10 actions 7 open 3 red 0 partial 0 pay 0 :: typecheck (apps/ success None/None, typecheck (apps/ success None/None, typecheck (apps/ success None/None, test (3.11) in_progre None/None, test (3.13) in_progre None/None, typecheck (apps/ success None/None, test (3.12) in_progre None/None
+row61 poll 11 actions 7 open 3 red 0 partial 0 pay 0 :: typecheck (apps/ success None/None, typecheck (apps/ success None/None, typecheck (apps/ success None/None, test (3.11) in_progre None/None, test (3.13) in_progre None/None, typecheck (apps/ success None/None, test (3.12) in_progre None/None
+row61 poll 12 gh-flap ected party did not properly respond after a period of time, or established connection failed because connected host has failed to respond.
+
+row61 poll 13 actions 7 open 3 red 0 partial 0 pay 0 :: typecheck (apps/ success None/None, typecheck (apps/ success None/None, typecheck (apps/ success None/None, test (3.11) in_progre None/None, test (3.13) in_progre None/None, typecheck (apps/ success None/None, test (3.12) in_progre None/None
+row61 poll 14 actions 7 open 3 red 0 partial 0 pay 0 :: typecheck (apps/ success None/None, typecheck (apps/ success None/None, typecheck (apps/ success None/None, test (3.11) in_progre None/None, test (3.13) in_progre None/None, typecheck (apps/ success None/None, test (3.12) in_progre None/None
+row61 poll 15 gh-flap ected party did not properly respond after a period of time, or established connection failed because connected host has failed to respond.
+
+row61 poll 16 gh-flap ected party did not properly respond after a period of time, or established connection failed because connected host has failed to respond.
+
+row61 poll 17 actions 7 open 3 red 0 partial 0 pay 0 :: typecheck (apps/ success None/None, typecheck (apps/ success None/None, typecheck (apps/ success None/None, test (3.11) in_progre None/None, test (3.13) in_progre None/None, typecheck (apps/ success None/None, test (3.12) in_progre None/None
+row61 poll 18 gh-flap ected party did not properly respond after a period of time, or established connection failed because connected host has failed to respond.
+
+row61 poll 19 actions 7 open 0 red 0 partial 0 pay 0 :: typecheck (apps/ success None/None, typecheck (apps/ success None/None, typecheck (apps/ success None/None, test (3.11) success None/None, test (3.13) success None/None, typecheck (apps/ success None/None, test (3.12) success None/None
+row61 DONE every GitHub Actions row completed, conclusions not red, no payment annotation; steps not read here (0/7 rows returned a step pair)
