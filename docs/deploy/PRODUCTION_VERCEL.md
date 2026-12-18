@@ -6916,15 +6916,16 @@ web-facing set (`test_production_web_app.py`, `test_staging_smoke.py`,
 `test_production_runtime_construction.py`, `test_schema_bootstrap.py`): **77 passed**. A `compile()`
 sweep over the merged tree's Python files - 1,875 of them, excluding `.git`, virtualenvs,
 `node_modules`, `__pycache__` and `.pytest_cache` - reports 0 syntax failures (@`gate-row65c-out.txt`).
-Main advanced to `341cc0896` while this row was being written; that delta is 21 files with no `.py` among
-them, and this unit's six paths are byte-identical on both sides (@`row65-main-carry.txt`), so the legs
-above are the legs the landing tree serves.
+Main advanced twice while this row was being written - `341cc0896` (#2541) and `2f4af6819` (#2538) - and
+those two landings together are 24 files with no `.py` among them, so this unit's six paths and every leg
+above describe the bytes the landing tree serves: the blobs are identical across both merges and the four
+unit files re-run green on the final head `7f99cb076` (@`row65-main-carry.txt`, @`merged-65b-out.txt`).
 Positions above are this unit's lines on the tree it lands into: the branch merges `origin/main` at
-`3d0a3e3f7` (#2539, which added step 61 `change-claim-register`) on top of `23e6417a3` (#2540), which
-puts +311/-12 lines on `migrations.py` and +3/-2 on `production_runtime.py` against that base, so the
-registry is 61 contiguous steps here, verified by importing the module rather than by counting the
-source (`PRODUCTION_STEPS` at migrations.py:1757, `steps 61 head 61 contiguous True`); the living section's
-citations were re-pinned against the same merged tree, and
+`3d0a3e3f7` (#2539, which added step 61 `change-claim-register`) on top of `23e6417a3` (#2540) and then
+merges `2f4af6819`; against that base the unit puts +311/-12 lines on `migrations.py` and +3/-2 on
+`production_runtime.py`, so the registry is 61 contiguous steps here, verified by importing the module
+rather than by counting the source (`PRODUCTION_STEPS` at migrations.py:1757, `steps 61 head 61
+contiguous True`); the living section's citations were re-pinned against the same merged tree, and
 `enterprise_task_repository.py:106-109`, `schema.py:40-49`, `reference_postgres.py:277-280` and
 `postgres_project_lifecycle.py:121` were left alone because those four blobs are byte-identical between
 the tree row 64 pinned and this one.
