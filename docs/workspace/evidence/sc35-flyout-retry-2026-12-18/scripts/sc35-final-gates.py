@@ -185,7 +185,9 @@ for rel in ("docs/workspace/evidence/sc35-flyout-retry-2026-12-18/suite-run.txt"
             "docs/workspace/evidence/sc35-flyout-retry-2026-12-18/mutant-control.txt",
             "docs/workspace/evidence/sc35-flyout-retry-2026-12-18/node26-verdict-drop.txt",
             "docs/workspace/evidence/sc35-flyout-retry-2026-12-18/logs/carry-e7d5876f0.txt",
+            "docs/workspace/evidence/sc35-flyout-retry-2026-12-18/logs/ci-web-50366488797.txt",
             "docs/workspace/evidence/sc35-flyout-retry-2026-12-18/scripts/carry-sc35-main.py",
+            "docs/workspace/evidence/sc35-flyout-retry-2026-12-18/scripts/park-ci-web.py",
             "docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/logs/splice-repair-sc35.txt",
             "docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/logs/fill-selftest.txt"):
     p = os.path.join(ROOT, *rel.split("/"))
