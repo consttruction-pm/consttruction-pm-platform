@@ -304,6 +304,7 @@ import { mountWorkspaceComparisonsDialog } from "./workspace-comparisons.js";
 import { mountWorkspaceApplyActualsDialog } from "./workspace-apply-actuals.js";
 import { mountWorkspaceProjectCheckerDialog } from "./workspace-project-checker.js";
 import { mountWorkspaceUpdateProgressDialog } from "./workspace-update-progress.js";
+import { mountWorkspaceTopDownEstimationDialog } from "./workspace-top-down-estimation.js";
 import { mountWorkspaceIssueNavigatorDialog } from "./workspace-issue-navigator.js";
 // TOOLS-003: Tools > Launching External Applications (Help v26 Ch.11, matrix row 113). The menu rows
 // are the administrator's dictionary read from /menu, and the window is the /resolve payload.
@@ -4137,6 +4138,28 @@ function renderApp(
           locale: state.locale,
           canRecord: canWriteProject(activeWorkspaceRoles),
           selectedActivityIds: selectedActivityIdList(state),
+          projectName: activeProjectLabel(state.context.project_id),
+          onApplied: () => { void refreshWorkspaceAfterWbsMutation(state.selectedWbsId); },
+          onClosed: () => { void refreshWorkspaceAfterWbsMutation(state.selectedWbsId); },
+        });
+        return;
+      }
+      case "tools.top-down-estimation": {
+        // Help v26 Ch.11 step 1, printed under all three procedures: "Choose Tools, Top Down
+        // Estimation." (pages.txt:24375, :24396, :24450 and :24453). Ch.14 gives that window its
+        // fields (printed "Page 176 of 187" to "Page 177 of 187") and its Function Point boxes
+        // (printed "Page 69 of 187" to "Page 70 of 187"), and the window is mounted over
+        // p6-top-down-estimation.v1 (workspace-top-down-estimation.ts). Every number the page
+        // shows — adjusted units, the distribution, the function-point totals — is the server's
+        // own, so an open project is the only input here: the read needs the project read and
+        // Apply/Save As need Ch.11's printed "Add/Edit Activities Except Relationships" box, which
+        // the route re-checks. An apply rewrites remaining units, so the workspace is re-read after
+        // it and again when the dialog closes.
+        mountWorkspaceTopDownEstimationDialog({
+          transport: new FetchApiTransport(window.location.origin),
+          context: state.context,
+          locale: state.locale,
+          canRecord: canWriteProject(activeWorkspaceRoles),
           projectName: activeProjectLabel(state.context.project_id),
           onApplied: () => { void refreshWorkspaceAfterWbsMutation(state.selectedWbsId); },
           onClosed: () => { void refreshWorkspaceAfterWbsMutation(state.selectedWbsId); },

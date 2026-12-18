@@ -256,6 +256,15 @@ export type DesktopCommand =
   // p6-update-progress.v1 (workspace-update-progress.ts), so the chord Alt-T, U runs this command
   // rather than opening the window that stood in for the surface before it existed.
   | "tools.update-progress"
+  // Help v26 Ch.11 prints "Choose Tools, Top Down Estimation." as step 1 of all three procedures
+  // (pages.txt:24375 prior experience, :24396 applying a saved estimate, :24450 and :24453 function
+  // points), and Ch.14 gives the window its fields (printed "Page 176 of 187" to "Page 177 of 187")
+  // and its Function Point boxes (printed "Page 69 of 187" to "Page 70 of 187"). CUBI ships that
+  // window over p6-top-down-estimation.v1 (workspace-top-down-estimation.ts), so the row opens the
+  // real surface instead of being a menu label with nothing behind it. Help's shortcut-key page
+  // binds no chord to this row (pages.txt:2261-2264 list only Schedule, Level Resources and Disable
+  // Auto-Reorganization under Tools), so the row carries no accelerator either.
+  | "tools.top-down-estimation"
   // Help v26 Ch.6 "Use the issue navigator" (pages.txt:16700, footer Page 43 of 61) opens a window
   // of its own from Tools, and the dialog reference (pages.txt:32776-32789, Page 92 of 187) makes it
   // the place that "Lists open issues (and associated details)" so a selected issue can be jumped to.
@@ -1699,6 +1708,16 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
         // p6-update-progress.v1 family (workspace-update-progress.ts), so the row runs the
         // command instead of dropping the user on the Progress window that stood in for it.
         { id: "tools.update-progress", label: { en: "Update Progress…", fa: "به‌روزرسانی پیشرفت…" }, command: "tools.update-progress" },
+        // Help v26 Ch.11 "Performing Top-down Estimation" (printed "Page 27 of 31" to "Page 29 of
+        // 31") opens one window for all three procedures with "Choose Tools, Top Down Estimation.",
+        // and Ch.14 "Top Down Estimation Dialog Box" (printed "Page 176 of 187" to "Page 177 of
+        // 187") names its controls: the Resource Units to Estimate checkboxes, the Activities to
+        // Estimate read-outs, and the Estimation Method section with Prior Experience, Function
+        // Point and the Apply adjustment rule. CUBI mounts that window over p6-top-down-
+        // estimation.v1 (workspace-top-down-estimation.ts), and the row is offered whenever the
+        // project has activities: Ch.11 estimates the resource units distributed across them, and
+        // the server's privilege box stays the authority for Apply and Save As.
+        { id: "tools.top-down-estimation", label: { en: "Top Down Estimation…", fa: "تخمین بالا به پایین…" }, command: "tools.top-down-estimation", disabledReason: caps.hasActivities ? undefined : unavailable(REASONS.noActivities, locale) },
         { id: "tools.period-performance", label: { en: "Store Period Performance…", fa: "ذخیرهٔ عملکرد دوره…" }, command: "tools.period-performance" },
         // Help v26 (pages.txt:2179-2181 and the Tools toolbar table at
         // pages.txt:5855-5882) gives Tools > Summarize a hot key of its own,
