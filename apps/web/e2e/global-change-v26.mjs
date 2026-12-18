@@ -478,7 +478,15 @@ function downloadState() {
   return { count: files.length, newest, bytes, files };
 }
 
-async function awaitDownload(page, previous = downloadState(), timeoutMs = 20000) {
+/**
+ * Waits for the export the caller is about to press. `previous` must be downloadState() taken
+ * BEFORE the press: a baseline captured after the click already contains the file it is waiting for, and
+ * witness run 50240819506 spent 20000ms proving that from a default argument.
+ */
+async function awaitDownload(page, previous, timeoutMs = 20000) {
+  if (!previous || typeof previous.count !== "number" || typeof previous.newest !== "number") {
+    throw new Error("BAD_CALL: awaitDownload needs downloadState() captured before the export is pressed");
+  }
   const deadline = Date.now() + timeoutMs;
   for (;;) {
     const now = downloadState();
@@ -837,8 +845,11 @@ async function main() {
     });
 
     await scenario("4", "Export lands a real file carrying the register's own specification document", async () => {
+      // The baseline is taken before the press for the reason run 50240819506 just paid for: the export
+      // lands while the press is still awaiting, so a later baseline cannot see the event it waits on.
+      const beforeExport = downloadState();
       await press(page, "export");
-      const landed = await awaitDownload(page);
+      const landed = await awaitDownload(page, beforeExport);
       // The first export of a run has nothing to overwrite, so this is the count-only case it used to be.
       assert(landed.overwrote === false, `the first download of the run replaced an existing file: ${JSON.stringify(landed)}`);
       assert(landed.bytes > 0, `the exported specification is an empty file: ${JSON.stringify(landed)}`);
