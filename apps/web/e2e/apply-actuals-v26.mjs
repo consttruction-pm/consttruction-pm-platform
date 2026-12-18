@@ -565,7 +565,14 @@ async function main() {
         `data-date options ${JSON.stringify(painted.dateModeOptions)} != catalogue ${JSON.stringify(catalogue.data_date_modes)}`);
       assert(painted.planTitle !== null && /Admin > Project/.test(painted.planTitle) && /Apply Actuals/.test(painted.planTitle),
         `the Plan control must name the privilege gate in its own title -> ${painted.planTitle}`);
-      assert(rowReads().some((entry) => entry.url === BASE), `the window must read its row from ${BASE} -> ${JSON.stringify(rowReads().map((e) => e.url))}`);
+      // The row is this project's record on the same route, and the route selects it by name:
+      // src/construction_pm/http/apply_actuals_routes.py:208-209 reads ?project_name= and answers
+      // service.row(scope, project_name=name). Run 50202109715 shows the dialog issuing exactly that
+      // read, so demanding the bare path was asking for a URL the contract does not define. The predicate
+      // stays narrow - the bare path or a project_name filter, never ${BASE}/catalogue or ${BASE}/runs -
+      // so a window that only read its vocabularies still fails here.
+      const rowRoute = (url) => url === BASE || url.startsWith(`${BASE}?project_name=`);
+      assert(rowReads().some((entry) => rowRoute(entry.url)), `the window must read its row from ${BASE} (bare or ?project_name=) -> ${JSON.stringify(rowReads().map((e) => e.url))}`);
       assert(rowReads().some((entry) => entry.url === `${BASE}/catalogue`), "the window must read the catalogue it offers");
       report.catalogue = {
         recalculate_modes: catalogue.recalculate_modes,
@@ -936,6 +943,10 @@ main()
         contract: "cubi-apply-actuals-v26.v1",
         status: "harness-error",
         error: message.split("\n").slice(0, 4).join(" | "),
+        // The workflow gates the artifact on gitHead being the commit it dispatched. A run that dies in
+        // the driver used to lose that field, which left the failure unattributable: run 50202109715
+        // carried testedCodeSha but no gitHead, so the pin step went red beside the harness step.
+        gitHead: gitHead(),
         testedCodeSha,
         capturedAt: new Date().toISOString(),
         scenarios,
@@ -943,6 +954,12 @@ main()
         exceptions,
         consoleErrors,
         apiFailures,
+        // The same reason as gitHead: these are what make an errored artifact diagnosable instead of
+        // a one-line stack that the next run has to guess at.
+        rowReads: rowReads().map((entry) => entry.url),
+        periodWrites: apiWrites.filter((entry) => entry.url.startsWith(PERIODS)).map((entry) => `${entry.method} ${entry.url}`),
+        duplicateFrames: screenshots.length - new Set(Object.values(screenshotDigests)).size,
+        appsWebStatusAtCapture,
         planPosts: planPosts().map((entry) => entry.url),
         runPosts: runPosts().map((entry) => entry.url),
       },
