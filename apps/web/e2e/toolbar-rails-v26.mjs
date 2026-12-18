@@ -857,7 +857,7 @@ async function main() {
     // :5969 = printed p.77 of 93) lists a Store Period Performance button reading "Opens the Store Period Performance
     // dialog box." The command, its Alt-T, O chord (pages.txt:2183, bound at workspace-desktop-shell.ts:952) and the
     // Tools menu row (:1639) shipped before this unit; the rail button was the missing half. Clicking it has to run the
-    // dispatch the menu row runs (apps/web/src/main.ts:3951), which activates the Progress window and parks the caret
+    // dispatch the menu row runs (apps/web/src/main.ts:4101), which activates the Progress window and parks the caret
     // in the Stored Period Performance section - the DOCUMENTED DIVERGENCE from Help's dialog box, asserted here as
     // observed behaviour rather than described in a comment.
     await scrollToElement(page, '[data-tool-family="tools"] [data-tool-command-id="tools.period-performance"]');
@@ -885,15 +885,47 @@ async function main() {
     const periodSection = await page.waitFor(`(() => {
       const section = document.querySelector("[data-progress-period-actuals]");
       if (!section) return null;
-      return { focusedInside: section.contains(document.activeElement), controls: section.querySelectorAll("select, input, button").length };
+      return { controls: section.querySelectorAll("select, input, button").length };
     })()`, "the Progress window renders the Stored Period Performance section", 20000);
     assert(periodSection.controls > 0, "the Stored Period Performance section mounted without any control to focus");
-    assert(periodSection.focusedInside, "the command activated the window but did not park the caret in the period form (main.ts:3958)");
+    // focusWhenReady (main.ts:1093) waits 25ms per attempt for up to 20 attempts after the render that consumed the
+    // pending selector, so the caret legitimately arrives after the section does. Wait for it, then wait again so a
+    // repaint that drops it cannot pass as a park.
+    const focusSample = () => page.evaluate(`(() => {
+      const section = document.querySelector("[data-progress-period-actuals]");
+      const describe = (node) => node && node.tagName ? {
+        tag: node.tagName.toLowerCase(),
+        name: node.getAttribute("name") ?? null,
+        command: node.getAttribute("data-desktop-command") ?? null,
+        disabled: node.disabled === true,
+        inPeriodSection: Boolean(section && section.contains(node)),
+        painted: node.getClientRects().length > 0,
+      } : null;
+      return {
+        focusedInside: Boolean(section && document.activeElement && section.contains(document.activeElement)),
+        active: describe(document.activeElement),
+        firstControl: describe(section?.querySelector("select, input, button") ?? null),
+      };
+    })()`);
+    let focusArrived = null;
+    const focusDeadline = Date.now() + 6000;
+    while (Date.now() < focusDeadline) {
+      focusArrived = await focusSample();
+      if (focusArrived.focusedInside) break;
+      await sleep(200);
+    }
+    assert(focusArrived.focusedInside, `the command activated the window but never parked the caret in the period form (main.ts:4108): ${JSON.stringify(focusArrived)}`);
+    await sleep(1500);
+    const focusSettled = await focusSample();
+    assert(focusSettled.focusedInside, `the caret reached the period form and the window repaint dropped it: ${JSON.stringify(focusSettled)}`);
     await capture(page, "cb43-store-period-performance-button");
     record("the Tools rail's Store Period Performance button activates the shipped period command", {
       command: periodButton.command,
       activeMenu: "progress",
       ...periodSection,
+      focusedInside: focusSettled.focusedInside,
+      focusedOn: focusSettled.active,
+      firstControl: focusSettled.firstControl,
     });
     // Leave the workspace on Activities, the window the sections around this one expect.
     await scrollToElement(page, '[data-tool-family="navigation"] [data-tool-command-id="nav.activities"]');
