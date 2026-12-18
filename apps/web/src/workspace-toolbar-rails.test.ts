@@ -351,6 +351,29 @@ test("disabled commands expose a reason and administrator commands respect the r
   );
   assert.deepEqual(setDefault.target, { kind: "command", command: "project.set-default" });
 
+  // CB-43: Help's Ch.2 Tools toolbar table (engineering-v26 pages.txt:5916-5926, whose page footer sits at :5969 =
+  // printed p.77 of 93) lists a Store Period Performance button: "Opens the Store Period Performance dialog box. In
+  // this dialog box, you can store past period actuals for any open project in defined financial periods." The
+  // command, its Alt-T, O chord (pages.txt:2183) and the Tools menu row shipped first, so this asserts the rail button
+  // exists now and runs the very command those two run (main.ts:3951) instead of a second implementation of its own.
+  const periodPerformance = toolbarCommand("tools.period-performance");
+  assert.ok(periodPerformance, "the Tools rail has no Store Period Performance command");
+  assert.deepEqual(
+    periodPerformance.target,
+    { kind: "command", command: "tools.period-performance" },
+    "the toolbar button must run the command the menu row and the chord already run",
+  );
+  assert.equal(periodPerformance.label.en, "Store Period Performance", "the button carries Help's leaf name");
+  assert.ok(periodPerformance.label.fa.trim(), "the button needs a Persian label");
+  assert.ok(periodPerformance.families.includes("tools"), "Help puts this button on the Tools toolbar");
+  for (const activeWindow of ["schedule", "progress", "settings", "reports", "project"] as const) {
+    assert.equal(
+      toolbarCommandDisabledReason(periodPerformance, context({ activeWindow })),
+      null,
+      `the command activates a window rather than acting on the one in view, so ${activeWindow} cannot disable it`,
+    );
+  }
+
   const edit = toolbarCommand("edit.fill-down");
   assert.ok(edit);
   assert.ok(toolbarCommandDisabledReason(edit, context()));

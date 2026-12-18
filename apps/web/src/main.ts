@@ -1087,11 +1087,11 @@ function focusActivityRow(container: HTMLElement, activityId: string): void {
 }
 
 /**
- * Panels mount asynchronously (schedule options, formula editor), so a command
- * that targets a control inside them may run before that control exists. Retry
- * briefly instead of failing without feedback.
+ * Panels mount asynchronously (schedule options, formula editor, the Progress register
+ * once its reads return), so a command that targets a control inside them can run before it
+ * exists; the budget has to outlast a server round trip, not a frame, or the park is lost.
  */
-function focusWhenReady(selector: string, attempts = 20): void {
+function focusWhenReady(selector: string, attempts = 120): void {
   window.setTimeout(() => {
     const element = document.querySelector<HTMLElement>(selector);
     if (!element) {
@@ -8391,6 +8391,9 @@ function renderBootstrapState(
     list.className = "cp-project-list";
     list.setAttribute("role", "list");
     list.setAttribute("aria-label", t.projectListAria);
+    // Shared reference builds are appended to their own list below, so the lock
+    // and its release have to see both groups rather than only the personal one.
+    const pickerLists: HTMLElement[] = [list];
 
     const appendOption = (
       project: ProjectSummary,
@@ -8408,10 +8411,23 @@ function renderBootstrapState(
       revision.textContent = shared ? `R${project.revision} · ${t.sharedReference}` : `R${project.revision}`;
       button.append(name, revision);
       button.addEventListener("click", async () => {
-        list.querySelectorAll("button").forEach((item) => { item.disabled = true; });
+        const cards = pickerLists.flatMap((group) =>
+          Array.from(group.querySelectorAll<HTMLButtonElement>("button")),
+        );
+        cards.forEach((item) => { item.disabled = true; });
         button.setAttribute("aria-busy", "true");
-        const next = await bootstrap.selectProject(project.project_id, locale);
-        if (next) renderBootstrapState(container, next, bootstrap, locale);
+        try {
+          const next = await bootstrap.selectProject(project.project_id, locale);
+          // A null state means a newer selection superseded this one; the picker is
+          // still on screen, so its cards have to answer again.
+          if (next) renderBootstrapState(container, next, bootstrap, locale);
+        } finally {
+          // An open that is refused, times out, or is superseded must leave the register
+          // clickable. Without this the picker stays disabled on the same page forever,
+          // which is how one unreadable project became a dead end.
+          cards.forEach((item) => { item.disabled = false; });
+          button.removeAttribute("aria-busy");
+        }
       });
       target.append(button);
     };
@@ -8427,6 +8443,7 @@ function renderBootstrapState(
       sharedList.className = "cp-project-list";
       sharedList.setAttribute("role", "list");
       sharedList.setAttribute("aria-label", t.sharedReferenceHeading);
+      pickerLists.push(sharedList);
       for (const project of shared) appendOption(project, true, sharedList);
       page.append(sharedList);
     } else {
@@ -8499,6 +8516,27 @@ function renderBootstrapState(
     refresh.textContent = t.refresh;
     refresh.addEventListener("click", () => { void retryStart(); });
     actions.append(refresh);
+  }
+
+  // Both actions above re-run the same boot. When the failure belongs to one
+  // project rather than to the session, File > Select Project has to be reachable
+  // from the error page too: choosing a different project is the recovery Help
+  // describes, and without it the only way out of a project that will not open is a
+  // reload into the same remembered tab.
+  const canOfferTheRegister =
+    bootstrap.openableProjects().length > 0 || bootstrap.sharedProjects().length > 0;
+  if (!isSessionBootstrapError(error) && canOfferTheRegister) {
+    const choose = document.createElement("button");
+    choose.type = "button";
+    choose.dataset.bootstrapAction = "select-project";
+    choose.textContent = t.selectProject;
+    choose.addEventListener("click", async () => {
+      choose.disabled = true;
+      renderBootstrapState(container, { status: "loading" }, bootstrap, locale);
+      const next = await bootstrap.closeAllProjects();
+      renderBootstrapState(container, next, bootstrap, locale);
+    });
+    actions.append(choose);
   }
 
   page.append(actions);

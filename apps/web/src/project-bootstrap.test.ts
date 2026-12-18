@@ -712,6 +712,80 @@ test("Close All clears every open project tab and returns the authorized registe
   assert.deepEqual(setup.opened, ["p2"], "Close All does not write or re-open any project");
 });
 
+test("a switch the server refuses never becomes the tab the next boot opens", async () => {
+  const harness = tabSetup({ open: ["p1"], active: "p1" });
+  harness.setup.dependencies.sessionApi.openProject = async (projectId) => {
+    harness.opened.push(projectId);
+    return projectId === "p2"
+      ? error("PROJECT_OPEN_UNAVAILABLE")
+      : ok({ context: { tenant_id: "t1", project_id: projectId, revision: 1, user_id: "u1" } });
+  };
+  await harness.bootstrap.start();
+
+  const next = await harness.bootstrap.selectProject("p2");
+
+  assert.equal(next?.status, "error");
+  // The refused project never entered the register: the remembered tab is still the
+  // project that opened, not the one this session could not open.
+  assert.deepEqual(harness.bootstrap.projectTabs(), { open: ["p1"], active: "p1" });
+  assert.deepEqual(harness.remembered.at(-1), { open: ["p1"], active: "p1" });
+});
+
+test("a stored tab whose open fails is dropped and its neighbour is remembered", async () => {
+  const harness = tabSetup({ open: ["p2", "p1"], active: "p2" });
+  harness.setup.dependencies.sessionApi.openProject = async (projectId) => {
+    harness.opened.push(projectId);
+    return error("PROJECT_OPEN_UNAVAILABLE");
+  };
+
+  const state = await harness.bootstrap.start();
+
+  assert.equal(state?.status, "error");
+  assert.deepEqual(harness.bootstrap.projectTabs(), { open: ["p1"], active: "p1" });
+  assert.deepEqual(harness.remembered.at(-1), { open: ["p1"], active: "p1" });
+});
+
+test("the only tab that fails to open leaves nothing for the next boot to retry", async () => {
+  const first = tabSetup({ open: ["p1"], active: "p1" });
+  first.setup.dependencies.sessionApi.openProject = async (projectId) => {
+    first.opened.push(projectId);
+    return error("PROJECT_OPEN_UNAVAILABLE");
+  };
+
+  const failed = await first.bootstrap.start();
+
+  assert.equal(failed?.status, "error");
+  assert.deepEqual(first.remembered.at(-1), { open: [], active: "" });
+
+  // The second boot reads what the failed one wrote. With no active tab to retry it
+  // hands the choice to the user instead of opening the project that just failed,
+  // which is the difference between a recoverable error and a poisoned register.
+  const remembered = first.remembered.at(-1);
+  const second = tabSetup(remembered ? { open: [...remembered.open], active: remembered.active } : null);
+
+  const state = await second.bootstrap.start();
+
+  assert.equal(state?.status, "selecting");
+  if (state?.status === "selecting") {
+    assert.deepEqual(state.projects.map((project) => project.project_id), ["p1", "p2"]);
+  }
+  assert.deepEqual(second.opened, [], "the project that failed to open is not opened again");
+});
+
+test("a workspace read that fails after a good open context also clears the tab", async () => {
+  const harness = tabSetup({ open: ["p1", "p2"], active: "p1" });
+  harness.setup.dependencies.sessionApi.openProject = async (projectId) => {
+    harness.opened.push(projectId);
+    return ok({ context: { tenant_id: "t1", project_id: projectId, revision: 1, user_id: "u1" } });
+  };
+  harness.setup.dependencies.workspaceReadClient.load = async () => error("WORKSPACE_READ_UNAVAILABLE");
+
+  const state = await harness.bootstrap.start();
+
+  assert.equal(state?.status, "error");
+  assert.deepEqual(harness.bootstrap.projectTabs(), { open: ["p2"], active: "p2" });
+});
+
 test("a project switch refreshes the session list before opening", async () => {
   let calls = 0;
   const setup = tabSetup({ open: ["p1"], active: "p1" });

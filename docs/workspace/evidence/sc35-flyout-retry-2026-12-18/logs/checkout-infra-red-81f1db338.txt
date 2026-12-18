@@ -1,0 +1,19 @@
+SC-35 — 1 red job(s) across the 3 run(s) on 81f1db338 attributed to the runner's checkout
+run 2026-12-18T20:21:58Z  head 81f1db338ddce35ad10f24ded527a638b0137f05  branch line2/sc35-workspace-flyout-retry-2026-12-18
+workflows convicted of transport: Client Typecheck
+
+run 50376494265 attempt 3  ConstructionPM Web CI  completed/success  jobs 1, failed 0
+run 50376494244 attempt 2  Client Typecheck  completed/failure  jobs 4, failed 1
+  job typecheck (apps/web)       failed steps: Checkout | transport markers 4 in its own log
+    2026-12-18T20:03:18.8853829Z ##[error]fatal: unable to access 'https://github.com/consttruction-pm/consttruction-pm-platform/': Failed to connect to github.com port 443 after 5 ms: Could not
+    2026-12-18T20:03:34.1661619Z ##[error]error: RPC failed; curl 56 GnuTLS recv error (-110): The TLS connection was non-properly terminated.
+    2026-12-18T20:03:34.1666169Z ##[error]fatal: protocol error: bad pack header
+    2026-12-18T20:03:46.1868253Z ##[error]fatal: unable to access 'https://github.com/consttruction-pm/consttruction-pm-platform/': Failed to connect to github.com port 443 after 5 ms: Could not
+run 50376494319 attempt 2  ConstructionPM CI  in_progress/-  jobs 3, failed 0
+comparator Client Typecheck         green run 50375369855 on 8fb8cfe31, 0 non-docs path(s) between it and HEAD
+comparator ConstructionPM CI        green run 50375369794 on 8fb8cfe31, 0 non-docs path(s) between it and HEAD
+comparator ConstructionPM Web CI    green run 50375369823 on 8fb8cfe31, 0 non-docs path(s) between it and HEAD
+
+Every red job on this head stopped in its Checkout step, and each one's own job log carries the transport errors quoted above: the runner could not fetch the repository, so no test step of that job ran. For each of these workflows the newest green run on an ancestor of this head differs from it only inside docs/, which is why the reds were re-run rather than answered with a code change. The same TLS instability hit the local `gh` client during the same minutes, so the fault is on the path to GitHub rather than in either checkout.
+
+VERDICT: CHECKOUT TRANSPORT RED — RE-RUN OWED, NO CODE CHANGES

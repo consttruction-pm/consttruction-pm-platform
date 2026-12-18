@@ -2281,6 +2281,115 @@ against the corpus (`census-delta.txt`). The scanned-file count stays 40 and the
 **Base.** The branch is cut from SC-31’s head rather than from `main`, because the record labels live in
 the module SC-31 introduces; the pull request’s base is that branch and retargets to `main` once it
 lands.
+### SC-33 — every merge warning arrives with an id, and the screen translates from the id (surface, 2026-12-16)
+
+Four notes are owed by a merge and by nothing else: the relationship removal DEC-001 says the engine cannot tell apart,
+the records a merge leaves behind in the source project (printed page 113 of 187), the baseline copy that makes the
+operation reversible (printed page 22 of 61, corpus 15534-15536, sheet footer at 15554), and the scheduling dates the
+preview never shows (printed page 25 of 61, corpus 15698-15699, sheet footer at 15718). All four were already served, in
+English, as free text in the merge answer's `warnings` list, and the dialog printed that text. So an operator reading a
+Persian screen was shown four English sentences and nothing else — the one surface of this service that had a
+localization regime (DEC-008: the interface localizes from a stable id, never from the journalled sentence) was localizing
+from prose.
+
+*The answer carried sentences and no names.* `scenario_merge.py` built its warning list by appending strings from four
+places in one function. The unit does not reword any of them — DEC-014 forbids describing one rule in two vocabularies,
+and the journal stores exactly those sentences — it pairs each with an id while it is being composed:
+`_warning_pairs` returns `[(id, sentence), …]` in the order the service says them, and `_warnings` is now the
+sentence-only view of that one list, so the two halves cannot fall out of step. The answer gains `warning_keys`, read
+additively by the client like `next_action_keys` before it: an answer without the field parses, and the dialog falls back
+to the sentences it has.
+
+*The dialog translates from the id and keeps the sentence as the fallback.* `warningSentences` maps each of the four ids
+to a function of the served sentence, and each function re-derives from that sentence the only facts the service knows —
+the count of removed relationships, whether the answer is a preview or an apply, the field list after the colon — and
+writes them into the Persian line. A sentence whose shape has moved, an id the table has never met, and an answer that
+predates the ids all take the same path: the English the service journalled, printed as it arrived. Nothing invents a
+count.
+
+*The pairing is now provable from the rendered page.* Each warning renders as its own `<li data-scenario-warning="<id>">`
+under one `role="note"` list labelled "Warnings"/"هشدارها". Before this the witness could only count items; now the ids
+it reads back are the ids the server sent, in the server's order, beside the text it sent with them.
+
+**What moved.** Nine product and test files, 741 insertions against 19 deletions, recounted from the landed merge
+`dd6cb8b50` rather than inherited from the branch (the draft's 8 files / 691 insertions was measured before the CI-repair
+round grew `tests/test_scenario_merge.py` by 31 lines and `apps/web/src/scenario-api.test.ts` by 2, and before the pairing
+table joined): `src/construction_pm/scenario_merge.py` (the four id constants and the single-pass `_warning_pairs`, with
+`_warnings` reduced to its projection), `apps/web/src/scenario-api.ts` (the additive `warning_keys` field, its shape guard,
+and its frozen read), `apps/web/src/scenario-merge-dialog.ts` (the table, `mergeWarningLines`, and the labelled list), the
+three colocated tests, `tests/test_scenario_merge.py`, `apps/web/e2e/projects-scenario-e2e.mjs` (leg S15), and two rows of
+`tests/test_help_quote_pairing.py` 's census table. Seventeen of the deletions sit in the one Python function that stopped
+building two lists; the other two are rows of the pairing table that this unit's own added cites made stale,
+amended to green counts only, with the reason written under the table instead of here. Three Python tests, five client
+tests and one e2e leg are new; no existing assertion was removed — the gate's removal scanner reports 0 removed assertion
+lines over the diff, after its own control convicts three planted removals.
+
+**The gate.** The heavy half ran where Line 2 runs heavy legs now: on GitHub-hosted runners, on the head that merged. Run
+`50149862286` on `ca5b6120f` reads `test (3.11)`, `test (3.12)` and `test (3.13)` each at 9885 passed, 25 skipped, 17
+subtests passed and 0 failed, taken from each job's own pytest summary line rather than from the run's conclusion, and its
+check table is 10 of 10: the three matrix jobs, `web`, the four `typecheck (apps/*)` legs and both Vercel checks.
+`ci-green-ca5b6120f.txt` prints the run's `headSha` and compares it against the pushed head before it prints anything else,
+and ends `VERDICT: CI MATRIX GREEN ON THE REPAIRED HEAD`. The 25 skips are quoted as the job wrote them: this unit produced
+no attribution record for them, so no sentence here claims to explain them. The `web` leg's own vitest totals live in its
+job log; this row quotes that leg's verdict rather than retyping a number it did not read. The static half is
+`docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/scripts/sc33-final-gates.py`, which recomputes 39 legs in
+one pass on this tree and reports `VERDICT: SC33 STATIC GATES PASS`: the compile sweep over both touched Python files,
+`node --check` on the probe, the resolve-then-parse proof over every injected `evaluate` body (77 bodies clean, and the
+planted dropped-backslash control convicted at 76), the id coupling, the fix-log's CRLF integrity, and the census. The
+queued half is committed too: `docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/scripts/run-gates-sc33.py`
+takes a window only after the previous lane's log reports a *passing* verdict — reading whichever `gates-2480-carried*.log`
+is newest rather than a filename frozen today, because a queue that hits its ceiling is relaunched under a new name, and
+following the stale one would let two runners steal the window from each other. `--selftest-order` plants all four
+prior-lane states (no terminal line, ceiling, red, pass) and requires the guard to release only on the last. It also
+refuses a green that collected nothing — each leg is compared against a tally floor counted from the tree's own test
+declarations ( `docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/scripts/count-leg-floors.py`:
+170/7/49/69/2289), and `--selftest-floors` shows the guard convicting four planted short readings. The bundle's
+`witness-lane-preflight.txt` records the fifteen guard legs with each command's own exit code, including the tree guard
+measured from both sides — rc 0 on the clean lane, rc 2 once a tracked file is deleted — and the ledger splice refusing
+today's file, because `### SC-32 ` is not in the fix-log while #2480 is still open. That refusal is the point of
+`docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/scripts/sc33-fixlog-splice.py`: the entry can only land
+after that unit merges, it lands between SC-32 and whatever follows, and it keeps the ledger's CRLF-only shape. The
+instrument also refuses a draft whose placeholder fields are still unfilled unless the flag says otherwise, and every one
+of those rules is proved against a fabricated ledger by `--selftest` before it is trusted with the real one.
+
+**The coupling, because it is the part that can rot silently.** The gate imports the service from this checkout, builds a
+plan that earns all four notes — two relationship removals, one surviving deletion, an unmarked baseline, two hidden
+dates — calls `_warning_pairs` for preview and apply, and reads each served sentence back through a transcription of the
+dialog's own parse. It requires the count the Persian line would quote to equal the plan's own relationship total, the
+field list to equal the plan's own scheduling list, the marker the preview/apply branch turns on to be present in the
+preview answer and absent from the applied one, exactly one `): ` to split on, and the Help citation to sit on the near
+side of that separator so a translated line never carries a stray parenthetical into its list. Five planted defects prove
+the leg is not decorative: rewording the tense marker, leaving the preview's marker in the applied sentence, pushing the
+citation past the split, serving a count off the plan, and renaming the response field inside the sentence — each one
+convicted, and none of them convicted by a checker that only proves the tree parses.
+
+**Witness, and its limit.** S15 is the browser half of the same claim: the page's own preview answer is captured from the
+network, compared item-for-item against the rendered English lines, then the screen is switched to Persian and a second
+preview is compared against the rendered Persian lines, which must differ from the served text while keeping the count, the
+tense and the field list. It was taken, on a runner. Leg S15 of `projects-scenario-e2e.mjs` ran in witness run
+`50257842780`, whose evidence JSON pins `gitHead` and `testedCodeSha` to the same commit,
+`68016d76ea36ab6511348effdd575f3048f5a8fe`, and `dd6cb8b50` — SC-33's landing merge — is an ancestor of that commit, so the
+page the runner drove carried this unit's ids. The bundle reads 19 scenarios, `passed 19 failed 0 skipped 0`, empty
+`exceptions`, `consoleErrors` and `apiFailures` arrays, and 27 screenshots, among them `s15-warnings-in-english.png` and
+`s15-warnings-in-persian.png`. The S15 record itself: `englishIds ["no_prior_merge_baseline"]`,
+`persianIds ["no_prior_merge_baseline"]`, 1 English line and one Persian line under the heading `هشدارها`. That project's
+preview served exactly one warning, and the ids the page rendered under the Persian heading are the ids the server sent,
+translated rather than copied; the four-note plan that exercises all four ids is the Python half, which is where a missing
+id would surface first.
+
+**Census.** The branch's own baseline is re-measured here rather than inherited from the pin, because main had gained 7
+commits since `890cea69b` and sat at `586d860c7`, carried into SC-33's branch by `b0b72e97f`: `base-census-head.txt` counts
+a main export at that branch's base as rows 526, blind 307, `ANCHOR-AGREE` 84, and `final-gates-carried-main.txt` counts
+the SC-33 tree at rows 544, blind 314, `ANCHOR-AGREE` 95 — with `AGREE` 111, `GROUP` 24 and `NO-QUOTE` 172 unchanged and
+the fix-log at that merge reading 152 rows / 84 blind. The table therefore gains 18 rows, of which 7 are blind and 11 are
+cited under a corpus band that proves them. `added-cite-rows.txt` lists the 20 cites that sit on lines this unit added — 11
+`ANCHOR-AGREE` and 9 `NOT-IN-CORPUS`, row for row — and the row count moves by less than that because two of those cites
+reuse a citation the rewrite left on the same line; the blind ones are the fixtures that copy the service's own sentences,
+where a fixture that dropped the citation would be asserting against a string the product never sends. Writing them cost a
+finding worth recording: the checker pairs a cite with the band on the cite's own line, so a band wrapped to the next line
+is read against the neighbouring sentence, which turned two correct citations into `OTHER-DOC` rows until they were
+rewrapped. That rule is now stated where the cites are, and `anchor-phrasing-probe.py` measures it against the shipped
+checker instead of asserting it.
 
 ### SC-34 — the owed page witness runs where memory is not the constraint (CI, 2026-12-18)
 
@@ -2415,4 +2524,116 @@ is still rejected by the gate, because the exemption lives in the probe, which r
 under `appsWebLockfileChurn` — a runner rewriting a lockfile before the browser starts would otherwise
 manufacture a red, while any other dirty path still counts against the witness.
 
+**Landing.** Squash `a98cbdb67` (PR #2534) merged onto pre-merge main `f30d7f8b7` at 09:18:56Z, taking the branch head
+`68016d76e` with it. The new main's tree is `7b6a07c85`, which is what `merge-tree` predicted for that pair, so the
+tree that landed is the
+tree that was gated. It gained 3 paths, all of them the unit's own: the prover counts extra 0, absent 0 and
+shared-but-introduced 0. Each landed as the blob the branch carried —
+`projects-scenario-e2e.mjs` `d214ab7b0`, `package.json` `6db5dc0a7`, `fix-log-scenario.md` `9fd38bb8a`.
+`apps/web/e2e/preview-e2e.mjs` is deliberately absent from that list: the prover's third line reads it `21cf5fb60`
+with `head == main ==
+pre-merge main`, and `git rev-parse` repeats that digest at all three refs, so Line 1's text and this branch's became
+one blob in the repository instead of two fixes landing side by side. The prover convicted both of its controls
+(control planted tree convicted; control planted mismatch apps/web/e2e/adm006-industry-tab-v26.mjs convicted) and
+reads `VERDICT: LANDING PROVED`.
+Its records — `landed-proof-2534-a98cbdb67.txt`, `main-post-landing-read2.txt`, `pages-red-preexisting.txt`,
+`witness-red-50265979718-attribution.txt` and their siblings — are parked with the lane's scripts under
+`%LOCALAPPDATA%\cubi-gates\sc34-build\` rather than committed; this unit's records, by contrast, are all under
+`docs/workspace/evidence/sc35-flyout-retry-2026-12-18` and are in the tree.
+
+**Main after it, read rather than assumed.** Of the 6 checks the post-landing read lists, 4 were green and the 2 reds
+are not this unit. `Deploy CUBI Web to GitHub Pages` run `50264973077` failed on the landed squash itself;
+the same check had already failed on the 2 main heads the record lists before it (`50255338275` on `2f4af6819` at
+08:16:59Z, `50248659833` on `341cc0896` at 07:30:29Z), and each of those heads is an ancestor of pre-merge main, so
+the red is a pattern on main rather than a consequence of this merge. The red `Line 5 browser witness (full-stack
+preview)` run `50265979718` did not test this tree at all: its own pin step
+prints `PIN_SHA: 998e71470d80048f372d6ded3b0bcc76928412b8`, a Line 5 commit that `gh api .../compare` reports as
+`status=diverged ahead_by=24 behind_by=43` against the landed squash, and the failing harness is
+`global-change-v26.mjs`, not this unit's `projects-scenario-e2e.mjs`. The witness SC-34 does owe itself is on the
+record: the page witness on the landed tip is run 50257842780 (`harness=projects-scenario-e2e.mjs`, `sha=68016d76e`,
+19/19 pass, `WITNESS_ACCEPTABLE` — so the page half of that unit closed on a commit whose tree
+equals main's.
+
+**Forward reference.** The two `web` timeouts its row wrote down are the defect SC-35 cures below, in the harness
+rather than by a rerun, and that retry landed as part of this unit.
+
+### SC-35 — the workspace flyout open becomes a bounded, CI-tested driver (apps/web, 2026-12-18)
+
+**What moved.** 3 product or test paths over the merge base `a834956c6`; everything else in the footprint is this file
+and the two evidence bundles:
+`apps/web/e2e/nav-flyout.test.mjs`, `apps/web/e2e/preview-e2e.mjs`, `apps/web/package.json`.
+
+**Why, and where the red came from.** SC-34's row above writes down two `web` timeouts instead of smoothing them:
+`WAIT_TIMEOUT: schedule flyout opens` on the docs-only head `b0178a431`, where rerunning the identical commit went
+green, and the same label on the carry `9269ecbea` — both on the `apps` tree
+`a8d969a3e1f6ae03c8452362df52d6342ff42507`, over which that leg had
+already gone green at 8 other commits. Reading the harness at those lines gave the mechanism instead of a label: the
+retired `openWorkspaceMenu` clicked `[data-nav-flyout-toggle]` once, only while the flyout was
+hidden, and then `waitFor` gave `<menu> flyout opens` its default 20,000 ms. A click that the render following project
+creation swallows leaves nothing to re-dispatch it, so the leg dies on a timer. Rerunning is not a repair, and the
+harness is shared with other legs, so the fix had to be visible to CI.
+
+**The step now.** `openWorkspaceMenu(page, menu, { maxDispatches = 3, probeBudgetMs = 2000 } = {})` is exported from
+`apps/web/e2e/preview-e2e.mjs` and the scenario calls it for
+both flyouts (2 call sites, `schedule` and `control`). Each attempt returns a record (`attempt`, `flyoutPresent`,
+`alreadyOpen`, `clicked`), the flyout is re-clicked only while it is still hidden, and the two
+existing telemetry entries carry those dispatches. The authoritative give-up wait and its label are untouched, so a
+lane that greps for `WAIT_TIMEOUT: <menu> flyout opens` keeps reading the same text; a page that needs no click still
+dispatches none; and a control that is never painted raises the named `FLYOUT_CONTROL_MISSING: <menu>` rather than a
+`TypeError` on null.
+
+**What did not move.** No assertion was relaxed to reach green: the retry is a precondition the scanner proves, the
+harness's `record(` call count is 125 before the retry and 125 after it, so the leg's recorded-check total is
+not a number this unit touched, and the footprint above keeps every product path inside `apps/web/e2e` and
+`apps/web/package.json`.
+
+**Tests.** `apps/web/e2e/nav-flyout.test.mjs` declares 14 tests and is the last step of `npm test` in
+`apps/web/package.json`, which is the step the `web` job of `.github/workflows/web.yml` runs. Of those, 11
+exercise the shipped routine against a fake document that executes the harness's own in-page expressions rather than
+matching them as text, and reproduces `Page.evaluate`'s and `Page.waitFor`'s contracts, including the exact
+`WAIT_TIMEOUT: <label>` text and the `Error: ` prefix a CDP exception description carries. The planted pages cover
+already open, opens on the first/second/third click, the single-dispatch page that must go red, never opens, no
+flyout, no toggle, control never painted, surface never current, and an unmapped selector, which the fake refuses as
+`FAKE_HOST_MISSING_SELECTOR` so a driver that starts reaching for a new control cannot pass by being ignored. The
+remaining 3 cases read the shipped source with the scanner.
+
+**Controls.** `mutant-control.txt` plants the single anchor `{ maxDispatches = 3, probeBudgetMs = 2000 }` in the
+shipped harness (blob `bba86f7d6` rewritten to `1e0e3822e`, count asserted 1), runs the suite, and convicts it: 5 red
+tests with `# fail 5`. It then restores the
+file byte-identically (restore `bba86f7d6`, claimed `True`) and runs the suite green at `# pass 14`. The record's
+provenance block also notes that the suite's own `MUTANT:` case is *not* among those reds, because it passes
+`maxDispatches: 1` explicitly and expects the timeout — the conviction comes from behaviour, not from prose. The
+scanner is run over the retired one-step text as well and must convict it, and a final wait handed a borrowed 60 s
+budget or a single-dispatch default is likewise read as a regression (`NEGATIVE CONTROL` cases
+13 and 14).
+
+**A method note that cost a silent verdict.** This file does not patch `process.stdout.write` to read the harness's
+log line, because in this suite's shape Node v26.10.0's reporter dropped the verdict of the test
+declared immediately before the intercepting one. `node26-verdict-drop.txt` measures it: 4 bisected variants each
+declare 13 or 12 tests, plan one fewer, and still print `# fail 0` — the drop is silent. The same file with the
+assignment removed (v5) reports 13 of 13, and a 3-test file that intercepts without importing the harness (intercept)
+loses nothing, so
+interception alone is not the trigger and no mechanism is claimed here — only that the silent shape exists, and that
+an instrument which can eat a neighbour is worse than the red it explains in a harness shared with other legs. The
+dispatch count is therefore asserted on the value the driver returns, and the log wording is asserted against the
+harness source by the scanner. The neighbour rule was recomputed by the builder from each variant's own source and
+report, and holds for 4 of 4 (rows v0 v1 v2 v3).
+
+**Carried with it.** SC-33's capability landed but its fix-log row never did: the entry shipped with TODO placeholders
+and the splice tool refused to place them. It is filled here from the records that already ran (`fill-sc33-row.py`,
+whose selftest judges 36 planted states and reads 36 correct), and running that splice is
+what exposed a real defect in it — the entry block was built in CRLF and the finished text was converted to CRLF
+again, so every line landed as a doubled carriage return and 109 lone CRs would have entered the ledger's blob. A
+bare-LF guard cannot see that, so the rule was fixed in the instrument, `check_ledger` now counts lone CR,
+the selftest grew a planted case for it, and
+`docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/logs/splice-repair-sc35.txt` runs the committed pre-fix
+tool and the fixed one against the same HEAD-state ledger: the first writes bytes 247736 with lone CR 109, the second
+writes bytes 247627 with lone CR 0, and they are equal after exactly one substitution. The file this unit ships is
+the second one's output, which is why that record reads `VERDICT: SPLICE DEFECT FIXED IN THE INSTRUMENT AND LEDGER
+RE-DERIVED`.
+
+**Boundary.** No backend, API, migration or UI behaviour changed, and no new Help capability is claimed: this unit
+makes an existing claimed journey's `web` leg deterministic, which is what SC-34's row recorded as owed rather than
+cured. The branch's commits over the merge base, and the paths each one touched, are listed in the pull request body, which
+is regenerated from git rather than retyped.
 

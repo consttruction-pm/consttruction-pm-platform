@@ -11,17 +11,23 @@
  * desktop viewports.
  *
  * Usage:
- *   CUBI_PREVIEW_URL=http://127.0.0.1:4202 \
+ *   node e2e/toolbar-rails-v26.mjs                     # starts its own managed preview
+ *   CUBI_PREVIEW_URL=http://127.0.0.1:4202 \  # or drives a preview you already served
  *   CUBI_TESTED_CODE_SHA=<sha> \
  *   node e2e/toolbar-rails-v26.mjs
  */
 
+import { execFileSync } from "node:child_process";
 import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { Page, launchChrome, waitForHttp, artifactsDir, gitHead } from "./preview-e2e.mjs";
+import { Page, launchChrome, waitForHttp, artifactsDir, gitHead, startManagedRuntime } from "./preview-e2e.mjs";
 
-const baseUrl = process.env.CUBI_PREVIEW_URL || "http://127.0.0.1:4202";
+// Empty means "this harness brings its own preview", which is what the hosted witness job needs: it builds the
+// bundle and runs the harness, and exports no CUBI_PREVIEW_URL. The old default pointed at a port that job never
+// opened, so the witness died on its first probe (runs 50371504463, 50372640853).
+const repoRoot = join(import.meta.dirname, "..", "..", "..");
+let baseUrl = process.env.CUBI_PREVIEW_URL || "";
 const evidenceDate = process.env.CUBI_EVIDENCE_DATE || "2026-11-14";
 const testedCodeSha = process.env.CUBI_TESTED_CODE_SHA || gitHead();
 const outDir = join(artifactsDir, "toolbar-rails-v26");
@@ -49,6 +55,16 @@ const LEFT_FAMILIES = ["navigation", "project", "planning", "resources-cost", "i
 function log(message) {
   process.stdout.write(`${message}\n`);
 }
+
+// The witness is only worth its name if the tree it drove was the tree under test, unmodified.
+function appsWebWorktreeStatus() {
+  return execFileSync("git", ["status", "--porcelain", "--", "apps/web"], { cwd: repoRoot })
+    .toString()
+    .split(/\r?\n/)
+    .filter(Boolean);
+}
+
+let appsWebStatusAtCapture = [];
 
 function assert(condition, message) {
   if (!condition) throw new Error(`ASSERTION_FAILED: ${message}`);
@@ -132,10 +148,29 @@ async function centerOf(page, selector) {
 
 async function realDrag(page, selector, targetSelector, options = {}) {
   await scrollToElement(page, selector);
+  // The drop point has to be on screen as well as the grab point. A family further down a tall rail reports a
+  // rectangle outside the viewport, the pointer then lands on whatever is visible at that coordinate, and the
+  // product resolves the drop onto that family instead of the intended one.
+  if (await page.evaluate(`Boolean(document.querySelector(${JSON.stringify(targetSelector)}))`)) {
+    // Scroll the drop point in by the least amount that makes it visible, so the grab point stays where it was.
+    await page.evaluate(`(() => {
+      document.querySelector(${JSON.stringify(targetSelector)})?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    })()`);
+    await sleep(200);
+  }
   const start = await centerOf(page, selector);
   assert(start, `drag source not found: ${selector}`);
   const target = await centerOf(page, targetSelector);
   assert(target, `drag target not found: ${targetSelector}`);
+  const grab = await page.evaluate(`(() => {
+    const hit = document.elementFromPoint(${start.x}, ${start.y});
+    return {
+      family: hit?.closest("[data-tool-family]")?.dataset.toolFamily ?? null,
+      command: hit?.closest("[data-tool-rail-button]")?.dataset.toolCommandId ?? null,
+      handle: Boolean(hit?.closest("[data-tool-family-handle]")),
+      tag: hit?.tagName?.toLowerCase() ?? null,
+    };
+  })()`);
   await page.cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: start.x, y: start.y, button: "none", buttons: 0 });
   await page.cdp.send("Input.dispatchMouseEvent", { type: "mousePressed", x: start.x, y: start.y, button: "left", buttons: 1, clickCount: 1 });
   await sleep(60);
@@ -143,9 +178,17 @@ async function realDrag(page, selector, targetSelector, options = {}) {
   await sleep(80);
   await page.cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: target.x, y: target.y, button: "left", buttons: 1 });
   await sleep(140);
+  // Read back the hit test updateDropTarget itself performs (elementFromPoint, then closest family) so a move
+  // that does not land says which family the product was about to drop into.
+  const hitFamily = await page.evaluate(`(() => {
+    const hit = document.elementFromPoint(${target.x}, ${target.y});
+    return hit?.closest("[data-tool-family]")?.dataset.toolFamily ?? null;
+  })()`);
+  const ghost = await page.evaluate(`document.querySelector(".cp-tool-drag-ghost")?.textContent?.trim() ?? null`);
   if (options.capture) await capture(page, options.capture);
   await page.cdp.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: target.x, y: target.y, button: "left", buttons: 0, clickCount: 1 });
   await sleep(600);
+  return { hitFamily, ghost, grab, start, target };
 }
 
 async function dragToPoint(page, selector, point, options = {}) {
@@ -206,6 +249,33 @@ async function familyVisible(page, familyId) {
   return page.evaluate(`Boolean(document.querySelector('[data-tool-rail] [data-tool-family="${familyId}"], [data-toolbar-dock] [data-tool-family="${familyId}"]'))`);
 }
 
+// The right rail's family order, so a drop that rearranged toolbars instead of buttons is visible in the log.
+async function railOrder(page) {
+  return page.evaluate(`[...document.querySelectorAll('[data-tool-rail="right"] [data-tool-family]')].map((family) => family.dataset.toolFamily)`);
+}
+
+// What the rail actually paints for two families, plus the checked state of a command in the destination's
+// own Add or Remove checklist. The checklist is the product's view of membership; the rendered buttons are the
+// user's view of visibility, and a move that lands as hidden is a different defect from a move that never ran.
+async function railSnapshot(page, familyId) {
+  const buttons = await page.evaluate(`(() => {
+    const family = document.querySelector('[data-tool-rail="right"] [data-tool-family="${familyId}"]');
+    return family ? [...family.querySelectorAll("[data-tool-rail-button]")].map((button) => button.dataset.toolCommandId) : null;
+  })()`);
+  return { familyId, buttons };
+}
+
+async function checklistChecked(page, familyId, commandId) {
+  await openFamilyMenu(page, familyId);
+  const checked = await page.evaluate(`(() => {
+    const item = [...document.querySelectorAll('.cp-tool-menu [data-tool-menu-action="toggle-button"]')]
+      .find((candidate) => candidate.dataset.toolFamily === "${familyId}" && candidate.dataset.toolCommand === "${commandId}");
+    return item ? { found: true, checked: item.getAttribute("aria-checked") } : { found: false };
+  })()`);
+  await closeMenus(page);
+  return checked;
+}
+
 async function buttonVisible(page, familyId, commandId) {
   return page.evaluate(`Boolean(document.querySelector('[data-tool-family="${familyId}"] [data-tool-command-id="${commandId}"]'))`);
 }
@@ -247,6 +317,16 @@ async function openCustomize(page) {
 }
 
 async function main() {
+  // Same shape as apply-actuals-v26.mjs:468 - start the shared managed runtime unless a caller supplied a URL.
+  // startManagedRuntime waits on /preview/health itself and reports PREVIEW_RUNTIME_EXITED with the server log
+  // when the child dies, which is the diagnosis this run needed and the bare port probe could not give.
+  let runtime = null;
+  if (!baseUrl) {
+    runtime = await startManagedRuntime();
+    baseUrl = runtime.baseUrl;
+  }
+  evidence.base_url = baseUrl;
+  appsWebStatusAtCapture = appsWebWorktreeStatus();
   const health = await waitForHttp(`${baseUrl}/preview/health`, 30000);
   if (!(health.status === "ok" || health.status === 200)) throw new Error(`preview health ${health.status}`);
 
@@ -383,20 +463,75 @@ async function main() {
     record("pointer drag reorders icons inside a family", { before: beforeOrder.slice(0, 3), after: afterOrder.slice(0, 3) });
 
     // Move a command between two right-rail families.
+    //
+    // Every family that is a legal drop target for a command already shows that command, because defaultFamilyState
+    // seeds each registry pair visible (workspace-toolbar-config.ts:80, and the same membership rule moveButton
+    // guards at :382). A cross-family drag therefore has to be witnessed against a destination that had it hidden:
+    // the destination checklist turns it off, and the drag must bring it back while the source loses its visible
+    // copy. That is the rule at workspace-toolbar-config.ts:371 - the destination entry is replaced with a visible
+    // copy and the source keeps a hidden one so Add or Remove still lists it.
     await scrollToElement(page, '[data-tool-family="tools"]');
-    await realDrag(page, '[data-tool-family="tools"] [data-tool-command-id="tools.schedule"]', '[data-tool-family="critical-check"]');
-    const movedTargetCount = await page.evaluate(`document.querySelectorAll('[data-tool-family="critical-check"] [data-tool-command-id="tools.schedule"]').length`);
-    assert(movedTargetCount === 1, `the command appears ${movedTargetCount} times in Critical Check`);
-    assert(!(await buttonVisible(page, "tools", "tools.schedule")), "the command was duplicated in its source family");
+    await openFamilyMenu(page, "critical-check");
+    await clickMenuItem(page, "toggle-button", { toolCommand: "tools.schedule", toolFamily: "critical-check" });
+    await closeMenus(page);
+    assert(!(await buttonVisible(page, "critical-check", "tools.schedule")), "the destination command was still visible before the drag");
+    assert(await buttonVisible(page, "tools", "tools.schedule"), "the source command is missing before the drag");
+    const toolsBefore = await railSnapshot(page, "tools");
+    const criticalBefore = await railSnapshot(page, "critical-check");
+    const orderBefore = await railOrder(page);
+    const moved = await realDrag(
+      page,
+      '[data-tool-rail="right"] [data-tool-family="tools"] [data-tool-command-id="tools.schedule"]',
+      '[data-tool-rail="right"] [data-tool-family="critical-check"] [data-tool-rail-button]'
+    );
+    const toolsAfter = await railSnapshot(page, "tools");
+    const criticalAfter = await railSnapshot(page, "critical-check");
+    const orderAfter = await railOrder(page);
+    const describe = () => JSON.stringify({
+      ghost: moved?.ghost ?? null,
+      grab: moved?.grab ?? null,
+      hitFamily: moved?.hitFamily ?? null,
+      orderBefore, orderAfter,
+      toolsBefore: toolsBefore.buttons, toolsAfter: toolsAfter.buttons,
+      criticalBefore: criticalBefore.buttons, criticalAfter: criticalAfter.buttons,
+    });
+    assert(moved?.grab?.command === "tools.schedule", `the press was not on the Tools schedule button on ${describe()}`);
+    assert(moved?.hitFamily === "critical-check", `the drag was released over ${JSON.stringify(moved?.hitFamily)}, not Critical Check`);
+    const movedTargetCount = await page.evaluate(`document.querySelectorAll('[data-tool-rail="right"] [data-tool-family="critical-check"] [data-tool-command-id="tools.schedule"]').length`);
+    // The checklist is only worth opening when the rail disagrees with it, so a green run leaves no menu behind.
+    const checked = movedTargetCount === 1 ? { notNeeded: true } : await checklistChecked(page, "critical-check", "tools.schedule");
+    assert(movedTargetCount === 1, `the command appears ${movedTargetCount} times in Critical Check; the checklist reports ${JSON.stringify(checked)} on ${describe()}`);
+    assert(!(await buttonVisible(page, "tools", "tools.schedule")), `the command was duplicated in its source family on ${describe()}`);
     await capture(page, "moved-between-families-1366x768-en");
-    record("pointer drag moves a button between two toolbar families without duplication");
+    record("pointer drag moves a button between two toolbar families without duplication", {
+      ghost: moved?.ghost ?? null, hitFamily: moved?.hitFamily ?? null, grab: moved?.grab ?? null,
+      toolsBefore: toolsBefore.buttons.length, toolsAfter: toolsAfter.buttons.length,
+      criticalBefore: criticalBefore.buttons.length, criticalAfter: criticalAfter.buttons.length,
+    });
 
-    // Move a command between the left and right rails.
-    await scrollToElement(page, '[data-tool-family="activity"]');
-    await realDrag(page, '[data-tool-family="planning"] [data-tool-command-id="planning.add-activity"]', '[data-tool-family="activity"]');
-    assert(await buttonVisible(page, "activity", "planning.add-activity"), "the command did not cross to the right rail");
+    // Move a command between the left and right rails, against the same hidden-in-the-destination premise.
+    await scrollToElement(page, '[data-tool-family="planning"]');
+    const railsBefore = await page.evaluate(`({
+      from: document.querySelector('[data-tool-family="planning"]')?.closest("[data-tool-rail]")?.dataset.toolRail ?? null,
+      to: document.querySelector('[data-tool-family="activity"]')?.closest("[data-tool-rail]")?.dataset.toolRail ?? null,
+    })`);
+    assert(railsBefore.from && railsBefore.to && railsBefore.from !== railsBefore.to, `the pair is not a cross-rail move: ${JSON.stringify(railsBefore)}`);
+    await openFamilyMenu(page, "activity");
+    await clickMenuItem(page, "toggle-button", { toolCommand: "planning.add-activity", toolFamily: "activity" });
+    await closeMenus(page);
+    assert(!(await buttonVisible(page, "activity", "planning.add-activity")), "the destination command was still visible before the drag");
+    const crossed = await realDrag(
+      page,
+      `[data-tool-rail="${railsBefore.from}"] [data-tool-family="planning"] [data-tool-command-id="planning.add-activity"]`,
+      `[data-tool-rail="${railsBefore.to}"] [data-tool-family="activity"] [data-tool-rail-button]`
+    );
+    assert(crossed?.hitFamily === "activity", `the drag was released over ${JSON.stringify(crossed?.hitFamily)}, not Activity`);
+    const crossedInto = await page.evaluate(`document.querySelectorAll('[data-tool-rail="${railsBefore.to}"] [data-tool-family="activity"] [data-tool-command-id="planning.add-activity"]').length`);
+    assert(crossedInto === 1, `the command appears ${crossedInto} times in Activity (ghost ${JSON.stringify(crossed?.ghost ?? null)}, released over ${JSON.stringify(crossed?.hitFamily ?? null)})`);
     assert(!(await buttonVisible(page, "planning", "planning.add-activity")), "the command stayed on the left rail");
-    record("pointer drag moves a command between the left and right rails");
+    record("pointer drag moves a command between the left and right rails", {
+      from: railsBefore.from, to: railsBefore.to, hitFamily: crossed?.hitFamily,
+    });
 
     // Drag a whole family out of the rail and dock it above the workspace.
     const dockPoint = await page.evaluate(`(() => {
@@ -718,6 +853,107 @@ async function main() {
     await setLanguage(page, "en");
     await capture(page, "final-rails-1366x768-en");
 
+    // CB-43 layer 1. Help's Ch.2 Tools toolbar table (engineering-v26 pages.txt:5916-5926, whose page footer sits at
+    // :5969 = printed p.77 of 93) lists a Store Period Performance button reading "Opens the Store Period Performance
+    // dialog box." The command, its Alt-T, O chord (pages.txt:2183, bound at workspace-desktop-shell.ts:990) and the
+    // Tools menu row (:1702) shipped before this unit; the rail button was the missing half. Clicking it has to run the
+    // dispatch the menu row runs (apps/web/src/main.ts:4101), which activates the Progress window and parks the caret
+    // in the Stored Period Performance section - the DOCUMENTED DIVERGENCE from Help's dialog box, asserted here as
+    // observed behaviour rather than described in a comment.
+    await scrollToElement(page, '[data-tool-family="tools"] [data-tool-command-id="tools.period-performance"]');
+    const periodButton = await page.evaluate(`(() => {
+      const button = document.querySelector('[data-tool-family="tools"] [data-tool-command-id="tools.period-performance"]');
+      if (!button) return null;
+      return {
+        command: button.dataset.desktopCommand ?? null,
+        disabled: button.getAttribute("data-tool-disabled") === "true",
+        title: button.getAttribute("title") ?? "",
+        label: button.getAttribute("aria-label") ?? "",
+      };
+    })()`);
+    assert(periodButton, "the Tools rail has no Store Period Performance button");
+    assert(periodButton.command === "tools.period-performance", `the rail button dispatches ${periodButton.command}, not the shipped command`);
+    assert(periodButton.disabled === false, "the Store Period Performance button is disabled while a project is open");
+    assert(periodButton.label === "Store Period Performance", `the button's accessible name is not Help's leaf: ${periodButton.label}`);
+    assert(/store period performance/i.test(periodButton.title), `the button carries no tooltip naming the command: ${periodButton.title}`);
+    await page.evaluate(`(() => {
+      window.__cb43FocusLog = [];
+      const note = (type) => {
+        const active = document.activeElement;
+        window.__cb43FocusLog.push({
+          type,
+          at: Math.round(performance.now()),
+          tag: active?.tagName?.toLowerCase() ?? null,
+          name: active?.getAttribute?.("name") ?? null,
+          inPeriod: Boolean(active?.closest?.("[data-progress-period-actuals]")),
+        });
+      };
+      document.addEventListener("focusin", () => note("focusin"), true);
+      document.addEventListener("focusout", () => note("focusout"), true);
+    })()`);
+    await page.realClick('[data-tool-family="tools"] [data-tool-command-id="tools.period-performance"]');
+    await page.waitFor(
+      `document.querySelector(".cp-p6-workspace")?.dataset.activeMenu === "progress"`,
+      "the Store Period Performance button activates the Progress window",
+      12000,
+    );
+    const periodSection = await page.waitFor(`(() => {
+      const section = document.querySelector("[data-progress-period-actuals]");
+      if (!section) return null;
+      return { controls: section.querySelectorAll("select, input, button").length };
+    })()`, "the Progress window renders the Stored Period Performance section", 20000);
+    assert(periodSection.controls > 0, "the Stored Period Performance section mounted without any control to focus");
+    // focusWhenReady (main.ts:1093) retries every 25ms after the render that consumed the pending selector, so the
+    // caret legitimately arrives after the section does. Wait for it, then wait again so a repaint that drops it
+    // cannot pass as a park. The focusin/focusout log distinguishes "never reached" from "reached, then lost".
+    const focusSample = () => page.evaluate(`(() => {
+      const section = document.querySelector("[data-progress-period-actuals]");
+      const describe = (node) => node && node.tagName ? {
+        tag: node.tagName.toLowerCase(),
+        name: node.getAttribute("name") ?? null,
+        command: node.getAttribute("data-desktop-command") ?? null,
+        disabled: node.disabled === true,
+        inPeriodSection: Boolean(section && section.contains(node)),
+        painted: node.getClientRects().length > 0,
+      } : null;
+      return {
+        focusedInside: Boolean(section && document.activeElement && section.contains(document.activeElement)),
+        active: describe(document.activeElement),
+        firstControl: describe(section?.querySelector("select, input, button") ?? null),
+      };
+    })()`);
+    let focusArrived = null;
+    const focusDeadline = Date.now() + 6000;
+    while (Date.now() < focusDeadline) {
+      focusArrived = await focusSample();
+      if (focusArrived.focusedInside) break;
+      await sleep(200);
+    }
+    const focusLog = await page.evaluate(`window.__cb43FocusLog ?? []`);
+    assert(focusArrived.focusedInside, `the command activated the window but never parked the caret in the period form (main.ts:4108): ${JSON.stringify({ sample: focusArrived, events: focusLog.slice(-12) })}`);
+    await sleep(1500);
+    const focusSettled = await focusSample();
+    const focusLogSettled = await page.evaluate(`window.__cb43FocusLog ?? []`);
+    assert(focusSettled.focusedInside, `the caret reached the period form and the window repaint dropped it: ${JSON.stringify({ sample: focusSettled, events: focusLogSettled.slice(-12) })}`);
+    await capture(page, "cb43-store-period-performance-button");
+    record("the Tools rail's Store Period Performance button activates the shipped period command", {
+      command: periodButton.command,
+      activeMenu: "progress",
+      ...periodSection,
+      focusedInside: focusSettled.focusedInside,
+      focusedOn: focusSettled.active,
+      firstControl: focusSettled.firstControl,
+      focusEvents: focusLogSettled.map((event) => `${event.type} ${event.at}ms ${event.tag ?? "-"}${event.name ? `[${event.name}]` : ""}${event.inPeriod ? " in-period" : ""}`).slice(-12),
+    });
+    // Leave the workspace on Activities, the window the sections around this one expect.
+    await scrollToElement(page, '[data-tool-family="navigation"] [data-tool-command-id="nav.activities"]');
+    await page.realClick('[data-tool-family="navigation"] [data-tool-command-id="nav.activities"]');
+    await page.waitFor(
+      `document.querySelector(".cp-p6-workspace")?.dataset.activeMenu === "schedule"`,
+      "returning to Activities after the Store Period Performance check",
+      12000,
+    );
+
     if (exceptions.length > 0) throw new Error(`UNCAUGHT_PAGE_EXCEPTIONS: ${JSON.stringify(exceptions.slice(0, 5))}`);
     if (apiFailures.length > 0) throw new Error(`API_5XX_RESPONSES: ${JSON.stringify(apiFailures.slice(0, 5))}`);
     record("no uncaught browser exceptions or API 5xx responses", { consoleErrorCount: consoleErrors.length });
@@ -725,6 +961,7 @@ async function main() {
     page?.cdp.close();
     chrome.cdp.close();
     await chrome.stop();
+    if (runtime) await runtime.stop();
   }
 }
 
@@ -750,6 +987,16 @@ try {
   if (error instanceof Error && error.stack) log(error.stack);
 } finally {
   evidence.finished_at = new Date().toISOString();
+  // ci-witness-verdict.mjs judges scenarios and the gitHead/testedCodeSha pair, not a bare check log. These
+  // scenarios are the records the run already made - record() pushes only after its asserts pass - so a pass
+  // counter cannot outstate the browser.
+  evidence.scenarios = checks.map((c, i) => ({ id: `rail-${String(i + 1).padStart(2, "0")}`, name: c.name, status: "pass", at: c.at }));
+  evidence.passed = evidence.scenarios.length;
+  evidence.failed = 0;
+  evidence.gitHead = gitHead();
+  evidence.testedCodeSha = testedCodeSha;
+  evidence.capturedAt = evidence.finished_at;
+  evidence.appsWebStatusAtCapture = appsWebStatusAtCapture;
   evidence.status = failure ? "failed" : "passed";
   evidence.failure = failure ? { message: failure.message, stack: failure.stack ?? null } : null;
   writeFileSync(join(evidenceDir, "evidence.json"), JSON.stringify(evidence, null, 2));
