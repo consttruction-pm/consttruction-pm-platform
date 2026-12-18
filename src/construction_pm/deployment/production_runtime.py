@@ -68,6 +68,11 @@ from ..ai_workbench.studios import Capabilities as WorkbenchCapabilities
 from ..enterprise_task_application import EnterpriseTaskApplicationService
 from ..enterprise_task_http import EnterpriseTaskHttpMiddleware
 from ..enterprise_task_repository import PostgresEnterpriseTaskRepository
+from ..field_operations import (
+    FieldOperationService,
+    PostgresFieldOperationRepository,
+)
+from ..field_operations_api import FieldOperationAPI
 from ..authoritative_schedule_input_composer import (
     AuthoritativeScheduleInputComposer,
 )
@@ -1638,24 +1643,35 @@ class ProductionRuntime:
             project_access=project_access,
         )
 
+        # Field events need a register this backend can compose, and
+        # ``SQLiteFieldOperationRepository`` cannot be it: its constructor runs
+        # ``CREATE TABLE`` on a connection that here is the request-scoped proxy, which is the
+        # CB-15 failure shape, and its statements bind SQLite ``?`` placeholders that psycopg2
+        # cannot reach. ``PostgresFieldOperationRepository`` holds the connection without
+        # touching it and its schema arrives with migration step 60, so nothing runs a
+        # statement while the WSGI app is still being built (CB-15). The same object serves the
+        # service and the read path, so a logged event and its read-back cannot disagree.
+        field_operation_repository = PostgresFieldOperationRepository(connection)
+        field_operations_api = FieldOperationAPI(
+            service=FieldOperationService(field_operation_repository),
+            repository=field_operation_repository,
+            authorization=policy,
+        )
+
         ai_action_runtime = AIActionRuntime(
             store=ai_action_store,
             permission_adapter=ai_permission_adapter,
             audit_sink=ai_action_store,
             tools=build_ai_action_tools(
-                # ``SQLiteChangeClaimRepository`` and ``SQLiteFieldOperationRepository`` each
-                # run ``CREATE TABLE`` inside ``__init__`` and bind their statements with
-                # SQLite ``?`` placeholders. On this runtime ``connection`` is the
-                # request-scoped proxy, so the DDL raised ``REQUEST_CONNECTION_MISSING``
-                # while ``get_runtime()`` was still building the WSGI app -- the CB-15 failure
-                # shape, where every route answers the configuration error because one store
-                # initialized itself at build time -- and even inside a request the ``?``
-                # placeholders cannot reach psycopg2. No Postgres repository exists for
-                # either register, so the capabilities are absent from the deployed registry
-                # rather than registered against a store that cannot serve them. Preview and
-                # the stdio connector own a real SQLite connection and still compose both.
+                # ``SQLiteChangeClaimRepository`` still runs ``CREATE TABLE`` inside
+                # ``__init__`` and binds with SQLite ``?`` placeholders, so no Postgres
+                # deployment can compose it: ``draft_change_request`` remains absent from the
+                # deployed registry rather than registered against a store that cannot serve it.
+                # ``field_operations`` is no longer in that group -- the register above is a
+                # Postgres repository whose schema arrives through migration step 60, which is
+                # what makes ``log_field_event`` answer here as it does in preview.
                 change_claims=None,
-                field_operations=None,
+                field_operations=field_operations_api,
                 idempotency_store=ai_idempotency_store,
                 transaction_manager=transaction_manager,
                 # Workstream A's twenty tools are operational here, not preview-only:
