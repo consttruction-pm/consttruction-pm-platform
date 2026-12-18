@@ -131,6 +131,10 @@ const exceptions = [];
 const consoleErrors = [];
 const apiFailures = [];
 const apiWrites = [];
+// The browser's own account of every download attempt, independent of the file-system listing. The local
+// control shows these events reach the page-target socket under headless=new, which is what makes a silent
+// Export distinguishable from a download that rewrote the previous run's name.
+const downloadEvents = [];
 const apiReads = [];
 const scenarios = [];
 const screenshots = [];
@@ -475,7 +479,9 @@ function downloadState() {
       // A file that vanished between readdir and stat is a download in flight, not a landed one.
     }
   }
-  return { count: files.length, newest, bytes, files };
+  // events/lastGuid join the listing so a wait can tell "nothing happened" from "the same path was
+  // rewritten": the guid is the browser's identity for the transfer, not the file's.
+  return { count: files.length, newest, bytes, files, events: downloadEvents.length, lastGuid: downloadEvents.length ? String(downloadEvents[downloadEvents.length - 1].guid ?? "") : "none" };
 }
 
 /**
@@ -483,7 +489,10 @@ function downloadState() {
  * BEFORE the press: a baseline captured after the click already contains the file it is waiting for, and
  * witness run 50240819506 spent 20000ms proving that from a default argument.
  */
-async function awaitDownload(page, previous, timeoutMs = 20000) {
+// `label` names the scenario whose wait timed out and changes no acceptance rule. It exists because run
+// 50248029723 could not be attributed from its own error line, and the local control shows a file listing
+// alone is not enough to say why nothing moved.
+async function awaitDownload(page, previous, timeoutMs = 20000, label = "?") {
   if (!previous || typeof previous.count !== "number" || typeof previous.newest !== "number") {
     throw new Error("BAD_CALL: awaitDownload needs downloadState() captured before the export is pressed");
   }
@@ -495,8 +504,29 @@ async function awaitDownload(page, previous, timeoutMs = 20000) {
       return { name: now.files[now.files.length - 1], overwrote: true, bytes: now.bytes, mtime: now.newest };
     }
     if (Date.now() >= deadline) {
+      // The original prefix is kept verbatim, then three observations are added that separate a dead press
+      // from a save-picker that swallowed it: the CDP download events, the painted state after the press,
+      // and whether a picker exists in this page at all. Each probe is wrapped so a broken observer reports
+      // its own failure instead of masking the timeout it exists to explain.
+      const safe = async (fn) => {
+        try { return await fn(); }
+        catch (err) { return "OBSERVER_ERROR:" + String(err && err.message || err).replace(/\s+/g, " ").slice(0, 70); }
+      };
+      const painted = await safe(async () => probe(page));
+      const link = await safe(() => page.evaluate(`(() => {
+        const a = document.querySelector("[data-gchange-export-link]");
+        if (!a) return "absent";
+        const r = a.getBoundingClientRect();
+        return JSON.stringify({ live: Boolean(a.isConnected && r.width > 0), href: String(a.getAttribute("href") ?? "").slice(0, 20) });
+      })()`));
+      const picker = await safe(() => page.evaluate("() => typeof globalThis.showSaveFilePicker"));
+      const recent = downloadEvents.slice(-6).map((e) => `${e.method}:${e.suggestedFilename || e.state || ""}`).join(",") || "none";
+      const writes = apiWrites.slice(-3).map((e) => `${e.method} ${e.url.split("/").slice(3).join("/")}`).join(" | ") || "none";
       throw new Error(`SETTLE_TIMEOUT: no downloaded specification after ${timeoutMs}ms (found ${now.files.join(", ") || "none"}`
-        + ` count ${now.count}, newest mtime ${now.newest ? new Date(now.newest).toISOString() : "none"})`);
+        + ` count ${now.count}, newest mtime ${now.newest ? new Date(now.newest).toISOString() : "none"})`
+        + ` [${label} events=${now.events} recent=${recent} last_guid=${now.lastGuid}`
+        + ` painted=${typeof painted === "string" ? painted : JSON.stringify({ tab: painted?.tab ?? "?", canWrite: painted?.canWrite ?? "?", exportMode: painted?.exportMode ?? "?", notice: String(painted?.notice?.text ?? "").replace(/\s+/g, " ").slice(0, 60) })}`
+        + ` export_link=${link} picker_type=${picker} recent_writes=${writes}]`);
     }
     await sleep(200);
   }
@@ -610,6 +640,7 @@ async function main() {
     report.enginePosts = enginePosts().map((entry) => `${entry.method} ${entry.url}`);
     report.userReads = userReads().map((entry) => entry.url);
     report.appsWebStatusAtCapture = appsWebStatusAtCapture;
+    report.downloadEvents = downloadEvents.slice(-60);
     report.passed = scenarios.filter((entry) => entry.status === "pass").length;
     report.failed = scenarios.filter((entry) => entry.status === "fail").length;
     const json = JSON.stringify(report, null, 2);
@@ -629,6 +660,11 @@ async function main() {
       rmSync(join(downloadDir, name), { force: true });
     }
     await page.cdp.send("Browser.setDownloadBehavior", { behavior: "allow", downloadPath: downloadDir, eventsEnabled: true });
+    page.cdp.on("Browser.downloadWillBegin", (params) => downloadEvents.push({
+      at: new Date().toISOString(), method: "willBegin", guid: params?.guid ?? "",
+      suggestedFilename: params?.suggestedFilename ?? "", url: String(params?.url ?? "").slice(0, 80) }));
+    page.cdp.on("Browser.downloadProgress", (params) => downloadEvents.push({
+      at: new Date().toISOString(), method: "progress", guid: params?.guid ?? "", state: params?.state ?? "" }));
 
     await page.navigate(`${baseUrl}/preview/login?next=%2Fapp%3Fview%3Dlive`, null, "login");
     const hasPersonas = await page.evaluate('Boolean(document.querySelector(".persona"))');
@@ -849,7 +885,7 @@ async function main() {
       // lands while the press is still awaiting, so a later baseline cannot see the event it waits on.
       const beforeExport = downloadState();
       await press(page, "export");
-      const landed = await awaitDownload(page, beforeExport);
+      const landed = await awaitDownload(page, beforeExport, 20000, "s4-export");
       // The first export of a run has nothing to overwrite, so this is the count-only case it used to be.
       assert(landed.overwrote === false, `the first download of the run replaced an existing file: ${JSON.stringify(landed)}`);
       assert(landed.bytes > 0, `the exported specification is an empty file: ${JSON.stringify(landed)}`);
@@ -1337,16 +1373,24 @@ async function main() {
         assert(opened.canWrite === "false", "the reader session became writable by opening a row");
         const exportLive = await page.evaluate(`(() => Boolean(document.querySelector(${JSON.stringify(`${DIALOG} [data-gchange-action="export"]`)}).disabled))()`);
         assert(exportLive === false, `Export stays disabled for a reader on an open specification: ${exportLive}`);
+        // Both are read before the press because the failure to be explained is "no download at all": if
+        // this page exposes a save-file picker, doExport takes that branch and never announces a download.
+        const pickerExposed = await page.evaluate("() => typeof globalThis.showSaveFilePicker === 'function'");
+        const preExport = await probe(page);
         const beforeExport = downloadState();
         const writesBeforeExport = apiWrites.length;
         await press(page, "export");
-        const landed = await awaitDownload(page, beforeExport);
+        const landed = await awaitDownload(page, beforeExport, 20000, "s14-reader-export");
         readerExport = {
           witnessed: true,
           name: landed.name,
           // Run 50237548087 lost this claim to a count that could not see an overwrite. Recording which
           // mechanism proved the download keeps the reader's Export witnessed on its own terms.
           proved_by: landed.overwrote ? "same-name overwrite" : "new file",
+          export_picker_exposed: pickerExposed,
+          export_mode_before: preExport.exportMode ?? null,
+          notice_before: String(preExport.notice?.text ?? "").replace(/\s+/g, " ").slice(0, 80),
+          download_events_at_landing: landed.events,
           bytes: landed.bytes,
           mtime: new Date(landed.mtime).toISOString(),
           rows: opened.statements.length,
