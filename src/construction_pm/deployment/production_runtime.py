@@ -73,6 +73,11 @@ from ..field_operations import (
     PostgresFieldOperationRepository,
 )
 from ..field_operations_api import FieldOperationAPI
+from ..change_claims import (
+    ChangeClaimService,
+    PostgresChangeClaimRepository,
+)
+from ..change_claim_api import ChangeClaimAPI
 from ..authoritative_schedule_input_composer import (
     AuthoritativeScheduleInputComposer,
 )
@@ -1658,19 +1663,32 @@ class ProductionRuntime:
             authorization=policy,
         )
 
+        # A drafted claim is the same problem in a different table: the SQLite register builds
+        # itself in ``__init__`` and binds ``?``, so composing it here is the CB-15 failure shape.
+        # ``PostgresChangeClaimRepository`` holds the connection, takes its schema from migration
+        # step 61, and omits ``persist`` so the service keeps using the append-only audit trail
+        # that the tool's idempotency guarantee rests on.
+        change_claim_repository = PostgresChangeClaimRepository(connection)
+        change_claims_api = ChangeClaimAPI(
+            service=ChangeClaimService(change_claim_repository),
+            repository=change_claim_repository,
+            authorization=policy,
+        )
+
         ai_action_runtime = AIActionRuntime(
             store=ai_action_store,
             permission_adapter=ai_permission_adapter,
             audit_sink=ai_action_store,
             tools=build_ai_action_tools(
-                # ``SQLiteChangeClaimRepository`` still runs ``CREATE TABLE`` inside
-                # ``__init__`` and binds with SQLite ``?`` placeholders, so no Postgres
-                # deployment can compose it: ``draft_change_request`` remains absent from the
-                # deployed registry rather than registered against a store that cannot serve it.
-                # ``field_operations`` is no longer in that group -- the register above is a
-                # Postgres repository whose schema arrives through migration step 60, which is
-                # what makes ``log_field_event`` answer here as it does in preview.
-                change_claims=None,
+                # Neither register is in the absent group any more. Both were SQLite-only
+                # stores whose constructors ran ``CREATE TABLE`` on what is the request-scoped
+                # proxy here and whose statements bound ``?`` placeholders psycopg2 cannot
+                # reach; the two Postgres repositories above hold the connection without
+                # touching it and take their schema from migration steps 60 and 61, which is
+                # what makes ``log_field_event`` and ``draft_change_request`` answer on the
+                # deployment as they do in preview. ``compliance`` and ``bids`` stay absent for
+                # the reason they still have no Postgres register, not because they are stubbed.
+                change_claims=change_claims_api,
                 field_operations=field_operations_api,
                 idempotency_store=ai_idempotency_store,
                 transaction_manager=transaction_manager,
