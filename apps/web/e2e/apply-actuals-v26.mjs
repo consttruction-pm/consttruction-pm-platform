@@ -1003,7 +1003,18 @@ async function main() {
       painted = await settle(page, (state) => state.receipt !== null && state.receipt.id === first.id);
       const hash = (painted.receipt.paragraphs.join(" ").match(/\b[0-9a-f]{64}\b/) ?? [null])[0];
       assert(hash, `the receipt must carry the 64-hex content hash -> ${painted.receipt.text}`);
-      assert(/A run is never edited|is never edited/i.test(painted.wholeText), "the immutability line must be painted under the register");
+      // Help's p.93 rule is that the register says a run is immutable, and the dialog states it in the server's own
+      // words: workspace-apply-actuals.ts:650 paints state.catalogue.immutability and reaches for
+      // say("A run is never edited: …") only when that read failed. Run 50361821497 stopped here on /is never edited/
+      // - the fallback copy - while the window had read its catalogue clean in scenario 3 and was showing
+      // "apply_actuals_runs has no update and no delete; a period is applied once, and a corrected run is a new run"
+      // (src/construction_pm/apply_actuals_api.py:221). The unit test pins the same rule from the other side:
+      // workspace-apply-actuals.test.ts:565, "the catalogue's own immutability sentence, not a paraphrase".
+      // Asking for the server's sentence is stricter than the paraphrase regex, not looser: a dialog that painted
+      // the fallback while its catalogue read had succeeded now fails here, and the line must still be painted.
+      const catalogueOnDuty = await serverCatalogue(page);
+      assert(catalogueOnDuty.immutability && painted.wholeText.includes(catalogueOnDuty.immutability),
+        `the register must paint the catalogue's immutability line ${JSON.stringify(catalogueOnDuty.immutability)} -> ${painted.wholeText.slice(-260)}`);
       appliedRunId = first.id;
       report.receipt = { run_id: first.id, content_sha256: hash, lines: painted.receipt.paragraphs };
       return { run_id: first.id, digest: hash.slice(0, 16), cells: first.cells };
