@@ -1,0 +1,89 @@
+Provenance: generated 2026-12-18T23:06Z on the landed repository, run from the bundle copy of the instrument at head 76ccabfd0. Squash 76ccabfd0 (PR #2551) landed the gated head e71949eac onto pre-merge main a834956c6; the three checks measure that commit, and the three planted states are unreachable synthetic commits built through a temporary index so no ref moved and no tracked file changed.
+
+SC-35 squash-landing proof, read from the repository at C:\Users\SAAM FF\Documents\GitHub\cubi-line2-sc35
+Ran: C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\python.exe -X utf8 -B C:\Users\SAAM FF\Documents\GitHub\cubi-line2-sc35\docs\workspace\evidence\sc35-flyout-retry-2026-12-18\scripts\prove-sc35-squash-landing.py --root C:\Users\SAAM FF\Documents\GitHub\cubi-line2-sc35 --squash 76ccabfd0 --parent a834956c6 --branch e71949eac --control-mismatch --control-rewritten --control-dropped
+== real: squash 76ccabfd0 over parent a834956c6, branch e71949eac, merge base a834956c6
+  1. merge-tree prediction 32c5697f3391 vs squash tree 32c5697f3391 -> equal True
+  2. landed 45 paths vs branch delta 45 -> landed-not-branch 0, branch-not-landed 0
+  3. paths whose blob on main differs from the branch's blob: 0
+  2b. paths present on one side only, though the name is in both deltas: 0
+  landed paths outside the unit folder: 10 (all 45 are the unit's own)
+     outside apps/web/e2e/nav-flyout.test.mjs
+     outside apps/web/e2e/preview-e2e.mjs
+     outside apps/web/package.json
+     outside docs/audit/fix-log-scenario.md
+     outside docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/fixlog-sc33-entry.md
+     outside docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/logs/fill-selftest.txt
+     outside docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/logs/splice-repair-sc35.txt
+     outside docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/logs/splice-selftest-sc35.txt
+VERDICT: SC35 LANDING PROOF PASS (real)
+
+== control A (check 1): an earlier first-parent tip 0471483325f7d608a1b432f1f5587e97fb271d49 cannot predict this squash tree
+== mismatch: squash 76ccabfd0 over parent a834956c6, branch 047148332, merge base a834956c6
+  1. merge-tree prediction 4563c834e372 vs squash tree 32c5697f3391 -> equal False
+  2. landed 45 paths vs branch delta 44 -> landed-not-branch 1, branch-not-landed 0
+     EXTRA docs/workspace/evidence/sc35-flyout-retry-2026-12-18/logs/static-gates-047148332.txt
+  3. paths whose blob on main differs from the branch's blob: 0
+  2b. paths present on one side only, though the name is in both deltas: 0
+  landed paths outside the unit folder: 10 (all 45 are the unit's own)
+     outside apps/web/e2e/nav-flyout.test.mjs
+     outside apps/web/e2e/preview-e2e.mjs
+     outside apps/web/package.json
+     outside docs/audit/fix-log-scenario.md
+     outside docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/fixlog-sc33-entry.md
+     outside docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/logs/fill-selftest.txt
+     outside docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/logs/splice-repair-sc35.txt
+     outside docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/logs/splice-selftest-sc35.txt
+VERDICT: SC35 LANDING PROOF REFUSES (mismatch)
+  because the squash tree is not what merging a834956c6 and 047148332 predicts
+  because 1 path(s) arrived on main that this branch never touched
+control A convicted by check 1: the squash tree is not what merging a834956c6 and 047148332 predicts; 1 path(s) arrived on main that this branch never touched
+
+== control B (check 3): the gated tip with one unit file's bytes changed, unreachable commit
+  planted in docs/audit/fix-log-scenario.md -> a53b4e456 (commit 8cc36988c, tree fdb2b2251)
+== rewritten: squash 76ccabfd0 over parent a834956c6, branch 8cc36988c, merge base a834956c6
+  1. merge-tree prediction fdb2b225138d vs squash tree 32c5697f3391 -> equal False
+  2. landed 45 paths vs branch delta 45 -> landed-not-branch 0, branch-not-landed 0
+  3. paths whose blob on main differs from the branch's blob: 1 -> docs/audit/fix-log-scenario.md
+  2b. paths present on one side only, though the name is in both deltas: 0
+  landed paths outside the unit folder: 10 (all 45 are the unit's own)
+     outside apps/web/e2e/nav-flyout.test.mjs
+     outside apps/web/e2e/preview-e2e.mjs
+     outside apps/web/package.json
+     outside docs/audit/fix-log-scenario.md
+     outside docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/fixlog-sc33-entry.md
+     outside docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/logs/fill-selftest.txt
+     outside docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/logs/splice-repair-sc35.txt
+     outside docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/logs/splice-selftest-sc35.txt
+VERDICT: SC35 LANDING PROOF REFUSES (rewritten)
+  because the squash tree is not what merging a834956c6 and 8cc36988c predicts
+  because 1 path(s) landed with different bytes than the gated branch carried
+control B convicted by check 3: the squash tree is not what merging a834956c6 and 8cc36988c predicts; 1 path(s) landed with different bytes than the gated branch carried
+
+== control C (check 2): the gated tip with one landed unit path removed, unreachable commit
+  dropped apps/web/e2e/preview-e2e.mjs from e71949eac (commit 088d432e8, tree d45dde8a8)
+== dropped: squash 76ccabfd0 over parent a834956c6, branch 088d432e8, merge base a834956c6
+  1. merge-tree prediction d45dde8a85de vs squash tree 32c5697f3391 -> equal False
+  2. landed 45 paths vs branch delta 45 -> landed-not-branch 0, branch-not-landed 0
+  3. paths whose blob on main differs from the branch's blob: 1 -> apps/web/e2e/preview-e2e.mjs
+  2b. paths present on one side only, though the name is in both deltas: 1 -> apps/web/e2e/preview-e2e.mjs
+  landed paths outside the unit folder: 10 (all 45 are the unit's own)
+     outside apps/web/e2e/nav-flyout.test.mjs
+     outside apps/web/e2e/preview-e2e.mjs
+     outside apps/web/package.json
+     outside docs/audit/fix-log-scenario.md
+     outside docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/fixlog-sc33-entry.md
+     outside docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/logs/fill-selftest.txt
+     outside docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/logs/splice-repair-sc35.txt
+     outside docs/workspace/evidence/sc33-merge-warning-surface-2026-12-16/logs/splice-selftest-sc35.txt
+VERDICT: SC35 LANDING PROOF REFUSES (dropped)
+  because the squash tree is not what merging a834956c6 and 088d432e8 predicts
+  because 1 path(s) landed with different bytes than the gated branch carried
+  because 1 path(s) differ in presence between main and the branch tip, so the landing kept or lost a file this branch does not have
+control C convicted by check 2: the squash tree is not what merging a834956c6 and 088d432e8 predicts; 1 path(s) landed with different bytes than the gated branch carried; 1 path(s) differ in presence between main and the branch tip, so the landing kept or lost a file this branch does not have
+
+== controls
+VERDICT: CONTROLS HOLD (each planted state was convicted by the check that should catch it)
+
+HEAD before e71949eac == after e71949eac: True (the proof moves no refs and checks nothing out)
+worktree after the run: 0 tracked modification(s), 0 untracked line(s)
