@@ -276,6 +276,23 @@ reads.
   propose → approval → execution → read-back with a fresh-connection durability
   check). Focused AI-line regression **359 passed, 44 skipped, 0 failed**;
   adjacent registry/contracts/field-service suites **37 passed**.
+- Deployment gap closed 2026-12-18: production passed `field_operations=None` because both
+  field-operation repositories ran `CREATE TABLE` inside `__init__` and bound SQLite `?`
+  placeholders, which is the CB-15 failure shape on the request-scoped proxy.
+  `PostgresFieldOperationRepository` now serves the same five-method protocol over the
+  canonical `field_operation` / `field_operation_audit` relations, holds the connection
+  without touching it, and gets its schema from migration step 60
+  (`field-operation-register`), which also applies the step-16 direct-API lock to both
+  tables. `tests/test_field_operations_postgres_repository.py` (**14 passed**) and
+  `tests/test_migrations_field_operation_register.py` (**5 passed**) pin the protocol, the
+  replay, the refusal of a stale revision, the tenant scoping, the registry membership of
+  `field.log_event` and the composition itself; the migration-tail pins in the sibling
+  `tests/test_migrations_*.py` files moved with the new version — **116 passed, 6 skipped**
+  over that whole set, all six skips `CONSTRUCTION_PM_POSTGRES_DSN` guards; the related
+  production-composition and registry contracts (`tests/test_ai_action_field_tools.py`,
+  the three `test_production_runtime_*.py` files, `tests/test_mcp_http_production_composition.py`,
+  `tests/test_ai_action_tool_registry.py`, `tests/architecture/test_ai_action_tool_contracts.py`)
+  recorded **59 passed**.
 - Remaining gap: the field-assurance workflow layer (templates, inspection
   execution) is not exposed as tools yet; the event payload is free-form
   evidence and per-type schemas are a future refinement, not a refusal today.

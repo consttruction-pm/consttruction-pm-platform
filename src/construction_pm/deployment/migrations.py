@@ -24,7 +24,8 @@ This module keeps the same idempotent DDL (no ``DROP``/``TRUNCATE``, only
   reported instead of aborting the bootstrap - one failing step can never take
   readiness down;
 * a structural fingerprint over ``information_schema`` so columns added or
-  removed outside the registry are reported as schema drift.
+  removed outside the registry are reported as schema drift, with a per-table
+  digest map recorded beside it so a finding names its objects.
 
 Rules for changing a step:
 
@@ -49,6 +50,7 @@ from __future__ import annotations
 
 import hashlib
 import inspect
+import json
 import os
 import time
 from contextlib import contextmanager
@@ -1588,6 +1590,34 @@ def _initialize_summarize_store_registers(connection: Any) -> None:
     connection.execute(CREATE_PROJECT_SUMMARY_ROLLUP_PROJECT_INDEX)
 
 
+def _initialize_field_operation_register(connection: Any) -> None:
+    """Give a deployed database the field-operation register ``log_field_event`` writes to.
+
+    The roadmap capability is "prepare and record a field event" (daily log, issue,
+    observation, inspection, quality, safety, punch, photo) and the tool that serves it is
+    built over ``FieldOperationAPI`` (docs/ai-workbench/AI_ASSISTANT_V1_CAPABILITY_ROADMAP.md).
+    Only ``InMemoryFieldOperationRepository`` and ``SQLiteFieldOperationRepository`` implement
+    the repository protocol that service needs, so ``production_runtime`` passed
+    ``field_operations=None`` and the deployed registry simply lacked the capability while
+    preview and the stdio connector answered it. ``PostgresFieldOperationRepository`` now
+    serves the same protocol on the same two relations, and this step puts that shape under a
+    version: the repository issues nothing from its constructor, because on this runtime the
+    connection is the request-scoped proxy and build-time DDL is the CB-15 failure shape.
+
+    The body delegates to the store's own statements instead of restating column types, the
+    way step 54 delegates the coaching journal. Both tables name a tenant, a project and an
+    actor and carry what happened on site, so they receive the step-16 direct-API lock every
+    later table gets; the ``UNIQUE (tenant_id, project_id, idempotency_key)`` constraint is
+    created by the store as well, and it is what makes a replayed execution land on the same
+    record rather than a second one.
+    """
+
+    from ..field_operations import PostgresFieldOperationRepository
+
+    PostgresFieldOperationRepository(connection).initialize()
+    _harden_tables(connection, ("field_operation", "field_operation_audit"))
+
+
 PRODUCTION_STEPS: tuple[MigrationStep, ...] = (
     MigrationStep(1, "identity", 1, _initialize_identity),
     MigrationStep(2, "global-administration", 1, _initialize_global_administration),
@@ -1758,6 +1788,12 @@ PRODUCTION_STEPS: tuple[MigrationStep, ...] = (
         1,
         _initialize_summary_baseline_register,
     ),
+    MigrationStep(
+        60,
+        "field-operation-register",
+        1,
+        _initialize_field_operation_register,
+    ),
 )
 
 
@@ -1770,22 +1806,103 @@ _FINGERPRINT_QUERY = (
 )
 
 
-def schema_fingerprint(connection: Any) -> tuple[str, int]:
-    """Return ``(sha256, column_count)`` for the public schema.
+def schema_structure(connection: Any) -> tuple[str, int, dict[str, str]]:
+    """Return ``(sha256, table_count, per_table_digest)`` for the current schema.
 
-    Only the CUBI application owns the ``public`` schema of the reference
-    database; Supabase system schemas live elsewhere. The fingerprint therefore
-    covers every table the runtime can read or write.
+    One read of ``information_schema.columns`` produces all three: the whole-schema hash the
+    ledger stamps, and - new here - a digest per table. The per-table map exists because the hash
+    alone cannot answer the only question an operator asks when ``drift.structural`` is non-empty,
+    which is *which objects* moved. A row of the fingerprint is ``table.column:data_type:
+    nullable:default``, so a table's digest changes if and only if one of its columns' shape
+    changes, and a table appearing or disappearing changes the key set.
+
+    Only the CUBI application owns the ``public`` schema of the reference database; Supabase
+    system schemas live elsewhere, so the fingerprint covers every table the runtime can read or
+    write.
     """
 
     rows = connection.execute(_FINGERPRINT_QUERY).fetchall()
     digest = hashlib.sha256()
-    tables: set[str] = set()
+    tables: dict[str, list[str]] = {}
     for row in rows:
         table, column, data_type, nullable, default = row[0], row[1], row[2], row[3], row[4]
-        tables.add(str(table))
+        table = str(table)
+        tables.setdefault(table, []).append(f"{column}:{data_type}:{nullable}:{default}")
         digest.update(f"{table}.{column}:{data_type}:{nullable}:{default}\n".encode("utf-8"))
-    return digest.hexdigest(), len(tables)
+    per_table = {
+        table: hashlib.sha256("\n".join(columns).encode("utf-8")).hexdigest()[:16]
+        for table, columns in tables.items()
+    }
+    return digest.hexdigest(), len(tables), per_table
+
+
+def schema_fingerprint(connection: Any) -> tuple[str, int]:
+    """The public two-value form of :func:`schema_structure`.
+
+    Kept as its own function because every existing caller unpacks exactly this pair - the
+    readiness body and the migration harnesses - and the per-table map is only needed where a
+    divergence has to be explained.
+    """
+
+    schema_hash, table_count, _ = schema_structure(connection)
+    return schema_hash, table_count
+
+
+def _manifest_text(digests: Mapping[str, str]) -> str:
+    """The ledger's storage form of a per-table digest map: sorted, compact, decode-tolerant."""
+
+    return json.dumps(digests, sort_keys=True, separators=(",", ":"))
+
+
+def _manifest_rows(raw: Any) -> dict[str, str] | None:
+    """Decode a stored manifest, treating anything unreadable as simply not recorded.
+
+    A ledger row written before the column existed holds NULL, and a truncated value from a
+    half-applied manual edit must not turn a boot into an exception; both mean the same thing to
+    the caller - the divergence will be reported without object names.
+    """
+
+    if not raw:
+        return None
+    try:
+        data = json.loads(raw)
+    except (TypeError, ValueError):
+        return None
+    if not isinstance(data, dict) or not data:
+        return None
+    return {str(table): str(digest) for table, digest in data.items()}
+
+
+def _ledger_structure_manifest(connection: Any, version: int | None) -> dict[str, str] | None:
+    """The per-table map recorded against one ledger row, or ``None``.
+
+    Its own read, in the shape ``_ledger_body_hashes`` established: the five-column identity read
+    that every harness and caller answers has to stay exactly that shape.
+    """
+
+    if version is None:
+        return None
+    row = connection.execute(
+        f"SELECT structure_manifest FROM {LEDGER_TABLE} WHERE version=%s", (version,)
+    ).fetchone()
+    if row is None or len(row) < 1:
+        return None
+    return _manifest_rows(row[0])
+
+
+def _structure_difference(
+    previous: Mapping[str, str] | None, current: Mapping[str, str]
+) -> dict[str, object]:
+    """Name the objects that moved between a recorded manifest and the live schema."""
+
+    if not previous:
+        return {"status": "manifest_unrecorded", "added": [], "removed": [], "changed": []}
+    added = sorted(table for table in current if table not in previous)
+    removed = sorted(table for table in previous if table not in current)
+    changed = sorted(
+        table for table, digest in current.items() if table in previous and previous[table] != digest
+    )
+    return {"status": "named", "added": added, "removed": removed, "changed": changed}
 
 
 def _ensure_ledger(connection: Any) -> None:
@@ -1799,7 +1916,8 @@ def _ensure_ledger(connection: Any) -> None:
             duration_ms INTEGER NOT NULL DEFAULT 0,
             runtime_version INTEGER NOT NULL,
             structure_hash TEXT,
-            body_hash TEXT
+            body_hash TEXT,
+            structure_manifest TEXT
         )"""
     )
     # A database whose ledger predates the revision column cannot be widened by the
@@ -1816,6 +1934,12 @@ def _ensure_ledger(connection: Any) -> None:
     )
     connection.execute(
         f"ALTER TABLE {LEDGER_TABLE} ADD COLUMN IF NOT EXISTS body_hash TEXT"
+    )
+    # The per-table digests that explain a structural finding. NULLable and added idempotently
+    # for the same reason as the three above: a ledger that predates the column must still boot,
+    # and a row written before it existed legitimately has no manifest to offer.
+    connection.execute(
+        f"ALTER TABLE {LEDGER_TABLE} ADD COLUMN IF NOT EXISTS structure_manifest TEXT"
     )
 
 
@@ -2045,32 +2169,45 @@ def apply_migrations(
             {"version": step.version, "name": step.name, "duration_ms": duration_ms}
         )
 
-    schema_hash, table_count = schema_fingerprint(connection)
+    schema_hash, table_count, table_digests = schema_structure(connection)
 
     previous_hash: str | None = None
+    previous_version: int | None = None
     ledger = _ledger_rows(connection)
     for row in reversed(ledger):
         if row.structure_hash:
             previous_hash = row.structure_hash
+            previous_version = row.version
             break
+    previous_manifest = _ledger_structure_manifest(connection, previous_version)
 
     structural_drift: list[str] = []
     if applied:
         # The fingerprint change is explained by this run; record it so the next
-        # cold start compares against the migrated shape, not the old one.
+        # cold start compares against the migrated shape, not the old one. The
+        # per-table map is stamped in the same statement because it is the record
+        # of exactly the shape this hash describes.
         connection.execute(
-            f"UPDATE {LEDGER_TABLE} SET structure_hash=%s WHERE version=%s",
-            (schema_hash, applied[-1]["version"]),
+            f"UPDATE {LEDGER_TABLE} SET structure_hash=%s, structure_manifest=%s WHERE version=%s",
+            (schema_hash, _manifest_text(table_digests), applied[-1]["version"]),
         )
     elif previous_hash is not None and previous_hash != schema_hash:
         structural_drift.append("structure")
+    elif previous_version is not None and previous_manifest is None:
+        # Nothing moved and the baseline row carries no map yet, so today's shape IS the recorded
+        # one and can be stored without claiming anything was migrated. This is the step that turns
+        # the next divergence from two hashes into a list of objects.
+        connection.execute(
+            f"UPDATE {LEDGER_TABLE} SET structure_manifest=%s WHERE version=%s",
+            (_manifest_text(table_digests), previous_version),
+        )
 
     policy = (drift_policy or _drift_policy()).strip().lower()
     if policy not in DRIFT_POLICIES:
         policy = "report"
     drift: Mapping[str, object] | None = None
     if checksum_drift or revision_drift or body_drift or structural_drift:
-        drift = {
+        finding: dict[str, object] = {
             "policy": policy,
             "checksum": checksum_drift,
             "revision": revision_drift,
@@ -2079,6 +2216,9 @@ def apply_migrations(
             "recorded_hash": (previous_hash or "")[:16],
             "current_hash": schema_hash[:16],
         }
+        if structural_drift:
+            finding["structural_diff"] = _structure_difference(previous_manifest, table_digests)
+        drift = finding
 
     final_rows = _ledger_rows(connection)
     report = MigrationReport(
@@ -2157,4 +2297,5 @@ __all__ = [
     "apply_migrations",
     "current_state",
     "schema_fingerprint",
+    "schema_structure",
 ]

@@ -236,6 +236,35 @@ def test_the_scenario_read_route_names_the_source_link(runtime) -> None:
     assert body["code"] == "SCENARIO_NOT_A_REFLECTION", body
 
 
+def test_the_workbench_studio_table_agrees_with_the_served_scenario_route(runtime) -> None:
+    """The studio tab may only claim a scenario service this same app answers.
+
+    The table drives what the Workbench renders, so a status that does not follow
+    the composed ``ScenarioService`` either hides a capability the deployment has or
+    advertises one it cannot serve. Both halves are read from one runtime here.
+    """
+
+    owner = _session(runtime, OWNER)
+    status, context = _request(
+        runtime.app, "GET", f"/api/projects/{SOURCE}/workbench/context", cookie=owner
+    )
+    assert status == 200, context
+    studio = next(
+        item for item in context["studios"] if item["id"] == "schedule-scenario"
+    )
+    assert studio["status"] == "PARTIAL", studio
+    assert studio["can_open"] is True, studio
+    # PARTIAL is the honest ceiling: the reflection and merge controls belong to the
+    # schedule view's dialog, so this studio registers no execution of its own.
+    assert studio["can_execute"] is False, studio
+    assert "Preview Changes to Project" in studio["blocked_reason"], studio
+
+    listed_status, listed = _request(
+        runtime.app, "GET", _scenario_path(SOURCE, "reflections"), cookie=owner
+    )
+    assert listed_status == 200, listed
+
+
 def test_the_menu_state_route_answers_both_rows_and_writes_nothing(runtime) -> None:
     """pp.24-25 (corpus 15651-15671) are about the right-click, so the register asks the
     service, not a guess.
