@@ -387,6 +387,17 @@ def test_postgres_register_from_migration_step_46_is_widened_in_place(connection
         )
     assert replaced is False and moved.baseline_id is None
     assert moved.source_kind == BASELINE_SOURCE_CURRENT_PROJECT
+    # The register read back is the pair Help's two answers produce: the widened PROJECT slot carries the
+    # live choice, the untouched PRIMARY slot keeps its step-46 snapshot row.
+    live_rows = assignments.list(scope)
+    assert [row.role for row in live_rows] == [
+        BASELINE_ROLE_PROJECT,
+        BASELINE_ROLE_PRIMARY,
+    ]
+    assert [row.source_kind for row in live_rows] == [
+        BASELINE_SOURCE_CURRENT_PROJECT,
+        BASELINE_SOURCE_BASELINE,
+    ]
     # Re-pointing the same slot at the stored snapshot is the case that reports a replacement, and it
     # records where the slot came from, so the audit trail survives the widening either direction.
     with connection.transaction():
@@ -401,7 +412,13 @@ def test_postgres_register_from_migration_step_46_is_widened_in_place(connection
         BASELINE_ROLE_PROJECT,
         BASELINE_ROLE_PRIMARY,
     ]
+    # Both slots are snapshots now; the PROJECT row is distinguishable only by the source it came from.
     assert [row.source_kind for row in stored_rows] == [
-        BASELINE_SOURCE_CURRENT_PROJECT,
+        BASELINE_SOURCE_BASELINE,
         BASELINE_SOURCE_BASELINE,
     ]
+    assert [row.previous_source_kind for row in stored_rows] == [
+        BASELINE_SOURCE_CURRENT_PROJECT,
+        None,
+    ]
+    assert [row.baseline_id for row in stored_rows] == ["baseline-old", "baseline-old"]
