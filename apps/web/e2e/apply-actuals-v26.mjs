@@ -308,13 +308,39 @@ async function press(page, action) {
 }
 /** Same, for a button only identifiable by a second attribute (a direction, a run id). */
 async function pressAt(page, target, label) {
-  const live = await page.evaluate(`(() => {
+  // page.realClick dispatches CDP mouse events at the centre of the bounding rect and never asks what the
+  // browser would paint there. A control inside the dialog's scroll container keeps a rect after its pixels
+  // have been scrolled away, so the press lands on whatever covers the coordinate and the module simply never
+  // sees it: witness run 50355457092 stalled scenario 10 for twenty seconds on exactly that, with
+  // data-confirming still "true", no exception, no console error and no write. Scroll the control back into
+  // the dialog first, then refuse to click a control the browser would not hit-test, and name the element that
+  // is in the way so a red run says where the click actually went.
+  const hit = await page.evaluate(`(() => {
     const b = document.querySelector(${JSON.stringify(target)});
-    if (!b) return "missing";
-    if (b.disabled) return "disabled";
-    return "live";
+    if (!b) return { state: "missing" };
+    if (b.disabled) return { state: "disabled" };
+    b.scrollIntoView({ block: "nearest", inline: "nearest" });
+    const r = b.getBoundingClientRect();
+    if (r.width === 0 || r.height === 0) return { state: "zero-box" };
+    const x = Math.round(r.left + r.width / 2);
+    const y = Math.round(r.top + r.height / 2);
+    const top = document.elementFromPoint(x, y);
+    const named = (el) => el.tagName.toLowerCase() + (el.dataset?.applyAction ? "[a=" + el.dataset.applyAction + "]" : "") +
+      (el.dataset?.applyTab ? "[t=" + el.dataset.applyTab + "]" : "") + (el.className ? "." + String(el.className).split(" ")[0] : "");
+    // An ancestor answering elementFromPoint is the clipped case, not a pass: the dialog itself reports back
+    // when the control has been scrolled out of its frame, and a click there goes nowhere.
+    const hittable = top === b || Boolean(top && b.contains(top));
+    if (hittable) return { state: "live" };
+    const box = document.querySelector("dialog[data-apply-actuals-dialog] [data-apply-body]");
+    return {
+      state: "covered",
+      at: x + "," + y,
+      over: top ? named(top) : "none",
+      scroll: box ? box.scrollLeft + "/" + box.scrollTop + " of " + box.scrollWidth + "x" + box.scrollHeight : "n/a",
+    };
   })()`);
-  assert(live === "live", `the ${label} control is ${live}`);
+  const where = hit.at ? ` (elementFromPoint ${hit.at} -> ${hit.over}, body scroll ${hit.scroll})` : "";
+  assert(hit.state === "live", `the ${label} control is ${hit.state}${where}`);
   await page.realClick(target);
   await sleep(300);
   return target;
@@ -337,7 +363,10 @@ async function tickRow(page, projectId, wanted) {
     return "needs";
   })()`);
   if (before === "needs") {
-    await page.realClick(target);
+    // pressAt, not page.realClick: the Select column is the leftmost thing in a table wider than the dialog, so
+    // a focus() on a row's date input can scroll it out of the frame, and a CDP click on a scrolled-away rect
+    // hits the dialog's own background. Same rule as every other press in this harness.
+    await pressAt(page, target, `${projectId} checkbox`);
     await sleep(300);
   }
   assert(before !== "missing", `no checkbox row for ${projectId}`);
