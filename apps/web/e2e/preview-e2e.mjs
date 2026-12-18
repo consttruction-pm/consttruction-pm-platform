@@ -589,7 +589,7 @@ function readPersistedWbsEvidence(managed, projectId) {  if (!managed?.database)
  *
  * The journey proves the document gate, the project context, the deterministic
  * command endpoint, a real risk write with a fresh read-back, the 5x5 matrix,
- * the honest BLOCKED scenario studio, the stored analysis read model and both
+ * the honest scenario studio status, the stored analysis read model and both
  * interface directions. No API response is mocked.
  */
 async function runAiWorkbenchJourney(page, baseUrl) {
@@ -632,9 +632,16 @@ async function runAiWorkbenchJourney(page, baseUrl) {
   }))()`);
   assert(shell.project === PROJECT_ID, "workbench header must carry the pinned project");
   assert(shell.tabs.length === 5, "five studios must be registered");
+  // #2533 made this status follow what the runtime actually composes. The preview mounts ScenarioHttpMiddleware,
+  // so the server's honest answer is PARTIAL: its routes answer, but the studio registers no scenario control of
+  // its own. Demanding BLOCKED here would certify a sentence the product no longer prints, while demanding
+  // WIRED_WRITE would claim a studio control that does not exist.
+  const scenarioTab = shell.tabs.find((item) => item.studio === "schedule-scenario");
+  // The tab prints the localized label ("Partial" in English, «جزئی» in Persian), so the comparison is made on
+  // the uppercased text rather than the raw enum spelling.
   assert(
-    shell.tabs.some((item) => item.studio === "schedule-scenario" && /blocked/i.test(item.status ?? "")),
-    "the scenario studio must be declared BLOCKED by the server",
+    (scenarioTab?.status ?? "").trim().toUpperCase() === "PARTIAL",
+    "the scenario studio must report the service the runtime mounts, as PARTIAL: " + JSON.stringify(scenarioTab),
   );
   assert(shell.active === "risk-analysis", "risk analysis is the first wired studio");
   assert(shell.locale === "en" && shell.dir === "ltr", "English document direction");
@@ -814,16 +821,34 @@ async function runAiWorkbenchJourney(page, baseUrl) {
 
   await page.click('#aiw-tabs button[data-studio="schedule-scenario"]');
   await page.waitForSelector(
-    '[data-blocked-studio="schedule-scenario"]',
-    "blocked scenario studio",
+    '[data-partial-studio="schedule-scenario"]',
+    "partial scenario studio",
+    30000,
   );
-  const blocked = await page.evaluate(`(() => ({
-    text: document.querySelector('[data-blocked-studio="schedule-scenario"]')?.textContent ?? "",
-    controls: document.querySelectorAll('[data-blocked-studio="schedule-scenario"] button').length,
+  const scenarioStudio = await page.evaluate(`(() => ({
+    text: document.querySelector('[data-partial-studio="schedule-scenario"]')?.textContent ?? "",
+    status: document.querySelector('[data-partial-studio="schedule-scenario"] .aiw-status')?.textContent?.trim() ?? "",
+    service: Array.from(document.querySelectorAll('[data-partial-studio="schedule-scenario"] .aiw-facts dd')).map((d) => d.textContent?.trim() ?? ""),
+    controls: document.querySelectorAll('[data-partial-studio="schedule-scenario"] button').length,
   }))()`);
-  assert(/BLOCKED|Blocked/.test(blocked.text), "the blocked studio must state its status");
-  assert(blocked.controls === 0, "a blocked studio must not render working controls");
-  record("scenario studio renders an explicit BLOCKED state with no controls", {});
+  assert(
+    scenarioStudio.status.trim().toUpperCase() === "PARTIAL",
+    "the partial studio must state its status: " + JSON.stringify(scenarioStudio),
+  );
+  assert(
+    /scenario service is mounted/i.test(scenarioStudio.text)
+      && /Preview Changes to Project/i.test(scenarioStudio.text),
+    "the studio must disclose why it is partial in the server's own words: " + scenarioStudio.text.slice(0, 200),
+  );
+  assert(
+    scenarioStudio.service.some((line) => /scenario store/i.test(line)),
+    "the panel must name the canonical service behind the studio: " + JSON.stringify(scenarioStudio.service),
+  );
+  assert(scenarioStudio.controls === 0, "a partial studio must not offer a scenario write control it cannot serve");
+  record("scenario studio reports the mounted service as PARTIAL with no unbacked control", {
+    status: scenarioStudio.status,
+    service: scenarioStudio.service,
+  });
 
   await page.click('#aiw-tabs button[data-studio="project-analysis"]');
   await page.waitForSelector("[data-analysis-metrics]", "project analysis studio", 30000);
