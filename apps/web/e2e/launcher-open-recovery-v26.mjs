@@ -16,8 +16,9 @@
  *     installed, so the loop is broken by the product and not by luck;
  *   - the reference card settles to a decision - workspace, or an error page with actions - never a
  *     locked register.
- * The refusal is injected in the page's own fetch for one project only; no server, seed or shared CI
- * file is touched. The script writes the standard evidence record and exits non-zero on failure.
+ * The refusal is injected in the page's own fetch for one project only — applied to the live document
+ * and re-armed for every document after it — so no server, seed or shared CI file is touched. The
+ * script writes the standard evidence record and exits non-zero on failure.
  *
  * Usage:
  *   node e2e/launcher-open-recovery-v26.mjs
@@ -130,9 +131,15 @@ async function settle(page, predicate, budgetMs) {
   return seen;
 }
 
-/** The page-level refusal, installed once and kept across navigations. */
+/**
+ * The page-level refusal. addScriptToEvaluateOnNewDocument only runs on the *next* document, so the
+ * harness must also evaluate the same source in the live page before it clicks; the __cb46Poisoned
+ * marker turns a shim that never installed into a loud failure instead of a silently-passing run.
+ */
 function poisonSource(projectId) {
   return `(() => {
+    if (window.__cb46Poisoned) return;
+    window.__cb46Poisoned = true;
     const path = ${JSON.stringify(`/api/projects/${projectId}/open`)};
     window.__cb46Refusals = window.__cb46Refusals || [];
     const original = window.fetch.bind(window);
@@ -188,14 +195,33 @@ async function main() {
       cards: launcher.cards.map((card) => `${card.id}${card.shared ? " (shared)" : ""}`),
     });
 
-    const target = launcher.cards.find((card) => !card.shared)?.id ?? launcher.cards[0].id;
+    // Scenario 5 drives the reference card on its own terms, so the injected refusal belongs to a
+    // different project. The preview register lists CUBI-REF-* rows in the personal list, so the
+    // shared flag alone does not separate them; filter on the id as well.
+    const target = (
+      launcher.cards.find((card) => !card.shared && !/^CUBI-REF-/.test(card.id))
+      ?? launcher.cards.find((card) => !card.shared)
+      ?? launcher.cards[0]
+    ).id;
 
     // ------------------------------------------ a refused open hands the picker back to the user
     const registration = await page.cdp.send("Page.addScriptToEvaluateOnNewDocument", { source: poisonSource(target) });
     poisonId = registration.identifier;
+    // That registration only fires on the next document; the launcher is already loaded, so the same
+    // source has to run here too or the first click reaches the server unrefused and mounts.
+    await page.evaluate(poisonSource(target));
+    assert(
+      await page.evaluate('Boolean(window.__cb46Poisoned)'),
+      `the page-level refusal for ${target} did not install in the live document`,
+    );
 
     await page.click(`.cp-project-option[data-project-id="${target}"]`);
     const afterFailure = await settle(page, (seen) => seen.errorPage || seen.mounted, bootBudgetMs);
+    const refusedAtClick = await page.evaluate('window.__cb46Refusals ? window.__cb46Refusals.length : 0');
+    assert(
+      refusedAtClick > 0,
+      `no open request for ${target} was refused, so the failure under test never happened (url ${afterFailure.url}, mounted ${afterFailure.mounted})`,
+    );
     assert(afterFailure.errorPage && !afterFailure.mounted, `the refused project reported no error page (url ${afterFailure.url}, mounted ${afterFailure.mounted})`);
     assert(afterFailure.actions.length >= 1, "the error page offers no way forward");
     assert(
@@ -208,6 +234,7 @@ async function main() {
     );
     record("a refused open answers with an error page that offers the project register again", {
       refusedProject: target,
+      refusalsSeen: refusedAtClick,
       actions: afterFailure.actions.map((action) => action.label),
       register: afterFailure.register,
       copy: afterFailure.errorCopy,
@@ -233,7 +260,12 @@ async function main() {
     await page.navigate(`${baseUrl}/app?view=live`, null, "reboot after the refused open");
     const reboot = await settle(page, (seen) => seen.onLauncher || seen.errorPage || seen.mounted, bootBudgetMs);
     const refusals = await page.evaluate('window.__cb46Refusals ? window.__cb46Refusals.length : 0');
-    assert(!reboot.mounted, "a boot retried a project whose open was refused and reported it mounted");
+    // Booting into a different project that opens cleanly is a recovery, not a defect. What must never
+    // happen is a boot that mounts the project whose open the page is still refusing.
+    assert(
+      !reboot.mounted || (!reboot.url.includes(target) && reboot.register.every((entry) => entry.active !== target)),
+      `a boot mounted the project whose open was refused (url ${reboot.url}, register ${JSON.stringify(reboot.register)})`,
+    );
     assert(
       reboot.onLauncher || reboot.errorPage,
       `the boot after a refused open settled on neither the register nor an error page (url ${reboot.url}, cards ${reboot.cards.length})`,
