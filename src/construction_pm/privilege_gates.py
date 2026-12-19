@@ -324,6 +324,12 @@ _V26_PAGES: dict[str, int] = {
     # committed text by the paired test.
     "global.administer_global_external_applications": 485,
     "project.administer_project_external_applications": 489,
+    # TOOLS-004: the same Ch.12 page carries the third Tools window's box. p.485 (footer
+    # "Page 31 of 49"): "Administer Job Services option Determines whether the profile will
+    # enable users to set up the Apply Actuals, Batch Reports, Export, Schedule, and Summarize
+    # services to run at specific time intervals using the Job Service." The label is re-read
+    # from the committed text by the paired test.
+    "global.administer_job_services": 485,
 }
 
 WRITE_METHODS = ("POST", "PUT", "PATCH", "DELETE")
@@ -644,6 +650,22 @@ GATE_RULES: tuple[_Rule, ...] = (
         WRITE_METHODS,
         "project.add_edit_activities_except_relationships",
         "POST|PUT|PATCH|DELETE /api/projects/<id>/p6/status-update[/…]",
+    ),
+    # TOOLS-004: Tools > Job Services is the one Tools window whose privilege box Ch.12 names for
+    # the window itself -- "Administer Job Services option … Determines whether the profile will
+    # enable users to set up the Apply Actuals, Batch Reports, Export, Schedule, and Summarize
+    # services to run at specific time intervals using the Job Service" (G57535-02 Ch.12, PDF
+    # p.485, footer "Page 31 of 49"), and Ch.14 states the same precondition in its own words:
+    # "using the Job Services feature requires the appropriate level of security". Adding,
+    # editing, assigning or deleting a job, and Run Now, are all that setup, so the whole write
+    # family answers to the global box -- it is global because the dictionary is the tenant's, not
+    # the open project's. The dialog's reads stay on the ordinary project read, as in every other
+    # Tools window here.
+    _rule(
+        "job-services",
+        WRITE_METHODS,
+        "global.administer_job_services",
+        "POST|PUT|PATCH|DELETE /api/projects/<id>/p6/job-services[/…]",
     ),
 )
 

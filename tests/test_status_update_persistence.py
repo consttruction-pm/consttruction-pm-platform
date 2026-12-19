@@ -479,14 +479,14 @@ def _row_for(update: StatusUpdate) -> tuple:
 # ------------------------------------------------------------------ migration step 66
 
 
-def test_step_66_is_the_status_update_register_at_the_contiguous_tail():
+def test_step_66_is_the_status_update_register_behind_the_job_service_head():
     matches = [entry for entry in PRODUCTION_STEPS if entry.name == "status-update-register"]
     assert len(matches) == 1
     step = matches[0]
     assert step.version == 66
     assert step.revision == 1
-    assert PRODUCTION_STEPS[-1].version == 66
-    assert PRODUCTION_STEPS[-1].name == "status-update-register"
+    assert PRODUCTION_STEPS[-1].version == 67
+    assert PRODUCTION_STEPS[-1].name == "job-service-register"
     assert [entry.version for entry in PRODUCTION_STEPS] == list(
         range(1, len(PRODUCTION_STEPS) + 1)
     )

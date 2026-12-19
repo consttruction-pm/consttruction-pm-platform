@@ -167,8 +167,8 @@ def test_the_step_holds_the_tail_of_a_contiguous_registry() -> None:
     # Steps 63 (the Project Checker register) and 64 (the drift-settlement register) and 65 (the top-down estimation register) and 66 (the status-update register) were appended
     # behind this one under rule 2, so the tail claim moves to the new step while this one keeps its
     # own slot.
-    assert PRODUCTION_STEPS[-1].version == _STEP_VERSION + 4
-    assert PRODUCTION_STEPS[-1].name == "status-update-register"
+    assert PRODUCTION_STEPS[-1].version == _STEP_VERSION + 5
+    assert PRODUCTION_STEPS[-1].name == "job-service-register"
     assert PRODUCTION_STEPS[_STEP_VERSION - 1].name == _STEP_NAME
     # The registers it follows, appended under rule 2 rather than as a revision bump on a recorded
     # step: the change-claim register owns step 61 and the field register 60.
@@ -194,6 +194,7 @@ def test_a_database_recorded_through_step_61_applies_the_register_once() -> None
         _STEP_VERSION + 2,
         _STEP_VERSION + 3,
         _STEP_VERSION + 4,
+        _STEP_VERSION + 5,
     ]
     assert [step["name"] for step in report.applied] == [
         _STEP_NAME,
@@ -201,6 +202,7 @@ def test_a_database_recorded_through_step_61_applies_the_register_once() -> None
         "drift-settlement-register",
         "top-down-estimation-register",
         "status-update-register",
+        "job-service-register",
     ]
     assert not report.failed, [entry["signature"] for entry in report.failed]
     assert report.drift is None, report.drift

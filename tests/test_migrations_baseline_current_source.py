@@ -137,6 +137,7 @@ def test_the_step_holds_its_slot_in_a_contiguous_registry() -> None:
         "drift-settlement-register",
         "top-down-estimation-register",
         "status-update-register",
+        "job-service-register",
     ]
     # Step 46 creates the registers this step widens, so the order is load-bearing: an ALTER
     # against a relation no earlier step made would fail the whole converge on a fresh database.
@@ -231,6 +232,7 @@ def test_a_database_recorded_through_the_summary_register_applies_the_widening_a
         64,
         65,
         66,
+        67,
     ]
     assert not report.failed, [entry["signature"] for entry in report.failed]
     assert report.drift is None, report.drift
@@ -264,6 +266,7 @@ def test_the_steps_after_the_summary_register_are_named() -> None:
         "drift-settlement-register",
         "top-down-estimation-register",
         "status-update-register",
+        "job-service-register",
     ]
 
 

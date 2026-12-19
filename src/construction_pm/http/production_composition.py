@@ -228,6 +228,14 @@ from construction_pm.p6_activity_period_actual_repository import (
 from construction_pm.p6_financial_period_repository import (
     P6FinancialPeriodRepository,
 )
+# TOOLS-004: Tools ▸ Job Services. The dictionary, its service and its register on both engines;
+# the Postgres relation arrives through migrations.py step 67, so only the SQLite branch creates it.
+from construction_pm.http.job_services_routes import JobServicesHttpRoutes
+from construction_pm.job_services import JobServiceService
+from construction_pm.job_services_persistence import (
+    PostgresJobServiceRegister,
+    SqliteJobServiceRegister,
+)
 
 
 def _register_backend(
@@ -1089,6 +1097,70 @@ def _build_drift_settlement_routes(
     )
 
 
+def _build_job_services_routes(
+    *,
+    activities: ActivityMasterRepository | None,
+    lifecycle_api: ProjectLifecycleAPI,
+    administration_api: AdministrationAPI | None,
+    authorization_policy: AuthorizationPolicy | None,
+    audit_recorder: CentralAuditRecorder | None,
+    clock: Clock | None,
+) -> JobServicesHttpRoutes | None:
+    """Mount Tools ▸ Job Services on whichever authoritative store the deployment runs on.
+
+    The dictionary is the tenant's, not the project's -- "Administer Job Services option Determines
+    whether the profile will enable users to set up the Apply Actuals, Batch Reports, Export,
+    Schedule, and Summarize services to run at specific time intervals using the Job Service" (Ch.12,
+    PDF p.485) governs one register that every opened project of the tenant reads. So the family is
+    mounted on the same engine decision :func:`_register_backend` makes for the other register
+    families: the SQLite branch creates its one relation in its constructor, like the status-update
+    store, and the PostgreSQL branch creates nothing, because boot has to stay DDL-free and
+    migrations.py step 67 owns ``p6_job_service``.
+
+    No dispatcher is injected here, and that is the deployed behaviour rather than a gap in it. Help
+    puts execution on a component this deployment does not have -- "The Job Service Server component
+    must be installed to use the Job Services feature. Also, using the Job Services feature requires
+    the appropriate level of security. If a job does not run as scheduled, check with your system
+    administrator" (Ch.11 lines 23560-23562) -- and CUBI has no job-service server, no EPS
+    enumeration to expand a
+    node target into its projects, and no session-free ``AuthorizationContext`` with which to run a
+    batch report as the job's Application User. ``JobServiceService.run_now`` therefore records the
+    attempt as "refused" in Last Run Status with
+    ``JOB_SERVICE_SERVER_COMPONENT_NOT_INSTALLED`` in Last Run Detail — "The Last Run Status field
+    shows a status message from the last job run" (Ch.11 line 23589) is where the reference product's
+    own dialog says so — and keeps the Next Run slot. A deployment that installs an executor passes it
+    as ``dispatcher=`` and gets the same date bookkeeping with a real outcome.
+
+    ``administration_api`` is not optional either: without it the profile matrix cannot be asked, and
+    a window that paints Add and then writes without the box checked is the worse failure.
+    """
+
+    if activities is None or administration_api is None:
+        return None
+    backend = _register_backend(activities)
+    if backend is None:
+        return None
+    engine, connection = backend
+    register: Any
+    if engine == "sqlite":
+        # The SQLite register creates its relation in its constructor, like the other
+        # preview-slice stores; only the Postgres side defers DDL to the migration step.
+        register = SqliteJobServiceRegister(connection)  # type: ignore[arg-type]
+    else:
+        register = PostgresJobServiceRegister(connection)
+    return JobServicesHttpRoutes(
+        service=JobServiceService(
+            register=register,
+            clock=None if clock is None else clock.now,
+        ),
+        sessions=lifecycle_api,
+        administration_api=administration_api,
+        authorization_policy=authorization_policy,  # type: ignore[arg-type]
+        audit_recorder=audit_recorder,
+        clock=clock,
+    )
+
+
 def build_project_lifecycle_wsgi_app(
     *,
     lifecycle_api: ProjectLifecycleAPI,
@@ -1692,6 +1764,16 @@ def build_project_lifecycle_wsgi_app(
         audit_recorder=central_audit_recorder,
         clock=clock,
     )
+    # TOOLS-004: Tools ▸ Job Services. The tenant's service dictionary, gated by the Administer Job
+    # Services access level, with the two dates Help's Job Details tab reports.
+    job_services_routes = _build_job_services_routes(
+        activities=activity_master_repository,
+        lifecycle_api=lifecycle_api,
+        administration_api=administration_api,
+        authorization_policy=authorization_policy,
+        audit_recorder=central_audit_recorder,
+        clock=clock,
+    )
     # Zero-intersection mount: the CUBI authorization server (§9). Dynamic
     # registration stays closed unless the deployment opens it explicitly.
     from .oauth_routes import build_oauth_routes
@@ -1742,6 +1824,7 @@ def build_project_lifecycle_wsgi_app(
                 fill_down_routes,
                 project_checker_routes,
                 drift_settlement_routes,
+                job_services_routes,
                 oauth_routes,
                 mcp_routes,
             )
