@@ -28,6 +28,12 @@
  * vacuously. Its two remaining reds are this file's own sign-out race, which the `auth` field now exposes -
  * whether the launcher comes back after a reference project is opened is still an open question, not a claim.
  *
+ * Round 50470201704 (head 5c39df284) repeats it and names the cause: CUBI-REF-001 mounted again in 1500ms with
+ * `POST /api/projects/CUBI-REF-001/open -> 200`, then this file's own re-entry died inside `page.navigate` at
+ * 30000ms (`auth: {rounds: 2, lastUrl: null}`) because a live session answers /preview/login with a redirect
+ * that the readiness predicate can never accept. The sign-out is now awaited where the server can act on it,
+ * and the navigation is tolerated, so the redirect becomes a recorded answer instead of an exception.
+ *
  * Usage:
  *   CUBI_PREVIEW_URL=http://host:port node e2e/launcher-reference-project.mjs   # attach to a running preview
  *   node e2e/launcher-reference-project.mjs CUBI-REF-002 preview-rps-01          # boot a managed preview
@@ -62,7 +68,7 @@ mkdirSync(outDir, { recursive: true });
 const TRANSIENT = /navigated or closed|Cannot find context|not attached|target closed|Execution context was destroyed|timeout after \d+ms/i;
 const transport = { retries: 0, last: null };
 // How many sign-out rounds the run needed, and where the login page answered when it did not cooperate.
-const auth = { rounds: 0, lastUrl: null };
+const auth = { rounds: 0, lastUrl: null, lastLogout: null, perRound: [] };
 
 // The budget has to be larger than the round trip it retries: every CDP send gets 30s, so a 30s budget
 // reaches its deadline on the first timeout and rethrows without ever making a second attempt.
@@ -106,35 +112,75 @@ async function clickLive(page, selector, budgetMs = 90000) {
 }
 
 /**
- * Sign out without holding an evaluate open across the navigation the logout commits. The awaitPromise
- * form is what hung for the full round trip in round 50456301902: the fetch settles as the document is
- * being replaced, so the promise never resolves in the context that asked for it. Here the promise is
- * handed to the page and the expression returns at once; the caller waits for the document it causes.
+ * Sign out and wait for the answer. src/construction_pm/preview/server.py:613-630 revokes the session and
+ * clears the cookie on POST /preview/logout, so the request has to have finished before anything reads the
+ * next page - round 50468476314 and round 50470201704 both show what the fire-and-forget form costs: the
+ * POST is still in flight when the navigation starts, the session survives, and /preview/login answers with
+ * a redirect into the mounted app. Awaiting is safe here because the caller only calls this on a settled
+ * document, with nothing navigating; round 50456301902 hung on the same await issued mid-navigation. The
+ * sibling harnesses use this shape (launcher-open-recovery-v26.mjs:142-144), and its status is recorded.
  */
 async function signOut(page) {
-  await read(page, '(() => { fetch("/preview/logout", { method: "POST", redirect: "manual" }).catch(() => {}); return 1; })()', {}, 12000);
+  const status = await read(
+    page,
+    'fetch("/preview/logout", { method: "POST", redirect: "manual" }).then((response) => response.status).catch(() => "failed")',
+    { awaitPromise: true },
+    45000,
+  ).catch(() => "unreadable");
+  auth.lastLogout = status;
+  return status;
 }
 
 /**
- * Get to a sign-out that can be shown, not assumed. An un-awaited logout loses the race against the
- * navigation that follows it, and /preview/login then answers with a redirect into the mounted app: round
- * 50468476314 recorded exactly that as `boot-reached-launcher: false` for its second target. Each round
- * therefore checks whether the persona cards are really on screen, and when they are not it signs out
- * again with the document settled - where an awaited logout cannot hang, because nothing is navigating.
+ * Navigate, but never let one wedged document end the pass. preview-e2e.mjs:2173-2180 waits for
+ * `document.readyState === "complete" && location.href.startsWith(<expected>)`, and a login page that
+ * answers a live session by redirecting into the app can never satisfy that predicate: round 50470201704
+ * died inside navigate at 30000ms, before the code that records where it landed was reached. The redirect is
+ * the finding, so the wrapper waits for a complete document instead and reports the outcome as a string.
+ */
+async function navigateSettled(page, url, label, budgetMs = 30000) {
+  try {
+    await page.navigate(url, null, label);
+    return "navigated";
+  } catch (error) {
+    const message = String(error && error.message ? error.message : error);
+    // Wall-clock bound, not a tick counter: one probe of a wedged document costs the full 30000ms CDP round
+    // trip, so a loop that assumed 1000ms per pass would silently run for ten minutes and eat the job.
+    const deadline = Date.now() + budgetMs;
+    do {
+      const ready = await read(page, 'document.readyState', {}, 8000).catch(() => null);
+      if (ready === "complete") return `redirected (navigate said: ${message})`;
+      await sleep(1000);
+    } while (Date.now() < deadline);
+    return `never settled (navigate said: ${message})`;
+  }
+}
+
+/**
+ * Get to a sign-out that can be shown, not assumed. Each round asks the login page where it is: persona cards
+ * end the loop, anything else means the session survived and gets an awaited logout on the settled document
+ * before the next round asks again. Three rounds, then the caller throws - and the artifact says which round it
+ * stopped on, what the navigation answered, and what status the logout returned, because "boot-reached-launcher:
+ * false" alone cannot tell my driver's race apart from a product that will not show the launcher again.
  */
 async function ensureSignedOut(page) {
-  for (let round = 0; round < 3; round += 1) {
-    await signOut(page);
-    auth.rounds += 1;
-    await page.navigate(`${baseUrl}/preview/login?next=%2Fapp%3Fview%3Dlive`, null, `login (sign-out round ${round + 1})`);
-    if (await waitPersona(page)) return true;
-    auth.lastUrl = await read(page, 'location.pathname + location.search');
-    await read(
+  for (let round = 1; round <= 3; round += 1) {
+    const nav = await navigateSettled(
       page,
-      'fetch("/preview/logout", { method: "POST", redirect: "manual" }).then((response) => response.status).catch(() => "failed")',
-      { awaitPromise: true },
-      15000,
-    ).catch(() => {});
+      `${baseUrl}/preview/login?next=%2Fapp%3Fview%3Dlive`,
+      `login (sign-out round ${round})`,
+    );
+    auth.rounds += 1;
+    const url = await read(page, 'location.pathname + location.search').catch(() => null);
+    const personas = await waitPersona(page);
+    auth.lastUrl = url;
+    // Each round is what it says it is: the answer the navigation gave, where the page ended up, whether
+    // cards were on screen, and the status the logout returned when it was needed. Without this the next
+    // round has to guess again, which is what two rounds of this file's own reds cost.
+    const entry = { round, nav, url, personas, logout: null };
+    auth.perRound.push(entry);
+    if (personas) return true;
+    entry.logout = await signOut(page);
   }
   return false;
 }
