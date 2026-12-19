@@ -26,7 +26,10 @@ import { Page, launchChrome, startManagedRuntime, waitForHttp, artifactsDir, git
 // the harness reported PREVIEW_DID_NOT_START in CI, where nothing serves that port, so CB-47's six
 // repaired waits could not be witnessed at all. Empty means boot my own.
 let baseUrl = process.env.CUBI_PREVIEW_URL || "";
-const outDir = join(artifactsDir, "activities-v26");
+// Same naming rule as the witness gate's judge step: apps/web/e2e/artifacts/<harness file name>.
+const evidenceSubdir = "activities-v26-scenarios";
+const outDir = join(artifactsDir, evidenceSubdir);
+const testedCodeSha = process.env.CUBI_TESTED_CODE_SHA || gitHead();
 const visualDir = join(artifactsDir, "..", "..", "..", "..", "docs", "workspace", "screenshots", "visual");
 const evidenceDir = join(artifactsDir, "..", "..", "..", "..", "docs", "workspace", "evidence");
 mkdirSync(outDir, { recursive: true });
@@ -68,7 +71,7 @@ async function scenario(id, name, body) {
 
 /** Save a capture into the run artifacts and the durable visual evidence set. */
 async function capture(page, name, publishedNumber) {
-  const file = `activities-v26/${name}.png`;
+  const file = `${evidenceSubdir}/${name}.png`;
   await page.screenshot(file);
   if (publishedNumber) {
     copyFileSync(join(artifactsDir, file), join(visualDir, `${publishedNumber}-${name}.png`));
@@ -261,6 +264,7 @@ async function main() {
     contract: "cubi-activities-v26-scenarios.v1",
     baseUrl,
     gitHead: gitHead(),
+    testedCodeSha,
     capturedAt: new Date().toISOString(),
     scenarios,
     screenshots: [],
@@ -1049,6 +1053,12 @@ async function main() {
     // finished loading, and a live python child holding a piped stdio keeps the run open.
     if (runtime) await runtime.stop();
     report.finishedAt = new Date().toISOString();
+    // Every path lands in this finally, so the status is written whether the suite finished, threw, or was
+    // abandoned mid-scenario. An empty scenario list is called what it is: an absent status was refused as
+    // status_absent, and a status that is neither pass nor fail is refused as status_unrecognised.
+    report.status = scenarios.length === 0
+      ? "no_scenarios"
+      : scenarios.every((item) => item.status === "pass") ? "passed" : "failed";
     writeFileSync(join(outDir, "activities-v26-scenarios.json"), JSON.stringify(report, null, 2));
     writeFileSync(join(evidenceDir, "activities-v26-scenarios-2026-11-08.json"), JSON.stringify(report, null, 2));
     page.cdp.close();

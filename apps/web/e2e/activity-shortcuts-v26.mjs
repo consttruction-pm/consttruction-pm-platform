@@ -347,7 +347,11 @@ async function main() {
   function writeReport() {
     report.scenarios = scenarios;
     report.passed = scenarios.filter((entry) => entry.status === "pass").length;
-    report.failed = scenarios.filter((entry) => entry.status === "fail").length;
+    // Not "=== fail": a scenario that never reached a verdict is a failure for the gate, and counting it as a
+    // pass would make the declared counter disagree with the computed one (status_absent aside, run
+    // 50416310902 was refused for the missing status on a suite that had recorded 4 pass and 1 fail).
+    report.failed = scenarios.filter((entry) => entry.status !== "pass").length;
+    report.status = report.failed ? "failed" : "passed";
     const json = JSON.stringify(report, null, 2);
     writeFileSync(join(outDir, "activity-shortcuts-v26.json"), json);
     writeFileSync(join(evidenceDir, "activity-shortcuts-v26.json"), json);
@@ -579,9 +583,14 @@ async function main() {
     });
 
     await scenario("04", "F5 re-reads the project and Insert opens the Add Activity drawer without writing", async () => {
+      // Marked before the key, not after it. press() sleeps 450 ms, and workspace.refresh dispatches its POST
+      // /api/projects/<id>/open within that window, so the mark below used to sit one request past the evidence
+      // it wanted: run 50416310902 held apiWrites = [open, open, layout-save, open] and searched from index 4,
+      // reporting "F5 issued no POST" for a re-read the transport had recorded 400 ms earlier. The mark still
+      // precedes nothing that belongs to Insert, because writesBefore below is taken after this settles.
+      const f5Mark = apiWrites.length;
       await focusShell(page);
       await press(page, "F5", "F5", 116);
-      const f5Mark = apiWrites.length;
       await page.waitForSelector("#cp-activity-grid tbody tr[data-activity-id]", "rows after refresh");
       // The rows on screen prove nothing here: F5 does not re-render from memory, it runs
       // bootstrap.start, which POSTs /api/projects/<id>/open and repaints when the reply lands. Wait the
