@@ -90,7 +90,7 @@ test("every converted harness keeps its witness edits, in whichever teardown sha
   // A lower count means a converted harness lost its import or a batch was dropped on the way to the branch;
   // the per-file checks below would then simply have less to say, which is not how a guard should behave.
   // Raised with each batch on purpose: the number is the thing being protected.
-  assert.ok(names.length >= 64, `expected the seven converted batches, found ${names.length} harnesses importing witness-boot`);
+  assert.ok(names.length >= 66, `expected every harness the branch converted, found ${names.length} importing witness-boot`);
   for (const name of names) {
     const src = read(`${name}.mjs`);
     assert.match(src, /import \{ ensurePreview, stampWitnessReport \} from "\.\/witness-boot\.mjs";/, `${name}: import`);
@@ -184,6 +184,22 @@ test("every converted harness keeps its witness edits, in whichever teardown sha
       src,
       /(?:writeFileSync|copyFileSync)\([^;\n]*join\(\s*outDir[^;\n]*\.json/,
       `${name}: no JSON reaches apps/web/e2e/artifacts/${name}, so the gate has no artifact to read`,
+    );
+    // Clause 4 of the witness rule: the gate may only attribute an artifact to a code state if the artifact
+    // names that state, and the verdict instrument marks an artifact without testedCodeSha red
+    // (cb48-verdict-instrument.mjs:97). layout-trace and projects wrote `gitHead: gitHead()` and nothing else,
+    // so they could boot a preview all day and still certify no register row; the converter refuses that shape
+    // rather than producing it. Read from code, not from the Usage header: a harness that only names the
+    // variable in prose is the case this rule exists to catch.
+    assert.match(
+      code,
+      /process\.env\.CUBI_TESTED_CODE_SHA/,
+      `${name}: never reads CUBI_TESTED_CODE_SHA, so clause 4 cannot attribute its artifact to a code state`,
+    );
+    assert.match(
+      code,
+      /(?:^|[{,\s])testedCodeSha\s*[:,]/,
+      `${name}: reads the tested sha but does not write it into the artifact the gate judges`,
     );
     // Read the teardown from the stop onward rather than from the file's first `finally`: a harness may
     // close a browser in an inner finally, and that one has nothing to do with the witness runtime.
