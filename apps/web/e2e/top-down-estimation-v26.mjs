@@ -55,6 +55,7 @@ import { createHash } from "node:crypto";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { Page, launchChrome, waitForHttp, artifactsDir, gitHead, startManagedRuntime, pinWorkspaceLanguage } from "./preview-e2e.mjs";
+import { stampWitnessReport } from "./witness-boot.mjs";
 
 const PROJECT = "preview-rps-01";
 const API = `/api/projects/${PROJECT}`;
@@ -1901,11 +1902,29 @@ async function main() {
 
   report.finishedAt = new Date().toISOString();
   report.pngDigests = pngDigests();
+  // One predicate decides both the artifact's gate field and this process's exit code. The shared stamp
+  // writes the top-level `status`/`passed`/`failed` fields that
+  // docs/qa/tools/v26-help-parity-audit/ci-witness-verdict.mjs certifies an artifact from; before this call
+  // the report carried only `result`, so CI run 50529272887 refused an artifact whose twelve scenarios had
+  // all passed (problems=[status_absent]) even though witness_exit=0. `failed` is applied after the stamp
+  // because an exception, a console error or a fatal in the harness's own teardown must not be able to
+  // leave a "passed" field in a report the run is about to exit non-zero on.
+  const failed =
+    report.result !== "pass" ||
+    scenarios.some((row) => row.status !== "pass") ||
+    exceptions.length > 0 ||
+    consoleErrors.length > 0 ||
+    apiFailures.length > 0;
+  stampWitnessReport(report, scenarios);
+  if (failed) report.status = "failed";
   const reportFile = join(scratch, "witness-report.json");
   writeFileSync(reportFile, JSON.stringify(report, null, 2));
   writeFileSync(join(outDir, "witness-report.json"), JSON.stringify(report, null, 2));
   log(`\nwrote ${reportFile}`);
-  log(`result=${report.result} database=${report.isolation.database} production=${report.isolation.production}`);
+  log(
+    `result=${report.result} status=${report.status} passed=${report.passed} failed=${report.failed} ` +
+      `database=${report.isolation.database} production=${report.isolation.production}`,
+  );
   // Each capture is listed with the digest of the bytes on disk, so two runs that produced the same
   // PNG for different DOM states are visible in the log instead of only inside the artifact.
   for (const png of report.pngDigests) log(`md5 ${png.md5} ${png.bytes} top-down-estimation-v26/${png.file}`);
@@ -1918,12 +1937,6 @@ async function main() {
       notes.push(`preview_stop_reported=${String(error)}`);
     }
   }
-  const failed =
-    report.result !== "pass" ||
-    scenarios.some((row) => row.status !== "pass") ||
-    exceptions.length > 0 ||
-    consoleErrors.length > 0 ||
-    apiFailures.length > 0;
   log(
     `scenarios=${scenarios.length} pass=${scenarios.filter((row) => row.status === "pass").length} ` +
       `exceptions=${exceptions.length} consoleErrors=${consoleErrors.length} apiFailures=${apiFailures.length}`,
