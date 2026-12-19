@@ -19,6 +19,7 @@ import {
   locateTabGroupWindow,
   mergeAllTabGroups,
   moveTabGroupWindow,
+  pairSplitPercent,
   readTabGroupArrangement,
   rememberTabGroupArrangement,
   resizeTabGroupSplit,
@@ -294,6 +295,35 @@ test("a keyboard step on a splitter bar stays inside the same bounds a drag does
   assert.equal(stepTabGroupSplit(50, 10), 60);
   assert.equal(stepTabGroupSplit(88, 10), MAX_TAB_GROUP_SPLIT);
   assert.equal(stepTabGroupSplit(11, -10), MIN_TAB_GROUP_SPLIT);
+});
+
+test("a bar announces its share of the pair it divides, not of the whole area", () => {
+  // heights/widths are total-relative - they sum to 100 across the area - while the bar Help describes moves
+  // only the two neighbours it sits between (:1766-1768). With two bands the two readings agree; a third band
+  // is where feeding the raw total to the bar would announce a value the bar does not perform.
+  assert.equal(pairSplitPercent(tiled().arrangement.heights, 0), 50, "two even bands: the pair is the whole area");
+
+  const windows: Keys = ["schedule", "wbs", "project"];
+  const three = tileHorizontally(tiled().arrangement, "wbs", windows);
+  assert.ok(three.ok);
+  assert.deepEqual(three.arrangement.heights, [33.34, 33.33, 33.33], "three stacked bands divide the area");
+  assert.ok(Math.abs(pairSplitPercent(three.arrangement.heights, 0) - 50) < 0.05,
+    "an even third is still a 50/50 pair");
+  assert.equal(pairSplitPercent([50, 25, 25], 1), 50, "a narrow middle band reads 50 of its own pair, not 25");
+
+  const widened = resizeTabGroupSplit(three.arrangement, { kind: "row", gap: 0 }, 70);
+  assert.deepEqual(widened.heights, [46.67, 20, 33.33]);
+  assert.ok(Math.abs(pairSplitPercent(widened.heights, 0) - 70) < 0.05,
+    "the percent the bar was dragged to is the percent it reads back");
+  assert.ok(widened.heights[0] < 60, "the area share it paints is a different number");
+  assert.ok(Math.abs(pairSplitPercent(widened.heights, 1) - 37.5) < 0.05,
+    "the next bar follows because the two bars share a band, so the render recomputes instead of storing one");
+  // A keyboard Home, or any sync that writes the announced value back, must land exactly where it was.
+  assert.deepEqual(resizeTabGroupSplit(widened, { kind: "row", gap: 0 }, pairSplitPercent(widened.heights, 0)).heights,
+    widened.heights);
+  // A missing or collapsed bar answers the middle instead of NaN, so a zero-height band cannot poison the paint.
+  assert.equal(pairSplitPercent([100], 1), DEFAULT_TAB_GROUP_SPLIT);
+  assert.equal(pairSplitPercent([0, 0, 100], 0), DEFAULT_TAB_GROUP_SPLIT);
 });
 
 /* --------------------------------------------------- drag-to-tile outlines */

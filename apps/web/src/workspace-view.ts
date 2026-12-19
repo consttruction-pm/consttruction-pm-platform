@@ -80,6 +80,7 @@ import {
   dropTargetForTab,
   evenSplit,
   isTabGroupTiled,
+  pairSplitPercent,
   stepTabGroupSplit,
   tabGroupShowsStrip,
   tabGroupSplitPercent,
@@ -1014,6 +1015,10 @@ function beginTabGroupDrag(
   if (!host || !record || !key) return;
   const startX = event.clientX;
   const startY = event.clientY;
+  // The tab is a few dozen pixels wide and the outline Help wants appears at the far edge of the area
+  // (:1741-1761), so the element must keep receiving the pointer after the cursor leaves it. Without the
+  // capture the drag dies the moment it travels, and only a click survives.
+  try { tab.setPointerCapture?.(event.pointerId); } catch { /* optional pointer capture */ }
   let moved = false;
   let target: TabGroupDropTarget = { kind: "none" };
   const stamp = (next: TabGroupDropTarget): void => {
@@ -1050,6 +1055,7 @@ function beginTabGroupDrag(
     tab.removeEventListener("pointermove", move);
     tab.removeEventListener("pointerup", finish);
     tab.removeEventListener("pointercancel", finish);
+    try { tab.releasePointerCapture?.(event.pointerId); } catch { /* optional pointer capture */ }
     stamp({ kind: "none" });
     if (!moved || target.kind === "none") return;
     onDropped();
@@ -4555,10 +4561,12 @@ function renderTabGroupHost(
     const widths = arrangement.widths[band.id] ?? evenSplit(band.groups.length);
     const cells: string[] = [];
     band.groups.forEach((group, groupIndex) => {
-      if (groupIndex > 0) cells.push(splitter("column", band, groupIndex - 1, widths[groupIndex - 1] ?? DEFAULT_TAB_GROUP_SPLIT));
+      if (groupIndex > 0) cells.push(splitter("column", band, groupIndex - 1, pairSplitPercent(widths, groupIndex - 1)));
       cells.push(pane(band, group, widths[groupIndex] ?? 100 / band.groups.length));
     });
-    const bar = bandIndex > 0 ? splitter("row", null, bandIndex - 1, arrangement.heights[bandIndex - 1] ?? DEFAULT_TAB_GROUP_SPLIT) : "";
+    const bar = bandIndex > 0
+      ? splitter("row", null, bandIndex - 1, pairSplitPercent(arrangement.heights, bandIndex - 1))
+      : "";
     return `${bar}<div class="cp-tabgroup-band" data-tabgroup-band="${escapeAttribute(band.id)}" style="flex:0 1 ${(arrangement.heights[bandIndex] ?? 100).toFixed(2)}%">${cells.join("")}</div>`;
   });
   // The host names the shape it is showing rather than the last command pressed (:1723 stacked bands,

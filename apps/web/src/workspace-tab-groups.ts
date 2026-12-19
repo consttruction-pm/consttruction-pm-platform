@@ -133,6 +133,22 @@ export function evenSplit(count: number): number[] {
   return normalizePercents(new Array(Math.max(1, count)).fill(1));
 }
 
+/**
+ * The share one side of a bar holds of the pair that bar divides. `heights` and `widths` are total-relative -
+ * they sum to 100 across the area - while the bar Help describes resizes the two neighbours it sits between
+ * (:1766-1768), so the value a bar announces is its side's share of that pair. With two bands the two views
+ * agree; with a third band the area's 33% pair is still a 50/50 split, and announcing 33 would promise a
+ * keyboard step the bar does not perform.
+ */
+export function pairSplitPercent(values: readonly number[], gap: number): number {
+  const first = values[gap];
+  const second = values[gap + 1];
+  if (typeof first !== "number" || typeof second !== "number") return DEFAULT_TAB_GROUP_SPLIT;
+  const pair = first + second;
+  if (!(pair > 0)) return DEFAULT_TAB_GROUP_SPLIT;
+  return (first / pair) * 100;
+}
+
 /** The untiled state Help ends at after Merge all Tab Groups: one band, one group, every open tab. */
 export function createTabGroupArrangement(
   windows: readonly WorkspaceMenuKey[],
