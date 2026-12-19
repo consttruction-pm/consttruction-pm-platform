@@ -37,17 +37,18 @@
  *   S5 the three views show only their own state, and a view with nothing says so;
  *   S6 Ch. 14's button rules — Hold is Pending-only, Remove Hold is Held-only — and the card moves
  *      Pending → Held → Pending through the product's own routes;
- *   S7 Ch. 11's Approve is the write it prints: the New column lands on the activity, the card leaves
- *      all three filters, and a Refresh legitimately shows fewer cards;
+ *   S7 Ch. 14's Out-of-Date mark: the activity moved after the card was written, and the card says so;
  *   S8 Ch. 11's override procedure — edit the New column, Override, then approve later — so the value
  *      that lands on the activity is the override, not what the submitter proposed;
- *   S9 Ch. 11's reviewer rule stays server-side: a card the session is not assigned to refuses with
+ *   S9 Ch. 14's Approve is the write it prints: the New column lands on the activity, the card leaves
+ *      all three filters, and a Refresh legitimately shows fewer cards;
+ *   S10 Ch. 11's reviewer rule stays server-side: a card the session is not assigned to refuses with
  *      the engine's own code and writes nothing;
- *   S10 Ch. 14's Reject dialog stamps a reason against the field and the activity is left alone;
- *   S11 Ch. 14's Out-of-Date mark: the activity moved after submission, and the card says so;
+ *   S11 Ch. 14's Reject dialog stamps a reason against the field and the activity is left alone;
  *   S12 Ch. 11's discussion procedure — all/sent/received, newest/oldest, Post — with the router's own
- *      refusal for an empty note, and Ch. 14's Reviewers and More… cards;
- *   S13 Send Email records the request against the card and states plainly that no mail was delivered;
+ *      refusal for an empty note;
+ *   S13 Ch. 14's Reviewers and More… cards, and Send Email which records the request against the card
+ *      and states plainly that no mail was delivered;
  *   S14 the same window in Persian, right-to-left: mirrored columns, Persian captions, nothing clipped;
  *   S15 a read-only session still reads the window, and the route refuses its writes;
  *   S16 the two error envelopes the window parses come from the router, not from the client's guess.
