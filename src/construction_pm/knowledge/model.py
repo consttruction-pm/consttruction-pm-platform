@@ -114,12 +114,18 @@ _ARABIC_FORMS = {
 }
 
 
-def normalize_terms(value: str) -> str:
+def normalize_terms(value: str, *, keep_spacing_marks: bool = False) -> str:
     """Unicode/Persian-aware normalization used by search and command matching.
 
     The original text is always preserved elsewhere; this form is only used for
     deterministic matching so that ``ك``/``ک``, Arabic-Indic digits, diacritics
     and tatweel do not create artificial misses.
+
+    ``keep_spacing_marks`` retains the Devanagari matras (category Mc: ि ी ु े)
+    that carry a word's vowels. Search compares two identically normalized strings,
+    so dropping them costs nothing there, but a caller that matches its words
+    against a table written in the language's own spelling loses every Hindi word:
+    गतिविधि becomes गत, which is no longer the term for "activity".
     """
 
     if not isinstance(value, str):
@@ -130,7 +136,8 @@ def normalize_terms(value: str) -> str:
         for character in normalized
         if not unicodedata.combining(character) and character != "\u0640"
     )
-    normalized = re.sub(r"[^\w\u0600-\u06FF\s]+", " ", normalized)
+    letters = r"\w\u0600-\u06FF" + (r"\u0900-\u097F" if keep_spacing_marks else "")
+    normalized = re.sub(rf"[^{letters}\s]+", " ", normalized)
     # Arabic-script punctuation shares the block with letters; it is never part
     # of a searchable term.
     normalized = re.sub(r"[\u060C\u061B\u061F\u066A-\u066D\u06D4\u200c\u200d]+", " ", normalized)
