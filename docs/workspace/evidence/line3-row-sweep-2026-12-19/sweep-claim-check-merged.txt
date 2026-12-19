@@ -1,0 +1,9 @@
+transcript: docs/workspace/evidence/line3-row-sweep-2026-12-19/row-sweep-merged-main.txt
+cell files graded: 6, row files graded: 2
+coordinates graded: 149, credited from the transcript: 149
+paths named by the section 2.1 rows: 23
+control 1: a planted coordinate is refused -> True (uncited=1)
+control 2: bare continuations inherit the path and both fakes are refused -> True (apps/web/src/main.ts:999997, apps/web/src/main.ts:999998)
+control 3: an owner beyond the window is reported -> True (unowned=1)
+control 4: a genuine range plus a bare continuation grade clean -> True (checked=3 credited=3)
+CLAIM CHECK red=0

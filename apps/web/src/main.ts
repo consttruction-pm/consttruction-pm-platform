@@ -310,6 +310,7 @@ import { mountWorkspaceApplyActualsDialog } from "./workspace-apply-actuals.js";
 import { mountWorkspaceProjectCheckerDialog } from "./workspace-project-checker.js";
 import { mountWorkspaceUpdateProgressDialog } from "./workspace-update-progress.js";
 import { mountWorkspaceTopDownEstimationDialog } from "./workspace-top-down-estimation.js";
+import { mountWorkspaceStatusUpdateDialog } from "./workspace-status-update.js";
 import { mountWorkspaceIssueNavigatorDialog } from "./workspace-issue-navigator.js";
 // TOOLS-003: Tools > Launching External Applications (Help v26 Ch.11, matrix row 113). The menu rows
 // are the administrator's dictionary read from /menu, and the window is the /resolve payload.
@@ -4223,6 +4224,26 @@ function renderApp(
           context: state.context,
           locale: state.locale,
           canRecord: canWriteProject(activeWorkspaceRoles),
+          projectName: activeProjectLabel(state.context.project_id),
+          onApplied: () => { void refreshWorkspaceAfterWbsMutation(state.selectedWbsId); },
+          onClosed: () => { void refreshWorkspaceAfterWbsMutation(state.selectedWbsId); },
+        });
+        return;
+      }
+      case "tools.status-updates": {
+        // Help v26 Ch.11 step 1, printed under all four approval procedures: "Choose Tools, Approvals,
+        // Status Updates." (pages.txt:23299 approve or reject, :23317 override, :23343 hold, :23361
+        // discussion). Ch.14 prints that window's controls (printed "Page 169 of 187") and CUBI mounts
+        // them over p6-status-update.v1 (workspace-status-update.ts). The window is a reader and a
+        // messenger: the Pending/Held/Rejected counts, the Old and New columns, the Out-of-Date mark
+        // and the reviewer split all come from the server, and Ch.11's workflow — including which
+        // reviewer may act and whether the project is checked out — stays behind the route, which
+        // re-checks it on every write. An approve applies progress to activities, so the workspace is
+        // re-read after a batch that applied anything and again when the dialog closes.
+        mountWorkspaceStatusUpdateDialog({
+          transport: new FetchApiTransport(window.location.origin),
+          context: state.context,
+          locale: state.locale,
           projectName: activeProjectLabel(state.context.project_id),
           onApplied: () => { void refreshWorkspaceAfterWbsMutation(state.selectedWbsId); },
           onClosed: () => { void refreshWorkspaceAfterWbsMutation(state.selectedWbsId); },

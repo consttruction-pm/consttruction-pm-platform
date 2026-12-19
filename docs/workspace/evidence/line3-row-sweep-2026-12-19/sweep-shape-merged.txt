@@ -1,0 +1,13 @@
+gate: node matrix-block-verify.cjs docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md at merge head ce393e11e (combined tree: sweep branch + #2570)
+block 1: lines 12-21 rows=10 cols=3
+block 2: lines 29-135 rows=107 cols=7
+block 3: lines 139-281 rows=143 cols=5
+block 4: lines 307-337 rows=31 cols=7
+block 5: lines 409-422 rows=14 cols=8
+block 6: lines 500-509 rows=10 cols=11
+block 7: lines 549-566 rows=18 cols=3
+block 8: lines 593-602 rows=10 cols=4
+section 1 heading at line not found, section 2 heading at line not found
+roundtrip utf8: clean
+CRLF lines: 0 of 691
+VERDICT mismatches=0 blankSection1=-1 blankSection21=-1 blocks=8

@@ -113,6 +113,11 @@ class ProjectLifecycleWsgiApp:
             # history register and deletes one weight, all from the query string. Dropping it
             # here would make every filtered read answer with the unfiltered default.
             or (path.startswith("/api/projects/") and "/p6/top-down-estimation" in path)
+            # The Status Updates window filters the card list by view (?state), groups it by
+            # Project/Resource/Review (?group_by), searches it and pages its thread, all from the
+            # query string. Dropping it here would answer every view with the unfiltered Pending
+            # list, which is a green response with the wrong cards in it.
+            or (path.startswith("/api/projects/") and "/p6/status-update" in path)
             # The Issue Navigator filters, pages and narrows its scan from the query string
             # (?state, ?status, ?priority, ?owner, ?issue_type, ?search, ?limit, ?project).
             or path.startswith("/api/p6/")
