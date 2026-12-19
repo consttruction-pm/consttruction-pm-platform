@@ -19,15 +19,22 @@
  *  - a Viewer can only switch among the projects the session lists.
  *
  * Usage:
- *   CUBI_PREVIEW_URL=http://127.0.0.1:4195 node e2e/project-tabs-v26.mjs
+ *   CUBI_TESTED_CODE_SHA=<code commit> node e2e/project-tabs-v26.mjs
+ *
+ *   Boots its own full-stack preview through e2e/witness-boot.mjs (construction_pm.preview on a free
+ *   port, its own temp database) and stops it in the teardown, because the CI witness job builds and
+ *   serves nothing itself by design. Set CUBI_PREVIEW_URL to attach to a preview you already serve;
+ *   then nothing is booted and nothing is stopped.
  */
 
 import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { Page, launchChrome, waitForHttp, artifactsDir, gitHead } from "./preview-e2e.mjs";
+import { ensurePreview, stampWitnessReport } from "./witness-boot.mjs";
 
-const baseUrl = process.env.CUBI_PREVIEW_URL || "http://127.0.0.1:4174";
+let baseUrl = process.env.CUBI_PREVIEW_URL || "";
+let witness = null;
 const evidenceDate = process.env.CUBI_EVIDENCE_DATE || "2026-11-13";
 const testedCodeSha = process.env.CUBI_TESTED_CODE_SHA || gitHead();
 const evidenceCommitSha = process.env.CUBI_EVIDENCE_COMMIT_SHA || null;
@@ -204,6 +211,10 @@ async function waitActive(page, projectId, label) {
 }
 
 async function main() {
+  // CI sets no CUBI_PREVIEW_URL on purpose, so the preview has to come up here or this harness
+  // witnesses nothing at all. When the variable is set, this stays the attach path it always was.
+  witness = await ensurePreview(baseUrl, log);
+  baseUrl = witness.baseUrl;
   const health = await waitForHttp(`${baseUrl}/preview/health`, 30000);
   if (!(health.status === "ok" || health.status === 200)) throw new Error(`preview health ${health.status}`);
 
@@ -471,6 +482,7 @@ async function main() {
 
     const contractFile = join(evidenceDir, "contract.json");
     writeFileSync(contractFile, JSON.stringify(summary, null, 2));
+    stampWitnessReport(summary, scenarios);
     writeFileSync(join(outDir, "contract.json"), JSON.stringify(summary, null, 2));
     const lines = [
       `# PRJ-003 project tab lifecycle acceptance — ${evidenceDate}`,
@@ -488,6 +500,9 @@ async function main() {
     log(`\n${summary.passed} of ${checks.length} project-tab checks passed`);
     if (failedChecks.length) process.exitCode = 1;
   } finally {
+    // The preview is this harness's own process and temp database, and CI will not clean them up.
+    // Released before the stamp and the write, so a hung server cannot hold the job open.
+    if (witness) await witness.stop();
     /* launchChrome returns { child, userDataDir, cdp, stop } and has no close method, so the line this
        replaced ("await chrome.close?.()") was a silent no-op: the browser process and both CDP sockets
        stayed open, the Node event loop never drained, and a run whose own report says every scenario

@@ -18,15 +18,22 @@
  *  - Persian RTL at 1280x720 and a Viewer session.
  *
  * Usage:
- *   CUBI_PREVIEW_URL=http://127.0.0.1:4195 node e2e/project-register-v26.mjs
+ *   CUBI_TESTED_CODE_SHA=<code commit> node e2e/project-register-v26.mjs
+ *
+ *   Boots its own full-stack preview through e2e/witness-boot.mjs (construction_pm.preview on a free
+ *   port, its own temp database) and stops it in the teardown, because the CI witness job builds and
+ *   serves nothing itself by design. Set CUBI_PREVIEW_URL to attach to a preview you already serve;
+ *   then nothing is booted and nothing is stopped.
  */
 
 import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { Page, launchChrome, waitForHttp, artifactsDir, gitHead } from "./preview-e2e.mjs";
+import { ensurePreview, stampWitnessReport } from "./witness-boot.mjs";
 
-const baseUrl = process.env.CUBI_PREVIEW_URL || "http://127.0.0.1:4174";
+let baseUrl = process.env.CUBI_PREVIEW_URL || "";
+let witness = null;
 const evidenceDate = process.env.CUBI_EVIDENCE_DATE || "2026-11-13";
 const testedCodeSha = process.env.CUBI_TESTED_CODE_SHA || gitHead();
 const evidenceCommitSha = process.env.CUBI_EVIDENCE_COMMIT_SHA || null;
@@ -252,6 +259,10 @@ async function clickSelector(page, selector) {
 }
 
 async function main() {
+  // CI sets no CUBI_PREVIEW_URL on purpose, so the preview has to come up here or this harness
+  // witnesses nothing at all. When the variable is set, this stays the attach path it always was.
+  witness = await ensurePreview(baseUrl, log);
+  baseUrl = witness.baseUrl;
   const health = await waitForHttp(`${baseUrl}/preview/health`, 30000);
   if (!(health.status === "ok" || health.status === 200)) throw new Error(`preview health ${health.status}`);
 
@@ -672,6 +683,7 @@ async function main() {
     summary.failed = failedChecks.length;
     summary.finishedAt = new Date().toISOString();
     summary.status = failedChecks.length === 0 ? "passed" : "failed";
+    stampWitnessReport(summary, scenarios);
     writeFileSync(join(outDir, "project-register-v26.json"), JSON.stringify(summary, null, 2));
     writeFileSync(join(evidenceDir, "contract.json"), JSON.stringify(summary, null, 2));
     writeFileSync(
@@ -694,10 +706,14 @@ async function main() {
   } catch (error) {
     summary.status = "error";
     summary.error = String(error?.stack ?? error);
+    stampWitnessReport(summary, scenarios);
     writeFileSync(join(outDir, "project-register-v26.json"), JSON.stringify(summary, null, 2));
     writeFileSync(join(evidenceDir, "contract.json"), JSON.stringify(summary, null, 2));
     throw error;
   } finally {
+    // The preview is this harness's own process and temp database, and CI will not clean them up.
+    // Released before the stamp and the write, so a hung server cannot hold the job open.
+    if (witness) await witness.stop();
     page.cdp.close();
     await chrome.stop();
   }
