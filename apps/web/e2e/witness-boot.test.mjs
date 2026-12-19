@@ -116,8 +116,10 @@ test("every converted harness keeps its witness edits, in whichever teardown sha
     .map((file) => file.replace(/\.mjs$/, ""));
   // A lower count means a converted harness lost its import or a batch was dropped on the way to the branch;
   // the per-file checks below would then simply have less to say, which is not how a guard should behave.
-  // Raised with each batch on purpose: the number is the thing being protected.
-  assert.ok(names.length >= 66, `expected every harness the branch converted, found ${names.length} importing witness-boot`);
+  // Raised with each batch on purpose: the number is the thing being protected. CB-51 brings the 67th: the
+  // launcher witness, which is the one harness in this directory whose file name does not end in -v26 and
+  // which therefore joins the matrix only through the workflow's `harness` input, never by diff detection.
+  assert.ok(names.length >= 67, `expected every harness the branch converted, found ${names.length} importing witness-boot`);
   for (const name of names) {
     const src = read(`${name}.mjs`);
     assert.match(src, /import \{ ensurePreview, stampWitnessReport \} from "\.\/witness-boot\.mjs";/, `${name}: import`);
