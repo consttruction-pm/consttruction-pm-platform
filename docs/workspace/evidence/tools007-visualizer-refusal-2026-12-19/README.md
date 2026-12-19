@@ -84,6 +84,37 @@ unlisted-key default from grant to refuse is a security-behaviour change for eve
 which is an owner decision, not a side effect of closing a ledger row. **Reported here as a finding for
 the owner; this unit changes no security behaviour.**
 
+The owner decided it on the same day, and the answer was refuse: the write side of the same tab already
+raises `MODULE_UNKNOWN` for a key outside `MODULE_KEYS` (`security_profiles.py:1590`, and Admin > Users
+answers the same code at `user_directory.py:868` and `:1078`), so the read side granting entry was an
+asymmetry rather than a policy. The fix travels as its own security unit — branch
+`sec/line3-module-gate-unlisted-key`, gate reason `module-unknown`, platform-owner and the account-level
+bridge untouched — and carries its own tests and evidence bundle. Nothing in this row's citations moves
+with it: `:992`, `:1021-1022` are measured on `75092c80a`, the head this bundle describes.
+
+## Merging main under this row (`d0c224691`, PR #2573)
+
+The branch's first push conflicted with main at exactly the two places this unit writes: the section 1
+TOOLS-007 row and the top of the section 2.1 change log. `d0c224691` re-scored six rows from a measured
+sweep on `1a18a26e1` and, for line 118, pinned the same coordinate drift this bundle found
+(`administration_persistence.py:987` → `:1007`, label `:1015`) while deliberately keeping the row MISSING
+("not marked NOT_APPLICABLE either"). Both readings are kept: the status cell stays this unit's
+`NOT_APPLICABLE` under D-50, and main's measurements were folded into it — the 35 server hits for
+visualizer (all consent copy or the documentation catalogue, quoted rule at `:994`, entries at
+`p6_code_reference.py:1362` and `scheduling-reference-catalog.generated.ts:1898`), the launch-verb sweep
+returning 0 hits over `src` and `apps/web/src`, and the tools-menu sweep shape. One of main's numbers is
+stale on the merged head and was re-measured rather than copied: the sweep finds **33** `id: "tools.`
+rows in `workspace-desktop-shell.ts`, not 31, because PCT-001 added a Tools entrance between
+`1a18a26e1` and `75092c80a`. The change log keeps main's six rows and this unit's row, newest first, with
+a supersession sentence so a reader is not left with two opposite rulings on the same line.
+
+Re-run on the merged tree: `ledger-verify-matrix.py` → `main_rows=105 main_shape_problems=0`,
+`history_rows=142 history_shape_problems=0`,
+`histogram=MISSING:2 NOT_APPLICABLE:4 SHELL_ONLY:1 VERIFIED:10 WIRED_READ:15 WIRED_WRITE:73`,
+`open=91`, `VERDICT=GREEN`. The three audit instruments stay green (`--check`: 974 Help topics, 139
+toolbar rows and 139 verdicts, 27 shortcut rows), and `tests/test_help_quote_pairing.py` +
+`tests/test_permission_matrix_authority_v26.py` → 12 passed. The resolution touched no product file.
+
 ## Instruments
 
 - `docs/workspace/evidence/line3-ledger-reconcile-2026-12-16/ledger-verify-matrix.py`, escaped-pipe-aware,

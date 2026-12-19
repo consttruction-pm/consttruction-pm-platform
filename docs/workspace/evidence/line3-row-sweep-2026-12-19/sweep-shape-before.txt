@@ -1,0 +1,13 @@
+gate: node matrix-block-verify.cjs <matrix> read from origin/main (1a18a26e16a6bdbf3b10b6313d837053338cea96) via git show
+block 1: lines 12-21 rows=10 cols=3
+block 2: lines 29-135 rows=107 cols=7
+block 3: lines 139-274 rows=136 cols=5
+block 4: lines 300-330 rows=31 cols=7
+block 5: lines 402-415 rows=14 cols=8
+block 6: lines 493-502 rows=10 cols=11
+block 7: lines 542-559 rows=18 cols=3
+block 8: lines 586-595 rows=10 cols=4
+section 1 heading at line not found, section 2 heading at line not found
+roundtrip utf8: clean
+CRLF lines: 0 of 684
+VERDICT mismatches=0 blankSection1=-1 blankSection21=-1 blocks=8
