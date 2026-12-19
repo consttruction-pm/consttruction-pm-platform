@@ -2661,6 +2661,35 @@ def _drift_settlements(connection: Any) -> dict[tuple[int, str], dict[str, objec
     return found
 
 
+def read_drift_settlements(connection: Any) -> dict[str, object]:
+    """The settlement register as a caller outside the boot can be given it: rows, and whether there are any.
+
+    :func:`_drift_settlements` is the boot's own read and it deliberately raises on a database that has not run
+    step 64, because there the exception means "this build is creating the table right now". A caller that is not
+    booting cannot tell that case from a broken connection unless the distinction is made here, so this wrapper
+    reports ``register_readable: false`` with no rows instead of letting a missing relation become a 500. The
+    register's emptiness is never inferred from silence: a readable-but-empty register answers
+    ``register_readable: true`` with ``settlements: []``, which is the difference between "nobody has signed off a
+    finding" and "this build cannot say".
+
+    Only the fields the register defines come back. The actor gate is applied by the reader that serves an
+    unauthenticated body (:func:`_annotate_drift_settlements`), not here, because this read is reachable only
+    behind the authenticated operator surface.
+    """
+
+    try:
+        found = _drift_settlements(connection)
+    except Exception:  # noqa: BLE001 - a missing register is reported, not raised, to a non-boot caller
+        return {"settlements": [], "register_readable": False}
+    return {
+        "settlements": [
+            {"version": version, "kind": kind, **fact}
+            for (version, kind), fact in sorted(found.items())
+        ],
+        "register_readable": True,
+    }
+
+
 def _annotate_drift_settlements(
     entries: list[dict[str, object]],
     settlements: Mapping[tuple[int, str], Mapping[str, object]] | None,

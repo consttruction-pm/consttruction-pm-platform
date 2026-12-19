@@ -112,7 +112,7 @@ manifest). On the first request
 `initialize_production_schema` applies every pending step and the caller commits
 (`production_runtime.py:623-625` acquires the pooled connection with
 `autocommit=False`; `_initialize` commits after the report returns). Each step is
-fail-isolated in its own scope (`_step_scope`, migrations.py:2789-2827): a savepoint inside the
+fail-isolated in its own scope (`_step_scope`, migrations.py:2818-2856): a savepoint inside the
 caller's transaction on a transaction-owning connection, a per-step transaction on
 an autocommit one. A step whose body raises is rolled back, logged and reported in
 `MigrationReport.failed` with a `Type:SQLSTATE` signature, and the remaining steps
@@ -147,16 +147,16 @@ so a probe of `/api/health/ready` migrates too.
   statement-by-statement by the 2026-12-11 03:21Z row, @`mig-ddl-reach2-0339.json`).
   Rule 3 of the module still reads "Never add destructive statements." (migrations.py:39).
 - Re-running applies zero steps: only a version the ledger does not already hold
-  executes (:2925-2926). A recorded step whose deployed body no longer matches its
+  executes (:2954-2955). A recorded step whose deployed body no longer matches its
   recorded `body_hash` is reported as body drift and still not executed
-  (:2912-2919); a row written before body tracking exists is stamped with the
-  current hash as a baseline, which writes one column and runs no DDL (:2902-2910).
+  (:2941-2948); a row written before body tracking exists is stamped with the
+  current hash as a baseline, which writes one column and runs no DDL (:2931-2939).
   Unknown future ledger versions fail closed with `MIGRATION_HISTORY_UNKNOWN`.
 - Checksum, revision, body or structural drift is reported; readiness exposes
   `schema.version`, `schema.tables`, `schema.drift`, whose `body` list is the
-  body-hash category (:2912-2919), and `schema.migration` - the boot's own outcome summary.
+  body-hash category (:2941-2948), and `schema.migration` - the boot's own outcome summary.
   A structural divergence also carries
-  `structural_diff` (:3049) with the `added`, `removed` and `changed` table names computed by
+  `structural_diff` (:3078) with the `added`, `removed` and `changed` table names computed by
   `_structure_difference` (:2164) against the per-table digests recorded in the ledger's
   `structure_manifest` column, or `status: manifest_unrecorded` when that row has no readable map, with
   `manifest_first` and `manifest_last` beside it (:2483-2496) naming the oldest and newest ledger row that
@@ -164,22 +164,22 @@ so a probe of `/api/health/ready` migrates too.
   The whole-schema hash remains the sole authority for whether there is drift: a map can explain a
   divergence, never manufacture one. The default policy is `report`; `fail` stops
   readiness once a mismatch is confirmed, naming the first category in the order
-  checksum, revision, body, structure (:3066-3078).
+  checksum, revision, body, structure (:3095-3107).
 - A benign revision entry can now be signed off without touching the ledger. Step 63 creates
   `cubi_drift_settlement` (migrations.py:1824-1865), keyed by `(version, kind)` and locked by the same
   `_harden_tables` revoke every other register gets, and a boot answers each `revision` finding with
   `settled`, `settled_at` and `settled_by` when that register holds a matching row
-  (`_annotate_drift_settlements`, :2664-2707), counts the findings it does not hold in `revision_open`
-  (:3018, :3043) and says `settlements_unreadable` when the absence came from the read rather than from an
-  empty register (:3026-3030, :3044). `record_drift_settlement` (:2710-2764) is the only writer and refuses
+  (`_annotate_drift_settlements`, :2693-2736), counts the findings it does not hold in `revision_open`
+  (:3047, :3072) and says `settlements_unreadable` when the absence came from the read rather than from an
+  empty register (:3055-3059, :3073). `record_drift_settlement` (:2739-2793) is the only writer and refuses
   before it inserts: a kind outside `SETTLEABLE_KINDS` (:70), an actor that fails `_SETTLED_BY` (:2616), a
   version the registry does not hold, a row the ledger does not hold, a renamed step, a registry revision
-  that is not older, or a checksum that does not match the revision it claims (:2731-2748). Nothing moves
+  that is not older, or a checksum that does not match the revision it claims (:2760-2777). Nothing moves
   between buckets, so both drift policies still see the finding list they saw before this register existed.
 - `schema.migration` is what a boot did, and it exists because the invariant above hid it:
   `MigrationReport.outcomes()` (:175-213) reports `applied`/`failed`/`baseline` counts, the applied
   versions, each failed step's `version`/`name`/`Type:SQLSTATE` `signature` and the objects that step
-  named, the registry head the build carries (`runtime_version`, stamped at :3064) and whether the
+  named, the registry head the build carries (`runtime_version`, stamped at :3093) and whether the
   recorded head reaches it (`head_reached` at :204). Lists are capped at `OUTCOME_STEP_CAP` (:76) and
   counts never are, and a failed entry leaves this module only through `_failed_step_view` (:235-252),
   so no exception text can ride out on an unauthenticated route. The object facts come from
@@ -194,7 +194,7 @@ so a probe of `/api/health/ready` migrates too.
   an entry that never went through `apply_migrations` answers `not_recorded` (:227-232).
   `_schema_facts()` (`production_runtime.py:2452-2481`) answers that mapping on every readiness path -
   :2499, :2519, :2538, :2546 - so the key shape no longer depends on which path failed. The status rule
-  is untouched: a step failure still does not take readiness down (migrations.py:2843), it is now
+  is untouched: a step failure still does not take readiness down (migrations.py:2872), it is now
   simply legible while it does so.
 - On a fresh empty schema the 52-step registry measured 52 steps and 154 tables, with the ledger
   holding one row per step and a body hash on every row, and a second boot applying
@@ -232,7 +232,7 @@ so a probe of `/api/health/ready` migrates too.
   All three payloads report one entry under
   `schema.drift.revision` - step 5 `project-lifecycle`, `recorded_revision` 1 against
   `registry_revision` 2, checksums `fd930754ba53` and `31e9fec9fa71` - and that entry is
-  permanent: a version the ledger holds never re-runs (migrations.py:2925-2926), and :2877-2892 sorts
+  permanent: a version the ledger holds never re-runs (migrations.py:2954-2955), and :2906-2921 sorts
   exactly this shape into `revision` rather than `checksum`. It does not mean the bump's
   additive object is missing. `1fbc81625` added steps 14 and 15 beside the bump, and step
   14's body creates `cubi_reference_project` (migrations.py:1296-1301, then
@@ -241,12 +241,12 @@ so a probe of `/api/health/ready` migrates too.
   (@`revdrift-witness-1797260751.json`, scenario B). The genuinely-missing shape is
   distinguishable from outside by the `structural` bucket, which is empty on every read above and
   gains `structure` exactly when a fingerprint moved on a boot that applied nothing
-  (migrations.py:2987-2997; same artifact, scenario C). See the 2026-12-14 14:21Z -> 15:10Z row. The
+  (migrations.py:3016-3026; same artifact, scenario C). See the 2026-12-14 14:21Z -> 15:10Z row. The
   `recorded_hash`/`current_hash` pair sitting beside the buckets is not a step claim and must not be read
   as one: it was equal on the two no-op boots (`e509da68c4f0dd7a` on both sides at 07:20:15Z) and differs on
   the boot that applied step 62 (`recorded_hash e509da68c4f0dd7a` against
   `current_hash d3eeeadf5585ed5d`), because a boot that applies DDL stamps its own new fingerprint instead
-  of reporting the change (:2987-2995). The recorded side moves on its own schedule too - it was
+  of reporting the change (:3016-3024). The recorded side moves on its own schedule too - it was
   `421eb7f3d904642b` at the 2026-12-14 read - so an unequal pair says the schema grew at some point, not
   that an object disappeared. What none of the three reads names is which relations the drifted step is
   unhappy about; the 2026-12-18 row below is that unit.
@@ -260,7 +260,7 @@ so a probe of `/api/health/ready` migrates too.
   5 entry keeps row 66's two keys and reports `manifest_rows: 3`, one manifest-bearing ledger row more than
   the 16:20:30Z read, which is that same boot's own row. The applying boot also answers the fingerprint pair
   unequal - `recorded_hash` `d3eeeadf5585ed5d` against `current_hash` `c3879a6ceaa0a4fc` - while `checksum`,
-  `body` and `structural` stay empty, which is the :2987-2995 stamping rule seen on production instead of
+  `body` and `structural` stay empty, which is the :3016-3024 stamping rule seen on production instead of
   inferred from it. The next read, 89 seconds later on an idle boot (`applied: 0`, `applied_versions: []`),
   answers the same pair equal at `c3879a6ceaa0a4fc` with `manifest_rows` unchanged
   (@`ready-probe-row67-1797620612.json`): the unequal pair was the applying boot's own stamp, not a lost
@@ -7223,6 +7223,27 @@ which return exactly the eight CI legs, so they can neither turn this row's CI r
 failure. What the limit can do is keep a landing build from being served. If the alias still serves the
 step-63 build when the window closes, the open clause above stays open with its reason recorded: the probe
 waits for a build rather than a claim being made about one.
+
+**The first open clause is closed by the build the alias serves now.** `wait-build-row67.py` reported the
+production alias moving at 00:04:30Z on 2026-12-19 to `dpl_3EkkBbrHXi4RWjqdxuDBZwbU6NPC`, created 00:02:08Z,
+which is 2,356 s after this row's landing commit `f576b5f5a` was authored (23:22:52Z), with `readyState` READY
+and a deployment id distinct from the `dpl_7AfN7guS9fhKD6mT1NhpYgR6uaAU` it replaced
+(@`build-row67-f576b5f5a-READY.json`, @`wait-build-row67-f576b5f5a.log`). The read taken against that build at
+00:04:47Z (@`ready-probe-row67-1797638687.json`) answers the three things the paragraph above could only
+predict: `schema.version` 64 with `tables` 170; `schema.migration` present at `ledger_version` and
+`runtime_version` 64 with `applied` 1, applied list `[64]` and `head_reached` true, so this boot is the one
+that ran `drift-settlement-register`; and `settlements_unreadable` false, which is only reachable through a
+successful `SELECT` on `cubi_drift_settlement`, so the table exists in production and the annotation path is
+live rather than deferred. The step 5 entry carries `settled` false inside a `settlement` object of its own,
+beside `revision_open` 1, `objects_status: manifest_unrecorded`, `manifest_first` 61, `manifest_last` 64 and
+`manifest_rows` 4, with buckets `checksum` 0, `revision` 1, `body` 0, `structural` 0 and `recorded_hash`
+`c3879a6ceaa0a4fc` against `current_hash` `bdb1427c156a18ac` (all @`ready-probe-row67-1797638687.json`). The
+body is 856 bytes where the step-63 build answered 693 and the step-62 build 750, so the growth is the same
+deployment saying more, not a schema moving underneath it; `/login` is byte-identical to `f576b5f5a`'s copy at
+22,054 bytes, which attributes the served build to this repository's main, and no secret marker appears
+anywhere in the payload. What remains open is the register's content, not its plumbing: production now reports
+an unsigned finding, and `record_drift_settlement` still had no in-repo caller, which is the row below.
+
 The next candidate is the surface rather than the schema: `settled_by` is written today by whoever holds a
 DSN session, while the platform already knows how to authenticate an operator through the session boundary.
 An acknowledgement that binds the actor to the authenticated identity - one POST, the same refusal rules,
@@ -7230,3 +7251,123 @@ the central audit register recording the write - is what turns this table from a
 stored into a place they can be made. A second candidate is the same annotation for the `body` bucket once a
 real body finding exists to attach it to: the rule is already written and refuses that kind by name, so the
 work is deciding what an operator is confirming when a deployed step's body moved.
+
+## 2026-12-19 — an acknowledgement is signed by the session: the settlement register gains its operator door
+
+**The gap this closes.** Row 67 shipped a register with a writer and no caller, and its own fourth open
+clause named the consequence: `settled_by` was written "today by whoever holds a DSN session". The live
+witness appended above shows that this is a hole rather than a workflow - on the build the alias serves
+now `/api/health/ready` answers `revision_open` 1 with `settlements_unreadable` false and a step 5 entry
+carrying `settled` false (@`ready-probe-row67-1797638687.json`, read 00:04:47Z), so production holds a
+readable register with nothing signed and the only path from that state to a signed one was a database
+session, which this line cannot open: `vercel env pull` is refused by the host's credential policy. An
+unauthenticated-by-design readiness body beside a table whose value is that a named person examined a row
+is what this row reconciles.
+
+**What the unit is.** One module, `src/construction_pm/http/drift_settlement_routes.py`, one namespace
+`SETTLEMENT_PATH = "/api/deployment/drift/settlements"` (:56) and `CONTRACT_VERSION`
+`cubi-drift-settlement.v1` (:57). Two verbs: POST signs one finding as the caller's own identity, GET
+lists the acknowledgements the deployment holds. The table is row 67's - this row adds no migration step
+and runs no DDL, so `cubi_drift_settlement` is still exactly what `migrations.py:1824-1865` defines and
+the registry head stays 64. `handle` (:125-157) is the whole gate: the `cp_session` cookie (:54) resolves
+through the lifecycle service's `get_session`, a missing or expired session is 401 `SESSION_REQUIRED`
+(:139-145), an identity that is not the platform owner is 403 `AUTHORIZATION_DENIED` audited against
+`security` (:146-154), and any verb other than GET or POST is 405 before any of that is looked at
+(:136-138). The owner basis is the one `GET /api/audit` already uses for its tenant-wide view
+(`authorization.py:351`, `:359`; `project_lifecycle_routes.py:1896`), and it is the right basis here
+because the register is deployment-scoped: there is no project to open, so there is no `/api/projects`
+privilege for the matrix to answer about.
+
+**The actor is the session, never the body.** `settled_by=str(session.user_id)` (:189) is the only actor
+the writer is ever handed. `_settlement_request` (:321-359) reads exactly three keys - `version`, `kind`,
+`note` - and drops a `settled_by` the caller sends rather than refusing it: honouring it would let any
+owner session attribute a finding to a colleague, while refusing an unknown key would make every future
+field a breaking change. The case that holds this is a planted body naming somebody else, and the row that
+comes back carries the session's id. `kind` is trimmed, never invented, and defaults to `revision` (:348)
+- the only settleable kind `SETTLEABLE_KINDS` knows (`migrations.py:70`). `note` is the caller's prose and
+is bounded by the writer to 140 characters; nothing else in the body reaches the statement.
+
+**The refusals are the writer's.** No status rule is invented at the boundary. `_STATUS_BY_CODE` (:60-63)
+and `_STATUS_BY_DETAIL` (:65-71) turn the writer's `MigrationError` codes and details into 400, 403, 404
+and 409, and `_status_for` (:362-367) defaults to 409, so a renamed step, a step whose body moved, or a
+database recorded at a later revision than the code answer through this door exactly as they do through
+`psql`. `_message_key` (:370-383) gives every reason its own key - `error.drift_settlement.step_unknown`,
+`.row_unrecorded`, `.revision_not_older`, `.identity_changed` - so a client branches on the reason instead
+of parsing a sentence. Two refusals belong to the boundary itself: a version that is not a positive
+integer is 400 `SETTLEMENT_VERSION_INVALID` (:331-347) and a body that is not a JSON object is 400
+`REQUEST_BODY_INVALID` (:306-318). An unreachable database is 503 `SETTLEMENT_STORE_UNAVAILABLE`
+(:210-224) with `retryable: true`, and the read is deliberately different: `read_drift_settlements`
+(`migrations.py:2664-2692`) folds an unreadable register into `register_readable: false` beside
+`settlements: []`, because "nobody has signed anything" and "this build cannot see the register" are
+different facts and only the second is a failure. Client text is not echoed: for
+`DRIFT_KIND_NOT_SETTLEABLE` the writer's detail is the caller's own string truncated to 40 characters, so
+the answer carries `code`, `details.version` and a message key and no `kind` (:203-209). Every outcome is
+audited - `drift.settlement.record`, `.denied`, `.unavailable` - through the deployment's central
+recorder, and an audit failure cannot change the answered request (:248-271).
+
+**Mounting is additive and the transaction is not this family's.** `_build_drift_settlement_routes`
+(`production_composition.py:776-806`) asks the deployment the same question the register families already
+ask - `_register_backend` (`:205`) - and returns `None` unless the answer is Postgres, so a SQLite preview
+slice mounts nothing and the namespace answers the lifecycle router's `ROUTE_NOT_FOUND` instead of
+offering a door onto a table that does not exist. On the Postgres side the connection handed to the family
+is the request-scoped proxy the composition gave the repository (`production_runtime.py:506`, `class
+RequestConnection`), which is what lets the request wrapper's commit (`production_runtime.py:2551-2559`)
+cover a settlement along with the rest of the request; the family never commits or rolls back, and the
+stub whose `rollback` raises is the instrument that proves the claim rather than the code's own assertion
+of it. The builder runs at `production_composition.py:1380-1385` and the family enters `extra_routes` at
+`:1433`, which the adapter consults before the lifecycle router. The mount is then checked three ways: a
+two-build differential that asserts every neighbouring path - `/api/session`, `/api/audit`,
+`/api/projects`, apply-actuals, project-checker - answers byte-identically with and without the family,
+walking the built application's `_extra_routes` to require exactly one owner typed
+`DriftSettlementHttpRoutes`, and an AST leg in
+`tests/architecture/test_production_runtime_route_wiring.py` that goes red if the name leaves the mount
+tuple, the central audit sink is swapped for another, or the Postgres gate is deleted.
+
+**What is measured on this tree.** The gate is @`gate-row68-out-1.txt`; its web-facing leg died before
+printing an exit line, so that leg and the `compile()` sweep were measured again into
+@`gate-row68-out-2.txt` rather than assumed from an absence. Seven unit files - this row's two, row 67's
+writer file, main's step-63 register and composition tests, the architecture wiring file, and the
+apply-actuals composition file whose fixtures this row reuses: 126 passed, 2 skipped in 30.66s, both skips
+the `CONSTRUCTION_PM_POSTGRES_DSN` guard. The recursive sweep over the 44 files whose prose or assertions
+name `apply_migrations`, `MigrationReport`, `initialize_production_schema`, `_readiness(`, or the
+settlement surface: 445 passed, 54 skipped in 163.55s, all 54 accounted for over 52 printed lines as the
+same missing DSN - three files more than row 67 swept, because the settlement needles reach this row's two
+files and the writer's. Pool and boundary: 23 passed. Web-facing: 77 passed in 69.99s, the same 77 row 67
+measured. `compile()` over 1,899 Python files: 0 syntax failures. The registry, read by import rather than
+by counting source, reports `steps 64 head 64 contiguous True` with the tail `(62, procurement-register),
+(63, project-checker-register), (64, drift-settlement-register)`: this row added no step, which is why the
+tail is printed. The controls are as load-bearing as the passes - `row68-wiring-control.py` plants three
+edits to the composition (family off the mount tuple, audit sink swapped, Postgres gate deleted) and each
+turns the wiring test red while the file restores byte-identically (sha256 `19448def9b54` before and
+after), and the routes file monkeypatches `record_drift_settlement` to a permissive stub to prove its
+refusals come from the real writer. On the register itself: `repin-row68-cites.py` measured 52
+living-section citations, moved 21, held 6 for files this row does not touch, and resolved 0 as unfixable;
+`check-repin-row68.py` then proves the applied change is exactly 21 numbers each shifted +29, with none
+below the insertion at 2664 and no non-digit character changed across the 382 living lines - and a planted
+single-number edit is reported as 22 shifts of sizes [1, 29], so that verdict is not vacuous. The block
+itself runs 119 lines at widest 108 columns against the 108 budget, measured region-relative by
+`gate-row68.py` with a planted long line as the control, after `reflow-row68.py` re-wrapped it - a
+content-blind pass whose token stream is asserted identical to the pre-wrap text word for word.
+
+**What this does not yet prove.** Nothing here has touched a real Postgres: port 5432 is refused on this
+host, so `tests/test_migrations_drift_settlement.py:443` and `:495` - the register round-trip and the real
+`CREATE TABLE` - skip locally and belong to CI, where `.github/workflows/ci.yml:49` exports
+`P6_TEST_POSTGRES_DSN` and `:50` runs `python -m pytest -q`. This row adds no SQL of its own to that path
+- the route calls `record_drift_settlement` unchanged - so the live question is the writer's, which row 67
+owns, and what the boundary needs live is the composed application handing it a request-scoped psycopg
+connection. Second, production has not seen this surface: the build the alias serves is `f576b5f5a`'s,
+which predates the mount, so until a build of this landing is served `/api/deployment/drift/settlements`
+answers `ROUTE_NOT_FOUND` live and the register stays unsigned - `wait-build-row67.py`, retargeted, is the
+instrument, and the read to look for is a POST answered 200 with `settlement.settled_by` equal to the
+caller's session id. Third, and by design: this row makes signing possible, not signed. No finding was
+acknowledged here, the step 5 entry stays `settled: false`, and whether that finding is benign remains the
+platform owner's call rather than this line's.
+
+**The shared-file condition, measured rather than assumed.** `migrations.py` is the file other lines are
+in. The 23:38Z census of open PRs (@`shared-files-vs-open-prs-out.txt`, from @`open-prs-census.txt`: 144
+open PRs at 23:34Z) shows #2555 sharing `migrations.py` across 45 files and #2241 sharing `migrations.py`
+and `production_web.py` across 46. This row adds no migration step and no DDL, so a merge moves line
+numbers only, and the numbers at risk are the living section's - which is what the re-pin above repairs,
+and it must be run again on the merged tree if main moves before the merge, exactly the way row 67's step
+became 64 instead of 63. `production_composition.py`, the new module, and this document have no other open
+PR against them.
