@@ -250,3 +250,147 @@ test("with a third region each bar announces its pair, while the bands still pai
   assert.match(columnBars[0] ?? "", /data-tabgroup-gap="0"[^>]*aria-valuenow="67"/, "50 of a 75 pair");
   assert.match(columnBars[1] ?? "", /data-tabgroup-gap="1"[^>]*aria-valuenow="50"/, "the even half of the trailing pair");
 });
+
+type FakeNode = {
+  dataset: Record<string, string>;
+  style: Record<string, string>;
+  attributes: Map<string, string>;
+  listeners: Map<string, (event: never) => void>;
+  setAttribute: (name: string, value: string) => void;
+  getAttribute: (name: string) => string | null;
+  addEventListener: (type: string, listener: (event: never) => void) => void;
+  removeEventListener: (type: string) => void;
+  getBoundingClientRect: () => Record<string, number>;
+  closest: (selector: string) => unknown;
+  setPointerCapture: () => void;
+  releasePointerCapture: () => void;
+  parentElement?: { children: unknown[] };
+};
+
+/**
+ * WS-011 — the pointer half of the bar. The browser witness can only read a page it is allowed to press on,
+ * so the claim that the pair trades space *while the pointer travels* (:1766-1768, and the same pair-relative
+ * contract the keyboard steps use) is proven here, where the drag is delivered straight to the shipped
+ * handler instead of through a synthetic mouse.
+ */
+function fakeBand(id: string, top: number, height: number, basis: number): FakeNode {
+  const style: Record<string, string> = { flexBasis: `${basis.toFixed(2)}%` };
+  // The product writes the shorthand (`style.flex = "0 1 59.41%"`). A real element parses that back into
+  // flex-basis and the next read goes through it, so the fake has to keep that round trip or it would be
+  // proving a repaint that nothing, including the next move, can read.
+  Object.defineProperty(style, "flex", {
+    enumerable: true,
+    configurable: true,
+    get: () => `0 1 ${style.flexBasis}`,
+    set: (value: string) => {
+      const basis2 = value.split(" ").pop();
+      if (basis2) style.flexBasis = basis2;
+    },
+  });
+  const attributes = new Map<string, string>();
+  return {
+    dataset: { tabgroupBand: id },
+    style,
+    attributes,
+    listeners: new Map(),
+    setAttribute: (name: string, value: string) => void attributes.set(name, value),
+    getAttribute: (name: string) => attributes.get(name) ?? null,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    getBoundingClientRect: () => ({ left: 40, top, width: 1300, height, right: 1340, bottom: top + height }),
+    closest: () => null,
+    setPointerCapture: () => {},
+    releasePointerCapture: () => {},
+  };
+}
+
+function fakeBar(rect: Record<string, number>, gap: string): FakeNode {
+  const attributes = new Map<string, string>();
+  const bar: FakeNode = {
+    dataset: { tabgroupSplit: "row", tabgroupGap: gap },
+    style: {},
+    attributes,
+    listeners: new Map(),
+    setAttribute: (name: string, value: string) => void attributes.set(name, value),
+    getAttribute: (name: string) => attributes.get(name) ?? null,
+    addEventListener: (type: string, listener: (event: never) => void) => void bar.listeners.set(type, listener),
+    removeEventListener: (type: string) => void bar.listeners.delete(type),
+    getBoundingClientRect: () => rect,
+    closest: (selector: string) => (selector === "[data-tabgroup-split]" ? bar : selector === ".cp-tabgroup-host" ? {} : null),
+    setPointerCapture: () => {},
+    releasePointerCapture: () => {},
+  };
+  return bar;
+}
+
+test("dragging the bar repaints its pair while the pointer travels, moves nothing else, and commits once on release", () => {
+  const { arrangement, windows } = horizontalFixture();
+  const listeners = new Map<string, (event: never) => void>();
+  const container = {
+    innerHTML: "",
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    addEventListener: (type: string, listener: (event: never) => void) => void listeners.set(type, listener),
+  };
+  const persisted: Array<[{ kind: string; gap: number }, number]> = [];
+  const state = {
+    ...createWorkspaceState({ tenant_id: "tenant-1", project_id: "project-1", revision: 3 }, "en"),
+    activeMenu: "schedule" as WorkspaceMenuKey,
+  };
+  renderMainWorkspace(container as unknown as HTMLElement, state, {
+    openWindows: windows,
+    tabGroups: arrangement,
+    onTabGroupResize: (split, percent) => persisted.push([split as { kind: string; gap: number }, percent]),
+  });
+
+  // Two bands divided by the bar, plus a third band that the bar may not touch, painted the way the host
+  // paints them: a stacked axis and an inline flex basis. The pair spans 200..806, so the bar at 500..506
+  // sits at exactly 50% of it and a pointer at 560 is 59.41%.
+  const upper = fakeBand("band-1", 200, 300, 50);
+  const lower = fakeBand("band-2", 506, 300, 50);
+  const outside = fakeBand("band-3", 812, 188, 30);
+  const bar = fakeBar({ left: 40, top: 500, width: 1300, height: 6, right: 1340, bottom: 506 }, "0");
+  bar.parentElement = { children: [upper, bar, lower, outside] };
+  const pointer = (y: number) => ({
+    pointerId: 1,
+    button: 0,
+    clientX: 690,
+    clientY: y,
+    target: bar,
+    preventDefault: () => {},
+    stopPropagation: () => {},
+  });
+
+  listeners.get("pointerdown")?.(pointer(503) as never);
+  assert.ok(bar.listeners.has("pointermove"), "the bar takes the drag");
+  // Nothing has been handed to the host yet: the arrangement changes when the pointer is released, not on
+  // every move, which is what keeps a drag from writing the store on each pixel.
+  assert.deepEqual(persisted, [], "a move committed to the host before the release");
+
+  bar.listeners.get("pointermove")?.(pointer(560) as never);
+  const grew = Number.parseFloat(upper.style.flexBasis ?? "0");
+  const shrank = Number.parseFloat(lower.style.flexBasis ?? "0");
+  assert.ok(grew > 50 && shrank < 50, `the pair did not trade space live: ${upper.style.flexBasis} / ${lower.style.flexBasis}`);
+  assert.ok(Math.abs(grew + shrank - 100) < 0.01, `the pair stopped adding up: ${grew + shrank}`);
+  assert.equal(bar.getAttribute("aria-valuenow"), "59", "the bar announces the size it painted");
+  assert.equal(outside.style.flexBasis, "30.00%", "a band outside the pair moved with the bar");
+
+  // The bar's own maximum, not the pointer's: 4000 is far below the area, and 90 is the widest pair the
+  // splitter allows (MAX_TAB_GROUP_SPLIT), which is the same clamp the keyboard End key lands on.
+  bar.listeners.get("pointermove")?.(pointer(4000) as never);
+  assert.equal(Number.parseFloat(upper.style.flexBasis ?? "0"), 90, "the drag ignored the bar's maximum");
+  assert.equal(Number.parseFloat(lower.style.flexBasis ?? "0"), 10, "the clamped side did not take the remainder");
+
+  bar.listeners.get("pointerup")?.(pointer(4000) as never);
+  assert.deepEqual(persisted, [[{ kind: "row", gap: 0 }, 90]], "the released value did not reach the host once");
+  assert.equal(bar.listeners.size, 0, "the drag left its listeners on the bar");
+
+  // Control, so the readings above are the handler and not the fixture: a bar with no band after it has no
+  // pair to divide, and the same dispatch on it must bind nothing and commit nothing.
+  const lone = fakeBar({ left: 40, top: 500, width: 1300, height: 6, right: 1340, bottom: 506 }, "1");
+  lone.parentElement = { children: [upper, lone] };
+  const loneTarget = { ...pointer(560), target: lone };
+  listeners.get("pointerdown")?.(loneTarget as never);
+  assert.equal(lone.listeners.size, 0, "a bar with no second side took a drag anyway");
+  assert.deepEqual(persisted.length, 1, "the lone bar committed a resize");
+});

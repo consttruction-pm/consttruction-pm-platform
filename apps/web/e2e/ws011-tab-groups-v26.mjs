@@ -145,6 +145,7 @@ const planeProbe = `(() => {
   const ids = [...workspace.querySelectorAll("[id]")].map((node) => node.id);
   const repeated = [...new Set(ids.filter((id, index) => ids.indexOf(id) !== index))].sort();
   return {
+    viewport: { w: window.innerWidth, h: window.innerHeight },
     activeMenu: workspace?.dataset.activeMenu ?? null,
     tiledMarker: workspace?.dataset.tabgroups ?? null,
     direction: workspace?.getAttribute("dir") ?? null,
@@ -164,15 +165,25 @@ const planeProbe = `(() => {
       groups: band.querySelectorAll(".cp-tabgroup-pane").length,
       rect: rect(band),
     })),
-    bars: [...document.querySelectorAll(".cp-tabgroup-splitter")].map((bar) => ({
-      kind: bar.dataset.tabgroupSplit,
-      band: bar.dataset.tabgroupBand ?? null,
-      gap: Number.parseInt(bar.dataset.tabgroupGap ?? "-1", 10),
-      orientation: bar.getAttribute("aria-orientation"),
-      now: Number(bar.getAttribute("aria-valuenow")),
-      label: bar.getAttribute("aria-label"),
-      rect: rect(bar),
-    })),
+    bars: [...document.querySelectorAll(".cp-tabgroup-splitter")].map((bar) => {
+      const box = rect(bar);
+      // A press is a coordinate, not a selector: CDP hands the browser an x/y, and whatever the browser
+      // finds there answers for it. So every bar reading carries whether the bar itself is reachable at its
+      // own centre, which is what separates "the product never repainted" from "the walk pressed elsewhere".
+      const hit = document.elementFromPoint(box.x + Math.round(box.w / 2), box.y + Math.round(box.h / 2));
+      return {
+        kind: bar.dataset.tabgroupSplit,
+        band: bar.dataset.tabgroupBand ?? null,
+        gap: Number.parseInt(bar.dataset.tabgroupGap ?? "-1", 10),
+        orientation: bar.getAttribute("aria-orientation"),
+        now: Number(bar.getAttribute("aria-valuenow")),
+        label: bar.getAttribute("aria-label"),
+        marked: bar.hasAttribute("data-ws011-marked"),
+        rect: box,
+        hitBar: hit ? hit === bar || hit.closest("[data-tabgroup-split]") === bar : false,
+        hitAt: hit ? hit.tagName + "." + String(hit.className || "").trim().split(/\s+/)[0] : null,
+      };
+    }),
     panes,
     stageLookup: document.querySelectorAll("#cp-p6-module-stage").length,
     repeatedIds: repeated,
@@ -283,17 +294,25 @@ async function drag(page, from, to, options = {}) {
   // sample taken with the pointer on the destination; the en-route sample rides along as evidence.
   let enRoute = null;
   let atDestination = null;
+  const path = [];
   for (let index = 1; index <= steps; index += 1) {
     const x = Math.round(from.x + ((to.x - from.x) * index) / steps);
     const y = Math.round(from.y + ((to.y - from.y) * index) / steps);
     await page.cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y, button: "left", buttons: 1 });
     await sleep(options.stepDelay ?? 45);
     if (options.probe && index === Math.round(steps * 0.5)) enRoute = await page.evaluate(options.probe);
-    if (options.probe && index === steps) atDestination = await page.evaluate(options.probe);
+    if (options.probe && options.probeEvery && index < steps) path.push(await page.evaluate(options.probe));
+    if (options.probe && index === steps) {
+      atDestination = await page.evaluate(options.probe);
+      if (options.probeEvery) path.push(atDestination);
+    }
   }
   await page.cdp.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: to.x, y: to.y, button: "left", buttons: 0, clickCount: 1 });
   await sleep(options.settle ?? 700);
   if (atDestination && enRoute && atDestination !== enRoute && "drop" in atDestination) atDestination.enRoute = enRoute;
+  // `probeEvery` is for the reads that need a trajectory rather than a point: a bar that repaints only on
+  // release and one that never repaints look identical in a single sample.
+  if (atDestination && path.length) atDestination.path = path;
   return atDestination;
 }
 
@@ -607,10 +626,40 @@ async function main() {
     });
 
     await scenario("09", "the bar between two bands resizes only the pair it divides", async () => {
+      const first = await page.evaluate(planeProbe);
+      const wanted = first.bars.find((bar) => bar.kind === "row");
+      assert(wanted, "no row bar to drag");
+      const gap = wanted.gap;
+      // A press is a coordinate the browser hit-tests, not a selector the app resolves, so the bar has to be
+      // under the point the walk presses. Centring it in the viewport first keeps a folded bar from turning a
+      // product reading into a page-geometry one, and the re-probe is what the drag is aimed by (:1766-1768).
+      await page.evaluate(`(() => {
+        const bar = document.querySelector('.cp-tabgroup-splitter-row[data-tabgroup-gap="${gap}"]');
+        bar?.scrollIntoView({ block: "center", inline: "center" });
+      })()`);
+      await sleep(300);
       const before = await page.evaluate(planeProbe);
-      const row = before.bars.find((bar) => bar.kind === "row");
-      assert(row, "no row bar to drag");
-      const gap = row.gap;
+      const row = before.bars.find((bar) => bar.kind === "row" && bar.gap === gap);
+      assert(row, "the row bar lost its gap across the scroll");
+      // Three readings decide where a red belongs. `hitBar`/`hitAt` say whether a press can reach the bar at
+      // its own centre at all. The counter says whether the browser kept delivering the drag to the node the
+      // product listens on - the bar itself, after the capture at workspace-view.ts:991 and :996. And
+      // `marked` says whether that node survived: a re-render that replaces it mid-drag takes its listeners
+      // with it, which would stop the repaint without the product being wrong about the pair.
+      const armed = await page.evaluate(`(() => {
+        const bar = document.querySelector('.cp-tabgroup-splitter-row[data-tabgroup-gap="${gap}"]');
+        if (!bar) return false;
+        bar.setAttribute("data-ws011-marked", "1");
+        window.__ws011Moves = { all: 0, onBar: 0 };
+        document.addEventListener("pointermove", (event) => {
+          const counter = window.__ws011Moves;
+          if (!counter) return;
+          counter.all += 1;
+          if (event.target === bar) counter.onBar += 1;
+        }, true);
+        return true;
+      })()`);
+      assert(armed, "the row bar vanished before the drag could be armed");
       // :1766-1768 — the bar moves the two regions it sits between. A neighbour bar that shares one of those
       // regions legitimately re-reads its own pair, so the proof is painted sizes: everything outside the
       // pair untouched, the pair's combined share kept, and the whole area still 100.
@@ -626,9 +675,23 @@ async function main() {
         page,
         { x: row.rect.x + Math.round(row.rect.w / 2), y: row.rect.y + Math.round(row.rect.h / 2) },
         { x: row.rect.x + Math.round(row.rect.w / 2), y: row.rect.y + 90 },
-        { steps: 10, settle: 800, probe: planeProbe },
+        { steps: 10, settle: 800, probe: planeProbe, probeEvery: true },
       );
-      assert(mid && mid.bands[gap].share > before.bands[gap].share, "the bar did not repaint while the pointer moved");
+      const instrument = await page.evaluate(`(() => {
+        const reading = {
+          moves: window.__ws011Moves ?? null,
+          marked: Boolean(document.querySelector('.cp-tabgroup-splitter-row[data-tabgroup-gap="${gap}"]')?.hasAttribute("data-ws011-marked")),
+        };
+        delete window.__ws011Moves;
+        return reading;
+      })()`);
+      const grew = (mid?.bands[gap]?.share ?? Number.NaN) - (before.bands[gap]?.share ?? Number.NaN);
+      const diagnosis = `grew=${grew} press=${row.rect.x + Math.round(row.rect.w / 2)},${row.rect.y + Math.round(row.rect.h / 2)}`
+        + ` barRect=${JSON.stringify(row.rect)} hitBar=${row.hitBar} hitAt=${row.hitAt}`
+        + ` viewport=${JSON.stringify(before.viewport)} delivered=${JSON.stringify(instrument.moves)}`
+        + ` barSurvived=${instrument.marked} steps=${JSON.stringify((mid?.path ?? []).map((step) => step.bands[gap]?.share))}`
+        + ` bandShares=${JSON.stringify(before.bands.map((band) => `${band.id}:${band.share}`))}`;
+      assert(Number.isFinite(grew) && grew > 0, `the bar did not repaint while the pointer moved (${diagnosis})`);
       const state = await page.evaluate(planeProbe);
       const movedBar = state.bars.find((bar) => bar.kind === "row" && bar.gap === gap);
       assert(movedBar, "the bar vanished after the drag");
@@ -646,7 +709,16 @@ async function main() {
       assert(Math.abs((state.bands[gap].share - before.bands[gap].share) + (before.bands[gap + 1].share - state.bands[gap + 1].share)) < 0.5,
         "the two sides of the pair did not trade space");
       await capture(page, "09-splitter-resized");
-      return { before: row.now, after: movedBar.now, bands: state.bands.map((band) => band.share), pair: pairOf(state) };
+      return {
+        before: row.now,
+        after: movedBar.now,
+        bands: state.bands.map((band) => band.share),
+        pair: pairOf(state),
+        // The walk carries what the instrument measured, so a green here is a recorded reading and a red is
+        // a diagnosis rather than a bare message.
+        repaint: { grew, hitBar: row.hitBar, delivered: instrument.moves, barSurvived: instrument.marked },
+        steps: (mid?.path ?? []).map((step) => step.bands[gap]?.share),
+      };
     });
 
     await scenario("10", "the keyboard steps the same bar, and the store keeps the size", async () => {
