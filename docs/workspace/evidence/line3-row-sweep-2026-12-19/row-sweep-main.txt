@@ -1,0 +1,151 @@
+ROW SWEEP on origin/main
+================================================================================================
+
+[REF-001] Projects register Source Project field (Help p.24 of 61)
+ok  contract docstring                 apps/web/src/scenario-api.ts:213 -> * One register row's Source Project answer (Help G57535-02 p.24, “The syst
+ok  batch read method                  apps/web/src/scenario-api.ts:750 -> async getSourceLinks(
+ok  route asked                        apps/web/src/scenario-api.ts:761 -> `/api/scenario/source-links?projects=${encodeURIComponent(ids.join(","))}`
+ok  prefetch header                    apps/web/src/main.ts:473 -> * The Projects register's Source Project column (Help v26 p.24, SC-13).
+ok  view handover                      apps/web/src/main.ts:6352 -> scenarioSourceLink: (projectId) => scenarioSourceLinks.get(projectId),
+ok  register header cell               apps/web/src/workspace-view.ts:4177 -> <thead><tr><th>${escapeHtml(uiText(locale, "Project ID", "شناسه پروژه"))}<
+ok  view option type                   apps/web/src/workspace-view.ts:3260 -> scenarioSourceLink?: (projectId: string) => ScenarioSourceLink | undefined
+ok  client test                        apps/web/src/workspace-view.test.ts:4083 -> test("the register paints the Source Project field as a read-only label", 
+ok  no-editor control                  apps/web/src/workspace-view.test.ts:4110 -> assert.doesNotMatch(cellHtml, /<input|<select|<button|<textarea|contentedi
+    painted cell marker                            hits=2  pattern=data-project-source-link
+        apps/web/src/workspace-view.ts:4121:      ? `<code data-project-source-link="${escapeAttribute(projectId)}">${escapeHtml(link.source_project
+        apps/web/src/workspace-view.ts:4122:      : `<span data-project-source-link-empty="${escapeAttribute(projectId)}">—</span>`;
+    no Available Options in the register           hits=0  pattern=Available Options
+    no Available Options in the register control   control=1 (Selected Options)
+
+[REF-002] Contributor module access (Help p.24 of 61, note)
+ok  module catalogue                   src/construction_pm/security_privileges.py:1036 -> MODULES: tuple[ModuleDefinition, ...] = (
+ok  module 1                           src/construction_pm/security_privileges.py:1038 -> "engineering",
+ok  module 2                           src/construction_pm/security_privileges.py:1046 -> "enterprise",
+ok  keys derived                       src/construction_pm/security_privileges.py:1055 -> MODULE_KEYS: tuple[str, ...] = tuple(module.key for module in MODULES)
+ok  storage table                      src/construction_pm/security_profiles.py:464 -> CREATE TABLE IF NOT EXISTS user_module_access (
+ok  resolver                           src/construction_pm/security_profiles.py:1755 -> def effective_module_access(self, target: TargetUser) -> Mapping[str, bool
+ok  gate code                          src/construction_pm/privilege_gates.py:110 -> MODULE_DENIED = "MODULE_ACCESS_DENIED"
+    boolean grant shape                            hits=8  pattern="granted": |granted: bool|module_key: str
+        src/construction_pm/security_profiles.py:1137:        module_key: str,
+        src/construction_pm/security_profiles.py:1138:        granted: bool,
+        src/construction_pm/security_profiles.py:1587:        module_key: str,
+    no contributor level in the security plane     hits=0  pattern=contributor
+    no contributor level in the security plane control control=17 (module_access)
+    tree hits confined to translation prose        hits=3  pattern=contributor
+        src/construction_pm/knowledge/translations.py:9:API from a human contributor, a CUBI-authored seed or a reviewed import; the
+        src/construction_pm/knowledge/translations.py:355:    """Create or replace one locale record from contributor-supplied content."""
+        src/construction_pm/knowledge/translations.py:398:    # The contributor identity and the origin of the text are part of the
+ok  tree hits confined to translation prose owners all 3 hits confined to the named file(s)
+
+[TOOLS-007] Tools > Visualizer launch (Help Ch.14 pp.3-4 of 31)
+ok  consent token                      src/construction_pm/administration_persistence.py:1007 -> "visualizer_login",
+ok  consent label                      src/construction_pm/administration_persistence.py:1015 -> "visualizer_login": "Visualizer login",
+    server-side traces                             hits=35  pattern=visualizer
+        src/construction_pm/administration_persistence.py:994:#   "Visualizer login: ... before they log into P6 Visualizer."
+        src/construction_pm/administration_persistence.py:1007:    "visualizer_login",
+        src/construction_pm/administration_persistence.py:1015:    "visualizer_login": "Visualizer login",
+    no launch command anywhere                     hits=0  pattern=launch.{0,24}visualizer|visualizer.{0,24}launc
+    no launch command anywhere control             control=31 (id: "tools\.)
+
+[TRK-003] Resource Explorer window (Help Ch.8 p.12 of 31)
+ok  module version                     src/construction_pm/resource_explorer.py:66 -> RESOURCE_EXPLORER_VERSION = "resource-explorer.v1"
+ok  service                            src/construction_pm/resource_explorer.py:538 -> class ResourceExplorerService:
+ok  api facade                         src/construction_pm/resource_explorer.py:1186 -> class ResourceExplorerAPI:
+ok  route guard                        src/construction_pm/http/project_lifecycle_routes.py:5123 -> if self._resource_explorer_api is not None:
+ok  route read                         src/construction_pm/http/project_lifecycle_routes.py:5164 -> payload = self._resource_explorer_api.read(
+ok  composition                        src/construction_pm/http/production_composition.py:1140 -> resource_explorer_api = ResourceExplorerAPI(
+ok  handover                           src/construction_pm/http/production_composition.py:1400 -> resource_explorer_api=resource_explorer_api,
+ok  client read                        apps/web/src/workspace-tracking.ts:796 -> const result = await loadResourceExplorer(transport, context, explorer.que
+ok  client module exists               apps/web/src/resource-explorer.ts:1 -> /**
+    python tests                                   hits=46  pattern=^def test_
+        tests/test_resource_explorer.py:215:def test_resource_view_is_the_default_and_carries_the_project_scope(stores: Stores) -> None:
+        tests/test_resource_explorer.py:255:def test_default_grouping_orders_children_under_their_parent(stores: Stores) -> None:
+        tests/test_resource_explorer.py:276:def test_list_grouping_is_flat_and_keeps_the_requested_sort(stores: Stores) -> None:
+    client tests                                   hits=23  pattern=^test\(
+        apps/web/src/resource-explorer.test.ts:167:test("explorerPath names the documented endpoint and leaves the pane defaults implicit", () => {
+        apps/web/src/resource-explorer.test.ts:173:test("explorerPath sends every Display Options control the Help documents", () => {
+        apps/web/src/resource-explorer.test.ts:198:test("explorerPath encodes filter rows as JSON so a comma value survives", () => {
+
+[WS-011] Tile windows horizontally / vertically (Help Ch.1 p.7 of 93)
+    no tile word in the window menus               hits=0  pattern=tile
+    no tile word in the window menus control       control=124 ("view\.)
+    every tile hit in the product                  hits=31  pattern=tile
+        apps/web/src/enterprise/icons.ts:34:    // A layered project folder: the register is a container, not a generic tile.
+        apps/web/src/enterprise/pages/home.ts:47:  const tiles = el("div", { class: "cubi-hero-grid", attrs: { id: "environments" } });
+        apps/web/src/enterprise/pages/home.ts:48:  tiles.append(
+    no window cascade either                       hits=0  pattern=cascade
+    no window cascade either control               control=32 (command: "dialog\.)
+
+[PUB-001] Project Web Site publisher (Help Ch.15 pp.1-5 of 5)
+ok  Tools menu row                     apps/web/src/workspace-desktop-shell.ts:1806 -> { id: "tools.publish.site", label: { en: "Project Web Site", fa: "وب‌سایت 
+ok  divergence comment                 apps/web/src/workspace-desktop-shell.ts:1800 -> // Project Web Site is the EPPM announcement, because this deployment has 
+ok  not-exposed comment                apps/web/src/workspace-desktop-shell.ts:833 -> // layout snapshots to an EPPM project web site, which this deployment doe
+ok  privilege verb                     src/construction_pm/security_privileges.py:790 -> "project.publish_project_website",
+ok  url validator                      src/construction_pm/application/project_lifecycle.py:251 -> def normalize_project_website_url(value: object) -> str:
+    privilege verb, its only server use            hits=1  pattern=publish_project_website
+        src/construction_pm/security_privileges.py:790:        "project.publish_project_website",
+ok  privilege verb, its only server use owners     all 1 hits confined to the named file(s)
+    scheme-list phrase belongs to ADM-005 only     hits=1  pattern=published scheme|scheme list
+        src/construction_pm/exception_sites.py:61:    Only the three printed rules are enforced here: the scheme list, "paths cannot
+ok  scheme-list phrase belongs to ADM-005 only owners all 1 hits confined to the named file(s)
+    no publisher service, scheme list or delete    hits=0  pattern=publish.{0,24}(web ?site)|(web ?site).{0,24}pu
+    no publisher service, scheme list or delete control control=17 (resource.explorer)
+
+[Help anchors cited by the re-scored cells]
+ok  pages.txt:15626 -> 'Regardless of security privilege settings, users with Contributor module a'
+ok  pages.txt:15642 -> '5.    Click OK. The system responds by displaying the name of the Project '
+
+[cell shape: the six rows the unit rewrites]
+    line 108  REF-001    cell=423 bytes, 8 raw pieces, leads MISSING (GAP; source-i
+    line 109  REF-002    cell=259 bytes, 8 raw pieces, leads MISSING (GAP; source-i
+    line 118  TOOLS-007  cell=275 bytes, 8 raw pieces, leads MISSING (source-inspec
+    line 126  TRK-003    cell=426 bytes, 8 raw pieces, leads MISSING (source-inspec
+    line 127  WS-011     cell=118 bytes, 8 raw pieces, leads MISSING (source-inspec
+    line 129  PUB-001    cell=466 bytes, 8 raw pieces, leads SHELL_ONLY (source-ins
+
+[extra coordinates and counts the re-scored cells cite]
+    src/construction_pm/resource_explorer.py                       lines=1257
+    tests/test_resource_explorer.py                                lines=1057
+    tests/test_resource_explorer_production_composition.py         lines=392
+    apps/web/src/resource-explorer.test.ts                         lines=684
+    apps/web/src/workspace-desktop-shell.ts                        lines=4597
+    apps/web/src/workspace-tracking.ts                             lines=1225
+ok  the two views                      src/construction_pm/resource_explorer.py:69 -> EXPLORER_VIEWS = ("resource", "role")
+ok  time-phased scales                 src/construction_pm/resource_explorer.py:118 -> EXPLORER_SCALES = ("day", "week", "month")
+ok  query contract                     src/construction_pm/http/project_lifecycle_routes.py:5171 -> request=ResourceExplorerRequest.from_query(query),
+ok  grant writer                       src/construction_pm/security_profiles.py:1132 -> def set_module_access(
+ok  boolean grant                      src/construction_pm/security_profiles.py:1138 -> granted: bool,
+ok  gate read                          src/construction_pm/privilege_gates.py:1002 -> stored = service.stored_module_access(target)
+ok  visualizer doc entry               src/construction_pm/p6_code_reference.py:1362 -> id="DOC-PRO-VISUALIZER-V26",
+ok  generated copy                     apps/web/src/scheduling-reference-catalog.generated.ts:1898 -> "id": "DOC-PRO-VISUALIZER-V26",
+ok  ADM-005 copy owns the phrase       src/construction_pm/exception_sites.py:61 -> Only the three printed rules are enforced here: the scheme list, "paths ca
+ok  the painted cell                   apps/web/src/workspace-view.ts:4121 -> ? `<code data-project-source-link="${escapeAttribute(projectId)}">${escape
+ok  bilingual header test              apps/web/src/workspace-view.test.ts:4113 -> test("the Source Project column is named in both register languages", () =
+ok  read-only link type                apps/web/src/scenario-api.ts:222 -> export type ScenarioSourceLink = Readonly<{
+ok  refresh after create               apps/web/src/main.ts:2701 -> void prefetchScenarioSourceLinks(container);
+ok  first view menu id                 apps/web/src/workspace-desktop-shell.ts:1420 -> id: "view.fields",
+ok  a late view menu id                apps/web/src/workspace-desktop-shell.ts:1498 -> id: "view.bottom-details",
+ok  command dispatch                   apps/web/src/workspace-desktop-shell.ts:3198 -> case "dialog.publish-announcement": return "publish-announcement";
+ok  dialog mount                       apps/web/src/workspace-desktop-shell.ts:4177 -> if (dialogName === "publish-announcement") {
+    menu ids in the view/window/tools families     hits=71  pattern=id: "(view|window|tools)\.
+        apps/web/src/workspace-desktop-shell.ts:1420:          id: "view.fields",
+        apps/web/src/workspace-desktop-shell.ts:1425:        { id: "view.filters", label: { en: "Filters…", fa: "فیلترها…" }, command: "dialog.filte
+        apps/web/src/workspace-desktop-shell.ts:1426:        { id: "view.group-sort", label: { en: "Group and Sort…", fa: "گروه‌بندی و ترتیب…" }, co
+    verb never reached by a route, service or client hits=0  pattern=publish_project_website
+    verb never reached by a route, service or client control control=17 (resource.explorer)
+
+[negative controls: the sweep must be able to say no]
+RED control planted wrong line         apps/web/src/workspace-view.ts:5 -> import { resolvePageSetupPrint, resolvePageSetupTimescaleWindow, type Page
+ok  control: planted wrong line reported RED
+    control token that is present                  hits=2  pattern=data-project-source-link
+        apps/web/src/workspace-view.ts:4121:      ? `<code data-project-source-link="${escapeAttribute(projectId)}">${escapeHtml(link.source_project
+        apps/web/src/workspace-view.ts:4122:      : `<span data-project-source-link-empty="${escapeAttribute(projectId)}">—</span>`;
+RED control token that is present                  expected none, got 2
+ok  control: present token refused by the same absence claim
+    control owners of a present token              hits=2  pattern=data-project-source-link
+        apps/web/src/workspace-view.ts:4121:      ? `<code data-project-source-link="${escapeAttribute(projectId)}">${escapeHtml(link.source_project
+        apps/web/src/workspace-view.ts:4122:      : `<span data-project-source-link-empty="${escapeAttribute(projectId)}">—</span>`;
+RED control owners of a present token              hits confined to ['apps/web/src/workspace-view.ts'], expected ['apps/web/src/main.ts']
+ok  control: planted owner file refused by the same confinement claim
+
+SWEEP VERDICT red=0
