@@ -23,18 +23,20 @@ import { startManagedRuntime } from "./preview-e2e.mjs";
 /**
  * Return the URL a harness should drive, booting a managed preview when the environment does not name one.
  *
- * `baseUrl` is whatever the harness resolved from `CUBI_PREVIEW_URL`. When it is empty, the returned
- * `runtime` must be stopped in the harness's `finally` — before any browser teardown, so a hung page cannot
- * keep the preview alive — and `runtime.baseUrl` is the address to use.
+ * `baseUrl` is whatever the harness resolved from `CUBI_PREVIEW_URL`. The returned object always carries
+ * `stop()`, because a harness's `finally` must be one line and must not have to know which path it took: on
+ * the attach path `stop()` does nothing and `runtime` is null, so a developer's own preview survives the run;
+ * on the boot path it tears the booted server down. Call it as the first thing the `finally` does, before any
+ * browser teardown, so a hung page cannot keep the preview alive.
  *
  * @param {string} baseUrl the harness's current target, possibly ""
  * @param {(line: string) => void} [log] the harness's own logger, so boot lines land in the harness log
- * @returns {Promise<{ baseUrl: string, runtime: { stop: () => Promise<unknown>, health: unknown, logFile: string } | null }>}
+ * @returns {Promise<{ baseUrl: string, runtime: { stop: () => Promise<unknown>, health: unknown, logFile: string } | null, stop: () => Promise<void> }>}
  */
 export async function ensurePreview(baseUrl, log = (line) => console.log(line)) {
   if (baseUrl) {
     log(`witness: attaching to the preview at ${baseUrl} (CUBI_PREVIEW_URL is set)`);
-    return { baseUrl, runtime: null };
+    return { baseUrl, runtime: null, stop: async () => {} };
   }
   log("witness: no CUBI_PREVIEW_URL, booting a managed preview on a free port with its own temp database");
   const runtime = await startManagedRuntime();
@@ -44,7 +46,7 @@ export async function ensurePreview(baseUrl, log = (line) => console.log(line)) 
     throw new Error(`WITNESS_BOOT_UNHEALTHY: ${JSON.stringify(runtime.health)} (server log ${runtime.logFile})`);
   }
   log(`witness: preview ready at ${runtime.baseUrl} (log ${runtime.logFile})`);
-  return { baseUrl: runtime.baseUrl, runtime };
+  return { baseUrl: runtime.baseUrl, runtime, stop: () => runtime.stop() };
 }
 
 /**

@@ -17,15 +17,21 @@
  * the tri-state filter, and the refusal of a non-boolean over the real route.
  *
  * Usage:
- *   CUBI_PREVIEW_URL=http://127.0.0.1:4193 node e2e/documents-v26.mjs
+ *   CUBI_TESTED_CODE_SHA=<code commit> node e2e/documents-v26.mjs
+ *
+ *   Boots its own full-stack preview through e2e/witness-boot.mjs (construction_pm.preview on a free
+ *   port, its own temp database) and stops it as the first thing the finally does, because the CI
+ *   witness job builds and serves nothing itself by design. Set CUBI_PREVIEW_URL to attach to a
+ *   preview you already serve; then nothing is booted and nothing is stopped.
  */
 
 import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { Page, launchChrome, waitForHttp, artifactsDir, gitHead } from "./preview-e2e.mjs";
+import { ensurePreview, stampWitnessReport } from "./witness-boot.mjs";
 
-const baseUrl = process.env.CUBI_PREVIEW_URL || "http://127.0.0.1:4193";
+let baseUrl = process.env.CUBI_PREVIEW_URL || "";
 const evidenceDate = process.env.CUBI_EVIDENCE_DATE || "2026-11-12";
 // The commit under test and the commit that stores this report are different
 // facts: the bundle is built from the worktree before the evidence commit exists.
@@ -326,6 +332,10 @@ async function loginAs(page, label) {
 }
 
 async function main() {
+  // CI sets no CUBI_PREVIEW_URL on purpose, so the preview has to come up here or this harness
+  // witnesses nothing at all. When the variable is set, this stays the attach path it always was.
+  const witness = await ensurePreview(baseUrl, log);
+  baseUrl = witness.baseUrl;
   const health = await waitForHttp(`${baseUrl}/preview/health`, 30000);
   if (!(health.status === "ok" || health.status === 200)) throw new Error(`preview health ${health.status}`);
 
@@ -947,7 +957,9 @@ async function main() {
     assert(consoleErrors.length === 0, `console errors: ${JSON.stringify(consoleErrors.slice(0, 3))}`);
     assert(apiFailures.length === 0, `API 5xx responses: ${JSON.stringify(apiFailures.slice(0, 3))}`);
   } finally {
+    if (witness) await witness.stop();
     report.finishedAt = new Date().toISOString();
+    stampWitnessReport(report, scenarios);
     writeFileSync(join(outDir, "documents-v26.json"), JSON.stringify(report, null, 2));
     writeFileSync(join(evidenceDir, "documents-v26.json"), JSON.stringify(report, null, 2));
     page.cdp.close();

@@ -19,9 +19,14 @@
  * the margins and the measured pixels rather than being taken on trust - and the same Apply is run
  * twice to prove the measurement does not feed on its own zoom.
  *
- * Usage (against a preview built from this checkout):
- *   CUBI_PREVIEW_URL=http://127.0.0.1:4216 \
+ * Usage:
  *   CUBI_TESTED_CODE_SHA=<code commit> node e2e/page-setup-v26.mjs
+ *
+ *   Boots its own full-stack preview through e2e/witness-boot.mjs (construction_pm.preview on a free
+ *   port, its own temp database) and stops it as the first thing the finally does, because the CI
+ *   witness job builds and serves nothing itself by design. Set CUBI_PREVIEW_URL to attach to a
+ *   preview you already serve; then nothing is booted and nothing is stopped. The print pass needs a
+ *   real browser, so this harness is witnessed on the hosted runner rather than against a port.
  */
 
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
@@ -31,9 +36,10 @@ import { fileURLToPath } from "node:url";
 import { setTimeout as sleep } from "node:timers/promises";
 import { execFileSync } from "node:child_process";
 import { Page, launchChrome, waitForHttp, artifactsDir, gitHead } from "./preview-e2e.mjs";
+import { ensurePreview, stampWitnessReport } from "./witness-boot.mjs";
 import { pdfSheetTexts, tokenSheetCounts } from "./pdf-text.mjs";
 
-const baseUrl = process.env.CUBI_PREVIEW_URL || "http://127.0.0.1:4216";
+let baseUrl = process.env.CUBI_PREVIEW_URL || "";
 const evidenceDate = process.env.CUBI_EVIDENCE_DATE || "2026-12-13";
 // An abbreviated code commit cannot be compared with the 40-character head the report carries, and a
 // witness whose provenance cannot be checked is not evidence. The id is resolved here, in this
@@ -985,6 +991,10 @@ function expectedFitPercent({ widthMm, heightMm, margins, wide, tall, surface })
 }
 
 async function main() {
+  // CI sets no CUBI_PREVIEW_URL on purpose, so the preview has to come up here or this harness
+  // witnesses nothing at all. When the variable is set, this stays the attach path it always was.
+  const witness = await ensurePreview(baseUrl, log);
+  baseUrl = witness.baseUrl;
   const health = await waitForHttp(`${baseUrl}/preview/health`, 30000);
   if (!(health.status === "ok" || health.status === 200)) throw new Error(`preview health ${health.status}`);
   await verifyServedBundles();
@@ -2256,6 +2266,8 @@ async function main() {
     assert(apiFailures.length === 0, `API 5xx during the run: ${apiFailures.map((item) => item.url).join(", ")}`);
     assert(servedBundles.every((entry) => entry.matchesDisk), "a served bundle did not match this checkout");
   } finally {
+    if (witness) await witness.stop();
+    stampWitnessReport(report, scenarios);
     writeReport();
     log(`\nScenarios: ${report.passed} pass, ${report.failed} fail`);
     log(`bundles ${bundleFingerprint} served ${servedBundles.filter((entry) => entry.matchesDisk).length}/${servedBundles.length}`);

@@ -56,9 +56,30 @@ test("ensurePreview is the only place a converted harness resolves its target", 
   const attached = await ensurePreview("http://127.0.0.1:59999", () => {});
   assert.equal(attached.baseUrl, "http://127.0.0.1:59999");
   assert.equal(attached.runtime, null, "an attached preview must never be stopped by the harness");
+  assert.equal(typeof attached.stop, "function", "the attach path still has to answer the harness's one teardown line");
+  await attached.stop();
 });
 
+/**
+ * Every object ensurePreview can hand back, per exit path. The union of the paths is useless here: the first
+ * CB-50 witness run died in the teardown on `witness.stop is not a function` because only the boot path
+ * forgot `stop`, and a set built from both returns still contained it. A harness's `finally` is one line that
+ * has to work on whichever path it took, so a member the harness touches must exist on every path.
+ */
+const bootPaths = () => {
+  const body = read("witness-boot.mjs").match(/export async function ensurePreview[\s\S]*?\n\}/);
+  assert.ok(body, "ensurePreview not found in witness-boot.mjs");
+  return [...body[0].matchAll(/return \{([^}]*)\}/g)].map(
+    (m) => new Set(m[1].split(",").map((part) => part.trim().split(/[:\s]/)[0]).filter(Boolean)),
+  );
+};
+
 test("every converted harness keeps the four witness edits", () => {
+  const paths = bootPaths();
+  assert.equal(paths.length, 2, "ensurePreview is expected to have exactly the attach and boot exits");
+  for (const [i, keys] of paths.entries()) {
+    assert.ok(keys.has("baseUrl") && keys.has("stop"), `ensurePreview exit path ${i} returns ${[...keys]}, a harness needs baseUrl and stop on every path`);
+  }
   const names = readdirSync(here)
     .filter((file) => file.endsWith(".mjs") && !file.endsWith(".test.mjs") && file !== "witness-boot.mjs")
     .filter((file) => read(file).includes("./witness-boot.mjs"))
@@ -71,6 +92,11 @@ test("every converted harness keeps the four witness edits", () => {
     assert.equal((src.match(/CUBI_PREVIEW_URL \|\| "http/g) || []).length, 0, `${name}: a hard-coded attach target came back`);
     assert.match(src, /const witness = await ensurePreview\(baseUrl(?:, log)?\);/, `${name}: boot`);
     assert.match(src, /baseUrl = witness\.baseUrl;/, `${name}: adopts the booted address`);
+    for (const used of new Set([...src.matchAll(/\bwitness\.([A-Za-z_$][\w$]*)/g)].map((m) => m[1]))) {
+      for (const [i, keys] of paths.entries()) {
+        assert.ok(keys.has(used), `${name}: calls witness.${used}, which ensurePreview exit path ${i} does not return`);
+      }
+    }
     const stopAt = src.indexOf("if (witness) await witness.stop();");
     assert.ok(stopAt >= 0, `${name}: runtime must be stopped`);
     const finAt = src.lastIndexOf("} finally {", stopAt);
