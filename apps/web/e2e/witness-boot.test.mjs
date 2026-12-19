@@ -71,15 +71,19 @@ test("every converted harness keeps the four witness edits", () => {
     assert.equal((src.match(/CUBI_PREVIEW_URL \|\| "http/g) || []).length, 0, `${name}: a hard-coded attach target came back`);
     assert.match(src, /const witness = await ensurePreview\(baseUrl(?:, log)?\);/, `${name}: boot`);
     assert.match(src, /baseUrl = witness\.baseUrl;/, `${name}: adopts the booted address`);
-    const fin = src.match(/\} finally \{\n([\s\S]{0,400})/);
-    assert.ok(fin, `${name}: no finally block`);
-    assert.match(fin[1], /if \(witness\) await witness\.stop\(\);/, `${name}: runtime must be stopped`);
+    const stopAt = src.indexOf("if (witness) await witness.stop();");
+    assert.ok(stopAt >= 0, `${name}: runtime must be stopped`);
+    const finAt = src.lastIndexOf("} finally {", stopAt);
+    assert.ok(finAt >= 0, `${name}: the stop must sit in a finally block, not on the happy path`);
+    // Read the teardown from the stop onward rather than from the file's first `finally`: a harness may
+    // close a browser in an inner finally, and that one has nothing to do with the witness runtime.
+    const fin = src.slice(finAt, finAt + 2000);
     assert.ok(
-      fin[1].indexOf("witness.stop()") < fin[1].indexOf("stampWitnessReport"),
+      fin.indexOf("witness.stop()") < fin.indexOf("stampWitnessReport"),
       `${name}: the runtime is stopped before the report is stamped and written`,
     );
     assert.ok(
-      fin[1].indexOf("stampWitnessReport") < (fin[1].match(/writeFileSync|writeReport\(\)/)?.index ?? Number.MAX_SAFE_INTEGER),
+      fin.indexOf("stampWitnessReport") < (fin.match(/writeFileSync|writeReport\(\)/)?.index ?? Number.MAX_SAFE_INTEGER),
       `${name}: the stamp must precede the write, or the artifact carries no outcome`,
     );
   }
