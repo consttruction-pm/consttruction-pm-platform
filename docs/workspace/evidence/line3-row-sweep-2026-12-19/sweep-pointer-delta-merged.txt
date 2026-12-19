@@ -1,0 +1,19 @@
+readings: docs/workspace/evidence/line3-row-sweep-2026-12-19/sweep-pointer-main-merged.txt 152 lines, docs/workspace/evidence/line3-row-sweep-2026-12-19/sweep-pointer-merged.txt 155 lines
+ok  requirement_rows unchanged at 105  main=105 head=105
+ok  no status cell leads outside the section 1 vocabulary  head=none
+ok  histogram moved only on the two intended rows  delta={'WIRED_READ': 1, 'WIRED_WRITE': 1, 'MISSING': -2}
+ok  one census pointer line per token the six shipped cells write  cells=9 census=9
+ok  no target row holds an unreachable pointer
+ok  the six sweep-dated pointers name the measured main head and resolve on main  6 of six, rows PUB-001,REF-001,REF-002,TOOLS-007,TRK-003,WS-011
+ok  every VERIFIED mention outside the token stays negated  head all_negated=True
+ok  section 2.1 grew by exactly six rows  main=135 head=141
+ok  classifier discriminates: unreachable classes stay populated on this tree  classes={'on main': 61, 'branch commit off main': 63, 'not a commit object': 4, 'absent from this clone': 7} unreachable=74
+ok  PLANTED CONTROL red as required: requirement_rows faked to 104 at the head  predicate=False expected=False
+ok  PLANTED CONTROL red as required: histogram faked to MISSING -1 (one mover missing)  predicate=False expected=False
+ok  PLANTED CONTROL red as required: all_negated flipped to False  predicate=False expected=False
+ok  PLANTED CONTROL red as required: only five dated rows inserted  predicate=False expected=False
+ok  PLANTED CONTROL red as required: one cell-written token missing from the census  predicate=False expected=False
+ok  PLANTED CONTROL red as required: a census that prints nothing for the target rows  predicate=False expected=False
+ok  PLANTED CONTROL red as required: the WS-011 row no longer carries the dated pointer  predicate=False expected=False
+ok  PLANTED CONTROL green as required: control: the unmutated readings still satisfy every predicate  predicate=True expected=True
+DELTA VERDICT red=0
