@@ -343,6 +343,7 @@ def build(root, problems, gitroot=None, entries=None):
     for rel, what, pattern, marker in entries:
         picks = []
         rejects = []
+        att_local = {}
         for p in candidates(root, rel):
             text = p.read_text(encoding="utf-8", errors="replace")
             if not holds(text, marker):
@@ -381,7 +382,7 @@ def build(root, problems, gitroot=None, entries=None):
                                           who, ", ".join(x[0].split("/")[-1] for x in owned[:3])))
                         continue
                     for path, coms in foreign:
-                        attributed.append((p.name, path, coms[0][0][:9], coms[0][1]))
+                        att_local.setdefault(p.name, []).append((path, coms[0][0][:9], coms[0][1]))
                 if not is_ancestor(gitroot, head, "HEAD"):
                     # A head off the shipped chain is only indexable when this bundle proves its bytes landed
                     # intact, and even then only if it sits on a gated branch that proof covers.
@@ -410,6 +411,11 @@ def build(root, problems, gitroot=None, entries=None):
                             "index refuses to choose" % (len(best), rel, ", ".join(x[0].name for x in best)))
             continue
         p, head = best[0]
+        # An attribution line belongs to the record the table actually cites. Every superseded twin also read the
+        # moved file, and printing its line too would claim a row that does not exist - the count in the heading
+        # says "records in this table", so it has to be the winner's moves or nothing.
+        for path, c9, subj in att_local.get(p.name, []):
+            attributed.append((p.name, path, c9, subj))
         if not head and rel in RUN_LOGS:
             head = "(Actions run %s)" % RUN_SHIPPED
         rows.append((str(p.relative_to(pathlib.Path(root) / BUNDLE)).replace("\\", "/"), what, head or "(unread)"))
@@ -723,10 +729,12 @@ def plant_state(bundle, name, head9, gitroot=None, prior9="", prior_full=""):
         f.write_text(t[:m.start(2)] + other.group(1) + t[m.end(2):], encoding="utf-8", newline="")
         return ""
     if name in (OWN_MOVE, MAIN_MOVE):
-        # Both states reuse the same real history: main's later merge moved `apps/web/e2e/witness-boot.mjs`, which
-        # this unit's boot records read, and this unit's own squash moved its harness. The heads are read out of
-        # the landing record rather than hardcoded, so the pair keeps existing after the next squash, and the
-        # commit each state expects is taken from git's own answer, not from a number in this file.
+        # Both states plant at one real head - the gated tip the bundle's landing record names - and differ only in
+        # which measured input moved above it. Main's later merge moved `apps/web/e2e/witness-boot.mjs`, which the
+        # patch selftest read: that pair is the attribution case, and the row has to release with the commit named.
+        # This branch's own docs commits moved the bundle's `scripts/` folder, which the scratch inventory read: that
+        # pair is the conviction case, and the row has to refuse. Nothing is hardcoded: the head comes out of the
+        # landing record, and the commit each state expects is read back from git for the same path the index asks.
         if not gitroot:
             return "the attribution states need the real checkout to ask git who moved each file"
         lrs = sorted((bundle / "logs").glob("landing-squash-*.txt"))
@@ -735,64 +743,72 @@ def plant_state(bundle, name, head9, gitroot=None, prior9="", prior_full=""):
         d0 = lrs[-1].read_text(encoding="utf-8", errors="replace")
         gt = re.search(r"the gated branch tip \.{5,} (\w{9})", d0)
         sq = re.search(r"\n  squash \.{5,} (\w{40})", d0)
-        pm = re.search(r"its single parent \(pre-merge main\) \.{3,} (\w{40})", d0)
-        if not (gt and sq and pm):
-            return "the landing record states no gated tip, squash, or pre-merge main"
+        if not (gt and sq):
+            return "the landing record states no gated tip and squash to plant an attribution case with"
         gated = sh("git", "rev-parse", gt.group(1), cwd=str(gitroot))[1].strip()
         main_sha = sh("git", "rev-parse", "origin/main", cwd=str(gitroot))[1].strip()
         if len(gated) != 40 or len(main_sha) != 40:
             return "git resolved neither the gated tip nor origin/main to a sha"
-        foreign = []
-        for path in MEASURED["harness"]:
-            if not sh("git", "diff", "--name-only", "%s..HEAD" % gated, "--", path, cwd=str(gitroot))[1].strip():
+        rel = "logs/PATCH_SELFTEST" if name == MAIN_MOVE else "logs/SCRATCH_INVENTORY"
+        moves = input_moves(gitroot, gated, rel)
+        if not moves:
+            return ("no measured input of %s moved between the planted head and HEAD, so this tree holds nothing for "
+                    "the attribution rule to judge" % rel)
+        owned, foreign = classify_moves(moves, [(sq.group(1), gated)], main_sha, gitroot)
+        if name == MAIN_MOVE:
+            if owned:
+                return ("the input a patch-selftest head reads moved by this unit's own commit %s, so the copy has no "
+                        "purely main-side attribution case to plant" % owned[0][1][0][0][:9])
+            path, coms = foreign[0]
+            cite = "`patch-selftest-%s.txt` read `%s`, moved by `%s`" % (gated[:9], path.split("/")[-1], coms[0][0][:9])
+        else:
+            if not owned:
+                return ("no measured input of the scratch inventory moved by this unit's own commit, so the "
+                        "conviction case does not exist in this tree")
+            path, coms = owned[0]
+            cite = "changed after that by %s" % coms[0][0][:9]
+        # The donor is the transcript the index itself picks for that prefix before the plant, judged by the same
+        # rules: a name-carried head git knows, the verdict line the entry demands, and a stated head that agrees
+        # with the name. Planting on a superseded twin would test the ancestry rule and report it as attribution.
+        pat = [e[2] for e in ENTRIES if e[0] == rel][0]
+        mk = [e[3] for e in ENTRIES if e[0] == rel][0]
+        donors = []
+        for q in sorted((bundle / "logs").glob("%s*.txt" % PREFIXED[rel])):
+            nh = name_carries_head(q, rel)
+            if not nh or not head_is_a_commit(gitroot, nh):
                 continue
-            coms = [l.split(" ", 1)[0] for l in sh("git", "log", "--format=%H %s", "%s..HEAD" % gated, "--", path,
-                                                   cwd=str(gitroot))[1].splitlines() if l.strip()]
-            out = [c for c in coms if c != sq.group(1) and not is_ancestor(gitroot, c, gated)
-                   and is_ancestor(gitroot, c, main_sha)]
-            if coms and len(out) == len(coms):
-                foreign.append((path, out[0]))
-        if not foreign:
-            return ("no harness input moved between the gated tip and HEAD through a commit that is neither this "
-                    "unit's squash nor on its branch, so the attribution case does not exist in this tree")
-        own = []
-        for path in MEASURED["harness"]:
-            coms = [l.split(" ", 1)[0] for l in sh("git", "log", "--format=%H %s", "%s..HEAD" % pm.group(1), "--",
-                                                   path, cwd=str(gitroot))[1].splitlines() if l.strip()]
-            if sq.group(1) in coms:
-                own.append((path, sq.group(1)))
-        if not own:
-            return "this unit's squash moved no harness input, so the conviction case does not exist in this tree"
-        # Planted on the patch-selftest family rather than on the boot record: that entry is keyed to a literal
-        # file name, so repinning its text would trip the rule that a record's name and its head agree, and the
-        # state would be convicted by the wrong check. A head-keyed prefix can carry a planted head honestly.
-        picks = []
-        for q in sorted((bundle / "logs").glob("patch-selftest-*.txt")):
-            mm = re.search(r"head this record was written at \.+ (\w{40})",
-                           q.read_text(encoding="utf-8", errors="replace"))
-            if mm and head_is_a_commit(gitroot, mm.group(1)):
-                picks.append((q, mm.group(1)))
-        live = [c for c in picks if not any(o is not c and is_ancestor(gitroot, c[1], o[1]) for o in picks)]
+            tq = q.read_text(encoding="utf-8", errors="replace")
+            if not holds(tq, mk):
+                continue
+            mf = re.search(pat, tq) if pat else None
+            if not mf or mf.group(1)[:9] != nh:
+                continue
+            donors.append((q, nh, tq))
+        live = [c for c in donors if not any(o is not c and is_ancestor(gitroot, c[1], o[1]) for o in donors)]
         if len(live) != 1:
-            return "the copy holds %d qualifying patch-selftest records, so there is no live one to replant" % len(live)
-        src, _lh = live[0]
-        d = src.read_text(encoding="utf-8", errors="replace")
-        m = re.search(r"(head this record was written at \.+ )(\w{40})", d)
-        if not m:
-            return "the live patch selftest transcript states no head"
-        if name == MAIN_MOVE:
-            path, c, want = foreign[0][0], foreign[0][1], gated
-        else:
-            path, c, want = own[0][0], own[0][1], pm.group(1)
-        if want[:9] == src.stem.rsplit("-", 1)[-1]:
+            return ("the copy holds %d candidate %s records, so there is no single live one to replant"
+                    % (len(live), PREFIXED[rel]))
+        src, _nh, d = live[0]
+        nname = "%s%s.txt" % (PREFIXED[rel], gated[:9])
+        if src.name == nname:
             return "the live record is already pinned at the planted head, so the state was not planted"
-        nname = "patch-selftest-%s.txt" % want[:9]
-        (bundle / "logs" / nname).write_text(d[:m.start(2)] + want + d[m.end(2):], encoding="utf-8", newline="")
-        if name == MAIN_MOVE:
-            PLANTED["cite"] = "`%s` read `%s`, moved by `%s`" % (nname, path.split("/")[-1], c[:9])
-        else:
-            PLANTED["cite"] = "changed after that by %s" % c[:9]
-        PLANTED["head"] = want[:9]
+        m = re.search(r"(at head )(\w{9})" if name == MAIN_MOVE
+                      else r"(head this record was written at \.+ )(\w{40})", d)
+        if not m:
+            return "the donor record states no head in the shape this index reads"
+        value = gated[:9] if name == MAIN_MOVE else gated
+        new = d[:m.start(2)] + value + d[m.end(2):]
+        if new == d:
+            return "the planted head did not change the donor's text"
+        (bundle / "logs" / nname).write_text(new, encoding="utf-8", newline="")
+        if name != MAIN_MOVE:
+            # The planted head sits on the gated branch, which the donor's head is not descended from, so both would
+            # qualify and the pair would be convicted by the ambiguity rule rather than by the attribution one. A
+            # real re-run at that head replaces the record instead of keeping a twin, so the plant removes the donor.
+            src.unlink()
+        PLANTED["cite"] = cite
+        PLANTED["head"] = gated[:9]
+        PLANTED["file"] = nname
         return ""
     if name.startswith("two records qualify"):
         if not gitroot:
