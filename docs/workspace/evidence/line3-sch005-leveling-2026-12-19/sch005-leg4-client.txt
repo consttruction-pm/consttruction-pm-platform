@@ -1,0 +1,37 @@
+SCH-005 leg: sch005-leg4-client
+head: 9b0298a7faf87083ddf2618ad473c9c7361b6425
+date: 2026-12-19T01:26:34Z
+cwd:  apps/web
+cmd:  node ./node_modules/tsx/dist/cli.mjs --test src/workspace-level-resources.test.ts src/workspace-dialog-open-state.test.ts
+---
+✔ report-groups: a read ends the inline rename, and a failed read keeps the outline (0.8117ms)
+✔ report-batches: a read replaces the register and the last Run's per-member outcome (0.9494ms)
+✔ level-resources: a reopened dialog does not present the previous Level run's log (1.257ms)
+✔ summarize: the roll-up of an earlier run is not the current answer (0.9509ms)
+✔ publish-layouts: the session's written files survive, picks the register dropped do not (0.9646ms)
+✔ select-portfolio: a read rebuilds the answer, and keeps the last one when it fails (1.0321ms)
+✔ CB-37: no read-result rule rewrites the state it was handed (2.0479ms)
+✔ CB-37 mirror: the two report outlines exempt every field the DOM snapshot could revive (12.2052ms)
+✔ CB-37 mirror: main.ts consults the exemption on both sides of the snapshot (0.836ms)
+✔ CB-39 Monitor Thresholds renders Help's five controls and agrees with its reader (1.7979ms)
+✔ CB-39 the original-windows choice renders the pair empty and disabled (0.6998ms)
+✔ CB-39 clicking the monitor window radio moves the date inputs without a submit (27.3539ms)
+✔ CB-39 Monitor Thresholds is host state in main.ts, exempted and reopened like every sibling (0.8951ms)
+✔ the catalogue parses contract-checked and keeps the engine_applied split (6.4594ms)
+✔ the draft opens from the catalogue's stored options, defaults otherwise (0.9428ms)
+✔ the form read keeps server-shaped priority rows and reads the dialog fields (1.0378ms)
+✔ the draft validator states the reasons Run refuses a write (1.2842ms)
+✔ the patch carries exactly the eight dialog controls and no more (0.9097ms)
+✔ a blank numeric control keeps the stored value instead of writing null (0.5453ms)
+✔ Run's settings body merges onto the stored record and preserves CAS revision (0.8393ms)
+✔ the leveling-log document parses into the rows the dialog shows (1.0633ms)
+✔ priority row edits are pure and bounded (1.0308ms)
+ℹ tests 25
+ℹ suites 0
+ℹ pass 25
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2507.6954
+exit=0
