@@ -170,6 +170,10 @@ test("the table carries Help's three columns", () => {
   let draft = createCopyBaselinesDraft(ANSWER);
   draft = toggleCopyBaseline(draft, "BL-1");
   const html = renderCopyBaselinesDialog("en", draft);
+  // The renderer emits the dialog itself, exactly one of it, so a mount that hosts this string cannot
+  // bury the table inside a second, unopened dialog (which the browser paints as an empty box).
+  assert.equal((html.match(/<dialog\b/g) ?? []).length, 1);
+  assert.match(html, /<dialog class="cp-desktop-dialog cp-scenario-dialog cp-copy-baselines-dialog" data-copy-baselines-dialog=""/);
   // corpus 30099 prints the first column as one heading: "Project Name/Baseline Name".
   assert.match(html, /<th scope="col">Project Name \/ Baseline Name<\/th>/);
   assert.match(html, /<th scope="col">Project Baseline<\/th>/);
@@ -178,6 +182,9 @@ test("the table carries Help's three columns", () => {
   // corpus 30100: the marker is read-only, so it is never an actionable control.
   assert.match(html, /data-project-baseline="" disabled checked/);
   assert.match(html, /data-project-baseline="" disabled aria-label/);
+  // The sentence that says where the marker IS edited is reached through a data hook, the same way the
+  // counter and the refusal are: the browser witness reads it there, so it is part of the product's contract.
+  assert.match(html, /<p class="cp-copy-baselines-readonly" data-copy-baselines-readonly="">[^<]*Assign Baselines dialog box/);
   assert.match(html, /data-copy-baseline="BL-1" checked/);
   // BL-3 is unmarked with one mark left under a ceiling of 2, so it is still clickable.
   assert.match(html, /data-copy-baseline="BL-3" /);

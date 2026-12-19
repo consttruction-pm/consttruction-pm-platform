@@ -315,6 +315,13 @@ const copyBaselinesState = `(() => {
     count: (dialog.querySelector("[data-copy-baselines-count]")?.textContent || "").trim(),
     notice: (dialog.querySelector("[data-copy-baselines-notice]")?.textContent || "").trim(),
     readonlyNote: (dialog.querySelector("[data-copy-baselines-readonly]")?.textContent || "").replace(/\\s+/g, " ").trim(),
+    // Painted, not merely present: a dialog nested in an unopened dialog is in the DOM and invisible,
+    // which every text assertion above would happily accept. One hook, a visible box, real rows.
+    hooks: document.querySelectorAll("[data-copy-baselines-dialog]").length,
+    innerDialogs: dialog.querySelectorAll("dialog").length,
+    display: getComputedStyle(dialog).display,
+    box: (() => { const r = dialog.getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height) }; })(),
+    firstRowBox: (() => { const tr = dialog.querySelector("tbody tr"); if (!tr) return null; const r = tr.getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height) }; })(),
   };
 })()`;
 
@@ -1570,6 +1577,12 @@ async function main() {
       await sleep(300);
       const opened = await page.evaluate(copyBaselinesState);
       assert(opened?.open === true, `the dialog is on the page but not open: ${JSON.stringify(opened)}`);
+      // What the operator meets is a painted table, not a DOM node: one dialog hook, no dialog nested
+      // inside it, and a first row with a box the eye can reach.
+      assert(opened.hooks === 1 && opened.innerDialogs === 0,
+        `the Copy Baselines surface is not one dialog: ${JSON.stringify({ hooks: opened.hooks, innerDialogs: opened.innerDialogs })}`);
+      assert(opened.display !== "none" && opened.box?.h > 0 && opened.firstRowBox?.h > 0,
+        `the table is in the DOM but not on the screen: ${JSON.stringify({ display: opened.display, box: opened.box, firstRowBox: opened.firstRowBox })}`);
       // The dialog's definition (corpus 30097-30107) names exactly these three columns and prints the first as one
       // heading: "Project Name/Baseline Name" (corpus 30099) — and no fourth control, because a baseline edit
       // belongs to the Assign Baselines dialog.

@@ -191,7 +191,7 @@ export function renderCopyBaselinesDialog(
   return `<dialog class="cp-desktop-dialog cp-scenario-dialog cp-copy-baselines-dialog" data-copy-baselines-dialog="" aria-labelledby="cp-copy-baselines-heading">
     <h2 id="cp-copy-baselines-heading">${esc(dialogTitle(locale))}</h2>
     <p class="cp-copy-baselines-help">${esc(copyNotice(locale))}</p>
-    <p class="cp-copy-baselines-readonly">${esc(projectBaselineNotice(locale))}</p>
+    <p class="cp-copy-baselines-readonly" data-copy-baselines-readonly="">${esc(projectBaselineNotice(locale))}</p>
     <table class="cp-copy-baselines-grid">
       <thead>${head}</thead>
       <tbody>${body}</tbody>
@@ -223,24 +223,37 @@ export type CopyBaselinesDialogOptions = {
  * The create itself belongs to the caller (`main.ts`'s scenario command), because Help's
  * answer to OK is the reflection: the same notice, the same register refresh and the same
  * refusal sentences the no-baseline path already uses must not be painted twice.
+ *
+ * The renderer returns a whole `<dialog>`, because a string is what the columns can be
+ * asserted against without a browser. So the mount hosts that element rather than wrapping it:
+ * a dialog put inside another dialog is `display: none` until it is itself opened, and the
+ * operator would have met an empty box. The host carries the events (change and click both
+ * bubble, and every repaint replaces the inner nodes) and closes the dialog it hosts.
  */
 export function mountCopyBaselinesDialog(options: CopyBaselinesDialogOptions): void {
-  document
-    .querySelectorAll<HTMLElement>("[data-copy-baselines-dialog]")
-    .forEach((element) => element.remove());
+  dismissCopyBaselinesDialog();
   let draft = createCopyBaselinesDraft(options.answer);
   let notice: string | null = null;
 
-  const dialog = document.createElement("dialog");
-  dialog.className = "cp-desktop-dialog cp-scenario-dialog cp-copy-baselines-dialog";
-  dialog.dataset.copyBaselinesDialog = "";
-  document.body.append(dialog);
+  const host = document.createElement("div");
+  host.dataset.copyBaselinesHost = "";
+  document.body.append(host);
+
+  const dialogOf = (): HTMLDialogElement | null =>
+    host.querySelector<HTMLDialogElement>("dialog");
 
   const paint = (): void => {
-    dialog.innerHTML = renderCopyBaselinesDialog(options.locale, draft, { notice });
+    host.innerHTML = renderCopyBaselinesDialog(options.locale, draft, { notice });
+    const dialog = dialogOf();
+    if (!dialog) return;
+    if (typeof dialog.showModal === "function") {
+      dialog.showModal();
+    } else {
+      dialog.setAttribute("open", "");
+    }
   };
 
-  dialog.addEventListener("change", (event) => {
+  host.addEventListener("change", (event) => {
     const input = event.target as HTMLInputElement | null;
     const baselineId = input?.dataset?.copyBaseline;
     if (!baselineId) return;
@@ -254,13 +267,14 @@ export function mountCopyBaselinesDialog(options: CopyBaselinesDialogOptions): v
     paint();
   });
 
-  dialog.addEventListener("click", (event) => {
+  host.addEventListener("click", (event) => {
     const target = (event as MouseEvent).target as HTMLElement | null;
     const action = target?.dataset?.copyBaselinesAction;
     if (!action) return;
     if (action === "cancel") {
-      if (dialog.open) dialog.close();
-      dialog.remove();
+      const dialog = dialogOf();
+      if (dialog && typeof dialog.close === "function" && dialog.open) dialog.close();
+      host.remove();
       options.onCancel();
       return;
     }
@@ -270,15 +284,17 @@ export function mountCopyBaselinesDialog(options: CopyBaselinesDialogOptions): v
   });
 
   paint();
-  if (typeof dialog.showModal === "function") {
-    dialog.showModal();
-  } else {
-    dialog.setAttribute("open", "");
-  }
 }
 
 /** Close a dialog the caller created, used when the create answers or fails. */
 export function dismissCopyBaselinesDialog(): void {
+  document
+    .querySelectorAll<HTMLElement>("[data-copy-baselines-host]")
+    .forEach((element) => {
+      const dialog = element.querySelector<HTMLDialogElement>("dialog");
+      if (dialog && typeof dialog.close === "function" && dialog.open) dialog.close();
+      element.remove();
+    });
   document
     .querySelectorAll<HTMLElement>("[data-copy-baselines-dialog]")
     .forEach((element) => {
