@@ -1940,12 +1940,19 @@ async function main() {
   }
 
   report.finishedAt = new Date().toISOString();
+  // The CI gate (docs/qa/tools/v26-help-parity-audit/ci-witness-verdict.mjs) certifies an artifact from its
+  // top-level `status` and by recounting the scenario rows, and it refuses a report that omits either: run
+  // 50461446516 printed 17/17 with zero exceptions and still read `problems=[status_absent]`. `result` stays as
+  // the field this harness's own log and the evidence README read; `status` + the counters are the gate's.
+  report.status = report.result;
+  report.passed = scenarios.filter((row) => row && row.status === "pass").length;
+  report.failed = scenarios.filter((row) => !row || row.status !== "pass").length;
   report.pngDigests = pngDigests();
   const reportFile = join(scratch, "witness-report.json");
   writeFileSync(reportFile, JSON.stringify(report, null, 2));
   writeFileSync(join(outDir, "witness-report.json"), JSON.stringify(report, null, 2));
   log(`\nwrote ${reportFile}`);
-  log(`result=${report.result} database=${report.isolation.database} production=${report.isolation.production}`);
+  log(`result=${report.result} status=${report.status} passed=${report.passed} failed=${report.failed} database=${report.isolation.database} production=${report.isolation.production}`);
   // Each capture is listed with the digest of the bytes on disk, so two runs that produced the same
   // PNG for different DOM states are visible in the log instead of only inside the artifact.
   for (const png of report.pngDigests) log(`md5 ${png.md5} ${png.bytes} status-updates-v26/${png.file}`);
