@@ -2155,12 +2155,28 @@ function bindWorkspaceEvents(container: HTMLElement): void {
       secondSide.style.flex = `0 1 ${(pair - share).toFixed(2)}%`;
       tabGroupBar.setAttribute("aria-valuenow", next.toFixed(0));
       event.preventDefault();
+      // The step below re-renders, and a re-render rebuilds every node under the host, so the bar the user is
+      // holding is gone by the time the next arrow arrives. Witness run 50522185773 measured exactly that: the
+      // first ArrowDown moved the pair 50 -> 66 and stored it, and `document.activeElement` came back BODY.
+      // :1766-1768 documents stepping the bar with the keyboard, which is not a thing a user can do once per
+      // click, so the bar is found again by the identity the renderer stamps it with (:4589) and refocused
+      // without scrolling - the same trade refreshProjectRegister (:4485-4509) makes for a field's focus.
+      const splitKind = tabGroupBar.dataset.tabgroupSplit ?? "";
+      const bandForFocus = tabGroupBar.dataset.tabgroupBand;
+      const barHadFocus = typeof document !== "undefined" && document.activeElement === tabGroupBar;
       groupRecord.options.onTabGroupResize?.(
         verticalBar
           ? { kind: "row", gap }
           : { kind: "column", bandId: tabGroupBar.dataset.tabgroupBand ?? "", gap },
         next,
       );
+      if (barHadFocus) {
+        const survivor = container.querySelector<HTMLElement>(
+          `[data-tabgroup-split="${splitKind}"][data-tabgroup-gap="${gap}"]` +
+            (bandForFocus ? `[data-tabgroup-band="${CSS.escape(bandForFocus)}"]` : ""),
+        );
+        survivor?.focus({ preventScroll: true });
+      }
       return;
     }
     const detailsSplitter = keyTarget?.closest?.<HTMLElement>("[data-details-splitter]");
