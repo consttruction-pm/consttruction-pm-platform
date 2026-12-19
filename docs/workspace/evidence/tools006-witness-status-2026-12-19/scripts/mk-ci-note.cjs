@@ -51,7 +51,7 @@ const carry = INPUTS.map((p) => {
 const allSame = INPUTS.every((p) => revParse(WITNESSED, p) === revParse(HEAD, p));
 
 const lines = [
-  `Seven workflow checks on the gated head \`${HEAD}\`: ${runs.length} check runs, ${green} success, ${red} red, ${pend} still running at snapshot time.`,
+  `Checks on the gated head \`${HEAD}\`: ${runs.length} check runs, ${green} success, ${red} red, ${pend} still running at snapshot time.`,
   "",
   "| check | status | conclusion |",
   "|---|---|---|",
@@ -63,7 +63,9 @@ const lines = [
   "|---|---|---|",
   ...stRows,
   "",
-  `Combined status: \`${status.state}\`. The Vercel entry is account rate-limit state, reproduced on other lines' heads, and is not this diff.`,
+  status.state === "success"
+    ? `Combined status: \`success\`, so no side service is red on this head.`
+    : `Combined status: \`${status.state}\`. Each entry above says whether it is this diff or account/service state; a Vercel rate-limit entry in particular is plan state, reproduced on other lines' heads.`,
   "",
   `## Why the CI witness certification carries to this head`,
   "",
@@ -74,7 +76,7 @@ const lines = [
   ...carry,
   "",
   allSame
-    ? "All five inputs are the same blobs, so the certification covers the code the gated head carries. Measured with `git rev-parse <rev>:<path>`, not asserted."
+    ? `All ${INPUTS.length} inputs are the same blobs, so the certification covers the code the gated head carries. Measured with \`git rev-parse <rev>:<path>\`, not asserted.`
     : "A DIFF row above means the certification does not carry and a re-dispatch is owed.",
 ];
 fs.writeFileSync(OUT, lines.join("\n") + "\n");
