@@ -275,17 +275,26 @@ async function drag(page, from, to, options = {}) {
   const steps = options.steps ?? 14;
   await page.cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: from.x, y: from.y, buttons: 0 });
   await page.cdp.send("Input.dispatchMouseEvent", { type: "mousePressed", x: from.x, y: from.y, button: "left", buttons: 1, clickCount: 1 });
-  let mid = null;
+  // Two samples, because two things are claimed: the outline follows the pointer while it travels, and the
+  // outline at the destination is the drop Help describes (:1749-1752, :1759-1761). Sampling only partway is
+  // not a drop reading - `dropTargetForTab` decides on the point under the cursor, and the last third of a
+  // drag to the bottom edge is exactly where the new-band zone begins (model :532-533, TAB_GROUP_EDGE_RATIO),
+  // so a mid-path probe answers for a pane the cursor was crossing on the way. The returned value is the
+  // sample taken with the pointer on the destination; the en-route sample rides along as evidence.
+  let enRoute = null;
+  let atDestination = null;
   for (let index = 1; index <= steps; index += 1) {
     const x = Math.round(from.x + ((to.x - from.x) * index) / steps);
     const y = Math.round(from.y + ((to.y - from.y) * index) / steps);
     await page.cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y, button: "left", buttons: 1 });
     await sleep(options.stepDelay ?? 45);
-    if (index === Math.round(steps * 0.8) && options.probe) mid = await page.evaluate(options.probe);
+    if (options.probe && index === Math.round(steps * 0.5)) enRoute = await page.evaluate(options.probe);
+    if (options.probe && index === steps) atDestination = await page.evaluate(options.probe);
   }
   await page.cdp.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: to.x, y: to.y, button: "left", buttons: 0, clickCount: 1 });
   await sleep(options.settle ?? 700);
-  return mid;
+  if (atDestination && enRoute && atDestination !== enRoute && "drop" in atDestination) atDestination.enRoute = enRoute;
+  return atDestination;
 }
 
 const dropProbe = `(() => {
@@ -674,8 +683,18 @@ async function main() {
     await scenario("11", "the arrangement, its sizes and its active tabs survive a full reload", async () => {
       const before = await page.evaluate(planeProbe);
       assert(before.hostPresent, "nothing was tiled before the reload");
+      const groupsBefore = before.groupCount;
       await page.reload(".cp-tabgroup-host", "reload onto the tiled area");
-      await page.waitForSelector("#cp-activity-grid tbody tr[data-activity-id]", "activity rows after reload");
+      // The window on screen before the reload is whichever one the last gesture activated, and the activity
+      // grid paints only when that is Activities, so the reload wait belongs to the tiling plane itself: the
+      // host back with one surface per stored group and each surface holding its window's stage node.
+      await page.waitFor(
+        `(() => { const host = document.querySelector(".cp-tabgroup-host"); if (!host) return false;` +
+        ` const surfaces = [...host.querySelectorAll(".cp-tabgroup-surface[data-active-menu]")];` +
+        ` return surfaces.length === ${groupsBefore}` +
+        ` && surfaces.every((surface) => surface.querySelector("[data-tabgroup-menu]")); })()`,
+        "the tiled area came back with a body in every group",
+      );
       await sleep(1500);
       const after = await page.evaluate(planeProbe);
       assert(after.hostPresent, "the tiling plane did not come back after the reload");
