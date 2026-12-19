@@ -78,13 +78,10 @@ the SC-36 pre-landing merge f437d2b02. `apps/web/e2e/witness-boot.mjs` (82 lines
   * `apps/web/e2e/project-register-v26.mjs` is the migrated example to imitate (import at line 33).
   * the module's own tests are `apps/web/e2e/witness-boot.test.mjs` — do not touch them.
 
-## Evidence index (generated)
 
-## Evidence index (generated)
 
-## Evidence index (generated)
 
-## Evidence index (generated)
+
 
 ## Evidence index (generated)
 

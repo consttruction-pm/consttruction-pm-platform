@@ -29,6 +29,7 @@ NL = chr(10)
 BUNDLE = "docs/workspace/evidence/sc37-menu-state-ci-boot-2026-12-19"
 SCOPE = "scope.md"
 MARK_A = "<!-- sc37-evidence-index begin (scripts/mk-sc37-index.py) -->"
+HEADING = "## Evidence index (generated)"
 MARK_B = "<!-- sc37-evidence-index end -->"
 
 # (bundle-relative record, what it certifies, how its head is read out of it, a line it must contain)
@@ -292,7 +293,7 @@ def build(root, problems, gitroot=None, entries=None):
     if len(rows) != len(entries):
         problems.append("only %d of %d records resolved" % (len(rows), len(entries)))
         return None
-    lines = ["", "## Evidence index (generated)", "", MARK_A, "",
+    lines = ["", HEADING, "", MARK_A, "",
              "This table is written by `scripts/mk-sc37-index.py`, which reads each record's head out of the",
              "record itself, asks git whether that sha is a commit, and requires the verdict line the writing",
              "instrument printed to be present - so a record that moved, vanished or never finished is a refusal",
@@ -326,9 +327,18 @@ def build(root, problems, gitroot=None, entries=None):
 
 
 def place(text, block):
-    """Put the block where the previous one was, or at the end. Never stack a second copy."""
+    """Put the block where the previous one was, or at the end. Never stack a second copy.
+
+    The heading travels inside the block, so a hand-written one left above the markers would otherwise survive
+    every rewrite forever - scope.md carried four of them before this rule existed. They are removed only when
+    the generated block is already in the file, so a document with no block keeps its own prose untouched.
+    """
     if MARK_A in text and MARK_B in text:
-        return text.split(MARK_A)[0] + block.strip(NL) + text.split(MARK_B)[1], "replaced"
+        # Every copy of the heading above the markers is an orphan of a hand-written section or of an older block
+        # whose heading sat outside the markers; the live one travels inside `block`, so filtering the head region
+        # and appending the block leaves exactly one. A regex anchored at the end would only ever remove the last.
+        head = NL.join(l for l in text.split(MARK_A)[0].split(NL) if l.strip() != HEADING)
+        return head + block.strip(NL) + text.split(MARK_B)[1], "replaced"
     return text.rstrip(NL) + NL + block, "appended"
 
 
@@ -336,6 +346,9 @@ def place(text, block):
 # find it, so the fixture states judge the other rows and `--check` / the shipped write demand all of them. A row
 # added to ENTRIES and forgotten in the bundle is therefore still a refusal outside the selftest.
 SELFTEST_ENTRIES = [e for e in ENTRIES if e[0] != "logs/INDEX_CONTROLS"]
+# What the duplicate-record plant actually planted, so the assertion after the build judges the same pair rather
+# than guessing at file names from today's HEAD.
+PLANTED = {}
 
 
 def run_selftest(root, gitroot):
@@ -363,7 +376,8 @@ def run_selftest(root, gitroot):
             shutil.rmtree(str(dst))
         dst.parent.mkdir(parents=True, exist_ok=True)
         shutil.copytree(str(pathlib.Path(root) / BUNDLE), str(dst))
-        plant = plant_state(dst, name, head9, prior9,
+        PLANTED.pop("pair", None)
+        plant = plant_state(dst, name, head9, str(gitroot), prior9,
                               sh("git", "rev-parse", "HEAD^1", cwd=str(gitroot))[1].strip())
         if plant:
             bad.append("%s -> %s" % (name, plant))
@@ -376,8 +390,9 @@ def run_selftest(root, gitroot):
             # A release is not enough here: the state exists to show *which* of the two twins the index chose, and
             # that the other one was a candidate at all. Deleting the descendant and re-building has to make the
             # ancestor appear, otherwise the "descendant wins" result is just the index having one file to read.
-            desc = "ledger-record-selftest-%s.txt" % head9
-            anc = "ledger-record-selftest-%s.txt" % prior9
+            desc9, anc9 = PLANTED.get("pair") or (head9, prior9)
+            desc = "ledger-record-selftest-%s.txt" % desc9
+            anc = "ledger-record-selftest-%s.txt" % anc9
             if desc not in block:
                 released, _ = False, problems.append("the descendant record is absent from the block")
             elif anc in block:
@@ -411,8 +426,23 @@ def run_selftest(root, gitroot):
         if twice.count(MARK_A) != 1 or twice.count(MARK_B) != 1 or how2 != "replaced":
             bad.append("the block stacks instead of replacing")
             print("BAD a second placement stacks (%d markers)" % twice.count(MARK_A))
+        elif twice.count(HEADING) != 1:
+            bad.append("a replacement leaves %d headings" % twice.count(HEADING))
+            print("BAD a second placement leaves %d headings" % twice.count(HEADING))
         else:
             print("OK  a second placement replaces the block rather than stacking it")
+        # Two hand-written headings above the markers is the shape scope.md actually had; the rule has to remove
+        # them, and a file with no generated block yet must still come out with exactly one heading of its own.
+        stray = "prose\n\n" + HEADING + "\n\n" + HEADING + "\n\n" + once
+        cleaned, how3 = place(stray, block)
+        if how3 != "replaced" or cleaned.count(HEADING) != 1:
+            bad.append("stray headings above the markers survive the rewrite (%d)" % cleaned.count(HEADING))
+            print("BAD stray headings above the markers survive (%d)" % cleaned.count(HEADING))
+        elif place("plain prose with no block\n", block)[0].count(HEADING) != 1:
+            bad.append("the append path invented or lost a heading")
+            print("BAD the append path does not carry exactly one heading")
+        else:
+            print("OK  hand-written headings above the block are removed, and a file with no block gets one")
     n = len(states) + 1
     print("selftest: %d states judged, %d misjudged" % (n, len(bad)))
     if bad:
@@ -422,7 +452,7 @@ def run_selftest(root, gitroot):
     return 0
 
 
-def plant_state(bundle, name, head9, prior9="", prior_full=""):
+def plant_state(bundle, name, head9, gitroot=None, prior9="", prior_full=""):
     """Edit one copied record. Returns a reason when the state could not be planted, because a control that was
     never planted proves nothing when it releases. The head-pinned files are chosen by their exact name: picking
     "the last one in the folder" once planted a superseded transcript and reported a conviction that had nothing to
@@ -489,20 +519,37 @@ def plant_state(bundle, name, head9, prior9="", prior_full=""):
         f.write_text(t[:m.start(2)] + other.group(1) + t[m.end(2):], encoding="utf-8", newline="")
         return ""
     if name.startswith("two records qualify"):
-        src = bundle / "logs" / ("ledger-record-selftest-%s.txt" % head9)
-        if not src.is_file():
-            return "the copy holds no stamped record for head %s to duplicate" % head9
-        if len(prior_full) != 40 or len(prior9) != 9:
+        if not gitroot:
+            return "the duplicate-record state needs the real checkout to ask git about ancestry"
+        picks = []
+        for q in sorted((bundle / "logs").glob("ledger-record-selftest-*.txt")):
+            m = re.search(r"head this record was written at \.+ (\w{40})",
+                          q.read_text(encoding="utf-8", errors="replace"))
+            h = m.group(1) if m else ""
+            if len(h) == 40 and head_is_a_commit(gitroot, h) and is_ancestor(gitroot, h, "HEAD"):
+                picks.append((q, h))
+        # The descendant is the stamped record this index already picks for the prefix, whatever head it pins.
+        # Requiring it to be named after today's HEAD made the state rot on the next commit, because a record is
+        # always written below the commit that carries it - which is the very thing the ancestry rule exists for.
+        live = [c for c in picks if not any(o is not c and is_ancestor(gitroot, c[1], o[1]) for o in picks)]
+        if len(live) != 1:
+            return ("the copy holds %d qualifying stamped records, so there is no single descendant to duplicate"
+                    % len(live))
+        src, desc_head = live[0]
+        anc_full = sh("git", "rev-parse", "%s^1" % desc_head, cwd=str(gitroot))[1].strip()
+        if len(anc_full) != 40:
             return "git gave no usable ancestor head to plant the twin at"
+        desc9 = src.stem.rsplit("-", 1)[-1]
         d = src.read_text(encoding="utf-8", errors="replace")
         m = re.search(r"(head this record was written at \.+ )(\w{40})", d)
         if not m:
             return "the stamped record states no head, so a twin of it would certify nothing"
-        twin = d[:m.start(2)] + prior_full + d[m.end(2):]
+        twin = d[:m.start(2)] + anc_full + d[m.end(2):]
         if twin == d:
             return "the planted twin does not state a different head"
-        (bundle / "logs" / ("ledger-record-selftest-%s.txt" % prior9)).write_text(twin, encoding="utf-8",
-                                                                                 newline="")
+        (bundle / "logs" / ("ledger-record-selftest-%s.txt" % anc_full[:9])).write_text(twin, encoding="utf-8",
+                                                                                        newline="")
+        PLANTED["pair"] = (desc9, anc_full[:9])
         return ""
     if name == "a restored report no longer passing":
         j = bundle / "artifacts" / "superseded-run-50510744604" / "projects-scenario-menu-state-evidence.json"
@@ -543,6 +590,9 @@ def main():
         raise SystemExit("ABORT the scope.md on disk is not the text written")
     if back.count(MARK_A) != 1 or back.count(MARK_B) != 1:
         raise SystemExit("ABORT the markers are not unique, so the next run cannot find its own section")
+    if back.count(HEADING) != 1:
+        raise SystemExit("ABORT the file holds %d copies of the section heading, so a reader cannot tell which"
+                         " block is live" % back.count(HEADING))
     if len(block.splitlines()) > len(back.splitlines()):
         raise SystemExit("ABORT the written file is shorter than the block, so the head was lost")
     print("wrote %s (%s the block, %d records, %d B -> %d B)"
