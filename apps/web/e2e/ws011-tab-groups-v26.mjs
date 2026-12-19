@@ -29,6 +29,7 @@ import {
   artifactsDir,
   gitHead,
   launchChrome,
+  pinWorkspaceLanguage,
   startManagedRuntime,
 } from "./preview-e2e.mjs";
 
@@ -208,15 +209,9 @@ async function loginAs(page, label) {
 }
 
 async function setLanguage(page, locale) {
-  const changed = await page.evaluate(`(() => {
-    const select = document.querySelector("[data-workspace-language]");
-    if (!select) return false;
-    select.value = ${JSON.stringify(locale)};
-    if (select.value !== ${JSON.stringify(locale)}) return false;
-    select.dispatchEvent(new Event("change", { bubbles: true }));
-    return true;
-  })()`);
-  assert(changed, `language selector does not accept ${locale}`);
+  // The shared helper refuses to return until the document really settled on the locale, which is what the
+  // right-to-left scenario needs before it measures edges.
+  await pinWorkspaceLanguage(page, locale);
   await sleep(700);
 }
 
