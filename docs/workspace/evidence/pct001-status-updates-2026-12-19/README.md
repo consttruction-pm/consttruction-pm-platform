@@ -1,9 +1,11 @@
 # PCT-001 — Tools ▸ Approvals ▸ Status Updates (Help v26 Ch. 11 + Ch. 14)
 
 Branch `pct/pct-001-status-updates`, PR [#2574](https://github.com/consttruction-pm/consttruction-pm-platform/pull/2574).
-Witnessed head: `ba4eb3e7fbb9503e00505a773c7291c399ca2fa6` (the report's `gitHead` and
-`testedCodeSha` are both that commit). Register rows were added in `cd434b763`, and the CI
-browser witness re-runs the same harness on that head.
+Witnessed head: `bed8352026a2344ef54009eae927bbcda5d38a77` (the committed report's `gitHead`,
+`testedCodeSha` and the CI judge's `--expect` are all that commit). The product code was
+witnessed on `ba4eb3e7f` in runs 2 and 3; `bed835202` is that same tree plus the report-schema
+line the shared CI gate needs (see "CI witness gate" below), and run 4 on it is the artifact
+recorded here. Register rows were added in `cd434b763` and cite the certified head.
 
 ## What the unit ships
 
@@ -26,15 +28,16 @@ browser witness re-runs the same harness on that head.
 | production wiring | 17/17 `tests/architecture/test_production_runtime_route_wiring.py` |
 | migration / schema-catalog tests | 28 passed (`test_migrations_schema_catalog.py`, `test_schema_catalog_routes.py`) over the merged step list |
 | `npm run build` | clean; `dist/web/src/main.bundle.js` carries `data-su-loading` |
-| browser witness | 17/17 legs, `exceptions=0 consoleErrors=0 apiFailures=0`, `witness_exit=0` |
+| browser witness | 17/17 legs on `bed835202`, `exceptions=0 consoleErrors=0 apiFailures=0`, `witness_exit=0`; the shared gate reads the artifact GREEN (`witness/ci-judge-local.log`) |
 | `build-help-coverage-matrix.mjs --check` | green — 974 Help topics, AUDITED_ROW 219, AREA_REVIEWED 691, OUT_OF_SCOPE 64 |
 | `build-toolbar-parity.mjs --check` | green — 139 Help rows, 139 verdicts |
 | `scan-shortcut-catalogue.mjs --check` | green — 27 shortcut rows match `DESKTOP_SHORTCUTS` |
 | full `py -3 -m pytest -q` | running at the time of this commit; the number is appended below when it closes |
-| full `npm test` (apps/web) | running at the time of this commit; the number is appended below when it closes |
+| full `npm test` (apps/web) | 2718 tests, 0 failures, `npm_test_exit=0` — the script's six blocks report 2654 (`tsx --test src/*.test.ts`), 16 (`preview-server.test.mjs`), 13 (`e2e/harness-selectors.test.mjs`), 18 (`e2e/witness-control.test.mjs`), 3 (`e2e/ram-instrument.test.mjs`), 14 (`e2e/nav-flyout.test.mjs`); the run started on `ba4eb3e7f` and closed on `cd434b763`, so the commits it spans are register rows and evidence only |
 
-Logs for the runs that are recorded here live in `gates/`; the witness transcript lives in
-`witness/`.
+Logs for the runs that are recorded here live in `gates/`; the witness transcript, the report and
+the digest list live in `witness/`, together with `witness/ci-judge-local.log` — the shared
+verdict gate run locally against the committed artifact.
 
 ## Witness
 
@@ -63,7 +66,8 @@ routes — nothing is mocked and no fixture is injected.
 | S16 | the two error envelopes the window parses are the router's own answers |
 
 `witness/witness-report.json` carries the per-leg observations; `witness/png-md5.txt` is the
-digest list for the 28 captures.
+digest list for the 28 captures. Both come from run 4 on `bed835202`, the head the four register
+rows cite; run 3 on `ba4eb3e7f` measured the same product tree with the same counters.
 
 ## Instrument drift found while merging main
 
@@ -77,6 +81,29 @@ panel, so the assertion measured the busy flag. `ba4eb3e7f` reads the settled wi
 the rule itself was already pinned client-side (`apps/web/src/workspace-status-update.test.ts:2277`
 for the enabled paint, `:2435` for the in-flight disabled paint). Run 2 (same code, uncommitted
 driver) and run 3 (`ba4eb3e7f`, committed) both finished 17/17.
+
+## The CI witness gate refused a green run
+
+CI attempt 50461446516 was green in the browser — 17 scenarios, `exceptions=0
+consoleErrors=0 apiFailures=0`, `gitHead == testedCodeSha == cd434b763` — and the shared verdict
+gate still failed the job:
+
+```
+FILE status-updates-v26/witness-report.json verdict=RED status=undefined scenarios=17 pass=17
+  fail=0 gitHead=cd434b763 testedCodeSha=cd434b763 problems=[status_absent]
+VERDICT refused red=1 of 1 reports (fixtures_skipped=0)
+```
+
+`docs/qa/tools/v26-help-parity-audit/ci-witness-verdict.mjs:82` decides a witness from the
+report's top-level `status` and from recounting the scenario rows; this harness spelled the
+verdict `result` (`tools005-summary-periods-v26.mjs` does the same, and no artifact in
+`docs/workspace/evidence` carries a top-level `status` — the field the gate reads is not a
+convention the older harnesses ever followed). The gate is the arbiter for CI, so the harness
+moved to it rather than the gate moving to the harnesses: `bed835202` writes `status` alongside
+`result` and the `passed`/`failed` counters the gate recomputes. Run 4 on that head finished
+17/17, and the same judge against the committed artifact reads
+`verdict=GREEN … VERDICT ok artifacts=1 red=0` (`witness/ci-judge-local.log`); the dispatched
+CI witness on `bed835202` is recorded below when it closes.
 
 ## Coverage register rows
 
@@ -92,7 +119,9 @@ regenerated into `help-coverage-matrix.tsv` and `CUBI_V26_HELP_COVERAGE_MATRIX_2
 
 Every `path:line`, `file::test_name`, route count, and test count in those four rows was
 re-checked against this tree after the merge; two citations had drifted with the merge
-(`workspace-desktop-shell.ts` 1789 → 1785, `main.ts` 4194 → 4152) and were corrected.
+(`workspace-desktop-shell.ts` 1789 → 1785, `main.ts` 4194 → 4152) and were corrected. The head
+each row cites moved from `ba4eb3e7f` to `bed835202` with the certified artifact, so the rows
+name the commit whose witness report is committed here.
 
 ## What is not claimed
 

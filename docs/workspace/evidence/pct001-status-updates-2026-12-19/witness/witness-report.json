@@ -1,9 +1,9 @@
 {
   "contract": "cubi-pct001-status-updates.v1",
-  "baseUrl": "http://127.0.0.1:55361",
-  "gitHead": "ba4eb3e7fbb9503e00505a773c7291c399ca2fa6",
-  "testedCodeSha": "ba4eb3e7fbb9503e00505a773c7291c399ca2fa6",
-  "capturedAt": "2026-12-19T07:28:20.801Z",
+  "baseUrl": "http://127.0.0.1:59477",
+  "gitHead": "bed8352026a2344ef54009eae927bbcda5d38a77",
+  "testedCodeSha": "bed8352026a2344ef54009eae927bbcda5d38a77",
+  "capturedAt": "2026-12-19T07:57:09.233Z",
   "project": "preview-rps-01",
   "health": {
     "activity_count": 560,
@@ -65,7 +65,7 @@
       "turn_surface_composed": false
     },
     "capacity_segment_count": 93,
-    "database": "C:\\Users\\SAAM FF\\AppData\\Local\\Temp\\cubi-preview-e2e-tx8aQd\\preview-e2e.sqlite3",
+    "database": "C:\\Users\\SAAM FF\\AppData\\Local\\Temp\\cubi-preview-e2e-5EYAKE\\preview-e2e.sqlite3",
     "demo_data": true,
     "demo_project_count": 5,
     "mode": "local-full-stack-preview",
@@ -84,7 +84,7 @@
     "web_root": "C:\\Users\\SAAM FF\\Documents\\GitHub\\cubi-util002c\\apps\\web"
   },
   "isolation": {
-    "database": "C:\\Users\\SAAM FF\\AppData\\Local\\Temp\\cubi-preview-e2e-tx8aQd\\preview-e2e.sqlite3",
+    "database": "C:\\Users\\SAAM FF\\AppData\\Local\\Temp\\cubi-preview-e2e-5EYAKE\\preview-e2e.sqlite3",
     "production": false,
     "demo_data": true,
     "read_only": false,
@@ -138,24 +138,24 @@
       }
     },
     "cards": {
-      "PCT-AP-MXU3HF03": {
-        "update_id": "PCT-AP-MXU3HF03",
+      "PCT-AP-MXU4IT07": {
+        "update_id": "PCT-AP-MXU4IT07",
         "project_id": "preview-rps-01",
         "activity_id": "A130",
         "activity_name": "Earthworks",
         "wbs_id": "WBS-RPS-CIVIL",
         "resource_id": "",
         "submitted_user": "preview-planner",
-        "submitted_at": "2026-12-19T07:28:42.358363+00:00",
+        "submitted_at": "2026-12-19T07:57:19.793168+00:00",
         "state": "pending",
         "approval_rule": "any",
         "reviewer_ids": [
           "preview-planner",
-          "pct-peer-MXU3HF03"
+          "pct-peer-MXU4IT07"
         ],
         "required_reviewer_ids": [
           "preview-planner",
-          "pct-peer-MXU3HF03"
+          "pct-peer-MXU4IT07"
         ],
         "changes": [
           {
@@ -187,24 +187,24 @@
         "notify_submitter": false,
         "contract_version": "p6-status-update.v1"
       },
-      "PCT-HD-MXU3HF03": {
-        "update_id": "PCT-HD-MXU3HF03",
+      "PCT-HD-MXU4IT07": {
+        "update_id": "PCT-HD-MXU4IT07",
         "project_id": "preview-rps-01",
         "activity_id": "A140",
         "activity_name": "Piling and foundations",
         "wbs_id": "WBS-RPS-CIVIL",
         "resource_id": "",
         "submitted_user": "preview-planner",
-        "submitted_at": "2026-12-19T07:28:43.097818+00:00",
+        "submitted_at": "2026-12-19T07:57:19.916957+00:00",
         "state": "pending",
         "approval_rule": "all",
         "reviewer_ids": [
           "preview-planner",
-          "pct-peer-MXU3HF03"
+          "pct-peer-MXU4IT07"
         ],
         "required_reviewer_ids": [
           "preview-planner",
-          "pct-peer-MXU3HF03"
+          "pct-peer-MXU4IT07"
         ],
         "changes": [
           {
@@ -227,15 +227,15 @@
         "notify_submitter": false,
         "contract_version": "p6-status-update.v1"
       },
-      "PCT-RJ-MXU3HF03": {
-        "update_id": "PCT-RJ-MXU3HF03",
+      "PCT-RJ-MXU4IT07": {
+        "update_id": "PCT-RJ-MXU4IT07",
         "project_id": "preview-rps-01",
         "activity_id": "A145",
         "activity_name": "Site utilities diversion",
         "wbs_id": "WBS-RPS-CIVIL",
         "resource_id": "",
         "submitted_user": "preview-planner",
-        "submitted_at": "2026-12-19T07:28:43.309214+00:00",
+        "submitted_at": "2026-12-19T07:57:20.116331+00:00",
         "state": "pending",
         "approval_rule": "any",
         "reviewer_ids": [
@@ -274,22 +274,22 @@
         "notify_submitter": false,
         "contract_version": "p6-status-update.v1"
       },
-      "PCT-FR-MXU3HF03": {
-        "update_id": "PCT-FR-MXU3HF03",
+      "PCT-FR-MXU4IT07": {
+        "update_id": "PCT-FR-MXU4IT07",
         "project_id": "preview-rps-01",
         "activity_id": "A150",
         "activity_name": "Structural steel procurement",
         "wbs_id": "WBS-RPS-PROC",
         "resource_id": "",
         "submitted_user": "preview-planner",
-        "submitted_at": "2026-12-19T07:28:43.829242+00:00",
+        "submitted_at": "2026-12-19T07:57:20.256715+00:00",
         "state": "pending",
         "approval_rule": "any",
         "reviewer_ids": [
-          "pct-not-a-reviewer-MXU3HF03"
+          "pct-not-a-reviewer-MXU4IT07"
         ],
         "required_reviewer_ids": [
-          "pct-not-a-reviewer-MXU3HF03"
+          "pct-not-a-reviewer-MXU4IT07"
         ],
         "changes": [
           {
@@ -312,15 +312,15 @@
         "notify_submitter": false,
         "contract_version": "p6-status-update.v1"
       },
-      "PCT-DR-MXU3HF03": {
-        "update_id": "PCT-DR-MXU3HF03",
+      "PCT-DR-MXU4IT07": {
+        "update_id": "PCT-DR-MXU4IT07",
         "project_id": "preview-rps-01",
         "activity_id": "A155",
         "activity_name": "Envelope mock-up approval",
         "wbs_id": "WBS-RPS-ENV",
         "resource_id": "",
         "submitted_user": "preview-planner",
-        "submitted_at": "2026-12-19T07:28:44.349042+00:00",
+        "submitted_at": "2026-12-19T07:57:20.612034+00:00",
         "state": "pending",
         "approval_rule": "any",
         "reviewer_ids": [
@@ -360,7 +360,7 @@
       "id": "S0",
       "name": "Ch. 11 step 1 — Tools > Approvals > Status Updates opens the window Ch. 14 prints",
       "status": "pass",
-      "at": "2026-12-19T07:28:46.873Z",
+      "at": "2026-12-19T07:57:22.290Z",
       "heading": "Status Updates",
       "privilege_line": "Writes require the privilege: project.add_edit_activities_except_relationships",
       "views": [
@@ -425,18 +425,18 @@
         "visible": true
       },
       "painted_cards": [
-        "PCT-DR-MXU3HF03",
-        "PCT-FR-MXU3HF03",
-        "PCT-RJ-MXU3HF03",
-        "PCT-HD-MXU3HF03",
-        "PCT-AP-MXU3HF03"
+        "PCT-DR-MXU4IT07",
+        "PCT-FR-MXU4IT07",
+        "PCT-RJ-MXU4IT07",
+        "PCT-HD-MXU4IT07",
+        "PCT-AP-MXU4IT07"
       ]
     },
     {
       "id": "S1",
       "name": "CUBI's submission surface records a card and applies nothing to the activity",
       "status": "pass",
-      "at": "2026-12-19T07:28:52.830Z",
+      "at": "2026-12-19T07:57:25.426Z",
       "panelBox": {
         "x": 151,
         "y": 563,
@@ -457,7 +457,7 @@
       "id": "S2",
       "name": "Ch. 14's Project List prints the route's own pending/held/rejected counts",
       "status": "pass",
-      "at": "2026-12-19T07:28:56.838Z",
+      "at": "2026-12-19T07:57:26.481Z",
       "route_row": {
         "project_id": "preview-rps-01",
         "project_name": "preview-rps-01",
@@ -505,7 +505,7 @@
       "id": "S3",
       "name": "Ch. 11's Group By re-reads the server: Project, Resource and Review each group differently",
       "status": "pass",
-      "at": "2026-12-19T07:29:14.545Z",
+      "at": "2026-12-19T07:57:30.591Z",
       "project": {
         "keys": [
           "preview-rps-01"
@@ -538,13 +538,13 @@
       "id": "S4",
       "name": "Ch. 14's Search narrows the cards to what the route answers for the same term",
       "status": "pass",
-      "at": "2026-12-19T07:29:17.365Z",
+      "at": "2026-12-19T07:57:32.753Z",
       "term": "A130",
       "painted": [
-        "PCT-AP-MXU3HF03"
+        "PCT-AP-MXU4IT07"
       ],
       "route": [
-        "PCT-AP-MXU3HF03"
+        "PCT-AP-MXU4IT07"
       ],
       "searchBox": {
         "x": 914,
@@ -559,7 +559,7 @@
       "id": "S5",
       "name": "the three views show their own state only, and an empty view says so",
       "status": "pass",
-      "at": "2026-12-19T07:29:19.977Z",
+      "at": "2026-12-19T07:57:35.528Z",
       "held_message": "No Held status updates.",
       "emptyBox": {
         "x": 425,
@@ -574,7 +574,7 @@
       "id": "S6",
       "name": "Ch. 14's button rules — Hold is Pending-only, Remove Hold is Held-only — and the card moves",
       "status": "pass",
-      "at": "2026-12-19T07:29:28.427Z",
+      "at": "2026-12-19T07:57:42.812Z",
       "pending_rules": {
         "approve": {
           "disabled": true,
@@ -682,14 +682,14 @@
       "id": "S7",
       "name": "Ch. 14's Out-of-Date mark: the activity moved after the card was written",
       "status": "pass",
-      "at": "2026-12-19T07:29:30.748Z",
+      "at": "2026-12-19T07:57:44.574Z",
       "activity": "A155",
       "painted_mark": "Out of date: percent_complete",
       "route_drift": [
         "percent_complete"
       ],
       "outdatedBox": {
-        "x": 1119,
+        "x": 1116,
         "y": 409,
         "w": 130,
         "h": 13,
@@ -700,7 +700,7 @@
       "id": "S8",
       "name": "Ch. 11's override procedure — change the New column, Override, then approve the overridden value",
       "status": "pass",
-      "at": "2026-12-19T07:29:42.273Z",
+      "at": "2026-12-19T07:57:50.423Z",
       "panelBox": {
         "x": 151,
         "y": 535,
@@ -715,15 +715,15 @@
         "reason": ""
       },
       "route_details": {
-        "overridden_date": "2026-12-19T07:29:34.235922+00:00",
+        "overridden_date": "2026-12-19T07:57:47.162181+00:00",
         "outdated": false
       },
       "receipt": {
         "counts": "1 · applied: 1 · refused: 0",
         "lines": [
           {
-            "update_id": "PCT-AP-MXU3HF03",
-            "text": "PCT-AP-MXU3HF03: pending"
+            "update_id": "PCT-AP-MXU4IT07",
+            "text": "PCT-AP-MXU4IT07: pending"
           }
         ]
       },
@@ -733,15 +733,15 @@
       "id": "S9",
       "name": "Ch. 14's Approve applies the card's data to the activity — here the overridden value",
       "status": "pass",
-      "at": "2026-12-19T07:29:57.671Z",
+      "at": "2026-12-19T07:57:56.157Z",
       "activity_before": 37.5,
       "activity_after": 70,
       "actual_start_after": "2026-12-05",
       "receipt_line": {
-        "update_id": "PCT-AP-MXU3HF03",
-        "text": "PCT-AP-MXU3HF03: applied"
+        "update_id": "PCT-AP-MXU4IT07",
+        "text": "PCT-AP-MXU4IT07: applied"
       },
-      "applied_date": "2026-12-19T07:29:45.506291+00:00",
+      "applied_date": "2026-12-19T07:57:51.282070+00:00",
       "approved_by": [
         "preview-planner"
       ],
@@ -757,13 +757,13 @@
       "id": "S10",
       "name": "Ch. 11's reviewer rule stays behind the route: a card the session is not assigned to refuses",
       "status": "pass",
-      "at": "2026-12-19T07:30:04.122Z",
+      "at": "2026-12-19T07:58:00.983Z",
       "receipt_counts": "1 · applied: 0 · refused: 1",
       "receipt_line": {
-        "update_id": "PCT-FR-MXU3HF03",
-        "text": "PCT-FR-MXU3HF03: NOT_A_ASSIGNED_REVIEWER (update_id=PCT-FR-MXU3HF03 reviewer_id=preview-planner)"
+        "update_id": "PCT-FR-MXU4IT07",
+        "text": "PCT-FR-MXU4IT07: NOT_A_ASSIGNED_REVIEWER (update_id=PCT-FR-MXU4IT07 reviewer_id=preview-planner)"
       },
-      "painted_reviewers_line": "Any one assigned reviewer can approve ·  · awaiting: pct-not-a-reviewer-MXU3HF03",
+      "painted_reviewers_line": "Any one assigned reviewer can approve ·  · awaiting: pct-not-a-reviewer-MXU4IT07",
       "activity_percent": null,
       "receiptBox": {
         "x": 151,
@@ -777,7 +777,7 @@
       "id": "S11",
       "name": "Ch. 14's Reject dialog stamps a reason against the field and writes nothing",
       "status": "pass",
-      "at": "2026-12-19T07:30:22.563Z",
+      "at": "2026-12-19T07:58:09.822Z",
       "panel_fields": [
         "percent_complete",
         "remaining_duration"
@@ -806,7 +806,7 @@
         "rejection_reason": ""
       },
       "activity_percent": null,
-      "rejected_date": "2026-12-19T07:30:09.483379+00:00",
+      "rejected_date": "2026-12-19T07:58:04.262411+00:00",
       "reasonBox": {
         "x": 434,
         "y": 424,
@@ -819,7 +819,7 @@
       "id": "S12",
       "name": "Ch. 11's discussion procedure: filters, sort, Post, and the router's own empty-note refusal",
       "status": "pass",
-      "at": "2026-12-19T07:30:39.306Z",
+      "at": "2026-12-19T07:58:19.776Z",
       "filters": [
         {
           "value": "all",
@@ -860,7 +860,7 @@
       "id": "S13",
       "name": "Ch. 14's Reviewers and More… cards, and Send Email which claims no delivery",
       "status": "pass",
-      "at": "2026-12-19T07:30:54.650Z",
+      "at": "2026-12-19T07:58:28.727Z",
       "reviewersBox": {
         "x": 151,
         "y": 562,
@@ -900,7 +900,7 @@
       "id": "S14",
       "name": "the same window in Persian, right-to-left: mirrored columns, Persian captions, nothing clipped",
       "status": "pass",
-      "at": "2026-12-19T07:31:08.805Z",
+      "at": "2026-12-19T07:58:41.278Z",
       "direction": {
         "html": "rtl",
         "body": "rtl"
@@ -1032,7 +1032,7 @@
       "id": "S15",
       "name": "a read-only session reads the window and the route refuses its writes",
       "status": "pass",
-      "at": "2026-12-19T07:32:02.319Z",
+      "at": "2026-12-19T07:59:15.683Z",
       "reader_can_read": 4,
       "approve_button": {
         "action": "approve",
@@ -1061,7 +1061,7 @@
       "id": "S16",
       "name": "the two error envelopes the window parses are the router's own answers",
       "status": "pass",
-      "at": "2026-12-19T07:32:33.704Z",
+      "at": "2026-12-19T07:59:17.752Z",
       "unknown": {
         "status": 404,
         "code": "UNKNOWN_UPDATE",
@@ -1087,43 +1087,43 @@
   "screenshots": [
     {
       "file": "S0-window-open.png",
-      "md5": "f0d5195e8bb540838d7a626e872773a4",
-      "bytes": 219817
+      "md5": "2f1a6b8f8095ed22ff0936c2034b8794",
+      "bytes": 219435
     },
     {
       "file": "S1-submit-panel.png",
-      "md5": "83534285463ced240ccacddd30eef4e3",
-      "bytes": 202288
+      "md5": "c106cd3b6ea36e651b1af0dddbc540bc",
+      "bytes": 201700
     },
     {
       "file": "S1-submitted-card.png",
-      "md5": "9462eb40e266c180c81488a10e634019",
-      "bytes": 190395
+      "md5": "259fe6dad702496280868c46cb624539",
+      "bytes": 190060
     },
     {
       "file": "S2-project-list.png",
-      "md5": "41ac86919bb9ef9bf2aea60229ccfdec",
-      "bytes": 219794
+      "md5": "26b46483afdaf8db5cbbb69d197cecd5",
+      "bytes": 219619
     },
     {
       "file": "S3-group-by-project.png",
-      "md5": "41ac86919bb9ef9bf2aea60229ccfdec",
-      "bytes": 219794
+      "md5": "26b46483afdaf8db5cbbb69d197cecd5",
+      "bytes": 219619
     },
     {
       "file": "S3-group-by-resource.png",
-      "md5": "7bb47ad2f2bedf8a3d642d4a51d0de49",
-      "bytes": 219812
+      "md5": "1cf1270d4ef1fe5ddea1f34d58906143",
+      "bytes": 219639
     },
     {
       "file": "S3-group-by-review.png",
-      "md5": "1b2aba9235956bd47089c1698cf25eb4",
-      "bytes": 219950
+      "md5": "072fbb2bb5096f5e6628ad7c4ae10082",
+      "bytes": 219771
     },
     {
       "file": "S4-search-cards.png",
-      "md5": "5e46aed4ec882ab7a7b580f2cab1e898",
-      "bytes": 226093
+      "md5": "ac2b70493f1d217e741777df2a1601e8",
+      "bytes": 225874
     },
     {
       "file": "S5-held-empty.png",
@@ -1132,98 +1132,98 @@
     },
     {
       "file": "S6-pending-hold-ready.png",
-      "md5": "b43ad9cdf0c6f72f7dbfe956fc0b7974",
-      "bytes": 175339
+      "md5": "17022e8da5f20085f8550ba177d2dbd5",
+      "bytes": 175044
     },
     {
       "file": "S6-held-view.png",
-      "md5": "43fa2fb75c8995018fe22b3c78c17288",
-      "bytes": 223657
+      "md5": "88341d440576e42c74dcffc3b55fa06d",
+      "bytes": 223563
     },
     {
       "file": "S7-out-of-date-card.png",
-      "md5": "48cdfe85839cb14a8e88132116432c25",
-      "bytes": 227418
+      "md5": "95e49adb8dbf07183b35e68e63c630c0",
+      "bytes": 227388
     },
     {
       "file": "S8-override-panel.png",
-      "md5": "5190ebc97e92b4210cd563408d705af0",
-      "bytes": 196677
+      "md5": "9cb41f4692ed0ff091276a96038f9037",
+      "bytes": 196502
     },
     {
       "file": "S8-overridden-new-column.png",
-      "md5": "173118919c616cb7d371de9619b2eb6c",
-      "bytes": 185536
+      "md5": "fe47af9538aababa7578cb3c348ff0b6",
+      "bytes": 185087
     },
     {
       "file": "S9-before-approve.png",
-      "md5": "a7155f6de6efd6650e716181eb7e4f21",
-      "bytes": 186011
+      "md5": "143dd81f0b6fa93d510bc5f70a2891da",
+      "bytes": 185573
     },
     {
       "file": "S9-after-approve.png",
-      "md5": "f5eaafd6a2d90b5b9c8d4158d303144d",
-      "bytes": 227265
+      "md5": "3b00c906b0b3fd852cd40db4d7a7058b",
+      "bytes": 226993
     },
     {
       "file": "S10-refused-approval.png",
-      "md5": "800a94bf0b099e0de5f95ea5e2793f9d",
-      "bytes": 222571
+      "md5": "b63fde860c1045769a96cb9768cebf1a",
+      "bytes": 221348
     },
     {
       "file": "S11-reject-panel.png",
-      "md5": "b15d9cac9c1680a22e19d2d2ff2672e4",
-      "bytes": 190952
+      "md5": "21377d83a19af401c8b796cadc1e51e0",
+      "bytes": 189298
     },
     {
       "file": "S11-rejected-view.png",
-      "md5": "56ab92a12782ca03a5a70ca4fd47feed",
-      "bytes": 214562
+      "md5": "ae1a94a77f4a9efa5ee962f504ee49fe",
+      "bytes": 214388
     },
     {
       "file": "S12-discussion-panel.png",
-      "md5": "945b2176583703a453ff6aee5c1274a6",
-      "bytes": 190264
+      "md5": "364a02e3d92666cd1a8f45cc3e1775bb",
+      "bytes": 190131
     },
     {
       "file": "S12-discussion-thread.png",
-      "md5": "d3fa250de4e3266be951a21df2fff286",
-      "bytes": 189649
+      "md5": "3d9d98961edab752c123156408362557",
+      "bytes": 189722
     },
     {
       "file": "S13-reviewers-panel.png",
-      "md5": "ff59e8048c7bd0a83ec69279934f5f4f",
-      "bytes": 202483
+      "md5": "c79f7a06de1462c18a2cba8c98f7b699",
+      "bytes": 202068
     },
     {
       "file": "S13-more-panel.png",
-      "md5": "1d3c09b223283de027ce2963b5bf861e",
-      "bytes": 191555
+      "md5": "fcb381f5e64235a5463f81e87aa6e9d6",
+      "bytes": 191278
     },
     {
       "file": "S13-email-panel.png",
-      "md5": "6a0d93bc599a0c7547047ebf8016738d",
-      "bytes": 194417
+      "md5": "38e923db979f2b4645f0ee702ccdaa30",
+      "bytes": 194272
     },
     {
       "file": "S14-persian-window.png",
-      "md5": "ca858488444c04190ca387f7d1a37d55",
-      "bytes": 191468
+      "md5": "9d9bf8a9b875a9eb10b595d4822b761d",
+      "bytes": 191231
     },
     {
       "file": "S14-persian-reject-panel.png",
-      "md5": "defa218c2cc1dab7991374a61acd8532",
-      "bytes": 158270
+      "md5": "ea804339a56cdeb1cb6eb222ec39def3",
+      "bytes": 157919
     },
     {
       "file": "S15-read-only-window.png",
-      "md5": "64c1c235c1de8e4a2aa41c26fd206312",
-      "bytes": 227817
+      "md5": "307ea7971d956f30af4893ea16a984cd",
+      "bytes": 227786
     },
     {
       "file": "S16-after-refusals.png",
-      "md5": "ae899be4fb1f0afd9861ccb6944a631d",
-      "bytes": 228025
+      "md5": "9e45b747b01906d0518d1e7af917cfea",
+      "bytes": 227999
     }
   ],
   "notes": [
@@ -1237,107 +1237,110 @@
     "refusal": null
   },
   "result": "pass",
-  "finishedAt": "2026-12-19T07:32:33.704Z",
+  "finishedAt": "2026-12-19T07:59:17.752Z",
+  "status": "pass",
+  "passed": 17,
+  "failed": 0,
   "pngDigests": [
     {
       "file": "S0-window-open.png",
-      "md5": "f0d5195e8bb540838d7a626e872773a4",
-      "bytes": 219817
+      "md5": "2f1a6b8f8095ed22ff0936c2034b8794",
+      "bytes": 219435
     },
     {
       "file": "S1-submit-panel.png",
-      "md5": "83534285463ced240ccacddd30eef4e3",
-      "bytes": 202288
+      "md5": "c106cd3b6ea36e651b1af0dddbc540bc",
+      "bytes": 201700
     },
     {
       "file": "S1-submitted-card.png",
-      "md5": "9462eb40e266c180c81488a10e634019",
-      "bytes": 190395
+      "md5": "259fe6dad702496280868c46cb624539",
+      "bytes": 190060
     },
     {
       "file": "S10-refused-approval.png",
-      "md5": "800a94bf0b099e0de5f95ea5e2793f9d",
-      "bytes": 222571
+      "md5": "b63fde860c1045769a96cb9768cebf1a",
+      "bytes": 221348
     },
     {
       "file": "S11-reject-panel.png",
-      "md5": "b15d9cac9c1680a22e19d2d2ff2672e4",
-      "bytes": 190952
+      "md5": "21377d83a19af401c8b796cadc1e51e0",
+      "bytes": 189298
     },
     {
       "file": "S11-rejected-view.png",
-      "md5": "56ab92a12782ca03a5a70ca4fd47feed",
-      "bytes": 214562
+      "md5": "ae1a94a77f4a9efa5ee962f504ee49fe",
+      "bytes": 214388
     },
     {
       "file": "S12-discussion-panel.png",
-      "md5": "945b2176583703a453ff6aee5c1274a6",
-      "bytes": 190264
+      "md5": "364a02e3d92666cd1a8f45cc3e1775bb",
+      "bytes": 190131
     },
     {
       "file": "S12-discussion-thread.png",
-      "md5": "d3fa250de4e3266be951a21df2fff286",
-      "bytes": 189649
+      "md5": "3d9d98961edab752c123156408362557",
+      "bytes": 189722
     },
     {
       "file": "S13-email-panel.png",
-      "md5": "6a0d93bc599a0c7547047ebf8016738d",
-      "bytes": 194417
+      "md5": "38e923db979f2b4645f0ee702ccdaa30",
+      "bytes": 194272
     },
     {
       "file": "S13-more-panel.png",
-      "md5": "1d3c09b223283de027ce2963b5bf861e",
-      "bytes": 191555
+      "md5": "fcb381f5e64235a5463f81e87aa6e9d6",
+      "bytes": 191278
     },
     {
       "file": "S13-reviewers-panel.png",
-      "md5": "ff59e8048c7bd0a83ec69279934f5f4f",
-      "bytes": 202483
+      "md5": "c79f7a06de1462c18a2cba8c98f7b699",
+      "bytes": 202068
     },
     {
       "file": "S14-persian-reject-panel.png",
-      "md5": "defa218c2cc1dab7991374a61acd8532",
-      "bytes": 158270
+      "md5": "ea804339a56cdeb1cb6eb222ec39def3",
+      "bytes": 157919
     },
     {
       "file": "S14-persian-window.png",
-      "md5": "ca858488444c04190ca387f7d1a37d55",
-      "bytes": 191468
+      "md5": "9d9bf8a9b875a9eb10b595d4822b761d",
+      "bytes": 191231
     },
     {
       "file": "S15-read-only-window.png",
-      "md5": "64c1c235c1de8e4a2aa41c26fd206312",
-      "bytes": 227817
+      "md5": "307ea7971d956f30af4893ea16a984cd",
+      "bytes": 227786
     },
     {
       "file": "S16-after-refusals.png",
-      "md5": "ae899be4fb1f0afd9861ccb6944a631d",
-      "bytes": 228025
+      "md5": "9e45b747b01906d0518d1e7af917cfea",
+      "bytes": 227999
     },
     {
       "file": "S2-project-list.png",
-      "md5": "41ac86919bb9ef9bf2aea60229ccfdec",
-      "bytes": 219794
+      "md5": "26b46483afdaf8db5cbbb69d197cecd5",
+      "bytes": 219619
     },
     {
       "file": "S3-group-by-project.png",
-      "md5": "41ac86919bb9ef9bf2aea60229ccfdec",
-      "bytes": 219794
+      "md5": "26b46483afdaf8db5cbbb69d197cecd5",
+      "bytes": 219619
     },
     {
       "file": "S3-group-by-resource.png",
-      "md5": "7bb47ad2f2bedf8a3d642d4a51d0de49",
-      "bytes": 219812
+      "md5": "1cf1270d4ef1fe5ddea1f34d58906143",
+      "bytes": 219639
     },
     {
       "file": "S3-group-by-review.png",
-      "md5": "1b2aba9235956bd47089c1698cf25eb4",
-      "bytes": 219950
+      "md5": "072fbb2bb5096f5e6628ad7c4ae10082",
+      "bytes": 219771
     },
     {
       "file": "S4-search-cards.png",
-      "md5": "5e46aed4ec882ab7a7b580f2cab1e898",
-      "bytes": 226093
+      "md5": "ac2b70493f1d217e741777df2a1601e8",
+      "bytes": 225874
     },
     {
       "file": "S5-held-empty.png",
@@ -1346,38 +1349,38 @@
     },
     {
       "file": "S6-held-view.png",
-      "md5": "43fa2fb75c8995018fe22b3c78c17288",
-      "bytes": 223657
+      "md5": "88341d440576e42c74dcffc3b55fa06d",
+      "bytes": 223563
     },
     {
       "file": "S6-pending-hold-ready.png",
-      "md5": "b43ad9cdf0c6f72f7dbfe956fc0b7974",
-      "bytes": 175339
+      "md5": "17022e8da5f20085f8550ba177d2dbd5",
+      "bytes": 175044
     },
     {
       "file": "S7-out-of-date-card.png",
-      "md5": "48cdfe85839cb14a8e88132116432c25",
-      "bytes": 227418
+      "md5": "95e49adb8dbf07183b35e68e63c630c0",
+      "bytes": 227388
     },
     {
       "file": "S8-overridden-new-column.png",
-      "md5": "173118919c616cb7d371de9619b2eb6c",
-      "bytes": 185536
+      "md5": "fe47af9538aababa7578cb3c348ff0b6",
+      "bytes": 185087
     },
     {
       "file": "S8-override-panel.png",
-      "md5": "5190ebc97e92b4210cd563408d705af0",
-      "bytes": 196677
+      "md5": "9cb41f4692ed0ff091276a96038f9037",
+      "bytes": 196502
     },
     {
       "file": "S9-after-approve.png",
-      "md5": "f5eaafd6a2d90b5b9c8d4158d303144d",
-      "bytes": 227265
+      "md5": "3b00c906b0b3fd852cd40db4d7a7058b",
+      "bytes": 226993
     },
     {
       "file": "S9-before-approve.png",
-      "md5": "a7155f6de6efd6650e716181eb7e4f21",
-      "bytes": 186011
+      "md5": "143dd81f0b6fa93d510bc5f70a2891da",
+      "bytes": 185573
     }
   ]
 }
