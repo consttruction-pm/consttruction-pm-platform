@@ -7524,17 +7524,32 @@ through the same built application and take exactly two `SELECT`s with zero writ
 non-owner through the transport before any statement reaches the database. The mount condition is
 unchanged, so the Postgres gate at `production_composition.py:862-864` governs both doors.
 
-**A placement defect found after the gate, and what it cost.** Row 70 first wrote its two live legs into
-`tests/test_migrations_schema_catalog.py` and the draft said they "run in CI's postgres job". They did
-not, and could not: that job selects the glob `tests/integration/test_postgres_*.py` plus an explicit
-list, and its full 1,918-character command is in @`postgres-job-row70-da1d551c0.log` - a file outside that
-selection is collected by nothing, and `schema_catalog` appears in that log zero times while the step's
-own tally reads `276 passed, 5 warnings in 56.70s`. Two legs that skip locally and are never collected
-remotely are not a live half, they are a sentence. The fix is a move, not a workflow edit: they now live
-in @`tests/integration/test_postgres_schema_catalog_live.py`, the same home
-`test_postgres_top_down_estimation_register_live.py` chose, marked `pytest.mark.skipif` on the DSN at :64
-and :88, with the offline half untouched in `tests/test_migrations_schema_catalog.py` and its now-unused
-imports dropped.
+**A citation defect found after the gate - and the half that pointed the other way.** Row 70 first wrote
+its two live legs into `tests/test_migrations_schema_catalog.py` and the draft said they "run in CI's
+postgres job". That job never collected them: it selects the glob `tests/integration/test_postgres_*.py`
+plus an explicit list, its full 1,918-character command is in @`postgres-job-row70-da1d551c0.log`,
+`schema_catalog` appears in that log zero times, and the step's own tally reads `276 passed, 5 warnings in
+56.70s`. The conclusion the row drew from that - "never collected remotely" - was itself wrong, and the
+matrix legs say so. @`testleg-row70-311-da1d551c0.log` is the `test (3.11)` job on that head: :50 starts a
+service container whose image :51 pulls as `postgres:16`, :289 checks out the merge of da1d551c0 into
+31cd841b8, :401 runs an unscoped `python -m pytest -q` over `testpaths = ["tests"]` (`pyproject.toml:29`),
+and :580 prints `10459 passed, 25 skipped, 5 warnings, 17 subtests passed in 957.94s`. The baseline is
+main's own push run on the same base it merged into: @`testleg-main-31cd841b8-311.log`:564 prints `10426
+passed, 25 skipped` for `31cd841b8` at 02:17:16Z. So the delta is +33 passes with skips flat, and the
+items this row's files add to that unscoped selection are exactly 33 - the 17 of
+`tests/test_migrations_schema_catalog.py` as it then stood (15 offline plus these 2 live legs), 13 in the
+door file, and 3 more in `test_drift_settlement_routes_composition.py`, which went 5 to 8 while the wiring
+file stayed at 17. Two skips would have made the skip count 27. So the legs ran and passed in CI all
+along; the defect was a sentence naming a job that cannot read the file. The fix keeps both readings true:
+the legs now live in @`tests/integration/test_postgres_schema_catalog_live.py`, the same home
+`test_postgres_top_down_estimation_register_live.py` chose, `pytest.mark.skipif` on the DSN declared at
+:44 and reporting its skip at the leg lines :64 and :88, with the offline half untouched in
+`tests/test_migrations_schema_catalog.py` and its now-unused imports dropped. That makes the job the
+register names collect them too, which the tally shows: `276` before the move, `278 passed, 5 warnings in
+91.14s` after it at @`postgres-job-row70-64ef35b63.log`, whose :278 checks out the merge of 64ef35b63 into
+31cd841b8 - the same base as the pre-move run, and the two heads differ only in where these two items
+live, so the +2 is theirs. Neither line carries a skip clause, which is what makes them passes rather than
+collected skips.
 
 **Measured on this tree.** @`gate-row70b-out.txt`: 41 files - the 40 above plus the new integration path -
 406 passed, 10 skipped in 92.34 s, the same totals as the pre-move sweep at @`gate-row70-out-2.txt` (406 /
@@ -7573,13 +7588,16 @@ at 03:27:09Z asking for the exact name (@`catalog-probe-row70-pre-1797650829.jso
 
 **What this does not prove.** The per-relation answer has not been read from production: the door needs
 the same fresh build row 69 documents as blocked, so today `GET /api/deployment/catalog` live is still 404
-and the claim is offline-only. The two live legs are now inside the selection the PostgreSQL job runs, and
-a real boot there must report `manifest_rows == 1` - a boot stamps the map on the last step it applied,
-`migrations.py:3158-3176` - `manifest_last` equal to the registry's head, more relations live than the cap
-of 24, and after a planted `CREATE TABLE` and `ALTER TABLE ADD COLUMN` the pair `unmanifested:
-["cubi_row70_unrecorded"]` beside exactly one `digest_moved` relation with the ledger row count unchanged.
-None of that is a pass until the job's own log says so; the instrument for deciding is the tally line,
-which read `276 passed, 5 warnings in 56.70s` with `schema_catalog` named zero times at
-@`postgres-job-row70-da1d551c0.log`, and must grow by exactly the legs this move added on the head that
-carries it. Finally, the reader answers *which* relation moved, not *why*: `0bf5edcddbf59896` against
-`421eb7f3d904642b` remains the platform owner's call, and this row takes no position on it.
+and the claim is offline-only. What has been witnessed is the real-server half: the two legs report
+`manifest_rows == 1` - a boot stamps the map on the last step it applied, `migrations.py:3158-3176` -
+`manifest_last` equal to the registry's head, more relations live than the cap of 24, and after a planted
+`CREATE TABLE` and `ALTER TABLE ADD COLUMN` the pair `unmanifested: ["cubi_row70_unrecorded"]` beside
+exactly one `digest_moved` relation with the ledger row count unchanged, and both jobs that can run them
+came back green: the matrix legs on the head where they sat in `tests/` (:580 of
+@`testleg-row70-311-da1d551c0.log`, +33 passes over main's run on that base with skips flat at 25) and,
+after the move, the PostgreSQL job (`278 passed`, @`postgres-job-row70-64ef35b63.log`). What those lines
+prove is execution and outcome, not the content of each assertion: a job log prints a tally, so the
+arithmetic above is what ties the +2 to these two bodies, and the bodies themselves stay readable at
+@`tests/integration/test_postgres_schema_catalog_live.py:64-123`. Finally, the reader answers *which*
+relation moved, not *why*: `0bf5edcddbf59896` against `421eb7f3d904642b` remains the platform owner's
+call, and this row takes no position on it.
