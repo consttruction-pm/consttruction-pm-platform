@@ -1,0 +1,936 @@
+"""CUBI-owned engineering terminology across the ten assistant languages.
+
+One table serves both halves of the intelligence layer: the knowledge engine
+publishes it as versioned ``term`` records, and the language engine indexes it to
+recognise engineering vocabulary in user text. It is deliberately not a second
+glossary beside ``knowledge.glossary`` — that module maps product UI vocabulary
+to the official English source terms for documentation retrieval, while this
+table carries the *domain concept* (definition, abbreviations, the canonical
+calculator, and the catalogue records it relates to).
+
+Languages: Persian, English, Arabic, Turkish, French, German, Spanish, Russian,
+Chinese, Hindi. A concept lists the spellings its users actually type, including
+the English loanword where that is the professional usage. No entry is a machine
+translation of a sentence, so nothing here depends on a remote service.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Final, Mapping, Sequence
+
+from .contracts import (
+    INTELLIGENCE_VERSION,
+    IntelligenceError,
+    canonical_digest,
+    fold_term,
+)
+
+LANGUAGES: Final[tuple[str, ...]] = (
+    "fa",
+    "en",
+    "ar",
+    "tr",
+    "fr",
+    "de",
+    "es",
+    "ru",
+    "zh",
+    "hi",
+)
+
+CONCEPTS_VERSION: Final[int] = INTELLIGENCE_VERSION
+
+
+@dataclass(frozen=True)
+class EngineeringConcept:
+    concept_id: str
+    domain: str
+    canonical_en: str
+    definition: str
+    abbreviations: tuple[str, ...] = ()
+    by_language: Mapping[str, tuple[str, ...]] = ()  # type: ignore[assignment]
+    related_records: tuple[str, ...] = ()
+    calculator: str | None = None
+
+    def validate(self) -> None:
+        if not self.concept_id.strip():
+            raise IntelligenceError("INTELLIGENCE_CONCEPT_ID_REQUIRED")
+        if not self.definition.strip():
+            raise IntelligenceError("INTELLIGENCE_CONCEPT_DEFINITION_REQUIRED")
+        missing = [language for language in LANGUAGES if not (self.by_language or {}).get(language)]
+        if missing:
+            raise IntelligenceError("INTELLIGENCE_CONCEPT_LANGUAGE_GAP")
+
+    def as_dict(self) -> dict[str, object]:
+        return {
+            "concept_id": self.concept_id,
+            "domain": self.domain,
+            "canonical_en": self.canonical_en,
+            "definition": self.definition,
+            "abbreviations": list(self.abbreviations),
+            "languages": dict(self.by_language or {}),
+            "related_records": list(self.related_records),
+            "calculator": self.calculator,
+            "version": CONCEPTS_VERSION,
+        }
+
+
+def _concept(
+    concept_id: str,
+    domain: str,
+    canonical_en: str,
+    definition: str,
+    fa: tuple[str, ...],
+    ar: tuple[str, ...],
+    tr: tuple[str, ...],
+    fr: tuple[str, ...],
+    de: tuple[str, ...],
+    es: tuple[str, ...],
+    ru: tuple[str, ...],
+    zh: tuple[str, ...],
+    hi: tuple[str, ...],
+    *,
+    en: tuple[str, ...] = (),
+    abbreviations: tuple[str, ...] = (),
+    related_records: tuple[str, ...] = (),
+    calculator: str | None = None,
+) -> EngineeringConcept:
+    return EngineeringConcept(
+        concept_id=concept_id,
+        domain=domain,
+        canonical_en=canonical_en,
+        definition=definition,
+        abbreviations=abbreviations,
+        by_language={
+            "en": tuple(en) or (canonical_en.lower(),),
+            "fa": fa,
+            "ar": ar,
+            "tr": tr,
+            "fr": fr,
+            "de": de,
+            "es": es,
+            "ru": ru,
+            "zh": zh,
+            "hi": hi,
+        },
+        related_records=related_records,
+        calculator=calculator,
+    )
+
+
+ENGINEERING_CONCEPTS: Final[tuple[EngineeringConcept, ...]] = (
+    _concept(
+        "project",
+        "general",
+        "project",
+        "A bounded set of activities organised under one WBS root, calendars and data date.",
+        ("پروژه", "پروژه‌ها"),
+        ("مشروع", "مشروع"),
+        ("proje",),
+        ("projet",),
+        ("projekt",),
+        ("proyecto",),
+        ("проект",),
+        ("项目",),
+        ("परियोजना",),
+        en=("project", "projects"),
+        related_records=("term/eps", "term/wbs"),
+    ),
+    _concept(
+        "eps",
+        "structure",
+        "enterprise project structure",
+        "The organisation-level tree that groups projects; CUBI stores it above the WBS.",
+        ("ساختار سازمانی پروژه",),
+        ("هيكل المشاريع المؤسسية",),
+        ("kurumsal proje yapısı",),
+        ("structure du portefeuille",),
+        ("unternehmensprojektstruktur",),
+        ("estructura organizativa",),
+        ("корпоративная структура",),
+        ("企业项目结构",),
+        ("उद्यम परियोजना संरचना",),
+        abbreviations=("EPS",),
+        related_records=("term/project",),
+    ),
+    _concept(
+        "wbs",
+        "structure",
+        "work breakdown structure",
+        "The hierarchical decomposition of project scope into WBS elements; activities attach to them.",
+        ("ساختار شکست کار", "WBS"),
+        ("هيكل تجزئة العمل",),
+        ("iş kırılım yapısı",),
+        ("découpage du travail",),
+        ("projektstrukturplan",),
+        ("estructura de descomposición del trabajo",),
+        ("иерархическая структура работ",),
+        ("工作分解结构",),
+        ("कार्य विघटन संरचना",),
+        abbreviations=("WBS",),
+        related_records=("term/activity", "fact/relationship_type"),
+    ),
+    _concept(
+        "activity",
+        "structure",
+        "activity",
+        "The scheduled unit of work with a duration, calendar, relationships and costs.",
+        ("فعالیت", "فعالیت‌ها", "کار"),
+        ("نشاط", "أنشطة"),
+        ("aktivite", "faaliyet", "etkinlik"),
+        ("activité",),
+        ("vorgang", "aktivität"),
+        ("actividad",),
+        ("операция", "мероприятие"),
+        ("活动", "作业"),
+        ("गतिविधि", "कार्य"),
+        en=("activity", "activities"),
+        related_records=("fact/activity_type", "fact/activity_status", "term/wbs"),
+    ),
+    _concept(
+        "milestone",
+        "structure",
+        "milestone",
+        "A zero-duration event marking a decision point or a finished deliverable.",
+        ("نقطهٔ عطف", "مایل‌ستون"),
+        ("معلم", "نقطة عبور"),
+        ("kilometre taşı",),
+        ("jalon",),
+        ("meilenstein",),
+        ("hito",),
+        ("веха",),
+        ("里程碑",),
+        ("मील का पत्थर",),
+        related_records=("fact/activity_type",),
+    ),
+    _concept(
+        "relationship",
+        "schedule",
+        "relationship",
+        "A logic link between two activities with a type and a lag: FS, SS, FF or SF.",
+        ("رابطه", "روابط", "لینک"),
+        ("علاقة", "روابط"),
+        ("ilişki", "bağ"),
+        ("relation", "liaison"),
+        ("abhängigkeit", "beziehung"),
+        ("relación",),
+        ("связь", "зависимость"),
+        ("逻辑关系", "关系"),
+        ("संबंध",),
+        en=("relationship", "relationships", "link"),
+        abbreviations=("FS", "SS", "FF", "SF"),
+        related_records=("fact/relationship_type", "schedule-check/NEGATIVE_LAG", "term/predecessor", "term/successor"),
+    ),
+    _concept(
+        "predecessor",
+        "schedule",
+        "predecessor",
+        "The activity whose logic controls the start or finish of the activity that follows it.",
+        ("تقدم", "فعالیت تقدم"),
+        ("نشاط سابق",),
+        ("önceki faaliyet",),
+        ("activité prédécesseur",),
+        ("vorgelagender vorgang",),
+        ("actividad predecesora",),
+        ("предшественник",),
+        ("紧前活动",),
+        ("पूर्ववर्ती गतिविधि",),
+        related_records=("fact/relationship_type", "term/relationship"),
+    ),
+    _concept(
+        "successor",
+        "schedule",
+        "successor",
+        "The activity whose dates depend on the activity that precedes it.",
+        ("جانشین", "فعالیت جانشین"),
+        ("نشاط لاحق",),
+        ("sonraki faaliyet",),
+        ("activité successeur",),
+        ("nachfolgender vorgang",),
+        ("actividad sucesora",),
+        ("преемник",),
+        ("后续活动",),
+        ("उत्तरवर्ती गतिविधि",),
+    ),
+    _concept(
+        "lag",
+        "schedule",
+        "lag",
+        "The offset applied to a relationship, expressed in the relationship's time unit.",
+        ("تأخیر", "lag"),
+        ("تأخير",),
+        ("gecikme",),
+        ("décalage",),
+        ("abstand", "lag"),
+        ("margen", "retraso"),
+        ("запаздывание",),
+        ("延迟",),
+        ("विलंब", "लैग"),
+        related_records=("schedule-check/NEGATIVE_LAG",),
+    ),
+    _concept(
+        "schedule_delay",
+        "schedule",
+        "delay",
+        "An activity finishing after the date it was planned for, asked as \"delay A-100 by "
+        "two weeks\". A lag is the offset inside a relationship; a delay belongs to an activity.",
+        # Nouns only. An inflected verb written here would enter the term index and
+        # take the word away from the verb repair that routes a request to an action.
+        # "Verzug" is the word a German progress report uses for a slipped activity.
+        ("تأخیر", "تاخیر", "عقب", "دیروقت"),
+        ("تأخير", "تأجيل", "إرجاء"),
+        ("gecikme", "erteleme"),
+        ("retard", "retardement"),
+        ("verzögerung", "verschiebung", "verzug", "terminverzug"),
+        ("retraso", "demora"),
+        ("задержка", "перенос"),
+        ("延期", "推迟", "延后"),
+        ("देरी", "विलंब", "स्थगन"),
+        en=("delay", "postpone"),
+        related_records=("term/lag", "term/float_total", "term/progress"),
+    ),
+    _concept(
+        "duration",
+        "schedule",
+        "duration",
+        "The working time an activity consumes, in hours/days/weeks/months by calendar factors.",
+        ("مدت", "مدت زمان"),
+        ("المدة",),
+        ("süre",),
+        ("durée",),
+        ("dauer",),
+        ("duración",),
+        ("длительность",),
+        ("工期", "持续时间"),
+        ("अवधि",),
+        calculator="construction_pm.intelligence.units.convert_quantity",
+    ),
+    _concept(
+        "float_total",
+        "schedule",
+        "total float",
+        "How long an activity can slip without delaying the project finish; zero float marks the critical path.",
+        ("شناور کل", "float کل"),
+        ("العوّم الكلي",),
+        ("toplam float",),
+        ("marge totale",),
+        ("gesamtspielraum",),
+        ("holgura total",),
+        ("общий резерв",),
+        ("总浮动时间",),
+        ("कुल शिथिलता",),
+        abbreviations=("TF",),
+        related_records=("schedule-check/NEGATIVE_FLOAT", "term/critical_path"),
+        calculator="construction_pm.scheduling.forward_pass",
+    ),
+    _concept(
+        "float_free",
+        "schedule",
+        "free float",
+        "How long an activity can slip without delaying any successor.",
+        ("شناور آزاد",),
+        ("العوّم الحر",),
+        ("serbest float",),
+        ("marge libre",),
+        ("freier spielraum",),
+        ("holgura libre",),
+        ("частный резерв",),
+        ("自由浮动时间",),
+        ("नि:शुल्क शिथिलता",),
+        calculator="construction_pm.scheduling.forward_pass",
+    ),
+    _concept(
+        "critical_path",
+        "schedule",
+        "critical path",
+        "The driving chain of activities whose float is at or below the critical threshold.",
+        ("مسیر بحرانی", "مسیربحرانی"),
+        ("المسار الحرج",),
+        ("kritik yol",),
+        ("chemin critique",),
+        ("kritischer pfad",),
+        ("ruta crítica", "camino critico"),
+        ("критический путь",),
+        ("关键路径",),
+        ("महत्वपूर्ण पथ",),
+        abbreviations=("CPM",),
+        related_records=("schedule-check/NEGATIVE_FLOAT", "term/float_total"),
+        calculator="construction_pm.scheduling.forward_pass",
+    ),
+    _concept(
+        "constraint",
+        "schedule",
+        "constraint",
+        "A forced start or finish condition on an activity, such as start-no-earlier-than.",
+        ("قید", "محدودیت"),
+        ("قيد",),
+        ("kısıt", "kısıtlama"),
+        ("contrainte",),
+        ("nebenbedingung", "zwang"),
+        ("restricción",),
+        ("ограничение",),
+        ("约束",),
+        ("बाधा",),
+        related_records=("schedule-check/ACTIVITY_CONSTRAINT", "schedule-check/MANDATORY_CONSTRAINT"),
+    ),
+    _concept(
+        "data_date",
+        "schedule",
+        "data date",
+        "The as-of date that separates actuals from forecast in every calculation.",
+        ("تاریخ داده", "دامنه"),
+        ("تاريخ البيانات",),
+        ("veri tarihi",),
+        ("date des données",),
+        ("datenstichtag",),
+        ("fecha de datos",),
+        ("дата данных",),
+        ("数据日期",),
+        ("डेटा तिथि",),
+        related_records=("term/progress", "term/baseline"),
+    ),
+    _concept(
+        "baseline",
+        "schedule",
+        "baseline",
+        "An immutable snapshot of planned dates and costs used as the measurement reference.",
+        ("خط مبنا", "مبنا"),
+        ("الخط الأساسي",),
+        ("baz çizgi", "referans"),
+        ("référence de base",),
+        ("referenz", "baseline"),
+        ("línea base",),
+        ("базовый план",),
+        ("基准",),
+        ("आधार रेखा",),
+        related_records=("term/earned_value", "term/cost"),
+    ),
+    _concept(
+        "calendar",
+        "calendar",
+        "calendar",
+        "Working and non-working time rules that decide how durations consume real time.",
+        ("تقویم",),
+        ("تقويم",),
+        ("takvim",),
+        ("calendrier",),
+        ("kalender",),
+        ("calendario",),
+        ("календарь",),
+        ("日历",),
+        ("कैलेंडर",),
+        related_records=("fact/calendar_time_periods", "term/working_day"),
+    ),
+    _concept(
+        "working_day",
+        "calendar",
+        "working day",
+        "A day on which an activity is allowed to progress, with its hours-per-day factor.",
+        ("روز کاری",),
+        ("يوم عمل",),
+        ("iş günü",),
+        ("jour ouvré",),
+        ("arbeitstag",),
+        ("día laborable",),
+        ("рабочий день",),
+        ("工作日",),
+        ("कार्य दिवस",),
+        calculator="construction_pm.scheduling.calendar_periods.CalendarTimePeriodFactors",
+    ),
+    _concept(
+        "resource",
+        "resource",
+        "resource",
+        "Labour, plant or material that is assigned to activities and consumed over time.",
+        ("منبع", "منابع", "نیرو"),
+        ("مورد", "موارد"),
+        ("kaynak",),
+        ("ressource",),
+        ("ressource",),
+        ("recurso",),
+        ("ресурс",),
+        ("资源",),
+        ("संसाधन",),
+        en=("resource", "resources"),
+        related_records=("term/assignment", "term/leveling"),
+    ),
+    _concept(
+        "role",
+        "resource",
+        "role",
+        "A capacity definition that resources are hired against and assigned by.",
+        ("نقش",),
+        ("دور",),
+        ("rol",),
+        ("rôle", "role"),
+        ("rolle",),
+        ("rol",),
+        ("роль",),
+        ("角色",),
+        ("भूमिका",),
+    ),
+    _concept(
+        "assignment",
+        "resource",
+        "assignment",
+        "The link that puts a resource or role on an activity with units and a time spread.",
+        ("تخصیص",),
+        ("إسناد",),
+        ("atama", "görevlendirme"),
+        ("affectation",),
+        ("zuordnung",),
+        ("asignación",),
+        ("назначение",),
+        ("资源分配",),
+        ("आवंटन",),
+        related_records=("term/resource", "term/resource_units"),
+    ),
+    _concept(
+        "resource_units",
+        "resource",
+        "resource units",
+        "How much of a resource an activity consumes per time period; availability is the same idea for capacity.",
+        ("ضریب در دسترس", "میزان تخصیص"),
+        ("عدد الوحدات",),
+        ("birim",),
+        ("nombre d'unités",),
+        ("einheiten",),
+        ("unidades",),
+        ("количество единиц",),
+        ("单位",),
+        ("इकाइयाँ",),
+    ),
+    _concept(
+        "leveling",
+        "resource",
+        "resource leveling",
+        "Resolving over-allocation by moving work within float, using the shared leveling engine.",
+        ("سطح‌بندی منابع", "تنظیم منابع"),
+        ("تسوية الموارد",),
+        ("kaynak dengelleme",),
+        ("nivellement des ressources",),
+        ("ressourcenausgleich",),
+        ("nivelación de recursos",),
+        ("выравнивание ресурсов",),
+        ("资源平衡",),
+        ("संसाधन संतुलन",),
+        calculator="construction_pm.scheduling.resource_leveling",
+    ),
+    _concept(
+        "resource_availability",
+        "resource",
+        "resource availability",
+        "Whether a resource has unconsumed capacity in a period, asked as \"is this resource free?\".",
+        ("آزاد", "خالی", "در دسترس"),
+        ("متاح", "فارغ"),
+        ("müsait", "boş", "uygun"),
+        ("disponible", "libre"),
+        ("verfügbar", "frei"),
+        ("disponible", "libre"),
+        ("доступен", "свободен"),
+        ("可用", "空闲"),
+        ("उपलब्ध", "खाली"),
+        en=("free", "available", "availability"),
+        related_records=("term/resource", "term/resource_units", "term/leveling"),
+    ),
+    _concept(
+        "cost",
+        "cost",
+        "cost",
+        "Planned, actual and remaining money on activities, resources and expenses.",
+        ("هزینه", "هزینه‌ها"),
+        ("تكلفة",),
+        ("maliyet",),
+        ("coût", "cout"),
+        ("kosten",),
+        ("costo",),
+        ("стоимость",),
+        ("成本",),
+        ("लागत",),
+        en=("cost", "costs"),
+        related_records=("term/earned_value", "term/cpi", "term/spi"),
+    ),
+    _concept(
+        "earned_value",
+        "cost",
+        "earned value",
+        "The budgeted value of work actually performed, measured against PV and AC.",
+        ("ارزش کسب‌شده",),
+        ("القيمة المكتسبة",),
+        ("kazanılan değer",),
+        ("valeur acquise",),
+        ("fertigstellungswert",),
+        ("valor ganado",),
+        ("освоенный объём",),
+        ("挣值",),
+        ("अर्जित मूल्य",),
+        abbreviations=("EVM",),
+        calculator="construction_pm.scheduling.earned_value.calculate_earned_value",
+    ),
+    _concept(
+        "cpi",
+        "cost",
+        "cost performance index",
+        "Earned value divided by actual cost; above 1 means the work is cheaper than planned.",
+        ("شاخص عملکرد هزینه",),
+        ("مؤشر أداء التكلفة",),
+        ("maliyet performans endeksi",),
+        ("indice de performance des coûts",),
+        ("kostenperformanceindex",),
+        ("índice de desempeño del costo",),
+        ("индекс эффективности затрат",),
+        ("成本绩效指数",),
+        ("लागत प्रदर्शन सूचकांक",),
+        abbreviations=("CPI",),
+        calculator="construction_pm.scheduling.earned_value.calculate_earned_value",
+    ),
+    _concept(
+        "spi",
+        "cost",
+        "schedule performance index",
+        "Earned value divided by planned value; below 1 means the project is behind its plan.",
+        ("شاخص عملکرد زمان",),
+        ("مؤشر أداء الجدول",),
+        ("zaman performans endeksi",),
+        ("indice de performance des délais",),
+        ("terminperformanceindex",),
+        ("índice de desempeño del cronograma",),
+        ("индекс эффективности расписания",),
+        ("进度绩效指数",),
+        ("समय प्रदर्शन सूचकांक",),
+        abbreviations=("SPI",),
+        calculator="construction_pm.scheduling.earned_value.calculate_earned_value",
+    ),
+    _concept(
+        "risk",
+        "risk",
+        "risk",
+        "An uncertain event with a probability and an impact on scope, time or cost.",
+        ("ریسک", "خطرات", "خطر"),
+        ("مخاطرة", "مخاطر"),
+        ("risk",),
+        ("risque",),
+        ("risiko",),
+        ("riesgo",),
+        ("риск",),
+        ("风险",),
+        ("जोखिम",),
+        related_records=("term/issue", "term/approval"),
+        calculator="construction_pm.control_intelligence.risk_engine.assess_predictive_schedule_risk",
+    ),
+    _concept(
+        "issue",
+        "risk",
+        "issue",
+        "A condition that is already happening, as distinct from a risk that may happen.",
+        ("مسئله", "مشکل"),
+        ("مشكلة",),
+        ("sorun",),
+        ("problème", "probleme"),
+        ("problem",),
+        ("problema",),
+        ("проблема",),
+        ("问题",),
+        ("मुद्दा", "समस्या"),
+    ),
+    _concept(
+        "decision",
+        "governance",
+        "decision",
+        "A recorded choice that a proposal or change requires before execution.",
+        ("تصمیم",),
+        ("قرار",),
+        ("karar",),
+        ("décision",),
+        ("entscheidung",),
+        ("decisión",),
+        ("решение",),
+        ("决策",),
+        ("निर्णय",),
+    ),
+    _concept(
+        "approval",
+        "governance",
+        "approval",
+        "The explicit human decision that binds a proposal to its exact base revision.",
+        ("تأیید", "تصویب"),
+        ("موافقة", "اعتماد"),
+        ("onay",),
+        ("approbation", "validation"),
+        ("genehmigung",),
+        ("aprobación",),
+        ("утверждение",),
+        ("审批",),
+        ("स्वीकृति", "अनुमोदन"),
+    ),
+    _concept(
+        "progress",
+        "progress",
+        "progress",
+        "Actuals recorded against activities: physical percent, remaining duration and actual dates.",
+        ("پیشرفت", "عملکرد"),
+        ("تقدم", "إنجاز"),
+        ("ilerleme",),
+        ("avancement",),
+        # A German site report writes the compound, not the head word alone, and a
+        # four-edit compound is beyond what typo repair may claim.
+        ("fortschritt", "baufortschritt"),
+        ("avance",),
+        ("прогресс",),
+        ("进度",),
+        ("प्रगति",),
+    ),
+    _concept(
+        "report",
+        "reporting",
+        "report",
+        "A persisted definition plus a run over project data, exportable to a file.",
+        ("گزارش", "گزارش‌ها"),
+        ("تقرير",),
+        ("rapor",),
+        ("rapport",),
+        ("bericht",),
+        ("informe",),
+        ("отчёт", "report"),
+        ("报告",),
+        ("रिपोर्ट",),
+        en=("report", "reports"),
+    ),
+    _concept(
+        "scenario",
+        "schedule",
+        "scenario",
+        "An isolated, revision-bound copy of a schedule that can be recalculated without touching the source.",
+        ("سناریو", "فرضیه"),
+        ("سيناريو",),
+        ("senaryo",),
+        ("scénario",),
+        ("szenario",),
+        ("escenario",),
+        ("сценарий",),
+        ("情景",),
+        ("परिदृश्य",),
+        related_records=("term/baseline", "term/data_date"),
+    ),
+    _concept(
+        "import_data",
+        "data",
+        "import",
+        "Bringing an external P6/Excel/XER dataset into CUBI through staging and validation.",
+        ("درون‌ریزی", "وارد کردن", "ایمپورت"),
+        ("استيراد", "استيراد البيانات"),
+        ("içe aktarma",),
+        ("importation",),
+        ("import",),
+        ("importación",),
+        ("импорт",),
+        ("导入",),
+        ("आयात",),
+    ),
+    _concept(
+        "export_data",
+        "data",
+        "export",
+        "Producing a file or exchange package from persisted CUBI data.",
+        ("برون‌ریزی", "خروجی گرفتن"),
+        ("تصدير",),
+        ("dışa aktarma",),
+        ("exportation",),
+        ("export",),
+        ("exportación",),
+        ("экспорт",),
+        ("导出",),
+        ("निर्यात",),
+    ),
+    _concept(
+        "compliance",
+        "quality",
+        "compliance",
+        "Whether a schedule satisfies the Project Checker rules, with per-rule evidence.",
+        ("انطباق", "کنترل"),
+        ("مطابقة",),
+        ("uyumluluk", "kontrol"),
+        ("conformité",),
+        ("konformität",),
+        ("cumplimiento",),
+        ("соответствие",),
+        ("合规",),
+        ("अनुपालन",),
+    ),
+    _concept(
+        "bid",
+        "procurement",
+        "contractor bid",
+        "A supplier's priced offer that can be compared against the others under a policy.",
+        ("پیشنهاد پیمانکار", "پیشنهاد"),
+        ("عرض سعر", "عروض"),
+        ("teklif",),
+        ("offre",),
+        ("angebot",),
+        ("oferta",),
+        ("коммерческое предложение",),
+        ("投标",),
+        ("बोली", "दरप्रस्ताव"),
+    ),
+    _concept(
+        "change_order",
+        "governance",
+        "change request",
+        "A drafted, reviewed alteration to scope, dates or cost, tracked through its history.",
+        ("دستور تغییر", "درخواست تغییر"),
+        ("أمر التغيير",),
+        ("değişiklik talebi",),
+        ("demande de modification",),
+        ("änderungsantrag",),
+        ("solicitud de cambio",),
+        ("запрос на изменение",),
+        ("变更申请",),
+        ("परिवर्तन अनुरोध",),
+    ),
+)
+
+
+@dataclass(frozen=True)
+class ConceptHit:
+    concept_id: str
+    language: str
+    matched_term: str
+    exact: bool
+
+
+def _concept_by_id() -> dict[str, EngineeringConcept]:
+    mapping: dict[str, EngineeringConcept] = {}
+    for concept in ENGINEERING_CONCEPTS:
+        concept.validate()
+        if concept.concept_id in mapping:
+            raise IntelligenceError("INTELLIGENCE_CONCEPT_DUPLICATE")
+        mapping[concept.concept_id] = concept
+    return mapping
+
+
+_CONCEPTS_BY_ID: Final[Mapping[str, EngineeringConcept]] = _concept_by_id()
+
+
+def _fold_key(value: str) -> str:
+    """Index key: the shared :func:`fold_term` spelling of a term.
+
+    One fold for the table and for every request keeps ``شبیه‌سازی`` and
+    ``شبیهسازی`` the same key, and keeps Arabic/Persian letter variants from
+    creating artificial misses.
+    """
+
+    return fold_term(value)
+
+
+def _term_index() -> dict[str, list[tuple[str, str, bool]]]:
+    index: dict[str, list[tuple[str, str, bool]]] = {}
+    for concept in ENGINEERING_CONCEPTS:
+        for language, tokens in concept.by_language.items():
+            for token in tokens:
+                key = _fold_key(token)
+                if key:
+                    entry = (concept.concept_id, language, True)
+                    if entry not in index.setdefault(key, []):
+                        index[key].append(entry)
+        for abbreviation in concept.abbreviations:
+            key = _fold_key(abbreviation)
+            entry = (concept.concept_id, "en", True)
+            if key and entry not in index.setdefault(key, []):
+                index[key].append(entry)
+    return index
+
+
+_TERM_INDEX: Final[Mapping[str, tuple[tuple[str, str, bool], ...]]] = {
+    key: tuple(values) for key, values in _term_index().items()
+}
+
+
+def concept(concept_id: object) -> EngineeringConcept:
+    if not isinstance(concept_id, str):
+        raise IntelligenceError("INTELLIGENCE_CONCEPT_ID_REQUIRED")
+    found = _CONCEPTS_BY_ID.get(concept_id.strip().lower())
+    if found is None:
+        raise IntelligenceError("INTELLIGENCE_CONCEPT_UNKNOWN")
+    return found
+
+
+def lookup_term(token: object) -> tuple[tuple[str, str, bool], ...]:
+    """Every concept a single token names, with the language it was written in."""
+
+    if not isinstance(token, str):
+        return ()
+    return _TERM_INDEX.get(_fold_key(token), ())
+
+
+def term_spellings() -> tuple[str, ...]:
+    """Every indexed spelling, folded the way :func:`lookup_term` folds.
+
+    The language engine feeds this to its typo-tolerant matcher so the candidate
+    alphabet stays in this table instead of being copied next to it.
+    """
+
+    return tuple(sorted(_TERM_INDEX))
+
+
+def concepts_in_domains(domains: Sequence[str]) -> tuple[str, ...]:
+    wanted = {domain.strip().lower() for domain in domains}
+    return tuple(
+        concept.concept_id
+        for concept in ENGINEERING_CONCEPTS
+        if concept.domain in wanted
+    )
+
+
+def concept_records() -> tuple[dict[str, object], ...]:
+    return tuple(entry.as_dict() for entry in ENGINEERING_CONCEPTS)
+
+
+def concepts_digest() -> str:
+    return canonical_digest(
+        [
+            {
+                "concept_id": entry.concept_id,
+                "domain": entry.domain,
+                "canonical_en": entry.canonical_en,
+                "abbreviations": sorted(entry.abbreviations),
+                "by_language": {
+                    language: sorted(tokens)
+                    for language, tokens in sorted(entry.by_language.items())
+                },
+            }
+            for entry in ENGINEERING_CONCEPTS
+        ]
+    )
+
+
+def language_coverage() -> dict[str, dict[str, object]]:
+    """Per-language concept coverage, so a gap is a number and not a claim."""
+
+    report: dict[str, dict[str, object]] = {}
+    for language in LANGUAGES:
+        covered = [
+            entry.concept_id
+            for entry in ENGINEERING_CONCEPTS
+            if (entry.by_language or {}).get(language)
+        ]
+        report[language] = {
+            "concepts": len(covered),
+            "of_total": len(ENGINEERING_CONCEPTS),
+            "terms": sum(len(entry.by_language[language]) for entry in ENGINEERING_CONCEPTS),
+        }
+    return report
+
+
+__all__ = [
+    "CONCEPTS_VERSION",
+    "ENGINEERING_CONCEPTS",
+    "LANGUAGES",
+    "ConceptHit",
+    "concept",
+    "concept_records",
+    "concepts_digest",
+    "concepts_in_domains",
+    "language_coverage",
+    "lookup_term",
+    "term_spellings",
+]

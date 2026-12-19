@@ -75,9 +75,9 @@ the browser (generic `500 INTERNAL_ERROR`).
 ## Vercel project configuration
 
 The deployed project is `cubi-web-preview` (`prj_E1psnPyPs9doA82oZ4OcmiIqarle`).
-Vercel reports its **root directory as `apps/web`**, so the project only reads
-configuration and functions inside that directory. Two equivalent entrypoint
-layouts exist in the repository:
+Vercel reports its **root directory as `apps/web`**, so the project reads only
+the configuration and functions inside it. The two entrypoint layouts are not
+equivalent, and row 76 pins where they differ:
 
 | Layout | Used when | Files |
 | --- | --- | --- |
@@ -8222,3 +8222,105 @@ host carrying a production-targeted build that exposes no API at all
 (@`row59-host-census-probe-1797516883.json`). So does whether the two committed project
 configurations should keep diverging or one should be generated from the other, which is the
 reason this row maps the document in the deployed copy and leaves the root copy alone.
+
+## 2026-12-19 — the divergence is pinned in CI and the living clause row 27 owed is repaired
+
+Row 27 audited the head of this document at 01:10:31Z on 2026-12-11 and recorded that one sentence
+in it "describes as equivalent two things that are not": across the two committed files and the
+project record row 27 counted three build commands, three output directories and three install
+commands, and 29 rewrite entries under `apps/web` against 24 at the root. That row appended instead
+of editing, because earlier rows cite the section by line number and an in-place change would move
+those citations silently (@`head-clauses-0110.json`). Row 75 fixed the one divergence that had
+reached production and left the rest of the difference described in prose with nothing holding it.
+This row does the two remaining things: it pins the difference in CI, and it repairs the clause with
+a like-for-like three-line substitution that moves no line below it.
+
+The ledger is static and read off `origin/main` at 16:52:02Z (@`row76-divergence-1797699122.json`).
+`dump-row76-divergence.py` parsed both files: the repository-root `vercel.json` is 5,188 bytes over
+247 lines with blob `c5b916f2007a` and holds 24 rewrites, 11 header entries and no redirects;
+`apps/web/vercel.json` is 6,298 bytes over 292 lines with blob `747e17dac4da` and holds 30 rewrites,
+12 header entries and no redirects. The root file is the same 5,188 bytes and the same blob row 27
+recorded; the deployed copy has grown from 5,876 bytes and 29 entries by the mapping row 75 added.
+The deployed copy names six sources the root copy does not -
+four `/dist/*.bundle.js` rewrites plus `/preview` and `/preview/:path*` - and one header entry,
+`/preview/(.*)`. Nothing is root-only any more: the 24 shared rewrite sources agree on every
+destination, the 11 shared header sources agree on every key and value, and neither file declares a
+source twice. Exactly four top-level fields differ, `buildCommand`, `functions`, `installCommand`
+and `outputDirectory`, and the tree carries exactly two committed `vercel.json` files.
+
+The guard is `test_the_two_project_configurations_diverge_only_in_their_build_fields`, 82 lines added
+to `tests/test_vercel_entrypoints.py` at blob `a55b789104` including three module constants and two
+helpers; before it landed, main's copy of that module was blob `af99efcbdcf6` at 291 lines and named
+no such test, both read from the same refs the gate recorded (@`gate-2588-1797701542.json`).
+It states the ledger above as assertions rather than prose: every root rewrite source must
+exist in the deployed copy, shared sources must agree on their destination, the deployed-only source
+set must equal the six enumerated above with their destinations, the deployed-only header set must
+be `/preview/(.*)`, shared header entries must agree pair by pair, and the differing top-level
+fields must be exactly the four, each pinned to its measured value.
+
+`run-row76-tests.py` ran five legs against that module (LOCAL_RUNTIME, @`row76-tests-1797700416.json`).
+The spliced module is 13 tests and all 13 passed; the guard alone passed in a second leg, which is
+how its existence is proved on a run where nothing fails, because `pytest -q` prints no names when
+everything passes. Three mutations followed, each on the same 13-test collection. Renaming the
+discovery rewrite source inside `apps/web/vercel.json` - row 75's regression replayed - failed 3
+tests: the new guard, `test_project_configuration_targets_the_authenticated_runtime` and
+`test_the_discovery_document_is_mapped_by_every_project_configuration`. Changing only the deployed
+`/preview` destination failed 1, the new guard, because no source set changes. Setting the root
+copy's `outputDirectory` to the deployed value failed 1, again the new guard, because the field
+ledger no longer matches. Both files returned byte-identically, at digests `072417258eba` and
+`66bbe6d9bb60`.
+
+The same difference is visible from outside, which is what makes the ledger worth pinning. Four
+anonymous GETs on the canonical host at 16:55:46Z (OFFICIAL_PREVIEW,
+@`row76-ledger-before-1797699746.json`): `/preview` and `/preview/anything` answered 401
+`SESSION_REQUIRED` in 107 bytes each with `cache-control: no-store`, `age: 0` and
+`x-vercel-cache: MISS`, while a path neither file maps, `/planted-not-mapped-anywhere`, answered the
+platform's own 404 in 79 bytes with `x-vercel-error: NOT_FOUND` and
+`cache-control: public, max-age=0, must-revalidate`. Six deployed-only paths therefore behave like
+functions and the unmapped control behaves like the edge, so the rewrite list the live project
+follows is the one under `apps/web`. The four `/dist` bundles answered 200 with 6,047,876, 594,715,
+500,380 and 561,394 bytes. One thing this does not settle: the single `no-store` on
+`/preview/anything` cannot be attributed to the extra header entry, because the runtime answers
+`no-store` on its own; row 75 saw the doubled value only where both layers apply.
+
+CI gated the unit on its own census of the exact head `6c07d4b1b`
+(@`gate-2588-1797701542.json`): 7 GitHub Actions rows, 66 of 66 declared steps executed, no row red,
+no zero-step job and no billing annotation, on 19 preconditions and 6 planted-error controls. The
+squash landed as `8d9b2502f`: the landing tree equalled the tree the gate had predicted for it, the
+diff from the pre-landing main was the test module alone, and main then carried blob
+`a55b789104b9` for that module.
+
+The landing moved nothing a reader can see from outside. Five seconds after the landing commit the
+alias resolved to `dpl_BpggkwGV8jUzfP4DoWz9SboLyfD3`, created 17:34:54Z, target production, READY in
+65,398 ms, and the deployment list carries `meta.githubCommitSha` `8d9b2502f` on that build, so this
+attribution does not rest on creation time alone (@`row76-after-landing-8d9b2502f-1797701773.json`).
+A first read at 17:35:18Z, before that build was READY, still saw the previous build on the alias
+(@`row76-after-landing-8d9b2502f-1797701718.json`). Nine paths re-witnessed after the promotion answer
+with the same status, byte length and `cache-control` as the before read, the two 401s and the platform
+404 among them (@`row76-ledger-after-1797701802.json`). One field is excluded from that comparison on
+purpose: `x-vercel-cache` moved `/login` from MISS to HIT on identical bytes, so it witnesses a read,
+not a change.
+
+The register landing of row 75 is the continuity check this row can make before its own. That
+landing is stamped 17:09:41Z, and the production alias resolved at 17:12:21Z to
+`dpl_CFRn2aB7TqVRC2EWmwGHpu2Et6EG`, created 17:09:45Z - 4.4 s after the landing - target production,
+READY in 51,228 ms (@`row75-after-landing-ab1ca0c12-1797700721.json`). On that build the four
+issuer-root reads are unchanged: 200 in 1,266 bytes across 14 metadata members, with
+`/.well-known/openid-configuration` and `/.well-known/security.txt` still 404 in 79 bytes
+(@`row75-discovery-after-landing-1797700742.json`). On that earlier landing the deployment list carried no
+`meta.githubCommitSha` on the matching build, so its attribution rests on the creation time alone,
+which is the difference row 76's own landing does not have.
+
+The living section moves in one place and keeps its shape: three lines replaced by three lines, so
+the living limit that row 74 left at 396 stays at 396, row 75's heading stays at 8116, the living
+routing table keeps its 19 path rows, and this row's heading sits at 8226 in 76
+`## ` headings and 8,327 lines.
+
+What this row does not settle. Whether the two committed configurations should be generated from one
+source rather than pinned apart is still the owner's call, and this test makes the split explicit
+rather than choosing it. Row 27 counted a third configuration - the project record's own build,
+output and install fields, and row 27 showed the committed file overrides them; this test reads
+the two committed files only. And `AGENTS.md` has named one official preview address since
+2026-12-01 while row 59 measured three documented hostnames serving three different applications, so
+which hostname is canonical remains open (@`row59-host-census-probe-1797516883.json`). Every served
+read here is anonymous; no platform-owner session was held.
