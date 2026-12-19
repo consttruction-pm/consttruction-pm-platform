@@ -1,0 +1,77 @@
+SC-37 - the boot-guard attribution for apps/web/e2e/projects-scenario-menu-state-e2e.mjs.
+Written 2026-12-19 by scripts/mk-sc37-bootguard.py, which runs the guard, reads each conviction out of
+the transcript that recorded it, and re-checks every answer against the shipped file before writing.
+
+  head this record was written at ...... 7330471119509ac47d717fdc5bc5a69b18dca612
+  guard blob at that head .............. 53e0e2e769b509635379624fdd2c136b9b75c922
+  guard blob at the cut point d3daf0866 .. 1fb07a59530c6374574f3f468597012e30e280bd
+  sibling harness blob, both sides ..... fd5acf51e56535902c2d32bde9ecdeaeee8e648d (origin/main) == fd5acf51e56535902c2d32bde9ecdeaeee8e648d (cut point)
+  shipped harness blob ................. 68c7b1e0f8cca62be5abd988eb1a1de50100234b
+  harness delta vs the cut point ....... 134 added line(s) (git diff --numstat d3daf0866..HEAD -- apps/web/e2e/projects-scenario-menu-state-e2e.mjs)
+
+The guard's tally on the tree that ships: tests 7, pass 7, fail 0 (node --test apps/web/e2e/witness-boot.test.mjs exits 0).
+
+Five convictions, in the order they happened. Four of them are about this unit and one is not, and the
+record says which is which rather than letting a green run at the end describe all five:
+
+1. the red that belonged to a sibling harness and to this host's checkout
+   quoted from witness-boot-test-sc37head.txt (tests 6, pass 5, fail 1):
+      rule: every converted harness keeps its witness edits, in whichever teardown shape it has
+      said: activity-filters-v26: writeFileSync(join(outDir, "activity-filters-v26.json"), json); writes the evidence directory without a stamped verdict
+      what it is about: environment, not this unit: on a CRLF checkout the guard's anchored line rules missed a stamp that was there, so a correctly written harness read as an unstamped one
+      how it was answered: carried in from main: the newer guard normalises line endings before it reads a harness, and the sibling's blob is byte-identical on both sides, so nothing of this unit answers for it
+
+2. the Usage header advertising a port no runner serves
+   quoted from witness-boot-test-carried-03db0ec69.txt (tests 7, pass 6, fail 1):
+      rule: every converted harness keeps its witness edits, in whichever teardown shape it has
+      said: projects-scenario-menu-state-e2e: a magic preview port survives, in code or in the Usage prose
+      what it is about: this unit: the header told a reader to attach at 127.0.0.1:4174, which the CI witness job cannot do because it builds and serves nothing itself
+      how it was answered: the header now describes the boot the harness performs, and the patch instrument carries the same ban as a forbidden shape with a planted mutant
+
+3. the boot handed a local copy instead of the module address
+   quoted from witness-boot-test-after-usage-fix.txt (tests 7, pass 6, fail 1):
+      rule: every converted harness keeps its witness edits, in whichever teardown shape it has
+      said: projects-scenario-menu-state-e2e: boot
+      what it is about: this unit: the harness kept its preview address in a local alias, so ensurePreview was handed the copy and the guard's boot line never matched
+      how it was answered: one address now: baseUrl is trimmed, handed to ensurePreview, and adopted back; the alias is gone
+
+4. the health call still built from the retired local copy
+   quoted from witness-boot-test-final.txt (tests 7, pass 6, fail 1):
+      rule: every converted harness keeps its witness edits, in whichever teardown shape it has
+      said: projects-scenario-menu-state-e2e: the boot has to come before the first request that needs the runtime
+      what it is about: this unit: with the alias gone for the boot but not for the requests, the guard found no health call through the module address to place after the boot
+      how it was answered: the health probe reads ${baseUrl}, the exact shape the guard matches, and comes after the boot line
+
+5. the report stamped and written before the runtime was released
+   quoted from witness-boot-test-final2.txt (tests 7, pass 6, fail 1):
+      rule: every converted harness keeps its witness edits, in whichever teardown shape it has
+      said: projects-scenario-menu-state-e2e: the runtime is stopped before the report is stamped and written
+      what it is about: this unit: the teardown wrote the artifact ahead of the release, which is the order the guard convicts for every converted harness, because a witness written before the runtime is released is a report about a server the run still holds open
+      how it was answered: the release comes first in the finally, the order the converted harnesses keep; the instrument holds it as an ordering rule, not only as prose
+
+The first is the one a landing report must not absorb. The guard on main before the carry read every
+harness line by line with anchored patterns, and this host checks text files out with CRLF, so a
+sibling harness's stamped write looked unstamped. The carry brought a normalise() into the reader, and
+that conviction disappeared when main came in. The sibling's blob is the same bytes on both sides, so
+the difference is the guard, not the harness. The remaining four convictions were this unit's, and each
+is now a property of the shipped file, re-read by this script. How many times the word normalise
+appears in each guard blob, which is the carry's whole contribution to this red:
+
+  normalise in main's guard: 6 | in the cut point's guard: 0
+
+  - no magic preview port survives in code or in the Usage prose
+  - the boot is handed the module-scope attach target
+  - the booted address is adopted back into the module variable
+  - the health call is the shape the guard matches
+
+  - the release precedes the stamp and the write in the teardown (stop at byte 41139, stamp at 41437)
+
+The same properties are held inside the instrument that edits this file, so restoring any of them is a
+refusal rather than a review finding. Counts read off that instrument in this bundle's scripts folder:
+37 anchor-counted edits, 10 forbidden shapes, 15 required needles, 10 untouchable strings and 1 ordering rule(s); its --selftest drove 24 planted mutants, each convicted by the guard named on its own line, and that transcript is logs/patch-selftest-733047111.txt.
+
+Commands, verbatim:
+  node --test apps/web/e2e/witness-boot.test.mjs
+  git rev-parse origin/main:apps/web/e2e/activity-filters-v26.mjs ; git rev-parse d3daf0866:apps/web/e2e/activity-filters-v26.mjs
+  git show origin/main:apps/web/e2e/witness-boot.test.mjs | grep -c normalise
+  py -3 -X utf8 -B docs/workspace/evidence/sc37-menu-state-ci-boot-2026-12-19/scripts/mk-sc37-bootguard.py --root . --scratch %LOCALAPPDATA\cubi-gates\sc37-plan

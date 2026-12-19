@@ -104,3 +104,18 @@ Commands, verbatim:
   py -3 -X utf8 -B scripts/mk-sc37-green.py --root . --scratch %LOCALAPPDATA%\cubi-gates\sc37-plan \
       --run 50510744604 --expect 52592d3d9
   node docs/qa/tools/v26-help-parity-audit/ci-witness-verdict.mjs docs/workspace/evidence/sc37-menu-state-ci-boot-2026-12-19/artifacts --expect=52592d3d9
+
+------------------------------------------------------------------------
+SUPERSEDED - this witness was superseded by Actions run 50518435077, annotated 2026-12-19 by
+scripts/mk-sc37-supersede.py, which reads every number below out of git rather than restating them.
+
+  the tree this run measured ..... 52592d3d9, which main passed while this unit carried it in
+  the harness it executed ........ d38ce6dc323082944f407a33665a23192c26f7fc
+  that harness blob is now ....... 68c7b1e0f8cca62be5abd988eb1a1de50100234b (different bytes: carrying main's boot contract edits)
+  this run's report blob ........ 53f555330643e4c6ba88ce774833e1a949f20678
+  restored from git into ......... docs/workspace/evidence/sc37-menu-state-ci-boot-2026-12-19/artifacts/superseded-run-50510744604/projects-scenario-menu-state-evidence.json
+  bundle artifacts/ now holds .... d5c18bc9e467ff2291e7770f13698edf1ac52b99 (run 50518435077, gitHead 7330471119509ac47d717fdc5bc5a69b18dca612)
+
+Everything above this line stays as it was written: the run did happen, its gate lines did print, and
+its artifact is readable at the path named here. What changed is that the branch's shipped harness is
+no longer these bytes, so this record certifies history and run 50518435077 certifies the tree that lands.

@@ -1,9 +1,9 @@
 {
   "contract": "cubi-scenario-register-menu-state.v1",
-  "baseUrl": "http://127.0.0.1:35491",
-  "gitHead": "52592d3d98dda0273bfae30aaacffa56d02e2f18",
-  "testedCodeSha": "52592d3d98dda0273bfae30aaacffa56d02e2f18",
-  "capturedAt": "2026-12-19T16:25:49.682Z",
+  "baseUrl": "http://127.0.0.1:41503",
+  "gitHead": "7330471119509ac47d717fdc5bc5a69b18dca612",
+  "testedCodeSha": "7330471119509ac47d717fdc5bc5a69b18dca612",
+  "capturedAt": "2026-12-19T17:40:15.556Z",
   "fixtures": {
     "sharedReference": {
       "script": "apps/web/e2e/stage-shared-reference.py",
@@ -17,7 +17,7 @@
     {
       "id": "P1",
       "name": "the menu-state route answers on the live runtime and the source row agrees with it",
-      "at": "2026-12-19T16:25:54.830Z",
+      "at": "2026-12-19T17:40:20.587Z",
       "payload": {
         "contract_version": "cubi-scenario-menu-state.v1",
         "kind": "scenario_menu_state",
@@ -76,7 +76,7 @@
     {
       "id": "P2",
       "name": "a reflection created in the menu is offered the merge entry because the service says it is unblocked",
-      "at": "2026-12-19T16:25:56.617Z",
+      "at": "2026-12-19T17:40:22.368Z",
       "reflectionId": "preview-rps-01-R1",
       "payload": {
         "contract_version": "cubi-scenario-menu-state.v1",
@@ -148,7 +148,7 @@
     {
       "id": "P3",
       "name": "checking the source out greys the entry with the service's sentence, and the merge route refuses for the same reason",
-      "at": "2026-12-19T16:25:58.933Z",
+      "at": "2026-12-19T17:40:24.681Z",
       "holder": "preview-admin",
       "blocker": {
         "code": "SCENARIO_SOURCE_CHECKED_OUT",
@@ -168,7 +168,7 @@
     {
       "id": "P4",
       "name": "a merged reflection's entry goes disabled with the once-only sentence, and reading the menu writes nothing",
-      "at": "2026-12-19T16:26:01.450Z",
+      "at": "2026-12-19T17:40:27.206Z",
       "reflectionId": "preview-rps-01-R1",
       "blocker": {
         "code": "SCENARIO_ALREADY_MERGED",
@@ -178,7 +178,7 @@
         "detail": {
           "status": "merged",
           "merged_by": "preview-admin",
-          "merged_at": "2026-12-19T16:26:00.010365+00:00"
+          "merged_at": "2026-12-19T17:40:25.755396+00:00"
         }
       },
       "menuItems": [
@@ -205,7 +205,7 @@
     {
       "id": "P5",
       "name": "a shared reference row's menu answer can only take entries away",
-      "at": "2026-12-19T16:26:06.701Z",
+      "at": "2026-12-19T17:40:32.787Z",
       "answerStatus": 200,
       "payload": {
         "contract_version": "cubi-scenario-menu-state.v1",
@@ -279,7 +279,7 @@
   "expectedApiFailures": [
     {
       "status": 409,
-      "url": "http://127.0.0.1:35491/api/projects/preview-rps-01-R1/scenario/merge/preview",
+      "url": "http://127.0.0.1:41503/api/projects/preview-rps-01-R1/scenario/merge/preview",
       "expected": "P3: the checkout refusal is asserted, not a regression"
     }
   ]

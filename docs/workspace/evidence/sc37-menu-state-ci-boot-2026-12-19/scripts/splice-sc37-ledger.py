@@ -3,8 +3,8 @@
 The ledger is prose, not a table, and it is the one file in this unit whose edit can move a cite count. So the
 splicer: (1) requires its anchor to appear exactly once, (2) refuses if an SC-37 heading already exists,
 (3) writes CRLF only and proves the result is the old text plus the row and nothing else, (4) reads every Help
-sentence it quotes back through the committed checker before it writes them, and (5) re-runs the census and the
-pairing gate afterwards and prints what moved.
+sentence it quotes back through the committed checker before it writes them, (5) re-measures every count the row
+states about its own instruments, and (6) re-runs the census and the pairing gate afterwards and prints what moved.
 
   py -3 -X utf8 -B splice-sc37-ledger.py --root <sc37 worktree> [--verify] [--selftest]
 """
@@ -23,6 +23,7 @@ CHECKER = "docs/workspace/evidence/sc22-citation-pairing-2026-12-13/enumerate-ci
 CORPUS = "docs/reference/help/engineering-v26/pages.txt"
 CENSUS_TOOL = "docs/workspace/evidence/sc36-copy-baselines-dialog-2026-12-19/scripts/dump-cites.py"
 HARNESS = "apps/web/e2e/projects-scenario-menu-state-e2e.mjs"
+BUNDLE = "docs/workspace/evidence/sc37-menu-state-ci-boot-2026-12-19"
 FAKE = "The merge dialog refuses to render on a Tuesday"
 # Each is (sentence, cited page). All must AGREE through the checker, or the row is not written.
 QUOTES = [
@@ -39,8 +40,9 @@ Source Project disabled?" and "The source project has been checked out". The fil
 never finished a run: Actions run 50413514962 died inside scenario P3 with `PAGE_EVALUATION_FAILED:
 TypeError: (intermediate value).then is not a function`, and the gate then refused the whole artifact for
 `no_evidence_json` - a browser leg that looked fine in its steps and proves nothing, because an empty artifact
-directory is not a witness. Six defects in the probe are fixed here; the product it probes was answering
-correctly all along, which is why P1 and P2 passed against the live routes on that dead run.
+directory is not a witness. Six defects in the probe are fixed here, two more came out of making the witness
+honest rather than merely alive, and three more were imposed by main's boot contract; the product it probes was
+answering correctly all along, which is why P1 and P2 passed against the live routes on that dead run.
 
 **The six, and what each was measured against.** (1) Two `page.evaluate` bodies mixed `await` with `.then` on
 the same Response; both now use the shape the same file already uses at `readMenuState`, and that shape is what
@@ -70,10 +72,35 @@ know a state that the UI-performed action had not yet been re-read for. It now d
 on a counted `menu-state` response rather than on the clock, so its own failure message distinguishes "the
 service never answered" from "the menu was wrong".
 
-**Instruments.** Every edit to the harness goes through `scripts/patch-sc37-harness.py`: 26 anchor-counted
-edits, 7 forbidden patterns, 12 required needles and 11 untouchable strings, applied in order with a refusal if
-any count is not the one declared. Its `--selftest` drives 18 planted mutants, each convicted by the guard named
-on its own line, releases the fully patched text, and convicts the untouched one. Body discovery moved off a
+**Three more, imposed by main's boot contract.** Carrying main in brought a rewritten `witness-boot.test.mjs`,
+and that guard convicted this harness three times before it released it: the Usage header advertised a
+`127.0.0.1:4174` attach point no CI job serves; the boot was handed a local alias of the preview address instead
+of the module-scope `baseUrl`, so the guard's boot pattern never matched and the health call still read the
+retired copy; and the teardown wrote the artifact before releasing the runtime. Each answer is a property of the
+shipped file rather than a promise in this row - `logs/boot-guard-attribution-733047111.txt` runs the guard,
+quotes every conviction out of the transcript that recorded it, and re-reads each answer off the bytes. The same
+record separates the one red that was *not* this unit's: before the carry the guard read harness lines with
+anchored patterns, and this host checks text out with CRLF, so a sibling harness's stamped write looked unstamped.
+Main's `normalise()` closed that, and the sibling's blob is the same bytes on both sides, so the difference was
+the guard rather than the harness.
+
+**What this witness does not claim, and where that clause lives instead.** p.25 also answers "Q. What happens if
+the merge fails?" with "The system responds with a message that the merge process failed, creating the
+prmReflectionMerge.log file in the temporary directory, and notifying of log file's location." No menu state on
+this composition can drive it: every refusal the UI can raise is a guard refusal raised before the transaction,
+and that clause describes a merge that began and rolled back. The harness therefore records it under
+`limitations.mergeFailureLogNotification` and does not score it, while the behaviour stays pinned by
+`tests/test_scenario_merge.py` (the file is written, its section appends on a second failure, and its path is
+handed to the caller through the error detail) and `apps/web/src/scenario-merge-dialog.test.ts` (the notice names
+the log location in both interface languages, and reports a refusal that never reached the write, or an unwritable
+temporary directory, as what it is rather than papering over it with a path nobody can open). That sentence is the
+third of the three this row has the checker verify: it is quoted here as a limitation and a hand-off, not as
+something the browser saw.
+
+**Instruments.** Every edit to the harness goes through `scripts/patch-sc37-harness.py`: 37 anchor-counted
+edits, 10 forbidden patterns, 15 required needles, 10 untouchable strings and one ordering rule, applied in order
+with a refusal if any count is not the one declared. Its `--selftest` drives 24 planted mutants, each convicted
+by the guard named on its own line, releases the fully patched text, and convicts the untouched one. Body discovery moved off a
 regex onto a lexical scanner (`scripts/splice-sc37-scanner.py`) that tracks backticks, interpolation nesting and
 the regex-vs-division state; its 6 planted controls print what the replaced pattern would have counted - the
 first plants a comment spelling a template assignment, where the pattern sees two body starts and the scanner
@@ -84,22 +111,36 @@ writes the two static records from its instruments' own output only, and refuses
 `scripts/mk-sc37-green.py` copies the evidence JSON into this bundle, runs the verdict tool against the copy
 rather than the download, and quotes the runner's gate lines by taking the last line that says them: its
 `--selftest` convicts an echoed `echo "WITNESS_ACCEPTABLE"` command line, because quoting a command as if it
-were output is exactly how a record starts certifying a sentence nobody printed. This row's splicer carries a
-six-state `--selftest` of its own, and it reads the three Help sentences above back through the committed
-checker before it will write them, with a fabricated sentence as the control that keeps that check honest.
+were output is exactly how a record starts certifying a sentence nobody printed. Two green runs write the same
+bundle path, so `scripts/mk-sc37-supersede.py` restores the earlier run's report out of git into
+`artifacts/superseded-run-50510744604/` and annotates that record with the blob ids it reads back; its own
+control flips a byte and requires the id to move, because blob equality checked against itself proves nothing.
+Two records close the unit rather than a summary typed over it: `scripts/mk-sc37-bootguard.py` writes the
+boot-guard attribution only if the guard is green on this tree and every conviction it quotes is in the transcript
+it names, and `scripts/mk-sc37-ledger-record.py` re-measures this row in the tree that carries it - census,
+pairing gate, numstat, blob ids, and a four-state selftest of its own quote test - so a row whose sentence later
+drifted out of the ledger would be caught by the tool that certifies it.
+This row's splicer carries a six-state `--selftest` of its own, reads the three Help sentences above back through
+the committed checker before it will write them, with a fabricated sentence as the control that keeps that check
+honest, and re-measures every count in this paragraph from the instrument it names, so a stale number in the row
+is a refusal rather than a typo.
 
-**Witness.** Actions run 50510744604 on head 52592d3d9, judged by
-`docs/qa/tools/v26-help-parity-audit/ci-witness-verdict.mjs --expect=52592d3d9` both on the runner and on the
+**Witness.** Actions run 50518435077 on head 733047111, the tree this branch ships, judged by
+`docs/qa/tools/v26-help-parity-audit/ci-witness-verdict.mjs --expect=733047111` both on the runner and on the
 copy committed here: `status passed pass 5 nonpass 0 skipped 0 exceptions 0 consoleErrors 0 apiFailures 0
 expected 1`, `harness_exit=0`, `VERDICT ok artifacts=1 red=0`, `WITNESS_ACCEPTABLE`, and the evidence JSON
-reading `verdict=GREEN ... gitHead=52592d3d9 testedCodeSha=52592d3d9` - the same sha, which is the point: the
+reading `verdict=GREEN ... gitHead=733047111 testedCodeSha=733047111` - the same sha, which is the point: the
 witness measured the tree the branch ships. Five scenarios, five passing, including the two that used to kill
 the run: a checked-out source and an already-merged reflection, each with its menu item disabled and carrying
-the reason sentence. Screenshots are not committed, following SC-36's row; their digests are in
-`ci-witness-run-50510744604-green.txt` and the images stay in that run's artifact.
+the reason sentence. An earlier run, 50510744604 on 52592d3d9, was green as well and stays in the bundle as
+history with its report restored beside this one; it measured the harness before main's boot contract arrived,
+which is why the row points at the later run for the shipped bytes. Its five screenshots came back
+byte-identical between the two runs, which is the reproducibility the deterministic fixture is meant to give,
+and both records digest them. Screenshots are not committed, following SC-36's row; the images stay in each
+run's artifact.
 
 **Numbers that moved.** The citation census over the shipped harness reads 6 cite rows and 4 blind against the
-ceiling of 4 that `tests/test_help_quote_pairing.py` holds for this file, and 0 of this unit's 118 added lines
+ceiling of 4 that `tests/test_help_quote_pairing.py` holds for this file, and 0 of this unit's 134 added lines
 carry a printed-page address: the repair is about the harness's plumbing, not about the booklet. The pairing
 gate is green on the tree this row lands on, and the ledger's own census is re-measured by this splicer after
 the append, which is the only edit in the unit that can move a cite count.
@@ -133,6 +174,72 @@ def verify_quotes(root, problems):
         problems.append("the corpus matcher found a sentence it should not find, so the quote gate is vacuous")
     else:
         print("quote control: a fabricated sentence resolves to no occurrence, as it must")
+
+
+# Every number this row states about an instrument, and the measurement that has to agree with it. A row whose
+# counts drift from the tool they describe is worse than a row without counts, because it reads like evidence.
+PRISTINE = "d0c224691624d30c35763147d7e4df7c0e4e3f66"  # the harness as this branch found it
+INSTRUMENT = "scripts/patch-sc37-harness.py"
+RUNS = ("50518435077", "50510744604")
+
+
+def measure(root):
+    """Counts read off the instrument and its transcript, not from memory."""
+    import importlib.util
+    here = pathlib.Path(root) / BUNDLE / INSTRUMENT
+    spec = importlib.util.spec_from_file_location("sc37patch2", str(here))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    head = sh("git", "rev-parse", "HEAD", cwd=str(root))[1].strip()[:9]
+    st = root_path(root) / "logs" / ("patch-selftest-%s.txt" % head)
+    mutants = ""
+    if st.is_file():
+        m = re.search(r"selftest: (\d+) mutants convicted", st.read_text("utf-8", errors="replace"))
+        mutants = m.group(1) if m else ""
+    rc, num = sh("git", "diff", "--numstat", "%s..HEAD" % PRISTINE, "--", HARNESS, cwd=str(root))
+    added = num.split("	")[0].strip() if rc == 0 else ""
+    return {"edits": len(mod.EDITS), "forbidden": len(mod.FORBIDDEN), "required": len(mod.REQUIRED),
+            "untouchable": len(mod.UNTOUCHABLE), "orders": len(mod.ORDERS), "mutants": mutants,
+            "added": added, "head": head}
+
+
+def root_path(root):
+    return pathlib.Path(root) / BUNDLE
+
+
+def claim_mismatches(row, m):
+    """Pure pairing of the row's stated counts against a measured dict, so --selftest can plant a stale one."""
+    problems = []
+    want = [
+        (r"(\d+) anchor-counted\s+edits", m["edits"], "anchor-counted edits"),
+        (r"(\d+) forbidden patterns", m["forbidden"], "forbidden patterns"),
+        (r"(\d+) required needles", m["required"], "required needles"),
+        (r"(\d+) untouchable strings", m["untouchable"], "untouchable strings"),
+        (r"(\d+) planted mutants", m["mutants"], "planted mutants"),
+        (r"this unit's (\d+) added lines", m["added"], "added lines in the harness"),
+    ]
+    for pat, val, what in want:
+        got = re.search(pat, row)
+        if not got:
+            problems.append("the row no longer states its %s, so the certifier cannot check it" % what)
+        elif val == "" or got.group(1) != str(val):
+            problems.append("the row says %s %s, the instrument says %s" % (got.group(1), what, val or "unreadable"))
+    if m["orders"] != 1:
+        problems.append("the row claims one ordering rule, the instrument carries %d" % m["orders"])
+    return problems
+
+
+def verify_claims(root, problems):
+    m = measure(root)
+    problems += claim_mismatches(ROW, m)
+    for run in RUNS:
+        rec = root_path(root) / ("ci-witness-run-%s-green.txt" % run)
+        if not rec.is_file():
+            problems.append("the row cites Actions run %s but no %s is in this bundle" % (run, rec.name))
+        elif run not in ROW:
+            problems.append("run %s has a record but the row never names it" % run)
+    print("claims measured: edits %d, forbidden %d, required %d, untouchable %d, orders %d, mutants %s, added %s"
+          % (m["edits"], m["forbidden"], m["required"], m["untouchable"], m["orders"], m["mutants"], m["added"]))
 
 
 def census(root, label):
@@ -182,9 +289,39 @@ def selftest():
         print("%s%-66s -> %s (%s)" % ("OK " if got == want else "WRONG ", name,
                                       "release" if got else "refuse",
                                       probs[0][:58] if probs else "clean"))
-    print("selftest: %d states judged, %d misjudged" % (len(cases), bad))
-    print("VERDICT: LEDGER SPLICER SELFTEST PASS" if not bad else "VERDICT: LEDGER SPLICER SELFTEST RED")
-    return 0 if not bad else 1
+    # The claim certifier, judged the same way: the row as authored must release, and each way a number can go
+    # stale through a later instrument edit must be convicted.
+    good = {"edits": 37, "forbidden": 10, "required": 15, "untouchable": 10, "orders": 1, "mutants": "24",
+            "added": "134"}
+    dcases = [
+        ("the row as authored against the instrument as it stands", dict(good), True),
+        ("an edit added to the instrument after the row was written", dict(good, edits=38), False),
+        ("a forbidden shape added without the row knowing", dict(good, forbidden=11), False),
+        ("a required needle added without the row knowing", dict(good, required=16), False),
+        ("an untouchable string retired", dict(good, untouchable=9), False),
+        ("a second ordering rule", dict(good, orders=2), False),
+        ("a mutant planted without the transcript being re-run", dict(good, mutants="25"), False),
+        ("lines added to the harness after the row counted them", dict(good, added="150"), False),
+        ("a count the instrument cannot report at all", dict(good, mutants=""), False),
+    ]
+    dbad = 0
+    for name, mv, want in dcases:
+        probs = claim_mismatches(ROW, mv)
+        got = not probs
+        if got != want:
+            dbad += 1
+        print("%sclaim %-58s -> %s (%s)" % ("OK " if got == want else "WRONG ", name,
+                                            "release" if got else "refuse", probs[0][:56] if probs else "clean"))
+    # And a row that stops stating a number must be caught too, or the certifier quietly checks less than it did.
+    if not claim_mismatches(ROW.replace("37 anchor-counted", "anchor-counted"), good):
+        print("WRONG claim a row with the number deleted released, the certifier is skippable")
+        dbad += 1
+    print("selftest: %d ledger states + %d claim states + 1 deletion state judged, %d misjudged"
+          % (len(cases), len(dcases), bad + dbad))
+    verdict_bad = bad + dbad
+    print("VERDICT: LEDGER SPLICER SELFTEST PASS" if not verdict_bad else
+          "VERDICT: LEDGER SPLICER SELFTEST RED (%d ledger + %d claim states misjudged)" % (bad, dbad))
+    return 0 if not verdict_bad else 1
 
 
 def main():
@@ -203,6 +340,7 @@ def main():
     text = raw.decode("utf-8")
     problems = judge(text)
     verify_quotes(str(root), problems)
+    verify_claims(str(root), problems)
     before_l, before_h, rc_b = census(str(root), "before the row")
     if rc_b != 0:
         problems.append("the census tool exited %d, so nothing could be measured before the append" % rc_b)

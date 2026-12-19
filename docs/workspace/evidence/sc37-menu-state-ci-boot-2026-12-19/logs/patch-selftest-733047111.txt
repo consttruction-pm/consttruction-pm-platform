@@ -1,0 +1,54 @@
+SC-37 - the patch instrument's guard selftest, driven against the pristine harness
+Taken 2026-12-19 in the Line 2 SC-37 worktree at head 733047111 (0 tracked modification(s), 0 untracked), branch line2/sc37-menu-state-ci-boot-2026-12-19.
+Commands, verbatim:
+  git show d0c224691624d30c35763147d7e4df7c0e4e3f66:apps/web/e2e/projects-scenario-menu-state-e2e.mjs  (blob LF-normalised to CRLF into pristine-for-record.mjs, the text the anchors were written against)
+  py -3 -X utf8 -B patch-sc37-harness.py --file pristine-for-record.mjs --selftest
+24 mutants, each convicted by the guard named on its own line; the fully patched text is
+released by the same judge and the untouched text is convicted, which is what stops the
+guards being decoration. The parse-gate line above it counts the page-evaluation bodies the
+splicer extracts, before and after the edits, so an edit that truncated a template would move
+that number rather than pass silently.
+
+The bodies are found by a lexical scanner now, not by a pattern over the whole file, and the
+6 scanner controls in the transcript are the reason that is worth saying: the first one plants
+a comment that spells a template assignment, and the pattern the scanner replaced counts two
+body starts on that text where the scanner counts one. The harness text itself is judged
+24 page-evaluation bodies, and every control line names what the replaced pattern saw.
+
+transcript:
+
+scanner [a comment that spells a template assignment]: released (1 templates, 1 bodies, the replaced pattern saw 2 starts)
+scanner [an apostrophe in a comment above a real body]: released (1 templates, 1 bodies, the replaced pattern saw 1 starts)
+scanner [a backtick inside a double-quoted string]: released (1 templates, 1 bodies, the replaced pattern saw 1 starts)
+scanner [a template nested inside an interpolation]: released (2 templates, 1 bodies, the replaced pattern saw 1 starts)
+scanner [a regex literal beside a division inside one body]: released (1 templates, 1 bodies, the replaced pattern saw 1 starts)
+scanner [a template that never closes]: reported (0 templates, 0 bodies, the replaced pattern saw 1 starts)
+parse gate: 24 bodies judged identically before and after the edits, all released; a planted stray parenthesis convicted, a brace inside an interpolation handled, 6 scanner controls judged correctly and the never-closed template reported rather than read short
+mutant [P3 projects read restored to await-then-.then] convicted by its own guard: forbidden shape survived: \(await fetch\([^)]*\)\)\.then\( (1) - an await-then-.then page evaluation, which is
+mutant [artifact folder restored to the name no gate reads] convicted by its own guard: forbidden shape survived: join\(artifactsDir, "projects-scenario-menu-state"\) (1) - an artifact folder the CI
+mutant [recorder restored to details-over-status] convicted by its own guard: required text missing: ...details, status }); - the recorder's status coming after the spread
+mutant [P5 handle restored to the retired managed] convicted by its own guard: forbidden shape survived: managed (1) - a leftover reference to the retired `managed` handle
+mutant [checkout post restored to a raw interpolated id] convicted by its own guard: forbidden shape survived: "/api/[^"\n]*\$\{ (2) - a harness-built request path with a raw id interpolated into
+mutant [pinned tested sha removed] convicted by its own guard: required text missing: const testedCodeSha = process.env.CUBI_TESTED_CODE_SHA || gitHead(); - the pinned teste
+mutant [boot moved back out of witness-boot] convicted by its own guard: forbidden shape survived: startManagedRuntime (1) - a direct runtime boot, which witness-boot.ensurePreview no
+mutant [preview teardown removed] convicted by its own guard: required text missing: if (witness) await witness.stop(); - the teardown that releases the booted preview
+mutant [tagged refusals left inside apiFailures] convicted by its own guard: required text missing: report.expectedApiFailures = expected; - the tagged refusals moved to their own key at 
+mutant [P5 status key restored to the verdict word] convicted by its own guard: required text missing: answerStatus: answer.status - P5's renamed http status
+mutant [limitations note dropped] convicted by its own guard: text the unit must NOT touch is gone: mergeFailureLogNotification:
+mutant [shared-row widening assertion relaxed] convicted by its own guard: text the unit must NOT touch is gone: assert(!widened,
+mutant [the probe round collapsed back to a fixed sleep] convicted by its own guard: required text missing: const asked = menuStateAnswers; - the probe round being taken before the menu is assert
+mutant [the refresh wait removed so a silent probe reads green] convicted by its own guard: required text missing: assert(menuStateAnswers > asked, - the refresh round failing loudly when the right-clic
+mutant [the menu-state response no longer counted] convicted by its own guard: required text missing: if (target.includes("/scenario/menu-state")) menuStateAnswers += 1; - the answer the re
+mutant [the pp.25 screen assertion softened] convicted by its own guard: text the unit must NOT touch is gone: assert(preview.disabled === true,
+mutant [artifact folders moved back to module load] convicted by its own guard: forbidden shape survived: (?m)^mkdirSync\( (1) - an artifact folder created at module load, before anything is
+mutant [the first screenshot taken into a folder that does not exist] convicted by its own guard: required text missing:   mkdirSync(outDir, { recursive: true });
+  await page.screenshot(file); - the artifact
+mutant [the Usage header restored to the magic port the boot guard convicts] convicted by its own guard: forbidden shape survived: 127\.0\.0\.1:4\d{3} (1) - a magic preview port, in code or in the Usage prose: apps/
+mutant [the Usage header's boot description deleted, leaving the port prose-free but silent] convicted by its own guard: required text missing: Boots its own full-stack preview through e2e/witness-boot.mjs - the Usage header descri
+mutant [the boot handed a local copy instead of the module attach target] convicted by its own guard: required text missing:     witness = await ensurePreview(baseUrl, log); - the boot being handed the module-sco
+mutant [the booted address adopted into a local copy only, leaving baseUrl empty on a boot] convicted by its own guard: required text missing:     baseUrl = witness.baseUrl; - the booted address adopted back into the module variab
+mutant [the health call rebuilt from the retired local copy] convicted by its own guard: forbidden shape survived: \$\{url\} (1) - a request or log line built from a local copy of the preview address
+mutant [the report stamped and the runtime released in the retired order] convicted by its own guard: ordering broken: the runtime is released before the report is stamped and written
+selftest: 24 mutants convicted by the intended guard, the patched text released, the untouched text convicted
+VERDICT: SC37 PATCH GUARDS SELFTEST PASS
+
