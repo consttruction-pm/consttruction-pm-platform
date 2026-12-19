@@ -265,6 +265,56 @@ def test_the_two_project_configurations_diverge_only_in_their_build_fields():
     assert all(entry["includeFiles"] == "vercel-runtime/**" for entry in deployed["functions"].values())
 
 
+FUNCTION_ENTRY_NAMES = ["api/index.py", "api/shell.py"]
+UNSET_TOP_LEVEL_FIELDS = ["cleanUrls", "trailingSlash"]
+UNSET_FUNCTION_FIELDS = ["memory", "maxDuration"]
+SHELL_REWRITE_SOURCES = ["/app", "/app/", "/app.html"]
+SHELL_REWRITE_DESTINATION = "/api/shell?__path=app"
+API_CATCH_ALL_DESTINATION = "/api?__path=:path*"
+
+
+def _configured_functions(config, label):
+    """Each function entry holds one string field, and only the two WSGI handlers exist."""
+    functions = config.get("functions")
+    assert isinstance(functions, dict), (label, type(functions).__name__)
+    assert sorted(functions) == FUNCTION_ENTRY_NAMES, [label, sorted(functions)]
+    for name, entry in functions.items():
+        assert isinstance(entry, dict), (label, name, type(entry).__name__)
+        assert sorted(entry) == ["includeFiles"], (label, name, sorted(entry))
+        assert isinstance(entry["includeFiles"], str), (
+            label, name, "includeFiles must stay a single glob string, not %s"
+            % type(entry["includeFiles"]).__name__)
+        for field in UNSET_FUNCTION_FIELDS:
+            assert field not in entry, (label, name, field)
+    return functions
+
+
+def test_the_configurations_keep_the_function_shape_the_document_describes():
+    """Pin the shape the section claims, in both committed configurations.
+
+    Row 76 pinned which fields the two files may differ in. This pins what neither of them may
+    contain. The section says ``includeFiles`` is "a single glob (`vercel-runtime/**`): the Vercel
+    schema types it as a string, and an array makes the whole configuration invalid", that the
+    functions map has the two WSGI entries, that per-function ``memory`` and ``maxDuration`` are
+    "intentionally not set; plan defaults apply", and that ``/login`` is static while ``/app`` and
+    its two siblings are rewritten to the shell. Each of those is a shape fact a future edit can
+    break without changing any destination, so the assertions below read the files rather than the
+    prose; row 77 measured them at @`row77-shape-1797702330.json`.
+    """
+    repo_root = WEB_ROOT.parents[1]
+    for label, path in (("repository root", repo_root / "vercel.json"),
+                        ("deployed project", WEB_ROOT / "vercel.json")):
+        config = json.loads(path.read_text(encoding="utf-8"))
+        _configured_functions(config, label)
+        for field in UNSET_TOP_LEVEL_FIELDS:
+            assert field not in config, (label, field)
+        assert config.get("framework") is None, (label, config.get("framework"))
+        rewrites = _entries_by_source(config, "rewrites")
+        assert rewrites["/api/:path*"]["destination"] == API_CATCH_ALL_DESTINATION, label
+        for source in SHELL_REWRITE_SOURCES:
+            assert rewrites[source]["destination"] == SHELL_REWRITE_DESTINATION, (label, source)
+
+
 def test_shell_resolves_each_workspace_route_without_a_second_shell():
     shell = _load("cubi_shell_paths", WEB_ROOT / "api" / "shell.py")
     assert shell._workspace_path({"PATH_INFO": "/api/shell", "QUERY_STRING": "__path=app"}) == "/app"
