@@ -12,6 +12,7 @@
  * AUTH-001b convergence is proved here, the click path there.
  */
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import test from "node:test";
 
 import {
@@ -67,6 +68,16 @@ function preferencesDialog(options: Partial<DialogOptions> = {}): string {
   const start = markup.indexOf('<dialog class="cp-desktop-dialog cp-option-dialog" data-desktop-dialog="user-preferences"');
   assert.notEqual(start, -1, "user-preferences dialog is rendered");
   const end = markup.indexOf("</dialog>", start);
+  return markup.slice(start, end);
+}
+
+/** The Password fieldset exactly as the User Preferences dialog paints it. */
+function passwordFieldset(locale: "en" | "fa"): string {
+  const markup = renderLayoutDialogs(dialogOptions({ locale }));
+  const start = markup.indexOf('<fieldset class="cp-dialog-group" data-preference-tab="password">');
+  assert.notEqual(start, -1, `${locale}: the password tab is rendered`);
+  const end = markup.indexOf("</fieldset>", start) + "</fieldset>".length;
+  assert.ok(end > start, `${locale}: the fieldset closes`);
   return markup.slice(start, end);
 }
 
@@ -771,4 +782,21 @@ test("nothing is carried from a panel the user never opened, and a carried close
   assert.equal(dom.fields.hidden, true, "an unrevealed snapshot must not open the entries");
   assert.equal(dom.submit.disabled, true, "and must not release OK");
   assert.equal(dom.rule.textContent, "");
+});
+test("the dialog paints the shared fieldset byte-for-byte, so the witness still describes it", () => {
+  // AUTH-001b moved this markup into accountPasswordPanelMarkup. The browser witness
+  // (apps/web/e2e/account-password-v26.mjs) reads these nodes, so the equivalence claim
+  // carried by matrix row 128 is pinned here rather than in a scratch diff: if what the
+  // User Preferences dialog paints for the Password tab changes, one of these digests moves.
+  const pinned = {
+    en: { bytes: 3989, sha256: "a4b173071735b7d07f7f54188cd8d77a855c98d3a82d29879d4ec0155190c874" },
+    fa: { bytes: 4932, sha256: "26543e9d912a9572a299e2c5c6609a34c4fe973111f4ff5fb3bffab553ead52d" },
+  };
+  for (const locale of ["en", "fa"] as const) {
+    const fieldset = passwordFieldset(locale);
+    const bytes = Buffer.byteLength(fieldset, "utf8");
+    const digest = createHash("sha256").update(fieldset, "utf8").digest("hex");
+    assert.equal(bytes, pinned[locale].bytes, `${locale} fieldset byte length`);
+    assert.equal(digest, pinned[locale].sha256, `${locale} fieldset digest`);
+  }
 });
