@@ -1,0 +1,34 @@
+SC-36 — line-ending and diff-shape census, taken on the merged head f06c496e1.
+The product commit is c70df166c (parent = merge base 7b979b725, live origin/main at branch cut);
+f06c496e1 merges origin/main 65453a198 in, which is why apps/web/src/main.ts also carries WS-010 and
+TOOLS-006 hunks. The worktree is cone-mode sparse (core.sparseCheckout=true), so 7144 tracked paths are
+absent by design; docs/reference/help/engineering-v26/pages.txt and the pinned checker were materialised
+for this unit's citation census, and apps/client-sync/src for the typecheck leg.
+
+unit diff, git diff --numstat 7b979b725 c70df166c (every path this unit moves, no EOL churn):
+306	10	apps/web/e2e/projects-scenario-e2e.mjs
+114	33	apps/web/src/main.ts
+123	2	apps/web/src/scenario-api.ts
+302	0	apps/web/src/scenario-copy-baselines-dialog.test.ts
+289	0	apps/web/src/scenario-copy-baselines-dialog.ts
+25	1	src/construction_pm/http/scenario_routes.py
+5	0	src/construction_pm/preview/runtime.py
+189	4	src/construction_pm/scenario_api.py
+10	1	tests/test_help_quote_pairing.py
+56	0	tests/test_scenario_http_routes.py
+235	0	tests/test_scenario_service.py
+
+byte census of every touched path (cr = CR bytes, lone = CR not followed by LF, doubled = CR CR):
+ (cr = CR bytes, lone = CR not followed by LF):
+apps/web/e2e/projects-scenario-e2e.mjs             bytes  197677  lines  3174  cr     0  lone  0  doubled  0  LF
+apps/web/src/main.ts                               bytes  415293  lines  8786  cr  8786  lone  0  doubled  0  CRLF
+apps/web/src/scenario-api.ts                       bytes   40100  lines   924  cr   924  lone  0  doubled  0  CRLF
+apps/web/src/scenario-copy-baselines-dialog.ts     bytes   12622  lines   289  cr     0  lone  0  doubled  0  LF
+apps/web/src/scenario-copy-baselines-dialog.test.ts bytes   11344  lines   302  cr     0  lone  0  doubled  0  LF
+src/construction_pm/scenario_api.py                bytes   54245  lines  1159  cr  1159  lone  0  doubled  0  CRLF
+src/construction_pm/http/scenario_routes.py        bytes   20478  lines   440  cr   440  lone  0  doubled  0  CRLF
+src/construction_pm/preview/runtime.py             bytes  146202  lines  3259  cr  3259  lone  0  doubled  0  CRLF
+tests/test_scenario_service.py                     bytes   60830  lines  1469  cr  1469  lone  0  doubled  0  CRLF
+tests/test_scenario_http_routes.py                 bytes   52833  lines  1241  cr  1241  lone  0  doubled  0  CRLF
+tests/test_help_quote_pairing.py                   bytes   28118  lines   335  cr   335  lone  0  doubled  0  CRLF
+docs/audit/fix-log-scenario.md                     bytes  259387  lines  2652  cr  2652  lone  0  doubled  0  CRLF

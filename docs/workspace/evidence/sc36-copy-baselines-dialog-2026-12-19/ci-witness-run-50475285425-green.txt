@@ -1,0 +1,64 @@
+SC-36 browser witness - run 50475285425 (GREEN, the accepted page witness on the third carried head)
+https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/50475285425
+dispatched from main (the workflow is dispatch-only by GitHub's rule); the sha input pinned the tested commit to
+3794e025312eaf8cf5ee97cf0aa663f56d119c08, PR #2565's head after the second product carry. Jobs: plan 155745209623
+success with 6 steps (10:17:21Z to 10:17:50Z), witness (projects-scenario-e2e.mjs) 155745416792 success with 17
+steps (10:18:11Z to 10:20:13Z). The runner built the bundle, booted the full-stack preview, and drove a real
+Chromium with the unchanged apps/web/e2e/projects-scenario-e2e.mjs.
+
+why a seventh run when 50471859703 was already green: main moved twice more, this time with product paths.
+a8c1a095a (#2578) added apps/web/e2e/witness-boot.test.mjs beside a screenshot-directory fix in three
+apps/web/e2e/wbs-*.mjs harnesses, and ee735ef14 (#2579) replaced the module gate's legacy bridge with
+MODULE_UNLISTED in src/construction_pm/privilege_gates.py. That last one is not a distant file: the same module
+owns ENGINEERING_PATH_PREFIXES, whose first entry is "/api/projects/", and every scenario in this harness - the
+register reads, the copy POST, the reflection polls - travels through that gate. The carry 3794e0253 introduces
+10 paths over its first parent, 6 of them product, and logs/carry-proof-3794e0253.txt records the three
+measurements: the merged tree 16abf4180de5 equals the pre-merge merge-tree prediction, the introduced set and
+main's own delta agree in both directions with 0 on each side, and 0 paths were changed on both sides this time.
+A tree whose authorization module changed is driven in a browser again rather than argued from the carry table.
+
+gate lines, verbatim from the run log:
+  WITNESS_QUEUED count=1
+  CUBI_TESTED_CODE_SHA=3794e025312eaf8cf5ee97cf0aa663f56d119c08
+  harness_exit=0
+  FILE projects-scenario-e2e/projects-scenario-evidence.json verdict=GREEN status=passed scenarios=20 pass=20 fail=0 gitHead=3794e0253 testedCodeSha=3794e0253 capturedAt=2026-12-19T10:19:12.391Z
+  VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=3794e0253
+  WITNESS_ACCEPTABLE
+
+scenario verdicts in the artifact (20):
+  S1 pass, S2 pass, S2b pass, S3 pass, S4 pass, S4b pass, S5 pass, S5b pass, S8 pass, S8b pass, S9 pass, S10 pass, S11 pass, S12 pass, S13 pass, S14 pass, S15 pass, S6 pass, S7 pass, S16 pass
+
+the artifact's own counters, from witness-evidence-3794e0253-green.json (capturedAt 2026-12-19T10:19:12.391Z,
+contract cubi-scenario-register-mount.v7, status passed, passed 20, failed 0): apiFailures [], consoleErrors [],
+exceptions [], skipped 0. The harness summary line in logs/harness-50475285425.log reads
+`status passed pass 20 nonpass 0 skipped 0 exceptions 0 consoleErrors 0 apiFailures 0 expected 2 dirty 0`, the two
+expected entries being S7's 403 on the shared reference row (captured 10:20:01.397Z) and S9's 409 on the second
+merge (10:19:32.963Z), each tagged by the harness with the scenario that asserts it; apps/web/e2e/projects-scenario-e2e.mjs:2941 and :1778
+name those two tags, and the carry that produced this head touched neither this harness nor that module, so the
+two line numbers are the ones the sixth run record already pinned.
+
+the dialog leg, in the browser
+  [S8b] the Copy Baselines dialog lists the source's baselines and OK copies the marked one - PASS at
+  10:19:31.020Z on this third carried tree, as it passed on the two before it. That is the point: #2579's rewrite
+  of the module gate sits under the API path this step uses, and the read-first comparison, the single dialog
+  hook, the marker agreeing with the PROJECT slot, the counter bound to the same read's max_copy, Cancel leaving
+  the register untouched, and OK with one mark producing a reflection whose baseline list holds exactly that
+  baseline all still hold on top of it.
+
+kept here: witness-evidence-3794e0253-green.json (20582 B, sha256 1703be78d4a1e251) and
+logs/harness-50475285425.log (5721 B, sha256 fd2b687039c50798), both copied unmodified from artifact
+projects-scenario-e2e.mjs-witness-ci-50475285425 (6568423 B, 31 entries: the evidence JSON, 28 screenshots and the
+two logs; the screenshots stay there rather than in the repository). This harness log is the third in a row at
+exactly 5721 B and the fifth green log of that size; the runs differ in the sha they name and the port the preview
+got (38057, 38361, 46857 for the fifth, sixth and seventh), so distinctness is the digests a914769279, e527060c03,
+33906dfddc, 059ae36a45, fd2b687039 for the five green logs, and never the sizes. The five green evidence records
+are five different blobs: df76104642 for a052a4506, 3baa1fec7b for 51c077e4e, 6e48975812 for f437d2b02, fbf98cb18b
+for ca9a482ae, 1703be78d4 for 3794e0253, each naming its own gitHead.
+
+what this run does not cover: nothing is pending from main's side - the carry proof's lag census read 0 commits
+because origin/main at that moment was the commit that was merged in - but main can move again between this head
+and the merge, so the landing instrument is handed a freshly re-read origin/main and refuses if it is not what it
+was given. This branch's own commits above 3794e0253 are documentation only (the record you are reading, its index
+rows, and the ledger row), which is the shape the landing note's head cross-check tolerates: a documentation commit
+above a witnessed head is legitimate, a product commit between them would make one sentence claim that a tree was
+both gated and witnessed.

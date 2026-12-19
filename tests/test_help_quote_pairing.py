@@ -83,7 +83,7 @@ PAIRS = [
     ("tests/test_scenario_merge.py", 25, 25, 7, 5, 4, 7),  # SC-33: see the second note below the table
     ("tests/test_scenario_merge.py", 112, 114, 1, 0, 0, 1),
     ("tests/test_scenario_merge.py", 113, 113, 8, 7, 0, 2),  # SC-33: see the second note below the table
-    ("tests/test_scenario_service.py", 20, 20, 1, 0, 0, 1),
+    ("tests/test_scenario_service.py", 20, 20, 1, 0, 0, 2),  # SC-36: see the third note below the table
 ]
 
 # One entry is not SC-30's own. SC-18w landed 459 lines in the probe while SC-31 was open, and ten of them cited a
@@ -109,6 +109,15 @@ PAIRS = [
 # moved: the ceiling of apps/web/src/scenario-api.test.ts stayed at 2 because SC-33's extra blind row there was
 # repaired rather than recorded — the file's payload has to reproduce the service's own sentence byte for byte, and the
 # band that proves it now sits at the end of that same line instead of in the string.
+#
+# A third number is amended, and it is again a green rise with the blind count unmoved. SC-36's no-baseline test in
+# the service suite opens its docstring with the printed-page-20 address beside the corpus band that proves it, on one
+# line (that file, line 783), and the committed checker reads the pair as an ANCHOR-AGREE row on the same range whose
+# AGREE row SC-30 repaired at line 578 of that file. Two rows now testify for that range where SC-30 measured one, so
+# green_after reads 2; blind_after stays at its pinned 0, blind_before and green_before are untouched, and both
+# monotonic asserts still hold. The row is recorded rather than removed for the same reason as SC-33's two: a cite
+# carrying its own band is the outcome this gate exists to encourage. Measured with dump-cites.py in SC-36's evidence
+# folder, the same committed checker this file pins, over this tree.
 #
 # Remaining blind cites per touched file after SC-30. Citing a page without a sentence is still allowed, so this is a
 # ceiling rather than a target: new blind cites in these files must be repaired or recorded, not shipped silently.

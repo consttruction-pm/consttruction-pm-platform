@@ -64,8 +64,17 @@ from .p6_baseline_activity_repository import (
     P6BaselineActivity,
     P6BaselineActivityPersistenceError,
 )
-from .p6_baseline_assignment import P6BaselineAssignmentError
+from .p6_baseline_assignment import (
+    BASELINE_ROLE_PROJECT,
+    BASELINE_SOURCE_BASELINE,
+    P6BaselineAssignmentError,
+)
 from .p6_baseline_repository import P6Baseline, P6BaselinePersistenceError
+from .p6_data_limits import (
+    P6DataLimitError,
+    P6DataLimitPolicy,
+    limits_or_defaults as data_limits_for,
+)
 from .preview.storage import utc_now
 from .relationship_master_repository import (
     RelationshipPersistenceError,
@@ -92,6 +101,13 @@ SCENARIO_SERVICE_VERSION = "scenario-service.v1"
 # predates the column and a client has to be able to tell a service that answers the
 # batch from one that 404s on it.
 SCENARIO_SOURCE_LINKS_VERSION = "cubi-scenario-source-links.v1"
+
+# The payload version of the Copy Baselines dialog read (G57535-02 p.20 at 15418-15424 and the
+# dialog's own definition at 30097-30107). It is a separate constant for the same reason the
+# Source Project column is: the create endpoint already accepts the answer, and a client has to
+# be able to tell a deployment that paints the dialog from one that 404s when it is asked what
+# the dialog should contain.
+SCENARIO_COPY_BASELINES_VERSION = "cubi-scenario-copy-baselines.v1"
 
 # The only dialog field this release acts on. ``copy_baselines`` is the Copy
 # column of the Copy Baselines dialog (G57535-02 p.20 of 61, corpus 15422-15423),
@@ -239,6 +255,13 @@ class ScenarioService:
         baselines: Any,
         baseline_activities: Any,
         baseline_role_assignments: Any,
+        # The Admin Preferences Data Limits tab. Help bounds the Copy column with it: "you can
+        # select multiple baselines up to the maximum number of baselines permitted at the Admin
+        # Preferences dialog box" (corpus 30103-30107). p6_data_limits records that the ceiling had
+        # no enforcement site because CUBI implements no project-copy operation at all; the
+        # reflection create is that site. Optional the way P6BaselineAPI leaves it: a surface
+        # wired without the policy takes the tab's default ceiling, never a wider answer.
+        data_limits: P6DataLimitPolicy | None = None,
         clock: Callable[[], datetime] = utc_now,
         audit: Any | None = None,
     ) -> None:
@@ -253,6 +276,7 @@ class ScenarioService:
         self._baselines = baselines
         self._baseline_activities = baseline_activities
         self._baseline_role_assignments = baseline_role_assignments
+        self._data_limits = data_limits
         self._clock = clock
         self._audit = audit
 
@@ -266,6 +290,7 @@ class ScenarioService:
         name: str | None = None,
         reflection_project_id: str | None = None,
         options: Mapping[str, Any] | None = None,
+        actor_roles: frozenset[str] = frozenset(),
         now: datetime | None = None,
     ) -> dict[str, Any]:
         """Copy ``source_project_id`` into a new ``what_if`` project and link it.
@@ -295,7 +320,9 @@ class ScenarioService:
         # The Copy Baselines answer is resolved before anything is written,
         # because the Help puts the dialog before the copy is made: an unknown
         # baseline id must not leave a half-created reflection behind.
-        chosen_baselines = self._resolve_baseline_selection(source_scope, options)
+        chosen_baselines = self._resolve_baseline_selection(
+            source_scope, options, actor_roles=actor_roles
+        )
 
         reflection_id = (reflection_project_id or "").strip()
         if reflection_id:
@@ -466,6 +493,89 @@ class ScenarioService:
             "source": self._project_dto(source),
             "reflections": tuple(visible),
         }
+
+    def copy_baselines(
+        self,
+        session_id: str,
+        source_project_id: str,
+        *,
+        now: datetime | None = None,
+        actor_roles: frozenset[str] = frozenset(),
+    ) -> dict[str, Any]:
+        """What the Copy Baselines dialog shows before the operator marks anything.
+
+        G57535-02 printed p.20 of 61 (corpus 15420-15424) puts this dialog on the Create
+        Reflection path: "If the project does not contain any baselines, the system responds
+        by creating a reflection. Otherwise, the system responds by displaying the Copy
+        Baselines dialog box." The dialog's own definition (corpus 30097-30107) names the
+        three things a client has to paint, and this read answers each from the store that
+        owns it rather than from a second copy (DEC-014):
+
+        * "Project Name/Baseline Name: The Project baselines that are available." --
+          :meth:`P6BaselineRepository.list` over the source's own scope, the same call
+          :meth:`_resolve_baseline_selection` validates an answer against, so the rows the
+          dialog offers and the rows the create accepts are one list, not two.
+        * "Project Baseline: A read-only checkbox column that is marked if the baseline is
+          selected as the project baseline. You can select which baseline is the project
+          baseline in the Assign Baselines dialog box." -- the ``PROJECT`` role slot of the
+          baseline assignment store, which is what the Assign Baselines dialog writes. The
+          row is only marked when that slot points at a baseline: Help's read-only column
+          marks a baseline, and a slot aimed at the current project data marks nothing.
+        * "up to the maximum number of baselines permitted at the Admin Preferences dialog
+          box" -- :meth:`_copy_ceiling`, read per request.
+
+        The list is the dialog's visibility answer as much as its content: an empty
+        ``baselines`` is exactly the case Help says skips the dialog and creates the
+        reflection, so no separate flag is invented for it.
+        """
+
+        moment = self._now(now)
+        source = self._readable_project(session_id, source_project_id, now=moment)
+        source_scope = BackendScope(source.tenant_id, source.project_id, source.revision)
+        project_baseline_id = self._project_baseline_id(source_scope)
+        ceiling = self._copy_ceiling(source_scope, actor_roles)
+        rows = tuple(
+            {
+                "baseline_id": baseline.baseline_id,
+                "name": baseline.name,
+                "baseline_type": baseline.baseline_type,
+                "project_name": source.name,
+                # The read-only column (corpus 30100-30102): marked, never marked here.
+                "is_project_baseline": baseline.baseline_id == project_baseline_id,
+                "source_revision": baseline.source_revision,
+                "created_at": baseline.created_at,
+            }
+            for baseline in self._baselines.list(source_scope)
+        )
+        return {
+            "contract_version": SCENARIO_COPY_BASELINES_VERSION,
+            "kind": "scenario_copy_baselines",
+            "source": self._project_dto(source),
+            "baselines": rows,
+            # The ceiling travels as the number the tab holds, with ``null`` for the unbounded
+            # field: a client that had to guess between "0" and "no limit" would disable the
+            # Copy column on a project whose administrator left the box empty.
+            "max_copy": ceiling,
+        }
+
+    def _project_baseline_id(self, source_scope: BackendScope) -> str | None:
+        """The baseline the ``PROJECT`` slot marks, or ``None`` when nothing is marked."""
+
+        try:
+            assignment = self._baseline_role_assignments.get(
+                source_scope, BASELINE_ROLE_PROJECT
+            )
+        except P6BaselineAssignmentError as exc:
+            # A slot this service cannot read is a store defect, and answering "no project
+            # baseline" to a dialog that is about to hide the marker would turn that defect
+            # into a wrong screen. Refuse with the reason attached instead.
+            raise ScenarioError(
+                "SCENARIO_BASELINE_SLOT_UNREADABLE",
+                "the project baseline marker could not be read",
+            ).with_detail(project_id=source_scope.project_id, reason=str(exc)) from exc
+        if assignment is None or assignment.source_kind != BASELINE_SOURCE_BASELINE:
+            return None
+        return assignment.baseline_id
 
     def source_links(
         self, session_id: str, project_ids: Iterable[str], *, now: datetime | None = None
@@ -715,7 +825,11 @@ class ScenarioService:
         )
 
     def _resolve_baseline_selection(
-        self, source_scope: BackendScope, options: Mapping[str, Any]
+        self,
+        source_scope: BackendScope,
+        options: Mapping[str, Any],
+        *,
+        actor_roles: frozenset[str] = frozenset(),
     ) -> tuple[P6Baseline, ...]:
         """Answer the Copy Baselines dialog against the source's real baselines.
 
@@ -723,6 +837,20 @@ class ScenarioService:
         at the pinned revision, or a list of baseline ids. Anything else is
         refused: a silently ignored selection would make the reflection claim to
         hold baselines it does not.
+
+        The selection is then measured against the Admin Preferences ceiling, which is
+        what the dialog's own definition does: "Mark this checkbox to select a baseline
+        to be copied. ... you can select multiple baselines up to the maximum number of
+        baselines permitted at the Admin Preferences dialog box" (corpus 30103-30107).
+        CUBI's Data Limits tab stores that number as ``baselines_copied_with_project``
+        (G57530-01 §4 p.39), and ``p6_data_limits`` records that the field had no
+        enforcement site because CUBI implements no project-copy operation - the
+        reflection create is that operation, so this is where the ceiling starts to
+        bite. The ceiling is checked on the *selection*, after ids are validated and
+        after duplicates collapse, because the Help counts baselines marked in the
+        dialog rather than clicks made. Crossing it refuses the request instead of
+        copying the first N: a reflection that quietly holds fewer baselines than the
+        operator marked would be wrong in the difference report that follows.
         """
 
         value = options.get("copy_baselines")
@@ -730,6 +858,9 @@ class ScenarioService:
             return ()
         available = self._baselines.list(source_scope)
         if value is True:
+            self._check_copy_ceiling(
+                source_scope, len(available), actor_roles=actor_roles
+            )
             return available
         if not isinstance(value, (list, tuple)):
             raise ScenarioError(
@@ -756,7 +887,61 @@ class ScenarioService:
                 requested=tuple(missing),
                 available=tuple(sorted(by_id)),
             )
-        return tuple(by_id[item] for item in dict.fromkeys(wanted))
+        chosen = tuple(by_id[item] for item in dict.fromkeys(wanted))
+        self._check_copy_ceiling(source_scope, len(chosen), actor_roles=actor_roles)
+        return chosen
+
+    def _copy_ceiling(
+        self, source_scope: BackendScope, actor_roles: frozenset[str] = frozenset()
+    ) -> int | None:
+        """The number the Copy column is bounded by, read from the tab at ask time.
+
+        ``None`` means this actor is not bounded: either the field is unbounded, or the
+        platform-owner exemption of ``p6_data_limits.for_actor`` applies. Reporting the
+        stored number to an exempt actor would make the dialog refuse markings the create
+        then accepts, which is the wrong way round for a screen whose whole job is to say
+        what may be marked. The value is read per request, never cached, because the
+        Administrator can change the tab between two opens of the same dialog.
+        """
+
+        limits = data_limits_for(
+            self._data_limits,
+            source_scope.tenant_id,
+            source_scope.project_id,
+            actor_roles=actor_roles,
+        )
+        if limits.owner_exempt:
+            return None
+        return limits.maximum_for("baselines_copied_with_project")
+
+    def _check_copy_ceiling(
+        self,
+        source_scope: BackendScope,
+        count: int,
+        *,
+        actor_roles: frozenset[str] = frozenset(),
+    ) -> None:
+        """Ask the tab's own check, and answer as a scenario refusal if it refuses.
+
+        ``DataLimits.check`` is the single place the ceiling is compared, so this cannot
+        drift from the number the Administration screen writes; the exception type is
+        converted only so the route answers with the scenario payload shape (code,
+        message_key, detail) rather than a bare ValueError, keeping the 400-with-its-own-
+        code convention every other limit refusal in the product uses.
+        """
+
+        try:
+            data_limits_for(
+                self._data_limits,
+                source_scope.tenant_id,
+                source_scope.project_id,
+                actor_roles=actor_roles,
+            ).check_count("baselines_copied_with_project", count)
+        except P6DataLimitError as exc:
+            raise ScenarioError(
+                exc.code,
+                f"{count} baselines exceeds the {exc.limit} allowed by Admin Preferences",
+            ).with_detail(kind=exc.kind, limit=exc.limit, value=exc.value) from exc
 
     def _copy_baselines(
         self,

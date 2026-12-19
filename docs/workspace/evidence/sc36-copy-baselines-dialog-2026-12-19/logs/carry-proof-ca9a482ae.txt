@@ -1,0 +1,37 @@
+Carry proof for the tree the sixth witness run measured. Command, run in the SC-36 checkout:
+  py -3 -X utf8 -B %LOCALAPPDATA%/cubi-gates/sc36-plan/prove-carry-sc36.py --merge ca9a482ae
+Taken 2026-12-19 with this unit's three new evidence files untracked in the working tree and no tracked modification.
+The instrument has no status guard of its own, so its read-only claim rests on what it calls: git rev-parse,
+rev-list, merge-base, diff --name-only and show, plus merge-tree --write-tree, which writes a tree object into the
+object database without touching a ref or the checkout.
+
+What was carried: 75092c80a (#2574, PCT-001 Tools > Approvals > Status Updates - 60 paths, 42 of them product) and
+d0c224691 (#2573, the matrix re-score - 39 paths, 0 product). Their union over the merge base febf5d6b1 is the 99
+paths check 2 counts in both directions, which is why a sixth witness run was owed: product paths of another line
+arrived under the head the fifth run certified.
+
+Two repairs are visible in this log, both driven by a reading the instrument got wrong. The overlap census rebuilt
+the base file's line set once per added line, so the first attempt was still inside that loop when its 600-second
+background cap killed it - archived as no-verdict, not as a red. Reading each side once made the same proof finish
+in 3 seconds, and the re-run output is byte-identical to the copy below, which is what makes the timing claim
+repeatable rather than lucky. Check 3 used to compare the live origin/main and convict the carry whenever main moved
+after it; that conflates a scheduling fact with a broken merge, so it now judges the parent that was merged in and
+prints main's later move as a census. That census is the LAG block: 36b760e1d (#2577) sits one commit above this
+head across 3 documentation paths with 0 product paths, which is why no seventh run is owed for it and why the
+landing instrument still has to be handed the current origin/main.
+
+merge ca9a482ae  parents 428a6e2ba d0c224691  merge base febf5d6b1
+
+check 1  tree 5e06607b13a0 vs merge-tree prediction 5e06607b13a0 -> equal True
+check 2  main introduced 99 paths; the merge changed 99 over its first parent
+         introduced-by-the-merge-but-not-by-main: 0
+         main paths the merge did not bring: 0
+check 3  the carry claim: commits of the merged-in parent not in the merge: 0
+         staleness, not a carry defect: origin/main is now 36b760e1d, 1 commit(s) above the merge; over d0c224691 they are 3 path(s) of which 0 are product paths
+           LAG docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md
+           LAG docs/workspace/evidence/pct001-status-updates-2026-12-19/README.md
+           LAG docs/workspace/evidence/tools007-visualizer-refusal-2026-12-19/README.md
+overlap  paths changed on both sides: 1 -> apps/web/src/main.ts
+         apps/web/src/main.ts: base 8665 lines, branch added 89, main added 12, merged file 8767 lines, lost from branch 0, lost from main 0
+product paths among the carried: 42 of 99
+VERDICT: CARRY PROVEN (tree equals the prediction, main arrived whole, nothing else rode in, every overlapping path kept both sides)

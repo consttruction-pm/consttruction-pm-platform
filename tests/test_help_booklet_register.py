@@ -273,6 +273,22 @@ def test_a_section_without_a_claimed_document_is_not_scored_against_a_default(hb
 
 
 def test_named_cross_document_citations_are_found_and_placeable(hb, docs):
+    """The whole cross-document population, named file by file rather than counted only by page.
+
+    A cross-document citation is the awkward case: it is written inside one booklet's own scope but prints a page
+    another booklet's sheet holds, so the audit has to place it on the *other* sheet and prove that sheet really
+    prints it. Five rows do that today, from three files. `src/construction_pm/scenario_api.py` carries two: p.68 for
+    the Add Projects privilege the scenario fork needs, and p.39 for the Administration §4 clause that bounds the
+    Copy Baselines count (added by SC-36). `tests/test_scenario_service.py` restates p.68 beside its own rule.
+    `tests/e2e_baseline_inactivation_witness.py` carries both p.61 rows, which resolve through the file-level
+    `G57530-01` declaration the two tests above pin rather than from anything on their lines.
+
+    The page set alone was the pin until SC-36, and it is too weak: a sixth cite could arrive in a fourth file, or a
+    row could move out of the witness that gives p.61 its meaning, and the set would not notice. So the files, the
+    count and the pages are pinned together. Extending this census is a legitimate act for a unit that adds a
+    deliberate cross-document cite, which is exactly what SC-36 did, and this row is where that decision has to be
+    written down; it is not a place where an accidental cite may pass unnoticed.
+    """
     cross = []
     for cit in hb.citations(ROOT):
         info = hb.classify(cit, docs)
@@ -280,7 +296,16 @@ def test_named_cross_document_citations_are_found_and_placeable(hb, docs):
             cross.append((cit, info))
     assert cross, "no cross-document citation resolves any more"
     assert all(info["status"] != "unresolvable" for _cit, info in cross)
-    assert {cit.page for cit, _i in cross} == {68, 61}, "the administration cites moved"
+    assert all(info["sheet"] == "administration-v26" for _cit, info in cross), \
+        "a cross-document cite now places on a sheet other than the administration one"
+    assert sorted((cit.rel, cit.page) for cit, _i in cross) == [
+        ("src/construction_pm/scenario_api.py", 39),
+        ("src/construction_pm/scenario_api.py", 68),
+        ("tests/e2e_baseline_inactivation_witness.py", 61),
+        ("tests/e2e_baseline_inactivation_witness.py", 61),
+        ("tests/test_scenario_service.py", 68),
+    ], "the cross-document cites moved files: %s" % sorted((c.rel, c.line, c.page) for c, _i in cross)
+    assert {cit.page for cit, _i in cross} == {39, 61, 68}, "the administration cites moved"
 
 
 # ---------------------------------------------------------------- whole-tree invariants
