@@ -1,11 +1,12 @@
-"""HTTP boundary for the drift-settlement register (row 68).
+"""HTTP boundary for the drift-settlement register and the schema catalog (rows 68 and 70).
 
-Namespace: ``/api/deployment/drift/settlements``.
+Namespace: ``/api/deployment/drift/settlements`` and ``/api/deployment/catalog``.
 
 | Method | Path | Meaning |
 | --- | --- | --- |
 | POST | ``/api/deployment/drift/settlements`` | sign off one proven-benign revision finding, as this identity |
 | GET | ``/api/deployment/drift/settlements`` | the acknowledgements this deployment holds, newest register order |
+| GET | ``/api/deployment/catalog`` | which relations the schema holds, the ledger remembers, and disagree about |
 
 Row 67 made a settled finding legible in ``/api/health/ready`` but left `settled_by` to "whoever holds a DSN
 session": the writer :func:`construction_pm.deployment.migrations.record_drift_settlement` had no caller, so the
@@ -34,6 +35,17 @@ already gated on.
 Nothing here writes DDL. The table arrives with migration step 64, and a build that has not run it answers
 ``SETTLEMENT_STORE_UNAVAILABLE`` (503 on the write, ``register_readable: false`` on the read) rather than
 creating the table or pretending the register is empty.
+
+**Why the catalog rides this door instead of getting its own module.** :func:`read_schema_catalog` answers a
+different question from the register - which relations moved, not who signed off a finding - but it needs the
+same four things this file already provides and nothing else: the ``cp_session`` cookie resolved through the
+lifecycle service, the platform-owner gate, the central audit sink, and the error shape the platform's clients
+branch on. A sibling module would copy all four to serve one more path, which is the duplication the platform's
+rules forbid, and it would put a second, separately-reviewable authentication gate in front of a schema
+inventory. So ``owns()`` accepts both paths and ``handle()`` gates verbs per path: the catalog is GET-only, and a
+write there is refused by the same three lines that already protect the settlement namespace. One owner basis
+means one place to audit a refusal, and the mount decision in ``production_composition.py`` - Postgres only -
+now governs both doors, so a preview slice cannot expose a schema inventory it has no table for.
 """
 
 from __future__ import annotations
@@ -47,14 +59,21 @@ from ..application.authorization import is_platform_owner
 from ..application.project_lifecycle import ProjectLifecycleError, SessionError
 from ..deployment.migrations import (
     MigrationError,
-    record_drift_settlement,
     read_drift_settlements,
+    read_schema_catalog,
+    record_drift_settlement,
 )
 
 SESSION_COOKIE = "cp_session"
 SETTLEMENT_NAMESPACE = "settlements"
 SETTLEMENT_PATH = "/api/deployment/drift/settlements"
 CONTRACT_VERSION = "cubi-drift-settlement.v1"
+CATALOG_NAMESPACE = "catalog"
+CATALOG_PATH = "/api/deployment/catalog"
+CATALOG_CONTRACT_VERSION = "cubi-schema-catalog.v1"
+#: Both doors, so :meth:`DriftSettlementHttpRoutes.owns` has one set to consult and any future path on this
+#: family is a decision about the gate rather than an edit scattered through ``handle``.
+OWNED_PATHS = frozenset({SETTLEMENT_PATH, CATALOG_PATH})
 
 #: ``MigrationError.code`` for a refusal the caller can fix by sending something else.
 _STATUS_BY_CODE = {
@@ -99,7 +118,8 @@ class AuditRecorder(Protocol):
 
 
 class DriftSettlementHttpRoutes:
-    """One POST that says an operator examined a finding, one GET that shows who said it."""
+    """One POST that says an operator examined a finding, one GET that shows who said it, one GET that names
+    the relations behind a hash."""
 
     def __init__(
         self,
@@ -120,7 +140,7 @@ class DriftSettlementHttpRoutes:
 
     # -- routing ----------------------------------------------------------
     def owns(self, path: str) -> bool:
-        return urlsplit(path).path.rstrip("/") == SETTLEMENT_PATH
+        return urlsplit(path).path.rstrip("/") in OWNED_PATHS
 
     def handle(
         self,
@@ -134,24 +154,36 @@ class DriftSettlementHttpRoutes:
         if not self.owns(path):
             return None
         verb = (method or "").upper()
-        if verb not in {"GET", "POST"}:
-            return self._method_not_allowed()
+        # One boolean decides everything per-namespace below: which verbs exist, which contract version an
+        # answer carries, and which audit action a refusal leaves behind.
+        catalog = urlsplit(path).path.rstrip("/") == CATALOG_PATH
+        contract = CATALOG_CONTRACT_VERSION if catalog else CONTRACT_VERSION
+        if verb not in ({"GET"} if catalog else {"GET", "POST"}):
+            return self._method_not_allowed(contract)
         session_id = (cookies or {}).get(SESSION_COOKIE)
         if not session_id:
-            return self._error(401, "SESSION_REQUIRED", "error.session.required")
+            return self._error(
+                401, "SESSION_REQUIRED", "error.session.required", contract=contract
+            )
         try:
             session = self._sessions.get_session(session_id, now=self._now())
         except (ProjectLifecycleError, SessionError):
-            return self._error(401, "SESSION_REQUIRED", "error.session.required")
+            return self._error(
+                401, "SESSION_REQUIRED", "error.session.required", contract=contract
+            )
         if not is_platform_owner(session.roles):
             self._record_audit(
                 tenant_id=session.tenant_id,
                 actor_user_id=session.user_id,
-                action="drift.settlement.denied",
+                action="schema.catalog.denied" if catalog else "drift.settlement.denied",
                 entity_kind="security",
                 entity_id="AUTHORIZATION_DENIED",
             )
-            return self._error(403, "AUTHORIZATION_DENIED", "error.authorization.denied")
+            return self._error(
+                403, "AUTHORIZATION_DENIED", "error.authorization.denied", contract=contract
+            )
+        if catalog:
+            return self._catalog(session)
         if verb == "GET":
             return self._read(session)
         return self._write(path=path, body=body, session=session)
@@ -163,6 +195,29 @@ class DriftSettlementHttpRoutes:
             200,
             {
                 "contract_version": CONTRACT_VERSION,
+                "tenant_id": session.tenant_id,
+                **payload,
+            },
+        )
+
+    # -- the catalog ------------------------------------------------------
+    def _catalog(self, session: Any) -> tuple[int, dict[str, str], bytes]:
+        """The relation inventory, with the unreadable case kept distinct from the empty one.
+
+        :func:`read_schema_catalog` never raises: a database it cannot read answers
+        ``catalog_readable: false``, which is why this returns 200 rather than the write path's 503. The write
+        needs a status because the caller has to know nothing was recorded; a read has nothing to record, and the
+        fact the caller wants - "this build cannot say", as distinct from "this schema holds nothing" - is a
+        payload field. A successful read is not audited, exactly as the settlement read is not: the platform's
+        audit register records decisions and refusals, and gating this path on the owner identity is what makes
+        the read itself unremarkable.
+        """
+
+        payload = read_schema_catalog(self._connection)
+        return self._json(
+            200,
+            {
+                "contract_version": CATALOG_CONTRACT_VERSION,
                 "tenant_id": session.tenant_id,
                 **payload,
             },
@@ -285,6 +340,7 @@ class DriftSettlementHttpRoutes:
         code: str,
         message_key: str,
         details: dict[str, object] | None = None,
+        contract: str = CONTRACT_VERSION,
     ) -> tuple[int, dict[str, str], bytes]:
         retryable = status >= 500
         payload: dict[str, object] = {
@@ -292,15 +348,19 @@ class DriftSettlementHttpRoutes:
             "retryable": retryable,
             "message_key": message_key,
             "available_actions": ["retry"] if retryable else [],
-            "contract_version": CONTRACT_VERSION,
+            "contract_version": contract,
         }
         if details:
             payload["details"] = details
         return cls._json(status, payload)
 
     @classmethod
-    def _method_not_allowed(cls) -> tuple[int, dict[str, str], bytes]:
-        return cls._error(405, "METHOD_NOT_ALLOWED", "error.route.method_not_allowed")
+    def _method_not_allowed(cls, contract: str = CONTRACT_VERSION) -> tuple[
+        int, dict[str, str], bytes
+    ]:
+        return cls._error(
+            405, "METHOD_NOT_ALLOWED", "error.route.method_not_allowed", contract=contract
+        )
 
 
 def _json_body(body: bytes) -> tuple[dict[str, Any] | None, tuple[int, dict[str, str], bytes] | None]:
@@ -384,8 +444,12 @@ def _message_key(error: MigrationError) -> str:
 
 
 __all__ = [
+    "CATALOG_CONTRACT_VERSION",
+    "CATALOG_NAMESPACE",
+    "CATALOG_PATH",
     "CONTRACT_VERSION",
     "DriftSettlementHttpRoutes",
+    "OWNED_PATHS",
     "SETTLEMENT_NAMESPACE",
     "SETTLEMENT_PATH",
     "SESSION_COOKIE",
