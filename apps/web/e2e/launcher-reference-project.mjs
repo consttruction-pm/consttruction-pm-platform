@@ -23,6 +23,11 @@
  * `Runtime.evaluate: timeout after 30000ms`, and its empty `openCalls` was this file never calling
  * `page.initialize()`. Neither network observation means anything before this commit, so neither is quoted.
  *
+ * Round 50468476314 is the first round whose capture is real: `POST /api/projects/CUBI-REF-001/open -> 200`
+ * with the project mounting a second later, and a register scenario that failed honestly instead of passing
+ * vacuously. Its two remaining reds are this file's own sign-out race, which the `auth` field now exposes -
+ * whether the launcher comes back after a reference project is opened is still an open question, not a claim.
+ *
  * Usage:
  *   CUBI_PREVIEW_URL=http://host:port node e2e/launcher-reference-project.mjs   # attach to a running preview
  *   node e2e/launcher-reference-project.mjs CUBI-REF-002 preview-rps-01          # boot a managed preview
@@ -56,6 +61,8 @@ mkdirSync(outDir, { recursive: true });
 // 30-second startup call, holds the document. Round 50456301902 died on exactly that message.
 const TRANSIENT = /navigated or closed|Cannot find context|not attached|target closed|Execution context was destroyed|timeout after \d+ms/i;
 const transport = { retries: 0, last: null };
+// How many sign-out rounds the run needed, and where the login page answered when it did not cooperate.
+const auth = { rounds: 0, lastUrl: null };
 
 // The budget has to be larger than the round trip it retries: every CDP send gets 30s, so a 30s budget
 // reaches its deadline on the first timeout and rethrows without ever making a second attempt.
@@ -108,6 +115,30 @@ async function signOut(page) {
   await read(page, '(() => { fetch("/preview/logout", { method: "POST", redirect: "manual" }).catch(() => {}); return 1; })()', {}, 12000);
 }
 
+/**
+ * Get to a sign-out that can be shown, not assumed. An un-awaited logout loses the race against the
+ * navigation that follows it, and /preview/login then answers with a redirect into the mounted app: round
+ * 50468476314 recorded exactly that as `boot-reached-launcher: false` for its second target. Each round
+ * therefore checks whether the persona cards are really on screen, and when they are not it signs out
+ * again with the document settled - where an awaited logout cannot hang, because nothing is navigating.
+ */
+async function ensureSignedOut(page) {
+  for (let round = 0; round < 3; round += 1) {
+    await signOut(page);
+    auth.rounds += 1;
+    await page.navigate(`${baseUrl}/preview/login?next=%2Fapp%3Fview%3Dlive`, null, `login (sign-out round ${round + 1})`);
+    if (await waitPersona(page)) return true;
+    auth.lastUrl = await read(page, 'location.pathname + location.search');
+    await read(
+      page,
+      'fetch("/preview/logout", { method: "POST", redirect: "manual" }).then((response) => response.status).catch(() => "failed")',
+      { awaitPromise: true },
+      15000,
+    ).catch(() => {});
+  }
+  return false;
+}
+
 /** The persona screen, if it arrives. Bounded, so the caller decides what its absence means. */
 async function waitPersona(page, budgetMs = 10000) {
   for (let waited = 0; waited <= budgetMs; waited += 500) {
@@ -140,15 +171,10 @@ async function surface(page) {
 
 /** Sign in and land on the launcher. Reused per target so each attempt starts from a clean boot. */
 async function enterLauncher(page) {
-  // Sign out before every target, not only when the persona screen turns out to be missing: round
-  // 50456301902 approached its second target still wearing the first one's mounted session, which is not
-  // a launcher observation at all.
-  await signOut(page);
-  await page.navigate(`${baseUrl}/preview/login?next=%2Fapp%3Fview%3Dlive`, null, "login");
-  if (!(await waitPersona(page))) {
-    await signOut(page);
-    await page.navigate(`${baseUrl}/preview/login?next=%2Fapp%3Fview%3Dlive`, null, "login after sign out");
-    if (!(await waitPersona(page))) throw new Error("the login page offered no persona cards after signing out");
+  // Sign out before every target - and prove it. The step-3 form fired the logout and navigated without
+  // waiting, which is how round 50468476314 reached its second target still inside the first one's app.
+  if (!(await ensureSignedOut(page))) {
+    throw new Error(`the login page never showed persona cards after ${auth.rounds} sign-out rounds (last answer: ${auth.lastUrl})`);
   }
   const adminClicked = await read(page, `(() => {
     const button = [...document.querySelectorAll("form button")].find((item) => (item.textContent || "").trim().startsWith("Project administrator"));
@@ -214,7 +240,7 @@ function scenario(id, name, ok, details) {
     : { id, name, status: "fail", at, details, error: `not observed: ${JSON.stringify(details)}` });
 }
 
-const report = { contract: "cubi-launcher-open-attempt.v1", baseUrl, transport, gitHead: gitHead(), testedCodeSha, capturedAt: new Date().toISOString(), mountBudgetMs, attempts: [] };
+const report = { contract: "cubi-launcher-open-attempt.v1", baseUrl, transport, auth, gitHead: gitHead(), testedCodeSha, capturedAt: new Date().toISOString(), mountBudgetMs, attempts: [] };
 
 /**
  * One target's pass: reach the launcher, judge the card, click it, watch the mount, then sign out and read
