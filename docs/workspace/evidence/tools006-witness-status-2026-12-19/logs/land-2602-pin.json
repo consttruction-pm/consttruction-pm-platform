@@ -1,0 +1,64 @@
+{
+  "at": "2026-12-19T22:54:54.303Z",
+  "pr": 2602,
+  "pr_head": "53c7212ad56692ec86048ce9f4d5768fb0514427",
+  "head": "53c7212ad56692ec86048ce9f4d5768fb0514427",
+  "base": "0d38616371342322ff495fbbd4e36b4b0d90a22c",
+  "merge_base": "0d38616371342322ff495fbbd4e36b4b0d90a22c",
+  "state": {
+    "state": "OPEN",
+    "isDraft": false,
+    "mergeable": "MERGEABLE"
+  },
+  "predicted_tree": "cefd96c6bfdfd35b674ee9ff50f07e2b3f835e06",
+  "head_blobs": {
+    "docs/workspace/evidence/tools006-witness-status-2026-12-19/logs/ci-note-head-49ca772d6.md": "e4efe6cf11cec2893a1207ac834b2b48daba6dd7",
+    "docs/workspace/evidence/tools006-witness-status-2026-12-19/logs/ci-watch-2600-head-49ca772d6.log": "9fbf873d28017b38dd46df8140ab56c7f7ac65d0",
+    "docs/workspace/evidence/tools006-witness-status-2026-12-19/logs/land-2600-pin.json": "31ccde3efc1e593283a089fac5428b4ff6ebbbcc",
+    "docs/workspace/evidence/tools006-witness-status-2026-12-19/logs/land-2600-post.log": "841f445847a110a0bf61f63529cdf60376c7d980",
+    "docs/workspace/evidence/tools006-witness-status-2026-12-19/scope.md": "388e72cde413af1c98e3a9b32a4a8148b8b2a423",
+    "docs/workspace/evidence/tools006-witness-status-2026-12-19/scripts/mk-ci-note.cjs": "972555fe311e7070a41346bc0f97ab3c10877c69",
+    "docs/workspace/evidence/tools006-witness-status-2026-12-19/scripts/mk-comment-final.cjs": "8d6975875c631a5a8068a80c16e2d545b66e4b74",
+    "docs/workspace/evidence/tools006-witness-status-2026-12-19/scripts/verify-comment.cjs": "baedd108bc1d66b2f40bb9bba7282a657edf600b"
+  },
+  "base_blobs": {
+    "docs/workspace/evidence/tools006-witness-status-2026-12-19/logs/ci-note-head-49ca772d6.md": "ABSENT",
+    "docs/workspace/evidence/tools006-witness-status-2026-12-19/logs/ci-watch-2600-head-49ca772d6.log": "ABSENT",
+    "docs/workspace/evidence/tools006-witness-status-2026-12-19/logs/land-2600-pin.json": "ABSENT",
+    "docs/workspace/evidence/tools006-witness-status-2026-12-19/logs/land-2600-post.log": "ABSENT",
+    "docs/workspace/evidence/tools006-witness-status-2026-12-19/scope.md": "cb97b7dafeb90f167a9425e22eb54a15052c2386",
+    "docs/workspace/evidence/tools006-witness-status-2026-12-19/scripts/mk-ci-note.cjs": "5c7bd089ab2447928e671b8722afcd90dd88e7fe",
+    "docs/workspace/evidence/tools006-witness-status-2026-12-19/scripts/mk-comment-final.cjs": "ABSENT",
+    "docs/workspace/evidence/tools006-witness-status-2026-12-19/scripts/verify-comment.cjs": "ABSENT"
+  },
+  "landing_blobs": {
+    "docs/workspace/evidence/tools006-witness-status-2026-12-19/logs/ci-note-head-49ca772d6.md": "e4efe6cf11cec2893a1207ac834b2b48daba6dd7",
+    "docs/workspace/evidence/tools006-witness-status-2026-12-19/logs/ci-watch-2600-head-49ca772d6.log": "9fbf873d28017b38dd46df8140ab56c7f7ac65d0",
+    "docs/workspace/evidence/tools006-witness-status-2026-12-19/logs/land-2600-pin.json": "31ccde3efc1e593283a089fac5428b4ff6ebbbcc",
+    "docs/workspace/evidence/tools006-witness-status-2026-12-19/logs/land-2600-post.log": "841f445847a110a0bf61f63529cdf60376c7d980",
+    "docs/workspace/evidence/tools006-witness-status-2026-12-19/scope.md": "388e72cde413af1c98e3a9b32a4a8148b8b2a423",
+    "docs/workspace/evidence/tools006-witness-status-2026-12-19/scripts/mk-ci-note.cjs": "972555fe311e7070a41346bc0f97ab3c10877c69",
+    "docs/workspace/evidence/tools006-witness-status-2026-12-19/scripts/mk-comment-final.cjs": "8d6975875c631a5a8068a80c16e2d545b66e4b74",
+    "docs/workspace/evidence/tools006-witness-status-2026-12-19/scripts/verify-comment.cjs": "baedd108bc1d66b2f40bb9bba7282a657edf600b"
+  },
+  "paths": [
+    "docs/workspace/evidence/tools006-witness-status-2026-12-19/logs/ci-note-head-49ca772d6.md",
+    "docs/workspace/evidence/tools006-witness-status-2026-12-19/logs/ci-watch-2600-head-49ca772d6.log",
+    "docs/workspace/evidence/tools006-witness-status-2026-12-19/logs/land-2600-pin.json",
+    "docs/workspace/evidence/tools006-witness-status-2026-12-19/logs/land-2600-post.log",
+    "docs/workspace/evidence/tools006-witness-status-2026-12-19/scope.md",
+    "docs/workspace/evidence/tools006-witness-status-2026-12-19/scripts/mk-ci-note.cjs",
+    "docs/workspace/evidence/tools006-witness-status-2026-12-19/scripts/mk-comment-final.cjs",
+    "docs/workspace/evidence/tools006-witness-status-2026-12-19/scripts/verify-comment.cjs"
+  ],
+  "landing_paths": [
+    "docs/workspace/evidence/tools006-witness-status-2026-12-19/logs/ci-note-head-49ca772d6.md",
+    "docs/workspace/evidence/tools006-witness-status-2026-12-19/logs/ci-watch-2600-head-49ca772d6.log",
+    "docs/workspace/evidence/tools006-witness-status-2026-12-19/logs/land-2600-pin.json",
+    "docs/workspace/evidence/tools006-witness-status-2026-12-19/logs/land-2600-post.log",
+    "docs/workspace/evidence/tools006-witness-status-2026-12-19/scope.md",
+    "docs/workspace/evidence/tools006-witness-status-2026-12-19/scripts/mk-ci-note.cjs",
+    "docs/workspace/evidence/tools006-witness-status-2026-12-19/scripts/mk-comment-final.cjs",
+    "docs/workspace/evidence/tools006-witness-status-2026-12-19/scripts/verify-comment.cjs"
+  ]
+}

@@ -59,14 +59,23 @@ planted mutants.
   success, and Vercel returned `Deployment has completed` (`logs/ci-note-head-49ca772d6.md`) - the
   rate-limit status that reddened `1794f36cc` and `b5c1f2992` had cleared. The proof is also posted on the
   PR: `pull/2600#issuecomment-7876138948`.
+- PR #2602 (the record commit above) -> `4af04b02ec69e159ede22a2d2f0458ace5688ea6`, `LEDGER GREEN
+  pr=2602 checks=28 red=0`, predicted tree `cefd96c6bfdfd35b674ee9ff50f07e2b3f835e06`
+  (`logs/land-2602-post.log`, `logs/land-2602-pin.json`). Its base and merge-base were both
+  `0d3861637`, so `merge-tree` predicted the head's own tree and the same digest is measured on
+  `53c7212ad` and on the landing commit - the eight authored paths are blob-equal on both. Checks on
+  `53c7212ad`: 8 check runs, all completed green (`logs/ci-checkruns-head-53c7212ad.json`), and the
+  preview status `Deployment has completed` (`logs/ci-status-head-53c7212ad.json`); the combined state
+  is `failure` only because of the two unrelated Vercel projects named in PR #2602's body. The proof is
+  posted on the PR: `pull/2602#issuecomment-7876677132`.
 
-Both proofs are tree equality: `tree(origin/main) == git merge-tree --write-tree` prediction,
-per-path blob carry, landing-delta path-set equality, single-parent squash shape, the gated
+Every landing in this bundle is proved by tree equality: `tree(origin/main) == git merge-tree --write-tree`
+prediction, per-path blob carry, landing-delta path-set equality, single-parent squash shape, the gated
 head a non-ancestor, and two planted mismatch controls so the checks are demonstrably not
 vacuous. The instrument's post phase refuses to report anything when main has not moved
-(`NOT_LANDED_YET`, exit 2), and `logs/land-2595-pin.json` / `logs/land-2597-pin.json` record
-each PR as `state=OPEN` with its predicted tree before the merge, so the before/after pair is
-in the bundle rather than in memory.
+(`NOT_LANDED_YET`, exit 2), and `logs/land-2595-pin.json` / `logs/land-2597-pin.json` /
+`logs/land-2602-pin.json` record each PR as `state=OPEN` with its predicted tree before the merge, so the
+before/after pair is in the bundle rather than in memory.
 
 ## Instruments
 
@@ -97,6 +106,26 @@ in the bundle rather than in memory.
 - `logs/gate-roundtrip-pre-vs-post-fix.txt` - one fixture pushed through the committed
   `docs/qa/tools/v26-help-parity-audit/ci-witness-verdict.mjs` before and after the repair:
   exit 1 (refused) and exit 0 (certified), proving the gate distinguishes, not the prose.
+- `scripts/pr2602-ci-watch.sh` and `logs/ci-watch-2602-head-53c7212ad.log` - the poller rewritten after
+  the mis-count above: it parses the payload fields with node instead of subtracting a trailing-pipe
+  pattern, so its `red=` is the same measurement as the table in the PR comment. It ends
+  `ALL_WORKFLOWS_GREEN runs=8 completed=8 pending=0 green=8 red=0`.
+- `scripts/mk-comment-2602.cjs`, `scripts/post-2602-comment.cjs` and
+  `scripts/repair-comment-2602-check.cjs` - build the PR #2602 landing comment from
+  `land-2602-pin.json`, `land-2602-post.log` and the two payload files (no value recalled from prose),
+  measure `tree(53c7212ad)` from the object database and exit non-zero if it differs from the pinned
+  prediction, then post it and compare the read-back bytes. The third file is the repair that replaced
+  the assembler's encoding check with a code-point scan and self-tests that scan against a planted
+  mutant, which is what makes the printed `has_U+FFFD=false` a result rather than a formality.
+- Name mapping for the four inputs above, because the harness reads them from `%TEMP%`:
+  `%TEMP%/pr2602-ci-watch.log` is committed as `logs/ci-watch-2602-head-53c7212ad.log`,
+  `%TEMP%/ci2602-checkruns.json` as `logs/ci-checkruns-head-53c7212ad.json`,
+  `%TEMP%/ci2602-status.json` as `logs/ci-status-head-53c7212ad.json`, and the comment body as
+  `logs/land-2602-comment.md`. The `cmp` check against the sources was run before the commit.
+
+With those files in the tree, the scripts that produced the last posted proof are themselves published, so
+the record closes under self-reference: the only instrument still outside git is one that regenerates a
+comment already stored verbatim on the PR.
 
 ## Rows this unit wrote
 
