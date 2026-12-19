@@ -7429,21 +7429,27 @@ see below.
 **Why no fresh build arrived.** @`wait-build-row68.log` armed at 01:41:32Z against the landing `aec5d4233`
 (committer 2026-12-19T05:08:19+03:30 = 1797644299 = 01:38:19Z) with the previously served
 `dpl_3EkkBbrHXi4RWjqdxuDBZwbU6NPC`, and its first poll at 01:41:53Z already reported that deployment
-`ready=READY after_landing=False`. At 02:27:08Z it wrote @`build-row67-aec5d4233-STALL.json`: 26 polls, 0
-of them read failures, 45 minutes watched, "8 landings newer than the served build" - `7bb239fda`,
-`b02531e38`, `c5ba6f55b`, `be0c76290`, `9b0298a7f`, `65453a198`, `aec5d4233`, `31cd841b8` - with
-`landing_is_ancestor_of_main_tip: true` and `origin_main_tip: 31cd841b8`. Its verdict line is `DEADLINE
-WITHOUT A FRESH PRODUCTION BUILD`, watcher_exit=2. The stale build is not itself unhealthy:
+`ready=READY after_landing=False`. Its own census line, printed in that log at 02:27:08Z, reads "8
+landings newer than the served build, 0 of 26 polls failed" over 45 watched minutes - `7bb239fda`,
+`b02531e38`, `c5ba6f55b`, `be0c76290`, `9b0298a7f`, `65453a198`, `aec5d4233`, `31cd841b8` - with verdict
+`DEADLINE WITHOUT A FRESH PRODUCTION BUILD`, watcher_exit=2. That first census is not in
+@`build-row67-aec5d4233-STALL.json` any more: the instrument writes one fixed path and the second watcher
+rewrote it at 03:27:01Z, so the file now carries the second reading - `polls: 31`, `read_failures: 1`,
+`minutes_watched: 55`, `watched_utc: 2026-12-19T03:26:42Z`, `origin_main_tip: 31cd841b8`,
+`landing_is_ancestor_of_main_tip: true`, verdict `NO FRESH PRODUCTION BUILD BY THE DEADLINE` - and the
+26-poll run is carried by its log line instead. The stale build is not itself unhealthy:
 `target=production`, `readyState=READY`, `timeToReady=68,584 ms`, its aliases list carrying the
-`-git-main-` host, created 00:02:08Z. A second watcher was armed on the same pair at 02:31:06Z
-(@`wait-build-row68b.log`): its poll 13 at 02:53:09Z recorded one unreachable reading - `vercel inspect`
-printing only its "Fetching deployment" line, rc 0 - and every poll through 03:00Z still reports
-`after_landing=False`, which is the pattern the alias has shown since #2473: the ceiling is per-target,
-previews keep building, the production alias does not.
+`-git-main-` host, created 00:02:08Z. The second watcher (@`wait-build-row68b.log`) ran the same pair
+from 02:31:06Z: poll 13 at 02:53:09Z took one unreachable reading - `vercel inspect` printing only its
+"Fetching deployment" line at rc 0 - and every poll through 03:26:42Z still said `after_landing=False`,
+which is the pattern the alias has shown since #2473: the ceiling is per-target, previews keep building,
+the production alias does not.
 
 **The previews cannot stand in, and that is the product's rule rather than an access problem.**
-@`row69-previews-1797648472.json` (02:47:52Z) reads the alias beside the three newest Preview deployments
-from that stall artifact. The alias answers `/api/health/ready` with 854 B, `components: ["database"]`,
+@`row69-previews-1797648472.json` (02:47:52Z) reads the alias beside three Preview deployments lifted from
+that stall artifact while they were its newest; the second watcher rewrote that file at 03:27:01Z, so those
+same three hosts now sit 4th-6th in its `ls_newest` behind three previews that arrived since. The alias
+answers `/api/health/ready` with 854 B, `components: ["database"]`,
 `schema.version` 64, `tables` 170; each preview answers 110 B with `status: "ready"`, `runtime:
 "preview"`, `demo_data: true`, `components: ["demo-database"]` and no `schema` object at all -
 `previews_reached: 3`, `previews_where_the_family_answered: []`, `mount_witnessable_from_a_preview:
@@ -7542,11 +7548,15 @@ way to show the answer is computed rather than recalled.
 **The pre-state on production, read today.** @`catalog-pre-row70-out3.txt`
 (@`catalog-pre-row70-1797643510.json`, 01:25:10Z, so before the 01:38:19Z landing): the served build
 answers 404 `ROUTE_NOT_FOUND` for both `/api/deployment/catalog` and `/api/deployment/drift/settlements`,
-its ready body carries 45 key paths, the `drift.revision` bucket counts 1 with `manifest_rows`,
-`manifest_first` and `manifest_last` among its keys and `structure_manifest` present in the payload -
-while `cubi_*` relation names appearing anywhere in that body: 0. That is the gap in one artifact: the
-deployment knows a digest map exists and cannot say which relation it disagrees about, which is precisely
-the question this row makes answerable.
+its ready body carries 45 key paths, and the `drift.revision` bucket counts 1 with `manifest_rows`,
+`manifest_first` and `manifest_last` among its keys - so the body publishes how many relations a map
+covered and never which. One carelessness belongs in the record: that artifact prints
+`structure_manifest anywhere in the payload: True`, and the instrument's test is a substring over key
+paths, so those three `manifest_*` counts satisfy it while no field literally named `structure_manifest`
+is in the body. Re-read at 03:27:09Z asking for the exact name
+(@`catalog-probe-row70-pre-1797650829.json`: `has_structure_manifest` false, beside 854 bytes,
+`version 64`, `tables 170`, both doors 404 `ROUTE_NOT_FOUND`, `cubi_names: []`) - which is the gap,
+stated once and measured twice.
 
 **What this does not prove.** The per-relation answer has not been read from production: the door needs
 the same fresh build row 69 documents as blocked, so today `GET /api/deployment/catalog` live is still 404
