@@ -2637,3 +2637,16 @@ makes an existing claimed journey's `web` leg deterministic, which is what SC-34
 cured. The branch's commits over the merge base, and the paths each one touched, are listed in the pull request body, which
 is regenerated from git rather than retyped.
 
+**Landing.** Squash `76ccabfd0` (PR #2551) merged the gated head `e71949eac` onto `a834956c6` at 2026-12-18T23:04:34Z (tree `32c5697f3391`), and landing was 
+proved by tree equality rather than ancestry, which a squash destroys: the squash tree equals the pre-merge `merge-tree` prediction `32c5697f3391`, `git diff --name-only a834956c6 76ccabfd0` returns exactly the gated head's 45 paths over 
+their merge base `a834956c6`, and each of those paths holds the gated head's blob rather than a hand-resolved copy.
+Three planted states — an earlier first-parent tip, a rewritten unit blob, and a dropped landed path, built as unreachable synthetic commits so that no ref moved and no tracked file changed — were each convicted by the check meant to catch them, so the PASS is not a shape every input produces (`logs/landing-squash-76ccabfd0.txt`).
+The legs that can read this unit were green on the gated head: `typecheck (apps/web)`, `web`. The `Test` step's own roll-up for this 
+suite reads `# tests 14` and `# pass 14` — the last roll-up in the step, because `node --test 
+e2e/nav-flyout.test.mjs` is the final command of `npm test` — with 0 WAIT_TIMEOUT line in the whole log; 
+the witness is `ci-web-50402941341.txt`, run head `e71949eac`. `test (3.11)`, `test (3.12)`, `test (3.13)`, `typecheck (apps/client-sync)`, `typecheck (apps/desktop)`, `typecheck (apps/mobile)` also came up green, and 0 of the 45 paths this branch changed lie 
+under `src/` or `tests/`, so those legs cannot see this diff. 3 of the landed paths are the unit's product 
+paths (`nav-flyout.test.mjs`, `preview-e2e.mjs`, `package.json`); the rest are this ledger and the two evidence bundles.
+The one red is `Vercel – cubi-web-preview`, whose own description reads `Deployment rate limited — retry in 24 hours.`; 3 of the 12 other open PRs I read carry that same 
+check with that same text, so it is the account's build-rate ceiling at this hour rather than this diff's result.
+
