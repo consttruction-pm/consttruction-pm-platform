@@ -7674,3 +7674,92 @@ untouched - this row watched the `-git-main-` alias follow main and says nothing
 or the short domain. And no capability code changed: `git diff --name-only 0cb00bc44..HEAD` prints one
 path, `docs/deploy/PRODUCTION_VERCEL.md`, so row 70's gates carry unchanged and this row is measurement
 only, with its numbers readable from the eight artifacts above rather than restated from memory.
+
+## 2026-12-19 — the alias follows again in four seconds, and the ready body's two bytes have a name
+
+**Row 71 arrived, was gated, and is served.** The gate read a census of 8 check rows, 7 of them GitHub
+Actions, all completed and successful with 66 of 66 steps executed at 05:28:08Z, and printed `gate_open
+True` on 35 preconditions and 19 controls (@`merge-2569-1797658340.json`); each matrix leg on that head
+reports `10459 passed, 25 skipped` and `17 subtests passed`, at 854.37, 576.92 and 1,170.90 seconds
+(@`ci-testlegs-row71b.txt`). The squash landed at 05:34:01Z as `13a9bc876` and
+@`land-proof-row71-13a9bc876-out.txt` keeps the contract: landing tree equals the predicted merge-tree
+`791271fb34a63e0015216da741ed93ba6ada7824`, the one owned blob reads `SAME`, main moved by 1 file with
+zero overlap, the registry is 65 contiguous steps with `drift-settlement-register` still at 64, and the
+planted mismatch was REJECTED. The watcher needed 2 polls and no failed read:
+`dpl_3rNkDWfCSrHtQkzxT7fb2FRjRtm8`, created 05:34:05Z, **four seconds after the landing**, READY,
+`timeToReady 55,724 ms`, aliased to the `-git-main-` host (@`build-row70-13a9bc876-READY.json`).
+
+**The four seconds are a queue tail, not a pipeline speed.**
+@`promotion-delay-row70-20261219T00-1797658599.json` now joins 13 landings since 00:00:00Z against 18
+production builds: all 13 promoted, none open, median 10,173 seconds, longest 14,643. The build that
+carried this row carried the landing before it as well - `0051a8f64` at +1,607 seconds and `13a9bc876` at
++4 - which is what a +4 figure means: the wait ended when Vercel chose to build, and everything already
+merged behind that moment rides the same build for free. Row 71's median therefore moves only when a
+landing is promoted into a build of its own.
+
+**Both doors answer on this build, with the same byte-for-byte refusal.** `GET
+/api/deployment/drift/settlements` is 401 `SESSION_REQUIRED` in 153 bytes carrying `contract_version:
+cubi-drift-settlement.v1`, identically with and without a cookie, and its cookieless `POST` reaches the
+same 401 rather than a CSRF answer; `PUT`, `DELETE` and `PATCH` with a cookie are 403 `CSRF_TOKEN_INVALID`
+in 29 bytes and a foreign Origin is 403 `CSRF_ORIGIN_MISMATCH` in 31
+(@`door-probe-row69-post-13a9bc876-1797658592.json`). `GET /api/deployment/catalog` is 401 in 151 bytes
+carrying `cubi-schema-catalog.v1`, its `POST`/`DELETE` are 403 in 29, and the probe's
+`doors_distinguishable_by_contract` is true while `verb_gate_observable_from_outside` stays false
+(@`catalog-probe-row70-post-13a9bc876-1797658612.json`). The two narrowness controls repeat:
+`/api/deployment/drift/nope` is 404 `ROUTE_NOT_FOUND` in 105 bytes and `/api/audit` a different 401
+(`SESSION_NOT_FOUND`, 107 bytes). Both artifacts read the ready body before and after their sequences at
+854 bytes, so nothing was written, and `/login` is 22,054 bytes matching `origin/main`.
+
+**Row 71 attributed two bytes to the wrong cause, and the cause has a name.** That row wrote that the
+served body was "856 bytes over 35 keys with `version 65` and `tables 172` - two tables above the 170 and
+two bytes above the 854 that row 70 read at 03:27:09Z, because main's own arrivals landed in between". Two
+instruments contradict the clause. The build row 71 probed still exists at its own immutable hostname, and
+reading it beside its successor gives the same answer on both sides: 854 bytes over 34 leaves, with no
+path present on one and absent on the other and no value differing (@`ready-body-pair-1797658920.json`) -
+a frozen deployment cannot have gained or lost a field, so the 856 over 35 it answered 72 minutes earlier
+did so for reasons outside its code. And eight samples of the alias 10 seconds apart are all 854 bytes
+over 34 leaves, with `pool` and `components` identical in every one (@`ready-body-sample-1797659061.json`,
+verdict STABLE). The difference is then reconstructible, because row 67's probe stored whole payloads
+rather than facts: flattening its 856-byte body and today's against each other leaves exactly one path on
+the older side, `/schema/migration/applied_versions/0`, with `applied` moving 1 to 0 and every other
+difference a value of the same width (@`ready-shape-diff-1797659253.json`, which refuses to compare unless
+its own walk reproduces the 856/35 the register quotes). `[64]` beside `[]` is two characters, so the
+arithmetic closes to the byte.
+
+**The same two fields have been telling this story since row 65, in every stored body.**
+@`ready-history-table-1797659539.json` tabulates the 13 readings whose apply-state is known from artifacts
+that kept their payload, and the co-occurrence is exact: in all 4 readings where `applied` is positive the
+hash pair differs and the extra leaf is present, in all 9 where `applied` is zero the pair is equal and
+the leaf is absent - the mechanism the living section states as a code reading rather than an inference:
+"a boot that applies DDL stamps its own new fingerprint instead". The two-byte, one-leaf oscillation
+recurs at three schema generations, 693/695, 750/752 and 854/856, so it is a property of the endpoint, not
+of one build. The table also bounds the opposite error: at `version 62` two readings 52 minutes apart,
+both with nothing applied and both hash-equal, measure 693 and 750 bytes because the drift entry carries
+two more leaves by the later one. So a byte figure in this register is only meaningful with its read time,
+its leaf count and its `applied` value attached, which is the form this row uses and the form row 71's
+sentence should have taken.
+
+**What production publishes today, field by field.** `status: ready`, one component (`database`, healthy),
+`pool` idle 1 / live 1 / max 2 / pooled 1, `schema.version` 65, `tables` 172, and under `schema.drift` a
+policy of `report` with `current_hash` and `recorded_hash` both `a975e01e70e01876` - equal because the
+serving boot applied nothing today, where the same endpoint at 00:04:47Z carried `bdb1427c156a18ac`
+against `c3879a6ceaa0a4fc` and an applied version of 64 (@`ready-body-pair-1797658920.json`,
+@`ready-probe-row67-1797638687.json`). The single revision entry names `recorded_name` and `registry_name`
+both `project-lifecycle` at `recorded_revision` 1 against `registry_revision` 2, `recorded_checksum`
+`fd930754ba53` against `registry_checksum` `31e9fec9fa71`, `version` 5 with `settled` false,
+`objects_status: manifest_unrecorded`, and `manifest_first` 61 / `manifest_last` 65 / `manifest_rows` 5 -
+one row and one step above the 61/64/4 row 67 read at the same endpoint. `revision_open` is 1,
+`settlements_unreadable` false, and `schema.migration` reports `head_reached` true with `ledger_version`
+and `runtime_version` both 65, `applied` 0, `failed` 0, `applied_more` false, `failed_more` false.
+`has_structure_manifest` is false and `cubi_names` is empty: the relation-level answer the catalog door
+exists to serve remains nothing the unauthenticated body publishes.
+
+**What this does not prove.** No per-relation catalog answer has been read from production and no write
+verb has been witnessed on either door, because both need a platform-owner session that this line has
+never held; the canonical-origin choice row 43's alias map opened and row 59 priced is untouched. Row 71's
+sentence is corrected here rather than edited in place, since the register is append-only and a reader of
+row 71 should see what row 71 claimed beside what replaced it. The co-occurrence in the table above is 13
+stored readings, not a controlled experiment: no boot was forced to apply a step to test it. And no
+capability code changed: `git diff --name-only 13a9bc876..HEAD` prints one path,
+`docs/deploy/PRODUCTION_VERCEL.md`, so this row is measurement and correction only, with every figure
+readable from the twelve artifacts it names.
