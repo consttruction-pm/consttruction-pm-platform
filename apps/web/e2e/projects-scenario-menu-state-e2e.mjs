@@ -32,11 +32,17 @@ import { spawnSync } from "node:child_process";
 import { dirname, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
-import { Page, launchChrome, waitForHttp, artifactsDir, gitHead, startManagedRuntime } from "./preview-e2e.mjs";
+import { Page, launchChrome, waitForHttp, artifactsDir, gitHead } from "./preview-e2e.mjs";
+import { ensurePreview, stampWitnessReport } from "./witness-boot.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const baseUrl = process.env.CUBI_PREVIEW_URL || null;
-const outDir = join(artifactsDir, "projects-scenario-menu-state");
+let baseUrl = process.env.CUBI_PREVIEW_URL || "";
+let witness = null;
+const testedCodeSha = process.env.CUBI_TESTED_CODE_SHA || gitHead();
+// The CI gate reads apps/web/e2e/artifacts/<the harness file name>, so the artifact folder has to
+// carry the -e2e suffix this file has: run 50413514962 passed P1 and P2 and was still refused with
+// no_evidence_json because it wrote beside where the verdict looks.
+const outDir = join(artifactsDir, "projects-scenario-menu-state-e2e");
 const evidenceDir = join(artifactsDir, "..", "..", "..", "..", "docs", "workspace", "evidence", "scenario-register-menu-state-2026-12-10");
 mkdirSync(outDir, { recursive: true });
 mkdirSync(evidenceDir, { recursive: true });
@@ -67,7 +73,10 @@ function assert(condition, message) {
 }
 
 function record(id, name, status, details = {}) {
-  scenarios.push({ id, name, status, at: new Date().toISOString(), ...details });
+  // `status` goes after the spread. A scenario body that returns its own `status` key - P5 reports the
+  // HTTP answer it asserted on - used to overwrite the verdict word here, and the CI gate counts rows
+  // whose status is exactly "pass", so a green browser leg would still have been refused.
+  scenarios.push({ id, name, at: new Date().toISOString(), ...details, status });
   log(`  ${status.toUpperCase()} ${id}. ${name}`);
 }
 
@@ -127,7 +136,7 @@ const projectMenu = `(() => {
 })()`;
 
 async function capture(page, name) {
-  const file = `projects-scenario-menu-state/${name}.png`;
+  const file = `projects-scenario-menu-state-e2e/${name}.png`;
   await page.screenshot(file);
   copyFileSync(join(artifactsDir, file), join(evidenceDir, `${name}.png`));
   screenshots.push(`${name}.png`);
@@ -256,24 +265,22 @@ const dialogState = `(() => {
 })()`;
 
 async function main() {
-  let managed = null;
-  let url = baseUrl?.replace(/\/$/, "") ?? null;
+  let url = baseUrl.replace(/\/$/, "");
   let threw = null;
   let report = null;
+  let chrome = null;
+  let page = null;
   try {
-    if (url) {
-      await waitForHttp(`${url}/preview/health`, 30000);
-    } else {
-      log("Starting an isolated preview runtime (temporary SQLite, random port)");
-      managed = await startManagedRuntime();
-      url = managed.baseUrl;
-    }
+    // CI sets no CUBI_PREVIEW_URL on purpose, so the preview has to come up here or this harness
+    // witnesses nothing at all. When the variable is set, ensurePreview attaches and stops nothing.
+    witness = await ensurePreview(url, log);
+    url = witness.baseUrl;
     log(`Preview runtime: ${url}`);
-    const health = await waitForHttp(`${url}/preview/health`, 15000);
+    const health = await waitForHttp(`${url}/preview/health`, 30000);
     assert(health.status === "ok", "preview health status");
 
-    const chrome = await launchChrome();
-    const page = new Page(chrome.cdp);
+    chrome = await launchChrome();
+    page = new Page(chrome.cdp);
     await page.initialize();
     page.cdp.on("Runtime.exceptionThrown", (params) => {
       exceptions.push(params.exceptionDetails?.exception?.description ?? params.exceptionDetails?.text ?? "unknown exception");
@@ -293,6 +300,7 @@ async function main() {
       contract: "cubi-scenario-register-menu-state.v1",
       baseUrl: url,
       gitHead: gitHead(),
+      testedCodeSha,
       capturedAt: new Date().toISOString(),
       fixtures: {
         sharedReference: { script: "apps/web/e2e/stage-shared-reference.py", projectId: SHARED_PROJECT },
@@ -401,14 +409,17 @@ async function main() {
     });
 
     const checkout = await scenario("P3", "checking the source out greys the entry with the service's sentence, and the merge route refuses for the same reason", async () => {
-      const rows = await page.evaluate(`(async () => (await fetch("/api/projects")).then((r) => r.json()))()`, { awaitPromise: true });
+      const rows = await page.evaluate(`(async () => {
+        const response = await fetch("/api/projects");
+        return await response.json();
+      })()`, { awaitPromise: true });
       const sourceRow = (rows.projects ?? []).find((entry) => entry.project_id === SOURCE);
       assert(sourceRow && typeof sourceRow.settings_revision === "number", `source row for the checkout: ${JSON.stringify(sourceRow)}`);
       const out = await page.evaluate(`(async () => {
-        const response = await fetch("/api/projects/${SOURCE}/checkout", {
+        const response = await fetch("/api/projects/" + encodeURIComponent(${JSON.stringify(SOURCE)}) + "/checkout", {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ checked_out: true, expected_revision: ${sourceRow.settings_revision} }),
+          body: JSON.stringify({ checked_out: true, expected_revision: ${JSON.stringify(sourceRow.settings_revision)} }),
         });
         return { status: response.status, payload: await response.json() };
       })()`, { awaitPromise: true });
@@ -437,7 +448,7 @@ async function main() {
 
       // The other door: the same session asking the merge route directly gets the same code.
       const refusal = await page.evaluate(`(async () => {
-        const response = await fetch("/api/projects/${reflectionId}/scenario/merge/preview", {
+        const response = await fetch("/api/projects/" + encodeURIComponent(${JSON.stringify(reflectionId)}) + "/scenario/merge/preview", {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({}),
@@ -457,14 +468,17 @@ async function main() {
       }
 
       // Put it back: the grey must come off, which only a live read can do.
-      const reRead = await page.evaluate(`(async () => (await fetch("/api/projects/${SOURCE}")).then((r) => r.json()))()`, { awaitPromise: true });
+      const reRead = await page.evaluate(`(async () => {
+        const response = await fetch("/api/projects/" + encodeURIComponent(${JSON.stringify(SOURCE)}));
+        return await response.json();
+      })()`, { awaitPromise: true });
       const revision = reRead.project?.settings_revision ?? reRead.settings_revision;
       assert(typeof revision === "number", `source row for the check-in: ${JSON.stringify(reRead).slice(0, 200)}`);
       const back = await page.evaluate(`(async () => {
-        const response = await fetch("/api/projects/${SOURCE}/checkout", {
+        const response = await fetch("/api/projects/" + encodeURIComponent(${JSON.stringify(SOURCE)}) + "/checkout", {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ checked_out: false, expected_revision: ${revision} }),
+          body: JSON.stringify({ checked_out: false, expected_revision: ${JSON.stringify(revision)} }),
         });
         return { status: response.status, payload: await response.json() };
       })()`, { awaitPromise: true });
@@ -484,13 +498,13 @@ async function main() {
       // A freshly copied reflection is identical to its source, so the merge needs a real
       // difference first — the same PATCH endpoint the activity editor uses.
       const edit = await page.evaluate(`(async () => {
-        const list = await fetch("/api/projects/${reflectionId}/p6/activities").then((r) => r.json());
+        const list = await fetch("/api/projects/" + encodeURIComponent(${JSON.stringify(reflectionId)}) + "/p6/activities").then((r) => r.json());
         const items = (list.activities ?? []).map((item) => item.activity).filter(Boolean);
         items.sort((a, b) => String(a.activity_id).localeCompare(String(b.activity_id)));
         const activity = items[0];
         if (!activity) return { ok: false };
         const response = await fetch(
-          "/api/projects/${reflectionId}/p6/activities/" + encodeURIComponent(activity.activity_id),
+          "/api/projects/" + encodeURIComponent(${JSON.stringify(reflectionId)}) + "/p6/activities/" + encodeURIComponent(activity.activity_id),
           {
             method: "PATCH",
             headers: { "content-type": "application/json" },
@@ -549,8 +563,8 @@ async function main() {
       // DEC-014's other half: a menu read is an observation, not an event. Three reads of
       // a row whose answer is a refusal must add no journal row and change no source cell.
       const before = await page.evaluate(`(async () => {
-        const history = await fetch("/api/projects/${reflectionId}/scenario/merge/history").then((r) => r.json());
-        const list = await fetch("/api/projects/${SOURCE}/p6/activities").then((r) => r.json());
+        const history = await fetch("/api/projects/" + encodeURIComponent(${JSON.stringify(reflectionId)}) + "/scenario/merge/history").then((r) => r.json());
+        const list = await fetch("/api/projects/" + encodeURIComponent(${JSON.stringify(SOURCE)}) + "/p6/activities").then((r) => r.json());
         const items = (list.activities ?? []).map((item) => item.activity).filter(Boolean);
         const activity = items.find((item) => item.activity_id === ${JSON.stringify(edit.activityId)});
         return { merges: (history.merges ?? []).map((entry) => [entry.outcome, entry.merge_id].join("|")), duration: activity?.duration_value ?? null };
@@ -560,8 +574,8 @@ async function main() {
         assert(JSON.stringify(again.payload) === JSON.stringify(payload), `the ${attempt + 2}nd menu read answered differently: ${JSON.stringify(again.payload).slice(0, 200)}`);
       }
       const after = await page.evaluate(`(async () => {
-        const history = await fetch("/api/projects/${reflectionId}/scenario/merge/history").then((r) => r.json());
-        const list = await fetch("/api/projects/${SOURCE}/p6/activities").then((r) => r.json());
+        const history = await fetch("/api/projects/" + encodeURIComponent(${JSON.stringify(reflectionId)}) + "/scenario/merge/history").then((r) => r.json());
+        const list = await fetch("/api/projects/" + encodeURIComponent(${JSON.stringify(SOURCE)}) + "/p6/activities").then((r) => r.json());
         const items = (list.activities ?? []).map((item) => item.activity).filter(Boolean);
         const activity = items.find((item) => item.activity_id === ${JSON.stringify(edit.activityId)});
         return { merges: (history.merges ?? []).map((entry) => [entry.outcome, entry.merge_id].join("|")), duration: activity?.duration_value ?? null };
@@ -580,10 +594,10 @@ async function main() {
     });
 
     await scenario("P5", "a shared reference row's menu answer can only take entries away", async () => {
-      if (!managed?.database) {
+      if (!witness?.runtime?.database) {
         return { __skipped: "CUBI_PREVIEW_URL points at a runtime this probe does not own, so no local database could be staged" };
       }
-      stageSharedReference(managed.database);
+      stageSharedReference(witness.runtime.database);
       await page.navigate(`${url}/app?view=live`);
       const reloaded = await openRegister(page);
       const sharedRow = reloaded.rows.find((row) => row.id === SHARED_PROJECT);
@@ -612,7 +626,7 @@ async function main() {
         }
       }
       await closeMenu(page);
-      return { status: answer.status, payload: answer.status === 200 ? answer.payload : answer.payload?.code, menuItems: menu.items };
+      return { answerStatus: answer.status, payload: answer.status === 200 ? answer.payload : answer.payload?.code, menuItems: menu.items };
     });
 
     const untagged = apiFailures.filter((failure) => !failure.expected);
@@ -621,14 +635,48 @@ async function main() {
     assert(consoleErrors.length === 0, `console errors: ${JSON.stringify(consoleErrors)}`);
   } catch (error) {
     threw = error;
+    if (!report) {
+      // A death before the report object exists still owes the gate an artifact. Without this the run
+      // leaves an empty folder and reads as no_evidence_json, which is the shape that hid this unit's
+      // real failure (a page evaluation that threw in P3) behind a harness verdict about missing files.
+      report = {
+        contract: "cubi-scenario-register-menu-state.v1",
+        baseUrl: url,
+        gitHead: gitHead(),
+        testedCodeSha,
+        capturedAt: new Date().toISOString(),
+        harnessError: String(error?.stack ?? error?.message ?? error),
+      };
+    }
     throw error;
   } finally {
     if (report) {
+      // The counters come from the shared stamp, the same rule the CI gate applies, so the bundle and
+      // the verdict cannot disagree about what passed.
+      stampWitnessReport(report, scenarios);
+      report.skipped = scenarios.filter((entry) => entry.status === "skipped").length;
+      // This journey drives deliberate refusals and tags them - P3's refusal on the merge preview
+      // and P5's read-only answer on the shared row. The CI gate pushes a problem for every entry
+      // left in apiFailures, so the tagged rows move to their own key at write time, the split
+      // projects-scenario-e2e.mjs makes. An empty apiFailures then means nothing unexpected answered
+      // 4xx/5xx, and a green leg cannot read RED for correct behaviour.
+      const expected = apiFailures.filter((entry) => entry.expected);
+      const unexpected = apiFailures.filter((entry) => !entry.expected);
+      report.expectedApiFailures = expected;
+      report.apiFailures = unexpected;
       writeFileSync(join(outDir, "projects-scenario-menu-state-evidence.json"), JSON.stringify(report, null, 2));
       copyFileSync(join(outDir, "projects-scenario-menu-state-evidence.json"), join(evidenceDir, "projects-scenario-menu-state-evidence.json"));
       log(`\nEvidence: ${evidenceDir}`);
+      log(`status ${report.status} pass ${report.passed} nonpass ${report.failed} `
+        + `skipped ${report.skipped} exceptions ${exceptions.length} `
+        + `consoleErrors ${consoleErrors.length} apiFailures ${unexpected.length} `
+        + `expected ${expected.length}`);
     }
-    if (managed) managed.stop();
+    // The preview is this harness's own process and temp database, and CI will not clean them up. It is
+    // released first so a hung page cannot keep the booted server alive.
+    if (witness) await witness.stop();
+    if (page?.cdp) page.cdp.close();
+    if (chrome?.stop) await chrome.stop();
   }
   if (threw) throw threw;
 }

@@ -1,0 +1,93 @@
+witness (projects-scenario-menu-state-e2e.mjs)	Run projects-scenario-menu-state-e2e.mjs against the served preview	﻿2026-12-18T23:53:50.6335616Z ##[group]Run set -uo pipefail
+witness (projects-scenario-menu-state-e2e.mjs)	Run projects-scenario-menu-state-e2e.mjs against the served preview	2026-12-18T23:53:50.6335956Z ^[[36;1mset -uo pipefail^[[0m
+witness (projects-scenario-menu-state-e2e.mjs)	Run projects-scenario-menu-state-e2e.mjs against the served preview	2026-12-18T23:53:50.6336474Z ^[[36;1m# The artifact must name the commit this runner checked out, so gitHead and testedCodeSha can be^[[0m
+witness (projects-scenario-menu-state-e2e.mjs)	Run projects-scenario-menu-state-e2e.mjs against the served preview	2026-12-18T23:53:50.6337123Z ^[[36;1m# compared for real instead of both falling back to the same default.^[[0m
+witness (projects-scenario-menu-state-e2e.mjs)	Run projects-scenario-menu-state-e2e.mjs against the served preview	2026-12-18T23:53:50.6337652Z ^[[36;1mexport CUBI_TESTED_CODE_SHA="$(git rev-parse HEAD)"^[[0m
+witness (projects-scenario-menu-state-e2e.mjs)	Run projects-scenario-menu-state-e2e.mjs against the served preview	2026-12-18T23:53:50.6338092Z ^[[36;1mecho "CUBI_TESTED_CODE_SHA=$CUBI_TESTED_CODE_SHA"^[[0m
+witness (projects-scenario-menu-state-e2e.mjs)	Run projects-scenario-menu-state-e2e.mjs against the served preview	2026-12-18T23:53:50.6338457Z ^[[36;1mcode=0^[[0m
+witness (projects-scenario-menu-state-e2e.mjs)	Run projects-scenario-menu-state-e2e.mjs against the served preview	2026-12-18T23:53:50.6339140Z ^[[36;1mnode "e2e/projects-scenario-menu-state-e2e.mjs" 2>&1 | tee "$RUNNER_TEMP/projects-scenario-menu-state-e2e.mjs.log" || code="${PIPESTATUS[0]}"^[[0m
+witness (projects-scenario-menu-state-e2e.mjs)	Run projects-scenario-menu-state-e2e.mjs against the served preview	2026-12-18T23:53:50.6339913Z ^[[36;1mecho "harness_exit=$code"^[[0m
+witness (projects-scenario-menu-state-e2e.mjs)	Run projects-scenario-menu-state-e2e.mjs against the served preview	2026-12-18T23:53:50.6340664Z ^[[36;1mcp "$RUNNER_TEMP/projects-scenario-menu-state-e2e.mjs.log" "e2e/artifacts/projects-scenario-menu-state-e2e.mjs.log" 2>/dev/null || true^[[0m
+witness (projects-scenario-menu-state-e2e.mjs)	Run projects-scenario-menu-state-e2e.mjs against the served preview	2026-12-18T23:53:50.6341439Z ^[[36;1mexit "$code"^[[0m
+witness (projects-scenario-menu-state-e2e.mjs)	Run projects-scenario-menu-state-e2e.mjs against the served preview	2026-12-18T23:53:50.6373948Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+witness (projects-scenario-menu-state-e2e.mjs)	Run projects-scenario-menu-state-e2e.mjs against the served preview	2026-12-18T23:53:50.6374355Z env:
+witness (projects-scenario-menu-state-e2e.mjs)	Run projects-scenario-menu-state-e2e.mjs against the served preview	2026-12-18T23:53:50.6374658Z   pythonLocation: /opt/hostedtoolcache/Python/3.12.16/x64
+witness (projects-scenario-menu-state-e2e.mjs)	Run projects-scenario-menu-state-e2e.mjs against the served preview	2026-12-18T23:53:50.6375163Z   PKG_CONFIG_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig
+witness (projects-scenario-menu-state-e2e.mjs)	Run projects-scenario-menu-state-e2e.mjs against the served preview	2026-12-18T23:53:50.6375645Z   Python_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+witness (projects-scenario-menu-state-e2e.mjs)	Run projects-scenario-menu-state-e2e.mjs against the served preview	2026-12-18T23:53:50.6376084Z   Python2_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+witness (projects-scenario-menu-state-e2e.mjs)	Run projects-scenario-menu-state-e2e.mjs against the served preview	2026-12-18T23:53:50.6376512Z   Python3_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+witness (projects-scenario-menu-state-e2e.mjs)	Run projects-scenario-menu-state-e2e.mjs against the served preview	2026-12-18T23:53:50.6376937Z   LD_LIBRARY_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib
+witness (projects-scenario-menu-state-e2e.mjs)	Run projects-scenario-menu-state-e2e.mjs against the served preview	2026-12-18T23:53:50.6377281Z   CUBI_PYTHON: python
+witness (projects-scenario-menu-state-e2e.mjs)	Run projects-scenario-menu-state-e2e.mjs against the served preview	2026-12-18T23:53:50.6377498Z   CUBI_CHROME_NO_SANDBOX: 1
+witness (projects-scenario-menu-state-e2e.mjs)	Run projects-scenario-menu-state-e2e.mjs against the served preview	2026-12-18T23:53:50.6377752Z   CUBI_EVIDENCE_DATE: ci-50413514962
+witness (projects-scenario-menu-state-e2e.mjs)	Run projects-scenario-menu-state-e2e.mjs against the served preview	2026-12-18T23:53:50.6378003Z ##[endgroup]
+witness (projects-scenario-menu-state-e2e.mjs)	Run projects-scenario-menu-state-e2e.mjs against the served preview	2026-12-18T23:53:50.6437700Z CUBI_TESTED_CODE_SHA=f576b5f5a2e0241b9acad9a70dbed1608b859f03
+witness (projects-scenario-menu-state-e2e.mjs)	Run projects-scenario-menu-state-e2e.mjs against the served preview	2026-12-18T23:53:50.6768855Z Starting an isolated preview runtime (temporary SQLite, random port)
+witness (projects-scenario-menu-state-e2e.mjs)	Run projects-scenario-menu-state-e2e.mjs against the served preview	2026-12-18T23:53:53.9814472Z Preview runtime: http://127.0.0.1:42613
+witness (projects-scenario-menu-state-e2e.mjs)	Run projects-scenario-menu-state-e2e.mjs against the served preview	2026-12-18T23:54:09.9615653Z 
+witness (projects-scenario-menu-state-e2e.mjs)	Run projects-scenario-menu-state-e2e.mjs against the served preview	2026-12-18T23:54:09.9616552Z [P1] the menu-state route answers on the live runtime and the source row agrees with it
+witness (projects-scenario-menu-state-e2e.mjs)	Run projects-scenario-menu-state-e2e.mjs against the served preview	2026-12-18T23:54:10.2880475Z   captured projects-scenario-menu-state/p1-source-row-menu.png
+witness (projects-scenario-menu-state-e2e.mjs)	Run projects-scenario-menu-state-e2e.mjs against the served preview	2026-12-18T23:54:10.4399304Z   PASS P1. the menu-state route answers on the live runtime and the source row agrees with it
+witness (projects-scenario-menu-state-e2e.mjs)	Run projects-scenario-menu-state-e2e.mjs against the served preview	2026-12-18T23:54:10.4399737Z 
+witness (projects-scenario-menu-state-e2e.mjs)	Run projects-scenario-menu-state-e2e.mjs against the served preview	2026-12-18T23:54:10.4400090Z [P2] a reflection created in the menu is offered the merge entry because the service says it is unblocked
+witness (projects-scenario-menu-state-e2e.mjs)	Run projects-scenario-menu-state-e2e.mjs against the served preview	2026-12-18T23:54:12.0694535Z   captured projects-scenario-menu-state/p2-reflection-menu-enabled.png
+witness (projects-scenario-menu-state-e2e.mjs)	Run projects-scenario-menu-state-e2e.mjs against the served preview	2026-12-18T23:54:12.2212919Z   PASS P2. a reflection created in the menu is offered the merge entry because the service says it is unblocked
+witness (projects-scenario-menu-state-e2e.mjs)	Run projects-scenario-menu-state-e2e.mjs against the served preview	2026-12-18T23:54:12.2213614Z 
+witness (projects-scenario-menu-state-e2e.mjs)	Run projects-scenario-menu-state-e2e.mjs against the served preview	2026-12-18T23:54:12.2214097Z [P3] checking the source out greys the entry with the service's sentence, and the merge route refuses for the same reason
+witness (projects-scenario-menu-state-e2e.mjs)	Run projects-scenario-menu-state-e2e.mjs against the served preview	2026-12-18T23:54:12.2268122Z   FAIL P3. checking the source out greys the entry with the service's sentence, and the merge route refuses for the same reason
+witness (projects-scenario-menu-state-e2e.mjs)	Run projects-scenario-menu-state-e2e.mjs against the served preview	2026-12-18T23:54:12.2269423Z 
+witness (projects-scenario-menu-state-e2e.mjs)	Run projects-scenario-menu-state-e2e.mjs against the served preview	2026-12-18T23:54:12.2270741Z Evidence: /home/runner/work/consttruction-pm-platform/consttruction-pm-platform/docs/workspace/evidence/scenario-register-menu-state-2026-12-10
+witness (projects-scenario-menu-state-e2e.mjs)	Run projects-scenario-menu-state-e2e.mjs against the served preview	2026-12-18T23:54:12.2273118Z 
+witness (projects-scenario-menu-state-e2e.mjs)	Run projects-scenario-menu-state-e2e.mjs against the served preview	2026-12-18T23:54:12.2273815Z E2E FAILED: PAGE_EVALUATION_FAILED: TypeError: (intermediate value).then is not a function
+witness (projects-scenario-menu-state-e2e.mjs)	Run projects-scenario-menu-state-e2e.mjs against the served preview	2026-12-18T23:54:12.2274517Z     at <anonymous>:1:45
+witness (projects-scenario-menu-state-e2e.mjs)	Run projects-scenario-menu-state-e2e.mjs against the served preview	2026-12-18T23:54:12.2275053Z (async () => (await fetch("/api/projects")).then((r) => r.json()))()
+witness (projects-scenario-menu-state-e2e.mjs)	Run projects-scenario-menu-state-e2e.mjs against the served preview	2026-12-18T23:54:12.2275419Z exceptions: []
+witness (projects-scenario-menu-state-e2e.mjs)	Run projects-scenario-menu-state-e2e.mjs against the served preview	2026-12-18T23:54:12.2275644Z apiFailures: []
+witness (projects-scenario-menu-state-e2e.mjs)	Run projects-scenario-menu-state-e2e.mjs against the served preview	2026-12-18T23:54:12.2275870Z consoleErrors: []
+witness (projects-scenario-menu-state-e2e.mjs)	Run projects-scenario-menu-state-e2e.mjs against the served preview	2026-12-18T23:54:12.2347914Z harness_exit=1
+witness (projects-scenario-menu-state-e2e.mjs)	Run projects-scenario-menu-state-e2e.mjs against the served preview	2026-12-18T23:54:12.2375181Z ##[error]Process completed with exit code 1.
+witness (projects-scenario-menu-state-e2e.mjs)	Gate the artifact on the tested commit	﻿2026-12-18T23:54:12.2412882Z ##[group]Run set -uo pipefail
+witness (projects-scenario-menu-state-e2e.mjs)	Gate the artifact on the tested commit	2026-12-18T23:54:12.2413156Z ^[[36;1mset -uo pipefail^[[0m
+witness (projects-scenario-menu-state-e2e.mjs)	Gate the artifact on the tested commit	2026-12-18T23:54:12.2413351Z ^[[36;1mcd "$GITHUB_WORKSPACE"^[[0m
+witness (projects-scenario-menu-state-e2e.mjs)	Gate the artifact on the tested commit	2026-12-18T23:54:12.2414252Z ^[[36;1mbase="projects-scenario-menu-state-e2e.mjs"^[[0m
+witness (projects-scenario-menu-state-e2e.mjs)	Gate the artifact on the tested commit	2026-12-18T23:54:12.2414535Z ^[[36;1mbase="${base%.mjs}"^[[0m
+witness (projects-scenario-menu-state-e2e.mjs)	Gate the artifact on the tested commit	2026-12-18T23:54:12.2414875Z ^[[36;1m# Judge with the instrument taken from THIS ref before the pin, so a branch that predates the verdict^[[0m
+witness (projects-scenario-menu-state-e2e.mjs)	Gate the artifact on the tested commit	2026-12-18T23:54:12.2415400Z ^[[36;1m# script can still be witnessed honestly instead of dying on a missing file after a green browser run.^[[0m
+witness (projects-scenario-menu-state-e2e.mjs)	Gate the artifact on the tested commit	2026-12-18T23:54:12.2415799Z ^[[36;1mver="$RUNNER_TEMP/ci-witness-verdict.mjs"^[[0m
+witness (projects-scenario-menu-state-e2e.mjs)	Gate the artifact on the tested commit	2026-12-18T23:54:12.2416047Z ^[[36;1mif [ ! -f "$ver" ]; then^[[0m
+witness (projects-scenario-menu-state-e2e.mjs)	Gate the artifact on the tested commit	2026-12-18T23:54:12.2416331Z ^[[36;1m  ver="docs/qa/tools/v26-help-parity-audit/ci-witness-verdict.mjs"^[[0m
+witness (projects-scenario-menu-state-e2e.mjs)	Gate the artifact on the tested commit	2026-12-18T23:54:12.2416610Z ^[[36;1mfi^[[0m
+witness (projects-scenario-menu-state-e2e.mjs)	Gate the artifact on the tested commit	2026-12-18T23:54:12.2416779Z ^[[36;1mif [ ! -f "$ver" ]; then^[[0m
+witness (projects-scenario-menu-state-e2e.mjs)	Gate the artifact on the tested commit	2026-12-18T23:54:12.2417235Z ^[[36;1m  echo "NO_VERDICT_INSTRUMENT: neither the dispatched ref nor the tested commit carries the gate script, so this run cannot certify its own artifact"^[[0m
+witness (projects-scenario-menu-state-e2e.mjs)	Gate the artifact on the tested commit	2026-12-18T23:54:12.2417753Z ^[[36;1m  exit 1^[[0m
+witness (projects-scenario-menu-state-e2e.mjs)	Gate the artifact on the tested commit	2026-12-18T23:54:12.2417917Z ^[[36;1mfi^[[0m
+witness (projects-scenario-menu-state-e2e.mjs)	Gate the artifact on the tested commit	2026-12-18T23:54:12.2418075Z ^[[36;1mecho "judging_with=$ver"^[[0m
+witness (projects-scenario-menu-state-e2e.mjs)	Gate the artifact on the tested commit	2026-12-18T23:54:12.2418269Z ^[[36;1mnode "$ver" \^[[0m
+witness (projects-scenario-menu-state-e2e.mjs)	Gate the artifact on the tested commit	2026-12-18T23:54:12.2418591Z ^[[36;1m  "apps/web/e2e/artifacts/$base" --expect="$(git -C "$GITHUB_WORKSPACE" rev-parse HEAD)" \^[[0m
+witness (projects-scenario-menu-state-e2e.mjs)	Gate the artifact on the tested commit	2026-12-18T23:54:12.2418955Z ^[[36;1m  | tee "$RUNNER_TEMP/verdict-$base.txt"^[[0m
+witness (projects-scenario-menu-state-e2e.mjs)	Gate the artifact on the tested commit	2026-12-18T23:54:12.2419194Z ^[[36;1mcode="${PIPESTATUS[0]}"^[[0m
+witness (projects-scenario-menu-state-e2e.mjs)	Gate the artifact on the tested commit	2026-12-18T23:54:12.2419385Z ^[[36;1m{^[[0m
+witness (projects-scenario-menu-state-e2e.mjs)	Gate the artifact on the tested commit	2026-12-18T23:54:12.2419603Z ^[[36;1m  echo "### projects-scenario-menu-state-e2e.mjs verdict"^[[0m
+witness (projects-scenario-menu-state-e2e.mjs)	Gate the artifact on the tested commit	2026-12-18T23:54:12.2419913Z ^[[36;1m  echo ""^[[0m
+witness (projects-scenario-menu-state-e2e.mjs)	Gate the artifact on the tested commit	2026-12-18T23:54:12.2420081Z ^[[36;1m  echo '```'^[[0m
+witness (projects-scenario-menu-state-e2e.mjs)	Gate the artifact on the tested commit	2026-12-18T23:54:12.2420274Z ^[[36;1m  cat "$RUNNER_TEMP/verdict-$base.txt"^[[0m
+witness (projects-scenario-menu-state-e2e.mjs)	Gate the artifact on the tested commit	2026-12-18T23:54:12.2420501Z ^[[36;1m  echo '```'^[[0m
+witness (projects-scenario-menu-state-e2e.mjs)	Gate the artifact on the tested commit	2026-12-18T23:54:12.2420678Z ^[[36;1m} >> "$GITHUB_STEP_SUMMARY"^[[0m
+witness (projects-scenario-menu-state-e2e.mjs)	Gate the artifact on the tested commit	2026-12-18T23:54:12.2420902Z ^[[36;1mif [ "$code" -ne 0 ]; then^[[0m
+witness (projects-scenario-menu-state-e2e.mjs)	Gate the artifact on the tested commit	2026-12-18T23:54:12.2421246Z ^[[36;1m  echo "WITNESS_NOT_ACCEPTABLE: the artifact does not prove a green witness on the checked-out commit"^[[0m
+witness (projects-scenario-menu-state-e2e.mjs)	Gate the artifact on the tested commit	2026-12-18T23:54:12.2421593Z ^[[36;1m  exit 1^[[0m
+witness (projects-scenario-menu-state-e2e.mjs)	Gate the artifact on the tested commit	2026-12-18T23:54:12.2421748Z ^[[36;1mfi^[[0m
+witness (projects-scenario-menu-state-e2e.mjs)	Gate the artifact on the tested commit	2026-12-18T23:54:12.2421901Z ^[[36;1mecho "WITNESS_ACCEPTABLE"^[[0m
+witness (projects-scenario-menu-state-e2e.mjs)	Gate the artifact on the tested commit	2026-12-18T23:54:12.2451617Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+witness (projects-scenario-menu-state-e2e.mjs)	Gate the artifact on the tested commit	2026-12-18T23:54:12.2451889Z env:
+witness (projects-scenario-menu-state-e2e.mjs)	Gate the artifact on the tested commit	2026-12-18T23:54:12.2452112Z   pythonLocation: /opt/hostedtoolcache/Python/3.12.16/x64
+witness (projects-scenario-menu-state-e2e.mjs)	Gate the artifact on the tested commit	2026-12-18T23:54:12.2452436Z   PKG_CONFIG_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig
+witness (projects-scenario-menu-state-e2e.mjs)	Gate the artifact on the tested commit	2026-12-18T23:54:12.2452767Z   Python_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+witness (projects-scenario-menu-state-e2e.mjs)	Gate the artifact on the tested commit	2026-12-18T23:54:12.2453062Z   Python2_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+witness (projects-scenario-menu-state-e2e.mjs)	Gate the artifact on the tested commit	2026-12-18T23:54:12.2453357Z   Python3_ROOT_DIR: /opt/hostedtoolcache/Python/3.12.16/x64
+witness (projects-scenario-menu-state-e2e.mjs)	Gate the artifact on the tested commit	2026-12-18T23:54:12.2453795Z   LD_LIBRARY_PATH: /opt/hostedtoolcache/Python/3.12.16/x64/lib
+witness (projects-scenario-menu-state-e2e.mjs)	Gate the artifact on the tested commit	2026-12-18T23:54:12.2454070Z ##[endgroup]
+witness (projects-scenario-menu-state-e2e.mjs)	Gate the artifact on the tested commit	2026-12-18T23:54:12.2514463Z judging_with=/home/runner/work/_temp/ci-witness-verdict.mjs
+witness (projects-scenario-menu-state-e2e.mjs)	Gate the artifact on the tested commit	2026-12-18T23:54:12.2728864Z VERDICT refused reason=no_evidence_json path=apps/web/e2e/artifacts/projects-scenario-menu-state-e2e
+witness (projects-scenario-menu-state-e2e.mjs)	Gate the artifact on the tested commit	2026-12-18T23:54:12.2730112Z HINT the harness never reached its report step (or wrote elsewhere); an empty artifact is not a witness.
+witness (projects-scenario-menu-state-e2e.mjs)	Gate the artifact on the tested commit	2026-12-18T23:54:12.2750770Z ##[error]Process completed with exit code 1.
