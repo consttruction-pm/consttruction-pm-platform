@@ -1,0 +1,123 @@
+SC-36 - the landing record for PR 2565, squash d3daf0866 on main.
+Written 2026-12-19 by scripts/record-sc36-landing.py, which runs the prover and refuses unless it prints its own
+verdict lines; nothing in the header below is retyped from a terminal.
+
+  squash (landed on main) .......... d3daf08663d7772e001c25fb6645c27eb3f71134  tree 2e500eaecb2509d81def2893932e2073cb325cc7
+  only parent (pre-merge main) ..... 959917f4ffa8c83efc40f5d9f3b7cb9948149e4a
+  where main stands now ............ origin/main b29ce4e3d sits 1 commit(s) above the squash; 3 path(s) changed since, 3 of them outside docs/ and 0 of them inside this unit's 52 landed path(s), so the unit as it stands on main is byte-for-byte what landed here
+  gated head the checks measured ... 9ed5b3b43ddfbac3b8b46800da17ebb55dd52e12
+  merge-tree prediction at landing . 2e500eaecb25
+  landed paths / outside the unit .. 52 paths, 14 outside docs/workspace/evidence/sc36-copy-baselines-dialog-2026-12-19
+  CI browser witness ............... run 50475285425 on head 3794e0253 (see ci-witness-run-50475285425-green.txt)
+  earlier witness this supersedes .. 50429795348 on a052a4506
+  checks on the gated head ......... typecheck (apps/web)=pass, test (3.12)=pass, typecheck (apps/client-sync)=pass, test (3.13)=pass, test (3.11)=pass, web=pass, typecheck (apps/desktop)=pass, typecheck (apps/mobile)=pass, Vercel – cubi-web-preview=fail
+
+Commands, verbatim:
+  git rev-list --parents -n1 d3daf0866
+  git rev-list --first-parent origin/main | findstr d3daf0866
+  git rev-list --count d3daf0866..origin/main
+  git diff --name-only d3daf0866 origin/main  (what has landed on top of the squash)
+  git diff --name-only 959917f4f d3daf0866  (this unit's landed path set)
+  py -3 -X utf8 -B docs/workspace/evidence/sc35-flyout-retry-2026-12-18/scripts/prove-sc35-squash-landing.py --root . --squash d3daf0866 --parent 959917f4f --branch 9ed5b3b43 --unit docs/workspace/evidence/sc36-copy-baselines-dialog-2026-12-19 \
+      --control-mismatch --control-rewritten --control-dropped
+  gh pr view 2565 --repo consttruction-pm/consttruction-pm-platform --json state,mergedAt,mergeCommit
+  gh pr checks 2565 --repo consttruction-pm/consttruction-pm-platform --json name,bucket
+  py -3 -X utf8 -B docs/workspace/evidence/sc36-copy-baselines-dialog-2026-12-19/scripts/record-sc36-landing.py --selftest
+  py -3 -X utf8 -B docs/workspace/evidence/sc36-copy-baselines-dialog-2026-12-19/scripts/record-sc36-landing.py --squash d3daf0866 --parent 959917f4f --gated-head 9ed5b3b43 \
+      --witness-run 50475285425 --witness-sha 3794e0253 --prior-witness 50429795348 --prior-sha a052a4506
+
+The prover moves no refs and checks nothing out, and the worktree line at the end of its transcript says
+so for this record's own tree. The three controls are planted states, not descriptions: a mismatched
+tree, a rewritten blob and a dropped path, each convicted by the check that should catch it. The
+recorder carries a --selftest of its own that judges nine planted landing states, including the pair
+this record turns on: main advancing above the squash is legitimate and releases, a squash absent from
+main's first-parent chain does not.
+
+prover transcript, verbatim:
+
+sc36-copy-baselines-dialog-2026-12-19 squash-landing proof, read from the repository at C:\Users\SAAM FF\Documents\GitHub\cubi-line2-sc36
+Ran: C:\Users\SAAM FF\Documents\cubi-ci-tools\Python313\python.exe -X utf8 -B C:\Users\SAAM FF\Documents\GitHub\cubi-line2-sc36\docs\workspace\evidence\sc35-flyout-retry-2026-12-18\scripts\prove-sc35-squash-landing.py --root C:\Users\SAAM FF\Documents\GitHub\cubi-line2-sc36 --squash d3daf08663d7772e001c25fb6645c27eb3f71134 --parent 959917f4ffa8c83efc40f5d9f3b7cb9948149e4a --branch 9ed5b3b43ddfbac3b8b46800da17ebb55dd52e12 --unit docs/workspace/evidence/sc36-copy-baselines-dialog-2026-12-19 --control-mismatch --control-rewritten --control-dropped
+== real: squash d3daf0866 over parent 959917f4f, branch 9ed5b3b43, merge base ee735ef14
+  1. merge-tree prediction 2e500eaecb25 vs squash tree 2e500eaecb25 -> equal True
+  2. landed 52 paths vs branch delta 52 -> landed-not-branch 0, branch-not-landed 0
+  3. paths whose blob on main differs from the branch's blob: 0
+  2b. paths present on one side only, though the name is in both deltas: 0
+  landed 52 path(s): 38 under docs/workspace/evidence/sc36-copy-baselines-dialog-2026-12-19, 14 outside it
+     outside apps/web/e2e/projects-scenario-e2e.mjs
+     outside apps/web/src/main.ts
+     outside apps/web/src/scenario-api.ts
+     outside apps/web/src/scenario-copy-baselines-dialog.test.ts
+     outside apps/web/src/scenario-copy-baselines-dialog.ts
+     outside docs/audit/fix-log-scenario.md
+     outside docs/workspace/evidence/sc35-flyout-retry-2026-12-18/scripts/prove-sc35-squash-landing.py
+     outside src/construction_pm/http/scenario_routes.py
+VERDICT: SC36 LANDING PROOF PASS (real)
+
+== control A (check 1): an earlier first-parent tip 2bbd59a794b4b31207efc3eec71b2c4fc829a96b cannot predict this squash tree
+== mismatch: squash d3daf0866 over parent 959917f4f, branch 2bbd59a79, merge base ee735ef14
+  1. merge-tree prediction 8d4dc04c51d6 vs squash tree 2e500eaecb25 -> equal False
+  2. landed 52 paths vs branch delta 52 -> landed-not-branch 0, branch-not-landed 0
+  3. paths whose blob on main differs from the branch's blob: 1 -> docs/workspace/evidence/sc36-copy-baselines-dialog-2026-12-19/scripts/land-sc36.py
+  2b. paths present on one side only, though the name is in both deltas: 0
+  landed 52 path(s): 38 under docs/workspace/evidence/sc36-copy-baselines-dialog-2026-12-19, 14 outside it
+     outside apps/web/e2e/projects-scenario-e2e.mjs
+     outside apps/web/src/main.ts
+     outside apps/web/src/scenario-api.ts
+     outside apps/web/src/scenario-copy-baselines-dialog.test.ts
+     outside apps/web/src/scenario-copy-baselines-dialog.ts
+     outside docs/audit/fix-log-scenario.md
+     outside docs/workspace/evidence/sc35-flyout-retry-2026-12-18/scripts/prove-sc35-squash-landing.py
+     outside src/construction_pm/http/scenario_routes.py
+VERDICT: SC36 LANDING PROOF REFUSES (mismatch)
+  because the squash tree is not what merging 959917f4f and 2bbd59a79 predicts
+  because 1 path(s) landed with different bytes than the gated branch carried
+control A convicted by check 1: the squash tree is not what merging 959917f4f and 2bbd59a79 predicts; 1 path(s) landed with different bytes than the gated branch carried
+
+== control B (check 3): the gated tip with one unit file's bytes changed, unreachable commit
+  planted in src/construction_pm/preview/runtime.py -> a53b4e456 (commit 7f98d4812, tree a12d3f8f8)
+== rewritten: squash d3daf0866 over parent 959917f4f, branch 7f98d4812, merge base ee735ef14
+  1. merge-tree prediction 42b14205f68b vs squash tree 2e500eaecb25 -> equal False
+  2. landed 52 paths vs branch delta 52 -> landed-not-branch 0, branch-not-landed 0
+  3. paths whose blob on main differs from the branch's blob: 1 -> src/construction_pm/preview/runtime.py
+  2b. paths present on one side only, though the name is in both deltas: 0
+  landed 52 path(s): 38 under docs/workspace/evidence/sc36-copy-baselines-dialog-2026-12-19, 14 outside it
+     outside apps/web/e2e/projects-scenario-e2e.mjs
+     outside apps/web/src/main.ts
+     outside apps/web/src/scenario-api.ts
+     outside apps/web/src/scenario-copy-baselines-dialog.test.ts
+     outside apps/web/src/scenario-copy-baselines-dialog.ts
+     outside docs/audit/fix-log-scenario.md
+     outside docs/workspace/evidence/sc35-flyout-retry-2026-12-18/scripts/prove-sc35-squash-landing.py
+     outside src/construction_pm/http/scenario_routes.py
+VERDICT: SC36 LANDING PROOF REFUSES (rewritten)
+  because the squash tree is not what merging 959917f4f and 7f98d4812 predicts
+  because 1 path(s) landed with different bytes than the gated branch carried
+control B convicted by check 3: the squash tree is not what merging 959917f4f and 7f98d4812 predicts; 1 path(s) landed with different bytes than the gated branch carried
+
+== control C (check 2): the gated tip with one landed unit path removed, unreachable commit
+  dropped apps/web/e2e/projects-scenario-e2e.mjs from 9ed5b3b43 (commit 9aed1e41c, tree 100119090)
+== dropped: squash d3daf0866 over parent 959917f4f, branch 9aed1e41c, merge base ee735ef14
+  1. merge-tree prediction 0a767e6428ed vs squash tree 2e500eaecb25 -> equal False
+  2. landed 52 paths vs branch delta 52 -> landed-not-branch 0, branch-not-landed 0
+  3. paths whose blob on main differs from the branch's blob: 1 -> apps/web/e2e/projects-scenario-e2e.mjs
+  2b. paths present on one side only, though the name is in both deltas: 1 -> apps/web/e2e/projects-scenario-e2e.mjs
+  landed 52 path(s): 38 under docs/workspace/evidence/sc36-copy-baselines-dialog-2026-12-19, 14 outside it
+     outside apps/web/e2e/projects-scenario-e2e.mjs
+     outside apps/web/src/main.ts
+     outside apps/web/src/scenario-api.ts
+     outside apps/web/src/scenario-copy-baselines-dialog.test.ts
+     outside apps/web/src/scenario-copy-baselines-dialog.ts
+     outside docs/audit/fix-log-scenario.md
+     outside docs/workspace/evidence/sc35-flyout-retry-2026-12-18/scripts/prove-sc35-squash-landing.py
+     outside src/construction_pm/http/scenario_routes.py
+VERDICT: SC36 LANDING PROOF REFUSES (dropped)
+  because the squash tree is not what merging 959917f4f and 9aed1e41c predicts
+  because 1 path(s) landed with different bytes than the gated branch carried
+  because 1 path(s) differ in presence between main and the branch tip, so the landing kept or lost a file this branch does not have
+control C convicted by check 2: the squash tree is not what merging 959917f4f and 9aed1e41c predicts; 1 path(s) landed with different bytes than the gated branch carried; 1 path(s) differ in presence between main and the branch tip, so the landing kept or lost a file this branch does not have
+
+== controls
+VERDICT: CONTROLS HOLD (each planted state was convicted by the check that should catch it)
+
+HEAD before d3daf0866 == after d3daf0866: True (the proof moves no refs and checks nothing out)
+worktree after the run: 0 tracked modification(s), 2 untracked line(s)
