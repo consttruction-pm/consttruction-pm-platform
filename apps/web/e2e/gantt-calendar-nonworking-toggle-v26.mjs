@@ -54,7 +54,9 @@ const PROJECT = "preview-rps-01";
 const TENANT = "cubi-preview-tenant";
 const CAL_ID = "CUBI-RPS-CAL";
 const CAL_VERSION = "1";
-const APP_URL = `${baseUrl}/app?project=${PROJECT}&view=live`;
+// baseUrl is still empty when module scope runs, so an URL formatted here would be the path alone and
+// CI would fail every navigate with "Cannot navigate to invalid URL". Built after the boot instead.
+const appUrl = () => `${baseUrl}/app?project=${PROJECT}&view=live`;
 const LAYOUT_PATH = `/api/projects/${PROJECT}/p6/layouts/project/activity`;
 const VIEWPORTS = [
   { width: 1280, height: 800 },
@@ -375,7 +377,7 @@ async function applyDialog(page, mutate, expected, label) {
 }
 
 async function reloadApp(page, locale) {
-  await page.navigate(APP_URL, "#cp-activity-grid tbody tr[data-activity-id]", "activities window");
+  await page.navigate(appUrl(), "#cp-activity-grid tbody tr[data-activity-id]", "activities window");
   await page.waitForSelector("#cp-gantt [data-gantt-activity-id]", "gantt rows after reload");
   if (locale) await setLanguage(page, locale);
   await sleep(900);

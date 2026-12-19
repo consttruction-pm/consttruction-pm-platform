@@ -378,6 +378,7 @@ async function main() {
     report.apiFailures = apiFailures;
     stampWitnessReport(report, scenarios);
     writeFileSync(join(evidenceDir, "calendars-jalali-v26.json"), `${JSON.stringify(report, null, 2)}\n`, "utf8");
+    copyFileSync(join(evidenceDir, "calendars-jalali-v26.json"), join(outDir, "calendars-jalali-v26.json"));
     const passed = scenarios.filter((item) => item.status === "pass").length;
     const failed = scenarios.filter((item) => item.status === "fail").length;
     log(`\nScenarios: ${passed} passed, ${failed} failed`);

@@ -466,6 +466,8 @@ async function main() {
   } catch (error) {
     log(`\nFAILED: ${error && error.stack ? error.stack : error}`);
     report.finishedAt = new Date().toISOString();
+    stampWitnessReport(report, scenarios);
+    copyFileSync(join(evidenceDir, "activity-scale-v26.json"), join(outDir, "activity-scale-v26.json"));
     writeFileSync(join(evidenceDir, "activity-scale-v26.json"), JSON.stringify(report, null, 2));
     throw error;
   } finally {
@@ -473,6 +475,7 @@ async function main() {
     report.finishedAt = new Date().toISOString();
     stampWitnessReport(report, scenarios);
     writeFileSync(join(evidenceDir, "activity-scale-v26.json"), JSON.stringify(report, null, 2));
+    copyFileSync(join(evidenceDir, "activity-scale-v26.json"), join(outDir, "activity-scale-v26.json"));
   }
 
   log(`\nScenarios: ${scenarios.filter((s) => s.status === "pass").length} passed, ${scenarios.filter((s) => s.status === "fail").length} failed`);

@@ -303,6 +303,9 @@ function writeReport() {
     apiFailures,
     writes,
   };
+  // The verdict is stamped here rather than in main's teardown because `report` is a local of
+  // this function: a stamp outside it is a ReferenceError, and the artifact never reaches the gate.
+  stampWitnessReport(report, scenarios);
   writeFileSync(join(outDir, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
   writeFileSync(join(evidenceDir, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
   const failed = scenarios.filter((entry) => entry.status !== "pass").length;
@@ -473,7 +476,6 @@ async function main() {
     process.exitCode = 1;
   } finally {
     if (witness) await witness.stop();
-    stampWitnessReport(report, scenarios);
     writeReport();
     await chrome.stop();
   }

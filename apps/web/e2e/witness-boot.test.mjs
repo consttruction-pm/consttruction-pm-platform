@@ -89,7 +89,8 @@ test("every converted harness keeps its witness edits, in whichever teardown sha
     .map((file) => file.replace(/\.mjs$/, ""));
   // A lower count means a converted harness lost its import or a batch was dropped on the way to the branch;
   // the per-file checks below would then simply have less to say, which is not how a guard should behave.
-  assert.ok(names.length >= 50, `expected the four converted batches, found ${names.length} harnesses importing witness-boot`);
+  // Raised with each batch on purpose: the number is the thing being protected.
+  assert.ok(names.length >= 57, `expected the six converted batches, found ${names.length} harnesses importing witness-boot`);
   for (const name of names) {
     const src = read(`${name}.mjs`);
     assert.match(src, /import \{ ensurePreview, stampWitnessReport \} from "\.\/witness-boot\.mjs";/, `${name}: import`);
@@ -99,6 +100,26 @@ test("every converted harness keeps its witness edits, in whichever teardown sha
     // at 127.0.0.1:42xx" above a booting harness, which is prose that tells the next reader to do the very
     // thing CI cannot. Checking the whole file, not just the assignment, is what makes that impossible to hide.
     assert.equal((src.match(/127\.0\.0\.1:4\d{3}/g) || []).length, 0, `${name}: a magic preview port survives, in code or in the Usage prose`);
+    // A string formatted at module scope captured the baseUrl of the old attach-only harness, which is now the
+    // empty string until the boot runs. gantt-calendar-nonworking-toggle proved what that looks like in CI:
+    // every navigate fails with "Cannot navigate to invalid URL", and the report is written anyway, so the
+    // artifact is stamped and red and reads like a product regression rather than a conversion mistake. The
+    // same expression inside a function is fine, because by then the boot has assigned baseUrl.
+    const lines = src.split("\n");
+    const fnOf = [];
+    let curFn = "(module)";
+    for (const [i, line] of lines.entries()) {
+      if (/^(?:export )?(?:async )?function \w+[^\n]*\{\s*$/.test(line)) curFn = (line.match(/function (\w+)/) || [])[1] ?? curFn;
+      else if (/^\}/.test(line)) curFn = "(module)";
+      fnOf[i] = curFn;
+    }
+    for (const [i, line] of lines.entries()) {
+      if (fnOf[i] !== "(module)" || /^\s*(?:\/\/|\*)/.test(line)) continue;
+      const ini = line.match(/^(?:const|let)\s+\w+\s*=\s*(.+)$/);
+      if (ini && ini[1].includes("${baseUrl}") && !/^(\(|function\b|async\b)/.test(ini[1])) {
+        assert.fail(`${name}:${i + 1} bakes baseUrl into ${ini[0].trim().slice(0, 60)} before ensurePreview can fill it in`);
+      }
+    }
     // Batches 1-3 declare the runtime inside main, where the teardown can see it. Batch 4 converts harnesses
     // whose state and teardown live at module scope, so the boot has to be an assignment to `let witness`.
     // Both shapes are checked for the same three guarantees; which lines carry them differs, so the branch is
@@ -107,10 +128,13 @@ test("every converted harness keeps its witness edits, in whichever teardown sha
     assert.ok(boot, `${name}: boot`);
     if (!boot[1]) assert.match(src, /^let witness = null;$/m, `${name}: module-scope boot assigns to nothing`);
     assert.match(src, /baseUrl = witness\.baseUrl;/, `${name}: adopts the booted address`);
+
     if (!boot[1]) {
-      const health = src.indexOf("/preview/health");
+      // The health CALL, not the string: tools005 names /preview/health in its header prose, and a guard that
+      // reads a comment as a request reports a boot that is three hundred lines late.
+      const health = src.match(/waitForHttp\(`\$\{baseUrl\}\/preview\/health`/);
       assert.ok(
-        health >= 0 && boot.index < health,
+        health && boot.index < health.index,
         `${name}: the boot has to come before the first request that needs the runtime`,
       );
     }
@@ -127,6 +151,40 @@ test("every converted harness keeps its witness edits, in whichever teardown sha
     assert.ok(stopAt >= 0, `${name}: runtime must be stopped`);
     const finAt = src.lastIndexOf("} finally {", stopAt);
     assert.ok(finAt >= 0, `${name}: the stop must sit in a finally block, not on the happy path`);
+    // process.exit() ends the process where it is called, so one that sits BEFORE the teardown means the
+    // finally above it never runs and the preview keeps the runner's port. An exit after the stop is only
+    // reporting a status - activity-grid-keyboard's `main().catch(() => process.exit(1))` is that case, and a
+    // blanket ban would have called a correct harness a leak.
+    let at = 0;
+    for (const line of src.split("\n")) {
+      if (/process\.exit\(/.test(line) && !/^\s*(?:\/\/|\*)/.test(line)) {
+        assert.ok(at > stopAt, `${name}: process.exit() ahead of the teardown skips the release of the witness runtime`);
+      }
+      at += line.length + 1;
+    }
+    // A stamp is only worth writing if the code around it can resolve the object it names. Round 3 found the
+    // counter-example in four harnesses: the converter put `stampWitnessReport(report, scenarios);` above the
+    // `writeReport();` call in main's teardown, but in those files `report` is a local of writeReport(), so the
+    // teardown threw ReferenceError, no JSON was serialised, and the job died with an empty evidence directory.
+    // Eleven other harnesses carry that identical line and resolve it, because there `report` is a local of main.
+    // The difference is scope, so the guard resolves scope with the same column-0 function map the bake check
+    // above builds: the declaration has to be at module scope, or earlier in the stamp's own function.
+    for (const [i, line] of lines.entries()) {
+      const m = line.match(/^(\s*)stampWitnessReport\((\w+), scenarios\);\s*$/);
+      if (!m || /^\s*(?:\/\/|\*)/.test(line)) continue;
+      const id = m[2];
+      const visible = lines.some((decl, d) => d <= i && new RegExp(`^\\s*(?:const|let|var)\\s+${id}\\s*=`).test(decl)
+        && (!/^\s/.test(decl) || fnOf[d] === fnOf[i]));
+      assert.ok(visible, `${name}:${i + 1} stamps ${id}, which is not declared at module scope or earlier in ${fnOf[i]}()`);
+    }
+    // The CI gate judges apps/web/e2e/artifacts/<harness>, so a report that only reaches
+    // docs/workspace/evidence is a green run the witness job cannot read. activity-scale and calendars-jalali
+    // were both red in round 3 for this alone: every scenario passed, and the gate saw no JSON.
+    assert.match(
+      src,
+      /(?:writeFileSync|copyFileSync)\([^;\n]*join\(\s*outDir[^;\n]*\.json/,
+      `${name}: no JSON reaches apps/web/e2e/artifacts/${name}, so the gate has no artifact to read`,
+    );
     // Read the teardown from the stop onward rather than from the file's first `finally`: a harness may
     // close a browser in an inner finally, and that one has nothing to do with the witness runtime.
     const fin = src.slice(finAt, finAt + 2000);
@@ -146,7 +204,6 @@ test("every converted harness keeps its witness edits, in whichever teardown sha
       // no write of a witness artifact that has not had its verdict stamped into the very object written.
       // Checked at every write, because these harnesses serialise from two branches and the crash branch is
       // the one the gate has to be able to read.
-      const lines = src.split("\n");
       let stampedWrites = 0;
       for (let i = 0; i < lines.length; i += 1) {
         if (!/writeFileSync\(/.test(lines[i]) || !/outDir/.test(lines[i])) continue;
