@@ -389,3 +389,86 @@ test("every converted harness keeps its witness edits, in whichever teardown sha
     }
   }
 });
+
+/**
+ * Which directories a harness creates under artifactsDir, and which of them its screenshots actually need.
+ * Answers one finding per screenshot that lands in a top-level directory nothing creates.
+ *
+ * CB-54 is why this is here rather than left to the next witness round. The CB-50 conversion re-pointed each
+ * harness's `outDir` at the directory the witness job reads — and for three wbs harnesses `outDir` had been the
+ * register's prefix directory as well, which was the only thing creating it. `capture()` still writes
+ * join(artifactsDir, `${outPrefix}/<name>.png`), because that is the path the register cites, and
+ * preview-e2e.mjs:2412-2423 (`screenshot`) creates no directory of its own. Run 50447520244 therefore lost
+ * scenario 01 of wbs-hierarchy, wbs-status-milestones and wbs-cut-copy-paste to ENOENT, before any of them
+ * could record a product observation. A harness that gains a screenshot directory has to create it; that is a
+ * rule about every future conversion too, which is what makes it a guard rather than a fix note.
+ *
+ * The resolver is deliberately narrow: string and one-level template constants, join() indirections, and
+ * mkdirSync of either. A path whose directory part stays unknown is left alone, because guessing there would
+ * make the guard cry over shapes it never saw.
+ */
+function screenshotDirFindings(src) {
+  const str = new Map();
+  for (const m of src.matchAll(/^[ \t]*const (\w+) = "([^"]*)";$/gm)) str.set(m[1], m[2]);
+  for (const m of src.matchAll(/^[ \t]*const (\w+) = `([^`]*)`;\n/gm)) str.set(m[1], m[2]);
+  const dirs = new Map();
+  for (let pass = 0; pass < 3; pass += 1) {
+    for (const m of src.matchAll(/^[ \t]*const (\w+) = join\(artifactsDir, (?:"([^"]*)"|(\w+))(?:,\s*"([^"]*)")?\);$/gm)) {
+      const tail = m[4] ? `/${m[4]}` : "";
+      const base = m[2] !== undefined ? m[2] : (dirs.get(m[3]) ?? str.get(m[3]) ?? null);
+      if (base !== null) dirs.set(m[1], base + tail);
+    }
+    for (const m of src.matchAll(/^[ \t]*const (\w+) = join\(artifactsDir, `([^`]*)`\);$/gm)) dirs.set(m[1], m[2]);
+  }
+  const expand = (text) => {
+    let out = text;
+    for (let pass = 0; pass < 3; pass += 1) {
+      const next = out.replace(/\$\{(\w+)\}/g, (_, name) => str.get(name) ?? "*");
+      if (next === out) break;
+      out = next;
+    }
+    return out;
+  };
+  const created = new Set(["."]);
+  for (const m of src.matchAll(/^[ \t]*mkdirSync\((\w+), \{ recursive: true \}\);$/gm)) {
+    if (dirs.has(m[1])) created.add(expand(dirs.get(m[1])).split("/")[0]);
+  }
+  for (const m of src.matchAll(/^[ \t]*mkdirSync\(join\(artifactsDir, (?:"([^"]*)"|(\w+))\)(?:,\s*"([^"]*)")?, \{ recursive: true \}\);$/gm)) {
+    const base = m[1] !== undefined ? m[1] : (dirs.get(m[2]) ?? str.get(m[2]) ?? null);
+    if (base) created.add(expand(base + (m[3] ? `/${m[3]}` : "")).split("/")[0]);
+  }
+  const findings = [];
+  for (const m of src.matchAll(/screenshot\((?:`([^`]*)`|"([^"]*)"|(\w+))/g)) {
+    const raw = m[1] ?? m[2] ?? null;
+    const target = raw === null ? (dirs.get(m[3]) ?? str.get(m[3])) : raw;
+    if (!target) continue;
+    const resolved = expand(target);
+    const at = resolved.lastIndexOf("/");
+    if (at < 0) continue; // straight into artifactsDir, which always exists
+    const dir = resolved.slice(0, at).split("/")[0];
+    if (dir.startsWith("*")) continue;
+    if (!created.has(dir)) findings.push(`screenshots into artifacts/${dir}/ (${m[3] ?? "literal"}) and nothing creates it`);
+  }
+  return findings;
+}
+
+test("no harness screenshots into a directory nothing creates", () => {
+  const files = readdirSync(here)
+    .filter((file) => file.endsWith(".mjs") && !file.endsWith(".test.mjs") && !file.endsWith(".diag.mjs"))
+    .filter((file) => read(file).includes("./witness-boot.mjs"));
+  assert.ok(files.length >= 66, `expected the converted harnesses, found ${files.length}`);
+  // Both directions of the analyzer are pinned before it is trusted over the corpus: a resolver that reports
+  // nothing at all would "pass" this test the way the missing initialize() call passed three witness rounds.
+  const broken = [
+    'const outPrefix = "wbs-999-prefix";',
+    'const evidenceDir = join(artifactsDir, "wbs-999");',
+    "mkdirSync(evidenceDir, { recursive: true });",
+    "const file = `${outPrefix}/01-shot.png`;",
+    "await page.screenshot(file);",
+  ].join("\n");
+  assert.deepEqual(screenshotDirFindings(broken), ["screenshots into artifacts/wbs-999-prefix/ (file) and nothing creates it"]);
+  assert.deepEqual(screenshotDirFindings(`${broken}\nmkdirSync(join(artifactsDir, outPrefix), { recursive: true });`), []);
+  const findings = [];
+  for (const file of files) for (const f of screenshotDirFindings(read(file))) findings.push(`${file}: ${f}`);
+  assert.deepEqual(findings, [], `${findings.length} harness(es) screenshot into a directory nothing creates: ${findings.join("; ")}`);
+});
