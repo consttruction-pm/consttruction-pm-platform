@@ -6680,6 +6680,155 @@ body:has(.cp-app-shell.cp-p6) .cubi-assistant-launcher-button .cubi-assistant-av
   overflow: auto;
   background: #fff;
 }
+
+/* WS-011 — View ▸ Tab Groups. The window area divides into bands stacked top and bottom (:1723) and, inside a
+   band, into groups laid out side by side at the outer-most edge (:1724) (engineering pages.txt:1718-1769). A
+   band or group sized by a splitter carries its own flex-basis, so the bars between them only claim a few
+   pixels, and shrink is allowed on purpose: the two shares sum to 100% and the bars are extra. Each pane
+   hosts a real window body, not a picture of one. */
+.cp-p6 .cp-tabgroup-host {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: #e9eef5;
+}
+.cp-p6 .cp-tabgroup-band {
+  display: flex;
+  flex-direction: row;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+.cp-p6 .cp-tabgroup-pane {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: #fff;
+  border: 1px solid var(--cubi-neutral-border, #c8d1dc);
+}
+.cp-p6 .cp-tabgroup-body,
+.cp-p6 .cp-tabgroup-surface {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+/* A pane is its own window surface: the per-window rules are written against [data-active-menu], so a tiled
+   schedule pane needs its own token or `.cp-p6-split` keeps the display:none the root's menu gave it (:5969).
+   The frame values are reset here because the ones on .cp-p6-workspace describe a whole window, not one band
+   of it, and a pane's stage scrolls inside the pane rather than inflating it. */
+.cp-p6 .cp-tabgroup-surface { width: 100%; height: auto; }
+.cp-p6 .cp-tabgroup-host [id^="cp-tabgroup-stage-"] { flex: 1 1 auto; min-height: 0; overflow: auto; }
+.cp-workspace [data-tabgroup-menu] { min-width: 0; }
+.cp-p6 .cp-tabgroup-tabs {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  flex: 0 0 auto;
+  min-width: 0;
+  min-height: 30px;
+  padding: 2px 6px 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+  background: #f3f6fa;
+  border-bottom: 1px solid var(--cubi-neutral-border, #c8d1dc);
+}
+.cp-p6 .cp-tabgroup-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex: 0 0 auto;
+  max-width: 210px;
+  border: 1px solid transparent;
+  border-bottom: 0;
+  border-radius: 5px 5px 0 0;
+  background: transparent;
+  touch-action: none;
+}
+.cp-p6 .cp-tabgroup-tab.is-active {
+  border-color: var(--cubi-neutral-border, #c8d1dc);
+  background: #fff;
+  box-shadow: 0 -2px 0 var(--cubi-engineering-blue, #1769aa) inset;
+}
+.cp-p6 .cp-tabgroup-tab-label,
+.cp-p6 .cp-tabgroup-tab-close {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 0;
+  background: transparent;
+  color: var(--cubi-deep-navy, #14283f);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.cp-p6 .cp-tabgroup-tab-label { min-width: 0; min-height: 28px; padding: 4px 4px 4px 9px; font-weight: 600; }
+.cp-p6 .cp-tabgroup-tab-label span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cp-p6 .cp-tabgroup-tab-close { flex: 0 0 auto; min-width: 22px; min-height: 22px; padding: 0 4px; border-radius: 4px; color: #5b6878; font-size: 15px; line-height: 1; }
+.cp-p6 .cp-tabgroup-tab-close:hover { background: #e8edf4; color: #9b2c2c; }
+.cp-p6 .cp-tabgroup-tab-label:focus-visible,
+.cp-p6 .cp-tabgroup-tab-close:focus-visible { outline: 2px solid var(--cubi-engineering-blue, #1769aa); outline-offset: -2px; }
+/* A group holding one window paints that window's title bar instead of a tab (:1730-1732), and the title bar
+   is itself a drag source (:1746), so it reads as chrome you can grab rather than as a heading. */
+.cp-p6 .cp-tabgroup-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+  min-width: 0;
+  min-height: 26px;
+  padding: 0 6px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #123a6b;
+  background: #e8eef6;
+  border-bottom: 1px solid var(--cubi-neutral-border, #c8d1dc);
+  cursor: grab;
+  touch-action: none;
+}
+.cp-p6 .cp-tabgroup-title span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cp-p6 .cp-tabgroup-title .cp-tabgroup-tab-close { margin-inline-start: auto; }
+/* The bar between two neighbours resizes only the pair it divides (:1766-1768): draggable, focusable, and it
+   claims 6px and nothing more. The grip is drawn like the details splitter's handle. */
+.cp-p6 .cp-tabgroup-splitter {
+  flex: 0 0 6px;
+  display: grid;
+  place-items: center;
+  background: #e3e8ee;
+  touch-action: none;
+}
+.cp-p6 .cp-tabgroup-splitter-row { cursor: row-resize; border-block: 1px solid #c3ccd8; }
+.cp-p6 .cp-tabgroup-splitter-column { cursor: col-resize; border-inline: 1px solid #c3ccd8; }
+.cp-p6 .cp-tabgroup-splitter span { display: block; width: 22px; height: 1px; background: #90a1b5; }
+.cp-p6 .cp-tabgroup-splitter-column span { width: 1px; height: 22px; }
+.cp-p6 .cp-tabgroup-splitter:hover,
+.cp-p6 .cp-tabgroup-splitter:focus-visible { background: #cfe0f2; outline: 0; }
+/* The rectangular outline a dragged tab forms before it lands (:1741-1761): a band under the last one, a
+   group at the outer-most edge, or the group the pointer is over for a merge. `inset-inline-end` is what
+   makes the column outline the outer-most side in both writing directions. */
+.cp-p6 .cp-tabgroup-host[data-tabgroup-drop="new-band"]::after,
+.cp-p6 .cp-tabgroup-host[data-tabgroup-drop="new-column"]::after {
+  content: "";
+  position: absolute;
+  z-index: 3;
+  border: 2px dashed var(--cubi-engineering-blue, #1769aa);
+  background: rgba(23, 105, 170, 0.10);
+  pointer-events: none;
+}
+.cp-p6 .cp-tabgroup-host[data-tabgroup-drop="new-band"]::after { left: 2px; right: 2px; bottom: 2px; height: 22%; }
+.cp-p6 .cp-tabgroup-host[data-tabgroup-drop="new-column"]::after { top: 2px; bottom: 2px; inset-inline-end: 2px; width: 22%; }
+.cp-p6 .cp-tabgroup-pane[data-tabgroup-drop="target"] { outline: 2px dashed var(--cubi-engineering-blue, #1769aa); outline-offset: -3px; }
+.cp-p6 .cp-tabgroup-pane[data-tabgroup-drop="target"] .cp-tabgroup-tabs,
+.cp-p6 .cp-tabgroup-pane[data-tabgroup-drop="target"] .cp-tabgroup-title { box-shadow: inset 0 -3px 0 var(--cubi-engineering-blue, #1769aa); }
 .cp-p6 .cp-p6-module-head {
   display: flex;
   align-items: center;
