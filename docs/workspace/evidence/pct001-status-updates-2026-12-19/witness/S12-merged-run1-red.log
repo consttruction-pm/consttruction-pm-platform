@@ -1,0 +1,25 @@
+[S12] Ch. 11's discussion procedure: filters, sort, Post, and the router's own empty-note refusal
+  FAIL S12. Ch. 11's discussion procedure: filters, sort, Post, and the router's own empty-note refusal
+  captured status-updates-v26\failure.png
+
+FAILED: Error: ASSERTION_FAILED: Ch. 14's Post button is not live for a reviewer: {"disabled":true,"label":"Post"}
+    at assert (file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-util002c/apps/web/e2e/status-updates-v26.mjs:135:25)
+    at file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-util002c/apps/web/e2e/status-updates-v26.mjs:1465:7
+    at async scenario (file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-util002c/apps/web/e2e/status-updates-v26.mjs:146:22)
+    at async main (file:///C:/Users/SAAM%20FF/Documents/GitHub/cubi-util002c/apps/web/e2e/status-updates-v26.mjs:1460:5)
+
+wrote C:\Users\SAAM FF\AppData\Local\pct001\witness\witness-report.json
+result=fail database=C:\Users\SAAM FF\AppData\Local\Temp\cubi-preview-e2e-eEUL6j\preview-e2e.sqlite3 production=false
+md5 5b4f1e602d2ec4a2c3a049c3e6522d2f 219295 status-updates-v26/S0-window-open.png
+md5 0a7aca7365ebf40a4227157a16cc3a1c 201610 status-updates-v26/S1-submit-panel.png
+md5 17a511a6b35067eb4daa04b46c8ade57 190106 status-updates-v26/S1-submitted-card.png
+md5 32cbd133bfb1ec85ca05407445785bad 221059 status-updates-v26/S10-refused-approval.png
+md5 f6eff301d123f033b2f31f159e2604ae 189564 status-updates-v26/S11-reject-panel.png
+md5 0684b4c18cf3411c21a8a295a50fdfac 214344 status-updates-v26/S11-rejected-view.png
+md5 1c7b047d098832a437e102787540811b 190507 status-updates-v26/S12-discussion-panel.png
+md5 979409e4723003b4f3d716bc31b67426 189726 status-updates-v26/S12-discussion-thread.png
+md5 05c47b7f5cc3ad168239d2fa1e280f61 194751 status-updates-v26/S13-email-panel.png
+md5 fe8afc022a17cf6fda86b175bb5daec7 192016 status-updates-v26/S13-more-panel.png
+md5 0ab36553dd60659aff5e03ddd39be3a0 202406 status-updates-v26/S13-reviewers-panel.png
+md5 1a749ff4914019d91ed01c7916a150d5 158447 status-updates-v26/S14-persian-reject-panel.png
+md5 955057b350a01c7f093af915e230a40f 191302 status-updates-v26/S14-persian-window.png

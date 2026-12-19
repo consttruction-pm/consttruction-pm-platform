@@ -1,0 +1,1383 @@
+{
+  "contract": "cubi-pct001-status-updates.v1",
+  "baseUrl": "http://127.0.0.1:55361",
+  "gitHead": "ba4eb3e7fbb9503e00505a773c7291c399ca2fa6",
+  "testedCodeSha": "ba4eb3e7fbb9503e00505a773c7291c399ca2fa6",
+  "capturedAt": "2026-12-19T07:28:20.801Z",
+  "project": "preview-rps-01",
+  "health": {
+    "activity_count": 560,
+    "assistant": {
+      "actions_enabled": true,
+      "available_tools": [
+        "activity.create",
+        "activity.update",
+        "activity.delete",
+        "relationship.create",
+        "relationship.update",
+        "relationship.delete",
+        "baseline.capture",
+        "resource.assignment.create",
+        "activity.calendar.assign",
+        "evm.summary",
+        "schedule.critical_path",
+        "schedule.health_summary",
+        "resource.check_availability",
+        "change.draft_request",
+        "field.log_event",
+        "scenario.simulate_impact",
+        "baseline.variance",
+        "wbs.tree",
+        "resource.capacity",
+        "resource.leveling",
+        "project.data_date.read",
+        "project.data_date.update",
+        "calendar.read",
+        "calendar.working_days.update",
+        "global_change.preview",
+        "change.history.read",
+        "global_change.execute",
+        "management.report",
+        "report.catalogue",
+        "report.list_definitions",
+        "report.read_definition",
+        "report.run",
+        "report.list_runs",
+        "report.read_run",
+        "report.export_run",
+        "compliance.rule_set",
+        "compliance.run_checks",
+        "risk.register_read",
+        "risk.identify",
+        "coaching.session_start",
+        "coaching.progress_record",
+        "coaching.session_read",
+        "procurement.bid_compare",
+        "procurement.bid_read",
+        "procurement.bid_policy_read",
+        "team.task_read",
+        "team.briefing_prepare",
+        "team.collaboration_roster",
+        "project.plan.create"
+      ],
+      "enabled": false,
+      "provider_environment_complete": false,
+      "turn_surface_composed": false
+    },
+    "capacity_segment_count": 93,
+    "database": "C:\\Users\\SAAM FF\\AppData\\Local\\Temp\\cubi-preview-e2e-tx8aQd\\preview-e2e.sqlite3",
+    "demo_data": true,
+    "demo_project_count": 5,
+    "mode": "local-full-stack-preview",
+    "private_owner_login_enabled": false,
+    "production": false,
+    "project_count": 5,
+    "public_demo": false,
+    "rate_fact_count": 123,
+    "read_only": false,
+    "resource_count": 122,
+    "seed_version": "cubi-preview-seed.v4",
+    "session_count": 0,
+    "status": "ok",
+    "tenant_id": "cubi-preview-tenant",
+    "wbs_node_count": 413,
+    "web_root": "C:\\Users\\SAAM FF\\Documents\\GitHub\\cubi-util002c\\apps\\web"
+  },
+  "isolation": {
+    "database": "C:\\Users\\SAAM FF\\AppData\\Local\\Temp\\cubi-preview-e2e-tx8aQd\\preview-e2e.sqlite3",
+    "production": false,
+    "demo_data": true,
+    "read_only": false,
+    "mode": "local-full-stack-preview",
+    "note": "the harness started this preview itself: a disposable SQLite file in the system temp directory, its path recorded from /preview/health; the shared .preview database and production are never opened"
+  },
+  "seed": {
+    "user": "preview-planner",
+    "activities": {
+      "approve": {
+        "activity_id": "A130",
+        "status": "In Progress",
+        "record_revision": 1,
+        "percent_complete": 37.5,
+        "actual_start": "2026-10-07"
+      },
+      "hold": {
+        "activity_id": "A140",
+        "status": "Not Started",
+        "record_revision": 1,
+        "percent_complete": null,
+        "actual_start": null
+      },
+      "reject": {
+        "activity_id": "A145",
+        "status": "Not Started",
+        "record_revision": 1,
+        "percent_complete": null,
+        "actual_start": null
+      },
+      "foreign": {
+        "activity_id": "A150",
+        "status": "Not Started",
+        "record_revision": 1,
+        "percent_complete": null,
+        "actual_start": null
+      },
+      "drift": {
+        "activity_id": "A155",
+        "status": "Not Started",
+        "record_revision": 1,
+        "percent_complete": null,
+        "actual_start": null
+      },
+      "panel": {
+        "activity_id": "A160",
+        "status": "Not Started",
+        "record_revision": 1,
+        "percent_complete": null,
+        "actual_start": null
+      }
+    },
+    "cards": {
+      "PCT-AP-MXU3HF03": {
+        "update_id": "PCT-AP-MXU3HF03",
+        "project_id": "preview-rps-01",
+        "activity_id": "A130",
+        "activity_name": "Earthworks",
+        "wbs_id": "WBS-RPS-CIVIL",
+        "resource_id": "",
+        "submitted_user": "preview-planner",
+        "submitted_at": "2026-12-19T07:28:42.358363+00:00",
+        "state": "pending",
+        "approval_rule": "any",
+        "reviewer_ids": [
+          "preview-planner",
+          "pct-peer-MXU3HF03"
+        ],
+        "required_reviewer_ids": [
+          "preview-planner",
+          "pct-peer-MXU3HF03"
+        ],
+        "changes": [
+          {
+            "field": "actual_start",
+            "label": "Actual Start",
+            "old": "2026-10-07",
+            "new": "2026-12-05",
+            "override": null,
+            "proposed": "2026-12-05",
+            "rejection_reason": ""
+          },
+          {
+            "field": "percent_complete",
+            "label": "Percent Complete",
+            "old": "37.5",
+            "new": "55",
+            "override": null,
+            "proposed": "55",
+            "rejection_reason": ""
+          }
+        ],
+        "held_at": "",
+        "rejected_at": "",
+        "applied_at": "",
+        "overridden_at": "",
+        "applied_revision": null,
+        "hold_reason": "",
+        "rejection_comments": "",
+        "notify_submitter": false,
+        "contract_version": "p6-status-update.v1"
+      },
+      "PCT-HD-MXU3HF03": {
+        "update_id": "PCT-HD-MXU3HF03",
+        "project_id": "preview-rps-01",
+        "activity_id": "A140",
+        "activity_name": "Piling and foundations",
+        "wbs_id": "WBS-RPS-CIVIL",
+        "resource_id": "",
+        "submitted_user": "preview-planner",
+        "submitted_at": "2026-12-19T07:28:43.097818+00:00",
+        "state": "pending",
+        "approval_rule": "all",
+        "reviewer_ids": [
+          "preview-planner",
+          "pct-peer-MXU3HF03"
+        ],
+        "required_reviewer_ids": [
+          "preview-planner",
+          "pct-peer-MXU3HF03"
+        ],
+        "changes": [
+          {
+            "field": "percent_complete",
+            "label": "Percent Complete",
+            "old": null,
+            "new": "20",
+            "override": null,
+            "proposed": "20",
+            "rejection_reason": ""
+          }
+        ],
+        "held_at": "",
+        "rejected_at": "",
+        "applied_at": "",
+        "overridden_at": "",
+        "applied_revision": null,
+        "hold_reason": "",
+        "rejection_comments": "",
+        "notify_submitter": false,
+        "contract_version": "p6-status-update.v1"
+      },
+      "PCT-RJ-MXU3HF03": {
+        "update_id": "PCT-RJ-MXU3HF03",
+        "project_id": "preview-rps-01",
+        "activity_id": "A145",
+        "activity_name": "Site utilities diversion",
+        "wbs_id": "WBS-RPS-CIVIL",
+        "resource_id": "",
+        "submitted_user": "preview-planner",
+        "submitted_at": "2026-12-19T07:28:43.309214+00:00",
+        "state": "pending",
+        "approval_rule": "any",
+        "reviewer_ids": [
+          "preview-planner"
+        ],
+        "required_reviewer_ids": [
+          "preview-planner"
+        ],
+        "changes": [
+          {
+            "field": "percent_complete",
+            "label": "Percent Complete",
+            "old": null,
+            "new": "10",
+            "override": null,
+            "proposed": "10",
+            "rejection_reason": ""
+          },
+          {
+            "field": "remaining_duration",
+            "label": "Remaining Duration",
+            "old": null,
+            "new": "4",
+            "override": null,
+            "proposed": "4",
+            "rejection_reason": ""
+          }
+        ],
+        "held_at": "",
+        "rejected_at": "",
+        "applied_at": "",
+        "overridden_at": "",
+        "applied_revision": null,
+        "hold_reason": "",
+        "rejection_comments": "",
+        "notify_submitter": false,
+        "contract_version": "p6-status-update.v1"
+      },
+      "PCT-FR-MXU3HF03": {
+        "update_id": "PCT-FR-MXU3HF03",
+        "project_id": "preview-rps-01",
+        "activity_id": "A150",
+        "activity_name": "Structural steel procurement",
+        "wbs_id": "WBS-RPS-PROC",
+        "resource_id": "",
+        "submitted_user": "preview-planner",
+        "submitted_at": "2026-12-19T07:28:43.829242+00:00",
+        "state": "pending",
+        "approval_rule": "any",
+        "reviewer_ids": [
+          "pct-not-a-reviewer-MXU3HF03"
+        ],
+        "required_reviewer_ids": [
+          "pct-not-a-reviewer-MXU3HF03"
+        ],
+        "changes": [
+          {
+            "field": "percent_complete",
+            "label": "Percent Complete",
+            "old": null,
+            "new": "25",
+            "override": null,
+            "proposed": "25",
+            "rejection_reason": ""
+          }
+        ],
+        "held_at": "",
+        "rejected_at": "",
+        "applied_at": "",
+        "overridden_at": "",
+        "applied_revision": null,
+        "hold_reason": "",
+        "rejection_comments": "",
+        "notify_submitter": false,
+        "contract_version": "p6-status-update.v1"
+      },
+      "PCT-DR-MXU3HF03": {
+        "update_id": "PCT-DR-MXU3HF03",
+        "project_id": "preview-rps-01",
+        "activity_id": "A155",
+        "activity_name": "Envelope mock-up approval",
+        "wbs_id": "WBS-RPS-ENV",
+        "resource_id": "",
+        "submitted_user": "preview-planner",
+        "submitted_at": "2026-12-19T07:28:44.349042+00:00",
+        "state": "pending",
+        "approval_rule": "any",
+        "reviewer_ids": [
+          "preview-planner"
+        ],
+        "required_reviewer_ids": [
+          "preview-planner"
+        ],
+        "changes": [
+          {
+            "field": "percent_complete",
+            "label": "Percent Complete",
+            "old": null,
+            "new": "30",
+            "override": null,
+            "proposed": "30",
+            "rejection_reason": ""
+          }
+        ],
+        "held_at": "",
+        "rejected_at": "",
+        "applied_at": "",
+        "overridden_at": "",
+        "applied_revision": null,
+        "hold_reason": "",
+        "rejection_comments": "",
+        "notify_submitter": false,
+        "contract_version": "p6-status-update.v1"
+      }
+    },
+    "panelActivity": "A160",
+    "panelPercent": "10",
+    "panelCard": "TDSU-A160"
+  },
+  "scenarios": [
+    {
+      "id": "S0",
+      "name": "Ch. 11 step 1 — Tools > Approvals > Status Updates opens the window Ch. 14 prints",
+      "status": "pass",
+      "at": "2026-12-19T07:28:46.873Z",
+      "heading": "Status Updates",
+      "privilege_line": "Writes require the privilege: project.add_edit_activities_except_relationships",
+      "views": [
+        {
+          "view": "pending",
+          "checked": true,
+          "count": "5",
+          "text": "Pending\n              5"
+        },
+        {
+          "view": "held",
+          "checked": false,
+          "count": "0",
+          "text": "Held\n              0"
+        },
+        {
+          "view": "rejected",
+          "checked": false,
+          "count": "0",
+          "text": "Rejected\n              0"
+        }
+      ],
+      "group_by": "project",
+      "actions": [
+        {
+          "action": "approve",
+          "label": "Approve"
+        },
+        {
+          "action": "reject",
+          "label": "Reject"
+        },
+        {
+          "action": "hold",
+          "label": "Hold"
+        },
+        {
+          "action": "remove_hold",
+          "label": "Remove Hold"
+        },
+        {
+          "action": "override",
+          "label": "Override"
+        }
+      ],
+      "menu_row": {
+        "text": "Status Updates…",
+        "disabled": false
+      },
+      "headingBox": {
+        "x": 151,
+        "y": 137,
+        "w": 95,
+        "h": 19,
+        "visible": true
+      },
+      "cardsBox": {
+        "x": 425,
+        "y": 207,
+        "w": 864,
+        "h": 486,
+        "visible": true
+      },
+      "painted_cards": [
+        "PCT-DR-MXU3HF03",
+        "PCT-FR-MXU3HF03",
+        "PCT-RJ-MXU3HF03",
+        "PCT-HD-MXU3HF03",
+        "PCT-AP-MXU3HF03"
+      ]
+    },
+    {
+      "id": "S1",
+      "name": "CUBI's submission surface records a card and applies nothing to the activity",
+      "status": "pass",
+      "at": "2026-12-19T07:28:52.830Z",
+      "panelBox": {
+        "x": 151,
+        "y": 563,
+        "w": 1138,
+        "h": 273,
+        "visible": true
+      },
+      "panel_activity": "A160",
+      "created": "TDSU-A160",
+      "notice": {
+        "text": "Submitted: TDSU-A160",
+        "kind": "cp-register-notice cp-su-notice is-ok"
+      },
+      "activity_before": null,
+      "activity_after": null
+    },
+    {
+      "id": "S2",
+      "name": "Ch. 14's Project List prints the route's own pending/held/rejected counts",
+      "status": "pass",
+      "at": "2026-12-19T07:28:56.838Z",
+      "route_row": {
+        "project_id": "preview-rps-01",
+        "project_name": "preview-rps-01",
+        "searchable": "preview-rps-01 preview-rps-01",
+        "pending": 6,
+        "held": 0,
+        "rejected": 0,
+        "total": 6
+      },
+      "painted_row": [
+        "preview-rps-01preview-rps-01",
+        "6",
+        "0",
+        "0"
+      ],
+      "view_counts": [
+        {
+          "view": "pending",
+          "checked": true,
+          "count": "6",
+          "text": "Pending\n              6"
+        },
+        {
+          "view": "held",
+          "checked": false,
+          "count": "0",
+          "text": "Held\n              0"
+        },
+        {
+          "view": "rejected",
+          "checked": false,
+          "count": "0",
+          "text": "Rejected\n              0"
+        }
+      ],
+      "listBox": {
+        "x": 151,
+        "y": 253,
+        "w": 264,
+        "h": 133,
+        "visible": true
+      }
+    },
+    {
+      "id": "S3",
+      "name": "Ch. 11's Group By re-reads the server: Project, Resource and Review each group differently",
+      "status": "pass",
+      "at": "2026-12-19T07:29:14.545Z",
+      "project": {
+        "keys": [
+          "preview-rps-01"
+        ],
+        "headings": [
+          "preview-rps-01 6"
+        ],
+        "cards": 6
+      },
+      "resource": {
+        "keys": [
+          "preview-planner"
+        ],
+        "headings": [
+          "preview-planner 6"
+        ],
+        "cards": 6
+      },
+      "review": {
+        "keys": [
+          "review_required"
+        ],
+        "headings": [
+          "Review Required 6"
+        ],
+        "cards": 6
+      }
+    },
+    {
+      "id": "S4",
+      "name": "Ch. 14's Search narrows the cards to what the route answers for the same term",
+      "status": "pass",
+      "at": "2026-12-19T07:29:17.365Z",
+      "term": "A130",
+      "painted": [
+        "PCT-AP-MXU3HF03"
+      ],
+      "route": [
+        "PCT-AP-MXU3HF03"
+      ],
+      "searchBox": {
+        "x": 914,
+        "y": 361,
+        "w": 130,
+        "h": 21,
+        "visible": true
+      },
+      "restored": 6
+    },
+    {
+      "id": "S5",
+      "name": "the three views show their own state only, and an empty view says so",
+      "status": "pass",
+      "at": "2026-12-19T07:29:19.977Z",
+      "held_message": "No Held status updates.",
+      "emptyBox": {
+        "x": 425,
+        "y": 430,
+        "w": 862,
+        "h": 100,
+        "visible": true
+      },
+      "pending_cards": 6
+    },
+    {
+      "id": "S6",
+      "name": "Ch. 14's button rules — Hold is Pending-only, Remove Hold is Held-only — and the card moves",
+      "status": "pass",
+      "at": "2026-12-19T07:29:28.427Z",
+      "pending_rules": {
+        "approve": {
+          "disabled": true,
+          "title": "Select one or more status update cards."
+        },
+        "reject": {
+          "disabled": true,
+          "title": "Select one or more status update cards."
+        },
+        "hold": {
+          "disabled": true,
+          "title": "Select one or more status update cards."
+        },
+        "remove_hold": {
+          "disabled": true,
+          "title": "Select one or more status update cards."
+        },
+        "override": {
+          "disabled": true,
+          "title": "Select one or more status update cards."
+        }
+      },
+      "marked_rules": {
+        "approve": {
+          "disabled": false,
+          "title": ""
+        },
+        "reject": {
+          "disabled": false,
+          "title": ""
+        },
+        "hold": {
+          "disabled": false,
+          "title": ""
+        },
+        "remove_hold": {
+          "disabled": true,
+          "title": "This button is only available in Held view."
+        },
+        "override": {
+          "disabled": false,
+          "title": ""
+        }
+      },
+      "held_rules": {
+        "approve": {
+          "disabled": true,
+          "title": "Select one or more status update cards."
+        },
+        "reject": {
+          "disabled": true,
+          "title": "Select one or more status update cards."
+        },
+        "hold": {
+          "disabled": true,
+          "title": "Select one or more status update cards."
+        },
+        "remove_hold": {
+          "disabled": true,
+          "title": "Select one or more status update cards."
+        },
+        "override": {
+          "disabled": true,
+          "title": "Select one or more status update cards."
+        }
+      },
+      "held_marked_rules": {
+        "approve": {
+          "disabled": false,
+          "title": ""
+        },
+        "reject": {
+          "disabled": false,
+          "title": ""
+        },
+        "hold": {
+          "disabled": true,
+          "title": "This button is only available in Pending view."
+        },
+        "remove_hold": {
+          "disabled": false,
+          "title": ""
+        },
+        "override": {
+          "disabled": false,
+          "title": ""
+        }
+      },
+      "holdBox": {
+        "x": 741,
+        "y": 437,
+        "w": 40,
+        "h": 25,
+        "visible": true
+      },
+      "removeBox": {
+        "x": 791,
+        "y": 557,
+        "w": 81,
+        "h": 25,
+        "visible": true
+      }
+    },
+    {
+      "id": "S7",
+      "name": "Ch. 14's Out-of-Date mark: the activity moved after the card was written",
+      "status": "pass",
+      "at": "2026-12-19T07:29:30.748Z",
+      "activity": "A155",
+      "painted_mark": "Out of date: percent_complete",
+      "route_drift": [
+        "percent_complete"
+      ],
+      "outdatedBox": {
+        "x": 1119,
+        "y": 409,
+        "w": 130,
+        "h": 13,
+        "visible": true
+      }
+    },
+    {
+      "id": "S8",
+      "name": "Ch. 11's override procedure — change the New column, Override, then approve the overridden value",
+      "status": "pass",
+      "at": "2026-12-19T07:29:42.273Z",
+      "panelBox": {
+        "x": 151,
+        "y": 535,
+        "w": 1138,
+        "h": 302,
+        "visible": true
+      },
+      "new_column": {
+        "label": "Percent Complete",
+        "old": "37.5",
+        "new": "70",
+        "reason": ""
+      },
+      "route_details": {
+        "overridden_date": "2026-12-19T07:29:34.235922+00:00",
+        "outdated": false
+      },
+      "receipt": {
+        "counts": "1 · applied: 1 · refused: 0",
+        "lines": [
+          {
+            "update_id": "PCT-AP-MXU3HF03",
+            "text": "PCT-AP-MXU3HF03: pending"
+          }
+        ]
+      },
+      "activity_after_override": 37.5
+    },
+    {
+      "id": "S9",
+      "name": "Ch. 14's Approve applies the card's data to the activity — here the overridden value",
+      "status": "pass",
+      "at": "2026-12-19T07:29:57.671Z",
+      "activity_before": 37.5,
+      "activity_after": 70,
+      "actual_start_after": "2026-12-05",
+      "receipt_line": {
+        "update_id": "PCT-AP-MXU3HF03",
+        "text": "PCT-AP-MXU3HF03: applied"
+      },
+      "applied_date": "2026-12-19T07:29:45.506291+00:00",
+      "approved_by": [
+        "preview-planner"
+      ],
+      "approveBox": {
+        "x": 616,
+        "y": 437,
+        "w": 57,
+        "h": 25,
+        "visible": true
+      }
+    },
+    {
+      "id": "S10",
+      "name": "Ch. 11's reviewer rule stays behind the route: a card the session is not assigned to refuses",
+      "status": "pass",
+      "at": "2026-12-19T07:30:04.122Z",
+      "receipt_counts": "1 · applied: 0 · refused: 1",
+      "receipt_line": {
+        "update_id": "PCT-FR-MXU3HF03",
+        "text": "PCT-FR-MXU3HF03: NOT_A_ASSIGNED_REVIEWER (update_id=PCT-FR-MXU3HF03 reviewer_id=preview-planner)"
+      },
+      "painted_reviewers_line": "Any one assigned reviewer can approve ·  · awaiting: pct-not-a-reviewer-MXU3HF03",
+      "activity_percent": null,
+      "receiptBox": {
+        "x": 151,
+        "y": 643,
+        "w": 1138,
+        "h": 63,
+        "visible": true
+      }
+    },
+    {
+      "id": "S11",
+      "name": "Ch. 14's Reject dialog stamps a reason against the field and writes nothing",
+      "status": "pass",
+      "at": "2026-12-19T07:30:22.563Z",
+      "panel_fields": [
+        "percent_complete",
+        "remaining_duration"
+      ],
+      "panelBox": {
+        "x": 151,
+        "y": 482,
+        "w": 1138,
+        "h": 354,
+        "visible": true
+      },
+      "reason_row": {
+        "label": "Percent Complete",
+        "old": "—",
+        "new": "10",
+        "reason": "field data incomplete"
+      },
+      "route_reason": "field data incomplete",
+      "unreasoned_row": {
+        "field": "remaining_duration",
+        "label": "Remaining Duration",
+        "old": null,
+        "new": "4",
+        "override": null,
+        "proposed": "4",
+        "rejection_reason": ""
+      },
+      "activity_percent": null,
+      "rejected_date": "2026-12-19T07:30:09.483379+00:00",
+      "reasonBox": {
+        "x": 434,
+        "y": 424,
+        "w": 844,
+        "h": 45,
+        "visible": true
+      }
+    },
+    {
+      "id": "S12",
+      "name": "Ch. 11's discussion procedure: filters, sort, Post, and the router's own empty-note refusal",
+      "status": "pass",
+      "at": "2026-12-19T07:30:39.306Z",
+      "filters": [
+        {
+          "value": "all",
+          "checked": true,
+          "label": "all discussion entries"
+        },
+        {
+          "value": "sent",
+          "checked": false,
+          "label": "only those you sent"
+        },
+        {
+          "value": "received",
+          "checked": false,
+          "label": "only those received"
+        }
+      ],
+      "threadBox": {
+        "x": 160,
+        "y": 705,
+        "w": 1120,
+        "h": 15,
+        "visible": true
+      },
+      "empty_refusal": "EMPTY_DISCUSSION_ENTRY",
+      "entries_before": 0,
+      "entries_after": 1,
+      "order_newest": [
+        "D-2",
+        "D-1"
+      ],
+      "order_oldest": [
+        "D-1",
+        "D-2"
+      ]
+    },
+    {
+      "id": "S13",
+      "name": "Ch. 14's Reviewers and More… cards, and Send Email which claims no delivery",
+      "status": "pass",
+      "at": "2026-12-19T07:30:54.650Z",
+      "reviewersBox": {
+        "x": 151,
+        "y": 562,
+        "w": 1138,
+        "h": 275,
+        "visible": true
+      },
+      "rule_label": "All assigned reviewers must approve before it is accepted",
+      "moreBox": {
+        "x": 151,
+        "y": 422,
+        "w": 1138,
+        "h": 415,
+        "visible": true
+      },
+      "more_codes": {
+        "codes_from": "code-assignments",
+        "udfs_from": "udf-values",
+        "rows": 2,
+        "udf_rows": 1
+      },
+      "emailBox": {
+        "x": 151,
+        "y": 615,
+        "w": 1138,
+        "h": 221,
+        "visible": true
+      },
+      "email_notice": {
+        "text": "Recorded against the card; delivered: false.",
+        "kind": "cp-register-notice cp-su-notice is-warn"
+      },
+      "card_state": null,
+      "thread_entries": 2
+    },
+    {
+      "id": "S14",
+      "name": "the same window in Persian, right-to-left: mirrored columns, Persian captions, nothing clipped",
+      "status": "pass",
+      "at": "2026-12-19T07:31:08.805Z",
+      "direction": {
+        "html": "rtl",
+        "body": "rtl"
+      },
+      "captions": {
+        "heading": "بروزرسانی‌های وضعیت",
+        "views": [
+          {
+            "view": "pending",
+            "label": "در انتظار\n              4"
+          },
+          {
+            "view": "held",
+            "label": "در نگه‌داشت\n              0"
+          },
+          {
+            "view": "rejected",
+            "label": "رد شده\n              1"
+          }
+        ],
+        "groups": [
+          "پروژه‌ها",
+          "منابع",
+          "بررسی"
+        ],
+        "actions": [
+          "تأیید",
+          "رد",
+          "نگه‌داشت",
+          "برداشتن نگه‌داشت",
+          "بازنویسی",
+          "انتخاب همه",
+          "پاک کردن انتخاب",
+          "ثبت بروزرسانی…",
+          "بستن"
+        ],
+        "toolbar": "جستجو\n          \n        \n        \n          نمایش\n          \n            \n              \n              در انتظار\n              4\n            \n            \n              \n              در نگه‌داشت\n              0\n            \n            \n              \n              رد شده\n              1\n            \n        \n        \n          گروه‌بندی\n          \n            \n              پروژه‌ها\n              منابع\n              بررسی\n          \n        \n        \n          جستجوی کارت‌ها\n          \n        \n        \n          \n          جدیدترین اول\n        \n        به‌روزرسانی",
+        "project_list": "فهرست پروژه‌ها",
+        "cards_heading": "A160 · Steel erection"
+      },
+      "geometry": {
+        "projects": {
+          "x": 1025,
+          "right": 1289,
+          "w": 264,
+          "h": 133
+        },
+        "cards_region": {
+          "x": 151,
+          "right": 1015,
+          "w": 864,
+          "h": 486
+        },
+        "toolbar": {
+          "x": 151,
+          "right": 1289,
+          "w": 1138,
+          "h": 47
+        },
+        "receipt": null,
+        "viewport": {
+          "w": 1440,
+          "h": 900
+        },
+        "dialog": {
+          "w": 1180,
+          "h": 665,
+          "x": 130
+        },
+        "cards": [
+          {
+            "x": 153,
+            "right": 1015,
+            "w": 862
+          },
+          {
+            "x": 153,
+            "right": 1015,
+            "w": 862
+          },
+          {
+            "x": 153,
+            "right": 1015,
+            "w": 862
+          },
+          {
+            "x": 153,
+            "right": 1015,
+            "w": 862
+          }
+        ],
+        "overflow": {
+          "document": 0,
+          "cards_region": 0
+        }
+      },
+      "headingBox": {
+        "x": 1173,
+        "y": 137,
+        "w": 116,
+        "h": 19,
+        "visible": true
+      },
+      "rejectBox": {
+        "x": 151,
+        "y": 518,
+        "w": 1138,
+        "h": 319,
+        "visible": true
+      },
+      "fa_panel": {
+        "heading": "رد بروزرسانی‌های وضعیت",
+        "labels": [
+          "درصد تکمیل"
+        ],
+        "confirm": "رد",
+        "direction": "rtl"
+      },
+      "row_label": {
+        "text": "بروزرسانی‌های وضعیت…",
+        "disabled": false
+      },
+      "reopened": {
+        "text": "Status Updates…",
+        "disabled": false
+      }
+    },
+    {
+      "id": "S15",
+      "name": "a read-only session reads the window and the route refuses its writes",
+      "status": "pass",
+      "at": "2026-12-19T07:32:02.319Z",
+      "reader_can_read": 4,
+      "approve_button": {
+        "action": "approve",
+        "disabled": false,
+        "label": "Approve",
+        "title": ""
+      },
+      "approve_refusal": {
+        "status": 403,
+        "code": "STATUS_UPDATE_WRITE_NOT_AUTHORIZED"
+      },
+      "hold_refusal": {
+        "status": 403,
+        "code": "STATUS_UPDATE_WRITE_NOT_AUTHORIZED"
+      },
+      "card_state_after": "pending",
+      "readerBox": {
+        "x": 425,
+        "y": 238,
+        "w": 864,
+        "h": 486,
+        "visible": true
+      }
+    },
+    {
+      "id": "S16",
+      "name": "the two error envelopes the window parses are the router's own answers",
+      "status": "pass",
+      "at": "2026-12-19T07:32:33.704Z",
+      "unknown": {
+        "status": 404,
+        "code": "UNKNOWN_UPDATE",
+        "message_key": "error.status_update.unknown_update"
+      },
+      "bad_filter": {
+        "status": 400,
+        "code": "INVALID_STATE"
+      },
+      "empty_progress": {
+        "status": 400,
+        "code": "EMPTY_PROGRESS_CHANGE"
+      },
+      "cardsBox": {
+        "x": 425,
+        "y": 238,
+        "w": 864,
+        "h": 486,
+        "visible": true
+      }
+    }
+  ],
+  "screenshots": [
+    {
+      "file": "S0-window-open.png",
+      "md5": "f0d5195e8bb540838d7a626e872773a4",
+      "bytes": 219817
+    },
+    {
+      "file": "S1-submit-panel.png",
+      "md5": "83534285463ced240ccacddd30eef4e3",
+      "bytes": 202288
+    },
+    {
+      "file": "S1-submitted-card.png",
+      "md5": "9462eb40e266c180c81488a10e634019",
+      "bytes": 190395
+    },
+    {
+      "file": "S2-project-list.png",
+      "md5": "41ac86919bb9ef9bf2aea60229ccfdec",
+      "bytes": 219794
+    },
+    {
+      "file": "S3-group-by-project.png",
+      "md5": "41ac86919bb9ef9bf2aea60229ccfdec",
+      "bytes": 219794
+    },
+    {
+      "file": "S3-group-by-resource.png",
+      "md5": "7bb47ad2f2bedf8a3d642d4a51d0de49",
+      "bytes": 219812
+    },
+    {
+      "file": "S3-group-by-review.png",
+      "md5": "1b2aba9235956bd47089c1698cf25eb4",
+      "bytes": 219950
+    },
+    {
+      "file": "S4-search-cards.png",
+      "md5": "5e46aed4ec882ab7a7b580f2cab1e898",
+      "bytes": 226093
+    },
+    {
+      "file": "S5-held-empty.png",
+      "md5": "3a110f58d3e95dcb36da026e5e9805fa",
+      "bytes": 207176
+    },
+    {
+      "file": "S6-pending-hold-ready.png",
+      "md5": "b43ad9cdf0c6f72f7dbfe956fc0b7974",
+      "bytes": 175339
+    },
+    {
+      "file": "S6-held-view.png",
+      "md5": "43fa2fb75c8995018fe22b3c78c17288",
+      "bytes": 223657
+    },
+    {
+      "file": "S7-out-of-date-card.png",
+      "md5": "48cdfe85839cb14a8e88132116432c25",
+      "bytes": 227418
+    },
+    {
+      "file": "S8-override-panel.png",
+      "md5": "5190ebc97e92b4210cd563408d705af0",
+      "bytes": 196677
+    },
+    {
+      "file": "S8-overridden-new-column.png",
+      "md5": "173118919c616cb7d371de9619b2eb6c",
+      "bytes": 185536
+    },
+    {
+      "file": "S9-before-approve.png",
+      "md5": "a7155f6de6efd6650e716181eb7e4f21",
+      "bytes": 186011
+    },
+    {
+      "file": "S9-after-approve.png",
+      "md5": "f5eaafd6a2d90b5b9c8d4158d303144d",
+      "bytes": 227265
+    },
+    {
+      "file": "S10-refused-approval.png",
+      "md5": "800a94bf0b099e0de5f95ea5e2793f9d",
+      "bytes": 222571
+    },
+    {
+      "file": "S11-reject-panel.png",
+      "md5": "b15d9cac9c1680a22e19d2d2ff2672e4",
+      "bytes": 190952
+    },
+    {
+      "file": "S11-rejected-view.png",
+      "md5": "56ab92a12782ca03a5a70ca4fd47feed",
+      "bytes": 214562
+    },
+    {
+      "file": "S12-discussion-panel.png",
+      "md5": "945b2176583703a453ff6aee5c1274a6",
+      "bytes": 190264
+    },
+    {
+      "file": "S12-discussion-thread.png",
+      "md5": "d3fa250de4e3266be951a21df2fff286",
+      "bytes": 189649
+    },
+    {
+      "file": "S13-reviewers-panel.png",
+      "md5": "ff59e8048c7bd0a83ec69279934f5f4f",
+      "bytes": 202483
+    },
+    {
+      "file": "S13-more-panel.png",
+      "md5": "1d3c09b223283de027ce2963b5bf861e",
+      "bytes": 191555
+    },
+    {
+      "file": "S13-email-panel.png",
+      "md5": "6a0d93bc599a0c7547047ebf8016738d",
+      "bytes": 194417
+    },
+    {
+      "file": "S14-persian-window.png",
+      "md5": "ca858488444c04190ca387f7d1a37d55",
+      "bytes": 191468
+    },
+    {
+      "file": "S14-persian-reject-panel.png",
+      "md5": "defa218c2cc1dab7991374a61acd8532",
+      "bytes": 158270
+    },
+    {
+      "file": "S15-read-only-window.png",
+      "md5": "64c1c235c1de8e4a2aa41c26fd206312",
+      "bytes": 227817
+    },
+    {
+      "file": "S16-after-refusals.png",
+      "md5": "ae899be4fb1f0afd9861ccb6944a631d",
+      "bytes": 228025
+    }
+  ],
+  "notes": [
+    "seeded five cards against A130, A140, A145, A150, A155, A160"
+  ],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "readOnlyWindow": {
+    "review_possible": true,
+    "refusal": null
+  },
+  "result": "pass",
+  "finishedAt": "2026-12-19T07:32:33.704Z",
+  "pngDigests": [
+    {
+      "file": "S0-window-open.png",
+      "md5": "f0d5195e8bb540838d7a626e872773a4",
+      "bytes": 219817
+    },
+    {
+      "file": "S1-submit-panel.png",
+      "md5": "83534285463ced240ccacddd30eef4e3",
+      "bytes": 202288
+    },
+    {
+      "file": "S1-submitted-card.png",
+      "md5": "9462eb40e266c180c81488a10e634019",
+      "bytes": 190395
+    },
+    {
+      "file": "S10-refused-approval.png",
+      "md5": "800a94bf0b099e0de5f95ea5e2793f9d",
+      "bytes": 222571
+    },
+    {
+      "file": "S11-reject-panel.png",
+      "md5": "b15d9cac9c1680a22e19d2d2ff2672e4",
+      "bytes": 190952
+    },
+    {
+      "file": "S11-rejected-view.png",
+      "md5": "56ab92a12782ca03a5a70ca4fd47feed",
+      "bytes": 214562
+    },
+    {
+      "file": "S12-discussion-panel.png",
+      "md5": "945b2176583703a453ff6aee5c1274a6",
+      "bytes": 190264
+    },
+    {
+      "file": "S12-discussion-thread.png",
+      "md5": "d3fa250de4e3266be951a21df2fff286",
+      "bytes": 189649
+    },
+    {
+      "file": "S13-email-panel.png",
+      "md5": "6a0d93bc599a0c7547047ebf8016738d",
+      "bytes": 194417
+    },
+    {
+      "file": "S13-more-panel.png",
+      "md5": "1d3c09b223283de027ce2963b5bf861e",
+      "bytes": 191555
+    },
+    {
+      "file": "S13-reviewers-panel.png",
+      "md5": "ff59e8048c7bd0a83ec69279934f5f4f",
+      "bytes": 202483
+    },
+    {
+      "file": "S14-persian-reject-panel.png",
+      "md5": "defa218c2cc1dab7991374a61acd8532",
+      "bytes": 158270
+    },
+    {
+      "file": "S14-persian-window.png",
+      "md5": "ca858488444c04190ca387f7d1a37d55",
+      "bytes": 191468
+    },
+    {
+      "file": "S15-read-only-window.png",
+      "md5": "64c1c235c1de8e4a2aa41c26fd206312",
+      "bytes": 227817
+    },
+    {
+      "file": "S16-after-refusals.png",
+      "md5": "ae899be4fb1f0afd9861ccb6944a631d",
+      "bytes": 228025
+    },
+    {
+      "file": "S2-project-list.png",
+      "md5": "41ac86919bb9ef9bf2aea60229ccfdec",
+      "bytes": 219794
+    },
+    {
+      "file": "S3-group-by-project.png",
+      "md5": "41ac86919bb9ef9bf2aea60229ccfdec",
+      "bytes": 219794
+    },
+    {
+      "file": "S3-group-by-resource.png",
+      "md5": "7bb47ad2f2bedf8a3d642d4a51d0de49",
+      "bytes": 219812
+    },
+    {
+      "file": "S3-group-by-review.png",
+      "md5": "1b2aba9235956bd47089c1698cf25eb4",
+      "bytes": 219950
+    },
+    {
+      "file": "S4-search-cards.png",
+      "md5": "5e46aed4ec882ab7a7b580f2cab1e898",
+      "bytes": 226093
+    },
+    {
+      "file": "S5-held-empty.png",
+      "md5": "3a110f58d3e95dcb36da026e5e9805fa",
+      "bytes": 207176
+    },
+    {
+      "file": "S6-held-view.png",
+      "md5": "43fa2fb75c8995018fe22b3c78c17288",
+      "bytes": 223657
+    },
+    {
+      "file": "S6-pending-hold-ready.png",
+      "md5": "b43ad9cdf0c6f72f7dbfe956fc0b7974",
+      "bytes": 175339
+    },
+    {
+      "file": "S7-out-of-date-card.png",
+      "md5": "48cdfe85839cb14a8e88132116432c25",
+      "bytes": 227418
+    },
+    {
+      "file": "S8-overridden-new-column.png",
+      "md5": "173118919c616cb7d371de9619b2eb6c",
+      "bytes": 185536
+    },
+    {
+      "file": "S8-override-panel.png",
+      "md5": "5190ebc97e92b4210cd563408d705af0",
+      "bytes": 196677
+    },
+    {
+      "file": "S9-after-approve.png",
+      "md5": "f5eaafd6a2d90b5b9c8d4158d303144d",
+      "bytes": 227265
+    },
+    {
+      "file": "S9-before-approve.png",
+      "md5": "a7155f6de6efd6650e716181eb7e4f21",
+      "bytes": 186011
+    }
+  ]
+}
