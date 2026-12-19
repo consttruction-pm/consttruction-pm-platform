@@ -47,6 +47,22 @@ def line_at(path, line, needle, label):
     return 0 if ok else 1
 
 
+def not_at(path, line, needle, label):
+    """A coordinate a cell cites as no longer holding: the line must print and must NOT carry the needle.
+
+    Cells that say "the comment moved from :616 to :833" cite a coordinate precisely to disown it, so
+    the instrument has to read that line too; otherwise a stale pair of numbers would pass unnoticed.
+    """
+    b = blob(path)
+    if line > len(b):
+        print("RED %-34s %s:%d past EOF (%d lines)" % (label, path, line, len(b)))
+        return 1
+    text = b[line - 1]
+    ok = needle.lower() not in text.lower()
+    print("%s %-34s %s:%d -> %s" % ("ok " if ok else "RED", label, path, line, text.strip()[:74]))
+    return 0 if ok else 1
+
+
 def grep(pattern, paths, label, want=None, control=None, control_pattern=None, only_files=None):
     """Extended-regex sweep over the given path prefixes; prints count and first hits."""
     out = subprocess.run(["git", "grep", "-inE", "-e", pattern, REF, "--"] + paths,
@@ -183,8 +199,8 @@ mx = blob(MATRIX)
 for i, l in enumerate(mx, 1):
     c = [x.strip() for x in l.split("|")]
     if len(c) > 2 and c[1] in ("REF-001", "REF-002", "TOOLS-007", "TRK-003", "WS-011", "PUB-001"):
-        print("    line %d  %-10s cell=%d bytes, %d raw pieces, leads %s"
-              % (i, c[1], len(c[6].encode("utf-8")), len(c), c[6][:22]))
+        print("    %s line %d  %-10s cell=%d bytes, %d raw pieces, leads %s"
+              % (MATRIX, i, c[1], len(c[6].encode("utf-8")), len(c), c[6][:22]))
 
 print("\n[extra coordinates and counts the re-scored cells cite]")
 for p in ["src/construction_pm/resource_explorer.py", "tests/test_resource_explorer.py",
@@ -211,10 +227,51 @@ red += line_at("apps/web/src/workspace-desktop-shell.ts", 3198, "dialog.publish-
 red += line_at("apps/web/src/workspace-desktop-shell.ts", 4177, "publish-announcement", "dialog mount")
 red += grep(r'id: "(view|window|tools)\.', ["apps/web/src/workspace-desktop-shell.ts"],
             "menu ids in the view/window/tools families", want="many")
+red += grep(r"^def test_", ["tests/test_resource_explorer_production_composition.py"],
+            "composition tests counted for the trk003 inventory", want="many")
 red += grep(r"publish_project_website", ["src/construction_pm/http", "src/construction_pm/application",
                                         "apps/web/src"], "verb never reached by a route, service or client",
             want="zero",
             control=["src/construction_pm/http"], control_pattern=r"resource.explorer")
+
+print("\n[coordinates the re-scored cells cite that the blocks above do not print]")
+red += line_at("apps/web/src/workspace-view.ts", 4122, "data-project-source-link-empty", "the empty-state half of the cell")
+red += line_at("apps/web/src/scenario-api.test.ts", 590, "one contract-checked batch read", "batch-read test")
+red += line_at("apps/web/src/p6-columns-dialog.ts", 364, "Selected Options", "the dialog that owns the chooser label")
+red += line_at("docs/reference/help/engineering-v26/pages.txt", 15635, "Enterprise menu, select Projects", "Help procedure step 1")
+red += line_at("docs/reference/help/engineering-v26/pages.txt", 15636, "Columns, then select Customize", "Help procedure step 2")
+red += line_at("docs/reference/help/engineering-v26/pages.txt", 15643, "read-only", "Help procedure step 5")
+red += line_at("apps/web/src/enterprise/pages/home.ts", 47, "cubi-hero-grid", "tile word: hero grid host")
+red += line_at("apps/web/src/enterprise/pages/home.ts", 101, "function tile", "tile word: hero card helper")
+red += line_at("apps/web/src/enterprise/pages/home.ts", 102, "cubi-hero-tile", "tile word: the hero card class")
+red += line_at("apps/web/src/enterprise/styles.ts", 311, "cubi-hero-grid", "tile word: hero grid CSS")
+red += line_at("apps/web/src/enterprise/styles.ts", 312, "cubi-hero-tile", "tile word: hero tile CSS")
+red += line_at("apps/web/src/enterprise/styles.ts", 314, "cubi-hero-tile span", "tile word: hero tile label CSS")
+red += line_at("apps/web/src/enterprise/icons.ts", 34, "generic tile", "tile word: icon comment")
+
+print("\n[range endpoints and moved-away coordinates the cells cite]")
+# Range endpoints count as citations: a cell writing "security_privileges.py:1036-1053" claims the tuple
+# closes at 1053, and "security_profiles.py:464-471" claims the grant table's key line at 471.
+red += line_at("docs/reference/help/engineering-v26/pages.txt", 15628, "delete resource assignments",
+               "Contributor note, last line of the range")
+red += line_at("src/construction_pm/security_privileges.py", 1053, ")", "MODULES tuple closes here")
+red += line_at("src/construction_pm/security_profiles.py", 471, "PRIMARY KEY", "user_module_access key line")
+red += line_at("src/construction_pm/http/production_composition.py", 1137, "persisted",
+               "composition comment names the persisted rows")
+red += line_at("apps/web/src/workspace-tracking.ts", 915, "printed p. 13", "clicked-element page citation")
+red += line_at("apps/web/src/workspace-tracking.ts", 1106, "printed p. 13", "second clicked-element citation")
+# pub001 re-pinned three coordinates: the two cited as left behind must print without the web-site words,
+# and the Help p.16 comment plus the URL validator's refusal lines must print with them.
+red += not_at("apps/web/src/workspace-desktop-shell.ts", 616, "web site", "old not-exposed coordinate moved")
+red += not_at("apps/web/src/workspace-desktop-shell.ts", 1403, "web tier", "old not-exposed coordinate moved")
+red += line_at("apps/web/src/workspace-desktop-shell.ts", 1794, "Help p.16", "Tools > Publish comment")
+red += not_at("src/construction_pm/administration_persistence.py", 987, "visualizer_login",
+              "consent coordinate no longer here")
+for n in (133, 251, 261, 266, 270, 272, 274):
+    needle = "MAX_PROJECT_WEBSITE_URL" if n == 133 else (
+        "normalize_project_website_url" if n == 251 else "PROJECT_WEBSITE_URL_INVALID")
+    red += line_at("src/construction_pm/application/project_lifecycle.py", n, needle,
+                   "website url validator line %d" % n)
 
 print("\n[negative controls: the sweep must be able to say no]")
 planted = line_at("apps/web/src/workspace-view.ts", 5, "Source Project", "control planted wrong line")
@@ -230,6 +287,14 @@ if bogus != 1:
     red += 1
 else:
     print("ok  control: present token refused by the same absence claim")
+# The not_at predicate needs its own refusal: a needle that really is on the line must come back RED,
+# otherwise every "the coordinate moved away from :N" claim in a cell would pass on an empty read.
+moved = not_at("apps/web/src/workspace-desktop-shell.ts", 1806, "Project Web Site", "control needle present")
+if moved != 1:
+    print("RED control failed: a needle on the cited line satisfied a moved-away claim")
+    red += 1
+else:
+    print("ok  control: needle on the cited line refused by the moved-away claim")
 misowned = grep(r"data-project-source-link", ["apps/web/src/workspace-view.ts"],
                 "control owners of a present token", only_files=["apps/web/src/main.ts"])
 if misowned != 1:

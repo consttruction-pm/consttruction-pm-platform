@@ -1,4 +1,4 @@
-ROW SWEEP on origin/main
+ROW SWEEP on 1a18a26e16a6bdbf3b10b6313d837053338cea96
 ================================================================================================
 
 [REF-001] Projects register Source Project field (Help p.24 of 61)
@@ -96,12 +96,12 @@ ok  pages.txt:15626 -> 'Regardless of security privilege settings, users with Co
 ok  pages.txt:15642 -> '5.    Click OK. The system responds by displaying the name of the Project '
 
 [cell shape: the six rows the unit rewrites]
-    line 108  REF-001    cell=423 bytes, 8 raw pieces, leads MISSING (GAP; source-i
-    line 109  REF-002    cell=259 bytes, 8 raw pieces, leads MISSING (GAP; source-i
-    line 118  TOOLS-007  cell=275 bytes, 8 raw pieces, leads MISSING (source-inspec
-    line 126  TRK-003    cell=426 bytes, 8 raw pieces, leads MISSING (source-inspec
-    line 127  WS-011     cell=118 bytes, 8 raw pieces, leads MISSING (source-inspec
-    line 129  PUB-001    cell=466 bytes, 8 raw pieces, leads SHELL_ONLY (source-ins
+    docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md line 108  REF-001    cell=423 bytes, 8 raw pieces, leads MISSING (GAP; source-i
+    docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md line 109  REF-002    cell=259 bytes, 8 raw pieces, leads MISSING (GAP; source-i
+    docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md line 118  TOOLS-007  cell=275 bytes, 8 raw pieces, leads MISSING (source-inspec
+    docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md line 126  TRK-003    cell=426 bytes, 8 raw pieces, leads MISSING (source-inspec
+    docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md line 127  WS-011     cell=118 bytes, 8 raw pieces, leads MISSING (source-inspec
+    docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md line 129  PUB-001    cell=466 bytes, 8 raw pieces, leads SHELL_ONLY (source-ins
 
 [extra coordinates and counts the re-scored cells cite]
     src/construction_pm/resource_explorer.py                       lines=1257
@@ -131,8 +131,46 @@ ok  dialog mount                       apps/web/src/workspace-desktop-shell.ts:4
         apps/web/src/workspace-desktop-shell.ts:1420:          id: "view.fields",
         apps/web/src/workspace-desktop-shell.ts:1425:        { id: "view.filters", label: { en: "Filters…", fa: "فیلترها…" }, command: "dialog.filte
         apps/web/src/workspace-desktop-shell.ts:1426:        { id: "view.group-sort", label: { en: "Group and Sort…", fa: "گروه‌بندی و ترتیب…" }, co
+    composition tests counted for the trk003 inventory hits=7  pattern=^def test_
+        tests/test_resource_explorer_production_composition.py:256:def test_the_explorer_route_is_mounted_by_the_tracking_stores():
+        tests/test_resource_explorer_production_composition.py:273:def test_without_the_tracking_stores_the_route_is_not_mounted():
+        tests/test_resource_explorer_production_composition.py:286:def test_the_rollups_are_the_written_assignment_facts_and_the_idle_resource_is_ma
     verb never reached by a route, service or client hits=0  pattern=publish_project_website
     verb never reached by a route, service or client control control=17 (resource.explorer)
+
+[coordinates the re-scored cells cite that the blocks above do not print]
+ok  the empty-state half of the cell   apps/web/src/workspace-view.ts:4122 -> : `<span data-project-source-link-empty="${escapeAttribute(projectId)}">—<
+ok  batch-read test                    apps/web/src/scenario-api.test.ts:590 -> test("the Source Project column is one contract-checked batch read, not a 
+ok  the dialog that owns the chooser label apps/web/src/p6-columns-dialog.ts:364 -> selectedOptions: t(locale, "Selected Options", "گزینه‌های انتخاب‌شده"),
+ok  Help procedure step 1              docs/reference/help/engineering-v26/pages.txt:15635 -> 1.    From the Enterprise menu, select Projects.
+ok  Help procedure step 2              docs/reference/help/engineering-v26/pages.txt:15636 -> 2.    From the View menu, select Columns, then select Customize.
+ok  Help procedure step 5              docs/reference/help/engineering-v26/pages.txt:15643 -> Project field of reflection projects. Note that this field is read-only.
+ok  tile word: hero grid host          apps/web/src/enterprise/pages/home.ts:47 -> const tiles = el("div", { class: "cubi-hero-grid", attrs: { id: "environme
+ok  tile word: hero card helper        apps/web/src/enterprise/pages/home.ts:101 -> function tile(title: string, body: string): HTMLElement {
+ok  tile word: the hero card class     apps/web/src/enterprise/pages/home.ts:102 -> return el("div", { class: "cubi-hero-tile" }, el("strong", { text: title }
+ok  tile word: hero grid CSS           apps/web/src/enterprise/styles.ts:311 -> .cubi-hero-grid { display: grid; grid-template-columns: repeat(4, minmax(0
+ok  tile word: hero tile CSS           apps/web/src/enterprise/styles.ts:312 -> .cubi-hero-tile { border: 1px solid rgba(255,255,255,.13); background: rgb
+ok  tile word: hero tile label CSS     apps/web/src/enterprise/styles.ts:314 -> .cubi-hero-tile span { color: #a9bfd3; font-size: 12px; }
+ok  tile word: icon comment            apps/web/src/enterprise/icons.ts:34 -> // A layered project folder: the register is a container, not a generic ti
+
+[range endpoints and moved-away coordinates the cells cite]
+ok  Contributor note, last line of the range docs/reference/help/engineering-v26/pages.txt:15628 -> add or delete activities or delete resource assignments.
+ok  MODULES tuple closes here          src/construction_pm/security_privileges.py:1053 -> )
+ok  user_module_access key line        src/construction_pm/security_profiles.py:471 -> PRIMARY KEY (tenant_id, user_id, module_key)
+ok  composition comment names the persisted rows src/construction_pm/http/production_composition.py:1137 -> # The Resource Explorer pane reads the dictionaries and the persisted
+ok  clicked-element page citation      apps/web/src/workspace-tracking.ts:915 -> // element in the Resource Explorer window" (printed p. 13): the clicked e
+ok  second clicked-element citation    apps/web/src/workspace-tracking.ts:1106 -> // element in the Resource Explorer window" (printed p. 13). Clicking the 
+ok  old not-exposed coordinate moved   apps/web/src/workspace-desktop-shell.ts:616 -> * /api/account/password and the second is the credential write, so the she
+ok  old not-exposed coordinate moved   apps/web/src/workspace-desktop-shell.ts:1403 -> // dialog was mounted only under View and Tools. This row runs the same co
+ok  Tools > Publish comment            apps/web/src/workspace-desktop-shell.ts:1794 -> // Help p.16 lists Tools > Publish with Project Web Site, Activity Layouts
+ok  consent coordinate no longer here  src/construction_pm/administration_persistence.py:987 -> #
+ok  website url validator line 133     src/construction_pm/application/project_lifecycle.py:133 -> MAX_PROJECT_WEBSITE_URL = 2048
+ok  website url validator line 251     src/construction_pm/application/project_lifecycle.py:251 -> def normalize_project_website_url(value: object) -> str:
+ok  website url validator line 261     src/construction_pm/application/project_lifecycle.py:261 -> raise ProjectLifecycleError("PROJECT_WEBSITE_URL_INVALID")
+ok  website url validator line 266     src/construction_pm/application/project_lifecycle.py:266 -> raise ProjectLifecycleError("PROJECT_WEBSITE_URL_INVALID")
+ok  website url validator line 270     src/construction_pm/application/project_lifecycle.py:270 -> raise ProjectLifecycleError("PROJECT_WEBSITE_URL_INVALID") from exc
+ok  website url validator line 272     src/construction_pm/application/project_lifecycle.py:272 -> raise ProjectLifecycleError("PROJECT_WEBSITE_URL_INVALID")
+ok  website url validator line 274     src/construction_pm/application/project_lifecycle.py:274 -> raise ProjectLifecycleError("PROJECT_WEBSITE_URL_INVALID")
 
 [negative controls: the sweep must be able to say no]
 RED control planted wrong line         apps/web/src/workspace-view.ts:5 -> import { resolvePageSetupPrint, resolvePageSetupTimescaleWindow, type Page
@@ -142,6 +180,8 @@ ok  control: planted wrong line reported RED
         apps/web/src/workspace-view.ts:4122:      : `<span data-project-source-link-empty="${escapeAttribute(projectId)}">—</span>`;
 RED control token that is present                  expected none, got 2
 ok  control: present token refused by the same absence claim
+RED control needle present             apps/web/src/workspace-desktop-shell.ts:1806 -> { id: "tools.publish.site", label: { en: "Project Web Site", fa: "وب‌سایت 
+ok  control: needle on the cited line refused by the moved-away claim
     control owners of a present token              hits=2  pattern=data-project-source-link
         apps/web/src/workspace-view.ts:4121:      ? `<code data-project-source-link="${escapeAttribute(projectId)}">${escapeHtml(link.source_project
         apps/web/src/workspace-view.ts:4122:      : `<span data-project-source-link-empty="${escapeAttribute(projectId)}">—</span>`;

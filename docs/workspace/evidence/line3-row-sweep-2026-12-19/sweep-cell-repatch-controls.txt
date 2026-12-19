@@ -1,0 +1,6 @@
+ok  control refused: a body with an unescaped pipe          (TRK-003 row shape became 9 cells - an unescaped pipe in the body)
+ok  control refused: a body with unbalanced parentheses     (TRK-003 body unbalanced parentheses: +1)
+ok  control refused: a body that is not a status word       (TRK-003 body leads with 'DONE', not a status word)
+ok  control refused: a duplicate of the cell already shipped (TRK-003 body is identical to what the row already carries)
+ok  control accepted: the repair body lands on line 126 only, cell 6 -> True, other lines moved: none
+REPATCH CONTROLS red=0
