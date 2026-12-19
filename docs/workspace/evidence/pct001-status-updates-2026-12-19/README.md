@@ -15,7 +15,7 @@ recorded here. Register rows were added in `cd434b763` and cite the certified he
 | Durability | `src/construction_pm/status_update_persistence.py` | record / review / discussion registers, SQLite and Postgres; every value travels as a bound parameter and every identifier comes from a module constant |
 | HTTP | `src/construction_pm/http/status_update_routes.py` | fifteen routes under `/api/projects/<id>/p6/status-update` — 7 reads (window, catalogue, cards, projects, `<id>`, `<id>/reviewers`, `<id>/discussion`) and 8 writes (submit, approve, reject, hold, remove-hold, override, `<id>/discussion`, `<id>/email`) |
 | Gate | `src/construction_pm/privilege_gates.py`, `status_update.py:161` | every write needs `project.add_edit_activities_except_relationships`; Ch. 11's Note (checked out, opened exclusively, offline) refuses the whole family with its own code |
-| Migration | `src/construction_pm/deployment/migrations.py:2130` | step 66 `status-update-register`; steps stay one-per-number 1…66 after the merge |
+| Migration | `src/construction_pm/deployment/migrations.py:2130` | step 66 `status-update-register`; steps stay one-per-number 1…66 after the merge. The only existing test the unit touches is `tests/test_top_down_estimation_persistence.py::test_step_65_holds_its_slot_behind_the_status_update_head`, whose tail claim moved from 65 to 66 and gained `PRODUCTION_STEPS[64]` — nothing was removed from it |
 | Client | `apps/web/src/workspace-status-update.ts`, `status-update-api.ts` | mounted at `apps/web/src/main.ts:4152`, entrance at `apps/web/src/workspace-desktop-shell.ts:1785`; answers in the language the shell is in; `data-su-loading` marks the first read |
 
 ## Gates
@@ -26,14 +26,17 @@ recorded here. Register rows were added in `cd434b763` and cite the certified he
 | status-update client tests | 59/59 — 33 `workspace-status-update.test.ts` + 26 `status-update-api.test.ts` |
 | status-update server tests | 123/123 — 25 `test_status_update.py`, 49 `test_status_update_routes.py`, 25 `test_status_update_persistence.py`, 24 `test_status_update_production_composition.py` |
 | production wiring | 17/17 `tests/architecture/test_production_runtime_route_wiring.py` |
+| targeted suites re-run on the records head | `py -3 -m pytest -q` over the four status-update server files + the wiring file: 140 passed in 20.53s on `c95f84cc8`; `tsx --test` over the two client files: 59/59 on the same head |
 | migration / schema-catalog tests | 28 passed (`test_migrations_schema_catalog.py`, `test_schema_catalog_routes.py`) over the merged step list |
 | `npm run build` | clean; `dist/web/src/main.bundle.js` carries `data-su-loading` |
+| Vercel preview | deployed at `b44abfb2e` ("Deployment has completed"); at `c95f84cc8` the check reads `Deployment rate limited — retry in 24 hours` — the account's build quota, not a build failure, and `main` carries no branch protection |
 | browser witness | 17/17 legs on `bed835202`, `exceptions=0 consoleErrors=0 apiFailures=0`, `witness_exit=0`; the shared gate reads the artifact GREEN (`witness/ci-judge-local.log`) |
 | CI browser witness (Actions) | run 50463230529, job conclusion `success`, `harness_exit=0 witness_exit=0`, judge `WITNESS_ACCEPTABLE` on `bed835202` (`witness/ci-run-50463230529.log`) |
 | `build-help-coverage-matrix.mjs --check` | green — 974 Help topics, AUDITED_ROW 219, AREA_REVIEWED 691, OUT_OF_SCOPE 64 |
 | `build-toolbar-parity.mjs --check` | green — 139 Help rows, 139 verdicts |
 | `scan-shortcut-catalogue.mjs --check` | green — 27 shortcut rows match `DESKTOP_SHORTCUTS` |
-| full `py -3 -m pytest -q` | running at the time of this commit; the number is appended below when it closes |
+| full `py -3 -m pytest -q` | CI on `c95f84cc8`: **10582 passed, 25 skipped** on each of `test (3.11)` (761.68s), `test (3.12)` (676.67s) and `test (3.13)` (520.52s). The local run on the merged tree started on `ba4eb3e7f` and is still writing `%TEMP%/pct001/merged/pytest-full.log` when this lands; its number is appended after landing |
+| PR CI roll-up on `c95f84cc8` | `web` pass (3m24s), `postgres` pass (1m48s), four typechecks pass, `test (3.11/3.12/3.13)` pass, `line5-browser-witness` (dispatched) pass; Vercel preview rate-limited (see above) |
 | full `npm test` (apps/web) | 2718 tests, 0 failures, `npm_test_exit=0` — the script's six blocks report 2654 (`tsx --test src/*.test.ts`), 16 (`preview-server.test.mjs`), 13 (`e2e/harness-selectors.test.mjs`), 18 (`e2e/witness-control.test.mjs`), 3 (`e2e/ram-instrument.test.mjs`), 14 (`e2e/nav-flyout.test.mjs`); the run started on `ba4eb3e7f` and closed on `cd434b763`, so the commits it spans are register rows and evidence only |
 
 Logs for the runs that are recorded here live in `gates/`; the witness transcript, the report and
@@ -140,6 +143,15 @@ each row cites moved from `ba4eb3e7f` to `bed835202` with the certified artifact
 name the commit whose witness report is committed here. The audit was re-run on `bed835202`
 after that move: the 14 distinct `path:line` claims in these two documents and all 13
 `file::test_name` references in the rows resolve to the code they describe.
+
+## Landing
+
+Pre-merge proof, taken before the merge was authorised: with `origin/main` at `92fac6b73` and the
+branch at `c95f84cc8`, `git merge-tree --write-tree --name-only origin/main HEAD` exited 0 and
+printed `89fc96eeea4c4f622b9ec622b5ea35072a030b39`, which is `HEAD^{tree}` — the branch already
+contains main, so the merged tree is the branch's own tree. The proof is re-taken on the final
+head (this records commit, which moves the tree) and the OID the squash is checked against, with
+the merge SHA, are appended below once the branch has landed.
 
 ## What is not claimed
 
