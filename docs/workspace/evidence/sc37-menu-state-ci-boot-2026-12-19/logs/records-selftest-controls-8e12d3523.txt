@@ -1,0 +1,24 @@
+SC-37 - the mutant controls that prove the census record's two ledger sentences are chosen, not typed
+Taken 2026-12-19 in the Line 2 SC-37 worktree, branch line2/sc37-menu-state-ci-boot-2026-12-19; the tree was clean when it ran - no tracked
+edit and no untracked path outside docs/workspace/evidence/sc37-menu-state-ci-boot-2026-12-19. Inside the bundle it held 6 untracked record(s) and 1
+modified file(s), named below, which are this unit's own evidence rather than inputs the command read:
+  untracked: docs/workspace/evidence/sc37-menu-state-ci-boot-2026-12-19/logs/carry-main-8e12d3523.txt, docs/workspace/evidence/sc37-menu-state-ci-boot-2026-12-19/logs/ledger-record-selftest-8e12d3523.txt, docs/workspace/evidence/sc37-menu-state-ci-boot-2026-12-19/scripts/mk-sc37-carry-record.py, docs/workspace/evidence/sc37-menu-state-ci-boot-2026-12-19/scripts/mk-sc37-carry.py, docs/workspace/evidence/sc37-menu-state-ci-boot-2026-12-19/scripts/mk-sc37-headstamp.py, docs/workspace/evidence/sc37-menu-state-ci-boot-2026-12-19/scripts/mutant-sc37-records.py
+  modified: docs/workspace/evidence/sc37-menu-state-ci-boot-2026-12-19/scripts/mk-sc37-index.py
+  head this record was written at .... 8e12d3523172c820c6bdf2ea05e91e74f9d914c6
+  run from ........................... .
+Commands, verbatim:
+  py -3 -X utf8 -B docs/workspace/evidence/sc37-menu-state-ci-boot-2026-12-19/scripts/mutant-sc37-records.py docs/workspace/evidence/sc37-menu-state-ci-boot-2026-12-19/scripts/mk-sc37-records.py C:\Users\SAAM FF\AppData\Local/cubi-gates/sc37-plan/mutant-copy-records.py
+
+Three edits to the generator, each on a copy so the shipped instrument is never the mutant: the row-present
+branch made unreachable, the clause written unconditionally, and one of the two numbers dropped. A generator that
+can only produce one wording cannot be describing the tree, which is the defect this closed on the first run of
+the census record after the ledger row landed.
+
+transcript:
+
+OK  the row-present branch is unreachable -> convicted (rc=1) VERDICT: SC37 RECORDS SELFTEST RED (2 misjudged)
+OK  the clause is written unconditionally -> convicted (rc=1) VERDICT: SC37 RECORDS SELFTEST RED (2 misjudged)
+OK  one of the two numbers is dropped -> convicted (rc=1) Traceback (most recent call last):
+  File "C:\Users\SAAM FF\AppData\Lo
+OK  the restored copy is green again, byte-identical to the source (True)
+VERDICT: RECORDS SELFTEST CONTROLS PASS
