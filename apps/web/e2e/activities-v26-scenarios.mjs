@@ -782,10 +782,35 @@ async function main() {
       await sleep(300);
       await focusShell();
       await dispatchKey(page, "f", "KeyF", 70, 2);
-      const focusedFilter = await page.evaluate(`document.activeElement?.matches?.("[data-activity-filter]") ?? false`);
-      assert(focusedFilter, "Ctrl+F did not focus the activity find field");
-      // Ctrl+F leaves focus inside a text input, so return to the shell before
-      // the Ctrl+Numpad shortcuts that are suppressed while typing.
+      // Help's Hot Keys page (printed p.63, pages.txt:5056-5060) binds Ctrl+F to Edit > Find, and the
+      // Find row of the Find Toolbar page (printed p.30, pages.txt:3011-3015) says the dialog searches
+      // "the active window". It never binds Ctrl+F to the activity quick-search, and edit-find-v26
+      // scenario 02 already asserts from a register window that the quick-search is left alone, so the
+      // rule is held here from the Activities window instead of a chord nobody documented.
+      const findOpened = await page.waitFor('Boolean(document.querySelector("dialog[data-find-dialog]"))', "Find dialog on Ctrl+F", 10000);
+      assert(findOpened, "Ctrl+F opened no Find dialog for the active window");
+      const findWindow = await page.evaluate('(() => document.querySelector("dialog[data-find-dialog] [data-find-window]")?.dataset.findWindow ?? null)()');
+      assert(findWindow === "Activities" || findWindow === "فعالیت‌ها", `the Find dialog names ${JSON.stringify(findWindow)}, but the active window is Activities`);
+      // Where the caret went is the other half of the rule: the chord answers Edit > Find, so it may not
+      // land in the activity quick-search. workspace-find.ts:446 moves the caret into the dialog's own
+      // value field only when the window carries no search text, so the check is written as "not the
+      // quick-search" rather than as one fixed element.
+      const focusOnFilter = await page.evaluate('Boolean(document.activeElement && document.activeElement.matches && document.activeElement.matches("[data-activity-filter]"))');
+      assert(!focusOnFilter, "Ctrl+F moved focus into the activity quick-search, while Help (pages.txt:5056-5060) binds it to Edit > Find");
+      const filterKept = await page.evaluate('(() => document.querySelector("[data-activity-filter]")?.value ?? null)()');
+      // main.ts:3199 seeds Find from the text the window is already searching with, which is the only
+      // way the two fields are meant to agree: by value, not by focus.
+      const seeded = await page.evaluate('(() => document.querySelector("dialog[data-find-dialog] [data-find-value]")?.value ?? null)()');
+      assert(seeded === (filterKept ?? ""), `Find seeded ${JSON.stringify(seeded)} against the quick-search holding ${JSON.stringify(filterKept)}`);
+      assert(shortcutRows.some((row) => /Ctrl\+F/.test(row) && /Find|یافتن/i.test(row)), `the shortcut catalogue lists no Ctrl+F Find row: ${JSON.stringify(shortcutRows.slice(0, 12))}`);
+      report.screenshots.push(await capture(page, "19b-find-dialog-on-activities-en-1280", 93));
+      await page.evaluate('(() => { document.querySelector("dialog[data-find-dialog] [data-find-action=\\"close\\"]")?.click(); return true; })()');
+      const findClosed = await page.waitFor('!document.querySelector("dialog[data-find-dialog]")', "Find dialog closed", 8000);
+      assert(findClosed, "the Find dialog stayed open after its close action");
+      const filterIntact = await page.evaluate('Boolean(document.querySelector("[data-activity-filter]"))');
+      assert(filterIntact, "the activity quick-search disappeared once Find ran");
+      // Find put the caret in its own field, so return to the shell before the Ctrl+Numpad shortcuts
+      // that are suppressed while typing.
       await focusShell();
       const expandedBands = await page.evaluate(`document.querySelectorAll(".cp-p6-wbs-band").length`);
       const collapsedBefore = await page.evaluate(`document.querySelectorAll('[data-wbs-collapsed="true"]').length`);
@@ -796,7 +821,7 @@ async function main() {
       await dispatchKey(page, "+", "NumpadAdd", 107, 2);
       const expandedAfter = await page.evaluate(`document.querySelectorAll('[data-wbs-collapsed="true"]').length`);
       assert(expandedAfter === 0, `Ctrl+Numpad+ did not expand WBS nodes: ${expandedAfter}`);
-      return { focusInside, shortcutsOpen, shortcutRows, focusedFilter, expandedBands, collapsedBefore, collapsedAfter, expandedAfter };
+      return { focusInside, shortcutsOpen, shortcutRows, findWindow, focusOnFilter, seeded, filterKept, expandedBands, collapsedBefore, collapsedAfter, expandedAfter };
     });
 
     await scenario("13", "نمایش و مخفی‌سازی Data Date Line و Progress Line", async () => {
