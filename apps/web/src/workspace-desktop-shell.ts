@@ -110,7 +110,7 @@ import {
 } from "./workspace-toolbars.js";
 import { translateWorkspaceUiText } from "./workspace-localization.js";
 import { moveWorkspaceWindow, reorderWorkspaceWindows } from "./workspace-windows.js";
-import { isTabGroupTiled, tabGroupOfWindow, type TabGroupArrangement } from "./workspace-tab-groups.js";
+import { isTabGroupTiled, type TabGroupArrangement } from "./workspace-tab-groups.js";
 import {
   applyShortcutOverrides,
   conflictingShortcut,
@@ -216,7 +216,7 @@ export type DesktopCommand =
   | "view.bottom-usage-profile"
   | "view.bottom-none"
   /**
-   * WS-011 — Help v26 "Tile windows horizontally or vertically" (user-guide pages.txt:1738-1768) puts three
+   * WS-011 — Help v26 "Tile windows horizontally or vertically" (engineering pages.txt:1738-1768) puts three
    * rows under `View, Tab Groups`: `New Horizontal Tab Group` moves the active tab "as the last group on the
    * bottom" (:1740), `New Vertical Tab Group` moves it "as the last group on the outer-most side" (:1755) and
    * `Merge all Tab Groups` will "remove all tab groupings and display all open tabs in one tab group"
@@ -495,7 +495,7 @@ export type DesktopShellState = {
   activeWindow: WorkspaceMenuKey;
   openWindows: readonly WorkspaceMenuKey[];
   /**
-   * WS-011 — the tab-group arrangement the workspace area is tiled into (user-guide pages.txt:1718-1769).
+   * WS-011 — the tab-group arrangement the workspace area is tiled into (engineering pages.txt:1718-1769).
    * Absent or untiled means the single window tab bar is the whole tab story, exactly as before; when tiled,
    * each tab also records the group that holds it, which is what the drag-to-tile path reads back.
    */
@@ -798,7 +798,7 @@ const REASONS = {
   redo: { en: "No layout change to reapply", fa: "تغییری برای اعمال دوباره وجود ندارد" },
   singleWindow: { en: "The last open window cannot be closed", fa: "آخرین پنجرهٔ باز را نمی‌توان بست" },
   // WS-011: Help tiles the workspace by moving the active tab out of the group it is in
-  // (user-guide pages.txt:1738-1755), which needs a second window to move, and merging is
+  // (engineering pages.txt:1738-1755), which needs a second window to move, and merging is
   // only meaningful once a grouping exists (:1762-1763).
   tileNeedsAnotherWindow: { en: "Open another window before tiling a tab group", fa: "پیش از کاشی‌کردن گروه زبانه، پنجرهٔ دیگری را باز کنید" },
   nothingTiled: { en: "The workspace is not tiled into tab groups", fa: "محیط کار به گروه‌های زبانه کاشی نشده است" },
@@ -1123,7 +1123,7 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
   const layoutScopeOk = state.activeWindow === "schedule";
   const layoutScopeReason = layoutScopeOk ? undefined : unavailable(REASONS.activitiesWindow, locale);
   // WS-011 gates the Tab Groups submenu the way Help's procedure reads: a group is formed by moving the
-  // active tab out of its group (user-guide pages.txt:1738-1755), which needs a second open window, and
+  // active tab out of its group (engineering pages.txt:1738-1755), which needs a second open window, and
   // `Merge all Tab Groups` removes groupings that must exist first (:1762-1763).
   const tabGroupsTiled = Boolean(state.tabGroups && isTabGroupTiled(state.tabGroups));
   const tileReason = caps.hasMultipleWindows ? undefined : unavailable(REASONS.tileNeedsAnotherWindow, locale);
@@ -1593,7 +1593,7 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
         separator("view.sep4"),
         {
           // Help v26 names the flyout in each procedure step: "choose View, Tab Groups, New Horizontal
-          // Tab Group" (user-guide pages.txt:1740), "…New Vertical Tab Group" (:1755) and "…Merge all Tab
+          // Tab Group" (engineering pages.txt:1740), "…New Vertical Tab Group" (:1755) and "…Merge all Tab
           // Groups" (:1768). No accelerator is printed for any of them in the Hot Keys table, so the rows
           // carry the menu mnemonic only.
           id: "view.tab-groups",
@@ -2216,8 +2216,10 @@ function renderTabs(state: DesktopShellState): string {
   const closable = state.openWindows.length > 1;
   const reorderable = state.openWindows.length > 1;
   const dirty = new Set(state.dirtyWindows ?? []);
-  // Only a tiled workspace names groups: untiled output stays exactly the strip it always was.
-  const tiled = Boolean(state.tabGroups && isTabGroupTiled(state.tabGroups));
+  // A tiled workspace has no single strip: Help splits the area into tab groups (:1723-1724) and each group
+  // paints its own tabs (or its active-tab title bar, :1730-1732), which is what `renderTabGroupHost`
+  // in workspace-view.ts emits inside the window area. Untiled output stays exactly the strip it was.
+  if (state.tabGroups && isTabGroupTiled(state.tabGroups)) return "";
   const openWindowsAria = translateWorkspaceUiText(locale, "Open windows", "پنجره‌های باز");
   const closeWord = translateWorkspaceUiText(locale, "Close", "بستن");
   const unsaved = translateWorkspaceUiText(locale, "Unsaved changes", "تغییرات ذخیره‌نشده");
@@ -2226,8 +2228,7 @@ function renderTabs(state: DesktopShellState): string {
       const selected = key === state.activeWindow;
       const title = pick(WINDOW_TITLES[key], locale);
       const isDirty = dirty.has(key);
-      const group = tiled ? tabGroupOfWindow(state.tabGroups as TabGroupArrangement, key) : null;
-      return `<span class="cp-window-tab${selected ? " is-active" : ""}${isDirty ? " is-dirty" : ""}" role="tab" aria-selected="${selected ? "true" : "false"}"${isDirty ? ' data-window-dirty="true"' : ""} data-window-tab="${escapeHtml(key)}"${group ? ` data-window-group="${escapeHtml(group.id)}"` : ""} tabindex="${selected ? "0" : "-1"}"${reorderable ? ' draggable="true"' : ""}>
+      return `<span class="cp-window-tab${selected ? " is-active" : ""}${isDirty ? " is-dirty" : ""}" role="tab" aria-selected="${selected ? "true" : "false"}"${isDirty ? ' data-window-dirty="true"' : ""} data-window-tab="${escapeHtml(key)}" tabindex="${selected ? "0" : "-1"}"${reorderable ? ' draggable="true"' : ""}>
         <button type="button" class="cp-window-tab-label" data-window-open="${escapeHtml(key)}"${isDirty ? ` title="${escapeHtml(unsaved)}"` : ""}>${escapeHtml(title)}${isDirty ? `<span class="cp-window-tab-dirty" aria-label="${escapeHtml(unsaved)}"></span>` : ""}</button>
         ${closable ? `<button type="button" class="cp-window-tab-close" data-window-close="${escapeHtml(key)}" aria-label="${escapeHtml(closeWord + " " + title)}" title="${escapeHtml(closeWord + " " + title)}">×</button>` : ""}
       </span>`;

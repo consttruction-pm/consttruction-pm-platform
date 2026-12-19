@@ -197,6 +197,36 @@ export function tabGroupShowsStrip(group: WorkspaceTabGroup): boolean {
   return group.windows.length > 1;
 }
 
+/**
+ * Which of Help's two sentences the arrangement satisfies: bands stacked top and bottom are the horizontal
+ * tiling of :1723, groups side by side inside one band are the vertical tiling of :1724. Both at once is a
+ * legitimate shape (step 2 then step 3 of the procedure) and is reported as `mixed` so the painted frame can
+ * name what it is showing instead of guessing from the last command pressed.
+ */
+export function tabGroupTiling(arrangement: TabGroupArrangement): TabGroupOrientation | "mixed" {
+  const stacked = arrangement.bands.length > 1;
+  const sideBySide = arrangement.bands.some((band) => band.groups.length > 1);
+  if (stacked && sideBySide) return "mixed";
+  if (sideBySide) return "vertical";
+  return "horizontal";
+}
+
+/**
+ * Clicking a tab in a group makes it that group's active tab (:1726-1731 — the title bar names the active
+ * tab of each group). Every other group keeps its own active tab, which is what makes the arrangement
+ * readable after a switch: the windows beside the clicked one are undisturbed.
+ */
+export function activateTabGroupWindow(
+  arrangement: TabGroupArrangement,
+  key: WorkspaceMenuKey,
+): TabGroupArrangement {
+  const at = locateTabGroupWindow(arrangement, key);
+  if (!at) return arrangement;
+  const next = clone(arrangement);
+  next.bands[at.bandIndex].groups[at.groupIndex].active = key;
+  return next;
+}
+
 /** Removes a window from the group that holds it and prunes whatever became empty. */
 function detachWindow(arrangement: TabGroupArrangement, key: WorkspaceMenuKey): TabGroupArrangement {
   const next = clone(arrangement);
@@ -402,9 +432,15 @@ export function syncTabGroupArrangement(
  * Splitter drag (:1766-1768). `percent` is the first side's share of the pair the bar divides, so a bar
  * between a 60% and a 40% band can move the whole 100 points between them without touching any other band.
  */
+/**
+ * One splitter bar. `gap` is the index of the pair it divides: a row gap numbers the bands, a column gap
+ * numbers the groups inside the band the bar sits in.
+ */
+export type TabGroupSplitRef = { kind: "row"; gap: number } | { kind: "column"; bandId: string; gap: number };
+
 export function resizeTabGroupSplit(
   arrangement: TabGroupArrangement,
-  split: { kind: "row"; gap: number } | { kind: "column"; bandId: string; gap: number },
+  split: TabGroupSplitRef,
   percent: number,
 ): TabGroupArrangement {
   const clamped = Math.min(MAX_TAB_GROUP_SPLIT, Math.max(MIN_TAB_GROUP_SPLIT, Number.isFinite(percent) ? percent : DEFAULT_TAB_GROUP_SPLIT));
@@ -433,6 +469,29 @@ export function resizeTabGroupSplit(
 /** Keyboard step for a splitter bar, matching the aria-valuenow contract the other bars expose. */
 export function stepTabGroupSplit(percent: number, delta: number): number {
   return Math.min(MAX_TAB_GROUP_SPLIT, Math.max(MIN_TAB_GROUP_SPLIT, Math.round(percent) + delta));
+}
+
+/**
+ * Percent of the pair a bar divides, read from the pointer (:1766-1768). A row bar measures top against
+ * bottom, a column bar measures the leading group against the trailing one, and `rtl` flips the column axis
+ * because the outer-most side of a Persian workspace is the left edge (:1753-1755). The result is not
+ * clamped: the caller may read a point outside the pair mid-drag, and `resizeTabGroupSplit` is what applies
+ * MIN/MAX_TAB_GROUP_SPLIT when the value is committed. A collapsed pair answers 50 instead of NaN, which is
+ * what keeps a zero-height band from poisoning the live paint.
+ */
+export function tabGroupSplitPercent(input: {
+  orientation: "row" | "column";
+  rect: TabGroupRect;
+  point: { x: number; y: number };
+  rtl?: boolean;
+}): number {
+  if (input.orientation === "row") {
+    if (!(input.rect.height > 0)) return DEFAULT_TAB_GROUP_SPLIT;
+    return ((input.point.y - input.rect.y) / input.rect.height) * 100;
+  }
+  if (!(input.rect.width > 0)) return DEFAULT_TAB_GROUP_SPLIT;
+  const share = ((input.point.x - input.rect.x) / input.rect.width) * 100;
+  return input.rtl ? 100 - share : share;
 }
 
 /**

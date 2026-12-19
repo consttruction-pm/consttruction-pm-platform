@@ -3,8 +3,10 @@ import test from "node:test";
 
 import type { WorkspaceMenuKey } from "./workspace-model.js";
 import {
+  DEFAULT_TAB_GROUP_SPLIT,
   MAX_TAB_GROUP_SPLIT,
   MIN_TAB_GROUP_SPLIT,
+  activateTabGroupWindow,
   addWindowToTabGroups,
   createTabGroupArrangement,
   decodeTabGroupArrangement,
@@ -23,6 +25,8 @@ import {
   stepTabGroupSplit,
   syncTabGroupArrangement,
   tabGroupShowsStrip,
+  tabGroupSplitPercent,
+  tabGroupTiling,
   tileHorizontally,
   tileVertically,
   type TabGroupArrangement,
@@ -494,3 +498,46 @@ test("locating a tab reports the band and group that hold it", () => {
   assert.deepEqual(locateTabGroupWindow(arrangement, "project"), { bandId: "band-1", groupId: "group-1", bandIndex: 0, groupIndex: 0 });
   assert.equal(locateTabGroupWindow(arrangement, "reports"), null);
 });
+
+/* --------------------------------------------------- which group shows which tab */
+
+test("clicking a tab changes only its own group's active tab", () => {
+  const { arrangement, windows } = tiled();
+  const before = arrangement.bands[1].groups[0].active;
+  const next = activateTabGroupWindow(arrangement, "project");
+  assert.equal(next.bands[0].groups[0].active, "project", "the clicked group follows the tab (:1726-1731)");
+  assert.equal(next.bands[1].groups[0].active, before, "the other group keeps what it was showing");
+  assert.notEqual(next, arrangement, "the arrangement is replaced, not mutated");
+  assert.equal(activateTabGroupWindow(arrangement, "reports"), arrangement, "a tab no group holds changes nothing");
+  assertArrangement(next, windows);
+});
+
+test("the arrangement reports the tiling Help asked for, and both shapes at once as mixed", () => {
+  const stacked = tiled();
+  assert.equal(tabGroupTiling(stacked.arrangement), "horizontal", "bands stacked top and bottom (:1723)");
+  assert.equal(tabGroupTiling(untiled(stacked.windows)), "horizontal", "an untiled arrangement is not yet a tiling");
+
+  const side: Keys = ["schedule", "wbs", "project"];
+  const divided = tileVertically(untiled(side, "schedule"), "schedule", side);
+  assert.ok(divided.ok);
+  assert.equal(tabGroupTiling(divided.arrangement), "vertical", "groups side by side inside one band (:1724)");
+
+  const both = tileVertically(stacked.arrangement, "wbs", stacked.windows);
+  assert.ok(both.ok);
+  assert.equal(tabGroupTiling(both.arrangement), "mixed", "step 2 then step 3 of the procedure (:1744-1745)");
+});
+
+test("a splitter bar measures the pair it divides and flips its axis in a right-to-left workspace", () => {
+  const rect = { x: 0, y: 0, width: 200, height: 100 };
+  assert.equal(tabGroupSplitPercent({ orientation: "row", rect, point: { x: 10, y: 25 } }), 25);
+  assert.equal(tabGroupSplitPercent({ orientation: "column", rect, point: { x: 50, y: 10 } }), 25);
+  assert.equal(tabGroupSplitPercent({ orientation: "column", rect, point: { x: 50, y: 10 }, rtl: true }), 75,
+    "the outer-most side is the left edge in Persian (:1753-1755)");
+  // A collapsed pair divides nothing; the bar answers with the middle rather than NaN, so a zero-height band
+  // cannot poison the live paint mid-drag.
+  assert.equal(tabGroupSplitPercent({ orientation: "row", rect: { ...rect, height: 0 }, point: { x: 0, y: 0 } }), DEFAULT_TAB_GROUP_SPLIT);
+  assert.equal(tabGroupSplitPercent({ orientation: "column", rect: { ...rect, width: 0 }, point: { x: 0, y: 0 } }), DEFAULT_TAB_GROUP_SPLIT);
+  // Unclamped on purpose: a pointer can leave the pair while the button is still held down.
+  assert.equal(tabGroupSplitPercent({ orientation: "row", rect, point: { x: 0, y: 130 } }), 130);
+});
+
