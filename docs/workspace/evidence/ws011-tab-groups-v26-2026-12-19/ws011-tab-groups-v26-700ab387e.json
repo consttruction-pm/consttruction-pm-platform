@@ -1,0 +1,463 @@
+{
+  "contract": "cubi-tab-groups-v26.v1",
+  "baseUrl": "http://127.0.0.1:42737",
+  "project": "preview-rps-01",
+  "gitHead": "700ab387ecd4232882783ebe728486d124e874f3",
+  "testedCodeSha": "700ab387ecd4232882783ebe728486d124e874f3",
+  "capturedAt": "2026-12-19T18:46:00.905Z",
+  "help": "G57535-02 engineering-v26 pages.txt:1718-1769 (printed page 7 of 93, PDF page 36)",
+  "scenarios": [
+    {
+      "windows": [
+        "schedule",
+        "project"
+      ],
+      "active": "schedule",
+      "id": "01",
+      "name": "the workspace starts untiled, with the shell's own window strip",
+      "status": "pass",
+      "at": "2026-12-19T18:46:04.396Z"
+    },
+    {
+      "windows": [],
+      "id": "02",
+      "name": "a third window opens, so a tab group can be split off",
+      "status": "pass",
+      "at": "2026-12-19T18:46:07.526Z"
+    },
+    {
+      "bands": [
+        {
+          "id": "band-1",
+          "flex": "0 1 50%",
+          "groups": 1
+        },
+        {
+          "id": "band-2",
+          "flex": "0 1 50%",
+          "groups": 1
+        }
+      ],
+      "bars": [
+        {
+          "kind": "row",
+          "now": 50
+        }
+      ],
+      "panes": [
+        {
+          "id": "group-1",
+          "band": "band-1",
+          "window": "project",
+          "tabs": 2
+        },
+        {
+          "id": "group-2",
+          "band": "band-2",
+          "window": "schedule",
+          "tabs": 0
+        }
+      ],
+      "id": "03",
+      "name": "New Horizontal Tab Group stacks the area into two bands with a bar between them",
+      "status": "pass",
+      "at": "2026-12-19T18:46:07.586Z"
+    },
+    {
+      "panes": [
+        {
+          "window": "project",
+          "stage": "cp-tabgroup-stage-group-1",
+          "gridRows": 0,
+          "layoutSelector": false,
+          "head": "Project"
+        },
+        {
+          "window": "schedule",
+          "stage": "cp-p6-module-stage",
+          "gridRows": 14,
+          "layoutSelector": true,
+          "head": ""
+        }
+      ],
+      "repeatedIds": 0,
+      "id": "04",
+      "name": "each pane hosts its window's real body, and only one element answers the stage lookup",
+      "status": "pass",
+      "at": "2026-12-19T18:46:07.589Z"
+    },
+    {
+      "titleFor": "schedule",
+      "strip": [
+        "project:on",
+        "resources:off"
+      ],
+      "activated": "resources",
+      "id": "05",
+      "name": "a group holding one tab paints that tab's title bar, and a strip tab activates inside its group",
+      "status": "pass",
+      "at": "2026-12-19T18:46:08.428Z"
+    },
+    {
+      "tiling": "mixed",
+      "splitKey": "resources",
+      "bands": [
+        {
+          "id": "band-1",
+          "groups": 2
+        },
+        {
+          "id": "band-2",
+          "groups": 1
+        }
+      ],
+      "panes": [
+        {
+          "id": "group-1",
+          "band": "band-1",
+          "window": "project"
+        },
+        {
+          "id": "group-3",
+          "band": "band-1",
+          "window": "resources"
+        },
+        {
+          "id": "group-2",
+          "band": "band-2",
+          "window": "schedule"
+        }
+      ],
+      "id": "06",
+      "name": "a subsequent arrangement replaces the first: vertical tiling divides the band it is issued in",
+      "status": "pass",
+      "at": "2026-12-19T18:46:09.498Z"
+    },
+    {
+      "midDrop": "new-band",
+      "outline": {
+        "w": 1344,
+        "h": 161
+      },
+      "key": "project",
+      "bands": [
+        "band-1",
+        "band-2",
+        "band-3"
+      ],
+      "windows": [
+        "documents",
+        "resources",
+        "schedule",
+        "project"
+      ],
+      "id": "07",
+      "name": "dragging a tab to the bottom edge outlines a band and lands the window there",
+      "status": "pass",
+      "at": "2026-12-19T18:46:12.184Z"
+    },
+    {
+      "midDrop": "merge-into",
+      "outlined": "group-1",
+      "groups": 3,
+      "tabs": [
+        "documents",
+        "project"
+      ],
+      "id": "08",
+      "name": "dragging a tab onto another group outlines that group and puts the tab under its title bar",
+      "status": "pass",
+      "at": "2026-12-19T18:46:13.768Z"
+    },
+    {
+      "before": 50,
+      "after": 62,
+      "bands": [
+        61.94,
+        38.06
+      ],
+      "bandPx": [
+        450,
+        277
+      ],
+      "pair": 100,
+      "repaint": {
+        "grew": 11.93,
+        "grewPx": 86,
+        "hitBar": true,
+        "delivered": {
+          "all": 11,
+          "onBar": 10
+        },
+        "barSurvived": false,
+        "reads": [
+          "band-1=0 1 61.94%@shorthand/450px",
+          "band-2=0 1 38.06%@shorthand/277px"
+        ]
+      },
+      "steps": [
+        51.3,
+        52.39,
+        53.62,
+        54.84,
+        56.07,
+        57.16,
+        58.39,
+        59.62,
+        60.71,
+        61.94
+      ],
+      "stepPx": [
+        373,
+        381,
+        390,
+        399,
+        408,
+        416,
+        424,
+        433,
+        441,
+        450
+      ],
+      "id": "09",
+      "name": "the bar between two bands resizes only the pair it divides",
+      "status": "pass",
+      "at": "2026-12-19T18:46:15.579Z"
+    },
+    {
+      "steppedTo": 66,
+      "homeTo": 50,
+      "steppedPx": [
+        450,
+        480
+      ],
+      "focusKept": false,
+      "activeAfterKey": "cp-tabgroup-splitter cp-tabgroup-splitter-row",
+      "secondStep": {
+        "onBar": true,
+        "holder": "cp-tabgroup-splitter cp-tabgroup-splitter-row",
+        "beforeNow": 64,
+        "afterNow": 66,
+        "stillFocused": true
+      },
+      "bandReads": [
+        "band-1=0 1 66%@shorthand/480px",
+        "band-2=0 1 34%@shorthand/247px"
+      ],
+      "stored": {
+        "v": 1,
+        "bands": [
+          {
+            "id": "band-1",
+            "groups": [
+              {
+                "id": "group-1",
+                "windows": [
+                  "documents",
+                  "project"
+                ],
+                "active": "documents"
+              },
+              {
+                "id": "group-3",
+                "windows": [
+                  "resources"
+                ],
+                "active": "resources"
+              }
+            ]
+          },
+          {
+            "id": "band-2",
+            "groups": [
+              {
+                "id": "group-2",
+                "windows": [
+                  "schedule"
+                ],
+                "active": "schedule"
+              }
+            ]
+          }
+        ],
+        "heights": [
+          50,
+          50
+        ],
+        "widths": {
+          "band-1": [
+            50,
+            50
+          ],
+          "band-2": [
+            100
+          ]
+        }
+      },
+      "id": "10",
+      "name": "the keyboard steps the same bar, and the store keeps the size",
+      "status": "pass",
+      "at": "2026-12-19T18:46:16.962Z"
+    },
+    {
+      "tiling": "mixed",
+      "bands": 2,
+      "groups": 3,
+      "active": "documents",
+      "id": "11",
+      "name": "the arrangement, its sizes and its active tabs survive a full reload",
+      "status": "pass",
+      "at": "2026-12-19T18:46:19.018Z"
+    },
+    {
+      "windows": [
+        "project",
+        "schedule",
+        "resources",
+        "documents"
+      ],
+      "active": "documents",
+      "id": "12",
+      "name": "Merge all Tab Groups returns the windows to one group and gives the strip back",
+      "status": "pass",
+      "at": "2026-12-19T18:46:20.084Z"
+    },
+    {
+      "windows": [
+        "documents"
+      ],
+      "rows": [
+        {
+          "id": "view.tab-groups.horizontal",
+          "disabled": true,
+          "reason": "Open another window before tiling a tab group"
+        },
+        {
+          "id": "view.tab-groups.vertical",
+          "disabled": true,
+          "reason": "Open another window before tiling a tab group"
+        },
+        {
+          "id": "view.tab-groups.merge",
+          "disabled": true,
+          "reason": "The workspace is not tiled into tab groups"
+        }
+      ],
+      "id": "13",
+      "name": "with one window open the tile rows are refused, with Help's reason, and nothing tiles",
+      "status": "pass",
+      "at": "2026-12-19T18:46:22.704Z"
+    },
+    {
+      "direction": "rtl",
+      "barLabel": "تغییر عرض گروه‌های زبانه",
+      "panes": [
+        {
+          "window": "documents",
+          "x": 719
+        },
+        {
+          "window": "schedule",
+          "x": 40
+        }
+      ],
+      "drop": "new-column",
+      "outline": {
+        "w": 297,
+        "h": 505
+      },
+      "dragged": "documents",
+      "groups": "2 -> 3",
+      "landedX": 40,
+      "columns": 2,
+      "id": "14",
+      "name": "in a Persian workspace the bar and the new group follow the writing direction",
+      "status": "pass",
+      "at": "2026-12-19T18:46:28.951Z"
+    },
+    {
+      "writes": 2,
+      "duringTiling": 1,
+      "sessionOpens": 2,
+      "all": [
+        "POST http://127.0.0.1:42737/api/projects/preview-rps-01/open",
+        "POST http://127.0.0.1:42737/api/projects/preview-rps-01/open"
+      ],
+      "id": "15",
+      "name": "no request is issued while windows are tiled",
+      "status": "pass",
+      "at": "2026-12-19T18:46:28.951Z"
+    }
+  ],
+  "screenshots": [
+    "01-untiled.png",
+    "03-horizontal-bands.png",
+    "05-title-bar-and-strip.png",
+    "06-mixed-arrangement.png",
+    "07-drag-to-new-band.png",
+    "08-merge-into-group.png",
+    "09-splitter-resized.png",
+    "11-restored-after-reload.png",
+    "12-merged-back-to-one.png",
+    "13-refused-with-one-window.png",
+    "14-persian-rtl-tiling.png"
+  ],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "instrument": {
+    "parserFromString": 61.94,
+    "parserOnNothing": "NaN",
+    "cssomShorthandText": "0 1 45.5%",
+    "cssomBasisText": "45.5%",
+    "parserFromShorthand": 45.5,
+    "parserFromBasis": 45.5
+  },
+  "planes": {
+    "untiled": {
+      "bands": 0,
+      "groups": 0,
+      "windows": 2
+    },
+    "horizontal": 2,
+    "mixed": {
+      "bands": 2,
+      "groups": 3
+    },
+    "stageLookup": 1,
+    "repeatedIds": 0
+  },
+  "finishedAt": "2026-12-19T18:46:28.951Z",
+  "status": "passed",
+  "passed": 15,
+  "failed": 0,
+  "writes": [
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:42737/api/projects/preview-rps-01/open",
+      "at": 1797705962118,
+      "duringTiling": false
+    },
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:42737/api/projects/preview-rps-01/open",
+      "at": 1797705977164,
+      "duringTiling": true
+    }
+  ],
+  "screenshotDigests": {
+    "01-untiled": "36ae1824a6f3f3cd",
+    "03-horizontal-bands": "949847490b6f0dac",
+    "05-title-bar-and-strip": "8ec2eedc3d55d781",
+    "06-mixed-arrangement": "cd1699000490c4fd",
+    "07-drag-to-new-band": "05ca273e363b5091",
+    "08-merge-into-group": "254c1f5e21782b3d",
+    "09-splitter-resized": "c486037da9353bbf",
+    "11-restored-after-reload": "8ada2594f683d9ff",
+    "12-merged-back-to-one": "873cd8564244ee40",
+    "13-refused-with-one-window": "edee5497644308b9",
+    "14-persian-rtl-tiling": "5bde48e6ef64177f"
+  },
+  "duplicateFrames": 0,
+  "appsWebStatusAtCapture": []
+}
