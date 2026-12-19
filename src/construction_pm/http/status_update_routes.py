@@ -83,10 +83,11 @@ _RESERVED_TAILS = frozenset(
 )
 
 #: 400 — the request itself is malformed, whatever the register holds. The ``INVALID_`` family
-#: is a prefix rule because each field validator names the field it was handed.
+#: is a prefix rule because each field validator names the field it was handed, and a body that is
+#: not a JSON object answers with the platform-wide ``REQUEST_BODY_INVALID`` rather than a name of
+#: this window's own.
 _BAD_REQUEST = frozenset(
     {
-        "EMPTY_CHANGE_SET",
         "EMPTY_DISCUSSION_ENTRY",
         "EMPTY_PROGRESS_CHANGE",
         "NO_CHANGES_SUBMITTED",
@@ -94,10 +95,8 @@ _BAD_REQUEST = frozenset(
         "OVERRIDE_FIELD_NOT_IN_UPDATE",
         "UNKNOWN_ACTION",
         "UNKNOWN_PROGRESS_FIELD",
-        "STATUS_UPDATE_BODY_INVALID",
         "STATUS_UPDATE_FIELD_UNKNOWN",
         "STATUS_UPDATE_IDS_REQUIRED",
-        "STATUS_UPDATE_LIMIT_INVALID",
     }
 )
 #: 404 — something this project does not have.
@@ -111,11 +110,15 @@ _NOT_FOUND = frozenset(
 _FORBIDDEN = frozenset(
     {
         "NOT_A_ASSIGNED_REVIEWER",
+        # The progress write boundary refused the permission it re-asks.
+        "PROGRESS_WRITE_FORBIDDEN",
     }
 )
 #: 409 — a well-formed request the project cannot honour in its present state. Every code here
 #: is printed by Ch.11: the three Note conditions, the selected-cards rule, and the state the
-#: card is actually in.
+#: card is actually in. ``ACTIVITY_WRITE_REFUSED`` is the platform's own answer to a store that
+#: rejected the row (the activity moved since the card was submitted), which is likewise a
+#: refusal of the project's present state rather than a malformed request.
 _CONFLICT = frozenset(
     {
         "ALREADY_APPROVED_BY_REVIEWER",
@@ -125,6 +128,7 @@ _CONFLICT = frozenset(
         "STATE_NOT_ALLOWED",
         "NO_CARDS_SELECTED",
         "ACTIVITY_REVISION_STALE",
+        "ACTIVITY_WRITE_REFUSED",
     }
 )
 #: 503 — the write the action promises has nowhere to go. An Approve that cannot reach the
@@ -296,7 +300,7 @@ class StatusUpdateHttpRoutes:
                         update_id,
                         viewer=_query_value(query, "viewer") or "",
                         show=_query_value(query, "show") or "all",
-                        order=_query_value(query, "order") or "newest",
+                        order=_query_value(query, "order") or "oldest",
                     )
                 )
         except StatusUpdateError as exc:
@@ -445,7 +449,7 @@ class StatusUpdateHttpRoutes:
         )
         if decision is None or decision.allowed:
             return None
-        detail = dict(module_denial_detail(decision, path=path))
+        detail = dict(module_denial_detail(ENGINEERING_MODULE, decision))
         self._record_audit(
             tenant_id=session.tenant_id,
             project_id=None,
@@ -824,6 +828,7 @@ _KNOWN_MESSAGE_CODES = frozenset(
     {
         "ACTIVITY_NOT_FOUND",
         "ACTIVITY_REVISION_STALE",
+        "ACTIVITY_WRITE_REFUSED",
         "ALREADY_APPROVED_BY_REVIEWER",
         "AUTHENTICATION_REQUIRED",
         "EMPTY_DISCUSSION_ENTRY",
@@ -836,6 +841,7 @@ _KNOWN_MESSAGE_CODES = frozenset(
         "OVERRIDE_FIELD_NOT_IN_UPDATE",
         "PROJECT_CHECKED_OUT",
         "PROJECT_OPENED_EXCLUSIVELY",
+        "PROGRESS_WRITE_FORBIDDEN",
         "PROGRESS_WRITE_UNAVAILABLE",
         "STATE_NOT_ALLOWED",
         "UNKNOWN_ACTION",

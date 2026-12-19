@@ -85,13 +85,13 @@ from datetime import date, datetime, timezone
 from decimal import Decimal
 from typing import Any, Callable, Iterable, Mapping, Protocol, Sequence
 
-from .activity_master_repository import ActivityMaster
+from .activity_master_repository import ActivityMaster, ActivityPersistenceError
 from .activity_progress_history import (
     PROGRESS_TRACKED_FIELDS,
     ProgressFieldChange,
     progress_field_value,
 )
-from .application.authorization import AuthorizationContext
+from .application.authorization import AuthorizationContext, AuthorizationError
 from .backend_p0.models import BackendScope
 from .p6_field_registry import get_field
 
@@ -756,6 +756,10 @@ class StatusUpdateService:
     codes: ActivityCodeReader | None = None
     udf: ActivityUdfReader | None = None
     clock: Callable[[], datetime] = _utcnow
+    # Help's Project column and the More… dialog print the project's name, and the Project List does
+    # too. One callable answers all three, so a card cannot read "Tower Phase 1" in the toolbar and
+    # "P1" in its own details; a runtime with no name source falls back to the id it does have.
+    project_name: Callable[[BackendScope], str] = lambda scope: scope.project_id  # noqa: E731
     # ``identity`` answers "who is this session to the discussion filter, and which profiles
     # does it hold" — the two questions Ch.11's overview and discussion steps ask.
     profiles: Callable[[AuthorizationContext], Sequence[str]] = lambda ctx: ()  # noqa: E731
@@ -1382,18 +1386,24 @@ class StatusUpdateService:
         already = {review.reviewer_id for review in reviews if review.action == "approve"}
         if reviewer in already:
             raise StatusUpdateError("ALREADY_APPROVED_BY_REVIEWER", {"update_id": update_id, "reviewer_id": reviewer})
-        self._review(update, reviewer, "approve", stamp)
         outstanding = [
             item for item in update.reviewers_required if item not in already | {reviewer}
         ]
         if update.approval_rule == "all" and outstanding:
-            # Not applied yet, and not held: it waits for the rest of the required reviewers.
+            # Not applied yet, and not held: it waits for the rest of the required reviewers. This
+            # reviewer's decision is durable now, because nothing is left to fail.
+            self._review(update, reviewer, "approve", stamp)
             return {
                 **update.as_row(),
                 "awaiting_reviewer_ids": outstanding,
                 "applied": False,
             }
+        # The review row is written only once the activity write succeeded. Recording an approval
+        # that never reached the activity would leave a card reading "approved by rev-1" over
+        # unchanged data, and the retry after the failure cleared would be refused as a duplicate
+        # approval -- a card that can never be approved.
         applied = self._apply_changes(update, auth_context, reviewer, stamp)
+        self._review(update, reviewer, "approve", stamp)
         return applied
 
     def _apply_changes(
@@ -1407,9 +1417,25 @@ class StatusUpdateService:
             raise StatusUpdateError("AUTHENTICATION_REQUIRED", {"update_id": update.update_id})
         if self.progress is None:
             raise StatusUpdateError("PROGRESS_WRITE_UNAVAILABLE", {"update_id": update.update_id})
-        result = self.progress.update(
-            proposed, expected_revision=activity.record_revision, auth_context=auth_context
-        )
+        try:
+            result = self.progress.update(
+                proposed, expected_revision=activity.record_revision, auth_context=auth_context
+            )
+        except ActivityPersistenceError as exc:
+            # The activity moved under the card (or the store refused the row for its own
+            # reason). That is this card's refusal, not the batch's, and it is not the reviewer's
+            # mistake: they can re-read the card and decide again against the new Old column.
+            raise StatusUpdateError(
+                "ACTIVITY_WRITE_REFUSED",
+                {"update_id": update.update_id, "cause": str(exc)},
+            ) from exc
+        except AuthorizationError as exc:
+            # The write boundary re-asks the permission this window already answered. When it
+            # says no, the card is refused with a 403 rather than raising out of the request.
+            raise StatusUpdateError(
+                "PROGRESS_WRITE_FORBIDDEN",
+                {"update_id": update.update_id, "reason": str(exc)},
+            ) from exc
         revision = int(result.get("record_revision", activity.record_revision) or activity.record_revision)
         stored = replace(
             update,
@@ -1468,6 +1494,15 @@ class StatusUpdateService:
         )
 
     def _scoped(self, scope: BackendScope) -> list[StatusUpdate]:
+        # A durable row carries tenant and project identity but no project revision: the update
+        # belongs to the project, not to whichever revision was current when it was submitted.
+        # The activity-master reads a card performs (its live values, its drift, the approve
+        # write) are guarded by the *session's* revision, so the row is re-pinned to the caller's
+        # scope here. Without this every stored card would be read back under revision 0 and the
+        # master repository would answer REVISION_CONFLICT on the deployed registers.
+        return [replace(update, scope=scope) for update in self._raw_updates(scope)]
+
+    def _raw_updates(self, scope: BackendScope) -> list[StatusUpdate]:
         return self.register.updates(scope.tenant_id, scope.project_id)
 
     def _require(self, scope: BackendScope, update_id: str) -> StatusUpdate:
@@ -1475,7 +1510,7 @@ class StatusUpdateService:
         found = self.register.get_update(scope.tenant_id, scope.project_id, ident)
         if found is None:
             raise StatusUpdateError("UNKNOWN_UPDATE", {"update_id": ident})
-        return found
+        return replace(found, scope=scope)
 
     def _group_label(self, key: str, group_by: str) -> str:
         if group_by == "resource":
@@ -1485,7 +1520,7 @@ class StatusUpdateService:
         return key
 
     def _project_name(self, scope: BackendScope) -> str:
-        return scope.project_id
+        return str(self.project_name(scope) or scope.project_id)
 
 
 def _rows_from_proposal(activity: ActivityMaster, proposed: Mapping[str, Any]) -> list[dict[str, Any]]:
@@ -1670,6 +1705,9 @@ def catalogue(locale: str = "en") -> dict[str, Any]:
 
     return {
         "contract_version": STATUS_UPDATE_CONTRACT_VERSION,
+        # The client asks in its own language and must be able to tell what it got back, because
+        # Help's dialog is one of the surfaces the RTL/LTR work reads.
+        "locale": locale,
         "title": "Status Updates" if not locale.startswith("fa") else "بروزرسانی‌های وضعیت",
         "states": [{"id": state, "label": label(state)} for state in STATUS_UPDATE_STATES],
         "filters": [{"id": state, "label": label(state)} for state in STATUS_UPDATE_FILTERS],
