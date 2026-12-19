@@ -1,0 +1,1036 @@
+{
+  "contract": "cubi-tools006-top-down-estimation.v1",
+  "baseUrl": "http://127.0.0.1:52089",
+  "gitHead": "0051a8f6437b278cad066a7ed515dacfbecc0688",
+  "testedCodeSha": "0051a8f6437b278cad066a7ed515dacfbecc0688",
+  "capturedAt": "2026-12-19T05:25:18.942Z",
+  "project": "preview-rps-01",
+  "savedEstimateName": "T6-SAVED-MXTZ3IBW",
+  "estimate": {
+    "units": "400",
+    "adjustment_percent": "50",
+    "adjusted_units": "600.00"
+  },
+  "health": {
+    "activity_count": 560,
+    "assistant": {
+      "actions_enabled": true,
+      "available_tools": [
+        "activity.create",
+        "activity.update",
+        "activity.delete",
+        "relationship.create",
+        "relationship.update",
+        "relationship.delete",
+        "baseline.capture",
+        "resource.assignment.create",
+        "activity.calendar.assign",
+        "evm.summary",
+        "schedule.critical_path",
+        "schedule.health_summary",
+        "resource.check_availability",
+        "change.draft_request",
+        "field.log_event",
+        "scenario.simulate_impact",
+        "baseline.variance",
+        "wbs.tree",
+        "resource.capacity",
+        "resource.leveling",
+        "project.data_date.read",
+        "project.data_date.update",
+        "calendar.read",
+        "calendar.working_days.update",
+        "global_change.preview",
+        "change.history.read",
+        "global_change.execute",
+        "management.report",
+        "report.catalogue",
+        "report.list_definitions",
+        "report.read_definition",
+        "report.run",
+        "report.list_runs",
+        "report.read_run",
+        "report.export_run",
+        "compliance.rule_set",
+        "compliance.run_checks",
+        "risk.register_read",
+        "risk.identify",
+        "coaching.session_start",
+        "coaching.progress_record",
+        "coaching.session_read",
+        "procurement.bid_compare",
+        "procurement.bid_read",
+        "procurement.bid_policy_read",
+        "team.task_read",
+        "team.briefing_prepare",
+        "team.collaboration_roster",
+        "project.plan.create"
+      ],
+      "enabled": false,
+      "provider_environment_complete": false,
+      "turn_surface_composed": false
+    },
+    "capacity_segment_count": 93,
+    "database": "C:\\Users\\SAAM FF\\AppData\\Local\\Temp\\cubi-preview-e2e-oYNZRx\\preview-e2e.sqlite3",
+    "demo_data": true,
+    "demo_project_count": 5,
+    "mode": "local-full-stack-preview",
+    "private_owner_login_enabled": false,
+    "production": false,
+    "project_count": 5,
+    "public_demo": false,
+    "rate_fact_count": 123,
+    "read_only": false,
+    "resource_count": 122,
+    "seed_version": "cubi-preview-seed.v4",
+    "session_count": 0,
+    "status": "ok",
+    "tenant_id": "cubi-preview-tenant",
+    "wbs_node_count": 413,
+    "web_root": "C:\\Users\\SAAM FF\\Documents\\GitHub\\cubi-line3-tools003\\apps\\web"
+  },
+  "isolation": {
+    "database": "C:\\Users\\SAAM FF\\AppData\\Local\\Temp\\cubi-preview-e2e-oYNZRx\\preview-e2e.sqlite3",
+    "production": false,
+    "demo_data": true,
+    "read_only": false,
+    "mode": "local-full-stack-preview",
+    "note": "the harness started this preview itself: a disposable SQLite file in the system temp directory, its path recorded from /preview/health; the shared .preview database and production are never opened"
+  },
+  "scenarios": [
+    {
+      "id": "S0",
+      "name": "Help's precondition — assignments inside the estimated element — arrives through the product's own write routes",
+      "status": "pass",
+      "at": "2026-12-19T05:25:31.548Z",
+      "activities": [
+        "A120:Completed",
+        "A130:In Progress",
+        "A140:Not Started",
+        "A145:Not Started",
+        "A160:Not Started"
+      ],
+      "eligible": 3,
+      "units_by_class": {
+        "labor": "240.00",
+        "nonlabor": "0.00",
+        "material": "40.00"
+      },
+      "plan_rows": [
+        "A130 160",
+        "A140 80"
+      ]
+    },
+    {
+      "id": "S1",
+      "name": "Tools > Top Down Estimation opens the window Ch. 11 step 1 names, with Ch. 14's fields",
+      "status": "pass",
+      "at": "2026-12-19T05:25:32.960Z",
+      "item": {
+        "x": 275,
+        "y": 201,
+        "w": 252,
+        "h": 25,
+        "visible": true
+      },
+      "menu_label": "Top Down Estimation…",
+      "legends": [
+        {
+          "group": "units",
+          "legend": "Resource Units to Estimate",
+          "height": 220
+        },
+        {
+          "group": "activities",
+          "legend": "Activities to Estimate",
+          "height": 220
+        },
+        {
+          "group": "method",
+          "legend": "Estimation Method",
+          "height": 183
+        }
+      ],
+      "classes": [
+        {
+          "value": "labor",
+          "label": "Estimate Labor",
+          "checked": true
+        },
+        {
+          "value": "nonlabor",
+          "label": "Estimate Nonlabor",
+          "checked": false
+        },
+        {
+          "value": "material",
+          "label": "Material Resource",
+          "checked": false
+        }
+      ],
+      "headingBox": {
+        "x": 470,
+        "y": 131,
+        "w": 100,
+        "h": 15,
+        "visible": true
+      },
+      "plan_prompt": "Finish the WBS, the units and — for function points — the UFP, TDI and productivity values; the window then reads the distribution."
+    },
+    {
+      "id": "S2",
+      "name": "steps 2-4: estimate labor, browse the WBS, select it — the read-outs are the server's",
+      "status": "pass",
+      "at": "2026-12-19T05:25:37.527Z",
+      "chosen": {
+        "wbs_id": "WBS-RPS-CIVIL",
+        "cells": [
+          "2",
+          "Civil works",
+          "5",
+          "2",
+          "Select"
+        ],
+        "code": "2",
+        "name": "Civil works",
+        "activities": 5,
+        "root": false
+      },
+      "browse_rows": 7,
+      "browseBox": {
+        "x": 445,
+        "y": 296,
+        "w": 554,
+        "h": 308,
+        "visible": true
+      },
+      "resourceBox": {
+        "x": 570,
+        "y": 346,
+        "w": 428,
+        "h": 112,
+        "visible": true
+      },
+      "wbsBox": {
+        "x": 764,
+        "y": 241,
+        "w": 157,
+        "h": 20,
+        "visible": true
+      },
+      "printed": {
+        "total": "Total Activities: 5 · elements in scope: 1 · eligible: 3",
+        "units": "Current Units: 240.00 · by class: labor 240.00 / nonlabor 0.00 / material 40.00"
+      },
+      "server": {
+        "total": "Total Activities: 5 · elements in scope: 1 · eligible: 3",
+        "units": "Current Units: 240.00 · by class: labor 240.00 / nonlabor 0.00 / material 40.00"
+      },
+      "resources": [
+        "RPS-CIVIL-CREW:labor:crew",
+        "T6-MAT-MXTZ3IBW:material:m3"
+      ],
+      "materials": [
+        "T6-MAT-MXTZ3IBW"
+      ]
+    },
+    {
+      "id": "S3",
+      "name": "steps 5-7: Prior Experience, 400 units, 50% adjustment answers 600.00",
+      "status": "pass",
+      "at": "2026-12-19T05:25:41.801Z",
+      "plain_totals": "Total Units: 400.00 · activities: 2 · assignments: 2 · not affected: 3 · cost written: no",
+      "plain_rows": 2,
+      "adjusted_field": "Adjusted Units: 600.00",
+      "plan_totals": "Total Units: 600.00 · activities: 2 · assignments: 2 · not affected: 3 · cost written: no",
+      "planBox": {
+        "x": 441,
+        "y": 416,
+        "w": 743,
+        "h": 100,
+        "visible": true
+      },
+      "adjustedBox": {
+        "x": 482,
+        "y": 442,
+        "w": 340,
+        "h": 16,
+        "visible": true
+      },
+      "server_total": "600.00",
+      "excluded": [
+        "A120:completed",
+        "A145:no_assignments",
+        "A160:no_assignments_in_class"
+      ]
+    },
+    {
+      "id": "S4",
+      "name": "the weights precondition stores, reads back, and moves into the distribution",
+      "status": "pass",
+      "at": "2026-12-19T05:25:48.676Z",
+      "weightsBox": {
+        "x": 441,
+        "y": 291,
+        "w": 680,
+        "h": 414,
+        "visible": true
+      },
+      "before": [
+        "activity:A130=1",
+        "activity:A140=2",
+        "activity:A160=1",
+        "wbs:WBS-RPS-CIVIL=2"
+      ],
+      "spare_weight": "WBS-RPS-COM",
+      "after": [
+        "activity:A130=3",
+        "activity:A140=5",
+        "activity:A160=1",
+        "wbs:WBS-RPS-CIVIL=7",
+        "wbs:WBS-RPS-COM=5"
+      ],
+      "remaining": [
+        "activity:A130=3",
+        "activity:A140=5",
+        "activity:A160=1",
+        "wbs:WBS-RPS-CIVIL=7"
+      ],
+      "counted_before": "Recorded weights: WBS 1 · activities 3",
+      "counted_after": "Recorded weights: WBS 2 · activities 3",
+      "counted_after_removal": "Recorded weights: WBS 1 · activities 3",
+      "totals": "Total Units: 600.00 · activities: 2 · assignments: 2 · not affected: 3 · cost written: no",
+      "weight_columns": [
+        "A130 3/7",
+        "A140 5/7"
+      ]
+    },
+    {
+      "id": "S5",
+      "name": "step 8: Save As stores the estimate without touching a single activity",
+      "status": "pass",
+      "at": "2026-12-19T05:25:53.806Z",
+      "nameBox": {
+        "x": 540,
+        "y": 370,
+        "w": 157,
+        "h": 20,
+        "visible": true
+      },
+      "echo": "Method: prior_experience · WBS: WBS-RPS-CIVIL · Resource class: labor",
+      "notice": "Saved as T6-SAVED-MXTZ3IBW · td-d5af2d4ea91eba631015b3ea",
+      "saved": {
+        "id": "td-d5af2d4ea91eba631015b3ea",
+        "name": "T6-SAVED-MXTZ3IBW",
+        "apply_count": 0,
+        "assumptions": "Similar plant, learned productivity",
+        "notes": "Witness MXTZ3IBW",
+        "adjusted_units": "600.00"
+      },
+      "units_before": "240.00",
+      "units_after": "240.00",
+      "history_delta": 1
+    },
+    {
+      "id": "S6",
+      "name": "step 9: Apply asks first and writes nothing, then writes remaining units only",
+      "status": "pass",
+      "at": "2026-12-19T05:25:58.756Z",
+      "applyButton": {
+        "x": 759,
+        "y": 731,
+        "w": 62,
+        "h": 30,
+        "visible": true
+      },
+      "confirm_text": "Riverside Pump Station Upgrade: 2 Civil works (Prior Experience · labor)Adjusted Units: 600.00 · activities: 2 · assignments: 2 · not affected: 3 · adjustment: 50%Remaining units are rewritten for not-started and in-progress activities only; project expenses are not touched.",
+      "confirmBox": {
+        "x": 441,
+        "y": 664,
+        "w": 743,
+        "h": 58,
+        "visible": true
+      },
+      "label_during_confirm": "Apply — confirm Yes",
+      "units_before": "240.00",
+      "units_during_confirm": "240.00",
+      "receipt": {
+        "id": "td-8244115b0f3d824e178bb437",
+        "fromHistory": "false",
+        "counts": "Activities updated: 2 · Assignments updated: 2 · Total Units: 600.00 · applied 1×",
+        "ids": "T6-ASL1-MXTZ3IBW, T6-ASL2-MXTZ3IBW"
+      },
+      "receiptBox": {
+        "x": 470,
+        "y": 554,
+        "w": 500,
+        "h": 168,
+        "visible": true
+      },
+      "applied": {
+        "id": "td-8244115b0f3d824e178bb437",
+        "apply_count": 1,
+        "applied_at": "2026-12-19T05:25:56.073394+00:00",
+        "adjusted_units": "600.00"
+      },
+      "live_total_after": "600.00",
+      "excluded": [
+        "A120:undefined:completed",
+        "A145:undefined:no_assignments",
+        "A160:undefined:no_assignments_in_class"
+      ]
+    },
+    {
+      "id": "S7",
+      "name": "the function-point procedure answers UFP, TDI and Estimated Units from the server",
+      "status": "pass",
+      "at": "2026-12-19T05:26:16.755Z",
+      "fpHeading": "Function Point Estimation",
+      "fpBox": {
+        "x": 461,
+        "y": 324,
+        "w": 157,
+        "h": 20,
+        "visible": true
+      },
+      "dt_elements": [
+        "ILF",
+        "EIF",
+        "EI",
+        "EO",
+        "EQ"
+      ],
+      "dtBox": {
+        "x": 441,
+        "y": 333,
+        "w": 717,
+        "h": 220,
+        "visible": true
+      },
+      "scBox": {
+        "x": 461,
+        "y": 138,
+        "w": 518,
+        "h": 583,
+        "visible": true
+      },
+      "ufp": "116",
+      "ufp_sources": "UFP: calculated · TDI: entered",
+      "tdi": "40",
+      "characteristics": 14,
+      "value_description": "Value Description: Considerable influence.",
+      "counted": "14 / 14",
+      "final_count": "Final Adjusted Function Point Count: 121.80 · VAF 1.05",
+      "dialog_units": "Estimated Units: 1461.60",
+      "window_answer": "Estimated Units: 1461.60 — the product of the final adjusted function point count and the average productivity, answered by the server.",
+      "adjusted_line": "Adjusted Units: 2192.40 · final adjusted FP count: 121.80 · VAF 1.05",
+      "totals": "Total Units: 2192.40 · activities: 2 · assignments: 2 · not affected: 3 · cost written: no",
+      "fpPlanBox": {
+        "x": 441,
+        "y": 401,
+        "w": 756,
+        "h": 100,
+        "visible": true
+      }
+    },
+    {
+      "id": "S8",
+      "name": "the fourth procedure: History, select the estimate, Apply replays its stored numbers",
+      "status": "pass",
+      "at": "2026-12-19T05:26:22.890Z",
+      "historyBox": {
+        "x": 441,
+        "y": 229,
+        "w": 1249,
+        "h": 112,
+        "visible": true
+      },
+      "count_label": "2 / 50",
+      "rows": [
+        [
+          "Top-down Prior Experience for WBS-RPS-CIVIL (labor) at 2026-12-19T05:25:56.069726+00:00",
+          "Prior Experience",
+          "WBS-RPS-CIVIL",
+          "2",
+          "2026-12-19T05:25:56.069726+00:00",
+          "1"
+        ],
+        [
+          "T6-SAVED-MXTZ3IBW",
+          "Prior Experience",
+          "WBS-RPS-CIVIL",
+          "2",
+          "2026-12-19T05:25:51.539862+00:00",
+          "0"
+        ]
+      ],
+      "general": [
+        [
+          "Estimate Name",
+          "T6-SAVED-MXTZ3IBW"
+        ],
+        [
+          "Method",
+          "Prior Experience"
+        ],
+        [
+          "WBS",
+          "WBS-RPS-CIVIL"
+        ],
+        [
+          "Resource",
+          "—"
+        ],
+        [
+          "Total Activities",
+          "2"
+        ],
+        [
+          "Date",
+          "2026-12-19T05:25:51.539862+00:00"
+        ],
+        [
+          "Applied",
+          "0× · —"
+        ]
+      ],
+      "generalBox": {
+        "x": 450,
+        "y": 418,
+        "w": 500,
+        "h": 223,
+        "visible": true
+      },
+      "confirmBox": {
+        "x": 441,
+        "y": 576,
+        "w": 518,
+        "h": 44,
+        "visible": true
+      },
+      "detail": [
+        [
+          "Units",
+          "400"
+        ],
+        [
+          "Adjustment",
+          "50"
+        ],
+        [
+          "Adjusted Units",
+          "600.00"
+        ]
+      ],
+      "stored_plan": "Stored distribution: 2 · total units 600.00",
+      "notes_tab": {
+        "assumptions": "Similar plant, learned productivity",
+        "notes": "Witness MXTZ3IBW"
+      },
+      "receipt": "Assignments updated: 2 · Total Units: 600.00",
+      "notice": "Applied: 2",
+      "receiptBox": {
+        "x": 441,
+        "y": 568,
+        "w": 518,
+        "h": 30,
+        "visible": true
+      },
+      "apply_count_after": 1,
+      "applied_at": "2026-12-19T05:26:20.599181+00:00",
+      "units_before": "600.00",
+      "units_after": "600.00"
+    },
+    {
+      "id": "S9",
+      "name": "Ch. 11's material rule: the Resource field reaches a material resource individually and its units follow the route",
+      "status": "pass",
+      "at": "2026-12-19T05:26:28.765Z",
+      "resource": "T6-MAT-MXTZ3IBW",
+      "unit_of_measure": "m3",
+      "class_radios": [
+        "labor:Estimate Labor",
+        "nonlabor:Estimate Nonlabor",
+        "material:Material Resource"
+      ],
+      "note": "Ch.14 lists Estimate Labor and Estimate Nonlabor; Ch.11 reaches material through the Resource field, so the material resource has to be selected here.",
+      "noteBox": {
+        "x": 482,
+        "y": 283,
+        "w": 219,
+        "h": 72,
+        "visible": true
+      },
+      "earlyNote": {
+        "x": 482,
+        "y": 283,
+        "w": 219,
+        "h": 72,
+        "visible": true
+      },
+      "printed": "Current Units: 40.00 · by class: labor 0.00 / nonlabor 0.00 / material 40.00",
+      "server_units": "40.00",
+      "server_readout": "Current Units: 40.00 · by class: labor 0.00 / nonlabor 0.00 / material 40.00",
+      "eligible": 1,
+      "units_by_class": {
+        "labor": "0.00",
+        "nonlabor": "0.00",
+        "material": "40.00"
+      }
+    },
+    {
+      "id": "S10",
+      "name": "the same window and History in the page's Persian captions",
+      "status": "pass",
+      "at": "2026-12-19T05:26:35.414Z",
+      "heading": "تخمین بالا به پایین",
+      "legends": [
+        "واحدهای منبع برای تخمین",
+        "فعالیت‌های مورد تخمین",
+        "روش تخمین",
+        "واحدهای تخمینی"
+      ],
+      "footerLabels": [
+        "بستن",
+        "اعمال",
+        "ذخیره به‌عنوان",
+        "تاریخچه"
+      ],
+      "fa_history": {
+        "heading": "تاریخچهٔ تخمین",
+        "headers": [
+          "نام تخمین",
+          "روش",
+          "عنصر WBS",
+          "شمار کل فعالیت‌ها",
+          "تاریخ",
+          "ثبت"
+        ],
+        "tabs": [
+          "عمومی",
+          "جزئیات",
+          "فرض‌ها و یادداشت‌ها"
+        ]
+      },
+      "direction": {
+        "html": "rtl",
+        "dialogWidth": 560
+      },
+      "headingBox": {
+        "x": 895,
+        "y": 156,
+        "w": 75,
+        "h": 15,
+        "visible": true
+      },
+      "faListBox": {
+        "x": -147,
+        "y": 229,
+        "w": 1146,
+        "h": 112,
+        "visible": true
+      }
+    },
+    {
+      "id": "S11",
+      "name": "the privilege Ch. 11 prints decides the write, not the client",
+      "status": "pass",
+      "at": "2026-12-19T05:27:16.221Z",
+      "can_write": "false",
+      "apply": {
+        "disabled": true,
+        "label": "Apply",
+        "title": "Requires the privilege project.add_edit_activities_except_relationships"
+      },
+      "save": {
+        "disabled": true,
+        "label": "Save As",
+        "title": "Requires the privilege project.add_edit_activities_except_relationships"
+      },
+      "applyBox": {
+        "x": 759,
+        "y": 746,
+        "w": 62,
+        "h": 30,
+        "visible": true
+      },
+      "apply_refusal": {
+        "status": 403,
+        "code": "TOP_DOWN_WRITE_NOT_AUTHORIZED"
+      },
+      "history_refusal": {
+        "status": 403,
+        "code": "TOP_DOWN_WRITE_NOT_AUTHORIZED"
+      },
+      "register_rows": 2,
+      "reader_history_apply": {
+        "disabled": true,
+        "label": "Apply"
+      }
+    }
+  ],
+  "screenshots": [
+    {
+      "file": "S1-tools-menu-opens-the-window.png",
+      "md5": "853adca61439bc08a9aa9a771e1d1611",
+      "bytes": 244898
+    },
+    {
+      "file": "S2-selected-wbs-read-outs.png",
+      "md5": "8604067d59c415ef427c6cfc1a2f242f",
+      "bytes": 244114
+    },
+    {
+      "file": "S3-distribution-for-400-units.png",
+      "md5": "6b39d5a12df73256e52a53558656b905",
+      "bytes": 263013
+    },
+    {
+      "file": "S3-adjustment-50-answers-600.png",
+      "md5": "0964eb0fc5c8306cbafc9a0ee8e75e51",
+      "bytes": 261792
+    },
+    {
+      "file": "S4-weights-stored.png",
+      "md5": "1a936f746957b703178a045d121d646a",
+      "bytes": 245517
+    },
+    {
+      "file": "S4-weights-carried-into-the-distribution.png",
+      "md5": "618893ecf08ab82b05ebd689dc0f6d16",
+      "bytes": 264048
+    },
+    {
+      "file": "S5-saved-without-applying.png",
+      "md5": "272cd5541ba23d35416554de1de1473a",
+      "bytes": 262408
+    },
+    {
+      "file": "S6-apply-asks-first.png",
+      "md5": "84e01018d9242c7e393bc158c54e885d",
+      "bytes": 272857
+    },
+    {
+      "file": "S6-applied-receipt.png",
+      "md5": "385a2352f653633a1c68b1d47ddf04c8",
+      "bytes": 244492
+    },
+    {
+      "file": "S7-function-point-estimation-dialog.png",
+      "md5": "15e373df4c3b6eacc7ed631a1315d97f",
+      "bytes": 261045
+    },
+    {
+      "file": "S7-data-and-transactions-counts.png",
+      "md5": "44ff6db9a5866a810f5d9cb4f63aea3a",
+      "bytes": 243194
+    },
+    {
+      "file": "S7-ufp-calculated-from-counts.png",
+      "md5": "b3218ea4812edf03db997260ee279151",
+      "bytes": 264195
+    },
+    {
+      "file": "S7-system-characteristics-picked.png",
+      "md5": "096556740785f4be09d9cf50afb93edf",
+      "bytes": 259721
+    },
+    {
+      "file": "S7-function-point-totals.png",
+      "md5": "7bd6f2bf240ddca654a0c476291cf7db",
+      "bytes": 266010
+    },
+    {
+      "file": "S7-function-point-units-answered-by-server.png",
+      "md5": "aa556625f515484a94838a9272712c59",
+      "bytes": 266573
+    },
+    {
+      "file": "S8-history-lists-the-register.png",
+      "md5": "af653f3e57fb1f7dd7007cfb9eeec209",
+      "bytes": 241259
+    },
+    {
+      "file": "S8-general-tab.png",
+      "md5": "236bbae9c08205a6b0257c801ae54118",
+      "bytes": 234091
+    },
+    {
+      "file": "S8-assumptions-and-notes.png",
+      "md5": "2254f73207f8ed303cd2345f69253d63",
+      "bytes": 243855
+    },
+    {
+      "file": "S8-history-asks-first.png",
+      "md5": "d055d2602ce187d44028bf66492c14a3",
+      "bytes": 251138
+    },
+    {
+      "file": "S8-history-applied.png",
+      "md5": "0e98fe150f58b095cf5a4e9b5335cb00",
+      "bytes": 241547
+    },
+    {
+      "file": "S9-material-resource-selected-individually.png",
+      "md5": "1e6c7faba911d1b0298cacb8889013f5",
+      "bytes": 251838
+    },
+    {
+      "file": "S10-persian-window.png",
+      "md5": "ea496c3c3f3eb9d11d1e13ad8676e4fc",
+      "bytes": 225321
+    },
+    {
+      "file": "S10-persian-history.png",
+      "md5": "51681dab4c2e773758fb3343fe8913be",
+      "bytes": 217412
+    },
+    {
+      "file": "S11-read-only-offers-no-apply.png",
+      "md5": "5a5672dccc0710c368c08b95215e172b",
+      "bytes": 244438
+    },
+    {
+      "file": "S11-read-only-history-offers-no-apply.png",
+      "md5": "80d5cba861a3d045124b8ec020df343c",
+      "bytes": 238681
+    }
+  ],
+  "notes": [],
+  "exceptions": [],
+  "consoleErrors": [],
+  "apiFailures": [],
+  "catalogue": {
+    "contract_version": "p6-top-down-estimation.v1",
+    "resource_classes": [
+      "labor",
+      "nonlabor",
+      "material"
+    ],
+    "methods": [
+      {
+        "key": "prior_experience",
+        "label_en": "Prior Experience",
+        "label_fa": "سابقه/تجربه پیشین",
+        "carries_details": false
+      },
+      {
+        "key": "function_point",
+        "label_en": "Function Point",
+        "label_fa": "نقطه عملکرد",
+        "carries_details": true
+      }
+    ],
+    "system_characteristics": 14,
+    "function_point_element_types": [
+      "ILF",
+      "EIF",
+      "EI",
+      "EO",
+      "EQ"
+    ],
+    "complexity_levels": [
+      "low",
+      "average",
+      "high"
+    ],
+    "rule_keys": [
+      "adjustment",
+      "adjustment_help",
+      "value_adjustment_factor",
+      "estimated_units",
+      "distribution",
+      "exclusions",
+      "expenses",
+      "privilege"
+    ]
+  },
+  "initialRow": {
+    "contract_version": "p6-top-down-estimation.v1",
+    "wbs_options": 7,
+    "resource_options": 1,
+    "methods": [
+      "prior_experience",
+      "function_point"
+    ],
+    "privilege": {
+      "key": "project.add_edit_activities_except_relationships",
+      "help": "Ch.11: \"To apply top-down estimations to a project, you must have the \"Add/Edit Activities Except Relationships\" privilege, which is set in the Security Profiles dialog box.\" (printed \"Page 29 of 31\")"
+    },
+    "current_units": "0.00"
+  },
+  "setup": {
+    "wbs_id": "WBS-RPS-CIVIL",
+    "material_resource": "T6-MAT-MXTZ3IBW",
+    "assignments": [
+      {
+        "id": "T6-ASL1-MXTZ3IBW",
+        "activity_id": "A130",
+        "resource_id": "RPS-CIVIL-CREW",
+        "units": "160",
+        "unit": "crew"
+      },
+      {
+        "id": "T6-ASL2-MXTZ3IBW",
+        "activity_id": "A140",
+        "resource_id": "RPS-CIVIL-CREW",
+        "units": "80",
+        "unit": "crew"
+      },
+      {
+        "id": "T6-ASM-MXTZ3IBW",
+        "activity_id": "A160",
+        "resource_id": "T6-MAT-MXTZ3IBW",
+        "units": "40",
+        "unit": "m3"
+      }
+    ],
+    "completed_activity": "A120",
+    "unassigned_activity": "A145",
+    "unweighted_plan_refusal": {
+      "status": 409,
+      "code": "ESTIMATION_WEIGHT_MISSING",
+      "ids": [
+        "A130",
+        "A140"
+      ]
+    },
+    "weights_stored": [
+      "WBS-RPS-CIVIL=2",
+      "A130=1",
+      "A140=2",
+      "A160=1"
+    ],
+    "note": "Ch. 11 estimates an element whose activities carry assignments; the shipped preview project has none, so the witness creates its scope with POST /p6/resources and POST /p6/resource-assignments on the disposable preview database this harness started. Nothing here edits a fixture, and the numbers the scenarios assert are the ones the routes answer afterwards."
+  },
+  "savedEstimationId": "td-d5af2d4ea91eba631015b3ea",
+  "result": "pass",
+  "finishedAt": "2026-12-19T05:27:16.221Z",
+  "pngDigests": [
+    {
+      "file": "S1-tools-menu-opens-the-window.png",
+      "md5": "853adca61439bc08a9aa9a771e1d1611",
+      "bytes": 244898
+    },
+    {
+      "file": "S10-persian-history.png",
+      "md5": "51681dab4c2e773758fb3343fe8913be",
+      "bytes": 217412
+    },
+    {
+      "file": "S10-persian-window.png",
+      "md5": "ea496c3c3f3eb9d11d1e13ad8676e4fc",
+      "bytes": 225321
+    },
+    {
+      "file": "S11-read-only-history-offers-no-apply.png",
+      "md5": "80d5cba861a3d045124b8ec020df343c",
+      "bytes": 238681
+    },
+    {
+      "file": "S11-read-only-offers-no-apply.png",
+      "md5": "5a5672dccc0710c368c08b95215e172b",
+      "bytes": 244438
+    },
+    {
+      "file": "S2-selected-wbs-read-outs.png",
+      "md5": "8604067d59c415ef427c6cfc1a2f242f",
+      "bytes": 244114
+    },
+    {
+      "file": "S3-adjustment-50-answers-600.png",
+      "md5": "0964eb0fc5c8306cbafc9a0ee8e75e51",
+      "bytes": 261792
+    },
+    {
+      "file": "S3-distribution-for-400-units.png",
+      "md5": "6b39d5a12df73256e52a53558656b905",
+      "bytes": 263013
+    },
+    {
+      "file": "S4-weights-carried-into-the-distribution.png",
+      "md5": "618893ecf08ab82b05ebd689dc0f6d16",
+      "bytes": 264048
+    },
+    {
+      "file": "S4-weights-stored.png",
+      "md5": "1a936f746957b703178a045d121d646a",
+      "bytes": 245517
+    },
+    {
+      "file": "S5-saved-without-applying.png",
+      "md5": "272cd5541ba23d35416554de1de1473a",
+      "bytes": 262408
+    },
+    {
+      "file": "S6-applied-receipt.png",
+      "md5": "385a2352f653633a1c68b1d47ddf04c8",
+      "bytes": 244492
+    },
+    {
+      "file": "S6-apply-asks-first.png",
+      "md5": "84e01018d9242c7e393bc158c54e885d",
+      "bytes": 272857
+    },
+    {
+      "file": "S7-data-and-transactions-counts.png",
+      "md5": "44ff6db9a5866a810f5d9cb4f63aea3a",
+      "bytes": 243194
+    },
+    {
+      "file": "S7-function-point-estimation-dialog.png",
+      "md5": "15e373df4c3b6eacc7ed631a1315d97f",
+      "bytes": 261045
+    },
+    {
+      "file": "S7-function-point-totals.png",
+      "md5": "7bd6f2bf240ddca654a0c476291cf7db",
+      "bytes": 266010
+    },
+    {
+      "file": "S7-function-point-units-answered-by-server.png",
+      "md5": "aa556625f515484a94838a9272712c59",
+      "bytes": 266573
+    },
+    {
+      "file": "S7-system-characteristics-picked.png",
+      "md5": "096556740785f4be09d9cf50afb93edf",
+      "bytes": 259721
+    },
+    {
+      "file": "S7-ufp-calculated-from-counts.png",
+      "md5": "b3218ea4812edf03db997260ee279151",
+      "bytes": 264195
+    },
+    {
+      "file": "S8-assumptions-and-notes.png",
+      "md5": "2254f73207f8ed303cd2345f69253d63",
+      "bytes": 243855
+    },
+    {
+      "file": "S8-general-tab.png",
+      "md5": "236bbae9c08205a6b0257c801ae54118",
+      "bytes": 234091
+    },
+    {
+      "file": "S8-history-applied.png",
+      "md5": "0e98fe150f58b095cf5a4e9b5335cb00",
+      "bytes": 241547
+    },
+    {
+      "file": "S8-history-asks-first.png",
+      "md5": "d055d2602ce187d44028bf66492c14a3",
+      "bytes": 251138
+    },
+    {
+      "file": "S8-history-lists-the-register.png",
+      "md5": "af653f3e57fb1f7dd7007cfb9eeec209",
+      "bytes": 241259
+    },
+    {
+      "file": "S9-material-resource-selected-individually.png",
+      "md5": "1e6c7faba911d1b0298cacb8889013f5",
+      "bytes": 251838
+    }
+  ]
+}
