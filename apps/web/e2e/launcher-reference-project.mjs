@@ -19,6 +19,10 @@
  * "Inspected target navigated or closed" before it could observe anything, which is the shape
  * launcher-open-recovery-v26.mjs already tolerates. `report.transport` records how often it fired.
  *
+ * Round 50456301902 adds two harness-side facts the first round could not see: the run then died on
+ * `Runtime.evaluate: timeout after 30000ms`, and its empty `openCalls` was this file never calling
+ * `page.initialize()`. Neither network observation means anything before this commit, so neither is quoted.
+ *
  * Usage:
  *   CUBI_PREVIEW_URL=http://host:port node e2e/launcher-reference-project.mjs   # attach to a running preview
  *   node e2e/launcher-reference-project.mjs CUBI-REF-002 preview-rps-01          # boot a managed preview
@@ -47,17 +51,23 @@ mkdirSync(outDir, { recursive: true });
 
 // CDP rejections that mean the document is moving rather than that CUBI failed. Same set as
 // launcher-open-recovery-v26.mjs:43, which is the harness that proved this shape in CI.
-const TRANSIENT = /navigated or closed|Cannot find context|not attached|target closed|Execution context was destroyed/i;
+// A CDP round trip the page never answers is the same shape seen from the other side:
+// preview-e2e.mjs:2046 rejects `Runtime.evaluate: timeout after 30000ms` while a navigation, or a
+// 30-second startup call, holds the document. Round 50456301902 died on exactly that message.
+const TRANSIENT = /navigated or closed|Cannot find context|not attached|target closed|Execution context was destroyed|timeout after \d+ms/i;
 const transport = { retries: 0, last: null };
 
+// The budget has to be larger than the round trip it retries: every CDP send gets 30s, so a 30s budget
+// reaches its deadline on the first timeout and rethrows without ever making a second attempt.
 /**
- * An evaluate that survives a navigation committing underneath it. preview-e2e tolerates the rejection
+ * An evaluate that survives a navigation committing underneath it.
+ preview-e2e tolerates the rejection
  * inside its own waitFor; a harness that polls the page once a second has to tolerate it too, or the run
  * dies on transport instead of on an expectation. The retry is bounded, so a page that never settles still
  * fails the scenario it is inside - which is what round 50454933538 of this unit could not do, because the
  * throw landed outside every scenario and left `attempts` empty.
  */
-async function read(page, expression, options = {}, budgetMs = 30000) {
+async function read(page, expression, options = {}, budgetMs = 90000) {
   const deadline = Date.now() + budgetMs;
   for (;;) {
     try {
@@ -73,7 +83,7 @@ async function read(page, expression, options = {}, budgetMs = 30000) {
 }
 
 /** The same window for the click: the card is clickable, it is the document that is moving. */
-async function clickLive(page, selector, budgetMs = 30000) {
+async function clickLive(page, selector, budgetMs = 90000) {
   const deadline = Date.now() + budgetMs;
   for (;;) {
     try {
@@ -86,6 +96,25 @@ async function clickLive(page, selector, budgetMs = 30000) {
       await sleep(500);
     }
   }
+}
+
+/**
+ * Sign out without holding an evaluate open across the navigation the logout commits. The awaitPromise
+ * form is what hung for the full round trip in round 50456301902: the fetch settles as the document is
+ * being replaced, so the promise never resolves in the context that asked for it. Here the promise is
+ * handed to the page and the expression returns at once; the caller waits for the document it causes.
+ */
+async function signOut(page) {
+  await read(page, '(() => { fetch("/preview/logout", { method: "POST", redirect: "manual" }).catch(() => {}); return 1; })()', {}, 12000);
+}
+
+/** The persona screen, if it arrives. Bounded, so the caller decides what its absence means. */
+async function waitPersona(page, budgetMs = 10000) {
+  for (let waited = 0; waited <= budgetMs; waited += 500) {
+    if (await read(page, 'Boolean(document.querySelector(".persona"))')) return true;
+    await sleep(500);
+  }
+  return false;
 }
 
 /** What the page shows right now: launcher cards, a mounted shell, or neither. */
@@ -111,11 +140,15 @@ async function surface(page) {
 
 /** Sign in and land on the launcher. Reused per target so each attempt starts from a clean boot. */
 async function enterLauncher(page) {
+  // Sign out before every target, not only when the persona screen turns out to be missing: round
+  // 50456301902 approached its second target still wearing the first one's mounted session, which is not
+  // a launcher observation at all.
+  await signOut(page);
   await page.navigate(`${baseUrl}/preview/login?next=%2Fapp%3Fview%3Dlive`, null, "login");
-  const personas = await read(page, 'Boolean(document.querySelector(".persona"))');
-  if (!personas) {
-    await read(page, 'fetch("/preview/logout", { method: "POST", redirect: "manual" }).then((response) => response.status)', { awaitPromise: true });
-    await page.navigate(`${baseUrl}/preview/login?next=%2Fapp%3Fview%3Dlive`, ".persona", "persona cards after sign out");
+  if (!(await waitPersona(page))) {
+    await signOut(page);
+    await page.navigate(`${baseUrl}/preview/login?next=%2Fapp%3Fview%3Dlive`, null, "login after sign out");
+    if (!(await waitPersona(page))) throw new Error("the login page offered no persona cards after signing out");
   }
   const adminClicked = await read(page, `(() => {
     const button = [...document.querySelectorAll("form button")].find((item) => (item.textContent || "").trim().startsWith("Project administrator"));
@@ -147,15 +180,29 @@ let chrome = null;
 let page = null;
 chrome = await launchChrome();
 page = new Page(chrome.cdp);
+// The line this file was missing. Network.enable lives in initialize(), so without it every listener below
+// is registered on a domain that was never turned on: run 50456301902's `openCalls: []` and
+// `bootCalls: []` were this harness's silence, not a product observation. initialize() also installs the
+// shared EXCEPTIONS, CONSOLE_ERRORS and API_FAILURES sinks, which were equally dead here.
+await page.initialize();
+// Two lists because a single guessed filter was the second half of the mistake: openCalls keeps the route
+// the defect is about, apiCalls keeps every /api/ answer the window produced, so the artifact can name the
+// route that really responded instead of asserting the one this file expected.
 const openCalls = [];
+const apiCalls = [];
+const requestMethod = new Map();
+page.cdp.on("Network.requestWillBeSent", (params) => {
+  requestMethod.set(params.requestId, params.request?.method ?? "?");
+});
 page.cdp.on("Network.responseReceived", (params) => {
   const url = params.response?.url ?? "";
-  if (url.includes("/open") || url.includes("/api/session")) {
-    openCalls.push({ status: params.response.status, url: url.replace(baseUrl, "") });
-  }
+  if (!url.includes("/api/")) return;
+  const entry = { method: requestMethod.get(params.requestId) ?? "?", status: params.response.status, url: url.replace(baseUrl, "") };
+  apiCalls.push(entry);
+  if (entry.url.includes("/open")) openCalls.push(entry);
 });
 page.cdp.on("Network.loadingFailed", (params) => {
-  openCalls.push({ status: "FAILED", url: params.request?.url ?? `id ${params.requestId}` });
+  apiCalls.push({ method: requestMethod.get(params.requestId) ?? "?", status: "FAILED", url: `id ${params.requestId}` });
 });
 
 const scenarios = [];
@@ -169,12 +216,18 @@ function scenario(id, name, ok, details) {
 
 const report = { contract: "cubi-launcher-open-attempt.v1", baseUrl, transport, gitHead: gitHead(), testedCodeSha, capturedAt: new Date().toISOString(), mountBudgetMs, attempts: [] };
 
-try {
-  for (const target of targets) {
+/**
+ * One target's pass: reach the launcher, judge the card, click it, watch the mount, then sign out and read
+ * the register again. Anything that throws inside it is recorded against this target and rethrown, so the
+ * caller keeps the other target's measurement instead of losing the whole run.
+ */
+async function attemptTarget(page, target) {
+  const attempt = { target };
+  try {
     openCalls.length = 0;
     const before = await enterLauncher(page);
     const card = before.cards.find((item) => item.id === target);
-    const attempt = { target, onLauncher: Boolean(card), cardShared: card?.shared ?? null, cardDisabledOnArrival: card?.disabled ?? null, bootedInMs: before.bootedInMs, bootCalls: before.bootCalls };
+    Object.assign(attempt, { onLauncher: Boolean(card), cardShared: card?.shared ?? null, cardDisabledOnArrival: card?.disabled ?? null, bootedInMs: before.bootedInMs, bootCalls: before.bootCalls });
     // Reaching the launcher is the first thing this file can be believed about; a boot that never lands there
     // is recorded as a failed observation, not as a silent skip.
     scenario(`${target}-boot-reached-launcher`, `${target}: the boot after entering the launcher reaches the project cards`,
@@ -184,7 +237,7 @@ try {
       attempt.surface = { url: before.url, tabs: before.tabs, gridRows: before.gridRows, shellTrigger: before.shellTrigger, startupPanel: before.startupPanel, errorPanel: before.errorPanel };
       report.attempts.push(attempt);
       console.log(`${target}: ${attempt.result} (its own requests on boot: ${attempt.bootCalls.map((call) => `${call.status} ${call.url}`).join(", ") || "none"})`);
-      continue;
+      return;
     }
     if (!card) {
       attempt.result = "not-offered";
@@ -193,10 +246,14 @@ try {
       scenario(`${target}-card-offered`, `${target}: the launcher offers this project card`, false,
         { offered: attempt.cards });
       console.log(`${target}: the launcher offered ${attempt.cards.join(", ")}`);
-      continue;
+      return;
     }
     scenario(`${target}-card-offered`, `${target}: the launcher offers this project card`, true,
       { shared: card.shared, disabledOnArrival: card.disabled });
+    // The click's own window: everything the boot fired is already in attempt.bootCalls, so what is left
+    // after this reset is what the click did.
+    openCalls.length = 0;
+    apiCalls.length = 0;
     await clickLive(page, `.cp-project-option[data-project-id="${target}"]`);
     let mountedMs = null;
     for (let waited = 0; waited <= mountBudgetMs; waited += 500) {
@@ -212,20 +269,51 @@ try {
     attempt.mountedInMs = mountedMs;
     attempt.after = { url: after.url, tabs: after.tabs, gridRows: after.gridRows, shellTrigger: after.shellTrigger, cardsDisabled: after.cards.filter((item) => item.disabled).length, cardsOffered: after.cards.length, startupPanel: after.startupPanel, errorPanel: after.errorPanel };
     attempt.openCalls = openCalls.slice();
+    attempt.apiCalls = apiCalls.slice(-20);
     attempt.result = mountedMs === null ? "click answered but nothing mounted" : "mounted";
-    // Two observations, both about this harness's own contract. The click has to reach the server at all, and
-    // since #2554 the register has to answer again afterwards: the cards are re-enabled in a finally, so a
-    // refused or superseded open may no longer leave a dead picker behind. Mounting is NOT asserted here - it
-    // is written into attempt.result and read out of the artifact, because that is the claim this file exists
-    // to re-measure rather than to police.
+    // Two observations, both about this harness's own contract: the click has to reach the server at all,
+    // and the register has to answer again afterwards. Mounting is NOT asserted here - it is written into
+    // attempt.result and read out of the artifact, because that is the claim this file exists to re-measure
+    // rather than to police.
     scenario(`${target}-click-reached-the-server`, `${target}: clicking the card produced an HTTP answer`,
-      attempt.openCalls.length > 0, { calls: attempt.openCalls });
-    scenario(`${target}-register-answers-again`, `${target}: the register is enabled again after the click`,
-      attempt.after.cardsDisabled === 0,
-      { disabled: attempt.after.cardsDisabled, offered: attempt.after.cardsOffered });
+      attempt.openCalls.length > 0, { calls: attempt.openCalls, api: attempt.apiCalls });
+    // The re-entry has to leave the app and come back, because that is where the register lives: on a
+    // mounted screen no card is on display, so a disabled count of zero there counts no cards rather than
+    // no disabled cards. Round 50456301902 passed this scenario for that reason alone, which is the kind of
+    // green this file refuses to keep.
+    const reentry = await enterLauncher(page);
+    const again = reentry.cards.find((item) => item.id === target);
+    attempt.reentry = {
+      stalled: reentry.stalled, offered: reentry.cards.length, present: Boolean(again),
+      disabled: again?.disabled ?? null, ids: reentry.cards.map((item) => item.id),
+    };
+    scenario(`${target}-register-answers-again`, `${target}: a fresh launcher still offers this card, enabled`,
+      !reentry.stalled && Boolean(again) && again.disabled === false, attempt.reentry);
     report.attempts.push(attempt);
     console.log(`${target}: ${attempt.result}${mountedMs === null ? ` (register still: ${JSON.stringify(attempt.after)})` : ` in ${mountedMs}ms`}`);
+  } catch (error) {
+    // A half-finished pass still says what the page looked like when it got there.
+    attempt.aborted = String(error && error.message ? error.message : error);
+    report.attempts.push(attempt);
+    throw error;
   }
+}
+
+
+try {
+  for (const target of targets) {
+    // One target's transport death is a fact about that target, not a licence to lose the other one's
+    // measurement: the pass is a call, so its failure is recorded against it and the loop moves on.
+    try {
+      await attemptTarget(page, target);
+    } catch (error) {
+      const message = String(error && error.message ? error.message : error);
+      scenario(`${target}-attempt-witnessed`, `${target}: this harness finished its own pass over the card`,
+        false, { error: message });
+      console.log(`${target}: attempt aborted: ${message}`);
+    }
+  }
+
 } catch (error) {
   // The verdict is computed from the scenario list and nothing else, so a run that threw has to say so there;
   // a report that only carries an error field would serialise as passed over a half-finished measurement.
