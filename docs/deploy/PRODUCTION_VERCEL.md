@@ -8319,7 +8319,7 @@ routing table keeps its 19 path rows, and this row's heading sits at 8226 in 76
 What this row does not settle. Whether the two committed configurations should be generated from one
 source rather than pinned apart is still the owner's call, and this test makes the split explicit
 rather than choosing it. Row 27 counted a third configuration - the project record's own build,
-output and install fields, which the `rootDirectory` setting keeps out of the way; this test reads
+output and install fields, and row 27 showed the committed file overrides them; this test reads
 the two committed files only. And `AGENTS.md` has named one official preview address since
 2026-12-01 while row 59 measured three documented hostnames serving three different applications, so
 which hostname is canonical remains open (@`row59-host-census-probe-1797516883.json`). Every served
