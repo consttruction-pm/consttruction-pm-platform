@@ -1,4 +1,4 @@
-ROW SWEEP on 1a18a26e16a6bdbf3b10b6313d837053338cea96
+ROW SWEEP on origin/main
 ================================================================================================
 
 [REF-001] Projects register Source Project field (Help p.24 of 61)
@@ -171,6 +171,19 @@ ok  website url validator line 266     src/construction_pm/application/project_l
 ok  website url validator line 270     src/construction_pm/application/project_lifecycle.py:270 -> raise ProjectLifecycleError("PROJECT_WEBSITE_URL_INVALID") from exc
 ok  website url validator line 272     src/construction_pm/application/project_lifecycle.py:272 -> raise ProjectLifecycleError("PROJECT_WEBSITE_URL_INVALID")
 ok  website url validator line 274     src/construction_pm/application/project_lifecycle.py:274 -> raise ProjectLifecycleError("PROJECT_WEBSITE_URL_INVALID")
+
+[WS-011 the surface Help actually names: tab groups, not a tile word]
+    no tab group anywhere in the product           hits=0  pattern=tab ?groups?
+    no tab group anywhere in the product control   control=6 (data-window-tab)
+ok  one tab strip, no groups           apps/web/src/workspace-desktop-shell.ts:2150 -> return `<span class="cp-window-tab${selected ? " is-active" : ""}${isDirty
+ok  drag reorders tabs, it does not split them apps/web/src/workspace-desktop-shell.ts:4554 -> // Pointer reordering of window tabs (drag a tab onto another tab).
+ok  Help tiling procedure line 1719    docs/reference/help/engineering-v26/pages.txt:1719 -> You can tile windows horizontally or vertically by opening multiple tab gr
+ok  Help tiling procedure line 1725    docs/reference/help/engineering-v26/pages.txt:1725 -> tabs as necessary in each tab group, but you can not display the same wind
+ok  Help tiling procedure line 1726    docs/reference/help/engineering-v26/pages.txt:1726 -> than one tab group. You can create a maximum of one tab group for each mai
+ok  Help tiling procedure line 1739    docs/reference/help/engineering-v26/pages.txt:1739 -> the currently active tab. Then choose View, Tab Groups, New Horizontal Tab
+ok  Help tiling procedure line 1754    docs/reference/help/engineering-v26/pages.txt:1754 -> currently active tab. Then choose View, Tab Groups, New Vertical Tab Group
+ok  Help tiling procedure line 1763    docs/reference/help/engineering-v26/pages.txt:1763 -> Groups, Merge all Tab Groups.
+ok  Help tiling procedure line 1767    docs/reference/help/engineering-v26/pages.txt:1767 -> Drag the horizontal splitter bar to increase or decrease the size of the t
 
 [negative controls: the sweep must be able to say no]
 RED control planted wrong line         apps/web/src/workspace-view.ts:5 -> import { resolvePageSetupPrint, resolvePageSetupTimescaleWindow, type Page

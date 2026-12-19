@@ -273,6 +273,22 @@ for n in (133, 251, 261, 266, 270, 272, 274):
     red += line_at("src/construction_pm/application/project_lifecycle.py", n, needle,
                    "website url validator line %d" % n)
 
+print("\n[WS-011 the surface Help actually names: tab groups, not a tile word]")
+# Help p.7 of 93 tiles windows through View > Tab Groups, so the honest absence claim is about the
+# tab-group plane. The control token is the tab strip the product does have, proving the same search
+# machinery sees window tabs when they exist.
+red += grep(r"tab ?groups?", ["apps/web/src", "src/construction_pm"],
+            "no tab group anywhere in the product", want="zero",
+            control=["apps/web/src/workspace-desktop-shell.ts"], control_pattern=r"data-window-tab")
+red += line_at("apps/web/src/workspace-desktop-shell.ts", 2150, "data-window-tab", "one tab strip, no groups")
+red += line_at("apps/web/src/workspace-desktop-shell.ts", 4554, "Pointer reordering",
+               "drag reorders tabs, it does not split them")
+for n, needle in [(1719, "by opening multiple tab groups"), (1725, "same window tab in more"),
+                  (1726, "maximum of one tab group"), (1739, "New Horizontal Tab Group"),
+                  (1754, "New Vertical Tab Group"), (1763, "Merge all Tab Groups"),
+                  (1767, "horizontal splitter bar")]:
+    red += line_at(PAGES, n, needle, "Help tiling procedure line %d" % n)
+
 print("\n[negative controls: the sweep must be able to say no]")
 planted = line_at("apps/web/src/workspace-view.ts", 5, "Source Project", "control planted wrong line")
 if planted != 1:

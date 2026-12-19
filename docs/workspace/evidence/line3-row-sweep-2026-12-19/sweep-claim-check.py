@@ -26,6 +26,9 @@ REPO = sys.argv[1] if len(sys.argv) > 1 else "C:/Users/SAAM FF/Documents/GitHub/
 EV = os.path.join(REPO, "docs", "workspace", "evidence", "line3-row-sweep-2026-12-19")
 CELLS = ["sweep-cell-ref001.txt", "sweep-cell-ref002.txt", "sweep-cell-tools007.txt",
          "sweep-cell-trk003.txt", "sweep-cell-ws011.txt", "sweep-cell-pub001.txt"]
+# The six dated section-2.1 rows repeat the same claims in shorter form; they are graded too, so a row
+# cannot cite a coordinate the cell-level sweep never printed.
+ROWS = ["sweep-21-rows.txt", "sweep-row-ws011.txt"]
 
 # A path token, or a bare ":N" / ":N-M" continuation of the path before it.
 TOK = re.compile(r"([A-Za-z0-9_./-]+\.(?:ts|py|md|txt))|:(\d+)(?:-(\d+))?")
@@ -84,7 +87,7 @@ def grade(name, text):
 
 
 tot = {"checked": 0, "credited": 0, "waived": [], "uncited": [], "unowned": []}
-for f in CELLS:
+for f in CELLS + ROWS:
     g = grade(f, open(os.path.join(EV, f), encoding="utf-8").read())
     for k in ("checked", "credited"):
         tot[k] += g[k]
@@ -96,7 +99,7 @@ row_paths = sorted({m.group(0) for m in re.finditer(
     r"[A-Za-z0-9_./-]+\.(?:ts|py|md|txt)", rows)})
 
 print("transcript: %s" % TRANSRIPT)
-print("cell files checked: %d" % len(CELLS))
+print("cell files graded: %d, row files graded: %d" % (len(CELLS), len(ROWS)))
 print("coordinates graded: %d, credited from the transcript: %d" % (tot["checked"], tot["credited"]))
 for f, c, why in tot["waived"]:
     print("WAIVED %s %s (%s)" % (f, c, why))

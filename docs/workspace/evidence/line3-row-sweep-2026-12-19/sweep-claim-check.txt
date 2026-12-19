@@ -1,6 +1,6 @@
 transcript: C:/Users/SAAM FF/Documents/GitHub/cubi-line3-tools003\docs\workspace\evidence\line3-row-sweep-2026-12-19\row-sweep-main.txt
-cell files checked: 6
-coordinates graded: 80, credited from the transcript: 80
+cell files graded: 6, row files graded: 2
+coordinates graded: 149, credited from the transcript: 149
 paths named by the section 2.1 rows: 23
 control 1: a planted coordinate is refused -> True (uncited=1)
 control 2: bare continuations inherit the path and both fakes are refused -> True (apps/web/src/main.ts:999997, apps/web/src/main.ts:999998)
