@@ -191,6 +191,19 @@ const planeProbe = `(() => {
   };
 })()`;
 
+/**
+ * The painted box of one band, in CSS pixels. This is the size a bar is supposed to move.
+ *
+ * `band.share` above is a CSSOM reading: it parses the inline `flex` string the page was written with, and
+ * an empty string — which is what a declaration the page never accepted reads back as — parses to 0. A walk
+ * that only ever reads that string cannot tell "the bar never repainted" from "the string read nothing", so
+ * every size claim in the resize scenarios is made on the rectangle and carries the raw string beside it.
+ */
+const bandPx = (state, index) => state?.bands?.[index]?.rect?.h ?? Number.NaN;
+const bandRead = (state) => (state?.bands ?? [])
+  .map((band) => `${band.id}=${band.flex || "unset"}/${band.rect.h}px`);
+const totalPx = (state) => (state?.bands ?? []).reduce((sum, band) => sum + band.rect.h, 0);
+
 async function capture(page, name) {
   const file = `ws011-tab-groups-v26/${name}.png`;
   await page.screenshot(file);
@@ -686,12 +699,19 @@ async function main() {
         return reading;
       })()`);
       const grew = (mid?.bands[gap]?.share ?? Number.NaN) - (before.bands[gap]?.share ?? Number.NaN);
-      const diagnosis = `grew=${grew} press=${row.rect.x + Math.round(row.rect.w / 2)},${row.rect.y + Math.round(row.rect.h / 2)}`
+      // The claim is about the page: the band above the bar got taller while the pointer travelled. The
+      // parsed share rides along as a reading, not as the proof, because a share of 0 can be either an
+      // unpainted page or a string the page never accepted, and only the box tells those apart.
+      const grewPx = bandPx(mid, gap) - bandPx(before, gap);
+      const diagnosis = `grewPx=${grewPx} grew=${grew} press=${row.rect.x + Math.round(row.rect.w / 2)},${row.rect.y + Math.round(row.rect.h / 2)}`
         + ` barRect=${JSON.stringify(row.rect)} hitBar=${row.hitBar} hitAt=${row.hitAt}`
         + ` viewport=${JSON.stringify(before.viewport)} delivered=${JSON.stringify(instrument.moves)}`
         + ` barSurvived=${instrument.marked} steps=${JSON.stringify((mid?.path ?? []).map((step) => step.bands[gap]?.share))}`
-        + ` bandShares=${JSON.stringify(before.bands.map((band) => `${band.id}:${band.share}`))}`;
-      assert(Number.isFinite(grew) && grew > 0, `the bar did not repaint while the pointer moved (${diagnosis})`);
+        + ` stepPx=${JSON.stringify((mid?.path ?? []).map((step) => bandPx(step, gap)))}`
+        + ` bandShares=${JSON.stringify(before.bands.map((band) => `${band.id}:${band.share}`))}`
+        + ` beforeReads=${JSON.stringify(bandRead(before))} midReads=${JSON.stringify(bandRead(mid))}`;
+      assert(bandPx(before, gap) > 0, `the band the bar divides has no painted height (${diagnosis})`);
+      assert(Number.isFinite(grewPx) && grewPx >= 20, `the bar did not repaint while the pointer moved (${diagnosis})`);
       const state = await page.evaluate(planeProbe);
       const movedBar = state.bars.find((bar) => bar.kind === "row" && bar.gap === gap);
       assert(movedBar, "the bar vanished after the drag");
@@ -708,16 +728,35 @@ async function main() {
       // The band under the bar is the one that grew, by the same amount the one below it lost.
       assert(Math.abs((state.bands[gap].share - before.bands[gap].share) + (before.bands[gap + 1].share - state.bands[gap + 1].share)) < 0.5,
         "the two sides of the pair did not trade space");
+      // The same three claims measured on painted boxes, so a green states what the page looks like and not
+      // only what its style attribute says: the area is undivided and unborrowed elsewhere.
+      assert(Math.abs(totalPx(state) - totalPx(before)) <= 2,
+        `the bands no longer fill the same height: ${totalPx(before)} -> ${totalPx(state)}`);
+      const outsidePxBefore = before.bands.filter((_, index) => index < gap || index > gap + 1).map((band) => band.rect.h);
+      const outsidePxAfter = state.bands.filter((_, index) => index < gap || index > gap + 1).map((band) => band.rect.h);
+      assert(JSON.stringify(outsidePxBefore) === JSON.stringify(outsidePxAfter),
+        `a band outside the pair moved in pixels: ${JSON.stringify(outsidePxBefore)} -> ${JSON.stringify(outsidePxAfter)}`);
+      assert(Math.abs((bandPx(state, gap) - bandPx(before, gap)) + (bandPx(before, gap + 1) - bandPx(state, gap + 1))) <= 2,
+        `the pair traded boxes unevenly: ${bandPx(before, gap)}+${bandPx(before, gap + 1)} -> ${bandPx(state, gap)}+${bandPx(state, gap + 1)}`);
       await capture(page, "09-splitter-resized");
       return {
         before: row.now,
         after: movedBar.now,
         bands: state.bands.map((band) => band.share),
+        bandPx: state.bands.map((band) => band.rect.h),
         pair: pairOf(state),
         // The walk carries what the instrument measured, so a green here is a recorded reading and a red is
         // a diagnosis rather than a bare message.
-        repaint: { grew, hitBar: row.hitBar, delivered: instrument.moves, barSurvived: instrument.marked },
+        repaint: {
+          grew,
+          grewPx,
+          hitBar: row.hitBar,
+          delivered: instrument.moves,
+          barSurvived: instrument.marked,
+          reads: bandRead(state),
+        },
         steps: (mid?.path ?? []).map((step) => step.bands[gap]?.share),
+        stepPx: (mid?.path ?? []).map((step) => bandPx(step, gap)),
       };
     });
 
@@ -740,7 +779,10 @@ async function main() {
       const after = await page.evaluate(planeProbe);
       const bar = after.bars.find((entry) => entry.kind === "row" && entry.gap === row.gap);
       assert(bar.now > row.now, `ArrowDown left the height at ${bar.now} (was ${row.now})`);
-      assert(after.bands[0].share > before.bands[0].share, "the band did not repaint with the stepped height");
+      // Painted height, for the same reason scenario 09 measures it: the keyboard step has to move the band
+      // the page shows, not only the number in its style attribute.
+      assert(bandPx(after, 0) > bandPx(before, 0),
+        `the band did not repaint with the stepped height (${JSON.stringify(bandRead(before))} -> ${JSON.stringify(bandRead(after))})`);
       assert(Math.abs(bar.now - (row.now + 4)) <= 1, `two steps moved the bar by ${bar.now - row.now}, not 4`);
       await press("Home");
       await sleep(450);
@@ -749,7 +791,12 @@ async function main() {
       const stored = JSON.parse(home.stored ?? "null");
       assert(stored, "no arrangement row was stored");
       assert(JSON.stringify(stored) !== JSON.stringify(storedBefore), "the stepped size never reached the store");
-      return { steppedTo: bar.now, homeTo: home.bars.find((entry) => entry.kind === "row").now, stored };
+      return {
+        steppedTo: bar.now,
+        homeTo: home.bars.find((entry) => entry.kind === "row").now,
+        steppedPx: [bandPx(before, 0), bandPx(after, 0)],
+        stored,
+      };
     });
 
     await scenario("11", "the arrangement, its sizes and its active tabs survive a full reload", async () => {
