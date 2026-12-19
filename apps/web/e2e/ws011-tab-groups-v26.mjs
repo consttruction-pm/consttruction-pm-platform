@@ -2,7 +2,7 @@
 /**
  * Browser E2E for WS-011 — View, Tab Groups: tiling the window area horizontally and
  * vertically, drag-to-split, the splitter bars, merge-all and the restored arrangement
- * (Version 26 "Tile windows horizontally or vertically", user-guide pages.txt:1718-1769).
+ * (Version 26 "Tile windows horizontally or vertically", engineering-v26/pages.txt:1718-1769).
  *
  * Drives the real local full-stack preview through headless Chrome. Nothing is mocked and
  * no fixture is injected: every window is opened through the real toolbar or menu bar, every
@@ -20,7 +20,8 @@
  *   node e2e/ws011-tab-groups-v26.mjs
  */
 
-import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
+import { createHash, copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import {
@@ -30,6 +31,19 @@ import {
   launchChrome,
   startManagedRuntime,
 } from "./preview-e2e.mjs";
+
+const repoRoot = join(import.meta.dirname, "..", "..", "..");
+
+/**
+ * The preview serves a bundle built from the working tree, so `gitHead` only attributes the answer to a
+ * commit while that tree is clean. Read before the browser starts and recorded in the artifact.
+ */
+function appsWebWorktreeStatus() {
+  return execFileSync("git", ["status", "--porcelain", "--", "apps/web"], { cwd: repoRoot })
+    .toString()
+    .split(/\r?\n/)
+    .filter(Boolean);
+}
 
 const evidenceDate = process.env.CUBI_EVIDENCE_DATE || "2026-12-19";
 const testedCodeSha = process.env.CUBI_TESTED_CODE_SHA || gitHead();
@@ -54,7 +68,15 @@ const consoleErrors = [];
 const apiFailures = [];
 const scenarios = [];
 const screenshots = [];
+const screenshotDigests = {};
 const writes = [];
+// Carries what one scenario chose into the next, so a later drag works on the tab this run actually moved
+// instead of on a hard-coded window that a different shell order would not have put where the drag expects.
+const walk = {};
+// Flipped for the stretch of the run in which tab groups are actually being issued, so the last scenario can
+// separate a session write the shell makes on login from one a tiling command would have made.
+let tilingPhase = false;
+let appsWebStatusAtCapture = [];
 let baseUrl = "";
 
 function log(message) {
@@ -106,6 +128,7 @@ const planeProbe = `(() => {
     band: pane.dataset.tabgroupBand,
     window: pane.dataset.tabgroupWindow,
     flex: pane.style.flex,
+    share: Number.parseFloat(pane.style.flex.match(/([\d.]+)%/)?.[1] ?? "0"),
     drop: pane.dataset.tabgroupDrop ?? null,
     hasStrip: Boolean(pane.querySelector(".cp-tabgroup-tabs")),
     hasTitle: Boolean(pane.querySelector(".cp-tabgroup-title")),
@@ -135,13 +158,14 @@ const planeProbe = `(() => {
     bands: [...document.querySelectorAll(".cp-tabgroup-band")].map((band) => ({
       id: band.dataset.tabgroupBand,
       flex: band.style.flex,
+      share: Number.parseFloat(band.style.flex.match(/([\d.]+)%/)?.[1] ?? "0"),
       groups: band.querySelectorAll(".cp-tabgroup-pane").length,
       rect: rect(band),
     })),
     bars: [...document.querySelectorAll(".cp-tabgroup-splitter")].map((bar) => ({
       kind: bar.dataset.tabgroupSplit,
       band: bar.dataset.tabgroupBand ?? null,
-      gap: bar.dataset.tabgroupGap,
+      gap: Number.parseInt(bar.dataset.tabgroupGap ?? "-1", 10),
       orientation: bar.getAttribute("aria-orientation"),
       now: Number(bar.getAttribute("aria-valuenow")),
       label: bar.getAttribute("aria-label"),
@@ -157,8 +181,13 @@ const planeProbe = `(() => {
 async function capture(page, name) {
   const file = `ws011-tab-groups-v26/${name}.png`;
   await page.screenshot(file);
-  copyFileSync(join(artifactsDir, file), join(evidenceDir, `${name}.png`));
+  const written = join(artifactsDir, file);
+  copyFileSync(written, join(evidenceDir, `${name}.png`));
+  const digest = createHash("sha256").update(readFileSync(written)).digest("hex").slice(0, 16);
+  const twin = Object.entries(screenshotDigests).find(([, value]) => value === digest);
   screenshots.push(`${name}.png`);
+  screenshotDigests[name] = digest;
+  log(`  captured ${name}.png sha256/${digest}${twin ? " = same frame as " + twin[0] : ""}`);
   return file;
 }
 
@@ -194,7 +223,8 @@ async function setLanguage(page, locale) {
 async function openWindow(page, menuSelector, itemSelector, key) {
   await page.click(menuSelector);
   await sleep(250);
-  await page.click(itemSelector);
+  // A toolbar button is its own menu: clicking it twice would toggle the window closed again.
+  if (itemSelector !== menuSelector) await page.click(itemSelector);
   await page.waitFor(
     `document.querySelector(".cp-workspace")?.dataset.activeMenu === ${JSON.stringify(key)}`,
     `${key} window active`,
@@ -227,9 +257,10 @@ async function tabGroupCommand(page, itemId) {
   await sleep(650);
 }
 
-async function tile(page, kind) {
+async function tile(page, kind, options = {}) {
   await tabGroupCommand(page, `view.tab-groups.${kind}`);
-  if (kind !== "merge") {
+  // A refusal scenario presses a disabled row on purpose; there is no host to wait for.
+  if (kind !== "merge" && options.expectTiled !== false) {
     await page.waitFor("Boolean(document.querySelector('.cp-tabgroup-host'))", "the tiling plane painted");
   }
 }
@@ -276,6 +307,7 @@ const dropProbe = `(() => {
 })()`;
 
 async function main() {
+  appsWebStatusAtCapture = appsWebWorktreeStatus();
   const runtime = await startManagedRuntime();
   baseUrl = runtime.baseUrl;
   const chrome = await launchChrome();
@@ -309,7 +341,7 @@ async function main() {
     const method = params.request?.method ?? "GET";
     if (!url.includes("/api/")) return;
     if (method === "GET" || method === "HEAD" || method === "OPTIONS") return;
-    writes.push({ method, url });
+    writes.push({ method, url, at: Date.now(), duringTiling: tilingPhase });
   });
 
   const report = {
@@ -319,7 +351,7 @@ async function main() {
     gitHead: gitHead(),
     testedCodeSha,
     capturedAt: new Date().toISOString(),
-    help: "G57535-02 user-guide pages.txt:1718-1769 (printed page 7 of 93)",
+    help: "G57535-02 engineering-v26 pages.txt:1718-1769 (printed page 7 of 93, PDF page 36)",
     scenarios,
     screenshots,
     exceptions,
@@ -329,6 +361,8 @@ async function main() {
   const planes = {};
 
   try {
+    assert(appsWebStatusAtCapture.length === 0,
+      `apps/web was dirty when the browser started: ${JSON.stringify(appsWebStatusAtCapture)}`);
     await page.cdp.send("Emulation.setDeviceMetricsOverride", {
       width: 1440,
       height: 900,
@@ -350,6 +384,7 @@ async function main() {
       return { windows: state.shellTabs, active: state.activeMenu };
     });
 
+    tilingPhase = true;
     await scenario("02", "a third window opens, so a tab group can be split off", async () => {
       await openWindow(page, '[data-desktop-menu="organization"]', '[data-desktop-item="org.resources"]', "resources");
       const state = await page.evaluate(planeProbe);
@@ -446,7 +481,10 @@ async function main() {
     });
 
     await scenario("06", "a subsequent arrangement replaces the first: vertical tiling divides the band it is issued in", async () => {
-      await openWindow(page, '[data-toolbar-command="toolbar.activities-window"]', '[data-toolbar-command="toolbar.activities-window"]', "schedule");
+      // Help's procedure (engineering pages.txt:1744-1745) tiles a second window inside the band it is
+      // issued in, so the split must not add a band. The window here is the strip tab scenario 05 activated,
+      // which still shares its band with others - tiling the lone band-2 window would have emptied its band.
+      const active = (await page.evaluate(planeProbe)).activeMenu;
       await tile(page, "vertical");
       const state = await page.evaluate(planeProbe);
       assert(state.tiling === "mixed", `tiling ${state.tiling} after both directions`);
@@ -457,7 +495,7 @@ async function main() {
       const column = state.bars.find((bar) => bar.kind === "column");
       assert(column.band, "the column bar does not name the band it divides");
       assert(column.orientation === "vertical", "the column bar is not an accessible vertical separator");
-      const movedPane = state.panes.find((pane) => pane.window === "schedule");
+      const movedPane = state.panes.find((pane) => pane.window === active);
       const band = state.bands.find((entry) => entry.id === movedPane?.band);
       assert(band && band.groups === 2, `the band holds ${band?.groups} groups`);
       // :1753-1755 - the new group sits at the outer-most edge, so it is the last one painted in the band.
@@ -467,15 +505,22 @@ async function main() {
       await capture(page, "06-mixed-arrangement");
       return {
         tiling: state.tiling,
+        splitKey: active,
         bands: state.bands.map((entry) => ({ id: entry.id, groups: entry.groups })),
         panes: state.panes.map((pane) => ({ id: pane.id, band: pane.band, window: pane.window })),
       };
     });
 
     await scenario("07", "dragging a tab to the bottom edge outlines a band and lands the window there", async () => {
-      const source = await centre(page, '.cp-tabgroup-tabs [data-tabgroup-tab="resources"]');
-      assert(source, "no resources tab to drag");
-      const host = (await page.evaluate(planeProbe)).hostRect;
+      const before = await page.evaluate(planeProbe);
+      // Take a tab from a group that has more than one, so the group it leaves survives and the counts below
+      // measure exactly the band the drop adds.
+      const donor = before.panes.find((pane) => pane.tabs.length >= 2);
+      assert(donor, `no group with a strip to drag from ${JSON.stringify(before.panes.map((p) => [p.id, p.tabs.length]))}`);
+      const dragKey = donor.tabs[0].key;
+      const source = await centre(page, `.cp-tabgroup-pane[data-tabgroup-pane="${donor.id}"] [data-tabgroup-tab="${dragKey}"]`);
+      assert(source, `no painted ${dragKey} tab to drag`);
+      const host = before.hostRect;
       assert(host, "no tiling host to drag inside");
       const mid = await drag(
         page,
@@ -486,34 +531,57 @@ async function main() {
       assert(mid?.drop === "new-band", `the drag outlined ${mid?.drop} instead of a new band`);
       assert(mid?.outlineRect && mid.outlineRect.h > 20, `no rectangular outline was painted ${JSON.stringify(mid)}`);
       const state = await page.evaluate(planeProbe);
-      assert(state.bandCount === 3 && state.bands.length === 3, `bands ${state.bandCount}/${state.bands.length} after the drop`);
-      assert(state.groupCount === 3, `groups ${state.groupCount} after the drop`);
-      const landed = state.panes.filter((pane) => pane.band === "band-3");
-      assert(landed.length === 1 && landed[0].window === "resources", `the lower band holds ${JSON.stringify(landed.map((p) => p.window))}`);
-      assert(state.bars.filter((bar) => bar.kind === "row").length === 2, "the three bands are not divided by two bars");
+      assert(state.bandCount === before.bandCount + 1 && state.bands.length === before.bands.length + 1,
+        `bands ${before.bandCount} -> ${state.bandCount}/${state.bands.length} after the drop`);
+      assert(state.groupCount === before.groupCount + 1, `groups ${before.groupCount} -> ${state.groupCount} after the drop`);
+      // :1738-1740 — the band the tab was dragged into is the one under the last one.
+      const landedBand = state.bands[state.bands.length - 1];
+      const landed = state.panes.filter((pane) => pane.band === landedBand.id);
+      assert(landed.length === 1 && landed[0].window === dragKey,
+        `the lower band ${landedBand?.id} holds ${JSON.stringify(landed.map((p) => p.window))}`);
+      assert(landedBand.rect.y > state.bands[0].rect.y, "the new band is not the bottom one");
+      assert(state.bars.filter((bar) => bar.kind === "row").length === state.bandCount - 1,
+        "the bands are not divided by one bar each");
+      walk.droppedKey = dragKey;
+      walk.droppedBand = landedBand.id;
       await capture(page, "07-drag-to-new-band");
-      return { midDrop: mid?.drop, outline: mid?.outlineRect, bands: state.bands.map((b) => b.id), windows: state.panes.map((p) => p.window) };
+      return { midDrop: mid?.drop, outline: mid?.outlineRect, key: dragKey, bands: state.bands.map((b) => b.id), windows: state.panes.map((p) => p.window) };
     });
 
     await scenario("08", "dragging a tab onto another group outlines that group and puts the tab under its title bar", async () => {
       const state = await page.evaluate(planeProbe);
-      const source = state.panes.find((pane) => pane.window === "resources");
-      const target = state.panes.find((pane) => pane.window !== "resources" && pane.band === source.band);
-      assert(source && target, `panes ${JSON.stringify(state.panes.map((p) => [p.id, p.window, p.band]))}`);
-      const from = await centre(page, `.cp-tabgroup-pane[data-tabgroup-pane="${source.id}"] .cp-tabgroup-title, .cp-tabgroup-pane[data-tabgroup-pane="${source.id}"] [data-tabgroup-tab]`);
+      const droppedKey = walk.droppedKey;
+      const source = state.panes.find((pane) => pane.window === droppedKey);
+      assert(source && source.band === walk.droppedBand,
+        `no lone pane for ${droppedKey}: ${JSON.stringify(state.panes.map((p) => [p.id, p.window, p.band]))}`);
+      // :1759-1761 — the drop joins the group it lands on. The target has to be a group the tab is not in, and
+      // it has to sit clear of the area's edge bands, or the same drag would outline a new band instead.
+      const target = state.panes
+        .filter((pane) => pane.band !== source.band)
+        .sort((a, b) => a.rect.y - b.rect.y)[0];
+      assert(target, `no pane in another band to merge into (bands ${JSON.stringify(state.bands.map((b) => b.id))})`);
+      const from = await centre(
+        page,
+        `.cp-tabgroup-pane[data-tabgroup-pane="${source.id}"] .cp-tabgroup-title, ` +
+          `.cp-tabgroup-pane[data-tabgroup-pane="${source.id}"] [data-tabgroup-tab]`,
+      );
       assert(from, "the dragged tab has no painted position");
       const mid = await drag(
         page,
         from,
-        { x: Math.round(target.rect.x + target.rect.w / 2), y: Math.round(target.rect.y + target.rect.h * 0.35) },
+        { x: Math.round(target.rect.x + target.rect.w / 2), y: Math.round(target.rect.y + target.rect.h * 0.3) },
         { probe: dropProbe },
       );
       assert(mid?.drop === "merge-into", `the drag outlined ${mid?.drop} instead of a group`);
       assert(mid?.targetPane === target.id, `the outline was drawn on ${mid?.targetPane}`);
       const after = await page.evaluate(planeProbe);
       const merged = after.panes.find((pane) => pane.id === target.id);
-      assert(merged?.tabs.some((tab) => tab.key === "resources"), `${target.id} did not take the tab under its own tabs`);
+      assert(merged?.tabs.some((tab) => tab.key === droppedKey), `${target.id} did not take the tab under its own tabs`);
+      assert(merged.window === target.window, `${target.id} switched away from the window it was showing`);
       assert(!after.panes.some((pane) => pane.id === source.id), `${source.id} survived the merge`);
+      assert(!after.panes.some((pane) => pane.band === source.band),
+        `band ${source.band} survived with no group in it (${JSON.stringify(after.panes.map((p) => [p.id, p.band]))})`);
+      assert(after.groupCount === state.groupCount - 1, `groups ${state.groupCount} -> ${after.groupCount}`);
       await capture(page, "08-merge-into-group");
       return {
         midDrop: mid?.drop,
@@ -523,55 +591,70 @@ async function main() {
       };
     });
 
-    await scenario("09", "the bar between two groups resizes only that pair", async () => {
+    await scenario("09", "the bar between two bands resizes only the pair it divides", async () => {
       const before = await page.evaluate(planeProbe);
       const row = before.bars.find((bar) => bar.kind === "row");
       assert(row, "no row bar to drag");
-      const untouched = before.bars.filter((bar) => bar !== row).map((bar) => `${bar.kind}:${bar.band ?? "-"}:${bar.now}`);
-      const bandShares = before.bands.map((band) => `${band.id}:${band.flex}`);
-      const after = await drag(
+      const gap = row.gap;
+      // :1766-1768 — the bar moves the two regions it sits between. A neighbour bar that shares one of those
+      // regions legitimately re-reads its own pair, so the proof is painted sizes: everything outside the
+      // pair untouched, the pair's combined share kept, and the whole area still 100.
+      const pairOf = (state) => state.bands.slice(gap, gap + 2).reduce((sum, band) => sum + band.share, 0);
+      const outsideOf = (state) => state.bands
+        .filter((_, index) => index < gap || index > gap + 1)
+        .map((band) => `${band.id}:${band.share}`);
+      const beforePair = pairOf(before);
+      const beforeOutside = outsideOf(before);
+      const beforeTotal = before.bands.reduce((sum, band) => sum + band.share, 0);
+      const columnsBefore = before.bars.filter((bar) => bar.kind === "column").map((bar) => `${bar.band}:${bar.gap}:${bar.now}`);
+      const mid = await drag(
         page,
         { x: row.rect.x + Math.round(row.rect.w / 2), y: row.rect.y + Math.round(row.rect.h / 2) },
         { x: row.rect.x + Math.round(row.rect.w / 2), y: row.rect.y + 90 },
-        { steps: 10, settle: 800 },
+        { steps: 10, settle: 800, probe: planeProbe },
       );
-      void after;
+      assert(mid && mid.bands[gap].share > before.bands[gap].share, "the bar did not repaint while the pointer moved");
       const state = await page.evaluate(planeProbe);
-      const movedBar = state.bars.find((bar) => bar.kind === "row");
-      assert(movedBar.now !== row.now, `the dragged bar still reports ${movedBar.now}`);
-      const neighbours = state.bands.map((band, index) => `${band.id}:${band.flex}`);
-      assert(neighbours.join("|") !== bandShares.join("|"), "no band changed size");
-      const stillUntouched = state.bars.filter((bar) => bar !== movedBar).map((bar) => `${bar.kind}:${bar.band ?? "-"}:${bar.now}`);
-      assert(JSON.stringify(stillUntouched) === JSON.stringify(untouched),
-        `a bar outside the pair moved: ${JSON.stringify(untouched)} -> ${JSON.stringify(stillUntouched)}`);
-      // The pair keeps its total: Help's bar divides two neighbours, it does not grow the area.
+      const movedBar = state.bars.find((bar) => bar.kind === "row" && bar.gap === gap);
+      assert(movedBar, "the bar vanished after the drag");
+      assert(movedBar.now > row.now, `the dragged bar still reports ${movedBar.now} (was ${row.now})`);
       assert(Math.abs(movedBar.now - row.now) >= 10, "the drag did not travel far enough to prove a resize");
+      assert(Math.abs(pairOf(state) - beforePair) < 0.5,
+        `the pair changed size: ${beforePair} -> ${pairOf(state)}`);
+      assert(JSON.stringify(outsideOf(state)) === JSON.stringify(beforeOutside),
+        `a band outside the pair moved: ${JSON.stringify(beforeOutside)} -> ${JSON.stringify(outsideOf(state))}`);
+      assert(Math.abs(state.bands.reduce((sum, band) => sum + band.share, 0) - beforeTotal) < 0.5,
+        "the bands no longer divide the same area");
+      assert(JSON.stringify(state.bars.filter((bar) => bar.kind === "column").map((bar) => `${bar.band}:${bar.gap}:${bar.now}`))
+        === JSON.stringify(columnsBefore), "a column bar changed with a row drag");
+      // The band under the bar is the one that grew, by the same amount the one below it lost.
+      assert(Math.abs((state.bands[gap].share - before.bands[gap].share) + (before.bands[gap + 1].share - state.bands[gap + 1].share)) < 0.5,
+        "the two sides of the pair did not trade space");
       await capture(page, "09-splitter-resized");
-      return { before: row.now, after: movedBar.now, bands: state.bands.map((band) => band.flex) };
+      return { before: row.now, after: movedBar.now, bands: state.bands.map((band) => band.share), pair: pairOf(state) };
     });
 
     await scenario("10", "the keyboard steps the same bar, and the store keeps the size", async () => {
       const before = await page.evaluate(planeProbe);
       const row = before.bars.find((bar) => bar.kind === "row");
       const storedBefore = JSON.parse(before.stored ?? "null");
-      await page.evaluate(`document.querySelector('.cp-tabgroup-splitter[data-tabgroup-split="row"]').focus()`);
-      const key = (k) => page.cdp.send("Input.dispatchKeyEvent", {
-        type: "keyDown", key: k, code: k === " " ? "Space" : `Key${k}`.replace("KeyArrow", "Arrow"), windowsVirtualKeyCode: 0,
-      }).then(() => page.cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: k }));
-      void key;
+      assert(row && storedBefore, "no bar or stored arrangement to step");
+      // A real key event on the focused separator: the shell's keydown delegation does the stepping.
       const press = (k) => page.evaluate(`(() => {
         const bar = document.querySelector('.cp-tabgroup-splitter[data-tabgroup-split="row"]');
+        if (!bar) return false;
         bar.focus();
         bar.dispatchEvent(new KeyboardEvent("keydown", { key: ${JSON.stringify(k)}, bubbles: true, cancelable: true }));
-        return true;
+        return document.activeElement === bar;
       })()`);
-      await press("ArrowDown");
+      assert(await press("ArrowDown"), "the separator bar cannot take focus");
       await press("ArrowDown");
       await sleep(500);
       const after = await page.evaluate(planeProbe);
-      const bar = after.bars.find((entry) => entry.kind === "row");
+      const bar = after.bars.find((entry) => entry.kind === "row" && entry.gap === row.gap);
       assert(bar.now > row.now, `ArrowDown left the height at ${bar.now} (was ${row.now})`);
-      assert(after.bands[0].flex !== before.bands[0].flex, "the band did not repaint with the stepped height");
+      assert(after.bands[0].share > before.bands[0].share, "the band did not repaint with the stepped height");
+      assert(Math.abs(bar.now - (row.now + 4)) <= 1, `two steps moved the bar by ${bar.now - row.now}, not 4`);
       await press("Home");
       await sleep(450);
       const home = await page.evaluate(planeProbe);
@@ -603,15 +686,24 @@ async function main() {
     });
 
     await scenario("12", "Merge all Tab Groups returns the windows to one group and gives the strip back", async () => {
+      const tiled = await page.evaluate(planeProbe);
+      assert(tiled.hostPresent, "nothing was tiled before the merge");
+      // Every tab in every group's strip, plus each single-tab group's own window: exactly what the shell
+      // strip has to hand back (:1762-1763 — merging returns the windows, it does not close them).
+      const grouped = [...new Set(tiled.panes.flatMap((pane) => [...pane.tabs.map((tab) => tab.key), pane.window]))];
       await tile(page, "merge");
       const state = await page.evaluate(planeProbe);
       assert(!state.hostPresent, "the tiling plane survived the merge");
       assert(state.tiledMarker === null, `data-tabgroups=${state.tiledMarker} after the merge`);
       assert(state.stripPresent, "the shell strip did not return");
-      assert(state.shellTabs.length === state.windowCount || state.shellTabs.length >= 3,
-        `windows after the merge ${JSON.stringify(state.shellTabs)}`);
+      for (const key of grouped) {
+        assert(state.shellTabs.includes(key), `${key} was lost by the merge: ${JSON.stringify(state.shellTabs)}`);
+      }
+      assert(state.shellTabs.length === grouped.length,
+        `strip ${JSON.stringify(state.shellTabs)} vs ${JSON.stringify(grouped)} grouped windows`);
       assert(state.stored === null, `a merged arrangement is still stored: ${state.stored}`);
       await capture(page, "12-merged-back-to-one");
+      tilingPhase = false;
       return { windows: state.shellTabs, active: state.activeMenu };
     });
 
@@ -638,7 +730,7 @@ async function main() {
       assert(tileRows.every((row) => /another window/i.test(row.reason)), `tile reasons ${JSON.stringify(tileRows.map((row) => row.reason))}`);
       const merge = rows.find((row) => row.id === "view.tab-groups.merge");
       assert(merge.disabled && /not tiled/i.test(merge.reason), `merge row ${JSON.stringify(merge)}`);
-      await tile(page, "horizontal");
+      await tile(page, "horizontal", { expectTiled: false });
       const after = await page.evaluate(planeProbe);
       assert(!after.hostPresent, "the area tiled from a single window");
       assert(after.stripPresent, "the strip left the page even though nothing tiled");
@@ -665,7 +757,8 @@ async function main() {
         `the new group is not at the left-most edge ${JSON.stringify(state.panes.map((p) => [p.window, p.rect.x]))}`);
       const outlineProbe = await drag(
         page,
-        { x: moved.rect.x + Math.round(moved.rect.w / 2), y: moved.rect.y + 8 },
+        await centre(page, `.cp-tabgroup-pane[data-tabgroup-pane="${moved.id}"] .cp-tabgroup-title`) ??
+          { x: moved.rect.x + Math.round(moved.rect.w / 2), y: moved.rect.y + 8 },
         { x: state.hostRect.x + 6, y: Math.round(state.hostRect.y + state.hostRect.h / 2) },
         { probe: dropProbe, steps: 10 },
       );
@@ -681,14 +774,20 @@ async function main() {
       };
     });
 
-    await scenario("15", "no planning write is issued while windows are tiled", async () => {
+    await scenario("15", "no request is issued while windows are tiled", async () => {
+      const during = writes.filter((item) => item.duringTiling);
       const sessionOpens = writes.filter((item) => /\/api\/projects\/[^/]+\/open$/.test(item.url));
-      const mutations = writes.filter((item) => !sessionOpens.includes(item));
+      const plannedWrites = during.filter((item) => !sessionOpens.includes(item));
       assert(
-        mutations.length === 0,
-        `unexpected write requests ${JSON.stringify(mutations.map((item) => `${item.method} ${item.url}`))}`,
+        plannedWrites.length === 0,
+        `tiling issued writes ${JSON.stringify(plannedWrites.map((item) => `${item.method} ${item.url}`))}`,
       );
-      return { writes: writes.length, sessionOpens: sessionOpens.length };
+      return {
+        writes: writes.length,
+        duringTiling: during.length,
+        sessionOpens: sessionOpens.length,
+        all: writes.map((item) => `${item.method} ${item.url}`),
+      };
     });
 
     report.planes = {
@@ -705,13 +804,18 @@ async function main() {
     report.passed = scenarios.filter((item) => item.status === "pass").length;
     report.failed = scenarios.filter((item) => item.status !== "pass").length;
     report.writes = writes;
+    report.screenshotDigests = screenshotDigests;
+    report.duplicateFrames = screenshots.length - new Set(Object.values(screenshotDigests)).size;
+    report.appsWebStatusAtCapture = appsWebStatusAtCapture;
     const reportFile = join(evidenceDir, "ws011-tab-groups-v26.json");
     writeFileSync(reportFile, JSON.stringify(report, null, 2));
     log(`\nEvidence: ${reportFile}`);
-    log(`Screenshots: ${screenshots.length}`);
     log(
-      `Exceptions: ${exceptions.length}, console errors: ${consoleErrors.length}, 5xx: ${apiFailures.length}`,
+      `status ${report.status} passed ${report.passed} failed ${report.failed} scenarios ${scenarios.length} ` +
+        `writes ${writes.length} exceptions ${exceptions.length} consoleErrors ${consoleErrors.length} ` +
+        `5xx ${apiFailures.length} dirty ${appsWebStatusAtCapture.length} duplicateFrames ${report.duplicateFrames}`,
     );
+    log(`Screenshots: ${screenshots.length}`);
     page.cdp.close();
     await chrome.stop();
     await runtime.stop();

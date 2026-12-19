@@ -187,3 +187,40 @@ test("the bar announces the sizes the arrangement carries, in the workspace's ow
   assert.match(persian, /aria-label="تغییر ارتفاع گروه‌های زبانه"/);
   assert.match(persian, /<span>فعالیت‌ها<\/span>/, "the title bar names its window in the active language");
 });
+
+test("with a third region each bar announces its pair, while the bands still paint their share of the area", () => {
+  // The arrangement stores total-relative sizes; Help's bar resizes only the two neighbours it divides
+  // (:1766-1768), and a keyboard step moves the announced number. Two regions hide the difference; a third
+  // band is where a bar that printed its area share would promise a step it does not perform.
+  const windows: WorkspaceMenuKey[] = ["schedule", "wbs", "project", "resources"];
+  const first = tileHorizontally(createTabGroupArrangement(windows, "schedule"), "schedule", windows);
+  assert.ok(first.ok);
+  const second = tileHorizontally(first.arrangement, "wbs", windows);
+  assert.ok(second.ok);
+  const stretched = { ...second.arrangement, heights: [46.67, 20, 33.33] };
+  const markup = paint(stretched, windows);
+
+  const rowBars = markup.match(/<div class="cp-tabgroup-splitter cp-tabgroup-splitter-row"[^>]*>/g) ?? [];
+  assert.equal(rowBars.length, 2, "three stacked bands carry two bars");
+  assert.match(rowBars[0] ?? "", /data-tabgroup-gap="0"[^>]*aria-valuenow="70"/, "46.67 of a 66.67 pair");
+  assert.doesNotMatch(rowBars[0] ?? "", /aria-valuenow="46"/, "the area share is not what the bar promises");
+  assert.match(rowBars[1] ?? "", /data-tabgroup-gap="1"[^>]*aria-valuenow="38"/, "20 of a 53.33 pair");
+  // The painted sizes stay total-relative, so the three bands still add up to the area.
+  assert.match(markup, /data-tabgroup-band="band-1" style="flex:0 1 46\.67%"/);
+  assert.match(markup, /data-tabgroup-band="band-2" style="flex:0 1 20\.00%"/);
+
+  const cols: WorkspaceMenuKey[] = ["schedule", "wbs", "project"];
+  const split = tileVertically(createTabGroupArrangement(cols, "schedule"), "schedule", cols);
+  assert.ok(split.ok);
+  const again = tileVertically(split.arrangement, "wbs", cols);
+  assert.ok(again.ok);
+  const narrowed = {
+    ...again.arrangement,
+    widths: { ...again.arrangement.widths, "band-1": [50, 25, 25] },
+  };
+  const columnMarkup = paint(narrowed, cols);
+  const columnBars = columnMarkup.match(/<div class="cp-tabgroup-splitter cp-tabgroup-splitter-column"[^>]*>/g) ?? [];
+  assert.equal(columnBars.length, 2, "three groups in a band carry two bars");
+  assert.match(columnBars[0] ?? "", /data-tabgroup-gap="0"[^>]*aria-valuenow="67"/, "50 of a 75 pair");
+  assert.match(columnBars[1] ?? "", /data-tabgroup-gap="1"[^>]*aria-valuenow="50"/, "the even half of the trailing pair");
+});
