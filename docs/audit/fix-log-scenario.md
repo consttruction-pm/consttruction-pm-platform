@@ -2752,7 +2752,7 @@ account means one thing across gates and limits.
 
 **CI witness.** Local memory is below the floor this line's browser leg needs, so the page verdict is taken on GitHub
 Actions through `.github/workflows/line5-browser-witness.yml`, dispatched from main with `sha` pinned to this branch's
-head and judged by `ci-witness-verdict.mjs --expect=<sha>`. Six runs, and the first two are kept rather than
+head and judged by `ci-witness-verdict.mjs --expect=<sha>`. Seven runs, and the first two are kept rather than
 forgotten. Run 50427903836 (`f06c496e1`): S1-S8 green, S8b red on `PAGE_EVALUATION_FAILED: SyntaxError` - the step
 built `fetch("/api/projects/${JSON.stringify(source)}/…")` inside a Node template literal, so the browser received the
 id between two sets of quotes; repaired in `ba8f72faa` by concatenating with `encodeURIComponent` the way lines 1081,
@@ -2776,11 +2776,25 @@ this branch both touch, and #2563 landed `apps/web/e2e/witness-boot.mjs` - so th
 `verdict=GREEN status=passed scenarios=20 pass=20 fail=0 gitHead=f437d2b02 testedCodeSha=f437d2b02` with
 `VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=f437d2b02` and `WITNESS_ACCEPTABLE`, `apiFailures` and
 `consoleErrors` and `exceptions` empty in the artifact itself. Main moved twice more with product paths: #2574 (PCT-001 Tools to Approvals to Status Updates, 42 of its 60 paths under `apps/`, `src/` or `tests/`) and #2573 (39 documentation paths), so the carry `ca9a482ae` brought 99 paths over its first parent and run 50471859703 re-took the verdict there: `verdict=GREEN status=passed scenarios=20 pass=20 fail=0 gitHead=ca9a482ae testedCodeSha=ca9a482ae` with `VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=ca9a482ae` and `WITNESS_ACCEPTABLE`, the artifact naming no `apiFailures`, `consoleErrors` or `exceptions` and the harness tally reading `expected 2` for the S7 403 and the S9 409 the harness tags itself. `apps/web/src/main.ts` was the only path either side edited twice over, and the carry proof in `logs/carry-proof-ca9a482ae.txt` records the merged file at 8767 lines out of an 8665-line base with 89 added by this branch and 12 by main, losing nothing from either. The next lag, #2577, is 3 documentation
-paths with 0 product paths, which is why no seventh run is owed for it. The six run records, the artifacts' own evidence JSON and
+paths with 0 product paths, which is why no seventh run is owed for it. The next two arrivals were not
+documentation: #2578 added `apps/web/e2e/witness-boot.test.mjs` beside a screenshot-directory fix in three
+`apps/web/e2e/wbs-*.mjs` harnesses, and #2579 replaced the module gate's legacy bridge with `MODULE_UNLISTED`
+in `src/construction_pm/privilege_gates.py` - the module whose `ENGINEERING_PATH_PREFIXES` opens with
+`/api/projects/`, the namespace every scenario below this dialog requests through. So the carry `3794e0253`
+brought 10 paths, 6 of them product, with 0 paths edited on both sides, and run 50475285425 re-took the
+verdict there: `verdict=GREEN status=passed scenarios=20 pass=20 fail=0 gitHead=3794e0253
+testedCodeSha=3794e0253` with `VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=3794e0253` and
+`WITNESS_ACCEPTABLE`, the artifact again naming no `apiFailures`, `consoleErrors` or `exceptions`.
+`logs/carry-proof-3794e0253.txt` holds that carry's three measurements. The seven run records, the artifacts'
+ own evidence JSON and
 the harness logs are in `docs/workspace/evidence/sc36-copy-baselines-dialog-2026-12-19/`; screenshots stay in the
-Actions artifacts rather than in the repository. The four green artifacts are four different blobs
-(`df7610464`, `3baa1fec7`, `6e4897581`, `fbf98cb18b`), each naming its own `gitHead`, so no two runs are one measurement quoted twice. The fifth and sixth harness logs are both exactly 5721 B, because those two runs
-differ only in the port the preview was given, so that separation rests on their digests (`33906dfdd`, `059ae36a4`) and not on their sizes.
+Actions artifacts rather than in the repository. The five green artifacts are five different blobs
+(`df7610464`, `3baa1fec7`, `6e4897581`, `fbf98cb18b`, `1703be78d`), each naming its own `gitHead`, so no two runs are one measurement quoted twice. All five green harness logs are exactly 5721 B, not just the last two:
+a green run's log differs from the next only in the sha it names and the port the preview was given, so their
+separation rests on five digests (`a91476927`, `e527060c0`, `33906dfdd`, `059ae36a4`, `fd2b68703`) and never on
+their sizes. The earlier run-6 wording named only the fifth and sixth because the seventh had not been copied
+in yet; re-measuring the folder found the third and fourth the same size, which is why size is not quoted as
+evidence of separateness anywhere in this row.
 
 **Instruments.** This unit's landing instruments were checked before they were trusted with a merge, and two defects
 found their way out of that. `scripts/land-sc36.py` had been carried forward from SC-35's lander and still spoke in
