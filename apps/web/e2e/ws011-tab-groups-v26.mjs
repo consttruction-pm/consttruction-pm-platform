@@ -124,14 +124,26 @@ const planeProbe = `(() => {
    * workspace-view.ts:915), and a serialised shorthand is not guaranteed on a node whose style came from an
    * HTML attribute, so a single-instrument reading can report nothing while the box is plainly sized. Asking
    * both and naming the one that answered keeps the share claims in scenario 09 meaningful either way.
+   *
+   * The digit class is spelled [0-9] rather than with a backslash-d on purpose. This body travels to
+   * page.evaluate as the text of an untagged template literal, where a backslash before d collapses to the
+   * letter d: the regex reaches the page missing its class, never matches a percentage, and every share
+   * silently parses to the fallback. That is what made runs 50516869359 and 50518559550 report a pair of zero
+   * shares on bands whose boxes were plainly 450 and 277 pixels, and the instrument selftest at boot now
+   * refuses to let a broken parser certify anything.
    */
+  const percentOf = (text) => Number.parseFloat(String(text).match(/([0-9.]+)%/)?.[1] ?? "NaN");
   const sizeRead = (node) => {
-    const percent = (text) => Number.parseFloat(String(text).match(/([\d.]+)%/)?.[1] ?? "NaN");
     const shorthand = node.style?.flex ?? "";
-    const fromShorthand = percent(shorthand);
+    const fromShorthand = percentOf(shorthand);
     if (Number.isFinite(fromShorthand)) return { flex: shorthand, share: fromShorthand, flexSource: "shorthand" };
     const basis = node.style?.flexBasis ?? "";
-    return { flex: basis, share: percent(basis), flexSource: Number.isFinite(percent(basis)) ? "longhand" : "none" };
+    const fromBasis = percentOf(basis);
+    return {
+      flex: basis,
+      share: Number.isFinite(fromBasis) ? fromBasis : 0,
+      flexSource: Number.isFinite(fromBasis) ? "longhand" : "none",
+    };
   };
   const workspace = document.querySelector(".cp-workspace");
   const host = document.querySelector(".cp-tabgroup-host");
@@ -194,7 +206,9 @@ const planeProbe = `(() => {
         marked: bar.hasAttribute("data-ws011-marked"),
         rect: box,
         hitBar: hit ? hit === bar || hit.closest("[data-tabgroup-split]") === bar : false,
-        hitAt: hit ? hit.tagName + "." + String(hit.className || "").trim().split(/\s+/)[0] : null,
+        // No backslash here either, for the reason in percentOf above: a whitespace class would reach the page
+        // as the letter s, and hitAt would name the wrong token of a class list that legitimately holds none.
+        hitAt: hit ? hit.tagName + "." + String(hit.className || "").trim().split(" ")[0] : null,
       };
     }),
     panes,
@@ -423,6 +437,30 @@ async function main() {
     await sleep(400);
     await loginAs(page, "Project administrator");
     await setLanguage(page, "en");
+    // The instrument proves itself before it is allowed to certify the product. Every share in this walk comes
+    // out of a percentage parser that lives inside a template literal handed to page.evaluate, and a template
+    // eats one backslash before the regex ever sees it, which turns a digit class into a letter and a reading
+    // into a silent zero. So the parser runs here against a string the product really writes and against a node
+    // the engine really sizes, and the walk stops with the reason instead of reporting a zero pair on a band
+    // that is plainly 450 pixels tall. Which spelling the engine serialises is recorded either way.
+    const selfCheck = await page.evaluate(`(() => {
+      const percentOf = (text) => Number.parseFloat(String(text).match(/([0-9.]+)%/)?.[1] ?? "NaN");
+      const div = document.createElement("div");
+      div.style.flex = "0 1 45.50%";
+      return {
+        parserFromString: percentOf("0 1 61.94%"),
+        parserOnNothing: String(percentOf("")),
+        cssomShorthandText: div.style.flex,
+        cssomBasisText: div.style.flexBasis,
+        parserFromShorthand: percentOf(div.style.flex),
+        parserFromBasis: percentOf(div.style.flexBasis),
+      };
+    })()`);
+    assert(selfCheck.parserFromString === 61.94,
+      `the walk's own percentage parser reads ${JSON.stringify(selfCheck)}; no share claim in this report can be trusted`);
+    assert(Number.isFinite(selfCheck.parserFromShorthand) || Number.isFinite(selfCheck.parserFromBasis),
+      `neither flex spelling carries a percentage on a node the engine just sized: ${JSON.stringify(selfCheck)}`);
+    report.instrument = selfCheck;
 
     await scenario("01", "the workspace starts untiled, with the shell's own window strip", async () => {
       const state = await page.evaluate(planeProbe);
