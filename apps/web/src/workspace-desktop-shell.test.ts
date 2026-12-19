@@ -22,6 +22,8 @@ import {
   type DesktopShellState,
 } from "./workspace-desktop-shell.js";
 import { DEFAULT_PRESENTATION, type WorkspacePresentation } from "./workspace-presentation.js";
+// WS-010: the View menu is the shipped theme picker, so it is tested against the registry it must mirror.
+import { WORKSPACE_THEME_IDS, type WorkspaceTheme } from "./workspace-theme.js";
 import { workspaceIcon } from "./workspace-icons.js";
 import { WORKSPACE_TOOLBAR_GROUPS, type WorkspaceToolbarGroup } from "./workspace-toolbars.js";
 // TOOLS-003: the Tools rows come from the dictionary read, so the shell test feeds served rows.
@@ -2483,4 +2485,70 @@ test("a render with no menu open does not invent one", () => {
   renderDesktopShell(fixture.host, { ...shellState(), externalApplications: DICTIONARY_ROWS }, fixture.handlers);
   assert.equal(fixture.expanded(), "false", "a carry with nothing to carry stays closed");
   assert.equal(fixture.popupHidden(), true, "the popup is not shown by the carry");
+});
+
+/**
+ * WS-010: the theme registry and the View menu are one seam.
+ *
+ * `workspace-theme.ts` owns the six CUBI skins, `styles.css` owns their token blocks, and this
+ * catalogue is the only surface a user has to switch between them. A row lost here is a skin the
+ * contrast tests still measure but nobody can reach, and two rows checked at once would make the
+ * `aria-checked` state main.ts paints in `setTheme` disagree with what the menu shows.
+ */
+const themeState = (theme?: WorkspaceTheme): DesktopShellState =>
+  ({ ...shellState({}, "en", DEFAULT_PRESENTATION_FOR_TEST), theme });
+
+const themeRows = (theme?: WorkspaceTheme): DesktopMenuItem[] =>
+  getDesktopMenus(themeState(theme)).find((menu) => menu.id === "view")!
+    .items.filter((item) => item.id.startsWith("view.theme-"));
+
+test("the View menu offers exactly the registry's six skins and checks exactly one", () => {
+  assert.deepEqual(themeRows("modern").map((item) => item.id),
+    WORKSPACE_THEME_IDS.map((skin) => `view.theme-${skin}`),
+    "the picker must offer the registry's skins in registry order, no more and no fewer");
+  for (const skin of WORKSPACE_THEME_IDS) {
+    const rows = themeRows(skin);
+    assert.deepEqual(rows.map((item) => item.command), rows.map((item) => item.id),
+      `${skin}: a theme row must fire its own command, not another skin's`);
+    assert.deepEqual(rows.filter((item) => item.checked).map((item) => item.id), [`view.theme-${skin}`],
+      `${skin}: exactly one theme row may read as the active skin`);
+    for (const row of rows) {
+      assert.ok(row.label.en.trim().length > 0 && row.label.fa.trim().length > 0,
+        `${row.id} needs both a printed English and a Persian name`);
+      assert.equal(row.accessKey, undefined,
+        "Help's Using Hot Keys letters no theme row, so the alphabet stays with the documented commands");
+      assert.equal(row.disabledReason, undefined,
+        `${row.id} switches to a palette that ships and is measured, so it cannot be offered dead`);
+    }
+  }
+  // An unbooted preference is the default skin, not an empty radio group.
+  assert.deepEqual(themeRows(undefined).filter((item) => item.checked).map((item) => item.id),
+    ["view.theme-classic"], "a state that never set a theme must read as CUBI Classic");
+});
+
+test("the rendered View popup marks the active skin and leaves the other five unmarked", () => {
+  for (const skin of WORKSPACE_THEME_IDS) {
+    const host = {
+      innerHTML: "",
+      addEventListener: () => {},
+      querySelectorAll: () => [],
+      querySelector: () => null,
+      contains: () => true,
+    };
+    renderDesktopShell(host as unknown as HTMLElement, themeState(skin), {
+      onWindowOpen: () => {},
+      onWindowClose: () => {},
+      onCommand: () => {},
+    });
+    const tags = [...host.innerHTML.matchAll(/<button[^>]*data-desktop-item="view\.theme-[a-z]+"[^>]*>/g)]
+      .map((match) => match[0]);
+    assert.equal(tags.length, WORKSPACE_THEME_IDS.length,
+      `${skin}: all six theme rows must be in the rendered popup for a click to land on`);
+    const marked = tags.filter((tag) => tag.includes('aria-checked="true"'));
+    assert.equal(marked.length, 1, `${skin}: exactly one rendered row may carry aria-checked`);
+    assert.ok(marked[0].includes(`data-desktop-item="view.theme-${skin}"`),
+      `${skin}: the marked row must be the active skin, got ${marked[0].slice(0, 120)}`);
+    // main.ts's setTheme loop and the stylesheet both key off this class.
+    assert.ok(marked[0].includes(" is-checked"), `${skin}: the active row must also carry the class`);
+  }
 });

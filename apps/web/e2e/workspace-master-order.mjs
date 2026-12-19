@@ -150,13 +150,26 @@ async function setLanguage(page, locale) {
 }
 
 async function setTheme(page, theme) {
-  await page.setSelect("[data-workspace-theme]", theme);
+  // The six CUBI skins are picked from View, not from a status-bar select: the menu rows are the
+  // shipped picker (apps/web/src/workspace-desktop-shell.ts, "view.theme-*"), and main.ts keeps
+  // their aria-checked in step with the painted document element.
+  const expanded = await page.evaluate(
+    `document.querySelector('[data-desktop-menu="view"]')?.getAttribute("aria-expanded")`,
+  );
+  if (expanded !== "true") await page.click('[data-desktop-menu="view"]');
+  await page.waitForSelector(`[data-desktop-item="view.theme-${theme}"]`, `${theme} theme row`);
+  await page.click(`[data-desktop-item="view.theme-${theme}"]`);
   await page.waitFor(
     `document.documentElement.getAttribute("data-cubi-theme") === "${theme}"`,
     `${theme} theme applied`,
   );
   await sleep(350);
 }
+
+/** The View menu row the shell marks as the active skin, or null when none is marked. */
+const ACTIVE_THEME_ROW =
+  `document.querySelector("[data-desktop-item^='view.theme-'][aria-checked='true']")?.getAttribute("data-desktop-item") ?? null`;
+const THEME_ROW_COUNT = `document.querySelectorAll("[data-desktop-item^='view.theme-']").length`;
 
 async function ensureDetailsVisible(page) {
   const pressed = await page.evaluate(
@@ -372,15 +385,15 @@ async function main() {
         bars: document.querySelectorAll("#cp-gantt .cp-gantt-bar").length,
         detailsTabs: document.querySelectorAll("#cp-details [role=tab]").length,
         languageOptions: document.querySelectorAll(".cp-app-status [data-workspace-language] option").length,
-        themeOptions: document.querySelectorAll("[data-workspace-theme] option").length,
-        themeValue: document.querySelector("[data-workspace-theme]")?.value ?? null,
+        themeRows: ${THEME_ROW_COUNT},
+        themeChecked: ${ACTIVE_THEME_ROW},
       })`,
     );
     assert(modernRows.rows > 0 && modernRows.bars > 0, "modern skin must keep real rows and bars");
     assert(modernRows.detailsTabs >= 10, "modern skin must keep the details tabs");
     assert(modernRows.languageOptions === 9, `language selector must offer nine locales, got ${modernRows.languageOptions}`);
-    assert(modernRows.themeValue === "modern", "theme selector must reflect the modern skin");
-    assert(modernRows.themeOptions === 6, "theme selector must expose all six CUBI skins");
+    assert(modernRows.themeChecked === "view.theme-modern", "the View menu must mark the modern row active");
+    assert(modernRows.themeRows === 6, "the View menu must expose all six CUBI skins");
 
     const classicFingerprint = JSON.stringify({
       titlebar: classicChrome.titlebar,
@@ -405,12 +418,12 @@ async function main() {
         "rows: document.querySelectorAll('#cp-activity-grid tbody tr').length," +
         "bars: document.querySelectorAll('#cp-gantt .cp-gantt-bar').length," +
         "detailsTabs: document.querySelectorAll('#cp-details [role=tab]').length," +
-        "themeValue: document.querySelector('[data-workspace-theme]')?.value ?? null," +
+        "themeChecked: document.querySelector(\"[data-desktop-item^='view.theme-'][aria-checked='true']\")?.getAttribute(\"data-desktop-item\") ?? null," +
         "colorScheme: document.documentElement.getAttribute('data-cubi-color-scheme')" +
       "})");
       assert(liveData.rows > 0 && liveData.bars > 0, theme + " must preserve activity rows and Gantt bars");
       assert(liveData.detailsTabs >= 10, theme + " must preserve the Details tab surface");
-      assert(liveData.themeValue === theme, theme + " selector must reflect the active palette");
+      assert(liveData.themeChecked === "view.theme-" + theme, theme + " menu row must be the marked one");
       assert(
         liveData.colorScheme === (theme === "graphite" || theme === "midnight" ? "dark" : "light"),
         theme + " must declare the matching native color scheme",
@@ -464,13 +477,18 @@ async function main() {
     await sleep(1000);
     const modernAfterReload = await page.evaluate(`({
       theme: document.documentElement.getAttribute("data-cubi-theme"),
-      select: document.querySelector("[data-workspace-theme]")?.value ?? null,
+      checked: ${ACTIVE_THEME_ROW},
+      stored: localStorage.getItem("cubi:workspace-theme"),
       rows: document.querySelectorAll("#cp-activity-grid tbody tr").length,
     })`);
     assert(modernAfterReload.theme === "modern", "modern theme must survive reload");
-    assert(modernAfterReload.select === "modern", "theme selector must show modern after reload");
+    assert(modernAfterReload.stored === "modern", "the skin must persist through the CUBI preference key");
+    assert(modernAfterReload.checked === "view.theme-modern", "the View menu must still mark modern after reload");
     assert(modernAfterReload.rows > 0, "reloaded modern workspace must render rows");
-    record("theme selection persists per user across reload");
+    record("theme selection persists per user across reload", {
+      stored: modernAfterReload.stored,
+      checked: modernAfterReload.checked,
+    });
 
     await setTheme(page, "classic");
     const backToClassic = await page.evaluate(chromeSnapshot);
@@ -485,18 +503,17 @@ async function main() {
     // Phase 6 — nine launch languages, with real translations and RTL Arabic.
     // ---------------------------------------------------------------------
     const localeChecks = [
-      { locale: "ru", fileMenu: "Рабочая область", theme: "Тема рабочей области" },
-      { locale: "fr", fileMenu: "Espace de travail", theme: "Thème de l'espace de travail" },
-      { locale: "ja", fileMenu: "ワークスペース", theme: "ワークスペースのテーマ" },
-      { locale: "ko", fileMenu: "작업 공간", theme: "작업 영역 테마" },
-      { locale: "ar", fileMenu: "مساحة العمل", theme: "سمة بيئة العمل" },
+      { locale: "ru", fileMenu: "Рабочая область" },
+      { locale: "fr", fileMenu: "Espace de travail" },
+      { locale: "ja", fileMenu: "ワークスペース" },
+      { locale: "ko", fileMenu: "작업 공간" },
+      { locale: "ar", fileMenu: "مساحة العمل" },
     ];
-    for (const { locale, fileMenu, theme } of localeChecks) {
+    for (const { locale, fileMenu } of localeChecks) {
       await setLanguage(page, locale);
       const surface = await page.evaluate(`(() => {
         const file = document.querySelector('[data-desktop-menu="workspace"]');
         const details = document.querySelector("[data-details-toggle]");
-        const themeSelect = document.querySelector("[data-workspace-theme]");
         const languageSelect = document.querySelector("[data-workspace-language]");
         const header = document.querySelector('#cp-activity-grid thead th[data-column-id="activity_name"] .cp-p6-column-label') ??
           document.querySelector("#cp-activity-grid thead th .cp-p6-column-label");
@@ -506,8 +523,11 @@ async function main() {
           file: file ? file.textContent.trim() : null,
           view: document.querySelector('[data-desktop-menu="view"]')?.textContent.trim() ?? null,
           details: details ? details.getAttribute("aria-label") : null,
-          theme: themeSelect ? themeSelect.getAttribute("aria-label") : null,
-          themeValue: themeSelect?.value ?? null,
+          // The skin picker is the View menu, and its row labels come from the catalogue's
+          // en/fa pair, so the check here is the seam (six rows, one marked), not a letter.
+          themeRows: ${THEME_ROW_COUNT},
+          themeChecked: ${ACTIVE_THEME_ROW},
+          themeCheckedLabel: document.querySelector("[data-desktop-item^='view.theme-'][aria-checked='true']")?.textContent.trim() ?? null,
           language: languageSelect?.value ?? null,
           header: header ? header.textContent.trim() : null,
           toggleLabel: document.querySelector('[data-desktop-menu="view"]')?.textContent.trim() ?? null,
@@ -515,12 +535,16 @@ async function main() {
       })()`);
       assert(surface.lang === locale, `${locale} document lang ${surface.lang}`);
       assert(surface.file === fileMenu, `${locale} Workspace menu must read ${fileMenu}, got ${surface.file}`);
-      assert(surface.theme === theme, `${locale} theme aria must read ${theme}, got ${surface.theme}`);
+      assert(surface.themeRows === 6, `${locale} View menu must keep all six CUBI skins, got ${surface.themeRows}`);
+      assert(surface.themeChecked === "view.theme-classic", `${locale} must still mark Classic while nothing else was picked, got ${surface.themeChecked}`);
       assert(surface.language === locale, `${locale} selector value ${surface.language}`);
       assert(surface.details && surface.details !== "Hide Details", `${locale} Details tooltip must be translated`);
       assert(surface.header && surface.header !== "Activity Name", `${locale} column header must be translated`);
       assert(surface.dir === (locale === "ar" ? "rtl" : "ltr"), `${locale} direction ${surface.dir}`);
-      assert(surface.themeValue === "classic", `${locale} theme selection must stay classic`);
+      assert(
+        surface.themeCheckedLabel === "CUBI Classic — Version 26 Reference",
+        `${locale} must label the marked skin from the catalogue fallback, got ${surface.themeCheckedLabel}`,
+      );
       if (locale === "ru" || locale === "ar") {
         await page.cdp.send("Emulation.setDeviceMetricsOverride", {
           width: 1440,

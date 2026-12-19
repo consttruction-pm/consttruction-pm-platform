@@ -1,0 +1,5 @@
+WS-010 splice-execution proof, rerun 2026-12-19 on head 80a8c914f
+spliced expressions: {"ACTIVE":"document.querySelector(\"[data-desktop-item^='view.theme-'][aria-checked='true']\")?.getAttribute(\"data-desktop-item\") ?? null","COUNT":"document.querySelectorAll(\"[data-desktop-item^='view.theme-']\").length","LABEL":"document.querySelector(\"[data-desktop-item^='view.theme-'][aria-checked='true']\")?.textContent.trim() ?? null"}
+evaluated shape: {"themeChecked":"view.theme-classic","themeRows":6,"themeCheckedLabel":"CUBI Classic — Version 26 Reference"}
+PASS: 4/4 spliced page expressions parse, return the asserted shape, and go red when the rows are gone
+exit=0
