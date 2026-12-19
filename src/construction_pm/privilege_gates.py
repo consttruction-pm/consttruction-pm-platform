@@ -613,6 +613,24 @@ GATE_RULES: tuple[_Rule, ...] = (
         "project.add_edit_activities_except_relationships",
         "POST|PUT|PATCH|DELETE /api/projects/<id>/p6/top-down-estimation[/…]",
     ),
+    # PCT-001: Tools > Approvals > Status Updates names no box of its own. Ch.11 says only "If
+    # they have the appropriate OBS privileges, reviewers can process those updates in P6
+    # Professional" (G57535-02 Ch.11), and the one action that writes project data is Approve --
+    # "Applies the data from the selected status updates to the associated activities" (Status
+    # Updates dialog, printed "Page 168 of 187"). That is the same writing "Add/Edit Activities
+    # Except Relationships" governs for activity rows, and it is the box TOOLS-006 read for the
+    # estimation apply (G57535-02 Ch.11, printed "Page 29 of 31"), so the window answers to it
+    # whole: Hold, Remove Hold, Reject and Override are taken from the same selected cards in the
+    # same dialog, and a reviewer who could approve but not hold would be unable to use the
+    # dialog as documented. Discussion posts and Send Email are the same card's review trail. The
+    # window's reads (cards, project list, details) stay on the ordinary project read, as Ch.11
+    # gates the processing rather than the browsing.
+    _rule(
+        "status-update",
+        WRITE_METHODS,
+        "project.add_edit_activities_except_relationships",
+        "POST|PUT|PATCH|DELETE /api/projects/<id>/p6/status-update[/…]",
+    ),
 )
 
 

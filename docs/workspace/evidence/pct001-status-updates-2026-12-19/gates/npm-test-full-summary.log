@@ -1,0 +1,53 @@
+full npm test on the merged tree — head ba4eb3e7f at start, cd434b763 at close (log: %TEMP%/pct001/merged/npm-test-full.log, 2800 lines)
+script: tsc -p tsconfig.test.json && tsx --test src/*.test.ts && node --test preview-server.test.mjs && node --test e2e/harness-selectors.test.mjs && node --test e2e/witness-control.test.mjs && node --test e2e/ram-instrument.test.mjs && node --test e2e/nav-flyout.test.mjs
+kept here: the six per-block counters, the failures line and the exit marker; the ✔ lines stay in the temp log
+
+2681:ℹ tests 2654
+2682:ℹ suites 11
+2683:ℹ pass 2654
+2684:ℹ fail 0
+2685:ℹ cancelled 0
+2686:ℹ skipped 0
+2687:ℹ todo 0
+2688:ℹ duration_ms 388200.2092
+2705:ℹ tests 16
+2706:ℹ suites 0
+2707:ℹ pass 16
+2708:ℹ fail 0
+2709:ℹ cancelled 0
+2710:ℹ skipped 0
+2711:ℹ todo 0
+2712:ℹ duration_ms 5404.1432
+2726:ℹ tests 13
+2727:ℹ suites 0
+2728:ℹ pass 13
+2729:ℹ fail 0
+2730:ℹ cancelled 0
+2731:ℹ skipped 0
+2732:ℹ todo 0
+2733:ℹ duration_ms 11897.3628
+2752:ℹ tests 18
+2753:ℹ suites 0
+2754:ℹ pass 18
+2755:ℹ fail 0
+2756:ℹ cancelled 0
+2757:ℹ skipped 0
+2758:ℹ todo 0
+2759:ℹ duration_ms 3978.3603
+2766:ℹ tests 3
+2767:ℹ suites 0
+2768:ℹ pass 3
+2769:ℹ fail 0
+2770:ℹ cancelled 0
+2771:ℹ skipped 0
+2772:ℹ todo 0
+2773:ℹ duration_ms 448369.7572
+2792:ℹ tests 14
+2793:ℹ suites 0
+2794:ℹ pass 14
+2795:ℹ fail 0
+2796:ℹ cancelled 0
+2797:ℹ skipped 0
+2798:ℹ todo 0
+2799:ℹ duration_ms 1316.8761
+2800:npm_test_exit=0

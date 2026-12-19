@@ -1,0 +1,59 @@
+.......F.s...................................F.......................... [ 33%]
+..................................ss.......................F............ [ 66%]
+...s.......F.....F................................ss.........s......s... [ 99%]
+..                                                                       [100%]
+================================== FAILURES ===================================
+E   AssertionError: assert ['ai-action-i...egister', ...] == ['ai-action-i...egister', ...]
+      
+      Left contains one more item: 'status-update-register'
+      Use -v to get more diff
+C:\Users\SAAM FF\Documents\GitHub\cubi-util002c\tests\test_migrations_ai_action_idempotency.py:221: AssertionError: assert ['ai-action-i...egister', ...] == ['ai-action-i...egister', ...]
+E   assert [61, 62, 63, 64, 65, 66] == [61, 62, 63, 64, 65]
+      
+      Left contains one more item: 66
+      Use -v to get more diff
+C:\Users\SAAM FF\Documents\GitHub\cubi-util002c\tests\test_migrations_change_claim_register.py:187: assert [61, 62, 63, 64, 65, 66] == [61, 62, 63, 64, 65]
+E   assert [60, 61, 62, 63, 64, 65, ...] == [60, 61, 62, 63, 64, 65]
+      
+      Left contains one more item: 66
+      Use -v to get more diff
+C:\Users\SAAM FF\Documents\GitHub\cubi-util002c\tests\test_migrations_field_operation_register.py:181: assert [60, 61, 62, 63, 64, 65, ...] == [60, 61, 62, 63, 64, 65]
+E   assert [62, 63, 64, 65, 66] == [62, 63, 64, 65]
+      
+      Left contains one more item: 66
+      Use -v to get more diff
+C:\Users\SAAM FF\Documents\GitHub\cubi-util002c\tests\test_migrations_procurement_register.py:191: assert [62, 63, 64, 65, 66] == [62, 63, 64, 65]
+E   assert [63, 64, 65, 66] == [63, 64, 65]
+      
+      Left contains one more item: 66
+      Use -v to get more diff
+C:\Users\SAAM FF\Documents\GitHub\cubi-util002c\tests\test_migrations_project_checker_register.py:215: assert [63, 64, 65, 66] == [63, 64, 65]
+============================== warnings summary ===============================
+tests\scheduling\test_p0n_postgres_adapter.py:40
+  C:\Users\SAAM FF\Documents\GitHub\cubi-util002c\tests\scheduling\test_p0n_postgres_adapter.py:40: PytestUnknownMarkWarning: Unknown pytest.mark.postgres - is this a typo?  You can register custom marks to avoid this warning - for details, see https://docs.pytest.org/en/stable/how-to/mark.html
+    pytestmark = pytest.mark.postgres
+
+tests\test_p6_activity_step_postgres.py:16
+  C:\Users\SAAM FF\Documents\GitHub\cubi-util002c\tests\test_p6_activity_step_postgres.py:16: PytestUnknownMarkWarning: Unknown pytest.mark.postgres - is this a typo?  You can register custom marks to avoid this warning - for details, see https://docs.pytest.org/en/stable/how-to/mark.html
+    pytestmark = pytest.mark.postgres
+
+tests\test_p6_code_assignment_postgres.py:14
+  C:\Users\SAAM FF\Documents\GitHub\cubi-util002c\tests\test_p6_code_assignment_postgres.py:14: PytestUnknownMarkWarning: Unknown pytest.mark.postgres - is this a typo?  You can register custom marks to avoid this warning - for details, see https://docs.pytest.org/en/stable/how-to/mark.html
+    pytestmark = pytest.mark.postgres
+
+tests\test_p6_layout_definition_postgres.py:17
+  C:\Users\SAAM FF\Documents\GitHub\cubi-util002c\tests\test_p6_layout_definition_postgres.py:17: PytestUnknownMarkWarning: Unknown pytest.mark.postgres - is this a typo?  You can register custom marks to avoid this warning - for details, see https://docs.pytest.org/en/stable/how-to/mark.html
+    pytestmark = pytest.mark.postgres
+
+tests\test_scheduling_job_postgres.py:25
+  C:\Users\SAAM FF\Documents\GitHub\cubi-util002c\tests\test_scheduling_job_postgres.py:25: PytestUnknownMarkWarning: Unknown pytest.mark.postgres - is this a typo?  You can register custom marks to avoid this warning - for details, see https://docs.pytest.org/en/stable/how-to/mark.html
+    pytestmark = pytest.mark.postgres
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+FAILED tests/test_migrations_ai_action_idempotency.py::test_a_database_recorded_through_step_51_applies_the_steps_after_it
+FAILED tests/test_migrations_change_claim_register.py::test_a_database_recorded_through_step_60_applies_the_register_once
+FAILED tests/test_migrations_field_operation_register.py::test_a_database_recorded_through_step_59_applies_the_register_once
+FAILED tests/test_migrations_procurement_register.py::test_a_database_recorded_through_step_61_applies_the_register_once
+FAILED tests/test_migrations_project_checker_register.py::test_a_database_recorded_through_step_62_applies_the_register_once
+5 failed, 205 passed, 48 skipped, 10106 deselected, 5 warnings in 44.79s

@@ -39,6 +39,12 @@ const outPrefix = "wbs-002-status-milestones";
 const outDir = join(artifactsDir, "wbs-status-milestones-v26");
 mkdirSync(outDir, { recursive: true });
 mkdirSync(evidenceDir, { recursive: true });
+// CB-54: the line CB-50's outDir re-point quietly removed. capture() writes
+// join(artifactsDir, `${outPrefix}/<name>.png`) because that is the path the register cites, and
+// preview-e2e.mjs:2412-2423 creates nothing on its own - run 50447520244 died in scenario 01 with
+// ENOENT on artifacts/wbs-002-status-milestones/01-wbs-general-status.png. The register's path stays; the directory is
+// created again. Nothing here changes where the JSON evidence lands, which stays in outDir.
+mkdirSync(join(artifactsDir, outPrefix), { recursive: true });
 
 const PROJECT = "preview-rps-01";
 const WBS_ID = "WBS-RPS-CIVIL";

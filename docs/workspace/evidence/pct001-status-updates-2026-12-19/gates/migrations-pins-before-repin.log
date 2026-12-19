@@ -1,0 +1,199 @@
+..F...FF.sF....F.F....F.....................FF....F...F................. [ 33%]
+......F...........................ss......................FF...F...F.... [ 66%]
+.F.s..F...FF....FF..FF..........................F.ss......FF.s...FF.s... [ 99%]
+F.                                                                       [100%]
+================================== FAILURES ===================================
+E   assert [32, 33, 34, 35, 36, 37, ...] == [32, 33, 34, 35, 36, 37, ...]
+      
+      Left contains one more item: 66
+      Use -v to get more diff
+C:\Users\SAAM FF\Documents\GitHub\cubi-util002c\tests\test_migrations_admin_categories.py:142: assert [32, 33, 34, 35, 36, 37, ...] == [32, 33, 34, 35, 36, 37, ...]
+E   AssertionError: assert 'status-update-register' == 'top-down-estimation-register'
+      
+      - top-down-estimation-register
+      + status-update-register
+C:\Users\SAAM FF\Documents\GitHub\cubi-util002c\tests\test_migrations_ai_action_idempotency.py:178: AssertionError: assert 'status-update-register' == 'top-down-estimation-register'
+E   assert [52, 53, 54, 55, 56, 57, ...] == [52, 53, 54, 55, 56, 57, ...]
+      
+      Left contains one more item: 66
+      Use -v to get more diff
+C:\Users\SAAM FF\Documents\GitHub\cubi-util002c\tests\test_migrations_ai_action_idempotency.py:204: assert [52, 53, 54, 55, 56, 57, ...] == [52, 53, 54, 55, 56, 57, ...]
+E   AssertionError: assert ['summary-bas...egister', ...] == ['summary-bas...egister', ...]
+      
+      Left contains one more item: 'status-update-register'
+      Use -v to get more diff
+C:\Users\SAAM FF\Documents\GitHub\cubi-util002c\tests\test_migrations_baseline_current_source.py:131: AssertionError: assert ['summary-bas...egister', ...] == ['summary-bas...egister', ...]
+E   assert [58, 59, 60, 61, 62, 63, ...] == [58, 59, 60, 61, 62, 63, ...]
+      
+      Left contains one more item: 66
+      Use -v to get more diff
+C:\Users\SAAM FF\Documents\GitHub\cubi-util002c\tests\test_migrations_baseline_current_source.py:223: assert [58, 59, 60, 61, 62, 63, ...] == [58, 59, 60, 61, 62, 63, ...]
+E   AssertionError: assert ['baseline-cu...egister', ...] == ['baseline-cu...egister', ...]
+      
+      Left contains one more item: 'status-update-register'
+      Use -v to get more diff
+C:\Users\SAAM FF\Documents\GitHub\cubi-util002c\tests\test_migrations_baseline_current_source.py:255: AssertionError: assert ['baseline-cu...egister', ...] == ['baseline-cu...egister', ...]
+E   assert [46, 47, 48, 49, 50, 51, ...] == [46, 47, 48, 49, 50, 51, ...]
+      
+      Left contains one more item: 66
+      Use -v to get more diff
+C:\Users\SAAM FF\Documents\GitHub\cubi-util002c\tests\test_migrations_baseline_registers.py:131: assert [46, 47, 48, 49, 50, 51, ...] == [46, 47, 48, 49, 50, 51, ...]
+E   AssertionError: assert 66 == (61 + 4)
+     +  where 66 = MigrationStep(version=66, name='status-update-register', revision=1, run=<function _initialize_status_update_register at 0x000001F91C5702C0>).version
+C:\Users\SAAM FF\Documents\GitHub\cubi-util002c\tests\test_migrations_change_claim_register.py:168: AssertionError: assert 66 == (61 + 4)
+E   assert [61, 62, 63, 64, 65, 66] == [61, 62, 63, 64, 65]
+      
+      Left contains one more item: 66
+      Use -v to get more diff
+C:\Users\SAAM FF\Documents\GitHub\cubi-util002c\tests\test_migrations_change_claim_register.py:187: assert [61, 62, 63, 64, 65, 66] == [61, 62, 63, 64, 65]
+E   assert [54, 55, 56, 57, 58, 59, ...] == [54, 55, 56, 57, 58, 59, ...]
+      
+      Left contains one more item: 66
+      Use -v to get more diff
+C:\Users\SAAM FF\Documents\GitHub\cubi-util002c\tests\test_migrations_coaching_sessions.py:195: assert [54, 55, 56, 57, 58, 59, ...] == [54, 55, 56, 57, 58, 59, ...]
+E   assert [36, 37, 38, 39, 40, 41, ...] == [36, 37, 38, 39, 40, 41, ...]
+      
+      Left contains one more item: 66
+      Use -v to get more diff
+C:\Users\SAAM FF\Documents\GitHub\cubi-util002c\tests\test_migrations_consent_notices.py:85: assert [36, 37, 38, 39, 40, 41, ...] == [36, 37, 38, 39, 40, 41, ...]
+E   AssertionError: assert 66 == 65
+     +  where 66 = MigrationStep(version=66, name='status-update-register', revision=1, run=<function _initialize_status_update_register at 0x000001F91C5702C0>).version
+C:\Users\SAAM FF\Documents\GitHub\cubi-util002c\tests\test_migrations_drift_settlement.py:161: AssertionError: assert 66 == 65
+E   AssertionError: assert 'status-update-register' == 'top-down-estimation-register'
+      
+      - top-down-estimation-register
+      + status-update-register
+C:\Users\SAAM FF\Documents\GitHub\cubi-util002c\tests\test_migrations_field_operation_register.py:161: AssertionError: assert 'status-update-register' == 'top-down-estimation-register'
+E   assert [60, 61, 62, 63, 64, 65, ...] == [60, 61, 62, 63, 64, 65]
+      
+      Left contains one more item: 66
+      Use -v to get more diff
+C:\Users\SAAM FF\Documents\GitHub\cubi-util002c\tests\test_migrations_field_operation_register.py:181: assert [60, 61, 62, 63, 64, 65, ...] == [60, 61, 62, 63, 64, 65]
+E   assert [35, 36, 37, 38, 39, 40, ...] == [35, 36, 37, 38, 39, 40, ...]
+      
+      Left contains one more item: 66
+      Use -v to get more diff
+C:\Users\SAAM FF\Documents\GitHub\cubi-util002c\tests\test_migrations_financial_periods.py:125: assert [35, 36, 37, 38, 39, 40, ...] == [35, 36, 37, 38, 39, 40, ...]
+E   assert [48, 49, 50, 51, 52, 53, ...] == [48, 49, 50, 51, 52, 53, ...]
+      
+      Left contains one more item: 66
+      Use -v to get more diff
+C:\Users\SAAM FF\Documents\GitHub\cubi-util002c\tests\test_migrations_global_change_registers.py:144: assert [48, 49, 50, 51, 52, 53, ...] == [48, 49, 50, 51, 52, 53, ...]
+E   assert [47, 48, 49, 50, 51, 52, ...] == [47, 48, 49, 50, 51, 52, ...]
+      
+      Left contains one more item: 66
+      Use -v to get more diff
+C:\Users\SAAM FF\Documents\GitHub\cubi-util002c\tests\test_migrations_identity_account_columns.py:229: assert [47, 48, 49, 50, 51, 52, ...] == [47, 48, 49, 50, 51, 52, ...]
+E   assert [49, 50, 51, 52, 53, 54, ...] == [49, 50, 51, 52, 53, 54, ...]
+      
+      Left contains one more item: 66
+      Use -v to get more diff
+C:\Users\SAAM FF\Documents\GitHub\cubi-util002c\tests\test_migrations_oauth_authorization.py:152: assert [49, 50, 51, 52, 53, 54, ...] == [49, 50, 51, 52, 53, 54, ...]
+E   AssertionError: assert 66 == (62 + 3)
+     +  where 66 = MigrationStep(version=66, name='status-update-register', revision=1, run=<function _initialize_status_update_register at 0x000001F91C5702C0>).version
+C:\Users\SAAM FF\Documents\GitHub\cubi-util002c\tests\test_migrations_procurement_register.py:170: AssertionError: assert 66 == (62 + 3)
+E   assert [62, 63, 64, 65, 66] == [62, 63, 64, 65]
+      
+      Left contains one more item: 66
+      Use -v to get more diff
+C:\Users\SAAM FF\Documents\GitHub\cubi-util002c\tests\test_migrations_procurement_register.py:191: assert [62, 63, 64, 65, 66] == [62, 63, 64, 65]
+E   AssertionError: assert 66 == (63 + 2)
+     +  where 66 = MigrationStep(version=66, name='status-update-register', revision=1, run=<function _initialize_status_update_register at 0x000001F91C5702C0>).version
+C:\Users\SAAM FF\Documents\GitHub\cubi-util002c\tests\test_migrations_project_checker_register.py:193: AssertionError: assert 66 == (63 + 2)
+E   assert [63, 64, 65, 66] == [63, 64, 65]
+      
+      Left contains one more item: 66
+      Use -v to get more diff
+C:\Users\SAAM FF\Documents\GitHub\cubi-util002c\tests\test_migrations_project_checker_register.py:215: assert [63, 64, 65, 66] == [63, 64, 65]
+E   AssertionError: assert 66 == 65
+     +  where 66 = len((MigrationStep(version=1, name='identity', revision=1, run=<function _initialize_identity at 0x000001F91C4AF7E0>), Mig...=6, name='engineering-masters', revision=1, run=<function _initialize_engineering_masters at 0x000001F91C509760>), ...))
+C:\Users\SAAM FF\Documents\GitHub\cubi-util002c\tests\test_migrations_report_organizations.py:60: AssertionError: assert 66 == 65
+E   assert [43, 44, 45, 46, 47, 48, ...] == [43, 44, 45, 46, 47, 48, ...]
+      
+      Left contains one more item: 66
+      Use -v to get more diff
+C:\Users\SAAM FF\Documents\GitHub\cubi-util002c\tests\test_migrations_report_organizations.py:80: assert [43, 44, 45, 46, 47, 48, ...] == [43, 44, 45, 46, 47, 48, ...]
+E   assert [55, 56, 57, 58, 59, 60, ...] == [55, 56, 57, 58, 59, 60, ...]
+      
+      Left contains one more item: 66
+      Use -v to get more diff
+C:\Users\SAAM FF\Documents\GitHub\cubi-util002c\tests\test_migrations_summarize_store.py:249: assert [55, 56, 57, 58, 59, 60, ...] == [55, 56, 57, 58, 59, 60, ...]
+E   AssertionError: assert ['field-opera...egister', ...] == ['field-opera...ion-register']
+      
+      Left contains one more item: 'status-update-register'
+      Use -v to get more diff
+C:\Users\SAAM FF\Documents\GitHub\cubi-util002c\tests\test_migrations_summary_baseline_register.py:257: AssertionError: assert ['field-opera...egister', ...] == ['field-opera...ion-register']
+E   assert [59, 60, 61, 62, 63, 64, ...] == [59, 60, 61, 62, 63, 64, ...]
+      
+      Left contains one more item: 66
+      Use -v to get more diff
+C:\Users\SAAM FF\Documents\GitHub\cubi-util002c\tests\test_migrations_summary_baseline_register.py:276: assert [59, 60, 61, 62, 63, 64, ...] == [59, 60, 61, 62, 63, 64, ...]
+E   AssertionError: assert ['baseline-cu...egister', ...] == ['baseline-cu...egister', ...]
+      
+      Left contains one more item: 'status-update-register'
+      Use -v to get more diff
+C:\Users\SAAM FF\Documents\GitHub\cubi-util002c\tests\test_migrations_summary_register.py:176: AssertionError: assert ['baseline-cu...egister', ...] == ['baseline-cu...egister', ...]
+E   assert [57, 58, 59, 60, 61, 62, ...] == [57, 58, 59, 60, 61, 62, ...]
+      
+      Left contains one more item: 66
+      Use -v to get more diff
+C:\Users\SAAM FF\Documents\GitHub\cubi-util002c\tests\test_migrations_summary_register.py:205: assert [57, 58, 59, 60, 61, 62, ...] == [57, 58, 59, 60, 61, 62, ...]
+E   assert [49, 50, 51, 52, 53, 54, ...] == [49, 50, 51, 52, 53, 54, ...]
+      
+      Left contains one more item: 66
+      Use -v to get more diff
+C:\Users\SAAM FF\Documents\GitHub\cubi-util002c\tests\test_migrations_tracking_registers.py:205: assert [49, 50, 51, 52, 53, 54, ...] == [49, 50, 51, 52, 53, 54, ...]
+============================== warnings summary ===============================
+tests\scheduling\test_p0n_postgres_adapter.py:40
+  C:\Users\SAAM FF\Documents\GitHub\cubi-util002c\tests\scheduling\test_p0n_postgres_adapter.py:40: PytestUnknownMarkWarning: Unknown pytest.mark.postgres - is this a typo?  You can register custom marks to avoid this warning - for details, see https://docs.pytest.org/en/stable/how-to/mark.html
+    pytestmark = pytest.mark.postgres
+
+tests\test_p6_activity_step_postgres.py:16
+  C:\Users\SAAM FF\Documents\GitHub\cubi-util002c\tests\test_p6_activity_step_postgres.py:16: PytestUnknownMarkWarning: Unknown pytest.mark.postgres - is this a typo?  You can register custom marks to avoid this warning - for details, see https://docs.pytest.org/en/stable/how-to/mark.html
+    pytestmark = pytest.mark.postgres
+
+tests\test_p6_code_assignment_postgres.py:14
+  C:\Users\SAAM FF\Documents\GitHub\cubi-util002c\tests\test_p6_code_assignment_postgres.py:14: PytestUnknownMarkWarning: Unknown pytest.mark.postgres - is this a typo?  You can register custom marks to avoid this warning - for details, see https://docs.pytest.org/en/stable/how-to/mark.html
+    pytestmark = pytest.mark.postgres
+
+tests\test_p6_layout_definition_postgres.py:17
+  C:\Users\SAAM FF\Documents\GitHub\cubi-util002c\tests\test_p6_layout_definition_postgres.py:17: PytestUnknownMarkWarning: Unknown pytest.mark.postgres - is this a typo?  You can register custom marks to avoid this warning - for details, see https://docs.pytest.org/en/stable/how-to/mark.html
+    pytestmark = pytest.mark.postgres
+
+tests\test_scheduling_job_postgres.py:25
+  C:\Users\SAAM FF\Documents\GitHub\cubi-util002c\tests\test_scheduling_job_postgres.py:25: PytestUnknownMarkWarning: Unknown pytest.mark.postgres - is this a typo?  You can register custom marks to avoid this warning - for details, see https://docs.pytest.org/en/stable/how-to/mark.html
+    pytestmark = pytest.mark.postgres
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+FAILED tests/test_migrations_admin_categories.py::test_a_database_recorded_up_to_step_31_applies_the_pending_steps
+FAILED tests/test_migrations_ai_action_idempotency.py::test_the_step_is_registered_at_the_tail_of_a_contiguous_registry
+FAILED tests/test_migrations_ai_action_idempotency.py::test_a_database_recorded_through_step_51_applies_the_steps_after_it
+FAILED tests/test_migrations_baseline_current_source.py::test_the_step_holds_its_slot_in_a_contiguous_registry
+FAILED tests/test_migrations_baseline_current_source.py::test_a_database_recorded_through_the_summary_register_applies_the_widening_and_what_follows
+FAILED tests/test_migrations_baseline_current_source.py::test_the_steps_after_the_summary_register_are_named
+FAILED tests/test_migrations_baseline_registers.py::test_a_database_recorded_through_the_gateway_step_applies_the_registers
+FAILED tests/test_migrations_change_claim_register.py::test_the_step_holds_the_tail_of_a_contiguous_registry
+FAILED tests/test_migrations_change_claim_register.py::test_a_database_recorded_through_step_60_applies_the_register_once
+FAILED tests/test_migrations_coaching_sessions.py::test_a_database_recorded_through_step_53_applies_the_coaching_step_and_what_follows
+FAILED tests/test_migrations_consent_notices.py::test_a_database_recorded_through_the_financial_period_step_applies_consent
+FAILED tests/test_migrations_drift_settlement.py::test_the_register_holds_its_slot_behind_the_top_down_estimation_head
+FAILED tests/test_migrations_field_operation_register.py::test_the_step_holds_its_slot_behind_the_change_claim_register
+FAILED tests/test_migrations_field_operation_register.py::test_a_database_recorded_through_step_59_applies_the_register_once
+FAILED tests/test_migrations_financial_periods.py::test_a_database_recorded_through_the_currencies_step_applies_the_registers
+FAILED tests/test_migrations_global_change_registers.py::test_a_database_recorded_through_the_identity_step_applies_the_registers
+FAILED tests/test_migrations_identity_account_columns.py::test_a_database_recorded_through_the_baseline_step_applies_the_columns
+FAILED tests/test_migrations_oauth_authorization.py::test_a_database_recorded_through_the_global_change_step_applies_the_grants
+FAILED tests/test_migrations_procurement_register.py::test_the_step_holds_the_tail_of_a_contiguous_registry
+FAILED tests/test_migrations_procurement_register.py::test_a_database_recorded_through_step_61_applies_the_register_once
+FAILED tests/test_migrations_project_checker_register.py::test_the_step_holds_its_slot_behind_the_drift_settlement_register
+FAILED tests/test_migrations_project_checker_register.py::test_a_database_recorded_through_step_62_applies_the_register_once
+FAILED tests/test_migrations_report_organizations.py::test_the_step_is_registered_once_as_the_current_version
+FAILED tests/test_migrations_report_organizations.py::test_a_database_recorded_through_step_42_applies_the_new_registers
+FAILED tests/test_migrations_summarize_store.py::test_a_database_recorded_through_the_previous_step_applies_the_store_registers_first
+FAILED tests/test_migrations_summary_baseline_register.py::test_the_step_holds_the_tail_of_a_contiguous_registry
+FAILED tests/test_migrations_summary_baseline_register.py::test_a_database_recorded_through_the_widening_applies_only_this_register
+FAILED tests/test_migrations_summary_register.py::test_the_step_is_registered_at_the_tail_of_a_contiguous_registry
+FAILED tests/test_migrations_summary_register.py::test_a_database_recorded_through_the_periods_cell_applies_the_register
+FAILED tests/test_migrations_tracking_registers.py::test_a_database_recorded_through_the_global_change_step_applies_both_registers
+30 failed, 180 passed, 48 skipped, 10106 deselected, 5 warnings in 57.67s

@@ -224,6 +224,12 @@ const MENU_ITEM_ICONS: Readonly<Record<string, WorkspaceIconName>> = {
   "tools.auto-reorg": "holdOrder",
   "tools.monitor-thresholds": "thresholds",
   "tools.issue-navigation": "issues",
+  // Tools ▸ Approvals is the fly-out Ch.2's command table prints (pages.txt:3830) and Ch.11 opens
+  // with "Choose Tools, Approvals, Status Updates."; the parent carries the check glyph because the
+  // fly-out's whole purpose is to approve, and its Status Updates row carries the progress glyph
+  // because every card in it proposes a progress value for an activity.
+  "tools.approvals": "check",
+  "tools.approvals.status-updates": "progress",
   "tools.forms": "forms",
   "tools.search": "find",
   "tools.preferences": "settings",

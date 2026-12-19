@@ -21,6 +21,11 @@ apps/web/e2e/artifacts/
 .qa-tmp/
 .qa-*.mjs
 .qa-chrome-*/
+# Witness scratch kept out of the repository: captured wire dumps and dump/emit scripts,
+# one-off probe scripts, and the landing proofs gh leaves behind after a merge.
+apps/web/e2e-tmp/
+e2e-tmp/
+.land*.json
 
 # Test/coverage caches
 .coverage
