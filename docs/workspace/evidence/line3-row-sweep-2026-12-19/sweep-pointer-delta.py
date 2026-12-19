@@ -7,7 +7,10 @@ this file asserts the delta the prose relies on:
   * requirement_rows unchanged at 105 (no section 1 row was added or removed);
   * the histogram moved by exactly the two intended statuses (REF-001 MISSING -> WIRED_READ,
     TRK-003 MISSING -> WIRED_WRITE) and nothing else;
-  * every hex token the sweep wrote into a status cell of the six target rows resolves on main;
+  * every hex token the sweep wrote into a status cell of the six target rows resolves on main, and the
+    census prints exactly one such line per pointer the six shipped cell files write - the expectation
+    is derived from those files with the census's own token pattern and prefix-merge rule, because a
+    hand-pinned count went stale the moment the WS-011 repair named the measured main head;
   * all_negated stays True, i.e. the word VERIFIED appears in the table only behind a negation;
   * not_in_vocabulary stays none, i.e. no cell leads with a word section 1 does not define;
   * section_2.1_rows_at_ref grew by exactly six.
@@ -21,6 +24,7 @@ Usage: py -3 sweep-pointer-delta.py [main-transcript] [head-transcript]
 Exit 0 only when every claim holds.
 """
 import io
+import os
 import re
 import sys
 
@@ -29,6 +33,41 @@ sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="repla
 main_f = sys.argv[1] if len(sys.argv) > 1 else "sweep-pointer-main.txt"
 head_f = sys.argv[2] if len(sys.argv) > 2 else "sweep-pointer-head.txt"
 TARGETS = ("REF-001", "REF-002", "TOOLS-007", "TRK-003", "WS-011", "PUB-001")
+# The six cell files this sweep shipped, keyed by the section 1 row each one rewrote. Their hex tokens are
+# the expectation for the census's per-row pointer lines, so the count follows the prose instead of a
+# number somebody had to remember to bump - the literal 8 went stale the moment the WS-011 repair named
+# the measured main head inside its own status cell.
+CELL_FILES = {"REF-001": "sweep-cell-ref001.txt", "REF-002": "sweep-cell-ref002.txt",
+              "TOOLS-007": "sweep-cell-tools007.txt", "TRK-003": "sweep-cell-trk003.txt",
+              "WS-011": "sweep-cell-ws011.txt", "PUB-001": "sweep-cell-pub001.txt"}
+# The same pattern and the same prefix-merge rule as ledger-rowpointer-reach.py, so "expected" means what
+# that census counts rather than what a looser scanner would find.
+HEX = re.compile(r"\b(?=[0-9a-f]{7,40}\b)(?=[0-9a-f]*[a-f])[0-9a-f]{7,40}\b")
+DATED = "1a18a26e"
+
+
+def merge_prefix(tokens):
+    groups = []
+    for x in sorted(set(tokens), key=len):
+        if not any(g.startswith(x) or x.startswith(g) for g in groups):
+            groups.append(x)
+    return groups
+
+
+def cell_tokens(rid, drop=()):
+    """The distinct commit pointers one shipped cell file writes, after prefix-merging its own shas."""
+    text = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), CELL_FILES[rid]),
+                encoding="utf-8").read()
+    return [g for g in merge_prefix(HEX.findall(text)) if g not in drop]
+
+
+def pred_pointers(expect, got):
+    return expect == got and expect > 0
+
+
+def pred_dated(rows_, rids):
+    seen = [re.match(r"^\s+(\S+)\s", l).group(1) for l in rows_]
+    return sorted(seen) == sorted(rids) and all("on main" in l for l in rows_)
 
 
 def read(path):
@@ -94,12 +133,16 @@ claim(pred_hist(ha, hb),
 
 # 3. every pointer the sweep wrote resolves on main.
 rows = [l for l in b if re.match(r"^\s+(?:%s)\s" % "|".join(TARGETS), l)]
-claim(len(rows) == 8, "eight pointer lines across the six target rows", "got %d" % len(rows))
+expect = sum(len(cell_tokens(r)) for r in TARGETS)
+claim(pred_pointers(expect, len(rows)),
+      "one census pointer line per token the six shipped cells write",
+      "cells=%d census=%d" % (expect, len(rows)))
 bad = [l.strip() for l in rows if "on main" not in l]
 claim(not bad, "no target row holds an unreachable pointer", "; ".join(bad[:3]))
-sweep = [l for l in rows if "1a18a26e" in l]
-claim(len(sweep) == 6 and all("on main" in l for l in sweep),
-      "the six sweep-dated pointers name the measured main head and resolve on main", "%d of six" % len(sweep))
+sweep = [l for l in rows if DATED in l]
+claim(pred_dated(sweep, TARGETS),
+      "the six sweep-dated pointers name the measured main head and resolve on main",
+      "%d of six, rows %s" % (len(sweep), ",".join(sorted({re.match(r"^\s+(\S+)\s", l).group(1) for l in sweep}))))
 
 # 4. VERIFIED is still only ever behind a negation.
 na, nb = grab(a, "all_negated"), grab(b, "all_negated")
@@ -124,8 +167,13 @@ mutants = (
      pred_hist(ha, dict(hb, MISSING=ha.get("MISSING", 0) - 1)), False),
     ("all_negated flipped to False", pred_neg("False"), False),
     ("only five dated rows inserted", pred_rows_added(sa, sa + 5), False),
+    ("one cell-written token missing from the census", pred_pointers(expect - 1, len(rows)), False),
+    ("a census that prints nothing for the target rows", pred_pointers(0, 0), False),
+    ("the WS-011 row no longer carries the dated pointer",
+     pred_dated([l for l in sweep if "WS-011" not in l], TARGETS), False),
     ("control: the unmutated readings still satisfy every predicate",
-     pred_rows(ra, rb) and pred_hist(ha, hb) and pred_neg(nb) and pred_rows_added(sa, sb), True),
+     pred_rows(ra, rb) and pred_hist(ha, hb) and pred_neg(nb) and pred_rows_added(sa, sb)
+     and pred_pointers(expect, len(rows)) and pred_dated(sweep, TARGETS), True),
 )
 for label, verdict, want in mutants:
     claim(verdict == want,
