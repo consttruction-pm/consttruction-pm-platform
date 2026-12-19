@@ -23,7 +23,7 @@ import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { Page, launchChrome, waitForHttp, artifactsDir, gitHead } from "./preview-e2e.mjs";
-import { ensurePreview, stampWitnessReport } from "./witness-boot.mjs";
+import { attributeWitnessNoise, ensurePreview, stampWitnessReport } from "./witness-boot.mjs";
 
 let baseUrl = process.env.CUBI_PREVIEW_URL || "";
 let witness = null;
@@ -64,6 +64,11 @@ const exceptions = [];
 const consoleErrors = [];
 const apiFailures = [];
 const writes = [];
+// Scenario 03 asks the product to reject a paste into a descendant, and the shared mutation reporter logs that
+// refusal. The claim is made only where the notice is asserted, and it is consumed against an entry captured
+// while scenario 03 was the active one, so any other console error stays unexplained (CB-52).
+const consoleClaims = [];
+let activeScenario = null;
 let copiedRootId = "";
 
 function log(message) {
@@ -89,6 +94,7 @@ function check(id, name, condition, detail = {}) {
 async function scenario(id, name, body) {
   log(`\n[${id}] ${name}`);
   const started = Date.now();
+  activeScenario = id;
   try {
     const details = (await body()) ?? {};
     scenarios.push({ id, name, status: "pass", at: new Date().toISOString(), durationMs: Date.now() - started, details });
@@ -96,6 +102,9 @@ async function scenario(id, name, body) {
   } catch (error) {
     scenarios.push({ id, name, status: "fail", at: new Date().toISOString(), durationMs: Date.now() - started, error: String(error?.message ?? error) });
     throw error;
+  } finally {
+    // Nothing captured after this point can be attributed to this scenario.
+    activeScenario = null;
   }
 }
 
@@ -263,12 +272,18 @@ async function main() {
   });
   page.cdp.on("Runtime.consoleAPICalled", (params) => {
     if (params.type !== "error") return;
-    consoleErrors.push((params.args ?? []).map((arg) => arg.value ?? arg.description ?? arg.type).join(" "));
+    // The scenario id is part of the record: attribution needs to know which walk step was running, and a
+    // reviewer reading the artifact sees the same pairing the gate used.
+    consoleErrors.push({
+      text: (params.args ?? []).map((arg) => arg.value ?? arg.description ?? arg.type).join(" "),
+      scenario: activeScenario,
+      at: new Date().toISOString(),
+    });
   });
   page.cdp.on("Network.responseReceived", (params) => {
     const url = params.response?.url ?? "";
     if (url.includes("/api/") && params.response.status >= 500) {
-      apiFailures.push({ status: params.response.status, url });
+      apiFailures.push({ status: params.response.status, url, scenario: activeScenario });
     }
   });
   page.cdp.on("Network.requestWillBeSent", (params) => {
@@ -456,12 +471,22 @@ async function main() {
       const notice = await page.evaluate(
         `document.querySelector('#cp-project-wbs [data-wbs-error]')?.textContent?.trim() ?? ""`,
       );
+      const cycleStated = notice.includes("WBS_HIERARCHY_CYCLE");
       check(
         "wbs3-cycle-notice",
         "the window states the hierarchy-cycle rejection",
-        notice.includes("WBS_HIERARCHY_CYCLE"),
+        cycleStated,
         notice,
       );
+      // Claimed only on the strength of the assertion above: if the window stops stating the refusal the check
+      // goes red, and the reporter's console line is then an unexplained error rather than an excused one.
+      if (cycleStated) {
+        consoleClaims.push({
+          scenario: activeScenario,
+          token: "WBS_HIERARCHY_CYCLE",
+          reason: "wbs3-cycle-notice asserts the hierarchy-cycle refusal Help documents",
+        });
+      }
       await capture(page, "04-wbs-cycle-rejected");
       return { notice };
     });
@@ -654,6 +679,14 @@ async function main() {
     if (witness) await witness.stop();
     summary.finishedAt = new Date().toISOString();
     summary.status = summary.error || checks.some((entry) => !entry.ok) ? "failed" : "passed";
+    // Scenario 03 asserts the product's hierarchy-cycle refusal, and that refusal reaches the reporter's
+    // console on purpose. Attribution consumes such an entry against the assertion that provoked it and leaves
+    // `consoleErrors` holding only the unexplained ones; the untouched capture and the pairing are published
+    // beside it. This runs before the stamp so the gate reads the judged array, not the raw one.
+    summary.noiseClaims = { consoleErrors: consoleClaims };
+    summary.noiseAttribution = {
+      consoleErrors: attributeWitnessNoise(summary, "consoleErrors", consoleClaims),
+    };
     // Stamped before either serialisation, so the register's copy and the gate's copy are the same bytes.
     stampWitnessReport(summary, scenarios);
     writeFileSync(join(evidenceDir, "contract.json"), `${JSON.stringify(summary, null, 2)}\n`);
@@ -663,6 +696,11 @@ async function main() {
   }
 
   const failed = checks.filter((entry) => !entry.ok);
+  const noise = summary.noiseAttribution?.consoleErrors;
+  log(
+    `\nconsole noise: captured ${noise ? noise.claimed + noise.unclaimed : 0}, ` +
+      `attributed to an asserted refusal ${noise?.claimed ?? 0}, unexplained ${noise?.unclaimed ?? 0}`,
+  );
   log(`\n${checks.length - failed.length} of ${checks.length} WBS-003 checks passed`);
   if (failed.length || summary.error) {
     process.exitCode = 1;
