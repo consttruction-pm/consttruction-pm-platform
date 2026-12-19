@@ -32,14 +32,15 @@ removed.
 
 Local memory sits below the `FLOOR_GB = 2.66` gate this unit's browser leg needs, so the page verdict was taken on
 `.github/workflows/line5-browser-witness.yml`, dispatched from `main` with the `sha` input pinned to the tested commit
-and judged by `docs/qa/tools/v26-help-parity-audit/ci-witness-verdict.mjs --expect=<sha>`. Three runs; the two red ones
-are kept because each found something real.
+and judged by `docs/qa/tools/v26-help-parity-audit/ci-witness-verdict.mjs --expect=<sha>`. Four runs; the two red ones
+are kept because each found something real, and the last re-takes the verdict on the merged tree.
 
 | file | run | tested sha | verdict |
 | --- | --- | --- | --- |
 | `ci-witness-run-50427903836.txt` + `witness-evidence-f06c496e1-red.json` + `logs/harness-50427903836.log` | 50427903836 | `f06c496e1` | RED — 9/10, S8b died on a harness `SyntaxError` (URL interpolation); S1–S8 green proved the fork harmless to existing steps |
 | `ci-witness-run-50428624846.txt` + `witness-evidence-ba8f72faa-red.json` + `logs/harness-50428624846.log` | 50428624846 | `ba8f72faa` | RED — 9/10, S8b reached the dialog and read an empty read-only sentence, behind which was the nested-hidden-`<dialog>` product defect fixed in `a052a4506` |
 | `ci-witness-run-50429795348-green.txt` + `witness-evidence-a052a4506-green.json` + `logs/harness-50429795348.log` | 50429795348 | `a052a4506` | **GREEN** — `verdict=GREEN status=passed scenarios=20 pass=20 fail=0 gitHead=a052a4506 testedCodeSha=a052a4506`, `VERDICT ok artifacts=1 red=0 fixtures_skipped=0`, `WITNESS_ACCEPTABLE`, `apiFailures=0 consoleErrors=0 exceptions=0 skipped=0` |
+| `ci-witness-run-50431670523-green.txt` + `witness-evidence-51c077e4e-green.json` + `logs/harness-50431670523.log` | 50431670523 | `51c077e4e` | **GREEN** — the same 20/20 verdict re-taken on the merged tree (which carries Line 3's #2564 product paths), so the accepted page witness names the commit that lands; `VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=51c077e4e`, `WITNESS_ACCEPTABLE` |
 
 The `.json` files are the artifacts' own evidence records, copied unmodified. Screenshots stay in the Actions artifacts
 (`projects-scenario-e2e.mjs-witness-ci-<run id>`) rather than in the repository.

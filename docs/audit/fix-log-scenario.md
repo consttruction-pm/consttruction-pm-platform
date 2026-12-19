@@ -2766,7 +2766,11 @@ class cannot return: the suite asserts exactly one `<dialog>` in the rendered ma
 `innerDialogs`, the computed display and the bounding boxes of the dialog and its first row. Run 50429795348
 (`a052a4506`) is the accepted witness: `verdict=GREEN status=passed scenarios=20 pass=20 fail=0
 gitHead=a052a4506 testedCodeSha=a052a4506`, `VERDICT ok artifacts=1 red=0 fixtures_skipped=0`, `WITNESS_ACCEPTABLE`,
-with `apiFailures=0 consoleErrors=0 exceptions=0 skipped=0`. The three run records, the artifacts' own evidence JSON and
+with `apiFailures=0 consoleErrors=0 exceptions=0 skipped=0`. Run 50431670523 re-took that verdict on the merged head,
+which carries the other line's product paths, and reads `verdict=GREEN status=passed scenarios=20 pass=20 fail=0
+gitHead=51c077e4e testedCodeSha=51c077e4e` with `VERDICT ok artifacts=1 red=0 fixtures_skipped=0` and
+`WITNESS_ACCEPTABLE`, so the accepted page witness names the tree that lands rather than the one that predates the
+carry. The four run records, the artifacts' own evidence JSON and
 the harness logs are in `docs/workspace/evidence/sc36-copy-baselines-dialog-2026-12-19/`; screenshots stay in the
 Actions artifacts rather than in the repository.
 

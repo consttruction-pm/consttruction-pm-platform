@@ -1,0 +1,37 @@
+SC-36 browser witness — run 50431670523 (GREEN, the accepted page witness on the merged head)
+https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/50431670523
+dispatched from main (the workflow is dispatch-only by GitHub's rule); the sha input pinned the tested commit
+to 51c077e4e0eacc0b2d9e42a8fa216407193c53d9, PR #2565's head after Line 3's #2564 was carried into it. The
+runner built the bundle, booted the full-stack preview, and drove a real Chromium with the unchanged
+apps/web/e2e/projects-scenario-e2e.mjs.
+
+why a fourth run when 50429795348 was already green: 51c077e4e is the tree this unit merges into main, and
+it carries another line's product paths (`src/construction_pm/http/drift_settlement_routes.py`,
+`src/construction_pm/http/production_composition.py`, a migration, and their tests). The earlier verdict
+names a052a4506, which predates that carry. This run makes the page verdict speak about the tree that lands.
+
+gate lines, verbatim from the run log:
+  WITNESS_QUEUED count=1
+  harness_exit=0
+  FILE projects-scenario-e2e/projects-scenario-evidence.json verdict=GREEN status=passed scenarios=20 pass=20 fail=0 gitHead=51c077e4e testedCodeSha=51c077e4e capturedAt=2026-12-19T02:58:39.414Z
+  VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=51c077e4e
+  WITNESS_ACCEPTABLE
+
+scenario verdicts in the artifact (20):
+  S1 pass, S2 pass, S2b pass, S3 pass, S4 pass, S4b pass, S5 pass, S5b pass, S8 pass, S8b pass, S9 pass, S10 pass, S11 pass, S12 pass, S13 pass, S14 pass, S15 pass, S6 pass, S7 pass, S16 pass
+
+the dialog leg, in the browser
+  [S8b] the Copy Baselines dialog lists the source's baselines and OK copies the marked one - PASS, with the
+  read-first comparison against the route's own answer, one dialog hook and no nested dialog, the marker
+  disabled and agreeing with the PROJECT slot, the counter bound to the same read's max_copy, Cancel leaving
+  the register and its notice untouched, and OK with one mark creating a reflection whose baseline list holds
+  exactly that baseline. The harness's own summary line:
+  `status passed pass 20 nonpass 0 skipped 0 exceptions 0 consoleErrors 0 apiFailures 0 expected 2 dirty 0`.
+
+kept here: witness-evidence-51c077e4e-green.json and logs/harness-50431670523.log, both copied unmodified. The
+screenshots stay in the Actions artifact projects-scenario-e2e.mjs-witness-ci-50431670523.
+
+what the pushed head adds on top of the witnessed commit: c3506786b and this record touch only
+`tests/test_help_booklet_register.py`, `docs/audit/fix-log-scenario.md` and this evidence folder. No `apps/`
+and no `src/` path moved, so the page verdict above is the page verdict for the tree that lands; the python
+legs were re-run on the pushed head because the unit's register census is what changed there.
