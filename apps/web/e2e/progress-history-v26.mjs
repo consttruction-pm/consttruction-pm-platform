@@ -17,17 +17,21 @@
  * redraw and the 1280x720 Persian right-to-left layout.
  *
  * Usage:
- *   CUBI_PREVIEW_URL=http://127.0.0.1:4193 \
- *   CUBI_TESTED_CODE_SHA=<code commit> \
- *   node e2e/progress-history-v26.mjs
+ *   CUBI_TESTED_CODE_SHA=<code commit> node e2e/progress-history-v26.mjs
+ *
+ *   Boots its own full-stack preview through e2e/witness-boot.mjs (construction_pm.preview on a free
+ *   port, its own temp database) and stops it as the first thing the finally does, because the CI
+ *   witness job builds and serves nothing itself by design. Set CUBI_PREVIEW_URL to attach to a
+ *   preview you already serve; then nothing is booted and nothing is stopped.
  */
 
 import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { Page, launchChrome, waitForHttp, artifactsDir, gitHead } from "./preview-e2e.mjs";
+import { ensurePreview, stampWitnessReport } from "./witness-boot.mjs";
 
-const baseUrl = process.env.CUBI_PREVIEW_URL || "http://127.0.0.1:4193";
+let baseUrl = process.env.CUBI_PREVIEW_URL || "";
 const evidenceDate = process.env.CUBI_EVIDENCE_DATE || "2026-11-12";
 const testedCodeSha = process.env.CUBI_TESTED_CODE_SHA || gitHead();
 const evidenceCommitSha = process.env.CUBI_EVIDENCE_COMMIT_SHA || null;
@@ -255,6 +259,10 @@ async function fillPeriodActual(page, { period, units, cost, unit, currency, not
 }
 
 async function main() {
+  // CI sets no CUBI_PREVIEW_URL on purpose, so the preview has to come up here or this harness
+  // witnesses nothing at all. When the variable is set, this stays the attach path it always was.
+  const witness = await ensurePreview(baseUrl, log);
+  baseUrl = witness.baseUrl;
   const health = await waitForHttp(`${baseUrl}/preview/health`, 30000);
   if (!(health.status === "ok" || health.status === 200)) throw new Error(`preview health ${health.status}`);
 
@@ -490,6 +498,8 @@ async function main() {
 
     report.cells.push({ viewport: "1366x768", locale: "en", result: "register, history, trend and review" });
   } finally {
+    if (witness) await witness.stop();
+    stampWitnessReport(report, scenarios);
     writeFileSync(join(evidenceDir, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
     writeFileSync(join(outDir, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
     await chrome.stop?.();

@@ -17,16 +17,21 @@
  * shared preview database ends where it started.
  *
  * Usage:
- *   CUBI_PREVIEW_URL=http://127.0.0.1:4199 \
  *   CUBI_TESTED_CODE_SHA=<code commit> node e2e/edit-replace-v26.mjs
+ *
+ *   Boots its own full-stack preview through e2e/witness-boot.mjs (construction_pm.preview on a free
+ *   port, its own temp database) and stops it as the first thing the finally does, because the CI
+ *   witness job builds and serves nothing itself by design. Set CUBI_PREVIEW_URL to attach to a
+ *   preview you already serve; then nothing is booted and nothing is stopped.
  */
 
 import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { Page, launchChrome, waitForHttp, artifactsDir, gitHead } from "./preview-e2e.mjs";
+import { ensurePreview, stampWitnessReport } from "./witness-boot.mjs";
 
-const baseUrl = process.env.CUBI_PREVIEW_URL || "http://127.0.0.1:4199";
+let baseUrl = process.env.CUBI_PREVIEW_URL || "";
 const evidenceDate = process.env.CUBI_EVIDENCE_DATE || "2026-12-10";
 const testedCodeSha = process.env.CUBI_TESTED_CODE_SHA || gitHead();
 const PROJECT = "preview-rps-01";
@@ -305,6 +310,10 @@ function writeReport() {
 }
 
 async function main() {
+  // CI sets no CUBI_PREVIEW_URL on purpose, so the preview has to come up here or this harness
+  // witnesses nothing at all. When the variable is set, this stays the attach path it always was.
+  const witness = await ensurePreview(baseUrl, log);
+  baseUrl = witness.baseUrl;
   const health = await waitForHttp(`${baseUrl}/preview/health`, 30000);
   if (!(health.status === "ok" || health.status === 200)) throw new Error(`preview health ${health.status}`);
 
@@ -463,6 +472,8 @@ async function main() {
     exceptions.push(String(error && error.stack ? error.stack : error));
     process.exitCode = 1;
   } finally {
+    if (witness) await witness.stop();
+    stampWitnessReport(report, scenarios);
     writeReport();
     await chrome.stop();
   }
