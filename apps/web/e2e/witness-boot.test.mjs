@@ -21,8 +21,29 @@ import { fileURLToPath } from "node:url";
 import { ensurePreview, stampWitnessReport, witnessGateStatus } from "./witness-boot.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const read = (name) => readFileSync(join(here, name), "utf8");
+/**
+ * Sources are read with platform line endings normalised to \n.
+ *
+ * Every rule in this file is an anchored line regex (`/^\s*stampWitnessReport\(\w+, scenarios\);$/`) or a line
+ * window taken from split("\n"). A carriage return at the end of a line defeats both: on a CRLF checkout a harness
+ * whose write is stamped is read as unstamped, which is a red the corpus does not have. Git yields CRLF working
+ * files on Windows, so this is the difference between the guard and the checkout, not between two harnesses.
+ */
+const normalise = (text) => text.replace(/\r\n?/g, "\n");
+const read = (name) => normalise(readFileSync(join(here, name), "utf8"));
 
+test("the guard cannot be fooled by the checkout's line endings", () => {
+  // The fixture is the shape being defended against: if it stops carrying a carriage return the assertion
+  // below proves nothing, so say so instead of passing vacuously.
+  const crlf = "  report.failed = 0;\r\n  stampWitnessReport(report, scenarios);\r\n";
+  assert.ok(crlf.includes("\r"), "the fixture no longer has the shape this rule defends against");
+  assert.equal(normalise(crlf).includes("\r"), false, "normalise leaves a carriage return, so the anchored line rules still miss");
+  assert.match(normalise(crlf), /^  stampWitnessReport\(report, scenarios\);$/m, "a stamped write still does not match the ordering rule");
+  // And the reader really uses it: a corpus read must be carriage-free on any platform.
+  for (const name of ["activity-filters-v26.mjs", "witness-boot.mjs"]) {
+    assert.equal(read(name).includes("\r"), false, `read(${JSON.stringify(name)}) returns raw platform line endings`);
+  }
+});
 /**
  * Split a call's arguments at depth-zero commas. `writeFileSync(join(outDir, `${name}.json`), json)` cannot be
  * read with a `[^,]+` pattern: its first argument contains commas of its own, and a guard that only sees
