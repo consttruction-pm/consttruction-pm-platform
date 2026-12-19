@@ -87,7 +87,13 @@ function assert(condition, message) {
 function check(id, name, condition, detail = {}) {
   checks.push({ id, name, ok: Boolean(condition), detail });
   if (condition) log(`  PASS ${id} ${name}`);
-  else log(`  FAIL ${id} ${name} ${JSON.stringify(detail)}`);
+  else {
+    // The stamped verdict reads the scenario list and nothing else, so a check that disagrees with
+    // Help has to appear there; otherwise the artifact says passed over a run that exits red.
+    scenarios.push({ id, name, status: "fail", at: new Date().toISOString(), details: detail,
+      error: `check failed: ${JSON.stringify(detail)}` });
+    log(`  FAIL ${id} ${name} ${JSON.stringify(detail)}`);
+  }
 }
 
 async function scenario(id, title, body) {
@@ -751,6 +757,11 @@ async function main() {
     });
   } catch (error) {
     report.error = String(error?.message ?? error);
+    // The crash has to reach the list the verdict is computed from, or an aborted run writes a
+    // passing artifact: this catch sits in main while the stamp lives in writeReport, which is why
+    // the same-shape rule from batch 8 could not see it.
+    scenarios.push({ id: "wbs-milestone-row-names-aborted", name: "the run reaches its teardown without throwing",
+      status: "fail", at: new Date().toISOString(), error: String(error && error.message ? error.message : error) });
     log(`\nFAILED: ${report.error}`);
   } finally {
     // The preview is this harness's own process and temp database, and CI will not clean them up.

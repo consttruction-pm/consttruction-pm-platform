@@ -312,6 +312,9 @@ async function main() {
   const report = {
     contract: "cubi-documents-v26.v1",
     baseUrl,
+    // Clause 4: the gate attributes an artifact only to a code state it names itself, and it refuses when
+    // gitHead and testedCodeSha disagree.
+    gitHead: gitHead(),
     testedCodeSha,
     evidenceCommitSha,
     evidenceDate,

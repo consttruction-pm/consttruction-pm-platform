@@ -261,8 +261,8 @@ async function main() {
     report.scenarios = scenarios;
     report.passed = scenarios.filter((entry) => entry.status === "pass").length;
     report.failed = scenarios.filter((entry) => entry.status === "fail").length;
-    const json = JSON.stringify(report, null, 2);
     stampWitnessReport(report, scenarios);
+    const json = JSON.stringify(report, null, 2);
     writeFileSync(join(outDir, "activity-filters-v26.json"), json);
     writeFileSync(join(evidenceDir, "activity-filters-v26.json"), json);
   }

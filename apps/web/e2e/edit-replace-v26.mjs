@@ -294,6 +294,9 @@ function writeReport() {
     registerKey: "K037",
     baseUrl,
     project: PROJECT,
+    // Clause 4: the gate attributes an artifact only to a code state it names itself, and it refuses when
+    // gitHead and testedCodeSha disagree.
+    gitHead: gitHead(),
     testedCodeSha,
     generatedAt: new Date().toISOString(),
     scenarios,
@@ -473,6 +476,11 @@ async function main() {
     log(`\nAll ${scenarios.length} edit-replace scenarios passed`);
   } catch (error) {
     exceptions.push(String(error && error.stack ? error.stack : error));
+    // The crash has to reach the list the verdict is computed from, or an aborted run writes a
+    // passing artifact: this catch sits in main while the stamp lives in writeReport, which is why
+    // the same-shape rule from batch 8 could not see it.
+    scenarios.push({ id: "edit-replace-aborted", name: "the run reaches its teardown without throwing",
+      status: "fail", at: new Date().toISOString(), error: String(error && error.message ? error.message : error) });
     process.exitCode = 1;
   } finally {
     if (witness) await witness.stop();

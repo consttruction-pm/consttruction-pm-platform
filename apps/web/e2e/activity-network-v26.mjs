@@ -304,8 +304,8 @@ async function main() {
     report.scheduleWrites = scheduleWrites;
     report.passed = scenarios.filter((entry) => entry.status === "pass").length;
     report.failed = scenarios.filter((entry) => entry.status === "fail").length;
-    const json = JSON.stringify(report, null, 2);
     stampWitnessReport(report, scenarios);
+    const json = JSON.stringify(report, null, 2);
     writeFileSync(join(outDir, `${suiteName}.json`), json);
     writeFileSync(join(evidenceDir, `${suiteName}.json`), json);
   }

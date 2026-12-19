@@ -63,7 +63,13 @@ function assert(condition, message) {
 function check(id, name, condition, detail = {}) {
   checks.push({ id, name, ok: Boolean(condition), detail });
   if (condition) log(`  PASS ${id} ${name}`);
-  else log(`  FAIL ${id} ${name} ${JSON.stringify(detail)}`);
+  else {
+    // The stamped verdict reads the scenario list and nothing else, so a check that disagrees with
+    // Help has to appear there; otherwise the artifact says passed over a run that exits red.
+    scenarios.push({ id, name, status: "fail", at: new Date().toISOString(), details: detail,
+      error: `check failed: ${JSON.stringify(detail)}` });
+    log(`  FAIL ${id} ${name} ${JSON.stringify(detail)}`);
+  }
 }
 
 async function scenario(id, name, body) {

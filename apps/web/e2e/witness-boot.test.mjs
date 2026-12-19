@@ -23,6 +23,33 @@ import { ensurePreview, stampWitnessReport, witnessGateStatus } from "./witness-
 const here = dirname(fileURLToPath(import.meta.url));
 const read = (name) => readFileSync(join(here, name), "utf8");
 
+/**
+ * Split a call's arguments at depth-zero commas. `writeFileSync(join(outDir, `${name}.json`), json)` cannot be
+ * read with a `[^,]+` pattern: its first argument contains commas of its own, and a guard that only sees
+ * `join(outDir` concludes the harness writes nothing. Quotes are respected so a comma inside a file name does
+ * not end an argument either.
+ */
+function splitArgs(text) {
+  const out = [];
+  let depth = 0;
+  let quote = "";
+  let cur = "";
+  for (const ch of text) {
+    if (quote) {
+      cur += ch;
+      if (ch === quote) quote = "";
+      continue;
+    }
+    if (ch === '"' || ch === "'" || ch === "`") { quote = ch; cur += ch; continue; }
+    if ("([{".includes(ch)) depth += 1;
+    if (")]}".includes(ch)) depth -= 1;
+    if (ch === "," && depth === 0) { out.push(cur.trim()); cur = ""; continue; }
+    cur += ch;
+  }
+  if (cur.trim()) out.push(cur.trim());
+  return out;
+}
+
 test("the gate status follows the gate's own rule: anything not pass is a failure", () => {
   assert.equal(witnessGateStatus([]), "no_scenarios");
   assert.equal(witnessGateStatus([{ status: "pass" }, { status: "pass" }]), "passed");
@@ -185,6 +212,37 @@ test("every converted harness keeps its witness edits, in whichever teardown sha
       /(?:writeFileSync|copyFileSync)\([^;\n]*join\(\s*outDir[^;\n]*\.json/,
       `${name}: no JSON reaches apps/web/e2e/artifacts/${name}, so the gate has no artifact to read`,
     );
+    // A write is only stamped if the bytes were taken AFTER the stamp filled the verdict in. Round 7 found the
+    // counter-example in four harnesses: `const json = JSON.stringify(report)` on the line above
+    // `stampWitnessReport(report, scenarios)`, then both writes use `json`. The artifact therefore carries the
+    // scenario array (a shared reference, mutated later) and no `status`, and the gate answers
+    // problems=[status_absent] on a run where every scenario passed. Ordering the stamp before the write, as the
+    // rule above checks, is not enough: the stamp has to precede the serialisation.
+    for (const [i, line] of lines.entries()) {
+      if (!/writeFileSync\(/.test(line) || !/outDir/.test(line) || /^\s*(?:\/\/|\*)/.test(line)) continue;
+      const args = splitArgs((line.match(/writeFileSync\((.*)\)\s*;?\s*$/) || [])[1] ?? "");
+      if (args.length < 2) continue;
+      const payload = args[args.length - 1];
+      let obj = (payload.match(/JSON\.stringify\((\w+)/) || [])[1] ?? null;
+      let produced = obj ? i : -1;
+      if (!obj) {
+        const varName = (payload.match(/^\s*`?\$\{(\w+)/) || payload.match(/^\s*(\w+)/) || [])[1];
+        if (!varName) continue;
+        for (let j = i - 1; j >= 0; j -= 1) {
+          const m = lines[j].match(new RegExp(`^\\s*(?:const|let|var)\\s+${varName}\\s*=.*JSON\\.stringify\\((\\w+)`));
+          if (m) { obj = m[1]; produced = j; break; }
+        }
+      }
+      if (!obj || produced < 0) continue;
+      let stampedAfterBytes = -1;
+      for (let j = produced + 1; j < i; j += 1) {
+        if (new RegExp(`^\\s*stampWitnessReport\\(${obj}, scenarios\\);$`).test(lines[j])) stampedAfterBytes = j;
+      }
+      assert.ok(
+        stampedAfterBytes < 0,
+        `${name}:${i + 1} writes a string taken from ${obj} at line ${produced + 1}, but ${obj} is only stamped at ${stampedAfterBytes + 1} — the bytes on disk carry no verdict`,
+      );
+    }
     // Clause 4 of the witness rule: the gate may only attribute an artifact to a code state if the artifact
     // names that state, and the verdict instrument marks an artifact without testedCodeSha red
     // (cb48-verdict-instrument.mjs:97). layout-trace and projects wrote `gitHead: gitHead()` and nothing else,
@@ -200,6 +258,16 @@ test("every converted harness keeps its witness edits, in whichever teardown sha
       code,
       /(?:^|[{,\s])testedCodeSha\s*[:,]/,
       `${name}: reads the tested sha but does not write it into the artifact the gate judges`,
+    );
+    // The other half of clause 4, and the half six harnesses were still missing in round 7: the instrument
+    // compares the two heads and prints problems=[gitHead_absent; cannot_compare_absent_gitHead] for an artifact
+    // that names only the environment's sha. documents-binary, tracking, edit-find, edit-replace and both
+    // suspend-resume files bound testedCodeSha and never wrote gitHead, so a fully green browser run still
+    // certified nothing.
+    assert.match(
+      code,
+      /(?:^|[\s{,])gitHead\s*:/,
+      `${name}: the artifact names testedCodeSha but not gitHead, so the gate cannot compare the two heads`,
     );
     // Read the teardown from the stop onward rather than from the file's first `finally`: a harness may
     // close a browser in an inner finally, and that one has nothing to do with the witness runtime.
@@ -274,6 +342,49 @@ test("every converted harness keeps its witness edits, in whichever teardown sha
       assert.ok(
         body.some((l) => /scenarios\.push\(|\brecord\(|\bscenario\(/.test(l)),
         `${name}:${catchAt + 1} records ${id}.error but no failing scenario, so an aborted run still stamps passed`,
+      );
+    }
+    // The same failure through the other sink. Nine harnesses do not touch the stamped object in their catch at
+    // all: they push the stack into an `exceptions` array, or set `report.fatal`, and the stamp lives in a
+    // separate writeReport() that reads only the scenario list. Round 7 proved the consequence - edit-replace's
+    // job died mid-run and its artifact still serialised status=passed. So any catch that owns the teardown
+    // (indentation <=4, i.e. not an inner catch allowed to swallow) and records a crash anywhere has to record
+    // it as a scenario too. This is the census walk of cb50-census-catch.mjs turned into a gate.
+    for (const [i, line] of lines.entries()) {
+      const m = line.match(/^(\s*)\} catch \((\w+)\) \{$/);
+      if (!m || m[1].length > 4 || /^\s*(?:\/\/|\*)/.test(line)) continue;
+      let end = lines.length;
+      for (let j = i + 1; j < lines.length; j += 1) {
+        if (new RegExp(`^\\s{0,${m[1].length}}\\}(?: finally \\{|$)`).test(lines[j])) { end = j; break; }
+      }
+      const body = lines.slice(i + 1, end).filter((l) => !/^\s*(?:\/\/|\*)/.test(l)).join("\n");
+      if (!/exceptions\.push\(|errors\.push\(|\bfatal\s*=|\.error\s*=/.test(body)) continue;
+      assert.ok(
+        /scenarios\.push\(|\brecord\(|\bscenario\(/.test(body),
+        `${name}:${i + 1} catch records the crash outside the scenario list, so a run that threw still writes a passed verdict`,
+      );
+    }
+    // A recorder is only trusted if its red observations reach the list the verdict is computed from. Seven
+    // harnesses kept a `check()` that pushed into its own `checks` array, printed FAIL and decided the exit code,
+    // while the scenario list stayed clean — round 7 showed project-register's artifact reading status=passed,
+    // scenarios=9 over a run whose prj1-domain-cells check failed. The predicate is the recorder, not the word:
+    // chart-box and tools005 print FAILURES/FAILED in summary lines and are not recorders, so they are left
+    // alone; a body that pushes into a checks/results array, prints FAIL, and never touches scenarios is it.
+    for (const [i, line] of lines.entries()) {
+      const fn = line.match(/^\s*(?:async )?function (\w+)\(/);
+      if (!fn || /^\s*(?:\/\/|\*)/.test(line)) continue;
+      let depth = 0;
+      const rec = [];
+      for (let j = i; j < lines.length; j += 1) {
+        depth += (lines[j].match(/\{/g) || []).length - (lines[j].match(/\}/g) || []).length;
+        rec.push(lines[j]);
+        if (j > i && depth <= 0) break;
+      }
+      const recCode = rec.filter((l) => !/^\s*(?:\/\/|\*)/.test(l)).join("\n");
+      if (!/(?:checks|results)\.push\(/.test(recCode) || !/FAIL/.test(recCode) || !/\blog\(/.test(recCode)) continue;
+      assert.ok(
+        /scenarios\.push\(/.test(recCode),
+        `${name}:${i + 1} ${fn[1]}() records checks and prints FAIL but pushes no scenario, so the stamp can write passed over a red run`,
       );
     }
   }

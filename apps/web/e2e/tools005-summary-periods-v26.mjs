@@ -1047,6 +1047,11 @@ async function main() {
   } catch (error) {
     report.result = "fail";
     report.fatal = String(error && error.stack ? error.stack : error);
+    // The crash has to reach the list the verdict is computed from, or an aborted run writes a
+    // passing artifact: this catch sits in main while the stamp lives in writeReport, which is why
+    // the same-shape rule from batch 8 could not see it.
+    scenarios.push({ id: "tools005-summary-periods-aborted", name: "the run reaches its teardown without throwing",
+      status: "fail", at: new Date().toISOString(), error: String(error && error.message ? error.message : error) });
     try {
       await page.screenshot("tools005-summary-periods-v26/failure.png");
       copyFileSync(join(artifactsDir, "tools005-summary-periods-v26/failure.png"), join(evidenceDir, "failure.png"));
