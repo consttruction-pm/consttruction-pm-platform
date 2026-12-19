@@ -374,9 +374,14 @@ test("the command contract scan fires on the payload mistake it exists to catch"
  * keeps the class from coming back silently, because nothing else in CI ever parses these files.
  *
  * Only single-expression calls are judged: the scan walks the template literal with `${}` nesting, nested
- * backticks and escapes honoured, and skips an expression it cannot read to the end. `waitFor` is left to its
- * own unit - five sites there pass an un-invoked arrow today, which makes the wait vacuous rather than wrong,
- * and they are listed in the CB-41 close-out instead of being edited from under their owners.
+ * backticks and escapes honoured, and skips an expression it cannot read to the end.
+ *
+ * `page.waitFor` is judged by the same rule and was added here once its six sites were repaired, because the
+ * failure mode there is worse than a wrong read: `Page.waitFor` returns as soon as the evaluated value is
+ * truthy, and a function object is truthy, so every one of those waits returned on its first poll without ever
+ * looking at the page. The keys allow whitespace between the parenthesis and the backtick: the call in
+ * `activity-columns-v26.mjs` breaks its argument onto its own line, which a literal `.evaluate(`-style key
+ * cannot see, and that is how a sixth site survived a census that reported five.
  */
 function readTemplateLiteral(source, at) {
   let out = "";
@@ -403,37 +408,60 @@ function readTemplateLiteral(source, at) {
   return { text: null, end: i };
 }
 
-function uninvokedEvaluateIifes(source) {
+/**
+ * Every page-script entry point that takes a template as its first argument. `whitespace` is allowed between
+ * the parenthesis and the opening backtick because harnesses break long waits across lines.
+ */
+function uninvokedPageScripts(source, method) {
   const found = [];
-  for (const call of [".evaluate(`"]) {
-    let from = 0;
-    while (from < source.length) {
-      const at = source.indexOf(call, from);
-      if (at < 0) break;
-      from = at + call.length;
-      const read = readTemplateLiteral(source, at + call.length);
-      if (read.text === null) continue;
-      from = read.end + 1;
-      const expression = read.text.trim();
-      if (!expression.startsWith("(() =>") && !expression.startsWith("(()=>")) continue;
-      if (expression.endsWith(")()")) continue;
-      found.push({ line: source.slice(0, at + call.length).split("\n").length, expression });
+  const re = new RegExp(`\\.${method}\\(\\s*\``, "g");
+  let hit;
+  while ((hit = re.exec(source))) {
+    const read = readTemplateLiteral(source, hit.index + hit[0].length);
+    if (read.text === null) continue;
+    const expression = read.text.trim();
+    if ((expression.startsWith("(() =>") || expression.startsWith("(()=>")) && !expression.endsWith(")()")) {
+      found.push({ line: source.slice(0, hit.index + hit[0].length).split("\n").length, expression });
     }
+    re.lastIndex = read.end + 1;
   }
   return found;
 }
 
-test("no witness harness asks page.evaluate for an arrow it never calls", () => {
+function uninvokedEvaluateIifes(source) {
+  return uninvokedPageScripts(source, "evaluate");
+}
+
+function uninvokedWaitForIifes(source) {
+  return uninvokedPageScripts(source, "waitFor");
+}
+
+/** The harness files the witness runs; *.test.mjs is skipped because this file carries the bug shape on purpose. */
+function harnessSources() {
   const e2e = join(webRoot, "e2e");
+  return readdirSync(e2e)
+    .filter((name) => name.endsWith(".mjs") && !name.endsWith(".test.mjs"))
+    .sort()
+    .map((name) => [name, readFileSync(join(e2e, name), "utf8").replace(/\r\n/g, "\n")]);
+}
+
+test("no witness harness asks page.evaluate for an arrow it never calls", () => {
   const offenders = [];
-  // *.test.mjs is skipped because this very file carries the bug shape inside string literals on purpose; the
-  // census is over the harnesses the witness runs, and no harness in this directory is a test file.
-  for (const entry of readdirSync(e2e).filter((name) => name.endsWith(".mjs") && !name.endsWith(".test.mjs")).sort()) {
-    offenders.push(...uninvokedEvaluateIifes(readFileSync(join(e2e, entry), "utf8").replace(/\r\n/g, "\n"))
-      .map((hit) => `${entry}:${hit.line}`));
+  for (const [name, source] of harnessSources()) {
+    offenders.push(...uninvokedEvaluateIifes(source).map((hit) => `${name}:${hit.line}`));
   }
   if (offenders.length !== 0) {
     throw new Error(`un-invoked IIFE passed to page.evaluate: ${offenders.join(", ")}`);
+  }
+});
+
+test("no witness harness hands page.waitFor an arrow it never calls", () => {
+  const offenders = [];
+  for (const [name, source] of harnessSources()) {
+    offenders.push(...uninvokedWaitForIifes(source).map((hit) => `${name}:${hit.line}`));
+  }
+  if (offenders.length !== 0) {
+    throw new Error(`un-invoked IIFE passed to page.waitFor, so the wait returns on its first poll: ${offenders.join(", ")}`);
   }
 });
 
@@ -456,5 +484,23 @@ test("the un-invoked scan is not vacuous: it reads the bug it was written for", 
   }
   if (uninvokedEvaluateIifes(nestedBroken).length !== 1) {
     throw new Error("nesting must not hide the bug either");
+  }
+  // The waitFor shapes this unit repaired. The broken one is written the way `activity-columns-v26.mjs` had
+  // it - the argument on its own line - because that whitespace is exactly what a literal key cannot see.
+  const waitBroken = 'await page.waitFor(\n  `(() => !document.querySelector("[data-p6-columns-dialog][open]"))`,\n  "Columns dialog closed",\n  5000,\n);\n';
+  const waitInlineBroken = 'await page.waitFor(`(() => !document.querySelector(\'[data-desktop-dialog="shortcuts"][open]\'))`, "shortcuts closed", 6000);\n';
+  const waitFixed = 'await page.waitFor(`!document.querySelector("[data-p6-columns-dialog][open]")`, "Columns dialog closed", 5000);\n';
+  const waitInvoked = 'await page.waitFor(`(() => { const d = document.querySelector(sel); return !d || !d.hasAttribute("open"); })()`, "closed", 5000);\n';
+  if (uninvokedWaitForIifes(waitBroken).length !== 1) {
+    throw new Error("the multi-line waitFor bug shape must be found by the scan");
+  }
+  if (uninvokedWaitForIifes(waitInlineBroken).length !== 1) {
+    throw new Error("the inline waitFor bug shape must be found by the scan");
+  }
+  if (uninvokedWaitForIifes(waitFixed).length !== 0) {
+    throw new Error("a plain expression must read clean for waitFor too");
+  }
+  if (uninvokedWaitForIifes(waitInvoked).length !== 0) {
+    throw new Error("an invoked waitFor arrow is a legitimate shape and must not be reported");
   }
 });

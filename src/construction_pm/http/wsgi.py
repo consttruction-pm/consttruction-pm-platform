@@ -109,6 +109,10 @@ class ProjectLifecycleWsgiApp:
             # Date it has not committed to yet, and pages its receipts register, both through the
             # query string.
             or (path.startswith("/api/projects/") and "/p6/update-progress" in path)
+            # The Top Down Estimation window browses by WBS element and resource, pages its
+            # history register and deletes one weight, all from the query string. Dropping it
+            # here would make every filtered read answer with the unfiltered default.
+            or (path.startswith("/api/projects/") and "/p6/top-down-estimation" in path)
             # The Issue Navigator filters, pages and narrows its scan from the query string
             # (?state, ?status, ?priority, ?owner, ?issue_type, ?search, ?limit, ?project).
             or path.startswith("/api/p6/")

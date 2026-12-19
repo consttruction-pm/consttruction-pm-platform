@@ -190,6 +190,15 @@ from construction_pm.http.project_checker_routes import ProjectCheckerHttpRoutes
 from construction_pm.http.update_progress_routes import UpdateProgressHttpRoutes
 from construction_pm.update_progress_api import UpdateProgressService, facts_from_schedule_data
 from construction_pm.update_progress_persistence import SQLiteUpdateProgressRunStore
+# TOOLS-006: the window, its service, and the register behind it on both engines. The Postgres
+# store arrives through migrations.py step 62, so only the SQLite side is initialize()d here.
+from construction_pm.http.top_down_estimation_routes import TopDownEstimationHttpRoutes
+from construction_pm.top_down_estimation_application import TopDownEstimationService
+from construction_pm.top_down_estimation_persistence import (
+    PostgresTopDownEstimationRegister,
+    SQLiteTopDownEstimationRegister,
+    TopDownEstimationRegister,
+)
 from construction_pm.project_schedule_settings_repository import (
     ProjectScheduleSettingsRepository,
 )
@@ -658,6 +667,61 @@ def _build_update_progress_routes(
             clock=None if clock is None else clock.now,
             connection=connection,
             day_resolver=_day_resolver,
+        ),
+        sessions=lifecycle_api,
+        administration_api=administration_api,
+        audit_recorder=audit_recorder,
+        clock=clock,
+    )
+
+
+def _build_top_down_estimation_routes(
+    *,
+    activities: ActivityMasterRepository | None,
+    wbs: WBSMasterRepository | None,
+    assignments: P6ResourceAssignmentRepository | None,
+    resources: P6ResourceRepository | None,
+    lifecycle_api: ProjectLifecycleAPI,
+    administration_api: AdministrationAPI | None,
+    audit_recorder: CentralAuditRecorder | None,
+    clock: Clock | None,
+) -> TopDownEstimationHttpRoutes | None:
+    """Mount Tools > Top Down Estimation on whichever authoritative store is wired.
+
+    An Apply reads the WBS subtree, the activity statuses and the assignment rows, then writes
+    the remaining units and the history row inside one transaction, so the family needs the same
+    connection the Activity Master uses -- which is what :func:`_register_backend` decides. The
+    SQLite branch creates its two tables; the PostgreSQL branch creates nothing, because boot has
+    to stay DDL-free and migrations.py step 62 owns those relations.
+
+    ``resources`` is optional: without the resource master no assignment can be placed in a
+    labour, nonlabour or material class, so the window would answer every Apply with
+    TOP_DOWN_NO_ELIGIBLE_ACTIVITIES. The reads still work -- Ch.14's dialog lists the WBS
+    elements it can see -- so the family mounts and says so rather than vanishing.
+    """
+
+    if activities is None or wbs is None or assignments is None:
+        return None
+    backend = _register_backend(activities)
+    if backend is None:
+        return None
+    engine, connection = backend
+    register: TopDownEstimationRegister
+    if engine == "sqlite":
+        # The SQLite register creates its two relations in its constructor, like the other
+        # preview-slice stores; only the Postgres side defers DDL to the migration step.
+        register = SQLiteTopDownEstimationRegister(connection)  # type: ignore[arg-type]
+    else:
+        register = PostgresTopDownEstimationRegister(connection)
+    return TopDownEstimationHttpRoutes(
+        service=TopDownEstimationService(
+            activities=activities,
+            wbs=wbs,
+            assignments=assignments,
+            resources=resources,
+            register=register,
+            connection=connection,
+            clock=None if clock is None else clock.now,
         ),
         sessions=lifecycle_api,
         administration_api=administration_api,
@@ -1227,6 +1291,16 @@ def build_project_lifecycle_wsgi_app(
         clock=clock,
         authorization_policy=authorization_policy,
     )
+    top_down_estimation_routes = _build_top_down_estimation_routes(
+        activities=activity_master_repository,
+        wbs=wbs_master_repository,
+        assignments=tracking_resource_assignment_repository,
+        resources=tracking_resource_repository,
+        lifecycle_api=lifecycle_api,
+        administration_api=administration_api,
+        audit_recorder=central_audit_recorder,
+        clock=clock,
+    )
     comparisons_routes = _build_comparisons_routes(
         activities=activity_master_repository,
         wbs=wbs_master_repository,
@@ -1384,6 +1458,7 @@ def build_project_lifecycle_wsgi_app(
                 leveling_log_routes,
                 apply_actuals_routes,
                 update_progress_routes,
+                top_down_estimation_routes,
                 comparisons_routes,
                 dissolve_routes,
                 fill_down_routes,

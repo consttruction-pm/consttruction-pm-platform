@@ -19,15 +19,22 @@
  *   - the whole run issues no exception, console error or 5xx.
  *
  * Usage:
- *   CUBI_PREVIEW_URL=http://127.0.0.1:4235 node e2e/activity-shortcuts-v26.mjs
+ *   node e2e/activity-shortcuts-v26.mjs
+ *
+ *   Boots its own full-stack preview (construction_pm.preview on a free port, reset from the
+ *   reference seed) and stops it on the way out. Set CUBI_PREVIEW_URL to attach to a preview
+ *   you already serve instead.
  */
 
 import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { Page, launchChrome, waitForHttp, artifactsDir, gitHead, pinWorkspaceLanguage } from "./preview-e2e.mjs";
+import { Page, launchChrome, startManagedRuntime, waitForHttp, artifactsDir, gitHead, pinWorkspaceLanguage } from "./preview-e2e.mjs";
 
-const baseUrl = process.env.CUBI_PREVIEW_URL || "http://127.0.0.1:4235";
+// A hard-coded default here asked for a preview somebody else had launched by hand. Left as it was,
+// the harness reported PREVIEW_DID_NOT_START in CI, where nothing serves that port, so CB-47's six
+// repaired waits could not be witnessed at all. Empty means boot my own.
+let baseUrl = process.env.CUBI_PREVIEW_URL || "";
 const evidenceDate = process.env.CUBI_EVIDENCE_DATE || "2026-11-27";
 const testedCodeSha = process.env.CUBI_TESTED_CODE_SHA || gitHead();
 const evidenceCommitSha = process.env.CUBI_EVIDENCE_COMMIT_SHA || null;
@@ -229,7 +236,7 @@ async function closeShortcuts(page) {
     if (close) close.click();
     return true;
   })()`);
-  await page.waitFor(`(() => !document.querySelector('[data-desktop-dialog="shortcuts"][open]'))`, "shortcuts closed", 6000);
+  await page.waitFor(`!document.querySelector('[data-desktop-dialog="shortcuts"][open]')`, "shortcuts closed", 6000);
   await sleep(300);
 }
 
@@ -290,6 +297,11 @@ function readOverrides(page) {
 }
 
 async function main() {
+  let runtime = null;
+  if (!baseUrl) {
+    runtime = await startManagedRuntime();
+    baseUrl = runtime.baseUrl;
+  }
   const health = await waitForHttp(`${baseUrl}/preview/health`, 30000);
   if (!(health.status === "ok" || health.status === 200)) throw new Error(`preview health ${health.status}`);
   const chrome = await launchChrome();
@@ -335,7 +347,11 @@ async function main() {
   function writeReport() {
     report.scenarios = scenarios;
     report.passed = scenarios.filter((entry) => entry.status === "pass").length;
-    report.failed = scenarios.filter((entry) => entry.status === "fail").length;
+    // Not "=== fail": a scenario that never reached a verdict is a failure for the gate, and counting it as a
+    // pass would make the declared counter disagree with the computed one (status_absent aside, run
+    // 50416310902 was refused for the missing status on a suite that had recorded 4 pass and 1 fail).
+    report.failed = scenarios.filter((entry) => entry.status !== "pass").length;
+    report.status = report.failed ? "failed" : "passed";
     const json = JSON.stringify(report, null, 2);
     writeFileSync(join(outDir, "activity-shortcuts-v26.json"), json);
     writeFileSync(join(evidenceDir, "activity-shortcuts-v26.json"), json);
@@ -567,9 +583,14 @@ async function main() {
     });
 
     await scenario("04", "F5 re-reads the project and Insert opens the Add Activity drawer without writing", async () => {
+      // Marked before the key, not after it. press() sleeps 450 ms, and workspace.refresh dispatches its POST
+      // /api/projects/<id>/open within that window, so the mark below used to sit one request past the evidence
+      // it wanted: run 50416310902 held apiWrites = [open, open, layout-save, open] and searched from index 4,
+      // reporting "F5 issued no POST" for a re-read the transport had recorded 400 ms earlier. The mark still
+      // precedes nothing that belongs to Insert, because writesBefore below is taken after this settles.
+      const f5Mark = apiWrites.length;
       await focusShell(page);
       await press(page, "F5", "F5", 116);
-      const f5Mark = apiWrites.length;
       await page.waitForSelector("#cp-activity-grid tbody tr[data-activity-id]", "rows after refresh");
       // The rows on screen prove nothing here: F5 does not re-render from memory, it runs
       // bootstrap.start, which POSTs /api/projects/<id>/open and repaints when the reply lands. Wait the
@@ -760,6 +781,9 @@ async function main() {
       return { exceptions: 0, consoleErrors: 0, apiFailures: 0 };
     });
   } finally {
+    // The preview this harness booted goes down first: browser teardown can throw on a page that never
+    // finished loading, and a live python child holding a piped stdio keeps the run open.
+    if (runtime) await runtime.stop();
     writeReport();
     /* localewave8 recorded "8/8 passed" while the runner saw exit 1: the suite reported one thing and
        exited with another. The exit code now follows the scenario results, and a rejection that arrives
