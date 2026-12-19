@@ -2729,6 +2729,20 @@ a default ceiling of 50, so every pre-existing scenario test still passes unchan
 the unknown-id refusal still precedes the ceiling refusal; and nothing here writes the project-baseline slot, which belongs
 to the Assign Baselines dialog (DEC-014 - one field, one writer).
 
+**Register.** The three CI python legs found exactly one failure on the merged head, and it was this unit's own:
+`tests/test_help_booklet_register.py::test_named_cross_document_citations_are_found_and_placeable` pinned the
+cross-document page set to `{68, 61}`, while `src/construction_pm/scenario_api.py:846` carries the Administration
+clause that bounds the ceiling - written there as `G57530-01 §4 p.39`, quoted in this row as a code span because the
+row reports the address the code holds rather than adding a new one. The gate was strengthened rather than widened:
+the register's walk finds five cross-document rows across three files - two in `src/construction_pm/scenario_api.py`,
+one in `tests/test_scenario_service.py`, two in `tests/e2e_baseline_inactivation_witness.py` - and the old pin said
+nothing about which, so a sixth row in an unrelated file, or the loss of the witness that gives the `p.61` rows their
+meaning, would have stayed green. The census now names the five (file, page) pairs, requires every one of them to
+place on the administration sheet, and keeps the page set as `{39, 61, 68}`. Nothing was skipped, xfailed, deleted or
+loosened; `tests/test_help_booklet_register.py` is 26 passed on this tree, with the register's own references
+(`docs/workspace/reference/v26-source-register.md` and SC-22's `enumerate-cites3.py`) read alongside it, and
+`tests/test_help_quote_pairing.py` stays 7 passed with the ledger's blind count unmoved.
+
 **DOCUMENTED DIVERGENCE.** Two, both recorded rather than hidden. (1) Help's sentence names the "Admin Preferences dialog
 box" of the desktop product; CUBI's authority for that number is the Administration Data Limits tab's
 `baselines_copied_with_project`, read through the existing policy rather than a new store (DEC-014), default 50. (2) The

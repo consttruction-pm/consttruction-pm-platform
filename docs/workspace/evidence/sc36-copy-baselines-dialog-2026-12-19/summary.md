@@ -13,6 +13,7 @@ merge base `7b979b725`, product head `a052a4506`. The full argument is the SC-36
 | `web-typecheck-and-suites.log` | `npm run typecheck` 0 errors and the three touched web suites, 67 passed / 0 failed |
 | `pairing-gate-sc36.txt` | `tests/test_help_quote_pairing.py` at the code state: 7 passed |
 | `pairing-gate-ledger-spliced.log` | the same gate after the ledger row was appended: 7 passed |
+| `logs/register-gate-after-census-amend.txt` | the two Help gates together (`test_help_booklet_register.py` + `test_help_quote_pairing.py`): 33 passed, plus the cross-document census (5 rows, pages 39/61/68) and the line-ending/diff census taken after the register amendment described in the ledger's **Register.** paragraph |
 
 ## Citation census
 
