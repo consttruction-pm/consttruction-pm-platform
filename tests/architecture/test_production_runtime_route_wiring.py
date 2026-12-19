@@ -688,3 +688,71 @@ def test_the_hosted_mcp_transport_is_mounted_additively() -> None:
     assert guards, "the MCP mount is not conditional on a gateway"
     test = ast.dump(guards[0].test)
     assert "oauth_service" in test and "identity_service" in test, test
+
+
+def test_the_drift_settlement_family_is_mounted_additively() -> None:
+    """Row 68: the settlement register gets an operator door on the same mount list.
+
+    The family rides ``extra_routes`` rather than a branch of the lifecycle router because the register is
+    deployment-scoped: there is no project to open, so there is no ``/api/projects`` privilege to ask the
+    matrix about. Being on the list is additive - the adapter consults the families before the router - so a
+    mount cannot take a product window away. And the mount must be the composition's own engine decision, so a
+    preview slice that has no ``cubi_drift_settlement`` table mounts nothing instead of opening a door onto a
+    database error.
+    """
+
+    routes = _constructor_keywords(COMPOSITION, "ProjectLifecycleWsgiApp")
+    mounted = ast.dump(routes["extra_routes"])
+    assert mounted.count("Name(id='drift_settlement_routes'") == 1, (
+        "the drift-settlement family must be on the mount list exactly once: " + mounted
+    )
+
+    built = _assigned_call(
+        COMPOSITION, "drift_settlement_routes", "_build_drift_settlement_routes"
+    )
+    bound = {kw.arg: kw.value for kw in built.keywords if kw.arg}
+    # The repository that decides the engine and the central audit register that records the signature: the
+    # family gets no second database connection and no private audit sink.
+    assert set(bound) == {"activities", "lifecycle_api", "audit_recorder", "clock"}, sorted(bound)
+    assert {key: getattr(bound[key], "id", None) for key in bound} == {
+        "activities": "activity_master_repository",
+        "lifecycle_api": "lifecycle_api",
+        "audit_recorder": "central_audit_recorder",
+        "clock": "clock",
+    }, ast.dump(built)
+
+    tree = ast.parse(COMPOSITION.read_text(encoding="utf-8"))
+    builder = next(
+        (
+            node
+            for node in ast.walk(tree)
+            if isinstance(node, ast.FunctionDef)
+            and node.name == "_build_drift_settlement_routes"
+        ),
+        None,
+    )
+    assert builder is not None, "the composition does not build the settlement family"
+    body = ast.dump(ast.Module(body=builder.body, type_ignores=[]))
+    assert "_register_backend" in body, (
+        "the mount decision must be the register's own engine decision, not a fourth opinion"
+    )
+    assert "'postgres'" in body, "the family does not gate on the Postgres backend"
+    bare_returns = [
+        node
+        for node in ast.walk(builder)
+        if isinstance(node, ast.Return)
+        and isinstance(node.value, ast.Constant)
+        and node.value.value is None
+    ]
+    assert bare_returns, "the SQLite answer must be to mount nothing, not to mount a broken family"
+
+    # The family writes through the request proxy and must not manage the transaction: the request wrapper
+    # owns the commit, which is what keeps a settlement and the rest of the request on one connection.
+    family = ROOT / "src" / "construction_pm" / "http" / "drift_settlement_routes.py"
+    methods = {
+        node.name
+        for node in ast.walk(ast.parse(family.read_text(encoding="utf-8")))
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+    }
+    assert {"owns", "handle", "_read", "_write"} <= methods, sorted(methods)
+    assert not {"commit", "rollback", "connect"} & methods, sorted(methods)
