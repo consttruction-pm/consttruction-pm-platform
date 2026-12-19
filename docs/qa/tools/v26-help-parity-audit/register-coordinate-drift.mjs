@@ -220,7 +220,18 @@ function annotationOf(rec) {
     "record", "renders", "return", "returns", "button", "dialog", "window", "menu", "command", "column", "value",
     "values", "inside", "above", "below", "entry", "entries", "field", "fields", "route", "routes", "test", "tests"]);
   const cands = new Set();
-  for (const t of anchorCandidates(post)) cands.add(t);
+  // The rarity ceiling governs every harvested token, not only the bare-identifier pass below. anchorCandidates
+  // harvests identifier-shaped words wholesale, so without this a token that sits on 44 lines of the file
+  // (decimal_places in administration_persistence.py) was still trusted to identify one of them, which is the
+  // vacuity the over_common_identifier control exists to catch. Tokens that appear nowhere are kept: that is the
+  // "the symbol is gone" signal. specificAnchors stays path-shaped on purpose - its own control requires a
+  // non-path token to pass through untouched, so the ceiling for harvested identifiers belongs here.
+  const overCommon = (t) => {
+    let occ = 0;
+    for (let j = 0; j < lines.length; j++) if (lines[j].includes(t)) occ++;
+    return occ > ANN_MAX_OCC;
+  };
+  for (const t of anchorCandidates(post)) { if (!overCommon(t)) cands.add(t); }
   for (const raw of post.match(/[A-Za-z_][A-Za-z0-9_]{4,}/g) || []) {
     const t = raw;
     if (stop.has(t.toLowerCase())) continue;
