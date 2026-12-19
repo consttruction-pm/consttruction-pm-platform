@@ -91,6 +91,10 @@ _CJK_RUN = re.compile(
     "[" + "".join(f"\\U{start:08x}-\\U{end:08x}" for start, end in _CJK_RANGES) + "]+"
 )
 _TOKEN = re.compile(r"[\w\u0600-\u06FF]+", re.UNICODE)
+# A Devanagari matra is category Mc, so ``\w`` cuts a written Hindi word in two at
+# every vowel. Only used when the caller asked for the marks to survive.
+_DEVANAGARI = "\u0900-\u097f"
+_TOKEN_KEEP_MARKS = re.compile(rf"[\w\u0600-\u06FF{_DEVANAGARI}]+", re.UNICODE)
 _CYRILLIC = re.compile(r"[\u0400-\u04ff]")
 _ARABIC_SCRIPT = re.compile(r"[\u0600-\u06ff\u0750-\u077f\u08a0-\u08ff]")
 MIN_SCORE = 1.0
@@ -440,10 +444,18 @@ def _expand_query(tokens: Sequence[str]) -> tuple[str, ...]:
     return tuple(dict.fromkeys(expanded))
 
 
-def tokenize(value: str) -> tuple[str, ...]:
-    normalized = normalize_terms(value)
+def tokenize(value: str, *, keep_spacing_marks: bool = False) -> tuple[str, ...]:
+    """Split ``value`` into search tokens.
+
+    ``keep_spacing_marks`` leaves Devanagari matras inside a token, which the
+    language engine needs to recognise a written Hindi word; search itself keeps
+    the stripped form so a query and a document meet in the same shape.
+    """
+
+    normalized = normalize_terms(value, keep_spacing_marks=keep_spacing_marks)
+    pattern = _TOKEN_KEEP_MARKS if keep_spacing_marks else _TOKEN
     tokens: list[str] = []
-    for raw in _TOKEN.findall(normalized):
+    for raw in pattern.findall(normalized):
         if _contains_cjk(raw):
             for piece in _CJK_RUN.findall(raw):
                 tokens.extend(_cjk_tokens(piece))

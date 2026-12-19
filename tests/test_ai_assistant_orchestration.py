@@ -216,17 +216,201 @@ def test_orchestrator_rejects_invalid_language():
 
 
 def test_orchestrator_returns_clarification_for_natural_language():
-    runtime, _, _, connection = build_runtime()
+    """An under-specified sentence is answered with the gap, never with a guess.
+
+    The request names the command but supplies none of its four required values, so
+    the assistant must ask for those values, propose nothing, and record nothing: a
+    proposal built from invented parameters would reach the project through the very
+    approval path this test is checking stays shut.
+    """
+    runtime, _, executed, connection = build_runtime()
     try:
         orchestrator = AIAssistantTurnOrchestrator(action_runtime=runtime)
+        turn_context = context()
         result = orchestrator.turn(
-            context(),
+            turn_context,
             user_message="Create an activity for me",
             language="en",
             allow_mutations=True,
         )
         assert result.kind == "clarification"
-        assert "structured command" in result.message.lower()
+        assert result.code == "MISSING_PARAMETERS"
+        assert "activity.create" in result.message
+        for name in ("activity_id", "name", "duration_value", "duration_unit"):
+            assert name in result.message, name
+        assert result.command_name is None
+        assert result.payload is None
+        assert result.proposal is None
+        assert executed == []
+        assert runtime.list_proposals(turn_context) == ()
+    finally:
+        connection.close()
+
+
+def test_orchestrator_refuses_a_command_the_registry_does_not_have():
+    """Understanding language must not invent a command: only the registry decides."""
+    runtime, _, executed, connection = build_runtime()
+    try:
+        orchestrator = AIAssistantTurnOrchestrator(action_runtime=runtime)
+        turn_context = context()
+        # The critical path is a real CUBI concept, but this registry carries no tool
+        # for it, so the turn must come back empty-handed.
+        result = orchestrator.turn(
+            turn_context,
+            user_message="show me the critical path",
+            language="en",
+            allow_mutations=True,
+        )
+        assert result.kind == "clarification"
+        assert result.code == "NO_MATCH"
+        assert result.command_name is None
+        assert result.proposal is None
+        assert executed == []
+        assert runtime.list_proposals(turn_context) == ()
+    finally:
+        connection.close()
+
+
+def test_orchestrator_blocks_a_mutating_sentence_when_mutations_are_disabled():
+    """Language cannot open a write the caller closed: the registry filter runs first."""
+    runtime, _, executed, connection = build_runtime()
+    try:
+        orchestrator = AIAssistantTurnOrchestrator(action_runtime=runtime)
+        turn_context = context()
+        result = orchestrator.turn(
+            turn_context,
+            user_message=(
+                "create activity A-1 named \"Pour slab\" duration 5 working-day"
+            ),
+            language="en",
+            allow_mutations=False,
+        )
+        assert result.kind == "clarification"
+        assert result.code == "NO_MATCH"
+        assert result.command_name is None
+        assert result.proposal is None
+        assert executed == []
+        assert runtime.list_proposals(turn_context) == ()
+    finally:
+        connection.close()
+
+
+def test_orchestrator_understands_a_persian_request_into_the_registered_command():
+    """A sentence in the user's own language reaches the same typed command."""
+    runtime, _, executed, connection = build_runtime()
+    try:
+        orchestrator = AIAssistantTurnOrchestrator(action_runtime=runtime)
+        result = orchestrator.turn(
+            context(),
+            user_message="فعالیت A-1 به نام \"بتن‌ریزی\" با ظرف 5 روز کاری بساز",
+            language="fa",
+            allow_mutations=True,
+        )
+        assert result.kind == "action_proposal"
+        assert result.command_name == "activity.create"
+        assert result.payload == {
+            "activity_id": "A-1",
+            "name": "بتن‌ریزی",
+            "duration_value": "5.0",
+            "duration_unit": "working-day",
+        }
+        # The proposal is created but never executed: approval still belongs to the user.
+        assert result.proposal is not None
+        assert result.proposal.status == "proposed"
+        assert executed == []
+    finally:
+        connection.close()
+
+
+def test_capability_question_lists_every_registered_command():
+    """Asked what it can do, the assistant answers from the live registry.
+
+    The registry is the only source of the list, so a tool registered later is
+    discoverable without anything in the language engine changing.
+    """
+    runtime, _, executed, connection = build_runtime()
+    try:
+        orchestrator = AIAssistantTurnOrchestrator(action_runtime=runtime)
+        turn_context = context()
+        result = orchestrator.turn(
+            turn_context,
+            user_message="what can you do?",
+            language="en",
+            allow_mutations=True,
+        )
+        assert result.kind == "clarification"
+        assert result.code == "CAPABILITIES"
+        assert result.language == "en"
+        assert "activity.create" in result.message
+        assert result.command_name is None
+        assert result.proposal is None
+        assert executed == []
+        assert runtime.list_proposals(turn_context) == ()
+    finally:
+        connection.close()
+
+
+def test_capability_question_is_answered_in_the_language_it_was_asked_in():
+    runtime, _, _, connection = build_runtime()
+    try:
+        orchestrator = AIAssistantTurnOrchestrator(action_runtime=runtime)
+        result = orchestrator.turn(
+            context(),
+            user_message="چه کارهایی می‌توانی انجام بدهی؟",
+            language="en",
+            allow_mutations=True,
+        )
+        assert result.kind == "clarification"
+        assert result.code == "CAPABILITIES"
+        # The client's UI tag was English; the sentence was Persian, and the reply
+        # follows the sentence.
+        assert result.language == "fa"
+        assert result.message.startswith("من می‌توانم")
+        assert "/activity.create" in result.message
+    finally:
+        connection.close()
+
+
+def test_an_unrelated_sentence_does_not_get_the_capability_list():
+    """The capability answer needs an empty request, not any request it cannot run."""
+    runtime, _, _, connection = build_runtime()
+    try:
+        orchestrator = AIAssistantTurnOrchestrator(action_runtime=runtime)
+        result = orchestrator.turn(
+            context(),
+            user_message="sing about the weather",
+            language="en",
+            allow_mutations=True,
+        )
+        assert result.kind == "clarification"
+        assert result.code == "NO_MATCH"
+        assert "activity.create" not in result.message
+    finally:
+        connection.close()
+
+
+def test_parser_reports_the_command_it_resolved():
+    """The parser hands the orchestrator one interpretation of one request."""
+    runtime, _, _, connection = build_runtime()
+    try:
+        parser = DeterministicCommandParser(runtime)
+        result = parser.parse(
+            user_message="create activity A-1 named \"Pour slab\" duration 5 working-day",
+            language="en",
+            allow_mutations=True,
+            session_project="project-1",
+        )
+        assert result.kind == "action_proposal"
+        assert result.code is None
+        assert result.command_name == "activity.create"
+        # The payload is what the tool's own validator returned, so the registry keeps
+        # the last word on normalisation: it stores this duration as the text "5.0".
+        assert dict(result.payload) == {
+            "activity_id": "A-1",
+            "name": "Pour slab",
+            "duration_value": "5.0",
+            "duration_unit": "working-day",
+        }
     finally:
         connection.close()
 

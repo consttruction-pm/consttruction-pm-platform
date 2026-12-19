@@ -11,6 +11,7 @@ from .ai_action_runtime import (
     AIActionRuntimeError,
     AIActionStoredProposal,
 )
+from .intelligence.language import ASSISTANT_LANGUAGES, resolve_request
 
 
 MAX_ASSISTANT_MESSAGE_CHARS = 6_000
@@ -22,6 +23,22 @@ _COMMAND_PATTERN = re.compile(r"^/([a-z][a-z0-9_.-]+)(?:\s+(\{.*\}))?$", re.IGNO
 
 def is_valid_language_tag(value: object) -> bool:
     return isinstance(value, str) and _LANGUAGE_TAG.fullmatch(value.strip()) is not None
+
+
+def _registry_language(language: object) -> str:
+    """The engine's fallback language for a request the sentence leaves undecided.
+
+    A client sends a UI locale such as ``fa-IR`` or ``pt-BR``; the engine's default
+    must be one of the ten languages it understands, or detection would report the
+    request unsupported. The sentence always wins when it carries its own language:
+    this value only breaks a tie.
+    """
+
+    candidate = str(language or "").strip().lower()
+    if candidate in ASSISTANT_LANGUAGES:
+        return candidate
+    base = candidate.split("-")[0]
+    return base if base in ASSISTANT_LANGUAGES else "en"
 
 
 def _render_answer(command_name: str, result: Mapping[str, object] | None) -> str:
@@ -60,6 +77,22 @@ class AIAssistantTurnResult:
     kind: str
     message: str
     proposal: AIActionStoredProposal | None = None
+    # The command the turn was understood as, and the payload its own schema and
+    # validator accepted. Carrying them here is what lets one turn be understood
+    # once: the orchestrator executes these values instead of re-parsing the
+    # user's sentence, so a natural-language request and a structured command
+    # reach ``propose`` through the same validated path.
+    command_name: str | None = None
+    payload: Mapping[str, object] | None = None
+    # The language engine's reason when a request could not become a command:
+    # NO_MATCH, AMBIGUOUS, MISSING_PARAMETERS, INVALID_PARAMETER or
+    # NO_REGISTERED_COMMANDS. A client needs the reason, not only the sentence,
+    # to decide whether to ask for a value or to offer the competing commands.
+    code: str | None = None
+    # The language the reply is written in, which is the language the request was
+    # written in unless the client asked otherwise. A client that renders the
+    # assistant's sentence cannot know its direction from its own UI setting alone.
+    language: str | None = None
 
 
 class DeterministicCommandParser:
@@ -74,6 +107,7 @@ class DeterministicCommandParser:
         user_message: str,
         language: str,
         allow_mutations: bool = True,
+        session_project: str | None = None,
     ) -> AIAssistantTurnResult:
         """Parse user message and return a turn result."""
         message = user_message.strip()
@@ -144,13 +178,64 @@ class DeterministicCommandParser:
                     else f"Command {command_name} parsed. Reading project data."
                 ),
                 proposal=None,  # Orchestrator creates the record
+                command_name=command_name,
+                payload=payload,
             )
 
-        # No structured command detected — return clarification
-        available_tools = ", ".join(self._action_runtime.tools.keys()) if self._action_runtime.tools else "none"
+        # No structured command: understand the sentence against the live registry.
+        return self._understand(
+            message=message,
+            language=language,
+            allow_mutations=allow_mutations,
+            session_project=session_project,
+        )
+
+    def _understand(
+        self,
+        *,
+        message: str,
+        language: str,
+        allow_mutations: bool,
+        session_project: str | None,
+    ) -> AIAssistantTurnResult:
+        """Turn written language into a registered command, or into a clarification.
+
+        The registry the runtime was given is the only source of what exists, and the
+        tool's own ``input_schema`` and ``validate_payload`` are the only source of
+        what a call needs. So an understood request arrives here already constrained
+        to commands the caller can actually run: nothing is invented, and a request
+        the registry cannot answer comes back in the language it was written in.
+        """
+
+        resolution = resolve_request(
+            message,
+            tools=self._action_runtime.tools,
+            language=_registry_language(language),
+            allow_mutations=allow_mutations,
+            session_project=session_project,
+        )
+        if resolution.status != "resolved" or resolution.command is None:
+            return AIAssistantTurnResult(
+                kind="clarification",
+                message=resolution.reply,
+                code=resolution.code,
+                language=resolution.language,
+            )
+
+        command_name = resolution.command.command_name
+        payload = dict(resolution.command.payload)
+        definition = self._action_runtime.tools[command_name]
         return AIAssistantTurnResult(
-            kind="clarification",
-            message=f"Please use a structured command format: /command.name {{json}}. Available commands: {available_tools}",
+            kind="action_proposal" if definition.requires_human_approval else "query",
+            message=(
+                f"Command {command_name} parsed. Awaiting approval."
+                if definition.requires_human_approval
+                else f"Command {command_name} parsed. Reading project data."
+            ),
+            proposal=None,  # Orchestrator creates the record
+            command_name=command_name,
+            payload=payload,
+            language=resolution.language,
         )
 
 
@@ -188,20 +273,20 @@ class AIAssistantTurnOrchestrator:
             user_message=user_message,
             language=language,
             allow_mutations=allow_mutations,
+            session_project=context.project_id,
         )
 
         # If the turn needs no record, return the parse result directly
         if parse_result.kind not in {"action_proposal", "query"}:
             return parse_result
 
-        # Extract command name and payload from the message
-        match = _COMMAND_PATTERN.match(user_message.strip())
-        if not match:
+        # The parser already resolved this turn into a command and a payload its
+        # schema accepted; re-reading the user's sentence here would be a second
+        # interpretation of one request.
+        command_name = parse_result.command_name
+        payload = parse_result.payload
+        if command_name is None or payload is None:
             raise AIAssistantProviderError("AI_ASSISTANT_REQUEST_INVALID")
-
-        command_name = match.group(1).lower()
-        payload_str = match.group(2)
-        payload = json.loads(payload_str) if payload_str else {}
 
         # Validate tool exists
         definition = self._action_runtime.tools.get(command_name)
@@ -213,6 +298,7 @@ class AIAssistantTurnOrchestrator:
                 context,
                 command_name=command_name,
                 payload=payload,
+                language=parse_result.language,
             )
 
         # Create the proposal
@@ -235,6 +321,9 @@ class AIAssistantTurnOrchestrator:
             kind="action_proposal",
             message=f"Command {command_name} parsed. Awaiting approval.",
             proposal=proposal,
+            command_name=command_name,
+            payload=payload,
+            language=parse_result.language,
         )
 
     def _answer(
@@ -243,6 +332,7 @@ class AIAssistantTurnOrchestrator:
         *,
         command_name: str,
         payload: Mapping[str, object],
+        language: str | None = None,
     ) -> AIAssistantTurnResult:
         """Answer a read command in one turn, still through grant checks and audit.
 
@@ -272,6 +362,9 @@ class AIAssistantTurnOrchestrator:
             kind="answer",
             message=_render_answer(command_name, executed.result),
             proposal=executed,
+            command_name=command_name,
+            payload=payload,
+            language=language,
         )
 
 
