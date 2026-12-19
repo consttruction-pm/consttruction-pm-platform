@@ -152,11 +152,16 @@ def _refused(fn, code: str, detail: str | None = None):
 
 
 # --------------------------------------------------------------------------------------- the registry step
-def test_the_register_is_the_new_head_and_the_registry_stays_contiguous() -> None:
-    assert PRODUCTION_STEPS[-1].version == 64
-    assert PRODUCTION_STEPS[-1].name == "drift-settlement-register"
+def test_the_register_holds_its_slot_behind_the_top_down_estimation_head() -> None:
+    # Step 65 (the top-down estimation register) was appended behind this one under rule 2, so the
+    # tail claim moves to that step while this one keeps its own slot and its contiguity proof.
+    assert PRODUCTION_STEPS[63].version == 64
+    assert PRODUCTION_STEPS[63].name == "drift-settlement-register"
+    assert PRODUCTION_STEPS[63].revision == 1
+    assert PRODUCTION_STEPS[-1].version == 65
+    assert PRODUCTION_STEPS[-1].name == "top-down-estimation-register"
     assert [step.version for step in PRODUCTION_STEPS] == list(range(1, len(PRODUCTION_STEPS) + 1))
-    assert PRODUCTION_STEPS[-1].revision == 1
+    assert PRODUCTION_STEPS[63].revision == 1
 
 
 def test_the_step_body_creates_the_table_once_and_binds_it_to_the_lock() -> None:
@@ -485,7 +490,7 @@ def test_a_real_boot_creates_the_register_the_writer_binds_to() -> None:
 
         # Recorded now, so the next boot must not touch it: the register is a step like every other.
         assert apply_migrations(connection).applied == ()
-        assert PRODUCTION_STEPS[-1].name == "drift-settlement-register"
+        assert PRODUCTION_STEPS[-1].name == "top-down-estimation-register"
     finally:
         connection.close()
         admin.execute(f'DROP SCHEMA IF EXISTS "{schema}" CASCADE')
