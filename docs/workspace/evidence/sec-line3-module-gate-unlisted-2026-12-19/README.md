@@ -107,7 +107,7 @@ Six cases added to `tests/test_privilege_gates_v26.py` after
 | --- | --- |
 | `tests/test_privilege_gates_v26.py tests/test_role_architecture_guards_v26.py` | 136 passed (8.04s warm, 41.13s cold) |
 | `tests/test_privilege_gates_http.py tests/test_security_profiles_v26.py tests/test_security_profiles_http.py tests/test_user_directory_v26.py tests/test_user_directory_http.py tests/test_administration_api.py` | 85 passed in 422.38s |
-| full suite | CI is the authority; the number is appended below once `test (3.11/3.12/3.13)` close |
+| full suite | CI is the authority: `test (3.11)` 10588 passed, 25 skipped, 17 subtests passed in 910.02s; `test (3.12)` the same count in 518.71s; `test (3.13)` the same count in 525.11s — the 131 tests this unit adds are inside that number on head `424d33bfc` |
 
 Line endings were checked after editing: both files stay pure CRLF, no bare LF (`privilege_gates.py`
 1067 lines / 1067 CRLF, `test_privilege_gates_v26.py` 861 / 861), so no diff noise rides along.
@@ -129,3 +129,30 @@ unit introduces no new red and re-pins none of the stale ones: the script is a d
   browser behaviour on `engineering` is what it was on `d0c224691`.
 - The change is not a claim that every future caller passes a valid key: it makes an invalid one fail
   closed instead of failing open.
+
+## Landing (PR #2579, squash-merged as `ee735ef14`)
+
+CI on head `424d33bfc` (merge state `MERGEABLE`, so the only red is the non-gating preview leg):
+
+| leg | result |
+| --- | --- |
+| `test (3.11)` | pass, 16m26s |
+| `test (3.12)` | pass, 9m27s |
+| `test (3.13)` | pass, 9m35s |
+| `typecheck (apps/web)` | pass, 1m13s |
+| `typecheck (apps/client-sync)` | pass, 23s |
+| `typecheck (apps/desktop)` | pass, 19s |
+| `typecheck (apps/mobile)` | pass, 26s |
+| `Vercel — cubi-web-preview` | fail: "Deployment rate limited — retry in 24 hours" (`?upgradeToPro=build-rate-limit`), an account quota on the free plan, not a build error; the same leg was recorded the same way for #2577 |
+
+`main` moved twice while this PR waited (`36b760e1d` for #2577, then `a8c1a095a` for #2578), so the
+prediction was re-taken against the new base rather than reused.
+
+Tree proof: `git merge-tree --write-tree --name-only origin/main 424d33bfc` exited 0 with no conflict
+output and predicted tree `6316e544be7bf6599725936e5cd4e6675ecd1734`. After the squash merge,
+`git rev-parse origin/main` is `ee735ef1444957a4468e3b4a54ddf39a88c91d05` and
+`git rev-parse 'origin/main^{tree}'` is `6316e544be7bf6599725936e5cd4e6675ecd1734` — the predicted tree and
+the landed tree are the same object, so what merged is exactly what the merge was predicted to produce.
+The landed commit touches five paths: `privilege_gates.py`, `tests/test_privilege_gates_v26.py`, this
+README, one line of the matrix, and the TOOLS-007 hand-off note.
+
