@@ -7678,7 +7678,7 @@ only, with its numbers readable from the eight artifacts above rather than resta
 ## 2026-12-19 — the alias follows again in four seconds, and the ready body's two bytes have a name
 
 **Row 71 arrived, was gated, and is served.** The gate read a census of 8 check rows, 7 of them GitHub
-Actions, all completed and successful with 66 of 66 steps executed at 05:28:08Z, and printed `gate_open
+Actions, all completed and successful with 66 of 66 steps executed at 05:32:26Z, and printed `gate_open
 True` on 35 preconditions and 19 controls (@`merge-2569-1797658340.json`); each matrix leg on that head
 reports `10459 passed, 25 skipped` and `17 subtests passed`, at 854.37, 576.92 and 1,170.90 seconds
 (@`ci-testlegs-row71b.txt`). The squash landed at 05:34:01Z as `13a9bc876` and
