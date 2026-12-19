@@ -29,6 +29,7 @@ recorded here. Register rows were added in `cd434b763` and cite the certified he
 | migration / schema-catalog tests | 28 passed (`test_migrations_schema_catalog.py`, `test_schema_catalog_routes.py`) over the merged step list |
 | `npm run build` | clean; `dist/web/src/main.bundle.js` carries `data-su-loading` |
 | browser witness | 17/17 legs on `bed835202`, `exceptions=0 consoleErrors=0 apiFailures=0`, `witness_exit=0`; the shared gate reads the artifact GREEN (`witness/ci-judge-local.log`) |
+| CI browser witness (Actions) | run 50463230529, job conclusion `success`, `harness_exit=0 witness_exit=0`, judge `WITNESS_ACCEPTABLE` on `bed835202` (`witness/ci-run-50463230529.log`) |
 | `build-help-coverage-matrix.mjs --check` | green — 974 Help topics, AUDITED_ROW 219, AREA_REVIEWED 691, OUT_OF_SCOPE 64 |
 | `build-toolbar-parity.mjs --check` | green — 139 Help rows, 139 verdicts |
 | `scan-shortcut-catalogue.mjs --check` | green — 27 shortcut rows match `DESKTOP_SHORTCUTS` |
@@ -102,8 +103,23 @@ convention the older harnesses ever followed). The gate is the arbiter for CI, s
 moved to it rather than the gate moving to the harnesses: `bed835202` writes `status` alongside
 `result` and the `passed`/`failed` counters the gate recomputes. Run 4 on that head finished
 17/17, and the same judge against the committed artifact reads
-`verdict=GREEN … VERDICT ok artifacts=1 red=0` (`witness/ci-judge-local.log`); the dispatched
-CI witness on `bed835202` is recorded below when it closes.
+`verdict=GREEN … VERDICT ok artifacts=1 red=0` (`witness/ci-judge-local.log`).
+
+The same harness then ran on Actions, where nothing about the browser or the preview is mocked:
+CI run [50463230529](https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/50463230529),
+job `witness (status-updates-v26.mjs)`, `CUBI_TESTED_CODE_SHA=bed835202…`, Chromium at
+`/usr/bin/chromium`, a disposable SQLite preview under `/tmp` —
+
+```
+result=pass status=pass passed=17 failed=0 database=/tmp/cubi-preview-e2e-Mwq2gm/preview-e2e.sqlite3 production=false
+scenarios=17 pass=17 exceptions=0 consoleErrors=0 apiFailures=0
+FILE status-updates-v26/witness-report.json verdict=GREEN … gitHead=bed835202 testedCodeSha=bed835202
+VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=bed835202
+WITNESS_ACCEPTABLE
+```
+
+`witness/ci-run-50463230529.log` carries the legs and those lines; the full 2727-line job log
+stays off the repository.
 
 ## Coverage register rows
 
@@ -121,7 +137,9 @@ Every `path:line`, `file::test_name`, route count, and test count in those four 
 re-checked against this tree after the merge; two citations had drifted with the merge
 (`workspace-desktop-shell.ts` 1789 → 1785, `main.ts` 4194 → 4152) and were corrected. The head
 each row cites moved from `ba4eb3e7f` to `bed835202` with the certified artifact, so the rows
-name the commit whose witness report is committed here.
+name the commit whose witness report is committed here. The audit was re-run on `bed835202`
+after that move: the 14 distinct `path:line` claims in these two documents and all 13
+`file::test_name` references in the rows resolve to the code they describe.
 
 ## What is not claimed
 
