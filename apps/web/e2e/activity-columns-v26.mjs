@@ -18,15 +18,22 @@
  *   - the dialog fits fa/RTL 1280×720 and en/LTR 1920×1080.
  *
  * Usage:
- *   CUBI_PREVIEW_URL=http://127.0.0.1:4211 node e2e/activity-columns-v26.mjs
+ *   node e2e/activity-columns-v26.mjs
+ *
+ *   Boots its own full-stack preview (construction_pm.preview on a free port, reset from the
+ *   reference seed) and stops it on the way out. Set CUBI_PREVIEW_URL to attach to a preview
+ *   you already serve instead.
  */
 
 import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { Page, launchChrome, waitForHttp, artifactsDir, gitHead, pinWorkspaceLanguage } from "./preview-e2e.mjs";
+import { Page, launchChrome, startManagedRuntime, waitForHttp, artifactsDir, gitHead, pinWorkspaceLanguage } from "./preview-e2e.mjs";
 
-const baseUrl = process.env.CUBI_PREVIEW_URL || "http://127.0.0.1:4211";
+// A hard-coded default here asked for a preview somebody else had launched by hand. Left as it was,
+// the harness reported PREVIEW_DID_NOT_START in CI, where nothing serves that port, so CB-47's six
+// repaired waits could not be witnessed at all. Empty means boot my own.
+let baseUrl = process.env.CUBI_PREVIEW_URL || "";
 const evidenceDate = process.env.CUBI_EVIDENCE_DATE || "2026-11-13";
 const testedCodeSha = process.env.CUBI_TESTED_CODE_SHA || gitHead();
 const evidenceCommitSha = process.env.CUBI_EVIDENCE_COMMIT_SHA || null;
@@ -144,7 +151,7 @@ async function closeColumns(page, how = "cancel") {
   await page.evaluate(`(() => { const button = document.querySelector('${selector}'); if (button) button.click(); return true; })()`);
   if (how !== "apply") {
     await page.waitFor(
-      `(() => !document.querySelector("[data-p6-columns-dialog][open]"))`,
+      `!document.querySelector("[data-p6-columns-dialog][open]")`,
       "Columns dialog closed",
       5000,
     );
@@ -254,6 +261,11 @@ async function setSearch(page, value) {
 }
 
 async function main() {
+  let runtime = null;
+  if (!baseUrl) {
+    runtime = await startManagedRuntime();
+    baseUrl = runtime.baseUrl;
+  }
   await waitForHttp(`${baseUrl}/preview/health`, 30000);
   const chrome = await launchChrome();
   const page = new Page(chrome.cdp);
@@ -636,7 +648,7 @@ async function main() {
       const sources = await page.evaluate(`(() => [...document.querySelectorAll("[data-p6-copy-columns-dialog] input[name=\\"source\\"]")].length)()`);
       assert(sources === 1, `Copy From listed ${sources} sources, expected the user layout only`);
       await page.evaluate(`(() => { document.querySelector("[data-p6-copy-columns-dialog] form")?.requestSubmit(); return true; })()`);
-      await page.waitFor(`(() => !document.querySelector("[data-p6-copy-columns-dialog][open]"))`, "Copy From picker closed", 5000);
+      await page.waitFor(`!document.querySelector("[data-p6-copy-columns-dialog][open]")`, "Copy From picker closed", 5000);
       await sleep(500);
       const copied = await page.evaluate(dialogState);
       assert(copied.notice && /copied/i.test(copied.notice), `Copy done notice is missing: ${copied.notice}`);
@@ -784,6 +796,9 @@ async function main() {
     writeFileSync(join(outDir, "report.json"), JSON.stringify(report, null, 2));
     throw error;
   } finally {
+    // The preview this harness booted goes down first: browser teardown can throw on a page that never
+    // finished loading, and a live python child holding a piped stdio keeps the run open.
+    if (runtime) await runtime.stop();
     await page.cdp.send("Browser.close").catch(() => {});
     chrome.process?.kill?.();
   }
