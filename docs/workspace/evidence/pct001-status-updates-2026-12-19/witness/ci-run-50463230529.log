@@ -1,0 +1,76 @@
+CI browser witness, run 50463230529 (workflow_dispatch of .github/workflows/line5-browser-witness.yml, harness=status-updates-v26.mjs, sha=bed8352026a2344ef54009eae927bbcda5d38a77)
+job https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/50463230529/job/155707524978 -- conclusion=success
+trimmed from the 2727-line job log: the runner identity, the legs, the counters, and the shared verdict gate
+
+browser=/usr/bin/chromium (harness default path)
+CUBI_TESTED_CODE_SHA=bed8352026a2344ef54009eae927bbcda5d38a77
+[S0] Ch. 11 step 1 — Tools > Approvals > Status Updates opens the window Ch. 14 prints
+  captured status-updates-v26/S0-window-open.png
+  PASS S0. Ch. 11 step 1 — Tools > Approvals > Status Updates opens the window Ch. 14 prints
+[S1] CUBI's submission surface records a card and applies nothing to the activity
+  captured status-updates-v26/S1-submit-panel.png
+  captured status-updates-v26/S1-submitted-card.png
+  PASS S1. CUBI's submission surface records a card and applies nothing to the activity
+[S2] Ch. 14's Project List prints the route's own pending/held/rejected counts
+  captured status-updates-v26/S2-project-list.png
+  PASS S2. Ch. 14's Project List prints the route's own pending/held/rejected counts
+[S3] Ch. 11's Group By re-reads the server: Project, Resource and Review each group differently
+  captured status-updates-v26/S3-group-by-project.png
+  captured status-updates-v26/S3-group-by-resource.png
+  captured status-updates-v26/S3-group-by-review.png
+  PASS S3. Ch. 11's Group By re-reads the server: Project, Resource and Review each group differently
+[S4] Ch. 14's Search narrows the cards to what the route answers for the same term
+  captured status-updates-v26/S4-search-cards.png
+  PASS S4. Ch. 14's Search narrows the cards to what the route answers for the same term
+[S5] the three views show their own state only, and an empty view says so
+  captured status-updates-v26/S5-held-empty.png
+  PASS S5. the three views show their own state only, and an empty view says so
+[S6] Ch. 14's button rules — Hold is Pending-only, Remove Hold is Held-only — and the card moves
+  captured status-updates-v26/S6-pending-hold-ready.png
+  captured status-updates-v26/S6-held-view.png
+  PASS S6. Ch. 14's button rules — Hold is Pending-only, Remove Hold is Held-only — and the card moves
+[S7] Ch. 14's Out-of-Date mark: the activity moved after the card was written
+  captured status-updates-v26/S7-out-of-date-card.png
+  PASS S7. Ch. 14's Out-of-Date mark: the activity moved after the card was written
+[S8] Ch. 11's override procedure — change the New column, Override, then approve the overridden value
+  captured status-updates-v26/S8-override-panel.png
+  captured status-updates-v26/S8-overridden-new-column.png
+  PASS S8. Ch. 11's override procedure — change the New column, Override, then approve the overridden value
+[S9] Ch. 14's Approve applies the card's data to the activity — here the overridden value
+  captured status-updates-v26/S9-before-approve.png
+  captured status-updates-v26/S9-after-approve.png
+  PASS S9. Ch. 14's Approve applies the card's data to the activity — here the overridden value
+[S10] Ch. 11's reviewer rule stays behind the route: a card the session is not assigned to refuses
+  captured status-updates-v26/S10-refused-approval.png
+  PASS S10. Ch. 11's reviewer rule stays behind the route: a card the session is not assigned to refuses
+[S11] Ch. 14's Reject dialog stamps a reason against the field and writes nothing
+  captured status-updates-v26/S11-reject-panel.png
+  captured status-updates-v26/S11-rejected-view.png
+  PASS S11. Ch. 14's Reject dialog stamps a reason against the field and writes nothing
+[S12] Ch. 11's discussion procedure: filters, sort, Post, and the router's own empty-note refusal
+  captured status-updates-v26/S12-discussion-panel.png
+  captured status-updates-v26/S12-discussion-thread.png
+  PASS S12. Ch. 11's discussion procedure: filters, sort, Post, and the router's own empty-note refusal
+[S13] Ch. 14's Reviewers and More… cards, and Send Email which claims no delivery
+  captured status-updates-v26/S13-reviewers-panel.png
+  captured status-updates-v26/S13-more-panel.png
+  captured status-updates-v26/S13-email-panel.png
+  PASS S13. Ch. 14's Reviewers and More… cards, and Send Email which claims no delivery
+[S14] the same window in Persian, right-to-left: mirrored columns, Persian captions, nothing clipped
+  captured status-updates-v26/S14-persian-window.png
+  captured status-updates-v26/S14-persian-reject-panel.png
+  PASS S14. the same window in Persian, right-to-left: mirrored columns, Persian captions, nothing clipped
+[S15] a read-only session reads the window and the route refuses its writes
+  captured status-updates-v26/S15-read-only-window.png
+  PASS S15. a read-only session reads the window and the route refuses its writes
+[S16] the two error envelopes the window parses are the router's own answers
+  captured status-updates-v26/S16-after-refusals.png
+  PASS S16. the two error envelopes the window parses are the router's own answers
+result=pass status=pass passed=17 failed=0 database=/tmp/cubi-preview-e2e-Mwq2gm/preview-e2e.sqlite3 production=false
+scenarios=17 pass=17 exceptions=0 consoleErrors=0 apiFailures=0
+witness_exit=0
+harness_exit=0
+instrument ci-witness-verdict.mjs root=/ files=1
+FILE status-updates-v26/witness-report.json verdict=GREEN status=pass scenarios=17 pass=17 fail=0 gitHead=bed835202 testedCodeSha=bed835202 capturedAt=2026-12-19T08:06:43.221Z
+VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=bed835202
+WITNESS_ACCEPTABLE

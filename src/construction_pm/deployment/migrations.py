@@ -1826,6 +1826,31 @@ def _initialize_project_checker_register(connection: Any) -> None:
     )
 
 
+def _initialize_status_update_register(connection: Any) -> None:
+    """Give a deployed database the register ``Tools > Approvals > Status Updates`` writes to.
+
+    Ch.14 makes the review queue a durable object rather than a screen state: "You can select one
+    or more cards to approve, reject, hold, or override the status update", and every card carries
+    its Submitted, Held and Rejected dates, its reviewers and its changed fields (G57535-02
+    "Page 169 of 187", "Page 170 of 187"). Only the SQLite register creates its tables inside
+    ``__init__``, so a deployed runtime had nowhere to keep a submitted update across a reload and
+    a reviewer would have been approving work no longer recorded; this step delegates to
+    ``PostgresStatusUpdateRegister.initialize()`` the way step 65 delegates the estimation register.
+
+    A status update carries the submitter's own numbers, the reviewer's rejection reasons, and the
+    Discussion thread that is "saved with the status update", so all three relations receive the
+    step-16 direct-API lock.
+    """
+
+    from ..status_update_persistence import PostgresStatusUpdateRegister
+
+    PostgresStatusUpdateRegister(connection).initialize()
+    _harden_tables(
+        connection,
+        ("status_update_record", "status_update_review", "status_update_discussion"),
+    )
+
+
 def _initialize_top_down_estimation_register(connection: Any) -> None:
     """Give a deployed database the register ``Tools > Top Down Estimation`` writes to.
 
@@ -2099,6 +2124,12 @@ PRODUCTION_STEPS: tuple[MigrationStep, ...] = (
         "top-down-estimation-register",
         1,
         _initialize_top_down_estimation_register,
+    ),
+    MigrationStep(
+        66,
+        "status-update-register",
+        1,
+        _initialize_status_update_register,
     ),
 )
 

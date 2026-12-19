@@ -268,6 +268,13 @@ export type DesktopCommand =
   // this command instead of switching to the single-project Issues register, which is where the row
   // went while no navigator existed.
   | "tools.issue-navigation"
+  // Help v26 Ch.11 opens each of its four approval procedures with "Choose Tools, Approvals, Status
+  // Updates." (pages.txt:23299 approve/reject, :23317 override, :23343 hold, :23361 discussion), and
+  // Ch.14 prints the window's controls (printed "Page 169 of 187"). CUBI mounts that window over
+  // p6-status-update.v1 (workspace-status-update.ts), so the fly-out row runs the surface Ch.11
+  // describes instead of a label with nothing behind it. No hot key is bound: the shortcut page
+  // lists none under Approvals.
+  | "tools.status-updates"
   // Help v26 Ch.11 ("Choose Tools, Global Change"; Alt-T, G on the hot-key page) opens the
   // specification register. CUBI's register is the server family mounted at
   // /p6/global-change-definitions, so this command opens that window rather than a one-shot
@@ -1764,6 +1771,20 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
         // (workspace-issue-navigator.ts over p6-issue-navigator.v1) instead of switching to the current
         // project's register, which covered only one project.
         { id: "tools.issue-navigation", label: { en: "Issue Navigation…", fa: "پیمایش مسائل…" }, command: "tools.issue-navigation" },
+        // Help v26 Ch.11 opens all four of its approval procedures the same way — "Choose Tools,
+        // Approvals, Status Updates." (pages.txt:23299, 23317, 23343, 23361) — and Ch.2's command
+        // table prints Approvals as a fly-out of its own (pages.txt:3830, "Approvals > Timesheets"),
+        // so the entrance is a submenu rather than a Tools row. Status Updates is the fly-out's only
+        // live CUBI row: the Timesheets window needs the P6 EPPM timesheet store, which this preview
+        // does not have, and a disabled row naming a window that does not exist would be a claim
+        // rather than a menu.
+        {
+          id: "tools.approvals",
+          label: { en: "Approvals", fa: "تأییدها" },
+          submenu: [
+            { id: "tools.approvals.status-updates", label: { en: "Status Updates…", fa: "بروزرسانی‌های وضعیت…" }, command: "tools.status-updates" },
+          ],
+        },
         // Help's dictionary rows follow the Tools commands it documents, so an administrator
         // adding an entry never renumbers a hot key that already works.
         ...(externalApplicationItems.length ? [separator("tools.sep-applications"), ...externalApplicationItems] : []),

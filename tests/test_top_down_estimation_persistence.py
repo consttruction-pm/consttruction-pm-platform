@@ -445,14 +445,18 @@ def test_step_65_is_portable_to_psycopg() -> None:
         assert "?" not in statement, statement
 
 
-def test_step_65_is_the_tail_of_a_contiguous_registry() -> None:
+def test_step_65_holds_its_slot_behind_the_status_update_head() -> None:
+    # Step 66 (the status-update register) was appended behind this one under rule 2, so the tail
+    # claim moves to that step while this one keeps its own slot and its contiguity proof.
     matches = [entry for entry in PRODUCTION_STEPS if entry.name == "top-down-estimation-register"]
     assert len(matches) == 1
     step = matches[0]
     assert step.version == 65
     assert step.revision == 1
     assert step.run is _initialize_top_down_estimation_register
-    assert PRODUCTION_STEPS[-1].version == 65
+    assert PRODUCTION_STEPS[-1].version == 66
+    assert PRODUCTION_STEPS[-1].name == "status-update-register"
+    assert PRODUCTION_STEPS[64].name == "top-down-estimation-register"
     assert [entry.version for entry in PRODUCTION_STEPS] == list(
         range(1, len(PRODUCTION_STEPS) + 1)
     )
