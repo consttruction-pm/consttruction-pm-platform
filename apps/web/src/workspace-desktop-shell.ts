@@ -110,6 +110,7 @@ import {
 } from "./workspace-toolbars.js";
 import { translateWorkspaceUiText } from "./workspace-localization.js";
 import { moveWorkspaceWindow, reorderWorkspaceWindows } from "./workspace-windows.js";
+import { isTabGroupTiled, type TabGroupArrangement } from "./workspace-tab-groups.js";
 import {
   applyShortcutOverrides,
   conflictingShortcut,
@@ -214,6 +215,17 @@ export type DesktopCommand =
   | "view.bottom-usage-spreadsheet"
   | "view.bottom-usage-profile"
   | "view.bottom-none"
+  /**
+   * WS-011 — Help v26 "Tile windows horizontally or vertically" (engineering pages.txt:1738-1768) puts three
+   * rows under `View, Tab Groups`: `New Horizontal Tab Group` moves the active tab "as the last group on the
+   * bottom" (:1740), `New Vertical Tab Group` moves it "as the last group on the outer-most side" (:1755) and
+   * `Merge all Tab Groups` will "remove all tab groupings and display all open tabs in one tab group"
+   * (:1762-1763). Help's Hot Keys table prints no chord for any of the three, so these rows claim no letter
+   * beyond the menu mnemonic the shell assigns them.
+   */
+  | "view.tab-group-horizontal"
+  | "view.tab-group-vertical"
+  | "view.tab-group-merge"
   // Help v26 Ch.9 opens the tracking-layout register with "Choose Enterprise, Tracking, then
   // choose View, Layout, Open" (printed "Page 3 of 10"), and the same chapter's Save/Save As,
   // Export and Import rows work inside that one dialog. CUBI keeps the register as a single
@@ -482,6 +494,12 @@ export type DesktopShellState = {
   locale: string;
   activeWindow: WorkspaceMenuKey;
   openWindows: readonly WorkspaceMenuKey[];
+  /**
+   * WS-011 — the tab-group arrangement the workspace area is tiled into (engineering pages.txt:1718-1769).
+   * Absent or untiled means the single window tab bar is the whole tab story, exactly as before; when tiled,
+   * each tab also records the group that holds it, which is what the drag-to-tile path reads back.
+   */
+  tabGroups?: TabGroupArrangement | null;
   /** Open project tabs; the active tab owns the current workspace context. */
   projectTabs?: readonly DesktopProjectTab[];
   capabilities: DesktopShellCapabilities;
@@ -779,6 +797,11 @@ const REASONS = {
   undo: { en: "No earlier layout change is available", fa: "تغییر قبلی چیدمان در دسترس نیست" },
   redo: { en: "No layout change to reapply", fa: "تغییری برای اعمال دوباره وجود ندارد" },
   singleWindow: { en: "The last open window cannot be closed", fa: "آخرین پنجرهٔ باز را نمی‌توان بست" },
+  // WS-011: Help tiles the workspace by moving the active tab out of the group it is in
+  // (engineering pages.txt:1738-1755), which needs a second window to move, and merging is
+  // only meaningful once a grouping exists (:1762-1763).
+  tileNeedsAnotherWindow: { en: "Open another window before tiling a tab group", fa: "پیش از کاشی‌کردن گروه زبانه، پنجرهٔ دیگری را باز کنید" },
+  nothingTiled: { en: "The workspace is not tiled into tab groups", fa: "محیط کار به گروه‌های زبانه کاشی نشده است" },
   noWbs: { en: "Create a WBS element before adding activities", fa: "پیش از افزودن فعالیت، یک عنصر WBS بسازید" },
   noWbsGroup: { en: "Group the activity table by WBS to use hierarchy commands", fa: "برای فرمان‌های سلسله‌مراتب، جدول فعالیت را بر اساس WBS گروه‌بندی کنید" },
   noSelection: { en: "Select an activity in the grid first", fa: "ابتدا یک فعالیت را در جدول انتخاب کنید" },
@@ -1099,6 +1122,11 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
   // Show on Top / Show on Bottom only address the Activities window layout.
   const layoutScopeOk = state.activeWindow === "schedule";
   const layoutScopeReason = layoutScopeOk ? undefined : unavailable(REASONS.activitiesWindow, locale);
+  // WS-011 gates the Tab Groups submenu the way Help's procedure reads: a group is formed by moving the
+  // active tab out of its group (engineering pages.txt:1738-1755), which needs a second open window, and
+  // `Merge all Tab Groups` removes groupings that must exist first (:1762-1763).
+  const tabGroupsTiled = Boolean(state.tabGroups && isTabGroupTiled(state.tabGroups));
+  const tileReason = caps.hasMultipleWindows ? undefined : unavailable(REASONS.tileNeedsAnotherWindow, locale);
   // Tools > Disable Auto-Reorganization holds the painted order of the active window still, and CUBI
   // organizes rows in the two windows Help names as its example (engineering pages.txt:24288-24289):
   // Activities and Projects. Elsewhere the row states that there is no automatic reorganization to disable,
@@ -1563,6 +1591,34 @@ export function getDesktopMenus(state: DesktopShellState): DesktopMenu[] {
         { id: "view.theme-copper", label: { en: "CUBI Copper", fa: "CUBI مس" }, command: "view.theme-copper", checked: state.theme === "copper" },
         { id: "view.theme-midnight", label: { en: "CUBI Midnight", fa: "CUBI نیمه‌شب" }, command: "view.theme-midnight", checked: state.theme === "midnight" },
         separator("view.sep4"),
+        {
+          // Help v26 names the flyout in each procedure step: "choose View, Tab Groups, New Horizontal
+          // Tab Group" (engineering pages.txt:1740), "…New Vertical Tab Group" (:1755) and "…Merge all Tab
+          // Groups" (:1768). No accelerator is printed for any of them in the Hot Keys table, so the rows
+          // carry the menu mnemonic only.
+          id: "view.tab-groups",
+          label: { en: "Tab Groups", fa: "گروه‌های زبانه" },
+          submenu: [
+            {
+              id: "view.tab-groups.horizontal",
+              label: { en: "New Horizontal Tab Group", fa: "گروه زبانهٔ افقی تازه" },
+              command: "view.tab-group-horizontal",
+              disabledReason: tileReason,
+            },
+            {
+              id: "view.tab-groups.vertical",
+              label: { en: "New Vertical Tab Group", fa: "گروه زبانهٔ عمودی تازه" },
+              command: "view.tab-group-vertical",
+              disabledReason: tileReason,
+            },
+            {
+              id: "view.tab-groups.merge",
+              label: { en: "Merge all Tab Groups", fa: "ادغام همهٔ گروه‌های زبانه" },
+              command: "view.tab-group-merge",
+              disabledReason: tabGroupsTiled ? undefined : unavailable(REASONS.nothingTiled, locale),
+            },
+          ],
+        },
         {
           id: "view.windows",
           label: { en: "Windows", fa: "پنجره‌ها" },
@@ -2160,6 +2216,10 @@ function renderTabs(state: DesktopShellState): string {
   const closable = state.openWindows.length > 1;
   const reorderable = state.openWindows.length > 1;
   const dirty = new Set(state.dirtyWindows ?? []);
+  // A tiled workspace has no single strip: Help splits the area into tab groups (:1723-1724) and each group
+  // paints its own tabs (or its active-tab title bar, :1730-1732), which is what `renderTabGroupHost`
+  // in workspace-view.ts emits inside the window area. Untiled output stays exactly the strip it was.
+  if (state.tabGroups && isTabGroupTiled(state.tabGroups)) return "";
   const openWindowsAria = translateWorkspaceUiText(locale, "Open windows", "پنجره‌های باز");
   const closeWord = translateWorkspaceUiText(locale, "Close", "بستن");
   const unsaved = translateWorkspaceUiText(locale, "Unsaved changes", "تغییرات ذخیره‌نشده");

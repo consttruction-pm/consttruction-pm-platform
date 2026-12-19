@@ -383,6 +383,19 @@ import {
   rememberWorkspaceWindows,
 } from "./workspace-windows.js";
 import {
+  activateTabGroupWindow,
+  mergeAllTabGroups,
+  moveTabGroupWindow,
+  readTabGroupArrangement,
+  rememberTabGroupArrangement,
+  resizeTabGroupSplit,
+  syncTabGroupArrangement,
+  tileHorizontally,
+  tileVertically,
+  type TabGroupArrangement,
+  type TabGroupSplitRef,
+} from "./workspace-tab-groups.js";
+import {
   readProjectTabs,
   readRecentProjects,
   rememberProjectTabs,
@@ -1033,6 +1046,39 @@ function rememberStoredLayoutSelection(context: ProjectContext, layout: LayoutDe
   }
 }
 
+/**
+ * WS-011 — the tab-group arrangement for the project on screen. Tiling is a browser-local presentation
+ * preference, so it is cached per project the same way the open-window set is (workspace-windows.ts) and
+ * never travels to the server. The cache is re-synced against the windows the host actually has open on
+ * every read, which is what keeps a tab opened or closed since the last write out of the arrangement
+ * without a second bookkeeping path.
+ */
+let tabGroupCache: { projectId: string; arrangement: TabGroupArrangement } | null = null;
+
+function getTabGroupArrangement(
+  projectId: string,
+  openWindows: readonly WorkspaceMenuKey[],
+  active: WorkspaceMenuKey | null,
+): TabGroupArrangement {
+  if (!tabGroupCache || tabGroupCache.projectId !== projectId) {
+    tabGroupCache = { projectId, arrangement: readTabGroupArrangement(projectId, openWindows, active) };
+  } else {
+    tabGroupCache.arrangement = syncTabGroupArrangement(tabGroupCache.arrangement, openWindows, active);
+  }
+  return tabGroupCache.arrangement;
+}
+
+/** Writes the arrangement back to the cache and to storage; untiled writes remove the stored row. */
+function rememberTabGroupArrangementFor(
+  projectId: string,
+  arrangement: TabGroupArrangement,
+  openWindows: readonly WorkspaceMenuKey[],
+  active: WorkspaceMenuKey | null,
+): void {
+  tabGroupCache = { projectId, arrangement };
+  rememberTabGroupArrangement(projectId, arrangement, openWindows, active);
+}
+
 function getOpenWindows(): WorkspaceMenuKey[] {
   if (!openWindowKeys) openWindowKeys = readWorkspaceWindows();
   return openWindowKeys;
@@ -1060,6 +1106,9 @@ function switchProjectWindows(projectId: string): void {
   }
   if (activeWorkspaceProjectId === projectId) return;
   rememberProjectWorkspaceWindows(activeWorkspaceProjectId, getOpenWindows());
+  // WS-011 — each write already landed in storage, so the outgoing project needs no save here; dropping
+  // the cache is what stops project B reading A's arrangement.
+  tabGroupCache = null;
   activeWorkspaceProjectId = projectId;
   // Find's remembered criteria belong to the project they were typed in: the next project starts
   // with no Find to repeat, exactly as it starts with its own window set.
@@ -3172,8 +3221,14 @@ function renderApp(
    * WBS drawer) is shared chrome. Tie-breaks fall to document order, which is the outer section.
    */
   const findPaneForWindow = (menu: WorkspaceMenuKey): Element | null => {
-    const panes = [...container.querySelectorAll(`[data-workspace-menu~="${menu}"]`)];
-    const keys = (pane: Element): number => (pane.getAttribute("data-workspace-menu") ?? "").split(/\s+/).filter(Boolean).length;
+    // WS-011 — a tiled pane rewrites the root's window switch to its own group attribute, because inside
+    // a group the pane IS the window and the root's active menu belongs to a different one. Find and the
+    // reveal paths still have to reach that body, so both spellings are searched.
+    const panes = [...container.querySelectorAll(
+      `[data-workspace-menu~="${menu}"],[data-tabgroup-menu~="${menu}"]`,
+    )];
+    const keys = (pane: Element): number => (pane.getAttribute("data-workspace-menu") ?? pane.getAttribute("data-tabgroup-menu") ?? "")
+      .split(/\s+/).filter(Boolean).length;
     return panes.sort((left, right) => keys(left) - keys(right))[0] ?? null;
   };
 
@@ -4111,6 +4166,34 @@ function renderApp(
         // Help's second Note: changing views reorganizes the data even while Disable Auto-Reorganization
         // is on (engineering pages.txt:24299-24301), so the held order is released before the repaint.
         autoReorg.reorganize(state.activeMenu);
+        renderApp(container, state, persistence);
+        return;
+      }
+      // WS-011 — View, Tab Groups, New Horizontal / New Vertical / Merge all (engineering pages.txt:1738-
+      // 1740, :1753-1755, :1762-1763). The active tab is the one that moves. A refusal means the menu was
+      // stale - tiling needs a second window, which is the reason the shell already greys these rows out -
+      // so the command does nothing rather than inventing a dialog Help does not print.
+      case "view.tab-group-horizontal":
+      case "view.tab-group-vertical": {
+        const open = getOpenWindows();
+        const projectId = state.context.project_id;
+        const current = getTabGroupArrangement(projectId, open, state.activeMenu);
+        const moved = command === "view.tab-group-horizontal"
+          ? tileHorizontally(current, state.activeMenu, open)
+          : tileVertically(current, state.activeMenu, open);
+        if (!moved.ok) return;
+        rememberTabGroupArrangementFor(projectId, moved.arrangement, open, state.activeMenu);
+        renderApp(container, state, persistence);
+        return;
+      }
+      case "view.tab-group-merge": {
+        const open = getOpenWindows();
+        const projectId = state.context.project_id;
+        const merged = mergeAllTabGroups(
+          getTabGroupArrangement(projectId, open, state.activeMenu),
+          state.activeMenu,
+        );
+        rememberTabGroupArrangementFor(projectId, merged, open, state.activeMenu);
         renderApp(container, state, persistence);
         return;
       }
@@ -5624,6 +5707,8 @@ function renderApp(
       locale: state.locale,
       activeWindow: state.activeMenu,
       openWindows: getOpenWindows(),
+      // WS-011: while the area is tiled the shell's own strip is gone and each group paints its tabs.
+      tabGroups: getTabGroupArrangement(state.context.project_id, getOpenWindows(), state.activeMenu),
       projectTabs: projectTabsForShell(),
       recentProjects: recentProjectsForShell(),
       // Tools > Launching External Applications: the rows are the administrator's dictionary as the
@@ -6425,7 +6510,53 @@ function renderApp(
     renderAppPreservingDrafts(container, state, persistence);
   };
 
+  // WS-011 — a tab clicked inside a group becomes that group's active tab (:1726-1732), and because the
+  // group holds a real window the root follows it through the same activation the chrome tabs use.
+  const selectTabGroupWindow = (menu: WorkspaceMenuKey): void => {
+    const open = getOpenWindows();
+    const projectId = state.context.project_id;
+    const next = activateTabGroupWindow(getTabGroupArrangement(projectId, open, state.activeMenu), menu);
+    rememberTabGroupArrangementFor(projectId, next, open, menu);
+    activateWindow(menu);
+  };
+
+  // A released splitter names the pair it divides; the model keeps every other band or column where it
+  // was (:1766-1768), so the host only stores the result and repaints from the arrangement.
+  const resizeTabGroupPair = (split: TabGroupSplitRef, percent: number): void => {
+    const open = getOpenWindows();
+    const projectId = state.context.project_id;
+    const next = resizeTabGroupSplit(getTabGroupArrangement(projectId, open, state.activeMenu), split, percent);
+    rememberTabGroupArrangementFor(projectId, next, open, state.activeMenu);
+    renderAppPreservingDrafts(container, state, persistence);
+  };
+
+  // The drop outline the drag drew (:1741-1761) decides which of the three model moves runs: a new band
+  // below the last one, a new group at the band's outer-most edge, or the tab joining another group.
+  const dropTabGroupWindow = (
+    menu: WorkspaceMenuKey,
+    target: "new-band" | "new-column" | "merge-into",
+    bandId: string,
+    groupId: string,
+  ): void => {
+    const open = getOpenWindows();
+    const projectId = state.context.project_id;
+    const current = getTabGroupArrangement(projectId, open, state.activeMenu);
+    const moved = target === "merge-into"
+      ? moveTabGroupWindow(current, menu, { bandId, groupId })
+      : target === "new-band"
+        ? tileHorizontally(current, menu, open)
+        : tileVertically(current, menu, open);
+    if (!moved.ok) return;
+    rememberTabGroupArrangementFor(projectId, moved.arrangement, open, state.activeMenu);
+    renderAppPreservingDrafts(container, state, persistence);
+  };
+
   renderMainWorkspace(workspace, state, {
+    // WS-011 — the tiling plane: the arrangement divides the window area and each gesture writes back.
+    tabGroups: getTabGroupArrangement(state.context.project_id, getOpenWindows(), state.activeMenu),
+    onTabGroupSelect: selectTabGroupWindow,
+    onTabGroupResize: resizeTabGroupPair,
+    onTabGroupDrop: dropTabGroupWindow,
     openWindows: getOpenWindows(),
     presentation: visualPreferences.presentation,
     autoReorg,
