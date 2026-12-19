@@ -10,16 +10,22 @@
  * activity write is issued.
  *
  * Usage:
- *   CUBI_PREVIEW_URL=http://127.0.0.1:4207 \
  *   CUBI_TESTED_CODE_SHA=<code commit> node e2e/activity-trace-logic-v26.mjs
+ *
+ *   Boots its own full-stack preview through e2e/witness-boot.mjs (construction_pm.preview on a free
+ *   port, its own temp database) and stops it in the teardown, because the CI witness job builds and
+ *   serves nothing itself by design. Set CUBI_PREVIEW_URL to attach to a preview you already serve;
+ *   then nothing is booted and nothing is stopped.
  */
 
 import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { Page, launchChrome, waitForHttp, artifactsDir, gitHead } from "./preview-e2e.mjs";
+import { ensurePreview, stampWitnessReport } from "./witness-boot.mjs";
 
-const baseUrl = process.env.CUBI_PREVIEW_URL || "http://127.0.0.1:4207";
+let baseUrl = process.env.CUBI_PREVIEW_URL || "";
+let witness = null;
 const evidenceDate = process.env.CUBI_EVIDENCE_DATE || "2026-11-13";
 const testedCodeSha = process.env.CUBI_TESTED_CODE_SHA || gitHead();
 const evidenceCommitSha = process.env.CUBI_EVIDENCE_COMMIT_SHA || null;
@@ -231,6 +237,10 @@ function assertNoScheduleWrites(label) {
 }
 
 async function main() {
+  // CI sets no CUBI_PREVIEW_URL on purpose, so the preview has to come up here or this harness
+  // witnesses nothing at all. When the variable is set, this stays the attach path it always was.
+  witness = await ensurePreview(baseUrl, log);
+  baseUrl = witness.baseUrl;
   const health = await waitForHttp(`${baseUrl}/preview/health`, 30000);
   if (!(health.status === "ok" || health.status === 200)) throw new Error(`preview health ${health.status}`);
   const chrome = await launchChrome();
@@ -275,6 +285,7 @@ async function main() {
     report.scheduleWrites = scheduleWrites;
     report.passed = scenarios.filter((entry) => entry.status === "pass").length;
     report.failed = scenarios.filter((entry) => entry.status === "fail").length;
+    stampWitnessReport(report, scenarios);
     const json = JSON.stringify(report, null, 2);
     writeFileSync(join(outDir, `${suiteName}.json`), json);
     writeFileSync(join(evidenceDir, `${suiteName}.json`), json);
@@ -496,6 +507,9 @@ async function main() {
     assert(consoleErrors.length === 0, `console errors: ${consoleErrors.join(" | ")}`);
     assert(apiFailures.length === 0, `API 5xx: ${JSON.stringify(apiFailures)}`);
   } finally {
+    // The preview is this harness's own process and temp database, and CI will not clean them up.
+    // Released before the stamp and the write, so a hung server cannot hold the job open.
+    if (witness) await witness.stop();
     writeReport();
     await chrome.stop();
   }
@@ -503,8 +517,8 @@ async function main() {
 
 main().then(() => {
   log(`\n${scenarios.filter((entry) => entry.status === "pass").length}/${scenarios.length} scenarios passed`);
-  process.exit(0);
+  process.exitCode = 0;
 }).catch((error) => {
   log(`\nFAILED: ${error && error.stack ? error.stack : error}`);
-  process.exit(1);
+  process.exitCode = 1;
 });

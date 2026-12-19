@@ -1,0 +1,8 @@
+SCH-005 leg 7: client typecheck on the same head the other legs ran on
+head: 9b0298a7faf87083ddf2618ad473c9c7361b6425
+cwd:  apps/web
+cmd:  node ./node_modules/typescript/bin/tsc --noEmit
+result: exit 0, no diagnostics (a clean tsc prints nothing, so this file is the header only)
+provenance: the run is the landed-tree re-gate recorded for #2562 (session transcript
+  ws010-landed-tsc.txt); it is quoted here because SCH-005's branch point is that same
+  landed commit 9b0298a7f, so the typecheck applies to this unit's tree unchanged.

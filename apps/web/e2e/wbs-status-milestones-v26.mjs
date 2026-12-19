@@ -9,15 +9,22 @@
  * is compared with the persisted percent_complete the workspace read returns.
  *
  * Usage:
- *   CUBI_PREVIEW_URL=http://127.0.0.1:4231 node e2e/wbs-status-milestones-v26.mjs
+ *   CUBI_TESTED_CODE_SHA=<code commit> node e2e/wbs-status-milestones-v26.mjs
+ *
+ *   Boots its own full-stack preview through e2e/witness-boot.mjs (construction_pm.preview on a free
+ *   port, its own temp database) and stops it in the teardown, because the CI witness job builds and
+ *   serves nothing itself by design. Set CUBI_PREVIEW_URL to attach to a preview you already serve;
+ *   then nothing is booted and nothing is stopped.
  */
 
 import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { Page, launchChrome, waitForHttp, artifactsDir, gitHead } from "./preview-e2e.mjs";
+import { ensurePreview, stampWitnessReport } from "./witness-boot.mjs";
 
-const baseUrl = process.env.CUBI_PREVIEW_URL || "http://127.0.0.1:4231";
+let baseUrl = process.env.CUBI_PREVIEW_URL || "";
+let witness = null;
 const evidenceDate = process.env.CUBI_EVIDENCE_DATE || "2026-11-13";
 const testedCodeSha = process.env.CUBI_TESTED_CODE_SHA || gitHead();
 const evidenceCommitSha = process.env.CUBI_EVIDENCE_COMMIT_SHA || null;
@@ -26,7 +33,10 @@ const evidenceDir = join(
   "docs", "workspace", "evidence", `wbs-002-status-milestones-${evidenceDate}`,
 );
 const outPrefix = "wbs-002-status-milestones";
-const outDir = join(artifactsDir, outPrefix);
+// The screenshots keep the register's prefix directory, which is the path the register cites. outDir is
+// re-pointed at the directory the CI witness job reads, because a harness whose evidence directory is
+// named for something else cannot be certified at all, however many scenarios it passes.
+const outDir = join(artifactsDir, "wbs-status-milestones-v26");
 mkdirSync(outDir, { recursive: true });
 mkdirSync(evidenceDir, { recursive: true });
 
@@ -53,7 +63,13 @@ function assert(condition, message) {
 function check(id, name, condition, detail = {}) {
   checks.push({ id, name, ok: Boolean(condition), detail });
   if (condition) log(`  PASS ${id} ${name}`);
-  else log(`  FAIL ${id} ${name} ${JSON.stringify(detail)}`);
+  else {
+    // The stamped verdict reads the scenario list and nothing else, so a check that disagrees with
+    // Help has to appear there; otherwise the artifact says passed over a run that exits red.
+    scenarios.push({ id, name, status: "fail", at: new Date().toISOString(), details: detail,
+      error: `check failed: ${JSON.stringify(detail)}` });
+    log(`  FAIL ${id} ${name} ${JSON.stringify(detail)}`);
+  }
 }
 
 async function scenario(id, name, body) {
@@ -290,6 +306,10 @@ async function reloadWorkspace(page) {
 }
 
 async function main() {
+  // CI sets no CUBI_PREVIEW_URL on purpose, so the preview has to come up here or this harness
+  // witnesses nothing at all. When the variable is set, this stays the attach path it always was.
+  witness = await ensurePreview(baseUrl, log);
+  baseUrl = witness.baseUrl;
   const health = await waitForHttp(`${baseUrl}/preview/health`, 30000);
   if (!(health.status === "ok" || health.status === 200)) throw new Error(`preview health ${health.status}`);
 
@@ -599,11 +619,22 @@ async function main() {
     });
   } catch (error) {
     summary.error = String(error?.message ?? error);
+    // An abort is a scenario of its own. Without it the stamp below sees only the checks that did
+    // run and reports a green artifact for a run that never finished.
+    scenarios.push({ id: "wbs-status-milestones-aborted", name: "the run reaches its teardown without throwing",
+      status: "fail", at: new Date().toISOString(), error: summary.error });
     log(`\nFAILED: ${summary.error}`);
   } finally {
+    // The preview is this harness's own process and temp database, and CI will not clean them up.
+    // Released before the stamp and the write, so a hung server cannot hold the job open.
+    if (witness) await witness.stop();
     summary.finishedAt = new Date().toISOString();
     summary.status = summary.error || checks.some((entry) => !entry.ok) ? "failed" : "passed";
+    // Stamped before either serialisation, so the register's copy and the gate's copy are the same bytes.
+    stampWitnessReport(summary, scenarios);
     writeFileSync(join(evidenceDir, "contract.json"), `${JSON.stringify(summary, null, 2)}\n`);
+    // Same object, same bytes; this is the copy the gate is allowed to read.
+    writeFileSync(join(outDir, "wbs-status-milestones-v26.json"), `${JSON.stringify(summary, null, 2)}\n`);
     await chrome.cdp.send("Browser.close").catch(() => undefined);
   }
 

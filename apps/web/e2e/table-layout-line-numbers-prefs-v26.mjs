@@ -26,16 +26,21 @@
  * preferences" (define_user_preferences.htm).
  *
  * Usage:
- *   CUBI_PREVIEW_URL=http://127.0.0.1:4233 node e2e/table-layout-line-numbers-prefs-v26.mjs
- *   (use a brand-new --database file; saved layouts survive --reset)
+ *   CUBI_TESTED_CODE_SHA=<code commit> node e2e/table-layout-line-numbers-prefs-v26.mjs
+ *
+ *   Boots its own full-stack preview through e2e/witness-boot.mjs (construction_pm.preview on a free
+ *   port, its own temp database) and stops it as the first thing the finally does, because the CI
+ *   witness job builds and serves nothing itself by design. Set CUBI_PREVIEW_URL to attach to a
+ *   preview you already serve; then nothing is booted and nothing is stopped.
  */
 
 import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { Page, launchChrome, waitForHttp, artifactsDir, gitHead } from "./preview-e2e.mjs";
+import { ensurePreview, stampWitnessReport } from "./witness-boot.mjs";
 
-const baseUrl = process.env.CUBI_PREVIEW_URL || "http://127.0.0.1:4233";
+let baseUrl = process.env.CUBI_PREVIEW_URL || "";
 const evidenceDate = process.env.CUBI_EVIDENCE_DATE || "2026-11-27";
 const testedCodeSha = process.env.CUBI_TESTED_CODE_SHA || gitHead();
 const evidenceCommitSha = process.env.CUBI_EVIDENCE_COMMIT_SHA || null;
@@ -337,6 +342,10 @@ async function toggleLineNumbersFromMenu(page) {
 }
 
 async function main() {
+  // CI sets no CUBI_PREVIEW_URL on purpose, so the preview has to come up here or this harness
+  // witnesses nothing at all. When the variable is set, this stays the attach path it always was.
+  const witness = await ensurePreview(baseUrl, log);
+  baseUrl = witness.baseUrl;
   const health = await waitForHttp(`${baseUrl}/preview/health`, 30000);
   if (!(health.status === "ok" || health.status === 200)) throw new Error(`preview health ${health.status}`);
   const chrome = await launchChrome();
@@ -940,6 +949,8 @@ async function main() {
       return { exceptions: 0, consoleErrors: 0, apiFailures: 0 };
     });
   } finally {
+    if (witness) await witness.stop();
+    stampWitnessReport(report, scenarios);
     writeReport();
     /* The suite passed 7/7 and still had to be killed by the runner cap: launchChrome() returns
        { child, userDataDir, cdp, stop } and nothing released the CDP sockets or the browser process,
