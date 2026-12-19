@@ -1,0 +1,43 @@
+=== poll 1 21:12:42Z in_progress	-	6cab0ab2b1c2a5f31575d663f48171a547026363	2026-12-19T21:11:49Z
+=== poll 2 21:13:45Z completed	success	6cab0ab2b1c2a5f31575d663f48171a547026363	2026-12-19T21:13:44Z
+RUN_COMPLETED completed	success	6cab0ab2b1c2a5f31575d663f48171a547026363	2026-12-19T21:13:44Z
+Get "https://api.github.com/repos/consttruction-pm/consttruction-pm-platform/actions/runs/50540200971/logs": dial tcp 20.250.119.72:443: connectex: A connection attempt failed because the connected party did not properly respond after a period of time, or established connection failed because connected host has failed to respond.
+=== files ===
+0_witness (top-down-estimation-v26.mjs).txt
+1_plan.txt
+plan
+witness (top-down-estimation-v26.mjs)
+=== verdict lines ===
+2327:2026-12-19T21:12:10.7969663Z [36;1mecho "pinned_to=$(git rev-parse HEAD)"[0m
+2335:2026-12-19T21:12:11.4508439Z pinned_to=6cab0ab2b1c2a5f31575d663f48171a547026363
+2336:2026-12-19T21:12:11.4588049Z ##[group]Run echo "checkout_head=$(git rev-parse HEAD)"
+2337:2026-12-19T21:12:11.4588378Z [36;1mecho "checkout_head=$(git rev-parse HEAD)"[0m
+2342:2026-12-19T21:12:11.4670939Z checkout_head=6cab0ab2b1c2a5f31575d663f48171a547026363
+2499:2026-12-19T21:12:43.5251873Z [36;1m# The artifact must name the commit this runner checked out, so gitHead and testedCodeSha can be[0m
+2505:2026-12-19T21:12:43.5255014Z [36;1mecho "harness_exit=$code"[0m
+2586:2026-12-19T21:13:38.2059493Z result=pass status=passed passed=12 failed=0 database=/tmp/cubi-preview-e2e-5SZPGx/preview-e2e.sqlite3 production=false
+2612:2026-12-19T21:13:38.3072032Z scenarios=12 pass=12 exceptions=0 consoleErrors=0 apiFailures=0
+2613:2026-12-19T21:13:38.3072592Z witness_exit=0
+2614:2026-12-19T21:13:38.3117445Z harness_exit=0
+2627:2026-12-19T21:13:38.3198830Z [36;1m  echo "NO_VERDICT_INSTRUMENT: neither the dispatched ref nor the tested commit carries the gate script, so this run cannot certify its own artifact"[0m
+2646:2026-12-19T21:13:38.3203629Z [36;1mecho "WITNESS_ACCEPTABLE"[0m
+2658:2026-12-19T21:13:38.3508230Z FILE top-down-estimation-v26/witness-report.json verdict=GREEN status=passed scenarios=12 pass=12 fail=0 gitHead=6cab0ab2b testedCodeSha=6cab0ab2b capturedAt=2026-12-19T21:12:58.693Z
+2659:2026-12-19T21:13:38.3509048Z VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=6cab0ab2b
+2660:2026-12-19T21:13:38.3543825Z WITNESS_ACCEPTABLE
+3:2026-12-19T21:12:43.5251866Z [36;1m# The artifact must name the commit this runner checked out, so gitHead and testedCodeSha can be[0m
+9:2026-12-19T21:12:43.5255011Z [36;1mecho "harness_exit=$code"[0m
+90:2026-12-19T21:13:38.2059481Z result=pass status=passed passed=12 failed=0 database=/tmp/cubi-preview-e2e-5SZPGx/preview-e2e.sqlite3 production=false
+116:2026-12-19T21:13:38.3071998Z scenarios=12 pass=12 exceptions=0 consoleErrors=0 apiFailures=0
+117:2026-12-19T21:13:38.3072582Z witness_exit=0
+118:2026-12-19T21:13:38.3117416Z harness_exit=0
+13:2026-12-19T21:13:38.3198796Z [36;1m  echo "NO_VERDICT_INSTRUMENT: neither the dispatched ref nor the tested commit carries the gate script, so this run cannot certify its own artifact"[0m
+32:2026-12-19T21:13:38.3203628Z [36;1mecho "WITNESS_ACCEPTABLE"[0m
+44:2026-12-19T21:13:38.3508217Z FILE top-down-estimation-v26/witness-report.json verdict=GREEN status=passed scenarios=12 pass=12 fail=0 gitHead=6cab0ab2b testedCodeSha=6cab0ab2b capturedAt=2026-12-19T21:12:58.693Z
+45:2026-12-19T21:13:38.3509046Z VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=6cab0ab2b
+46:2026-12-19T21:13:38.3543803Z WITNESS_ACCEPTABLE
+37:2026-12-19T21:12:10.7969660Z [36;1mecho "pinned_to=$(git rev-parse HEAD)"[0m
+45:2026-12-19T21:12:11.4508413Z pinned_to=6cab0ab2b1c2a5f31575d663f48171a547026363
+1:﻿2026-12-19T21:12:11.4588038Z ##[group]Run echo "checkout_head=$(git rev-parse HEAD)"
+2:2026-12-19T21:12:11.4588375Z [36;1mecho "checkout_head=$(git rev-parse HEAD)"[0m
+7:2026-12-19T21:12:11.4670917Z checkout_head=6cab0ab2b1c2a5f31575d663f48171a547026363
+WATCHER_DONE 21:14:32Z

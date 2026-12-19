@@ -1,0 +1,34 @@
+=== poll 1 21:16:35Z in_progress	-	6cab0ab2b1c2a5f31575d663f48171a547026363	2026-12-19T21:16:30Z
+=== poll 2 21:17:23Z in_progress	-	6cab0ab2b1c2a5f31575d663f48171a547026363	2026-12-19T21:17:21Z
+=== poll 3 21:18:23Z in_progress	-	6cab0ab2b1c2a5f31575d663f48171a547026363	2026-12-19T21:17:21Z
+=== poll 4 21:19:10Z completed	success	6cab0ab2b1c2a5f31575d663f48171a547026363	2026-12-19T21:18:51Z
+RUN_COMPLETED completed	success	6cab0ab2b1c2a5f31575d663f48171a547026363	2026-12-19T21:18:51Z
+=== files ===
+0_witness (level-resources-v26.mjs).txt
+1_plan.txt
+plan
+witness (level-resources-v26.mjs)
+=== verdict lines ===
+2342:2026-12-19T21:17:44.7305055Z [36;1mecho "pinned_to=$(git rev-parse HEAD)"[0m
+2350:2026-12-19T21:17:45.1338205Z pinned_to=6cab0ab2b1c2a5f31575d663f48171a547026363
+2351:2026-12-19T21:17:45.1384964Z ##[group]Run echo "checkout_head=$(git rev-parse HEAD)"
+2352:2026-12-19T21:17:45.1385380Z [36;1mecho "checkout_head=$(git rev-parse HEAD)"[0m
+2357:2026-12-19T21:17:45.1471894Z checkout_head=6cab0ab2b1c2a5f31575d663f48171a547026363
+2517:2026-12-19T21:18:13.8548388Z [36;1mecho "harness_exit=$code"[0m
+2557:2026-12-19T21:18:46.5294143Z harness_exit=0
+2589:2026-12-19T21:18:46.5360305Z [36;1mecho "WITNESS_ACCEPTABLE"[0m
+2601:2026-12-19T21:18:46.5716271Z FILE level-resources-v26/level-resources-v26.json verdict=GREEN status=passed scenarios=5 pass=5 fail=0 gitHead=6cab0ab2b testedCodeSha=6cab0ab2b capturedAt=2026-12-19T21:18:31.315Z
+2602:2026-12-19T21:18:46.5718195Z VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=6cab0ab2b
+2603:2026-12-19T21:18:46.5766060Z WITNESS_ACCEPTABLE
+9:2026-12-19T21:18:13.8548383Z [36;1mecho "harness_exit=$code"[0m
+49:2026-12-19T21:18:46.5294095Z harness_exit=0
+32:2026-12-19T21:18:46.5360303Z [36;1mecho "WITNESS_ACCEPTABLE"[0m
+44:2026-12-19T21:18:46.5716247Z FILE level-resources-v26/level-resources-v26.json verdict=GREEN status=passed scenarios=5 pass=5 fail=0 gitHead=6cab0ab2b testedCodeSha=6cab0ab2b capturedAt=2026-12-19T21:18:31.315Z
+45:2026-12-19T21:18:46.5718184Z VERDICT ok artifacts=1 red=0 fixtures_skipped=0 expect=6cab0ab2b
+46:2026-12-19T21:18:46.5766034Z WITNESS_ACCEPTABLE
+37:2026-12-19T21:17:44.7305053Z [36;1mecho "pinned_to=$(git rev-parse HEAD)"[0m
+45:2026-12-19T21:17:45.1338162Z pinned_to=6cab0ab2b1c2a5f31575d663f48171a547026363
+1:﻿2026-12-19T21:17:45.1384951Z ##[group]Run echo "checkout_head=$(git rev-parse HEAD)"
+2:2026-12-19T21:17:45.1385377Z [36;1mecho "checkout_head=$(git rev-parse HEAD)"[0m
+7:2026-12-19T21:17:45.1471873Z checkout_head=6cab0ab2b1c2a5f31575d663f48171a547026363
+WATCHER_DONE 21:19:24Z

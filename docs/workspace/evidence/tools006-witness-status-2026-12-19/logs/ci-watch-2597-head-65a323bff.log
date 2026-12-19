@@ -1,0 +1,12 @@
+=== poll 1 21:03:50Z completed=9 pending=0
+Vercel Preview Comments|completed|success
+test (3.12)|completed|success
+typecheck (apps/mobile)|completed|success
+test (3.13)|completed|success
+typecheck (apps/web)|completed|success
+typecheck (apps/client-sync)|completed|success
+test (3.11)|completed|success
+web|completed|success
+typecheck (apps/desktop)|completed|success
+ALL_COMPLETED poll=1
+WATCHER_DONE

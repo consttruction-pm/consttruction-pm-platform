@@ -1,0 +1,34 @@
+{
+  "at": "2026-12-19T21:05:18.350Z",
+  "pr": 2597,
+  "pr_head": "65a323bff048095d6ef2c16fd348d483347f5c10",
+  "head": "65a323bff048095d6ef2c16fd348d483347f5c10",
+  "base": "85fc075d8c107a5525d655ea22c005d528b0c7b6",
+  "merge_base": "257b56d27093e0f1b45ffe5e8d369ba61453879f",
+  "state": {
+    "state": "OPEN",
+    "isDraft": false,
+    "mergeable": "UNKNOWN"
+  },
+  "predicted_tree": "4a9649d9e5c7dd7832ef366c3db8c7a0cbbe55d5",
+  "head_blobs": {
+    "apps/web/e2e/top-down-estimation-v26.mjs": "bbdc9ae1e31e2271e0c17cae671f3e57131f0930",
+    "tests/test_witness_report_gate_contract.py": "d785de685026f7e84c873fde8ed0509d5014daab"
+  },
+  "base_blobs": {
+    "apps/web/e2e/top-down-estimation-v26.mjs": "c7979f4734c345db66df3626c9c51ff346cc8415",
+    "tests/test_witness_report_gate_contract.py": "ABSENT"
+  },
+  "landing_blobs": {
+    "apps/web/e2e/top-down-estimation-v26.mjs": "bbdc9ae1e31e2271e0c17cae671f3e57131f0930",
+    "tests/test_witness_report_gate_contract.py": "d785de685026f7e84c873fde8ed0509d5014daab"
+  },
+  "paths": [
+    "apps/web/e2e/top-down-estimation-v26.mjs",
+    "tests/test_witness_report_gate_contract.py"
+  ],
+  "landing_paths": [
+    "apps/web/e2e/top-down-estimation-v26.mjs",
+    "tests/test_witness_report_gate_contract.py"
+  ]
+}

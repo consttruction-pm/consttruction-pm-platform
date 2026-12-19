@@ -1,0 +1,22 @@
+# positive control for the blob-carry argument in ci-note-head-b5c1f2992.md
+# same instrument, same head, but compared against 6cab0ab2b (main before the CB-52 merge);
+# witness-boot.mjs MUST differ and the instrument MUST exit non-zero, otherwise an all-identical reading is vacuous.
+# run 2026-12-19T22:20:57Z
+# The paragraph below is the instrument's own prose with the control baseline substituted: the witnesses
+# certified `1794f36cc`, NOT `6cab0ab2b`. Only the comparison columns matter here - this run exists to show
+# the tool can and does report DIFF, and refuses (exit 3) when the certification would not carry.
+wrote C:\Users\SAAMFF~1\AppData\Local\Temp/ci2600-note.md bytes=2129 green=7 red=0 pending=0 allSame=false
+control_exit=3
+## Why the CI witness certification carries to this head
+
+The two served-browser legs were certified on `6cab0ab2b1c2a5f31575d663f48171a547026363` (runs 50542556982 and 50542563934, both `WITNESS_ACCEPTABLE`). The head carries only docs-only commits past that tree, so instead of burning another CI cycle the witness inputs are compared blob by blob:
+
+| input | blob on the witnessed tree | blob on the gated head | carry |
+|---|---|---|---|
+| `apps/web/e2e/witness-boot.mjs` | 2f817c7633b4178488309bd5a156e2045521434c | 5de3d3f574ea21ad5d3fe4ebfd0f891c97219273 | DIFF |
+| `apps/web/e2e/top-down-estimation-v26.mjs` | bbdc9ae1e31e2271e0c17cae671f3e57131f0930 | bbdc9ae1e31e2271e0c17cae671f3e57131f0930 | SAME |
+| `apps/web/e2e/level-resources-v26.mjs` | 3d3ceac3ee03a0487025bc121b2ddcd48aac6148 | 3d3ceac3ee03a0487025bc121b2ddcd48aac6148 | SAME |
+| `docs/qa/tools/v26-help-parity-audit/ci-witness-verdict.mjs` | 646cccaeb603068e0df7773d1ebac9970a94d1be | 646cccaeb603068e0df7773d1ebac9970a94d1be | SAME |
+| `tests/test_witness_report_gate_contract.py` | d785de685026f7e84c873fde8ed0509d5014daab | d785de685026f7e84c873fde8ed0509d5014daab | SAME |
+
+A DIFF row above means the certification does not carry and a re-dispatch is owed.

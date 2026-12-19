@@ -1,0 +1,11 @@
+# Actions run 50529272887 (workflow: Line 5 browser witness, full-stack preview). Harness verdict lines only.
+# Source: the run's own job log, downloaded from /actions/runs/50529272887/logs and unzipped to C:\Users\SAAMFF~1\AppData\Local\Temp/w50529272887.
+# Extracted by scripts/extract-verdict.cjs, which drops the runner timestamp and ANSI codes and keeps the first occurrence of each distinct line.
+pinned_to=2f6d441b78d2cbb09e118a2ad5fc0928c4a9811e
+checkout_head=2f6d441b78d2cbb09e118a2ad5fc0928c4a9811e
+result=pass database=/tmp/cubi-preview-e2e-GDLZda/preview-e2e.sqlite3 production=false
+scenarios=12 pass=12 exceptions=0 consoleErrors=0 apiFailures=0
+witness_exit=0
+harness_exit=0
+FILE top-down-estimation-v26/witness-report.json verdict=RED status=undefined scenarios=12 pass=12 fail=0 gitHead=2f6d441b7 testedCodeSha=2f6d441b7 capturedAt=2026-12-19T19:25:56.067Z problems=[status_absent]
+VERDICT refused red=1 of 1 reports (fixtures_skipped=0)

@@ -1,0 +1,17 @@
+OK   pr_head_is_gated_commit: pr head 65a323bff048095d6ef2c16fd348d483347f5c10 gated 65a323bff048095d6ef2c16fd348d483347f5c10
+OK   landing_parent_pinned: main was 85fc075d8c107a5525d655ea22c005d528b0c7b6 when the prediction was taken
+OK   main_moved_off_parent: main is now 6cab0ab2b1c2a5f31575d663f48171a547026363
+OK   landed_tree_equals_prediction: tree(origin/main)=4a9649d9e5c7dd7832ef366c3db8c7a0cbbe55d5 predicted=4a9649d9e5c7dd7832ef366c3db8c7a0cbbe55d5
+OK   changed_paths_are_exactly_the_landing_delta: landed=2 predicted=2
+OK   pr_content_in_main apps/web/e2e/top-down-estimation-v26.mjs: head bbdc9ae1e31e2271e0c17cae671f3e57131f0930 landed bbdc9ae1e31e2271e0c17cae671f3e57131f0930
+OK   pr_content_in_main tests/test_witness_report_gate_contract.py: head d785de685026f7e84c873fde8ed0509d5014daab landed d785de685026f7e84c873fde8ed0509d5014daab
+OK   predicted_blob_carried apps/web/e2e/top-down-estimation-v26.mjs: predicted bbdc9ae1e31e2271e0c17cae671f3e57131f0930 landed bbdc9ae1e31e2271e0c17cae671f3e57131f0930
+OK   predicted_blob_carried tests/test_witness_report_gate_contract.py: predicted d785de685026f7e84c873fde8ed0509d5014daab landed d785de685026f7e84c873fde8ed0509d5014daab
+OK   untouched_authored_paths_were_already_on_main: 0 authored path(s) unchanged by the landing: (none)
+OK   planted_tree_mismatch_is_detected: landed tree vs merge-base tree 9e029e27119a0df2920c48e630153c18311c2e8e reports inequality
+OK   planted_blob_mismatch_is_detected: changed path apps/web/e2e/top-down-estimation-v26.mjs: landed bbdc9ae1e31e2271e0c17cae671f3e57131f0930 vs planted pre-change c7979f4734c345db66df3626c9c51ff346cc8415
+OK   landing_is_squash_with_one_parent: parents(origin/main)=85fc075d8c107a5525d655ea22c005d528b0c7b6
+OK   landing_parent_is_the_pinned_base: parent=85fc075d8c107a5525d655ea22c005d528b0c7b6 pinned=85fc075d8c107a5525d655ea22c005d528b0c7b6
+OK   gated_head_is_non_ancestor: merge-base --is-ancestor 65a323bff 6cab0ab2b -> false
+OK   pr_closed_as_merged: state=MERGED mergedAt=2026-12-19T21:05:46Z mergeCommit=6cab0ab2b1c2a5f31575d663f48171a547026363
+LEDGER GREEN pr=2597 checks=16 red=0 landed=6cab0ab2b1c2a5f31575d663f48171a547026363 tree=4a9649d9e5c7dd7832ef366c3db8c7a0cbbe55d5 predicted=4a9649d9e5c7dd7832ef366c3db8c7a0cbbe55d5 parent=85fc075d8c107a5525d655ea22c005d528b0c7b6

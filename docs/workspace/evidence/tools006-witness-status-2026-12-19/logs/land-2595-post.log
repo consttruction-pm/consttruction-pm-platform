@@ -1,0 +1,23 @@
+OK   pr_head_is_gated_commit: pr head 459c4877539753db25f97ef1e9e45dd2136331cd gated 459c4877539753db25f97ef1e9e45dd2136331cd
+OK   landing_parent_pinned: main was 1803d20422d6a2de7a1d2c354734c211bdeb5a03 when the prediction was taken
+OK   main_moved_off_parent: main is now 7b13756f566594d8e379f2f376f86d2b024f4163
+OK   landed_tree_equals_prediction: tree(origin/main)=c2846cd41a384a05f862c4070768334dd35edaae predicted=c2846cd41a384a05f862c4070768334dd35edaae
+OK   changed_paths_are_exactly_the_landing_delta: landed=5 predicted=5
+OK   pr_content_in_main docs/qa/tools/v26-help-parity-audit/help-coverage-matrix.tsv: head 4ea57edb28c0a6a3ebef780b8e942e2b99e865a7 landed 4ea57edb28c0a6a3ebef780b8e942e2b99e865a7
+OK   pr_content_in_main docs/qa/tools/v26-help-parity-audit/help-topic-verdicts.tsv: head ae0cdaab5b65cc8b9802bfb6e0ba8a07432f66d4 landed ae0cdaab5b65cc8b9802bfb6e0ba8a07432f66d4
+OK   pr_content_in_main docs/qa/tools/v26-help-parity-audit/register-coordinate-drift.mjs: head 0f4386789aeb1c65e46428b6014d39d83cf93c00 landed 0f4386789aeb1c65e46428b6014d39d83cf93c00
+OK   pr_content_in_main docs/qa/tools/v26-help-parity-audit/topic-coordinate-open.tsv: head 7b623e6033dd1093cde4f24dc24b053c9993e7b9 landed 7b623e6033dd1093cde4f24dc24b053c9993e7b9
+OK   pr_content_in_main docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md: head 3a445d781384789e9ce3ba8af4999065b79dc153 landed 3a445d781384789e9ce3ba8af4999065b79dc153
+OK   predicted_blob_carried docs/qa/tools/v26-help-parity-audit/help-coverage-matrix.tsv: predicted 4ea57edb28c0a6a3ebef780b8e942e2b99e865a7 landed 4ea57edb28c0a6a3ebef780b8e942e2b99e865a7
+OK   predicted_blob_carried docs/qa/tools/v26-help-parity-audit/help-topic-verdicts.tsv: predicted ae0cdaab5b65cc8b9802bfb6e0ba8a07432f66d4 landed ae0cdaab5b65cc8b9802bfb6e0ba8a07432f66d4
+OK   predicted_blob_carried docs/qa/tools/v26-help-parity-audit/register-coordinate-drift.mjs: predicted 0f4386789aeb1c65e46428b6014d39d83cf93c00 landed 0f4386789aeb1c65e46428b6014d39d83cf93c00
+OK   predicted_blob_carried docs/qa/tools/v26-help-parity-audit/topic-coordinate-open.tsv: predicted 7b623e6033dd1093cde4f24dc24b053c9993e7b9 landed 7b623e6033dd1093cde4f24dc24b053c9993e7b9
+OK   predicted_blob_carried docs/workspace/architecture/v26-window-traceability-and-acceptance-matrix.md: predicted 3a445d781384789e9ce3ba8af4999065b79dc153 landed 3a445d781384789e9ce3ba8af4999065b79dc153
+OK   untouched_authored_paths_were_already_on_main: 0 authored path(s) unchanged by the landing: (none)
+OK   planted_tree_mismatch_is_detected: landed tree vs merge-base tree 9e029e27119a0df2920c48e630153c18311c2e8e reports inequality
+OK   planted_blob_mismatch_is_detected: changed path docs/qa/tools/v26-help-parity-audit/help-coverage-matrix.tsv: landed 4ea57edb28c0a6a3ebef780b8e942e2b99e865a7 vs planted pre-change e3d04c2c168da705aea3e17bb96696e0b5704b21
+OK   landing_is_squash_with_one_parent: parents(origin/main)=1803d20422d6a2de7a1d2c354734c211bdeb5a03
+OK   landing_parent_is_the_pinned_base: parent=1803d20422d6a2de7a1d2c354734c211bdeb5a03 pinned=1803d20422d6a2de7a1d2c354734c211bdeb5a03
+OK   gated_head_is_non_ancestor: merge-base --is-ancestor 459c48775 7b13756f5 -> false
+OK   pr_closed_as_merged: state=MERGED mergedAt=2026-12-19T20:59:20Z mergeCommit=7b13756f566594d8e379f2f376f86d2b024f4163
+LEDGER GREEN checks=22 red=0 landed=7b13756f566594d8e379f2f376f86d2b024f4163 tree=c2846cd41a384a05f862c4070768334dd35edaae predicted=c2846cd41a384a05f862c4070768334dd35edaae parent=1803d20422d6a2de7a1d2c354734c211bdeb5a03
