@@ -55,7 +55,7 @@ is used). Values are never committed.
 
 | Name | Required | Purpose |
 | --- | --- | --- |
-| `CONSTRUCTION_PM_DATABASE_URL` | yes | PostgreSQL DSN (`postgresql://…`). Use a pooled/serverless endpoint if the provider offers one; the runtime also keeps a small in-instance pool. |
+| `CONSTRUCTION_PM_DATABASE_URL` | yes | PostgreSQL DSN (`postgresql://…`). `from_environment` prefers this name, then falls back to the Supabase integration's `POSTGRES_URL_NON_POOLING` (the session pooler); it never reads `POSTGRES_URL`, whose transaction pooling is incompatible with this runtime's prepared statements. The runtime keeps a small in-instance pool. |
 | `CONSTRUCTION_PM_SESSION_SECRET` | yes | ≥ 32 characters. Used for CSRF derivation and pseudonymous IP hashing. Rotating it invalidates CSRF tokens and IP hashes, not sessions. |
 | `CONSTRUCTION_PM_PUBLIC_ORIGIN` | yes | Exact HTTPS origin, e.g. `https://cubi-web-preview-git-main-foroughichamshir-7811.vercel.app` — the value production's own entry carries on 2026-12-14 (@`origin-resolve-witness-1797265511.json`). Login/logout/mutations are rejected when `Origin` does not match. |
 | `CONSTRUCTION_PM_DB_POOL_SIZE` | no | Idle connections per warm instance (1–8, default 2). |
