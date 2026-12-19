@@ -1,14 +1,10 @@
 import type { WorkspaceActivityRow, WorkspaceCalendarMode, WorkspaceMenuKey, WorkspaceWbsNode } from "./workspace-model.js";
 import {
-  accountPasswordConfirmMismatch,
-  accountPasswordMessageText,
-  accountPasswordText,
   captureAccountPasswordPanel,
   findAccountPasswordPanel,
   readAccountPasswordEntry,
   restoreAccountPasswordPanel,
   revealAccountPasswordFields,
-  setAccountPasswordMessage,
   type AccountPasswordEntry,
   type AccountPasswordPanelSnapshot,
 } from "./account-password.js";
@@ -4103,11 +4099,10 @@ function bindHost(host: HTMLElement): void {
       const panel = dialog ? findAccountPasswordPanel(dialog) : null;
       const entry = readAccountPasswordEntry((name) => data.get(name)?.toString() ?? "");
       if (!panel) return;
-      if (accountPasswordConfirmMismatch(entry)) {
-        setAccountPasswordMessage(panel, "error", accountPasswordMessageText(panel, "PASSWORD_CONFIRM_MISMATCH"));
-        return;
-      }
-      setAccountPasswordMessage(panel, "busy", accountPasswordText(panel, "busy"));
+      // The step-6 agreement, the busy line, the post and the answer all belong to
+      // account-password.ts, the one flow the Personal Workbench panel runs too. This
+      // shell only routes the typed entry and keeps the dialog open, so the result
+      // line stays readable on the surface the user is on.
       runtime?.handlers.onAccountPassword?.(entry);
       return;
     }
