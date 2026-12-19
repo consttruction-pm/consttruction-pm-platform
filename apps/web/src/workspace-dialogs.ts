@@ -6,7 +6,7 @@
  * decorative option without an effect.
  */
 import type { ChromeLayoutState } from "./workspace-chrome.js";
-import { accountPasswordCopy } from "./account-password.js";
+import { accountPasswordCopy, accountPasswordPanelMarkup } from "./account-password.js";
 import {
   DEFAULT_PAGE_SETUP,
   DEFAULT_PAGE_SETUP_SCALING,
@@ -1231,44 +1231,43 @@ function formatsEditor(optionsInput: DialogOptions): string {
  */
 function accountPasswordEditor(locale: string): string {
   const copy = accountPasswordCopy((en, fa) => t(locale, en, fa));
-  return `<fieldset class="cp-dialog-group" data-preference-tab="password">
-      <legend>${esc(t(locale, "Password", "رمز عبور"))}</legend>
-      <p class="cp-dialog-note">${esc(t(
+  // The panel is built by account-password.ts - the same builder the Personal
+  // Workbench calls - so the data hooks, the accountPassword.* entry names and the
+  // hidden/disabled pairing cannot drift apart between the two surfaces that offer
+  // Help's printed page 83 steps 1-7. This file owns only the wording and the classes.
+  return accountPasswordPanelMarkup({
+    id: "cp-account-password-fields",
+    copy,
+    groupAttribute: 'data-preference-tab="password"',
+    labels: {
+      heading: t(locale, "Password", "رمز عبور"),
+      note: t(
         locale,
         "Changing your password stores a new one under the Admin Preferences password policy and signs out every other session of this account. Your current password is verified before anything is written.",
         "تغییر رمز عبور، رمز جدید را بر اساس سیاست رمز عبورِ تنظیمات مدیریتی ذخیره می‌کند و همهٔ نشست‌های دیگر این حساب را از سیستم خارج می‌سازد. پیش از هر نوشتن، رمز فعلی شما راستی‌آزمایی می‌شود.",
-      ))}</p>
-      <button type="button" class="cp-dialog-action" data-account-password-reveal aria-expanded="false" aria-controls="cp-account-password-fields">${esc(t(locale, "Password", "رمز عبور"))}</button>
-      <div
-        class="cp-dialog-subgroup"
-        id="cp-account-password-fields"
-        data-account-password-fields
-        data-account-password-copy="${esc(JSON.stringify(copy))}"
-        hidden
-      >
-        <label class="cp-dialog-row"><span>${esc(t(locale, "Current password", "رمز عبور فعلی"))}</span>
-          <input type="password" name="accountPassword.current" autocomplete="current-password" disabled>
-        </label>
-        <label class="cp-dialog-row"><span>${esc(t(locale, "New password", "رمز عبور جدید"))}</span>
-          <input type="password" name="accountPassword.new" autocomplete="new-password" disabled>
-        </label>
-        <label class="cp-dialog-row"><span>${esc(t(locale, "Confirm password", "تأیید رمز عبور"))}</span>
-          <input type="password" name="accountPassword.confirm" autocomplete="new-password" disabled>
-        </label>
-        <p class="cp-dialog-row cp-dialog-readout"><span>${esc(t(locale, "Password policy", "سیاست رمز عبور"))}</span>
-          <output data-account-password-rule>${esc(copy["text.rule_loading"] ?? "")}</output>
-        </p>
-        <p class="cp-dialog-row cp-dialog-readout"><span>${esc(t(locale, "Result", "نتیجه"))}</span>
-          <output role="status" data-account-password-message data-state=""></output>
-        </p>
-        <button type="submit" name="accountPasswordAction" value="change" data-account-password-submit disabled>${esc(t(locale, "OK", "تأیید"))}</button>
-        <p class="cp-dialog-note">${esc(t(
-          locale,
-          "The reference hides this tab when the product runs in LDAP authentication mode or through Cloud Connect. CUBI authenticates against its own identity store, so the tab is always offered; passwords are case-sensitive and a password set under another policy stays valid until it is changed.",
-          "مرجع این تب را وقتی محصول با احراز هویت LDAP یا از راه Cloud Connect کار می‌کند پنهان می‌کند. کابی با مخزن هویت خود احراز هویت می‌کند، پس این تب همیشه ارائه می‌شود؛ رمزها به حروف بزرگ و کوچک حساس‌اند و رمزی که با سیاست دیگر تنظیم شده تا تغییر نکردن معتبر می‌ماند.",
-        ))}</p>
-      </div>
-    </fieldset>`;
+      ),
+      reveal: t(locale, "Password", "رمز عبور"),
+      current: t(locale, "Current password", "رمز عبور فعلی"),
+      next: t(locale, "New password", "رمز عبور جدید"),
+      confirm: t(locale, "Confirm password", "تأیید رمز عبور"),
+      rule: t(locale, "Password policy", "سیاست رمز عبور"),
+      result: t(locale, "Result", "نتیجه"),
+      submit: t(locale, "OK", "تأیید"),
+      footer: t(
+        locale,
+        "The reference hides this tab when the product runs in LDAP authentication mode or through Cloud Connect. CUBI authenticates against its own identity store, so the tab is always offered; passwords are case-sensitive and a password set under another policy stays valid until it is changed.",
+        "مرجع این تب را وقتی محصول با احراز هویت LDAP یا از راه Cloud Connect کار می‌کند پنهان می‌کند. کابی با مخزن هویت خود احراز هویت می‌کند، پس این تب همیشه ارائه می‌شود؛ رمزها به حروف بزرگ و کوچک حساس‌اند و رمزی که با سیاست دیگر تنظیم شده تا تغییر نکردن معتبر می‌ماند.",
+      ),
+    },
+    skin: {
+      group: "cp-dialog-group",
+      note: "cp-dialog-note",
+      reveal: "cp-dialog-action",
+      fields: "cp-dialog-subgroup",
+      row: "cp-dialog-row",
+      readout: "cp-dialog-row cp-dialog-readout",
+    },
+  });
 }
 
 /**

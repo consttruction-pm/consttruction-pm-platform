@@ -10895,6 +10895,12 @@ dialog.cp-project-details::backdrop{background:rgba(15,34,56,.32)}
 .cp-wb-account-submit { justify-self:start; min-height:38px; padding:.5rem 1rem; border:1px solid transparent; border-radius:8px; background:var(--wb-blue); color:#fff; font:inherit; font-weight:700; cursor:pointer; }
 .cp-wb-account-submit:disabled { opacity:.55; cursor:not-allowed; }
 .cp-wb-account-message { margin:.7rem 0 0; font-size:.88rem; }
+.cp-wb-account-group { margin:0; padding:0; border:0; min-width:0; }
+.cp-wb-account-note { margin:0; font-size:.85rem; color:#667085; }
+.cp-wb-account-reveal { justify-self:start; min-height:38px; padding:.5rem 1rem; border:1px solid #d9e0e7; border-radius:8px; background:#f2f5f8; color:#17202a; font:inherit; font-weight:700; cursor:pointer; }
+.cp-wb-account-fields:not([hidden]) { display:grid; gap:.9rem; }
+.cp-wb-account-readout { margin:0; font-size:.85rem; color:#667085; }
+.cp-wb-account-readout output { color:#17202a; }
 .cp-wb-account-message[data-state="ok"] { color:#0f7b3f; }
 .cp-wb-account-message[data-state="error"] { color:#8a1f1f; }
 .cp-wb-environments,.cp-wb-projects,.cp-wb-tasks,.cp-wb-help { margin-top:2rem; }

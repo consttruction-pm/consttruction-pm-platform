@@ -1,5 +1,9 @@
 import { FetchSessionApi, type ProjectSummary } from "./session-api.js";
-import { withCsrfHeader } from "./csrf.js";
+import {
+  accountPasswordCopy,
+  accountPasswordPanelMarkup,
+  bindAccountPasswordPanel,
+} from "./account-password.js";
 
 /**
  * Personal Workbench — the signed-in entry surface that sits between the
@@ -55,6 +59,10 @@ type Copy = {
   changePassword: string;
   passwordChanged: string;
   passwordMismatch: string;
+  passwordNote: string;
+  passwordReveal: string;
+  passwordRule: string;
+  passwordResult: string;
 };
 
 export const WORKBENCH_COPY: Record<WorkbenchLocale, Copy> = {
@@ -102,6 +110,10 @@ export const WORKBENCH_COPY: Record<WorkbenchLocale, Copy> = {
     changePassword: "Change password",
     passwordChanged: "Your password was changed. Other sessions were signed out.",
     passwordMismatch: "The two new passwords do not match.",
+      passwordNote: "Your current password is verified before the new one is stored, the Admin Preferences password policy applies, and every other session of this account is signed out.",
+      passwordReveal: "Password",
+      passwordRule: "Password policy",
+      passwordResult: "Result",
   },
   fa: {
     title: "میزکار شخصی",
@@ -147,6 +159,10 @@ export const WORKBENCH_COPY: Record<WorkbenchLocale, Copy> = {
     changePassword: "تغییر رمز",
     passwordChanged: "رمز شما تغییر کرد. نشست‌های دیگر بسته شدند.",
     passwordMismatch: "رمزهای جدید یکسان نیستند.",
+      passwordNote: "پیش از ذخیرهٔ رمز جدید، رمز فعلی شما راستی‌آزمایی می‌شود، سیاست رمز عبورِ تنظیمات مدیریتی اعمال می‌گردد و همهٔ نشست‌های دیگر این حساب از سیستم خارج می‌شوند.",
+      passwordReveal: "رمز عبور",
+      passwordRule: "سیاست رمز عبور",
+      passwordResult: "نتیجه",
   },
   de: {
     title: "Persönliche Werkbank",
@@ -192,6 +208,10 @@ export const WORKBENCH_COPY: Record<WorkbenchLocale, Copy> = {
     changePassword: "Passwort ändern",
     passwordChanged: "Ihr Passwort wurde geändert. Andere Sitzungen wurden beendet.",
     passwordMismatch: "Die neuen Passwörter stimmen nicht überein.",
+      passwordNote: "Ihr aktuelles Passwort wird geprüft, bevor das neue gespeichert wird; die Passwortrichtlinie der Administration wird angewendet, und alle anderen Sitzungen dieses Kontos werden beendet.",
+      passwordReveal: "Passwort",
+      passwordRule: "Passwortrichtlinie",
+      passwordResult: "Ergebnis",
   },
   zh: {
     title: "个人工作台",
@@ -237,6 +257,10 @@ export const WORKBENCH_COPY: Record<WorkbenchLocale, Copy> = {
     changePassword: "更改密码",
     passwordChanged: "密码已更改，其他会话已退出。",
     passwordMismatch: "两次输入的新密码不一致。",
+      passwordNote: "系统会先验证您当前的密码，再存储新密码，并应用管理偏好设置中的密码策略，此账户的所有其他会话将退出登录。",
+      passwordReveal: "密码",
+      passwordRule: "密码策略",
+      passwordResult: "结果",
   },
   ar: {
     title: "مساحة العمل الشخصية",
@@ -282,6 +306,10 @@ export const WORKBENCH_COPY: Record<WorkbenchLocale, Copy> = {
     changePassword: "تغيير كلمة المرور",
     passwordChanged: "تم تغيير كلمة المرور وإنهاء الجلسات الأخرى.",
     passwordMismatch: "كلمتا المرور الجديدتان غير متطابقتين.",
+      passwordNote: "يتم التحقق من كلمة المرور الحالية قبل حفظ الجديدة، وتُطبَّق سياسة كلمة مرور الإعدادات الإدارية، وتُنهى كل الجلسات الأخرى لهذا الحساب.",
+      passwordReveal: "كلمة المرور",
+      passwordRule: "سياسة كلمة المرور",
+      passwordResult: "النتيجة",
   },
   fr: {
     title: "Bureau personnel",
@@ -327,6 +355,10 @@ export const WORKBENCH_COPY: Record<WorkbenchLocale, Copy> = {
     changePassword: "Changer le mot de passe",
     passwordChanged: "Votre mot de passe a été modifié. Les autres sessions ont été fermées.",
     passwordMismatch: "Les deux nouveaux mots de passe ne correspondent pas.",
+      passwordNote: "Votre mot de passe actuel est vérifié avant l'enregistrement du nouveau, la stratégie de mot de passe des préférences d'administration s'applique, et toutes les autres sessions de ce compte sont fermées.",
+      passwordReveal: "Mot de passe",
+      passwordRule: "Stratégie de mot de passe",
+      passwordResult: "Résultat",
   },
   ja: {
     title: "パーソナルワークベンチ",
@@ -372,6 +404,10 @@ export const WORKBENCH_COPY: Record<WorkbenchLocale, Copy> = {
     changePassword: "パスワードを変更",
     passwordChanged: "パスワードを変更しました。他のセッションは終了しました。",
     passwordMismatch: "新しいパスワードが一致しません。",
+      passwordNote: "新しいパスワードを保存する前に現在のパスワードを検証し、管理設定のパスワードポリシーを適用し、このアカウントの他のすべてのセッションを終了します。",
+      passwordReveal: "パスワード",
+      passwordRule: "パスワードポリシー",
+      passwordResult: "結果",
   },
   ko: {
     title: "개인 워크벤치",
@@ -417,6 +453,10 @@ export const WORKBENCH_COPY: Record<WorkbenchLocale, Copy> = {
     changePassword: "비밀번호 변경",
     passwordChanged: "비밀번호가 변경되었습니다. 다른 세션은 로그아웃되었습니다.",
     passwordMismatch: "새 비밀번호가 일치하지 않습니다.",
+      passwordNote: "새 암호를 저장하기 전에 현재 암호를 확인하고 관리 환경 설정의 암호 정책을 적용하며 이 계정의 다른 모든 세션을 종료합니다.",
+      passwordReveal: "암호",
+      passwordRule: "암호 정책",
+      passwordResult: "결과",
   },
   ru: {
     title: "Личное рабочее место",
@@ -462,6 +502,10 @@ export const WORKBENCH_COPY: Record<WorkbenchLocale, Copy> = {
     changePassword: "Изменить пароль",
     passwordChanged: "Пароль изменён. Другие сеансы завершены.",
     passwordMismatch: "Новые пароли не совпадают.",
+      passwordNote: "Текущий пароль проверяется перед сохранением нового, применяется политика паролей из административных настроек, и все прочие сеансы этого аккаунта завершаются.",
+      passwordReveal: "Пароль",
+      passwordRule: "Политика паролей",
+      passwordResult: "Результат",
   },
   tr: {
     title: "Kişisel Çalışma Tezgahı",
@@ -507,6 +551,10 @@ export const WORKBENCH_COPY: Record<WorkbenchLocale, Copy> = {
     changePassword: "Parolayı değiştir",
     passwordChanged: "Parolanız değiştirildi. Diğer oturumlar kapatıldı.",
     passwordMismatch: "Yeni parolalar eşleşmiyor.",
+      passwordNote: "Yeni parola kaydedilmeden önce mevcut parolanız doğrulanır, Yönetim tercihlerindeki parola ilkesi uygulanır ve bu hesabın diğer tüm oturumları kapatılır.",
+      passwordReveal: "Parola",
+      passwordRule: "Parola ilkesi",
+      passwordResult: "Sonuç",
   },
 };
 
@@ -676,6 +724,45 @@ export async function probeAdmin(
   } catch {
     return "unknown";
   }
+}
+
+/**
+ * The workbench's copy of Help's password panel. What stays on this page is its own
+ * ten-language wording: the shared panel table speaks English and Persian, so the
+ * sentences this page already translated are handed over as labels plus a copy overlay
+ * instead of being downgraded to English, and the shared builder still owns every hook,
+ * gate and entry name.
+ */
+export function workbenchAccountPanelMarkup(locale: WorkbenchLocale, copy: Copy): string {
+  return accountPasswordPanelMarkup({
+    id: "cp-wb-account-password",
+    copy: {
+      ...accountPasswordCopy((en, fa) => (locale === "fa" ? fa : en)),
+      "text.changed": copy.passwordChanged,
+      "msg.PASSWORD_CONFIRM_MISMATCH": copy.passwordMismatch,
+    },
+    labels: {
+      heading: copy.passwordReveal,
+      note: copy.passwordNote,
+      reveal: copy.passwordReveal,
+      current: copy.currentPassword,
+      next: copy.newPassword,
+      confirm: copy.confirmPassword,
+      rule: copy.passwordRule,
+      result: copy.passwordResult,
+      submit: copy.changePassword,
+    },
+    skin: {
+      group: "cp-wb-account-group",
+      note: "cp-wb-account-note",
+      reveal: "cp-wb-account-reveal",
+      fields: "cp-wb-account-fields",
+      row: "cp-wb-account-field",
+      readout: "cp-wb-account-readout",
+      submit: "cp-wb-account-submit",
+      message: "cp-wb-account-message",
+    },
+  });
 }
 
 function element<K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, text?: string): HTMLElementTagNameMap[K] {
@@ -894,84 +981,18 @@ export async function mountPersonalWorkbench(container: HTMLElement, requestedLo
   helpSection.append(helpLinks);
   shell.append(helpSection);
 
-  // Self-service credential management. The current password is required and
-  // verified server-side; every other session is revoked on success.
+  // Self-service credential management. Help v26 ch.2 printed page 83 steps 1-7 is one
+  // contract, and the workspace's User Preferences > Password tab already owns it: this
+  // section paints the shared panel and lets the shared flow run it, so the workbench
+  // cannot offer a different gate, skip the verification entry, or print a bare server
+  // code at the user.
   const accountSection = element("section", "cp-wb-account");
   accountSection.append(element("h2", "", copy.account));
   const accountForm = element("form", "cp-wb-account-form") as HTMLFormElement;
-  const currentField = element("input") as HTMLInputElement;
-  currentField.type = "password";
-  currentField.name = "current_password";
-  currentField.autocomplete = "current-password";
-  currentField.required = true;
-  const newField = element("input") as HTMLInputElement;
-  newField.type = "password";
-  newField.name = "new_password";
-  newField.autocomplete = "new-password";
-  newField.required = true;
-  const confirmField = element("input") as HTMLInputElement;
-  confirmField.type = "password";
-  confirmField.name = "confirm_password";
-  confirmField.autocomplete = "new-password";
-  confirmField.required = true;
-  const submit = element("button", "cp-wb-account-submit", copy.changePassword) as HTMLButtonElement;
-  submit.type = "submit";
-  const accountMessage = element("p", "cp-wb-account-message");
-  accountMessage.setAttribute("role", "status");
-  for (const [label, field] of [
-    [copy.currentPassword, currentField],
-    [copy.newPassword, newField],
-    [copy.confirmPassword, confirmField],
-  ] as const) {
-    const wrapper = element("label", "cp-wb-account-field");
-    wrapper.append(element("span", "", label), field);
-    accountForm.append(wrapper);
-  }
-  accountForm.append(submit);
-  accountSection.append(accountForm, accountMessage);
-  accountForm.addEventListener("submit", async (event) => {
-    event.preventDefault();
-    accountMessage.textContent = "";
-    accountMessage.dataset.state = "";
-    if (newField.value !== confirmField.value) {
-      accountMessage.textContent = copy.passwordMismatch;
-      accountMessage.dataset.state = "error";
-      return;
-    }
-    submit.disabled = true;
-    try {
-      const response = await fetch("/api/account/password", {
-        method: "POST",
-        credentials: "same-origin",
-        headers: withCsrfHeader("POST", { "Content-Type": "application/json" }),
-        body: JSON.stringify({
-          current_password: currentField.value,
-          new_password: newField.value,
-          // Help ch.2 printed page 83 step 6 is a verification entry, and the
-          // route now judges the agreement server-side too, so the check cannot be
-          // skipped by a client that never ran it.
-          password_confirm: confirmField.value,
-        }),
-      });
-      if (response.ok) {
-        accountMessage.textContent = copy.passwordChanged;
-        accountMessage.dataset.state = "ok";
-        currentField.value = "";
-        newField.value = "";
-        confirmField.value = "";
-      } else {
-        const payload = (await response.json().catch(() => ({}))) as { code?: string };
-        accountMessage.textContent = payload.code ?? copy.error;
-        accountMessage.dataset.state = "error";
-      }
-    } catch {
-      accountMessage.textContent = copy.error;
-      accountMessage.dataset.state = "error";
-    } finally {
-      submit.disabled = false;
-    }
-  });
+  accountForm.innerHTML = workbenchAccountPanelMarkup(locale, copy);
+  accountSection.append(accountForm);
   shell.append(accountSection);
+  bindAccountPasswordPanel(accountForm);
 
   shell.append(element("p", "cp-wb-security", copy.securityNote));
 }
