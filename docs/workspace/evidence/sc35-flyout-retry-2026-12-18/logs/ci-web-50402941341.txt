@@ -1,0 +1,66 @@
+SC-35 — the Actions readback for the web job that runs the flyout suite
+run 2026-12-18T23:12:10Z  gh run 50402941341
+instrument park-ci-web.py  log lines 16449, kept 46
+workflow ConstructionPM Web CI  status completed  conclusion success  head e71949eac  branch line2/sc35-workspace-flyout-retry-2026-12-18
+https://github.com/consttruction-pm/consttruction-pm-platform/actions/runs/50402941341
+web job steps, as Actions reported them: Set up job = success; Checkout = success; Set up Node = success; Install dependencies = success; Typecheck = success; Test = success; Build = success; Assemble and validate production-shaped Pages artifact = success; Preview runtime smoke test = success; Set up Python for full-stack preview E2E = success; Install preview runtime dependencies = success; Browser E2E for rendered assistant avatars = success; Browser E2E for the Form Builder workflow = success; Upload visual workspace browser evidence = success
+
+What the kept lines prove. The `Test` step runs `npm test`, whose last command is
+`node --test e2e/nav-flyout.test.mjs`, so the 14 flyout tests ran on Actions' node 22 and not only on
+this box. The `Browser E2E for rendered assistant avatars` step then drives the same driver against a real
+Chrome, and the two assertions that depend on the flyout opening are in the block below. SC-34's red was
+`WAIT_TIMEOUT: schedule flyout opens` inside that step; this whole log contains 0 WAIT_TIMEOUT line(s).
+
+Reading the `stayed hidden` lines. The driver prints them from inside the `Test` step when a planted host
+never opens the flyout — the suite's negative controls, which prove a retry cannot make a dead product look
+alive. They are not CI browser failures: 4 such lines, all tagged [Test].
+
+--- kept log lines ---
+[Test] > tsc -p tsconfig.test.json && tsx --test src/*.test.ts && node --test preview-server.test.mjs && node --test e2e/harness-selectors.test.mjs && node --test e2e/witness-control.test.mjs && node --test e2e/ram-instrument.test.mjs && node --test e2e/nav-flyout.test.mjs @2026-12-18T22:37:17
+[Test] ok 1211 - a submenu letter cannot be answered by the menu that owns the flyout @2026-12-18T22:37:37
+[Test] ok 1212 - Tools > Publish keeps a letter of its own and Help's letters inside its flyout @2026-12-18T22:37:37
+[Test] ok 1219 - an empty Recent Projects list states why instead of rendering a dead flyout @2026-12-18T22:37:37
+[Test] ok 1230 - the View menu lists the toolbar families as real toggles and exposes a Windows flyout @2026-12-18T22:37:37
+[Test] ok 1263 - the View → Windows flyout renders collapsed with the active window checked @2026-12-18T22:37:37
+[Test] ok 1270 - Help's Edit flyouts and Tools/Project rows carry their documented letters and real targets @2026-12-18T22:37:37
+[Test] ok 1286 - Tools > Reports is Help's flyout and Report Wizard runs the dialog @2026-12-18T22:37:37
+[Test] ok 1298 - the resolved value follows a later explicit toggle in the same window @2026-12-18T22:37:37
+[Test] ok 1339 - Bar Settings reads the calendar nonwork necking toggle per bar @2026-12-18T22:37:38
+[Test] ok 1340 - Bar Settings persists the collapsed and grouping-band toggles per bar @2026-12-18T22:37:38
+[Test] ok 1682 - Ctrl-click toggles rows while keeping the primary selection @2026-12-18T22:37:40
+[Test] ok 1708 - Gantt relationship visibility toggles presentation only and defaults on @2026-12-18T22:37:40
+[Test] ok 2122 - status toggle patches the wire code with the expected revision @2026-12-18T22:37:45
+[Test] ok 2327 - desktop workbench renders one compact navigation rail, a full menu flyout and no artificial command strip @2026-12-18T22:37:47
+[Test] ok 2360 - Layout Options persists progress line, baseline and Data Date toggles through the presentation callback @2026-12-18T22:37:47
+[Test] ok 2434 - collapse preference is stored per project and toggles both ways @2026-12-18T22:37:47
+[Test] # tests 2530 @2026-12-18T22:37:47
+[Test] # pass 2530 @2026-12-18T22:37:47
+[Test] # fail 0 @2026-12-18T22:37:47
+[Test] # skipped 0 @2026-12-18T22:37:47
+[Test] # tests 16 @2026-12-18T22:37:47
+[Test] # pass 16 @2026-12-18T22:37:47
+[Test] # tests 12 @2026-12-18T22:37:47
+[Test] # pass 12 @2026-12-18T22:37:47
+[Test] # tests 18 @2026-12-18T22:37:48
+[Test] # pass 18 @2026-12-18T22:37:48
+[Test] # fail 0 @2026-12-18T22:37:48
+[Test] # skipped 0 @2026-12-18T22:37:48
+[Test] # tests 3 @2026-12-18T22:37:49
+[Test] # pass 3 @2026-12-18T22:37:49
+[Test] # fail 0 @2026-12-18T22:37:49
+[Test] # skipped 0 @2026-12-18T22:37:49
+[Test] ok 1 - an already-open flyout needs no dispatched click, and records that @2026-12-18T22:37:49
+[Test] #   flyout schedule stayed hidden across 1 dispatched toggle clicks: [{"attempt":1,"flyoutPresent":true,"togglePresent":true,"clicked":true}] @2026-12-18T22:37:49
+[Test] #   flyout schedule stayed hidden across 3 dispatched toggle clicks: [{"attempt":1,"flyoutPresent":true,"togglePresent":true,"clicked":true},{"attempt":2,"flyoutPresent":true,"togglePresent":true,"clicked":true},{"attempt":3,"flyoutPresent":true,"togglePresent":true,"clicked":true}] @2026-12-18T22:37:49
+[Test] ok 6 - a flyout that never opens goes red on the shipped label, after three real dispatches @2026-12-18T22:37:49
+[Test] #   flyout schedule stayed hidden across 3 dispatched toggle clicks: [{"attempt":1,"flyoutPresent":false,"togglePresent":true,"clicked":false},{"attempt":2,"flyoutPresent":false,"togglePresent":true,"clicked":false},{"attempt":3,"flyoutPresent":false,"togglePresent":true,"clicked":false}] @2026-12-18T22:37:49
+[Test] ok 7 - no flyout element at all: the step goes red rather than waiting forever @2026-12-18T22:37:49
+[Test] #   flyout control stayed hidden across 3 dispatched toggle clicks: [{"attempt":1,"flyoutPresent":true,"togglePresent":false,"clicked":false},{"attempt":2,"flyoutPresent":true,"togglePresent":false,"clicked":false},{"attempt":3,"flyoutPresent":true,"togglePresent":false,"clicked":false}] @2026-12-18T22:37:49
+[Test] ok 8 - no toggle control: nothing is clicked, and the step still goes red @2026-12-18T22:37:49
+[Test] ok 9 - flyout opens but the menu control is never painted: a named miss, not a TypeError on null @2026-12-18T22:37:49
+[Test] # tests 14 @2026-12-18T22:37:49
+[Test] # pass 14 @2026-12-18T22:37:49
+[Browser E2E for rendered assistant avatars] ok new project assistant opens in Persian with no fabricated activity content @2026-12-18T22:39:52
+[Browser E2E for rendered assistant avatars] ok control surface opens the assistant without a fabricated summary action @2026-12-18T22:39:52
+
+VERDICT: CI RAN THE SUITE AND THE FLYOUT-DEPENDENT BROWSER ASSERTIONS
