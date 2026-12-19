@@ -19,6 +19,15 @@
  *   CUBI_PREVIEW_URL=http://127.0.0.1:4193 \
  *   CUBI_TESTED_CODE_SHA=<code commit> \
  *   node e2e/toolbars-v26.mjs
+ *
+ * CB-53: the run records scenarios. Two defects are closed here at once. The report was assembled only on the
+ * success path, so a red run left no artifact for docs/qa/tools/v26-help-parity-audit/ci-witness-verdict.mjs to
+ * read at all, and the artifact it did write carried no scenarios (scenarios_missing_or_not_array;
+ * status_absent) - the verdict gate refused it, which is how this harness's register row came to describe a run
+ * the CI gate cannot certify. The menu wiring, the four command executions and the six viewport cells are
+ * independent measurements that used to share one throw: a failure in Edit > Link discarded Unlink, the layout
+ * reload and all six geometry cells. Every assertion below is the assertion that was already there, unchanged;
+ * the scenarios name which one failed, and the first failure is still rethrown so the process still exits 1.
  */
 
 import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
@@ -40,6 +49,8 @@ const exceptions = [];
 const consoleErrors = [];
 const apiFailures = [];
 const commands = [];
+const scenarios = [];
+const scenarioErrors = [];
 
 // Version 26 Help (menu_bar.htm) documents eight menus. The merged #2168
 // decision removed the in-workspace Enterprise environment entry from the
@@ -74,6 +85,27 @@ function log(message) {
 
 function assert(condition, message) {
   if (!condition) throw new Error(`ASSERTION_FAILED: ${message}`);
+}
+
+/**
+ * One recorded scenario in the shape the verdict gate judges: { id, name, status, at, details }. The block's
+ * own asserts throw inside `body`; the failure is recorded, kept for the end of main(), and the run carries on
+ * to the blocks that do not depend on it.
+ */
+async function scenario(id, name, body, details = {}) {
+  const at = new Date().toISOString();
+  try {
+    const observed = await body();
+    scenarios.push({ id, name, status: "pass", at, details: { ...details, ...(observed ?? {}) } });
+    log(`PASS ${id}`);
+    return true;
+  } catch (error) {
+    const message = String(error && error.message ? error.message : error);
+    scenarios.push({ id, name, status: "fail", at, error: message, details });
+    scenarioErrors.push(error);
+    log(`FAIL ${id}: ${message}`);
+    return false;
+  }
 }
 
 async function capture(page, name) {
@@ -313,182 +345,261 @@ async function main() {
     if (url.includes("/api/") && params.response.status >= 500) apiFailures.push({ status: params.response.status, url });
   });
 
-  try {
-    await setViewport(page, 1366, 768);
-    await login(page);
-    await setLanguage(page, "en");
+  // Declared before the walk so the failure path publishes the same shape the
+  // verdict gate reads. It used to live inside the success block, which is why a
+  // red run left no report.json behind at all.
+  const report = {
+    contract: "cubi-toolbars-v26.v1",
+    baseUrl,
+    gitHead: gitHead(),
+    testedCodeSha,
+    evidenceCommitSha: process.env.CUBI_EVIDENCE_COMMIT_SHA || null,
+    capturedAt: new Date().toISOString(),
+    menuSummary: {
+      measuredSets: [],
+      measuredMenus: [],
+      missingReferenceMenus: [],
+      deferredMenuOwners: DEFERRED_MENU_OWNERS,
+      v26ReferenceLabels: V26_REFERENCE_MENUS.en.labels,
+      approvedFullLabels: APPROVED_MENUS.en.full.labels,
+      approvedTransitionalLabels: APPROVED_MENUS.en.transitional.labels,
+    },
+    toolbarCommands: null,
+    cells,
+    commands,
+    screenshots,
+    scenarios,
+    exceptions,
+    consoleErrors,
+    apiFailures,
+  };
 
-    const seedLayout = await page.evaluate(`document.querySelector("[data-layout-name]")?.textContent?.trim() ?? null`);
-    assert(seedLayout === "Classic Schedule Layout", `Activities did not open the Classic Schedule Layout (${seedLayout})`);
+  const finish = (outcome) => {
+    report.menuSummary = {
+      ...report.menuSummary,
+      measuredSets: [...new Set(cells.map((cell) => cell.menuSet))],
+      measuredMenus: cells[0]?.menus ?? [],
+      missingReferenceMenus: [...new Set(cells.flatMap((cell) => cell.missingReferenceMenus))],
+    };
+    report.toolbarCommands = cells[0]?.toolbarCommands ?? null;
+    report.scenarios = scenarios;
+    report.passed = scenarios.filter((s) => s.status === "pass").length;
+    report.failed = scenarios.length - report.passed;
+    report.status = outcome ?? (report.failed === 0 && scenarioErrors.length === 0 ? "passed" : "failed");
+    report.finishedAt = new Date().toISOString();
+    const json = `${JSON.stringify(report, null, 2)}\n`;
+    writeFileSync(join(outDir, "report.json"), json);
+    writeFileSync(join(evidenceDir, "report.json"), json);
+  };
+
+  try {
+    await scenario("session-classic-layout", "the seeded admin session opens Activities on the Classic Schedule Layout", async () => {
+      await setViewport(page, 1366, 768);
+      await login(page);
+      await setLanguage(page, "en");
+      const seedLayout = await page.evaluate(`document.querySelector("[data-layout-name]")?.textContent?.trim() ?? null`);
+      assert(seedLayout === "Classic Schedule Layout", `Activities did not open the Classic Schedule Layout (${seedLayout})`);
+      return { layout: seedLayout };
+    });
 
     // Menu icons and the reserved check column are measured once in English.
-    await openMenu(page, "view");
-    const menuDetail = await page.evaluate(`(() => {
-      const popup = document.querySelector('[data-desktop-popup="view"]');
-      const items = [...popup.querySelectorAll("[data-desktop-item]")];
-      // View > Windows is a flyout since PR #2143: its seven child commands live
-      // inside a closed submenu, so target height is measured on the commands a
-      // user can see plus the flyout trigger row itself.
-      const visibleItems = items.filter((item) => item.getClientRects().length > 0);
-      const submenuTriggers = [...popup.querySelectorAll("[data-desktop-submenu-trigger]")];
-      const checked = visibleItems.find((item) => item.getAttribute("aria-checked") === "true");
-      const unchecked = visibleItems.find((item) => item.getAttribute("aria-checked") !== "true" && item.querySelector(".cp-menubar-item-icon .cp-icon"));
-      const labelLeft = (item) => item?.querySelector(".cp-menubar-item-label")?.getBoundingClientRect().left ?? null;
+    await scenario("view-menu-detail", "the View menu opens in-viewport with an icon per command, a flyout and a reserved check column", async () => {
+      await openMenu(page, "view");
+      const menuDetail = await page.evaluate(`(() => {
+        const popup = document.querySelector('[data-desktop-popup="view"]');
+        const items = [...popup.querySelectorAll("[data-desktop-item]")];
+        // View > Windows is a flyout since PR #2143: its seven child commands live
+        // inside a closed submenu, so target height is measured on the commands a
+        // user can see plus the flyout trigger row itself.
+        const visibleItems = items.filter((item) => item.getClientRects().length > 0);
+        const submenuTriggers = [...popup.querySelectorAll("[data-desktop-submenu-trigger]")];
+        const checked = visibleItems.find((item) => item.getAttribute("aria-checked") === "true");
+        const unchecked = visibleItems.find((item) => item.getAttribute("aria-checked") !== "true" && item.querySelector(".cp-menubar-item-icon .cp-icon"));
+        const labelLeft = (item) => item?.querySelector(".cp-menubar-item-label")?.getBoundingClientRect().left ?? null;
+        return {
+          open: !popup.hidden,
+          insideViewport: (() => { const r = popup.getBoundingClientRect(); return r.left >= -1 && r.right <= window.innerWidth + 1 && r.top >= -1 && r.bottom <= window.innerHeight + 1; })(),
+          items: items.length,
+          visibleItems: visibleItems.length,
+          withIcon: items.filter((item) => item.querySelector(".cp-menubar-item-icon .cp-icon")).length,
+          minHeight: Math.min(...visibleItems.map((item) => item.getBoundingClientRect().height)),
+          submenuTriggers: submenuTriggers.map((trigger) => ({ id: trigger.dataset.desktopSubmenuTrigger, height: +trigger.getBoundingClientRect().height.toFixed(1), icon: Boolean(trigger.querySelector(".cp-menubar-item-icon .cp-icon")), closed: document.querySelector('[data-desktop-submenu-popup="' + trigger.dataset.desktopSubmenuTrigger + '"]')?.hidden ?? null })),
+          checkWidth: checked?.querySelector(".cp-menubar-item-check")?.getBoundingClientRect().width ?? null,
+          checkedLabelLeft: labelLeft(checked),
+          uncheckedLabelLeft: labelLeft(unchecked),
+          checkedId: checked?.dataset.desktopItem ?? null,
+          uncheckedId: unchecked?.dataset.desktopItem ?? null,
+        };
+      })()`);
+      assert(menuDetail.open, "View menu did not open");
+      assert(menuDetail.insideViewport, "View popup escapes the viewport");
+      assert(menuDetail.items > 8, "View menu is unexpectedly short");
+      assert(menuDetail.withIcon === menuDetail.items, `${menuDetail.items - menuDetail.withIcon} View commands have no icon`);
+      assert(menuDetail.minHeight >= 22, `menu item target is ${menuDetail.minHeight}px high`);
+      assert(menuDetail.submenuTriggers.length >= 1, "the View menu lost its Windows flyout trigger");
+      for (const trigger of menuDetail.submenuTriggers) {
+        assert(trigger.height >= 22, `flyout trigger ${trigger.id} is ${trigger.height}px high`);
+        assert(trigger.icon, `flyout trigger ${trigger.id} has no icon`);
+        assert(trigger.closed === true, `flyout ${trigger.id} did not start closed`);
+      }
+      assert(menuDetail.checkWidth >= 10, "check column is not reserved");
+      if (menuDetail.checkedId && menuDetail.uncheckedId) {
+        assert(Math.abs(menuDetail.checkedLabelLeft - menuDetail.uncheckedLabelLeft) < 0.6, "check state shifts the menu label");
+      }
+      await capture(page, "menu-view-1366x768-en");
+      await closeMenus(page);
       return {
-        open: !popup.hidden,
-        insideViewport: (() => { const r = popup.getBoundingClientRect(); return r.left >= -1 && r.right <= window.innerWidth + 1 && r.top >= -1 && r.bottom <= window.innerHeight + 1; })(),
-        items: items.length,
-        visibleItems: visibleItems.length,
-        withIcon: items.filter((item) => item.querySelector(".cp-menubar-item-icon .cp-icon")).length,
-        minHeight: Math.min(...visibleItems.map((item) => item.getBoundingClientRect().height)),
-        submenuTriggers: submenuTriggers.map((trigger) => ({ id: trigger.dataset.desktopSubmenuTrigger, height: +trigger.getBoundingClientRect().height.toFixed(1), icon: Boolean(trigger.querySelector(".cp-menubar-item-icon .cp-icon")), closed: document.querySelector('[data-desktop-submenu-popup="' + trigger.dataset.desktopSubmenuTrigger + '"]')?.hidden ?? null })),
-        checkWidth: checked?.querySelector(".cp-menubar-item-check")?.getBoundingClientRect().width ?? null,
-        checkedLabelLeft: labelLeft(checked),
-        uncheckedLabelLeft: labelLeft(unchecked),
-        checkedId: checked?.dataset.desktopItem ?? null,
-        uncheckedId: unchecked?.dataset.desktopItem ?? null,
+        items: menuDetail.items,
+        withIcon: menuDetail.withIcon,
+        minHeight: menuDetail.minHeight,
+        checkWidth: menuDetail.checkWidth,
+        flyouts: menuDetail.submenuTriggers.length,
       };
-    })()`);
-    assert(menuDetail.open, "View menu did not open");
-    assert(menuDetail.insideViewport, "View popup escapes the viewport");
-    assert(menuDetail.items > 8, "View menu is unexpectedly short");
-    assert(menuDetail.withIcon === menuDetail.items, `${menuDetail.items - menuDetail.withIcon} View commands have no icon`);
-    assert(menuDetail.minHeight >= 22, `menu item target is ${menuDetail.minHeight}px high`);
-    assert(menuDetail.submenuTriggers.length >= 1, "the View menu lost its Windows flyout trigger");
-    for (const trigger of menuDetail.submenuTriggers) {
-      assert(trigger.height >= 22, `flyout trigger ${trigger.id} is ${trigger.height}px high`);
-      assert(trigger.icon, `flyout trigger ${trigger.id} has no icon`);
-      assert(trigger.closed === true, `flyout ${trigger.id} did not start closed`);
-    }
-    assert(menuDetail.checkWidth >= 10, "check column is not reserved");
-    if (menuDetail.checkedId && menuDetail.uncheckedId) {
-      assert(Math.abs(menuDetail.checkedLabelLeft - menuDetail.uncheckedLabelLeft) < 0.6, "check state shifts the menu label");
-    }
-    await capture(page, "menu-view-1366x768-en");
-    await closeMenus(page);
+    });
 
     // Every rendered menu opens inside the viewport and shows icons. The set is
     // the approved eight or the documented seven-menu transitional shape.
-    const presentMenuIds = await page.evaluate(`[...document.querySelectorAll("[data-desktop-menu]")].map((element) => element.dataset.desktopMenu)`);
-    const approvedEn = APPROVED_MENUS.en;
-    const menuShapeOk = JSON.stringify(presentMenuIds) === JSON.stringify(approvedEn.full.ids) || JSON.stringify(presentMenuIds) === JSON.stringify(approvedEn.transitional.ids);
-    assert(menuShapeOk, `menu bar is ${presentMenuIds.join(", ")}`);
-    for (const id of presentMenuIds) {
-      await openMenu(page, id);
-      const popup = await page.evaluate(`(() => {
-        const element = document.querySelector('[data-desktop-popup="${id}"]');
-        const rect = element.getBoundingClientRect();
-        const items = [...element.querySelectorAll("[data-desktop-item]")];
-        return { hidden: element.hidden, rect: { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom }, items: items.length, icons: items.filter((item) => item.querySelector(".cp-menubar-item-icon .cp-icon")).length };
-      })()`);
-      assert(!popup.hidden, `${id} menu did not open`);
-      assert(popup.rect.left >= -1 && popup.rect.right <= 1367 && popup.rect.top >= -1 && popup.rect.bottom <= 769, `${id} popup escapes the viewport: ${JSON.stringify(popup.rect)}`);
-      assert(popup.items > 0, `${id} menu is empty`);
-      assert(popup.icons === popup.items, `${id} has ${popup.items - popup.icons} iconless commands`);
-      await closeMenus(page);
-    }
+    await scenario("every-menu-opens-in-viewport", "each application menu opens inside the viewport with an icon on every command", async () => {
+      const presentMenuIds = await page.evaluate(`[...document.querySelectorAll("[data-desktop-menu]")].map((element) => element.dataset.desktopMenu)`);
+      const approvedEn = APPROVED_MENUS.en;
+      const menuShapeOk = JSON.stringify(presentMenuIds) === JSON.stringify(approvedEn.full.ids) || JSON.stringify(presentMenuIds) === JSON.stringify(approvedEn.transitional.ids);
+      assert(menuShapeOk, `menu bar is ${presentMenuIds.join(", ")}`);
+      const perMenu = [];
+      for (const id of presentMenuIds) {
+        await openMenu(page, id);
+        const popup = await page.evaluate(`(() => {
+          const element = document.querySelector('[data-desktop-popup="${id}"]');
+          const rect = element.getBoundingClientRect();
+          const items = [...element.querySelectorAll("[data-desktop-item]")];
+          return { hidden: element.hidden, rect: { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom }, items: items.length, icons: items.filter((item) => item.querySelector(".cp-menubar-item-icon .cp-icon")).length };
+        })()`);
+        assert(!popup.hidden, `${id} menu did not open`);
+        assert(popup.rect.left >= -1 && popup.rect.right <= 1367 && popup.rect.top >= -1 && popup.rect.bottom <= 769, `${id} popup escapes the viewport: ${JSON.stringify(popup.rect)}`);
+        assert(popup.items > 0, `${id} menu is empty`);
+        assert(popup.icons === popup.items, `${id} has ${popup.items - popup.icons} iconless commands`);
+        perMenu.push({ id, items: popup.items, icons: popup.icons });
+        await closeMenus(page);
+      }
+      return { menus: presentMenuIds.length, perMenu };
+    });
 
     // Command-by-command execution for the Edit and Display PARTIALs. Each
     // command is driven from its application-menu entry so the menu wiring,
     // not a synthetic function call, is what the evidence proves.
-    await page.click("#cp-activity-grid tbody tr[data-activity-id]");
-    await sleep(300);
-    await runMenuItem(page, "edit", "edit.select-all");
-    const selectAll = await page.evaluate(`(() => ({
-      visible: document.querySelectorAll("#cp-activity-grid tbody tr[data-activity-id]").length,
-      selected: document.querySelectorAll("#cp-activity-grid tbody tr[data-activity-id][aria-selected='true']").length,
-      focused: document.activeElement?.getAttribute("data-activity-id") ?? null,
-    }))()`);
-    assert(selectAll.visible > 1, `Select All saw ${selectAll.visible} visible rows`);
-    assert(selectAll.selected === selectAll.visible, `Select All selected ${selectAll.selected} of ${selectAll.visible} rows`);
-    assert(selectAll.focused, "Select All did not move focus to the grid");
-    commands.push({ id: "edit.select-all", ...selectAll });
-    await capture(page, "menu-edit-select-all");
+    await scenario("command-edit-select-all", "Edit > Select All selects every visible row and moves focus to the grid", async () => {
+      await page.click("#cp-activity-grid tbody tr[data-activity-id]");
+      await sleep(300);
+      await runMenuItem(page, "edit", "edit.select-all");
+      const selectAll = await page.evaluate(`(() => ({
+        visible: document.querySelectorAll("#cp-activity-grid tbody tr[data-activity-id]").length,
+        selected: document.querySelectorAll("#cp-activity-grid tbody tr[data-activity-id][aria-selected='true']").length,
+        focused: document.activeElement?.getAttribute("data-activity-id") ?? null,
+      }))()`);
+      assert(selectAll.visible > 1, `Select All saw ${selectAll.visible} visible rows`);
+      assert(selectAll.selected === selectAll.visible, `Select All selected ${selectAll.selected} of ${selectAll.visible} rows`);
+      assert(selectAll.focused, "Select All did not move focus to the grid");
+      commands.push({ id: "edit.select-all", ...selectAll });
+      await capture(page, "menu-edit-select-all");
+      return selectAll;
+    });
 
-    // Narrow to the seeded A100 → A110 pair so Link and Unlink exercise one
-    // real relationship instead of every stored link in the project.
-    const pairSelected = await page.evaluate(`(() => {
-      const rows = [...document.querySelectorAll("#cp-activity-grid tbody tr[data-activity-id]")];
-      const first = rows.find((row) => row.dataset.activityId === "A100");
-      const second = rows.find((row) => row.dataset.activityId === "A110");
-      if (!first || !second) return 0;
-      first.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-      second.dispatchEvent(new MouseEvent("click", { bubbles: true, ctrlKey: true }));
-      return document.querySelectorAll("#cp-activity-grid tbody tr[data-activity-id][aria-selected='true']").length;
-    })()`);
-    assert(pairSelected === 2, `pair selection holds ${pairSelected} rows instead of 2`);
-    await sleep(300);
+    await scenario("command-edit-link", "Edit > Link on a selected pair opens the drawer with that pair preselected", async () => {
+      // Narrow to the seeded A100 → A110 pair so Link and Unlink exercise one
+      // real relationship instead of every stored link in the project.
+      const pairSelected = await page.evaluate(`(() => {
+        const rows = [...document.querySelectorAll("#cp-activity-grid tbody tr[data-activity-id]")];
+        const first = rows.find((row) => row.dataset.activityId === "A100");
+        const second = rows.find((row) => row.dataset.activityId === "A110");
+        if (!first || !second) return 0;
+        first.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+        second.dispatchEvent(new MouseEvent("click", { bubbles: true, ctrlKey: true }));
+        return document.querySelectorAll("#cp-activity-grid tbody tr[data-activity-id][aria-selected='true']").length;
+      })()`);
+      assert(pairSelected === 2, `pair selection holds ${pairSelected} rows instead of 2`);
+      await sleep(300);
 
-    await runMenuItem(page, "edit", "edit.link");
-    const link = await page.evaluate(`(() => {
-      const drawer = document.querySelector("[data-tools-drawer]");
-      const form = document.querySelector("[data-relationship-create-form]");
-      return {
-        drawerVisible: Boolean(drawer) && !drawer.hidden,
-        predecessor: form?.querySelector('select[name="predecessor_id"]')?.value ?? null,
-        successor: form?.querySelector('select[name="successor_id"]')?.value ?? null,
-        focused: document.activeElement?.getAttribute("name") ?? null,
-      };
-    })()`);
-    assert(link.drawerVisible, "Link did not open the relationship drawer");
-    assert(link.predecessor === "A100" && link.successor === "A110", `Link preselected ${link.predecessor} → ${link.successor}`);
-    assert(link.focused === "relationship_type", "Link did not focus the relationship type");
-    commands.push({ id: "edit.link", ...link });
-    await page.evaluate(`document.querySelector("[data-tools-close]")?.click()`);
-    await sleep(300);
+      await runMenuItem(page, "edit", "edit.link");
+      const link = await page.evaluate(`(() => {
+        const drawer = document.querySelector("[data-tools-drawer]");
+        const form = document.querySelector("[data-relationship-create-form]");
+        return {
+          drawerVisible: Boolean(drawer) && !drawer.hidden,
+          predecessor: form?.querySelector('select[name="predecessor_id"]')?.value ?? null,
+          successor: form?.querySelector('select[name="successor_id"]')?.value ?? null,
+          focused: document.activeElement?.getAttribute("name") ?? null,
+        };
+      })()`);
+      assert(link.drawerVisible, "Link did not open the relationship drawer");
+      assert(link.predecessor === "A100" && link.successor === "A110", `Link preselected ${link.predecessor} → ${link.successor}`);
+      assert(link.focused === "relationship_type", "Link did not focus the relationship type");
+      commands.push({ id: "edit.link", ...link });
+      await page.evaluate(`document.querySelector("[data-tools-close]")?.click()`);
+      await sleep(300);
+      return { pairSelected, ...link };
+    });
 
-    await runMenuItem(page, "view", "view.collapse-to");
-    const collapseTo = await page.evaluate(`(() => {
-      const dialog = document.querySelector("[data-collapse-to-dialog]");
-      return {
-        open: Boolean(dialog) && (dialog.open === true || dialog.hasAttribute("open")),
-        options: dialog?.querySelectorAll("[data-collapse-to-select] option").length ?? 0,
-      };
-    })()`);
-    assert(collapseTo.open, "Collapse To did not open its branch dialog");
-    assert(collapseTo.options > 0, "Collapse To has no WBS branches to choose");
-    commands.push({ id: "view.collapse-to", ...collapseTo });
-    await page.evaluate(`document.querySelector("[data-collapse-to-cancel]")?.click()`);
-    await sleep(250);
+    await scenario("command-view-collapse-to", "View > Collapse To opens its branch dialog listing the stored WBS branches", async () => {
+      await runMenuItem(page, "view", "view.collapse-to");
+      const collapseTo = await page.evaluate(`(() => {
+        const dialog = document.querySelector("[data-collapse-to-dialog]");
+        return {
+          open: Boolean(dialog) && (dialog.open === true || dialog.hasAttribute("open")),
+          options: dialog?.querySelectorAll("[data-collapse-to-select] option").length ?? 0,
+        };
+      })()`);
+      assert(collapseTo.open, "Collapse To did not open its branch dialog");
+      assert(collapseTo.options > 0, "Collapse To has no WBS branches to choose");
+      commands.push({ id: "view.collapse-to", ...collapseTo });
+      await page.evaluate(`document.querySelector("[data-collapse-to-cancel]")?.click()`);
+      await sleep(250);
+      return collapseTo;
+    });
 
-    // Unlink is destructive, so first prove it reaches the confirmation with
-    // the exact selected-pair count, then accept and prove the persisted list
-    // really shrinks.
-    const beforeUnlink = await page.evaluate(`document.querySelectorAll("[data-relationship-id]").length`);
-    assert(beforeUnlink > 0, "the fixture exposes no relationship to unlink");
-    await page.evaluate(`(() => { window.__confirmCalls = []; window.confirm = (message) => { window.__confirmCalls.push(message); return false; }; })()`);
-    await runMenuItem(page, "edit", "edit.unlink");
-    const confirmation = await page.evaluate(`window.__confirmCalls ?? []`);
-    assert(confirmation.length === 1, `Unlink asked ${confirmation.length} confirmations`);
-    assert(/^Unlink 1 relationship\b/.test(confirmation[0]), `Unlink confirmation says ${confirmation[0]}`);
-    await page.evaluate(`window.confirm = () => true;`);
-    await runMenuItem(page, "edit", "edit.unlink");
-    await page.waitFor(
-      `document.querySelectorAll("[data-relationship-id]").length < ${beforeUnlink}`,
-      "relationship list to shrink",
-    );
-    const afterUnlink = await page.evaluate(`document.querySelectorAll("[data-relationship-id]").length`);
-    assert(afterUnlink === beforeUnlink - 1, `Unlink left ${afterUnlink} of ${beforeUnlink} relationships`);
-    commands.push({ id: "edit.unlink", before: beforeUnlink, after: afterUnlink, confirmation: confirmation[0] });
-    await capture(page, "menu-edit-unlink");
+    await scenario("command-edit-unlink", "Edit > Unlink confirms the selected-pair count and then really shrinks the stored list", async () => {
+      // Unlink is destructive, so first prove it reaches the confirmation with
+      // the exact selected-pair count, then accept and prove the persisted list
+      // really shrinks.
+      assert(commands.some((command) => command.id === "edit.link"), "the Link block never completed, so the pair this command unlinks was never selected");
+      const beforeUnlink = await page.evaluate(`document.querySelectorAll("[data-relationship-id]").length`);
+      assert(beforeUnlink > 0, "the fixture exposes no relationship to unlink");
+      await page.evaluate(`(() => { window.__confirmCalls = []; window.confirm = (message) => { window.__confirmCalls.push(message); return false; }; })()`);
+      await runMenuItem(page, "edit", "edit.unlink");
+      const confirmation = await page.evaluate(`window.__confirmCalls ?? []`);
+      assert(confirmation.length === 1, `Unlink asked ${confirmation.length} confirmations`);
+      assert(/^Unlink 1 relationship\b/.test(confirmation[0]), `Unlink confirmation says ${confirmation[0]}`);
+      await page.evaluate(`window.confirm = () => true;`);
+      await runMenuItem(page, "edit", "edit.unlink");
+      await page.waitFor(
+        `document.querySelectorAll("[data-relationship-id]").length < ${beforeUnlink}`,
+        "relationship list to shrink",
+      );
+      const afterUnlink = await page.evaluate(`document.querySelectorAll("[data-relationship-id]").length`);
+      assert(afterUnlink === beforeUnlink - 1, `Unlink left ${afterUnlink} of ${beforeUnlink} relationships`);
+      commands.push({ id: "edit.unlink", before: beforeUnlink, after: afterUnlink, confirmation: confirmation[0] });
+      await capture(page, "menu-edit-unlink");
+      return { beforeUnlink, afterUnlink, confirmation: confirmation[0] };
+    });
 
-    // Layout selector: apply the stored project layout and survive a reload.
-    await page.evaluate(`document.querySelector("[data-layout-trigger]")?.click()`);
-    await page.waitFor(`document.querySelector("[data-layout-menu]")?.hidden === false`, "layout menu");
-    await sleep(400);
-    const options = await page.evaluate(`[...document.querySelectorAll("[data-layout-option]")].map((option) => ({ scope: option.dataset.layoutOption, checked: option.getAttribute("aria-checked") }))`);
-    assert(options.length >= 1, "layout selector shows no stored layout");
-    const projectOption = options.find((option) => option.scope === "project");
-    assert(projectOption, "the stored project layout is not listed");
-    await page.evaluate(`document.querySelector('[data-layout-option="project"]')?.click()`);
-    await sleep(500);
-    const applyClicked = await page.evaluate(`(() => { const button = document.querySelector('[data-layout-action="apply"]'); if (!button || button.disabled) return false; button.click(); return true; })()`);
-    if (applyClicked) await sleep(900);
-    await page.reload("[data-layout-trigger]", "workspace reload");
-    await page.waitForSelector("#cp-activity-grid tbody tr[data-activity-id]", "activity rows after reload");
-    await sleep(900);
-    const afterReload = await page.evaluate(`({ name: document.querySelector("[data-layout-name]")?.textContent?.trim() ?? null, scope: document.querySelector("[data-layout-scope]")?.textContent?.trim() ?? null })`);
-    assert(afterReload.name === "Classic Schedule Layout", `reload restored ${afterReload.name}`);
+    await scenario("layout-selector-survives-reload", "the Classic Schedule Layout applies from the selector and survives a reload", async () => {
+      // Layout selector: apply the stored project layout and survive a reload.
+      await page.evaluate(`document.querySelector("[data-layout-trigger]")?.click()`);
+      await page.waitFor(`document.querySelector("[data-layout-menu]")?.hidden === false`, "layout menu");
+      await sleep(400);
+      const options = await page.evaluate(`[...document.querySelectorAll("[data-layout-option]")].map((option) => ({ scope: option.dataset.layoutOption, checked: option.getAttribute("aria-checked") }))`);
+      assert(options.length >= 1, "layout selector shows no stored layout");
+      const projectOption = options.find((option) => option.scope === "project");
+      assert(projectOption, "the stored project layout is not listed");
+      await page.evaluate(`document.querySelector('[data-layout-option="project"]')?.click()`);
+      await sleep(500);
+      const applyClicked = await page.evaluate(`(() => { const button = document.querySelector('[data-layout-action="apply"]'); if (!button || button.disabled) return false; button.click(); return true; })()`);
+      if (applyClicked) await sleep(900);
+      await page.reload("[data-layout-trigger]", "workspace reload");
+      await page.waitForSelector("#cp-activity-grid tbody tr[data-activity-id]", "activity rows after reload");
+      await sleep(900);
+      const afterReload = await page.evaluate(`({ name: document.querySelector("[data-layout-name]")?.textContent?.trim() ?? null, scope: document.querySelector("[data-layout-scope]")?.textContent?.trim() ?? null })`);
+      assert(afterReload.name === "Classic Schedule Layout", `reload restored ${afterReload.name}`);
+      return { options: options.length, applyClicked, afterReload };
+    });
 
     const viewports = [
       { width: 1280, height: 720, label: "1280x720" },
@@ -496,51 +607,50 @@ async function main() {
       { width: 1920, height: 1080, label: "1920x1080" },
     ];
     for (const locale of ["en", "fa"]) {
-      await setLanguage(page, locale);
       for (const viewport of viewports) {
-        await setViewport(page, viewport.width, viewport.height);
-        await sleep(450);
-        const measureResult = await page.evaluate(measure);
-        const cell = { locale, viewport: viewport.label, direction: locale === "fa" ? "rtl" : "ltr", measure: measureResult };
-        verifyCell(cell, locale);
-        const file = await capture(page, `activities-${viewport.label}-${locale}`);
-        cell.screenshot = file;
-        cells.push(cell);
-        log(`  PASS ${viewport.label} ${locale}: ${measureResult.menubar.triggerCount} menus (${cell.menuSet}), toolbar ${measureResult.toolbar.groups.length} families, nav ${measureResult.navRail.rect?.width}px, context ${measureResult.contextRail.rect?.width}px`);
+        await scenario(`cell-${viewport.label}-${locale}`, `the Activities window at ${viewport.label} in ${locale} keeps the approved menu, toolbar, rail and hit-target geometry`, async () => {
+          // Inside the scenario so a locale the product refuses is one named
+          // failure per cell rather than an abort of the whole walk.
+          await setLanguage(page, locale);
+          await setViewport(page, viewport.width, viewport.height);
+          await sleep(450);
+          const measureResult = await page.evaluate(measure);
+          const cell = { locale, viewport: viewport.label, direction: locale === "fa" ? "rtl" : "ltr", measure: measureResult };
+          verifyCell(cell, locale);
+          const file = await capture(page, `activities-${viewport.label}-${locale}`);
+          cell.screenshot = file;
+          cells.push(cell);
+          log(`  PASS ${viewport.label} ${locale}: ${measureResult.menubar.triggerCount} menus (${cell.menuSet}), toolbar ${measureResult.toolbar.groups.length} families, nav ${measureResult.navRail.rect?.width}px, context ${measureResult.contextRail.rect?.width}px`);
+          return {
+            menuSet: cell.menuSet,
+            menus: measureResult.menubar.triggerCount,
+            toolbarGroups: measureResult.toolbar.groups.length,
+            toolbarButtons: measureResult.toolbar.buttons,
+            navRailWidth: measureResult.navRail.rect?.width ?? null,
+            contextRailWidth: measureResult.contextRail.rect?.width ?? null,
+          };
+        }, { locale, viewport: viewport.label });
       }
     }
 
-    const report = {
-      contract: "cubi-toolbars-v26.v1",
-      baseUrl,
-      gitHead: gitHead(),
-      testedCodeSha,
-      evidenceCommitSha: process.env.CUBI_EVIDENCE_COMMIT_SHA || null,
-      capturedAt: new Date().toISOString(),
-      menuSummary: {
-        measuredSets: [...new Set(cells.map((cell) => cell.menuSet))],
-        measuredMenus: cells[0]?.menus ?? [],
-        missingReferenceMenus: [...new Set(cells.flatMap((cell) => cell.missingReferenceMenus))],
-        deferredMenuOwners: DEFERRED_MENU_OWNERS,
-        v26ReferenceLabels: V26_REFERENCE_MENUS.en.labels,
-        approvedFullLabels: APPROVED_MENUS.en.full.labels,
-        approvedTransitionalLabels: APPROVED_MENUS.en.transitional.labels,
-      },
-      toolbarCommands: cells[0]?.toolbarCommands ?? null,
-      cells,
-      commands,
-      screenshots,
-      exceptions,
-      consoleErrors,
-      apiFailures,
-    };
-    writeFileSync(join(outDir, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
-    writeFileSync(join(evidenceDir, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
-    assert(exceptions.length === 0, `runtime exceptions: ${exceptions.join(" | ")}`);
-    assert(consoleErrors.length === 0, `console errors: ${consoleErrors.join(" | ")}`);
-    assert(apiFailures.length === 0, `API failures: ${JSON.stringify(apiFailures)}`);
-    log(`\nPASS ${cells.length} toolbar cells at ${testedCodeSha}`);
+    await scenario("clean-runtime", "the toolbar walk raised no exception, console error or HTTP 5xx", () => {
+      assert(exceptions.length === 0, `runtime exceptions: ${exceptions.join(" | ")}`);
+      assert(consoleErrors.length === 0, `console errors: ${consoleErrors.join(" | ")}`);
+      assert(apiFailures.length === 0, `API failures: ${JSON.stringify(apiFailures)}`);
+      return { exceptions: exceptions.length, consoleErrors: consoleErrors.length, apiFailures: apiFailures.length };
+    });
+
+    finish();
+    if (scenarioErrors.length) throw scenarioErrors[0];
+    log(`\nPASS ${cells.length} toolbar cells, ${scenarios.length} scenarios at ${testedCodeSha}`);
     log(`Evidence: ${join(evidenceDir, "report.json")}`);
+  } catch (error) {
+    if (!report.finishedAt) finish("failed");
+    if (!report.error) report.error = String(error && error.stack ? error.stack : error);
+    const json = `${JSON.stringify(report, null, 2)}\n`;
+    writeFileSync(join(outDir, "report.json"), json);
+    writeFileSync(join(evidenceDir, "report.json"), json);
+    throw error;
   } finally {
     // Harness fix (the run was recorded BLOCKED although the report said PASS): the CDP
     // socket kept the event loop alive after chrome.stop(), so the process never exited

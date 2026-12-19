@@ -1,0 +1,298 @@
+// Assertion-parity gate for the CB-53 scenario conversion.
+//
+// Six register-cited harnesses (toolbars-v26, gantt-fit-v26, gantt-scroll-sync-v26, gantt-options-v26,
+// activity-baseline-v26, activity-details-v26) were rewritten so their artifact carries recorded scenarios and
+// so a red run still publishes something the CI verdict gate can read. That is only a repair if nothing the old
+// walk checked was dropped along the way - a scenario wrapper makes it easy to "simplify" a step by deleting its
+// assertion. This instrument proves the opposite: it takes every assert(...) call out of the old blob and requires
+// the same predicate to exist in the new one, and it compiles every in-page body so a template broken by the
+// restructuring is named here rather than on a paid browser leg.
+//
+//   node scenario-contract-parity.mjs --old=origin/main     # the real gate
+//   CB53_PARITY_CONTROL=1 node scenario-contract-parity.mjs --old=origin/main
+//       # self-test: plants a deleted assertion and a broken in-page body in a scratch copy of each harness and
+//       # requires this file to call both reds. An always-green parity gate certifies nothing.
+//
+// The in-page bodies are compiled with new Function and never called: this file executes no page code and reads
+// only source from the named refs. Portable: the repo root comes from this file's own location, CUBI_REPO points
+// it at another clone, and no absolute path is embedded.
+//
+// Exit: 0 = no assertion lost and every in-page body compiles; 1 = at least one finding; 2 = an input is unusable.
+import { spawnSync } from "node:child_process";
+import { existsSync, readFileSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { fileURLToPath } from "node:url";
+import path from "node:path";
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const repo = process.env.CUBI_REPO ? path.resolve(process.env.CUBI_REPO) : path.resolve(HERE, "..", "..", "..", "..");
+const OLD_REF = (process.argv.find((a) => a.startsWith("--old=")) || "").slice("--old=".length) || "origin/main";
+const CONTROL = process.env.CB53_PARITY_CONTROL === "1";
+// The two sides can live in different trees: the new blobs are staged in a scratch directory that is not a git
+// checkout, while the old blobs must come from a real clone. Defaults to the same root either way.
+const oldRepo = process.env.CUBI_OLD_REPO ? path.resolve(process.env.CUBI_OLD_REPO) : repo;
+
+const HARNESS = [
+  "toolbars-v26",
+  "gantt-fit-v26",
+  "gantt-scroll-sync-v26",
+  "gantt-options-v26",
+  "activity-baseline-v26",
+  "activity-details-v26",
+];
+
+function readTree(ref, name) {
+  const rel = "apps/web/e2e/" + name + ".mjs";
+  const r = spawnSync("git", ["-C", oldRepo, "show", ref + ":" + rel], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+  return r.status === 0 ? r.stdout : null;
+}
+
+function readWorktree(name) {
+  const p = path.join(repo, "apps", "web", "e2e", name + ".mjs");
+  return existsSync(p) ? readFileSync(p, "utf8") : null;
+}
+
+// Index just past a quoted run that starts at the opening delimiter.
+function skipQuoted(text, from, quote) {
+  let m = from;
+  while (m < text.length) {
+    if (text[m] === "\\") { m += 2; continue; }
+    if (text[m] === quote) return m + 1;
+    m++;
+  }
+  return text.length + 1;
+}
+
+// Index just past a template literal that starts at its backtick, honouring nested ${} runs.
+function skipTemplate(text, from) {
+  let m = from;
+  let holes = 0;
+  while (m < text.length) {
+    if (text[m] === "\\") { m += 2; continue; }
+    if (holes === 0 && text[m] === "`") return m + 1;
+    if (text[m] === "$" && text[m + 1] === "{") { holes++; m += 2; continue; }
+    if (text[m] === "}") { holes--; m++; continue; }
+    if (text[m] === '"' || text[m] === "'") { m = skipQuoted(text, m + 1, text[m]); continue; }
+    m++;
+  }
+  return text.length + 1;
+}
+
+// Same scan as callsOf, but with the source offsets, so a mutant can delete one real call site rather than
+// whatever the first textual "assert(" happens to be (a comment, or the helper's own definition).
+function callSites(source, fn) {
+  const out = [];
+  const needle = fn + "(";
+  for (let i = source.indexOf(needle); i !== -1; i = source.indexOf(needle, i + 1)) {
+    const before = source[i - 1];
+    if (before && /[A-Za-z0-9_$.]/.test(before)) continue;
+    let depth = 0;
+    let j = i + needle.length - 1;
+    for (; j < source.length; j++) {
+      const c = source[j];
+      if (c === '"' || c === "'") { j = skipQuoted(source, j + 1, c) - 1; continue; }
+      if (c === "`") { j = skipTemplate(source, j + 1) - 1; continue; }
+      if (c === "(") depth++;
+      else if (c === ")") {
+        depth--;
+        if (depth === 0) break;
+      }
+    }
+    if (j < source.length) out.push({ start: i, end: j, fn, args: source.slice(i + needle.length, j) });
+  }
+  return out;
+}
+
+// Collect the argument text of every top-level call to `fn` (balanced parens, quote- and template-aware).
+function callsOf(source, fn) {
+  return callSites(source, fn).map((s) => s.args);
+}
+
+// The predicate of assert(cond, "message") is everything before its first top-level comma.
+function predicate(callText) {
+  let depth = 0;
+  for (let k = 0; k < callText.length; k++) {
+    const c = callText[k];
+    if (c === '"' || c === "'") { k = skipQuoted(callText, k + 1, c) - 1; continue; }
+    if (c === "`") { k = skipTemplate(callText, k + 1) - 1; continue; }
+    if (c === "(" || c === "[" || c === "{") depth++;
+    else if (c === ")" || c === "]" || c === "}") depth--;
+    else if (c === "," && depth === 0) return callText.slice(0, k);
+  }
+  return callText;
+}
+
+// The template-literal bodies handed to page.evaluate / page.waitFor, with their absolute source offsets. The
+// offsets matter: a body is often a short expression that recurs elsewhere, so an indexOf-based edit would
+// silently mutate the wrong place - which is exactly how a control can look like it failed.
+function pageBodySites(source) {
+  const out = [];
+  for (const site of callSites(source, "page.evaluate").concat(callSites(source, "page.waitFor"))) {
+    const argsStart = site.start + site.fn.length + 1;
+    const head = source.slice(argsStart, site.end);
+    // Bodies are written either as template literals (they interpolate) or as plain quoted strings (they do
+    // not). Both are page code, so both have to be compiled - scanning only the backtick form left two of the
+    // six harnesses with "0 bodies", which is a vacuous pass rather than a checked claim. Only the FIRST
+    // argument counts: a call whose condition is a function reference has no page source here to compile.
+    const lead = head.match(/^\s*(["'`])/);
+    if (!lead) continue;
+    const tick = lead[0].length - 1;
+    const quote = lead[1];
+    const open = argsStart + tick;
+    const close = quote === "`" ? skipTemplate(source, open + 1) - 1 : skipQuoted(source, open + 1, quote) - 1;
+    if (close <= open || close > site.end) continue;
+    out.push({ start: open + 1, end: close, text: source.slice(open + 1, close) });
+  }
+  return out;
+}
+
+function pageBodies(source) {
+  return pageBodySites(source).map((b) => b.text);
+}
+
+// A template body only compiles as JS once every hole carries something syntactically neutral.
+function holeFilled(body) {
+  let out = "";
+  for (let k = 0; k < body.length; k++) {
+    if (body[k] === "\\") { out += body[k] + (body[k + 1] ?? ""); k++; continue; }
+    if (body[k] === "$" && body[k + 1] === "{") {
+      let depth = 1;
+      let m = k + 2;
+      while (m < body.length && depth > 0) {
+        if (body[m] === "{") depth++;
+        else if (body[m] === "}") depth--;
+        m++;
+      }
+      out += "HOLE";
+      k = m - 1;
+      continue;
+    }
+    out += body[k];
+  }
+  return out;
+}
+
+const norm = (s) => String(s).replace(/\s+/g, " ").trim();
+
+// Compare one harness: every old assert predicate must survive, and every in-page body must compile.
+function checkPair(oldSrc, newSrc) {
+  const out = [];
+  const newPredicates = new Set(callsOf(newSrc, "assert").map((c) => norm(predicate(c))));
+  const newHaystack = norm(newSrc);
+  // A block that hands its facts to a later step now reads them through one shared `ref` object instead of a
+  // bare local, and a step that used `report.capture` may read the local it was assigned from. The comparison
+  // itself is untouched in both cases, so the receiver name alone may differ; strict text is still the first
+  // try, and every case that needs the relaxation is listed on the row for review.
+  const dropReceiver = (s) => s.replace(/\b(?:report|ref)\./g, "");
+  const relaxedNew = new Set([...newPredicates].map(dropReceiver));
+  const relaxedHaystack = dropReceiver(newHaystack);
+  const relaxed = [];
+  for (const call of callsOf(oldSrc, "assert")) {
+    const pred = norm(predicate(call));
+    if (!pred) continue;
+    if (newPredicates.has(pred) || newHaystack.includes(pred)) continue;
+    const loose = dropReceiver(pred);
+    if (relaxedNew.has(loose) || relaxedHaystack.includes(loose)) { relaxed.push(loose.slice(0, 60)); continue; }
+    out.push("assertion predicate is gone: " + pred.slice(0, 110));
+  }
+  const oldBodies = pageBodies(oldSrc).length;
+  const newBodies = pageBodies(newSrc).length;
+  // A body whose surrounding call stops scanning as a call simply vanishes from the list, which would make the
+  // compile check vacuous. Counting closes that hole: the conversion may add steps, it may not lose one.
+  if (newBodies < oldBodies) out.push("in-page body count dropped " + oldBodies + " -> " + newBodies);
+  for (const body of pageBodies(newSrc)) {
+    const filled = holeFilled(body);
+    // An in-page body is either an expression ("(() => …)()") or a statement script ("el.click(); …"). A strict
+    // parse accepts one shape and rejects the other, so both are tried and only a double failure is a finding.
+    let error = null;
+    try {
+      new Function(filled);
+    } catch (statementError) {
+      try {
+        new Function("return (" + filled + ")");
+      } catch (expressionError) {
+        error = String(expressionError.message).slice(0, 70);
+      }
+    }
+    if (error) out.push("in-page body does not compile: " + error + " | " + norm(filled).slice(0, 90));
+  }
+  return { findings: out, relaxed };
+}
+
+const scratch = mkdtempSync(path.join(tmpdir(), "cubi-scenario-parity-"));
+const reds = [];
+const lines = [];
+try {
+  for (const name of HARNESS) {
+    const oldSrc = readTree(OLD_REF, name);
+    const newSrc = readWorktree(name);
+    if (!oldSrc) { console.log("ABORT " + name + ": " + OLD_REF + ":" + name + " is unreadable in " + oldRepo); continue; }
+    if (!newSrc) { console.log("ABORT " + name + ": the working copy is missing"); continue; }
+
+    if (CONTROL) {
+      // Two planted defects, each aimed at one claim of the real run. Mutant A deletes one assert() call whose
+      // predicate text occurs exactly once, so a hit cannot be a coincidence of duplicated conditions. Mutant B
+      // appends unbalanced tokens to the first in-page body, which is what a careless template edit looks like.
+      const sites = callSites(newSrc, "assert");
+      const unique = sites.find((s) => {
+        const p = norm(predicate(s.args));
+        return p.length >= 20 && newSrc.split(p).length - 1 === 1;
+      }) ?? sites[0];
+      let mutant = unique
+        ? newSrc.slice(0, unique.start) + "/* planted: assertion deleted */" + newSrc.slice(unique.end + 1)
+        : newSrc.replace("function assert(", "function assertUnusedGuard(");
+      const bodySites = pageBodySites(mutant);
+      let brokeBody = false;
+      if (bodySites.length) {
+        const victim = bodySites[0];
+        mutant = mutant.slice(0, victim.end) + " )));; {{" + mutant.slice(victim.end);
+        brokeBody = true;
+      }
+      writeFileSync(path.join(scratch, name + ".mjs"), mutant);
+      const { findings: found } = checkPair(oldSrc, mutant);
+      const caught = found.some((f) => f.startsWith("assertion predicate is gone"))
+        && (!brokeBody || found.some((f) => f.startsWith("in-page body")));
+      lines.push("CONTROL " + name + " caught=" + caught + " assertSites=" + sites.length + " bodies=" + bodySites.length + " findings=" + found.length + " first=" + (found[0] || "none").slice(0, 80));
+      if (!caught) reds.push("control: " + name + " survived a planted mutant, so this gate cannot see the defect class it claims to catch");
+      continue;
+    }
+
+    const { findings: found, relaxed } = checkPair(oldSrc, newSrc);
+    for (const f of found) reds.push(name + ": " + f);
+    const oldAsserts = callsOf(oldSrc, "assert").length;
+    const newAsserts = callsOf(newSrc, "assert").length;
+    const scenarioCount = callsOf(newSrc, "scenario").length;
+    lines.push(
+      name +
+      " assert " + oldAsserts + "->" + newAsserts +
+      " waitFor " + callsOf(oldSrc, "page.waitFor").length + "->" + callsOf(newSrc, "page.waitFor").length +
+      " scenario() " + scenarioCount +
+      " bodies " + pageBodies(newSrc).length +
+      " findings " + found.length +
+      " receiver_renames " + relaxed.length + (relaxed.length ? " [" + relaxed.join(" ;; ") + "]" : ""),
+    );
+    if (!/function scenario\b[\s\S]*const scenarios = \[\]/.test(newSrc) && !/const scenarios = \[\][\s\S]*function scenario\b/.test(newSrc)) {
+      reds.push(name + ": no scenarios array plus scenario() recorder, so the contract is not actually authored");
+    }
+    if (!/report\.scenarios = scenarios/.test(newSrc)) reds.push(name + ": the published report never receives the scenario list");
+    if (!/report\.status = outcome/.test(newSrc)) reds.push(name + ": report.status is not derived from the recorded scenarios");
+    if (newAsserts < oldAsserts) reds.push(name + ": fewer assert() calls than " + OLD_REF + " (" + newAsserts + " vs " + oldAsserts + ")");
+    if (scenarioCount < 1) reds.push(name + ": zero scenario() call sites");
+  }
+
+  for (const l of lines) console.log(l);
+  for (const r of reds) console.log("RED " + r);
+  console.log("old_ref=" + OLD_REF + " old_repo=" + oldRepo + " new_tree=" + repo + (CONTROL ? " MODE=planted-mutant-control" : ""));
+  if (CONTROL) {
+    // Control mode answers a different question, so it must not print the shipping gate's verdict line: here a
+    // green run means "every defect I planted was caught", never "the harnesses are fine".
+    console.log(reds.length
+      ? "CONTROL FAIL escaped=" + reds.length + " - the gate is vacuous for the class it claims to catch"
+      : "CONTROL PASS: all " + HARNESS.length + " planted mutants (one deleted assertion, one broken page body) were caught");
+    process.exit(reds.length ? 1 : 0);
+  }
+  console.log(reds.length ? "PARITY FAIL red=" + reds.length : "GREEN: no assertion lost, every in-page body compiles, every harness carries the scenario contract");
+  process.exit(reds.length ? 1 : 0);
+} finally {
+  rmSync(scratch, { recursive: true, force: true });
+}

@@ -1,0 +1,236 @@
+// CB-53 witness-artifact shape probe.
+//
+// A line-5 register row that says "Browser witness: 10 pass / 0 fail" is only as good as the CI gate's ability
+// to read the artifact it comes from. docs/qa/tools/v26-help-parity-audit/ci-witness-verdict.mjs refuses a
+// report that carries no scenarios (scenarios_missing_or_not_array; status_absent), and six harnesses whose rows
+// are nonetheless marked VERIFIED produced exactly that - so their rows described runs the gate cannot certify.
+//
+// This instrument proves the fix without a browser and without a product claim. It runs each harness against a
+// stubbed apps/web/e2e/preview-e2e.mjs whose every page call throws, so the walk stops at its first real step;
+// what matters is what the harness writes on the way out. A converted harness publishes a report with a
+// recorded scenario, matching counters and an honest "failed" status, which the verdict gate then JUDGES (a
+// named red). An unconverted one publishes nothing readable, which the gate REFUSES. Those two outputs are the
+// whole difference between an attestable row and a decorative one, and this file measures it.
+//
+//   node scenario-artifact-shape-probe.mjs                     # probe the checkout this file lives in
+//   node scenario-artifact-shape-probe.mjs <ref>               # probe the harnesses of a tree, without checkout
+//   node scenario-artifact-shape-probe.mjs <ref> --baseline=<ref>
+//       # also run the same probe on the baseline tree and require the refusal class there, which is what stops
+//       # an always-green probe: if the old shape printed the same verdict, this file measures nothing.
+//
+// Exit: 0 = every harness publishes a judged, scenario-bearing artifact (and, with --baseline, the old shape is
+// still refused); 1 = at least one harness fails the contract; 2 = an input is unusable.
+import { spawnSync } from "node:child_process";
+import { mkdirSync, readFileSync, existsSync, rmSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { fileURLToPath } from "node:url";
+import path from "node:path";
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+// Portable: four up from docs/qa/tools/v26-help-parity-audit is the repo root; CUBI_REPO names another checkout.
+const repo = process.env.CUBI_REPO ? path.resolve(process.env.CUBI_REPO) : path.resolve(HERE, "..", "..", "..", "..");
+const args = process.argv.slice(2).filter((a) => !a.startsWith("--"));
+const REF = args[0] || null;
+const BASELINE = (process.argv.find((a) => a.startsWith("--baseline=")) || "").slice("--baseline=".length) || null;
+const GATE = path.join(HERE, "ci-witness-verdict.mjs");
+if (!existsSync(GATE)) {
+  console.log("SHAPE ABORT: the verdict gate " + GATE + " is not where this probe expects it");
+  process.exit(2);
+}
+if (!REF && !existsSync(path.join(repo, "apps/web/package.json"))) {
+  console.log("SHAPE ABORT: repo root " + repo + " is not the checkout (set CUBI_REPO or pass a ref)");
+  process.exit(2);
+}
+
+// The class this unit closes: harnesses whose committed artifact the gate refused outright. Anything else that
+// gains scenarios later is welcome here, but these six are the ones the register already cites.
+const HARNESSES = [
+  "toolbars-v26",
+  "gantt-fit-v26",
+  "gantt-scroll-sync-v26",
+  "gantt-options-v26",
+  "activity-baseline-v26",
+  "activity-details-v26",
+];
+
+// A sha that cannot be mistaken for a witness: gitHead comes from the stub, testedCodeSha from this env value,
+// so the gate's own equality check runs and passes on a run that never opened a browser.
+const PROBE_SHA = "0000000000000000000000000000000000000000";
+
+// Debug affordance only: iterate on one harness without paying for six stub spawns. The committed default
+// (unset) probes all six, and the exit code is computed from what was actually probed.
+const ONLY = (process.env.CB53_PROBE_ONLY || "").split(",").map((s) => s.trim()).filter(Boolean);
+
+const stubSource = `
+// Stub written by docs/qa/tools/v26-help-parity-audit/scenario-artifact-shape-probe.mjs. No browser, no
+// preview, no product claim: every page call fails on purpose so the harness publishes whatever it publishes
+// on the way out.
+export const ARTIFACTS = "ARTDIR";
+export class Page {
+  constructor(cdp) { this.cdp = cdp; }
+  async initialize() {}
+  async navigate() { throw new Error("STUB_NO_DOM: navigate"); }
+  async evaluate() { throw new Error("STUB_NO_DOM: evaluate"); }
+  async waitForSelector() { throw new Error("STUB_NO_DOM: waitForSelector"); }
+  async waitFor() { throw new Error("STUB_NO_DOM: waitFor"); }
+  async click() { throw new Error("STUB_NO_DOM: click"); }
+  async reload() { throw new Error("STUB_NO_DOM: reload"); }
+  async screenshot() { throw new Error("STUB_NO_DOM: screenshot"); }
+}
+export async function launchChrome() {
+  return {
+    cdp: { on() {}, async send() { throw new Error("STUB_NO_DOM: cdp.send"); }, close() {} },
+    stop: async () => {},
+    child: null,
+  };
+}
+export async function waitForHttp() { return { status: "ok" }; }
+export function gitHead() { return ${JSON.stringify(PROBE_SHA)}; }
+export async function pinWorkspaceLanguage() { throw new Error("STUB_NO_DOM: pinWorkspaceLanguage"); }
+export const artifactsDir = ARTIFACTS;
+`;
+
+function harnessSource(name, ref) {
+  const rel = "apps/web/e2e/" + name + ".mjs";
+  if (ref) {
+    const r = spawnSync("git", ["-C", repo, "show", ref + ":" + rel], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+    if (r.status !== 0) return null;
+    return r.stdout;
+  }
+  const p = path.join(repo, rel);
+  return existsSync(p) ? readFileSync(p, "utf8") : null;
+}
+
+function findJson(dir) {
+  const out = [];
+  if (!existsSync(dir)) return out;
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const p = path.join(dir, entry.name);
+    if (entry.isDirectory()) out.push(...findJson(p));
+    else if (entry.isFile() && entry.name.endsWith(".json")) out.push(p);
+  }
+  return out;
+}
+
+function probe(tree, name, workRoot) {
+  const src = harnessSource(name, tree);
+  if (src === null) return { name, tree, error: tree ? "absent from " + tree : "unreadable in the checkout" };
+  const dir = path.join(workRoot, name, "p", "q", "r", "e2e");
+  mkdirSync(dir, { recursive: true });
+  // Four ".." hops from the artifacts dir must stay inside this scratch tree, so the harness's own
+  // docs/workspace/evidence path is rooted here rather than in the caller's directory.
+  const artDir = path.join(workRoot, name, "p", "q", "r", "artifacts");
+  mkdirSync(artDir, { recursive: true });
+  writeFileSync(path.join(dir, name + ".mjs"), src);
+  writeFileSync(path.join(dir, "preview-e2e.mjs"), stubSource.replace("ARTDIR", artDir.split(path.sep).join("/")));
+  const run = spawnSync(process.execPath, [path.join(dir, name + ".mjs")], {
+    encoding: "utf8",
+    timeout: 120000,
+    maxBuffer: 32 * 1024 * 1024,
+    env: {
+      ...process.env,
+      CUBI_PREVIEW_URL: "http://127.0.0.1:59999",
+      CUBI_TESTED_CODE_SHA: PROBE_SHA,
+      CUBI_SCROLL_EVIDENCE_DIR: path.join(workRoot, name, "evidence-scroll"),
+      CUBI_GANTT_EVIDENCE_DIR: path.join(workRoot, name, "evidence-gantt"),
+    },
+  });
+  // .github/workflows/line5-browser-witness.yml judges "apps/web/e2e/artifacts/<harness-without-.mjs>". The probe
+  // hands the gate that same shape, so a report the CI verdict step cannot even see is caught here rather than
+  // discovered on a runner after a paid browser leg.
+  const ciDir = path.join(artDir, name);
+  const jsons = findJson(path.join(workRoot, name));
+  const gate = spawnSync(process.execPath, [GATE, ciDir, "--expect=" + PROBE_SHA], { encoding: "utf8" });
+  const text = (gate.stdout || "") + (gate.stderr || "");
+  const stray = jsons.filter((p) => path.dirname(p) !== ciDir && !path.dirname(p).startsWith(ciDir + path.sep));
+  if (process.env.CB53_PROBE_VERBOSE) {
+    console.log("---- gate output for " + name + " ----\n" + text.trimEnd());
+    console.log("---- ciDir " + ciDir);
+    for (const p of jsons) console.log("---- found " + p);
+  }
+  // The refusal class this unit exists to clear. A report that is merely RED has been read.
+  const refused = /scenarios_missing_or_not_array|status_absent|no_evidence_json|no_witness_report/.test(text);
+  const counterMismatch = /counter_mismatch|gitHead_not_testedCodeSha/.test(text);
+  const judged = /verdict=(GREEN|RED)/.test(text);
+  const scenarioLine = (text.match(/FILE \S+ verdict=\S+ status=\S+ scenarios=\d+ pass=\d+ fail=\d+/) || [null])[0];
+  const ciJson = jsons.length - stray.length;
+  const scenarioCount = Number((scenarioLine || "").match(/scenarios=(\d+)/)?.[1] ?? -1);
+  // Against a stub whose every DOM call throws, a step that still reports "pass" touches no product state. That
+  // is not automatically wrong (a counter reset is legitimately browser-free), but it must be nameable, so the
+  // row carries the ids instead of only a number.
+  const reportFile = jsons.find((p) => path.dirname(p) === ciDir);
+  let passing = [];
+  let ids = [];
+  if (reportFile) {
+    try {
+      const r = JSON.parse(readFileSync(reportFile, "utf8"));
+      ids = (r.scenarios ?? []).map((s) => s.id);
+      passing = (r.scenarios ?? []).filter((s) => s.status === "pass").map((s) => s.id);
+    } catch { /* the gate reports unparseable_json */ }
+  }
+  return {
+    name,
+    tree: tree || "checkout",
+    exit: run.status,
+    artifact: jsons.length,
+    ciJson,
+    scenarioCount,
+    ids,
+    passing,
+    refused,
+    counterMismatch,
+    judged,
+    scenarioLine,
+    stderrTail: String(run.stderr || "").split("\n").filter(Boolean).slice(-1)[0] || "",
+  };
+}
+
+const workRoot = path.join(tmpdir(), "cubi-scenario-shape-probe-" + process.pid);
+rmSync(workRoot, { recursive: true, force: true });
+const reds = [];
+const rows = [];
+const probeTargets = ONLY.length ? HARNESSES.filter((n) => ONLY.includes(n)) : HARNESSES;
+try {
+  for (const name of probeTargets) {
+    const row = probe(null, name, path.join(workRoot, "head"));
+    rows.push(row);
+    if (row.error) { console.log("ABORT " + name + ": " + row.error); continue; }
+    if (!row.judged) reds.push(name + ": the verdict gate never read an artifact (artifacts=" + row.artifact + ")");
+    if (row.refused) reds.push(name + ": still refused for the scenario shape this unit closes");
+    if (row.counterMismatch) reds.push(name + ": the gate found a counter or sha mismatch in its own report");
+    if (row.exit === 0) reds.push(name + ": exited 0 with no browser, so a stub failure was swallowed");
+    if (!row.ciJson) reds.push(name + ": no JSON under apps/web/e2e/artifacts/" + name + ", which is the only path the CI verdict step judges (durable copies do not count)");
+    if (row.scenarioCount < 1) reds.push(name + ": the stub run recorded " + row.scenarioCount + " scenarios, so a throw before the first step still leaves an artifact that names no failure");
+    if (new Set(row.ids).size !== row.ids.length) reds.push(name + ": two steps share a scenario id, so a red run cannot name which one failed");
+    console.log(
+      "HEAD " + name +
+      " exit=" + row.exit +
+      " json=" + row.artifact +
+      " ciJson=" + row.ciJson +
+      " scenarios=" + row.scenarioCount +
+      " refused=" + row.refused +
+      " judged=" + row.judged +
+      (row.scenarioLine ? " | " + row.scenarioLine : "") +
+      " ids=" + row.ids.join(",") +
+      (row.passing.length ? " passing_against_stub=" + row.passing.join(",") : "") +
+      (row.stderrTail ? " | last=" + row.stderrTail.slice(0, 60) : "")
+    );
+  }
+
+  if (BASELINE) {
+    for (const name of probeTargets) {
+      const row = probe(BASELINE, name, path.join(workRoot, "baseline"));
+      if (row.error) { console.log("BASELINE " + name + ": " + row.error); continue; }
+      const ok = row.refused || row.exit === null;
+      console.log("BASELINE " + name + " " + BASELINE.slice(0, 9) + " refused=" + row.refused + " judged=" + row.judged + (row.scenarioLine ? " | " + row.scenarioLine : ""));
+      if (!ok) reds.push("control: " + name + " already published a readable artifact on " + BASELINE.slice(0, 9) + ", so this probe cannot tell the two shapes apart");
+    }
+  }
+} finally {
+  rmSync(workRoot, { recursive: true, force: true });
+}
+
+console.log("harnesses probed: " + rows.length + " with no browser, no preview and no product claim");
+for (const r of reds) console.log("RED " + r);
+console.log(reds.length ? "SHAPE FAIL red=" + reds.length : "GREEN: every harness publishes an artifact the CI verdict gate reads, with counters that agree");
+process.exit(reds.length ? 1 : 0);
