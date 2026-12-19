@@ -1537,9 +1537,9 @@ async function main() {
       // with what the route answered rather than with a name this file invents, which is the only way
       // the witness can tell "the dialog listed the project's baselines" from "the dialog listed two".
       const served = await page.evaluate(`(async () => {
-        const response = await fetch("/api/projects/${JSON.stringify(source)}/scenario/copy-baselines");
+        const response = await fetch("/api/projects/" + encodeURIComponent(${JSON.stringify(source)}) + "/scenario/copy-baselines");
         const body = await response.json().catch(() => ({}));
-        const listed = await fetch("/api/projects/${JSON.stringify(source)}/p6/baselines")
+        const listed = await fetch("/api/projects/" + encodeURIComponent(${JSON.stringify(source)}) + "/p6/baselines")
           .then((r) => r.json()).catch(() => ({}));
         return {
           status: response.status,
@@ -1643,7 +1643,7 @@ async function main() {
       assert(copied.names.length === 1 && copied.names[0] === targetName,
         `OK copied ${JSON.stringify(copied.names)} for a single mark of ${JSON.stringify(targetName)}`);
       const sourceAfter = await page.evaluate(`(async () => {
-        const body = await fetch("/api/projects/${JSON.stringify(source)}/p6/baselines").then((r) => r.json()).catch(() => ({}));
+        const body = await fetch("/api/projects/" + encodeURIComponent(${JSON.stringify(source)}) + "/p6/baselines").then((r) => r.json()).catch(() => ({}));
         return (body.baselines ?? []).map((entry) => entry.baseline?.name ?? null);
       })()`, { awaitPromise: true });
       assert(JSON.stringify(sourceAfter) === JSON.stringify(served.baselineNames),
